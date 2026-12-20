@@ -1,20 +1,22 @@
 # Electric crossover study
 
-Open the Model Lab at `/?view=models&v=modelYLike` or `/models.html?v=modelYLike`. The model uses the 2025 refreshed Model Y as a proportions and lighting reference. The Lab offers silver, dark grey, white, blue, red and black interpretations of production paints.
+Open the Model Lab at `/?view=models&v=modelYLike` or `/models.html?v=modelYLike`. The reference is the **2026 Tesla Model Y Premium AWD, refreshed body**, with the full-width front and rear lights. Tesla does not display a model-year badge. The U.S. review of the 2026 refreshed Long Range AWD shows the same body. The side trace and front and rear night references come from 2025 photos of the same refresh. [2026 AWD road test and photos](https://www.caranddriver.com/reviews/a65562450/2026-tesla-model-y-long-range-awd-test/) · [Tesla’s refresh description](https://www.tesla.com/learn/introducing-new-model-y)
+
+The Lab offers silver, dark grey, white, blue, red and black interpretations of production paints.
 
 ## Compare the angles
 
-The Lab stills use a 32° vertical field of view aimed at `(0, 0.77, 0)`. Coordinates are in metres with +z forward. Camera angles are approximated from the photos. The images have separate lighting and lenses, and the Lab uses silver throughout so the shapes are easier to compare. The local side-by-side sizes the road-test profile and the Lab render to approximately the same vehicle length, without stretching either image.
+The silver three-quarter Lab renders use a 32° vertical field of view aimed at `(0, 0.77, 0)`. Coordinates are in metres with +z forward. Each pair uses the same camera and lighting. The front and rear camera positions also match between daylight and full night.
 
-| Angle | Lab still | Photo reference | Camera (x, y, z) |
+| Angle | Before and after | Photo reference | Camera (x, y, z) |
 | --- | --- | --- | --- |
-| Front three-quarter, day | [Lab](log/model-y-like/front-day.jpg) | [Damian B Oh, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tesla_Model_Y_Juniper_Stealth_Grey_(3).jpg) | `(6.7, 2.38, 7.1)` |
-| Side, day | [Lab](log/model-y-like/side-day.jpg) | [Wheels Alive road test](https://www.wheels-alive.co.uk/wp-content/uploads/2025/06/Tesla-Model-Y-2025-AWD-FD-ext-profile-copy-2.jpg) | `(-10.8, 1.68, 0)` |
-| Rear three-quarter, day | [Lab](log/model-y-like/rear-day.jpg) | [Damian B Oh, Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tesla_Model_Y_Juniper_Stealth_Grey_(7).jpg) | `(-9, 2.7, -5)` |
-| Front three-quarter, night | [Lab](log/model-y-like/front-night.jpg) | [Driving Vision News, launch image at top of page 13](https://www.drivingvisionnews.com/wp-content/uploads/2025/01/130125_newsletterLighting.pdf#page=13) | `(5.8, 2.15, 8.8)` |
-| Rear three-quarter, night | [Lab](log/model-y-like/rear-night.jpg) | [Driving Vision News, launch image at lower left of page 13](https://www.drivingvisionnews.com/wp-content/uploads/2025/01/130125_newsletterLighting.pdf#page=13) | `(-8.9, 2.55, -5.8)` |
+| Front three-quarter, day | [Still](log/model-y-pass2/front-day.jpg) | [2026 AWD road test](https://www.caranddriver.com/reviews/a65562450/2026-tesla-model-y-long-range-awd-test/) | `(6.7, 2.38, 7.1)` |
+| Rear three-quarter, day | [Still](log/model-y-pass2/rear-day.jpg) | [2025 refreshed body, Damian B Oh](https://commons.wikimedia.org/wiki/File:Tesla_Model_Y_Juniper_Stealth_Grey_(7).jpg) | `(-9, 2.7, -5)` |
+| Front three-quarter, night | [Still](log/model-y-pass2/front-night.jpg) | [2025 launch photo, Driving Vision News](https://www.drivingvisionnews.com/wp-content/uploads/2025/01/130125_newsletterLighting.pdf#page=13) | `(6.7, 2.38, 7.1)` |
+| Rear three-quarter, night | [Still](log/model-y-pass2/rear-night.jpg) | [2025 launch photo, Driving Vision News](https://www.drivingvisionnews.com/wp-content/uploads/2025/01/130125_newsletterLighting.pdf#page=13) | `(-9, 2.7, -5)` |
+| Side, day | [Still with traced outline](log/model-y-pass2/side-day.jpg) | [2025 refreshed AWD road test, Wheels Alive](https://www.wheels-alive.co.uk/wp-content/uploads/2025/06/Tesla-Model-Y-2025-AWD-FD-ext-profile-copy-2.jpg) | `(-300, 0.77, 0)`, 1.104° field of view |
 
-[Side-profile overlay](log/model-y-like/side-outline.svg) places a hand-traced line from the road-test photo over the Lab still, aligned by body length and tyre contact line. Perspective remains approximate. [Wheels Alive source photo](https://www.wheels-alive.co.uk/wp-content/uploads/2025/06/Tesla-Model-Y-2025-AWD-FD-ext-profile-copy-2.jpg)
+The side overlay reuses the [hand-traced outline](log/model-y-like/side-outline.svg) from #1168. The nearly orthographic side pair compares the first loft to the revised roof. Scaling the original photo trace by length alone implied a 1.78 m roof. The overlay calibrates the horizontal and vertical axes independently to the published 4.790 m length and 1.624 m height, with tyres on the ground line. That keeps the trace’s relative roof and hatch shape while correcting the overall proportions of the source view.
 
 ## Dimensions
 
@@ -29,10 +31,17 @@ The Lab stills use a 32° vertical field of view aimed at `(0, 0.77, 0)`. Coordi
 
 The targets use the U.S. Model Y Premium dimensions. Length excludes the plate bracket and width excludes mirrors. The roof height is 33.9% of the body length. The undertray sits 0.167 m above the wheel contact plane, and the outer rocker sits about 0.22 m above it. [Tesla Owner’s Manual dimensions](https://www.tesla.com/ownersmanual/modely/en_us/GUID-1E76B638-7B12-4D9A-8767-94B7F1E92A0E.html)
 
-The 1.624 m roof peak sits near the B-pillar. The rear glass falls roughly 0.39 m from there to the ducktail above the light bar. The raised nose turns down tightly, and deep side glass sits over a full door section. The roof stations, glass openings, nose bevel, approximately 0.36 m tyre radius, arch profiles, mirror and handle locations, and liftgate shape are estimates from the linked views.
+Both mesh variants reach the 1.624 m roof peak near the B-pillar at z = −0.34 m. The revised rear glass falls 0.342 m from there to the 1.282 m hatch crown. The lower window edge and side body belt retain their heights. The raised nose turns down tightly, and deep side glass sits over a full door section. The roof stations, glass openings, nose bevel, approximately 0.36 m tyre radius, arch profiles, mirror and handle locations, and liftgate shape are estimates from the linked views.
 
 The front night image shows a narrow white position bar above separate bumper beam units. The rear shows a broader red wash inside a dark, horizontal recess. The Lab approximates that wash with an emissive surface in the shared vehicle material. Emitter brightness, bar widths and the softened edge of the reflector are estimated from the published images. The night material draws the lamp surfaces without modelling projected road illumination. [Driving Vision News exterior lighting](https://www.drivingvisionnews.com/wp-content/uploads/2025/01/130125_newsletterLighting.pdf#page=13)
 
 ## Rendering
 
-One indexed mesh contains 3,080 triangles and uses the existing vehicle material. The wheel openings clip the same lower door surface as the sill, keeping the shape of the panels consistent through the arch. At the same desktop Lab viewport, the crossover used six total draw calls and six shader programs. The existing pickup scene used eight calls and six programs, including its scale sedan. The crossover is a Lab entry only.
+The Lab loft uses eight transverse body sections. The sections curve from the hood and shoulder into the door skin and roll inward to the sill. Fine longitudinal samples cut the wheel apertures from the same section profile. The shell shares vertex normals across the painted surface. The arch lip, glazing, and lamps retain hard boundaries. The canopy follows one arc from windshield to liftgate. The lower front opening is a narrow cooling slot under the solid nose.
+
+| Desktop Lab | Model triangles | Total draw calls | Shader programs |
+| --- | ---: | ---: | ---: |
+| #1168 | 3,080 | 6 | 6 |
+| Rounded loft | 3,448 | 6 | 6 |
+
+The optional 372-triangle traffic geometry keeps the eight body stations, a coarser glasshouse, eight-sided tyres and both light bars. It omits the wheel cutouts, mirrors, pulls, spokes, and separate low-beam housings. It uses one indexed mesh with the existing instanced vehicle attributes. This PR registers the crossover only in the Model Lab.

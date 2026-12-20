@@ -20,15 +20,13 @@ const alloy = '#676c73';
 const frontLamp = '#f9f6e4';
 const rearLamp = '#cc3337';
 
-// Body stations from the short rear deck to the rounded nose. Width excludes mirrors.
-// Quarter sections include the shoulder, door skin, and inset rocker.
+// Half-width, shoulder height and centre crown for eight loft sections, rear to front.
 type Section = readonly [z: number, width: number, belt: number, crown: number];
 const body: readonly Section[] = [
-  [-2.395, .70, 1.02, 1.164], [-2.34, .82, 1.09, 1.206], [-2.22, .89, 1.136, 1.232],
-  [-1.98, .94, 1.118, 1.197], [-1.60, .96, 1.093, 1.148], [-1.05, .946, 1.055, 1.100],
-  [-.42, .93, 1.029, 1.058], [.45, .927, 1.024, 1.069], [.92, .935, 1.029, 1.099],
-  [1.30, .955, 1.025, 1.109], [1.72, .949, .994, 1.074], [2.06, .913, .924, 1.002],
-  [2.26, .84, .870, .928], [2.395, .69, .836, .875],
+  [-2.395, .70, 1.02, 1.164], [-2.22, .89, 1.136, 1.282],
+  [-1.60, CROSSOVER_WIDTH / 2, 1.093, 1.148], [-.36, .925, 1.032, 1.056],
+  [.93, .938, 1.029, 1.103], [1.56, .955, 1.011, 1.082],
+  [2.14, .874, .898, .968], [2.395, .69, .836, .875],
 ];
 const rearAxle = 1.011 - CROSSOVER_LENGTH / 2;
 const axles = [rearAxle, rearAxle + CROSSOVER_WHEELBASE];
@@ -50,11 +48,20 @@ function section(z: number): Section {
 
 /** One opaque mesh uses the shared vehicle shader. The cabin and lamps are part of the same draw. */
 export function roadElectricCrossoverGeometry(paint = CROSSOVER_PAINTS.silver) {
+  return crossoverGeometry(paint, false);
+}
+
+/** Compact silhouette for an instanced traffic mesh, without Lab trim or modelled wheel apertures. */
+export function roadElectricCrossoverTrafficGeometry(paint = '#ffffff') {
+  return crossoverGeometry(paint, true);
+}
+
+function crossoverGeometry(paint: string, traffic: boolean) {
   const kit = faceKit();
   const archSteps = 14;
   const bodyZ = [...new Set([
     ...body.map(p => p[0]),
-    ...axles.flatMap(axle => Array.from({ length: archSteps + 1 },
+    ...(!traffic ? axles : []).flatMap(axle => Array.from({ length: archSteps + 1 },
       (_, i) => axle + archRadius * Math.cos(Math.PI * i / archSteps))),
   ])].sort((a, b) => a - b);
   const edge = (z: number) => Math.max(sillY, ...axles.map(axle => {
@@ -63,77 +70,93 @@ export function roadElectricCrossoverGeometry(paint = CROSSOVER_PAINTS.silver) {
   }));
   const contour = (z: number, sign: number): V[] => {
     const [, w, belt, crown] = section(z);
-    const low = edge(z);
-    // The lower bumpers tuck in further than the shoulders at both ends.
-    const tuck = (z > 0 ? .105 : .075) * Math.max(0, (Math.abs(z) - 1.87) / .525);
-    const doorCrease = belt - .25;
-    const topOfOpening = low + .035;
-    const lowerDoor = Math.max(topOfOpening, doorCrease);
-    // The arch clips the same sloping door plane as the sill. Lifting only the bottom row
-    // would twist the quads near the arches and could carry that row above the crease.
-    const doorX = (y: number) => sign * (w - tuck * .33 - .120 * (doorCrease - y));
+    const low = traffic ? sillY : edge(z);
+    const archLip = low + .027;
+    // All arch rows sample the same convex cross-section up to the opening.
+    // The width peaks midway down the shoulder and rolls in toward the rocker.
+    const sideX = (y: number) => {
+      const u = (y - (belt - .14)) / (belt - sillY);
+      return w * (1 - .24 * u ** 2);
+    };
     const ring = [
-      [0, crown, z], [sign * w * .77, crown - .019, z], [sign * w * .97, belt, z],
-      [doorX(lowerDoor), lowerDoor, z],
-      [doorX(topOfOpening), topOfOpening, z],
-      [doorX(topOfOpening) - sign * .012, low, z], [sign * .59, low, z],
+      [0, crown, z],
+      [w * .48, crown - .005, z],
+      [w * .79, crown - .023, z],
+      [w * .92, crown * .57 + belt * .43, z],
+      [sideX(belt), belt, z],
+      [w, belt - .14, z],
+      [sideX((belt - .14 + archLip) / 2), (belt - .14 + archLip) / 2, z],
+      [sideX(archLip), archLip, z],
+      [sideX(low) - .012, low, z],
+      [.59, low, z],
     ];
-    return ring.map(([x, y, at]) => [x, y, bumperZ(at, y)]);
+    const rows = traffic ? [0, 2, 5, 7, 9].map(i => ring[i]) : ring;
+    return rows.map(([x, y, at]) => [sign * x, y, bumperZ(at, y)]);
   };
+  const archRow = traffic ? 4 : 8;
   for (const sign of [-1, 1]) {
-    for (let i = 1; i < bodyZ.length; i++) {
-      const a = contour(bodyZ[i - 1], sign), b = contour(bodyZ[i], sign);
+    const rings = bodyZ.map(z => contour(z, sign));
+    for (let i = 1; i < rings.length; i++) {
+      const a = rings[i - 1], b = rings[i];
       for (let j = 1; j < a.length; j++) {
         const away = j === a.length - 1 ? [0, 1, bodyZ[i]] : [0, .42, bodyZ[i]];
-        kit.panel([a[j - 1], b[j - 1], b[j], a[j]], j >= 5 ? trim : paintFace, away);
+        kit.panel([a[j - 1], b[j - 1], b[j], a[j]], j >= archRow ? trim : paintFace, away,
+          j < archRow ? 'body' : undefined);
       }
     }
-    for (const z of [body[0][0], body[body.length - 1][0]]) {
-      const ring = contour(z, sign);
+    for (const ring of [rings[0], rings[rings.length - 1]]) {
       for (let j = 1; j < ring.length; j++) {
-        kit.panel([ring[j - 1], ring[j], [0, ring[j][1], ring[j][2]], [0, ring[j - 1][1], ring[j - 1][2]]],
-          j >= 5 ? trim : paintFace, [0, .55, 0]);
+        const panel = [ring[j - 1], ring[j], [0, ring[j][1], ring[j][2]]];
+        if (j > 1) panel.push([0, ring[j - 1][1], ring[j - 1][2]]);
+        kit.panel(panel, j >= archRow ? trim : paintFace, [0, .55, 0], j < archRow ? 'body' : undefined);
       }
     }
   }
   const undertrayThickness = .055;
   kit.box(0, CROSSOVER_CLEARANCE + undertrayThickness / 2, 0, 1.182, undertrayThickness, 4.52, intake);
 
-  // The cowl, long glass roof and tapering liftgate share the same cross sections.
-  // Rows carry the window sill and roof shoulder, with a narrow painted roof rail.
+  // Rear hatch to cowl. Store the lower window edge independently of the roof
+  // height so moving the roof arc does not raise the belt of the side glass.
   const cabin = [
-    [-2.14, .736, 1.191, .670, 1.230],
-    [-1.89, .773, 1.170, .678, 1.327],
-    [-1.56, .805, 1.137, .686, 1.428],
-    [-1.23, .815, 1.097, .695, 1.506],
-    [-.80, .82, 1.066, .697, 1.566],
-    [-.34, .821, 1.047, .695, 1.607],
-    [-.14, .82, 1.048, .688, CROSSOVER_HEIGHT],
-    [.30, .815, 1.060, .673, 1.587],
-    [.62, .806, 1.072, .654, 1.484],
-    [.93, .787, 1.087, .686, 1.314],
-    [1.29, .744, 1.087, .725, 1.112],
+    [-2.22, .736, 1.191, .670, 1.282, 1.207],
+    [-1.89, .773, 1.170, .678, 1.385, 1.193],
+    [-1.56, .805, 1.137, .686, 1.480, 1.168],
+    [-1.23, .815, 1.097, .695, 1.549, 1.136],
+    [-.80, .82, 1.066, .697, 1.604, 1.110],
+    [-.34, .821, 1.047, .695, CROSSOVER_HEIGHT, 1.095],
+    [-.14, .82, 1.048, .688, 1.602, 1.097],
+    [.30, .815, 1.060, .673, 1.502, 1.106],
+    [.62, .806, 1.072, .654, 1.365, 1.111],
+    [.93, .787, 1.087, .686, 1.172, 1.115],
+    [1.29, .744, 1.087, .725, 1.112, 1.103],
   ];
-  const cabinRow = ([z, waist, sill, upper, top]: number[], sign: number): V[] => [
-    [sign * waist, sill, z],
-    [sign * (waist * .94 + upper * .06), sill + (top - sill) * .06, z],
+  const cabinRow = ([z, waist, sill, upper, top, glassBottom]: number[], sign: number): V[] => [
+    [sign * waist, sill - .055, z],
+    [sign * (waist * .94 + upper * .06), glassBottom, z],
     [sign * (waist * .07 + upper * .93), sill + (top - sill) * .93 - .015, z],
     [sign * upper, top - .018, z],
     [sign * (upper - .047), top - .006, z],
+    [sign * (upper - .047) * .53, top - .002, z],
     [0, top, z],
   ];
   for (const sign of [-1, 1]) {
-    for (let i = 1; i < cabin.length; i++) {
-      const a = cabinRow(cabin[i - 1], sign), b = cabinRow(cabin[i], sign);
-      for (let j = 1; j < a.length; j++) {
-        const color = j === 5 ? (i <= 4 || i >= 8 ? glass : roofGlass)
-          : j === 2 && i > 1 && i < cabin.length - 1 ? glass
-          : j === 4 ? trim : paintFace;
-        kit.panel([a[j - 1], a[j], b[j], b[j - 1]], color, [0, .78, cabin[i][0]]);
+    const stations = traffic ? [0, 2, 4, 5, 8, 9, 10] : cabin.map((_, i) => i);
+    const rows = traffic ? [0, 2, 4, 6] : [0, 1, 2, 3, 4, 5, 6];
+    for (let i = 1; i < stations.length; i++) {
+      const from = stations[i - 1], to = stations[i];
+      const a = cabinRow(cabin[from], sign), b = cabinRow(cabin[to], sign);
+      for (let j = 1; j < rows.length; j++) {
+        const low = rows[j - 1], high = rows[j];
+        const color = high >= 5 ? (to <= 4 || to >= 8 ? glass : roofGlass)
+          : high === 2 && from > 0 && to < cabin.length - 1 ? glass
+          : high === 4 ? trim : paintFace;
+        kit.panel([a[low], a[high], b[high], b[low]], color, [0, .78, cabin[to][0]],
+          high >= 5 ? 'roof glass' : undefined);
       }
     }
+    if (traffic) continue;
     // Pillars cross the side glass at the two door divisions.
-    for (const [i, width] of [[4, .065], [6, .069]]) {
+    for (const [i, width] of [[4, .065], [5, .069]]) {
       const [, waist, sill, upper, top] = cabin[i];
       const z = cabin[i][0];
       kit.panel([
@@ -166,6 +189,7 @@ export function roadElectricCrossoverGeometry(paint = CROSSOVER_PAINTS.silver) {
       const a = nose[i - 1], b = nose[i];
       kit.panel([a, b, [b[0], b[1] + .026, b[2]], [a[0], a[1] + .026, a[2]]], frontLamp, [0, .65, 1.7]);
     }
+    if (traffic) continue;
     bumperPanel([
       [sign * .58, .728, 2.398], [sign * .69, .728, 2.398], [sign * .808, .757, 2.288],
       [sign * .808, .806, 2.288], [sign * .69, .793, 2.398], [sign * .58, .786, 2.398],
@@ -176,7 +200,8 @@ export function roadElectricCrossoverGeometry(paint = CROSSOVER_PAINTS.silver) {
       [sign * .694, .783, 2.398], [sign * .633, .778, 2.401],
     ], frontLamp, [0, .6, 1.7]);
   }
-  bumperPanel([[-.52, .31, 2.398], [.52, .31, 2.398], [.49, .46, 2.398], [-.49, .46, 2.398]],
+  // The front mask is solid above the narrow cooling slot at the chin.
+  if (!traffic) bumperPanel([[-.50, .31, 2.398], [.50, .31, 2.398], [.475, .375, 2.398], [-.475, .375, 2.398]],
     intake, [0, .29, 1.8]);
 
   // A smoked recess frames the indirect red wash. The shared tail-lamp kind approximates the
@@ -193,11 +218,15 @@ export function roadElectricCrossoverGeometry(paint = CROSSOVER_PAINTS.silver) {
         rearLamp, [0, .73, -1.8]);
     }
   }
-  bumperPanel([[-.575, .297, -2.399], [.575, .297, -2.399], [.554, .46, -2.399], [-.554, .46, -2.399]],
+  if (!traffic) bumperPanel([[-.575, .297, -2.399], [.575, .297, -2.399], [.554, .46, -2.399], [-.554, .46, -2.399]],
     trim, [0, .5, -1.8]);
 
   for (const sign of [-1, 1]) for (const axle of axles) {
     const x = sign * .817;
+    if (traffic) {
+      kit.round(x, tireRadius, axle, 'x', [[sign * -.106, tireRadius], [sign * .128, tireRadius]], rubber, 8);
+      continue;
+    }
     kit.round(x, tireRadius, axle, 'x', [
       [sign * -.123, .306], [sign * -.112, .346], [sign * -.086, tireRadius],
       [sign * .084, tireRadius], [sign * .116, .340], [sign * .127, .303],
