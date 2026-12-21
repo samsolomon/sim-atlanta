@@ -39,6 +39,7 @@ export const WARM = '#ffc56e';
 export const BULB_GAP = 1.2, DRIP_GAP = .6;
 /** Shares of all houses. */
 export const LIT = .35, DEER = .1, SNOWMAN = .05, YARD_TREE = .1;
+const FAR_LIT = .65;
 /** Oakland Cemetery, never decorated. */
 export const inOakland = (x: number, z: number) => x >= 1525 && x <= 2165 && z >= 384 && z <= 790;
 /** Nothing stands within this of the Eastside Trail's centre line. */
@@ -341,13 +342,13 @@ const centre = (b: VBuilding): P2 => [b.rings[0].reduce((s, p) => s + p[0], 0) /
 export function holidayHouses(homes: Homes, site: HolidaySite) {
   let flatShare: number | null = null;
   // Apartment-style houses are lit at a quarter of the rate, detached ones made up to the share.
-  const lit = (p: Plan) => {
+  const lit = (p: Plan, share = LIT) => {
     if (flatShare === null) {
       let houses = 0, flats = 0;
       for (const b of site.buildings) if (homes.isHouse(b.id)) { houses++; if (homes.planFor(b.id)!.style === 'apartment') flats++; }
       flatShare = houses / (houses - .75 * flats || 1);
     }
-    return unit(p.id + '/xmas') < LIT * flatShare * (p.style === 'apartment' ? .25 : 1);
+    return unit(p.id + '/xmas') < share * flatShare * (p.style === 'apartment' ? .25 : 1);
   };
   const build = () => {
     const keep = obstacles(site), houses = new Grid<{ id: string; at: P2 }>();
@@ -417,7 +418,7 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
     },
     farFinish(b: VBuilding, f: BuildingFinish | undefined): BuildingFinish | undefined {
       const p = homes.planFor(b.id);
-      if (!f || !p?.front || !lit(p) || inOakland(...p.centre)) return f;
+      if (!f || !p || !lit(p, FAR_LIT) || inOakland(...p.centre)) return f;
       return { ...f, farHolidayPoint: true };
     },
   };

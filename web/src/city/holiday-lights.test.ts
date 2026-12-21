@@ -22,6 +22,22 @@ describe('holiday window', () => {
   });
 });
 
+it('adds a roof point without adding near decorations or lighting Oakland', () => {
+  setHoliday({ month: 12, day: 22 });
+  type Site = Parameters<typeof holidayHouses>[1];
+  const buildings = [{ id: 'h3' }, { id: 'h0' }] as Site['buildings'];
+  const finish = { wall: '#ddd', roof: '#444' };
+  // h3 has a seeded draw between the near and far shares. A roof needs no mapped street frontage.
+  const planFor = (id: string) => ({
+    id, style: 'craftsman', front: null, centre: id === 'h3' ? [6, 4] : [1800, 600],
+  }) as Parameters<typeof roofLights>[0];
+  const homes = { finishFor: () => finish, planFor, isHouse: () => true };
+  const festive = holidayHouses(homes, { buildings, roads: [], ground: () => 0, trees: () => [] });
+  expect(festive.finish(buildings[0])).toBe(finish);
+  expect(festive.farFinish(buildings[0], finish)?.farHolidayPoint).toBe(true);
+  expect(festive.farFinish(buildings[1], finish)).toBe(finish);
+});
+
 describe('where yard items stand', () => {
   const road = (cls: string, z: number, name: string | null = null) => ({ cls, name, bridge: false, tunnel: false, pts: [[0, z], [100, z]] as [number, number][] });
   const site = {
