@@ -106,7 +106,7 @@ function curtain(trees: readonly Tree[], low: boolean, isWoods: boolean, ground:
   const cables = new Builder(), bulbs = new Builder();
   const rows = far ? 1 : low ? 4 : 6;
   const strandDensity = formalNight ? 1.5 : 1;
-  const bulbSize = far ? 3 : formalNight ? (low ? .55 : .48) : lit ? .36 : low ? .25 : .20;
+  const bulbSize = far ? 1.2 : formalNight ? (low ? .55 : .48) : lit ? .28 : low ? .25 : .20;
   const bulbColor = new THREE.Color();
   const white = new THREE.Color(0xffffff);
   for (const [i, [start, end]] of spans.entries()) {
@@ -146,10 +146,17 @@ function curtain(trees: readonly Tree[], low: boolean, isWoods: boolean, ground:
         const y = top - v * drop;
         const sx = dx / span * bulbSize, sz = dz / span * bulbSize;
         const tint = palette[Math.min(4, Math.floor(5 * ((u + v * .3) % 1)))];
-        // A small upward-facing tilt keeps the same bulb visible from the City orbit and the walk.
-        bulbs.tri([x - sx, y - bulbSize, z - sz], [x + sx, y - bulbSize, z + sz],
-          [x - dz / span * bulbSize, y + bulbSize, z + dx / span * bulbSize],
-          lit ? bulbColor.setHex(tint).lerp(white, formalNight ? .40 : .22) : 0x38363b);
+        if (far) {
+          // One upward-facing point per sampled column. The shared bulb emitter follows the
+          // Garden's season, which ends four days after the residential roof dots switch off.
+          bulbs.tri([x - bulbSize, y, z - bulbSize * .58], [x, y, z + bulbSize * 1.15],
+            [x + bulbSize, y, z - bulbSize * .58], bulbColor.setHex(tint).lerp(white, .22));
+        } else {
+          // Tilt the close bulb so it reads both from the City orbit and from the walk.
+          bulbs.tri([x - sx, y - bulbSize, z - sz], [x + sx, y - bulbSize, z + sz],
+            [x - dz / span * bulbSize, y + bulbSize, z + dx / span * bulbSize],
+            lit ? bulbColor.setHex(tint).lerp(white, formalNight ? .40 : .12) : 0x38363b);
+        }
       }
     }
   }
