@@ -7241,3 +7241,15 @@ The Garden's winter curtains now follow several paths and reach the Great Lawn's
 ## 2026-12-21 · Light that holds up from the lawn
 
 At the 350 m orbit over the Great Lawn, brighter bulbs did most of the work. Even at the original strand count, doubling the bulb width let the existing City bloom pick up the coloured bands. Bringing the strands closer together then made the long runs read as curtains. The nighttime draw grew by 588 triangles on High and 156 on Low. In daylight the original dark glass gives the same frame. [Formal Garden night](log/garden-lights-formal/formal-night.jpg) · [Formal Garden day](log/garden-lights-formal/formal-day.jpg)
+
+## 2026-12-21 · Christmas roofs from 1.58 km
+
+The wide Midtown camera frames 137 modeled houses, all using their far roofs. The first pass gave
+that camera 35 front-facing points. A roof could have a marker and still lose the light to a tree
+or to a patch smaller than a pixel. The new treatment targets 65% of far houses and puts a warm
+point on opposing slopes using the roof vertices already in the draw and the existing shader.
+Midtown now frames 153 front-facing points, and the pattern holds up
+on a 384 × 692 Low phone canvas without bloom. The three paired High east walks measured 446 MiB
+median peak on main and 452 MiB with the denser roofs, with both medians at 426 MiB after garbage
+collection. [Wide Midtown night](log/xmas-far/01-wide-night.jpg) ·
+[Ansley Park on a phone](log/xmas-far/02-phone-night.jpg)
