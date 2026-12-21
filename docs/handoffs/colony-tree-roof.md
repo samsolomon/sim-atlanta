@@ -1,12 +1,14 @@
 # Colony Square Christmas tree roof
 
-## Inward move (2026-12-21)
+## Strip placement (2026-12-21)
 
-The Colony Square follow-up for #1057 is on `samsolomon/colony-tree2`, based on `25a7d9ab8`. The center is now `837.30,-3698.42` on the same 3.6 m podium and foundation. The 5.11 m inset of the deck minus its HVAC footprints leaves a single pocket on the wider end. The center of its largest inscribed circle is 5.32 m from the nearest deck edge and 5.32 m from the nearest HVAC footprint. The wider end was needed because the old section only fits about 4.7 m of radius at its widest. The Low light diamonds reach 4.11 m, leaving 1.21 m of clear roof and HVAC separation.
+Draft PR #1204 uses `831.84,-3718.51` on the plaza-facing strip of the West Retail Roof. The strip ends at the perpendicular cut from the podium’s inner corner `831.84,-3712.33` to the plaza edge. The first fit at `823.02,-3727.88` cleared the roof but 400 Colony Square clipped the tree from Sam’s wide camera. The final fit excludes the portions of the strip behind the two tower volumes in the wide view. It removes the HVAC footprints, insets the roof by 0.5 m, and uses the remaining polygon’s largest inscribed circle. The center is 4.36 m from the nearest roof edge and 6.13 m from the closest HVAC footprint.
+
+The 3.54 m foliage radius is the largest whole-centimeter radius that fits. The original 280 High and 72 Low spiral lights scale to 261 and 67. Including the widest light vertices, the skirt clears the roof by 0.548 m on High and 0.506 m on Low. The nearest HVAC footprint has at least 2.27 m of clearance. The deck is still 3.6 m above its model floor and the star reaches 15.9 m above the deck.
 
 The 250 m card pick follows the new center automatically. The transport bake fingerprints the tree source, so release packaging needs `pnpm data:bake` and a rebuilt `web/dist`. The Studio lead owns the merge after the draft PR checks and visual review.
 
-The prescribed `836,-3727,65,23,170` close shot and Sam's `844,-3733,65,12,1580` wide shot both put 100 Colony Square in front of the new pocket. The plaza-side camera `834,-3710,-45,25,170` shows the roof clearance. [Requested close shot](../log/colony-tree-inward/01-close-night.jpg) · [Requested wide shot](../log/colony-tree-inward/02-high-night.jpg) · [Plaza-side close-up](../log/colony-tree-inward/04-clear-high.jpg)
+The matched views use `836,-3727,65,23,170` for the night and daylight close-ups and Sam's `844,-3733,65,12,1580` camera for the High and Low wide night views. [Close-up](../log/colony-tree-inward/01-close-night.jpg) · [Wide night](../log/colony-tree-inward/02-high-night.jpg) · [Low night](../log/colony-tree-inward/03-low-night.jpg) · [Daylight](../log/colony-tree-inward/04-high-day.jpg)
 
 ## Original roof placement
 

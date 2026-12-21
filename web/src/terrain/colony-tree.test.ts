@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { InstancedMesh, Line3, Matrix4, Mesh, Raycaster, Vector3 } from 'three';
 import { expect, it, vi } from 'vitest';
-import { COLONY_TREE, showHoliday } from '../city/holiday-lights';
+import { COLONY_TREE, COLONY_TREE_RADIUS, showHoliday } from '../city/holiday-lights';
 import { pointInRing, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 import { GroundGrid } from './grid';
@@ -33,6 +33,8 @@ it.skipIf(!staged).each(['high', 'low'] as const)('seats the Colony Square tree 
     area.group.updateMatrixWorld(true);
 
     const [x, z] = COLONY_TREE;
+    // Keep the anchor on the strip visible between the towers from the wide review camera.
+    expect([x, z]).toEqual([831.84, -3718.51]);
     const ray = new Raycaster(new Vector3(x, 200, z), new Vector3(0, -1, 0));
     const buildings = area.scenery.children.filter(o => o.userData.building && !o.name.startsWith('far-board'));
     const roof = ray.intersectObjects(buildings, false)[0];
@@ -42,6 +44,7 @@ it.skipIf(!staged).each(['high', 'low'] as const)('seats the Colony Square tree 
     tree.geometry.computeBoundingBox();
     // The trunk extends 30 cm into its support so it has no visible gap.
     expect(tree.geometry.boundingBox!.min.y + 0.3).toBeCloseTo(roof.point.y, 2);
+    expect(tree.geometry.boundingBox!.max.y - roof.point.y).toBeCloseTo(15.9, 1);
 
     const centre = new Vector3(x, 0, z);
     const retail = (city.buildings as VBuilding[]).find(b => b.id === 'osm:way:1414724129')!;
@@ -50,7 +53,7 @@ it.skipIf(!staged).each(['high', 'low'] as const)('seats the Colony Square tree 
     expect(holes.some(hole => pointInRing(x, z, hole))).toBe(false);
     const positions = tree.geometry.getAttribute('position');
     // Use the designed skirt circle and include any light vertices that extend beyond it.
-    let radius = 3.8;
+    let radius = COLONY_TREE_RADIUS;
     for (let i = 0; i < positions.count; i++) {
       radius = Math.max(radius, Math.hypot(positions.getX(i) - x, positions.getZ(i) - z));
     }
@@ -70,7 +73,7 @@ it.skipIf(!staged).each(['high', 'low'] as const)('seats the Colony Square tree 
           return [corner.x, corner.z];
         });
         expect(pointInRing(x, z, footprint)).toBe(false);
-        expect(edgeClearance(footprint, centre)).toBeGreaterThan(radius);
+        expect(edgeClearance(footprint, centre) - radius).toBeGreaterThanOrEqual(0.5);
       }
     }
     expect(deckUnits).toBeGreaterThan(0);
