@@ -7257,3 +7257,16 @@ collection. [Wide Midtown night](log/xmas-far/01-wide-night.jpg) ·
 ## 2026-12-21 · The tree above the shopfronts
 
 The light that looked planted in the middle of Colony Square belongs one storey up. The event organizer named the West Retail Roof, and a night photo shows the tree sharing a roofline with the shops below. City now uses the lower roof step, 3.6 m above its model floor, and takes the tree to 15.9 m at the star. From the 1,580 m camera the move is a small shift in the lights. At 170 m, the shape of the narrow roof and the equipment beside it make the placement much clearer. [Wide night](log/colony-tree-roof/01-high-night.jpg) · [Roof close-up](log/colony-tree-roof/03-close-night.jpg)
+
+## 2026-12-21 · The lights beyond the Canopy Walk
+
+The live Christmas Eve camera still showed the three original curtains when
+a fresh browser opened it cold. Zoom farther out and the same woods went dark
+as the 380 m curtain range gave way. The new night layout links 34 spans on
+High and 19 on Low to the mapped hardwoods around the walk. At 600 m and
+1.5 km the High view draws 123 coloured points using the facade material the
+row already has. The first wide shot made their triangles too easy to see,
+so the final points face upward and occupy less screen space. The raw woods
+daylight and Formal Garden night comparisons changed zero pixels.
+[See the close camera](log/garden-lights-reach/sam.jpg) ·
+[See the Garden at 1.5 km](log/garden-lights-reach/far.jpg)

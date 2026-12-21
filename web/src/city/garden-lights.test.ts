@@ -25,17 +25,16 @@ it('keeps the curtains through January 10 in Atlanta and frees them outside the 
   expect(group.children).toHaveLength(0);
   at('2026-11-27T00:00:00-05:00');
   expect(group.children).toHaveLength(1);
-  const mesh = group.children[0] as THREE.Mesh;
-  const dispose = vi.spyOn(mesh.geometry, 'dispose');
+  const nightMesh = group.children[0] as THREE.Mesh;
+  expect(nightMesh.material).toBe(material);
+  const colors = nightMesh.geometry.getAttribute('color');
   const disposeMaterial = vi.spyOn(material, 'dispose');
-  expect(mesh.material).toBe(material);
-  const colors = mesh.geometry.getAttribute('color');
-  const lit = colors.array;
   curtains.update(camera, 0);
-  expect(mesh.geometry.getAttribute('color')).toBe(colors);
-  expect(colors.array).not.toEqual(lit);
+  expect((group.children[0] as THREE.Mesh).geometry.getAttribute('color').array).not.toEqual(colors.array);
   curtains.update(camera, 1);
-  expect(colors.array).toBe(lit);
+  const mesh = group.children[0] as THREE.Mesh;
+  expect(mesh.geometry.getAttribute('color').array).toEqual(colors.array);
+  const dispose = vi.spyOn(mesh.geometry, 'dispose');
   at('2027-01-10T23:59:59-05:00');
   expect(group.children).toEqual([mesh]);
   at('2027-01-11T00:00:05-05:00');
@@ -71,5 +70,45 @@ it('builds the formal Garden spans only between drawn deciduous trees', () => {
   expect(group.children.map(child => child.name)).toEqual(['Formal Garden light curtains']);
   expect(gardenLights(group, trees, material, true, { ...bounds, minZ: -3300 }, () => -20)).toBeNull();
   layer.dispose();
+  material.dispose();
+});
+
+it.each([false, true])('draws the woods from a cold close or wide view (Low: %s)', low => {
+  const group = new THREE.Group(), camera = new THREE.PerspectiveCamera();
+  const material = new THREE.MeshLambertMaterial();
+  const trees = [[1743.5, -4147.5], [1744.5, -4177.5], [1750.5, -4210.5], [1727.5, -4185.5],
+    [1703.5, -4219.5], [1737.5, -4164.5]]
+    .map(([x, z]) => ({ x, y: -30, z, s: 2, c: .5, th: 16 }));
+  const bounds = { minX: -1000, minZ: -4900 };
+  const curtains = gardenLights(group, trees, material, low, bounds, () => -30)!;
+  setGardenLightsDate(local(new Date('2026-12-24T22:00:00-05:00')));
+  const orbit = (distance: number) => {
+    const bearing = THREE.MathUtils.degToRad(65), tilt = THREE.MathUtils.degToRad(46);
+    camera.position.set(1752 - distance * Math.sin(bearing) * Math.sin(tilt),
+      -30 + distance * Math.cos(tilt), -4168 + distance * Math.cos(bearing) * Math.sin(tilt));
+  };
+
+  orbit(150);
+  curtains.update(camera, 1);
+  const near = group.children[0] as THREE.Mesh;
+  expect(near.geometry.getAttribute('position').count).toBeGreaterThan(low ? 660 : 1200);
+  const disposeNear = vi.spyOn(near.geometry, 'dispose');
+  for (const distance of [600, 1500]) {
+    orbit(distance);
+    curtains.update(camera, 1);
+    expect(group.children).toHaveLength(1);
+    const far = group.children[0] as THREE.Mesh;
+    expect(far.name).toBe('Storza Woods distant lights');
+    expect(far.material).toBe(material);
+    expect(far.geometry.getAttribute('position').count).toBeLessThan(120);
+    curtains.dispose();
+  }
+  expect(disposeNear).toHaveBeenCalledOnce();
+  curtains.update(camera, 0);
+  expect(group.children).toHaveLength(0);
+  curtains.update(camera, 1);
+  orbit(1900);
+  curtains.update(camera, 1);
+  expect(group.children).toHaveLength(0);
   material.dispose();
 });
