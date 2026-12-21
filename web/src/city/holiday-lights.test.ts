@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { seasonChoice } from '../landscape/season';
+import { farHolidayLights } from '../materials/facade';
 import { Builder } from '../vignette/geom';
-import { holiday, holidayHouses, inHolidayWindow, inOakland, obstacles, pineSpiral, roofLights, setHoliday } from './holiday-lights';
+import { holiday, holidayHouses, inHolidayWindow, inOakland, obstacles, pineSpiral, roofLights, setHoliday, showHoliday } from './holiday-lights';
 
-afterEach(() => { seasonChoice.value = null; holiday.on = false; });
+afterEach(() => { seasonChoice.value = null; showHoliday(false); });
 
 describe('holiday window', () => {
   const on = (month: number, day: number) => inHolidayWindow({ month, day });
@@ -16,6 +17,7 @@ describe('holiday window', () => {
       seasonChoice.value = pick;
       setHoliday({ month, day: 14 });
       expect(holiday.on, `${pick} in month ${month}`).toBe(want);
+      expect(farHolidayLights.value).toBe(Number(want));
     }
   });
 });
@@ -65,6 +67,11 @@ describe('thinned strings', () => {
     const homes = { finishFor: () => ({ wall: '#ddd', roof: '#444', dressRoof() {} }), planFor: () => plan, isHouse: () => true };
     const pine = { x: 18, y: 0, z: 7, s: 1, c: .1 };
     const site = { buildings: [building], roads: [], ground: () => 0 };
+    const festive = holidayHouses(homes, { ...site, thin: true, trees: () => [] });
+    const finish = festive.farFinish(building, homes.finishFor());
+    expect(finish?.farHolidayPoint).toBe(true);
+    expect(festive.nearLights(6, 4)).toBe(true);
+    expect(festive.nearLights(100, 4)).toBe(false);
     const draw = (thin: boolean, trees: Site['trees']) => {
       const glow = new Builder(), solid = new Builder();
       const festive = holidayHouses(homes, { ...site, thin, trees });

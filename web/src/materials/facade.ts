@@ -39,6 +39,8 @@ export function facadeGlow(): FacadeGlow {
 // 13–16 and 18 retain siding 7–10 and 12 by day. The gap at 17 is a plain house box.
 export const FAR_SIDING_OFFSET = 6;
 export const HOUSE_BOX = 17, OFFICE_BOX = 19;
+/** The far-house points share this season flag across all facade draws. */
+export const farHolidayLights = { value: 0 };
 
 const NO_GLOW = facadeGlow();
 const DAY = { value: 0 };
@@ -69,16 +71,17 @@ export function patchFacades(mat: THREE.Material, night: { value: number } = DAY
     // Plain batches include lamps and lit trim that swap materials after dark.
     sh.uniforms.uDusting = o.plain ? DAY : dusting;
     sh.uniforms.uNight = night;
+    sh.uniforms.uFarHoliday = farHolidayLights;
     sh.uniforms.uFacadePlain = plain;
     sh.uniforms.uDarkBacks = darkBacks;
     sh.uniforms.uGlowCount = glow.count;
     sh.uniforms.uGlowRange = glow.range;
     sh.uniforms.uGlowRgb = glow.rgb;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute float aStyle;\nattribute float aBase;\nuniform float uFacadePlain;\nuniform int uGlowCount;\nuniform ivec2 uGlowRange[${FACADE_GLOW_RUNS}];\nuniform vec3 uGlowRgb[${FACADE_GLOW_RUNS}];\nvarying float vStyle;\nvarying float vBase;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nvarying vec3 vGlow;`)
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvStyle = uFacadePlain > 0.5 ? -1.0 : aStyle; vBase = aBase;\nvGlow = vec3(0.0);\nfor (int i = 0; i < ' + FACADE_GLOW_RUNS + '; i++) { if (i >= uGlowCount) break; if (gl_VertexID >= uGlowRange[i].x && gl_VertexID < uGlowRange[i].y) { vGlow = uGlowRgb[i]; break; } }\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
+      .replace('#include <common>', `#include <common>\nattribute float aStyle;\nattribute float aBase;\nuniform float uFacadePlain;\nuniform int uGlowCount;\nuniform ivec2 uGlowRange[${FACADE_GLOW_RUNS}];\nuniform vec3 uGlowRgb[${FACADE_GLOW_RUNS}];\nvarying float vStyle;\nvarying float vBase;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nvarying vec3 vGlow;\nvarying vec2 vFarHoliday;`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\nbool markedRoof = aStyle < -6.5;\nvStyle = uFacadePlain > 0.5 ? -1.0 : aStyle;\nif (markedRoof) vStyle = -1.0;\nvBase = aBase;\nvFarHoliday = markedRoof ? vec2(aStyle == -8.0, aStyle == -9.0) : vec2(-1.0);\nvGlow = vec3(0.0);\nfor (int i = 0; i < ' + FACADE_GLOW_RUNS + '; i++) { if (i >= uGlowCount) break; if (gl_VertexID >= uGlowRange[i].x && gl_VertexID < uGlowRange[i].y) { vGlow = uGlowRgb[i]; break; } }\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = DUSTING_GLSL + '\n' + sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uDarkBacks;\nvarying vec3 vGlow;\nvarying float vStyle;\nvarying float vBase;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nfloat hh(vec2 p){vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z);}')
+      .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uFarHoliday;\nvarying vec2 vFarHoliday;\nuniform float uDarkBacks;\nvarying vec3 vGlow;\nvarying float vStyle;\nvarying float vBase;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nfloat hh(vec2 p){vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z);}')
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
@@ -202,7 +205,11 @@ ${SIDING_GLSL}
         `#include <emissivemap_fragment>
         // Procedural windows only: authored night faces and glow ranges keep both sides.
         if (uDarkBacks > 0.5 && vStyle > -0.5 && !gl_FrontFacing) litWin = 0.0;
-        totalEmissiveRadiance += nightColour * litWin * uNight * litLevel + vGlow;`,
+        totalEmissiveRadiance += nightColour * litWin * uNight * litLevel + vGlow;
+        if (uFarHoliday > 0.5 && uNight > 0.08 && vFarHoliday.x >= 0.0) {
+          float dotLight = 1.0 - smoothstep(0.11, 0.20, length(vFarHoliday - vec2(1.0 / 3.0)));
+          totalEmissiveRadiance += vec3(3.4, 1.85, 0.55) * dotLight * uNight;
+        }`,
       );
   };
 }

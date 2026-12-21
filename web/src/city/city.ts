@@ -243,6 +243,7 @@ import { glassFloorStrength, installGlassFloor } from '../vignette/glass-floor';
 export type Quality = 'low' | 'high';
 
 export interface CityView {
+  holidayPlace(x: number, z: number, freightId?: string): string | null;
   measuredGround: boolean;
   hasFreight: boolean;
   hasTraffic: boolean;
@@ -3684,6 +3685,20 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       controls.update();
     },
     target: () => ({ x: controls.target.x, z: controls.target.z }),
+    holidayPlace(x, z, freightId) {
+      if (!holiday.on) return null;
+      const noteAt = (x: number, z: number) => {
+        const core = terrain?.holidayNote(x, z) ?? east?.holidayNote(x, z) ?? north?.holidayNote(x, z);
+        if (core) return core;
+        if (mosaic) for (const area of mosaic.patches.values()) {
+          const note = area.holidayNote(x, z);
+          if (note) return note;
+        }
+        return null;
+      };
+      const freight = freightId ? locate({ kind: 'freight', id: freightId, tier: 'illustrative' }, []) : null;
+      return (freight && noteAt(freight.x, freight.z)) ?? noteAt(x, z);
+    },
     pendingTarget: () => {
       const p = mosaic?.pendingTarget ?? pendingNorthTarget ?? pendingEastTarget;
       return p ? { x: p.x, z: p.z } : null;

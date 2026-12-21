@@ -78,6 +78,8 @@ export interface BuildingFinish {
   drawSigns?: (signs: Builder, outer: P2[], top: number) => void;
   /** drawSigns draws light strings: a brighter night glow (style −6). */
   glowSigns?: boolean;
+  /** One far-house light on an existing roof triangle. */
+  farHolidayPoint?: boolean;
 }
 export interface VRoad {
   id?: string;
@@ -1046,12 +1048,20 @@ export class World {
       const roofCol = !finish && mass.plantedRoof ? '#8fa66b' : defaultRoof;
       if (!finish?.replacesRoof || bd.parts?.length) for (const t of tris) b.tri([all[t[0]].x, roofY, all[t[0]].y], [all[t[1]].x, roofY, all[t[1]].y], [all[t[2]].x, roofY, all[t[2]].y], roofCol);
       if (mass.minH > 0) for (const t of tris) b.tri([all[t[0]].x, wallBase, all[t[0]].y], [all[t[2]].x, wallBase, all[t[2]].y], [all[t[1]].x, wallBase, all[t[1]].y], defaultRoof);
+      const roofStart = b.pos.length / 3;
       if (dressMass) finish?.dressRoof?.(b, outer, roofY, shopLights, warmWash);
       const roofVerts = b.pos.length / 3 - before - wallVerts;
       for (let i = 0; i < wallVerts; i++) base.push(wallOrigin.length ? wallOrigin[i] : grade);
       for (let i = 0; i < roofVerts; i++) {
         style.push(-1);
         base.push(0);
+      }
+      // Mark the three vertices of one roof triangle. The facade shader uses their
+      // interpolated coordinates for a point, leaving the roof and its shadow intact.
+      if (dressMass && finish?.farHolidayPoint && b.pos.length / 3 >= roofStart + 3) {
+        style[roofStart] = -7;
+        style[roofStart + 1] = -8;
+        style[roofStart + 2] = -9;
       }
       if (finish?.snowFrom && dressMass) {
         const exposed = finish.snowFrom(roofY);

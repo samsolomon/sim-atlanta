@@ -7213,3 +7213,12 @@ The fleet's work pickup used to share its cab with the crew truck. The real shor
 ## 2026-12-20 · One SUV batch, two bodies
 
 The crossover from the Lab now takes five in every hundred City High SUV slots. The 2026 Model Y Premium reuses the R2's instanced mesh and the same paint, placement and lamp buffers. Either silhouette can take the batch. A view that already draws an R2 keeps it. The render planner can swap in the new body only when the existing draw count covers it. At the Midtown daylight camera it adds no calls and draws 32 more triangles. [See the Midtown daylight comparison](log/model-y-city/midtown-day.jpg).
+
+**2026-12-20 — Christmas lights across Midtown.** At a 1,580 m orbit, individual eave bulbs are too
+small to read, but one warm point on each decorated house still holds up. The 3 existing vertices
+of one roof triangle locate the point for the facade shader, so it comes and goes with the season
+without extra geometry in the house draw. The Colony Square tree uses the same four tiers and warm
+coil as Woodruff Park, at an estimated 12 m cone scale in the courtyard. The view at 220 m revealed
+how thoroughly the towers conceal the plaza from some angles, so the matched stills use a steeper
+view through the gap. [Wide night](log/xmas-2/wide.jpg) · [Plaza daylight](log/xmas-2/day.jpg) ·
+[Plaza night](log/xmas-2/night.jpg)
