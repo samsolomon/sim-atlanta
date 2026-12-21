@@ -430,11 +430,12 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
 export const PLAZA_TREE: P2 = [283, -152];
 
 /** West Retail Roof above the former Sunnies storefront. */
-export const COLONY_TREE: P2 = [828.4, -3721.9];
+export const COLONY_TREE: P2 = [831.84, -3718.51];
+export const COLONY_TREE_RADIUS = 3.54;
 
 function plazaGeometry([x, z]: P2, y: number, low: boolean, colony: boolean) {
   // The Colony Square tree is 52 ft (15.85 m) including the topper.
-  const H = colony ? 13 : 14, R = colony ? 3.8 : 4.6, lit = new Builder(), all = new Builder();
+  const H = colony ? 13 : 14, R = colony ? COLONY_TREE_RADIUS : 4.6, lit = new Builder(), all = new Builder();
   // A short trunk, so the lowest tier does not hang in the air.
   const trunk = new THREE.CylinderGeometry(.45, .55, 1.8, 7).translate(x, y + .6, z);
   all.addGeometry(trunk, '#4a3526'); trunk.dispose();
@@ -442,7 +443,8 @@ function plazaGeometry([x, z]: P2, y: number, low: boolean, colony: boolean) {
     const g = new THREE.ConeGeometry(R * (1 - k * .2), H * .38, 9).translate(x, y + 1 + H * .19 + k * H * .2, z);
     all.addGeometry(g, '#23512f'); g.dispose();
   }
-  const n = colony && low ? 72 : low ? 150 : 280;
+  // Preserve the Colony tree's light density along the narrower rings.
+  const n = colony ? Math.round((low ? 72 : 280) * R / 3.8) : low ? 150 : 280;
   for (let i = 0; i < n; i++) {
     const f = i / n, a = f * 9 * Math.PI * 2, yy = 1.2 + f * (H * .9), out: P2 = [Math.cos(a), Math.sin(a)];
     // Just outside whichever cone tiers cover this height.
