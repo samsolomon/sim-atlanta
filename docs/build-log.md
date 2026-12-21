@@ -7304,3 +7304,19 @@ walk still has 61 coloured points. In the daytime frame from the same close
 camera, the dark glass matches pixel for pixel.
 
 [Canopy Walk on Christmas Eve, before and after](log/garden-lights-canopy/sam.jpg)
+
+## 2026-12-21 · The Great Lawn's orbs and cones
+
+A daylight photograph caught the holiday molds before they switched on. The
+cones swell just above the grass before tapering, and the spheres range from
+small globes to knee-high ones. We put 30 fixtures on the mapped lawn in
+front of the Conservatory. From 350 metres they read together as a patch of
+holiday colour. At 150 metres the taller forms still separate from the orbs,
+even on Low without bloom.
+
+The display adds 1,520 triangles on High and 550 on Low, all in one local draw.
+The daylight fixtures use dark glass. With film grain and bloom disabled for the
+pixel check, the matched Canopy Walk frames differed by zero pixels.
+[Close night](log/garden-lights-decor/close.jpg) ·
+[350 metres at night](log/garden-lights-decor/formal.jpg) ·
+[350 metres by day](log/garden-lights-decor/day.jpg)

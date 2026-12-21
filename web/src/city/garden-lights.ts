@@ -1,4 +1,4 @@
-/** Illustrative winter light curtains between mapped hardwoods at the Botanical Garden. */
+/** Illustrative winter lights at the Botanical Garden. */
 import * as THREE from 'three';
 import { seasonChoice, treeKind } from '../landscape/season';
 import { Builder, compactAttributes } from '../vignette/geom';
@@ -113,12 +113,18 @@ function curtain(trees: readonly Tree[], low: boolean, ground: Ground, layout: L
   const unlit = cables.vertices;
   cables.pos.push(...bulbs.pos);
   cables.col.push(...bulbs.col);
-  const geometry = cables.geometry({ byteNormals: true });
+  return lightGeometry(cables, unlit);
+}
+
+function lightGeometry(builder: Builder, unlit: number, base?: number) {
+  const geometry = builder.geometry({ byteNormals: true });
   const count = geometry.getAttribute('position').count;
   const style = new Int8Array(count).fill(-1);
   style.fill(-6, unlit);
   geometry.setAttribute('aStyle', new THREE.BufferAttribute(style, 1));
-  geometry.setAttribute('aBase', new THREE.BufferAttribute(new Float32Array(count), 1));
+  const bases = new Float32Array(count);
+  if (base !== undefined) bases.fill(base);
+  geometry.setAttribute('aBase', new THREE.BufferAttribute(bases, 1));
   compactAttributes(geometry);
   return geometry;
 }
@@ -126,7 +132,9 @@ function curtain(trees: readonly Tree[], low: boolean, ground: Ground, layout: L
 /** Build only on a visit to the Garden, with the row's already compiled facade material. */
 export function gardenLights(group: THREE.Group, trees: readonly Tree[], material: THREE.Material, low: boolean,
   bounds: { minX: number; minZ: number }, ground: Ground) {
-  if (bounds.minX !== -1000 || bounds.minZ !== -4900) return null;
+  if (bounds.minX !== -1000) return null;
+  if (bounds.minZ === -4100) return greatLawnLights(group, material, low, ground);
+  if (bounds.minZ !== -4900) return null;
   const centre = new THREE.Vector3(1745, -30, -4180);
   let mesh: THREE.Mesh | null = null;
   let layout: Layout | null = null;
@@ -154,6 +162,81 @@ export function gardenLights(group: THREE.Group, trees: readonly Tree[], materia
       if (!geometry) return;
       mesh = new THREE.Mesh(geometry, material);
       mesh.name = next === 'far' ? 'Storza Woods distant lights' : 'Storza Woods light curtains';
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    },
+    dispose,
+  };
+}
+
+
+// A small sample of the Orchestral Orbs, within the mapped Great Lawn grass polygon
+// in square-board/midtown-upper. Both tiers keep the same layout and silhouettes.
+function lawnGeometry(low: boolean, ground: Ground, lit: boolean) {
+  const display = new Builder();
+  const colors = [0x95ceff, 0xff78a4, 0xffd476, 0x72e3ae, 0xb18dff];
+  const tint = new THREE.Color(), white = new THREE.Color(0xffffff);
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 6; col++) {
+      // Rows follow the lawn's diagonal, parallel to the Conservatory approach.
+      const x = 1569 + col * 5.6 + row * 3.5 + (row % 2) * 1.4;
+      const z = -3921 - col * 3.6 + row * 4.3;
+      const y = ground(x, z);
+      if (y === null) continue;
+      const i = row * 6 + col;
+      const cone = (row + col) % 3 === 0;
+      const radius = cone ? .63 + (i % 4) * .07 : .46 + (i % 5) * .055;
+      const height = cone ? 1.8 + (i % 4) * .30 : radius * 2;
+      const color = lit ? tint.setHex(colors[(col * 2 + row * 3) % colors.length]).lerp(white, .16) : 0x38363b;
+      const sides = low ? 5 : 8;
+      if (cone) {
+        // The molds swell just above the ground, then taper to a point.
+        const point = (i: number, r: number, h: number) => {
+          const angle = i * Math.PI * 2 / sides;
+          return [x + Math.cos(angle) * r, y + h, z + Math.sin(angle) * r];
+        };
+        const tip = [x, y + height, z];
+        for (let side = 0; side < sides; side++) {
+          const a = point(side, radius, height * .24), b = point(side + 1, radius, height * .24);
+          display.quad(point(side, radius * .66, .04), a, b, point(side + 1, radius * .66, .04), color);
+          display.tri(a, tip, b, color);
+        }
+      } else {
+        const globe = new THREE.SphereGeometry(radius, sides, low ? 3 : 5);
+        globe.translate(x, y + radius + .04, z);
+        display.addGeometry(globe, color);
+        globe.dispose();
+      }
+    }
+  }
+  // Facade base 1 keeps the dark glass out of the roof snow treatment.
+  return display.vertices ? lightGeometry(display, lit ? 0 : display.vertices, 1) : null;
+}
+
+function greatLawnLights(group: THREE.Group, material: THREE.Material, low: boolean, ground: Ground) {
+  const centre = new THREE.Vector3(1590, -30, -3926);
+  let mesh: THREE.Mesh | null = null;
+  let layout: 'day' | 'night' | null = null;
+  const dispose = () => {
+    if (mesh) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      mesh = null;
+    }
+    layout = null;
+  };
+  return {
+    update(camera: THREE.Camera, night: number) {
+      const near = camera.position.distanceToSquared(centre) < (layout ? 425 : 400) ** 2;
+      const next = inSeason && near ? (night >= .5 ? 'night' : 'day') : null;
+      if (next === layout) return;
+      dispose();
+      layout = next;
+      if (!next) return;
+      const geometry = lawnGeometry(low, ground, next === 'night');
+      if (!geometry) return;
+      mesh = new THREE.Mesh(geometry, material);
+      mesh.name = 'Great Lawn Orchestral Orbs';
       mesh.receiveShadow = true;
       group.add(mesh);
     },

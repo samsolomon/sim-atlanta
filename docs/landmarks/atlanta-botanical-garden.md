@@ -185,3 +185,48 @@ daylight lawn photographs give the Conservatory scale and garden setting.
 [Garden Orchestral Orbs photograph](https://artsandculture.google.com/asset/orchestral-orbs-on-the-great-lawn-during-garden-lights-holiday-nights-at-atlanta-botanical-garden-atlanta-botanical-garden/wgFyGmktipdW-Q) ·
 [Photo tour of the holiday displays](https://blueridgemountainstravelguide.com/garden-lights-holiday-nights-atlanta-botanical-garden/) ·
 [Current Garden event](https://atlantabg.org/plan-your-visit/atlanta-garden-calendar/garden-lights-holiday-nights/)
+
+## Orchestral Orbs on the Great Lawn
+
+City places 20 glowing spheres and ten tapered forms inside the mapped Great
+Lawn grass polygon in `pipeline/prototypes/square-board/midtown-upper/context.json`.
+The area placement has high confidence for both forms. The Garden's 2014 photo
+looks along the lawn toward the Conservatory's fanlight and shows both silhouettes
+in magenta. The 2018 photo from the trees shows the rounded shoulder below
+each taper. The 2013 skyline angle and the 2024 show coverage show the same pairing
+at lawn level in other colours. The 2025 fact sheet counts 110 forms, and 2026
+coverage confirms the display's return to the lawn.
+[Garden photo, 2014](https://artsandculture.google.com/asset/orchestral-orbs-on-the-great-lawn-during-garden-lights-holiday-nights-at-atlanta-botanical-garden-atlanta-botanical-garden/wgFyGmktipdW-Q) ·
+[Henry Estes, 2013](https://www.hsestesphotography.com/2013/12/skyline-over-the-botanical-gardens.html) ·
+[Robert Coakley, 2018](https://www.robertcoakley.com/blog/2018/12/22/garden-lights-holiday-nights) ·
+[AJC opening night, 2024](https://www.ajc.com/things-to-do/garden-lights-holiday-nights-opens-at-atlanta-botanical-garden/5M32DJ6IUVDO7L6AQ2KMEK4LQA/) ·
+[Garden fact sheet, 2025](https://atlantabg.org/wp-content/uploads/2025/11/GLHN_PR_2025_FunFacts.pdf#page=1) ·
+[WSB-TV, 2026](https://www.wsbtv.com/news/local/atlanta/atlanta-botanical-gardens-garden-lights-returns-with-giant-glowing-dragon-new-displays/DDAZHKEUIRD7FB7YJ6KHI3GHMQ/)
+
+The Garden's daylight view establishes the lawn and approach. Joey Wallace's
+daylight photograph shows both molds sitting directly on the grass beside the
+vine arbor, with pale shells and small ground cables. City uses the requested
+dark glass finish during daylight. Google Maps reported unavailable panorama
+imagery at the lawn when checked.
+[Installed daytime fixtures](https://joeywallacephotography.com/wp-content/uploads/2020/07/Atlanta-Botanical-Garden-wedding-38.jpg) ·
+[Daylight Conservatory and lawn](https://artsandculture.google.com/story/gardens-under-glass-atlanta-botanical-garden/dwXBGFUWSyT7Vg?hl=en) ·
+[Garden map](https://atlantabg.org/plan-your-visit/atlanta-garden-map/) ·
+[Street View query](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.78921,-84.37440&heading=244)
+
+The exact positions and dimensions are estimates. City samples the installation
+with roughly 0.9–1.4 m diameter spheres and 1.8–2.7 m tall cones, at 30
+ground-sampled points spanning approximately 42 by 35 m. After dark the fixtures
+hold one illustrative colour arrangement. By day they use dark glass. The
+display follows the existing November 27 through January 10 City calendar
+and builds on approach. It uses the existing facade emitter in one near draw.
+The full silhouettes end at the near range. The Canopy Walk still has its own
+distant point batch.
+
+The Formal Garden and Southern Seasons evidence did not resolve exact fixture
+locations within the mapped beds. Twinkling Terrace photos resolve illumination
+at pedestrian scale. The Children's Garden photographs did not support a
+repeatable display on a specific mapped path. The Skyline Garden dragon is a
+real display, but the existing garden map and photographs did not provide a
+grounding or silhouette check strong enough to add it in this pass.
+[Garden show and dragon](https://atlantabg.org/plan-your-visit/atlanta-garden-calendar/garden-lights-holiday-nights/) ·
+[Other display angles](https://blueridgemountainstravelguide.com/garden-lights-holiday-nights-atlanta-botanical-garden/)
