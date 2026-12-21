@@ -25,3 +25,7 @@ November 27 through January 10 inclusive, in Auto or Winter. The display is illu
 
 Run `pnpm data:bake` and rebuild `web/dist` for release. The downtown transport fingerprint
 includes site code, so a build from this branch needs its own matching bake.
+
+The daylight revision switches the shared colour attribute to dark glass using City's existing
+night factor. The [revised daylight comparison](../log/garden-lights/day.jpg) uses the original
+camera. [PR #1199](https://github.com/samsolomon/sim-atlanta/pull/1199) carries the repeat gates.

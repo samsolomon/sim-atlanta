@@ -7230,3 +7230,6 @@ The thin cable is clearest in daylight. At night, the overlapping drops make the
 372 triangles on High and 156 on Low. They share the row's building material, and the High east walk
 ended at 426 MiB after garbage collection in all six paired runs. [Night still](log/garden-lights/night.jpg) ·
 [Daylight still](log/garden-lights/day.jpg)
+
+The daylight finish uses dark glass on the same bulbs. Their original colours return as City crosses
+into night.
