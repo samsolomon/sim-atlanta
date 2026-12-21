@@ -37,6 +37,35 @@ const woods: readonly Span[] = [
   [[1612.5, -4149.5], [1596.5, -4133.5]],
   [[1612.5, -4149.5], [1627.5, -4121.5]],
 ];
+// Ring the Canopy Walk with additional spans toward the surrounding paths.
+const woodsNight: readonly Span[] = [
+  ...woods,
+  // North and northwest.
+  [[1689.5, -4220.5], [1693.5, -4234.5]],
+  [[1689.5, -4220.5], [1682.5, -4199.5]],
+  [[1682.5, -4199.5], [1727.5, -4185.5]],
+  [[1693.5, -4234.5], [1676.5, -4244.5]],
+  [[1703.5, -4219.5], [1750.5, -4210.5]],
+  [[1748.5, -4243.5], [1750.5, -4210.5]],
+  [[1748.5, -4243.5], [1780.5, -4248.5]],
+  [[1780.5, -4248.5], [1798.5, -4218.5]],
+  // East and southeast.
+  [[1750.5, -4210.5], [1798.5, -4204.5]],
+  [[1798.5, -4204.5], [1798.5, -4190.5]],
+  [[1798.5, -4190.5], [1781.5, -4189.5]],
+  [[1781.5, -4189.5], [1753.5, -4166.5]],
+  [[1798.5, -4190.5], [1798.5, -4176.5]],
+  [[1798.5, -4176.5], [1798.5, -4133.5]],
+  [[1798.5, -4133.5], [1773.5, -4126.5]],
+  [[1773.5, -4126.5], [1798.5, -4112.5]],
+  // South of the loop and west of the approach.
+  [[1753.5, -4166.5], [1759.5, -4139.5]],
+  [[1759.5, -4139.5], [1756.5, -4119.5]],
+  [[1743.5, -4147.5], [1737.5, -4164.5]],
+  [[1737.5, -4164.5], [1727.5, -4185.5]],
+  [[1743.5, -4147.5], [1729.5, -4144.5]],
+  [[1729.5, -4144.5], [1705.5, -4114.5]],
+];
 const formal: readonly Span[] = [
   // The paths between the woods, Southern Seasons and Alston Overlook.
   [[1688.5, -4098.5], [1716.5, -4090.5]],
@@ -67,31 +96,36 @@ const palettes = [
 
 type Tree = World['trees'][number];
 
-function curtain(trees: readonly Tree[], low: boolean, spans: readonly Span[], ground: Ground, formalNight: boolean) {
+type Layout = 'day' | 'night' | 'far';
+
+function curtain(trees: readonly Tree[], low: boolean, isWoods: boolean, ground: Ground, layout: Layout) {
+  const far = layout === 'far', lit = layout !== 'day';
+  const formalNight = !isWoods && lit;
+  const spans = isWoods ? (lit ? woodsNight : woods) : formal;
   const treeAt = ([x, z]: Anchor) => trees.find(t => t.x === x && t.z === z && treeKind(t.c) === 'deciduous');
   const cables = new Builder(), bulbs = new Builder();
-  const rows = low ? 4 : 6;
+  const rows = far ? 1 : low ? 4 : 6;
   const strandDensity = formalNight ? 1.5 : 1;
-  const bulbSize = formalNight ? (low ? .55 : .48) : (low ? .25 : .20);
+  const bulbSize = far ? 3 : formalNight ? (low ? .55 : .48) : lit ? .36 : low ? .25 : .20;
   const bulbColor = new THREE.Color();
   const white = new THREE.Color(0xffffff);
   for (const [i, [start, end]] of spans.entries()) {
     const a = treeAt(start), b = treeAt(end);
     if (!a || !b) continue;
-    const original = spans === woods && i < originalWoods.length;
+    const original = isWoods && i < originalWoods.length;
     const palette = palettes[i % palettes.length];
     const dx = b.x - a.x, dz = b.z - a.z, span = Math.hypot(dx, dz);
     const riseA = ((a.th ?? 0) + 4.2 * a.s) * .82, riseB = ((b.th ?? 0) + 4.2 * b.s) * .82;
     const heightA = a.y + riseA, heightB = b.y + riseB;
     const rise = Math.min(riseA, riseB);
     const sagScale = original ? 9.6 : 4 * Math.min(2.4, span * .065, rise * .16);
-    const columns = original ? (low ? 9 : 18) : Math.max(low ? 4 : 5, Math.min(
+    const columns = far ? Math.max(2, Math.min(6, Math.round(span / 8))) : original ? (low ? 9 : 18) : Math.max(low ? 4 : 5, Math.min(
       (low ? 12 : 24) * strandDensity,
       Math.round(span * strandDensity / (low ? 3.6 : 1.8)),
     ));
     const cableHeight = (u: number) => THREE.MathUtils.lerp(heightA, heightB, u) - sagScale * u * (1 - u);
     const cableEdge = (u: number, offset: number) => [a.x + dx * u, cableHeight(u) + offset, a.z + dz * u];
-    for (let section = 0; section < 8; section++) {
+    for (let section = 0; !far && section < 8; section++) {
       const u = section / 8, next = (section + 1) / 8;
       cables.quad(cableEdge(u, 0), cableEdge(next, 0), cableEdge(next, .045), cableEdge(u, .045), 0x373439);
     }
@@ -105,7 +139,7 @@ function curtain(trees: readonly Tree[], low: boolean, spans: readonly Span[], g
         if (drop < .5) continue;
       }
       for (let row = 0; row < rows; row++) {
-        const v = row / (rows - 1);
+        const v = far ? .32 : row / (rows - 1);
         const bow = Math.sin(v * Math.PI) * sag * 1.3;
         const x = a.x + dx * u - dz / span * bow;
         const z = a.z + dz * u + dx / span * bow;
@@ -115,7 +149,7 @@ function curtain(trees: readonly Tree[], low: boolean, spans: readonly Span[], g
         // A small upward-facing tilt keeps the same bulb visible from the City orbit and the walk.
         bulbs.tri([x - sx, y - bulbSize, z - sz], [x + sx, y - bulbSize, z + sz],
           [x - dz / span * bulbSize, y + bulbSize, z + dx / span * bulbSize],
-          formalNight ? bulbColor.setHex(tint).lerp(white, .40) : tint);
+          lit ? bulbColor.setHex(tint).lerp(white, formalNight ? .40 : .22) : 0x38363b);
       }
     }
   }
@@ -130,63 +164,44 @@ function curtain(trees: readonly Tree[], low: boolean, spans: readonly Span[], g
   geometry.setAttribute('aStyle', new THREE.BufferAttribute(style, 1));
   geometry.setAttribute('aBase', new THREE.BufferAttribute(new Float32Array(count), 1));
   compactAttributes(geometry);
-  const color = geometry.getAttribute('color') as THREE.BufferAttribute;
-  const lit = color.array;
-  const glass = color.clone();
-  const tint = new THREE.Color(0x38363b);
-  for (let i = unlit; i < count; i++) glass.setXYZ(i, tint.r, tint.g, tint.b);
-  return { geometry, color, lit, unlit: glass.array };
+  return geometry;
 }
 
 /** Build only on a visit to the Garden, with the row's already compiled facade material. */
 export function gardenLights(group: THREE.Group, trees: readonly Tree[], material: THREE.Material, low: boolean,
   bounds: { minX: number; minZ: number }, ground: Ground) {
   if (bounds.minX !== -1000 || (bounds.minZ !== -4900 && bounds.minZ !== -4100)) return null;
-  const spans = bounds.minZ === -4900 ? woods : formal;
-  const centre = spans === woods ? new THREE.Vector3(1745, -30, -4180) : new THREE.Vector3(1630, -30, -3950);
+  const isWoods = bounds.minZ === -4900;
+  const centre = isWoods ? new THREE.Vector3(1745, -30, -4180) : new THREE.Vector3(1630, -30, -3950);
   let mesh: THREE.Mesh | null = null;
-  let curtainColors: ReturnType<typeof curtain> = null;
-  let glowing = true;
-  let attempted = false;
-  let formalNight = false;
+  let layout: Layout | null = null;
   const dispose = () => {
     if (mesh) {
       mesh.removeFromParent();
       mesh.geometry.dispose();
       mesh = null;
     }
-    curtainColors = null;
-    glowing = true;
-    attempted = false;
+    layout = null;
   };
   return {
     update(camera: THREE.Camera, night: number) {
-      // The bulbs are subpixel beyond this range. A small exit margin avoids rebuilds at the edge.
-      const range = attempted ? 420 : 380;
-      const near = camera.position.distanceToSquared(centre) < range ** 2;
-      const show = spans === formal && night >= .5;
-      if (!inSeason || !near) {
-        if (attempted) dispose();
-        return;
-      }
-      // Keep the smaller dark glass by day. Only one layout is resident at a time.
-      if (attempted && show !== formalNight) dispose();
-      if (!attempted) {
-        attempted = true;
-        formalNight = show;
-        curtainColors = curtain(trees, low, spans, ground, formalNight);
-        if (!curtainColors) return;
-        mesh = new THREE.Mesh(curtainColors.geometry, material);
-        mesh.name = spans === woods ? 'Storza Woods light curtains' : 'Formal Garden light curtains';
-        mesh.receiveShadow = true;
-        group.add(mesh);
-      }
-      if (curtainColors && glowing !== (night >= .5)) {
-        glowing = night >= .5;
-        const { color, lit, unlit } = curtainColors;
-        color.array = glowing ? lit : unlit;
-        color.needsUpdate = true;
-      }
+      const distanceSq = camera.position.distanceToSquared(centre);
+      const lit = night >= .5;
+      // Only one layout is resident. Exit margins avoid rebuilds on the boundary.
+      const near = distanceSq < (layout && layout !== 'far' ? 420 : 380) ** 2;
+      const far = isWoods && lit && distanceSq < (layout === 'far' ? 1750 : 1700) ** 2;
+      const next = !inSeason ? null : near ? (lit ? 'night' : 'day') : far ? 'far' : null;
+      if (next === layout) return;
+      dispose();
+      layout = next;
+      if (!next) return;
+      const geometry = curtain(trees, low, isWoods, ground, next);
+      if (!geometry) return;
+      mesh = new THREE.Mesh(geometry, material);
+      mesh.name = next === 'far' ? 'Storza Woods distant lights'
+        : isWoods ? 'Storza Woods light curtains' : 'Formal Garden light curtains';
+      mesh.receiveShadow = true;
+      group.add(mesh);
     },
     dispose,
   };
