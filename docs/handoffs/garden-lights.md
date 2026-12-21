@@ -1,5 +1,45 @@
 # Garden Lights in Storza Woods
 
+## Canopy Walk only, R69
+
+Owner: Garden Canopy worker. Integration and merge decision: Studio lead.
+Refs #1205. Measured source `c2d981d52` against dispatch base `c3ba45e49`.
+The same staged inputs were used on both sides, and the interleaved High
+east walk runs all adopted matched bakes. The later Colony Square change
+on main was outside this comparison.
+
+[Sam’s camera](../log/garden-lights-canopy/sam.jpg) ·
+[600 m](../log/garden-lights-canopy/wide.jpg) ·
+[1.5 km](../log/garden-lights-canopy/far.jpg) ·
+[Formal Garden](../log/garden-lights-canopy/formal.jpg) ·
+[Low woods](../log/garden-lights-canopy/low.jpg) ·
+[Daylight](../log/garden-lights-canopy/day.jpg)
+
+The 25 m limit from the surveyed deck retains 15 of 34 woods spans, seven
+of which render on Low. The whole Formal Garden row is gone. At the night
+camera the denser, brighter woods layout draws 2,604 High or 536 Low
+triangles, down from 3,760 or 924. At distance, High draws 61 points
+instead of 123 through the existing emitter. The raw daylight comparison
+at Sam’s camera is pixel-identical. In the close trial, the Formal Garden
+bulb sizes blurred neighbouring strands. The final half-sizes are 0.36 m
+High and 0.44 m Low, with the 1.5× density and 40% white tint mix retained.
+
+| High east walk | Main peak MiB | Head peak MiB | Main after GC MiB | Head after GC MiB |
+| --- | --- | --- | --- | --- |
+| Pair 1 | 456 | 453 | 425 | 426 |
+| Pair 2 | 442 | 452 | 425 | 425 |
+| Pair 3 | 455 | 442 | 425 | 425 |
+| Median | 455 | 452 | 425 | 425 |
+
+All six measured 85 calls, 97 programs and 281.9 MiB peak geometry.
+Low Christmas Midtown stayed at 1,525,981 triangles, 77 calls and
+82 programs. Garden and Low east walk comparisons are in the draft PR.
+Run `pnpm data:bake` and rebuild `web/dist` for release.
+
+R70 decor candidates include Great Lawn orbs and cones, lit trunks and shrubs
+near Twinkling Terrace, and the Skyline Garden dragon. See the
+[photo references and placement notes](../landmarks/atlanta-botanical-garden.md#curtains-at-the-canopy-walk).
+
 ## Storza Woods reach
 
 Owner: Garden reach worker. Merge decision: Studio lead. Refs #1058.

@@ -124,6 +124,8 @@ cables and dark glass bulbs are visible.
 
 ## Curtains along the Garden paths
 
+This section records the earlier layout before the Canopy Walk-only revision.
+
 The wider layout follows the paths through Storza Woods, the approach around
 Trustees Garden, the formal Garden paths and the Great Lawn margins. The
 Garden's daytime photographs show the open lawn and its relationship to the
@@ -153,3 +155,33 @@ The Christmas Eve comparisons are matched High views in clear weather with
 | --- | --- | --- |
 | Storza Woods, `cam=1710,-4180,65,48,245` | [Before and after](../log/garden-lights-paths/woods-night.jpg) | [Before and after](../log/garden-lights-paths/woods-day.jpg) |
 | Formal Garden, `cam=1628,-3965,-65,39,350` | [Before and after](../log/garden-lights-paths/formal-night.jpg) | [Before and after](../log/garden-lights-paths/formal-day.jpg) |
+
+## Curtains at the Canopy Walk
+
+The current layout retains 15 woods spans with both anchor trees within 25 m of
+the surveyed deck centreline. The outer supports of the modelled bridge stand
+6 m off that line and the broadleaf corridor extends to 18 m. The extra 7 m
+leaves room for the outer row visible behind the rail. Close and wide night
+photographs show strands layered across the valley along the deck. The Garden
+describes the installation as suspended over the walk and the valley below.
+The 25 m dimension estimates the extent in City. The photographs don't resolve
+exact support trees or attachment heights.
+[Architect's daylight gallery](https://www.axiosarchitecture.com/projects/kendeda-canopy-walk) ·
+[AJC opening-night photos](https://www.ajc.com/things-to-do/garden-lights-holiday-nights-opens-at-atlanta-botanical-garden/5M32DJ6IUVDO7L6AQ2KMEK4LQA/) ·
+[Garden installation description](https://atlantabg.org/wp-content/uploads/2020/11/GLHN_PR_2020_NW.pdf#page=1)
+
+City removes the historical illustrative curtains from the Formal Garden,
+Great Lawn, Trustees Garden and woods paths outside that corridor. At night
+the retained near spans use 1.5 times the strand density, bulb half-sizes of
+0.36 m on High and 0.44 m on Low, and a 40% mix toward white. Retained daylight
+spans keep their original dark glass and thin cables. At distance the sparse
+points follow the same Canopy Walk anchors.
+
+R70 decor references show low luminous spheres and cones in front of the
+Conservatory, lit shrubs and trunk wraps near Twinkling Terrace, and illuminated
+sculptures, including the Skyline Garden dragon in the current event. The
+daylight lawn photographs give the Conservatory scale and garden setting.
+[Garden lawn in daylight](https://atlantabg.org/map-location/great-lawn/) ·
+[Garden Orchestral Orbs photograph](https://artsandculture.google.com/asset/orchestral-orbs-on-the-great-lawn-during-garden-lights-holiday-nights-at-atlanta-botanical-garden-atlanta-botanical-garden/wgFyGmktipdW-Q) ·
+[Photo tour of the holiday displays](https://blueridgemountainstravelguide.com/garden-lights-holiday-nights-atlanta-botanical-garden/) ·
+[Current Garden event](https://atlantabg.org/plan-your-visit/atlanta-garden-calendar/garden-lights-holiday-nights/)
