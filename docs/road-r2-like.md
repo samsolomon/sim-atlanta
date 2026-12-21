@@ -4,15 +4,19 @@ Open `/?view=models&v=r2Like` or `/models.html?v=r2Like` to see the SUV in six g
 
 ## Dimensions
 
-| Dimension | Rivian published | Model geometry |
-| --- | ---: | ---: |
-| Length | 4.722 m | 4.722 m body, about 4.745 m including raised lamp and bumper details |
-| Width with mirrors folded | 1.985 m | 1.985 m |
-| Height | 1.700 m | 1.700 m |
-| Wheelbase | 2.935 m | 2.935 m |
-| Ground clearance | 245 mm | 245 mm at the undertray |
+The reference is the **2027 Rivian R2 Performance AWD with Launch Package**, the production launch configuration introduced in June 2026. Rivian identifies Performance AWD in its model-year 2027 certification application. The Canadian dimensions table gives one set of figures for the R2 lineup, which matches all five nominal Lab dimensions. Performance with Launch Package is the reference because it was the first production configuration. The model is unbranded in the scene. [Rivian launch announcement](https://rivian.com/stories/r2-launch-june-9-2026) · [Rivian model-year certification filing](https://dis.epa.gov/otaqpub/display_file.jsp?docid=66185&flag=1#page=3) · [Rivian R2 dimensions](https://rivian.com/en-CA/r2)
 
-Length, width, height and wheelbase use Rivian's Canadian R2 specification table. The same page lists 245 mm clearance and 813 mm tyre diameter. The front and rear overhang split, hood and roof shoulder curves, glass lines, folded mirror shape, wheel-opening profile, wheel cover and lamp dimensions are estimates from the exterior references. [Rivian R2 dimensions](https://rivian.com/en-CA/r2)
+| Dimension | Rivian table | Lab geometry | Lab minus Rivian |
+| --- | ---: | ---: | ---: |
+| Length | 4,722 mm | 4,722 mm body, about 4,745 mm over lamps and bumper details | 0 mm body, about +23 mm overall |
+| Width with mirrors folded | 1,985 mm | 1,985 mm | 0 mm |
+| Height | 1,700 mm | 1,700 mm | 0 mm |
+| Wheelbase | 2,935 mm | 2,935 mm | 0 mm |
+| Ground clearance | 245 mm | 245 mm at the undertray | 0 mm |
+
+Rivian's FAQ on the same page gives 1,984 mm for folded-mirror width and 2,936 mm for wheelbase. Against those figures, the Lab is 1 mm wider with a 1 mm shorter wheelbase. The dimensions table is the comparison baseline above. Rivian also quotes an 813 mm overall tyre diameter. [Rivian R2 specifications and FAQ](https://rivian.com/en-CA/r2)
+
+The front and rear overhang split, hood and roof shoulder curves, glass lines, folded mirror shape, wheel-opening profile, wheel cover and lamp dimensions are estimates from the exterior references. The linked factory and dusk photos show preproduction vehicles from the same generation.
 
 ## Compare the angles
 
