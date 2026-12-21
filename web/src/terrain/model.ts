@@ -838,8 +838,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   let farMesh: { day: THREE.Mesh; night: THREE.Mesh | null } | null = null, farOn = false, farNight = false;
   // The far boxes draw with the generic buildings' material (city/far-board.ts styledBoxMesh).
   const buildingMaterial = scenery.group.children.find((o): o is THREE.Mesh => o.userData.building && (o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh)?.material as THREE.Material | undefined;
-  const garden = kendeda && minZ <= -4210.5 && maxZ > -4147.5 && buildingMaterial
-    ? gardenLights(scenery.group, scenery.trees, buildingMaterial, options.quality === 'low') : null;
+  const garden = buildingMaterial
+    ? gardenLights(scenery.group, scenery.trees, buildingMaterial, options.quality === 'low', city.bounds, sceneryGround) : null;
   const farHidden: THREE.Object3D[] = [];
   // deferFarBoxes (downtown, built before the page is ready): nothing of the far form is built
   // here. The boxes collect, and buildFar fits and meshes them afterwards, in slices.

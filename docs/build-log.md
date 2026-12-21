@@ -7233,3 +7233,7 @@ ended at 426 MiB after garbage collection in all six paired runs. [Night still](
 
 The daylight finish uses dark glass on the same bulbs. Their original colours return as City crosses
 into night.
+
+## 2026-12-20 · Following the lights out of the woods
+
+The Garden's winter curtains now follow several paths and reach the Great Lawn's margins. High draws 25 spans across the woods and formal garden, with 23 on Low. At the lawn the supports are shorter, so the drops follow the ground clearance while the lawn interior stays open. The added packed vertices and daytime glass copy total 0.179 MiB on High. The High east walk median ended at 426 MiB after GC on both builds. [Storza Woods at night](log/garden-lights-paths/woods-night.jpg) · [Daylight](log/garden-lights-paths/woods-day.jpg)
