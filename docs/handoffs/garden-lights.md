@@ -3,7 +3,7 @@
 ## Storza Woods reach
 
 Owner: Garden reach worker. Merge decision: Studio lead. Refs #1058.
-Measured source `0d6459f71` against main `f17fa704b`.
+Measured source `2a9909bae` against main `25a7d9ab8`.
 
 [150 m cold camera](../log/garden-lights-reach/sam.jpg) ·
 [600 m](../log/garden-lights-reach/wide.jpg) ·
