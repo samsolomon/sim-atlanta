@@ -31,7 +31,7 @@ test('a far house is a fraction of a near one', () => {
   near.dispose(); far.dispose();
 });
 
-test('a far holiday point uses the existing roof triangle and survives the block merge', () => {
+test('far holiday points use existing triangles on opposite slopes and survive the block merge', () => {
   const homes = residential(city, undefined, () => 0, () => 0, 'low');
   const plain = make();
   const lit = houseLod({
@@ -43,8 +43,15 @@ test('a far holiday point uses the existing roof triangle and survives the block
     expect(tris(lit.group)).toBe(tris(plain.group));
     const block = lit.group.children.find((o): o is HouseBlock => o instanceof HouseBlock)!;
     const style = Array.from(block.merged.geometry.getAttribute('aStyle').array);
-    expect(style.filter(n => n === -7)).toHaveLength(buildings.length);
-    expect(style.filter(n => n <= -7)).toEqual(buildings.flatMap(() => [-7, -8, -9]));
+    const normal = block.merged.geometry.getAttribute('normal');
+    const markers = style.flatMap((n, i) => n === -7 ? [i] : []);
+    expect(markers).toHaveLength(2 * buildings.length);
+    for (let i = 0; i < markers.length; i += 2) {
+      const [a, b] = [markers[i], markers[i + 1]];
+      expect(style.slice(a, a + 3)).toEqual([-7, -8, -9]);
+      expect(style.slice(b, b + 3)).toEqual([-7, -8, -9]);
+      expect(normal.getX(a) * normal.getX(b) + normal.getZ(a) * normal.getZ(b)).toBeLessThan(0);
+    }
   } finally {
     plain.dispose();
     lit.dispose();

@@ -1056,12 +1056,35 @@ export class World {
         style.push(-1);
         base.push(0);
       }
-      // Mark the three vertices of one roof triangle. The facade shader uses their
-      // interpolated coordinates for a point, leaving the roof and its shadow intact.
+      // Put a point on each side of the ridge so the nearer roof slope can light
+      // from either approach. Mark existing triangles and skip vertical gable walls.
       if (dressMass && finish?.farHolidayPoint && b.pos.length / 3 >= roofStart + 3) {
         style[roofStart] = -7;
         style[roofStart + 1] = -8;
         style[roofStart + 2] = -9;
+        let firstX = 0, firstZ = 0, other = -1, opposing = 0;
+        for (let i = roofStart * 3; i < b.pos.length; i += 9) {
+          const ax = b.pos[i + 3] - b.pos[i], ay = b.pos[i + 4] - b.pos[i + 1], az = b.pos[i + 5] - b.pos[i + 2];
+          const bx = b.pos[i + 6] - b.pos[i], by = b.pos[i + 7] - b.pos[i + 1], bz = b.pos[i + 8] - b.pos[i + 2];
+          const ny = az * bx - ax * bz;
+          if (Math.abs(ny) < .001) continue;
+          const nx = (ay * bz - az * by) / ny, nz = (ax * by - ay * bx) / ny;
+          if (i === roofStart * 3) {
+            firstX = nx;
+            firstZ = nz;
+          } else {
+            const dot = firstX * nx + firstZ * nz;
+            if (dot < opposing - .001) {
+              opposing = dot;
+              other = i / 3;
+            }
+          }
+        }
+        if (other >= 0) {
+          style[other] = -7;
+          style[other + 1] = -8;
+          style[other + 2] = -9;
+        }
       }
       if (finish?.snowFrom && dressMass) {
         const exposed = finish.snowFrom(roofY);
