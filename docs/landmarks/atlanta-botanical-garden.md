@@ -124,6 +124,8 @@ cables and dark glass bulbs are visible.
 
 ## Curtains along the Garden paths
 
+This section records the earlier layout before the Canopy Walk-only revision.
+
 The wider layout follows the paths through Storza Woods, the approach around
 Trustees Garden, the formal Garden paths and the Great Lawn margins. The
 Garden's daytime photographs show the open lawn and its relationship to the
