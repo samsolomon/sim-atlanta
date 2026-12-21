@@ -135,8 +135,21 @@ spheres in the lawn and hanging strands in the woods.
 
 City continues the hanging curtains as an illustrative treatment along the
 paths and margins. The lawn interior stays open. The added spans are roughly
-13–56 m long with estimated support heights of roughly 4–16 m above ground.
+13–56 m long with estimated support heights of roughly 4–24 m above ground.
 The strands are shorter around the smaller trees and their lower edge follows
 a clearance above the local grade. The support placements, spacing and
 colours are estimates. Daylight photographs resolving the seasonal rigging
 along the formal paths were unavailable.
+
+In the staged scene, twelve curtains draw in Storza Woods. The formal
+Garden draws thirteen on High and eleven on Low. This follows the tree
+inventory: two proposed spans have no rendered support near the Canopy Walk
+approach, and two shorter crowns near the lawn turn are present on High.
+
+The Christmas Eve comparisons are matched High views in clear weather with
+`speed=0`. Daylight is at 2 p.m. EST and night is at 10 p.m. EST.
+
+| Camera | Night | Daylight |
+| --- | --- | --- |
+| Storza Woods, `cam=1710,-4180,65,48,245` | [Before and after](../log/garden-lights-paths/woods-night.jpg) | [Before and after](../log/garden-lights-paths/woods-day.jpg) |
+| Formal Garden, `cam=1628,-3965,-65,39,350` | [Before and after](../log/garden-lights-paths/formal-night.jpg) | [Before and after](../log/garden-lights-paths/formal-day.jpg) |

@@ -1,5 +1,35 @@
 # Garden Lights in Storza Woods
 
+## Path extension
+
+Owner: Garden Lights path worker. Merge decision: Studio lead. Measured code
+`4ed8180c3` against `bf38cb228`.
+
+[Woods night](../log/garden-lights-paths/woods-night.jpg) ·
+[Woods daylight](../log/garden-lights-paths/woods-day.jpg) ·
+[Formal Garden night](../log/garden-lights-paths/formal-night.jpg) ·
+[Formal Garden daylight](../log/garden-lights-paths/formal-day.jpg) ·
+[Path layout and reference photographs](../landmarks/atlanta-botanical-garden.md#curtains-along-the-garden-paths)
+
+| High east walk | Main heap peak MiB | Head heap peak MiB | Main end after GC MiB | Head end after GC MiB |
+| --- | --- | --- | --- | --- |
+| Pair 1 | 447 | 445 | 426 | 426 |
+| Pair 2 | 451 | 455 | 426 | 426 |
+| Pair 3 | 451 | 450 | 426 | 425 |
+| Median | 451 | 450 | 426 | 426 |
+
+All six ran with 85 calls, 97 programs and 281.9 MiB peak geometry.
+Low Midtown held at 1,525,981 triangles. The staged Garden draws 25 curtains
+on High and 23 on Low, adding 0.179 MiB and 0.069 MiB of packed geometry and
+daytime colour storage respectively. High Garden night spot checks ended
+after GC at 406 MiB on both builds in the formal Garden and 400 MiB in the
+woods. The formal Garden on Low read 328 → 329 MiB after GC, and the woods
+read 329 MiB on both builds. Both camera sweeps held 97 High and 82 Low
+programs with zero late compiles. Run `pnpm data:bake` and rebuild `web/dist`
+for release.
+
+## Original three curtains
+
 Owner: Garden Lights worker. Integration and merge decision: Studio lead.
 Refs #1058. Measured code `ca8e1cb88`, main `f1083a478` with Christmas part 2 included.
 
