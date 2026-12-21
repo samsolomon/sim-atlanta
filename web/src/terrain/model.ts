@@ -785,7 +785,18 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   scenery.group.add(houses.group);
   const { minX, maxX, minZ, maxZ } = city.bounds;
   const treeAt = [PLAZA_TREE, COLONY_TREE].find(([x, z]) => x >= minX && x < maxX && z >= minZ && z < maxZ);
-  const plaza = treeAt ? plazaTree(scenery.group, sceneryGround, options.quality === 'low', treeAt) : null;
+  let treeSurface = sceneryGround;
+  if (treeAt === COLONY_TREE) {
+    const retail = sceneryCity.buildings.find(b => b.id === 'osm:way:1414724129');
+    const roof = retail?.parts?.find(p => p.id === 'podium' && pointInRing(...COLONY_TREE, p.rings[0]));
+    // Same floor and mapped part height used by World.buildingSteps for this roof deck.
+    const floor = retail && roof
+      ? retail.floorY ?? foundation(buildingFootprintForFoundation(retail), sceneryGround, grid.manifest.stepM / 2)
+      : null;
+    const roofY = floor !== null && roof ? floor + roof.h : null;
+    treeSurface = () => roofY;
+  }
+  const plaza = treeAt ? plazaTree(scenery.group, treeSurface, options.quality === 'low', treeAt) : null;
   yield 'houses';
   for (const landmark of landmarks) { landmark.group.userData.perf = 'buildings'; scenery.group.add(landmark.group); }
   yield 'landmarks attached';

@@ -7253,3 +7253,7 @@ on a 384 × 692 Low phone canvas without bloom. The three paired High east walks
 median peak on main and 452 MiB with the denser roofs, with both medians at 426 MiB after garbage
 collection. [Wide Midtown night](log/xmas-far/01-wide-night.jpg) ·
 [Ansley Park on a phone](log/xmas-far/02-phone-night.jpg)
+
+## 2026-12-21 · The tree above the shopfronts
+
+The light that looked planted in the middle of Colony Square belongs one storey up. The event organizer named the West Retail Roof, and a night photo shows the tree sharing a roofline with the shops below. City now uses the lower roof step, 3.6 m above its model floor, and takes the tree to 15.9 m at the star. From the 1,580 m camera the move is a small shift in the lights. At 170 m, the shape of the narrow roof and the equipment beside it make the placement much clearer. [Wide night](log/colony-tree-roof/01-high-night.jpg) · [Roof close-up](log/colony-tree-roof/03-close-night.jpg)

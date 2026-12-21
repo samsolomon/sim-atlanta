@@ -429,11 +429,12 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
 /** Woodruff Park. The tree is invented scenery: it is not named anywhere in the app. */
 export const PLAZA_TREE: P2 = [283, -152];
 
-/** The plaza courtyard between buildings 100 and 300. */
-export const COLONY_TREE: P2 = [844, -3733];
+/** West Retail Roof above the former Sunnies storefront. */
+export const COLONY_TREE: P2 = [828.4, -3721.9];
 
 function plazaGeometry([x, z]: P2, y: number, low: boolean, colony: boolean) {
-  const H = colony ? 12 : 14, R = colony ? 3.8 : 4.6, lit = new Builder(), all = new Builder();
+  // The Colony Square tree is 52 ft (15.85 m) including the topper.
+  const H = colony ? 13 : 14, R = colony ? 3.8 : 4.6, lit = new Builder(), all = new Builder();
   // A short trunk, so the lowest tier does not hang in the air.
   const trunk = new THREE.CylinderGeometry(.45, .55, 1.8, 7).translate(x, y + .6, z);
   all.addGeometry(trunk, '#4a3526'); trunk.dispose();
