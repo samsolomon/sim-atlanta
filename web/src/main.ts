@@ -158,8 +158,6 @@ followAction.addEventListener('click', () => {
 });
 recenter.addEventListener('click', () => follow?.recenter());
 let lastCardHTML = '';
-let holidayPlace: string | null = null;
-let dismissedHolidayPlace: string | null = null;
 const HOLIDAY_CARD_KEY = 'holiday-lights';
 let selectedBus: string | null = null;
 let selectedTrain: string | null = null;
@@ -175,17 +173,14 @@ function refreshFreightCard() {
 }
 let selectedMapFeature: { kind: 'crossing' | 'arc'; id: string } | undefined;
 let keepSharedCamera = false;
-function showCard(html: string, canFollow = false) {
+function showCard(html: string, canFollow = false, cardKey = html) {
   followPanel.hidden = !canFollow;
   if (canFollow) updateFollowPanel();
   else card.classList.remove('following-trip');
-  const holiday = holidayPlace && holidayPlace !== dismissedHolidayPlace
-    ? `<section><h2>Holiday lights</h2><p class="sub">${holidayPlace}</p></section>` : '';
-  const content = html + holiday;
-  if (lastCardHTML !== content) cardContent.innerHTML = lastCardHTML = content;
+  if (lastCardHTML !== html) cardContent.innerHTML = lastCardHTML = html;
   card.hidden = false;
   // A different selection (not a refresh of the same one) tells the A2c panel to bring it forward.
-  const key = selectedTrain ?? selectedBus ?? selectedFreight ?? (html || HOLIDAY_CARD_KEY);
+  const key = selectedTrain ?? selectedBus ?? selectedFreight ?? cardKey;
   if (key !== shownKey) {
     shownKey = key;
     card.dispatchEvent(new Event('a2-select'));
@@ -239,7 +234,6 @@ function hideCard() {
   selectedFreight = null;
 }
 function dismissCard() {
-  dismissedHolidayPlace = holidayPlace;
   hideCard();
 }
 document.addEventListener('keydown', (e) => e.key === 'Escape' && dismissCard());
@@ -724,7 +718,7 @@ async function openCity() {
       // City x-rays the vehicle on the card where it is hidden (city/ghosts.ts); the card is unchanged.
       // Freight too: its ghosts under a cover show only while it's selected (city.ts).
       selected: () => (selectedTrain ? { kind: 'train', id: selectedTrain } : selectedBus ? { kind: 'bus', id: selectedBus } : selectedFreight ? { kind: 'freight' as const, id: selectedFreight } : null),
-      selectVehicle: hit => {
+      select: hit => {
         follow?.stop();
         selectedTrain = hit?.kind === 'train' ? hit.id : null;
         selectedBus = hit?.kind === 'bus' ? hit.id : null;
@@ -732,7 +726,12 @@ async function openCity() {
         if (selectedTrain) renderTrainCard();
         else if (selectedBus) renderBusCard();
         else if (hit?.kind === 'freight') { freightCardKey = `${hit.consist}|${hit.lead}`; showCard(cityFreightCard(hit), !!follow); }
-        else hideCard();
+        else {
+          hideCard();
+          if (hit?.kind === 'holiday') {
+            showCard(`<section><h2>Holiday lights</h2><p class="sub">${hit.note}</p></section>`, false, HOLIDAY_CARD_KEY);
+          }
+        }
       },
       progress: (label) => { if (load === cityLoad) cityProgress.textContent = label; },
     });
@@ -975,7 +974,6 @@ async function leaveCityToMap() {
 }
 
 function closeCity(keepMapView = false, writeUrl = true) {
-  holidayPlace = dismissedHolidayPlace = null;
   stopWatchSlow?.();
   stopWatchSlow = null;
   cancelMapExit();
@@ -1389,19 +1387,10 @@ setInterval(() => {
   }
   followFromLink();
   startPendingFollow();
-  if (diorama && !view3d.hidden) {
-    const at = selectedAt();
-    const { x, z } = diorama.target();
-    const place = (at && diorama.holidayPlace(...lonLatToScene(CITY_ORIGIN, at.lon, at.lat))) ?? diorama.holidayPlace(x, z, selectedFreight ?? undefined);
-    if (place !== holidayPlace) dismissedHolidayPlace = null;
-    if (place !== holidayPlace && selectedFreight) freightCardKey = '';
-    holidayPlace = place;
-  }
   if (selectedTrain) renderTrainCard();
   else if (selectedBus) renderBusCard();
   else if (selectedFreight) { refreshFreightCard(); if (follow) updateFollowPanel(); }
-  else if (holidayPlace && holidayPlace !== dismissedHolidayPlace) showCard('');
-  else if (shownKey === HOLIDAY_CARD_KEY) hideCard();
+  else if (shownKey === HOLIDAY_CARD_KEY && !diorama?.holidayActive) hideCard();
   keepSharedCamera = false;
 }, 500);
 

@@ -1,12 +1,26 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { listenForTap, pickVehicle } from './pick';
+import { listenForTap, pickGround, pickVehicle } from './pick';
 
 const camera = new THREE.PerspectiveCamera(45, 1, 1, 1000);
 camera.position.set(0, 100, 0);
 camera.up.set(0, 0, -1);
 camera.lookAt(0, 0, 0);
 camera.updateMatrixWorld();
+
+it('projects a tap onto local ground at the picked location', () => {
+  const point = new THREE.Vector3(10, 20, -5);
+  const pixel = point.clone().project(camera);
+  const hit = pickGround((1 + pixel.x) * 200, (1 - pixel.y) * 200, 400, 400, camera, 0, () => 20);
+  expect(hit?.distanceTo(point)).toBeCloseTo(0);
+});
+
+it('discards sky taps', () => {
+  const horizontal = new THREE.PerspectiveCamera(45, 1, 1, 1000);
+  horizontal.position.set(0, 100, 0);
+  horizontal.updateMatrixWorld();
+  expect(pickGround(200, 50, 400, 400, horizontal, 0, () => 0)).toBeNull();
+});
 
 it('picks the nearest drawn vehicle within 24 CSS pixels and ignores expired buses', () => {
   const bus = { id: 'bus', x: 0, y: 0, z: 0, a: 0 };

@@ -72,6 +72,24 @@ export function pickVehicle(x: number, y: number, width: number, height: number,
   return null;
 }
 
+/** Approximate the tap's ground location using the same surface height as the City orbit. */
+export function pickGround(x: number, y: number, width: number, height: number,
+  camera: THREE.PerspectiveCamera, groundY: number, groundAt: (x: number, z: number) => number) {
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2(2 * x / width - 1, 1 - 2 * y / height), camera);
+  if (ray.ray.direction.y >= 0) return null;
+
+  const point = new THREE.Vector3();
+  // Refine the target-height plane with terrain under the projected tap.
+  for (let i = 0; i < 4; i++) {
+    const distance = (groundY - ray.ray.origin.y) / ray.ray.direction.y;
+    if (!(distance > 0 && distance <= camera.far)) return null;
+    ray.ray.at(distance, point);
+    groundY = groundAt(point.x, point.z);
+  }
+  return point;
+}
+
 /** OrbitControls captures pointer events on this canvas. A pan, pinch, or cancelled
  * gesture must never act as a tap, even when its final position returns to the start. */
 export function listenForTap(canvas: HTMLCanvasElement, select: (x: number, y: number) => void) {
