@@ -430,7 +430,7 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
 export const PLAZA_TREE: P2 = [283, -152];
 
 /** West Retail Roof above the former Sunnies storefront. */
-export const COLONY_TREE: P2 = [828.4, -3721.9];
+export const COLONY_TREE: P2 = [837.3, -3698.42];
 
 function plazaGeometry([x, z]: P2, y: number, low: boolean, colony: boolean) {
   // The Colony Square tree is 52 ft (15.85 m) including the topper.
