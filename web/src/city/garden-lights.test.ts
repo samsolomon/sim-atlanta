@@ -50,15 +50,35 @@ it('keeps the curtains through January 10 in Atlanta and frees them outside the 
   material.dispose();
 });
 
-it('builds no curtain layer on the Formal Garden row', () => {
-  const group = new THREE.Group();
-  const material = new THREE.MeshLambertMaterial();
-  const ground = () => -20;
-  expect(gardenLights(group, [], material, true, { minX: -1000, minZ: -4100 }, ground)).toBeNull();
-  expect(gardenLights(group, [], material, true, { minX: -1000, minZ: -3300 }, ground)).toBeNull();
-  expect(group.children).toHaveLength(0);
-  material.dispose();
-});
+it.each([[false, 4560], [true, 1650]] as const)(
+  'defers the Great Lawn display and shares the facade material (Low: %s)', (low, vertices) => {
+    const group = new THREE.Group(), camera = new THREE.PerspectiveCamera();
+    const material = new THREE.MeshLambertMaterial();
+    const ground = vi.fn(() => -20);
+    const lawn = gardenLights(group, [], material, low, { minX: -1000, minZ: -4100 }, ground)!;
+    expect(gardenLights(group, [], material, low, { minX: -1000, minZ: -3300 }, ground)).toBeNull();
+    setGardenLightsDate({ month: 12, day: 24 });
+    lawn.update(camera, 1);
+    expect(ground).not.toHaveBeenCalled();
+    camera.position.set(1590, 260, -3926);
+    lawn.update(camera, 1);
+    expect(group.children).toHaveLength(1);
+    const night = group.children[0] as THREE.Mesh;
+    expect(night.name).toBe('Great Lawn Orchestral Orbs');
+    expect(night.material).toBe(material);
+    expect(night.geometry.getAttribute('position').count).toBe(vertices);
+    expect(new Set(night.geometry.getAttribute('aStyle').array)).toEqual(new Set([-6]));
+    const dispose = vi.spyOn(night.geometry, 'dispose');
+    lawn.update(camera, 0);
+    expect(dispose).toHaveBeenCalledOnce();
+    const day = group.children[0] as THREE.Mesh;
+    expect(new Set(day.geometry.getAttribute('aStyle').array)).toEqual(new Set([-1]));
+    setGardenLightsDate({ month: 1, day: 11 });
+    lawn.update(camera, 1);
+    expect(group.children).toHaveLength(0);
+    material.dispose();
+  },
+);
 
 it.each([false, true])('draws the woods from a cold close or wide view (Low: %s)', low => {
   const group = new THREE.Group(), camera = new THREE.PerspectiveCamera();
