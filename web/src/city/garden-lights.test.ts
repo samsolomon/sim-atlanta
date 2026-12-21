@@ -68,11 +68,26 @@ it.each([[false, 4560], [true, 1650]] as const)(
     expect(night.material).toBe(material);
     expect(night.geometry.getAttribute('position').count).toBe(vertices);
     expect(new Set(night.geometry.getAttribute('aStyle').array)).toEqual(new Set([-6]));
+    const nightColors = night.geometry.getAttribute('color').array;
+    const nightPalette = new Set<string>();
+    for (let i = 0; i < nightColors.length; i += 3) {
+      nightPalette.add(`${nightColors[i]},${nightColors[i + 1]},${nightColors[i + 2]}`);
+    }
+    expect(nightPalette).toEqual(new Set(['105,173,255', '255,81,120', '255,182,80', '77,205,131', '135,98,255']));
     const dispose = vi.spyOn(night.geometry, 'dispose');
-    lawn.update(camera, 0);
+    lawn.update(camera, .49);
     expect(dispose).toHaveBeenCalledOnce();
     const day = group.children[0] as THREE.Mesh;
     expect(new Set(day.geometry.getAttribute('aStyle').array)).toEqual(new Set([-1]));
+    const dayColors = day.geometry.getAttribute('color');
+    expect(dayColors.count).toBe(vertices);
+    // Curtain glass is about .04 in linear luminance. Require at least mid-grey (.18).
+    for (let i = 0; i < dayColors.count; i++) {
+      const luminance = .2126 * dayColors.getX(i) + .7152 * dayColors.getY(i) + .0722 * dayColors.getZ(i);
+      expect(luminance).toBeGreaterThan(.18);
+    }
+    lawn.update(camera, .5);
+    expect((group.children[0] as THREE.Mesh).geometry.getAttribute('color').array).toEqual(nightColors);
     setGardenLightsDate({ month: 1, day: 11 });
     lawn.update(camera, 1);
     expect(group.children).toHaveLength(0);
