@@ -67,10 +67,14 @@ const palettes = [
 
 type Tree = World['trees'][number];
 
-function curtain(trees: readonly Tree[], low: boolean, spans: readonly Span[], ground: Ground) {
+function curtain(trees: readonly Tree[], low: boolean, spans: readonly Span[], ground: Ground, formalNight: boolean) {
   const treeAt = ([x, z]: Anchor) => trees.find(t => t.x === x && t.z === z && treeKind(t.c) === 'deciduous');
   const cables = new Builder(), bulbs = new Builder();
   const rows = low ? 4 : 6;
+  const strandDensity = formalNight ? 1.5 : 1;
+  const bulbSize = formalNight ? (low ? .55 : .48) : (low ? .25 : .20);
+  const bulbColor = new THREE.Color();
+  const white = new THREE.Color(0xffffff);
   for (const [i, [start, end]] of spans.entries()) {
     const a = treeAt(start), b = treeAt(end);
     if (!a || !b) continue;
@@ -81,8 +85,10 @@ function curtain(trees: readonly Tree[], low: boolean, spans: readonly Span[], g
     const heightA = a.y + riseA, heightB = b.y + riseB;
     const rise = Math.min(riseA, riseB);
     const sagScale = original ? 9.6 : 4 * Math.min(2.4, span * .065, rise * .16);
-    const columns = original ? (low ? 9 : 18)
-      : (low ? Math.max(4, Math.min(12, Math.round(span / 3.6))) : Math.max(5, Math.min(24, Math.round(span / 1.8))));
+    const columns = original ? (low ? 9 : 18) : Math.max(low ? 4 : 5, Math.min(
+      (low ? 12 : 24) * strandDensity,
+      Math.round(span * strandDensity / (low ? 3.6 : 1.8)),
+    ));
     const cableHeight = (u: number) => THREE.MathUtils.lerp(heightA, heightB, u) - sagScale * u * (1 - u);
     const cableEdge = (u: number, offset: number) => [a.x + dx * u, cableHeight(u) + offset, a.z + dz * u];
     for (let section = 0; section < 8; section++) {
@@ -104,12 +110,12 @@ function curtain(trees: readonly Tree[], low: boolean, spans: readonly Span[], g
         const x = a.x + dx * u - dz / span * bow;
         const z = a.z + dz * u + dx / span * bow;
         const y = top - v * drop;
-        const size = low ? .25 : .20;
-        const sx = dx / span * size, sz = dz / span * size;
+        const sx = dx / span * bulbSize, sz = dz / span * bulbSize;
         const tint = palette[Math.min(4, Math.floor(5 * ((u + v * .3) % 1)))];
         // A small upward-facing tilt keeps the same bulb visible from the City orbit and the walk.
-        bulbs.tri([x - sx, y - size, z - sz], [x + sx, y - size, z + sz],
-          [x - dz / span * size, y + size, z + dx / span * size], tint);
+        bulbs.tri([x - sx, y - bulbSize, z - sz], [x + sx, y - bulbSize, z + sz],
+          [x - dz / span * bulbSize, y + bulbSize, z + dx / span * bulbSize],
+          formalNight ? bulbColor.setHex(tint).lerp(white, .40) : tint);
       }
     }
   }
@@ -142,6 +148,7 @@ export function gardenLights(group: THREE.Group, trees: readonly Tree[], materia
   let curtainColors: ReturnType<typeof curtain> = null;
   let glowing = true;
   let attempted = false;
+  let formalNight = false;
   const dispose = () => {
     if (mesh) {
       mesh.removeFromParent();
@@ -157,11 +164,17 @@ export function gardenLights(group: THREE.Group, trees: readonly Tree[], materia
       // The bulbs are subpixel beyond this range. A small exit margin avoids rebuilds at the edge.
       const range = attempted ? 420 : 380;
       const near = camera.position.distanceToSquared(centre) < range ** 2;
+      const show = spans === formal && night >= .5;
       if (!inSeason || !near) {
         if (attempted) dispose();
-      } else if (!attempted) {
+        return;
+      }
+      // Keep the smaller dark glass by day. Only one layout is resident at a time.
+      if (attempted && show !== formalNight) dispose();
+      if (!attempted) {
         attempted = true;
-        curtainColors = curtain(trees, low, spans, ground);
+        formalNight = show;
+        curtainColors = curtain(trees, low, spans, ground, formalNight);
         if (!curtainColors) return;
         mesh = new THREE.Mesh(curtainColors.geometry, material);
         mesh.name = spans === woods ? 'Storza Woods light curtains' : 'Formal Garden light curtains';

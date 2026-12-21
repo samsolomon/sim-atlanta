@@ -7237,3 +7237,7 @@ into night.
 ## 2026-12-20 · Following the lights out of the woods
 
 The Garden's winter curtains now follow several paths and reach the Great Lawn's margins. High draws 25 spans across the woods and formal garden, with 23 on Low. At the lawn the supports are shorter, so the drops follow the ground clearance while the lawn interior stays open. The added packed vertices and daytime glass copy total 0.179 MiB on High. The High east walk median ended at 426 MiB after GC on both builds. [Storza Woods at night](log/garden-lights-paths/woods-night.jpg) · [Daylight](log/garden-lights-paths/woods-day.jpg)
+
+## 2026-12-21 · Light that holds up from the lawn
+
+At the 350 m orbit over the Great Lawn, brighter bulbs did most of the work. Even at the original strand count, doubling the bulb width let the existing City bloom pick up the coloured bands. Bringing the strands closer together then made the long runs read as curtains. The nighttime draw grew by 588 triangles on High and 156 on Low. In daylight the original dark glass gives the same frame. [Formal Garden night](log/garden-lights-formal/formal-night.jpg) · [Formal Garden day](log/garden-lights-formal/formal-day.jpg)
