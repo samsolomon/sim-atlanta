@@ -17,7 +17,7 @@ it('keeps the curtains through January 10 in Atlanta and frees them outside the 
   const curtains = gardenLights(group, trees, material, false);
   const at = (time: string) => {
     setGardenLightsDate(local(new Date(time)));
-    curtains.update(camera);
+    curtains.update(camera, 1);
   };
 
   camera.position.set(1745, 60, -4170);
@@ -29,6 +29,13 @@ it('keeps the curtains through January 10 in Atlanta and frees them outside the 
   const dispose = vi.spyOn(mesh.geometry, 'dispose');
   const disposeMaterial = vi.spyOn(material, 'dispose');
   expect(mesh.material).toBe(material);
+  const colors = mesh.geometry.getAttribute('color');
+  const lit = colors.array;
+  curtains.update(camera, 0);
+  expect(mesh.geometry.getAttribute('color')).toBe(colors);
+  expect(colors.array).not.toEqual(lit);
+  curtains.update(camera, 1);
+  expect(colors.array).toBe(lit);
   at('2027-01-10T23:59:59-05:00');
   expect(group.children).toEqual([mesh]);
   at('2027-01-11T00:00:05-05:00');

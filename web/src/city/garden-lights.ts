@@ -70,12 +70,19 @@ function curtain(trees: readonly Tree[], low: boolean) {
   geometry.setAttribute('aStyle', new THREE.BufferAttribute(style, 1));
   geometry.setAttribute('aBase', new THREE.BufferAttribute(new Float32Array(count), 1));
   compactAttributes(geometry);
-  return geometry;
+  const color = geometry.getAttribute('color') as THREE.BufferAttribute;
+  const lit = color.array;
+  const glass = color.clone();
+  const tint = new THREE.Color(0x38363b);
+  for (let i = unlit; i < count; i++) glass.setXYZ(i, tint.r, tint.g, tint.b);
+  return { geometry, color, lit, unlit: glass.array };
 }
 
 /** Build only on a visit to the Garden, with the row's already compiled facade material. */
 export function gardenLights(group: THREE.Group, trees: readonly Tree[], material: THREE.Material, low: boolean) {
   let mesh: THREE.Mesh | null = null;
+  let curtainColors: ReturnType<typeof curtain> = null;
+  let glowing = true;
   let attempted = false;
   const dispose = () => {
     if (mesh) {
@@ -83,10 +90,12 @@ export function gardenLights(group: THREE.Group, trees: readonly Tree[], materia
       mesh.geometry.dispose();
       mesh = null;
     }
+    curtainColors = null;
+    glowing = true;
     attempted = false;
   };
   return {
-    update(camera: THREE.Camera) {
+    update(camera: THREE.Camera, night: number) {
       // The bulbs are subpixel beyond this range. A small exit margin avoids rebuilds at the edge.
       const range = attempted ? 420 : 380;
       const near = camera.position.distanceToSquared(centre) < range ** 2;
@@ -94,12 +103,18 @@ export function gardenLights(group: THREE.Group, trees: readonly Tree[], materia
         if (attempted) dispose();
       } else if (!attempted) {
         attempted = true;
-        const geometry = curtain(trees, low);
-        if (!geometry) return;
-        mesh = new THREE.Mesh(geometry, material);
+        curtainColors = curtain(trees, low);
+        if (!curtainColors) return;
+        mesh = new THREE.Mesh(curtainColors.geometry, material);
         mesh.name = 'Storza Woods light curtains';
         mesh.receiveShadow = true;
         group.add(mesh);
+      }
+      if (curtainColors && glowing !== (night >= .5)) {
+        glowing = night >= .5;
+        const { color, lit, unlit } = curtainColors;
+        color.array = glowing ? lit : unlit;
+        color.needsUpdate = true;
       }
     },
     dispose,

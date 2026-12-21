@@ -1116,7 +1116,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
      * frame); a swap flags the manual shadow map for a redraw (takeGroundLodChange).
      */
     update(_dt: number, camera: THREE.Camera) {
-      garden?.update(camera);
+      garden?.update(camera, scenery.night.value);
       const p = camera.position;
       const dx = Math.max(bb.minX - p.x, 0, p.x - bb.maxX), dz = Math.max(bb.minZ - p.z, 0, p.z - bb.maxZ);
       const d = Math.hypot(dx, dz, Math.max(0, p.y - mesh.minY));
