@@ -7287,3 +7287,20 @@ so the final points face upward and occupy less screen space. The raw woods
 daylight and Formal Garden night comparisons changed zero pixels.
 [See the close camera](log/garden-lights-reach/sam.jpg) ·
 [See the Garden at 1.5 km](log/garden-lights-reach/far.jpg)
+
+## 2026-12-21: The curtains follow the bridge
+
+The daylight photo of the Canopy Walk shows that the piers lean in from outside
+the deck, and the night photos show the hanging lights in layers across the
+valley. We used the surveyed deck line to choose the trees and kept 15 of 34
+nighttime spans within 25 metres. The rest of the Garden once again has open
+views between its trees.
+
+The Formal Garden’s Christmas bulbs were a good starting point, but at 150 metres
+their bloom started to join adjacent strands. A smaller bulb kept the brighter
+colour and made the spacing visible. High now draws 2,604 triangles along the
+walk, down from 3,760, even though the strands are closer together. At 1.5 km the
+walk still has 61 coloured points. In the daytime frame from the same close
+camera, the dark glass matches pixel for pixel.
+
+[Canopy Walk on Christmas Eve, before and after](log/garden-lights-canopy/sam.jpg)
