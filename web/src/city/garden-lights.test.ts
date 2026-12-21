@@ -50,26 +50,13 @@ it('keeps the curtains through January 10 in Atlanta and frees them outside the 
   material.dispose();
 });
 
-it('builds the formal Garden spans only between drawn deciduous trees', () => {
-  const group = new THREE.Group(), camera = new THREE.PerspectiveCamera();
+it('builds no curtain layer on the Formal Garden row', () => {
+  const group = new THREE.Group();
   const material = new THREE.MeshLambertMaterial();
-  const trees = [
-    { x: 1599.5, y: -20, z: -3962.5, s: 2, c: .5, th: 7 },
-    { x: 1613.5, y: -20, z: -3966.5, s: 2, c: .1, th: 7 },
-  ];
-  const bounds = { minX: -1000, minZ: -4100 };
-  const layer = gardenLights(group, trees, material, true, bounds, () => -20)!;
-  camera.position.set(1610, 80, -3965);
-  setGardenLightsDate({ month: 12, day: 24 });
-  layer.update(camera, 1);
+  const ground = () => -20;
+  expect(gardenLights(group, [], material, true, { minX: -1000, minZ: -4100 }, ground)).toBeNull();
+  expect(gardenLights(group, [], material, true, { minX: -1000, minZ: -3300 }, ground)).toBeNull();
   expect(group.children).toHaveLength(0);
-
-  layer.dispose();
-  trees[1].c = .5;
-  layer.update(camera, 1);
-  expect(group.children.map(child => child.name)).toEqual(['Formal Garden light curtains']);
-  expect(gardenLights(group, trees, material, true, { ...bounds, minZ: -3300 }, () => -20)).toBeNull();
-  layer.dispose();
   material.dispose();
 });
 
@@ -77,7 +64,7 @@ it.each([false, true])('draws the woods from a cold close or wide view (Low: %s)
   const group = new THREE.Group(), camera = new THREE.PerspectiveCamera();
   const material = new THREE.MeshLambertMaterial();
   const trees = [[1743.5, -4147.5], [1744.5, -4177.5], [1750.5, -4210.5], [1727.5, -4185.5],
-    [1703.5, -4219.5], [1737.5, -4164.5]]
+    [1703.5, -4219.5], [1737.5, -4164.5], [1748.5, -4243.5], [1693.5, -4234.5]]
     .map(([x, z]) => ({ x, y: -30, z, s: 2, c: .5, th: 16 }));
   const bounds = { minX: -1000, minZ: -4900 };
   const curtains = gardenLights(group, trees, material, low, bounds, () => -30)!;
@@ -92,6 +79,8 @@ it.each([false, true])('draws the woods from a cold close or wide view (Low: %s)
   curtains.update(camera, 1);
   const near = group.children[0] as THREE.Mesh;
   expect(near.geometry.getAttribute('position').count).toBeGreaterThan(low ? 660 : 1200);
+  near.geometry.computeBoundingBox();
+  expect(near.geometry.boundingBox!.min.z).toBeGreaterThan(-4220);
   const disposeNear = vi.spyOn(near.geometry, 'dispose');
   for (const distance of [600, 1500]) {
     orbit(distance);
@@ -100,6 +89,8 @@ it.each([false, true])('draws the woods from a cold close or wide view (Low: %s)
     const far = group.children[0] as THREE.Mesh;
     expect(far.name).toBe('Storza Woods distant lights');
     expect(far.material).toBe(material);
+    far.geometry.computeBoundingBox();
+    expect(far.geometry.boundingBox!.min.z).toBeGreaterThan(-4220);
     expect(far.geometry.getAttribute('position').count).toBeLessThan(120);
     curtains.dispose();
   }
