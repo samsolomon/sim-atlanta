@@ -136,6 +136,7 @@ import { paintBelow, slabApplies, slabAt, slabBounds, slabEdges, slabMapArea, sl
 import type { DrapeGround } from './drape';
 import { createTrees } from '../trees/render';
 import { replacedBy, treeSitesIn } from '../trees/sites';
+import { gardenLights } from '../city/garden-lights';
 import { hasKendedaWalk, kendedaLampBlocked, kendedaTreeSize } from '../city/kendeda-walk';
 import { buildRolloutRow, rolloutPlantings, rolloutSpecies, treeMode } from '../trees/rollout-city';
 
@@ -837,6 +838,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   let farMesh: { day: THREE.Mesh; night: THREE.Mesh | null } | null = null, farOn = false, farNight = false;
   // The far boxes draw with the generic buildings' material (city/far-board.ts styledBoxMesh).
   const buildingMaterial = scenery.group.children.find((o): o is THREE.Mesh => o.userData.building && (o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh)?.material as THREE.Material | undefined;
+  const garden = kendeda && minZ <= -4210.5 && maxZ > -4147.5 && buildingMaterial
+    ? gardenLights(scenery.group, scenery.trees, buildingMaterial, options.quality === 'low') : null;
   const farHidden: THREE.Object3D[] = [];
   // deferFarBoxes (downtown, built before the page is ready): nothing of the far form is built
   // here. The boxes collect, and buildFar fits and meshes them afterwards, in slices.
@@ -1113,6 +1116,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
      * frame); a swap flags the manual shadow map for a redraw (takeGroundLodChange).
      */
     update(_dt: number, camera: THREE.Camera) {
+      garden?.update(camera, scenery.night.value);
       const p = camera.position;
       const dx = Math.max(bb.minX - p.x, 0, p.x - bb.maxX), dz = Math.max(bb.minZ - p.z, 0, p.z - bb.maxZ);
       const d = Math.hypot(dx, dz, Math.max(0, p.y - mesh.minY));
@@ -1199,6 +1203,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       winn?.dispose();
       piedmontLandscape?.dispose();
       houses.dispose();
+      garden?.dispose();
       scenery.dispose();
       group.clear();
     },
