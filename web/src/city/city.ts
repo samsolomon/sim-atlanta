@@ -221,7 +221,7 @@ const HAZE_WARM = new THREE.Color('#e9dcbb'), HAZE_SUN = new THREE.Color('#ffd9a
 const DAMPING_PER_60HZ_FRAME = 0.05;
 const GLIDE_PER_60HZ_FRAME = 0.12;
 const WHITE_INK = (import.meta.env.DEV && Number(new URLSearchParams(location.search).get('whiteink'))) || 0.9;
-import { listenForTap, pickVehicle, type FreightPick, type VehicleSelection } from './pick';
+import { listenForTap, pickGround, pickVehicle, type FreightPick, type VehicleSelection } from './pick';
 import { Snow } from './snow';
 import { boxedFromAfar, boxesFromObject, FAR_LANDMARKS, isWhiteFar, setWhiteFar } from './far-board';
 import { pickOpeningShot, shotDistance } from './opening-shots';
@@ -244,7 +244,7 @@ import { glassFloorStrength, installGlassFloor } from '../vignette/glass-floor';
 export type Quality = 'low' | 'high';
 
 export interface CityView {
-  holidayPlace(x: number, z: number, freightId?: string): string | null;
+  readonly holidayActive: boolean;
   measuredGround: boolean;
   hasFreight: boolean;
   hasTraffic: boolean;
@@ -330,7 +330,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   buses?: () => LiveBus[] | null;
   beforeFrame?: (timestamp: number) => void;
   follow?: VehicleFollow;
-  selectVehicle?: (vehicle: VehicleSelection | null) => void;
+  select?: (hit: VehicleSelection | { kind: 'holiday'; note: string } | null) => void;
   /** The vehicle the card shows now, if any: City x-rays it where it is hidden (city/ghosts.ts). */
   selected?: () => VehicleSelection | null;
   /** The bake (`pnpm data:bake`, city/downtown-bake.node.ts): called with downtown's ground and streets
@@ -2496,11 +2496,26 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     camera.position.copy(controls.target).add(off);
   };
   const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+  function holidayNote(x: number, z: number) {
+    const core = terrain?.holidayNote(x, z) ?? east?.holidayNote(x, z) ?? north?.holidayNote(x, z);
+    if (core) return core;
+    if (mosaic) for (const area of mosaic.patches.values()) {
+      const note = area.holidayNote(x, z);
+      if (note) return note;
+    }
+    return null;
+  }
   // Observe wheels for tap cancellation before the map gesture handler can consume them.
   const stopPicking = listenForTap(renderer.domElement, (clientX, clientY) => {
+    if (!options.select) return;
     const r = renderer.domElement.getBoundingClientRect();
-    options.selectVehicle?.(pickVehicle(clientX - r.left, clientY - r.top, r.width, r.height,
-      camera, trains.group, buses.positions, edges, scenery, freight?.poses, brookwood?.cars, brookwood?.freightPoses, streetcar.group));
+    const x = clientX - r.left, y = clientY - r.top;
+    const vehicle = pickVehicle(x, y, r.width, r.height, camera, trains.group, buses.positions, edges,
+      scenery, freight?.poses, brookwood?.cars, brookwood?.freightPoses, streetcar.group);
+    if (vehicle) return options.select(vehicle);
+    const ground = holiday.on ? pickGround(x, y, r.width, r.height, camera, controls.target.y, targetY) : null;
+    const note = ground && holidayNote(ground.x, ground.z);
+    options.select(note ? { kind: 'holiday', note } : null);
   });
   const stopGestures = options.mapGestures ? mapGestures(controls, renderer.domElement, rotateBy, manualCamera, { legacy: legacyCamera, easeWheel: directCamera, motionPreference,
     // Over the east strip a zoom out doesn't drag the target back west toward the board.
@@ -3687,20 +3702,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       controls.update();
     },
     target: () => ({ x: controls.target.x, z: controls.target.z }),
-    holidayPlace(x, z, freightId) {
-      if (!holiday.on) return null;
-      const noteAt = (x: number, z: number) => {
-        const core = terrain?.holidayNote(x, z) ?? east?.holidayNote(x, z) ?? north?.holidayNote(x, z);
-        if (core) return core;
-        if (mosaic) for (const area of mosaic.patches.values()) {
-          const note = area.holidayNote(x, z);
-          if (note) return note;
-        }
-        return null;
-      };
-      const freight = freightId ? locate({ kind: 'freight', id: freightId, tier: 'illustrative' }, []) : null;
-      return (freight && noteAt(freight.x, freight.z)) ?? noteAt(x, z);
-    },
+    get holidayActive() { return holiday.on; },
     pendingTarget: () => {
       const p = mosaic?.pendingTarget ?? pendingNorthTarget ?? pendingEastTarget;
       return p ? { x: p.x, z: p.z } : null;

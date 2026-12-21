@@ -7254,6 +7254,23 @@ median peak on main and 452 MiB with the denser roofs, with both medians at 426 
 collection. [Wide Midtown night](log/xmas-far/01-wide-night.jpg) ·
 [Ansley Park on a phone](log/xmas-far/02-phone-night.jpg)
 
+## 2026-12-21: A tap for the Holiday lights card
+
+At the 1,580 m Christmas Eve camera over Colony Square, the Holiday lights
+sheet covered the bottom of a 390 × 844 phone view as soon as City loaded.
+The half-second card refresh was using the camera target to look for a tree
+within 250 m. A shared link could open the sheet even with the clock paused.
+
+City's tap handler now checks vehicles first and projects the remaining tap
+onto the terrain height it uses for the orbit. The existing 250 m Colony
+Square and 180 m Woodruff Park note radii make the trees easy to tap even
+when their lights span only a few pixels. On High and Low, the Christmas
+Eve link now opens with the whole scene visible. Touching the roof tree
+opens the sheet, and closing it leaves the scene clear until the next tap.
+[High night](log/holiday-card-tap/01-high-night.jpg) ·
+[Low night](log/holiday-card-tap/02-low-night.jpg) ·
+[High daylight](log/holiday-card-tap/03-high-day.jpg)
+
 ## 2026-12-21 · The tree above the shopfronts
 
 The light that looked planted in the middle of Colony Square belongs one storey up. The event organizer named the West Retail Roof, and a night photo shows the tree sharing a roofline with the shops below. City now uses the lower roof step, 3.6 m above its model floor, and takes the tree to 15.9 m at the star. From the 1,580 m camera the move is a small shift in the lights. At 170 m, the shape of the narrow roof and the equipment beside it make the placement much clearer. [Wide night](log/colony-tree-roof/01-high-night.jpg) · [Roof close-up](log/colony-tree-roof/03-close-night.jpg)
