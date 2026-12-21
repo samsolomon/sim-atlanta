@@ -54,7 +54,7 @@ function curtain(trees: readonly Tree[], low: boolean, ground: Ground, layout: L
   const cables = new Builder(), bulbs = new Builder();
   const rows = far ? 1 : low ? 4 : 6;
   const strandDensity = lit ? 1.5 : 1;
-  const bulbSize = far ? 1.2 : lit ? (low ? .55 : .48) : low ? .25 : .20;
+  const bulbSize = far ? 1.2 : lit ? (low ? .44 : .36) : low ? .25 : .20;
   const bulbColor = new THREE.Color();
   const white = new THREE.Color(0xffffff);
   for (const [start, end, i] of canopySpans) {

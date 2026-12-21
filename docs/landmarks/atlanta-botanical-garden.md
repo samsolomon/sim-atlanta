@@ -171,7 +171,7 @@ exact support trees or attachment heights.
 City removes the historical illustrative curtains from the Formal Garden,
 Great Lawn, Trustees Garden and woods paths outside that corridor. At night
 the retained near spans use 1.5 times the strand density, bulb half-sizes of
-0.48 m on High and 0.55 m on Low, and a 40% mix toward white. Retained daylight
+0.36 m on High and 0.44 m on Low, and a 40% mix toward white. Retained daylight
 spans keep their original dark glass and thin cables. At distance the sparse
 points follow the same Canopy Walk anchors.
 
