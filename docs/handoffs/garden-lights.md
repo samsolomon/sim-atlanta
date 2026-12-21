@@ -1,5 +1,59 @@
 # Garden Lights in Storza Woods
 
+## Storza Woods reach
+
+Owner: Garden reach worker. Merge decision: Studio lead. Refs #1058.
+Measured source `2a9909bae` against main `25a7d9ab8`.
+
+[150 m cold camera](../log/garden-lights-reach/sam.jpg) ·
+[600 m](../log/garden-lights-reach/wide.jpg) ·
+[1.5 km](../log/garden-lights-reach/far.jpg) ·
+[Low woods](../log/garden-lights-reach/low.jpg) ·
+[Formal Garden night](../log/garden-lights-reach/formal.jpg) ·
+[Woods daylight](../log/garden-lights-reach/day.jpg)
+
+Fresh Chrome at 1440 × 900 showed the original lights on the exact live R67
+cold URL and after zooming out past the cutoff and back. The diagnostic load
+submitted all 372 original triangles at 97 programs. The coloured bulbs
+confirm the Christmas Eve date and night branch. The mounted row and visible
+fragments rule out bounds, residency, clipping, facade and fog as total
+culls in that capture. The reported wholly dark 150 m frame did not
+reproduce. The documented #1199 still used the same camera. The deterministic
+reach limit was 380 m on entry and 420 m on exit.
+
+On the staged board the woods now draw 34 spans on High and 19 on Low,
+compared with 12 on each tier. At the exact close camera the eye sits 136 m
+from the Woods range centre. At the 600 m and 1.5 km cameras, 123 High points
+share the existing facade material in one draw. The Garden's November 27 to
+January 10 illustrative window stays distinct from the residential roof-dot
+calendar. No facade or streaming code changed.
+
+At the matched 350 m Formal Garden night and 150 m Woods daytime cameras,
+both raw comparisons had 0 of 1,296,000 pixels changed and a maximum channel
+delta of 0. The Formal Garden curtains draw 1,966 triangles on High. The
+renderer also submits the new distant Woods batch at that camera, outside
+the visible frame.
+
+| High east walk | Main peak MiB | Head peak MiB | Main after GC MiB | Head after GC MiB |
+| --- | --- | --- | --- | --- |
+| Pair 1 | 464 | 450 | 425 | 426 |
+| Pair 2 | 445 | 450 | 426 | 426 |
+| Pair 3 | 449 | 446 | 426 | 425 |
+| Median | 449 | 450 | 426 | 426 |
+
+All six interleaved legs adopted matching downtown bakes and measured 85
+calls, 97 programs and 281.9 MiB peak geometry. Low Christmas Midtown was
+1,525,981 triangles, 77 calls and 82 programs on both builds. Low east walk
+held at 1,292,199 triangles, 68 calls, 81 programs and 336 MiB after GC.
+
+Across the 150 m, 600 m, 1.5 km and Formal Garden cameras, all eight
+clock and weather sweeps had zero late compiles. High held at 97 programs.
+Low held at 82, with 81 at 1.5 km on both builds. At 1.5 km on Low the
+single after-GC spot reading was 308 → 309 MiB and both peaks were 309 MiB.
+That view adds 71 point triangles, or 4,899 bytes of packed attributes.
+
+Run `pnpm data:bake` and rebuild `web/dist` for the release code fingerprint.
+
 ## Path extension
 
 Owner: Garden Lights path worker. Merge decision: Studio lead. Measured code
