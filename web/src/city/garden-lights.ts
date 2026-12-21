@@ -187,7 +187,7 @@ function lawnGeometry(low: boolean, ground: Ground, lit: boolean) {
       const cone = (row + col) % 3 === 0;
       const radius = cone ? .63 + (i % 4) * .07 : .46 + (i % 5) * .055;
       const height = cone ? 1.8 + (i % 4) * .30 : radius * 2;
-      const color = lit ? tint.setHex(colors[(col * 2 + row * 3) % colors.length]).lerp(white, .16) : 0x38363b;
+      const color = lit ? tint.setHex(colors[(col * 2 + row * 3) % colors.length]).lerp(white, .16) : 0xc5c8c6;
       const sides = low ? 5 : 8;
       if (cone) {
         // The molds swell just above the ground, then taper to a point.
@@ -209,7 +209,7 @@ function lawnGeometry(low: boolean, ground: Ground, lit: boolean) {
       }
     }
   }
-  // Facade base 1 keeps the dark glass out of the roof snow treatment.
+  // Facade base 1 keeps the fixture shells out of the roof snow treatment.
   return display.vertices ? lightGeometry(display, lit ? 0 : display.vertices, 1) : null;
 }
 
