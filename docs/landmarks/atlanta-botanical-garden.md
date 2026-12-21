@@ -112,3 +112,12 @@ The simulation follows the Atlanta clock from November 27 through January 10, in
 Auto or Winter. November 27 matches the city's other seasonal lights. The published 2026–27 Garden
 show starts November 14 and ends January 10. The simulation repeats its illustrative window in
 other calendar years. [Garden schedule](https://atlantabg.org/plan-your-visit/atlanta-garden-calendar/garden-lights-holiday-nights/)
+
+The matched High stills use clear weather, `cam=1752,-4168,65,46,150` and `speed=0`.
+On Christmas Eve the lamps read as coloured points above the ground and the thin carrier cables
+become visible by daylight.
+
+| Before and after | Atlanta time |
+| --- | --- |
+| [Full night](../log/garden-lights/night.jpg) | December 24, 2026, 10 p.m. |
+| [Daylight](../log/garden-lights/day.jpg) | December 24, 2026, 2 p.m. |

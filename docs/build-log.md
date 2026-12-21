@@ -7222,3 +7222,11 @@ coil as Woodruff Park, at an estimated 12 m cone scale in the courtyard. The vie
 how thoroughly the towers conceal the plaza from some angles, so the matched stills use a steeper
 view through the gap. [Wide night](log/xmas-2/wide.jpg) · [Plaza daylight](log/xmas-2/day.jpg) ·
 [Plaza night](log/xmas-2/night.jpg)
+
+## 2026-12-20 · A curtain between the hardwoods
+
+In Storza Woods, three bands of coloured bulbs hang from four of the Canopy Walk's winter hardwoods.
+The thin cable is clearest in daylight. At night, the overlapping drops make the shape legible with
+372 triangles on High and 156 on Low. They share the row's building material, and the High east walk
+ended at 426 MiB after garbage collection in all six paired runs. [Night still](log/garden-lights/night.jpg) ·
+[Daylight still](log/garden-lights/day.jpg)
