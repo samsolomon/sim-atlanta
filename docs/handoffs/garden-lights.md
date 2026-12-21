@@ -1,5 +1,41 @@
 # Garden Lights in Storza Woods
 
+## Storza Woods reach
+
+Owner: Garden reach worker. Merge decision: Studio lead. Refs #1058.
+Measured source `0d6459f71` against main `f17fa704b`.
+
+[150 m cold camera](../log/garden-lights-reach/sam.jpg) ·
+[600 m](../log/garden-lights-reach/wide.jpg) ·
+[1.5 km](../log/garden-lights-reach/far.jpg) ·
+[Low woods](../log/garden-lights-reach/low.jpg) ·
+[Formal Garden night](../log/garden-lights-reach/formal.jpg) ·
+[Woods daylight](../log/garden-lights-reach/day.jpg)
+
+Fresh Chrome at 1440 × 900 showed the original lights on the exact live R67
+cold URL and after zooming out past the cutoff and back. The diagnostic load
+submitted all 372 original triangles at 97 programs. The coloured bulbs
+confirm the Christmas Eve date and night branch. The mounted row and visible
+fragments rule out bounds, residency, clipping, facade and fog as total
+culls in that capture. The reported wholly dark 150 m frame did not
+reproduce. The documented #1199 still used the same camera. The deterministic
+reach limit was 380 m on entry and 420 m on exit.
+
+On the staged board the woods now draw 34 spans on High and 19 on Low,
+compared with 12 on each tier. At the exact close camera the eye sits 136 m
+from the Woods range centre. At the 600 m and 1.5 km cameras, 123 High points
+share the existing facade material in one draw. The Garden's November 27 to
+January 10 illustrative window stays distinct from the residential roof-dot
+calendar. No facade or streaming code changed.
+
+At the matched 350 m Formal Garden night and 150 m Woods daytime cameras,
+both raw comparisons had 0 of 1,296,000 pixels changed and a maximum channel
+delta of 0. The Formal Garden curtains draw 1,966 triangles on High. The
+renderer also submits the new distant Woods batch at that camera, outside
+the visible frame.
+
+Run `pnpm data:bake` and rebuild `web/dist` for the release code fingerprint.
+
 ## Path extension
 
 Owner: Garden Lights path worker. Merge decision: Studio lead. Measured code
