@@ -121,3 +121,22 @@ cables and dark glass bulbs are visible.
 | --- | --- |
 | [Full night](../log/garden-lights/night.jpg) | December 24, 2026, 10 p.m. |
 | [Daytime bulb finish, before and after](../log/garden-lights/day.jpg) | December 24, 2026, 2 p.m. |
+
+## Curtains along the Garden paths
+
+The wider layout follows the paths through Storza Woods, the approach around
+Trustees Garden, the formal Garden paths and the Great Lawn margins. The
+Garden's daytime photographs show the open lawn and its relationship to the
+Conservatory. Night photographs show several treatments across the walk, with
+spheres in the lawn and hanging strands in the woods.
+[Garden daytime site reference](https://atlantabg.org/map-location/great-lawn/) ·
+[Great Lawn and woods at night](https://www.robertcoakley.com/blog/2018/12/22/garden-lights-holiday-nights) ·
+[Another angle from the formal garden](https://www.hgtv.com/lifestyle/holidays/tour-atlanta-botanical-gardens-holiday-lights-pictures)
+
+City continues the hanging curtains as an illustrative treatment along the
+paths and margins. The lawn interior stays open. The added spans are roughly
+13–56 m long with estimated support heights of roughly 4–16 m above ground.
+The strands are shorter around the smaller trees and their lower edge follows
+a clearance above the local grade. The support placements, spacing and
+colours are estimates. Daylight photographs resolving the seasonal rigging
+along the formal paths were unavailable.
