@@ -11,6 +11,7 @@ import type { RowRailRun } from '../model/types';
 import { pierObstacles } from '../terrain/pier-clearance';
 import { inConnectorLanes } from '../terrain/connector-paint';
 import { officePatio } from '../city/ponce-725-patio';
+import { northAvenuePlaza } from '../terrain/eastside-trail';
 import { fordFactoryFinishes } from '../city/ford-factory';
 import { wardOfficeFinish, wardOfficeMasses } from "../city/ward-offices";
 import { factoryBuildings, factoryFinish } from "../city/telephone-factory";
@@ -281,10 +282,11 @@ async function readPatch(id: Patch | MidtownRow | SouthRow | EastRow, quality: T
   ]);
   const { terrainTransport, ...rest } = packet;
   const rail = terrainTransport && splitRowRail(id, terrainTransport.rail);
-  const context: TerrainCity & Context = {
+  const source: TerrainCity & Context = {
     ...rest, rowRail: rail?.visible,
     terrainTransport: terrainTransport && { version: 1, roads: terrainTransport.roads, rail: terrainTransport.railFallback ?? rail!.legacy },
   };
+  const context = id === 'east-s6' ? northAvenuePlaza(source) : source;
   if (context.name !== id || !Array.isArray(context.trees) || Object.entries(bounds[id]).some(([k, v]) =>
     grid.manifest.bounds[k as keyof typeof context.bounds] !== v || context.bounds?.[k as keyof typeof context.bounds] !== v) || !context.roads.length || !context.buildings.length)
     throw Error('Wrong or incomplete square-board patch ' + id);

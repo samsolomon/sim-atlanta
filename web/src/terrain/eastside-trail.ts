@@ -75,6 +75,36 @@ export function eastTrailOpening(city: TerrainCity, run: { cls: string; name?: s
 }
 
 const same = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]) < .05;
+const EAST_LANDING_TOE: P2 = [2557.8, -1940.62];
+const EAST_LANDING_CORNER: P2 = [2558.1, -1936.45];
+const EAST_LANDING_TURN: P2 = [2562.3, -1934.1];
+const EAST_LANDING_MAPPED_CORNER: P2 = [2566.66, -1937.92];
+
+/** The mapped branch crosses the office corner. Fit its landing around the corner to the
+ * outdoor paving south and west of the wall, as seen from above. Keep the street span fixed. */
+export function northAvenuePlaza<T extends TerrainCity>(city: T): T {
+  const fitted: [P2, P2][] = [
+    [[2561.45, -1944.2], [2557.4, -1944.2]],
+    [[2564.96, -1940.62], EAST_LANDING_TOE],
+    [EAST_LANDING_MAPPED_CORNER, EAST_LANDING_CORNER],
+  ];
+  const fit = <R extends Road & { kind?: string }>(roads: R[]) => roads.map(road => {
+    if (road.bridge || road.kind === 'bridge' || !eastTrail(city, road)
+      || !road.pts.some(p => fitted.some(([mapped]) => same(p, mapped)))) return road;
+    const pts = road.pts.flatMap((p, i) => {
+      const point = fitted.find(([mapped]) => same(p, mapped))?.[1] ?? p;
+      const towardSpan = same(p, EAST_LANDING_MAPPED_CORNER) && road.pts[i + 1]
+        && same(road.pts[i + 1], [2569.76, -1931.36]);
+      return towardSpan ? [point, EAST_LANDING_TURN] : [point];
+    });
+    return { ...road, pts };
+  });
+  const data = city.terrainTransport;
+  return { ...city, roads: fit(city.roads), terrainTransport: data && {
+    ...data, roads: fit(data.roads),
+  } };
+}
+
 /** Within 0.25 m: the S6/S7 seam at z -1930 cuts 0.18 m off the start of North Avenue's west bridge. */
 export const bridgeOf = (road: { pts: P2[] }) => TRAIL_BRIDGES.find(b => Math.hypot(road.pts[0][0] - b.from[0], road.pts[0][1] - b.from[1]) < .25);
 
@@ -125,7 +155,7 @@ const NORTH_AVENUE_LANDINGS: {
   },
   {
     id: 'north-avenue-east',
-    north: [[2564.96, -1940.62], [2566.66, -1937.92], [2569.56, -1932], [2570.19, -1930]],
+    north: [EAST_LANDING_TOE, EAST_LANDING_CORNER, EAST_LANDING_TURN, [2569.56, -1932], [2570.19, -1930]],
     northY: -39.8, southLead: [[2570.19, -1930]], southToe: [[2578.39, -1896.97]], southY: -39.2,
   },
 ];

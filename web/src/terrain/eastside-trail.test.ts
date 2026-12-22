@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Builder, segDist, type P2 } from '../vignette/geom';
-import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailLamps, eastTrailLights, eastTrailOpening, PCM_LINK, PONCE_RAMP, TRAIL_BRIDGES, TRAIL_WIDTH, trailDeck } from './eastside-trail';
+import s6 from '../../../pipeline/prototypes/square-board/east-s6/context.json';
+import { Builder, Line, pointInRing, segDist, type P2 } from '../vignette/geom';
+import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailLamps, eastTrailLights, eastTrailOpening, northAvenuePlaza, PCM_LINK, PONCE_RAMP, TRAIL_BRIDGES, TRAIL_DECK_WIDTH, TRAIL_WIDTH, trailDeck } from './eastside-trail';
 import type { TerrainCity, TransportRun } from './transport-data';
 
 const name = 'Atlanta Beltline Eastside Trail';
@@ -20,9 +21,9 @@ function city(row: string, bounds = { minX: 1800, maxX: 3500, minZ: -2500, maxZ:
 }
 const ground = () => -48;
 /** Metres west of the nearest trail segment; negative to the east. */
-function west(x: number, z: number) {
+function west(x: number, z: number, paths = centreline) {
   let best = Infinity, sign = 1;
-  for (const line of centreline) for (let i = 1; i < line.length; i++) {
+  for (const line of paths) for (let i = 1; i < line.length; i++) {
     const a = line[i - 1], b = line[i], d = segDist(x, z, a, b);
     if (d >= best) continue;
     best = d;
@@ -71,16 +72,21 @@ describe('the Eastside Trail', () => {
   });
 
   it('joins both North Avenue landings across the S6/S7 seam and ends on the four receiving ways', () => {
-    const toeNorth: P2[] = [[2554.4, -1942.57], [2564.96, -1940.62]];
+    const toeNorth: P2[] = [[2554.4, -1942.57], [2557.8, -1940.62]];
     const seam: P2[] = [[2552.73, -1930], [2570.19, -1930]];
     const toeSouth: P2[] = [[2571.46, -1893.32], [2578.39, -1896.97]];
     const spans: P2[][] = [[seam[0], [2562.62, -1902]], [[2570.62, -1928.63], [2576.05, -1906.62], [2576.97, -1902.8]]];
     const upper = city('east-s6', { minX: 1800, maxX: 3500, minZ: -2500, maxZ: -1930 });
-    Object.assign(upper, { roads: toeNorth.map((p, i) => ({ cls: 'cycleway', name, pts: [p, seam[i]] })) });
+    Object.assign(upper, { roads: [
+      { cls: 'cycleway', name, pts: [toeNorth[0], seam[0]] },
+      { cls: 'cycleway', name, pts: [[2561.45, -1944.2], [2564.96, -1940.62], [2566.66, -1937.92]] },
+      { cls: 'cycleway', name, pts: [[2566.66, -1937.92], [2569.76, -1931.36], seam[1]] },
+    ] });
     upper.terrainTransport!.roads = [];
     const lower = city('east-s7', { minX: 1800, maxX: 3500, minZ: -1930, maxZ: -1300 });
     lower.terrainTransport!.roads = spans.map(pts => ({ cls: 'cycleway', kind: 'bridge', name, pts }));
-    const from = eastTrailDecks(upper, 323.8).terrainTransport!.roads;
+    const plaza = northAvenuePlaza(upper);
+    const from = eastTrailDecks(plaza, 323.8).terrainTransport!.roads;
     const to = eastTrailDecks(lower, 323.8).terrainTransport!.roads;
     expect(from).toHaveLength(2);
     expect(to).toHaveLength(2);
@@ -94,6 +100,20 @@ describe('the Eastside Trail', () => {
       expect(to[i].rampToe).toBe('end');
       const [x, z] = seam[i], a = from[i].pts.at(-2)!, b = to[i].pts[1];
       expect((x - a[0]) / (z - a[1])).toBeCloseTo((b[0] - x) / (b[1] - z), 2);
+    }
+    expect(plaza.roads[1].pts[1]).toEqual(toeNorth[1]);
+    expect(plaza.roads[1].pts.at(-1)).toEqual(plaza.roads[2].pts[0]);
+
+    const office = s6.buildings.find(b => b.id === 'osm:way:741961703')!.rings[0] as P2[];
+    const approach = new Line(from[1].pts);
+    const through = [[toeNorth[0], [2552.78, -1936.43], seam[0], spans[0][1]]] as P2[][];
+    for (let s = 0; s <= approach.length; s += .25) {
+      const { x, z, nx, nz } = approach.at(s);
+      for (const d of [-TRAIL_DECK_WIDTH / 2, TRAIL_DECK_WIDTH / 2]) {
+        const px = x + d * nx, pz = z + d * nz;
+        expect(pointInRing(px, pz, office)).toBe(false);
+        expect(west(px, pz, through)).toBeLessThanOrEqual(4.5 - 1.243);
+      }
     }
   });
 
