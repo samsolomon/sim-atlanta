@@ -7378,3 +7378,14 @@ pixel check, the matched Canopy Walk frames differed by zero pixels.
 [Close night](log/garden-lights-decor/close.jpg) ·
 [350 metres at night](log/garden-lights-decor/formal.jpg) ·
 [350 metres by day](log/garden-lights-decor/day.jpg)
+
+## 2026-12-22 · The east bridge lands outdoors
+
+The two North Avenue bridges carried the trail across the road, but the east
+approach appeared to run into the wall under the blue sign. Two nodes on the
+mapped branch also belonged to the office outline. The trail-level panorama
+showed pavement curving around a planter, with room to turn toward the main
+trail. Moving the estimated toe 7.16 m west puts the branch on that outdoor
+route. Local sampling found all four toes within 17 mm of the drawn terrain.
+The nearest bridge geometry still gives the future rail strip 1.243 m of clearance.
+[See the daylight comparison](log/north-avenue-east-landing/high-day.jpg).
