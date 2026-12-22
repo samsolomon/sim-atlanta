@@ -1932,14 +1932,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     mosaic.eastSeen = target => stream.seenEastRow(target);
     mosaic.rowLeaving = () => stream.rowToLeave();
   }
-  const eastFarView = () => {
+  const eastFarView = (): import('./east-far').FarView | null => {
     if (!placeholder || !square || !mosaic) return null;
     const own = controls.target, orbitM = camera.position.distanceTo(own);
     const rows = ['r16', ...square.eastRows] as const;
     const boards = rows.map(id => ({ id, bounds: square.boardBounds[id] }));
     const all = perfOverrides.eastFarAll;
     return { orbitM: all ? 0 : orbitM, visible: all ? [...rows] : square.rowsOnScreen(camera, own.y, boards, (scene.fog as THREE.Fog).far),
-      built: rows.filter(id => mosaic.areas.has(id)), busy: mosaic.building };
+      built: rows.filter(id => mosaic.areas.has(id)), busy: mosaic.building,
+      colour: firstFrame && (!whiteModel || whiteModel.phase === 'done') };
   };
   /** East rows on screen that aren't built, in colour (east-far.ts). */
   const eastFar = square && mosaic?.east && terrain && grid ? square.createEastFar({

@@ -12,6 +12,7 @@
 import { HOUSE_BOX, OFFICE_BOX, patchFacades } from '../materials/facade';
 import * as THREE from 'three';
 import { runBudgeted, runSync, sliceBudget } from '../core/slice';
+import { drawFreewayMedians } from '../terrain/freeway-median';
 import { groundMap } from '../terrain/ground-map';
 import { groundMaterial } from '../terrain/model';
 import type { TerrainQuality } from '../terrain/surface';
@@ -42,8 +43,10 @@ export type FarView = {
   visible: string[];
   /** East rows built now. */
   built: string[];
-  /** A board is building: new far forms wait for it. */
+  /** New far forms wait for a busy board except the visible S11 opening. */
   busy: boolean;
+  /** The first colour frame has been drawn. */
+  colour?: boolean;
 };
 
 /**
@@ -369,6 +372,15 @@ export function farRow(data: PlaceholderAreaData, colors: Uint8Array, strip: Rec
   for (let i = 0; i < local.count; i++) world.set([ox + local.getX(i) / 10, local.getY(i) / 10, oz + local.getZ(i) / 10], i * 3);
   masses.setAttribute('position', new THREE.BufferAttribute(world, 3));
   if (bridge) masses = mergeRows([masses, bridge]);
+  if (data.area.id === 'east-s11') {
+    // At Cherokee the built divider meets this coarse ground. Use the same
+    // world sections, seated on the far triangles, in the existing mass draw.
+    const wall = farBuffers(), faces = wall.quads((x, y, z) => [x, y, z]);
+    drawFreewayMedians({ minX: 1800, maxX: 2300, minZ: 1150, maxZ: 1190 },
+      (x, z) => farGroundAt(data, x, z), () => null,
+      { ...faces, tri: (a, b, c, color) => faces.quad(a, b, c, c, color) });
+    masses = mergeRows([masses, wall.geometry(Float32Array)]);
+  }
   if (pcm) masses = mergeRows([masses, pcm.body]);
   masses.userData.buildingEnd = buildingEnd;
   const glows = pcm?.glows;
@@ -608,7 +620,11 @@ export function createEastFar(o: {
       if (!held.size) dropStrip();
       for (const row of failed) if (!wanted.includes(row)) failed.delete(row);
       const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing));
-      if (!row || loading || view.busy) return;
+      if (!row || loading) return;
+      // A continuous chain of near builds otherwise holds visible I-20
+      // behind Brookwood. Hidden standbys still wait their turn.
+      const early = view.colour && row === 'east-s11' && !view.built.includes(row);
+      if (view.busy && !early) return;
       loading = row;
       // A row whose files fail stays white, and is tried again only once it has left the view.
       const pending = request(row).finally(() => { loading = undefined; });

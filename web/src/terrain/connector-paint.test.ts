@@ -1,6 +1,6 @@
 import { gores, ribbons, stripePoint, sectionAt, taperedJoints, type Ribbon, type Section } from './connector-corridor';
 import { expect, it } from 'vitest';
-import type { P2 } from '../vignette/geom';
+import { pointInRing, type P2 } from '../vignette/geom';
 import { connectorLanes, connectorPoint } from './connector-lanes';
 import { inConnectorLanes, paintConnector, paintedGores, paintedStrips } from './connector-paint';
 
@@ -9,21 +9,25 @@ const city = { name: 'downtown', roads: [], buildings: [], rail: [],
 
 function recording() {
   const strokes: { points: P2[]; dash: number[]; width: number }[] = [];
+  const dividers: P2[][] = [];
   const fills: P2[][] = [], stops: [number, string][][] = [];
   let points: P2[] = [], dash: number[] = [];
   const ctx = {
-    lineWidth: 0, save() {}, restore() {}, closePath() {}, clip() {},
+    fillStyle: '', lineWidth: 0, save() {}, restore() {}, closePath() {}, clip() {},
     beginPath() { points = []; }, moveTo(x: number, z: number) { points.push([x,z]); },
     lineTo(x: number, z: number) { points.push([x,z]); },
     setLineDash(value: number[]) { dash = value; },
-    stroke() { strokes.push({ points, dash, width: this.lineWidth }); }, fill() { fills.push(points); },
+    stroke() { strokes.push({ points, dash, width: this.lineWidth }); }, fill() {
+      fills.push(points);
+      if (this.fillStyle === '#aaa596') dividers.push(points);
+    },
     createLinearGradient() {
       const colors: [number, string][] = [];
       stops.push(colors);
       return { addColorStop(at: number, color: string) { colors.push([at, color]); } };
     },
   };
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, strokes, fills, stops };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, strokes, fills, stops, dividers };
 }
 
 it.each([.48828125, .9765625])('paints every shared boundary at both sections at %s m per texel', texel => {
@@ -187,4 +191,16 @@ it('highwaySectionStep checks lane and width changes at isolated motorway joints
   }
   expect(checked.sort()).toEqual([9236169,181272988,181272994,181273015,883793717,957186067].sort());
   if (warnings.length) console.warn('highwaySectionStep pending owner checks', warnings.join(' '));
+});
+
+it('continues the I-20 median across both Cherokee clips', () => {
+  for (const [name, minX, maxX] of [['summerhill-north', -1000, 1800], ['east-s11', 1800, 3500]] as const) {
+    const { ctx, dividers } = recording();
+    const board = { ...city, name, bounds: { minX, maxX, minZ: 1100, maxZ: 1500 } };
+    paintConnector(ctx, board, 1);
+    for (let x = Math.max(1790, minX); x <= Math.min(1910, maxX); x++) {
+      expect(dividers.some(ring => [1169, 1169.5, 1170, 1170.5, 1171].some(z => pointInRing(x, z, ring))),
+        `${name} at x=${x}`).toBe(true);
+    }
+  }
 });
