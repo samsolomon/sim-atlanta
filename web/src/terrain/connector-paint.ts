@@ -218,7 +218,9 @@ for (const r of ribbons)
   }
 function medianAt(p: P2) {
   let nearest: P2 | undefined,
-    distance = 10;
+    // I-20 at Cherokee exceeds 10 m between inside stripes on both sides of
+    // the board cut. Match the raised divider's pairing distance here.
+    distance = p[0] >= 1770 && p[0] <= 2300 && p[1] > 1160 && p[1] < 1170 ? 12 : 10;
   for (const [a, b] of oppositeEdge.at(...p)) {
     const dx = b[0] - a[0],
       dz = b[1] - a[1];

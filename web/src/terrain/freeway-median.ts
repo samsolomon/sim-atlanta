@@ -141,7 +141,7 @@ const section = (p: Station) => [
 
 /** Keep bends, grade breaks and seam-adjacent stations. On level tangents many rows share one
  * concrete prism; there is no separate draw or bottom face. */
-export function drawFreewayMedians(box: Box, ground: (x: number, z: number) => number | null, seat: MedianDeckAt, builder: Builder) {
+export function drawFreewayMedians(box: Box, ground: (x: number, z: number) => number | null, seat: MedianDeckAt, builder: Pick<Builder, 'quad' | 'tri'>) {
   const at = (s: MedianSpan, p: Row) => {
     const y = medianSeat(s, p, ground(clamp(p.x, box.minX, box.maxX), clamp(p.z, box.minZ, box.maxZ)), seat);
     return y === null ? null : { ...p, y };

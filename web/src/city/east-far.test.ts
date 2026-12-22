@@ -303,3 +303,44 @@ it('draws a far East S7\'s half of the Freedom Parkway bridge, in the masses\' d
     vi.unstubAllGlobals();
   }
 });
+
+describe('Cherokee while near boards are building', () => {
+  const bounds = { minX: 1800, maxX: 3500, minZ: 1100, maxZ: 1500 };
+  const s11 = { ...area, area: { ...area.area, id: 'east-s11', bounds, ox: 2650, oz: 1300,
+    ground: { step: 40, cols: 44, rows: 11 } }, ground: new Int16Array(44 * 11).fill(20) };
+
+  it('continues the raised divider to the clip in the existing mass geometry', () => {
+    const { masses } = farRow(s11, colors, bounds);
+    const p = masses.getAttribute('position');
+    const atCut = Array.from({ length: p.count }, (_, i) => i).filter(i =>
+      p.getX(i) === 1800 && Math.abs(p.getZ(i) - 1170) < 1 && p.getY(i) > 2.7);
+    expect(atCut.length).toBeGreaterThan(0);
+  });
+
+  it('lets only visible unbuilt S11 through a busy mosaic after colour', () => {
+    const fetch = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', fetch);
+    const state = view({ visible: ['east-s11'], built: [], busy: true, colour: false });
+    const far = createEastFar({ dataRoot: '/data', quality: 'low', sceneZeroM: 323.8, strip: bounds,
+      view: () => state, mounted: id => state.built.includes(id), white() {} });
+    try {
+      far.tick(0);
+      state.colour = true;
+      state.visible = ['east-s2'];
+      far.tick(250);
+      state.visible = [];
+      state.built = ['east-s11'];
+      far.tick(500);
+      expect(fetch).not.toHaveBeenCalled();
+      state.visible = ['east-s11'];
+      state.built = [];
+      far.tick(750);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      far.tick(1000);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      far.dispose();
+      vi.unstubAllGlobals();
+    }
+  });
+});

@@ -7378,3 +7378,11 @@ pixel check, the matched Canopy Walk frames differed by zero pixels.
 [Close night](log/garden-lights-decor/close.jpg) ·
 [350 metres at night](log/garden-lights-decor/formal.jpg) ·
 [350 metres by day](log/garden-lights-decor/day.jpg)
+
+## 2026-12-22 · The road that waited for Brookwood
+
+[Returning to Cherokee Avenue](log/cherokee-s11-return.png) · [Daylight](log/cherokee-s11-day.png) · [Night](log/cherokee-s11-night.png)
+
+At Cherokee Avenue the next stretch of I-20 stayed white while City built neighbourhoods all the way north to Brookwood. On the A16, letting that visible strip ask for colour as soon as the opening appeared moved its request from 33.9 seconds to 6.7. We thought the earlier build had added a hitch. Our stopwatch started when the strip drew, so the old run skipped most of startup. Measured from first colour, all three versions caught the same slow frames. Waiting for a turn between neighbourhoods delayed the first draw from 7.8 seconds to 12.6 without smoothing the opening.
+
+There was still grass across the median on the way back. The painter looked ten metres for the opposite shoulder and the two sides here are farther apart. Matching the concrete divider’s twelve metres just at Cherokee and carrying the divider into the distant strip added 168 triangles to an existing draw. The lane paint still softens in the distance, but the divider now runs through the join.
