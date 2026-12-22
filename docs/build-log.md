@@ -6887,7 +6887,7 @@ linked in the middle of the first switch to winter. It now compiles one frame af
 about 1 s after ready, and the program sweep boots in summer and switches seasons, so it can't come back
 unnoticed. Rain streaks and snow frozen in the copy just fade out; they needed no special handling.
 
-![Piedmont Park before, about halfway and after, summer to winter](log/2026-12-17-season-fade/park.jpg)
+![Piedmont Park on main and during and after the rebased summer-to-winter fade, by day and night](log/2026-12-17-season-fade/park.jpg)
 
 [Clear](log/2026-12-17-season-fade/park.mp4) · [rain](log/2026-12-17-season-fade/park-rain.mp4) · [snow](log/2026-12-17-season-fade/park-snow.mp4)
 
