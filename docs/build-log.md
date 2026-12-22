@@ -7076,6 +7076,18 @@ The two decks near the Kroger really cross North Avenue. The BeltLine uses the w
 
 The landings looked connected from above before they passed the ground audit. At the edges the terrain poked up as much as 16 cm through the concrete. The last few metres now follow the terrain triangles. The repeat audit found zero penetrations near the bridges at either tier. Across the two rows the offline structural mesh grew by 632 triangles on High and 625 on Low. [Daylight](log/2026-12-19-north-avenue-bridges-day.jpg) · [Night](log/2026-12-19-north-avenue-bridges-night.jpg)
 
+### 2026-12-22 · The east bridge lands outdoors
+
+The two North Avenue bridges carried the trail across the road, but the east
+approach appeared to run into the wall under the blue sign. Two nodes on the
+mapped branch also belonged to the office outline. The trail-level panorama
+showed pavement curving around a planter, with room to turn toward the main
+trail. Moving the estimated toe 7.16 m west puts the branch on that outdoor
+route. Local sampling found all four toes within 17 mm of the drawn terrain.
+The nearest bridge geometry still gives the future rail strip 1.243 m of clearance.
+[See the daylight comparison](log/north-avenue-east-landing/high-day.jpg).
+
+
 ## 2026-12-20 · One opening for four tracks at Five Points
 
 The short connector disappears under cover at station 95.8 m. Its neighbours
@@ -7378,14 +7390,3 @@ pixel check, the matched Canopy Walk frames differed by zero pixels.
 [Close night](log/garden-lights-decor/close.jpg) ·
 [350 metres at night](log/garden-lights-decor/formal.jpg) ·
 [350 metres by day](log/garden-lights-decor/day.jpg)
-
-## 2026-12-22 · The east bridge lands outdoors
-
-The two North Avenue bridges carried the trail across the road, but the east
-approach appeared to run into the wall under the blue sign. Two nodes on the
-mapped branch also belonged to the office outline. The trail-level panorama
-showed pavement curving around a planter, with room to turn toward the main
-trail. Moving the estimated toe 7.16 m west puts the branch on that outdoor
-route. Local sampling found all four toes within 17 mm of the drawn terrain.
-The nearest bridge geometry still gives the future rail strip 1.243 m of clearance.
-[See the daylight comparison](log/north-avenue-east-landing/high-day.jpg).
