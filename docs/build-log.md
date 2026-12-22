@@ -6881,6 +6881,19 @@ The road audit caught a curious extra sidewalk. We had used the sidewalk colour 
 
 [MLK and Centennial in daylight](log/gulch-mlk-centennial.jpg) · City camera `-643,-72,32,54,265`, High at 13:00 on 17 December.
 
+## 2026-12-17: The tavern turns its lights on
+
+Park Tavern went in with a good day model and read as a black block at night. It now has lit hall gables,
+round tower windows, a brighter belfry, a light band along the pavilion eaves and a warm spill on the lawn,
+for no new draw or shader program (still 97 on High and 82 on Low).
+
+The surprise was the lawn. Ground spill comes from a row's night light map, and this row has none: the
+first attempt handed pools to a function that quietly returned nothing, and only a test noticed. Turning on
+the row's full map would have lit every storefront and added park lamps, so the tavern bakes a map of its
+own, 55 by 36 texels, with the shader the other rows already compile.
+
+![Park Tavern at 10 PM before and after](log/park-tavern-night/high-night.jpg)
+
 ## 2026-12-18 — Finding room for the Christmas lights
 
 On the walk south through Virginia Highland, the live heap went from 473 MiB to 440 in just over a second. A snapshot at the finish would have missed the problem. During the transition, nearby houses held 46.2 MiB of vertex arrays. Only 33.8 MiB had reached the graphics card. Of those, we could let go of 11.8 MiB of colours and facade data while keeping the precise triangles and normals that tell a tap whether a bus is behind a wall.

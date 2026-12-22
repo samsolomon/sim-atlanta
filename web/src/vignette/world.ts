@@ -1643,9 +1643,21 @@ export class World {
    * storefronts) painted into a texture over the board, added to the ground, street and
    * lot materials in proportion to the night factor.
    */
+  /** A small night light map for a few pools on the board alone, for a row with no street light map:
+   * no lamps, storefront spill or other surfaces. The shader is the row maps', so no new program. */
+  *spillSteps(pools: { at: [number, number]; r: number }[], board: THREE.Mesh) {
+    // Two clear metres round every pool: outside the map the texture repeats its black edge.
+    const area = {
+      minX: Math.floor(Math.min(...pools.map(p => p.at[0] - p.r))) - 2, maxX: Math.ceil(Math.max(...pools.map(p => p.at[0] + p.r))) + 2,
+      minZ: Math.floor(Math.min(...pools.map(p => p.at[1] - p.r))) - 2, maxZ: Math.ceil(Math.max(...pools.map(p => p.at[1] + p.r))) + 2,
+    };
+    yield* this.bakeSteps(pools.map(p => ({ x: p.at[0], z: p.at[1], pool: p.r })), board, area);
+  }
+
   /** Bakes the night light map; yields every 64 lamp pools and 64 buildings (core/slice.ts). */
-  private *bakeSteps(spots: { x: number; z: number; pool?: number; dim?: boolean }[], board?: THREE.Mesh) {
-    const b = this.b;
+  private *bakeSteps(spots: { x: number; z: number; pool?: number; dim?: boolean }[], board?: THREE.Mesh,
+    area?: { minX: number; maxX: number; minZ: number; maxZ: number }) {
+    const b = area ?? this.b;
     const PX = Math.max(1, Math.max(b.maxX - b.minX, b.maxZ - b.minZ) / this.opts.lightMapMax); // metres per texel
     const c = document.createElement('canvas');
     c.width = Math.ceil((b.maxX - b.minX) / PX);
@@ -1672,13 +1684,19 @@ export class World {
       if (++pools % 64 === 0) yield 'light map';
     }
     // Shopfront spill along building edges at street level.
-    for (const bd of this.data.buildings) {
+    for (const bd of area ? [] : this.data.buildings) {
       if (++pools % 64 === 0) yield 'light map';
       const ring = bd.rings[0];
       for (let i = 0; i < ring.length; i += 2) pool(ring[i][0], ring[i][1], 6, '255,214,160', 0.18);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
+    // The board reaches far outside a spill map and repeats its black edge. A mip level averages the
+    // lit middle into that edge, which would spread the glow across the row at a wide orbit.
+    if (area) {
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+    }
     this.lightMap = tex;
     const uniforms = {
       uLightMap: { value: tex },
@@ -1712,7 +1730,7 @@ export class World {
       mat.customProgramCacheKey = () => key + ':lightmapped';
       mat.needsUpdate = true;
     };
-    this.group.traverse(lightSurface);
+    if (!area) this.group.traverse(lightSurface);
     boards.forEach(lightSurface);
   }
   private lightMap?: THREE.Texture;
