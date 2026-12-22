@@ -6873,6 +6873,24 @@ rain's shader, so it keeps one box far wider than the board.
 
 [Snow pan](log/ui/snow-anchor/pan-snow.mp4) · [rain pan](log/ui/snow-anchor/pan-rain.mp4) (before left, after right)
 
+## 2026-12-17: Seasons dissolve instead of snapping
+
+Picking a season used to swap thousands of trees in one frame. Now City copies its last old frame into a
+2D canvas laid over the WebGL one, runs the season pass underneath, and fades the copy on the same
+ease the weather uses (gone in about 1.5 s). No shader, no extra draws. The renderer keeps no drawing
+buffer, so the copy has to be taken inside City's frame, right after the render, and the pass waits for
+it. Any camera move, resize or followed vehicle drops the copy rather than show a double image.
+
+The surprise was a shader that only a season switch could compile. A board booted in summer draws no
+bare limbs, so the ink pass's mask program for instanced foliage (one program, 96 to 97 on High)
+linked in the middle of the first switch to winter. It now compiles one frame after the boot prewarm,
+about 1 s after ready, and the program sweep boots in summer and switches seasons, so it can't come back
+unnoticed. Rain streaks and snow frozen in the copy just fade out; they needed no special handling.
+
+![Piedmont Park on main and during and after the rebased summer-to-winter fade, by day and night](log/2026-12-17-season-fade/park.jpg)
+
+[Clear](log/2026-12-17-season-fade/park.mp4) · [rain](log/2026-12-17-season-fade/park-rain.mp4) · [snow](log/2026-12-17-season-fade/park-snow.mp4)
+
 ### 2026-12-18 · One street level at MLK and Centennial
 
 At MLK and Centennial a driver and a pedestrian could reach the same corner nearly five metres apart vertically. We fitted the four approaches to one junction at 325.9 m and gave the sidewalks the same cross sections as the road. Mitchell Street still passes underneath to the south. Replacing the independent decks saved 13,164 triangles on Low.
