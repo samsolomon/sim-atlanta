@@ -7418,3 +7418,17 @@ closed both gaps. The first offline bake puts today’s board in 60 leaves. It
 keeps 1,545 tree crowns whole across their edges.
 
 [The Greenway across two decoded leaves](log/i285-tile-pr1/greenway.png)
+
+## 2026-12-23 · Two ways to send a roof
+
+At Cherokee Avenue the house roofs, walls and crowns in the two eastern rows
+took 683,122 bytes as ready triangles. Sending outlines and tree dimensions
+instead took 96,408 bytes. The Worker drew the same geometry. In daylight on
+High, 0.0242% of the central crop changed between the two encodings.
+
+Moving the camera 195 metres east and coming back made a much bigger difference.
+City kept the close row mounted on the return. With the new roofs and sharper
+paint, 22.54% of the picture still changed, down from 33.32%. The compact version
+also cost one more draw at the first stop. The [three-way comparison](log/i285-tile-pr2/01-cherokee.jpg)
+and [return](log/i285-tile-pr2/03-back.jpg) are for visual review. The public map
+still uses its original renderer.

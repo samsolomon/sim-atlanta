@@ -84,9 +84,15 @@ it('builds coloured packets for the existing mask',()=>{
       const source=leaf.detail[row];
       if(!source)continue;
       const compact={schema:1,mode:'compact',source},hot={schema:1,mode:'hot',mesh:expand(source)};
-      const a=decode(compact),b=decode(hot);
+      const assets={compact:put(compact),hot:put(hot)};
+      function read(spec:{hash:string;bytes:number}){
+        const bytes=readFileSync(join(out,spec.hash));
+        if(sha(bytes)!==spec.hash || bytes.length!==spec.bytes)throw Error(key);
+        return decode(JSON.parse(gunzipSync(bytes).toString()));
+      }
+      const a=read(assets.compact),b=read(assets.hot);
       for(const k of Object.keys(a))if(!Buffer.from(a[k].buffer).equals(Buffer.from(b[k].buffer)))throw Error(key);
-      rows[row].push({key,compact:put(compact),hot:put(hot),triangles:a.idx.length/3});
+      rows[row].push({key,...assets,triangles:a.idx.length/3});
     }
   }
   const upper:Record<string,any>={};

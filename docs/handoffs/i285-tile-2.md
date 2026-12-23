@@ -21,6 +21,7 @@ From the repository root with the listener verified, use the same scratch direct
 
 ```sh
 node web/scripts/tiles/capture.mjs "$I285_TILES/shots" http://127.0.0.1:5522 current equal candidate
+node web/scripts/tiles/capture.mjs "$I285_TILES/shots" http://127.0.0.1:5522 current equal candidate --homes
 .venv/bin/python web/scripts/tiles/sheet.py "$I285_TILES/shots" docs/log/i285-tile-pr2
 ```
 
@@ -29,7 +30,7 @@ node web/scripts/tiles/capture.mjs "$I285_TILES/shots" http://127.0.0.1:5522 cur
 Only the separate comparison configuration instruments City. It assembles 45 row
 fragments of L0 across S1–S11. Both encodings use the same far wall order, roof
 triangles, colours and painted windows. Compact sends rings and tree parameters.
-Hot sends expanded attributes. Tests compare every typed array before staging.
+Hot sends expanded attributes. Tests compare every typed array from the emitted files.
 The pitched roofs on small quadrilaterals and November tree colours are illustrative.
 S10 and S11 paint at 1.5 texels per metre in both test arms. Keep the existing median,
 decks, rails, lighting, spires and hand-built landmarks. A batch whose landmark
@@ -45,3 +46,30 @@ fallback or the memory cost of replacing all City layers.
 The comparison bundle embeds its immutable list. Serve the named hash paths
 without automatic gzip decoding. A failed comparison must be rerun. No new
 visitor request, Worker route, deploy or shader change.
+
+Close each local test tab on completion, on timeout and on failure. The capture
+runner owns one temporary Chrome process per tier, clock and arm. Its finalizer
+closes that process by PID. Do not close any other browser or tab.
+
+The three facade fixtures compare actual expanded wall positions, normals, colours
+and indices to City’s independent far-row builder. All 45 pairs of compressed
+packets are read back and hashed before comparing typed arrays. Across all
+eleven east rows, the compact inputs took 614,786 bytes, versus 4,720,048 bytes
+for the hot meshes. The S10 and S11 subset took 96,408 versus 683,122 bytes.
+These figures omit the shared City data, upper levels and ground textures.
+
+## Review status
+
+PR 1 is [#1220](https://github.com/samsolomon/sim-atlanta/pull/1220) at
+`379ec2827`. Its checks passed. The app and staged data in the flag-off Vite builds
+of both branches matched main. All six High east walk runs settled at 423 MiB.
+Main peaks were 439, 447 and 440 MiB. Head peaks were 441, 446 and 442 MiB.
+
+The [first frame](../log/i285-tile-pr2/01-cherokee.jpg) crosses the 4% review
+trigger on both tiers at both clocks. See the [return](../log/i285-tile-pr2/03-back.jpg),
+[Reynoldstown houses](../log/i285-tile-pr2/13-residential.jpg), [full board](../log/i285-tile-pr2/12-board.jpg)
+and [all scores](../log/i285-tile-pr2/scores.md). Cold and returned rows still
+differ. The existing full-board draw still has white sections where no coloured
+row has mounted. At Cherokee the experiment uses an extra draw and the full board
+uses two extra draws. Keep this draft off the release path. A16 and Sam's review
+are outstanding.

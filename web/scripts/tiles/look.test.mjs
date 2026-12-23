@@ -22,8 +22,18 @@ describe('painted tile facades',()=>{
       expect([...draw.attributes.aStyle.array.slice(0,20)]).toEqual([...Array(16).fill(style),...Array(4).fill(-1)]);
       expect([...draw.attributes.color.array.slice(0,3)]).toEqual([...paint.slice(0,3)]);
       expect([...draw.attributes.color.array.slice(48,51)]).toEqual([...paint.slice(3)]);
-      const source={roofs:[[vertices,[92,81,70],1.5]],trees:[[x,0,12,10,3,1]]};
-      expect(decode({schema:1,mode:'compact',source})).toEqual(decode({schema:1,mode:'hot',mesh:expand(source)}));
+      const source={buildings:[[vertices,0,Array.from(paint),tris]],roofs:[[vertices,[92,81,70],1.5]],trees:[[x,0,12,10,3,1]]};
+      for(const packet of [{schema:1,mode:'compact',source},{schema:1,mode:'hot',mesh:expand(source)}]){
+        const actual=decode(JSON.parse(JSON.stringify(packet)));
+        const [count,indices]=actual.ranges;
+        expect(count).toBe(part.userData.buildingEnd);
+        expect(indices).toBe(30);
+        for(const [attribute,array] of [['position',actual.p],['normal',actual.n],['color',actual.c]]){
+          expect([...array.slice(0,count*3)]).toEqual([...part.attributes[attribute].array.slice(0,count*3)]);
+        }
+        expect([...actual.idx.slice(0,indices)]).toEqual([...part.index.array.slice(0,indices)]);
+        expect(actual.idx.length).toBe(indices+3*(4+13));
+      }
     });
   }
 });
