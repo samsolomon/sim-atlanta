@@ -34,3 +34,43 @@ parents. Worker JSON costs use four times the uncompressed size. Reserve
 allowances for agents, post passes and shadows. These allowances are estimates.
 They do not replace measured scene, heap, draw or device gates. The existing
 City renderer still owns mounted near areas, vehicles and landmark lighting.
+
+## Flag-off measurements
+
+The normal Vite output matched the main control byte for byte. The PNG pairs
+differed above 24 in 4,260 default, 84 traffic and 999 Christmas pixels.
+These are separate browser launches. Draws, triangles and programs matched
+within each pair, at 161 / 4,428,698 / 97, 80 / 1,624,113 / 97 and
+77 / 1,526,313 / 82 respectively. No new shipped files.
+
+High east walk in MiB | Main peak | Head peak | Main after GC | Head after GC
+---|---:|---:|---:|---:
+1 | 454 | 440 | 424 | 423
+2 | 446 | 455 | 424 | 424
+3 | 454 | 449 | 424 | 423
+Median | 454 | 449 | 424 | 423
+
+Every High pair settled with 97 programs, 85 calls and 3,198,453 triangles.
+Low walk after GC was 336 / 329 / 329 MiB in December, April and July.
+Low seams measured 169.3 / 198.2 MiB geometry and 322 / 356 MiB heap
+(settled and peak). These are controls for the unchanged production build.
+
+## Comparison observations
+
+[Matched cuts](../log/i285-tile-pr3/cuts.jpg) and [pass and category counts](../log/i285-tile-pr3/counts.md).
+One and two Workers returned the same counts on both tiers. First colour
+ranged from 1.16 to 1.28 seconds, a single trial per configuration.
+No candidate introduced a program. The first Low run discarded a stale
+9,751,408 byte S9 reservation and recovered detail at the next stop.
+
+All whole-frame counts at 3 and 10 km were within 1.3% of control. The
+untagged group fell from 44,798 to 22,331 triangles at 10 km as the index
+filter skipped 46,601 triangles in the detailed geometry. This exceeds
+20% in that group. At 3 km the sharp maps still add two draws. The white
+placeholders are shared with the control. Do not roll out on this evidence.
+
+The first review found two recovery defects. Keep tree dots on the coarse
+map and give denied or softened detail another chance when visible. The
+old program counter also attributed unrelated compiles during downloads to
+S11. Track the actual draw callbacks and compare with City. The traffic
+update refreshes the camera matrix before culling.

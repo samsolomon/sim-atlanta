@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import manifest from 'virtual:tile-look';
-import { Admission, cost, cut, MiB, priority } from './admission.mjs';
+import { Refinements, Admission, cost, cut, MiB, priority } from './admission.mjs';
 
 const params=new URLSearchParams(location.search);
 export const arm=params.get('tiles');
 export const enabled=arm==='equal'||arm==='candidate'||arm==='hot';
 export const width=params.get('workers')==='2'?2:1;
+const retries=new Refinements();
 export const ledger=new Admission(params.get('q')==='high'?'high':'low');
 const data={generation:0,firstColour:null as number|null,traffic:false,
-  programs:0,cut:[] as any[],culled:0,selected:[] as string[],cost:{},rejected:ledger.rejected};
+  tileCompiles:0,programs:0,cut:[] as any[],culled:0,selected:[] as string[],cost:{},rejected:ledger.rejected};
 if(enabled)(window as any).tileAudit=data;
 let view:any, previous='', last=0;
 const box=new THREE.Box3(), frustum=new THREE.Frustum(), matrix=new THREE.Matrix4();
@@ -64,8 +65,9 @@ export function reserveRow(row:string,list:any[],mode:string){
   // Held row, merged strip, newly assembled strip and transient Worker JSON.
   const peak=cost({decoded:decoded*4,upload:decoded*2,textures,passes,
     transfer:manifest.parents[row].transient+n(i=>i[mode].bytes+i[mode].raw*4)});
+  retries.record(row,ledger.generation);
   const value=benefit(row);
-  return ledger.reserve({id:row,cost:peak,resident,programs:data.programs,visible:value>0,
+  return ledger.reserve({id:row,cost:peak,resident,programs:data.tileCompiles,visible:value>0,
     speculative:value===0,benefit:value});
 }
 export function admitBase(tier:string){
@@ -85,10 +87,10 @@ export function admitBase(tier:string){
   if(!token)throw Error('Shared tile budget');
   ledger.retain(token);
 }
-export function publishRow(token:any,list:any[],parts:THREE.BufferGeometry[],alive:()=>boolean){
+export function publishRow(token:any,list:any[],parts:THREE.BufferGeometry[],ground:THREE.BufferGeometry){
   const keys=list.map(item=>item.key);
-  const ready=new Map(keys.map((id,i)=>[id,{ground:alive(),masses:!!parts[i]?.index,traffic:data.traffic}]));
-  return ledger.publish(token,keys,ready,data.programs);
+  const ready=new Map(keys.map((id,i)=>[id,{ground:!!ground.attributes.position?.count,masses:!!parts[i]?.index,traffic:data.traffic}]));
+  return ledger.publish(token,keys,ready,data.tileCompiles);
 }
 export function colour(){
   if(data.firstColour===null)data.firstColour=performance.now();
@@ -126,4 +128,24 @@ export function rankRows(rows:string[],visible:string[],built:string[]){
   if(!enabled)return rows;
   const opening=(id:string)=>visible.includes(id)&&!built.includes(id);
   return [...rows].sort((a,b)=>Number(opening(b))-Number(opening(a))||benefit(b)-benefit(a));
+}
+
+export function refine(id:string,view:{visible:string[];built:string[]}){
+  return enabled&&!!manifest.rows[id]&&retries.wanted(id,ledger.generation,
+    view.visible.includes(id)&&!view.built.includes(id),hasDetail(id));
+}
+
+// Only changes between these two callbacks belong to this mesh. Booting City
+// compiles unrelated layers while the Worker awaits data.
+export function observePrograms(mesh:THREE.Mesh){
+  (window as any).tilePrograms??=0;
+  let before=0;
+  mesh.onBeforeRender=renderer=>{before=renderer.info.programs?.length??0;};
+  mesh.onAfterRender=renderer=>{
+    const added=(renderer.info.programs?.length??0)-before;
+    if(added>0){
+      data.tileCompiles+=added;
+      (window as any).tilePrograms=data.tileCompiles;
+    }
+  };
 }

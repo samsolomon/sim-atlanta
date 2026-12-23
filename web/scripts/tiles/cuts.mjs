@@ -25,7 +25,7 @@ for(const tier of ['low','high']){
             return {areas:[...d.areas().keys()].sort(),geometry:d.renderer.info.memory.geometries,
               camera:d.camera.position.toArray(),programs:d.renderer.info.programs.length,
               far:Array.from({length:11},(_,i)=>'east-s'+(i+1)).filter(id=>d.eastFar.shows(id)),
-              generation:a?.generation,packets:window.tileLog?.length,held:a?.selected,queued:a?.pending};
+              tilePrograms:window.tilePrograms??0,generation:a?.generation,packets:window.tileLog?.length,held:a?.selected,queued:a?.pending};
           })()`);
           if(!frame||frame.areas.length<10||frame.queued||(!cam&&!frame.far.includes('east-s11'))){stable=0;continue;}
           const key=JSON.stringify(frame);
@@ -50,7 +50,8 @@ for(const tier of ['low','high']){
         if(JSON.stringify(frame.areas)!==JSON.stringify(ref.frame.areas)||JSON.stringify(frame.far)!==JSON.stringify(ref.frame.far))errors.push('coverage');
         if(frame.camera.some((v,i)=>Math.abs(v-ref.frame.camera[i])>.05))errors.push('camera');
         if(arm!=='current'&&(!frame.packets||!audit?.firstColour||audit.firstColour>8000))errors.push('opening');
-        if(audit?.rejected.some(r=>r.reason==='compile'))errors.push('late compile');
+        if(audit&&frame.far.some(row=>!frame.held.includes(row)))errors.push('coarse visible row');
+        if(frame.tilePrograms>ref.frame.tilePrograms||audit?.rejected.some(r=>r.reason==='compile'))errors.push('late compile');
         failed||=!!errors.length;
         console.log(key,stats.total.tri,stats.total.calls,frame.programs,audit?.firstColour,audit?.skippedTriangles,audit?.rejected,errors);
       }

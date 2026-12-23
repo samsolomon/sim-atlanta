@@ -74,3 +74,15 @@ it('retains joins and restores both rows after a reverse pan',()=>{
   expect(cull(draw,{intersectsBox:()=>true})).toBe(0);
   expect([...draw.index.array]).toEqual(Array.from({length:15},(_,i)=>i));
 });
+
+import {Refinements} from './admission.mjs';
+it('retains the parent and retries a stale or softened visible row on return',()=>{
+  const r=new Refinements(),row='east-s11';
+  r.record(row,1);
+  expect(r.wanted(row,1,true,true)).toBe(false);
+  expect(r.wanted(row,1,true,false)).toBe(true);
+  r.record(row,1);
+  expect(r.wanted(row,1,true,false)).toBe(false);
+  expect(r.wanted(row,2,false,false)).toBe(false);
+  expect(r.wanted(row,3,true,false)).toBe(true);
+});

@@ -33,13 +33,14 @@ export default defineConfig(env=>{
   function load(row:string){return loadReserved(row,token=>loadRow(row,token));}
   async function loadRow(row:string,token:any) {`);
         replace('    strip ??= makeStrip();',`
-    const detail = await prepare(row,()=>!disposed && !o.signal?.aborted && wanted.includes(row),token);
+    const prepared = await prepare(row,token);
     if(disposed || o.signal?.aborted || !wanted.includes(row)){bridge?.dispose();return;}
+    if(held.has(row)&&!prepared.parts){bridge?.dispose();return;}
     strip ??= makeStrip();`);
-        replace('    const lamps = form.glows',`    const coarseMasses = form.masses;\n    form.masses = combine(form.masses,detail);
+        replace('    const lamps = form.glows',`    const detail=publish(row,token,prepared,form.land);\n    const coarseMasses = form.masses;\n    form.masses = combine(form.masses,detail);
     const lamps = form.glows`);
         replace('const trees = (city.trees ?? []).slice(0, city.treeLowCount);',
-          "const trees = hasDetail(row) ? [] : (city.trees ?? []).slice(0, city.treeLowCount);");
+          "const trees = scale && hasDetail(row) ? [] : (city.trees ?? []).slice(0, city.treeLowCount);");
         replace("row: string, rail: readonly RowRailRun[]) {","row: string, rail: readonly RowRailRun[], scale?:number) {");
         replace("undefined, FAR.pxPerM[quality]","undefined, scale ?? FAR.pxPerM[quality]");
         replace("    const lamps = form.glows",`
@@ -51,7 +52,7 @@ export default defineConfig(env=>{
       ground.receiveShadow=true;
       ground.visible=false;
       ground.raycast=()=>{};
-      group.add(ground);
+      observePrograms(ground); group.add(ground);
       form.focus=ground;
     }
     const lamps = form.glows`);
@@ -66,7 +67,10 @@ export default defineConfig(env=>{
           'wanted = rankRows(farRows(view,new Set(held.keys())),view.visible,view.built);');
         replace('    held.set(row, { ...form, lamps, railGround, shown: false });',`
     const entry={ ...form, lamps, railGround, shown: false };
+    const previous=held.get(row);
+    if(previous)dropLamps(previous);
     held.set(row,entry);
+    if(previous?.shown){ show(row,entry,true); rebuild(); }
     if(detail.length)backing(row,()=>{
       entry.masses.dispose();
       entry.masses=coarseMasses;
@@ -77,6 +81,9 @@ export default defineConfig(env=>{
       }
       if(entry.shown)rebuild();
     });`);
+        replace("const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing));",
+          "const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing)) ?? wanted.find(id=>!failed.has(id)&&refine(id,view));");
+        replace('    group.add(land, masses);','    observePrograms(land); observePrograms(masses); group.add(land, masses);');
         replace('held.clear();','for(const row of held.keys())forget(row); held.clear();');
         replace('held.delete(row);','held.delete(row); forget(row);');
         replace('if (dirty) rebuild();\n      if (now', 'if (dirty) rebuild();\n      if(strip)updateCells(strip.masses.geometry);\n      if (now');
@@ -85,7 +92,7 @@ export default defineConfig(env=>{
         farWindows(mesh.geometry, parts);
         if(enabled){cells(mesh.geometry,parts); bindCrowns(mesh.geometry,parts,night.value);}
       }`);
-        return "import {cells} from '../../scripts/tiles/cells.mjs';\nimport {rankRows,backing,hasDetail,forget,updateCells} from '../../scripts/tiles/session';\nimport {bindCrowns,shade} from '../../scripts/tiles/crowns.mjs';\nimport {loadReserved,prepare,combine,enabled} from '../../scripts/tiles/prepare';\n"+code;
+        return "import {cells} from '../../scripts/tiles/cells.mjs';\nimport {observePrograms,refine,rankRows,backing,hasDetail,forget,updateCells} from '../../scripts/tiles/session';\nimport {bindCrowns,shade} from '../../scripts/tiles/crowns.mjs';\nimport {loadReserved,prepare,publish,combine,enabled} from '../../scripts/tiles/prepare';\n"+code;
       }
     }]
   });

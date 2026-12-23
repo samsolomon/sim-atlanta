@@ -29,6 +29,8 @@ export class Admission {
   }
   start(visible) {
     this.generation++;
+    // Recover speculation only after pressure has actually subsided.
+    if(!this.speculative&&fields.every(k=>this.total()[k]<this.cap[k]*.8))this.speculative=true;
     for(const e of this.held.values()){
       e.visible=visible.has(e.id);
       if(e.visible)e.used=++this.tick;
@@ -135,4 +137,18 @@ export async function dispatch(list,width,load){
   await Promise.all(Array.from({length:Math.min(width,list.length)},consume));
   if(failed)throw failed;
   return result;
+}
+
+// One retry after a failed attempt, then wait for a new camera generation.
+// A successful row that is softened later gets a fresh opportunity on return.
+export class Refinements {
+  attempts=new Map();
+  record(id,generation){
+    const prev=this.attempts.get(id);
+    this.attempts.set(id,{generation,count:prev?.generation===generation?prev.count+1:1});
+  }
+  wanted(id,generation,visible,detailed){
+    const prev=this.attempts.get(id);
+    return visible&&!detailed&&(!prev||prev.generation!==generation||prev.count<2);
+  }
 }

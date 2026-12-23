@@ -42,22 +42,28 @@ export async function loadReserved(row:string,load:(token:any)=>Promise<void>){
   }
   finally{if(token)ledger.cancel(token,'withdrawn');}
 }
-export async function prepare(row:string,alive:()=>boolean,token:any) {
+export async function prepare(row:string,token:any) {
   if(!enabled || !manifest.rows[row])return [];
   const mode = arm==='candidate'?'compact':'hot';
   const list=order(manifest.rows[row]);
   if(!token)return [];
   try{
     const parts=await dispatch(list,width,(item:any)=>packet(item[mode]));
-    if(!publishRow(token,list,parts,alive))return [];
-    log.push({row,mode,bytes:list.reduce((n:number,e:any)=>n+e[mode].bytes,0),
-      triangles:list.reduce((n:number,e:any)=>n+e.triangles,0)});
-    return parts;
+    return {parts,list,mode};
   }catch(error){
     ledger.cancel(token);
     console.warn('Retaining City far form',row,error);
     return [];
   }
+}
+
+export function publish(row:string,token:any,prepared:any,ground:THREE.BufferGeometry){
+    if(!prepared.parts)return [];
+    const {list,parts,mode}=prepared;
+    if(!publishRow(token,list,parts,ground))return [];
+    log.push({row,mode,bytes:list.reduce((n:number,e:any)=>n+e[mode].bytes,0),
+      triangles:list.reduce((n:number,e:any)=>n+e.triangles,0)});
+    return parts;
 }
 
 export function combine(base:THREE.BufferGeometry,parts:THREE.BufferGeometry[]){
