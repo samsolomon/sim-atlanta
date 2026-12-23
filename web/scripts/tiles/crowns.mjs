@@ -24,13 +24,20 @@ export function bindCrowns(geometry,parts,night) {
 
 export function shade(geometry,night) {
   const {trees}=geometry.userData;
-  const gain=Math.round(255-162*night);
+  // The scene already dims the far Lambert batch after dusk. Match the
+  // same crowns on the near row at 22:20, scaling all three channels alike.
+  const gain=Math.round(255+172*night);
+  const trunk=Math.round(255-162*night);
   if(!trees?.length || (geometry.userData.gain===gain&&geometry.userData.epoch===epoch))return;
   geometry.userData.gain=gain;
   geometry.userData.epoch=epoch;
   const attr=geometry.attributes.color;
   for(const {start,day} of trees) {
-    for(let i=0;i<day.length;i++)attr.array[start+i]=Math.min(255,Math.round(day[i]*gain*(i%117<90?season[i%3]:1)/255));
+    // expand() emits ten crown triangles then three trunk triangles.
+    for(let i=0;i<day.length;i++){
+      const scale=i%117<90?gain*season[i%3]:trunk;
+      attr.array[start+i]=Math.min(255,Math.round(day[i]*scale/255));
+    }
   }
   attr.needsUpdate=true;
 }

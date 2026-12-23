@@ -8,6 +8,8 @@ import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 
+import { connectCdp, TargetCleanupError, withOwnedTarget } from './device-gate/a16-cdp.mjs';
+
 const execute = promisify(execFile);
 
 const mime = {
@@ -112,8 +114,9 @@ function runUrl(origin, input) {
   return { url, runId };
 }
 
-async function main() {
+export async function main(args = process.argv.slice(2), connect = connectCdp) {
   const { values, positionals } = parseArgs({
+    args,
     allowPositionals: true,
     options: {
       mode: { type: 'string', default: 'manual' },
@@ -158,6 +161,8 @@ async function main() {
   const socket = `tcp:${actualPort}`;
 
   let mapped = false;
+  let forwardPort;
+  let cdp;
   let interrupted;
   const stop = signal => {
     interrupted = signal;
@@ -171,6 +176,13 @@ async function main() {
     if (android) {
       await adb('reverse', '--no-rebind', socket, socket);
       mapped = true;
+      if (interrupted) return;
+      const forwarded = await adb('forward', 'tcp:0', 'localabstract:chrome_devtools_remote');
+      const port = Number(forwarded.stdout.trim());
+      if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('adb did not return a CDP forwarding port');
+      forwardPort = port;
+      if (interrupted) return;
+      cdp = await connect(forwardPort);
     }
     for (const run of runs) {
       if (interrupted) break;
@@ -178,18 +190,34 @@ async function main() {
       const completion = new Promise(done => { run.finish = done; });
       let timer;
       let launchError;
+      let cleanupError;
       try {
         console.error(run.url.href);
-        if (android) {
-          const quoted = `'${run.url.href.replaceAll("'", "'\\''")}'`;
-          const { stdout, stderr } = await adb('shell', `am start -W -S -a android.intent.action.VIEW -d ${quoted} com.android.chrome`);
-          if (/^Error\b/m.test(stdout + stderr)) throw new Error((stdout + stderr).trim());
+        async function waitForReport() {
+          timer = setTimeout(run.finish, timeout);
+          await completion;
         }
-        timer = setTimeout(run.finish, timeout);
-        await completion;
+
+        if (cdp) {
+          await withOwnedTarget(cdp, origin, async sessionId => {
+            if (interrupted) return;
+            const navigation = await cdp.send('Page.navigate', { url: run.url.href }, sessionId);
+            if (navigation.errorText) throw Error(navigation.errorText);
+            await waitForReport();
+          }, replacement => {
+            cdp.close();
+            cdp = replacement;
+          });
+        } else {
+          await waitForReport();
+        }
       } catch (error) {
-        launchError = error.message;
-        console.error(launchError);
+        if (error instanceof TargetCleanupError) {
+          cleanupError = error;
+        } else {
+          launchError = error.message;
+          console.error(launchError);
+        }
       } finally {
         clearTimeout(timer);
         current = undefined;
@@ -198,14 +226,31 @@ async function main() {
       const summary = summarize(run.runId, run.data, failure);
       console.log(summary);
       if (values.output) await appendFile(values.output, JSON.stringify({
-        ...JSON.parse(summary), requestedUrl: run.url.href, data: run.data, launchError,
+        ...JSON.parse(summary), requestedUrl: run.url.href, data: run.data, launchError, cleanupError: cleanupError?.message,
       }) + '\n');
+      if (cleanupError) {
+        const destination = values.output ? 'stdout and the JSONL output' : 'stdout';
+        throw new TargetCleanupError(`${cleanupError.message}. Run data was kept in ${destination}.`, { cause: cleanupError });
+      }
       if (!run.data?.result) process.exitCode = 1;
     }
   } finally {
-    await new Promise(done => server.close(done));
-    if (mapped) await adb('reverse', '--remove', socket);
-    if (interrupted) process.exitCode = interrupted === 'SIGINT' ? 130 : 143;
+    try {
+      cdp?.close();
+      if (forwardPort) await adb('forward', '--remove', `tcp:${forwardPort}`);
+    } finally {
+      try {
+        if (mapped) await adb('reverse', '--remove', socket);
+      } finally {
+        await new Promise(done => {
+          server.close(done);
+          server.closeAllConnections();
+        });
+        process.off('SIGINT', stop);
+        process.off('SIGTERM', stop);
+        if (interrupted) process.exitCode = interrupted === 'SIGINT' ? 130 : 143;
+      }
+    }
   }
 }
 

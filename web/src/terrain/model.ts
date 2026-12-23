@@ -130,7 +130,7 @@ import { landingPortals } from './transport';
 import { bridgeApproaches } from './bridge-approaches';
 import { streetPortals } from './street-bridges';
 import { junctionPortals, onJunction } from './junction-decks';
-import { groundMap } from './ground-map';
+import { groundMap, groundMapSteps } from './ground-map';
 import { dormantMap } from '../landscape/dormancy';
 import { paintBelow, slabApplies, slabAt, slabBounds, slabEdges, slabMapArea, slabPaint, slabTop } from './slab';
 import type { DrapeGround } from './drape';
@@ -218,11 +218,13 @@ export function groundMaterial(map: THREE.Texture, contours: Contours, sceneZero
   return material;
 }
 
-function makeBoard(mesh: GroundSurface, city: TerrainCity, quality: TerrainQuality, contours: Contours,
+function* makeBoard(mesh: GroundSurface, city: TerrainCity, quality: TerrainQuality, contours: Contours,
   join?: TerrainJoins, bottom = mesh.minY - mesh.grid.manifest.stepM, details?: DowntownTerrainOptions['boardDetails'], underpass?: Underpass) {
   const { vertical, bounds: b } = mesh.grid.manifest;
   const geometry = mesh.geometry;
-  const material = groundMaterial(groundMap(city, quality, underpass), contours, vertical.sceneZeroNavd88M);
+  const map = yield* groundMapSteps(city, quality, underpass);
+  yield 'board texture';
+  const material = groundMaterial(map, contours, vertical.sceneZeroNavd88M);
   const surface = new THREE.Mesh(geometry, material);
   surface.receiveShadow = true;
   const sides = new Builder();
@@ -238,6 +240,7 @@ function makeBoard(mesh: GroundSurface, city: TerrainCity, quality: TerrainQuali
   // Only skirt actual perimeter edges, including partial cells adjacent to an opening.
   const flags = new Uint8Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
+    if (i && i % 8192 === 0) yield 'board vertices';
     flags[i] = Number(pos.getX(i) === b.minX) | Number(pos.getX(i) === b.maxX) * 2 |
       Number(pos.getZ(i) === b.minZ) * 4 | Number(pos.getZ(i) === b.maxZ) * 8;
   }
@@ -253,6 +256,7 @@ function makeBoard(mesh: GroundSurface, city: TerrainCity, quality: TerrainQuali
   }
   for (let i = 0; i < idx.count; i += 3) {
     const a = idx.getX(i), b = idx.getX(i + 1), c = idx.getX(i + 2);
+    if (i && i % 24576 === 0) yield 'board edges';
     if (flags[a] || flags[b] || flags[c]) { edge(a, b); edge(b, c); edge(c, a); }
   }
   const own = sides.pos.length / 3;
@@ -491,7 +495,10 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   // The built deck (terrain/slab.ts) has its own map for its paving, lawns and streets. Painted before
   // the board's: the painter records what it painted by board name (road lint), and the board's stands.
   const deckMap = decked ? groundMap({ ...slabPaint(slabMapArea(roadCity), bare), bounds: slabBounds() }, options.quality) : null;
-  const board = makeBoard(mesh, roadCity, options.quality, options.contours ?? { value: 0 }, options.join, options.bottomY, options.boardDetails, options.underpass);
+  const boardSteps = makeBoard(mesh, roadCity, options.quality, options.contours ?? { value: 0 }, options.join, options.bottomY, options.boardDetails, options.underpass);
+  // Only a background build needs these extra frame boundaries. Keep the
+  // leading board in its existing boot task.
+  const board = sliceInput.building ? yield* boardSteps : runSync(boardSteps);
   // Under the deck nothing is drawn; its top carries the streets, from a map of its own extent.
   let deckMaterial: THREE.MeshLambertMaterial | null = null;
   if (deckMap) {
@@ -1227,7 +1234,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
 // Compatibility with the standalone evidence preview and Control's contours uniform.
 export function terrainModel(grid: GroundGrid, city: VData, contours: Contours = { value: 1 }) {
   checkBounds(grid, city);
-  return makeBoard(new GroundSurface(grid, 'high'), city, 'high', contours);
+  return runSync(makeBoard(new GroundSurface(grid, 'high'), city, 'high', contours));
 }
 export function cityScenery(grid: GroundGrid, city: VData, trees: Tree[]) {
   const mesh = new GroundSurface(grid, 'high');

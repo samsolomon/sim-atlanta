@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { BufferGeometry, Texture } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
+import { sliceInput } from '../core/slice';
 import { GroundGrid } from '../terrain/grid';
 import { createDowntownTerrain } from '../terrain/model';
 import { addSection, bounds, joins, type Area, type Board } from './sections';
@@ -19,7 +20,12 @@ it('20 abandoned sliced mounts each dispose everything a completed mount makes',
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   vi.stubGlobal('location', { search: '' });
   let frames = 0, abortAt = Infinity, onFrame = () => { };
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => setTimeout(() => { if (++frames === abortAt) onFrame(); cb(performance.now()); }, 0));
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => setTimeout(() => {
+    // A disposed board can still have a pier continuation queued. Aborting
+    // during the next fetch would exercise no allocations or disposal.
+    if (sliceInput.building && ++frames === abortAt) onFrame();
+    cb(performance.now());
+  }, 0));
   vi.stubGlobal('fetch', async (url: string) => {
     const [, id, name] = url.match(/square-board\/([^/]+)\/(.+)$/)!;
     return name.endsWith('.json') ? Response.json(JSON.parse(file(id as Board, name).toString())) : new Response(Uint8Array.from(file(id as Board, name)).buffer);

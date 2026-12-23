@@ -5,57 +5,68 @@ At 1440 × 900, count a pixel when its largest absolute RGB channel change excee
 View | Tier | Clock | Repeat | L0 vs current | Candidate vs current | Candidate vs L0
 ---|---|---|---:|---:|---:|---:
 Cherokee | high | day | 0.0000% | 21.7514% * | 21.7678% * | 0.0234%
-Cherokee | high | night | 0.0000% | 7.7565% * | 7.7601% * | 0.0002%
+Cherokee | high | night | 0.0000% | 7.4940% * | 7.5029% * | 0.0002%
 Cherokee | low | day | 0.0000% | 33.9434% * | 33.9453% * | 0.0000%
-Cherokee | low | night | 0.0000% | 11.8469% * | 11.8467% * | 0.0000%
+Cherokee | low | night | 0.0000% | 11.3573% * | 11.3239% * | 0.0000%
 East | high | day | 0.0000% | 4.1060% * | 4.1110% * | 0.0195%
-East | high | night | 0.0000% | 1.4830% | 1.4852% | 0.0003%
+East | high | night | 0.0000% | 1.4476% | 1.4471% | 0.0008%
 East | low | day | 0.0000% | 5.9971% * | 5.9843% * | 0.0000%
-East | low | night | 0.0000% | 1.8621% | 1.8624% | 0.0000%
+East | low | night | 0.0000% | 1.8073% | 1.8120% | 0.0000%
 Back | high | day | 0.0000% | 1.2234% | 1.2301% | 0.0264%
-Back | high | night | 0.0000% | 0.0076% | 0.0089% | 0.0009%
+Back | high | night | 0.0000% | 0.0091% | 0.0069% | 0.0005%
 Back | low | day | 0.0000% | 2.1743% | 2.1793% | 0.0000%
-Back | low | night | 0.0000% | 0.1553% | 0.1499% | 0.0000%
+Back | low | night | 0.0000% | 0.1474% | 0.1516% | 0.0000%
 Houses | high | day | 0.0000% | 0.0450% | 0.0459% | 0.0159%
-Houses | high | night | 0.0000% | 0.0109% | 0.0112% | 0.0005%
+Houses | high | night | 0.0000% | 0.0101% | 0.0103% | 0.0000%
 Houses | low | day | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 Houses | low | night | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 BofA | high | day | 0.0000% | 0.0284% | 0.0242% | 0.0270%
-BofA | high | night | 0.0000% | 0.0033% | 0.0036% | 0.0028%
+BofA | high | night | 0.0000% | 0.0031% | 0.0037% | 0.0041%
 BofA | low | day | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 BofA | low | night | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 Ansley | high | day | 0.0000% | 0.0142% | 0.0145% | 0.0159%
-Ansley | high | night | 0.0000% | 0.0053% | 0.0045% | 0.0042%
+Ansley | high | night | 0.0000% | 0.0036% | 0.0047% | 0.0034%
 Ansley | low | day | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 Ansley | low | night | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 Centennial | high | day | 0.0000% | 0.0037% | 0.0037% | 0.0039%
-Centennial | high | night | 0.0000% | 0.0011% | 0.0012% | 0.0020%
+Centennial | high | night | 0.0000% | 0.0014% | 0.0019% | 0.0020%
 Centennial | low | day | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 Centennial | low | night | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 Brookwood | high | day | 0.0000% | 0.0215% | 0.0222% | 0.0247%
-Brookwood | high | night | 0.0000% | 0.0047% | 0.0045% | 0.0041%
+Brookwood | high | night | 0.0000% | 0.0042% | 0.0047% | 0.0048%
 Brookwood | low | day | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 Brookwood | low | night | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 South | high | day | 0.0000% | 0.0036% | 0.0037% | 0.0027%
-South | high | night | 0.0000% | 0.0000% | 0.0002% | 0.0002%
+South | high | night | 0.0000% | 0.0005% | 0.0003% | 0.0002%
 South | low | day | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 South | low | night | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 Gulch | high | day | 0.0000% | 0.0303% | 0.0272% | 0.0283%
-Gulch | high | night | 0.0000% | 0.0037% | 0.0042% | 0.0052%
+Gulch | high | night | 0.0000% | 0.0055% | 0.0058% | 0.0055%
 Gulch | low | day | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 Gulch | low | night | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 Towers | high | day | 0.0000% | 0.0256% | 0.0254% | 0.0261%
-Towers | high | night | 0.0000% | 0.0100% | 0.0083% | 0.0086%
+Towers | high | night | 0.0000% | 0.0073% | 0.0091% | 0.0086%
 Towers | low | day | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 Towers | low | night | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 Board | high | day | 0.0000% | 0.9401% | 0.9393% | 0.0000%
-Board | high | night | 0.0000% | 0.3036% | 0.2985% | 0.0000%
+Board | high | night | 0.0000% | 0.2629% | 0.2618% | 0.0000%
 Board | low | day | 0.0000% | 1.0995% | 1.1031% | 0.0000%
-Board | low | night | 0.0000% | 0.3299% | 0.3317% | 0.0000%
+Board | low | night | 0.0000% | 0.2919% | 0.2918% | 0.0000%
 Residential | high | day | 0.0000% | 1.2951% | 1.3002% | 0.0342%
-Residential | high | night | 0.0000% | 0.6560% | 0.6555% | 0.0006%
+Residential | high | night | 0.0000% | 0.6508% | 0.6479% | 0.0005%
 Residential | low | day | 0.0000% | 0.0000% | 0.0000% | 0.0000%
 Residential | low | night | 0.0000% | 0.0000% | 0.0000% | 0.0000%
+
+## Cherokee crown luma
+
+At 22:20 Eastern on November 20, the first visit shows far S11. The return to the same camera shows mounted S11. Each figure averages six crown interiors, with equal weight per crown. Use display luma Y′ = 0.2126 R + 0.7152 G + 0.0722 B on 0–255 PNG channels before JPEG compression. The previous compact far sample was 0.05 on both tiers. The adjustment preserves the far palette. Near-row species can differ.
+
+Disc centres and radii in pixels (x, y, r) (925, 458, 13), (1016, 437, 10), (975, 501, 20), (1037, 543, 20), (962, 665, 8), (1090, 648, 14).
+
+Tier | Hot far | Hot near | Compact far | Compact near
+---|---:|---:|---:|---:
+high | 7.41 | 7.57 | 7.36 | 7.64
+low | 7.30 | 7.21 | 7.37 | 7.22
 
 ## Ground textures and board coverage
 
@@ -96,9 +107,9 @@ low | night | candidate | 13 | 5, 6, 7, 10, 11
 Tier | Clock | Current | L0 hot | Compact
 ---|---|---:|---:|---:
 high | day | 33.3461% * | 22.5782% * | 22.5569% *
-high | night | 12.1414% * | 7.2607% * | 7.2652% *
+high | night | 12.1539% * | 7.2107% * | 7.2051% *
 low | day | 38.1009% * | 22.5076% * | 22.5209% *
-low | night | 11.9454% * | 5.1187% * | 5.1117% *
+low | night | 11.9415% * | 5.0580% * | 5.0761% *
 
 ## Renderer counters
 
