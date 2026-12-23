@@ -1863,6 +1863,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const first = added.keys().next().value!;
       areaResult(first === 'north-band' ? 'north' : first === 'south-band' ? 'south' : first, null);
       if (target) {
+        // The pending camera jumps as soon as its row mounts. Give newly
+        // registered decks the same LOD history whether or not a frame
+        // happened between construction and mount. A jump into the
+        // hysteresis band must preserve the form at the clamped camera.
+        updateFarForms(camera.position, quality, world.night.value);
         const offset = camera.position.clone().sub(controls.target);
         controls.target.set(target.x, targetY(target.x, target.z), target.z);
         camera.position.copy(controls.target).add(offset);
