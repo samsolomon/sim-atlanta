@@ -232,7 +232,7 @@ import { surfaceDefaults } from '../materials';
 import { geometryBytes, lowEastRows, StreamCity } from './stream/stream-city';
 import { boardsFromSections } from './stream/boards';
 import { eastRowsOn, streamMode } from './stream/mode';
-import { breathe, cameraWatch, nextFrame as nextPaint, releaseCamera, runBudgeted, runInTasks, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
+import { breathe, cameraWatch, deferIdle, frameOrTimeout, nextFrame as nextPaint, releaseCamera, runBudgeted, runInTasks, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
 import { LatestBuild } from './traffic-rejoin';
 import { distToLine } from './line-distance';
 import { perf, perfEnabled, perfOverrides, type PerfCategory } from '../core/perf';
@@ -456,7 +456,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const seamNormals = rowJoinNormals(), eastNormals = eastRowNormals();
   const southBandNormals = rowJoinNormals(vd.bounds.maxZ);
   /** Where a page builds in steps, wait a frame between two pieces of main-thread work. */
-  const nextFrame = () => sliceBudget() ? new Promise<unknown>(resolve => requestAnimationFrame(resolve)) : Promise.resolve();
+  const nextFrame = () => sliceBudget() ? frameOrTimeout() : Promise.resolve();
   // The North Line is built with its row, aside, and joins the row's group when City mounts it.
   const northLines = new WeakMap<object, { holder: THREE.Group; line: ReturnType<typeof createNorthLine> }>();
   function prepareRow(id: string, area: Parameters<typeof prepareNorthLine>[0]): Build<void> | undefined {
@@ -1433,7 +1433,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const asked = performance.now();
     const later = () => {
       const left = Math.max(1, asked + TRAFFIC_WAIT_MS - performance.now());
-      if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: Math.min(5000, left) });
+      if (window.requestIdleCallback) deferIdle(run, Math.min(5000, left));
       else setTimeout(run, Math.min(500, left));
     };
     const run = () => {

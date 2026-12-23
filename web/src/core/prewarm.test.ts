@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createPrewarmer } from './prewarm';
 
 /** A renderer double: render() "compiles" each drawable material on the camera's layer, as three.js
@@ -120,6 +120,23 @@ describe('createPrewarmer', () => {
     expect(done).toBe(true);
     expect(r.compiled(backlog.material)).toBe(true);
     expect(area.visible).toBe(false);
+  });
+
+  it('releases an upload if no frame ever steps the queue', async () => {
+    vi.useFakeTimers();
+    try {
+      const scene = new THREE.Scene(), area = new THREE.Group();
+      area.add(mesh());
+      scene.add(area);
+      const p = createPrewarmer(fakeRenderer().renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+      const done = p.upload(area);
+      expect(p.pending).toBe(1);
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(p.pending).toBe(0);
+      await done;
+      expect(p.step()).toBe(0);
+      p.dispose();
+    } finally { vi.useRealTimers(); }
   });
 
   it('refuses a group that is not in the scene', async () => {

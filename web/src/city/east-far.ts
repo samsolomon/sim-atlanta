@@ -11,7 +11,7 @@
  */
 import { HOUSE_BOX, OFFICE_BOX, patchFacades } from '../materials/facade';
 import * as THREE from 'three';
-import { runBudgeted, runSync, sliceBudget } from '../core/slice';
+import { frameOrTimeout, runBudgeted, runSync, sliceBudget } from '../core/slice';
 import { drawFreewayMedians } from '../terrain/freeway-median';
 import { groundMap } from '../terrain/ground-map';
 import { groundMaterial } from '../terrain/model';
@@ -537,7 +537,7 @@ export function createEastFar(o: {
       // hidden, so eviction only has to flip visibility.
       const form = farRow(far.area, far.colors, city.bounds, o.sceneZeroM);
       // Yield between triangulation and canvas painting on the streaming path.
-      if (sliceBudget()) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      if (sliceBudget()) await frameOrTimeout();
       if (disposed || o.signal?.aborted) return;
       r16 = meshes(farMap(city, o.quality, row, farRailRuns(city)));
       r16.land.geometry = form.land;
