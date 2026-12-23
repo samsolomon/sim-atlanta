@@ -7455,3 +7455,11 @@ At [3 and 10 km](log/i285-tile-pr3/cuts.jpg) the two Worker counts matched.
 The first measurement blamed the east row for a shader compiled while the
 row was downloading. Counting only the draws involved cleared that alarm.
 A 9.75 MB stale reservation during a camera move recovered on the next cut.
+
+### 2026-12-23 · Sharing the join without waiting for the whole row
+
+Four cuts across the existing board agreed at 1,444 five-metre samples.
+Checking height alone misses 53 shared building IDs. The experimental bake
+now carries the neighbouring halves and their estimated floors with the edge.
+The 24 coarse sections keep their existing footprints and decks and take
+ground colours from the same pinned surface.

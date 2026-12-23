@@ -1,4 +1,5 @@
 /** Standalone visual experiment. Run after the pinned world and standard placeholder bake. */
+import {cover} from './coverage.node';
 import {it} from 'vitest';
 import {upperMesh} from './upper';
 import {createHash} from 'node:crypto';
@@ -106,6 +107,7 @@ it('builds coloured packets for the existing mask',()=>{
       rows[row].push({key,...assets,decoded,triangles:a.idx.length/3});
     }
   }
+  const coverage=cover(leaves);
   const upper:Record<string,any>={};
   for(let level=1;level<=6;level++){
     for(const [key,node] of Object.entries<any>(index.nodes)){
@@ -127,5 +129,5 @@ it('builds coloured packets for the existing mask',()=>{
       floor:Math.min(...heights),top:Math.max(...heights)+tallest,
       error:level?2**level:0,landmark:level?Math.min(tallest,level*10):0}];
   }));
-  writeFileSync(join(process.env.I285_TILES!,'look.json'),JSON.stringify({release:basename(file),rows,upper,tree,parents}));
+  writeFileSync(join(process.env.I285_TILES!,'look.json'),JSON.stringify({release:basename(file),rows,upper,tree,parents,coverage}));
 });
