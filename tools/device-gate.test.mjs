@@ -117,7 +117,8 @@ test('manual mode prints one URL at a time and writes one summary per run', asyn
 
 for (const scenario of ['result', 'launch-error', 'timeout', 'SIGINT', 'SIGTERM', 'external redirect',
   'cleanup failure with trail', 'cleanup failure with result', 'reconnect',
-  'lingers after retry', 'gone after retry', 'empty URL orphan']) {
+  'lingers after retry', 'gone after retry', 'empty URL orphan',
+  'HTTP listing 500', 'HTTP listing disconnected', 'HTTP listing timed out', 'last listing timed out']) {
   test(`Android handles ${scenario} and releases its adb mappings`, { timeout: 8000 }, async t => {
     const dist = await mkdtemp(join(tmpdir(), 'device-gate-adb-test-'));
     t.after(() => rm(dist, { recursive: true, force: true }));
@@ -140,6 +141,7 @@ function connect(port) {
       const response = await fetch('http://127.0.0.1:' + port + '/json/list', {
         signal: AbortSignal.timeout(timeout),
       });
+      if (!response.ok) throw Error('/json/list returned HTTP ' + response.status);
       return response.json();
     },
     async send(method, params, sessionId) {
@@ -167,19 +169,26 @@ await main(process.argv.slice(2), connect).catch(error => {
     const closedTargets = [];
     const errors = [];
     const cleanupFails = scenario.startsWith('cleanup failure');
-    const retriesClose = ['lingers after retry', 'gone after retry'].includes(scenario);
+    const retriesClose = ['lingers after retry', 'gone after retry', 'last listing timed out'].includes(scenario);
+    const listingFails = scenario.startsWith('HTTP listing');
     const postsResult = scenario === 'result' || cleanupFails || scenario === 'reconnect' ||
-      retriesClose || scenario === 'empty URL orphan';
+      retriesClose || listingFails || scenario === 'empty URL orphan';
     const phases = [{ name: 'ready', ms: 100 }];
     let created = 0;
     let disconnected;
     let staleListing;
+    let pollsAfterClose = 0;
+    let cdpChecksAfterClose = 0;
     let marker;
     let child;
     const endpoint = createServer(async (request, response) => {
       const reply = value => response.end(JSON.stringify(value));
       try {
         if (request.url === '/json/list') {
+          if (scenario === 'HTTP listing 500') return response.writeHead(500).end();
+          if (scenario === 'HTTP listing disconnected') return request.socket.destroy();
+          if (scenario === 'HTTP listing timed out') return;
+          if (scenario === 'last listing timed out' && closedTargets.length && ++pollsAfterClose === 2) return;
           return reply([...targets.values(), ...(staleListing ? [staleListing] : [])]
             .map(page => page.targetId === 'orphan' ? { ...page, url: marker } : page));
         }
@@ -206,9 +215,11 @@ await main(process.argv.slice(2), connect).catch(error => {
             return reply({});
           case 'Target.getTargets':
             if (cleanupFails) return response.writeHead(500).end('CDP unavailable');
+            if (closedTargets.length) cdpChecksAfterClose++;
             return reply({ targetInfos: [...targets.values()] });
           case 'Target.closeTarget':
             closedTargets.push(params.targetId);
+            pollsAfterClose = 0;
             if (retriesClose) {
               if (closedTargets.length === 1) {
                 staleListing = targets.get(params.targetId);
@@ -282,7 +293,13 @@ if (args[2] === 'forward' && args[3] === 'tcp:0') console.log(${cdpPort});
       assert.deepEqual(rows[0].data.result ?? rows[0].data.trail,
         scenario === 'cleanup failure with result' ? { summary: { fps: 24 }, phases } : { phases });
     }
-    if (scenario === 'lingers after retry') assert.match(rows[0].cleanupError, /Targets still listed after retry: created-1/);
+    if (['lingers after retry', 'last listing timed out'].includes(scenario)) {
+      assert.match(rows[0].cleanupError, /Targets still listed after retry: created-1/);
+    }
+    if (listingFails) {
+      assert.match(rows[0].cleanupError, /Could not check \/json\/list/);
+      assert.ok(cdpChecksAfterClose > 0, 'verified the close using CDP');
+    }
     assert.deepEqual(errors, []);
     const expectedCloses = retriesClose ? ['created-1', 'created-1']
       : scenario === 'empty URL orphan' ? ['created-1', 'orphan']

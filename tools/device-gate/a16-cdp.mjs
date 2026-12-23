@@ -84,11 +84,17 @@ export async function withOwnedTarget(cdp, origin, operation, replaceConnection)
     await cdp.send('Target.activateTarget', { targetId });
     return await operation(sessionId, targetId);
   } finally {
-    async function ownedPages(connection, timeout = 2000) {
-      const [{ targetInfos }, httpPages = []] = await Promise.all([
+    let httpListError;
+    async function listTargets(connection, timeout = 2000) {
+      const [cdpList, httpList] = await Promise.allSettled([
         connection.send('Target.getTargets', {}, undefined, timeout),
         connection.listPages?.(timeout),
       ]);
+      if (httpList.status === 'rejected') httpListError ??= httpList.reason;
+      return { cdpList, httpList };
+    }
+
+    function ownedPages(targetInfos, httpPages) {
       const pages = [...targetInfos, ...httpPages].filter(info => info.type === 'page');
       for (const page of pages) {
         if (page.url === ownBlank) ownedIds.add(page.targetId);
@@ -97,7 +103,9 @@ export async function withOwnedTarget(cdp, origin, operation, replaceConnection)
     }
 
     async function closeOwned(connection) {
-      const pages = await ownedPages(connection);
+      const { cdpList, httpList } = await listTargets(connection);
+      if (cdpList.status === 'rejected') throw cdpList.reason;
+      const pages = ownedPages(cdpList.value.targetInfos, httpList.value ?? []);
       for (const id of new Set(pages.map(page => page.targetId))) {
         if (pages.some(page => page.targetId === id && !mayClose(page.url, ownBlank, origin))) continue;
         closingIds.add(id);
@@ -107,14 +115,23 @@ export async function withOwnedTarget(cdp, origin, operation, replaceConnection)
 
       if (!closingIds.size) return [];
       const deadline = Date.now() + 2000;
-      let lingering;
-      do {
-        const remaining = await ownedPages(connection, deadline - Date.now());
+      let lastCdpPages = [];
+      let lastHttpPages = [];
+      let lingering = [];
+      while (Date.now() < deadline) {
+        const { cdpList, httpList } = await listTargets(connection, Math.max(1, deadline - Date.now()));
+        if (cdpList.status === 'rejected' && httpList.value === undefined && !lingering.length) {
+          throw cdpList.reason;
+        }
+        // A missing response cannot clear target IDs from the previous poll.
+        lastCdpPages = cdpList.value?.targetInfos ?? lastCdpPages;
+        lastHttpPages = httpList.value ?? lastHttpPages;
+        const remaining = ownedPages(lastCdpPages, lastHttpPages);
         lingering = remaining.filter(page => closingIds.has(page.targetId) ||
           mayClose(page.url, ownBlank, origin));
         if (!lingering.length || deadline - Date.now() <= 100) break;
         await sleep(100);
-      } while (Date.now() < deadline);
+      }
       return [...new Set(lingering.map(page => page.targetId))];
     }
 
@@ -134,9 +151,14 @@ export async function withOwnedTarget(cdp, origin, operation, replaceConnection)
         retry = undefined;
       }
     } catch (error) {
-      throw new TargetCleanupError(`Could not close owned target ${targetId ?? ownBlank}: ${error.message}`, { cause: error });
+      const listing = httpListError ? `; /json/list also failed: ${httpListError.message}` : '';
+      throw new TargetCleanupError(`Could not close owned target ${targetId ?? ownBlank}: ${error.message}${listing}`, { cause: error });
     } finally {
       retry?.close();
+    }
+    if (httpListError) {
+      throw new TargetCleanupError(`Could not check /json/list for owned target ${targetId ?? ownBlank}: ${httpListError.message}`,
+        { cause: httpListError });
     }
   }
 }
