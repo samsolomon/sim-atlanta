@@ -1,6 +1,7 @@
 export const peers=[
   ['r16','brookwood-station'],['east-s2','brookwood-station'],
   ['east-s3','brookwood-south'],['summerhill-north','south-band'],
+  ['east-s11','summerhill-north'],['east-s1','r16'],
 ];
 
 // A join is one inclusive, world-space edge from both staged section grids.

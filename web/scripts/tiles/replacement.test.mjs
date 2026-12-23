@@ -45,3 +45,19 @@ it('applies the latest seasonal blend at publication and on a held row',()=>{
   shade(g,0);
   expect(g.attributes.color.array[1]).toBeLessThan(green[0]);
 });
+
+it('carries the spring, autumn and winter endpoints and midpoint into an already drawn crown',()=>{
+  const part={attributes:{color:{array:new Uint8Array(117).fill(100)},position:{count:39}},userData:{crowns:[[0,39]]}};
+  const g={attributes:{color:{array:new Uint8Array(117)}},userData:{}};
+  bindCrowns(g,[part],0);
+  for(const [days,expected] of [
+    [[75,97,119],[63,88,113]],[[250,270,290],[140,120,100]],[[308,326.5,345],[100,75,50]],
+  ]){
+    const green=days.map(day=>{
+      foliage(day);
+      shade(g,0);
+      return g.attributes.color.array[1];
+    });
+    expect(green).toEqual(expected);
+  }
+});

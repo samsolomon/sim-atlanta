@@ -1,7 +1,7 @@
 import {eastRowSeen} from '../../src/city/stream/east-view';
 import {eastRowUnder,eastSeamPair} from '../../src/city/stream/residency';
 import {geometryBytes} from '../../src/core/geometry-bytes';
-import {cost,MiB} from './admission.mjs';
+import {cost,MiB,limits} from './admission.mjs';
 import {enabled,ledger} from './session';
 import manifest from 'virtual:tile-look';
 
@@ -65,6 +65,16 @@ export class LayerSelection {
   wanted(target:any){
     const held=this.rows.filter(b=>this.host.mounted().has(b.id)).map(b=>b.id);
     const pair=eastSeamPair(this.rows,target.x,target.z,this.current,held);
+    // At the west join, give the other close-up its space. Keep the
+    // facing row warm on the return across the boundary.
+    const adjacent=this.host.boards.find((b:any)=>!b.pinned&&!this.host.eastRows.includes(b.id)&&
+      target.z>=b.bounds.minZ&&target.z<=b.bounds.maxZ&&target.x<=b.bounds.maxX+250&&
+      (this.host.standsOn(b.id,target)||this.host.wanted(b.id)));
+    if(adjacent){
+      const row=eastRowUnder(this.rows,target.x,target.z,this.current);
+      if(row&&this.host.standsOn(row,target))return [row];
+      if(this.host.standsOn(adjacent.id,target))return held.filter(id=>pair.includes(id)).slice(0,1);
+    }
     if(pair.length)return pair;
     const seen=this.seenEastRow(target);
     const home=this.rows.find(b=>this.host.standsOn(b.id,target));
@@ -73,8 +83,8 @@ export class LayerSelection {
   mayBuildEast(id:string|null,target:any){
     if(!id)return true;
     const wanted=this.wanted(target);
-    if(!wanted.includes(id))return false;
-    this.current=wanted[0];
+    if(!wanted.includes(id)&&!this.host.needed(id))return false;
+    this.current=wanted[0]??id;
     return true;
   }
   rowToLeave(){return null;}
@@ -91,7 +101,7 @@ export class LayerSelection {
     for(const id of mounted.keys()){
       if(!this.managed(id)||this.permitted.has(id))continue;
       const east=this.host.eastRows.includes(id);
-      if(east?wanted.includes(id):this.host.needed(id)||this.host.wanted(id))continue;
+      if(this.host.needed(id)||(east?wanted.includes(id):this.host.wanted(id)))continue;
       if(!this.host.whiteIn(id))continue;
       this.permitted.add(id);
       this.host.unmount(id,false);
@@ -109,11 +119,20 @@ export function leave(id:string){
 export function adapt(id:string){return enabled&&!!selection?.managed(id);}
 const attempts=new Map<string,any>();
 const refused=new Map<string,number>();
+const stale=new Set<string>();
+export function retryAfterRelease(id:string){
+  return enabled&&stale.delete(id);
+}
 export async function section(id:string,run:()=>Promise<any>,dropped:any){
   if(!adapt(id))return run();
   if(refused.get(id)===ledger.generation)throw dropped;
-  const ticket=ledger.reserve({id:near(id),benefit:1e7,visible:true,cost:{
-    bytes:16*MiB,triangles:170000,draws:35}});
+  // Round up from the pinned all-section walk. R16 includes the second
+  // rail/landmark pass. Keep its full ticket until both checks have run.
+  const high=ledger.cap===limits.high;
+  const estimate=id==='r16'
+    ? {bytes:(high?118:53)*MiB,triangles:high?1600000:800000,draws:110}
+    : {bytes:(high?66:20)*MiB,triangles:high?1150000:470000,draws:52};
+  const ticket=ledger.reserve({id:near(id),benefit:1e7,visible:true,cost:estimate});
   if(!ticket){refused.set(id,ledger.generation);throw dropped;}
   attempts.set(id,ticket);
   try{
@@ -125,13 +144,21 @@ export async function section(id:string,run:()=>Promise<any>,dropped:any){
     attempts.delete(id);
   }
 }
-export function validateBuilt(built:Map<string,any>,dropped:any){
+export function validateBuilt(built:Map<string,any>,dropped:any,checkOnly=false){
   for(const [id,area] of built){
     if(!attempts.has(id))continue;
     const previous=attempts.get(id);
-    if(previous.generation!==ledger.generation)throw dropped;
+    if(previous.generation!==ledger.generation){
+      stale.add(id);
+      throw dropped;
+    }
+    if(checkOnly)continue;
     const actual=measure(area);
     history.push({id,event:'measured',...actual});
+    if(actual.bytes<=previous.cost.bytes&&actual.draws<=previous.cost.draws&&actual.triangles<=previous.cost.triangles){
+      previous.resident=actual;
+      continue;
+    }
     ledger.pending.delete(previous);
     const token=ledger.reserve({id:near(id),benefit:1e7,visible:true,cost:actual});
     if(!token){refused.set(id,ledger.generation);throw dropped;}
@@ -150,4 +177,26 @@ export function peer(id:string,other:string){
   const pair=manifest.coverage.pairs.find((p:any)=>p.ids[0]===id&&p.ids[1]===other);
   if(!enabled||!pair)return;
   return {connectorBoard:{city:{buildings:pair.halves}},grid:{manifest:{stepM:5}},groundAt:()=>null};
+}
+
+// Neither side should acquire a different roof when first mounted alone.
+// The child still runs seamBuildings for the owner's house-sliver rule.
+export function neighbor(id:string,other:string,mounted:any){
+  if(!enabled)return mounted;
+  if(manifest.coverage.pairs.some((p:any)=>independent(p)&&p.owner===id&&p.ids[0]===other))return;
+  const pair=manifest.coverage.pairs.find((p:any)=>p.ids[0]===id&&p.owner===other);
+  return pair&&independent(pair)?peer(id,other):mounted??peer(id,other);
+}
+function independent(pair:any){
+  return pair.owner==='summerhill-north'||pair.owner==='r16';
+}
+export function ownerFloors(id:string,city:any){
+  if(!enabled)return city;
+  const pair=manifest.coverage.pairs.find((p:any)=>independent(p)&&p.owner===id);
+  if(!pair)return city;
+  const floors=new Map(pair.halves.map((b:any)=>[b.id.split('/')[0],b.floorY]));
+  return {...city,buildings:city.buildings.map((b:any)=>{
+    const floorY=floors.get(b.id.split('/')[0]);
+    return floorY==null?b:{...b,floorY};
+  })};
 }

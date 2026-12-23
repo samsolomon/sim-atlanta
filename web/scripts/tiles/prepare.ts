@@ -132,10 +132,19 @@ async function coarse(){
   const levels=[];
   for(const id of Object.keys(manifest.upper).filter(id=>/^[56]\//.test(id)).sort().reverse()){
     const spec=manifest.upper[id];
-    const token=ledger.reserve({id,pinned:true,cost:cost({decoded:spec.raw*4,transfer:spec.bytes})});
+    const token=ledger.reserve({id,pinned:true,cost:cost({decoded:spec.raw*6,transfer:spec.bytes})});
     if(!token)break;
     try{
-      const decoded=await upper(spec);
+      // JSON and transfer buffers are transient. Charge the arrays actually
+      // retained by this tab after the decode peak has passed.
+      const {relief,colors,indices,skyline}=await upper(spec);
+      const decoded={relief:new Float32Array(relief),colors:new Uint8Array(colors),
+        indices:new Uint32Array(indices),skyline:{p:new Float32Array(skyline.p),
+          n:new Int8Array(skyline.n),c:new Uint8Array(skyline.c),idx:new Uint32Array(skyline.idx)}};
+      const bytes=[decoded.relief,decoded.colors,decoded.indices,...Object.values(decoded.skyline)]
+        .reduce((n,a)=>n+a.byteLength,0);
+      if(bytes>token.cost.bytes)throw Error('Coarse reservation exceeded');
+      token.resident=cost({decoded:bytes});
       ledger.retain(token);
       levels.push(decoded);
     }catch(error){

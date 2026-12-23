@@ -5,6 +5,7 @@ export function replacement(id:string,replace:(a:string,b:string)=>void){
   if (placeholderOff) return null;`);
     replace('  const day = material.color.clone();',`  if(tilesEnabled){
     material.vertexColors=true;
+    material.side=THREE.DoubleSide;
     material.color.set(0xffffff);
     o.reducedMotion=true;
   }
@@ -49,14 +50,18 @@ export function replacement(id:string,replace:(a:string,b:string)=>void){
         ? (['brookwood-station','r16'] as const).find(id=>!this.areas.has(id)&&midtownRows.indexOf(id)<=lastRow)
         : midtownRows.slice(0, lastRow + 1).find`);
     replace('      const load: Promise<void> = addSection(direction,','      const load: Promise<void> = section(direction,()=>addSection(direction,');
-    replace('ready: built => this.beforeMount?.(built),','ready: built => {validateBuilt(built,dropped);return this.beforeMount?.(built);},');
+    replace('ready: built => this.beforeMount?.(built),','ready: async built => {validateBuilt(built,dropped);await this.beforeMount?.(built);validateBuilt(built,dropped,true);},');
     replace('eastRows: this.east, turn }).then(added => {','eastRows: this.east, turn }),dropped).then(added => {');
-    return "import {section,validateBuilt} from '../../scripts/tiles/selection';";
+    replace('this.loading.delete(direction); this.inflight.delete(load);',
+      'this.loading.delete(direction); this.inflight.delete(load); if(!signal.aborted&&retryAfterRelease(direction))queueMicrotask(()=>this.latest?.());');
+    return "import {section,validateBuilt,retryAfterRelease} from '../../scripts/tiles/selection';";
   }
   if(id.endsWith('/square-board/sections.ts')){
     replace('if (!square && !standsFree(direction) && !mounted.has',`if (!square && !(tilesEnabled&&(isWhiteRow(direction)||direction==='brookwood-station')) && !standsFree(direction) && !mounted.has`);
     replace('if (dependant) throw Error(', 'if (dependant && !(tilesEnabled&&isWhiteRow(dependant))) throw Error(');
-    replace('const host = mounted.get(other) as TrafficArea | undefined;', 'const host = peer(id,other) ?? mounted.get(other) as TrafficArea | undefined;');
-    return "import {peer} from '../../scripts/tiles/selection';";
+    replace('const host = mounted.get(other) as TrafficArea | undefined;', 'const host = neighbor(id,other,mounted.get(other)) as TrafficArea | undefined;');
+    replace('const city = (isWhiteRow(id)', 'const city = ownerFloors(id,(isWhiteRow(id)');
+    replace('}, mapped);', '}, mapped));');
+    return "import {neighbor,ownerFloors} from '../../scripts/tiles/selection';";
   }
 }

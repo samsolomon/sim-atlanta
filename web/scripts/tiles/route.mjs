@@ -9,7 +9,7 @@ const views=[
   ['start',1795,1170,430],['cross',1990,1170,430],['back',1795,1170,430],
   ...rows.map((z,i)=>['s'+(i+1),2650,z,540]),
   ['seam',2650,-3300,540],['seam2',2650,-1300,540],['r16',800,-6030,650],
-  ['south',700,1300,500],['return',2650,-6100,540],['board',1250,-2500,10000],
+  ['station-edge',1000,-5700,300],['s2-edge',1800,-5300,300],['south',700,1300,500],['return',2650,-6100,540],['board',1250,-2500,10000],
 ];
 let failures=0;
 for(const tier of ['low','high'])for(const arm of arms){
@@ -18,6 +18,7 @@ for(const tier of ['low','high'])for(const arm of arms){
   try{
     await b.send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
     await b.send('Page.navigate',{url:base+'/?view=city&clean&east=1&q='+tier+'&tiles='+arm+'&speed=0&t=2026-11-20T13:20:00-05:00&cam=1795,1170,-90,53,430'});
+    let cursor=0;
     for(const [name,x,z,dist] of views){
       if(name!=='start'){
         await b.evaluate('__setView('+[name==='board'?0:-90,name==='board'?25:53,dist,x,z]+')');
@@ -38,7 +39,7 @@ for(const tier of ['low','high'])for(const arm of arms){
             camera:d.camera.position.toArray(),target:d.controls.target.toArray(),geo:info.memory.geometries,
             programs:info.programs.length,calls:info.render.calls,triangles:info.render.triangles,
             pending:a?.pending,generation:a?.generation,selection:a?.selected,cost:a?.cost,first:a?.firstColour,
-            rejects:a?.rejected.slice(-5),events:window.tileHistory?.slice(-6),white,coarse};
+            rejects:a?.rejected.slice(-5),eventCount:window.tileHistory?.length,events:window.tileHistory?.slice(${cursor}),white,coarse};
         })()`);
         if(!s||s.pending||s.areas.length<3){stable=0;continue;}
         const key=JSON.stringify([s.areas,s.far,s.geo,s.camera.map(Math.round),s.generation,s.selection]);
@@ -56,6 +57,7 @@ for(const tier of ['low','high'])for(const arm of arms){
       if(name==='seam'&&!['east-s4','east-s5'].every(k=>s.areas.includes(k)))errors.push('pair');
       if(name==='seam2'&&!['east-s7','east-s8'].every(k=>s.areas.includes(k)))errors.push('pair');
       if(arm!=='current'){
+        cursor=s.eventCount;
         if(s.white)errors.push('white');
         if(s.events.some(e=>e.match===false))errors.push('fingerprint');
         if(!s.first||s.first>8000)errors.push('colour');

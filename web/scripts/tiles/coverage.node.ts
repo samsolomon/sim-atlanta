@@ -58,7 +58,7 @@ export function cover(leaves:Map<string,any>){
       return samples.readInt16LE(2*(row*meta.cols+col))/10-meta.vertical.sceneZeroNavd88M;
     };
     pair.halves=context.buildings.filter((b:any)=>pair.buildings.includes(b.id.split('/')[0]))
-      .map((b:any)=>({id:b.id,rings:b.rings,floorY:b.floorY??foundation(b.rings,y,meta.stepM/2)}));
+      .map((b:any)=>({id:b.id,cls:b.cls,rings:b.rings,floorY:b.floorY??foundation(b.rings,y,meta.stepM/2)}));
   }
   return {files,styles,pairs,bytes,triangles};
 }
