@@ -13,7 +13,7 @@ import { drawJunctionDecks } from './junction-decks';
 import { keepColumns } from './bridge-approaches';
 import { colourDrop, orderForFar, registerFar } from './far-form';
 import * as THREE from 'three';
-import { runSync, type Build } from '../core/slice';
+import { breathe, runSync, type Build } from '../core/slice';
 import { Builder, Line, compactAttributes, segDist, setByteFaceNormals, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { alongOn, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, stripePoint, type Ribbon, type Section } from './connector-corridor';
@@ -28,7 +28,7 @@ import { ribbonSidewalks } from './ribbon-sidewalks';
 import { attachSidewalks, inBand, pedestrianDeck } from './sidewalk-decks';
 import { someConnectorLane, inConnectorLanes, paintedGores } from './connector-paint';
 import { FREEDOM_FORK } from './freedom-parkway';
-import { clearPiers, deckWidthOf, MIN_PIER_HEIGHT_M, placePiers, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
+import { clearPiers, deckWidthOf, MIN_PIER_HEIGHT_M, placePierSteps, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
 import { pierObstacles } from './pier-clearance';
 import { drawSeventeenthStreet } from '../city/seventeenth-street';
 import { drawStreetBridges, MOUTH_FADE_M, mouthLift, onMouth, rampMouthCuts, type MouthCut } from './street-bridges';
@@ -2564,12 +2564,25 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // Capture only the flag. Capturing bake here would keep the uncut replay
     // mesh in the closure scope shared with deckAt for the life of the board.
     const leadPiers = bake?.leadPiers;
-    const place = () => {
+    const place = async () => {
       if (disposed) return;
-      const supports = placePiers({ decks, ground: (x, z) => terrainGround(x, z), clear: (x, z, dx, dz, deck) => {
+      const build = placePierSteps({ decks, ground: (x, z) => terrainGround(x, z), clear: (x, z, dx, dz, deck) => {
         current = deck;
         return obstacles(x, z, dx, dz, 0.6 + 1.2, 0.8 + 1.2) && !onLowerDeck(x, z, deck, dx, dz);
       } });
+      // Idle callbacks can arrive with no time left. Let the browser paint between
+      // batches, and publish only the complete set while this board is still mounted.
+      let deadline = performance.now() + 5;
+      let step = build.next();
+      while (!step.done) {
+        if (performance.now() >= deadline) {
+          await breathe(0);
+          if (disposed) return;
+          deadline = performance.now() + 5;
+        }
+        step = build.next();
+      }
+      const supports = step.value;
       setPiers(city, supportMatrices(underSlab ? supports.filter(p => !slabCovers(p.x, p.top, p.z, (x, z) => terrainGround(x, z))) : supports), leadPiers);
     };
     const idle = (globalThis as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
