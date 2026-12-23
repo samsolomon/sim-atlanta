@@ -112,7 +112,7 @@ def paint(land, roads):
 
 
 def surface(image):
-    """Smooth only under paved corridors. Cut a shallow bed before computing normals."""
+    """Smooth asphalt roads and parking together. Cut a shallow bed before computing normals."""
     raw = terrain().astype(float) * .1
     colors = np.asarray(image)[::STEP, ::STEP]
     paved = (colors == (118, 120, 124)).all(axis=2) | (colors == (216, 189, 121)).all(axis=2)
