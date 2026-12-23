@@ -7406,3 +7406,11 @@ At 10 p.m. on Christmas Eve the standing fir at the Ansley Park camera had two v
 The east seams walk added 1.4 MiB of peak geometry and kept the same 35 draws. We expected the fuller trees to show up in Midtown's triangle count, too. They added 332 there, leaving 1,687 below the ceiling. At the close Virginia Highland camera, the roof strings behind the fir line up pixel for pixel while the crown comes into view.
 
 [Ansley Park on the phone](log/low-yard-firs/01-night-phone.jpg) · [Ansley Park on desktop](log/low-yard-firs/02-night-desktop.jpg) · [Virginia Highland on desktop](log/low-yard-firs/03-second-angle.jpg)
+
+## 2026-12-23 · The toe camera has no yard-fir triangles
+
+A Low phone close-up at the toe had shown a frame-rate dip on the A16 after #1217. At the same 150 m orbit in Studio, R72 and R73 both drew 1,184,476 triangles in 63 calls. Four near-house tiles held 66 houses and built zero spiral bulbs. The day and night canvases each matched pixel for pixel across the two revisions and four experiments.
+
+At Ansley Park, the same 150 m orbit put one decorated fir in the phone frame but submitted 6,106 bulb triangles with the near-house tiles, including through the day. A 225 m cut from the camera removed 4,234 of those triangles and kept the matched day and night images pixel-identical. The difference came from the tile draw. An off-frame crown can still travel through the GPU with the house mesh.
+
+[Toe at night](log/low-firs-toe/toe-phone-night.jpg) · [Ansley Park at night](log/low-firs-toe/ansley-phone-night.jpg)
