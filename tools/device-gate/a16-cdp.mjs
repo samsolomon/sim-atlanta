@@ -32,11 +32,11 @@ export async function connectCdp(port) {
     socket.close();
     throw error;
   }
-  function send(method, params = {}, sessionId) {
+  function send(method, params = {}, sessionId, timeout = 10_000) {
     if (socket.readyState !== WebSocket.OPEN) return Promise.reject(Error('CDP disconnected'));
     return new Promise((resolve, reject) => {
       const id = ++sequence;
-      const timer = setTimeout(() => finish(Error(`${method} timed out`)), 10_000);
+      const timer = setTimeout(() => finish(Error(`${method} timed out`)), timeout);
       function finish(error, result) {
         clearTimeout(timer);
         pending.delete(id);
@@ -52,13 +52,20 @@ export async function connectCdp(port) {
     listeners.add(callback);
     return () => listeners.delete(callback);
   }
-  return { send, listen, reconnect: () => connectCdp(port), close: () => socket.close() };
+  async function listPages(timeout) {
+    const response = await fetch(`${endpoint}/json/list`, { signal: AbortSignal.timeout(timeout) });
+    if ([404, 405, 501].includes(response.status)) return [];
+    if (!response.ok) throw Error(`Chrome /json/list returned HTTP ${response.status}`);
+    return (await response.json()).filter(info => info.type === 'page')
+      .map(info => ({ targetId: info.id, type: info.type, url: info.url }));
+  }
+  return { send, listen, listPages, reconnect: () => connectCdp(port), close: () => socket.close() };
 }
 
 export class TargetCleanupError extends Error {}
 
 function mayClose(url, ownBlank, origin) {
-  if (url === ownBlank || url === 'about:blank') return true;
+  if (url === '' || url === ownBlank || url === 'about:blank') return true;
   const parsed = URL.parse(url);
   return parsed && ['http:', 'https:'].includes(parsed.protocol) &&
     (parsed.origin === origin || ['localhost', '127.0.0.1'].includes(parsed.hostname));
@@ -67,39 +74,69 @@ function mayClose(url, ownBlank, origin) {
 export async function withOwnedTarget(cdp, origin, operation, replaceConnection) {
   // The marker also identifies our tab if Chrome creates it but loses the reply.
   const ownBlank = `about:blank#device-gate-${randomUUID()}`;
+  const ownedIds = new Set();
+  const closingIds = new Set();
   let targetId;
   try {
     ({ targetId } = await cdp.send('Target.createTarget', { url: ownBlank }));
+    ownedIds.add(targetId);
     const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
     await cdp.send('Target.activateTarget', { targetId });
     return await operation(sessionId, targetId);
   } finally {
-    async function closeOwned(connection) {
-      const { targetInfos } = await connection.send('Target.getTargets');
-      const target = targetInfos.find(info => info.type === 'page' &&
-        (targetId ? info.targetId === targetId : info.url === ownBlank));
-      if (!target || !mayClose(target.url, ownBlank, origin)) return;
-      const { success } = await connection.send('Target.closeTarget', { targetId: target.targetId });
-      if (!success) throw Error('Chrome declined to close the target');
+    async function ownedPages(connection, timeout = 2000) {
+      const [{ targetInfos }, httpPages = []] = await Promise.all([
+        connection.send('Target.getTargets', {}, undefined, timeout),
+        connection.listPages?.(timeout),
+      ]);
+      const pages = [...targetInfos, ...httpPages].filter(info => info.type === 'page');
+      for (const page of pages) {
+        if (page.url === ownBlank) ownedIds.add(page.targetId);
+      }
+      return pages.filter(page => ownedIds.has(page.targetId));
     }
 
-    try {
-      await closeOwned(cdp);
-    } catch (error) {
-      // Recover from a disconnected socket, or a close racing a tab crash.
-      let retry;
-      try {
-        retry = await cdp.reconnect?.();
-        await closeOwned(retry ?? cdp);
-        if (retry && replaceConnection) {
-          replaceConnection(retry);
-          retry = undefined;
-        }
-      } catch (retryError) {
-        throw new TargetCleanupError(`Could not close owned target ${targetId ?? ownBlank}: ${retryError.message}`, { cause: error });
-      } finally {
-        retry?.close();
+    async function closeOwned(connection) {
+      const pages = await ownedPages(connection);
+      for (const id of new Set(pages.map(page => page.targetId))) {
+        if (pages.some(page => page.targetId === id && !mayClose(page.url, ownBlank, origin))) continue;
+        closingIds.add(id);
+        const { success } = await connection.send('Target.closeTarget', { targetId: id }, undefined, 2000);
+        if (!success) throw Error(`Chrome declined to close target ${id}`);
       }
+
+      if (!closingIds.size) return [];
+      const deadline = Date.now() + 2000;
+      let lingering;
+      do {
+        const remaining = await ownedPages(connection, deadline - Date.now());
+        lingering = remaining.filter(page => closingIds.has(page.targetId) ||
+          mayClose(page.url, ownBlank, origin));
+        if (!lingering.length || deadline - Date.now() <= 100) break;
+        await sleep(100);
+      } while (Date.now() < deadline);
+      return [...new Set(lingering.map(page => page.targetId))];
+    }
+
+    let retry;
+    try {
+      let lingering;
+      try {
+        lingering = await closeOwned(cdp);
+      } catch {
+        // Recover from a disconnected socket, or a close racing a tab crash.
+        retry = await cdp.reconnect?.();
+      }
+      if (lingering?.length !== 0) lingering = await closeOwned(retry ?? cdp);
+      if (lingering.length) throw Error(`Targets still listed after retry: ${lingering.join(', ')}`);
+      if (retry && replaceConnection) {
+        replaceConnection(retry);
+        retry = undefined;
+      }
+    } catch (error) {
+      throw new TargetCleanupError(`Could not close owned target ${targetId ?? ownBlank}: ${error.message}`, { cause: error });
+    } finally {
+      retry?.close();
     }
   }
 }

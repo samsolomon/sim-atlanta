@@ -116,7 +116,8 @@ test('manual mode prints one URL at a time and writes one summary per run', asyn
 });
 
 for (const scenario of ['result', 'launch-error', 'timeout', 'SIGINT', 'SIGTERM', 'external redirect',
-  'cleanup failure with trail', 'cleanup failure with result', 'reconnect']) {
+  'cleanup failure with trail', 'cleanup failure with result', 'reconnect',
+  'lingers after retry', 'gone after retry', 'empty URL orphan']) {
   test(`Android handles ${scenario} and releases its adb mappings`, { timeout: 8000 }, async t => {
     const dist = await mkdtemp(join(tmpdir(), 'device-gate-adb-test-'));
     t.after(() => rm(dist, { recursive: true, force: true }));
@@ -135,6 +136,12 @@ function connect(port) {
   return {
     close() { closed = true; },
     reconnect: () => connect(port),
+    async listPages(timeout) {
+      const response = await fetch('http://127.0.0.1:' + port + '/json/list', {
+        signal: AbortSignal.timeout(timeout),
+      });
+      return response.json();
+    },
     async send(method, params, sessionId) {
       if (closed) throw Error('CDP disconnected');
       const response = await fetch('http://127.0.0.1:' + port, {
@@ -152,6 +159,7 @@ await main(process.argv.slice(2), connect).catch(error => {
 `);
     const initial = [
       { targetId: 'pre-existing-blank', type: 'page', url: 'about:blank' },
+      { targetId: 'pre-existing-empty', type: 'page', url: '' },
       { targetId: 'foreign-local', type: 'page', url: 'http://localhost:5306/' },
       { targetId: 'foreign-external', type: 'page', url: 'https://example.com' },
     ];
@@ -159,13 +167,24 @@ await main(process.argv.slice(2), connect).catch(error => {
     const closedTargets = [];
     const errors = [];
     const cleanupFails = scenario.startsWith('cleanup failure');
+    const retriesClose = ['lingers after retry', 'gone after retry'].includes(scenario);
+    const postsResult = scenario === 'result' || cleanupFails || scenario === 'reconnect' ||
+      retriesClose || scenario === 'empty URL orphan';
     const phases = [{ name: 'ready', ms: 100 }];
     let created = 0;
     let disconnected;
+    let staleListing;
+    let marker;
     let child;
     const endpoint = createServer(async (request, response) => {
       const reply = value => response.end(JSON.stringify(value));
       try {
+        if (request.url === '/json/list') {
+          return reply([...targets.values(), ...(staleListing ? [staleListing] : [])]
+            .map(page => page.targetId === 'orphan' ? { ...page, url: marker } : page));
+        }
+        assert.equal(request.method, 'POST');
+        assert.equal(request.url, '/');
         const chunks = [];
         for await (const chunk of request) chunks.push(chunk);
         const { method, params, sessionId, connection } = JSON.parse(Buffer.concat(chunks));
@@ -175,7 +194,9 @@ await main(process.argv.slice(2), connect).catch(error => {
           case 'Target.createTarget':
             created++;
             assert.match(params.url, /^about:blank#device-gate-[\w-]+$/);
+            marker = params.url;
             targets.set(activeId(), { targetId: activeId(), type: 'page', url: params.url });
+            if (scenario === 'empty URL orphan') targets.set('orphan', { targetId: 'orphan', type: 'page', url: '' });
             return reply({ targetId: activeId() });
           case 'Target.attachToTarget':
             assert.equal(params.targetId, activeId());
@@ -188,6 +209,15 @@ await main(process.argv.slice(2), connect).catch(error => {
             return reply({ targetInfos: [...targets.values()] });
           case 'Target.closeTarget':
             closedTargets.push(params.targetId);
+            if (retriesClose) {
+              if (closedTargets.length === 1) {
+                staleListing = targets.get(params.targetId);
+                targets.delete(params.targetId);
+              } else if (scenario === 'gone after retry') {
+                staleListing = undefined;
+              }
+              return reply({ success: true });
+            }
             return reply({ success: targets.delete(params.targetId) });
           case 'Page.navigate': {
             assert.equal(sessionId, 'session');
@@ -197,7 +227,7 @@ await main(process.argv.slice(2), connect).catch(error => {
             const target = targets.get(activeId());
             if (scenario === 'launch-error') return response.writeHead(500).end('navigation failed');
             target.url = scenario === 'external redirect' ? 'https://example.org' : url.href;
-            if (scenario === 'result' || cleanupFails || scenario === 'reconnect') {
+            if (postsResult) {
               const payload = scenario === 'cleanup failure with trail' ? { trail: { phases } }
                 : { result: { summary: { fps: 24 }, phases } };
               const report = { runId: url.searchParams.get('device-run'), ...payload, gaps: [] };
@@ -237,10 +267,11 @@ if (args[2] === 'forward' && args[3] === 'tcp:0') console.log(${cdpPort});
     for await (const line of lines) summaries.push(JSON.parse(line));
     const status = scenario.startsWith('SIG') ? 'interrupted' :
       scenario === 'external redirect' || scenario === 'cleanup failure with trail' ? 'timeout' :
-      scenario === 'reconnect' || scenario === 'cleanup failure with result' ? 'result' : scenario;
+      postsResult ? 'result' : scenario;
     assert.deepEqual(summaries.map(summary => summary.status),
       scenario === 'reconnect' ? ['result', 'result'] : [status]);
-    const code = { result: 0, reconnect: 0, SIGINT: 130, SIGTERM: 143 }[scenario] ?? 1;
+    const code = { result: 0, reconnect: 0, 'gone after retry': 0, 'empty URL orphan': 0,
+      SIGINT: 130, SIGTERM: 143 }[scenario] ?? 1;
     assert.deepEqual(await closed, [code, null]);
     const rows = (await readFile(output, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
     assert.equal(rows.length, summaries.length);
@@ -251,8 +282,11 @@ if (args[2] === 'forward' && args[3] === 'tcp:0') console.log(${cdpPort});
       assert.deepEqual(rows[0].data.result ?? rows[0].data.trail,
         scenario === 'cleanup failure with result' ? { summary: { fps: 24 }, phases } : { phases });
     }
+    if (scenario === 'lingers after retry') assert.match(rows[0].cleanupError, /Targets still listed after retry: created-1/);
     assert.deepEqual(errors, []);
-    const expectedCloses = scenario === 'reconnect' ? ['created-1', 'created-2']
+    const expectedCloses = retriesClose ? ['created-1', 'created-1']
+      : scenario === 'empty URL orphan' ? ['created-1', 'orphan']
+      : scenario === 'reconnect' ? ['created-1', 'created-2']
       : cleanupFails || scenario === 'external redirect' ? [] : ['created-1'];
     assert.deepEqual(closedTargets, expectedCloses);
     assert.deepEqual([...targets.values()].slice(0, initial.length), initial);
