@@ -66,6 +66,40 @@ for number, name in enumerate(labels):
             sheet.paste(im.resize((960,600),Image.Resampling.LANCZOS),(left,top+64))
     sheet.save(out/f"{number+1:02}-{name.lower()}.jpg", quality=92, subsampling=0)
 night.save(out/"14-night.jpg", quality=95, subsampling=0)
+# Fixed image-space discs sit inside the same six crowns before and after
+# crossing the join. Equal weight per crown keeps large trees from dominating.
+crowns = [(925,458,13), (1016,437,10), (975,501,20),
+          (1037,543,20), (962,665,8), (1090,648,14)]
+
+
+def crown_luma(im):
+    a = np.asarray(im, dtype=float)
+    y, x = np.ogrid[:im.height, :im.width]
+    return np.mean([a[(x-u)**2+(y-v)**2 <= r*r].mean(axis=0) @ [.2126,.7152,.0722]
+                    for u,v,r in crowns])
+
+
+rows.extend(["", "## Cherokee crown luma", "",
+    "At 22:20 Eastern on November 20, the first visit shows far S11. The return to the "
+    "same camera shows mounted S11. Each figure averages six crown interiors, with equal "
+    "weight per crown. Use display luma Y′ = 0.2126 R + 0.7152 G + 0.0722 B on 0–255 PNG "
+    "channels before JPEG compression. The previous compact far sample was 0.05 on both tiers. "
+    "The adjustment preserves the far palette. Near-row species can differ.", "",
+    "Disc centres and radii in pixels (x, y, r) " + ", ".join(map(str, crowns)) + ".", "",
+    "Tier | Hot far | Hot near | Compact far | Compact near",
+    "---|---:|---:|---:|---:"])
+time = "night"
+for tier in ["high", "low"]:
+    values = []
+    for arm in ["equal", "candidate"]:
+        pair = [json.loads((root/f"{tier}-{time}-{arm}-{name}.json").read_text())
+                for name in ("cherokee", "back")]
+        if ("east-s11" not in pair[0]["far"] or "east-s11" not in pair[1]["areas"]
+                or np.ptp([s["camera"] for s in pair],axis=0).max() > .05):
+            raise ValueError(f"Unmatched S11 crowns for {tier} {arm}")
+        values.extend(f"{crown_luma(photo(arm, name)):.2f}" for name in ("cherokee", "back"))
+    rows.append(" | ".join([tier, *values]))
+
 rows.extend(["", "## Ground textures and board coverage", "",
     "RGBA8 with mipmaps, using 4/3 of base storage. This counts only east far ground maps. "
     "The 1,700 × 8,000 m atlas stays resident. Two extra S10/S11 maps at 1.5 texels/m "

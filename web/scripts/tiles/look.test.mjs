@@ -50,8 +50,18 @@ it('shades the lower crown outwards and restores day without repainting roofs',(
   const g={attributes:{color:{array:Uint8Array.from([...part.attributes.color.array,...part.attributes.color.array])}},userData:{}};
   const original=g.attributes.color.array.slice();
   bindCrowns(g,[part,part],1);
-  expect([...g.attributes.color.array]).toEqual([40,40,40,22,29,36,40,40,40,22,29,36]);
+  expect([...g.attributes.color.array]).toEqual([40,40,40,100,134,167,40,40,40,100,134,167]);
   shade(g,.5);
   shade(g,0);
   expect(g.attributes.color.array).toEqual(original);
+});
+
+it('lifts only the ten crown faces of each tree and keeps the existing trunk shade',()=>{
+  const day=new Uint8Array(234).fill(60);
+  const part={attributes:{color:{array:day},position:{count:78}},userData:{crowns:[[0,78]]}};
+  const g={attributes:{color:{array:day.slice()}},userData:{}};
+  bindCrowns(g,[part],1);
+  for(let i=0;i<234;i++)expect(g.attributes.color.array[i]).toBe(i%117<90?100:22);
+  shade(g,0);
+  expect(g.attributes.color.array).toEqual(day);
 });

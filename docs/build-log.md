@@ -7454,3 +7454,12 @@ The next experiment gave each new material its own turn on Low and let the board
 Cherokee brought the bridge search back into the picture. One new phone trace caught a 333 ms task with 332 ms in a single idle callback. Of its 985 samples, 845 were in bridge placement. We added the search pauses to the other changes. A separate 411 ms gap crossed two tasks and spent about 250 ms in garbage collection. The two pauses looked similar on the phone, but only one had a loop we could break up.
 
 The unexplained 5,610 triangles in the Midtown Christmas check came back. This time we had a draw breakdown. One deck had 8,142 triangles at a distance and 13,752 up close. While Midtown loaded, the camera was clamped 1,827 m from that deck. It jumped to 671 m when the requested row arrived. Between 630 and 770 m the renderer remembers the previous level of detail to prevent flicker. A single frame before the jump was enough to give it a different memory. Delaying just that deck’s first distance check on the stock build reproduced the entire difference. We now check the distance before moving the camera even when the row finishes between frames.
+
+### 2026-12-23 · How dark is a tree at 10:20 pm?
+
+Six crowns at Cherokee averaged just 0.05 out of 255 after the first night
+adjustment. City was already darkening the scene. We measured the same six
+spots again after crossing the join and coming back, when City kept the near
+trees. [The adjusted far trees](log/i285-tile-pr2/14-night.jpg) now average
+7.36 beside 7.64 on High and 7.37 beside 7.22 on Low. The 26 daylight rows
+kept every pixel.
