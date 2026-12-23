@@ -91,6 +91,10 @@ phone_pan="$phone_run&motion=pan"
 **Galaxy A16.** Enable USB debugging, authorize the computer on the phone and use the adb from
 Android Platform Tools. Open Chrome on the phone before starting the runner. The runner sets up temporary adb
 forward and reverse port mappings and opens a DevTools tab per run, closing it when the run ends. Supply `--adb /path/to/adb` or `--serial SERIAL` as needed.
+Keep Chrome in the foreground. Earlier A16 gates force-stopped Chrome before each URL.
+This gate opens a fresh tab in the running browser, so shared process warmth and other tabs
+can change ready time, FPS and frame gaps. Re-measure the A16 baseline with this runner
+before comparing gate results.
 
 ```sh
 adb devices

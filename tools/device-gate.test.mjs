@@ -115,27 +115,40 @@ test('manual mode prints one URL at a time and writes one summary per run', asyn
   assert.equal((await readFile(report, 'utf8')).trim().split('\n').length, 2);
 });
 
-for (const scenario of ['result', 'launch-error', 'timeout', 'SIGINT', 'SIGTERM', 'external redirect']) {
-  test(`Android cleans up its tab and adb mappings after ${scenario}`, { timeout: 8000 }, async t => {
+for (const scenario of ['result', 'launch-error', 'timeout', 'SIGINT', 'SIGTERM', 'external redirect',
+  'cleanup failure with trail', 'cleanup failure with result', 'reconnect']) {
+  test(`Android handles ${scenario} and releases its adb mappings`, { timeout: 8000 }, async t => {
     const dist = await mkdtemp(join(tmpdir(), 'device-gate-adb-test-'));
     t.after(() => rm(dist, { recursive: true, force: true }));
     await writeFile(join(dist, 'index.html'), '<html><head></head></html>');
     const log = join(dist, 'adb.log');
+    const output = join(dist, 'results.jsonl');
     const driver = join(dist, 'driver.mjs');
     const adb = join(dist, 'adb');
     const gate = new URL('./device-gate.mjs', import.meta.url).href;
     await writeFile(driver, `
 import { main } from ${JSON.stringify(gate)};
-await main(process.argv.slice(2), port => ({
-  close() {},
-  async send(method, params, sessionId) {
-    const response = await fetch('http://127.0.0.1:' + port, {
-      method: 'POST', body: JSON.stringify({ method, params, sessionId }),
-    });
-    if (!response.ok) throw Error(await response.text());
-    return response.json();
-  },
-}));
+let connections = 0;
+function connect(port) {
+  const connection = ++connections;
+  let closed = false;
+  return {
+    close() { closed = true; },
+    reconnect: () => connect(port),
+    async send(method, params, sessionId) {
+      if (closed) throw Error('CDP disconnected');
+      const response = await fetch('http://127.0.0.1:' + port, {
+        method: 'POST', body: JSON.stringify({ method, params, sessionId, connection }),
+      });
+      if (!response.ok) throw Error(await response.text());
+      return response.json();
+    },
+  };
+}
+await main(process.argv.slice(2), connect).catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
 `);
     const initial = [
       { targetId: 'pre-existing-blank', type: 'page', url: 'about:blank' },
@@ -145,25 +158,33 @@ await main(process.argv.slice(2), port => ({
     const targets = new Map(initial.map(target => [target.targetId, target]));
     const closedTargets = [];
     const errors = [];
+    const cleanupFails = scenario.startsWith('cleanup failure');
+    const phases = [{ name: 'ready', ms: 100 }];
+    let created = 0;
+    let disconnected;
     let child;
     const endpoint = createServer(async (request, response) => {
       const reply = value => response.end(JSON.stringify(value));
       try {
         const chunks = [];
         for await (const chunk of request) chunks.push(chunk);
-        const { method, params, sessionId } = JSON.parse(Buffer.concat(chunks));
+        const { method, params, sessionId, connection } = JSON.parse(Buffer.concat(chunks));
+        if (connection === disconnected) return response.writeHead(500).end('CDP disconnected');
+        const activeId = () => `created-${created}`;
         switch (method) {
           case 'Target.createTarget':
+            created++;
             assert.match(params.url, /^about:blank#device-gate-[\w-]+$/);
-            targets.set('created', { targetId: 'created', type: 'page', url: params.url });
-            return reply({ targetId: 'created' });
+            targets.set(activeId(), { targetId: activeId(), type: 'page', url: params.url });
+            return reply({ targetId: activeId() });
           case 'Target.attachToTarget':
-            assert.equal(params.targetId, 'created');
+            assert.equal(params.targetId, activeId());
             return reply({ sessionId: 'session' });
           case 'Target.activateTarget':
-            assert.equal(params.targetId, 'created');
+            assert.equal(params.targetId, activeId());
             return reply({});
           case 'Target.getTargets':
+            if (cleanupFails) return response.writeHead(500).end('CDP unavailable');
             return reply({ targetInfos: [...targets.values()] });
           case 'Target.closeTarget':
             closedTargets.push(params.targetId);
@@ -173,14 +194,17 @@ await main(process.argv.slice(2), port => ({
             const url = new URL(params.url);
             assert.equal(url.hostname, '127.0.0.1');
             assert.equal(url.searchParams.get('q'), 'low');
-            const target = targets.get('created');
+            const target = targets.get(activeId());
             if (scenario === 'launch-error') return response.writeHead(500).end('navigation failed');
             target.url = scenario === 'external redirect' ? 'https://example.org' : url.href;
-            if (scenario === 'result') {
-              const report = { runId: url.searchParams.get('device-run'), result: { summary: {}, phases: [] }, gaps: [] };
+            if (scenario === 'result' || cleanupFails || scenario === 'reconnect') {
+              const payload = scenario === 'cleanup failure with trail' ? { trail: { phases } }
+                : { result: { summary: { fps: 24 }, phases } };
+              const report = { runId: url.searchParams.get('device-run'), ...payload, gaps: [] };
               const posted = await fetch(new URL('/__result', url), { method: 'POST', body: JSON.stringify(report) });
               assert.equal(posted.status, 204);
             }
+            if (scenario === 'reconnect' && created === 1) disconnected = connection;
             if (scenario.startsWith('SIG')) child.kill(scenario);
             return reply({});
           }
@@ -201,20 +225,39 @@ const args = process.argv.slice(2);
 appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
 if (args[2] === 'forward' && args[3] === 'tcp:0') console.log(${cdpPort});
 `, { mode: 0o700 });
+    const urls = scenario === 'reconnect' || cleanupFails ? ['/?q=low', '/?q=low'] : ['/?q=low'];
     child = spawn(process.execPath, [driver, '--dist', dist, '--mode', 'android', '--adb', adb,
-      '--serial', 'example', '--port', '0', '--timeout', '0.1', '/?q=low']);
+      '--serial', 'example', '--port', '0', '--timeout', '0.1', '--output', output, ...urls]);
     const closed = once(child, 'close');
     t.after(() => { child.kill(); return closed; });
-    const summaries = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-    const { value } = await summaries.next();
-    const status = scenario.startsWith('SIG') ? 'interrupted' : scenario === 'external redirect' ? 'timeout' : scenario;
-    assert.equal(JSON.parse(value).status, status);
-    const code = { result: 0, SIGINT: 130, SIGTERM: 143 }[scenario] ?? 1;
+    let stderr = '';
+    child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+    const lines = createInterface({ input: child.stdout });
+    const summaries = [];
+    for await (const line of lines) summaries.push(JSON.parse(line));
+    const status = scenario.startsWith('SIG') ? 'interrupted' :
+      scenario === 'external redirect' || scenario === 'cleanup failure with trail' ? 'timeout' :
+      scenario === 'reconnect' || scenario === 'cleanup failure with result' ? 'result' : scenario;
+    assert.deepEqual(summaries.map(summary => summary.status),
+      scenario === 'reconnect' ? ['result', 'result'] : [status]);
+    const code = { result: 0, reconnect: 0, SIGINT: 130, SIGTERM: 143 }[scenario] ?? 1;
     assert.deepEqual(await closed, [code, null]);
+    const rows = (await readFile(output, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
+    assert.equal(rows.length, summaries.length);
+    if (cleanupFails) {
+      assert.match(stderr, /Run data was kept in stdout and the JSONL output/);
+      assert.match(rows[0].cleanupError, /CDP unavailable/);
+      assert.deepEqual(summaries[0].trail, [['ready', 100]]);
+      assert.deepEqual(rows[0].data.result ?? rows[0].data.trail,
+        scenario === 'cleanup failure with result' ? { summary: { fps: 24 }, phases } : { phases });
+    }
     assert.deepEqual(errors, []);
-    assert.deepEqual(closedTargets, scenario === 'external redirect' ? [] : ['created']);
-    assert.deepEqual([...targets.values()], scenario === 'external redirect'
-      ? [...initial, { targetId: 'created', type: 'page', url: 'https://example.org' }] : initial);
+    const expectedCloses = scenario === 'reconnect' ? ['created-1', 'created-2']
+      : cleanupFails || scenario === 'external redirect' ? [] : ['created-1'];
+    assert.deepEqual(closedTargets, expectedCloses);
+    assert.deepEqual([...targets.values()].slice(0, initial.length), initial);
+    assert.equal(targets.size, initial.length + (expectedCloses.length ? 0 : 1));
+    if (scenario === 'external redirect') assert.equal(targets.get('created-1').url, 'https://example.org');
     const commands = (await readFile(log, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
     const reversePort = commands[0][4];
     assert.match(reversePort, /^tcp:\d+$/);

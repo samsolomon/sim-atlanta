@@ -64,7 +64,7 @@ function mayClose(url, ownBlank, origin) {
     (parsed.origin === origin || ['localhost', '127.0.0.1'].includes(parsed.hostname));
 }
 
-export async function withOwnedTarget(cdp, origin, operation) {
+export async function withOwnedTarget(cdp, origin, operation, replaceConnection) {
   // The marker also identifies our tab if Chrome creates it but loses the reply.
   const ownBlank = `about:blank#device-gate-${randomUUID()}`;
   let targetId;
@@ -91,6 +91,10 @@ export async function withOwnedTarget(cdp, origin, operation) {
       try {
         retry = await cdp.reconnect?.();
         await closeOwned(retry ?? cdp);
+        if (retry && replaceConnection) {
+          replaceConnection(retry);
+          retry = undefined;
+        }
       } catch (retryError) {
         throw new TargetCleanupError(`Could not close owned target ${targetId ?? ownBlank}: ${retryError.message}`, { cause: error });
       } finally {

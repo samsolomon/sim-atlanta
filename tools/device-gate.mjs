@@ -190,6 +190,7 @@ export async function main(args = process.argv.slice(2), connect = connectCdp) {
       const completion = new Promise(done => { run.finish = done; });
       let timer;
       let launchError;
+      let cleanupError;
       try {
         console.error(run.url.href);
         async function waitForReport() {
@@ -203,14 +204,20 @@ export async function main(args = process.argv.slice(2), connect = connectCdp) {
             const navigation = await cdp.send('Page.navigate', { url: run.url.href }, sessionId);
             if (navigation.errorText) throw Error(navigation.errorText);
             await waitForReport();
+          }, replacement => {
+            cdp.close();
+            cdp = replacement;
           });
         } else {
           await waitForReport();
         }
       } catch (error) {
-        if (error instanceof TargetCleanupError) throw error;
-        launchError = error.message;
-        console.error(launchError);
+        if (error instanceof TargetCleanupError) {
+          cleanupError = error;
+        } else {
+          launchError = error.message;
+          console.error(launchError);
+        }
       } finally {
         clearTimeout(timer);
         current = undefined;
@@ -219,8 +226,12 @@ export async function main(args = process.argv.slice(2), connect = connectCdp) {
       const summary = summarize(run.runId, run.data, failure);
       console.log(summary);
       if (values.output) await appendFile(values.output, JSON.stringify({
-        ...JSON.parse(summary), requestedUrl: run.url.href, data: run.data, launchError,
+        ...JSON.parse(summary), requestedUrl: run.url.href, data: run.data, launchError, cleanupError: cleanupError?.message,
       }) + '\n');
+      if (cleanupError) {
+        const destination = values.output ? 'stdout and the JSONL output' : 'stdout';
+        throw new TargetCleanupError(`${cleanupError.message}. Run data was kept in ${destination}.`, { cause: cleanupError });
+      }
       if (!run.data?.result) process.exitCode = 1;
     }
   } finally {
