@@ -89,8 +89,8 @@ phone_pan="$phone_run&motion=pan"
 ```
 
 **Galaxy A16.** Enable USB debugging, authorize the computer on the phone and use the adb from
-Android Platform Tools. The runner establishes its own reverse port mapping and clears it at exit.
-It force-stops Chrome between launches. Supply `--adb /path/to/adb` or `--serial SERIAL` as needed.
+Android Platform Tools. Open Chrome on the phone before starting the runner. The runner sets up temporary adb
+forward and reverse port mappings and opens a DevTools tab per run, closing it when the run ends. Supply `--adb /path/to/adb` or `--serial SERIAL` as needed.
 
 ```sh
 adb devices
@@ -101,7 +101,8 @@ python3 tools/perf-lock.py run --timed --name "device gate A16" -- \
 
 **iPhone.** Connect Safari's device and the serving computer to the same Tailscale network.
 Set `studio_ip` to the server's Tailscale IPv4 address. Paste each URL printed by the tool into
-Safari as it appears, and keep that tab in the foreground until its result arrives.
+a fresh Safari tab as it appears, and keep it in the foreground until its result arrives. Close
+the tab after each run, including on timeout, error or interruption.
 
 ```sh
 studio_ip=$(/Applications/Tailscale.app/Contents/MacOS/Tailscale ip -4)

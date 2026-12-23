@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -114,35 +115,114 @@ test('manual mode prints one URL at a time and writes one summary per run', asyn
   assert.equal((await readFile(report, 'utf8')).trim().split('\n').length, 2);
 });
 
-test('Android mode reserves its reverse port, launches Chrome and clears only that port', async t => {
-  const dist = await mkdtemp(join(tmpdir(), 'device-gate-adb-test-'));
-  t.after(() => rm(dist, { recursive: true, force: true }));
-  await writeFile(join(dist, 'index.html'), '<html><head></head></html>');
-  const adb = join(dist, 'adb');
-  const log = join(dist, 'adb.log');
-  await writeFile(adb, `#!/usr/bin/env node
+for (const scenario of ['result', 'launch-error', 'timeout', 'SIGINT', 'SIGTERM', 'external redirect']) {
+  test(`Android cleans up its tab and adb mappings after ${scenario}`, { timeout: 8000 }, async t => {
+    const dist = await mkdtemp(join(tmpdir(), 'device-gate-adb-test-'));
+    t.after(() => rm(dist, { recursive: true, force: true }));
+    await writeFile(join(dist, 'index.html'), '<html><head></head></html>');
+    const log = join(dist, 'adb.log');
+    const driver = join(dist, 'driver.mjs');
+    const adb = join(dist, 'adb');
+    const gate = new URL('./device-gate.mjs', import.meta.url).href;
+    await writeFile(driver, `
+import { main } from ${JSON.stringify(gate)};
+await main(process.argv.slice(2), port => ({
+  close() {},
+  async send(method, params, sessionId) {
+    const response = await fetch('http://127.0.0.1:' + port, {
+      method: 'POST', body: JSON.stringify({ method, params, sessionId }),
+    });
+    if (!response.ok) throw Error(await response.text());
+    return response.json();
+  },
+}));
+`);
+    const initial = [
+      { targetId: 'pre-existing-blank', type: 'page', url: 'about:blank' },
+      { targetId: 'foreign-local', type: 'page', url: 'http://localhost:5306/' },
+      { targetId: 'foreign-external', type: 'page', url: 'https://example.com' },
+    ];
+    const targets = new Map(initial.map(target => [target.targetId, target]));
+    const closedTargets = [];
+    const errors = [];
+    let child;
+    const endpoint = createServer(async (request, response) => {
+      const reply = value => response.end(JSON.stringify(value));
+      try {
+        const chunks = [];
+        for await (const chunk of request) chunks.push(chunk);
+        const { method, params, sessionId } = JSON.parse(Buffer.concat(chunks));
+        switch (method) {
+          case 'Target.createTarget':
+            assert.match(params.url, /^about:blank#device-gate-[\w-]+$/);
+            targets.set('created', { targetId: 'created', type: 'page', url: params.url });
+            return reply({ targetId: 'created' });
+          case 'Target.attachToTarget':
+            assert.equal(params.targetId, 'created');
+            return reply({ sessionId: 'session' });
+          case 'Target.activateTarget':
+            assert.equal(params.targetId, 'created');
+            return reply({});
+          case 'Target.getTargets':
+            return reply({ targetInfos: [...targets.values()] });
+          case 'Target.closeTarget':
+            closedTargets.push(params.targetId);
+            return reply({ success: targets.delete(params.targetId) });
+          case 'Page.navigate': {
+            assert.equal(sessionId, 'session');
+            const url = new URL(params.url);
+            assert.equal(url.hostname, '127.0.0.1');
+            assert.equal(url.searchParams.get('q'), 'low');
+            const target = targets.get('created');
+            if (scenario === 'launch-error') return response.writeHead(500).end('navigation failed');
+            target.url = scenario === 'external redirect' ? 'https://example.org' : url.href;
+            if (scenario === 'result') {
+              const report = { runId: url.searchParams.get('device-run'), result: { summary: {}, phases: [] }, gaps: [] };
+              const posted = await fetch(new URL('/__result', url), { method: 'POST', body: JSON.stringify(report) });
+              assert.equal(posted.status, 204);
+            }
+            if (scenario.startsWith('SIG')) child.kill(scenario);
+            return reply({});
+          }
+          default: throw Error(`Unexpected CDP method ${method}`);
+        }
+      } catch (error) {
+        errors.push(error);
+        response.writeHead(500).end(error.message);
+      }
+    });
+    endpoint.listen(0, '127.0.0.1');
+    await once(endpoint, 'listening');
+    t.after(() => { endpoint.close(); endpoint.closeAllConnections(); });
+    const cdpPort = endpoint.address().port;
+    await writeFile(adb, `#!/usr/bin/env node
 const { appendFileSync } = require('node:fs');
 const args = process.argv.slice(2);
 appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
-if (args[2] === 'shell') {
-  const url = new URL(args[3].split("'")[1]);
-  fetch(new URL('/__result', url), {
-    method: 'POST',
-    body: JSON.stringify({ runId: url.searchParams.get('device-run'), result: { summary: { fps: 24 }, phases: [] }, gaps: [] }),
-  }).then(response => {
-    if (!response.ok) process.exitCode = 1;
+if (args[2] === 'forward' && args[3] === 'tcp:0') console.log(${cdpPort});
+`, { mode: 0o700 });
+    child = spawn(process.execPath, [driver, '--dist', dist, '--mode', 'android', '--adb', adb,
+      '--serial', 'example', '--port', '0', '--timeout', '0.1', '/?q=low']);
+    const closed = once(child, 'close');
+    t.after(() => { child.kill(); return closed; });
+    const summaries = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+    const { value } = await summaries.next();
+    const status = scenario.startsWith('SIG') ? 'interrupted' : scenario === 'external redirect' ? 'timeout' : scenario;
+    assert.equal(JSON.parse(value).status, status);
+    const code = { result: 0, SIGINT: 130, SIGTERM: 143 }[scenario] ?? 1;
+    assert.deepEqual(await closed, [code, null]);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(closedTargets, scenario === 'external redirect' ? [] : ['created']);
+    assert.deepEqual([...targets.values()], scenario === 'external redirect'
+      ? [...initial, { targetId: 'created', type: 'page', url: 'https://example.org' }] : initial);
+    const commands = (await readFile(log, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
+    const reversePort = commands[0][4];
+    assert.match(reversePort, /^tcp:\d+$/);
+    assert.deepEqual(commands, [
+      ['-s', 'example', 'reverse', '--no-rebind', reversePort, reversePort],
+      ['-s', 'example', 'forward', 'tcp:0', 'localabstract:chrome_devtools_remote'],
+      ['-s', 'example', 'forward', '--remove', `tcp:${cdpPort}`],
+      ['-s', 'example', 'reverse', '--remove', reversePort],
+    ]);
   });
 }
-`, { mode: 0o700 });
-  const script = fileURLToPath(new URL('./device-gate.mjs', import.meta.url));
-  const child = spawn(process.execPath, [script, '--dist', dist, '--mode', 'android', '--adb', adb,
-    '--serial', 'example', '--port', '0', '--timeout', '3', '/?q=low'], { stdio: ['ignore', 'ignore', 'inherit'] });
-  assert.deepEqual(await once(child, 'close'), [0, null]);
-  const [reverse, shell, remove] = (await readFile(log, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
-  const port = reverse[4];
-  assert.match(port, /^tcp:\d+$/);
-  assert.deepEqual(reverse, ['-s', 'example', 'reverse', '--no-rebind', port, port]);
-  assert.deepEqual(shell.slice(0, 3), ['-s', 'example', 'shell']);
-  assert.match(shell[3], /^am start -W -S .* -d 'http:\/\/127\.0\.0\.1:\d+\/\?q=low&perf=run&device-run=[\w-]+' com\.android\.chrome$/);
-  assert.deepEqual(remove, ['-s', 'example', 'reverse', '--remove', port]);
-});
