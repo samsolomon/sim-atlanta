@@ -1,8 +1,8 @@
 # Coloured pack comparison · #1157 and #1076
 
-Studio lead owns integration. This draft stacks on `i285-tile-1` at `379ec2827`.
-Sam judges the sheet before any work on admission, replacing the rows or opening
-the strip. No mask growth. No production import or application flag.
+Studio lead owns integration. PR 1 has merged. This draft targets main.
+Sam approved the far look and work on admission and row replacement. The strip
+still needs separate approval. No mask growth. No production import or application flag.
 
 ## Reproduce
 
@@ -54,8 +54,8 @@ closes that process by PID. Do not close any other browser or tab.
 The three facade fixtures compare actual expanded wall positions, normals, colours
 and indices to City’s independent far-row builder. All 45 pairs of compressed
 packets are read back and hashed before comparing typed arrays. Across all
-eleven east rows, the compact inputs took 614,786 bytes, versus 4,720,048 bytes
-for the hot meshes. The S10 and S11 subset took 96,408 versus 683,122 bytes.
+eleven east rows, the compact inputs took 614,786 bytes, versus 4,716,618 bytes
+for the hot meshes. The S10 and S11 subset took 96,408 versus 682,829 bytes.
 These figures omit the shared City data, upper levels and ground textures.
 
 ## Review status
@@ -71,5 +71,21 @@ trigger on both tiers at both clocks. See the [return](../log/i285-tile-pr2/03-b
 and [all scores](../log/i285-tile-pr2/scores.md). Cold and returned rows still
 differ. The existing full-board draw still has white sections where no coloured
 row has mounted. At Cherokee the experiment uses an extra draw and the full board
-uses two extra draws. Keep this draft off the release path. A16 and Sam's review
-are outstanding.
+uses two extra draws. Keep this draft off the release path. A16 is outstanding.
+
+## Crown follow-up
+
+The far map uses four sRGB colours. The extra crowns now use their linear byte
+equivalents with shaded facets and downward-facing lower normals. The existing
+night value scales tree colours from the immutable day buffer, including after a
+strip rebuild. Both encodings still total 241,352 triangles. See the matched
+[1:1 night crops](../log/i285-tile-pr2/14-night.jpg) for both tiers. No extra
+draw or texture is needed for shading. The sharp S10/S11 maps still add 23.7 MiB.
+
+The [board audit](../log/i285-tile-pr2/scores.md#ground-textures-and-board-coverage)
+checks every arm against the same visible east rows. The full-board request skips
+white-floor rows and the camera exceeds the 5 km far fetch limit. S1–4, S8–9 and
+Summerhill North have white coverage in the control too. This remains a blocker
+for using these forms alone. Sonnet round two found the Low residential control
+had no extra geometry. The mounted S9/S10 rows hide the far forms there. The
+cold Cherokee check requires S11 packets in both experiments.

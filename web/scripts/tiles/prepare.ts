@@ -57,6 +57,13 @@ export function combine(base:THREE.BufferGeometry,parts:THREE.BufferGeometry[]){
   const i=base.index!.array.findIndex(v=>v>=sourceEnd);
   const tail=slice(base,sourceEnd,base.attributes.position.count,i<0?base.index!.count:i,base.index!.count);
   const result=mergeRows(count===sourceEnd?[...walls,tail,...extras]:[base,...extras]);
+  let offset=base.attributes.position.count;
+  result.userData.crowns=parts.map((part,i)=>{
+    const [walls,,trees]=part.userData.ranges;
+    const first=offset+trees-walls;
+    offset+=extras[i].attributes.position.count;
+    return [first,offset];
+  });
   result.userData.buildingEnd=sourceEnd;
   return result;
 }

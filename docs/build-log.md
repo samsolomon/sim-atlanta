@@ -7432,3 +7432,13 @@ paint, 22.54% of the picture still changed, down from 33.32%. The compact versio
 also cost one more draw at the first stop. The [three-way comparison](log/i285-tile-pr2/01-cherokee.jpg)
 and [return](log/i285-tile-pr2/03-back.jpg) are for visual review. The public map
 still uses its original renderer.
+
+### 2026-12-23 · A night shift for the east trees
+
+The pale stretches in the [full-board comparison](log/i285-tile-pr2/12-board.jpg)
+followed the route we took to get there. Past 5 km City keeps the east rows it
+has seen. Five of eleven had colour after this walk, even in the control.
+At [Cherokee after dark](log/i285-tile-pr2/14-night.jpg), the undersides of the
+crowns caught light from above. Turning those faces down and shading the existing
+vertices kept all 241,352 pack triangles and the same draws. The sharper ground
+maps still cost 23.7 MiB on each tier.

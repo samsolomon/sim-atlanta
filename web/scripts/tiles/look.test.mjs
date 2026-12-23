@@ -37,3 +37,21 @@ describe('painted tile facades',()=>{
     });
   }
 });
+
+import { bindCrowns,shade } from './crowns.mjs';
+
+it('shades the lower crown outwards and restores day without repainting roofs',()=>{
+  const mesh=expand({roofs:[],trees:[[10,0,20,10,4,2]]});
+  expect(mesh.idx).toHaveLength(39);
+  expect(mesh.n[1]).toBeGreaterThan(0);
+  expect(mesh.n[10]).toBeLessThan(0);
+  const part={attributes:{color:{array:Uint8Array.of(40,40,40,60,80,100)},position:{count:2}},
+    userData:{crowns:[[1,2]]}};
+  const g={attributes:{color:{array:Uint8Array.from([...part.attributes.color.array,...part.attributes.color.array])}},userData:{}};
+  const original=g.attributes.color.array.slice();
+  bindCrowns(g,[part,part],1);
+  expect([...g.attributes.color.array]).toEqual([40,40,40,22,29,36,40,40,40,22,29,36]);
+  shade(g,.5);
+  shade(g,0);
+  expect(g.attributes.color.array).toEqual(original);
+});

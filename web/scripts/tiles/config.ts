@@ -55,7 +55,12 @@ export default defineConfig(env=>{
       const m=entry.focus;
       m.removeFromParent(); m.material.map.dispose(); m.material.dispose(); m.geometry.dispose();
     }`);
-        return "import {prepare,combine,enabled} from '../../scripts/tiles/prepare';\n"+code;
+        replace('night.value = value;', 'night.value = value; if(strip) shade(strip.masses.geometry,value);');
+        replace('farWindows(mesh.geometry, parts);', `{
+        farWindows(mesh.geometry, parts);
+        if(enabled) bindCrowns(mesh.geometry,parts,night.value);
+      }`);
+        return "import {bindCrowns,shade} from '../../scripts/tiles/crowns.mjs';\nimport {prepare,combine,enabled} from '../../scripts/tiles/prepare';\n"+code;
       }
     }]
   });

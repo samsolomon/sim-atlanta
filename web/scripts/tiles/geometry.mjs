@@ -20,10 +20,10 @@ export function expand(source) {
     for(const v of roof)idx.push(first+v);
   }
   const walls=p.length/3, wallIndices=idx.length;
-  function tri(a,b,d,col){
+  function tri(a,b,d,col,down=false){
     const u=b.map((v,i)=>v-a[i]),v=d.map((q,i)=>q-a[i])
     const normal=u.map((_,i)=>u[(i+1)%3]*v[(i+2)%3]-u[(i+2)%3]*v[(i+1)%3])
-    if(normal[1]<0)return tri(a,d,b,col)
+    if(down ? normal[1]>0 : normal[1]<0)return tri(a,d,b,col,down)
     const l=Math.hypot(...normal)||1
     for(const point of [a,b,d]){idx.push(p.length/3);p.push(...point);n.push(...normal.map(q=>Math.round(127*q/l)));c.push(...col)}
   }
@@ -32,13 +32,16 @@ export function expand(source) {
     for(const [x,y,z] of vertices){center[0]+=x/4;center[1]+=y/4;center[2]+=z/4}
     vertices.forEach((v,i)=>tri(v,vertices[(i+1)%4],center,rgb))
   }
+  const treeStart=p.length/3
+  // City's far-map colours converted from sRGB to linear vertex bytes.
+  const palette=[[29,41,13],[68,37,7],[65,17,6],[13,30,11]]
   for(const [x,y,z,h,r,t] of source.trees){
-    const color=[[42,72,18],[115,40,11],[160,79,13],[18,56,28],[83,87,15]][t]
+    const color=palette[t%4]
     const ring=Array.from({length:5},(_,k)=>[x+r*Math.cos(k*1.256637+t),y+h*.66,z+r*Math.sin(k*1.256637+t)])
     for(let k=0;k<5;k++){
       const a=ring[k],b=ring[(k+1)%5]
-      tri(a,b,[x,y+h,z],color)
-      tri(a,b,[x,y+h*.28,z],color.map(v=>v>>1))
+      tri(a,b,[x,y+h,z],color.map(v=>Math.round(v*(.86+.14*Math.cos(k*1.256637+t)))))
+      tri(a,b,[x,y+h*.28,z],color.map(v=>v>>1),true)
     }
     const trunk=[30,20,14]
     for(let i=0;i<3;i++){
@@ -46,5 +49,5 @@ export function expand(source) {
       tri(a,b,[x,y+h*.62,z],trunk)
     }
   }
-  return {p,n,c,idx,walls,wallIndices}
+  return {p,n,c,idx,walls,wallIndices,treeStart}
 }
