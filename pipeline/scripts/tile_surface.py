@@ -47,9 +47,14 @@ def sources():
         data = json.loads((SCENE / name).read_bytes())
         land.extend(data.get("ground", []))
         transport = data.get("terrainTransport", {})
-        for key, target in (("roads", roads), ("rail", rail)):
-            target.extend(data.get(key, []))
-            target.extend(transport.get(key, []))
+        ordinary = data.get("roads", [])
+        if name == "downtown/vignette.json":
+            # Only the measured intervals know which part of a mixed way is
+            # elevated. Never lay the full flagged way over those intervals.
+            ordinary = [r for r in ordinary if not r["bridge"] and not r["tunnel"]]
+        roads.extend(ordinary)
+        roads.extend(transport.get("roads", []))
+        rail.extend(transport.get("rail", data.get("rail", [])))
         for tree in data.get("trees", []):
             x, z, _, radius = tree[:4]
             if not (LEFT <= x <= RIGHT and TOP <= z <= BOTTOM):

@@ -85,3 +85,20 @@ class DeckTest(unittest.TestCase):
         self.assertEqual(west, east)
         self.assertIn((1800, 1170, 325.5), east)
         self.assertEqual(len(west), 2)
+
+    def test_distinct_sources(self):
+        from tile_audit import check_joins
+        from tile_surface import deck_packets
+        joins = {("road", "bridge", "footway", -666.3, -2500):
+                 [("0/37/36", 293.5, "north"), ("0/37/37", 293.6, "south")]}
+        with self.assertRaisesRegex(ValueError, "Route height mismatch"):
+            check_joins(joins)
+        mid = [-666.3, -2500, 293.5]
+        data = deck_packets({
+            "0/37/36": [["road", "north", "bridge", "footway", [[-666.3, -2501.9, 293.474], mid]]],
+            "0/37/37": [["road", "south", "bridge", "footway", [mid, [-666.31, -2490, 293.431]]]],
+        })
+        traces = [{tuple(p) for tri in data[key] for p in tri if p[1] == -2500}
+                  for key in ("0/37/36", "0/37/37")]
+        self.assertTrue(traces[0])
+        self.assertEqual(*traces)

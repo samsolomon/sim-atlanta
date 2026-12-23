@@ -21,6 +21,7 @@ const run = (args, dir = '../pipeline/scripts/') => {
 run(['-m', 'unittest', 'test_building_parts']);
 // Freight centreline smoothing and surface-way baking (terrain_transport.py).
 run(['-m', 'unittest', 'test_terrain_transport']);
+run(['-m', 'unittest', 'test_tile_world']);
 // The weekly feed watcher (.github/workflows/feeds.yml).
 run(['-m', 'unittest', 'test_feed_watch']);
 // The Capitol Gateway lid re-baselines only the gate's Capitol site (docs/connector-interchanges.md).

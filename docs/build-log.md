@@ -7409,7 +7409,7 @@ The east seams walk added 1.4 MiB of peak geometry and kept the same 35 draws. W
 
 ## 2026-12-23 · When agreeing heights still leave a seam
 
-At the south end of downtown all 401 survey samples matched. Even 108 bridge
+At the south end of downtown all 401 survey samples matched. Even 68 bridge
 centreline joins passed. Then we checked the corners of the pavement. A footway
 at z = −2500 and a service road at z = 700 each had two unmatched corners. The
 archive had split the ways, giving the two ends slightly different directions.

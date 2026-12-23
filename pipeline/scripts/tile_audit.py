@@ -67,7 +67,7 @@ def audit(dest, release):
         for mode, identity, kind, cls, points in meta["axes"]:
             for px, pz, y, distance in (points[0], points[-1]):
                 if px in (x, right) or pz in (z, bottom):
-                    ends[mode, identity, px, pz, distance].append((key, y, kind))
+                    ends[mode, kind, cls, px, pz].append((key, y, identity))
             if kind == "ground" and mode == "road":
                 for a, b in zip(points, points[1:]):
                     if min(a[1], b[1]) < 700 == max(a[1], b[1]):
@@ -100,13 +100,19 @@ def audit(dest, release):
     for target in [-731.81, -610.25, -604.01, -593.76, -229.02, 122.07, 125.55, 717.55, 725.39]:
         if not any(abs(hit-target) < .03 for hit in hits):
             raise ValueError(f"Missing #1142 crossing {target}")
-    joins = decks = 0
-    for runs in ends.values():
-        if len({key for key, _, _ in runs}) > 1:
-            if len({y for _, y, _ in runs}) != 1:
-                raise ValueError(f"Route height mismatch {runs}")
-            joins += 1
-            decks += runs[0][2] == "bridge"
+    joins, decks, separate = check_joins(ends)
     if pairs != 104 or not overhangs or not decks:
         raise ValueError((pairs, overhangs, decks))
-    return dict(pairs=pairs, mixed=mixed, owners=len(owners), overhangs=overhangs, joins=joins, decks=decks)
+    return dict(pairs=pairs, mixed=mixed, owners=len(owners), overhangs=overhangs, joins=joins, decks=decks, separate=separate)
+
+
+def check_joins(ends):
+    joins = decks = separate = 0
+    for location, runs in ends.items():
+        if len({key for key, _, _ in runs}) > 1:
+            if len({y for _, y, _ in runs}) != 1:
+                raise ValueError(f"Route height mismatch {location} {runs}")
+            joins += 1
+            decks += location[1] == "bridge"
+            separate += len({identity for _, _, identity in runs}) > 1
+    return joins, decks, separate

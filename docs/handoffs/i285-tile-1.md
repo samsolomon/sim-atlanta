@@ -35,8 +35,15 @@ outside this test. Error zero refers only to that union. The painter, pavement b
 and unprofiled bridge chords are illustrative. They do not reproduce all City
 materials, mapped cuts, supports or traffic. Do not use the input as a live route feed.
 
-The pinned bake gave 61 files and 27,944,649 bytes. The audit compared 104 leaf
+The pinned bake gave 61 files and 26,917,225 bytes. The audit compared 104 leaf
 edges and 184 parent-to-leaf segments before reduction. All 401 bare-earth heights,
 nine #1142 crossings and the meadow at x 750 passed. Of 60,422 owners, 1,545
-trees overhang. There were 1,660 axis joins including 108 bridge joins. Reusing
+trees overhang. There were 2,214 axis joins including 68 bridge joins and 621 across source IDs. Reusing
 immutable outputs recomputes the world and skips identical writes.
+
+[Main and flag off](../log/i285-tile-pr1/flag-off.jpg) matched at 161, 80 and 77 draws.
+The three crops changed 0.0071%, 0.0029% and 0% above 24 RGB. The JS assets and data
+were byte-identical across Vite builds. The site with its 253 share entries and the
+offline candidate together counted 553 files and 113,317,584 bytes, excluding any
+future rollback. The verified index was
+`aeb0d5ffcaab75dad4a35f18f64fba0e4805349180ba79c9e6ee9f0e6534c90b`.
