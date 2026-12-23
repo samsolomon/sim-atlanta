@@ -86,3 +86,11 @@ it('retains the parent and retries a stale or softened visible row on return',()
   expect(r.wanted(row,2,false,false)).toBe(false);
   expect(r.wanted(row,3,true,false)).toBe(true);
 });
+
+it('never retries without root coverage or beyond the fetch horizon',()=>{
+  const a=ledger();
+  expect(a.canRefine(430,5000)).toBe(false);
+  a.retain(a.reserve(request('6/0/0',20)));
+  expect(a.canRefine(5000,5000)).toBe(true);
+  expect(a.canRefine(5001,5000)).toBe(false);
+});

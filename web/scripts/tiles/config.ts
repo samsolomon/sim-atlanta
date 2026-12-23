@@ -26,7 +26,8 @@ export default defineConfig(env=>{
       sampleView(camera,controls.target,renderer,!!traffic || !trafficOptions,quality);
       if (!holdEast) eastFar?.tick(ts);`);
           replace("perf.phase('city:first-frame');", "perf.phase('city:first-frame'); void (whiteModel?.revealed ?? Promise.resolve()).then(colour);");
-          return "import {colour,sampleView} from '../../scripts/tiles/session';\n"+code;
+          replace('  installGlassFloor(glassFloorStrength(', '  selectTier(quality);\n  installGlassFloor(glassFloorStrength(');
+          return "import {selectTier,colour,sampleView} from '../../scripts/tiles/session';\n"+code;
         }
         if(!id.endsWith('/city/east-far.ts'))return;
         replace('  async function load(row: string) {',`
@@ -82,7 +83,7 @@ export default defineConfig(env=>{
       if(entry.shown)rebuild();
     });`);
         replace("const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing));",
-          "const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing)) ?? wanted.find(id=>!failed.has(id)&&refine(id,view));");
+          "const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing)) ?? wanted.find(id=>!failed.has(id)&&refine(id,view,FAR.orbitM));");
         replace('    group.add(land, masses);','    observePrograms(land); observePrograms(masses); group.add(land, masses);');
         replace('held.clear();','for(const row of held.keys())forget(row); held.clear();');
         replace('held.delete(row);','held.delete(row); forget(row);');

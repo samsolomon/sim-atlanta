@@ -1,13 +1,20 @@
 import * as THREE from 'three';
 import manifest from 'virtual:tile-look';
-import { Refinements, Admission, cost, cut, MiB, priority } from './admission.mjs';
+import { Refinements, Admission, cost, cut, limits, MiB, priority } from './admission.mjs';
 
 const params=new URLSearchParams(location.search);
 export const arm=params.get('tiles');
 export const enabled=arm==='equal'||arm==='candidate'||arm==='hot';
 export const width=params.get('workers')==='2'?2:1;
 const retries=new Refinements();
-export const ledger=new Admission(params.get('q')==='high'?'high':'low');
+export const ledger=new Admission('low');
+let resolveTier:(quality:string)=>void;
+export const tierReady=new Promise<string>(resolve=>{resolveTier=resolve;});
+export function selectTier(quality:'high'|'low'){
+  if(!enabled)return;
+  ledger.cap=limits[quality];
+  resolveTier(quality);
+}
 const data={generation:0,firstColour:null as number|null,traffic:false,
   tileCompiles:0,programs:0,cut:[] as any[],culled:0,selected:[] as string[],cost:{},rejected:ledger.rejected};
 if(enabled)(window as any).tileAudit=data;
@@ -130,8 +137,8 @@ export function rankRows(rows:string[],visible:string[],built:string[]){
   return [...rows].sort((a,b)=>Number(opening(b))-Number(opening(a))||benefit(b)-benefit(a));
 }
 
-export function refine(id:string,view:{visible:string[];built:string[]}){
-  return enabled&&!!manifest.rows[id]&&retries.wanted(id,ledger.generation,
+export function refine(id:string,view:{visible:string[];built:string[];orbitM:number},maxOrbitM:number){
+  return enabled&&ledger.canRefine(view.orbitM,maxOrbitM)&&!!manifest.rows[id]&&retries.wanted(id,ledger.generation,
     view.visible.includes(id)&&!view.built.includes(id),hasDetail(id));
 }
 

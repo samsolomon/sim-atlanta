@@ -4,7 +4,7 @@ import { mergeRows } from '../../src/city/east-far';
 import manifest from 'virtual:tile-look';
 
 import {dispatch,cost} from './admission.mjs';
-import {arm,enabled,ledger,order,reserveRow,publishRow,admitBase,width} from './session';
+import {arm,enabled,ledger,order,reserveRow,publishRow,admitBase,width,tierReady} from './session';
 export {enabled} from './session';
 const log = (window as any).tileLog = [] as any[];
 
@@ -128,7 +128,7 @@ async function upper(spec:{hash:string;bytes:number}) {
 }
 async function coarse(){
   if(!enabled)return [];
-  admitBase(new URLSearchParams(location.search).get('q')==='high'?'high':'low');
+  admitBase(await tierReady);
   const levels=[];
   for(const id of Object.keys(manifest.upper).filter(id=>/^[56]\//.test(id)).sort().reverse()){
     const spec=manifest.upper[id];

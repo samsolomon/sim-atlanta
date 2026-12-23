@@ -27,6 +27,9 @@ export class Admission {
   total(extra=[]){
     return sum([...this.held.values(),...this.pending,...extra].map(v=>v.cost));
   }
+  canRefine(orbitM,maxOrbitM){
+    return this.held.has('6/0/0')&&orbitM<=maxOrbitM;
+  }
   start(visible) {
     this.generation++;
     // Recover speculation only after pressure has actually subsided.
