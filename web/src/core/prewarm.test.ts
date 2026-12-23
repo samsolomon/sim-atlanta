@@ -82,6 +82,18 @@ describe('createPrewarmer', () => {
     expect(objs.every(o => r.compiled(o.material))).toBe(true);
   });
 
+  it('separates first-use draws on a phone even when the adaptive batch has grown', () => {
+    const scene = new THREE.Scene();
+    scene.add(mesh(), mesh(), mesh());
+    const r = fakeRenderer();
+    const p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    p.scan();
+    expect(p.step(6, true)).toBe(1);
+    expect(p.step(6, true)).toBe(1);
+    expect(p.step(6, true)).toBe(1);
+    expect(r.renders()).toBe(3);
+  });
+
   it('uploads a hidden group before it shows, ahead of the compile backlog, and resolves when done', async () => {
     const scene = new THREE.Scene();
     const backlog = mesh();

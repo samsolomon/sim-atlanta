@@ -7418,3 +7418,11 @@ closed both gaps. The first offline bake puts today’s board in 60 leaves. It
 keeps 1,545 tree crowns whole across their edges.
 
 [The Greenway across two decoded leaves](log/i285-tile-pr1/greenway.png)
+
+## 2026-12-23 · The jobs hiding in a slow frame
+
+On the Studio, a search for bridge columns filled 237 milliseconds of one startup task. Giving the browser a break every few columns improved that profile. On the Galaxy A16 the result disappeared into the variation between loads. We kept that experiment off the release branch.
+
+Four phone traces gave us 174 frame gaps longer than 100 milliseconds. We aligned each one with CPU samples from the moment the city came into colour. The bridge search accounted for only 2.9% of the time in those gaps. Warming up shaders accounted for 15.3%, with much of it spent waiting for uniforms on a program’s first use. Painting the board, finding its edges and laying road and rail strips accounted for another 12.5%. The traces ran warm and recording slowed the phone, so we used them to decide where to look.
+
+The next experiment gave each new material its own turn on Low and let the board builders pause between paint passes, edge scans and groups of 64 stations along a strip. In four cold Studio loads at sixfold CPU slowdown, gaps over 100 milliseconds fell from 16 to seven. The last row took another half second to a second to arrive. Sampling allocations showed about seven GiB passing through the heap during each load on either build, even though only a fraction stayed there.

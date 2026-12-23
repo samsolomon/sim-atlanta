@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
-import { runEveryStep, runSync } from '../core/slice';
+import { runBudgeted, runEveryStep, runSync } from '../core/slice';
 import { neighborhoodTrees } from '../city/neighborhood-trees';
 import { midtownLights } from '../city/midtown-night';
 import { joins } from '../square-board/sections';
@@ -54,11 +54,23 @@ it.each(['low', 'high'] as const)('a Midtown row built with a yield after every 
   sync.dispose();
   let steps = 0;
   // Between steps, do what a frame does to shared state: spend randomness and allocate.
-  const sliced = await runEveryStep(buildDowntownTerrain(grid(), context, neighborhoodTrees(context, quality), options()), () => {
+  const labels = new Set<string>();
+  function* observed() {
+    const build = buildDowntownTerrain(grid(), context, neighborhoodTrees(context, quality), options());
+    for (;;) {
+      const step = build.next();
+      if (step.done) return step.value;
+      if (step.value) labels.add(step.value);
+      yield step.value;
+    }
+  }
+  const sliced = await runBudgeted(observed(), { budgetMs: () => 0, nextFrame: async () => {
     steps++;
     for (let i = 0; i < 16; i++) Math.random();
     new THREE.Vector3().setScalar(Math.random()).normalize();
-  });
+  } });
+  expect(labels).toContain('board connector');
+  expect(labels).toContain('board edges');
   const b = fingerprint(sliced.group);
   sliced.dispose();
   expect(steps).toBeGreaterThan(8);

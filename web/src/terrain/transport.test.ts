@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { elevationAt, type SceneManifest } from '../core/scene-data';
 import { GroundGrid } from './grid';
-import { createSurfaceTransport } from './transport';
+import { buildSurfaceTransport, createSurfaceTransport } from './transport';
 import type { TerrainCity } from './transport-data';
 
 const folder = new URL('../../../pipeline/prototypes/downtown-ground/', import.meta.url);
@@ -20,6 +20,22 @@ const city: TerrainCity = { bounds: manifest.bounds, roads: [], rail: [], buildi
   ], rail: [
     { cls: 'standard_gauge', kind: 'bridge', pts: [[707.43,519.57],[740.44,531.22],[796.12,547.47],[820.94,553.24]] },
   ] } };
+
+it('yields within a single long track and finishes its tread', () => {
+  const build = buildSurfaceTransport({ ...city, terrainTransport: {
+    version: 1, roads: [], rail: [{ cls: 'standard_gauge', kind: 'ground', pts: [[500, 560], [900, 560]] }],
+  } }, grid, groundAt);
+  let strips = 0;
+  let step = build.next();
+  while (!step.done) {
+    if (step.value === 'transport strip') strips++;
+    step = build.next();
+  }
+  const transport = step.value;
+  expect(strips).toBeGreaterThanOrEqual(3);
+  expect(surfaceY(transport.group, 890, 560)).toBeDefined();
+  transport.dispose();
+});
 
 function surfaceY(group: THREE.Group, x: number, z: number) {
   const ray = new THREE.Raycaster(new THREE.Vector3(x, 100, z), new THREE.Vector3(0, -1, 0));

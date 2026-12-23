@@ -45,7 +45,7 @@ export interface Prewarmer {
   /** Scan the scene for never-drawn objects (after an area mounts or freight arrives). */
   scan(): void;
   /** Draw up to `maxObjects` of them in one scratch render. Returns how many it drew. */
-  step(maxObjects?: number): number;
+  step(maxObjects?: number, singleColdDraw?: boolean): number;
   /**
    * Upload a finished group's buffers (and compile its programs) a batch per frame before it shows:
    * every drawable in it is drawn once on the scratch layer, whether or not its material has
@@ -217,7 +217,7 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
         depthQueue.push(d);
       });
     },
-    step(maxObjects = 4) {
+    step(maxObjects = 4, singleColdDraw = false) {
       // A finished area waits on these to mount: they go first, and alone.
       if (aheads.length) return stepAhead();
       const batch: Drawable[] = [];
@@ -228,7 +228,9 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
         if (o) { if (o.parent) { tried.add(o); batch.push(o); } }
         if (!u.left.length) { uploads.shift(); u.done(); }
       }
-      while (queue.length && batch.length < maxObjects) {
+      // Avoid stacking first-use shader links on a phone. Ahead already stops
+      // after one new program. Leave bulk uploads and shadow casters batched.
+      while (queue.length && batch.length < (singleColdDraw ? 1 : maxObjects)) {
         const o = queue.shift()!;
         if (!o.parent || !materials(o).some(wanted)) continue;
         tried.add(o);

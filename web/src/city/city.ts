@@ -3378,7 +3378,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // program) and halves after a slow one (a real compile), so a phone that compiles slowly
       // never stacks several compiles into one frame.
       const t = performance.now();
-      if (prewarmer.step(prewarmBatch)) {
+      // A phone can spend a whole frame linking one new material. Keep the
+      // adaptive batch for uploads, where many objects share a compiled program.
+      if (prewarmer.step(prewarmBatch, low)) {
         const ms = performance.now() - t;
         perf.prewarmStep(ms);
         prewarmBatch = ms > 20 ? Math.max(1, prewarmBatch >> 1) : ms < 8 ? Math.min(low ? 6 : 12, prewarmBatch * 2) : prewarmBatch;
