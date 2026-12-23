@@ -98,15 +98,21 @@ describe('thinned strings', () => {
     };
     const roof = new Builder();
     roofLights(plan, roof, outer, 6, true);
-    const low = draw(true, () => [pine]), lowWithoutFir = draw(true, () => []);
+    const second = { ...pine, x: -6 };
+    const low = draw(true, () => [pine, second]), lowWithoutFir = draw(true, () => []);
     expect(low.solid.pos.length).toBeGreaterThan(0);
     expect(low.glow.pos.slice(0, lowWithoutFir.glow.pos.length)).toEqual(lowWithoutFir.glow.pos);
-    expect(low.glow.pos.length).toBeGreaterThan(lowWithoutFir.glow.pos.length);
-    expect(low.glow.pos.length + low.solid.pos.length).toBeLessThanOrEqual(roof.pos.length);
+    const firstChipSpiral = new Builder(), secondChipSpiral = new Builder();
+    pineSpiral(pine, firstChipSpiral, true);
+    pineSpiral(second, secondChipSpiral, true);
+    expect(firstChipSpiral.pos.length / 9).toBeGreaterThan(12);
+    expect(low.glow.pos.slice(lowWithoutFir.glow.pos.length)).toEqual([...firstChipSpiral.pos, ...secondChipSpiral.pos]);
+    expect(lowWithoutFir.glow.pos.length + low.solid.pos.length).toBeLessThanOrEqual(roof.pos.length);
 
     const high = draw(false, () => [pine]), highWithoutFir = draw(false, () => []);
     const fir = new Builder();
     pineSpiral(pine, fir);
+    expect(firstChipSpiral.pos.length * 2).toBe(fir.pos.length);
     expect(high.solid.pos.length).toBeGreaterThan(0);
     expect(high.glow.pos.slice(highWithoutFir.glow.pos.length)).toEqual(fir.pos);
   });

@@ -111,7 +111,7 @@ export interface HolidaySite {
   /** The board's drawn trees (read once, the first time the lights are built). */
   trees: () => readonly Tree[];
   ground: (x: number, z: number) => number | null;
-  /** Low fits roof strings and yard lights within the thinned roof's triangle budget. */
+  /** Low uses thinned roof strings and single-triangle fir bulbs. */
   thin?: boolean;
 }
 
@@ -295,16 +295,19 @@ export function yardItems(p: Plan, keep: Obstacles, lit: Builder, solid: Builder
 
 // ---- yard conifers --------------------------------------------------------------------------------
 
+/** Estimate the bulb count from the spiral's length at the mean radius. */
+function spiralBulbs(turns: number, scale: number) {
+  return Math.round(turns * 2 * Math.PI * .8 * scale / .7);
+}
+
 /** A spiral of bulbs lying on a generic pine's four cone tiers (World.seasonSteps). No trunk lights. */
-export function pineSpiral(t: Tree, lit: Builder, budget?: number) {
+export function pineSpiral(t: Tree, lit: Builder, thin = false) {
   const base = t.y + (t.th ?? 2 + t.s * .6);
   const tiers = [0, 1, 2, 3].map(i => ({ y: base + i * 1.05 * t.s, R: (1.55 - i / 3 * 1.05) * t.s, H: 1.6 * (1.5 - i / 3 * .4) * t.s }));
   const radius = (y: number) => Math.max(0, ...tiers.map(c => y >= c.y && y <= c.y + c.H ? c.R * (1 - (y - c.y) / c.H) : 0)) + .14;
   const top = tiers[3].y + tiers[3].H, height = top - base;
-  const thin = budget !== undefined, turns = thin ? 1.6 : Math.max(3, Math.round(height / 1.2));
-  // The path's length, at the mean radius.
-  const count = Math.round(turns * 2 * Math.PI * .8 * t.s / .7);
-  const n = thin ? Math.min(count, budget, 12) : count;
+  const turns = Math.max(3, Math.round(height / 1.2));
+  const n = spiralBulbs(turns, t.s);
   const bulb = thin ? chip : diamond;
   for (let i = 0; i < n; i++) {
     const f = (i + .5) / n, y = base + f * height, a = f * turns * Math.PI * 2, out: P2 = [Math.cos(a), Math.sin(a)], r = radius(y);
@@ -316,13 +319,14 @@ function lowYard(p: Plan, glow: Builder, start: number, outer: P2[], top: number
   keep: Obstacles, fir: Tree | undefined, ground: HolidaySite['ground']) {
   const roof = new Builder(), yard = new Builder(), solid = new Builder();
   roofLights(p, roof, outer, top, true, true);
-  // Spend only the triangles saved from the eaves. The bound holds for every tile and camera.
+  // The eave savings pay for the compact yard figures.
   const budget = (glow.pos.length - start - roof.pos.length) / 9;
   if (budget < 3) return null;
   yardItems(p, keep, yard, solid, ground, budget);
   const remaining = budget - (yard.pos.length + solid.pos.length) / 9;
-  if (fir && remaining >= 3) pineSpiral(fir, yard, remaining);
-  if (!yard.pos.length && !solid.pos.length) return null;
+  // Keep the existing roof density where the original thin fir used eave savings.
+  const hadFir = fir && remaining >= 3 && spiralBulbs(1.6, fir.s) > 0;
+  if (!hadFir && !yard.pos.length && !solid.pos.length) return null;
   glow.pos.length = glow.col.length = start;
   glow.pos.push(...roof.pos, ...yard.pos);
   glow.col.push(...roof.col, ...yard.col);
@@ -388,7 +392,9 @@ export function holidayHouses(homes: Homes, site: HolidaySite) {
             roofLights(p, glow, outer, top, site.thin);
             const { keep, firs } = index ??= build();
             if (site.thin) {
-              solid = lowYard(p, glow, start, outer, top, keep, firs.get(b.id)?.[0], site.ground);
+              const yardFirs = firs.get(b.id);
+              solid = lowYard(p, glow, start, outer, top, keep, yardFirs?.[0], site.ground);
+              for (const t of yardFirs ?? []) pineSpiral(t, glow, true);
               return;
             }
             solid = new Builder();
