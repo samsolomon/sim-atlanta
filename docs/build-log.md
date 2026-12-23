@@ -7398,3 +7398,11 @@ pixel check, the matched Canopy Walk frames differed by zero pixels.
 At Cherokee Avenue the next stretch of I-20 stayed white while City built neighbourhoods all the way north to Brookwood. On the A16, letting that visible strip ask for colour as soon as the opening appeared moved its request from 33.9 seconds to 6.7. We thought the earlier build had added a hitch. Our stopwatch started when the strip drew, so the old run skipped most of startup. Measured from first colour, all three versions caught the same slow frames. Waiting for a turn between neighbourhoods delayed the first draw from 7.8 seconds to 12.6 without smoothing the opening.
 
 There was still grass across the median on the way back. The painter looked ten metres for the opposite shoulder and the two sides here are farther apart. Matching the concrete divider’s twelve metres just at Cherokee and carrying the divider into the distant strip added 168 triangles to an existing draw. The lane paint still softens in the distance, but the divider now runs through the join.
+
+## 2026-12-22 · The firs on the phone
+
+At 10 p.m. on Christmas Eve the standing fir at the Ansley Park camera had two visible bulbs on the phone. Low had placed twelve bulbs at most over 1.6 turns, so most of the tree disappeared into its silhouette. It now winds the string around the full crown using one triangle per bulb. Within 350 metres of the Ansley Park survey camera the near-house meshes carry 1,901 fir bulbs, up from 90.
+
+The east seams walk added 1.4 MiB of peak geometry and kept the same 35 draws. We expected the fuller trees to show up in Midtown's triangle count, too. They added 332 there, leaving 1,687 below the ceiling. At the close Virginia Highland camera, the roof strings behind the fir line up pixel for pixel while the crown comes into view.
+
+[Ansley Park on the phone](log/low-yard-firs/01-night-phone.jpg) · [Ansley Park on desktop](log/low-yard-firs/02-night-desktop.jpg) · [Virginia Highland on desktop](log/low-yard-firs/03-second-angle.jpg)

@@ -70,7 +70,7 @@ describe('where yard items stand', () => {
 });
 
 describe('thinned strings', () => {
-  it('trades roof triangles for compact yard and fir lights on Low and keeps the full High dressing', () => {
+  it('keeps the compact Low yard and lights every standing fir with chips', () => {
     setHoliday({ month: 12, day: 14 });
     const outer: [number, number][] = [[0, 0], [12, 0], [12, 8], [0, 8]];
     // h0 is seeded to get roof lights and a yard tree.
@@ -88,9 +88,9 @@ describe('thinned strings', () => {
     expect(finish?.farHolidayPoint).toBe(true);
     expect(festive.nearLights(6, 4)).toBe(true);
     expect(festive.nearLights(100, 4)).toBe(false);
-    const draw = (thin: boolean, trees: Site['trees']) => {
+    const draw = (thin: boolean, trees: Site['trees'], housePlan = plan) => {
       const glow = new Builder(), solid = new Builder();
-      const festive = holidayHouses(homes, { ...site, thin, trees });
+      const festive = holidayHouses({ ...homes, planFor: () => housePlan }, { ...site, thin, trees });
       const finish = (thin ? festive.tileFinish() : festive.finish)(building)!;
       finish.drawSigns!(glow, outer, 6);
       finish.dressRoof!(solid, outer, 6, new Builder(), new Builder());
@@ -98,15 +98,27 @@ describe('thinned strings', () => {
     };
     const roof = new Builder();
     roofLights(plan, roof, outer, 6, true);
-    const low = draw(true, () => [pine]), lowWithoutFir = draw(true, () => []);
+    const second = { ...pine, x: -6 };
+    const low = draw(true, () => [pine, second]), lowWithoutFir = draw(true, () => []);
     expect(low.solid.pos.length).toBeGreaterThan(0);
     expect(low.glow.pos.slice(0, lowWithoutFir.glow.pos.length)).toEqual(lowWithoutFir.glow.pos);
-    expect(low.glow.pos.length).toBeGreaterThan(lowWithoutFir.glow.pos.length);
-    expect(low.glow.pos.length + low.solid.pos.length).toBeLessThanOrEqual(roof.pos.length);
+    const firstChipSpiral = new Builder(), secondChipSpiral = new Builder();
+    pineSpiral(pine, firstChipSpiral, true);
+    pineSpiral(second, secondChipSpiral, true);
+    expect(firstChipSpiral.pos.length / 9).toBeGreaterThan(12);
+    expect(low.glow.pos.slice(lowWithoutFir.glow.pos.length)).toEqual([...firstChipSpiral.pos, ...secondChipSpiral.pos]);
+    expect(lowWithoutFir.glow.pos.length + low.solid.pos.length).toBeLessThanOrEqual(roof.pos.length);
+
+    const firOnly = draw(true, () => [pine], { ...plan, front: null });
+    const sparseRoof = new Builder();
+    roofLights(plan, sparseRoof, outer, 6, true, true);
+    expect(firOnly.solid.pos).toHaveLength(0);
+    expect(firOnly.glow.pos).toEqual([...sparseRoof.pos, ...firstChipSpiral.pos]);
 
     const high = draw(false, () => [pine]), highWithoutFir = draw(false, () => []);
     const fir = new Builder();
     pineSpiral(pine, fir);
+    expect(firstChipSpiral.pos.length * 2).toBe(fir.pos.length);
     expect(high.solid.pos.length).toBeGreaterThan(0);
     expect(high.glow.pos.slice(highWithoutFir.glow.pos.length)).toEqual(fir.pos);
   });
