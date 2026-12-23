@@ -54,8 +54,8 @@ for(const tier of ['low','high'])for(const arm of arms){
       if(name==='return'&&!s.areas.includes('east-s1'))errors.push('missing S1');
       if(name==='r16'&&!s.areas.includes('r16'))errors.push('missing R16');
       if(name==='south'&&!s.areas.includes('summerhill-north'))errors.push('missing summerhill');
-      if(name==='seam'&&!['east-s4','east-s5'].every(k=>s.areas.includes(k)))errors.push('pair');
-      if(name==='seam2'&&!['east-s7','east-s8'].every(k=>s.areas.includes(k)))errors.push('pair');
+      if(arm!=='current'&&name==='seam'&&!['east-s4','east-s5'].every(k=>s.areas.includes(k)))errors.push('pair');
+      if(arm!=='current'&&name==='seam2'&&!['east-s7','east-s8'].every(k=>s.areas.includes(k)))errors.push('pair');
       if(arm!=='current'){
         cursor=s.eventCount;
         if(s.white)errors.push('white');

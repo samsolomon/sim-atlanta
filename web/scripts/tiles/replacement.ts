@@ -41,12 +41,14 @@ export function replacement(id:string,replace:(a:string,b:string)=>void){
     return "import {LayerSelection,leave,record} from '../../scripts/tiles/selection'; import {foliage} from '../../scripts/tiles/crowns.mjs';";
   }
   if(id.endsWith('/city/square-mosaic.ts')){
-    replace('if (!this.patches.has(id) && calls(id)) lastRow =','if (!tilesEnabled && !this.patches.has(id) && calls(id)) lastRow =');
-    replace('if (this.areas.has(this.stem(id)) && (now || this.headingFor(id)))','if ((tilesEnabled||this.areas.has(this.stem(id))) && (now || this.headingFor(id)))');
+    replace('if (!this.patches.has(id) && calls(id)) lastRow =','if (!independent(id) && !this.patches.has(id) && calls(id)) lastRow =');
+    replace('if (this.areas.has(this.stem(id)) && (now || this.headingFor(id)))','if ((independent(id)||this.areas.has(this.stem(id))) && (now || this.headingFor(id)))');
     replace('const parentIn = this.areas.has(southRows','const parentIn = tilesEnabled || this.areas.has(southRows');
     replace('private northBarred() { return this.east','private northBarred() { return !tilesEnabled && this.east');
     // R16 needs the station's joined structures, but never a chain of intervening sections.
     replace('const row = midtownRows.slice(0, lastRow + 1).find',`const row = tilesEnabled&&!this.fullBoard&&lastRow>=midtownRows.indexOf('brookwood-station')
+        && !midtownRows.slice(0,midtownRows.indexOf('brookwood-station')).some(id=>
+          !this.areas.has(id)&&(inside(bounds[id],target.x,target.z,100)||sought(id)))
         ? (['brookwood-station','r16'] as const).find(id=>!this.areas.has(id)&&midtownRows.indexOf(id)<=lastRow)
         : midtownRows.slice(0, lastRow + 1).find`);
     replace('      const load: Promise<void> = addSection(direction,','      const load: Promise<void> = section(direction,()=>addSection(direction,');
@@ -54,14 +56,14 @@ export function replacement(id:string,replace:(a:string,b:string)=>void){
     replace('eastRows: this.east, turn }).then(added => {','eastRows: this.east, turn }),dropped).then(added => {');
     replace('this.loading.delete(direction); this.inflight.delete(load);',
       'this.loading.delete(direction); this.inflight.delete(load); if(!signal.aborted&&retryAfterRelease(direction))queueMicrotask(()=>this.latest?.());');
-    return "import {section,validateBuilt,retryAfterRelease} from '../../scripts/tiles/selection';";
+    return "import {independent,section,validateBuilt,retryAfterRelease} from '../../scripts/tiles/selection';";
   }
   if(id.endsWith('/square-board/sections.ts')){
-    replace('if (!square && !standsFree(direction) && !mounted.has',`if (!square && !(tilesEnabled&&(isWhiteRow(direction)||direction==='brookwood-station')) && !standsFree(direction) && !mounted.has`);
-    replace('if (dependant) throw Error(', 'if (dependant && !(tilesEnabled&&isWhiteRow(dependant))) throw Error(');
+    replace('if (!square && !standsFree(direction) && !mounted.has',`if (!square && !(independent(direction)||(tilesEnabled&&direction==='brookwood-station')) && !standsFree(direction) && !mounted.has`);
+    replace('if (dependant) throw Error(', 'if (dependant && !independent(dependant)) throw Error(');
     replace('const host = mounted.get(other) as TrafficArea | undefined;', 'const host = neighbor(id,other,mounted.get(other)) as TrafficArea | undefined;');
     replace('const city = (isWhiteRow(id)', 'const city = ownerFloors(id,(isWhiteRow(id)');
     replace('}, mapped);', '}, mapped));');
-    return "import {neighbor,ownerFloors} from '../../scripts/tiles/selection';";
+    return "import {independent,neighbor,ownerFloors} from '../../scripts/tiles/selection';";
   }
 }

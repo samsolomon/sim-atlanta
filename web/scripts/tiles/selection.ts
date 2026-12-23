@@ -80,6 +80,9 @@ export class LayerSelection {
     const home=this.rows.find(b=>this.host.standsOn(b.id,target));
     return home?[home.id]:seen?[seen]:[];
   }
+  keep(id:string,wanted=this.wanted(this.host.target())){
+    return this.host.needed(id)||(this.host.eastRows.includes(id)?wanted.includes(id):this.host.wanted(id));
+  }
   mayBuildEast(id:string|null,target:any){
     if(!id)return true;
     const wanted=this.wanted(target);
@@ -96,12 +99,11 @@ export class LayerSelection {
     this.last=t;
     const target=this.host.target(), wanted=this.wanted(target);
     const mounted=this.host.mounted();
-    for(const id of this.permitted)if(!mounted.has(id)||wanted.includes(id)||this.host.needed(id))
+    for(const id of this.permitted)if(!mounted.has(id)||this.keep(id,wanted))
       this.permitted.delete(id);
     for(const id of mounted.keys()){
       if(!this.managed(id)||this.permitted.has(id))continue;
-      const east=this.host.eastRows.includes(id);
-      if(this.host.needed(id)||(east?wanted.includes(id):this.host.wanted(id)))continue;
+      if(this.keep(id,wanted))continue;
       if(!this.host.whiteIn(id))continue;
       this.permitted.add(id);
       this.host.unmount(id,false);
@@ -148,7 +150,7 @@ export function validateBuilt(built:Map<string,any>,dropped:any,checkOnly=false)
   for(const [id,area] of built){
     if(!attempts.has(id))continue;
     const previous=attempts.get(id);
-    if(previous.generation!==ledger.generation){
+    if(previous.generation!==ledger.generation&&!selection?.keep(id)){
       stale.add(id);
       throw dropped;
     }
@@ -183,18 +185,18 @@ export function peer(id:string,other:string){
 // The child still runs seamBuildings for the owner's house-sliver rule.
 export function neighbor(id:string,other:string,mounted:any){
   if(!enabled)return mounted;
-  if(manifest.coverage.pairs.some((p:any)=>independent(p)&&p.owner===id&&p.ids[0]===other))return;
+  if(manifest.coverage.pairs.some((p:any)=>p.owner===id&&p.ids[0]===other))return;
   const pair=manifest.coverage.pairs.find((p:any)=>p.ids[0]===id&&p.owner===other);
-  return pair&&independent(pair)?peer(id,other):mounted??peer(id,other);
+  return pair?peer(id,other):mounted;
 }
-function independent(pair:any){
-  return pair.owner==='summerhill-north'||pair.owner==='r16';
+export function independent(id:string){
+  return enabled&&manifest.coverage.pairs.some((p:any)=>p.ids[0]===id);
 }
 export function ownerFloors(id:string,city:any){
   if(!enabled)return city;
-  const pair=manifest.coverage.pairs.find((p:any)=>independent(p)&&p.owner===id);
-  if(!pair)return city;
-  const floors=new Map(pair.halves.map((b:any)=>[b.id.split('/')[0],b.floorY]));
+  const pairs=manifest.coverage.pairs.filter((p:any)=>p.owner===id);
+  if(!pairs.length)return city;
+  const floors=new Map(pairs.flatMap((pair:any)=>pair.halves.map((b:any)=>[b.id.split('/')[0],b.floorY])));
   return {...city,buildings:city.buildings.map((b:any)=>{
     const floorY=floors.get(b.id.split('/')[0]);
     return floorY==null?b:{...b,floorY};

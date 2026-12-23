@@ -67,3 +67,19 @@ it('publishes the same shared foundation with either half arriving first',()=>{
   expect(neighbor(child,owner,live).connectorBoard.city.buildings[0]).toEqual(alone);
   expect(ownerFloors(owner,live.connectorBoard.city).buildings[0].floorY).toBe(alone.floorY);
 });
+
+it('finishes a moving seam build across view generations and cancels a returning handover',async()=>{
+  const {selection,mounted}=make();
+  const id='east-s3',built=new Map([[id,{group:new THREE.Group()}]]);
+  await section(id,async()=>{
+    for(let i=0;i<4;i++){ledger.start(new Set());validateBuilt(built,Error('obsolete'));}
+    return built;
+  },null);
+  expect(ledger.held.has('near/'+id)).toBe(true);
+  leave(id);
+  selection.host.wanted=key=>key==='r16';
+  mounted.set('r16',{});
+  selection.permitted.add('r16');
+  selection.tick(500);
+  expect(selection.permits('r16')).toBe(false);
+});
