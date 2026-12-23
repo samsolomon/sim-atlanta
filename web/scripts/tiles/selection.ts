@@ -51,6 +51,7 @@ export class LayerSelection {
   current:string|null=null;
   last=0;
   permitted=new Set<string>();
+  retried=new Map<string,number>();
   constructor(host:any){
     this.host=host;
     this.rows=host.boards.filter((b:any)=>host.eastRows.includes(b.id));
@@ -99,6 +100,16 @@ export class LayerSelection {
     this.last=t;
     const target=this.host.target(), wanted=this.wanted(target);
     const mounted=this.host.mounted();
+    // A near reservation can race an old strip or another in-flight build.
+    // Re-check one time after the queue drains, even on a stationary camera.
+    const outgoing=[...mounted.keys()].some(id=>this.managed(id)&&!this.keep(id,wanted)&&this.host.whiteIn(id));
+    if(!outgoing&&!ledger.pending.size)for(const id of refused.keys()){
+      if(mounted.has(id)||!this.keep(id,wanted)||this.retried.get(id)===ledger.generation)continue;
+      this.retried.set(id,ledger.generation);
+      refused.delete(id);
+      this.host.retry();
+      break;
+    }
     for(const id of this.permitted)if(!mounted.has(id)||this.keep(id,wanted))
       this.permitted.delete(id);
     for(const id of mounted.keys()){
@@ -114,7 +125,10 @@ export class LayerSelection {
 export function leave(id:string){
   if(enabled&&ledger.held.has(near(id))){
     ledger.release(near(id));
-    refused.clear();
+    // The immediate rerun may find a rejected request still in loading.
+    // Keep its ID for the post-drain retry even across multiple releases.
+    for(const key of refused.keys())refused.set(key,-1);
+    selection?.retried.clear();
     history.push({id,event:'unload'});
   }
 }
@@ -136,6 +150,7 @@ export async function section(id:string,run:()=>Promise<any>,dropped:any){
     : {bytes:(high?66:20)*MiB,triangles:high?1150000:470000,draws:52};
   const ticket=ledger.reserve({id:near(id),benefit:1e7,visible:true,cost:estimate});
   if(!ticket){refused.set(id,ledger.generation);throw dropped;}
+  refused.delete(id);
   attempts.set(id,ticket);
   try{
     const added=await run();

@@ -18,11 +18,22 @@ export function replacement(id:string,replace:(a:string,b:string)=>void){
   }
   if(id.endsWith('/city/city.ts')){
     replace('  const DATA = `${BASE}/data`;','  if(tilesEnabled)options={...options,whiteModel:false};\n  const DATA = `${BASE}/data`;');
-    replace('? new StreamCity({','? new (tilesEnabled?LayerSelection:StreamCity)({');
+    replace('? new StreamCity({','? new (tilesEnabled?LayerSelection:StreamCity)({ retry:()=>mosaic.rerun(),');
+    // Let Three collect the scene lights before its first depth pass. Without
+    // City's white opening the first caster otherwise sees an empty light set.
+    replace('    if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) perf.shadowUpdate();',`    const deferDepth=tilesEnabled&&!firstFrame&&renderer.shadowMap.enabled&&renderer.shadowMap.needsUpdate;
+    if(deferDepth)renderer.shadowMap.needsUpdate=false;
+    if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) perf.shadowUpdate();`);
+    replace('    whiteModel?.after();','    if(deferDepth)renderer.shadowMap.needsUpdate=true;\n    whiteModel?.after();');
     replace("eastEvicts: ['r16', 'summerhill-north', ...square.eastRows],",
       "eastEvicts: tilesEnabled?undefined:['r16', 'summerhill-north', ...square.eastRows],");
     replace('whiteIn: id => mosaic.whiteStands.has(id as never),',
       'whiteIn: id => tilesEnabled?!!placeholder&&[...placeholder.ids].includes(id):mosaic.whiteStands.has(id as never),');
+    // Independent near islands leave empty Z slices between them. The plinth
+    // supports the whole coloured board, including those backed slices.
+    replace('return square!.mosaicPlinth(rects, terrain!.bottomY);',`return square!.mosaicPlinth(tilesEnabled
+      ? [...rects,...Object.entries(square!.boardBounds).filter(([id])=>mosaic!.loads(id as never)).map(([,bounds])=>bounds)]
+      : rects, terrain!.bottomY);`);
     replace('      parkAreas.delete(id);','      leave(id); parkAreas.delete(id);');
     replace('    area.setSeason(day);','    area.setSeason(day); if(tilesEnabled)record(id,area,day);');
     replace('    sliceInput.dayOfYear = skyDay = day;','    sliceInput.dayOfYear = skyDay = day; foliage(day);');

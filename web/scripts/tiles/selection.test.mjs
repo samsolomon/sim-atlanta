@@ -83,3 +83,22 @@ it('finishes a moving seam build across view generations and cancels a returning
   selection.tick(500);
   expect(selection.permits('r16')).toBe(false);
 });
+
+it('rechecks pressure once after pending work drains without another camera event',async()=>{
+  const {selection,mounted}=make();
+  mounted.delete('east-s3');
+  mounted.delete('east-s2');
+  const reason=Error('no overlap');
+  const old=ledger.reserve({id:'old',cost:{bytes:ledger.cap.bytes,triangles:0,draws:0}});
+  const retry=selection.host.retry=vi.fn();
+  const request=()=>section('east-s3',async()=>{throw Error('unexpected build');},reason);
+  await expect(request()).rejects.toBe(reason);
+  selection.tick(500);
+  expect(retry).not.toHaveBeenCalled();
+  ledger.retain(old);
+  selection.tick(1000);
+  await expect(request()).rejects.toBe(reason);
+  selection.tick(1500);
+  expect(retry).toHaveBeenCalledTimes(1);
+  ledger.release('old');
+});

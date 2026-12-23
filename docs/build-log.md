@@ -7463,3 +7463,15 @@ Checking height alone misses 53 shared building IDs. The experimental bake
 now carries the neighbouring halves and their estimated floors with the edge.
 The 24 coarse sections keep their existing footprints and decks and take
 ground colours from the same pinned surface.
+
+The first return trip exposed two more joins. S11 and Summerhill North
+shared three footprints, S1 and R16 another twelve. Which side loaded
+first could change the roofs. Both sides now read one fitted height.
+A second surprise was the cost of keeping a decoded JSON estimate on
+the books. The two upper levels fit in 1,006,608 bytes of typed arrays.
+
+The [return walk](log/i285-tile-pr4/04-return.jpg) filled both sides of
+the closest joins. Across 22 row crops at two qualities, at most 0.11% of
+pixels crossed the comparison threshold. The [two High seams](log/i285-tile-pr4/01-joins.jpg)
+changed much more, 28.27% and 23.04%. The old view still spent its second
+row on a distant section. Keeping the nearer pair cost 18 and 16 draws.

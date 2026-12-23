@@ -35,3 +35,57 @@ the scene accepts it. A refusal leaves the coloured backing in place. The
 route records measured costs and a repeatability fingerprint of the terrain,
 building rings, decks, tree sources and rail ownership. This is a diagnostic
 of section state, not proof of vehicle continuity outside the board.
+
+## Return visits and pressure
+
+An initial walk found two extra joins that depended on load order. S11 and
+Summerhill North share 81 samples and three footprints. S1 and R16 share 161
+samples and twelve. All six joins now export the owner's floor to both sides.
+These heights are terrain estimates. Inspect the roofs in the Station and S2
+close-ups, especially where a structure spans an adjusted road. Elsewhere the
+existing parent rule still applies, including both halves of S7's church.
+
+The first Low R16 build needed 54,958,036 bytes after its second rail pass
+and could not fit next to a 54,205,163-byte base. The decoder now holds
+1,006,608 bytes of typed upper-level geometry after discarding temporary
+JSON. It reserves the temporary peak separately. Section estimates round
+up from the first walk, including both railway passes. The same ticket
+survives a pan when the camera or follow still needs that section. A stale
+build is checked again after compilation and can retry once it leaves the
+loading set. Reversing a handover revokes permission to evict.
+
+Flag-off evidence is shared with the [admission run](i285-tile-3.md).
+The only changed files are comparison scripts and documentation. None
+enter the normal module graph or shipped assets. The 34 budget entries
+passed, Low and High program sweeps were 82 and 97, and the High walk peak
+medians were 454 MiB on main and 449 MiB on head. After GC the medians
+were 424 and 423 MiB. No ceiling changed.
+
+## Matched walk
+
+[Scores](../log/i285-tile-pr4/route.md) · [Joins](../log/i285-tile-pr4/01-joins.jpg) ·
+[Northern rows](../log/i285-tile-pr4/02-north.jpg) · [Southern rows](../log/i285-tile-pr4/03-south.jpg) ·
+[Cherokee and return](../log/i285-tile-pr4/04-return.jpg)
+
+24 checks passed including the pinned bake. The candidate passed 22 stops
+on each tier. First colour was 1.09 s Low and 1.12 s High in these trials.
+Settled ledger maxima were 97.4 and 200.5 MiB. All 22 S1–S11 crops scored
+0.11% or less. At Cherokee the sharp map and tree forms change 33.95% Low
+and 21.84% High before crossing. High changes 4.11% when crossing. High
+S4/S5 and S7/S8 change 28.27% and 23.04% when the nearer pair displaces
+a distant retained row. That costs 18 and 16 draws respectively. All five
+need visual review. Both tiers kept colour, remounted the same fingerprints,
+published day 358 on S3 and drew again after context loss.
+
+A jump can leave a gap between detailed areas. Building the base from those
+areas alone produced an infinite coordinate. Use the whole backed footprint.
+The final run had no invalid bounding spheres. Both arms still logged a
+Three colour warning for an invalid hex value. The first colour frame delays
+shadow refresh until the second frame so the depth pass sees the scene lights.
+At opening the program count fell from 81 to 80 Low and 96 to 95 High.
+
+Keep this draft. Safari declined session creation with remote automation
+disabled. On an authorised Safari setup, load the same local candidate at
+Low, x 2650, bearing −90, tilt 53 and distance 540. Pan z −6100 → 690 →
+−6100. Check repaint and the S1 return fingerprint, then close only that test
+tab. No A16 or continuous on-device follow claim.

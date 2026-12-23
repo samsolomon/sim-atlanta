@@ -17,6 +17,16 @@ for(const tier of ['low','high'])for(const arm of arms){
   const b=await open();
   try{
     await b.send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+    await b.send('Page.addScriptToEvaluateOnNewDocument',{source:`{
+      const log=console.error;
+      console.error=(...args)=>{
+        if(String(args[0]).includes('Computed radius is NaN')){
+          const g=args[1],a=g?.attributes?.position?.array;
+          console.warn('Invalid bounds',g?.name,g?.type,a?.length,a?.findIndex(x=>!Number.isFinite(x)),new Error().stack);
+        }
+        log.apply(console,args);
+      };
+    }`});
     await b.send('Page.navigate',{url:base+'/?view=city&clean&east=1&q='+tier+'&tiles='+arm+'&speed=0&t=2026-11-20T13:20:00-05:00&cam=1795,1170,-90,53,430'});
     let cursor=0;
     for(const [name,x,z,dist] of views){
@@ -70,6 +80,7 @@ for(const tier of ['low','high'])for(const arm of arms){
       writeFileSync(path+'.png',Buffer.from((await b.send('Page.captureScreenshot',{format:'png'})).data,'base64'));
     }
     if(arm==='current')continue;
+    if(b.logs.some(line=>line.includes('Invalid bounds')))failures++;
     await b.evaluate('__setView(-90,53,540,2650,-4500); setTileDate("2026-12-24T13:20:00-05:00")');
     await sleep(8000);
     const history=await b.evaluate('window.tileHistory');
