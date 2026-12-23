@@ -1,3 +1,4 @@
+import { runSync, type Build } from '../core/slice';
 import * as THREE from 'three';
 import { Line, type P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
@@ -66,14 +67,26 @@ export const deckWidthOf = (run: TransportRun) => run.crossSection?.width ?? roa
  * within END_CLEAR_M of either end, and none on a deck no longer than one span.
  */
 export function pierStations(length: number, span: number, ok: (s: number) => boolean) {
+  return runSync(pierStationSteps(length, span, ok));
+}
+
+function* pierStationSteps(length: number, span: number, ok: (s: number) => boolean): Build<number[]> {
   const out: number[] = [];
-  let last = 0;
+  let last = 0, probes = 0;
   while (length - last > span) {
     let pick = -1;
     // The farthest clear station: search down from the span, stopping at the first clear one.
     const lo = last + 0.6 * span, hi = Math.min(last + span, length - END_CLEAR_M);
-    for (let k = Math.floor(hi - lo); k >= 0; k--) { const s = lo + k; if (ok(s)) { pick = s; break; } }
-    if (pick < 0) for (let s = last + span + 1; s <= length - END_CLEAR_M; s += 1) if (ok(s)) { pick = s; break; }
+    for (let k = Math.floor(hi - lo); k >= 0; k--) {
+      if (++probes % 8 === 0) yield 'pier search';
+      const s = lo + k;
+      if (ok(s)) { pick = s; break; }
+    }
+    if (pick < 0) for (let s = last + span + 1; s <= length - END_CLEAR_M; s += 1) {
+      // A blocked footprint can send this search down the entire remaining deck.
+      if (++probes % 8 === 0) yield 'pier search';
+      if (ok(s)) { pick = s; break; }
+    }
     if (pick < 0) break;
     out.push(pick);
     last = pick;
@@ -94,7 +107,11 @@ export interface Support { x: number; z: number; heading: number; top: number; f
 
 /** Every support for these decks. A bent needs its axial column clear; outer columns stand where
  * clear and the cap spans the rest (a hammerhead never hangs off one edge column). */
-export function placePiers({ decks, ground, clear }: PierInputs): Support[] {
+export function placePiers(inputs: PierInputs): Support[] {
+  return runSync(placePierSteps(inputs));
+}
+
+export function* placePierSteps({ decks, ground, clear }: PierInputs): Build<Support[]> {
   const out: Support[] = [];
   for (const deck of decks) {
     const { run } = deck;
@@ -116,7 +133,14 @@ export function placePiers({ decks, ground, clear }: PierInputs): Support[] {
       if (deck.anyFoot && feet.length < 2) return null;
       return { x: p.x, z: p.z, heading: Math.atan2(p.dx, p.dz), top, feet, capWidth: offsets.length > 1 ? deck.widthM - 1 : 0 };
     };
-    for (const s of pierStations(line.length, deck.span, s => !!at(s))) out.push(at(s)!);
+    // A carve can change the terrain between probes. Keep the accepted
+    // footprint instead of sampling it again after a later yield.
+    yield* pierStationSteps(line.length, deck.span, s => {
+      const support = at(s);
+      if (support) out.push(support);
+      return !!support;
+    });
+    yield 'pier deck';
   }
   return shareBents(out, decks, ground, clear);
 }

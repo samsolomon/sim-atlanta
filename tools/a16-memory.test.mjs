@@ -70,6 +70,7 @@ test('an owned tab crash during failed-navigation cleanup still produces the cli
     listen(callback) { listeners.add(callback); return () => listeners.delete(callback); },
     async send(method) {
       if (method === 'Target.createTarget') return { targetId: 'owned' };
+      if (method === 'Target.getTargets') return { targetInfos: [] };
       if (method === 'Target.attachToTarget') return { sessionId: 'owned-session' };
       if (method === 'SystemInfo.getProcessInfo') return { processInfo: [] };
       if (method === 'Page.navigate' || method === 'Tracing.start') throw Error('unavailable');
@@ -188,11 +189,13 @@ test('close only the target created by this run, even after a failed navigation'
       targets.add('owned');
       return { targetId: 'owned' };
     }
+    if (method === 'Target.getTargets') return { targetInfos: [...targets].map(targetId =>
+      ({ targetId, type: 'page', url: 'about:blank' })) };
     assert.equal(params.targetId, 'owned');
     if (method === 'Target.attachToTarget') return { sessionId: 'session' };
-    if (method === 'Target.closeTarget') targets.delete(params.targetId);
+    if (method === 'Target.closeTarget') return { success: targets.delete(params.targetId) };
   } };
-  await assert.rejects(withOwnedTarget(cdp, async session => {
+  await assert.rejects(withOwnedTarget(cdp, 'http://localhost', async session => {
     assert.equal(session, 'session');
     throw Error('navigation failed');
   }), /navigation failed/);
@@ -203,8 +206,30 @@ test('a target cleanup failure stops the sweep if the owned target still exists'
   const cdp = { async send(method) {
     if (method === 'Target.createTarget') return { targetId: 'owned' };
     if (method === 'Target.attachToTarget') return { sessionId: 'session' };
-    if (method === 'Target.getTargets') return { targetInfos: [{ targetId: 'owned' }, { targetId: 'other' }] };
+    if (method === 'Target.getTargets') return { targetInfos: [{ targetId: 'owned', type: 'page', url: 'about:blank' }] };
     if (method === 'Target.closeTarget') throw Error('busy');
   } };
-  await assert.rejects(withOwnedTarget(cdp, async () => 'result'), TargetCleanupError);
+  await assert.rejects(withOwnedTarget(cdp, 'http://localhost', async () => 'result'), TargetCleanupError);
+});
+
+test('a lost create reply can only be recovered by the unique blank marker', async () => {
+  const closed = [];
+  let marker;
+  const cdp = { async send(method, params) {
+    if (method === 'Target.createTarget') {
+      marker = params.url;
+      throw Error('Target.createTarget timed out');
+    }
+    if (method === 'Target.getTargets') return { targetInfos: [
+      { targetId: 'foreign', type: 'page', url: 'about:blank' },
+      ...(!closed.length ? [{ targetId: 'created', type: 'page', url: marker }] : []),
+    ] };
+    if (method === 'Target.closeTarget') {
+      closed.push(params.targetId);
+      return { success: true };
+    }
+    assert.fail(`Unexpected CDP method ${method}`);
+  } };
+  await assert.rejects(withOwnedTarget(cdp, 'http://localhost', () => assert.fail('no session')), /timed out/);
+  assert.deepEqual(closed, ['created']);
 });

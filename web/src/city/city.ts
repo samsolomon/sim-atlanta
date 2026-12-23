@@ -232,7 +232,7 @@ import { surfaceDefaults } from '../materials';
 import { geometryBytes, lowEastRows, StreamCity } from './stream/stream-city';
 import { boardsFromSections } from './stream/boards';
 import { eastRowsOn, streamMode } from './stream/mode';
-import { breathe, cameraWatch, nextFrame as nextPaint, releaseCamera, runBudgeted, runInTasks, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
+import { breathe, cameraWatch, deferIdle, frameOrTimeout, nextFrame as nextPaint, releaseCamera, runBudgeted, runInTasks, runSync, SHARE, sliceBudget, sliceInput, sliceStats, type Build } from '../core/slice';
 import { LatestBuild } from './traffic-rejoin';
 import { distToLine } from './line-distance';
 import { perf, perfEnabled, perfOverrides, type PerfCategory } from '../core/perf';
@@ -456,7 +456,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const seamNormals = rowJoinNormals(), eastNormals = eastRowNormals();
   const southBandNormals = rowJoinNormals(vd.bounds.maxZ);
   /** Where a page builds in steps, wait a frame between two pieces of main-thread work. */
-  const nextFrame = () => sliceBudget() ? new Promise<unknown>(resolve => requestAnimationFrame(resolve)) : Promise.resolve();
+  const nextFrame = () => sliceBudget() ? frameOrTimeout() : Promise.resolve();
   // The North Line is built with its row, aside, and joins the row's group when City mounts it.
   const northLines = new WeakMap<object, { holder: THREE.Group; line: ReturnType<typeof createNorthLine> }>();
   function prepareRow(id: string, area: Parameters<typeof prepareNorthLine>[0]): Build<void> | undefined {
@@ -1433,7 +1433,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const asked = performance.now();
     const later = () => {
       const left = Math.max(1, asked + TRAFFIC_WAIT_MS - performance.now());
-      if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: Math.min(5000, left) });
+      if (typeof window.requestIdleCallback === 'function') deferIdle(run, Math.min(5000, left));
       else setTimeout(run, Math.min(500, left));
     };
     const run = () => {
@@ -1863,6 +1863,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const first = added.keys().next().value!;
       areaResult(first === 'north-band' ? 'north' : first === 'south-band' ? 'south' : first, null);
       if (target) {
+        // The pending camera jumps as soon as its row mounts. Give newly
+        // registered decks the same LOD history whether or not a frame
+        // happened between construction and mount. A jump into the
+        // hysteresis band must preserve the form at the clamped camera.
+        updateFarForms(camera.position, quality, world.night.value);
         const offset = camera.position.clone().sub(controls.target);
         controls.target.set(target.x, targetY(target.x, target.z), target.z);
         camera.position.copy(controls.target).add(offset);
@@ -3378,7 +3383,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // program) and halves after a slow one (a real compile), so a phone that compiles slowly
       // never stacks several compiles into one frame.
       const t = performance.now();
-      if (prewarmer.step(prewarmBatch)) {
+      // A phone can spend a whole frame linking one new material. Keep the
+      // adaptive batch for uploads, where many objects share a compiled program.
+      if (prewarmer.step(prewarmBatch, low)) {
         const ms = performance.now() - t;
         perf.prewarmStep(ms);
         prewarmBatch = ms > 20 ? Math.max(1, prewarmBatch >> 1) : ms < 8 ? Math.min(low ? 6 : 12, prewarmBatch * 2) : prewarmBatch;

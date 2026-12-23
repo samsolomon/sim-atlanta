@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { SHARE, cameraWatch, emptySliceStats, frameShare, releaseCamera, runBudgeted, runEveryStep, runSync, sliceInput, type Build } from './slice';
+import { expect, it, vi } from 'vitest';
+import { deferIdle, nextFrame, nextTask, SHARE, cameraWatch, emptySliceStats, frameShare, releaseCamera, runBudgeted, runEveryStep, runSync, sliceInput, type Build } from './slice';
 
 function* work(units: number, msEach: number, clock: { t: number }): Build<number> {
   let sum = 0;
@@ -109,4 +109,43 @@ it('marks the camera in use whenever the view moves, and not for the tail of a d
     releaseCamera();
     expect(sliceInput).toMatchObject({ dragging: false, inputAt: -Infinity });
   } finally { releaseCamera(); }
+});
+
+it('runs a starved idle callback once and ignores late delivery', async () => {
+  vi.useFakeTimers();
+  let deliver!: () => void;
+  vi.stubGlobal('requestIdleCallback', (run: () => void) => { deliver = run; return 42; });
+  const job = vi.fn();
+  try {
+    deferIdle(job, 4000);
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(job).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(job).toHaveBeenCalledTimes(1);
+    deliver();
+    expect(job).toHaveBeenCalledTimes(1);
+  } finally { vi.unstubAllGlobals(); vi.useRealTimers(); }
+});
+
+it('finishes a budgeted build and a paint yield when frames and messages never arrive', async () => {
+  vi.useFakeTimers();
+  const frame = vi.fn(() => 7), close = vi.fn(), postMessage = vi.fn();
+  vi.stubGlobal('requestAnimationFrame', frame);
+  vi.stubGlobal('MessageChannel', class {
+    port1 = { close };
+    port2 = { close, postMessage };
+  });
+  try {
+    const clock = { t: 0 };
+    const result = runBudgeted(work(2, 1, clock), { budgetMs: () => 1, now: () => clock.t });
+    const paint = nextFrame(), task = nextTask();
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(await result).toBe(1);
+    await Promise.all([paint, task]);
+    expect(sliceInput.building).toBe(0);
+    expect(frame).toHaveBeenCalledTimes(3);
+    expect(postMessage).toHaveBeenCalledTimes(2);
+    expect(close).toHaveBeenCalledTimes(4);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.unstubAllGlobals(); vi.useRealTimers(); }
 });

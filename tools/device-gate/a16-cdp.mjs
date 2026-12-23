@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export async function connectCdp(port) {
@@ -31,10 +32,11 @@ export async function connectCdp(port) {
     socket.close();
     throw error;
   }
-  function send(method, params = {}, sessionId) {
+  function send(method, params = {}, sessionId, timeout = 10_000) {
+    if (socket.readyState !== WebSocket.OPEN) return Promise.reject(Error('CDP disconnected'));
     return new Promise((resolve, reject) => {
       const id = ++sequence;
-      const timer = setTimeout(() => finish(Error(`${method} timed out`)), 10_000);
+      const timer = setTimeout(() => finish(Error(`${method} timed out`)), timeout);
       function finish(error, result) {
         clearTimeout(timer);
         pending.delete(id);
@@ -50,26 +52,113 @@ export async function connectCdp(port) {
     listeners.add(callback);
     return () => listeners.delete(callback);
   }
-  return { send, listen, close: () => socket.close() };
+  async function listPages(timeout) {
+    const response = await fetch(`${endpoint}/json/list`, { signal: AbortSignal.timeout(timeout) });
+    if ([404, 405, 501].includes(response.status)) return [];
+    if (!response.ok) throw Error(`Chrome /json/list returned HTTP ${response.status}`);
+    return (await response.json()).filter(info => info.type === 'page')
+      .map(info => ({ targetId: info.id, type: info.type, url: info.url }));
+  }
+  return { send, listen, listPages, reconnect: () => connectCdp(port), close: () => socket.close() };
 }
 
 export class TargetCleanupError extends Error {}
 
-export async function withOwnedTarget(cdp, operation) {
-  const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
+function mayClose(url, ownBlank, origin) {
+  if (url === '' || url === ownBlank || url === 'about:blank') return true;
+  const parsed = URL.parse(url);
+  return parsed && ['http:', 'https:'].includes(parsed.protocol) &&
+    (parsed.origin === origin || ['localhost', '127.0.0.1'].includes(parsed.hostname));
+}
+
+export async function withOwnedTarget(cdp, origin, operation, replaceConnection) {
+  // The marker also identifies our tab if Chrome creates it but loses the reply.
+  const ownBlank = `about:blank#device-gate-${randomUUID()}`;
+  const ownedIds = new Set();
+  const closingIds = new Set();
+  let targetId;
   try {
+    ({ targetId } = await cdp.send('Target.createTarget', { url: ownBlank }));
+    ownedIds.add(targetId);
     const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
     await cdp.send('Target.activateTarget', { targetId });
     return await operation(sessionId, targetId);
   } finally {
+    let httpListError;
+    async function listTargets(connection, timeout = 2000) {
+      const [cdpList, httpList] = await Promise.allSettled([
+        connection.send('Target.getTargets', {}, undefined, timeout),
+        connection.listPages?.(timeout),
+      ]);
+      if (httpList.status === 'rejected') httpListError ??= httpList.reason;
+      return { cdpList, httpList };
+    }
+
+    function ownedPages(targetInfos, httpPages) {
+      const pages = [...targetInfos, ...httpPages].filter(info => info.type === 'page');
+      for (const page of pages) {
+        if (page.url === ownBlank) ownedIds.add(page.targetId);
+      }
+      return pages.filter(page => ownedIds.has(page.targetId));
+    }
+
+    async function closeOwned(connection) {
+      const { cdpList, httpList } = await listTargets(connection);
+      if (cdpList.status === 'rejected') throw cdpList.reason;
+      const pages = ownedPages(cdpList.value.targetInfos, httpList.value ?? []);
+      for (const id of new Set(pages.map(page => page.targetId))) {
+        if (pages.some(page => page.targetId === id && !mayClose(page.url, ownBlank, origin))) continue;
+        closingIds.add(id);
+        const { success } = await connection.send('Target.closeTarget', { targetId: id }, undefined, 2000);
+        if (!success) throw Error(`Chrome declined to close target ${id}`);
+      }
+
+      if (!closingIds.size) return [];
+      const deadline = Date.now() + 2000;
+      let lastCdpPages = [];
+      let lastHttpPages = [];
+      let lingering = [];
+      while (Date.now() < deadline) {
+        const { cdpList, httpList } = await listTargets(connection, Math.max(1, deadline - Date.now()));
+        if (cdpList.status === 'rejected' && httpList.value === undefined && !lingering.length) {
+          throw cdpList.reason;
+        }
+        // A missing response cannot clear target IDs from the previous poll.
+        lastCdpPages = cdpList.value?.targetInfos ?? lastCdpPages;
+        lastHttpPages = httpList.value ?? lastHttpPages;
+        const remaining = ownedPages(lastCdpPages, lastHttpPages);
+        lingering = remaining.filter(page => closingIds.has(page.targetId) ||
+          mayClose(page.url, ownBlank, origin));
+        if (!lingering.length || deadline - Date.now() <= 100) break;
+        await sleep(100);
+      }
+      return [...new Set(lingering.map(page => page.targetId))];
+    }
+
+    let retry;
     try {
-      await cdp.send('Target.closeTarget', { targetId });
+      let lingering;
+      try {
+        lingering = await closeOwned(cdp);
+      } catch {
+        // Recover from a disconnected socket, or a close racing a tab crash.
+        retry = await cdp.reconnect?.();
+      }
+      if (lingering?.length !== 0) lingering = await closeOwned(retry ?? cdp);
+      if (lingering.length) throw Error(`Targets still listed after retry: ${lingering.join(', ')}`);
+      if (retry && replaceConnection) {
+        replaceConnection(retry);
+        retry = undefined;
+      }
     } catch (error) {
-      // A crashed tab may already be gone. Stop the sweep if we're unsure
-      // about ownership cleanup so a surviving test tab cannot affect it.
-      const found = await cdp.send('Target.getTargets').then(result =>
-        result.targetInfos.some(target => target.targetId === targetId), () => true);
-      if (found) throw new TargetCleanupError(`Could not close owned target ${targetId}: ${error.message}`);
+      const listing = httpListError ? `; /json/list also failed: ${httpListError.message}` : '';
+      throw new TargetCleanupError(`Could not close owned target ${targetId ?? ownBlank}: ${error.message}${listing}`, { cause: error });
+    } finally {
+      retry?.close();
+    }
+    if (httpListError) {
+      throw new TargetCleanupError(`Could not check /json/list for owned target ${targetId ?? ownBlank}: ${httpListError.message}`,
+        { cause: httpListError });
     }
   }
 }
