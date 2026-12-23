@@ -1433,7 +1433,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const asked = performance.now();
     const later = () => {
       const left = Math.max(1, asked + TRAFFIC_WAIT_MS - performance.now());
-      if (window.requestIdleCallback) deferIdle(run, Math.min(5000, left));
+      if (typeof window.requestIdleCallback === 'function') deferIdle(run, Math.min(5000, left));
       else setTimeout(run, Math.min(500, left));
     };
     const run = () => {
