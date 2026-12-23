@@ -179,7 +179,8 @@ async function androidSample(adb, cdp, rendererPid) {
 export async function runStep(cdp, state, url, adb, timeout, signal) {
   let captured;
   try {
-    return await withOwnedTarget(cdp, async (sessionId, targetId) => {
+    return await withOwnedTarget(cdp, url.origin, async (sessionId, targetId) => {
+      signal.throwIfAborted();
       const samples = [];
       const attributionErrors = [];
       let rendererPid = null;
@@ -239,7 +240,7 @@ export async function runStep(cdp, state, url, adb, timeout, signal) {
           clearTimeout(timer);
           deadline.abort();
         }
-        if (pressure.cliff) return capture();
+        if (pressure.cliff || signal.aborted) return capture();
         let stress;
         try {
           const proof = await Promise.race([cdp.send('Runtime.evaluate', {
@@ -333,7 +334,7 @@ async function main() {
   });
   const listenPort = server.address().port;
   const controller = new AbortController();
-  const stop = () => controller.abort();
+  const stop = signal => controller.abort(signal);
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
   let android, cdp;
@@ -399,11 +400,15 @@ async function main() {
       const unstableBaselines = trials.flatMap((runs, i) => runs[0]?.status === 'baseline-unstable' ? [i + 1] : []);
       await emit({ type: 'axis', axis, unstableBaselines, ...recommendation(axis, trials) });
     }
-    if (controller.signal.aborted) process.exitCode = 130;
+    if (controller.signal.aborted) process.exitCode = controller.signal.reason === 'SIGTERM' ? 143 : 130;
   } finally {
     cdp?.close();
     try { await android?.close(); }
-    finally { await new Promise(done => server.close(done)); }
+    finally {
+      await new Promise(done => server.close(done));
+      process.off('SIGINT', stop);
+      process.off('SIGTERM', stop);
+    }
   }
 }
 

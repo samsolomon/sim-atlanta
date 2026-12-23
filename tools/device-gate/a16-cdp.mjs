@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export async function connectCdp(port) {
@@ -32,6 +33,7 @@ export async function connectCdp(port) {
     throw error;
   }
   function send(method, params = {}, sessionId) {
+    if (socket.readyState !== WebSocket.OPEN) return Promise.reject(Error('CDP disconnected'));
     return new Promise((resolve, reject) => {
       const id = ++sequence;
       const timer = setTimeout(() => finish(Error(`${method} timed out`)), 10_000);
@@ -50,26 +52,54 @@ export async function connectCdp(port) {
     listeners.add(callback);
     return () => listeners.delete(callback);
   }
-  return { send, listen, close: () => socket.close() };
+  return { send, listen, reconnect: () => connectCdp(port), close: () => socket.close() };
 }
 
 export class TargetCleanupError extends Error {}
 
-export async function withOwnedTarget(cdp, operation) {
-  const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
+function mayClose(url, ownBlank, origin) {
+  if (url === ownBlank || url === 'about:blank') return true;
+  const parsed = URL.parse(url);
+  return parsed && ['http:', 'https:'].includes(parsed.protocol) &&
+    (parsed.origin === origin || ['localhost', '127.0.0.1'].includes(parsed.hostname));
+}
+
+export async function withOwnedTarget(cdp, origin, operation, replaceConnection) {
+  // The marker also identifies our tab if Chrome creates it but loses the reply.
+  const ownBlank = `about:blank#device-gate-${randomUUID()}`;
+  let targetId;
   try {
+    ({ targetId } = await cdp.send('Target.createTarget', { url: ownBlank }));
     const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
     await cdp.send('Target.activateTarget', { targetId });
     return await operation(sessionId, targetId);
   } finally {
+    async function closeOwned(connection) {
+      const { targetInfos } = await connection.send('Target.getTargets');
+      const target = targetInfos.find(info => info.type === 'page' &&
+        (targetId ? info.targetId === targetId : info.url === ownBlank));
+      if (!target || !mayClose(target.url, ownBlank, origin)) return;
+      const { success } = await connection.send('Target.closeTarget', { targetId: target.targetId });
+      if (!success) throw Error('Chrome declined to close the target');
+    }
+
     try {
-      await cdp.send('Target.closeTarget', { targetId });
+      await closeOwned(cdp);
     } catch (error) {
-      // A crashed tab may already be gone. Stop the sweep if we're unsure
-      // about ownership cleanup so a surviving test tab cannot affect it.
-      const found = await cdp.send('Target.getTargets').then(result =>
-        result.targetInfos.some(target => target.targetId === targetId), () => true);
-      if (found) throw new TargetCleanupError(`Could not close owned target ${targetId}: ${error.message}`);
+      // Recover from a disconnected socket, or a close racing a tab crash.
+      let retry;
+      try {
+        retry = await cdp.reconnect?.();
+        await closeOwned(retry ?? cdp);
+        if (retry && replaceConnection) {
+          replaceConnection(retry);
+          retry = undefined;
+        }
+      } catch (retryError) {
+        throw new TargetCleanupError(`Could not close owned target ${targetId ?? ownBlank}: ${retryError.message}`, { cause: error });
+      } finally {
+        retry?.close();
+      }
     }
   }
 }
