@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { columnOffsets, PIER_SPAN_M, pierStations, placePiers, spanFor, supportMatrices, type PierDeck } from './piers';
+import { columnOffsets, PIER_SPAN_M, pierStations, placePierSteps, placePiers, spanFor, supportMatrices, type PierDeck } from './piers';
 import type { TransportRun } from './transport-data';
 
 const run = (pts: [number, number][], cls = 'secondary', sub?: string): TransportRun => ({ kind: 'bridge', cls, sub, pts });
@@ -17,6 +17,26 @@ describe('piers and bents (road kit, primitive 2)', () => {
     const blocked = (s: number) => s < 20 || s > 24;
     for (const s of pierStations(60, 25, blocked)) expect(blocked(s)).toBe(true);
     expect(pierStations(25, 25, () => true)).toEqual([]);
+  });
+  it('yields inside a blocked span and resumes at the same footprint', () => {
+    const decks = [deck(run([[0, 0], [0, -300]]))];
+    let probes = 0;
+    const steps = placePierSteps({ decks, ground: () => 0, clear: (_, z) => { probes++; return z <= -200; } });
+    let step = steps.next();
+    expect(probes).toBeGreaterThan(0);
+    expect(probes).toBeLessThan(20);
+    while (!step.done) step = steps.next();
+    expect(step.value.map(p => p.z)).toEqual([-200, -225, -250, -275]);
+  });
+  it('retains a valid footprint if a carve changes the sampler during a yield', () => {
+    let height: number | null = 0;
+    const steps = placePierSteps({ decks: [deck(run([[0, 0], [0, -300]]))], ground: () => height, clear: () => true });
+    let step = steps.next();
+    expect(step.value).toBe('pier search');
+    height = null;
+    while (!step.done) step = steps.next();
+    expect(step.value.length).toBeGreaterThan(0);
+    expect(step.value.every(s => s?.feet[0]?.y === 0)).toBe(true);
   });
   it('uses the class spans: mainline 40 m, ramps 30 m, streets 25 m', () => {
     expect(spanFor(run([[0, 0], [1, 0]], 'motorway'))).toBe(PIER_SPAN_M.mainline);

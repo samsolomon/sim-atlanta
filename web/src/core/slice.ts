@@ -95,7 +95,7 @@ export function frameShare(restMs: number, now = performance.now()) {
 
 export async function runBudgeted<T>(build: Build<T>, o: BudgetOptions): Promise<T> {
   const now = o.now ?? (() => performance.now());
-  const nextFrame = o.nextFrame ?? (() => new Promise(r => requestAnimationFrame(r)));
+  const nextFrame = o.nextFrame ?? frameOrTimeout;
   const st = o.stats;
   sliceInput.building++;
   try {
@@ -124,21 +124,67 @@ export async function runBudgeted<T>(build: Build<T>, o: BudgetOptions): Promise
   } finally { sliceInput.building--; }
 }
 
+// A visible page can be hidden after we schedule a frame. Keep the timer
+// independent of the browser callback and ignore late delivery. Frozen pages
+// suspend timers too, so the fallback can only run once the event loop resumes.
+const CONTINUATION_MS = 1000;
+
+export function frameOrTimeout(): Promise<boolean> {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => {
+      globalThis.cancelAnimationFrame?.(frame);
+      resolve(false);
+    }, CONTINUATION_MS);
+    const frame = requestAnimationFrame(() => { clearTimeout(timer); resolve(true); });
+  });
+}
+
+/** Run an idle job once, even if the browser never delivers its idle callback. */
+export function deferIdle(job: () => void, timeout: number) {
+  if (typeof requestIdleCallback !== 'function') { setTimeout(job, 0); return; }
+  let started = false;
+  const start = () => {
+    if (started) return;
+    started = true;
+    clearTimeout(timer);
+    job();
+  };
+  const timer = setTimeout(() => {
+    globalThis.cancelIdleCallback?.(id);
+    start();
+  }, timeout);
+  const id = requestIdleCallback(start, { timeout });
+}
+
 /** Resolves on a fresh task: a MessageChannel message (setTimeout clamps nested waits to 4 ms). */
 export function nextTask(): Promise<void> {
   if (typeof MessageChannel === 'undefined') return new Promise(r => setTimeout(r, 0));
-  return new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });
+  return new Promise(resolve => {
+    const c = new MessageChannel();
+    const done = () => {
+      clearTimeout(timer);
+      c.port1.close();
+      c.port2.close();
+      resolve();
+    };
+    const timer = setTimeout(done, CONTINUATION_MS);
+    c.port1.onmessage = done;
+    c.port2.postMessage(0);
+  });
 }
 
 let lastFrameAt = -Infinity;
 /**
  * Resolves after the browser has painted a frame (a requestAnimationFrame, then a task, so the paint
- * happens before the caller goes on). A hidden page paints nothing, so there it is a task.
+ * happens before the caller goes on). A hidden page or a starved frame falls back to a task.
  */
 export function nextFrame(): Promise<void> {
   const hidden = typeof document !== 'undefined' && (document as { hidden?: unknown }).hidden === true;
   if (typeof requestAnimationFrame !== 'function' || hidden) return nextTask();
-  return new Promise(r => requestAnimationFrame(() => { lastFrameAt = performance.now(); void nextTask().then(r); }));
+  return frameOrTimeout().then(painted => {
+    if (painted) lastFrameAt = performance.now();
+    return nextTask();
+  });
 }
 
 /**

@@ -2,13 +2,13 @@
  * City's traffic rejoin, spread over frames (docs/streaming-plan.md): rebuilding the Connector
  * traffic when an area mounts or unmounts was one 80–100 ms task at 6x CPU (116–256 ms on the A16).
  */
-import { runBudgeted, runSync, sliceBudget, type BudgetOptions, type Build } from '../core/slice';
+import { frameOrTimeout, runBudgeted, runSync, sliceBudget, type BudgetOptions, type Build } from '../core/slice';
 
 /**
  * A task of its own after the next frame. A step run inside the frame callback would share that
  * frame's long task with a near-house build (house-lod ensureNear runs during render).
  */
-const afterFrame = () => new Promise<unknown>(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+const afterFrame = () => frameOrTimeout().then(() => new Promise<void>(resolve => setTimeout(resolve, 0)));
 
 /** Runs one stepped build at a time: starting or cancelling stops the one under way at its next step. */
 export class LatestBuild {

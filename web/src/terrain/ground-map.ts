@@ -1,3 +1,4 @@
+import { runSync } from '../core/slice';
 import { apronAccess, hulseyRow, hulseyServiceWay, paintHulseyFormation, paintYardApron } from '../city/hulsey-yard';
 import { hulseyTrail } from '../city/hulsey-wall';
 import { roadsidePoint } from '../../../pipeline/prototypes/paired-span-walls/walls';
@@ -112,7 +113,12 @@ export function groundMapSize(bounds: TerrainCity['bounds'], quality: TerrainQua
 
 /** The board carries ground detail, so slopes, voids and rail openings share its geometry. */
 /** `board` is whose styles the roads wear: `data` itself, or the board a seam strip's roads came from. */
-export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?: Underpass, pxPerM?: number, board: TerrainCity = data) {
+export function groundMap(...args: Parameters<typeof groundMapSteps>) {
+  return runSync(groundMapSteps(...args));
+}
+
+/** The canvas stays private until every pass has painted, in the same order as boot. */
+export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, underpass?: Underpass, pxPerM?: number, board: TerrainCity = data) {
   const canvas = document.createElement('canvas');
   Object.assign(canvas, groundMapSize(data.bounds, quality, pxPerM));
   const ctx = canvas.getContext('2d')!;
@@ -194,6 +200,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
     for (const ring of g.rings) { trace(ctx, ring); ctx.closePath(); }
     keepGreen(ctx, 'evenodd');
   }
+  yield 'board land';
   paintActiveOval(ctx, data.bounds, quality);
   paintWinnPark(ctx, data);
   paintSkatepark(ctx, data);
@@ -311,6 +318,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
     }
   }
 
+  yield 'board parks';
   const roads: PaintRoad[] = [...data.roads.filter(r => !r.bridge && !r.tunnel),
     ...(data.terrainTransport?.roads.filter(r => r.kind === 'ground') ?? [])].filter(r => !eastGroundRoad(data,r) && (!isConnectorCity(data) || !surveyedRoad(r)));
   const priority = (r: PaintRoad) => paths.has(r.cls) ? 0 : r.cls === 'service' ? 1 : 2;
@@ -358,6 +366,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
   }
   // Sidewalks go down first so a casing can't cut across the next intersection.
   const stubs = data.groundStubs ?? [];
+  yield 'board roads';
   for (const r of [...roads, ...stubs]) if (streets.has(r.cls)) stroke(r, roadWidth(r) + 5, PAL.sidewalk);
   const localStreets = roads.filter(r => r.cls === 'residential' && ansleyStreet(r));
   const pavers = localStreets.length ? paverSurface(quality === 'high') : PAL.sidewalk;
@@ -370,6 +379,7 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
   const sidepaths = westsidePaths(data);
   for (const r of roads) if (sidepaths.has(r)) paintMangumVerge(ctx, r.pts);
   const crosswalks = roads.filter(markedCrossing);
+  yield 'board sidewalks';
   const markings = junctionMarkings(roads.filter(r => streets.has(r.cls)));
   const mark = (r: PaintRoad, width: number, color: string) => {
     const paths = markings.get(r);
@@ -433,11 +443,14 @@ export function groundMap(data: TerrainCity, quality: TerrainQuality, underpass?
       mark(r, .4, STREET_LINE);
     }
   }
+  yield 'board streets';
   paintStreetBridgeApproaches(ctx, data);
   paintJunctionApproaches(ctx, data);
   if ((data as TerrainCity & { name?: string }).name === 'brookwood-station')
     paintNorthboundWallShoulder(ctx, roadsidePoint);
+  yield 'board approaches';
   paintConnector(ctx, data, texelM);
+  yield 'board connector';
   // Junction boxes: one surface where at-grade carriageways cross (junction-boxes.ts; F2 only so far).
   paintJunctionBoxes(ctx, data);
   paintI85Corridor(ctx, (data as TerrainCity & { name?: string }).name ?? '');

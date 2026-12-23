@@ -45,13 +45,14 @@ export interface Prewarmer {
   /** Scan the scene for never-drawn objects (after an area mounts or freight arrives). */
   scan(): void;
   /** Draw up to `maxObjects` of them in one scratch render. Returns how many it drew. */
-  step(maxObjects?: number): number;
+  step(maxObjects?: number, singleColdDraw?: boolean): number;
   /**
    * Upload a finished group's buffers (and compile its programs) a batch per frame before it shows:
    * every drawable in it is drawn once on the scratch layer, whether or not its material has
    * compiled. The group must already be in the scene (hidden is fine), so the draw uses the
-   * scene's lights and fog. Resolves once all are drawn; upload work goes ahead of the compile
-   * backlog. A sliced area build calls this before it mounts (see the streaming manager).
+   * scene's lights and fog. Uploads take priority over the compile backlog. Resolves when all
+   * are drawn or after four seconds, leaving any remainder to the first visible draw.
+   * A sliced area build calls this before it mounts (see the streaming manager).
    */
   upload(group: THREE.Object3D): Promise<void>;
   /**
@@ -217,7 +218,7 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
         depthQueue.push(d);
       });
     },
-    step(maxObjects = 4) {
+    step(maxObjects = 4, singleColdDraw = false) {
       // A finished area waits on these to mount: they go first, and alone.
       if (aheads.length) return stepAhead();
       const batch: Drawable[] = [];
@@ -228,7 +229,9 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
         if (o) { if (o.parent) { tried.add(o); batch.push(o); } }
         if (!u.left.length) { uploads.shift(); u.done(); }
       }
-      while (queue.length && batch.length < maxObjects) {
+      // Avoid stacking first-use shader links on a phone. Ahead already stops
+      // after one new program. Leave bulk uploads and shadow casters batched.
+      while (queue.length && batch.length < (singleColdDraw ? 1 : maxObjects)) {
         const o = queue.shift()!;
         if (!o.parent || !materials(o).some(wanted)) continue;
         tried.add(o);
@@ -260,7 +263,17 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
         if ((d as THREE.Mesh).isMesh || (d as THREE.Points).isPoints || (d as THREE.Line).isLine) left.push(d);
       });
       if (!left.length) return Promise.resolve();
-      return new Promise<void>(done => uploads.push({ left, done }));
+      // As with compileAhead, release a waiting layer if frames stop. It
+      // can still upload on its first visible draw when painting resumes.
+      return new Promise<void>(resolve => {
+        const upload = { left, done: () => { clearTimeout(timer); resolve(); } };
+        const timer = setTimeout(() => {
+          const i = uploads.indexOf(upload);
+          if (i >= 0) uploads.splice(i, 1);
+          resolve();
+        }, AHEAD_TIMEOUT_MS);
+        uploads.push(upload);
+      });
     },
     compileAhead(root, planes) {
       const todo: Drawable[] = [];
