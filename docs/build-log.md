@@ -7443,6 +7443,27 @@ crowns caught light from above. Turning those faces down and shading the existin
 vertices kept all 241,352 pack triangles and the same draws. The sharper ground
 maps still cost 23.7 MiB on each tier.
 
+## 2026-12-23 · The jobs hiding in a slow frame
+
+On the Studio, a search for bridge columns filled 237 milliseconds of one startup task. Giving the browser a break every few columns improved that profile. On the Galaxy A16 the result disappeared into the variation between loads. We kept that experiment off the release branch.
+
+Four phone traces gave us 174 frame gaps longer than 100 milliseconds. We aligned each one with CPU samples from the moment the city came into colour. The bridge search accounted for only 2.9% of the time in those gaps. Warming up shaders accounted for 15.3%, with much of it spent waiting for uniforms on a program’s first use. Painting the board, finding its edges and laying road and rail strips accounted for another 12.5%. The traces ran warm and recording slowed the phone, so we used them to decide where to look.
+
+The next experiment gave each new material its own turn on Low and let the board builders pause between paint passes, edge scans and groups of 64 stations along a strip. In four cold Studio loads at sixfold CPU slowdown, gaps over 100 milliseconds fell from 16 to seven. The last row took another half second to a second to arrive. Sampling allocations showed about seven GiB passing through the heap during each load on either build, even though only a fraction stayed there.
+
+Cherokee brought the bridge search back into the picture. One new phone trace caught a 333 ms task with 332 ms in a single idle callback. Of its 985 samples, 845 were in bridge placement. We added the search pauses to the other changes. A separate 411 ms gap crossed two tasks and spent about 250 ms in garbage collection. The two pauses looked similar on the phone, but only one had a loop we could break up.
+
+The unexplained 5,610 triangles in the Midtown Christmas check came back. This time we had a draw breakdown. One deck had 8,142 triangles at a distance and 13,752 up close. While Midtown loaded, the camera was clamped 1,827 m from that deck. It jumped to 671 m when the requested row arrived. Between 630 and 770 m the renderer remembers the previous level of detail to prevent flicker. A single frame before the jump was enough to give it a different memory. Delaying just that deck’s first distance check on the stock build reproduced the entire difference. We now check the distance before moving the camera even when the row finishes between frames.
+
+### 2026-12-23 · How dark is a tree at 10:20 pm?
+
+Six crowns at Cherokee averaged just 0.05 out of 255 after the first night
+adjustment. City was already darkening the scene. We measured the same six
+spots again after crossing the join and coming back, when City kept the near
+trees. [The adjusted far trees](log/i285-tile-pr2/14-night.jpg) now average
+7.36 beside 7.64 on High and 7.37 beside 7.22 on Low. The 26 daylight rows
+kept every pixel.
+
 ### 2026-12-23 · The expensive moment is the swap
 
 One old strip can still be drawing while a Worker decodes a replacement.

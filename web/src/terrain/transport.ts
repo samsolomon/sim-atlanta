@@ -13,7 +13,7 @@ import { drawJunctionDecks } from './junction-decks';
 import { keepColumns } from './bridge-approaches';
 import { colourDrop, orderForFar, registerFar } from './far-form';
 import * as THREE from 'three';
-import { runSync, type Build } from '../core/slice';
+import { breathe, deferIdle, runSync, type Build } from '../core/slice';
 import { Builder, Line, compactAttributes, segDist, setByteFaceNormals, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { alongOn, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, stripePoint, type Ribbon, type Section } from './connector-corridor';
@@ -28,7 +28,7 @@ import { ribbonSidewalks } from './ribbon-sidewalks';
 import { attachSidewalks, inBand, pedestrianDeck } from './sidewalk-decks';
 import { someConnectorLane, inConnectorLanes, paintedGores } from './connector-paint';
 import { FREEDOM_FORK } from './freedom-parkway';
-import { clearPiers, deckWidthOf, MIN_PIER_HEIGHT_M, placePiers, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
+import { clearPiers, deckWidthOf, MIN_PIER_HEIGHT_M, placePierSteps, setPiers, spanFor, supportMatrices, type PierDeck } from './piers';
 import { pierObstacles } from './pier-clearance';
 import { drawSeventeenthStreet } from '../city/seventeenth-street';
 import { drawStreetBridges, MOUTH_FADE_M, mouthLift, onMouth, rampMouthCuts, type MouthCut } from './street-bridges';
@@ -854,7 +854,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const trims = data.rail.flatMap(r => r.trimOthers ?? []);
   const mouthRuns = data.rail.filter(r => !r.trimOthers && r.pts.length > 1 && [r.pts[0], r.pts[r.pts.length - 1]]
     .some(p => trims.some(t => Math.hypot(t.at[0] - p[0], t.at[1] - p[1]) < 0.05)));
-  function draw(run: TransportRun, use: 'road' | 'freight' | 'tram', owner = run) {
+  function* draw(run: TransportRun, use: 'road' | 'freight' | 'tram', owner = run) {
     const boundary = gulch?.cuts.get(owner);
     if (run.pts.length < 2) return;
     // Only this matched freight strip shares the illustrative bed. Roads retain terrain support.
@@ -1561,7 +1561,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (!run_.pts.length) { run_.pts.push(a); run_.others.push(otherA); }
       run_.pts.push(b); run_.others.push(otherB);
     }
-    function strip(left: number, right: number, lift: number, color: string, depth = 0, textured = false, dashed = false, leftSide = true, rightSide = true,
+    // A single road can have many bands. Carry the count across them so
+    // even a succession of short strips hands control back to the frame budget.
+    let stripStations = 0;
+    function* strip(left: number, right: number, lift: number, color: string, depth = 0, textured = false, dashed = false, leftSide = true, rightSide = true,
       paint?: (s: number) => boolean, shift?: (s: number) => number | null, offsetsAt?: (s: number) => [number, number] | null, capEnds = false) {
       const railJoin = (s: number) => textured && (s === 0 ? run.trackJoins?.[0] : s === line.length ? run.trackJoins?.[1] : undefined);
       if (use === 'freight') lift += stackLift;
@@ -1591,6 +1594,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2) });
       }
       for (const s of dashed || paint || shift || offsetsAt ? stations : structural) {
+        if (++stripStations % 64 === 0) yield 'transport strip';
         if (prev && s === lastS) continue;
         const p = line.at(s);
         // All five partial runs retain their eastern portion. Keep the
@@ -1921,11 +1925,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     }
 
     if (use === 'freight') {
-      strip(2.1, -2.1, 0.13, '#ffffff', bridge && !shared ? 0.85 : 0, true);
+      yield* strip(2.1, -2.1, 0.13, '#ffffff', bridge && !shared ? 0.85 : 0, true);
     } else if (use === 'tram') {
       for (const offset of [-0.7175, 0.7175]) {
-        strip(offset + .12, offset - .12, .06, '#534e48');
-        strip(offset + .045, offset - .045, .075, '#b6b5ae');
+        yield* strip(offset + .12, offset - .12, .06, '#534e48');
+        yield* strip(offset + .045, offset - .045, .075, '#b6b5ae');
       }
     } else {
       const walkway = ['footway', 'pedestrian', 'steps', 'path', 'cycleway'].includes(run.cls);
@@ -1959,18 +1963,18 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       mainDeck = true;
       for (let i = 0; i < bands; i++) {
         const [l, r] = uniform ? [.5 - i/bands, .5 - (i+1)/bands] : [cuts[i], cuts[i + 1]];
-        strip(width * l, width * r, DECK_LIFT, color,
+        yield* strip(width * l, width * r, DECK_LIFT, color,
           walkway ? .4 : .95, false, false, i === 0, i+1 === bands, landing ? nearLanding : undefined);
       }
-      if (landing) strip(width * .5, -width * .5, DECK_LIFT, color, walkway ? .4 : .95, false, false, true, true, s => !nearLanding(s));
+      if (landing) yield* strip(width * .5, -width * .5, DECK_LIFT, color, walkway ? .4 : .95, false, false, true, true, s => !nearLanding(s));
       mainDeck = false;
       // Each attached sidewalk (sidewalk-decks.ts): a band of this deck beyond its edge where the mapped
       // sidewalk runs beside it, on the same tread, with the outer parapet.
       for (const walk of attachedWalks ?? []) {
         const inner = walk.side * width * .5, outer = walk.side * (width * .5 + walk.band);
         const beside = (st: number) => inBand(walk, ownerStart + st);
-        if (walk.side > 0) strip(outer, inner, DECK_LIFT, PAL.sidewalk, .95, false, false, true, false, beside);
-        else strip(inner, outer, DECK_LIFT, PAL.sidewalk, .95, false, false, false, true, beside);
+        if (walk.side > 0) yield* strip(outer, inner, DECK_LIFT, PAL.sidewalk, .95, false, false, true, false, beside);
+        else yield* strip(inner, outer, DECK_LIFT, PAL.sidewalk, .95, false, false, false, true, beside);
       }
       // Each ribbon sidewalk band: beyond the deck's edge on that side, as wide as the sidewalk is
       // out (smoothly, ribbon-sidewalks.ts), with the parapet on its outer edge.
@@ -1980,8 +1984,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           const w = walk.at(rs(st));
           return w === null ? null : walk.side > 0 ? [edge + w, edge] : [edge, edge - w];
         };
-        if (walk.side > 0) strip(edge, edge, DECK_LIFT, PAL.sidewalk, .95, false, false, true, false, undefined, undefined, offsetsAt, true);
-        else strip(edge, edge, DECK_LIFT, PAL.sidewalk, .95, false, false, false, true, undefined, undefined, offsetsAt, true);
+        if (walk.side > 0) yield* strip(edge, edge, DECK_LIFT, PAL.sidewalk, .95, false, false, true, false, undefined, undefined, offsetsAt, true);
+        else yield* strip(edge, edge, DECK_LIFT, PAL.sidewalk, .95, false, false, false, true, undefined, undefined, offsetsAt, true);
       }
       // A deck over the Leonard Tate opening (sweet-auburn-transport.ts) can sit on
       // the misclassified freeway roof the board keeps beside the street. Lower the
@@ -2042,7 +2046,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         for (let i=0;i<=ribbon.lanes;i++) {
           const offset=travelWidth*(.5-i/ribbon.lanes);
           const edge = i === 0 ? 'inner' : i === ribbon.lanes ? 'outer' : null;
-          if (!edge) { strip(offset+.14,offset-.14,.15,PAL.lineWhite,0,false,true); continue; }
+          if (!edge) { yield* strip(offset+.14,offset-.14,.15,PAL.lineWhite,0,false,true); continue; }
           // An edge shared with a merge or diverge sibling: the owner dashes it, the other
           // branch leaves it to the owner (connector-corridor, one surface owner).
           const at0 = alongOn(ribbon, start).s;
@@ -2057,15 +2061,15 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             const mid = at === null ? offset : Math.max(offset, (.5 - at) * travelWidth + .31 * travelWidth / w);
             return [mid + .14, mid - .14];
           } : undefined;
-          strip(offset+.14,offset-.14,.15,i===0 && !ribbon.link ? PAL.lineYellow : PAL.lineWhite,0,false,false,true,true,
+          yield* strip(offset+.14,offset-.14,.15,i===0 && !ribbon.link ? PAL.lineYellow : PAL.lineWhite,0,false,false,true,true,
             shared || from ? s => s >= from && !(shared && flag(s)) : undefined, undefined, beside);
-          if (shared) strip(offset+.14,offset-.14,.15,PAL.lineWhite,0,false,false,true,true,s => flag(s) === 'dash' && s % 12 < 3 && Math.floor(s / 12) * 12 + 3 <= line.length + 1e-6);
+          if (shared) yield* strip(offset+.14,offset-.14,.15,PAL.lineWhite,0,false,false,true,true,s => flag(s) === 'dash' && s % 12 < 3 && Math.floor(s / 12) * 12 + 3 <= line.length + 1e-6);
         }
         // A lane taper on a deck (connector-corridor TAPER_M) paints its opening lane's line the way
         // connector-paint does at grade: straight from the opening edge, or from the middle.
         if (ribbon.rows.some(row => row.added)) {
           const at0 = alongOn(ribbon, start).s;
-          strip(.14, -.14, .15, PAL.lineWhite, 0, false, true, true, true, undefined, (s: number) => {
+          yield* strip(.14, -.14, .15, PAL.lineWhite, 0, false, true, true, true, undefined, (s: number) => {
             const row = ribbon.rows[Math.max(0, ribbon.rows.findIndex(q => q.s > at0 + s) - 1)];
             const a = row?.added;
             if (!a) return null;
@@ -2086,9 +2090,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         for (let lane=1; lane<lanes; lane++) {
           const off = width * (.5 - lane/lanes);
           const center = lane === opposing;
-          strip(off+.09,off-.09,.15,center ? PAL.lineYellow : PAL.lineWhite,0,false,!center,true,true,st => paint(st) && !onMate(run, ...lateral(st, off * taper(st)), .3, true));
+          yield* strip(off+.09,off-.09,.15,center ? PAL.lineYellow : PAL.lineWhite,0,false,!center,true,true,st => paint(st) && !onMate(run, ...lateral(st, off * taper(st)), .3, true));
         }
-      } else if (!walkway && width >= 9) strip(.1, -.1, .15, PAL.lineYellow, 0, false, false, true, true, mergeMates.has(run) ? st => !onMate(run, ...lateral(st, 0), .3, true) : undefined);
+      } else if (!walkway && width >= 9) yield* strip(.1, -.1, .15, PAL.lineYellow, 0, false, false, true, true, mergeMates.has(run) ? st => !onMate(run, ...lateral(st, 0), .3, true) : undefined);
     }
   }
 
@@ -2128,7 +2132,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     return h === null ? null : h-sceneZero;
   }, seventeenth, roadTreads, bridgeRuns, terrainGround.footingTerrain);
   yield 'transport 17th street';
-  for(const [owner,parts] of landWalks) for(const pts of parts) { draw({...owner,pts,kind:"ground"},"road",owner); yield 'transport walk'; }
+  for(const [owner,parts] of landWalks) for(const pts of parts) { yield* draw({...owner,pts,kind:"ground"},"road",owner); yield 'transport walk'; }
   // Owners before branches: a merge or diverge's branch deck follows its owner's drawn tread in the
   // zone (zoneOffset), so every owner is drawn first.
   const isBranch = (r: TransportRun) => r.cls === 'motorway' && r.pts.length > 1 && !!matchRibbon(r.pts[0], r.pts[1], r.sub === 'link')?.rows.some(q => q.joined?.inner === 'none' || q.joined?.outer === 'none');
@@ -2200,11 +2204,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         matchRibbon(road.pts[i-1],road.pts[i],road.sub==='link') !== matchRibbon(road.pts[i],road.pts[i+1],road.sub==='link');
       // A surface way ending on a shared interior vertex joins the tread there.
       if (junction || changesRibbon) {
-        draw({...road,pts:road.pts.slice(from,i+1),deckNavd88M:road.deckNavd88M?.slice(from,i+1),deckWeight:road.deckWeight?.slice(from,i+1)},'road',road);
+        yield* draw({...road,pts:road.pts.slice(from,i+1),deckNavd88M:road.deckNavd88M?.slice(from,i+1),deckWeight:road.deckWeight?.slice(from,i+1)},'road',road);
         from=i;
       }
     }
-    draw(from ? {...road,pts:road.pts.slice(from),deckNavd88M:road.deckNavd88M?.slice(from),deckWeight:road.deckWeight?.slice(from)} : road,'road',road);
+    yield* draw(from ? {...road,pts:road.pts.slice(from),deckNavd88M:road.deckNavd88M?.slice(from),deckWeight:road.deckWeight?.slice(from)} : road,'road',road);
     if (underSlab && lowerService(road)) {
       for (let t = first; t < structures.pos.length / 9; t++) garageFaces.add(t);
     } else if (underSlab && movedToRamp(road.pts)) rampCopies.push([first, structures.pos.length / 9]);
@@ -2220,7 +2224,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     yield 'Gulch streets';
   }
   // A merged sidewalk's stretches off any road deck: decks of their own, as before (sidewalk-decks.ts).
-  for (const rest of sidewalks.remainders) { draw(rest, 'road', rest); yield 'transport sidewalk'; }
+  for (const rest of sidewalks.remainders) { yield* draw(rest, 'road', rest); yield 'transport sidewalk'; }
   // Clip the barriers and exposed slab sides against the full paved union.
   // Using the drawn rows also follows the shared transverse row at the toe.
   // Each tread's plan box, taken once: East S8 puts 2,193 faces against 1,624 treads, which in one
@@ -2264,7 +2268,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   }
   yield 'transport medians';
   roadTriangles = structures.pos.length / 9;
-  for (const r of data.rail) if (!r.replaced) { draw(r, r.cls === 'tram' ? 'tram' : 'freight'); yield 'transport rail'; }
+  for (const r of data.rail) if (!r.replaced) { yield* draw(r, r.cls === 'tram' ? 'tram' : 'freight'); yield 'transport rail'; }
   for (const { st, deck, surface } of railDecks) drawRailDeck((a, b, c, d, color) => structures.quad(a, b, c, d, color), st, { ...deck, surface }, PAL.concrete, PAL.concreteDark,
     (x, z) => { const y = grid.sample(x, z); return y !== null && Number.isFinite(y) ? y - sceneZero : null; });
   // Elevated gores (Sam's A5; road kit primitive 5): where a merge or diverge between two decks
@@ -2560,16 +2564,30 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // Capture only the flag. Capturing bake here would keep the uncut replay
     // mesh in the closure scope shared with deckAt for the life of the board.
     const leadPiers = bake?.leadPiers;
-    const place = () => {
+    const place = async () => {
       if (disposed) return;
-      const supports = placePiers({ decks, ground: (x, z) => terrainGround(x, z), clear: (x, z, dx, dz, deck) => {
+      const build = placePierSteps({ decks, ground: (x, z) => terrainGround(x, z), clear: (x, z, dx, dz, deck) => {
         current = deck;
         return obstacles(x, z, dx, dz, 0.6 + 1.2, 0.8 + 1.2) && !onLowerDeck(x, z, deck, dx, dz);
       } });
+      // Idle callbacks can arrive with no time left. Let the browser paint between
+      // batches, and publish only the complete set while this board is still mounted.
+      let deadline = performance.now() + 5;
+      let step = build.next();
+      while (!step.done) {
+        if (performance.now() >= deadline) {
+          await breathe(0);
+          if (disposed) return;
+          deadline = performance.now() + 5;
+        }
+        step = build.next();
+      }
+      const supports = step.value;
       setPiers(city, supportMatrices(underSlab ? supports.filter(p => !slabCovers(p.x, p.top, p.z, (x, z) => terrainGround(x, z))) : supports), leadPiers);
     };
-    const idle = (globalThis as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
-    if (idle) idle(place, { timeout: 4000 }); else setTimeout(place, 0);
+    deferIdle(() => {
+      void place().catch(error => console.warn('City: bridge support placement failed', error));
+    }, 4000);
   }
   if (import.meta.env.DEV) {
     const junctions = new Set(junctionRuns);

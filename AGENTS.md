@@ -77,6 +77,8 @@ save the camera position with the screenshot. Each agent closes its research and
 tabs and stops its own dev servers after verification. Check with the other agents before
 stopping a worker they share.
 
+Agents close the tabs their tests opened on any device, including on error or timeout.
+
 For ground contact (terrain showing through stairs, ballast, decks or covers), run
 `pnpm audit:ground --url http://localhost:<port>` against a dev server. It audits the full board at
 both tiers. In dev, `window.__setView(bearing, tilt, dist, x, z, zoom)` frames a close-up without a

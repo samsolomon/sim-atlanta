@@ -89,3 +89,21 @@ Summerhill North have white coverage in the control too. This remains a blocker
 for using these forms alone. Sonnet round two found the Low residential control
 had no extra geometry. The mounted S9/S10 rows hide the far forms there. The
 cold Cherokee check requires S11 packets in both experiments.
+
+## Night calibration after the main sync
+
+At 22:20 Eastern, six [fixed crown samples](../log/i285-tile-pr2/scores.md#cherokee-crown-luma)
+in the compact packet averaged 0.05 before correction. The same interiors now
+measure 7.36 far and 7.64 near on High, 7.37 far and 7.22 near on Low.
+The near sample is taken after returning to exactly the opening camera.
+These are mean display luma values out of 255. Individual species and shapes
+can differ. Scale the three crown channels together, leaving the trunks alone.
+
+Rebuilt from main `8fdabed21` with `pnpm data:bake` and `pnpm build` because
+the upstream terrain and transport code changed. Recaptured all 78 night
+frames and the current repeats. All 26 daylight composite rows retained their
+pixels. Draws, triangles and programs match the previous night captures.
+The cold Cherokee night crops still cross 4% against current. See the
+[1:1 comparison](../log/i285-tile-pr2/14-night.jpg). No visitor assets changed
+relative to the updated main build. The two Sonnet rounds for #1221 were
+already exhausted. Keep the comparison off pending device and visual review.
