@@ -1,0 +1,29 @@
+import { describe, it, expect } from 'vitest';
+import { decode, footprint } from './detail.mjs';
+import { expand } from './geometry.mjs';
+import { farRow, farWindows, mergeRows } from '../../src/city/east-far';
+
+describe('painted tile facades',()=>{
+  for(const [name,x,h,style] of [['tower',480,200,19],['house',2400,6,17],['edge',1800,12,19]]){
+    it(name+' keeps its four corners and wall pattern',()=>{
+      const vertices=[[x-4,h,0],[x-4,h,6],[x+4,h,6],[x+4,h,0]];
+      const tris=[0,1,2,0,2,3];
+      const corners=footprint(vertices,tris);
+      expect(corners).toHaveLength(4);
+      expect(corners).toEqual(footprint(vertices,[1,2,0,2,3,0]));
+      const bounds={minX:x-20,maxX:x+20,minZ:-20,maxZ:20};
+      const data={area:{id:'east-s6',ox:x,oz:0,bounds,bottomY:-10,ground:{step:40,cols:2,rows:2}},
+        ground:Int16Array.of(0,0,0,0),ringN:Uint8Array.of(4),y:Int16Array.of(0,h*10),
+        xz:Int16Array.of(-40,0,-40,60,40,60,40,0),roof:Uint8Array.from(tris)};
+      const paint=Uint8Array.of(121,90,83,92,81,70);
+      const part=farRow(data,paint,bounds).masses;
+      const draw=mergeRows([part]);
+      farWindows(draw,[part]);
+      expect([...draw.attributes.aStyle.array.slice(0,20)]).toEqual([...Array(16).fill(style),...Array(4).fill(-1)]);
+      expect([...draw.attributes.color.array.slice(0,3)]).toEqual([...paint.slice(0,3)]);
+      expect([...draw.attributes.color.array.slice(48,51)]).toEqual([...paint.slice(3)]);
+      const source={roofs:[[vertices,[92,81,70],1.5]],trees:[[x,0,12,10,3,1]]};
+      expect(decode({schema:1,mode:'compact',source})).toEqual(decode({schema:1,mode:'hot',mesh:expand(source)}));
+    });
+  }
+});
