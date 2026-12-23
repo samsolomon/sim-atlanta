@@ -222,7 +222,7 @@ test('a lost create reply can only be recovered by the unique blank marker', asy
     }
     if (method === 'Target.getTargets') return { targetInfos: [
       { targetId: 'foreign', type: 'page', url: 'about:blank' },
-      { targetId: 'created', type: 'page', url: marker },
+      ...(!closed.length ? [{ targetId: 'created', type: 'page', url: marker }] : []),
     ] };
     if (method === 'Target.closeTarget') {
       closed.push(params.targetId);
