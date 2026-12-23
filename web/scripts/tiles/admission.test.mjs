@@ -1,0 +1,76 @@
+import {it,expect} from 'vitest';
+import {Admission,cost,cut,dispatch,limits,MiB,priority} from './admission.mjs';
+
+const request=(id,bytes,extra={})=>({id,cost:cost({decoded:bytes}),programs:82,...extra});
+const ledger=(bytes=100)=>new Admission('low',{...limits.low,bytes});
+const ready={ground:true,masses:true,traffic:true};
+const complete=new Map([['nw',ready],['se',ready]]);
+it('reserves texture mips, upload and all passes before dispatch',()=>{
+  const charge=cost({decoded:10,upload:12,transfer:13,textures:[[2550,1230],[2550,600]],
+    passes:[{bytes:5,draws:2,triangles:12},{bytes:0,draws:1,triangles:8}]});
+  expect(charge).toEqual({bytes:24888040,draws:3,triangles:20});
+  expect(limits.high.bytes).toBe(210*MiB);
+  const a=ledger();
+  a.retain(a.reserve(request('parent',60,{pinned:true})));
+  const old=a.reserve(request('old',30));
+  a.start(new Set());
+  expect(a.reserve(request('new',20))).toBeNull();
+  expect(a.publish(old,['nw'],complete,82)).toBe(false);
+  expect(a.total().bytes).toBe(60);
+  expect(a.rejected.map(r=>r.reason)).toEqual(['bytes','stale']);
+});
+it.each(['ground','masses','traffic'])('keeps parent if a sibling lacks %s',field=>{
+  const a=ledger();
+  a.retain(a.reserve(request('root',10)));
+  const sibling=new Map(complete);
+  sibling.set('se',{...ready,[field]:false});
+  expect(a.publish(a.reserve(request('row',50)),['nw','se'],sibling,82)).toBe(false);
+  expect([...a.held.keys()]).toEqual(['root']);
+  expect(a.publish(a.reserve(request('row',50)),['nw','se'],complete,83)).toBe(false);
+  expect(a.rejected.at(-1).reason).toBe('compile');
+  expect(a.publish(a.reserve(request('row',50)),['nw','se'],complete,82)).toBe(true);
+});
+it('stops speculation, evicts backed invisible LRU, then softens by value',()=>{
+  const a=ledger(),dropped=[];
+  for(const [id,benefit] of [['unbacked',0],['old',1],['recent',2],['soft',3],['fine',4]]){
+    a.retain(a.reserve(request(id,20,{benefit,backed:()=>id!=='unbacked',dispose:()=>dropped.push(id)})));
+  }
+  a.start(new Set(['soft','fine']));
+  expect(a.reserve(request('spec',1,{speculative:true}))).toBeNull();
+  expect(a.speculative).toBe(false);
+  expect(dropped).toEqual([]);
+  expect(a.reserve(request('large',101,{benefit:100}))).toBeNull();
+  expect(dropped).toEqual([]);
+  expect(a.reserve(request('open',51,{benefit:20}))).toBeTruthy();
+  expect(dropped).toEqual(['old','recent','soft']);
+});
+it('uses roof height, centre and predicted motion and culls individual cells',()=>{
+  const view={x:0,z:0,y:500,cx:0,cz:0,dx:900,dz:0,focal:500,threshold:4};
+  const node={bounds:[-100,-100,100,100],floor:0,top:0,error:3,children:[]};
+  expect(priority(node,view).error).toBe(3);
+  const root={...node,top:300,children:['a','b','c']};
+  const tree={root,a:node,b:{...node,bounds:[800,0,1000,10]},c:{...node,bounds:[-1000,0,-800,10]}};
+  expect(cut(tree,'root',view,n=>n!==node).map(n=>n.id)).toEqual(['b','c']);
+  expect(cut(tree,'root',{...view,dx:-900},n=>n!==node).map(n=>n.id)).toEqual(['c','b']);
+});
+it('a failed worker waits for its sibling and never publishes partial results',async()=>{
+  let drained=false;
+  await expect(dispatch([0,1,2],2,async i=>{
+    if(!i)throw Error('corrupt');
+    await new Promise(r=>setTimeout(r,10));
+    drained=true;
+  })).rejects.toThrow('corrupt');
+  expect(drained).toBe(true);
+});
+
+import {cells,cull} from './cells.mjs';
+it('retains joins and restores both rows after a reverse pan',()=>{
+  const draw={index:{array:Uint32Array.from({length:15},(_,i)=>i)},userData:{},
+    setDrawRange(start,count){this.drawRange={start,count}}};
+  const row={userData:{cells:[[0,3,'a'],[6,9,'b']]},index:{count:9}};
+  cells(draw,[row,{userData:{cells:[[0,3,'c']]},index:{count:6}}]);
+  expect(cull(draw,{intersectsBox:id=>id==='b'})).toBe(2);
+  expect([...draw.index.array.slice(0,9)]).toEqual([3,4,5,6,7,8,12,13,14]);
+  expect(cull(draw,{intersectsBox:()=>true})).toBe(0);
+  expect([...draw.index.array]).toEqual(Array.from({length:15},(_,i)=>i));
+});

@@ -7442,3 +7442,11 @@ At [Cherokee after dark](log/i285-tile-pr2/14-night.jpg), the undersides of the
 crowns caught light from above. Turning those faces down and shading the existing
 vertices kept all 241,352 pack triangles and the same draws. The sharper ground
 maps still cost 23.7 MiB on each tier.
+
+### 2026-12-23 · The expensive moment is the swap
+
+One old strip can still be drawing while a Worker decodes a replacement.
+In the tile experiment, both count until the Worker drains. The Low selection
+has 100 MiB and 220 draws to spend. Keeping the same wall vertices and editing
+only the index stream lets the camera leave a cell and come back without adding
+a draw for every fragment. A test reverses that move across a shared join.

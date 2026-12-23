@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {join,dirname,basename} from 'node:path';
+import {farRow} from '../../src/city/east-far';
 import {decodeEastFar} from '../../src/city/east-far-data';
 import {expand} from './geometry.mjs';
 import {footprint,decode} from './detail.mjs';
@@ -20,9 +21,9 @@ it('builds coloured packets for the existing mask',()=>{
     const body=gzipSync(JSON.stringify(value),{level:6}),hash=sha(body);
     if(body.length>25*1024**2)throw Error('Oversize '+hash);
     writeFileSync(join(out,hash),body);
-    return {hash,bytes:body.length};
+    return {hash,bytes:body.length,raw:gunzipSync(body).length};
   }
-  const leaves=new Map<string,any>(),rows:Record<string,any>={};
+  const leaves=new Map<string,any>(),rows:Record<string,any>={},parents:Record<string,any>={};
   for(const [key,node] of Object.entries<any>(index.nodes)){
     if(!key.startsWith('0/'))continue;
     const data=readFileSync(join(dirname(file),node.sha256));
@@ -50,8 +51,17 @@ it('builds coloured packets for the existing mask',()=>{
     const row='east-s'+n;
     const buf=gunzipSync(readFileSync('public/data/scene/placeholder/far/'+row+'.bin.gz'));
     const {area:d,colors}=decodeEastFar(Uint8Array.from(buf).buffer);
-    const city=JSON.parse(readFileSync('public/data/scene/square-board/'+row+'/context.json','utf8'));
+    const context=readFileSync('public/data/scene/square-board/'+row+'/context.json');
+    const city=JSON.parse(context.toString());
     const {ox,oz,bounds:b,ground:g}=d.area;
+    const parent=farRow(d,colors,b);
+    const geometry=[parent.land,parent.masses];
+    parents[row]={
+      transient:context.length*4+buf.length*2,
+      decoded:geometry.reduce((s,g)=>s+g.index!.array.byteLength+
+        Object.values(g.attributes).reduce((n,a)=>n+a.array.byteLength,0),0),
+      triangles:geometry.reduce((s,g)=>s+g.index!.count/3,0),
+    };
     function packet(x:number,z:number) {
       const key='0/'+Math.floor((x+30600)/800)+'/'+Math.floor((z+32100)/800);
       return leaves.get(key).detail[row]??={roofs:[],trees:[],buildings:[]};
@@ -92,7 +102,8 @@ it('builds coloured packets for the existing mask',()=>{
       }
       const a=read(assets.compact),b=read(assets.hot);
       for(const k of Object.keys(a))if(!Buffer.from(a[k].buffer).equals(Buffer.from(b[k].buffer)))throw Error(key);
-      rows[row].push({key,...assets,triangles:a.idx.length/3});
+      const decoded=Object.values(a).reduce((n,v)=>n+v.byteLength,0);
+      rows[row].push({key,...assets,decoded,triangles:a.idx.length/3});
     }
   }
   const upper:Record<string,any>={};
@@ -107,5 +118,14 @@ it('builds coloured packets for the existing mask',()=>{
       upper[key]=put(upperMesh(relief,skyline,node.coverage,step));
     }
   }
-  writeFileSync(join(process.env.I285_TILES!,'look.json'),JSON.stringify({release:basename(file),rows,upper}));
+  const tree=Object.fromEntries(Object.entries<any>(index.nodes).map(([key,node])=>{
+    const {relief,skyline}=leaves.get(key);
+    const level=Number(key.split('/')[0]);
+    const heights=relief.map((p:number[])=>p[1]/10);
+    const tallest=skyline.reduce((h:number,p:number[])=>Math.max(h,p[1]),0);
+    return [key,{bounds:node.bounds,coverage:node.coverage,children:node.children,
+      floor:Math.min(...heights),top:Math.max(...heights)+tallest,
+      error:level?2**level:0,landmark:level?Math.min(tallest,level*10):0}];
+  }));
+  writeFileSync(join(process.env.I285_TILES!,'look.json'),JSON.stringify({release:basename(file),rows,upper,tree,parents}));
 });

@@ -38,3 +38,12 @@ Stop on gaps, white fallback, visible seams, lost vehicles, unapproved regressio
 ### Architect review · 23 December 2026
 
 Blocking · A stale route clip can cut the first northbound train. Added carry and North Line to the strip gate. Significant · An expired tab can exhaust retries without a drawable root. Added release pinning, bounded recovery and bundled colour. Defer desktop cache growth until measured pressure warrants it.
+
+### Architect review · 23 December 2026 · Admission
+
+Significant · PR 2 starts both coarse fetches together. On a slow root this
+lets L5 and detail consume the opening budget. Reserve the fallback first and
+finish L6 before dispatching L5 or leaves. A reversal invalidates publication,
+but its buffers still count until the Worker exits. Count a joined row once,
+including the temporary copies used while merging its parts. Test a failed
+sibling and a stale completion while the old selection remains visible.

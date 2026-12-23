@@ -3,14 +3,18 @@ import * as THREE from 'three';
 import { mergeRows } from '../../src/city/east-far';
 import manifest from 'virtual:tile-look';
 
-const arm = new URLSearchParams(location.search).get('tiles');
+import {dispatch,cost} from './admission.mjs';
+import {arm,enabled,ledger,order,reserveRow,publishRow,admitBase,width} from './session';
+export {enabled} from './session';
 const log = (window as any).tileLog = [] as any[];
-export const enabled = arm === 'equal' || arm === 'candidate' || arm === 'hot';
 
 async function packet(spec: {hash:string;bytes:number}) {
   const worker = new Worker(new URL('./worker.mjs',import.meta.url), {type:'module'});
   try {
     const mesh = await new Promise<any>((resolve,reject) => {
+      const timer=setTimeout(()=>reject(Error('Tile worker timeout')),8000);
+      worker.addEventListener('message',()=>clearTimeout(timer));
+      worker.addEventListener('error',()=>clearTimeout(timer));
       worker.onmessage = e => e.data.error ? reject(Error(e.data.error)) : resolve(e.data);
       worker.onerror = e => reject(Error(e.message));
       worker.postMessage(spec);
@@ -25,15 +29,35 @@ async function packet(spec: {hash:string;bytes:number}) {
   } finally { worker.terminate(); }
 }
 
-export async function prepare(row:string) {
+// Reserve before City fetches even the row context. If a row is withdrawn
+// before the Worker starts, the outer finally still gives back its ticket.
+export async function loadReserved(row:string,load:(token:any)=>Promise<void>){
+  if(!enabled||!manifest.rows[row])return load(null);
+  const levels=await coverage;
+  const token=levels.length?reserveRow(row,manifest.rows[row],arm==='candidate'?'compact':'hot'):null;
+  try{await load(token);}
+  catch(error){
+    if(token&&ledger.held.get(row)===token)ledger.release(row);
+    throw error;
+  }
+  finally{if(token)ledger.cancel(token,'withdrawn');}
+}
+export async function prepare(row:string,alive:()=>boolean,token:any) {
   if(!enabled || !manifest.rows[row])return [];
   const mode = arm==='candidate'?'compact':'hot';
-  const list = manifest.rows[row];
-  const parts=[];
-  for(const item of list) parts.push(await packet(item[mode]));
-  log.push({row,mode,bytes:list.reduce((n:number,e:any)=>n+e[mode].bytes,0),
-    triangles:list.reduce((n:number,e:any)=>n+e.triangles,0)});
-  return parts;
+  const list=order(manifest.rows[row]);
+  if(!token)return [];
+  try{
+    const parts=await dispatch(list,width,(item:any)=>packet(item[mode]));
+    if(!publishRow(token,list,parts,alive))return [];
+    log.push({row,mode,bytes:list.reduce((n:number,e:any)=>n+e[mode].bytes,0),
+      triangles:list.reduce((n:number,e:any)=>n+e.triangles,0)});
+    return parts;
+  }catch(error){
+    ledger.cancel(token);
+    console.warn('Retaining City far form',row,error);
+    return [];
+  }
 }
 
 export function combine(base:THREE.BufferGeometry,parts:THREE.BufferGeometry[]){
@@ -57,6 +81,22 @@ export function combine(base:THREE.BufferGeometry,parts:THREE.BufferGeometry[]){
   const i=base.index!.array.findIndex(v=>v>=sourceEnd);
   const tail=slice(base,sourceEnd,base.attributes.position.count,i<0?base.index!.count:i,base.index!.count);
   const result=mergeRows(count===sourceEnd?[...walls,tail,...extras]:[base,...extras]);
+  const boxes=parts.map(part=>{
+    part.computeBoundingBox();
+    return part.boundingBox!;
+  });
+  const cells=[];
+  let cursor=0;
+  if(count===sourceEnd)walls.forEach((g,i)=>{
+    cells.push([cursor,cursor+g.index!.count,boxes[i]]);
+    cursor+=g.index!.count;
+  });
+  cursor+=(count===sourceEnd?tail:base).index!.count;
+  extras.forEach((g,i)=>{
+    cells.push([cursor,cursor+g.index!.count,boxes[i]]);
+    cursor+=g.index!.count;
+  });
+  result.userData.cells=cells;
   let offset=base.attributes.position.count;
   result.userData.crowns=parts.map((part,i)=>{
     const [walls,,trees]=part.userData.ranges;
@@ -72,7 +112,7 @@ export function combine(base:THREE.BufferGeometry,parts:THREE.BufferGeometry[]){
 // The normal City layers continue to own the draw until the replacement is approved.
 async function upper(spec:{hash:string;bytes:number}) {
   if(!/^[a-f0-9]{64}$/.test(spec.hash))throw Error('Invalid upper hash');
-  const response=await fetch('/tiles/'+spec.hash,{redirect:'error'});
+  const response=await fetch('/tiles/'+spec.hash,{redirect:'error',signal:AbortSignal.timeout(8000)});
   if(!response.ok)throw Error(response.statusText);
   const data=await response.arrayBuffer();
   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',data));
@@ -80,7 +120,25 @@ async function upper(spec:{hash:string;bytes:number}) {
     throw Error('Invalid upper packet');
   return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
 }
-if(enabled) {
-  (window as any).tileCoverage=Promise.all(Object.keys(manifest.upper)
-    .filter(id=>/^[56]\//.test(id)).map(id=>upper(manifest.upper[id])));
+async function coarse(){
+  if(!enabled)return [];
+  admitBase(new URLSearchParams(location.search).get('q')==='high'?'high':'low');
+  const levels=[];
+  for(const id of Object.keys(manifest.upper).filter(id=>/^[56]\//.test(id)).sort().reverse()){
+    const spec=manifest.upper[id];
+    const token=ledger.reserve({id,pinned:true,cost:cost({decoded:spec.raw*4,transfer:spec.bytes})});
+    if(!token)break;
+    try{
+      const decoded=await upper(spec);
+      ledger.retain(token);
+      levels.push(decoded);
+    }catch(error){
+      ledger.cancel(token);
+      console.warn('Missing coarse coverage',id,error);
+      break;
+    }
+  }
+  return levels;
 }
+const coverage=coarse();
+if(enabled)(window as any).tileCoverage=coverage;
