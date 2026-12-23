@@ -7406,3 +7406,15 @@ At 10 p.m. on Christmas Eve the standing fir at the Ansley Park camera had two v
 The east seams walk added 1.4 MiB of peak geometry and kept the same 35 draws. We expected the fuller trees to show up in Midtown's triangle count, too. They added 332 there, leaving 1,687 below the ceiling. At the close Virginia Highland camera, the roof strings behind the fir line up pixel for pixel while the crown comes into view.
 
 [Ansley Park on the phone](log/low-yard-firs/01-night-phone.jpg) · [Ansley Park on desktop](log/low-yard-firs/02-night-desktop.jpg) · [Virginia Highland on desktop](log/low-yard-firs/03-second-angle.jpg)
+
+## 2026-12-23 · When agreeing heights still leave a seam
+
+At the south end of downtown all 401 survey samples matched. Even 108 bridge
+centreline joins passed. Then we checked the corners of the pavement. A footway
+at z = −2500 and a service road at z = 700 each had two unmatched corners. The
+archive had split the ways, giving the two ends slightly different directions.
+Sharing the direction at each meeting point before cutting the deck triangles
+closed both gaps. The first offline bake puts today’s board in 60 leaves. It
+keeps 1,545 tree crowns whole across their edges.
+
+[The Greenway across two decoded leaves](log/i285-tile-pr1/greenway.png)
