@@ -39,9 +39,9 @@ it('keeps a full alignment and a lab detail with a train and traffic', async () 
         // both rails at car height and just below the required soffit.
         for (const y of [1.2, 5.69]) {
           const ray = new Raycaster(new Vector3(-9, y, -10), new Vector3(0.9, 0, 1).normalize(), 0, 27);
-          expect(ray.intersectObjects(study.meshes.slice(0, 4))).toHaveLength(0);
+          expect(ray.intersectObjects(study.meshes.slice(0, 3))).toHaveLength(0);
         }
-        const parts = study.meshes.slice(0, 4).map(m => m.geometry.attributes.position.count / 3);
+        const parts = study.meshes.slice(0, 3).map(m => m.geometry.attributes.position.count / 3);
         expect(parts.every(t => t > 0)).toBe(true);
         if (low) expect(parts[0]).toBeLessThan(high);
         else high = parts[0];
@@ -65,8 +65,9 @@ it('changes the stock crossing structure while keeping the same traffic for comp
     const traffic = (meshes: typeof after.meshes) =>
       meshes.filter(m => m.name === 'Scale traffic').map(m => m.position.toArray());
     expect(traffic(before.meshes)).toEqual(traffic(after.meshes));
-    expect(before.meshes.some(m => m.name === 'Median parapets')).toBe(false);
-    expect(after.meshes.some(m => m.name === 'Median parapets')).toBe(true);
+    expect(before.meshes[1].userData.parapetTriangles).toBeUndefined();
+    expect(after.meshes[1].userData.parapetTriangles).toBeGreaterThan(0);
+    expect(after.meshes.length).toBe(before.meshes.length);
     const carHeight = (meshes: typeof after.meshes) =>
       meshes.find(m => m.name === 'Scale CQ400')!.position.y;
     expect(carHeight(before.meshes)).not.toBeCloseTo(carHeight(after.meshes), 3);

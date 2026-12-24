@@ -46,8 +46,9 @@ export function medianProfile({ tracks, bridge, roads, ground }: Median) {
       c.clear = Math.max(c.clear ?? -Infinity, road.top);
     }
   }
+  // Exclude the swept footprint of the widest bearing cap, including its corners.
   const piers = northLinePiers(profile, [], (x, z) =>
-    roads.some(r => distToLine(r.axis, x, z) < r.halfWidth + 1.7));
+    roads.some(r => distToLine(r.axis, x, z) < r.halfWidth + Math.hypot(1.2, 2.2)));
   const first = centre.findIndex(c => c.bridge);
   const last = centre.map(c => c.bridge).lastIndexOf(true);
   if (first <= 0 || last >= centre.length - 1 || centre.slice(first, last + 1).some(c => !c.bridge))

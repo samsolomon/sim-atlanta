@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NORTH_LINE, northLineGuideway, northLinePiers, northLineProfile, northLineStructure } from '../../src/city/midtown-marta-guideway';
-import { Builder } from '../../src/vignette/geom';
+import { Builder, compactAttributes } from '../../src/vignette/geom';
 import { colourDrop } from '../../src/terrain/far-form';
 import { cq400Geometry, cq400Material, LINE_COLORS } from '../../src/vignette/cq400';
 import { vehicleGeometry, vehicleMaterial } from '../../src/vignette/vehicles';
@@ -18,6 +19,7 @@ function section(mesh: THREE.Mesh, half: number, low: boolean, replaceRails = fa
   const normals = source.getAttribute('normal');
   const railing = colourDrop(source, ['#b9bcb8']);
   const bracket = colourDrop(source, ['#3f3d3a']);
+  const pier = colourDrop(source, ['#9b978d']);
   const sleeper = colourDrop(source, ['#523f33']);
   const vertices: number[] = [];
   for (let i = 0; i < positions.count; i += 3) {
@@ -29,6 +31,8 @@ function section(mesh: THREE.Mesh, half: number, low: boolean, replaceRails = fa
       const ys = [0, 1, 2].map(k => positions.getY(i + k));
       if (Math.max(...ys) - Math.min(...ys) < 2) continue;
     }
+    // The top of each bearing tier is inside the next tier or the girder.
+    if (low && pier(tri) && normals.getY(i) > 0.9) continue;
     if (low && (bracket(tri) || (sleeper(tri) && normals.getY(i) < 0.9))) continue;
     vertices.push(i, i + 1, i + 2);
   }
@@ -73,9 +77,14 @@ const median: Fixture = (params, low, night) => {
   if (!before) {
     const concrete = new Builder();
     medianBarriers(concrete, profile, low ? 'low' : 'high');
-    const barrier = new THREE.Mesh(concrete.geometry(), mesh.material);
-    barrier.name = 'Median parapets';
-    meshes.push(section(barrier, half, low));
+    const barrier = section(new THREE.Mesh(compactAttributes(concrete.geometry({ byteNormals: true })), mesh.material), half, low);
+    // The deck edge and piers share the same concrete batch on both tiers.
+    mesh.userData.parapetTriangles = barrier.geometry.attributes.position.count / 3;
+    const combined = mergeGeometries([mesh.geometry, barrier.geometry]);
+    if (!combined) throw Error('Incompatible span attributes');
+    mesh.geometry.dispose();
+    barrier.geometry.dispose();
+    mesh.geometry = combined;
   }
   const track = input.tracks[0];
   const u = track.length / 2, p = track.at(u);
