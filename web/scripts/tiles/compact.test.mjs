@@ -1,0 +1,55 @@
+import { expect, it } from 'vitest';
+import { commonIndex, focusCost, grid, indexed, pinSouth, scale, side } from './compact.mjs';
+import { decode } from './detail.mjs';
+
+it('keeps the same world chart and position on both sides of a seam', () => {
+  const h = new Int16Array(side ** 2).fill(3119);
+  const n = new Int16Array(h.length * 3).fill(-32767);
+  const a = grid(h,n,2200,-11300), b = grid(h,n,2200,-10500);
+  expect(commonIndex.byteLength).toBe(307200);
+  expect(a.p.byteLength+a.uv.byteLength+a.n.byteLength).toBe(336973);
+  expect(a.n[0]).toBe(-127);
+  for (let i=0; i<side; i++) {
+    const j = i+side*160;
+    expect(a.p[3*j+2]/65535*scale-11300).toBe(b.p[3*i+2]/65535*scale-10500);
+    expect(a.p.slice(3*j,3*j+2)).toEqual(b.p.slice(3*i,3*i+2));
+    expect(a.uv.slice(2*j,2*j+2)).toEqual(b.uv.slice(2*i,2*i+2));
+  }
+  h[0] = -1;
+  expect(() => grid(h,n,2200,-11300)).toThrow(/outside/);
+});
+
+it('pins an inclusive partial join without replacing the interior', () => {
+  const source = {heights:new Int16Array(2).fill(3), normals:new Int16Array(6).fill(4), paint:new Uint8Array(18).fill(5)};
+  const target = {heights:new Int16Array(4), normals:new Int16Array(12), paint:new Uint8Array(108)};
+  pinSouth(target,source);
+  for(const [name,data] of Object.entries(source)) {
+    expect(target[name].slice(-data.length)).toEqual(data);
+    expect(target[name].at(-data.length-1)).toBe(0);
+  }
+  expect(()=>pinSouth(target,{...source,paint:source.paint.slice(3)})).toThrow(/border/);
+});
+
+it('preserves flat faces, colour, window styles and roof triangles', () => {
+  const mesh = decode({schema:1,mode:'compact',source:{trees:[],roofs:[],buildings:[
+    [[[0,8,0],[6,8,0],[6,8,3]],0,[12,34,56,78,90,12],[0,1,2]]
+  ]}});
+  const {arrays:a,errors} = indexed(mesh,0,0);
+  expect(Math.max(...errors)).toBe(0);
+  expect(a.idx.length).toBe(mesh.idx.length);
+  expect(a.idx).toBeInstanceOf(Uint16Array);
+  for (const [k,i] of a.idx.entries()) {
+    const j=mesh.idx[k];
+    expect(a.style[i]).toBe(j<12?17:-1);
+    for (const attr of ['n','c']) expect(a[attr].slice(3*i,3*i+3)).toEqual(mesh[attr].slice(3*j,3*j+3));
+  }
+});
+
+it('accounts for both atlas slots, their backing store and an in-flight bitmap', () => {
+  const low=focusCost('low',1192179), high=focusCost('high',2127495);
+  expect(low.pool).toBe(11946667);
+  expect(high.pool).toBe(23.625*1024**2);
+  expect(low.reserveAfterPool).toBe(1192179*2+800*800*4);
+  expect(high.peak-high.resident).toBe(1152*1152*4);
+  expect(()=>focusCost('other',0)).toThrow();
+});
