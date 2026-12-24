@@ -629,6 +629,18 @@ body.city-over-map #city-loading { background: transparent !important; }
   border-radius: 13px 13px 9px 9px; background: var(--a2-chip); box-shadow: var(--a2-chip-sh);
 }
 .a2-tilt { writing-mode: vertical-lr; width: 44px; height: 48px; margin: 6px 0; accent-color: var(--a2-ink); }
+/* Safari can stretch the native thumb on a vertical range. Keep the range's hit area and draw its thumb explicitly. */
+@supports selector(::-webkit-slider-thumb) {
+  .a2-tilt {
+    appearance: none;
+    background: linear-gradient(var(--a2-ink2), var(--a2-ink2)) center / 4px calc(100% - 15px) no-repeat;
+  }
+  .a2-tilt::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 15px; height: 15px; border: 0; border-radius: 50%;
+    background: var(--a2-ink);
+  }
+}
 /* The app focus ring, not the browser's default blue (the slider is an input, so the .a2-g button rule misses it). */
 .a2-tilt:focus-visible { outline: 2px solid var(--a2-focus); outline-offset: -2px; border-radius: 10px; }
 .a2-dot-timetable { background: #8a8478; }
