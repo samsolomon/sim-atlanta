@@ -142,6 +142,8 @@ it('lights the 1180 Peachtree sails red and green only while the holiday lights 
     showHoliday(true);
     model.setNight(1);
     expect([hex(north), hex(south)]).toEqual(CROWN_HOLIDAY.veils);
+    // The glass is tinted too, or the blue night sky on it turns the red pink.
+    expect([north, south].map(m => `#${m.color.getHexString()}`)).toEqual(CROWN_HOLIDAY.veils);
     // Two colours, one shader program.
     expect(north.customProgramCacheKey()).toBe(south.customProgramCacheKey());
     model.setNight(0);
