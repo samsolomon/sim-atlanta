@@ -84,11 +84,11 @@ Three colour warning for an invalid hex value. The first colour frame delays
 shadow refresh until the second frame so the depth pass sees the scene lights.
 At opening the program count fell from 81 to 80 Low and 96 to 95 High.
 
-Keep this draft. Safari declined session creation with remote automation
-disabled. On an authorised Safari setup, load the same local candidate at
-Low, x 2650, bearing −90, tilt 53 and distance 540. Pan z −6100 → 690 →
-−6100. Check repaint and the S1 return fingerprint, then close only that test
-tab. No A16 or continuous on-device follow claim.
+Keep this draft. The [visible Safari repaint check](../log/i285-tile-pr4/safari.md)
+on the staged candidate passed all 56 settled views against matched Chrome.
+The staged code is unchanged through `96a068da4`. Both browsers returned to
+x 1800 after the board overview despite requesting 1795. Continuous motion
+and on-device follow remain separate checks. Studio lead owns the next decision.
 
 ## Night comparison after syncing main
 
