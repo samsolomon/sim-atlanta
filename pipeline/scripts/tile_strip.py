@@ -16,7 +16,7 @@ from shapely.geometry import shape
 import downtown_terrain as dt
 import expanded_canopy as ec
 import tile_surface as surface
-from tile_paving import parking, streets
+from tile_paving import intervals, parking, streets
 import vignette_trees as vt
 from tile_release import canonical, digest, validate
 from tile_world import BOARD, coverage
@@ -131,9 +131,8 @@ def _bake(archive, index, out):
     sh.prepare(exclusion)
     buildings = [(p, g) for p, g in features(raw, 'buildings') if g.geom_type == 'Polygon']
     ctx['buildings'] = [dict(rings=rings(g)) for _, g in buildings]
-    ctx['roads'] = [dict(cls=p['class'], sub=p['subclass'], pts=list(g.coords),
-                         raised=any(v.get('value',0)!=0 for v in p.get('level_rules') or []))
-                    for p, g in features(raw, 'roads') if g.geom_type == 'LineString']
+    ctx['roads'] = [r for p,g in features(raw,'roads') if g.geom_type=='LineString'
+                    for r in intervals(p,g)]
     ctx['ground'] = [dict(kind=p['class'], rings=rings(g)) for p, g in features(raw, 'landuse')
                      if g.geom_type == 'Polygon']
     old = ec.published_crowns('r16') + json.loads(

@@ -115,3 +115,15 @@ class StreetTest(unittest.TestCase):
         self.assertFalse(grade[32,32])
         self.assertGreater(image.getpixel((32,52))[0],93)
         self.assertTrue(any(0 < ink.getpixel((x,y))[3] < 255 for x in range(65) for y in range(65)))
+
+    def test_partial_ramp_and_crosswalk_order(self):
+        from tile_paving import intervals, streets
+        props = dict(level_rules=[dict(value=1,between=[.25,.75])],subclass=None)
+        props['class']='primary'
+        parts = list(intervals(props,sh.LineString([(0,20),(40,20)])))
+        self.assertEqual([r['raised'] for r in parts],[False,True,False])
+        self.assertEqual(parts[1]['pts'],[(10,20),(30,20)])
+        cross=dict(cls='footway',sub='crosswalk',raised=False,pts=[(15,0),(15,40)])
+        def draw(roads):
+            return streets(Image.new('RGB',(41,41)),roads,sh.Polygon(),0,0)[1]
+        self.assertEqual(draw([cross,*parts]).tobytes(),draw([*parts,cross]).tobytes())

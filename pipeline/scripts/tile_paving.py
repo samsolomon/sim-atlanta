@@ -5,12 +5,24 @@ import shapely as sh
 from PIL import Image, ImageDraw
 from rasterio.features import rasterize
 from affine import Affine
+from shapely.ops import substring
 
 from tile_surface import WIDTH
 
 STREETS = {'residential', 'unclassified', 'tertiary', 'secondary', 'primary', 'trunk'}
 PATHS = {'footway', 'pedestrian', 'steps', 'cycleway', 'path'}
 MALL = sh.box(2180, -10800, 3210, -9630)
+
+
+def intervals(props, way):
+    """Only the mapped fraction of a ramp is separated from the ground."""
+    spans = [r.get('between') or [0,1] for r in props.get('level_rules') or [] if r.get('value')]
+    edges = sorted({0,1,*(v for pair in spans for v in pair)})
+    for a,b in zip(edges,edges[1:]):
+        part = substring(way,a,b,normalized=True) if spans else way
+        if part.geom_type=='LineString':
+            yield dict(cls=props['class'],sub=props['subclass'],pts=list(part.coords),
+                       raised=any(lo<=(a+b)/2<=hi for lo,hi in spans))
 
 
 def parking(roads, land, buildings, reservations, trees):
@@ -55,7 +67,11 @@ def streets(image, roads, lots, left, top):
     for r,width,pts in ways:
         if r['cls'] in STREETS:
             draw.line(pts,'#d9d3c7',width=round((width+5)*scale),joint='curve')
-    for r,width,pts in ways:
+    # Ordinary paths pass under the tread. Marked crossings always pass over it.
+    def order(way):
+        r=way[0]
+        return 2 if r['sub']=='crosswalk' else 0 if r['cls'] in PATHS else 1
+    for r,width,pts in sorted(ways,key=order):
         color='#d9d3c7' if r['cls'] in PATHS else '#54565d' if r['cls']=='motorway' else '#5d5f66'
         draw.line(pts,color,width=round(width*scale),joint='curve')
     for r,width,pts in ways:
