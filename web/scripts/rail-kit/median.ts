@@ -1,3 +1,5 @@
+import type { TrackJoin } from '../../src/terrain/track-join';
+import { TRACK_RAIL_LIFT } from '../../src/terrain/track-bed';
 import {
   MAX_GRADE, SOFFIT_CLEARANCE, NORTH_LINE, northLineDepths, northLinePiers, northLineProfile,
   type NorthLineProfile,
@@ -116,4 +118,19 @@ export function medianBarriers(body: Builder,
       if (!centre[i].bridge) body.quad(b[0], b[1], b[2], b[3], colour);
     }
   }
+}
+
+/** A square end for the adjacent row kit. North Line draws the rail at
+ * tread + 7 cm, while the row kit draws it at bed + 9 cm. Match steel. */
+export function medianRowJoin(profile: NorthLineProfile, line: Line, end: 'start' | 'end'): TrackJoin {
+  const s = end === 'start' ? 0 : line.length;
+  const p = line.at(s);
+  const axis = Math.abs(p.dx) >= Math.abs(p.dz) ? 0 : 1;
+  const sign = Math.sign(axis === 0 ? p.dx : p.dz);
+  return {
+    at: [p.x, p.z], axis,
+    across: sign * (axis === 0 ? p.dx : -p.dz),
+    skew: sign * (axis === 0 ? -p.dz : p.dx),
+    bed: profile.at(line, s) + 0.07 - TRACK_RAIL_LIFT,
+  };
 }

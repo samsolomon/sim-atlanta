@@ -1,10 +1,12 @@
+import { drawRowRailGround, type RowTrackIndex } from '../../src/square-board/row-rail';
+import { TRACK_BALLAST_LIFT, TRACK_RAIL_LIFT, drawRaisedTrackBed } from '../../src/terrain/track-bed';
 import { expect, it } from 'vitest';
 import { MAX_GRADE, SOFFIT_CLEARANCE, northLineGuideway } from '../../src/city/midtown-marta-guideway';
 import { distToLine } from '../../src/city/line-distance';
 import { medianFixture } from './median.fixture';
 import { CAR_LENGTH, CAR_WIDTH } from '../../src/vignette/cq400';
 import { Builder, Line } from '../../src/vignette/geom';
-import { medianBarriers, medianProfile } from './median';
+import { medianBarriers, medianProfile, medianRowJoin } from './median';
 
 it.each(['straight', 'curved', 'skew'] as const)('clears an elevated ramp on a %s alignment', kind => {
   const input = medianFixture(kind);
@@ -114,4 +116,39 @@ it('does not silently solve through an unknown road height', () => {
   const input = medianFixture('straight');
   input.roads[0].top = NaN;
   expect(() => medianProfile(input)).toThrow(/envelope/);
+});
+
+it.each([true, false])('matches steel at both row joins, high=%s', high => {
+  const input = medianFixture('curved');
+  const { profile } = medianProfile(input);
+  for (const line of input.tracks) {
+    for (const end of ['start', 'end'] as const) {
+      const start = end === 'start';
+      const s = start ? 0 : line.length;
+      const join = medianRowJoin(profile, line, end);
+      const p = line.at(s);
+      const d = start ? -12 : 12;
+      const tip: [number, number] = [p.x + d * p.dx, p.z + d * p.dz];
+      const path = new Line(start ? [tip, join.at] : [join.at, tip]);
+      const row = new Builder(), deck = new Builder();
+      const index: RowTrackIndex = new Map();
+      const joins = start ? [undefined, join] as const : [join, undefined] as const;
+      const track = { id: 'osm:way:1' as const, pts: path.pts };
+      const ground = () => join.bed - TRACK_BALLAST_LIFT;
+      Array.from(drawRowRailGround(row, [track], ground, high, index, undefined, () => joins));
+      drawRaisedTrackBed(deck, path, () => join.bed, high, joins);
+      const target = profile.at(line, s) + 0.07;
+      expect(index.get(track.id)![0].railheadAt(start ? path.length : 0)).toBeCloseTo(target, 8);
+      expect(join.bed + TRACK_RAIL_LIFT).toBeCloseTo(target, 8);
+      for (const builder of [row, deck]) {
+        const offsets = new Set<number>();
+        for (let i = 0; i < builder.pos.length; i += 3) {
+          const x = builder.pos[i] - p.x, z = builder.pos[i + 2] - p.z;
+          if (Math.abs(x * p.dx + z * p.dz) < 1e-6 && Math.abs(builder.pos[i + 1] - target) < 1e-6)
+            offsets.add(Math.round(10000 * (z * p.dx - x * p.dz)));
+        }
+        expect([...offsets].sort((a,b) => a-b)).toEqual([-7925, -6425, 6425, 7925]);
+      }
+    }
+  }
 });

@@ -1,0 +1,50 @@
+import { readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { patchLab } from './config';
+import { Box3, Vector3 } from 'three';
+import { loadFixture, selectedFixture } from './preview';
+
+it('only opens studies for an explicit dev Models query', () => {
+  for (const q of ['', 'view=models&dev', 'view=models&kit=median', 'view=city&dev&kit=median',
+    'view=models&v=cq400', 'view=models&v=cq400&dev&kit=median'])
+    expect(selectedFixture(new URLSearchParams(q))).toBeUndefined();
+  expect(selectedFixture(new URLSearchParams('view=models&dev&kit=median'))).toBe('median');
+});
+
+it('installs the runner against the current lab and rejects stale anchors', () => {
+  const source = readFileSync('src/models/main.ts', 'utf8');
+  expect(patchLab(source)).toContain('cars = kitStudy.meshes');
+  expect(() => patchLab(source.replace('mountLab();', ''))).toThrow(/hook changed/);
+});
+
+it('keeps a full alignment and a lab detail with a train and traffic', async () => {
+  const params = new URLSearchParams('view=models&dev&kit=median');
+  const fixture = await loadFixture(params);
+  expect(fixture).toBeDefined();
+  for (const whole of [true, false]) {
+    if (whole) params.set('whole', '');
+    else params.delete('whole');
+    let high = 0;
+    for (const low of [false, true]) {
+      const study = fixture!(params, low, { value: 0 });
+      try {
+        const box = new Box3();
+        for (const mesh of study.meshes) box.expandByObject(mesh);
+        const size = box.getSize(new Vector3());
+        if (whole) expect(size.x).toBeGreaterThan(600);
+        else expect(size.x).toBeLessThan(120);
+        expect(study.meshes.filter(m => m.name === 'Scale CQ400')).toHaveLength(1);
+        expect(study.meshes.filter(m => m.name === 'Scale traffic')).toHaveLength(3);
+        const parts = study.meshes.slice(0, 4).map(m => m.geometry.attributes.position.count / 3);
+        expect(parts.every(t => t > 0)).toBe(true);
+        if (low) expect(parts[0]).toBeLessThan(high);
+        else high = parts[0];
+      } finally {
+        for (const m of study.meshes) {
+          m.geometry.dispose();
+          for (const material of [m.material].flat()) material.dispose();
+        }
+      }
+    }
+  }
+});
