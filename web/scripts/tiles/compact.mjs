@@ -1,24 +1,28 @@
-// Offline pricing experiment. Uniform scale keeps normals in the same space as City.
+// Experimental strip packs. Uniform scale keeps normals in the same space as City.
 export const scale = 65535 / 40;
 export const side = 161;
-export const commonIndex = new Uint16Array(160 * 160 * 6);
-for (let r = 0, k = 0; r < 160; r++) for (let c = 0; c < 160; c++) {
-  const a = r * side + c;
-  commonIndex.set([a, a + side, a + side + 1, a, a + side + 1, a + 1], k);
-  k += 6;
+export function indices(cols = side) {
+  const commonIndex = new Uint16Array(160 * (cols-1) * 6);
+  for (let r = 0, k = 0; r < 160; r++) for (let c = 0; c < cols-1; c++) {
+    const a = r * cols + c;
+    commonIndex.set([a, a + cols, a + cols + 1, a, a + cols + 1, a + 1], k);
+    k += 6;
+  }
+  return commonIndex;
 }
+
 function short(x) {
   const i = Math.round(x * 40);
   if (!Number.isFinite(i) || i < 0 || i > 65535) throw Error('Position outside compact cell');
   return i;
 }
 // Integer City metres in a single UV chart. Texture transform picks the atlas slot.
-export function grid(heights, normals, x, z) {
-  const count = side * side;
+export function grid(heights, normals, x, z, cols = side) {
+  const count = side * cols;
   if (heights.length !== count || normals.length !== count * 3) throw Error('Incomplete ground');
   const p = new Uint16Array(count * 3), uv = new Uint16Array(count * 2), n = new Int8Array(count * 3);
   for (let i = 0; i < count; i++) {
-    const u = 5 * (i % side), v = 5 * Math.floor(i / side);
+    const u = 5 * (i % cols), v = 5 * Math.floor(i / cols);
     p.set([short(u), short(heights[i] / 10), short(v)], 3 * i);
     uv.set([x + u + 30600, 32100 - z - v], 2 * i);
     for (let k = i * 3; k < i * 3 + 3; k++) n[k] = Math.round(normals[k] * 127 / 32767);

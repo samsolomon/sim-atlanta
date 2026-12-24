@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest';
-import { commonIndex, focusCost, grid, indexed, pinSouth, scale, side } from './compact.mjs';
+import { indices, focusCost, grid, indexed, pinSouth, scale, side } from './compact.mjs';
 import { decode } from './detail.mjs';
 
 it('keeps the same world chart and position on both sides of a seam', () => {
   const h = new Int16Array(side ** 2).fill(3119);
   const n = new Int16Array(h.length * 3).fill(-32767);
   const a = grid(h,n,2200,-11300), b = grid(h,n,2200,-10500);
-  expect(commonIndex.byteLength).toBe(307200);
+  expect(indices().byteLength).toBe(307200);
   expect(a.p.byteLength+a.uv.byteLength+a.n.byteLength).toBe(336973);
   expect(a.n[0]).toBe(-127);
   for (let i=0; i<side; i++) {
@@ -52,4 +52,24 @@ it('accounts for both atlas slots, their backing store and an in-flight bitmap',
   expect(low.reserveAfterPool).toBe(1192179*2+800*800*4);
   expect(high.peak-high.resident).toBe(1152*1152*4);
   expect(()=>focusCost('other',0)).toThrow();
+});
+
+it('keeps the six partial eastern leaves inside the approved mask', () => {
+  const ix=indices(101);
+  expect(ix.length).toBe(100*160*6);
+  expect(ix.reduce((a,b)=>Math.max(a,b),0)).toBe(101*161-1);
+  const terrain=grid(new Int16Array(101*161),new Int16Array(101*161*3),3000,-11300,101);
+  expect(terrain.uv.at(-2)).toBe(30600+3500);
+});
+
+it('assigns the two sharp slots deterministically on a four-way tie', async () => {
+  const {nearest}=await import('./strip.mjs');
+  const rows=['41/27','40/26','41/26','40/27'].map(key=>{
+    const [i,j]=key.split('/').map(Number), x=i*800-30600,z=j*800-32100;
+    return {key,coverage:[x,z,x+800,z+800]};
+  });
+  const order=['40/26','40/27','41/26','41/27'];
+  expect(nearest(rows,2200,-10500).map(r=>r.key)).toEqual(order);
+  expect(nearest(rows.reverse(),2200,-10500).map(r=>r.key)).toEqual(order);
+  expect(nearest(rows,2600,-10900).map(r=>r.key)).toEqual(['41/26']);
 });

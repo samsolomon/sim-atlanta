@@ -1,0 +1,230 @@
+"""Opt-in Buckhead study. Inputs are a pinned local archive and the original tile index."""
+import argparse
+import gzip
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import rasterio
+import shapely as sh
+from PIL import Image, ImageDraw
+from scipy.spatial import Delaunay
+from shapely.affinity import affine_transform
+from shapely.geometry import shape
+
+import downtown_terrain as dt
+import expanded_canopy as ec
+import tile_surface as surface
+import vignette_trees as vt
+from tile_release import canonical, digest, validate
+from tile_world import BOARD, coverage
+
+STRIP = (-1000, -11300, 3500, BOARD[1])
+HALO = 120
+
+
+def features(raw, kind):
+    source = json.loads((raw / f'overture_downtown_{kind}.geojson').read_bytes())
+    if source['release'] != '2026-11-18.0':
+        raise ValueError('Unexpected release')
+    a = vt.DEG * vt.K
+    for f in sorted(source['features'], key=lambda e: e['properties']['id']):
+        g = affine_transform(shape(f['geometry']), [a, 0, 0, -vt.DEG, -vt.LON0*a, vt.LAT0*vt.DEG])
+        for part in sh.get_parts(sh.make_valid(sh.set_precision(g, .01))):
+            if not part.is_empty and part.geom_type in ('Polygon', 'LineString'):
+                yield f['properties'], part
+
+
+def rings(g):
+    return [list(r.coords)[:-1] for r in [g.exterior, *g.interiors]]
+
+
+def pin(index, grid, normals, pixels):
+    validate(index.parent, index.name)
+    original = json.loads(index.read_bytes())['nodes']
+    for key, (x, z, r, b) in coverage():
+        if not key.startswith('0/') or z != BOARD[1]:
+            continue
+        data = gzip.decompress((index.parent / original[key]['sha256']).read_bytes())
+        start = x - surface.LEFT
+        col, n = start//5, (r-x)//5 + 1
+        count = n * ((b-z)//5 + 1)
+        row = z - surface.TOP
+        grid[row//5, col:col+n] = np.frombuffer(data, '<i2', n)
+        normals[row//5, col:col+n] = np.frombuffer(data, '<i2', 3*n, 2*count).reshape(-1, 3)
+        pixels[row, start:start+r-x+1] = np.frombuffer(data, 'u1', 3*(r-x+1), 8*count).reshape(-1, 3)
+
+
+def textures(pic, out, name):
+    # Both banks of a join use the same inclusive 5 m samples. Feather the
+    # last few metres into this chart so a coarse neighbour shares the line.
+    w,h = pic.size
+    rgb = np.asarray(pic)
+    (out / (name+'.rgb')).write_bytes(rgb[::5,::5].tobytes())
+    soft = pic.resize((512,512), Image.Resampling.BILINEAR)
+    for size in (512,800,1152):
+        tex = np.array(pic.resize((size,size),Image.Resampling.BILINEAR))
+        # Use the same filter at all four sides. Transition to the sharp
+        # interior over 32 m, even when four leaves share only two slots.
+        if size != 512:
+            low = np.asarray(soft.resize((size,size), Image.Resampling.BILINEAR))
+            ramp = np.clip(np.minimum(np.arange(size),np.arange(size)[::-1])*800/(size*32),0,1)
+            a = np.minimum.outer(ramp,ramp)[:,:,None].astype('f4')
+            tex = np.rint(a*tex+(1-a)*low).astype('u1')
+        for axis in (0,1):
+            src, dst = rgb.swapaxes(0,axis), tex.swapaxes(0,axis)
+            span = np.arange(0,src.shape[1],5)
+            for edge in (0,-1):
+                values = src[edge, ::5]
+                dst[edge] = np.column_stack([np.interp(np.linspace(0,span[-1],size),span,c)
+                                             for c in values.T]).round().astype('u1')
+        Image.fromarray(tex).save(out / f'{name}-{size}.png')
+
+
+def topology(out, width):
+    cols = width//5 + 1
+    # Retain every full-resolution edge vertex when simplifying interiors.
+    ids = np.array([i for i in range(161*cols) if i % cols in (0, cols-1)
+                    or i//cols in (0, 160) or (i % cols % 8 == 0 and i//cols % 8 == 0)], '<u2')
+    ix = Delaunay(np.column_stack([ids % cols, ids//cols])).simplices[:, ::-1].astype('<u2')
+    if len(set(ix.ravel())) != len(ids):
+        raise ValueError('Incomplete rim')
+    ids.tofile(out / f'{width}.ids')
+    ix.tofile(out / f'{width}.coarse')
+
+
+def bake(archive, index, out):
+    previous = surface.LEFT, surface.TOP, surface.RIGHT, surface.BOTTOM, vt.CACHE
+    surface.LEFT, surface.TOP, surface.RIGHT, surface.BOTTOM = (
+        STRIP[0]-HALO, STRIP[1]-HALO, STRIP[2]+HALO, STRIP[3]+HALO)
+    try:
+        _bake(archive, index, out)
+    finally:
+        surface.LEFT, surface.TOP, surface.RIGHT, surface.BOTTOM, vt.CACHE = previous
+
+
+def _bake(archive, index, out):
+    raw = archive / 'raw'
+    files = {}
+    for line in (archive / 'SHA256SUMS').read_text().splitlines():
+        sha, name = line.split()
+        if Path(name).name != name or digest((raw / name).read_bytes()) != sha:
+            raise ValueError('Invalid archive member')
+        files[name] = sha
+    required = {'x74y375.tif', 'UTCMosaic2023.tif'}
+    required.update(f'overture_downtown_{k}.geojson' for k in ('buildings','building_parts','landuse','roads'))
+    required.update(f'strip_{q}_{suffix}' for q in ('032002311','032003200')
+                    for suffix in ('valid.npy','chm.tif'))
+    if set(files) != required or set(files) != {p.name for p in raw.iterdir() if not p.name.startswith('.')}:
+        raise ValueError('Unpinned input')
+    out.mkdir(parents=True, exist_ok=True)
+    x0, z0, x1, z1 = STRIP
+    l, t, r, b = x0-HALO, z0-HALO, x1+HALO, z1+HALO
+    vt.CACHE = str(raw)
+    ctx = dict(name='strip', bounds=dict(minX=l, minZ=t, maxX=r, maxZ=b),
+               buildings=[], roads=[], ground=[], trees=[])
+    buildings = [(p, g) for p, g in features(raw, 'buildings') if g.geom_type == 'Polygon']
+    ctx['buildings'] = [dict(rings=rings(g)) for _, g in buildings]
+    ctx['roads'] = [dict(cls=p['class'], sub=p['subclass'], pts=list(g.coords))
+                    for p, g in features(raw, 'roads') if g.geom_type == 'LineString']
+    ctx['ground'] = [dict(kind=p['class'], rings=rings(g)) for p, g in features(raw, 'landuse')
+                     if g.geom_type == 'Polygon']
+    old = ec.published_crowns('r16') + json.loads(
+        (ec.PACK / 'expanded-canopy/east-s1.json').read_bytes())['east-s1']['trees']
+    _, _, crowns = ec.bake(raw / 'UTCMosaic2023.tif', contexts={'strip':ctx}, crop='strip',
+                           out=out / 'crowns.json', neighboring_crowns=old)
+    with rasterio.open(raw / 'x74y375.tif') as src:
+        xx, zz = np.meshgrid(np.arange(l,r+1,5), np.arange(t,b+1,5))
+        dem = dt.pack(dt.read_ground(src, xx, zz))
+        if np.any(dem == dt.NODATA):
+            raise ValueError('Incomplete DEM')
+    image = surface.paint(ctx['ground'], ctx['roads'])
+    grid, normals = surface.surface(image, dem)
+    pixels = np.array(image)
+    pin(index, grid, normals, pixels)
+    image = Image.fromarray(pixels)
+
+    def height(x, z):
+        return round(surface.height(grid, x, z) - 323.8, 2)
+
+    cells = {}
+    for key, box in coverage(STRIP):
+        if not key.startswith('0/'):
+            continue
+        x, z, right, bottom = box
+        name = key.replace('/', '-')
+        i, j = x-l, z-t
+        width = right-x
+        region = np.s_[j//5:j//5+161, i//5:i//5+width//5+1]
+        (out / (name+'.raw')).write_bytes(grid[region].tobytes()+normals[region].tobytes())
+        pic = image.crop((i,j,i+width+1,j+801))
+        textures(pic, out, name)
+        cells[key] = dict(name=name, coverage=box, bounds=list(box), buildings=[], roofs=[], trees=[],
+                          low=0, y=height(x+width/2,z+400))
+
+    def owner(u, v, bounds):
+        if not (x0 <= u < x1 and z0 <= v < z1):
+            return None
+        cell = cells[f'0/{math.floor((u+30600)/800)}/{math.floor((v+32100)/800)}']
+        cell['bounds'] = [fn(a,b) for fn,a,b in zip((min,min,max,max),cell['bounds'],bounds)]
+        return cell
+
+    park = []
+    for props, g in buildings:
+        a,c,e,f = g.bounds
+        u,v = (a+e)/2,(c+f)/2
+        cell = owner(u,v,g.bounds)
+        if cell is None:
+            continue
+        base = height(u,v)
+        h = round(props['height'] or (props['num_floors'] or 2)*3.2, 2)
+        ring = rings(sh.orient_polygons(g, exterior_cw=True))[0]
+        positions = {v:k for k,v in enumerate(ring)}
+        idx = [positions[v] for tri in sh.get_parts(sh.constrained_delaunay_triangles(sh.Polygon(ring)))
+               for v in list(sh.orient_polygons(tri, exterior_cw=True).exterior.coords)[:3]]
+        xyz = [[x,round(base+h,2),z] for x,z in ring]
+        cell['buildings'].append([xyz,base,[110,103,92,76,70,66],idx])
+        if len(ring)==4 and 3<=h<=10:
+            sides = [math.dist(ring[m],ring[m-1]) for m in range(4)]
+            if min(sides)>=5 and max(sides)<=28:
+                cell['roofs'].append([xyz,[76,70,66],min(2.6,min(sides)*.22)])
+        if props.get('name')=='Park Avenue Condominiums':
+            park.append([cell['name'], c, len(xyz)])
+    if park != [['0-41-26',-11300.63,13]]:
+        raise ValueError(park)
+    for k,(u,v,h,rad) in enumerate(crowns['strip']['trees']):
+        radius = rad * 1.3
+        cell = owner(u,v,(u-radius,v-radius,u+radius,v+radius))
+        if cell is not None:
+            cell['trees'].append([u,height(u,v),v,h,rad,abs(math.floor(u*17+v*3))%5])
+            cell['low'] += int(k < crowns['strip']['lowCount'])
+    for width in {c['coverage'][2]-c['coverage'][0] for c in cells.values()}:
+        topology(out, width)
+    # Distant colour is baked as one world too, so overhangs cross cuts.
+    far = image.copy()
+    brush = ImageDraw.Draw(far)
+    for cell in cells.values():
+        for xyz,base,_,_ in cell['buildings']:
+            brush.polygon([(u-l,v-t) for u,_,v in xyz], '#91877e')
+        for u,_,v,_,rad,k in cell['trees']:
+            brush.ellipse((u-l-rad,v-t-rad,u-l+rad,v-t+rad),
+                          ['#526637','#99572e','#8d3d22','#435c31'][k%4])
+    for cell in cells.values():
+        x,z,right,bottom = cell['coverage']
+        far.crop((x-l,z-t,right-l+1,bottom-t+1)).resize(
+            (192,192),Image.Resampling.BILINEAR).save(out / (cell['name']+'-192.png'))
+        (out / (cell['name']+'.json')).write_bytes(canonical(cell))
+    manifest = dict(mask=STRIP, archive=files, prior=index.name, park=park, keys=list(cells),
+                    combined=dict(coverage((x0,z0,x1,BOARD[3]))))
+    (out/'world.json').write_bytes(canonical(manifest))
+    print('Park Avenue', park, 'leaves', len(cells), 'buildings', sum(len(c['buildings']) for c in cells.values()),
+          'crowns',sum(len(c['trees']) for c in cells.values()))
+
+
+if __name__ == '__main__':
+    p = argparse.ArgumentParser(description=__doc__)
+    for name in ('archive','index','out'):
+        p.add_argument(name,type=Path)
+    args = p.parse_args()
+    bake(args.archive,args.index,args.out)

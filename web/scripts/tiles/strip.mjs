@@ -1,0 +1,218 @@
+import * as T from 'three';
+import {scale,focusCost} from './compact.mjs';
+import {limits} from './admission.mjs';
+
+const cost=(bytes,triangles=0,draws=0)=>({bytes,triangles,draws});
+const rgbBytes=size=>Math.ceil(size*size*16/3)+4*size*size;
+const types={Uint16Array,Int16Array,Int8Array,Uint8Array,Uint32Array};
+const fields={p:['position',3],n:['normal',3],uv:['uv',2],c:['color',3],style:['aStyle',1],base:['aBase',1],idx:['index',1]};
+
+async function packet({hash,bytes}){
+  if(!/^[0-9a-f]{64}$/.test(hash)||!Number.isSafeInteger(bytes)||bytes<1||bytes>25*1024**2)throw Error('Bad strip reference');
+  for(let n=0;n<2;n++)try{
+    const res=await fetch('/strip/'+hash,{redirect:'error',signal:AbortSignal.timeout(8000)});
+    if(!res.ok)throw Error('Strip HTTP '+res.status);
+    const raw=await res.arrayBuffer();
+    if(raw.byteLength!==bytes)throw Error('Strip packet length');
+    const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',raw));
+    if(Array.from(digest,v=>v.toString(16).padStart(2,'0')).join('')!==hash)throw Error('Strip packet hash');
+    return raw;
+  }catch(e){if(n)throw e;}
+}
+async function geometry(spec,index){
+  const raw=await packet(spec),g=new T.BufferGeometry();
+  for(const [key,[type,offset,n]] of Object.entries(spec.layout)){
+    const [name,width]=fields[key];
+    const attr=new T.BufferAttribute(new types[type](raw,offset,n),width,['p','n','uv','c'].includes(key));
+    if(key==='idx')g.setIndex(attr);
+    else g.setAttribute(name,attr);
+  }
+  if(index)g.setIndex(index);
+  return g;
+}
+function canvas(w,h){
+  const c=Object.assign(document.createElement('canvas'),{width:w,height:h});
+  const texture=new T.CanvasTexture(c);
+  texture.colorSpace=T.SRGBColorSpace;
+  texture.anisotropy=4;
+  return texture;
+}
+function place(g,material,x,z){
+  const mesh=new T.Mesh(g,material);
+  mesh.position.set(x-300,-100,z-300);
+  mesh.scale.setScalar(scale);
+  mesh.raycast=()=>{};
+  return mesh;
+}
+
+export function nearest(rows,x,z){
+  const dist=r=>{
+    const [u,v,a,b]=r.coverage;
+    return Math.hypot(Math.max(u-x,0,x-a),Math.max(v-z,0,z-b));
+  };
+  return rows.filter(r=>dist(r)<400).sort((a,b)=>dist(a)-dist(b)||a.key.localeCompare(b.key)).slice(0,4);
+}
+
+// The only caller is the test camera in strip.config.ts. Parent draws remain
+// valid until every geometry, map and admission ticket for a child is ready.
+export function study(ledger,release){
+  const arm=new URLSearchParams(location.search).get('tiles');
+  if(!['equal','candidate','current'].includes(arm))return;
+  let scene,tier,land,masses,index,active=false,loading=false,version=0,target,atlas;
+  const peak=[],live=new Map(),shared=new Map(),parents=new Map(),failures=[];
+  const reserve=ledger.reserve.bind(ledger);
+  ledger.reserve=spec=>{
+    const token=reserve(spec);
+    if(token)peak.push([performance.now(),ledger.total(),spec.id,[...ledger.held.keys()]]);
+    return token;
+  };
+  const api=window.strip={
+    peak,failures,live,parents,ledger,
+    materials(a,b){land=a;masses=b;start();},
+    connect(s,q,price){scene=s;tier=q;api.priceBytes=price;if(arm==='current')ledger.cap=limits[q];start();},
+    testPoint(x,z){if(active&&z<index.mask[3])return {x,z};},
+    height(x,z){
+      if(api.testPoint(x,z))return nearest(index.rows,x,z)[0]?.y;
+    },
+    move(x,z,dist){
+      if(!api.ready)return;
+      active=true;
+      target={x,z,dist};
+      api.stopped=performance.now();
+      api.finished=null;
+      version++;
+      update();
+    }
+  };
+  async function start(){
+    if(!scene||!masses||loading||api.ready||failures.length)return;
+    loading=true;
+    let ticket;
+    try{
+      index=JSON.parse(new TextDecoder().decode(await packet(release)));
+      if(index.schema!==1||index.rows.length!==36||new Set(index.rows.map(r=>r.key)).size!==36)throw Error('Invalid strip');
+      const total=index.rows.reduce((n,r)=>n+2*r.fallback.bytes,0);
+      const tris=index.rows.reduce((n,r)=>n+r.fallback.layout.idx[2]/3,0);
+      ticket=ledger.reserve({id:'strip-base',pinned:true,cost:cost(total,tris,index.rows.length)});
+      if(!ticket){loading=false;setTimeout(start,250);return;}
+      for(let offset=0;offset<index.rows.length;offset+=6)await Promise.all(index.rows.slice(offset,offset+6).map(async r=>{
+        const [x,z]=r.coverage;
+        const parent=place(await geometry(r.fallback),masses,x,z);
+        parents.set(r.key,parent);
+      }));
+      ledger.retain(ticket);
+      scene.add(...parents.values());
+      api.ready=performance.now();
+    }catch(e){
+      if(ticket)ledger.cancel(ticket);
+      failures.push(String(e));
+    }finally{loading=false;}
+  }
+  function clear(){
+    for(const key of [...live.keys()])ledger.release('strip/'+key);
+    for(const [w,g] of shared){
+      g.dispose();
+      ledger.release('strip-index/'+w);
+    }
+    shared.clear();
+    if(atlas){
+      atlas.dispose();atlas.image.width=0;atlas=null;
+      ledger.release('strip-atlas');
+    }
+  }
+  async function load(row,slot,stamp,far){
+    const [x,z,end]=row.coverage,width=end-x;
+    const q=slot<2?tier:'low',sharp=!far&&slot<2;
+    const terrain=far?row.coarse:row.terrain,key=far?'far'+width:width;
+    const spec=far?{mesh:row.skyline,decoded:terrain.bytes+(row.skyline?.bytes??0),
+      triangles:(index.shared[key].layout.idx[2]+(row.skyline?.layout.idx[2]??0))/3}:row[q];
+    const size=sharp?spec.width:far?192:512;
+    if(sharp&&!atlas){
+      const pool=ledger.reserve({id:'strip-atlas',pinned:true,cost:cost(focusCost(tier,0).pool)});
+      if(!pool)return false;
+      try{atlas=canvas(2*size,size);ledger.retain(pool);}
+      catch(e){ledger.cancel(pool);throw e;}
+    }
+    if(!shared.has(key)){
+      const ix=index.shared[key];
+      const reservation=ledger.reserve({id:'strip-index/'+key,pinned:true,cost:cost(ix.bytes*2)});
+      if(!reservation)return false;
+      try{
+        shared.set(key,await geometry(ix));
+        ledger.retain(reservation);
+      }catch(e){ledger.cancel(reservation);throw e;}
+    }
+    const bytes=2*spec.decoded+(sharp?0:rgbBytes(size));
+    const resident=cost(bytes,spec.triangles,2);
+    const token=ledger.reserve({id:'strip/'+row.key,pinned:true,resident,
+      cost:cost(bytes+4*size*size+row.paint[size].bytes,spec.triangles,2)});
+    if(!token)return false;
+    let g,m,map,material,bitmap,group,published=false;
+    function dispose(){
+      group?.removeFromParent();
+      // Clear retires the entire selection synchronously, so the last
+      // rendered geometry also frees its shared GPU index.
+      if(g)g.dispose();
+      m?.dispose();map?.dispose();material?.dispose();
+      parents.get(row.key).visible=true;live.delete(row.key);
+    }
+    try{
+      g=await geometry(terrain,shared.get(key).index);
+      if(spec.mesh)m=await geometry(spec.mesh);
+      bitmap=await createImageBitmap(new Blob([await packet(row.paint[size])],{type:'image/png'}));
+      if(stamp!==version)return false;
+      map=sharp?atlas.clone():canvas(size,size);
+      const start=sharp?slot*size:0;
+      map.image.getContext('2d').drawImage(bitmap,start,0);
+      map.needsUpdate=true;
+      map.repeat.set(65535*(size-1)/(width*map.image.width),65535*(size-1)/(800*size));
+      map.offset.set((start+.5)/map.image.width-(x+30600)*map.repeat.x/65535,1-.5/size-(32100-z)*map.repeat.y/65535);
+      material=land.clone();
+      material.onBeforeCompile=land.onBeforeCompile;
+      material.customProgramCacheKey=land.customProgramCacheKey;
+      material.map=map;
+      const ground=new T.Mesh(g,material);
+      ground.position.set(x,-323.8,z);ground.scale.setScalar(scale);
+      ground.receiveShadow=true;ground.raycast=()=>{};
+      group=new T.Group();
+      group.add(ground);
+      if(m)group.add(place(m,masses,x,z));
+      token.dispose=dispose;
+      if(!ledger.retain(token))return false;
+      scene.add(group);parents.get(row.key).visible=false;
+      live.set(row.key,slot);published=true;
+      return true;
+    }finally{
+      bitmap?.close();
+      if(!published){ledger.cancel(token);dispose();}
+    }
+  }
+  async function update(){
+    if(loading)return;
+    const stamp=version;
+    loading=true;
+    try{
+      const {x,z,dist}=target;
+      const far=dist>2200;
+      const wanted=arm==='current'?[]:far?index.rows:
+        z>index.mask[3]+200||(x<2100&&z>index.mask[3]-300)?[]:nearest(index.rows,x,z);
+      api.wanted=wanted.map(r=>r.key);
+      clear();
+      for(const [slot,r] of wanted.entries()){
+        if(stamp!==version)return;
+        if(!await load(r,slot,stamp,far)){
+          if(stamp!==version)return;
+          api.refusals=(api.refusals??0)+1;
+          if(!slot)clear();
+          if((ledger.held.has('near/r16')||ledger.pending.size)&&performance.now()-api.stopped<3000){
+            setTimeout(()=>{if(stamp===version)update();},180);
+            return;
+          }
+          break;
+        }
+      }
+      api.finished=performance.now();
+    }catch(e){failures.push(String(e));api.finished=performance.now();}
+    finally{loading=false;if(stamp!==version)update();}
+  }
+}

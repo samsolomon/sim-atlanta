@@ -1,0 +1,113 @@
+"""Validate the staged strip, its neighbouring cuts and the archived join."""
+import io
+import json
+import re
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from tile_audit import unpack
+from tile_release import digest, LIMIT
+from tile_world import BOARD, coverage
+from tile_strip import STRIP
+
+
+def checked(root, ref):
+    name = ref['hash']
+    if not re.fullmatch('[0-9a-f]{64}', name):
+        raise ValueError('Invalid reference')
+    body = (root / 'strip' / name).read_bytes()
+    if not 0 < len(body) == ref['bytes'] <= LIMIT or digest(body) != name:
+        raise ValueError('Invalid packet')
+    return body
+
+
+def audit(root, original):
+    index = json.loads(checked(root,json.loads((root / 'strip.json').read_bytes())))
+    old = json.loads(original.read_bytes())['nodes']
+    if index['schema'] != 1 or index['prior'] != original.name or index['mask'] != list(STRIP):
+        raise ValueError('Wrong release')
+    mask = {k:list(v) for k,v in coverage(STRIP) if k.startswith('0/')}
+    if sorted(mask) != sorted(r['key'] for r in index['rows']):
+        raise ValueError('Missing or duplicate strip cell')
+
+    def arrays(spec):
+        data = checked(root,spec)
+        types = dict(Uint16Array='<u2', Uint32Array='<u4', Int16Array='<i2', Int8Array='i1', Uint8Array='u1')
+        result = {}
+        end = 0
+        for key,(kind,offset,length) in spec['layout'].items():
+            if offset != (end+3)//4*4 or length < 0:
+                raise ValueError('Invalid typed range')
+            result[key] = np.frombuffer(data,types[kind],length,offset)
+            end = offset + result[key].nbytes
+        if end != len(data):
+            raise ValueError('Trailing data')
+        if 'p' in result and 'idx' in result and result['idx'].size and result['idx'].max() >= len(result['p'])//3:
+            raise ValueError('Invalid index')
+        return result
+
+    shared = {k:arrays(spec)['idx'] for k,spec in index['shared'].items()}
+    pairs = joins = 0
+    edges = {}
+    for row in index['rows']:
+        key = row['key']
+        x,z,r,b = mask[key]
+        a,c,e,f = row['bounds']
+        if row['coverage'] != mask[key] or not (a<=x<r<=e and c<=z<b<=f):
+            raise ValueError('Coverage mismatch')
+        width = r-x
+        shape = (161,width//5+1)
+        g,parent,coarse = (arrays(row[k]) for k in ('terrain','fallback','coarse'))
+        if row['skyline'] is not None:
+            arrays(row['skyline'])
+        if shared[str(width)].max() >= np.prod(shape) or shared['far'+str(width)].max() >= len(coarse['p'])//3:
+            raise ValueError('Out of range topology')
+        for tier in ('high','low'):
+            spec = row[tier]
+            m = arrays(spec['mesh'])
+            if spec['decoded'] != spec['mesh']['bytes']+row['terrain']['bytes'] or (
+                    spec['triangles']*3 != len(m['idx'])+len(shared[str(width)])):
+                raise ValueError('Cost mismatch')
+        pos = g['p'].reshape(*shape,3).astype('i4') + [40*x,-12952,40*z]
+        normal = g['n'].reshape(*shape,3)
+        uv = g['uv'].reshape(*shape,2)
+        tex = {s:np.asarray(Image.open(io.BytesIO(checked(root,row['paint'][str(s)])))) for s in (512,800,1152)}
+        checked(root,row['paint']['192'])
+        # The first vertices of the merged fallback are its ground, before the skyline.
+        p = parent['p'].reshape(-1,3).astype('i4') + [40*(x-300),-4000,40*(z-300)]
+        lookup = {tuple(q):i for i,q in enumerate(p[:len(coarse['p'])//3])}
+        for side, sl in [((x,z,r,z),np.s_[0,:]),((x,b,r,b),np.s_[-1,:]),
+                         ((x,z,x,b),np.s_[:,0]),((r,z,r,b),np.s_[:,-1])]:
+            ids = [lookup[tuple(q)] for q in pos[sl]]
+            for attr,expected in [('p',g['p'].reshape(*shape,3)),('uv',uv),('n',normal)]:
+                np.testing.assert_array_equal(coarse[attr].reshape(-1,expected.shape[-1])[ids],expected[sl])
+            np.testing.assert_array_equal(parent['n'].reshape(-1,3)[ids],normal[sl])
+            values = [pos[sl],normal[sl],uv[sl],parent['c'].reshape(-1,3)[ids]]
+            values += [t[sl] for t in tex.values()]
+            trace = tuple(v.tobytes() for v in values)
+            if side in edges:
+                if trace != edges[side]:
+                    raise ValueError(('Neighbour mismatch',side))
+                pairs += 1
+            edges[side] = trace
+        if b == BOARD[1]:
+            node = old['0/'+key.split('/')[1]+'/32']
+            h,n,rgb,_ = unpack((original.parent/node['sha256']).read_bytes(),node['coverage'])
+            np.testing.assert_array_equal(pos[-1,:,1],h[0].astype('i4')*4-12952)
+            np.testing.assert_array_equal(normal[-1],np.floor(n[0].astype(float)*127/32767+.5))
+            for size,paint in tex.items():
+                samples = rgb[0,::5]
+                expected = np.column_stack([np.interp(np.linspace(0,width,size),np.arange(0,width+1,5),ch)
+                                            for ch in samples.T]).round().astype('u1')
+                np.testing.assert_array_equal(paint[-1],expected)
+            joins += 1
+    if (pairs,joins) != (60,6):
+        raise ValueError('Incomplete joins')
+    return pairs,joins
+
+
+if __name__ == '__main__':
+    import sys
+    print(audit(Path(sys.argv[1]),Path(sys.argv[2])))
