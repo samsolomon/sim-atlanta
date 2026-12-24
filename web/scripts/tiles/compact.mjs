@@ -74,18 +74,19 @@ export function indexed(mesh, x, z, source={}) {
   // Drop decoration before promoting a 16-bit batch.
   for(const [u,y,v,lot] of source.lamps??[]){
     const first=pos.length/3;
-    if(dict.size<=65535&&first+7>65535)break;
-    const h=lot?6:7.5, r=lot?.85:.7;
-    const add=(a,b,d,cap)=>{
+    if(dict.size<=65535&&first+10>65535)break;
+    const h=lot?6:7.5, r=lot ? .85 : .7;
+    const add=(a,b,d,cap,side=false)=>{
       pos.push(short(u+a-x+300),short(y+b+100),short(v+d-z+300));
       if(cap){normals.push(0,127,0);colors.push(201,155,86);}
-      else {normals.push(0,0,127);colors.push(32,35,37);}
+      else {normals.push(...(side?[127,0,0]:[0,0,127]));colors.push(32,35,37);}
       styles.push(cap?-3:-1);
       bases.push(1);
     };
     add(-.16,-.2,0,false);add(.16,-.2,0,false);add(0,h,0,false);
+    add(0,-.2,-.16,false,true);add(0,-.2,.16,false,true);add(0,h,0,false,true);
     add(-r,h,-r,true);add(-r,h,r,true);add(r,h,r,true);add(r,h,-r,true);
-    indices.push(first,first+1,first+2,first+3,first+4,first+5,first+3,first+5,first+6);
+    indices.push(first,first+1,first+2,first+3,first+4,first+5,first+6,first+7,first+8,first+6,first+8,first+9);
   }
   const Index = dict.size > 65535 ? Uint32Array : Uint16Array;
   const arrays = {p:Uint16Array.from(pos), n:Int8Array.from(normals), c:Uint8Array.from(colors),

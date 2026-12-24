@@ -1,5 +1,5 @@
 """World-space City paint for the optional strip. All distances are metres."""
-from math import dist
+from math import dist, hypot
 import numpy as np
 import shapely as sh
 from PIL import Image, ImageDraw

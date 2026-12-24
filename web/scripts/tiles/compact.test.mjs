@@ -111,7 +111,7 @@ it('keeps distinct facade styles, plain roofs and the lamp in a single indexed d
   const {arrays:a}=indexed(mesh,0,0,source);
   expect(a.style.filter(v=>v===2)).toHaveLength(16);
   expect(a.style.filter(v=>v===-3)).toHaveLength(4);
-  expect(a.style.filter(v=>v===-1)).toHaveLength(7);
-  expect(a.idx).toHaveLength(39);
+  expect(a.style.filter(v=>v===-1)).toHaveLength(10);
+  expect(a.idx).toHaveLength(42);
   expect(a.idx).toBeInstanceOf(Uint16Array);
 });

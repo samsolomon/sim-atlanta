@@ -147,3 +147,16 @@ class StreetTest(unittest.TestCase):
         self.assertEqual(finish(dict(props,**{'class':'parking'}),12)[1],-1)
         self.assertIsNone(unit(sh.box(0,0,5,60),20))
         self.assertIsNotNone(unit(sh.box(0,0,7,7),20))
+
+    def test_bay_ticks_and_cross_street_lamp_exclusion(self):
+        from tile_finish import fixtures
+        from tile_paving import streets
+        road=dict(cls='primary',sub=None,raised=False,pts=[(0,20),(40,20)])
+        cross=dict(road,pts=[(16,0),(16,40)])
+        far=sh.box(300,300,310,310)
+        self.assertEqual(len(list(fixtures([road],far,far,[],[]))),1)
+        self.assertFalse(any(x==16 for x,_,_ in fixtures([road,cross],far,far,[],[])))
+        lot=sh.box(0,0,40,40)
+        aisle=dict(road,cls='service',sub='parking_aisle')
+        _,ink=streets(Image.new('RGB',(41,41)),[aisle],lot,0,0)
+        self.assertTrue(any(ink.getpixel((x,25))[3] for x in range(40)))

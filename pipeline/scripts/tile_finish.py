@@ -50,6 +50,8 @@ def unit(poly,top):
 def fixtures(roads, lots, exclusion, buildings, trees):
     """Inferred lamps at spaced shoulders, never on a ramp or within a crown."""
     obstacles=sh.STRtree([g for _,g in buildings]+[sh.Point(x,z).buffer(rad) for x,z,_,rad in trees])
+    treads=sh.STRtree([sh.LineString(r['pts']).buffer(road_width(r)/2+.25)
+                      for r in roads if not r['raised']])
     occupied=set()
     for road in roads:
         aisle=road['sub']=='parking_aisle'
@@ -67,6 +69,8 @@ def fixtures(roads, lots, exclusion, buildings, trees):
             key=(int(x//24),int(z//24))
             p=sh.Point(x,z)
             if key in occupied or (aisle and not lots.contains(p)) or exclusion.distance(p)<2:
+                continue
+            if len(treads.query(p,predicate='intersects')):
                 continue
             if len(obstacles.query(p,predicate='dwithin',distance=1.5)):
                 continue

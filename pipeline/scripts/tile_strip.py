@@ -232,7 +232,7 @@ def _bake(archive, index, out):
             cell['lamps'].append([u,height(u,v),v,lot])
     for cell in cells.values():
         cell['units']=[u for _,u in sorted(cell['units'],key=lambda p:-p[0])[:16]]
-        cell['lamps']=cell['lamps'][:42]
+        cell['lamps']=cell['lamps'][:32]
     for width in {c['coverage'][2]-c['coverage'][0] for c in cells.values()}:
         topology(out, width)
     # Distant colour is baked as one world too, so overhangs cross cuts.
