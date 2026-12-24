@@ -7533,6 +7533,12 @@ In the [rail kit study](log/rail-kit-k1/paths.jpg), the first 200 timetable metr
 
 The [day](log/rail-kit-k1/armour.jpg) and [night](log/rail-kit-k1/night.jpg) trains pass Armour at the same second of the minute, at 14:07:48 and 22:17:48. Pausing the timetable still let the film grain move. We pinned the animation timestamp too, refreshed shadows and repeated noisy views in a fixed build order. The [controls](log/rail-kit-k1/controls.json) compare all 576,000 pixels per frame. Even the winter close-up's extra shader program was already there before the kit.
 
+### 2026-12-24 · A road through the railway embankment
+
+The train crossed the first [median study](log/rail-kit-k2/approach-day.jpg) perfectly. A pickup driving underneath it would have hit a wall of ballast. The bridge detector looked for a span within 60 cm of a rail, and the new span ran down the middle, 2.4 m from either track. Giving the two tracks the same abutments opened the [road under the deck](log/rail-kit-k2/below-day.jpg). The test now looks through the mesh at car height and again a centimetre below the required clearance.
+
+The 12 m ramp also sits 80 cm above the surrounding ground. Measuring from the pavement raises the rails by exactly those 80 cm. Across the [600 m study](log/rail-kit-k2/plan-day.jpg), keeping just the outside face of each parapet saves 648 triangles on Low. Both tiers share one draw for parapets and supports. [At night](log/rail-kit-k2/approach-night.jpg), a single lamp and the train windows mark the crossing. The site and lighting are illustrative. Nothing has moved on the map.
+
 ## 2026-12-24 · Christmas ends with the year
 
 Christmas in the city had two end dates. House lights, yard trees, the Woodruff Park tree and 1180 Peachtree's sails ran to January 6, and the Botanical Garden's light curtains to January 10. Now everything shares one window: up on November 27, dark at midnight as January 1 begins. New Year's Eve is the last lit night, and 1180 goes back to its white sails without anyone touching it.
