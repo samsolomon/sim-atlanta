@@ -7,15 +7,23 @@ export default (env:any)=>{
   const base:any=cfg(env);
   const dir=process.env.I285_STRIP!;
   const release=JSON.parse(readFileSync(join(dir,'strip.json'),'utf8'));
+  const {coverage}=JSON.parse(readFileSync(join(process.env.I285_TILES!,'look.json'),'utf8'));
+  if(!coverage.separateBytes||!coverage.separateDraws)throw Error('Rebake placeholder costs');
   base.plugins.push({name:'strip-study',enforce:'pre',transform(code:string,id:string){
     function replace(a:string,b:string){
       if(code.split(a).length!==2)throw Error('Strip comparison anchor changed: '+a);
       code=code.replace(a,b);
     }
     if(id.endsWith('/tiles/session.ts')){
+      replace('bytes:manifest.coverage.bytes,triangles:manifest.coverage.triangles,draws:16',
+        'bytes:manifest.coverage.separateBytes,triangles:manifest.coverage.triangles,draws:manifest.coverage.separateDraws');
       return code+'\nimport {study} from "./strip.mjs"; study(ledger,'+JSON.stringify(release)+');';
     }
     if(id.endsWith('/city/city.ts')){
+      // Keep each original Uint16 index. A merged master plus a mutable
+      // draw copy would duplicate indices and can promote them to Uint32.
+      replace('file === eastPlaceholder ? p.addBatch(rows) : null',
+        'file === eastPlaceholder && !tilesEnabled ? p.addBatch(rows) : null');
       replace('const pointOnBoard = (x: number, z: number) => mosaic?.point(x, z)',
         'const pointOnBoard = (x: number, z: number) => (window as any).strip?.testPoint(x,z) ?? mosaic?.point(x, z)');
       replace('const dy = grid ? targetY(point.x, point.z) - t.y : 0;',

@@ -86,7 +86,7 @@ def topology(out, width):
     cols = width//5 + 1
     # Retain every full-resolution edge vertex when simplifying interiors.
     ids = np.array([i for i in range(161*cols) if i % cols in (0, cols-1)
-                    or i//cols in (0, 160) or (i % cols % 8 == 0 and i//cols % 8 == 0)], '<u2')
+                    or i//cols in (0, 160) or (i % cols % 10 == 0 and i//cols % 10 == 0)], '<u2')
     ix = Delaunay(np.column_stack([ids % cols, ids//cols])).simplices[:, ::-1].astype('<u2')
     if len(set(ix.ravel())) != len(ids):
         raise ValueError('Incomplete rim')
