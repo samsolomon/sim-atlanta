@@ -7419,6 +7419,30 @@ keeps 1,545 tree crowns whole across their edges.
 
 [The Greenway across two decoded leaves](log/i285-tile-pr1/greenway.png)
 
+## 2026-12-23 · Two ways to send a roof
+
+At Cherokee Avenue the house roofs, walls and crowns in the two eastern rows
+took 683,122 bytes as ready triangles. Sending outlines and tree dimensions
+instead took 96,408 bytes. The Worker drew the same geometry. In daylight on
+High, 0.0242% of the central crop changed between the two encodings.
+
+Moving the camera 195 metres east and coming back made a much bigger difference.
+City kept the close row mounted on the return. With the new roofs and sharper
+paint, 22.54% of the picture still changed, down from 33.32%. The compact version
+also cost one more draw at the first stop. The [three-way comparison](log/i285-tile-pr2/01-cherokee.jpg)
+and [return](log/i285-tile-pr2/03-back.jpg) are for visual review. The public map
+still uses its original renderer.
+
+### 2026-12-23 · A night shift for the east trees
+
+The pale stretches in the [full-board comparison](log/i285-tile-pr2/12-board.jpg)
+followed the route we took to get there. Past 5 km City keeps the east rows it
+has seen. Five of eleven had colour after this walk, even in the control.
+At [Cherokee after dark](log/i285-tile-pr2/14-night.jpg), the undersides of the
+crowns caught light from above. Turning those faces down and shading the existing
+vertices kept all 241,352 pack triangles and the same draws. The sharper ground
+maps still cost 23.7 MiB on each tier.
+
 ## 2026-12-23 · The jobs hiding in a slow frame
 
 On the Studio, a search for bridge columns filled 237 milliseconds of one startup task. Giving the browser a break every few columns improved that profile. On the Galaxy A16 the result disappeared into the variation between loads. We kept that experiment off the release branch.
@@ -7430,3 +7454,12 @@ The next experiment gave each new material its own turn on Low and let the board
 Cherokee brought the bridge search back into the picture. One new phone trace caught a 333 ms task with 332 ms in a single idle callback. Of its 985 samples, 845 were in bridge placement. We added the search pauses to the other changes. A separate 411 ms gap crossed two tasks and spent about 250 ms in garbage collection. The two pauses looked similar on the phone, but only one had a loop we could break up.
 
 The unexplained 5,610 triangles in the Midtown Christmas check came back. This time we had a draw breakdown. One deck had 8,142 triangles at a distance and 13,752 up close. While Midtown loaded, the camera was clamped 1,827 m from that deck. It jumped to 671 m when the requested row arrived. Between 630 and 770 m the renderer remembers the previous level of detail to prevent flicker. A single frame before the jump was enough to give it a different memory. Delaying just that deck’s first distance check on the stock build reproduced the entire difference. We now check the distance before moving the camera even when the row finishes between frames.
+
+### 2026-12-23 · How dark is a tree at 10:20 pm?
+
+Six crowns at Cherokee averaged just 0.05 out of 255 after the first night
+adjustment. City was already darkening the scene. We measured the same six
+spots again after crossing the join and coming back, when City kept the near
+trees. [The adjusted far trees](log/i285-tile-pr2/14-night.jpg) now average
+7.36 beside 7.64 on High and 7.37 beside 7.22 on Low. The 26 daylight rows
+kept every pixel.
