@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NORTH_LINE, northLineDepths, northLineGuideway, northLinePiers, northLineProfile, northLineStructure } from '../../src/city/midtown-marta-guideway';
 import { Builder, compactAttributes } from '../../src/vignette/geom';
-import { colourDrop } from '../../src/terrain/far-form';
+import { colourDrop, updateFarForms } from '../../src/terrain/far-form';
 import { cq400Geometry, cq400Material, LINE_COLORS } from '../../src/vignette/cq400';
 import { vehicleGeometry, vehicleMaterial } from '../../src/vignette/vehicles';
+import { lowGuideway, registerLowTrack } from './low-guideway';
 import { medianFixture } from './median.fixture';
 import { medianBarriers, medianProfile } from './median';
 import type { Median } from './median';
@@ -68,15 +69,17 @@ const median: Fixture = (params, low, night) => {
   const input = medianFixture(kind === 'straight' || kind === 'curved' ? kind : 'skew');
   const before = params.has('before');
   const { profile, piers } = before ? existingGuideway(input) : medianProfile(input);
+  const light = low && !before && params.get('form') !== 'legacy';
+  const far = light && params.get('form') === 'far';
   const whole = params.has('whole');
   const half = whole ? Infinity : 42;
   const { mesh, lamps } = northLineStructure(profile, piers, input.ground);
   const meshes: THREE.Mesh[] = [
-    section(northLineGuideway(input.tracks, profile, input.ground), half, low),
+    section(light ? lowGuideway(input, profile) : northLineGuideway(input.tracks, profile, input.ground), half, low),
     section(mesh, half, low, !before),
     lamps,
   ];
-  if (!before) {
+  if (!before && !light) {
     const concrete = new Builder();
     medianBarriers(concrete, profile, low ? 'low' : 'high');
     const barrier = section(new THREE.Mesh(compactAttributes(concrete.geometry({ byteNormals: true })), mesh.material), half, low);
@@ -122,7 +125,18 @@ const median: Fixture = (params, low, night) => {
     meshes.push(vehicle);
   }
   for (const part of meshes) part.receiveShadow = part.castShadow = true;
-  return { title: before ? 'North Line study' : 'Median study', meshes, setNight(on) { lamps.material.emissiveIntensity = on ? 1 : 0; } };
+  if (light) registerLowTrack(meshes[0], lamps, far);
+  // The default Low study follows the orbit. An explicit form pins a
+  // comparison even on the other side of the distance boundary.
+  return {
+    title: before ? 'North Line study' : 'Median study',
+    meshes,
+    update: light && !params.has('form') ? eye => updateFarForms(eye, 'low', night.value) : undefined,
+    setNight(on) {
+      lamps.material.emissiveIntensity = on ? 1 : 0;
+      lamps.visible = !far || on;
+    },
+  };
 };
 
 export default median;

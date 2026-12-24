@@ -7542,3 +7542,9 @@ The 12 m ramp also sits 80 cm above the surrounding ground. Measuring from the p
 ## 2026-12-24 · Christmas ends with the year
 
 Christmas in the city had two end dates. House lights, yard trees, the Woodruff Park tree and 1180 Peachtree's sails ran to January 6, and the Botanical Garden's light curtains to January 10. Now everything shares one window: up on November 27, dark at midnight as January 1 begins. New Year's Eve is the last lit night, and 1180 goes back to its white sails without anyone touching it.
+
+### 2026-12-24 · From 33 triangles per metre to three
+
+On the [600 m crossing](log/rail-kit-k2b/150-day.jpg), the Low track had 19,808 triangles. The sleepers were still separate faces even where a whole metre spans only a few pixels. Blending them into the ballast colour let the rails and deck run in longer strips. The new mesh stops each strip at a grade change, a girder break or a tight bend. Even with the ends of the girders closed, the crossing now takes 1,744 triangles.
+
+[At 900 m](log/rail-kit-k2b/900-night.jpg) the same buffers draw 808 triangles including the parapets and a lit lamp. Drawing less saves no storage by itself. When the old north edge loads, just 179,368 bytes remain above the two-megabyte reserve. The [strip estimate](../web/scripts/rail-kit/low-budget.md) only works if the new and old areas hand over their detailed track in stages.

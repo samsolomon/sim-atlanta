@@ -1,9 +1,10 @@
-import type { Mesh } from 'three';
+import type { Mesh, Vector3 } from 'three';
 
 export interface Study {
   title: string;
   meshes: Mesh[];
   setNight?(on: boolean): void;
+  update?(eye: Vector3): void;
 }
 
 export type Fixture = (params: URLSearchParams, low: boolean, night: { value: number }) => Study;
