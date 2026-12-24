@@ -1,3 +1,4 @@
+import { Raycaster, Vector3 } from 'three';
 import { drawRowRailGround, type RowTrackIndex } from '../../src/square-board/row-rail';
 import { TRACK_BALLAST_LIFT, TRACK_RAIL_LIFT, drawRaisedTrackBed } from '../../src/terrain/track-bed';
 import { expect, it } from 'vitest';
@@ -153,5 +154,29 @@ it.each([true, false])('matches steel at both row joins, high=%s', high => {
         expect([...offsets].sort((a,b) => a-b)).toEqual([-7925, -6425, 6425, 7925]);
       }
     }
+  }
+});
+
+it('carries the curved ballast to the slab on both sides of each abutment', () => {
+  const input = medianFixture('curved');
+  const { profile } = medianProfile(input);
+  const guideway = northLineGuideway(input.tracks, profile, input.ground);
+  try {
+    const c = profile.centre;
+    const edges = [c.findIndex(p => p.bridge) - 1, c.map(p => p.bridge).lastIndexOf(true) + 1];
+    for (const i of edges) {
+      const p = c[i];
+      for (const across of [-3.5, -2.4, -1, 1, 2.4, 3.5]) {
+        for (const along of [-0.15, -0.03, 0.03, 0.15]) {
+          const top = new Vector3(p.x + p.nx * across + p.nz * along, profile.height[i] + 1,
+            p.z + p.nz * across - p.nx * along);
+          const ray = new Raycaster(top, new Vector3(0, -1, 0), 0, 1.2);
+          expect(ray.intersectObject(guideway).length, [i, across, along].join('/')).toBeGreaterThan(0);
+        }
+      }
+    }
+  } finally {
+    guideway.geometry.dispose();
+    guideway.material.dispose();
   }
 });

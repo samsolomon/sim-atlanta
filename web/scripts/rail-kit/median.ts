@@ -97,10 +97,15 @@ export function medianProfile({ tracks, bridge, roads, ground }: Median) {
   // Our span is the shared median axis, 2.4 m away from either track.
   // Use the same abutment stations as the deck instead of testing whether
   // a rail is within 0.6 m of the axis and filling the opening with ballast.
-  const bridgeAt: NorthLineProfile['bridgeAt'] = (line, u) => {
-    const s = station(line, u);
-    return s > centre[first - 1].s && s < centre[last + 1].s;
-  };
+  // The guideway emits one-metre samples and skips a ballast quad when
+  // either end is on the bridge. On curves the second track meets each
+  // abutment between samples. Round towards the deck to keep that quad.
+  const start = centre[first - 1], end = centre[last + 1];
+  const farStart = Math.ceil(nearestOnLine(tracks[1], start.x, start.z).s - 1e-8);
+  const farEnd = Math.floor(nearestOnLine(tracks[1], end.x, end.z).s + 1e-8);
+  const bridgeAt: NorthLineProfile['bridgeAt'] = (line, u) => line === tracks[0]
+    ? u > start.s && u < end.s
+    : u > farStart && u < farEnd;
   return { profile: { ...profile, at, bridgeAt }, piers };
 }
 
