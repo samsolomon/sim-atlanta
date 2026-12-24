@@ -1,10 +1,10 @@
-# Rail kit · K3 · 24 December
+# Rail kit · K5 · 24 December
 
-Astra owns `samsolomon/rail-kit-k3`, stacked on [#1241](https://github.com/samsolomon/sim-atlanta/pull/1241) at 9638859b5. Code reviewed at 5868ec019. Studio lead owns integration. Refs #1157, #1228.
+Astra owns `samsolomon/rail-kit-k5`, stacked on [#1242](https://github.com/samsolomon/sim-atlanta/pull/1242) at f923f18d8. Studio lead owns integration. Code checked at b86ffdea2. Refs #1157, #1228.
 
-* [Approach](../log/rail-kit-k3/approach-day.jpg), [plan](../log/rail-kit-k3/plan-day.jpg), [crossing](../log/rail-kit-k3/frog-day.jpg), [night](../log/rail-kit-k3/frog-night.jpg), [camera poses](../log/rail-kit-k3/cameras.json). Original PNGs and controls.json are in the Studio rail-kit-k3 reports directory.
-* From web run `pnpm exec vite --config scripts/rail-kit/config.ts --host 127.0.0.1 --port 5532 --strictPort`. Open `/?view=models&dev&clean&kit=junction&whole&q=low`. Add `&before` for the through lines alone, `&night=1` for night or switch to `q=high`.
-* Kit TypeScript and 70 tests in each runner. The paired panels cost 972 High or 136 Low triangles in one colour draw. [Matched City controls](../log/rail-kit-k3/controls.json) and [manifests](../log/rail-kit-k3/manifests.json) use the same staged inputs. No production import, data rebuild or deploy needed.
-* [References](../../web/scripts/rail-kit/references.md). The study simplifies the mapped legs to tangents. Only the two 400 Line ways have bridge tags here. Leave North Line height and station boarding faces unassigned.
+* [Covered](../log/rail-kit-k5/covered-day.jpg), [boarding](../log/rail-kit-k5/doors-day.jpg), [cut](../log/rail-kit-k5/cut-day.jpg), [grade](../log/rail-kit-k5/grade-day.jpg), [night](../log/rail-kit-k5/covered-night.jpg) and [camera poses](../log/rail-kit-k5/cameras.json). Studio rail-kit-k5 reports retain originals and controls.
+* From web run `pnpm exec vite --config scripts/rail-kit/config.ts --host 127.0.0.1 --port 5532 --strictPort`. Visit `/?view=models&dev&clean&kit=station&case=covered&whole&q=low`. Other cases use `case=cut&side&curve` and `case=grade`. Add `&reverse`, `&night=1` or `&before` as needed.
+* Kit TypeScript and 88 tests passed, 101 including Georgia State checks. [City comparisons](../log/rail-kit-k5/controls.json) and [build manifests](../log/rail-kit-k5/manifests.json) use matched inputs. No production import, data rebuild or deployment needed.
+* [References](../../web/scripts/rail-kit/references.md). Generic 210 m sections, 580–1,182 Low triangles including track. The [R16 admission condition](../../web/scripts/rail-kit/low-budget.md) remains open.
 
-Next is K5, the at-grade, open-cut and covered station kit. Keep the [R16 admission condition](../../web/scripts/rail-kit/low-budget.md) for B1.
+Send two daylight angles per site before K6/K7 details. Keep station assignments open until the evidence is resolved.

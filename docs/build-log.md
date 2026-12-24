@@ -7552,3 +7552,7 @@ On the [600 m crossing](log/rail-kit-k2b/150-day.jpg), the Low track had 19,808 
 ### 2026-12-24 · Two switches at Canterbury
 
 The Red and Gold lines share track beyond Lindbergh. The [fork in plan](log/rail-kit-k3/plan-day.jpg) shows two switch points staggered by about 22.5 m. Where a wheel can take either route, drawing two complete tracks would put one sleeper on top of another. Cutting the strips wherever their edges change order gives the [crossing](log/rail-kit-k3/frog-day.jpg) a single running surface. In the Models lab, both switches together cost 972 triangles on High. Low keeps all 120 triangles of steel and uses another 16 for ballast. The two mapped 400 Line branches have bridge tags. The height of the North Line here is still open.
+
+### 2026-12-24 · A station in section
+
+A platform can look right from above while a train door opens over a gap. The new [boarding view](log/rail-kit-k5/doors-day.jpg) starts with the CQ400 floor, 1.12 m above the rail, and the 13 cm side gap used at Georgia State. The tests check all 24 doors on an eight-car train in both directions. At the [covered station](log/rail-kit-k5/covered-day.jpg), a flight of 27 steps climbs from the island through an opening in the deck to the small entrance above. The whole Low section, tracks included, takes 1,182 triangles in one draw. The [open cut](log/rail-kit-k5/cut-day.jpg) costs nearly as much because it has two canopies.
