@@ -1,0 +1,119 @@
+import {
+  MAX_GRADE, SOFFIT_CLEARANCE, NORTH_LINE, northLineDepths, northLinePiers, northLineProfile,
+  type NorthLineProfile,
+} from '../../src/city/midtown-marta-guideway';
+import { distToLine, nearestOnLine } from '../../src/city/line-distance';
+import { Line, type Builder } from '../../src/vignette/geom';
+
+export interface RoadEnvelope {
+  axis: Line;
+  halfWidth: number;
+  /** Highest pavement within this envelope, in the same datum as ground. */
+  top: number;
+}
+
+export interface Median {
+  tracks: [Line, Line];
+  bridge: Line;
+  roads: RoadEnvelope[];
+  ground: (x: number, z: number) => number;
+}
+
+const slabToTread = 0.15;
+const bearingLimit = 72; // study limit, before the existing span/28 depth cap
+
+/** Synthetic median study with one continuous bridge and two fixed ground ends. */
+export function medianProfile({ tracks, bridge, roads, ground }: Median) {
+  for (const road of roads) {
+    if (!Number.isFinite(road.halfWidth) || road.halfWidth <= 0 || !Number.isFinite(road.top))
+      throw Error('Invalid road envelope');
+  }
+  for (const line of [...tracks, bridge, ...roads.map(r => r.axis)]) {
+    if (!Number.isFinite(line.length) || line.length <= 0 || line.cum.some((s, i) => i > 0 && s <= line.cum[i - 1]))
+      throw Error('Invalid or degenerate alignment');
+  }
+  if (tracks[0].length < 8) throw Error('Too short for bank samples');
+  const profile = northLineProfile(tracks, [{ kind: 'bridge', cls: 'rail', name: NORTH_LINE, pts: bridge.pts }], ground);
+  const { centre, height, target } = profile;
+  // Bound each two-metre deck segment at both ends. Expand by one full
+  // station step so a narrow skew ramp cannot disappear between samples.
+  for (const c of centre) {
+    for (const road of roads) {
+      if (distToLine(road.axis, c.x, c.z) > road.halfWidth + c.half + 0.5 + 2) continue;
+      if (!c.bridge) throw Error('Road intersects bank');
+      c.clear = Math.max(c.clear ?? -Infinity, road.top);
+    }
+  }
+  const piers = northLinePiers(profile, [], (x, z) =>
+    roads.some(r => distToLine(r.axis, x, z) < r.halfWidth + 1.7));
+  const first = centre.findIndex(c => c.bridge);
+  const last = centre.map(c => c.bridge).lastIndexOf(true);
+  if (first <= 0 || last >= centre.length - 1 || centre.slice(first, last + 1).some(c => !c.bridge))
+    throw Error('Expected one bridge between banks');
+  const supports = [first - 1, ...piers, last + 1];
+  for (let i = 1; i < supports.length; i++) {
+    if (centre[supports[i]].s - centre[supports[i - 1]].s > bearingLimit) throw Error('No clear pier site');
+  }
+  profile.depth = northLineDepths(profile, piers);
+  // The inherited portal hood suppresses ground for its first six metres.
+  // This study starts in the open, with no tunnel at either bank.
+  centre.forEach((c, i) => {
+    if (!Number.isFinite(target[i])) {
+      target[i] = ground(c.x, c.z) + 0.13;
+      height[i] = Math.max(height[i], target[i]);
+    }
+  });
+  const ends = [height[0], height[height.length - 1]];
+  centre.forEach((c, i) => {
+    if (c.clear === null) return;
+    target[i] = Math.max(target[i], c.clear + SOFFIT_CLEARANCE + slabToTread + profile.depth[i]);
+    height[i] = Math.max(height[i], target[i]);
+  });
+  // Propagate each clearance constraint towards both banks. Leave the
+  // North Line profile's ten percent grade margin for the shorter inner rail.
+  function raise(i: number, j: number) {
+    height[i] = Math.max(height[i], height[j] - 0.9 * MAX_GRADE * Math.abs(centre[i].s - centre[j].s));
+  }
+  for (let i = 1; i < height.length; i++) raise(i, i - 1);
+  for (let i = height.length - 2; i >= 0; i--) raise(i, i + 1);
+  if (height[0] > ends[0] + 1e-8 || height[height.length - 1] > ends[1] + 1e-8)
+    throw Error('Infeasible grade at fixed end');
+  // northLineProfile caches the initial heights per track. Read the solved
+  // envelope directly so deck vertices and vehicle samples stay together.
+  const at: NorthLineProfile['at'] = (line, u) => {
+    const p = line.at(u);
+    const s = line === tracks[0] ? u : nearestOnLine(tracks[0], p.x, p.z).s;
+    const f = Math.min(height.length - 1, Math.max(0, s / 2));
+    const i = Math.min(height.length - 2, Math.floor(f));
+    return height[i] + (height[i + 1] - height[i]) * (f - i);
+  };
+  return { profile: { ...profile, at }, piers };
+}
+
+/** Deck-edge parapets. Low keeps only the two-sided outer silhouette.
+ * Emit into the caller's concrete batch, without a separate material. */
+export function medianBarriers(body: Builder,
+  profile: NorthLineProfile, tier: 'high' | 'low') {
+  const colour = '#b3afa1';
+  const { centre, height } = profile;
+  for (const side of [-1, 1]) {
+    const section = (i: number) => {
+      const c = centre[i];
+      const point = (inset: number, rise: number) => {
+        const o = side * (c.half + 0.5 - inset);
+        return [c.x + c.nx * o, height[i] - slabToTread + rise, c.z + c.nz * o];
+      };
+      return [point(0, 0), point(0, 1.05), point(0.18, 1.05), point(0.32, 0)];
+    };
+    for (let i = 1; i < centre.length; i++) {
+      if (!centre[i - 1].bridge && !centre[i].bridge) continue;
+      const a = section(i - 1), b = section(i);
+      body.quad(a[0], b[0], b[1], a[1], colour);
+      if (tier === 'low') continue;
+      body.quad(a[1], b[1], b[2], a[2], colour);
+      body.quad(a[2], b[2], b[3], a[3], colour);
+      if (!centre[i - 1].bridge) body.quad(a[0], a[1], a[2], a[3], colour);
+      if (!centre[i].bridge) body.quad(b[0], b[1], b[2], b[3], colour);
+    }
+  }
+}
