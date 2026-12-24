@@ -89,3 +89,20 @@ disabled. On an authorised Safari setup, load the same local candidate at
 Low, x 2650, bearing −90, tilt 53 and distance 540. Pan z −6100 → 690 →
 −6100. Check repaint and the S1 return fingerprint, then close only that test
 tab. No A16 or continuous on-device follow claim.
+
+## Night comparison after syncing main
+
+The [night walk](../log/i285-tile-pr4/night.md) on `61fa9d05a` uses the same
+Cherokee cameras as the daylight walk, followed by two seam jumps. All 25
+targeted tests passed. The candidate held both nearest rows. At 22:20 the
+High control kept S11 at both seams and the candidate drew 16 additional
+calls for each nearer pair. These crops and the cold Cherokee opening on
+both tiers exceed the 4% review trigger. See [Cherokee](../log/i285-tile-pr4/05-night-cherokee.jpg)
+and [both joins](../log/i285-tile-pr4/06-night-seams.jpg).
+
+The refreshed flag-off Vite build matches main `8fdabed21` byte for byte.
+Both shader sweeps had zero late compiles, with maxima of 97 and 82.
+Midtown Christmas held 1,526,313 triangles. The paired High walk peaked at
+444 / 448 MiB by median, with 423 MiB on both sides after GC. One head run
+ended on R16 with 98 programs and 102 draws. An extra paired run ended on
+S1/S3 on both sides with 97 programs and 85 draws. See the [PR 2 checks](https://github.com/samsolomon/sim-atlanta/pull/1221).
