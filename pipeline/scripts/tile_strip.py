@@ -58,15 +58,17 @@ def pin(index, grid, normals, pixels):
         pixels[row, start:start+r-x+1] = np.frombuffer(data, 'u1', 3*(r-x+1), 8*count).reshape(-1, 3)
 
 
-def textures(pic, out, name):
+def textures(pic, out, name, interior=None):
     # Preserve the original 1 m paint at the rim. Sampling it on the
     # 5 m height lattice erases stripes in a line across every road.
     w,h = pic.size
     rgb = np.asarray(pic)
     (out / (name+'.rgb')).write_bytes(rgb[::5,::5].tobytes())
-    soft = pic.resize((512,512), Image.Resampling.BILINEAR)
+    # Keep the archived outer sample out of the interior filter footprint.
+    source = interior if interior is not None else pic
+    soft = source.resize((512,512), Image.Resampling.BILINEAR)
     for size in (512,800,1152):
-        tex = np.array(pic.resize((size,size),Image.Resampling.BILINEAR))
+        tex = np.array(source.resize((size,size),Image.Resampling.BILINEAR))
         # Use the same filter at all four sides. Transition to the sharp
         # interior over 32 m, even when four leaves share only two slots.
         if size != 512:
@@ -155,6 +157,7 @@ def _bake(archive, index, out):
     (out/'reserves.json').write_bytes(canonical(reservations))
     image = Image.fromarray(pixels)
     image.paste(ink, mask=ink.getchannel('A'))
+    unpinned = image
     pixels = np.array(image)
     pin(index, grid, normals, pixels)
     image = Image.fromarray(pixels)
@@ -173,7 +176,7 @@ def _bake(archive, index, out):
         region = np.s_[j//5:j//5+161, i//5:i//5+width//5+1]
         (out / (name+'.raw')).write_bytes(grid[region].tobytes()+normals[region].tobytes())
         pic = image.crop((i,j,i+width+1,j+801))
-        textures(pic, out, name)
+        textures(pic, out, name, unpinned.crop((i,j,i+width+1,j+801)) if z+800==z1 else None)
         cells[key] = dict(name=name, coverage=box, bounds=list(box), buildings=[], roofs=[], trees=[],
                           low=0, y=height(x+width/2,z+400))
 

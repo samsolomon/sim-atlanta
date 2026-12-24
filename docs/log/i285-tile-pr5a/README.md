@@ -275,7 +275,7 @@ selection window. A camera change supersedes the old request.
 ### Street and parking revision
 
 Re-bake the private strip and rebuild the preview with the commands above.
-The revised index is `86c689129b0c2afe079099eec2eea02d7a460527238a28c0d626052b06c3b068`.
+The revised index is `34867a89a8a2eec47780181eeccec9b13322eda548cabb70fce922e858032a93`.
 The visitor path never imports the study. The current ground palette uses
 City's street widths, five metres of total casing and asphalt colours.
 Four samples per metre on each axis give diagonal edges partial coverage
@@ -294,3 +294,10 @@ On screen the last archived texel caused a pale hairline above City asphalt.
 Only at the existing board edge the near upload extends the adjacent texel
 by one sample. The packets keep their original inclusive edge, heights and
 normals. No new draws, programs, textures or atlas slots are required.
+
+The interior filters use the unpinned world, keeping the old sample out
+of all three display sizes. In the matched street views the transverse
+pale line is gone. The sharpness still changes between City's local map
+and a reduced strip slot, especially on High. The road masks are drawn
+from the same world but mapped approaches may still end at a footprint.
+The 28 original camera captures and controls stay on the Studio.

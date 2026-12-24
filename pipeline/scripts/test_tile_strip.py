@@ -127,3 +127,14 @@ class StreetTest(unittest.TestCase):
         def draw(roads):
             return streets(Image.new('RGB',(41,41)),roads,sh.Polygon(),0,0)[1]
         self.assertEqual(draw([cross,*parts]).tobytes(),draw([*parts,cross]).tobytes())
+
+    def test_archive_sample_cannot_bleed_into_display_filter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clean = Image.new('RGB',(801,801),'#5d5f66')
+            archive = clean.copy()
+            archive.paste('#76787c',(0,800,801,801))
+            textures(archive,Path(tmp),'edge',clean)
+            for size in (512,800,1152):
+                with Image.open(Path(tmp)/f'edge-{size}.png') as pic:
+                    self.assertEqual(pic.getpixel((size//2,size-1)),(118,120,124))
+                    self.assertEqual(pic.getpixel((size//2,size-2)),(93,95,102))
