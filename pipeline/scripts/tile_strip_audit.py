@@ -140,8 +140,8 @@ def audit(root, original):
             np.testing.assert_array_equal(pos[-1,:,1],h[0].astype('i4')*4-12952)
             np.testing.assert_array_equal(normal[-1],np.floor(n[0].astype(float)*127/32767+.5))
             for size,paint in tex.items():
-                samples = rgb[0,::5]
-                expected = np.column_stack([np.interp(np.linspace(0,width,size),np.arange(0,width+1,5),ch)
+                samples = rgb[0]
+                expected = np.column_stack([np.interp(np.linspace(0,width,size),np.arange(width+1),ch)
                                             for ch in samples.T]).round().astype('u1')
                 np.testing.assert_array_equal(paint[-1],expected)
             joins += 1

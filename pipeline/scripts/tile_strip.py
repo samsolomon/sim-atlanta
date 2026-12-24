@@ -58,8 +58,8 @@ def pin(index, grid, normals, pixels):
 
 
 def textures(pic, out, name):
-    # Both banks of a join use the same inclusive 5 m samples. Feather the
-    # last few metres into this chart so a coarse neighbour shares the line.
+    # Preserve the original 1 m paint at the rim. Sampling it on the
+    # 5 m height lattice erases stripes in a line across every road.
     w,h = pic.size
     rgb = np.asarray(pic)
     (out / (name+'.rgb')).write_bytes(rgb[::5,::5].tobytes())
@@ -75,9 +75,9 @@ def textures(pic, out, name):
             tex = np.rint(a*tex+(1-a)*low).astype('u1')
         for axis in (0,1):
             src, dst = rgb.swapaxes(0,axis), tex.swapaxes(0,axis)
-            span = np.arange(0,src.shape[1],5)
+            span = np.arange(src.shape[1])
             for edge in (0,-1):
-                values = src[edge, ::5]
+                values = src[edge]
                 dst[edge] = np.column_stack([np.interp(np.linspace(0,span[-1],size),span,c)
                                              for c in values.T]).round().astype('u1')
         Image.fromarray(tex).save(out / f'{name}-{size}.png')

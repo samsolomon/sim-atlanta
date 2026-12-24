@@ -5,10 +5,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from PIL import Image
 import shapely as sh
 
 from tile_world import BOARD, coverage
-from tile_strip import STRIP
+from tile_strip import STRIP, textures
 from tile_strip_audit import audit, checked
 
 
@@ -24,6 +25,19 @@ class StripTest(unittest.TestCase):
         self.assertEqual(sum((a-x)*(b-z) for x,z,a,b in strip.values()),21_600_000)
         self.assertEqual(strip['0/42/26'],(3000,-11300,3500,-10500))
         self.assertEqual(strip['0/37/31'],(-1000,-7300,-200,-6500))
+
+    def test_one_metre_stripe_between_height_samples(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pic = Image.new('RGB',(801,801),'#76787c')
+            # A one-metre lane mark at x=402 never lands on a 5 m vertex.
+            for y in range(801):
+                pic.putpixel((402,y),(216,189,121))
+            textures(pic,Path(tmp),'test')
+            for size in (512,800,1152):
+                with Image.open(Path(tmp)/f'test-{size}.png') as chart:
+                    col = round(402*(size-1)/800)
+                    for row in (0,size-1):
+                        self.assertGreater(chart.getpixel((col,row))[0],130)
 
     def test_only_listed_verified_bytes(self):
         from tile_release import digest
