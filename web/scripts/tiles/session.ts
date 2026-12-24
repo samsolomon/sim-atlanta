@@ -139,7 +139,7 @@ export function rankRows(rows:string[],visible:string[],built:string[]){
 }
 
 export function refine(id:string,view:{visible:string[];built:string[];orbitM:number},maxOrbitM:number){
-  return enabled&&ledger.canRefine(view.orbitM,maxOrbitM)&&!!manifest.rows[id]&&retries.wanted(id,ledger.generation,
+  return enabled&&ledger.canRefine(view.orbitM,maxOrbitM,id)&&!!manifest.rows[id]&&retries.wanted(id,ledger.generation,
     view.visible.includes(id)&&!view.built.includes(id),hasDetail(id));
 }
 

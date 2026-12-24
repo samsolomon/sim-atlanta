@@ -74,6 +74,8 @@ export function study(ledger,release){
   let scene,tier,land,masses,index,active=false,loading=false,version=0,target,atlas;
   const peak=[],live=new Map(),shared=new Map(),parents=new Map(),failures=[];
   const reserve=ledger.reserve.bind(ledger);
+  const retryable=ledger.retryable.bind(ledger);
+  ledger.retryable=id=>!waitsForOverlap(ledger,id)&&retryable(id);
   ledger.reserve=spec=>{
     // The near scheduler retries after the outgoing selection drains.
     if(waitsForOverlap(ledger,spec.id))return null;
@@ -108,8 +110,16 @@ export function study(ledger,release){
       if(index.schema!==1||index.rows.length!==36||new Set(index.rows.map(r=>r.key)).size!==36)throw Error('Invalid strip');
       const total=index.rows.reduce((n,r)=>n+2*r.fallback.bytes,0);
       const tris=index.rows.reduce((n,r)=>n+r.fallback.layout.idx[2]/3,0);
-      ticket=ledger.reserve({id:'strip-base',pinned:true,cost:cost(total,tris,index.rows.length)});
-      if(!ticket){loading=false;setTimeout(start,250);return;}
+      const spec={id:'strip-base',pinned:true,cost:cost(total,tris,index.rows.length)};
+      ticket=ledger.reserve(spec);
+      if(!ticket){
+        // Keep the verified index. Wait for space without downloading it again.
+        const deadline=performance.now()+8000;
+        while(!ledger.retryable(spec.id)&&performance.now()<deadline)
+          await new Promise(resolve=>setTimeout(resolve,32));
+        if(ledger.retryable(spec.id))ticket=ledger.reserve(spec);
+        if(!ticket)throw Error('Strip parent admission timed out');
+      }
       for(let offset=0;offset<index.rows.length;offset+=6)await Promise.all(index.rows.slice(offset,offset+6).map(async r=>{
         const [x,z]=r.coverage;
         const parent=place(await geometry(r.fallback),masses,x,z);
@@ -144,14 +154,14 @@ export function study(ledger,release){
     const size=sharp?spec.width:far?192:512;
     if(sharp&&!atlas){
       const pool=ledger.reserve({id:'strip-atlas',pinned:true,cost:cost(focusCost(tier,0).pool)});
-      if(!pool)return false;
+      if(!pool)return 'strip-atlas';
       try{atlas=canvas(2*size,size);ledger.retain(pool);}
       catch(e){ledger.cancel(pool);throw e;}
     }
     if(!shared.has(key)){
       const ix=index.shared[key];
       const reservation=ledger.reserve({id:'strip-index/'+key,pinned:true,cost:cost(ix.bytes*2)});
-      if(!reservation)return false;
+      if(!reservation)return 'strip-index/'+key;
       try{
         shared.set(key,await geometry(ix));
         ledger.retain(reservation);
@@ -161,7 +171,7 @@ export function study(ledger,release){
     const resident=cost(bytes,spec.triangles,2);
     const token=ledger.reserve({id:'strip/'+row.key,pinned:true,resident,
       cost:cost(bytes+4*size*size+row.paint[size].bytes,spec.triangles,2)});
-    if(!token)return false;
+    if(!token)return 'strip/'+row.key;
     let g,m,map,material,bitmap,group,published=false;
     function dispose(){
       group?.removeFromParent();
@@ -224,14 +234,20 @@ export function study(ledger,release){
           await new Promise(resolve=>setTimeout(resolve,32));
         }
         if(stamp!==version)return;
-        if(!await load(r,slot,stamp,far)){
-          if(stamp!==version)return;
+        let result=await load(r,slot,stamp,far);
+        if(stamp!==version)return;
+        if(typeof result==='string'){
           api.refusals=(api.refusals??0)+1;
+          // Do not tear down published siblings to retry this request.
+          while(stamp===version&&!ledger.retryable(result)&&performance.now()-api.stopped<3000)
+            await new Promise(resolve=>setTimeout(resolve,32));
+          if(stamp!==version)return;
+          if(ledger.retryable(result)&&performance.now()-api.stopped<3000)
+            result=await load(r,slot,stamp,far);
+        }
+        if(result!==true){
+          if(stamp!==version)return;
           if(!slot)clear();
-          if((ledger.held.has('near/r16')||ledger.pending.size)&&performance.now()-api.stopped<3000){
-            setTimeout(()=>{if(stamp===version)update();},180);
-            return;
-          }
           break;
         }
       }

@@ -240,3 +240,33 @@ Under the Studio performance lock, check the listener and run `node web/scripts/
 ## Scope
 
 Only the separately built test camera may request a target north of −6500. The current arm uses City and a coloured relief and skyline for the new area. Equal and candidate retain their earlier hot versus Worker paths on the existing board. Both read the new typed ranges directly. The comparison does not turn on ordinary navigation, add vehicle routes or create station and landmark models. The new street map is illustrative. It cannot establish transport continuity or complete bridge geometry.
+
+### Cold Cherokee is a separate gate
+
+The route above starts at S1. The production traffic view at Cherokee
+checks the unflagged renderer. Neither exercises a cold start with the
+comparison build waiting for S11 detail. In the first phone kit, two
+temporary 470,000-triangle near estimates plus 553,341 reserved triangles
+left 6,659 free. S11 needs 9,943. Both attempts ran before either estimate
+drained, so City kept its coloured parent and the phone runner waited for
+a packet that had never been requested. In Studio emulation the four
+candidate and two equal loads all timed out at 120 seconds. The six
+current controls settled in 12.07–19.80 seconds.
+
+Serve the flagged build on localhost port 5525 under the performance lock.
+Run `node web/scripts/tiles/cherokee.mjs` on every staged candidate. Each
+of current, candidate and equal must settle within **30 seconds** at both
+1× and 4× CPU slowdown in a fresh Chrome process, Low 384 × 692 at DPR
+2.8125. This allows about 10 seconds above the slowest control for the
+cold-start check. Require nine identical 250 ms polls, at least 12 seconds
+elapsed and actual S11 detail publication on both experimental arms.
+The phone's paired ready and stall gates remain separate.
+
+Far rows get one retry per camera generation. The scheduler waits until
+near builds drain and the refused cost fits. A near row also saves its
+post-drain retry until space and the R16 overlap rule allow it, with a
+fresh opportunity on an actual near unload. Checking capacity spends no
+ticket and launches no network request. The strip base keeps its verified
+index and allows one retry within eight seconds. A sharp child keeps its
+coloured backing and gets one capacity retry inside the three-second
+selection window. A camera change supersedes the old request.

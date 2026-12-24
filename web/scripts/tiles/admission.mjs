@@ -21,21 +21,31 @@ export class Admission {
   held=new Map();
   pending=new Set();
   rejected=[];
+  blocked=new Map();
+  // Do not spend the one stationary retry on the same capacity shortfall.
+  // Costs are retained only for finite catalogue IDs, never mesh references.
+  retryable(id){
+    const needed=this.blocked.get(id);
+    if(!needed)return true;
+    const total=this.total();
+    return fields.every(k=>total[k]+needed[k]<=this.cap[k]);
+  }
   speculative=true;
   tick=0;
   constructor(tier,cap=limits[tier]){this.cap=cap;}
   total(extra=[]){
     return sum([...this.held.values(),...this.pending,...extra].map(v=>v.cost));
   }
-  canRefine(orbitM,maxOrbitM){
+  canRefine(orbitM,maxOrbitM,id){
     // Keep loading missing coloured parents. Spend their one detail retry
     // only after provisional near estimates shrink or are withdrawn.
-    if(!this.held.has('6/0/0')||!(orbitM<=maxOrbitM))return false;
+    if(!this.held.has('6/0/0')||!(orbitM<=maxOrbitM)||!this.retryable(id))return false;
     for(const ticket of this.pending)if(ticket.id.startsWith('near/'))return false;
     return true;
   }
   start(visible) {
     this.generation++;
+    this.blocked.clear();
     // Recover speculation only after pressure has actually subsided.
     if(!this.speculative&&fields.every(k=>this.total()[k]<this.cap[k]*.8))this.speculative=true;
     for(const e of this.held.values()){
@@ -52,6 +62,7 @@ export class Admission {
   }
   reserve(spec){
     const reject=reason=>{
+      if(fields.includes(reason))this.blocked.set(spec.id,spec.cost);
       this.rejected.push({id:spec.id,reason,bytes:spec.cost.bytes,generation:this.generation});
       return null;
     };
@@ -84,6 +95,7 @@ export class Admission {
       }
       if(reason)return reject(reason);
     }
+    this.blocked.delete(spec.id);
     const token={...spec,generation:this.generation,used:++this.tick};
     this.pending.add(token);
     return token;

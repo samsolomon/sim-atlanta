@@ -113,3 +113,22 @@ it('keeps the stationary Cherokee retry until both provisional near tickets drai
   expect(a.reserve(charge(row,10000))).toBeTruthy();
   expect(eligible()).toBe(false);
 });
+
+it.each(['bytes','triangles'])('saves another row’s one retry until resident %s free up',field=>{
+  const a=ledger(), row='east-s3', r=new Refinements();
+  const spec=(id,n)=>({id,cost:{bytes:0,triangles:0,draws:0,[field]:n}});
+  a.retain(a.reserve(spec('6/0/0',1)));
+  a.retain(a.reserve(spec('outgoing',a.cap[field]-1)));
+  const eligible=()=>a.canRefine(430,5000,row)&&r.wanted(row,a.generation,true,false);
+  r.record(row,a.generation);
+  expect(a.reserve(spec(row,5))).toBeNull();
+  for(let i=0;i<20;i++)expect(eligible()).toBe(false);
+  expect(a.rejected).toHaveLength(1);
+  a.release('outgoing');
+  expect(eligible()).toBe(true);
+  r.record(row,a.generation);
+  const ticket=a.reserve(spec(row,5));
+  expect(ticket).toBeTruthy();
+  a.cancel(ticket);
+  expect(eligible()).toBe(false);
+});

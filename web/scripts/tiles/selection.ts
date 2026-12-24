@@ -105,6 +105,7 @@ export class LayerSelection {
     const outgoing=[...mounted.keys()].some(id=>this.managed(id)&&!this.keep(id,wanted)&&this.host.whiteIn(id));
     if(!outgoing&&!ledger.pending.size)for(const id of refused.keys()){
       if(mounted.has(id)||!this.keep(id,wanted)||this.retried.get(id)===ledger.generation)continue;
+      if(!ledger.retryable(near(id)))continue;
       this.retried.set(id,ledger.generation);
       refused.delete(id);
       this.host.retry();
