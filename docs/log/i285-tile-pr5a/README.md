@@ -1,0 +1,207 @@
+# Buckhead scenery study · 24 December 2026
+
+[Lenox and Phipps, High](01-lenox-high.jpg) · [Low](01-lenox-low.jpg)
+
+Each sheet shows the same City camera at 13:20 and 22:20 Eastern. The left
+column adds a coloured ground and skyline to City so there is something to
+compare outside the previous board. The right column requests scenery.
+Only the scripted study can target the extension. Ordinary City still stops
+at −6500.
+
+| Camera | High | Low |
+|---|---|---|
+| Buckhead station site | [High](02-station-high.jpg) | [Low](02-station-low.jpg) |
+| Peachtree through the Village | [High](03-village-high.jpg) | [Low](03-village-low.jpg) |
+| Four-way corner | [High](04-corner-high.jpg) | [Low](04-corner-low.jpg) |
+| Old edge looking north from S1 | [High](05-south-high.jpg) | [Low](05-south-low.jpg) |
+| Old edge looking north from the strip | [High](06-north-high.jpg) | [Low](06-north-low.jpg) |
+| Combined board | [High](07-board-high.jpg) | [Low](07-board-low.jpg) |
+
+## What the numbers count
+
+[Stop-by-stop data](trace.csv) gives settled scene draws and triangles, west bytes and the maximum reserved selection. The rapid pan is included with its adjacent stops. [Input hashes](inputs.sha256) identify the source archive.
+
+The 100 and 210 MiB budgets cover the changeable selection, including
+reservations. For a second measure, add the pinned west geometry, its CPU
+buffers and canvas maps at the same instant. Neither total measures browser
+process memory. The separate heap gates below use the ordinary visitor build.
+
+On the same 22 stops with PR 4 and no new leaves, Low reached **344.657 MiB**
+at (900, −6550). The west cost was 247.280 and the selected cost 97.377.
+With the four sample parents this was 346.365, an increase of **1.709 MiB**
+for 1,791,584 bytes of backing. The selection alone peaked at 97.965 during
+a different reservation. High reached 938.424 simultaneous and 180.186
+selected without the strip, against 967.926 and 207.179 in the sample.
+
+The full replay retraces the S1 and R16 approaches and adds a diagonal,
+a rapid six-target reversal, the four-way corner and the wide board. The
+first R16 request at −6000 can clamp to −5700. The wide view uses 192 px
+maps on coarse terrain and a skyline. Near the corner the west two keys
+0/40/26 and 0/40/27 win the tie for the 800 px Low or 1152 px High slots.
+The east two keys 0/41/26 and 0/41/27 get Low geometry and 512 px paint.
+
+| 30-stop Studio replay | Low | High |
+|---|---:|---:|
+| Peak selected, MiB | 97.829 | 209.606 |
+| Spare, MiB | 2.171 | 0.394 |
+| Simultaneous with west, MiB | 344.521 | 968.939 |
+| Peak reserved triangles | 1,393,466 | 2,342,898 |
+| Peak reserved draws | 218 | 218 |
+| First colour, seconds | 1.059 | 1.069 |
+| All parents ready, seconds | 5.187 | 6.196 |
+| Largest animation frame interval, ms | 100 | 100 |
+| Longest close refinement, ms | 269.3 | 123.5 |
+| Longest wide refinement, ms | 295.5 | 248.7 |
+
+The test used a Studio browser emulating the phone viewport, 384 × 692
+at DPR 2.8125. The delays measure from a scripted stop to publication of
+the last requested child in the scene. Presentation can take another frame.
+The timing limits here are 8 s to colour and 400 ms between frames.
+
+Low peaks on R16 admission. Separate 16-bit east placeholder indices
+save 1,661,916 bytes against merged copies, at the cost of eight reserved
+draws. A 50 m parent interior retains the 5 m rim. All 36 parents cost
+1,519,140 bytes and 40,125 triangles. The resulting Low peak is lower
+than the four-sample peak, even with all neighbours available.
+
+High has **less than 2 MiB spare** at (1400, −7300). The first two leaves
+overlapped outgoing R16 during the diagonal. The cheapest way
+to recover margin is to let only one child overlap R16. Removing those two
+higher reservations from this trace gives a projected 206.068 MiB peak
+and 3.932 MiB spare. That scheduling change has not been tested.
+
+The diagonal produced the longest close wait on both tiers. During the rapid pan, High cancelled a stale 0/42/31 request. The ledger labels that cancellation failed. There were no packet errors in the replay. All requested
+leaves eventually published, including all 36 at the wide stop. There is
+no finite promise for persistent refusal or a deliberately unselected
+parent. At near zoom the first 300 m north of the old edge west of x 2100
+stay simple while R16 can dominate the selection. That includes (900, −6550).
+South of the 200 m approach band the strip also stays simple.
+
+[Forced refusal and recovery on Low](08-refusal-low.jpg). At the housing
+stop, the test made the atlas request exceed the cap, restored it, returned
+three-byte packets for both read attempts, then restored normal reads.
+Across 605 frames there were zero missing or doubled parent/child pairs,
+zero outstanding tickets after each stop and no uncaught exception.
+The short packet produced a handled length error. The fallback keeps
+coloured terrain and buildings at least 45 m tall. Close to the houses
+that can look like a plain green field until the detail returns.
+
+## Reading the pictures
+
+At the four-way corner the western two leaves carry sharp maps, the eastern
+two use the smaller maps. In all four candidate captures the road markings
+continue through the join. An earlier numerical check passed even when both
+neighbours lost a stripe. [Before and after](09-stripes.jpg) shows why the
+road needs 1 m paint samples even though the heights are spaced at 5 m.
+A test now places the stripe between height samples.
+
+**The old edge is still visible.** Look at the two north–south streets just
+left of centre in sheet 06. The new ground uses lighter asphalt and a
+different verge than the old City material. The change is strongest by
+day and visible at night. The data meets the archived edge, but this is
+not visual parity with the previous renderer. No white gap opened between
+the two surfaces. At board scale there is also a change of ground colour.
+The pale areas on the original City side of sheet 07 are its unloaded
+rows. The candidate covers them. The left panels show how much less
+detail the backup provides, including triangular colour patches near
+its 5 m rim. The Village shot uses the scripted Peachtree target, even
+though City's existing area label reads South Tuxedo Park.
+
+All 56 captures reached the same targets within each pair. No requests
+remained pending and every requested child had exactly one visible cover.
+The comparison changes no area names or service information.
+
+## Bake and edge checks
+
+36 leaves cover 21.6 km². The six eastern cells are 500 m wide. The world
+bake yielded 8,267 building entries and 43,444 crowns. All 13 perimeter vertices of
+Park Avenue Condominiums have one owner (0/41/26) and reach −11300.63.
+The independent reservation packet contains the 27 inferred footprints
+in the [plan](../../plans/i285-tile-tree.md). The audit decodes the actual
+ground at the junction, over the tunnel, at the cuts and in the yard.
+
+All 60 internal joins and six archived edges passed. The check compares the
+5 m rim across fine and coarse positions, normals and UVs, parent colour and
+near paint. At the old edge it also checks the archived decoded heights,
+quantised normals and interpolated 1 m paint. These checks concern the surface.
+Only the matched renders can show the result beside live City scenery.
+
+Two independent bakes and a repeated write matched byte for byte. The
+strip index SHA-256 is `843ce2f8cafeec1b192390dee7170d0c08325c3f51751a3590acbdaf05ebb24a`.
+
+## Visitor build
+
+On the pinned main revision 6c65509b1 and code head f9fd4dfbc, all 112
+public data files and all 457 non-preview files in dist matched byte for
+byte. No path was added or removed. The 35 regenerated social JPEGs
+differed. At 150 × 79 their largest absolute channel difference was 5/255.
+The preview builder finished without a live API proxy. The opt-in preview
+lives outside dist. The staged union of 492 visitor files, 698 comparison
+files and 333 rollback files totals 1,523 against the 17,000 stop and 20,000
+limit. The largest file is 2,967,939 bytes against 25 MiB.
+
+The flag-off checks ran against 446928a70. The later revisions changed
+only the offline civil and paint scripts, their Python audit and tests, and the plan.
+Both dist comparisons use the same pinned main build. The default and
+traffic frames are 2880 × 1800. Each had 4,007 pixels over 24/255 in the
+rotating toolbar thumbnail. Excluding that thumbnail leaves 212 and
+76 respectively. The 384 × 692 Christmas pair had none over 24/255.
+Small differences remain in the animated render. Counts matched exactly.
+
+| Visitor view | Draws | Triangles | Programs |
+|---|---:|---:|---:|
+| Default High | 161 | 4,428,698 | 97 |
+| Traffic High | 80 | 1,626,225 | 97 |
+| Midtown Christmas Low | 77 | 1,526,313 | 82 |
+
+| High east walk, MiB | Main | Study branch, flag off |
+|---|---:|---:|
+| Peak by pair | 450, 445, 449 | 447, 444, 455 |
+| Median peak | 449 | 447 |
+| Median after collection | 425 | 425 |
+
+Low east walk finished at 337 MiB after collection, with 329 in April and
+July. The Low seams run used 169.2 MiB geometry, 198.2 peak geometry,
+323 after collection and 345 peak heap. The production budget entries for
+Low, High and Low Christmas Midtown passed. Clock and weather sweeps held
+at 82 and 97 programs with zero late compiles. No ceiling changed.
+
+## Review and next decision
+
+Two read-only Sonnet reviews, at cbf86a590 and 08f90c7c6, returned
+MERGEABLE. The separate-index optimisation and the civil revisions came
+later. The reviewer raised one comparison caveat. Off-board cameras need
+a parent in the control, so they measure the cost of refinement only.
+The A16 test omits the tile parameter on the current Cherokee, BofA and
+Centennial controls to capture the cost of the base as well.
+
+A16 is pending. Use Chrome 159 at 384 × 692, DPR 2.8125, alternating
+current, experiment, experiment, current. Compare candidate to current in
+the same run. Ready may lag by 500 ms, stalls over 150 ms may rise by 20%,
+and the median per-load worst gap may rise by 100 ms. Also report the
+highest single gap and memory. No 5B or 5C approval is implied.
+
+## Reproduce the opt-in experiment
+
+Use the pinned source snapshot. The raw data and generated packs stay outside the site. Prepare these environment variables in the worktree.
+
+* `ARCHIVE` holds SHA256SUMS and its raw directory. The pinned Overture release is 2026-11-18.0. Keep building, building part, road, rail and land-use GeoJSONs with the filenames in the input hashes, the USGS GA Statewide 2018 x74y375 raster, Atlanta UTC 2023 and Meta/WRI canopy windows 032002311 and 032003200. Each canopy window has a height TIFF and valid mask. Include routes.json from the pinned City GTFS snapshot. The SHA file uses basenames relative to raw. A 120 m apron surrounds the 4,500 × 4,800 m area.
+* `TILE_INDEX` is the original 60-leaf index file with the digest as its basename. Set `I285_TILES`, `I285_STRIP`, `WORLD`, `PREVIEW` and `I285_EVIDENCE` to separate absolute output directories outside the checkout. The preview directory must be disposable. Export the variables.
+* With normal board data present, run `pnpm data:bake` and rebuild before exporting study variables. Prepare the earlier PR 4 comparison packs with separate placeholder costs in I285_TILES. The standalone Vite config is the only entry to the comparison. A normal visitor build never imports it.
+
+```sh
+.venv/bin/python pipeline/scripts/tile_strip.py "$ARCHIVE" "$TILE_INDEX" "$WORLD"
+node web/scripts/tiles/strip-bake.mjs "$WORLD" "$I285_STRIP"
+.venv/bin/python pipeline/scripts/tile_strip_audit.py "$I285_STRIP" "$TILE_INDEX"
+PYTHONPATH=pipeline/scripts .venv/bin/python -m unittest test_tile_world test_tile_strip
+pnpm --filter web exec vitest run --config scripts/tiles/config.ts
+pnpm --filter web exec vite build --config scripts/tiles/strip.config.ts --outDir "$PREVIEW" --emptyOutDir
+cp -R "$I285_TILES/tiles" "$I285_STRIP/strip" "$PREVIEW/"
+web/node_modules/.bin/vite preview --outDir "$PREVIEW" --host 127.0.0.1 --port 5525 --strictPort
+```
+
+Under the Studio performance lock, check the listener and run `node web/scripts/tiles/strip-route.mjs low route candidate day` from the repository root. Repeat with high. Use photo in place of route for camera captures with current and candidate, day and night. Close owned local tabs and stop the preview by PID, including on failure. Keep both immutable releases for rollback. The standard build remains the visitor path.
+
+## Scope
+
+Only the separately built test camera may request a target north of −6500. The current arm uses City and a coloured relief and skyline for the new area. Equal and candidate retain their earlier hot versus Worker paths on the existing board. Both read the new typed ranges directly. The comparison does not turn on ordinary navigation, add vehicle routes or create station and landmark models. The new street map is illustrative. It cannot establish transport continuity or complete bridge geometry.
