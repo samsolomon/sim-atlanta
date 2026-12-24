@@ -54,3 +54,26 @@ it('keeps a full alignment and a lab detail with a train and traffic', async () 
     }
   }
 });
+
+it('changes the stock crossing structure while keeping the same traffic for comparison', async () => {
+  const params = new URLSearchParams('view=models&dev&kit=median');
+  const fixture = (await loadFixture(params))!;
+  const after = fixture(params, false, { value: 0 });
+  params.set('before', '');
+  const before = fixture(params, false, { value: 0 });
+  try {
+    const traffic = (meshes: typeof after.meshes) =>
+      meshes.filter(m => m.name === 'Scale traffic').map(m => m.position.toArray());
+    expect(traffic(before.meshes)).toEqual(traffic(after.meshes));
+    expect(before.meshes.some(m => m.name === 'Median parapets')).toBe(false);
+    expect(after.meshes.some(m => m.name === 'Median parapets')).toBe(true);
+    const carHeight = (meshes: typeof after.meshes) =>
+      meshes.find(m => m.name === 'Scale CQ400')!.position.y;
+    expect(carHeight(before.meshes)).not.toBeCloseTo(carHeight(after.meshes), 3);
+  } finally {
+    for (const m of [...before.meshes, ...after.meshes]) {
+      m.geometry.dispose();
+      for (const material of [m.material].flat()) material.dispose();
+    }
+  }
+});

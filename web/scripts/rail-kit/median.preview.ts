@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { northLineGuideway, northLineStructure } from '../../src/city/midtown-marta-guideway';
+import { NORTH_LINE, northLineGuideway, northLinePiers, northLineProfile, northLineStructure } from '../../src/city/midtown-marta-guideway';
 import { Builder } from '../../src/vignette/geom';
 import { colourDrop } from '../../src/terrain/far-form';
 import { cq400Geometry, cq400Material, LINE_COLORS } from '../../src/vignette/cq400';
 import { vehicleGeometry, vehicleMaterial } from '../../src/vignette/vehicles';
 import { medianFixture } from './median.fixture';
 import { medianBarriers, medianProfile } from './median';
+import type { Median } from './median';
 import type { Fixture } from './preview';
 
 // The full study retains both banks. The detail view keeps whole triangles
@@ -43,11 +44,24 @@ function section(mesh: THREE.Mesh, half: number, low: boolean, replaceRails = fa
   return mesh;
 }
 
+// Baseline is the existing North Line kit, with its own two span axes,
+// ordinary road centreline and native six-metre crossing assumption.
+function existingGuideway(input: Median) {
+  const spans = input.tracks.map(line => ({
+    name: NORTH_LINE, kind: 'bridge' as const, cls: 'rail',
+    pts: line.pts.filter(([x]) => Math.abs(x) <= 81),
+  }));
+  const roads = input.roads.map(r => ({ cls: 'primary', pts: r.axis.pts }));
+  const profile = northLineProfile(input.tracks, spans, input.ground, roads);
+  const piers = northLinePiers(profile, roads, () => false);
+  return { profile, piers };
+}
+
 const median: Fixture = (params, low, night) => {
   const kind = params.get('case');
   const input = medianFixture(kind === 'straight' || kind === 'curved' ? kind : 'skew');
-  const { profile, piers } = medianProfile(input);
   const before = params.has('before');
+  const { profile, piers } = before ? existingGuideway(input) : medianProfile(input);
   const whole = params.has('whole');
   const half = whole ? Infinity : 42;
   const { mesh, lamps } = northLineStructure(profile, piers, input.ground);
@@ -89,10 +103,11 @@ const median: Fixture = (params, low, night) => {
   ground.name = 'Study ground';
   meshes.push(terrain, ground);
   for (const offset of [-13, 3, 21]) {
-    const vehicle = new THREE.Mesh(vehicleGeometry('sedan'), vehicleMaterial(night));
+    const vehicle = new THREE.Mesh(vehicleGeometry(offset === 3 ? 'pickup' : 'sedan'), vehicleMaterial(night));
+    const lane = offset === 3 ? -2.6 : 2.6;
     vehicle.name = 'Scale traffic';
-    vehicle.position.set(r.dx * offset + 2 * r.nx, road.top, r.dz * offset + 2 * r.nz);
-    vehicle.rotation.y = angle;
+    vehicle.position.set(r.dx * offset + lane * r.nx, road.top, r.dz * offset + lane * r.nz);
+    vehicle.rotation.y = angle + (lane < 0 ? Math.PI : 0);
     meshes.push(vehicle);
   }
   for (const part of meshes) part.receiveShadow = part.castShadow = true;

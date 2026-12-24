@@ -16,17 +16,27 @@ export function patchLab(source: string) {
     let kitStudy;
     mountLab();`);
   replace('  scaleFigure = undefined;', `  scaleFigure = undefined;
+    const leavingStudy = !!kitStudy;
     kitStudy = undefined;
+    if (leavingStudy) setNight(!!night.value);
     if (kitFixture && model === 'cq400') {
       kitStudy = kitFixture(kitParams, low, night);
       cars = kitStudy.meshes;
       track.visible = longTrack.visible = ground.visible = false;
       for (const part of cars) scene.add(part);
-      kitStudy.setNight?.(!!night.value);
+      setNight(!!night.value);
       return;
     }`);
   replace('  if (cars.length && width < height', '  if (!kitStudy && cars.length && width < height');
   replace('  night.value = on ? 1 : 0;', '  night.value = on ? 1 : 0; kitStudy?.setNight?.(on);');
+  // Add cool fill for long night studies. Restore the lab's normal lights
+  // when leaving a fixture via the picker.
+  replace('  trees?.setNight?.(night.value);', `  trees?.setNight?.(night.value);
+    if (kitStudy && on) {
+      hemi.color.set('#8ea5de');
+      hemi.intensity = 1.15;
+      sun.intensity = 0.35;
+    }`);
   replace('  const preset = presets[activePreset];', `  const preset = kitStudy && activePreset === '¾ front'
       ? { ...presets[activePreset], pos: kitParams.has('whole') ? [0, 90, 8] : [-12, 14, 30], target: [0, 0, 0] }
       : presets[activePreset];`);
