@@ -7520,16 +7520,6 @@ the same lane markings. Keeping the original metre of paint at each
 edge [put the stripes back](log/i285-tile-pr5a/09-stripes.jpg). The
 older board still uses a darker asphalt at the join.
 
-## 2026-12-24 · Checking the east rows in Safari
-
-The first Safari automation run gave us black screenshots even on a solid red
-test page. With the display unlocked and the test page visible, all 56 stops
-painted, from Cherokee through eleven east rows to the full board and back.
-Safari also embedded a display profile in its screenshots. Comparing the
-stored colours gave a peak difference of 3.11% of the central crop. Converting
-to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
-show the same streets and roofs in both browsers at both clocks and tiers.
-
 ### 2026-12-24 · Why an empty car park looked like a lawn
 
 The mapped aisles at Lenox were there. The surface between them was
@@ -7541,3 +7531,13 @@ views](log/i285-tile-pr5a/01-lenox-high.jpg) show the change in the private
 study. At the old board edge, all six numerical joins passed and one
 pale texel still traced the boundary. The archived edge carried an earlier
 street colour. That took a rendered comparison to catch.
+
+## 2026-12-24 · Checking the east rows in Safari
+
+The first Safari automation run gave us black screenshots even on a solid red
+test page. With the display unlocked and the test page visible, all 56 stops
+painted, from Cherokee through eleven east rows to the full board and back.
+Safari also embedded a display profile in its screenshots. Comparing the
+stored colours gave a peak difference of 3.11% of the central crop. Converting
+to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
+show the same streets and roofs in both browsers at both clocks and tiers.
