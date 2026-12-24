@@ -61,3 +61,27 @@ it('carries the spring, autumn and winter endpoints and midpoint into an already
     expect(green).toEqual(expected);
   }
 });
+
+it('installs the initial S1 exception in the real east-far busy gate', async () => {
+  const {mkdtempSync,rmSync,writeFileSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const {vi}=await import('vitest');
+  const dir=mkdtempSync(join(tmpdir(),'strip-preview-'));
+  try {
+    vi.stubEnv('I285_TILES',dir);
+    vi.stubEnv('I285_STRIP',dir);
+    writeFileSync(join(dir,'strip.json'),'{}');
+    writeFileSync(join(dir,'look.json'),'{"coverage":{"separateBytes":1,"separateDraws":1}}');
+    const config=(await import('./strip.config')).default({command:'serve',mode:'test'});
+    const plugin=config.plugins.find(p=>p.name==='strip-study');
+    const id='/src/city/east-far.ts';
+    const source=readFileSync(new URL('../..'+id,import.meta.url),'utf8');
+    const output=plugin.transform(source,id);
+    expect(output).toContain('if (view.busy && !early && !(window as any).strip?.needsMaterial(row)) return;');
+    expect(output).not.toContain('if (view.busy && !early) return;');
+  } finally {
+    vi.unstubAllEnvs();
+    rmSync(dir,{recursive:true,force:true});
+  }
+});
