@@ -4,7 +4,7 @@ Tile worker owns draft [#1233](https://github.com/samsolomon/sim-atlanta/pull/12
 General retry head d6a44e326 passed CI. The original and corrected phone
 kits are frozen separately. The comparison at Lenox waits for the S1 far
 material before the scripted move. Keep opening and refinement timing
-separate. The new kit records both. The flag
+separate. The corrected kit records both. The flag
 stays off. [Stills, measurements and reproduction](../log/i285-tile-pr5a/README.md)
 and [civil reservations](../plans/i285-tile-tree.md) cover the separate
 comparison build. Rebuild with the archived inputs, pnpm data:bake and a
@@ -21,6 +21,9 @@ any further work. Keep the Canterbury North Line footprint grade-neutral.
 Track routing, station models, normal camera access, merge and deploy
 remain on hold.
 
-The street stage uses the same pinned archive and requires a fresh strip
-bake and study rebuild. Review sheets 01, 05 and 06 at both tiers. The
-paving estimate is inferred. No visitor data or production imports change.
+The final look source is 92e67b08e. Re-bake the private strip from the
+same archive and rebuild the study. Review sheets 01–07 on both tiers.
+The first three phone kits are distinct. Use only a16c for this look.
+It adds inferred lot markings, rooftop equipment, facade colours and
+night lighting. Keep the original direct-opening limits. The separate
+scripted move timing remains a proposal. The physical phone run is pending.

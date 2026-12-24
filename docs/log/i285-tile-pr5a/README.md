@@ -2,10 +2,9 @@
 
 [Lenox and Phipps, High](01-lenox-high.jpg) · [Low](01-lenox-low.jpg)
 
-Each sheet shows the same City camera at 13:20 and 22:20 Eastern. The left
-column on sheets 01, 05 and 06 shows the original detailed strip and the
-right shows revised streets and inferred surface parking. Other sheets
-compare coloured backing with the initial detailed strip.
+Each sheet shows the same City camera at 13:20 and 22:20 Eastern. Sheets
+01–07 pair the original detailed strip on the left with the revised
+detail on the right. Each pair uses the same target, tier and time.
 Only the scripted study can target the extension. Ordinary City still stops
 at −6500.
 
@@ -131,17 +130,13 @@ neighbours lost a stripe. [Before and after](09-stripes.jpg) shows why the
 road needs 1 m paint samples even though the heights are spaced at 5 m.
 A test now places the stripe between height samples.
 
-**The old edge is still visible.** Look at the two north–south streets just
-left of centre in sheet 06. The new ground uses lighter asphalt and a
-different verge than the old City material. The change is strongest by
-day and visible at night. The data meets the archived edge, but this is
-not visual parity with the previous renderer. No white gap opened between
-the two surfaces. At board scale there is also a change of ground colour.
-The pale areas on the original City side of sheet 07 are its unloaded
-rows. The candidate covers them. The left panels show how much less
-detail the backup provides, including triangular colour patches near
-its 5 m rim. The Village shot uses the scripted Peachtree target, even
-though City's existing area label reads South Tuxedo Park.
+**The old edge is still visible.** Compare the two streets left of centre
+in sheet 06. The pale cross-road line on the left has gone on the right,
+but the strip surface still looks softer than the City map on High.
+No white gap opened between the two surfaces. At board scale the longer
+strip has fewer tree crowns than the established city. The Village shot
+uses the scripted Peachtree target even though City's existing area label
+reads South Tuxedo Park.
 
 All 56 captures reached the same targets within each pair. No requests
 remained pending and every requested child had exactly one visible cover.
@@ -272,10 +267,31 @@ index and allows one retry within eight seconds. A sharp child keeps its
 coloured backing and gets one capacity retry inside the three-second
 selection window. A camera change supersedes the old request.
 
+### What delayed the Lenox script
+
+The first phone candidate took 35.6 s against 24.6 and 23.8 s on the
+controls. The 663 ms refinement step leaves about 10.7 s of the difference
+outside refinement. One phone sample without phase markers cannot tell
+us exactly where that time went.
+
+We ran 32 cold emulated openings split equally across the original and
+retry versions, 1× and 4× CPU and the two arms. All 16 candidates got all
+four children without a refusal. At 4× on d6a44e326 the median candidate
+had ten areas at 11.34 s but needed the S1 far materials and all 36
+parents before the scripted camera could move. Parent readiness took
+18.74 s against 4.07 on the control. First ready was 19.12 s against
+13.10, a 6.02 s gap with only 151 ms of detail work. The original
+candidate showed the same pattern at 4× with 137 ms of detail work.
+
+Keep reporting the 500 ms opening comparison. For scripted moves, the
+proposed additional test measures camera move to publication of all
+requested children, with a 1 s median and 1.5 s maximum. This is still
+a proposal. Direct openings retain the original limits.
+
 ### Street and parking revision
 
 Re-bake the private strip and rebuild the preview with the commands above.
-The revised index is `34867a89a8a2eec47780181eeccec9b13322eda548cabb70fce922e858032a93`.
+The intermediate street index was `34867a89a8a2eec47780181eeccec9b13322eda548cabb70fce922e858032a93`.
 The visitor path never imports the study. The current ground palette uses
 City's street widths, five metres of total casing and asphalt colours.
 Four samples per metre on each axis give diagonal edges partial coverage
@@ -301,3 +317,64 @@ pale line is gone. The sharpness still changes between City's local map
 and a reduced strip slot, especially on High. The road masks are drawn
 from the same world but mapped approaches may still end at a footprint.
 The 28 original camera captures and controls stay on the Studio.
+
+
+### Separating the scheduler from timing noise
+
+The initial whole-board waits rose from 295.5 to 339.7 ms on Low and
+248.7 to 307.4 on High. We repeated the same 30 stops three times per
+tier and version, interleaving the original, the R16 limit alone and
+the limit with retries. The medians below are for the wide stop.
+
+| Tier | Original ms | R16 limit ms | Limit and retry ms | Selection draws | Scene draws |
+|---|---:|---:|---:|---:|---:|
+| Low | 307.7 | 288.6 | 281.9 | 194 | 325 |
+| High | 256.4 | 245.4 | 252.4 | 197 | 401 |
+
+All 18 wide stops had zero refusals and the same draw counts within a
+tier. Peak reserved draws were 218 throughout. Neither change reproduced
+the increase. The single-run difference is consistent with timing noise.
+
+### Final look · 92e67b08e
+
+The final preview pins strip index
+`dc6026779e36bddf9426733e6a33ad3285acf50fcc13edfbd1381ce0b0020080`.
+The inferred brick, stucco, glass, stone and deck colours come from
+City’s generic building palette. Each footprint keeps its roof colour
+in the distant map. The closer mesh uses the existing window styles.
+A flat roof must fit a 4 × 2.5 m unit with a metre to spare on every side.
+Low keeps at most four units and twelve lamps per leaf, High sixteen and
+thirty-two. The lamp sites, equipment and bay marks are illustrative.
+No labels or service information changed.
+
+The light comes from warm faces on the posts and windows. They do not
+cast pools onto the parking surface. At the Lenox overview the posts
+read as pinpoints and the quarter-metre bay marks fade. Two closer
+angles check the aisles and crossing lanes in addition to the seven
+published cameras. The second review found ticks painted over crossing
+aisles. Road treads now cover them and the Low lamps are spread across
+the leaf before truncation.
+
+[Draws at every stop](draws.csv) compares the original, retry and final
+look. The first 22 stops and the full 30 reached the same peak selection
+on each tier. No settled selection or scene added a draw.
+
+| Final replay | Low | High |
+|---|---:|---:|
+| Selection bytes | 102,581,080 | 216,108,322 |
+| Spare MiB | 2.171 | 3.903 |
+| Peak reserved draws | 218 | 218 |
+| Whole board selection / scene draws | 194 / 325 | 197 / 401 |
+| Maximum extra settled bytes vs retry | 28,224 | 59,424 |
+| Maximum extra scene triangles vs retry | 352 | 752 |
+| Housing wait ms | 193.4 | 27 |
+| Diagonal wait ms | 180 | 218.8 |
+| Longest wait including board ms | 288 | 263.6 |
+| First colour / maximum frame gap ms | 1,038.1 / 83.4 | 1,064.1 / 116.6 |
+
+Both Low atlas refusals recovered at the same stops. R16 overlapped one
+child on High and none on Low. All six cold Cherokee loads settled in
+12.16–22.73 s. Forced pressure, truncation and delayed release left no
+coverage errors in 881 Low and 887 High frames. The final audit passed
+60 internal and six old joins. The focused suites passed 37 Vitest and
+17 Python checks. A physical A16 comparison remains open.

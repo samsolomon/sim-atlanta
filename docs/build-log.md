@@ -7532,6 +7532,17 @@ study. At the old board edge, all six numerical joins passed and one
 pale texel still traced the boundary. The archived edge carried an earlier
 street colour. That took a rendered comparison to catch.
 
+### 2026-12-24 · Where the lights went
+
+From above [Lenox Square](log/i285-tile-pr5a/01-lenox-high.jpg), the
+brightest marks after dark are the windows. The parking lamps are just
+pinpricks. Choosing the first dozen lamps in map order put most of them
+on a handful of streets. Spreading that same dozen across each 800 m
+leaf gave the Low view a better mix. The lamp heads share a warm face
+colour with the existing mesh. The bays are quarter-metre marks in the
+road paint. We had to paint the crossing lanes last or the stripes ran
+straight through them. All of this is inferred scenery in the study.
+
 ## 2026-12-24 · Checking the east rows in Safari
 
 The first Safari automation run gave us black screenshots even on a solid red
