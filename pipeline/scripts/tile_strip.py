@@ -16,6 +16,7 @@ from shapely.geometry import shape
 import downtown_terrain as dt
 import expanded_canopy as ec
 import tile_surface as surface
+from tile_paving import parking, streets
 import vignette_trees as vt
 from tile_release import canonical, digest, validate
 from tile_world import BOARD, coverage
@@ -130,7 +131,8 @@ def _bake(archive, index, out):
     sh.prepare(exclusion)
     buildings = [(p, g) for p, g in features(raw, 'buildings') if g.geom_type == 'Polygon']
     ctx['buildings'] = [dict(rings=rings(g)) for _, g in buildings]
-    ctx['roads'] = [dict(cls=p['class'], sub=p['subclass'], pts=list(g.coords))
+    ctx['roads'] = [dict(cls=p['class'], sub=p['subclass'], pts=list(g.coords),
+                         raised=any(v.get('value',0)!=0 for v in p.get('level_rules') or []))
                     for p, g in features(raw, 'roads') if g.geom_type == 'LineString']
     ctx['ground'] = [dict(kind=p['class'], rings=rings(g)) for p, g in features(raw, 'landuse')
                      if g.geom_type == 'Polygon']
@@ -143,10 +145,18 @@ def _bake(archive, index, out):
         dem = dt.pack(dt.read_ground(src, xx, zz))
         if np.any(dem == dt.NODATA):
             raise ValueError('Incomplete DEM')
-    image = surface.paint(ctx['ground'], ctx['roads'])
-    grid, normals = surface.surface(image, dem)
+    image = surface.paint(ctx['ground'], [])
+    lots = parking(ctx['roads'],ctx['ground'],buildings,exclusion,crowns['strip']['trees'])
+    print('Inferred surface parking m²',round(lots.area))
+    paved, ink = streets(image,ctx['roads'],lots,l,t)
+    grade = np.array(image)
+    grade[paved] = (118,120,124)
+    grid, normals = surface.surface(Image.fromarray(grade), dem)
     reservations, normals, pixels = reserve(civil,l,t,grid,image)
     (out/'reserves.json').write_bytes(canonical(reservations))
+    image = Image.fromarray(pixels)
+    image.paste(ink, mask=ink.getchannel('A'))
+    pixels = np.array(image)
     pin(index, grid, normals, pixels)
     image = Image.fromarray(pixels)
 

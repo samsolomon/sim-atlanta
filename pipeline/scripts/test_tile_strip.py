@@ -87,3 +87,31 @@ class StripTest(unittest.TestCase):
         self.assertFalse(by_part['Canterbury Junction','northAllowance']['graded'])
         owner = next(r for r in index['rows'] if r['key']=='0/41/26')
         self.assertLessEqual(owner['bounds'][1],-11300.63)
+
+
+class StreetTest(unittest.TestCase):
+    def test_inferred_aisle_extents_avoid_footprints_cuts_and_upper_decks(self):
+        from tile_paving import parking
+        roads = [dict(cls='service', sub='parking_aisle', raised=high, pts=[(x,-10100),(x,-10000)])
+                 for high,x in [(False,2600),(True,2630)]]
+        land = [dict(kind='commercial',rings=[list(sh.box(2500,-10200,2700,-9900).exterior.coords)])]
+        lots = parking(roads,land,[(None,sh.box(2598,-10090,2602,-10080))],
+                       sh.box(2598,-10060,2602,-10050),[(2600,-10030,5,4)])
+        self.assertTrue(lots.contains(sh.Point(2606,-10040)))
+        for point in [(2600,-10085),(2600,-10055),(2600,-10030),(2630,-10010),(2612,-10010)]:
+            self.assertFalse(lots.contains(sh.Point(*point)))
+
+    def test_city_colours_paths_and_antialiased_verge(self):
+        from tile_paving import streets,road_width
+        roads = [dict(cls=cls,sub=None,raised=False,pts=[(2,y),(62,y+3)])
+                 for cls,y in [('residential',10),('footway',30),('primary',50)]]
+        image = Image.new('RGB',(65,65),'#b5bd97')
+        grade,ink = streets(image,roads,sh.Polygon(),0,0)
+        image.paste(ink,mask=ink.getchannel('A'))
+        self.assertEqual(road_width(dict(cls='motorway',sub='link')),6.5)
+        self.assertEqual(image.getpixel((32,12)),(93,95,102))
+        self.assertEqual(image.getpixel((32,16)),(217,211,199))
+        self.assertTrue(grade[12,32])
+        self.assertFalse(grade[32,32])
+        self.assertGreater(image.getpixel((32,52))[0],93)
+        self.assertTrue(any(0 < ink.getpixel((x,y))[3] < 255 for x in range(65) for y in range(65)))
