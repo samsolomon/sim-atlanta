@@ -45,5 +45,11 @@ class StripTest(unittest.TestCase):
         prior = Path(os.environ['TILE_INDEX'])
         self.assertEqual(audit(folder,prior),(60,6))
         index = json.loads(checked(folder,json.loads((folder/'strip.json').read_bytes())))
+        records = json.loads(checked(folder,index['reservations']))
+        for name,owner,grade in [('Buckhead','0/41/27',292.8),('Lenox','0/42/27',283.5),
+                                 ('Lindbergh Center','0/40/30',265.6),('Armour Yard','0/40/31',249.6)]:
+            for rec in records:
+                if rec['site'] == name and rec['part'] != 'lead':
+                    self.assertEqual((rec['owner'],rec['gradeM']),(owner,grade))
         owner = next(r for r in index['rows'] if r['key']=='0/41/26')
         self.assertLessEqual(owner['bounds'][1],-11300.63)

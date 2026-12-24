@@ -19,6 +19,7 @@ import tile_surface as surface
 import vignette_trees as vt
 from tile_release import canonical, digest, validate
 from tile_world import BOARD, coverage
+from tile_reserves import reserve, sites
 
 STRIP = (-1000, -11300, 3500, BOARD[1])
 HALO = 120
@@ -112,7 +113,7 @@ def _bake(archive, index, out):
         if Path(name).name != name or digest((raw / name).read_bytes()) != sha:
             raise ValueError('Invalid archive member')
         files[name] = sha
-    required = {'x74y375.tif', 'UTCMosaic2023.tif'}
+    required = {'x74y375.tif', 'UTCMosaic2023.tif', 'routes.json', 'overture_downtown_rail.geojson'}
     required.update(f'overture_downtown_{k}.geojson' for k in ('buildings','building_parts','landuse','roads'))
     required.update(f'strip_{q}_{suffix}' for q in ('032002311','032003200')
                     for suffix in ('valid.npy','chm.tif'))
@@ -124,6 +125,9 @@ def _bake(archive, index, out):
     vt.CACHE = str(raw)
     ctx = dict(name='strip', bounds=dict(minX=l, minZ=t, maxX=r, maxZ=b),
                buildings=[], roads=[], ground=[], trees=[])
+    civil = sites(raw, features, STRIP)
+    exclusion = sh.union_all([g for parts in civil.values() for g in parts.values()])
+    sh.prepare(exclusion)
     buildings = [(p, g) for p, g in features(raw, 'buildings') if g.geom_type == 'Polygon']
     ctx['buildings'] = [dict(rings=rings(g)) for _, g in buildings]
     ctx['roads'] = [dict(cls=p['class'], sub=p['subclass'], pts=list(g.coords))
@@ -133,7 +137,7 @@ def _bake(archive, index, out):
     old = ec.published_crowns('r16') + json.loads(
         (ec.PACK / 'expanded-canopy/east-s1.json').read_bytes())['east-s1']['trees']
     _, _, crowns = ec.bake(raw / 'UTCMosaic2023.tif', contexts={'strip':ctx}, crop='strip',
-                           out=out / 'crowns.json', neighboring_crowns=old)
+                           out=out / 'crowns.json', neighboring_crowns=old, extra_obstacles=[(exclusion,2)])
     with rasterio.open(raw / 'x74y375.tif') as src:
         xx, zz = np.meshgrid(np.arange(l,r+1,5), np.arange(t,b+1,5))
         dem = dt.pack(dt.read_ground(src, xx, zz))
@@ -141,7 +145,8 @@ def _bake(archive, index, out):
             raise ValueError('Incomplete DEM')
     image = surface.paint(ctx['ground'], ctx['roads'])
     grid, normals = surface.surface(image, dem)
-    pixels = np.array(image)
+    reservations, normals, pixels = reserve(civil,l,t,grid,image)
+    (out/'reserves.json').write_bytes(canonical(reservations))
     pin(index, grid, normals, pixels)
     image = Image.fromarray(pixels)
 
@@ -174,6 +179,8 @@ def _bake(archive, index, out):
     for props, g in buildings:
         a,c,e,f = g.bounds
         u,v = (a+e)/2,(c+f)/2
+        if exclusion.intersects(g):
+            continue
         cell = owner(u,v,g.bounds)
         if cell is None:
             continue

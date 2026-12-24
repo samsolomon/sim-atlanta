@@ -47,3 +47,46 @@ finish L6 before dispatching L5 or leaves. A reversal invalidates publication,
 but its buffers still count until the Worker exits. Count a joined row once,
 including the temporary copies used while merging its parts. Test a failed
 sibling and a stale completion while the old selection remains visible.
+
+### 5A civil reservations · 24 December 2026
+
+The study index pins nine inferred footprints in one hashed packet. The bake
+uses the GTFS stop centres and local Overture subway tangent, reserves ground
+before cutting leaves and excludes overlapping generic buildings and crowns.
+Bounds below are rounded metres in City x and z. Grades are ground elevations
+in the DEM datum, before subtracting 323.8 m for City. The stored polygons,
+rather than these bounding rectangles, define the reserved land.
+
+| Site and owner | Platform or main footprint (x, z) | Concourse or lead (x, z) | Ground grade |
+|---|---|---|---|
+| Buckhead 0/41/27 | 2150…2274, −10552…−10347 | 2156…2268, −10501…−10399 | 292.8 m |
+| Lenox 0/42/27 | 2978…3176, −10239…−10099 | 3024…3131, −10225…−10112 | 283.5 m |
+| Lindbergh Center 0/40/30 | 2011…2107, −7843…−7626 | 2008…2110, −7778…−7691 | 265.6 m |
+| Armour Yard 0/40/31 | 1497…2288, −6823…−6585 | 1433…1877, −7065…−6500 | 249.6 m yard, local lead |
+| Guideway 0/41/29 | 1418…3500, −11300…−6500 | Both branches | Local |
+
+Platforms have 210 × 36 m of ground, widened to 54 m at Lindbergh.
+Each transverse hall has 70 × 90 m at platform ground grade. The yard
+and stations use median ground with a 20 m transition. A 6 m buffer per
+alignment follows smoothed terrain with a 20 cm cut. Flat pads take priority
+and roads retain paint through crossings. The archived inclusive boundary
+wins at −6500. Use these ground surfaces for future supports without a new
+terrain pass. Railheads, platform decks and vertical clearances still need
+their own profiles. No station models or vehicle paths ship in 5A.
+
+### 5B acceptance · held for approval
+
+Extend the shared row and Midtown kit for median clearance on GA 400,
+a directed Lindbergh junction with both branch pairs and stop offsets,
+and reusable turnout ladders at Armour beyond the existing R16 lead.
+Generalise station alignment, support, platform and hall dimensions for
+aerial stations. Keep the shared ballast and rail appearance.
+
+Trace every car on every MARTA route in both directions across −6500 and
+each internal edge. Position, height, spacing and appearance must match
+the existing track. No cut-off cars, gaps, height jumps or spacing changes
+are acceptable. Check stops at all three stations including both branches
+through Lindbergh. Supply matched day and night views of the −6500 rail
+crossing and all three station sites. Preserve whole consists and picks
+(#1144), bus road and height continuity (#1152) and guideway-backed
+train extent (#1153).

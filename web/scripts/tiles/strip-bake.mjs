@@ -80,7 +80,7 @@ for(const key of world.keys){
   }
   rows.push(row);
 }
-const index={schema:1,prior:world.prior,mask:world.mask,rows,shared};
+const index={schema:1,reservations:put(read('reserves.json')),prior:world.prior,mask:world.mask,rows,shared};
 const release=put(Buffer.from(JSON.stringify(index)));
 writeFileSync(join(dest,'strip.json'),JSON.stringify(release));
 console.log('fallback',rows.reduce((n,r)=>n+2*r.fallback.bytes,0),rows.reduce((n,r)=>n+r.fallback.layout.idx[2]/3,0),release);

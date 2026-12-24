@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 import numpy as np
+import shapely as sh
 from PIL import Image
 
 from tile_audit import unpack
@@ -31,6 +32,21 @@ def audit(root, original):
     mask = {k:list(v) for k,v in coverage(STRIP) if k.startswith('0/')}
     if sorted(mask) != sorted(r['key'] for r in index['rows']):
         raise ValueError('Missing or duplicate strip cell')
+
+    records = json.loads(checked(root,index['reservations']))
+    sites = {'Buckhead','Lenox','Lindbergh Center'}
+    expected = {(name,part) for name in sites for part in ('platform','concourse')}
+    expected.update({('Armour Yard','lead'),('Armour Yard','yard'),('Guideway','corridor')})
+    if sorted(expected) != sorted((r['site'],r['part']) for r in records):
+        raise ValueError('Incomplete civil reservation')
+    pads = []
+    for rec in records:
+        footprint = sh.geometry.shape(rec['footprint'])
+        if footprint.is_empty or not footprint.intersects(sh.box(*mask[rec['owner']])):
+            raise ValueError('Reservation outside owner')
+        np.testing.assert_allclose(footprint.bounds,rec['bounds'],atol=.02)
+        if rec['part'] not in ('lead','corridor'):
+            pads.append((footprint.buffer(-.1),round(rec['gradeM']*40)-12952))
 
     def arrays(spec):
         data = checked(root,spec)
@@ -71,6 +87,10 @@ def audit(root, original):
                     spec['triangles']*3 != len(m['idx'])+len(shared[str(width)])):
                 raise ValueError('Cost mismatch')
         pos = g['p'].reshape(*shape,3).astype('i4') + [40*x,-12952,40*z]
+        for pad,height in pads:
+            if pad.intersects(sh.box(x,z,r,b)):
+                inside = sh.contains_xy(pad,pos[:,:,0]/40,pos[:,:,2]/40)
+                np.testing.assert_array_equal(pos[:,:,1][inside],height)
         normal = g['n'].reshape(*shape,3)
         uv = g['uv'].reshape(*shape,2)
         tex = {s:np.asarray(Image.open(io.BytesIO(checked(root,row['paint'][str(s)])))) for s in (512,800,1152)}
