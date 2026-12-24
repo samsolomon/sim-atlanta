@@ -99,7 +99,7 @@ export function lowGuideway(input: Median, profile: NorthLineProfile) {
 /** Register after any lab cropping. City can drive this prefix with its
  * normal 700 m Low hysteresis. The lab can also force either side. */
 export function registerLowTrack(track: THREE.Mesh, lamp: THREE.Mesh, forceFar: boolean) {
-  const { keep } = orderForFar(track.geometry, colourDrop(track.geometry, [rail, steel, cover, parapet]));
+  const { keep } = orderForFar(track.geometry, colourDrop(track.geometry, [rail, steel, cover]));
   registerFar(track, keep, { shadow: 'low' });
   registerFar(lamp, 0, { glowAtNight: true });
   if (forceFar) {

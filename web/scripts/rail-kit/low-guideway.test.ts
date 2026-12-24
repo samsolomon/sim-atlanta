@@ -66,6 +66,11 @@ describe.each(['straight', 'skew', 'curved'] as const)('%s Low median', shape =>
       const far = count();
       expect(far).toBeLessThan(near / 2);
       expect(parts[2].visible).toBe(false);
+      // Both concrete parapets must survive the distance switch.
+      for (const side of [-1, 1]) {
+        const edge = new Raycaster(new Vector3(0.35, 8.2, side * 6), new Vector3(0, 0, -side), 0, 1.2);
+        expect(edge.intersectObject(parts[0])).toHaveLength(1);
+      }
       const down = new Raycaster(new Vector3(0, 15, 0), new Vector3(0, -1, 0));
       expect(down.intersectObject(parts[0])[0].point.y).toBeCloseTo(7.7, 1);
       camera(715, 1);
