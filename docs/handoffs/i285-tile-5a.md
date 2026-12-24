@@ -1,7 +1,7 @@
 # 5A Buckhead scenery · 24 December 2026
 
 Tile worker owns draft [#1233](https://github.com/samsolomon/sim-atlanta/pull/1233).
-Code head f9fd4dfbc uses pinned baseline 6c65509b1. CI passed at 4b07b1aec.
+Scheduling head c4776b24d uses pinned baseline 6c65509b1. CI passed at 4b07b1aec.
 Subsequent CI attempts hit HTTP 503 on traffic and crossing downloads. The flag
 stays off. [Stills, measurements and reproduction](../log/i285-tile-pr5a/README.md)
 and [civil reservations](../plans/i285-tile-tree.md) cover the separate
@@ -9,9 +9,10 @@ comparison build. Rebuild with the archived inputs, pnpm data:bake and a
 web rebuild. Public data and production application bytes matched main.
 Only the regenerated social JPEGs differed.
 
-The 30-stop replay left 2.171 MiB on Low and 0.394 on High. Treat the
-High diagonal near R16 as the tight case. If more margin is required,
-defer the second focus request until R16 releases, then repeat the replay.
+The repeat left 2.171 MiB on Low and 3.932 on High. R16 can overlap
+one child. The Low housing approach needed a second atlas retry, taking
+387.5 ms versus 208.3 ms. The new device kit adds housing and diagonal
+approaches to check that wait. The original comparison kit stays frozen.
 The western near-edge guard can leave coloured terrain indefinitely.
 Confirm the look and the coordinator-run A16 comparisons before deciding
 any further work. Keep the Canterbury North Line footprint grade-neutral.

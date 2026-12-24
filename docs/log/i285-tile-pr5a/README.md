@@ -40,7 +40,7 @@ maps on coarse terrain and a skyline. Near the corner the west two keys
 0/40/26 and 0/40/27 win the tie for the 800 px Low or 1152 px High slots.
 The east two keys 0/41/26 and 0/41/27 get Low geometry and 512 px paint.
 
-| 30-stop Studio replay | Low | High |
+| Original 30-stop Studio replay at afbe4eb33 | Low | High |
 |---|---:|---:|
 | Peak selected, MiB | 97.829 | 209.606 |
 | Spare, MiB | 2.171 | 0.394 |
@@ -64,11 +64,46 @@ draws. A 50 m parent interior retains the 5 m rim. All 36 parents cost
 1,519,140 bytes and 40,125 triangles. The resulting Low peak is lower
 than the four-sample peak, even with all neighbours available.
 
-High has **less than 2 MiB spare** at (1400, −7300). The first two leaves
-overlapped outgoing R16 during the diagonal. The cheapest way
-to recover margin is to let only one child overlap R16. Removing those two
-higher reservations from this trace gives a projected 206.068 MiB peak
-and 3.932 MiB spare. That scheduling change has not been tested.
+### R16 follow-up · c4776b24d
+
+The original High selection had only 0.394 MiB spare at (1400, −7300).
+Now only one child can overlap R16. Count both pending and resident work,
+including when R16 arrives second. Keep the first child on screen and
+leave the other coloured parents in place while waiting for space.
+The same run retraces the 22 stops, then continues to the diagonal, fast
+pan, corner and all 36 leaves. Compare the strip and one-child rows in
+[the trace](trace.csv). These are single Studio observations per build.
+
+| Before → after | Low | High |
+|---|---:|---:|
+| First 22 peak selected, MiB | 97.829 → 97.829 | 206.068 → 206.068 |
+| First 22 longest wait, ms | 208.3 → 387.5 | 64.8 → 81.5 |
+| All 30 peak selected, MiB | 97.829 → 97.829 | 209.606 → 206.068 |
+| Spare, MiB | 2.171 → 2.171 | 0.394 → 3.932 |
+| Simultaneous with west, MiB | 344.521 → 344.521 | 968.939 → 966.815 |
+| Longest close wait, ms | 269.3 → 387.5 | 123.5 → 166.9 |
+| Whole-board wait, ms | 295.5 → 309.6 | 248.7 → 249.5 |
+| Worst wait across all stops, ms | 295.5 → 387.5 | 248.7 → 249.5 |
+
+High deferred the second child on the diagonal. Its wait there increased
+from 81.7 to 166.9 ms. No High child hit a byte refusal on either run.
+Low never overlapped a child with R16. At (1000, −7700) the atlas hit the
+unchanged 180 ms retry twice instead of once, taking 387.5 rather than
+208.3 ms. On the diagonal the same single retry took 255.4 ms total
+versus 269.3 before. Both tiers deferred one R16 reservation for capacity
+on each run. All 30 settled selections, targets, draws, triangle counts,
+programs and costs matched per tier. First colour took 1.054 s Low and
+1.052 s High. The largest frame gap was 100 ms on each.
+
+In separate fault runs the over-budget atlas and truncated responses
+kept the coloured parents visible. A synthetic R16 ticket held beyond
+three seconds left one child and three parents at the corner. After release
+the next camera request restored all four children. We counted zero
+uncovered or doubled pairs across 883 Low and 885 High frames. An R16
+ticket held past the deadline can leave the other parents simple until
+another request.
+
+### Original run and controls
 
 The diagonal produced the longest close wait on both tiers. During the rapid pan, High cancelled a stale 0/42/31 request. The ledger labels that cancellation failed. There were no packet errors in the replay. All requested
 leaves eventually published, including all 36 at the wide stop. There is
