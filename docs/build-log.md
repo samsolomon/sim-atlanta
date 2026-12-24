@@ -7506,3 +7506,17 @@ Safari also embedded a display profile in its screenshots. Comparing the
 stored colours gave a peak difference of 3.11% of the central crop. Converting
 to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
 show the same streets and roofs in both browsers at both clocks and tiers.
+
+## 2026-12-24 · Christmas sails on 1180 Peachtree
+
+The two glass sails on top of 1180 Peachtree now glow for Christmas, one red
+and one green. They follow the holiday lights: 27 November to 6 January, at
+night only, and the glass is plain by day. The colours are invented, like the
+rest of the decorations.
+
+The first red came out pink. The sail's own light was red, but the glass was
+still picking up the blue of the night sky, so the glass is tinted as well. The
+white steel behind it drops to 30% so it stops washing out the colour. Each
+sail was already its own mesh, so there is no extra draw and no new shader.
+
+![1180 Peachtree's red and green sails at 9 pm on Christmas Eve](log/1180-christmas/night.jpg)
