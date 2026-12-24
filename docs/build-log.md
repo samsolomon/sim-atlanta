@@ -7520,3 +7520,7 @@ white steel behind it drops to 30% so it stops washing out the colour. Each
 sail was already its own mesh, so there is no extra draw and no new shader.
 
 ![1180 Peachtree's red and green sails at 9 pm on Christmas Eve](log/1180-christmas/night.jpg)
+
+### 2026-12-24 · A fork with two rulers
+
+In the [rail kit study](log/rail-kit-k1/paths.png), the first 200 timetable metres cover 205 metres of track. The branch determines which timetable marks we see on that same trunk. A reverse short turn caught an assumption in the test itself. Its second span is 95 metres long, while a train arriving from either branch has 110 metres there. The study now measures car positions along the track and keeps only the outer cut planes when rows connect. City still uses its existing routes.
