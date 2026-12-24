@@ -55,6 +55,7 @@ for (const side of [true, false]) for (const curved of [true, false]) {
       const slab = sections(panel)[0], x = (slab.min + slab.max) / 2;
       expect(cast(140.1, x, 7, -1)).toBeCloseTo(floor + (panel.cutDepth - floor) / 27);
       expect(cast(147.9, x, 7, -1)).toBeCloseTo(panel.cutDepth);
+      expect(cast(147.9, x, 2, 1)).toBeCloseTo(panel.cutDepth - (panel.cutDepth - floor) / 27);
     } finally {
       mesh.geometry.dispose();
       mesh.material.dispose();
@@ -106,5 +107,25 @@ it('keeps the canopy underside on the specified supports and access on the reque
   } finally {
     mesh.geometry.dispose();
     mesh.material.dispose();
+  }
+});
+
+it('supports the outer street at both ends of the curved cut', async () => {
+  const params = new URLSearchParams('view=models&dev&kit=station&case=cut&curve&side');
+  const preview = (await loadFixture(params))!;
+  const { meshes } = preview(params, true, { value: 0 });
+  try {
+    for (const z of [-102, 102]) {
+      const origin = new Vector3(25.0, 8, z);
+      const hits = new Raycaster(origin, new Vector3(0, -1, 0)).intersectObject(meshes[1]);
+      expect(hits).toHaveLength(2);
+      expect(hits[0].point.y).toBeCloseTo(5.95);
+      expect(hits[1].point.y).toBeCloseTo(-.05);
+    }
+  } finally {
+    for (const mesh of meshes) {
+      mesh.geometry.dispose();
+      for (const m of [mesh.material].flat()) m.dispose();
+    }
   }
 });

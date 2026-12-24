@@ -49,7 +49,8 @@ export default preview;
 function studyGround(panel: StationPanel, low: boolean, bare: boolean) {
   const { track, cutDepth, halfWidth } = panel;
   const b = new Builder();
-  b.box(46, .4, 218, 0, -.25, 0, '#999381');
+  const endShift = Math.max(Math.abs(track.point(0).x), Math.abs(track.point(track.length).x));
+  b.box(46 + 2 * endShift, .4, 218, 0, -.25, 0, '#999381');
   if (cutDepth) {
     const n = Math.ceil(track.length / (low ? 15 : 6));
     for (const side of [-1, 1]) {

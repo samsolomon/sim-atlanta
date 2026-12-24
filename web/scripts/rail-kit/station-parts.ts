@@ -93,7 +93,7 @@ export function stationParts(panel: StationPanel, low: boolean, tracksOnly = fal
         const s = centre - 4 + i * 8 / steps;
         const h = (cutDepth - floor) / steps;
         strip(s, centre - 4 + (i + 1) * 8 / steps, access - 1.1, access + 1.1,
-          floor + (i + 1) * h, '#989188', floor + i * h);
+          floor + (i + 1) * h, '#989188', floor + i * h, true);
       }
     });
     part('portals', () => {
