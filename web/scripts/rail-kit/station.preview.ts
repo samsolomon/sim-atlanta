@@ -1,3 +1,4 @@
+import { Builder } from '../../src/vignette/geom';
 import * as THREE from 'three';
 import { cq400Geometry, cq400Material, LINE_COLORS } from '../../src/vignette/cq400';
 import { dwell, type StationPanel } from './station-panel';
@@ -27,10 +28,7 @@ export function fixture(kind: string, curved: boolean, side: boolean): StationPa
 const preview: Fixture = (params, low, night) => {
   const panel = fixture(params.get('case') ?? 'covered', params.has('curve'), params.has('side'));
   const mesh = stationParts(panel, low, params.has('before'));
-  const ground = new THREE.Mesh(new THREE.BoxGeometry(46, .4, 218),
-    new THREE.MeshLambertMaterial({ color: '#999381' }));
-  ground.name = 'Study ground';
-  ground.position.y = -.25;
+  const ground = studyGround(panel, low, params.has('before'));
   const train = dwell(panel, panel.platforms[0].id, 'a', 105, params.has('reverse') ? -1 : 1, 6);
   const cars = train.map((p, i) => {
     const colour = LINE_COLORS.blue;
@@ -45,3 +43,36 @@ const preview: Fixture = (params, low, night) => {
   return { title: 'Station sections', meshes: [mesh, ground, ...cars] };
 };
 export default preview;
+
+// The cut is a section through the terrain. Match the wall samples so
+// the street reaches its outside face even on the curved study.
+function studyGround(panel: StationPanel, low: boolean, bare: boolean) {
+  const { track, cutDepth, halfWidth } = panel;
+  const b = new Builder();
+  b.box(46, .4, 218, 0, -.25, 0, '#999381');
+  if (cutDepth) {
+    const n = Math.ceil(track.length / (low ? 15 : 6));
+    for (const side of [-1, 1]) {
+      function point(i: number, v: number, h: number) {
+        const p = track.point(track.length * i / n), x = (v + halfWidth + .5) * side;
+        return [p.x - p.dz * x, p.bedY + h, p.z + p.dx * x];
+      }
+      const top = (i: number, v: number) => point(i, v, cutDepth);
+      for (let i = 0; i < n; i++) {
+        const a = side === 1 ? i : i + 1, z = side === 1 ? i + 1 : i;
+        if (bare) b.quad(point(a, 0, -.05), top(a, 0), top(z, 0), point(z, 0, -.05), '#948675');
+        b.quad(top(a, 0), top(a, 3), top(z, 3), top(z, 0), '#c8beab');
+        b.quad(top(a, 3), top(a, 8), top(z, 8), top(z, 3), '#8b9a70');
+        b.quad(point(z, 8, -.05), top(z, 8), top(a, 8), point(a, 8, -.05), '#948675');
+      }
+      for (const end of [0, n]) {
+        const l = (end === 0) === (side === 1) ? 0 : 8, r = 8 - l;
+        b.quad(point(end, l, -.05), point(end, r, -.05), top(end, r), top(end, l), '#948675');
+      }
+    }
+  }
+  const ground = new THREE.Mesh(b.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+  ground.name = 'Study ground';
+  ground.receiveShadow = true;
+  return ground;
+}
