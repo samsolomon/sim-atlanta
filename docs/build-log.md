@@ -7548,3 +7548,7 @@ Christmas in the city had two end dates. House lights, yard trees, the Woodruff 
 On the [600 m crossing](log/rail-kit-k2b/150-day.jpg), the Low track had 19,808 triangles. The sleepers were still separate faces even where a whole metre spans only a few pixels. Blending them into the ballast colour let the rails and deck run in longer strips. The new mesh stops each strip at a grade change, a girder break or a tight bend. Even with the ends of the girders closed, the crossing now takes 1,744 triangles.
 
 [At 900 m](log/rail-kit-k2b/900-night.jpg) the same buffers draw 808 triangles including the parapets and a lit lamp. Drawing less saves no storage by itself. When the old north edge loads, just 179,368 bytes remain above the two-megabyte reserve. The [strip estimate](../web/scripts/rail-kit/low-budget.md) only works if the new and old areas hand over their detailed track in stages.
+
+### 2026-12-24 · Two switches at Canterbury
+
+The Red and Gold lines share track beyond Lindbergh. The [fork in plan](log/rail-kit-k3/plan-day.jpg) shows two switch points staggered by about 22.5 m. Where a wheel can take either route, drawing two complete tracks would put one sleeper on top of another. Cutting the strips wherever their edges change order gives the [crossing](log/rail-kit-k3/frog-day.jpg) a single running surface. In the Models lab, both switches together cost 972 triangles on High. Low keeps all 120 triangles of steel and uses another 16 for ballast. The two mapped 400 Line branches have bridge tags. The height of the North Line here is still open.
