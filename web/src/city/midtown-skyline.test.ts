@@ -5,7 +5,9 @@ import { GroundGrid } from '../terrain/grid';
 import { createDowntownTerrain } from '../terrain/model';
 import type { VBuilding } from '../vignette/world';
 import { pointInRing } from '../vignette/geom';
+import { showHoliday } from './holiday-lights';
 import { createSkylineLandmark } from './midtown-skyline';
+import { CROWN_HOLIDAY } from './midtown-skyline-symphony';
 
 const row = JSON.parse(readFileSync(new URL('../../../pipeline/prototypes/square-board/midtown-upper/context.json', import.meta.url), 'utf8'));
 const tower: VBuilding = row.buildings.find((b: VBuilding) => b.id === 'osm:way:39450314');
@@ -127,6 +129,28 @@ it('mounts Tower Square at 206 m and feeds night lighting to its return walls', 
   // Aimed between two storeys' panes, above the transfer beam, where only the backing stands.
   const ray = new Raycaster(new Vector3(467.7, 20.75, -2200), new Vector3(0, 0, 1));
   expect(ray.intersectObject(model.group)[0].point.z).toBeLessThan(-2095.8 - 32);
+});
+
+it('lights the 1180 Peachtree sails red and green only while the holiday lights are up', () => {
+  const building: VBuilding = row.buildings.find((b: VBuilding) => b.id === 'osm:way:885660351');
+  const model = createSkylineLandmark([building], building, -8, () => -3)!;
+  const [north, south] = [0, 1].map(i => (model.group.getObjectByName(`1180 veil ${i}`) as Mesh).material as MeshLambertMaterial);
+  const plain = '#d5dfdc', hex = (m: MeshLambertMaterial) => `#${m.emissive.getHexString()}`;
+  try {
+    model.setNight(1);
+    expect([hex(north), hex(south)]).toEqual([plain, plain]);
+    showHoliday(true);
+    model.setNight(1);
+    expect([hex(north), hex(south)]).toEqual(CROWN_HOLIDAY.veils);
+    // Two colours, one shader program.
+    expect(north.customProgramCacheKey()).toBe(south.customProgramCacheKey());
+    model.setNight(0);
+    expect([north.emissiveIntensity, south.emissiveIntensity]).toEqual([0, 0]);
+    expect([north.color.getHex(), south.color.getHex()]).toEqual([0xffffff, 0xffffff]);
+    showHoliday(false);
+    model.setNight(1);
+    expect([hex(north), hex(south)]).toEqual([plain, plain]);
+  } finally { showHoliday(false); }
 });
 
 it('draws 1180 Peachtree as one textured curtain wall with two curved, night-lit veils', () => {
