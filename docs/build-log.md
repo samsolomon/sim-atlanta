@@ -7463,3 +7463,16 @@ spots again after crossing the join and coming back, when City kept the near
 trees. [The adjusted far trees](log/i285-tile-pr2/14-night.jpg) now average
 7.36 beside 7.64 on High and 7.37 beside 7.22 on Low. The 26 daylight rows
 kept every pixel.
+
+### 2026-12-23 · The expensive moment is the swap
+
+One old strip can still be drawing while a Worker decodes a replacement.
+In the tile experiment, both count until the Worker drains. The Low selection
+has 100 MiB and 220 draws to spend. Keeping the same wall vertices and editing
+only the index stream lets the camera leave a cell and come back without adding
+a draw for every fragment. A test reverses that move across a shared join.
+
+At [3 and 10 km](log/i285-tile-pr3/cuts.jpg) the two Worker counts matched.
+The first measurement blamed the east row for a shader compiled while the
+row was downloading. Counting only the draws involved cleared that alarm.
+A 9.75 MB stale reservation during a camera move recovered on the next cut.

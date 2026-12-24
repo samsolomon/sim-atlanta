@@ -9,7 +9,7 @@ export default defineConfig(env=>{
   const output=process.env.I285_TILES;
   if(!output)throw Error('Provide I285_TILES outside the site');
   return mergeConfig(base(env), {
-    test:{include:['scripts/tiles/pack.bake.ts','scripts/tiles/look.test.mjs'],testTimeout:600000},
+    test:{include:['scripts/tiles/pack.bake.ts','scripts/tiles/*.test.mjs'],testTimeout:600000},
     plugins:[{
       name:'tile-comparison', enforce:'pre',
       resolveId(id:string){ if(id==='virtual:tile-look')return '\0'+id; },
@@ -22,17 +22,26 @@ export default defineConfig(env=>{
         if(env.mode==='test')return;
         if(id.endsWith('/city/city.ts')){
           replace('if (import.meta.env.DEV) {\n    // Dev-only: frame a camera','if (true) {\n    // Dev-only: frame a camera');
-          return code;
+          replace('if (!holdEast) eastFar?.tick(ts);', `
+      sampleView(camera,controls.target,renderer,!!traffic || !trafficOptions,quality);
+      if (!holdEast) eastFar?.tick(ts);`);
+          replace("perf.phase('city:first-frame');", "perf.phase('city:first-frame'); void (whiteModel?.revealed ?? Promise.resolve()).then(colour);");
+          replace('  installGlassFloor(glassFloorStrength(', '  selectTier(quality);\n  installGlassFloor(glassFloorStrength(');
+          return "import {selectTier,colour,sampleView} from '../../scripts/tiles/session';\n"+code;
         }
         if(!id.endsWith('/city/east-far.ts'))return;
+        replace('  async function load(row: string) {',`
+  function load(row:string){return loadReserved(row,token=>loadRow(row,token));}
+  async function loadRow(row:string,token:any) {`);
         replace('    strip ??= makeStrip();',`
-    const detail = await prepare(row);
+    const prepared = await prepare(row,token);
     if(disposed || o.signal?.aborted || !wanted.includes(row)){bridge?.dispose();return;}
+    if(held.has(row)&&!prepared.parts){bridge?.dispose();return;}
     strip ??= makeStrip();`);
-        replace('    const lamps = form.glows',`    form.masses = combine(form.masses,detail);
+        replace('    const lamps = form.glows',`    const detail=publish(row,token,prepared,form.land);\n    const coarseMasses = form.masses;\n    form.masses = combine(form.masses,detail);
     const lamps = form.glows`);
         replace('const trees = (city.trees ?? []).slice(0, city.treeLowCount);',
-          "const trees = enabled && row !== 'r16' ? [] : (city.trees ?? []).slice(0, city.treeLowCount);");
+          "const trees = scale && hasDetail(row) ? [] : (city.trees ?? []).slice(0, city.treeLowCount);");
         replace("row: string, rail: readonly RowRailRun[]) {","row: string, rail: readonly RowRailRun[], scale?:number) {");
         replace("undefined, FAR.pxPerM[quality]","undefined, scale ?? FAR.pxPerM[quality]");
         replace("    const lamps = form.glows",`
@@ -44,7 +53,7 @@ export default defineConfig(env=>{
       ground.receiveShadow=true;
       ground.visible=false;
       ground.raycast=()=>{};
-      group.add(ground);
+      observePrograms(ground); group.add(ground);
       form.focus=ground;
     }
     const lamps = form.glows`);
@@ -55,12 +64,36 @@ export default defineConfig(env=>{
       const m=entry.focus;
       m.removeFromParent(); m.material.map.dispose(); m.material.dispose(); m.geometry.dispose();
     }`);
+        replace('wanted = farRows(view, new Set(held.keys()));',
+          'wanted = rankRows(farRows(view,new Set(held.keys())),view.visible,view.built);');
+        replace('    held.set(row, { ...form, lamps, railGround, shown: false });',`
+    const entry={ ...form, lamps, railGround, shown: false };
+    const previous=held.get(row);
+    if(previous)dropLamps(previous);
+    held.set(row,entry);
+    if(previous?.shown){ show(row,entry,true); rebuild(); }
+    if(detail.length)backing(row,()=>{
+      entry.masses.dispose();
+      entry.masses=coarseMasses;
+      if(entry.focus){
+        const m=entry.focus;
+        m.removeFromParent(); m.material.map.dispose(); m.material.dispose(); m.geometry.dispose();
+        entry.focus=undefined;
+      }
+      if(entry.shown)rebuild();
+    });`);
+        replace("const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing));",
+          "const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing)) ?? wanted.find(id=>!failed.has(id)&&refine(id,view,FAR.orbitM));");
+        replace('    group.add(land, masses);','    observePrograms(land); observePrograms(masses); group.add(land, masses);');
+        replace('held.clear();','for(const row of held.keys())forget(row); held.clear();');
+        replace('held.delete(row);','held.delete(row); forget(row);');
+        replace('if (dirty) rebuild();\n      if (now', 'if (dirty) rebuild();\n      if(strip)updateCells(strip.masses.geometry);\n      if (now');
         replace('night.value = value;', 'night.value = value; if(strip) shade(strip.masses.geometry,value);');
         replace('farWindows(mesh.geometry, parts);', `{
         farWindows(mesh.geometry, parts);
-        if(enabled) bindCrowns(mesh.geometry,parts,night.value);
+        if(enabled){cells(mesh.geometry,parts); bindCrowns(mesh.geometry,parts,night.value);}
       }`);
-        return "import {bindCrowns,shade} from '../../scripts/tiles/crowns.mjs';\nimport {prepare,combine,enabled} from '../../scripts/tiles/prepare';\n"+code;
+        return "import {cells} from '../../scripts/tiles/cells.mjs';\nimport {observePrograms,refine,rankRows,backing,hasDetail,forget,updateCells} from '../../scripts/tiles/session';\nimport {bindCrowns,shade} from '../../scripts/tiles/crowns.mjs';\nimport {loadReserved,prepare,publish,combine,enabled} from '../../scripts/tiles/prepare';\n"+code;
       }
     }]
   });
