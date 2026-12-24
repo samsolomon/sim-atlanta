@@ -10,6 +10,8 @@ From the front yards of Ansley Park to the lights above the Botanical Garden’s
 
 The soundtrack pairs an original Eleven Music v2.5 instrumental with two CC0 field recordings: [Train Pass By](https://sample.cloud/sounds/ast_01M8Z6Y76EE2FAMMZJGKQBKVFY) by GreekIrish and the winter wind from [Park ambiences](https://opengameart.org/content/park-ambiences) by Thimras.
 
+Generated film scores are [excluded from MIT](../../LICENSE) and are not licensed for reuse or redistribution. Both field recordings remain CC0.
+
 ## From the build log
 
 These silent clips show the city during development. Some include camera controls or side-by-side comparisons. Dates are when the clips entered the repository.
