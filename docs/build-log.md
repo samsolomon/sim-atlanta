@@ -7520,3 +7520,9 @@ white steel behind it drops to 30% so it stops washing out the colour. Each
 sail was already its own mesh, so there is no extra draw and no new shader.
 
 ![1180 Peachtree's red and green sails at 9 pm on Christmas Eve](log/1180-christmas/night.jpg)
+
+## 2026-12-24 · The first frame of Christmas
+
+Of the 720 frames in [Christmas Eve in Atlanta](videos/README.md), the one we had to fix after the film was finished was the very first. The opening fade gave us a black thumbnail when we shared it. Now the tree in Ansley Park is lit from frame one. The two-second fade at the end stays.
+
+The longest shot lasts eight seconds. In the snow beneath the passenger train, a freight headlight moves the other way. [The crossing](log/christmas-eve/crossing.jpg) is staged for the film.
