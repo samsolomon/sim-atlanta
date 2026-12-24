@@ -337,7 +337,7 @@ the increase. The single-run difference is consistent with timing noise.
 
 ### Final look · 92e67b08e
 
-The final preview pins strip index
+The first finish preview pinned strip index
 `dc6026779e36bddf9426733e6a33ad3285acf50fcc13edfbd1381ce0b0020080`.
 The inferred brick, stucco, glass, stone and deck colours come from
 City’s generic building palette. Each footprint keeps its roof colour
@@ -392,10 +392,43 @@ In a paired 4× CPU run, the busy check first held S1 at 3.41–3.46 s.
 The far request started at 18.55–19.08 s. The parents were present by
 18.79–19.34 s. The delay preceded both Worker preparation and the parent
 downloads. The study now allows that S1 request during nearby builds
-until the first material exists. The same admission and publication
+on the first S1 attempt only, before materials exist. The same admission and publication
 checks apply. No visitor code imports this configuration.
 
 The initial 4× trial reduced the candidate opening difference from
 +6,241 to +241 ms. The two scripted moves took 230 and 355 ms. These
-are emulation results. The earlier full replay and images above measure
-the final art before this scheduling change.
+are emulation results. The earlier full replay above measures
+the art before the scheduling and large-roof changes.
+
+
+### Large flat roofs and the first S1 request
+
+The final index is
+`44f7042ff07fa36bbc9f905be623d6aac38f48bd6d49eefca86de5d63bb663a9`.
+Re-bake the strip and rebuild the preview. The visitor path is unchanged.
+A 6.4 m height estimate made the 70,364 m² Lenox roof read as dark asphalt.
+Flat meshes covering at least one hectare now draw from City’s membrane
+and gravel greys. The rule uses the footprint and the actual mesh shape,
+not a specific name or site. Roof material and pitch are inferred.
+
+| Source class | Eligible | Changed |
+|---|---:|---:|
+| Unclassified | 10 | 6 |
+| Parking | 7 | 4 |
+| Retail | 4 | 2 |
+| Apartments | 3 | 3 |
+| Commercial | 2 | 2 |
+| Total | 26 | 17 |
+
+[Counts per leaf](by-area.csv) and [changed roofs](roofs.csv) compare
+all 8,267 strip buildings. Nine eligible roofs already had the chosen
+colour. No outside owner changed. Two strip-owned footprints extend
+across the boundary, a parking structure centred near (3034, −11299)
+and apartments near (3413, −10494). Both remain whole. Positions, wall
+colours, styles and indices match the previous bake. Only roof colour
+and its distant paint change.
+
+The S1 exception is consumed by the first attempt, including an idle tick
+or a cancelled load. No other row can take it. An existing S11 exception
+is independent. The tests cover an interrupted request, materials already
+present and the actual transform on the east-far source.

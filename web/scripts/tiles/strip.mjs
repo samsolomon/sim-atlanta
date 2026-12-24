@@ -83,9 +83,14 @@ export function study(ledger,release){
     if(token)peak.push([performance.now(),ledger.total(),spec.id,[...ledger.held.keys()]]);
     return token;
   };
+  let firstS1=true;
   const api=window.strip={
     peak,failures,live,parents,ledger,
-    needsMaterial(row){return row==='east-s1'&&!masses;},
+    takeOpening(row){
+      if(row!=='east-s1'||!firstS1)return false;
+      firstS1=false;
+      return !masses;
+    },
     materials(a,b){land=a;masses=b;start();},
     connect(s,q,price){scene=s;tier=q;api.priceBytes=price;if(arm==='current')ledger.cap=limits[q];start();},
     testPoint(x,z){if(active&&z<index.mask[3])return {x,z};},

@@ -205,17 +205,20 @@ def _bake(archive, index, out):
         idx = [positions[v] for tri in sh.get_parts(sh.constrained_delaunay_triangles(sh.Polygon(ring)))
                for v in list(sh.orient_polygons(tri, exterior_cw=True).exterior.coords)[:3]]
         xyz = [[x,round(base+h,2),z] for x,z in ring]
-        paint,style,roof_colour = finish(props,h)
+        pitch=0
+        if len(ring)==4 and 3<=h<=10:
+            sides = [math.dist(ring[m],ring[m-1]) for m in range(4)]
+            if min(sides)>=5 and max(sides)<=28:
+                pitch=min(2.6,min(sides)*.22)
+        paint,style,roof_colour = finish(props,h,flat_area=0 if pitch else g.area)
         roof_paint.append((xyz,roof_colour))
         cell['buildings'].append([xyz,base,paint,idx,style])
         if h>10 and g.area>300 and props.get('class')!='parking':
             fixture=unit(g,xyz[0][1])
             if fixture:
                 cell['units'].append((g.area,fixture))
-        if len(ring)==4 and 3<=h<=10:
-            sides = [math.dist(ring[m],ring[m-1]) for m in range(4)]
-            if min(sides)>=5 and max(sides)<=28:
-                cell['roofs'].append([xyz,paint[3:],min(2.6,min(sides)*.22)])
+        if pitch:
+            cell['roofs'].append([xyz,paint[3:],pitch])
         if props.get('name')=='Park Avenue Condominiums':
             park.append([cell['name'], c, len(xyz)])
     if park != [['0-41-26',-11300.63,13]]:

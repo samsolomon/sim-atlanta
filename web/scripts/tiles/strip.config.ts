@@ -37,9 +37,9 @@ export default (env:any)=>{
     if(id.endsWith('/city/east-far.ts')){
       // The first far material unlocks the 36 parents. At the S1 opening
       // near builds can stay busy for seconds after the row is visible.
-      // Keep normal admission, and stop bypassing busy once materials exist.
+      // Consume the opportunity even on an idle tick or a withdrawn load.
       replace('if (view.busy && !early) return;',
-        'if (view.busy && !early && !(window as any).strip?.needsMaterial(row)) return;');
+        'const opening = (window as any).strip?.takeOpening(row); if (view.busy && !early && !opening) return;');
       replace('    return { texture, land, masses };',
         '    (window as any).strip?.materials(land.material,masses.material); return { texture, land, masses };');
       return code;

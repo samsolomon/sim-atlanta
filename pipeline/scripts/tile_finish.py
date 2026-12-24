@@ -21,7 +21,9 @@ def linear(colour):
             for v in bytes.fromhex(colour)]
 
 
-def finish(props,height):
+# City's membrane and gravel swatches for hectare-scale flat footprints.
+# No roof survey is available. Flatness here describes the actual study mesh.
+def finish(props,height,*,flat_area=0):
     seed=sha256(props['id'].encode()).digest()
     cls=props.get('class')
     if cls=='parking':
@@ -33,6 +35,8 @@ def finish(props,height):
     else:
         palette,style=(BRICK,14) if seed[0]%2 else (STUCCO,15)
     roofs=PITCH if height<10 else FLAT
+    if flat_area>=10_000:
+        roofs=FLAT[:6]
     roof=roofs[seed[2]%len(roofs)]
     return linear(palette[seed[1]%len(palette)])+linear(roof),style,'#'+roof
 

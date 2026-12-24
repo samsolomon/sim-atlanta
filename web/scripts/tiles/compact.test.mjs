@@ -124,10 +124,13 @@ it('only prioritises S1 until the first strip material arrives', async () => {
   try {
     study({reserve(){},retryable(){}},{});
     const s=window.strip;
-    expect(s.needsMaterial('east-s1')).toBe(true);
-    expect(s.needsMaterial('east-s11')).toBe(false);
-    expect(s.needsMaterial('r16')).toBe(false);
-    s.materials({},{});
-    expect(s.needsMaterial('east-s1')).toBe(false);
+    expect(s.takeOpening('east-s11')).toBe(false);
+    expect(s.takeOpening('r16')).toBe(false);
+    expect(s.takeOpening('east-s1')).toBe(true);
+    // No material arrived. A withdrawn request still spent its opportunity.
+    expect(s.takeOpening('east-s1')).toBe(false);
+    study({reserve(){},retryable(){}},{});
+    window.strip.materials({},{});
+    expect(window.strip.takeOpening('east-s1')).toBe(false);
   } finally { vi.unstubAllGlobals(); }
 });

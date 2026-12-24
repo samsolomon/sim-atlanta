@@ -139,6 +139,17 @@ class StreetTest(unittest.TestCase):
                     self.assertEqual(pic.getpixel((size//2,size-1)),(118,120,124))
                     self.assertEqual(pic.getpixel((size//2,size-2)),(93,95,102))
 
+    def test_large_flat_roofs_only_change_the_roof_palette(self):
+        from tile_finish import finish, FLAT, PITCH
+        for k in range(20):
+            props={'id':str(k),'class':'commercial'}
+            small,style,roof=finish(props,6.4,flat_area=9999)
+            large,next_style,light=finish(props,6.4,flat_area=10000)
+            self.assertIn(roof[1:],PITCH)
+            self.assertIn(light[1:],FLAT[:6])
+            self.assertEqual((small[:3],style),(large[:3],next_style))
+            self.assertEqual(finish(props,6.4),finish(props,6.4,flat_area=9999))
+
     def test_stable_finishes_and_roof_setback(self):
         from tile_finish import finish, unit
         props={'id':'tower','class':'office'}

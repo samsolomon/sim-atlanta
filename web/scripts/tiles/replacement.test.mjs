@@ -78,7 +78,7 @@ it('installs the initial S1 exception in the real east-far busy gate', async () 
     const id='/src/city/east-far.ts';
     const source=readFileSync(new URL('../..'+id,import.meta.url),'utf8');
     const output=plugin.transform(source,id);
-    expect(output).toContain('if (view.busy && !early && !(window as any).strip?.needsMaterial(row)) return;');
+    expect(output).toContain('const opening = (window as any).strip?.takeOpening(row); if (view.busy && !early && !opening) return;');
     expect(output).not.toContain('if (view.busy && !early) return;');
   } finally {
     vi.unstubAllEnvs();

@@ -7543,6 +7543,15 @@ colour with the existing mesh. The bays are quarter-metre marks in the
 road paint. We had to paint the crossing lanes last or the stripes ran
 straight through them. All of this is inferred scenery in the study.
 
+### 2026-12-24 · A mall the colour of asphalt
+
+The estimate put [Lenox](log/i285-tile-pr5a/01-lenox-high.jpg) just
+6.4 m tall. Colouring short buildings like houses gave 70,364 m² of
+flat roof the shade of a pitched roof. The study now uses membrane
+and gravel greys on flat roofs of at least a hectare. Of 8,267 buildings,
+26 qualified and 17 changed colour. Two of those reach past the painted
+boundary, so the check follows their whole footprint.
+
 ## 2026-12-24 · Checking the east rows in Safari
 
 The first Safari automation run gave us black screenshots even on a solid red
