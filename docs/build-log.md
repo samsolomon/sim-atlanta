@@ -7560,3 +7560,7 @@ A platform can look right from above while a train door opens over a gap. The ne
 ### 2026-12-24 · Two stations in section
 
 In the daylight study at [Buckhead](log/rail-kit-k6/buckhead-massing.jpg), the walk across GA 400 and the crossing at Peachtree bracket a long opening. At [Lenox](log/rail-kit-k6/lenox-massing.jpg), the tunnel runs about 512 m, nearly three times the length of the mapped island. Removing half the street in the second view shows where the train sits below the entrances. These first shapes use local coordinates for review.
+
+### 2026-12-24 · Lindbergh through the cut
+
+At [Lindbergh Center](log/rail-kit-k7/lindbergh-massing.jpg), the mapped island and side platform both span about 189 m. From street level most of the platform lies under the development. The second view removes the near half of the study to show the train beneath the hall. The two through tracks continue towards Canterbury, where the actual split occurs.
