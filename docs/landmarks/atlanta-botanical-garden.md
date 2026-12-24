@@ -108,7 +108,7 @@ hardwoods. The estimated support heights are 21–24 m above the ground at the a
 2.4 m of sag at midspan and hanging strands roughly 4–10 m long. Lamp size, spacing, placement and
 colour bands are tuned for the miniature. The bands hold one moment of the show.
 
-The simulation follows the Atlanta clock from November 27 through January 10, inclusive, in
+The simulation follows the Atlanta clock from November 27 through December 31, inclusive, in
 Auto or Winter. November 27 matches the city's other seasonal lights. The published 2026–27 Garden
 show starts November 14 and ends January 10. The simulation repeats its illustrative window in
 other calendar years. [Garden schedule](https://atlantabg.org/plan-your-visit/atlanta-garden-calendar/garden-lights-holiday-nights/)
@@ -217,7 +217,7 @@ The exact positions and dimensions are estimates. City samples the installation
 with roughly 0.9–1.4 m diameter spheres and 1.8–2.7 m tall cones, at 30
 ground-sampled points spanning approximately 42 by 35 m. After dark the fixtures
 hold one illustrative colour arrangement. By day they use dark glass. The
-display follows the existing November 27 through January 10 City calendar
+display follows the shared November 27 through December 31 City calendar
 and builds on approach. It uses the existing facade emitter in one near draw.
 The full silhouettes end at the near range. The Canopy Walk still has its own
 distant point batch.
