@@ -432,3 +432,24 @@ The S1 exception is consumed by the first attempt, including an idle tick
 or a cancelled load. No other row can take it. An existing S11 exception
 is independent. The tests cover an interrupted request, materials already
 present and the actual transform on the east-far source.
+
+Compare the previous finish on the left with the hectare rule on the right.
+See Lenox [High](10-lenox-high.jpg) and [Low](10-lenox-low.jpg), then the
+complete board [High](11-board-high.jpg) and [Low](11-board-low.jpg).
+
+The combined 30-stop replay retained 2.171 MiB spare Low and 3.903 High.
+Every settled draw and triangle count matched the art replay. Peak reserved
+draws stayed at 218, and wide selection / scene stayed at 194 / 325 Low
+and 197 / 401 High. The longest waits were 300.7 and 254.6 ms respectively.
+Low recovered its housing and diagonal refusals in 161 and 143 ms. No
+coverage errors occurred in 883 Low or 884 High forced-failure frames.
+Six cold Cherokee controls settled within 17.56 s. All 39 focused Vitest
+and 18 Python checks passed.
+
+Lenox on the instrumented study reached ten areas and finished the scripted
+move within +230 ms at 1× and +272 ms at 4× relative to the respective
+controls. The two moves took 46 and 51 ms at 1×, 298 and 311 ms at 4×.
+Every requested child was present. At 4× the candidate counted 17 stalls
+against 14, up 21.4%, which would miss the 20% phone gate. The median
+worst gap increased by 25 ms. The 1× comparison passed every limit.
+This is Chrome emulation. The physical comparison is still required.

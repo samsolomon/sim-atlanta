@@ -21,7 +21,7 @@ any further work. Keep the Canterbury North Line footprint grade-neutral.
 Track routing, station models, normal camera access, merge and deploy
 remain on hold.
 
-The final look source is 92e67b08e. Re-bake the private strip from the
+The final look source is 0cb1c5557. Re-bake the private strip from the
 same archive and rebuild the study. Review sheets 01–07 on both tiers.
 Leave a16, a16b and a16c frozen. The next phone run uses a16d, with
 phase timestamps in the test kit only. The study can start its first
