@@ -73,3 +73,32 @@ it('assigns the two sharp slots deterministically on a four-way tie', async () =
   expect(nearest(rows.reverse(),2200,-10500).map(r=>r.key)).toEqual(order);
   expect(nearest(rows,2600,-10900).map(r=>r.key)).toEqual(['41/26']);
 });
+
+it('limits R16 overlap to one child, including in-flight work in either order', async () => {
+  const {waitsForOverlap}=await import('./strip.mjs');
+  const {Admission}=await import('./admission.mjs');
+  for(const tier of ['low','high']){
+    const ledger=new Admission(tier);
+    const take=id=>ledger.reserve({id,cost:{bytes:1,draws:1,triangles:1}});
+    const a='strip/0/39/30', b='strip/0/39/31', row='near/r16';
+    ledger.retain(take('strip-base'));
+    ledger.retain(take('strip-index/800'));
+    const r16=take(row);
+    expect(waitsForOverlap(ledger,a)).toBe(false);
+    const first=take(a);
+    expect(waitsForOverlap(ledger,b)).toBe(true);
+    ledger.retain(r16);
+    ledger.retain(first);
+    expect(waitsForOverlap(ledger,b)).toBe(true);
+    expect(waitsForOverlap(ledger,'strip-atlas')).toBe(false);
+    ledger.release(row);
+    expect(waitsForOverlap(ledger,b)).toBe(false);
+    const second=take(b);
+    expect(waitsForOverlap(ledger,row)).toBe(true);
+    ledger.cancel(second);
+    expect(waitsForOverlap(ledger,row)).toBe(false);
+    ledger.retain(take(b));
+    expect(waitsForOverlap(ledger,row)).toBe(true);
+    expect(waitsForOverlap(ledger,'near/east-s1')).toBe(false);
+  }
+});

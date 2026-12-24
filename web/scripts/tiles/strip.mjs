@@ -53,6 +53,19 @@ export function nearest(rows,x,z){
   return rows.filter(r=>dist(r)<400).sort((a,b)=>dist(a)-dist(b)||a.key.localeCompare(b.key)).slice(0,4);
 }
 
+// Check both admission orders. A reservation counts from allocation through
+// publication, including a stale upload until its cancellation has finished.
+export function waitsForOverlap(ledger,id){
+  const child=key=>key.startsWith('strip/');
+  if(!child(id)&&id!=='near/r16')return false;
+  let r16=id==='near/r16', children=Number(child(id));
+  for(const key of [...ledger.held.keys(),...[...ledger.pending].map(t=>t.id)]){
+    if(key==='near/r16')r16=true;
+    if(child(key))children++;
+  }
+  return r16&&children>1;
+}
+
 // The only caller is the test camera in strip.config.ts. Parent draws remain
 // valid until every geometry, map and admission ticket for a child is ready.
 export function study(ledger,release){
@@ -62,6 +75,8 @@ export function study(ledger,release){
   const peak=[],live=new Map(),shared=new Map(),parents=new Map(),failures=[];
   const reserve=ledger.reserve.bind(ledger);
   ledger.reserve=spec=>{
+    // The near scheduler retries after the outgoing selection drains.
+    if(waitsForOverlap(ledger,spec.id))return null;
     const token=reserve(spec);
     if(token)peak.push([performance.now(),ledger.total(),spec.id,[...ledger.held.keys()]]);
     return token;
@@ -199,6 +214,15 @@ export function study(ledger,release){
       api.wanted=wanted.map(r=>r.key);
       clear();
       for(const [slot,r] of wanted.entries()){
+        // Do not clear and reload the first child while waiting for R16.
+        // After the normal retry window, leave the other parents coloured.
+        while(stamp===version&&waitsForOverlap(ledger,'strip/'+r.key)){
+          if(performance.now()-api.stopped>=3000){
+            api.finished=performance.now();
+            return;
+          }
+          await new Promise(resolve=>setTimeout(resolve,32));
+        }
         if(stamp!==version)return;
         if(!await load(r,slot,stamp,far)){
           if(stamp!==version)return;
