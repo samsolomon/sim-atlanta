@@ -1,6 +1,6 @@
 # Buckhead is the first slice of the I-285 tree
 
-23 December 2026 · #1157 · #1050 · #1076 · proposal only, awaiting Sam. Studio lead owns integration.
+24 December 2026 · #1157 · #1050 · #1076 · Sam approved the mask and 5A only. Studio lead owns integration.
 **Build the shared surface and a coloured replacement for today's board first.** Prove it at Cherokee Avenue and on real towers before adding Buckhead. Leave the rest of the BeltLine, full production bake and larger desktop cache for later.
 
 M means measured or checked against the named input. E means projected. Limits and acceptance rules come from v4, its decision brief and the Studio gates.
@@ -11,7 +11,7 @@ M · Main `4e0f9452a`, `web/src/square-board/sections.ts` and R72 staged `square
 
 M · [Spike lattice](https://github.com/samsolomon/sim-atlanta/blob/ad8f89e8c/web/src/city/tile-spike/pack.ts) and v4. One root 64 leaves across starts at (−30,600, −32,100). Keep indices 16…59 on each axis at 800 m, covering 1,239.04 km². Levels L0 through L6 contain 1,936 / 484 / 121 / 36 / 9 / 4 / 1 nodes, 2,591 total.
 
-E · At [the planned width](../streaming-plan.md) and z −11,000 the addition is 20.25 km². Bake columns 37…42 and rows 26…31, **36 street leaves** including partials. Mask the last 300 m north and east until authorised. Integer-divide both indices by two per level to rebuild 12 + 4 + 2 + 1 + 1 + 1 ancestors, plus neighbours and their ancestors affected by edge work. Merge existing coverage into shared ancestors. Never renumber when the mask grows.
+The approved addition is **21.6 km²**, x −1000…3500, z −11300…−6500. The north boundary moved 300 m to keep Phipps Plaza whole. Use columns 37…42 and rows 26…31, **36 street leaves**, with no north mask. Only x 3500…3800 remains masked. Draw Park Avenue Condominiums whole with one stable owner and bounds extending into the neighbour. Keep the boundary fixed despite cuts through part of Lenox station parking and the west side of Bobby Jones Golf Course. Integer-divide both indices by two per level to rebuild 12 + 4 + 2 + 1 + 1 + 1 ancestors, plus neighbours and their ancestors affected by edge work. Merge existing coverage into shared ancestors. Never renumber when the mask grows.
 
 ## Proposed PR order, all behind one default-off flag
 
@@ -29,11 +29,11 @@ E · At [the planned width](../streaming-plan.md) and z −11,000 the addition i
 
 ## Release stops
 
-Tile totals across the entire selection are Low 100 MiB / 1.5M triangles / 220 draws and High 210 MiB / 5.5M / 380. All scene ceilings also hold. Low walk settled heap (including April and July) ≤345 MiB, High east walk peak ≤460 MiB with no added cost and end heap after GC within +2 MiB of same-session main. Report all three interleaved pairs and medians. Zero new programs (High visit 98/100, Low 83), calls no higher than main, Midtown Christmas ≤1,528,000 triangles. Require full perf suite and nine stable distinct frames including mounted IDs, geometry and generations after queues drain.
+Tile totals across the entire selection are Low 100 MiB / 1.5M triangles / 220 draws and High 210 MiB / 5.5M / 380. All scene ceilings also hold. Low walk settled heap (including April and July) ≤345 MiB, High east walk peak ≤460 MiB with no added cost and end heap after GC within +2 MiB of same-session main. Report all three interleaved pairs and medians. Zero new programs (sweeps 97 High and 82 Low, existing 83 Low exceptions only), calls no higher than main, Midtown Christmas ≤1,528,000 triangles. Require full perf suite and nine stable distinct frames including mounted IDs, geometry and generations after queues drain.
 
-Stop on gaps, white fallback, visible seams, lost vehicles, unapproved regressions, any budget breach, colour or refinement over 8 s, frame gaps over 400 ms or below 30 fps. Repeat cold, warm, reload and same-tab navigation on A16 via coordinator with hashed serve trees. Include Worker bytes in the 12 MiB opening trial. Separate true reloads from navigations retaining prior documents. M · Decision brief found ≤6.94 MiB yet first complete S11 took 30.4–40.7 s by day. Later R72 trials saw 7.8 s with early loading before combining fixes. Verify combined startup and return independently.
+Stop on gaps, white fallback, visible seams, lost vehicles, unapproved regressions or any budget breach. On Studio require colour and refinement within 8 s, no frame gap over 400 ms and at least 30 fps. On A16 compare candidate with current in the same alternating ABBA run. Ready may be at most 0.5 s later, the count of stalls over 150 ms at most 20% higher and the median of per-load maximum gaps at most 100 ms higher. Also list the single highest gap. Repeat cold, warm, reload and same-tab navigation on A16 via coordinator with hashed serve trees. Include Worker bytes in the 12 MiB opening trial. Separate true reloads from navigations retaining prior documents. M · Decision brief found ≤6.94 MiB yet first complete S11 took 30.4–40.7 s by day. Later R72 trials saw 7.8 s with early loading before combining fixes. Verify combined startup and return independently.
 
-**Sam's decisions** — Confirm the proposed strip mask, judge the middle-distance comparisons and approve the measured compact versus hot-pack tradeoff before expansion. Hold rollout for a separate go.
+**Sam's decisions** — Price the interchange, malls, towers and housing first. Stop before baking the strip if the four samples cannot fit. Keep transport (5B) and camera expansion (5C) for separate approvals. Hold rollout for a separate go.
 
 ### Architect review · 23 December 2026
 
