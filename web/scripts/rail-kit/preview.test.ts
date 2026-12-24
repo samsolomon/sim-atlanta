@@ -6,7 +6,7 @@ import { loadFixture, selectedFixture } from './preview';
 
 it('only opens studies for an explicit dev Models query', () => {
   for (const q of ['', 'view=models&dev', 'view=models&kit=median', 'view=city&dev&kit=median',
-    'view=models&v=cq400', 'view=models&v=cq400&dev&kit=median'])
+    'view=models&v=cq400', 'view=models&dev&kit=median&model=cq400', 'view=models&v=cq400&dev&kit=median'])
     expect(selectedFixture(new URLSearchParams(q))).toBeUndefined();
   expect(selectedFixture(new URLSearchParams('view=models&dev&kit=median'))).toBe('median');
 });

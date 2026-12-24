@@ -8,7 +8,7 @@ export interface Study {
 export type Fixture = (params: URLSearchParams, low: boolean, night: { value: number }) => Study;
 
 export function selectedFixture(params: URLSearchParams) {
-  if (params.get('view') !== 'models' || !params.has('dev') || params.has('v')) return;
+  if (params.get('view') !== 'models' || !params.has('dev') || params.has('v') || params.has('model')) return;
   return params.get('kit') || undefined;
 }
 

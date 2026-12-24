@@ -10,13 +10,14 @@ export function patchLab(source: string) {
   };
   replace('mountLab();', `
     import { loadFixture } from '/scripts/rail-kit/preview.ts';
-    const kitParams = new URLSearchParams(location.search);
+    // The app rewrites v to model and fills in cq400 before it imports Models.
+    const kitParams = new URL(performance.getEntriesByType('navigation')[0]?.name ?? location.href).searchParams;
     const kitFixture = await loadFixture(kitParams);
     let kitStudy;
     mountLab();`);
   replace('  scaleFigure = undefined;', `  scaleFigure = undefined;
     kitStudy = undefined;
-    if (kitFixture && !new URLSearchParams(location.search).has('v')) {
+    if (kitFixture && model === 'cq400') {
       kitStudy = kitFixture(kitParams, low, night);
       cars = kitStudy.meshes;
       track.visible = longTrack.visible = ground.visible = false;
