@@ -50,43 +50,97 @@ sibling and a stale completion while the old selection remains visible.
 
 ### 5A civil reservations · 24 December 2026
 
-The study index pins nine inferred footprints in one hashed packet. The bake
-uses the GTFS stop centres and local Overture subway tangent, reserves ground
-before cutting leaves and excludes overlapping generic buildings and crowns.
-Bounds below are rounded metres in City x and z. Grades are ground elevations
-in the DEM datum, before subtracting 323.8 m for City. The stored polygons,
-rather than these bounding rectangles, define the reserved land.
+The index pins 27 footprints in one hashed packet. Grade once before
+subdivision, then exclude conflicting crowns and generic buildings. Keep
+the archived inclusive edge at −6500. The bounds below are rounded City
+metres. Grade is in the USGS DEM datum before subtracting 323.8 m for City.
+The packet stores exact polygons, owners and inferred levels. These are
+ground and clearance reservations for later kit parts. They establish
+neither boarding faces nor surveyed railhead elevations.
 
-| Site and owner | Platform or main footprint (x, z) | Concourse or lead (x, z) | Ground grade |
-|---|---|---|---|
-| Buckhead 0/41/27 | 2150…2274, −10552…−10347 | 2156…2268, −10501…−10399 | 292.8 m |
-| Lenox 0/42/27 | 2978…3176, −10239…−10099 | 3024…3131, −10225…−10112 | 283.5 m |
-| Lindbergh Center 0/40/30 | 2011…2107, −7843…−7626 | 2008…2110, −7778…−7691 | 265.6 m |
-| Armour Yard 0/40/31 | 1497…2288, −6823…−6585 | 1433…1877, −7065…−6500 | 249.6 m yard, local lead |
-| Guideway 0/41/29 | 1418…3500, −11300…−6500 | Both branches | Local |
+| Footprint | Owner | x | z | Treatment |
+|---|---|---|---|---|
+| Buckhead platform | 0/40/26 | 2077…2199 | −10689…−10483 | At grade, 290.8 m at centre |
+| Buckhead concourse | 0/40/26 | 2082…2194 | −10637…−10535 | Surface reference 291.7 m |
+| GA 400 median | 0/41/27 | 2073…2389 | −10697…−10182 | 289.7 → 292.4 → 286.3 m |
+| Peachtree entrances | 0/41/27 | 2182…2271 | −10450…−10356 | 302.4 m local reference |
+| Lenox platform | 0/42/27 | 3044…3242 | −10275…−10135 | Below ground, no assigned track height |
+| Lenox concourse | 0/42/27 | 3090…3196 | −10262…−10148 | Surface reference 283.6 m |
+| Lenox tunnel | 0/42/27 | 2908…3359 | −10347…−10040 | Surface preserved above platform |
+| East Paces Ferry entrances | 0/42/27 | 3031…3134 | −10243…−10172 | 289 m local reference |
+| Southwest cut and mouths | 0/41/27 | 2840…2927 | −10063…−9965 | 277.4 m |
+| Northeast cut and mouths | 0/42/27 | 3337…3447 | −10401…−10318 | 280.8 m |
+| Lindbergh Center platform | 0/40/30 | 1981…2079 | −7723…−7507 | Island and side, open cut |
+| Lindbergh concourse | 0/40/30 | 1979…2081 | −7659…−7571 | Surface reference 265.2 m |
+| Lindbergh cut | 0/40/30 | 1981…2104 | −7874…−7507 | 259.7 m |
+| Uptown covered reach | 0/40/30 | 2006…2154 | −8110…−7570 | Retain cover footprint above cut |
+| Canterbury Junction | 0/41/29 | 2559…2681 | −8689…−8570 | Preserve 276.5 and 276.8 m |
+| 400 Line bridge | 0/41/28 | 2650…2974 | −9479…−8652 | Reserve span above existing terrain |
+| North Line allowance | 0/41/28 | 2647…2941 | −9950…−8650 | Grade-neutral, bridge at fork unconfirmed |
+| Armour Yard | 0/40/31 | 1497…2288 | −6823…−6585 | 249.6 m |
+| Armour lead | 0/40/31 | 1433…1877 | −7065…−6500 | Smoothed ground |
+| Remaining guideway | 0/42/27 | 1418…3500 | −11300…−6500 | Smoothed ground |
 
-Platforms have 210 × 36 m of ground, widened to 54 m at Lindbergh.
-Each transverse hall has 70 × 90 m at platform ground grade. The yard
-and stations use median ground with a 20 m transition. A 6 m buffer per
-alignment follows smoothed terrain with a 20 cm cut. Flat pads take priority
-and roads retain paint through crossings. The archived inclusive boundary
-wins at −6500. Use these ground surfaces for future supports without a new
-terrain pass. Railheads, platform decks and vertical clearances still need
-their own profiles. No station models or vehicle paths ship in 5A.
+The mapped platforms sit up to a train length away from their GTFS stop
+coordinates. Use the mapped centres and local track tangents for 210 × 36 m
+reserves, widened to 54 m at Lindbergh, and 70 × 90 m transverse halls.
+Reserve the two access points at each of Peachtree and East Paces Ferry
+as inferred 14 m circles. The median has six cover intervals (three per
+direction) and a separate openings mask. Their owners in packet order
+are 0/40/26, 0/40/27, 0/41/27, 0/41/27, 0/41/27 and 0/40/26. The openings
+belong to 0/40/27. Leave the floor under future covers. Build no aerial
+station pads or piers. Use a 10 m cut shoulder and a 20 m transition for
+the yard and the 6 m guideway buffer with its 20 cm bed. Crossing roads
+retain their paint. No station, deck or track models ship here.
+
+#### Elevation evidence
+
+Compare [USGS bare-earth samples](https://prd-tnm.s3.us-west-2.amazonaws.com/StagedProducts/Elevation/1m/Projects/GA_Statewide_2018_B18_DRRA/TIFF/USGS_1M_16_x74y375_GA_Statewide_2018_B18_DRRA.tif)
+on the nearest 5 m vertex with Overture 2026-11-18.0 rail flags, mapped
+levels and the station references below. All depths, approach grades and
+transition distances are inferred. The DEM can drop the Peachtree and
+Uptown decks. Do not raise the formation to fill in those decks.
+
+* [Buckhead](https://itsmarta.com/pdfs/Buckhead%20Station%20Profile.pdf)
+  is at grade in the median. The [island](https://www.openstreetmap.org/way/319512573)
+  centre at (2138, −10586) samples 290.8 m. Preserve that value. Follow
+  the two different sets of cover intervals from −10693 to −10188.
+* [Lenox](https://itsmarta.com/pdfs/Lenox%20Station%20Profile.pdf) describes
+  subsurface track on page 3. The [two](https://www.openstreetmap.org/way/83179427)
+  [alignments](https://www.openstreetmap.org/way/38985801) are layer −1.
+  The west mouths (2919, −10048) and (2915, −10054) sample 278.6 and
+  278.5 m. The east mouths (3353, −10327) and (3346, −10339) sample
+  281.8 and 280.9 m. Cut 1.2 and 1.1 m west, 1.0 and 0.1 m east to
+  allow the paired approaches. Keep the 283.5 m surface at (3143, −10205).
+  The terrain stops at the portal slope. Future fascias and underground
+  running remain separate work.
+* [Lindbergh Center](https://itsmarta.com/pdfs/Lindbergh%20Station%20Profile.pdf)
+  has an [island](https://www.openstreetmap.org/way/697038157) and
+  [side platform](https://www.openstreetmap.org/way/697038158). Mapped
+  openings at (2016, −7575), (2027, −7572) and (2048, −7722) sample 260.1,
+  259.3 and 259.9 m. Use 259.7 m in the cut, 5.5 m below the surface
+  sample at (2030, −7615).
+* [Canterbury](https://www.openstreetmap.org/node/945507928)
+  [switches](https://www.openstreetmap.org/node/2074265178) lie at
+  (2656, −8659) and (2669, −8677). Only the 400 Line has level 1 spans
+  at the fork. The continuing [North](https://www.openstreetmap.org/way/9254055)
+  [tracks](https://www.openstreetmap.org/way/9254401) have no such tags
+  there. A later span farther north does not establish one at the split.
+  Map evidence © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 ### 5B acceptance · held for approval
 
 Extend the shared row and Midtown kit for median clearance on GA 400,
-a directed Lindbergh junction with both branch pairs and stop offsets,
+a directed junction at Canterbury about 1.1 km northeast of Lindbergh,
 and reusable turnout ladders at Armour beyond the existing R16 lead.
-Generalise station alignment, support, platform and hall dimensions for
-aerial stations. Keep the shared ballast and rail appearance.
+Generalise station alignment, support, platform and hall dimensions.
+Keep the shared ballast and rail appearance.
 
 Trace every car on every MARTA route in both directions across −6500 and
 each internal edge. Position, height, spacing and appearance must match
 the existing track. No cut-off cars, gaps, height jumps or spacing changes
-are acceptable. Check stops at all three stations including both branches
-through Lindbergh. Supply matched day and night views of the −6500 rail
-crossing and all three station sites. Preserve whole consists and picks
-(#1144), bus road and height continuity (#1152) and guideway-backed
-train extent (#1153).
+are acceptable. Check stops at all three stations including both services
+at Lindbergh and the correct onward split at Canterbury. Supply matched
+day and night views of the −6500 rail crossing and all three station sites.
+Preserve whole consists and picks (#1144), bus road and height continuity
+(#1152) and guideway-backed train extent (#1153).
