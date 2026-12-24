@@ -28,7 +28,11 @@ export class Admission {
     return sum([...this.held.values(),...this.pending,...extra].map(v=>v.cost));
   }
   canRefine(orbitM,maxOrbitM){
-    return this.held.has('6/0/0')&&orbitM<=maxOrbitM;
+    // Keep loading missing coloured parents. Spend their one detail retry
+    // only after provisional near estimates shrink or are withdrawn.
+    if(!this.held.has('6/0/0')||!(orbitM<=maxOrbitM))return false;
+    for(const ticket of this.pending)if(ticket.id.startsWith('near/'))return false;
+    return true;
   }
   start(visible) {
     this.generation++;
