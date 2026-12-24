@@ -70,7 +70,10 @@ it('changes the stock crossing structure while keeping the same traffic for comp
     expect(after.meshes.length).toBe(before.meshes.length);
     const carHeight = (meshes: typeof after.meshes) =>
       meshes.find(m => m.name === 'Scale CQ400')!.position.y;
-    expect(carHeight(before.meshes)).not.toBeCloseTo(carHeight(after.meshes), 3);
+    // The stock profile sizes the crossing girder to the 1.85 m minimum,
+    // then clears grade. The raised ramp needs 0.8 m more in the study.
+    expect(carHeight(before.meshes)).toBeCloseTo(4.9 + 1.85 + 0.15 + 0.07, 3);
+    expect(carHeight(after.meshes) - carHeight(before.meshes)).toBeCloseTo(0.8, 3);
   } finally {
     for (const m of [...before.meshes, ...after.meshes]) {
       m.geometry.dispose();

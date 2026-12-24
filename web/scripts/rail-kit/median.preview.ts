@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { NORTH_LINE, northLineGuideway, northLinePiers, northLineProfile, northLineStructure } from '../../src/city/midtown-marta-guideway';
+import { NORTH_LINE, northLineDepths, northLineGuideway, northLinePiers, northLineProfile, northLineStructure } from '../../src/city/midtown-marta-guideway';
 import { Builder, compactAttributes } from '../../src/vignette/geom';
 import { colourDrop } from '../../src/terrain/far-form';
 import { cq400Geometry, cq400Material, LINE_COLORS } from '../../src/vignette/cq400';
@@ -56,8 +56,10 @@ function existingGuideway(input: Median) {
     pts: line.pts.filter(([x]) => Math.abs(x) <= 81),
   }));
   const roads = input.roads.map(r => ({ cls: 'primary', pts: r.axis.pts }));
-  const profile = northLineProfile(input.tracks, spans, input.ground, roads);
-  const piers = northLinePiers(profile, roads, () => false);
+  const draft = northLineProfile(input.tracks, spans, input.ground, roads);
+  const piers = northLinePiers(draft, roads, () => false, spans, input.ground);
+  const depths = northLineDepths(draft, piers);
+  const profile = northLineProfile(input.tracks, spans, input.ground, roads, i => depths[i]);
   return { profile, piers };
 }
 
@@ -120,7 +122,7 @@ const median: Fixture = (params, low, night) => {
     meshes.push(vehicle);
   }
   for (const part of meshes) part.receiveShadow = part.castShadow = true;
-  return { meshes, setNight(on) { lamps.material.emissiveIntensity = on ? 1 : 0; } };
+  return { title: before ? 'North Line study' : 'Median study', meshes, setNight(on) { lamps.material.emissiveIntensity = on ? 1 : 0; } };
 };
 
 export default median;

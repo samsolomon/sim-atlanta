@@ -1,6 +1,7 @@
 import type { Mesh } from 'three';
 
 export interface Study {
+  title: string;
   meshes: Mesh[];
   setNight?(on: boolean): void;
 }

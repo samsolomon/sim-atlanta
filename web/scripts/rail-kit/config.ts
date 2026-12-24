@@ -24,6 +24,13 @@ export function patchLab(source: string) {
       cars = kitStudy.meshes;
       track.visible = longTrack.visible = ground.visible = false;
       for (const part of cars) scene.add(part);
+      const extent = Math.ceil(new THREE.Box3().setFromObject(cars[0]).getSize(new THREE.Vector3()).length() / 2) + 60;
+      sun.position.set(-18, 30, 22).multiplyScalar(extent / 20);
+      Object.assign(sun.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent, far: extent * 6 });
+      sun.shadow.camera.updateProjectionMatrix();
+      document.getElementById('title').textContent = kitStudy.title;
+      document.getElementById('blurb').textContent = 'Illustrative rail study with a CQ400 for scale.';
+      for (const id of ['lines', 'roles', 'platforms', 'motion']) document.getElementById(id).hidden = true;
       setNight(!!night.value);
       return;
     }`);
@@ -45,6 +52,9 @@ export function patchLab(source: string) {
 
 // Run from web with --config scripts/rail-kit/config.ts (Vite or Vitest).
 export default defineConfig({
+  // Discover the lazy fixture dependency before app URL normalization.
+  // A late Vite reload would turn the implicit CQ400 into an explicit pick.
+  optimizeDeps: { include: ['three/addons/utils/BufferGeometryUtils.js'] },
   plugins: [groundBakeCodePlugin(), {
     name: 'rail-kit-models',
     apply: 'serve',
