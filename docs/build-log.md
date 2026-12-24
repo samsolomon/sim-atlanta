@@ -7532,3 +7532,7 @@ The longest shot lasts eight seconds. In the snow beneath the passenger train, a
 In the [rail kit study](log/rail-kit-k1/paths.jpg), the first 200 timetable metres cover 205 metres of track. The branch determines which timetable marks we see on that same trunk. A reverse short turn caught an assumption in the test itself. Its second span is 95 metres long, while a train arriving from either branch has 110 metres there. The study now measures car positions along the track and keeps only the outer cut planes when rows connect. City still uses its existing routes.
 
 The [day](log/rail-kit-k1/armour.jpg) and [night](log/rail-kit-k1/night.jpg) trains pass Armour at the same second of the minute, at 14:07:48 and 22:17:48. Pausing the timetable still let the film grain move. We pinned the animation timestamp too, refreshed shadows and repeated noisy views in a fixed build order. The [controls](log/rail-kit-k1/controls.json) compare all 576,000 pixels per frame. Even the winter close-up's extra shader program was already there before the kit.
+
+## 2026-12-24 · Christmas ends with the year
+
+Christmas in the city had two end dates. House lights, yard trees, the Woodruff Park tree and 1180 Peachtree's sails ran to January 6, and the Botanical Garden's light curtains to January 10. Now everything shares one window: up on November 27, dark at midnight as January 1 begins. New Year's Eve is the last lit night, and 1180 goes back to its white sails without anyone touching it.
