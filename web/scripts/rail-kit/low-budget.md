@@ -12,14 +12,14 @@ Staged MARTA paths 155235 and 155198 within the strip run approximately 5.62 and
 
 | Low allocation | Triangles | Basis |
 |---|---:|---|
-| Running track, supports, parapets and lamps | 37,600 | 8,000 m × 4.7, rounded up from the curved fixture, no far savings credited |
+| Running track, supports, parapets and lamps | 37,600 | 8,000 m × 4.7, including headroom above 2,630 per curved fixture, no far savings credited |
 | Three stations | 5,400 | 1,800 each including covers and access, unbuilt |
 | Armour lead, ladder, sidings and stops | 5,000 | Unbuilt, no shops or parked stock |
 | Canterbury switches | 1,500 | Unbuilt |
 | Four six-car trains | 56,096 | 4 × (2 × 4,188 cab + 4 × 1,412 middle) |
 | **All strip** | **105,596** | **1,499,062** even against the R16 triangle peak, leaving 938 |
 
-Six cars follow vehicle-types.json. Four simultaneous consists are an estimate from the staged schedule, using a 100 m end buffer, interpolating arrival times at the strip edges and counting overlapping trips within each service. This does not bound live bunching, additional ghost passes or service changes. Do not cut trains to meet the estimate.
+Six cars follow vehicle-types.json. Four simultaneous consists are an estimate from the staged schedule, using a 100 m end buffer, interpolating arrival times at the strip edges and counting overlapping trips across active services from 12 December through 16 April. This does not bound live bunching, additional ghost passes or service changes. Do not cut trains to meet the estimate.
 
 ## Residency
 

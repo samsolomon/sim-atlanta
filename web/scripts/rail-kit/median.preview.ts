@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NORTH_LINE, northLineDepths, northLineGuideway, northLinePiers, northLineProfile, northLineStructure } from '../../src/city/midtown-marta-guideway';
 import { Builder, compactAttributes } from '../../src/vignette/geom';
-import { colourDrop } from '../../src/terrain/far-form';
+import { colourDrop, updateFarForms } from '../../src/terrain/far-form';
 import { cq400Geometry, cq400Material, LINE_COLORS } from '../../src/vignette/cq400';
 import { vehicleGeometry, vehicleMaterial } from '../../src/vignette/vehicles';
 import { lowGuideway, registerLowTrack } from './low-guideway';
@@ -79,7 +79,7 @@ const median: Fixture = (params, low, night) => {
     section(mesh, half, low, !before),
     lamps,
   ];
-  if (!before) {
+  if (!before && !light) {
     const concrete = new Builder();
     medianBarriers(concrete, profile, low ? 'low' : 'high');
     const barrier = section(new THREE.Mesh(compactAttributes(concrete.geometry({ byteNormals: true })), mesh.material), half, low);
@@ -90,7 +90,6 @@ const median: Fixture = (params, low, night) => {
     mesh.geometry.dispose();
     barrier.geometry.dispose();
     mesh.geometry = combined;
-    if (light) registerLowTrack(meshes[0], mesh, lamps, far);
   }
   const track = input.tracks[0];
   const u = track.length / 2, p = track.at(u);
@@ -126,10 +125,18 @@ const median: Fixture = (params, low, night) => {
     meshes.push(vehicle);
   }
   for (const part of meshes) part.receiveShadow = part.castShadow = true;
-  return { title: before ? 'North Line study' : 'Median study', meshes, setNight(on) {
-    lamps.material.emissiveIntensity = on ? 1 : 0;
-    lamps.visible = !far || on;
-  } };
+  if (light) registerLowTrack(meshes[0], lamps, far);
+  // The default Low study follows the orbit. An explicit form pins a
+  // comparison even on the other side of the distance boundary.
+  return {
+    title: before ? 'North Line study' : 'Median study',
+    meshes,
+    update: light && !params.has('form') ? eye => updateFarForms(eye, 'low', night.value) : undefined,
+    setNight(on) {
+      lamps.material.emissiveIntensity = on ? 1 : 0;
+      lamps.visible = !far || on;
+    },
+  };
 };
 
 export default median;

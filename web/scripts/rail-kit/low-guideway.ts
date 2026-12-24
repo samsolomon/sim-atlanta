@@ -5,7 +5,7 @@ import { Builder, compactAttributes } from '../../src/vignette/geom';
 import type { Median } from './median';
 
 // Average the dark rail sides into the running strip at City distance.
-const rail = '#675f57', cover = '#d8d2bf';
+const rail = '#675f57', cover = '#d8d2bf', steel = '#a69b8c', parapet = '#b3afa1';
 // The ballast includes the mean colour of the one-metre sleeper pattern.
 const ballast = '#786d5e', concrete = '#a7a49b', wall = '#9d998f';
 
@@ -54,13 +54,17 @@ export function lowGuideway(input: Median, profile: NorthLineProfile) {
     while (j + 1 < samples.length && straight(i, j + 1)) j++;
     const p = samples[i], q = samples[j], span = deck(i);
     const wp = p.half + (span ? 0.5 : 0), wq = q.half + (span ? 0.5 : 0);
+    const atJoin = i === 0 || j === samples.length - 1;
     // One surface through both plinths, flush with the approach ballast.
-    body.quad(point(p, -wp), point(p, wp), point(q, wq), point(q, -wq), span ? concrete : ballast);
+    body.quad(point(p, -wp), point(p, wp), point(q, wq), point(q, -wq), span ? concrete : atJoin ? '#7e7363' : ballast);
     for (const side of [-1, 1]) {
       const left = point(p, side * wp), right = point(q, side * wq);
       if (span) {
         const lip = point(p, side * wp, -0.5), end = point(q, side * wq, -0.5);
         body.quad(left, right, end, lip, concrete);
+        // Use the same chord and start at the flush Low tread. The High
+        // parapet starts at the recessed slab and would overlap by 15 cm.
+        body.quad(left, right, point(q, side * wq, 0.9), point(p, side * wp, 0.9), parapet);
         body.quad(lip, end, point(q, side * (wq - 2.4), -0.15 - q.depth),
           point(p, side * (wp - 2.4), -0.15 - p.depth), '#97948b');
       } else body.quad(left, right, edge(q, side), edge(p, side), wall);
@@ -69,11 +73,20 @@ export function lowGuideway(input: Median, profile: NorthLineProfile) {
         body.quad(point(p, u - width, rise), point(p, u + width, rise),
           point(q, v + width, rise), point(q, v - width, rise), colour);
       };
-      for (const offset of [-0.7175, 0.7175]) strip(offset, 0.04, 0.07, rail);
+      for (const offset of [-0.7175, 0.7175]) strip(offset, 0.04, 0.07, atJoin ? steel : rail);
       strip(side * 1.45, 0.16, 0.3, cover);
     }
     if (span) body.quad(point(p, 2.4 - wp, -0.15 - p.depth), point(q, 2.4 - wq, -0.15 - q.depth),
       point(q, wq - 2.4, -0.15 - q.depth), point(p, wp - 2.4, -0.15 - p.depth), '#7f7c75');
+    if (span) {
+      for (const r of [p, q]) {
+        if (r.bridge) continue;
+        const w = r.half + 0.5, bottom = -0.15 - r.depth;
+        body.quad(point(r, -w), point(r, w), point(r, w, -0.5), point(r, -w, -0.5), concrete);
+        body.quad(point(r, -w, -0.5), point(r, w, -0.5),
+          point(r, w - 2.4, bottom), point(r, 2.4 - w, bottom), '#97948b');
+      }
+    }
     i = j;
   }
   const mesh = new THREE.Mesh(compactAttributes(body.geometry({ byteNormals: true })),
@@ -85,14 +98,11 @@ export function lowGuideway(input: Median, profile: NorthLineProfile) {
 
 /** Register after any lab cropping. City can drive this prefix with its
  * normal 700 m Low hysteresis. The lab can also force either side. */
-export function registerLowTrack(track: THREE.Mesh, supports: THREE.Mesh, lamp: THREE.Mesh, forceFar: boolean) {
-  const { keep } = orderForFar(track.geometry, colourDrop(track.geometry, [rail, cover]));
-  const pierCount = supports.geometry.attributes.position.count - 3 * supports.userData.parapetTriangles;
+export function registerLowTrack(track: THREE.Mesh, lamp: THREE.Mesh, forceFar: boolean) {
+  const { keep } = orderForFar(track.geometry, colourDrop(track.geometry, [rail, steel, cover, parapet]));
   registerFar(track, keep, { shadow: 'low' });
-  registerFar(supports, pierCount, { shadow: 'low' });
   registerFar(lamp, 0, { glowAtNight: true });
   if (forceFar) {
     track.geometry.setDrawRange(0, keep);
-    supports.geometry.setDrawRange(0, pierCount);
   }
 }
