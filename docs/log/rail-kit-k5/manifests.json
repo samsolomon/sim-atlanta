@@ -1,0 +1,20 @@
+{
+  "full": {
+    "count": 457,
+    "sha256": "817038de78cbf9873f198e2d8eeb9ec4ac1e52b6baa508ff159556a5f1620eb2"
+  },
+  "default": {
+    "count": 204,
+    "sha256": "f95c2eb08b74c6a445444664b37588c69a649bef8530b7532c60f2600fa10633"
+  },
+  "data": {
+    "count": 110,
+    "sha256": "25fe55f2d34dcd63793c7aee407febc8f69262fce580a637139ad36cac2e1fbc"
+  },
+  "bundle": {
+    "count": 94,
+    "sha256": "704fd8bdaca607df708233c4089dd4b2897d149dde0bd4103d9030540712682d"
+  },
+  "ground": "44b28a0faf836656",
+  "transport": "f2d98107b7ff0726"
+}
