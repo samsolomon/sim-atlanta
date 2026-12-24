@@ -7497,17 +7497,7 @@ pixels crossed the comparison threshold. The [two High seams](log/i285-tile-pr4/
 changed much more, 28.27% and 23.04%. The old view still spent its second
 row on a distant section. Keeping the nearer pair cost 18 and 16 draws.
 
-## 2026-12-24 · Checking the east rows in Safari
-
-The first Safari automation run gave us black screenshots even on a solid red
-test page. With the display unlocked and the test page visible, all 56 stops
-painted, from Cherokee through eleven east rows to the full board and back.
-Safari also embedded a display profile in its screenshots. Comparing the
-stored colours gave a peak difference of 3.11% of the central crop. Converting
-to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
-show the same streets and roofs in both browsers at both clocks and tiers.
-
-### 24 December 2026 · What fits beside R16
+## 2026-12-24 · What fits beside R16
 
 The first four Buckhead samples appeared to cost more than the sum of the
 old map and its busiest selection. We replayed the same 22 stops with just
@@ -7529,3 +7519,13 @@ GA 400. Both had sampled the paint at the same 5 m interval, skipping
 the same lane markings. Keeping the original metre of paint at each
 edge [put the stripes back](log/i285-tile-pr5a/09-stripes.jpg). The
 older board still uses a darker asphalt at the join.
+
+## 2026-12-24 · Checking the east rows in Safari
+
+The first Safari automation run gave us black screenshots even on a solid red
+test page. With the display unlocked and the test page visible, all 56 stops
+painted, from Cherokee through eleven east rows to the full board and back.
+Safari also embedded a display profile in its screenshots. Comparing the
+stored colours gave a peak difference of 3.11% of the central crop. Converting
+to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
+show the same streets and roofs in both browsers at both clocks and tiers.
