@@ -188,7 +188,13 @@ export function study(ledger,release){
       if(stamp!==version)return false;
       map=sharp?atlas.clone():canvas(size,size);
       const start=sharp?slot*size:0;
-      map.image.getContext('2d').drawImage(bitmap,start,0);
+      const context=map.image.getContext('2d');
+      context.drawImage(bitmap,start,0);
+      // The packet keeps the archived palette on its inclusive last sample.
+      // Live City uses a darker asphalt. Extend the last interior texel to
+      // that boundary for display, without moving the geometry or its UVs.
+      if(!far&&row.coverage[3]===index.mask[3])
+        context.drawImage(bitmap,0,size-2,size,1,start,size-1,size,1);
       map.needsUpdate=true;
       map.repeat.set(65535*(size-1)/(width*map.image.width),65535*(size-1)/(800*size));
       map.offset.set((start+.5)/map.image.width-(x+30600)*map.repeat.x/65535,1-.5/size-(32100-z)*map.repeat.y/65535);

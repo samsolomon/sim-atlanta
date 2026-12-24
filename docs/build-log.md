@@ -7529,3 +7529,15 @@ Safari also embedded a display profile in its screenshots. Comparing the
 stored colours gave a peak difference of 3.11% of the central crop. Converting
 to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
 show the same streets and roofs in both browsers at both clocks and tiers.
+
+### 2026-12-24 · Why an empty car park looked like a lawn
+
+The mapped aisles at Lenox were there. The surface between them was
+missing. We used each at-grade aisle and a stall depth to infer 61,782 m²
+of paving around the mall, leaving the parking decks out of that count.
+A separate mask grades the asphalt, so smoothing a diagonal line cannot
+change which parts of the ground get lowered. The [matched Lenox
+views](log/i285-tile-pr5a/01-lenox-high.jpg) show the change in the private
+study. At the old board edge, all six numerical joins passed and one
+pale texel still traced the boundary. The archived edge carried an earlier
+street colour. That took a rendered comparison to catch.

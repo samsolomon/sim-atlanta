@@ -3,8 +3,9 @@
 [Lenox and Phipps, High](01-lenox-high.jpg) · [Low](01-lenox-low.jpg)
 
 Each sheet shows the same City camera at 13:20 and 22:20 Eastern. The left
-column adds a coloured ground and skyline to City so there is something to
-compare outside the previous board. The right column requests scenery.
+column on sheets 01, 05 and 06 shows the original detailed strip and the
+right shows revised streets and inferred surface parking. Other sheets
+compare coloured backing with the initial detailed strip.
 Only the scripted study can target the extension. Ordinary City still stops
 at −6500.
 
@@ -161,8 +162,8 @@ near paint. At the old edge it also checks the archived decoded heights,
 quantised normals and interpolated 1 m paint. These checks concern the surface.
 Only the matched renders can show the result beside live City scenery.
 
-Two independent bakes and a repeated write matched byte for byte. The
-strip index SHA-256 is `843ce2f8cafeec1b192390dee7170d0c08325c3f51751a3590acbdaf05ebb24a`.
+Two independent original bakes and a repeated write matched byte for byte. The
+original strip index SHA-256 is `843ce2f8cafeec1b192390dee7170d0c08325c3f51751a3590acbdaf05ebb24a`.
 
 ## Visitor build
 
@@ -270,3 +271,26 @@ ticket and launches no network request. The strip base keeps its verified
 index and allows one retry within eight seconds. A sharp child keeps its
 coloured backing and gets one capacity retry inside the three-second
 selection window. A camera change supersedes the old request.
+
+### Street and parking revision
+
+Re-bake the private strip and rebuild the preview with the commands above.
+The revised index is `86c689129b0c2afe079099eec2eea02d7a460527238a28c0d626052b06c3b068`.
+The visitor path never imports the study. The current ground palette uses
+City's street widths, five metres of total casing and asphalt colours.
+Four samples per metre on each axis give diagonal edges partial coverage
+before cutting the 36 leaves. A separate grade mask keeps antialiasing
+from changing which samples get a road bed. Nonzero mapped level intervals
+do not grade the ground. This is surface paint, with transport still held.
+
+The commercial land around Lenox contained mapped parking aisles and no
+mapped surface-lot boundary in the sample. An inferred 8.5 m each side
+of an at-grade aisle represents half a driving lane and one stall depth.
+The 61,782 m² estimate excludes building footprints, raised aisles, walking
+paths, tree centres and civil reservations. It is scenery only.
+
+All 60 internal edges and six existing-board edges passed the pack audit.
+On screen the last archived texel caused a pale hairline above City asphalt.
+Only at the existing board edge the near upload extends the adjacent texel
+by one sample. The packets keep their original inclusive edge, heights and
+normals. No new draws, programs, textures or atlas slots are required.
