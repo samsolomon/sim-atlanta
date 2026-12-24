@@ -85,6 +85,7 @@ export function study(ledger,release){
   };
   const api=window.strip={
     peak,failures,live,parents,ledger,
+    needsMaterial(row){return row==='east-s1'&&!masses;},
     materials(a,b){land=a;masses=b;start();},
     connect(s,q,price){scene=s;tier=q;api.priceBytes=price;if(arm==='current')ledger.cap=limits[q];start();},
     testPoint(x,z){if(active&&z<index.mask[3])return {x,z};},

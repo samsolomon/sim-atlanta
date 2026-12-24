@@ -35,6 +35,11 @@ export default (env:any)=>{
       return "import {geometryBytes as geometryBytesForStrip} from '../core/geometry-bytes';\n"+code;
     }
     if(id.endsWith('/city/east-far.ts')){
+      // The first far material unlocks the 36 parents. At the S1 opening
+      // near builds can stay busy for seconds after the row is visible.
+      // Keep normal admission, and stop bypassing busy once materials exist.
+      replace('if (view.busy && !early) return;',
+        'if (view.busy && !early && !(window as any).strip?.needsMaterial(row)) return;');
       replace('    return { texture, land, masses };',
         '    (window as any).strip?.materials(land.material,masses.material); return { texture, land, masses };');
       return code;

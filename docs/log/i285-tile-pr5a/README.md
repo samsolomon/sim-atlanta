@@ -284,9 +284,9 @@ parents before the scripted camera could move. Parent readiness took
 candidate showed the same pattern at 4× with 137 ms of detail work.
 
 Keep reporting the 500 ms opening comparison. For scripted moves, the
-proposed additional test measures camera move to publication of all
-requested children, with a 1 s median and 1.5 s maximum. This is still
-a proposal. Direct openings retain the original limits.
+additional test measures camera move to publication of all
+requested children, with a 1 s median and 1.5 s maximum. The cold
+limit of +500 ms applies to every row, including scripted moves.
 
 ### Street and parking revision
 
@@ -378,3 +378,24 @@ child on High and none on Low. All six cold Cherokee loads settled in
 coverage errors in 881 Low and 887 High frames. The final audit passed
 60 internal and six old joins. The focused suites passed 37 Vitest and
 17 Python checks. A physical A16 comparison remains open.
+
+
+### Lenox opening · S1 and the parent barrier
+
+Both scripted arms wait for the same 36 parents. They need the first
+east-far material before requesting even the strip index. The original
+comparison placed the first far request behind a busy chain of nearby
+builds. Current could request the S1 far file immediately. The tile arm
+mounted near S1 early but still waited for the far material.
+
+In a paired 4× CPU run, the busy check first held S1 at 3.41–3.46 s.
+The far request started at 18.55–19.08 s. The parents were present by
+18.79–19.34 s. The delay preceded both Worker preparation and the parent
+downloads. The study now allows that S1 request during nearby builds
+until the first material exists. The same admission and publication
+checks apply. No visitor code imports this configuration.
+
+The initial 4× trial reduced the candidate opening difference from
++6,241 to +241 ms. The two scripted moves took 230 and 355 ms. These
+are emulation results. The earlier full replay and images above measure
+the final art before this scheduling change.

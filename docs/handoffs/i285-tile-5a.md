@@ -23,7 +23,9 @@ remain on hold.
 
 The final look source is 92e67b08e. Re-bake the private strip from the
 same archive and rebuild the study. Review sheets 01–07 on both tiers.
-The first three phone kits are distinct. Use only a16c for this look.
-It adds inferred lot markings, rooftop equipment, facade colours and
-night lighting. Keep the original direct-opening limits. The separate
-scripted move timing remains a proposal. The physical phone run is pending.
+Leave a16, a16b and a16c frozen. The next phone run uses a16d, with
+phase timestamps in the test kit only. The study can start its first
+S1 far request during nearby builds to unblock the parent material.
+Keep +500 ms cold readiness on all rows. Also check every requested
+child and the 1 s median and 1.5 s maximum for scripted moves. A16 is
+pending. No merge or work on transport is authorised.

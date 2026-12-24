@@ -115,3 +115,19 @@ it('keeps distinct facade styles, plain roofs and the lamp in a single indexed d
   expect(a.idx).toHaveLength(42);
   expect(a.idx).toBeInstanceOf(Uint16Array);
 });
+
+it('only prioritises S1 until the first strip material arrives', async () => {
+  const {study}=await import('./strip.mjs');
+  const {vi}=await import('vitest');
+  vi.stubGlobal('window',{});
+  vi.stubGlobal('location',{search:'?tiles=candidate'});
+  try {
+    study({reserve(){},retryable(){}},{});
+    const s=window.strip;
+    expect(s.needsMaterial('east-s1')).toBe(true);
+    expect(s.needsMaterial('east-s11')).toBe(false);
+    expect(s.needsMaterial('r16')).toBe(false);
+    s.materials({},{});
+    expect(s.needsMaterial('east-s1')).toBe(false);
+  } finally { vi.unstubAllGlobals(); }
+});
