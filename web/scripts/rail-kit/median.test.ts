@@ -18,6 +18,9 @@ it.each(['straight', 'curved', 'skew'] as const)('clears an elevated ramp on a %
     expect(distToLine(road.axis, c.x, c.z)).toBeGreaterThan(road.halfWidth + 1.6);
   }
   for (const track of input.tracks) {
+    expect(profile.bridgeAt(track, 0)).toBe(false);
+    expect(profile.bridgeAt(track, track.length / 2)).toBe(true);
+    expect(profile.bridgeAt(track, track.length)).toBe(false);
     expect(profile.at(track, 0)).toBeCloseTo(0.13);
     expect(profile.at(track, track.length)).toBeCloseTo(0.13);
     let max = 0;

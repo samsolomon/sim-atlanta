@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { patchLab } from './config';
-import { Box3, Vector3 } from 'three';
+import { Box3, Vector3, Raycaster } from 'three';
 import { loadFixture, selectedFixture } from './preview';
 
 it('only opens studies for an explicit dev Models query', () => {
@@ -35,6 +35,12 @@ it('keeps a full alignment and a lab detail with a train and traffic', async () 
         else expect(size.x).toBeLessThan(120);
         expect(study.meshes.filter(m => m.name === 'Scale CQ400')).toHaveLength(1);
         expect(study.meshes.filter(m => m.name === 'Scale traffic')).toHaveLength(3);
+        // The median axis must leave the skew ramp open. Probe through
+        // both rails at car height and just below the required soffit.
+        for (const y of [1.2, 5.69]) {
+          const ray = new Raycaster(new Vector3(-9, y, -10), new Vector3(0.9, 0, 1).normalize(), 0, 27);
+          expect(ray.intersectObjects(study.meshes.slice(0, 4))).toHaveLength(0);
+        }
         const parts = study.meshes.slice(0, 4).map(m => m.geometry.attributes.position.count / 3);
         expect(parts.every(t => t > 0)).toBe(true);
         if (low) expect(parts[0]).toBeLessThan(high);

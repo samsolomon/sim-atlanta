@@ -27,6 +27,9 @@ export function patchLab(source: string) {
     }`);
   replace('  if (cars.length && width < height', '  if (!kitStudy && cars.length && width < height');
   replace('  night.value = on ? 1 : 0;', '  night.value = on ? 1 : 0; kitStudy?.setNight?.(on);');
+  replace('  const preset = presets[activePreset];', `  const preset = kitStudy && activePreset === '¾ front'
+      ? { ...presets[activePreset], pos: kitParams.has('whole') ? [0, 90, 8] : [-12, 14, 30], target: [0, 0, 0] }
+      : presets[activePreset];`);
   return source;
 }
 

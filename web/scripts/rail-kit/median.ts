@@ -82,14 +82,25 @@ export function medianProfile({ tracks, bridge, roads, ground }: Median) {
     throw Error('Infeasible grade at fixed end');
   // northLineProfile caches the initial heights per track. Read the solved
   // envelope directly so deck vertices and vehicle samples stay together.
-  const at: NorthLineProfile['at'] = (line, u) => {
+  const station = (line: Line, u: number) => {
     const p = line.at(u);
-    const s = line === tracks[0] ? u : nearestOnLine(tracks[0], p.x, p.z).s;
+    return line === tracks[0] ? u : nearestOnLine(tracks[0], p.x, p.z).s;
+  };
+  const at: NorthLineProfile['at'] = (line, u) => {
+    const s = station(line, u);
     const f = Math.min(height.length - 1, Math.max(0, s / 2));
     const i = Math.min(height.length - 2, Math.floor(f));
     return height[i] + (height[i + 1] - height[i]) * (f - i);
   };
-  return { profile: { ...profile, at }, piers };
+  // The original bridgeAt expects one mapped span per running track.
+  // Our span is the shared median axis, 2.4 m away from either track.
+  // Use the same abutment stations as the deck instead of testing whether
+  // a rail is within 0.6 m of the axis and filling the opening with ballast.
+  const bridgeAt: NorthLineProfile['bridgeAt'] = (line, u) => {
+    const s = station(line, u);
+    return s > centre[first - 1].s && s < centre[last + 1].s;
+  };
+  return { profile: { ...profile, at, bridgeAt }, piers };
 }
 
 /** Deck-edge parapets. Low keeps only the two-sided outer silhouette.

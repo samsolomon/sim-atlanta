@@ -17,12 +17,17 @@ function section(mesh: THREE.Mesh, half: number, low: boolean, replaceRails = fa
   const normals = source.getAttribute('normal');
   const railing = colourDrop(source, ['#b9bcb8']);
   const bracket = colourDrop(source, ['#3f3d3a']);
-  const sleeper = colourDrop(source, ['#523f33', '#a7a49b']);
+  const sleeper = colourDrop(source, ['#523f33']);
   const vertices: number[] = [];
   for (let i = 0; i < positions.count; i += 3) {
     if ([0, 1, 2].every(k => Math.abs(positions.getX(i + k)) > half)) continue;
     const tri = i / 3;
-    if (replaceRails && railing(tri)) continue;
+    if (replaceRails && railing(tri)) {
+      // The inherited lamp mast shares the railing paint. Its vertical
+      // faces span 3.2 m, whereas the original railings stop at 1.1 m.
+      const ys = [0, 1, 2].map(k => positions.getY(i + k));
+      if (Math.max(...ys) - Math.min(...ys) < 2) continue;
+    }
     if (low && (bracket(tri) || (sleeper(tri) && normals.getY(i) < 0.9))) continue;
     vertices.push(i, i + 1, i + 2);
   }
@@ -71,6 +76,11 @@ const median: Fixture = (params, low, night) => {
   const pavement = new Builder();
   pavement.box(2 * road.halfWidth, road.top, road.axis.length, 0, road.top / 2, 0, '#65666a');
   const width = whole ? 630 : 100;
+  const length = road.axis.length;
+  for (const side of [-1, 1]) {
+    pavement.box(0.16, 0.012, length, side * 5.35, road.top, 0, '#f4ead0');
+    pavement.box(0.1, 0.012, length, side * 0.12, road.top, 0, '#e8b24e');
+  }
   const angle = Math.atan2(r.dx, r.dz);
   const terrain = new THREE.Mesh(pavement.geometry().rotateY(angle), new THREE.MeshLambertMaterial({ vertexColors: true }));
   terrain.name = 'Study ramp';
