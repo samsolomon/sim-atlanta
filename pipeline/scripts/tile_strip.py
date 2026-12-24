@@ -17,7 +17,7 @@ import downtown_terrain as dt
 import expanded_canopy as ec
 import tile_surface as surface
 from tile_paving import intervals, parking, streets
-from tile_finish import finish, fixtures, unit
+from tile_finish import finish, fixtures, unit, spread
 import vignette_trees as vt
 from tile_release import canonical, digest, validate
 from tile_world import BOARD, coverage
@@ -232,7 +232,7 @@ def _bake(archive, index, out):
             cell['lamps'].append([u,height(u,v),v,lot])
     for cell in cells.values():
         cell['units']=[u for _,u in sorted(cell['units'],key=lambda p:-p[0])[:16]]
-        cell['lamps']=cell['lamps'][:32]
+        cell['lamps']=spread(cell['lamps'])
     for width in {c['coverage'][2]-c['coverage'][0] for c in cells.values()}:
         topology(out, width)
     # Distant colour is baked as one world too, so overhangs cross cuts.

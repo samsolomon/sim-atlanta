@@ -76,3 +76,20 @@ def fixtures(roads, lots, exclusion, buildings, trees):
                 continue
             occupied.add(key)
             yield x,z,aisle
+
+
+def spread(candidates):
+    """Give the small tier a distributed prefix and include a lot where available."""
+    remaining = list(candidates)
+    selected = []
+    if remaining:
+        first = next((p for p in remaining if p[3]),remaining[0])
+        selected.append(first)
+        remaining.remove(first)
+    while remaining and len(selected)<32:
+        def nearest(p):
+            return min((p[0]-q[0])**2+(p[2]-q[2])**2 for q in selected)
+        point = max(remaining,key=nearest)
+        remaining.remove(point)
+        selected.append(point)
+    return selected

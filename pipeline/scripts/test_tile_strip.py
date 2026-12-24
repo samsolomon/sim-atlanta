@@ -160,3 +160,14 @@ class StreetTest(unittest.TestCase):
         aisle=dict(road,cls='service',sub='parking_aisle')
         _,ink=streets(Image.new('RGB',(41,41)),[aisle],lot,0,0)
         self.assertTrue(any(ink.getpixel((x,25))[3] for x in range(40)))
+        crossing=dict(aisle,sub=None,pts=[(13,0),(13,40)])
+        _,ink=streets(Image.new('RGB',(41,41)),[aisle,crossing],lot,0,0)
+        self.assertEqual(ink.getpixel((13,25)),(93,95,102,255))
+
+    def test_small_tier_lights_reach_a_second_street_and_a_lot(self):
+        from tile_finish import spread
+        points=[[i*24,0,z,z==600] for z in (0,600) for i in range(24)]
+        result=spread(points)
+        self.assertEqual(len(result),32)
+        self.assertEqual({p[2] for p in result[:2]},{0,600})
+        self.assertTrue(result[0][3])
