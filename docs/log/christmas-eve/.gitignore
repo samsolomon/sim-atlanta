@@ -1,0 +1,4 @@
+# Local production files; the viewing copy lives in docs/videos.
+*
+!.gitignore
+!crossing.jpg

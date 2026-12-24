@@ -7521,6 +7521,12 @@ sail was already its own mesh, so there is no extra draw and no new shader.
 
 ![1180 Peachtree's red and green sails at 9 pm on Christmas Eve](log/1180-christmas/night.jpg)
 
+## 2026-12-24 · The first frame of Christmas
+
+Of the 720 frames in [Christmas Eve in Atlanta](videos/README.md), the one we had to fix after the film was finished was the very first. The opening fade gave us a black thumbnail when we shared it. Now the tree in Ansley Park is lit from frame one. The two-second fade at the end stays.
+
+The longest shot lasts eight seconds. In the snow beneath the passenger train, a freight headlight moves the other way. [The crossing](log/christmas-eve/crossing.jpg) is staged for the film.
+
 ### 2026-12-24 · A fork with two rulers
 
 In the [rail kit study](log/rail-kit-k1/paths.png), the first 200 timetable metres cover 205 metres of track. The branch determines which timetable marks we see on that same trunk. A reverse short turn caught an assumption in the test itself. Its second span is 95 metres long, while a train arriving from either branch has 110 metres there. The study now measures car positions along the track and keeps only the outer cut planes when rows connect. City still uses its existing routes.

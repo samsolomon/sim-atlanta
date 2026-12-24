@@ -4,7 +4,7 @@ A miniature Atlanta you can watch. Follow a MARTA train through downtown, watch 
 cross the Connector, or drift north to Midtown and the High Museum. The City view draws
 Atlanta as a low-poly tabletop diorama. Switch to Map to follow rail lines across the region.
 
-**[Explore Sim Atlanta](https://atlanta.solomon.io)** · Free, no ads, no tracking.
+**[Explore Sim Atlanta](https://atlanta.solomon.io)** · [Video archive](docs/videos/) · Free, no ads, no tracking.
 This is an independent project with no affiliation with MARTA, Amtrak or the City of Atlanta.
 
 ![Midtown Atlanta in the City view, around the Woodruff Arts Center](docs/readme/city.jpg)
