@@ -2,9 +2,9 @@
 
 ## Christmas Eve in Atlanta
 
-[![A Christmas tree wrapped in gold lights in snowy Ansley Park](covers/christmas-eve.jpg)](christmas-eve.mp4)
+[![A Christmas tree wrapped in gold lights in snowy Ansley Park](covers/christmas-eve.jpg)](https://github.com/samsolomon/sim-atlanta/releases/tag/video-christmas-eve-2026)
 
-**December 24, 2026 · 30 seconds** · [Watch or download the film (720p)](christmas-eve.mp4) · [Cover image (1080p)](covers/christmas-eve.jpg)
+**December 24, 2026 · 30 seconds** · [Download the final film (1080p, 98 MB)](https://github.com/samsolomon/sim-atlanta/releases/download/video-christmas-eve-2026/Christmas-Eve-in-Atlanta.mp4) · [Smaller copy (720p)](christmas-eve.mp4) · [Cover image (1080p)](covers/christmas-eve.jpg)
 
 From the front yards of Ansley Park to the lights above the Botanical Garden’s Canopy Walk, two trains passing in the snow, and the red and green sails of 1180 Peachtree. The snowfall, visitors, train crossing and holiday lighting were staged for the film.
 
