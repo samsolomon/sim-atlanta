@@ -132,3 +132,29 @@ it.each(['bytes','triangles'])('saves another row’s one retry until resident %
   a.cancel(ticket);
   expect(eligible()).toBe(false);
 });
+
+it('does not spend a strip retry when a camera sample changes during pressure',()=>{
+  const a=ledger(), near=a.reserve(request('near/east-s4',90));
+  for(const id of ['strip-base','strip/0/40/30']){
+    expect(a.reserve(request(id,20))).toBeNull();
+    a.start(new Set());
+    expect(a.retryable(id)).toBe(false);
+  }
+  a.cancel(near);
+  expect(a.retryable('strip-base')).toBe(true);
+  expect(a.retryable('strip/0/40/30')).toBe(true);
+});
+
+it('recognises newly backed lower-priority victims without evicting during the check',()=>{
+  const a=ledger(), row=a.reserve(request('east-s4',90));
+  const spec=request('near/east-s3',20,{benefit:1e7});
+  expect(a.reserve(spec)).toBeNull();
+  expect(a.retryable(spec.id)).toBe(false);
+  a.retain(row);
+  row.dispose=()=>{};
+  row.backed=()=>true;
+  expect(a.retryable(spec.id)).toBe(true);
+  expect(a.held.has(row.id)).toBe(true);
+  expect(a.reserve(spec)).toBeTruthy();
+  expect(a.held.has(row.id)).toBe(false);
+});

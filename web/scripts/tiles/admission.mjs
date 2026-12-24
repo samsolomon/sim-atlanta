@@ -27,8 +27,8 @@ export class Admission {
   retryable(id){
     const needed=this.blocked.get(id);
     if(!needed)return true;
-    const total=this.total();
-    return fields.every(k=>total[k]+needed[k]<=this.cap[k]);
+    const total=this.total([needed]);
+    return fields.every(k=>total[k]<=this.cap[k])||this.victims(needed)!==null;
   }
   speculative=true;
   tick=0;
@@ -45,7 +45,8 @@ export class Admission {
   }
   start(visible) {
     this.generation++;
-    this.blocked.clear();
+    // A strip build can span camera samples. Its own version controls cancellation.
+    for(const id of this.blocked.keys())if(!id.startsWith('strip'))this.blocked.delete(id);
     // Recover speculation only after pressure has actually subsided.
     if(!this.speculative&&fields.every(k=>this.total()[k]<this.cap[k]*.8))this.speculative=true;
     for(const e of this.held.values()){
@@ -60,9 +61,24 @@ export class Admission {
     e.dispose?.();
     this.held.delete(id);
   }
+  victims(spec){
+    // Only a backed allocation with an actual detach callback can be reclaimed.
+    const evictable=[...this.held.values()].filter(e=>!e.pinned&&e.dispose&&e.backed?.());
+    const value=e=>(e.benefit??0)/Math.max(1,e.cost.bytes);
+    evictable.sort((a,b)=>Number(a.visible)-Number(b.visible)||
+      (a.visible?value(a)-value(b):a.used-b.used));
+    const victims=[];
+    for(const e of evictable){
+      if(e.visible&&value(e)>=value(spec))break;
+      victims.push(e);
+      const total=this.total([spec]), freed=sum(victims.map(v=>v.cost));
+      if(fields.every(k=>total[k]-freed[k]<=this.cap[k]))return victims;
+    }
+    return null;
+  }
   reserve(spec){
     const reject=reason=>{
-      if(fields.includes(reason))this.blocked.set(spec.id,spec.cost);
+      if(fields.includes(reason))this.blocked.set(spec.id,{cost:spec.cost,benefit:spec.benefit});
       this.rejected.push({id:spec.id,reason,bytes:spec.cost.bytes,generation:this.generation});
       return null;
     };
@@ -77,21 +93,10 @@ export class Admission {
     if(reason){
       this.speculative=false;
       if(spec.speculative)return reject(reason);
-      // Only a backed allocation with an actual detach callback can be reclaimed.
-      const evictable=[...this.held.values()].filter(e=>!e.pinned&&e.dispose&&e.backed?.());
-      const value=e=>(e.benefit??0)/Math.max(1,e.cost.bytes);
-      evictable.sort((a,b)=>Number(a.visible)-Number(b.visible)||
-        (a.visible?value(a)-value(b):a.used-b.used));
-      const victims=[];
-      for(const e of evictable){
-        if(e.visible&&value(e)>=value(spec))break;
-        victims.push(e);
-        const total=this.total([spec]), freed=sum(victims.map(v=>v.cost));
-        if(fields.every(k=>total[k]-freed[k]<=this.cap[k])){
-          for(const victim of victims)this.release(victim.id);
-          reason=overflow();
-          break;
-        }
+      const victims=this.victims(spec);
+      if(victims){
+        for(const victim of victims)this.release(victim.id);
+        reason=overflow();
       }
       if(reason)return reject(reason);
     }
