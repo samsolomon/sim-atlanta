@@ -138,3 +138,12 @@ class StreetTest(unittest.TestCase):
                 with Image.open(Path(tmp)/f'edge-{size}.png') as pic:
                     self.assertEqual(pic.getpixel((size//2,size-1)),(118,120,124))
                     self.assertEqual(pic.getpixel((size//2,size-2)),(93,95,102))
+
+    def test_stable_finishes_and_roof_setback(self):
+        from tile_finish import finish, unit
+        props={'id':'tower','class':'office'}
+        self.assertEqual(finish(props,50),finish(props,50))
+        self.assertIn(finish(props,50)[1],(1,2))
+        self.assertEqual(finish(dict(props,**{'class':'parking'}),12)[1],-1)
+        self.assertIsNone(unit(sh.box(0,0,5,60),20))
+        self.assertIsNotNone(unit(sh.box(0,0,7,7),20))

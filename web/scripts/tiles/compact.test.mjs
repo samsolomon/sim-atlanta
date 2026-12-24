@@ -102,3 +102,16 @@ it('limits R16 overlap to one child, including in-flight work in either order', 
     expect(waitsForOverlap(ledger,'near/east-s1')).toBe(false);
   }
 });
+
+it('keeps distinct facade styles, plain roofs and the lamp in a single indexed draw',()=>{
+  const ring=[[0,14,0],[0,14,8],[12,14,8],[12,14,0]];
+  const source={buildings:[[ring,0,[90,65,40,50,45,40],[0,1,2,0,2,3],2]],
+    trees:[],roofs:[],lamps:[[18,0,6,true]]};
+  const mesh=decode({schema:1,mode:'compact',source});
+  const {arrays:a}=indexed(mesh,0,0,source);
+  expect(a.style.filter(v=>v===2)).toHaveLength(16);
+  expect(a.style.filter(v=>v===-3)).toHaveLength(4);
+  expect(a.style.filter(v=>v===-1)).toHaveLength(7);
+  expect(a.idx).toHaveLength(39);
+  expect(a.idx).toBeInstanceOf(Uint16Array);
+});

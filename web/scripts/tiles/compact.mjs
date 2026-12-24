@@ -32,7 +32,19 @@ export function grid(heights, normals, x, z, cols = side) {
 
 // Preserve all seams in colour, normal and facade attributes, including the crown boundary.
 // Only the offline baker builds a lookup. The browser binds typed ranges from the final file.
-export function indexed(mesh, x, z) {
+export function indexed(mesh, x, z, source={}) {
+  // expand emits four wall vertices per non-degenerate edge, then the roof.
+  const finishes=new Map();
+  let cursor=0;
+  for(const [ring,,,,finish] of source.buildings??[]){
+    for(const [i,v] of ring.entries()){
+      const b=ring[(i+1)%ring.length];
+      if(v[0]===b[0]&&v[2]===b[2])continue;
+      finishes.set(cursor,finish);
+      cursor+=4;
+    }
+    cursor+=ring.length;
+  }
   const dict = new Map(), pos = [], normals = [], colors = [], styles = [], bases = [];
   const indices = [], [walls,, trees] = mesh.ranges;
   const errors = [];
@@ -43,7 +55,7 @@ export function indexed(mesh, x, z) {
     const id = [a,b,d,...mesh.n.subarray(k,k+3),...mesh.c.subarray(k,k+3),i < walls ? 0 : i < trees ? 1 : 2];
     if (i < walls && mesh.n[k+1] === 0 && i >= next) {
       const h = mesh.p[k+7] - mesh.p[k+1];
-      style = h < 3 ? -1 : h < 10 ? 17 : 19;
+      style = h < 3 ? -1 : finishes.get(i) ?? (h < 10 ? 17 : 19);
       base = Math.round(mesh.p[k+1]);
       next = i + 4;
     }
@@ -57,6 +69,23 @@ export function indexed(mesh, x, z) {
     }
     indices.push(dict.get(key));
     errors.push(Math.hypot(a/40+x-300-mesh.p[k], b/40-100-mesh.p[k+1], d/40+z-300-mesh.p[k+2]));
+  }
+  // Use the existing warm luminous face (-3) and the same material and draw.
+  // Drop decoration before promoting a 16-bit batch.
+  for(const [u,y,v,lot] of source.lamps??[]){
+    const first=pos.length/3;
+    if(dict.size<=65535&&first+7>65535)break;
+    const h=lot?6:7.5, r=lot?.85:.7;
+    const add=(a,b,d,cap)=>{
+      pos.push(short(u+a-x+300),short(y+b+100),short(v+d-z+300));
+      if(cap){normals.push(0,127,0);colors.push(201,155,86);}
+      else {normals.push(0,0,127);colors.push(32,35,37);}
+      styles.push(cap?-3:-1);
+      bases.push(1);
+    };
+    add(-.16,-.2,0,false);add(.16,-.2,0,false);add(0,h,0,false);
+    add(-r,h,-r,true);add(-r,h,r,true);add(r,h,r,true);add(r,h,-r,true);
+    indices.push(first,first+1,first+2,first+3,first+4,first+5,first+3,first+5,first+6);
   }
   const Index = dict.size > 65535 ? Uint32Array : Uint16Array;
   const arrays = {p:Uint16Array.from(pos), n:Int8Array.from(normals), c:Uint8Array.from(colors),

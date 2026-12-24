@@ -17,6 +17,7 @@ import downtown_terrain as dt
 import expanded_canopy as ec
 import tile_surface as surface
 from tile_paving import intervals, parking, streets
+from tile_finish import finish, fixtures, unit
 import vignette_trees as vt
 from tile_release import canonical, digest, validate
 from tile_world import BOARD, coverage
@@ -178,7 +179,7 @@ def _bake(archive, index, out):
         pic = image.crop((i,j,i+width+1,j+801))
         textures(pic, out, name, unpinned.crop((i,j,i+width+1,j+801)) if z+800==z1 else None)
         cells[key] = dict(name=name, coverage=box, bounds=list(box), buildings=[], roofs=[], trees=[],
-                          low=0, y=height(x+width/2,z+400))
+                          low=0, units=[], lamps=[], y=height(x+width/2,z+400))
 
     def owner(u, v, bounds):
         if not (x0 <= u < x1 and z0 <= v < z1):
@@ -188,6 +189,7 @@ def _bake(archive, index, out):
         return cell
 
     park = []
+    roof_paint = []
     for props, g in buildings:
         a,c,e,f = g.bounds
         u,v = (a+e)/2,(c+f)/2
@@ -203,11 +205,17 @@ def _bake(archive, index, out):
         idx = [positions[v] for tri in sh.get_parts(sh.constrained_delaunay_triangles(sh.Polygon(ring)))
                for v in list(sh.orient_polygons(tri, exterior_cw=True).exterior.coords)[:3]]
         xyz = [[x,round(base+h,2),z] for x,z in ring]
-        cell['buildings'].append([xyz,base,[110,103,92,76,70,66],idx])
+        paint,style,roof_colour = finish(props,h)
+        roof_paint.append((xyz,roof_colour))
+        cell['buildings'].append([xyz,base,paint,idx,style])
+        if h>10 and g.area>300 and props.get('class')!='parking':
+            fixture=unit(g,xyz[0][1])
+            if fixture:
+                cell['units'].append((g.area,fixture))
         if len(ring)==4 and 3<=h<=10:
             sides = [math.dist(ring[m],ring[m-1]) for m in range(4)]
             if min(sides)>=5 and max(sides)<=28:
-                cell['roofs'].append([xyz,[76,70,66],min(2.6,min(sides)*.22)])
+                cell['roofs'].append([xyz,paint[3:],min(2.6,min(sides)*.22)])
         if props.get('name')=='Park Avenue Condominiums':
             park.append([cell['name'], c, len(xyz)])
     if park != [['0-41-26',-11300.63,13]]:
@@ -218,17 +226,24 @@ def _bake(archive, index, out):
         if cell is not None:
             cell['trees'].append([u,height(u,v),v,h,rad,abs(math.floor(u*17+v*3))%5])
             cell['low'] += int(k < crowns['strip']['lowCount'])
+    for u,v,lot in fixtures(ctx['roads'],lots,exclusion,buildings,crowns['strip']['trees']):
+        cell=owner(u,v,(u-1,v-1,u+1,v+1))
+        if cell is not None:
+            cell['lamps'].append([u,height(u,v),v,lot])
+    for cell in cells.values():
+        cell['units']=[u for _,u in sorted(cell['units'],key=lambda p:-p[0])[:16]]
+        cell['lamps']=cell['lamps'][:42]
     for width in {c['coverage'][2]-c['coverage'][0] for c in cells.values()}:
         topology(out, width)
     # Distant colour is baked as one world too, so overhangs cross cuts.
     far = image.copy()
     brush = ImageDraw.Draw(far)
+    for xyz,colour in roof_paint:
+        brush.polygon([(u-l,v-t) for u,_,v in xyz], colour)
     for cell in cells.values():
-        for xyz,base,_,_ in cell['buildings']:
-            brush.polygon([(u-l,v-t) for u,_,v in xyz], '#91877e')
-        for u,_,v,_,rad,k in cell['trees']:
+        for u,_,v,_,rad,k in cell['trees'][:cell['low']]:
             brush.ellipse((u-l-rad,v-t-rad,u-l+rad,v-t+rad),
-                          ['#526637','#99572e','#8d3d22','#435c31'][k%4])
+                          ['#5d7040','#8d6a2f','#8a4a2b','#40603a'][k%4])
     for cell in cells.values():
         x,z,right,bottom = cell['coverage']
         far.crop((x-l,z-t,right-l+1,bottom-t+1)).resize(

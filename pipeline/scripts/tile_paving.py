@@ -91,4 +91,22 @@ def streets(image, roads, lots, left, top):
                         draw.line([point(max(0,start)),point(min(length,start+4))],'#eeeae0',width=2)
                     start+=12
                 along+=length
+    # Bay spacing follows ground-map.ts. Clip each tick to the inferred lot,
+    # including the holes left by decks, walks, trees and station reservations.
+    for r,_,_ in ways:
+        if r['sub']!='parking_aisle':
+            continue
+        line=sh.LineString(r['pts'])
+        if not line.intersects(lots):
+            continue
+        for along in np.arange(2.6,line.length-1,2.6):
+            a,b=line.interpolate(along-1),line.interpolate(along+1)
+            dx,dz=b.x-a.x,b.y-a.y
+            length=hypot(dx,dz)
+            if length<.1:
+                continue
+            for side in (-1,1):
+                ends=[((a.x+b.x)/2-side*dz*k/length,(a.y+b.y)/2+side*dx*k/length) for k in (3.3,8)]
+                if lots.contains(sh.LineString(ends)):
+                    draw.line([pixel(*p) for p in ends],'#d9d3c7',width=1)
     return grade.astype(bool),layer.resize(image.size,Image.Resampling.BOX)

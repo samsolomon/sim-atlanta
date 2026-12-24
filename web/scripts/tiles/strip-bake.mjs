@@ -32,7 +32,7 @@ function file(arrays){
 }
 const linear=Uint8Array.from({length:256},(_,i)=>Math.round(255*(i<=10?i/3294.6:((i/255+.055)/1.055)**2.4)));
 const typed=(name,Type)=>new Type(Uint8Array.from(read(name)).buffer);
-const detail=(source,x,z)=>indexed(decode({schema:1,mode:'compact',source}),x,z).arrays;
+const detail=(source,x,z)=>indexed(decode({schema:1,mode:'compact',source}),x,z,source).arrays;
 function parent(cell,g,width){
   const [x,z]=cell.coverage;
   const ids=typed(width+'.ids',Uint16Array),idx=typed(width+'.coarse',Uint16Array);
@@ -73,7 +73,9 @@ for(const key of world.keys){
   const row={key,coarse,skyline,coverage,bounds,y,terrain,fallback,paint:{},errorM:5};
   for(const size of [192,512,800,1152])row.paint[size]=put(read(name+'-'+size+'.png'));
   for(const tier of ['low','high']){
-    const mesh=file(detail({buildings,roofs,trees:tier==='low'?trees.slice(0,low):trees},x,z));
+    const units=cell.units?.slice(0,tier==='low'?4:16)??[];
+    const lamps=cell.lamps?.slice(0,tier==='low'?16:42)??[];
+    const mesh=file(detail({buildings:[...buildings,...units],lamps,roofs,trees:tier==='low'?trees.slice(0,low):trees},x,z));
     const decoded=mesh.bytes+terrain.bytes,triangles=mesh.layout.idx[2]/3+width*64;
     row[tier]={mesh,decoded,triangles,draws:2,...focusCost(tier,decoded)};
     console.log(key,tier,triangles,decoded,row[tier].peak);
