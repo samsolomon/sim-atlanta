@@ -1,0 +1,104 @@
+import {afterAll,it,expect,vi} from 'vitest';
+import * as THREE from 'three';
+import {Admission} from './admission.mjs';
+
+vi.stubGlobal('window',{});
+vi.mock('virtual:tile-look',()=>({default:{coverage:{pairs:[{ids:['east-s11','summerhill-north'],owner:'summerhill-north',
+  halves:[{id:'shared/west',cls:'house',floorY:15}]}]}}}));
+vi.mock('./session',async()=>({enabled:true,ledger:new (await import('./admission.mjs')).Admission('low')}));
+const {ledger}=await import('./session');
+const {LayerSelection,section,validateBuilt,retryAfterRelease,leave,ownerFloors,neighbor}=await import('./selection');
+afterAll(()=>vi.unstubAllGlobals());
+
+function make(){
+  const boards=Array.from({length:4},(_,i)=>({id:'east-s'+(i+1),bounds:{
+    minX:1800,maxX:3500,minZ:i*800,maxZ:(i+1)*800}}));
+  const rows=boards.map(b=>b.id);
+  const mounted=new Map(rows.map(id=>[id,{}]));
+  const needed=new Set(['east-s1']);
+  const host={boards,eastRows:rows,mounted:()=>mounted,eastSeen:()=>null,
+    standsOn:(id,t)=>t.z>=boards[rows.indexOf(id)].bounds.minZ&&t.z<=boards[rows.indexOf(id)].bounds.maxZ,
+    target:()=>({x:2650,z:2400}),needed:id=>needed.has(id),whiteIn:()=>true,
+    unmount:id=>mounted.delete(id)};
+  return {selection:new LayerSelection(host),mounted,needed};
+}
+
+it('retains the followed row beside a nearer seam pair until the seek expires',()=>{
+  const {selection,mounted,needed}=make();
+  selection.tick(500);
+  expect([...mounted.keys()]).toEqual(['east-s1','east-s3','east-s4']);
+  needed.clear();
+  selection.tick(1000);
+  expect([...mounted.keys()]).toEqual(['east-s3','east-s4']);
+});
+
+it('drops a stale request, schedules one retry after release and accounts the new batch once',async()=>{
+  make();
+  const id='east-s2',reason=Error('obsolete');
+  const built=new Map([[id,{group:new THREE.Group()}]]);
+  const before=ledger.total();
+  await expect(section(id,async()=>{
+    ledger.start(new Set());
+    validateBuilt(built,reason);
+  },reason)).rejects.toBe(reason);
+  expect(ledger.total()).toEqual(before);
+  expect(retryAfterRelease(id)).toBe(true);
+  expect(retryAfterRelease(id)).toBe(false);
+  const area=built.get(id);
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshLambertMaterial());
+  area.group.add(mesh);
+  await section(id,async()=>{
+    validateBuilt(built,reason);
+    validateBuilt(built,reason);
+    return built;
+  },reason);
+  expect(ledger.total().triangles).toBe(12);
+  leave(id);
+  expect(ledger.total()).toEqual(before);
+  expect(ledger).toBeInstanceOf(Admission);
+});
+
+it('publishes the same shared foundation with either half arriving first',()=>{
+  const owner='summerhill-north',child='east-s11';
+  const live={connectorBoard:{city:{buildings:[{id:'shared/west',floorY:18}]}}};
+  expect(neighbor(owner,child,live)).toBeUndefined();
+  const alone=neighbor(child,owner,undefined).connectorBoard.city.buildings[0];
+  expect(alone.cls).toBe('house');
+  expect(neighbor(child,owner,live).connectorBoard.city.buildings[0]).toEqual(alone);
+  expect(ownerFloors(owner,live.connectorBoard.city).buildings[0].floorY).toBe(alone.floorY);
+});
+
+it('finishes a moving seam build across view generations and cancels a returning handover',async()=>{
+  const {selection,mounted}=make();
+  const id='east-s3',built=new Map([[id,{group:new THREE.Group()}]]);
+  await section(id,async()=>{
+    for(let i=0;i<4;i++){ledger.start(new Set());validateBuilt(built,Error('obsolete'));}
+    return built;
+  },null);
+  expect(ledger.held.has('near/'+id)).toBe(true);
+  leave(id);
+  selection.host.wanted=key=>key==='r16';
+  mounted.set('r16',{});
+  selection.permitted.add('r16');
+  selection.tick(500);
+  expect(selection.permits('r16')).toBe(false);
+});
+
+it('rechecks pressure once after pending work drains without another camera event',async()=>{
+  const {selection,mounted}=make();
+  mounted.delete('east-s3');
+  mounted.delete('east-s2');
+  const reason=Error('no overlap');
+  const old=ledger.reserve({id:'old',cost:{bytes:ledger.cap.bytes,triangles:0,draws:0}});
+  const retry=selection.host.retry=vi.fn();
+  const request=()=>section('east-s3',async()=>{throw Error('unexpected build');},reason);
+  await expect(request()).rejects.toBe(reason);
+  selection.tick(500);
+  expect(retry).not.toHaveBeenCalled();
+  ledger.retain(old);
+  selection.tick(1000);
+  await expect(request()).rejects.toBe(reason);
+  selection.tick(1500);
+  expect(retry).toHaveBeenCalledTimes(1);
+  ledger.release('old');
+});

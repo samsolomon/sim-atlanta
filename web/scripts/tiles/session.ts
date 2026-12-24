@@ -85,6 +85,7 @@ export function admitBase(tier:string){
   const parents=Object.values<any>(manifest.parents);
   const base=parents.reduce((n,p)=>n+p.decoded,0);
   const budget=cost({decoded:base*2,upload:base,textures:[high?[850,4000]:[425,2000]],passes:[
+    {bytes:manifest.coverage.bytes,triangles:manifest.coverage.triangles,draws:16},
     {bytes:0,triangles:parents.reduce((n,p)=>n+p.triangles,0),draws:2},
     {bytes:2*MiB,triangles:50000,draws:8},
     {bytes:4*MiB,triangles:100000,draws:12},

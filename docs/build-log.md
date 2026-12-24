@@ -7476,3 +7476,33 @@ At [3 and 10 km](log/i285-tile-pr3/cuts.jpg) the two Worker counts matched.
 The first measurement blamed the east row for a shader compiled while the
 row was downloading. Counting only the draws involved cleared that alarm.
 A 9.75 MB stale reservation during a camera move recovered on the next cut.
+
+### 2026-12-23 · Sharing the join without waiting for the whole row
+
+Four cuts across the existing board agreed at 1,444 five-metre samples.
+Checking height alone misses 53 shared building IDs. The experimental bake
+now carries the neighbouring halves and their estimated floors with the edge.
+The 24 coarse sections keep their existing footprints and decks and take
+ground colours from the same pinned surface.
+
+The first return trip exposed two more joins. S11 and Summerhill North
+shared three footprints, S1 and R16 another twelve. Which side loaded
+first could change the roofs. Both sides now read one fitted height.
+A second surprise was the cost of keeping a decoded JSON estimate on
+the books. The two upper levels fit in 1,006,608 bytes of typed arrays.
+
+The [return walk](log/i285-tile-pr4/04-return.jpg) filled both sides of
+the closest joins. Across 22 row crops at two qualities, at most 0.11% of
+pixels crossed the comparison threshold. The [two High seams](log/i285-tile-pr4/01-joins.jpg)
+changed much more, 28.27% and 23.04%. The old view still spent its second
+row on a distant section. Keeping the nearer pair cost 18 and 16 draws.
+
+## 2026-12-24 · Checking the east rows in Safari
+
+The first Safari automation run gave us black screenshots even on a solid red
+test page. With the display unlocked and the test page visible, all 56 stops
+painted, from Cherokee through eleven east rows to the full board and back.
+Safari also embedded a display profile in its screenshots. Comparing the
+stored colours gave a peak difference of 3.11% of the central crop. Converting
+to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
+show the same streets and roofs in both browsers at both clocks and tiers.

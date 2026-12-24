@@ -1,6 +1,7 @@
 import { defineConfig, mergeConfig } from 'vite';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {replacement} from './replacement';
 import base from '../../vite.config';
 
 // This file is never loaded by the default build. Keep experimental code outside
@@ -20,6 +21,11 @@ export default defineConfig(env=>{
           code=code.replace(match,text);
         }
         if(env.mode==='test')return;
+        const imports=replacement(id,replace);
+        if(imports){
+          code="import {enabled as tilesEnabled} from '../../scripts/tiles/session';"+imports+"\n"+code;
+          if(!id.endsWith('/city/city.ts'))return code;
+        }
         if(id.endsWith('/city/city.ts')){
           replace('if (import.meta.env.DEV) {\n    // Dev-only: frame a camera','if (true) {\n    // Dev-only: frame a camera');
           replace('if (!holdEast) eastFar?.tick(ts);', `
@@ -87,7 +93,7 @@ export default defineConfig(env=>{
         replace('    group.add(land, masses);','    observePrograms(land); observePrograms(masses); group.add(land, masses);');
         replace('held.clear();','for(const row of held.keys())forget(row); held.clear();');
         replace('held.delete(row);','held.delete(row); forget(row);');
-        replace('if (dirty) rebuild();\n      if (now', 'if (dirty) rebuild();\n      if(strip)updateCells(strip.masses.geometry);\n      if (now');
+        replace('if (dirty) rebuild();\n      if (now', 'if (dirty) rebuild();\n      if(strip){updateCells(strip.masses.geometry);if(enabled)shade(strip.masses.geometry,night.value);}\n      if (now');
         replace('night.value = value;', 'night.value = value; if(strip) shade(strip.masses.geometry,value);');
         replace('farWindows(mesh.geometry, parts);', `{
         farWindows(mesh.geometry, parts);
