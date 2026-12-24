@@ -15,12 +15,26 @@ export function patchLab(source: string) {
     const kitFixture = await loadFixture(kitParams);
     let kitStudy;
     mountLab();`);
-  replace('  scaleFigure = undefined;', `  scaleFigure = undefined;
+  // Run after the lab clears the previous model's controls. Models also
+  // writes its default model a second time just before calling resize().
+  replace('function resize() {', `function keepStudyUrl() {
+    if (!kitStudy) return;
+    const url = new URL(location.href);
+    if (url.searchParams.get('model') === 'cq400') {
+      url.searchParams.delete('model');
+      history.replaceState(history.state, '', url);
+    }
+  }
+  function resize() {
+    keepStudyUrl();`);
+  const reset = "  document.getElementById('rendering')!.hidden = !RENDERINGS[model] && model !== 'lineup';";
+  replace(reset, `${reset}
     const leavingStudy = !!kitStudy;
     kitStudy = undefined;
     if (leavingStudy) setNight(!!night.value);
     if (kitFixture && model === 'cq400') {
       kitStudy = kitFixture(kitParams, low, night);
+      keepStudyUrl();
       cars = kitStudy.meshes;
       track.visible = longTrack.visible = ground.visible = false;
       for (const part of cars) scene.add(part);

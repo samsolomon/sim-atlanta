@@ -13,7 +13,10 @@ it('only opens studies for an explicit dev Models query', () => {
 
 it('installs the runner against the current lab and rejects stale anchors', () => {
   const source = readFileSync('src/models/main.ts', 'utf8');
-  expect(patchLab(source)).toContain('cars = kitStudy.meshes');
+  const patched = patchLab(source);
+  expect(patched).toContain('cars = kitStudy.meshes');
+  expect(patched.indexOf('eyeLevel.hidden = !isTree')).toBeLessThan(patched.indexOf('cars = kitStudy.meshes'));
+  expect(patched).toContain('function resize() {\n    keepStudyUrl();');
   expect(() => patchLab(source.replace('mountLab();', ''))).toThrow(/hook changed/);
 });
 
