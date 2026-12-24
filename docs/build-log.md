@@ -7506,3 +7506,26 @@ Safari also embedded a display profile in its screenshots. Comparing the
 stored colours gave a peak difference of 3.11% of the central crop. Converting
 to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
 show the same streets and roofs in both browsers at both clocks and tiers.
+
+### 24 December 2026 · What fits beside R16
+
+The first four Buckhead samples appeared to cost more than the sum of the
+old map and its busiest selection. We replayed the same 22 stops with just
+the old map. It reached 344.657 MiB. The samples reached 346.365. The
+difference was exactly the four pieces of coloured ground kept beneath
+the detail while it loaded.
+
+Keeping separate 16-bit indices and spacing the interior of the backup
+ground at 50 m let all 36 pieces fit with 2.171 MiB spare on Low. The rim
+still samples every 5 m. High came closest to its ceiling when the camera
+crossed diagonally and R16 had yet to leave. Just 0.394 MiB remained.
+[The four-way corner](log/i285-tile-pr5a/04-corner-high.jpg) shows what
+two sharp slots can cover. [The refusal test](log/i285-tile-pr5a/08-refusal-low.jpg)
+shows how little of a neighbourhood the backup can convey at street scale.
+The study stays off for visitors.
+
+The neighbours agreed on every height and still drew a line across
+GA 400. Both had sampled the paint at the same 5 m interval, skipping
+the same lane markings. Keeping the original metre of paint at each
+edge [put the stripes back](log/i285-tile-pr5a/09-stripes.jpg). The
+older board still uses a darker asphalt at the join.
