@@ -51,7 +51,10 @@ export class Admission {
     // A strip build can span camera samples. Its own version controls cancellation.
     for(const id of this.blocked.keys())if(!id.startsWith('strip'))this.blocked.delete(id);
     // Recover speculation only after pressure has actually subsided.
-    if(!this.speculative&&fields.every(k=>this.total()[k]<this.cap[k]*.8))this.speculative=true;
+    if(!this.speculative){
+      const fixed=sum([...this.held.values(),...this.pending].filter(e=>!e.standby).map(e=>e.cost));
+      if(fields.every(k=>fixed[k]<this.cap[k]*.8))this.speculative=true;
+    }
     for(const e of this.held.values()){
       e.visible=visible.has(e.id);
       if(e.visible)e.used=++this.tick;
@@ -69,7 +72,7 @@ export class Admission {
     const evictable=[...this.held.values()].filter(e=>!e.pinned&&e.dispose&&e.backed?.());
     const value=e=>(e.benefit??0)/Math.max(1,e.cost.bytes);
     evictable.sort((a,b)=>Number(!!b.standby)-Number(!!a.standby)||
-      (a.standby&&b.standby?a.benefit-b.benefit:0)||Number(a.visible)-Number(b.visible)||
+      (a.standby&&b.standby?a.groundShare-b.groundShare:0)||Number(a.visible)-Number(b.visible)||
       (a.visible?value(a)-value(b):a.used-b.used));
     const victims=[];
     for(const e of evictable){

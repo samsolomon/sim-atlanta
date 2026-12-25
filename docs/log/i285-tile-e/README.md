@@ -14,7 +14,7 @@ With R16 mounted, 1024 of 2048 south views on each tier included bare ground in 
 
 ## A stationary failure
 
-At x 1000, z −6500 looking east, the first two painted leaves arrived within 18 ms. About 200 ms after the move, a competing east row evicted both and still failed to fit. The camera had no reason to ask again. The ledger now checks the entire eviction plan first. In the repeat trace the east row still failed to fit, but all three painted leaves stayed through the 5.3 s check.
+In an early prototype at x 1000, z −6500 looking east, the first two painted leaves arrived within 18 ms. About 200 ms after the move, a competing east row evicted both and still failed to fit. The camera had no reason to ask again. The final version preserves the original ledger check of the entire eviction plan first. In the repeat trace the east row still failed to fit, but all three painted leaves stayed through the 5.3 s check.
 
 The rule uses the current construction or resident charge, with a 2 MiB reserve. Once R16 mounts, its measured size replaces the estimate and the stopped view gets another opportunity to fill. Each optional leaf pays for its own index so it can leave independently. The board overview still uses its original shared indices and all 36 leaves.
 

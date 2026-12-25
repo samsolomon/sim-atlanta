@@ -58,7 +58,7 @@ it('clamps the study extension while leaving City in charge south of the join',(
   expect(stripPoint(mask,110,200)).toBeUndefined();
 });
 
-it('refills the same view on R16 mount and yields all four leaves on rebuild',async()=>{
+it.each([1600,2800])('refills on mount and yields on rebuild at x=%i, including a suspended child',async x=>{
   const {createHash}=await import('node:crypto');
   const {study}=await import('./strip.mjs');
   const assets=new Map();
@@ -72,9 +72,9 @@ it('refills the same view on R16 mount and yields all four leaves on rebuild',as
   const fallback={...put(new Uint8Array(raw.buffer)),layout:{p:['Uint16Array',0,9],idx:['Uint16Array',18,3]}};
   const rows=Array.from({length:36},(_,i)=>({
     key:'cell'+i,coverage:[800*i,-800,800*(i+1),0],fallback,
-    coarse:{...fallback,layout:{p:fallback.layout.p}},paint:{192:put(new Uint8Array([1]))}
+    coarse:{...fallback,layout:{p:fallback.layout.p}},low:{width:800,decoded:1,triangles:1},paint:{800:put(new Uint8Array([1])),192:put(new Uint8Array([1]))}
   }));
-  const release=put(Buffer.from(JSON.stringify({schema:1,mask:[0,-800,28800,0],rows,shared:{far800:ix}})));
+  const release=put(Buffer.from(JSON.stringify({schema:1,mask:[0,-800,28800,0],rows,shared:{far800:ix,800:ix}})));
   vi.stubGlobal('window',{});
   vi.stubGlobal('location',{search:'?tiles=candidate'});
   vi.stubGlobal('document',{createElement:()=>({getContext:()=>({drawImage(){}})})});
@@ -92,7 +92,9 @@ it('refills the same view on R16 mount and yields all four leaves on rebuild',as
     const spec={id:'near/r16',cost:charge(53*MiB),resident:charge(54958036)};
     l.retain(l.reserve({id:'base',pinned:true,cost:charge(98*MiB-l.total().bytes-spec.cost.bytes-1000000)}));
     const building=l.reserve(spec);
-    s.move(1600,10,1600);
+    s.move(x,10,1600);
+    await vi.waitFor(()=>expect(s.filling).toBeTruthy());
+    expect(s.finished===null).toBe(x===2800);
     await s.filling;
     expect(s.standby.size).toBe(2);
     const first=s.stopped;
@@ -104,7 +106,7 @@ it('refills the same view on R16 mount and yields all four leaves on rebuild',as
     l.release(spec.id);
     expect(l.reserve(spec)).toBeTruthy();
     expect(s.standby.size).toBe(2);
-    expect(l.rejected).toEqual([]);
+    expect(l.rejected.map(r=>r.id)).toEqual(x===2800?['strip-atlas']:[]);
     expect(s.standbyError).toBeUndefined();
   }finally{vi.unstubAllGlobals();}
 });
@@ -114,6 +116,7 @@ it('evicts four mounted far leaves before admitting a rebuilding R16 synchronous
     const t=standbyTicket(l,String(i),{cost:charge(160),resident:charge(160)},0,4-i,()=>removed.push(i));
     t.publish();
   }
+  for(const entry of l.held.values())if(!entry.pinned)entry.benefit=0; // sampleView refresh
   expect(l.reserve({id:'near/r16',cost:charge(640)})).toBeTruthy();
   expect(removed).toEqual([3,2,1,0]);
   expect(l.rejected).toHaveLength(0);
@@ -130,4 +133,13 @@ it('keeps the stationary painted view if east-s1 cannot fit even after eviction'
     expect(removed).toEqual([]);
     expect(l.held.size).toBe(3);
   }
+});
+
+it('recovers speculation when only reclaimable ground exceeds the recovery threshold',()=>{
+  const l=new Admission('low');
+  l.retain(l.reserve({id:'base',cost:charge(79*MiB)}));
+  standbyTicket(l,'far',{cost:charge(2*MiB),resident:charge(2*MiB)},0,1,()=>{}).publish();
+  l.speculative=false;
+  l.start(new Set());
+  expect(l.speculative).toBe(true);
 });

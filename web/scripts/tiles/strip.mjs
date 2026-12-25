@@ -241,13 +241,15 @@ export function study(ledger,release){
       if(stamp===version&&run===fillVersion)return fill(stamp,run);
     }).catch(error=>{api.standbyError=String(error);});
   }
-  let fillVersion=0;
+  let fillVersion=0,waitingVersion;
   onR16Mounted(ledger,()=>{
-    if(active&&target.dist<=2200&&api.finished!=null)schedule(version);
+    if(active&&target.dist<=2200&&(api.finished!=null||waitingVersion===version))schedule(version);
   });
   async function wait(id,stamp){
+    waitingVersion=stamp;
     schedule(stamp);
     const retry=await edge.wait(id,api.stopped);
+    waitingVersion=undefined;
     if(stamp===version){
       fillVersion++;
       retireStandbys();

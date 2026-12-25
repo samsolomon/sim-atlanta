@@ -7596,7 +7596,7 @@ Looking north from the last row, as much as 50.73% of the frame showed bare
 parent ground. The [comparison](log/i285-tile-e/README.md) uses the little
 maps we already draw at board scale. A two-leaf limit left visible gaps
 in 84 of 2048 Low views. Using the measured cost once the row mounted
-cleared all 84. The surprise was a view that painted correctly and went
+cleared all 84. An early experiment painted the view correctly, then went
 blank again 200 ms later. Another row threw away both maps while trying
-to make room for itself, then failed to fit anyway. We now check that
-the whole request can fit before removing anything. The study stays off.
+to make room for itself, then failed to fit anyway. We kept the original
+all-or-nothing check when adding the new eviction order. The study stays off.

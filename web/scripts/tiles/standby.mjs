@@ -72,7 +72,7 @@ export function standbyTicket(ledger,key,request,indexBytes,share,dispose){
      total.draws>Math.min(220,ledger.cap.draws))return;
   const id='standby/'+key;
   const controller=new AbortController();
-  const token=ledger.reserve({id,cost:peak,standby:true,benefit:share,backed:()=>true,
+  const token=ledger.reserve({id,cost:peak,standby:true,groundShare:share,backed:()=>true,
     dispose(){controller.abort();dispose();}});
   if(!token)return;
   // Retain the full construction charge immediately so even in-flight
