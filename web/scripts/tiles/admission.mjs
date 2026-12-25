@@ -51,7 +51,10 @@ export class Admission {
     // A strip build can span camera samples. Its own version controls cancellation.
     for(const id of this.blocked.keys())if(!id.startsWith('strip'))this.blocked.delete(id);
     // Recover speculation only after pressure has actually subsided.
-    if(!this.speculative&&fields.every(k=>this.total()[k]<this.cap[k]*.8))this.speculative=true;
+    if(!this.speculative){
+      const fixed=sum([...this.held.values(),...this.pending].filter(e=>!e.standby).map(e=>e.cost));
+      if(fields.every(k=>fixed[k]<this.cap[k]*.8))this.speculative=true;
+    }
     for(const e of this.held.values()){
       e.visible=visible.has(e.id);
       if(e.visible)e.used=++this.tick;
@@ -65,14 +68,16 @@ export class Admission {
     this.held.delete(id);
   }
   victims(spec){
+    this.rankStandbys?.();
     // Only a backed allocation with an actual detach callback can be reclaimed.
     const evictable=[...this.held.values()].filter(e=>!e.pinned&&e.dispose&&e.backed?.());
     const value=e=>(e.benefit??0)/Math.max(1,e.cost.bytes);
-    evictable.sort((a,b)=>Number(a.visible)-Number(b.visible)||
+    evictable.sort((a,b)=>Number(!!b.standby)-Number(!!a.standby)||
+      (a.standby&&b.standby?a.groundShare-b.groundShare:0)||Number(a.visible)-Number(b.visible)||
       (a.visible?value(a)-value(b):a.used-b.used));
     const victims=[];
     for(const e of evictable){
-      if(e.visible&&value(e)>=value(spec))break;
+      if(!e.standby&&e.visible&&value(e)>=value(spec))break;
       victims.push(e);
       const total=this.total([spec]), freed=sum(victims.map(v=>v.cost));
       if(fields.every(k=>total[k]-freed[k]<=this.limit(k)))return victims;
@@ -92,16 +97,21 @@ export class Admission {
       const total=this.total([spec]);
       return fields.find(k=>total[k]>this.limit(k));
     };
-    let reason=overflow();
+    const reason=overflow();
     if(reason){
-      this.speculative=false;
-      if(spec.speculative)return reject(reason);
+      // Preflight the whole set. An impossible request (e.g. east-s1
+      // beside R16) must not strip the view and then fail admission.
+      // A prefetch never takes ground off screen, even if all victims
+      // would be preemptible. Preserve the pressure backoff.
+      if(spec.speculative){this.speculative=false;return reject(reason);}
       const victims=this.victims(spec);
-      if(victims){
-        for(const victim of victims)this.release(victim.id);
-        reason=overflow();
+      if(!victims||victims.some(e=>!e.standby)){
+        this.speculative=false;
+        if(!victims)return reject(reason);
       }
-      if(reason)return reject(reason);
+      for(const victim of victims)this.release(victim.id);
+      const remaining=overflow();
+      if(remaining)return reject(remaining);
     }
     this.blocked.delete(spec.id);
     const token={...spec,generation:this.generation,used:++this.tick};

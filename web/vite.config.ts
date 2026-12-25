@@ -18,6 +18,7 @@ export default defineConfig(({ command }) => {
     console.warn('Building without /artmap.html. Deploying this build removes any previously hosted art map. To include it, copy the Studio bake to web/public/art/ before building.');
   }
   return {
+    define: { __CITY_STRIP__: false },
     // Rust still bakes the legacy meshes locally. City and East Portal only consume the
     // profile manifest; don't copy unused binary meshes into the deployed static assets.
     plugins: [groundBakeCodePlugin(), (() => {

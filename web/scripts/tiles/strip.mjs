@@ -1,3 +1,4 @@
+import {prepareGround,onSpaceReturned,standbyTicket,stripPoint,visibleGround} from './standby.mjs';
 import {handoff,omitted} from './handoff.mjs';
 import * as T from 'three';
 import {retirement} from './reclaim.mjs';
@@ -9,17 +10,17 @@ const rgbBytes=size=>Math.ceil(size*size*16/3)+4*size*size;
 const types={Uint16Array,Int16Array,Int8Array,Uint8Array,Uint32Array};
 const fields={p:['position',3],n:['normal',3],uv:['uv',2],c:['color',3],style:['aStyle',1],base:['aBase',1],idx:['index',1]};
 
-async function packet({hash,bytes}){
+async function packet({hash,bytes},signal){
   if(!/^[0-9a-f]{64}$/.test(hash)||!Number.isSafeInteger(bytes)||bytes<1||bytes>25*1024**2)throw Error('Bad strip reference');
   for(let n=0;n<2;n++)try{
-    const res=await fetch('/strip/'+hash,{redirect:'error',signal:AbortSignal.timeout(8000)});
+    const res=await fetch('/strip/'+hash,{redirect:'error',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(8000)]):AbortSignal.timeout(8000)});
     if(!res.ok)throw Error('Strip HTTP '+res.status);
     const raw=await res.arrayBuffer();
     if(raw.byteLength!==bytes)throw Error('Strip packet length');
     const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',raw));
     if(Array.from(digest,v=>v.toString(16).padStart(2,'0')).join('')!==hash)throw Error('Strip packet hash');
     return raw;
-  }catch(e){if(n)throw e;}
+  }catch(e){if(n||signal?.aborted)throw e;}
 }
 // Do not release reservations or start another generation until even the
 // slower siblings of a failed download have finished using their buffers.
@@ -65,6 +66,9 @@ function place(g,material,x,z){
 
 export function fits(ledger,requests){
   const total=ledger.total(requests);
+  // Preflight priority work against the same reclaimable capacity as reserve.
+  for(const t of ledger.held.values())if(t.standby)
+    for(const key of ['bytes','draws','triangles'])total[key]-=t.cost[key];
   return total.bytes<=ledger.cap.bytes-2*1024**2&&total.triangles<=ledger.cap.triangles&&
     total.draws<=Math.min(220,ledger.cap.draws);
 }
@@ -90,13 +94,14 @@ export function waitsForOverlap(ledger,id){
   return r16&&children>1;
 }
 
-// The only caller is the test camera in strip.config.ts. Parent draws remain
+// City sends only changed selections. Parent draws remain
 // valid until every geometry, map and admission ticket for a child is ready.
 export function study(ledger,release){
   const arm=new URLSearchParams(location.search).get('tiles');
   if(!['equal','candidate','current'].includes(arm))return;
-  let scene,tier,land,masses,index,active=false,loading=false,version=0,target,atlas;
+  let camera,scene,tier,land,masses,index,active=false,loading=false,version=0,target,atlas,departing;
   const edge=handoff(ledger);
+  const standby=new Map(),misses=new Map(),indexUsers=new Map();
   const peak=[],live=new Map(),shared=new Map(),parents=new Map(),failures=[];
   const reserve=ledger.reserve.bind(ledger);
   const retryable=ledger.retryable.bind(ledger);
@@ -108,9 +113,15 @@ export function study(ledger,release){
     if(token)peak.push([performance.now(),ledger.total(),spec.id,[...ledger.held.keys()]]);
     return token;
   };
+  function select(x,z,far){
+    return arm==='current'?[]:far?index.rows:
+      z>index.mask[3]+200||(x<2100&&z>index.mask[3]-300)?[]:nearest(index.rows,x,z);
+  }
   let firstS1=true;
   const api=window.strip={
-    peak,failures,live,parents,ledger,covers:retirement(ledger),
+    get scene(){return scene;},
+    get standbyError(){return misses.values().next().value;},
+    peak,failures,live,parents,standby,ledger,covers:retirement(ledger),
     get yieldR16(){return edge.yielding&&!!api.wanted?.length;},
     takeOpening(row){
       if(row!=='east-s1'||!firstS1)return false;
@@ -118,24 +129,48 @@ export function study(ledger,release){
       return !masses;
     },
     materials(a,b){land=a;masses=b;start();},
-    connect(s,q,price){
+    connect(s,q,price,view){
+      // The study ledger and its meshes live for one City. A Graphics
+      // rebuild must use ordinary bounds until a fresh tab owns the packets.
+      if(scene&&scene!==s){
+        if(active)version++;
+        active=false;
+        api.ready=undefined;
+        api.wanted=[];
+        failures.push('Strip scene replaced. Reload the study for new coverage.');
+        return;
+      }
+      camera=view;
       scene=s;tier=q;api.priceBytes=price;
       if(arm==='current')ledger.cap=limits[q];
       else ledger.selectionLimit={bytes:limits[q].bytes-2*1024**2,draws:220};
       start();
     },
-    testPoint(x,z){if(active&&z<index.mask[3])return {x,z};},
+    point(x,z){if(api.ready)return stripPoint(index.mask,x,z);},
+    selection(x,z,far){return select(x,z,far).map(r=>r.key).join(',');},
+    refresh(){
+      if(!active||target.far)return;
+      if(prune())refill();
+    },
     height(x,z){
-      if(api.testPoint(x,z))return nearest(index.rows,x,z)[0]?.y;
+      const at=api.point(x,z);
+      if(at)return nearest(index.rows,at.x,at.z)[0]?.y;
     },
     move(x,z,dist){
       if(!api.ready)return;
       active=true;
+      ({x,z}=api.point(x,z)??{x,z});
+      // An obsolete handover must not serialize a later camera behind a fetch.
+      departing?.release();
+      misses.clear();
       edge.move(z,index.mask[3]);
-      target={x,z,dist};
+      target={x,z,far:typeof dist==='boolean'?dist:dist>2200};
       api.stopped=performance.now();
       api.finished=null;
-      version++;
+      const stamp=++version;
+      if(standby.size)requestAnimationFrame(()=>{
+        if(stamp===version)prune();
+      });
       update();
     }
   };
@@ -163,7 +198,9 @@ export function study(ledger,release){
         const parent=place(await geometry(r.fallback),masses,x,z);
         parents.set(r.key,parent);
       }));
+      if(failures.length){ledger.cancel(ticket);return;}
       ledger.retain(ticket);
+      if(camera)prepareGround(parents.values());
       scene.add(...parents.values());
       api.ready=performance.now();
     }catch(e){
@@ -171,14 +208,16 @@ export function study(ledger,release){
       failures.push(String(e));
     }finally{loading=false;}
   }
-  function clear(){
-    for(const key of [...live.keys()])ledger.release('strip/'+key);
+  function clear(keep=new Set()){
+    for(const key of [...live.keys()])if(!keep.has(key))ledger.release('strip/'+key);
+    const widths=new Set(index.rows.filter(r=>keep.has(r.key)).map(r=>r.coverage[2]-r.coverage[0]));
     for(const [w,g] of shared){
+      if(widths.has(w))continue;
+      shared.delete(w);
       g.dispose();
       ledger.release('strip-index/'+w);
     }
-    shared.clear();
-    if(atlas){
+    if(atlas&&![...live.values()].some(slot=>slot<2)){
       atlas.dispose();atlas.image.width=0;atlas=null;
       ledger.release('strip-atlas');
     }
@@ -195,6 +234,149 @@ export function study(ledger,release){
     const request={id:'strip/'+row.key,pinned:true,resident,
       cost:cost(bytes+4*size*size+row.paint[size].bytes,spec.triangles,2)};
     return {row,slot,far,x,z,width,key,sharp,terrain,spec,size,request};
+  }
+  function draw({sharp,size,slot,far,row,width,x,z},g,m,bitmap){
+    const map=sharp?atlas.clone():canvas(size,size);
+    const start=sharp?slot*size:0;
+    const context=map.image.getContext('2d');
+    context.drawImage(bitmap,start,0);
+    // The packet keeps the archived palette on its inclusive last sample.
+    // Live City uses a darker asphalt. Extend the last interior texel to
+    // that boundary for display, without moving the geometry or its UVs.
+    if(!far&&row.coverage[3]===index.mask[3])
+      context.drawImage(bitmap,0,size-2,size,1,start,size-1,size,1);
+    map.needsUpdate=true;
+    map.repeat.set(65535*(size-1)/(width*map.image.width),65535*(size-1)/(800*size));
+    map.offset.set((start+.5)/map.image.width-(x+30600)*map.repeat.x/65535,1-.5/size-(32100-z)*map.repeat.y/65535);
+    const material=land.clone();
+    material.onBeforeCompile=land.onBeforeCompile;
+    material.customProgramCacheKey=land.customProgramCacheKey;
+    material.map=map;
+    const ground=new T.Mesh(g,material);
+    ground.position.set(x,-323.8,z);ground.scale.setScalar(scale);
+    ground.receiveShadow=true;ground.raycast=()=>{};
+    const group=new T.Group();
+    group.add(ground);
+    if(m)group.add(place(m,masses,x,z));
+    return {group,map,material};
+  }
+  // Use independent indices so eviction of a single leaf also returns its
+  // entire charge. Never wait for this work on the sharp publication path.
+  // Parents are fixed in world space for this study. Replace the list,
+  // never mutate it under a suspended fill. Diagnostics use their own scan.
+  const view=new T.Matrix4(),lastView=new T.Matrix4();
+  let visible,mask,pruned;
+  function projection(fast=false){
+    camera.updateMatrixWorld();
+    view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    if(!view.equals(lastView)){
+      lastView.copy(view);
+      visible=mask=undefined;
+    }
+    if(!visible&&fast&&pruned!==undefined){
+      mask??=visibleGround(camera,index,parents,true,true);
+      if(mask===pruned)return;
+    }
+    return visible??=visibleGround(camera,index,parents,true);
+  }
+  function prune(){
+    const next=projection(true);
+    if(!next)return false;
+    mask??=next.reduce((bits,v)=>bits+2**index.rows.indexOf(v.row),0);
+    if(mask===pruned)return false;
+    for(const [key,ticket] of standby)if(!next.some(v=>v.row.key===key))ticket.release();
+    pruned=mask;
+    return true;
+  }
+  // A turn can change eviction order even with identical membership.
+  ledger.rankStandbys=()=>{
+    for(const entry of ledger.held.values())if(entry.standby)entry.groundShare=0;
+    if(standby.size)for(const {row,share} of projection()){
+      const entry=ledger.held.get('standby/'+row.key);
+      if(entry)entry.groundShare=share;
+    }
+  };
+  // A stopped southern view can wait indefinitely for R16. Cover those
+  // missing slots too. Priority work can synchronously evict as needed.
+  function schedule(stamp){
+    if(arm!=='candidate'||!camera)return;
+    const run=++fillVersion;
+    api.filling=new Promise(resolve=>requestAnimationFrame(resolve)).then(()=>{
+      if(stamp===version&&run===fillVersion)return fill(stamp,run);
+    }).catch(error=>{if(stamp===version)misses.set(null,String(error));});
+  }
+  let fillVersion=0,waitingVersion;
+  function refill(){
+    if(active&&!target.far&&(api.finished!=null||waitingVersion===version))schedule(version);
+  }
+  onSpaceReturned(ledger,refill);
+  async function wait(id,stamp){
+    waitingVersion=stamp;
+    schedule(stamp);
+    const retry=await edge.wait(id,api.stopped);
+    waitingVersion=undefined;
+    if(stamp===version)fillVersion++;
+    return retry;
+  }
+  async function fill(stamp,run,outgoing){
+    if(stamp!==version||!camera)return;
+    const candidates=projection();
+    for(const {row,share} of candidates){
+      if(stamp!==version||run!==fillVersion)return;
+      if(standby.has(row.key)||(outgoing?!outgoing.has(row.key):live.has(row.key)))continue;
+      // The view can change during a previous outgoing download.
+      if(outgoing&&!projection().some(v=>v.row===row))continue;
+      const item=plan(row,0,true),ix=index.shared[item.key];
+      const parent=parents.get(row.key);
+      let group,map,material,g,m,bitmap;
+      const ticket=standbyTicket(ledger,row.key,item.request,ix.bytes,share,()=>{
+        standby.delete(row.key);
+        pruned=undefined;
+        parent.visible=!live.has(row.key);
+        group?.removeFromParent();
+        g?.dispose();m?.dispose();map?.dispose();material?.dispose();
+      });
+      if(!ticket){
+        if(outgoing){
+          const total=ledger.total([item.request]);
+          api.handoverMisses??=[];
+          if(api.handoverMisses.length>=64)api.handoverMisses.shift();
+          api.handoverMisses.push({key:row.key,bytes:Math.max(0,total.bytes+2*ix.bytes-ledger.limit('bytes')),
+            triangles:Math.max(0,total.triangles-ledger.limit('triangles')),draws:Math.max(0,total.draws-220)});
+        }
+        continue;
+      }
+      if(outgoing)departing=ticket;
+      standby.set(row.key,ticket);
+      const read=spec=>packet(spec,ticket.signal);
+      try{
+        await joined([
+          geometry(item.terrain,null,read).then(value=>{g=value;}),
+          geometry(ix,null,read).then(value=>{item.index=value.index;}),
+          item.spec.mesh&&geometry(item.spec.mesh,null,read).then(value=>{m=value;}),
+          read(row.paint[item.size]).then(data=>createImageBitmap(new Blob([data],{type:'image/png'})))
+            .then(value=>{bitmap=value;})
+        ]);
+        if(ticket.signal.aborted)continue;
+        if(outgoing&&stamp!==version){ticket.release();continue;}
+        g.setIndex(item.index);
+        ({group,map,material}=draw(item,g,m,bitmap));
+        scene.add(group);
+        parent.visible=false;
+        ticket.publish();
+        // A newer fill may have run while this decode still held its peak.
+        if(!outgoing&&run!==fillVersion)refill();
+        if(outgoing)ledger.release('strip/'+row.key);
+        misses.delete(row.key);
+      }catch(error){
+        if(ticket.signal.aborted)continue;
+        misses.set(row.key,String(error));
+        ticket.release();
+        // A newer fill may have skipped this still-pending ticket. Give
+        // that view one chance. A same-generation failure never self-wakes.
+        if(stamp!==version)refill();
+      }finally{if(outgoing)departing=undefined;bitmap?.close();}
+    }
   }
   async function load(item,stamp,read=packet,pendingIndex){
     const {row,slot,far,x,z,width,key,sharp,terrain,spec,size,request}=item;
@@ -217,12 +399,18 @@ export function study(ledger,release){
     if(!token)return 'strip/'+row.key;
     let g,m,map,material,bitmap,group,published=false;
     function dispose(){
+      parents.get(row.key).visible=!standby.get(row.key)?.published;
       group?.removeFromParent();
-      // Clear retires the entire selection synchronously, so the last
-      // rendered geometry also frees its shared GPU index.
+      // Three removes the GL index on geometry disposal. Detach it while
+      // any sibling still owns the same buffer, including during a batch.
+      const users=indexUsers.get(g?.index);
+      if(users>1){
+        indexUsers.set(g.index,users-1);
+        g.setIndex(null);
+      }else if(users===1)indexUsers.delete(g.index);
       if(g)g.dispose();
       m?.dispose();map?.dispose();material?.dispose();
-      parents.get(row.key).visible=true;live.delete(row.key);
+      live.delete(row.key);
     }
     try{
       await joined([
@@ -234,32 +422,16 @@ export function study(ledger,release){
       ]);
       if(stamp!==version)return false;
       g.setIndex(shared.get(key).index);
-      map=sharp?atlas.clone():canvas(size,size);
-      const start=sharp?slot*size:0;
-      const context=map.image.getContext('2d');
-      context.drawImage(bitmap,start,0);
-      // The packet keeps the archived palette on its inclusive last sample.
-      // Live City uses a darker asphalt. Extend the last interior texel to
-      // that boundary for display, without moving the geometry or its UVs.
-      if(!far&&row.coverage[3]===index.mask[3])
-        context.drawImage(bitmap,0,size-2,size,1,start,size-1,size,1);
-      map.needsUpdate=true;
-      map.repeat.set(65535*(size-1)/(width*map.image.width),65535*(size-1)/(800*size));
-      map.offset.set((start+.5)/map.image.width-(x+30600)*map.repeat.x/65535,1-.5/size-(32100-z)*map.repeat.y/65535);
-      material=land.clone();
-      material.onBeforeCompile=land.onBeforeCompile;
-      material.customProgramCacheKey=land.customProgramCacheKey;
-      material.map=map;
-      const ground=new T.Mesh(g,material);
-      ground.position.set(x,-323.8,z);ground.scale.setScalar(scale);
-      ground.receiveShadow=true;ground.raycast=()=>{};
-      group=new T.Group();
-      group.add(ground);
-      if(m)group.add(place(m,masses,x,z));
+      indexUsers.set(g.index,(indexUsers.get(g.index)??0)+1);
+      ({group,map,material}=draw(item,g,m,bitmap));
       token.dispose=dispose;
       if(!ledger.retain(token))return false;
-      scene.add(group);parents.get(row.key).visible=false;
-      live.set(row.key,slot);published=true;
+      scene.add(group);
+      live.set(row.key,slot);
+      standby.get(row.key)?.release();
+      misses.delete(row.key);
+      parents.get(row.key).visible=false;
+      published=true;
       return true;
     }finally{
       bitmap?.close();
@@ -306,29 +478,71 @@ export function study(ledger,release){
       }
     }
   }
+  let liveFar;
   async function update(){
     if(loading)return;
     const stamp=version;
     loading=true;
     try{
-      const {x,z,dist}=target;
-      const far=dist>2200;
-      const wanted=arm==='current'?[]:far?index.rows:
-        z>index.mask[3]+200||(x<2100&&z>index.mask[3]-300)?[]:nearest(index.rows,x,z);
+      const {x,z,far}=target;
+      const wanted=select(x,z,far);
       api.wanted=wanted.map(r=>r.key);
-      clear();
-      const items=wanted.map((r,slot)=>plan(r,slot,far));
+      // Keep compatible atlas slots even when distance order changes.
+      // The less detailed children have their own 512 px maps.
+      const keep=new Set(),free=new Set([0,1]);
+      if(arm==='candidate'&&far&&liveFar&&wanted.length===live.size){
+        api.finished=performance.now();
+        return;
+      }
+      if(arm==='candidate'&&live.size){
+        // A reversal can leave a partial overview. It needs backing too.
+        // Across overview boundaries the atlas and grid are incompatible.
+        // Use the same visible-first standby handoff in both directions.
+        if(!liveFar&&!far)wanted.forEach((row,i)=>{
+          // R16 allows just one live child. A retained runner-up would
+          // block the new nearest leaf until R16 leaves the ledger.
+          if(i>0&&edge.present())return;
+          const slot=live.get(row.key);
+          if(slot===undefined||(slot<2)!==(i<2))return;
+          keep.add(row.key);
+          free.delete(slot);
+        });
+        const outgoing=new Set([...live.keys()].filter(k=>!keep.has(k)));
+        if(outgoing.size){
+          // setView moves the camera just after move(). Pay for both forms
+          // until the outgoing leaf is backed or cannot fit the overlap.
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+          if(stamp!==version)return;
+          if(liveFar&&camera){
+            // Return off-screen draws before reserving the first bridge.
+            const visible=new Set(projection().map(v=>v.row.key));
+            for(const key of outgoing)if(!visible.has(key))ledger.release('strip/'+key);
+          }
+          await fill(stamp,++fillVersion,outgoing);
+          if(stamp!==version)return;
+        }
+      }
+      clear(keep);
+      liveFar=far;
+      const items=[];
+      wanted.forEach((row,i)=>{
+        if(keep.has(row.key))return;
+        const slot=i<2?free.values().next().value:i;
+        free.delete(slot);
+        items.push(plan(row,slot,far));
+      });
       // Test the entire first upload, including its index and bitmap. The
       // atlas alone fitting does not imply that 2 MiB would remain free.
       if(items.length&&edge.present()){
         const first=items[0];
-        const required=[first.request,{cost:cost(index.shared[first.key].bytes*2)}];
-        if(first.sharp)required.push({cost:cost(focusCost(tier,0).pool)});
+        const required=[first.request];
+        if(!shared.has(first.key))required.push({cost:cost(index.shared[first.key].bytes*2)});
+        if(first.sharp&&!atlas)required.push({cost:cost(focusCost(tier,0).pool)});
         if(!fits(ledger,required)){
           edge.request(true);
           if(edge.yielding){
             api.refusals=(api.refusals??0)+omitted(ledger,items);
-            await edge.wait(first.request.id,api.stopped);
+            await wait(first.request.id,stamp);
             if(stamp!==version)return;
           }
         }
@@ -340,11 +554,11 @@ export function study(ledger,release){
           slot++;
           continue;
         }
-        const r=wanted[slot];
+        const r=items[slot].row;
         if(waitsForOverlap(ledger,'strip/'+r.key)){
           api.refusals=(api.refusals??0)+omitted(ledger,items.slice(slot));
           edge.request(true);
-          await edge.wait('strip/'+r.key,api.stopped);
+          await wait('strip/'+r.key,stamp);
           if(stamp!==version)return;
         }
         let result=await load(items[slot],stamp);
@@ -352,21 +566,26 @@ export function study(ledger,release){
         if(typeof result==='string'){
           api.refusals=(api.refusals??0)+1;
           edge.request(edge.present());
-          const resume=await edge.wait(result,api.stopped);
+          const resume=await wait(result,stamp);
           if(stamp!==version)return;
           if(resume&&ledger.retryable(result))result=await load(items[slot],stamp);
         }
         if(result!==true){
           if(stamp!==version)return;
-          if(!slot)clear();
+          if(!slot)clear(keep);
           break;
         }
       }
-      if(stamp===version)api.finished=performance.now();
+      if(stamp===version){
+        api.finished=performance.now();
+        // setView updates the camera synchronously after move. Defer the
+        // projection even when the requested sharp set is empty.
+        if(!far)schedule(stamp);
+      }
     }catch(e){
       failures.push(String(e));
       if(stamp===version)api.finished=performance.now();
     }
-    finally{loading=false;if(stamp!==version)update();}
+    finally{loading=false;if(active&&stamp!==version)update();}
   }
 }

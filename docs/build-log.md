@@ -7560,7 +7560,17 @@ boundary, so the check follows their whole footprint.
 
 Eleven parts of the opening model stayed in memory after their permanent replacements arrived. Low still draws the little white buildings in the distance, so we kept those triangles and retired the ground and decks beneath them. Two skyline levels also turned out to have exactly the same terrain. Together the changes freed 1,414,482 bytes at the tight Low handover. On High the extra room let another row stay loaded, spending 4,457,760 bytes of the gross saving. The [frame ledger](log/i285-tile-savings/README.md) shows why subtracting asset sizes alone would have overstated the gain.
 
-## 2026-12-26 · A camera that stopped too soon
+## 2026-12-24 · Checking the east rows in Safari
+
+The first Safari automation run gave us black screenshots even on a solid red
+test page. With the display unlocked and the test page visible, all 56 stops
+painted, from Cherokee through eleven east rows to the full board and back.
+Safari also embedded a display profile in its screenshots. Comparing the
+stored colours gave a peak difference of 3.11% of the central crop. Converting
+to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
+show the same streets and roofs in both browsers at both clocks and tiers.
+
+## 2026-12-25 · A camera that stopped too soon
 
 Crossing the north edge quickly hid a failure. When we stopped 300 metres
 past it and looked back, a whole neighbourhood stayed green. The detailed
@@ -7579,6 +7589,29 @@ Safari also embedded a display profile in its screenshots. Comparing the
 stored colours gave a peak difference of 3.11% of the central crop. Converting
 to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
 show the same streets and roofs in both browsers at both clocks and tiers.
+
+## 2026-12-26 · The map beyond the last tree
+
+Looking north from the last row, as much as 50.73% of the frame showed bare
+parent ground. The [comparison](log/i285-tile-e/README.md) uses the little
+maps we already draw at board scale. A two-leaf limit left visible gaps
+in 84 of 2048 Low views. Using the measured cost once the row mounted
+cleared all 84. An early experiment painted the view correctly, then went
+blank again 200 ms later. Another row threw away both maps while trying
+to make room for itself, then failed to fit anyway. We kept the original
+all-or-nothing check when adding the new eviction order. The study stays off.
+
+### 2026-12-26 · Between the stills
+
+A sweep of 6400 settled views missed a motion problem. A 10 m step could
+throw away exactly the same maps the next frame needed. The scripted study
+now keeps visible painted ground and reuses a complete matching sharp set.
+Each pan records when a patch appears, disappears or changes detail, so
+the final still cannot hide the cost of getting there.
+
+### 2026-12-26 · The wrong side of the seam
+
+The tile study could stop a camera 800 m east of its destination. The target had been clamped to the last mounted row, so the loader treated that very row as home. Holding it left too little room to build the requested ground. Remembering the destination until the requested row mounts lets the eastern houses hand over to their painted backing. In the two-tier browser check, 1,537 sampled frames across the east starts kept at least one form of the eastern row. A fresh camera link already worked in the earlier Low check. The revealing test was to load the eastern view first and then jump.
 
 ## 2026-12-24 · Christmas sails on 1180 Peachtree
 
@@ -7656,6 +7689,22 @@ At [Canterbury Junction](log/rail-kit-canterbury/bend-day.jpg) the switches are 
 
 At the [I-20 lane gain](log/road-kit-rules/README.md), a probe could see the next lane three metres before the slabs met. That was enough to stop the parapet. Checking both ends of each section brought those three metres back. Sweet Auburn showed us where to stop applying that rule. Several roads there share one fitted viaduct, and putting a barrier between them would block the road.
 
-## 2026-12-26 · When the east side went white
+## 2026-12-25 · When the east side went white
 
 A single failed download left the eastern third of a phone view in white relief. The camera had arrived and the buildings were there, but the loader remembered the error as long as the row stayed in sight. We reproduced it by returning HTTP 503 once for the first eastern strip. The [old view](log/east-far-retry/failed.jpg) was still missing its roads after 30 seconds. In the [same view with a retry](log/east-far-retry/recovered.jpg), the roads and colour returned without another camera move. The row gets up to three retry rounds (six extra requests if both files fail), and a successful half of the download no longer needs to be fetched again.
+
+## 2026-12-26 · Waiting for colour at the board edge
+
+The strip study could leave a camera bound for x 1000 at x 1800 for more than 95 seconds after one lost file. At the requested target the failed eastern row was outside the phone view. We now let the camera cross on plain backing after the first failed retry. Looking closer to the edge at x 1700 showed why the next retry still matters. The road colour returned four seconds later without another move.
+
+## 2026-12-25 · Letting the camera cross the join
+
+The strip study used to send a new destination only from the test camera. Following a train turned up a different problem. A minute of movement can supply 3,000 positions while the same ground stays in view. Restarting the download at every position could leave that ground waiting for the train to stop. In the simulated trip through one selection, City now asks once and keeps checking what else has come into view. At the old edge a drag waits for ground and discards its excess travel. A [direct link to Lenox](log/i285-live-camera/lenox.jpg) does remember where to land. The strip remains off in ordinary builds.
+
+## 2026-12-25 · The train that held the previous row
+
+A train travelling 1,100 m in one minute spent 16 seconds waiting for sharp ground. It had crossed the board edge, but the 600 m margin that anticipates a train approaching a row also kept that row behind the train. The study now hands the row to its distant version when the target has crossed and the backing is ready. The first replay published the nearest child in 148 ms. A pinch revealed a second problem. Two frames showed only plain ground as the overview gave way to detail. The study now brings in the same temporary ground used during a drag before removing the old meshes.
+
+### 2026-12-25 · Counting the ground under a moving camera
+
+One check of the visible ground near the Buckhead join allocated about 4.11 MB. It projected every ground grid, even if the camera could see only one corner of one leaf. The strip study now rejects whole grids outside the view and stops at the first visible triangle when checking which leaves are present. A warmed refresh with a small camera shift and the same leaves measured 420–456 bytes including 80 bytes of measurement overhead. A separate timing pass lets us check the camera without measuring the cost of proving its coverage on every frame.

@@ -49,6 +49,7 @@ export class LayerSelection {
   host:any;
   rows:any[];
   current:string|null=null;
+  backingDeadline?:number;
   last=0;
   permitted=new Set<string>();
   retried=new Map<string,number>();
@@ -81,11 +82,30 @@ export class LayerSelection {
     const home=this.rows.find(b=>this.host.standsOn(b.id,target));
     return home?[home.id]:seen?[seen]:[];
   }
+  // The displayed target may be stuck on the S1 edge until R16 mounts.
+  // Read the current request each time so a reversal cancels the handoff.
+  crossingToR16(){
+    const point=this.host.pendingTarget?.();
+    return point&&this.host.standsOn('r16',point)&&!this.host.standsOn('east-s1',point);
+  }
   keep(id:string,wanted=this.wanted(this.host.target())){
+    if(this.crossingToR16()){
+      if(id==='r16')return true;
+      // City calls eastFar.cover synchronously before removing the near row.
+      // When the colour cannot arrive, tick still requires whiteIn and
+      // City shows that placeholder synchronously before removing S1.
+      if(id==='east-s1')return !this.host.farReady(id)&&!this.host.farUnavailable?.(id)
+        &&this.last<(this.backingDeadline??Infinity);
+    }
+    // A train already in the strip keeps refreshing the 600 m seek margin.
+    // Only yield after the target has crossed and the far backing is ready.
+    if(id==='r16'&&this.host.yieldR16?.()&&!this.host.standsOn(id,this.host.target()))
+      return !this.host.r16Ready();
     return this.host.needed(id)||(this.host.eastRows.includes(id)?wanted.includes(id):this.host.wanted(id));
   }
   mayBuildEast(id:string|null,target:any){
     if(!id)return true;
+    if(id==='east-s1'&&this.crossingToR16())return false;
     const wanted=this.wanted(target);
     if(!wanted.includes(id)&&!this.host.needed(id))return false;
     this.current=wanted[0]??id;
@@ -100,6 +120,10 @@ export class LayerSelection {
     this.last=t;
     const target=this.host.target(), wanted=this.wanted(target);
     const mounted=this.host.mounted();
+    // A busy loader or an out-of-range camera might never ask for colour.
+    // Use the existing selection clock and cancel the deadline on reversal.
+    if(mounted.has('east-s1')&&this.crossingToR16())this.backingDeadline??=t+15000;
+    else this.backingDeadline=undefined;
     // A near reservation can race an old strip or another in-flight build.
     // Re-check one time after the queue drains, even on a stationary camera.
     const outgoing=[...mounted.keys()].some(id=>this.managed(id)&&!this.keep(id,wanted)&&this.host.whiteIn(id));
