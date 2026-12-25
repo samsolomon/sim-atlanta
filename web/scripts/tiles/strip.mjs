@@ -345,7 +345,8 @@ export function study(ledger,release){
       }
       if(stamp===version)api.finished=performance.now();
     }catch(e){
-      if(stamp===version){failures.push(String(e));api.finished=performance.now();}
+      failures.push(String(e));
+      if(stamp===version)api.finished=performance.now();
     }
     finally{loading=false;if(stamp!==version)update();}
   }

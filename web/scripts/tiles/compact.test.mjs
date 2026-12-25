@@ -171,7 +171,7 @@ it('prices concurrent work against pending reservations and the 2 MiB reserve',a
   expect(fits(a,[request(8*MiB+1)])).toBe(true);
 });
 
-it('does not finish the next camera while its replacement overview is still in flight',async()=>{
+it.each([false,true])('keeps stale errors but never stamps a replacement overview (corrupt %s)',async corrupt=>{
   const {study}=await import('./strip.mjs');
   const {Admission}=await import('./admission.mjs');
   const {vi}=await import('vitest');
@@ -190,12 +190,17 @@ it('does not finish the next camera while its replacement overview is still in f
     fallback:grid,coarse:{...grid,layout:{}},paint:{192:paint}}));
   const manifest=put(Buffer.from(JSON.stringify({schema:1,rows,overview:outline,shared:{far800:grid}})));
   const release=[];
+  let attempts=0;
   vi.stubGlobal('window',{});
   vi.stubGlobal('location',{search:'?tiles=candidate'});
   vi.stubGlobal('document',{createElement:()=>({getContext:()=>({drawImage(){}})})});
   vi.stubGlobal('createImageBitmap',async()=>({close(){}}));
   vi.stubGlobal('fetch',async url=>{
-    if(url.endsWith(outline.hash))await new Promise(resolve=>release.push(resolve));
+    if(url.endsWith(outline.hash)){
+      const attempt=++attempts;
+      if(!corrupt||attempt!==2)await new Promise(resolve=>release.push(resolve));
+      if(corrupt&&attempt<=2)return new Response(new Uint8Array(1));
+    }
     return new Response(assets.get(url));
   });
   try{
@@ -215,6 +220,6 @@ it('does not finish the next camera while its replacement overview is still in f
     expect(stale).toBeNull();
     expect(s.finished).toBeGreaterThanOrEqual(s.stopped);
     expect(s.ledger.pending.size).toBe(0);
-    expect(s.failures).toEqual([]);
+    expect(s.failures).toEqual(corrupt?['Error: Strip packet length']:[]);
   }finally{vi.unstubAllGlobals();}
 });
