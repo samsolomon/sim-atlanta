@@ -1,0 +1,122 @@
+[
+  {
+    "view": "hall",
+    "lighting": "day",
+    "eye": [
+      -12,
+      19,
+      39
+    ],
+    "target": [
+      7,
+      10,
+      -3
+    ],
+    "fov": 38
+  },
+  {
+    "view": "hall",
+    "lighting": "night",
+    "eye": [
+      -12,
+      19,
+      39
+    ],
+    "target": [
+      7,
+      10,
+      -3
+    ],
+    "fov": 38
+  },
+  {
+    "view": "south",
+    "lighting": "day",
+    "eye": [
+      34,
+      23,
+      200
+    ],
+    "target": [
+      7,
+      10,
+      152
+    ],
+    "fov": 40
+  },
+  {
+    "view": "south",
+    "lighting": "night",
+    "eye": [
+      34,
+      23,
+      200
+    ],
+    "target": [
+      7,
+      10,
+      152
+    ],
+    "fov": 40
+  },
+  {
+    "view": "cut",
+    "lighting": "day",
+    "eye": [
+      -55,
+      28,
+      105
+    ],
+    "target": [
+      0,
+      4,
+      27
+    ],
+    "fov": 42
+  },
+  {
+    "view": "cut",
+    "lighting": "night",
+    "eye": [
+      -55,
+      28,
+      105
+    ],
+    "target": [
+      0,
+      4,
+      27
+    ],
+    "fov": 42
+  },
+  {
+    "view": "portal",
+    "lighting": "day",
+    "eye": [
+      -39,
+      32,
+      348
+    ],
+    "target": [
+      0,
+      4,
+      260
+    ],
+    "fov": 41
+  },
+  {
+    "view": "portal",
+    "lighting": "night",
+    "eye": [
+      -39,
+      32,
+      348
+    ],
+    "target": [
+      0,
+      4,
+      260
+    ],
+    "fov": 41
+  }
+]
