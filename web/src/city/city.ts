@@ -1,3 +1,5 @@
+import { StripCamera, type StripHost } from './strip-camera';
+declare const __CITY_STRIP__: boolean;
 import type { MedianDeckAt } from '../terrain/freeway-median';
 import { TerminalRoute } from './terminal-route';
 import { grantFormation } from './grant-street';
@@ -2191,12 +2193,21 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     return null;
   }
-  const pointOnBoard = (x: number, z: number) => mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
+  const adapter = __CITY_STRIP__ ? (window as Window & { strip?: StripHost }).strip : undefined;
+  const stripCamera = __CITY_STRIP__ && adapter ? new StripCamera(adapter) : undefined;
+  const onFarR16 = (x: number, z: number) => {
+    const r = square?.boardBounds.r16;
+    return stripCamera && r && z >= r.minZ && z <= r.maxZ && x >= r.minX && x <= r.maxX && eastFar?.shows('r16');
+  };
+  const pointOnBoard = (x: number, z: number) => __CITY_STRIP__ && onFarR16(x,z) ? {x,z} :
+    (__CITY_STRIP__ ? stripCamera?.point(x,z) : undefined) ?? mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
   // The orbit aims at the deck's top where there is one, not the ground under it.
   const deckY = (x: number, z: number) => grid && slabApplies(grid.manifest) ? slabAt(x, z) : null;
   // Over an east row that isn't loaded, the camera stands at the white file's ground.
   const whiteY = (x: number, z: number) => (mosaic?.whiteStands.size ? placeholder?.groundAt(x, z) ?? null : null);
-  const targetY = (x: number, z: number) => deckY(x, z) ?? patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? whiteY(x, z) ?? world.ground(x, z);
+  const targetY = (x: number, z: number) =>
+    (__CITY_STRIP__ ? stripCamera?.height(x,z) ?? (onFarR16(x,z) ? placeholder?.groundAt(x,z) : null) : null) ??
+    deckY(x, z) ?? patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? whiteY(x, z) ?? world.ground(x, z);
   /** The opening shot's target while its row loads (city/opening-shots.ts): the camera aims there over
    * the white placeholder, unclamped, until the row mounts or the camera moves. */
   let openingTarget: { x: number; z: number } | null = null;
@@ -2446,6 +2457,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   /** A point the orbit target is gliding to (framing a place). */
   let glideTo: THREE.Vector3 | null = null;
   const cancelPendingTarget = () => {
+    if (__CITY_STRIP__) stripCamera?.cancel();
     mosaic?.cancelTarget();
     pendingNorthTarget = undefined;
     pendingEastTarget = undefined;
@@ -3107,6 +3119,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     frameDt = Math.min(1, Math.max(0, (ts - lastFrame) / 1000));
     environment(frameDt);
     lastFrame = ts;
+    if (__CITY_STRIP__ && stripCamera) {
+      const link = stripCamera.takeLink();
+      if (link && !options.follow?.active) {
+        camera.position.sub(controls.target);
+        controls.target.set(link.x, targetY(link.x, link.z), link.z);
+        camera.position.add(controls.target);
+      }
+    }
     // Watching a vehicle counts as using the camera, even while it stands still.
     if (options.follow?.vehicle) sliceInput.inputAt = performance.now();
     if (glideTo) {
@@ -3209,6 +3229,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // vehicle keeps the trip, as the east board does.
       const rects = Array.from(mosaic.areas.values(), a => a.bounds);
       followBounds = p => rects.some(r => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ) || mosaic.pending(p);
+      if (__CITY_STRIP__ && stripCamera) {
+        const mounted = followBounds;
+        followBounds = p => mounted(p) || stripCamera.contains(p) || !!onFarR16(p.x, p.z);
+      }
     } else if (fix && previewEast) {
       approachEast(fix.x, fix.z);
       if (!eastFailed && !eastRailFailed && !eastRail && (eastLoading || east)) followBounds = { ...b, maxX: eastBounds.maxX };
@@ -3232,6 +3256,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         clampTarget();
       }
     }
+    if (__CITY_STRIP__ && !drive) stripCamera?.frame(ts, controls.target, camera);
     watchCamera(camera.position, controls.target, camera.quaternion);
     treeDetail();
     parkPeople?.setSky(atm);
@@ -3725,6 +3750,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // A carried Map pose or Graphics rebuild supersedes the shot. Restore all
       // white stands before mosaic.point decides whether to clamp that pose.
       releaseEast();
+      if (__CITY_STRIP__) stripCamera?.remember(x, z);
       glideTo = null;
       pendingEastTarget = previewEast && !east && x > b.maxX && x <= eastBounds.maxX &&
         z >= eastBounds.minZ && z <= eastBounds.maxZ ? { x, z } : undefined;

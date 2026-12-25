@@ -1,7 +1,7 @@
 import {Matrix4,Vector4} from 'three';
 
-// Only scripted targets can enter the study extension. Keep their selection,
-// ground sample and orbit target on the same rectangle.
+// Keep the live camera selection, ground sample and orbit target on
+// the same rectangle.
 export function stripPoint([left,top,right,bottom],x,z){
   if(z<bottom)return {x:Math.max(left,Math.min(x,right)),z:Math.max(top,z)};
 }

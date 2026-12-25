@@ -1,10 +1,11 @@
-// Optional study build. Only scripted camera targets can leave the original board.
+// The optional study supplies the strip adapter.
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import cfg from './config';
 
 export default (env:any)=>{
   const base:any=cfg(env);
+  base.define = {...base.define, __CITY_STRIP__: true};
   const dir=process.env.I285_STRIP!;
   const release=JSON.parse(readFileSync(join(dir,'strip.json'),'utf8'));
   const {coverage}=JSON.parse(readFileSync(join(process.env.I285_TILES!,'look.json'),'utf8'));
@@ -42,6 +43,12 @@ export default (env:any)=>{
         '  return (window as any).__studyCity = {\n    pause: pauseRendering,');
       replace('    pause: pauseRendering,',
         '    placeholderVisible: (id:string) => !!placeholder?.entries.get(id)?.visible, pause: pauseRendering,');
+      if(env.mode==='camera-test'){
+        // Feed a simulated fix through real bounds, Follow and manual takeover.
+        replace('pause: pauseRendering,', 'follow: options.follow, pause: pauseRendering,');
+        const locate='function locate(v: Followed, states: ReturnType<typeof options.trains>): Fix | null {';
+        replace(locate,locate+"\n    if(v.id==='study-train')return (window as any).simulatedFix ?? null;");
+      }
       replace('placeholder.update(ts);',
         'placeholder.update(ts); if(tilesEnabled)(window as any).strip?.covers.update(stream?.host,placeholder.entries,low);');
       // Expose backing status only in the strip study.
@@ -54,23 +61,9 @@ export default (env:any)=>{
       // draw copy would duplicate indices and can promote them to Uint32.
       replace('file === eastPlaceholder ? p.addBatch(rows) : null',
         'file === eastPlaceholder && !tilesEnabled ? p.addBatch(rows) : null');
-      replace('const pointOnBoard = (x: number, z: number) => mosaic?.point(x, z)',
-        `const onFarR16 = (x:number,z:number) => {
-        const r=square?.boardBounds.r16;
-        return tilesEnabled && r && z>=r.minZ && z<=r.maxZ && x>=r.minX && x<=r.maxX && eastFar?.shows('r16');
-      };
-      const pointOnBoard = (x: number, z: number) => onFarR16(x,z) ? {x,z} :
-        (window as any).strip?.testPoint(x,z) ?? mosaic?.point(x, z)`);
-      // On the return trip the mounted-board clamp would jump 800 m
-      // south until R16 rebuilt. Its far ground already covers that point.
-      replace('const targetY = (x: number, z: number) => deckY(x, z)',
-        'const targetY = (x: number, z: number) => (onFarR16(x,z)?placeholder?.groundAt(x,z):null) ?? deckY(x, z)');
-      replace('const dy = grid ? targetY(point.x, point.z) - t.y : 0;',
-        'const dy = grid ? ((window as any).strip?.height(point.x,point.z) ?? targetY(point.x, point.z)) - t.y : 0;');
-      replace('const ty = targetY(tx, tz);','const ty = (window as any).strip?.height(tx,tz) ?? targetY(tx,tz);');
       // A scripted jump cancels the previous destination. Remember the new
       // one just like a camera link, before controls clamp it to mounted land.
-      replace('manualCamera();\n      setView(-bearing,',`(window as any).strip?.move(x,z,dist); manualCamera();
+      replace('manualCamera();\n      setView(-bearing,',`manualCamera();
       const r=square?.boardBounds.r16;
       if(tilesEnabled && r && x>=r.minX && x<r.maxX && z>=r.minZ && z<=r.maxZ)
         mosaic?.remember(x,z);

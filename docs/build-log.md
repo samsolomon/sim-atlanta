@@ -7620,3 +7620,7 @@ A single failed download left the eastern third of a phone view in white relief.
 ## 2026-12-26 · Waiting for colour at the board edge
 
 The strip study could leave a camera bound for x 1000 at x 1800 for more than 95 seconds after one lost file. At the requested target the failed eastern row was outside the phone view. We now let the camera cross on plain backing after the first failed retry. Looking closer to the edge at x 1700 showed why the next retry still matters. The road colour returned four seconds later without another move.
+
+## 2026-12-25 · Letting the camera cross the join
+
+The strip study used to send a new destination only from the test camera. Following a train turned up a different problem. A minute of movement can supply 3,000 positions while the same ground stays in view. Restarting the download at every position could leave that ground waiting for the train to stop. In the simulated trip through one selection, City now asks once and keeps checking what else has come into view. At the old edge a drag waits for ground and discards its excess travel. A [direct link to Lenox](log/i285-live-camera/lenox.jpg) does remember where to land. The strip remains off in ordinary builds.

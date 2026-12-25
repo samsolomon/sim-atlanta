@@ -94,7 +94,7 @@ export function waitsForOverlap(ledger,id){
   return r16&&children>1;
 }
 
-// The only caller is the test camera in strip.config.ts. Parent draws remain
+// City sends only changed selections. Parent draws remain
 // valid until every geometry, map and admission ticket for a child is ready.
 export function study(ledger,release){
   const arm=new URLSearchParams(location.search).get('tiles');
@@ -113,6 +113,10 @@ export function study(ledger,release){
     if(token)peak.push([performance.now(),ledger.total(),spec.id,[...ledger.held.keys()]]);
     return token;
   };
+  function select(x,z,far){
+    return arm==='current'?[]:far?index.rows:
+      z>index.mask[3]+200||(x<2100&&z>index.mask[3]-300)?[]:nearest(index.rows,x,z);
+  }
   let firstS1=true;
   const api=window.strip={
     get standbyError(){return misses.values().next().value;},
@@ -131,20 +135,26 @@ export function study(ledger,release){
       else ledger.selectionLimit={bytes:limits[q].bytes-2*1024**2,draws:220};
       start();
     },
-    testPoint(x,z){if(active)return stripPoint(index.mask,x,z);},
+    point(x,z){if(api.ready)return stripPoint(index.mask,x,z);},
+    selection(x,z,far){return select(x,z,far).map(r=>r.key).join(',');},
+    refresh(){
+      if(!active||target.far)return;
+      prune();
+      refill();
+    },
     height(x,z){
-      const at=api.testPoint(x,z);
+      const at=api.point(x,z);
       if(at)return nearest(index.rows,at.x,at.z)[0]?.y;
     },
     move(x,z,dist){
       if(!api.ready)return;
       active=true;
-      ({x,z}=api.testPoint(x,z)??{x,z});
+      ({x,z}=api.point(x,z)??{x,z});
       // An obsolete handover must not serialize a later camera behind a fetch.
       departing?.release();
       misses.clear();
       edge.move(z,index.mask[3]);
-      target={x,z,dist};
+      target={x,z,far:typeof dist==='boolean'?dist:dist>2200};
       api.stopped=performance.now();
       api.finished=null;
       const stamp=++version;
@@ -241,7 +251,7 @@ export function study(ledger,release){
   // Use independent indices so eviction of a single leaf also returns its
   // entire charge. Never wait for this work on the sharp publication path.
   function prune(){
-    const visible=target.dist>2200?[]:visibleGround(camera,index,parents,true);
+    const visible=target.far?[]:visibleGround(camera,index,parents,true);
     const shares=new Map(visible.map(({row,share})=>[row.key,share]));
     for(const [key,ticket] of standby){
       if(!shares.has(key))ticket.release();
@@ -259,7 +269,7 @@ export function study(ledger,release){
   }
   let fillVersion=0,waitingVersion;
   function refill(){
-    if(active&&target.dist<=2200&&(api.finished!=null||waitingVersion===version))schedule(version);
+    if(active&&!target.far&&(api.finished!=null||waitingVersion===version))schedule(version);
   }
   onSpaceReturned(ledger,refill);
   async function wait(id,stamp){
@@ -430,10 +440,8 @@ export function study(ledger,release){
     const stamp=version;
     loading=true;
     try{
-      const {x,z,dist}=target;
-      const far=dist>2200;
-      const wanted=arm==='current'?[]:far?index.rows:
-        z>index.mask[3]+200||(x<2100&&z>index.mask[3]-300)?[]:nearest(index.rows,x,z);
+      const {x,z,far}=target;
+      const wanted=select(x,z,far);
       api.wanted=wanted.map(r=>r.key);
       // Keep compatible atlas slots even when distance order changes.
       // The less detailed children have their own 512 px maps.
