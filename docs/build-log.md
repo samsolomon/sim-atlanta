@@ -7582,3 +7582,7 @@ At [Canterbury Junction](log/rail-kit-canterbury/bend-day.jpg) the switches are 
 ### 2026-12-24 · A lane across a gap
 
 At the [I-20 lane gain](log/road-kit-rules/README.md), a probe could see the next lane three metres before the slabs met. That was enough to stop the parapet. Checking both ends of each section brought those three metres back. Sweet Auburn showed us where to stop applying that rule. Several roads there share one fitted viaduct, and putting a barrier between them would block the road.
+
+## 2026-12-26 · When the east side went white
+
+A single failed download left the eastern third of a phone view in white relief. The camera had arrived and the buildings were there, but the loader remembered the error as long as the row stayed in sight. We reproduced it by returning HTTP 503 once for the first eastern strip. The [old view](log/east-far-retry/failed.jpg) was still missing its roads after 30 seconds. In the [same view with a retry](log/east-far-retry/recovered.jpg), the roads and colour returned without another camera move. The row gets up to three extra requests, and a successful half of the download no longer needs to be fetched again.
