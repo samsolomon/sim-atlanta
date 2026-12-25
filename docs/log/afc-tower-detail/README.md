@@ -1,8 +1,10 @@
 # Atlanta Financial Center tower detail · Refs #1244 and #1228
 
-Lab study only, 25 December 2026. Nothing here is on the map or in a production bake. Step 1 replaces the three flat blocks from the [first massing review](../ga400-register/README.md#atlanta-financial-center--first-massing-review) with stepped roofs. It is its own commit so it can be backed out.
+Lab study only, 25 December 2026. Nothing here is on the map or in a production bake. Step 1 replaces the three flat blocks from the [first massing review](../ga400-register/README.md#atlanta-financial-center--first-massing-review) with stepped roofs. It is its own commit so it can be backed out. Step 2 adds the facade, bases, entrances and opening surrounds on top.
 
-[High, before and after](silhouette-high.jpg) · [Low, before and after](silhouette-low.jpg)
+**Step 2:** [High, before and after](detail-high.jpg) · [Low, before and after](detail-low.jpg)
+
+**Step 1:** [High, before and after](silhouette-high.jpg) · [Low, before and after](silhouette-low.jpg)
 
 ## What contradicted the first massing
 
@@ -39,6 +41,25 @@ Both undersides are at 335.7, **estimated**. The bridge face shows about eleven 
 
 The lab lid is drawn at the assumed 303.6 floor, so the visible gap in the study is 32.1 m. The two MARTA tracks are at least 15 m away in plan.
 
+## Step 2: what was added
+
+| Feature | Evidence | Built | Estimated |
+|---|---|---|---|
+| Curtain wall | Dark square grid on mirror glass in every photo | Library `curtainGlass`, with negative strength so the mullions are darker than the glass | 1.5 m pane width. The 1.85 m row height is derived from the measured roofs |
+| Facet tone | Neighbouring facets reflect bright sky or dark towers | Fixed tone per facet direction, lighter towards the top | All of it. It is not a reflection |
+| Copings | Thin dark metal edge on every roof | Dark sides, pale roof, on the existing coping block | 0.55 m height |
+| East and North bases | Pale concrete with two rows of recessed windows. The panel below the ridge is blank | Library `precast`, 303.4 to 310.5 | Top, scaled from the dusk photo. Bay counts and window sizes |
+| Courtyard entrance | Tall lobby glass between concrete piers, a concrete beam, a glazed band, then the slope | Six bays on the South Tower's north side | Bay count, 1.8 m piers, canopy height. Courtyard ground is about 296 in the survey |
+| North mouths | Pale lintel, deeper beam above, planter hedge on the edge | Beam face and hedges. The lintel is unchanged | Beam and hedge heights |
+| South mouths | Open garage decks that turn the corner | Dark deck bands continued along both sides, High only | Deck spacing, from the first massing |
+| Tunnel light | Amber lamp line on one wall | Lamp line and a fading amber glow inside the clipped recess, night only | Position and brightness |
+
+The openings themselves did not move. Everything new sits on, above or behind faces that already bounded them. The glow is drawn on the existing recess back.
+
+**Night.** The dusk photos show warm broken office bands, a brighter lobby and amber near grade. The model repeats that pattern with fixed pseudo-random runs, so individual lit windows are illustrative. The 2018 tunnel photos show amber lamps. [Atlanta News First](https://www.atlantanewsfirst.com/2023/12/12/buckheads-tunnel-darkness-begins-seeing-light/) reported in December 2023 that new tunnel lights were being tested, and I found no photo of their colour. The rail mouths stay dark except for the existing marker, because no photo shows them lit.
+
+**Left out.** The amber street pavilion in the Transwestern photo stands over the MARTA tracks at about (2236, −10390), with a flat 307.2 roof. It belongs to the station, not to this building. No tenant signs are modelled. The courtyard lawn, trees and retaining walls are site work and were not in this job.
+
 ## Estimated dimensions
 
 - **Ridge profile.** Width 7 m is the gap in the core returns. The tip is 82.5 m above the measured 301.4 deck, which puts it at 383.9. Scaling from the measured roofs, the Transwestern photo gives about 382 and the Wikimedia photo about 385. The 378.4 eave and the level ridge line are read from photos.
@@ -70,6 +91,10 @@ I found no reliable full-night photo of the towers or a close night view of eith
 | | Shell | Approaches | Total | Reserve |
 |---|---:|---:|---:|---:|
 | First massing, both tiers | 2,380 | 1,980 | 4,360 | 6,340 |
-| Silhouette step, both tiers | 2,658 | 1,980 | 4,638 | 6,340 |
+| Step 1, silhouette, both tiers | 2,658 | 1,980 | 4,638 | 6,340 |
+| Step 2, detail, High | 3,660 | 1,980 | 5,640 | 6,340 |
+| Step 2, detail, Low | 3,262 | 1,980 | 5,242 | 6,340 |
 
-The step adds no draw, texture or program.
+Low drops the lower row of base windows, the lobby canopy lines, the garage side bands and about half of the lit office bands. The shell counts include the night-only triangles.
+
+Draw calls and compiled program counts match the first massing in the context and north views at both tiers, day and night. There are no new textures and no new library materials. The shell now uses the shared library shader instead of plain vertex colour. In the City it should therefore join a batch that already carries `aSurface`; that has not been tested outside the lab.

@@ -41,7 +41,7 @@ scene.add(ground,study.transport.group,study.piers.group,sky,sun,sun.target);
 const poses: Record<string,number[]> = {
   peachtree:[2216,-10386,303.15],stack:[3130,-7665,270],edge:[2065,-6500,267.5],control:[-138,1018,309],
 };
-const afc=site==='afc'?financialCenter(scene):undefined;
+const afc=site==='afc'?financialCenter(scene,tier):undefined;
 if(afc){
   renderer.localClippingEnabled=true;
   poses.afc=[2262,-10338,296];
@@ -90,7 +90,7 @@ function render(night:boolean,held:boolean,angle=35,tilt=54,front=0,view='north'
   renderer.render(scene,camera);
   const pin=new THREE.Vector3(2138,292.5-323.8,-10586).project(camera);
   return {station:afc?[(pin.x+1)*640,(1-pin.y)*360]:undefined,distance,evidence,site,tier,held,night,angle,tilt,piers:study.piers.mesh.count,
-    triangles:renderer.info.render.triangles,range:forms.map(f=>f.keep),draws:renderer.info.render.calls};
+    triangles:renderer.info.render.triangles,range:forms.map(f=>f.keep),draws:renderer.info.render.calls,programs:renderer.info.programs?.length};
 }
 Object.assign(window,{roadRender:render});
 render(false,false);

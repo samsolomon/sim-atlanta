@@ -46,16 +46,19 @@ for (const tier of ['low','high'] as const) for(const [name,patch] of Object.ent
 }
 
 
-it('keeps both road and track envelopes clear below one continuous AFC lid',()=>{
+for(const [detail,shellTriangles] of [['high',3660],['low',3262]] as const)it('keeps both road and track envelopes clear below one continuous AFC lid '+detail,()=>{
   const scene=new T.Scene();
   const {city,grid}=adapt(fixture.patches.afc);
   const studies=(['low','high'] as const).map(t=>buildRoadStudy(city,grid,t));
-  const frame=financialCenter(scene);
+  const frame=financialCenter(scene,detail);
   const shell=scene.children.find(o=>o instanceof T.Mesh && o.castShadow) as T.Mesh;
   (shell.material as T.Material).side=T.DoubleSide;
   const ray=new T.Raycaster();
   const up=new T.Vector3(0,1,0);
-  expect(frame(112,true)).toMatchObject({shellTriangles:2658,approachTriangles:1980});
+  const counts=frame(112,true);
+  expect(counts).toMatchObject({shellTriangles,approachTriangles:1980});
+  // The Buckhead savings arithmetic reserves this much for the whole complex.
+  expect(counts.shellTriangles+counts.approachTriangles).toBeLessThanOrEqual(6340);
   for(const c of afc.channels){
     const {end,grade,offset}=channel(c);
     const half=c.width>10?6.5:2;
