@@ -203,3 +203,35 @@ it('recovers speculation when only reclaimable ground exceeds the recovery thres
   l.start(new Set());
   expect(l.speculative).toBe(true);
 });
+
+it('preserves cancellation reasons through the space watcher',()=>
+  withStudy(async({l})=>{
+    l.cancel(l.reserve({id:'row',cost:charge(24)}),'withdrawn');
+    expect(l.rejected.at(-1).reason).toBe('withdrawn');
+  }));
+
+it('retries a carried fetch once if it fails after the newer view skipped it',()=>
+  withStudy(async({s,rows})=>{
+    const real=fetch;
+    let resume,attempts=0;
+    const gate=new Promise(resolve=>{resume=resolve;});
+    vi.stubGlobal('fetch',async url=>{
+      if(url.endsWith(rows[0].paint[192].hash)&&++attempts<=2){
+        await gate;
+        throw Error('late failure');
+      }
+      return real(url);
+    });
+    s.move(1600,10,1600);
+    const old=s.filling;
+    await vi.waitFor(()=>expect(attempts).toBe(1));
+    s.move(1610,10,1600);
+    await s.filling;
+    expect(s.standby.get('cell0').published).toBe(false);
+    resume();
+    await old;
+    await s.filling;
+    expect(attempts).toBe(3);
+    expect(s.standby.get('cell0').published).toBe(true);
+    expect(s.standbyError).toBeUndefined();
+  }));

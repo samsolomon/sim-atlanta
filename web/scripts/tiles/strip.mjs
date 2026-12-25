@@ -254,9 +254,10 @@ export function study(ledger,release){
     }).catch(error=>{if(stamp===version)misses.set(null,String(error));});
   }
   let fillVersion=0,waitingVersion;
-  onSpaceReturned(ledger,()=>{
+  function refill(){
     if(active&&target.dist<=2200&&(api.finished!=null||waitingVersion===version))schedule(version);
-  });
+  }
+  onSpaceReturned(ledger,refill);
   async function wait(id,stamp){
     waitingVersion=stamp;
     schedule(stamp);
@@ -299,8 +300,12 @@ export function study(ledger,release){
         ticket.publish();
         misses.delete(row.key);
       }catch(error){
-        if(!ticket.signal.aborted)misses.set(row.key,String(error));
+        if(ticket.signal.aborted)continue;
+        misses.set(row.key,String(error));
         ticket.release();
+        // A newer fill may have skipped this still-pending ticket. Give
+        // that view one chance. A same-generation failure never self-wakes.
+        if(stamp!==version)refill();
       }finally{bitmap?.close();}
     }
   }

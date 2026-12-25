@@ -90,11 +90,11 @@ export function standbyTicket(ledger,key,request,indexBytes,share,dispose){
 export function onSpaceReturned(ledger,refill){
   for(const op of ['retain','cancel','release']){
     const original=ledger[op].bind(ledger);
-    ledger[op]=arg=>{
+    ledger[op]=(arg,...rest)=>{
       const t=op==='release'?ledger.held.get(arg):arg;
       const watch=t&&!t.standby&&(op==='release'||ledger.pending.has(t));
       const before=t?.cost;
-      const result=original(arg);
+      const result=original(arg,...rest);
       if(watch&&(op!=='retain'||(result&&['bytes','triangles','draws'].some(k=>t.cost[k]<before[k]))))refill();
       return result;
     };
