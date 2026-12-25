@@ -343,8 +343,10 @@ export function study(ledger,release){
           break;
         }
       }
-      api.finished=performance.now();
-    }catch(e){failures.push(String(e));api.finished=performance.now();}
+      if(stamp===version)api.finished=performance.now();
+    }catch(e){
+      if(stamp===version){failures.push(String(e));api.finished=performance.now();}
+    }
     finally{loading=false;if(stamp!==version)update();}
   }
 }

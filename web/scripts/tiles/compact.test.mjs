@@ -170,3 +170,51 @@ it('prices concurrent work against pending reservations and the 2 MiB reserve',a
   a.cancel(token);
   expect(fits(a,[request(8*MiB+1)])).toBe(true);
 });
+
+it('does not finish the next camera while its replacement overview is still in flight',async()=>{
+  const {study}=await import('./strip.mjs');
+  const {Admission}=await import('./admission.mjs');
+  const {vi}=await import('vitest');
+  const {createHash}=await import('node:crypto');
+  const {Scene,MeshBasicMaterial}=await import('three');
+  const assets=new Map();
+  function put(bytes){
+    const hash=createHash('sha256').update(bytes).digest('hex');
+    assets.set('/strip/'+hash,bytes);
+    return {hash,bytes:bytes.length};
+  }
+  const grid={...put(new Uint8Array(6)),layout:{idx:['Uint16Array',0,3]}};
+  const paint=put(new Uint8Array([1]));
+  const outline={...put(new Uint8Array(7)),offsets:{[grid.hash]:0,[paint.hash]:6}};
+  const rows=Array.from({length:36},(_,i)=>({key:'cell'+i,coverage:[0,0,800,800],
+    fallback:grid,coarse:{...grid,layout:{}},paint:{192:paint}}));
+  const manifest=put(Buffer.from(JSON.stringify({schema:1,rows,overview:outline,shared:{far800:grid}})));
+  const release=[];
+  vi.stubGlobal('window',{});
+  vi.stubGlobal('location',{search:'?tiles=candidate'});
+  vi.stubGlobal('document',{createElement:()=>({getContext:()=>({drawImage(){}})})});
+  vi.stubGlobal('createImageBitmap',async()=>({close(){}}));
+  vi.stubGlobal('fetch',async url=>{
+    if(url.endsWith(outline.hash))await new Promise(resolve=>release.push(resolve));
+    return new Response(assets.get(url));
+  });
+  try{
+    study(new Admission('low'),manifest);
+    const s=window.strip;
+    s.connect(new Scene(),'low');
+    s.materials(new MeshBasicMaterial(),new MeshBasicMaterial());
+    await vi.waitFor(()=>expect(s.ready).toBeTruthy());
+    s.move(1,2,34000);
+    await vi.waitFor(()=>expect(release.length).toBe(1));
+    s.move(3,4,34000);
+    release[0]();
+    await vi.waitFor(()=>expect(release.length).toBe(2));
+    const stale=s.finished;
+    release[1]();
+    await vi.waitFor(()=>expect(s.live.size).toBe(36));
+    expect(stale).toBeNull();
+    expect(s.finished).toBeGreaterThanOrEqual(s.stopped);
+    expect(s.ledger.pending.size).toBe(0);
+    expect(s.failures).toEqual([]);
+  }finally{vi.unstubAllGlobals();}
+});
