@@ -87,7 +87,12 @@ it('fades every pool to the underlying platform on both tiers', () => {
     const pos = lights.geometry.getAttribute('position');
     let fans = 0;
     for (let i = 0; i < pos.count; i += 3) {
-      if (Math.abs(pos.getY(i) - CAR_FLOOR - .008) > .001) continue;
+      if (Math.abs(pos.getY(i) - CAR_FLOOR - .008) > .001) {
+        expect(color.getW(i)).toBe(1);
+        continue;
+      }
+      // One transparent draw, so the full-opacity fittings must come last.
+      expect(i).toBe(fans * 3);
       expect(color.getW(i)).toBeCloseTo(.72);
       expect(color.getW(i+1)).toBe(0);
       expect(color.getW(i+2)).toBe(0);

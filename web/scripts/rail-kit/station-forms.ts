@@ -32,6 +32,20 @@ export function medianStation(site: MedianSite, low: boolean) {
         Math.min(deck, a.landingY) - .9 - a.roadY < 4.9) throw Error('Approach clearance');
   }
   const b = new Builder(), light = new Builder(), context = new Builder();
+  const level = floor - rail;
+  // The platform colour varies with shadow and tier. Let the actual
+  // surface show through the rim instead of guessing a night colour.
+  // Draw pools first so they cannot wash over the opaque fittings in this batch.
+  function pool(x: number, z: number, rx: number, rz: number) {
+    const y = level + .008;
+    for (let i = 0; i < 10; i++) {
+      const rim = (j: number) => [x + rx * Math.cos(j * Math.PI / 5), y, z - rz * Math.sin(j * Math.PI / 5)];
+      light.tri([x, y, z], rim(i), rim(i + 1), '#e3ab68');
+    }
+  }
+  for (const z of [-75, -59, 46, 59]) pool(0, z, 3.7, 4.8);
+  for (let z = -46; z <= 34; z += 10) pool(0, z, 3.75, 5);
+  const poolEnd = light.vertices;
   const parts: Record<string, number> = {};
   function part(name: string, draw: () => void) {
     const n = b.vertices;
@@ -124,7 +138,6 @@ export function medianStation(site: MedianSite, low: boolean) {
     pavilion(north, 18);
     for (const z of [153, 209]) pavilion(z, 12);
   });
-  const level = floor - rail;
   part('island', () => {
     const left = tracks[0] + lip, right = tracks[1] - lip;
     box((left+right)/2, 0, right-left, 160, -.18, level, '#c6a68c');
@@ -175,25 +188,13 @@ export function medianStation(site: MedianSite, low: boolean) {
       }
     }
   });
-  // The platform colour varies with shadow and tier. Let the actual
-  // surface show through the rim instead of guessing a night colour.
-  const poolStart = light.vertices;
-  function pool(x: number, z: number, rx: number, rz: number) {
-    const y = level + .008;
-    for (let i = 0; i < 10; i++) {
-      const rim = (j: number) => [x + rx * Math.cos(j * Math.PI / 5), y, z - rz * Math.sin(j * Math.PI / 5)];
-      light.tri([x, y, z], rim(i), rim(i + 1), '#e3ab68');
-    }
-  }
-  for (const z of [-75, -59, 46, 59]) pool(0, z, 3.7, 4.8);
-  for (let z = -46; z <= 34; z += 10) pool(0, z, 3.75, 5);
   function mesh(builder: Builder, name: string, lamps = false) {
     const geometry = builder.geometry({ byteNormals: true });
     if (lamps) {
       const rgb = geometry.getAttribute('color');
       const rgba = new THREE.BufferAttribute(new Float32Array(rgb.count * 4), 4);
       for (let i = 0; i < rgb.count; i++) {
-        const alpha = i < poolStart ? 1 : (i - poolStart) % 3 === 0 ? .72 : 0;
+        const alpha = i >= poolEnd ? 1 : i % 3 === 0 ? .72 : 0;
         rgba.setXYZW(i, rgb.getX(i), rgb.getY(i), rgb.getZ(i), alpha);
       }
       geometry.setAttribute('color', rgba);
