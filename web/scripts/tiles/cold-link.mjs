@@ -1,4 +1,4 @@
-// Run against the strip preview. No scripted camera hook or warming move.
+// Check the scripted hook separately from the public camera. No warming move.
 import assert from 'node:assert/strict';
 import {open,sleep} from './cdp.mjs';
 
@@ -20,7 +20,7 @@ try{
   await browser.send('Emulation.setDeviceMetricsOverride',{width:384,height:692,deviceScaleFactor:2.8125,mobile:true});
   await browser.send('Network.enable');
   await browser.send('Network.setCacheDisabled',{cacheDisabled:true});
-  for(const mode of ['drained','reverse','cold','jump']){
+  for(const mode of ['scripted','drained','reverse','cold','jump']){
     const cam=mode==='cold'?'1000,-6400,180,53,1600':'2650,-6100,-90,53,540';
     await browser.send('Page.navigate',{url:origin.origin+'/?view=city&clean=1&east=1&tiles=candidate&speed=0&t=2026-11-20T13:20:00-05:00&q='+tier+'&cam='+cam});
     await until('!!window.__studyCity&&!!window.strip?.ready&&!!window.__cityDev?.eastFar&&!window.report');
@@ -35,7 +35,13 @@ try{
       await until("d.areas().size>=10&&d.areas().has('east-s1')&&l.held.has('near/east-s1')&&"+stable);
       const request=mode==='drained'?'900,-6000,{bearing:-90,tilt:53,distanceM:540}':'1000,-6400,{bearing:180,tilt:53,distanceM:1600}';
       await ev(`(function frame(){frames.push([d.areas().has('east-s1'),d.eastFar.shows('east-s1')]);requestAnimationFrame(frame)})();
-        c.lookAt(${request});${mode==='reverse'?'c.lookAt(2650,-6100,{bearing:-90,tilt:53,distanceM:540});':''}true`);
+        ${mode==='scripted'?'__setView(180,53,1600,1000,-6400)':`c.lookAt(${request})`};${mode==='reverse'?'c.lookAt(2650,-6100,{bearing:-90,tilt:53,distanceM:540});':''}true`);
+    }
+    if(mode==='scripted'){
+      // An unclamped destination must survive the first frame, even before
+      // the slow row mounts. A previously mounted R16 needs no request.
+      const state=await ev('report()');
+      if(!state.areas.includes('r16'))assert.deepEqual(state.pending,{x:1000,z:-6400});
     }
     const [x,z,row]=mode==='reverse'?[2650,-6100,'east-s1']:mode==='drained'?[900,-6000,'r16']:[1000,-6400,'r16'];
     await until(`d.areas().has('${row}')&&l.held.has('near/${row}')&&Math.abs(c.target().x-${x})<1&&Math.abs(c.target().z - ${z})<1&&${stable}`);
