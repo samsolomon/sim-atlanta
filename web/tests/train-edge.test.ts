@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
 import { atlanta, ordinaryDay, stagedServices } from '../src/testing/feed-days';
+import { buildFlags } from '../build-flags';
 
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome',
@@ -15,7 +16,7 @@ it.skipIf(!chrome || !staged)('keeps MARTA and freight on the drawn tracks acros
   process.env.CHROME = chrome;
   const helper = new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href;
   const { launchChrome } = await import(/* @vite-ignore */ helper) as { launchChrome: Launch };
-  const server = await createServer({ configFile: false, logLevel: 'error',
+  const server = await createServer({ configFile: false, define: buildFlags, logLevel: 'error',
     server: { host: '127.0.0.1', port: Number(process.env.CITY_TRAIN_EDGE_PORT ?? 5523), strictPort: true, hmr: false } });
   let browser: Awaited<ReturnType<Launch>> | undefined;
   let socket: WebSocket | undefined;

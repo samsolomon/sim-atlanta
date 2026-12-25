@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
+import { buildFlags } from '../build-flags';
 
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find(path => path && existsSync(path));
@@ -21,7 +22,7 @@ it.skipIf(!chrome || !staged)('keeps a northwest bus beneath the Gulch ramp on E
   const { connectAuditCdp } = await import(/* @vite-ignore */ cdp) as { connectAuditCdp: (url: string) => Promise<Page> };
   const dir = mkdtempSync(join(tmpdir(), 'gulch-bus-'));
   const server = await createServer({
-    configFile: false, cacheDir: dir, logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false },
+    configFile: false, define: buildFlags, cacheDir: dir, logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false },
     plugins: [{ name: 'elliott-street-test', configureServer(dev) {
       dev.middlewares.use('/api/marta/bus', (_req, res) => {
         const fetched = Date.now(), metres = 6371008.8 * Math.PI / 180;
