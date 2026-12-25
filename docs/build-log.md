@@ -7574,3 +7574,7 @@ The [third track](log/rail-kit-lindbergh/pocket-day.jpg) bends between two runni
 ### 2026-12-24 · Looking for Lenox
 
 The profile describes an at-grade station, but the [cutaway](log/rail-kit-lenox/cut-day.jpg) follows the mapped tracks into a tunnel beneath the development. Most of the detail went into the [entrance](log/rail-kit-lenox/hall-day.jpg). At street level the short concrete canopy frames a much taller ribbed vault. Each entrance drops from 1,704 triangles to 636 on Low. The second vault repeats the first as an estimate. The completed station’s night lighting remains uncertain.
+
+### 2026-12-24 · Four rails become eight
+
+At [Canterbury Junction](log/rail-kit-canterbury/bend-day.jpg) the switches are staggered by about 22.5 metres. Follow both pairs through the bend and the two outer tracks run on [separate spans](log/rail-kit-canterbury/span-day.jpg). The records leave the center tracks’ height unresolved. A removable block supports those rails in the Models lab until we can place them. The switches and their approaches cost 1,186 triangles on Low, including 540 for the piers.
