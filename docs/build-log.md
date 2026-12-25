@@ -7556,3 +7556,9 @@ The Red and Gold lines share track beyond Lindbergh. The [fork in plan](log/rail
 ### 2026-12-24 · A station in section
 
 A platform can look right from above while a train door opens over a gap. The new [boarding view](log/rail-kit-k5/doors-day.jpg) starts with the CQ400 floor, 1.12 m above the rail, and the 13 cm side gap used at Georgia State. The tests check all 24 doors on an eight-car train in both directions. At the [covered station](log/rail-kit-k5/covered-day.jpg), a flight of 27 steps climbs from the island through an opening in the deck to the small entrance above. The whole Low section, tracks included, takes 1,182 triangles in one draw. The [open cut](log/rail-kit-k5/cut-day.jpg) costs nearly as much because it has two canopies.
+
+### 2026-12-24 · Two lidar blocks under Peachtree
+
+The cloud that measured I-20 returned zero points in a 50 m box on Peachtree. The adjoining block returned 2,802 bridge points with a median of 303.05 m. Following the pavement between portals puts GA 400 roughly ten metres below. We tracked 160 crossing pairs and kept a reason for each inferred height.
+
+A second surprise came from the underside of a bridge. Removing it could change the silhouette even from above. Keeping nearby faces through a replay of the R16 handover brought twelve paired views to zero changed pixels. The [road study](log/ga400-register/README.md) still holds both index choices in memory.

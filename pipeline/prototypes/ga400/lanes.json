@@ -1,0 +1,13 @@
+{
+  "tier": "inferred",
+  "source": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage",
+  "read": "2026-12-24",
+  "windows": [
+    {"center":[2017,-10896],"widthM":95,"ways":[265005025,265005027,540654511,540654512],"lanes":2,"reason":"The Lenox single-point intersection has paired turn approaches and receiving lanes. Carry each pair through the unstriped interior. These short crossing paths share pavement."},
+    {"center":[2930,-7930],"widthM":210,"ways":[1055105211],"lanes":2,"reason":"Two turn lanes from the west-side ramp continue across the stop line. The upstream destination:lanes also lists two movements."},
+    {"center":[2980,-7920],"widthM":130,"ways":[1210947655,285337639],"lanes":1,"reason":"One turn path emerges under the flyover and joins the separate right turn to form two northbound lanes. Low confidence under the shadow."},
+    {"center":[2910,-7440],"widthM":150,"ways":[182630076],"lanes":1,"reason":"Single HOV turn past a painted island to a one-lane receiver. Partly concealed by elevated lanes."},
+    {"center":[3190,-7690],"widthM":180,"ways":[637254521],"lanes":1,"reason":"Single HOV exit beside the hatched separation continues into the one-lane Lindbergh link. Partly obscured by the upper flyover."},
+    {"center":[2820,-7180],"widthM":500,"ways":[96024372,96024369,96024374],"lanes":1,"reason":"Single through lane beside a striped gore across the creek. Follow the same lane from the one-lane branch to the downstream join, excluding shoulders."}
+  ]
+}
