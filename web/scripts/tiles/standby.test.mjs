@@ -235,3 +235,41 @@ it('retries a carried fetch once if it fails after the newer view skipped it',()
     expect(s.standby.get('cell0').published).toBe(true);
     expect(s.standbyError).toBeUndefined();
   }));
+
+it('keeps the common child and atlas through a change of priority and a slot reuse',()=>
+  withStudy(async({s,l})=>{
+    const move=async(x,n)=>{
+      s.move(x,-400,1600);
+      await vi.waitFor(()=>expect(s.finished).toBeTruthy());
+      expect(s.live.size).toBe(n);
+      expect(s.failures).toEqual([]);
+    };
+    await move(790,2);
+    const child=l.held.get('strip/cell1'),pool=l.held.get('strip-atlas'),index=l.held.get('strip-index/800');
+    await move(810,2);
+    expect(l.held.get('strip/cell1')).toBe(child);
+    await move(1200,1);
+    expect(l.held.get('strip/cell1')).toBe(child);
+    expect(s.live.get('cell1')).toBe(1);
+    await move(1590,2);
+    expect(s.live.get('cell2')).toBe(0);
+    expect(l.held.get('strip-atlas')).toBe(pool);
+    expect(l.held.get('strip-index/800')).toBe(index);
+  }));
+
+it('shows a far replacement before retiring the last visible sharp child',()=>
+  withStudy(async({s,l})=>{
+    s.move(400,-400,1600);
+    await vi.waitFor(()=>expect(s.live.has('cell0')).toBe(true));
+    await s.filling;
+    const old=l.held.get('strip/cell0'),dispose=old.dispose;
+    let covered=false;
+    old.dispose=()=>{covered=s.standby.get('cell0')?.published===true;dispose();};
+    s.move(400,10,1600);
+    expect(s.live.has('cell0')).toBe(true);
+    await vi.waitFor(()=>expect(s.finished).toBeTruthy());
+    expect(covered).toBe(true);
+    expect(s.live.size).toBe(0);
+    expect(s.parents.get('cell0').visible).toBe(false);
+    expect(l.held.has('strip-atlas')).toBe(false);
+  }));

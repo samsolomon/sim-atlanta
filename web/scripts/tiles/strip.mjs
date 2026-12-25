@@ -99,7 +99,7 @@ export function waitsForOverlap(ledger,id){
 export function study(ledger,release){
   const arm=new URLSearchParams(location.search).get('tiles');
   if(!['equal','candidate','current'].includes(arm))return;
-  let camera,scene,tier,land,masses,index,active=false,loading=false,version=0,target,atlas;
+  let camera,scene,tier,land,masses,index,active=false,loading=false,version=0,target,atlas,departing;
   const edge=handoff(ledger);
   const standby=new Map(),misses=new Map();
   const peak=[],live=new Map(),shared=new Map(),parents=new Map(),failures=[];
@@ -140,6 +140,8 @@ export function study(ledger,release){
       if(!api.ready)return;
       active=true;
       ({x,z}=api.testPoint(x,z)??{x,z});
+      // An obsolete handover must not serialize a later camera behind a fetch.
+      departing?.release();
       misses.clear();
       edge.move(z,index.mask[3]);
       target={x,z,dist};
@@ -184,14 +186,16 @@ export function study(ledger,release){
       failures.push(String(e));
     }finally{loading=false;}
   }
-  function clear(){
-    for(const key of [...live.keys()])ledger.release('strip/'+key);
+  function clear(keep=new Set()){
+    for(const key of [...live.keys()])if(!keep.has(key))ledger.release('strip/'+key);
+    const widths=new Set(index.rows.filter(r=>keep.has(r.key)).map(r=>r.coverage[2]-r.coverage[0]));
     for(const [w,g] of shared){
+      if(widths.has(w))continue;
+      shared.delete(w);
       g.dispose();
       ledger.release('strip-index/'+w);
     }
-    shared.clear();
-    if(atlas){
+    if(atlas&&![...live.values()].some(slot=>slot<2)){
       atlas.dispose();atlas.image.width=0;atlas=null;
       ledger.release('strip-atlas');
     }
@@ -266,22 +270,32 @@ export function study(ledger,release){
     if(stamp===version)fillVersion++;
     return retry;
   }
-  async function fill(stamp,run){
+  async function fill(stamp,run,outgoing){
     if(stamp!==version||!camera)return;
-    const candidates=visibleGround(camera,index,parents);
+    const candidates=visibleGround(camera,index,parents,!!outgoing);
     for(const {row,share} of candidates){
       if(stamp!==version||run!==fillVersion)return;
-      if(standby.has(row.key)||live.has(row.key))continue;
+      if(standby.has(row.key)||(outgoing?!outgoing.has(row.key):live.has(row.key)))continue;
       const item=plan(row,0,true),ix=index.shared[item.key];
       const parent=parents.get(row.key);
       let group,map,material,g,m,bitmap;
       const ticket=standbyTicket(ledger,row.key,item.request,ix.bytes,share,()=>{
         standby.delete(row.key);
-        parent.visible=true;
+        parent.visible=!live.has(row.key);
         group?.removeFromParent();
         g?.dispose();m?.dispose();map?.dispose();material?.dispose();
       });
-      if(!ticket)continue;
+      if(!ticket){
+        if(outgoing){
+          const total=ledger.total([item.request]);
+          api.handoverMisses??=[];
+          if(api.handoverMisses.length>=64)api.handoverMisses.shift();
+          api.handoverMisses.push({key:row.key,bytes:Math.max(0,total.bytes+2*ix.bytes-ledger.limit('bytes')),
+            triangles:Math.max(0,total.triangles-ledger.limit('triangles')),draws:Math.max(0,total.draws-220)});
+        }
+        continue;
+      }
+      if(outgoing)departing=ticket;
       standby.set(row.key,ticket);
       const read=spec=>packet(spec,ticket.signal);
       try{
@@ -293,11 +307,13 @@ export function study(ledger,release){
             .then(value=>{bitmap=value;})
         ]);
         if(ticket.signal.aborted)continue;
+        if(outgoing&&stamp!==version){ticket.release();continue;}
         g.setIndex(item.index);
         ({group,map,material}=draw(item,g,m,bitmap));
         scene.add(group);
         parent.visible=false;
         ticket.publish();
+        if(outgoing)ledger.release('strip/'+row.key);
         misses.delete(row.key);
       }catch(error){
         if(ticket.signal.aborted)continue;
@@ -306,7 +322,7 @@ export function study(ledger,release){
         // A newer fill may have skipped this still-pending ticket. Give
         // that view one chance. A same-generation failure never self-wakes.
         if(stamp!==version)refill();
-      }finally{bitmap?.close();}
+      }finally{if(outgoing)departing=undefined;bitmap?.close();}
     }
   }
   async function load(item,stamp,read=packet,pendingIndex){
@@ -332,8 +348,7 @@ export function study(ledger,release){
     function dispose(){
       parents.get(row.key).visible=!standby.get(row.key)?.published;
       group?.removeFromParent();
-      // Clear retires the entire selection synchronously, so the last
-      // rendered geometry also frees its shared GPU index.
+      // clear() keeps the index reservation until its last user departs.
       if(g)g.dispose();
       m?.dispose();map?.dispose();material?.dispose();
       live.delete(row.key);
@@ -413,23 +428,46 @@ export function study(ledger,release){
       const wanted=arm==='current'?[]:far?index.rows:
         z>index.mask[3]+200||(x<2100&&z>index.mask[3]-300)?[]:nearest(index.rows,x,z);
       api.wanted=wanted.map(r=>r.key);
-      // Atlas offsets depend on slot order. Reuse only the complete same
-      // assignment, never a partial set left by an interrupted batch.
-      if(arm==='candidate'&&liveFar===far&&wanted.length&&wanted.length===live.size&&
-         wanted.every((r,i)=>live.get(r.key)===i)){
+      // Keep compatible atlas slots even when distance order changes.
+      // The less detailed children have their own 512 px maps.
+      const keep=new Set(),free=new Set([0,1]);
+      if(arm==='candidate'&&!liveFar&&!far&&live.size){
+        wanted.forEach((row,i)=>{
+          const slot=live.get(row.key);
+          if(slot===undefined||(slot<2)!==(i<2))return;
+          keep.add(row.key);
+          free.delete(slot);
+        });
+        const outgoing=new Set([...live.keys()].filter(k=>!keep.has(k)));
+        if(outgoing.size){
+          // setView moves the camera just after move(). Pay for both forms
+          // until the outgoing leaf is backed or cannot fit the overlap.
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+          if(stamp!==version)return;
+          await fill(stamp,++fillVersion,outgoing);
+          if(stamp!==version)return;
+        }
+      }
+      if(arm==='candidate'&&far&&liveFar&&wanted.length===live.size){
         api.finished=performance.now();
-        if(!far)schedule(stamp);
         return;
       }
-      clear();
+      clear(keep);
       liveFar=far;
-      const items=wanted.map((r,slot)=>plan(r,slot,far));
+      const items=[];
+      wanted.forEach((row,i)=>{
+        if(keep.has(row.key))return;
+        const slot=i<2?free.values().next().value:i;
+        free.delete(slot);
+        items.push(plan(row,slot,far));
+      });
       // Test the entire first upload, including its index and bitmap. The
       // atlas alone fitting does not imply that 2 MiB would remain free.
       if(items.length&&edge.present()){
         const first=items[0];
-        const required=[first.request,{cost:cost(index.shared[first.key].bytes*2)}];
-        if(first.sharp)required.push({cost:cost(focusCost(tier,0).pool)});
+        const required=[first.request];
+        if(!shared.has(first.key))required.push({cost:cost(index.shared[first.key].bytes*2)});
+        if(first.sharp&&!atlas)required.push({cost:cost(focusCost(tier,0).pool)});
         if(!fits(ledger,required)){
           edge.request(true);
           if(edge.yielding){
@@ -446,7 +484,7 @@ export function study(ledger,release){
           slot++;
           continue;
         }
-        const r=wanted[slot];
+        const r=items[slot].row;
         if(waitsForOverlap(ledger,'strip/'+r.key)){
           api.refusals=(api.refusals??0)+omitted(ledger,items.slice(slot));
           edge.request(true);
@@ -464,7 +502,7 @@ export function study(ledger,release){
         }
         if(result!==true){
           if(stamp!==version)return;
-          if(!slot)clear();
+          if(!slot)clear(keep);
           break;
         }
       }
