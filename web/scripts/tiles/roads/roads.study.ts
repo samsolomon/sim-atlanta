@@ -5,6 +5,8 @@ import {roadLint} from '../../../src/terrain/road-lint';
 import {ribbons} from '../../../src/terrain/connector-corridor';
 import * as T from 'three';
 import {channel,financialCenter} from './afc';
+import {baseGround} from './afc-facade';
+import {batchLandmarks,StaticLandmarkMaterial} from '../../../src/materials/landmark-batch';
 import afc from '../../../../pipeline/prototypes/ga400/afc.json';
 
 it('binds all new axes before resolving ribbons',()=>{
@@ -46,12 +48,22 @@ for (const tier of ['low','high'] as const) for(const [name,patch] of Object.ent
 }
 
 
-for(const [detail,shellTriangles] of [['high',3660],['low',3262]] as const)it('keeps both road and track envelopes clear below one continuous AFC lid '+detail,()=>{
+for(const [detail,finish,shellTriangles] of [['high','grid',3567],['low','grid',3191],['high','batch',4337],['low','batch',3869]] as const)it('keeps both road and track envelopes clear below one continuous AFC lid '+detail+' '+finish,()=>{
   const scene=new T.Scene();
   const {city,grid}=adapt(fixture.patches.afc);
   const studies=(['low','high'] as const).map(t=>buildRoadStudy(city,grid,t));
-  const frame=financialCenter(scene,detail);
-  const shell=scene.children.find(o=>o instanceof T.Mesh && o.castShadow) as T.Mesh;
+  const frame=financialCenter(scene,detail,finish);
+  // No pane may run into the drawn ground, at either terrain tier.
+  for(const study of studies){
+    study.surface.carve(baseGround(afc.towers.map(t=>t.ring)));
+    for(const p of frame.sills){
+      const y=study.surface.sampleScene(p.x,p.z);
+      if(y!==null)expect(p.y,p.toArray().join()).toBeGreaterThan(y+.05);
+    }
+  }
+  expect(frame.sills.length).toBeGreaterThan(10);
+  const shell=frame.shell;
+  scene.updateMatrixWorld(true);
   (shell.material as T.Material).side=T.DoubleSide;
   const ray=new T.Raycaster();
   const up=new T.Vector3(0,1,0);
@@ -85,6 +97,40 @@ for(const [detail,shellTriangles] of [['high',3660],['low',3262]] as const)it('k
     expect(minimum).toBeGreaterThanOrEqual(c.width>10?4.9:5.5);
   }
   for(const study of studies)study.dispose();
+},60_000);
+
+for(const tier of ['high','low'] as const)it('joins the City landmark batch without another draw '+tier,()=>{
+  const draws=(withAfc:boolean,night:number)=>{
+    const container=new T.Group(),lab=new T.Scene();
+    const sites=[-20,20].map(dx=>{
+      const group=new T.Group(),body=new T.Mesh(new T.BoxGeometry(10,20,10).toNonIndexed(),new StaticLandmarkMaterial());
+      const lamp=new T.Mesh(new T.BoxGeometry(1,1,1).toNonIndexed(),new StaticLandmarkMaterial());
+      for(const m of [body,lamp]){
+        m.geometry.deleteAttribute('uv');
+        m.geometry.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(m.geometry.attributes.position.count*3).fill(.5),3));
+        m.castShadow=m.receiveShadow=true;
+      }
+      lamp.material.emissive.set(0xf2d5a5);
+      lamp.material.emissiveIntensity=0;
+      group.position.set(2275+dx,0,-10300);
+      group.add(body,lamp);
+      container.add(group);
+      return {group,setNight(n:number){lamp.material.emissiveIntensity=n;}};
+    });
+    if(withAfc){
+      const {building,setNight}=financialCenter(lab,tier,'batch');
+      container.add(building);
+      sites.push({group:building,setNight});
+    }
+    const batch=batchLandmarks(sites,container);
+    container.add(batch.group);
+    for(const s of sites)s.setNight(night);
+    batch.sync();
+    let count=0;
+    container.traverseVisible(o=>{if(o instanceof T.Mesh)count++;});
+    return count;
+  };
+  for(const night of [0,.3,1])expect(draws(true,night)).toBe(draws(false,night));
 },60_000);
 
 type Wall={ribbon:string|null;side:number;pts:[number,number][]};

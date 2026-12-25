@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {surfaces,type Surface} from '../../../src/materials';
+import type {GroundYield} from '../../../src/terrain/surface';
 import {blocks,bridges,bridgeRoof,bridgeUnderside,atrium} from './afc-massing';
 
 // Facade, base, entrance and opening detail for the AFC lab shell. Everything is a flat
@@ -7,13 +8,15 @@ import {blocks,bridges,bridgeRoof,bridgeUnderside,atrium} from './afc-massing';
 // existing night-only marker batch. Sources: docs/log/afc-tower-detail/README.md.
 export type Wall={a:T.Vector2;b:T.Vector2;out:T.Vector2;length:number};
 export type Sheet=(wall:Wall,u0:number,u1:number,lo:number,hi:number,proud:number,color:number)=>void;
-type Kit={tier:'high'|'low';face:Sheet;light:Sheet;block:Sheet;paint:(s:Surface,draw:()=>void)=>void;rings:number[][][]};
+export type Finish='grid'|'batch';
+type Kit={tier:'high'|'low';finish:Finish;face:Sheet;light:Sheet;block:Sheet;paint:(s:Surface,draw:()=>void)=>void;rings:number[][][]};
 
 // Photos show dark mullions on bright glass, the reverse of the library default, so the
 // strength is negative. 1.85 m is the measured glazing row; 1.5 m panes are ESTIMATED.
 export const glazing=surfaces.curtainGlass({mullion:1.5,floor:1.85,strength:-1.6});
 export const panels=surfaces.precast({width:3,height:3});
-const CONCRETE=0xa9a59c, PANE=0x22313b;
+const CONCRETE=0xa9a59c;
+export const PANE=0x22313b;
 export const BASE_TOP=310.5; // ESTIMATED from the dusk photo, scaled by the measured roofs.
 
 export function walls(ring:number[][]):Wall[]{
@@ -25,6 +28,19 @@ export function walls(ring:number[][]):Wall[]{
     return {a,b,length,out:new T.Vector2(d.y,-d.x).divideScalar(length)};
   });
 }
+
+const PANE_W=1.5,FLOOR_H=3.7,FLOOR_LINE=310.5;
+// Line spacing for the batch finish, across and up, in metres.
+const GRID={high:[4.5,7.4],low:[6,7.4]} as const;
+/** The library shader measures u along the wall and v up it from the scene origin. */
+const paneStart=(w:Wall,step:number)=>{
+  const u=w.a.dot(w.b.clone().sub(w.a).divideScalar(w.length));
+  return Math.ceil(u/step)*step-u;
+};
+const lineAbove=(level:number,step:number)=>Math.ceil((level-323.8)/step)*step+323.8;
+const lineTone=(w:Wall)=>new T.Color(0x35566a).multiplyScalar(.75+.35*glassTone(w.out.x,w.out.y,340)).getHex();
+// Dim to bright. Few distinct tones, because each is one glow run in the City's batch.
+export const OFFICE=[0x643f14,0x94672f,0xbf8a45,0xe3ad60,0xf6cf8d];
 
 /** Mirror glass takes its tone from what each facet faces: sky to the west, dark towers behind. */
 export function glassTone(nx:number,nz:number,height:number){
@@ -39,32 +55,47 @@ const inside=(ring:number[][],x:number,z:number)=>ring.reduce((hit,[ax,az],i)=>{
 
 const noise=(n:number)=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
 
-export function towerDetail({tier,face,light,block,paint,rings}:Kit){
+export function towerDetail({tier,finish,face,light,block,paint,rings}:Kit){
   const solid=[...blocks.map(b=>({ring:b.ring.length?b.ring:rings[b.tower],lo:b.base,hi:b.roof,name:b.name,tower:b.tower as number})),
     ...bridges.map(b=>({ring:b.ring,lo:bridgeUnderside,hi:bridgeRoof,name:b.name,tower:0})),
     {ring:[...atrium.low,...[...atrium.high].reverse()],lo:300,hi:atrium.head,name:'atrium',tower:2}];
   const covered=(self:string,x:number,z:number,y:number)=>solid.some(s=>s.name!==self&&y>s.lo&&y<s.hi+.6&&inside(s.ring,x,z));
 
-  // Warm broken office bands. Runs sit in the upper glazing row of a 3.7 m floor.
+  const hidden=(name:string,w:Wall,u:number,y:number)=>{
+    const q=w.a.clone().lerp(w.b,u/w.length).addScaledVector(w.out,.4);
+    return covered(name,q.x,q.y,y);
+  };
+  const glassy=solid.filter(s=>s.name!=='atrium').flatMap(s=>walls(s.ring).map(w=>({s,w})));
+
+  // Batch finish: the City's landmark batcher takes plain vertex colours only, so the grid
+  // is drawn as flat dark bands. Every line lies on the shader grid's own lines.
+  if(finish==='batch')for(const {s,w} of glassy){
+    // The low penthouses are too shallow for lines to read.
+    if(w.length<2.5||s.name.endsWith('penthouse'))continue;
+    const [col,storey]=tier==='high'?GRID.high:GRID.low,tone=lineTone(w);
+    const lo=Math.max(s.lo,s.lo>330?s.lo:FLOOR_LINE);
+    for(let y=lineAbove(lo+.5,storey);y<s.hi-.5;y+=storey)
+      if(![.2,w.length/2,w.length-.2].every(u=>hidden(s.name,w,u,y)))face(w,0,w.length,y-.17,y+.17,.08,tone);
+    for(let u=paneStart(w,col);u<w.length-.5;u+=col)
+      if(u>.5&&![lo+.3,(lo+s.hi)/2,s.hi-.3].every(y=>hidden(s.name,w,u,y)))face(w,u-.13,u+.13,lo,s.hi,.08,tone);
+  }
+
+  // Lit offices: whole panes, one 3.7 m floor high and two to four panes wide.
   let seed=0;
-  for(const s of solid){
-    if(s.name==='atrium'||s.name.endsWith('penthouse'))continue;
-    for(const w of walls(s.ring)){
-      if(w.length<4)continue;
-      const first=s.lo>330?s.lo+1.9:313,parts=Math.ceil(w.length/22),part=w.length/parts;
-      for(let y=first;y<s.hi-1.6;y+=3.7)for(let k=0;k<parts;k++){
-        seed++;
-        // Lower floors are busier in the dusk photo, and the top office band is often lit.
-        const busy=y>s.hi-6?.62:y<330?.52:.4;
-        if(noise(seed)>(tier==='high'?busy:busy*.5))continue;
-        const run=Math.min(part-1,1.5*Math.round(2+6*noise(seed+.37)));
-        const u=k*part+.5+Math.floor((part-1-run)*noise(seed+.71)/1.5)*1.5;
-        if([u,u+run/2,u+run].some(e=>{
-          const q=w.a.clone().lerp(w.b,e/w.length).addScaledVector(w.out,.4);
-          return covered(s.name,q.x,q.y,y);
-        }))continue;
-        light(w,u,u+run,y,y+1.45,.08,[0xf0b765,0xc98f48,0xffd899,0xa87a40][Math.floor(noise(seed+.13)*4)]);
-      }
+  for(const {s,w} of glassy){
+    if(s.name.endsWith('penthouse')||w.length<4)continue;
+    const parts=Math.ceil(w.length/18),start=paneStart(w,PANE_W),count=Math.floor((w.length-start-.2)/PANE_W);
+    for(let y=lineAbove(s.lo>330?s.lo:BASE_TOP,FLOOR_H);y+FLOOR_H<s.hi;y+=FLOOR_H)for(let k=0;k<parts;k++){
+      seed++;
+      // Lower floors are busier in the dusk photo, and the top office floor is often lit.
+      const busy=y>s.hi-8?.62:y<330?.52:.38;
+      if(noise(seed)>(tier==='high'?busy:busy*.5))continue;
+      const from=Math.floor(count*k/parts),span=Math.floor(count*(k+1)/parts)-from;
+      const wide=Math.min(span,2+Math.floor(3*noise(seed+.37)));
+      if(wide<2)continue;
+      const u0=start+PANE_W*(from+Math.floor((span-wide+1)*noise(seed+.71))),u1=u0+PANE_W*wide;
+      if([u0,(u0+u1)/2,u1].some(u=>hidden(s.name,w,u,y+.3)||hidden(s.name,w,u,y+FLOOR_H-.3)))continue;
+      light(w,u0+.14,u1-.14,y+.18,y+FLOOR_H-.18,.14,OFFICE[Math.floor(noise(seed+.13)*OFFICE.length)]);
     }
   }
 
@@ -77,7 +108,7 @@ export function towerDetail({tier,face,light,block,paint,rings}:Kit){
       const u0=k*pitch+pitch*.14,u1=(k+1)*pitch-pitch*.14;
       if(tier==='low'&&row===0)continue;
       face(w,u0,u1,lo,hi,.4,PANE);
-      if(noise(k*3.1+row*7.7+w.length)<(row?.45:.75))light(w,u0+.3,u1-.3,lo+.25,hi-.2,.46,row?0xe0a65a:0xf2b052);
+      if(noise(k*3.1+row*7.7+w.length)<(row?.45:.75))light(w,u0+.3,u1-.3,lo+.25,hi-.2,.46,row?OFFICE[2]:OFFICE[3]);
     }
   };
   const byName=(name:string)=>walls(solid.find(s=>s.name===name)!.ring);
@@ -91,21 +122,58 @@ export function towerDetail({tier,face,light,block,paint,rings}:Kit){
   }
   for(const w of walls(rings[1]))if(w.out.x<-.5||w.out.y<-.7)based(w,w.length>40?8:w.length>9?1:0);
 
+  // Stepped plinth along the North Tower, so its base meets the falling grade on level
+  // courses. Drawn ground at this wall falls from 301.8 to 292.7 beside the north mouths.
+  for(const w of walls(rings[1]))if(w.out.x<-.9&&w.length>40)
+    for(const [from,to,top] of PLINTH){
+      const [u0,u1]=(w.a.y>w.b.y?[from,to]:[1-to,1-from]).map(t=>t*w.length);
+      paint(panels,()=>block(w,u0,u1,290,top,.9,0x8f8a82));
+    }
+
   // Courtyard lobby: tall glass between concrete piers under the South Tower atrium, then
-  // a concrete beam (the existing base), a glazed band and the sloped roof.
-  const court=walls(rings[2]).find(w=>w.out.y<-.9)!;
-  const bays=6,pitch=court.length/bays;
+  // a concrete beam (the existing base), a glazed band and the sloped roof. The survey has
+  // the ground near 301 at the west end, so that bay is solid and steps down to the court.
+  const {court,pitch}=courtyard(rings[2]),bays=COURT_BAYS;
   for(let k=0;k<=bays;k++){
     const c=T.MathUtils.clamp(k*pitch,.9,court.length-.9);
-    paint(panels,()=>block(court,c-.9,c+.9,294.5,303.3,.8,CONCRETE));
-    if(k===bays)break;
-    const u0=k*pitch+(k?.9:1.8),u1=(k+1)*pitch-(k===bays-1?1.8:.9);
-    face(court,u0,u1,294.6,302.4,.06,0x7f9ba4);
+    if(k)paint(panels,()=>block(court,c-.9,c+.9,COURT-1.5,303.3,.8,CONCRETE));
+    if(k<bays)light(court,k*pitch+(k?.9:1.8),(k+1)*pitch-(k===bays-1?1.8:.9),305.2,308.9,.08,k%3===1?OFFICE[1]:OFFICE[2]);
+    if(k===bays||!k)continue;
+    const u0=k*pitch+.9,u1=(k+1)*pitch-(k===bays-1?1.8:.9);
+    face(court,u0,u1,COURT+.3,302.4,.06,0x7f9ba4);
     // The canopy line over the doors splits each bay in the courtyard photo.
-    if(tier==='high')block(court,u0,u1,298.5,298.9,.6,0x5d5a55);
-    light(court,u0+.1,u1-.1,294.7,298.4,.1,0xf2cf98);
-    light(court,u0+.1,u1-.1,299,302.3,.1,0xd8bd92);
-    light(court,u0,u1,305.2,308.9,.08,k%3===1?0x8a6a42:0xc79558);
+    if(tier==='high')block(court,u0,u1,299.1,299.5,.6,0x5d5a55);
+    light(court,u0+.1,u1-.1,COURT+.38,299,.1,OFFICE[4]);
+    light(court,u0+.1,u1-.1,299.6,302.3,.1,OFFICE[3]);
   }
   paint(panels,()=>block(court,0,court.length,303.3,304.9,.45,CONCRETE));
+  // Retaining wall at the step, square to the lobby.
+  const at=(u:number,d:number)=>court.a.clone().lerp(court.b,u/court.length).addScaledVector(court.out,d);
+  const p=at(pitch-1.15,.4),q=at(pitch-1.15,COURT_DEPTH+2);
+  paint(panels,()=>[walls([p,q,at(0,1)].map(v=>v.toArray()))[0]].forEach(w=>{
+    // Back faces are never drawn, so the block is turned to face the court.
+    const face=w.out.dot(at(court.length,1).sub(p))>0?w:{...w,a:w.b,b:w.a,out:w.out.clone().negate()};
+    block(face,0,face.length,COURT-3,301.3,.6,CONCRETE);
+  }));
+}
+
+// Fractions from the south end of the wall, and the level of each course.
+const PLINTH=[[0,.25,297.4],[.25,.5,300],[.5,.75,301.7],[.75,1,302.7]];
+const COURT=296,COURT_BAYS=6,COURT_DEPTH=5,COURT_EAST=9; // Court level from B3 class 2 returns, 295.9 to 296.3.
+function courtyard(ring:number[][]){
+  const court=walls(ring).find(w=>w.out.y<-.9&&w.length>30)!;
+  return {court,pitch:court.length/COURT_BAYS};
+}
+
+/**
+ * The level court in front of the lobby. It stops short of the last bay, where the drawn ground
+ * is already at court level and the road cut begins.
+ */
+export function baseGround(rings:number[][][]):GroundYield[]{
+  const strip=(w:Wall,u0:number,u1:number,depth:number)=>[[u0,-.6],[u1,-.6],[u1,depth],[u0,depth]].map(([u,d])=>
+    w.a.clone().lerp(w.b,u/w.length).addScaledVector(w.out,d).toArray() as [number,number]);
+  const {court,pitch}=courtyard(rings[2]);
+  return [
+    {ring:strip(court,pitch-.9,court.length-COURT_EAST,COURT_DEPTH),grade:true,conformEdges:true,crisp:true,floor:()=>COURT-323.8},
+  ];
 }

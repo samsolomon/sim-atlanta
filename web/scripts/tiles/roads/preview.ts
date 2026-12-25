@@ -1,4 +1,6 @@
 import {financialCenter} from './afc';
+import {baseGround} from './afc-facade';
+import afcSite from '../../../../pipeline/prototypes/ga400/afc.json';
 import * as THREE from 'three';
 import fixture from './fixture';
 import {adapt,buildRoadStudy} from './adapter';
@@ -22,6 +24,7 @@ const tier=params.get('tier')==='low'?'low':'high';
 const site=params.get('site')??'peachtree';
 const {city,grid}=site==='control'?await control():adapt(fixture.patches[site]);
 const study=buildRoadStudy(city,grid,tier);
+if(site==='afc')study.surface.carve(baseGround(afcSite.towers.map(t=>t.ring)));
 const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(32,16/9,1,850);
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
 renderer.setSize(1280,720);
@@ -41,8 +44,10 @@ scene.add(ground,study.transport.group,study.piers.group,sky,sun,sun.target);
 const poses: Record<string,number[]> = {
   peachtree:[2216,-10386,303.15],stack:[3130,-7665,270],edge:[2065,-6500,267.5],control:[-138,1018,309],
 };
-const afc=site==='afc'?financialCenter(scene,tier):undefined;
+const afc=site==='afc'?financialCenter(scene,tier,params.get('finish')==='batch'?'batch':'grid'):undefined;
 if(afc){
+  // The City's double-sided landmark material shadows its own roofs in this light without a bias.
+  if(params.get('finish')==='batch')sun.shadow.bias=-.0012;
   renderer.localClippingEnabled=true;
   poses.afc=[2262,-10338,296];
 }
