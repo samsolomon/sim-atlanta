@@ -7556,16 +7556,6 @@ and gravel greys on flat roofs of at least a hectare. Of 8,267 buildings,
 26 qualified and 17 changed colour. Two of those reach past the painted
 boundary, so the check follows their whole footprint.
 
-## 2026-12-24 · Checking the east rows in Safari
-
-The first Safari automation run gave us black screenshots even on a solid red
-test page. With the display unlocked and the test page visible, all 56 stops
-painted, from Cherokee through eleven east rows to the full board and back.
-Safari also embedded a display profile in its screenshots. Comparing the
-stored colours gave a peak difference of 3.11% of the central crop. Converting
-to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
-show the same streets and roofs in both browsers at both clocks and tiers.
-
 ## 2026-12-26 · A camera that stopped too soon
 
 Crossing the north edge quickly hid a failure. When we stopped 300 metres
@@ -7575,3 +7565,13 @@ in memory, hidden under the buildings. Showing that map before unloading
 the row let the houses and streets ahead come in. A slow return exposed
 another jump. The camera had skipped 800 metres to the next loaded board,
 so the study now lets the orbit rest on the visible map during the return.
+
+## 2026-12-24 · Checking the east rows in Safari
+
+The first Safari automation run gave us black screenshots even on a solid red
+test page. With the display unlocked and the test page visible, all 56 stops
+painted, from Cherokee through eleven east rows to the full board and back.
+Safari also embedded a display profile in its screenshots. Comparing the
+stored colours gave a peak difference of 3.11% of the central crop. Converting
+to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
+show the same streets and roofs in both browsers at both clocks and tiers.
