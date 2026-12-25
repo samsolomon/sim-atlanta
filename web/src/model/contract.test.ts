@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Schedule } from '../sched/engine';
+import { atlanta, ordinaryDay, stagedServices } from '../testing/feed-days';
 import type { CrossingProps, RoutesFile, TimetableFile, TrackArcProps, VehicleType } from './types';
 
 const dir = resolve(__dirname, '../../public/data/ga');
@@ -55,7 +56,7 @@ describe.skipIf(!has)('generated Georgia data', () => {
 
   it('schedules a plausible number of MARTA trains on a Friday afternoon', () => {
     const sched = new Schedule(rf, tf, vts);
-    const trains = sched.trainsAt(new Date('2026-12-18T19:00:00Z')); // 14:00 ET
+    const trains = sched.trainsAt(atlanta(ordinaryDay(stagedServices()), '14:00'));
     const count = (prefix: string) => trains.filter((t) => t.routeId.startsWith(prefix)).length;
     const rail = ['RED', 'GOLD', 'BLUE', 'GREEN'].reduce((n, l) => n + count(`marta:route:${l}`), 0);
     expect(rail).toBeGreaterThan(15); // ~24 at 2pm: ~15-min headways, 9–46 min runs

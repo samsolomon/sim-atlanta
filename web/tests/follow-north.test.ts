@@ -9,14 +9,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
+import { atlanta, ordinaryDay, stagedServices } from '../src/testing/feed-days';
 
 // SKIP_BROWSER_TESTS=1: a machine whose Chrome has no GPU (CI) is too slow to draw City.
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find(path => path && existsSync(path));
 const staged = existsSync('public/data/scene/square-board/r16/context.json') && existsSync('public/data/ga/timetable.json');
 
-// Gold line, northbound, 2026-12-18: 730 m short of R16 at :25, 490 m at :33, 80 m inside at :55.
-const at = (seconds: number) => `2026-12-18T13:49:${seconds}-05:00`;
+// Gold line, northbound, on the staged feed's first ordinary Friday: 730 m short of R16 at :25, 490 m at :33, 80 m inside at :55.
+const friday = staged ? ordinaryDay(stagedServices()) : 0;
+const at = (seconds: number) => (staged ? atlanta(friday, `13:49:${seconds}`).toISOString() : '');
 
 const page = `
   const until = async (what, test, ms) => {
