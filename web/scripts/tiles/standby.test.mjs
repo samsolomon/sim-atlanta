@@ -501,3 +501,53 @@ it('agrees with the packed ground oracle without counting appended mass triangle
     expect(visibleGround(camera,index,s.parents,true,true)).toEqual(want.reduce((mask,v)=>mask+2**rows.indexOf(v.row),0));
   }
 }));
+
+function pausePaint(row){
+  const real=fetch, gate=Promise.withResolvers();
+  vi.stubGlobal('fetch',async url=>{
+    if(url.endsWith(row.paint[192].hash))await gate.promise;
+    return real(url);
+  });
+  return gate.resolve;
+}
+it('drops outgoing standbys admitted after the new view was pruned',()=>withStudy(async({s,camera,rows})=>{
+  camera.position.x=500;
+  s.move(790,-400,1600);
+  await vi.waitFor(()=>expect(s.finished).toBeTruthy());
+  await s.filling;
+  const resume=pausePaint(rows[0]);
+  s.move(790,10,1600);
+  await vi.waitFor(()=>expect(s.standby.has('cell0')).toBe(true));
+  camera.position.x=-950;
+  s.refresh();
+  resume();
+  await vi.waitFor(()=>expect(s.finished).toBeTruthy());
+  await s.filling;
+  s.refresh();
+  expect([...s.standby.keys()]).toEqual(['cell0']);
+}));
+
+it('evicts a newly offscreen leaf first before the next prune',()=>withStudy(async({s,camera,l})=>{
+  s.move(1600,10,1600);
+  await s.filling;
+  camera.position.x+=900;
+  const victim=l.victims({cost:charge(1)})[0];
+  expect(victim.id).toBe('standby/cell0');
+  expect(victim.groundShare).toBe(0);
+}));
+
+it('wakes a refused sibling when a carried decode releases its temporary charge',()=>withStudy(async({s,rows,l,camera})=>{
+  camera.position.x=500;
+  l.retain(l.reserve({id:'base',pinned:true,cost:charge(98*MiB-l.total().bytes-900000)}));
+  const resume=pausePaint(rows[0]);
+  s.move(1600,10,1600);
+  const old=s.filling;
+  await vi.waitFor(()=>expect(s.standby.has('cell0')).toBe(true));
+  s.move(1610,10,1600);
+  await s.filling;
+  expect(s.standby.size).toBe(1);
+  resume();
+  await old;
+  await s.filling;
+  expect(s.standby.get('cell1')?.published).toBe(true);
+}));

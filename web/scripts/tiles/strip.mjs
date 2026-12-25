@@ -289,6 +289,7 @@ export function study(ledger,release){
   }
   // A turn can change eviction order even with identical membership.
   ledger.rankStandbys=()=>{
+    for(const entry of ledger.held.values())if(entry.standby)entry.groundShare=0;
     if(standby.size)for(const {row,share} of projection()){
       const entry=ledger.held.get('standby/'+row.key);
       if(entry)entry.groundShare=share;
@@ -322,6 +323,8 @@ export function study(ledger,release){
     for(const {row,share} of candidates){
       if(stamp!==version||run!==fillVersion)return;
       if(standby.has(row.key)||(outgoing?!outgoing.has(row.key):live.has(row.key)))continue;
+      // The view can change during a previous outgoing download.
+      if(outgoing&&!projection().some(v=>v.row===row))continue;
       const item=plan(row,0,true),ix=index.shared[item.key];
       const parent=parents.get(row.key);
       let group,map,material,g,m,bitmap;
@@ -360,6 +363,8 @@ export function study(ledger,release){
         scene.add(group);
         parent.visible=false;
         ticket.publish();
+        // A newer fill may have run while this decode still held its peak.
+        if(!outgoing&&run!==fillVersion)refill();
         if(outgoing)ledger.release('strip/'+row.key);
         misses.delete(row.key);
       }catch(error){
