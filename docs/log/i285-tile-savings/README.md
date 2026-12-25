@@ -52,3 +52,27 @@ python3 docs/log/i285-tile-savings/replay.py "$ROAD_BASE" "$PHONE_BASE" "$SAVING
 ```
 
 The CSV checks event alignment before subtracting. Chrome used 384 × 692 at DPR 2.8125, with a pinned daytime clock. The original traces and full-resolution controls stay on the Studio.
+
+## Cold Cherokee
+
+At (1795, 1170), bearing −90°, tilt 53°, distance 430 m, Low, cold cache, all six opening controls reached S11 and nine stable samples within 30 s.
+
+| CPU | Current ready / settled (s) | Savings ready / settled | Equal ready / settled |
+|---|---:|---:|---:|
+| 1× | 4.159 / 12.274 | 4.064 / 12.164 | 4.190 / 12.319 |
+| 4× | 13.019 / 17.879 | 13.198 / 18.088 | 13.163 / 18.050 |
+
+We separately interleaved the 5A and savings candidates in ABBA order. Each row below lists both cold loads. Stalls count animation-frame gaps over 150 ms through settlement.
+
+| CPU | 5A ready (ms) | Savings ready (ms) | 5A stalls | Savings stalls |
+|---|---:|---:|---:|---:|
+| 1× | 3931, 3949 | 3974, 4008 | 0, 0 | 0, 0 |
+| 4× | 12857, 12959 | 13358, 12918 | 8, 8 | 8, 8 |
+
+Median ready deltas were +51 and +230 ms. The first 4× comparison alone was +502 ms. Both builds peaked at 367 ms gaps at 4×. The emulated stall count stayed within +20%. The physical device remains authoritative.
+
+## Matched stills
+
+[Day](paired-day.jpg) · [Night](paired-night.jpg). Original 1440 × 900 controls and PNGs stay on the Studio. The south view at 150 m clamped to (1800, −6450) on both builds. North (900, −6550) and housing (1000, −7700) used the same −90° bearing and 53° tilt. The whole board used (1250, −4900), bearing 0°, tilt 12°, distance 34,000 m and zoom 0.79.
+
+All 16 paired views matched camera targets and draws. In the central 80% of each dimension, maximum-channel RGB differences above 24 affected zero Low pixels, 10 High south daytime pixels, and 366 day / 210 night High whole-board pixels (at most 0.045%). Other High crops had zero. Full-frame differences also include the bottom toolbar. In the separate wide High photos, retaining east S1 added 11,981 scene triangles at unchanged draws. The wider desktop photo controls have different baseline counts from the mobile route. Their board draws stayed 418/454 Low and 503/552 High day/night.
