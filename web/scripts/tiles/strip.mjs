@@ -150,8 +150,7 @@ export function study(ledger,release){
     selection(x,z,far){return select(x,z,far).map(r=>r.key).join(',');},
     refresh(){
       if(!active||target.far)return;
-      prune();
-      refill();
+      if(prune())refill();
     },
     height(x,z){
       const at=api.point(x,z);
@@ -262,14 +261,39 @@ export function study(ledger,release){
   }
   // Use independent indices so eviction of a single leaf also returns its
   // entire charge. Never wait for this work on the sharp publication path.
-  function prune(){
-    const visible=visibleGround(camera,index,parents,true);
-    const shares=new Map(visible.map(({row,share})=>[row.key,share]));
-    for(const [key,ticket] of standby){
-      if(!shares.has(key))ticket.release();
-      else ledger.held.get('standby/'+key).groundShare=shares.get(key);
+  // Parents are fixed in world space for this study. Replace the list,
+  // never mutate it under a suspended fill. Diagnostics use their own scan.
+  const view=new T.Matrix4(),lastView=new T.Matrix4();
+  let visible,mask,pruned;
+  function projection(fast=false){
+    camera.updateMatrixWorld();
+    view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    if(!view.equals(lastView)){
+      lastView.copy(view);
+      visible=mask=undefined;
     }
+    if(!visible&&fast&&pruned!==undefined){
+      mask??=visibleGround(camera,index,parents,true,true);
+      if(mask===pruned)return;
+    }
+    return visible??=visibleGround(camera,index,parents,true);
   }
+  function prune(){
+    const next=projection(true);
+    if(!next)return false;
+    mask??=next.reduce((bits,v)=>bits+2**index.rows.indexOf(v.row),0);
+    if(mask===pruned)return false;
+    for(const [key,ticket] of standby)if(!next.some(v=>v.row.key===key))ticket.release();
+    pruned=mask;
+    return true;
+  }
+  // A turn can change eviction order even with identical membership.
+  ledger.rankStandbys=()=>{
+    if(standby.size)for(const {row,share} of projection()){
+      const entry=ledger.held.get('standby/'+row.key);
+      if(entry)entry.groundShare=share;
+    }
+  };
   // A stopped southern view can wait indefinitely for R16. Cover those
   // missing slots too. Priority work can synchronously evict as needed.
   function schedule(stamp){
@@ -294,7 +318,7 @@ export function study(ledger,release){
   }
   async function fill(stamp,run,outgoing){
     if(stamp!==version||!camera)return;
-    const candidates=visibleGround(camera,index,parents,!!outgoing);
+    const candidates=projection();
     for(const {row,share} of candidates){
       if(stamp!==version||run!==fillVersion)return;
       if(standby.has(row.key)||(outgoing?!outgoing.has(row.key):live.has(row.key)))continue;
@@ -303,6 +327,7 @@ export function study(ledger,release){
       let group,map,material,g,m,bitmap;
       const ticket=standbyTicket(ledger,row.key,item.request,ix.bytes,share,()=>{
         standby.delete(row.key);
+        pruned=undefined;
         parent.visible=!live.has(row.key);
         group?.removeFromParent();
         g?.dispose();m?.dispose();map?.dispose();material?.dispose();
@@ -484,7 +509,7 @@ export function study(ledger,release){
           if(stamp!==version)return;
           if(liveFar&&camera){
             // Return off-screen draws before reserving the first bridge.
-            const visible=new Set(visibleGround(camera,index,parents,true).map(v=>v.row.key));
+            const visible=new Set(projection().map(v=>v.row.key));
             for(const key of outgoing)if(!visible.has(key))ledger.release('strip/'+key);
           }
           await fill(stamp,++fillVersion,outgoing);

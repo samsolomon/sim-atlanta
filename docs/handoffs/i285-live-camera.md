@@ -15,3 +15,7 @@ If downtown arterial assertions fail, check the road count before debugging the 
 Use a real two-finger pinch at (200, −9300) through 2250 m and back through 2150 m, then hold between them for 20 s. The outgoing visible leaves use independently charged far standbys through both overview changes. Check projected ground during publication as well as after it. The bridge can still be preempted under pressure.
 
 Follow the simulated train from (1000, −6400) to (1000, −7500) in 60 s. The 600 m seek margin used to keep R16 until the train crossed −7100, even with its far backing ready. The study allows handover after the strip asks for space, subject to the pending destination, actual target and far readiness. Check that the nearest child publishes within 1500 ms of its first refusal, even if a second child joins the selection. No ordinary build paths changed in this follow-up.
+
+## Projection and timing
+
+The ground prefix and parent transforms are immutable in a study session. Use the clipped reference in standby.test.mjs when checking a changed projection. A turn can change the smallest visible standby without changing membership, so admission updates the ranking before selecting victims. Run the scripted and touch join and inside pans at native speed and 6×. Keep frame-by-frame diagnostics separate from the cost load. The 250 ms motion gap limit applies to the cost load including return, and the coverage passes still check backing, bare ground and publication. The physical phone remains the gate.

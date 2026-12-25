@@ -1,5 +1,5 @@
 import {it,expect,vi} from 'vitest';
-import {Mesh,MeshBasicMaterial,Scene,OrthographicCamera,PlaneGeometry} from 'three';
+import {Mesh,MeshBasicMaterial,Scene,OrthographicCamera,PlaneGeometry,Matrix4,Vector4} from 'three';
 import {Admission,MiB} from './admission.mjs';
 import {standbyTicket,stripPoint,visibleGround} from './standby.mjs';
 
@@ -362,3 +362,142 @@ it.each(['reverse','pressure'])('keeps the overview visible through %s during re
     expect(s.failures).toEqual([]);
     expect(s.handoverMisses??[]).toEqual([]);
   }));
+
+it('projects once across refresh and fill, then leaves a settled view alone',()=>withStudy(async({s,camera})=>{
+  s.move(1600,10,1600);
+  await vi.waitFor(()=>expect(s.finished).not.toBeNull());
+  await s.filling;
+  const mesh=s.parents.get('cell4'),project=vi.spyOn(mesh,'updateWorldMatrix');
+  camera.position.x+=800;
+  s.refresh();
+  await s.filling;
+  expect(s.standby.has('cell4')).toBe(true);
+  expect(project).toHaveBeenCalledTimes(1);
+  const settled=s.filling;
+  s.refresh();
+  expect(project).toHaveBeenCalledTimes(1);
+  expect(s.filling).toBe(settled);
+  camera.position.x+=1;
+  s.refresh();
+  expect(s.filling).toBe(settled);
+}));
+
+// Frozen pre-optimization oracle. Keep its projection independent of the fast path.
+// Clip in homogeneous coordinates, before dividing by w. A cell can span the
+// entire frame with none of its corners inside, or cross the camera plane.
+function area(polygon){
+  for(const axis of ['z','x','y'])for(const sign of [-1,1]){
+    let a=polygon.at(-1),da=a.w+sign*a[axis];
+    const inside=[];
+    for(const b of polygon){
+      const db=b.w+sign*b[axis];
+      if((da<0)!==(db<0))inside.push(a.clone().lerp(b,da/(da-db)));
+      if(db>=0)inside.push(b);
+      a=b;da=db;
+    }
+    if(inside.length<3)return 0;
+    polygon=inside;
+  }
+  let a=polygon.at(-1),sum=0;
+  for(const b of polygon){
+    sum+=(a.x*b.y-a.y*b.x)/(a.w*b.w);
+    a=b;
+  }
+  return Math.max(0,sum/8);
+}
+
+// Use the ground prefix of the actual parent mesh. Buildings are appended
+// after this prefix and must not buy extra area for an already covered roof.
+function referenceGround(camera,index,parents,includeHidden=false){
+  camera.updateMatrixWorld();
+  const vp=new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  const visible=[];
+  for(const row of index.rows){
+    const mesh=parents.get(row.key);
+    if(!mesh.visible&&!includeHidden)continue;
+    const [x,,right]=row.coverage;
+    mesh.updateWorldMatrix(true,false);
+    const matrix=new Matrix4().multiplyMatrices(vp,mesh.matrixWorld);
+    const pos=mesh.geometry.attributes.position,idx=mesh.geometry.index.array;
+    const count=index.shared['far'+(right-x)].layout.idx[2];
+    const points=[],codes=[];
+    function point(i){
+      if(points[i])return points[i];
+      const p=new Vector4(pos.getX(i),pos.getY(i),pos.getZ(i),1).applyMatrix4(matrix);
+      codes[i]=(p.x< -p.w?1:0)|(p.x>p.w?2:0)|(p.y< -p.w?4:0)|(p.y>p.w?8:0)|
+        (p.z< -p.w?16:0)|(p.z>p.w?32:0);
+      return points[i]=p;
+    }
+    let share=0;
+    for(let j=0;j<count;j+=3){
+      const a=idx[j],b=idx[j+1],c=idx[j+2];
+      const u=point(a),v=point(b),w=point(c);
+      if(!(codes[a]&codes[b]&codes[c]))share+=area([u,v,w]);
+    }
+    if(share>0)visible.push({row,share});
+  }
+  return visible.sort((a,b)=>b.share-a.share||a.row.key.localeCompare(b.row.key));
+}
+
+it('matches the original area and order through clipping, camera-plane crossings and hidden parents',async()=>{
+  const {PerspectiveCamera}=await import('three');
+  const camera=new PerspectiveCamera(52,384/692,.1,200);
+  const parents=new Map(),rows=[];
+  for(let i=0;i<8;i++){
+    const mesh=new Mesh(new PlaneGeometry(6,8,4,5));
+    mesh.position.set((i-4)*2,0,-4);
+    mesh.rotation.y=i*.23;
+    mesh.visible=i!==3;
+    parents.set(String(i),mesh);rows.push({key:String(i),coverage:[0,0,6,8]});
+  }
+  const index={rows,shared:{far6:{layout:{idx:[0,0,120]}}}};
+  for(let i=0;i<40;i++){
+    camera.position.set(i*.19-4,.5,i*.28-6);
+    camera.rotation.y=i*.11;
+    for(const hidden of [false,true]){
+      const want=referenceGround(camera,index,parents,hidden);
+      const got=visibleGround(camera,index,parents,hidden);
+      expect(got.map(x=>x.row.key)).toEqual(want.map(x=>x.row.key));
+      got.forEach((v,j)=>expect(v.share).toBeCloseTo(want[j].share,9));
+    }
+  }
+});
+
+it('uses current clipped shares on eviction even for a turn with unchanged membership',()=>withStudy(async({s,l,camera})=>{
+  s.move(1600,10,1600);
+  await s.filling;
+  s.refresh();
+  await s.filling;
+  camera.position.x+=130;
+  s.refresh();
+  const settled=s.filling;
+  await settled;
+  camera.position.x+=20;
+  s.refresh();
+  expect(s.filling).toBe(settled);
+  const rows=[...s.parents.keys()].map((key,i)=>({key,coverage:[800*i,-800,800*(i+1),0]}));
+  const index={rows,shared:{far800:{layout:{idx:[0,0,3]}}}};
+  const expected=referenceGround(camera,index,s.parents,true);
+  const mask=expected.reduce((m,v)=>m+2**rows.indexOf(v.row),0);
+  expect(visibleGround(camera,index,s.parents,true,true)).toBe(mask);
+  l.victims({cost:charge(1)});
+  for(const {row,share} of expected)expect(l.held.get('standby/'+row.key).groundShare).toBeCloseTo(share,9);
+  camera.position.x+=32*800;
+  s.refresh();
+  await s.filling;
+  expect(visibleGround(camera,index,s.parents,true,true)).toBeGreaterThan(2**32);
+  expect(s.standby.has('cell32')).toBe(true);
+}));
+
+it('agrees with the packed ground oracle without counting appended mass triangles',()=>withStudy(async({s,camera,rows})=>{
+  const index={rows,shared:{far800:{layout:{idx:[0,0,3]}}}};
+  const g=s.parents.get('cell0').geometry;
+  expect(g.attributes.position.normalized).toBe(true);
+  g.setIndex([0,1,2,0,1,2]);
+  for(const x of [400,1550,8000,26400]){
+    camera.position.x=x;
+    const want=referenceGround(camera,index,s.parents,true);
+    expect(visibleGround(camera,index,s.parents,true)).toEqual(want);
+    expect(visibleGround(camera,index,s.parents,true,true)).toEqual(want.reduce((mask,v)=>mask+2**rows.indexOf(v.row),0));
+  }
+}));

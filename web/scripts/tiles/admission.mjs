@@ -68,6 +68,7 @@ export class Admission {
     this.held.delete(id);
   }
   victims(spec){
+    this.rankStandbys?.();
     // Only a backed allocation with an actual detach callback can be reclaimed.
     const evictable=[...this.held.values()].filter(e=>!e.pinned&&e.dispose&&e.backed?.());
     const value=e=>(e.benefit??0)/Math.max(1,e.cost.bytes);

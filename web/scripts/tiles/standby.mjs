@@ -1,4 +1,4 @@
-import {Matrix4,Vector4} from 'three';
+import {Box3,Frustum,Matrix4,Vector3,Vector4} from 'three';
 
 // Keep the live camera selection, ground sample and orbit target on
 // the same rectangle.
@@ -8,57 +8,92 @@ export function stripPoint([left,top,right,bottom],x,z){
 
 // Clip in homogeneous coordinates, before dividing by w. A cell can span the
 // entire frame with none of its corners inside, or cross the camera plane.
-function area(polygon){
-  for(const axis of ['z','x','y'])for(const sign of [-1,1]){
-    let a=polygon.at(-1),da=a.w+sign*a[axis];
-    const inside=[];
-    for(const b of polygon){
-      const db=b.w+sign*b[axis];
-      if((da<0)!==(db<0))inside.push(a.clone().lerp(b,da/(da-db)));
-      if(db>=0)inside.push(b);
+// Synchronous scratch only. Never retain a projected point over an await.
+const triangle=[],other=[],worldBox=new Box3();
+const cuts=Array.from({length:12},()=>new Vector4());
+function area(u,v,w){
+  triangle[0]=u;triangle[1]=v;triangle[2]=w;
+  let polygon=triangle,n=0,len=3;
+  for(let plane=0;plane<6;plane++){
+    const sign=(plane&1)?1:-1;
+    let a=polygon[len-1],da=a.w+sign*(plane<2?a.z:plane<4?a.x:a.y);
+    const inside=polygon===triangle?other:triangle;
+    let out=0;
+    for(let i=0;i<len;i++){
+      const b=polygon[i];
+      const db=b.w+sign*(plane<2?b.z:plane<4?b.x:b.y);
+      if((da<0)!==(db<0)){
+        const t=da/(da-db);
+        inside[out++]=cuts[n++].set(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,
+          a.z+(b.z-a.z)*t,a.w+(b.w-a.w)*t);
+      }
+      if(db>=0)inside[out++]=b;
       a=b;da=db;
     }
-    if(inside.length<3)return 0;
+    if(out<3)return 0;
+    len=out;
     polygon=inside;
   }
-  let a=polygon.at(-1),sum=0;
-  for(const b of polygon){
+  let a=polygon[len-1],sum=0;
+  for(let i=0;i<len;i++){
+    const b=polygon[i];
     sum+=(a.x*b.y-a.y*b.x)/(a.w*b.w);
     a=b;
   }
   return Math.max(0,sum/8);
 }
 
+const boxes=new WeakMap(),frustum=new Frustum(),corner=new Vector3();
+const points=[],codes=[],matrix=new Matrix4(),vp=new Matrix4();
+function point(raw,i,scale){
+  if(codes[i]>=0)return points[i];
+  const p=points[i]??=new Vector4(),k=i*3;
+  p.set(raw[k]/scale,raw[k+1]/scale,raw[k+2]/scale,1).applyMatrix4(matrix);
+  codes[i]=(p.x< -p.w?1:0)|(p.x>p.w?2:0)|(p.y< -p.w?4:0)|(p.y>p.w?8:0)|
+    (p.z< -p.w?16:0)|(p.z>p.w?32:0);
+  return p;
+}
+function bounds(mesh,pos,idx,count){
+  let box=boxes.get(mesh);
+  if(!box){
+    box=new Box3();
+    for(let j=0;j<count;j++)box.expandByPoint(corner.fromBufferAttribute(pos,idx[j]));
+    box.prefix=count;boxes.set(mesh,box);
+  }
+  return box;
+}
+
 // Use the ground prefix of the actual parent mesh. Buildings are appended
 // after this prefix and must not buy extra area for an already covered roof.
-export function visibleGround(camera,index,parents,includeHidden=false){
+export function visibleGround(camera,index,parents,includeHidden=false,membership=false){
   camera.updateMatrixWorld();
-  const vp=new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  frustum.setFromProjectionMatrix(vp);
   const visible=[];
-  for(const row of index.rows){
+  let mask=0;
+  for(let i=0;i<index.rows.length;i++){
+    const row=index.rows[i];
     const mesh=parents.get(row.key);
     if(!mesh.visible&&!includeHidden)continue;
-    const [x,,right]=row.coverage;
     mesh.updateWorldMatrix(true,false);
-    const matrix=new Matrix4().multiplyMatrices(vp,mesh.matrixWorld);
+    matrix.multiplyMatrices(vp,mesh.matrixWorld);
     const pos=mesh.geometry.attributes.position,idx=mesh.geometry.index.array;
-    const count=index.shared['far'+(right-x)].layout.idx[2];
-    const points=[],codes=[];
-    function point(i){
-      if(points[i])return points[i];
-      const p=new Vector4(pos.getX(i),pos.getY(i),pos.getZ(i),1).applyMatrix4(matrix);
-      codes[i]=(p.x< -p.w?1:0)|(p.x>p.w?2:0)|(p.y< -p.w?4:0)|(p.y>p.w?8:0)|
-        (p.z< -p.w?16:0)|(p.z>p.w?32:0);
-      return points[i]=p;
-    }
+    const count=boxes.get(mesh)?.prefix??index.shared['far'+(row.coverage[2]-row.coverage[0])].layout.idx[2];
+    if(!frustum.intersectsBox(worldBox.copy(bounds(mesh,pos,idx,count)).applyMatrix4(mesh.matrixWorld)))continue;
+    const raw=pos.array,scale=pos.normalized&&raw instanceof Uint16Array?65535:1;
+    codes.fill(-1);
     let share=0;
     for(let j=0;j<count;j+=3){
       const a=idx[j],b=idx[j+1],c=idx[j+2];
-      const u=point(a),v=point(b),w=point(c);
-      if(!(codes[a]&codes[b]&codes[c]))share+=area([u,v,w]);
+      const u=point(raw,a,scale),v=point(raw,b,scale),w=point(raw,c,scale);
+      if(!(codes[a]|codes[b]|codes[c])){
+        share+=Math.max(0,((w.x*u.y-w.y*u.x)/(w.w*u.w)+(u.x*v.y-u.y*v.x)/(u.w*v.w)+(v.x*w.y-v.y*w.x)/(v.w*w.w))/8);
+      }else if(!(codes[a]&codes[b]&codes[c]))share+=area(u,v,w);
+      if(membership&&share>0){mask+=2**i;break;}
     }
-    if(share>0)visible.push({row,share});
+    if(!membership&&share>0)visible.push({row,share});
   }
+  if(membership)return mask; // 36 bits, beyond bitwise operators
   return visible.sort((a,b)=>b.share-a.share||a.row.key.localeCompare(b.row.key));
 }
 

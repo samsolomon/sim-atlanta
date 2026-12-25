@@ -7628,3 +7628,7 @@ The strip study used to send a new destination only from the test camera. Follow
 ## 2026-12-25 · The train that held the previous row
 
 A train travelling 1,100 m in one minute spent 16 seconds waiting for sharp ground. It had crossed the board edge, but the 600 m margin that anticipates a train approaching a row also kept that row behind the train. The study now hands the row to its distant version when the target has crossed and the backing is ready. The first replay published the nearest child in 148 ms. A pinch revealed a second problem. Two frames showed only plain ground as the overview gave way to detail. The study now brings in the same temporary ground used during a drag before removing the old meshes.
+
+### 2026-12-25 · Counting the ground under a moving camera
+
+One check of the visible ground near the Buckhead join allocated about 4.11 MB. It projected every ground grid, even if the camera could see only one corner of one leaf. The strip study now rejects whole grids outside the view and stops at the first visible triangle when checking which leaves are present. A warmed refresh with a small camera shift and the same leaves measured 420–456 bytes including 80 bytes of measurement overhead. A separate timing pass lets us check the camera without measuring the cost of proving its coverage on every frame.
