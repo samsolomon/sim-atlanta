@@ -477,6 +477,7 @@ export function createEastFar(o: {
   // canvas needn't cover the empty rectangle south of R16.
   let r16: ReturnType<typeof meshes> | undefined;
   let preparing: Promise<void> | undefined;
+  let retrying: Promise<void> | undefined;
 
   function makeStrip() {
     const canvas = document.createElement('canvas'), px = FAR.pxPerM[o.quality];
@@ -535,22 +536,27 @@ export function createEastFar(o: {
 
   async function load(row: string) {
     const state = inputs.get(row)!;
-    const signal = AbortSignal.any([state.controller.signal, ...(o.signal ? [o.signal] : []), AbortSignal.timeout(5000)]);
-    const get = async (file: string) => {
-      let response: Response;
-      try { response = await fetch(`${o.dataRoot}/${file}`, { signal }); }
-      catch (error) {
+    const signals = [state.controller.signal, ...(o.signal ? [o.signal] : [])];
+    // Leave ordinary east downloads alone. A background retry can have
+    // a crossing queued behind it, so bound that wait like an R16 load.
+    if (row === 'r16' || state.retries) signals.push(AbortSignal.timeout(5000));
+    const signal = AbortSignal.any(signals);
+    const get = async <T>(file: string, read: (response: Response) => Promise<T>) => {
+      try {
+        const response = await fetch(`${o.dataRoot}/${file}`, { signal });
+        if (response.status === 429 || response.status >= 500) throw new Transient(`${file} (${response.status})`);
+        if (!response.ok) throw Error(`${file} (${response.status})`);
+        // fetch resolves at headers. A connection can still break mid-body.
+        return await read(response);
+      } catch (error) {
         if (error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError'))
           throw new Transient(String(error));
         throw error;
       }
-      if (response.status === 429 || response.status >= 500) throw new Transient(`${file} (${response.status})`);
-      if (!response.ok) throw Error(`${file} (${response.status})`);
-      return response;
     };
-    state.far ??= get(eastFarFile(row)).then(bakeBytes).then(decodeEastFar)
+    state.far ??= get(eastFarFile(row), bakeBytes).then(decodeEastFar)
       .catch(error => { if (error instanceof Transient) state.far = undefined; throw error; });
-    state.city ??= get(`scene/square-board/${row}/context.json`).then(r => r.json() as Promise<TerrainCity>)
+    state.city ??= get(`scene/square-board/${row}/context.json`, r => r.json() as Promise<TerrainCity>)
       .catch(error => { if (error instanceof Transient) state.city = undefined; throw error; });
     const [far, city] = await Promise.all([state.far, state.city]);
     if (disposed || o.signal?.aborted || !wanted.includes(row)) return;
@@ -662,8 +668,8 @@ export function createEastFar(o: {
         }
         if (view.busy) continue;
         loading = id;
-        const retry = request(id, now).finally(() => { loading = undefined; });
-        if (id === 'r16') preparing = retry.finally(() => { preparing = undefined; });
+        retrying = request(id, now).finally(() => { loading = undefined; retrying = undefined; });
+        if (id === 'r16') preparing = retrying.finally(() => { preparing = undefined; });
         return;
       }
       const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing));
@@ -680,13 +686,13 @@ export function createEastFar(o: {
     /** A quick crossing can beat the preload. Keep the built board until
      * the colour arrives or the request fails, then recheck permission. */
     prepareR16(resume: () => void) {
-      // Do not overlap a background retry. Let City use the placeholder
-      // immediately, just as on a failed R16 preload.
-      if (loading && loading !== 'r16' && inputs.get(loading)?.retries) return false;
       if (disposed || held.has('r16') || failed.has('r16')) return false;
       if (!preparing) {
         wanted.push('r16');
-        preparing = request('r16').finally(() => { preparing = undefined; });
+        // Keep the built ground visible during an in-flight retry. Resume
+        // on the first R16 outcome, never after its backoff.
+        const start = () => { if (!disposed && !o.signal?.aborted) return request('r16'); };
+        preparing = (retrying ? retrying.then(start) : request('r16')).finally(() => { preparing = undefined; });
       }
       void preparing.then(() => { if (!disposed && !o.signal?.aborted) resume(); });
       return true;

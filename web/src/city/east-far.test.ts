@@ -346,7 +346,7 @@ describe('Cherokee while near boards are building', () => {
 });
 
 describe('far row retry', () => {
-  async function exercise(status: number | 'network' | 'timeout' | 'layout', run: (f: {
+  async function exercise(status: number | 'network' | 'timeout' | 'layout' | 'body' | 'context' | 'both', run: (f: {
     tick: (t: number, ids?: string[]) => Promise<void>; far: ReturnType<typeof createEastFar>;
     urls: string[]; recover: () => void; hold: () => () => void;
   }) => Promise<void>) {
@@ -358,6 +358,11 @@ describe('far row retry', () => {
     vi.stubGlobal('fetch', async (url: string) => {
       urls.push(url);
       if (gate) await gate;
+      if (broken && status === 'both') return new Response(null, { status: 503 });
+      if (broken && status === 'body' && url.endsWith('.bin.gz'))
+        return new Response(new ReadableStream({ start(c) { c.error(new TypeError('connection lost')); } }));
+      if (broken && status === 'context' && url.endsWith('.json'))
+        return new Response(new ReadableStream({ start(c) { c.error(new DOMException('slow body', 'TimeoutError')); } }));
       if (!url.endsWith('.bin.gz')) return Response.json({ bounds: status === 'layout' ? { ...area.area.bounds, minX: -40 } : area.area.bounds, roads: [] });
       if (broken && status === 'network') throw new TypeError('Failed to fetch');
       if (broken && status === 'timeout') throw new DOMException('timeout', 'TimeoutError');
@@ -380,7 +385,7 @@ describe('far row retry', () => {
     try { await run({ tick, far, urls, recover: () => { broken = false; }, hold }); }
     finally { far.dispose(); warn.mockRestore(); vi.unstubAllGlobals(); }
   }
-  it.each([503, 429, 'network', 'timeout'] as const)('recovers from %s without fetching context twice', status =>
+  it.each([503, 429, 'network', 'timeout', 'body', 'context'] as const)('recovers from %s without fetching the successful input twice', status =>
     exercise(status, async ({ tick, far, urls, recover }) => {
       await tick(0);
       recover();
@@ -390,7 +395,7 @@ describe('far row retry', () => {
       expect(urls).toHaveLength(3);
       expect(far.rows).toEqual(['east-s1']);
     }));
-  it.each([[503, 5], [404, 2], ['layout', 2]] as const)('bounds attempts on %s', (status, count) =>
+  it.each([[503, 5], ['both', 4], [404, 2], ['layout', 2]] as const)('bounds attempts on %s', (status, count) =>
     exercise(status, async ({ tick, urls }) => {
       for (const t of [0, 1250, 3500, 8000, 17000, 33000]) await tick(t);
       expect(urls).toHaveLength(count);
@@ -409,8 +414,13 @@ describe('far row retry', () => {
       try {
         await tick(1250);
         await tick(2000, ['east-s1', 'east-s2']);
-        expect(far.prepareR16(vi.fn())).toBe(false);
+        const resume = vi.fn();
+        expect(far.prepareR16(resume)).toBe(true);
         expect(urls).toHaveLength(3);
+        expect(resume).not.toHaveBeenCalled();
+        release();
+        await vi.waitFor(() => expect(resume).toHaveBeenCalledOnce());
+        expect(urls).toHaveLength(5);
       } finally { release(); }
     }));
   it('resumes R16 immediately on failure and never waits for the retry', () =>
