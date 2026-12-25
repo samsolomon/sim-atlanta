@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import {Admission} from './admission.mjs';
 
 vi.stubGlobal('window',{});
+vi.stubGlobal('location',{search:'?tiles=candidate'});
 vi.mock('virtual:tile-look',()=>({default:{coverage:{pairs:[{ids:['east-s11','summerhill-north'],owner:'summerhill-north',
   halves:[{id:'shared/west',cls:'house',floorY:15}]}]}}}));
 vi.mock('./session',async()=>({enabled:true,ledger:new (await import('./admission.mjs')).Admission('low')}));
 const {ledger}=await import('./session');
-const {LayerSelection,section,validateBuilt,retryAfterRelease,leave,ownerFloors,neighbor}=await import('./selection');
+const {record,LayerSelection,section,validateBuilt,retryAfterRelease,leave,ownerFloors,neighbor}=await import('./selection');
 afterAll(()=>vi.unstubAllGlobals());
 
 function make(){
@@ -191,4 +192,22 @@ it('hands R16 to coloured backing even inside the Follow seek margin once the ta
   host.pendingTarget=()=>undefined;
   host.target=()=>({x:1000,z:-6400});
   expect(selection.keep('r16',[])).toBe(true);
+});
+
+it('skips the geometry traversal on ordinary study mounts',()=>{
+  make();
+  const area={get connectorBoard(){throw Error('unexpected audit');}};
+  expect(()=>record('east-s1',area,358)).not.toThrow();
+});
+
+it('still compares geometry on the explicit audit route',async()=>{
+  vi.stubGlobal('location',{search:'?tiles=candidate&tileAudit=1'});
+  vi.resetModules();
+  const audit=await import('./selection');
+  new audit.LayerSelection(make().selection.host);
+  const area={connectorBoard:{city:{buildings:[]}},grid:{manifest:{}},board:{}};
+  audit.record('east-s1',area,358);
+  area.grid.manifest.sha256='changed';
+  audit.record('east-s1',area,358);
+  expect(window.tileHistory.map(e=>e.match)).toEqual([true,false]);
 });
