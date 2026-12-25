@@ -14,3 +14,11 @@ Astra owns `samsolomon/rail-kit-lenox` from main 7c88ccd95. Studio lead owns int
 * From web run `pnpm exec vite --config scripts/rail-kit/config.ts --host 127.0.0.1 --port 5532 --strictPort`. Open `/?view=models&dev&kit=lenox&whole&clean&q=low`. Try `&section`, `&before` and `&night=1`.
 * [Approach](../log/rail-kit-lenox/hall-day.jpg), [night](../log/rail-kit-lenox/hall-night.jpg), [second entrance](../log/rail-kit-lenox/south-day.jpg), [cut](../log/rail-kit-lenox/cut-day.jpg), [portal](../log/rail-kit-lenox/portal-day.jpg), [poses](../log/rail-kit-lenox/cameras.json) and [controls](../log/rail-kit-lenox/controls.json). The Studio retains PNGs and controls under rail-kit-lenox.
 * Type check and 101 kit tests in both configurations. Low 1,512 day and 1,704 night. No production imports, deployment, data rebuild, placement or boarding assignment. Review the second roof and [inferred lighting](../../web/scripts/rail-kit/references.md). Reconcile street, walls and rail heights before any placement.
+
+# Rail kit · Canterbury Junction
+
+Astra owns `samsolomon/rail-kit-canterbury` from 43659e3f8. Studio lead owns integration. Refs #1157, #1228. Code b7dbdb9ed.
+
+* From web serve `pnpm exec vite --config scripts/rail-kit/config.ts --host 127.0.0.1 --port 5532 --strictPort`. Open `/?view=models&dev&kit=canterbury&whole&q=low&clean`. Compare `&before` and `&night=1`.
+* [Bend](../log/rail-kit-canterbury/bend-day.jpg), [night](../log/rail-kit-canterbury/bend-night.jpg), [side](../log/rail-kit-canterbury/span-day.jpg), [points](../log/rail-kit-canterbury/points-day.jpg), [cameras](../log/rail-kit-canterbury/cameras.json), [controls](../log/rail-kit-canterbury/controls.json) and [evidence](../../web/scripts/rail-kit/references.md). Studio rail-kit-canterbury retains originals.
+* 101 tests in each configuration plus kit type check. K3 with K7 costs 1,186 Low triangles. Keep the study block out of the strip. Recheck every span, track profile and road contact in B1 before Sam’s on-map review. North Line height and boarding faces are open. No production imports, data rebuild or deployment.

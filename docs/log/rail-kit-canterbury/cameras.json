@@ -1,0 +1,122 @@
+[
+  {
+    "view": "bend",
+    "lighting": "day",
+    "eye": [
+      82,
+      129,
+      -94
+    ],
+    "target": [
+      -9,
+      0,
+      -143
+    ],
+    "fov": 55
+  },
+  {
+    "view": "bend",
+    "lighting": "night",
+    "eye": [
+      82,
+      129,
+      -94
+    ],
+    "target": [
+      -9,
+      0,
+      -143
+    ],
+    "fov": 55
+  },
+  {
+    "view": "span",
+    "lighting": "day",
+    "eye": [
+      35,
+      11,
+      -134
+    ],
+    "target": [
+      -7,
+      0,
+      -191
+    ],
+    "fov": 40
+  },
+  {
+    "view": "span",
+    "lighting": "night",
+    "eye": [
+      35,
+      11,
+      -134
+    ],
+    "target": [
+      -7,
+      0,
+      -191
+    ],
+    "fov": 40
+  },
+  {
+    "view": "approach",
+    "lighting": "day",
+    "eye": [
+      29,
+      31,
+      83
+    ],
+    "target": [
+      0,
+      0,
+      -33
+    ],
+    "fov": 41
+  },
+  {
+    "view": "approach",
+    "lighting": "night",
+    "eye": [
+      29,
+      31,
+      83
+    ],
+    "target": [
+      0,
+      0,
+      -33
+    ],
+    "fov": 41
+  },
+  {
+    "view": "points",
+    "lighting": "day",
+    "eye": [
+      9,
+      6,
+      22
+    ],
+    "target": [
+      2,
+      0,
+      6
+    ],
+    "fov": 42
+  },
+  {
+    "view": "points",
+    "lighting": "night",
+    "eye": [
+      9,
+      6,
+      22
+    ],
+    "target": [
+      2,
+      0,
+      6
+    ],
+    "fov": 42
+  }
+]
