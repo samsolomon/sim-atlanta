@@ -417,7 +417,13 @@ export class SquareMosaic {
         // and the build together are over the heap ceiling. Bounded, so a row that can't go holds nothing.
         if ((direction === 'r16' || direction === 'summerhill-north') && this.rowLeaving?.()) return this.rowGone(signal);
       }));
-      const load: Promise<void> = addSection(direction, this.areas, quality, signal, { northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot, ...this.beginRow?.(direction), ready: built => this.beforeMount?.(built), southRows: this.south, eastRows: this.east, turn }).then(added => {
+      // Capture synchronously at request time, but route a capture error through the same cleanup.
+      const start = async () => addSection(direction, this.areas, quality, signal, {
+        northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot,
+        ...this.beginRow?.(direction), ready: built => this.beforeMount?.(built),
+        southRows: this.south, eastRows: this.east, turn,
+      });
+      const load: Promise<void> = start().then(added => {
         if (signal.aborted) { for (const area of added.values()) area.dispose(); return; }
         for (const [id, area] of added) this.patches.set(id, area);
         const p = this.wanted;

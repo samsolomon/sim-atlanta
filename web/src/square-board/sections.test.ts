@@ -502,3 +502,13 @@ it('reports a failed row it stops asking for, so its notice and Retry go away', 
     expect(forgotten).toEqual(['midtown-central']);
   } finally { mosaic.dispose(); downtown.dispose(); }
 });
+
+it('clears loading when capturing the row throws before any files are read', async () => {
+  const mosaic = new SquareMosaic('/capture', true, undefined, () => { throw Error('capture failed'); });
+  const failed: string[] = [];
+  mosaic.remember(-81, -4000);
+  mosaic.approach(0, 0, 'low', new AbortController().signal, () => {}, id => failed.push(id));
+  await mosaic.idle();
+  expect(failed).toContain('north');
+  expect(mosaic.building).toBe(false);
+});
