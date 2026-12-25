@@ -40,6 +40,10 @@ There is no approach credit at R16. The handover rail budget buys 600 m from z â
 
 The Low R16 stress sum is 1,363,955 + 70,120 (four full trains and one ghost) + 2,820 (continuation) + 4,000 (fallback) + 6,340 (AFC) = **1,447,235**. That leaves **52,765** triangles, including the protected 25,000. High reaches 2,323,684. No fallback deferral is required by these sums.
 
+## Grouped overview follow-up
+
+The historical CSV and images above use the a16d control. For the paired a16e replay use #1233 at `721b3fe34` and the matching rebased savings build together. The grouped board move adds one temporary overview reservation after the R16 samples. The replay checks this ticket separately so it still rejects unpaired or missing events. Keep all 36 painted cells and the original move limits.
+
 ## Reproduction
 
 Use the same archived strip release, tile inputs and comparison config for each arm. Serve each preview in turn on loopback port 5525. From the repo root run the current diagnostic against each build with a separate output directory, then compare the three directories.

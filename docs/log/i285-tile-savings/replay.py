@@ -25,7 +25,11 @@ def compare(tier, roots):
     assert old.keys() == base.keys() == new.keys() and len(new) == (9 if low else 15)
     original, candidate = traces[1:]
     assert len(original['list']) == len(candidate['list']) == 30
-    assert len(candidate['peak']) == len(original['peak']) == 159
+    # Grouped overview builds have one extra temporary response ticket.
+    for trace in (original,candidate):
+        overview = sum(p[2] == 'strip-overview' for p in trace['peak'])
+        assert overview <= 1 and len(trace['peak']) == 159 + overview
+    assert len(candidate['peak']) == len(original['peak'])
     assert max(p[1]['draws'] for p in candidate['peak']) <= 220
     assert max(p[1]['bytes'] for p in candidate['peak']) <= (98 if low else 208)*2**20
     for a, b in zip(original['list'], candidate['list']):
