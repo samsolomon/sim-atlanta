@@ -6,7 +6,9 @@ Lab study only, 25 December 2026. Nothing here is on the map or in a production 
 
 **Ground contact and night panes, before and after:** [High and Low](ground-night.jpg)
 
-**Current finish against the batch fallback:** [High and Low, day and night](fallback.jpg)
+**Grid against batch:** [High and Low, day and night](fallback.jpg)
+
+**Proposed version, grid on High and batch on Low:** [day and night](proposed.jpg)
 
 ## What contradicted the first massing
 
@@ -91,41 +93,82 @@ I found no reliable full-night photo of the towers or a close night view of eith
 
 ## Ground contact
 
-- **Courtyard.** The drawn ground stood about 2.5 m above the foot of the west lobby glass. A `GroundYield` now holds the court at the surveyed 296 m for 3 m in front of the glass, then eases back to the existing ground over another 3 m. A retaining wall covers the step at the west end, and that bay is solid. The last bay needs no yield, because the ground there is already at court level.
+- **Courtyard.** The drawn ground stood about 2.5 m above the foot of the west lobby glass. A `GroundYield` now holds the court at the surveyed 296 m for 3 m in front of the glass, then eases back to the existing ground over another 3 m. A closed concrete retaining wall covers the step at the west end, and that bay is solid. The ground behind the wall falls from 299.6 to 298.0, so its top slopes from 300.1 to 298.5 and stays 0.3 to 0.6 m above it. The last bay needs no yield, because the ground there is already at court level.
 - **North Tower.** The ground along the base reaches 301.8 and the lowest window sill is at 304.5, so no glass ran into it. The ragged line was plain concrete meeting the slope. A plinth in four level courses now covers it. The course heights are estimated. The grass still meets the plinth in an uneven line, on concrete only.
-- **Check.** The road study tests every lobby and base window sill against the drawn ground on both terrain tiers, and checks that the court meets the ground without a step above 5 cm. Both checks fail without the fix. `pnpm audit:ground` runs only against the City, so it has not covered this building.
+- **Check.** The road study tests every lobby and base window sill against the drawn ground on both terrain tiers, checks that the court meets the ground without a step above 5 cm, and checks that the retaining wall is solid from its upper side with its foot below ground along its full length. Each check fails without its fix. `pnpm audit:ground` runs only against the City, so it has not covered this building.
 
 ## Night panes
 
-Lit bands snap to the glazing grid: whole panes, one floor (3.7 m) high and two to four panes wide, in five warm tones. Which panes are lit is illustrative.
+Each lit group is one glazing row on a 3.7 m floor: 1.55 m of light in a 1.85 m row. The earlier panes were 3.34 m tall. That was one floor, but it filled two rows of the grid, so it read as two. Treating one row as window and one as spandrel is estimated.
 
-## Two finishes, no extra draw needed
+| Panes wide | High grid | High batch | Low batch |
+|---|---:|---:|---:|
+| 1 | 46 | 39 | 22 |
+| 2 | 98 | 73 | 38 |
+| 3 | 97 | 104 | 34 |
+| 4 | 88 | 0 | 24 |
 
-| | Current, `finish=grid` | Fallback, `finish=batch` |
+A pane is 1.5 m wide, so groups of two to four are 2.7 to 5.7 m of light. Groups in the batch finish stay between the modelled mullions, which are three panes apart on High. The five warm tones are unchanged. Which panes are lit is illustrative.
+
+**Unlit panes match the wall.** In the batch finish a pane stays in the wall draw by day, so it now takes the exact colour of the wall behind it, with the same normal and material. Only its light changes. A test compares every pane with its wall at both tiers. In the grid finish the panes are hidden until dark, then switch on together.
+
+## Two finishes
+
+| | `finish=grid` | `finish=batch` |
 |---|---|---|
 | Glazing grid | Library shader, every 1.5 m pane and 1.85 m row | Modelled lines every 4.5 m (High) or 6 m (Low), and every second floor, 7.4 m |
 | Concrete panel joints and lift lines | Yes | Dropped |
-| Penthouse grid | Yes | Dropped |
-| Shape, facet tones, bases, windows, lit panes | Same | Same |
 | City landmark batch | Cannot join: the batcher skips shader-hooked materials | Joins |
-| Extra City draws | One expected, not measured | None, day, dusk or night, at both tiers |
+| Extra landmark draws, counted with the City's own batcher | One by day, two after dark. One more when shadows refresh, not counted in the test | None |
 
-The zero comes from a test that runs the City's own batcher (`web/src/materials/landmark-batch.ts`) on the fallback at both tiers. The lit panes use 8 of the 24 glow runs a cell allows. The lab page does not run that batcher, so its own draw count is higher. The fallback has not been measured in the City. By day its unlit panes show as faint tone patches on the glass, because they stay in the batch as part of the wall.
+**Proposed: grid on High, batch on Low.** Nothing is funded.
 
-The lab adds a small shadow bias for the fallback only, because the double-sided batch material showed shadow stripes on the roofs in the lab's light. Check the roofs in the City before a bake.
+### What one more High draw costs
+
+All figures are from the offline Buckhead study with no stations, rail or landmarks placed yet.
+
+| | Measured | Limit | Spare | Source |
+|---|---:|---:|---:|---|
+| High selection draws, peak reservation | 220 | 220 | **0** | [savings replay](../i285-tile-savings/README.md), limit in `web/scripts/tiles/strip.mjs:124` |
+| High selection draws, settled beside the towers | 104 | 220 | 116 | Route trace, stop (2200, −10500) |
+| High scene draws, worst stop | 401 | 475 | 74 | Same replay, `high` in `web/src/core/perf-budget.json` |
+| High programs | 96 | 100 | 4 | Same |
+| Low selection draws, peak reservation | 218 | 220 | 2 | Same replay |
+| Low scene draws, worst stop | 325 | 435 | 110 | Same, `low` in `perf-budget.json` |
+
+`web/scripts/tiles/admission.mjs` allows High 380 selection draws, but the strip lowers it to 220. The scene limits were set for the default view, and Buckhead has no entry of its own. The 401 is a daytime figure at (1250, −4900), over 5 km from the towers.
+
+So the grid does not fit High as the strip stands. Its peak comes while tiles load around the R16 boundary, 4 to 5 km south of the towers. Beside the towers there is room. Choices, none of them measured:
+
+- Release or merge one draw at the R16 boundary. The savings replay says keeping east S1 there costs two.
+- Load the grid only near the towers and use the batch finish farther away. This stores both versions.
+- Raise the strip's High limit, which is a product decision.
+
+### Can an existing shared material carry the grid?
+
+Not today, without a draw, a new program or a different look:
+
+- **Material library** (`web/src/materials/paint.ts`). This is the grid shown here. City landmarks already use the same double-sided shader, so it should add no program, but each painted landmark draws alone. `excluded()` in `landmark-batch.ts` returns `hooked` for it.
+- **Landmark batch.** By day it uses plain vertex colour. At night it uses the shared facade shader with its window patterns switched off (`plain: true`).
+- **Facade shader** (`web/src/materials/facade.ts`). Style 2 is a 1.5 by 3.8 m curtain wall drawn with the generic buildings. It replaces the wall colour with its own glass and picks its own lit windows, so the facet tones and this night pattern would go.
+- **Modelled lines.** The full 1.5 by 1.85 m grid would total 8,207 triangles on High, 1,867 over the reserve.
 
 ## Triangles
 
-| | Shell | Approaches | Total | Reserve |
-|---|---:|---:|---:|---:|
-| First massing, both tiers | 2,380 | 1,980 | 4,360 | 6,340 |
-| Silhouette, both tiers | 2,658 | 1,980 | 4,638 | 6,340 |
-| Current finish, High | 3,567 | 1,980 | 5,547 | 6,340 |
-| Current finish, Low | 3,191 | 1,980 | 5,171 | 6,340 |
-| Batch fallback, High | 4,337 | 1,980 | 6,317 | 6,340 |
-| Batch fallback, Low | 3,869 | 1,980 | 5,849 | 6,340 |
+| | Shell | Approaches | Total | Reserve | Geometry bytes |
+|---|---:|---:|---:|---:|---:|
+| First massing, both tiers | 2,380 | 1,980 | 4,360 | 6,340 | |
+| Silhouette, both tiers | 2,658 | 1,980 | 4,638 | 6,340 | |
+| **Grid, High (proposed)** | 3,743 | 1,980 | **5,723** | 6,340 | 734,076 |
+| Grid, Low | 3,193 | 1,980 | 5,173 | 6,340 | 671,700 |
+| Batch, High | 4,287 | 1,980 | 6,267 | 6,340 | 676,836 |
+| **Batch, Low (proposed)** | 3,843 | 1,980 | **5,823** | 6,340 | 628,884 |
 
-The fallback leaves 23 triangles spare at High. Low drops the lower row of base windows, the lobby canopy lines, the garage side bands and about half of the lit panes. The shell counts include the night-only triangles. The court yield re-cuts the terrain and is not counted here. There are no new textures or library materials.
+The proposed pair leaves 617 triangles on High and 517 on Low. Both fit the 760,800 bytes the savings replay charges for the complex. The bytes are one copy of the arrays.
+
+Low drops the lower row of base windows, the lobby canopy lines, the garage side bands and about half of the lit panes. The shell counts include the lit panes. The court yield re-cuts the terrain and is not counted here. There are no new textures or library materials.
+
+The lab uses a small shadow bias for both finishes, because the City's double-sided landmark material showed shadow stripes on the roofs in the lab's light. Check the roofs in the City before a bake.
 
 The lab does not run the City's ink pass. Check the thin pieces for black lines at 150 m before a bake: the lobby canopy bars, lamp line and hedges.
 
