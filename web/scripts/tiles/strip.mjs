@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {retirement} from './reclaim.mjs';
 import {scale,focusCost} from './compact.mjs';
 import {limits} from './admission.mjs';
 
@@ -107,7 +108,7 @@ export function study(ledger,release){
   };
   let firstS1=true;
   const api=window.strip={
-    peak,failures,live,parents,ledger,
+    peak,failures,live,parents,ledger,covers:retirement(ledger),
     takeOpening(row){
       if(row!=='east-s1'||!firstS1)return false;
       firstS1=false;

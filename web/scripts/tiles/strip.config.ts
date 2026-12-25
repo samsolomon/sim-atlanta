@@ -19,7 +19,13 @@ export default (env:any)=>{
         'bytes:manifest.coverage.separateBytes,triangles:manifest.coverage.triangles,draws:manifest.coverage.separateDraws');
       return code+'\nimport {study} from "./strip.mjs"; study(ledger,'+JSON.stringify(release)+');';
     }
+    if(id.endsWith('/city/placeholder.ts')){
+      replace('get ids() { return [...meshes.keys()]; }','entries: meshes, get ids() { return [...meshes.keys()]; }');
+      return code;
+    }
     if(id.endsWith('/city/city.ts')){
+      replace('placeholder.update(ts);',
+        'placeholder.update(ts); if(tilesEnabled)(window as any).strip?.covers.update(stream?.host,placeholder.entries,low);');
       // Keep each original Uint16 index. A merged master plus a mutable
       // draw copy would duplicate indices and can promote them to Uint32.
       replace('file === eastPlaceholder ? p.addBatch(rows) : null',

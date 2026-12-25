@@ -1,5 +1,6 @@
 /** Comparison build only. Resolve input before constructing the shared strip, even on reversal. */
 import * as THREE from 'three';
+import {upperIndex} from './reclaim.mjs';
 import { mergeRows } from '../../src/city/east-far';
 import manifest from 'virtual:tile-look';
 
@@ -139,8 +140,8 @@ async function coarse(){
       // retained by this tab after the decode peak has passed.
       const {relief,colors,indices,skyline}=await upper(spec);
       const decoded={relief:new Float32Array(relief),colors:new Uint8Array(colors),
-        indices:new Uint32Array(indices),skyline:{p:new Float32Array(skyline.p),
-          n:new Int8Array(skyline.n),c:new Uint8Array(skyline.c),idx:new Uint32Array(skyline.idx)}};
+        indices:upperIndex(indices),skyline:{p:new Float32Array(skyline.p),
+          n:new Int8Array(skyline.n),c:new Uint8Array(skyline.c),idx:upperIndex(skyline.idx)}};
       const bytes=[decoded.relief,decoded.colors,decoded.indices,...Object.values(decoded.skyline)]
         .reduce((n,a)=>n+a.byteLength,0);
       if(bytes>token.cost.bytes)throw Error('Coarse reservation exceeded');
