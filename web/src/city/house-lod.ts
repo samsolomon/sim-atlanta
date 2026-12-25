@@ -401,7 +401,7 @@ export function* buildHouseLod(o: HouseLodOptions) {
   // A forced version (the dev houses=near|far pin) stays pinned at every distance.
   // The boxes are also the houses' input to the low tier's far-board mesh (city/far-board.ts).
   const boxes = yield* buildHouseBoxes(o, tiles.flatMap(t => t.houses));
-  const farFar = boxes.length && !houseFarOff && !o.force ? farFarMesh(tiles, boxes) : null;
+  const farFar = boxes.length && !houseFarOff && !o.force ? yield* farFarMesh(tiles, boxes) : null;
   if (farFar) { farFar.visible = false; group.add(farFar); }
   const merged: THREE.Mesh[] = [];
   for (const members of blocks.values()) {
@@ -433,7 +433,7 @@ export function* buildHouseLod(o: HouseLodOptions) {
 }
 
 /** farFarMesh: the far boxes as one mesh of 10-triangle boxes (four walls and a roof-coloured top). */
-function farFarMesh(tiles: HouseTile[], boxes: HouseFarBox[]) {
+function* farFarMesh(tiles: HouseTile[], boxes: HouseFarBox[]) {
   const material = tiles.flatMap(t => t.farWorld.group.children).find((m): m is THREE.Mesh => (m as THREE.Mesh).isMesh && !(m as THREE.InstancedMesh).isInstancedMesh)?.material as THREE.Material | undefined;
   if (!material) return null;
   const pos: number[] = [], nor: number[] = [], col: number[] = [];
@@ -443,7 +443,8 @@ function farFarMesh(tiles: HouseTile[], boxes: HouseFarBox[]) {
     const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], l = Math.hypot(n[0], n[1], n[2]) || 1;
     for (const v of [a, b, d]) { pos.push(v[0], v[1], v[2]); nor.push(Math.round(n[0] / l * 127), Math.round(n[1] / l * 127), Math.round(n[2] / l * 127)); col.push(byte(c.r), byte(c.g), byte(c.b)); }
   };
-  for (const b of boxes) {
+  for (const [j, b] of boxes.entries()) {
+    if (j % 64 === 0) yield 'house boxes';
     const { y0, y1, ux, uz } = b, vx = -uz, vz = ux;
     const at = (s: number, t2: number) => [b.cx + ux * s * b.hx + vx * t2 * b.hz, b.cz + uz * s * b.hx + vz * t2 * b.hz];
     const ring = [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)];

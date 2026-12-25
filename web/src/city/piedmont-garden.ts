@@ -88,6 +88,7 @@ export function piedmontGarden(ground: DrapeGround, quality: 'high' | 'low') {
       }
       const random = rng(1893);
       for (let i = 1; i < stations.length; i++) {
+        yield 'garden strip';
         const a = stations[i - 1], b = stations[i];
         yield* surface(sectionRing(a, b, west, court), i <= 3 ? '#bdb09c' : '#c6bcaa');
         yield* surface(sectionRing(a, b, upperWalk, street), '#c9c5b8');

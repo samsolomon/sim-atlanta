@@ -126,7 +126,7 @@ export function* gradeSouthboundSteps<T extends Mesh>(mesh:T,bounds:Bounds,far?:
     }
   }
   const starts=mesh.starts,oldStarts=starts?.slice(),blocks=oldStarts?oldStarts.length-1:1;
-  let work = 0;
+  let work = 0, splits = 0;
   for(let block=0;block<blocks;block++){
     if(block%128===127) yield 'ground grade';
     if(starts)starts[block]=next.length;
@@ -155,6 +155,7 @@ export function* gradeSouthboundSteps<T extends Mesh>(mesh:T,bounds:Bounds,far?:
         const b=f.bounds;if(box.maxX<b.minX||box.minX>b.maxX||box.maxZ<b.minZ||box.minZ>b.maxZ)continue;
         const remain:number[][]=[];
         for(const p of pieces){
+          if (++splits % 128 === 0) yield 'grade cuts';
           const {inside,outside}=splitConvex(p,f.planes,pos,add);remain.push(...outside);
           if(inside)emit(inside.map(i=>{const x=pos[3*i],y=pos[3*i+1],z=pos[3*i+2];return add(x,blended(f,x,z,y),z);}));
         }
