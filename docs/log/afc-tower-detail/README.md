@@ -103,6 +103,8 @@ I found no reliable full-night photo of the towers or a close night view of eith
   - The wall is solid from its upper side, and its foot is below ground along its full length.
 - `pnpm audit:ground` runs only against the City, so it has not covered this building.
 
+**The atrium glass.** It has no floor of its own. Its three outer walls stand on the tower base, which runs down past the drawn ground. A test follows all three walls from the ground to the glass on both terrain tiers.
+
 ## Night panes
 
 Each lit group is one glazing row on a 3.7 m floor: 1.55 m of light in a 1.85 m row. The earlier panes were 3.34 m tall. That was one floor, but it filled two rows of the grid, so it read as two. Treating one row as window and one as spandrel is estimated.
@@ -116,7 +118,7 @@ Each lit group is one glazing row on a 3.7 m floor: 1.55 m of light in a 1.85 m 
 
 A pane is 1.5 m wide, so groups of two to four are 2.7 to 5.7 m of light. Groups in the batch finish stay between the modelled mullions, which are three panes apart on High. The five warm tones are unchanged. Which panes are lit is illustrative.
 
-**Unlit panes match the wall.** In the batch finish a pane stays in the wall draw by day, so it now takes the exact colour of the wall behind it, with the same normal and material. Only its light changes. A test compares every pane with its wall at both tiers. In the grid finish the panes are hidden until dark, then switch on together.
+**Unlit panes match the wall.** In the batch finish a pane stays in the wall draw by day, so it now takes the exact colour of the wall behind it, with the same normal and material. Only its light changes. A test compares every pane with its wall at both tiers. In the grid finish the panes are hidden until dark, then switch on together. It must reach all six tall panes over the court entrance, which stand on the atrium glass, and only the eight ends of the marker lamps may stand clear of a wall.
 
 ## Two finishes
 

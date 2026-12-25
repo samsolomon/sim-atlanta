@@ -6,6 +6,7 @@ import {ribbons} from '../../../src/terrain/connector-corridor';
 import * as T from 'three';
 import {channel,financialCenter} from './afc';
 import {baseGround,FLOOR_H,PANE_W,ROW_H} from './afc-facade';
+import {atrium} from './afc-massing';
 import {batchLandmarks,StaticLandmarkMaterial} from '../../../src/materials/landmark-batch';
 import afc from '../../../../pipeline/prototypes/ga400/afc.json';
 
@@ -163,7 +164,7 @@ for(const tier of ['high','low'] as const)it('keeps unlit AFC panes exactly the 
   const wall=shell.material as StaticLandmarkMaterial,body=shell.geometry.attributes,ray=new T.Raycaster();
   ray.far=.5;
   const offices:number[][]=[];
-  let checked=0;
+  let checked=0,court=0,lampEnds=0;
   for(const o of lamps.children as T.Mesh<T.BufferGeometry,StaticLandmarkMaterial>[]){
     expect(o.material.emissiveIntensity).toBe(0);
     for(const k of ['type','side','flatShading','vertexColors','reflectivity','envMap','fog'] as const)expect(o.material[k]).toBe(wall[k]);
@@ -191,7 +192,11 @@ for(const tier of ['high','low'] as const)it('keeps unlit AFC panes exactly the 
       }
       const misses=spots.filter(s=>!s[1]).length;
       expect(misses===0||misses===spots.length,'pane half off its wall '+a.toArray()).toBe(true);
-      if(misses)continue; // Garage slits and tunnel fixtures stand off their wall.
+      const height=d.distanceTo(a);
+      // Only the 0.18 m ends of the marker lamps over the mouths may stand off their wall.
+      if(misses){expect(a.distanceTo(b),'pane off its wall '+a.toArray()).toBeLessThan(.2);lampEnds++;continue;}
+      // The tall panes over the court entrance, on the atrium glass.
+      if(Math.abs(y-307.05)<.01&&Math.abs(height-3.7)<.01)court++;
       for(const [q,colour,,v] of spots)
         expect(ca.clone().lerp(cd,v).distanceTo(colour!),y+' '+q.toArray().join()).toBeLessThan(2e-4);
       checked++;
@@ -199,6 +204,8 @@ for(const tier of ['high','low'] as const)it('keeps unlit AFC panes exactly the 
     }
   }
   expect(checked).toBeGreaterThan(60);
+  expect(court,'court panes compared with their wall').toBe(6);
+  expect(lampEnds).toBe(8);
   // Every office pane is one glazing row high on a 3.7 m floor, and nearly all are wider than tall.
   for(const [w,h] of offices){
     expect(h).toBeLessThan(ROW_H);
@@ -209,6 +216,30 @@ for(const tier of ['high','low'] as const)it('keeps unlit AFC panes exactly the 
   const wide=offices.map(o=>Math.round(o[0]/PANE_W));
   console.log(tier,'panes',offices.length,'widths',[1,2,3,4].map(k=>wide.filter(w=>w===k).length),'height',offices[0][1]);
   expect(wide.filter(w=>w>1).length/wide.length).toBeGreaterThan(.7);
+},60_000);
+
+// The atrium glass has no floor of its own, so its three outer walls must stand on the tower base.
+it('stands the AFC atrium glass on the tower base down to the drawn ground',()=>{
+  const {shell,building}=financialCenter(new T.Scene(),'low','batch'),ray=new T.Raycaster();
+  building.updateMatrixWorld(true);
+  (shell.material as T.Material).side=T.DoubleSide;
+  const {city,grid}=adapt(fixture.patches.afc),studies=(['low','high'] as const).map(t=>buildRoadStudy(city,grid,t));
+  const [w,e,hw,he]=[...atrium.low,...atrium.high].map(p=>new T.Vector2(...p));
+  const middle=w.clone().add(e).add(hw).add(he).multiplyScalar(.25);
+  for(const study of studies)study.surface.carve(baseGround(afc.towers.map(t=>t.ring)));
+  for(const [name,a,b] of [['front',w,e],['west',w,hw],['east',e,he]] as const){
+    const d=b.clone().sub(a).normalize(),inward=new T.Vector2(d.y,-d.x);
+    if(inward.dot(middle.clone().sub(a))<0)inward.negate();
+    for(let t=.03;t<1;t+=.047)for(const study of studies){
+      const p=a.clone().lerp(b,t).addScaledVector(inward,-1.2),ground=study.surface.sampleScene(p.x,p.y)!;
+      // From just over the ground up to the glass, something solid stands in or before this plane.
+      for(let y=ground+.05;y<afc.floor-323.8+.5;y+=.25){
+        ray.set(new T.Vector3(p.x,y,p.y),new T.Vector3(inward.x,0,inward.y));ray.far=1.3;
+        expect(ray.intersectObject(shell).length,name+' '+t.toFixed(2)+' '+(y+323.8).toFixed(1)).toBeGreaterThan(0);
+      }
+    }
+  }
+  for(const study of studies)study.dispose();
 },60_000);
 
 for(const tier of ['high','low'] as const)it('joins the City landmark batch without another draw '+tier,()=>{
