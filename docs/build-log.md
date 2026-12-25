@@ -7570,3 +7570,7 @@ From above, the [north entrance](log/rail-kit-buckhead/north-day.jpg) looks like
 ### 2026-12-24 · The extra track at Lindbergh
 
 The [third track](log/rail-kit-lindbergh/pocket-day.jpg) bends between two running lines south of [Lindbergh Center](log/rail-kit-lindbergh/hall-day.jpg). All four connectors are shorter than the kit’s 112 m turnout exit, so the rails follow the mapped bends and share a single top surface through the crossings. The addition costs 1,048 Low triangles. The bigger surprise was in the timetable. Fourteen weekday Red arrivals pair with departures nine minutes later. The first arrival, at 21:07, has no matching departure. On December 24 every Red call runs through. The track is in the Models lab. Any future animation of the reversing move will be inferred.
+
+### 2026-12-24 · Looking for Lenox
+
+The profile describes an at-grade station, but the [cutaway](log/rail-kit-lenox/cut-day.jpg) follows the mapped tracks into a tunnel beneath the development. Most of the detail went into the [entrance](log/rail-kit-lenox/hall-day.jpg). At street level the short concrete canopy frames a much taller ribbed vault. Each entrance drops from 1,704 triangles to 636 on Low. The second vault repeats the first as an estimate. The completed station’s night lighting remains uncertain.
