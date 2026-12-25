@@ -1564,7 +1564,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         let segmentDependent = false;
         const open = someConnectorLane(x, z, .18, ownRibbons, r => {
           if (!sameLevel(r, x, z, level ??= levelOf(run, x, z) ?? y + sceneZero)) return false;
-          if (ribbon && !fused && decked(r, [x,z])) {
+          // A fitted viaduct has one continuous slab across the ways.
+          // Only separately built sections need the shoulder contact test.
+          if (ribbon && !fused && !run.deckSurface && decked(r, [x,z])) {
             segmentDependent = true;
             if (!touches(ribbon, r, side, a, b)) return false;
           }

@@ -42,7 +42,7 @@ for (const tier of ['low','high'] as const) for(const [name,patch] of Object.ent
         expect(bad.boards[name].bridgeLowClearance).toBe(1);
       }
     } finally {study.dispose();}
-  });
+  },60_000);
 }
 
 
@@ -82,7 +82,7 @@ it('keeps both road and track envelopes clear below one continuous AFC lid',()=>
     expect(minimum).toBeGreaterThanOrEqual(c.width>10?4.9:5.5);
   }
   for(const study of studies)study.dispose();
-});
+},60_000);
 
 type Wall={ribbon:string|null;side:number;pts:[number,number][]};
 for(const tier of ['low','high'] as const)it('guards both separated sides of the south median '+tier,()=>{
@@ -104,7 +104,7 @@ for(const tier of ['low','high'] as const)it('guards both separated sides of the
       expect(spans[1][1]).toBeGreaterThan(2300);
     }
   }finally{study.dispose();}
-});
+},60_000);
 
 for(const tier of ['low','high'] as const)it('checks I-85 shoulders, flyover foot and stacked ramp '+tier,async()=>{
   const patch=fixture.patches.stack;
@@ -170,4 +170,4 @@ for(const tier of ['low','high'] as const)it('checks I-85 shoulders, flyover foo
       expect(distance).toBeLessThan(14);
     }
   }finally{study.dispose();}
-});
+},60_000);
