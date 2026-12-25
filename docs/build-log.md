@@ -7561,3 +7561,7 @@ Safari also embedded a display profile in its screenshots. Comparing the
 stored colours gave a peak difference of 3.11% of the central crop. Converting
 to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
 show the same streets and roofs in both browsers at both clocks and tiers.
+
+### 2026-12-24 · Thirty-six waits at the board camera
+
+The phone took almost fourteen seconds to finish painting the wide Buckhead view. Hiding those 36 pieces made the highway disappear. The [comparison](log/i285-tile-pr5a/board-pair.jpg) shows why we kept them. The loader waited three times per piece just to read terrain, buildings and paint. We packed the same bytes together and reserved overlapping work before launch, retaining the one-child limit beside R16.

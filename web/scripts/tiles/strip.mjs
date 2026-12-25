@@ -19,8 +19,24 @@ async function packet({hash,bytes}){
     return raw;
   }catch(e){if(n)throw e;}
 }
-async function geometry(spec,index){
-  const raw=await packet(spec),g=new T.BufferGeometry();
+// Do not release reservations or start another generation until even the
+// slower siblings of a failed download have finished using their buffers.
+export async function joined(tasks){
+  const results=await Promise.allSettled(tasks);
+  const failed=results.find(r=>r.status==='rejected');
+  if(failed)throw failed.reason;
+  return results.map(r=>r.value);
+}
+
+export function unpack(data,overview,spec){
+  const off=overview.offsets[spec.hash];
+  if(!Number.isSafeInteger(off)||off<0||off+spec.bytes>data.byteLength)
+    throw Error('Invalid overview range');
+  return data.slice(off,off+spec.bytes);
+}
+
+async function geometry(spec,index,read=packet){
+  const raw=await read(spec),g=new T.BufferGeometry();
   for(const [key,[type,offset,n]] of Object.entries(spec.layout)){
     const [name,width]=fields[key];
     const attr=new T.BufferAttribute(new types[type](raw,offset,n),width,['p','n','uv','c'].includes(key));
@@ -43,6 +59,12 @@ function place(g,material,x,z){
   mesh.scale.setScalar(scale);
   mesh.raycast=()=>{};
   return mesh;
+}
+
+export function fits(ledger,requests){
+  const total=ledger.total(requests);
+  return total.bytes<=ledger.cap.bytes-2*1024**2&&total.triangles<=ledger.cap.triangles&&
+    total.draws<=Math.min(220,ledger.cap.draws);
 }
 
 export function nearest(rows,x,z){
@@ -151,20 +173,28 @@ export function study(ledger,release){
       ledger.release('strip-atlas');
     }
   }
-  async function load(row,slot,stamp,far){
+  function plan(row,slot,far){
     const [x,z,end]=row.coverage,width=end-x;
     const q=slot<2?tier:'low',sharp=!far&&slot<2;
     const terrain=far?row.coarse:row.terrain,key=far?'far'+width:width;
     const spec=far?{mesh:row.skyline,decoded:terrain.bytes+(row.skyline?.bytes??0),
       triangles:(index.shared[key].layout.idx[2]+(row.skyline?.layout.idx[2]??0))/3}:row[q];
     const size=sharp?spec.width:far?192:512;
+    const bytes=2*spec.decoded+(sharp?0:rgbBytes(size));
+    const resident=cost(bytes,spec.triangles,2);
+    const request={id:'strip/'+row.key,pinned:true,resident,
+      cost:cost(bytes+4*size*size+row.paint[size].bytes,spec.triangles,2)};
+    return {row,slot,far,x,z,width,key,sharp,terrain,spec,size,request};
+  }
+  async function load(item,stamp,read=packet,pendingIndex){
+    const {row,slot,far,x,z,width,key,sharp,terrain,spec,size,request}=item;
     if(sharp&&!atlas){
       const pool=ledger.reserve({id:'strip-atlas',pinned:true,cost:cost(focusCost(tier,0).pool)});
       if(!pool)return 'strip-atlas';
       try{atlas=canvas(2*size,size);ledger.retain(pool);}
       catch(e){ledger.cancel(pool);throw e;}
     }
-    if(!shared.has(key)){
+    if(!pendingIndex&&!shared.has(key)){
       const ix=index.shared[key];
       const reservation=ledger.reserve({id:'strip-index/'+key,pinned:true,cost:cost(ix.bytes*2)});
       if(!reservation)return 'strip-index/'+key;
@@ -173,10 +203,7 @@ export function study(ledger,release){
         ledger.retain(reservation);
       }catch(e){ledger.cancel(reservation);throw e;}
     }
-    const bytes=2*spec.decoded+(sharp?0:rgbBytes(size));
-    const resident=cost(bytes,spec.triangles,2);
-    const token=ledger.reserve({id:'strip/'+row.key,pinned:true,resident,
-      cost:cost(bytes+4*size*size+row.paint[size].bytes,spec.triangles,2)});
+    const token=ledger.reserve(request);
     if(!token)return 'strip/'+row.key;
     let g,m,map,material,bitmap,group,published=false;
     function dispose(){
@@ -188,10 +215,15 @@ export function study(ledger,release){
       parents.get(row.key).visible=true;live.delete(row.key);
     }
     try{
-      g=await geometry(terrain,shared.get(key).index);
-      if(spec.mesh)m=await geometry(spec.mesh);
-      bitmap=await createImageBitmap(new Blob([await packet(row.paint[size])],{type:'image/png'}));
+      await joined([
+        geometry(terrain,null,read).then(value=>{g=value;}),
+        pendingIndex,
+        spec.mesh&&geometry(spec.mesh,null,read).then(value=>{m=value;}),
+        read(row.paint[size]).then(data=>createImageBitmap(new Blob([data],{type:'image/png'})))
+          .then(value=>{bitmap=value;}),
+      ]);
       if(stamp!==version)return false;
+      g.setIndex(shared.get(key).index);
       map=sharp?atlas.clone():canvas(size,size);
       const start=sharp?slot*size:0;
       const context=map.image.getContext('2d');
@@ -224,6 +256,46 @@ export function study(ledger,release){
       if(!published){ledger.cancel(token);dispose();}
     }
   }
+  // Fast path only for a fully affordable selection. Keep the original
+  // serial retry path under pressure, including both orders of R16 overlap.
+  async function batch(items,stamp){
+    if(items.length<2||ledger.held.has('near/r16')||
+       [...ledger.pending].some(t=>t.id==='near/r16'))return false;
+    const overview=items[0].far&&index.overview;
+    const keys=[...new Set(items.map(i=>i.key))].filter(key=>!shared.has(key));
+    const extra=keys.map(key=>({id:'strip-index/'+key,pinned:true,cost:cost(index.shared[key].bytes*2)}));
+    if(overview)extra.push({id:'strip-overview',pinned:true,cost:cost(overview.bytes)});
+    const required=items.map(i=>i.request);
+    if(items[0].sharp&&!atlas)required.push({cost:cost(focusCost(tier,0).pool)});
+    if(!fits(ledger,[...extra,...required]))return false;
+    const tickets=[];
+    try{
+      for(const spec of extra){
+        const ticket=ledger.reserve(spec);
+        if(!ticket)return false;
+        tickets.push(ticket);
+      }
+      // Reserve children in this turn too. A near request cannot race
+      // the preflight while the shared indices are in flight.
+      const pending=new Map(keys.map((key,i)=>[key,geometry(index.shared[key]).then(g=>{
+        shared.set(key,g);
+        ledger.retain(tickets[i]);
+      })]));
+      const bundle=overview&&packet(overview);
+      const read=overview?async spec=>unpack(await bundle,overview,spec):packet;
+      const results=await joined([...pending.values(),bundle,
+        ...items.map(item=>load(item,stamp,read,pending.get(item.key)))]);
+      for(const r of results)if(typeof r==='string')api.refusals=(api.refusals??0)+1;
+      return true;
+    }finally{
+      for(const ticket of tickets)if(ledger.pending.has(ticket)){
+        if(ticket.id==='strip-overview'){
+          ledger.retain(ticket);
+          ledger.release(ticket.id);
+        }else ledger.cancel(ticket);
+      }
+    }
+  }
   async function update(){
     if(loading)return;
     const stamp=version;
@@ -235,7 +307,15 @@ export function study(ledger,release){
         z>index.mask[3]+200||(x<2100&&z>index.mask[3]-300)?[]:nearest(index.rows,x,z);
       api.wanted=wanted.map(r=>r.key);
       clear();
-      for(const [slot,r] of wanted.entries()){
+      const items=wanted.map((r,slot)=>plan(r,slot,far));
+      for(let slot=0;slot<items.length;slot++){
+        if(stamp!==version)return;
+        if(slot===0&&await batch(items,stamp))break;
+        if(!far&&items.length>2&&await batch(items.slice(slot,slot+2),stamp)){
+          slot++;
+          continue;
+        }
+        const r=wanted[slot];
         // Do not clear and reload the first child while waiting for R16.
         // After the normal retry window, leave the other parents coloured.
         while(stamp===version&&waitsForOverlap(ledger,'strip/'+r.key)){
@@ -246,7 +326,7 @@ export function study(ledger,release){
           await new Promise(resolve=>setTimeout(resolve,32));
         }
         if(stamp!==version)return;
-        let result=await load(r,slot,stamp,far);
+        let result=await load(items[slot],stamp);
         if(stamp!==version)return;
         if(typeof result==='string'){
           api.refusals=(api.refusals??0)+1;
@@ -255,7 +335,7 @@ export function study(ledger,release){
             await new Promise(resolve=>setTimeout(resolve,32));
           if(stamp!==version)return;
           if(ledger.retryable(result)&&performance.now()-api.stopped<3000)
-            result=await load(r,slot,stamp,far);
+            result=await load(items[slot],stamp);
         }
         if(result!==true){
           if(stamp!==version)return;

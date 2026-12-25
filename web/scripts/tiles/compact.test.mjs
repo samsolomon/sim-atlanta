@@ -134,3 +134,39 @@ it('only prioritises S1 until the first strip material arrives', async () => {
     expect(window.strip.takeOpening('east-s1')).toBe(false);
   } finally { vi.unstubAllGlobals(); }
 });
+
+it('waits for slower sibling cleanup on failure and returns successful results in slot order', async()=>{
+  const {joined}=await import('./strip.mjs');
+  let finish,done=false;
+  const slow=new Promise(resolve=>{finish=resolve;});
+  const error=Error('corrupt mesh');
+  const check=joined([Promise.reject(error),slow]).finally(()=>{done=true;});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(done).toBe(false);
+  finish('paint');
+  await expect(check).rejects.toBe(error);
+  expect(await joined([slow,Promise.resolve('mesh')])).toEqual(['paint','mesh']);
+});
+
+it('copies exactly the listed packet range and rejects unknown or truncated ranges',async()=>{
+  const {unpack}=await import('./strip.mjs');
+  const data=new Uint8Array([0,7,9,3]).buffer, overview={offsets:{paint:1}};
+  const restored=unpack(data,overview,{hash:'paint',bytes:2});
+  expect(new Uint8Array(restored)).toEqual(new Uint8Array([7,9]));
+  expect(restored).not.toBe(data);
+  expect(()=>unpack(data,overview,{hash:'other',bytes:2})).toThrow();
+  expect(()=>unpack(data,overview,{hash:'paint',bytes:4})).toThrow();
+});
+
+it('prices concurrent work against pending reservations and the 2 MiB reserve',async()=>{
+  const {fits}=await import('./strip.mjs');
+  const {Admission,MiB}=await import('./admission.mjs');
+  const a=new Admission('low');
+  const request=(bytes,draws=2)=>({cost:{bytes,draws,triangles:1}});
+  const token=a.reserve({id:'other',...request(90*MiB)});
+  expect(fits(a,[request(4*MiB),request(4*MiB)])).toBe(true);
+  expect(fits(a,[request(4*MiB),request(4*MiB+1)])).toBe(false);
+  expect(fits(a,[request(0,219)])).toBe(false);
+  a.cancel(token);
+  expect(fits(a,[request(8*MiB+1)])).toBe(true);
+});

@@ -82,7 +82,18 @@ for(const key of world.keys){
   }
   rows.push(row);
 }
-const index={schema:1,reservations:put(read('reserves.json')),prior:world.prior,mask:world.mask,rows,shared};
+// Board views need the painted surface and skyline of every cell. Ship
+// their existing bytes together so a move has one verified response.
+const parts=[],offsets={};
+let length=0;
+for(const row of rows)for(const spec of [row.coarse,row.skyline,row.paint[192]]){
+  if(!spec||Object.hasOwn(offsets,spec.hash))continue;
+  offsets[spec.hash]=length;
+  parts.push(readFileSync(join(dir,spec.hash)));
+  length+=spec.bytes;
+}
+const overview={...put(Buffer.concat(parts)),offsets};
+const index={schema:1,overview,reservations:put(read('reserves.json')),prior:world.prior,mask:world.mask,rows,shared};
 const release=put(Buffer.from(JSON.stringify(index)));
 writeFileSync(join(dest,'strip.json'),JSON.stringify(release));
 console.log('fallback',rows.reduce((n,r)=>n+2*r.fallback.bytes,0),rows.reduce((n,r)=>n+r.fallback.layout.idx[2]/3,0),release);

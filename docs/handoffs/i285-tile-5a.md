@@ -29,3 +29,5 @@ S1 far request during nearby builds to unblock the parent material.
 Keep +500 ms cold readiness on all rows. Also check every requested
 child and the 1 s median and 1.5 s maximum for scripted moves. A16 is
 pending. No merge or work on transport is authorised.
+
+The A16 opening controls passed on the day rows, but the scripted moves exceeded the existing limits. See the [phase measurements and rejected parent-only comparison](../log/i285-tile-pr5a/README.md#scripted-move-after-s1). Use the new comparison kit for both 5A alone and with the savings branch. Keep prior kits frozen and require a fresh phone result before any merge decision.

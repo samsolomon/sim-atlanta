@@ -453,3 +453,19 @@ Every requested child was present. At 4× the candidate counted 17 stalls
 against 14, up 21.4%, which would miss the 20% phone gate. The median
 worst gap increased by 25 ms. The 1× comparison passed every limit.
 This is Chrome emulation. The physical comparison is still required.
+
+## Scripted move after S1
+
+[Low portrait board comparison](board-pair.jpg). Same 384 × 692 CSS viewport, DPR 2.8125, 34 km orbit and 0.79 zoom. The left crop shows the 36 painted coarse children. The right crop retains only the opening parents. The parents lose the highway and much of the street pattern. Full-frame RGB differences over 24 reached 8.7%. Keep all the painted children.
+
+The old script waited for each child, then for terrain, mesh and paint in sequence. There is no idle cap in this loop. In one cold 4× CPU emulation, mean fetch-to-body time per child was 72/75/77 ms for Lenox, corner and board, including 16/16/5 ms of resource time. The remainder includes main-thread scheduling and copying. Verification was 1.5/1.3/0.3 ms, bitmap completion 19/15/18 ms, and canvas and scene staging below 0.5 ms. No admission refusals. First-draw callbacks follow publication, so they are outside the move interval. Do not infer GPU execution time from these CPU callbacks.
+
+| Original move (ms) | During opening | After drain |
+|---|---:|---:|
+| Lenox | 430 | 282 |
+| Corner | 450 | 174 |
+| Board | 3,666 | 809 |
+
+These are Studio samples. The A16 figures for the opening move were 1,534/1,157, 1,344/1,228 and 14,395/13,645 ms respectively. The original phone run did not record packet timings. A separate diagnostic replays serial loading with marks. For the drained sample, return to S1 and wait for ten areas and nine consecutive polls with no outstanding tickets before repeating the target. The board request starts at x 1250 and clamps to 1800 on the initial move. From the active strip it reaches 1250. Both select the same 36 children.
+
+Repack the isolated study with `strip-bake.mjs` and rebuild its bundle together. The overview groups the existing coarse and skyline buffers and PNGs under one verified hash. Retain the individual assets for pressure fallback. Count the temporary download and all overlapping work before starting. Close views try the whole selection, then pairs, then serial loading. R16 still permits at most one child. Production data and the default build do not use these packets.
