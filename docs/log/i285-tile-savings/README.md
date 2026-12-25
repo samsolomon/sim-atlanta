@@ -17,7 +17,7 @@ The caps are 100 and 210 MiB. Low pays twice for 2,820 rail triangles at 54 B ea
 
 ## What was freed
 
-* The 11 pinned western covers own 3,403,566 bytes of typed arrays. Once their permanent boards have mounted and fades finish, High can discard all of them. Low still uses the white generic masses in the distance. Retaining their original indexed triangle stream takes 2,851,920 bytes. The retired geometry releases its GPU buffers. The shared ticket credits exactly twice the array difference, 1,103,292 Low or 6,807,132 High. No credit for draws or triangles, no change to managed rows.
+* The 11 pinned western covers own 3,403,566 bytes of typed arrays. Once their permanent boards have mounted and fades finish, High can discard all of them. Low still uses the white generic masses in the distance. Retaining their original indexed triangle stream takes 2,851,920 bytes. The retired geometry releases its GPU buffers. The shared ticket credits exactly twice the array difference, 1,103,292 Low or 6,807,132 High. High keeps the original triangle allowance. Neither tier takes a draw credit or changes managed rows.
 * Upper relief and skyline indices fit below the 16-bit restart sentinel, saving another 186,864 resident bytes on both tiers. The two pinned levels have identical relief, colours and terrain indices. Sharing them saves 99,090 bytes. Welding repeated skyline vertices within the last eight vertices saves 25,236 more. The decoded triangle stream preserves every position, normal and colour. Decode reservations stay conservative. The 307,200-byte leaf index is already shared. Low never holds it in the R16 samples. High pays for one CPU and one GPU copy when needed. The focus atlas, housing detail and all 36 parent meshes stay intact.
 * Low keeps all the savings. High initially saves 7,118,322 bytes. At stop 18 it can keep east S1, which takes back 4,457,760 bytes and two selection draws. Counting that ticket explains the smaller saving at both tight frames, ordinals 59 and 63.
 
@@ -28,9 +28,19 @@ The caps are 100 and 210 MiB. Low pays twice for 2,820 rail triangles at 54 B ea
 | Selection draws | 218 → 218 | 218 → 220 |
 | Whole-scene draws | 325 → 325 | 401 → 401 |
 | Programs on this route | 81 → 81 | 96 → 96 |
-| Longest measured refinement (ms) | 300.7 → 308.3 | 254.6 → 261.2 |
+| Longest measured refinement (ms) | 300.7 → 291.2 | 254.6 → 272.1 |
 
-Scene triangles and draws matched at every settled stop. All stops finished with complete cover and no failures or pending work. Both tiers retried R16, and Low also deferred the atlas twice. High has no spare selection draws on the ordinary route. Future work must reuse batches and remeasure admission. The stress calculation including fallback and all AFC approaches reaches 1,476,746 triangles Low and 2,323,684 High at R16. **Low needs 1,746 triangles offset** to preserve 25,000 triangles free. Prove replacement of existing approaches or defer at least that much optional detail. Neither the extra two AFC draws nor new packets can be assumed to fit.
+Scene triangles and draws matched at every settled stop. All stops finished with complete cover and no failures or pending work. Both tiers retried R16, and Low also deferred the atlas twice. High has no spare selection draws on the ordinary route. Future work must reuse batches and remeasure admission. The two additional AFC draws cannot be assumed to fit.
+
+## Low triangle reserve
+
+The initial calculation charged 1,476,746 triangles including AFC, 1,746 over the working target. The [eleven retired covers](retired.csv) actually lose 29,511 triangles. Low subtracts the difference between the original index count and the retained index count divided by three only after replacement. The original shared allowance included all 129,971 triangles. The 100,460 generic triangles remain charged. Nothing else was deducted. Whole-scene submissions stay unchanged because these were already hidden.
+
+There is no approach credit at R16. The handover rail budget buys 600 m from z −6500, reaching at most z −7100. The closest AFC rail mouth is at z −10187.971 on way 197122553. Even allowing 145 m in either direction plus 2 m for width leaves over 2.9 km between them. The two rail channels (197122553 and 197122546) each have 30 north and 25 south segments. The original AFC ledger charges one bed and two rails as full boxes per segment, giving 2 × 55 × 3 × 12 = 3,960. A later study draws only the exposed faces. This replay keeps the full box allowance. This is an inferred geometry allowance. No replacement of ordinary rail is assumed either.
+
+The Low R16 stress sum is 1,363,955 + 70,120 (four full trains and one ghost) + 2,820 (continuation) + 4,000 (fallback) + 6,340 (AFC) = **1,447,235**. That leaves **52,765** triangles, including the protected 25,000. High reaches 2,323,684. No fallback deferral is required by these sums.
+
+## Reproduction
 
 Use the same archived strip release, tile inputs and comparison config for each arm. Serve each preview in turn on loopback port 5525. From the repo root run the current diagnostic against each build with a separate output directory, then compare the three directories.
 

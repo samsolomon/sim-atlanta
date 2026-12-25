@@ -29,7 +29,7 @@ it('keeps every generic triangle attribute on Low, releases the old arrays and p
   const {groundEnd,genericEnd}=entry.built;
   const stream=(start,end)=>Array.from(g.index.array.slice(start,end),i=>
     Object.values(g.attributes).map(a=>[a.normalized,...a.array.slice(i*a.itemSize,(i+1)*a.itemSize)]));
-  const old=stream(groundEnd,genericEnd);
+  const old=stream(groundEnd,genericEnd),originalCount=g.index.count;
   const buffers=()=>[g.index,...Object.values(g.attributes)].map(a=>a.array.buffer);
   const size=()=>buffers().reduce((n,a)=>n+a.byteLength,0);
   const before=size(),previous=buffers(),disposed=vi.fn();
@@ -41,7 +41,7 @@ it('keeps every generic triangle attribute on Low, releases the old arrays and p
   expect(size()).toBeLessThan(before);
   expect(g.drawRange).toEqual({start:0,count:genericEnd-groundEnd});
   expect(stream(0,g.index.count)).toEqual(old);
-  expect(ledger.total()).toEqual({bytes:50000-2*(before-size()),draws:1,triangles:100});
+  expect(ledger.total()).toEqual({bytes:50000-2*(before-size()),draws:1,triangles:100-(originalCount-g.index.count)/3});
 });
 
 it('waits for a mounted, pinned, hidden High cover and never credits a batch or a fade',()=>{

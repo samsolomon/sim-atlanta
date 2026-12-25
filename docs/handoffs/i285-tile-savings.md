@@ -4,4 +4,4 @@ Owner is the tile worker on `i285-tile-savings`, stacked on #1233 at `2ba554cdb`
 
 [Replay and costs](../log/i285-tile-savings/README.md) · [per-frame ledger](../log/i285-tile-savings/frames.csv)
 
-The fixture uses the existing 5A study release. Rebuild the comparison bundle for measurement. No data bake or deploy is needed. A16 decides stalls if a new kit is requested. Before integrating any roads, batch draws and prove the Low triangle offset in the combined replay. Keep the feature off.
+The fixture uses the existing 5A study release. Rebuild the comparison bundle for measurement. No data bake or deploy is needed. A16 decides stalls if a new kit is requested. Before integrating any roads, batch draws and recheck the measured 29,511 Low triangle credit in the combined replay. Keep the feature off.

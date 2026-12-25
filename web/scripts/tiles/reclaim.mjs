@@ -20,7 +20,7 @@ export function retireCover(entry, low) {
   const indices=g.index.array.subarray(start,end);
   let first=Infinity,last=-1;
   for(const i of indices){ first=Math.min(first,i); last=Math.max(last,i); }
-  const before=bytes(g);
+  const before=bytes(g),removedTriangles=(g.index.count-indices.length)/3;
   // Remove GPU buffers before allocating a CPU replacement no larger than
   // the freed upload allowance. Never use subarrays for retained storage.
   g.dispose();
@@ -35,7 +35,7 @@ export function retireCover(entry, low) {
   built.massEnd=built.genericEnd=next.length;
   entry.range=[0,entry.state==='far'?next.length:0];
   g.setDrawRange(...entry.range);
-  return {before,after:bytes(g)};
+  return {before,after:bytes(g),removedTriangles};
 }
 
 export function retirement(ledger) {
@@ -51,8 +51,10 @@ export function retirement(ledger) {
       const result=retireCover(entry,low);
       if(!result) continue;
       // Match coverage.node.ts separateBytes: one CPU and one GPU copy.
-      // Retain the original conservative triangle and draw allowances.
+      // Low needs triangle headroom too. Credit only deleted indices.
+      // Keep the original High triangle and both draw allowances.
       shared.cost.bytes-=2*(result.before-result.after);
+      if(low)shared.cost.triangles-=result.removedTriangles;
       retired.set(id,result);
     }
   }

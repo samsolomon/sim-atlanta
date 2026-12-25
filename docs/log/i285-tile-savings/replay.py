@@ -11,10 +11,10 @@ def frames(data):
         # The extra keys also include any still-pending earlier reservations.
         pending = rest[2] if len(rest) > 2 else []
         if 'near/r16' in [key, *held, *pending]:
-            result[('reserve', i, rest[1], key)] = cost['bytes']
+            result[('reserve', i, rest[1], key)] = cost
     for row in data['list']:
         if 'near/r16' in row['held']:
-            result[('settled', row['name'], row['name'], 'near/r16')] = row['cost']['bytes']
+            result[('settled', row['name'], row['name'], 'near/r16')] = row['cost']
     return result
 
 
@@ -38,11 +38,18 @@ def compare(tier, roots):
     available = (98 if low else 208) * 2**20
     rail = (2820 * 54 * 2 if low else 19000 * 120) + 24576
     road = (4000 if low else 8000) * 120
-    for event, total in new.items():
-        saved = base[event] - total
+    for event, cost in new.items():
+        total = cost['bytes']
+        saved = base[event]['bytes'] - total
+        triangles = cost['triangles']
+        stressed = triangles + 70120 + 6340 + (2820 + 4000 if low else 19000 + 8000)
+        if low:
+            assert base[event]['triangles'] - triangles == 29511
+            assert stressed <= 1475000
         margin = available - rail - road - afc - total
         assert saved >= target and margin >= 0
-        yield [tier, *event, old[event], base[event], total, saved, saved-target, margin]
+        yield [tier, *event, old[event]['bytes'], base[event]['bytes'], total,
+               saved, saved-target, margin, base[event]['triangles'], triangles, stressed]
 
 
 if __name__ == '__main__':
@@ -50,6 +57,7 @@ if __name__ == '__main__':
         raise SystemExit('replay.py ROAD_BASE PHONE_BASE SAVINGS')
     writer = csv.writer(sys.stdout, lineterminator='\n')
     writer.writerow(['tier','event','ordinal','stop','ticket','road_base_B','a16d_B','head_B',
-                     'saved_vs_a16d_B','above_target_B','after_rail_road_afc_and_reserve_B'])
+                     'saved_vs_a16d_B','above_target_B','after_rail_road_afc_and_reserve_B',
+                     'a16d_triangles','head_triangles','combined_stress_triangles'])
     for quality in ('low', 'high'):
         writer.writerows(compare(quality, sys.argv[1:]))
