@@ -37,7 +37,7 @@ export function lenox(low: boolean, cut: boolean, site = studySite) {
   part('portals', () => {
     const l = cut ? west : left+.5, r = right-.5;
     for (const z of [-241.5,269.5]) {
-      box((l+r)/2,z,r-l,1,street-1.4,.65,metal);
+      box((l+r)/2,z,r-l,1,street-1.25,.5,metal);
       box((l+r)/2,z,r-l,1.15,street-1.4,.15,cream);
     }
   });
