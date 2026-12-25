@@ -108,10 +108,15 @@ def s_at_x(pts, cum, x0):
 
 # ---- lidar (EPT) -----------------------------------------------------------------------------
 
-def ept_points(bbox_lonlat):
+def ept_points(bbox_lonlat, *, block="B2", allow_empty=False):
+    """Read one USGS block. Preserve the original B2 cache and traversal order."""
+    if block not in ("B2", "B3"):
+        raise ValueError("Expected B2 or B3")
+    source = EPT.replace("_B2_", f"_{block}_")
+    cache = RAW / ("ept" if block == "B2" else "ept-B3")
     import laspy
     from pyproj import Transformer
-    meta = json.loads(fetch(f"{EPT}/ept.json", RAW / "ept/ept.json"))
+    meta = json.loads(fetch(f"{source}/ept.json", cache / "ept.json"))
     to3857 = Transformer.from_crs(4326, 3857, always_xy=True)
     x0, y0 = to3857.transform(bbox_lonlat[0], bbox_lonlat[1])
     x1, y1 = to3857.transform(bbox_lonlat[2], bbox_lonlat[3])
@@ -119,7 +124,7 @@ def ept_points(bbox_lonlat):
     out = []
 
     def hierarchy(key):
-        return json.loads(fetch(f"{EPT}/ept-hierarchy/{key}.json", RAW / f"ept/h-{key}.json"))
+        return json.loads(fetch(f"{source}/ept-hierarchy/{key}.json", cache / f"h-{key}.json"))
 
     def visit(h, key):
         d, X, Y, Z = map(int, key.split("-"))
@@ -130,7 +135,7 @@ def ept_points(bbox_lonlat):
         if h[key] == -1:
             h = hierarchy(key)
         if h.get(key, 0) > 0:
-            las = laspy.read(io.BytesIO(fetch(f"{EPT}/ept-data/{key}.laz", RAW / f"ept/d-{key}.laz")))
+            las = laspy.read(io.BytesIO(fetch(f"{source}/ept-data/{key}.laz", cache / f"d-{key}.laz")))
             m = (las.x >= x0) & (las.x <= x1) & (las.y >= y0) & (las.y <= y1)
             if m.any():
                 out.append(np.stack([las.x[m], las.y[m], las.z[m], las.classification[m], las.gps_time[m]], 1))
@@ -140,7 +145,7 @@ def ept_points(bbox_lonlat):
                     visit(h, f"{d + 1}-{2 * X + dx}-{2 * Y + dy}-{2 * Z + dz}")
 
     visit(hierarchy("0-0-0-0"), "0-0-0-0")
-    pts = np.concatenate(out)
+    pts = np.empty((0, 5)) if allow_empty and not out else np.concatenate(out)
     lon, lat = Transformer.from_crs(3857, 4326, always_xy=True).transform(pts[:, 0], pts[:, 1])
     x, z = project(np.asarray(lon), np.asarray(lat))
     return x, z, pts[:, 2], pts[:, 3].astype(int), pts[:, 4]

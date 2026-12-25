@@ -9,7 +9,7 @@ afterEach(() => {
   setGardenLightsDate({ month: 7, day: 1 });
 });
 
-it('keeps the curtains through January 10 in Atlanta and frees them outside the season', () => {
+it('keeps the curtains through December 31 in Atlanta and frees them outside the season', () => {
   const group = new THREE.Group(), camera = new THREE.PerspectiveCamera();
   const material = new THREE.MeshLambertMaterial();
   const trees = [[1743.5, -4147.5], [1744.5, -4177.5], [1750.5, -4210.5], [1727.5, -4185.5]]
@@ -35,9 +35,9 @@ it('keeps the curtains through January 10 in Atlanta and frees them outside the 
   const mesh = group.children[0] as THREE.Mesh;
   expect(mesh.geometry.getAttribute('color').array).toEqual(colors.array);
   const dispose = vi.spyOn(mesh.geometry, 'dispose');
-  at('2027-01-10T23:59:59-05:00');
+  at('2026-12-31T23:59:59-05:00');
   expect(group.children).toEqual([mesh]);
-  at('2027-01-11T00:00:05-05:00');
+  at('2027-01-01T00:00:05-05:00');
   expect(group.children).toHaveLength(0);
   expect(dispose).toHaveBeenCalledOnce();
   expect(disposeMaterial).not.toHaveBeenCalled();

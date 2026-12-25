@@ -1,0 +1,92 @@
+[
+  {
+    "view": "north",
+    "lighting": "day",
+    "eye": [
+      -57,
+      34,
+      -165
+    ],
+    "target": [
+      0,
+      4,
+      -92
+    ],
+    "fov": 41
+  },
+  {
+    "view": "north",
+    "lighting": "night",
+    "eye": [
+      -57,
+      34,
+      -165
+    ],
+    "target": [
+      0,
+      4,
+      -92
+    ],
+    "fov": 41
+  },
+  {
+    "view": "south",
+    "lighting": "day",
+    "eye": [
+      86,
+      52,
+      266
+    ],
+    "target": [
+      0,
+      4,
+      153
+    ],
+    "fov": 39
+  },
+  {
+    "view": "south",
+    "lighting": "night",
+    "eye": [
+      86,
+      52,
+      266
+    ],
+    "target": [
+      0,
+      4,
+      153
+    ],
+    "fov": 39
+  },
+  {
+    "view": "platform",
+    "lighting": "day",
+    "eye": [
+      16,
+      14,
+      -44
+    ],
+    "target": [
+      0,
+      3,
+      -94
+    ],
+    "fov": 39
+  },
+  {
+    "view": "platform",
+    "lighting": "night",
+    "eye": [
+      16,
+      14,
+      -44
+    ],
+    "target": [
+      0,
+      3,
+      -94
+    ],
+    "fov": 39
+  }
+]

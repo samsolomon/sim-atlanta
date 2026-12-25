@@ -8,7 +8,7 @@ const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env
 const staged = existsSync('public/data/scene/square-board/brookwood-station/context.json') && existsSync('public/data/ga/timetable.json');
 type Launch = (prefix: string, flags: string[]) => Promise<{ wsUrl: string; close(): Promise<void> }>;
 
-it.skipIf(!chrome || !staged)('takes down the downtown Christmas tree when a row mounts just after Jan 7 midnight', async () => {
+it.skipIf(!chrome || !staged)('takes down the downtown Christmas tree when a row mounts just after Jan 1 midnight', async () => {
   process.env.CHROME = chrome;
   const helper = new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href;
   const { launchChrome } = await import(/* @vite-ignore */ helper) as { launchChrome: Launch };
@@ -41,7 +41,7 @@ it.skipIf(!chrome || !staged)('takes down the downtown Christmas tree when a row
       throw Error('Timed out waiting for ' + expression);
     };
     await send('Page.navigate', { url: server.resolvedUrls!.local[0] +
-      '?view=city&q=low&dev&clean&speed=0&t=2027-01-07T00:00:05-05:00&cam=283,-152,0,58,150' });
+      '?view=city&q=low&dev&clean&speed=0&t=2027-01-01T00:00:05-05:00&cam=283,-152,0,58,150' });
     await until('!!window.__diorama');
     const beforeMount = await read(`(async () => {
       const { atmosphere } = await import('/src/core/atmosphere.ts');
@@ -76,7 +76,7 @@ it.skipIf(!chrome || !staged)('takes down the downtown Christmas tree when a row
     expect(beforeMount).toEqual({ lightsOn: true, treePresent: true });
     await until('!!window.christmasAtMount');
     expect(await read('window.christmasAtMount')).toEqual({
-      clock: '2027-01-07T05:00:05.000Z', lightsOn: false, treePresent: false,
+      clock: '2027-01-01T05:00:05.000Z', lightsOn: false, treePresent: false,
     });
   } finally {
     socket?.close();

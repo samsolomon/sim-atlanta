@@ -7570,7 +7570,7 @@ stored colours gave a peak difference of 3.11% of the central crop. Converting
 to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
 show the same streets and roofs in both browsers at both clocks and tiers.
 
-## 2026-12-26 · A camera that stopped too soon
+## 2026-12-25 · A camera that stopped too soon
 
 Crossing the north edge quickly hid a failure. When we stopped 300 metres
 past it and looked back, a whole neighbourhood stayed green. The detailed
@@ -7613,7 +7613,83 @@ the final still cannot hide the cost of getting there.
 
 The tile study could stop a camera 800 m east of its destination. The target had been clamped to the last mounted row, so the loader treated that very row as home. Holding it left too little room to build the requested ground. Remembering the destination until the requested row mounts lets the eastern houses hand over to their painted backing. In the two-tier browser check, 1,537 sampled frames across the east starts kept at least one form of the eastern row. A fresh camera link already worked in the earlier Low check. The revealing test was to load the eastern view first and then jump.
 
-## 2026-12-26 · When the east side went white
+## 2026-12-24 · Christmas sails on 1180 Peachtree
+
+The two glass sails on top of 1180 Peachtree now glow for Christmas, one red
+and one green. They follow the holiday lights: 27 November to 6 January, at
+night only, and the glass is plain by day. The colours are invented, like the
+rest of the decorations.
+
+The first red came out pink. The sail's own light was red, but the glass was
+still picking up the blue of the night sky, so the glass is tinted as well. The
+white steel behind it drops to 30% so it stops washing out the colour. Each
+sail was already its own mesh, so there is no extra draw and no new shader.
+
+![1180 Peachtree's red and green sails at 9 pm on Christmas Eve](log/1180-christmas/night.jpg)
+
+## 2026-12-24 · The first frame of Christmas
+
+Of the 720 frames in [Christmas Eve in Atlanta](videos/README.md), the one we had to fix after the film was finished was the very first. The opening fade gave us a black thumbnail when we shared it. Now the tree in Ansley Park is lit from frame one. The two-second fade at the end stays.
+
+The longest shot lasts eight seconds. In the snow beneath the passenger train, a freight headlight moves the other way. [The crossing](log/christmas-eve/crossing.jpg) is staged for the film.
+
+### 2026-12-24 · A fork with two rulers
+
+In the [rail kit study](log/rail-kit-k1/paths.jpg), the first 200 timetable metres cover 205 metres of track. The branch determines which timetable marks we see on that same trunk. A reverse short turn caught an assumption in the test itself. Its second span is 95 metres long, while a train arriving from either branch has 110 metres there. The study now measures car positions along the track and keeps only the outer cut planes when rows connect. City still uses its existing routes.
+
+The [day](log/rail-kit-k1/armour.jpg) and [night](log/rail-kit-k1/night.jpg) trains pass Armour at the same second of the minute, at 14:07:48 and 22:17:48. Pausing the timetable still let the film grain move. We pinned the animation timestamp too, refreshed shadows and repeated noisy views in a fixed build order. The [controls](log/rail-kit-k1/controls.json) compare all 576,000 pixels per frame. Even the winter close-up's extra shader program was already there before the kit.
+
+### 2026-12-24 · A road through the railway embankment
+
+The train crossed the first [median study](log/rail-kit-k2/approach-day.jpg) perfectly. A pickup driving underneath it would have hit a wall of ballast. The bridge detector looked for a span within 60 cm of a rail, and the new span ran down the middle, 2.4 m from either track. Giving the two tracks the same abutments opened the [road under the deck](log/rail-kit-k2/below-day.jpg). The test now looks through the mesh at car height and again a centimetre below the required clearance.
+
+The 12 m ramp also sits 80 cm above the surrounding ground. Measuring from the pavement raises the rails by exactly those 80 cm. Across the [600 m study](log/rail-kit-k2/plan-day.jpg), keeping just the outside face of each parapet saves 648 triangles on Low. Both tiers share one draw for parapets and supports. [At night](log/rail-kit-k2/approach-night.jpg), a single lamp and the train windows mark the crossing. The site and lighting are illustrative. Nothing has moved on the map.
+
+## 2026-12-24 · Christmas ends with the year
+
+Christmas in the city had two end dates. House lights, yard trees, the Woodruff Park tree and 1180 Peachtree's sails ran to January 6, and the Botanical Garden's light curtains to January 10. Now everything shares one window: up on November 27, dark at midnight as January 1 begins. New Year's Eve is the last lit night, and 1180 goes back to its white sails without anyone touching it.
+
+### 2026-12-24 · From 33 triangles per metre to three
+
+On the [600 m crossing](log/rail-kit-k2b/150-day.jpg), the Low track had 19,808 triangles. The sleepers were still separate faces even where a whole metre spans only a few pixels. Blending them into the ballast colour let the rails and deck run in longer strips. The new mesh stops each strip at a grade change, a girder break or a tight bend. Even with the ends of the girders closed, the crossing now takes 1,744 triangles.
+
+[At 900 m](log/rail-kit-k2b/900-night.jpg) the same buffers draw 808 triangles including the parapets and a lit lamp. Drawing less saves no storage by itself. When the old north edge loads, just 179,368 bytes remain above the two-megabyte reserve. The [strip estimate](../web/scripts/rail-kit/low-budget.md) only works if the new and old areas hand over their detailed track in stages.
+
+### 2026-12-24 · Two switches at Canterbury
+
+The Red and Gold lines share track beyond Lindbergh. The [fork in plan](log/rail-kit-k3/plan-day.jpg) shows two switch points staggered by about 22.5 m. Where a wheel can take either route, drawing two complete tracks would put one sleeper on top of another. Cutting the strips wherever their edges change order gives the [crossing](log/rail-kit-k3/frog-day.jpg) a single running surface. In the Models lab, both switches together cost 972 triangles on High. Low keeps all 120 triangles of steel and uses another 16 for ballast. The two mapped 400 Line branches have bridge tags. The height of the North Line here is still open.
+
+### 2026-12-24 · A station in section
+
+A platform can look right from above while a train door opens over a gap. The new [boarding view](log/rail-kit-k5/doors-day.jpg) starts with the CQ400 floor, 1.12 m above the rail, and the 13 cm side gap used at Georgia State. The tests check all 24 doors on an eight-car train in both directions. At the [covered station](log/rail-kit-k5/covered-day.jpg), a flight of 27 steps climbs from the island through an opening in the deck to the small entrance above. The whole Low section, tracks included, takes 1,182 triangles in one draw. The [open cut](log/rail-kit-k5/cut-day.jpg) costs nearly as much because it has two canopies.
+
+### 2026-12-24 · Two lidar blocks under Peachtree
+
+The cloud that measured I-20 returned zero points in a 50 m box on Peachtree. The adjoining block returned 2,802 bridge points with a median of 303.05 m. Following the pavement between portals puts GA 400 roughly ten metres below. We tracked 160 crossing pairs and kept a reason for each inferred height.
+
+A second surprise came from the underside of a bridge. Removing it could change the silhouette even from above. Keeping nearby faces through a replay of the R16 handover brought twelve paired views to zero changed pixels. The [road study](log/ga400-register/README.md) still holds both index choices in memory.
+
+### 2026-12-24 · Two walks into Buckhead
+
+From above, the [north entrance](log/rail-kit-buckhead/north-day.jpg) looks like one bridge across GA 400. In the model each arm meets its own landing. Dropping one landing by 70 cm exposed a 6 cm lip where the flat hall deck overlapped the sloping walk. The deck now ends at the hall wall, and the window posts stay vertical on both approaches. The [platform view](log/rail-kit-buckhead/platform-night.jpg) shows the paired lamps after dark. Low uses 1,266 triangles by day and 1,780 with the night fittings. The station stays in the Models lab while the highway section takes shape.
+
+### 2026-12-24 · The extra track at Lindbergh
+
+The [third track](log/rail-kit-lindbergh/pocket-day.jpg) bends between two running lines south of [Lindbergh Center](log/rail-kit-lindbergh/hall-day.jpg). All four connectors are shorter than the kit’s 112 m turnout exit, so the rails follow the mapped bends and share a single top surface through the crossings. The addition costs 1,048 Low triangles. The bigger surprise was in the timetable. Fourteen weekday Red arrivals pair with departures nine minutes later. The first arrival, at 21:07, has no matching departure. On December 24 every Red call runs through. The track is in the Models lab. Any future animation of the reversing move will be inferred.
+
+### 2026-12-24 · Looking for Lenox
+
+The profile describes an at-grade station, but the [cutaway](log/rail-kit-lenox/cut-day.jpg) follows the mapped tracks into a tunnel beneath the development. Most of the detail went into the [entrance](log/rail-kit-lenox/hall-day.jpg). At street level the short concrete canopy frames a much taller ribbed vault. Each entrance drops from 1,704 triangles to 636 on Low. The second vault repeats the first as an estimate. The completed station’s night lighting remains uncertain.
+
+### 2026-12-24 · Four rails become eight
+
+At [Canterbury Junction](log/rail-kit-canterbury/bend-day.jpg) the switches are staggered by about 22.5 metres. Follow both pairs through the bend and the two outer tracks run on [separate spans](log/rail-kit-canterbury/span-day.jpg). The records leave the center tracks’ height unresolved. A removable block supports those rails in the Models lab until we can place them. The switches and their approaches cost 1,186 triangles on Low, including 540 for the piers.
+
+### 2026-12-24 · A lane across a gap
+
+At the [I-20 lane gain](log/road-kit-rules/README.md), a probe could see the next lane three metres before the slabs met. That was enough to stop the parapet. Checking both ends of each section brought those three metres back. Sweet Auburn showed us where to stop applying that rule. Several roads there share one fitted viaduct, and putting a barrier between them would block the road.
+
+## 2026-12-25 · When the east side went white
 
 A single failed download left the eastern third of a phone view in white relief. The camera had arrived and the buildings were there, but the loader remembered the error as long as the row stayed in sight. We reproduced it by returning HTTP 503 once for the first eastern strip. The [old view](log/east-far-retry/failed.jpg) was still missing its roads after 30 seconds. In the [same view with a retry](log/east-far-retry/recovered.jpg), the roads and colour returned without another camera move. The row gets up to three retry rounds (six extra requests if both files fail), and a successful half of the download no longer needs to be fetched again.
 

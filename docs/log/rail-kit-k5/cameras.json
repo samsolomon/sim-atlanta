@@ -1,0 +1,122 @@
+[
+  {
+    "view": "covered",
+    "lighting": "day",
+    "eye": [
+      -53,
+      36,
+      74
+    ],
+    "target": [
+      0,
+      2,
+      -23
+    ],
+    "fov": 36
+  },
+  {
+    "view": "covered",
+    "lighting": "night",
+    "eye": [
+      -53,
+      36,
+      74
+    ],
+    "target": [
+      0,
+      2,
+      -23
+    ],
+    "fov": 36
+  },
+  {
+    "view": "grade",
+    "lighting": "day",
+    "eye": [
+      24,
+      13,
+      51
+    ],
+    "target": [
+      0,
+      2,
+      -6
+    ],
+    "fov": 35
+  },
+  {
+    "view": "grade",
+    "lighting": "night",
+    "eye": [
+      24,
+      13,
+      51
+    ],
+    "target": [
+      0,
+      2,
+      -6
+    ],
+    "fov": 35
+  },
+  {
+    "view": "cut",
+    "lighting": "day",
+    "eye": [
+      50,
+      42,
+      85
+    ],
+    "target": [
+      0,
+      2,
+      5
+    ],
+    "fov": 41
+  },
+  {
+    "view": "cut",
+    "lighting": "night",
+    "eye": [
+      50,
+      42,
+      85
+    ],
+    "target": [
+      0,
+      2,
+      5
+    ],
+    "fov": 41
+  },
+  {
+    "view": "doors",
+    "lighting": "day",
+    "eye": [
+      -1,
+      2.66,
+      12
+    ],
+    "target": [
+      -3.4,
+      2,
+      -2
+    ],
+    "fov": 44
+  },
+  {
+    "view": "doors",
+    "lighting": "night",
+    "eye": [
+      -1,
+      2.66,
+      12
+    ],
+    "target": [
+      -3.4,
+      2,
+      -2
+    ],
+    "fov": 44
+  }
+]

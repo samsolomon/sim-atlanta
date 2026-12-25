@@ -1,0 +1,128 @@
+[
+  {
+    "view": "Armour-high",
+    "url": "/?view=city&clean&perf&slice=0&speed=0&q=high&t=2026-12-18T19:07:48Z&cam=1280,-6190,-43,58,290",
+    "programs": 98,
+    "headKeysSHA256": "6b2c095227d89668b9934d319ec75ed659098cc66c423a0454d150a7c12dc47c",
+    "draws": {
+      "tri": 2061661,
+      "calls": 158,
+      "counted": 124
+    },
+    "changedPixels": 0,
+    "lateCompiles": 0,
+    "compiledSources": 175,
+    "resources": 91,
+    "urlsSHA256": "bbc9e96445cb1a2e1dd46a177b1dcaea518b59ca2f706e5a1c0af80e885507b4",
+    "keysSHA256": "6b2c095227d89668b9934d319ec75ed659098cc66c423a0454d150a7c12dc47c",
+    "sourcesSHA256": "503e39289808ca0a0316753498c40b2a34260fd42a3d5edbf7d8d7f2e662b705",
+    "byCategorySHA256": "20eb089a9254692b9a138ca7eb7ff8d195931caa882ef3740a5b2d4e7efbc726",
+    "byPassSHA256": "b4092b2f95f099c37c42a998a94919c9a3a36425dce4e82730d0d7104b4f68ba",
+    "rgbSHA256": "0ea8c727c5acf3ed3b58506cb4a04f07b1b419d4fe072c9f19ed38976b550480"
+  },
+  {
+    "view": "Armour-low",
+    "url": "/?view=city&clean&perf&slice=0&speed=0&q=low&t=2026-12-18T19:07:48Z&cam=1280,-6190,-43,58,290",
+    "programs": 83,
+    "headKeysSHA256": "c0a61fc9d015d6fdbda8e0b9047fe8ac0886d37527f57b31075863832f8271db",
+    "draws": {
+      "tri": 1077997,
+      "calls": 128,
+      "counted": 114
+    },
+    "changedPixels": 0,
+    "lateCompiles": 0,
+    "compiledSources": 146,
+    "resources": 91,
+    "urlsSHA256": "697b85282c70d50b9f90a4cf8ca1a02a497113194103821068c134e9d4b21ea4",
+    "keysSHA256": "c0a61fc9d015d6fdbda8e0b9047fe8ac0886d37527f57b31075863832f8271db",
+    "sourcesSHA256": "6cae2b0e112418bf0a8c11a53274f588519dc5cf4d839ed1a7bad1986fee85e3",
+    "byCategorySHA256": "1c2ff01b5b6c646ea3445a882d028a4146ae247fe6c882022affb24d901bad74",
+    "byPassSHA256": "48b96ff4d99fa33d2bd56f1962cb32978a520ad2d3420549f0e64006f0d6403d",
+    "rgbSHA256": "715abc95f6a847882f113bfd2130d1cc55adc4a2380d769f5ed3b81d756a3d3f"
+  },
+  {
+    "view": "night-high",
+    "url": "/?view=city&clean&perf&slice=0&speed=0&q=high&t=2026-12-19T03:17:48Z&cam=1280,-6190,-43,58,290",
+    "programs": 98,
+    "headKeysSHA256": "b4add1a9d0a31f76f6a8fccbaaa53432e9468ecbacdfd3262e498b5bf1389c30",
+    "draws": {
+      "tri": 2057716,
+      "calls": 168,
+      "counted": 134
+    },
+    "changedPixels": 0,
+    "lateCompiles": 0,
+    "compiledSources": 175,
+    "resources": 91,
+    "urlsSHA256": "5e651478690f9227259fda1144f9debda799737731ccedbf1600460ceb44fb36",
+    "keysSHA256": "b4add1a9d0a31f76f6a8fccbaaa53432e9468ecbacdfd3262e498b5bf1389c30",
+    "sourcesSHA256": "503e39289808ca0a0316753498c40b2a34260fd42a3d5edbf7d8d7f2e662b705",
+    "byCategorySHA256": "071af0df01a84b386b724888226fa5796d88e9bc039e894c56b62e558e968281",
+    "byPassSHA256": "c8cddecb165e857cddea8c19c2e660cfc1fe753359e34b45dbb73db174808a94",
+    "rgbSHA256": "285fa6e335f3c5911ade5501428d34553cd83c3999963105b9c4080386d1df60"
+  },
+  {
+    "view": "night-low",
+    "url": "/?view=city&clean&perf&slice=0&speed=0&q=low&t=2026-12-19T03:17:48Z&cam=1280,-6190,-43,58,290",
+    "programs": 83,
+    "headKeysSHA256": "c0a61fc9d015d6fdbda8e0b9047fe8ac0886d37527f57b31075863832f8271db",
+    "draws": {
+      "tri": 1074037,
+      "calls": 124,
+      "counted": 110
+    },
+    "changedPixels": 0,
+    "lateCompiles": 0,
+    "compiledSources": 146,
+    "resources": 91,
+    "urlsSHA256": "c76fe615a4e5741add27ff1e703d7cd71af420e8936b6a273ad4e6e62aab10f0",
+    "keysSHA256": "c0a61fc9d015d6fdbda8e0b9047fe8ac0886d37527f57b31075863832f8271db",
+    "sourcesSHA256": "6cae2b0e112418bf0a8c11a53274f588519dc5cf4d839ed1a7bad1986fee85e3",
+    "byCategorySHA256": "60355af27a759f1b51a1037767de0fbbb93bfefb089c999628ff9182c75235cb",
+    "byPassSHA256": "db6bb2a3f2e777804cc5a321de72564caf8625663578c6a7cedaa03ef88be21b",
+    "rgbSHA256": "f7e0b54707aee1fffa74b70162778dfb3bc7c6e37a058b83fd2594a2a862fe8d"
+  },
+  {
+    "view": "default-high",
+    "url": "/?view=city&clean&perf&slice=0&speed=0&q=high&t=2026-11-20T14:00:00-05:00",
+    "programs": 97,
+    "headKeysSHA256": "9aa2a0a8bb1429b733e72c27c96cce17f7a4f5b944af413c6dba1c2edcd74e2b",
+    "draws": {
+      "tri": 4392175,
+      "calls": 180,
+      "counted": 157
+    },
+    "changedPixels": 0,
+    "lateCompiles": 0,
+    "compiledSources": 174,
+    "resources": 87,
+    "urlsSHA256": "89a8bbf9863eacd09bba7ddfa514191bb2508a492a0468c7cdcf3dbf9695c829",
+    "keysSHA256": "9aa2a0a8bb1429b733e72c27c96cce17f7a4f5b944af413c6dba1c2edcd74e2b",
+    "sourcesSHA256": "3566d4fa8fc131c648646afe55b42c66c73d44ac0abbbddf8283736f7a52f0aa",
+    "byCategorySHA256": "b73423060606c8b3e8bb63e32717f1ac6d86959304a87bb5d0cc7303eaef283e",
+    "byPassSHA256": "863eacd999f66c1367505663ad292ef78f0fd3dd94d9c4b6f074b738e7e26641",
+    "rgbSHA256": "ee8de324a369830db2fe1aea59a3a581b05de6fbb10a6ea28a28a1f4f5a44122"
+  },
+  {
+    "view": "default-low",
+    "url": "/?view=city&clean&perf&slice=0&speed=0&q=low&t=2026-11-20T14:00:00-05:00",
+    "programs": 82,
+    "headKeysSHA256": "e703e1089c9868813748127ff7891fb6513ec56dcfe2d2bb2cfc5558bb38a44f",
+    "draws": {
+      "tri": 1595687,
+      "calls": 128,
+      "counted": 117
+    },
+    "changedPixels": 0,
+    "lateCompiles": 0,
+    "compiledSources": 145,
+    "resources": 87,
+    "urlsSHA256": "0c24ccca484b8a8a3597aa557bfc4e486917891b2fa7c80990e66b1d9d284bab",
+    "keysSHA256": "e703e1089c9868813748127ff7891fb6513ec56dcfe2d2bb2cfc5558bb38a44f",
+    "sourcesSHA256": "032129bab5fb098d0d25f43edf17f5b1e904249ba8a8822427cb8a7f6aeecbd5",
+    "byCategorySHA256": "a53ba37896c2bdde470d1ff33a9de8ba0a26caf17bfe04ce5b274bd52daba9e9",
+    "byPassSHA256": "369053ade29dfa3b7f999840bfef9674a903d1c825d16b91e610e70a911e24e1",
+    "rgbSHA256": "93bd6eb1c9d4cda87bbd56dba681eca3b8005c85973f72b578fe6b3e66ba56d6"
+  }
+]

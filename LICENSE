@@ -27,6 +27,11 @@ web/public/music/. Those files are generated with ElevenLabs and other tools
 under their own terms, are included only so the site can play them, and are
 not licensed for reuse or redistribution. See web/public/music/README.md.
 
+Generated music in films under docs/videos/, including the Eleven Music
+score in docs/videos/christmas-eve.mp4, is also excluded from the MIT
+licence and is not licensed for reuse or redistribution. The two CC0
+field recordings in that film remain CC0.
+
 The MIT licence excludes brand artwork, including the Coca-Cola sign lettering
 and real brand names on landmark signs. This artwork remains the property of
 its respective owners, appears only on hand-modelled landmarks, and will be
