@@ -1,6 +1,6 @@
 # GA 400 crossing survey and first proof
 
-Refs #1244. This is an offline experiment. No default import, feature flag, packet publication or production bake change. No use of the candidate as a train path.
+Refs #1244. This is an offline experiment. The study data stays out of the production bundle. The shared terrain rules require a fresh production bake and rebuild. No use of the candidate as a train path.
 
 ## Evidence
 
@@ -36,7 +36,9 @@ ROAD_PARITY="$D/legacy.sha" pnpm exec vitest run --config scripts/tiles/roads/co
 pnpm exec vite --config scripts/tiles/roads/config.ts
 ```
 
-Open [the lab](http://127.0.0.1:5487/scripts/tiles/roads/?site=stack&tier=low) with site stack, peachtree, edge, afc or control and tier low or high. Use window.roadRender(night, held, 35, 54) after the idle support pass. Separately build base and head with identical staged data using pnpm --filter web build:app. From repo root run `node web/scripts/tiles/roads/parity.mjs "$BASE_DIST" web/dist`. Stop on any difference. The control test uses two separate process starts, unmodified legacy input then the adapter with no additions. It hashes the resolved owner snapshot, paint operations, generated mesh arrays and pier matrices for downtown and south-band at both tiers. The public app never imports the experiment.
+Open [the lab](http://127.0.0.1:5487/scripts/tiles/roads/?site=stack&tier=low) with site stack, peachtree, edge, afc or control and tier low or high. Use window.roadRender(night, held, 35, 54) after the idle support pass. The [shared kit comparison](../../../docs/log/road-kit-rules/README.md) lists the legacy differences and the cross-revision procedure. The two commands above check repeatability within a revision.
+
+CI runs the same cases through `web/src/terrain/deck-edges.test.ts` using the checked-in [offline fixture](study.json). It includes the four small terrain grids and derived road and rail windows from the OSM and USGS sources above. The lab adds ways at the JSON input only. CI mocks the same data import in an isolated Vitest module graph. Neither path rewrites terrain source. With ROAD_STUDY unset the lab uses the same frozen data. To refresh it, regenerate the fixture, review the changes, then serialize it with `json.dumps(data, separators=(',', ':'))` and a trailing newline. The [Peachtree fit](peachtree.json) records the provenance of the manual approaches, assumed widths and inferred grade separately from the survey.
 
 The adapter adds ways only at study module initialization. I-85 38982156 and 369529892 reuse the existing east axes. Crossing lint also probes the lower ramp at the stack and the south exit. Peachtree uses one inferred seven-lane section instead of overlapping a separately mapped turn on the shared slab. Approach grading, bank feather, support placement and terminal sections are provisional. See [proof and limitations](../../../docs/log/ga400-register/README.md).
 

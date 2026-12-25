@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import fixture from 'virtual:roads';
+import fixture from './fixture';
 import {adapt,buildRoadStudy} from './adapter';
 import {roadLint} from '../../../src/terrain/road-lint';
 import {ribbons} from '../../../src/terrain/connector-corridor';
@@ -34,6 +34,8 @@ for (const tier of ['low','high'] as const) for(const [name,patch] of Object.ent
       expect(br.clearanceM).not.toBeNull();
       expect(br.clearanceM!).toBeGreaterThanOrEqual(4.9);
       if(name==='peachtree'){
+        const walks = (globalThis as {__sidewalkDecks?: {merged:number; notMerged:unknown[]}[]}).__sidewalkDecks;
+        expect(walks?.at(-1)).toMatchObject({merged:2,notMerged:[]});
         // Re-run the actual lint against an impossible girder depth.
         const bad=roadLint(transport.group,[{id:name,bounds,terrain:[],terrainAt:surface.sampleScene.bind(surface)}],
           {bridges:[{id:String(id),board:name,box:bounds,levelAt,depthM:.95+br.clearanceM!-4.8,crossings:[{x,z,spanM:14}]}]});

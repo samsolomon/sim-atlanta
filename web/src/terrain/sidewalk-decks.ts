@@ -244,7 +244,7 @@ export function attachSidewalks(roads: readonly TransportRun[], drawable: readon
     }
   }
   const fullWidth = new Map<TransportRun, number>();
-  const spans = drawable.filter(r => (pedestrianDeck(r) || (r.bridgeLayer !== undefined && r.crossSection)) && !r.deckNavd88M && !r.deckWeight).flatMap(run => {
+  const spans = drawable.filter(r => (pedestrianDeck(r) ? !r.deckNavd88M : r.bridgeLayer !== undefined && r.crossSection) && !r.deckWeight).flatMap(run => {
     const host = new Line(run.pts);
     const half = halfWidth(run);
     const motor = !pedestrianDeck(run);

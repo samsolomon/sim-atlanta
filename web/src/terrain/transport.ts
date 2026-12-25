@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { breathe, deferIdle, runSync, type Build } from '../core/slice';
 import { Builder, Line, compactAttributes, segDist, setByteFaceNormals, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
-import { alongOn, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, stripePoint, type Ribbon, type Section } from './connector-corridor';
+import { alongOn, taperedJoints, gores, joinedAt, joinedWith, matchRibbon, ribbons, sectionAt, stripePoint, type Ribbon, type Section } from './connector-corridor';
 import { PAL } from '../vignette/world';
 import { drawRailDeck, railDeck, railStructures, type RailDeck, type RailStructure } from './rail-structures';
 import type { GroundGrid } from './grid';
@@ -25,6 +25,7 @@ import { gulchArms, onGarageRoof } from './gulch-arms';
 import { slabAt, hideCovered, lowerService, movedToRamp, slabApplies, slabCovers, wallStations } from './slab';
 import { DECK_LIFT, roadWidth, type TerrainCity, type TransportRun } from './transport-data';
 import { ribbonSidewalks } from './ribbon-sidewalks';
+import { deckForks, deckShoulder, guardOnFill, slabContact } from './deck-edges';
 import { attachSidewalks, inBand, pedestrianDeck } from './sidewalk-decks';
 import { someConnectorLane, inConnectorLanes, paintedGores } from './connector-paint';
 import { FREEDOM_FORK } from './freedom-parkway';
@@ -592,6 +593,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const a = alongOn(r, run.pts[0]).s, b = alongOn(r, run.pts.at(-1)!).s;
     deckIntervals.set(r, [...(deckIntervals.get(r) ?? []), [Math.min(a, b), Math.max(a, b)]]);
   }
+  const forks = deckForks(deckRuns, taperedJoints);
+  const touches = slabContact();
   /** A profiled deck's surveyed height (NAVD88) at a plan point near it, or null. */
   const levelOf = (run: TransportRun, x: number, z: number) => nearestLevel(run, x, z)?.y ?? null;
   /** The drawn height (NAVD88) at the nearest point of a profiled run (within 30 m), with that
@@ -610,7 +613,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       if (run.deckWeight) w = run.deckWeight[i - 1] + (run.deckWeight[i] - run.deckWeight[i - 1]) * f;
     }
     if (best >= 30) return null;
-    const surface = run.deckSurface?.(x, z);
+    const surface = (run.deckSurface ?? forks.get(run)?.surface)?.(x, z);
     if (surface != null) y = surface;
     if (run.deckWeight) {
       const bare = terrainGround(x, z, run);
@@ -953,8 +956,10 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const sidepath = sidepaths.has(run);
     const ribbon = use === 'road' && run.cls === 'motorway'
       ? matchRibbon(run.pts[0],run.pts[1],run.sub==='link') : undefined;
+    const shoulders = forks.get(owner);
+    const deckSurface = run.deckSurface ?? shoulders?.surface;
     const travelWidth = ribbon ? ribbon.lanes*3.55 : 0;
-    const mapped = ribbon ? travelWidth + (ribbon.link ? 1.4 : 3.6) : sidepath ? pathWidth : eastTrail(city, run) ? TRAIL_DECK_WIDTH : use === 'road' ? roadWidth(run) : 4.2;
+    const mapped = ribbon ? travelWidth + 2 * deckShoulder(ribbon) : sidepath ? pathWidth : eastTrail(city, run) ? TRAIL_DECK_WIDTH : use === 'road' ? roadWidth(run) : 4.2;
     // A ramp deck ending where OSM adds a lane (ramp-decks.ts laneGain) widens
     // across its length to the next ribbon's section at the joint, so the wider
     // deck's slab end does not stand over open air. Shoulders keep their width.
@@ -1078,7 +1083,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       for (let s = 0; s <= line.length; s += 10) { const p = line.at(Math.min(s, line.length)); if (inConnectorLanes(p.x, p.z, reach, own0)) return true; }
       const p = line.at(line.length); return inConnectorLanes(p.x, p.z, reach, own0);
     })();
-    const plain = !run.deckSurface && !nearLanes && !ribbon?.rows.some(q => q.joined || q.covered || q.added);
+    const plain = !deckSurface && !nearLanes && !ribbon?.rows.some(q => q.joined || q.covered || q.added);
     const structural = dashOnly.size && plain ? stations.filter(s => !dashOnly.has(s)) : stations;
     // A deck shares an option lane with its sibling until the gore opens: the part the owner
     // covers (connector-corridor, one surface owner) is the owner's tread, so this deck's tread,
@@ -1137,7 +1142,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       let row=rowAt.get(s);
       if (!row) rowAt.set(s, row=sectionAt(ribbon,alongOn(ribbon,[p.x,p.z]).s));
       if (!gainEnds) {
-        const f = uncovered(row, .5 - off/travelWidth);
+        const f = uncovered(row, .5 - (shoulders?.offset(row, off) ?? off)/travelWidth);
         // On a lane taper's widened rows the shoulders stay their own width: beyond an edge the
         // offset is metres, so the deck meets its neighbour edge to edge at the joint (Sam's S3).
         // Near an edge (its edge line) the offset is metres from the widened edge too.
@@ -1474,13 +1479,17 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         const x = (a[0] + b[0]) / 2;
         if (x > stateFarm[0] - 4.2 - CROSSING_PARAPET_MARGIN_M && x < -496.1) { flushWall(side); return; }
       }
+      if (shoulders?.shared(a, b, side)) {
+        sharedOpen[side] = true;
+        flushWall(side);
+        return;
+      }
       const run_ = wallRuns[side];
       const last = run_.pts.at(-1);
       if (last && (Math.abs(last[0]-a[0]) > 1e-6 || Math.abs(last[1]-a[1]) > 1e-6 || Math.abs(last[2]-a[2]) > 1e-6)) flushWall(side);
-      // A wall stands only where the deck is elevated: at grade (an approach on its bank) the
-      // segment carries none.
+      // An ordinary bank ends the wall. A mainline continuing onto fill keeps its outer guard.
       const above = (p: number[]) => { const g = terrainGround(p[0], p[2]); return g === null ? Infinity : p[1] - g; };
-      if (above(a) < 1 && above(b) < 1) { flushWall(side); return; }
+      if (above(a) < 1 && above(b) < 1 && !guardOnFill(run, side)) { flushWall(side); return; }
       if (mouth && onMouth(mouth, (a[0]+b[0])/2, (a[2]+b[2])/2)) { flushWall(side); return; }
       // An edge on the deck beside it (up to their gore nose): one deck there, split by paint, with no
       // wall across the other's lanes and no side face to show as a hairline (Sam, Spring Techwood,
@@ -1550,11 +1559,21 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         const known = opened.get(key);
         if (known !== undefined) return known;
         let level: number | undefined;
-        const open = someConnectorLane(x, z, .18, ownRibbons, r => sameLevel(r, x, z, level ??= levelOf(run, x, z) ?? y + sceneZero));
-        opened.set(key, open);
+        // A station belongs to both adjacent segments. A decision based
+        // on their other endpoints cannot be reused across that station.
+        let segmentDependent = false;
+        const open = someConnectorLane(x, z, .18, ownRibbons, r => {
+          if (!sameLevel(r, x, z, level ??= levelOf(run, x, z) ?? y + sceneZero)) return false;
+          if (ribbon && !fused && decked(r, [x,z])) {
+            segmentDependent = true;
+            if (!touches(ribbon, r, side, a, b)) return false;
+          }
+          return true;
+        });
+        if (!segmentDependent) opened.set(key, open);
         return open;
       };
-      if (besideLanes) for (const distance of run.deckSurface ? [-.28, .7, 1.8, 2.6, 3.7] : [-.28, .7, 1.8]) {
+      if (besideLanes) for (const distance of deckSurface ? [-.28, .7, 1.8, 2.6, 3.7] : [-.28, .7, 1.8]) {
         const p = offsetFrom(a, otherA, distance), q = offsetFrom(b, otherB, distance);
         if (opens(p[0], p[2], a[1]) || opens(q[0], q[2], b[1]) || opens((p[0]+q[0])/2, (p[2]+q[2])/2, (a[1]+b[1])/2)) { flushWall(side); return; }
       }
@@ -1626,7 +1645,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
             const index = Math.min(Math.floor(vertex), profile.length - 2);
             y = profile[index] + (profile[index+1]-profile[index])*(vertex-index) - sceneZero;
             if (plane) y = plane.height - sceneZero + plane.share * (y - (plane.height - sceneZero));
-            const surface = run.deckSurface?.(x, z);
+            const surface = deckSurface?.(x, z);
             if (surface != null) y = surface - sceneZero;
             if (fused) {
               const flush = (px: number, pz: number, from: number) => {
@@ -1641,7 +1660,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
                 const half = width * taper(s) / 2;
                 const [low, high] = [-half, half].map(side => {
                   const [ex, ez] = lateral(at, side);
-                  const level = run.deckSurface?.(ex, ez);
+                  const level = deckSurface?.(ex, ez);
                   return flush(ex, ez, level == null ? centre : level - sceneZero);
                 });
                 rise = Math.max(rise, low + (high - low) * THREE.MathUtils.clamp((off + half) / (2 * half), 0, 1));
@@ -1958,7 +1977,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       // A fused viaduct deck follows a measured surface with crossfall. 6 m bands
       // keep its tread within a centimetre or two of that surface, under the
       // markings drawn 3 cm above it.
-      const uniform = !!run.deckWeight || (!!run.deckSurface && !landing);
+      const uniform = !!run.deckWeight || (!!deckSurface && !landing);
       const bands = run.deckWeight ? 2 * Math.ceil(width / 6) : uniform ? Math.ceil(width / 6) : cuts.length - 1;
       mainDeck = true;
       for (let i = 0; i < bands; i++) {
@@ -1998,7 +2017,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           const x = THREE.MathUtils.clamp(px, bounds.minX, bounds.maxX), z = THREE.MathUtils.clamp(pz, bounds.minZ, bounds.maxZ);
           const vertex = line.vertexAt(st), index = Math.min(Math.floor(vertex), profile!.length - 2);
           const own = profile![index] + (profile![index+1]-profile![index])*(vertex-index);
-          return [x, z, (run.deckSurface?.(x, z) ?? own) - sceneZero] as const;
+          return [x, z, (deckSurface?.(x, z) ?? own) - sceneZero] as const;
         });
         const rows = stations.filter((st, k) => k === 0 || st !== stations[k-1]).map(edge);
         type Row = (typeof rows)[number];
@@ -2292,8 +2311,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const rows: number[][][] = [];
       // The decks' shoulders reach into the wedge: it starts beyond them, where the travel edges are
       // farther apart than both shoulders, and is inset by each.
-      const shoulder = (r: Ribbon) => r.link ? 0.7 : 1.8;
-      const sa = shoulder(g.left), sb = shoulder(g.right);
+      const sa = deckShoulder(g.left), sb = deckShoulder(g.right);
       for (let i = 0; i < n; i++) {
         const a0 = g.ring[i], b0 = g.ring[g.ring.length - 1 - i], d = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]);
         if (d <= sa + sb + 0.2) { if (rows.length) break; continue; }

@@ -1,0 +1,15 @@
+{
+  "source": {
+    "axis": "Inferred common axis and landings from OSM 96433091 and 96433165, tied to 96433177, 980853014 and 957808816 in axes.json (2026-12-24). South approach manually interpolated.",
+    "profile": "Inferred NAVD88 fit through USGS 3DEP GA Statewide B3 2018 class 17 surface samples (register.csv). Flat extensions at the banks. The 292.2 m cut uses the adjacent class 2 median.",
+    "section": "Inferred seven-lane combined deck, symmetric sidewalk offsets, approach separation and retaining lengths. No assignment of station entrances."
+  },
+  "axis": [[2161,-10320],[2186,-10361],[2205,-10389],[2222,-10411],[2243,-10437],[2265,-10463],[2296,-10498]],
+  "profile": [303.4,303.4,303.23,302.94,302.55,302.35,302.35],
+  "south": [[2152,-10300],[2140,-10265],[2124,-10210]],
+  "section": {"width":26,"lanes":7,"opposing":4},
+  "walkOffset": 14.35,
+  "approachOffset": 6.5,
+  "retainEndsM": 67,
+  "cut": 292.2
+}

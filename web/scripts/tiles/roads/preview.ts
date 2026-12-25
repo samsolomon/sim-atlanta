@@ -1,6 +1,6 @@
 import {financialCenter} from './afc';
 import * as THREE from 'three';
-import fixture from 'virtual:roads';
+import fixture from './fixture';
 import {adapt,buildRoadStudy} from './adapter';
 import {GroundGrid} from '../../../src/terrain/grid';
 import {groundMap} from '../../../src/terrain/ground-map';
