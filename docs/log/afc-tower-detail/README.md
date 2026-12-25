@@ -34,22 +34,22 @@ The openings, lid, exclusion volumes and channel axes are unchanged. No photo co
 
 ## Bridge clearances
 
-Both undersides are at 335.7, **estimated**. The bridge face shows about eleven glazing rows below its parapet in the Rough Draft and Wikimedia photos. A row is 1.85 m, from the eight rows between the measured shoulder and bridge roofs. The error is about one row, or 2 m. The survey has no returns from the undersides.
+Both undersides are at 335.7, **estimated**. The bridge face shows about eleven glazing rows below its parapet in the Rough Draft and Wikimedia photos. A row is taken as 1.85 m, also **estimated**: about eight and a half rows fit the 15.8 m between the measured shoulder roof (370.8) and bridge roof (355.0). Counting exactly eight would make a row 1.98 m and put the undersides near 334. The error is about one row, or 2 m. The survey has no returns from the undersides.
 
-| Bridge | Directly below | Clearance |
+| Bridge | Directly below | Clearance, **estimated**, ±2 m |
 |---|---|---:|
-| East to North | Deck at 301.4, median of 410 B3 returns within 6 m | 34.3 m |
+| East to North | Deck at 301.4, median of 410 B3 returns within 6 m | about 34 m |
 | East to North | No road or rail. The nearest opening edge, GA 400 38987108, is 6.5 m away in plan | n/a |
-| East to South | Deck at 301.4, median of 1,755 B3 returns within 6 m | 34.3 m |
-| East to South | A 4 m² corner over GA 400 197122533, under the lid, with the road at 290.9 to 291.0 | 44.7 m |
+| East to South | Deck at 301.4, median of 1,755 B3 returns within 6 m | about 34 m |
+| East to South | A 4 m² corner over GA 400 197122533, under the lid, with the road at 290.9 to 291.0 | about 45 m |
 
-The lab lid is drawn at the assumed 303.6 floor, so the visible gap in the study is 32.1 m. The two MARTA tracks are at least 15 m away in plan.
+The lab lid is drawn at the assumed 303.6 floor, so the visible gap in the study is about 32 m, with the same estimated underside. The two MARTA tracks are at least 15 m away in plan.
 
 ## Step 2: what was added
 
 | Feature | Evidence | Built | Estimated |
 |---|---|---|---|
-| Curtain wall | Dark square grid on mirror glass in every photo | Library `curtainGlass`, with negative strength so the mullions are darker than the glass | 1.5 m pane width. The 1.85 m row height is derived from the measured roofs |
+| Curtain wall | Dark square grid on mirror glass in every photo | Library `curtainGlass`, with negative strength so the mullions are darker than the glass | 1.5 m pane width. 1.85 m row height, from a photo count between two measured roofs |
 | Facet tone | Neighbouring facets reflect bright sky or dark towers | Fixed tone per facet direction, lighter towards the top | All of it. It is not a reflection |
 | Copings | Thin dark metal edge on every roof | Dark sides, pale roof, on the existing coping block | 0.55 m height |
 | East and North bases | Pale concrete with two rows of recessed windows. The panel below the ridge is blank | Library `precast`, 303.4 to 310.5 | Top, scaled from the dusk photo. Bay counts and window sizes |
@@ -95,7 +95,13 @@ I found no reliable full-night photo of the towers or a close night view of eith
 
 - **Courtyard.** The drawn ground stood about 2.5 m above the foot of the west lobby glass. A `GroundYield` now holds the court at the surveyed 296 m for 3 m in front of the glass, then eases back to the existing ground over another 3 m. A closed concrete retaining wall covers the step at the west end, and that bay is solid. The ground behind the wall falls from 299.6 to 298.0, so its top slopes from 300.1 to 298.5 and stays 0.3 to 0.6 m above it. The last bay needs no yield, because the ground there is already at court level.
 - **North Tower.** The ground along the base reaches 301.8 and the lowest window sill is at 304.5, so no glass ran into it. The ragged line was plain concrete meeting the slope. A plinth in four level courses now covers it. The course heights are estimated. The grass still meets the plinth in an uneven line, on concrete only.
-- **Check.** The road study tests every lobby and base window sill against the drawn ground on both terrain tiers, checks that the court meets the ground without a step above 5 cm, and checks that the retaining wall is solid from its upper side with its foot below ground along its full length. Each check fails without its fix. `pnpm audit:ground` runs only against the City, so it has not covered this building.
+- **Check.** The road study runs these on both terrain tiers, and each one fails without its fix:
+  - Every lobby and base window sill is above the drawn ground.
+  - The court is level at 296 m up to all its edges. This fails if the ground yield is removed.
+  - The court's front and east edges meet the ground without a step above 5 cm. This one checks only the easing: untouched ground is already continuous, so it would pass with no yield at all.
+  - The step along the whole west edge stands inside the retaining wall and below its top.
+  - The wall is solid from its upper side, and its foot is below ground along its full length.
+- `pnpm audit:ground` runs only against the City, so it has not covered this building.
 
 ## Night panes
 

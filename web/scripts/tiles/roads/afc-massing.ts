@@ -24,7 +24,7 @@ export const blocks:Block[]=[
     [2247.5,-10268.6],[2221.9,-10272.8],[2205,-10275.6]]},
 ];
 
-// Roof from the same returns. The underside is ESTIMATED: eleven 1.85 m glazing rows
+// Roof from the same returns. The underside is ESTIMATED: eleven glazing rows of an estimated 1.85 m
 // counted down from the parapet in two photographs, good to about one row.
 export const bridgeRoof=355, bridgeUnderside=335.7;
 export const bridges=[

@@ -9,6 +9,12 @@ import {baseGround,FLOOR_H,PANE_W,ROW_H} from './afc-facade';
 import {batchLandmarks,StaticLandmarkMaterial} from '../../../src/materials/landmark-batch';
 import afc from '../../../../pipeline/prototypes/ga400/afc.json';
 
+// The lab filters extruded caps three vertices at a time, which needs unindexed triangles.
+it('gets unindexed triangles from ExtrudeGeometry',()=>{
+  const shape=new T.Shape([[0,0],[5,0],[5,5]].map(p=>new T.Vector2(...p)));
+  expect(new T.ExtrudeGeometry(shape,{depth:2,bevelEnabled:false}).index).toBeNull();
+});
+
 it('binds all new axes before resolving ribbons',()=>{
   expect(Object.keys(fixture.ways).length).toBeGreaterThan(0);
   for(const id in fixture.ways) expect(ribbons.some(r=>r.id===Number(id))).toBe(true);
@@ -57,8 +63,31 @@ for(const [detail,finish,shellTriangles] of [['high','grid',3743],['low','grid',
   for(const study of studies){
     const court=baseGround(afc.towers.map(t=>t.ring));
     study.surface.carve(court);
-    // The court meets the ground around it without a step, except behind its west retaining wall.
     const [level,front,east]=court.map(y=>y.ring.map(p=>new T.Vector2(...p)));
+    // The court itself is level at the surveyed 296 m, right up to its west edge.
+    for(let u=.01;u<1;u+=.07)for(let v=.01;v<1;v+=.14){
+      const p=level[0].clone().lerp(level[1],u).lerp(level[3].clone().lerp(level[2],u),v);
+      const y=study.surface.sampleScene(p.x,p.y);
+      expect(y,p.toArray().join()).not.toBeNull();
+      expect(Math.abs(y!+323.8-296),p.toArray().join()).toBeLessThan(.05);
+    }
+    // The step along the whole west edge stands inside the retaining wall, below its top.
+    {
+      const drop=new T.Raycaster(),inward=level[1].clone().sub(level[0]).normalize(),outward=level[3].clone().sub(level[0]).normalize();
+      let steps=0;
+      for(let d=.65;d<6.55;d+=.1){ // The ring starts 0.6 m inside the building.
+        const p=level[0].clone().addScaledVector(outward,d);
+        const [hi,lo]=[-.3,.02].map(u=>study.surface.sampleScene(p.x+inward.x*u,p.y+inward.y*u)!);
+        if(hi-lo<.05)continue;
+        steps++;
+        drop.set(new T.Vector3(p.x+inward.x*.02,hi+1,p.y+inward.y*.02),new T.Vector3(0,-1,0));
+        scene.updateMatrixWorld(true);
+        const top=drop.intersectObject(frame.shell)[0]?.point.y??-Infinity;
+        expect(top,'uncovered court step at depth '+(d-.6).toFixed(2)).toBeGreaterThan(hi);
+      }
+      expect(steps).toBeGreaterThan(20);
+    }
+    // Its other edges meet the ground without a step.
     for(const [a,b] of [[front[2],front[3]],[front[1],front[2]],[east[1],east[2]],[level[1],level[2]],[level[2],level[3]]]){
       const out=new T.Vector2(b.y-a.y,a.x-b.x).normalize().multiplyScalar(.01);
       for(let t=.04;t<1;t+=.04){

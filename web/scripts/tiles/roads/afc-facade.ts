@@ -16,7 +16,8 @@ export type Finish='grid'|'batch';
 type Kit={tier:'high'|'low';finish:Finish;face:Sheet;light:Light;block:Sheet;rail:Rail;paint:(s:Surface,draw:()=>void)=>void;rings:number[][][]};
 
 // Photos show dark mullions on bright glass, the reverse of the library default, so the
-// strength is negative. 1.85 m is the measured glazing row; 1.5 m panes are ESTIMATED.
+// strength is negative. The 1.85 m glazing row and 1.5 m panes are ESTIMATED from photos
+// (docs/log/afc-tower-detail/README.md, Bridge clearances).
 export const glazing=surfaces.curtainGlass({mullion:1.5,floor:1.85,strength:-1.6});
 export const panels=surfaces.precast({width:3,height:3});
 const CONCRETE=0xa9a59c;
@@ -171,8 +172,9 @@ export function towerDetail({tier,finish,face,light,block,rail,paint,rings}:Kit)
   paint(panels,()=>block(court,0,court.length,303.3,304.9,.45,CONCRETE));
   // Retaining wall at the step, square to the lobby. The ground behind it falls from 299.6 to
   // 298.0, so the top falls too and stays 0.3 to 0.6 m above it. Its upper side shows, so it is closed.
+  // It runs from the building face past the end of the court, over the court's whole west edge.
   const at=(d:number)=>court.a.clone().lerp(court.b,(pitch-.85)/court.length).addScaledVector(court.out,d);
-  paint(panels,()=>rail(at(.4),at(6.3),.6,COURT-3,300.1,298.5,CONCRETE));
+  paint(panels,()=>rail(at(0),at(6.3),.6,COURT-3,300.2,298.5,CONCRETE));
 }
 
 // Fractions from the south end of the wall, and the level of each course.
