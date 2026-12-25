@@ -5,7 +5,7 @@ import {tunnelLevel} from '../../../src/city/ghosts';
 import {blocks,bridges,bridgeRoof,bridgeUnderside,ridge,atrium} from './afc-massing';
 import {applySurfaces,FLAT,surfaces,type Surface} from '../../../src/materials';
 import {StaticLandmarkMaterial} from '../../../src/materials/landmark-batch';
-import {BASE_TOP,OFFICE,PANE,glazing,panels,glassTone,towerDetail,walls,type Finish,type Sheet,type Wall} from './afc-facade';
+import {ATRIUM_GLASS,GLASS,OFFICE,glazing,panels,glassTone,towerDetail,walls,type Finish,type Light,type Rail,type Sheet,type Wall} from './afc-facade';
 import afc from '../../../../pipeline/prototypes/ga400/afc.json';
 
 const zero=323.8;
@@ -86,7 +86,7 @@ export function financialCenter(scene:T.Scene,tier:'high'|'low'='high',finish:Fi
   }
   const floor=afc.floor;
   for(const [i,t] of afc.towers.entries())paint(panels,()=>mass(t.ring,i===0?300:284,floor,0x958f88,undefined,{}));
-  const glass=[0x5f8ba6,0x537d98,0x5984a0],gravel=new T.Color(0x9aa09d),soffit=new T.Color(0x34363a);
+  const glass=GLASS,gravel=new T.Color(0x9aa09d),soffit=new T.Color(0x34363a);
   const mirror=(color:number):Tone=>{
     const c=new T.Color(color);
     return (ny,nx,nz,h)=>ny<-.9?soffit:c.clone().multiplyScalar(glassTone(nx,nz,h));
@@ -119,7 +119,7 @@ export function financialCenter(scene:T.Scene,tier:'high'|'low'='high',finish:Fi
     const [w,e]=atrium.low.map(vec),[hw,he]=atrium.high.map(vec);
     const [W,E]=[w,e].map(p=>point(p,floor)),[we,ee]=[w,e].map(p=>point(p,atrium.eave));
     const [HW,HE]=[hw,he].map(p=>point(p,atrium.head)),[BW,BE]=[hw,he].map(p=>point(p,floor));
-    solid([[E,W,we,ee],[ee,we,HW,HE],[W,BW,HW,we],[BE,E,ee,HE]],0x55809a);
+    solid([[E,W,we,ee],[ee,we,HW,HE],[W,BW,HW,we],[BE,E,ee,HE]],ATRIUM_GLASS);
   }
   const lights:{geom:T.BufferGeometry;color:number}[]=[];
   // One quad on a wall, `proud` metres out from it. A block adds its two ends and top.
@@ -138,18 +138,31 @@ export function financialCenter(scene:T.Scene,tier:'high'|'low'='high',finish:Fi
     const [fr,fl,tl,tr]=sheet(w,u0,u1,lo,hi,d),[br,bl,cl,cr]=sheet(w,u0,u1,lo,hi,0);
     add(quads([[fr,fl,tl,tr],[fl,bl,cl,tl],[br,fr,tr,cr],[tr,tl,cl,cr]]),color);
   };
-  // `day` is what the batch finish shows while the light is off. The grid finish hides lamps by day.
-  function glow(g:T.BufferGeometry,color:number,day:number){
+  // Foot of the free-standing wall, for the ground contact test.
+  const feet:T.Vector3[]=[];
+  const rail:Rail=(a,b,width,lo,topA,topB,color)=>{
+    const d=b.clone().sub(a).normalize(),n=new T.Vector2(-d.y,d.x).multiplyScalar(width/2);
+    const at=(p:T.Vector2,side:number,y:number)=>point(p.clone().addScaledVector(n,side),y);
+    // Lower and upper corners in order round the plan.
+    const lower=[at(a,1,lo),at(b,1,lo),at(b,-1,lo),at(a,-1,lo)],upper=[at(a,1,topA),at(b,1,topB),at(b,-1,topB),at(a,-1,topA)];
+    for(let t=0;t<=1;t+=.05)for(const side of [1,-1])feet.push(at(a.clone().lerp(b,t),side,lo));
+    add(quads([...lower.map((v,i)=>{const k=(i+1)%4;return [v,lower[k],upper[k],upper[i]];}),upper]),color);
+  };
+  // `day` is what the batch finish shows while the light is off: the wall behind it, exactly.
+  // The grid finish hides its lamps by day.
+  function glow(g:T.BufferGeometry,color:number,day:Parameters<Light>[7]){
     const geom=g.index?g.toNonIndexed():g;
     geom.deleteAttribute('uv');
     geom.computeVertexNormals();
-    const n=geom.attributes.position.count,c=new T.Color(finish==='batch'?day:color);
-    geom.setAttribute('color',new T.BufferAttribute(Float32Array.from({length:n*3},(_,i)=>[c.r,c.g,c.b][i%3]),3));
+    const p=geom.attributes.position,lit=new T.Color(color);
+    const rgb=Float32Array.from({length:p.count*3},()=>0);
+    for(let i=0;i<p.count;i++)
+      (finish==='grid'?lit:typeof day==='number'?new T.Color(day):day(p.getY(i)+zero)).toArray(rgb,i*3);
+    geom.setAttribute('color',new T.BufferAttribute(rgb,3));
     lights.push({geom,color});
   }
-  const light:Sheet=(w,u0,u1,lo,hi,d,color)=>
-    glow(quads([sheet(w,u0,u1,lo,hi,d)]),color,lo<floor?0x7f9ba4:lo<306?0x4b7084:lo<BASE_TOP?PANE:0x3f6379);
-  towerDetail({tier,finish,face,light,block,paint,rings:afc.towers.map(t=>t.ring)});
+  const light:Light=(w,u0,u1,lo,hi,d,color,day)=>glow(quads([sheet(w,u0,u1,lo,hi,d)]),color,day);
+  towerDetail({tier,finish,face,light,block,rail,paint,rings:afc.towers.map(t=>t.ring)});
   // Sweep one continuous podium over the four staggered channels. The raised
   // south half follows the class 6 garage roof. No gap above a divider.
   const outer=(fraction:number)=>{
@@ -212,7 +225,7 @@ export function financialCenter(scene:T.Scene,tier:'high'|'low'='high',finish:Fi
           const wall=[offset(s+sign*.4,-w+.03),offset(s+sign*3.8,-w+.03)];
           const [p,q]=wall,lo=y-1.5,hi=y-1.2;
           const strip=[point(p,lo),point(q,lo),point(q,hi),point(p,hi)];
-          glow(quads([sign===1?[...strip].reverse():strip]),0xff9a35,0x4a4641);
+          glow(quads([sign===1?[...strip].reverse():strip]),0xff9a35,0x383d46);
           // Spill on the back of the recess, in two steps that fall away from the lamps.
           const back=[offset(s+sign*3.85,-w),offset(s+sign*3.85,w)];
           for(const [from,to,color] of [[.35,2,0x4a2a0e],[2,3.9,0x1e1107]]){
@@ -223,7 +236,7 @@ export function financialCenter(scene:T.Scene,tier:'high'|'low'='high',finish:Fi
         // Garage decks above the south mouths, dimly lit in broken runs.
         if(sign===-1)for(let k=1;k<=6;k++){
           const level=y+k*3;
-          if(level+1.2<315.2&&(k*5+Math.round(w))%3)light(mouth,1.2,mouth.length-1.2,level+.55,level+1.05,.16,OFFICE[1]);
+          if(level+1.2<315.2&&(k*5+Math.round(w))%3)light(mouth,1.2,mouth.length-1.2,level+.55,level+1.05,.16,OFFICE[1],0x303e4a);
         }
       }
     }
@@ -287,7 +300,15 @@ export function financialCenter(scene:T.Scene,tier:'high'|'low'='high',finish:Fi
       }
     }
   }
-  const shell=new T.Mesh(mergeGeometries(pieces),finish==='batch'?new StaticLandmarkMaterial():applySurfaces(new T.MeshLambertMaterial({vertexColors:true}),{tier}));
+  const merged=mergeGeometries(pieces),kind=merged.attributes.aSurface;
+  if(finish==='batch')merged.deleteAttribute('aSurface');
+  else{
+    // Half floats, as the City stores them. Merging would drop the half-float type, so convert after.
+    const half=new T.Float16BufferAttribute(new Uint16Array(kind.count*4),4);
+    for(let i=0;i<kind.count;i++)half.setXYZW(i,kind.getX(i),kind.getY(i),kind.getZ(i),kind.getW(i));
+    merged.setAttribute('aSurface',half);
+  }
+  const shell=new T.Mesh(merged,finish==='batch'?new StaticLandmarkMaterial():applySurfaces(new StaticLandmarkMaterial(),{tier}));
   const approachTriangles=shell.geometry.attributes.position.count/3+glowTriangles-shellTriangles;
   shell.castShadow=shell.receiveShadow=true;
   building.add(shell);
@@ -329,5 +350,5 @@ export function financialCenter(scene:T.Scene,tier:'high'|'low'='high',finish:Fi
     night.value=Number(dark);
     setNight(Number(dark));
     return {front,shellTriangles,approachTriangles,codes:cars.map(move=>move(front))};
-  },{sills,shell,building,tones:tones.length,setNight});
+  },{sills,feet,lamps,shell,building,tones:tones.length,setNight});
 }

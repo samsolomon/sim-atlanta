@@ -5,7 +5,7 @@ import {roadLint} from '../../../src/terrain/road-lint';
 import {ribbons} from '../../../src/terrain/connector-corridor';
 import * as T from 'three';
 import {channel,financialCenter} from './afc';
-import {baseGround} from './afc-facade';
+import {baseGround,FLOOR_H,PANE_W,ROW_H} from './afc-facade';
 import {batchLandmarks,StaticLandmarkMaterial} from '../../../src/materials/landmark-batch';
 import afc from '../../../../pipeline/prototypes/ga400/afc.json';
 
@@ -48,7 +48,7 @@ for (const tier of ['low','high'] as const) for(const [name,patch] of Object.ent
 }
 
 
-for(const [detail,finish,shellTriangles] of [['high','grid',3567],['low','grid',3191],['high','batch',4337],['low','batch',3869]] as const)it('keeps both road and track envelopes clear below one continuous AFC lid '+detail+' '+finish,()=>{
+for(const [detail,finish,shellTriangles] of [['high','grid',3743],['low','grid',3193],['high','batch',4287],['low','batch',3843]] as const)it('keeps both road and track envelopes clear below one continuous AFC lid '+detail+' '+finish,()=>{
   const scene=new T.Scene();
   const {city,grid}=adapt(fixture.patches.afc);
   const studies=(['low','high'] as const).map(t=>buildRoadStudy(city,grid,t));
@@ -73,6 +73,23 @@ for(const [detail,finish,shellTriangles] of [['high','grid',3567],['low','grid',
   }
   expect(frame.sills.length).toBeGreaterThan(10);
   const shell=frame.shell;
+  // The grid's surface numbers are half floats, and the batch finish carries none.
+  expect(shell.geometry.attributes.aSurface instanceof T.Float16BufferAttribute).toBe(finish==='grid');
+  // The court's retaining wall is solid from its upper side too, just above the drawn ground.
+  scene.updateMatrixWorld(true);
+  for(const study of studies){
+    const front=baseGround(afc.towers.map(t=>t.ring))[1].ring.map(p=>new T.Vector2(...p));
+    const along=front[1].clone().sub(front[0]).normalize(),p=front[3].clone().lerp(front[0],.2).addScaledVector(along,-1.5);
+    const y=study.surface.sampleScene(p.x,p.y)!+.15;
+    const hit=new T.Raycaster(new T.Vector3(p.x,y,p.y),new T.Vector3(along.x,0,along.y)).intersectObject(shell)[0];
+    expect(hit?.distance,'retaining wall').toBeLessThan(2);
+    expect(frame.feet.length).toBeGreaterThan(20);
+    for(const p of frame.feet){
+      const y=study.surface.sampleScene(p.x,p.z);
+      expect(y,p.toArray().join()).not.toBeNull();
+      expect(p.y,p.toArray().join()).toBeLessThan(y!-.5);
+    }
+  }
   scene.updateMatrixWorld(true);
   (shell.material as T.Material).side=T.DoubleSide;
   const ray=new T.Raycaster();
@@ -109,8 +126,64 @@ for(const [detail,finish,shellTriangles] of [['high','grid',3567],['low','grid',
   for(const study of studies)study.dispose();
 },60_000);
 
+// An unlit pane has to vanish into the wall: same colour, same normal, same material but for light.
+for(const tier of ['high','low'] as const)it('keeps unlit AFC panes exactly the colour of their wall '+tier,()=>{
+  const frame=financialCenter(new T.Scene(),tier,'batch'),{shell,lamps}=frame;
+  frame.building.updateMatrixWorld(true);
+  frame.setNight(0);
+  const wall=shell.material as StaticLandmarkMaterial,body=shell.geometry.attributes,ray=new T.Raycaster();
+  ray.far=.5;
+  const offices:number[][]=[];
+  let checked=0;
+  for(const o of lamps.children as T.Mesh<T.BufferGeometry,StaticLandmarkMaterial>[]){
+    expect(o.material.emissiveIntensity).toBe(0);
+    for(const k of ['type','side','flatShading','vertexColors','reflectivity','envMap','fog'] as const)expect(o.material[k]).toBe(wall[k]);
+    expect(o.material.color.equals(wall.color)).toBe(true);
+    expect([o.castShadow,o.receiveShadow]).toEqual([shell.castShadow,shell.receiveShadow]);
+    const {position:p,normal:n,color:c}=o.geometry.attributes;
+    for(let i=0;i+5<p.count;i+=6){
+      const [a,b,,,,d]=[0,1,2,3,4,5].map(k=>new T.Vector3().fromBufferAttribute(p,i+k));
+      const normal=new T.Vector3().fromBufferAttribute(n,i),y=(a.y+d.y)/2+323.8;
+      // Fixtures and the light spilled inside the tunnels are not panes.
+      if(Math.abs(normal.y)>.1||y<296||d.distanceTo(a)<.45||(y<304&&a.distanceTo(b)>15))continue;
+      const ca=new T.Vector3().fromBufferAttribute(c,i),cd=new T.Vector3().fromBufferAttribute(c,i+5);
+      const spots:[T.Vector3,T.Vector3|null,number,number][]=[];
+      for(const u of [.02,.25,.5,.75,.98])for(const v of [.03,.5,.97]){
+        const q=a.clone().lerp(b,u).lerp(d.clone().add(b).sub(a).lerp(d,1-u),v);
+        ray.set(q.clone().addScaledVector(normal,.01),normal.clone().negate());
+        const hit=ray.intersectObject(shell)[0];
+        if(!hit){spots.push([q,null,u,v]);continue;}
+        const f=hit.face!,at=['a','b','c'].map(k=>new T.Vector3().fromBufferAttribute(shell.geometry.attributes.position,f[k as 'a']));
+        const w=T.Triangle.getBarycoord(hit.point,at[0],at[1],at[2],new T.Vector3())!;
+        const colour=new T.Vector3();
+        [f.a,f.b,f.c].forEach((k,j)=>colour.addScaledVector(new T.Vector3().fromBufferAttribute(body.color,k),w.getComponent(j)));
+        expect(f.normal.dot(normal),q.toArray().join()).toBeGreaterThan(.9998); // Garage slits sit 0.8 degrees off their deck band.
+        spots.push([q,colour,u,v]);
+      }
+      const misses=spots.filter(s=>!s[1]).length;
+      expect(misses===0||misses===spots.length,'pane half off its wall '+a.toArray()).toBe(true);
+      if(misses)continue; // Garage slits and tunnel fixtures stand off their wall.
+      for(const [q,colour,,v] of spots)
+        expect(ca.clone().lerp(cd,v).distanceTo(colour!),y+' '+q.toArray().join()).toBeLessThan(2e-4);
+      checked++;
+      if(y>311&&d.distanceTo(a)>1)offices.push([a.distanceTo(b)+.28,d.distanceTo(a)]);
+    }
+  }
+  expect(checked).toBeGreaterThan(60);
+  // Every office pane is one glazing row high on a 3.7 m floor, and nearly all are wider than tall.
+  for(const [w,h] of offices){
+    expect(h).toBeLessThan(ROW_H);
+    expect(ROW_H).toBe(FLOOR_H/2);
+    expect(w/PANE_W-Math.round(w/PANE_W)).toBeCloseTo(0,2);
+    expect(Math.round(w/PANE_W)).toBeLessThanOrEqual(4);
+  }
+  const wide=offices.map(o=>Math.round(o[0]/PANE_W));
+  console.log(tier,'panes',offices.length,'widths',[1,2,3,4].map(k=>wide.filter(w=>w===k).length),'height',offices[0][1]);
+  expect(wide.filter(w=>w>1).length/wide.length).toBeGreaterThan(.7);
+},60_000);
+
 for(const tier of ['high','low'] as const)it('joins the City landmark batch without another draw '+tier,()=>{
-  const draws=(withAfc:boolean,night:number)=>{
+  const draws=(finish:'grid'|'batch'|null,night:number)=>{
     const container=new T.Group(),lab=new T.Scene();
     const sites=[-20,20].map(dx=>{
       const group=new T.Group(),body=new T.Mesh(new T.BoxGeometry(10,20,10).toNonIndexed(),new StaticLandmarkMaterial());
@@ -127,8 +200,8 @@ for(const tier of ['high','low'] as const)it('joins the City landmark batch with
       container.add(group);
       return {group,setNight(n:number){lamp.material.emissiveIntensity=n;}};
     });
-    if(withAfc){
-      const {building,setNight}=financialCenter(lab,tier,'batch');
+    if(finish){
+      const {building,setNight}=financialCenter(lab,tier,finish);
       container.add(building);
       sites.push({group:building,setNight});
     }
@@ -140,7 +213,11 @@ for(const tier of ['high','low'] as const)it('joins the City landmark batch with
     container.traverseVisible(o=>{if(o instanceof T.Mesh)count++;});
     return count;
   };
-  for(const night of [0,.3,1])expect(draws(true,night)).toBe(draws(false,night));
+  for(const night of [0,.3,1]){
+    expect(draws('batch',night)).toBe(draws(null,night));
+    // The shader grid keeps its own draw, and a second one for its lit panes after dark.
+    expect(draws('grid',night)).toBe(draws(null,night)+(night?2:1));
+  }
 },60_000);
 
 type Wall={ribbon:string|null;side:number;pts:[number,number][]};

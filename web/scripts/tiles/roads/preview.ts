@@ -47,7 +47,7 @@ const poses: Record<string,number[]> = {
 const afc=site==='afc'?financialCenter(scene,tier,params.get('finish')==='batch'?'batch':'grid'):undefined;
 if(afc){
   // The City's double-sided landmark material shadows its own roofs in this light without a bias.
-  if(params.get('finish')==='batch')sun.shadow.bias=-.0012;
+  sun.shadow.bias=-.0012;
   renderer.localClippingEnabled=true;
   poses.afc=[2262,-10338,296];
 }
