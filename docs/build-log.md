@@ -7562,3 +7562,7 @@ A platform can look right from above while a train door opens over a gap. The ne
 The cloud that measured I-20 returned zero points in a 50 m box on Peachtree. The adjoining block returned 2,802 bridge points with a median of 303.05 m. Following the pavement between portals puts GA 400 roughly ten metres below. We tracked 160 crossing pairs and kept a reason for each inferred height.
 
 A second surprise came from the underside of a bridge. Removing it could change the silhouette even from above. Keeping nearby faces through a replay of the R16 handover brought twelve paired views to zero changed pixels. The [road study](log/ga400-register/README.md) still holds both index choices in memory.
+
+### 2026-12-24 · Two walks into Buckhead
+
+From above, the [north entrance](log/rail-kit-buckhead/north-day.jpg) looks like one bridge across GA 400. In the model each arm meets its own landing. Dropping one landing by 70 cm exposed a 6 cm lip where the flat hall deck overlapped the sloping walk. The deck now ends at the hall wall, and the window posts stay vertical on both approaches. The [platform view](log/rail-kit-buckhead/platform-night.jpg) shows the paired lamps after dark. Low uses 1,266 triangles by day and 1,780 with the night fittings. The station stays in the Models lab while the highway section takes shape.
