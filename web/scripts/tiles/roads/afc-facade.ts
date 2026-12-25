@@ -159,21 +159,31 @@ export function towerDetail({tier,finish,face,light,block,paint,rings}:Kit){
 
 // Fractions from the south end of the wall, and the level of each course.
 const PLINTH=[[0,.25,297.4],[.25,.5,300],[.5,.75,301.7],[.75,1,302.7]];
-const COURT=296,COURT_BAYS=6,COURT_DEPTH=5,COURT_EAST=9; // Court level from B3 class 2 returns, 295.9 to 296.3.
+const COURT=296,COURT_BAYS=6,COURT_DEPTH=5,COURT_EAST=9,COURT_EASE=3; // Court level from B3 class 2 returns, 295.9 to 296.3.
 function courtyard(ring:number[][]){
   const court=walls(ring).find(w=>w.out.y<-.9&&w.length>30)!;
   return {court,pitch:court.length/COURT_BAYS};
 }
 
 /**
- * The level court in front of the lobby. It stops short of the last bay, where the drawn ground
- * is already at court level and the road cut begins.
+ * The level court in front of the lobby. Its front and east sides ease back to the drawn ground
+ * over COURT_EASE, so no step shows there; the west step stands behind the retaining wall.
  */
 export function baseGround(rings:number[][][]):GroundYield[]{
-  const strip=(w:Wall,u0:number,u1:number,depth:number)=>[[u0,-.6],[u1,-.6],[u1,depth],[u0,depth]].map(([u,d])=>
-    w.a.clone().lerp(w.b,u/w.length).addScaledVector(w.out,d).toArray() as [number,number]);
   const {court,pitch}=courtyard(rings[2]);
+  const u0=pitch-.9,u1=court.length-COURT_EAST,depth=COURT_DEPTH-2,level=COURT-323.8;
+  const along=court.b.clone().sub(court.a).normalize();
+  const strip=(ua:number,ub:number,da:number,db:number)=>[[ua,da],[ub,da],[ub,db],[ua,db]].map(([u,d])=>
+    court.a.clone().addScaledVector(along,u).addScaledVector(court.out,d).toArray() as [number,number]);
+  const eased=(x:number,z:number,y=level)=>{
+    const p=new T.Vector2(x,z).sub(court.a);
+    const t=T.MathUtils.clamp(Math.max(p.dot(along)-u1,p.dot(court.out)-depth)/COURT_EASE,0,1);
+    return level+(y-level)*t;
+  };
+  const shared={grade:true,conformEdges:true,crisp:true};
   return [
-    {ring:strip(court,pitch-.9,court.length-COURT_EAST,COURT_DEPTH),grade:true,conformEdges:true,crisp:true,floor:()=>COURT-323.8},
+    {...shared,ring:strip(u0,u1,-.6,depth),floor:()=>level},
+    {...shared,ring:strip(u0,u1+COURT_EASE,depth,depth+COURT_EASE),floor:eased},
+    {...shared,ring:strip(u1,u1+COURT_EASE,-.6,depth),floor:eased},
   ];
 }

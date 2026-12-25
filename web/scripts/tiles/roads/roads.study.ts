@@ -55,7 +55,17 @@ for(const [detail,finish,shellTriangles] of [['high','grid',3567],['low','grid',
   const frame=financialCenter(scene,detail,finish);
   // No pane may run into the drawn ground, at either terrain tier.
   for(const study of studies){
-    study.surface.carve(baseGround(afc.towers.map(t=>t.ring)));
+    const court=baseGround(afc.towers.map(t=>t.ring));
+    study.surface.carve(court);
+    // The court meets the ground around it without a step, except behind its west retaining wall.
+    const [level,front,east]=court.map(y=>y.ring.map(p=>new T.Vector2(...p)));
+    for(const [a,b] of [[front[2],front[3]],[front[1],front[2]],[east[1],east[2]],[level[1],level[2]],[level[2],level[3]]]){
+      const out=new T.Vector2(b.y-a.y,a.x-b.x).normalize().multiplyScalar(.01);
+      for(let t=.04;t<1;t+=.04){
+        const p=a.clone().lerp(b,t),y0=study.surface.sampleScene(p.x+out.x,p.y+out.y),y1=study.surface.sampleScene(p.x-out.x,p.y-out.y);
+        expect(y0===null||y1===null?0:Math.abs(y0-y1),p.toArray().join()).toBeLessThan(.05);
+      }
+    }
     for(const p of frame.sills){
       const y=study.surface.sampleScene(p.x,p.z);
       if(y!==null)expect(p.y,p.toArray().join()).toBeGreaterThan(y+.05);
