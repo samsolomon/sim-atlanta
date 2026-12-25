@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { launchChrome } from './chrome-cdp.mjs';
+import { feedClock } from './feed-clock.mjs';
 
 const base = process.argv[2] ?? 'http://localhost:5173';
+const clock = (await feedClock(async f => (await fetch(new URL('/data/ga/' + f, base))).json())).at('13:49', 'Follow link check', 4);
 const browser = await launchChrome('follow-link-', ['--headless=new', '--enable-unsafe-swiftshader']);
 const socket = new WebSocket(browser.wsUrl);
 try {
@@ -40,7 +42,7 @@ try {
   // First bus poll returns a selectable vehicle. Hold the second poll until City has opened.
   await call('Page.enable', {});
   await call('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
-    const start = Date.parse('2026-12-18T13:49:00-05:00');
+    const start = Date.parse('${clock}');
     const elapsed = performance.now();
     const NativeDate = Date;
     window.Date = class extends NativeDate {
@@ -65,7 +67,7 @@ try {
     const linked = kind === 'route' ? 'marta:route:RED' : 'marta:bus:delayed';
     const url = new URL(base);
     url.search = new URLSearchParams({ view, q: 'low', dev: '', follow: linked });
-    if (kind === 'route') url.searchParams.set('t', '2026-12-18T13:49:00-05:00');
+    if (kind === 'route') url.searchParams.set('t', clock);
     await call('Page.navigate', { url: url.href });
     await until("!!window.__shell && window.__trains().some(t => t.routeId === 'marta:route:STREETCAR')");
     return linked;
