@@ -251,3 +251,36 @@ it('retracts to the station-only line when R16 unmounts (streaming)', () => {
   north.extend(new MeshClass(rails, new MeshBasicMaterial()));
   expect(north.bounds!.minZ).toBeLessThan(bounds.minZ);
 });
+
+it('can discard a staged extension at every yield without moving the visible Station', () => {
+  const line = tracks[1];
+  const coords = line.pts.flatMap(p => sceneToLonLat(origin, ...p));
+  const rf = { paths: [{ id: 'test', coords, cum: [...line.cum], routeId: 'marta:route:RED' }],
+    routes: [{ id: 'marta:route:RED', color: '#d1282f' }] } as unknown as RoutesFile;
+  const north = createNorthLine({ group: new Group(), groundAt: () => -8.13 }, rf, origin, new Group())!;
+  const before = { ...north.bounds! };
+  const rails = new BoxGeometry();
+  rails.setAttribute('color', new BufferAttribute(new Float32Array(rails.getAttribute('position').count * 3), 3));
+  const mesh = new MeshClass(rails, new MeshBasicMaterial());
+  const steps = north.prepareExtension(mesh);
+  const labels: unknown[] = [];
+  let next = steps.next();
+  while (!next.done) {
+    labels.push(next.value);
+    expect(north.bounds).toEqual(before);
+    next = steps.next();
+  }
+  expect(labels.filter(label => label === 'north extension track')).toHaveLength(2);
+  expect(labels).toContain('north extension tops');
+  for (let i = 0; i < labels.length; i++) {
+    const cancel = north.prepareExtension(mesh);
+    for (let j = 0; j <= i; j++) cancel.next();
+    cancel.return(undefined);
+    expect(north.bounds).toEqual(before);
+  }
+  expect(north.bounds).toEqual(before);
+  next.value?.();
+  expect(north.bounds!.minZ).toBeLessThan(before.minZ);
+  north.retract();
+  expect(north.bounds).toEqual(before);
+});

@@ -1,3 +1,4 @@
+import { runSync } from '../core/slice';
 import * as THREE from 'three';
 
 /**
@@ -75,6 +76,10 @@ export function builderColours(colours: readonly THREE.ColorRepresentation[], at
  * new triangle index.
  */
 export function orderForFar(geometry: THREE.BufferGeometry, drop: (triangle: number) => boolean) {
+  return runSync(orderForFarSteps(geometry, drop));
+}
+
+export function* orderForFarSteps(geometry: THREE.BufferGeometry, drop: (triangle: number) => boolean) {
   if (geometry.index) throw new Error('orderForFar expects non-indexed geometry');
   const count = geometry.getAttribute('position').count / 3;
   const newOfOld = new Int32Array(count);
@@ -83,15 +88,24 @@ export function orderForFar(geometry: THREE.BufferGeometry, drop: (triangle: num
     return { keep: count * 3, newOfOld };
   }
   let kept = 0;
-  for (let t = 0; t < count; t++) if (!drop(t)) newOfOld[t] = kept++;
+  for (let t = 0; t < count; t++) {
+    if (!drop(t)) newOfOld[t] = kept++;
+    if (t % 2048 === 2047) yield 'far order';
+  }
   let next = kept;
-  for (let t = 0; t < count; t++) if (drop(t)) newOfOld[t] = next++;
+  for (let t = 0; t < count; t++) {
+    if (drop(t)) newOfOld[t] = next++;
+    if (t % 2048 === 2047) yield 'far order';
+  }
   if (kept === count) return { keep: count * 3, newOfOld };
   for (const name of Object.keys(geometry.attributes)) {
     const attribute = geometry.getAttribute(name) as THREE.BufferAttribute;
     const size = attribute.itemSize * 3, source = attribute.array as Float32Array;
     const copy = source.slice();
-    for (let t = 0; t < count; t++) source.set(copy.subarray(t * size, (t + 1) * size), newOfOld[t] * size);
+    for (let t = 0; t < count; t++) {
+      source.set(copy.subarray(t * size, (t + 1) * size), newOfOld[t] * size);
+      if (t % 2048 === 2047) yield 'far attributes';
+    }
     attribute.needsUpdate = true;
   }
   return { keep: kept * 3, newOfOld };

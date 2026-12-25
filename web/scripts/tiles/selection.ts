@@ -7,6 +7,7 @@ import manifest from 'virtual:tile-look';
 
 const near=(id:string)=>'near/'+id;
 let selection:LayerSelection|undefined;
+const audit = enabled && new URLSearchParams(location.search).get('tileAudit') === '1';
 const fingerprints=new Map<string,string>();
 const history:any[]=[];
 if(enabled)(window as any).tileHistory=history;
@@ -208,7 +209,7 @@ export function validateBuilt(built:Map<string,any>,dropped:any,checkOnly=false)
   }
 }
 export function record(id:string,area:any,day:number){
-  if(!adapt(id))return;
+  if(!audit||!adapt(id))return;
   const key=fingerprint(area);
   const previous=fingerprints.get(id);
   history.push({id,event:'mount',day,key,match:!previous||key===previous});

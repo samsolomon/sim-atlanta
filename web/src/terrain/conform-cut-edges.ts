@@ -12,7 +12,9 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
   const {pos,uv,indices,starts}=mesh;
   const cells=new Map<string,number[]>(), seen=new Set<string>();
   const key=(x:number,z:number)=>Math.floor(x)+','+Math.floor(z);
+  let work = 0;
   for(const block of touched) for(let i=starts[block];i<starts[block+1];i++) {
+    if (++work % 512 === 0) yield 'ground edge bins';
     const v=indices[i], x=pos[v*3], z=pos[v*3+2], xy=x+','+z;
     if(seen.has(xy)) continue;
     seen.add(xy);
@@ -55,13 +57,14 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
   }
   yield 'ground rows';
   for(let block=0;block<starts.length-1;block++) {
-    if(block%256===255) yield 'ground rows';
+    if(block%128===127) yield 'ground edges';
     starts[block]=output.length;
     if (!touched.has(block)) {
       for(let i=oldStarts[block];i<oldStarts[block+1];i++)output.push(indices[i]);
       continue;
     }
     for(let i=oldStarts[block];i<oldStarts[block+1];i+=3) {
+      if (++work % 64 === 0) yield 'ground edges';
       const original=indices.slice(i,i+3),faces=[original];
       if(touched.has(block)) {
         const [a,b,c]=original.map(v=>3*v);

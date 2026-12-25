@@ -27,7 +27,7 @@ for(const tier of ['low','high'])for(const arm of arms){
         log.apply(console,args);
       };
     }`});
-    await b.send('Page.navigate',{url:base+'/?view=city&clean&east=1&q='+tier+'&tiles='+arm+'&speed=0&t=2026-11-20T13:20:00-05:00&cam=1795,1170,-90,53,430'});
+    await b.send('Page.navigate',{url:base+'/?view=city&clean&east=1&q='+tier+'&tileAudit=1&tiles='+arm+'&speed=0&t=2026-11-20T13:20:00-05:00&cam=1795,1170,-90,53,430'});
     let cursor=0;
     for(const [name,x,z,dist] of views){
       if(name!=='start'){

@@ -1,0 +1,5 @@
+# R16 return slices
+
+Local trial against 70b86e3bd. Kit6 on the A16 found a 482 ms return frame including 334 ms of major GC even with baked re-cuts and a Worker. Keep that experiment parked. This branch folds in the cancellation and frame boundaries from #1267 and adds smaller units inside terrain, transport and North Line work. Building each track ends a frame in budgeted mode. The station continues to own its original paths until the prepared extension commits. The study route requests tileAudit=1 for its geometry fingerprint. Normal motion skips that traversal.
+
+Before release run pnpm data:bake and rebuild because terrain and web/src changed. Compare mounted buffers, draws and memory on both tiers. Run the A16 join and south comparisons on kit7, eight alternating pairs each. Count all frame gaps above 250 ms. A yield lets the browser schedule a frame between allocation bursts. A single collection can still exceed the target. No budget increase, new material, texture, R16 bake or Worker switch is part of this change. The draft #1267 does not need to land separately.

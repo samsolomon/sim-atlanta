@@ -25,10 +25,11 @@ function followsTread(profile: Profile, a: number, b: number) {
 
 /** Clear only the reaches where the drawn ground comes up into the tread.
  * Give each sampled contact room for the ballast edge and the short end fades. */
-export function formationWindows(profile: Profile, bare: (x: number, z: number) => number | null) {
+export function* formationWindows(profile: Profile, bare: (x: number, z: number) => number | null) {
   const end = profile.line.length;
   const windows: [number, number][] = [];
   for (let s = 0; s <= end; s += .75) {
+    if (s % 96 === 0) yield 'formation windows';
     const p = profile.line.at(s), floor = profile.at(s) - .035;
     const needsCut = [-1.6, -.8, 0, .8, 1.6].some(offset => {
       const y = bare(p.x + p.nx * offset, p.z + p.nz * offset);
@@ -43,9 +44,9 @@ export function formationWindows(profile: Profile, bare: (x: number, z: number) 
   return windows;
 }
 
-export function formationEnvelope(profile: Profile, windows: readonly Window[],
+export function* formationEnvelope(profile: Profile, windows: readonly Window[],
   bare: (x: number, z: number) => number | null,
-  { bounds: board, stepM }: Pick<GroundManifest, 'bounds' | 'stepM'>, shoulders: boolean): GroundYield[] {
+  { bounds: board, stepM }: Pick<GroundManifest, 'bounds' | 'stepM'>, shoulders: boolean) {
   const distance = (s: number) => Math.min(...windows.map(([a,b]) => Math.max(a-s,0,s-b)));
   const stations = new Set<number>();
   for (const [a,b] of windows) for (const [end,sign] of [[a,-1],[b,1]]) {
@@ -55,6 +56,7 @@ export function formationEnvelope(profile: Profile, windows: readonly Window[],
   // horizontal curves and changes of grade, where a chord would miss the bed.
   for (const [start, end] of windows) {
     for (let s = start; s < end;) {
+      if (stations.size % 16 === 0) yield 'formation stations';
       stations.add(s);
       let next = Math.min(s + 3, end);
       for (let step = 6; step <= 18 && next < end; step += 3) {

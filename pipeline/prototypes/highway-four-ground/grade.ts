@@ -126,13 +126,15 @@ export function* gradeSouthboundSteps<T extends Mesh>(mesh:T,bounds:Bounds,far?:
     }
   }
   const starts=mesh.starts,oldStarts=starts?.slice(),blocks=oldStarts?oldStarts.length-1:1;
+  let work = 0;
   for(let block=0;block<blocks;block++){
-    if(block%256===255) yield 'ground rows';
+    if(block%128===127) yield 'ground grade';
     if(starts)starts[block]=next.length;
     const end=oldStarts?oldStarts[block+1]:indices.length;
     for(let j=oldStarts?oldStarts[block]:0;j<end;j+=3){
       // An unblocked far mesh is one long run.
-      if(!oldStarts && j%6144===6141) yield 'far normals';
+      if(!oldStarts && j%384===381) yield 'far grade';
+      if (oldStarts && ++work % 512 === 0) yield 'ground grade';
       const abc=indices.slice(j,j+3);
       // Scalars, not arrays: this runs for every triangle of the board.
       const a=3*abc[0],b=3*abc[1],c=3*abc[2];

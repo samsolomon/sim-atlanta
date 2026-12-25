@@ -18,12 +18,12 @@ const CENTRE = [406, -5297] as const;
 vi.mock('../city/residential', async importOriginal => {
   const actual = await importOriginal<typeof import('../city/residential')>();
   const { Group } = await import('three');
-  return { ...actual, residential: (...args: Parameters<typeof actual.residential>) => {
-    const homes = actual.residential(...args);
-    // Only the seam layers ask for yards in one pass; area builds step through buildYards.
-    if (yard.on) homes.yards = () => ({ group: new Group(), dispose() { },
+  return { ...actual, *buildResidential(...args: Parameters<typeof actual.buildResidential>) {
+    const homes = yield* actual.buildResidential(...args);
+    // The seam uses the combined footprints without a per-site finish callback.
+    if (yard.on && !args[1] && args[6]) homes.buildYards = function* () { return ({ group: new Group(), dispose() { },
       yields: [{ ring: [[400, -5300], [412, -5300], [406, -5290]], floor: () => -200 },
-        ...(yard.extra ? [{ ring: yard.extra, floor: () => -200 }] : [])] }) as never;
+        ...(yard.extra ? [{ ring: yard.extra, floor: () => -200 }] : [])] }) as never; };
     return homes;
   } };
 });
