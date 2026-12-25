@@ -28,11 +28,14 @@ export class Admission {
     const needed=this.blocked.get(id);
     if(!needed)return true;
     const total=this.total([needed]);
-    return fields.every(k=>total[k]<=this.cap[k])||this.victims(needed)!==null;
+    return fields.every(k=>total[k]<=this.limit(k))||this.victims(needed)!==null;
   }
   speculative=true;
   tick=0;
   constructor(tier,cap=limits[tier]){this.cap=cap;}
+  // The strip study keeps headroom for the whole handover, including
+  // a near request that races an already admitted child.
+  limit(key){return Math.min(this.cap[key],this.selectionLimit?.[key]??Infinity);}
   total(extra=[]){
     return sum([...this.held.values(),...this.pending,...extra].map(v=>v.cost));
   }
@@ -72,7 +75,7 @@ export class Admission {
       if(e.visible&&value(e)>=value(spec))break;
       victims.push(e);
       const total=this.total([spec]), freed=sum(victims.map(v=>v.cost));
-      if(fields.every(k=>total[k]-freed[k]<=this.cap[k]))return victims;
+      if(fields.every(k=>total[k]-freed[k]<=this.limit(k)))return victims;
     }
     return null;
   }
@@ -87,7 +90,7 @@ export class Admission {
     if(spec.speculative&&!this.speculative)return reject('speculation');
     const overflow=()=>{
       const total=this.total([spec]);
-      return fields.find(k=>total[k]>this.cap[k]);
+      return fields.find(k=>total[k]>this.limit(k));
     };
     let reason=overflow();
     if(reason){

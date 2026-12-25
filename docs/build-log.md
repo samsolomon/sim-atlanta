@@ -7569,3 +7569,13 @@ Safari also embedded a display profile in its screenshots. Comparing the
 stored colours gave a peak difference of 3.11% of the central crop. Converting
 to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
 show the same streets and roofs in both browsers at both clocks and tiers.
+
+## 2026-12-26 · A camera that stopped too soon
+
+Crossing the north edge quickly hid a failure. When we stopped 300 metres
+past it and looked back, a whole neighbourhood stayed green. The detailed
+row behind us still occupied 54,958,036 bytes. Its simpler map was already
+in memory, hidden under the buildings. Showing that map before unloading
+the row let the houses and streets ahead come in. A slow return exposed
+another jump. The camera had skipped 800 metres to the next loaded board,
+so the study now lets the orbit rest on the visible map during the return.

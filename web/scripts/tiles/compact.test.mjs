@@ -118,18 +118,19 @@ it('keeps distinct facade styles, plain roofs and the lamp in a single indexed d
 
 it('only prioritises S1 until the first strip material arrives', async () => {
   const {study}=await import('./strip.mjs');
+  const {Admission}=await import('./admission.mjs');
   const {vi}=await import('vitest');
   vi.stubGlobal('window',{});
   vi.stubGlobal('location',{search:'?tiles=candidate'});
   try {
-    study({reserve(){},retryable(){}},{});
+    study(new Admission('low'),{});
     const s=window.strip;
     expect(s.takeOpening('east-s11')).toBe(false);
     expect(s.takeOpening('r16')).toBe(false);
     expect(s.takeOpening('east-s1')).toBe(true);
     // No material arrived. A withdrawn request still spent its opportunity.
     expect(s.takeOpening('east-s1')).toBe(false);
-    study({reserve(){},retryable(){}},{});
+    study(new Admission('low'),{});
     window.strip.materials({},{});
     expect(window.strip.takeOpening('east-s1')).toBe(false);
   } finally { vi.unstubAllGlobals(); }
@@ -188,7 +189,7 @@ it.each([false,true])('keeps stale errors but never stamps a replacement overvie
   const outline={...put(new Uint8Array(7)),offsets:{[grid.hash]:0,[paint.hash]:6}};
   const rows=Array.from({length:36},(_,i)=>({key:'cell'+i,coverage:[0,0,800,800],
     fallback:grid,coarse:{...grid,layout:{}},paint:{192:paint}}));
-  const manifest=put(Buffer.from(JSON.stringify({schema:1,rows,overview:outline,shared:{far800:grid}})));
+  const manifest=put(Buffer.from(JSON.stringify({schema:1,mask:[0,0,800,800],rows,overview:outline,shared:{far800:grid}})));
   const release=[];
   let attempts=0;
   vi.stubGlobal('window',{});
