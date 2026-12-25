@@ -17,7 +17,8 @@ missed the map-data cache. Refs #1207.
 **Scripts.** `share-previews`, `test:perf` and `check-follow-link` used fixed December dates too. With the new
 feed the first two would have shown or measured no MARTA trains and still passed. They now take the first
 ordinary Monday or Friday from the feed the page loads (`scripts/feed-clock.mjs`) and exit with an error when no
-MARTA trains run. In `perf-budget.json`, `low-christmas-midtown` moved to 2026-12-28, an ordinary Monday in both
+MARTA trains run. The share pictures also stay out of the weeks when Christmas decor is up, which gives
+2027-01-04 with either feed. In `perf-budget.json`, `low-christmas-midtown` moved to 2026-12-28, an ordinary Monday in both
 feeds. The April and July entries never had MARTA trains; they now say so with `trains: false`.
 
 - Still fixed: the phone links in `docs/perf.md` and the default date of `scripts/program-sweep.mjs`.

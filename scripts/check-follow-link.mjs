@@ -5,7 +5,7 @@ import { launchChrome } from './chrome-cdp.mjs';
 import { feedClock } from './feed-clock.mjs';
 
 const base = process.argv[2] ?? 'http://localhost:5173';
-const clock = (await feedClock(async f => (await fetch(new URL('/data/ga/' + f, base))).json())).at('13:49', 'Follow link check', 4);
+const clock = (await feedClock(async f => (await fetch(new URL('/data/ga/' + f, base))).json())).at('13:49', 'Follow link check', { weekday: 4 });
 const browser = await launchChrome('follow-link-', ['--headless=new', '--enable-unsafe-swiftshader']);
 const socket = new WebSocket(browser.wsUrl);
 try {

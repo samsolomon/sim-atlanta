@@ -22,8 +22,10 @@ for (const { properties: { name } } of places.features) {
 for (const v of cameras.views) pages.set('view-' + v.id, v);
 const template = await readFile(join(dist, 'index.html'), 'utf8');
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
-// Fails here, before any picture, when the staged feed has no trains to show.
-const clock = (await feedClock(async f => JSON.parse(await readFile(join(web, 'public/data/ga', f), 'utf8')))).at('14:00', 'Share previews');
+// Fails here, before any picture, when the staged feed has no trains to show. The pictures stay up all
+// season, so their date is one without Christmas decor.
+const clock = (await feedClock(async f => JSON.parse(await readFile(join(web, 'public/data/ga', f), 'utf8')))).at('14:00', 'Share previews', { plain: true });
+console.log('Share pictures at ' + clock);
 const output = join(dist, 'previews');
 await mkdir(output, { recursive: true });
 const server = await createServer({root: web, server: {host: '127.0.0.1', port: 0}, logLevel: 'error'});

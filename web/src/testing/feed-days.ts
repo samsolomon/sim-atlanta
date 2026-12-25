@@ -17,12 +17,13 @@ export const FRIDAY = 4;
 export const feedStart = (services: Service[]) => Math.min(...services.filter((s) => s.days).map((s) => s.start));
 
 /** The first such weekday (0 = Monday) in the feed that runs its weekly service unchanged: a feed
- * marks a holiday by adding or removing services on its date, and those dates are passed over. */
-export function ordinaryDay(services: Service[], weekday = FRIDAY): number {
+ * marks a holiday by adding or removing services on its date, and those dates are passed over.
+ * `skip` passes over more dates. */
+export function ordinaryDay(services: Service[], weekday = FRIDAY, skip: (date: { month: number; day: number }) => boolean = () => false): number {
   const end = feedEnd(services);
   for (let ms = utc(feedStart(services)); ymdOf(ms) <= end; ms += DAY) {
     const ymd = ymdOf(ms);
-    if (weekdayOf(ymd) !== weekday) continue;
+    if (weekdayOf(ymd) !== weekday || skip({ month: Math.floor(ymd / 100) % 100, day: ymd % 100 })) continue;
     if (services.some((s) => s.added.includes(ymd) || s.removed.includes(ymd))) continue;
     if (services.some((s) => serviceRuns(s, { ymd, weekday }))) return ymd;
   }
