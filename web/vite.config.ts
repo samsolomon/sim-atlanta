@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import { configDefaults } from 'vitest/config';
 import { groundBakeCodePlugin, transportBakeCode } from './ground-bake-code';
+import { buildFlags } from './build-flags';
 
 // In dev, /api/* goes to the Cloudflare Worker running under wrangler dev.
 export default defineConfig(({ command }) => {
@@ -18,7 +19,7 @@ export default defineConfig(({ command }) => {
     console.warn('Building without /artmap.html. Deploying this build removes any previously hosted art map. To include it, copy the Studio bake to web/public/art/ before building.');
   }
   return {
-    define: { __CITY_STRIP__: false },
+    define: buildFlags,
     // Rust still bakes the legacy meshes locally. City and East Portal only consume the
     // profile manifest; don't copy unused binary meshes into the deployed static assets.
     plugins: [groundBakeCodePlugin(), (() => {

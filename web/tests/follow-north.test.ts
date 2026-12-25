@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
 import { atlanta, ordinaryDay, stagedServices } from '../src/testing/feed-days';
+import { buildFlags } from '../build-flags';
 
 // SKIP_BROWSER_TESTS=1: a machine whose Chrome has no GPU (CI) is too slow to draw City.
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -67,7 +68,7 @@ it.skipIf(!chrome || !staged)('keeps following a train that crosses into R16 whi
   const waiting: (() => void)[] = [];
   let released = false;
   const server = await createServer({
-    configFile: false, cacheDir: join(dir, 'vite'), logLevel: 'error',
+    configFile: false, define: buildFlags, cacheDir: join(dir, 'vite'), logLevel: 'error',
     server: { host: '127.0.0.1', port: 0, hmr: false },
     plugins: [{
       name: 'follow-north-test',

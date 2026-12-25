@@ -25,6 +25,7 @@ automatically. Edit them there.
 | Docs or data only | Tests and build |
 | Geometry (roads, bridges, buildings) | Tests and build; the road lint (once it exists); the `439abf84` crossing gate where relevant; matched stills. `pnpm test:perf` only if the change adds meshes, materials or shader programs |
 | Shared or per-frame code (traffic, loading, shaders, materials) | All of the above that apply, plus `pnpm test:perf`. The coordinator decides whether it needs an iPhone run |
+| City's camera, follow or board edges | All of the above that apply, plus every browser test on a Mac, since CI skips them: `pnpm --filter web test tests` |
 | A release | The full packaging pass and the iPhone A/B. Once per release, not once per PR |
 
 - **Tests and build** are what CI runs on every pull request (`.github/workflows/ci.yml`:
