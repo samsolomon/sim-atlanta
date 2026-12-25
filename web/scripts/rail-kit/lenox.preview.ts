@@ -90,8 +90,13 @@ export function lenox(low: boolean, cut: boolean, site = studySite) {
     for (const x of [3,13]) box(x,z+17,.62,.62,street,3.1,stone);
     box(1,z+16,.16,.16,street,4.6,metal);
     box(1,z+16,1.9,.48,street+4.6,.24,metal);
+  }
+  // The four pole lamps also burn by day. Keep them first in the
+  // same draw and expose the rest of the fittings only at night.
+  for (const z of [-12,149]) {
     for (const x of [.35,1.65]) box(x,z+16,.6,.54,street+4.4,.22,'#ffdd99',lights);
   }
+  const lampVertices = lights.vertices;
   part('north entrance', () => entrance(-12));
   part('south entrance', () => entrance(149));
   function mesh(builder: Builder, name: string, lit = false) {
@@ -104,20 +109,24 @@ export function lenox(low: boolean, cut: boolean, site = studySite) {
   }
   const station = mesh(b,'Lenox');
   station.userData.parts = parts;
-  return { station, lights:mesh(lights,'Night fittings',true), ground:mesh(context,'Study cover') };
+  return { station, lampVertices, lights:mesh(lights,'Night fittings',true), ground:mesh(context,'Study cover') };
 }
 
 const preview: Fixture = (params, low, night) => {
   const before = params.has('before'), cut = params.has('section');
-  const { station,lights,ground } = lenox(low,cut);
+  const { station,lights,ground,lampVertices } = lenox(low,cut);
   const colour = LINE_COLORS.blue;
   const car = new THREE.Mesh(cq400Geometry({cab:true,u0:0,u1:.25},colour),cq400Material(colour,{value:1},night));
   car.name = 'Scale CQ400';
   car.position.set(-6.8,studySite.base,cut ? 59 : 284);
   car.castShadow = true;
   station.visible = !before;
-  lights.visible = !before && !!night.value;
+  lights.visible = !before;
+  function setNight(on: boolean) {
+    lights.geometry.setDrawRange(0, on ? Infinity : lampVertices);
+  }
+  setNight(!!night.value);
   return { title:'Lenox', meshes:[ground,station,lights,car],
-    setNight(on) { lights.visible = !before && on; } };
+    setNight };
 };
 export default preview;

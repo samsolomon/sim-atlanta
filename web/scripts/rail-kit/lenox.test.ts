@@ -39,8 +39,12 @@ for (const low of [false,true]) {
         const [ground,shell,lights] = study.meshes;
         expect(surface(ground,-6.8,1,0,1)).toBe(cut ? undefined : 5.75);
         expect(shell.visible).toBe(!before);
-        expect(lights.visible).toBe(false);
+        expect(lights.visible).toBe(!before);
+        expect(lights.geometry.drawRange.count).toBe(48*3);
+        for (const x of [.35,1.65]) for (const z of [4,165])
+          expect(surface(lights,x,12,z)).toBeCloseTo(11.12);
         study.setNight!(true);
+        expect(lights.geometry.drawRange.count).toBe(Infinity);
         expect(lights.visible).toBe(!before);
       }
     }
