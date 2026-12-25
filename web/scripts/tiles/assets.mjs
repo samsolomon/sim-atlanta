@@ -20,20 +20,25 @@ async function verify(ref, bytes) {
     throw Error('Wrong strip digest');
 }
 
-// A wire reference is present only for bake-time gzip. The original hash
-// still addresses the uncompressed layout, including packed overview offsets.
+// Fetch sees the static file after the browser handles HTTP compression.
+// For base64 geometry also bind the decoded buffer to its layout hash.
 export async function packet(ref, get = fetch, signal) {
   checkRef(ref);
-  const wire = ref.wire ?? ref;
-  checkRef(wire);
-  const response = await get(prefix + wire.hash, { redirect: 'error', signal });
+  const body = ref.base64 ?? ref;
+  checkRef(body);
+  const ext = ref.ext ?? 'json';
+  if (!['bin', 'png', 'json'].includes(ext) || (ref.base64 && ext !== 'json') || ref.wire)
+    throw Error('Invalid strip format');
+  const response = await get(prefix + body.hash + '.' + ext, { redirect: 'error', signal });
   if (!response.ok) throw Error('Strip HTTP ' + response.status);
   const payload = await response.arrayBuffer();
-  await verify(wire, payload);
-  if (!ref.wire) return payload;
-  const raw = await new Response(
-    new Blob([payload]).stream().pipeThrough(new DecompressionStream('gzip'))
-  ).arrayBuffer();
+  await verify(body, payload);
+  if (!ref.base64) return payload;
+  const text = JSON.parse(new TextDecoder().decode(payload));
+  if (typeof text !== 'string') throw Error('Invalid strip base64');
+  const raw = (
+    Uint8Array.fromBase64 ? Uint8Array.fromBase64(text) : Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
+  ).buffer;
   await verify(ref, raw);
   return raw;
 }
@@ -42,7 +47,8 @@ export async function openStrip(pin, get = fetch, signal) {
   if (pin.schema !== 1) throw Error('Unsupported strip contract');
   const read = async (ref) => JSON.parse(new TextDecoder().decode(await packet(ref, get, signal)));
   const [look, strip] = await Promise.all([read(pin.look), read(pin.strip)]);
-  if (strip.schema !== 1 || !strip.prior || strip.prior !== look.release) throw Error('Mismatched strip indices');
+  if (strip.schema !== 1 || !strip.prior || strip.prior !== look.release)
+    throw Error('Mismatched strip indices');
   signal?.throwIfAborted();
   return { look, strip };
 }

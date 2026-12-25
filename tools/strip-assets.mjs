@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { gunzipSync } from 'node:zlib';
 import { checkRef, limit, prefix } from '../web/scripts/tiles/assets.mjs';
 
 function ref(data) {
@@ -42,7 +42,8 @@ function coverageParts(coverage, dataRoot, json) {
     }
     result.styles[group] = json(shard);
   }
-  if (Object.keys(files).length !== 3 || seen.size !== Object.keys(styles).length) throw Error('Extra coverage');
+  if (Object.keys(files).length !== 3 || seen.size !== Object.keys(styles).length)
+    throw Error('Extra coverage');
   return result;
 }
 
@@ -70,12 +71,15 @@ function packageGraph(lookRoot, stripRoot, dataRoot, dest) {
   const dir = join(dest, prefix);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dest, '_headers'), prefix + '*\n  Cache-Control: public, max-age=31536000, immutable\n');
-  function put(data, compress = true) {
-    const raw = ref(data);
-    const zip = compress && gzipSync(data, { level: 6 });
-    if (zip && zip.length < raw.bytes) raw.wire = ref(zip);
-    writeFileSync(join(dir, (raw.wire ?? raw).hash), raw.wire ? zip : data);
-    return raw;
+  // Hash the static body before transport compression. Keep binary layout
+  // references separate so overview offsets remain valid.
+  function put(data, ext = 'json') {
+    const spec = ref(data);
+    writeFileSync(join(dir, spec.hash + '.' + ext), data);
+    return spec;
+  }
+  function checkInput(spec) {
+    if ('wire' in spec || 'base64' in spec || 'ext' in spec) throw Error('Already packaged');
   }
   const json = (value) => put(Buffer.from(JSON.stringify(value)));
   const look = JSON.parse(readFileSync(join(lookRoot, 'look.json')));
@@ -88,10 +92,11 @@ function packageGraph(lookRoot, stripRoot, dataRoot, dest) {
 
   // Compact and upper packets are already gzip. Their worker decodes them once.
   function tile(spec) {
-    if (spec.wire) throw Error('Already packaged');
+    checkInput(spec);
     const b = read(join(lookRoot, 'tiles'), spec);
     if (inflate(b).length !== spec.raw) throw Error('Bad tile length');
-    put(b, false);
+    put(b, 'bin');
+    spec.ext = 'bin';
   }
   if (
     !look.upper['6/0/0'] ||
@@ -119,11 +124,20 @@ function packageGraph(lookRoot, stripRoot, dataRoot, dest) {
     const data = read(root, spec);
     if (bundled) {
       const start = index.overview.offsets[spec.hash];
-      if (!Number.isSafeInteger(start) || start < 0 || !bundle.subarray(start, start + data.length).equals(data))
+      if (
+        !Number.isSafeInteger(start) ||
+        start < 0 ||
+        !bundle.subarray(start, start + data.length).equals(data)
+      )
         throw Error('Wrong overview range');
     }
-    if (spec.wire) throw Error('Already packaged');
-    Object.assign(spec, put(data, !paint));
+    checkInput(spec);
+    if (paint) {
+      put(data, 'png');
+      spec.ext = 'png';
+    } else {
+      spec.base64 = json(data.toString('base64'));
+    }
   }
   function mesh(spec, bundled = false) {
     checkLayout(spec, true);
@@ -171,6 +185,7 @@ export function stage(lookRoot, stripRoot, dataRoot, out) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
-  if (process.argv.length !== 6) throw Error('Usage: node tools/strip-assets.mjs LOOK STRIP CITY_DATA NEW_OUT');
+  if (process.argv.length !== 6)
+    throw Error('Usage: node tools/strip-assets.mjs LOOK STRIP CITY_DATA NEW_OUT');
   console.log(JSON.stringify(stage(...process.argv.slice(2))));
 }

@@ -1,14 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import {
+  readdirSync,
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  rmSync,
+  existsSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { stage } from './strip-assets.mjs';
 import { packet, openStrip, replaceIfReady, readStyles } from '../web/scripts/tiles/assets.mjs';
 
-function fixture(t) {
+function fixture(t, fill = 42) {
   const root = mkdtempSync(join(tmpdir(), 'strip-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const dir = (name) => {
@@ -25,10 +33,24 @@ function fixture(t) {
     writeFileSync(join(folder, hash), data);
     return { hash, bytes: data.length };
   }
-  const b = Buffer.alloc(1024, 42),
-    base = put(strip, b);
-  const geo = { ...base, layout: { p: ['Uint16Array', 0, 3], idx: ['Uint16Array', 8, 3] } };
-  const paint = Object.fromEntries([192, 512, 800, 1152].map((n) => [n, base]));
+  const originals = new Map();
+  function distinct(seed, length = 1024) {
+    const data = Buffer.alloc(length, seed);
+    const spec = put(strip, data);
+    originals.set(spec.hash, data);
+    return spec;
+  }
+  const geo = (seed) => ({
+    ...distinct(seed),
+    layout: { p: ['Uint16Array', 0, 3], idx: ['Uint16Array', 8, 3] },
+  });
+  const paint = Object.fromEntries([192, 512, 800, 1152].map((n, i) => [n, distinct(10 + i, 37 + i)]));
+  const coarse = geo(1),
+    skyline = geo(2);
+  const parts = [coarse, skyline, paint[192]];
+  const bundle = Buffer.concat(parts.map((x) => originals.get(x.hash)));
+  const overview = put(strip, bundle);
+  originals.set(overview.hash, bundle);
   const rows = Array.from({ length: 36 }, (_, i) => {
     const x = -1000 + (i % 6) * 800,
       z = -11300 + Math.floor(i / 6) * 800;
@@ -37,13 +59,13 @@ function fixture(t) {
       key: '0/' + (37 + (i % 6)) + '/' + (26 + Math.floor(i / 6)),
       coverage,
       bounds: coverage,
-      coarse: geo,
-      skyline: null,
-      terrain: geo,
-      fallback: geo,
+      coarse,
+      skyline,
+      terrain: geo(fill),
+      fallback: geo(3),
       paint,
-      low: { width: 800, mesh: geo },
-      high: { width: 1152, mesh: geo },
+      low: { width: 800, mesh: geo(4) },
+      high: { width: 1152, mesh: geo(5) },
     };
   });
   const index = {
@@ -51,11 +73,16 @@ function fixture(t) {
     prior: 'a'.repeat(64),
     mask: [-1000, -11300, 3500, -6500],
     rows,
-    overview: { ...base, offsets: { [base.hash]: 0 } },
+    overview: { ...overview, offsets: { [coarse.hash]: 0, [skyline.hash]: 1024, [paint[192].hash]: 2048 } },
     reservations: {},
-    shared: { 500: geo, 800: geo, far500: geo, far800: geo },
+    shared: { 500: geo(6), 800: geo(7), far500: geo(8), far800: geo(9) },
   };
-  const tile = { ...put(tiles, gzipSync(b)), raw: b.length };
+  function tile(seed) {
+    const b = gzipSync(Buffer.alloc(128, seed));
+    const spec = put(tiles, b);
+    originals.set(spec.hash, b);
+    return { ...spec, raw: 128 };
+  }
   const coverage = { files: {}, styles: {}, pairs: [] };
   for (const id of ['board', 'east', 'south']) {
     const header = Buffer.from(JSON.stringify({ version: 1, areas: [{ id }] }));
@@ -70,22 +97,22 @@ function fixture(t) {
   const look = {
     release: index.prior,
     coverage,
-    rows: { s: [{ key: 'leaf', compact: tile, hot: {} }] },
+    rows: { s: [{ key: 'leaf', compact: tile(21), hot: {} }] },
     parents: { s: {} },
     tree: { leaf: {} },
-    upper: { '6/0/0': tile, '5/1/1': tile, '4/0/0': {} },
+    upper: { '6/0/0': tile(22), '5/1/1': tile(23), '4/0/0': {} },
   };
-  const build = () => {
+  const build = (target = out) => {
     writeFileSync(join(root, 'strip.json'), JSON.stringify(put(strip, Buffer.from(JSON.stringify(index)))));
     writeFileSync(join(root, 'look.json'), JSON.stringify(look));
-    return stage(root, root, root, out);
+    return stage(root, root, root, target);
   };
   const get = async (url) => new Response(readFileSync(join(out, url)));
-  return { out, build, get, look, index, b };
+  return { out, build, get, look, index, originals };
 }
 
 test('stage the reachable graph only and verify raw layout bytes through the browser reader', async (t) => {
-  const { out, build, get, b } = fixture(t);
+  const { out, build, get, originals } = fixture(t);
   const pin = build();
   assert.match(
     readFileSync(join(out, '_headers'), 'utf8'),
@@ -97,10 +124,47 @@ test('stage the reachable graph only and verify raw layout bytes through the bro
   assert.equal(strip.reservations, undefined);
   assert.equal(look.coverage.files, undefined);
   assert.deepEqual(Object.keys(look.coverage.styles).sort(), ['board', 'east', 'south']);
-  assert.equal(JSON.parse(new TextDecoder().decode(await packet(look.coverage.styles.east, get))).east.ground, 'AA==');
-  assert.ok(strip.rows[0].terrain.wire.bytes < b.length);
-  assert.deepEqual(Buffer.from(await packet(strip.rows[0].terrain, get)), b);
+  for (const group of ['board', 'east', 'south']) {
+    const json = await packet(look.coverage.styles[group], get);
+    assert.deepEqual(JSON.parse(Buffer.from(json)), { [group]: { ground: 'AA==' } });
+  }
+  const row = strip.rows[0];
+  const specs = [
+    row.coarse,
+    row.skyline,
+    row.terrain,
+    row.fallback,
+    row.low.mesh,
+    row.high.mesh,
+    ...Object.values(row.paint),
+    ...Object.values(strip.shared),
+    strip.overview,
+    look.rows.s[0].compact,
+    ...Object.values(look.upper),
+  ];
+  assert.equal(new Set(specs.map((x) => x.hash)).size, originals.size);
+  for (const spec of specs) assert.deepEqual(Buffer.from(await packet(spec, get)), originals.get(spec.hash));
+  assert.ok(row.terrain.base64);
+  assert.equal(row.paint[192].ext, 'png');
+  assert.equal(look.rows.s[0].compact.ext, 'bin');
   assert.throws(build);
+});
+
+test('staging is repeatable across clock changes including the pin', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1700000000000 });
+  const { out, build } = fixture(t),
+    pin = build();
+  t.mock.timers.tick(60000);
+  assert.deepEqual(build(out + '2'), pin);
+  const files = (root) =>
+    readdirSync(root, { recursive: true, withFileTypes: true })
+      .filter((f) => f.isFile())
+      .map((f) => {
+        const path = join(f.parentPath, f.name);
+        return [path.slice(root.length), readFileSync(path)];
+      })
+      .sort(([a], [b]) => a.localeCompare(b));
+  assert.deepEqual(files(out), files(out + '2'));
 });
 
 for (const fault of ['404', 'stale digest', 'truncated']) {
@@ -117,7 +181,8 @@ for (const fault of ['404', 'stale digest', 'truncated']) {
     await assert.rejects(openStrip(pin, bad));
     const { strip } = await openStrip(pin, get);
     const next = strip.rows[0].terrain;
-    const oneBad = (url) => (url.endsWith(next.wire.hash) ? bad(url) : get(url));
+    const expected = fault === '404' ? /HTTP 404/ : fault === 'truncated' ? /length/ : /digest/;
+    const oneBad = (url) => (url.endsWith(next.base64.hash + '.json') ? bad(url) : get(url));
     await assert.rejects(
       replaceIfReady(
         [strip.rows[0].paint[192], next],
@@ -125,7 +190,8 @@ for (const fault of ['404', 'stale digest', 'truncated']) {
           view = 'sharp';
         },
         oneBad
-      )
+      ),
+      expected
     );
     assert.equal(view, 'far');
     await replaceIfReady(
@@ -184,7 +250,8 @@ for (const [reason, breakIt] of [
   ['missing tree leaf', (f) => delete f.look.tree.leaf],
   ['unverified nested packet', (f) => (f.look.rows.s[0].compact.wire = { hash: '1'.repeat(64), bytes: 5 })],
   ['missing compact list', (f) => (f.look.rows = {})],
-  ['invalid attribute range', (f) => (f.index.rows[0].terrain.layout.p[2] = 10000)],
+  ['position count beyond packet', (f) => (f.index.rows[0].terrain.layout.p[2] = 600)],
+  ['position count indivisible by three', (f) => (f.index.rows[0].terrain.layout.p[2] = 10000)],
   ['missing parent position', (f) => delete f.index.rows[0].fallback.layout.p],
 ]) {
   test(reason + ' blocks staging', (t) => {
@@ -200,4 +267,61 @@ test('a valid stored blob cannot stand in for a different decoded packet', async
   const { strip } = await openStrip(build(), get);
   const stale = { ...strip.rows[0].terrain, hash: '0'.repeat(64) };
   await assert.rejects(packet(stale, get), /digest/);
+});
+
+test('the immutable rule covers only content addresses and never the release pin', async (t) => {
+  const { out, build, get } = fixture(t);
+  const pin = build();
+  assert.equal(
+    readFileSync(join(out, '_headers'), 'utf8'),
+    '/strip/v1/*\n  Cache-Control: public, max-age=31536000, immutable\n'
+  );
+  const root = join(out, 'strip/v1');
+  const names = readdirSync(root, { recursive: true });
+  assert.equal(names.length, 23);
+  for (const name of names) {
+    const bytes = readFileSync(join(root, name));
+    assert.match(name, /^[a-f0-9]{64}\.(json|png|bin)$/);
+    assert.ok(bytes.length < 25 * 1024 ** 2);
+    assert.equal(name.split('.')[0], createHash('sha256').update(bytes).digest('hex'));
+    assert.notEqual(bytes.toString(), JSON.stringify(pin));
+  }
+  for (const index of [pin.look, pin.strip]) assert.ok(names.includes(index.hash + '.json'));
+  assert.deepEqual(readdirSync(out).sort(), ['_headers', 'strip']);
+  assert.deepEqual(readdirSync(join(out, 'strip')), ['v1']);
+  await openStrip(pin, get);
+});
+
+test('an old tab keeps its far view when the next deploy omits an old packet', async (t) => {
+  const old = fixture(t);
+  const pin = old.build();
+  const tab = await openStrip(pin, old.get);
+  const next = fixture(t, 43);
+  const current = next.build();
+  const missing = [];
+  const get = async (url) => {
+    if (existsSync(join(next.out, url))) return next.get(url);
+    missing.push(url);
+    return new Response(null, { status: 404 });
+  };
+  const shared = tab.look.coverage.styles.board;
+  const needed = tab.strip.rows[0].terrain;
+  let view = 'far';
+  const publish = () => {
+    view = 'sharp';
+  };
+  await assert.rejects(replaceIfReady([shared, needed], publish, get), /HTTP 404/);
+  assert.deepEqual(missing, ['/strip/v1/' + needed.base64.hash + '.json']);
+  assert.equal(view, 'far');
+  await assert.rejects(openStrip(pin, get), /HTTP 404/);
+  const fresh = await openStrip(current, get);
+  await replaceIfReady([shared, fresh.strip.rows[0].terrain], publish, get);
+  assert.equal(view, 'sharp');
+});
+
+test('reject a forged extension before dispatch', async () => {
+  await assert.rejects(
+    packet({ hash: '1'.repeat(64), bytes: 1, ext: '../bad' }, () => assert.fail('fetched')),
+    /Invalid strip format/
+  );
 });
