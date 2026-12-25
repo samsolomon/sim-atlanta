@@ -1,6 +1,7 @@
 import { Raycaster, Vector3, type Mesh } from 'three';
 import { expect, it } from 'vitest';
-import { CAR_FLOOR, CAR_WIDTH } from '../../src/vignette/cq400';
+import { readFileSync } from 'node:fs';
+import { CAR_FLOOR, CAR_GAP, CAR_LENGTH, CAR_WIDTH, CQ400_DOORS } from '../../src/vignette/cq400';
 import { loadFixture } from './preview';
 import { study } from './buckhead.preview';
 import { medianStation, tracks } from './station-forms';
@@ -68,5 +69,57 @@ it('toggles only the fittings and keeps the comparison bare', async () => {
         'Temporary section', ...before ? [] : ['Buckhead'], ...night && !before ? ['Night fittings'] : [], 'Scale CQ400',
       ]);
     }
+  }
+});
+
+it('keeps the Low support beams under the folded roof', () => {
+  const { station } = medianStation(study, true);
+  for (const x of [-2.12, -2, -1.88, 1.88, 2, 2.12])
+    expect(hit(station, x, 8, 0)).toBeCloseTo(5.2 - .22 * Math.abs(x) + .09 * Math.hypot(1, .22), 4);
+});
+
+it('fades every pool to the underlying platform on both tiers', () => {
+  for (const low of [false, true]) {
+    const { lights } = medianStation(study, low);
+    expect(lights.material.transparent).toBe(true);
+    expect(lights.material.depthWrite).toBe(false);
+    const color = lights.geometry.getAttribute('color');
+    const pos = lights.geometry.getAttribute('position');
+    let fans = 0;
+    for (let i = 0; i < pos.count; i += 3) {
+      if (Math.abs(pos.getY(i) - CAR_FLOOR - .008) > .001) continue;
+      expect(color.getW(i)).toBeCloseTo(.72);
+      expect(color.getW(i+1)).toBe(0);
+      expect(color.getW(i+2)).toBe(0);
+      fans++;
+    }
+    expect(fans).toBe(130);
+  }
+});
+
+it('fits every Red Line doorway at a centred berth in both directions', () => {
+  const routes = JSON.parse(readFileSync('public/data/ga/routes.json', 'utf8')).routes;
+  const red = routes.find((r: { id: string }) => r.id === 'marta:route:RED');
+  const vehicles = JSON.parse(readFileSync('public/data/ga/vehicle-types.json', 'utf8'));
+  const type = vehicles.find((v: { id: string }) => v.id === red.vehicleType);
+  const count = Math.round(type.lengthM * type.typicalUnits / CAR_LENGTH);
+  expect(count).toBe(6);
+  const pitch = CAR_LENGTH + CAR_GAP;
+  expect(count * pitch - CAR_GAP).toBeCloseTo(141.9);
+  const { station } = medianStation(study, true);
+  for (const dir of [-1, 1]) for (const track of tracks) {
+    const x = track - Math.sign(track) * (CAR_WIDTH/2 + gap + .5);
+    const edges: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const centre = ((count - 1)/2 - i) * pitch;
+      const doors = i === 0 || i === count-1 ? CQ400_DOORS.cab : CQ400_DOORS.middle;
+      for (const door of doors) for (const side of [-1, 1]) {
+        const z = dir * (centre + (i < count/2 ? door : -door) + side * CQ400_DOORS.width/2);
+        edges.push(z);
+        expect(hit(station, x, 2, z)).toBeCloseTo(CAR_FLOOR);
+      }
+    }
+    expect(edges).toHaveLength(36);
+    expect(80 - Math.max(...edges.map(Math.abs))).toBeCloseTo(14.49);
   }
 });

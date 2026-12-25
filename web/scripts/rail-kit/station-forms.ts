@@ -158,7 +158,7 @@ export function medianStation(site: MedianSite, low: boolean) {
         b.box(Math.hypot(r-x,h(r)-h(x))+.04, .28, .2, 0, 0, z+6, frame, matrix);
     }
     for (const x of [-2, 2]) {
-      box(x, -6, .26, 90, 4.55, 5, cream);
+      box(x, -6, .26, 90, 4.55, low ? 4.76 : 5, cream);
       box(x, -6, .18, 89, 4.51, 4.56, '#ffe1ad', light);
       const bays = low ? 6 : 11;
       for (let i = 0; i <= bays; i++)
@@ -175,23 +175,32 @@ export function medianStation(site: MedianSite, low: boolean) {
       }
     }
   });
-  // Illustrative pools baked into the night batch. Fade to the platform
-  // colour without adding spotlights or blending transparent planes.
+  // The platform colour varies with shadow and tier. Let the actual
+  // surface show through the rim instead of guessing a night colour.
+  const poolStart = light.vertices;
   function pool(x: number, z: number, rx: number, rz: number) {
     const y = level + .008;
     for (let i = 0; i < 10; i++) {
       const rim = (j: number) => [x + rx * Math.cos(j * Math.PI / 5), y, z - rz * Math.sin(j * Math.PI / 5)];
-      light.tri([x, y, z], rim(i), rim(i + 1), '#49394a');
-      const c = new THREE.Color('#e3ab68');
-      light.col.splice(light.col.length - 9, 3, c.r, c.g, c.b);
+      light.tri([x, y, z], rim(i), rim(i + 1), '#e3ab68');
     }
   }
   for (const z of [-75, -59, 46, 59]) pool(0, z, 3.7, 4.8);
   for (let z = -46; z <= 34; z += 10) pool(0, z, 3.75, 5);
   function mesh(builder: Builder, name: string, lamps = false) {
-    const Material = lamps ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial;
-    const m = new THREE.Mesh(compactAttributes(builder.geometry({ byteNormals: true })),
-      new Material({ vertexColors: true }));
+    const geometry = builder.geometry({ byteNormals: true });
+    if (lamps) {
+      const rgb = geometry.getAttribute('color');
+      const rgba = new THREE.BufferAttribute(new Float32Array(rgb.count * 4), 4);
+      for (let i = 0; i < rgb.count; i++) {
+        const alpha = i < poolStart ? 1 : (i - poolStart) % 3 === 0 ? .72 : 0;
+        rgba.setXYZW(i, rgb.getX(i), rgb.getY(i), rgb.getZ(i), alpha);
+      }
+      geometry.setAttribute('color', rgba);
+    }
+    const m = new THREE.Mesh(compactAttributes(geometry), lamps
+      ? new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })
+      : new THREE.MeshLambertMaterial({ vertexColors: true }));
     m.name = name;
     m.position.y = baseY;
     m.castShadow = m.receiveShadow = !lamps;
