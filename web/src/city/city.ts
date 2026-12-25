@@ -3788,7 +3788,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       atm = a;
       const date = local(now), day = sceneryDay(date.doy);
       const season = () => {
+        const { epoch } = holiday;
         setHoliday(date);
+        if (holiday.epoch !== epoch) nightDirty = true; // 1180 Peachtree's sails change colour with it
         setGardenLightsDate(date);
         applySceneSeason(day);
       };

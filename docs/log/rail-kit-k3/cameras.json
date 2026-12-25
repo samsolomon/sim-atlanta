@@ -1,0 +1,92 @@
+[
+  {
+    "view": "plan",
+    "lighting": "day",
+    "eye": [
+      1,
+      103,
+      -38
+    ],
+    "target": [
+      0,
+      0,
+      -38
+    ],
+    "fov": 53
+  },
+  {
+    "view": "plan",
+    "lighting": "night",
+    "eye": [
+      1,
+      103,
+      -38
+    ],
+    "target": [
+      0,
+      0,
+      -38
+    ],
+    "fov": 53
+  },
+  {
+    "view": "approach",
+    "lighting": "day",
+    "eye": [
+      -8,
+      5,
+      32
+    ],
+    "target": [
+      0,
+      0,
+      -17
+    ],
+    "fov": 30
+  },
+  {
+    "view": "approach",
+    "lighting": "night",
+    "eye": [
+      -8,
+      5,
+      32
+    ],
+    "target": [
+      0,
+      0,
+      -17
+    ],
+    "fov": 30
+  },
+  {
+    "view": "frog",
+    "lighting": "day",
+    "eye": [
+      5.6,
+      2.3,
+      -9
+    ],
+    "target": [
+      3,
+      0,
+      -18
+    ],
+    "fov": 36
+  },
+  {
+    "view": "frog",
+    "lighting": "night",
+    "eye": [
+      5.6,
+      2.3,
+      -9
+    ],
+    "target": [
+      3,
+      0,
+      -18
+    ],
+    "fov": 36
+  }
+]
