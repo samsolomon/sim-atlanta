@@ -46,7 +46,7 @@ import type { Atmosphere } from '../core/atmosphere';
 import { parseCityCamera, type GroundCamera } from '../core/camera';
 import type { RoutesFile, TrainState } from '../model/types';
 import { makeProjector, type SceneManifest } from '../core/scene-data';
-import { prepareNorthExtension, prepareNorthLine, type createNorthLine } from './midtown-marta-rail';
+import { northExtensionRequests, prepareNorthLine, type createNorthLine } from './midtown-marta-rail';
 import { drawnAt } from './drawn-at';
 import { FOLLOW_CAMERA, keptCar, leadFirst, liveSource, needsHandoff, trainHidden, type Fix, type Followed, type VehicleFollow } from './vehicle-follow';
 import { alignment } from '../vignette/alignment';
@@ -462,14 +462,19 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // The North Line is built with its row, aside, and joins the row's group when City mounts it.
   const northLines = new WeakMap<object, { holder: THREE.Group; line: ReturnType<typeof createNorthLine> }>();
   const extensions = new WeakMap<SeamArea, () => void>();
-  function prepareRow(id: string, area: SeamArea): Build<void> | undefined {
-    if (id === 'r16') {
-      if (!area.northMount) throw Error('R16 requires mounted rails');
-      const pending = prepareNorthExtension(() => northLine, area.northMount.rails);
-      return (function* () {
-        extensions.set(area, yield* pending);
-      })();
-    }
+  const beginExtension = northExtensionRequests(() => northLine);
+  function beginRow(direction: string) {
+    if (direction !== 'r16') return { prepare: prepareStation };
+    const extension = beginExtension();
+    return {
+      validate: extension.validate,
+      *prepare(_: string, area: SeamArea) {
+        if (!area.northMount) throw Error('R16 requires mounted rails');
+        extensions.set(area, yield* extension.prepare(area.northMount.rails));
+      },
+    };
+  }
+  function prepareStation(id: string, area: SeamArea): Build<void> | undefined {
     if (id !== 'brookwood-station') return;
     return (function* () {
       northLines.set(area, yield* prepareNorthLine(area, rf, manifest.origin, trains.group, line => { if (northLine === line) northLine = undefined; }));
@@ -481,7 +486,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const streamSouth = streaming !== 'off';
   // The east strip: its rows stand on Midtown rows, so only the Midtown board loads them.
   const streamEast = eastRowsOn(query);
-  const mosaic = square && new square.SquareMosaic(DATA, midtown, midtown ? brookwoodGrid : undefined, prepareRow, streamSouth, streamEast);
+  const mosaic = square && new square.SquareMosaic(DATA, midtown, midtown ? brookwoodGrid : undefined, beginRow, streamSouth, streamEast);
   // Every area not loaded yet draws as the white study model (city/placeholder.ts). Its file loads
   // beside the board's build; it joins the scene before the first frame.
   const placeholderLoad = mosaic ? import('./placeholder').then(async m => {

@@ -358,6 +358,8 @@ export type PrepareRow = (id: Board, area: TrafficArea) => Build<void> | undefin
 export type ReadyRows = (built: Map<Board, TrafficArea>) => Promise<void> | undefined;
 
 export async function addSection(direction: Section, mounted: Map<Board, Area>, quality: TerrainQuality, signal: AbortSignal, options?: { northBuilding?: string; dataRoot?: string; brookwood?: BrookwoodGrid; prepare?: PrepareRow; ready?: ReadyRows;
+  /** Recheck dependencies after prewarming, before opening any joins. */
+  validate?: () => void;
   /** The bake script: record this row's ground (terrain/ground-bake.ts) instead of replaying a bake. */
   record?: (id: Board) => BakeRecorder | undefined;
   /** City loads south rows (?stream=1). Only then does the south band build its z 1100 edge as a join:
@@ -703,6 +705,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       signal.throwIfAborted();
       if (mounted.get('brookwood-station') !== station) throw Error('R16 lost the Station');
     }
+    options?.validate?.();
     connect(mounted, built);
   } catch (error) {
     // Aborted, or a seam failed validation: nothing of this section survives.

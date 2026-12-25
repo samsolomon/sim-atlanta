@@ -226,13 +226,29 @@ export function* prepareNorthLine(area: Parameters<typeof createNorthLineSteps>[
   return { holder, line };
 }
 
-// Stage against one Station. A delayed publish must never extend a retired line.
-export function* prepareNorthExtension(current: () => ReturnType<typeof createNorthLine>, rails: THREE.Mesh) {
-  const line = current();
-  if (!line) throw Error('R16 requires the Station North Line');
-  const commit = yield* line.prepareExtension(rails);
-  if (!commit || current() !== line) throw Error('R16 lost the North Line extension');
-  return () => { if (current() === line) commit(); };
+// One per City. Capture identity at request time, before the fetch and the build turn.
+export function northExtensionRequests(current: () => ReturnType<typeof createNorthLine>) {
+  let warned = false;
+  return () => {
+    const line = current();
+    function validate() {
+      if (current() !== line) throw Error('R16 lost the North Line');
+    }
+    function* prepare(rails: THREE.Mesh) {
+      validate();
+      if (!line) return () => {
+        if (!warned) {
+          warned = true;
+          console.warn('City: mounted R16 without the North Line');
+        }
+      };
+      const commit = yield* line.prepareExtension(rails);
+      if (!commit) throw Error('R16 lost the North Line extension');
+      validate();
+      return () => { if (current() === line) commit(); };
+    }
+    return { prepare, validate };
+  };
 }
 
 export function createNorthLine(...args: Parameters<typeof createNorthLineSteps>) {

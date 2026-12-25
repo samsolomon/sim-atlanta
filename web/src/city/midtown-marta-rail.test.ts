@@ -1,13 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { BoxGeometry, BufferAttribute, Group, type Material, type Mesh, Mesh as MeshClass, MeshBasicMaterial, Vector3 } from 'three';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { sceneToLonLat } from '../core/places';
 import type { RoutesFile, TrainState } from '../model/types';
 import type { TransportRun } from '../terrain/transport-data';
 import rows from './fixtures/midtown-rail.json';
 import {
   createNorthLine,
-  prepareNorthExtension,
+  northExtensionRequests,
   NORTH_LINE_VANISH_DEPTH,
   northCar,
   northLinePaths,
@@ -274,7 +274,17 @@ it('can discard a staged extension at every yield without moving the visible Sta
   rails.setAttribute('color', new BufferAttribute(new Float32Array(rails.getAttribute('position').count * 3), 3));
   const mesh = new MeshClass(rails, new MeshBasicMaterial());
   let current: typeof north | undefined = north;
-  const stage = () => prepareNorthExtension(() => current, mesh);
+  const begin = northExtensionRequests(() => current);
+  const stage = () => begin().prepare(mesh);
+  const request = begin();
+  current = undefined;
+  expect(() => request.validate()).toThrow('R16 lost the North Line');
+  const absent = begin();
+  current = north;
+  expect(() => absent.validate()).toThrow('R16 lost the North Line');
+  current = Object.assign(() => 0, north);
+  expect(() => request.validate()).toThrow('R16 lost the North Line');
+  current = north;
   const steps = stage();
   const labels: unknown[] = [];
   let next = steps.next();
@@ -307,4 +317,20 @@ it('can discard a staged extension at every yield without moving the visible Sta
   north.retract();
   expect(visibleCar()).toEqual([5700, false]);
   expect(north.bounds).toEqual(before);
+});
+
+it('warns only once across R16 requests with no Station line', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const begin = northExtensionRequests(() => undefined);
+    for (let i = 0; i < 2; ++i) {
+      const request = begin();
+      const finished = request.prepare(new MeshClass()).next();
+      expect(finished.done).toBe(true);
+      request.validate();
+      if (finished.done) finished.value();
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('without the North Line'));
+  } finally { warn.mockRestore(); }
 });
