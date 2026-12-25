@@ -7708,3 +7708,7 @@ A train travelling 1,100 m in one minute spent 16 seconds waiting for sharp grou
 ### 2026-12-25 · Counting the ground under a moving camera
 
 One check of the visible ground near the Buckhead join allocated about 4.11 MB. It projected every ground grid, even if the camera could see only one corner of one leaf. The strip study now rejects whole grids outside the view and stops at the first visible triangle when checking which leaves are present. A warmed refresh with a small camera shift and the same leaves measured 420–456 bytes including 80 bytes of measurement overhead. A separate timing pass lets us check the camera without measuring the cost of proving its coverage on every frame.
+
+### 2026-12-25 · The tracks that never went down
+
+Sam remembered the two middle tracks at Canterbury Junction dipping under the outer pair. The lidar shows the outer Red tracks climbing about 10 metres while the Gold pair keeps rising gently between them. By the [crossing](log/canterbury-split/1-crossing.jpg) the gap from one bed to the other is about 7 metres, so it does look like Gold goes under. A test runs a train along all four tracks and measures the space over its roof. With our deepest City girder, a Gold train touches the bridge. The shallower lab girder leaves 1.1 metres. The survey also caught the tops of the beams that tie the two bridges together. The model grew from 1,186 to 1,982 triangles on Low and now shows the whole crossing.
