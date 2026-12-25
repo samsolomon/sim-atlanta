@@ -3,6 +3,7 @@
 import { existsSync } from 'node:fs';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
+import { atlanta, ordinaryDay, stagedServices } from '../src/testing/feed-days';
 
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome',
@@ -43,7 +44,7 @@ it.skipIf(!chrome || !staged)('keeps MARTA and freight on the drawn tracks acros
       throw Error('Timed out waiting for ' + expression);
     };
     await send('Page.navigate', { url: server.resolvedUrls!.local[0] +
-      '?view=city&q=low&dev&cam=3495,-310,16,55,1500&t=2026-12-18T19:05:33Z&speed=0&clean' });
+      `?view=city&q=low&dev&cam=3495,-310,16,55,1500&t=${atlanta(ordinaryDay(stagedServices()), '14:05:33').toISOString()}&speed=0&clean` });
     await until('window.__cityDev?.areas().has("east-s9") && window.__cityDev?.areas().has("king")');
     await until('window.__cityDev.trains.eastTrack && typeof window.__cityDev.trains.eastClip === "function"');
     expect(await read('window.__cityDev.trains.bounds.maxX')).toBe(3500);
@@ -61,7 +62,8 @@ it.skipIf(!chrome || !staged)('keeps MARTA and freight on the drawn tracks acros
     expect(cars.length).toBeGreaterThanOrEqual(2);
     for (const car of cars) expect(car).toEqual({ inside: true, edge: 3500 });
     // The same test catches a board-sized material clip left on the freight
-    // source even if the offline route and section tests all pass.
+    // source even if the offline route and section tests all pass. Freight is not in the feed: its
+    // place comes from the clock alone, so this date stays fixed.
     await send('Page.navigate', { url: server.resolvedUrls!.local[0] +
       '?view=city&q=low&dev&cam=-605,-1300,6,63,335&t=2026-12-18T17:52:40.600Z&speed=0&clean' });
     await until('new URLSearchParams(location.search).get("cam")?.startsWith("-605,") && window.__cityDev?.areas().has("north-band")');
