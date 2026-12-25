@@ -49,6 +49,7 @@ export class LayerSelection {
   host:any;
   rows:any[];
   current:string|null=null;
+  backingDeadline?:number;
   last=0;
   permitted=new Set<string>();
   retried=new Map<string,number>();
@@ -91,7 +92,10 @@ export class LayerSelection {
     if(this.crossingToR16()){
       if(id==='r16')return true;
       // City calls eastFar.cover synchronously before removing the near row.
-      if(id==='east-s1')return !this.host.farReady(id);
+      // When the colour cannot arrive, tick still requires whiteIn and
+      // City shows that placeholder synchronously before removing S1.
+      if(id==='east-s1')return !this.host.farReady(id)&&!this.host.farUnavailable?.(id)
+        &&this.last<(this.backingDeadline??Infinity);
     }
     return this.host.needed(id)||(this.host.eastRows.includes(id)?wanted.includes(id):this.host.wanted(id));
   }
@@ -112,6 +116,10 @@ export class LayerSelection {
     this.last=t;
     const target=this.host.target(), wanted=this.wanted(target);
     const mounted=this.host.mounted();
+    // A busy loader or an out-of-range camera might never ask for colour.
+    // Use the existing selection clock and cancel the deadline on reversal.
+    if(mounted.has('east-s1')&&this.crossingToR16())this.backingDeadline??=t+15000;
+    else this.backingDeadline=undefined;
     // A near reservation can race an old strip or another in-flight build.
     // Re-check one time after the queue drains, even on a stationary camera.
     const outgoing=[...mounted.keys()].some(id=>this.managed(id)&&!this.keep(id,wanted)&&this.host.whiteIn(id));

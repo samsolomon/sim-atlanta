@@ -7616,3 +7616,7 @@ The tile study could stop a camera 800 m east of its destination. The target had
 ## 2026-12-26 · When the east side went white
 
 A single failed download left the eastern third of a phone view in white relief. The camera had arrived and the buildings were there, but the loader remembered the error as long as the row stayed in sight. We reproduced it by returning HTTP 503 once for the first eastern strip. The [old view](log/east-far-retry/failed.jpg) was still missing its roads after 30 seconds. In the [same view with a retry](log/east-far-retry/recovered.jpg), the roads and colour returned without another camera move. The row gets up to three retry rounds (six extra requests if both files fail), and a successful half of the download no longer needs to be fetched again.
+
+## 2026-12-26 · Waiting for colour at the board edge
+
+The strip study could leave a camera bound for x 1000 at x 1800 for more than 95 seconds after one lost file. At the requested target the failed eastern row was outside the phone view. We now let the camera cross on plain backing after the first failed retry. Looking closer to the edge at x 1700 showed why the next retry still matters. The road colour returned four seconds later without another move.

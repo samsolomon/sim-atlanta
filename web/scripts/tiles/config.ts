@@ -91,15 +91,15 @@ export default defineConfig(env=>{
         replace("const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing));",
           "const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing)) ?? wanted.find(id=>!failed.has(id)&&refine(id,view,FAR.orbitM));");
         replace('    group.add(land, masses);','    observePrograms(land); observePrograms(masses); group.add(land, masses);');
-        replace('held.clear();','for(const row of held.keys())forget(row); held.clear();');
-        replace('held.delete(row);','held.delete(row); forget(row);');
+        replace('held.clear();','for(const row of held.keys())forgetDetail(row); held.clear();');
+        replace('held.delete(row);','held.delete(row); forgetDetail(row);');
         replace('if (dirty) rebuild();\n      if (now', 'if (dirty) rebuild();\n      if(strip){updateCells(strip.masses.geometry);if(enabled)shade(strip.masses.geometry,night.value);}\n      if (now');
         replace('night.value = value;', 'night.value = value; if(strip) shade(strip.masses.geometry,value);');
         replace('farWindows(mesh.geometry, parts);', `{
         farWindows(mesh.geometry, parts);
         if(enabled){cells(mesh.geometry,parts); bindCrowns(mesh.geometry,parts,night.value);}
       }`);
-        return "import {cells} from '../../scripts/tiles/cells.mjs';\nimport {observePrograms,refine,rankRows,backing,hasDetail,forget,updateCells} from '../../scripts/tiles/session';\nimport {bindCrowns,shade} from '../../scripts/tiles/crowns.mjs';\nimport {loadReserved,prepare,publish,combine,enabled} from '../../scripts/tiles/prepare';\n"+code;
+        return "import {cells} from '../../scripts/tiles/cells.mjs';\nimport {observePrograms,refine,rankRows,backing,hasDetail,forget as forgetDetail,updateCells} from '../../scripts/tiles/session';\nimport {bindCrowns,shade} from '../../scripts/tiles/crowns.mjs';\nimport {loadReserved,prepare,publish,combine,enabled} from '../../scripts/tiles/prepare';\n"+code;
       }
     }]
   });

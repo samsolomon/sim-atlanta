@@ -142,3 +142,36 @@ it('keeps the east row at its own target or with no outstanding destination',()=
     expect(selection.keep('east-s1',['east-s1'])).toBe(true);
   }
 });
+
+
+it.each(['failed','deadline'])('releases to a verified placeholder only after %s',reason=>{
+  const {selection,host,mounted}=pendingWest();
+  host.farReady=()=>false;
+  let failed=false;
+  host.farUnavailable=()=>failed;
+  selection.tick(200);
+  selection.tick(14000);
+  expect(mounted.has('east-s1')).toBe(true);
+  failed=reason==='failed';
+  const t=failed?14200:15200;
+  host.whiteIn=()=>false;
+  selection.tick(t);
+  expect(mounted.has('east-s1')).toBe(true);
+  host.whiteIn=()=>true;
+  selection.tick(t+200);
+  expect(mounted.has('east-s1')).toBe(false);
+});
+it('cancels the placeholder deadline when the camera reverses onto S1',()=>{
+  const {selection,host,mounted}=pendingWest();
+  host.farReady=()=>false;
+  const destination=host.pendingTarget;
+  selection.tick(200);
+  host.pendingTarget=()=>undefined;
+  selection.tick(600);
+  host.pendingTarget=destination;
+  selection.tick(16000);
+  expect(mounted.has('east-s1')).toBe(true);
+  host.farReady=()=>true;
+  selection.tick(16200);
+  expect(mounted.has('east-s1')).toBe(false);
+});
