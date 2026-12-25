@@ -226,6 +226,15 @@ export function* prepareNorthLine(area: Parameters<typeof createNorthLineSteps>[
   return { holder, line };
 }
 
+// Stage against one Station. A delayed publish must never extend a retired line.
+export function* prepareNorthExtension(current: () => ReturnType<typeof createNorthLine>, rails: THREE.Mesh) {
+  const line = current();
+  if (!line) throw Error('R16 requires the Station North Line');
+  const commit = yield* line.prepareExtension(rails);
+  if (!commit || current() !== line) throw Error('R16 lost the North Line extension');
+  return () => { if (current() === line) commit(); };
+}
+
 export function createNorthLine(...args: Parameters<typeof createNorthLineSteps>) {
   return runSync(createNorthLineSteps(...args));
 }

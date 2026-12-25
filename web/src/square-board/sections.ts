@@ -373,9 +373,10 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   const square = direction === 'north' || direction === 'south';
   if (!square && !standsFree(direction) && !mounted.has(neighbors[direction][0])) throw Error(direction + ' requires ' + neighbors[direction][0]);
   const ids: (Patch | MidtownRow | SouthRow | EastRow)[] = square ? [`${direction}-band`, `${direction}-corner`] : [direction];
+  const station = direction === 'r16' ? mounted.get('brookwood-station') as TrafficArea | undefined : undefined;
   const share = sliceBudget();
   // After a drag stops, do not combine R16's allocation-heavy steps into a long idle slice.
-  const budget = share && direction === 'r16' ? (rest: number) => Math.min(3, share(rest)) : share;
+  const budget = share && direction === 'r16' ? (rest: number) => Math.min(6, share(rest)) : share;
   // A row off the board is a join only where City loads such rows; a row's own join to its parent always is.
   const joinsTo = (id: Board, other: Board) => !(id === 'south-band' && !options?.southRows && isSouthRow(other)) && !(!isEastRow(id) && !options?.eastRows && isEastRow(other));
   const buildJoins = (id: Board) => joins(id).filter((_, i) => joinsTo(id, neighbors[id][i]));
@@ -666,13 +667,14 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   if (budget) sectionWorkMs[direction] = Math.round(sliceStats.totalMs - workBefore);
   // A replayed bake that the mount left stale (fewer carves than baked) builds its ground now.
   for (const area of built.values()) area.groundSurface.endBake();
-  const north = built.get('r16'), station = mounted.get('brookwood-station') as TrafficArea | undefined;
+  const north = built.get('r16');
   try {
     // Before anything joins or cuts a neighbour, so a wait here never shows a half-made seam.
     const ready = options?.ready?.(built);
     if (ready) await ready;
     signal.throwIfAborted();
-    if (north && station) {
+    if (north) {
+      if (!station || mounted.get('brookwood-station') !== station) throw Error('R16 lost the Station');
       // R16's mount work also cuts the Station, so the seam is proved first.
       verifyAddition(mounted, built);
       const mount = mountNorthRowSteps(north, station, quality);
@@ -699,6 +701,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const spans = options?.ready?.(built);
       if (spans) await spans;
       signal.throwIfAborted();
+      if (mounted.get('brookwood-station') !== station) throw Error('R16 lost the Station');
     }
     connect(mounted, built);
   } catch (error) {

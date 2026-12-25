@@ -7,6 +7,7 @@ import type { TransportRun } from '../terrain/transport-data';
 import rows from './fixtures/midtown-rail.json';
 import {
   createNorthLine,
+  prepareNorthExtension,
   NORTH_LINE_VANISH_DEPTH,
   northCar,
   northLinePaths,
@@ -257,12 +258,24 @@ it('can discard a staged extension at every yield without moving the visible Sta
   const coords = line.pts.flatMap(p => sceneToLonLat(origin, ...p));
   const rf = { paths: [{ id: 'test', coords, cum: [...line.cum], routeId: 'marta:route:RED' }],
     routes: [{ id: 'marta:route:RED', color: '#d1282f' }] } as unknown as RoutesFile;
-  const north = createNorthLine({ group: new Group(), groundAt: () => -8.13 }, rf, origin, new Group())!;
+  const cars = new Group();
+  const north = createNorthLine({ group: new Group(), groundAt: () => -8.13 }, rf, origin, cars)!;
+  const train = { id: 'scheduled', pathId: 'test', routeId: 'marta:route:RED',
+    s: { value: 150, tier: 'scheduled' }, lengthM: { value: 90 } } as TrainState;
+  // A usable path draws cars. Only extended cars have running gear fitted to rail tops.
+  function visibleCar() {
+    expect(north([train], 1)).toBe(4);
+    const car = cars.children.find(o => o.visible) as Mesh<BoxGeometry, Material>;
+    return [car.material.clippingPlanes![1].constant, car.children.length > 0];
+  }
+  expect(visibleCar()).toEqual([5700, false]);
   const before = { ...north.bounds! };
   const rails = new BoxGeometry();
   rails.setAttribute('color', new BufferAttribute(new Float32Array(rails.getAttribute('position').count * 3), 3));
   const mesh = new MeshClass(rails, new MeshBasicMaterial());
-  const steps = north.prepareExtension(mesh);
+  let current: typeof north | undefined = north;
+  const stage = () => prepareNorthExtension(() => current, mesh);
+  const steps = stage();
   const labels: unknown[] = [];
   let next = steps.next();
   while (!next.done) {
@@ -273,14 +286,25 @@ it('can discard a staged extension at every yield without moving the visible Sta
   expect(labels.filter(label => label === 'north extension track')).toHaveLength(2);
   expect(labels).toContain('north extension tops');
   for (let i = 0; i < labels.length; i++) {
-    const cancel = north.prepareExtension(mesh);
+    const cancel = stage();
     for (let j = 0; j <= i; j++) cancel.next();
-    cancel.return(undefined);
+    cancel.return(undefined as never);
+    expect(visibleCar()).toEqual([5700, false]);
     expect(north.bounds).toEqual(before);
   }
   expect(north.bounds).toEqual(before);
-  next.value?.();
+  current = undefined;
+  next.value();
+  expect(north.bounds).toEqual(before);
+  expect(visibleCar()).toEqual([5700, false]);
+  current = north;
+  const publish = stage();
+  let result = publish.next();
+  while (!result.done) result = publish.next();
+  result.value();
+  expect(visibleCar()).toEqual([6500, true]);
   expect(north.bounds!.minZ).toBeLessThan(before.minZ);
   north.retract();
+  expect(visibleCar()).toEqual([5700, false]);
   expect(north.bounds).toEqual(before);
 });

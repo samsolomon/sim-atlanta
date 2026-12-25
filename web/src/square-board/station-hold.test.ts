@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { Mesh, type Object3D, Plane, Vector3 } from 'three';
 import { brookwoodGrid } from '../city/brookwood';
+import * as seam from '../city/north-seam-neighborhood';
 import { mountStationFragments } from '../city/north-seam-neighborhood';
 import { GroundGrid } from '../terrain/grid';
 import { createDowntownTerrain } from '../terrain/model';
@@ -97,6 +98,30 @@ it.skipIf(!ready)('draws the Station uncut until R16 commits, and puts it back w
     expect(station.carved.length).toBe(carves);
     expect(farBefore.length).toBeGreaterThan(0);
     expect(farLowered, 'the seam carve never lowered a far box, so this check proves nothing').toBe(true);
+    expect(farY0()).toEqual(farBefore);
+
+    // Close the generator explicitly at a completed Station cut, without draining it.
+    const originalLayers = station.group.children.slice();
+    const steps = seam.mountSeamBuildingsSteps;
+    const close = vi.spyOn(seam, 'mountSeamBuildingsSteps').mockImplementation(function* (...args) {
+      const work = steps(...args);
+      for (;;) {
+        const part = work.next();
+        if (part.done) throw Error('missing Station cut');
+        if (part.value === 'seam cut' && station.terrainAt(...CENTRE)! < height - 1) {
+          work.return(undefined as never);
+          throw Error('closed after Station cut');
+        }
+        yield part.value;
+      }
+    });
+    frame = () => { };
+    try {
+      await expect(addSection('r16', mounted, 'low', new AbortController().signal, options)).rejects.toThrow('closed after Station cut');
+    } finally { close.mockRestore(); }
+    expect(station.terrainAt(...CENTRE)).toBe(height);
+    expect(station.group.children.map(o => o.uuid)).toEqual(originalLayers.map(o => o.uuid));
+    expect(uncut()).toBe(true);
     expect(farY0()).toEqual(farBefore);
 
     // A step that fails after the cut puts the Station back too.

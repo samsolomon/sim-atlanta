@@ -46,7 +46,7 @@ import type { Atmosphere } from '../core/atmosphere';
 import { parseCityCamera, type GroundCamera } from '../core/camera';
 import type { RoutesFile, TrainState } from '../model/types';
 import { makeProjector, type SceneManifest } from '../core/scene-data';
-import { prepareNorthLine, type createNorthLine } from './midtown-marta-rail';
+import { prepareNorthExtension, prepareNorthLine, type createNorthLine } from './midtown-marta-rail';
 import { drawnAt } from './drawn-at';
 import { FOLLOW_CAMERA, keptCar, leadFirst, liveSource, needsHandoff, trainHidden, type Fix, type Followed, type VehicleFollow } from './vehicle-follow';
 import { alignment } from '../vignette/alignment';
@@ -463,11 +463,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const northLines = new WeakMap<object, { holder: THREE.Group; line: ReturnType<typeof createNorthLine> }>();
   const extensions = new WeakMap<SeamArea, () => void>();
   function prepareRow(id: string, area: SeamArea): Build<void> | undefined {
-    if (id === 'r16' && area.northMount && northLine) {
-      const line = northLine, rails = area.northMount.rails;
+    if (id === 'r16') {
+      if (!area.northMount) throw Error('R16 requires mounted rails');
+      const pending = prepareNorthExtension(() => northLine, area.northMount.rails);
       return (function* () {
-        const commit = yield* line.prepareExtension(rails);
-        if (commit) extensions.set(area, () => { if (northLine === line) commit(); });
+        extensions.set(area, yield* pending);
       })();
     }
     if (id !== 'brookwood-station') return;
