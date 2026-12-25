@@ -3,6 +3,9 @@ import fixture from 'virtual:roads';
 import {adapt,buildRoadStudy} from './adapter';
 import {roadLint} from '../../../src/terrain/road-lint';
 import {ribbons} from '../../../src/terrain/connector-corridor';
+import * as T from 'three';
+import {channel,financialCenter} from './afc';
+import afc from '../../../../pipeline/prototypes/ga400/afc.json';
 
 it('binds all new axes before resolving ribbons',()=>{
   expect(Object.keys(fixture.ways).length).toBeGreaterThan(0);
@@ -15,9 +18,9 @@ for (const tier of ['low','high'] as const) for(const [name,patch] of Object.ent
     const study=buildRoadStudy(city,grid,tier);
     try {
       const {transport,surface}=study;
-      const [id,x,z,h] = name==='peachtree' ? [96433091,2216,-10386,303.15]
+      const [id,x,z,h] = (name==='peachtree'||name==='afc') ? [96433091,2216,-10386,303.15]
         : name==='stack' ? [274792332,3144,-7644,278.66] : [38982156,2065,-6500,0];
-      const run=patch.roads.find(r=>r.way===id)!;
+      const run=city.terrainTransport!.roads[patch.roads.findIndex(r=>r.way===id)];
       const levelAt=(x:number,z:number)=>transport.deckAt(x,z,run);
       const y=levelAt(x,z);
       expect(y).not.toBeNull();
@@ -33,9 +36,110 @@ for (const tier of ['low','high'] as const) for(const [name,patch] of Object.ent
       if(name==='peachtree'){
         // Re-run the actual lint against an impossible girder depth.
         const bad=roadLint(transport.group,[{id:name,bounds,terrain:[],terrainAt:surface.sampleScene.bind(surface)}],
-          {bridges:[{id:String(id),board:name,box:bounds,levelAt,depthM:6,crossings:[{x,z,spanM:14}]}]});
+          {bridges:[{id:String(id),board:name,box:bounds,levelAt,depthM:.95+br.clearanceM!-4.8,crossings:[{x,z,spanM:14}]}]});
         expect(bad.boards[name].bridgeLowClearance).toBe(1);
       }
     } finally {study.dispose();}
   });
 }
+
+
+it('keeps both road and track envelopes clear below one continuous AFC lid',()=>{
+  const scene=new T.Scene();
+  const {city,grid}=adapt(fixture.patches.afc);
+  const studies=(['low','high'] as const).map(t=>buildRoadStudy(city,grid,t));
+  const frame=financialCenter(scene);
+  const shell=scene.children.find(o=>o instanceof T.Mesh && o.castShadow) as T.Mesh;
+  (shell.material as T.Material).side=T.DoubleSide;
+  const ray=new T.Raycaster();
+  const up=new T.Vector3(0,1,0);
+  expect(frame(112,true)).toMatchObject({shellTriangles:2380,approachTriangles:1980});
+  for(const c of afc.channels){
+    const {end,grade,offset}=channel(c);
+    const half=c.width>10?6.5:2;
+    let minimum=Infinity,terrainClearance=Infinity;
+    for(let j=0;j<=Math.ceil(end);j++){
+      const s=end*j/Math.ceil(end);
+      // Exclude the two visual back faces inside the clipped recess.
+      if(Math.min(Math.abs(s-4),Math.abs(s-end+4))<1)continue;
+      for(const u of [-half,0,half]){
+        const p=offset(s,u),base=grade(s)-323.8;
+        ray.set(new T.Vector3(p.x,base+.7,p.y),up);
+        const hit=ray.intersectObject(shell,false)[0];
+        if(!hit)throw Error('Missing cover '+[c.id,s,u]);
+        minimum=Math.min(minimum,hit.point.y-base);
+        if(c.width>10)for(const study of studies){
+          const y=study.surface.sampleScene(p.x,p.y);
+          if(y===null)throw Error("Missing GA 400 surface");
+          terrainClearance=Math.min(terrainClearance,hit.point.y-y);
+        }
+      }
+    }
+    console.log(c.id,minimum,terrainClearance);
+    if(c.width>10)expect(terrainClearance).toBeGreaterThanOrEqual(4.9);
+    expect(minimum).toBeGreaterThanOrEqual(c.width>10?4.9:5.5);
+  }
+  for(const study of studies)study.dispose();
+});
+
+type Wall={ribbon:string|null;side:number;pts:[number,number][]};
+for(const tier of ['low','high'] as const)it('checks I-85 shoulders, flyover foot and stacked ramp '+tier,async()=>{
+  const patch=fixture.patches.stack;
+  const {city,grid}=adapt(patch);
+  const log=globalThis as {__wallRuns?:Wall[]};
+  log.__wallRuns=[];
+  const study=buildRoadStudy(city,grid,tier);
+  try{
+    const run=(id:number)=>city.terrainTransport!.roads[patch.roads.findIndex(r=>r.way===id)];
+    const y=(id:number,x:number,z:number)=>study.transport.deckAt(x,z,run(id));
+    const walls=(id:number,side:number)=>log.__wallRuns!.filter(w=>w.ribbon===id+'/0'&&w.side===side);
+    const reach=(w:Wall)=>w.pts.map(p=>p[0]);
+    const far=walls(484018488,1);
+    expect(far).toHaveLength(1);
+    expect(Math.max(...reach(far[0]))-Math.min(...reach(far[0]))).toBeGreaterThan(90);
+    expect(far[0].pts[0]).toEqual(walls(38985096,1)[0].pts.at(-1));
+    // The fork-facing walls must start after the physical shoulder split.
+    for(const [main,link,nose] of [[38985086,38985087,3158],[484018488,637254521,3139]]){
+      const ramp=walls(link,1),through=walls(main,0);
+      expect(ramp).toHaveLength(1);
+      expect(through).toHaveLength(1);
+      for(const wall of [ramp[0],through[0]]){
+        const x=Math.max(...reach(wall));
+        expect(x).toBeGreaterThan(nose-2);
+        expect(x).toBeLessThan(nose+1);
+      }
+      expect(ribbons.find(r=>r.id===(main===38985086?38985084:38985096))!.rows.filter(r=>r.added).length).toBeGreaterThan(8);
+    }
+    const x=3093,z=-7666;
+    const box={minX:x-15,maxX:x+15,minZ:z-15,maxZ:z+15};
+    const levelAt=(u:number,v:number)=>y(274792332,u,v);
+    const {bridges}=roadLint(study.transport.group,[{id:'stack',bounds:box,terrain:[],terrainAt:study.surface.sampleScene.bind(study.surface)}],
+      {bridges:[{id:'flyover',board:'stack',box,levelAt,depthM:.95,crossings:[{x,z,spanM:14,deck:true}]}]});
+    const c=bridges![0];
+    expect(c.clearanceAt?.[4]).toBe('tread');
+    expect(c.clearanceM!).toBeGreaterThanOrEqual(4.9);
+    const [cx,cz]=c.clearanceAt!;
+    expect(y(38985094,cx,cz)).not.toBeNull();
+    await expect.poll(()=>study.piers.mesh.count).toBeGreaterThan(0);
+    const mesh=study.piers.mesh;
+    for(const [px,pz,id] of [[3164,-7638,38985086],[3080,-7672,38985094]]){
+      const matrices=Array.from({length:mesh.count},(_,i)=>{
+        const m=new T.Matrix4();mesh.getMatrixAt(i,m);return m;
+      });
+      const pier=matrices.find(m=>Math.hypot(m.elements[12]-px,m.elements[14]-pz)<1&&m.elements[5]>15);
+      expect(pier).toBeDefined();
+      // Sample concentric shells around the full oriented foot against the
+      // actual lower deck. The first hit bounds the drawn margin to 10 cm.
+      let distance=Infinity;
+      for(const u of [-.5,.5])for(const v of [-.5,.5]){
+        const p=new T.Vector3(u,0,v).applyMatrix4(pier!);
+        for(let a=0;a<Math.PI*2;a+=.04)for(let k=0;k<Math.min(14,distance);k+=.1){
+          if(y(id,p.x+k*Math.cos(a),p.z+k*Math.sin(a))!==null){distance=k;break;}
+        }
+      }
+      console.log(tier,id,'foot to slab',distance,'stack clearance',c.clearanceM,c.clearanceAt);
+      expect(distance).toBeGreaterThan(3);
+      expect(distance).toBeLessThan(14);
+    }
+  }finally{study.dispose();}
+});

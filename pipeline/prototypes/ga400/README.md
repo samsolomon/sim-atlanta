@@ -26,6 +26,7 @@ cp "$G"/{windows.json,axes.json,crossings.csv} "$D/"
 .venv/bin/python "$G/register.py" "$D"
 cmp "$G/register.csv" "$D/register.csv"
 .venv/bin/python "$G/fixture.py" "$D"
+.venv/bin/python "$G/afc_sweep.py"
 cd web
 export ROAD_STUDY="$D/fixture.json"
 pnpm exec tsc -p scripts/tiles/roads/tsconfig.json
@@ -35,6 +36,8 @@ ROAD_PARITY="$D/legacy.sha" pnpm exec vitest run --config scripts/tiles/roads/co
 pnpm exec vite --config scripts/tiles/roads/config.ts
 ```
 
-Open [the lab](http://127.0.0.1:5487/scripts/tiles/roads/?site=stack&tier=low) with site stack, peachtree, edge or control and tier low or high. Use window.roadRender(night, held, 35, 54) after the idle support pass. Separately build base and head with identical staged data using pnpm --filter web build:app. From repo root run `node web/scripts/tiles/roads/parity.mjs "$BASE_DIST" web/dist`. Stop on any difference. The control test uses two separate process starts, unmodified legacy input then the adapter with no additions. It hashes the resolved owner snapshot, paint operations, generated mesh arrays and pier matrices for downtown and south-band at both tiers. The public app never imports the experiment.
+Open [the lab](http://127.0.0.1:5487/scripts/tiles/roads/?site=stack&tier=low) with site stack, peachtree, edge, afc or control and tier low or high. Use window.roadRender(night, held, 35, 54) after the idle support pass. Separately build base and head with identical staged data using pnpm --filter web build:app. From repo root run `node web/scripts/tiles/roads/parity.mjs "$BASE_DIST" web/dist`. Stop on any difference. The control test uses two separate process starts, unmodified legacy input then the adapter with no additions. It hashes the resolved owner snapshot, paint operations, generated mesh arrays and pier matrices for downtown and south-band at both tiers. The public app never imports the experiment.
 
-The adapter adds ways only at study module initialization. I-85 38982156 and 369529892 reuse the existing east axes. Crossing lint samples three known spans including the south exit. Peachtree uses one inferred seven-lane section instead of overlapping a separately mapped turn on the shared slab. Approach grading, bank feather, support placement and terminal sections are provisional. See [proof and limitations](../../../docs/log/ga400-register/README.md).
+The adapter adds ways only at study module initialization. I-85 38982156 and 369529892 reuse the existing east axes. Crossing lint also probes the lower ramp at the stack and the south exit. Peachtree uses one inferred seven-lane section instead of overlapping a separately mapped turn on the shared slab. Approach grading, bank feather, support placement and terminal sections are provisional. See [proof and limitations](../../../docs/log/ga400-register/README.md).
+
+The [AFC register](afc.json) is a shared study input. The standalone sweep needs NumPy and Shapely and rejects wall margins under 0.5 m. Use the [portal camera calls](../../../docs/log/ga400-register/README.md#atlanta-financial-center--first-massing-review) for the two ends of the same pass.
