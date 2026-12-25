@@ -7566,3 +7566,7 @@ A second surprise came from the underside of a bridge. Removing it could change 
 ### 2026-12-24 · Two walks into Buckhead
 
 From above, the [north entrance](log/rail-kit-buckhead/north-day.jpg) looks like one bridge across GA 400. In the model each arm meets its own landing. Dropping one landing by 70 cm exposed a 6 cm lip where the flat hall deck overlapped the sloping walk. The deck now ends at the hall wall, and the window posts stay vertical on both approaches. The [platform view](log/rail-kit-buckhead/platform-night.jpg) shows the paired lamps after dark. Low uses 1,266 triangles by day and 1,780 with the night fittings. The station stays in the Models lab while the highway section takes shape.
+
+### 2026-12-24 · The extra track at Lindbergh
+
+The [third track](log/rail-kit-lindbergh/pocket-day.jpg) bends between two running lines south of [Lindbergh Center](log/rail-kit-lindbergh/hall-day.jpg). All four connectors are shorter than the kit’s 112 m turnout exit, so the rails follow the mapped bends and share a single top surface through the crossings. The addition costs 1,048 Low triangles. The bigger surprise was in the timetable. Fourteen weekday Red arrivals pair with departures nine minutes later. The first arrival, at 21:07, has no matching departure. On December 24 every Red call runs through. The track is in the Models lab. Any future animation of the reversing move will be inferred.
