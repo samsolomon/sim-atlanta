@@ -68,6 +68,13 @@ export function lenox(low: boolean, cut: boolean, site = studySite) {
     }
     for (const side of [-1,1]) {
       const front = z+side*11.5;
+      // Meet the actual faceted arch on both tiers. Avoid bars floating
+      // above the lower six-panel vault.
+      for (let i = 2; i <= panels-2; i += low ? 1 : 2) {
+        const [x,y] = arch(i);
+        box(x,front,.16,.26,sill,y-sill,metal);
+      }
+      box(8,front,12.9,.26,sill,.16,metal);
       for (const x of [3,13]) box(x,front,.74,.74,street,3.6,stone);
       box(8,front+side*.18,6,.4,street,2.65,'#33434a');
       for (const x of [6,8,10]) {
@@ -78,6 +85,7 @@ export function lenox(low: boolean, cut: boolean, site = studySite) {
         box(8+side*6,z+dz,.28,.32,street,3.6,metal);
       box(8+side*6,z,.14,22,street+2.7,.22,'#ffedcf',lights);
     }
+    box(8,z+17,16,11,street,.04,stone);
     box(8,z+15,12,7,street+3.1,.4,stone);
     for (const x of [3,13]) box(x,z+17,.62,.62,street,3.1,stone);
     box(1,z+16,.16,.16,street,4.6,metal);
