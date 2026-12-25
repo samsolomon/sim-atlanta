@@ -1,4 +1,6 @@
 import {financialCenter} from './afc';
+import {baseGround} from './afc-facade';
+import afcSite from '../../../../pipeline/prototypes/ga400/afc.json';
 import * as THREE from 'three';
 import fixture from './fixture';
 import {adapt,buildRoadStudy} from './adapter';
@@ -22,6 +24,7 @@ const tier=params.get('tier')==='low'?'low':'high';
 const site=params.get('site')??'peachtree';
 const {city,grid}=site==='control'?await control():adapt(fixture.patches[site]);
 const study=buildRoadStudy(city,grid,tier);
+if(site==='afc')study.surface.carve(baseGround(afcSite.towers.map(t=>t.ring)));
 const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(32,16/9,1,850);
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
 renderer.setSize(1280,720);
@@ -41,8 +44,10 @@ scene.add(ground,study.transport.group,study.piers.group,sky,sun,sun.target);
 const poses: Record<string,number[]> = {
   peachtree:[2216,-10386,303.15],stack:[3130,-7665,270],edge:[2065,-6500,267.5],control:[-138,1018,309],
 };
-const afc=site==='afc'?financialCenter(scene):undefined;
+const afc=site==='afc'?financialCenter(scene,tier,params.get('finish')==='batch'?'batch':'grid'):undefined;
 if(afc){
+  // The City's double-sided landmark material shadows its own roofs in this light without a bias.
+  sun.shadow.bias=-.0012;
   renderer.localClippingEnabled=true;
   poses.afc=[2262,-10338,296];
 }
@@ -66,13 +71,13 @@ const overhead=forms.map(({mesh,keep})=>{
 });
 function render(night:boolean,held:boolean,angle=35,tilt=54,front=0,view='north') {
   const evidence=afc?.(front,night);
-  const distance=afc && view==='overview'?400:150;
+  const distance=afc && view==='overview'?400:afc && view==='court'?105:150;
   if(afc){
     scene.background=new THREE.Color(night?0x111a31:0xaecbdf);
     scene.fog=new THREE.Fog(scene.background,distance+65,distance+275);
     camera.fov=view==='context'?62:view==='overview'?46:32;
     camera.updateProjectionMatrix();
-    poses.afc=view==='overview'?[2250,-10396,312]:view==='north'?[2262,-10338,296]:view==='south'?[2370,-10196,293]:[2268,-10339,333];
+    poses.afc=view==='overview'?[2250,-10396,312]:view==='north'?[2262,-10338,296]:view==='south'?[2370,-10196,293]:view==='court'?[2238,-10308,307]:[2268,-10339,333];
   }
   const [x,z,h]=poses[site],y=h-323.8;
   const t=tilt*Math.PI/180,a=angle*Math.PI/180;
@@ -90,7 +95,7 @@ function render(night:boolean,held:boolean,angle=35,tilt=54,front=0,view='north'
   renderer.render(scene,camera);
   const pin=new THREE.Vector3(2138,292.5-323.8,-10586).project(camera);
   return {station:afc?[(pin.x+1)*640,(1-pin.y)*360]:undefined,distance,evidence,site,tier,held,night,angle,tilt,piers:study.piers.mesh.count,
-    triangles:renderer.info.render.triangles,range:forms.map(f=>f.keep),draws:renderer.info.render.calls};
+    triangles:renderer.info.render.triangles,range:forms.map(f=>f.keep),draws:renderer.info.render.calls,programs:renderer.info.programs?.length};
 }
 Object.assign(window,{roadRender:render});
 render(false,false);
