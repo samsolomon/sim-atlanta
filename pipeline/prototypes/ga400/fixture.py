@@ -89,15 +89,16 @@ def fixture(folder):
             # carriageways. Keep the source offsets for the survey register.
             roads = [r for r in roads if r['way']!=96433165]
             deck = next(r for r in roads if r['way']==96433091)
-            axis = LineString([(2186,-10361),(2205,-10389),(2222,-10411),
-                               (2243,-10437),(2265,-10463)])
+            span = json.loads((HERE/'peachtree.json').read_text())
+            full = LineString(span['axis'])
+            axis = LineString(span['axis'][1:-1])
+            heights = span['profile']
             # Same seven lanes and sidewalk bands through both landings.
             # Extend the tread down the approaches to meet the painted streets.
-            bed = 292.2
+            bed = span['cut']
             s = line_locate_point(axis,p)
             bank = np.minimum(s,axis.length-s)
-            grade = np.interp(s,[0,axis.length],[303.4,302.35])
-            full = LineString([(2161,-10320),*axis.coords,(2296,-10498)])
+            grade = np.interp(s,[0,axis.length],[heights[1],heights[-2]])
             edge = distance(full,p)
             bank_mix = np.clip((bank-3)/12,0,1)
             level = grade - .06 - (grade-.06-bed)*bank_mix
@@ -106,19 +107,20 @@ def fixture(folder):
             stations = np.cumsum([0,*np.linalg.norm(np.diff(full.coords,axis=0),axis=1)])
             ticks = np.unique(np.r_[stations,np.arange(0,full.length,3)])
             deck.update(pts=[list(full.interpolate(t).coords[0]) for t in ticks],
-                        deckNavd88M=np.interp(ticks,stations,[303.4,303.4,303.23,302.94,302.55,302.35,302.35]).tolist(),
-                        crossSection=dict(width=26,lanes=7,opposing=4),bridgeLayer=1)
+                        deckNavd88M=np.interp(ticks,stations,heights).tolist(),
+                        crossSection=span['section'],bridgeLayer=1,retainEndsM=span['retainEndsM'])
             roads = [r for r in roads if r.get('name') != deck['name'] or r is deck]
             # Join each offset bank to its own mapped approach. Clip the
             # overlapping tails at the same section as the bridge pavement.
             right = axes['96433177']['pts'][3:] + axes['980853014']['pts'][1:]
             left = list(reversed(axes['957808816']['pts'][:-5]))
             for i,side in enumerate([-1,1]):
-                walk = full.offset_curve(side*14.35)
+                walk = full.offset_curve(side*span['walkOffset'])
                 roads.append(dict(way=-1-i,bridgeLayer=1,cls='footway',sub='sidewalk',
                                   kind='bridge',pts=list(walk.coords)))
-                ends = full.offset_curve(side*6.5).coords
-                south = [(2152+side*6.5,-10300),(2140+side*6.5,-10265),(2124+side*6.5,-10210)]
+                offset = side*span['approachOffset']
+                ends = full.offset_curve(offset).coords
+                south = [(x+offset,z) for x,z in span['south']]
                 for j,approach in enumerate([south,left if side<0 else right]):
                     roads.append(dict(way=-10-2*i-j,cls='primary',kind='ground',pts=[ends[-j],*approach]))
         if name=='afc':
@@ -204,7 +206,10 @@ def fixture(folder):
         manifest = dict(version=1,bounds=bounds,vertical=dict(crs='EPSG:5703',sceneZeroNavd88M=323.8),
             encoding='signed int16 little-endian',scaleM=.01,offsetM=250,noData=-32768,
             rows=len(grid),cols=len(grid[0]),stepM=5,sha256='study-'+name)
-        result['patches'][name]=dict(manifest=manifest,heights=np.rint((grid.ravel()-250)*100).astype(int).tolist(),roads=roads)
+        result['patches'][name]=dict(manifest=manifest,heights=np.rint((grid.ravel()-250)*100).astype(int).tolist(),roads=roads,
+            rail=[dict(cls='subway',kind='ground',replaced=True,pts=c['before']+c['axis']+c['after'])
+                  for c in json.loads((HERE/'afc.json').read_text())['channels'][1:3]]
+                 if name in ('afc','peachtree') else [])
     (folder/'fixture.json').write_text(json.dumps(result))
 
 

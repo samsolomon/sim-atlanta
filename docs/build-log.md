@@ -7578,3 +7578,7 @@ The profile describes an at-grade station, but the [cutaway](log/rail-kit-lenox/
 ### 2026-12-24 · Four rails become eight
 
 At [Canterbury Junction](log/rail-kit-canterbury/bend-day.jpg) the switches are staggered by about 22.5 metres. Follow both pairs through the bend and the two outer tracks run on [separate spans](log/rail-kit-canterbury/span-day.jpg). The records leave the center tracks’ height unresolved. A removable block supports those rails in the Models lab until we can place them. The switches and their approaches cost 1,186 triangles on Low, including 540 for the piers.
+
+### 2026-12-24 · A lane across a gap
+
+At the [I-20 lane gain](log/road-kit-rules/README.md), a probe could see the next lane three metres before the slabs met. That was enough to stop the parapet. Checking both ends of each section brought those three metres back. Sweet Auburn showed us where to stop applying that rule. Several roads there share one fitted viaduct, and putting a barrier between them would block the road.
