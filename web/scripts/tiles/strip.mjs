@@ -101,7 +101,7 @@ export function study(ledger,release){
   if(!['equal','candidate','current'].includes(arm))return;
   let camera,scene,tier,land,masses,index,active=false,loading=false,version=0,target,atlas,departing;
   const edge=handoff(ledger);
-  const standby=new Map(),misses=new Map();
+  const standby=new Map(),misses=new Map(),indexUsers=new Map();
   const peak=[],live=new Map(),shared=new Map(),parents=new Map(),failures=[];
   const reserve=ledger.reserve.bind(ledger);
   const retryable=ledger.retryable.bind(ledger);
@@ -348,7 +348,13 @@ export function study(ledger,release){
     function dispose(){
       parents.get(row.key).visible=!standby.get(row.key)?.published;
       group?.removeFromParent();
-      // clear() keeps the index reservation until its last user departs.
+      // Three removes the GL index on geometry disposal. Detach it while
+      // any sibling still owns the same buffer, including during a batch.
+      const users=indexUsers.get(g?.index);
+      if(users>1){
+        indexUsers.set(g.index,users-1);
+        g.setIndex(null);
+      }else if(users===1)indexUsers.delete(g.index);
       if(g)g.dispose();
       m?.dispose();map?.dispose();material?.dispose();
       live.delete(row.key);
@@ -363,6 +369,7 @@ export function study(ledger,release){
       ]);
       if(stamp!==version)return false;
       g.setIndex(shared.get(key).index);
+      indexUsers.set(g.index,(indexUsers.get(g.index)??0)+1);
       ({group,map,material}=draw(item,g,m,bitmap));
       token.dispose=dispose;
       if(!ledger.retain(token))return false;
@@ -433,6 +440,9 @@ export function study(ledger,release){
       const keep=new Set(),free=new Set([0,1]);
       if(arm==='candidate'&&!liveFar&&!far&&live.size){
         wanted.forEach((row,i)=>{
+          // R16 allows just one live child. A retained runner-up would
+          // block the new nearest leaf until R16 leaves the ledger.
+          if(i>0&&edge.present())return;
           const slot=live.get(row.key);
           if(slot===undefined||(slot<2)!==(i<2))return;
           keep.add(row.key);

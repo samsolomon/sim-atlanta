@@ -86,10 +86,10 @@ async function withStudy(run){
     camera.position.set(1600,1000,-400);camera.up.set(0,0,-1);camera.lookAt(1600,0,-400);
     study(l,release);
     const s=window.strip;
-    s.connect(new Scene(),'low',null,camera);
+    const scene=new Scene();s.connect(scene,'low',null,camera);
     s.materials(new MeshBasicMaterial(),new MeshBasicMaterial());
     await vi.waitFor(()=>expect(s.ready).toBeTruthy());
-    await run({s,l,camera,rows});
+    await run({s,l,camera,rows,scene});
   }finally{vi.unstubAllGlobals();}
 }
 
@@ -272,4 +272,33 @@ it('shows a far replacement before retiring the last visible sharp child',()=>
     expect(s.live.size).toBe(0);
     expect(s.parents.get('cell0').visible).toBe(false);
     expect(l.held.has('strip-atlas')).toBe(false);
+  }));
+
+it('hands the only R16 slot to the new nearest child before waiting for its sibling',()=>
+  withStudy(async({s,l})=>{
+    l.retain(l.reserve({id:'near/r16',cost:charge(53*MiB)}));
+    s.move(2390,10,1600);
+    await vi.waitFor(()=>expect([...s.live.keys()]).toEqual(['cell2']));
+    s.move(2410,10,1600);
+    await vi.waitFor(()=>expect([...s.live.keys()]).toEqual(['cell3']));
+    expect(s.standby.get('cell2')?.published).toBe(true);
+    l.release('near/r16');
+    await vi.waitFor(()=>expect(s.live.size).toBe(2));
+  }));
+
+it('only hands the shared index to Three for deletion on final disposal',()=>
+  withStudy(async({s,scene})=>{
+    s.move(790,-400,1600);
+    await vi.waitFor(()=>expect(s.live.size).toBe(2));
+    const [a,b]=scene.children.filter(c=>c.isGroup).map(c=>c.children[0].geometry);
+    const index=a.index,removed=[];
+    expect(index).toBeTruthy();
+    expect(b.index).toBe(index);
+    for(const g of [a,b])g.addEventListener('dispose',()=>removed.push(g.index));
+    s.move(1200,-400,1600);
+    await vi.waitFor(()=>expect(s.live.size).toBe(1));
+    expect(removed).toEqual([null]);
+    s.move(1200,100,1600);
+    await vi.waitFor(()=>expect(s.live.size).toBe(0));
+    expect(removed).toEqual([null,index]);
   }));
