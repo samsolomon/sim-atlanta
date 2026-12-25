@@ -4,7 +4,7 @@
 Heights in scene metres (NAVD88 minus 323.8) on a grid that follows the north-east centre track:
 one row every STEP metres past the split, one column per offset, positive to the right of travel
 north. Medians of class 2 returns. A cell with fewer than 4 is filled, not surveyed: a straight line
-across a gap (most are beside or under a deck), or the last value held flat past the last return.
+across a gap (most are beside or under a deck), or the nearest return held flat past the outermost ones.
 Needs the .venv and network (or a filled data/raw). Run:
 .venv/bin/python pipeline/prototypes/canterbury/ground.py [cache folder]
 """
@@ -72,7 +72,7 @@ def main():
     filled, total = across_gap + past_edge, len(STATIONS) * len(OFFSETS)
     note = (f"Medians of USGS 3DEP class 2 returns, scene metres, except {filled} of {total} cells with fewer than 4 returns. "
             f"Those are not surveyed: {across_gap} are straight interpolation across a gap, most beside or under the decks, and "
-            f"{past_edge} lie past the last return and repeat it. Rows follow the north-east track, columns are offsets to its right.")
+            f"{past_edge} lie past the outermost returns and repeat the nearest return. Rows follow the north-east track, columns are offsets to its right.")
     (HERE / "ground.json").write_text(json.dumps(dict(
         note=note, sources=survey["sources"], stations=STATIONS, offsets=OFFSETS, filled=dict(acrossGap=across_gap, pastEdge=past_edge), rows=rows,
     ), separators=(",", ":")) + "\n")

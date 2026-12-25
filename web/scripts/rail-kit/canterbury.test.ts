@@ -115,12 +115,22 @@ it('ramps the deck walls out of the grade at each abutment', async () => {
         const p = pointAt(w.points, s), q = nearest(w.points, p[0], p[2]);
         return heights(track, p[0] - q.dz * side * 2.9, p[2] + q.dx * side * 2.9, p[1] + 5)[0] - p[1];
       };
-      const full = side === w.side ? 1.5 : .5, rise = [8.5, 6.5, 4.5, 2.5, .5].map(back => wall(start - back));
+      const full = side === w.side ? 1.5 : name === '400-west' ? .6 : .5, rise = [8.5, 6.5, 4.5, 2.5, .5].map(back => wall(start - back));
       expect(rise[0], name + side).toBeLessThan(full * .15);
       for (let i = 1; i < rise.length; i++) expect(rise[i], name + side).toBeGreaterThan(rise[i - 1]);
       expect(rise[4]).toBeGreaterThan(full * .85);
       expect(wall(start + .5)).toBeCloseTo(full, 1);
     }
+  }
+});
+
+it('raises the west inner wall from 0.6 to 1.05 m between 360 and 440 m past the split', async () => {
+  const [track] = (await build(true)).meshes, w = alignment().find(q => q.name === '400-west')!;
+  const rows = profile.find(t => t.track === w.name)!.rows;
+  for (const [s, top] of [[340, .6], [360, .6], [380, .67], [400, .825], [420, .98], [440, 1.05], [460, 1.05]]) {
+    const [, x, h, z] = rows.find(r => r[0] === s)!, p = local(x, h, z), q = nearest(w.points, p[0], p[2]);
+    const wall = heights(track, q.p[0] + q.dz * w.side * 2.9, q.p[2] - q.dx * w.side * 2.9, q.p[1] + 5)[0] - q.p[1];
+    expect(Math.abs(wall - top), `${s} m: ${wall.toFixed(3)}`).toBeLessThan(.03);
   }
 });
 

@@ -141,7 +141,7 @@ export const groundGrid = survey.stations.map((s, i) => {
 
 /** Ground at a plan position: surveyed, except 182 of the table's 1,254 cells that had no returns.
  * Of those, 112 are straight lines across a gap, most of them beside or under the decks, and 70 lie
- * past the last return at the board's edge and repeat it. Off the table the edge value holds. */
+ * past the outermost returns at the board's edge and repeat the nearest one. Off the table the edge value holds. */
 export function ground(x: number, z: number) {
   const { s, right } = nearest(spine, x, z), { stations, offsets, rows } = survey;
   const find = (list: number[], v: number) => {
@@ -273,7 +273,7 @@ export function drawCanterbury(low: boolean, { length = LENGTH, girder = GIRDER 
   // Edge returns on both decks show a tall wall outside and a low one inside. The west inner wall
   // reads about 0.6 m up to 360 m past the split and 1.05 m from 440. The ramp between is ESTIMATED.
   const wallTop = (w: Way, side: number, i: number) => side === w.side ? 1.5
-    : w === west ? .5 + .5 * smooth((tableS(w, w.points[i]) - 360) / 80) : .5;
+    : w === west ? .6 + .45 * smooth((tableS(w, w.points[i]) - 360) / 80) : .5;
   for (const w of [east, west]) {
     const cuts = sections(w.points);
     const from = w.points.findIndex((p, i) => i > 0 && tableS(w, p) >= DECK_FROM[w.name as keyof typeof DECK_FROM] - .5);

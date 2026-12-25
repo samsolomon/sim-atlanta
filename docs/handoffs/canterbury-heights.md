@@ -27,7 +27,7 @@ The board (2,660) and sixteen cars are extra and are lab scenery. Switches take 
 
 **Before placement:** re-run this sweep on the placed tracks. The least gap, 1.10 m over a Gold roof, is under a cross-beam whose 1 m depth is an ESTIMATE, and the 0.9 m limit is an ESTIMATE too. Neither is a MARTA figure.
 
-**Measured from USGS lidar:** bed and deck tops, deck starts (152 m west, 268 m east), deck width of about 6 m, outer wall about 1.5 m, inner wall about 0.5 m on the east deck and 0.6 m rising to 1.05 m on the west one, and the two cross-beam tops. The ground is surveyed except for 182 of its 1,254 cells, which had too few returns. Of those, 112 are straight lines across a gap, most beside or under the decks, and 70 lie past the last return at the board's edge and repeat it. The aerial shows where the beams stand.
+**Measured from USGS lidar:** bed and deck tops, deck starts (152 m west, 268 m east), deck width of about 6 m, outer wall about 1.5 m, inner wall about 0.5 m on the east deck and 0.6 m rising to 1.05 m on the west one, and the two cross-beam tops. The ground is surveyed except for 182 of its 1,254 cells, which had too few returns. Of those, 112 are straight lines across a gap, most beside or under the decks, and 70 lie past the outermost returns at the board's edge and repeat the nearest one. The aerial shows where the beams stand.
 
 **ESTIMATED:** railhead (7 cm above the bed), girder depth and shape, beam depth, legs, the 9 m wing walls at each abutment, the ramp in the west inner wall (drawn from 360 to 440 m past the split), every pier and its spacing, the 0.9 m limit, and all night light. **INFERRED:** which direction uses which track.
 
