@@ -94,3 +94,17 @@ it('a transport build closed at its last yield has assembled and registered noth
   gen.return(undefined as never);
   expect(keeps).toEqual([]);
 });
+
+it('uses the original far ordering cadence on the opening north band', async () => {
+  const ctx = new Proxy({}, { get: () => () => {} });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+  useStaged = hasStaged;
+  const { buildSurfaceTransport } = await import('../terrain/transport');
+  const { northConnectorTransport } = await import('./connector-ground');
+  const g = new GroundGrid(JSON.parse(file('north-band', 'ground.json').toString()), Uint8Array.from(file('north-band', 'ground.i16')).buffer);
+  const city = northConnectorTransport(JSON.parse(file('north-band', 'context.json').toString()));
+  const labels = [...buildSurfaceTransport(city, g, (x, z) => g.sample(x, z))];
+  expect(labels).toContain('transport meshes');
+  expect(labels.includes('far order')).toBe(false);
+  expect(labels.includes('far attributes')).toBe(false);
+});

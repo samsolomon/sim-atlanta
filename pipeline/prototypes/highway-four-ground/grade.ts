@@ -69,10 +69,14 @@ export function sbTrialHeight(x:number,z:number,ground:number){
 export function gradeSouthboundBoard<T extends Mesh>(mesh:T,bounds:Bounds,far?: {settled: boolean}):T{
   return runSync(gradeSouthboundSteps(mesh,bounds,far));
 }
+export function isR16Ground(bounds: Bounds) {
+  return bounds.minX === -1000 && bounds.maxX === 1800 && bounds.minZ === -6500 && bounds.maxZ === -5700;
+}
+
 /** gradeSouthboundBoard as a build that yields every few hundred blocks (same triangles). */
 export function* gradeSouthboundSteps<T extends Mesh>(mesh:T,bounds:Bounds,far?: {settled: boolean}):Build<T>{
   if(bounds.minX!==-1000 || bounds.maxX!==1800)return mesh;
-  const east=bounds.minZ===-6500 && bounds.maxZ===-5700;
+  const east=isR16Ground(bounds);
   const deering=bounds.minZ===-4900 && bounds.maxZ===-4100;
   if(!east && !deering)return mesh;
   const window=east ? [1080,1540,-6300,-5870] : [-400,-240,-4900,-4575];
@@ -128,13 +132,13 @@ export function* gradeSouthboundSteps<T extends Mesh>(mesh:T,bounds:Bounds,far?:
   const starts=mesh.starts,oldStarts=starts?.slice(),blocks=oldStarts?oldStarts.length-1:1;
   let work = 0, splits = 0;
   for(let block=0;block<blocks;block++){
-    if(block%128===127) yield 'ground grade';
+    if(east ? block%128===127 : block%256===255) yield east ? 'ground grade' : 'ground rows';
     if(starts)starts[block]=next.length;
     const end=oldStarts?oldStarts[block+1]:indices.length;
     for(let j=oldStarts?oldStarts[block]:0;j<end;j+=3){
       // An unblocked far mesh is one long run.
       if(!oldStarts && j%384===381) yield 'far grade';
-      if (oldStarts && ++work % 512 === 0) yield 'ground grade';
+      if (east && oldStarts && ++work % 512 === 0) yield 'ground grade';
       const abc=indices.slice(j,j+3);
       // Scalars, not arrays: this runs for every triangle of the board.
       const a=3*abc[0],b=3*abc[1],c=3*abc[2];
@@ -155,7 +159,7 @@ export function* gradeSouthboundSteps<T extends Mesh>(mesh:T,bounds:Bounds,far?:
         const b=f.bounds;if(box.maxX<b.minX||box.minX>b.maxX||box.maxZ<b.minZ||box.minZ>b.maxZ)continue;
         const remain:number[][]=[];
         for(const p of pieces){
-          if (++splits % 128 === 0) yield 'grade cuts';
+          if (east && ++splits % 128 === 0) yield 'grade cuts';
           const {inside,outside}=splitConvex(p,f.planes,pos,add);remain.push(...outside);
           if(inside)emit(inside.map(i=>{const x=pos[3*i],y=pos[3*i+1],z=pos[3*i+2];return add(x,blended(f,x,z,y),z);}));
         }

@@ -11,6 +11,7 @@ import { cutOut, drapeTriangle, type DrapeGround, type TriangleSource } from './
 import type { GroundYield } from './surface';
 import { drawJunctionDecks } from './junction-decks';
 import { keepColumns } from './bridge-approaches';
+import { isR16Ground } from '../../../pipeline/prototypes/highway-four-ground/grade';
 import { colourDrop, orderForFarSteps, registerFar } from './far-form';
 import * as THREE from 'three';
 import { breathe, deferIdle, runSync, type Build } from '../core/slice';
@@ -2399,7 +2400,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       const marking = colourDrop(geometry, [PAL.lineWhite, PAL.lineYellow]);
       let ordered;
       try {
-        ordered = yield* orderForFarSteps(geometry, t => farDrop.has(t) || marking(t));
+        const order = orderForFarSteps(geometry, t => farDrop.has(t) || marking(t));
+        ordered = isR16Ground(grid.manifest.bounds) ? yield* order : runSync(order);
       } finally {
         if (!ordered) { geometry.dispose(); map.dispose(); }
       }

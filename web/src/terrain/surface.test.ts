@@ -119,3 +119,13 @@ it('discarding a cut at each slice leaves the old buffers, sampler and cut list 
   expect(surface.carvedYields).toHaveLength(1);
   expect(surface.sampleScene(55,55)).toBeCloseTo(8);
 });
+
+it.each(['brookwood-south', 'r16'] as const)('keeps dense terrain checkpoints local to R16 (%s)', async id => {
+  const { tessellateSteps } = await import('./surface-build');
+  const spec = JSON.parse(readFileSync(new URL('../square-board/' + id + '/ground.json', dir), 'utf8'));
+  const labels = [...tessellateSteps({ ...spec, sceneZeroNavd88M: spec.vertical.sceneZeroNavd88M },
+    new Float32Array(spec.rows * spec.cols), 'low')];
+  expect(labels.includes('ground detail')).toBe(id === 'r16');
+  expect(labels.includes('ground grade')).toBe(id === 'r16');
+  expect(labels.filter(label => label === 'ground rows').length).toBeGreaterThan(10);
+});
