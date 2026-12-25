@@ -2,6 +2,7 @@ import type { PerspectiveCamera, Vector3 } from 'three';
 
 type Point = {x: number; z: number};
 export type StripHost = {
+  readonly scene?: object;
   ready?: boolean | number;
   point(x: number, z: number): Point | undefined;
   height(x: number, z: number): number | undefined;

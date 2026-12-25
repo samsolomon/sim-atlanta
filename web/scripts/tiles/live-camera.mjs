@@ -32,6 +32,19 @@ try {
   await ev('c.pan(0,10);true');
   const entered=await ev('c.target()');
   assert.ok(entered.z<edge.z && entered.z>edge.z-30);
+  // A search glide supersedes an older link. Mask readiness for one task only.
+  const glide=await ev(`(async()=>{
+    const t=s.ready;
+    try {
+      s.ready=0;
+      c.lookAt(1100,-7800,{bearing:180,tilt:53,distanceM:800});
+      c.glide(1000,-6400);
+    } finally { s.ready=t; }
+    await new Promise(requestAnimationFrame);
+    return c.target();
+  })()`);
+  assert.ok(glide.z>=-6500,JSON.stringify(glide));
+  await until('Math.abs(c.target().z+6400)<1');
   const start=`window.simulatedFix={id:'study-train',tier:'scheduled',x:1100,z:-7700,cars:[{x:1100,z:-7700}],hidden:null};
     f.start({kind:'train',id:'study-train',tier:'scheduled'});true`;
   for (const reason of ['manual','lost']) {

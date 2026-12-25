@@ -119,6 +119,7 @@ export function study(ledger,release){
   }
   let firstS1=true;
   const api=window.strip={
+    get scene(){return scene;},
     get standbyError(){return misses.values().next().value;},
     peak,failures,live,parents,standby,ledger,covers:retirement(ledger),
     get yieldR16(){return edge.yielding&&!!api.wanted?.length;},
@@ -129,6 +130,16 @@ export function study(ledger,release){
     },
     materials(a,b){land=a;masses=b;start();},
     connect(s,q,price,view){
+      // The study ledger and its meshes live for one City. A Graphics
+      // rebuild must use ordinary bounds until a fresh tab owns the packets.
+      if(scene&&scene!==s){
+        if(active)version++;
+        active=false;
+        api.ready=undefined;
+        api.wanted=[];
+        failures.push('Strip scene replaced. Reload the study for new coverage.');
+        return;
+      }
       camera=view;
       scene=s;tier=q;api.priceBytes=price;
       if(arm==='current')ledger.cap=limits[q];
@@ -188,6 +199,7 @@ export function study(ledger,release){
         const parent=place(await geometry(r.fallback),masses,x,z);
         parents.set(r.key,parent);
       }));
+      if(failures.length){ledger.cancel(ticket);return;}
       ledger.retain(ticket);
       scene.add(...parents.values());
       api.ready=performance.now();
@@ -534,6 +546,6 @@ export function study(ledger,release){
       failures.push(String(e));
       if(stamp===version)api.finished=performance.now();
     }
-    finally{loading=false;if(stamp!==version)update();}
+    finally{loading=false;if(active&&stamp!==version)update();}
   }
 }

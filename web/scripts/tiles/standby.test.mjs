@@ -302,3 +302,13 @@ it('only hands the shared index to Three for deletion on final disposal',()=>
     await vi.waitFor(()=>expect(s.live.size).toBe(0));
     expect(removed).toEqual([null,index]);
   }));
+
+it('never treats the disposed City scene as backing for a Graphics rebuild', () =>
+  withStudy(async ({s,camera}) => {
+    expect(s.point(400,-400)).toEqual({x:400,z:-400});
+    s.connect(new Scene(),'high',null,camera);
+    expect(s.ready).toBeFalsy();
+    expect(s.point(400,-400)).toBeUndefined();
+    expect(s.height(400,-400)).toBeUndefined();
+    expect(s.failures).toHaveLength(1);
+  }));

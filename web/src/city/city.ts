@@ -2194,7 +2194,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     return null;
   }
   const adapter = __CITY_STRIP__ ? (window as Window & { strip?: StripHost }).strip : undefined;
-  const stripCamera = __CITY_STRIP__ && adapter ? new StripCamera(adapter) : undefined;
+  const stripCamera = __CITY_STRIP__ && adapter && (!adapter.scene || adapter.scene === scene) ? new StripCamera(adapter) : undefined;
   const onFarR16 = (x: number, z: number) => {
     const r = square?.boardBounds.r16;
     return stripCamera && r && z >= r.minZ && z <= r.maxZ && x >= r.minX && x <= r.maxX && eastFar?.shows('r16');
@@ -3842,6 +3842,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       whiteModel?.begin();
     },
     glide(x, z) {
+      if (__CITY_STRIP__) stripCamera?.cancel();
       // A loading area must not pull the camera back to a remembered point afterwards.
       mosaic?.cancelTarget();
       pendingNorthTarget = undefined;
