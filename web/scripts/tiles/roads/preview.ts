@@ -66,13 +66,13 @@ const overhead=forms.map(({mesh,keep})=>{
 });
 function render(night:boolean,held:boolean,angle=35,tilt=54,front=0,view='north') {
   const evidence=afc?.(front,night);
-  const distance=afc && view==='overview'?400:150;
+  const distance=afc && view==='overview'?400:afc && view==='court'?105:150;
   if(afc){
     scene.background=new THREE.Color(night?0x111a31:0xaecbdf);
     scene.fog=new THREE.Fog(scene.background,distance+65,distance+275);
     camera.fov=view==='context'?62:view==='overview'?46:32;
     camera.updateProjectionMatrix();
-    poses.afc=view==='overview'?[2250,-10396,312]:view==='north'?[2262,-10338,296]:view==='south'?[2370,-10196,293]:[2268,-10339,333];
+    poses.afc=view==='overview'?[2250,-10396,312]:view==='north'?[2262,-10338,296]:view==='south'?[2370,-10196,293]:view==='court'?[2238,-10308,307]:[2268,-10339,333];
   }
   const [x,z,h]=poses[site],y=h-323.8;
   const t=tilt*Math.PI/180,a=angle*Math.PI/180;

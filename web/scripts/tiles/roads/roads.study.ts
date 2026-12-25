@@ -55,7 +55,7 @@ it('keeps both road and track envelopes clear below one continuous AFC lid',()=>
   (shell.material as T.Material).side=T.DoubleSide;
   const ray=new T.Raycaster();
   const up=new T.Vector3(0,1,0);
-  expect(frame(112,true)).toMatchObject({shellTriangles:2380,approachTriangles:1980});
+  expect(frame(112,true)).toMatchObject({shellTriangles:2658,approachTriangles:1980});
   for(const c of afc.channels){
     const {end,grade,offset}=channel(c);
     const half=c.width>10?6.5:2;

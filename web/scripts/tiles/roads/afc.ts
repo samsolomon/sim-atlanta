@@ -2,6 +2,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {CAR_LENGTH,CAR_GAP,cq400Consist,cq400Geometry,cq400Material} from '../../../src/vignette/cq400';
 import {tunnelLevel} from '../../../src/city/ghosts';
+import {blocks,bridges,bridgeRoof,bridgeUnderside,ridge,atrium} from './afc-massing';
 import afc from '../../../../pipeline/prototypes/ga400/afc.json';
 
 const zero=323.8;
@@ -57,8 +58,33 @@ export function financialCenter(scene:T.Scene){
   const floor=afc.floor;
   for(const [i,t] of afc.towers.entries()){
     mass(t.ring,i===0?300:284,floor,0x958f88);
-    mass(t.ring,floor,floor+t.height,[0x4a758c,0x365d74,0x42697d][i]);
-    mass(t.ring,floor+t.height,floor+t.height+.55,0x91a6af);
+  }
+  const glass=[0x4a758c,0x365d74,0x42697d],coping=0x91a6af;
+  function capped(ring:number[][],base:number,roof:number,color:number){
+    mass(ring,base,roof,color);
+    mass(ring,roof,roof+.55,coping);
+  }
+  // Convex solid from outward-wound faces, each fanned from its first corner.
+  function solid(faces:T.Vector3[][],color:number){
+    const pos=faces.flatMap(f=>f.slice(2).flatMap((p,i)=>[f[0],f[i+1],p].flatMap(v=>v.toArray())));
+    add(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(pos,3)),color);
+  }
+  for(const b of blocks)capped(b.ring.length?b.ring:afc.towers[b.tower].ring,b.base,b.roof,glass[b.tower]);
+  for(const b of bridges)capped(b.ring,bridgeUnderside,bridgeRoof,glass[0]);
+  {
+    const front=vec(ridge.front),back=vec(ridge.back),v=back.clone().sub(front).normalize();
+    const side=new T.Vector2(-v.y,v.x).multiplyScalar(ridge.width/2),low=376.8;
+    const [fr,fl,br,bl]=[[front,1],[front,-1],[back,1],[back,-1]].map(([p,k])=>(p as T.Vector2).clone().addScaledVector(side,k as number));
+    const [f,b]=[front,back].map(p=>point(p,ridge.tip));
+    const [FR,FL,BR,BL]=[fr,fl,br,bl].map(p=>point(p,low));
+    const [er,el,gr,gl]=[fr,fl,br,bl].map(p=>point(p,ridge.eave));
+    solid([[FL,FR,er,f,el],[BR,BL,gl,b,gr],[FR,BR,gr,er],[BL,FL,el,gl],[er,gr,b,f],[gl,el,f,b]],0x5f8a9e);
+  }
+  {
+    const [w,e]=atrium.low.map(vec),[hw,he]=atrium.high.map(vec);
+    const [W,E]=[w,e].map(p=>point(p,floor)),[we,ee]=[w,e].map(p=>point(p,atrium.eave));
+    const [HW,HE]=[hw,he].map(p=>point(p,atrium.head)),[BW,BE]=[hw,he].map(p=>point(p,floor));
+    solid([[E,W,we,ee],[ee,we,HW,HE],[W,BW,HW,we],[BE,E,ee,HE]],0x4f7488);
   }
   // Sweep one continuous podium over the four staggered channels. The raised
   // south half follows the class 6 garage roof. No gap above a divider.
