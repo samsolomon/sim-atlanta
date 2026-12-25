@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
 import { Raycaster, Vector3, type Mesh } from 'three';
+import land from '../../../pipeline/prototypes/canterbury/ground.json';
 import profile from '../../../pipeline/prototypes/canterbury/profile.json';
 import { CAR_LENGTH, CAR_GAP } from '../../src/vignette/cq400';
-import { DECK_FROM, SOUTH, alignment, drawCanterbury, ground, local, nearest, panels, pointAt, railLine } from './canterbury-track';
+import { DECK_FROM, SOUTH, alignment, drawCanterbury, ground, groundGrid, local, nearest, panels, pointAt, railLine } from './canterbury-track';
 import { TRAINS } from './canterbury.preview';
 import { canterbury } from './junction';
 import { loadFixture } from './preview';
@@ -76,7 +77,7 @@ for (const low of [true, false]) {
     }
   });
 
-  it('keeps the ground under every bed, low=' + low, async () => {
+  it('holds the study board below every bed, low=' + low, async () => {
     const [, land] = (await build(low)).meshes;
     for (const w of alignment()) {
       const line = railLine(w), length = nearest(line, ...(([x, , z]) => [x, z] as const)(line.at(-1)!)).s;
@@ -142,6 +143,37 @@ it('puts a whole train on each of the four tracks, wheels on the rails', async (
       expect(car.position.z).toBeLessThan(SOUTH - CAR_LENGTH / 2);
     }
   }
+});
+
+it('reads the ground table at its own points and holds the edge value past them', () => {
+  const rows = land.rows.length - 1, columns = land.offsets.length - 1, y = (i: number, k: number) => groundGrid[i][k][1];
+  // Straight past an edge, away from the row or column before it.
+  const past = (a: number[], b: number[]) => {
+    const l = Math.hypot(a[0] - b[0], a[2] - b[2]);
+    return ground(a[0] + (a[0] - b[0]) / l * 5, a[2] + (a[2] - b[2]) / l * 5);
+  };
+  for (let i = 0; i <= rows; i += 4) {
+    for (let k = 4; k <= columns - 4; k++) expect(ground(groundGrid[i][k][0], groundGrid[i][k][2]), `${i} ${k}`).toBeCloseTo(y(i, k), 0);
+    expect(past(groundGrid[i][columns], groundGrid[i][columns - 1]), 'right of row ' + i).toBeCloseTo(y(i, columns), 0);
+    expect(past(groundGrid[i][0], groundGrid[i][1]), 'left of row ' + i).toBeCloseTo(y(i, 0), 0);
+  }
+  for (let k = 4; k <= columns - 4; k++) {
+    expect(past(groundGrid[rows][k], groundGrid[rows - 1][k]), 'north of column ' + k).toBeCloseTo(y(rows, k), 0);
+    expect(past(groundGrid[0][k], groundGrid[1][k]), 'south of column ' + k).toBeCloseTo(y(0, k), 0);
+  }
+});
+
+it('agrees with the separate track survey about the ground under the centre pair', () => {
+  // The centre bed lies on the ground, so its own lidar samples check the ground table.
+  const off: number[] = [];
+  for (const name of ['north-east', 'north-west']) for (const [s, x, h, z] of profile.find(t => t.track === name)!.rows) {
+    if (s > 590) continue;
+    const p = local(x, h, z);
+    off.push(Math.abs(ground(p[0], p[2]) - p[1]));
+  }
+  expect(off.length).toBeGreaterThan(500);
+  expect(Math.max(...off)).toBeLessThan(1);
+  expect(off.sort((a, b) => a - b)[off.length >> 1]).toBeLessThan(.2);
 });
 
 it('stops all four tracks on one line wherever the length is set', () => {

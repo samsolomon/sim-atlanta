@@ -17,10 +17,10 @@ Astra owns `samsolomon/rail-kit-lenox` from main 7c88ccd95. Studio lead owns int
 
 # Rail kit · Canterbury Junction
 
-Superseded on 25 December by [Canterbury Junction heights](canterbury-heights.md): surveyed heights, no brown block, no `&before`. The notes below describe the earlier flat model.
+Superseded on 25 December by [Canterbury Junction heights](canterbury-heights.md): surveyed heights and no brown block. The flat comparison (`&before`) is retired with the approved split. The notes below describe the earlier flat model.
 
 Astra owns `samsolomon/rail-kit-canterbury` from 43659e3f8. Studio lead owns integration. Refs #1157, #1228. Code b7dbdb9ed.
 
-* From web serve `pnpm exec vite --config scripts/rail-kit/config.ts --host 127.0.0.1 --port 5532 --strictPort`. Open `/?view=models&dev&kit=canterbury&whole&q=low&clean`. Compare `&before` and `&night=1`.
+* From web serve `pnpm exec vite --config scripts/rail-kit/config.ts --host 127.0.0.1 --port 5532 --strictPort`. Open `/?view=models&dev&kit=canterbury&whole&q=low&clean`. `&night=1` shows night. `&before` is retired here.
 * [Bend](../log/rail-kit-canterbury/bend-day.jpg), [night](../log/rail-kit-canterbury/bend-night.jpg), [side](../log/rail-kit-canterbury/span-day.jpg), [points](../log/rail-kit-canterbury/points-day.jpg), [cameras](../log/rail-kit-canterbury/cameras.json), [controls](../log/rail-kit-canterbury/controls.json) and [evidence](../../web/scripts/rail-kit/references.md). Studio rail-kit-canterbury retains originals.
 * 101 tests in each configuration plus kit type check. K3 with K7 costs 1,186 Low triangles. Keep the study block out of the strip. Recheck every span, track profile and road contact in B1 before Sam’s on-map review. North Line height and boarding faces are open. No production imports, data rebuild or deployment.

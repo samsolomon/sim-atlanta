@@ -3,7 +3,8 @@
 
 Heights in scene metres (NAVD88 minus 323.8) on a grid that follows the north-east centre track:
 one row every STEP metres past the split, one column per offset, positive to the right of travel
-north. Medians of class 2 returns. Cells under a deck have none and take a straight line across.
+north. Medians of class 2 returns. A cell with fewer than 4 is filled, not surveyed: a straight line
+across a gap (most are beside or under a deck), or the last value held flat past the last return.
 Needs the .venv and network (or a filled data/raw). Run:
 .venv/bin/python pipeline/prototypes/canterbury/ground.py [cache folder]
 """
@@ -47,7 +48,7 @@ def main():
     axis = np.array(next(t["axis"] for t in survey["tracks"] if t["track"] == "north-east"))
     at = lambda s: np.array([np.interp(s, axis[:, 0], axis[:, k]) for k in (1, 2)])
     points = ground_points([at(s) for s in range(-60, 641, 20)])
-    rows, filled = [], 0
+    rows, across_gap, past_edge = [], 0, 0
     for s in STATIONS:
         d = at(s + 4) - at(s - 4)
         d /= np.hypot(*d)
@@ -62,14 +63,20 @@ def main():
             cells.append(np.median(h) if len(h) >= 4 else np.nan)
         cells = np.array(cells)
         known = np.isfinite(cells)
-        filled += int((~known).sum())
+        first, last = np.flatnonzero(known)[[0, -1]]
+        gap = int((~known[first:last]).sum())
+        across_gap += gap
+        past_edge += int((~known).sum()) - gap
         cells = np.interp(OFFSETS, np.array(OFFSETS)[known], cells[known])
         rows.append([round(float(h) - ZERO, 2) for h in cells])
-    note = "Medians of USGS 3DEP class 2 returns, scene metres. Rows follow the north-east track, columns are offsets to its right."
+    filled, total = across_gap + past_edge, len(STATIONS) * len(OFFSETS)
+    note = (f"Medians of USGS 3DEP class 2 returns, scene metres, except {filled} of {total} cells with fewer than 4 returns. "
+            f"Those are not surveyed: {across_gap} are straight interpolation across a gap, most beside or under the decks, and "
+            f"{past_edge} lie past the last return and repeat it. Rows follow the north-east track, columns are offsets to its right.")
     (HERE / "ground.json").write_text(json.dumps(dict(
-        note=note, sources=survey["sources"], stations=STATIONS, offsets=OFFSETS, filled=filled, rows=rows,
+        note=note, sources=survey["sources"], stations=STATIONS, offsets=OFFSETS, filled=dict(acrossGap=across_gap, pastEdge=past_edge), rows=rows,
     ), separators=(",", ":")) + "\n")
-    print(len(points), "returns,", filled, "of", len(STATIONS) * len(OFFSETS), "cells filled across")
+    print(len(points), "returns,", filled, "of", total, "cells filled:", across_gap, "across a gap,", past_edge, "past the edge")
 
 
 if __name__ == "__main__":

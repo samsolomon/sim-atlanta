@@ -2,7 +2,7 @@
 
 Branch samsolomon/canterbury-split from main 70b86e3bd. Lab only: nothing in web/src, no placement, no bake. Sam approved the survey version on 25 December.
 
-**What it shows.** The outer Red pair climbs on its own decks, and the west one crosses above both Gold tracks near (2930, −9140). The Gold pair rises gently on a low bank. The brown block, the flat board and `&before` are gone. The model stops just past the crossing with a plain cut end, set by `LENGTH` (600 m).
+**What it shows.** The outer Red pair climbs on its own decks, and the west one crosses above both Gold tracks near (2930, −9140). The Gold pair rises gently on a low bank. The brown block and the flat board are gone. `&before` no longer does anything here: the flat comparison is retired with the approved split. The model stops just past the crossing with a plain cut end, set by `LENGTH` (600 m).
 
 * From web run `pnpm exec vite --config scripts/rail-kit/config.ts --host 127.0.0.1 --port 5480 --strictPort`. Open `/?view=models&dev&kit=canterbury&whole&clean`, with `&q=low` for Low.
 * Pictures: [crossing](../log/canterbury-split/1-crossing.jpg), [low side view](../log/canterbury-split/2-side.jpg), [climb](../log/canterbury-split/3-climb.jpg), [the split](../log/canterbury-split/4-split.jpg), [High and Low](../log/canterbury-split/5-low.jpg). BEFORE frames come from the approved model on main, same cameras.
@@ -27,9 +27,9 @@ The board (2,660) and sixteen cars are extra and are lab scenery. Switches take 
 
 **Before placement:** re-run this sweep on the placed tracks. The least gap, 1.10 m over a Gold roof, is under a cross-beam whose 1 m depth is an ESTIMATE, and the 0.9 m limit is an ESTIMATE too. Neither is a MARTA figure.
 
-**Measured from USGS lidar:** bed and deck tops, ground, deck starts (152 m west, 268 m east), deck width of about 6 m, outer wall about 1.5 m, inner wall 0.5 to 1.0 m, and the two cross-beam tops. The aerial shows where the beams stand.
+**Measured from USGS lidar:** bed and deck tops, deck starts (152 m west, 268 m east), deck width of about 6 m, outer wall about 1.5 m, inner wall about 0.5 m on the east deck and 0.6 m rising to 1.05 m on the west one, and the two cross-beam tops. The ground is surveyed except for 182 of its 1,254 cells, which had too few returns. Of those, 112 are straight lines across a gap, most beside or under the decks, and 70 lie past the last return at the board's edge and repeat it. The aerial shows where the beams stand.
 
-**ESTIMATED:** railhead (7 cm above the bed), girder depth and shape, beam depth, legs, the 9 m wing walls at each abutment, every pier and its spacing, the 0.9 m limit, and all night light. **INFERRED:** which direction uses which track.
+**ESTIMATED:** railhead (7 cm above the bed), girder depth and shape, beam depth, legs, the 9 m wing walls at each abutment, the ramp in the west inner wall (drawn from 360 to 440 m past the split), every pier and its spacing, the 0.9 m limit, and all night light. **INFERRED:** which direction uses which track.
 
 **Changed from the approved plan:** the outer tracks no longer kink by 2.4 degrees where they leave the switches. They stay within 0.6 m of the approved curves. The switches themselves are unchanged but follow the surveyed 1% climb.
 
