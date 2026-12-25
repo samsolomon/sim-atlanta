@@ -1,6 +1,6 @@
 # Atlanta Financial Center tower detail · Refs #1244 and #1228
 
-Lab study only, 25 December 2026. Nothing here is on the map or in a production bake. Step 1 replaces the three flat blocks from the [first massing review](../ga400-register/README.md#atlanta-financial-center--first-massing-review) with stepped roofs. It is its own commit so it can be backed out. Step 2 adds the facade, bases, entrances and opening surrounds on top.
+Lab study only, 25 December 2026. Nothing here is on the map or in a production bake. Step 1 replaces the three flat blocks from the [first massing review](../ga400-register/README.md#atlanta-financial-center--first-massing-review) with stepped roofs. Sam approved this silhouette on 25 December. Step 2 adds the facade, bases, entrances and opening surrounds on top.
 
 **Step 2:** [High, before and after](detail-high.jpg) · [Low, before and after](detail-low.jpg)
 
@@ -58,7 +58,7 @@ The openings themselves did not move. Everything new sits on, above or behind fa
 
 **Night.** The dusk photos show warm broken office bands, a brighter lobby and amber near grade. The model repeats that pattern with fixed pseudo-random runs, so individual lit windows are illustrative. The 2018 tunnel photos show amber lamps. [Atlanta News First](https://www.atlantanewsfirst.com/2023/12/12/buckheads-tunnel-darkness-begins-seeing-light/) reported in December 2023 that new tunnel lights were being tested, and I found no photo of their colour. The rail mouths stay dark except for the existing marker, because no photo shows them lit.
 
-**Left out.** The amber street pavilion in the Transwestern photo stands over the MARTA tracks at about (2236, −10390), with a flat 307.2 roof. It belongs to the station, not to this building. No tenant signs are modelled. The courtyard lawn, trees and retaining walls are site work and were not in this job.
+**Left out.** No street-level lobby on the Peachtree side is modelled, because no photo shows one clearly. The amber street pavilion in the Transwestern photo stands over the MARTA tracks at about (2236, −10390), with a flat 307.2 roof. It belongs to the station, not to this building. No tenant signs are modelled. The courtyard lawn, trees and retaining walls are site work and were not in this job.
 
 ## Estimated dimensions
 
@@ -97,4 +97,15 @@ I found no reliable full-night photo of the towers or a close night view of eith
 
 Low drops the lower row of base windows, the lobby canopy lines, the garage side bands and about half of the lit office bands. The shell counts include the night-only triangles.
 
-Draw calls and compiled program counts match the first massing in the context and north views at both tiers, day and night. There are no new textures and no new library materials. The shell now uses the shared library shader instead of plain vertex colour. In the City it should therefore join a batch that already carries `aSurface`; that has not been tested outside the lab.
+Draw calls and compiled program counts match the first massing in the context and north views at both tiers, day and night. There are no new textures and no new library materials. 
+
+**Open for production: the glazing grid costs a draw.** The lab shell uses the shared library shader for the mullion grid, concrete panels and lift lines. The City's landmark batcher (`web/src/materials/landmark-batch.ts`) skips any material with a shader hook, so this shell could not join the plain vertex-colour batch. High has no free draw at its peak. Before a bake, choose one:
+
+- Drop the shader. The stepped shape, facet tones, bases, windows and night bands stay, and the grid, panel joints and lift lines go. It then fits the plain batch.
+- Keep the shader and fund one draw. City landmarks already use this shader program, so it should not add one. That needs a check in the City.
+
+The lab does not run the City's ink pass. Check the thin pieces for black lines at 150 m before a bake: the lobby canopy bars, lamp line and hedges.
+
+## Reproduction
+
+Run the dev server from the [GA 400 study](../../../pipeline/prototypes/ga400/README.md) and open `?site=afc&tier=high` or `low`. The context and portal cameras are in the first massing review. The courtyard view is `roadRender(night,false,212,68,112,'court')`. Original PNGs, controls, capture scripts and the LiDAR measuring scripts are kept on the Studio under `reports/afc-tower-detail/`.
