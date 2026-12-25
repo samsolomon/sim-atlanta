@@ -1,10 +1,8 @@
-# Rail kit · K5 · 24 December
+# Rail kit · Lindbergh Center
 
-Astra owns `samsolomon/rail-kit-k5`, stacked on [#1242](https://github.com/samsolomon/sim-atlanta/pull/1242) at f923f18d8. Studio lead owns integration. Code checked at b86ffdea2. Refs #1157, #1228.
+Astra owns `samsolomon/rail-kit-lindbergh` from main 7c88ccd95. Studio lead owns integration. Refs #1157, #1228. Code ac926a030.
 
-* [Covered](../log/rail-kit-k5/covered-day.jpg), [boarding](../log/rail-kit-k5/doors-day.jpg), [cut](../log/rail-kit-k5/cut-day.jpg), [grade](../log/rail-kit-k5/grade-day.jpg), [night](../log/rail-kit-k5/covered-night.jpg) and [camera poses](../log/rail-kit-k5/cameras.json). Studio rail-kit-k5 reports retain originals and controls.
-* From web run `pnpm exec vite --config scripts/rail-kit/config.ts --host 127.0.0.1 --port 5532 --strictPort`. Visit `/?view=models&dev&clean&kit=station&case=covered&whole&q=low`. Other cases use `case=cut&side&curve` and `case=grade`. Add `&reverse`, `&night=1` or `&before` as needed.
-* Kit TypeScript and 88 tests passed, 101 including Georgia State checks. [City comparisons](../log/rail-kit-k5/controls.json) and [build manifests](../log/rail-kit-k5/manifests.json) use matched inputs. No production import, data rebuild or deployment needed.
-* [References](../../web/scripts/rail-kit/references.md). Generic 210 m sections, 580–1,182 Low triangles including track. The [R16 admission condition](../../web/scripts/rail-kit/low-budget.md) remains open.
-
-Send two daylight angles per site before K6/K7 details. Keep station assignments open until the evidence is resolved.
+* From web run `pnpm exec vite --config scripts/rail-kit/config.ts --host 127.0.0.1 --port 5532 --strictPort`. Open `/?view=models&dev&kit=lindbergh&whole&clean&q=low`. Try `&section`, `&night=1` or `&before`.
+* [Station](../log/rail-kit-lindbergh/hall-day.jpg), [night](../log/rail-kit-lindbergh/hall-night.jpg), [pocket](../log/rail-kit-lindbergh/pocket-day.jpg), [switches](../log/rail-kit-lindbergh/throat-day.jpg), [cameras](../log/rail-kit-lindbergh/cameras.json), [controls](../log/rail-kit-lindbergh/controls.json) and [references](../../web/scripts/rail-kit/references.md). Studio rail-kit-lindbergh retains the originals.
+* Type check and 93 tests in each configuration. Low station 1,720 at night plus 1,048 for the pocket over the main tracks. No production imports, deployment, data rebuild, placement or face assignment.
+* B1 owns the short-turn adapter and edge handoff tests in the Studio rail-kit-low-plan report. Recheck switch clearances, route ownership and Low draw capacity before integration. A nearby live point alone cannot choose NX. Canterbury detail stays held.

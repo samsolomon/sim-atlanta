@@ -1,0 +1,122 @@
+[
+  {
+    "view": "hall",
+    "lighting": "day",
+    "eye": [
+      -43,
+      36,
+      120
+    ],
+    "target": [
+      0,
+      5,
+      33
+    ],
+    "fov": 42
+  },
+  {
+    "view": "hall",
+    "lighting": "night",
+    "eye": [
+      -43,
+      36,
+      120
+    ],
+    "target": [
+      0,
+      5,
+      33
+    ],
+    "fov": 42
+  },
+  {
+    "view": "cut",
+    "lighting": "day",
+    "eye": [
+      -52,
+      27,
+      99
+    ],
+    "target": [
+      0,
+      4,
+      10
+    ],
+    "fov": 44
+  },
+  {
+    "view": "cut",
+    "lighting": "night",
+    "eye": [
+      -52,
+      27,
+      99
+    ],
+    "target": [
+      0,
+      4,
+      10
+    ],
+    "fov": 44
+  },
+  {
+    "view": "pocket",
+    "lighting": "day",
+    "eye": [
+      -240,
+      255,
+      309
+    ],
+    "target": [
+      -32,
+      0,
+      340
+    ],
+    "fov": 50
+  },
+  {
+    "view": "pocket",
+    "lighting": "night",
+    "eye": [
+      -240,
+      255,
+      309
+    ],
+    "target": [
+      -32,
+      0,
+      340
+    ],
+    "fov": 50
+  },
+  {
+    "view": "throat",
+    "lighting": "day",
+    "eye": [
+      28,
+      35,
+      207
+    ],
+    "target": [
+      0,
+      0,
+      143
+    ],
+    "fov": 46
+  },
+  {
+    "view": "throat",
+    "lighting": "night",
+    "eye": [
+      28,
+      35,
+      207
+    ],
+    "target": [
+      0,
+      0,
+      143
+    ],
+    "fov": 46
+  }
+]

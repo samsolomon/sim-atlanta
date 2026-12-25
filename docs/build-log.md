@@ -7562,3 +7562,7 @@ A platform can look right from above while a train door opens over a gap. The ne
 The cloud that measured I-20 returned zero points in a 50 m box on Peachtree. The adjoining block returned 2,802 bridge points with a median of 303.05 m. Following the pavement between portals puts GA 400 roughly ten metres below. We tracked 160 crossing pairs and kept a reason for each inferred height.
 
 A second surprise came from the underside of a bridge. Removing it could change the silhouette even from above. Keeping nearby faces through a replay of the R16 handover brought twelve paired views to zero changed pixels. The [road study](log/ga400-register/README.md) still holds both index choices in memory.
+
+### 2026-12-24 · The extra track at Lindbergh
+
+The [third track](log/rail-kit-lindbergh/pocket-day.jpg) bends between two running lines south of [Lindbergh Center](log/rail-kit-lindbergh/hall-day.jpg). All four connectors are shorter than the kit’s 112 m turnout exit, so the rails follow the mapped bends and share a single top surface through the crossings. The addition costs 1,048 Low triangles. The bigger surprise was in the timetable. Fourteen weekday Red arrivals pair with departures nine minutes later. The first arrival, at 21:07, has no matching departure. On December 24 every Red call runs through. The track is in the Models lab. Any future animation of the reversing move will be inferred.
