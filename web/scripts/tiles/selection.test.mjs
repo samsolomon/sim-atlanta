@@ -103,3 +103,42 @@ it('rechecks pressure once after pending work drains without another camera even
   selection.tick(2000);
   expect(retry).toHaveBeenCalledTimes(1);
 });
+
+function pendingWest(){
+  const {selection,mounted,needed}=make();
+  needed.clear();
+  const host=selection.host;
+  host.target=()=>({x:1800,z:400}); // clamped to the western edge of S1
+  host.pendingTarget=()=>({x:1000,z:400});
+  host.standsOn=(id,t)=>id==='r16'?t.x<1800:id==='east-s1'&&t.x>=1800;
+  host.farReady=()=>true;
+  host.wanted=()=>false;
+  return {selection,host,mounted};
+}
+
+it('resolves the clamped target against the requested R16 footprint',()=>{
+  const {selection,host}=pendingWest();
+  expect(selection.keep('east-s1',['east-s1'])).toBe(false);
+  expect(selection.mayBuildEast('east-s1',host.target())).toBe(false);
+  expect(selection.keep('r16',[])).toBe(true);
+});
+it('waits for coloured S1 backing and cancels a reversal before unmount',()=>{
+  const {selection,host,mounted}=pendingWest();
+  host.farReady=()=>false;
+  selection.tick(200);
+  expect(mounted.has('east-s1')).toBe(true);
+  host.farReady=()=>true;
+  host.pendingTarget=()=>({x:2650,z:400});
+  selection.tick(400);
+  expect(mounted.has('east-s1')).toBe(true);
+  host.pendingTarget=()=>({x:1000,z:400});
+  selection.tick(600);
+  expect(mounted.has('east-s1')).toBe(false);
+});
+it('keeps the east row at its own target or with no outstanding destination',()=>{
+  const {selection,host}=pendingWest();
+  for(const point of [undefined,{x:2650,z:400},{x:1800,z:400}]){
+    host.pendingTarget=()=>point;
+    expect(selection.keep('east-s1',['east-s1'])).toBe(true);
+  }
+});

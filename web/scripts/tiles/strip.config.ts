@@ -37,10 +37,15 @@ export default (env:any)=>{
       return code;
     }
     if(id.endsWith('/city/city.ts')){
+      // Exercise City's public lookAt in the study, independently of __setView.
+      replace('  return {\n    pause: pauseRendering,',
+        '  return (window as any).__studyCity = {\n    pause: pauseRendering,');
       replace('placeholder.update(ts);',
         'placeholder.update(ts); if(tilesEnabled)(window as any).strip?.covers.update(stream?.host,placeholder.entries,low);');
       // Never enter City's white fallback on a failed or late far download.
-      replace('    needed: id => mosaic.holds(id as never),',`    r16Ready: () => eastFar?.rows.includes('r16'),
+      replace('    needed: id => mosaic.holds(id as never),',`    pendingTarget: () => mosaic.pendingTarget,
+    farReady: (id:string) => eastFar?.rows.includes(id),
+    r16Ready: () => eastFar?.rows.includes('r16'),
     needed: id => mosaic.holds(id as never),`);
       // Keep each original Uint16 index. A merged master plus a mutable
       // draw copy would duplicate indices and can promote them to Uint32.
@@ -60,7 +65,13 @@ export default (env:any)=>{
       replace('const dy = grid ? targetY(point.x, point.z) - t.y : 0;',
         'const dy = grid ? ((window as any).strip?.height(point.x,point.z) ?? targetY(point.x, point.z)) - t.y : 0;');
       replace('const ty = targetY(tx, tz);','const ty = (window as any).strip?.height(tx,tz) ?? targetY(tx,tz);');
-      replace('manualCamera();\n      setView(-bearing,','(window as any).strip?.move(x,z,dist); manualCamera();\n      setView(-bearing,');
+      // A scripted jump cancels the previous destination. Remember the new
+      // one just like a camera link, before controls clamp it to mounted land.
+      replace('manualCamera();\n      setView(-bearing,',`(window as any).strip?.move(x,z,dist); manualCamera();
+      const r=square?.boardBounds.r16;
+      if(tilesEnabled && r && x>=r.minX && x<r.maxX && z>=r.minZ && z<=r.maxZ)
+        mosaic?.remember(x,z);
+      setView(-bearing,`);
       replace('    (window as unknown as Record<string, unknown>).__cityDev =',
         '    (window as any).strip?.connect(scene,quality,geometryBytesForStrip,camera);\n    (window as unknown as Record<string, unknown>).__cityDev =');
       return "import {geometryBytes as geometryBytesForStrip} from '../core/geometry-bytes';\n"+code;

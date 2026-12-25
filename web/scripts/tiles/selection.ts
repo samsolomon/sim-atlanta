@@ -81,11 +81,23 @@ export class LayerSelection {
     const home=this.rows.find(b=>this.host.standsOn(b.id,target));
     return home?[home.id]:seen?[seen]:[];
   }
+  // The displayed target may be stuck on the S1 edge until R16 mounts.
+  // Read the current request each time so a reversal cancels the handoff.
+  crossingToR16(){
+    const point=this.host.pendingTarget?.();
+    return point&&this.host.standsOn('r16',point)&&!this.host.standsOn('east-s1',point);
+  }
   keep(id:string,wanted=this.wanted(this.host.target())){
+    if(this.crossingToR16()){
+      if(id==='r16')return true;
+      // City calls eastFar.cover synchronously before removing the near row.
+      if(id==='east-s1')return !this.host.farReady(id);
+    }
     return this.host.needed(id)||(this.host.eastRows.includes(id)?wanted.includes(id):this.host.wanted(id));
   }
   mayBuildEast(id:string|null,target:any){
     if(!id)return true;
+    if(id==='east-s1'&&this.crossingToR16())return false;
     const wanted=this.wanted(target);
     if(!wanted.includes(id)&&!this.host.needed(id))return false;
     this.current=wanted[0]??id;
