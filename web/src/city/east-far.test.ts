@@ -395,10 +395,26 @@ describe('far row retry', () => {
       expect(urls).toHaveLength(3);
       expect(far.rows).toEqual(['east-s1']);
     }));
-  it.each([[503, 5], ['both', 4], [404, 2], ['layout', 2]] as const)('bounds attempts on %s', (status, count) =>
+  it.each([[503, 5], [404, 2], ['layout', 2]] as const)('bounds attempts on %s', (status, count) =>
     exercise(status, async ({ tick, urls }) => {
       for (const t of [0, 1250, 3500, 8000, 17000, 33000]) await tick(t);
       expect(urls).toHaveLength(count);
+    }));
+  it.each([true, false])('allows three retry rounds when both inputs fail, recovery=%s', success =>
+    exercise('both', async ({ tick, far, urls, recover }) => {
+      await tick(0);
+      await tick(1250);
+      await tick(4750);
+      expect(urls).toHaveLength(4);
+      await tick(5500);
+      expect(urls).toHaveLength(6);
+      if (success) recover();
+      await tick(15000);
+      expect(urls).toHaveLength(6);
+      await tick(15750);
+      for (const t of [30000, 60000, 120000]) await tick(t);
+      expect(urls).toHaveLength(8);
+      expect(far.rows).toEqual(success ? ['east-s1'] : []);
     }));
   it.each(['dispose', 'unwanted'])('cancels after %s', action =>
     exercise(503, async ({ tick, far, urls }) => {
