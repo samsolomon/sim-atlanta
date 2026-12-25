@@ -1,6 +1,6 @@
 # Rail kit · Buckhead · 24 December
 
-Astra owns `samsolomon/rail-kit-buckhead` from main 7cdeb32e3. Studio lead owns integration. Refs #1157, #1228. Code checked at 8cc3510ca.
+Astra owns `samsolomon/rail-kit-buckhead` from main 7cdeb32e3. Studio lead owns integration. Refs #1157, #1228. Code checked at 08993425e.
 
 * [North](../log/rail-kit-buckhead/north-day.jpg), [night](../log/rail-kit-buckhead/north-night.jpg), [platform](../log/rail-kit-buckhead/platform-day.jpg), [Peachtree](../log/rail-kit-buckhead/south-day.jpg) and [poses](../log/rail-kit-buckhead/cameras.json). Studio rail-kit-buckhead reports retain PNGs and controls.
 * From web run `pnpm exec vite --config scripts/rail-kit/config.ts --host 127.0.0.1 --port 5532 --strictPort`. Open `/?view=models&dev&clean&kit=buckhead&whole&section&q=low`. Try `&before`, `&night=1` and `q=high`. Omit `&section` to move the scale car south.
