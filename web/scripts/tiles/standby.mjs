@@ -31,13 +31,13 @@ function area(polygon){
 
 // Use the ground prefix of the actual parent mesh. Buildings are appended
 // after this prefix and must not buy extra area for an already covered roof.
-export function visibleGround(camera,index,parents){
+export function visibleGround(camera,index,parents,includeHidden=false){
   camera.updateMatrixWorld();
   const vp=new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
   const visible=[];
   for(const row of index.rows){
     const mesh=parents.get(row.key);
-    if(!mesh.visible)continue;
+    if(!mesh.visible&&!includeHidden)continue;
     const [x,,right]=row.coverage;
     mesh.updateWorldMatrix(true,false);
     const matrix=new Matrix4().multiplyMatrices(vp,mesh.matrixWorld);
@@ -85,13 +85,18 @@ export function standbyTicket(ledger,key,request,indexBytes,share,dispose){
   };
 }
 
-// Construction is charged at its upper bound. Once the same reservation
-// becomes a measured row, use the newly available space without moving.
-export function onR16Mounted(ledger,refill){
-  const retain=ledger.retain.bind(ledger);
-  ledger.retain=token=>{
-    const ok=retain(token);
-    if(ok&&token.id==='near/r16')refill();
-    return ok;
-  };
+// Never wake from our own optional tickets. One actual release (or
+// construction downgrade) can give the current view one more fill.
+export function onSpaceReturned(ledger,refill){
+  for(const op of ['retain','cancel','release']){
+    const original=ledger[op].bind(ledger);
+    ledger[op]=arg=>{
+      const t=op==='release'?ledger.held.get(arg):arg;
+      const watch=t&&!t.standby&&(op==='release'||ledger.pending.has(t));
+      const before=t?.cost;
+      const result=original(arg);
+      if(watch&&(op!=='retain'||(result&&['bytes','triangles','draws'].some(k=>t.cost[k]<before[k]))))refill();
+      return result;
+    };
+  }
 }

@@ -7600,3 +7600,11 @@ cleared all 84. An early experiment painted the view correctly, then went
 blank again 200 ms later. Another row threw away both maps while trying
 to make room for itself, then failed to fit anyway. We kept the original
 all-or-nothing check when adding the new eviction order. The study stays off.
+
+### 2026-12-26 · Between the stills
+
+A sweep of 6400 settled views missed a motion problem. A 10 m step could
+throw away exactly the same maps the next frame needed. The scripted study
+now keeps visible painted ground and reuses a complete matching sharp set.
+Each pan records when a patch appears, disappears or changes detail, so
+the final still cannot hide the cost of getting there.

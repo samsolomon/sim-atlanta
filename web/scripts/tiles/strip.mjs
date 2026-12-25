@@ -1,4 +1,4 @@
-import {onR16Mounted,standbyTicket,stripPoint,visibleGround} from './standby.mjs';
+import {onSpaceReturned,standbyTicket,stripPoint,visibleGround} from './standby.mjs';
 import {handoff,omitted} from './handoff.mjs';
 import * as T from 'three';
 import {retirement} from './reclaim.mjs';
@@ -66,6 +66,9 @@ function place(g,material,x,z){
 
 export function fits(ledger,requests){
   const total=ledger.total(requests);
+  // Preflight priority work against the same reclaimable capacity as reserve.
+  for(const t of ledger.held.values())if(t.standby)
+    for(const key of ['bytes','draws','triangles'])total[key]-=t.cost[key];
   return total.bytes<=ledger.cap.bytes-2*1024**2&&total.triangles<=ledger.cap.triangles&&
     total.draws<=Math.min(220,ledger.cap.draws);
 }
@@ -98,7 +101,7 @@ export function study(ledger,release){
   if(!['equal','candidate','current'].includes(arm))return;
   let camera,scene,tier,land,masses,index,active=false,loading=false,version=0,target,atlas;
   const edge=handoff(ledger);
-  const standby=new Map();
+  const standby=new Map(),misses=new Map();
   const peak=[],live=new Map(),shared=new Map(),parents=new Map(),failures=[];
   const reserve=ledger.reserve.bind(ledger);
   const retryable=ledger.retryable.bind(ledger);
@@ -112,6 +115,7 @@ export function study(ledger,release){
   };
   let firstS1=true;
   const api=window.strip={
+    get standbyError(){return misses.values().next().value;},
     peak,failures,live,parents,standby,ledger,covers:retirement(ledger),
     get yieldR16(){return edge.yielding&&!!api.wanted?.length;},
     takeOpening(row){
@@ -136,12 +140,15 @@ export function study(ledger,release){
       if(!api.ready)return;
       active=true;
       ({x,z}=api.testPoint(x,z)??{x,z});
-      retireStandbys();
+      misses.clear();
       edge.move(z,index.mask[3]);
       target={x,z,dist};
       api.stopped=performance.now();
       api.finished=null;
-      version++;
+      const stamp=++version;
+      if(standby.size)requestAnimationFrame(()=>{
+        if(stamp===version)prune();
+      });
       update();
     }
   };
@@ -229,20 +236,25 @@ export function study(ledger,release){
   }
   // Use independent indices so eviction of a single leaf also returns its
   // entire charge. Never wait for this work on the sharp publication path.
-  function retireStandbys(){
-    for(const ticket of standby.values())ticket.release();
+  function prune(){
+    const visible=target.dist>2200?[]:visibleGround(camera,index,parents,true);
+    const shares=new Map(visible.map(({row,share})=>[row.key,share]));
+    for(const [key,ticket] of standby){
+      if(!shares.has(key))ticket.release();
+      else ledger.held.get('standby/'+key).groundShare=shares.get(key);
+    }
   }
   // A stopped southern view can wait indefinitely for R16. Cover those
-  // missing slots too, but withdraw the soft work before resuming sharp.
+  // missing slots too. Priority work can synchronously evict as needed.
   function schedule(stamp){
     if(arm!=='candidate'||!camera)return;
     const run=++fillVersion;
     api.filling=new Promise(resolve=>requestAnimationFrame(resolve)).then(()=>{
       if(stamp===version&&run===fillVersion)return fill(stamp,run);
-    }).catch(error=>{api.standbyError=String(error);});
+    }).catch(error=>{if(stamp===version)misses.set(null,String(error));});
   }
   let fillVersion=0,waitingVersion;
-  onR16Mounted(ledger,()=>{
+  onSpaceReturned(ledger,()=>{
     if(active&&target.dist<=2200&&(api.finished!=null||waitingVersion===version))schedule(version);
   });
   async function wait(id,stamp){
@@ -250,10 +262,7 @@ export function study(ledger,release){
     schedule(stamp);
     const retry=await edge.wait(id,api.stopped);
     waitingVersion=undefined;
-    if(stamp===version){
-      fillVersion++;
-      retireStandbys();
-    }
+    if(stamp===version)fillVersion++;
     return retry;
   }
   async function fill(stamp,run){
@@ -261,7 +270,7 @@ export function study(ledger,release){
     const candidates=visibleGround(camera,index,parents);
     for(const {row,share} of candidates){
       if(stamp!==version||run!==fillVersion)return;
-      if(standby.has(row.key))continue;
+      if(standby.has(row.key)||live.has(row.key))continue;
       const item=plan(row,0,true),ix=index.shared[item.key];
       const parent=parents.get(row.key);
       let group,map,material,g,m,bitmap;
@@ -282,16 +291,16 @@ export function study(ledger,release){
           read(row.paint[item.size]).then(data=>createImageBitmap(new Blob([data],{type:'image/png'})))
             .then(value=>{bitmap=value;})
         ]);
-        if(ticket.signal.aborted)return;
+        if(ticket.signal.aborted)continue;
         g.setIndex(item.index);
         ({group,map,material}=draw(item,g,m,bitmap));
         scene.add(group);
         parent.visible=false;
         ticket.publish();
+        misses.delete(row.key);
       }catch(error){
-        if(!ticket.signal.aborted)api.standbyError=String(error);
+        if(!ticket.signal.aborted)misses.set(row.key,String(error));
         ticket.release();
-        return;
       }finally{bitmap?.close();}
     }
   }
@@ -316,7 +325,7 @@ export function study(ledger,release){
     if(!token)return 'strip/'+row.key;
     let g,m,map,material,bitmap,group,published=false;
     function dispose(){
-      parents.get(row.key).visible=true;
+      parents.get(row.key).visible=!standby.get(row.key)?.published;
       group?.removeFromParent();
       // Clear retires the entire selection synchronously, so the last
       // rendered geometry also frees its shared GPU index.
@@ -337,7 +346,10 @@ export function study(ledger,release){
       ({group,map,material}=draw(item,g,m,bitmap));
       token.dispose=dispose;
       if(!ledger.retain(token))return false;
-      scene.add(group);parents.get(row.key).visible=false;
+      scene.add(group);
+      standby.get(row.key)?.release();
+      misses.delete(row.key);
+      parents.get(row.key).visible=false;
       live.set(row.key,slot);published=true;
       return true;
     }finally{
@@ -385,6 +397,7 @@ export function study(ledger,release){
       }
     }
   }
+  let liveFar;
   async function update(){
     if(loading)return;
     const stamp=version;
@@ -395,7 +408,16 @@ export function study(ledger,release){
       const wanted=arm==='current'?[]:far?index.rows:
         z>index.mask[3]+200||(x<2100&&z>index.mask[3]-300)?[]:nearest(index.rows,x,z);
       api.wanted=wanted.map(r=>r.key);
+      // Atlas offsets depend on slot order. Reuse only the complete same
+      // assignment, never a partial set left by an interrupted batch.
+      if(arm==='candidate'&&liveFar===far&&wanted.length&&wanted.length===live.size&&
+         wanted.every((r,i)=>live.get(r.key)===i)){
+        api.finished=performance.now();
+        if(!far)schedule(stamp);
+        return;
+      }
       clear();
+      liveFar=far;
       const items=wanted.map((r,slot)=>plan(r,slot,far));
       // Test the entire first upload, including its index and bitmap. The
       // atlas alone fitting does not imply that 2 MiB would remain free.

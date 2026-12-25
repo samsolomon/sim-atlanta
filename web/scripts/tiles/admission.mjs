@@ -100,10 +100,13 @@ export class Admission {
     if(reason){
       // Preflight the whole set. An impossible request (e.g. east-s1
       // beside R16) must not strip the view and then fail admission.
+      // A prefetch never takes ground off screen, even if all victims
+      // would be preemptible. Preserve the pressure backoff.
+      if(spec.speculative){this.speculative=false;return reject(reason);}
       const victims=this.victims(spec);
       if(!victims||victims.some(e=>!e.standby)){
         this.speculative=false;
-        if(spec.speculative||!victims)return reject(reason);
+        if(!victims)return reject(reason);
       }
       for(const victim of victims)this.release(victim.id);
       const remaining=overflow();

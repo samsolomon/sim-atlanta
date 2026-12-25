@@ -31,7 +31,7 @@ it.each(['near/r16','strip/sharp','road'])('yields pending and published far wor
   const a=ticket(l,'a',.8,()=>order.push('a')),b=ticket(l,'b',.1,()=>order.push('b'));
   a.publish();
   expect(l.held.get('standby/a').pinned).toBeFalsy();
-  expect(l.reserve({id,cost:charge(420),speculative:true})).toBeTruthy();
+  expect(l.reserve({id,cost:charge(420)})).toBeTruthy();
   expect(b.signal.aborted).toBe(true);
   expect(order).toEqual(['b']);
   expect(l.reserve({id:'second',cost:charge(220)})).toBeTruthy();
@@ -58,7 +58,7 @@ it('clamps the study extension while leaving City in charge south of the join',(
   expect(stripPoint(mask,110,200)).toBeUndefined();
 });
 
-it.each([1600,2800])('refills on mount and yields on rebuild at x=%i, including a suspended child',async x=>{
+async function withStudy(run){
   const {createHash}=await import('node:crypto');
   const {study}=await import('./strip.mjs');
   const assets=new Map();
@@ -72,7 +72,7 @@ it.each([1600,2800])('refills on mount and yields on rebuild at x=%i, including 
   const fallback={...put(new Uint8Array(raw.buffer)),layout:{p:['Uint16Array',0,9],idx:['Uint16Array',18,3]}};
   const rows=Array.from({length:36},(_,i)=>({
     key:'cell'+i,coverage:[800*i,-800,800*(i+1),0],fallback,
-    coarse:{...fallback,layout:{p:fallback.layout.p}},low:{width:800,decoded:1,triangles:1},paint:{800:put(new Uint8Array([1])),192:put(new Uint8Array([1]))}
+    terrain:fallback,coarse:{...fallback,layout:{p:fallback.layout.p}},low:{width:800,decoded:1,triangles:1},paint:{800:put(new Uint8Array([1])),192:put(new Uint8Array([i]))}
   }));
   const release=put(Buffer.from(JSON.stringify({schema:1,mask:[0,-800,28800,0],rows,shared:{far800:ix,800:ix}})));
   vi.stubGlobal('window',{});
@@ -89,6 +89,12 @@ it.each([1600,2800])('refills on mount and yields on rebuild at x=%i, including 
     s.connect(new Scene(),'low',null,camera);
     s.materials(new MeshBasicMaterial(),new MeshBasicMaterial());
     await vi.waitFor(()=>expect(s.ready).toBeTruthy());
+    await run({s,l,camera,rows});
+  }finally{vi.unstubAllGlobals();}
+}
+
+it.each([1600,2800])('refills on mount and yields on rebuild at x=%i, including a suspended child',x=>
+  withStudy(async({s,l})=>{
     const spec={id:'near/r16',cost:charge(53*MiB),resident:charge(54958036)};
     l.retain(l.reserve({id:'base',pinned:true,cost:charge(98*MiB-l.total().bytes-spec.cost.bytes-1000000)}));
     const building=l.reserve(spec);
@@ -108,8 +114,62 @@ it.each([1600,2800])('refills on mount and yields on rebuild at x=%i, including 
     expect(s.standby.size).toBe(2);
     expect(l.rejected.map(r=>r.id)).toEqual(x===2800?['strip-atlas']:[]);
     expect(s.standbyError).toBeUndefined();
-  }finally{vi.unstubAllGlobals();}
+  }));
+
+it('rejects a prefetch that would take visible ground',()=>{
+  const l=ledger(),t=ticket(l,'keep');
+  t.publish();
+  expect(l.reserve({id:'prefetch',speculative:true,cost:charge(500)})).toBeNull();
+  expect(t.signal.aborted).toBe(false);
 });
+
+it('keeps visible standbys through motion and reuses the same sharp assignment',()=>
+  withStudy(async({s,l,camera})=>{
+    s.move(1600,10,1600);
+    await s.filling;
+    const far=s.standby.get('cell0');
+    s.move(1610,10,1600);
+    await s.filling;
+    expect(s.standby.get('cell0')).toBe(far);
+    s.move(400,-400,1600);
+    expect(far.signal.aborted).toBe(false);
+    await vi.waitFor(()=>expect(s.live.has('cell0')).toBe(true));
+    const sharp=l.held.get('strip/cell0');
+    expect(far.signal.aborted).toBe(true);
+    expect(s.parents.get('cell0').visible).toBe(false);
+    s.move(400,-410,1600);
+    expect(l.held.get('strip/cell0')).toBe(sharp);
+    camera.position.x+=40000;
+    s.move(400,-420,1600);
+    await s.filling;
+    expect(s.standby.size).toBe(0);
+  }));
+
+it.each(['release','cancel'])('continues past a failed leaf and refills once after %s',op=>
+  withStudy(async({s,l,rows})=>{
+    const t=l.reserve({id:op==='cancel'?'near/other':'east-s1',cost:charge(42)});
+    if(op==='release')l.retain(t);
+    const real=fetch;
+    let failed=0;
+    vi.stubGlobal('fetch',async url=>{
+      if(url.endsWith(rows[0].paint[192].hash)){failed++;throw Error('failed paint');}
+      return real(url);
+    });
+    s.move(1600,10,1600);
+    await s.filling;
+    expect(failed).toBe(2);
+    expect(s.standby.has('cell0')).toBe(false);
+    expect(s.standby.get('cell1').published).toBe(true);
+    const stopped=s.stopped;
+    vi.stubGlobal('fetch',real);
+    if(op==='release')l.release(t.id);else l.cancel(t);
+    const once=s.filling;
+    await once;
+    expect(s.standby.get('cell0').published).toBe(true);
+    expect(s.standbyError).toBeUndefined();
+    expect(s.stopped).toBe(stopped);
+    expect(s.filling).toBe(once);
+  }));
 it('evicts four mounted far leaves before admitting a rebuilding R16 synchronously',()=>{
   const l=ledger(),removed=[];
   for(let i=0;i<4;i++){
