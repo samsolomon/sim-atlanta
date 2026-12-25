@@ -17,6 +17,33 @@ export function roadInputs(code: string, id: string, ways: Record<string, unknow
       for (const key of Object.keys(strip)) if (key in legacy) throw Error('Duplicate motorway ' + key);
       const rawWays = {...legacy, ...strip};`);
   }
+  if (id.endsWith('/terrain/sidewalk-decks.ts')) {
+    // A measured deck with two inferred sidewalk bands can use the
+    // existing bank-to-bank matcher. The shipped gate only tries inferred decks.
+    patch('&& !r.deckNavd88M && !r.deckWeight).flatMap(run => {',
+          '&& (!r.deckNavd88M || r.way === 96433091) && !r.deckWeight).flatMap(run => {');
+  }
+  if (id.endsWith('/terrain/transport.ts')) {
+    patch("data.rail.filter(r => r.kind === 'ground'));",
+          "city.studyRail ?? data.rail.filter(r => r.kind === 'ground'));");
+    // Share the narrowing shoulder before either slab has room for a wall.
+    patch('const f = uncovered(row, .5 - off/travelWidth);',
+          'const f = uncovered(row, .5 - (run.goreOffset?.(row,off) ?? off)/travelWidth);');
+    patch('const run_ = wallRuns[side];',`
+      if (run.sharedShoulder?.(a,b,side)) {
+        sharedOpen[side]=true;
+        flushWall(side);
+        return;
+      }
+      const run_ = wallRuns[side];`);
+    // Retain the outer roadside guard across I-85's transition to fill.
+    patch('if (above(a) < 1 && above(b) < 1)',
+          'if (!(run.way===369529909 && side===1) && above(a) < 1 && above(b) < 1)');
+    // Outside the fused median the two I-85 slabs are separate. A lane on
+    // the opposite slab cannot open a wall just because it lies within reach.
+    patch('if (besideLanes) for (const distance of run.deckSurface',
+          'if (besideLanes && !run.separateEdge?.(a,b,side)) for (const distance of run.deckSurface');
+  }
   if (id.endsWith('/terrain/connector-paint.ts')) {
     patch("      'downtown',", "      'downtown', 'strip-study',");
   }
@@ -45,7 +72,7 @@ export default defineConfig(() => {
       load(id:string) { if(id==='\0virtual:roads') return 'export default '+JSON.stringify(fixture); },
       transform(code:string,id:string) {
         if (process.env.ROAD_CONTROL==='1') return;
-        if (id.endsWith('/terrain/connector-corridor.ts') || id.endsWith('/terrain/connector-paint.ts'))
+        if (id.includes('/terrain/'))
           return roadInputs(code,id,fixture.ways);
       },
     }],

@@ -1,3 +1,4 @@
+import {financialCenter} from './afc';
 import * as THREE from 'three';
 import fixture from 'virtual:roads';
 import {adapt,buildRoadStudy} from './adapter';
@@ -40,6 +41,11 @@ scene.add(ground,study.transport.group,study.piers.group,sky,sun,sun.target);
 const poses: Record<string,number[]> = {
   peachtree:[2216,-10386,303.15],stack:[3130,-7665,270],edge:[2065,-6500,267.5],control:[-138,1018,309],
 };
+const afc=site==='afc'?financialCenter(scene):undefined;
+if(afc){
+  renderer.localClippingEnabled=true;
+  poses.afc=[2262,-10338,296];
+}
 const forms=farForms().filter(f=>f.mesh.parent===study.transport.group);
 // Keep lane markings and the inner parapets for a near overhead handover.
 // Only distant triangles in the kit’s droppable tail can leave.
@@ -58,10 +64,19 @@ const overhead=forms.map(({mesh,keep})=>{
   }
   return new THREE.BufferAttribute(new Uint32Array(index),1);
 });
-function render(night:boolean,held:boolean,angle=35,tilt=54) {
+function render(night:boolean,held:boolean,angle=35,tilt=54,front=0,view='north') {
+  const evidence=afc?.(front,night);
+  const distance=afc && view==='overview'?400:150;
+  if(afc){
+    scene.background=new THREE.Color(night?0x111a31:0xaecbdf);
+    scene.fog=new THREE.Fog(scene.background,distance+65,distance+275);
+    camera.fov=view==='context'?62:view==='overview'?46:32;
+    camera.updateProjectionMatrix();
+    poses.afc=view==='overview'?[2250,-10396,312]:view==='north'?[2262,-10338,296]:view==='south'?[2370,-10196,293]:[2268,-10339,333];
+  }
   const [x,z,h]=poses[site],y=h-323.8;
   const t=tilt*Math.PI/180,a=angle*Math.PI/180;
-  camera.position.set(x+150*Math.sin(t)*Math.sin(a),y+150*Math.cos(t),z+150*Math.sin(t)*Math.cos(a));
+  camera.position.set(x+distance*Math.sin(t)*Math.sin(a),y+distance*Math.cos(t),z+distance*Math.sin(t)*Math.cos(a));
   camera.lookAt(x,y,z);
   sky.color.set(night?0x9fbaff:0xfff6ec);
   sky.groundColor.set(night?0x495183:0xdec9b7);
@@ -73,7 +88,8 @@ function render(night:boolean,held:boolean,angle=35,tilt=54) {
   study.transport.setNight?.(night?1:0);
   forms.forEach(({mesh},i)=>mesh.geometry.setIndex(held && tilt<=54 ? overhead[i] : null));
   renderer.render(scene,camera);
-  return {site,tier,held,night,angle,tilt,piers:study.piers.mesh.count,
+  const pin=new THREE.Vector3(2138,292.5-323.8,-10586).project(camera);
+  return {station:afc?[(pin.x+1)*640,(1-pin.y)*360]:undefined,distance,evidence,site,tier,held,night,angle,tilt,piers:study.piers.mesh.count,
     triangles:renderer.info.render.triangles,range:forms.map(f=>f.keep),draws:renderer.info.render.calls};
 }
 Object.assign(window,{roadRender:render});
