@@ -7612,3 +7612,7 @@ the final still cannot hide the cost of getting there.
 ### 2026-12-26 · The wrong side of the seam
 
 The tile study could stop a camera 800 m east of its destination. The target had been clamped to the last mounted row, so the loader treated that very row as home. Holding it left too little room to build the requested ground. Remembering the destination until the requested row mounts lets the eastern houses hand over to their painted backing. In the two-tier browser check, 1,537 sampled frames across the east starts kept at least one form of the eastern row. A fresh camera link already worked in the earlier Low check. The revealing test was to load the eastern view first and then jump.
+
+## 2026-12-26 · When the east side went white
+
+A single failed download left the eastern third of a phone view in white relief. The camera had arrived and the buildings were there, but the loader remembered the error as long as the row stayed in sight. We reproduced it by returning HTTP 503 once for the first eastern strip. The [old view](log/east-far-retry/failed.jpg) was still missing its roads after 30 seconds. In the [same view with a retry](log/east-far-retry/recovered.jpg), the roads and colour returned without another camera move. The row gets up to three extra requests, and a successful half of the download no longer needs to be fetched again.

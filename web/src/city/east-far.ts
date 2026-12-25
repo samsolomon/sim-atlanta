@@ -454,6 +454,20 @@ export function createEastFar(o: {
   group.name = 'east far form';
   const held = new Map<string, Held>();
   const failed = new Set<string>();
+  // Keep a successful half only until its sibling succeeds or we give up.
+  // Both files share the same three-request retry allowance.
+  type Inputs = {
+    controller: AbortController; retries: number; due: number;
+    far?: Promise<ReturnType<typeof decodeEastFar>>; city?: Promise<TerrainCity>;
+  };
+  const inputs = new Map<string, Inputs>();
+  const missing = (state: Inputs) => Number(!state.far) + Number(!state.city);
+  class Transient extends Error {}
+  function forget(row: string) {
+    inputs.get(row)?.controller.abort();
+    inputs.delete(row);
+    failed.delete(row);
+  }
   let wanted: string[] = [], loading: string | undefined, next = 0, disposed = false, dirty = false;
   const night = { value: 0 };
   /** The strip's map and its two meshes, made with the first row. */
@@ -520,16 +534,25 @@ export function createEastFar(o: {
   }
 
   async function load(row: string) {
-    const signal = row === 'r16' ? AbortSignal.any([...(o.signal ? [o.signal] : []), AbortSignal.timeout(5000)]) : o.signal;
+    const state = inputs.get(row)!;
+    const signal = AbortSignal.any([state.controller.signal, ...(o.signal ? [o.signal] : []), AbortSignal.timeout(5000)]);
     const get = async (file: string) => {
-      const response = await fetch(`${o.dataRoot}/${file}`, { signal });
+      let response: Response;
+      try { response = await fetch(`${o.dataRoot}/${file}`, { signal }); }
+      catch (error) {
+        if (error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError'))
+          throw new Transient(String(error));
+        throw error;
+      }
+      if (response.status === 429 || response.status >= 500) throw new Transient(`${file} (${response.status})`);
       if (!response.ok) throw Error(`${file} (${response.status})`);
       return response;
     };
-    const [far, city] = await Promise.all([
-      get(eastFarFile(row)).then(bakeBytes).then(decodeEastFar),
-      get(`scene/square-board/${row}/context.json`).then(r => r.json() as Promise<TerrainCity>),
-    ]);
+    state.far ??= get(eastFarFile(row)).then(bakeBytes).then(decodeEastFar)
+      .catch(error => { if (error instanceof Transient) state.far = undefined; throw error; });
+    state.city ??= get(`scene/square-board/${row}/context.json`).then(r => r.json() as Promise<TerrainCity>)
+      .catch(error => { if (error instanceof Transient) state.city = undefined; throw error; });
+    const [far, city] = await Promise.all([state.far, state.city]);
     if (disposed || o.signal?.aborted || !wanted.includes(row)) return;
     if (!sameRow(far.area.area.bounds, city.bounds)) throw Error(`${row}: its far file and context.json are from different row layouts`);
     if (row === 'r16') {
@@ -576,10 +599,21 @@ export function createEastFar(o: {
     held.set(row, { ...form, lamps, railGround, shown: false });
   }
 
-  function request(row: string) {
-    return load(row).catch(error => {
+  function request(row: string, now = performance.now()) {
+    const state: Inputs = inputs.get(row) ?? { controller: new AbortController(), retries: 0, due: 0 };
+    if (failed.delete(row)) state.retries += missing(state);
+    inputs.set(row, state);
+    const start = performance.now();
+    return load(row).then(() => { inputs.delete(row); }).catch(error => {
+      if (disposed || o.signal?.aborted || inputs.get(row) !== state) return;
       failed.add(row);
-      if (!o.signal?.aborted) console.warn(`City: ${row} far form failed`, error);
+      if (error instanceof Transient && state.retries < 3) {
+        state.due = now + (performance.now() - start) + 1000 * 2 ** state.retries;
+      } else {
+        state.controller.abort();
+        inputs.delete(row);
+      }
+      console.warn(`City: ${row} far form failed`, error);
     });
   }
   const show = (row: string, entry: Held, on: boolean) => {
@@ -610,7 +644,7 @@ export function createEastFar(o: {
       for (const [row, entry] of held) show(row, entry, !o.mounted(row));
       for (const entry of held.values()) if (entry.shown && !!entry.joined !== meets(entry)) dirty = true;
       if (dirty) rebuild();
-      if (now < next || disposed) return;
+      if (now < next || disposed || o.signal?.aborted) return;
       next = now + 250;
       const view = o.view();
       if (!view) return;
@@ -618,21 +652,37 @@ export function createEastFar(o: {
       if (preparing && !wanted.includes('r16')) wanted.push('r16');
       for (const row of [...held.keys()]) if (!wanted.includes(row)) drop(row);
       if (!held.size) dropStrip();
-      for (const row of failed) if (!wanted.includes(row)) failed.delete(row);
+      for (const row of failed) if (!wanted.includes(row)) forget(row);
+      for (const [id, state] of inputs) {
+        if (!wanted.includes(id)) { forget(id); continue; }
+        if (!failed.has(id) || now < state.due || loading || preparing) continue;
+        if (state.retries + missing(state) > 3) {
+          inputs.delete(id);
+          continue;
+        }
+        if (view.busy) continue;
+        loading = id;
+        const retry = request(id, now).finally(() => { loading = undefined; });
+        if (id === 'r16') preparing = retry.finally(() => { preparing = undefined; });
+        return;
+      }
       const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing));
-      if (!row || loading) return;
+      if (!row || loading || preparing) return;
       // A continuous chain of near builds otherwise holds visible I-20
       // behind Brookwood. Hidden standbys still wait their turn.
       const early = view.colour && row === 'east-s11' && !view.built.includes(row);
       if (view.busy && !early) return;
       loading = row;
-      // A row whose files fail stays white, and is tried again only once it has left the view.
-      const pending = request(row).finally(() => { loading = undefined; });
+      // Waiting rows do not occupy the load slot.
+      const pending = request(row, now).finally(() => { loading = undefined; });
       if (row === 'r16') preparing = pending.finally(() => { preparing = undefined; });
     },
     /** A quick crossing can beat the preload. Keep the built board until
      * the colour arrives or the request fails, then recheck permission. */
     prepareR16(resume: () => void) {
+      // Do not overlap a background retry. Let City use the placeholder
+      // immediately, just as on a failed R16 preload.
+      if (loading && loading !== 'r16' && inputs.get(loading)?.retries) return false;
       if (disposed || held.has('r16') || failed.has('r16')) return false;
       if (!preparing) {
         wanted.push('r16');
@@ -664,6 +714,7 @@ export function createEastFar(o: {
     get rows() { return [...held.keys()]; },
     dispose() {
       disposed = true;
+      for (const id of inputs.keys()) forget(id);
       for (const entry of held.values()) dropLamps(entry);
       held.clear();
       dropStrip();
