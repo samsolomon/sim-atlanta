@@ -333,3 +333,32 @@ it.each([false,true])('backs every visible leaf while switching from overview=%s
     expect(holes).toEqual([]);
     expect(s.peak.every(([,p])=>p.bytes<=98*MiB&&p.draws<=220)).toBe(true);
   }));
+
+it.each(['reverse','pressure'])('keeps the overview visible through %s during replacement',scenario=>
+  withStudy(async({s,l})=>{
+    s.move(400,-400,true);
+    await vi.waitFor(()=>expect(s.live.size).toBe(36));
+    if(scenario==='pressure'){
+      const remaining=220-l.total().draws;
+      l.retain(l.reserve({id:'other',pinned:true,cost:charge(10,remaining)}));
+    }
+    const holes=[],release=l.release.bind(l);
+    let reversed=false;
+    l.release=(...args)=>{
+      const result=release(...args);
+      for(let i=0;i<4;i++)if(s.parents.get('cell'+i).visible)holes.push([args[0],i]);
+      if(scenario==='reverse'&&!reversed&&args[0].startsWith('strip/')&&s.standby.size){
+        reversed=true;
+        queueMicrotask(()=>s.move(400,-400,true));
+      }
+      return result;
+    };
+    s.move(400,-400,false);
+    await vi.waitFor(()=>expect(s.finished).toBeTruthy());
+    await s.filling;
+    expect(reversed).toBe(scenario==='reverse');
+    expect(holes).toEqual([]);
+    expect(s.live.size).toBe(reversed?36:1);
+    expect(s.failures).toEqual([]);
+    expect(s.handoverMisses??[]).toEqual([]);
+  }));

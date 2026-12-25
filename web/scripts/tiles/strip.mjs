@@ -459,7 +459,12 @@ export function study(ledger,release){
       // Keep compatible atlas slots even when distance order changes.
       // The less detailed children have their own 512 px maps.
       const keep=new Set(),free=new Set([0,1]);
-      if(arm==='candidate'&&live.size&&(!far||!liveFar)){
+      if(arm==='candidate'&&far&&liveFar&&wanted.length===live.size){
+        api.finished=performance.now();
+        return;
+      }
+      if(arm==='candidate'&&live.size){
+        // A reversal can leave a partial overview. It needs backing too.
         // Across overview boundaries the atlas and grid are incompatible.
         // Use the same visible-first standby handoff in both directions.
         if(!liveFar&&!far)wanted.forEach((row,i)=>{
@@ -477,13 +482,14 @@ export function study(ledger,release){
           // until the outgoing leaf is backed or cannot fit the overlap.
           await new Promise(resolve=>requestAnimationFrame(resolve));
           if(stamp!==version)return;
+          if(liveFar&&camera){
+            // Return off-screen draws before reserving the first bridge.
+            const visible=new Set(visibleGround(camera,index,parents,true).map(v=>v.row.key));
+            for(const key of outgoing)if(!visible.has(key))ledger.release('strip/'+key);
+          }
           await fill(stamp,++fillVersion,outgoing);
           if(stamp!==version)return;
         }
-      }
-      if(arm==='candidate'&&far&&liveFar&&wanted.length===live.size){
-        api.finished=performance.now();
-        return;
       }
       clear(keep);
       liveFar=far;
