@@ -322,7 +322,11 @@ it('loads R16 for a followed vehicle near it, from loads already under way, with
     }
     return new Response(Uint8Array.from(file(id as Board, name)).buffer);
   });
-  const mosaic = new SquareMosaic('/north-seek', true);
+  const publication: string[] = [];
+  const mosaic = new SquareMosaic('/north-seek', true, undefined, direction => {
+    if (direction === 'r16') publication.push('capture');
+    return { prepare: () => undefined };
+  });
   const downtown = createDowntownTerrain(grid('downtown'), {
     bounds: bounds.downtown, roads: [], rail: [], buildings: [],
   }, [], { quality: 'low', join: joins('downtown') });
@@ -330,14 +334,29 @@ it('loads R16 for a followed vehicle near it, from loads already under way, with
   const signal = new AbortController().signal;
   const reached: unknown[] = [];
   const train = { x: -81, z: -6100 };
+  const follow = () => mosaic.approach(train.x, train.z, 'low', signal, (added, point) => {
+    if (added.has('brookwood-station')) publication.push('Station');
+    if (point) reached.push(point);
+  }, () => {});
+  // Schedule a competing approach after connect writes areas but before the mount callback.
+  const set = mosaic.areas.set.bind(mosaic.areas);
+  vi.spyOn(mosaic.areas, 'set').mockImplementation((id, area) => {
+    const result = set(id, area);
+    if (id === 'brookwood-station') queueMicrotask(() => {
+      if (!mosaic.patches.has(id)) publication.push('gap');
+      follow();
+    });
+    return result;
+  });
   try {
     // The default full board is under way when the follow arrives.
     mosaic.requestFullBoard(false);
     mosaic.approach(400, -1500, 'low', signal, (_, point) => { if (point) reached.push(point); }, () => {});
     mosaic.seek(train);
     expect(mosaic.pending(train)).toBe(true);
-    mosaic.approach(train.x, train.z, 'low', signal, (_, point) => { if (point) reached.push(point); }, () => {});
+    follow();
     await mosaic.idle();
+    expect(publication).toEqual(['gap', 'Station', 'capture']);
     expect(requested.filter(id => id === 'r16')).toEqual(['r16']);
     expect(mosaic.areas.has('r16')).toBe(true);
     expect(mosaic.pending(train)).toBe(false);

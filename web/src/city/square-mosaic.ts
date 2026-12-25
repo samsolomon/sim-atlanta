@@ -322,7 +322,10 @@ export class SquareMosaic {
     }
     const head = (id: Board) => { this.heading.set(id, performance.now()); return true; };
     const looking = () => { const v = northView?.(); return !!v && looksNorth(v.orbitM, v.inView); };
-    const showNorth = !this.northBarred() && (this.fullNorth || (this.areas.has('brookwood-station') && !this.areas.has('r16') && looking()));
+    // connect() populates areas before the mount callback publishes the Station's North Line.
+    // Both demand and prefetch must wait to capture that line in beginRow.
+    const stationReady = this.patches.has('brookwood-station');
+    const showNorth = !this.northBarred() && (this.fullNorth || (stationReady && !this.areas.has('r16') && looking()));
     const sought = (id: Board) => !!this.seeking && inside(bounds[id], this.seeking.x, this.seeking.z, seekMarginM);
     let lastRow = this.midtown ? (this.fullBoard || showNorth ? midtownRows.length - 1 :
       midtownRows.reduce((last, id, i) => inside(bounds[id], target.x, target.z, 100) || sought(id) ? i : last, -1)) : -1;
@@ -340,10 +343,11 @@ export class SquareMosaic {
     if (lastRow >= 0 && this.areas.has('north-band')) {
       const row = midtownRows.slice(0, lastRow + 1).find(id => !this.areas.has(id));
       // With the east in play R16 is asked for only from on it: a 100 m margin would reload it just after streaming sent it back.
-      if (row && (row !== 'r16' || showNorth || inside(bounds.r16, target.x, target.z, this.northBarred() ? 0 : 100) || sought('r16'))) requested.push(row);
+      if (row && (row !== 'r16' || (stationReady &&
+        (showNorth || inside(bounds.r16, target.x, target.z, this.northBarred() ? 0 : 100) || sought('r16'))))) requested.push(row);
     }
     // R16 ahead of the camera, once the row it stands on is in.
-    if (this.turns && this.midtown && this.areas.has('brookwood-station') && !this.areas.has('r16') && !requested.includes('r16') && !this.northBarred()) {
+    if (this.turns && this.midtown && stationReady && !this.areas.has('r16') && !requested.includes('r16') && !this.northBarred()) {
       const view = nextOrbit === undefined ? undefined : northView?.();
       if ((next && inside(bounds.r16, next.x, next.z, 100)) || (!!view && looksNorth(nextOrbit!, view.inView))) head('r16');
       // Still heading, so a follow-up request (its parent just arrived) keeps it.
