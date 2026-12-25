@@ -7659,3 +7659,14 @@ At the [I-20 lane gain](log/road-kit-rules/README.md), a probe could see the nex
 ## 2026-12-26 · When the east side went white
 
 A single failed download left the eastern third of a phone view in white relief. The camera had arrived and the buildings were there, but the loader remembered the error as long as the row stayed in sight. We reproduced it by returning HTTP 503 once for the first eastern strip. The [old view](log/east-far-retry/failed.jpg) was still missing its roads after 30 seconds. In the [same view with a retry](log/east-far-retry/recovered.jpg), the roads and colour returned without another camera move. The row gets up to three retry rounds (six extra requests if both files fail), and a successful half of the download no longer needs to be fetched again.
+
+## 2026-12-25 · Giving the Northeast Trail a frame
+
+A promise resolved and the next builder got straight to work. Chrome still
+hadn't painted. Approaching [R16](log/near-yields/r16.png), that let the
+last ramp work, the Northeast Trail and the first terrain slice take 75 ms
+in one task at 6× CPU slowdown. Giving the browser a frame at each join
+turned that into three tasks of 27, 25 and 29 ms. The longest frame gap in
+that window went from 79 to 43 ms. The finished row still took longer to
+mount later on. The picture shows the row on its own, with the same pixels
+before and after at x 1000, z −6400, bearing 180°, tilt 53°, distance 1600 m.
