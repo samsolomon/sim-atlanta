@@ -21,17 +21,35 @@ export class Admission {
   held=new Map();
   pending=new Set();
   rejected=[];
+  blocked=new Map();
+  // Do not spend the one stationary retry on the same capacity shortfall.
+  // Costs are retained only for finite catalogue IDs, never mesh references.
+  retryable(id){
+    const needed=this.blocked.get(id);
+    if(!needed)return true;
+    const total=this.total([needed]);
+    return fields.every(k=>total[k]<=this.limit(k))||this.victims(needed)!==null;
+  }
   speculative=true;
   tick=0;
   constructor(tier,cap=limits[tier]){this.cap=cap;}
+  // The strip study keeps headroom for the whole handover, including
+  // a near request that races an already admitted child.
+  limit(key){return Math.min(this.cap[key],this.selectionLimit?.[key]??Infinity);}
   total(extra=[]){
     return sum([...this.held.values(),...this.pending,...extra].map(v=>v.cost));
   }
-  canRefine(orbitM,maxOrbitM){
-    return this.held.has('6/0/0')&&orbitM<=maxOrbitM;
+  canRefine(orbitM,maxOrbitM,id){
+    // Keep loading missing coloured parents. Spend their one detail retry
+    // only after provisional near estimates shrink or are withdrawn.
+    if(!this.held.has('6/0/0')||!(orbitM<=maxOrbitM)||!this.retryable(id))return false;
+    for(const ticket of this.pending)if(ticket.id.startsWith('near/'))return false;
+    return true;
   }
   start(visible) {
     this.generation++;
+    // A strip build can span camera samples. Its own version controls cancellation.
+    for(const id of this.blocked.keys())if(!id.startsWith('strip'))this.blocked.delete(id);
     // Recover speculation only after pressure has actually subsided.
     if(!this.speculative&&fields.every(k=>this.total()[k]<this.cap[k]*.8))this.speculative=true;
     for(const e of this.held.values()){
@@ -46,8 +64,24 @@ export class Admission {
     e.dispose?.();
     this.held.delete(id);
   }
+  victims(spec){
+    // Only a backed allocation with an actual detach callback can be reclaimed.
+    const evictable=[...this.held.values()].filter(e=>!e.pinned&&e.dispose&&e.backed?.());
+    const value=e=>(e.benefit??0)/Math.max(1,e.cost.bytes);
+    evictable.sort((a,b)=>Number(a.visible)-Number(b.visible)||
+      (a.visible?value(a)-value(b):a.used-b.used));
+    const victims=[];
+    for(const e of evictable){
+      if(e.visible&&value(e)>=value(spec))break;
+      victims.push(e);
+      const total=this.total([spec]), freed=sum(victims.map(v=>v.cost));
+      if(fields.every(k=>total[k]-freed[k]<=this.limit(k)))return victims;
+    }
+    return null;
+  }
   reserve(spec){
     const reject=reason=>{
+      if(fields.includes(reason))this.blocked.set(spec.id,{cost:spec.cost,benefit:spec.benefit});
       this.rejected.push({id:spec.id,reason,bytes:spec.cost.bytes,generation:this.generation});
       return null;
     };
@@ -56,30 +90,20 @@ export class Admission {
     if(spec.speculative&&!this.speculative)return reject('speculation');
     const overflow=()=>{
       const total=this.total([spec]);
-      return fields.find(k=>total[k]>this.cap[k]);
+      return fields.find(k=>total[k]>this.limit(k));
     };
     let reason=overflow();
     if(reason){
       this.speculative=false;
       if(spec.speculative)return reject(reason);
-      // Only a backed allocation with an actual detach callback can be reclaimed.
-      const evictable=[...this.held.values()].filter(e=>!e.pinned&&e.dispose&&e.backed?.());
-      const value=e=>(e.benefit??0)/Math.max(1,e.cost.bytes);
-      evictable.sort((a,b)=>Number(a.visible)-Number(b.visible)||
-        (a.visible?value(a)-value(b):a.used-b.used));
-      const victims=[];
-      for(const e of evictable){
-        if(e.visible&&value(e)>=value(spec))break;
-        victims.push(e);
-        const total=this.total([spec]), freed=sum(victims.map(v=>v.cost));
-        if(fields.every(k=>total[k]-freed[k]<=this.cap[k])){
-          for(const victim of victims)this.release(victim.id);
-          reason=overflow();
-          break;
-        }
+      const victims=this.victims(spec);
+      if(victims){
+        for(const victim of victims)this.release(victim.id);
+        reason=overflow();
       }
       if(reason)return reject(reason);
     }
+    this.blocked.delete(spec.id);
     const token={...spec,generation:this.generation,used:++this.tick};
     this.pending.add(token);
     return token;

@@ -97,8 +97,9 @@ it('rechecks pressure once after pending work drains without another camera even
   expect(retry).not.toHaveBeenCalled();
   ledger.retain(old);
   selection.tick(1000);
-  await expect(request()).rejects.toBe(reason);
-  selection.tick(1500);
-  expect(retry).toHaveBeenCalledTimes(1);
+  expect(retry).not.toHaveBeenCalled();
   ledger.release('old');
+  selection.tick(1500);
+  selection.tick(2000);
+  expect(retry).toHaveBeenCalledTimes(1);
 });

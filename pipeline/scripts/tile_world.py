@@ -21,8 +21,8 @@ def lattice(level):
             yield f"{level}/{i}/{j}", (x, z, x + size, z + size)
 
 
-def coverage():
-    left, top, right, bottom = BOARD
+def coverage(board=BOARD):
+    left, top, right, bottom = board
     for level in range(7):
         for key, (x, z, end_x, end_z) in lattice(level):
             box = max(left, x), max(top, z), min(right, end_x), min(bottom, end_z)

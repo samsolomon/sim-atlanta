@@ -111,9 +111,9 @@ def paint(land, roads):
     return image
 
 
-def surface(image):
+def surface(image, dem=None):
     """Smooth asphalt roads and parking together. Cut a shallow bed before computing normals."""
-    raw = terrain().astype(float) * .1
+    raw = (terrain() if dem is None else dem).astype(float) * .1
     colors = np.asarray(image)[::STEP, ::STEP]
     paved = (colors == (118, 120, 124)).all(axis=2) | (colors == (216, 189, 121)).all(axis=2)
     graded = np.where(paved, gaussian_filter(raw, .7) - .1, raw)

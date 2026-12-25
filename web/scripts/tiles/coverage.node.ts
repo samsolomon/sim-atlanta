@@ -13,7 +13,7 @@ export function cover(leaves:Map<string,any>){
   const files:Record<string,string>={},styles:Record<string,any>={};
   const terrain=new Map<string,number[]>();
   for(const leaf of leaves.values())for(const [x,h,z,...rgb] of leaf.relief)terrain.set(x+','+z,rgb);
-  let bytes=0,triangles=0;
+  let bytes=0,triangles=0,separateBytes=0,separateDraws=0;
   for(const name of ['board','south','east']){
     const path='scene/placeholder/'+name+'.bin.gz';
     const source=readFileSync('public/data/'+path);
@@ -36,6 +36,9 @@ export function cover(leaves:Map<string,any>){
       const resident=2*(attrBytes+g.attributes.position.count*3)+3*g.index!.array.byteLength;
       const count=g.index!.count/3;
       bytes+=resident;
+      // Individual placeholders have one CPU and one GPU index, no live master.
+      separateBytes+=resident-g.index!.array.byteLength;
+      separateDraws++;
       triangles+=count;
       styles[id]={ground:Buffer.from(colors).toString('base64'),paint:paint&&Buffer.from(paint).toString('base64')};
     }
@@ -60,5 +63,5 @@ export function cover(leaves:Map<string,any>){
     pair.halves=context.buildings.filter((b:any)=>pair.buildings.includes(b.id.split('/')[0]))
       .map((b:any)=>({id:b.id,cls:b.cls,rings:b.rings,floorY:b.floorY??foundation(b.rings,y,meta.stepM/2)}));
   }
-  return {files,styles,pairs,bytes,triangles};
+  return {files,styles,pairs,bytes,triangles,separateBytes,separateDraws};
 }

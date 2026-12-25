@@ -7497,6 +7497,75 @@ pixels crossed the comparison threshold. The [two High seams](log/i285-tile-pr4/
 changed much more, 28.27% and 23.04%. The old view still spent its second
 row on a distant section. Keeping the nearer pair cost 18 and 16 draws.
 
+## 2026-12-24 · What fits beside R16
+
+The first four Buckhead samples appeared to cost more than the sum of the
+old map and its busiest selection. We replayed the same 22 stops with just
+the old map. It reached 344.657 MiB. The samples reached 346.365. The
+difference was exactly the four pieces of coloured ground kept beneath
+the detail while it loaded.
+
+Keeping separate 16-bit indices and spacing the interior of the backup
+ground at 50 m let all 36 pieces fit with 2.171 MiB spare on Low. The rim
+still samples every 5 m. High came closest to its ceiling when the camera
+crossed diagonally and R16 had yet to leave. Just 0.394 MiB remained.
+[The four-way corner](log/i285-tile-pr5a/04-corner-high.jpg) shows what
+two sharp slots can cover. [The refusal test](log/i285-tile-pr5a/08-refusal-low.jpg)
+shows how little of a neighbourhood the backup can convey at street scale.
+The study stays off for visitors.
+
+The neighbours agreed on every height and still drew a line across
+GA 400. Both had sampled the paint at the same 5 m interval, skipping
+the same lane markings. Keeping the original metre of paint at each
+edge [put the stripes back](log/i285-tile-pr5a/09-stripes.jpg). The
+older board still uses a darker asphalt at the join.
+
+### 2026-12-24 · Why an empty car park looked like a lawn
+
+The mapped aisles at Lenox were there. The surface between them was
+missing. We used each at-grade aisle and a stall depth to infer 61,782 m²
+of paving around the mall, leaving the parking decks out of that count.
+A separate mask grades the asphalt, so smoothing a diagonal line cannot
+change which parts of the ground get lowered. The [matched Lenox
+views](log/i285-tile-pr5a/01-lenox-high.jpg) show the change in the private
+study. At the old board edge, all six numerical joins passed and one
+pale texel still traced the boundary. The archived edge carried an earlier
+street colour. That took a rendered comparison to catch.
+
+### 2026-12-24 · Where the lights went
+
+From above [Lenox Square](log/i285-tile-pr5a/01-lenox-high.jpg), the
+brightest marks after dark are the windows. The parking lamps are just
+pinpricks. Choosing the first dozen lamps in map order put most of them
+on a handful of streets. Spreading that same dozen across each 800 m
+leaf gave the Low view a better mix. The lamp heads share a warm face
+colour with the existing mesh. The bays are quarter-metre marks in the
+road paint. We had to paint the crossing lanes last or the stripes ran
+straight through them. All of this is inferred scenery in the study.
+
+### 2026-12-24 · Thirty-six waits at the board camera
+
+The phone took almost fourteen seconds to finish painting the wide Buckhead view. Hiding those 36 pieces made the highway disappear. The [comparison](log/i285-tile-pr5a/board-pair.jpg) shows why we kept them. The loader waited three times per piece just to read terrain, buildings and paint. We packed the same bytes together and reserved overlapping work before launch, retaining the one-child limit beside R16.
+
+### 2026-12-24 · A mall the colour of asphalt
+
+The estimate put [Lenox](log/i285-tile-pr5a/01-lenox-high.jpg) just
+6.4 m tall. Colouring short buildings like houses gave 70,364 m² of
+flat roof the shade of a pitched roof. The study now uses membrane
+and gravel greys on flat roofs of at least a hectare. Of 8,267 buildings,
+26 qualified and 17 changed colour. Two of those reach past the painted
+boundary, so the check follows their whole footprint.
+
+## 2026-12-26 · A camera that stopped too soon
+
+Crossing the north edge quickly hid a failure. When we stopped 300 metres
+past it and looked back, a whole neighbourhood stayed green. The detailed
+row behind us still occupied 54,958,036 bytes. Its simpler map was already
+in memory, hidden under the buildings. Showing that map before unloading
+the row let the houses and streets ahead come in. A slow return exposed
+another jump. The camera had skipped 800 metres to the next loaded board,
+so the study now lets the orbit rest on the visible map during the return.
+
 ## 2026-12-24 · Checking the east rows in Safari
 
 The first Safari automation run gave us black screenshots even on a solid red

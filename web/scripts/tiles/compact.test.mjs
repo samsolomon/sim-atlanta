@@ -1,0 +1,226 @@
+import { expect, it } from 'vitest';
+import { indices, focusCost, grid, indexed, pinSouth, scale, side } from './compact.mjs';
+import { decode } from './detail.mjs';
+
+it('keeps the same world chart and position on both sides of a seam', () => {
+  const h = new Int16Array(side ** 2).fill(3119);
+  const n = new Int16Array(h.length * 3).fill(-32767);
+  const a = grid(h,n,2200,-11300), b = grid(h,n,2200,-10500);
+  expect(indices().byteLength).toBe(307200);
+  expect(a.p.byteLength+a.uv.byteLength+a.n.byteLength).toBe(336973);
+  expect(a.n[0]).toBe(-127);
+  for (let i=0; i<side; i++) {
+    const j = i+side*160;
+    expect(a.p[3*j+2]/65535*scale-11300).toBe(b.p[3*i+2]/65535*scale-10500);
+    expect(a.p.slice(3*j,3*j+2)).toEqual(b.p.slice(3*i,3*i+2));
+    expect(a.uv.slice(2*j,2*j+2)).toEqual(b.uv.slice(2*i,2*i+2));
+  }
+  h[0] = -1;
+  expect(() => grid(h,n,2200,-11300)).toThrow(/outside/);
+});
+
+it('pins an inclusive partial join without replacing the interior', () => {
+  const source = {heights:new Int16Array(2).fill(3), normals:new Int16Array(6).fill(4), paint:new Uint8Array(18).fill(5)};
+  const target = {heights:new Int16Array(4), normals:new Int16Array(12), paint:new Uint8Array(108)};
+  pinSouth(target,source);
+  for(const [name,data] of Object.entries(source)) {
+    expect(target[name].slice(-data.length)).toEqual(data);
+    expect(target[name].at(-data.length-1)).toBe(0);
+  }
+  expect(()=>pinSouth(target,{...source,paint:source.paint.slice(3)})).toThrow(/border/);
+});
+
+it('preserves flat faces, colour, window styles and roof triangles', () => {
+  const mesh = decode({schema:1,mode:'compact',source:{trees:[],roofs:[],buildings:[
+    [[[0,8,0],[6,8,0],[6,8,3]],0,[12,34,56,78,90,12],[0,1,2]]
+  ]}});
+  const {arrays:a,errors} = indexed(mesh,0,0);
+  expect(Math.max(...errors)).toBe(0);
+  expect(a.idx.length).toBe(mesh.idx.length);
+  expect(a.idx).toBeInstanceOf(Uint16Array);
+  for (const [k,i] of a.idx.entries()) {
+    const j=mesh.idx[k];
+    expect(a.style[i]).toBe(j<12?17:-1);
+    for (const attr of ['n','c']) expect(a[attr].slice(3*i,3*i+3)).toEqual(mesh[attr].slice(3*j,3*j+3));
+  }
+});
+
+it('accounts for both atlas slots, their backing store and an in-flight bitmap', () => {
+  const low=focusCost('low',1192179), high=focusCost('high',2127495);
+  expect(low.pool).toBe(11946667);
+  expect(high.pool).toBe(23.625*1024**2);
+  expect(low.reserveAfterPool).toBe(1192179*2+800*800*4);
+  expect(high.peak-high.resident).toBe(1152*1152*4);
+  expect(()=>focusCost('other',0)).toThrow();
+});
+
+it('keeps the six partial eastern leaves inside the approved mask', () => {
+  const ix=indices(101);
+  expect(ix.length).toBe(100*160*6);
+  expect(ix.reduce((a,b)=>Math.max(a,b),0)).toBe(101*161-1);
+  const terrain=grid(new Int16Array(101*161),new Int16Array(101*161*3),3000,-11300,101);
+  expect(terrain.uv.at(-2)).toBe(30600+3500);
+});
+
+it('assigns the two sharp slots deterministically on a four-way tie', async () => {
+  const {nearest}=await import('./strip.mjs');
+  const rows=['41/27','40/26','41/26','40/27'].map(key=>{
+    const [i,j]=key.split('/').map(Number), x=i*800-30600,z=j*800-32100;
+    return {key,coverage:[x,z,x+800,z+800]};
+  });
+  const order=['40/26','40/27','41/26','41/27'];
+  expect(nearest(rows,2200,-10500).map(r=>r.key)).toEqual(order);
+  expect(nearest(rows.reverse(),2200,-10500).map(r=>r.key)).toEqual(order);
+  expect(nearest(rows,2600,-10900).map(r=>r.key)).toEqual(['41/26']);
+});
+
+it('limits R16 overlap to one child, including in-flight work in either order', async () => {
+  const {waitsForOverlap}=await import('./strip.mjs');
+  const {Admission}=await import('./admission.mjs');
+  for(const tier of ['low','high']){
+    const ledger=new Admission(tier);
+    const take=id=>ledger.reserve({id,cost:{bytes:1,draws:1,triangles:1}});
+    const a='strip/0/39/30', b='strip/0/39/31', row='near/r16';
+    ledger.retain(take('strip-base'));
+    ledger.retain(take('strip-index/800'));
+    const r16=take(row);
+    expect(waitsForOverlap(ledger,a)).toBe(false);
+    const first=take(a);
+    expect(waitsForOverlap(ledger,b)).toBe(true);
+    ledger.retain(r16);
+    ledger.retain(first);
+    expect(waitsForOverlap(ledger,b)).toBe(true);
+    expect(waitsForOverlap(ledger,'strip-atlas')).toBe(false);
+    ledger.release(row);
+    expect(waitsForOverlap(ledger,b)).toBe(false);
+    const second=take(b);
+    expect(waitsForOverlap(ledger,row)).toBe(true);
+    ledger.cancel(second);
+    expect(waitsForOverlap(ledger,row)).toBe(false);
+    ledger.retain(take(b));
+    expect(waitsForOverlap(ledger,row)).toBe(true);
+    expect(waitsForOverlap(ledger,'near/east-s1')).toBe(false);
+  }
+});
+
+it('keeps distinct facade styles, plain roofs and the lamp in a single indexed draw',()=>{
+  const ring=[[0,14,0],[0,14,8],[12,14,8],[12,14,0]];
+  const source={buildings:[[ring,0,[90,65,40,50,45,40],[0,1,2,0,2,3],2]],
+    trees:[],roofs:[],lamps:[[18,0,6,true]]};
+  const mesh=decode({schema:1,mode:'compact',source});
+  const {arrays:a}=indexed(mesh,0,0,source);
+  expect(a.style.filter(v=>v===2)).toHaveLength(16);
+  expect(a.style.filter(v=>v===-3)).toHaveLength(4);
+  expect(a.style.filter(v=>v===-1)).toHaveLength(10);
+  expect(a.idx).toHaveLength(42);
+  expect(a.idx).toBeInstanceOf(Uint16Array);
+});
+
+it('only prioritises S1 until the first strip material arrives', async () => {
+  const {study}=await import('./strip.mjs');
+  const {Admission}=await import('./admission.mjs');
+  const {vi}=await import('vitest');
+  vi.stubGlobal('window',{});
+  vi.stubGlobal('location',{search:'?tiles=candidate'});
+  try {
+    study(new Admission('low'),{});
+    const s=window.strip;
+    expect(s.takeOpening('east-s11')).toBe(false);
+    expect(s.takeOpening('r16')).toBe(false);
+    expect(s.takeOpening('east-s1')).toBe(true);
+    // No material arrived. A withdrawn request still spent its opportunity.
+    expect(s.takeOpening('east-s1')).toBe(false);
+    study(new Admission('low'),{});
+    window.strip.materials({},{});
+    expect(window.strip.takeOpening('east-s1')).toBe(false);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('waits for slower sibling cleanup on failure and returns successful results in slot order', async()=>{
+  const {joined}=await import('./strip.mjs');
+  let finish,done=false;
+  const slow=new Promise(resolve=>{finish=resolve;});
+  const error=Error('corrupt mesh');
+  const check=joined([Promise.reject(error),slow]).finally(()=>{done=true;});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(done).toBe(false);
+  finish('paint');
+  await expect(check).rejects.toBe(error);
+  expect(await joined([slow,Promise.resolve('mesh')])).toEqual(['paint','mesh']);
+});
+
+it('copies exactly the listed packet range and rejects unknown or truncated ranges',async()=>{
+  const {unpack}=await import('./strip.mjs');
+  const data=new Uint8Array([0,7,9,3]).buffer, overview={offsets:{paint:1}};
+  const restored=unpack(data,overview,{hash:'paint',bytes:2});
+  expect(new Uint8Array(restored)).toEqual(new Uint8Array([7,9]));
+  expect(restored).not.toBe(data);
+  expect(()=>unpack(data,overview,{hash:'other',bytes:2})).toThrow();
+  expect(()=>unpack(data,overview,{hash:'paint',bytes:4})).toThrow();
+});
+
+it('prices concurrent work against pending reservations and the 2 MiB reserve',async()=>{
+  const {fits}=await import('./strip.mjs');
+  const {Admission,MiB}=await import('./admission.mjs');
+  const a=new Admission('low');
+  const request=(bytes,draws=2)=>({cost:{bytes,draws,triangles:1}});
+  const token=a.reserve({id:'other',...request(90*MiB)});
+  expect(fits(a,[request(4*MiB),request(4*MiB)])).toBe(true);
+  expect(fits(a,[request(4*MiB),request(4*MiB+1)])).toBe(false);
+  expect(fits(a,[request(0,219)])).toBe(false);
+  a.cancel(token);
+  expect(fits(a,[request(8*MiB+1)])).toBe(true);
+});
+
+it.each([false,true])('keeps stale errors but never stamps a replacement overview (corrupt %s)',async corrupt=>{
+  const {study}=await import('./strip.mjs');
+  const {Admission}=await import('./admission.mjs');
+  const {vi}=await import('vitest');
+  const {createHash}=await import('node:crypto');
+  const {Scene,MeshBasicMaterial}=await import('three');
+  const assets=new Map();
+  function put(bytes){
+    const hash=createHash('sha256').update(bytes).digest('hex');
+    assets.set('/strip/'+hash,bytes);
+    return {hash,bytes:bytes.length};
+  }
+  const grid={...put(new Uint8Array(6)),layout:{idx:['Uint16Array',0,3]}};
+  const paint=put(new Uint8Array([1]));
+  const outline={...put(new Uint8Array(7)),offsets:{[grid.hash]:0,[paint.hash]:6}};
+  const rows=Array.from({length:36},(_,i)=>({key:'cell'+i,coverage:[0,0,800,800],
+    fallback:grid,coarse:{...grid,layout:{}},paint:{192:paint}}));
+  const manifest=put(Buffer.from(JSON.stringify({schema:1,mask:[0,0,800,800],rows,overview:outline,shared:{far800:grid}})));
+  const release=[];
+  let attempts=0;
+  vi.stubGlobal('window',{});
+  vi.stubGlobal('location',{search:'?tiles=candidate'});
+  vi.stubGlobal('document',{createElement:()=>({getContext:()=>({drawImage(){}})})});
+  vi.stubGlobal('createImageBitmap',async()=>({close(){}}));
+  vi.stubGlobal('fetch',async url=>{
+    if(url.endsWith(outline.hash)){
+      const attempt=++attempts;
+      if(!corrupt||attempt!==2)await new Promise(resolve=>release.push(resolve));
+      if(corrupt&&attempt<=2)return new Response(new Uint8Array(1));
+    }
+    return new Response(assets.get(url));
+  });
+  try{
+    study(new Admission('low'),manifest);
+    const s=window.strip;
+    s.connect(new Scene(),'low');
+    s.materials(new MeshBasicMaterial(),new MeshBasicMaterial());
+    await vi.waitFor(()=>expect(s.ready).toBeTruthy());
+    s.move(1,2,34000);
+    await vi.waitFor(()=>expect(release.length).toBe(1));
+    s.move(3,4,34000);
+    release[0]();
+    await vi.waitFor(()=>expect(release.length).toBe(2));
+    const stale=s.finished;
+    release[1]();
+    await vi.waitFor(()=>expect(s.live.size).toBe(36));
+    expect(stale).toBeNull();
+    expect(s.finished).toBeGreaterThanOrEqual(s.stopped);
+    expect(s.ledger.pending.size).toBe(0);
+    expect(s.failures).toEqual(corrupt?['Error: Strip packet length']:[]);
+  }finally{vi.unstubAllGlobals();}
+});

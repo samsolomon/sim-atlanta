@@ -1,0 +1,99 @@
+/** Standalone, immutable packs for the opt-in comparison. Never part of the public bake. */
+import {createHash} from 'node:crypto';
+import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {grid,indexed,indices,focusCost} from './compact.mjs';
+import {decode} from './detail.mjs';
+
+const [source,dest]=process.argv.slice(2);
+const read=name=>readFileSync(join(source,name));
+const world=JSON.parse(read('world.json'));
+const dir=join(dest,'strip');
+mkdirSync(dir,{recursive:true});
+function put(data){
+  const hash=createHash('sha256').update(data).digest('hex'),path=join(dir,hash);
+  if(data.length>25*1024**2)throw Error('Oversize asset');
+  if(existsSync(path)){
+    if(!readFileSync(path).equals(data))throw Error('Corrupt existing asset '+hash);
+  }else writeFileSync(path,data);
+  return {hash,bytes:data.length};
+}
+function file(arrays){
+  let n=0;
+  const layout={};
+  for(const [key,a] of Object.entries(arrays)){
+    n=Math.ceil(n/4)*4;
+    layout[key]=[a.constructor.name,n,a.length];
+    n+=a.byteLength;
+  }
+  const bytes=Buffer.alloc(n);
+  for(const [key,a] of Object.entries(arrays))Buffer.from(a.buffer,a.byteOffset,a.byteLength).copy(bytes,layout[key][1]);
+  return {...put(bytes),layout};
+}
+const linear=Uint8Array.from({length:256},(_,i)=>Math.round(255*(i<=10?i/3294.6:((i/255+.055)/1.055)**2.4)));
+const typed=(name,Type)=>new Type(Uint8Array.from(read(name)).buffer);
+const detail=(source,x,z)=>indexed(decode({schema:1,mode:'compact',source}),x,z,source).arrays;
+function parent(cell,g,width){
+  const [x,z]=cell.coverage;
+  const ids=typed(width+'.ids',Uint16Array),idx=typed(width+'.coarse',Uint16Array);
+  const rgb=read(cell.name+'.rgb');
+  const m=detail({buildings:cell.buildings.filter(([ring,y])=>ring[0][1]-y>=45),roofs:[],trees:[]},x,z);
+  const count=ids.length+m.style.length;
+  const p=new Uint16Array(3*count),n=new Int8Array(3*count),c=new Uint8Array(3*count);
+  const style=new Int8Array(count).fill(-1),base=new Int16Array(count).fill(1);
+  for(const [j,k] of ids.entries()){
+    p.set([g.p[k*3]+12000,g.p[k*3+1]-8952,g.p[k*3+2]+12000],3*j);
+    n.set(g.n.subarray(3*k,3*k+3),3*j);
+    for(let i=0;i<3;i++)c[3*j+i]=linear[rgb[3*k+i]];
+  }
+  p.set(m.p,3*ids.length);n.set(m.n,3*ids.length);c.set(m.c,3*ids.length);
+  style.set(m.style,ids.length);base.set(m.base,ids.length);
+  const combined=new Uint16Array(idx.length+m.idx.length);
+  if(count>=65535)throw Error('Parent overflow');
+  combined.set(idx);combined.set(m.idx.map(i=>i+ids.length),idx.length);
+  return file({p,n,c,style,base,idx:combined});
+}
+const rows=[],shared={};
+for(const key of world.keys){
+  const name=key.replaceAll('/','-');
+  const cell=JSON.parse(read(name+'.json')), {coverage,bounds,y,buildings,roofs,trees,low}=cell;
+  const [x,z,right]=coverage,width=right-x,cols=1+width/5,count=cols*161;
+  const raw=typed(name+'.raw',Int16Array);
+  const g=grid(raw.subarray(0,count),raw.subarray(count),x,z,cols);
+  shared[width]??=file({idx:indices(cols)});
+  const terrain=file(g),fallback=parent(cell,g,width);
+  const ids=typed(width+'.ids',Uint16Array);
+  const coarse=file(Object.fromEntries(Object.entries(g).map(([key,a])=>{
+    const n=key==='uv'?2:3;
+    return [key,a.constructor.from(Array.from(ids).flatMap(i=>Array.from(a.subarray(n*i,n*i+n))))];
+  })));
+  shared['far'+width]??=file({idx:typed(width+'.coarse',Uint16Array)});
+  const tall=buildings.filter(([ring,y])=>ring[0][1]-y>=12);
+  const skyline=tall.length?file(detail({buildings:tall,roofs:[],trees:[]},x,z)):null;
+  const row={key,coarse,skyline,coverage,bounds,y,terrain,fallback,paint:{},errorM:5};
+  for(const size of [192,512,800,1152])row.paint[size]=put(read(name+'-'+size+'.png'));
+  for(const tier of ['low','high']){
+    const units=cell.units?.slice(0,tier==='low'?4:16)??[];
+    const lamps=cell.lamps?.slice(0,tier==='low'?12:32)??[];
+    const mesh=file(detail({buildings:[...buildings,...units],lamps,roofs,trees:tier==='low'?trees.slice(0,low):trees},x,z));
+    const decoded=mesh.bytes+terrain.bytes,triangles=mesh.layout.idx[2]/3+width*64;
+    row[tier]={mesh,decoded,triangles,draws:2,...focusCost(tier,decoded)};
+    console.log(key,tier,triangles,decoded,row[tier].peak);
+  }
+  rows.push(row);
+}
+// Board views need the painted surface and skyline of every cell. Ship
+// their existing bytes together so a move has one verified response.
+const parts=[],offsets={};
+let length=0;
+for(const row of rows)for(const spec of [row.coarse,row.skyline,row.paint[192]]){
+  if(!spec||Object.hasOwn(offsets,spec.hash))continue;
+  offsets[spec.hash]=length;
+  parts.push(readFileSync(join(dir,spec.hash)));
+  length+=spec.bytes;
+}
+const overview={...put(Buffer.concat(parts)),offsets};
+const index={schema:1,overview,reservations:put(read('reserves.json')),prior:world.prior,mask:world.mask,rows,shared};
+const release=put(Buffer.from(JSON.stringify(index)));
+writeFileSync(join(dest,'strip.json'),JSON.stringify(release));
+console.log('fallback',rows.reduce((n,r)=>n+2*r.fallback.bytes,0),rows.reduce((n,r)=>n+r.fallback.layout.idx[2]/3,0),release);
