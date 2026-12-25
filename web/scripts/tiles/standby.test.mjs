@@ -1,0 +1,133 @@
+import {it,expect,vi} from 'vitest';
+import {Mesh,MeshBasicMaterial,Scene,OrthographicCamera,PlaneGeometry} from 'three';
+import {Admission,MiB} from './admission.mjs';
+import {standbyTicket,stripPoint,visibleGround} from './standby.mjs';
+
+const charge=(bytes,draws=2)=>({bytes,draws,triangles:1});
+const request={cost:charge(300),resident:charge(200)};
+const ticket=(l,key,share=1,dispose=()=>{})=>standbyTicket(l,key,request,10,share,dispose);
+function ledger(){
+  const l=new Admission('low');
+  l.selectionLimit={bytes:98*MiB,draws:220};
+  l.retain(l.reserve({id:'parent',pinned:true,cost:charge(98*MiB-640)}));
+  return l;
+}
+
+it('clips to the viewport and fills the largest visible parent first',()=>{
+  const camera=new OrthographicCamera(-1,1,1,-1,.1,10);
+  camera.position.z=2;
+  const parents=new Map(),rows=[];
+  for(const [key,x] of [['edge',1.5],['center',0],['outside',3],['sharp',0]]){
+    const mesh=new Mesh(new PlaneGeometry(2,2));
+    mesh.position.x=x;mesh.visible=key!=='sharp';
+    parents.set(key,mesh);rows.push({key,coverage:[0,0,2,2]});
+  }
+  const index={rows,shared:{far2:{layout:{idx:[0,0,6]}}}};
+  expect(visibleGround(camera,index,parents).map(v=>[v.row.key,v.share])).toEqual([['center',1],['edge',.25]]);
+});
+it.each(['near/r16','strip/sharp','road'])('yields pending and published far work before %s',id=>{
+  const l=ledger(),order=[];
+  l.retain(l.reserve({id:'ordinary',cost:charge(0),dispose:()=>order.push('ordinary'),backed:()=>true}));
+  const a=ticket(l,'a',.8,()=>order.push('a')),b=ticket(l,'b',.1,()=>order.push('b'));
+  a.publish();
+  expect(l.held.get('standby/a').pinned).toBeFalsy();
+  expect(l.reserve({id,cost:charge(420),speculative:true})).toBeTruthy();
+  expect(b.signal.aborted).toBe(true);
+  expect(order).toEqual(['b']);
+  expect(l.reserve({id:'second',cost:charge(220)})).toBeTruthy();
+  expect(order).toEqual(['b','a']);expect(l.rejected).toEqual([]);
+});
+it('keeps the board at 220 draws with all 36 leaves and refuses no priority work',()=>{
+  const l=new Admission('low');
+  l.retain(l.reserve({id:'base',cost:charge(100,148)}));
+  for(let i=0;i<36;i++)l.retain(l.reserve({id:'strip/'+i,cost:charge(100)}));
+  expect(ticket(l,'extra')).toBeUndefined();
+  expect(l.total().draws).toBe(220);expect(l.rejected).toEqual([]);
+});
+it('charges the private index and protects the reserve even during upload',()=>{
+  const l=ledger();
+  ticket(l,'one');ticket(l,'two');
+  expect(l.total().bytes).toBe(98*MiB);
+  expect(ticket(l,'three')).toBeUndefined();
+  expect(l.rejected).toEqual([]);
+});
+it('clamps the study extension while leaving City in charge south of the join',()=>{
+  const mask=[0,0,100,200];
+  expect(stripPoint(mask,-10,20)).toEqual({x:0,z:20});
+  expect(stripPoint(mask,110,-1)).toEqual({x:100,z:0});
+  expect(stripPoint(mask,110,200)).toBeUndefined();
+});
+
+it('refills the same view on R16 mount and yields all four leaves on rebuild',async()=>{
+  const {createHash}=await import('node:crypto');
+  const {study}=await import('./strip.mjs');
+  const assets=new Map();
+  function put(raw){
+    const hash=createHash('sha256').update(raw).digest('hex');
+    assets.set('/strip/'+hash,raw);
+    return {hash,bytes:raw.byteLength};
+  }
+  const ix={...put(new Uint8Array(new Uint16Array([0,1,2]).buffer)),layout:{idx:['Uint16Array',0,3]}};
+  const raw=new Uint16Array([12000,4000,12000,12000,4000,44000,44000,4000,12000,0,1,2]);
+  const fallback={...put(new Uint8Array(raw.buffer)),layout:{p:['Uint16Array',0,9],idx:['Uint16Array',18,3]}};
+  const rows=Array.from({length:36},(_,i)=>({
+    key:'cell'+i,coverage:[800*i,-800,800*(i+1),0],fallback,
+    coarse:{...fallback,layout:{p:fallback.layout.p}},paint:{192:put(new Uint8Array([1]))}
+  }));
+  const release=put(Buffer.from(JSON.stringify({schema:1,mask:[0,-800,28800,0],rows,shared:{far800:ix}})));
+  vi.stubGlobal('window',{});
+  vi.stubGlobal('location',{search:'?tiles=candidate'});
+  vi.stubGlobal('document',{createElement:()=>({getContext:()=>({drawImage(){}})})});
+  vi.stubGlobal('createImageBitmap',async()=>({close(){}}));
+  vi.stubGlobal('requestAnimationFrame',callback=>queueMicrotask(callback));
+  vi.stubGlobal('fetch',async url=>new Response(assets.get(url)));
+  try{
+    const l=new Admission('low'),camera=new OrthographicCamera(-1600,1600,400,-400,1,2000);
+    camera.position.set(1600,1000,-400);camera.up.set(0,0,-1);camera.lookAt(1600,0,-400);
+    study(l,release);
+    const s=window.strip;
+    s.connect(new Scene(),'low',null,camera);
+    s.materials(new MeshBasicMaterial(),new MeshBasicMaterial());
+    await vi.waitFor(()=>expect(s.ready).toBeTruthy());
+    const spec={id:'near/r16',cost:charge(53*MiB),resident:charge(54958036)};
+    l.retain(l.reserve({id:'base',pinned:true,cost:charge(98*MiB-l.total().bytes-spec.cost.bytes-1000000)}));
+    const building=l.reserve(spec);
+    s.move(1600,10,1600);
+    await s.filling;
+    expect(s.standby.size).toBe(2);
+    const first=s.stopped;
+    l.retain(building);
+    await s.filling;
+    expect(s.standby.size).toBe(4);
+    expect(s.stopped).toBe(first);
+    expect([...s.parents.values()].filter(p=>!p.visible)).toHaveLength(4);
+    l.release(spec.id);
+    expect(l.reserve(spec)).toBeTruthy();
+    expect(s.standby.size).toBe(2);
+    expect(l.rejected).toEqual([]);
+    expect(s.standbyError).toBeUndefined();
+  }finally{vi.unstubAllGlobals();}
+});
+it('evicts four mounted far leaves before admitting a rebuilding R16 synchronously',()=>{
+  const l=ledger(),removed=[];
+  for(let i=0;i<4;i++){
+    const t=standbyTicket(l,String(i),{cost:charge(160),resident:charge(160)},0,4-i,()=>removed.push(i));
+    t.publish();
+  }
+  expect(l.reserve({id:'near/r16',cost:charge(640)})).toBeTruthy();
+  expect(removed).toEqual([3,2,1,0]);
+  expect(l.rejected).toHaveLength(0);
+});
+
+it('keeps the stationary painted view if east-s1 cannot fit even after eviction',()=>{
+  for(const speculative of [false,true]){
+    const l=ledger(),removed=[];
+    for(const key of ['front','back']){
+      const t=ticket(l,key,1,()=>removed.push(key));
+      t.publish();
+    }
+    expect(l.reserve({id:'east-s1',cost:charge(641),speculative})).toBeNull();
+    expect(removed).toEqual([]);
+    expect(l.held.size).toBe(3);
+  }
+});

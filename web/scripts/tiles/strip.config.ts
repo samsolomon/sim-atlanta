@@ -62,7 +62,7 @@ export default (env:any)=>{
       replace('const ty = targetY(tx, tz);','const ty = (window as any).strip?.height(tx,tz) ?? targetY(tx,tz);');
       replace('manualCamera();\n      setView(-bearing,','(window as any).strip?.move(x,z,dist); manualCamera();\n      setView(-bearing,');
       replace('    (window as unknown as Record<string, unknown>).__cityDev =',
-        '    (window as any).strip?.connect(scene,quality,geometryBytesForStrip);\n    (window as unknown as Record<string, unknown>).__cityDev =');
+        '    (window as any).strip?.connect(scene,quality,geometryBytesForStrip,camera);\n    (window as unknown as Record<string, unknown>).__cityDev =');
       return "import {geometryBytes as geometryBytesForStrip} from '../core/geometry-bytes';\n"+code;
     }
     if(id.endsWith('/city/east-far.ts')){

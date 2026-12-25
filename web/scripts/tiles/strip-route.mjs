@@ -50,7 +50,7 @@ try{
  let stable=0,last='',a
  for(let k=0;k<155;k++){
  await sleep(150)
- a=await ev(`(()=>{const s=strip,d=__cityDev,l=s.ledger,i=d.renderer.info;return {names:s.wanted,live:[...s.live],pending:l.pending.size,held:[...l.held.keys()],target:d.controls.target.toArray(),areas:[...d.areas().keys()],programs:i.programs.length,draws:i.render.calls,tris:i.render.triangles,geo:i.memory.geometries,gen:l.generation,cost:l.total(),failed:s.failures,delay:s.finished?s.finished-s.stopped:null,refusals:s.refusals??0,cover:[...s.parents].filter(([key,p])=>p.visible===s.live.has(key)).length}})()`)
+ a=await ev(`(()=>{const s=strip,d=__cityDev,l=s.ledger,i=d.renderer.info;return {names:s.wanted,live:[...s.live],pending:l.pending.size,held:[...l.held.keys()],target:d.controls.target.toArray(),areas:[...d.areas().keys()],programs:i.programs.length,draws:i.render.calls,tris:i.render.triangles,geo:i.memory.geometries,gen:l.generation,cost:l.total(),failed:s.failures,delay:s.finished?s.finished-s.stopped:null,refusals:s.refusals??0,cover:[...s.parents].filter(([key,p])=>Number(p.visible)+Number(s.live.has(key))+Number(!!s.standby.get(key)?.published)!==1).length}})()`)
  const key=JSON.stringify([a.held,a.areas,a.gen,a.live,a.geo,a.programs])
  stable=last===key&&!a.pending&&a.delay!==null?stable+1:0;last=key
  if(stable>=9)break

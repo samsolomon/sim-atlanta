@@ -7589,3 +7589,14 @@ Safari also embedded a display profile in its screenshots. Comparing the
 stored colours gave a peak difference of 3.11% of the central crop. Converting
 to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
 show the same streets and roofs in both browsers at both clocks and tiers.
+
+## 2026-12-26 · The map beyond the last tree
+
+Looking north from the last row, as much as 50.73% of the frame showed bare
+parent ground. The [comparison](log/i285-tile-e/README.md) uses the little
+maps we already draw at board scale. A two-leaf limit left visible gaps
+in 84 of 2048 Low views. Using the measured cost once the row mounted
+cleared all 84. The surprise was a view that painted correctly and went
+blank again 200 ms later. Another row threw away both maps while trying
+to make room for itself, then failed to fit anyway. We now check that
+the whole request can fit before removing anything. The study stays off.

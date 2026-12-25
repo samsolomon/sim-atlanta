@@ -1,3 +1,4 @@
+import {onR16Mounted,standbyTicket,stripPoint,visibleGround} from './standby.mjs';
 import {handoff,omitted} from './handoff.mjs';
 import * as T from 'three';
 import {retirement} from './reclaim.mjs';
@@ -9,17 +10,17 @@ const rgbBytes=size=>Math.ceil(size*size*16/3)+4*size*size;
 const types={Uint16Array,Int16Array,Int8Array,Uint8Array,Uint32Array};
 const fields={p:['position',3],n:['normal',3],uv:['uv',2],c:['color',3],style:['aStyle',1],base:['aBase',1],idx:['index',1]};
 
-async function packet({hash,bytes}){
+async function packet({hash,bytes},signal){
   if(!/^[0-9a-f]{64}$/.test(hash)||!Number.isSafeInteger(bytes)||bytes<1||bytes>25*1024**2)throw Error('Bad strip reference');
   for(let n=0;n<2;n++)try{
-    const res=await fetch('/strip/'+hash,{redirect:'error',signal:AbortSignal.timeout(8000)});
+    const res=await fetch('/strip/'+hash,{redirect:'error',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(8000)]):AbortSignal.timeout(8000)});
     if(!res.ok)throw Error('Strip HTTP '+res.status);
     const raw=await res.arrayBuffer();
     if(raw.byteLength!==bytes)throw Error('Strip packet length');
     const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',raw));
     if(Array.from(digest,v=>v.toString(16).padStart(2,'0')).join('')!==hash)throw Error('Strip packet hash');
     return raw;
-  }catch(e){if(n)throw e;}
+  }catch(e){if(n||signal?.aborted)throw e;}
 }
 // Do not release reservations or start another generation until even the
 // slower siblings of a failed download have finished using their buffers.
@@ -95,8 +96,9 @@ export function waitsForOverlap(ledger,id){
 export function study(ledger,release){
   const arm=new URLSearchParams(location.search).get('tiles');
   if(!['equal','candidate','current'].includes(arm))return;
-  let scene,tier,land,masses,index,active=false,loading=false,version=0,target,atlas;
+  let camera,scene,tier,land,masses,index,active=false,loading=false,version=0,target,atlas;
   const edge=handoff(ledger);
+  const standby=new Map();
   const peak=[],live=new Map(),shared=new Map(),parents=new Map(),failures=[];
   const reserve=ledger.reserve.bind(ledger);
   const retryable=ledger.retryable.bind(ledger);
@@ -110,7 +112,7 @@ export function study(ledger,release){
   };
   let firstS1=true;
   const api=window.strip={
-    peak,failures,live,parents,ledger,covers:retirement(ledger),
+    peak,failures,live,parents,standby,ledger,covers:retirement(ledger),
     get yieldR16(){return edge.yielding&&!!api.wanted?.length;},
     takeOpening(row){
       if(row!=='east-s1'||!firstS1)return false;
@@ -118,19 +120,23 @@ export function study(ledger,release){
       return !masses;
     },
     materials(a,b){land=a;masses=b;start();},
-    connect(s,q,price){
+    connect(s,q,price,view){
+      camera=view;
       scene=s;tier=q;api.priceBytes=price;
       if(arm==='current')ledger.cap=limits[q];
       else ledger.selectionLimit={bytes:limits[q].bytes-2*1024**2,draws:220};
       start();
     },
-    testPoint(x,z){if(active&&z<index.mask[3])return {x,z};},
+    testPoint(x,z){if(active)return stripPoint(index.mask,x,z);},
     height(x,z){
-      if(api.testPoint(x,z))return nearest(index.rows,x,z)[0]?.y;
+      const at=api.testPoint(x,z);
+      if(at)return nearest(index.rows,at.x,at.z)[0]?.y;
     },
     move(x,z,dist){
       if(!api.ready)return;
       active=true;
+      ({x,z}=api.testPoint(x,z)??{x,z});
+      retireStandbys();
       edge.move(z,index.mask[3]);
       target={x,z,dist};
       api.stopped=performance.now();
@@ -196,6 +202,97 @@ export function study(ledger,release){
       cost:cost(bytes+4*size*size+row.paint[size].bytes,spec.triangles,2)};
     return {row,slot,far,x,z,width,key,sharp,terrain,spec,size,request};
   }
+  function draw({sharp,size,slot,far,row,width,x,z},g,m,bitmap){
+    const map=sharp?atlas.clone():canvas(size,size);
+    const start=sharp?slot*size:0;
+    const context=map.image.getContext('2d');
+    context.drawImage(bitmap,start,0);
+    // The packet keeps the archived palette on its inclusive last sample.
+    // Live City uses a darker asphalt. Extend the last interior texel to
+    // that boundary for display, without moving the geometry or its UVs.
+    if(!far&&row.coverage[3]===index.mask[3])
+      context.drawImage(bitmap,0,size-2,size,1,start,size-1,size,1);
+    map.needsUpdate=true;
+    map.repeat.set(65535*(size-1)/(width*map.image.width),65535*(size-1)/(800*size));
+    map.offset.set((start+.5)/map.image.width-(x+30600)*map.repeat.x/65535,1-.5/size-(32100-z)*map.repeat.y/65535);
+    const material=land.clone();
+    material.onBeforeCompile=land.onBeforeCompile;
+    material.customProgramCacheKey=land.customProgramCacheKey;
+    material.map=map;
+    const ground=new T.Mesh(g,material);
+    ground.position.set(x,-323.8,z);ground.scale.setScalar(scale);
+    ground.receiveShadow=true;ground.raycast=()=>{};
+    const group=new T.Group();
+    group.add(ground);
+    if(m)group.add(place(m,masses,x,z));
+    return {group,map,material};
+  }
+  // Use independent indices so eviction of a single leaf also returns its
+  // entire charge. Never wait for this work on the sharp publication path.
+  function retireStandbys(){
+    for(const ticket of standby.values())ticket.release();
+  }
+  // A stopped southern view can wait indefinitely for R16. Cover those
+  // missing slots too, but withdraw the soft work before resuming sharp.
+  function schedule(stamp){
+    if(arm!=='candidate'||!camera)return;
+    const run=++fillVersion;
+    api.filling=new Promise(resolve=>requestAnimationFrame(resolve)).then(()=>{
+      if(stamp===version&&run===fillVersion)return fill(stamp,run);
+    }).catch(error=>{api.standbyError=String(error);});
+  }
+  let fillVersion=0;
+  onR16Mounted(ledger,()=>{
+    if(active&&target.dist<=2200&&api.finished!=null)schedule(version);
+  });
+  async function wait(id,stamp){
+    schedule(stamp);
+    const retry=await edge.wait(id,api.stopped);
+    if(stamp===version){
+      fillVersion++;
+      retireStandbys();
+    }
+    return retry;
+  }
+  async function fill(stamp,run){
+    if(stamp!==version||!camera)return;
+    const candidates=visibleGround(camera,index,parents);
+    for(const {row,share} of candidates){
+      if(stamp!==version||run!==fillVersion)return;
+      if(standby.has(row.key))continue;
+      const item=plan(row,0,true),ix=index.shared[item.key];
+      const parent=parents.get(row.key);
+      let group,map,material,g,m,bitmap;
+      const ticket=standbyTicket(ledger,row.key,item.request,ix.bytes,share,()=>{
+        standby.delete(row.key);
+        parent.visible=true;
+        group?.removeFromParent();
+        g?.dispose();m?.dispose();map?.dispose();material?.dispose();
+      });
+      if(!ticket)continue;
+      standby.set(row.key,ticket);
+      const read=spec=>packet(spec,ticket.signal);
+      try{
+        await joined([
+          geometry(item.terrain,null,read).then(value=>{g=value;}),
+          geometry(ix,null,read).then(value=>{item.index=value.index;}),
+          item.spec.mesh&&geometry(item.spec.mesh,null,read).then(value=>{m=value;}),
+          read(row.paint[item.size]).then(data=>createImageBitmap(new Blob([data],{type:'image/png'})))
+            .then(value=>{bitmap=value;})
+        ]);
+        if(ticket.signal.aborted)return;
+        g.setIndex(item.index);
+        ({group,map,material}=draw(item,g,m,bitmap));
+        scene.add(group);
+        parent.visible=false;
+        ticket.publish();
+      }catch(error){
+        if(!ticket.signal.aborted)api.standbyError=String(error);
+        ticket.release();
+        return;
+      }finally{bitmap?.close();}
+    }
+  }
   async function load(item,stamp,read=packet,pendingIndex){
     const {row,slot,far,x,z,width,key,sharp,terrain,spec,size,request}=item;
     if(sharp&&!atlas){
@@ -217,12 +314,13 @@ export function study(ledger,release){
     if(!token)return 'strip/'+row.key;
     let g,m,map,material,bitmap,group,published=false;
     function dispose(){
+      parents.get(row.key).visible=true;
       group?.removeFromParent();
       // Clear retires the entire selection synchronously, so the last
       // rendered geometry also frees its shared GPU index.
       if(g)g.dispose();
       m?.dispose();map?.dispose();material?.dispose();
-      parents.get(row.key).visible=true;live.delete(row.key);
+      live.delete(row.key);
     }
     try{
       await joined([
@@ -234,28 +332,7 @@ export function study(ledger,release){
       ]);
       if(stamp!==version)return false;
       g.setIndex(shared.get(key).index);
-      map=sharp?atlas.clone():canvas(size,size);
-      const start=sharp?slot*size:0;
-      const context=map.image.getContext('2d');
-      context.drawImage(bitmap,start,0);
-      // The packet keeps the archived palette on its inclusive last sample.
-      // Live City uses a darker asphalt. Extend the last interior texel to
-      // that boundary for display, without moving the geometry or its UVs.
-      if(!far&&row.coverage[3]===index.mask[3])
-        context.drawImage(bitmap,0,size-2,size,1,start,size-1,size,1);
-      map.needsUpdate=true;
-      map.repeat.set(65535*(size-1)/(width*map.image.width),65535*(size-1)/(800*size));
-      map.offset.set((start+.5)/map.image.width-(x+30600)*map.repeat.x/65535,1-.5/size-(32100-z)*map.repeat.y/65535);
-      material=land.clone();
-      material.onBeforeCompile=land.onBeforeCompile;
-      material.customProgramCacheKey=land.customProgramCacheKey;
-      material.map=map;
-      const ground=new T.Mesh(g,material);
-      ground.position.set(x,-323.8,z);ground.scale.setScalar(scale);
-      ground.receiveShadow=true;ground.raycast=()=>{};
-      group=new T.Group();
-      group.add(ground);
-      if(m)group.add(place(m,masses,x,z));
+      ({group,map,material}=draw(item,g,m,bitmap));
       token.dispose=dispose;
       if(!ledger.retain(token))return false;
       scene.add(group);parents.get(row.key).visible=false;
@@ -328,7 +405,7 @@ export function study(ledger,release){
           edge.request(true);
           if(edge.yielding){
             api.refusals=(api.refusals??0)+omitted(ledger,items);
-            await edge.wait(first.request.id,api.stopped);
+            await wait(first.request.id,stamp);
             if(stamp!==version)return;
           }
         }
@@ -344,7 +421,7 @@ export function study(ledger,release){
         if(waitsForOverlap(ledger,'strip/'+r.key)){
           api.refusals=(api.refusals??0)+omitted(ledger,items.slice(slot));
           edge.request(true);
-          await edge.wait('strip/'+r.key,api.stopped);
+          await wait('strip/'+r.key,stamp);
           if(stamp!==version)return;
         }
         let result=await load(items[slot],stamp);
@@ -352,7 +429,7 @@ export function study(ledger,release){
         if(typeof result==='string'){
           api.refusals=(api.refusals??0)+1;
           edge.request(edge.present());
-          const resume=await edge.wait(result,api.stopped);
+          const resume=await wait(result,stamp);
           if(stamp!==version)return;
           if(resume&&ledger.retryable(result))result=await load(items[slot],stamp);
         }
@@ -362,7 +439,12 @@ export function study(ledger,release){
           break;
         }
       }
-      if(stamp===version)api.finished=performance.now();
+      if(stamp===version){
+        api.finished=performance.now();
+        // setView updates the camera synchronously after move. Defer the
+        // projection even when the requested sharp set is empty.
+        if(!far)schedule(stamp);
+      }
     }catch(e){
       failures.push(String(e));
       if(stamp===version)api.finished=performance.now();
