@@ -9,9 +9,8 @@ export function stripPoint([left,top,right,bottom],x,z){
 // Clip in homogeneous coordinates, before dividing by w. A cell can span the
 // entire frame with none of its corners inside, or cross the camera plane.
 // Synchronous scratch only. Never retain a projected point over an await.
-const triangle=[],other=[],worldBox=new Box3();
-const cuts=Array.from({length:12},()=>new Vector4());
-function area(u,v,w){
+const triangle=[],other=[],pool=[],worldBox=new Box3();
+export function area(u,v,w,cuts=pool){
   triangle[0]=u;triangle[1]=v;triangle[2]=w;
   let polygon=triangle,n=0,len=3;
   for(let plane=0;plane<6;plane++){
@@ -24,6 +23,7 @@ function area(u,v,w){
       const db=b.w+sign*(plane<2?b.z:plane<4?b.x:b.y);
       if((da<0)!==(db<0)){
         const t=da/(da-db);
+        cuts[n]??=new Vector4();
         inside[out++]=cuts[n++].set(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,
           a.z+(b.z-a.z)*t,a.w+(b.w-a.w)*t);
       }
@@ -45,6 +45,10 @@ function area(u,v,w){
 
 const boxes=new WeakMap(),frustum=new Frustum(),corner=new Vector3();
 const points=[],codes=[],matrix=new Matrix4(),vp=new Matrix4();
+export function prepareGround(parents){
+  for(const m of parents)while(points.length<m.geometry.attributes.position.count){points.push(null);codes.push(-1);}
+  return points.length;
+}
 function point(raw,i,scale){
   if(codes[i]>=0)return points[i];
   const p=points[i]??=new Vector4(),k=i*3;
@@ -67,8 +71,7 @@ function bounds(mesh,pos,idx,count){
 // after this prefix and must not buy extra area for an already covered roof.
 export function visibleGround(camera,index,parents,includeHidden=false,membership=false){
   camera.updateMatrixWorld();
-  vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-  frustum.setFromProjectionMatrix(vp);
+  frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const visible=[];
   let mask=0;
   for(let i=0;i<index.rows.length;i++){
@@ -81,7 +84,7 @@ export function visibleGround(camera,index,parents,includeHidden=false,membershi
     const count=boxes.get(mesh)?.prefix??index.shared['far'+(row.coverage[2]-row.coverage[0])].layout.idx[2];
     if(!frustum.intersectsBox(worldBox.copy(bounds(mesh,pos,idx,count)).applyMatrix4(mesh.matrixWorld)))continue;
     const raw=pos.array,scale=pos.normalized&&raw instanceof Uint16Array?65535:1;
-    codes.fill(-1);
+    codes.fill(-1,0,pos.count);
     let share=0;
     for(let j=0;j<count;j+=3){
       const a=idx[j],b=idx[j+1],c=idx[j+2];

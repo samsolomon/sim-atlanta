@@ -551,3 +551,25 @@ it('wakes a refused sibling when a carried decode releases its temporary charge'
   await s.filling;
   expect(s.standby.get('cell1')?.published).toBe(true);
 }));
+
+it('grows a short cut pool through all six planes and reuses its intersections',async()=>{
+  const {area:clip}=await import('./standby.mjs'),pool=[];
+  for(const axis of ['x','y','z'])for(const side of [-1,1])for(const eps of [1e-12,1e-9,1e-4]){
+    const tri=[new Vector4(-.75,-.5,0,1),new Vector4(.75,-.5,0,1),new Vector4(0,.75,0,1)];
+    tri[0][axis]=side*(1+eps);
+    tri[1][axis]=side*(1-eps);
+    const expected=area(tri);
+    expect(Math.abs(clip(...tri,pool)-expected)).toBeLessThan(1e-9);
+    const saved=pool.slice();
+    clip(...tri,pool);
+    expect(pool.length).toBeGreaterThanOrEqual(2);
+    expect(pool.every((v,i)=>v===saved[i])).toBe(true);
+  }
+});
+
+it('sizes scratch for the largest parent before projecting sparse vertex indices',async()=>{
+  const {prepareGround}=await import('./standby.mjs');
+  const parents=[3,32768,12].map(count=>({geometry:{attributes:{position:{count}}}}));
+  expect(prepareGround(parents)).toBe(32768);
+  expect(prepareGround(parents.slice(0,1))).toBe(32768);
+});

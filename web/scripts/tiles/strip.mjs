@@ -1,4 +1,4 @@
-import {onSpaceReturned,standbyTicket,stripPoint,visibleGround} from './standby.mjs';
+import {prepareGround,onSpaceReturned,standbyTicket,stripPoint,visibleGround} from './standby.mjs';
 import {handoff,omitted} from './handoff.mjs';
 import * as T from 'three';
 import {retirement} from './reclaim.mjs';
@@ -200,6 +200,7 @@ export function study(ledger,release){
       }));
       if(failures.length){ledger.cancel(ticket);return;}
       ledger.retain(ticket);
+      if(camera)prepareGround(parents.values());
       scene.add(...parents.values());
       api.ready=performance.now();
     }catch(e){
