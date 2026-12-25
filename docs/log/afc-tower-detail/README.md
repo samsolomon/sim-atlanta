@@ -2,9 +2,11 @@
 
 Lab study only, 25 December 2026. Nothing here is on the map or in a production bake. Step 1 replaces the three flat blocks from the [first massing review](../ga400-register/README.md#atlanta-financial-center--first-massing-review) with stepped roofs. Sam approved this silhouette on 25 December. Step 2 adds the facade, bases, entrances and opening surrounds on top.
 
-**Step 2:** [High, before and after](detail-high.jpg) · [Low, before and after](detail-low.jpg)
+**Detail against the first massing:** [High](detail-high.jpg) · [Low](detail-low.jpg)
 
-**Step 1:** [High, before and after](silhouette-high.jpg) · [Low, before and after](silhouette-low.jpg)
+**Ground contact and night panes, before and after:** [High and Low](ground-night.jpg)
+
+**Current finish against the batch fallback:** [High and Low, day and night](fallback.jpg)
 
 ## What contradicted the first massing
 
@@ -49,7 +51,7 @@ The lab lid is drawn at the assumed 303.6 floor, so the visible gap in the study
 | Facet tone | Neighbouring facets reflect bright sky or dark towers | Fixed tone per facet direction, lighter towards the top | All of it. It is not a reflection |
 | Copings | Thin dark metal edge on every roof | Dark sides, pale roof, on the existing coping block | 0.55 m height |
 | East and North bases | Pale concrete with two rows of recessed windows. The panel below the ridge is blank | Library `precast`, 303.4 to 310.5 | Top, scaled from the dusk photo. Bay counts and window sizes |
-| Courtyard entrance | Tall lobby glass between concrete piers, a concrete beam, a glazed band, then the slope | Six bays on the South Tower's north side | Bay count, 1.8 m piers, canopy height. Courtyard ground is about 296 in the survey |
+| Courtyard entrance | Tall lobby glass between concrete piers, a concrete beam, a glazed band, then the slope | Six bays on the South Tower's north side | Bay count, 1.8 m piers, canopy height. Courtyard ground is 295.9 to 296.3 in the survey |
 | North mouths | Pale lintel, deeper beam above, planter hedge on the edge | Beam face and hedges. The lintel is unchanged | Beam and hedge heights |
 | South mouths | Open garage decks that turn the corner | Dark deck bands continued along both sides, High only | Deck spacing, from the first massing |
 | Tunnel light | Amber lamp line on one wall | Lamp line and a fading amber glow inside the clipped recess, night only | Position and brightness |
@@ -64,6 +66,7 @@ The openings themselves did not move. Everything new sits on, above or behind fa
 
 - **Ridge profile.** Width 7 m is the gap in the core returns. The tip is 82.5 m above the measured 301.4 deck, which puts it at 383.9. Scaling from the measured roofs, the Transwestern photo gives about 382 and the Wikimedia photo about 385. The 378.4 eave and the level ridge line are read from photos.
 - **Bridge undersides**, as above.
+- **Gap under the East to South bridge.** The sky seen there is real open air. Its width is estimated, because the outlines are good to about 1 m.
 - **Outlines** of the lobes, bridges and penthouses are fitted by eye to the returns, to about 1 m. The returns sit 1 to 3 m off the OSM rings in places. The rings were kept.
 - **Lobe east**, a 4 × 7 m block, has 77 returns and is not clear in any photo.
 
@@ -86,26 +89,46 @@ Photos are linked and never committed.
 
 I found no reliable full-night photo of the towers or a close night view of either portal. The dusk photos are the best evidence, so the night treatment is estimated.
 
+## Ground contact
+
+- **Courtyard.** The drawn ground stood about 2.5 m above the foot of the west lobby glass. A `GroundYield` now holds the court at the surveyed 296 m for 3 m in front of the glass, then eases back to the existing ground over another 3 m. A retaining wall covers the step at the west end, and that bay is solid. The last bay needs no yield, because the ground there is already at court level.
+- **North Tower.** The ground along the base reaches 301.8 and the lowest window sill is at 304.5, so no glass ran into it. The ragged line was plain concrete meeting the slope. A plinth in four level courses now covers it. The course heights are estimated. The grass still meets the plinth in an uneven line, on concrete only.
+- **Check.** The road study tests every lobby and base window sill against the drawn ground on both terrain tiers, and checks that the court meets the ground without a step above 5 cm. Both checks fail without the fix. `pnpm audit:ground` runs only against the City, so it has not covered this building.
+
+## Night panes
+
+Lit bands snap to the glazing grid: whole panes, one floor (3.7 m) high and two to four panes wide, in five warm tones. Which panes are lit is illustrative.
+
+## Two finishes, no extra draw needed
+
+| | Current, `finish=grid` | Fallback, `finish=batch` |
+|---|---|---|
+| Glazing grid | Library shader, every 1.5 m pane and 1.85 m row | Modelled lines every 4.5 m (High) or 6 m (Low), and every second floor, 7.4 m |
+| Concrete panel joints and lift lines | Yes | Dropped |
+| Penthouse grid | Yes | Dropped |
+| Shape, facet tones, bases, windows, lit panes | Same | Same |
+| City landmark batch | Cannot join: the batcher skips shader-hooked materials | Joins |
+| Extra City draws | One expected, not measured | None, day, dusk or night, at both tiers |
+
+The zero comes from a test that runs the City's own batcher (`web/src/materials/landmark-batch.ts`) on the fallback at both tiers. The lit panes use 8 of the 24 glow runs a cell allows. The lab page does not run that batcher, so its own draw count is higher. The fallback has not been measured in the City. By day its unlit panes show as faint tone patches on the glass, because they stay in the batch as part of the wall.
+
+The lab adds a small shadow bias for the fallback only, because the double-sided batch material showed shadow stripes on the roofs in the lab's light. Check the roofs in the City before a bake.
+
 ## Triangles
 
 | | Shell | Approaches | Total | Reserve |
 |---|---:|---:|---:|---:|
 | First massing, both tiers | 2,380 | 1,980 | 4,360 | 6,340 |
-| Step 1, silhouette, both tiers | 2,658 | 1,980 | 4,638 | 6,340 |
-| Step 2, detail, High | 3,660 | 1,980 | 5,640 | 6,340 |
-| Step 2, detail, Low | 3,262 | 1,980 | 5,242 | 6,340 |
+| Silhouette, both tiers | 2,658 | 1,980 | 4,638 | 6,340 |
+| Current finish, High | 3,567 | 1,980 | 5,547 | 6,340 |
+| Current finish, Low | 3,191 | 1,980 | 5,171 | 6,340 |
+| Batch fallback, High | 4,337 | 1,980 | 6,317 | 6,340 |
+| Batch fallback, Low | 3,869 | 1,980 | 5,849 | 6,340 |
 
-Low drops the lower row of base windows, the lobby canopy lines, the garage side bands and about half of the lit office bands. The shell counts include the night-only triangles.
-
-Draw calls and compiled program counts match the first massing in the context and north views at both tiers, day and night. There are no new textures and no new library materials. 
-
-**Open for production: the glazing grid costs a draw.** The lab shell uses the shared library shader for the mullion grid, concrete panels and lift lines. The City's landmark batcher (`web/src/materials/landmark-batch.ts`) skips any material with a shader hook, so this shell could not join the plain vertex-colour batch. High has no free draw at its peak. Before a bake, choose one:
-
-- Drop the shader. The stepped shape, facet tones, bases, windows and night bands stay, and the grid, panel joints and lift lines go. It then fits the plain batch.
-- Keep the shader and fund one draw. City landmarks already use this shader program, so it should not add one. That needs a check in the City.
+The fallback leaves 23 triangles spare at High. Low drops the lower row of base windows, the lobby canopy lines, the garage side bands and about half of the lit panes. The shell counts include the night-only triangles. The court yield re-cuts the terrain and is not counted here. There are no new textures or library materials.
 
 The lab does not run the City's ink pass. Check the thin pieces for black lines at 150 m before a bake: the lobby canopy bars, lamp line and hedges.
 
 ## Reproduction
 
-Run the dev server from the [GA 400 study](../../../pipeline/prototypes/ga400/README.md) and open `?site=afc&tier=high` or `low`. The context and portal cameras are in the first massing review. The courtyard view is `roadRender(night,false,212,68,112,'court')`. Original PNGs, controls, capture scripts and the LiDAR measuring scripts are kept on the Studio under `reports/afc-tower-detail/`.
+Run the dev server from the [GA 400 study](../../../pipeline/prototypes/ga400/README.md) and open `?site=afc&tier=high` or `low`. Add `&finish=batch` for the fallback; the default is `finish=grid`. The context and portal cameras are in the first massing review. The courtyard view is `roadRender(night,false,212,68,112,'court')`. Original PNGs, controls, capture scripts and the LiDAR measuring scripts are kept on the Studio under `reports/afc-tower-detail/`.
