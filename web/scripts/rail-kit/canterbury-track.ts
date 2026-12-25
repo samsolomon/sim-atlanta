@@ -156,7 +156,7 @@ export function ground(x: number, z: number) {
  * below the bed. Legs stand clear of both centre tracks. */
 export const FRAMES = [{ s: 543, top: .87, west: true }, { s: 579, top: .35, west: false }];
 export const BEAM = 1;
-const SPACING = 36, HALF = 3, WALL = .25;
+const SPACING = 36, HALF = 3, WALL = .25, WING = 9;
 
 const colour = {
   bed: '#898375', lowBed: '#786d5e', tie: '#65594f', rail: '#d4cebf', lowRail: '#c0b7a9',
@@ -277,11 +277,26 @@ export function drawCanterbury(low: boolean, { length = LENGTH, girder = GIRDER 
     part('fill', () => {
       for (let i = 1; i <= from; i++) for (const side of [-1, 1]) {
         const [p, q] = [cuts[i - 1], cuts[i]], [c, d] = [p(side * 2.6, -.03), q(side * 2.6, -.03)];
-        b.quad(p(side * 1.6, -.03), c, d, q(side * 1.6, -.03), colour.walk);
+        b.quad(p(side * 1.6, -.03), c, d, q(side * 1.6, -.03), colour.shoulder);
         b.quad(c, d, floor(d), floor(c), colour.retain);
       }
-      const [l, r] = [cuts[from](-HALF, -.03), cuts[from](HALF, -.03)];
-      b.quad(l, r, floor(r), floor(l), colour.retain);
+    });
+    part('abutments', () => {
+      // ESTIMATED. The deck walls run back past the end of the span and ramp down into the grade.
+      const end = cuts[from], [a, c] = [w.points[from - 1], w.points[from]], l = Math.hypot(...c.map((v, k) => v - a[k]));
+      const t = Math.min(1, WING / l);
+      const back: Cut = (u, y) => { const [p, q] = [end(u, y), cuts[from - 1](u, y)]; return p.map((v, k) => v + (q[k] - v) * t); };
+      for (const side of [-1, 1]) {
+        const h = wallTop(w, side, from), inner = side * (HALF - WALL);
+        const [low0, top] = [back(side * HALF, -.03), end(side * HALF, h)], [in0, in1] = [back(inner, -.03), end(inner, h)];
+        b.quad(low0, top, floor(end(side * HALF, 0)), floor(low0), colour.wall);
+        b.quad(low0, top, in1, in0, colour.cap);
+        b.tri(in0, in1, end(inner, -.03), colour.under);
+        b.quad(back(side * 2.6, -.03), end(side * 2.6, -.03), end(inner, -.03), in0, colour.shoulder);
+        b.quad(back(side * 2.6, -.03), low0, floor(low0), floor(back(side * 2.6, -.03)), colour.wall);
+      }
+      const [l0, r0] = [end(-HALF, -.03), end(HALF, -.03)];
+      b.quad(l0, r0, floor(r0), floor(l0), colour.retain);
     });
     const outline = (i: number, side: number) => [[HALF, wallTop(w, side, i)], [HALF, -.35], [1.95, -.45], [1.55, -girder]]
       .map(([u, y]) => cuts[i](side * u, y));

@@ -11,7 +11,7 @@ Branch samsolomon/canterbury-split from main 70b86e3bd. Lab only: nothing in web
 | | Low | High | Static track meshes |
 |---|---:|---:|---:|
 | Before | 1,186 | 3,832 | 2 |
-| Now | 1,946 | 6,856 | 1 |
+| Now | 1,982 | 6,892 | 1 |
 | Agreed range | 2,250–2,550 | 7,500–7,800 | 1 |
 
 The board (2,660) and sixteen cars are extra and are lab scenery. Switches take 208 of the 1,500 Low allowance, and the rest is under 4.7 triangles a metre.
@@ -25,9 +25,11 @@ The board (2,660) and sixteen cars are extra and are lab scenery. Switches take 
 | 2.00 m | 0.72 m | fails the 0.9 m limit |
 | 2.75 m, deepest City girder | touches | fails |
 
+**Before placement:** re-run this sweep on the placed tracks. The least gap, 1.10 m over a Gold roof, is under a cross-beam whose 1 m depth is an ESTIMATE, and the 0.9 m limit is an ESTIMATE too. Neither is a MARTA figure.
+
 **Measured from USGS lidar:** bed and deck tops, ground, deck starts (152 m west, 268 m east), deck width of about 6 m, outer wall about 1.5 m, inner wall 0.5 to 1.0 m, and the two cross-beam tops. The aerial shows where the beams stand.
 
-**ESTIMATED:** railhead (7 cm above the bed), girder depth and shape, beam depth, legs, every pier and its spacing, the 0.9 m limit, and all night light. **INFERRED:** which direction uses which track.
+**ESTIMATED:** railhead (7 cm above the bed), girder depth and shape, beam depth, legs, the 9 m wing walls at each abutment, every pier and its spacing, the 0.9 m limit, and all night light. **INFERRED:** which direction uses which track.
 
 **Changed from the approved plan:** the outer tracks no longer kink by 2.4 degrees where they leave the switches. They stay within 0.6 m of the approved curves. The switches themselves are unchanged but follow the surveyed 1% climb.
 

@@ -103,6 +103,26 @@ for (const low of [true, false]) {
   });
 }
 
+it('ramps the deck walls out of the grade at each abutment', async () => {
+  const [track] = (await build(true)).meshes;
+  for (const name of ['400-east', '400-west'] as const) {
+    const w = alignment().find(q => q.name === name)!;
+    const [, x, h, z] = profile.find(t => t.track === name)!.rows.find(r => r[0] === DECK_FROM[name])!;
+    const [px, , pz] = local(x, h, z), start = nearest(w.points, px, pz).s;
+    for (const side of [-1, 1]) {
+      const wall = (s: number) => {
+        const p = pointAt(w.points, s), q = nearest(w.points, p[0], p[2]);
+        return heights(track, p[0] - q.dz * side * 2.9, p[2] + q.dx * side * 2.9, p[1] + 5)[0] - p[1];
+      };
+      const full = side === w.side ? 1.5 : .5, rise = [8.5, 6.5, 4.5, 2.5, .5].map(back => wall(start - back));
+      expect(rise[0], name + side).toBeLessThan(full * .15);
+      for (let i = 1; i < rise.length; i++) expect(rise[i], name + side).toBeGreaterThan(rise[i - 1]);
+      expect(rise[4]).toBeGreaterThan(full * .85);
+      expect(wall(start + .5)).toBeCloseTo(full, 1);
+    }
+  }
+});
+
 it('puts a whole train on each of the four tracks, wheels on the rails', async () => {
   const { meshes } = await build(true), ways = alignment();
   expect(TRAINS.map(t => t.name).sort()).toEqual(['400-east', '400-west', 'north-east', 'north-west']);
