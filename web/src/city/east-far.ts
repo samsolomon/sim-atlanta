@@ -455,13 +455,13 @@ export function createEastFar(o: {
   const held = new Map<string, Held>();
   const failed = new Set<string>();
   // Keep a successful half only until its sibling succeeds or we give up.
-  // Both files share the same three-request retry allowance.
+  // Each round requests only missing inputs (at most six extra requests).
   type Inputs = {
     controller: AbortController; retries: number; due: number;
     far?: Promise<ReturnType<typeof decodeEastFar>>; city?: Promise<TerrainCity>;
   };
   const inputs = new Map<string, Inputs>();
-  const missing = (state: Inputs) => Number(!state.far) + Number(!state.city);
+  const delays = [1000, 4000, 10000];
   class Transient extends Error {}
   function forget(row: string) {
     inputs.get(row)?.controller.abort();
@@ -607,14 +607,14 @@ export function createEastFar(o: {
 
   function request(row: string, now = performance.now()) {
     const state: Inputs = inputs.get(row) ?? { controller: new AbortController(), retries: 0, due: 0 };
-    if (failed.delete(row)) state.retries += missing(state);
+    if (failed.delete(row)) state.retries++;
     inputs.set(row, state);
     const start = performance.now();
     return load(row).then(() => { inputs.delete(row); }).catch(error => {
       if (disposed || o.signal?.aborted || inputs.get(row) !== state) return;
       failed.add(row);
-      if (error instanceof Transient && state.retries < 3) {
-        state.due = now + (performance.now() - start) + 1000 * 2 ** state.retries;
+      if (error instanceof Transient && state.retries < delays.length) {
+        state.due = now + (performance.now() - start) + delays[state.retries]!;
       } else {
         state.controller.abort();
         inputs.delete(row);
@@ -662,10 +662,6 @@ export function createEastFar(o: {
       for (const [id, state] of inputs) {
         if (!wanted.includes(id)) { forget(id); continue; }
         if (!failed.has(id) || now < state.due || loading || preparing) continue;
-        if (state.retries + missing(state) > 3) {
-          inputs.delete(id);
-          continue;
-        }
         if (view.busy) continue;
         loading = id;
         retrying = request(id, now).finally(() => { loading = undefined; retrying = undefined; });
