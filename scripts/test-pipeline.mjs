@@ -28,6 +28,8 @@ run(['-m', 'unittest', 'test_feed_watch']);
 run(['-m', 'unittest', 'test_gate_sites']);
 // The height join of the rows south of today's board.
 run(['-m', 'unittest', 'test_south_rows']);
+// The strip's atlas-pool and tile checks (web/scripts/tiles).
+run(['-m', 'unittest', 'test_tile_strip']);
 // The release check: retried transfers, real mismatches and unrouted live buses.
 run(['-m', 'unittest', 'test_verify_production'], './');
 // Every committed OSM board context must match what the extractor produces now.

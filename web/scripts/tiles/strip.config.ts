@@ -19,6 +19,10 @@ export default (env:any)=>{
         'bytes:manifest.coverage.separateBytes,triangles:manifest.coverage.triangles,draws:manifest.coverage.separateDraws');
       return code+'\nimport {study} from "./strip.mjs"; study(ledger,'+JSON.stringify(release)+');';
     }
+    if(id.endsWith('/city/placeholder.ts')){
+      replace('get ids() { return [...meshes.keys()]; }','entries: meshes, get ids() { return [...meshes.keys()]; }');
+      return code;
+    }
     if(id.endsWith('/city/square-mosaic.ts')){
       // A look south still sees the old footprint. Do not queue its near
       // build again immediately after the handover.
@@ -33,6 +37,8 @@ export default (env:any)=>{
       return code;
     }
     if(id.endsWith('/city/city.ts')){
+      replace('placeholder.update(ts);',
+        'placeholder.update(ts); if(tilesEnabled)(window as any).strip?.covers.update(stream?.host,placeholder.entries,low);');
       // Never enter City's white fallback on a failed or late far download.
       replace('    needed: id => mosaic.holds(id as never),',`    r16Ready: () => eastFar?.rows.includes('r16'),
     needed: id => mosaic.holds(id as never),`);

@@ -7556,6 +7556,10 @@ and gravel greys on flat roofs of at least a hectare. Of 8,267 buildings,
 26 qualified and 17 changed colour. Two of those reach past the painted
 boundary, so the check follows their whole footprint.
 
+### 2026-12-24 · What stayed after the loading model disappeared
+
+Eleven parts of the opening model stayed in memory after their permanent replacements arrived. Low still draws the little white buildings in the distance, so we kept those triangles and retired the ground and decks beneath them. Two skyline levels also turned out to have exactly the same terrain. Together the changes freed 1,414,482 bytes at the tight Low handover. On High the extra room let another row stay loaded, spending 4,457,760 bytes of the gross saving. The [frame ledger](log/i285-tile-savings/README.md) shows why subtracting asset sizes alone would have overstated the gain.
+
 ## 2026-12-26 · A camera that stopped too soon
 
 Crossing the north edge quickly hid a failure. When we stopped 300 metres

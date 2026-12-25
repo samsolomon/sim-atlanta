@@ -20,6 +20,16 @@ try{
  }
  console.log('ready',await ev('[strip.ready,window.tileAudit?.firstColour,strip.failures,strip.parents.size,strip.ledger.total()]'))
  if(!await ev('!!strip.ready'))throw Error("missing base")
+ // Match the original cost study's extended trace. Slot four was a
+ // separate diagnostic. Include pending tickets across reservation events.
+ await ev(`(()=>{
+   const l=strip.ledger,reserve=l.reserve.bind(l);
+   l.reserve=spec=>{
+     const token=reserve(spec);
+     if(token)strip.peak.at(-1).push(null,strip.current,Array.from(l.pending,t=>t.id));
+     return token;
+   };
+ })()`)
  const route=[[2650,-6100],[2650,-6450],[2650,-6550],[2600,-7700],[1000,-7700],[2600,-10100],[2600,-10500],[2600,-10900]]
  const back=route.slice(0,-1).reverse()
  const photos={"lenox":[2570,-10450,-33,51,1400],"station":[2104,-10460,27,48,810],"village":[1050,-9570,-22,52,840],"corner":[2200,-10500,0,32,960],"south":[2650,-6450,0,35,580],"north":[2650,-6550,0,35,580],"board":[1250,-4900,0,12,34000,0.79]}
@@ -36,7 +46,7 @@ try{
  item=[2600,-10100]
  }
  const [x,z,az=-90,tilt=53,dist=540,zoom=1]=item
- await ev('__setView('+[az,tilt,dist,x,z,zoom]+')')
+ await ev('strip.current='+JSON.stringify(name)+';__setView('+[az,tilt,dist,x,z,zoom]+')')
  let stable=0,last='',a
  for(let k=0;k<155;k++){
  await sleep(150)
@@ -48,7 +58,7 @@ try{
 
  list.push({name,x,z,stable,...a})
  console.log(name,x,z,stable,a.target.map(Math.round),a.delay,a.live,a.cover,a.programs,(a.cost.bytes/1048576).toFixed(2),a.failed)
- write(F+'/'+id+'.json',JSON.stringify({list,...await ev('({ready:strip.ready,first:window.tileAudit?.firstColour,peak:strip.peak,rejected:strip.ledger.rejected,timings})')}))
+ write(F+'/'+id+'.json',JSON.stringify({list,...await ev('({retired:[...strip.covers?.retired??[]],ready:strip.ready,first:window.tileAudit?.firstColour,peak:strip.peak,rejected:strip.ledger.rejected,timings})')}))
  if(mode!=='route')write(F+'/'+id+'-'+name+'.png',Buffer.from((await b.send('Page.captureScreenshot',{format:'png'})).data,'base64'))
  if(a.failed.length||stable<9||a.cover)throw Error('failed stop')
  }
