@@ -83,6 +83,27 @@ it('keeps both road and track envelopes clear below one continuous AFC lid',()=>
 });
 
 type Wall={ribbon:string|null;side:number;pts:[number,number][]};
+for(const tier of ['low','high'] as const)it('guards both separated sides of the south median '+tier,()=>{
+  const {city,grid}=adapt(fixture.patches.edge);
+  const log=globalThis as {__wallRuns?:Wall[]};
+  log.__wallRuns=[];
+  const study=buildRoadStudy(city,grid,tier);
+  try{
+    // The inside walls run in opposite directions. Only the shared shoulder
+    // between the two contact points should interrupt either carriageway.
+    for(const [id,west,east] of [[38982156,2038,2117],[369529892,2044,2122]]){
+      const spans=log.__wallRuns.filter(w=>w.ribbon===id+'/0'&&w.side===0)
+        .map(w=>[w.pts[0][0],w.pts.at(-1)![0]].sort((a,b)=>a-b))
+        .sort((a,b)=>a[0]-b[0]);
+      expect(spans,String(id)).toHaveLength(2);
+      expect(spans[0][0]).toBeLessThan(1900);
+      expect(Math.abs(spans[0][1]-west)).toBeLessThan(1);
+      expect(Math.abs(spans[1][0]-east)).toBeLessThan(1);
+      expect(spans[1][1]).toBeGreaterThan(2300);
+    }
+  }finally{study.dispose();}
+});
+
 for(const tier of ['low','high'] as const)it('checks I-85 shoulders, flyover foot and stacked ramp '+tier,async()=>{
   const patch=fixture.patches.stack;
   const {city,grid}=adapt(patch);
@@ -98,6 +119,11 @@ for(const tier of ['low','high'] as const)it('checks I-85 shoulders, flyover foo
     expect(far).toHaveLength(1);
     expect(Math.max(...reach(far[0]))-Math.min(...reach(far[0]))).toBeGreaterThan(90);
     expect(far[0].pts[0]).toEqual(walls(38985096,1)[0].pts.at(-1));
+    // Continue the same parapet across the joint and down onto the fill.
+    const fill=walls(369529909,1);
+    expect(fill).toHaveLength(1);
+    expect(fill[0].pts[0]).toEqual(far[0].pts.at(-1));
+    expect(fill[0].pts.at(-1)![0]).toBeLessThan(2943);
     // The fork-facing walls must start after the physical shoulder split.
     for(const [main,link,nose] of [[38985086,38985087,3158],[484018488,637254521,3139]]){
       const ramp=walls(link,1),through=walls(main,0);
