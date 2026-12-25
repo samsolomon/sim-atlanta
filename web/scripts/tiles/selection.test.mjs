@@ -175,3 +175,20 @@ it('cancels the placeholder deadline when the camera reverses onto S1',()=>{
   selection.tick(16200);
   expect(mounted.has('east-s1')).toBe(false);
 });
+
+it('hands R16 to coloured backing even inside the Follow seek margin once the target is in the strip',()=>{
+  const {selection,needed}=make(),host=selection.host;
+  needed.add('r16');
+  host.target=()=>({x:1000,z:-6801});
+  host.standsOn=(id,p)=>id==='r16'&&p.z>=-6500;
+  host.yieldR16=()=>true;
+  host.r16Ready=()=>false;
+  expect(selection.keep('r16',[])).toBe(true);
+  host.r16Ready=()=>true;
+  expect(selection.keep('r16',[])).toBe(false);
+  host.pendingTarget=()=>({x:1000,z:-6400});
+  expect(selection.keep('r16',[])).toBe(true);
+  host.pendingTarget=()=>undefined;
+  host.target=()=>({x:1000,z:-6400});
+  expect(selection.keep('r16',[])).toBe(true);
+});

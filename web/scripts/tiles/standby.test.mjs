@@ -312,3 +312,24 @@ it('never treats the disposed City scene as backing for a Graphics rebuild', () 
     expect(s.height(400,-400)).toBeUndefined();
     expect(s.failures).toHaveLength(1);
   }));
+
+it.each([false,true])('backs every visible leaf while switching from overview=%s',overview=>
+  withStudy(async({s,l})=>{
+    s.move(400,-400,overview);
+    await vi.waitFor(()=>expect(s.finished).toBeTruthy());
+    await s.filling;
+    const holes=[];
+    const release=l.release.bind(l);
+    l.release=(...args)=>{
+      const result=release(...args);
+      for(let i=0;i<4;i++)if(s.parents.get('cell'+i).visible)holes.push([args[0],i]);
+      return result;
+    };
+    s.move(400,-400,!overview);
+    await vi.waitFor(()=>expect(s.finished).toBeTruthy());
+    await s.filling;
+    expect(s.failures).toEqual([]);
+    expect(s.live.size).toBe(overview?1:36);
+    expect(holes).toEqual([]);
+    expect(s.peak.every(([,p])=>p.bytes<=98*MiB&&p.draws<=220)).toBe(true);
+  }));

@@ -31,12 +31,6 @@ export default (env:any)=>{
       if(direction==='r16'&&(window as any).strip?.yieldR16)continue;`);
       return code;
     }
-    if(id.endsWith('/tiles/selection.ts')){
-      replace('    return this.host.needed(id)||',`    if(id==='r16'&&(window as any).strip?.yieldR16&&!this.host.needed(id))
-      return !this.host.r16Ready();
-    return this.host.needed(id)||`);
-      return code;
-    }
     if(id.endsWith('/city/city.ts')){
       // Exercise City's public lookAt in the study, independently of __setView.
       replace('  return {\n    pause: pauseRendering,',
@@ -55,6 +49,7 @@ export default (env:any)=>{
       replace('    needed: id => mosaic.holds(id as never),',`    pendingTarget: () => mosaic.pendingTarget,
     farUnavailable: (id:string) => eastFar?.unavailable(id),
     farReady: (id:string) => eastFar?.rows.includes(id),
+    yieldR16: () => (window as any).strip?.yieldR16,
     r16Ready: () => eastFar?.rows.includes('r16'),
     needed: id => mosaic.holds(id as never),`);
       // Keep each original Uint16 index. A merged master plus a mutable

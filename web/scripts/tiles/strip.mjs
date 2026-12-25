@@ -263,7 +263,7 @@ export function study(ledger,release){
   // Use independent indices so eviction of a single leaf also returns its
   // entire charge. Never wait for this work on the sharp publication path.
   function prune(){
-    const visible=target.far?[]:visibleGround(camera,index,parents,true);
+    const visible=visibleGround(camera,index,parents,true);
     const shares=new Map(visible.map(({row,share})=>[row.key,share]));
     for(const [key,ticket] of standby){
       if(!shares.has(key))ticket.release();
@@ -396,10 +396,11 @@ export function study(ledger,release){
       token.dispose=dispose;
       if(!ledger.retain(token))return false;
       scene.add(group);
+      live.set(row.key,slot);
       standby.get(row.key)?.release();
       misses.delete(row.key);
       parents.get(row.key).visible=false;
-      live.set(row.key,slot);published=true;
+      published=true;
       return true;
     }finally{
       bitmap?.close();
@@ -458,8 +459,10 @@ export function study(ledger,release){
       // Keep compatible atlas slots even when distance order changes.
       // The less detailed children have their own 512 px maps.
       const keep=new Set(),free=new Set([0,1]);
-      if(arm==='candidate'&&!liveFar&&!far&&live.size){
-        wanted.forEach((row,i)=>{
+      if(arm==='candidate'&&live.size&&(!far||!liveFar)){
+        // Across overview boundaries the atlas and grid are incompatible.
+        // Use the same visible-first standby handoff in both directions.
+        if(!liveFar&&!far)wanted.forEach((row,i)=>{
           // R16 allows just one live child. A retained runner-up would
           // block the new nearest leaf until R16 leaves the ledger.
           if(i>0&&edge.present())return;

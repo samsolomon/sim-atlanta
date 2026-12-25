@@ -97,6 +97,10 @@ export class LayerSelection {
       if(id==='east-s1')return !this.host.farReady(id)&&!this.host.farUnavailable?.(id)
         &&this.last<(this.backingDeadline??Infinity);
     }
+    // A train already in the strip keeps refreshing the 600 m seek margin.
+    // Only yield after the target has crossed and the far backing is ready.
+    if(id==='r16'&&this.host.yieldR16?.()&&!this.host.standsOn(id,this.host.target()))
+      return !this.host.r16Ready();
     return this.host.needed(id)||(this.host.eastRows.includes(id)?wanted.includes(id):this.host.wanted(id));
   }
   mayBuildEast(id:string|null,target:any){

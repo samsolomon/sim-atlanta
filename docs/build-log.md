@@ -7624,3 +7624,7 @@ The strip study could leave a camera bound for x 1000 at x 1800 for more than 95
 ## 2026-12-25 · Letting the camera cross the join
 
 The strip study used to send a new destination only from the test camera. Following a train turned up a different problem. A minute of movement can supply 3,000 positions while the same ground stays in view. Restarting the download at every position could leave that ground waiting for the train to stop. In the simulated trip through one selection, City now asks once and keeps checking what else has come into view. At the old edge a drag waits for ground and discards its excess travel. A [direct link to Lenox](log/i285-live-camera/lenox.jpg) does remember where to land. The strip remains off in ordinary builds.
+
+## 2026-12-25 · The train that held the previous row
+
+A train travelling 1,100 m in one minute spent 16 seconds waiting for sharp ground. It had crossed the board edge, but the 600 m margin that anticipates a train approaching a row also kept that row behind the train. The study now hands the row to its distant version when the target has crossed and the backing is ready. The first replay published the nearest child in 148 ms. A pinch revealed a second problem. Two frames showed only plain ground as the overview gave way to detail. The study now brings in the same temporary ground used during a drag before removing the old meshes.
