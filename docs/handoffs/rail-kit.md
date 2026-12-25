@@ -17,6 +17,8 @@ Astra owns `samsolomon/rail-kit-lenox` from main 7c88ccd95. Studio lead owns int
 
 # Rail kit · Canterbury Junction
 
+Superseded on 25 December by [Canterbury Junction heights](canterbury-heights.md): surveyed heights, no brown block, no `&before`. The notes below describe the earlier flat model.
+
 Astra owns `samsolomon/rail-kit-canterbury` from 43659e3f8. Studio lead owns integration. Refs #1157, #1228. Code b7dbdb9ed.
 
 * From web serve `pnpm exec vite --config scripts/rail-kit/config.ts --host 127.0.0.1 --port 5532 --strictPort`. Open `/?view=models&dev&kit=canterbury&whole&q=low&clean`. Compare `&before` and `&night=1`.
