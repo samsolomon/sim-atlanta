@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Service } from '../model/types';
+import { inHolidayWindow } from '../city/holiday-lights';
 import { FRIDAY, atlanta, feedStart, ordinaryDay } from './feed-days';
 
 /** MARTA's rail calendar as published twice in December 2026: the same week, holidays and end, a later start. */
@@ -18,6 +19,11 @@ describe('dates from the feed itself', () => {
     expect(ordinaryDay(calendar(20261226), 0)).toBe(20261228);
     expect(ordinaryDay(calendar(20270116), 0)).toBe(20270125); // not Martin Luther King Jr. Day
     expect(feedStart(calendar(20261226))).toBe(20261226);
+  });
+  it('passes over the dates a caller rules out', () => {
+    // Christmas decor is up from 27 November to 31 December.
+    expect(ordinaryDay(calendar(20261212), 0, inHolidayWindow)).toBe(20270104);
+    expect(ordinaryDay(calendar(20261226), 0, inHolidayWindow)).toBe(20270104);
   });
   it('fails when the feed has no such day, and never falls back to a holiday', () => {
     const short = calendar(20261226).map((s) => ({ ...s, end: 20270102, added: s.added.filter((d) => d <= 20270102) }));

@@ -1,5 +1,6 @@
 // Bake City pictures and crawler-readable entry pages into the finished Vite build.
 import { launchChrome } from './chrome-cdp.mjs';
+import { feedClock } from './feed-clock.mjs';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +22,10 @@ for (const { properties: { name } } of places.features) {
 for (const v of cameras.views) pages.set('view-' + v.id, v);
 const template = await readFile(join(dist, 'index.html'), 'utf8');
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+// Fails here, before any picture, when the staged feed has no trains to show. The pictures stay up all
+// season, so their date is one without Christmas decor.
+const clock = (await feedClock(async f => JSON.parse(await readFile(join(web, 'public/data/ga', f), 'utf8')))).at('14:00', 'Share previews', { plain: true });
+console.log('Share pictures at ' + clock);
 const output = join(dist, 'previews');
 await mkdir(output, { recursive: true });
 const server = await createServer({root: web, server: {host: '127.0.0.1', port: 0}, logLevel: 'error'});
@@ -51,7 +56,7 @@ try {
     await send('Emulation.setDeviceMetricsOverride',{width:1200,height:630,mobile:false,deviceScaleFactor:1});
     // stream=0: each picture is taken two frames after the camera moves, too soon for a streamed row to
     // load, so with streaming a southern camera would catch it half white.
-    const city = server.resolvedUrls.local[0]+'?view=city&q=high&perf=1&slice=0&t=2026-12-14T14:00:00-05:00&speed=0';
+    const city = server.resolvedUrls.local[0]+'?view=city&q=high&perf=1&slice=0&t='+clock+'&speed=0';
     await send('Page.navigate',{url:city+'&stream=0&open=board'});
     let deadline = Date.now()+300000;
     const until = async (expression, what) => {
