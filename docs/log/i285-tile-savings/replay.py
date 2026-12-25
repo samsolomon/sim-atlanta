@@ -33,13 +33,14 @@ def compare(tier, roots):
         assert (a['draws'], a['tris']) == (b['draws'], b['tris'])
         assert b['cost']['draws'] <= 220
         assert not (b['pending'] or b['failed'] or b['cover'])
-    target = 629768 if low else 1238500
+    afc = (2380 + 3960) * 120
+    target = (629768 if low else 1238500 + 30590) + afc
     available = (98 if low else 208) * 2**20
     rail = (2820 * 54 * 2 if low else 19000 * 120) + 24576
     road = (4000 if low else 8000) * 120
     for event, total in new.items():
         saved = base[event] - total
-        margin = available - rail - road - total
+        margin = available - rail - road - afc - total
         assert saved >= target and margin >= 0
         yield [tier, *event, old[event], base[event], total, saved, saved-target, margin]
 
@@ -49,6 +50,6 @@ if __name__ == '__main__':
         raise SystemExit('replay.py ROAD_BASE PHONE_BASE SAVINGS')
     writer = csv.writer(sys.stdout, lineterminator='\n')
     writer.writerow(['tier','event','ordinal','stop','ticket','road_base_B','a16d_B','head_B',
-                     'saved_vs_a16d_B','above_target_B','after_rail_road_and_reserve_B'])
+                     'saved_vs_a16d_B','above_target_B','after_rail_road_afc_and_reserve_B'])
     for quality in ('low', 'high'):
         writer.writerows(compare(quality, sys.argv[1:]))

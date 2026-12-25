@@ -58,3 +58,47 @@ export function retirement(ledger) {
   }
   return {retired,update};
 }
+
+// Adjacent skyline faces can repeat a vertex. Bound the search to the last
+// two quads and weld only exact matches across all nine components.
+function compactSkyline({p,n,c,idx}){
+  const remap=new Uint32Array(p.length/3);
+  let count=0;
+  function matches(i,j){
+    for(let k=0;k<3;k++){
+      const a=3*i+k,b=3*j+k;
+      if(!Object.is(p[a],p[b])||n[a]!==n[b]||c[a]!==c[b])return false;
+    }
+    return true;
+  }
+  for(let i=0;i<remap.length;i++){
+    let j=count-1;
+    while(j>=0 && count-j<=8 && !matches(i,j))j--;
+    if(j<0 || count-j>8){
+      j=count++;
+      for(let k=0;k<3;k++){
+        p[3*j+k]=p[3*i+k];
+        n[3*j+k]=n[3*i+k];
+        c[3*j+k]=c[3*i+k];
+      }
+    }
+    remap[i]=j;
+  }
+  p.length=n.length=c.length=3*count;
+  return {p:new Float32Array(p),n:new Int8Array(n),c:new Uint8Array(c),
+    idx:upperIndex(idx.map(i=>remap[i]))};
+}
+
+// Pinned upper levels live for the same tab lifetime. Charge terrain once
+// when all three arrays match. The unshared decode reservation still applies.
+export function decodeUpper({relief,colors,indices,skyline},levels){
+  const decoded={relief:new Float32Array(relief),colors:new Uint8Array(colors),
+    indices:upperIndex(indices),skyline:compactSkyline(skyline)};
+  const same=(a,b)=>a.length===b.length && a.every((x,i)=>Object.is(x,b[i]));
+  const terrain=['relief','colors','indices'];
+  const prior=levels.find(level=>terrain.every(key=>same(level[key],decoded[key])));
+  if(prior)for(const key of terrain)decoded[key]=prior[key];
+  const bytes=Object.values(decoded.skyline).reduce((n,a)=>n+a.byteLength,0)
+    +(prior?0:terrain.reduce((n,k)=>n+decoded[k].byteLength,0));
+  return {decoded,bytes};
+}

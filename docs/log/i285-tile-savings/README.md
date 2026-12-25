@@ -1,0 +1,44 @@
+# Paying for the R16 handover
+
+The flagged 5A study on #1233 at `2ba554cdb` is the comparison. [All 24 R16 observations](frames.csv) include the earlier road study separately. Ordinals and stops start at zero. A reservation row counts the requested asset, everything held and any other pending work. Each of 30 stops per tier also gets a settled sample. The 159 reservations per tier include startup. These are admission costs in bytes, including budgeted GPU copies. They do not measure process RSS or the time a driver takes to release memory.
+
+| Tightest R16 frame | Low | High |
+|---|---:|---:|
+| 5A bytes | 102,581,080 | 216,108,322 |
+| Savings build bytes | 101,166,598 | 213,447,760 |
+| Net reclaimed | 1,414,482 | 2,660,562 |
+| Required including AFC | 1,390,568 | 2,029,890 |
+| Rail allowance including 24,576 overhead | 329,136 | 2,304,576 |
+| Fallback at 120 B per triangle | 480,000 | 960,000 |
+| AFC shell and both approaches | 760,800 | 760,800 |
+| **Left beyond 2 MiB** | **23,914** | **630,672** |
+
+The caps are 100 and 210 MiB. Low pays twice for 2,820 rail triangles at 54 B each. High pays for 19,000 at 120 B. The earlier road study used 216,077,732 bytes on High. Final 5A added 30,590 bytes, so the High requirement before AFC is 1,269,090. Atlanta Financial Center (AFC) adds 2,380 shell and 3,960 approach triangles. If rail absorbs the approaches, the required savings fall by 475,200 bytes to 915,368 and 1,554,690. These are allowances only. No road or rail content was added.
+
+## What was freed
+
+* The 11 pinned western covers own 3,403,566 bytes of typed arrays. Once their permanent boards have mounted and fades finish, High can discard all of them. Low still uses the white generic masses in the distance. Retaining their original indexed triangle stream takes 2,851,920 bytes. The retired geometry releases its GPU buffers. The shared ticket credits exactly twice the array difference, 1,103,292 Low or 6,807,132 High. No credit for draws or triangles, no change to managed rows.
+* Upper relief and skyline indices fit below the 16-bit restart sentinel, saving another 186,864 resident bytes on both tiers. The two pinned levels have identical relief, colours and terrain indices. Sharing them saves 99,090 bytes. Welding repeated skyline vertices within the last eight vertices saves 25,236 more. The decoded triangle stream preserves every position, normal and colour. Decode reservations stay conservative. The 307,200-byte leaf index is already shared. Low never holds it in the R16 samples. High pays for one CPU and one GPU copy when needed. The focus atlas, housing detail and all 36 parent meshes stay intact.
+* Low keeps all the savings. High initially saves 7,118,322 bytes. At stop 18 it can keep east S1, which takes back 4,457,760 bytes and two selection draws. Counting that ticket explains the smaller saving at both tight frames, ordinals 59 and 63.
+
+## Replay
+
+| Peak | Low 5A → savings | High 5A → savings |
+|---|---:|---:|
+| Selection draws | 218 → 218 | 218 → 220 |
+| Whole-scene draws | 325 → 325 | 401 → 401 |
+| Programs on this route | 81 → 81 | 96 → 96 |
+| Longest measured refinement (ms) | 300.7 → 308.3 | 254.6 → 261.2 |
+
+Scene triangles and draws matched at every settled stop. All stops finished with complete cover and no failures or pending work. Both tiers retried R16, and Low also deferred the atlas twice. High has no spare selection draws on the ordinary route. Future work must reuse batches and remeasure admission. The stress calculation including fallback and all AFC approaches reaches 1,476,746 triangles Low and 2,323,684 High at R16. **Low needs 1,746 triangles offset** to preserve 25,000 triangles free. Prove replacement of existing approaches or defer at least that much optional detail. Neither the extra two AFC draws nor new packets can be assumed to fit.
+
+Use the same archived strip release, tile inputs and comparison config for each arm. Serve each preview in turn on loopback port 5525. From the repo root run the current diagnostic against each build with a separate output directory, then compare the three directories.
+
+```sh
+for tier in low high; do
+  I285_EVIDENCE="$OUT" node web/scripts/tiles/strip-route.mjs "$tier" route candidate day
+done
+python3 docs/log/i285-tile-savings/replay.py "$ROAD_BASE" "$PHONE_BASE" "$SAVINGS"
+```
+
+The CSV checks event alignment before subtracting. Chrome used 384 × 692 at DPR 2.8125, with a pinned daytime clock. The original traces and full-resolution controls stay on the Studio.

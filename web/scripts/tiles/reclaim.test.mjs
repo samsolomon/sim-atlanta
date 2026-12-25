@@ -2,7 +2,7 @@ import {it,expect,vi} from 'vitest';
 import {BufferAttribute,Mesh} from 'three';
 import {buildArea} from '../../src/city/placeholder';
 import {Admission} from './admission.mjs';
-import {retirement,upperIndex} from './reclaim.mjs';
+import {retirement,upperIndex,decodeUpper} from './reclaim.mjs';
 
 function fixture(){
   const built=buildArea({
@@ -62,4 +62,17 @@ it('waits for a mounted, pinned, hidden High cover and never credits a batch or 
 it('only narrows indices that fit below the restart sentinel',()=>{
   expect(upperIndex([0,65534])).toEqual(new Uint16Array([0,65534]));
   expect(upperIndex([0,65535,65536])).toEqual(new Uint32Array([0,65535,65536]));
+});
+
+it('shares only identical pinned terrain and preserves skyline normals and colours',()=>{
+  const input={relief:[1,2,3],colors:[4,5,6],indices:[0,0,0],
+    skyline:{p:Array(12).fill(1),n:[1,0,0, 0,1,0, 1,0,0, 1,0,0],
+      c:[1,2,3, 1,2,3, 1,2,4, 1,2,3],idx:[0,1,2,3,2,1]}};
+  const first=decodeUpper(structuredClone(input),[]);
+  const again=decodeUpper(structuredClone(input),[first.decoded]);
+  expect([...first.decoded.skyline.idx]).toEqual([0,1,2,0,2,1]);
+  expect(again.decoded.relief).toBe(first.decoded.relief);
+  expect(first.bytes-again.bytes).toBe(21);
+  input.colors[2]++;
+  expect(decodeUpper(input,[first.decoded]).bytes).toBe(first.bytes);
 });
