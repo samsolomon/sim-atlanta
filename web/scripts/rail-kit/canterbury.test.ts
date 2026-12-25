@@ -14,7 +14,15 @@ for (const low of [false,true]) {
     const build = (await loadFixture(q))!;
     const [extra,track] = build(q,low,{value:0}).meshes;
     expect(extra.visible).toBe(true);
-    expect(exits.map(e=>e.way).sort()).toEqual(['197132766','9250447','9254055','9254401']);
+    expect(exits.map(e=>[e.port.id,e.way])).toEqual([
+      ['945507928/north','9254055'],['945507928/400','9250447'],
+      ['2074265178/north','9254401'],['2074265178/400','197132766'],
+    ]);
+    for (const side of [-1,1]) {
+      const x = side*(2.4+gauge/2), z = side*11.25;
+      expect(roof(extra,x,z)).toBeCloseTo(.0425);
+      expect(roof(track,x,z)).toBeCloseTo(.07);
+    }
     for (const {cuts,port,leg,way} of exits) {
       expect(cuts[0]).toEqual([port.x,port.z]);
       expect(extra.userData.parts['piers '+way] !== undefined).toBe(leg==='400');

@@ -105,7 +105,7 @@ export function approaches(low: boolean, drop = 7) {
       const x = t.x+t.hand*1.87;
       b.box(.51,.32,1.6,x,.16,t.z,'#514d45');
       b.box(.56,.09,1.66,x,.365,t.z,'#adab9e');
-      b.box(1.1,.07,.13,x-t.hand*.8,.045,t.z,'#57534c');
+      b.box(1.1,.035,.13,x-t.hand*.8,.025,t.z,'#57534c');
       if (!low) for (const dz of [-.6,.6]) b.box(.4,.025,.13,x,.4225,t.z+dz,'#807864');
     }
   });
