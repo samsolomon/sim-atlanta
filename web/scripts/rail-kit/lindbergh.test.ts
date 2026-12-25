@@ -53,6 +53,16 @@ for (const low of [false,true]) {
     const before = build(params,low,{value:0});
     const rail = after.meshes[2];
     const added = (rail.geometry.attributes.position.count-before.meshes[2].geometry.attributes.position.count)/3;
+    const positions = rail.geometry.attributes.position;
+    let guards = 0;
+    for (let i = 0; i < positions.count; i += 3) {
+      if (Math.abs(positions.getY(i)+.01) > 1e-5) continue;
+      expect(Math.hypot(positions.getX(i+1)-positions.getX(i),
+        positions.getZ(i+1)-positions.getZ(i))).toBeCloseTo(4.8,3);
+      guards++;
+      i += 3; // second triangle of this check rail
+    }
+    expect(guards).toBe(12);
     expect(added).toBeGreaterThan(0);
     if (low) expect(added).toBeLessThanOrEqual(2000);
     for (const line of Object.values(pocket)) {

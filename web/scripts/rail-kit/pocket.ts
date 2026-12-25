@@ -97,11 +97,14 @@ export function pocketRails(low: boolean, bare: boolean) {
       const l = sorted[k-1], r = sorted[k];
       const delta = (z: number) => r(z,-gauge/2) - l(z,gauge/2);
       const u = delta(z0), v = delta(z1);
-      if (u*v > 0 || u === v) continue;
+      if (u*v > 0 || u === v || v === 0) continue;
       const frog = z0+(z1-z0)*u/(u-v);
-      const lo = Math.max(z0,frog-2.4), hi = Math.min(z1,frog+2.4);
       for (const [at,side] of [[l,-1],[r,1]] as const) {
         const p = (z: number, dx: number) => [at(z,side*(gauge/2-.19)+dx),-.01,z];
+        // A straight guard follows the local tangent through the frog.
+        // Keep all 4.8 m even when another line adds a cut beside it.
+        const half = 2.4 / Math.hypot(1, p(frog+1,0)[0] - p(frog,0)[0]);
+        const lo = frog-half, hi = frog+half;
         body.quad(p(lo,-.035),p(hi,-.035),p(hi,.035),p(lo,.035),'#665e56');
       }
     }
