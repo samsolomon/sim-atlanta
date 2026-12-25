@@ -15,7 +15,7 @@ The repeat left 2.171 MiB on Low and 3.932 on High. R16 can overlap
 one child. Low housing now waits 48.2 ms after one atlas refusal.
 Cold Cherokee published S11 on both experimental arms at both CPU rates.
 All six loads settled inside 20.18 s on the combined revision.
-The western near-edge guard can leave coloured terrain indefinitely.
+These numbers predate the R16 handover below.
 Confirm the look and the coordinator-run A16 comparisons before deciding
 any further work. Keep the Canterbury North Line footprint grade-neutral.
 Track routing, station models, normal camera access, merge and deploy
@@ -31,3 +31,20 @@ child and the 1 s median and 1.5 s maximum for scripted moves. A16 is
 pending. No merge or work on transport is authorised.
 
 The A16 opening controls passed on the day rows, but the scripted moves exceeded the existing limits. See the [phase measurements and rejected parent-only comparison](../log/i285-tile-pr5a/README.md#scripted-move-after-s1). Use the new comparison kit for both 5A alone and with the savings branch. Keep prior kits frozen and require a fresh phone result before any merge decision.
+
+
+## Held R16 · 26 December
+
+The comparison build keeps the detailed row until its own far map is ready.
+North of the join a capacity refusal or the one-child limit can hand priority
+to the strip. A pending child waits for the actual ticket release. Moving
+again cancels that continuation. The admission ledger now protects the 2 MiB
+allowance on individual requests as well as grouped requests.
+
+Check x 1000, z −6800 facing south at 800 and 1600 m, and x 1400 at 800 m
+for the second child. On the return the orbit must stay over the far ground
+until the near row remounts. South of the join R16 retains priority. At
+x 1000, z −6450 facing north the selector requests no children and an empty
+green band is visible beyond the trees. Keep the study off pending visual
+review and the a16g phone comparison. The new code needs a study rebuild
+only. The archived bake and visitor build inputs are unchanged.

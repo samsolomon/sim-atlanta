@@ -1,3 +1,4 @@
+import {handoff,omitted} from './handoff.mjs';
 import * as T from 'three';
 import {scale,focusCost} from './compact.mjs';
 import {limits} from './admission.mjs';
@@ -94,6 +95,7 @@ export function study(ledger,release){
   const arm=new URLSearchParams(location.search).get('tiles');
   if(!['equal','candidate','current'].includes(arm))return;
   let scene,tier,land,masses,index,active=false,loading=false,version=0,target,atlas;
+  const edge=handoff(ledger);
   const peak=[],live=new Map(),shared=new Map(),parents=new Map(),failures=[];
   const reserve=ledger.reserve.bind(ledger);
   const retryable=ledger.retryable.bind(ledger);
@@ -108,13 +110,19 @@ export function study(ledger,release){
   let firstS1=true;
   const api=window.strip={
     peak,failures,live,parents,ledger,
+    get yieldR16(){return edge.yielding&&!!api.wanted?.length;},
     takeOpening(row){
       if(row!=='east-s1'||!firstS1)return false;
       firstS1=false;
       return !masses;
     },
     materials(a,b){land=a;masses=b;start();},
-    connect(s,q,price){scene=s;tier=q;api.priceBytes=price;if(arm==='current')ledger.cap=limits[q];start();},
+    connect(s,q,price){
+      scene=s;tier=q;api.priceBytes=price;
+      if(arm==='current')ledger.cap=limits[q];
+      else ledger.selectionLimit={bytes:limits[q].bytes-2*1024**2,draws:220};
+      start();
+    },
     testPoint(x,z){if(active&&z<index.mask[3])return {x,z};},
     height(x,z){
       if(api.testPoint(x,z))return nearest(index.rows,x,z)[0]?.y;
@@ -122,6 +130,7 @@ export function study(ledger,release){
     move(x,z,dist){
       if(!api.ready)return;
       active=true;
+      edge.move(z,index.mask[3]);
       target={x,z,dist};
       api.stopped=performance.now();
       api.finished=null;
@@ -308,6 +317,21 @@ export function study(ledger,release){
       api.wanted=wanted.map(r=>r.key);
       clear();
       const items=wanted.map((r,slot)=>plan(r,slot,far));
+      // Test the entire first upload, including its index and bitmap. The
+      // atlas alone fitting does not imply that 2 MiB would remain free.
+      if(items.length&&edge.present()){
+        const first=items[0];
+        const required=[first.request,{cost:cost(index.shared[first.key].bytes*2)}];
+        if(first.sharp)required.push({cost:cost(focusCost(tier,0).pool)});
+        if(!fits(ledger,required)){
+          edge.request(true);
+          if(edge.yielding){
+            api.refusals=(api.refusals??0)+omitted(ledger,items);
+            await edge.wait(first.request.id,api.stopped);
+            if(stamp!==version)return;
+          }
+        }
+      }
       for(let slot=0;slot<items.length;slot++){
         if(stamp!==version)return;
         if(slot===0&&await batch(items,stamp))break;
@@ -316,26 +340,20 @@ export function study(ledger,release){
           continue;
         }
         const r=wanted[slot];
-        // Do not clear and reload the first child while waiting for R16.
-        // After the normal retry window, leave the other parents coloured.
-        while(stamp===version&&waitsForOverlap(ledger,'strip/'+r.key)){
-          if(performance.now()-api.stopped>=3000){
-            api.finished=performance.now();
-            return;
-          }
-          await new Promise(resolve=>setTimeout(resolve,32));
+        if(waitsForOverlap(ledger,'strip/'+r.key)){
+          api.refusals=(api.refusals??0)+omitted(ledger,items.slice(slot));
+          edge.request(true);
+          await edge.wait('strip/'+r.key,api.stopped);
+          if(stamp!==version)return;
         }
-        if(stamp!==version)return;
         let result=await load(items[slot],stamp);
         if(stamp!==version)return;
         if(typeof result==='string'){
           api.refusals=(api.refusals??0)+1;
-          // Do not tear down published siblings to retry this request.
-          while(stamp===version&&!ledger.retryable(result)&&performance.now()-api.stopped<3000)
-            await new Promise(resolve=>setTimeout(resolve,32));
+          edge.request(edge.present());
+          const resume=await edge.wait(result,api.stopped);
           if(stamp!==version)return;
-          if(ledger.retryable(result)&&performance.now()-api.stopped<3000)
-            result=await load(items[slot],stamp);
+          if(resume&&ledger.retryable(result))result=await load(items[slot],stamp);
         }
         if(result!==true){
           if(stamp!==version)return;
