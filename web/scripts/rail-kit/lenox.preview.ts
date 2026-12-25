@@ -79,7 +79,7 @@ export function lenox(low: boolean, cut: boolean, site = studySite) {
       box(8,front+side*.18,6,.4,street,2.65,'#33434a');
       for (const x of [6,8,10]) {
         box(x,front+side*.42,.14,.16,street,2.65,cream);
-        box(x,front+side*.3,1.65,.05,street+2.72,.47,'#ffe0a1',lights);
+        box(x,front+side*.03,1.65,.05,sill+.25,.58,'#dbbb8d',lights);
       }
       for (const dz of (low ? [-9,0,9] : [-10,-6,-2,2,6,10]))
         box(8+side*6,z+dz,.28,.32,street,3.6,metal);
@@ -90,7 +90,7 @@ export function lenox(low: boolean, cut: boolean, site = studySite) {
     for (const x of [3,13]) box(x,z+17,.62,.62,street,3.1,stone);
     box(1,z+16,.16,.16,street,4.6,metal);
     box(1,z+16,1.9,.48,street+4.6,.24,metal);
-    for (const x of [.35,1.65]) box(x,z+16,.54,.45,street+4.5,.12,'#ffdd99',lights);
+    for (const x of [.35,1.65]) box(x,z+16,.6,.54,street+4.4,.22,'#ffdd99',lights);
   }
   part('north entrance', () => entrance(-12));
   part('south entrance', () => entrance(149));
