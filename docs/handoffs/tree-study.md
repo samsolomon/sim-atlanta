@@ -26,7 +26,8 @@ The lab-oak variants from round 1 are gone; they are in this branch's history.
 - **Leaves.** The last five clumps shrink or grow together instead of vanishing whole. Spring clumps
   open from nothing over 12 days, and a flowering tree's crown over 16.
 - **See-through crown.** 30%. It starts at 97% leaf, hidden by the leaves, not at 35%.
-- **Limbs.** They narrow to a near point with the same triangle count, on every bare tree in the study.
+- **Limbs.** They narrow to a near point with the same triangle count, on every bare tree in
+  the study, because an area's trees share one limb mesh. `&taper=0` keeps today's blunt limbs.
 - **Width.** A large tree's bare crown is held to about its June crown. Only its height is an estimate.
 - **Kendeda walk.** Trees within 18 m keep today's limbs and 56% crown, in two extra meshes per row.
 
@@ -41,12 +42,14 @@ bash scripts/tree-study/batch.sh OUT "high jan n1 ansley,ansley-close"
 ```
 
 Summer (days 120, 172, 200, 290 and 307) and the Kendeda trees (12 days) match today exactly on both
-tiers. Not run: `pnpm test`, `pnpm test:perf`, `pnpm review`, a phone.
+tiers. Not run: `pnpm test`, `pnpm test:perf`, `pnpm review`, a phone. `study.ts` is not type-checked.
+`perf2.sh` (cost) and `peak.sh` (peak heap) take a plain build and a study build; run them alone.
 
 ## If it goes ahead
 
 1. Rewrite it in `vignette/world.ts`; don't port the plugin.
 2. Extend `kendeda-walk.test.ts` to compare those trees with today's.
-3. Measure on the phone, in January and in late November, when leaves, limbs and crowns all draw.
+3. Measure on the phone, in January and in late March, when leaves, limbs and
+   crowns all draw and High has up to 7% more triangles than today.
 4. Low drops about half of the tallest trees (`city/neighborhood-trees.ts` draws the first
    `treeLowCount`, set by `expanded_canopy.py`). That is separate work.
