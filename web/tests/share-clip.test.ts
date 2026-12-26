@@ -61,7 +61,7 @@ it('caches the clip for good and keeps the other header rules', async () => {
   writeFileSync(join(dist, '_headers'), other);
   await writeSharePages(dist, pages, clip);
   await writeSharePages(dist, pages, clip);
-  expect(read('_headers')).toBe(`${other}/previews/${clip!.name}\n  Cache-Control: public, max-age=31536000, immutable\n`);
+  expect(read('_headers')).toBe(`${other}/previews/${clip!.name}\n  Cache-Control: public, max-age=31536000, immutable\n  X-Clip-Bytes: ${bytes.length}\n`);
   await writeSharePages(dist, pages, null);
   expect(read('_headers')).toBe(other);
 });

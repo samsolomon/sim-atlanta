@@ -58,10 +58,11 @@ export async function writeSharePages(dist, pages, clip) {
   await mkdir(previews, { recursive: true });
   for (const f of await readdir(previews)) if (/^share-[0-9a-f]+\.mp4$/.test(f)) await rm(join(previews, f));
   if (clip) await writeFile(join(previews, clip.name), clip.bytes);
-  // The name changes with the bytes, so the clip may be kept for a year. Other files' rules stay.
+  // The name changes with the bytes, so the clip may be kept for a year. The Worker needs its length to
+  // answer byte ranges (worker/src/clip.ts), and static assets do not report one. Other files' rules stay.
   const rules = join(dist, '_headers');
   const others = (existsSync(rules) ? await readFile(rules, 'utf8') : '').replace(CLIP_RULE, '');
-  if (clip) await writeFile(rules, `${others}/previews/${clip.name}\n  Cache-Control: public, max-age=31536000, immutable\n`);
+  if (clip) await writeFile(rules, `${others}/previews/${clip.name}\n  Cache-Control: public, max-age=31536000, immutable\n  X-Clip-Bytes: ${clip.bytes.length}\n`);
   else if (others) await writeFile(rules, others);
   else await rm(rules, { force: true });
   const page = clip ? withClip(template, clip.name) : template;

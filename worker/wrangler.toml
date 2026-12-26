@@ -8,13 +8,13 @@ workers_dev = false
 preview_urls = false
 routes = [{ pattern = "atlanta.solomon.io", custom_domain = true }]
 
-# The static site is served from web/dist; only /api/* and the approved share clip run the Worker
-# first. The clip needs byte ranges, which static files do not answer (src/clip.ts). Its name comes from
-# APPROVED_SHA256 in scripts/share-clip.mjs; a test keeps the two the same.
+# The static site is served from web/dist; only /api/* and the share clip run the Worker
+# first. The clip needs byte ranges, which static files do not answer (src/clip.ts). Its name carries
+# its hash, so the pattern covers every clip and a new one needs no change here.
 [assets]
 directory = "../web/dist"
 binding = "ASSETS"
-run_worker_first = ["/api/*", "/previews/share-6b0f4c4e2b7f1b37.mp4"]
+run_worker_first = ["/api/*", "/previews/share-*.mp4"]
 
 # Secret (not in this file): MARTA_API_KEY
 #   production: wrangler secret put MARTA_API_KEY

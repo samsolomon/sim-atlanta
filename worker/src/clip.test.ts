@@ -1,13 +1,16 @@
 import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
-import { parseRange, serveClip } from './clip';
+import { expect, it, vi } from 'vitest';
+import { CLIP, parseRange, serveClip } from './clip';
 import worker, { type Env } from './index';
+
+// Workers have this class and Node does not: a pass-through that also sends the Content-Length.
+vi.stubGlobal('FixedLengthStream', class extends TransformStream { constructor(_length: number) { super(); } });
 
 const APPROVED_SHA256 = /APPROVED_SHA256 = '([0-9a-f]{64})'/.exec(readFileSync(new URL('../../scripts/share-clip.mjs', import.meta.url), 'utf8'))![1];
 const url = `https://sim.example/previews/share-${APPROVED_SHA256.slice(0, 16)}.mp4`;
 const body = Uint8Array.from({ length: 1000 }, (_, i) => i % 251);
 const assets = { fetch: async (req: Request) => req.headers.get('If-None-Match') === '"v1"' ? new Response(null, { status: 304 })
-  : new Response(req.method === 'HEAD' ? null : body, { headers: { 'Content-Type': 'video/mp4', 'Content-Length': '1000', ETag: '"v1"', 'Cache-Control': 'public, max-age=0' } }) } as unknown as Fetcher;
+  : new Response(req.method === 'HEAD' ? null : body, { headers: { 'Content-Type': 'video/mp4', 'X-Clip-Bytes': '1000', ETag: '"v1"', 'Cache-Control': 'public, max-age=0' } }) } as unknown as Fetcher;
 const get = (headers: Record<string, string> = {}, method = 'GET') => serveClip(new Request(url, { method, headers }), assets);
 
 it.each([
@@ -32,17 +35,49 @@ it('sends the whole file, open to ranges and cached for good, without a usable r
 
 it('answers HEAD, an unchanged copy and a range past the end', async () => {
   const head = await get({ Range: 'bytes=0-1' }, 'HEAD');
-  expect([head.status, head.headers.get('Accept-Ranges'), head.headers.get('Content-Length')]).toEqual([200, 'bytes', '1000']);
+  expect([head.status, head.headers.get('Accept-Ranges'), head.headers.get('X-Clip-Bytes')]).toEqual([200, 'bytes', '1000']);
   expect((await get({ 'If-None-Match': '"v1"' })).status).toBe(304);
   const past = await get({ Range: 'bytes=1000-' });
   expect([past.status, past.headers.get('Content-Range')]).toEqual([416, 'bytes */1000']);
   expect(parseRange('bytes=-0', 1000)).toBe('bad');
 });
 
-it('runs for the approved clip alone; every other static path stays out of the Worker', async () => {
-  const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
-  expect(/^run_worker_first = (.*)$/m.exec(toml)?.[1]).toBe(`["/api/*", "${new URL(url).pathname}"]`);
-  const env = { ASSETS: assets } as Env, ask = (u: string) => worker.fetch(new Request(u, { headers: { Range: 'bytes=0-1' } }), env, {} as ExecutionContext);
-  expect((await ask(url)).status).toBe(206);
-  expect((await ask('https://sim.example/previews/default.jpg')).status).toBe(200);
+it('reads only as far as the range asks, and lets go of the rest', async () => {
+  const chunk = 4096, size = 25_000 * chunk;
+  const pull = async (range: string) => {
+    let pulled = 0, cancelled = false;
+    const big = new ReadableStream<Uint8Array>({
+      pull(out) { out.enqueue(new Uint8Array(chunk).fill(pulled / chunk % 251)); pulled += chunk; if (pulled === size) out.close(); },
+      cancel() { cancelled = true; },
+    }, { highWaterMark: 0 });
+    const from = { fetch: async () => new Response(big, { headers: { 'X-Clip-Bytes': String(size) } }) } as unknown as Fetcher;
+    const r = await serveClip(new Request(url, { headers: { Range: range } }), from);
+    return { status: r.status, bytes: new Uint8Array(await r.arrayBuffer()), pulled, cancelled };
+  };
+  const probe = await pull('bytes=0-1');
+  expect([probe.status, probe.bytes.length, probe.cancelled]).toEqual([206, 2, true]);
+  expect(probe.pulled).toBeLessThanOrEqual(2 * chunk);
+  const middle = await pull('bytes=1000000-1000999');
+  expect([middle.status, middle.bytes.length, middle.cancelled]).toEqual([206, 1000, true]);
+  expect([middle.bytes[0], middle.bytes[999]]).toEqual([Math.floor(1_000_000 / chunk) % 251, Math.floor(1_000_999 / chunk) % 251]);
+  expect(middle.pulled).toBeLessThanOrEqual(1_001_000 + 2 * chunk);
+  const past = await pull(`bytes=${size}-`);
+  expect([past.status, past.pulled, past.cancelled]).toEqual([416, 0, true]);
+});
+
+it('still answers the range when the build left no length', async () => {
+  const bare = { fetch: async () => new Response(body) } as unknown as Fetcher;
+  const r = await serveClip(new Request(url, { headers: { Range: 'bytes=0-1' } }), bare);
+  expect([r.status, r.headers.get('Content-Range'), (await r.arrayBuffer()).byteLength]).toEqual([206, 'bytes 0-1/1000', 2]);
+});
+
+it('answers ranges for any clip name, whatever its hash, and for nothing else', async () => {
+  expect(readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8')).toContain('\nrun_worker_first = ["/api/*", "/previews/share-*.mp4"]\n');
+  expect(CLIP.test(new URL(url).pathname)).toBe(true);
+  const env = { ASSETS: assets } as Env;
+  const ask = async (path: string) => (await worker.fetch(new Request('https://sim.example' + path, { headers: { Range: 'bytes=0-1' } }), env, {} as ExecutionContext)).status;
+  const other = '/previews/share-0123456789abcdef.mp4';
+  for (const path of [other, other + '?v=2']) expect(await ask(path), path).toBe(206);
+  for (const path of ['/previews/share-0123456789abcde.mp4', '/previews/share-0123456789abcdef0.mp4', '/previews/share-0123456789ABCDEF.mp4',
+    '/previews/share-0123456789abcdef.MP4', other + '/', '/' + other, '/previews//share-0123456789abcdef.mp4', '/x' + other, '/previews/default.jpg', '/']) expect(await ask(path), path).toBe(200);
 });

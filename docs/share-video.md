@@ -20,9 +20,10 @@ pnpm build                                           # no clip, and no video tag
   any other bytes, or a missing file, stop the build.
 - The clip goes to `previews/share-<hash>.mp4`, so another clip gets another address. Browsers may keep
   it for a year (`_headers`).
-- The Worker serves the clip's exact path (`worker/src/clip.ts`), because static files do not answer the
-  byte ranges Apple's players ask for. Each request for the clip is one Worker request; page visits add
-  none. A new approved clip also needs its name in `worker/wrangler.toml`, which a test checks.
+- The Worker serves `/previews/share-*.mp4` (`worker/src/clip.ts`), because static files do not answer
+  the byte ranges Apple's players ask for. Each request for a clip is one Worker request; page visits
+  add none. The pattern covers every clip name, so a new clip needs no change to the Worker.
+  The clip's length comes from its `X-Clip-Bytes` line in `_headers`, so upload the two together.
 - Film again only when the season or the feed date moves the share pictures. Show the before and after,
   and once it is approved keep the file, update `APPROVED_SHA256`, and ship it by path.
 
