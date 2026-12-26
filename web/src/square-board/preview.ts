@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ConnectorTraffic } from '../city/connector-traffic';
 import { cityRoadHeight } from '../city/road-height';
 import { clock } from '../core/clock';
+import { ReadWatch } from '../core/read-watch';
 import type { TrafficData } from '../vignette/traffic';
 import { loadEast } from '../city/king-memorial-board';
 import { loadNorth } from '../city/sweet-auburn-board';
@@ -17,7 +18,7 @@ import type { TerrainCity } from '../terrain/transport-data';
 import { alignment } from '../vignette/alignment';
 import { World } from '../vignette/world';
 import { rolloutBatch } from '../trees/rollout-city';
-import { addSection, bounds, connect, gridAt, joins, response, type TrafficArea, type Board, type Direction } from './sections';
+import { addSection, bounds, connect, gridAt, joins, readFile, type TrafficArea, type Board, type Direction } from './sections';
 
 const status = document.querySelector<HTMLElement>('[role="status"]')!;
 const buttons = document.querySelectorAll<HTMLButtonElement>('button[data-view]');
@@ -25,7 +26,8 @@ const quality = new URLSearchParams(location.search).get('q') === 'low' ? 'low' 
 const controller = new AbortController();
 const signal = controller.signal;
 const data = '/data', west = data + '/scene/downtown';
-const json = <T>(path: string): Promise<T> => response(path, signal).then(r => r.json());
+const watch = new ReadWatch(signal);
+const json = <T>(path: string): Promise<T> => readFile(watch, path, r => r.json());
 const poses = {
   overview: [400, -200, -520, 4250, 1850],
   north: [980, -1330, -310, 740, 690],
@@ -36,7 +38,7 @@ type View = keyof typeof poses;
 
 async function main() {
   const [grid, ctx, trees, manifest, routes, pack, profile] = await Promise.all([
-    gridAt(west, signal), json<TerrainCity>(west + '/vignette.json'),
+    gridAt(west, watch), json<TerrainCity>(west + '/vignette.json'),
     json<{ trees: [number, number, number, number][] }>(west + '/trees.json'),
     json<SceneManifest>(west + '/scene.json'), json<RoutesFile>(data + '/ga/routes.json'),
     json<CorridorPack>(data + '/scene/king-memorial/corridor.json'),

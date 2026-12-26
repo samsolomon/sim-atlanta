@@ -1,3 +1,4 @@
+import { ReadWatch } from '../core/read-watch';
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { auburnTransport } from '../city/sweet-auburn-transport';
@@ -21,7 +22,7 @@ it('checks receiver interiors and rejects missing height or path data', () => {
 it.each(['high','low'] as const)('deckEndGrade and highwayVerticalStep at Bill Kennedy Way on %s', async quality => {
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async path =>
     new Response(Uint8Array.from(read(String(path).split('/').at(-1)!))));
-  const grid = await gridAt('/east-s11', new AbortController().signal).finally(() => fetch.mockRestore());
+  const grid = await gridAt('/east-s11', new ReadWatch()).finally(() => fetch.mockRestore());
   const ctx: TerrainCity = JSON.parse(read('context.json').toString());
   const city = auburnTransport(ctx);
   const surface = new GroundSurface(grid,quality);

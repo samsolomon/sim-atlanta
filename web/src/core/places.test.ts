@@ -39,3 +39,29 @@ it('names the garden and park across clipped rows without changing surrounding l
     vi.unstubAllGlobals();
   }
 });
+
+it.each(['stalls', 'fails'])('reads the outlines again for the next caller when the first read %s', async how => {
+  vi.resetModules();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  const geometry = { type: 'Polygon', coordinates: [[[-85,33],[-84,33],[-84,34],[-85,34],[-85,33]]] };
+  let reads = 0;
+  vi.stubGlobal('fetch', async () => {
+    if (reads++) return Response.json({ features: [{ properties: { name: 'Neighbourhood' }, geometry }] });
+    if (how === 'fails') throw TypeError('Failed to fetch');
+    return new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"')); } }));
+  });
+  try {
+    const fresh = await import('./places');
+    let done = 0;
+    // The card and a section share the one read.
+    void fresh.loadPlaces().then(() => done++);
+    void fresh.loadPlaces().then(() => done++);
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect([reads, done]).toEqual([1, 2]);
+    await fresh.loadPlaces();
+    expect([reads, fresh.neighborhoodAt(-84.5, 33.6)]).toEqual([2, 'Neighbourhood']);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
