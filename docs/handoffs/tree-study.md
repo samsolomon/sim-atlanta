@@ -44,7 +44,7 @@ node scripts/tree-study/measure.mjs OUT.json high jan    # drawn sizes and pixel
 
 ## If it goes ahead
 
-1. Choose the variant and see-through strength.
+1. Choose the variant and see-through strength, and whether June keeps today's wider crowns.
 2. Rewrite it in `vignette/world.ts` and the rollout; don't port the plugin.
 3. Keep the trees around the Kendeda walk as they are. The study reshapes them.
 4. Check wider crowns against roads, tracks and roofs, then measure on the phone.
