@@ -44,7 +44,7 @@ it.each(['ramp', 'trail'])('cancelling after the %s frees the unfinished row bef
   expect(controller.signal.aborted).toBe(true);
   // Motion and concurrent shares below the cap pass through unchanged.
   const budget = driver.mock.calls[0][1].budgetMs;
-  expect([1, 2, 4, 6, 25].map(rest => budget(rest))).toEqual([1, 2, 4, 6, 6]);
+  expect([1, 2, 4, 6, 8, 9, 25].map(rest => budget(rest))).toEqual([1, 2, 4, 6, 8, 8, 8]);
   expect([...mounted.keys()]).toEqual(['brookwood-station']);
 });
 

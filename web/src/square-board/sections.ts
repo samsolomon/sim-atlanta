@@ -378,7 +378,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   const station = direction === 'r16' ? mounted.get('brookwood-station') as TrafficArea | undefined : undefined;
   const share = sliceBudget();
   // After a drag stops, do not combine R16's allocation-heavy steps into a long idle slice.
-  const budget = share && direction === 'r16' ? (rest: number) => Math.min(6, share(rest)) : share;
+  const budget = share && direction === 'r16' ? (rest: number) => Math.min(8, share(rest)) : share;
   // A row off the board is a join only where City loads such rows; a row's own join to its parent always is.
   const joinsTo = (id: Board, other: Board) => !(id === 'south-band' && !options?.southRows && isSouthRow(other)) && !(!isEastRow(id) && !options?.eastRows && isEastRow(other));
   const buildJoins = (id: Board) => joins(id).filter((_, i) => joinsTo(id, neighbors[id][i]));
