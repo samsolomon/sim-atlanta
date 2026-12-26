@@ -2,6 +2,7 @@
  * sim-atlanta edge worker.
  *   GET /api/marta/rail  → normalized live MARTA rail positions (cached ~10 s at the edge)
  *   GET /api/weather     → current Atlanta conditions from Open-Meteo (cached 10 min at the edge)
+ *   GET /previews/share-<hash>.mp4 → the share clip, with byte ranges (clip.ts)
  *   everything else      → static site (web/dist) via the ASSETS binding
  *
  * The MARTA key is a Worker secret (MARTA_API_KEY). It only ever appears in the
@@ -15,6 +16,7 @@
  */
 import { MARTA_RAIL_URL, normalize, type MartaRow } from './marta';
 
+import { CLIP, serveClip } from './clip';
 import { BUS_URL, normalizeBuses } from './bus';
 import type { BusRoutes } from '../../web/src/model/types';
 
@@ -129,6 +131,7 @@ export default {
     if (url.pathname === '/api/marta/rail') return martaRail(req, env, ctx);
     if (url.pathname === '/api/weather') return weather(req, ctx);
     if (url.pathname.startsWith('/api/')) return serveSnapshot(json({ error: 'not found' }, 404, 60));
+    if (env.ASSETS && CLIP.test(url.pathname)) return serveClip(req, env.ASSETS);
     return env.ASSETS ? env.ASSETS.fetch(req) : new Response('not found', { status: 404 });
   },
 } satisfies ExportedHandler<Env>;

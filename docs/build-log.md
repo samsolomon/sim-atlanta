@@ -7722,3 +7722,7 @@ One pull request failed CI nine times in a row, and none of the failures came fr
 City already knew what to do when a neighborhood failed to load: say so and offer Retry. But a file that stops halfway doesn't fail. It just never finishes, so the neighborhood stayed white with no notice. Now 30 seconds without a byte counts as a failure, and a slow file that keeps arriving has no limit. In Chrome, with one file cut off at the halfway mark, the notice appeared at 29.9 seconds and Retry loaded the section. The surprise was a second file. Every section shares one read of the neighborhood outlines, so a single stall there could have held up all of them.
 
 ![A stalled file before, after, and after Retry](log/section-deadline/01-stall-before-after.jpg)
+
+## 2026-12-26 · Eight seconds of train for a text message
+
+A train takes about 30 seconds to pass the ATL sign, and a preview clip has to stay near 8. So the clip starts with the train halfway round the bend, plays on, fades out, comes back a few seconds earlier and ends where it began. The first cut dissolved between the two moments and showed a second, see-through train, which is why the whole picture now fades. The file is 2.70 MB and only the main link points to it. Serving it brought a surprise: Cloudflare's static files ignore byte-range requests and send the whole file with a 200, and video players on Apple devices are known for asking in ranges.

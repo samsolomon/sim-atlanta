@@ -33,8 +33,9 @@
   "views": [
     {
       "id": "five-points",
-      "name": "Five Points from above, trains crossing",
-      "cam": "-60,60,30,30,700"
+      "name": "A train near Five Points",
+      "cam": "-68,-98,135,65,350",
+      "at": "14:05:20"
     },
     {
       "id": "gulch",
