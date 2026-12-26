@@ -22,8 +22,28 @@ pnpm build                                           # no clip, and no video tag
   it for a year (`_headers`).
 - The Worker serves `/previews/share-*.mp4` (`worker/src/clip.ts`), because static files do not answer
   the byte ranges Apple's players ask for. Each request for a clip is one Worker request; page visits
-  add none. The pattern covers every clip name, so a new clip needs no change to the Worker.
-  The clip's length comes from its `X-Clip-Bytes` line in `_headers`, so upload the two together.
+  add none.
+- **Deploy the Worker once before the first release with a clip:** the route in `worker/wrangler.toml`
+  and the handler. After that a new clip needs only `web/dist`: the mp4, `_headers` and the pages.
+- The handler learns the clip's length from the `X-Clip-Bytes` line in `_headers`. The build writes it
+  and stops if it is not the file's length. If an upload lacks that line, nothing looks broken, but
+  every range request reads the whole file again.
+- After each deploy, check that a range answers 206 and shows the length, then read the Worker's CPU
+  time in Cloudflare's dashboard. The free plan allows 10 ms per request.
+
+  ```sh
+  curl -s -o /dev/null -D - -r 0-1 https://atlanta.solomon.io/previews/share-<hash>.mp4 | grep -iE '^HTTP|x-clip-bytes'
+  ```
+
+  Script time per request on a local Worker (a Mac, so only a guide):
+
+  | Range | Reading the whole file | Now |
+  | --- | ---: | ---: |
+  | `0-1`, the player's first request | 1.5 ms | 1.2 ms |
+  | `1000000-1000999` | 1.4 to 1.5 ms | 1.2 to 1.3 ms |
+  | `532187-2702358`, partway in to the end | 2.3 to 2.4 ms | 2.0 to 2.2 ms |
+  | `0-2702358`, the whole file | 2.0 to 2.2 ms | 2.2 to 2.5 ms |
+
 - Film again only when the season or the feed date moves the share pictures. Show the before and after,
   and once it is approved keep the file, update `APPROVED_SHA256`, and ship it by path.
 

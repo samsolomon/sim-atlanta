@@ -3,7 +3,7 @@
 // and a build with neither leaves the video tags out. See docs/share-video.md.
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -49,6 +49,13 @@ export function withClip(html, name) {
 
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
+/** The length the Worker is told (`X-Clip-Bytes`) must be the written file's, or its byte ranges are wrong. */
+export async function checkClipLength(dist, name) {
+  const rule = (await readFile(join(dist, '_headers'), 'utf8')).split(/\n(?=\S)/).find(r => r.startsWith(`/previews/${name}\n`));
+  const stated = /^[ \t]+X-Clip-Bytes: (\d+)$/m.exec(rule ?? '')?.[1], { size } = await stat(join(dist, 'previews', name));
+  if (Number(stated) !== size) throw Error(`_headers gives ${name} a length of ${stated ?? 'nothing'}, but the file has ${size} bytes`);
+}
+
 /** Write `pages` (id → { name, cam }) under dist/s/, and the clip and its tags for the main page only. */
 export async function writeSharePages(dist, pages, clip) {
   const main = join(dist, 'index.html'), previews = join(dist, 'previews');
@@ -65,6 +72,7 @@ export async function writeSharePages(dist, pages, clip) {
   if (clip) await writeFile(rules, `${others}/previews/${clip.name}\n  Cache-Control: public, max-age=31536000, immutable\n  X-Clip-Bytes: ${clip.bytes.length}\n`);
   else if (others) await writeFile(rules, others);
   else await rm(rules, { force: true });
+  if (clip) await checkClipLength(dist, clip.name);
   const page = clip ? withClip(template, clip.name) : template;
   if (page !== built) await writeFile(main, page);
   for (const [id, { name, cam }] of pages) {

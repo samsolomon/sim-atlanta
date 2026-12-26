@@ -32,7 +32,8 @@ async function copy(body: ReadableStream<Uint8Array>, from: number, to: number, 
     const read = async (most: number) => {
       const { done, value } = await source.read(new Uint8Array(buffer, 0, Math.min(READ, most)));
       if (done || !value) throw new Error('The clip is shorter than its X-Clip-Bytes');
-      buffer = value.buffer as ArrayBuffer;
+      // The buffer comes back with the bytes. Reuse it only at full size, or a longer read would not fit it.
+      buffer = value.buffer.byteLength >= READ ? value.buffer as ArrayBuffer : new ArrayBuffer(READ);
       return value;
     };
     for (let left = from; left > 0;) left -= (await read(left)).byteLength;
@@ -77,15 +78,15 @@ export async function serveClip(req: Request, assets: Fetcher): Promise<Response
   if (part === 'bad') {
     await body.cancel();
     headers.delete('Content-Length');
+    headers.set('Cache-Control', 'no-store');
     headers.set('Content-Range', `bytes */${size}`);
     return new Response(null, { status: 416, headers });
   }
   headers.set('Content-Range', `bytes ${part.from}-${part.to}/${size}`);
   const count = part.to - part.from + 1;
   headers.set('Content-Length', String(count));
-  // The whole file needs no slicing, so it passes through without running code per chunk.
-  if (count === size) return new Response(body, { status: 206, headers });
-  // A plain stream would go out without its Content-Length.
+  // This sends the Content-Length, which a plain stream would lose. It also holds the body to it: if
+  // X-Clip-Bytes were wrong, the response would break off rather than pass for the whole file.
   const { readable, writable } = new FixedLengthStream(count);
   // It fills while the response is sent.
   void copy(body, part.from, part.to, size, writable);

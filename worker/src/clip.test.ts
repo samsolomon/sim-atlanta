@@ -3,8 +3,16 @@ import { expect, it, vi } from 'vitest';
 import { CLIP, parseRange, serveClip } from './clip';
 import worker, { type Env } from './index';
 
-// Workers have this class and Node does not: a pass-through that also sends the Content-Length.
-vi.stubGlobal('FixedLengthStream', class extends TransformStream { constructor(_length: number) { super(); } });
+// Workers have this class and Node does not: a pass-through that fails unless it carries exactly `length` bytes.
+vi.stubGlobal('FixedLengthStream', class extends TransformStream<Uint8Array, Uint8Array> {
+  constructor(length: number) {
+    let left = length;
+    super({
+      transform(part, out) { left -= part.byteLength; if (left < 0) throw new TypeError('too many bytes'); out.enqueue(part); },
+      flush() { if (left) throw new TypeError('too few bytes'); },
+    });
+  }
+});
 
 const APPROVED_SHA256 = /APPROVED_SHA256 = '([0-9a-f]{64})'/.exec(readFileSync(new URL('../../scripts/share-clip.mjs', import.meta.url), 'utf8'))![1];
 const url = `https://sim.example/previews/share-${APPROVED_SHA256.slice(0, 16)}.mp4`;
@@ -39,6 +47,7 @@ it('answers HEAD, an unchanged copy and a range past the end', async () => {
   expect((await get({ 'If-None-Match': '"v1"' })).status).toBe(304);
   const past = await get({ Range: 'bytes=1000-' });
   expect([past.status, past.headers.get('Content-Range')]).toEqual([416, 'bytes */1000']);
+  expect(past.headers.get('Cache-Control')).toBe('no-store');
   expect(parseRange('bytes=-0', 1000)).toBe('bad');
 });
 
@@ -76,11 +85,27 @@ it('still answers the range when the build left no length', async () => {
   expect([r.status, r.headers.get('Content-Range'), (await r.arrayBuffer()).byteLength]).toEqual([206, 'bytes 0-1/1000', 2]);
 });
 
-it('ends the response when the file is shorter than its stated length', async () => {
-  for (const range of ['bytes=0-1500', 'bytes=1500-1600']) {
-    const short = { fetch: async () => new Response(body, { headers: { 'X-Clip-Bytes': '2000' } }) } as unknown as Fetcher;
+it.each([['only the filled bytes', 0], ['a little more than that', 7]])('copes when a read gives back a buffer of %s', async (_, spare) => {
+  // The first read (skipping 100 bytes) returns a small buffer, and the next asks for more than fits it.
+  let at = 0;
+  const reader = {
+    read: async (view: Uint8Array) => {
+      const n = Math.min(view.byteLength, body.length - at), value = new Uint8Array(new ArrayBuffer(n + spare), 0, n);
+      value.set(body.subarray(at, at += n));
+      return { done: false, value };
+    },
+    cancel: async () => {}, releaseLock() {},
+  };
+  const from = { fetch: async () => ({ status: 200, headers: new Headers({ 'X-Clip-Bytes': '1000' }), body: { getReader: () => reader } }) } as unknown as Fetcher;
+  const r = await serveClip(new Request(url, { headers: { Range: 'bytes=100-299' } }), from);
+  expect(new Uint8Array(await r.arrayBuffer())).toEqual(body.slice(100, 300));
+});
+
+it('breaks off, rather than passing for the whole file, when the stated length is wrong', async () => {
+  for (const [stated, range] of [['2000', 'bytes=0-'], ['2000', 'bytes=0-1500'], ['2000', 'bytes=1500-1600'], ['600', 'bytes=0-'], ['600', 'bytes=100-']]) {
+    const short = { fetch: async () => new Response(body, { headers: { 'X-Clip-Bytes': stated } }) } as unknown as Fetcher;
     const r = await serveClip(new Request(url, { headers: { Range: range } }), short);
-    await expect(r.arrayBuffer(), range).rejects.toThrow();
+    await expect(r.arrayBuffer(), `${range} of ${stated}`).rejects.toThrow();
   }
 });
 

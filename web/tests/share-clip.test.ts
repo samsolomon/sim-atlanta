@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { loadClip, writeSharePages } from '../../scripts/share-clip.mjs';
+import { checkClipLength, loadClip, writeSharePages } from '../../scripts/share-clip.mjs';
 
 const index = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const pages = new Map([['downtown', { name: 'Downtown', cam: '1,2,3,4,5' }], ['a-b', { name: 'A & "B"', cam: undefined }]]);
@@ -64,6 +64,17 @@ it('caches the clip for good and keeps the other header rules', async () => {
   expect(read('_headers')).toBe(`${other}/previews/${clip!.name}\n  Cache-Control: public, max-age=31536000, immutable\n  X-Clip-Bytes: ${bytes.length}\n`);
   await writeSharePages(dist, pages, null);
   expect(read('_headers')).toBe(other);
+});
+
+it('stops when the length in _headers is not the length of the file', async () => {
+  const { name } = (await loadClip(file, undefined, hash))!, rule = (lines: string) => writeFileSync(join(dist, '_headers'), `/previews/${name}\n${lines}/other\n  X-Clip-Bytes: ${bytes.length}\n`);
+  writeFileSync(join(dist, 'previews', name), bytes);
+  rule(`  X-Clip-Bytes: ${bytes.length}\n`);
+  await checkClipLength(dist, name);
+  rule(`  X-Clip-Bytes: ${bytes.length + 1}\n`);
+  await expect(checkClipLength(dist, name)).rejects.toThrow(`but the file has ${bytes.length} bytes`);
+  rule('  Cache-Control: no-store\n');
+  await expect(checkClipLength(dist, name)).rejects.toThrow('a length of nothing');
 });
 
 it('stops on a missing file or one that is not the approved clip', async () => {
