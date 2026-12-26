@@ -1,7 +1,7 @@
 /**
- * How long a group of reads may go without a byte. A connection that loses packets resends after
- * about 1, 2, 4, 8 and 16 s, so 30 s of silence is five lost tries in a row: a dead connection,
- * not a slow one. A slow file never trips it, since every chunk starts the count again.
+ * How long a group of reads may go without a byte. A connection that loses packets resends about
+ * 1, 3, 7 and 15 s in, so 30 s of silence means four resends in a row went unanswered: most likely
+ * a dead connection, not a slow one. A slow file never trips it: every chunk restarts the count.
  */
 export const QUIET_LIMIT_S = 30;
 

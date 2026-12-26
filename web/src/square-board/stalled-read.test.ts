@@ -42,8 +42,9 @@ afterEach(() => {
 
 /** Headers and the first bytes, then silence. */
 const stalled = () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"')); } }));
-/** Let real work (digests, streams, the build) finish without moving the clock. */
-async function real(done: () => boolean) { for (let i = 0; i < 400 && !done(); i++) await new Promise(r => setImmediate(r)); }
+/** Let real work (digests, streams, the build) finish without moving the clock. It gives up, so a
+ * section that never settles fails its assertion instead of hanging the test. */
+async function real(done: () => boolean) { for (let i = 0; i < 5000 && !done(); i++) await new Promise(r => setImmediate(r)); }
 
 function ask() {
   const manifest = JSON.parse(new TextDecoder().decode(file('downtown-ground/ground.json')));
@@ -80,7 +81,7 @@ it.each(['context.json', 'ground.i16', 'ground.json'])('fails a section whose %s
   expect(vi.getTimerCount()).toBe(0); // the watch stopped itself
   serve = () => null;
   m.retryFailed();
-  await real(settled);
+  await m.idle();
   expect([m.building, failed, m.areas.has('north-band')]).toEqual([false, ['north'], true]);
   expect(requested.filter(n => n === 'north-band/' + name)).toHaveLength(2);
 });
@@ -120,6 +121,6 @@ it('waits for a slow file that keeps coming', async () => {
   await vi.advanceTimersByTimeAsync(150_000);
   expect([m.building, failed, sent]).toEqual([true, [], 7]);
   await vi.advanceTimersByTimeAsync(11_000);
-  await real(settled);
+  await m.idle();
   expect([m.building, failed, m.areas.has('north-band')]).toEqual([false, [], true]);
 });
