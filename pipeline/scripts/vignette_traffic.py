@@ -16,7 +16,8 @@ import math
 import os
 import sys
 import urllib.parse
-import urllib.request
+
+import fetch_retry
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCENES = os.path.join(ROOT, "web", "public", "data", "scene")
@@ -37,9 +38,7 @@ def unproject(x, z):
 
 
 def get(url, params):
-    req = urllib.request.Request(url + "?" + urllib.parse.urlencode(params), headers={"User-Agent": "sim-atlanta-pipeline"})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        return json.load(r)
+    return json.loads(fetch_retry.read(url + "?" + urllib.parse.urlencode(params), timeout=120))
 
 
 def hpms_segments(b, pad=60):
