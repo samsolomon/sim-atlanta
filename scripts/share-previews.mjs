@@ -3,6 +3,7 @@
 import { launchChrome } from './chrome-cdp.mjs';
 import { feedClock } from './feed-clock.mjs';
 import { loadClip, writeSharePages } from './share-clip.mjs';
+import { offsetMin, viewPages } from './share-views.mjs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -22,7 +23,7 @@ for (const { properties: { name } } of places.features) {
   if (pages.has(id) && pages.get(id).name !== name) throw Error('Duplicate share slug ' + id);
   pages.set(id, { name, cam: cameras.neighborhoods[name] });
 }
-for (const v of cameras.views) pages.set('view-' + v.id, v);
+for (const [id, view] of viewPages(cameras)) pages.set(id, view);
 // First, so a wrong or missing file stops the build before the pictures.
 const clip = await loadClip(process.env.SHARE_CLIP, folder =>
   execFileSync(process.execPath, [fileURLToPath(new URL('share-video.mjs', import.meta.url)), '--out', folder, '--angle', 'curve'], { stdio: 'inherit' }));
@@ -30,8 +31,6 @@ const clip = await loadClip(process.env.SHARE_CLIP, folder =>
 // season, so their date is one without Christmas decor.
 const feed = await feedClock(async f => JSON.parse(await readFile(join(web, 'public/data/ga', f), 'utf8')));
 const clock = feed.at('14:00', 'Share previews', { plain: true });
-/** Minutes from the pictures' clock to a view's own `at` time that day, when it has one. */
-const offsetMin = page => page.at ? (Date.parse(feed.at(page.at, page.name, { plain: true })) - Date.parse(clock)) / 60_000 : 0;
 console.log('Share pictures at ' + clock);
 const output = join(dist, 'previews');
 await mkdir(output, { recursive: true });
@@ -150,7 +149,7 @@ try {
         await wait(400);
       }
       if (page.at) {
-        await evaluate(`__scene({offsetMin:${offsetMin(page)}})`);
+        await evaluate(`__scene({offsetMin:${offsetMin(page, feed, clock)}})`);
         await wait(400);
         // A picture that promises a train must have one: count MARTA cars in front of the camera.
         const cars = await evaluate(`(() => {
