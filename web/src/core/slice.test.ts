@@ -149,3 +149,15 @@ it('finishes a budgeted build and a paint yield when frames and messages never a
     expect(vi.getTimerCount()).toBe(0);
   } finally { vi.unstubAllGlobals(); vi.useRealTimers(); }
 });
+
+it('honours a required frame between tracks even with spare budget', async () => {
+  const clock = { t: 0 };
+  const frames: number[] = [];
+  expect(await runBudgeted(work(3, 1, clock), {
+    budgetMs: () => 20,
+    now: () => clock.t,
+    breakFrame: label => label !== 'unit 2',
+    nextFrame: async () => { frames.push(clock.t); },
+  })).toBe(3);
+  expect(frames).toEqual([1, 2]);
+});

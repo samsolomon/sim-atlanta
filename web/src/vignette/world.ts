@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import type { Tier } from '../model/types';
 import { runSync, type Build } from '../core/slice';
 import { appendWoodruffWall, woodruffLot } from './woodruff-shopfronts';
-import { appendParkingDeck } from './parking-deck';
+import { parkingDeckSteps } from './parking-deck';
 import { Builder, cellRandom, compactAttributes, hashStr, Line, pointInRing, rng, segDist, type P2 } from './geom';
 import { groundLiftedParts } from './parts';
 import { leafState } from './time';
@@ -987,7 +987,7 @@ export class World {
       if (!foundationY) for (const p of outer) foot = Math.min(foot, this.ground(p[0], p[1]));
       const y0 = foot - 0.5;
       const before = b.pos.length / 3;
-      if (!bd.parts?.length && appendParkingDeck(b, bd, y0, originY, originY + h, shelteredQuad)) {
+      if (!bd.parts?.length && (yield* parkingDeckSteps(b, bd, y0, originY, originY + h, shelteredQuad))) {
         const end = b.pos.length / 3;
         for (let i = before; i < end; i++) style.push(-1);
         while (base.length < end) base.push(0);

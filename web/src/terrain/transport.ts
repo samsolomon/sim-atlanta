@@ -11,7 +11,8 @@ import { cutOut, drapeTriangle, type DrapeGround, type TriangleSource } from './
 import type { GroundYield } from './surface';
 import { drawJunctionDecks } from './junction-decks';
 import { keepColumns } from './bridge-approaches';
-import { colourDrop, orderForFar, registerFar } from './far-form';
+import { isR16Ground } from '../../../pipeline/prototypes/highway-four-ground/grade';
+import { colourDrop, orderForFarSteps, registerFar } from './far-form';
 import * as THREE from 'three';
 import { breathe, deferIdle, runSync, type Build } from '../core/slice';
 import { Builder, Line, compactAttributes, segDist, setByteFaceNormals, type P2 } from '../vignette/geom';
@@ -2380,8 +2381,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       freightTreads.push(tread);
     }
   }
-  // Mesh assembly (far ordering, registerFar) runs as one step from here: a build closed between
-  // assemblies would otherwise leave a registered far form and this texture behind.
+  // Only the first builder may yield during ordering. No far form is registered yet.
   yield 'transport meshes';
   const map = freightTexture();
   const meshes: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[] = [];
@@ -2398,7 +2398,14 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     if (baked?.farKeep !== undefined) farKeep = baked.farKeep;
     if (builder === structures && !baked) {
       const marking = colourDrop(geometry, [PAL.lineWhite, PAL.lineYellow]);
-      const { keep, newOfOld } = orderForFar(geometry, t => farDrop.has(t) || marking(t));
+      let ordered;
+      try {
+        const order = orderForFarSteps(geometry, t => farDrop.has(t) || marking(t));
+        ordered = isR16Ground(grid.manifest.bounds) ? yield* order : runSync(order);
+      } finally {
+        if (!ordered) { geometry.dispose(); map.dispose(); }
+      }
+      const { keep, newOfOld } = ordered;
       farKeep = keep;
       if (underSlab) for (let t = 0; t < roadTriangles; t++) {
         if (!garageFaces.has(t)) covered.push(newOfOld[t]);

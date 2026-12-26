@@ -1,12 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { BoxGeometry, BufferAttribute, Group, type Material, type Mesh, Mesh as MeshClass, MeshBasicMaterial, Vector3 } from 'three';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { sceneToLonLat } from '../core/places';
 import type { RoutesFile, TrainState } from '../model/types';
 import type { TransportRun } from '../terrain/transport-data';
 import rows from './fixtures/midtown-rail.json';
 import {
   createNorthLine,
+  northExtensionRequests,
   NORTH_LINE_VANISH_DEPTH,
   northCar,
   northLinePaths,
@@ -250,4 +251,86 @@ it('retracts to the station-only line when R16 unmounts (streaming)', () => {
   // Extending again after a retract works as the first time did (R16 visited twice).
   north.extend(new MeshClass(rails, new MeshBasicMaterial()));
   expect(north.bounds!.minZ).toBeLessThan(bounds.minZ);
+});
+
+it('can discard a staged extension at every yield without moving the visible Station', () => {
+  const line = tracks[1];
+  const coords = line.pts.flatMap(p => sceneToLonLat(origin, ...p));
+  const rf = { paths: [{ id: 'test', coords, cum: [...line.cum], routeId: 'marta:route:RED' }],
+    routes: [{ id: 'marta:route:RED', color: '#d1282f' }] } as unknown as RoutesFile;
+  const cars = new Group();
+  const north = createNorthLine({ group: new Group(), groundAt: () => -8.13 }, rf, origin, cars)!;
+  const train = { id: 'scheduled', pathId: 'test', routeId: 'marta:route:RED',
+    s: { value: 150, tier: 'scheduled' }, lengthM: { value: 90 } } as TrainState;
+  // A usable path draws cars. Only extended cars have running gear fitted to rail tops.
+  function visibleCar() {
+    expect(north([train], 1)).toBe(4);
+    const car = cars.children.find(o => o.visible) as Mesh<BoxGeometry, Material>;
+    return [car.material.clippingPlanes![1].constant, car.children.length > 0];
+  }
+  expect(visibleCar()).toEqual([5700, false]);
+  const before = { ...north.bounds! };
+  const rails = new BoxGeometry();
+  rails.setAttribute('color', new BufferAttribute(new Float32Array(rails.getAttribute('position').count * 3), 3));
+  const mesh = new MeshClass(rails, new MeshBasicMaterial());
+  let current: typeof north | undefined = north;
+  const begin = northExtensionRequests(() => current);
+  const stage = () => begin().prepare(mesh);
+  const request = begin();
+  current = undefined;
+  expect(() => request.validate()).toThrow('R16 lost the North Line');
+  const absent = begin();
+  current = north;
+  expect(() => absent.validate()).toThrow('R16 lost the North Line');
+  current = Object.assign(() => 0, north);
+  expect(() => request.validate()).toThrow('R16 lost the North Line');
+  current = north;
+  const steps = stage();
+  const labels: unknown[] = [];
+  let next = steps.next();
+  while (!next.done) {
+    labels.push(next.value);
+    expect(north.bounds).toEqual(before);
+    next = steps.next();
+  }
+  expect(labels.filter(label => label === 'north extension track')).toHaveLength(2);
+  expect(labels).toContain('north extension tops');
+  for (let i = 0; i < labels.length; i++) {
+    const cancel = stage();
+    for (let j = 0; j <= i; j++) cancel.next();
+    cancel.return(undefined as never);
+    expect(visibleCar()).toEqual([5700, false]);
+    expect(north.bounds).toEqual(before);
+  }
+  expect(north.bounds).toEqual(before);
+  current = undefined;
+  next.value();
+  expect(north.bounds).toEqual(before);
+  expect(visibleCar()).toEqual([5700, false]);
+  current = north;
+  const publish = stage();
+  let result = publish.next();
+  while (!result.done) result = publish.next();
+  result.value();
+  expect(visibleCar()).toEqual([6500, true]);
+  expect(north.bounds!.minZ).toBeLessThan(before.minZ);
+  north.retract();
+  expect(visibleCar()).toEqual([5700, false]);
+  expect(north.bounds).toEqual(before);
+});
+
+it('warns only once across R16 requests with no Station line', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const begin = northExtensionRequests(() => undefined);
+    for (let i = 0; i < 2; ++i) {
+      const request = begin();
+      const finished = request.prepare(new MeshClass()).next();
+      expect(finished.done).toBe(true);
+      request.validate();
+      if (finished.done) finished.value();
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('without the North Line'));
+  } finally { warn.mockRestore(); }
 });

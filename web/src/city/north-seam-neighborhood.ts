@@ -1,4 +1,5 @@
-import { residential } from './residential';
+import { runSync } from '../core/slice';
+import { buildResidential } from './residential';
 import { joinedPlacementGround } from './north-seam-ground';
 import paint from './fixtures/north-seam-paint.json';
 import inventory from './fixtures/north-seam-buildings.json';
@@ -19,18 +20,21 @@ export function joinedPaint(row: keyof typeof paint.rows, city: TerrainCity) {
   return roads;
 }
 
-function buildingLayer(area: TrafficArea, city: TerrainCity, sample: (x:number,z:number) => number | null,
+function buildingLayer(...args: Parameters<typeof buildingLayerSteps>) {
+  return runSync(buildingLayerSteps(...args));
+}
+function* buildingLayerSteps(area: TrafficArea, city: TerrainCity, sample: (x:number,z:number) => number | null,
   footprints: VBuilding[], quality: TerrainQuality, name: string, clip?: (group: Object3D) => void) {
   const footing = (b: VBuilding) => foundation(b.rings, sample, area.grid.manifest.stepM / 2);
   class Buildings extends World {
     override ground(x: number, z: number) { return sample(x,z)!; }
   }
-  const homes = residential(city, undefined, sample, footing, quality, undefined, footprints);
+  const homes = yield* buildResidential(city, undefined, sample, footing, quality, undefined, footprints);
   const world = new Buildings(homes.city, null, { terrain: 'flat', cityFacades:true, clumps:3, lightMapMax:1024 });
-  world.buildBuildings(footing, quality === 'low' ? 3 : 8, homes.finishFor, quality);
+  yield* world.buildingSteps(footing, quality === 'low' ? 3 : 8, homes.finishFor, quality);
   world.group.name = name;
   world.group.userData.sourceIds = city.buildings.map(b => b.id);
-  const yards = homes.yards();
+  const yards = yield* homes.buildYards();
   if (yards) yards.group.name = name + ' yards';
   area.group.add(world.group);
   if (yards) area.group.add(yards.group);
@@ -74,7 +78,7 @@ export function* mountSeamBuildingsSteps(north: TrafficArea, south: TrafficArea,
   const owners = [['r16',north],['brookwood-station',south]] as const;
   const layers: ReturnType<typeof buildingLayer>[] = [];
   let ground: ReturnType<TrafficArea['holdGround']> | undefined;
-  let committed = false;
+  let committed = false, complete = false;
   const dispose = () => {
     // After commit the snapshot was kept (keep), so an unmount restores the Station's ground. If
     // another area carved the Station since, the snapshot is stale and the cut stays (logged);
@@ -88,7 +92,7 @@ export function* mountSeamBuildingsSteps(north: TrafficArea, south: TrafficArea,
     const buildings = inventory.filter(entry => entry.owner === id).map(entry => entry.building as VBuilding);
     const city = {...area.connectorBoard.city, roads, bounds, buildings};
     // Clipped as the Station's fragments are (City's live perimeter), so they share its programs.
-    const layer = buildingLayer(area, city, sample, footprints, quality, 'Shared seam buildings ' + id, stationClips.get(south));
+    const layer = yield* buildingLayerSteps(area, city, sample, footprints, quality, 'Shared seam buildings ' + id, stationClips.get(south));
     layer.show(false);
     layers.push(layer);
     yield 'seam buildings';
@@ -100,7 +104,8 @@ export function* mountSeamBuildingsSteps(north: TrafficArea, south: TrafficArea,
       yield 'seam cut';
     }
   }
-  } catch (error) { dispose(); throw error; }
+  complete = true;
+  } finally { if (!complete) dispose(); }
   return {
     commit() { ground?.keep(); committed = true; for (const layer of layers) layer.show(true); stationLayers.get(south)?.show(false); },
     dispose,

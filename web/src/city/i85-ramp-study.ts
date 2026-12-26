@@ -1,7 +1,7 @@
 import { retainedOuterEdge, rampSpanSides } from '../../../pipeline/prototypes/i85-cohesion/structure';
 import type { Build } from '../core/slice';
 import * as THREE from 'three';
-import { lowerAxis, lowerPoint, lowerStrips } from '../../../pipeline/prototypes/i85-cohesion/lower';
+import { lowerAxis, lowerPoint, lowerStripSteps } from '../../../pipeline/prototypes/i85-cohesion/lower';
 import { rampLining } from '../../../pipeline/prototypes/i85-openings/lining';
 import { rampMouthSlots } from '../../../pipeline/prototypes/i85-openings/mouths';
 import { GroundSurface, type TerrainQuality, type TerrainJoins } from '../terrain/surface';
@@ -18,7 +18,7 @@ export function* rampStudySteps(grid: GroundGrid, quality: TerrainQuality, joins
   const slots = rampMouthSlots(exposed);
   yield 'ramp mouths';
   const builder = new Builder();
-  lowerStrips(exposed, (vertices, color) => {
+  yield* lowerStripSteps(exposed, (vertices, color) => {
     for (let i = 0; i < vertices.length; i += 3) builder.tri(vertices[i], vertices[i+1], vertices[i+2], color);
   });
   const surface = new THREE.Mesh(builder.geometry(), new THREE.MeshLambertMaterial({vertexColors:true, side:THREE.DoubleSide}));

@@ -1,5 +1,5 @@
 import { drapeTriangle, type DrapeGround } from '../terrain/drape';
-import { clump, drapeRing, landscapeMesh, retainingEdge, stairRun, tuft } from '../landscape/primitives';
+import { clump, drapeRingSteps, landscapeMesh, retainingEdge, stairRun, tuft } from '../landscape/primitives';
 import { lacebarkElm } from '../trees/lacebark-elm';
 import type { TreePlacement } from '../trees/render';
 import { Builder, pointInRing, rng, type P2 } from '../vignette/geom';
@@ -63,12 +63,12 @@ export function piedmontGarden(ground: DrapeGround, quality: 'high' | 'low') {
 
   return {
     yields: stairs ? [stairs] : [],
-    finish() {
-      const surface = (ring: P2[], colour: string, holes: P2[][] = []) => drapeRing(ring, 4, (x, z) => (ground(x, z) ?? fromY) + 0.07,
+    *finish() {
+      const surface = (ring: P2[], colour: string, holes: P2[][] = []) => drapeRingSteps(ring, 4, (x, z) => (ground(x, z) ?? fromY) + 0.07,
         (a, b, c) => drapeTriangle(drawn, a, b, c, 0.07,
           (p, q, r) => body.tri(p.slice(0, 3), q.slice(0, 3), r.slice(0, 3), colour)), holes);
-      surface(cornerApron, '#c6bcaa', [cornerBed]);
-      surface(cornerBed, '#8c7460');
+      yield* surface(cornerApron, '#c6bcaa', [cornerBed]);
+      yield* surface(cornerBed, '#8c7460');
       retainingEdge(body, [...cornerBed, cornerBed[0]], ground, {
         width: 0.30, reveal: 0.16, stone: '#a49a8a', cap: '#bfb5a2', quality,
       });
@@ -88,12 +88,13 @@ export function piedmontGarden(ground: DrapeGround, quality: 'high' | 'low') {
       }
       const random = rng(1893);
       for (let i = 1; i < stations.length; i++) {
+        yield 'garden strip';
         const a = stations[i - 1], b = stations[i];
-        surface(sectionRing(a, b, west, court), i <= 3 ? '#bdb09c' : '#c6bcaa');
-        surface(sectionRing(a, b, upperWalk, street), '#c9c5b8');
+        yield* surface(sectionRing(a, b, west, court), i <= 3 ? '#bdb09c' : '#c6bcaa');
+        yield* surface(sectionRing(a, b, upperWalk, street), '#c9c5b8');
         if (a === south) continue;
         const isLink = i === 1 || i === stations.length - 1;
-        surface(sectionRing(a, b, court, upperWalk), isLink ? '#c9c5b8' : '#8c7460');
+        yield* surface(sectionRing(a, b, court, upperWalk), isLink ? '#c9c5b8' : '#8c7460');
         if (!isLink) {
           const rows = quality === 'high' ? 3 : 2;
           for (let v = 0.9; v < a[0] - b[0] - 0.8; v += 1.5) {

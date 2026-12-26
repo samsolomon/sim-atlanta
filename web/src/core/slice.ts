@@ -5,7 +5,7 @@
  * whole build. The result is the same either way: a yield only hands control back, it never
  * reorders work.
  */
-/** A build yields a stage label (or nothing) between units; drivers ignore it, profiles read it. */
+/** A build yields a stage label (or nothing) between units. Budgeted drivers can end the frame on a label. */
 export type Build<T> = Generator<string | void, T, void>;
 
 export function runSync<T>(build: Build<T>): T {
@@ -21,6 +21,8 @@ export interface BudgetOptions {
   budgetMs: (restMs: number) => number;
   /** Resolves on the next frame (requestAnimationFrame by default). */
   nextFrame?: () => Promise<unknown>;
+  /** A stage that must end its frame even if it finished within budget. */
+  breakFrame?: (label: string | void) => boolean;
   now?: () => number;
   /** Filled in as the build runs: the gate metric is the longest slice of build work in one frame. */
   stats?: SliceStats;
@@ -112,7 +114,7 @@ export async function runBudgeted<T>(build: Build<T>, o: BudgetOptions): Promise
       st.totalMs += after - t;
     }
     if (r.done) { if (st) st.frames++; sliceInput.workedMs += after - start; return r.value; }
-    if (after >= deadline) {
+    if (after >= deadline || o.breakFrame?.(r.value)) {
       if (st) st.frames++;
       sliceInput.workedMs += after - start;
       const worked = sliceInput.workedMs;

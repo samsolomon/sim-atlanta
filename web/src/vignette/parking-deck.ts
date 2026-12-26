@@ -1,3 +1,4 @@
+import { runSync } from '../core/slice';
 import * as THREE from 'three';
 import { Builder, pointInRing, rng, segDist, type P2 } from './geom';
 import { appendParkedSedan } from './parked-sedan';
@@ -142,7 +143,11 @@ function piedmontWall(
 }
 
 /** Append to the ordinary building batch, using the caller's foundation. Height corrections are documented in docs/campus-decks.md. */
-export function appendParkingDeck(b: Builder, building: VBuilding, foot: number, base: number, bakedRoof: number,
+export function appendParkingDeck(...args: Parameters<typeof parkingDeckSteps>) {
+  return runSync(parkingDeckSteps(...args));
+}
+
+export function* parkingDeckSteps(b: Builder, building: VBuilding, foot: number, base: number, bakedRoof: number,
   shelteredQuad: (firstVertex: number) => void) {
   const deck = decks.get(building.id);
   const steel = campusSteelDecks.get(building.id);
@@ -166,7 +171,7 @@ export function appendParkingDeck(b: Builder, building: VBuilding, foot: number,
   if (steel) {
     const exclusions = appendSteelDeck(b, steel, local, world, foot, base, bakedRoof, shelteredQuad);
     const start = b.pos.length;
-    appendStalls(b, steel.occupancy, false, local, exclusions, world, bakedRoof, c, s);
+    yield* appendStalls(b, steel.occupancy, false, local, exclusions, world, bakedRoof, c, s);
     // Apply the same grade to stripes, tire contacts and sedan bodywork.
     for (let i = start; i < b.pos.length; i += 3) {
       const [u, v] = uv(b.pos[i], b.pos[i + 2]);
@@ -295,11 +300,11 @@ export function appendParkingDeck(b: Builder, building: VBuilding, foot: number,
     b.quad(top[0], top[1], top[2], top[3], '#ccc8b8');
   }
 
-  appendStalls(b, deck.occupancy, deck.acrossRows ?? false, local, exclusions, world, roof, c, s);
+  yield* appendStalls(b, deck.occupancy, deck.acrossRows ?? false, local, exclusions, world, roof, c, s);
   return true;
 }
 
-function appendStalls(
+function* appendStalls(
   b: Builder,
   occupancy: number,
   acrossRows: boolean,
@@ -329,6 +334,7 @@ function appendStalls(
     vs = perimeter.map((p) => p[1]);
   const random = rng(41);
   for (let u = Math.ceil(Math.min(...us) / 16) * 16; u < Math.max(...us); u += 16) {
+    yield 'parking stalls';
     for (let v = Math.min(...vs) + 4; v < Math.max(...vs); v += 2.7) {
       for (const side of [-1, 1]) {
         const center = u + side * 2.6;

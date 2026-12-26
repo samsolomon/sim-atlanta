@@ -1,3 +1,4 @@
+import { runSync } from '../core/slice';
 import * as THREE from 'three';
 import { Builder, Line, type P2 } from '../vignette/geom';
 import { brookwoodBedNavd88M } from './brookwood';
@@ -12,7 +13,10 @@ const RAIL_STEP = 1.5;
 
 /** The Brookwood mains and siding continue on the same three OSM ways. Vehicle
  * service is separate. Sample the mounted terrain so both tiers carry the bed. */
-export function norcrossNorthRails(groundAt: (x: number, z: number) => number | null, zero: number) {
+export function norcrossNorthRails(...args: Parameters<typeof norcrossNorthRailSteps>) {
+  return runSync(norcrossNorthRailSteps(...args));
+}
+export function* norcrossNorthRailSteps(groundAt: (x: number, z: number) => number | null, zero: number) {
   const geometry = new Builder();
   const profiles = new Map<string, (s: number) => number>();
   for (const run of fixture.rail) {
@@ -31,8 +35,11 @@ export function norcrossNorthRails(groundAt: (x: number, z: number) => number | 
     // Use the same longitudinal stations as the running-rail strip. The truck
     // sampler interpolates the rendered heights between those vertices.
     if (run === main2 || run === main1) {
-      const heights = Array.from({ length: Math.ceil(line.length / RAIL_STEP) + 1 },
-        (_, i) => bed(Math.min(i * RAIL_STEP, line.length)) + 0.32);
+      const heights: number[] = [];
+      for (let i = 0; i <= Math.ceil(line.length / RAIL_STEP); i++) {
+        if (i % 128 === 0) yield 'Norcross profile';
+        heights.push(bed(Math.min(i * RAIL_STEP, line.length)) + 0.32);
+      }
       profiles.set(run.id, distance => {
         const s = THREE.MathUtils.clamp(distance, 0, line.length);
         const i = Math.min(Math.floor(s / RAIL_STEP), heights.length - 2);
@@ -53,19 +60,21 @@ export function norcrossNorthRails(groundAt: (x: number, z: number) => number | 
         return [x,y,z];
       });
     };
-    const strip = (start: number, end: number, width: number, offset: number, lift: number, colour: string) => {
+    let work = 0;
+    function* strip(start: number, end: number, width: number, offset: number, lift: number, colour: string) {
       let prev = station(start,width,offset,lift);
       for (let s = start; s < end;) {
+        if (++work % 64 === 0) yield 'Norcross rails';
         s = Math.min(end, s + RAIL_STEP);
         const next = station(s,width,offset,lift);
         geometry.quad(prev[0],prev[1],next[1],next[0],colour);
         prev = next;
       }
     };
-    strip(0,line.length,3.6,0,.12,'#807a70');
+    yield* strip(0,line.length,3.6,0,.12,'#807a70');
     for (let s = .3; s < line.length; s += .72)
-      strip(s,Math.min(s + .22,line.length),2.5,0,.19,'#665c50');
-    for (const u of [-.7175,.7175]) strip(0,line.length,.085,u,.32,'#b0ae9f');
+      yield* strip(s,Math.min(s + .22,line.length),2.5,0,.19,'#665c50');
+    for (const u of [-.7175,.7175]) yield* strip(0,line.length,.085,u,.32,'#b0ae9f');
   }
   const mesh = new THREE.Mesh(geometry.geometry(),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
   mesh.name = 'NS Norcross mains and siding north of Brookwood';

@@ -62,9 +62,8 @@ export function replacement(id:string,replace:(a:string,b:string)=>void){
           !this.areas.has(id)&&(inside(bounds[id],target.x,target.z,100)||sought(id)))
         ? (['brookwood-station','r16'] as const).find(id=>!this.areas.has(id)&&midtownRows.indexOf(id)<=lastRow)
         : midtownRows.slice(0, lastRow + 1).find`);
-    replace('      const load: Promise<void> = addSection(direction,','      const load: Promise<void> = section(direction,()=>addSection(direction,');
+    replace('const load: Promise<void> = start().then(added => {','const load: Promise<void> = section(direction,start,dropped).then(added => {');
     replace('ready: built => this.beforeMount?.(built),','ready: async built => {validateBuilt(built,dropped);await this.beforeMount?.(built);validateBuilt(built,dropped,true);},');
-    replace('eastRows: this.east, turn }).then(added => {','eastRows: this.east, turn }),dropped).then(added => {');
     replace('this.loading.delete(direction); this.inflight.delete(load);',
       'this.loading.delete(direction); this.inflight.delete(load); if(!signal.aborted&&retryAfterRelease(direction))queueMicrotask(()=>this.latest?.());');
     return "import {independent,section,validateBuilt,retryAfterRelease} from '../../scripts/tiles/selection';";

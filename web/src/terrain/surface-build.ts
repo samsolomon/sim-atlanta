@@ -1,6 +1,6 @@
 import { gradeNorthBanks, springBankCells } from './north-banks';
 import { isLandingFloor, seatLandingEdges } from '../../../pipeline/prototypes/highway-four-ground/landing';
-import { gradeSouthboundSteps } from '../../../pipeline/prototypes/highway-four-ground/grade';
+import { gradeSouthboundSteps, isR16Ground } from '../../../pipeline/prototypes/highway-four-ground/grade';
 import { runSync, type Build } from '../core/slice';
 /**
  * The ground surface's geometry as pure functions over typed arrays: no DOM, no three.js objects,
@@ -133,8 +133,6 @@ export function tessellate(spec: SurfaceSpec, heights: Float32Array, quality: Te
   return runSync(tessellateSteps(spec, heights, quality, openings, join, yieldList));
 }
 
-/** Footprint tests after which a tessellation yields early. */
-const WORK_PER_STEP = 1_500;
 /** Patched blocks taken as built and patched blocks clipped at runtime (perf summary). */
 export const patchStats = { adopted: 0, fallbacks: 0 };
 
@@ -205,6 +203,9 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
   patch?: { take?: GroundPatch; capture?: { blocks: Set<number>; into: PatchCapture } }) {
     const { rows, cols, stepM, bounds } = spec;
     const bankCells = springBankCells(spec);
+    // R16 is repeatedly evicted and rebuilt. Keep the opening rows at their original cadence.
+    const fine = isR16Ground(bounds);
+    const workPerStep = fine ? 512 : 1500;
     const blockCols = Math.ceil((cols - 1) / 2);
     const blockRows = Math.ceil((rows - 1) / 2);
     // A local carve keeps the previous build's block detail (it depends on heights and joins only).
@@ -212,6 +213,7 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     const starts = new Uint32Array(detail.length + 1);
     const joins = joinList(join);
     if (!local) for (let k = 0; k < detail.length; k++) {
+      if (fine && k % 512 === 511) yield 'ground detail';
       const x = 2 * (k % blockCols), z = 2 * Math.floor(k / blockCols);
       const bx = bounds.minX + x * stepM, bz = bounds.minZ + z * stepM, size = 2 * stepM;
       const onJoin = joins.some(edge => 'x' in edge
@@ -260,7 +262,9 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     };
     // Hard-surface yields, indexed by block like the openings.
     const yieldBlocks = new Map<number, ReturnType<typeof yieldPlanes>[]>();
-    for (const y of yieldList.map(yieldPlanes)) {
+    for (let i = 0; i < yieldList.length; i++) {
+      if (fine && i % 128 === 127) yield 'ground footprints';
+      const y = yieldPlanes(yieldList[i]);
       const col = (x: number) => Math.floor((x - bounds.minX) / (2 * stepM));
       const row = (z: number) => Math.floor((z - bounds.minZ) / (2 * stepM));
       for (let r = Math.max(0, row(y.minZ)); r <= Math.min(blockRows - 1, row(y.maxZ)); r++) {
@@ -340,7 +344,7 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     };
     function* clipCrowded(faces: number[][], footprints: ReturnType<typeof yieldPlanes>[], ia: number, ib: number, ic: number): Build<void> {
       for (const y of footprints) {
-        if (work > WORK_PER_STEP) { yield 'ground rows'; work = 0; }
+        if (work > workPerStep) { yield 'ground rows'; work = 0; }
         faces = clipBy(faces, y, ia, ib, ic);
       }
       for (const f of faces) emit(f);
@@ -384,8 +388,9 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
         return outside;
       });
     }
+    const batch = fine ? 128 : 2 * blockCols;
     for (let k = 0; k < detail.length; k++) {
-      if (k % (2 * blockCols) === 2 * blockCols - 1 || work > WORK_PER_STEP) { yield 'ground rows'; work = 0; }
+      if (k % batch === batch - 1 || work > workPerStep) { yield 'ground rows'; work = 0; }
       starts[k] = indices.length;
       if (local && !local.blocks.has(k)) {
         for (let t = local.prev.starts[k]; t < local.prev.starts[k + 1]; t++) indices.push(local.prev.indices[t]);
@@ -728,11 +733,11 @@ export function vertexNormals(pos: ArrayLike<number>, indices: ArrayLike<number>
 }
 
 /** A typed copy of a large number[] in chunks, yielding between them. */
-export function* typedSteps<T extends Float32Array | Uint16Array | Uint32Array>(out: T, from: ArrayLike<number>): Build<T> {
+export function* typedSteps<T extends Float32Array | Uint16Array | Uint32Array>(out: T, from: ArrayLike<number>, label = 'far arrays'): Build<T> {
   for (let i = 0; i < from.length; i += 8192) {
     const end = Math.min(from.length, i + 8192);
     for (let k = i; k < end; k++) out[k] = from[k];
-    yield 'far arrays';
+    yield label;
   }
   return out;
 }
@@ -753,6 +758,7 @@ export function* vertexNormalsSteps(pos: ArrayLike<number>, indices: ArrayLike<n
   }
   yield label;
   for (let k = 0; k < n.length; k += 3) {
+    if (k % 12288 === 12285) yield label;
     unitNormal(n, k);
   }
   return n;

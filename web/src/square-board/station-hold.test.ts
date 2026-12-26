@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { Mesh, type Object3D, Plane, Vector3 } from 'three';
 import { brookwoodGrid } from '../city/brookwood';
+import * as seam from '../city/north-seam-neighborhood';
 import { mountStationFragments } from '../city/north-seam-neighborhood';
 import { GroundGrid } from '../terrain/grid';
 import { createDowntownTerrain } from '../terrain/model';
@@ -18,12 +19,12 @@ const CENTRE = [406, -5297] as const;
 vi.mock('../city/residential', async importOriginal => {
   const actual = await importOriginal<typeof import('../city/residential')>();
   const { Group } = await import('three');
-  return { ...actual, residential: (...args: Parameters<typeof actual.residential>) => {
-    const homes = actual.residential(...args);
-    // Only the seam layers ask for yards in one pass; area builds step through buildYards.
-    if (yard.on) homes.yards = () => ({ group: new Group(), dispose() { },
+  return { ...actual, *buildResidential(...args: Parameters<typeof actual.buildResidential>) {
+    const homes = yield* actual.buildResidential(...args);
+    // The seam uses the combined footprints without a per-site finish callback.
+    if (yard.on && !args[1] && args[6]) homes.buildYards = function* () { return ({ group: new Group(), dispose() { },
       yields: [{ ring: [[400, -5300], [412, -5300], [406, -5290]], floor: () => -200 },
-        ...(yard.extra ? [{ ring: yard.extra, floor: () => -200 }] : [])] }) as never;
+        ...(yard.extra ? [{ ring: yard.extra, floor: () => -200 }] : [])] }) as never; };
     return homes;
   } };
 });
@@ -97,6 +98,30 @@ it.skipIf(!ready)('draws the Station uncut until R16 commits, and puts it back w
     expect(station.carved.length).toBe(carves);
     expect(farBefore.length).toBeGreaterThan(0);
     expect(farLowered, 'the seam carve never lowered a far box, so this check proves nothing').toBe(true);
+    expect(farY0()).toEqual(farBefore);
+
+    // Close the generator explicitly at a completed Station cut, without draining it.
+    const originalLayers = station.group.children.slice();
+    const steps = seam.mountSeamBuildingsSteps;
+    const close = vi.spyOn(seam, 'mountSeamBuildingsSteps').mockImplementation(function* (...args) {
+      const work = steps(...args);
+      for (;;) {
+        const part = work.next();
+        if (part.done) throw Error('missing Station cut');
+        if (part.value === 'seam cut' && station.terrainAt(...CENTRE)! < height - 1) {
+          work.return(undefined as never);
+          throw Error('closed after Station cut');
+        }
+        yield part.value;
+      }
+    });
+    frame = () => { };
+    try {
+      await expect(addSection('r16', mounted, 'low', new AbortController().signal, options)).rejects.toThrow('closed after Station cut');
+    } finally { close.mockRestore(); }
+    expect(station.terrainAt(...CENTRE)).toBe(height);
+    expect(station.group.children.map(o => o.uuid)).toEqual(originalLayers.map(o => o.uuid));
+    expect(uncut()).toBe(true);
     expect(farY0()).toEqual(farBefore);
 
     // A step that fails after the cut puts the Station back too.
