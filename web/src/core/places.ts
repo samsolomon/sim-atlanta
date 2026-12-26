@@ -5,6 +5,7 @@
  */
 
 import piedmont from './piedmont-places.json';
+import { ReadWatch } from './read-watch';
 
 type Ring = number[][];
 interface Place {
@@ -16,9 +17,10 @@ interface Place {
 let places: Place[] | null = null;
 let loading: Promise<void> | null = null;
 
+/** One read shared by the card and every City section. If it fails or stalls, the callers waiting on
+ * it go on without outlines, and the next caller reads the file again. */
 export function loadPlaces(url = '/data/ga/neighborhoods.json'): Promise<void> {
-  loading ??= fetch(url)
-    .then((r) => (r.ok ? r.json() : { features: [] }))
+  loading ??= new ReadWatch().read(url, (r) => (r.ok ? r.json() : { features: [] }))
     .then((fc: { features: { properties: { name: string }; geometry: { type: string; coordinates: unknown } }[] }) => {
       places = fc.features.map((f) => {
         const polys = (f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates]) as Ring[][];
@@ -35,6 +37,7 @@ export function loadPlaces(url = '/data/ga/neighborhoods.json'): Promise<void> {
     })
     .catch(() => {
       places = [];
+      loading = null;
     });
   return loading;
 }

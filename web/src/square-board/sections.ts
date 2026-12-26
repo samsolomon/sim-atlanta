@@ -70,6 +70,7 @@ import { GroundGrid, type GroundManifest } from '../terrain/grid';
 import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { addSkirtDetails, buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, FAR_GROUND_SETTLED, foundation, terrainOpenings } from '../terrain/model';
+import { ReadWatch } from '../core/read-watch';
 import { nextFrame, runBudgeted, runSync, sliceBudget, sliceInput, sectionWorkMs, sectionOwnWorkMs, sliceStats, type Build } from '../core/slice';
 import { GroundSurface } from '../terrain/surface';
 import groundBakeCode from '../terrain/bake-code';
@@ -241,22 +242,24 @@ export function disconnect(mounted: Map<Board, Area>, id: Board) {
   });
 }
 
-export async function response(url: string, signal: AbortSignal) {
-  const r = await fetch(url, { signal });
-  if (!r.ok) throw Error(`${url} (${r.status})`);
-  return r;
+/** One of a section's required files: a missing one rejects, and so does one that stalls (core/read-watch.ts). */
+export function readFile<T>(watch: ReadWatch, url: string, body: (r: Response) => Promise<T>) {
+  return watch.read(url, r => {
+    if (!r.ok) throw Error(`${url} (${r.status})`);
+    return body(r);
+  });
 }
 
 export type BrookwoodGrid = (manifest: GroundManifest, bytes: ArrayBuffer) => Promise<GroundGrid>;
 
-export async function gridAt(path: string, signal: AbortSignal, northBand = false, brookwood?: BrookwoodGrid) {
+export async function gridAt(path: string, watch: ReadWatch, northBand = false, brookwood?: BrookwoodGrid) {
   const [manifest, bytes]: [GroundManifest, ArrayBuffer] = await Promise.all([
-    response(path + '/ground.json', signal).then(r => r.json()),
-    response(path + '/ground.i16', signal).then(r => r.arrayBuffer()),
+    readFile(watch, path + '/ground.json', r => r.json()),
+    readFile(watch, path + '/ground.i16', r => r.arrayBuffer()),
   ]);
   if (manifest.scaleM !== 0.1 || manifest.offsetM !== 0 || manifest.noData !== -32768)
     throw Error('Incompatible elevation units or mask at ' + path);
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  const digest = new Uint8Array(await watch.wait(() => crypto.subtle.digest('SHA-256', bytes)));
   if (Array.from(digest, b => b.toString(16).padStart(2, '0')).join('') !== manifest.sha256)
     throw Error('Ground checksum mismatch at ' + path);
   let terrain = midtownConnectorGround(manifest, bytes);
@@ -272,13 +275,13 @@ export async function gridAt(path: string, signal: AbortSignal, northBand = fals
   return new GroundGrid(manifest, terrain);
 }
 
-async function readPatch(id: Patch | MidtownRow | SouthRow | EastRow, quality: TerrainQuality, signal: AbortSignal, budget: ((restMs: number) => number) | null, dataRoot = '/data', brookwood?: BrookwoodGrid,
+async function readPatch(id: Patch | MidtownRow | SouthRow | EastRow, quality: TerrainQuality, signal: AbortSignal, watch: ReadWatch, budget: ((restMs: number) => number) | null, dataRoot = '/data', brookwood?: BrookwoodGrid,
   turn?: () => Promise<unknown>, work?: { ms: number }) {
   const path = dataRoot + '/scene/square-board/' + id;
   type Context = Omit<TerrainCity, 'terrainTransport'> & NeighborhoodCanopy & { name: string };
   type Packed = Context & { terrainTransport?: { version: 1; roads: TransportRun[]; rail: (TransportRun | RowRailRun)[]; railFallback?: TransportRun[] } };
   const [grid, packet]: [GroundGrid, Packed] = await Promise.all([
-    gridAt(path, signal, id === 'north-band', id === 'r16' || id === 'brookwood-station' || id === 'brookwood-south' ? brookwood : undefined), response(path + '/context.json', signal).then(r => r.json()),
+    gridAt(path, watch, id === 'north-band', id === 'r16' || id === 'brookwood-station' || id === 'brookwood-south' ? brookwood : undefined), readFile(watch, path + '/context.json', r => r.json()),
   ]);
   const { terrainTransport, ...rest } = packet;
   const rail = terrainTransport && splitRowRail(id, terrainTransport.rail);
@@ -290,6 +293,7 @@ async function readPatch(id: Patch | MidtownRow | SouthRow | EastRow, quality: T
   if (context.name !== id || !Array.isArray(context.trees) || Object.entries(bounds[id]).some(([k, v]) =>
     grid.manifest.bounds[k as keyof typeof context.bounds] !== v || context.bounds?.[k as keyof typeof context.bounds] !== v) || !context.roads.length || !context.buildings.length)
     throw Error('Wrong or incomplete square-board patch ' + id);
+  // Not watched: no visitor reads these two today (bakes need ?bake=1, and CUT_SITES is empty).
   const baked = await readBake(path, id, quality, grid, signal);
   const patchBytes = CUT_SITES[id] ? await readGroundPatch(path, quality, signal) : null;
   // R16's ramp study builds geometry, so it waits for the section's turn like the rest of its build.
@@ -384,9 +388,11 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   const buildJoins = (id: Board) => joins(id).filter((_, i) => joinsTo(id, neighbors[id][i]));
   // This section's own sliced steps: its study, its area build and its mount (core/slice.ts).
   const own = { ms: 0 };
+  // One watch for the section's files: a byte of any of them counts as progress for all.
+  const watch = new ReadWatch(signal);
   const [patches] = await Promise.all([
-    Promise.all(ids.map(id => readPatch(id, quality, signal, budget, options?.dataRoot, options?.brookwood, options?.turn, own))),
-    // Neighbourhood outlines, for the rollout's Ansley Park rules (failures leave them off).
+    Promise.all(ids.map(id => readPatch(id, quality, signal, watch, budget, options?.dataRoot, options?.brookwood, options?.turn, own))),
+    // Neighbourhood outlines, for the rollout's Ansley Park rules (failures leave them off, a stalled read included).
     Promise.resolve().then(() => loadPlaces((options?.dataRoot ?? '/data') + '/ga/neighborhoods.json')).catch(() => undefined),
   ]);
   let surfaces;
