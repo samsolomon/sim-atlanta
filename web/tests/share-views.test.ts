@@ -14,8 +14,11 @@ it('takes the Five Points picture from the camera and at the second that show a 
   expect(offsetMin({ ...fivePoints, at: undefined }, feed, feed.at('14:00'))).toBe(0);
 });
 
-it('opens the same camera from search', () => {
-  expect(VIEWS.find(v => v.id === 'five-points')!.cam).toBe(fivePoints.cam);
+it('opens the same camera from search, under a name that promises no train', () => {
+  const view = VIEWS.find(v => v.id === 'five-points')!;
+  expect(view.cam).toBe(fivePoints.cam);
+  // The picture is checked to show a train; the app opens at the visitor's clock, which may not.
+  expect([fivePoints.name, view.name]).toEqual(['A train near Five Points', 'The tracks near Five Points']);
 });
 
 it('accepts a view time with or without seconds, and nothing else', () => {

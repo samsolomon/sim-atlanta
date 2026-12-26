@@ -16,13 +16,10 @@ The main link can carry an 8 s clip; see [share-video.md](../share-video.md) for
   table are in [share-video.md](../share-video.md).
 - Playback in Messages and Discord can only be tested at a public address.
 
-## Open question: the Five Points name in search
+## The Five Points name
 
-The new Five Points picture is titled "A train near Five Points" and is taken at 14:05:20. The same
-name now appears in the app's search, but the app opens at the visitor's own time, so the entry
-promises a train that need not be there. Two ways to settle it:
-
-- keep the old name in search, and title only the share picture this way; or
-- accept it.
-
-Nothing has been changed for this yet.
+The share picture and its page are titled "A train near Five Points" and taken at 14:05:20, which is
+checked to show a train. The app opens at the visitor's own time, so its search entry is "The tracks near
+Five Points" (same camera), with "train" kept findable. `web/tests/share-views.test.ts` holds the two names
+apart on purpose. Sam has not confirmed the picture yet. Both changes sit in the droppable Five Points
+commits.
