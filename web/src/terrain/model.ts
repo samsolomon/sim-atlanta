@@ -137,7 +137,7 @@ import type { DrapeGround } from './drape';
 import { createTrees } from '../trees/render';
 import { replacedBy, treeSitesIn } from '../trees/sites';
 import { gardenLights } from '../city/garden-lights';
-import { hasKendedaWalk, kendedaLampBlocked, kendedaTreeSize } from '../city/kendeda-walk';
+import { hasKendedaWalk, isKendedaTree, kendedaLampBlocked, kendedaTreeSize } from '../city/kendeda-walk';
 import { buildRolloutRow, rolloutPlantings, rolloutSpecies, treeMode } from '../trees/rollout-city';
 
 type Tree = [number, number, number, number];
@@ -363,7 +363,7 @@ function makeScenery(...args: Parameters<typeof buildScenery>) {
 /** makeScenery as a build: buildings yield every few, then trees (core/slice.ts). */
 function* buildScenery(city: VData, trees: Tree[], quality: TerrainQuality, step: number,
   sceneY: (x: number, z: number) => number | null, { finishFor, separateBuilding, simpleLeafClumps, dayOfYear, deferFarBoxes, fitFarBoxes }: Partial<DowntownTerrainOptions> & { fitFarBoxes?: boolean } = {},
-  replacedTree: World['replacedTree'] = null, drawnElsewhere?: (bd: VBuilding) => boolean, crownSize: World['crownSize'] = null) {
+  replacedTree: World['replacedTree'] = null, drawnElsewhere?: (bd: VBuilding) => boolean, crownSize: World['crownSize'] = null, largeWhenBare: World['largeWhenBare'] = null) {
   const options = { cityFacades: true, terrain: 'flat' as const, clumps: quality === 'low' ? 3 : 8, lightMapMax: quality === 'low' ? 1024 : 2048,
     clumpScale: quality === 'low' ? CITY_LOW_CLUMP_SCALE : 1 };
   class TerrainScenery extends World {
@@ -384,6 +384,8 @@ function* buildScenery(city: VData, trees: Tree[], quality: TerrainQuality, step
   world.realTrees = trees.filter(([x, z]) => sceneY(x, z) !== null);
   world.replacedTree = replacedTree;
   world.crownSize = crownSize;
+  world.largeWhenBare = largeWhenBare;
+  world.walkTree = isKendedaTree;
   before = world.group.children.length;
   yield* world.treeSteps(simpleLeafClumps ? new THREE.OctahedronGeometry(1) : undefined);
   tagNew(before, 'trees');
@@ -772,7 +774,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     }
     : rollout?.crownSize ?? null;
   const scenery = yield* buildScenery(sceneryCity, streetTrees, options.quality, grid.manifest.stepM, sceneryGround, options,
-    replace, bd => homes.isHouse(bd.id), crownSize);
+    replace, bd => homes.isHouse(bd.id), crownSize, rollout?.large);
   yield 'scenery';
   if (fifthPark) {
     const { box, base, raisedBed } = fifthPark.crownLight;

@@ -14,9 +14,9 @@ import { parkingDeckSteps } from './parking-deck';
 import { Builder, cellRandom, compactAttributes, hashStr, Line, pointInRing, rng, segDist, type P2 } from './geom';
 import { groundLiftedParts } from './parts';
 import { leafState } from './time';
-import { inkFoliageMesh } from './ink';
 import { AZALEA_COLOURS, azaleaBloom, BLOOM_COLOURS, BLOOM_SHARE, crownBloom, DEEP_LEAVES, FRESH_LEAF, summerDepth, freshness, MAGNOLIA_TOP, treeKind, winterWood } from '../landscape/season';
 import { PlacementIndex } from './spatial';
+import { BareCrowns, bareness, clumpSize, clumpsShown, leafOffset, leafOpen, leafShare, limbMatrix, stretchLeaf, treeShape, trunkHeight, trunkMatrix, VEIL, WALK_VEIL, winterForm, type WinterTree } from '../trees/winter';
 import { colourDrop, orderForFar, registerFar } from '../terrain/far-form';
 import { patchFacades } from '../materials/facade';
 import { ARCH_NAMES, archetypeFor, flatRoofColour, genericV2, lookFor, offsetRing, v2Samples, type GenericLook } from './generic-v2';
@@ -251,7 +251,7 @@ export class World {
   private cutGrid = new Map<number, P2[]>();
   /** Each cut's two ends with outward unit tangents: the slot stops square at the portal. */
   private cutEnds: [number, number, number, number][] = [];
-  readonly trees: { x: number; y: number; z: number; s: number; c: number; th?: number }[] = [];
+  readonly trees: WinterTree[] = [];
   /** Real trees from a canopy height map: [x, z, height m, crown radius m]. */
   realTrees: [number, number, number, number][] | null = null;
   /**
@@ -264,6 +264,10 @@ export class World {
    * crown marked `broadleaf` (made deciduous). Used by the tree rollout (trees/rollout.ts).
    */
   crownSize: ((x: number, z: number) => { h: number; r: number; broadleaf?: boolean } | null | undefined) | null = null;
+  /** Mapped trees drawn as large old trees while bare (trees/rollout.ts largeCrowns). Their summer crown never changes. */
+  largeWhenBare: ((x: number, z: number) => boolean) | null = null;
+  /** Trees that keep blunt limbs and the denser see-through crown all winter (the Kendeda walk's). */
+  walkTree: ((x: number, z: number) => boolean) | null = null;
 
   readonly opts: WorldOptions;
   constructor(
@@ -1207,7 +1211,9 @@ export class World {
         // The crown takes at most three quarters of the height, so a big tree keeps a real trunk.
         const sz = named ? Math.min(6, named.h * 0.75 / 4.2, Math.max(0.7, named.r / 2.3)) : Math.min(4.5, Math.max(0.7, cr / 2.3));
         const y = this.ground(x, z);
-        this.trees.push({ x, y, z, s: sz, c: kindC, th: Math.max(1.2, (named?.h ?? h) - 4.2 * sz) });
+        const top = named?.h ?? h;
+        this.trees.push({ x, y, z, s: sz, c: kindC, th: Math.max(1.2, top - 4.2 * sz), h: top,
+          form: winterForm(top, { named: !!named, planted: !!big?.broadleaf, large: !!this.largeWhenBare?.(x, z), walk: !!this.walkTree?.(x, z) }) });
       }
     } else {
     // Street trees along the sidewalks of city streets.
@@ -1247,64 +1253,38 @@ export class World {
     pine.translate(0, 0.8, 0);
     this.pines = new THREE.InstancedMesh(pine, leafMat, n * PINE_TIERS);
     this.trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.24, 1, 5).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: TRUNK }), n);
-    // Bare-branch crowns, hidden inside the canopy until the leaves drop.
-    const br = new Builder();
-    const rb = rng(5);
-    // Light grey-brown and stout, so a bare tree reads at board distance. Open-ended: half the triangles.
-    for (let i = 0; i < 6; i++) {
-      const g = new THREE.CylinderGeometry(0.085, 0.17, 1.6, 4, 1, true).translate(0, 0.8, 0);
-      g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.5 + rb() * 0.5, (i / 6) * Math.PI * 2, 0, 'YXZ')));
-      br.addGeometry(g, BARE_WOOD);
-    }
-    br.addGeometry(new THREE.CylinderGeometry(0.102, 0.238, 1.8, 4, 1, true).translate(0, 0.9, 0), BARE_WOOD);
-    this.branches = new THREE.InstancedMesh(br.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }), n);
-    for (const im of [this.canopy, this.pines, this.trunks, this.branches]) {
+    for (const im of [this.canopy, this.pines, this.trunks]) {
       im.castShadow = true;
       im.receiveShadow = true;
       this.group.add(im);
     }
-    // Unmasked, the ink pass turns limbs this thin black, so they are inked as a silhouette only.
-    // Mode 1 shares a mask program with the other foliage; the warm ink (mode 2) costs one more.
-    // Registered when first drawn: a cancelled build is dropped without dispose, and the registry
-    // would otherwise keep its trees.
-    this.branches.onBeforeRender = () => { this.unink ??= inkFoliageMesh(this.branches!, 1); };
-    // A see-through crown over each bare tree, drawn from the limbs' own instance matrices (the bare
-    // trees come first among them). It keeps the frame's alpha, which the ink reads as ghost codes.
-    this.veil = new THREE.InstancedMesh(new THREE.SphereGeometry(1.4, 6, 2).scale(1, 0.62, 1).translate(0, 1.25, 0),
-      new THREE.MeshLambertMaterial({ color: '#8c7a6e', flatShading: true, transparent: true, opacity: 0.56, depthWrite: false,
-        blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-        blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), n);
-    this.veil.instanceMatrix = this.branches.instanceMatrix;
-    this.veil.count = 0;
-    this.group.add(this.veil);
+    // Limbs and a see-through crown for each thinning broadleaf; setSeason fills them. All of a
+    // board's trees share one tapered limb mesh, except the walk's, which add two meshes.
+    const bare = new BareCrowns(true, VEIL, n), walk = this.trees.filter((t) => t.form === 'walk').length;
+    this.bare = bare;
+    this.group.add(bare.limbs, bare.veil);
+    if (walk) {
+      this.walkBare = new BareCrowns(false, WALK_VEIL, walk, bare.limbs.material as THREE.Material);
+      this.group.add(this.walkBare.limbs, this.walkBare.veil);
+    }
     const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
     for (const [i, t] of this.trees.entries()) {
       if (i % 128 === 127) yield 'tree trunks';
-      const trunkH = t.th ?? 2 + t.s * 0.6;
-      // A broadleaf crown's lowest clumps start 0.3–1.8 m above trunkH (rotated octahedra around a
-      // centre at trunkH + 0.85R), so a trunk ending at trunkH left the crown hovering. Run it up
-      // into the centre clump (R = 2.3 s), which is the last to drop in autumn. Pines start at trunkH.
-      const into = t.c < 0.18 ? 0 : 0.65 * 2.3 * t.s;
-      m.compose(new THREE.Vector3(t.x, t.y, t.z), q.identity(), new THREE.Vector3(t.s * 0.8, trunkH + into, t.s * 0.8));
-      this.trunks!.setMatrixAt(i, m);
-      q.setFromEuler(new THREE.Euler(0, t.c * 40, 0));
-      m.compose(new THREE.Vector3(t.x, t.y + trunkH * 0.85, t.z), q, new THREE.Vector3(t.s * 1.3, t.s * 1.3, t.s * 1.3));
-      this.branches!.setMatrixAt(i, m);
-      this.branchMatrices[i] = m.clone();
+      const shape = treeShape(t, 0);
+      // A pine's tiers start where its trunk ends; a broadleaf's trunk runs up into its crown.
+      if (treeKind(t.c) === 'pine') shape.trunkTop = shape.th;
+      this.trunks!.setMatrixAt(i, trunkMatrix(m, t, shape));
     }
   }
 
   private canopy?: THREE.InstancedMesh;
   private pines?: THREE.InstancedMesh;
   private trunks?: THREE.InstancedMesh;
-  private branches?: THREE.InstancedMesh;
-  private veil?: THREE.InstancedMesh;
-  private unink?: () => void;
-  /** True while some broadleaf crown is thin enough to show the limbs inside it. */
-  private branchesShow = true;
-  /** Each tree's bare-branch crown; setSeason draws only those of thinning broadleaves. */
-  private branchMatrices: THREE.Matrix4[] = [];
+  /** Limbs and see-through crowns of the thinning and bare broadleaves; `walkBare` holds the Kendeda walk's. */
+  private bare?: BareCrowns;
+  private walkBare?: BareCrowns;
+  /** True while some trunk stands in its winter shape. */
+  private trunksBare = false;
   private detail = { farTrees: false, branchShadows: true, farLamps: false };
   /**
    * Level-of-detail hook for the generic trees (phone performance). `farTrees` hides the
@@ -1317,11 +1297,7 @@ export class World {
     this.applyLamps();
   }
   private applyBranchVisibility() {
-    // The soft crown stays where far views drop the limbs, so bare trees keep their shape.
-    if (this.veil) this.veil.visible = this.branchesShow;
-    if (!this.branches) return;
-    this.branches.visible = this.branchesShow && !this.detail.farTrees;
-    this.branches.castShadow = this.detail.branchShadows;
+    for (const b of [this.bare, this.walkBare]) b?.show(this.detail.farTrees, this.detail.branchShadows);
   }
   private seasonDoy = -1;
 
@@ -1358,16 +1334,15 @@ export class World {
     const tint = new THREE.Color();
     const v = new THREE.Vector3();
     const sc3 = new THREE.Vector3();
-    // Bare-branch crowns only show inside a thinning broadleaf crown. Under full leaf, and on
-    // pines and magnolias, they sit hidden: draw only the thinning trees' (compacted instances).
-    const branches = this.branches;
-    let kb = 0;
-    // Thinning trees still in leaf go after the bare ones, so the soft crown draws the bare ones only.
-    const thinning: THREE.Matrix4[] = [];
+    // Limbs only show inside a thinning broadleaf crown. Under full leaf, and on pines and
+    // magnolias, they sit hidden: draw only the thinning trees' (compacted instances).
+    for (const b of [this.bare, this.walkBare]) b?.begin();
+    const trunksWereBare = this.trunksBare;
+    this.trunksBare = false;
     (this.trunks!.material as THREE.MeshLambertMaterial).color.set(TRUNK).lerp(new THREE.Color(WINTER_TRUNK), winterWood(doy));
     for (const [ti, t] of this.trees.entries()) {
       if (ti % 64 === 63) yield 'tree season';
-      const trunkH = t.th ?? 2 + t.s * 0.6;
+      const trunkH = trunkHeight(t);
       const kind = treeKind(t.c);
       const r = rng(Math.floor(t.c * 1e9) + 7);
       if (kind === 'pine') {
@@ -1385,14 +1360,16 @@ export class World {
         continue;
       }
       let canopyLeft = 1, bloom = 0;
+      // The walk's trees change as they always have: whole clumps, and one shape all year.
+      const walk = t.form === 'walk', eased = kind === 'deciduous' && !walk;
+      const bare = eased ? bareness(t, doy) : 0, shape = treeShape(t, bare);
       if ((t.c * 53.3) % 1 < BLOOM_SHARE) {
         const open = azaleaBloom(doy, (t.c * 29.3) % 1);
         if (open > 0) azaleas.push({ tree: t, open });
       }
       if (kind === 'magnolia') c.set('#2f5c3a');
       else {
-        const offset = (t.c * 997) % 1 * 28 - 14;
-        const st = leafState(doy, offset);
+        const st = leafState(doy, leafOffset(t));
         const species = fall[Math.floor(((t.c * 7.3) % 1) * fall.length)];
         const shade = Math.floor(((t.c * 3.1) % 1) * summer.length);
         const green = `#${new THREE.Color(summer[shade]).lerp(deep.set(DEEP_LEAVES[shade]), depth).getHexString()}`;
@@ -1406,12 +1383,16 @@ export class World {
           bloom = crownBloom(doy, (t.c * 61.7) % 1);
           if (bloom > 0) {
             c.lerp(flower.set(BLOOM_COLOURS[Math.floor(((t.c * 37.1) % 1) * BLOOM_COLOURS.length)]), bloom);
-            canopyLeft = Math.max(canopyLeft, 0.9 * bloom);
+            if (!eased) canopyLeft = Math.max(canopyLeft, 0.9 * bloom);
           }
         }
-        if (canopyLeft < 0.97 && branches && this.branchMatrices[ti]) {
-          if (canopyLeft < CROWN_VEIL_UNDER) branches.setMatrixAt(kb++, this.branchMatrices[ti]);
-          else thinning.push(this.branchMatrices[ti]);
+        if (eased) canopyLeft = leafShare(t, doy, canopyLeft);
+        // The see-through crown comes in with the limbs, while leaves still hide it. The walk's waits
+        // until the crown is thin.
+        if (canopyLeft < 0.97) (walk ? this.walkBare : this.bare)?.add(limbMatrix(m, t, shape), !walk || canopyLeft < WALK_VEIL_UNDER);
+        if (eased && (bare > 0 || trunksWereBare)) {
+          this.trunks!.setMatrixAt(ti, trunkMatrix(m, t, shape));
+          if (bare > 0) this.trunksBare = true;
         }
       }
       // A rounded crown of clumps: top clumps catch the sun, lower ones sit in shade.
@@ -1419,7 +1400,8 @@ export class World {
       const cx = t.x;
       const cy = t.y + trunkH + R * 0.85;
       const cz = t.z;
-      const showing = Math.round(clumps * canopyLeft);
+      const open = eased ? leafOpen(t, doy) : 1;
+      const showing = !eased ? Math.round(clumps * canopyLeft) : open > 0 ? clumpsShown(clumps, canopyLeft) : 0;
       for (let i = 0; i < clumps; i++) {
         // Even-ish spread on an ellipsoid shell, plus one clump in the middle.
         const u = (i + 0.5) / clumps;
@@ -1431,9 +1413,10 @@ export class World {
         const oz = Math.sin(phi) * Math.sin(th) * rad * R;
         // A dropped clump takes no instance: a zero-scaled one still costs its triangles.
         if (i >= showing) continue;
-        const size = R * (i === 0 ? 0.7 : 0.5 + r() * 0.14) * (this.opts.clumpScale ?? 1);
+        const size = R * (i === 0 ? 0.7 : 0.5 + r() * 0.14) * (this.opts.clumpScale ?? 1) * (eased ? open * clumpSize(i, clumps, canopyLeft) : 1);
         q.setFromEuler(new THREE.Euler(r() * 6.3, r() * 6.3, r() * 6.3));
         m.compose(v.set(cx + ox, cy + oy - (1 - canopyLeft) * R * 0.3, cz + oz), q, sc3.set(size, size * 0.85, size));
+        if (bare > 0) stretchLeaf(m, t, shape);
         canopy.setMatrixAt(k, m);
         const height = oy / R; // −0.5 (underside) … +0.75 (top)
         tint.copy(c).offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.08, height * (0.09 - 0.05 * bloom + (kind === 'deciduous' ? 0.05 * depth : 0)) + (r() - 0.5) * 0.06);
@@ -1444,13 +1427,7 @@ export class World {
     canopy.count = k;
     pines.count = kp;
     this.dressAzaleas(azaleas);
-    if (this.veil) { this.veil.count = kb; this.veil.boundingSphere = this.veil.boundingBox = null; }
-    if (branches) for (const limbs of thinning) branches.setMatrixAt(kb++, limbs);
-    if (branches) {
-      branches.count = kb;
-      branches.instanceMatrix.needsUpdate = true;
-    }
-    this.branchesShow = kb > 0;
+    for (const b of [this.bare, this.walkBare]) b?.end();
     this.applyBranchVisibility();
     for (const im of [canopy, pines]) {
       im.instanceMatrix.needsUpdate = true;
@@ -1458,7 +1435,11 @@ export class World {
     }
     // three.js keeps an instanced mesh's bounds from the first time it needs them; the season has
     // just changed which instances draw, so a bound from before could cull a tree that came back.
-    for (const im of [canopy, pines, branches]) if (im) im.boundingSphere = im.boundingBox = null;
+    for (const im of [canopy, pines]) im.boundingSphere = im.boundingBox = null;
+    if (this.trunksBare || trunksWereBare) {
+      this.trunks!.instanceMatrix.needsUpdate = true;
+      this.trunks!.boundingSphere = this.trunks!.boundingBox = null;
+    }
   }
 
   private azaleas?: THREE.InstancedMesh;
@@ -1746,7 +1727,8 @@ export class World {
     });
     for (const mat of materials) mat.dispose();
     this.lightMap?.dispose();
-    this.unink?.();
+    this.bare?.dispose();
+    this.walkBare?.dispose();
   }
 
   private wetMats?: THREE.MeshLambertMaterial[];
@@ -1793,9 +1775,9 @@ export const CUT_HALF = 5.2;
 const CUT_CELL = 10;
 const cutKey = (i: number, j: number) => (i + 4096) * 8192 + (j + 4096);
 const PINE_TIERS = 4;
-const TRUNK = '#6b4f3a', WINTER_TRUNK = '#8b7a6b', BARE_WOOD = '#a39587';
-/** The share of its crown below which a tree counts as bare and takes the soft crown. */
-const CROWN_VEIL_UNDER = 0.35; // track elevation where the cut is covered over (train roof ≈ 4 m)
+const TRUNK = '#6b4f3a', WINTER_TRUNK = '#8b7a6b';
+/** The share of its crown below which one of the walk's trees takes its see-through crown. */
+const WALK_VEIL_UNDER = 0.35; // track elevation where the cut is covered over (train roof ≈ 4 m)
 
 /** Clip a ring to the board rectangle (Sutherland–Hodgman). */
 export function clipRing(ring: P2[], b: { minX: number; maxX: number; minZ: number; maxZ: number }): P2[] {

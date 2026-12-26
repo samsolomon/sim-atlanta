@@ -22,7 +22,7 @@ import { loblollyPineLook } from './pine-poplar';
 import { sweetgumLook } from './maple-sweetgum';
 import { japaneseMapleLook } from './japanese-maple';
 import { runSync } from '../core/slice';
-import { crownKey, genericPlan, buildPlanRollout, type planRollout, positionSeed, tierPlan, type Crown, type RoundTwoRow, type RolloutSpecies } from './rollout';
+import { crownKey, genericPlan, largeCrowns, buildPlanRollout, type planRollout, positionSeed, tierPlan, type Crown, type RoundTwoRow, type RolloutSpecies } from './rollout';
 import type { TreePlacement } from './render';
 import type { TreeQuality } from './species';
 
@@ -93,6 +93,9 @@ export function* buildRolloutRow(input: RolloutRowInput) {
     preview: input.preview,
     buildings: input.buildings.map(b => b.rings[0] as P2[]),
   });
+  yield 'rollout large trees';
+  const large = largeCrowns(input.allCrowns, genericPlan(full));
+  yield 'rollout tier';
   const tier = tierPlan(full, input.tierCrowns);
   const plan = input.generic ? genericPlan(tier) : tier;
   const addedKeys = new Set(plan.added.map(a => crownKey(a.crown[0], a.crown[1])));
@@ -101,6 +104,8 @@ export function* buildRolloutRow(input: RolloutRowInput) {
     /** The tier's crowns plus the planted ones, appended so no existing colour seed moves. */
     crowns: [...input.tierCrowns, ...plan.added.map(a => a.crown)],
     replaced: (x: number, z: number) => { const k = crownKey(x, z); return plan.replaced.has(k) || plan.cleared.has(k); },
+    /** Drawn as a large old tree while bare (World.largeWhenBare). */
+    large: (x: number, z: number) => large.has(crownKey(x, z)),
     crownSize: ((x: number, z: number) => {
       const k = crownKey(x, z);
       const s = plan.enlarged.get(k);
