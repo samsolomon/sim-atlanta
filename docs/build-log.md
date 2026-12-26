@@ -7716,3 +7716,7 @@ Sam remembered the two middle tracks at Canterbury Junction dipping under the ou
 ## 2026-12-26 · Nine red builds, one busy server
 
 One pull request failed CI nine times in a row, and none of the failures came from its code. Seven runs stopped at the federal crossing inventory, with six 503s and one 500. The other two got past it and hit a 503 on the hourly traffic counts from the same server. Each download had a single attempt, so one bad answer ended a build that makes dozens of requests. They now get six, spread over about two minutes, and a build that still fails names the URL and the last error.
+
+## 2026-12-26 · Eight seconds of train for a text message
+
+A train takes about 30 seconds to pass the ATL sign, and a preview clip has to stay near 8. So the clip starts with the train halfway round the bend, plays on, fades out, comes back a few seconds earlier and ends where it began. The first cut dissolved between the two moments and showed a second, see-through train, which is why the whole picture now fades. The file is 2.70 MB and only the main link points to it. Serving it brought a surprise: Cloudflare's static files ignore byte-range requests and send the whole file with a 200, and video players on Apple devices are known for asking in ranges.

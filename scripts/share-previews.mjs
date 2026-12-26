@@ -1,6 +1,9 @@
 // Bake City pictures and crawler-readable entry pages into the finished Vite build.
+// SHARE_CLIP=<path of the approved clip>, or SHARE_CLIP=render, adds the main link's video (share-clip.mjs).
 import { launchChrome } from './chrome-cdp.mjs';
 import { feedClock } from './feed-clock.mjs';
+import { loadClip, writeSharePages } from './share-clip.mjs';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -20,8 +23,9 @@ for (const { properties: { name } } of places.features) {
   pages.set(id, { name, cam: cameras.neighborhoods[name] });
 }
 for (const v of cameras.views) pages.set('view-' + v.id, v);
-const template = await readFile(join(dist, 'index.html'), 'utf8');
-const escape = text => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+// First, so a wrong or missing file stops the build before the pictures.
+const clip = await loadClip(process.env.SHARE_CLIP, folder =>
+  execFileSync(process.execPath, [fileURLToPath(new URL('share-video.mjs', import.meta.url)), '--out', folder, '--angle', 'curve'], { stdio: 'inherit' }));
 // Fails here, before any picture, when the staged feed has no trains to show. The pictures stay up all
 // season, so their date is one without Christmas decor.
 const clock = (await feedClock(async f => JSON.parse(await readFile(join(web, 'public/data/ga', f), 'utf8')))).at('14:00', 'Share previews', { plain: true });
@@ -158,12 +162,7 @@ try {
     ws.close();
   } finally { await browser.close(); }
 } finally { await server.close(); }
-for (const [id,{name,cam}] of pages) {
-  const title=escape(name+' · Sim Atlanta');
-  const html=template.replaceAll('"https://atlanta.solomon.io/"', '"https://atlanta.solomon.io/s/'+id+'/"')
-    .replaceAll('content="Sim Atlanta"', 'content="'+title+'"').replace('<title>Sim Atlanta</title>', '<title>'+title+'</title>').replaceAll('/previews/default.jpg','/previews/'+(cam?id:'default')+'.jpg');
-  const dir=join(dist,'s',id);
-  await mkdir(dir,{recursive:true});
-  await writeFile(join(dir,'index.html'),html);
-}
+await writeSharePages(dist, pages, clip);
 console.log('Built '+pages.size+' static share entries.');
+console.log(!clip ? 'No share clip (SHARE_CLIP is unset): the main page has no video tags.'
+  : `Share clip previews/${clip.name}, sha256 ${clip.sha256}` + (clip.approved ? ', the approved file.' : '. NOT APPROVED YET: show it before and after, then update APPROVED_SHA256.'));
