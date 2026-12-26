@@ -13,7 +13,7 @@ export interface StagedView { id: string; name: string; cam: string; at?: string
 /** First set, all inside City's board (Sam, 2026-11-24). Framed in the review build. */
 export const VIEWS: StagedView[] = [
   // MARTA's two lines cross underground here: trains show where they surface north and west.
-  { id: 'five-points', name: 'Five Points from above, trains crossing', cam: '-60,60,30,30,700' },
+  { id: 'five-points', name: 'A train near Five Points', cam: '-68,-98,135,65,350' },
   { id: 'gulch', name: 'The Gulch rail yards, looking north', cam: '-330,150,10,62,900' },
   { id: 'capitol', name: 'State Capitol dome', cam: '333,545,-30,55,330' },
   { id: 'centennial', name: 'Centennial Olympic Park toward the skyline', cam: '-157,-712,70,70,900' },

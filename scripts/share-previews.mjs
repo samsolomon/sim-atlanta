@@ -28,7 +28,10 @@ const clip = await loadClip(process.env.SHARE_CLIP, folder =>
   execFileSync(process.execPath, [fileURLToPath(new URL('share-video.mjs', import.meta.url)), '--out', folder, '--angle', 'curve'], { stdio: 'inherit' }));
 // Fails here, before any picture, when the staged feed has no trains to show. The pictures stay up all
 // season, so their date is one without Christmas decor.
-const clock = (await feedClock(async f => JSON.parse(await readFile(join(web, 'public/data/ga', f), 'utf8')))).at('14:00', 'Share previews', { plain: true });
+const feed = await feedClock(async f => JSON.parse(await readFile(join(web, 'public/data/ga', f), 'utf8')));
+const clock = feed.at('14:00', 'Share previews', { plain: true });
+/** Minutes from the pictures' clock to a view's own `at` time that day, when it has one. */
+const offsetMin = page => page.at ? (Date.parse(feed.at(page.at, page.name, { plain: true })) - Date.parse(clock)) / 60_000 : 0;
 console.log('Share pictures at ' + clock);
 const output = join(dist, 'previews');
 await mkdir(output, { recursive: true });
@@ -137,12 +140,28 @@ try {
     // their own load: the pictures of today's board don't change for them.
     const isEast = cam => Number(cam?.split(',')[0]) > 1800;
     const cover = ['default', { name: '', cam: '160,-380,32,55,1700' }];
-    for (const [id, page] of [cover, ...pages]) {
+    // Views with their own time come last: a picture's shadows can depend on the one taken before it.
+    const timed = [...pages].filter(([, p]) => p.at);
+    for (const [id, page] of [cover, ...[...pages].filter(([, p]) => !p.at), ...timed]) {
       if (!page.cam || isEast(page.cam)) continue;
       await evaluate(`(${framePreview.toString()})(${JSON.stringify(page)})`);
       if (id === 'view-connector-dusk') {
         await evaluate('__scene({offsetMin:200})');
         await wait(400);
+      }
+      if (page.at) {
+        await evaluate(`__scene({offsetMin:${offsetMin(page)}})`);
+        await wait(400);
+        // A picture that promises a train must have one: count MARTA cars in front of the camera.
+        const cars = await evaluate(`(() => {
+          const { trains, camera } = window.__cityDev, V = camera.position.constructor;
+          return trains.group.children.filter(c => {
+            if (!c.visible || !c.userData.trainId) return false;
+            const p = c.getWorldPosition(new V()).project(camera);
+            return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1;
+          }).length;
+        })()`);
+        if (cars < 3) throw Error(page.name + ': ' + cars + ' train cars in the picture at ' + page.at + '. Choose another time for this feed.');
       }
       await capture(id);
     }

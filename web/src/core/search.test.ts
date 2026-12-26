@@ -23,7 +23,7 @@ describe('search groups (brief c2008ecd)', () => {
   it('orders typed results Views, Stations, Landmarks, Places, without duplicates', () => {
     const groups = run('peach').map((h) => h.group);
     expect(groups).toEqual(['Stations', 'Landmarks', 'Places']);
-    expect(run('five').map((h) => `${h.group}:${h.name}`)).toEqual(['Views:Five Points from above, trains crossing', 'Stations:Five Points']);
+    expect(run('five').map((h) => `${h.group}:${h.name}`)).toEqual(['Views:A train near Five Points', 'Stations:Five Points']);
   });
   it('matches word starts, ignoring case and punctuation', () => {
     expect(run('coca').map((h) => h.name)).toContain('World of Coca-Cola');

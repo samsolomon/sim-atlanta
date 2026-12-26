@@ -65,9 +65,10 @@ faces north-east, so it can't be read from there.
 - **Truth tiers.** The train is `scheduled` and the traffic `illustrative`. Don't caption a clip as live.
 - **No buses.** City draws buses only from live data in the real present, so a pinned clock has none.
 
-## Why the Five Points share picture has no train
+## Why the Five Points share picture had no train
 
-`view-five-points` is taken at 14:00:00, when no MARTA train is in the open inside its frame. The four
+It now looks at the cut west of Five Points at 14:05:20 (`at` in `share-cameras.json`), and the build
+stops if fewer than three train cars are in it. The earlier picture, from overhead, was taken at 14:00:00, when no MARTA train is in the open inside its frame. The four
 nearest are underground or outside it. The timetable puts the same four trains at the same places on
 the release 76 date (2026-12-14), so both pictures are empty for the same reason.
 
