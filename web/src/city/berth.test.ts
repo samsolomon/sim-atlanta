@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { SceneManifest } from '../core/scene-data';
 import type { RoutesFile } from '../model/types';
+import { atlanta, ordinaryDay, stagedServices } from '../testing/feed-days';
 import { CAR_GAP, CAR_LENGTH } from '../vignette/cq400';
 import { kingMemorialBerths } from './east-rail';
 import { BERTH_REACH, berthShift } from './trains';
@@ -93,8 +94,10 @@ describe.skipIf(!staged || !more)('King Memorial berthing in the real renderer',
     const sched = new Schedule(rf, J('ga/timetable.json'), J('ga/vehicle-types.json'));
     const berths = kingMemorialBerths(rf, extended, pack.station.platforms, (p, st) => sched.stopDistances(p, st));
     const project = makeProjector(manifest.origin);
-    for (const [when, pathId] of [['2026-12-18T14:02:00-05:00', 'marta:path:155177'], ['2026-12-18T14:08:00-05:00', 'marta:path:155188']] as const) {
-      const train = sched.trainsAt(new Date(when)).find(t => t.pathId === pathId && Math.abs(project(t.lon, t.lat)[0] - 1480) < 120)!;
+    const friday = ordinaryDay(stagedServices());
+    for (const [clock, pathId] of [['14:02', 'marta:path:155177'], ['14:08', 'marta:path:155188']] as const) {
+      const when = `${friday} ${clock}`;
+      const train = sched.trainsAt(atlanta(friday, clock)).find(t => t.pathId === pathId && Math.abs(project(t.lon, t.lat)[0] - 1480) < 120)!;
       expect(train, `${pathId} at ${when}`).toBeDefined();
       const base = alignment(rf, extended, union, pathId);
       const al = terrainAlignment(base, pathId, extended, ground);
