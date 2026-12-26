@@ -101,6 +101,7 @@ choose a tier yourself.
   Midtown and Brookwood rows to an older checkout. For a fresh checkout run the full
   `pnpm data` command before building or testing. City loads the r16 terrain as the
   camera approaches it or when a user chooses Show full board.
+  Its main downloads try up to six times when a server is busy or the connection fails, then stop with the URL.
 - **Baked ground** ([design](docs/handoffs/studio-baked-ground.md)). `pnpm data:bake`, the last
   step of `pnpm data`, records the ground surface work of the rows in `BAKED_AREAS`
   (`web/src/terrain/ground-bake.ts`) into `ground-bake-<tier>.bin.gz`.
