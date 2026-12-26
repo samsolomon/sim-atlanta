@@ -1,8 +1,8 @@
 # Share video, step 1 (#1281)
 
-Three candidate loops can be rendered with `scripts/share-video.mjs`; see
-[share-video.md](../share-video.md). `viaduct` is recommended. No tags, Worker, `web/src` or share
-picture changes.
+Two loops, `curve` and `downtown`, can be rendered with `scripts/share-video.mjs`; see
+[share-video.md](../share-video.md). No tags, Worker, `web/src` or share picture changes.
 
-Next: choose an angle, then steps 2 and 3 of the issue (tags, serving, tests in Messages and
-Discord). Still open: whether to move the Five Points share picture to a camera and time with a train.
+Next: approve the clips, then steps 2 and 3 of the issue (tags, serving, tests in Messages and
+Discord). Still open: whether the Five Points share picture gets a camera and time with a train, or
+only a title without "trains crossing".

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Study (#1281): short silent loops of a MARTA train and traffic for the share preview.
- *   node scripts/share-video.mjs --out <folder> [--angle viaduct,curve] [--keep-frames]
+ *   node scripts/share-video.mjs --out <folder> [--angle curve,downtown] [--keep-frames]
  * Nothing in the build or the site runs this. It writes <angle>.mp4 and <angle>.png (the first
  * frame) to --out only. Needs the staged map data, Chrome and ffmpeg. See docs/share-video.md.
  *
@@ -20,23 +20,31 @@ import { join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
 const WIDTH = 1200, HEIGHT = 630, FPS = 30;
-const SECONDS = 6, FADE = 0.6;
-/** Two-pass average, so 6 s lands between 2 and 3 MB. */
-const BITRATE = 3_400_000;
+const SECONDS = 8;
+/** The picture fades out for this long, then in for as long, where the clip goes back in time. */
+const FADE = 0.3, FADE_COLOUR = '0x10141c';
+/** Two-pass average, so 8 s stays under 3 MB. */
+const BITRATE = 2_750_000;
 /** Frames run before the first one kept, so camera damping and the day's light have settled. */
 const WARM_UP = 30;
 
 /**
  * `cam` is City's cam= value: target x, z, bearing, tilt, orbit distance. `start` is the Atlanta
  * time of the earliest moment filmed; `still` is how many seconds later the clip begins. The clip
- * plays on from the still, dissolves to `start`, and plays up to the still again: the file's last
- * frame is the moment just before its first, and the first frame is clear of the dissolve.
+ * plays on from the still, fades out, fades in at `start`, and plays up to the still again: the
+ * file's last frame is the moment just before its first, and the first frame is clear of the fade.
+ * No two moments are ever mixed, so there is never a second, see-through train.
  */
 const ANGLES = {
-  viaduct: { cam: [730, 530, 28, 68, 260], start: '11:24:34.5', still: 5 },
-  curve: { cam: [745, 540, -72, 69, 340], start: '11:24:44', still: 5 },
-  downtown: { cam: [740, 480, 8, 70, 420], start: '11:24:36', still: 5 },
+  curve: { cam: [679, 540, -72, 70, 310], start: '11:24:37.5', still: 6 },
+  downtown: { cam: [712, 498, 14, 70, 285], start: '11:24:33.5', still: 6.2 },
 };
+
+/** The share picture's card, with the address inside it and larger, to read at message size. It
+ * stays up through the fade. Bottom left is clear of the train and the ATL sign in both views. */
+const MARK = `<div style="position:fixed;left:32px;bottom:32px;padding:20px 28px 22px;border-radius:28px;background:#faf8f0ee;color:#171717;font:700 56px/1 system-ui">
+  <div style="display:flex;align-items:center;gap:16px"><img src="/favicon-light.svg" style="width:50px"><span>Sim Atlanta</span></div>
+  <div style="font-size:35px;font-weight:600;margin-top:14px">atlanta.solomon.io</div></div>`;
 
 const args = process.argv.slice(2);
 const option = name => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1]; };
@@ -149,6 +157,7 @@ try {
       dispatchEvent(new Event('resize'));
     })()`);
 
+    const filmed = [];
     for (const id of chosen) {
       const { cam: [x, z, bearing, tilt, distance], still } = ANGLES[id];
       const from = start(id), folder = join(work, id);
@@ -168,7 +177,7 @@ try {
       // The grain and every eased motion follow this timestamp, not the wall clock.
       const ts = i => 10_000_000 + (i * 1000) / FPS;
       for (let i = -WARM_UP; i < 0; i++) await evaluate(`__film.step(${ts(i)})`);
-      const frames = Math.round((SECONDS + FADE) * FPS), counts = [];
+      const frames = SECONDS * FPS, counts = [];
       for (let i = 0; i < frames; i++) {
         const { png, count } = await evaluate(`(() => { ${clock(i)}; const png = __film.step(${ts(i)}, true); return { png, count: __film.count(${WIDTH}, ${HEIGHT}) }; })()`);
         await writeFile(join(folder, String(i).padStart(4, '0') + '.png'), Buffer.from(png.slice(png.indexOf(',') + 1), 'base64'));
@@ -176,25 +185,41 @@ try {
       }
       await evaluate('__film.release()');
 
-      const first = Math.round(still * FPS), fade = Math.round(FADE * FPS), tail = frames - first;
-      if (tail <= fade || first <= fade) throw Error(`${id}: the still is inside the dissolve`);
+      filmed.push({ id, folder, from, first: Math.round(still * FPS), frames, counts });
+    }
+
+    // The mark alone, on a clear background, to lay over every frame.
+    await evaluate(`(() => {
+      document.querySelectorAll('style, link[rel=stylesheet]').forEach(e => e.remove());
+      document.documentElement.style.background = document.body.style.background = 'none';
+      document.body.innerHTML = ${JSON.stringify(MARK)};
+      return document.querySelector('img').decode();
+    })()`);
+    await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
+    const mark = join(work, 'mark.png');
+    await writeFile(mark, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+
+    for (const { id, folder, from, first, frames, counts } of filmed) {
+      const tail = frames - first, turn = tail / FPS;
+      if (turn <= FADE || first / FPS <= FADE) throw Error(`${id}: the still is inside the fade`);
       const pictures = join(folder, '%04d.png'), file = join(resolve(out), id + '.mp4');
-      const input = ['-framerate', String(FPS), '-start_number', String(first), '-i', pictures, '-framerate', String(FPS), '-i', pictures];
-      const filter = `[0:v]trim=end_frame=${tail},setpts=PTS-STARTPTS,format=gbrp[a];[1:v]trim=end_frame=${first},setpts=PTS-STARTPTS,format=gbrp[b];` +
-        `[a][b]xfade=transition=fade:duration=${fade / FPS}:offset=${(tail - fade) / FPS},scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v]`;
+      const input = ['-framerate', String(FPS), '-start_number', String(first), '-i', pictures, '-framerate', String(FPS), '-i', pictures, '-i', mark];
+      const filter = `[0:v]trim=end_frame=${tail},setpts=PTS-STARTPTS,format=gbrp,fade=t=out:st=${turn - FADE}:d=${FADE}:c=${FADE_COLOUR}[a];` +
+        `[1:v]trim=end_frame=${first},setpts=PTS-STARTPTS,format=gbrp,fade=t=in:st=0:d=${FADE}:c=${FADE_COLOUR}[b];` +
+        `[a][b]concat[c];[c][2:v]overlay=format=gbrp,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v]`;
       // One thread: with more, x264's rate control gives a slightly different file each run.
       // 4:2:0 and the index up front: Apple's players need the first, a streamed link the second.
       const encode = (pass, target) => run('ffmpeg', ['-v', 'error', '-y', ...input, '-filter_complex', filter, '-map', '[v]', '-an',
-        '-c:v', 'libx264', '-threads', '1', '-profile:v', 'high', '-preset', 'veryslow', '-b:v', String(BITRATE), '-maxrate', String(BITRATE * 2), '-bufsize', String(BITRATE * 2),
+        '-c:v', 'libx264', '-threads', '1', '-profile:v', 'high', '-preset', 'slow', '-b:v', String(BITRATE), '-maxrate', String(BITRATE * 2), '-bufsize', String(BITRATE * 2),
         '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
         '-pass', String(pass), '-passlogfile', join(work, id), '-map_metadata', '-1', ...target]);
       encode(1, ['-f', 'null', '-']);
       encode(2, ['-movflags', '+faststart', file]);
-      await writeFile(join(resolve(out), id + '.png'), await readFile(join(folder, String(first).padStart(4, '0') + '.png')));
+      run('ffmpeg', ['-v', 'error', '-y', '-i', join(folder, String(first).padStart(4, '0') + '.png'), '-i', mark, '-filter_complex', 'overlay=format=gbrp', '-update', '1', '-frames:v', '1', join(resolve(out), id + '.png')]);
       const spread = key => { const n = counts.map(c => c[key]); return `${Math.min(...n)}-${Math.max(...n)} (${n[first]} in the still)`; };
       const length = Number(run('ffprobe', ['-v', 'error', '-count_frames', '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', file]).trim());
       console.log(`${id}: ${file} ${((await stat(file)).size / 1e6).toFixed(2)} MB, ${length} frames at ${FPS} fps, still at ${new Date(from + first * 1000 / FPS).toISOString()}; ` +
-        `MARTA cars in frame ${spread('trainCars')}; road vehicles in frame ${spread('road')}; dissolve ${((tail - fade) / FPS).toFixed(2)}-${(tail / FPS).toFixed(2)} s`);
+        `MARTA cars in frame ${spread('trainCars')}; road vehicles in frame, hidden ones included, ${spread('road')}; fade ${(turn - FADE).toFixed(2)}-${(turn + FADE).toFixed(2)} s`);
     }
     ws.close();
   } finally { await browser.close(); }
