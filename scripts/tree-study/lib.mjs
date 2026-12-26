@@ -8,7 +8,7 @@ import { launchChrome } from '../chrome-cdp.mjs';
 import { treeStudyPlugin } from './plugin.mjs';
 
 export const web = fileURLToPath(new URL('../../web/', import.meta.url));
-export const DATES = { jan: '2027-01-04T14:00:00-05:00', june: '2027-06-21T14:00:00-04:00' };
+export const DATES = { jan: '2027-01-04T14:00:00-05:00', june: '2027-06-21T14:00:00-04:00', nov: '2027-11-28T14:00:00-05:00', mar: '2027-03-28T14:00:00-04:00' };
 // The share pictures' own cameras (web/src/ui/share-cameras.json).
 export const CAMS = {
   sherwood: [911, -5151, -170, 48, 640], ansley: [1128, -4347, -162, 48, 640], loring: [-702, -4889, 159, 48, 640],
@@ -28,6 +28,7 @@ export async function page({ width = 1200, height = 630 } = {}) {
   ws.onmessage = ({ data }) => {
     const m = JSON.parse(data);
     if (m.method === 'Runtime.exceptionThrown') logs.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') logs.push(m.params.args.map(a => a.description ?? a.value).join(' '));
     const p = pending.get(m.id); if (!p) return; pending.delete(m.id);
     if (m.error) p.reject(Error(m.error.message)); else p.resolve(m.result);
   };
@@ -53,6 +54,7 @@ export async function openCity(p, base, { q, date, cam, extra = '' }) {
       now = await p.evaluate(`(() => { const d = window.__cityDev; if (!d?.areas()?.size || !window.__perf?.phases.some(x => x.name === 'city:prewarmed')) return '';
         return [...d.areas().keys()].join() + '/' + d.renderer.info.memory.geometries + '/' + d.renderer.info.programs.length; })()`);
     } catch { /* navigating */ }
+    if (!now && await p.evaluate(`document.body?.innerText.includes('City view couldn') ?? false`).catch(() => false)) throw Error('City failed: ' + p.logs.join('\n'));
     if (now !== last) { last = now; since = Date.now(); } else if (now && Date.now() - since > 3000) return now;
     if (Date.now() > deadline) throw Error('City did not settle: ' + last + '\n' + p.logs.slice(-3).join('\n'));
   }
