@@ -7712,3 +7712,7 @@ One check of the visible ground near the Buckhead join allocated about 4.11 MB. 
 ### 2026-12-25 · The tracks that never went down
 
 Sam remembered the two middle tracks at Canterbury Junction dipping under the outer pair. The lidar shows the outer Red tracks climbing about 10 metres while the Gold pair keeps rising gently between them. By the [crossing](log/canterbury-split/1-crossing.jpg) the gap from one bed to the other is about 7 metres, so it does look like Gold goes under. A test runs a train along all four tracks and measures the space over its roof. With our deepest City girder, a Gold train touches the bridge. The shallower lab girder leaves 1.1 metres. The survey also caught the tops of the beams that tie the two bridges together. The model grew from 1,186 to 1,982 triangles on Low and now shows the whole crossing.
+
+## 2026-12-26 · Nine red builds, one busy server
+
+One pull request failed CI nine times in a row, and none of the failures came from its code. Seven runs stopped at the federal crossing inventory, with six 503s and one 500. The other two got past it and hit a 503 on the hourly traffic counts from the same server. Each download had a single attempt, so one bad answer ended a build that makes dozens of requests. They now get six, spread over about two minutes, and a build that still fails names the URL and the last error.
