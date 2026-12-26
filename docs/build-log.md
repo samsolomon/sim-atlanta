@@ -7716,3 +7716,9 @@ Sam remembered the two middle tracks at Canterbury Junction dipping under the ou
 ## 2026-12-26 · Nine red builds, one busy server
 
 One pull request failed CI nine times in a row, and none of the failures came from its code. Seven runs stopped at the federal crossing inventory, with six 503s and one 500. The other two got past it and hit a 503 on the hourly traffic counts from the same server. Each download had a single attempt, so one bad answer ended a build that makes dozens of requests. They now get six, spread over about two minutes, and a build that still fails names the URL and the last error.
+
+## 2026-12-26 · The download that never failed
+
+City already knew what to do when a neighborhood failed to load: say so and offer Retry. But a file that stops halfway doesn't fail. It just never finishes, so the neighborhood stayed white with no notice. Now 30 seconds without a byte counts as a failure, and a slow file that keeps arriving has no limit. In Chrome, with one file cut off at the halfway mark, the notice appeared at 29.9 seconds and Retry loaded the section. The surprise was a second file. Every section shares one read of the neighborhood outlines, so a single stall there could have held up all of them.
+
+![A stalled file before, after, and after Retry](log/section-deadline/01-stall-before-after.jpg)
