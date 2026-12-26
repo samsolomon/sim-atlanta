@@ -46,13 +46,16 @@ it('reads only as far as the range asks, and lets go of the rest', async () => {
   const chunk = 4096, size = 25_000 * chunk;
   const pull = async (range: string) => {
     let pulled = 0, cancelled = false;
-    const big = new ReadableStream<Uint8Array>({
+    const big = new ReadableStream({
+      type: 'bytes',
       pull(out) { out.enqueue(new Uint8Array(chunk).fill(pulled / chunk % 251)); pulled += chunk; if (pulled === size) out.close(); },
       cancel() { cancelled = true; },
     }, { highWaterMark: 0 });
     const from = { fetch: async () => new Response(big, { headers: { 'X-Clip-Bytes': String(size) } }) } as unknown as Fetcher;
-    const r = await serveClip(new Request(url, { headers: { Range: range } }), from);
-    return { status: r.status, bytes: new Uint8Array(await r.arrayBuffer()), pulled, cancelled };
+    const r = await serveClip(new Request(url, { headers: { Range: range } }), from), bytes = new Uint8Array(await r.arrayBuffer());
+    // The rest of the file is let go just after the last byte is sent.
+    await new Promise(done => setTimeout(done, 5));
+    return { status: r.status, bytes, pulled, cancelled };
   };
   const probe = await pull('bytes=0-1');
   expect([probe.status, probe.bytes.length, probe.cancelled]).toEqual([206, 2, true]);
@@ -61,6 +64,8 @@ it('reads only as far as the range asks, and lets go of the rest', async () => {
   expect([middle.status, middle.bytes.length, middle.cancelled]).toEqual([206, 1000, true]);
   expect([middle.bytes[0], middle.bytes[999]]).toEqual([Math.floor(1_000_000 / chunk) % 251, Math.floor(1_000_999 / chunk) % 251]);
   expect(middle.pulled).toBeLessThanOrEqual(1_001_000 + 2 * chunk);
+  const tail = await pull(`bytes=${size - 5000}-`);
+  expect([tail.status, tail.bytes.length, tail.bytes[4999]]).toEqual([206, 5000, 24_999 % 251]);
   const past = await pull(`bytes=${size}-`);
   expect([past.status, past.pulled, past.cancelled]).toEqual([416, 0, true]);
 });
@@ -69,6 +74,14 @@ it('still answers the range when the build left no length', async () => {
   const bare = { fetch: async () => new Response(body) } as unknown as Fetcher;
   const r = await serveClip(new Request(url, { headers: { Range: 'bytes=0-1' } }), bare);
   expect([r.status, r.headers.get('Content-Range'), (await r.arrayBuffer()).byteLength]).toEqual([206, 'bytes 0-1/1000', 2]);
+});
+
+it('ends the response when the file is shorter than its stated length', async () => {
+  for (const range of ['bytes=0-1500', 'bytes=1500-1600']) {
+    const short = { fetch: async () => new Response(body, { headers: { 'X-Clip-Bytes': '2000' } }) } as unknown as Fetcher;
+    const r = await serveClip(new Request(url, { headers: { Range: range } }), short);
+    await expect(r.arrayBuffer(), range).rejects.toThrow();
+  }
 });
 
 it('answers ranges for any clip name, whatever its hash, and for nothing else', async () => {

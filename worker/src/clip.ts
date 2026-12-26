@@ -16,28 +16,43 @@ export function parseRange(header: string | null, size: number): { from: number;
   return from < size ? { from, to } : 'bad';
 }
 
-/** Bytes `from` to `to` of a stream. It reads no further than it must, and never holds the whole file. */
-function slice(body: ReadableStream<Uint8Array>, from: number, to: number): ReadableStream<Uint8Array> {
-  const reader = body.getReader();
-  let at = 0;
-  return new ReadableStream<Uint8Array>({
-    async pull(out) {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) throw new Error('The clip is shorter than its X-Clip-Bytes');
-        const start = at;
-        at += value.byteLength;
-        if (at <= from) continue;
-        out.enqueue(value.subarray(Math.max(0, from - start), to + 1 - start));
-        if (at > to) {
-          out.close();
-          await reader.cancel();
-        }
-        return;
-      }
-    },
-    cancel: reason => reader.cancel(reason),
-  }, { highWaterMark: 0 });
+const READ = 65_536;
+
+/**
+ * Writes bytes `from` to `to` of `body` to `out`, without holding the whole file or reading past `to`.
+ * Script time counts per read, so reads are large, and a range that runs to the end of the file (what
+ * Apple's player asks for) is left to the runtime once the start is skipped.
+ */
+async function copy(body: ReadableStream<Uint8Array>, from: number, to: number, size: number, out: WritableStream<Uint8Array>): Promise<void> {
+  const writer = out.getWriter();
+  let reader: ReadableStreamBYOBReader | undefined;
+  try {
+    const source = reader = body.getReader({ mode: 'byob' });
+    let buffer = new ArrayBuffer(READ);
+    const read = async (most: number) => {
+      const { done, value } = await source.read(new Uint8Array(buffer, 0, Math.min(READ, most)));
+      if (done || !value) throw new Error('The clip is shorter than its X-Clip-Bytes');
+      buffer = value.buffer as ArrayBuffer;
+      return value;
+    };
+    for (let left = from; left > 0;) left -= (await read(left)).byteLength;
+    if (to === size - 1) {
+      source.releaseLock();
+      writer.releaseLock();
+      return await body.pipeTo(out);
+    }
+    for (let left = to - from + 1; left > 0;) {
+      const part = await read(left);
+      left -= part.byteLength;
+      await writer.write(part.slice());
+    }
+    await writer.close();
+    await source.cancel();
+  } catch (error) {
+    // The visitor left, or the file was short. End both sides, or the visitor would wait for good; after
+    // pipeTo there is nothing left to end, and these do nothing.
+    await Promise.allSettled([writer.abort(error), reader?.cancel(error)]);
+  }
 }
 
 export async function serveClip(req: Request, assets: Fetcher): Promise<Response> {
@@ -71,5 +86,8 @@ export async function serveClip(req: Request, assets: Fetcher): Promise<Response
   // The whole file needs no slicing, so it passes through without running code per chunk.
   if (count === size) return new Response(body, { status: 206, headers });
   // A plain stream would go out without its Content-Length.
-  return new Response(slice(body, part.from, part.to).pipeThrough(new FixedLengthStream(count)), { status: 206, headers });
+  const { readable, writable } = new FixedLengthStream(count);
+  // It fills while the response is sent.
+  void copy(body, part.from, part.to, size, writable);
+  return new Response(readable, { status: 206, headers });
 }
