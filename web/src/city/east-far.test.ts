@@ -491,3 +491,62 @@ describe('far row retry', () => {
       expect(urls).toHaveLength(2);
     }));
 });
+
+it('repaints visible east and hidden R16, and paints a pending row with the latest day', async () => {
+  const marks: number[] = [];
+  const ctx = {
+    setTransform() {}, beginPath() { this.masking = false; }, fill() {}, fillRect() {}, drawImage() {}, clearRect() {},
+    save() {}, restore() {}, rect() {}, clip() {},
+    masking: false, moveTo() { this.masking = true; },
+    arc(_x: number, _z: number, radius: number) { if (!this.masking) marks.push(radius); },
+  };
+  const canvas = () => ({ getContext: () => ctx, width: 10, height: 10,
+    toBlob: (send: (blob: Blob) => void) => send(new Blob()) });
+  groundMapMock.mockImplementation(() => new THREE.CanvasTexture(canvas() as unknown as HTMLCanvasElement));
+  vi.stubGlobal('document', { createElement: canvas });
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const decode = vi.fn(async () => { await gate; return { close() {} }; });
+  vi.stubGlobal('createImageBitmap', decode);
+  const fetch = vi.fn(async (url: string) => {
+    if (url.includes('east-s2')) await gate;
+    if (url.endsWith('.bin.gz')) return new Response(encodeEastFar(area, colors).buffer as ArrayBuffer);
+    return Response.json({ bounds: area.area.bounds, roads: [], trees: [[0, 0, 10, 8]] });
+  });
+  vi.stubGlobal('fetch', fetch);
+  const far = createEastFar({ dataRoot: '/data', quality: 'low', sceneZeroM: 323.8, strip: area.area.bounds,
+    view: () => view({ visible: ['east-s1', 'r16', 'east-s2'], built: [] }), mounted: id => id === 'r16', white() {} });
+  try {
+    far.setSeason(195);
+    far.tick(0);
+    await vi.waitFor(() => expect(far.rows).toHaveLength(1));
+    far.tick(500);
+    await vi.waitFor(() => expect(far.rows).toHaveLength(2));
+    far.tick(1000);
+    expect(far.shows('east-s1')).toBe(true);
+    expect(far.shows('r16')).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(6);
+    expect(marks).toEqual([8, 8]);
+    const maps = (far.group.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[])
+      .flatMap(mesh => mesh.material.map ? [mesh.material.map] : []);
+    expect(maps).toHaveLength(2);
+    const versions = maps.map(map => map.version);
+    far.setSeason(93);
+    await vi.waitFor(() => expect(decode).toHaveBeenCalledOnce());
+    far.setSeason(15);
+    release();
+    await vi.waitFor(() => expect(marks.slice(2)).toEqual([2.8, 2.8, 2.8]));
+    expect(maps[0].version).toBeGreaterThan(versions[0]);
+    expect(maps[1].version).toBeGreaterThan(versions[1]);
+    far.setSeason(16); // Auto, still bare.
+    far.cover('r16');
+    far.tick(1500);
+    expect(decode).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledTimes(6);
+    // A refused decode leaves that row alone and does not block the others.
+    decode.mockRejectedValueOnce(new Error('out of memory'));
+    far.setSeason(195);
+    await vi.waitFor(() => expect(marks.slice(5)).toEqual([8, 8]));
+    expect(fetch).toHaveBeenCalledTimes(6);
+  } finally { release(); far.dispose(); vi.unstubAllGlobals(); }
+});

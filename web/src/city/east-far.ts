@@ -11,7 +11,10 @@
  */
 import { HOUSE_BOX, OFFICE_BOX, patchFacades } from '../materials/facade';
 import * as THREE from 'three';
-import { frameOrTimeout, runBudgeted, runSync, sliceBudget } from '../core/slice';
+import { keepGreen } from '../landscape/dormancy';
+import { farCrown } from '../landscape/far-crown';
+import { cellRandom } from '../vignette/geom';
+import { breathe, frameOrTimeout, runBudgeted, runSync, sliceBudget } from '../core/slice';
 import { drawFreewayMedians } from '../terrain/freeway-median';
 import { groundMap } from '../terrain/ground-map';
 import { groundMaterial } from '../terrain/model';
@@ -78,7 +81,6 @@ export function rowsOnScreen(camera: THREE.Camera, groundY: number,
 const SKIRT = new THREE.Color('#b59676');
 const DECK = new THREE.Color('#3c455a'), DECK_SIDE = new THREE.Color('#bdb6a8');
 const bytes = (c: THREE.Color) => [c.r, c.g, c.b].map(v => Math.round(v * 255));
-const TREES = ['#5d7040', '#8d6a2f', '#8a4a2b', '#40603a'];
 const nearBoulevard = (x: number, step: number) => step === 40 && x >= boulevardRim.start && x + step <= boulevardRim.end;
 
 /** Whether the far cell from x0 meets the Freedom Parkway seam: S7's south edge, S8's north. */
@@ -320,25 +322,66 @@ export function sameRow(a: TerrainCity['bounds'], b: TerrainCity['bounds']) {
   return (['minX', 'maxX', 'minZ', 'maxZ'] as const).every(k => Math.abs(a[k] - b[k]) < .5);
 }
 
-/** City's ground map at the far form's scale, with the row's trees as dots. */
-export function farMap(city: TerrainCity & { trees?: number[][]; treeLowCount?: number }, quality: TerrainQuality, row: string, rail: readonly RowRailRun[]) {
+type CrownCity = TerrainCity & { trees?: number[][]; treeLowCount?: number };
+type Paint = {
+  bounds: TerrainCity['bounds']; crowns: Float32Array; rail: RowRailRun[];
+  base: Promise<Blob | null>; day: number;
+};
+
+// One compressed road base per held row, never another texture or a retained context.json.
+// 12 rows maximum. The current largest has 1,388 dominant trees and 275 rail points at most.
+function saveBase(canvas: HTMLCanvasElement) {
+  return new Promise<Blob | null>(resolve => {
+    try { canvas.toBlob(blob => resolve(blob && blob.size <= 512 * 1024 ? blob : null)); }
+    catch { resolve(null); }
+  });
+}
+
+function paintCrowns(ctx: CanvasRenderingContext2D, row: string, paint: Paint, day: number) {
+  const { crowns, bounds, rail } = paint;
+  // The lawn shader would turn January pines straw. Mark crowns in one
+  // alpha pass, before the rails cover them. Brown limbs are unaffected.
+  const radii = new Float32Array(crowns.length / 3);
+  for (let i = 0; i < crowns.length; i += 3) {
+    const x = crowns[i], z = crowns[i + 1];
+    const { scale, colour } = farCrown(cellRandom(x, z), day);
+    ctx.beginPath();
+    const radius = crowns[i + 2] * scale;
+    radii[i / 3] = radius;
+    ctx.arc(x, z, radius, 0, Math.PI * 2);
+    ctx.fillStyle = colour;
+    ctx.fill();
+  }
+  if (radii.length) {
+    ctx.beginPath();
+    for (let i = 0; i < crowns.length; i += 3) {
+      const x = crowns[i], z = crowns[i + 1], radius = radii[i / 3];
+      ctx.moveTo(x + radius, z);
+      ctx.arc(x, z, radius, 0, Math.PI * 2);
+    }
+    keepGreen(ctx);
+  }
+  paintFarRail(ctx, row, rail, bounds);
+  paint.day = day;
+}
+
+/** Snapshot before painting. The first frame never waits for PNG encoding. */
+function farMap(city: CrownCity, quality: TerrainQuality, row: string, rail: readonly RowRailRun[], day: number) {
   const texture = groundMap(farRoads(city), quality, undefined, FAR.pxPerM[quality]);
   const canvas = texture.image as HTMLCanvasElement, ctx = canvas.getContext('2d')!, b = city.bounds;
   const sx = canvas.width / (b.maxX - b.minX), sz = canvas.height / (b.maxZ - b.minZ);
   ctx.setTransform(sx, 0, 0, sz, -b.minX * sx, -b.minZ * sz);
-  const trees = (city.trees ?? []).slice(0, city.treeLowCount);
-  TREES.forEach((fill, k) => {
-    ctx.beginPath();
-    for (let i = k; i < trees.length; i += TREES.length) {
-      const [x, z, , radius] = trees[i];
-      ctx.moveTo(x + radius, z);
-      ctx.arc(x, z, radius, 0, Math.PI * 2);
-    }
-    ctx.fillStyle = fill;
-    ctx.fill();
-  });
-  paintFarRail(ctx, row, rail, b);
-  return texture;
+  const trees = city.trees ?? [], count = Math.min(trees.length, city.treeLowCount ?? trees.length);
+  const crowns = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const [x, z, , radius] = trees[i];
+    crowns[i * 3] = x; crowns[i * 3 + 1] = z; crowns[i * 3 + 2] = radius;
+  }
+  const ground = rail.filter(run => run.kind === 'ground');
+  const retain = count > 0 && count <= 2048 && ground.reduce((n, run) => n + run.pts.length, 0) <= 512;
+  const paint = { bounds: b, crowns, rail: ground, day, base: retain ? saveBase(canvas) : Promise.resolve(null) };
+  paintCrowns(ctx, row, paint, day);
+  return { texture, paint: retain ? paint : undefined };
 }
 
 type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -438,7 +481,7 @@ export function farWindows(draw: THREE.BufferGeometry, parts: readonly THREE.Buf
   draw.setAttribute('aBase', new THREE.BufferAttribute(bases, 1));
 }
 
-type Held = FarRow & { railGround?: Pick<PlaceholderAreaData, 'area' | 'ground'>; shown: boolean; joined?: boolean; lamps?: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; peak: number }[] };
+type Held = FarRow & { paint?: Paint; railGround?: Pick<PlaceholderAreaData, 'area' | 'ground'>; shown: boolean; joined?: boolean; lamps?: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; peak: number }[] };
 
 declare const __CITY_STRIP__: boolean;
 export function createEastFar(o: {
@@ -481,6 +524,58 @@ export function createEastFar(o: {
   let r16: ReturnType<typeof meshes> | undefined;
   let preparing: Promise<void> | undefined;
   let retrying: Promise<void> | undefined;
+
+  let day = 180, refreshing = false;
+  // One decode at a time. A pick during a decode supersedes it, including rows
+  // already visited. Newly loaded rows read day after their last build yield.
+  async function refresh() {
+    refreshing = true;
+    const changed = new Set<THREE.CanvasTexture>();
+    try {
+      for (;;) {
+        const target = day;
+        for (const [row, entry] of held) {
+          const paint = entry.paint;
+          if (!paint || paint.day === target) continue;
+          await breathe();
+          if (disposed || o.signal?.aborted) return;
+          if (target !== day) break;
+          const base = await paint.base;
+          if (!base) continue;
+          let bitmap: ImageBitmap;
+          try { bitmap = await createImageBitmap(base); }
+          catch { continue; } // A refused decode leaves the old map intact.
+          try {
+            if (disposed || o.signal?.aborted) return;
+            if (target !== day) break;
+            if (held.get(row) !== entry) continue;
+            const texture = row === 'r16' ? r16?.texture : strip?.texture;
+            if (!texture) continue;
+            const ctx = (texture.image as HTMLCanvasElement).getContext('2d');
+            if (!ctx) continue;
+            const b = paint.bounds, origin = row === 'r16' ? b : o.strip, px = FAR.pxPerM[o.quality];
+            ctx.save();
+            try {
+              ctx.setTransform(px, 0, 0, px, -origin.minX * px, -origin.minZ * px);
+              ctx.beginPath();
+              ctx.rect(b.minX, b.minZ, b.maxX - b.minX, b.maxZ - b.minZ);
+              ctx.clip();
+              // Copy replaces even translucent ground without first blanking the live map.
+              ctx.globalCompositeOperation = 'copy';
+              ctx.drawImage(bitmap, b.minX, b.minZ, b.maxX - b.minX, b.maxZ - b.minZ);
+              ctx.globalCompositeOperation = 'source-over';
+              paintCrowns(ctx, row, paint, target);
+              changed.add(texture);
+            } finally { ctx.restore(); }
+          } finally { bitmap.close(); }
+        }
+        if (day === target) break;
+      }
+    } finally {
+      refreshing = false;
+      if (!disposed) for (const texture of changed) texture.needsUpdate = true;
+    }
+  }
 
   function makeStrip() {
     const canvas = document.createElement('canvas'), px = FAR.pxPerM[o.quality];
@@ -573,11 +668,12 @@ export function createEastFar(o: {
       // Yield between triangulation and canvas painting on the streaming path.
       if (sliceBudget()) await frameOrTimeout();
       if (disposed || o.signal?.aborted) return;
-      r16 = meshes(farMap(city, o.quality, row, farRailRuns(city)));
+      const { texture, paint } = farMap(city, o.quality, row, farRailRuns(city), day);
+      r16 = meshes(texture);
       r16.land.geometry = form.land;
       farWindows(form.masses, [form.masses]);
       r16.masses.geometry = form.masses;
-      held.set(row, { ...form, shown: false });
+      held.set(row, { ...form, paint, shown: false });
       return;
     }
     // Spread over frames, as a row's own build is.
@@ -586,7 +682,7 @@ export function createEastFar(o: {
     if (disposed || o.signal?.aborted || !wanted.includes(row)) { bridge?.dispose(); return; }
     strip ??= makeStrip();
     const rail = farRailRuns(city);
-    const map = farMap(city, o.quality, row, rail), px = FAR.pxPerM[o.quality], b = city.bounds;
+    const { texture: map, paint } = farMap(city, o.quality, row, rail, day), px = FAR.pxPerM[o.quality], b = city.bounds;
     // Cleared first, so the row's alpha (ground-map.ts keepGreen) lands as painted.
     strip.canvas.getContext('2d')!.clearRect((b.minX - o.strip.minX) * px, (b.minZ - o.strip.minZ) * px, (b.maxX - b.minX) * px, (b.maxZ - b.minZ) * px);
     strip.canvas.getContext('2d')!.drawImage(map.image as HTMLCanvasElement,
@@ -608,7 +704,7 @@ export function createEastFar(o: {
     // Keep only the two small height grids. A view would pin the entire decoded file.
     const railGround = rail.length && hulseyRow(city)
       ? { area: far.area.area, ground: far.area.ground.slice() } : undefined;
-    held.set(row, { ...form, lamps, railGround, shown: false });
+    held.set(row, { ...form, paint, lamps, railGround, shown: false });
   }
 
   function request(row: string, now = performance.now()) {
@@ -650,6 +746,15 @@ export function createEastFar(o: {
       const state = inputs.get(id);
       return failed.has(id) ? !state || state.retries >= 1 : (state?.retries ?? 0) >= 2;
     }} : {}),
+    setSeason(value: number) {
+      // Auto needs no work on the flat parts of the calendar, even at
+      // the earliest blossom and latest leaf drop (±14 days per tree).
+      if (value >= 359 || value <= 61) value = 15;
+      else if (value >= 175 && value <= 250) value = 195;
+      if (day === value || disposed) return;
+      day = value;
+      if (!refreshing && held.size) void refresh();
+    },
     /** City's darkness, for the far forms that have lamps. */
     setNight(value: number) {
       night.value = value;

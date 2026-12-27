@@ -2696,6 +2696,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     sliceInput.dayOfYear = skyDay = day;
     dormancy.value = dormancyAt(day);
     (terrain ?? world).setSeason(day);
+    eastFar?.setSeason(day);
     east?.setSeason(day);
     north?.setSeason(day);
     if (mosaic) for (const a of mosaic.patches.values()) if (a !== mounting) a.setSeason(day);
