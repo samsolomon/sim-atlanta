@@ -385,6 +385,32 @@ describe('far row retry', () => {
     try { await run({ tick, far, urls, recover: () => { broken = false; }, hold }); }
     finally { far.dispose(); warn.mockRestore(); vi.unstubAllGlobals(); }
   }
+  it('shades the Ponce tower and roof without dimming their night lighting', async () => {
+    const { buildings } = JSON.parse(readFileSync(new URL('../../../pipeline/prototypes/square-board/east-s6/context.json', import.meta.url), 'utf8'));
+    const bounds = { minX: 2389, maxX: 2429, minZ: -2162, maxZ: -2122 };
+    const site = { ...area, area: { ...area.area, bounds, ox: 2409, oz: -2142, landmarks: 1 } };
+    const ctx = { setTransform() {}, beginPath() {}, fill() {}, fillRect() {}, drawImage() {}, clearRect() {} };
+    groundMapMock.mockImplementation(() => new THREE.CanvasTexture({ getContext: () => ctx, width: 10, height: 10 } as unknown as HTMLCanvasElement));
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+    vi.stubGlobal('fetch', async (url: string) => url.endsWith('.bin.gz')
+      ? new Response(encodeEastFar(site, colors).buffer as ArrayBuffer) : Response.json({ bounds, buildings, roads: [] }));
+    const far = createEastFar({ dataRoot: '/data', quality: 'low', sceneZeroM: 323.8, strip: bounds,
+      view: () => view({ visible: ['east-s6'], built: [] }), mounted: () => false, white() {} });
+    try {
+      far.setWet(.75);
+      far.tick(0);
+      await vi.waitFor(() => expect(far.rows).toEqual(['east-s6']));
+      far.setNight(1);
+      const meshes = far.group.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[];
+      const lamps = meshes.map(m => m.material).filter(m => m.emissive.getHex() !== 0);
+      expect(lamps).toHaveLength(5);
+      const peaks = lamps.map(m => m.emissiveIntensity);
+      expect(lamps.every(m => m.color.r === .775)).toBe(true);
+      far.setWet(0);
+      expect(lamps.every(m => m.color.r === 1)).toBe(true);
+      expect(lamps.map(m => m.emissiveIntensity)).toEqual(peaks);
+    } finally { far.dispose(); vi.unstubAllGlobals(); }
+  });
   it('wets both east and R16 surfaces, including late arrivals and hidden standby maps', async () => {
     await exercise(503, async ({ far, tick, recover }) => {
       recover();

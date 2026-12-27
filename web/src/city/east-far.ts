@@ -599,6 +599,7 @@ export function createEastFar(o: {
     const lamps = form.glows?.map(({ geometry, emissive, peak }) => {
       // The masses' material with a lamp colour: the same program, so night adds no shader.
       const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive, emissiveIntensity: night.value * peak }));
+      mesh.material.color.setScalar(wet);
       mesh.raycast = () => {};
       mesh.visible = false;
       group.add(mesh);
@@ -662,6 +663,8 @@ export function createEastFar(o: {
         part?.land.material.color.setScalar(shade);
         part?.masses.material.color.setScalar(shade);
       }
+      // Ponce’s night meshes also carry the daytime tower brick and roof.
+      for (const entry of held.values()) for (const { mesh } of entry.lamps ?? []) mesh.material.color.setScalar(shade);
     },
     /** Per frame. */
     tick(now: number) {
