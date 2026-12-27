@@ -12,7 +12,7 @@
 import { HOUSE_BOX, OFFICE_BOX, patchFacades } from '../materials/facade';
 import * as THREE from 'three';
 import { keepGreen } from '../landscape/dormancy';
-import { farCrown, farCrownDay } from '../landscape/far-crown';
+import { FAR_CROWN_SHADES, farCrown, farCrownDay } from '../landscape/far-crown';
 import { cellRandom } from '../vignette/geom';
 import { breathe, frameOrTimeout, runBudgeted, runSync, sliceBudget } from '../core/slice';
 import { drawFreewayMedians } from '../terrain/freeway-median';
@@ -339,28 +339,31 @@ function saveBase(canvas: HTMLCanvasElement) {
 
 function paintCrowns(ctx: CanvasRenderingContext2D, row: string, paint: Paint, day: number) {
   const { crowns, bounds, rail } = paint;
-  // The lawn shader would turn January pines straw. Mark crowns in one
-  // alpha pass, before the rails cover them. Brown limbs are unaffected.
-  const radii = new Float32Array(crowns.length / 3);
-  for (let i = 0; i < crowns.length; i += 3) {
-    const x = crowns[i], z = crowns[i + 1];
-    const { scale, colour } = farCrown(cellRandom(x, z), day);
-    ctx.beginPath();
-    const radius = crowns[i + 2] * scale;
-    radii[i / 3] = radius;
-    ctx.arc(x, z, radius, 0, Math.PI * 2);
-    ctx.fillStyle = colour;
-    ctx.fill();
+  // As on the live map, each shade owns one path. One nonzero fill for
+  // the entire bare canopy keeps overlaps as transparent as a single tree.
+  const groups = new Map<string, { style: ReturnType<typeof farCrown>; indices: number[] }>();
+  for (let slot = 0; slot < FAR_CROWN_SHADES; slot++) {
+    for (let i = slot * 3; i < crowns.length; i += 3 * FAR_CROWN_SHADES) {
+      const style = farCrown(cellRandom(crowns[i], crowns[i + 1]), day, i / 3);
+      let group = groups.get(style.colour);
+      if (!group) groups.set(style.colour, group = { style, indices: [] });
+      group.indices.push(i);
+    }
   }
-  if (radii.length) {
+  const alpha = ctx.globalAlpha;
+  for (const { style, indices } of [...groups.values()].sort((a, b) => a.style.opacity - b.style.opacity)) {
     ctx.beginPath();
-    for (let i = 0; i < crowns.length; i += 3) {
-      const x = crowns[i], z = crowns[i + 1], radius = radii[i / 3];
+    for (const i of indices) {
+      const x = crowns[i], z = crowns[i + 1], radius = crowns[i + 2] / 10;
       ctx.moveTo(x + radius, z);
       ctx.arc(x, z, radius, 0, Math.PI * 2);
     }
-    keepGreen(ctx);
+    ctx.fillStyle = style.colour;
+    ctx.globalAlpha = style.opacity;
+    ctx.fill();
+    if (style.managed) keepGreen(ctx);
   }
+  ctx.globalAlpha = alpha;
   paintFarRail(ctx, row, rail, bounds);
   paint.day = day;
 }
@@ -375,7 +378,8 @@ function farMap(city: CrownCity, quality: TerrainQuality, row: string, rail: rea
   const crowns = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
     const [x, z, , radius] = trees[i];
-    crowns[i * 3] = x; crowns[i * 3 + 1] = z; crowns[i * 3 + 2] = radius;
+    // Store radii as decimetres so every mapped tenth survives the Float32 round trip.
+    crowns[i * 3] = x; crowns[i * 3 + 1] = z; crowns[i * 3 + 2] = radius * 10;
   }
   const ground = rail.filter(run => run.kind === 'ground');
   const retain = count > 0 && count <= 2048 && ground.reduce((n, run) => n + run.pts.length, 0) <= 512;
