@@ -562,7 +562,8 @@ function build() {
     track.visible = longTrack.visible = false;
     ground.material = floorMaterial;
     ground.scale.setScalar(4.3);
-    sun.position.set(-170, 280, 205);
+    if (model === 'armour-shop') sun.position.set(240, 172, 110);
+    else sun.position.set(-170, 280, 205);
     sun.shadow.normalBias = .16;
     Object.assign(sun.shadow.camera, { left: -160, right: 160, top: 160, bottom: -160, far: 730 });
     sun.shadow.camera.updateProjectionMatrix();
@@ -571,6 +572,29 @@ function build() {
     document.title = item.name + ' · Model Lab · Sim Atlanta';
     document.getElementById('blurb')!.textContent = item.description;
     landmarkScene = createLandmarkScene(model, treeQuality === 'low');
+    if (model === 'armour-shop') {
+      const bounds = new THREE.Box3().setFromObject(landmarkScene.group);
+      const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+      const padding = 25;
+      const presetFar = Math.max(...Object.values(LANDMARKS[model].views).map(({ pos }) =>
+        sphere.center.distanceTo(new THREE.Vector3(...pos)) + sphere.radius + padding));
+      // The in-app view fits the camera to the stage and raises far itself; a tier rebuild must not lower it.
+      camera.far = embedded ? Math.max(camera.far, presetFar) : presetFar;
+      camera.updateProjectionMatrix();
+
+      // Move the directional light back along the same ray and fit in its own view space.
+      sun.position.setLength(sphere.radius + sphere.center.length() + 2 * padding);
+      const shadow = sun.shadow.camera;
+      shadow.position.copy(sun.position);
+      shadow.lookAt(sun.target.position);
+      shadow.updateMatrixWorld(true);
+      const litBounds = bounds.applyMatrix4(shadow.matrixWorldInverse).expandByScalar(padding);
+      Object.assign(shadow, {
+        left: litBounds.min.x, right: litBounds.max.x, bottom: litBounds.min.y, top: litBounds.max.y,
+        far: -litBounds.min.z,
+      });
+      shadow.updateProjectionMatrix();
+    }
     landmarkScene.setNight(night.value);
     scene.add(landmarkScene.group);
     landscapeReport.textContent = `${landmarkScene.triangles.toLocaleString()} triangles, ${landmarkScene.draws} draws before shadows.`;
@@ -1025,6 +1049,14 @@ function fitModel(animate: boolean) {
 }
 document.addEventListener('lab-layout', () => fitModel(true));
 
+function viewFov(fov: number) {
+  if (embedded || model !== 'armour-shop' || (activePreset !== 'Front' && activePreset !== 'Top')) return fov;
+  // The standalone sidebar can narrow the stage. Keep the full yard in the wide presets.
+  return THREE.MathUtils.radToDeg(2 * Math.atan(
+    Math.tan(THREE.MathUtils.degToRad(fov / 2)) * Math.max(1, 1.45 / camera.aspect),
+  ));
+}
+
 function view(name: string) {
   const v = presets[name];
   if (!v) return;
@@ -1036,7 +1068,7 @@ function view(name: string) {
   const dx = embedded ? 0 : station?.trainX ?? 0;
   camera.position.x += dx;
   controls.target.x += dx;
-  camera.fov = v.fov;
+  camera.fov = viewFov(v.fov);
   presetNear = camera.near = v.near ?? 0.1;
   camera.updateProjectionMatrix();
   controls.update();
@@ -1068,6 +1100,7 @@ function resize() {
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
   camera.aspect = w / Math.max(1, h);
+  if (!embedded && model === 'armour-shop' && activePreset) camera.fov = viewFov(presets[activePreset].fov);
   camera.updateProjectionMatrix();
   const pr = renderer.getPixelRatio();
   ink.uniforms.uTexel.value.set(1 / (w * pr), 1 / (h * pr));
@@ -1080,9 +1113,13 @@ resize();
 
 function setNight(on: boolean) {
   night.value = on ? 1 : 0;
-  hemi.intensity = on ? 0.5 : 1.5;
-  hemi.color.set(on ? '#5d6fa8' : '#eef2f8');
-  sun.intensity = on ? 0.15 : 2.6;
+  const armour = model === 'armour-shop';
+  const yardFloodlit = on && armour;
+  sun.color.set(armour ? '#eef4ff' : '#fff3df');
+  hemi.groundColor.set(armour ? '#a2a6a3' : '#a08f78');
+  hemi.intensity = on ? (yardFloodlit ? .80 : .50) : 1.5;
+  hemi.color.set(on ? (yardFloodlit ? '#879bc1' : '#5d6fa8') : '#eef2f8');
+  sun.intensity = on ? (yardFloodlit ? 1.05 : .15) : 2.6;
   bg.set(on ? '#1f2535' : '#e9e5dc');
   floorMaterial.color.set(on ? '#2a3040' : '#d9d3c6');
   trees?.setNight?.(night.value);
@@ -1280,6 +1317,7 @@ function setModel(id: Model) {
   renderingButtons();
   document.querySelectorAll<HTMLButtonElement>('[data-model]').forEach(button =>
     button.setAttribute('aria-pressed', String(button.dataset.model === entry)));
+  setNight(night.value === 1);
   build();
   variantControls();
   view(id === 'generic' || id === 'lineup' || isMaterial(id) || Object.hasOwn(SPECIES, id) ? 'Front' : '¾ front');

@@ -1,0 +1,318 @@
+{
+  "presets": {
+    "150": {
+      "target": [
+        61,
+        6.7,
+        6
+      ],
+      "direction": [
+        1,
+        0.12,
+        0.17
+      ],
+      "distance": 150,
+      "fov": 34
+    },
+    "540": {
+      "target": [
+        27,
+        9,
+        13
+      ],
+      "direction": [
+        1,
+        0.034,
+        0.145
+      ],
+      "distance": 540,
+      "fov": 15
+    },
+    "fan": {
+      "target": [
+        50,
+        3.4,
+        -29
+      ],
+      "direction": [
+        1,
+        0.029,
+        -0.035
+      ],
+      "distance": 540,
+      "fov": 19
+    },
+    "overview": {
+      "target": [
+        24,
+        2,
+        -9
+      ],
+      "direction": [
+        0.35,
+        0.83,
+        0.25
+      ],
+      "distance": 540,
+      "fov": 53
+    },
+    "seam": {
+      "target": [
+        -356,
+        7,
+        226
+      ],
+      "direction": [
+        0.53,
+        0.62,
+        0.52
+      ],
+      "distance": 150,
+      "fov": 42
+    },
+    "aerial": {
+      "target": [
+        -6,
+        9,
+        2
+      ],
+      "direction": [
+        0.018,
+        1,
+        0.15
+      ],
+      "distance": 540,
+      "fov": 29
+    },
+    "west": {
+      "target": [
+        -65,
+        6.7,
+        12
+      ],
+      "direction": [
+        -1,
+        0.16,
+        -0.2
+      ],
+      "distance": 150,
+      "fov": 36
+    }
+  },
+  "results": {
+    "high": {
+      "shell": [
+        {
+          "triangles": 1854,
+          "bytes": 144612,
+          "shader": "MeshLambertMaterial",
+          "textureCount": 0
+        },
+        {
+          "triangles": 440,
+          "bytes": 23760,
+          "shader": "MeshLambertMaterial",
+          "textureCount": 0
+        }
+      ],
+      "approach": {
+        "triangles": 28352,
+        "bytes": 1531008,
+        "shader": "MeshLambertMaterial",
+        "textureCount": 0
+      },
+      "stock": {
+        "triangles": 28048,
+        "bytes": 672000,
+        "draws": 12
+      },
+      "combined": {
+        "triangles": 58694,
+        "bytes": 2371380,
+        "draws": 15
+      },
+      "shellWithoutMasts": {
+        "triangles": 2086,
+        "bytes": 152532,
+        "draws": 2
+      },
+      "approachWithoutFan": {
+        "triangles": 19948,
+        "bytes": 1077192,
+        "draws": 1
+      },
+      "far": {
+        "triangles": 7336,
+        "bytes": 424320,
+        "draws": 3
+      },
+      "farRailAndStock": {
+        "triangles": 5882,
+        "bytes": 317628,
+        "draws": 1
+      }
+    },
+    "low": {
+      "shell": [
+        {
+          "triangles": 1174,
+          "bytes": 91572,
+          "shader": "MeshLambertMaterial",
+          "textureCount": 0
+        },
+        {
+          "triangles": 280,
+          "bytes": 15120,
+          "shader": "MeshLambertMaterial",
+          "textureCount": 0
+        }
+      ],
+      "approach": {
+        "triangles": 9872,
+        "bytes": 533088,
+        "shader": "MeshLambertMaterial",
+        "textureCount": 0
+      },
+      "stock": {
+        "triangles": 28048,
+        "bytes": 672000,
+        "draws": 12
+      },
+      "combined": {
+        "triangles": 39374,
+        "bytes": 1311780,
+        "draws": 15
+      },
+      "shellWithoutMasts": {
+        "triangles": 1246,
+        "bytes": 90852,
+        "draws": 2
+      },
+      "approachWithoutFan": {
+        "triangles": 3922,
+        "bytes": 211788,
+        "draws": 1
+      },
+      "far": {
+        "triangles": 7336,
+        "bytes": 424320,
+        "draws": 3
+      },
+      "farRailAndStock": {
+        "triangles": 5882,
+        "bytes": 317628,
+        "draws": 1
+      }
+    }
+  },
+  "standalone": {
+    "Front-day": {
+      "seam": [
+        -0.8938688208018185,
+        0.0809176046219091,
+        0.9950305454800105
+      ],
+      "far": 1104.5791413366733,
+      "aspect": 1.489833641404806,
+      "shadow": [
+        -425.81946991784054,
+        267.4930415070503,
+        -289.07347689949364,
+        257.78752790276485,
+        938.4998990684073
+      ],
+      "pos": [
+        581.0000000000002,
+        23.99999999999998,
+        -35
+      ],
+      "target": [
+        41,
+        7.000000000000001,
+        -28.000000000000004
+      ],
+      "fov": 24.000000000000004
+    },
+    "Top-day": {
+      "seam": [
+        -0.8814388445393596,
+        -0.8406555747569122,
+        0.9717822423458141
+      ],
+      "far": 1104.5791413366733,
+      "aspect": 1.489833641404806,
+      "shadow": [
+        -425.81946991784054,
+        267.4930415070503,
+        -289.07347689949364,
+        257.78752790276485,
+        938.4998990684073
+      ],
+      "pos": [
+        12,
+        645,
+        20.000000000001734
+      ],
+      "target": [
+        12,
+        0,
+        -4
+      ],
+      "fov": 52
+    },
+    "Front-night": {
+      "seam": [
+        -0.8938688208018185,
+        0.0809176046219091,
+        0.9950305454800105
+      ],
+      "far": 1104.5791413366733,
+      "aspect": 1.489833641404806,
+      "shadow": [
+        -425.81946991784054,
+        267.4930415070503,
+        -289.07347689949364,
+        257.78752790276485,
+        938.4998990684073
+      ],
+      "pos": [
+        581.0000000000002,
+        23.99999999999998,
+        -35
+      ],
+      "target": [
+        41,
+        7.000000000000001,
+        -28.000000000000004
+      ],
+      "fov": 24.000000000000004
+    },
+    "Top-night": {
+      "seam": [
+        -0.8814388445393596,
+        -0.8406555747569122,
+        0.9717822423458141
+      ],
+      "far": 1104.5791413366733,
+      "aspect": 1.489833641404806,
+      "shadow": [
+        -425.81946991784054,
+        267.4930415070503,
+        -289.07347689949364,
+        257.78752790276485,
+        938.4998990684073
+      ],
+      "pos": [
+        12,
+        645,
+        20.000000000001734
+      ],
+      "target": [
+        12,
+        0,
+        -4
+      ],
+      "fov": 52
+    }
+  }
+}

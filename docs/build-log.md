@@ -7839,3 +7839,16 @@ Two hundred metres into Buckhead the [winter view](log/strip-band/1000-day.webp)
 ### 27 December 2026 · Rain at the edge of Brookwood Hills
 
 At the north edge of R16, rain fell on both sides but only the southern grass got darker. [Looking down through a gap in the trees](log/wet-far/ground.webp), the northern grass was 52% brighter on Low at 540 metres. Giving the distant ground, buildings and incoming tiles the same rain response brought that difference down to 1%. In clear weather the ratio stayed at 0.956. [Seen from lower down](log/wet-far/detail-rain.webp), the bigger difference is how many trees stand up when the detailed row arrives.
+## 2026-12-27 · Seven ways into the Armour repair shop
+
+From the east, the shop looks like six doors in a single wall. The seventh track goes into a shorter bay set back beside the control tower. OpenStreetMap traces that passage for 73 metres, roughly half the length of the main six. The 2018 lidar puts the top of the roof about 20 metres above the apron, and an old night photograph shows how much of the roofline is glass. The lab keeps all fourteen door thresholds clear. Its Low shell and lights take 1,246 triangles and two draws. The visible approaches account for another 3,922 triangles on Low and 19,948 on High. [Day and night views, photograph links and prices](handoffs/armour-shop.md)
+
+![Armour Yard repair shop from its east approach, in daylight and full night](log/armour-shop/01-east-doors-150m.webp)
+
+## 2026-12-27 · A full-looking yard on two detailed trains
+
+From the buffer ends, the photo is a line of orange stops, silver trains and white floodlights, with the shop behind them. Nine mapped roads now set that view in the lab. Seven trains use 24 triangles per car, enough to preserve the window band and roof line next to two detailed CQ400 sets. They add 1,008 triangles and 54,432 bytes in the track batch. The complete model takes 1.31 MB on Low and 2.37 MB on High, with 15 draws on either tier. The separate Low far form takes 424 kB and assigns 1,296 triangles and 69,984 bytes to all nine sets. The surprise was at the other end of the yard. The old board’s lead reaches the seam about 10 m above the shop apron, so the continuation begins at the fitted railhead and keeps its grade before descending into the fan. [Matched day and night, measurements and source links](handoffs/armour-shop.md)
+
+![The Armour Yard storage fan from the buffer ends, in daylight and full night](log/armour-shop/00-level-b-fan-540m.webp)
+
+On review, four roads could reach the shops from the east but stopped on the west side. Two short surveyed chords, 80 metres together, connect those west approaches to the outer spine. The same yard also stretched beyond the lab's 900 m camera depth. Fitting the depth and shadow volume to the yard brings the lead and the shadows of the outer masts and parked cars into the standalone views. [Front and Top, day and night](log/armour-shop/07-standalone-front-top.webp)
