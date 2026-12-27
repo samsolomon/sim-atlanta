@@ -1,12 +1,16 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Group, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { sceneToLonLat } from '../core/places';
 import { makeProjector } from '../core/scene-data';
 import { cityFreightCard } from '../map/card';
-import type { BoardRect, LiveBus, RoutesFile, TrainState } from '../model/types';
-import { pointAt } from '../sched/engine';
+import type { BoardRect, BoardsFile, TimetableFile, LiveBus, RoutesFile, TrainState } from '../model/types';
+import { atlanta, ordinaryDay } from '../testing/feed-days';
+import { railInputs } from '../testing/rail-inputs';
+import { Schedule, pointAt } from '../sched/engine';
 import type { TransportRun } from '../terrain/transport-data';
 import { GroundGrid } from '../terrain/grid';
 import { createSurfaceTransport } from '../terrain/transport';
@@ -35,7 +39,24 @@ const root = resolve(__dirname, '../../public/data');
 const read = (name: string) => JSON.parse(readFileSync(resolve(root, name + '.json'), 'utf8'));
 const origin = { lon: -84.3916, lat: 33.7539 },
   project = makeProjector(origin);
-const staged = existsSync(resolve(root, 'scene/downtown/vignette.json')) && existsSync(resolve(root, 'scene/boards.json'));
+const staged = railInputs(root, [
+  'ga/routes.json', 'ga/timetable.json', 'ga/vehicle-types.json', 'scene/boards.json',
+  'scene/downtown/vignette.json', 'scene/downtown/scene.json', 'scene/downtown/ground.json',
+  'scene/downtown/ground.i16', 'scene/square-board/brookwood-station/context.json',
+  'scene/square-board/r16/context.json',
+]);
+
+it('allows an unstaged checkout locally but rejects missing and empty release inputs', () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'rail-inputs-'));
+  try {
+    writeFileSync(resolve(dir, 'empty'), '');
+    const files = ['missing', 'empty'];
+    expect(railInputs(dir, files, false)).toBe(false);
+    expect(() => railInputs(dir, files, true)).toThrow('Missing or empty rail inputs: missing, empty');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 it('keeps disconnected rows separate and never moves a train when a row mounts', () => {
   const white = new Set(['east-s10']);
@@ -73,6 +94,132 @@ it('keeps disconnected rows separate and never moves a train when a row mounts',
 describe.skipIf(!staged)('City route sweep with staged board and feed', () => {
   const rf: RoutesFile = staged ? read('ga/routes') : ({ paths: [] } as unknown as RoutesFile);
   const boxes: BoardRect[] = staged ? read('scene/boards').boards.map((b: { bounds: BoardRect }) => b.bounds) : [];
+
+  const brookwood = northLineTracks(rows['brookwood-station'] as TransportRun[], -5700);
+  const r16 = northLineTracks(axes.map(a => ({ name: a.name, pts: a.pts as P2[] })), -6500);
+  const drawnNorthPaths = () => northLinePaths(rf, origin,
+    brookwood.map((line, i) => new Line([...line.pts, ...r16[i].pts.slice(1)])));
+
+  // Independent of the emitted board list. The two northern cells have
+  // timetable evidence only until the candidate track packet is placed.
+  // Five Points local metres, +z south. Hash only the ordered North Line
+  // source IDs and centre lines, never adjacent buildings or freight.
+  const coverage = [
+    { owner: 'brookwood-station', north: -5700, south: -4900, x: [-1000, 1800], source: 'rail',
+      digest: '8613e974749239cd5e3f3420e620063c7d6fb4ed6bc4c4bfedca57cfb7a8daf5' },
+    { owner: 'r16', north: -6500, south: -5700, x: [-1000, 1800], source: 'rail',
+      digest: '10fc15e0f6592f7f6f7a5dbee24f913b4d8223740fa3232bf98ebbc3db58d1b0' },
+    { owner: '0/40/31', north: -7300, south: -6500, x: [1400, 2200], source: 'path' },
+    { owner: '0/40/30', north: -8100, south: -7300, x: [1400, 2200], source: 'path' },
+  ] as const;
+
+  it('requires both North Line mains and their shared ports in every staged rail row', () => {
+    const { boards }: BoardsFile = read('scene/boards');
+    expect(coverage.map(r => r.owner)).toEqual(['brookwood-station', 'r16', '0/40/31', '0/40/30']);
+    expect(coverage.filter(r => r.source === 'rail').map(r => r.owner)).toEqual(['brookwood-station', 'r16']);
+    for (const [i, row] of coverage.entries()) {
+      expect(row.north, row.owner).toBeLessThan(row.south);
+      if (i) expect(row.south, row.owner).toBe(coverage[i - 1].north);
+    }
+    let previous: { id: string; ports: P2[] } | undefined;
+    for (const cell of coverage) {
+      const { owner, north, south, x } = cell;
+      if (cell.source !== 'rail') continue;
+      const matches = boards.filter(b => b.id === owner);
+      expect(matches, owner).toHaveLength(1);
+      const [row] = matches;
+      expect(row.section).toBe(owner);
+      expect(row.bounds, owner).toEqual({ minX: x[0], maxX: x[1], minZ: north, maxZ: south });
+      expect(row.files.context).toBe('scene/square-board/' + owner + '/context.json');
+      const context = read('scene/square-board/' + owner + '/context');
+      expect(context.bounds).toEqual(row.bounds);
+      expect(context.source.sha256).toMatch(/^[a-f0-9]{64}$/);
+      expect(context.terrainTransport.version).toBe(1);
+      const rail: (TransportRun & { id: string })[] = context.terrainTransport.rail;
+      const mains = rail.filter(r => r.name === 'MARTA North Line');
+      const lines = northLineTracks(mains, north);
+      expect(lines, owner).toHaveLength(2);
+      expect(lines.map(l => l.pts[0][1]), owner).toEqual([south, south]);
+      expect(lines[0].pts[0], owner).not.toEqual(lines[1].pts[0]);
+      const ports = lines.map(l => l.pts.at(-1)!);
+      expect(ports.map(p => p[1]), owner).toEqual([north, north]);
+      expect(ports[0], owner).not.toEqual(ports[1]);
+      if (previous) {
+        expect(row.neighbors).toContain(previous.id);
+        expect(lines.map(l => l.pts[0]), owner + ' at z=' + south).toEqual(previous.ports);
+      }
+      // The checked-in art axes stop at the Brookwood portal in the south.
+      // Their north ports round independently from the staged context to cm.
+      const art = owner === 'r16' ? r16 : brookwood;
+      expect(art, owner).toHaveLength(2);
+      if (previous) {
+        for (const [i, [x, z]] of previous.ports.entries()) {
+          const [ax, az] = art[i].pts[0];
+          expect(Math.hypot(ax - x, az - z), owner + ' south main ' + i).toBeLessThan(0.02);
+        }
+      }
+      for (const [i, port] of ports.entries()) {
+        const [ax, az] = art[i].pts.at(-1)!;
+        expect(Math.hypot(ax - port[0], az - port[1]), owner + ' main ' + i).toBeLessThan(0.02);
+      }
+      const bytes = JSON.stringify(mains.map(({ id, pts }) => [id, pts]));
+      expect(createHash('sha256').update(bytes).digest('hex'), owner).toBe(cell.digest);
+      previous = { id: owner, ports };
+    }
+  });
+
+  it('requires scheduled Red and Gold paths through every row to Lindbergh in both directions', () => {
+    const tf: TimetableFile = read('ga/timetable');
+    const schedule = new Schedule(rf, tf, read('ga/vehicle-types'));
+    const service = tf.timetables.find(t => t.feed === 'marta')!;
+    const day = ordinaryDay(service.services);
+    // The timetable encodes the pattern index in the trip id (Schedule.stopsAhead).
+    const patternOf = (t: TrainState) => service.patterns[Number(/^marta:trip:(\d+)-/.exec(t.id)?.[1])];
+    const drawn = drawnNorthPaths();
+    const trains = schedule.trainsAt(atlanta(day, '14:00'));
+    const quiet = schedule.trainsAt(atlanta(day, '03:30'));
+    const stops = new Set(rf.stops.filter(s => {
+      const [x, z] = project(s.lon, s.lat);
+      return s.name === 'LINDBERGH CENTER STATION' && Math.hypot(x - 2030, z + 7615) < 175;
+    }).map(s => s.id));
+    expect(stops.size).toBeGreaterThan(0);
+    for (const route of ['marta:route:RED', 'marta:route:GOLD']) {
+      expect(quiet.filter(t => t.routeId === route), route + ' at 03:30').toHaveLength(0);
+      const active = trains.filter(t => t.routeId === route);
+      expect(new Set(active.map(t => t.id)).size).toBe(active.length);
+      for (const dir of [-1, 1]) {
+        const label = route + (dir === -1 ? ' north' : ' south') + ' on ' + day;
+        // A Red short turn starting or ending at Lindbergh is not a through trip.
+        const trips = active.filter(t => {
+          const pattern = patternOf(t);
+          expect(pattern, t.id).toMatchObject({ routeId: route, pathId: t.pathId });
+          if (stops.has(pattern.stops[0]) || stops.has(pattern.stops.at(-1)!)) return false;
+          const path = schedule.path(t.pathId)!;
+          return Math.sign(path.coords[1] - path.coords.at(-1)!) === dir;
+        });
+        expect(trips.length, label).toBeGreaterThan(0);
+        for (const t of trips) {
+          expect(drawn.get(t.pathId), t.id).toMatchObject({ route, dir: -dir });
+          expect(t.s.tier, t.id).toBe('scheduled');
+          const path = schedule.path(t.pathId)!;
+          expect(patternOf(t).stops.slice(1, -1).some(s => stops.has(s)), t.id).toBe(true);
+          const pts = Array.from(path.cum, (_, i) => project(path.coords[2 * i], path.coords[2 * i + 1]));
+          // Check entry, interior and exit, including the buffer beyond the stop.
+          for (const row of coverage) for (const z of [row.south, (row.north + row.south) / 2, row.north]) {
+            const xs = pts.slice(1).flatMap(([x1, z1], i) => {
+              const [x0, z0] = pts[i];
+              if (dir * (z - z0) < 0 || dir * (z1 - z) <= 0) return [];
+              return [x0 + (x1 - x0) * (z - z0) / (z1 - z0)];
+            });
+            const where = label + ' ' + t.id + ' ' + row.owner + ' z=' + z;
+            expect(xs, where).toHaveLength(1);
+            expect(xs[0], where).toBeGreaterThanOrEqual(row.x[0]);
+            expect(xs[0], where).toBeLessThan(row.x[1]);
+          }
+        }
+      }
+    }
+  });
   // Half-open shared edges avoid counting a vertex twice. Ignore the outside rim.
   const seams: [number, number, number, number][] = [];
   for (const a of boxes)
@@ -267,16 +414,7 @@ describe.skipIf(!staged)('City route sweep with staged board and feed', () => {
       () => 0,
       (offset) => [{ x: 1580, y: 13, z: 400 + offset }]
     );
-    const mains = northLineTracks(rows['brookwood-station'] as TransportRun[], -5700);
-    const next = northLineTracks(
-      axes.map((a) => ({ name: a.name, pts: a.pts as P2[] })),
-      -6500
-    );
-    const north = northLinePaths(
-      rf,
-      origin,
-      mains.map((line, i) => new Line([...line.pts, ...next[i].pts.slice(1)]))
-    );
+    const north = drawnNorthPaths();
     const canvas = new Proxy({}, { get: () => () => {} });
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => canvas }) });
     const street = createStreetcarCars(rf, origin, () => 0, []);

@@ -4,12 +4,13 @@ import { existsSync } from 'node:fs';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
 import { atlanta, ordinaryDay, stagedServices } from '../src/testing/feed-days';
+import { railBrowserInputs } from '../src/testing/rail-inputs';
 import { buildFlags } from '../build-flags';
 
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome',
   '/usr/bin/chromium'].find(path => path && existsSync(path));
-const staged = existsSync('public/data/scene/square-board/east-s9/context.json') && existsSync('public/data/ga/timetable.json');
+const staged = railBrowserInputs('east-s9', chrome);
 type Launch = (prefix: string, flags: string[]) => Promise<{ wsUrl: string; close(): Promise<void> }>;
 
 it.skipIf(!chrome || !staged)('keeps MARTA and freight on the drawn tracks across internal board edges', async () => {
