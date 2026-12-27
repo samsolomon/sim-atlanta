@@ -34,5 +34,7 @@ function record() {
   return (name: string, ...args: (number | string | boolean)[]) => add(performance.now(), name, ...args);
 }
 
-export const trace = typeof window !== 'undefined' && new URLSearchParams(location.search).get('stripTrace') === '1'
+declare const __CITY_STRIP__: boolean;
+// Gated by the strip constant so a switch-off build drops the recorder (and its ?stripTrace=1 hook).
+export const trace = __CITY_STRIP__ && typeof window !== 'undefined' && new URLSearchParams(location.search).get('stripTrace') === '1'
   ? record() : undefined;
