@@ -596,9 +596,12 @@ function* yards(plans: Map<string, Plan>, all: VBuilding[], ground: (x: number, 
   if (high) pradoYieldSigns(b,city.bounds,ground);
   const yields: GroundYield[] = [], terraceSites: { id:string; at:P2; triangles:number }[] = [];
   const classes = new Map(all.map(b=>[b.id,b.cls]));
+  yield 'yard lots';
   // Footprint index, so drives and walks never cross another building.
   const cells = new Map<string, P2[][]>();
+  let lots = 0;
   for (const o of all) {
+    if (++lots % 64 === 0) yield 'yard lots';
     const ring = o.rings[0];
     if (!ring) continue;
     const xs = ring.map(q => q[0]), zs = ring.map(q => q[1]);
@@ -715,6 +718,7 @@ function* yards(plans: Map<string, Plan>, all: VBuilding[], ground: (x: number, 
       const end=terrace && ds===p.doorS ? at(ds,terrace.walkStop) : at(ds,porchDepth+w);
       if (w > 1 && !stripBlocked(door,end,1.2)) strip(door,end,1.2,WALK, ds === p.doorS ? terrace?.stairTop : undefined);
     }
+    yield 'yard';
     // Driveway on the side away from the door, along the side wall and out to the street.
     const side = p.doorS <= 0 ? 1 : -1, dx = side * (len / 2 + 1.8);
     const back = at(dx, -Math.min(8, p.half * 2)), front = at(dx, 0);
@@ -722,6 +726,7 @@ function* yards(plans: Map<string, Plan>, all: VBuilding[], ground: (x: number, 
     const driveEnd: P2 = [front[0] + n[0] * out, front[1] + n[1] * out];
     if (out > 1 && driveRoll < .6 && !stripBlocked(back, driveEnd, 3)) strip(back, driveEnd, 3, DRIVE);
     if (!high) continue;
+    yield 'yard';
     // Foundation planting: a pine-straw or mulch strip with shrubs, broken at the door. A full
     // Craftsman porch covers the front; around a half porch the planting runs beside it.
     const straw = r() < .6 ? 'pine-straw' : 'mulch';
@@ -775,6 +780,7 @@ export function* buildResidential(city: TerrainCity, existing?: (b: VBuilding) =
   force?: Record<string, HouseForce>, footprints?: VBuilding[], treeTrunks: readonly (readonly number[])[] = [],
   yardSurface?: (x: number, z: number) => TriangleSource | undefined) {
   const street = roadIndex(city);
+  yield 'residential';
   const plans = new Map<string, Plan>();
   const toHouse = (b: (typeof city.buildings)[number]) => {
     if (existing?.(b)) return b;
@@ -818,7 +824,7 @@ export function* buildResidential(city: TerrainCity, existing?: (b: VBuilding) =
   for (const b of city.buildings) {
     buildings.push(toHouse(b));
     // Each house's plan reads only its own footprint and the shared street index.
-    if (buildings.length % 8 === 0) yield 'residential';
+    if (buildings.length % 4 === 0) yield 'residential';
   }
   const finishFor = (b: VBuilding): BuildingFinish | undefined => {
     const own = existing?.(b);

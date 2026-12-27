@@ -12,8 +12,10 @@ export type ConnectorTrafficOptions = RoadTrafficOptions & { neighbors?: Connect
 // Illustrative weekday bottleneck at the Fifth Street crossing. Find its chainage on
 // each through lane so reversing direction also reverses approach and departure.
 function fifthStreetPeak(lane: TrafficLane) {
-  for (let i = 1; i < lane.line.pts.length; i++) {
-    const [x, z] = lane.line.pts[i - 1], [xx, zz] = lane.line.pts[i];
+  const { pts } = lane.line;
+  for (let i = 1; i < pts.length; i++) {
+    // Read by index: this runs for every vertex of every lane in one step.
+    const x = pts[i - 1][0], z = pts[i - 1][1], xx = pts[i][0], zz = pts[i][1];
     if (zz === z) continue;
     const f = (-2555 - z) / (zz - z);
     if (f < 0 || f > 1 || Math.abs(x + f * (xx - x) - 66) > 55) continue;

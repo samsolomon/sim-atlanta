@@ -11,7 +11,7 @@ import { freewaySidesSteps } from './i85-ramp-study';
 import { mountSeamBuildingsSteps } from './north-seam-neighborhood';
 import { norcrossNorthRailSteps } from './norcross-north-study';
 import { extensions, studyRailsSteps } from './north-profile-study';
-import { maysonSupports } from './mayson-supports';
+import { maysonSupportsSteps } from './mayson-supports';
 import { mountMayson } from './mayson-study';
 
 export type NorthRowMount = ReturnType<typeof mountNorthRowSteps> extends Build<infer T> ? T : never;
@@ -27,7 +27,7 @@ export function* mountNorthRowSteps(north: TrafficArea, station: TrafficArea, qu
     yield 'freeway sides';
     const rails = yield* studyRailsSteps(north, quality);
     staged.push(rails);
-    const supports = maysonSupports(extensions, (x, z) => {
+    const supports = yield* maysonSupportsSteps(extensions, (x, z) => {
       const y = north.terrainAt(x, z);
       if (y === null) throw Error('Missing terrain under Mayson support');
       return y;

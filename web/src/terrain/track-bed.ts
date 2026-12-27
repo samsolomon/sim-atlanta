@@ -1,3 +1,4 @@
+import { runSync, type Build } from '../core/slice';
 import { CUTTING, type BallastQuad } from './cutting';
 import { Line, type Builder, type P2 } from '../vignette/geom';
 import { trackJoinPoint, type TrackJoins } from './track-join';
@@ -65,8 +66,13 @@ function lowGroundProfile(line: Line, stations: number[], levels: number[]) {
   return { stations: keep.map(i => stations[i]), levels: keep.map(i => levels[i]) };
 }
 
-function meshTrack(builder: Pick<Builder, 'quad'>, line: Line, height: Level, stations: number[],
-  detail: boolean, ground?: Ground, joins?: TrackJoins, far = false) {
+function meshTrack(...args: Parameters<typeof meshTrackSteps>) {
+  return runSync(meshTrackSteps(...args));
+}
+
+/** meshTrack as a build that yields along the line (core/slice.ts). */
+function* meshTrackSteps(builder: Pick<Builder, 'quad'>, line: Line, height: Level, stations: number[],
+  detail: boolean, ground?: Ground, joins?: TrackJoins, far = false): Build<BallastQuad[]> {
   const joined = (s: number) => s === 0 ? joins?.[0] : s === line.length ? joins?.[1] : undefined;
   const approaches = joins?.flatMap((edge, i) => {
     if (!edge) return [];
@@ -121,6 +127,7 @@ function meshTrack(builder: Pick<Builder, 'quad'>, line: Line, height: Level, st
   const deckHalf = ground ? TOP_HALF : HALF;
   const lowGround = ground !== undefined && !detail;
   for (let i = 1; i < stations.length; i++) {
+    if (i % 48 === 0) yield 'track mesh';
     const a = stations[i - 1], b = stations[i];
     beds.push(top(a, b, -deckHalf, deckHalf, 0, RAISED_TRACK_FINISH.ballast));
     if (!ground && !far) builder.quad(point(a, edgeWidth(a, -HALF), -depth(a)), point(b, edgeWidth(b, -HALF), -depth(b)),
@@ -149,7 +156,9 @@ function meshTrack(builder: Pick<Builder, 'quad'>, line: Line, height: Level, st
   }
   if (detail || ground) {
     const tieSpacing = lowGround ? 3 * TRACK_TIE_PERIOD : TRACK_TIE_PERIOD;
+    let ties = 0;
     for (let s = TRACK_TIE_PERIOD / 2; s < line.length; s += tieSpacing) {
+      if (++ties % 192 === 0) yield 'track mesh';
       top(s - .1, Math.min(s + .1, line.length), -TRACK_TIE_HALF, TRACK_TIE_HALF, TRACK_TIE_LIFT, RAISED_TRACK_FINISH.sleeper);
     }
   }
@@ -244,5 +253,7 @@ export function groundTrack(pts: P2[], ground: Ground, high: boolean, bounds?: B
     line,
     railheadAt,
     draw: (builder: Builder) => meshTrack(builder, line, (_x, _z, s) => bedAt(s), tread.stations, high, ground, joins),
+    /** draw() as a build that yields along the track. */
+    drawSteps: (builder: Builder) => meshTrackSteps(builder, line, (_x, _z, s) => bedAt(s), tread.stations, high, ground, joins),
   };
 }

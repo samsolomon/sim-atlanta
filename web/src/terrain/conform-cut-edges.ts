@@ -22,21 +22,30 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
     if(bucket) bucket.push(v); else cells.set(k,[v]);
   }
   const output:number[]=[], oldStarts=starts.slice();
-  const cuts=new Map<string,number[]>();
+  // Sixteen small tables: one large one doubles in a single long step (#1276).
+  const tables=Array.from({length:16},()=>new Map<string,number[]>());
+  // Vertices tested since the last yield: a crowded cell makes one edge cost as much as hundreds.
+  let tested=0;
   function splitEdge(a:number,b:number) {
-    const edgeKey=a+','+b, known=cuts.get(edgeKey);
+    // The same table for either direction of the edge.
+    const edgeKey=a+','+b, cuts=tables[(a+b)&15], known=cuts.get(edgeKey);
     if(known) return known;
     const ax=pos[a*3], az=pos[a*3+2], bx=pos[b*3], bz=pos[b*3+2];
     const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz);
     const picks:{t:number,v:number}[]=[];
     if(len>1e-7) for(let x=Math.floor(Math.min(ax,bx));x<=Math.floor(Math.max(ax,bx));x++)
-      for(let z=Math.floor(Math.min(az,bz));z<=Math.floor(Math.max(az,bz));z++)
+      for(let z=Math.floor(Math.min(az,bz));z<=Math.floor(Math.max(az,bz));z++) {
+        // A vertex on the edge is in a cell the edge crosses. A long diagonal's box is mostly cells it
+        // never nears (their centres are over half a cell's diagonal away), so skip those unread.
+        if(Math.abs(dx*(z+.5-az)-dz*(x+.5-ax))>.75*len) continue;
         for(const v of cells.get(x+','+z)??[]) {
+          tested++;
           const vx=pos[3*v]-ax,vz=pos[3*v+2]-az;
           if(Math.abs(dx*vz-dz*vx)>1e-8*len) continue;
           const t=(vx*dx+vz*dz)/(len*len);
           if(t*len>1e-7 && (1-t)*len>1e-7) picks.push({t,v});
         }
+      }
     const chain:number[]=[];
     let last=-1;
     for(const {t,v} of picks.sort((p,q)=>p.t-q.t)) {
@@ -64,7 +73,7 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
       continue;
     }
     for(let i=oldStarts[block];i<oldStarts[block+1];i+=3) {
-      if (++work % 64 === 0) yield 'ground edges';
+      if (++work % 48 === 0) yield 'ground edges';
       const original=indices.slice(i,i+3),faces=[original];
       if(touched.has(block)) {
         const [a,b,c]=original.map(v=>3*v);
@@ -84,6 +93,7 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
         }
       }
       for(let e=0;e<3;e++) {
+        if(tested>8192) { yield 'ground edges'; tested=0; }
         const a=original[e],b=original[(e+1)%3], chain=splitEdge(a,b);
         if(!chain.length) continue;
         const j=faces.findIndex(f=>f.includes(a)&&f.includes(b));

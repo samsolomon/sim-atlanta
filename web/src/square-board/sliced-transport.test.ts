@@ -93,6 +93,9 @@ it('a transport build closed at its last yield has assembled and registered noth
   // registerFar, the freight texture) is one step after this yield, so nothing was made yet.
   gen.return(undefined as never);
   expect(keeps).toEqual([]);
+  // And it is the last yield: a build paused after registering a mesh would leave it registered when dropped.
+  expect([...buildSurfaceTransport(city, g, (x, z) => g.sample(x, z))].at(-1)).toBe('transport meshes');
+  expect(keeps.length).toBeGreaterThan(0);
 });
 
 it('uses the original far ordering cadence on the opening north band', async () => {

@@ -22,7 +22,7 @@ import { loblollyPineLook } from './pine-poplar';
 import { sweetgumLook } from './maple-sweetgum';
 import { japaneseMapleLook } from './japanese-maple';
 import { runSync } from '../core/slice';
-import { crownKey, genericPlan, largeCrowns, notDrawn, buildPlanRollout, type planRollout, positionSeed, tierPlan, type Crown, type RoundTwoRow, type RolloutSpecies } from './rollout';
+import { crownKey, genericPlan, largeCrownSteps, notDrawn, buildPlanRollout, type planRollout, positionSeed, tierPlan, type Crown, type RoundTwoRow, type RolloutSpecies } from './rollout';
 import type { TreePlacement } from './render';
 import type { TreeQuality } from './species';
 
@@ -96,9 +96,12 @@ export function* buildRolloutRow(input: RolloutRowInput) {
     buildings: input.buildings.map(b => b.rings[0] as P2[]),
   });
   yield 'rollout large trees';
-  const large = largeCrowns(input.allCrowns, genericPlan(full), input.keepsShape);
+  const generic = genericPlan(full);
+  yield 'rollout large trees';
+  const large = yield* largeCrownSteps(input.allCrowns, generic, input.keepsShape);
   yield 'rollout tier';
   const tier = tierPlan(full, input.tierCrowns);
+  yield 'rollout tier';
   const plan = input.generic ? genericPlan(tier) : tier;
   const addedKeys = new Set(plan.added.map(a => crownKey(a.crown[0], a.crown[1])));
   return {

@@ -192,6 +192,7 @@ export function* parkingDeckSteps(b: Builder, building: VBuilding, foot: number,
       [ex, ez] = outer[(i + 1) % outer.length];
     const length = Math.hypot(ex - x, ez - z);
     if (length < 0.01) continue;
+    yield 'parking deck';
     const tx = (ex - x) / length,
       tz = (ez - z) / length;
     const p = (t: number, y: number, inset = 0) => [
@@ -242,6 +243,7 @@ export function* parkingDeckSteps(b: Builder, building: VBuilding, foot: number,
       }
     }
     for (let bay = 0; bay < bays; bay++) {
+      if (bay % 4 === 3) yield 'parking deck';
       const a = bay * width,
         end = a + width,
         mid = (a + end) / 2;

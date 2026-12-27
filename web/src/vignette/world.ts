@@ -1152,6 +1152,7 @@ export class World {
       };
       if (this.pack) this.packLater = g;
     } else if (this.pack) compactAttributes(g);
+    yield 'building pack';
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     patchFacades(mat, this.night, { darkBacks: quality === 'low' });
     const mesh = new THREE.Mesh(g, mat);
@@ -1173,6 +1174,7 @@ export class World {
   /** buildTrees as a build that yields every 128 trees (core/slice.ts). A mapped tree's seed comes
    * from where it stands, so an edit elsewhere never changes it; the scatter uses one stream, in order. */
   *treeSteps(leafGeometry: THREE.BufferGeometry = new THREE.DodecahedronGeometry(1, 0)) {
+    yield 'tree placement';
     const r = rng(20261120);
     const drivable = this.data.roads.filter((x) => DRIVABLE.has(x.cls) || x.cls === 'pedestrian' || x.cls === 'footway');
     const rails = this.data.rail.map((x) => x.pts);
@@ -1195,7 +1197,7 @@ export class World {
       // Trees where Atlanta's trees really are, sized from the canopy height map.
       let placed = 0;
       for (const [x, z, h, cr] of this.realTrees) {
-        if (++placed % 128 === 0) yield 'tree placement';
+        if (++placed % 64 === 0) yield 'tree placement';
         if (!this.inBounds(x, z, 1)) continue;
         if (this.blocks.at(x, z).some((ring) => pointInRing(x, z, ring))) continue;
         if (this.replacedTree?.(x, z, cr)) continue;
@@ -1511,7 +1513,7 @@ export class World {
     const seamClear = (z: number, pool: number) => !mapped || (z - this.b.minZ >= pool && this.b.maxZ - z >= pool);
     const carriageways = new PlacementIndex<{ a: P2; b: P2; half: number }>();
     if (mapped) for (const rd of this.data.roads) {
-      if (++roadsSeen % 16 === 0) yield 'lamp roads';
+      if (++roadsSeen % 8 === 0) yield 'lamp roads';
       if (!DRIVABLE.has(rd.cls) || rd.bridge || rd.tunnel) continue;
       for (let i = 1; i < rd.pts.length; i++) {
         const seg = { a: rd.pts[i - 1], b: rd.pts[i], half: (WIDTH[rd.cls] ?? 7) / 2 + 0.3 };
@@ -1562,7 +1564,7 @@ export class World {
       mappedLamps.push([x, z]);
     }
     for (const rd of this.data.roads) {
-      if (++roadsSeen % 16 === 0) yield 'lamp roads';
+      if (++roadsSeen % 8 === 0) yield 'lamp roads';
       if (!DRIVABLE.has(rd.cls) || rd.cls === 'service' || (mapped && !mapped.include(rd))) continue;
       // The Connector has tall lights every ~50 m along both shoulders; streets every 28 m, alternating sides.
       const hwy = rd.cls === 'motorway' && rd.sub !== 'link';

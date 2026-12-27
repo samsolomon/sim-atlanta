@@ -80,7 +80,9 @@ export function* gradeSouthboundSteps<T extends Mesh>(mesh:T,bounds:Bounds,far?:
   const deering=bounds.minZ===-4900 && bounds.maxZ===-4100;
   if(!east && !deering)return mesh;
   const window=east ? [1080,1540,-6300,-5870] : [-400,-240,-4900,-4575];
-  const {pos,uv,indices}=mesh, next:number[]=[], cache=new Map<string,number>();
+  const {pos,uv,indices}=mesh, next:number[]=[];
+  // Sixteen small tables: one large one doubles in a single step, 3.4 MB at once (#1276).
+  const caches=Array.from({length:16},()=>new Map<string,number>());
   // The distant quadtree already stitches neighbouring leaves. Sample its
   // shared vertices; a settled level must also stay below its original cap.
   if (deering && far) {
@@ -95,7 +97,7 @@ export function* gradeSouthboundSteps<T extends Mesh>(mesh:T,bounds:Bounds,far?:
   }
   const stitchBlocks = new Set<number>();
   const add=(x:number,y:number,z:number)=>{
-    const key=[x,y,z].map(n=>Math.round(n*1e7)).join(',');
+    const gx=Math.round(x*1e7), cache=caches[gx&15], key=gx+','+Math.round(y*1e7)+','+Math.round(z*1e7);
     const previous=cache.get(key);if(previous!==undefined)return previous;
     const i=pos.length/3;pos.push(x,y,z);uv.push((x-bounds.minX)/(bounds.maxX-bounds.minX),(bounds.maxZ-z)/(bounds.maxZ-bounds.minZ));cache.set(key,i);return i;
   };
@@ -159,7 +161,7 @@ export function* gradeSouthboundSteps<T extends Mesh>(mesh:T,bounds:Bounds,far?:
         const b=f.bounds;if(box.maxX<b.minX||box.minX>b.maxX||box.maxZ<b.minZ||box.minZ>b.maxZ)continue;
         const remain:number[][]=[];
         for(const p of pieces){
-          if (east && ++splits % 128 === 0) yield 'grade cuts';
+          if (east && ++splits % 64 === 0) yield 'grade cuts';
           const {inside,outside}=splitConvex(p,f.planes,pos,add);remain.push(...outside);
           if(inside)emit(inside.map(i=>{const x=pos[3*i],y=pos[3*i+1],z=pos[3*i+2];return add(x,blended(f,x,z,y),z);}));
         }

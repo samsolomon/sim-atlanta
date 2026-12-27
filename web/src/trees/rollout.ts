@@ -195,13 +195,14 @@ export function planRollout(input: RolloutInput): RolloutPlan {
 }
 
 /**
- * planRollout as a build that yields per island and every 64 crowns (core/slice.ts). Every draw
+ * planRollout as a build that yields per island and every 32 crowns (core/slice.ts). Every draw
  * is seeded by position, so a yield changes nothing; there is none between the sort and the slice.
  */
 export function* buildPlanRollout({ crowns, roads, ground = [], buildings = [], bounds, roundTwo, inAnsley = () => false, preview }: RolloutInput): Build<RolloutPlan> {
   let places = roundTwo ? rowLimits[roundTwo.id] ?? 0 : 0;
   const candidates: PlacedSpecies[] = [];
   const near = roadIndex(roads);
+  yield 'rollout roads';
   const parks = ground.filter(g => PARKLIKE.has(g.kind) || (g.kind === 'grass' && ringArea(g.rings[0]) > 2000));
   const plan: RolloutPlan = { replaced: new Set(), species: [], enlarged: new Map(), added: [], cleared: new Set(), context: new Map() };
   const contextOf = (x: number, z: number): Context => {
@@ -241,10 +242,12 @@ export function* buildPlanRollout({ crowns, roads, ground = [], buildings = [], 
     }
   }
 
+  yield 'rollout crowns';
   const keys = new Set(crowns.map(([x, z]) => crownKey(x, z)));
+  yield 'rollout crowns';
   let visited = 0;
   for (const [x, z, h, r] of crowns) {
-    if (++visited % 64 === 0) yield 'rollout crowns';
+    if (++visited % 32 === 0) yield 'rollout crowns';
     const key = crownKey(x, z);
     if (plan.cleared.has(key)) continue;
     const ctx = contextOf(x, z);
@@ -437,13 +440,23 @@ const LARGE_SHARE = 0.1, LARGE_MIN_M = 18;
  * place, nor does one `keepsShape` names: by the Kendeda walk, crowns are cleared or keep their shape.
  * How tall they are drawn is an ESTIMATE; which trees are really old, and their species, is not known.
  */
-export function largeCrowns(crowns: Crown[], plan: RolloutPlan, keepsShape: (x: number, z: number) => boolean = () => false) {
+export function largeCrowns(...args: Parameters<typeof largeCrownSteps>) {
+  return runSync(largeCrownSteps(...args));
+}
+
+/** largeCrowns as a build that yields between crowns (core/slice.ts). */
+export function* largeCrownSteps(crowns: Crown[], plan: RolloutPlan, keepsShape: (x: number, z: number) => boolean = () => false): Build<Set<string>> {
   const planted = new Set(plan.added.map(a => crownKey(a.crown[0], a.crown[1])));
-  const all = [...crowns, ...plan.added.map(a => a.crown)].flatMap(([x, z, h, r]) => {
+  const all: { key: string; x: number; z: number; h: number; r: number }[] = [];
+  let visited = 0;
+  for (const [x, z, h, r] of [...crowns, ...plan.added.map(a => a.crown)]) {
+    if (++visited % 1024 === 0) yield 'rollout large trees';
     const key = crownKey(x, z), big = plan.enlarged.get(key);
-    if (notDrawn(plan, key) || keepsShape(x, z)) return [];
+    if (notDrawn(plan, key) || keepsShape(x, z)) continue;
     // Pines and magnolias keep their leaves, so they never take a place.
-    return planted.has(key) || cellRandom(x, z) >= MAGNOLIA_TOP ? [{ key, x, z, h: big?.h ?? h, r: big?.r ?? r }] : [];
-  }).sort((a, b) => b.h - a.h || b.r - a.r || a.x - b.x || a.z - b.z);
+    if (planted.has(key) || cellRandom(x, z) >= MAGNOLIA_TOP) all.push({ key, x, z, h: big?.h ?? h, r: big?.r ?? r });
+  }
+  yield 'rollout large trees';
+  all.sort((a, b) => b.h - a.h || b.r - a.r || a.x - b.x || a.z - b.z);
   return new Set(all.slice(0, Math.round(all.length * LARGE_SHARE)).filter(t => t.h >= LARGE_MIN_M).map(t => t.key));
 }

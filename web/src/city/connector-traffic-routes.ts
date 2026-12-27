@@ -96,6 +96,7 @@ export function* connectorTrafficRouteSteps(city: TerrainCity, neighbors: Terrai
       pts: ribbon.pts,
     };
     for (let lane = 0; lane < ribbon.lanes; lane++) {
+      if (lane) yield 'connector lane';
       const exitLane = midtownThroughLane(ribbon, lane);
       // Through a lane taper traffic keeps its own lane: the section before widening.
       const points = ribbon.rows.map(row =>
@@ -115,8 +116,8 @@ export function* connectorTrafficRouteSteps(city: TerrainCity, neighbors: Terrai
         pieces.push(p);
         if (p.startsWay) starts.set(laneKey(p), p);
       }
+      yield 'connector ribbon';
     }
-    yield 'connector ribbon';
   }
   // A branch taper (connector-corridor taperBranch) widens the single carriageway beside the
   // ramp: the ramp's lane ends in the added space, outside the lane it joins. Its traffic drives
@@ -137,7 +138,9 @@ export function* connectorTrafficRouteSteps(city: TerrainCity, neighbors: Terrai
     variants.set(q, v);
     return v;
   }
+  let joined = 0;
   for (const p of pieces) {
+    if (++joined % 32 === 0) yield 'connector joins';
     if (!p.endsWay) continue;
     for (const next of successors.get(laneKey({ ribbon: p.ribbon, lane: p.exitLane })) ?? []) {
       let q = starts.get(laneKey(next));
@@ -183,18 +186,18 @@ export function* connectorTrafficRouteSteps(city: TerrainCity, neighbors: Terrai
       fadeEndM: 18,
     });
   }
-  function travel(chain: Piece[], share: number) {
+  function* travel(chain: Piece[], share: number): Build<void> {
     const next = chain.at(-1)!.next.filter((p) => !chain.includes(p));
     if (!next.length) {
       finish(chain, share);
+      yield 'connector route';
       return;
     }
-    for (const p of next) travel([...chain, p], share / next.length);
+    for (const p of next) yield* travel([...chain, p], share / next.length);
   }
   yield 'connector joins';
   for (const p of pieces) if (!p.incoming) {
-    travel([p], 1 / Math.max(6, p.ribbon.lanes));
-    yield 'connector route';
+    yield* travel([p], 1 / Math.max(6, p.ribbon.lanes));
   }
   for (const dir of ['northbound', 'southbound'] as const) {
     const crossing = result.filter((r) => r.crossing && r.direction === dir);

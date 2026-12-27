@@ -72,9 +72,11 @@ export function piedmontGarden(ground: DrapeGround, quality: 'high' | 'low') {
       retainingEdge(body, [...cornerBed, cornerBed[0]], ground, {
         width: 0.30, reveal: 0.16, stone: '#a49a8a', cap: '#bfb5a2', quality,
       });
+      yield 'garden corner';
       const cornerRandom = rng(31893);
       const spacing = quality === 'high' ? 1.45 : 2;
       for (let u = -251.5; u < -230.5; u += spacing) {
+        yield 'garden corner';
         for (let v = -5925.4; v < -5912; v += spacing) {
           const x = u + cornerRandom() * 0.6, z = v + cornerRandom() * 0.6;
           // Keep the grasses and low shrubs away from the curb and apron.

@@ -1,3 +1,4 @@
+import { runSync, type Build } from '../core/slice';
 import { segDist, type P2 } from '../vignette/geom';
 import { area, clip, plane } from './cutting';
 import { ribbons } from './connector-corridor';
@@ -69,11 +70,17 @@ const SHELF_TOLERANCE_M = 1.3;
 const SMOOTH = 1;
 
 /** Graded yields for every bank meeting `inside` (the carvable board). */
-export function bankYields(banks: readonly Bank[], ground: (x: number, z: number) => number | null,
+export function bankYields(...args: Parameters<typeof bankYieldSteps>) {
+  return runSync(bankYieldSteps(...args));
+}
+
+/** bankYields as a build that yields before each bank (core/slice.ts). */
+export function* bankYieldSteps(banks: readonly Bank[], ground: (x: number, z: number) => number | null,
   inside: { minX: number; maxX: number; minZ: number; maxZ: number }, pavement: readonly (readonly [P2, P2])[] = [],
-  streets: readonly { a: P2; b: P2; half: number }[] = [], stops: readonly (readonly [P2, P2])[] = []): GroundYield[] {
+  streets: readonly { a: P2; b: P2; half: number }[] = [], stops: readonly (readonly [P2, P2])[] = []): Build<GroundYield[]> {
   const out: GroundYield[] = [];
   for (const bank of banks) {
+    yield 'bank cuts';
     const stations = axisStations(bank.axis);
     // Only pavement near this bank can stop its toe.
     const xs = bank.axis.map(q => q[0]), zs = bank.axis.map(q => q[1]), m = 30;
@@ -204,12 +211,16 @@ function firstHit(p: P2, u: P2, segments: readonly (readonly [P2, P2])[], reach:
 /** Bank yields for a board, carved with its own terrain before streets drape (terrain/model.ts
  * options.yields), so a street running along a cut's top drapes onto the bank, not the staircase.
  * The toe stops short of Connector lanes (painted after the carve, on the ribbon's own grade). */
-export function boardBankYields(ground: (x: number, z: number) => number | null,
-  bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, stepM: number) {
+export function boardBankYields(...args: Parameters<typeof boardBankYieldSteps>) {
+  return runSync(boardBankYieldSteps(...args));
+}
+
+function* boardBankYieldSteps(ground: (x: number, z: number) => number | null,
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, stepM: number): Build<GroundYield[]> {
   const pavement: [P2, P2][] = [];
   for (const r of ribbons) if (r.kind === 'ground') for (const side of ['inner', 'outer'] as const)
     for (let k = 1; k < r.rows.length; k++) pavement.push([r.rows[k - 1][side], r.rows[k][side]]);
-  return bankYields(BANKS, ground, { minX: bounds.minX + stepM, maxX: bounds.maxX - stepM, minZ: bounds.minZ + stepM, maxZ: bounds.maxZ - stepM }, pavement);
+  return yield* bankYieldSteps(BANKS, ground, { minX: bounds.minX + stepM, maxX: bounds.maxX - stepM, minZ: bounds.minZ + stepM, maxZ: bounds.maxZ - stepM }, pavement);
 }
 
 /**
@@ -278,15 +289,20 @@ export const CUT_SITES: Record<string, { at: P2; reachM: number }[]> = {};
 const FOCUS_MARGIN_M = 120;
 
 /** boardCutYields kept to an area's CUT_SITES (and its surveyed BANKS); none elsewhere. */
-export function siteCutYields(area: string, ground: (x: number, z: number) => number | null,
+export function siteCutYields(...args: Parameters<typeof siteCutYieldSteps>) {
+  return runSync(siteCutYieldSteps(...args));
+}
+
+/** siteCutYields as a build. Only the surveyed banks, all that is on today, yield between banks. */
+export function* siteCutYieldSteps(area: string, ground: (x: number, z: number) => number | null,
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, stepM: number,
-  city: Parameters<typeof boardCutYields>[3]): GroundYield[] {
+  city: Parameters<typeof boardCutYields>[3]): Build<GroundYield[]> {
   const sites = CUT_SITES[area];
   // Dev A/B (?nocut): the ground without the cut sites, for the saw-tooth lint's before count.
   const nocut = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('nocut');
   if (nocut) return [];
   // The cut sites are off (CUT_SITES): release 24's yields.
-  if (!sites) return boardBankYields(ground, bounds, stepM);
+  if (!sites) return yield* boardBankYieldSteps(ground, bounds, stepM);
   return boardCutYields(ground, bounds, stepM, city, sites).filter(y => {
     const cx = y.ring.reduce((a, p) => a + p[0], 0) / y.ring.length, cz = y.ring.reduce((a, p) => a + p[1], 0) / y.ring.length;
     return sites.some(s => Math.hypot(cx - s.at[0], cz - s.at[1]) < s.reachM);

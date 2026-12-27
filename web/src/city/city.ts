@@ -1462,17 +1462,29 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     };
     later();
   }
+  /** Finishes a layer's lanes in steps. Frees it, and gives nothing, if its build is dropped on the way. */
+  function* withLanes<T extends import('./road-traffic').RoadTraffic>(layer: T): Build<T | null> {
+    let built = false;
+    try {
+      yield* layer.laneSteps();
+      built = !eastController.signal.aborted;
+      return built ? layer : null;
+    } finally {
+      if (!built) layer.dispose();
+    }
+  }
   function* joinConnectorTraffic(): Build<void> {
     if (!trafficOptions || eastController.signal.aborted) return;
     // The boards mounted when the rebuild starts: any mount or unmount after this replaces it.
     const clippingPlanes = edges.map(p => p.clone());
     const neighbors = [east, north, ...(mosaic?.patches.values() ?? [])].flatMap(a => a ? [a.connectorBoard] : []);
-    const options = { ...trafficOptions, neighbors, clippingPlanes };
+    const options = { ...trafficOptions, neighbors, clippingPlanes, deferLanes: true };
     const routes = yield* ConnectorTraffic.routeSteps(options);
     yield 'connector layer';
     if (eastController.signal.aborted) return;
+    const joined = yield* withLanes(new ConnectorTraffic(options, routes));
+    if (!joined) return;
     fitTrafficPlanes(clippingPlanes);
-    const joined = new ConnectorTraffic(options, routes);
     traffic?.dispose();
     traffic = joined;
     trafficPlanes = clippingPlanes;
@@ -1497,7 +1509,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       yield 'arterial layer';
       if (eastController.signal.aborted) return;
       // Share the four-plane shader variants with downtown. The perimeter moves as rows mount.
-      const next = new MidtownArterialTraffic({ ...shared, clippingPlanes: perimeter }, boards, routes);
+      const next = yield* withLanes(new MidtownArterialTraffic({ ...shared, clippingPlanes: perimeter, deferLanes: true }, boards, routes));
+      if (!next) return;
       midtownArterials?.dispose();
       midtownArterials = next;
       scene.add(next.group);
