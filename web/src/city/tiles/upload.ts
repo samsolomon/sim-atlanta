@@ -68,13 +68,16 @@ export function shared(spec: MeshPacket, bytes: ArrayBuffer) {
   return new BufferAttribute(new Uint16Array(bytes), 1);
 }
 
+export const landOriginY = -323.8;
+export const unitsPerMetre = 40;
+
 export function place(group: Group, row: Row, geometry: BufferGeometry, material: Material, land = false) {
   const [x,z] = row.coverage;
   const mesh = new Mesh(geometry, material);
   mesh.name = row.key;
-  if (land) mesh.position.set(x, -323.8, z);
+  if (land) mesh.position.set(x, landOriginY, z);
   else mesh.position.set(x - 300, -100, z - 300);
-  mesh.scale.setScalar(65535 / 40);
+  mesh.scale.setScalar(65535 / unitsPerMetre);
   mesh.receiveShadow = land;
   mesh.raycast = () => {};
   group.add(mesh);

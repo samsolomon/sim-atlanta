@@ -2,6 +2,7 @@ import { Group, type Mesh, type Material, type Object3D } from 'three';
 import { Reader, json, verify, type Backing, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
+import { RailArea } from './rail-area';
 import { Atlas, layout, type Packing } from './atlas';
 import type { Decoded } from './decode';
 
@@ -59,6 +60,8 @@ export class StripRuntime {
   private parents?: Group;
   atlas?: Atlas;
   private current?: Group;
+  private published = new Map<string, RailArea>();
+  get railAreas(): ReadonlyMap<string, Omit<RailArea, 'dispose'>> { return this.published; }
   private readonly lifetime = new AbortController();
   constructor(pin: Pin, private readonly host: Host, tier: Tier, get?: typeof fetch,
       timeoutMs = 8000, owner?: AbortSignal) {
@@ -198,9 +201,12 @@ export class StripRuntime {
     await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async signal => {
       const group = new Group();
       const atlas = plan && new Atlas(plan);
+      const areas = new Map<string, RailArea>();
       const release: (() => void)[] = [];
       const dispose = () => {
         group.removeFromParent();
+        for (const area of areas.values()) area.dispose();
+        areas.clear();
         for (const free of release) free();
         atlas?.dispose();
         if (this.atlas === atlas) this.atlas = undefined;
@@ -228,6 +234,7 @@ export class StripRuntime {
           this.reader.active(signal);
           const g = geometry(terrain, data, sharedIndices[keys.indexOf(key)]);
           if (!atlas) release.push(() => g.dispose());
+          if (!overview) areas.set(row.key, new RailArea(row, g));
           if (mesh) {
             const m = geometry(mesh, masses);
             release.push(() => m.dispose());
@@ -264,6 +271,7 @@ export class StripRuntime {
           if (!this.parents) throw Error('Strip backing lost');
           this.host.root.add(group);
           this.current = group;
+          this.published = areas;
           const hidden = new Set(rows.map(r => r.key));
           this.atlas?.show(hidden);
           for (const parent of this.parents.children) parent.visible = !hidden.has(parent.name);

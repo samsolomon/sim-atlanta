@@ -3,6 +3,7 @@ import { Group, MeshBasicMaterial } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Reader, type Pin, type Ref, type MeshPacket } from './packets';
 import { cost, limits, Selection, together } from './selection';
+import { railGrid } from './rail-grid.fixture';
 import { geometry } from './upload';
 import { StripRuntime, type Host } from './runtime';
 
@@ -137,9 +138,9 @@ function fixture(detail = false) {
     p: ['Uint16Array',0,3], n: ['Int8Array',6,3], c: ['Uint8Array',9,3],
     style: ['Int8Array',12,1], base: ['Int16Array',14,1], idx: ['Uint16Array',16,3],
   }};
-  const terrain = { ...store(new Uint8Array(13)), layout: {
-    p:['Uint16Array',0,3], uv:['Uint16Array',6,2], n:['Int8Array',10,3] } };
-  const shared = {800:{...store(new Uint8Array(6)),layout:{idx:['Uint16Array',0,3]}}};
+  const grid = detail ? railGrid(800, (x,z) => 13000 + x + z) : undefined;
+  const terrain = grid && { ...store(grid.bytes), layout: grid.layout };
+  const shared = grid && {800:{...store(new Uint8Array(grid.index.buffer)),layout:{idx:['Uint16Array',0,grid.index.length]}}};
   const paint = {800:store(new Uint8Array(1)),1152:store(new Uint8Array(2))};
   const rows = Array.from({length:36}, (_,k) => {
     const i = k%6, j = Math.floor(k/6), x = -1000 + i*800, z = -11300+j*800;
@@ -293,4 +294,56 @@ it.each(['low','high'] as const)('publishes sharp ground across the western join
       expect(rt.detail?.children.length).toBeGreaterThan(0);
     }
   } finally { rt.dispose(); }
+});
+
+it('publishes rail height with the sharp group and invalidates old handles on replacement or release', async () => {
+  const {host,pin,get,files} = fixture(true);
+  host.paint = () => ({material:host.masses,release(){}});
+  vi.stubGlobal('createImageBitmap',async()=>({width:800,height:800,close(){}}));
+  const rt = new StripRuntime(pin,host,'low',get);
+  await rt.base();
+  const base = rt.selection.total();
+  expect(rt.railAreas.size).toBe(0);
+  await rt.select(1800,-7300,false);
+  const prior = rt.railAreas;
+  const old = prior.get('0/40/31')!;
+  expect(old.groundAt(1400,-7300)).toBeCloseTo(1.2);
+  const held = rt.selection.total();
+  const terrain = [...files.values()].find(file => file.byteLength === 161 * 161 * 13)!;
+  terrain[0] ^= 1;
+  await expect(rt.select(1800,-7300,false)).rejects.toThrow('digest');
+  terrain[0] ^= 1;
+  expect(rt.railAreas.get(old.key)).toBe(old);
+  expect(rt.selection.total()).toEqual(held);
+  const upload = deferred<void>(), entered = deferred<void>();
+  host.upload = async () => { entered.resolve(); await upload.promise; };
+  const owner = new AbortController();
+  const next = rt.select(1800,-7600,false,owner.signal);
+  await entered.promise;
+  expect(rt.railAreas).toBe(prior);
+  expect(rt.selection.total().bytes).toBeGreaterThan(held.bytes);
+  owner.abort();
+  await expect(next).rejects.toThrow();
+  expect(rt.selection.total().bytes).toBeGreaterThan(held.bytes);
+  upload.resolve();
+  await vi.waitFor(()=>expect(rt.selection.total()).toEqual(held));
+  expect(rt.railAreas.get(old.key)).toBe(old);
+  await rt.select(1800,-7300,false);
+  expect(rt.railAreas.get(old.key)).not.toBe(old);
+  expect(prior.size).toBe(0);
+  expect(old.groundAt(1400,-7300)).toBeNull();
+  const current = rt.railAreas.get(old.key)!;
+  expect(current.groundAt(1400,-7300)).toBeCloseTo(1.2);
+  expect(rt.selection.total()).toEqual(held);
+  rt.selection.release('children');
+  expect(rt.railAreas.size).toBe(0);
+  expect(current.groundAt(1400,-7300)).toBeNull();
+  expect(rt.selection.total()).toEqual(base);
+  await rt.select(1800,-7300,false);
+  const reloaded = rt.railAreas.get(old.key)!;
+  expect(reloaded.groundAt(1400,-7300)).toBeCloseTo(1.2);
+  rt.dispose();
+  expect(reloaded.groundAt(1400,-7300)).toBeNull();
+  expect(rt.railAreas.size).toBe(0);
+  expect(rt.selection.total()).toEqual(cost(0));
 });
