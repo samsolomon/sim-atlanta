@@ -4,7 +4,16 @@ Refs #1228. The Terminus builder owns this lab study. Open `/models.html?v=termi
 
 ## Matched stills
 
-[Peachtree and Piedmont, the three towers](../log/terminus/01.webp) · [Terminus 100 crown, 150 m orbit](../log/terminus/02.webp) · [10 Terminus Place and garage, 150 m orbit](../log/terminus/03.webp). Each sheet uses the same lens and camera for both columns and both lighting settings. The before column is a height-matched massing study. The standalone Lab presets are ¾ front, Front and Side, respectively.
+[Peachtree and Piedmont, the three towers](../log/terminus/01.webp) · [10 Terminus Place and garage, 150 m orbit](../log/terminus/03.webp). The before column is a height-matched massing study.
+
+| Photograph | Matching Model Lab angle |
+| --- | --- |
+| [CBB daylight, Terminus 001](https://cbbld.com/wp-content/uploads/2018/12/Terminus_001_small.jpg) | [Peachtree frontage, daylight](../log/terminus/02.webp) |
+| [CBB twilight crown, Terminus 007](https://cbbld.com/wp-content/uploads/2018/12/Terminus_007_small.jpg) | [Same frontage, full night](../log/terminus/02.webp) |
+
+The standalone **Front** preset views the east wing nearly square-on. Its camera and lens stay fixed from daylight to full night. The dusk photograph is a tighter crop. The photographs show the glass box in front of the leaning screen, with a roof and a bright band immediately below it. From the street the other upright panes read as blue glass with occasional room lights. The model lights the sloped screen and broad diagonal trim, gives the chamfered box its own dark flat roof and a warm upper band, and shows a sparse sample of office lights on the upright wings.
+
+On Terminus 001, the slope reaches its low tip about 433 px below the inset roof. Farther down the same face the visible double-floor bands repeat at about 72 px. The point cloud's corresponding façade return bands repeat at roughly 8.2 m. Scaling from the 117.3 m upper glass cluster puts the tip at about **68 m**, roughly 54% down from the 147.9 m crest. LiDAR resolves the high diagonal crest and the near-horizontal 426–427 m NAVD88 roofs. It does not reliably isolate the bottom of the trim from adjacent horizontal facade returns, so 68 m is a photo estimate. A 13 px apparent trim span against about 428 px of curtain wall gives about 1.5 m against its 49 m mapped width. The model uses 1.45 m. Box setbacks and chamfers, trim section and pane pitch are estimates.
 
 ## Survey and references
 
@@ -24,9 +33,9 @@ The plans follow © OpenStreetMap contributors. I sampled the 2018 USGS 3DEP poi
 
 | Tier | Body + lamps triangles | Geometry bytes | Draws before shadow passes | Added program classes / textures |
 | --- | ---: | ---: | ---: | ---: |
-| Low | 5,450 | 703,656 (0.67 MiB) | 2 | 0 / 0 |
-| High | 8,750 | 1,133,832 (1.08 MiB) | 2 | 0 / 0 |
+| Low | 5,842 | 755,472 (0.72 MiB) | 2 | 0 / 0 |
+| High | 9,182 | 1,190,880 (1.14 MiB) | 2 | 0 / 0 |
 
-This is the full unbatched model, before fixture removal or any strip merging. If both meshes draw in the shadow map, allow two more shadow submissions and another 5,450 or 8,750 submitted triangles. The body uses the existing procedural stucco shell and the lamps use the existing Lambert landmark material. Their program classes and texture bytes match existing City materials. If placed, the raw geometry is 0.32% of the 210 MiB Low City ceiling and 0.69% Low / 0.52% High of the strip's 98 / 208 MiB selection ceilings. Scene triangles are 0.36% / 0.16% of the strip's 1.5M / 5.5M and the two draws are 0.91% of 220. High City starts at 98 of 100 programs. Low City heap allowances are 370 MiB after GC and 400 MiB peak. Runtime heap, replacement credits and shader residency need the placed packet to verify. A future placement should omit the replaced generic volumes and keep the condo above its separately drawn podium.
+This is the full unbatched model, before fixture removal or any strip merging. If both meshes draw in the shadow map, allow two more shadow submissions and another 5,842 or 9,182 submitted triangles. The body uses the existing procedural stucco shell and the lamps use the existing Lambert landmark material. Their program classes and texture bytes match existing City materials. If placed, the raw geometry is 0.34% of the 210 MiB Low City ceiling and 0.74% Low / 0.55% High of the strip's 98 / 208 MiB selection ceilings. Scene triangles are 0.39% / 0.17% of the strip's 1.5M / 5.5M and the two draws are 0.91% of 220. High City starts at 98 of 100 programs. Low City heap allowances are 370 MiB after GC and 400 MiB peak. Runtime heap, replacement credits and shader residency need the placed packet to verify. A future placement should omit the replaced generic volumes and keep the condo above its separately drawn podium.
 
 Lab code ships with a web rebuild. The study introduces no City data or request.

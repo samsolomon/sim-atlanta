@@ -15,7 +15,7 @@ export const LANDMARKS = {
     description: 'Terminus 100, Terminus 200 and 10 Terminus Place at Peachtree and Piedmont.',
     views: {
       '¾ front': { pos: [-228, 173, 305], target: [4, 65, 5], fov: 37 },
-      Front: { pos: [-73, 166, 206], target: [5, 120, 98], fov: 32 },
+      Front: { pos: [435, 34, 138], target: [5, 70, 92], fov: 24 },
       Side: { pos: [-110, 105, 52], target: [0, 28, -20], fov: 34 },
       Rear: { pos: [232, 170, -274], target: [7, 65, 0], fov: 38 },
       Top: { pos: [4, 373, .01], target: [4, 45, 0], fov: 48 },

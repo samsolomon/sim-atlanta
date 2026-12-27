@@ -7774,6 +7774,6 @@ The first camera cut showed bare parent ground across 40% of the strip even thou
 
 At Peachtree and Piedmont, the point cloud rises almost 148 metres to the top of Terminus 100. The mapped height is 110 metres, close to the body of the building before the lantern starts. In the lighting designer's dusk photographs, the warm line runs from the crown down the glass. Different fixtures keep the line as even as the mechanical screen at the top.
 
-The three-tower study fits in two draw calls. It takes 5,450 triangles on Low and 8,750 on High. At 10 Terminus Place, the point cloud put most of the mapped outline at 41 metres above the sidewalk. The actual condominium tower takes up the west half of that footprint, leaving a broad garage roof with a much smaller pool and pavilion.
+The three-tower study fits in two draw calls. It takes 5,842 triangles on Low and 9,182 on High. Matching the street photograph revealed which of the two glass faces leans into the lantern. The upright side stays dark between lit offices, and its triangular edge follows a pale frame that starts about 68 metres up the tower. An inset flat-roofed box interrupts the light below the crown. At 10 Terminus Place, the point cloud put most of the mapped outline at 41 metres above the sidewalk. The actual condominium tower takes up the west half of that footprint, leaving a broad garage roof with a much smaller pool and pavilion.
 
 [Terminus, massing and model by daylight and at night](log/terminus/01.webp)

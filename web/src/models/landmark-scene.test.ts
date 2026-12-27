@@ -19,6 +19,26 @@ describe('Terminus in the Model Lab', () => {
     for (const model of [low, high]) model.dispose();
   });
 
+  it('keeps the upright crown wing blue and lights the diagonal separately from its rooms', () => {
+    const model = createLandmarkScene('terminus', false);
+    const countWingPanes = (mesh: Mesh, x: number) => {
+      const position = mesh.geometry.getAttribute('position');
+      let triangles = 0;
+      for (let i = 0; i < position.count; i += 3) {
+        if ([i, i + 1, i + 2].every(v =>
+          Math.abs(position.getX(v) - x) < .001 && position.getY(v) >= 68 && position.getZ(v) >= 67.699,
+        )) triangles++;
+      }
+      return triangles;
+    };
+    const [shell, lamps] = model.group.children as Mesh[];
+    expect(countWingPanes(shell, 30.07)).toBeGreaterThan(100);
+    expect(countWingPanes(lamps, 30.07)).toBeGreaterThan(0);
+    expect(countWingPanes(lamps, 30.07)).toBeLessThan(countWingPanes(shell, 30.07) / 8);
+    expect(countWingPanes(lamps, 30.18)).toBe(2);
+    model.dispose();
+  });
+
   it('switches the existing panes between reflected daylight and emissive night', () => {
     const model = createLandmarkScene('terminus', false);
     const materials = model.group.children.map(mesh => (mesh as Mesh).material as MeshLambertMaterial);
