@@ -7862,6 +7862,8 @@ Breaking the work into smaller pieces took the number of steps to rebuild Peacht
 
 [Brookwood Hills after the rebuild](log/revert-1289-brookwood-hills.jpg)
 
-### 27 December 2026 · When the lawn took the pines with it
+## 2026-12-27 · Why the distant trees looked sparse
 
-On a [January afternoon](log/seasons-far/01-winter.webp), one tree in five should still look green. Our distant trees used to come in four colours all year. The winter lawn shader turned two of them straw and left the other two bright rust and ochre. It would have browned the new pines too. The same mark that keeps the golf greens green now protects the crowns. The bare ones shrink to 35% of their summer radius, revealing pavement and grass underneath. By [early April](log/seasons-far/02-seasons.webp), pale flowers and new leaves fill the gaps. For the 9,829 trees across twelve maps, keeping the unmarked ground took 596,388 compressed bytes on Low.
+The first winter view left us with a puzzle. The streets looked empty even though all 9,829 distant trees were still in the data. We had narrowed the bare crowns to 35% of their summer radius. That left just 12% of the area.
+
+In [Ansley Park in January](log/seasons-far/01-winter.webp), we kept every circle at its mapped width and let the pavement show through a half-transparent wash of warm grey-brown. Two overlapping trees get the same wash as one. The first colour looked olive once the grass showed through. A little more red brought it closer to the branches that appear [as you zoom in](log/seasons-far/03-swap.webp). [Autumn](log/seasons-far/02-seasons.webp) kept the original four colours, right down to which tree paints over its neighbour.
