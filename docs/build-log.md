@@ -7831,3 +7831,7 @@ The daylight photograph shows fifteen broad pale fins across Terminus 100. Our f
 The surprise was how much the fin width mattered from 1,600 metres away. At 90 centimetres the pale strips caught and lost pixels together as the camera moved. At 1.15 metres the stripes held steadier. The three-tower study now uses 5,794 triangles on Low and 8,750 on High, saving 48 and 432 respectively, with two draws on both tiers.
 
 [Terminus 100 before and after at 540 m, daylight and full night](log/terminus-fins/01-540m.webp)
+
+## 2026-12-27 · A road that appeared only on the way home
+
+Two hundred metres into Buckhead the [winter view](log/strip-band/1000-day.webp) showed blurry dots instead of houses. Waiting did nothing. Go another 201 metres and come back, and the same spot had a road, houses and trees. An old 300 m exclusion still blocked detail on entry. Crossing its boundary did not always change which tile the camera wanted, so the next request could come another 100 m later. We removed that second check. The camera already waits for the heavy Midtown row to leave. On both tiers, crossing 20 m into the strip brought in detail and wobbling around that line kept it there until we reached the join again.
