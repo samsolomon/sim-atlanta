@@ -26,19 +26,24 @@ async function sample(path) {
   const {prepareGround,visibleGround} = await import(path);
   const {bridge,camera,cityView:c,mosaic,eastFar,renderer} = stripTest;
   const rt = bridge.runtime;
-  const parents = new Map(rt.backing.children.map(o=>[o.name,o]));
+  const parents = new Map();
   const index = {rows:bridge.rows, shared:{}};
-  for (const row of index.rows) {
-    const prefix = parents.get(row.key).geometry.userData.groundCount;
-    // Both 10 m join cells and standard parents can have the same width.
-    index.shared[row.key] = {layout:{idx:[0,0,prefix]}};
+  for (const [key,tile] of rt.atlas.tiles) {
+    // Read positions directly from the packed draw, even for currently
+    // masked triangles. Project only this leaf's original index range.
+    const {mesh,offset,count,indices} = tile;
+    const attr = mesh.geometry.attributes.position;
+    const position = new attr.constructor(attr.array.subarray(offset*3,(offset+count)*3),3,true);
+    parents.set(key,{tile,geometry:{attributes:{position},index:{array:indices}},
+      updateWorldMatrix:()=>mesh.updateWorldMatrix(true,false),matrixWorld:mesh.matrixWorld});
+    index.shared[key]={layout:{idx:[0,0,indices.length]}};
   }
   prepareGround(parents.values());
   window.c = c;
   window.readPose = () => ({...c.target(),bearing:c.camera().bearing,distance:c.distance(),pending:c.pendingTarget(),
     near:mosaic.areas.has('r16'),s1:mosaic.areas.has('east-s1'),far:eastFar.rows,
     price:rt.selection.total(),programs:renderer.info.programs.length,detail:rt.detail?.children.length});
-  const stats = window.stats = {samples:0,maxBare:0,bare:0,holes:0,lost:0,projected:0,peak:[0,0,0],touches:0};
+  const stats = window.stats = {samples:0,programs:0,maxBare:0,bare:0,holes:0,lost:0,projected:0,peak:[0,0,0],touches:0};
   document.addEventListener('pointerdown',e=>{
     if (e.isTrusted && e.target.tagName==='CANVAS') stats.touches++;
   },true);
@@ -48,12 +53,15 @@ async function sample(path) {
     let bare = 0;
     for (const {row,share} of visibleGround(camera,index,parents,true)) {
       stats.projected++;
-      const p = parents.get(row.key), d = rt.detail?.getObjectByName(row.key);
-      const live = m => m?.visible && m.parent?.visible && m.parent.parent === bridge.root && bridge.root.visible && m.geometry.drawRange.count>0 &&
-        bridge.root.parent?.isScene && m.geometry.userData.groundCount && m.geometry.attributes.color;
-      if (Number(!!live(p))+Number(!!live(d))!==1) stats.holes++;
-      if (live(p)) shown.add(row.key);
-      if (!live(p) && !live(d)) {
+      const t = parents.get(row.key).tile, d = rt.detail?.getObjectByName(row.key);
+      const live = m => !!(m?.visible && m.parent?.visible && m.parent.parent === bridge.root && bridge.root.visible &&
+        bridge.root.parent?.isScene && m.geometry.drawRange.count>0 && m.material.map?.image.width);
+      const active = t.mesh.geometry.index.array;
+      const parent = live(t.mesh) && t.indices.every((v,i)=>active[t.start+i]===v+t.offset);
+      const child = live(d);
+      if (+parent + +child!==1 || (!parent && t.indices.some((_,i)=>active[t.start+i]!==0))) stats.holes++;
+      if (parent) shown.add(row.key);
+      if (!parent && !child) {
         bare+=100*share;
         if (previous.has(row.key)) stats.lost++;
       }
@@ -61,6 +69,7 @@ async function sample(path) {
     previous = shown;
     stats.bare = bare;
     stats.maxBare = Math.max(stats.maxBare,bare);
+    stats.programs=Math.max(stats.programs,renderer.info.programs.length);
     stats.samples++;
     const {bytes,triangles,draws} = rt.selection.total();
     stats.peak = [bytes,triangles,draws].map((v,i)=>Math.max(v,stats.peak[i]));
@@ -229,6 +238,7 @@ async function run() {
   report.stats=await ev('stats');
   const s=report.stats;
   assert.ok(s.samples && (s.projected || mode==='reverse') && s.maxBare<=5 && !s.bare && !s.holes && !s.lost);
+  assert.ok(s.programs<=(tier==='low'?83:98));
   assert.ok(s.peak[0]<=(tier==='low'?98:208)*2**20 && s.peak[1]<=(tier==='low'?1500000:5500000) && s.peak[2]<=220);
   if (mode==='history') {
     const dispatches=await ev("stripTrace.filter(e=>e[1]==='dispatch' && Math.abs(e[2]-1000)<1 && Math.abs(e[3]+6400)<1).length");

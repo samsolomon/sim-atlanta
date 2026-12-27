@@ -131,6 +131,7 @@ export class Driver {
     if (!this.managed(id)) return run();
     const key = 'near/'+id, high = !this.host.low;
     if (this.refused.get(id) === this.state()) throw dropped;
+    if (id === 'r16') this.crossing.reclaim();
     const peak = id === 'r16' ? cost((high?118:53)*2**20,high?1600000:800000,110)
       : cost((high?66:20)*2**20,high?1150000:470000,52);
     if (!this.ledger.charge(key,peak)) {

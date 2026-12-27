@@ -1,0 +1,140 @@
+import { BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, SRGBColorSpace } from 'three';
+import { groundMaterial } from '../../terrain/model';
+import type { Row } from './packets';
+import type { Tier } from './selection';
+import { place } from './upload';
+
+export type Packing = 'mixed' | 'uniform' | 'high';
+export function packing(tier: Tier, uniform = false): Packing {
+  return tier === 'high' ? 'high' : uniform ? 'uniform' : 'mixed';
+}
+export function layout(setting: Packing) {
+  const width = setting === 'uniform' ? 768 : 1152;
+  const height = setting === 'mixed' ? 480 : width;
+  return { width, height, cell(row: Row) {
+    const col = (row.coverage[0]+1000)/800, line = (row.coverage[1]+11300)/800;
+    if (setting === 'mixed' && line < 5) {
+      const i = line*6 + col;
+      return { x: i%12*96, y: Math.floor(i/12)*96, size: 96 };
+    }
+    const size = width/6;
+    return { x: col*size, y: setting === 'mixed' ? 288 : line*size, size };
+  }};
+}
+
+declare const __CITY_STRIP__: boolean;
+function surface(width: number, height: number) {
+  if (!__CITY_STRIP__) throw Error('Strip paint disabled');
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  const ctx = canvas.getContext('2d')!;
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 4;
+  map.name = 'Buckhead candidate paint';
+  const material = groundMaterial(map, { value: 0 }, 323.8);
+  return {ctx, map, material, release() {
+    material.dispose();
+    map.dispose();
+    canvas.width = canvas.height = 0;
+  }};
+}
+
+// Packet UVs are addresses in the original 65535 m board, north at the top.
+// Match the study's half-texel inset and extend its last interior road pixel.
+export function paintChild(row: Row, bitmap: ImageBitmap) {
+  const size = bitmap.width;
+  const slot = surface(size,size);
+  const {ctx,map} = slot;
+  const [x,z,right,bottom] = row.coverage;
+  ctx.drawImage(bitmap,0,0);
+  if (bottom === -6500) ctx.drawImage(bitmap,0,size-2,size,1,0,size-1,size,1);
+  map.repeat.set(65535*(size-1)/((right-x)*size),65535*(size-1)/(800*size));
+  map.offset.set(.5/size-(x+30600)*map.repeat.x/65535,1-.5/size-(32100-z)*map.repeat.y/65535);
+  return { material: slot.material, release: slot.release };
+}
+
+type Cell = {row: Row; land: BufferGeometry};
+export type Tile = {
+  mesh: Mesh; offset: number; count: number; indices: Uint16Array; start: number; shown: boolean;
+};
+
+// Four contiguous cells fit the 16-bit position scale (1600 m < 1638 m).
+// One land draw per block, one skyline per populated leaf. Switch the
+// outgoing index ranges synchronously so no frame sees two ground surfaces.
+export class Atlas {
+  readonly tiles = new Map<string,Tile>();
+  private blocks = new Map<string,Cell[]>();
+  private sheet;
+  constructor(private plan: ReturnType<typeof layout>) {
+    this.sheet = surface(plan.width,plan.height);
+  }
+  add(row: Row, land: BufferGeometry, bitmap: ImageBitmap) {
+    const {x,y,size} = this.plan.cell(row);
+    this.sheet.ctx.drawImage(bitmap,x,y,size,size);
+    const [u,v] = row.coverage;
+    const key = Math.floor((u+1000)/1600)+','+Math.floor((v+11300)/1600);
+    const cells = this.blocks.get(key) ?? [];
+    cells.push({row,land});
+    this.blocks.set(key,cells);
+  }
+  publish(group: Group) {
+    for (const cells of this.blocks.values()) {
+      const first = cells.reduce((a,b)=>a.row.coverage[0]+a.row.coverage[1] < b.row.coverage[0]+b.row.coverage[1] ? a : b);
+      const [left,top] = first.row.coverage;
+      const vertices = cells.reduce((sum,c)=>sum+c.land.attributes.position.count,0);
+      if (vertices>=65535) throw Error('Oversize strip block');
+      const positions = new Uint16Array(3*vertices), normals = new Int8Array(3*vertices);
+      const uv = new Uint16Array(2*vertices);
+      const index = new Uint16Array(cells.reduce((sum,c)=>sum+c.land.index!.count,0));
+      const g = new BufferGeometry();
+      g.setAttribute('position',new BufferAttribute(positions,3,true));
+      g.setAttribute('normal',new BufferAttribute(normals,3,true));
+      g.setAttribute('uv',new BufferAttribute(uv,2,true));
+      g.setIndex(new BufferAttribute(index,1));
+      place(group,first.row,g,this.sheet.material,true);
+      const mesh = group.children.at(-1) as Mesh;
+      mesh.name = 'atlas/'+first.row.key;
+      let offset=0, start=0;
+      for (const {row,land} of cells) {
+        const [a,b,right] = row.coverage;
+        const {x,y,size} = this.plan.cell(row);
+        const p = land.attributes.position.array, count = land.attributes.position.count;
+        normals.set(land.attributes.normal.array,3*offset);
+        for (let i=0;i<count;i++) {
+          const k=i+offset,u=p[i*3],v=p[i*3+2];
+          if (u>(right-a)*40 || v>32000) throw Error('Outside strip cell');
+          positions[k*3] = u+(a-left)*40;
+          positions[k*3+1] = p[i*3+1];
+          positions[k*3+2] = v+(b-top)*40;
+          uv[k*2] = Math.round(65535*(x+.5+u*(size-1)/((right-a)*40))/this.plan.width);
+          uv[k*2+1] = Math.round(65535*(1-(y+.5+v*(size-1)/32000)/this.plan.height));
+        }
+        const indices = land.index!.array;
+        if (!(indices instanceof Uint16Array)) throw Error('Invalid coarse index');
+        this.tiles.set(row.key,{mesh,offset,count,indices,start,shown:false});
+        offset+=count;
+        start+=indices.length;
+      }
+      // The index changes with visibility. Keep bounds over all four cells.
+      g.computeBoundingSphere();
+    }
+    this.blocks.clear();
+    this.show(new Set());
+  }
+  show(hidden: Set<string>) {
+    for (const [key,t] of this.tiles) {
+      const on = !hidden.has(key);
+      if (t.shown===on) continue;
+      const attr=t.mesh.geometry.index!;
+      for(let i=0;i<t.indices.length;i++) attr.array[t.start+i] = on ? t.offset+t.indices[i] : 0;
+      attr.needsUpdate=true;
+      t.shown=on;
+    }
+  }
+  dispose() {
+    for (const mesh of new Set([...this.tiles.values()].map(t=>t.mesh))) mesh.geometry.dispose();
+    this.tiles.clear();
+    this.blocks.clear();
+    this.sheet.release();
+  }
+}

@@ -10,7 +10,7 @@
  * Basis loader and transcoder, but every texture here is generated at runtime, so the library
  * stays procedural (0 bytes) instead.
  */
-export type TextureBucket = 'library' | 'building' | 'other';
+export type TextureBucket = 'library' | 'building' | 'other' | 'strip';
 
 export interface TextureSource { bytes: number; bucket: TextureBucket; note: string }
 
@@ -21,7 +21,11 @@ export const LIBRARY_TEXTURE_BUDGET = 1 << 20;
 /** Landmark facades, lettering and signs together. */
 export const BUILDING_TEXTURE_BUDGET = 40 << 20;
 
+// Candidate only. One 1152-square atlas and two banks of four child slots
+// during replacement. Each bank has two 1152 and two 512 maps, with mips.
+export const STRIP_TEXTURE_BUDGET = 40_981_848;
 export const TEXTURE_SOURCES: Record<string, TextureSource> = {
+  'city/tiles/atlas.ts': { bytes: 7_077_888 + 2 * (2*7_077_888 + 2*1_398_102), bucket: 'strip', note: 'candidate cover and child banks' },
   'city/brookwood.ts': { bytes: 14_905_388, bucket: 'building', note: 'painted masonry canvases at 64 px/m, map + emissive; candidate for the library' },
   'city/johnson-burgee.ts': { bytes: 6_248_448, bucket: 'building', note: 'granite window atlases: One Atlantic 864x540 and 191 Peachtree 216x552, map + emissive' },
   'city/georgia-aquarium.ts': { bytes: 3_495_252, bucket: 'building', note: '4 bands 1024x160' },

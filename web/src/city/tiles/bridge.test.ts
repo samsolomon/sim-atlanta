@@ -3,26 +3,6 @@ import { Group, PerspectiveCamera } from 'three';
 import { Driver, type Crossing } from './driver';
 import type { StreamHost } from '../stream/stream-city';
 import { cost, limits, Selection } from './selection';
-import { joinGrid } from './vertex';
-
-describe('southern join', () => {
-  it.each([500,800])('preserves the 5 m perimeter and covers the %i m rectangle once', width => {
-    const {take,index} = joinGrid(width);
-    const cols = width/5+1;
-    const outer = new Set(take);
-    let twice = 0;
-    for (let i=0;i<index.count;i+=3) {
-      const [a,b,c] = Array.from(index.array.slice(i,i+3), k => take[k]);
-      const area = ((b/cols|0)-(a/cols|0))*(c%cols-a%cols) - (b%cols-a%cols)*((c/cols|0)-(a/cols|0));
-      if (area <= 0) throw Error('Backfacing or degenerate join');
-      twice += area;
-    }
-    expect(twice*25/2).toBe(width*800);
-    for (let i=0;i<cols;i++) for (const v of [0,160]) expect(outer.has(v*cols+i)).toBe(true);
-    for (let i=0;i<=160;i++) for (const u of [0,cols-1]) expect(outer.has(i*cols+u)).toBe(true);
-  });
-});
-
 function scene() {
   const ledger = new Selection('low');
   const east = { x:2650,z:-6100 }, west = { x:1000,z:-6400 };

@@ -8,6 +8,7 @@ import { cost, type Tier } from './selection';
 import type { Box, Look } from './packets';
 import { paintCover } from './paint';
 import { decodePlaceholder, eastPlaceholderFile, southPlaceholderFile } from '../placeholder-data';
+import { packing, paintChild } from './atlas';
 import { trace } from './trace';
 
 // Retain at most four east forms plus R16. The old board, agents, shadows
@@ -68,7 +69,7 @@ export class Bridge implements StripHost {
     if (p) return nearest(this.rows,p.x,p.z)[0]?.y;
   }
   selection(x: number, z: number, overview: boolean) {
-    return overview ? 'overview' : nearest(this.rows,x,z).map(r=>r.key).join(',');
+    return overview ? 'overview' : nearest(this.rows,x,z).slice(0,this.runtime.selection.tier==='low'?2:4).map(r=>r.key).join(',');
   }
   refresh() {}
   private cancel() {
@@ -86,6 +87,11 @@ export class Bridge implements StripHost {
     this.cancel();
     const { signal } = this.controller = new AbortController();
     const run = async (attempt: number) => {
+      if (signal.aborted) return;
+      if (this.runtime.selection.charged('near/r16')) {
+        this.retry = setTimeout(() => void run(attempt), 150);
+        return;
+      }
       try { await this.runtime.select(x,z,false,signal); }
       catch (e) {
         if (signal.aborted) return;
@@ -104,12 +110,14 @@ export class Bridge implements StripHost {
   }
 }
 
+declare const __CITY_STRIP_TEST__: boolean;
 export async function open(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal) {
   const root = new Group(), night = { value: 0 };
   const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
   patchFacades(material,night,{ darkBacks: true });
   material.clippingPlanes = [[1,0],[-1,0],[0,1],[0,-1]].map(([x,z])=>new Plane(new Vector3(x,0,z),50000));
-  const runtime = new StripRuntime(pin, { root, masses: material, paint: 'vertex',
+  const uniform = __CITY_STRIP_TEST__ && new URLSearchParams(location.search).get('packing') === 'uniform';
+  const runtime = new StripRuntime(pin, { root, masses: material, paint: paintChild, packing: packing(tier,uniform),
     async upload(group, signal) {
       signal.throwIfAborted();
       group.updateMatrixWorld();
