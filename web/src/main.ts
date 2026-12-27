@@ -27,7 +27,8 @@ import { TrainSource } from './core/trains';
 import { railStatus } from './ui/status';
 import type { CityView } from './city/city';
 import { VehicleFollow } from './city/vehicle-follow';
-import { carries, followLabel, inCityArea, type Selection } from './core/carry';
+declare const __CITY_STRIP__: boolean;
+import { acceptsStrip, carries, followLabel, inCityArea, stripDestination, type Selection } from './core/carry';
 import { mountGlassDebug, setGlassMode } from './ui/glass';
 import { labOpenRequest, viewUrl } from './models/variants';
 import { parseWeather, WEATHER_SETTINGS } from './ui/weather-choice';
@@ -636,10 +637,26 @@ let cityAbort: AbortController | null = null;
 let cityLoad = 0; // bumped whenever City opens or closes, so a load that finishes late is dropped
 let cityTilt = 55; // retain the user's City tilt while Map remains flat
 let opening = landing === 'city';
+// Check after the load, before committing the camera. A failed strip pair
+// leaves the rest of City usable, but cannot satisfy a northern destination.
+function stayOnMap(city: CityView, pose: { x: number; z: number } | null, vehicle?: {lon:number;lat:number} | null) {
+  if (acceptsStrip(city.bounds.minZ)) return false;
+  const center = map?.getCenter();
+  const at = vehicle ?? (!pose && !opening && center ? {lon:center.lng,lat:center.lat} : null);
+  const [x,z] = at ? lonLatToScene(CITY_ORIGIN,at.lon,at.lat) : pose ? [pose.x,pose.z] : [0,0];
+  if (!stripDestination(x,z)) return false;
+  city.dispose();
+  keepPose = null;
+  shell.setView('map');
+  map?.jumpTo({ center: sceneToLonLat(CITY_ORIGIN,x,z), ...(pose && { zoom: 15 }) });
+  shell.setNote('This City area couldn’t load. Showing it on the map.');
+  return true;
+}
 async function openCity() {
   if (parkedCity) {
     const city = parkedCity;
     parkedCity = null;
+    if (__CITY_STRIP__ && stayOnMap(city,keepPose)) return;
     if (city.resume()) {
       diorama = city;
       view3d.hidden = false;
@@ -740,6 +757,8 @@ async function openCity() {
       d.dispose(); // the user went back to Map (or reopened City) while this was loading
       return;
     }
+    if (__CITY_STRIP__ && stayOnMap(d,keepPose ?? (opening ? parseCityCamera(params.get('cam') ??
+        eastShareCamera(location.pathname)) ?? null : null), pendingFollow ? selectedAt() : null)) return;
     diorama = d;
     perf.phase('city:built');
     if (import.meta.env.DEV) Object.assign(window, { __city: d });

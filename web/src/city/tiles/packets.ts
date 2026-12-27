@@ -10,7 +10,7 @@ export interface Look {
   rows: Record<string, { key: string; compact: Binary; decoded: number; triangles: number }[]>;
   upper: Record<string, Binary>;
   parents: Record<string, { transient: number; decoded: number; triangles: number }>;
-  coverage: { styles: Record<Backing, Ref>; backing: Record<Backing, Ref> };
+  coverage: { separateBytes?: number; separateDraws?: number; triangles?: number; styles: Record<Backing, Ref>; backing: Record<Backing, Ref> };
 }
 
 export const types = { Uint16Array, Int16Array, Uint8Array, Int8Array, Uint32Array };
@@ -19,7 +19,7 @@ export interface MeshPacket extends Packet {
 }
 export type Box = [number, number, number, number];
 export type Row = {
-  key: string; coverage: Box; bounds: Box;
+  key: string; y?: number; coverage: Box; bounds: Box;
   terrain: MeshPacket; coarse: MeshPacket; fallback: MeshPacket; skyline?: MeshPacket;
   paint: Record<number, Packet>;
 } & Record<Tier, { mesh: MeshPacket; width: number; decoded: number; triangles: number }>;

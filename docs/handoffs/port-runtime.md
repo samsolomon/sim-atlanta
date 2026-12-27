@@ -1,6 +1,6 @@
 # Private strip runtime · step 2 · 27 December 2026
 
-Codex owns integration. Refs #1259 #1255 #1157 #1076. The public switch remains off. The candidate exports a separate entry and has no automatic scene attachment. Hold the camera and City integration for confirmation of the packet boundary. No deployment.
+Codex owns integration. Refs #1259 #1255 #1157 #1076. The public switch remains off. This records the isolated step 2 runtime. For the stacked City integration see [port-camera](port-camera.md).
 
 ## Boundary for the next builder
 
@@ -19,7 +19,8 @@ Use Node 24, matching City data and the two archive roots described in the asset
     node --test tools/strip-assets.test.mjs
     pnpm --filter web exec vitest run src/city/tiles
     node tools/strip-assets.mjs "$LOOK" "$STRIP" web/public/data "$OUT/staged" > "$OUT/pin.json"
-    pnpm --filter web exec vite build --config scripts/tiles/candidate.config.ts --outDir "$OUT/candidate"
+    cp "$OUT/pin.json" "$OUT/staged/pin.json"
+    CITY_STRIP_ROOT="$OUT/staged" pnpm --filter web exec vite build --config scripts/tiles/candidate.config.ts --outDir "$OUT/candidate"
     node web/scripts/tiles/runtime-smoke.mjs "$OUT/candidate" "$OUT/staged" "$OUT/pin.json"
 
 The Low and High smoke renders detached geometry with plain test materials in private Chrome. It checks PNG decoding, one and four nearby leaves, overview, both upper levels, all eleven compact groups, all three backing checks and zero remaining renderer geometries and charges after teardown. No visitor-facing visual result is claimed. The four-leaf retained ledger was 26,311,180 B / 293,778 triangles / 44 draws Low and 43,065,880 B / 325,120 / 44 High. These are reservations, not measured heap or GPU totals.

@@ -2,6 +2,7 @@ import { Group, type Mesh, type Material, type Object3D } from 'three';
 import { Reader, json, verify, type Backing, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
+import { painted, pixels, joinGrid, thin } from './vertex';
 import type { Decoded } from './decode';
 
 export type { Pin, Row } from './packets';
@@ -13,7 +14,7 @@ export interface Paint {
 export interface Host {
   root: Object3D;
   masses: Material;
-  paint: Paint;
+  paint: Paint | 'vertex';
   // Warm the detached batch, including any asynchronous renderer preparation.
   upload(group: Group, signal: AbortSignal): Promise<void>;
 }
@@ -76,6 +77,10 @@ export class StripRuntime {
     if (!this.pair) throw Error('Disposed strip');
     return this.pair;
   }
+  async bounds() { return [...(await this.indices()).strip.mask]; }
+  async coverage() { return (await this.indices()).look; }
+  get backing() { return this.parents; }
+  get detail() { return this.current; }
   async rows() { return structuredClone((await this.indices()).strip.rows); }
   dispose() {
     this.pair = undefined;
@@ -102,9 +107,11 @@ export class StripRuntime {
     if (!refs.length || refs.some(ref => ref.ext !== 'bin')) throw Error('Unlisted strip layer');
     const raw = refs.reduce((n,r) => n + r.raw, 0);
     const size = cells.reduce((n,c) => n+c.decoded, 0);
-    const triangles = cells.reduce((n,c) => n+c.triangles, 0);
+    // Each triangle in the JSON index arrays needs at least six bytes.
+    // Check the decoded count before publishing either of the two draws.
+    const triangles = upper ? Math.ceil(raw/6) : cells.reduce((n,c) => n+c.triangles, 0);
     const scratch = upper ? 0 : look.parents[id].transient;
-    const peak = cost(scratch + raw*6 + size*6 + refs.reduce((n,r) => n+r.bytes, 0), triangles, upper ? 0 : 2);
+    const peak = cost(scratch + raw*6 + size*6 + refs.reduce((n,r) => n+r.bytes, 0), triangles, 2);
     const resident = cost(upper ? raw*2 : size*4, triangles, peak.draws);
     return this.selection.replace('layer/'+id, peak, resident, async signal => {
       const value: Decoded[] = [];
@@ -113,17 +120,23 @@ export class StripRuntime {
         const data = await this.reader.packet(ref, signal);
         const result = await unpack({ kind: upper ? 'upper' : 'compact', data, raw: ref.raw }, signal);
         used += Object.values(result).reduce((n,v) => n + (typeof v === 'string' ? 0 : v.byteLength), 0);
+        if (result.kind === 'upper' && (result.indices.length + result.idx.length)/3 > triangles)
+          throw Error('Upper layer exceeded reservation');
         if (used > resident.bytes || (!upper && result.idx.length !== cells[value.length].triangles*3))
           throw Error('Strip layer exceeded reservation');
         value.push(result);
       }
-      return { value, attach: () => this.reader.active(signal), dispose() { value.length = 0; } };
+      const top = value[0];
+      const measured = top.kind === 'upper'
+        ? cost(resident.bytes,(top.indices.length + top.idx.length)/3,2) : resident;
+      return { value, measured, attach: () => this.reader.active(signal), dispose() { value.length = 0; } };
     }, owner);
   }
 
   async base(owner?: AbortSignal) {
     const { strip } = await this.indices();
     if (this.parents) return;
+    if (this.host.paint === 'vertex') return this.select(0, 0, true, owner);
     const resident = sum(strip.rows.map(({ fallback: f }) => cost(bytes(f), f.layout.idx[2]/3, 1)));
     const peak = sum([resident, cost(strip.rows.reduce((n,r) => n + transient(r.fallback), 0))]);
     await this.selection.replace('strip-base', peak, resident, async signal => {
@@ -153,29 +166,47 @@ export class StripRuntime {
 
   async select(x: number, z: number, overview: boolean, owner?: AbortSignal) {
     const { strip } = await this.indices();
-    if (!this.parents) throw Error('Strip backing unavailable');
+    const pin = overview && this.host.paint === 'vertex';
+    if (!pin && !this.parents) throw Error('Strip backing unavailable');
     owner?.throwIfAborted();
     if (!Number.isFinite(x) || !Number.isFinite(z)) throw Error('Invalid strip target');
     // Supersession invalidates the old publication immediately. A still
     // draining ticket refuses the new move until the owner retries it.
-    this.selection.cancel('children');
+    if (!pin) this.selection.cancel('children');
     const rows = overview ? strip.rows :
       z > strip.mask[3] + 200 || (x < 2100 && z > strip.mask[3] - 300) ? [] : nearest(strip.rows, x, z);
     if (!rows.length) { this.selection.release('children'); return; }
     const items = rows.map((row,i) => child(row,i,overview,this.selection.tier));
+    const grids = new Map<number,ReturnType<typeof joinGrid>>();
+    const join = (row: Row) => pin && row.coverage[3] === strip.mask[3];
+    for (const item of items) if (join(item.row)) {
+      const width = item.row.coverage[2] - item.row.coverage[0];
+      if (!grids.has(width)) grids.set(width,joinGrid(width));
+      item.key = String(width);
+      item.terrain = item.row.terrain;
+      item.extra += transient(item.terrain);
+    }
     const keys = [...new Set(items.map(i => i.key))];
     const indices = keys.map(key => strip.shared[key]);
-    const resident = sum([...items.map(i => i.resident), ...indices.map(ix => cost(bytes(ix))),
+    const vertex = this.host.paint === 'vertex';
+    const resident = vertex ? sum(items.map(i => {
+      const grid = grids.get(Number(i.key));
+      const vertices = (grid?.take.length ?? i.terrain.layout.p[2]/3) + (i.mesh?.layout.p[2] ?? 0)/3;
+      const indices = (grid?.index.count ?? strip.shared[i.key].layout.idx[2]) + (i.mesh?.layout.idx[2] ?? 0);
+      return cost(2*(vertices*15 + indices*(vertices >= 65535 ? 4 : 2)), indices/3, 1);
+    })) : sum([...items.map(i => i.resident), ...indices.map(ix => cost(bytes(ix))),
       ...items.map(i => cost(0, strip.shared[i.key].layout.idx[2]/3))]);
-    const extra = items.reduce((n,i) => n + i.extra, 0) + indices.reduce((n,i) => n + transient(i), 0) +
+    const extra = grids.size*512*1024 + items.reduce((n,i) => n + i.extra + (vertex ? i.terrain.bytes + (i.mesh?.bytes ?? 0) : 0), 0) +
+      (vertex ? 8 * Math.max(...items.map(i => i.size**2)) : 0) + indices.reduce((n,i) => n + transient(i), 0) +
       (overview ? strip.overview.bytes + transient(strip.overview) : 0);
     const peak = sum([resident, cost(extra)]);
-    await this.selection.replace('children', peak, resident, async signal => {
+    await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async signal => {
       const group = new Group();
       const release: (() => void)[] = [];
       const dispose = () => {
         group.removeFromParent();
         for (const free of release) free();
+        if (this.parents === group) this.parents = undefined;
         if (this.current === group) {
           this.current = undefined;
           this.parents?.children.forEach(parent => parent.visible = true);
@@ -194,11 +225,13 @@ export class StripRuntime {
         };
         const stage = async (item: ReturnType<typeof child>, slot: number) => {
           const { row, terrain, mesh, paint, key, size } = item;
-          const [data, png, masses] = await together([read(terrain), read(paint), ...(mesh ? [read(mesh)] : [])]);
+          const [data, png, masses] = await together([join(row) ? this.reader.packet(terrain,signal) : read(terrain), read(paint), ...(mesh ? [read(mesh)] : [])]);
           this.reader.active(signal);
           const g = geometry(terrain, data, sharedIndices[keys.indexOf(key)]);
-          release.push(() => g.dispose());
-          if (mesh) {
+          const grid = grids.get(Number(key));
+          if (grid) thin(g,grid);
+          if (!vertex) release.push(() => g.dispose());
+          if (mesh && !vertex) {
             const m = geometry(mesh, masses);
             release.push(() => m.dispose());
             place(group, row, m, this.host.masses);
@@ -207,17 +240,30 @@ export class StripRuntime {
           try {
             this.reader.active(signal);
             if (bitmap.width !== size || bitmap.height !== size) throw Error('Wrong strip paint');
+            if (this.host.paint === 'vertex') {
+              const sky = mesh ? geometry(mesh, masses) : undefined;
+              const combined = painted(row, g, sky, pixels(bitmap), size);
+              release.push(() => combined.dispose());
+              place(group, row, combined, this.host.masses);
+              return;
+            }
             const paintSlot = this.host.paint(structuredClone(row), bitmap, slot, overview);
             release.push(() => paintSlot.release());
             place(group, row, g, paintSlot.material, true);
           } finally { bitmap.close(); }
         };
-        for (let i = 0; i < items.length; i += 4)
-          await together(items.slice(i,i+4).map((item,j) => stage(item, i+j)));
+        const concurrency = vertex ? 1 : 4;
+        for (let i = 0; i < items.length; i += concurrency)
+          await together(items.slice(i,i+concurrency).map((item,j) => stage(item, i+j)));
         this.reader.active(signal);
         await this.host.upload(group, signal);
         return { value: undefined, dispose, attach: () => {
           this.reader.active(signal);
+          if (pin) {
+            this.host.root.add(group);
+            this.parents = group;
+            return;
+          }
           if (!this.parents) throw Error('Strip backing lost');
           this.host.root.add(group);
           this.current = group;

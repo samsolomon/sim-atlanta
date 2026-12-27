@@ -1,0 +1,133 @@
+import { DoubleSide, Group, MeshLambertMaterial, Plane, Vector3 } from 'three';
+import { patchFacades } from '../../materials/facade';
+import type { StripHost } from '../strip-camera';
+import type { StreamHost } from '../stream/stream-city';
+import { Driver, type Crossing } from './driver';
+import { nearest, StripRuntime, type Pin, type Row } from './runtime';
+import { cost, type Tier } from './selection';
+import type { Box, Look } from './packets';
+import { paintCover } from './paint';
+import { decodePlaceholder, eastPlaceholderFile, southPlaceholderFile } from '../placeholder-data';
+import { trace } from './trace';
+
+// Retain at most four east forms plus R16. The old board, agents, shadows
+// and post allowances use the same units as the study's shared reservation.
+export function sharedCost(look: Look, tier: Tier) {
+  const c = look.coverage, parents = Object.values(look.parents);
+  const largest = (key: 'decoded' | 'triangles') =>
+    parents.map(p => p[key]).sort((a,b) => b-a).slice(0,4).reduce((a,b)=>a+b,0);
+  const map = tier === 'low' ? 425*2000 : 850*4000;
+  return cost(c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
+    c.triangles! + largest('triangles') + 150024, c.separateDraws! + 2 + 32);
+}
+
+export class Bridge implements StripHost {
+  readonly ready = true;
+  driver?: Driver;
+  private controller?: AbortController;
+  private retry?: ReturnType<typeof setTimeout>;
+  private north = false;
+  private opening = true;
+  private styles = new Map<string,{ ground?: string; paint?: string }>();
+  async decode(file: string, bytes: ArrayBuffer, owner?: AbortSignal) {
+    const group = file === eastPlaceholderFile ? 'east' : file === southPlaceholderFile ? 'south' : 'board';
+    try {
+      const styles = await this.runtime.styles(group,bytes,owner);
+      for (const [id,s] of Object.entries(styles)) this.styles.set(id,s);
+    } catch { /* Preserve the plain backing if optional paint is unavailable. */ }
+    return decodePlaceholder(bytes);
+  }
+  paint(geometry: import('three').BufferGeometry, area: import('../placeholder-data').PlaceholderAreaData,
+      normals: boolean) {
+    paintCover(geometry,area,normals,this.styles.get(area.area.id));
+  }
+  constructor(readonly runtime: StripRuntime, readonly root: Group, readonly rows: Row[],
+      readonly mask: Box, readonly night: { value: number }, private release: () => void) {}
+  driverClass(crossing: Omit<Crossing,'yieldNorth'|'reclaim'>) {
+    const scene = this;
+    return class extends Driver {
+      constructor(host: StreamHost) {
+        super(host, { ...crossing, yieldNorth: () => scene.north,
+          reclaim: () => scene.reclaim() }, scene.runtime.selection);
+        scene.driver = this;
+      }
+    };
+  }
+  takeOpening(row: string) {
+    if (!this.opening || row !== 'east-s1') return false;
+    this.opening = false;
+    return true;
+  }
+  get yielding() { return this.north; }
+  point(x: number, z: number) {
+    const [left,top,right,bottom] = this.mask;
+    if (z < bottom) return { x: Math.max(left,Math.min(right,x)), z: Math.max(top,z) };
+  }
+  height(x: number, z: number) {
+    const p = this.point(x,z);
+    if (p) return nearest(this.rows,p.x,p.z)[0]?.y;
+  }
+  selection(x: number, z: number, overview: boolean) {
+    return overview ? 'overview' : nearest(this.rows,x,z).map(r=>r.key).join(',');
+  }
+  refresh() {}
+  private cancel() {
+    clearTimeout(this.retry);
+    this.controller?.abort();
+    this.controller = undefined;
+  }
+  reclaim() {
+    this.cancel();
+    this.runtime.selection.release('children');
+  }
+  move(x: number, z: number, overview: boolean) {
+    this.north = z <= this.mask[3]-20 || (this.north && z < this.mask[3]);
+    if (overview || !this.north) { this.reclaim(); return; }
+    this.cancel();
+    const { signal } = this.controller = new AbortController();
+    const run = async (attempt: number) => {
+      try { await this.runtime.select(x,z,false,signal); }
+      catch (e) {
+        if (signal.aborted) return;
+        trace?.('detail-miss',attempt);
+        if (attempt === 0) this.runtime.selection.release('children');
+        if (attempt < 3) this.retry = setTimeout(() => void run(attempt+1), [250,1000,4000][attempt]);
+      }
+    };
+    void run(0);
+  }
+  dispose() {
+    this.cancel();
+    this.runtime.dispose();
+    this.root.removeFromParent();
+    this.release();
+  }
+}
+
+export async function open(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal) {
+  const root = new Group(), night = { value: 0 };
+  const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+  patchFacades(material,night,{ darkBacks: true });
+  material.clippingPlanes = [[1,0],[-1,0],[0,1],[0,-1]].map(([x,z])=>new Plane(new Vector3(x,0,z),50000));
+  const runtime = new StripRuntime(pin, { root, masses: material, paint: 'vertex',
+    async upload(group, signal) {
+      signal.throwIfAborted();
+      group.updateMatrixWorld();
+    } }, tier, fetch, 8000, owner);
+  try {
+    const look = await runtime.coverage();
+    const rows = await runtime.rows();
+    if (rows.some(row => !Number.isFinite(row.y)) || JSON.stringify(mask) !== JSON.stringify(await runtime.bounds()))
+      throw Error('Mismatched camera index');
+    if (!runtime.selection.charge('shared', sharedCost(look,tier))) throw Error('Shared strip budget');
+    await runtime.base();
+    owner?.throwIfAborted();
+    trace?.('cover-ready',rows.length);
+    return new Bridge(runtime,root,rows,mask,night,()=>material.dispose());
+  } catch (error) {
+    runtime.dispose();
+    material.dispose();
+    if (!owner?.aborted) console.warn('City strip unavailable', error);
+    return undefined;
+  }
+}
