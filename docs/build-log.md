@@ -7751,3 +7751,9 @@ The other surprise was memory. The heaviest view on High already peaked at exact
 ## 2026-12-26 · The camera arrived without its streets
 
 From Midtown, the [empty field](log/strip-camera/low-control-2200.jpg) in our Buckhead study takes just two [painted patches](log/strip-camera/low-main-2200.jpg) to fill. Four would put us 446,189 bytes over budget while the last row of Midtown is being built. On the way back from Buckhead we found a surprise. The camera landed exactly where we asked, and a minute later we were still looking at the distant version of Midtown. The loader had checked where the camera was a frame ago and skipped the request. It now checks the destination before deciding to skip. The study stays off on the public site.
+
+## 2026-12-27 · The pauses that slowed it down
+
+When you drag back to Peachtree Hills on a phone, the city could freeze for a sixth of a second. The browser clears old memory in small steps while we build, and a frame can only end where our code pauses. One long stretch without a pause had collected 27 of those steps. So we added pauses. On the Studio, stretches that use over 1 MB fell from 140 to 18, and all 1,523 meshes we could compare across both quality settings came out identical.
+
+The surprise was that the first version made the neighborhood come back 0.6 seconds later. The work hadn't grown much. Frames used to run a little past their time limit, and that overrun had been free speed. We got it back by asking each ground vertex for its height once instead of every time a triangle touched it. The wait is now 8.1 seconds, against 8.3 before. The phone still has to confirm the freeze is gone.
