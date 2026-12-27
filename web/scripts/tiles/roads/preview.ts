@@ -2,6 +2,7 @@ import {financialCenter} from './afc';
 import {baseGround} from './afc-facade';
 import afcSite from '../../../../pipeline/prototypes/ga400/afc.json';
 import * as THREE from 'three';
+import {firstPlacement,packRoad,approachCuts} from './placement';
 import fixture from './fixture';
 import {adapt,buildRoadStudy} from './adapter';
 import {GroundGrid} from '../../../src/terrain/grid';
@@ -22,8 +23,12 @@ async function control() {
 const params=new URLSearchParams(location.search);
 const tier=params.get('tier')==='low'?'low':'high';
 const site=params.get('site')??'peachtree';
-const {city,grid}=site==='control'?await control():adapt(fixture.patches[site]);
-const study=buildRoadStudy(city,grid,tier);
+const mode=params.get('placement');
+const before=mode==='paint';
+const placed=mode==='packed'||mode==='source';
+const patch=placed&&(site==='stack'||site==='afc')?firstPlacement(site):fixture.patches[site];
+const {city,grid}=site==='control'?await control():adapt(patch);
+const study=buildRoadStudy(city,grid,tier,placed&&site==='afc'?approachCuts(patch):[]);
 if(site==='afc')study.surface.carve(baseGround(afcSite.towers.map(t=>t.ring)));
 const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(32,16/9,1,850);
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
@@ -31,7 +36,10 @@ renderer.setSize(1280,720);
 document.body.append(renderer.domElement);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFShadowMap;
-const map=groundMap(city,tier,undefined,tier==='low'?2:3);
+// Reconstruct a paint-only control on the same DEM, including the bridge axes.
+const paintCity=before?{...city,name:'study',terrainTransport:undefined,
+  roads:city.roads.map(r=>({...r,bridge:false}))}:city;
+const map=groundMap(paintCity,tier,undefined,tier==='low'?2:3);
 const ground=new THREE.Mesh(study.surface.geometry,new THREE.MeshLambertMaterial({map}));
 ground.receiveShadow=true;
 const sky=new THREE.HemisphereLight(),sun=new THREE.DirectionalLight();
@@ -51,7 +59,17 @@ if(afc){
   renderer.localClippingEnabled=true;
   poses.afc=[2262,-10338,296];
 }
-const forms=farForms().filter(f=>f.mesh.parent===study.transport.group);
+if(before){
+  study.transport.group.visible=study.piers.group.visible=false;
+}
+if(mode==='packed'){
+  for(const mesh of study.transport.group.children as THREE.Mesh[]){
+    const original=mesh.geometry;
+    mesh.geometry=packRoad(original);
+    original.dispose();
+  }
+}
+const forms=placed?[]:farForms().filter(f=>f.mesh.parent===study.transport.group);
 // Keep lane markings and the inner parapets for a near overhead handover.
 // Only distant triangles in the kit’s droppable tail can leave.
 // An underside view must keep the full mesh. This is a visibility experiment,
@@ -77,7 +95,7 @@ function render(night:boolean,held:boolean,angle=35,tilt=54,front=0,view='north'
     scene.fog=new THREE.Fog(scene.background,distance+65,distance+275);
     camera.fov=view==='context'?62:view==='overview'?46:32;
     camera.updateProjectionMatrix();
-    poses.afc=view==='overview'?[2250,-10396,312]:view==='north'?[2262,-10338,296]:view==='south'?[2370,-10196,293]:view==='court'?[2238,-10308,307]:[2268,-10339,333];
+    poses.afc=view==='peachtree'?poses.peachtree:view==='overview'?[2250,-10396,312]:view==='north'?[2262,-10338,296]:view==='south'?[2370,-10196,293]:view==='court'?[2238,-10308,307]:[2268,-10339,333];
   }
   const [x,z,h]=poses[site],y=h-323.8;
   const t=tilt*Math.PI/180,a=angle*Math.PI/180;
@@ -95,7 +113,29 @@ function render(night:boolean,held:boolean,angle=35,tilt=54,front=0,view='north'
   renderer.render(scene,camera);
   const pin=new THREE.Vector3(2138,292.5-323.8,-10586).project(camera);
   return {station:afc?[(pin.x+1)*640,(1-pin.y)*360]:undefined,distance,evidence,site,tier,held,night,angle,tilt,piers:study.piers.mesh.count,
-    triangles:renderer.info.render.triangles,range:forms.map(f=>f.keep),draws:renderer.info.render.calls,programs:renderer.info.programs?.length};
+    triangles:renderer.info.render.triangles,range:forms.map(f=>f.keep),draws:renderer.info.render.calls,programs:renderer.info.programs?.length,textures:renderer.info.memory.textures};
 }
-Object.assign(window,{roadRender:render});
+function ledger(){
+  const count=(group:THREE.Object3D)=>{
+    let bytes=0,triangles=0,draws=0;
+    const seen=new Set<ArrayBufferLike>();
+    group.traverse(o=>{
+      if(!(o instanceof THREE.Mesh))return;
+      const g:THREE.BufferGeometry=o.geometry;
+      const instances=o instanceof THREE.InstancedMesh?o.count:1;
+      if(!instances)return;
+      draws++;
+      triangles+=(g.index?.count??g.attributes.position.count)*instances/3;
+      for(const a of [...Object.values(g.attributes),g.index,...(o instanceof THREE.InstancedMesh?[o.instanceMatrix,o.instanceColor]:[])]){
+        if(!a||seen.has(a.array.buffer))continue;
+        seen.add(a.array.buffer);
+        bytes+=a.array.buffer.byteLength;
+      }
+    });
+    return {bytes,triangles,draws};
+  };
+  return {roads:count(study.transport.group),supports:count(study.piers.group),
+    shell:afc&&count(afc.building),ground:count(ground)};
+}
+Object.assign(window,{roadRender:render,roadLedger:ledger});
 render(false,false);

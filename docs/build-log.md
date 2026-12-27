@@ -7763,3 +7763,11 @@ The surprise was that the first version made the neighborhood come back 0.6 seco
 [Buckhead's bridge](log/station-fixtures/buckhead-bridge.jpg) used to end on two small slabs above the highway. In the rail lab, you can now trace both landings out to a sidewalk. At [Lenox](log/station-fixtures/lenox-west.jpg) the cover carries on around the corner, and at [Lindbergh](log/station-fixtures/lindbergh-nx.jpg) the sides of the cut step down past the switches.
 
 The expensive part of [Armour Yard](log/station-fixtures/armour-fleet.jpg) turned out to be standing still. Two switches, three sidings, stops and lights take 928 triangles at night on Low. Two parked six-car trains take 28,048. Each car shares its shape with its neighbours, but the renderer still has to draw all twelve. That is more calls than we have left at the busiest view. These are isolated studies. The [cost sheet](handoffs/station-fixtures.md) keeps the trains separate from the track.
+
+## 2026-12-27 · The shoulder that disappeared at Atlanta Financial Center
+
+[GA 400 at 150 m, before and after](log/ga400-first/high-day.webp) · [Full night](log/ga400-first/high-night.webp) · [Cameras and costs](log/ga400-first/README.md)
+
+On the first pass, grass ate a wedge of pavement at the south portal even though the centre of the road was clear. The bank rose 8.9 cm above a sampled shoulder. Grading the formation before the road kit sampled its ends kept both three-lane roads continuous under Peachtree and through the four staggered road and rail openings. Counting the full 1.8 m shoulders cut the estimated wall margins to 66 and 74 cm.
+
+At I-85 the upper ramp has 17.09 m over the motorway and just 7.67 m over the ramp beside it. Indexing identical vertices saved 656,136 bytes across the two Low road meshes and changed no pixels in 16 comparisons. Keeping both complete windows still put the archived Low R16 construction peak 2,500,355 bytes over the usable allowance. The experiment stops here, offline.

@@ -1,3 +1,4 @@
+import {firstPlacement,packRoad,approachCuts} from './placement';
 import {expect,it} from 'vitest';
 import fixture from './fixture';
 import {adapt,buildRoadStudy} from './adapter';
@@ -364,6 +365,113 @@ for(const tier of ['low','high'] as const)it('checks I-85 shoulders, flyover foo
       console.log(tier,id,'foot to slab',distance,'stack clearance',c.clearanceM,c.clearanceAt);
       expect(distance).toBeGreaterThan(3);
       expect(distance).toBeLessThan(14);
+    }
+  }finally{study.dispose();}
+},60_000);
+
+
+for(const tier of ['low','high'] as const)for(const site of ['stack','afc'] as const)
+it('keeps packed '+site+' connected and clear '+tier,async()=>{
+  const patch=firstPlacement(site);
+  const {city,grid}=adapt(patch);
+  const log=globalThis as {__wallRuns?:Wall[]};
+  log.__wallRuns=[];
+  const study=buildRoadStudy(city,grid,tier,site==='afc'?approachCuts(patch):[]);
+  const {transport,surface}=study;
+  try{
+    if(site==='afc')surface.carve(baseGround(afc.towers.map(t=>t.ring)));
+    const packed=new T.Group();
+    let bytes=0,triangles=0;
+    for(const mesh of transport.group.children as T.Mesh[]){
+      const g=packRoad(mesh.geometry);
+      const decoded=g.toNonIndexed();
+      triangles+=g.index!.count/3;
+      bytes+=g.index!.array.byteLength+Object.values(g.attributes).reduce((n,a)=>n+a.array.byteLength,0);
+      for(const [key,attr] of Object.entries(mesh.geometry.attributes)){
+        expect(decoded.attributes[key].normalized).toBe(attr.normalized);
+        expect(Buffer.from(decoded.attributes[key].array.buffer).equals(Buffer.from(attr.array.buffer))).toBe(true);
+      }
+      const copy=mesh.clone();
+      copy.userData=mesh.userData;
+      copy.geometry=g;
+      packed.add(copy);
+    }
+    // Price the entire halo even if only part of the batch is in view.
+    expect(packed.children).toHaveLength(1);
+    expect(bytes).toBeLessThanOrEqual(site==='stack'?550000:171000);
+    expect(triangles).toBeLessThanOrEqual(site==='stack'?19320:6174);
+    await expect.poll(()=>study.piers.mesh.count).toBe(site==='stack'?78:14);
+    const run=(id:number)=>{
+      const i=patch.roads.findIndex(r=>r.way===id);
+      if(i<0)throw Error('Missing inventory '+id);
+      return city.terrainTransport!.roads[i];
+    };
+    const probes=site==='stack'?[[274792332,3144,-7644,38985086],[274792332,3093,-7666,38985094]]:
+      [[96433091,2216,-10386,38987117]];
+    for(const [id,x,z,lower] of probes){
+      const box={minX:x-15,maxX:x+15,minZ:z-15,maxZ:z+15};
+      const levelAt=(u:number,v:number)=>transport.deckAt(u,v,run(id));
+      const deck=run(lower).kind==='bridge';
+      const result=roadLint(packed,[{id:site,bounds:box,terrain:[],terrainAt:surface.sampleScene.bind(surface)}],
+        {bridges:[{id:String(id),board:site,box,levelAt,depthM:.95,crossings:[{x,z,spanM:14,deck}]}]});
+      const br=result.bridges![0];
+      console.log('packed',site,tier,x,br.treadM2,br.clearanceM,br.clearanceAt);
+      expect(br.treadM2).toBeGreaterThan(0);
+      expect(br.clearanceM).toBeGreaterThanOrEqual(4.9);
+      if(deck){
+        const [u,v]=br.clearanceAt!;
+        expect(transport.deckAt(u,v,run(lower))).not.toBeNull();
+      }
+    }
+    if(site==='afc'){
+      const chains=[[678209707,1030568104,38987117,1030568105,197122533,197122543],
+        [40010290,38987108,197122537,1030568106,90113474]];
+      for(const chain of chains)for(const [i,id] of chain.entries()){
+        const road=run(id);
+        if(i){
+          const prior=run(chain[i-1]);
+          expect(prior.pts.at(-1)).toEqual(road.pts[0]);
+          const joint=road.pts[0];
+          // Sample 1 cm inside each Float32 edge. The double-precision OSM
+          // point itself can round outside one of the two triangles.
+          const inside=(r:typeof road,[x,z]:[number,number])=>{
+            const [u,v]=joint,t=.01/Math.hypot(x-u,z-v);
+            return transport.deckAt(u+(x-u)*t,v+(z-v)*t,r);
+          };
+          const a=inside(prior,prior.pts.at(-2)!),b=inside(road,road.pts[1]);
+          if(a===null||b===null)throw Error('Missing joint '+id);
+          expect(Math.abs(a-b)).toBeLessThan(.002);
+        }
+        if(!road.rampToe)expect(log.__wallRuns.some(w=>w.ribbon===id+'/0'&&w.side===1),String(id)).toBe(true);
+        for(const [j,[x,z]] of road.pts.slice(1).entries()){
+          const [u,v]=road.pts[j],length=Math.hypot(x-u,z-v);
+          for(let s=1;s<length-1;s++)for(const w of [-7,-5,0,5,7]){
+            const px=u+((x-u)*s-(z-v)*w)/length,pz=v+((z-v)*s+(x-u)*w)/length;
+            const y=transport.deckAt(px,pz,road),terrain=surface.sampleScene(px,pz);
+            if(y===null||terrain===null||terrain-y>.03)throw Error('Tread or terrain '+[id,j,s,w,y,terrain]);
+          }
+        }
+      }
+      const {shell}=financialCenter(new T.Scene(),tier,'batch');
+      const ray=new T.Raycaster(),up=new T.Vector3(0,1,0);
+      for(const c of [afc.channels[0],afc.channels[3]]){
+        const {offset,end}=channel(c);
+        let min=Infinity,buried=-Infinity;
+        for(let s=1;s<end-1;s+=1)for(const u of [-7,-5,0,5,7]){
+          const p=offset(s,u);
+          const y=transport.deckAt(p.x,p.y,run(Number(c.id)));
+          if(y===null)throw Error('Missing tread '+[c.id,s,u]);
+          buried=Math.max(buried,surface.sampleScene(p.x,p.y)!-y);
+          if(s<5||s>end-5)continue;
+          ray.set(new T.Vector3(p.x,y+.01,p.y),up);
+          const hit=ray.intersectObject(shell,false)[0];
+          if(!hit)throw Error('Missing lid '+[c.id,s,u]);
+          min=Math.min(min,hit.point.y-y);
+        }
+        console.log('GA 400',c.id,tier,min,buried);
+        expect(min).toBeGreaterThanOrEqual(4.9);
+        expect(buried).toBeLessThan(.03);
+      }
     }
   }finally{study.dispose();}
 },60_000);
