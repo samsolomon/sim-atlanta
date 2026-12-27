@@ -2,7 +2,7 @@ import type { Mesh, Object3D, Texture } from 'three';
 import { geometryBytes } from '../../core/geometry-bytes';
 import { eastRowSeen } from '../stream/east-view';
 import { eastRowUnder, eastSeamPair } from '../stream/residency';
-import type { StreamHost } from '../stream/stream-city';
+import { StreamCity, type StreamHost } from '../stream/stream-city';
 import { cost, type Selection } from './selection';
 import { trace } from './trace';
 
@@ -47,11 +47,24 @@ export class Driver {
   private refused = new Map<string, string>();
   private active = new Map<string, { peak: ReturnType<typeof cost>; actual: ReturnType<typeof cost> }>();
   private rows;
-  readonly eastRules = { cap: 2, free: false };
+  private highEast?: StreamCity;
+  get eastRules() { return this.highEast?.eastRules ?? { cap: 2, free: false }; }
   constructor(private host: StreamHost, private crossing: Crossing, private ledger: Selection) {
     this.rows = host.boards.filter(b => host.eastRows?.includes(b.id));
+    // Reuse City's heavy-row test, recency and turn recheck on High.
+    // Only east boards belong to this policy. The crossing still owns
+    // R16, its explicit return and the S1 backing deadline.
+    if (!host.low) this.highEast = new StreamCity({
+      ...host, boards: this.rows, eastEvicts: host.eastRows,
+      canUnmount: id => host.canUnmount!(id),
+    });
   }
-  seenEastRow(target: Point) {
+  private onEast(target = this.crossing.pending() ?? this.host.target!()) {
+    return this.highEast && this.rows.some(row => this.host.standsOn!(row.id,target)) ? this.highEast : undefined;
+  }
+  seenEastRow(target: Point): string | null {
+    const east = this.onEast(target);
+    if (east) return east.seenEastRow(target);
     const seen = this.host.eastSeen?.(target);
     return seen ? eastRowSeen(seen, this.rows.map(b=>b.id), [], this.current,
       eastRowUnder(this.rows,target.x,target.z,this.current),null) : null;
@@ -89,7 +102,10 @@ export class Driver {
     return this.host.needed(id) || (this.host.eastRows?.includes(id)
       ? this.wanted(this.host.target!()).includes(id) : this.host.wanted(id));
   }
-  mayBuildEast(id: string | null, target: Point) {
+  mayBuildEast(id: string | null, target: Point, now = performance.now(), record = true) {
+    const east = this.onEast(target);
+    if (east) return east.mayBuildEast(id,target,now,record);
+    if (record) this.highEast?.mayBuildEast(null,target,now);
     if (!id) return true;
     if (id === 'east-s1' && this.returning()) return false;
     const wanted = this.wanted(target);
@@ -98,8 +114,12 @@ export class Driver {
     return true;
   }
   rowToLeave() { return false; }
-  permits(id: string) { return this.leaving.has(id) && !this.keep(id); }
-  cancel(id: string) { this.leaving.delete(id); }
+  permits(id: string) {
+    const east = this.onEast();
+    if (east && this.host.eastRows?.includes(id)) return east.permits(id);
+    return this.leaving.has(id) && !this.keep(id);
+  }
+  cancel(id: string) { this.leaving.delete(id); this.highEast?.cancel(id); }
   leave(id: string) {
     this.cancel(id);
     this.ledger.release('near/'+id);
@@ -124,7 +144,10 @@ export class Driver {
     const mounted = this.host.mounted();
     if (mounted.has('east-s1') && this.returning()) this.deadline ??= t+15000;
     else this.deadline = undefined;
+    const east = this.onEast();
+    east?.tick(t);
     for (const id of mounted.keys()) {
+      if (east && this.host.eastRows?.includes(id)) continue;
       if (!this.managed(id) || this.leaving.has(id) || this.keep(id) || !this.host.canUnmount!(id)) continue;
       this.leaving.add(id);
       // A far form swaps immediately. A plain backing dissolves over its

@@ -8,7 +8,7 @@ const [source, dir, output, tier, mode = 'history'] = process.argv.slice(2);
 const origin = new URL(source);
 assert.ok(['localhost','127.0.0.1'].includes(origin.hostname));
 assert.ok(['low','high'].includes(tier));
-assert.ok(['history','shots','once','always','reverse','share','follow','missing','summerhill'].includes(mode));
+assert.ok(['history','shots','once','always','reverse','share','follow','missing','summerhill','eastwalk'].includes(mode));
 mkdirSync(output,{recursive:true});
 const probe = readdirSync(join(dir,'assets')).find(name=>/^probe-.*\.js$/.test(name));
 assert.ok(probe);
@@ -124,7 +124,7 @@ async function run() {
   const failure = ['once','always','reverse'].includes(mode);
   if (failure) await send('Page.addScriptToEvaluateOnNewDocument',{source:'('+inject+')("'+mode+'")'});
   await send('Emulation.setDeviceMetricsOverride',{width:384,height:692,deviceScaleFactor:2.8125,mobile:true});
-  const cam = failure?'2650,-6100,-90,53,540':mode==='summerhill'?'0,1300,180,53,1600':
+  const cam = mode==='eastwalk'?'2300,-7300,0,53,700':failure?'2650,-6100,-90,53,540':mode==='summerhill'?'0,1300,180,53,1600':
     ['share','missing'].includes(mode)?'200,-9300,0,53,1600':'1000,-6400,180,53,1600';
   await send('Page.navigate',{url:origin.origin+'/?view=city&stripTrace=1&clean=1&speed=0&q='+tier+
     '&t=2026-11-20T13:20:00-05:00&cam='+cam});
@@ -137,7 +137,46 @@ async function run() {
   }
   await until('!!window.stripTest?.bridge');
   await ev('('+sample+')("/assets/'+probe+'")');
-  if (mode==='summerhill') {
+  if (mode==='eastwalk') {
+    assert.equal(tier,'high');
+    await landed(2300,-7300);
+    await until("readPose().detail && !readPose().near");
+    await ev(`window.eastCheck={samples:0,gaps:0,changes:[]};
+      let last='';
+      (function check(){
+        const {mosaic,placeholder,eastFar}=stripTest;
+        const state=['east-s1','east-s2','east-s3'].map(id=>{
+          const area=mosaic.areas.get(id);
+          if(area?.group.visible && area.group.parent) return 'near';
+          if(eastFar.shows(id)) return 'far';
+          const row=placeholder.group.children.find(m=>m.name==='placeholder '+id);
+          if(row?.visible && row.parent.visible && row.geometry.drawRange.count>0) return 'base';
+          eastCheck.gaps++;
+          return 'gap';
+        }).join('/');
+        if(last!==state) eastCheck.changes.push([performance.now(),c.target().z,state]);
+        last=state;eastCheck.samples++;
+        requestAnimationFrame(check);
+      })();true`);
+    let from=-7300;
+    for(const [z,id,label] of [[-6450,null,'join'],[-6100,1,'s1'],[-5300,2,'s2'],[-4500,3,'s3'],
+        [-5300,2,'back-s2'],[-6100,1,'back-s1'],[-6450,null,'back-join'],[-7300,null,'strip']]){
+      const steps=Math.ceil(Math.abs(z-from)/30);
+      for(let i=1;i<=steps;i++){
+        await jump(2300,from+(z-from)*i/steps,0,700);
+        await sleep(46);
+      }
+      from=z;
+      await landed(2300,z);
+      if(id) await until("stripTest.mosaic.areas.has('east-s"+id+"')");
+      if(label==='strip') await until('readPose().detail');
+      await sleep(500);
+      await record(label);
+      writeFileSync(join(output,label+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+    }
+    report.east=await ev('eastCheck');
+    assert.ok(report.east.samples>0 && !report.east.gaps && !await ev('stats.maxBare'));
+  } else if (mode==='summerhill') {
     await until("stripTest.mosaic.areas.has('summerhill-north') && !c.pendingTarget()");
     await sleep(1000);
     await ev(`window.cross=[];
@@ -153,8 +192,7 @@ async function run() {
     report.overlap=frames.filter(([mounted,visible,n])=>mounted && visible && n>0 && n<frames.at(-1)[2]).length;
     assert.ok(report.overlap>0);
     return;
-  }
-  if (failure) {
+  } else if (failure) {
     await until('readPose().s1 && hits && !c.pendingTarget()');
     await jump(1000,-6400,180);
     if (mode==='reverse') {
