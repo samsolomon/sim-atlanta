@@ -35,7 +35,10 @@ export function judge({row,mode,phases,metrics,views,ready,timeout}) {
     const {name:n,initial:a,last:b}=r;
     const verify=(ok,label)=>check(ok,n+' '+label);
     const times=[r.start,...r.frames,r.end];
-    verify(r.frames.length>=2 && times.every((t,i)=>Number.isFinite(t)&&(!i||t>times[i-1])),'missing samples');
+    // The phase marker and an adjacent rAF can share a clock tick.
+    // Only adjacent animation frames must advance strictly.
+    verify(r.frames.length>=2 && times.every(Number.isFinite) && r.start<=r.frames[0] &&
+      r.frames.at(-1)<=r.end && r.frames.every((t,i)=>!i||t>r.frames[i-1]),'missing samples');
     if (mode==='cost') {
       const deltas=times.slice(1).map((t,i)=>t-times[i]);
       gaps.push({name:n,max:Math.max(...deltas),over:deltas.filter(d=>d>250)});

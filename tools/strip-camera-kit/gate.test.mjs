@@ -26,6 +26,17 @@ test('250 ms is inclusive, retain each raw miss and reject missing samples',()=>
   j.phases[0].frames=[];
   assert.ok(judge(j).misses.includes('out missing samples'));
 });
+test('phase markers can coincide with a frame, adjacent frames cannot',()=>{
+  const j=join();
+  const p=j.phases[0];
+  p.frames=[p.start,251,501,p.end];
+  assert.deepEqual(judge(j).misses,[]);
+  p.frames.push(p.end);
+  assert.deepEqual(judge(j).misses,['out missing samples']);
+  p.frames.pop();
+  p.end--;
+  assert.deepEqual(judge(j).misses,['out missing samples']);
+});
 test('10 s is inclusive, require eviction and remount',()=>{
   const j=join('coverage'),b=j.phases[1];
   b.arrived=b.end=10001;
