@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Area } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
 import profiles from './fixtures/north-profile-study.json';
-import { Builder, Line } from '../vignette/geom';
+import { Builder, compactAttributes, Line } from '../vignette/geom';
 import { orientedBox } from './midtown-marta-guideway';
 import { nearestOnLine } from './line-distance';
 
@@ -137,7 +137,7 @@ export function* studyRailsSteps(area: Pick<Area, 'grid' | 'terrainAt' | 'carveS
   yield 'north rail cut';
   yield* drawArmourLead(body, lead, high);
   yield 'Armour turnout mesh';
-  const mesh = new THREE.Mesh(body.geometry(), new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
+  const mesh = new THREE.Mesh(compactAttributes(body.geometry()), new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
   mesh.name = 'Inferred North Line extension';
   yield 'north rail buffers';
   return mesh;

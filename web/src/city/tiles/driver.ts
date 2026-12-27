@@ -18,6 +18,7 @@ export interface Crossing {
   resumeDetail(): void;
 }
 
+declare const __R16_VERIFIED__: boolean;
 declare const __S1_BOUND__: number;
 
 export function measure(group: Object3D) {
@@ -82,7 +83,8 @@ export class Driver {
   private highEast?: StreamCity;
   get eastRules() { return this.highEast?.eastRules ?? { cap: 2, free: false }; }
   constructor(private host: StreamHost, private crossing: Crossing, private ledger: Selection,
-      private readonly freeS1 = typeof __S1_BOUND__ === 'undefined' ? undefined : __S1_BOUND__) {
+      private readonly freeS1 = typeof __S1_BOUND__ === 'undefined' ? undefined : __S1_BOUND__,
+      private readonly packedR16 = typeof __R16_VERIFIED__ !== 'undefined' && __R16_VERIFIED__) {
     this.rows = host.boards.filter(b => host.eastRows?.includes(b.id));
     // Reuse City's heavy-row test, recency and turn recheck on High.
     // Only east boards belong to this policy. The crossing still owns
@@ -164,6 +166,12 @@ export class Driver {
   private state() { return JSON.stringify(this.ledger.total()); }
   private peak(id: string) {
     const high = !this.host.low;
+    if (!high && id === 'r16' && this.packedR16) {
+      // Geometry studies can bypass both the ground and attribute packing.
+      const query = new URLSearchParams(location.search);
+      if (query.get('ground')!=='old' && query.get('pack')!=='off')
+        return cost(50*2**20,823525,110);
+    }
     if (!high && id === 'east-s1' && this.freeS1 !== undefined &&
         !this.host.mounted().has('r16') && !this.active.has('r16') &&
         new URLSearchParams(location.search).get('ground') !== 'old')

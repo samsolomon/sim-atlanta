@@ -1,6 +1,6 @@
 import { runSync } from '../core/slice';
 import * as THREE from 'three';
-import { Builder, Line, type P2 } from '../vignette/geom';
+import { Builder, compactAttributes, Line, type P2 } from '../vignette/geom';
 import { brookwoodBedNavd88M } from './brookwood';
 import fixture from './fixtures/norcross-north-study.json';
 
@@ -76,7 +76,7 @@ export function* norcrossNorthRailSteps(groundAt: (x: number, z: number) => numb
       yield* strip(s,Math.min(s + .22,line.length),2.5,0,.19,'#665c50');
     for (const u of [-.7175,.7175]) yield* strip(0,line.length,.085,u,.32,'#b0ae9f');
   }
-  const mesh = new THREE.Mesh(geometry.geometry(),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
+  const mesh = new THREE.Mesh(compactAttributes(geometry.geometry()),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
   mesh.name = 'NS Norcross mains and siding north of Brookwood';
   mesh.userData.ways = fixture.rail.map(run => run.id);
   mesh.receiveShadow = true;
