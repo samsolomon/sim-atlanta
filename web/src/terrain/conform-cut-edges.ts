@@ -32,7 +32,10 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
     const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz);
     const picks:{t:number,v:number}[]=[];
     if(len>1e-7) for(let x=Math.floor(Math.min(ax,bx));x<=Math.floor(Math.max(ax,bx));x++)
-      for(let z=Math.floor(Math.min(az,bz));z<=Math.floor(Math.max(az,bz));z++)
+      for(let z=Math.floor(Math.min(az,bz));z<=Math.floor(Math.max(az,bz));z++) {
+        // A vertex on the edge is in a cell the edge crosses. A long diagonal's box is mostly cells it
+        // never nears (their centres are over half a cell's diagonal away), so skip those unread.
+        if(Math.abs(dx*(z+.5-az)-dz*(x+.5-ax))>.75*len) continue;
         for(const v of cells.get(x+','+z)??[]) {
           tested++;
           const vx=pos[3*v]-ax,vz=pos[3*v+2]-az;
@@ -40,6 +43,7 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
           const t=(vx*dx+vz*dz)/(len*len);
           if(t*len>1e-7 && (1-t)*len>1e-7) picks.push({t,v});
         }
+      }
     const chain:number[]=[];
     let last=-1;
     for(const {t,v} of picks.sort((p,q)=>p.t-q.t)) {
