@@ -40,6 +40,7 @@ import { LOOKS } from '../trees/looks-index';
 import { createLook, lookTriangles, type Look } from '../trees/looks';
 import { LANDSCAPE_KINDS, LANDSCAPE_NOTES, createLandscapeScene, type LandscapeKind } from './landscape-scene';
 import { HOUSE_KINDS, HOUSE_NOTES, createHouseScene, type HouseKind } from './house-scene';
+import { createLandmarkScene, isLandmark, LANDMARKS, type LandmarkKind } from './landmark-scene';
 import { MATERIAL_KINDS, MATERIAL_NOTES, createMaterialScene, type MaterialKind } from './materials-scene';
 
 // The markup is shared with the in-app Models view (lab-markup.ts); mount it before any lookup.
@@ -130,6 +131,7 @@ const models = {
   lineup: 'All species',
   ...LANDSCAPE_KINDS,
   ...HOUSE_KINDS,
+  ...Object.fromEntries(Object.entries(LANDMARKS).map(([id, { name }]) => [id, name])) as Record<LandmarkKind, string>,
   ...MATERIAL_KINDS,
   // Picker entries for model families that are not themselves one of the ids above (models/variants.ts).
   ...Object.fromEntries(VARIANT_FAMILIES.map(f => [f.id, f.label])) as Record<string, string>,
@@ -487,6 +489,7 @@ function buildHouses() {
 }
 const isMaterial = (id: string): id is MaterialKind => Object.hasOwn(MATERIAL_KINDS, id);
 let materialScene: ReturnType<typeof createMaterialScene> | null = null;
+let landmarkScene: ReturnType<typeof createLandmarkScene> | null = null;
 /** Every library material at both tiers; the lab's Night button gives the night look. */
 function buildMaterials() {
   materialScene = createMaterialScene();
@@ -515,6 +518,8 @@ function build() {
   houseScene = null;
   materialScene?.dispose();
   materialScene = null;
+  landmarkScene?.dispose();
+  landmarkScene = null;
   landscape?.dispose();
   landscape?.group.removeFromParent();
   landscape = null;
@@ -550,6 +555,28 @@ function build() {
   // The lineup is one tree per species; the cost test's counts don't apply.
   document.getElementById('count')!.hidden = !isTree || model === 'lineup';
   document.getElementById('rendering')!.hidden = !RENDERINGS[model] && model !== 'lineup';
+  if (isLandmark(model)) {
+    for (const id of ['lines', 'roles', 'platforms', 'motion']) document.getElementById(id)!.hidden = true;
+    document.getElementById('tier')!.hidden = false;
+    nextLook.hidden = true;
+    track.visible = longTrack.visible = false;
+    ground.material = floorMaterial;
+    ground.scale.setScalar(4.3);
+    sun.position.set(-170, 280, 205);
+    sun.shadow.normalBias = .16;
+    Object.assign(sun.shadow.camera, { left: -160, right: 160, top: 160, bottom: -160, far: 730 });
+    sun.shadow.camera.updateProjectionMatrix();
+    const item = LANDMARKS[model];
+    document.getElementById('title')!.textContent = item.name;
+    document.title = item.name + ' · Model Lab · Sim Atlanta';
+    document.getElementById('blurb')!.textContent = item.description;
+    landmarkScene = createLandmarkScene(model, treeQuality === 'low');
+    landmarkScene.setNight(night.value);
+    scene.add(landmarkScene.group);
+    landscapeReport.textContent = `${landmarkScene.triangles.toLocaleString()} triangles, ${landmarkScene.draws} draws before shadows.`;
+    landscapeReport.hidden = false;
+    return;
+  }
   if (isHouse(model) || isMaterial(model)) {
     for (const id of ['lines', 'roles', 'platforms', 'motion', 'tree-size', 'season']) document.getElementById(id)!.hidden = true;
     // Swatches show both tiers at once, so their tier buttons are hidden above; the report still shows.
@@ -941,7 +968,7 @@ function fitModel(animate: boolean) {
       box.min.z = box.max.z - .35 * (box.max.z - box.min.z);
     }
   } else {
-    for (const part of [...cars, strip?.group, figure?.group, houseScene?.group, materialScene?.group, landscape?.group, trees?.group])
+    for (const part of [...cars, strip?.group, figure?.group, houseScene?.group, landmarkScene?.group, materialScene?.group, landscape?.group, trees?.group])
       if (part) box.expandByObject(part);
   }
   if (box.isEmpty()) return;
@@ -1059,6 +1086,7 @@ function setNight(on: boolean) {
   bg.set(on ? '#1f2535' : '#e9e5dc');
   floorMaterial.color.set(on ? '#2a3040' : '#d9d3c6');
   trees?.setNight?.(night.value);
+  landmarkScene?.setNight(night.value);
 }
 
 let lastFrame = 0;
@@ -1096,7 +1124,7 @@ const draw = (t: number) => {
   trees?.update?.(dt, camera);
   lastFrame = t;
   controls.update();
-  if (model === 'xpressCoach') fitNearPlane();
+  if (model === 'xpressCoach' || isLandmark(model)) fitNearPlane();
   ink.uniforms.tDepth.value = composer.readBuffer.depthTexture;
   ink.uniforms.uNear.value = camera.near;
   ink.uniforms.uFar.value = camera.far;
@@ -1246,8 +1274,8 @@ function setModel(id: Model) {
       preset.target[2] *= 8.65;
     }
   }
-  camera.far = id === 'crescent' ? 1800 : 400;
-  presets = id === 'freightIntermodal' ? STRIP_VIEWS : isMaterial(id) ? MATERIAL_VIEWS : isHouse(id) ? HOUSE_VIEWS : isLandscape(id) ? LANDSCAPE_VIEWS : id === 'crescent' || id === 's70' || isFreightModel(id) || isPassengerUnit(id) ? passengerViews : ({ cq400: TRAIN_VIEWS, xn40: BUS_VIEWS, xn40Rapid: BUS_VIEWS, xpressCoach: BUS_VIEWS, xe60: passengerViews, semi589: SEMI_VIEWS, f150: PICKUP_VIEWS, r2Like: R2_VIEWS, robotaxi: TAXI_VIEWS, modelYLike: CROSSOVER_VIEWS, modelYPremium: CROSSOVER_VIEWS, walker: FIGURE_VIEWS, cyclist: FIGURE_VIEWS, generic: TRAIN_VIEWS, ginkgo: TRAIN_VIEWS } as Record<string, Record<string, ViewPreset>>)[id];
+  camera.far = id === 'crescent' ? 1800 : isLandmark(id) ? 900 : 400;
+  presets = isLandmark(id) ? LANDMARKS[id].views : id === 'freightIntermodal' ? STRIP_VIEWS : isMaterial(id) ? MATERIAL_VIEWS : isHouse(id) ? HOUSE_VIEWS : isLandscape(id) ? LANDSCAPE_VIEWS : id === 'crescent' || id === 's70' || isFreightModel(id) || isPassengerUnit(id) ? passengerViews : ({ cq400: TRAIN_VIEWS, xn40: BUS_VIEWS, xn40Rapid: BUS_VIEWS, xpressCoach: BUS_VIEWS, xe60: passengerViews, semi589: SEMI_VIEWS, f150: PICKUP_VIEWS, r2Like: R2_VIEWS, robotaxi: TAXI_VIEWS, modelYLike: CROSSOVER_VIEWS, modelYPremium: CROSSOVER_VIEWS, walker: FIGURE_VIEWS, cyclist: FIGURE_VIEWS, generic: TRAIN_VIEWS, ginkgo: TRAIN_VIEWS } as Record<string, Record<string, ViewPreset>>)[id];
   modelSelect.value = entry;
   renderingButtons();
   document.querySelectorAll<HTMLButtonElement>('[data-model]').forEach(button =>
@@ -1305,7 +1333,7 @@ function variantControls() {
   document.getElementById('title')!.textContent = title;
   document.title = title + ' · Model Lab · Sim Atlanta';
 }
-for (const [group, ids] of [['vehicles', ['cq400', 's70', 'xn40', 'xn40Rapid', 'xpressCoach', 'xe60', 'semi589', 'f150', 'modelYLike', 'modelYPremium', 'r2Like', 'robotaxi', ...Object.keys(freightModels) as (keyof typeof freightModels)[], ...Object.keys(stockNames) as (keyof typeof stockNames)[], 'crescent']], ['consists', ['freightIntermodal']], ['people', ['walker', 'cyclist']], ['trees', ['generic', 'ginkgo', ...LOOKS.map(l => l.species.id as Model), 'lineup' as Model]], ['landscape', Object.keys(LANDSCAPE_KINDS) as LandscapeKind[]], ['houses', Object.keys(HOUSE_KINDS) as HouseKind[]], ['materials', Object.keys(MATERIAL_KINDS) as MaterialKind[]]] as const) {
+for (const [group, ids] of [['vehicles', ['cq400', 's70', 'xn40', 'xn40Rapid', 'xpressCoach', 'xe60', 'semi589', 'f150', 'modelYLike', 'modelYPremium', 'r2Like', 'robotaxi', ...Object.keys(freightModels) as (keyof typeof freightModels)[], ...Object.keys(stockNames) as (keyof typeof stockNames)[], 'crescent']], ['consists', ['freightIntermodal']], ['people', ['walker', 'cyclist']], ['trees', ['generic', 'ginkgo', ...LOOKS.map(l => l.species.id as Model), 'lineup' as Model]], ['landscape', Object.keys(LANDSCAPE_KINDS) as LandscapeKind[]], ['houses', Object.keys(HOUSE_KINDS) as HouseKind[]], ['landmarks', Object.keys(LANDMARKS)], ['materials', Object.keys(MATERIAL_KINDS) as MaterialKind[]]] as const) {
   const list = document.getElementById(group)!;
   const options = document.createElement('optgroup');
   options.label = list.querySelector('h2')!.textContent!;
