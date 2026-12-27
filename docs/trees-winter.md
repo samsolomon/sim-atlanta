@@ -19,7 +19,7 @@ Only bare ones. From 29 April to 4 November (28 April to 3 November in a leap ye
 - **Width is mapped, not estimated.** A large tree's bare crown is held to about its June width, so it reaches over no new street, track or roof.
 - **Limbs** narrow to a near point on every bare tree except the walk's. The triangle count is the same as the blunt ones.
 - **See-through crown:** 30% opaque.
-- **Both tiers pick the same large trees,** from the row's full crown list (`largeCrowns` in `trees/rollout.ts`). A crown the plan doesn't draw, such as one cleared for an Ansley traffic island, takes no place. Low still leaves out about half of the tallest trees, as before. That is separate work.
+- **Both tiers pick the same large trees,** from the row's full crown list (`largeCrowns` in `trees/rollout.ts`). A crown takes no place if the plan doesn't draw it, such as one cleared for an Ansley traffic island, or if it stands within 18 m of the Kendeda walk, where crowns are cleared or keep their shape. Low still leaves out about half of the tallest trees, as before. That is separate work.
 
 ## Through the year
 
@@ -27,10 +27,10 @@ Each tree follows its own leaf calendar, up to 14 days early or late (`vignette/
 
 - **Shape:** eases to bare over days 322 to 345, and back over 75 to 105. Trunk, limbs, see-through crown and leaves move together.
 - **Leaves:** the last five clumps shrink or grow together instead of vanishing whole.
-- **Spring:** leaves open from nothing over 12 days. A flowering tree's crown opens at an even rate, over 16 days if its blossom comes before its leaves.
+- **Spring:** leaves open from nothing over 12 days. A flowering tree's crown opens at an even rate over 16 days, whether its blossom or its leaves come first.
 - **Limbs and see-through crown** appear below 97% leaf, while the leaves still hide them.
 
-No tree changes height or width by more than 15% in a day (`trees/winter.test.ts`).
+No tree changes height or width by more than 15% in a day. The most any does is 14.7% on High and 13.8% on Low, of 35,009 and 14,766 broadleaves on all 25 boards (`square-board/winter-rows.test.ts`). The Kendeda walk's trees aren't counted: they change as they always have. The rule is tight for small wide crowns, about 5 m tall and 8 m across, so new canopy data could break it. That test would fail.
 
 ## Cost
 
@@ -44,7 +44,7 @@ An area's bare trees share one limb mesh and one see-through crown mesh. The two
 
 ## Checking it
 
-`web/src/trees/winter.test.ts` holds the rules. `web/src/city/kendeda-trees.test.ts` compares the walk's trees with a recording from main `0601abddb`. The scripts in `scripts/winter-trees/` read what City draws in Chrome, from any checkout:
+`web/src/trees/winter.test.ts` holds the rules. `web/src/square-board/winter-rows.test.ts` builds all 25 boards on both tiers and measures every broadleaf each day of fall and spring. `web/src/city/kendeda-trees.test.ts` compares the walk's trees with a recording from main `0601abddb`. The scripts in `scripts/winter-trees/` read what City draws in Chrome, from any checkout. They cover the 12 boards City loads without streaming, not R16, Summerhill or the east rows:
 
 ```sh
 node scripts/winter-trees/measure.mjs MAIN_CHECKOUT main.json high   # then . branch.json, and low

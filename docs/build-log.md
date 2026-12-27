@@ -7740,8 +7740,10 @@ A train takes about 30 seconds to pass the ATL sign, and a preview clip has to s
 
 ## 2026-12-26 · Trees that lose their leaves slowly
 
-City's bare trees looked like shrubs on stilts, and spring arrived overnight. A tree went from bare to a third of its leaves in one day, and the widest step was 13 metres. Bare trees now stand on a clear trunk with limbs that taper to a point, and no tree changes its height or width by more than 15% in a day. The tallest tenth become large old trees in winter. Their heights are our estimate, because the canopy map reads tall crowns short. Summer didn't move: on five days from April to November, all 14,567 broadleaves match the old ones bit for bit.
+City's bare trees looked like shrubs on stilts, and spring arrived overnight. A tree went from bare to a third of its leaves in one day, and the widest step was 13 metres. Bare trees now stand on a clear trunk with limbs that taper to a point, and no tree changes its height or width by more than 15% in a day. The tallest tenth become large old trees in winter. Their heights are our estimate, because the canopy map reads tall crowns short. Summer didn't move: on five days from April to November, all 14,567 broadleaves on the 12 boards compared match the old ones bit for bit.
 
-The surprise was memory. The heaviest view on High already peaked at exactly its 460 MB limit, so the study's extra 2 to 3 MB would have failed. City was storing a limb matrix for every tree all year. Working them out when the season changes took the peak to 459 MB.
+The first check of that 15% missed half the city. It measured 12 boards, called them all the trees, and reported 14.3%. A reviewer found a crown in Summerhill that widened 15.3% in one day, because its leaves and its blossom opened together. A test now builds all 25 boards and measures 35,009 trees. The most any of them changes is 14.7%.
+
+The other surprise was memory. The heaviest view on High already peaked at exactly its 460 MB limit, so the study's extra 2 to 3 MB would have failed. City was storing a limb matrix for every tree all year. Working them out when the season changes took the peak to 459 MB.
 
 ![Ansley Park and Sherwood Forest on 4 January, before and after](log/trees-winter/january.jpg)

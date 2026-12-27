@@ -1,4 +1,5 @@
-// node measure.mjs CHECKOUT OUT.json high|low [extra query] : what every generic broadleaf in City draws.
+// node measure.mjs CHECKOUT OUT.json high|low [extra query] : what every generic broadleaf draws on the 12 boards City
+// loads without streaming. All 25 boards: web/src/square-board/winter-rows.test.ts.
 //   exact   hashes on 12 days: each day's whole canopy, pines, trunks and limbs, and each Kendeda tree's
 //   series  top and width per day through fall and spring, for the trees near the three share cameras
 //   jumps   the largest one-day change, for every tree

@@ -79,6 +79,8 @@ export interface RolloutRowInput {
   preview?: NonNullable<Parameters<typeof planRollout>[0]['preview']>;
   /** Draw every planned species tree as a generic crown (treeMode 'generic'). */
   generic?: boolean;
+  /** Crowns that never take the large winter form (World.walkTree). */
+  keepsShape?: (x: number, z: number) => boolean;
 }
 
 /** Plans a row; returns what the generic World needs before its trees are built. */
@@ -94,7 +96,7 @@ export function* buildRolloutRow(input: RolloutRowInput) {
     buildings: input.buildings.map(b => b.rings[0] as P2[]),
   });
   yield 'rollout large trees';
-  const large = largeCrowns(input.allCrowns, genericPlan(full));
+  const large = largeCrowns(input.allCrowns, genericPlan(full), input.keepsShape);
   yield 'rollout tier';
   const tier = tierPlan(full, input.tierCrowns);
   const plan = input.generic ? genericPlan(tier) : tier;

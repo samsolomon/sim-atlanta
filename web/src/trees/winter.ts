@@ -128,11 +128,15 @@ export function leafShare(t: WinterTree, doy: number, left: number) {
   const open = blossom(t, doy);
   return open > 0 ? Math.max(left, 0.3 + 0.6 * open) : left;
 }
-/** New leaves open from nothing over 12 days, or with the blossom. 1 from then until spring comes again. */
+/**
+ * New leaves open from nothing over 12 days. A flowering tree's take 16, whether its leaves or its
+ * blossom come first: its crown gains clumps with the blossom while they open, and over 12 days the
+ * two together widened a crown by over 15% in a day. 1 from then until spring comes again.
+ */
 export function leafOpen(t: WinterTree, doy: number) {
-  const d = doy + leafOffset(t), leaf = (d - 75) / 12;
+  const d = doy + leafOffset(t);
   if (d > 200) return 1;
-  return flowers(t) ? Math.max(even(leaf), blossom(t, doy)) : smooth(leaf);
+  return flowers(t) ? Math.max(even((d - 75) / 16), blossom(t, doy)) : smooth((d - 75) / 12);
 }
 
 /** The last clumps shrink, or the first grow, this many at a time instead of vanishing whole in a day. */

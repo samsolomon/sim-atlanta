@@ -729,6 +729,8 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     // `?trees=all-species`: convert only crowns the generic World would draw (its bounds and
     // building test), and leave named sites to trees/sites.ts.
     generic: drawTrees === 'generic',
+    // The walk clears crowns within 6 m and keeps the rest's shape: neither can be a large tree.
+    keepsShape: isKendedaTree,
     preview: drawTrees === 'all-species' ? (blocks => ({
       drawn: (x, z) => x > city.bounds.minX + 1 && x < city.bounds.maxX - 1 && z > city.bounds.minZ + 1 && z < city.bounds.maxZ - 1
         && !blocks.at(x, z).some(ring => pointInRing(x, z, ring)),

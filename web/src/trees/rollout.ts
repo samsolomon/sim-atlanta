@@ -433,15 +433,15 @@ const LARGE_SHARE = 0.1, LARGE_MIN_M = 18;
 
 /**
  * Which crowns stand as large old trees while bare (trees/winter.ts), by key. Picked from the row's
- * full crown list and generic plan, so both tiers agree; a crown the plan does not draw takes no
- * place. How tall they are drawn is an ESTIMATE; which trees are really old, and their species, is
- * not known.
+ * full crown list and generic plan, so both tiers agree. A crown the plan does not draw takes no
+ * place, nor does one `keepsShape` names: by the Kendeda walk, crowns are cleared or keep their shape.
+ * How tall they are drawn is an ESTIMATE; which trees are really old, and their species, is not known.
  */
-export function largeCrowns(crowns: Crown[], plan: RolloutPlan) {
+export function largeCrowns(crowns: Crown[], plan: RolloutPlan, keepsShape: (x: number, z: number) => boolean = () => false) {
   const planted = new Set(plan.added.map(a => crownKey(a.crown[0], a.crown[1])));
   const all = [...crowns, ...plan.added.map(a => a.crown)].flatMap(([x, z, h, r]) => {
     const key = crownKey(x, z), big = plan.enlarged.get(key);
-    if (notDrawn(plan, key)) return [];
+    if (notDrawn(plan, key) || keepsShape(x, z)) return [];
     // Pines and magnolias keep their leaves, so they never take a place.
     return planted.has(key) || cellRandom(x, z) >= MAGNOLIA_TOP ? [{ key, x, z, h: big?.h ?? h, r: big?.r ?? r }] : [];
   }).sort((a, b) => b.h - a.h || b.r - a.r || a.x - b.x || a.z - b.z);

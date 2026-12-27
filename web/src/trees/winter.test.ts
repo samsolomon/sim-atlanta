@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { treeKind } from '../landscape/season';
 import { CITY_LOW_CLUMP_SCALE, World } from '../vignette/world';
 import { inkFoliageCount } from '../vignette/ink';
+import { isKendedaTree, kendedaDistance, kendedaTreeSize } from '../city/kendeda-walk';
+import { largestStep } from '../testing/tree-sizes';
 import { largeCrowns, crownKey, type Crown, type RolloutPlan } from './rollout';
+import { rolloutRow } from './rollout-city';
 import { cellRandom } from '../vignette/geom';
 import { leafState, local } from '../vignette/time';
 import { bareness, clumpSize, clumpsShown, leafOffset, leafOpen, leafShare, treeShape, winterForm, type WinterTree } from './winter';
@@ -25,42 +28,22 @@ function wood(tier: keyof typeof TIERS, o: { walk?: boolean; rows?: number } = {
   return { w, d: w as unknown as Drawn };
 }
 
-/** Each broadleaf's drawn top and radius on a day, from the instances. */
-function sizes({ w, d }: ReturnType<typeof wood>, day: number) {
-  w.setSeason(day);
-  const out = new Map<string, [number, number]>(), key = (x: number, z: number) => crownKey(x, z);
-  const grow = (k: string, top: number, r: number) => { const o = out.get(k) ?? [0, 0]; out.set(k, [Math.max(o[0], top), Math.max(o[1], r)]); };
-  const extent = (g: THREE.BufferGeometry) => { const p = g.getAttribute('position'); let hi = 0, r = 0; for (let i = 0; i < p.count; i++) { hi = Math.max(hi, p.getY(i)); r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); } return [hi, r]; };
-  w.trees.forEach((t, i) => { if (treeKind(t.c) === 'deciduous') grow(key(t.x, t.z), d.trunks.instanceMatrix.array[i * 16 + 5], 0); });
-  for (const b of [d.bare, d.walkBare]) for (const m of b ? [b.limbs, b.veil] : []) {
-    const [hi, r] = extent(m.geometry), a = m.instanceMatrix.array;
-    for (let i = 0, j = 0; i < m.count; i++, j += 16) grow(key(a[j + 12], a[j + 14]), a[j + 13] + hi * a[j + 5], r * Math.hypot(a[j], a[j + 2]));
-  }
-  const a = d.canopy.instanceMatrix.array, at = new Map(w.trees.map(t => [key(t.x, t.z), t]));
-  let t = w.trees[0];
-  for (let i = 0, j = 0; i < d.canopy.count; i++, j += 16) {
-    // A crown's first clump sits over its trunk.
-    const over = at.get(key(a[j + 12], a[j + 14]));
-    if (over && Math.hypot(over.x - a[j + 12], over.z - a[j + 14]) < .01) t = over;
-    if (treeKind(t.c) !== 'deciduous') continue;
-    for (const c of [0, 4, 8]) for (const s of [1, -1]) grow(key(t.x, t.z), a[j + 13] + s * a[j + c + 1], Math.hypot(a[j + 12] + s * a[j + c] - t.x, a[j + 14] + s * a[j + c + 2] - t.z));
-  }
-  return out;
-}
-
 describe('trees through the year', () => {
   it.each(['high', 'low'] as const)('no tree changes height or width by more than 15%% in a day on %s', tier => {
     const g = wood(tier, { rows: 200 });
-    for (const [from, to] of [[303, 364], [50, 125]]) {
-      let was = sizes(g, from), worst = 0;
-      for (let day = from + 1; day <= to; day++) {
-        const now = sizes(g, day);
-        for (const [k, a] of now) for (const i of [0, 1]) { const b = was.get(k)![i], r = Math.abs(a[i] - b) / Math.max(b, i ? 0.5 : 1); if (r > worst) worst = r; }
-        was = now;
-      }
-      expect(worst).toBeLessThanOrEqual(0.15);
-    }
+    expect(largestStep(g.w).change).toBeLessThanOrEqual(0.15);
   }, 60_000);
+
+  // A real crown in Summerhill: it flowers, and its leaves run 12 days early, so both opened at once
+  // and it widened 15.3% from 15 to 16 March.
+  it.each(['high', 'low'] as const)('nor does a flowering crown whose leaves and blossom open together, on %s', tier => {
+    const w = new World({ bounds: { minX: 1180, maxX: 1230, minZ: 1340, maxZ: 1390 }, buildings: [], roads: [], rail: [] }, null, { terrain: 'flat', lightMapMax: 64, ...TIERS[tier] });
+    w.realTrees = [[1206.5, 1367.5, 5, 4.1]];
+    w.buildTrees(new THREE.OctahedronGeometry(1));
+    const step = largestStep(w);
+    expect(step.trees).toBe(1);
+    expect(step.change).toBeLessThanOrEqual(0.15);
+  });
 });
 
 const seeds = Array.from({ length: 800 }, (_, i) => 0.21 + 0.79 * i / 800);
@@ -179,5 +162,16 @@ describe('large trees', () => {
     const crowns = leafy.map(([x, z], i) => [x, z, i === 10 ? 40 : 20 + i, 5] as Crown), key = (i: number) => crownKey(crowns[i][0], crowns[i][1]);
     const plan = { ...none, added: [], enlarged: new Map(), [gone]: new Set([key(10)]) } as unknown as RolloutPlan;
     expect([...largeCrowns(crowns, plan)]).toEqual([key(9)]);
+  });
+
+  // Real spots by the walk: 3 m from it, where crowns are cleared, and 10 m, where they keep their shape.
+  it.each([[3, null], [10, 'kept']] as const)('give no place to a crown %s m from the Kendeda walk', (metres, kept) => {
+    const spots = Array.from({ length: 60 * 160 }, (_, i) => [1700.5 + i % 60, -4240.5 + Math.floor(i / 60)] as const);
+    const [x, z] = spots.find(([x, z]) => Math.abs(kendedaDistance(x, z) - metres) < 0.5 && treeKind(cellRandom(x, z)) === 'deciduous')!;
+    expect(kendedaTreeSize(x, z, 40) === null).toBe(kept === null);
+    const far = Array.from({ length: 200 }, (_, i) => [1000.5 + i * 3, -4500.5] as const).filter(([x, z]) => treeKind(cellRandom(x, z)) === 'deciduous').slice(0, 10);
+    const crowns = [...far.map(([x, z], i) => [x, z, 20 + i, 5] as Crown), [x, z, 40, 5] as Crown];
+    const row = rolloutRow({ roads: [], buildings: [], bounds: { minX: 900, maxX: 1800, minZ: -4600, maxZ: -4000 }, allCrowns: crowns, tierCrowns: crowns, generic: true, keepsShape: isKendedaTree });
+    expect(crowns.filter(([x, z]) => row.large(x, z)).map(([, , h]) => h)).toEqual([29]);
   });
 });
