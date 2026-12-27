@@ -649,6 +649,11 @@ export function createEastFar(o: {
       const state = inputs.get(id);
       return failed.has(id) ? !state || state.retries >= 1 : (state?.retries ?? 0) >= 2;
     }} : {}),
+    /** City's darkness, for the far forms that have lamps. */
+    setNight(value: number) {
+      night.value = value;
+      for (const entry of held.values()) for (const { mesh, peak } of entry.lamps ?? []) mesh.material.emissiveIntensity = value * peak;
+    },
     setWet(factor: number) {
       const shade = 1 - .3 * factor;
       if (shade === wet) return;
@@ -657,11 +662,6 @@ export function createEastFar(o: {
         part?.land.material.color.setScalar(shade);
         part?.masses.material.color.setScalar(shade);
       }
-    },
-    /** City's darkness, for the far forms that have lamps. */
-    setNight(value: number) {
-      night.value = value;
-      for (const entry of held.values()) for (const { mesh, peak } of entry.lamps ?? []) mesh.material.emissiveIntensity = value * peak;
     },
     /** Per frame. */
     tick(now: number) {
