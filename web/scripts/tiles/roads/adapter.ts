@@ -1,5 +1,5 @@
 import {GroundGrid, type GroundManifest} from '../../../src/terrain/grid';
-import {GroundSurface, type TerrainQuality} from '../../../src/terrain/surface';
+import {GroundSurface, type GroundYield, type TerrainQuality} from '../../../src/terrain/surface';
 import {createSurfaceTransport} from '../../../src/terrain/transport';
 import {paintConnector} from '../../../src/terrain/connector-paint';
 import {createPierMesh} from '../../../src/terrain/piers';
@@ -51,8 +51,9 @@ export function adapt(patch: Patch) {
   return {city,grid};
 }
 
-export function buildRoadStudy(city: TerrainCity, grid: GroundGrid, tier: TerrainQuality) {
+export function buildRoadStudy(city: TerrainCity, grid: GroundGrid, tier: TerrainQuality, formation: GroundYield[] = []) {
   const surface = new GroundSurface(grid,tier);
+  if(formation.length)surface.carve(formation);
   const terrain = surface.sampleScene.bind(surface);
   const transport = createSurfaceTransport(city,grid,terrain);
   surface.carve(transport.cutting);
