@@ -53,12 +53,11 @@ export function distToLine(line: Line, x: number, z: number, within = Infinity) 
  * wins a tie. The same answer as testing every segment, skipping runs too far to improve on it.
  */
 export function nearestOnLine(line: Line, x: number, z: number) {
-  // Plain numbers: an object per improvement was most of the garbage of fitting a track.
-  let bestD = Infinity, bestS = 0, bestX = 0, bestZ = 0;
+  let best = { d: Infinity, s: 0, x: 0, z: 0 };
   const pts = line.pts;
   for (const box of boxes(line)) {
     // No point of the run is nearer than its box (a rounding margin keeps that true).
-    if (Math.hypot(Math.max(box.minX - x, 0, x - box.maxX), Math.max(box.minZ - z, 0, z - box.maxZ)) >= bestD + 1e-6) continue;
+    if (Math.hypot(Math.max(box.minX - x, 0, x - box.maxX), Math.max(box.minZ - z, 0, z - box.maxZ)) >= best.d + 1e-6) continue;
     for (let i = box.from; i < box.to; i++) {
       const [ax, az] = pts[i - 1],
         [bx, bz] = pts[i];
@@ -69,8 +68,8 @@ export function nearestOnLine(line: Line, x: number, z: number) {
       const px = ax + t * dx,
         pz = az + t * dz,
         d = Math.hypot(x - px, z - pz);
-      if (d < bestD) { bestD = d; bestS = line.cum[i - 1] + t * Math.sqrt(l2); bestX = px; bestZ = pz; }
+      if (d < best.d) best = { d, s: line.cum[i - 1] + t * Math.sqrt(l2), x: px, z: pz };
     }
   }
-  return { d: bestD, s: bestS, x: bestX, z: bestZ };
+  return best;
 }

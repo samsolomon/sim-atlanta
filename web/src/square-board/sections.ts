@@ -67,7 +67,7 @@ import { eastBounds, northBounds } from '../city/board-footprint';
 import { houseSliver } from '../city/residential';
 import { kennedyBed } from '../terrain/kennedy-bed';
 import { GroundGrid, type GroundManifest } from '../terrain/grid';
-import { CUT_SITES, siteCutYieldSteps } from '../terrain/bank-breaklines';
+import { CUT_SITES, siteCutYields } from '../terrain/bank-breaklines';
 import { decodePatch, readGroundPatch } from '../terrain/ground-patch';
 import { addSkirtDetails, buildDowntownTerrain, createDowntownTerrain, FAR_GROUND_ERROR_M, FAR_GROUND_SETTLED, foundation, terrainOpenings } from '../terrain/model';
 import { ReadWatch } from '../core/read-watch';
@@ -435,12 +435,8 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const contextWithDecks = id === 'north-band' ? northConnectorTransport(context) :
         id === 'south-band' ? southConnectorTransport(context) :
         id === 'brookwood-south' || id === 'midtown-upper' ? seventeenthAccess(auburnTransport(context)) : auburnTransport(context);
-      yield 'row streets';
-      const connector = id in rowBounds ? midtownConnectorDecks(contextWithDecks) : contextWithDecks;
-      yield 'row streets';
-      const freeway = id in rowBounds ? northFreeway(connector) : connector;
+      const freeway = id in rowBounds ? northFreeway(midtownConnectorDecks(contextWithDecks)) : contextWithDecks;
       const mapped = id === "r16" ? eastHighwayApproaches(freeway) : freeway;
-      yield 'row streets';
       // A row standing free of its parent has no mounted half to match: its buildings keep their own floors against the parent's white.
       // Every board it joins that is in: S7 matches the north band and Midtown south.
       const city = (isWhiteRow(id) ? neighbors[id] : []).reduce((own, other) => {
@@ -477,12 +473,10 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           const y = terrainY(x, z);
           return y === null ? null : boulevardFormation(run.id, x, z, y, zero);
         }) : undefined;
-      yield 'site cuts';
-      const cuts = yield* siteCutYieldSteps(id, terrainY, grid.manifest.bounds, grid.manifest.stepM, city);
+      const cuts = siteCutYields(id, terrainY, grid.manifest.bounds, grid.manifest.stepM, city);
       const krogFinish = id === "east-s9" ? krogFinishes(quality === "high", terrainY) : undefined;
       const tavern = id === 'east-s5' ? parkTavernFinish(quality === 'high', terrainY) : undefined;
       let skirtCuts: GroundYield[] | undefined;
-      yield 'site cuts';
       const crowns = neighborhoodTrees(canopy, quality);
       const downtownPaint = id === 'south-band' ? mounted.get('downtown')?.groundPaint : undefined;
       const southPaint = downtownPaint && southSeamPaint(city, downtownPaint);
@@ -586,11 +580,9 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           : id === 'east-s5' || id === 'east-s9' || bridges.length || streetGround ? rowRailExtra
           : undefined;
         const decks = yield* buildSurfaceTransport(base, grid, area.groundAt, undefined, extra);
-        transports.push(decks);
-        yield 'transport done';
         decks.cutting.push(...railCuts);
         if (id === 'r16') decks.cutting.push(...eastLandingYields(eastLandingTriangles(city)));
-        yield 'deck cuts';
+        transports.push(decks);
         yield* area.carveSteps(trail ? [...decks.cutting, ...trail.yields] : decks.cutting);
         area.group.add(decks.group);
         if (id === "east-s9") {

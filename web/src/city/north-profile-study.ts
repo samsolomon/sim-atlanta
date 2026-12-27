@@ -75,12 +75,10 @@ function* drawArmourLead(body: Builder, lead: ReturnType<typeof armourLead>, hig
   const stations = [...new Set([...line.cum, blade,
     ...Array.from({ length: Math.ceil(line.length / step) }, (_, i) => i * step)])].sort((a,b) => a-b);
   const inner = (s: number) => THREE.MathUtils.clamp(innerEdge(s), -BED_HALF, BED_HALF);
-  // Each station's inner edge is the next cell's start: solve it once.
-  let va = inner(stations[0]), vb = va;
-  for (let i = 1; i < stations.length; i++, va = vb) {
-    yield 'Armour turnout mesh';
+  for (let i = 1; i < stations.length; i++) {
+    if (i % 4 === 0) yield 'Armour turnout mesh';
     const a = stations[i - 1], b = stations[i];
-    vb = inner(b);
+    const va = inner(a), vb = inner(b);
     body.quad(point(a, -BED_HALF), point(b, -BED_HALF), point(b, vb), point(a, va), BALLAST);
     // The common rails at the switch share the first metre. Once the blades
     // separate, both strips follow the mapped lead to the board edge.
@@ -103,7 +101,7 @@ export function* studyRailsSteps(area: Pick<Area, 'grid' | 'terrainAt' | 'carveS
   const body = new Builder();
   for (const { line, at } of extensions) {
     for (let s = 0; s < line.length; s += 1.5) {
-      if (s % 24 === 0) yield 'north rail mesh';
+      if (s % 96 === 0) yield 'north rail mesh';
       const end = Math.min(s + 1.5, line.length);
       const a = line.at(s), b = line.at(end);
       const edge = (p: typeof a, h: number, offset: number) =>

@@ -37,7 +37,7 @@ export function* norcrossNorthRailSteps(groundAt: (x: number, z: number) => numb
     if (run === main2 || run === main1) {
       const heights: number[] = [];
       for (let i = 0; i <= Math.ceil(line.length / RAIL_STEP); i++) {
-        if (i % 32 === 0) yield 'Norcross profile';
+        if (i % 128 === 0) yield 'Norcross profile';
         heights.push(bed(Math.min(i * RAIL_STEP, line.length)) + 0.32);
       }
       profiles.set(run.id, distance => {
@@ -64,7 +64,7 @@ export function* norcrossNorthRailSteps(groundAt: (x: number, z: number) => numb
     function* strip(start: number, end: number, width: number, offset: number, lift: number, colour: string) {
       let prev = station(start,width,offset,lift);
       for (let s = start; s < end;) {
-        if (++work % 24 === 0) yield 'Norcross rails';
+        if (++work % 64 === 0) yield 'Norcross rails';
         s = Math.min(end, s + RAIL_STEP);
         const next = station(s,width,offset,lift);
         geometry.quad(prev[0],prev[1],next[1],next[0],colour);

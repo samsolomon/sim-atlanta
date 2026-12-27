@@ -62,7 +62,7 @@ export function* northLinePathsSteps(rf: Pick<RoutesFile, 'paths'>, origin: Orig
     const points: { s: number; off: number; along: number }[] = [];
     for (const [i, pt] of line.pts.entries()) {
       points.push({ ...project(pt), along: line.cum[i] });
-      if (i % 4 === 3) yield 'north line paths';
+      if (i % 16 === 15) yield 'north line paths';
     }
     if (points.some((p, i) => p.off > 50 || (i > 0 && dir * (p.s - points[i - 1].s) <= 0))) continue;
     if (dir < 0) points.reverse();

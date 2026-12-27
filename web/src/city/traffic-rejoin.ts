@@ -26,14 +26,9 @@ export class LatestBuild {
     function* whileNewest(): Build<void> {
       if (superseded()) return;
       const steps = build();
-      try {
-        for (let r = steps.next(); !r.done; r = steps.next()) {
-          yield r.value;
-          if (superseded()) return;
-        }
-      } finally {
-        // Closes a build stopped part way, so its own cleanup runs. Does nothing to a finished one.
-        steps.return();
+      for (let r = steps.next(); !r.done; r = steps.next()) {
+        yield r.value;
+        if (superseded()) return;
       }
     }
     await this.nextTask();

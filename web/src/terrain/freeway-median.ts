@@ -1,4 +1,3 @@
-import { runSync, type Build } from '../core/slice';
 import { pointInRing, type Builder, type P2 } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { PAL } from '../vignette/world';
@@ -142,10 +141,7 @@ const section = (p: Station) => [
 
 /** Keep bends, grade breaks and seam-adjacent stations. On level tangents many rows share one
  * concrete prism; there is no separate draw or bottom face. */
-export function drawFreewayMedians(...args: Parameters<typeof drawFreewayMediansSteps>) { runSync(drawFreewayMediansSteps(...args)); }
-
-/** drawFreewayMedians as a build that yields every few spans (same quads, same order). */
-export function* drawFreewayMediansSteps(box: Box, ground: (x: number, z: number) => number | null, seat: MedianDeckAt, builder: Pick<Builder, 'quad' | 'tri'>): Build<void> {
+export function drawFreewayMedians(box: Box, ground: (x: number, z: number) => number | null, seat: MedianDeckAt, builder: Pick<Builder, 'quad' | 'tri'>) {
   const at = (s: MedianSpan, p: Row) => {
     const y = medianSeat(s, p, ground(clamp(p.x, box.minX, box.maxX), clamp(p.z, box.minZ, box.maxZ)), seat);
     return y === null ? null : { ...p, y };
@@ -208,9 +204,7 @@ export function* drawFreewayMediansSteps(box: Box, ground: (x: number, z: number
     if (!run.length) run.push(a);
     run.push(b);
   }
-  let spans = 0;
   for (const span of medianSpans(box)) {
-    if (++spans % 16 === 0) yield 'transport medians';
     if (Math.max(span.a.x, span.b.x) < box.minX - BASE_HALF_M ||
         Math.min(span.a.x, span.b.x) > box.maxX + BASE_HALF_M ||
         Math.max(span.a.z, span.b.z) < box.minZ - BASE_HALF_M ||

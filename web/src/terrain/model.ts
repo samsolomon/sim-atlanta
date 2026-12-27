@@ -714,29 +714,17 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   yield 'yards carve';
   const clearOfArbor = ([x, z]: Tree) => options.quality === 'low' || !inOvalArbor(x, z);
   let streetTrees = trees.filter(crown => clearOfArbor(crown) && !onJunction(city, crown[0], crown[1]));
-  yield 'street trees';
   // Named species trees (trees/sites.ts) replace the generic crown the canopy map traced there.
   const named = treeSitesIn(city.bounds);
   if (piedmont) named.push(...piedmontGardenTrees);
   const namedReplace = named.length ? replacedBy(named) : null;
   // The tree rollout: some canopy crowns become a picked species; Ansley crowns are sized and paired.
   const drawTrees = treeMode(typeof location === 'undefined' ? '' : location.search);
-  const rolloutCrowns = { eligible: new Set<string>(), all: [] as Tree[] };
-  if (options.rollout) {
-    yield 'street trees';
-    const { allCrowns, lowCount } = options.rollout;
-    for (let i = 0; i < allCrowns.length; i++) {
-      if (i % 512 === 511) yield 'street trees';
-      const crown = allCrowns[i], [x, z, , r] = crown;
-      if (i < lowCount && !namedReplace?.(x, z, r)) rolloutCrowns.eligible.add(crownKey(x, z));
-      if (clearOfArbor(crown) && !onJunction(city, x, z)) rolloutCrowns.all.push(crown);
-    }
-    yield 'street trees';
-  }
   const rollout = options.rollout ? yield* buildRolloutRow({
     roads: city.roads, ground: city.ground, buildings: city.buildings, bounds: city.bounds,
-    roundTwo: { id: options.rollout.row, eligible: rolloutCrowns.eligible },
-    allCrowns: rolloutCrowns.all,
+    roundTwo: { id: options.rollout.row, eligible: new Set(options.rollout.allCrowns.slice(0, options.rollout.lowCount)
+      .filter(([x, z, , r]) => !namedReplace?.(x, z, r)).map(([x, z]) => crownKey(x, z))) },
+    allCrowns: options.rollout.allCrowns.filter(crown => clearOfArbor(crown) && !onJunction(city, crown[0], crown[1])),
     tierCrowns: streetTrees, inAnsley: options.rollout.inAnsley,
     // `?trees=all-species`: convert only crowns the generic World would draw (its bounds and
     // building test), and leave named sites to trees/sites.ts.
@@ -986,7 +974,6 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   const park = piedmontPark(city, groundAt, options.quality);
   if (park) { park.group.userData.perf = 'landscape'; scenery.group.add(park.group); }
   if (winn) { winn.group.userData.perf = 'landscape'; scenery.group.add(winn.group); }
-  yield 'park furniture';
   const piedmontLandscape = piedmont ? yield* piedmont.finish() : null;
   if (piedmontLandscape) {
     piedmontLandscape.mesh.name = 'Piedmont Peachtree plaza';
