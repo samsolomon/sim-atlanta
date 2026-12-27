@@ -7861,3 +7861,7 @@ The first version of the switch waited for the whole northern cover before showi
 Breaking the work into smaller pieces took the number of steps to rebuild Peachtree Hills from 18,038 to 25,925. The Studio handled that well. On the phone, the neighborhood still took too long to come back. We backed out [the step changes](https://github.com/samsolomon/sim-atlanta/pull/1289) so we can try them one at a time on the phone and see which ones earn their keep. [The pause investigation continues in #1276](https://github.com/samsolomon/sim-atlanta/issues/1276).
 
 [Brookwood Hills after the rebuild](log/revert-1289-brookwood-hills.jpg)
+
+### 27 December 2026 · When the lawn took the pines with it
+
+On a [January afternoon](log/seasons-far/winter.webp), one tree in five should still look green. Our distant trees used to come in four colours all year. The winter lawn shader turned two of them straw and left the other two bright rust and ochre. It would have browned the new pines too. The same mark that keeps the golf greens green now protects the crowns. The bare ones shrink to 35% of their summer radius, revealing pavement and grass underneath. By [early April](log/seasons-far/spring.webp), pale flowers and new leaves fill the gaps. For the 9,829 trees across twelve maps, keeping the unmarked ground took 596,388 compressed bytes on Low.
