@@ -6,7 +6,7 @@ import {open,sleep} from '../cdp.mjs';
 
 const [kit,out,dir]=process.argv.slice(2);
 mkdirSync(dir,{recursive:true});
-const vite=await createServer({configFile:false,publicDir:false,server:{host:'127.0.0.1',port:5673,strictPort:true},
+const vite=await createServer({configFile:false,define:{__CITY_STRIP__:false},publicDir:false,server:{host:'127.0.0.1',port:5673,strictPort:true},
   plugins:[{name:'one-approach',configureServer(server){
     server.middlewares.use((req,res,next)=>{
       const key=req.url.slice(1);
