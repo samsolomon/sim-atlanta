@@ -69,8 +69,10 @@ export function* cuttingYieldsSteps(runs: readonly (readonly BallastQuad[])[], g
   }
   // Each floor is the plane of its unclipped triangle; a clipped sliver can't define one.
   const yields: GroundYield[] = [];
+  let clips = 0;
   for (let i = 0; i < kept.length; i++) {
-    if (i % 64 === 63) yield 'track cutting';
+    // Counted, not read off i: a merged pair advances i twice, which can step over any one remainder.
+    if (++clips % 64 === 0) yield 'track cutting';
     const triangle = kept[i], floor = plane(triangle);
     let polygon = triangle;
     const next = mergeCoplanar ? kept[i + 1] : undefined;

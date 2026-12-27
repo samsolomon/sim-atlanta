@@ -77,6 +77,20 @@ it('grades a track cutting a few quads at a time, with the same cuts in the same
   expect(units).toBeGreaterThan(1.5 * whole.length / 64);
 });
 
+it('pauses while clipping coplanar beds, where each merged pair advances the index twice', () => {
+  // Flat ballast under ground too low to carry side slopes' overlaps: every bed is a merged pair.
+  const quads: BallastQuad[] = [];
+  for (let x = 10; x < 610; x += 2) quads.push([[x, 0, 32], [x, 0, 28], [x + 2, 0, 28], [x + 2, 0, 32]]);
+  const inside = { minX: 5, maxX: 605, minZ: 5, maxZ: 195 };
+  // Clipping reads the bounds once a polygon: count those between yields.
+  let clips = 0;
+  const counted = { ...inside, get minX() { clips++; return inside.minX; } };
+  const { most, value } = largestUnit(cuttingYieldsSteps([quads], () => 1, counted, CUTTING.width, true), () => clips);
+  expect(value.map(y => y.ring)).toEqual(cuttingYields([quads], () => 1, inside, CUTTING.width, true).map(y => y.ring));
+  expect(value.some(y => y.ring.length === 4)).toBe(true);
+  expect(most).toBeLessThanOrEqual(130);
+});
+
 it('gives a builder the normals three computes, bit for bit', () => {
   const random = rng(5), b = new Builder();
   const p = () => [random() * 900 - 450, random() * 40, random() * 900 - 6000];

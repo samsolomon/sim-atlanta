@@ -2389,6 +2389,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       freightTreads.push(tread);
     }
   }
+  // Every yield comes before the meshes: a build dropped at one has nothing to free.
+  const cutting = yield* cuttingYieldsSteps(ballastRuns, (x, z) => terrainGround(x, z), carvable);
   // Only the first builder may yield during ordering. No far form is registered yet.
   yield 'transport meshes';
   const map = freightTexture();
@@ -2502,7 +2504,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     group.add(mesh);
     meshes.push(mesh);
   }
-  const cutting = yield* cuttingYieldsSteps(ballastRuns, (x, z) => terrainGround(x, z), carvable);
   cutting.push(...footbridgeYields, ...deckYields.filter(y => y.ring.every(([x, z]) =>
     x >= carvable.minX && x <= carvable.maxX && z >= carvable.minZ && z <= carvable.maxZ)));
   // The mesh attributes now own their copies. Drop build-time arrays held by the transport closures.
@@ -2570,8 +2571,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const groundRoads = city.roads.filter(r => !r.tunnel && !r.bridge && !(r.cls === 'motorway' && r.pts.length > 1 && matchRibbon(r.pts[0], r.pts[1], r.sub === 'link')));
     const lanes = new Map<PierDeck, ReadonlySet<Ribbon>>();
     let current: PierDeck | null = null;
-    yield 'transport piers';
-    const obstacles = pierObstacles(groundRoads, (x, z) => inConnectorLanes(x, z, 1, current ? lanes.get(current) : undefined), data.rail.filter(r => r.kind === 'ground'));
     for (const d of decks) { const r = ribbonOf(d.run); lanes.set(d, new Set(r ? [r] : [])); }
     // A column never stands on another deck's tread beneath this one.
     // The decks whose plan box meets each deck's (grown 40 m): the only ones a column can stand on.
@@ -2601,6 +2600,9 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // mesh in the closure scope shared with deckAt for the life of the board.
     const leadPiers = bake?.leadPiers;
     const place = async () => {
+      if (disposed) return;
+      const obstacles = pierObstacles(groundRoads, (x, z) => inConnectorLanes(x, z, 1, current ? lanes.get(current) : undefined), data.rail.filter(r => r.kind === 'ground'));
+      await breathe(0);
       if (disposed) return;
       const build = placePierSteps({ decks, ground: (x, z) => terrainGround(x, z), clear: (x, z, dx, dz, deck) => {
         current = deck;

@@ -74,3 +74,23 @@ it('runs at once without a budget (?slice=0, Node)', () => {
   void new LatestBuild(null).start(function* () { yield; applied.push(1); });
   expect(applied).toEqual([1]);
 });
+
+it('closes a build it stops part way, so the build frees what it made', async () => {
+  const { latest, next, drain } = stage();
+  const freed: string[] = [];
+  const owning = (name: string) => function* (): Build<void> {
+    let done = false;
+    try { yield; yield; done = true; } finally { if (!done) freed.push(name); }
+  };
+  void latest.start(owning('replaced'));
+  await next();
+  void latest.start(owning('cancelled'));
+  await next();
+  await next();
+  latest.cancel();
+  await drain();
+  expect(freed.sort()).toEqual(['cancelled', 'replaced']);
+  void latest.start(owning('finished'));
+  await drain();
+  expect(freed).toHaveLength(2);
+});
