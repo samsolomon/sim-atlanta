@@ -48,7 +48,8 @@ def check():
     for c in model['channels']:
         axis = LineString(c['axis'])
         if c['width'] > 10:
-            margin = axis.distance(solid) - 6.5
+            # Three 3.55 m lanes and both 1.8 m kit shoulders.
+            margin = axis.distance(solid) - (3 * 3.55 / 2 + 1.8)
             print(c['id'], 'road envelope', round(margin, 3))
         else:
             path = path_for(c)

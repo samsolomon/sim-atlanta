@@ -7757,3 +7757,11 @@ From Midtown, the [empty field](log/strip-camera/low-control-2200.jpg) in our Bu
 When you drag back to Peachtree Hills on a phone, the city could freeze for a sixth of a second. The browser clears old memory in small steps while we build, and a frame can only end where our code pauses. One long stretch without a pause had collected 27 of those steps. So we added pauses. On the Studio, stretches that use over 1 MB fell from 140 to 18, and all 1,523 meshes we could compare across both quality settings came out identical.
 
 The surprise was that the first version made the neighborhood come back 0.6 seconds later. The work hadn't grown much. Frames used to run a little past their time limit, and that overrun had been free speed. We got it back by asking each ground vertex for its height once instead of every time a triangle touched it. The wait is now 8.1 seconds, against 8.3 before. The phone still has to confirm the freeze is gone.
+
+## 2026-12-27 · The shoulder that disappeared at Atlanta Financial Center
+
+[GA 400 at 150 m, before and after](log/ga400-first/high-day.webp) · [Full night](log/ga400-first/high-night.webp) · [Cameras and costs](log/ga400-first/README.md)
+
+On the first pass, grass ate a wedge of pavement at the south portal even though the centre of the road was clear. The bank rose 8.9 cm above a sampled shoulder. Grading the formation before the road kit sampled its ends kept both three-lane roads continuous under Peachtree and through the four staggered road and rail openings. Counting the full 1.8 m shoulders cut the estimated wall margins to 66 and 74 cm.
+
+At I-85 the upper ramp has 17.09 m over the motorway and just 7.67 m over the ramp beside it. Indexing identical vertices saved 656,136 bytes across the two Low road meshes and changed no pixels in 16 comparisons. Keeping both complete windows still put the archived Low R16 construction peak 2,500,355 bytes over the usable allowance. The experiment stops here, offline.
