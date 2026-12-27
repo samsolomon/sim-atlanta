@@ -47,6 +47,10 @@ Maximum rAF gaps for initial construction, back and return were 66 / 55 / 57 ms 
 
 **Paper check.** Replaying the 1,629 / 1,630 archived checked events with the original single-copy placement missed Low by 2,500,355 B and High by two draws. Adding the new double charge everywhere would reach 107,112,853 / 195,268,007 B and 219 / 222 draws before batching, 206 / 209 after. Batching alone still fails Low. Do not extrapolate the measured spare to unknown destinations. A general design needs projected destination selection, cancellation under repeated input and a measured device run.
 
+## Before any rollout (coordinator read of the High still, 27 December)
+- **Clear the old paint.** In the High stack still the old painted roads show as ragged dark patches through the new ground beside the junction. The study does not clear them (no displaced terrain). Before any rollout the old paint must be cleared under the packed roads.
+- **Run the edge into the road.** The highway stops dead at the window edge. The packed road must run into the painted road at the window boundary instead.
+
 ## Repeat offline
 
 Use the frozen camera kit directory K, a fresh scratch directory T and the checked 5A archive E containing both south-peak files. Run heavy commands with the untimed Studio lock after listing holders. In this example heavy wraps each command with the lock and a timeout.
