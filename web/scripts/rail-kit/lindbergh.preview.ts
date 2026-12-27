@@ -1,3 +1,4 @@
+import { cutReturns } from './access';
 import * as THREE from 'three';
 import { Builder, compactAttributes } from '../../src/vignette/geom';
 import { CAR_FLOOR, CAR_WIDTH, cq400Geometry, cq400Material, LINE_COLORS } from '../../src/vignette/cq400';
@@ -7,7 +8,7 @@ import type { Fixture } from './preview';
 
 export const section = { base: 0, left: -16, right: 16, street: 6.4 };
 const stone = '#b7b2a5', metal = '#485865', glass = '#476378', cream = '#e2ded0';
-export function lindbergh(low: boolean, cut: boolean, site = section) {
+export function lindbergh(low: boolean, cut: boolean, site = section, access = false) {
   const { base, left, right, street } = site;
   if (![base,left,right,street].every(Number.isFinite) || left > -10 || right < 15 || street < 5.9)
     throw Error('Station section clearance');
@@ -29,6 +30,7 @@ export function lindbergh(low: boolean, cut: boolean, site = section) {
     box(edge, 0, 1, 260, -.18, street+.18, '#8f877e', ground);
     box(edge + Math.sign(edge)*5.5, 0, 10, 260, street-.6, .6, '#bdb5a5', ground);
   }
+  if (access && !cut) cutReturns(ground, glow, left, right, street);
   const lip = CAR_WIDTH/2 + gap;
   part('platforms', () => {
     for (const [l,r] of [[-6+lip,6.3-lip],[6.3+lip,6.3+lip+6]]) {
@@ -119,7 +121,7 @@ export function lindbergh(low: boolean, cut: boolean, site = section) {
 
 const preview: Fixture = (params, low, night) => {
   const before = params.has('before'), cut = params.has('section');
-  const { station, ground, lights } = lindbergh(low, cut);
+  const { station, ground, lights } = lindbergh(low, cut, section, params.has('access'));
   const rails = new THREE.Mesh(compactAttributes(pocketRails(low,before).geometry({ byteNormals:true })),
     new THREE.MeshLambertMaterial({ vertexColors:true }));
   rails.name = 'Running rails';

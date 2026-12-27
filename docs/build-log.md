@@ -7758,6 +7758,12 @@ When you drag back to Peachtree Hills on a phone, the city could freeze for a si
 
 The surprise was that the first version made the neighborhood come back 0.6 seconds later. The work hadn't grown much. Frames used to run a little past their time limit, and that overrun had been free speed. We got it back by asking each ground vertex for its height once instead of every time a triangle touched it. The wait is now 8.1 seconds, against 8.3 before. The phone still has to confirm the freeze is gone.
 
+## 2026-12-27 · Where the bridge meets the street
+
+[Buckhead's bridge](log/station-fixtures/buckhead-bridge.jpg) used to end on two small slabs above the highway. In the rail lab, you can now trace both landings out to a sidewalk. At [Lenox](log/station-fixtures/lenox-west.jpg) the cover carries on around the corner, and at [Lindbergh](log/station-fixtures/lindbergh-nx.jpg) the sides of the cut step down past the switches.
+
+The expensive part of [Armour Yard](log/station-fixtures/armour-fleet.jpg) turned out to be standing still. Two switches, three sidings, stops and lights take 928 triangles at night on Low. Two parked six-car trains take 28,048. Each car shares its shape with its neighbours, but the renderer still has to draw all twelve. That is more calls than we have left at the busiest view. These are isolated studies. The [cost sheet](handoffs/station-fixtures.md) keeps the trains separate from the track.
+
 ## 2026-12-27 · The shoulder that disappeared at Atlanta Financial Center
 
 [GA 400 at 150 m, before and after](log/ga400-first/high-day.webp) · [Full night](log/ga400-first/high-night.webp) · [Cameras and costs](log/ga400-first/README.md)

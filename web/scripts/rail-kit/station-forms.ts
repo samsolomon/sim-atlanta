@@ -1,3 +1,4 @@
+import { walks } from './access';
 import * as THREE from 'three';
 import { Builder, compactAttributes } from '../../src/vignette/geom';
 import { CAR_WIDTH } from '../../src/vignette/cq400';
@@ -22,7 +23,7 @@ const cream = '#ddd8c9', concrete = '#b5ab99', frame = '#ede9da';
 const glass = '#547582', metal = '#455660', stone = '#978f85';
 const north = -103, hall = 9, lip = CAR_WIDTH / 2 + gap;
 
-export function medianStation(site: MedianSite, low: boolean) {
+export function medianStation(site: MedianSite, low: boolean, access = false) {
   const { baseY, deck, west, east } = site;
   const sides = [[-1, west], [1, east]] as const;
   if (!Number.isFinite(baseY) || !(deck >= 5.9 && deck <= 8)) throw Error('Station levels');
@@ -117,6 +118,7 @@ export function medianStation(site: MedianSite, low: boolean) {
     });
   }
   // A continuous temporary cross street, independent of the station.
+  if (access) walks(context, light, site);
   const streetX = (east.landing - west.landing) / 2, width = east.landing + west.landing;
   box(streetX, 183, width, 36, deck - .86, deck + .02, concrete, context);
   box(streetX, 183, width, 26, deck + .02, deck + .05, '#736f6b', context);

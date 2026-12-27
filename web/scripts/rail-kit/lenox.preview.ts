@@ -1,3 +1,4 @@
+import { forecourts } from './access';
 import * as THREE from 'three';
 import { Builder, compactAttributes } from '../../src/vignette/geom';
 import { CAR_FLOOR, CAR_WIDTH, cq400Geometry, cq400Material, LINE_COLORS } from '../../src/vignette/cq400';
@@ -6,7 +7,7 @@ import type { Fixture } from './preview';
 
 export const studySite = { base:0, left:-14, right:14, street:6.5 };
 const metal = '#364653', stone = '#b4aea4', glass = '#507184', cream = '#e6e1d5';
-export function lenox(low: boolean, cut: boolean, site = studySite) {
+export function lenox(low: boolean, cut: boolean, site = studySite, access = false) {
   const { base,left,right,street } = site;
   if (![base,left,right,street].every(Number.isFinite) || left > -10 || right < 14 || street < 6.4)
     throw Error('Inadequate tunnel section');
@@ -51,7 +52,13 @@ export function lenox(low: boolean, cut: boolean, site = studySite) {
   function entrance(z: number) {
     const sill = street+3.6, panels = low ? 6 : 12;
     const arch = (i: number) => [8-6.45*Math.cos(i*Math.PI/panels),sill+4.25*Math.sin(i*Math.PI/panels)];
-    box(8,z,12,23,street,3.6,glass);
+    if (access) {
+      // Recess the south-facing doors behind the canopy. The arch
+      // and side walls continue across the full vestibule.
+      box(8,z-1.5,12,20,street,3.6,glass);
+      for (const x of [3.5,12.5]) box(x,z+10,3,3,street,3.6,glass);
+      box(8,z+10,6,3,street+2.65,.65,stone);
+    } else box(8,z,12,23,street,3.6,glass);
     box(8,z,12.6,23.6,sill-.3,.3,stone);
     for (let i = 0; i < panels; i++) {
       const [x,y] = arch(i), [u,v] = arch(i+1);
@@ -76,9 +83,10 @@ export function lenox(low: boolean, cut: boolean, site = studySite) {
       }
       box(8,front,12.9,.26,sill,.16,metal);
       for (const x of [3,13]) box(x,front,.74,.74,street,3.6,stone);
-      box(8,front+side*.18,6,.4,street,2.65,'#33434a');
+      const doors = access && side > 0 ? front-3 : front;
+      box(8,doors+side*.18,6,.4,street,2.65,'#33434a');
       for (const x of [6,8,10]) {
-        box(x,front+side*.42,.14,.16,street,2.65,cream);
+        box(x,doors+side*.42,.14,.16,street,2.65,cream);
         box(x,front+side*.03,1.65,.05,sill+.25,.58,'#dbbb8d',lights);
       }
       for (const dz of (low ? [-9,0,9] : [-10,-6,-2,2,6,10]))
@@ -97,6 +105,7 @@ export function lenox(low: boolean, cut: boolean, site = studySite) {
     for (const x of [.35,1.65]) box(x,z+16,.6,.54,street+4.4,.22,'#ffdd99',lights);
   }
   const lampVertices = lights.vertices;
+  if (access) forecourts(context,lights,street,east);
   part('north entrance', () => entrance(-12));
   part('south entrance', () => entrance(149));
   function mesh(builder: Builder, name: string, lit = false) {
@@ -114,7 +123,7 @@ export function lenox(low: boolean, cut: boolean, site = studySite) {
 
 const preview: Fixture = (params, low, night) => {
   const before = params.has('before'), cut = params.has('section');
-  const { station,lights,ground,lampVertices } = lenox(low,cut);
+  const { station,lights,ground,lampVertices } = lenox(low,cut,studySite,params.has('access'));
   const colour = LINE_COLORS.blue;
   const car = new THREE.Mesh(cq400Geometry({cab:true,u0:0,u1:.25},colour),cq400Material(colour,{value:1},night));
   car.name = 'Scale CQ400';
