@@ -10,12 +10,13 @@ import { join } from 'node:path';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
 import { atlanta, ordinaryDay, stagedServices } from '../src/testing/feed-days';
+import { railBrowserInputs } from '../src/testing/rail-inputs';
 import { buildFlags } from '../build-flags';
 
 // SKIP_BROWSER_TESTS=1: a machine whose Chrome has no GPU (CI) is too slow to draw City.
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find(path => path && existsSync(path));
-const staged = existsSync('public/data/scene/square-board/r16/context.json') && existsSync('public/data/ga/timetable.json');
+const staged = railBrowserInputs('r16', chrome);
 
 // Gold line, northbound, on the staged feed's first ordinary Friday: 730 m short of R16 at :25, 490 m at :33, 80 m inside at :55.
 const friday = staged ? ordinaryDay(stagedServices()) : 0;
