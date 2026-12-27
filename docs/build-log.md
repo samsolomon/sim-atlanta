@@ -7895,3 +7895,11 @@ On the experimental Buckhead strip, you could find the old edge of Atlanta by lo
 Keeping 14,196 trees separate made the picture smaller. Even with six bytes for each crown, the overview shrank by 584,917 bytes. We save just the pixels under the circles so the road and roofs can show through when the leaves fall. In a [wooded patch across the join](log/seasons-strip/low-join.webp), the winter brightness difference fell from 18 to 4 levels out of 255 on Low.
 
 [Changing the season while the detailed map loads](log/seasons-strip/swap.webp) shows where the work stops. The far circles turn wintry together. Zoom in and the strip’s three-dimensional trees still come up in autumn colours.
+
+## 2026-12-27 · One train, two owners of the ground
+
+[![A six-car train across the join, before and after](log/p0-track/high-day-west.jpg)](handoffs/p0-track.md)
+
+Half a train can be north of Midtown when the detailed ground under its tail leaves memory. The north line now keeps one continuous path. Only the southern 600 metres of track switch owners. Watch the train from the west and the same six cars stay in order across the line, even when the detailed row returns.
+
+The surprise was one draw. We could fit the track and every car but needed 221 draws on Low, one too many to bring Midtown back. Drawing the bogies and axles together kept their separate poses and got us to 220. The [night view](log/p0-track/low-night-west.jpg) shows the lit windows across all five couplings. This is still a study behind the strip switch.
