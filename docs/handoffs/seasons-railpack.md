@@ -1,6 +1,6 @@
 # R16 rail packing · 27 December 2026
 
-Refs #1308. Codex owns `samsolomon/seasons-railpack`, stacked on [Low replay](seasons-lowrelease.md) at `4def393b8`. Runtime at `87ecc6c61`. The lead handles publication and rebasing after replay. Run `pnpm data:bake` before rebuilding the app. Roll back the app and its generated proof together. The existing v2 strip assets remain valid.
+Refs #1308. Codex owns `samsolomon/seasons-railpack`, stacked on [Low replay](seasons-lowrelease.md) at `a769e92cb`. Restacked runtime at `861622ef7`. The lead handles publication and rebasing after replay. Run `pnpm data:bake` before rebuilding the app. Roll back the app and its generated proof together. The existing v2 strip assets remain valid.
 
 ## Visible change
 
@@ -47,4 +47,6 @@ Ship this on its own. The two rail meshes together save just over 2 MiB on the C
 
 Each cell for heap or backing storage is based on three runs per version and tier, alternating order on the 540 m spring camera. Fresh Chrome profiles all reached 13 areas including R16. Wait 5.3 s after both ready and R16, collect garbage, read Chrome usedJSHeapSize and CDP backingStorageSize. These counters overlap. The resident saving counts geometry buffers twice using the strip ledger convention. Browser heap can vary slightly between runs.
 
-TypeScript, a fresh bake and 109 focused tests passed with one skip. The live comparison and combined check used runtime `87ecc6c61`. Review follows the replay revision. Time to this handoff was 0.15 builder-hours including queue time.
+TypeScript, a fresh bake and 109 focused tests passed with one skip. The live comparison and original combined check used runtime `87ecc6c61` on `4def393b8`. The timed Low and High R16 entries passed with no retries, 123 ms and 0 ms longest tasks, and zero late programs on either sweep. Low reported 344 MB after GC, 4 MB over the target. High reported 438 MB. This was a targeted measurement. The first handoff took 0.15 builder-hours including queue time.
+
+After replay review round one, the restacked runtime passed a fresh bake, TypeScript, 106 focused tests with one skip and all eight combined camera rows. Every reversal validated and mounted S1 and reached (2000, −6900). Both High S1/S2 runs measured 138,516,564 B this time. Retain the larger previous figures in the table. Restacking and rerunning added 0.04 builder-hours. The lead owns the separate review and publication. The seasonal near-tree changes remain parked for the next stage.
