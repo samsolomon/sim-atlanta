@@ -1,0 +1,106 @@
+{
+  "presets": {
+    "150": {
+      "target": [
+        61,
+        6.7,
+        6
+      ],
+      "direction": [
+        1,
+        0.12,
+        0.17
+      ],
+      "distance": 150,
+      "fov": 34
+    },
+    "540": {
+      "target": [
+        27,
+        9,
+        13
+      ],
+      "direction": [
+        1,
+        0.034,
+        0.145
+      ],
+      "distance": 540,
+      "fov": 15
+    },
+    "aerial": {
+      "target": [
+        -6,
+        9,
+        2
+      ],
+      "direction": [
+        0.018,
+        1,
+        0.15
+      ],
+      "distance": 540,
+      "fov": 29
+    },
+    "west": {
+      "target": [
+        -65,
+        6.7,
+        12
+      ],
+      "direction": [
+        -1,
+        0.16,
+        -0.2
+      ],
+      "distance": 150,
+      "fov": 36
+    }
+  },
+  "results": {
+    "high": {
+      "shell": [
+        {
+          "triangles": 1662,
+          "bytes": 129636,
+          "shader": "MeshLambertMaterial",
+          "textureCount": 0
+        },
+        {
+          "triangles": 368,
+          "bytes": 19872,
+          "shader": "MeshLambertMaterial",
+          "textureCount": 0
+        }
+      ],
+      "approach": {
+        "triangles": 19408,
+        "bytes": 1048032,
+        "shader": "MeshLambertMaterial",
+        "textureCount": 0
+      }
+    },
+    "low": {
+      "shell": [
+        {
+          "triangles": 982,
+          "bytes": 76596,
+          "shader": "MeshLambertMaterial",
+          "textureCount": 0
+        },
+        {
+          "triangles": 208,
+          "bytes": 11232,
+          "shader": "MeshLambertMaterial",
+          "textureCount": 0
+        }
+      ],
+      "approach": {
+        "triangles": 3820,
+        "bytes": 206280,
+        "shader": "MeshLambertMaterial",
+        "textureCount": 0
+      }
+    }
+  }
+}

@@ -7839,3 +7839,8 @@ Two hundred metres into Buckhead the [winter view](log/strip-band/1000-day.webp)
 ### 27 December 2026 · Rain at the edge of Brookwood Hills
 
 At the north edge of R16, rain fell on both sides but only the southern grass got darker. [Looking down through a gap in the trees](log/wet-far/ground.webp), the northern grass was 52% brighter on Low at 540 metres. Giving the distant ground, buildings and incoming tiles the same rain response brought that difference down to 1%. In clear weather the ratio stayed at 0.956. [Seen from lower down](log/wet-far/detail-rain.webp), the bigger difference is how many trees stand up when the detailed row arrives.
+## 2026-12-27 · Seven ways into the Armour repair shop
+
+From the east, the shop looks like six doors in a single wall. The seventh track goes into a shorter bay set back beside the control tower. OpenStreetMap traces that passage for 73 metres, roughly half the length of the main six. The 2018 lidar puts the top of the roof about 20 metres above the apron, and an old night photograph shows how much of the roofline is glass. The lab keeps all fourteen door thresholds clear. Its Low shell and lights take 1,190 triangles and two draws. The visible approaches account for another 3,820 triangles on Low and 19,408 on High. [Day and night views, photograph links and prices](handoffs/armour-shop.md)
+
+![Armour Yard repair shop from its east approach, in daylight and full night](log/armour-shop/01-east-doors-150m.webp)

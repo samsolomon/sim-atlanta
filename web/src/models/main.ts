@@ -562,7 +562,8 @@ function build() {
     track.visible = longTrack.visible = false;
     ground.material = floorMaterial;
     ground.scale.setScalar(4.3);
-    sun.position.set(-170, 280, 205);
+    if (model === 'armour-shop') sun.position.set(240, 172, 110);
+    else sun.position.set(-170, 280, 205);
     sun.shadow.normalBias = .16;
     Object.assign(sun.shadow.camera, { left: -160, right: 160, top: 160, bottom: -160, far: 730 });
     sun.shadow.camera.updateProjectionMatrix();
@@ -1080,9 +1081,10 @@ resize();
 
 function setNight(on: boolean) {
   night.value = on ? 1 : 0;
-  hemi.intensity = on ? 0.5 : 1.5;
-  hemi.color.set(on ? '#5d6fa8' : '#eef2f8');
-  sun.intensity = on ? 0.15 : 2.6;
+  const yardFloodlit = on && model === 'armour-shop';
+  hemi.intensity = on ? (yardFloodlit ? .80 : .50) : 1.5;
+  hemi.color.set(on ? (yardFloodlit ? '#879bc1' : '#5d6fa8') : '#eef2f8');
+  sun.intensity = on ? (yardFloodlit ? 1.05 : .15) : 2.6;
   bg.set(on ? '#1f2535' : '#e9e5dc');
   floorMaterial.color.set(on ? '#2a3040' : '#d9d3c6');
   trees?.setNight?.(night.value);
@@ -1280,6 +1282,7 @@ function setModel(id: Model) {
   renderingButtons();
   document.querySelectorAll<HTMLButtonElement>('[data-model]').forEach(button =>
     button.setAttribute('aria-pressed', String(button.dataset.model === entry)));
+  setNight(night.value === 1);
   build();
   variantControls();
   view(id === 'generic' || id === 'lineup' || isMaterial(id) || Object.hasOwn(SPECIES, id) ? 'Front' : '¾ front');

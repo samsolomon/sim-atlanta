@@ -1,4 +1,5 @@
 import { Group, Mesh } from 'three';
+import { createArmourShop } from './landmarks/armour-shop';
 import { createSovereign } from './landmarks/sovereign';
 import { createTerminus } from './landmarks/terminus';
 
@@ -11,6 +12,18 @@ interface LandmarkEntry {
 }
 
 export const LANDMARKS = {
+  'armour-shop': {
+    name: 'Armour Yard repair shop',
+    description: 'The Armour Rail Services Facility and its seven mapped shop-track approaches.',
+    views: {
+      '¾ front': { pos: [209, 29, 45], target: [65, 6, 6], fov: 34 },
+      Front: { pos: [596, 35, 65], target: [60, 7, 8], fov: 17 },
+      Side: { pos: [191, 203, 372], target: [-8, 7, 2], fov: 40 },
+      Rear: { pos: [-218, 28, -36], target: [-76, 7, -5], fov: 34 },
+      Top: { pos: [0, 540, .1], target: [0, 0, 0], fov: 33 },
+    },
+    build: createArmourShop,
+  },
   sovereign: {
     name: '3344 Peachtree · Sovereign',
     description: 'The curved Peachtree office tower, with Sovereign residences above its club terrace.',
