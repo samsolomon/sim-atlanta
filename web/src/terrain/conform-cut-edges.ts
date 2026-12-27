@@ -22,11 +22,13 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
     if(bucket) bucket.push(v); else cells.set(k,[v]);
   }
   const output:number[]=[], oldStarts=starts.slice();
-  const cuts=new Map<string,number[]>();
+  // Sixteen small tables: one large one doubles in a single long step (#1276).
+  const tables=Array.from({length:16},()=>new Map<string,number[]>());
   // Vertices tested since the last yield: a crowded cell makes one edge cost as much as hundreds.
   let tested=0;
   function splitEdge(a:number,b:number) {
-    const edgeKey=a+','+b, known=cuts.get(edgeKey);
+    // The same table for either direction of the edge.
+    const edgeKey=a+','+b, cuts=tables[(a+b)&15], known=cuts.get(edgeKey);
     if(known) return known;
     const ax=pos[a*3], az=pos[a*3+2], bx=pos[b*3], bz=pos[b*3+2];
     const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz);
