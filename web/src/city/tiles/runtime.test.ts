@@ -147,13 +147,13 @@ function fixture(detail = false) {
   const rows = Array.from({length:36}, (_,k) => {
     const i = k%6, j = Math.floor(k/6), x = -1000 + i*800, z = -11300+j*800;
     const coverage = [x,z,Math.min(3500,x+800),z+800];
-    return { key: [0,37+i,26+j].join('/'), coverage, bounds: coverage, fallback, ...(detail ? { terrain, paint } : {}),
+    return { crowns: 0, key: [0,37+i,26+j].join('/'), coverage, bounds: coverage, fallback, ...(detail ? { terrain, paint } : {}),
       low: { width: 800 }, high: { width: 1152 } };
   });
   const parts = { board: fallback, east: fallback, south: fallback };
-  const pin: Pin = { schema: 1, look: put({ release: hash, upper: { '6/0/0': fallback, '5/1/1': fallback },
+  const pin: Pin = { schema: 2, look: put({ release: hash, upper: { '6/0/0': fallback, '5/1/1': fallback },
       rows: { east: [{ key: 'one' }] }, parents: { east: {} }, coverage: { backing: parts, styles: parts } }),
-    strip: put({ schema: 1, prior: hash, mask: [-1000,-11300,3500,-6500], rows, shared }) };
+    strip: put({ schema: 2, prior: hash, overview: { crownOffset: 1, bytes: 1 }, mask: [-1000,-11300,3500,-6500], rows, shared }) };
   const host: Host = { root: new Group(), masses: new MeshBasicMaterial(), paint: vi.fn(), upload: vi.fn(async () => {}) };
   const get = vi.fn(async (url: RequestInfo | URL) => new Response(files.get(String(url))));
   return { host, pin, get, files };
@@ -404,4 +404,30 @@ it('charges pending paint before reopening row admission and retries refused lat
   expect(failed).toHaveBeenCalledOnce();
   bridge.dispose();
   expect(rt.selection.total()).toEqual(cost(0));
+});
+
+it('rejects a pre-season pin before fetch and a rolled-back index under a new pin', async () => {
+  const { pin, get, files } = fixture();
+  const reader = new Reader(get);
+  await expect(reader.open({...pin, schema:1} as unknown as Pin,signal())).rejects.toThrow('Unsupported');
+  expect(get).not.toHaveBeenCalled();
+  const original = files.get('/strip/v1/'+pin.strip.hash+'.json')!;
+  const index = JSON.parse(new TextDecoder().decode(original));
+  const legacy = text(JSON.stringify({...index,schema:1}));
+  const strip = ref(legacy);
+  files.set('/strip/v1/'+strip.hash+'.json',legacy);
+  await expect(reader.open({...pin,strip},signal())).rejects.toThrow('Mismatched');
+  await expect(reader.open(pin,signal())).resolves.toHaveProperty('strip.schema',2);
+});
+
+it('refuses a crown tail cut short or extending into a neighbouring packet', async () => {
+  const { pin, get, files } = fixture();
+  const index = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
+  index.rows[0].crowns = 1;
+  for (const bytes of [6,8]) {
+    index.overview.bytes = bytes;
+    const body = text(JSON.stringify(index)), strip = ref(body);
+    files.set('/strip/v1/'+strip.hash+'.json',body);
+    await expect(new Reader(get).open({...pin,strip},signal())).rejects.toThrow('Invalid overview crowns');
+  }
 });

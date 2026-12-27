@@ -3,6 +3,8 @@ import { Reader, json, verify, type Backing, type Look, type Ref, type Binary, t
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
 import { RailArea } from './rail-area';
+import { farCrownDay } from '../../landscape/far-crown';
+import { circleRecords, replayBytes } from './crowns';
 import { Atlas, layout, type Packing } from './atlas';
 import type { Decoded } from './decode';
 
@@ -60,6 +62,11 @@ export class StripRuntime {
   private pair?: Promise<Pair>;
   private parents?: Group;
   atlas?: Atlas;
+  private day = farCrownDay(180);
+  setSeason(day: number) {
+    this.day = farCrownDay(day);
+    this.atlas?.crowns?.setDay(this.day);
+  }
   private current?: Group;
   private published = new Map<string, RailArea>();
   get railAreas(): ReadonlyMap<string, Omit<RailArea, 'dispose'>> { return this.published; }
@@ -208,7 +215,7 @@ export class StripRuntime {
     const indices = keys.map(key => strip.shared[key]);
     const image = plan ? 4*plan.width*plan.height : 0;
     const resident = plan ? sum([
-      cost(image + Math.ceil(image*4/3) + indices.reduce((n,ix)=>n+ix.bytes,0),0,9),
+      cost(replayBytes(plan,strip) + image + Math.ceil(image*4/3) + indices.reduce((n,ix)=>n+ix.bytes,0),0,9),
       ...items.map(({terrain,mesh,key})=>cost(bytes(terrain) + (mesh ? bytes(mesh) : 0) + bytes(strip.shared[key]),
         (strip.shared[key].layout.idx[2]+(mesh?.layout.idx[2] ?? 0))/3,mesh ? 1 : 0)),
     ]) : sum([...items.map(i => i.resident), ...indices.map(ix => cost(bytes(ix))),
@@ -240,11 +247,12 @@ export class StripRuntime {
       try {
         const sharedIndices = await together(indices.map(async ix => shared(ix, await this.reader.packet(ix, signal))));
         const bundle = overview ? await this.reader.packet(strip.overview, signal) : null;
+        if (atlas && bundle) atlas.season(circleRecords(strip,bundle),this.day);
         const read = async (ref: Packet) => {
           this.reader.active(signal);
           if (!bundle) return this.reader.packet(ref, signal);
           const offset = strip.overview.offsets[ref.hash];
-          if (!Number.isSafeInteger(offset) || offset < 0 || offset + ref.bytes > bundle.byteLength)
+          if (!Number.isSafeInteger(offset) || offset < 0 || offset + ref.bytes > strip.overview.crownOffset)
             throw Error('Invalid overview range');
           return verify(ref, bundle.slice(offset, offset+ref.bytes));
         };
@@ -284,6 +292,7 @@ export class StripRuntime {
           this.reader.active(signal);
           if (pin) {
             this.atlas = atlas;
+            atlas?.crowns?.setDay(this.day);
             this.host.root.add(group);
             this.parents = group;
             return;

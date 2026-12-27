@@ -1,6 +1,7 @@
 """No network. Run the packet checks with the explicitly staged strip directory."""
 import json
 import os
+import struct
 import tempfile
 import unittest
 from pathlib import Path
@@ -61,6 +62,21 @@ class StripTest(unittest.TestCase):
         prior = Path(os.environ['TILE_INDEX'])
         self.assertEqual(audit(folder,prior),(60,6))
         index = json.loads(checked(folder,json.loads((folder/'strip.json').read_bytes())))
+        overview = index['overview']
+        bundle = checked(folder,overview)
+        cursor = overview['crownOffset']
+        for row in index['rows']:
+            self.assertLessEqual(row['crowns'],2048)
+            self.assertLessEqual(row['paint']['192']['bytes'],512 * 1024)
+            x,z,right,bottom = row['coverage']
+            for i in range(row['crowns']):
+                a,b,r,shade = struct.unpack_from('<HHBB',bundle,cursor)
+                self.assertTrue(x <= a/10-1000 < right and z <= b/10-11300 < bottom)
+                self.assertTrue(0 < r <= 100)
+                self.assertEqual(shade,i%4)
+                cursor += 6
+        self.assertEqual(cursor,len(bundle))
+        self.assertEqual(sum(row['crowns'] for row in index['rows']),14196)
         records = json.loads(checked(folder,index['reservations']))
         by_part = {(r['site'],r['part']):r for r in records}
         for name,part,owner,grade in [

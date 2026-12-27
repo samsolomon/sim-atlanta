@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, SRGBColorS
 import { groundMaterial } from '../../terrain/model';
 import type { Row } from './packets';
 import type { Tier } from './selection';
+import { CrownReplay } from './crowns';
 import { place } from './upload';
 
 export type Packing = 'mixed' | 'uniform' | 'high';
@@ -23,10 +24,10 @@ export function layout(setting: Packing) {
 }
 
 declare const __CITY_STRIP__: boolean;
-function surface(width: number, height: number) {
+function surface(width: number, height: number, read = false) {
   if (!__CITY_STRIP__) throw Error('Strip paint disabled');
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d',{ willReadFrequently: read })!;
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 4;
@@ -67,12 +68,17 @@ export class Atlas {
   readonly tiles = new Map<string,Tile>();
   private blocks = new Map<string,Cell[]>();
   private sheet;
+  crowns?: CrownReplay;
   constructor(private plan: ReturnType<typeof layout>) {
-    this.sheet = surface(plan.width,plan.height);
+    this.sheet = surface(plan.width,plan.height,true);
+  }
+  season(data: DataView, day: number) {
+    this.crowns = new CrownReplay(this.plan,this.sheet.ctx,data,day,()=>{ this.sheet.map.needsUpdate = true; });
   }
   add(row: Row, land: BufferGeometry, bitmap: ImageBitmap) {
     const {x,y,size} = this.plan.cell(row);
     this.sheet.ctx.drawImage(bitmap,x,y,size,size);
+    this.crowns?.add(row);
     const [u,v] = row.coverage;
     const key = Math.floor((u+1000)/1600)+','+Math.floor((v+11300)/1600);
     const cells = this.blocks.get(key) ?? [];
@@ -137,6 +143,7 @@ export class Atlas {
     for (const mesh of new Set([...this.tiles.values()].map(t=>t.mesh))) mesh.geometry.dispose();
     this.tiles.clear();
     this.blocks.clear();
+    this.crowns?.dispose();
     this.sheet.release();
   }
 }

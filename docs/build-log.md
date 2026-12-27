@@ -7888,3 +7888,10 @@ Now each pair of neighbours shares one integer edge, and the road painter makes 
 A train crossing the north edge of Midtown is only six pixels wide at our Low distance switch. The wheels and suspension alone cost 456 triangles per car up close. A pair of dark blocks carries the silhouette at this distance. We kept the curved roof section, the three pairs of doors, lit windows and cab markers. That brings a distant six-car train to 1,308 triangles, down from 14,024. The shared model is ready for a moving trial. These are still comparisons in the through-track study, full above distant.
 
 [Daylight at 920 m](log/p0-distant/day.png) · [Night at 920 m](log/p0-distant/night.png)
+## 2026-12-27 · The last orange trees in January
+
+On the experimental Buckhead strip, you could find the old edge of Atlanta by looking for autumn. A road ran north through grey-brown winter trees and came out between orange ones. We had baked the northern trees into the picture of the road.
+
+Keeping 14,196 trees separate made the picture smaller. Even with six bytes for each crown, the overview shrank by 584,917 bytes. We save just the pixels under the circles so the road and roofs can show through when the leaves fall. In a [wooded patch across the join](log/seasons-strip/low-join.webp), the winter brightness difference fell from 18 to 4 levels out of 255 on Low.
+
+[Changing the season while the detailed map loads](log/seasons-strip/swap.webp) shows where the work stops. The far circles turn wintry together. Zoom in and the strip’s three-dimensional trees still come up in autumn colours.

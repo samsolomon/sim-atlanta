@@ -1,0 +1,144 @@
+import { keepGreen } from '../../landscape/dormancy';
+import { breathe } from '../../core/slice';
+import { FAR_CROWN_SHADES, farCrown } from '../../landscape/far-crown';
+import { cellRandom } from '../../vignette/geom';
+import type { layout } from './atlas';
+import type { Row, Strip } from './packets';
+
+type Plan = ReturnType<typeof layout>;
+type Leaf = { row: Row; indices: Uint16Array; base: Uint8Array; day: number };
+
+// Hold only the opaque RGB under the marks. Budget one ImageData readback,
+// never a second atlas. The two-byte indices include overhangs at leaf cuts.
+// The pinned leaves use 451,578 B mixed, about 523 kB uniform and 931,815 B High.
+function baseLimit(plan: Plan) { return (plan.height === 1152 ? 1024 : 512) * 1024; }
+export function replayBytes(plan: Plan, strip: Strip) {
+  return baseLimit(plan) + 4*192*192 + 2*18000 + strip.overview.bytes - strip.overview.crownOffset;
+}
+
+export function circleRecords(strip: Strip, bundle: ArrayBuffer) {
+  // Copy the tail so no view keeps the geometry and PNG bundle alive.
+  const data = new DataView(bundle.slice(strip.overview.crownOffset));
+  let p = 0;
+  for (const row of strip.rows) {
+    const [x,z,right,bottom] = row.coverage;
+    for (let i=0; i<row.crowns; i++,p+=6) {
+      const u = data.getUint16(p,true)/10-1000, v = data.getUint16(p+2,true)/10-11300;
+      const r = data.getUint8(p+4);
+      if (u<x || u>=right || v<z || v>=bottom || !r || r>100 || data.getUint8(p+5)!==i%FAR_CROWN_SHADES)
+        throw Error('Invalid strip crown');
+    }
+  }
+  if (p!==data.byteLength || p/6>18000) throw Error('Invalid strip crown count');
+  return data;
+}
+
+export class CrownReplay {
+  private leaves: Leaf[] = [];
+  private bytes = 0;
+  private count = 0;
+  private running = false;
+  private stopped = false;
+  constructor(private plan: Plan, private ctx: CanvasRenderingContext2D, private data: DataView,
+    private target: number, private publish: () => void) {}
+
+  add(row: Row) {
+    const [x,z,right,bottom] = row.coverage, indices = [];
+    for (let p=0; p<this.data.byteLength; p+=6) {
+      const u = this.data.getUint16(p,true)/10-1000, v = this.data.getUint16(p+2,true)/10-11300;
+      const r = this.data.getUint8(p+4)/10;
+      if (u+r>x && u-r<right && v+r>z && v-r<bottom) indices.push(p/6);
+    }
+    this.count += indices.length;
+    if (indices.length>2048 || this.count>18000) throw Error('Strip crown budget');
+    const leaf = { row, indices: Uint16Array.from(indices), base: new Uint8Array(0), day: this.target };
+    this.paint(leaf,true);
+    this.leaves.push(leaf);
+  }
+
+  private paint(leaf: Leaf, first: boolean) {
+    const { ctx, data } = this;
+    const { x,y,size } = this.plan.cell(leaf.row);
+    const [left,top,right] = leaf.row.coverage;
+    const sx = size/(right-left), sz = size/800;
+    const pixels = ctx.getImageData(x,y,size,size);
+    const groups = new Map<string,{ style: ReturnType<typeof farCrown>; indices: number[] }>();
+    const boxes = [];
+    let bytes = 0;
+    for (let shade=0; shade<FAR_CROWN_SHADES; shade++) for (const i of leaf.indices) {
+      const p = i*6;
+      if (data.getUint8(p+5)!==shade) continue;
+      const u = data.getUint16(p,true)/10-1000, v = data.getUint16(p+2,true)/10-11300;
+      const r = data.getUint8(p+4)/10;
+      const style = farCrown(cellRandom(u,v),this.target,shade);
+      let group = groups.get(style.colour);
+      if (!group) groups.set(style.colour,group={ style, indices:[] });
+      group.indices.push(p);
+      // Round outwards with a subpixel guard for rasterizer rounding.
+      const a = Math.max(0,Math.floor((u-r-left)*sx-.1)), b = Math.min(size,Math.ceil((u+r-left)*sx+.1));
+      const c = Math.max(0,Math.floor((v-r-top)*sz-.1)), d = Math.min(size,Math.ceil((v+r-top)*sz+.1));
+      boxes.push({a,b,c,d});
+      bytes += (b-a)*(d-c)*3;
+    }
+    if (first) {
+      this.bytes += bytes;
+      if (this.bytes>baseLimit(this.plan)) throw Error('Strip base budget');
+      leaf.base = new Uint8Array(bytes);
+    }
+    let n = 0;
+    const rgba = pixels.data;
+    for (const {a,b,c,d} of boxes) for (let j=c; j<d; j++) for (let k=a; k<b; k++) {
+      const p = (j*size+k)*4;
+      if (first) {
+        leaf.base[n++] = rgba[p]; leaf.base[n++] = rgba[p+1]; leaf.base[n++] = rgba[p+2];
+      } else {
+        rgba[p] = leaf.base[n++]; rgba[p+1] = leaf.base[n++]; rgba[p+2] = leaf.base[n++]; rgba[p+3] = 255;
+      }
+    }
+    if (!first) ctx.putImageData(pixels,x,y);
+    ctx.save();
+    try {
+      ctx.beginPath(); ctx.rect(x,y,size,size); ctx.clip();
+      ctx.setTransform(sx,0,0,sz,x-left*sx,y-top*sz);
+      // One wash for the union of bare crowns, solid evergreen paths last.
+      for (const {style,indices} of [...groups.values()].sort((a,b)=>a.style.opacity-b.style.opacity)) {
+        ctx.beginPath();
+        for (const p of indices) {
+          const u = data.getUint16(p,true)/10-1000, v = data.getUint16(p+2,true)/10-11300;
+          const r = data.getUint8(p+4)/10;
+          ctx.moveTo(u+r,v);
+          ctx.arc(u,v,r,0,2*Math.PI);
+        }
+        ctx.globalAlpha = style.opacity;
+        ctx.fillStyle = style.colour;
+        ctx.fill();
+        if (style.managed) keepGreen(ctx);
+      }
+      leaf.day = this.target;
+    } finally { ctx.restore(); }
+  }
+
+  setDay(day: number) {
+    if (this.target === day) return;
+    this.target = day;
+    if (!this.running && this.leaves.some(l=>l.day!==day)) void this.refresh();
+  }
+  private async refresh() {
+    this.running = true;
+    try {
+      // A superseding pick revisits any already-painted leaves. Detail
+      // visibility only changes indices and never owns the atlas pixels.
+      for (;;) {
+        await breathe();
+        if (this.stopped) return;
+        const start = performance.now();
+        do {
+          const leaf = this.leaves.find(l=>l.day!==this.target);
+          if (!leaf) { this.publish(); return; }
+          this.paint(leaf,false);
+        } while (performance.now()-start<2);
+      }
+    } finally { this.running = false; }
+  }
+  dispose() { this.stopped = true; this.leaves.length = 0; }
+}

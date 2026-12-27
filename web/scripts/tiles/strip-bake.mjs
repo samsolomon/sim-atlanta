@@ -53,7 +53,8 @@ function parent(cell,g,width){
   combined.set(idx);combined.set(m.idx.map(i=>i+ids.length),idx.length);
   return file({p,n,c,style,base,idx:combined});
 }
-const rows=[],shared={};
+if(world.schema!==2)throw Error('Rebake strip without baked crowns');
+const rows=[],shared={},circles=[];
 for(const key of world.keys){
   const name=key.replaceAll('/','-');
   const cell=JSON.parse(read(name+'.json')), {coverage,bounds,y,buildings,roofs,trees,low}=cell;
@@ -70,7 +71,21 @@ for(const key of world.keys){
   shared['far'+width]??=file({idx:typed(width+'.coarse',Uint16Array)});
   const tall=buildings.filter(([ring,y])=>ring[0][1]-y>=12);
   const skyline=tall.length?file(detail({buildings:tall,roofs:[],trees:[]},x,z)):null;
-  const row={key,coarse,skyline,coverage,bounds,y,terrain,fallback,paint:{},errorM:5};
+  // Six bytes per dominant tree. Decimetres preserve the mapped half-metre
+  // centres and radii. Species follows cellRandom at the original position.
+  if(!Number.isInteger(low)||low<0||low>trees.length||low>2048)throw Error('Invalid crown count');
+  const records=Buffer.alloc(6*low);
+  for(let i=0;i<low;i++){
+    const [u,,v,,radius]=trees[i],a=(u+1000)*10,b=(v+11300)*10,r=radius*10;
+    if(![a,b,r].every(Number.isInteger)||r<1||r>100||u<x||u>=right||v<z||v>=z+800)
+      throw Error('Invalid mapped crown');
+    records.writeUInt16LE(a,i*6);
+    records.writeUInt16LE(b,i*6+2);
+    records[i*6+4]=r;
+    records[i*6+5]=i%4;
+  }
+  circles.push(records);
+  const row={key,crowns:low,coarse,skyline,coverage,bounds,y,terrain,fallback,paint:{},errorM:5};
   for(const size of [192,512,800,1152])row.paint[size]=put(read(name+'-'+size+'.png'));
   for(const tier of ['low','high']){
     const units=cell.units?.slice(0,tier==='low'?4:16)??[];
@@ -92,8 +107,8 @@ for(const row of rows)for(const spec of [row.coarse,row.skyline,row.paint[192]])
   parts.push(readFileSync(join(dir,spec.hash)));
   length+=spec.bytes;
 }
-const overview={...put(Buffer.concat(parts)),offsets};
-const index={schema:1,overview,reservations:put(read('reserves.json')),prior:world.prior,mask:world.mask,rows,shared};
+const overview={...put(Buffer.concat([...parts,...circles])),offsets,crownOffset:length};
+const index={schema:2,overview,reservations:put(read('reserves.json')),prior:world.prior,mask:world.mask,rows,shared};
 const release=put(Buffer.from(JSON.stringify(index)));
 writeFileSync(join(dest,'strip.json'),JSON.stringify(release));
 console.log('fallback',rows.reduce((n,r)=>n+2*r.fallback.bytes,0),rows.reduce((n,r)=>n+r.fallback.layout.idx[2]/3,0),release);

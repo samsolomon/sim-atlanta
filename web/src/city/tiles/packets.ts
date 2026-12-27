@@ -2,7 +2,7 @@ import { together, type Tier } from './selection';
 
 export interface Ref { hash: string; bytes: number }
 export interface Packet extends Ref { base64?: Ref; ext?: 'bin' | 'png' }
-export interface Pin { schema: 1; look: Ref; strip: Ref }
+export interface Pin { schema: 2; look: Ref; strip: Ref }
 export interface Binary extends Packet { raw: number; ext: 'bin' }
 export type Backing = 'board' | 'east' | 'south';
 export interface Look {
@@ -19,14 +19,14 @@ export interface MeshPacket extends Packet {
 }
 export type Box = [number, number, number, number];
 export type Row = {
-  key: string; y?: number; coverage: Box; bounds: Box;
+  key: string; crowns: number; y?: number; coverage: Box; bounds: Box;
   terrain: MeshPacket; coarse: MeshPacket; fallback: MeshPacket; skyline?: MeshPacket;
   paint: Record<number, Packet>;
 } & Record<Tier, { mesh: MeshPacket; width: number; decoded: number; triangles: number }>;
 export interface Strip {
-  schema: 1; prior: string; rows: Row[]; mask: Box;
+  schema: 2; prior: string; rows: Row[]; mask: Box;
   shared: Record<string, MeshPacket>;
-  overview: Packet & { offsets: Record<string, number> };
+  overview: Packet & { crownOffset: number; offsets: Record<string, number> };
 }
 
 const digest = /^[0-9a-f]{64}$/;
@@ -109,11 +109,11 @@ export class Reader {
   }
 
   async open(pin: Pin, signal: AbortSignal) {
-    if (pin.schema !== 1 || 'base64' in pin.look || 'base64' in pin.strip || 'ext' in pin.look || 'ext' in pin.strip) throw Error('Unsupported strip contract');
+    if (pin.schema !== 2 || 'base64' in pin.look || 'base64' in pin.strip || 'ext' in pin.look || 'ext' in pin.strip) throw Error('Unsupported strip contract');
     const [a, b] = await together([pin.look, pin.strip].map(ref => this.packet(ref, signal)));
     this.active(signal);
     const look: Look = json(a), strip: Strip = json(b);
-    if (strip.schema !== 1 || !digest.test(strip.prior) || strip.prior !== look.release ||
+    if (strip.schema !== 2 || !digest.test(strip.prior) || strip.prior !== look.release ||
         strip.rows.length !== 36 || JSON.stringify(strip.mask) !== '[-1000,-11300,3500,-6500]')
       throw Error('Mismatched strip indices');
     if (!look.upper?.['6/0/0'] || !look.upper['5/1/1'] || !Object.keys(look.rows).length)
@@ -131,6 +131,12 @@ export class Reader {
           row.high.width !== 1152 || box.some((v,k) => !Number.isFinite(row.bounds[k]) ||
             (k < 2 ? row.bounds[k] > v : row.bounds[k] < v))) throw Error('Invalid strip cell');
     }
+    const offset = strip.overview?.crownOffset;
+    if (!Number.isSafeInteger(offset) || offset < 0 ||
+        strip.rows.some(r => !Number.isInteger(r.crowns) || r.crowns < 0 || r.crowns > 2048 ||
+          r.paint?.[192]?.bytes > 512 * 1024) ||
+        offset + strip.rows.reduce((n,r) => n + 6*r.crowns, 0) !== strip.overview.bytes)
+      throw Error('Invalid overview crowns');
     for (const group of ['board','east','south'] as const) {
       check(look.coverage.backing[group]);
       check(look.coverage.styles[group]);
