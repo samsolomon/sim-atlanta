@@ -19,6 +19,24 @@ describe('3344 Peachtree in the Model Lab', () => {
     for (const model of [low, high]) model.dispose();
   });
 
+  it('keeps the same nineteen recessed northwest balcony slabs at both detail tiers', () => {
+    for (const low of [true, false]) {
+      const model = createLandmarkScene('sovereign', low);
+      const body = model.group.children[0] as Mesh;
+      const positions = body.geometry.getAttribute('position');
+      const slabLevels = new Set<number>();
+      for (let i = 0; i < positions.count; i++) {
+        const y = positions.getY(i);
+        if (Math.abs(positions.getX(i) + 24.7) < .001 && Math.abs(positions.getZ(i) + 11.6) < .001) {
+          const floor = Math.round((y - 105.4) / 3.92);
+          if (Math.abs(y - (105.4 + floor * 3.92)) < .001) slabLevels.add(floor);
+        }
+      }
+      expect([...slabLevels].sort((a, b) => a - b)).toEqual(Array.from({ length: 19 }, (_, i) => i));
+      model.dispose();
+    }
+  });
+
   it('uses untextured Lambert panes that light up only with the Lab Night control', () => {
     const model = createLandmarkScene('sovereign', false);
     const materials = model.group.children.map(mesh => (mesh as Mesh).material as MeshLambertMaterial);

@@ -7,6 +7,9 @@ import type { VBuilding } from '../../vignette/world';
 export const SOVEREIGN_HEIGHT = 193.6;
 const CLUB = 104;
 const UPPER_EAVE = 180;
+const westMouth: [P2, P2] = [[-24.7, -11.6], [-9, -29.8]];
+const retreatWestGlass = ([x, z]: P2): P2 => [x + 1.9, z + 1.65];
+const westGlass = [retreatWestGlass(westMouth[0]), retreatWestGlass(westMouth[1])] as const;
 const office: P2[] = [
   [1, -38], [24, -24], [33, -18], [34, -10], [30, -1], [18, 6], [7, 8],
   [7, 23], [3, 31], [-6, 34], [-18, 31], [-32, 24], [-25, 1], [-29, -6], [-23, -14],
@@ -64,7 +67,7 @@ export function createSovereign(low: boolean) {
   for (let i = 0; i < office.length; i++) {
     const a = office[i], b = office[(i + 1) % office.length];
     const palette = i < 7 ? baseGlass : ['#608091', '#527689', '#57798c'];
-    facade(a, b, 10.4, CLUB - 1.1, 22, low ? 6.5 : 3.4, .93, .83, palette, .11);
+    facade(a, b, 10.4, CLUB - 1.1, 22, low ? 6.5 : 3.4, .975, .78, palette, i >= 6 && i <= 12 ? .24 : .15);
   }
   const clubScreen: P2[] = [[-29, 22], [-20, 26], [-17, 23], [-26, 19]];
   prism(clubScreen, CLUB, CLUB + 2.2, '#779294', '#9ba9a2');
@@ -75,12 +78,52 @@ export function createSovereign(low: boolean) {
     prism(rect(x, z, x + 2.1, z + 1.2), CLUB, CLUB + .8, '#8b9083', '#657b61');
   }
 
-  // The high residential plate is pulled back from the office shoulder. Inset glass reads dark
-  // behind the long slab noses, which sweep round the east and south at each balcony level.
-  prism(residence, CLUB, UPPER_EAVE, '#607d8d', '#617984');
-  for (let i = 0; i < residence.length; i++) {
-    facade(residence[i], residence[(i + 1) % residence.length], CLUB + .7, UPPER_EAVE,
+  // The shoulder's pale guard and small planted silhouettes are visible above the ribbon glass.
+  const terraceRim = office.slice(7, 12);
+  for (let i = 0; i < terraceRim.length - 1; i++) {
+    const a = terraceRim[i], b = terraceRim[i + 1];
+    body.quad(at(a, CLUB), at(a, CLUB + .8), at(b, CLUB + .8), at(b, CLUB), '#a2b2b3');
+  }
+  for (const [x, z, height] of [[-18.5, 24.6, 2.8], [-14.6, 27.4, 3.5], [-11, 28.2, 2.6], [-5.1, 28.5, 3.2]]) {
+    const trunk = rect(x - .13, z - .13, x + .13, z + .13);
+    prism(trunk, CLUB, CLUB + 1.55, '#6a7163', '#6a7163');
+    const crown = rect(x - .8, z - .8, x + .8, z + .8);
+    for (let i = 0; i < crown.length; i++) {
+      body.tri(at(crown[i], CLUB + 1.2), [x, CLUB + height, z],
+        at(crown[(i + 1) % crown.length], CLUB + 1.2), i % 2 ? '#687f6b' : '#526d60');
+    }
+  }
+
+  // The northwest gallery is a deep dark slot in the wing. Its back is glazed and the
+  // horizontal balcony slabs read as bars within the opening, with clear glass piers outside.
+  const upper = [...residence.slice(0, 13), westMouth[0], ...westGlass, westMouth[1]];
+  prism(upper, CLUB, UPPER_EAVE, '#718d9d', '#617984');
+  for (let i = 0; i < upper.length; i++) {
+    if (i >= 13 && i <= 15) continue; // Opening returns and back are finished separately below.
+    facade(upper[i], upper[(i + 1) % upper.length], CLUB + .7, UPPER_EAVE,
       19, low ? 5.5 : 3, i >= 4 && i < 12 ? .86 : .94, .91, residenceGlass, i === 0 ? .08 : .14);
+  }
+  const [mouthA, mouthB] = westMouth;
+  const [glassA, glassB] = westGlass;
+  const galleryPaint = ([x, z]: P2): P2 => [x - .015, z - .012];
+  for (const [a, b] of [[mouthA, glassA], [glassA, glassB], [glassB, mouthB]]) {
+    const left = galleryPaint(a), right = galleryPaint(b);
+    body.quad(at(left, CLUB + .1), at(left, UPPER_EAVE - .1), at(right, UPPER_EAVE - .1), at(right, CLUB + .1), '#304958');
+  }
+  facade(glassA, glassB, CLUB + 1, UPPER_EAVE - .8, 19, low ? 7 : 4, .88, .64,
+    ['#4c6c83', '#56798c', '#466578'], .16);
+  const gallerySlab = [mouthA, mouthB, glassB, glassA];
+  for (let floor = 0; floor < 19; floor++) {
+    const y = CLUB + 1.4 + 3.92 * floor;
+    prism(gallerySlab, y, y + .26, '#607783', '#506774');
+  }
+  // Spandrel above the recessed gallery and the split, upswept outer glass screen.
+  body.quad(at(mouthA, 177.9), at(mouthA, UPPER_EAVE), at(mouthB, UPPER_EAVE), at(mouthB, 177.9), '#688695');
+  const northCap = [residence[12], mouthA, mouthB, residence[0], residence[1]];
+  const northCapHeights = [191.7, 191.5, 189, 186.8, 185.5];
+  for (let i = 0; i < northCap.length - 1; i++) {
+    body.quad(at(northCap[i], UPPER_EAVE), at(northCap[i], northCapHeights[i]),
+      at(northCap[i + 1], northCapHeights[i + 1]), at(northCap[i + 1], UPPER_EAVE), '#6b8b9e');
   }
 
   const balconyEdge = residence.slice(3, 13);

@@ -7774,6 +7774,6 @@ The first camera cut showed bare parent ground across 40% of the strip even thou
 
 The street at 3344 Peachtree sits around 305 metres above sea level. The highest point-cloud returns sit at 499 metres, leaving about 194 metres of tower. We had started with 203 metres from a skyline list. The lower roof returns, about 104 metres up, trace the curve of the office shoulder. They leave a terrace outside the smaller residential tower.
 
-From Peachtree, the skirt lifts enough to expose the lobby and the columns under it. From above, the open terrace and the rounded bands of balconies explain why the building looks like two towers pushed together. The highest bands stay dark in the night references, even when rooms below are lit. The study uses 4,391 triangles on Low and 6,933 on High, with two draws per tier before shadows.
+From Peachtree, the skirt lifts enough to expose the lobby and the columns under it. From above, the open terrace and the rounded bands of balconies explain why the building looks like two towers pushed together. The highest bands stay dark in the night references, even when rooms below are lit. Matching the Buckhead Grand photograph showed another balcony stack in a recess on the northwest side. Nineteen dark slab noses now run across that slot, with a few lit rooms behind them. The study uses 4,591 triangles on Low and 7,095 on High, with two draws per tier before shadows.
 
 [3344 Peachtree, massing and model by daylight and at night](log/sovereign/01.webp)
