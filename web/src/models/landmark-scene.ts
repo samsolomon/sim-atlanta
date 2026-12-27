@@ -17,7 +17,7 @@ export const LANDMARKS = {
       '¾ front': { pos: [193, 175, 270], target: [0, 92, -2], fov: 38 },
       Front: { pos: [-112, 84, -86], target: [-4, 32, 4], fov: 37 },
       Side: { pos: [102, 189, 102], target: [7, 161, -10], fov: 40 },
-      Rear: { pos: [-307, 104, -98], target: [0, 111, -2], fov: 32 },
+      Rear: { pos: [-322, 110, -37], target: [0, 113, -2], fov: 33.5 },
       Top: { pos: [4, 373, .01], target: [4, 45, 0], fov: 39 },
     },
     build: createSovereign,

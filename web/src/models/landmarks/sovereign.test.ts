@@ -37,6 +37,30 @@ describe('3344 Peachtree in the Model Lab', () => {
     }
   });
 
+  it('joins the main glass wall flush at the office roof and exposes the club lamps', () => {
+    const model = createLandmarkScene('sovereign', false);
+    const [body, lamps] = model.group.children as Mesh[];
+    const positions = body.geometry.getAttribute('position');
+    const heightsAtCorner = Array.from({ length: positions.count }, (_, i) => i)
+      .filter(i => Math.abs(positions.getX(i) + 29) < .001 && Math.abs(positions.getZ(i) + 6) < .001)
+      .map(i => positions.getY(i));
+    expect(heightsAtCorner).toContain(9.5);
+    expect(heightsAtCorner).toContain(104);
+    expect(heightsAtCorner).toContain(180);
+
+    // The outward normal of the reversed club face is (-4, 9), in the x/z plane.
+    const panes = lamps.geometry.getAttribute('position');
+    let clubVertices = 0;
+    for (let i = 0; i < panes.count; i++) {
+      const y = panes.getY(i);
+      if (y <= 104.2 || y >= 106 || panes.getZ(i) <= 20) continue;
+      const normalDistance = (-4 * (panes.getX(i) + 20) + 9 * (panes.getZ(i) - 26)) / Math.sqrt(97);
+      if (Math.abs(normalDistance - .07) < .001) clubVertices++;
+    }
+    expect(clubVertices).toBe(18);
+    model.dispose();
+  });
+
   it('uses untextured Lambert panes that light up only with the Lab Night control', () => {
     const model = createLandmarkScene('sovereign', false);
     const materials = model.group.children.map(mesh => (mesh as Mesh).material as MeshLambertMaterial);

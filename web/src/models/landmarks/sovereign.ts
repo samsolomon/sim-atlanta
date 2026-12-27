@@ -10,14 +10,16 @@ const UPPER_EAVE = 180;
 const westMouth: [P2, P2] = [[-24.7, -11.6], [-9, -29.8]];
 const retreatWestGlass = ([x, z]: P2): P2 => [x + 1.9, z + 1.65];
 const westGlass = [retreatWestGlass(westMouth[0]), retreatWestGlass(westMouth[1])] as const;
-const office: P2[] = [
-  [1, -38], [24, -24], [33, -18], [34, -10], [30, -1], [18, 6], [7, 8],
-  [7, 23], [3, 31], [-6, 34], [-18, 31], [-32, 24], [-25, 1], [-29, -6], [-23, -14],
+// The tower and office floors share one curtain-wall line. The separate shoulder
+// projects south and is the only part that ends at the club roof.
+const mainCurve: P2[] = [
+  [0, -35], [12, -32], [23, -25], [30, -20], [33, -15], [33, -10],
+  [31, -5], [27, 0], [20, 4], [12, 7.8], [3, 9.3], [-7, 8.7],
+  [-16, 6], [-24, 1.3], [-29, -6],
 ];
-const residence: P2[] = [
-  [0, -35], [13, -30], [24, -22], [30, -16], [31, -10], [27, -4], [21, 1],
-  [13, 5], [4, 8], [-6, 8], [-16, 5], [-24, 0], [-28, -6], [-23, -14], [-12, -28],
-];
+const shoulder: P2[] = [[7, 12], [7, 23], [3, 31], [-6, 34], [-18, 31], [-32, 24], [-26, 4]];
+const office: P2[] = [...mainCurve.slice(0, 10), ...shoulder, ...mainCurve.slice(14), ...westMouth];
+const curvedGlass = ['#5f8092', '#668897', '#688b9c'];
 // The deeper curved projection at the north is the street-level pavilion.
 const pavilion: P2[] = [
   [10, -50], [20, -44], [26, -37], [29, -30], [27, -24], [22, -22],
@@ -63,13 +65,14 @@ export function createSovereign(low: boolean) {
   prism(pavilion, 17.7, 18.35, '#aab4af', '#c9cebf');
 
   // The lower glazed wing fills the Peachtree bend. Its south shoulder ends at the club terrace.
-  prism(office, 9.5, CLUB, '#95a7ad', '#6f7d80');
+  prism(office, 9.5, CLUB, '#829da8', '#6f7d80');
   for (let i = 0; i < office.length; i++) {
     const a = office[i], b = office[(i + 1) % office.length];
-    const palette = i < 7 ? baseGlass : ['#608091', '#527689', '#57798c'];
-    facade(a, b, 10.4, CLUB - 1.1, 22, low ? 6.5 : 3.4, .975, .78, palette, i >= 6 && i <= 12 ? .24 : .15);
+    const onShoulder = i >= 9 && i <= 16;
+    const palette = onShoulder ? baseGlass : curvedGlass;
+    facade(a, b, 10.4, CLUB, 22, low ? 6.5 : 3.4, .975, .85, palette, onShoulder ? .36 : .25);
   }
-  const clubScreen: P2[] = [[-29, 22], [-20, 26], [-17, 23], [-26, 19]];
+  const clubScreen: P2[] = [[-20, 26], [-29, 22], [-26, 19], [-17, 23]];
   prism(clubScreen, CLUB, CLUB + 2.2, '#779294', '#9ba9a2');
   facade(clubScreen[0], clubScreen[1], CLUB + .2, CLUB + 2, 1, 3, .83, .83, baseGlass, 1);
   prism(rect(-7, 17, 2, 25), CLUB, CLUB + .16, '#789393', '#518d9c');
@@ -79,7 +82,7 @@ export function createSovereign(low: boolean) {
   }
 
   // The shoulder's pale guard and small planted silhouettes are visible above the ribbon glass.
-  const terraceRim = office.slice(7, 12);
+  const terraceRim = shoulder.slice(1, 6);
   for (let i = 0; i < terraceRim.length - 1; i++) {
     const a = terraceRim[i], b = terraceRim[i + 1];
     body.quad(at(a, CLUB), at(a, CLUB + .8), at(b, CLUB + .8), at(b, CLUB), '#a2b2b3');
@@ -96,12 +99,13 @@ export function createSovereign(low: boolean) {
 
   // The northwest gallery is a deep dark slot in the wing. Its back is glazed and the
   // horizontal balcony slabs read as bars within the opening, with clear glass piers outside.
-  const upper = [...residence.slice(0, 13), westMouth[0], ...westGlass, westMouth[1]];
-  prism(upper, CLUB, UPPER_EAVE, '#718d9d', '#617984');
-  for (let i = 0; i < upper.length; i++) {
-    if (i >= 13 && i <= 15) continue; // Opening returns and back are finished separately below.
-    facade(upper[i], upper[(i + 1) % upper.length], CLUB + .7, UPPER_EAVE,
-      19, low ? 5.5 : 3, i >= 4 && i < 12 ? .86 : .94, .91, residenceGlass, i === 0 ? .08 : .14);
+  const upper = [...mainCurve, westMouth[0], ...westGlass, westMouth[1]];
+  prism(upper, CLUB, UPPER_EAVE, '#829da8', '#617984');
+  const glassRun = [westMouth[1], ...mainCurve, westMouth[0]];
+  for (let i = 0; i < glassRun.length - 1; i++) {
+    const onCurve = i > 3 && i < 15;
+    facade(glassRun[i], glassRun[i + 1], CLUB, UPPER_EAVE,
+      19, low ? 5.5 : 3, .975, .91, onCurve ? curvedGlass : residenceGlass, .09);
   }
   const [mouthA, mouthB] = westMouth;
   const [glassA, glassB] = westGlass;
@@ -119,38 +123,37 @@ export function createSovereign(low: boolean) {
   }
   // Spandrel above the recessed gallery and the split, upswept outer glass screen.
   body.quad(at(mouthA, 177.9), at(mouthA, UPPER_EAVE), at(mouthB, UPPER_EAVE), at(mouthB, 177.9), '#688695');
-  const northCap = [residence[12], mouthA, mouthB, residence[0], residence[1]];
+  const northCap = [mainCurve[mainCurve.length - 1], mouthA, mouthB, mainCurve[0], mainCurve[1]];
   const northCapHeights = [191.7, 191.5, 189, 186.8, 185.5];
   for (let i = 0; i < northCap.length - 1; i++) {
     body.quad(at(northCap[i], UPPER_EAVE), at(northCap[i], northCapHeights[i]),
       at(northCap[i + 1], northCapHeights[i + 1]), at(northCap[i + 1], UPPER_EAVE), '#6b8b9e');
   }
 
-  const balconyEdge = residence.slice(3, 13);
+  // Pale slab noses stay close to the glass on the return and project further
+  // across the wider terrace-facing balconies.
+  const balconyEdge = mainCurve.slice(4, 14);
   const innerEdge = [...balconyEdge].reverse();
+  const balconyNose = [.35, .52, .85, 1.2, 1.55, 1.62, 1.3, .86, .62, .35];
+  const outer = balconyEdge.map(([x, z], i): P2 => {
+    const length = Math.hypot(x - 2, z + 14);
+    return [x + (x - 2) * balconyNose[i] / length, z + (z + 14) * balconyNose[i] / length];
+  });
+  const balconyPlan = [...outer, ...innerEdge];
   for (let floor = 0; floor < 19; floor++) {
     const y = CLUB + 2 + floor * 3.88;
-    const outer = balconyEdge.map(([x, z]): P2 => [x + x * .045, z + 1.8 + floor * .025]);
-    prism([...outer, ...innerEdge], y, y + .24, slab, '#788990');
+    prism(balconyPlan, y, y + .18, '#b2bcc0', '#83979e');
     if (!low) {
-      for (let i = 0; i < outer.length - 1; i++) {
-        body.quad(at(outer[i], y + .24), at(outer[i], y + 1.05),
-          at(outer[i + 1], y + 1.05), at(outer[i + 1], y + .24), '#617e89');
+      for (let i = 2; i < outer.length - 3; i++) {
+        body.quad(at(outer[i], y + .18), at(outer[i], y + .96),
+          at(outer[i + 1], y + .96), at(outer[i + 1], y + .18), '#7495a1');
       }
     }
   }
-  // Two vertical panels rise either side of the balcony stack. The leading concrete blade
-  // curves into the taller screen; the other ends below it at the mechanical floor.
-  const blades: P2[][] = [
-    [[-26, 1], [-17, 5.1], [-15, 6.2], [-17, 6.8], [-25, 3.4], [-28, 1.3]],
-    [[27, -17.9], [30, -17.9], [33, -10], [31.2, -6], [29.7, -7.4], [31, -10.3]],
-  ];
-  prism(blades[0], CLUB - 1.2, 185.2, '#8fa2a9', '#82949b', stucco);
-  prism(blades[1], CLUB - .7, 191.8, '#a1b3b8', '#9babae', stucco);
 
   prism(rect(-10, -24, 11, -7), UPPER_EAVE, 185, '#79898e', '#5b6a73');
-  const crown = residence.slice(2, 12);
-  const heights = [190.5, SOVEREIGN_HEIGHT, 192.2, 191.3, 190.9, 190.2, 189.4, 188.6, 188, 187.2];
+  const crown = mainCurve.slice(1);
+  const heights = [185.5, 188, 190.5, SOVEREIGN_HEIGHT, 193.3, 192.6, 191.9, 191.2, 190.5, 189.8, 189.3, 188.6, 187.8, 186.6];
   for (let i = 0; i < crown.length - 1; i++) {
     const a = crown[i], b = crown[i + 1], upperA = heights[i], upperB = heights[i + 1];
     body.quad(at(a, UPPER_EAVE), at(a, upperA), at(b, upperB), at(b, UPPER_EAVE), '#688a9d');
