@@ -7852,3 +7852,6 @@ From the buffer ends, the photo is a line of orange stops, silver trains and whi
 ![The Armour Yard storage fan from the buffer ends, in daylight and full night](log/armour-shop/00-level-b-fan-540m.webp)
 
 On review, four roads could reach the shops from the east but stopped on the west side. Two short surveyed chords, 80 metres together, connect those west approaches to the outer spine. The same yard also stretched beyond the lab's 900 m camera depth. Fitting the depth and shadow volume to the yard brings the lead and the shadows of the outer masts and parked cars into the standalone views. [Front and Top, day and night](log/armour-shop/07-standalone-front-top.webp)
+### 2026-12-27 · A downtown opening can wait to ask for Buckhead
+
+The first version of the switch waited for the whole northern cover before showing City. With the new trigger, all 28 [downtown openings](log/strip-opening/open.webp) made zero strip requests. The median paired ready-time difference fell to 8 ms on Low and 4 ms on High. There is a visible trade in the switch-on study. Until the first northern approach, the distant ground uses its olive fallback. On a 10 Mbit/s [drag from Midtown](log/strip-opening/midtown.webp) the camera stayed put even after the cover arrived at 4.31 seconds. Only a fresh drag crossed. The normal build still has the switch off.
