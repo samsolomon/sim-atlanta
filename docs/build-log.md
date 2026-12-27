@@ -7809,3 +7809,9 @@ A jump back from Buckhead used to expose nearly 40% bare ground for three frames
 The dark stripe beneath the bridge looked like a shadow until we spotted the dashes. Our ground painter skipped raised roads when smoothing the terrain, then painted them anyway. Folding one northbound approach into the two existing terrain tiles let us repaint the crossing without losing the roads underneath.
 
 The first landing ran 60 metres and ended beside a painted ramp. Moving it back to 42 metres gave us a clear stretch where the two shoulders and both lanes meet the paint on one grid row. All five height checks there matched to the millimetre. Zooming out posed a different problem. The coarsest ground has no road texture, so we split its triangles along the road edges. The new strip of colour cost 440 extra triangles across the two tiles and no extra draw calls.
+
+## 2026-12-27 · Roads between the vertices
+
+[Inside Buckhead](log/strip-paint/low-day-inside.webp) · [While the detailed ground loads](log/strip-paint/low-day-landing.webp) · [At the join](log/strip-paint/low-day-edge.webp)
+
+Painting the road colour onto terrain vertices made close lanes turn into a honeycomb. In the private strip build we put the street map back on the ground as a texture. The surprise was that we could remove 71,304 triangles at the same time. The coarse ground already had every one of the 3,720 boundary samples on the six southern cells. A shared sheet now covers all 36 cells while the nearest maps load. A trip through Models, Map and browser Back kept ground under every projected cell across 3,026 sampled frames. The first landing is still softer than the street view. The public switch stays off.

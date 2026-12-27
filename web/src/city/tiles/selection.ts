@@ -37,6 +37,8 @@ export class Selection {
   private closed = false;
   constructor(readonly tier: Tier, private readonly timeoutMs = 8000) {}
 
+  charged(id: string) { return this.external.has(id); }
+
   total() {
     return sum([...this.external.values(), ...Array.from(this.jobs.values(), j => j.peak), ...Array.from(this.held.values(), h => h.resident)]);
   }

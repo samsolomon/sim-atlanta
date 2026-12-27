@@ -2,7 +2,7 @@ import { Group, type Mesh, type Material, type Object3D } from 'three';
 import { Reader, json, verify, type Backing, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
-import { painted, pixels, joinGrid, thin } from './vertex';
+import { Atlas, layout, type Packing } from './atlas';
 import type { Decoded } from './decode';
 
 export type { Pin, Row } from './packets';
@@ -14,7 +14,8 @@ export interface Paint {
 export interface Host {
   root: Object3D;
   masses: Material;
-  paint: Paint | 'vertex';
+  paint: Paint;
+  packing?: Packing;
   // Warm the detached batch, including any asynchronous renderer preparation.
   upload(group: Group, signal: AbortSignal): Promise<void>;
 }
@@ -56,6 +57,7 @@ export class StripRuntime {
   private readonly reader: Reader;
   private pair?: Promise<Pair>;
   private parents?: Group;
+  atlas?: Atlas;
   private current?: Group;
   private readonly lifetime = new AbortController();
   constructor(pin: Pin, private readonly host: Host, tier: Tier, get?: typeof fetch,
@@ -136,7 +138,7 @@ export class StripRuntime {
   async base(owner?: AbortSignal) {
     const { strip } = await this.indices();
     if (this.parents) return;
-    if (this.host.paint === 'vertex') return this.select(0, 0, true, owner);
+    if (this.host.packing) return this.select(0, 0, true, owner);
     const resident = sum(strip.rows.map(({ fallback: f }) => cost(bytes(f), f.layout.idx[2]/3, 1)));
     const peak = sum([resident, cost(strip.rows.reduce((n,r) => n + transient(r.fallback), 0))]);
     await this.selection.replace('strip-base', peak, resident, async signal => {
@@ -166,7 +168,8 @@ export class StripRuntime {
 
   async select(x: number, z: number, overview: boolean, owner?: AbortSignal) {
     const { strip } = await this.indices();
-    const pin = overview && this.host.paint === 'vertex';
+    const plan = overview && this.host.packing ? layout(this.host.packing) : undefined;
+    const pin = !!plan;
     if (!pin && !this.parents) throw Error('Strip backing unavailable');
     owner?.throwIfAborted();
     if (!Number.isFinite(x) || !Number.isFinite(z)) throw Error('Invalid strip target');
@@ -174,41 +177,35 @@ export class StripRuntime {
     // draining ticket refuses the new move until the owner retries it.
     if (!pin) this.selection.cancel('children');
     const rows = overview ? strip.rows :
-      z > strip.mask[3] + 200 || (x < 2100 && z > strip.mask[3] - 300) ? [] : nearest(strip.rows, x, z);
+      z > strip.mask[3] + 200 || (x < 2100 && z > strip.mask[3] - 300) ? [] : nearest(strip.rows, x, z).slice(0, this.host.packing && this.selection.tier === 'low' ? 2 : 4);
     if (!rows.length) { this.selection.release('children'); return; }
     const items = rows.map((row,i) => child(row,i,overview,this.selection.tier));
-    const grids = new Map<number,ReturnType<typeof joinGrid>>();
-    const join = (row: Row) => pin && row.coverage[3] === strip.mask[3];
-    for (const item of items) if (join(item.row)) {
-      const width = item.row.coverage[2] - item.row.coverage[0];
-      if (!grids.has(width)) grids.set(width,joinGrid(width));
-      item.key = String(width);
-      item.terrain = item.row.terrain;
-      item.extra += transient(item.terrain);
-    }
     const keys = [...new Set(items.map(i => i.key))];
     const indices = keys.map(key => strip.shared[key]);
-    const vertex = this.host.paint === 'vertex';
-    const resident = vertex ? sum(items.map(i => {
-      const grid = grids.get(Number(i.key));
-      const vertices = (grid?.take.length ?? i.terrain.layout.p[2]/3) + (i.mesh?.layout.p[2] ?? 0)/3;
-      const indices = (grid?.index.count ?? strip.shared[i.key].layout.idx[2]) + (i.mesh?.layout.idx[2] ?? 0);
-      return cost(2*(vertices*15 + indices*(vertices >= 65535 ? 4 : 2)), indices/3, 1);
-    })) : sum([...items.map(i => i.resident), ...indices.map(ix => cost(bytes(ix))),
+    const image = plan ? 4*plan.width*plan.height : 0;
+    const resident = plan ? sum([
+      cost(image + Math.ceil(image*4/3) + indices.reduce((n,ix)=>n+ix.bytes,0),0,9),
+      ...items.map(({terrain,mesh,key})=>cost(bytes(terrain) + (mesh ? bytes(mesh) : 0) + bytes(strip.shared[key]),
+        (strip.shared[key].layout.idx[2]+(mesh?.layout.idx[2] ?? 0))/3,mesh ? 1 : 0)),
+    ]) : sum([...items.map(i => i.resident), ...indices.map(ix => cost(bytes(ix))),
       ...items.map(i => cost(0, strip.shared[i.key].layout.idx[2]/3))]);
-    const extra = grids.size*512*1024 + items.reduce((n,i) => n + i.extra + (vertex ? i.terrain.bytes + (i.mesh?.bytes ?? 0) : 0), 0) +
-      (vertex ? 8 * Math.max(...items.map(i => i.size**2)) : 0) + indices.reduce((n,i) => n + transient(i), 0) +
+    const extra = image + items.reduce((n,i) => n + i.extra + (pin ? i.terrain.bytes + (i.mesh?.bytes ?? 0) : 0), 0) +
+      indices.reduce((n,i) => n + transient(i), 0) +
       (overview ? strip.overview.bytes + transient(strip.overview) : 0);
     const peak = sum([resident, cost(extra)]);
     await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async signal => {
       const group = new Group();
+      const atlas = plan && new Atlas(plan);
       const release: (() => void)[] = [];
       const dispose = () => {
         group.removeFromParent();
         for (const free of release) free();
+        atlas?.dispose();
+        if (this.atlas === atlas) this.atlas = undefined;
         if (this.parents === group) this.parents = undefined;
         if (this.current === group) {
           this.current = undefined;
+          this.atlas?.show(new Set());
           this.parents?.children.forEach(parent => parent.visible = true);
         }
       };
@@ -225,26 +222,22 @@ export class StripRuntime {
         };
         const stage = async (item: ReturnType<typeof child>, slot: number) => {
           const { row, terrain, mesh, paint, key, size } = item;
-          const [data, png, masses] = await together([join(row) ? this.reader.packet(terrain,signal) : read(terrain), read(paint), ...(mesh ? [read(mesh)] : [])]);
+          const [data, png, masses] = await together([read(terrain), read(paint), ...(mesh ? [read(mesh)] : [])]);
           this.reader.active(signal);
           const g = geometry(terrain, data, sharedIndices[keys.indexOf(key)]);
-          const grid = grids.get(Number(key));
-          if (grid) thin(g,grid);
-          if (!vertex) release.push(() => g.dispose());
-          if (mesh && !vertex) {
+          if (!atlas) release.push(() => g.dispose());
+          if (mesh) {
             const m = geometry(mesh, masses);
             release.push(() => m.dispose());
             place(group, row, m, this.host.masses);
+            if (this.host.packing && !pin) group.children.at(-1)!.name = 'masses/'+row.key;
           }
           const bitmap = await createImageBitmap(new Blob([png], { type: 'image/png' }));
           try {
             this.reader.active(signal);
             if (bitmap.width !== size || bitmap.height !== size) throw Error('Wrong strip paint');
-            if (this.host.paint === 'vertex') {
-              const sky = mesh ? geometry(mesh, masses) : undefined;
-              const combined = painted(row, g, sky, pixels(bitmap), size);
-              release.push(() => combined.dispose());
-              place(group, row, combined, this.host.masses);
+            if (atlas) {
+              atlas.add(row,g,bitmap);
               return;
             }
             const paintSlot = this.host.paint(structuredClone(row), bitmap, slot, overview);
@@ -252,14 +245,16 @@ export class StripRuntime {
             place(group, row, g, paintSlot.material, true);
           } finally { bitmap.close(); }
         };
-        const concurrency = vertex ? 1 : 4;
+        const concurrency = atlas ? 1 : 4;
         for (let i = 0; i < items.length; i += concurrency)
           await together(items.slice(i,i+concurrency).map((item,j) => stage(item, i+j)));
         this.reader.active(signal);
+        atlas?.publish(group);
         await this.host.upload(group, signal);
         return { value: undefined, dispose, attach: () => {
           this.reader.active(signal);
           if (pin) {
+            this.atlas = atlas;
             this.host.root.add(group);
             this.parents = group;
             return;
@@ -268,6 +263,7 @@ export class StripRuntime {
           this.host.root.add(group);
           this.current = group;
           const hidden = new Set(rows.map(r => r.key));
+          this.atlas?.show(hidden);
           for (const parent of this.parents.children) parent.visible = !hidden.has(parent.name);
         }};
       } catch (error) { dispose(); throw error; }

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { Builder } from '../vignette/geom';
 import { localLandmarkShell } from '../city/landmark-shell';
 import type { VBuilding } from '../vignette/world';
-import { BUILDING_TEXTURE_BUDGET, bucketBytes, LIBRARY_TEXTURE_BUDGET, TEXTURE_SOURCES } from './budget';
+import { STRIP_TEXTURE_BUDGET, BUILDING_TEXTURE_BUDGET, bucketBytes, LIBRARY_TEXTURE_BUDGET, TEXTURE_SOURCES } from './budget';
 import { applySurfaces, catalogue, patchSurfaceShader, SURFACE_GLSL, SURFACE_KINDS, SurfacePainter, surfaces } from '.';
 
 const SRC = join(__dirname, '..');
@@ -31,6 +31,11 @@ describe('texture budget', () => {
   it('keeps the library within its budget (it is procedural: 0 bytes)', () => {
     expect(makers.filter(path => path.startsWith('materials/')).every(path => TEXTURE_SOURCES[path].bucket === 'library')).toBe(true);
     expect(bucketBytes('library')).toBeLessThanOrEqual(LIBRARY_TEXTURE_BUDGET);
+  });
+
+  it('bounds both banks and the shared candidate atlas separately', () => {
+    expect(bucketBytes('strip')).toBe(7_077_888 + 4*(7_077_888 + 1_398_102));
+    expect(bucketBytes('strip')).toBeLessThanOrEqual(STRIP_TEXTURE_BUDGET);
   });
 
   it('keeps landmark textures within the building budget', () => {

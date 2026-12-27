@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry } from 'three';
-import type { Row } from './packets';
+import type { Row } from '../../../src/city/tiles/packets';
 
 const linear = Uint8Array.from({ length: 256 }, (_, i) => {
   const v = i / 255;
