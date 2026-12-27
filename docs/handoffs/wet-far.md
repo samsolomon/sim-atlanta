@@ -1,6 +1,6 @@
 # Wet ground across the Buckhead join · #1309
 
-Codex owns `samsolomon/wet-far`, code `73163bdaf` from `origin/main` at `f0aa90699`. Separate from #1306. Both add a method beside east-far’s night setter, so keep both methods at integration. Lead pushes. Stage the usual downtown transport bake (`pnpm data:bake`) and rebuild the web app. Strip defaults remain off.
+Codex owns `samsolomon/wet-far`, code `fe3bd6cd3`, including `origin/main` at `4e86dc17e`. Separate from #1306. A trial merge with #1312 at `38c0ab53e1e3` conflicted only in the build log. Keep both entries. Lead pushes. Stage the usual downtown transport bake (`pnpm data:bake`) and rebuild the web app. Strip defaults remain off.
 
 City passes eased rain to the east and R16 far maps and, in a candidate build, to the strip bridge. Existing land and mass materials take the same linear multiplier as the near ground. The bridge registers materials during upload and removes them on disposal. The atlas and shared masses enter the Set once each. A slot loaded in rain inherits the last value before publication. No changes to shaders, geometry, draws, textures, admission or packet formats.
 
@@ -12,7 +12,7 @@ Local originals, scripts, per-shot camera and material JSON and logs are under `
 - [Rain with far R16](../log/wet-far/far-rain.webp) and [clear control](../log/wet-far/far-clear.webp) at (1000, −6525), 540 and 150 m. Both sides used to stay dry there.
 - [Storm and night rain](../log/wet-far/storm-night.webp) on Low, both sides of the handoff. Lightning held off to compare steady illumination.
 - The original probe incorrectly looked for children in the external budget charges. A separate live check of the published groups at (1000, −7070) found the shared masses, atlas and both private children at 0.775 on each tier. The first probe timed out after its captures.
-- Combined tests passed 82, with one optional pinned-index case skipped. Type check, ordinary app and camera candidate builds passed. A browser mutation removing both City calls left two R16 and two strip materials dry, versus none on the branch (`mut.log`). No timed work on this branch.
+- Final focused tests passed 99, with one optional pinned-index case skipped. Type check and ordinary app build passed. The camera candidate build passed before the Ponce correction. A browser mutation removing both City calls left two R16 and two strip materials dry, versus none on the branch (`mut.log`). No timed work on this branch.
 - The separate L3 cache check did not reproduce the suspected defect. DowntownWorld cached 45 entries for 59 current Lambert mesh references, the same 44 distinct materials on both tiers. All 80 World instances sampled on each tier had zero missing materials in rain. Results in `reports/seasons-far/after-*-wet-*.json`.
 
 ## Ground measurement
@@ -30,4 +30,10 @@ Low storm at 540 m went from 1.805 to 0.995. The underlying change in resolution
 
 ## Elapsed builder time · Atlanta, 27 December 2026
 
-L2 estimate 1.5–3 hours and S3 estimate 2–3 hours plus 1–2 hours for proof. Shared setup and code 10:41–10:44, tests and capture scripts 10:44–10:46, untimed verification and image comparisons 10:49–10:57. Elapsed times rounded to minutes. Work overlapped the #1306 timing window for lightweight editing only. Cross-review requested on `73163bdaf`. Lead to review the head before any push.
+L2 estimate 1.5–3 hours and S3 estimate 2–3 hours plus 1–2 hours for proof. Shared setup and code 10:41–10:44, tests and capture scripts 10:44–10:46, untimed verification and image comparisons 10:49–10:57. Elapsed times rounded to minutes. Work overlapped the #1306 timing window for lightweight editing only. Western entry integration and 20 replacement far-side captures ran 10:57–11:00. Both tiers now show a live strip child alongside the atlas and far R16 at −6525. Review correction and verification ran 10:59–11:02. Lead to review the head before any push.
+
+## Review
+
+Claude flagged the Ponce City Market night meshes on `73163bdaf`. They include the tower brick and roof during the day. The new test failed on their initial wet shade before the fix. All five now take the rain multiplier at creation and on changes, with their emissive intensity preserved. This change affects east S6 only. The strip and R16 comparisons above remain applicable.
+
+Ordinary City in rain confirmed S6 visible and all five diffuse multipliers at 0.775 on Low and High, with zero daytime emission. See `reports/wet-far/east-next-{low,high}-day.{png,json}`. Use the ordinary dev build, force all far rows and offset the camera as in `east.mjs`. Direct targeting at 3000 m mounted detailed S6 and the strip candidate capped the all-rows request at four east rows, so neither earlier probe reached this far model. Total elapsed builder time was about 21 minutes (10:41–11:02), including overlapping checks.
