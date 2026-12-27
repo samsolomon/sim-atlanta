@@ -7888,3 +7888,9 @@ Now each pair of neighbours shares one integer edge, and the road painter makes 
 A train crossing the north edge of Midtown is only six pixels wide at our Low distance switch. The wheels and suspension alone cost 456 triangles per car up close. A pair of dark blocks carries the silhouette at this distance. We kept the curved roof section, the three pairs of doors, lit windows and cab markers. That brings a distant six-car train to 1,308 triangles, down from 14,024. The shared model is ready for a moving trial. These are still comparisons in the through-track study, full above distant.
 
 [Daylight at 920 m](log/p0-distant/day.png) · [Night at 920 m](log/p0-distant/night.png)
+
+## 2026-12-27 · January lasts until the trees load
+
+At Peachtree Hills the first trees to appear in January were soft brown circles. A moment later the same hillside turned orange as the detailed buildings arrived. [Hold the camera still and watch the three versions side by side](log/seasons-near/00-winter-arrival.webp).
+
+For the study we gave 200 trees on Low and 800 on High the same branches and leaf clumps as the trees south of the join. The surprise was which season cost the most. In January we could see every fork through the faint brown crowns. At leaf-out we were still drawing many of those branches under the first green clumps. On Low the extra triangles rose from 29,604 to 34,532, then fell to 17,368 in summer. The pale solid crowns in the background show where the detailed trees run out.
