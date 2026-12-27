@@ -9,6 +9,7 @@ import { fingerprint, type Backing, type Box, type Look, type Ref } from './pack
 import { paintCover } from './paint';
 import { decodePlaceholder, eastPlaceholderFile, southPlaceholderFile } from '../placeholder-data';
 import { packing, paintChild } from './atlas';
+import { readRim } from './rim';
 import { trace } from './trace';
 
 // Retain at most four east forms plus R16. The old board, agents, shadows
@@ -18,8 +19,11 @@ export function sharedCost(look: Look, tier: Tier) {
   const largest = (key: 'decoded' | 'triangles') =>
     parents.map(p => p[key]).sort((a,b) => b-a).slice(0,4).reduce((a,b)=>a+b,0);
   const map = tier === 'low' ? 425*2000 : 850*4000;
-  return cost(c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
-    c.triangles! + largest('triangles') + 150024, c.separateDraws! + 2 + 32);
+  // R16 and S1 add 787 intermediate vertices and triangles. Allow four
+  // copies (staging, held, merged and GPU), plus the 901 shared heights.
+  const rim = 787;
+  return cost(901*4 + 4*rim*(32+6) + c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
+    rim + c.triangles! + largest('triangles') + 150024, c.separateDraws! + 2 + 32);
 }
 
 // Host upload sees all three kinds before publication: shared masses, the
@@ -113,6 +117,7 @@ export class Bridge implements StripHost {
         this.life.signal.throwIfAborted();
         if (!runtime.selection.charge('shared',shared)) throw Error('Shared strip budget');
       });
+      this.rim = readRim(runtime.atlas!.tiles.values());
       this.look = look;
       this.rows.push(...rows);
       trace?.('cover-ready',rows.length);
@@ -125,6 +130,7 @@ export class Bridge implements StripHost {
   constructor(readonly runtime: StripRuntime, readonly root: Group, readonly rows: Row[],
       readonly mask: Box, readonly night: { value: number }, private release: () => void,
       private wet = new WetMaterials()) {}
+  rim?: ReturnType<typeof readRim>;
   setWet(factor: number) { this.wet.setWet(factor); }
   driverClass(crossing: Omit<Crossing,'yieldNorth'|'reclaim'|'resumeDetail'>) {
     const scene = this;

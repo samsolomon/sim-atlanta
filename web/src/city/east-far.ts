@@ -108,13 +108,16 @@ export function farGroundAt(data: Pick<PlaceholderAreaData, 'area' | 'ground'>, 
   return placeholderGroundAt(data, x, z);
 }
 
+type FarData = PlaceholderAreaData & { join?: Float32Array };
+
 /** The white's ground grid with texture coordinates over the row. */
-export function farGround({ area, ground }: PlaceholderAreaData, zero = 323.8): THREE.BufferGeometry {
+export function farGround({ area, ground, join }: FarData, zero = 323.8): THREE.BufferGeometry {
   const { cols, rows, step } = area.ground, b = area.bounds;
   const pos = new Float32Array(cols * rows * 3), uv = new Float32Array(cols * rows * 2);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const i = r * cols + c, x = Math.min(b.minX + c * step, b.maxX), z = Math.min(b.minZ + r * step, b.maxZ);
-    pos.set([x, ground[i] / 10, z], i * 3);
+    const y = join && !r ? join[(x - b.minX) / 5] : ground[i] / 10;
+    pos.set([x, y, z], i * 3);
     uv.set([(x - b.minX) / (b.maxX - b.minX), 1 - (z - b.minZ) / (b.maxZ - b.minZ)], i * 2);
   }
   const index: number[] = [];
@@ -124,6 +127,21 @@ export function farGround({ area, ground }: PlaceholderAreaData, zero = 323.8): 
   for (let r = 0; r + 1 < rows; r++) for (let c = 0; c + 1 < cols; c++) {
     const p = r * cols + c;
     const x0 = b.minX + c * step;
+    if (join && r === 0) {
+      // Keep the diagonal and the southern triangle. Fan the northern
+      // triangle from its south-east corner to each 5 m cover segment.
+      index.push(p, p + cols, p + cols + 1);
+      let prev = p;
+      for (let x = x0 + 5; x < Math.min(x0 + step, b.maxX); x += 5) {
+        const next = (pos.length + extra.length) / 3;
+        extra.push(x, join[(x - b.minX) / 5], b.minZ);
+        extraUV.push((x - b.minX) / (b.maxX - b.minX), 1);
+        index.push(prev, p + cols + 1, next);
+        prev = next;
+      }
+      index.push(prev, p + cols + 1, p + 1);
+      continue;
+    }
     if (((southRim && r === rows - 2) || (northRim && r === 0)) && nearBoulevard(x0, step)) {
       const size = step / boulevardRim.step, stride = size + 1, base = pos.length / 3 + extra.length / 3;
       // Taper the detailed rim into the existing far cell. Its other three
@@ -228,7 +246,7 @@ export function claimed({ area, ringN, xz }: Pick<PlaceholderAreaData, 'area' | 
 }
 
 /** The masses in their colours, the row's skirt and the white's decks. Decimetres from the area's origin, like the white. */
-export function farMasses(data: PlaceholderAreaData, colors: Uint8Array, rail?: { city: TerrainCity; runs: RowRailRun[]; zero: number },
+export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: TerrainCity; runs: RowRailRun[]; zero: number },
   omit?: ReadonlySet<number>): THREE.BufferGeometry {
   const { area, ground, ringN, y, xz, roof, deckN, deckWD, deckP } = data;
   const { pos, index, vertex, quads, geometry } = farBuffers();
@@ -296,7 +314,7 @@ export function farMasses(data: PlaceholderAreaData, colors: Uint8Array, rail?: 
     const x = b.minX + c * step;
     const bore = nearBoulevard(x, step);
     if (freedomCell(area, 'north', x)) rimEdge(c, 0, true);
-    else if (!(area.id === 'east-s10' && b.minZ === boulevardRim.z && bore)) edge(c, 0, c + 1, 0);
+    else if (!data.join && !(area.id === 'east-s10' && b.minZ === boulevardRim.z && bore)) edge(c, 0, c + 1, 0);
     if (freedomCell(area, 'south', x)) rimEdge(c, rows - 1, false);
     else if (!(area.id === 'east-s9' && b.maxZ === boulevardRim.z && bore)) edge(c + 1, rows - 1, c, rows - 1);
   }
@@ -399,7 +417,7 @@ export type FarRow = {
 };
 
 /** A row's geometry in the strip's shared frame. */
-export function farRow(data: PlaceholderAreaData, colors: Uint8Array, strip: Rect, zero?: number,
+export function farRow(data: FarData, colors: Uint8Array, strip: Rect, zero?: number,
   rail?: NonNullable<Parameters<typeof farMasses>[2]> & { high?: boolean }, bridge?: THREE.BufferGeometry | null,
   buildings?: Parameters<typeof pcmFarForm>[0]): FarRow {
   const land = farGround(data, zero), pos = land.getAttribute('position'), uv = land.getAttribute('uv') as THREE.BufferAttribute;
@@ -665,10 +683,12 @@ export function createEastFar(o: {
     const [far, city] = await Promise.all([state.far, state.city]);
     if (disposed || o.signal?.aborted || !wanted.includes(row)) return;
     if (!sameRow(far.area.area.bounds, city.bounds)) throw Error(`${row}: its far file and context.json are from different row layouts`);
+    const data: FarData = far.area;
+    if (__CITY_STRIP__ && o.bridge) data.join = o.bridge.rim?.(data.area);
     if (row === 'r16') {
       // The highway is flat paint. Keep the geometry directly, even while
       // hidden, so eviction only has to flip visibility.
-      const form = farRow(far.area, far.colors, city.bounds, o.sceneZeroM);
+      const form = farRow(data, far.colors, city.bounds, o.sceneZeroM);
       // Yield between triangulation and canvas painting on the streaming path.
       if (sliceBudget()) await frameOrTimeout();
       if (disposed || o.signal?.aborted) return;
@@ -693,7 +713,7 @@ export function createEastFar(o: {
       (b.minX - o.strip.minX) * px, (b.minZ - o.strip.minZ) * px, (b.maxX - b.minX) * px, (b.maxZ - b.minZ) * px);
     strip.texture.needsUpdate = true;
     map.dispose();
-    const form = farRow(far.area, far.colors, o.strip, o.sceneZeroM,
+    const form = farRow(data, far.colors, o.strip, o.sceneZeroM,
       rail.length ? { city, runs: rail, zero: o.sceneZeroM, high: o.quality === 'high' } : undefined, bridge,
       (city as TerrainCity & { buildings?: Parameters<typeof pcmFarForm>[0] }).buildings);
     const lamps = form.glows?.map(({ geometry, emissive, peak }) => {

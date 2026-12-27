@@ -7867,3 +7867,10 @@ Breaking the work into smaller pieces took the number of steps to rebuild Peacht
 The first winter view left us with a puzzle. The streets looked empty even though all 9,829 distant trees were still in the data. We had narrowed the bare crowns to 35% of their summer radius. That left just 12% of the area.
 
 In [Ansley Park in January](log/seasons-far/01-winter.webp), we kept every circle at its mapped width and let the pavement show through a half-transparent wash of warm grey-brown. Two overlapping trees get the same wash as one. The first colour looked olive once the grass showed through. A little more red brought it closer to the branches that appear [as you zoom in](log/seasons-far/03-swap.webp). [Autumn](log/seasons-far/02-seasons.webp) kept the original four colours, right down to which tree paints over its neighbour.
+### 2026-12-27 · Where the black thread came from
+
+[Looking north, with ink](log/port-rim/ink.webp) · [Without ink](log/port-rim/plain.webp)
+
+A black line ran through the trees at the edge of Buckhead. Turning off the ink left a sliver of brown. From the side it was the wall of the old board. At one point its coarse ground stood 3.375 metres above the strip. Farther east the strip stood 3.575 metres above the board.
+
+The strip already carried all 901 heights along the 4.5 km edge, even in the view from far away. In the candidate we split one triangle per boundary cell to follow those heights and took out the inside wall. The black line disappeared in rain and clear weather on Low and High. The tree paint still changes abruptly at the edge.
