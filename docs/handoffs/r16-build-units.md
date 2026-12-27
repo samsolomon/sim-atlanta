@@ -30,10 +30,13 @@ The hashes cover 744 meshes on Low and 783 on High. Rain and snow are left out: 
 
 ## Checks
 - New tests in `web/src/city/r16-build-units.test.ts` count the work between yields. Others cover dropped builds and stepped traffic lanes.
-- Codex reviewed it three times. It found four real problems, all fixed: two leaks when a build is dropped, a missed yield, and a test that skipped its last step.
+- Codex reviewed it four times, with two rounds of fixes. Four problems are fixed: two leaks when a build is dropped, a missed yield, and a test that skipped its last step.
+- **Open from the last review:** `cuttingYieldsSteps` in `terrain/cutting.ts` prepares a whole track run before its first yield, so a very long run would be one long step. On R16 it reached 0.7 MB and 2.4 ms at most in three runs, inside both limits.
+- `pnpm test:release` passes (3,165 web, 32 Rust and 31 worker tests), and so does `pnpm build`.
+- Memory ceilings hold, and none was raised. `low-r16`, `low-r16-stay` and `low-r16-visit` read within 1 MB of main. `low-r16` is over its 340 MB heap target on both: 346 on main, 347 here. `low-east-walk` read 336 MB after GC and 358 at peak; `high-east-walk` read 422 and 444.
 - `follow-north.test.ts` can fail with `early: 1` when R16 is asked for early. Main does it too: 1 of 6 runs, against 0 of 6 here.
 - `christmas-midnight` and `city-snow` both ask for port 5173, so they can fail when run together. Both pass on separate ports (`CITY_CHRISTMAS_PORT`, `CITY_SNOW_PORT`).
-- **Not run:** the full timed `pnpm test:perf`, because R78 has the lock first. No phone run yet.
+- **Not run:** the full timed `pnpm test:perf`, because R78 has the lock first. The memory rows above ran untimed. No phone run yet.
 
 ## Deploy
 Touches `web/src/terrain`, so the ground bake goes stale: run `pnpm data:bake`, then rebuild `web/dist` and deploy.
