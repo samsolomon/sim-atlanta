@@ -576,8 +576,10 @@ function build() {
       const bounds = new THREE.Box3().setFromObject(landmarkScene.group);
       const sphere = bounds.getBoundingSphere(new THREE.Sphere());
       const padding = 25;
-      camera.far = Math.max(...Object.values(LANDMARKS[model].views).map(({ pos }) =>
+      const presetFar = Math.max(...Object.values(LANDMARKS[model].views).map(({ pos }) =>
         sphere.center.distanceTo(new THREE.Vector3(...pos)) + sphere.radius + padding));
+      // The in-app view fits the camera to the stage and raises far itself; a tier rebuild must not lower it.
+      camera.far = embedded ? Math.max(camera.far, presetFar) : presetFar;
       camera.updateProjectionMatrix();
 
       // Move the directional light back along the same ray and fit in its own view space.
