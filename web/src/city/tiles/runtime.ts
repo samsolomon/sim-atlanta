@@ -3,6 +3,8 @@ import { Reader, json, verify, type Backing, type Look, type Ref, type Binary, t
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
 import { railCut } from './north-track';
+import { NearTrees, readGrove, treeCost, type Grove } from './near-trees';
+import { decodeStyles } from './paint';
 import { RailArea } from './rail-area';
 import { farCrownDay } from '../../landscape/far-crown';
 import { circleRecords, replayBytes, type Reload } from './crowns';
@@ -65,7 +67,12 @@ export class StripRuntime {
   get packed() { return !!this.host.packing; }
   atlas?: Atlas;
   private day = farCrownDay(180);
+  private nearDay = 180;
+  private trees?: NearTrees;
+  treeView?: { camera: import('three').PerspectiveCamera; changed(): void };
   setSeason(day: number) {
+    this.nearDay = day;
+    this.trees?.setSeason(day);
     this.day = farCrownDay(day);
     this.atlas?.crowns?.setDay(this.day);
   }
@@ -120,11 +127,11 @@ export class StripRuntime {
     // A supplied index lets the bridge charge the job before row admission resumes.
     const look = loaded ?? (await this.indices()).look;
     const ref = look.coverage.styles[group];
-    return this.selection.replace('style/'+group, cost(ref.bytes*8), cost(ref.bytes*4), async signal => {
+    return this.selection.replace('style/'+group, cost(ref.bytes*8), cost(ref.bytes), async signal => {
       const expected = look.coverage.backing[group];
       if (decoded instanceof ArrayBuffer) await verify(expected, decoded);
       else if (expected.hash !== decoded.hash || expected.bytes !== decoded.bytes) throw Error('Wrong placeholder source');
-      const value: Record<string, { ground?: string; paint?: string }> = json(await this.reader.packet(ref, signal));
+      const value = decodeStyles(json(await this.reader.packet(ref, signal)));
       return { value, attach: () => this.reader.active(signal), dispose() {} };
     }, owner);
   }
@@ -251,15 +258,40 @@ export class StripRuntime {
     const extra = image + items.reduce((n,i) => n + i.extra + (pin ? i.terrain.bytes + (i.mesh?.bytes ?? 0) : 0), 0) +
       indices.reduce((n,i) => n + transient(i), 0) +
       (overview ? strip.overview.bytes + transient(strip.overview) : 0);
+    // The R16 handover releases children before charging the host. While
+    // another row is resident, drop the tail of the projected-size ranking
+    // until the whole ticket (including staging) fits. Keep the atlas on
+    // screen if even the light form cannot be staged.
+    const view = !overview && this.host.packing ? this.treeView : undefined;
+    const tier = this.selection.tier;
+    let cap = 0;
+    if (view) {
+      const count = items.reduce((n,item,i)=>n+(tier==='high' && i<2 ? 2304 : item.row.crowns),0);
+      const full = rows.some(r=>r.coverage[3]===-6500) ? (tier==='low'?200:800) : 0;
+      let upper = full;
+      while (cap<upper) {
+        const mid = Math.ceil((cap+upper)/2);
+        if (this.selection.fits(sum([resident,cost(extra),treeCost(count,mid,tier)]))) cap = mid;
+        else upper = mid-1;
+      }
+      Object.assign(resident,sum([resident,treeCost(count,cap,tier)]));
+    }
     const peak = sum([resident, cost(extra)]);
     if (pin && reserve) await reserve(peak);
     await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async signal => {
       const group = new Group();
       const atlas = plan && new Atlas(plan);
       const areas = new Map<string, RailArea>();
+      const groves: Grove[] = [];
+      let trees: NearTrees | undefined;
       const release: (() => void)[] = [];
       const dispose = () => {
         group.removeFromParent();
+        trees?.dispose();
+        if (trees && this.trees===trees) {
+          this.trees = undefined;
+          view?.changed();
+        }
         for (const area of areas.values()) area.dispose();
         areas.clear();
         for (const free of release) free();
@@ -296,6 +328,7 @@ export class StripRuntime {
           if (mesh) {
             const m = geometry(mesh, masses);
             release.push(() => m.dispose());
+            if (view) groves[slot] = readGrove(row,m,tier==='high' && slot<2);
             place(group, row, m, this.host.masses);
             if (this.host.packing && !pin) group.children.at(-1)!.name = 'masses/'+row.key;
           }
@@ -328,6 +361,12 @@ export class StripRuntime {
             return;
           }
           if (!this.parents) throw Error('Strip backing lost');
+          if (view) {
+            trees = new NearTrees(groves,group,this.host.masses,view.camera,tier,cap,areas);
+            trees.setSeason(this.nearDay);
+            this.trees = trees;
+            view.changed();
+          }
           this.host.root.add(group);
           this.current = group;
           this.published = areas;

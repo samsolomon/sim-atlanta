@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 import type { PlaceholderAreaData } from '../placeholder-data';
-const bytes=(s:string)=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+export type CoverStyle = { ground?: Uint8Array; paint?: Uint8Array };
+
+// Keep the RGB bytes, never the larger JSON strings, through row remounts.
+export function decodeStyles(input: Record<string, { ground?: string; paint?: string }>) {
+  const decode = (s?: string) => s ? Uint8Array.from(atob(s), c => c.charCodeAt(0)) : undefined;
+  const styles: Record<string, CoverStyle> = {};
+  for (const [id, style] of Object.entries(input))
+    styles[id] = { ground: decode(style.ground), paint: decode(style.paint) };
+  return styles;
+}
 const linear=Array.from({length:256},(_,i)=>{
   const v=i/255;
   return Math.round(255*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4));
@@ -8,7 +17,7 @@ const linear=Array.from({length:256},(_,i)=>{
 
 // The native geometry stores ground, skirt, rings and deck quads in that order.
 // Preserve the indices and draw ranges, including independently hidden areas.
-export function paintCover(g:THREE.BufferGeometry,d:Pick<PlaceholderAreaData,'area'|'ringN'|'y'>,normals:boolean, style?: {ground?: string; paint?: string}){
+export function paintCover(g:THREE.BufferGeometry,d:Pick<PlaceholderAreaData,'area'|'ringN'|'y'>,normals:boolean, style?: CoverStyle){
 
   const colors=new Uint8Array(g.attributes.position.count*3);
   const {cols,rows}=d.area.ground;
@@ -18,13 +27,13 @@ export function paintCover(g:THREE.BufferGeometry,d:Pick<PlaceholderAreaData,'ar
     while(n--){colors.set(rgb,offset);offset+=3;}
   };
   if(cols&&rows&&style?.ground){
-    const paint=bytes(style.ground);
+    const paint=style.ground;
     if(paint.length!==cols*rows*3)throw Error('Coverage grid mismatch');
     for(const v of paint)colors[offset++]=linear[v];
     fill((2*cols+2*rows-4)*(normals?4:1),[61,53,42]);
   }
   else if (cols && rows) fill(cols*rows + (2*cols+2*rows-4)*(normals?4:1),[110,120,86]);
-  const walls=style?.paint?bytes(style.paint):null;
+  const walls=style?.paint;
   if(walls&&walls.length!==d.ringN.length*6)throw Error('Coverage wall mismatch');
   d.ringN.forEach((n:number,i:number)=>{
     const t=6*i;
