@@ -31,6 +31,8 @@ function surface(width: number, height: number) {
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 4;
   map.name = 'Buckhead candidate paint';
+  // The second uniform controls contour lines. Night lighting comes from
+  // the scene, as on the host ground. Keep contours off on these sheets.
   const material = groundMaterial(map, { value: 0 }, 323.8);
   return {ctx, map, material, release() {
     material.dispose();

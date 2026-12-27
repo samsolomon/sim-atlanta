@@ -15,6 +15,7 @@ export interface Crossing {
   retry(): void;
   yieldNorth(): boolean;
   reclaim(): void;
+  resumeDetail(): void;
 }
 
 function measure(group: Object3D) {
@@ -102,6 +103,7 @@ export class Driver {
   leave(id: string) {
     this.cancel(id);
     this.ledger.release('near/'+id);
+    if (id === 'r16') this.crossing.resumeDetail();
     for (const key of this.refused.keys()) this.refused.set(key, "");
   }
   private managed(id: string) { return this.host.boards.some(b => !b.pinned && b.id === id); }
@@ -136,7 +138,8 @@ export class Driver {
       : cost((high?66:20)*2**20,high?1150000:470000,52);
     if (!this.ledger.charge(key,peak)) {
       this.refused.set(id,this.state());
-      this.crossing.reclaim();
+      if (id === 'r16') this.crossing.resumeDetail();
+      else this.crossing.reclaim();
       throw dropped;
     }
     this.refused.delete(id);
@@ -148,6 +151,7 @@ export class Driver {
       return value;
     } catch (error) {
       this.ledger.release(key);
+      if (id === 'r16') this.crossing.resumeDetail();
       throw error;
     } finally { this.active.delete(id); }
   }

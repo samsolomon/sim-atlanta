@@ -28,6 +28,7 @@ export class Bridge implements StripHost {
   private controller?: AbortController;
   private retry?: ReturnType<typeof setTimeout>;
   private north = false;
+  private desired?: { x: number; z: number };
   private opening = true;
   private styles = new Map<string,{ ground?: string; paint?: string }>();
   async decode(file: string, bytes: ArrayBuffer, owner?: AbortSignal) {
@@ -44,12 +45,17 @@ export class Bridge implements StripHost {
   }
   constructor(readonly runtime: StripRuntime, readonly root: Group, readonly rows: Row[],
       readonly mask: Box, readonly night: { value: number }, private release: () => void) {}
-  driverClass(crossing: Omit<Crossing,'yieldNorth'|'reclaim'>) {
+  driverClass(crossing: Omit<Crossing,'yieldNorth'|'reclaim'|'resumeDetail'>) {
     const scene = this;
     return class extends Driver {
       constructor(host: StreamHost) {
         super(host, { ...crossing, yieldNorth: () => scene.north,
-          reclaim: () => scene.reclaim() }, scene.runtime.selection);
+          reclaim: () => scene.reclaim(),
+          resumeDetail: () => {
+            // Reclaim cancelled the reader. A stationary observer will never
+            // resend this selection. A newer reader already waits on the ledger.
+            if (scene.desired && !scene.controller) scene.move(scene.desired.x,scene.desired.z,false);
+          } }, scene.runtime.selection);
         scene.driver = this;
       }
     };
@@ -83,7 +89,8 @@ export class Bridge implements StripHost {
   }
   move(x: number, z: number, overview: boolean) {
     this.north = z <= this.mask[3]-20 || (this.north && z < this.mask[3]);
-    if (overview || !this.north) { this.reclaim(); return; }
+    this.desired = this.north && !overview ? { x,z } : undefined;
+    if (!this.desired) { this.reclaim(); return; }
     this.cancel();
     const { signal } = this.controller = new AbortController();
     const run = async (attempt: number) => {
@@ -103,6 +110,7 @@ export class Bridge implements StripHost {
     void run(0);
   }
   dispose() {
+    this.desired = undefined;
     this.cancel();
     this.runtime.dispose();
     this.root.removeFromParent();

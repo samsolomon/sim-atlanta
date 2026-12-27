@@ -7815,3 +7815,7 @@ The first landing ran 60 metres and ended beside a painted ramp. Moving it back 
 [Inside Buckhead](log/strip-paint/low-day-inside.webp) · [While the detailed ground loads](log/strip-paint/low-day-landing.webp) · [At the join](log/strip-paint/low-day-edge.webp)
 
 Painting the road colour onto terrain vertices made close lanes turn into a honeycomb. In the private strip build we put the street map back on the ground as a texture. The surprise was that we could remove 71,304 triangles at the same time. The coarse ground already had every one of the 3,720 boundary samples on the six southern cells. A shared sheet now covers all 36 cells while the nearest maps load. A trip through Models, Map and browser Back kept ground under every projected cell across 3,026 sampled frames. The first landing is still softer than the street view. The public switch stays off.
+
+### 27 December 2026 · A view that stopped asking
+
+At rest in Buckhead, an interrupted return could leave only the coarse ground. The attempt to make room for R16 had cancelled the detail reader. The observer saw the same camera and correctly stayed silent. Repeating its latest eligible move after a failed build or refusal brings back detail without another drag. [The join at night](log/strip-guard/low-night-join.webp) also settled a lighting question. The zero in the ground shader controls 2 m contour lines. Scene lights already darken both sides. The separate High walk still exceeded 460 MiB in four runs, even though R16 had left at least 13 seconds before the peak.

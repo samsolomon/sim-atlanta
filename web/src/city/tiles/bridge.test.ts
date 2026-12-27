@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Group, PerspectiveCamera } from 'three';
+import { Bridge } from './bridge';
+import type { StripRuntime } from './runtime';
 import { Driver, type Crossing } from './driver';
 import type { StreamHost } from '../stream/stream-city';
 import { cost, limits, Selection } from './selection';
@@ -16,7 +18,7 @@ function scene() {
     eastRows:['east-s1'],unmount:vi.fn(),
   };
   const crossing: Crossing = {pending:()=>west,ready:()=>false,unavailable:()=>false,
-    retry:vi.fn(),yieldNorth:()=>false,reclaim:vi.fn()};
+    retry:vi.fn(),yieldNorth:()=>false,reclaim:vi.fn(),resumeDetail:vi.fn()};
   const d = new Driver(host,crossing,ledger);
   return {d,ledger,host,crossing,east,west};
 }
@@ -67,4 +69,29 @@ it('keeps the last good charge if a second pass would exceed the draw limit',()=
   expect(ledger.charge('near/r16',cost(1,2,110))).toBe(true);
   expect(ledger.charge('near/r16',cost(1,2,221))).toBe(false);
   expect(ledger.total()).toEqual(cost(1,2,110));
+});
+
+describe('recovering detail after a failed return', () => {
+  it.each(['failure','refusal','reversal','disposal'])('%s respects the last observed move', async state => {
+    const {host,ledger,crossing} = scene();
+    const select = vi.fn(async () => {});
+    const runtime = {selection:ledger,select,dispose:()=>ledger.dispose()} as unknown as StripRuntime;
+    const bridge = new Bridge(runtime,new Group(),[],[-1000,-11300,3500,-6500],{value:0},vi.fn());
+    const Gate = bridge.driverClass(crossing);
+    const driver = new Gate(host);
+    bridge.move(200,-9300,false);
+    expect(select).toHaveBeenCalledTimes(1);
+    if (state==='refusal') ledger.charge('other',cost(46*2**20));
+    const error = new Error('dropped');
+    await expect(driver.section('r16',async () => {
+      expect(ledger.charged('near/r16')).toBe(true);
+      if (state==='reversal') bridge.move(1000,-6400,false);
+      if (state==='disposal') bridge.dispose();
+      throw error;
+    },error)).rejects.toBe(error);
+    expect(ledger.charged('near/r16')).toBe(false);
+    expect(select).toHaveBeenCalledTimes(state==='failure' || state==='refusal' ? 2 : 1);
+    if (state==='failure') expect(select).toHaveBeenLastCalledWith(200,-9300,false,expect.any(AbortSignal));
+    bridge.dispose();
+  });
 });
