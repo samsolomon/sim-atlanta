@@ -1,6 +1,6 @@
 # Winter trees (#1280)
 
-Branch `samsolomon/tree-rollout`, from main `0601abddb`. The code is at `e7261e097`; later commits are docs and pictures only. Next: the Studio lead runs the other-model review and opens the PR.
+Branch `samsolomon/tree-rollout`, from main `0601abddb`. The code is at `e7261e097` plus the review round 1 fixes below. Next: the Studio lead takes it back to review and opens the PR.
 
 Bare trees get a clear trunk, a higher crown, tapered limbs and a gradual fall and spring. Summer and the Kendeda walk's trees don't change. This is the study's round 2 at strength 1, rewritten in the real source with no plugin and no flag. **Heights of large trees are estimates, and no species is known.** Rules: [trees-winter.md](../trees-winter.md).
 
@@ -20,7 +20,16 @@ Day and full night beside main, High and Low, for all three places: [25 November
 - **World no longer stores a limb matrix per tree.** The study added 2 to 3 MB of heap, and main's High east walk already peaks at its 460 MB ceiling.
 - The walk's limbs now leave the ink mask when a board is disposed. The study leaked them.
 
+## Review round 1
+
+- **Large trees:** a crown the plan doesn't draw (cleared for an Ansley traffic island, or replaced by a species) no longer takes a large tree's place. The ranking and the renderer now share one rule, `notDrawn` in `trees/rollout.ts`. **No tree changes today.** The ten rows checked clear four crowns, all in `midtown-upper`, and none was in the top tenth. City drew the same 14,567 trees on High and 6,634 on Low before and after, on all 12 days compared. R16 wasn't mounted there; its plan alone gives the same 300 large trees.
+- **Leap years:** no tree is changed on days 119 to 308. That is 29 April to 4 November, or 28 April to 3 November in a leap year. The code was right and the dates were wrong: every season curve runs on the day of the year, and on main leaves also start to drop on 4 November 2028.
+- Each new test fails without its fix: the ranking test with the old ranking, the window test with the old dates.
+- Rerun after the fixes: type check, all of `src/trees`, the Kendeda tests, `pnpm build`, and `measure.mjs` with `compare.mjs` on both tiers. All pass. `test:perf`, `audit:ground`, the full `test:release` and the browser tests were not rerun, because no drawn tree moved.
+
 ## Checks
+
+Run before review round 1, except the first three rows, which were measured again with the same results.
 
 | Check | Result |
 |---|---|

@@ -103,7 +103,9 @@ export const leafOffset = (t: WinterTree) => (t.c * 997) % 1 * 28 - 14;
 
 /**
  * 0 in leaf, 1 when bare. Eases in over the 23 days a tree's leaves drop (its own days 322 to 345)
- * and out over the 30 they fill (75 to 105). Exactly 0 between.
+ * and out over the 30 they fill (75 to 105). Exactly 0 between, so no tree is changed from day 119 to
+ * day 308: 29 April to 4 November, or 28 April to 3 November in a leap year. City's seasons all run
+ * on the day of the year.
  */
 export function bareness(t: WinterTree, doy: number) {
   const d = doy + leafOffset(t);

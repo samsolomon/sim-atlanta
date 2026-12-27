@@ -6,7 +6,7 @@ How City's generic trees look without their leaves, and how they get there and b
 
 ## Which trees change
 
-Only bare ones. From 29 April to 4 November every tree is exactly what it was before this change. Pines and magnolias never change.
+Only bare ones. From 29 April to 4 November (28 April to 3 November in a leap year) every tree is exactly what it was before this change. City's seasons run on the day of the year, and that is days 119 to 308. Pines and magnolias never change.
 
 | Tree | When bare |
 |---|---|
@@ -19,7 +19,7 @@ Only bare ones. From 29 April to 4 November every tree is exactly what it was be
 - **Width is mapped, not estimated.** A large tree's bare crown is held to about its June width, so it reaches over no new street, track or roof.
 - **Limbs** narrow to a near point on every bare tree except the walk's. The triangle count is the same as the blunt ones.
 - **See-through crown:** 30% opaque.
-- **Both tiers pick the same large trees,** from the row's full crown list (`largeCrowns` in `trees/rollout.ts`). Low still leaves out about half of the tallest trees, as before. That is separate work.
+- **Both tiers pick the same large trees,** from the row's full crown list (`largeCrowns` in `trees/rollout.ts`). A crown the plan doesn't draw, such as one cleared for an Ansley traffic island, takes no place. Low still leaves out about half of the tallest trees, as before. That is separate work.
 
 ## Through the year
 

@@ -4,7 +4,9 @@ import { treeKind } from '../landscape/season';
 import { CITY_LOW_CLUMP_SCALE, World } from '../vignette/world';
 import { inkFoliageCount } from '../vignette/ink';
 import { largeCrowns, crownKey, type Crown, type RolloutPlan } from './rollout';
-import { bareness, clumpSize, clumpsShown, leafOpen, leafShare, treeShape, winterForm, type WinterTree } from './winter';
+import { cellRandom } from '../vignette/geom';
+import { leafState, local } from '../vignette/time';
+import { bareness, clumpSize, clumpsShown, leafOffset, leafOpen, leafShare, treeShape, winterForm, type WinterTree } from './winter';
 
 const TIERS = { high: { clumps: 8, clumpScale: 1 }, low: { clumps: 3, clumpScale: CITY_LOW_CLUMP_SCALE } };
 type Drawn = { canopy: THREE.InstancedMesh; trunks: THREE.InstancedMesh; bare: { limbs: THREE.InstancedMesh; veil: THREE.InstancedMesh }; walkBare?: { limbs: THREE.InstancedMesh; veil: THREE.InstancedMesh } };
@@ -62,16 +64,27 @@ describe('trees through the year', () => {
 });
 
 const seeds = Array.from({ length: 800 }, (_, i) => 0.21 + 0.79 * i / 800);
+// More seeds, for the few trees whose calendar runs almost 14 days early or late.
+const edge = Array.from({ length: 4000 }, (_, i) => 0.21 + 0.79 * i / 4000);
 const tree = (c: number, o: Partial<WinterTree> = {}): WinterTree => ({ x: 10, y: 2, z: 20, s: 2, c, th: 5, h: 13.4, form: 'mapped', ...o });
 
 describe('summer', () => {
-  it('leaves every tree exactly as it was from 29 April to 4 November', () => {
-    for (const c of seeds) for (let day = 119; day <= 308; day += 3) {
-      const t = tree(c, { form: 'large' });
-      expect(bareness(t, day)).toBe(0);
-      expect(leafOpen(t, day)).toBe(1);
-      expect(leafShare(t, day, 1)).toBe(1);
-    }
+  // City's own day of the year for a date. The dates are the ones docs/trees-winter.md gives.
+  const dayOf = (date: string) => local(new Date(`${date}T17:00:00Z`)).doy;
+  const inLeaf = (c: number, day: number) => {
+    const t = tree(c, { form: 'large' });
+    return bareness(t, day) === 0 && leafOpen(t, day) === 1 && leafShare(t, day, leafState(day, leafOffset(t)).canopy) === 1;
+  };
+  it.each([
+    ['2027-04-29', '2027-11-04', '2027-04-28', '2027-11-05'],
+    ['2028-04-28', '2028-11-03', '2028-04-27', '2028-11-04'],
+  ])('leaves every tree exactly as it was from %s to %s, and no longer', (first, last, before, after) => {
+    for (let day = dayOf(first); day <= dayOf(last); day++) expect(edge.filter(c => !inLeaf(c, day)), `day ${day}`).toEqual([]);
+    // The window is as long as it can be: some tree is changing on the day either side.
+    for (const date of [before, after]) expect(edge.some(c => !inLeaf(c, dayOf(date))), date).toBe(true);
+  });
+
+  it('draws whole crowns at full leaf', () => {
     for (const clumps of [3, 8, 10]) {
       expect(clumpsShown(clumps, 1)).toBe(clumps);
       for (let i = 0; i < clumps; i++) expect(clumpSize(i, clumps, 1)).toBe(1);
@@ -147,15 +160,24 @@ describe('bare trees', () => {
 });
 
 describe('large trees', () => {
+  const none = { replaced: new Set<string>(), cleared: new Set<string>() };
   it('are the tallest tenth of the leafy crowns, 18 m or more, enlarged and planted ones included', () => {
     const crowns = Array.from({ length: 200 }, (_, i) => [i * 9 + 0.5, 0.5, 8 + (i % 20), 5] as Crown);
     const added: Crown = [5000.5, 0.5, 34, 12];
-    const plan = { added: [{ crown: added }], enlarged: new Map([[crownKey(9.5, 0.5), { h: 33, r: 11 }]]) } as unknown as RolloutPlan;
+    const plan = { ...none, added: [{ crown: added }], enlarged: new Map([[crownKey(9.5, 0.5), { h: 33, r: 11 }]]) } as unknown as RolloutPlan;
     const large = largeCrowns(crowns, plan);
     expect(large.has(crownKey(added[0], added[1]))).toBe(true);
     expect(large.size).toBeGreaterThan(5);
     expect(large.size).toBeLessThanOrEqual(21);
     for (const [x, z, h] of crowns) if (large.has(crownKey(x, z)) && x !== 9.5) expect(h).toBeGreaterThanOrEqual(18);
-    expect(largeCrowns(crowns.map(([x, z, , r]) => [x, z, 17, r]), { added: [], enlarged: new Map() } as unknown as RolloutPlan).size).toBe(0);
+    expect(largeCrowns(crowns.map(([x, z, , r]) => [x, z, 17, r]), { ...none, added: [], enlarged: new Map() } as unknown as RolloutPlan).size).toBe(0);
+  });
+
+  it.each(['cleared', 'replaced'] as const)('give no place to a taller crown the plan has %s', gone => {
+    const leafy = Array.from({ length: 200 }, (_, i) => [i * 9 + 0.5, 0.5] as const).filter(([x, z]) => treeKind(cellRandom(x, z)) === 'deciduous').slice(0, 11);
+    // Ten drawn crowns, 20 to 29 m, and a taller one that is not drawn.
+    const crowns = leafy.map(([x, z], i) => [x, z, i === 10 ? 40 : 20 + i, 5] as Crown), key = (i: number) => crownKey(crowns[i][0], crowns[i][1]);
+    const plan = { ...none, added: [], enlarged: new Map(), [gone]: new Set([key(10)]) } as unknown as RolloutPlan;
+    expect([...largeCrowns(crowns, plan)]).toEqual([key(9)]);
   });
 });
