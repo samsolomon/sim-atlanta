@@ -78,7 +78,7 @@ export async function loadPlaceholder(dataRoot: string, signal?: AbortSignal, fi
     const r = await fetch(`${dataRoot}/${file}`, { signal });
     if (!r.ok) throw Error(`${file} (${r.status})`);
     if (__CITY_STRIP__ && bridge) {
-      return await bridge.decode(String(file), await bakeBytes(r),signal);
+      return await bridge.decode(String(file), await bakeBytes(r));
     }
     return decodePlaceholder(await bakeBytes(r));
   } catch (error) {

@@ -22,9 +22,12 @@ export default defineConfig(env => {
     ...config,
     define: { ...config.define, __CITY_STRIP__: true, __CITY_STRIP_PIN__: JSON.stringify(pin), __CITY_STRIP_MASK__: JSON.stringify(mask), __CITY_STRIP_TEST__: env.mode === 'camera-test' },
     plugins: [...config.plugins!, stripTiming()],
-    build: { ...config.build, rollupOptions: {
+    // A separate runtime entry splits City's normal startup chunks. Only the
+    // standalone smoke harness needs those exports.
+    build: env.mode === 'production' ? config.build : { ...config.build, rollupOptions: {
       ...rollup, preserveEntrySignatures: 'strict' as const,
-      input: { ...rollup.input as Record<string,string>, strip: 'src/city/tiles/runtime.ts',
+      input: { ...rollup.input as Record<string,string>,
+        ...(env.mode === 'runtime-test' ? { strip: 'src/city/tiles/runtime.ts' } : {}),
         ...(env.mode === 'camera-test' ? { probe: 'scripts/tiles/standby.mjs' } : {}) },
     }},
   };

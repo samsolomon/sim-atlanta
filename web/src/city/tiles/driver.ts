@@ -40,6 +40,36 @@ function measure(group: Object3D) {
 // The host retains City's turn queue, deadlines, and section undo paths.
 // Only white-floor rows can yield. Station and the old core remain pinned.
 export class Driver {
+  private opening = false;
+  private yielding = new Set<string>();
+  // An approach can start with several already mounted rows. Stop admitting
+  // new ones while staging, then yield only as many as the checked peak needs.
+  async makeRoom(extra: ReturnType<typeof cost>, signal: AbortSignal) {
+    this.opening = true;
+    const deadline = performance.now()+15000;
+    while (!this.ledger.fits(extra)) {
+      signal.throwIfAborted();
+      if (performance.now() >= deadline) throw Error('Strip opening busy');
+      if (!this.yielding.size) {
+        const id = [...this.host.mounted().keys()].filter(id =>
+          this.ledger.charged('near/'+id) && !this.active.has(id) && this.host.canUnmount!(id))
+          .sort((a,b)=>Number(this.host.standsOn!(a))-Number(this.host.standsOn!(b)))[0];
+        if (id) {
+          this.yielding.add(id);
+          this.host.unmount(id,true);
+          continue;
+        }
+        if (!this.active.size) throw Error('Strip opening budget');
+      }
+      await new Promise(resolve=>setTimeout(resolve,50));
+    }
+  }
+  finishOpening(disposed = false) {
+    if (!this.opening) return;
+    this.opening = false;
+    this.yielding.clear();
+    if (!disposed) this.crossing.retry();
+  }
   private current: string | null = null;
   private last = -Infinity;
   private deadline?: number;
@@ -115,11 +145,12 @@ export class Driver {
   }
   rowToLeave() { return false; }
   permits(id: string) {
+    if (this.yielding.has(id)) return true;
     const east = this.onEast();
     if (east && this.host.eastRows?.includes(id)) return east.permits(id);
     return this.leaving.has(id) && !this.keep(id);
   }
-  cancel(id: string) { this.leaving.delete(id); this.highEast?.cancel(id); }
+  cancel(id: string) { this.yielding.delete(id); this.leaving.delete(id); this.highEast?.cancel(id); }
   leave(id: string) {
     this.cancel(id);
     this.ledger.release('near/'+id);
@@ -139,7 +170,7 @@ export class Driver {
     return id === 'r16' ? !this.ledger.fitsAfterRelease('children',this.peak(id)) : prior === this.state();
   }
   tick(t: number) {
-    if (t - this.last < 200) return;
+    if (this.opening || t - this.last < 200) return;
     this.last = t;
     const mounted = this.host.mounted();
     if (mounted.has('east-s1') && this.returning()) this.deadline ??= t+15000;
@@ -165,7 +196,7 @@ export class Driver {
   async section<T>(id: string, run: () => Promise<T>, dropped: unknown) {
     if (!this.managed(id)) return run();
     const key = 'near/'+id;
-    if (this.blocked(id)) throw dropped;
+    if (this.opening || this.blocked(id)) throw dropped;
     if (id === 'r16') this.crossing.reclaim();
     const peak = this.peak(id);
     if (!this.ledger.charge(key,peak)) {

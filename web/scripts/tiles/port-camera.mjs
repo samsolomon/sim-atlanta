@@ -136,6 +136,8 @@ async function run() {
     return;
   }
   await until('!!window.stripTest?.bridge');
+  if (mode==='summerhill') await ev('stripTest.cityView.prepareStrip()');
+  await until('stripTest.bridge.ready');
   await ev('('+sample+')("/assets/'+probe+'")');
   if (mode==='eastwalk') {
     assert.equal(tier,'high');

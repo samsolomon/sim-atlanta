@@ -639,24 +639,28 @@ let cityTilt = 55; // retain the user's City tilt while Map remains flat
 let opening = landing === 'city';
 // Check after the load, before committing the camera. A failed strip pair
 // leaves the rest of City usable, but cannot satisfy a northern destination.
-function stayOnMap(city: CityView, pose: { x: number; z: number } | null, vehicle?: {lon:number;lat:number} | null) {
-  if (acceptsStrip(city.bounds.minZ)) return false;
+async function stayOnMap(city: CityView, pose: { x: number; z: number } | null, vehicle?: {lon:number;lat:number} | null) {
+  const available = acceptsStrip(city.bounds.minZ);
   const center = map?.getCenter();
   const at = vehicle ?? (!pose && !opening && center ? {lon:center.lng,lat:center.lat} : null);
   const [x,z] = at ? lonLatToScene(CITY_ORIGIN,at.lon,at.lat) : pose ? [pose.x,pose.z] : [0,0];
   if (!stripDestination(x,z)) return false;
+  const generation = cityLoad;
+  const ready = available && (await city.prepareStrip?.() ?? true);
+  if (generation !== cityLoad) { city.dispose(); return true; }
+  if (ready) return false;
   city.dispose();
   keepPose = null;
   shell.setView('map');
   map?.jumpTo({ center: sceneToLonLat(CITY_ORIGIN,x,z), ...(pose && { zoom: 15 }) });
-  shell.setNote('This City area couldn’t load. Showing it on the map.');
+  shell.setNote('Buckhead couldn’t load. Showing it on the map.', () => shell.setView('city'));
   return true;
 }
 async function openCity() {
   if (parkedCity) {
     const city = parkedCity;
     parkedCity = null;
-    if (__CITY_STRIP__ && stayOnMap(city,keepPose)) return;
+    if (__CITY_STRIP__ && await stayOnMap(city,keepPose)) return;
     if (city.resume()) {
       diorama = city;
       view3d.hidden = false;
@@ -719,7 +723,10 @@ async function openCity() {
     const d = await createCity(document.getElementById('view3d-canvas')!, rf, chosenQuality(), {
       signal: abort.signal,
       beforeFrame: shell.advanceMovement,
-      areaNote: (text, retry) => { areaNote = text; autoNote = false; shell.setNote(text, retry); },
+      areaNote: (text, retry) => {
+        if (__CITY_STRIP__ && (abort.signal.aborted || load !== cityLoad)) return;
+        areaNote = text; autoNote = false; shell.setNote(text, retry);
+      },
       mapGestures: true,
       whiteModel: overMap ? (cityBuiltOnce ? 'fade' : 'map') : 'paper',
       trains: () => source.update(),
@@ -757,7 +764,7 @@ async function openCity() {
       d.dispose(); // the user went back to Map (or reopened City) while this was loading
       return;
     }
-    if (__CITY_STRIP__ && stayOnMap(d,keepPose ?? (opening ? parseCityCamera(params.get('cam') ??
+    if (__CITY_STRIP__ && await stayOnMap(d,keepPose ?? (opening ? parseCityCamera(params.get('cam') ??
         eastShareCamera(location.pathname)) ?? null : null), pendingFollow ? selectedAt() : null)) return;
     diorama = d;
     perf.phase('city:built');

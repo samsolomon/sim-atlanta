@@ -1,5 +1,5 @@
 import { Group, type Mesh, type Material, type Object3D } from 'three';
-import { Reader, json, verify, type Backing, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
+import { Reader, json, verify, type Backing, type Look, type Ref, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
 import { RailArea } from './rail-area';
@@ -55,7 +55,8 @@ type Pair = Awaited<ReturnType<Reader['open']>>;
 // Neither a refresh of the deployment nor a new scene can change this pair.
 export class StripRuntime {
   readonly selection: Selection;
-  private readonly reader: Reader;
+  private reader: Reader;
+  private readonly pin: Pin;
   private pair?: Promise<Pair>;
   private parents?: Group;
   atlas?: Atlas;
@@ -63,13 +64,19 @@ export class StripRuntime {
   private published = new Map<string, RailArea>();
   get railAreas(): ReadonlyMap<string, Omit<RailArea, 'dispose'>> { return this.published; }
   private readonly lifetime = new AbortController();
-  constructor(pin: Pin, private readonly host: Host, tier: Tier, get?: typeof fetch,
-      timeoutMs = 8000, owner?: AbortSignal) {
+  constructor(pin: Pin, private readonly host: Host, tier: Tier, private readonly get?: typeof fetch,
+      timeoutMs = 8000, owner?: AbortSignal, deferred = false) {
     this.selection = new Selection(tier, timeoutMs);
+    this.pin = structuredClone(pin);
     this.reader = new Reader(get);
     if (owner?.aborted) { this.dispose(); return; }
     else owner?.addEventListener('abort', () => this.dispose(), { once: true, signal: this.lifetime.signal });
-    const copy = structuredClone(pin);
+    if (!deferred) this.start();
+  }
+  start() {
+    this.lifetime.signal.throwIfAborted();
+    if (this.pair) return;
+    const copy = this.pin;
     const n = copy.look.bytes + copy.strip.bytes;
     this.pair = this.selection.replace('indices', cost(n*8), cost(n*4), async signal => {
       const value = await this.reader.open(copy, signal);
@@ -77,6 +84,14 @@ export class StripRuntime {
     });
     // The first consumer may be delayed until the scene's materials are ready.
     void this.pair.catch(() => {});
+  }
+  // Retry the same deployment. Keep City row reservations on this ledger.
+  resetOpening() {
+    if (this.parents || this.lifetime.signal.aborted) return;
+    this.selection.release('indices');
+    this.selection.release('shared');
+    this.reader = new Reader(this.get);
+    this.pair = undefined;
   }
   private indices() {
     if (!this.pair) throw Error('Disposed strip');
@@ -92,11 +107,14 @@ export class StripRuntime {
     this.lifetime.abort();
     this.selection.dispose();
   }
-  async styles(group: Backing, decoded: ArrayBuffer, owner?: AbortSignal) {
-    const { look } = await this.indices();
+  async styles(group: Backing, decoded: ArrayBuffer | Ref, owner?: AbortSignal, loaded?: Look) {
+    // A supplied index lets the bridge charge the job before row admission resumes.
+    const look = loaded ?? (await this.indices()).look;
     const ref = look.coverage.styles[group];
     return this.selection.replace('style/'+group, cost(ref.bytes*8), cost(ref.bytes*4), async signal => {
-      await verify(look.coverage.backing[group], decoded);
+      const expected = look.coverage.backing[group];
+      if (decoded instanceof ArrayBuffer) await verify(expected, decoded);
+      else if (expected.hash !== decoded.hash || expected.bytes !== decoded.bytes) throw Error('Wrong placeholder source');
       const value: Record<string, { ground?: string; paint?: string }> = json(await this.reader.packet(ref, signal));
       return { value, attach: () => this.reader.active(signal), dispose() {} };
     }, owner);
@@ -138,12 +156,13 @@ export class StripRuntime {
     }, owner);
   }
 
-  async base(owner?: AbortSignal) {
+  async base(owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>) {
     const { strip } = await this.indices();
     if (this.parents) return;
-    if (this.host.packing) return this.select(0, 0, true, owner);
+    if (this.host.packing) return this.select(0, 0, true, owner, reserve);
     const resident = sum(strip.rows.map(({ fallback: f }) => cost(bytes(f), f.layout.idx[2]/3, 1)));
     const peak = sum([resident, cost(strip.rows.reduce((n,r) => n + transient(r.fallback), 0))]);
+    if (reserve) await reserve(peak);
     await this.selection.replace('strip-base', peak, resident, async signal => {
       const group = new Group();
       const dispose = () => {
@@ -169,7 +188,7 @@ export class StripRuntime {
     }, owner);
   }
 
-  async select(x: number, z: number, overview: boolean, owner?: AbortSignal) {
+  async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>) {
     const { strip } = await this.indices();
     const plan = overview && this.host.packing ? layout(this.host.packing) : undefined;
     const pin = !!plan;
@@ -198,6 +217,7 @@ export class StripRuntime {
       indices.reduce((n,i) => n + transient(i), 0) +
       (overview ? strip.overview.bytes + transient(strip.overview) : 0);
     const peak = sum([resident, cost(extra)]);
+    if (pin && reserve) await reserve(peak);
     await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async signal => {
       const group = new Group();
       const atlas = plan && new Atlas(plan);

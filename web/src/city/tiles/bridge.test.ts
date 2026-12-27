@@ -164,3 +164,30 @@ it('wets the atlas, shared masses and incoming child paint until release', () =>
   expect([atlas, masses, first, next].map(m => m.color.r)).toEqual([1, 1, .775, 1]);
   bridge.dispose();
 });
+
+it('waits for actual backed release before staging and reopens admission afterwards',async()=>{
+  const {d,ledger,host,crossing}=scene();
+  ledger.charge('near/east-s1',cost(20*2**20));
+  const peak=cost(80*2**20);
+  const ready=d.makeRoom(peak,new AbortController().signal);
+  expect(host.unmount).toHaveBeenCalledWith('east-s1',true);
+  expect(d.permits('east-s1')).toBe(true);
+  expect(ledger.fits(peak)).toBe(false);
+  await expect(d.section('r16',async()=>1,'busy')).rejects.toBe('busy');
+  d.leave('east-s1');
+  await ready;
+  expect(ledger.fits(peak)).toBe(true);
+  d.finishOpening();
+  expect(crossing.retry).toHaveBeenCalledOnce();
+  await expect(d.section('r16',async()=>1,'busy')).resolves.toBe(1);
+});
+
+it('never evicts unbacked ground to make room for cover',async()=>{
+  const {d,ledger,host}=scene();
+  host.canUnmount=()=>false;
+  ledger.charge('near/east-s1',cost(20*2**20));
+  await expect(d.makeRoom(cost(80*2**20),new AbortController().signal)).rejects.toThrow('budget');
+  expect(host.unmount).not.toHaveBeenCalled();
+  d.finishOpening();
+  expect(ledger.charged('near/east-s1')).toBe(true);
+});
