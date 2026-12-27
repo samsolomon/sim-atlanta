@@ -7570,6 +7570,17 @@ stored colours gave a peak difference of 3.11% of the central crop. Converting
 to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
 show the same streets and roofs in both browsers at both clocks and tiers.
 
+### 2026-12-24 · A round knob for the camera slider
+
+Safari's white pill was the native tilt slider beside the zoom buttons. Chrome
+drew a small circle from the same CSS. The range now gives both engines a 15 px
+circle to draw and keeps the full 44 × 48 px target. In the
+[day and night Chrome stills](log/safari-zoom-knob/README.md), the knob keeps its
+size in both themes. The Studio display was locked, so Sam checked the Safari
+render himself: the round knob showed on an iPhone held sideways on 26 December,
+running release 77 plus this CSS. Desktop Safari and the exact drag feel were not
+checked.
+
 ## 2026-12-25 · A camera that stopped too soon
 
 Crossing the north edge quickly hid a failure. When we stopped 300 metres
