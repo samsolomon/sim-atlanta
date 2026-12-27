@@ -1,0 +1,48 @@
+import { Group, Mesh } from 'three';
+import { createSovereign } from './landmarks/sovereign';
+
+type LandmarkView = { pos: [number, number, number]; target: [number, number, number]; fov: number };
+interface LandmarkEntry {
+  name: string;
+  description: string;
+  views: Record<string, LandmarkView>;
+  build(low: boolean): { group: Group; setNight(night: number): void };
+}
+
+export const LANDMARKS = {
+  sovereign: {
+    name: '3344 Peachtree · Sovereign',
+    description: 'The curved Peachtree office tower, with Sovereign residences above its club terrace.',
+    views: {
+      '¾ front': { pos: [193, 175, 270], target: [0, 92, -2], fov: 38 },
+      Front: { pos: [-112, 84, -86], target: [-4, 32, 4], fov: 37 },
+      Side: { pos: [102, 189, 102], target: [7, 161, -10], fov: 40 },
+      Rear: { pos: [-306, 170, -118], target: [2, 94, -2], fov: 38 },
+      Top: { pos: [4, 373, .01], target: [4, 45, 0], fov: 39 },
+    },
+    build: createSovereign,
+  },
+} satisfies Record<string, LandmarkEntry>;
+
+export type LandmarkKind = keyof typeof LANDMARKS;
+export const isLandmark = (id: string): id is LandmarkKind => Object.hasOwn(LANDMARKS, id);
+
+export function createLandmarkScene(id: LandmarkKind, low: boolean) {
+  const model = LANDMARKS[id].build(low);
+  const meshes: Mesh[] = [];
+  model.group.traverse(object => { if (object instanceof Mesh) meshes.push(object); });
+  const triangles = meshes.reduce((total, { geometry }) =>
+    total + (geometry.index?.count ?? geometry.getAttribute('position').count) / 3, 0);
+  const bytes = meshes.reduce((total, { geometry }) =>
+    total + (geometry.index?.array.byteLength ?? 0)
+    + Object.values(geometry.attributes).reduce((size, attribute) => size + attribute.array.byteLength, 0), 0);
+  return {
+    ...model, triangles, bytes, draws: meshes.length,
+    dispose() {
+      model.group.removeFromParent();
+      const materials = new Set(meshes.flatMap(mesh => mesh.material));
+      for (const mesh of meshes) mesh.geometry.dispose();
+      for (const material of materials) material.dispose();
+    },
+  };
+}
