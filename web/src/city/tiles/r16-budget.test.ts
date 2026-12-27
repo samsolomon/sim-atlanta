@@ -38,6 +38,7 @@ it.skipIf(!existsSync(new URL('scene/square-board/r16/context.json',dataRoot)) &
               expect(peak.triangles).toBeLessThanOrEqual(pass ? 823525 : 753085);
               expect(peak.draws).toBeLessThanOrEqual(pass ? 102 : 72);
               if (++pass===2) throw stop;
+              return undefined;
             },
           })).rejects.toBe(stop);
         }
