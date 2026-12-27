@@ -31,7 +31,7 @@ try{
       if(i===99)throw Error(browser.logs.slice(-6).join('\n'));
     }
     for(const tier of ['high','low'])for(const side of ['before','after']){
-      for(const level of ['detail','local','overview','fallback','overview','local','detail']){
+      for(const level of ['detail','local','overview','fallback','overview','local','detail','vertex','cover','vertex']){
         const frames=level==='detail'?
           ['north','south'].flatMap(dir=>[150,40,1287].flatMap(d=>[false,true].map(n=>[dir,d,n])))
             .concat([['span',105,false],['swap',650,false]]):[['swap',650,false]];

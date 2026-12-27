@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {painted,pixels} from '../../../src/city/tiles/vertex';
 import {geometry,place,shared} from '../../../src/city/tiles/upload';
 import {verify} from '../../../src/city/tiles/packets';
 
@@ -27,16 +29,41 @@ async function mount(side,tier,level){
   for(const [i,id] of ['0/41/30','0/42/30'].entries()){
     const row=strip.rows.find(r=>r.key===id);
     const [x,z,end]=row.coverage,width=end-x;
-    if(level==='fallback'){
-      place(next,row,geometry(row.fallback,await packet(row.fallback)),masses);
+    if(level==='fallback'||(level==='cover'&&side==='after')){
+      let parent=geometry(row.fallback,await packet(row.fallback));
+      if(level==='cover'&&row.skyline){
+        // These two parents have no tall masses. Keep the step 3 skyline
+        // when comparing coarse vertex sampling with the split band.
+        const sky=geometry(row.skyline,await packet(row.skyline));
+        const merged=mergeGeometries([parent,sky]);
+        parent.dispose();
+        sky.dispose();
+        parent=merged;
+      }
+      place(next,row,parent,masses);
       continue;
     }
-    const far=level==='overview';
+    const far=level==='overview'||level==='cover';
     const spec=far?row.coarse:row.terrain;
     const idx=strip.shared[(far?'far':'')+width];
     const ground=geometry(spec,await packet(spec),shared(idx,await packet(idx)));
     const size=far?192:level==='local'?512:row[tier].width;
     const png=await packet(row.paint[size]);
+    if(level==='cover'||level==='vertex'){
+      // Step 3 pins the coarse overview here. The 10 m grid is farther south.
+      const spec=far?row.skyline:after.rows.find(r=>r.key===id)[tier].mesh;
+      const detail=spec?geometry(spec,await packet(spec)):undefined;
+      if(!far&&side==='before'){
+        const idx=detail.index;
+        detail.setIndex(new T.BufferAttribute(idx.array.slice(0,proof.control[i][tier+'End']),1));
+      }
+      const bitmap=await createImageBitmap(new Blob([png],{type:'image/png'}));
+      place(next,row,painted(row,ground,detail,pixels(bitmap),size),masses);
+      bitmap.close();
+      ground.dispose();
+      detail?.dispose();
+      continue;
+    }
     const map=new T.Texture(await createImageBitmap(new Blob([png]),{imageOrientation:'flipY'}));
     map.colorSpace=T.SRGBColorSpace;
     map.needsUpdate=true;
@@ -84,5 +111,7 @@ window.proof=async({tier,side,level,name,d,night})=>{
   sun.intensity=night?.58:2.1;
   renderer.render(scene,camera);
   const {calls,triangles}=renderer.info.render;
-  return {calls,triangles,programs:renderer.info.programs.length,textures:renderer.info.memory.textures};
+  const bytes=current.children.reduce((n,{geometry:g})=>
+    n+[g.index,...Object.values(g.attributes)].reduce((sum,a)=>sum+a.array.byteLength,0),0);
+  return {calls,triangles,bytes,programs:renderer.info.programs.length,textures:renderer.info.memory.textures};
 };

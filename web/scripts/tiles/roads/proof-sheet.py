@@ -36,6 +36,9 @@ for tier in ('high','low'):
     sheet(tier+'-swap','Detail to distant cover    /    Daylight',tier,
           [(level,'swap',650,'day',name) for level,name in
            [('detail','Packed approach'),('local','512 px ground paint'),('overview','192 px ground paint'),('fallback','Vertex colours')]])
+sheet('vertex','Step 3 sampling    /    Daylight','high',
+      [('vertex','swap',650,'day','Vertex detail'),
+       ('cover','swap',650,'day','Coarse sampling to split parent')])
 sheet('span','Under the raised lanes    /    Daylight','high',
       [('detail','span',105,'day','Looking west across the piers')])
 print(sum(p.stat().st_size for p in dest.glob('*.webp')),'bytes')
