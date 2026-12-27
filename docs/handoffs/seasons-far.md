@@ -58,3 +58,7 @@ The exclusive window ran 12:32:17–12:37:34 ET (5 min 17 s versus 6–8 min est
 ## Checks and time
 
 The 60 focused tests passed before rebase. The first broader run crossed the rebase and mixed two versions of the north-row mocks. A clean run resolved those failures and identified two stale staged ground bakes. Ran `pnpm data:bake` locally. The release suite uses CI's browser skip, with separate private Chrome captures above. No phone run.
+
+The clean `pnpm test:release` passed with 32 Rust tests, pipeline checks, 3,253 web tests (30 skipped) and 31 worker tests. `pnpm --filter web build:app` passed TypeScript and Vite. Logs are in the same report directory under bake.log, release.log and build-final.log. The earlier production perf numbers were for the superseded smaller crowns. Only the eight dev timing runs above apply to this revision.
+
+Builder time on 27 December, Atlanta time, rounded to minutes. The first sheet took 5 minutes from 11:48 to 11:53 against 12–20 estimated. The warmer comparison followed at 11:57. The approval hold lasted until 12:28. Final proof, rebase, timed runs, rebake, tests and handoff ran from 12:28 to 12:43, 15 minutes against 8–15 estimated. Total builder time about 0.40 hours, or 0.91 hours elapsed including the hold.
