@@ -6,7 +6,7 @@ import type { TrackJoins } from './track-join';
 
 export interface TransportRun {
   /** Optional source-fitted pavement. Returns top triangles in the shared structural mesh. */
-  drawTread?: DrawTread;
+  drawTread?: (builder: import('../vignette/geom').Builder, sceneZero: number, ground: (x:number,z:number)=>number|null) => number[];
   kind: 'bridge' | 'ground';
   cls: string;
   name?: string | null;
@@ -137,8 +137,3 @@ export function roadWidth(road: RoadDimensions) {
 
 /** A deck's tread above its surveyed height, metres. */
 export const DECK_LIFT = .12;
-
-type DrawTreadArgs = [builder: import('../vignette/geom').Builder, sceneZero: number, ground: (x: number, z: number) => number | null];
-/** Draws a fitted carriageway and returns its running-surface triangles. `steps` is the same drawing
- * as a build that yields along the road (core/slice.ts). */
-export type DrawTread = ((...args: DrawTreadArgs) => number[]) & { steps?: (...args: DrawTreadArgs) => import('../core/slice').Build<number[]> };

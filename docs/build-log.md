@@ -7855,3 +7855,9 @@ On review, four roads could reach the shops from the east but stopped on the wes
 ### 2026-12-27 · A downtown opening can wait to ask for Buckhead
 
 The first version of the switch waited for the whole northern cover before showing City. With the new trigger, all 28 [downtown openings](log/strip-opening/open.webp) made zero strip requests. The median paired ready-time difference fell to 8 ms on Low and 4 ms on High. There is a visible trade in the switch-on study. Until the first northern approach, the distant ground uses its olive fallback. On a 10 Mbit/s [drag from Midtown](log/strip-opening/midtown.webp) the camera stayed put even after the cover arrived at 4.31 seconds. Only a fresh drag crossed. The normal build still has the switch off.
+
+## 2026-12-27 · Fewer pauses on the way back
+
+Breaking the work into smaller pieces took the number of steps to rebuild Peachtree Hills from 18,038 to 25,925. The Studio handled that well. On the phone, the neighborhood still took too long to come back. We backed out [the step changes](https://github.com/samsolomon/sim-atlanta/pull/1289) so we can try them one at a time on the phone and see which ones earn their keep. [The pause investigation continues in #1276](https://github.com/samsolomon/sim-atlanta/issues/1276).
+
+[Brookwood Hills after the rebuild](log/revert-1289-brookwood-hills.jpg)

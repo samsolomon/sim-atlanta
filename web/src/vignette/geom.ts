@@ -69,20 +69,6 @@ function byteFaceNormals(p: Float32Array) {
   return new THREE.BufferAttribute(out, 3, true);
 }
 
-/** computeVertexNormals() for unindexed triangles, bit for bit, without its per-vertex reads through
- * the attribute (they left megabytes of garbage in one build unit). */
-export function setFloatFaceNormals(g: THREE.BufferGeometry) {
-  const p = g.getAttribute('position').array as Float32Array, out = new Float32Array(p.length), f = Math.fround;
-  for (let i = 0; i < p.length; i += 9) {
-    const cbx = p[i + 6] - p[i + 3], cby = p[i + 7] - p[i + 4], cbz = p[i + 8] - p[i + 5];
-    const abx = p[i] - p[i + 3], aby = p[i + 1] - p[i + 4], abz = p[i + 2] - p[i + 5];
-    const x = f(cby * abz - cbz * aby), y = f(cbz * abx - cbx * abz), z = f(cbx * aby - cby * abx);
-    const s = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
-    for (let v = i; v < i + 9; v += 3) { out[v] = x * s; out[v + 1] = y * s; out[v + 2] = z * s; }
-  }
-  g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
-}
-
 /** The normals alone as normalized signed bytes, 9 bytes less per vertex; colours stay float. In
  * place. Flat-shaded materials light from screen derivatives and read these only to offset their
  * shadow lookups. */
@@ -288,7 +274,7 @@ export class Builder {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     if (byteNormals) setByteFaceNormals(g);
-    else setFloatFaceNormals(g);
+    else g.computeVertexNormals();
     if (!releaseOff) this.release();
     return g;
   }

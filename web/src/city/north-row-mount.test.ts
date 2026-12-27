@@ -19,7 +19,7 @@ it.each(['pier', 'ground', 'return'])('frees private structures if a mount stops
   const freed = meshes.map(m => vi.spyOn(m.geometry, 'dispose'));
   vi.spyOn(ramp, 'freewaySidesSteps').mockImplementation(function* () { return meshes[0]; });
   vi.spyOn(rails, 'studyRailsSteps').mockImplementation(function* () { return meshes[1]; });
-  vi.spyOn(supports, 'maysonSupportsSteps').mockImplementation(function* (_, ground) {
+  vi.spyOn(supports, 'maysonSupports').mockImplementation((_, ground) => {
     ground(0, 0);
     return new Group().add(meshes[2]);
   });

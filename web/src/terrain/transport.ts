@@ -6,7 +6,7 @@ import { drawFourthWardPark } from '../city/fourth-ward-park';
 import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailOpening, TRAIL_DECK_WIDTH } from './eastside-trail';
 import { drawKendedaWalk } from '../city/kendeda-walk';
 import { triangleHeight } from './tread-height';
-import { bedFlags, cuttingYieldsSteps, type BallastQuad } from './cutting';
+import { bedFlags, cuttingYields, type BallastQuad } from './cutting';
 import { cutOut, drapeTriangle, type DrapeGround, type TriangleSource } from './drape';
 import type { GroundYield } from './surface';
 import { drawJunctionDecks } from './junction-decks';
@@ -34,7 +34,7 @@ import { clearPiers, deckWidthOf, MIN_PIER_HEIGHT_M, placePierSteps, setPiers, s
 import { pierObstacles } from './pier-clearance';
 import { drawSeventeenthStreet } from '../city/seventeenth-street';
 import { drawStreetBridges, MOUTH_FADE_M, mouthLift, onMouth, rampMouthCuts, type MouthCut } from './street-bridges';
-import { drawFreewayMediansSteps, type MedianDeckAt } from './freeway-median';
+import { drawFreewayMedians, type MedianDeckAt } from './freeway-median';
 import { pathConcrete, pathWidth, westsidePaths } from './westside-path';
 
 type GroundAt = ((x: number, z: number, run?: TransportRun) => number | null) & { footingTerrain?: TriangleSource & { sampleScene?(x: number, z: number): number | null }; raisedEnds?: WeakMap<P2, number> };
@@ -574,7 +574,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const surfaceJunctions = new Set<string>();
   let indexed = 0;
   for (const road of city.roads) {
-    if (++indexed % 32 === 0) yield 'transport index';
+    if (++indexed % 64 === 0) yield 'transport index';
     if (road.bridge || road.tunnel || road.pts.length < 2) continue;
     surfaceJunctions.add(road.pts[0].join(','));
     surfaceJunctions.add(road.pts.at(-1)!.join(','));
@@ -584,7 +584,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   // A covered run lies under its lid: a deck over it clears its bed, not the ground over it.
   for (const rail of data.rail) if (rail.kind === 'ground') indexCrossing(rail.pts, 2.1, 7, rail.bedAt, true);
 
-  yield 'transport index';
   // Connector ribbons drawn as decks on this board, as station intervals (for shared edges).
   const deckIntervals = new Map<Ribbon, [number, number][]>(), deckRuns = new Map<Ribbon, TransportRun[]>();
   for (const run of data.roads) {
@@ -1617,7 +1616,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2) });
       }
       for (const s of dashed || paint || shift || offsetsAt ? stations : structural) {
-        if (++stripStations % 24 === 0) yield 'transport strip';
+        if (++stripStations % 64 === 0) yield 'transport strip';
         if (prev && s === lastS) continue;
         const p = line.at(s);
         // All five partial runs retain their eastern portion. Keep the
@@ -2134,14 +2133,11 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const underSlab = slabApplies(grid.manifest);
   let gulch = underSlab && !replay ? gulchArms(data.roads, !!cut) : undefined;
   if (!replay) {
-  yield 'transport junctions';
   sharedDecks = drawStreetBridges(city, grid.manifest.vertical.sceneZeroNavd88M, terrainGround, structures, roadTreads, mouths);
-  yield 'transport street bridges';
   drawKendedaWalk(city, sceneZero, terrainGround, structures, roadTreads, sharedDecks);
   drawClaraMeerBridge(city, sceneZero, terrainGround, structures, roadTreads, sharedDecks);
   drawFourthWardPark(city, terrainGround, structures);
   drawEastTrail(city, terrainGround, structures);
-  yield 'transport park decks';
   const landWalks = new Map<TransportRun,P2[][]>();
   junctionRuns = drawJunctionDecks(city, grid.manifest.vertical.sceneZeroNavd88M, structures, roadTreads, junctionWidths, landWalks);
   for (const run of junctionRuns) sharedDecks.add(run);
@@ -2206,7 +2202,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         }),
         mergedAt: [...sidewalks.attached].map(r => { const l = new Line(r.pts); const p = l.at(l.length / 2); return [Math.round(p.x), Math.round(p.z), Math.round(l.length)]; }) }];
   }
-  yield 'transport sidewalk plan';
   for (const road of deckOrder) {
     if (gulch?.owners.has(road) && !gulch.cuts.has(road)) continue;
     if (sharedDecks.has(road) || bridgeRuns.has(road) || sidewalks.attached.has(road)) continue;
@@ -2217,8 +2212,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       continue;
     }
     if (road.drawTread) {
-      const { drawTread } = road;
-      roadTreads.set(road, drawTread.steps ? yield* drawTread.steps(structures, sceneZero, terrainGround) : drawTread(structures, sceneZero, terrainGround));
+      roadTreads.set(road, road.drawTread(structures, sceneZero, terrainGround));
       yield 'source-fitted road';
       continue;
     }
@@ -2291,7 +2285,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const footing = terrainGround.footingTerrain;
     const bare = footing?.sampleScene ? (x: number, z: number) => footing.sampleScene!(x, z) : terrainGround;
     const start = structures.pos.length;
-    yield* drawFreewayMediansSteps(bounds, bare, medianDeckAt, structures);
+    drawFreewayMedians(bounds, bare, medianDeckAt, structures);
     medianTriangles = (structures.pos.length - start) / 9;
   }
   yield 'transport medians';
@@ -2299,7 +2293,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   for (const r of data.rail) if (!r.replaced) { yield* draw(r, r.cls === 'tram' ? 'tram' : 'freight'); yield 'transport rail'; }
   for (const { st, deck, surface } of railDecks) drawRailDeck((a, b, c, d, color) => structures.quad(a, b, c, d, color), st, { ...deck, surface }, PAL.concrete, PAL.concreteDark,
     (x, z) => { const y = grid.sample(x, z); return y !== null && Number.isFinite(y) ? y - sceneZero : null; });
-  yield 'transport rail decks';
   // Elevated gores (Sam's A5; road kit primitive 5): where a merge or diverge between two decks
   // parts, the wedge up to a lane apart is deck, at the two decks' surveyed levels, with chevrons.
   {
@@ -2353,7 +2346,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     if (import.meta.env.DEV && deckGores.size) paintedGores.set(String((city as { name?: string }).name) + '#decks', deckGores);
   }
   if (extra) {
-    yield 'transport gores';
     const steps = extra(structures);
     if (steps) yield* steps;
     yield 'transport extra';
@@ -2389,8 +2381,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       freightTreads.push(tread);
     }
   }
-  // Every yield comes before the meshes: a build dropped at one has nothing to free.
-  const cutting = yield* cuttingYieldsSteps(ballastRuns, (x, z) => terrainGround(x, z), carvable);
   // Only the first builder may yield during ordering. No far form is registered yet.
   yield 'transport meshes';
   const map = freightTexture();
@@ -2504,6 +2494,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     group.add(mesh);
     meshes.push(mesh);
   }
+  const cutting = cuttingYields(ballastRuns, (x, z) => terrainGround(x, z), carvable);
   cutting.push(...footbridgeYields, ...deckYields.filter(y => y.ring.every(([x, z]) =>
     x >= carvable.minX && x <= carvable.maxX && z >= carvable.minZ && z <= carvable.maxZ)));
   // The mesh attributes now own their copies. Drop build-time arrays held by the transport closures.
@@ -2571,6 +2562,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const groundRoads = city.roads.filter(r => !r.tunnel && !r.bridge && !(r.cls === 'motorway' && r.pts.length > 1 && matchRibbon(r.pts[0], r.pts[1], r.sub === 'link')));
     const lanes = new Map<PierDeck, ReadonlySet<Ribbon>>();
     let current: PierDeck | null = null;
+    const obstacles = pierObstacles(groundRoads, (x, z) => inConnectorLanes(x, z, 1, current ? lanes.get(current) : undefined), data.rail.filter(r => r.kind === 'ground'));
     for (const d of decks) { const r = ribbonOf(d.run); lanes.set(d, new Set(r ? [r] : [])); }
     // A column never stands on another deck's tread beneath this one.
     // The decks whose plan box meets each deck's (grown 40 m): the only ones a column can stand on.
@@ -2600,9 +2592,6 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     // mesh in the closure scope shared with deckAt for the life of the board.
     const leadPiers = bake?.leadPiers;
     const place = async () => {
-      if (disposed) return;
-      const obstacles = pierObstacles(groundRoads, (x, z) => inConnectorLanes(x, z, 1, current ? lanes.get(current) : undefined), data.rail.filter(r => r.kind === 'ground'));
-      await breathe(0);
       if (disposed) return;
       const build = placePierSteps({ decks, ground: (x, z) => terrainGround(x, z), clear: (x, z, dx, dz, deck) => {
         current = deck;

@@ -2,7 +2,6 @@
 import observations from './sections.json';
 import { alongOn, matchRibbon, sectionAt, stripePoint, ribbons } from '../../../web/src/terrain/connector-corridor';
 import type { TerrainCity, TransportRun } from '../../../web/src/terrain/transport-data';
-import { runSync } from '../../../web/src/core/slice';
 import { PAL } from '../../../web/src/vignette/world';
 import { Line, type P2 } from '../../../web/src/vignette/geom';
 
@@ -28,9 +27,7 @@ const landingRows=[{...lastRow,s:0},...[10,20,30,40].map(s=>{
 const landing={...approachEnd,line:landingLine,rows:landingRows};
 phase.set(receiving.way,phase.get(369529900)!+approachEnd.line.length);
 
-type Tread = NonNullable<TransportRun['drawTread']> & { steps: NonNullable<NonNullable<TransportRun['drawTread']>['steps']> };
-const treadOf = (steps: Tread['steps']): Tread => Object.assign((...args: Parameters<Tread>) => runSync(steps(...args)), { steps });
-function drawProfile(data: Section, ribbon: typeof ribbons[number], bounds: TerrainCity['bounds']): Tread {
+function drawProfile(data: Section, ribbon: typeof ribbons[number], bounds: TerrainCity['bounds']): NonNullable<TransportRun['drawTread']> {
   // Clip triangles, including their Y, after solving the full-width carriageway in source space.
   const clip = (polygon: Vertex[], z: number, sign: number) => {
     const out: Vertex[] = [];
@@ -45,7 +42,7 @@ function drawProfile(data: Section, ribbon: typeof ribbons[number], bounds: Terr
     }
     return out;
   };
-  return treadOf(function* (builder,sceneZero,ground) {
+  return (builder,sceneZero,ground) => {
     const top:number[]=[];
     const obs=data.rows;
     const lo=obs[0][0],hi=Math.min(obs.at(-1)![0],ribbon.line.length);
@@ -108,7 +105,6 @@ function drawProfile(data: Section, ribbon: typeof ribbons[number], bounds: Terr
     for(let i=1;i<ordered.length;i++) {
       const a=ordered[i-1],b=ordered[i];
       if(b-a<.001)continue;
-      yield 'source-fitted road';
       const groundJoin=(data.way===369529886 && b>hi-10)||(data.way===28038801 && a<lo+10);
       const outer=1+1.8/pitch, inner=1-outer;
       const bands=groundJoin?Math.ceil((outer-.5)*pitch/.25):1;
@@ -125,7 +121,7 @@ function drawProfile(data: Section, ribbon: typeof ribbons[number], bounds: Terr
       }
     }
     return top;
-  });
+  };
 }
 
 export function northFreeway(city: TerrainCity): TerrainCity {
@@ -140,10 +136,10 @@ export function northFreeway(city: TerrainCity): TerrainCity {
   const down=drawProfile(receiving,landing,city.bounds);
   const drawn=new WeakMap<object,{approach:number[],landing:number[]}>();
   function jointOwner(which:'approach'|'landing'):NonNullable<TransportRun['drawTread']> {
-    return treadOf(function* (builder,zero,ground) {
+    return (builder,zero,ground)=>{
       let cached=drawn.get(builder);
       if(!cached) {
-        const approach=yield* up.steps(builder,zero,ground), landing=yield* down.steps(builder,zero,ground);
+        const approach=up(builder,zero,ground), landing=down(builder,zero,ground);
         const joint=approachEnd.pts.at(-1)!;
         const nearby=(i:number)=>[i,i+1,i+2].some(vertex=>
           Math.hypot(builder.pos[vertex*3]-joint[0],builder.pos[vertex*3+2]-joint[1])<15);
@@ -151,7 +147,7 @@ export function northFreeway(city: TerrainCity): TerrainCity {
         drawn.set(builder,cached);
       }
       return cached[which];
-    });
+    };
   }
   for(const road of city.roads) {
     if(road.cls!=='motorway'||road.pts.length<2)continue;

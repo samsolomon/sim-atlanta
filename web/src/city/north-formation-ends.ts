@@ -29,7 +29,7 @@ export function* formationWindows(profile: Profile, bare: (x: number, z: number)
   const end = profile.line.length;
   const windows: [number, number][] = [];
   for (let s = 0; s <= end; s += .75) {
-    if (s % 24 === 0) yield 'formation windows';
+    if (s % 96 === 0) yield 'formation windows';
     const p = profile.line.at(s), floor = profile.at(s) - .035;
     const needsCut = [-1.6, -.8, 0, .8, 1.6].some(offset => {
       const y = bare(p.x + p.nx * offset, p.z + p.nz * offset);
@@ -56,7 +56,7 @@ export function* formationEnvelope(profile: Profile, windows: readonly Window[],
   // horizontal curves and changes of grade, where a chord would miss the bed.
   for (const [start, end] of windows) {
     for (let s = start; s < end;) {
-      yield 'formation stations';
+      if (stations.size % 16 === 0) yield 'formation stations';
       stations.add(s);
       let next = Math.min(s + 3, end);
       for (let step = 6; step <= 18 && next < end; step += 3) {
@@ -89,11 +89,7 @@ export function* formationEnvelope(profile: Profile, windows: readonly Window[],
     });
   };
   const ordered=[...stations].sort((a,b)=>a-b);
-  const rows: Vertex[][]=[], result: GroundYield[]=[];
-  for (const s of ordered) {
-    if (rows.length % 8 === 7) yield 'formation rows';
-    rows.push(row(s));
-  }
+  const rows=ordered.map(row), result: GroundYield[]=[];
   function triangle(a: Vertex,b: Vertex,c: Vertex) {
     const ux=b[0]-a[0],uz=b[2]-a[2],vx=c[0]-a[0],vz=c[2]-a[2];
     const det=ux*vz-uz*vx;
@@ -117,7 +113,6 @@ export function* formationEnvelope(profile: Profile, windows: readonly Window[],
     }
   }
   for (let i=1;i<ordered.length;i++) {
-    if (i % 16 === 0) yield 'formation cuts';
     const gap=distance((ordered[i]+ordered[i-1])/2);
     if (gap>=FADE) continue;
     for (let j=1;j<offsets.length;j++) {

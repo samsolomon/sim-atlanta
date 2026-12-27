@@ -222,17 +222,3 @@ describe.skipIf(!staged)('road traffic’s cached height profile on a hard surfa
     }
   });
 });
-
-it('builds the same lanes when its caller steps them, one course a step', async () => {
-  const { RoadTraffic } = await import('./road-traffic');
-  const { Line } = await import('../vignette/geom');
-  const road = { cls: 'primary', name: '', bridge: false, tunnel: false, pts: [[0, 0], [0, 900]] } as never;
-  const course = (x: number) => ({ line: new Line([[x, 0], [x, 900]]), roads: [road], speedMps: 10, dailyFlow: 100_000, truckShare: 0 });
-  const make = (deferLanes: boolean) => new RoadTraffic({ city: { bounds: { minX: -50, maxX: 50, minZ: -50, maxZ: 950 }, roads: [], buildings: [], rail: [] } as never,
-    quality: 'low', deferLanes, hourly: { weekday: Array(24).fill(1), weekend: Array(24).fill(1) }, roadHeight: () => 0 }, [course(0), course(20), course(40)], 12, 1, 'test');
-  const lanes = (layer: unknown) => (layer as { lanes: unknown[] }).lanes;
-  const whole = make(false), stepped = make(true);
-  expect(lanes(stepped)).toHaveLength(0);
-  expect([...stepped.laneSteps()]).toHaveLength(3);
-  expect(lanes(stepped)).toEqual(lanes(whole));
-});

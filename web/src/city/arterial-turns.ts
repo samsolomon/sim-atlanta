@@ -39,7 +39,7 @@ export function* arterialTurnSteps(courses: TrafficCourse[], corridors: readonly
     yield 'approach stops';
   }
   const turns = new Map<TrafficCourse, TrafficCourse[]>();
-  for (const a of incoming) { yield 'turn pairs'; for (const b of outgoing) {
+  for (const a of incoming) for (const b of outgoing) {
     if (a.course === b.course || a.node !== b.node || Math.hypot(a.point[0]-b.point[0],a.point[1]-b.point[1]) > .5) continue;
     const controller = clusters.reduce<(typeof clusters)[number] | undefined>((best,c) =>
       Math.hypot(c.x-a.point[0],c.z-a.point[1]) < Math.min(20, best ? Math.hypot(best.x-a.point[0],best.z-a.point[1]) : Infinity) ? c : best, undefined);
@@ -92,7 +92,7 @@ export function* arterialTurnSteps(courses: TrafficCourse[], corridors: readonly
       semiShare:0, offstageM:3*a.course.speedMps,fadeStartM:a.course.fadeStartM,fadeEndM:b.course.fadeEndM,
       turnSignal:{key:controller.key,s:stopS,dx:entry.dx,dz:entry.dz} };
     const list=turns.get(a.course) ?? []; list.push(turn); turns.set(a.course,list);
-  } }
+  }
   const result: TrafficCourse[] = [];
   for (const c of courses) {
     const list=turns.get(c) ?? [];

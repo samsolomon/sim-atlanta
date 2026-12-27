@@ -1,6 +1,5 @@
 import sections from './east-sections.json';
 import { Line, type P2 } from '../../../web/src/vignette/geom';
-import { runSync } from '../../../web/src/core/slice';
 import { PAL } from '../../../web/src/vignette/world';
 import type { TerrainCity, TransportRun } from '../../../web/src/terrain/transport-data';
 
@@ -40,9 +39,7 @@ function carriageway(profile: Profile, east: number): Draw {
   const line = new Line(rows.map(([x,z]) => [x,z]));
   const landingFirst = rows[0][0] < east;
   const cache = new WeakMap<object, number[]>();
-  const draw: Draw = (...args) => runSync(steps(...args));
-  draw.steps = steps;
-  function* steps(...[builder, zero, ground]: Parameters<Draw>) {
+  const draw: Draw = (builder, zero, ground) => {
     const previous = cache.get(builder);
     if (previous) return previous;
     const top: number[] = [];
@@ -102,10 +99,9 @@ function carriageway(profile: Profile, east: number): Draw {
     for (let i=1; i<ordered.length; i++) {
       const a=ordered[i-1], b=ordered[i];
       if (b-a<.0001) continue;
-      if (i % 3 === 0) yield 'source-fitted road';
-      const bands = (landingFirst ? a : line.length-b) < 10 ? 44 : 2;
-      for (let band=0; band<bands; band++) {
-        strip(a,b,-edge+2*edge*band/bands,-edge+2*edge*(band+1)/bands,PAL.asphaltHwy,true);
+      const steps = (landingFirst ? a : line.length-b) < 10 ? 44 : 2;
+      for (let band=0; band<steps; band++) {
+        strip(a,b,-edge+2*edge*band/steps,-edge+2*edge*(band+1)/steps,PAL.asphaltHwy,true);
       }
       // Structural depth is illustrative. The measured returns constrain only the top.
       const mid = line.vertexAt((a+b)/2);
@@ -129,7 +125,7 @@ function carriageway(profile: Profile, east: number): Draw {
     }
     cache.set(builder,top);
     return top;
-  }
+  };
   return draw;
 }
 
