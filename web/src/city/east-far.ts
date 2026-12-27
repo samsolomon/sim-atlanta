@@ -12,7 +12,7 @@
 import { HOUSE_BOX, OFFICE_BOX, patchFacades } from '../materials/facade';
 import * as THREE from 'three';
 import { keepGreen } from '../landscape/dormancy';
-import { farCrown } from '../landscape/far-crown';
+import { farCrown, farCrownDay } from '../landscape/far-crown';
 import { cellRandom } from '../vignette/geom';
 import { breathe, frameOrTimeout, runBudgeted, runSync, sliceBudget } from '../core/slice';
 import { drawFreewayMedians } from '../terrain/freeway-median';
@@ -525,7 +525,7 @@ export function createEastFar(o: {
   let preparing: Promise<void> | undefined;
   let retrying: Promise<void> | undefined;
 
-  let day = 180, refreshing = false;
+  let day = farCrownDay(180), refreshing = false;
   // One decode at a time. A pick during a decode supersedes it, including rows
   // already visited. Newly loaded rows read day after their last build yield.
   async function refresh() {
@@ -747,10 +747,7 @@ export function createEastFar(o: {
       return failed.has(id) ? !state || state.retries >= 1 : (state?.retries ?? 0) >= 2;
     }} : {}),
     setSeason(value: number) {
-      // Auto needs no work on the flat parts of the calendar, even at
-      // the earliest blossom and latest leaf drop (±14 days per tree).
-      if (value >= 359 || value <= 61) value = 15;
-      else if (value >= 175 && value <= 250) value = 195;
+      value = farCrownDay(value);
       if (day === value || disposed) return;
       day = value;
       if (!refreshing && held.size) void refresh();

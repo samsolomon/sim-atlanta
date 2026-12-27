@@ -1,7 +1,22 @@
 import { Color } from 'three';
 import { leafOffset, leafOpen, leafShare } from '../trees/winter';
 import { leafState } from '../vignette/time';
-import { BLOOM_COLOURS, BLOOM_SHARE, crownBloom, DEEP_LEAVES, FRESH_LEAF, freshness, summerDepth, treeKind } from './season';
+import { BLOOM_COLOURS, BLOOM_SHARE, crownBloom, DEEP_LEAVES, FRESH_LEAF, freshness, SEASON_DAYS, summerDepth, treeKind } from './season';
+
+// Ten samples around the fast parts of the mapped leaf calendar. The four
+// control days are fixed points, so Auto on a preset's date looks identical.
+const samples = [
+  [71, 80], [87, SEASON_DAYS.spring], [102, 111], [128, 145], [160, SEASON_DAYS.summer],
+  [274, 290], [301, SEASON_DAYS.autumn], [319, 326], [333, 340], [349, SEASON_DAYS.winter],
+] as const;
+export function farCrownDay(day: number) {
+  let sample: number = SEASON_DAYS.winter;
+  for (const [start, value] of samples) {
+    if (day < start) break;
+    sample = value;
+  }
+  return sample;
+}
 
 // World's mapped broadleaf palette. Interpolate in linear light like seasonSteps.
 const summer = ['#5f8f4e', '#6e9d55', '#4f7f45', '#7ea65f', '#5a8a58'].map(hex => new Color(hex));
