@@ -7737,3 +7737,7 @@ City already knew what to do when a neighborhood failed to load: say so and offe
 ## 2026-12-26 · Eight seconds of train for a text message
 
 A train takes about 30 seconds to pass the ATL sign, and a preview clip has to stay near 8. So the clip starts with the train halfway round the bend, plays on, fades out, comes back a few seconds earlier and ends where it began. The first cut dissolved between the two moments and showed a second, see-through train, which is why the whole picture now fades. The file is 2.70 MB and only the main link points to it. Serving it brought a surprise: Cloudflare's static files ignore byte-range requests and send the whole file with a 200, and video players on Apple devices are known for asking in ranges.
+
+## 2026-12-26 · The camera arrived without its streets
+
+From Midtown, the [empty field](log/strip-camera/low-control-2200.jpg) in our Buckhead study takes just two [painted patches](log/strip-camera/low-main-2200.jpg) to fill. Four would put us 446,189 bytes over budget while the last row of Midtown is being built. On the way back from Buckhead we found a surprise. The camera landed exactly where we asked, and a minute later we were still looking at the distant version of Midtown. The loader had checked where the camera was a frame ago and skipped the request. It now checks the destination before deciding to skip. The study stays off on the public site.

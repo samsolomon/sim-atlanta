@@ -12,6 +12,10 @@ function inject(mode){
     const url=new URL(input.url??input,location.href);
     if(url.pathname.endsWith('/scene/placeholder/far/east-s1.bin.gz')){
       requests.push(performance.now());
+      if(mode==='hang'&&requests.length===1){
+        const signal=rest[0].signal;
+        return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+      }
       if(mode==='reverse'&&requests.length===2)await new Promise(r=>setTimeout(r,1200));
       if(mode==='always'||(mode==='late'&&requests.length<=2)||mode==='reverse'||(mode==='once'&&requests.length===1))
         return new Response('',{status:503});
@@ -27,7 +31,7 @@ function inject(mode){
     }});
   }
 }
-for(const mode of ['always','late','once','bytes','reverse']){
+for(const mode of ['hang','always','late','once','bytes','reverse']){
   // At x=1000 the eastern row leaves the phone frustum when R16
   // mounts. Repeat near the edge so colour recovery remains observable.
   const late=mode==='late',x=late?1700:1000;
@@ -79,7 +83,8 @@ for(const mode of ['always','late','once','bytes','reverse']){
     console.log(JSON.stringify({tier,mode,...r}));
     // A reversal cancels the handover, but visible S1 can still retry.
     if(reverse)assert.ok(r.requests.length>=2&&r.requests.length<=4);
-    else assert.equal(r.requests.length,{always:2,late:3,once:2,bytes:1}[mode]);
+    else assert.equal(r.requests.length,{hang:2,always:2,late:3,once:2,bytes:1}[mode]);
+    if(mode==='hang')assert.ok(r.requests[1]-r.requests[0]>=5900);
     if(r.requests.length>1)assert.ok(r.requests[1]-r.requests[0]>=900);
     if(late)assert.ok(r.requests[2]-r.requests[1]>=3900);
     if(mode==='bytes')assert.ok(r.refused);
