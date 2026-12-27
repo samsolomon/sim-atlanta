@@ -15,6 +15,16 @@ export default (env:any)=>{
       if(code.split(a).length!==2)throw Error('Strip comparison anchor changed: '+a);
       code=code.replace(a,b);
     }
+    if(env.mode==='camera-test'&&id.endsWith('/tiles/strip.mjs')){
+      // Reproject from the displayed camera without consulting the selection cache.
+      replace('get scene(){return scene;}',`get scene(){return scene;},
+        groundCheck(){
+          return visibleGround(camera,index,parents,true).map(({row:{key},share})=>({
+            key,share,parent:parents.get(key).visible,child:live.has(key),far:!!standby.get(key)?.published
+          }));
+        }`);
+      return code;
+    }
     if(id.endsWith('/tiles/session.ts')){
       replace('bytes:manifest.coverage.bytes,triangles:manifest.coverage.triangles,draws:16',
         'bytes:manifest.coverage.separateBytes,triangles:manifest.coverage.triangles,draws:manifest.coverage.separateDraws');
@@ -25,10 +35,12 @@ export default (env:any)=>{
       return code;
     }
     if(id.endsWith('/city/square-mosaic.ts')){
-      // A look south still sees the old footprint. Do not queue its near
-      // build again immediately after the handover.
+      // A look south still sees the old footprint. Suppress that prefetch,
+      // but lookAt asks for its destination before the observer sees the
+      // new camera. Skipping this request leaves no ticket to retry at rest.
       replace('    for (const direction of requested) {',`    for (const direction of requested) {
-      if(direction==='r16'&&(window as any).strip?.yieldR16)continue;`);
+      if(direction==='r16'&&(window as any).strip?.yieldR16&&
+        !(this.wanted&&inside(bounds.r16,this.wanted.x,this.wanted.z)))continue;`);
       return code;
     }
     if(id.endsWith('/city/city.ts')){

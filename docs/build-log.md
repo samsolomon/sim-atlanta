@@ -7747,3 +7747,7 @@ The first check of that 15% missed half the city. It measured 12 boards, called 
 The other surprise was memory. The heaviest view on High already peaked at exactly its 460 MB limit, so the study's extra 2 to 3 MB would have failed. City was storing a limb matrix for every tree all year. Working them out when the season changes took the peak to 459 MB.
 
 ![Ansley Park and Sherwood Forest on 4 January, before and after](log/trees-winter/january.jpg)
+
+## 2026-12-26 · The camera arrived without its streets
+
+From Midtown, the [empty field](log/strip-camera/low-control-2200.jpg) in our Buckhead study takes just two [painted patches](log/strip-camera/low-main-2200.jpg) to fill. Four would put us 446,189 bytes over budget while the last row of Midtown is being built. On the way back from Buckhead we found a surprise. The camera landed exactly where we asked, and a minute later we were still looking at the distant version of Midtown. The loader had checked where the camera was a frame ago and skipped the request. It now checks the destination before deciding to skip. The study stays off on the public site.

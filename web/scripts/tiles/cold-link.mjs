@@ -20,12 +20,14 @@ try{
   await browser.send('Emulation.setDeviceMetricsOverride',{width:384,height:692,deviceScaleFactor:2.8125,mobile:true});
   await browser.send('Network.enable');
   await browser.send('Network.setCacheDisabled',{cacheDisabled:true});
-  for(const mode of ['scripted','drained','reverse','cold','jump']){
+  // The Follow-only row needs --mode camera-test. Keep the ordinary strip preview usable.
+  const modes=process.argv.includes('--follow')?['follow']:['scripted','drained','reverse','cold','jump'];
+  for(const mode of modes){
     const cam=mode==='cold'?'1000,-6400,180,53,1600':'2650,-6100,-90,53,540';
     await browser.send('Page.navigate',{url:origin.origin+'/?view=city&clean=1&east=1&tiles=candidate&speed=0&t=2026-11-20T13:20:00-05:00&q='+tier+'&cam='+cam});
     await until('!!window.__studyCity&&!!window.strip?.ready&&!!window.__cityDev?.eastFar&&!window.report');
     await ev(`const d=__cityDev,l=strip.ledger,c=__studyCity,frames=[];
-      window.report=()=>({target:c.target(),pending:c.pendingTarget(),held:[...l.held.keys()],
+      window.report=()=>({target:c.target(),pending:c.pendingTarget(),follow:c.follow?.phase,held:[...l.held.keys()],
         areas:[...d.areas().keys()],cost:l.total(),peak:Math.max(...strip.peak.map(e=>e[1].bytes)),
         programs:d.renderer.info.programs.length,failures:strip.failures,frames:frames.length,
         gaps:frames.filter(([near,far])=>!near&&!far).length});
@@ -35,7 +37,12 @@ try{
       await until("d.areas().size>=10&&d.areas().has('east-s1')&&l.held.has('near/east-s1')&&"+stable);
       const request=mode==='drained'?'900,-6000,{bearing:-90,tilt:53,distanceM:540}':'1000,-6400,{bearing:180,tilt:53,distanceM:1600}';
       await ev(`(function frame(){frames.push([d.areas().has('east-s1'),d.eastFar.shows('east-s1')]);requestAnimationFrame(frame)})();
-        ${mode==='scripted'?'__setView(180,53,1600,1000,-6400)':`c.lookAt(${request})`};${mode==='reverse'?'c.lookAt(2650,-6100,{bearing:-90,tilt:53,distanceM:540});':''}true`);
+        true`);
+      if(mode==='follow'){
+        await ev(`window.simulatedFix={id:'study-train',tier:'scheduled',x:1000,z:-6400,cars:[{x:1000,z:-6400}],hidden:null};
+          c.follow.start({kind:'train',id:'study-train',tier:'scheduled'});true`);
+      }else if(mode==='scripted')await ev('__setView(180,53,1600,1000,-6400);true');
+      else await ev(`c.lookAt(${request});${mode==='reverse'?'c.lookAt(2650,-6100,{bearing:-90,tilt:53,distanceM:540});':''}true`);
     }
     if(mode==='scripted'){
       // An unclamped destination must survive the first frame, even before
@@ -47,6 +54,7 @@ try{
     await until(`d.areas().has('${row}')&&l.held.has('near/${row}')&&Math.abs(c.target().x-${x})<1&&Math.abs(c.target().z - ${z})<1&&${stable}`);
     await sleep(1000);
     const result=await ev('report()');
+    if(mode==='follow')assert.equal(result.follow,'drawn');
     console.log(JSON.stringify({tier,mode,...result}));
     assert.ok(result.held.includes('near/'+row)&&result.areas.includes(row));
     assert.ok(Math.abs(result.target.x-x)<1&&Math.abs(result.target.z-z)<1);

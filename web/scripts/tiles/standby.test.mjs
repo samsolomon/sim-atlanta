@@ -145,6 +145,37 @@ it('keeps visible standbys through motion and reuses the same sharp assignment',
     expect(s.standby.size).toBe(0);
   }));
 
+it.each([false,true])('keeps published backing through a delayed child, reverse=%s',reverse=>
+  withStudy(async({s,rows})=>{
+    s.move(1600,10,false);
+    await s.filling;
+    const far=s.standby.get('cell0');
+    const real=fetch;
+    let resume;
+    const paused=new Promise(resolve=>{resume=resolve;});
+    let waiting=false;
+    vi.stubGlobal('fetch',async url=>{
+      if(url.endsWith(rows[0].paint[800].hash)){
+        waiting=true;
+        await paused;
+      }
+      return real(url);
+    });
+    s.move(400,-400,false);
+    try{
+      await vi.waitFor(()=>expect(waiting).toBe(true));
+      if(reverse)s.move(1600,10,false);
+      s.refresh();
+      expect(far.published).toBe(true);
+      expect(far.signal.aborted).toBe(false);
+      expect(s.parents.get('cell0').visible).toBe(false);
+    }finally{resume();}
+    await vi.waitFor(()=>expect(s.finished).toBeTruthy());
+    expect(s.live.has('cell0')).toBe(!reverse);
+    expect(far.signal.aborted).toBe(!reverse);
+    expect(s.parents.get('cell0').visible).toBe(false);
+  }));
+
 it.each(['release','cancel'])('continues past a failed leaf and refills once after %s',op=>
   withStudy(async({s,l,rows})=>{
     const t=l.reserve({id:op==='cancel'?'near/other':'east-s1',cost:charge(42)});
