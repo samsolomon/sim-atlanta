@@ -1,0 +1,9 @@
+# GA 400 ground proof · 27 December 2026 · Refs #1244
+
+Road integration owner on samsolomon/ga400-next from 904c43427. Offline implementation 7b2940326. Synced the camera port at 1ca75b0b7 for the additional vertex comparison. [Paired approach, crossing, swaps, samples and packet ledger](../log/ga400-proof/README.md). The coordinator owns push and next approval. Stop at the one approach. No Sidney Marcus work, shipping packets, public switch, full bake or deployment.
+
+The 42 m landing on 38985093 meets the old road at z −7705. Step 3 bypasses the stored parent and loses this road in coarse vertex sampling. Test the split parent with the existing skyline in place of that sampling on these leaves. [Comparison](../log/ga400-proof/vertex.webp). It adds 23,580 decoded bytes and 440 triangles for two leaves. Do not budget the next junction from the earlier Low spare. Production terrain changes would require matching strip assets, pnpm data:bake, rebuild and restaging.
+
+The 27 road cases and 30 deck-edge cases passed. The original packed bridge lint still measured 17.09 and 7.67 m at the stack and 9.49 m at Peachtree. The legacy digests matched for 200 Connector wall runs per tier, 104 Low and 100 High I-20 runs, owners, paint, mesh and piers. Both standalone and app type checks and build:app passed. The copied downtown transport bakes gave a stale warning. Native Chrome audit:ground completed all 13 City boards at 0.5 m on both tiers, with the prior 593 High and 56 Low sites at R16. The approach sits outside that audit. Its separate decoded probes include a failing 25 mm displacement control.
+
+The release suite on the original 904c43427 base with the proof scripts passed 32 Rust tests, the pipeline checks, 3,181 web tests and 31 worker tests. The CI browser-skip setting left 29 web tests skipped. The owned Chrome proof and ground audit ran separately. No timed run.

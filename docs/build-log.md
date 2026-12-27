@@ -7801,3 +7801,11 @@ The first instrumented Studio return asked for R16 immediately. It got a refusal
 ### 27 December 2026 · The first frame after Back
 
 A jump back from Buckhead used to expose nearly 40% bare ground for three frames. A camera observer running on the next frame was already late. The private City build now puts down all 36 painted leaves before handing over the camera. The southern six keep 5 m seams and sample ground every 10 m inside. That extra resolution cost 1,925,208 bytes and 71,304 triangles in the selection ledger. Seven touch drags, Face north and two browser Back actions returned to the same spot with zero bare ground in 3,002 Studio samples. The public switch stays off. [North from the join](log/port-camera/low-2200.webp) · [Closer](log/port-camera/low-800.webp)
+
+### 27 December 2026 · The shadow had lane markings
+
+[![The old dashed line under GA 400 and the same crossing with the ink removed](log/ga400-proof/span.webp)](log/ga400-proof/README.md)
+
+The dark stripe beneath the bridge looked like a shadow until we spotted the dashes. Our ground painter skipped raised roads when smoothing the terrain, then painted them anyway. Folding one northbound approach into the two existing terrain tiles let us repaint the crossing without losing the roads underneath.
+
+The first landing ran 60 metres and ended beside a painted ramp. Moving it back to 42 metres gave us a clear stretch where the two shoulders and both lanes meet the paint on one grid row. All five height checks there matched to the millimetre. Zooming out posed a different problem. The coarsest ground has no road texture, so we split its triangles along the road edges. The new strip of colour cost 440 extra triangles across the two tiles and no extra draw calls.
