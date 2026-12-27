@@ -21,7 +21,8 @@ import { bakeBytes } from '../terrain/ground-bake';
 import { WHITE_ALBEDO, WHITE_FADE_MS, WHITE_MODEL, easeInOut } from './white-model';
 import type { FarBox } from './far-board';
 
-export function placeholderGroundAt(d: Pick<PlaceholderAreaData, 'area' | 'ground'>, x: number, z: number) {
+type Floor = Pick<PlaceholderAreaData, 'area' | 'ground'> & { join?: Float32Array };
+export function placeholderGroundAt(d: Floor, x: number, z: number) {
   const b = d.area.bounds, { cols, rows, step } = d.area.ground;
   if (cols < 2 || rows < 2 || x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return null;
   // The last column and row sit on the edge, so their spacing can be shorter than `step`.
@@ -32,6 +33,14 @@ export function placeholderGroundAt(d: Pick<PlaceholderAreaData, 'area' | 'groun
   const h = (cc: number, rr: number) => d.ground[rr * cols + cc];
   // The rendered cell is two triangles split p00 to p11 (buildArea), so read the plane under the point, not a bilinear blend.
   const h00 = h(c0, r0), h10 = h(c0 + 1, r0), h01 = h(c0, r0 + 1), h11 = h(c0 + 1, r0 + 1);
+  if (d.join && !r0) {
+    const nw = d.join[(xa-b.minX)/5];
+    if (fr >= fc) return nw*(1-fr) + ((fr-fc)*h01 + fc*h11)/10;
+    // Project back from the south-east fan vertex onto the fine edge.
+    const u = (xa-b.minX + (xb-xa)*(fc-fr)/(1-fr))/5;
+    const k = Math.min(Math.floor(u),d.join.length-2);
+    return fr*h11/10 + (1-fr)*(d.join[k] + (u-k)*(d.join[k+1]-d.join[k]));
+  }
   return (fr >= fc ? h00 + fc * (h11 - h01) + fr * (h01 - h00) : h00 + fc * (h10 - h00) + fr * (h11 - h10)) / 10;
 }
 

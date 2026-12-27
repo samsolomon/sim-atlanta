@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
 import { expect, it } from 'vitest';
-import { farRow } from '../east-far';
+import { farGroundAt, farRow, farWindows } from '../east-far';
 import { decodeEastFar } from '../east-far-data';
 import type { PlaceholderAreaData } from '../placeholder-data';
 import type { Tile } from './atlas';
@@ -40,8 +40,37 @@ function edge(data: PlaceholderAreaData, colors: Uint8Array, heights: Float32Arr
   expect(seen.size).toBe(heights.length-1);
   expect(error).toBeLessThanOrEqual(.05);
   expect(ix.length/3).toBe(2*(ground.cols-1)*(ground.rows-1)+heights.length-ground.cols);
+  // Both row ends, including the shortened last S1 cell. Restrict this
+  // to the wall vertices so a coincident building cannot satisfy the test.
   const m = masses.attributes.position;
-  for (let i=0;i<m.count;i++) if (m.getZ(i)===bounds.minZ && m.getY(i)===data.area.bottomY)
+  // Sample the baked wall bases as well as the row's own perimeter.
+  let first = 0, unsupported = 0;
+  for (const n of data.ringN) {
+    for (let a = first; a < first+4*n; a+=4) {
+      const dx = m.getX(a+1)-m.getX(a), dz = m.getZ(a+1)-m.getZ(a);
+      const steps = Math.max(1,Math.ceil(Math.hypot(dx,dz)*5));
+      if (Math.min(m.getZ(a),m.getZ(a+1)) > bounds.minZ+ground.step) continue;
+      for (let j=0;j<=steps;j++) {
+        const x = m.getX(a)+dx*j/steps, z = m.getZ(a)+dz*j/steps;
+        if (z>bounds.minZ+ground.step) continue;
+        const h = farGroundAt({...data,join:heights},x,z);
+        if (h!==null) unsupported = Math.max(unsupported,m.getY(a)-h);
+      }
+    }
+    first += 5*n;
+  }
+  expect(unsupported).toBeLessThanOrEqual(.05);
+  const bottom = Math.fround(Math.round(data.area.bottomY*10)/10);
+  for (const col of [0,ground.cols-1]) {
+    const tops = [];
+    for (let j=m.count-8*(ground.rows-1); j<m.count; j+=4) {
+      if (m.getY(j)!==bottom || m.getY(j+1)!==bottom) continue;
+      for (const k of [j+2,j+3]) if (m.getX(k)===p.getX(col) && m.getZ(k)===bounds.minZ)
+        tops.push(m.getY(k));
+    }
+    expect(tops).toEqual([p.getY(col)]);
+  }
+  for (let i=0;i<m.count;i++) if (m.getZ(i)===bounds.minZ && m.getY(i)===bottom)
     expect([bounds.minX,bounds.maxX]).toContain(m.getX(i));
 }
 it.each([['r16',-1000,1800],['east-s1',1800,3500]] as const)('meets all of %s within 5 cm and drops the internal wall', (id,minX,maxX)=>{
@@ -51,7 +80,10 @@ it.each([['r16',-1000,1800],['east-s1',1800,3500]] as const)('meets all of %s wi
       ground:{step:40,cols,rows:2}, buildings:0,ringVerts:0,roofTris:0},
     ground:new Int16Array(cols*2),ringN:new Uint8Array(),y:new Int16Array(),xz:new Int16Array(),roof:new Uint8Array(),
   };
-  edge(data,new Uint8Array(),Float32Array.from({length:(maxX-minX)/5+1},(_,i)=>Math.sin(i)));
+  const heights = Float32Array.from({length:(maxX-minX)/5+1},(_,i)=>Math.sin(i));
+  heights[0] = -1.2;
+  heights[heights.length-1] = 2.3;
+  edge(data,new Uint8Array(),heights);
 });
 it('rejects missing and inconsistent cover samples',()=>{
   const a = tile(-1000,new Uint16Array([0,10000,32000]));
@@ -75,4 +107,22 @@ it.skipIf(!root)('checks both actual far meshes against all sharp and cover edge
     expect(coarse(area.area)).toEqual(sharp(area.area));
     edge(area,colors,sharp(area.area)!);
   }
+});
+
+it('seats a wall over a dip between its endpoints and keeps the window datum',()=>{
+  const data = {
+    area:{id:'r16',ox:0,oz:-6500,bottomY:-20,bounds:{minX:0,maxX:40,minZ:-6500,maxZ:-6460},
+      ground:{step:40,cols:2,rows:2}, buildings:1,ringVerts:4,roofTris:2},
+    ground:new Int16Array(4),ringN:Uint8Array.of(4),y:Int16Array.of(0,80),
+    xz:Int16Array.of(20,0,20,100,280,100,280,0),roof:Uint8Array.of(0,1,2,0,2,3),
+    join:Float32Array.of(0,0,0,-3,0,0,0,0,0),
+  };
+  const { masses } = farRow(data,new Uint8Array(6),data.area.bounds);
+  farWindows(masses,[masses]);
+  expect(masses.attributes.position.getY(12)).toBeLessThanOrEqual(-3);
+  expect(masses.attributes.position.getY(14)).toBe(8);
+  expect(masses.attributes.aBase.getX(12)).toBe(0);
+  expect(farGroundAt(data,15,-6500)).toBe(-3);
+  expect(farGroundAt(data,27.5,-6480)).toBe(-1.5);
+  expect(farGroundAt(data,30,-6460)).toBe(0);
 });

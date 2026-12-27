@@ -89,7 +89,7 @@ const freedomCell = (area: PlaceholderAreaData['area'], side: 'north' | 'south',
   && x0 >= FREEDOM_RIM.start && x0 + area.ground.step <= FREEDOM_RIM.end;
 
 /** The far ground's height, the Freedom Parkway rim included (farGround's cells there). */
-export function farGroundAt(data: Pick<PlaceholderAreaData, 'area' | 'ground'>, x: number, z: number) {
+export function farGroundAt(data: Pick<FarData, 'area' | 'ground' | 'join'>, x: number, z: number) {
   const { area, ground } = data, b = area.bounds, { cols, rows, step } = area.ground;
   const c = Math.floor((x - b.minX) / step), x0 = b.minX + c * step;
   for (const [side, r] of [['north', 0], ['south', rows - 2]] as const) {
@@ -258,14 +258,38 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
     vertex(bx, b0, bz, nx, 0, nz, rgb); vertex(bx, b1, bz, nx, 0, nz, rgb); vertex(ax, a1, az, nx, 0, nz, rgb);
     index.push(p, p + 1, p + 2, p, p + 2, p + 3);
   };
+  // A footprint can cross a low fan vertex between two high corners.
+  // Extend the buried wall to the lowest vertex of each touched first-row
+  // cell. Keep the original storey datum for the night window pattern.
+  const bases = data.join && new Map<number,number>();
+  const { minX, minZ } = area.bounds;
+  const { step: stride, cols: width } = area.ground;
   let at = 0, tri = 0;
   for (let i = 0; i < ringN.length; i++) {
     const n = ringN[i], y0 = y[i * 2], y1 = y[i * 2 + 1];
     const sides = colors.subarray(i * 6, i * 6 + 3), top = colors.subarray(i * 6 + 3, i * 6 + 6);
     if (omit?.has(i)) { at += n; tri += (n - 2) * 3; continue; }
+    let foot = y0;
+    if (data.join) {
+      let left = Infinity, right = -Infinity, north = Infinity;
+      for (let k = 0; k < n; k++) {
+        const x = xz[2*(at+k)]/10 + area.ox - minX;
+        left = Math.min(left,x);
+        right = Math.max(right,x);
+        north = Math.min(north,xz[2*(at+k)+1]/10 + area.oz);
+      }
+      if (north <= minZ + stride) {
+        for (let c = Math.max(0,Math.floor(left/stride)); c <= Math.floor(right/stride) && c < width-1; c++) {
+          foot = Math.min(foot,ground[width+c],ground[width+c+1]);
+          for (let j = c*stride/5; j <= (c+1)*stride/5 && j < data.join.length; j++)
+            foot = Math.min(foot,Math.round(data.join[j]*10));
+        }
+      }
+    }
     for (let k = 0; k < n; k++) {
       const a = (at + k) * 2, b = (at + (k + 1) % n) * 2;
-      wall(xz[a], xz[a + 1], xz[b], xz[b + 1], y0, y0, y1, y1, sides);
+      if (foot < y0) bases!.set(pos.length/3,y0/10);
+      wall(xz[a], xz[a + 1], xz[b], xz[b + 1], foot, foot, y1, y1, sides);
     }
     const first = pos.length / 3;
     for (let k = 0; k < n; k++) vertex(xz[(at + k) * 2], y1, xz[(at + k) * 2 + 1], 0, 1, 0, top);
@@ -298,8 +322,13 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
   const { cols, rows, step } = area.ground, b = area.bounds, bottom = Math.round(area.bottomY * 10);
   const dx = (c: number) => Math.round((Math.min(b.minX + c * step, b.maxX) - area.ox) * 10);
   const dz = (r: number) => Math.round((Math.min(b.minZ + r * step, b.maxZ) - area.oz) * 10);
+  // The first side panel meets the same corner as the fine north rim.
+  // The skirt stores decimetres. The pinned edge is on that same grid.
+  const top = (c: number, r: number) => data.join && r === 0
+    ? Math.round(data.join[c === 0 ? 0 : data.join.length - 1] * 10)
+    : ground[r * cols + c];
   const edge = (c0: number, r0: number, c1: number, r1: number) =>
-    wall(dx(c0), dz(r0), dx(c1), dz(r1), bottom, bottom, ground[r0 * cols + c0], ground[r1 * cols + c1], skirt);
+    wall(dx(c0), dz(r0), dx(c1), dz(r1), bottom, bottom, top(c0,r0), top(c1,r1), skirt);
   // The skirt along the Freedom Parkway rim follows it, or it stands across the ramp.
   const rimEdge = (c: number, r: number, forward: boolean) => {
     const x0 = b.minX + c * step, size = step / FREEDOM_RIM.step, p = r * cols + c;
@@ -320,6 +349,7 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
   }
   for (let r = 0; r + 1 < rows; r++) { edge(0, r + 1, 0, r); edge(cols - 1, r, cols - 1, r + 1); }
   const result = geometry(Int16Array);
+  if (bases?.size) result.userData.windowBases = bases;
   result.userData.buildingEnd = buildingEnd;
   return result;
 }
@@ -490,7 +520,7 @@ export function farWindows(draw: THREE.BufferGeometry, parts: readonly THREE.Buf
     const end = start + (part.userData.buildingEnd ?? 0);
     for (let i = start; i < end;) {
       if (normal.getY(i) !== 0) { i++; continue; }
-      const y = pos.getY(i), height = pos.getY(i + 2) - y;
+      const y = part.userData.windowBases?.get(i-start) ?? pos.getY(i), height = pos.getY(i + 2) - y;
       if (height >= 3) {
         styles.fill(height < 10 ? HOUSE_BOX : OFFICE_BOX, i, i + 4);
         bases.fill(Math.round(y), i, i + 4);

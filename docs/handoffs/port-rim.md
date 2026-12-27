@@ -11,3 +11,9 @@ From web, run `CITY_STRIP_ROOT=<paired release> pnpm exec vitest run src/city/ti
 The next pass must match sharp ground, backing during loading, paint and transport contacts. The separate deferred-opening branch creates the bridge before the atlas exists. At integration, install the rim when the atlas publishes and handle rows that were already drawn before it arrived. Check Retry and the ordinary exterior when no strip opens. No timed or phone claim here.
 
 Actual 0.17 h elapsed against 4–7 h estimated, including overlapping lock queues of up to 112 s and 160 s for the final render set. The full pass estimate is 12–20 h. Fresh data:bake, pnpm build and tsc passed. The local share previews had no API proxy. The focused suite passed 180 with one optional TILE_INDEX test skipped. The paired candidate check ran. All twelve before/after pairs had identical poses. Studio jumps to both sharp areas landed at both tiers.
+
+### Review round 1
+
+At x −1000 the side wall used −87.5 m where the new ground corner was −87.6 m. The test now compares each indexed land corner with its side wall top. It failed there on the paired release, and also failed on both synthetic rows with deliberately different east and west heights. This release already agreed at x 1800 and 3500. Check both bearings (±90°, 70°, 175 m) at all three x values from z −6500 and −6525. The latter exposes far R16. The exterior plinth still has two shades of brown.
+
+No far rail height consumer stands on this band. City retains that sampler for the two Hulsey rows. The R16 and S1 ground sampler now follows the fine triangles. A separate 20 cm sweep of baked footprints found two newly exposed R16 wall bases, by 0.40 m and 0.34 m. The test checks the first 40 m of each row. The walls now extend underground to the lowest corner of the cells under their footprint. Roof elevations and window datums stay put.
