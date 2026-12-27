@@ -122,10 +122,8 @@ it('draws a fitted carriageway the same in steps, a few metres a unit', () => {
   for (const draw of drawn) {
     const whole = new Builder(), stepped = new Builder();
     const top = draw(whole, 250, () => 20);
-    const build = draw.steps!(stepped, 250, () => 20);
-    let last = 0, most = 0, r = build.next();
-    for (; !r.done; r = build.next()) { most = Math.max(most, stepped.pos.length / 9 - last); last = stepped.pos.length / 9; }
-    expect(r.value).toEqual(top);
+    const { most, value } = largestUnit(draw.steps!(stepped, 250, () => 20), () => stepped.pos.length / 9);
+    expect(value).toEqual(top);
     expect(stepped.pos).toEqual(whole.pos);
     expect(most).toBeLessThan(whole.pos.length / 9 / 3);
   }
