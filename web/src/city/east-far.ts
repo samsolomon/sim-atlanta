@@ -472,8 +472,9 @@ export function createEastFar(o: {
   }
   let wanted: string[] = [], loading: string | undefined, next = 0, disposed = false, dirty = false;
   const night = { value: 0 };
+  let wet = 1;
   /** The strip's map and its two meshes, made with the first row. */
-  let strip: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; land: THREE.Mesh; masses: THREE.Mesh } | undefined;
+  let strip: ReturnType<typeof makeStrip> | undefined;
 
   // R16 lies west of the strip. Keep its own map and two meshes so the strip's
   // canvas needn't cover the empty rectangle south of R16.
@@ -495,8 +496,10 @@ export function createEastFar(o: {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
     const land = new THREE.Mesh(new THREE.BufferGeometry(), groundMaterial(texture, { value: 0 }, o.sceneZeroM));
+    land.material.color.setScalar(wet);
     land.receiveShadow = true;
     const masses = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    masses.material.color.setScalar(wet);
     patchFacades(masses.material, night, { darkBacks: true });
     // Match the four-plane City program without clipping retained rows to mounted neighbours.
     masses.material.clippingPlanes = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(
@@ -596,6 +599,7 @@ export function createEastFar(o: {
     const lamps = form.glows?.map(({ geometry, emissive, peak }) => {
       // The masses' material with a lamp colour: the same program, so night adds no shader.
       const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive, emissiveIntensity: night.value * peak }));
+      mesh.material.color.setScalar(wet);
       mesh.raycast = () => {};
       mesh.visible = false;
       group.add(mesh);
@@ -650,6 +654,17 @@ export function createEastFar(o: {
     setNight(value: number) {
       night.value = value;
       for (const entry of held.values()) for (const { mesh, peak } of entry.lamps ?? []) mesh.material.emissiveIntensity = value * peak;
+    },
+    setWet(factor: number) {
+      const shade = 1 - .3 * factor;
+      if (shade === wet) return;
+      wet = shade;
+      for (const part of [strip, r16]) {
+        part?.land.material.color.setScalar(shade);
+        part?.masses.material.color.setScalar(shade);
+      }
+      // Ponce’s night meshes also carry the daytime tower brick and roof.
+      for (const entry of held.values()) for (const { mesh } of entry.lamps ?? []) mesh.material.color.setScalar(shade);
     },
     /** Per frame. */
     tick(now: number) {

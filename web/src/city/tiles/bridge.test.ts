@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Group, PerspectiveCamera } from 'three';
-import { Bridge } from './bridge';
+import { Group, Mesh, MeshLambertMaterial, PerspectiveCamera } from 'three';
+import { Bridge, WetMaterials } from './bridge';
 import type { StripRuntime } from './runtime';
 import { Driver, type Crossing } from './driver';
 import type { StreamHost } from '../stream/stream-city';
@@ -145,4 +145,22 @@ it('counts a cancelled detail reader until it drains, then allows R16 again', as
   await vi.waitFor(()=>expect(ledger.total().bytes).toBe(44*2**20));
   d.tick(250);
   expect(crossing.retry).toHaveBeenCalledTimes(1);
+});
+
+it('wets the atlas, shared masses and incoming child paint until release', () => {
+  const wet = new WetMaterials();
+  const bridge = new Bridge({ dispose() {} } as StripRuntime, new Group(), [], [-1000,-11300,3500,-6500],
+    { value: 0 }, vi.fn(), wet);
+  const [atlas, masses, first, next] = Array.from({ length: 4 }, () => new MeshLambertMaterial());
+  wet.register(new Group().add(new Mesh(undefined, atlas), new Mesh(undefined, masses)));
+  bridge.setWet(.75);
+  wet.register(new Group().add(new Mesh(undefined, masses), new Mesh(undefined, first)));
+  expect([atlas, masses, first].map(m => m.color.r)).toEqual([.775, .775, .775]);
+  first.dispose();
+  bridge.setWet(1);
+  wet.register(new Group().add(new Mesh(undefined, next)));
+  expect([atlas, masses, first, next].map(m => m.color.r)).toEqual([.7, .7, .775, .7]);
+  bridge.setWet(0);
+  expect([atlas, masses, first, next].map(m => m.color.r)).toEqual([1, 1, .775, 1]);
+  bridge.dispose();
 });
