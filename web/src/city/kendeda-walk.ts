@@ -38,6 +38,9 @@ export function kendedaTreeSize(x: number, z: number, mappedHeight: number) {
   return { h: Math.max(mappedHeight + 3, 23 + r * 0.7), r, broadleaf: true };
 }
 
+/** The walk's own trees, which keep their look all year (vignette/world.ts walkTree). */
+export const isKendedaTree = (x: number, z: number) => kendedaDistance(x, z) < woodlandReach;
+
 export function kendedaLampBlocked(x: number, z: number) {
   // Half-diagonal of World's largest lamp head, including all orientations.
   return kendedaDistance(x, z) < kendedaClearHalfWidth + 0.75;

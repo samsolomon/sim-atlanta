@@ -22,7 +22,7 @@ import { loblollyPineLook } from './pine-poplar';
 import { sweetgumLook } from './maple-sweetgum';
 import { japaneseMapleLook } from './japanese-maple';
 import { runSync } from '../core/slice';
-import { crownKey, genericPlan, buildPlanRollout, type planRollout, positionSeed, tierPlan, type Crown, type RoundTwoRow, type RolloutSpecies } from './rollout';
+import { crownKey, genericPlan, largeCrowns, notDrawn, buildPlanRollout, type planRollout, positionSeed, tierPlan, type Crown, type RoundTwoRow, type RolloutSpecies } from './rollout';
 import type { TreePlacement } from './render';
 import type { TreeQuality } from './species';
 
@@ -79,6 +79,8 @@ export interface RolloutRowInput {
   preview?: NonNullable<Parameters<typeof planRollout>[0]['preview']>;
   /** Draw every planned species tree as a generic crown (treeMode 'generic'). */
   generic?: boolean;
+  /** Crowns that never take the large winter form (World.walkTree). */
+  keepsShape?: (x: number, z: number) => boolean;
 }
 
 /** Plans a row; returns what the generic World needs before its trees are built. */
@@ -93,6 +95,9 @@ export function* buildRolloutRow(input: RolloutRowInput) {
     preview: input.preview,
     buildings: input.buildings.map(b => b.rings[0] as P2[]),
   });
+  yield 'rollout large trees';
+  const large = largeCrowns(input.allCrowns, genericPlan(full), input.keepsShape);
+  yield 'rollout tier';
   const tier = tierPlan(full, input.tierCrowns);
   const plan = input.generic ? genericPlan(tier) : tier;
   const addedKeys = new Set(plan.added.map(a => crownKey(a.crown[0], a.crown[1])));
@@ -100,7 +105,9 @@ export function* buildRolloutRow(input: RolloutRowInput) {
     plan,
     /** The tier's crowns plus the planted ones, appended so no existing colour seed moves. */
     crowns: [...input.tierCrowns, ...plan.added.map(a => a.crown)],
-    replaced: (x: number, z: number) => { const k = crownKey(x, z); return plan.replaced.has(k) || plan.cleared.has(k); },
+    replaced: (x: number, z: number) => notDrawn(plan, crownKey(x, z)),
+    /** Drawn as a large old tree while bare (World.largeWhenBare). */
+    large: (x: number, z: number) => large.has(crownKey(x, z)),
     crownSize: ((x: number, z: number) => {
       const k = crownKey(x, z);
       const s = plan.enlarged.get(k);
