@@ -20,7 +20,7 @@ Use Node 24, matching City data and the two archive roots described in the asset
     pnpm --filter web exec vitest run src/city/tiles
     node tools/strip-assets.mjs "$LOOK" "$STRIP" web/public/data "$OUT/staged" > "$OUT/pin.json"
     cp "$OUT/pin.json" "$OUT/staged/pin.json"
-    CITY_STRIP_ROOT="$OUT/staged" pnpm --filter web exec vite build --config scripts/tiles/candidate.config.ts --outDir "$OUT/candidate"
+    CITY_STRIP_ROOT="$OUT/staged" pnpm --filter web exec vite build --config scripts/tiles/candidate.config.ts --mode runtime-test --outDir "$OUT/candidate"
     node web/scripts/tiles/runtime-smoke.mjs "$OUT/candidate" "$OUT/staged" "$OUT/pin.json"
 
 The Low and High smoke renders detached geometry with plain test materials in private Chrome. It checks PNG decoding, one and four nearby leaves, overview, both upper levels, all eleven compact groups, all three backing checks and zero remaining renderer geometries and charges after teardown. No visitor-facing visual result is claimed. The four-leaf retained ledger was 26,311,180 B / 293,778 triangles / 44 draws Low and 43,065,880 B / 325,120 / 44 High. These are reservations, not measured heap or GPU totals.

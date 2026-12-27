@@ -8,7 +8,7 @@ const linear=Array.from({length:256},(_,i)=>{
 
 // The native geometry stores ground, skirt, rings and deck quads in that order.
 // Preserve the indices and draw ranges, including independently hidden areas.
-export function paintCover(g:THREE.BufferGeometry,d:PlaceholderAreaData,normals:boolean, style?: {ground?: string; paint?: string}){
+export function paintCover(g:THREE.BufferGeometry,d:Pick<PlaceholderAreaData,'area'|'ringN'|'y'>,normals:boolean, style?: {ground?: string; paint?: string}){
 
   const colors=new Uint8Array(g.attributes.position.count*3);
   const {cols,rows}=d.area.ground;
@@ -33,5 +33,9 @@ export function paintCover(g:THREE.BufferGeometry,d:PlaceholderAreaData,normals:
     fill(n,walls?.subarray(t+3,t+6)??(tall?[96,99,99]:[62,53,49]));
   });
   fill((colors.length-offset)/3,[55,58,63]);
-  g.setAttribute('color',new THREE.BufferAttribute(colors,3,true));
+  const attr = g.getAttribute('color');
+  if (attr) {
+    attr.array.set(colors);
+    attr.needsUpdate = true;
+  } else g.setAttribute('color',new THREE.BufferAttribute(colors,3,true));
 }

@@ -4,7 +4,7 @@ import type { StripHost } from '../strip-camera';
 import type { StreamHost } from '../stream/stream-city';
 import { Driver, type Crossing } from './driver';
 import { nearest, StripRuntime, type Pin, type Row } from './runtime';
-import { cost, type Tier } from './selection';
+import { cost, sum, type Tier } from './selection';
 import type { Box, Look } from './packets';
 import { paintCover } from './paint';
 import { decodePlaceholder, eastPlaceholderFile, southPlaceholderFile } from '../placeholder-data';
@@ -47,7 +47,8 @@ export class WetMaterials {
 }
 
 export class Bridge implements StripHost {
-  readonly ready = true;
+  get ready() { return this.rows.length > 0; }
+  private life = new AbortController();
   driver?: Driver;
   private controller?: AbortController;
   private retry?: ReturnType<typeof setTimeout>;
@@ -55,17 +56,53 @@ export class Bridge implements StripHost {
   private desired?: { x: number; z: number };
   private opening = true;
   private styles = new Map<string,{ ground?: string; paint?: string }>();
-  async decode(file: string, bytes: ArrayBuffer, owner?: AbortSignal) {
+  private files = new Map<import('./packets').Backing, ArrayBuffer>();
+  private repaint = new Map<string, () => void>();
+  decode(file: string, bytes: ArrayBuffer) {
     const group = file === eastPlaceholderFile ? 'east' : file === southPlaceholderFile ? 'south' : 'board';
-    try {
-      const styles = await this.runtime.styles(group,bytes,owner);
-      for (const [id,s] of Object.entries(styles)) this.styles.set(id,s);
-    } catch { /* Preserve the plain backing if optional paint is unavailable. */ }
+    this.files.set(group,bytes);
+    if (this.ready) void this.style(group,bytes);
     return decodePlaceholder(bytes);
+  }
+  private async style(group: import('./packets').Backing, bytes: ArrayBuffer) {
+    this.files.delete(group);
+    try {
+      const styles = await this.runtime.styles(group,bytes);
+      for (const [id,s] of Object.entries(styles)) {
+        this.styles.set(id,s);
+        this.repaint.get(id)?.();
+        this.repaint.delete(id);
+      }
+    } catch { /* Leave the base colours in place if optional paint is unavailable. */ }
   }
   paint(geometry: import('three').BufferGeometry, area: import('../placeholder-data').PlaceholderAreaData,
       normals: boolean) {
-    paintCover(geometry,area,normals,this.styles.get(area.area.id));
+    const id = area.area.id;
+    const apply = () => paintCover(geometry,area,normals,this.styles.get(id));
+    apply();
+    if (!this.styles.has(id)) this.repaint.set(id,apply);
+  }
+  async prepare() {
+    const runtime = this.runtime;
+    try {
+      runtime.start();
+      const look = await runtime.coverage();
+      const rows = await runtime.rows();
+      if (rows.some(row => !Number.isFinite(row.y)) || JSON.stringify(this.mask) !== JSON.stringify(await runtime.bounds()))
+        throw Error('Mismatched camera index');
+      const shared = sharedCost(look,runtime.selection.tier);
+      await runtime.base(undefined,async peak=>{
+        await this.driver?.makeRoom(sum([peak,shared]),this.life.signal);
+        this.life.signal.throwIfAborted();
+        if (!runtime.selection.charge('shared',shared)) throw Error('Shared strip budget');
+      });
+      this.rows.push(...rows);
+      trace?.('cover-ready',rows.length);
+      for (const [group,bytes] of this.files) void this.style(group,bytes);
+    } catch (e) {
+      runtime.resetOpening();
+      throw e;
+    } finally { this.driver?.finishOpening(this.life.signal.aborted); }
   }
   constructor(readonly runtime: StripRuntime, readonly root: Group, readonly rows: Row[],
       readonly mask: Box, readonly night: { value: number }, private release: () => void,
@@ -137,6 +174,7 @@ export class Bridge implements StripHost {
   }
   dispose() {
     this.desired = undefined;
+    this.life.abort();
     this.cancel();
     this.runtime.dispose();
     this.root.removeFromParent();
@@ -145,7 +183,7 @@ export class Bridge implements StripHost {
 }
 
 declare const __CITY_STRIP_TEST__: boolean;
-export async function open(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal) {
+export function dormant(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal) {
   const root = new Group(), night = { value: 0 };
   const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
   patchFacades(material,night,{ darkBacks: true });
@@ -157,21 +195,6 @@ export async function open(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal)
       signal.throwIfAborted();
       wet.register(group);
       group.updateMatrixWorld();
-    } }, tier, fetch, 8000, owner);
-  try {
-    const look = await runtime.coverage();
-    const rows = await runtime.rows();
-    if (rows.some(row => !Number.isFinite(row.y)) || JSON.stringify(mask) !== JSON.stringify(await runtime.bounds()))
-      throw Error('Mismatched camera index');
-    if (!runtime.selection.charge('shared', sharedCost(look,tier))) throw Error('Shared strip budget');
-    await runtime.base();
-    owner?.throwIfAborted();
-    trace?.('cover-ready',rows.length);
-    return new Bridge(runtime,root,rows,mask,night,()=>material.dispose(),wet);
-  } catch (error) {
-    runtime.dispose();
-    material.dispose();
-    if (!owner?.aborted) console.warn('City strip unavailable', error);
-    return undefined;
-  }
+    } }, tier, fetch, 8000, owner, true);
+  return new Bridge(runtime,root,[],mask,night,()=>material.dispose(),wet);
 }

@@ -37,6 +37,11 @@ export class Selection {
   private closed = false;
   constructor(readonly tier: Tier, private readonly timeoutMs = 8000) {}
 
+  fits(add: Cost) {
+    const total = sum([this.total(),add]);
+    return fields.every(k=>total[k]<=limits[this.tier][k]);
+  }
+
   charged(id: string) { return this.external.has(id); }
 
   total() {
