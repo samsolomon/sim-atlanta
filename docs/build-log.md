@@ -7876,3 +7876,9 @@ A black line ran through the trees at the edge of Buckhead. Turning off the ink 
 The strip already carried all 901 heights along the 4.5 km edge, even in the view from far away. In the candidate we split one triangle per boundary cell to follow those heights and took out the inside wall. The black line disappeared in rain and clear weather on Low and High. The tree paint still changes abruptly at the edge.
 
 The old wall still has a job while Buckhead loads. On a failed opening we counted 70 and 43 coarse intervals along the two exposed rows. At first, even a successful Retry left those rows unchanged. Now the same two rows switch to 560 and 340 intervals when the cover arrives, without downloading either row again.
+
+## 2026-12-27 · Half a pixel between two seasons
+
+On desktop Safari, changing the season punched a hairline through the ground between two east rows. At four metres per pixel their shared edge fell at 1142½. When we copied the roads back under the trees, Safari left 405 of the 425 pixels on that line transparent.
+
+Now each pair of neighbours shares one integer edge, and the road painter makes each row exactly the size of its slot. [The winter view over the join](log/seasons-far/09-safari-seam.webp) came after switching from summer to winter twice. The gap is gone.
