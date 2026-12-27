@@ -95,3 +95,54 @@ describe('recovering detail after a failed return', () => {
     bridge.dispose();
   });
 });
+
+it('does not turn recovered detail into a new R16 request while capacity is unchanged', async () => {
+  const {host,ledger,crossing} = scene();
+  const select = vi.fn(async () => ledger.replace('children',cost(4*2**20),cost(2*2**20),
+    async () => ({ value:undefined, attach(){}, dispose(){} })));
+  const runtime = {selection:ledger,select,dispose:()=>ledger.dispose()} as unknown as StripRuntime;
+  const bridge = new Bridge(runtime,new Group(),[],[-1000,-11300,3500,-6500],{value:0},vi.fn());
+  const driver = new (bridge.driverClass(crossing))(host);
+  ledger.charge('other',cost(46*2**20));
+  bridge.move(200,-9300,false);
+  await select.mock.results[0].value;
+  const build = vi.fn(async()=>1);
+  await expect(driver.section('r16',build,'dropped')).rejects.toBe('dropped');
+  driver.tick(0); // restarted reader
+  await select.mock.results[1].value;
+  for (let t = 200; t <= 1200; t += 200) {
+    driver.tick(t);
+    // The mosaic can also ask directly, even without a retry callback.
+    await expect(driver.section('r16',build,'dropped')).rejects.toBe('dropped');
+  }
+  expect(crossing.retry).not.toHaveBeenCalled();
+  expect(select).toHaveBeenCalledTimes(2);
+  expect(build).not.toHaveBeenCalled();
+  ledger.release('other');
+  driver.tick(1500);
+  driver.tick(1800);
+  expect(crossing.retry).toHaveBeenCalledTimes(1);
+  await driver.section('r16',build,'dropped');
+  expect(build).toHaveBeenCalledTimes(1);
+  bridge.dispose();
+});
+
+it('counts a cancelled detail reader until it drains, then allows R16 again', async () => {
+  const {ledger,crossing,d} = scene();
+  ledger.charge('shared',cost(44*2**20));
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  const job = ledger.replace('children',cost(2*2**20),cost(1),async () => {
+    await pending;
+    return { value:undefined, attach(){}, dispose(){} };
+  });
+  crossing.reclaim = () => ledger.release('children');
+  await expect(d.section('r16',async()=>1,'dropped')).rejects.toBe('dropped');
+  await expect(job).rejects.toMatchObject({name:'AbortError'});
+  d.tick(0);
+  expect(crossing.retry).not.toHaveBeenCalled();
+  finish();
+  await vi.waitFor(()=>expect(ledger.total().bytes).toBe(44*2**20));
+  d.tick(250);
+  expect(crossing.retry).toHaveBeenCalledTimes(1);
+});

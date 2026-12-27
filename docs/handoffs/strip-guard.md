@@ -20,3 +20,5 @@ Studio timed high-east-walk, same baked inputs and 25 trains at 19:00 UTC on 28 
 | A | 45.686 | 46.822 | 58.487 | 60.698 | 473 | 442 |
 
 All exceeded 460 MiB, with 97 programs and 296.5 MiB peak geometry. All evicted S1 instead of S2. R16 was gone more than 13 seconds before any peak. Check S1 and S2 retention around the second mount separately. The timing alone cannot identify the retained allocations.
+
+A charged replacement reader used to look like a change of capacity. The regression reproduced six retry callbacks while no space had opened. R16 now rechecks whether it would actually fit after releasing held detail. A cancelled reader still counts until it drains. Repeated ticks and direct admission both wait, then one retry follows when room opens.

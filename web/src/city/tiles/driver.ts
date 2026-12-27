@@ -108,6 +108,16 @@ export class Driver {
   }
   private managed(id: string) { return this.host.boards.some(b => !b.pinned && b.id === id); }
   private state() { return JSON.stringify(this.ledger.total()); }
+  private peak(id: string) {
+    const high = !this.host.low;
+    return id === 'r16' ? cost((high?118:53)*2**20,high?1600000:800000,110)
+      : cost((high?66:20)*2**20,high?1150000:470000,52);
+  }
+  private blocked(id: string) {
+    const prior = this.refused.get(id);
+    if (prior === undefined) return false;
+    return id === 'r16' ? !this.ledger.fitsAfterRelease('children',this.peak(id)) : prior === this.state();
+  }
   tick(t: number) {
     if (t - this.last < 200) return;
     this.last = t;
@@ -121,8 +131,8 @@ export class Driver {
       // still-mounted row, then City checks permits again before removal.
       this.host.unmount(id,true);
     }
-    for (const [id, prior] of this.refused) {
-      if (prior === this.state() || mounted.has(id) || !this.keep(id)) continue;
+    for (const id of this.refused.keys()) {
+      if (this.blocked(id) || mounted.has(id) || !this.keep(id)) continue;
       this.refused.delete(id);
       this.crossing.retry();
       break;
@@ -131,11 +141,10 @@ export class Driver {
 
   async section<T>(id: string, run: () => Promise<T>, dropped: unknown) {
     if (!this.managed(id)) return run();
-    const key = 'near/'+id, high = !this.host.low;
-    if (this.refused.get(id) === this.state()) throw dropped;
+    const key = 'near/'+id;
+    if (this.blocked(id)) throw dropped;
     if (id === 'r16') this.crossing.reclaim();
-    const peak = id === 'r16' ? cost((high?118:53)*2**20,high?1600000:800000,110)
-      : cost((high?66:20)*2**20,high?1150000:470000,52);
+    const peak = this.peak(id);
     if (!this.ledger.charge(key,peak)) {
       this.refused.set(id,this.state());
       if (id === 'r16') this.crossing.resumeDetail();
