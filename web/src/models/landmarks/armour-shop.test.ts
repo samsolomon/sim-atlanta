@@ -92,6 +92,32 @@ describe('Armour shop Model Lab fixture', () => {
 });
 
 
+it('connects every west shop threshold to R16 through the west ladder', () => {
+  const key = (p: number[]) => p.join(',');
+  const neighbors = new Map<string, Set<string>>();
+  const westApproaches = shopRoads.map(({ west, passage }) => [passage[0], ...west]);
+  const routes = [leadFromR16, ...ladderLinks, ...storageRoads.map(r => r.points), ...westApproaches];
+  const diamonds = new Set(['28.67,-38.45', '-31.5,-33.64']);
+  for (const route of routes) {
+    // Skip the marked crossing node on each scissor, keeping the two chords separate.
+    const nodes = route.map(key).filter(node => !diamonds.has(node));
+    for (let i = 1; i < nodes.length; i++) {
+      for (const [a, b] of [[nodes[i - 1], nodes[i]], [nodes[i], nodes[i - 1]]]) {
+        if (!neighbors.has(a)) neighbors.set(a, new Set());
+        neighbors.get(a)!.add(b);
+      }
+    }
+  }
+  const reachable = new Set([key(leadFromR16[0])]);
+  for (const node of reachable) {
+    for (const next of neighbors.get(node) ?? []) reachable.add(next);
+  }
+  for (const { way, west, passage } of shopRoads) {
+    expect(reachable.has(key(passage[0])), `west threshold of way ${way}`).toBe(true);
+    expect(neighbors.get(key(west.at(-1)!))?.size, `west turnout of way ${way}`).toBeGreaterThanOrEqual(3);
+  }
+});
+
 it('keeps level B connected and prices only distinct stock geometry at the full and far tiers', () => {
   const key = (p: number[]) => p.join(',');
   const routes = [leadFromR16, ...ladderLinks, ...storageRoads.map(r => r.points)];

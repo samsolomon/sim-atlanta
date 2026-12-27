@@ -572,6 +572,27 @@ function build() {
     document.title = item.name + ' · Model Lab · Sim Atlanta';
     document.getElementById('blurb')!.textContent = item.description;
     landmarkScene = createLandmarkScene(model, treeQuality === 'low');
+    if (model === 'armour-shop') {
+      const bounds = new THREE.Box3().setFromObject(landmarkScene.group);
+      const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+      const padding = 25;
+      camera.far = Math.max(...Object.values(LANDMARKS[model].views).map(({ pos }) =>
+        sphere.center.distanceTo(new THREE.Vector3(...pos)) + sphere.radius + padding));
+      camera.updateProjectionMatrix();
+
+      // Move the directional light back along the same ray and fit in its own view space.
+      sun.position.setLength(sphere.radius + sphere.center.length() + 2 * padding);
+      const shadow = sun.shadow.camera;
+      shadow.position.copy(sun.position);
+      shadow.lookAt(sun.target.position);
+      shadow.updateMatrixWorld(true);
+      const litBounds = bounds.applyMatrix4(shadow.matrixWorldInverse).expandByScalar(padding);
+      Object.assign(shadow, {
+        left: litBounds.min.x, right: litBounds.max.x, bottom: litBounds.min.y, top: litBounds.max.y,
+        far: -litBounds.min.z,
+      });
+      shadow.updateProjectionMatrix();
+    }
     landmarkScene.setNight(night.value);
     scene.add(landmarkScene.group);
     landscapeReport.textContent = `${landmarkScene.triangles.toLocaleString()} triangles, ${landmarkScene.draws} draws before shadows.`;
@@ -1026,6 +1047,14 @@ function fitModel(animate: boolean) {
 }
 document.addEventListener('lab-layout', () => fitModel(true));
 
+function viewFov(fov: number) {
+  if (embedded || model !== 'armour-shop' || (activePreset !== 'Front' && activePreset !== 'Top')) return fov;
+  // The standalone sidebar can narrow the stage. Keep the full yard in the wide presets.
+  return THREE.MathUtils.radToDeg(2 * Math.atan(
+    Math.tan(THREE.MathUtils.degToRad(fov / 2)) * Math.max(1, 1.45 / camera.aspect),
+  ));
+}
+
 function view(name: string) {
   const v = presets[name];
   if (!v) return;
@@ -1037,7 +1066,7 @@ function view(name: string) {
   const dx = embedded ? 0 : station?.trainX ?? 0;
   camera.position.x += dx;
   controls.target.x += dx;
-  camera.fov = v.fov;
+  camera.fov = viewFov(v.fov);
   presetNear = camera.near = v.near ?? 0.1;
   camera.updateProjectionMatrix();
   controls.update();
@@ -1069,6 +1098,7 @@ function resize() {
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
   camera.aspect = w / Math.max(1, h);
+  if (!embedded && model === 'armour-shop' && activePreset) camera.fov = viewFov(presets[activePreset].fov);
   camera.updateProjectionMatrix();
   const pr = renderer.getPixelRatio();
   ink.uniforms.uTexel.value.set(1 / (w * pr), 1 / (h * pr));

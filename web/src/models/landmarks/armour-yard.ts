@@ -115,6 +115,7 @@ export function drawArmourFan(body: Builder, detail: YardDetail, drawSpine: (lin
   trains.name = yardStockName;
   trains.userData.truth = 'illustrative';
   const night = { value: 0 };
+  const simplifiedCars: Matrix4[] = [];
   const blue = LINE_COLORS.blue;
   const stock = detail === 'far' ? null : {
     cab: cq400Geometry({ cab: true, u0: 0, u1: .25 }, blue),
@@ -153,11 +154,14 @@ export function drawArmourFan(body: Builder, detail: YardDetail, drawSpine: (lin
         car.rotation.y = yaw;
         trains.add(car);
       } else {
-        silhouette(body, new Matrix4().makeRotationY(yaw).setPosition(p.x, railTop, p.z));
+        simplifiedCars.push(new Matrix4().makeRotationY(yaw).setPosition(p.x, railTop, p.z));
       }
     }
   }
-  return { trains, night };
+  // Keep the stock contiguous so the shadow pass can skip the rails and aprons.
+  const stockStart = body.pos.length / 3;
+  for (const matrix of simplifiedCars) silhouette(body, matrix);
+  return { trains, night, stockStart };
 }
 
 export function drawArmourMasts(body: Builder, lights: Builder) {

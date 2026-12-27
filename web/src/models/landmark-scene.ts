@@ -17,10 +17,10 @@ export const LANDMARKS = {
     description: 'Seven shop tracks, nine storage roads and illustrative parked trains.',
     views: {
       '¾ front': { pos: [209, 29, 45], target: [65, 6, 6], fov: 34 },
-      Front: { pos: [581, 24, -35], target: [41, 7, -28], fov: 19 },
+      Front: { pos: [581, 24, -35], target: [41, 7, -28], fov: 24 },
       Side: { pos: [238, 340, 278], target: [48, 7, -15], fov: 44 },
       Rear: { pos: [-218, 28, -36], target: [-76, 7, -5], fov: 34 },
-      Top: { pos: [12, 645, 20], target: [12, 0, -4], fov: 46 },
+      Top: { pos: [12, 645, 20], target: [12, 0, -4], fov: 52 },
     },
     build: createArmourShop,
   },

@@ -241,6 +241,11 @@ export function createArmourShop(low: boolean, scope: 'fan' | 'shop' | 'far' = '
   }));
   approaches.name = approachMeshName;
   approaches.receiveShadow = true;
+  if (yard) {
+    approaches.castShadow = true;
+    approaches.onBeforeShadow = () => approaches.geometry.setDrawRange(yard.stockStart, Infinity);
+    approaches.onAfterShadow = () => approaches.geometry.setDrawRange(0, Infinity);
+  }
   const group = new Group();
   group.name = 'Armour Yard';
   group.add(structure, approaches);
