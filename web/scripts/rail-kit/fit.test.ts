@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest';
 import { Box3, Mesh, Raycaster, Vector3 } from 'three';
 import { CAR_FLOOR, CAR_LENGTH, CAR_WIDTH } from '../../src/vignette/cq400';
+import { study } from './buckhead.preview';
+import { lenox, studySite } from './lenox.preview';
+import { medianStation } from './station-forms';
 import { boardingEdges } from './access';
 import { ladder, trainLength } from './armour';
 import armour from './armour.preview';
@@ -42,6 +45,18 @@ for (const low of [true,false]) {
       }
     });
   }
+  it('tracks asymmetric road edges and a wider cover, low='+low,()=>{
+    const {context} = medianStation({...study,
+      west:{...study.west,landing:39}, east:{...study.east,landing:31}},low,true);
+    for(const z of [169.75,196.25]) {
+      expect(top(context,-38,z)).toBeCloseTo(6.21);
+      expect(top(context,33,z)).toBeUndefined();
+    }
+    const {ground} = lenox(low,false,{...studySite,right:18},true);
+    expect(top(ground,20,3,8)).toBeCloseTo(6.54);
+    expect(top(ground,28,3,8)).toBeCloseTo(6.5);
+    expect(top(ground,35,3,8)).toBeCloseTo(6.42);
+  });
   it('joins both bridge landings and reaches both Peachtree sidewalks, low='+low,()=>{
     const [context] = station('buckhead').meshes;
     const [before] = station('buckhead',true).meshes;

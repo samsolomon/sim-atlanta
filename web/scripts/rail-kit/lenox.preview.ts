@@ -105,7 +105,7 @@ export function lenox(low: boolean, cut: boolean, site = studySite, access = fal
     for (const x of [.35,1.65]) box(x,z+16,.6,.54,street+4.4,.22,'#ffdd99',lights);
   }
   const lampVertices = lights.vertices;
-  if (access) forecourts(context,lights,street);
+  if (access) forecourts(context,lights,street,east);
   part('north entrance', () => entrance(-12));
   part('south entrance', () => entrance(149));
   function mesh(builder: Builder, name: string, lit = false) {

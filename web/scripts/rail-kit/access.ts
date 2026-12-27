@@ -49,35 +49,37 @@ export function walks(b: Builder, light: Builder, site: MedianSite) {
     b.box(14,.06,depth,0,deck+.03,z,paving);
     for (const side of [-1,1]) {
       b.box(.36,1.04,depth,side*6.8,deck+.58,z,parapet);
-      const px = side*(landing-5);
+      const width = (side < 0 ? site.west : site.east).landing;
+      const px = side*(width-5);
       b.box(.24,5,.24,px,deck+2.52,183+sign*14,parapet);
       b.box(.66,.32,2.5,px,deck+5,183+sign*13,parapet);
       lens(light,px,deck+4.83,183+sign*13,.55,2);
-      b.box(landing,.09,.35,side*landing/2,deck+.065,183+sign*13.25,kerb);
+      b.box(width,.09,.35,side*width/2,deck+.065,183+sign*13.25,kerb);
     }
   }
 }
 
-export function forecourts(b: Builder, lights: Builder, y: number) {
+export function forecourts(b: Builder, lights: Builder, y: number, east: number) {
+  const shift = east-18;
   // A single promenade on the east side of the cover. The southern
   // pavilion lies beyond the platform. Never drop a shaft onto the rails.
-  b.box(9,.52,205,22.5,y-.26,77,paving);
+  b.box(9,.52,205,22.5+shift,y-.26,77,paving);
   for (const [a,c] of [[-25.5,-1],[9,160],[170,179.5]])
-    b.box(1,.15,c-a,26.5,y+.075,(a+c)/2,kerb);
-  b.box(4,.52,205,38,y-.26,77,paving);
-  b.box(9,.48,205,31.5,y-.32,77,'#777676');
+    b.box(1,.15,c-a,26.5+shift,y+.075,(a+c)/2,kerb);
+  b.box(4,.52,205,38+shift,y-.26,77,paving);
+  b.box(9,.48,205,31.5+shift,y-.32,77,'#777676');
   for (const z of [-12,149]) {
-    b.box(2,.04,11,17,y+.02,z+17,paving);
-    b.box(10,.24,11,21,y+.12,z+6,hedge);
-    b.box(7,.24,6,21.5,y+.12,z+25.5,hedge);
+    b.box(2+shift,.04,11,17+shift/2,y+.02,z+17,paving);
+    b.box(10+shift,.24,11,21+shift/2,y+.12,z+6,hedge);
+    b.box(7,.24,6,21.5+shift,y+.12,z+25.5,hedge);
     // Lateral covered approach, with an open bay for the promenade.
-    lights.box(12.5,.1,.24,20.5,y+3.06,z+16,'#fff0cb');
-    b.box(13,.42,4,20.5,y+3.31,z+15,'#b5ad9e');
-    for (const x of [17,25]) {
+    lights.box(12.5+shift,.1,.24,20.5+shift/2,y+3.06,z+16,'#fff0cb');
+    b.box(13+shift,.42,4,20.5+shift/2,y+3.31,z+15,'#b5ad9e');
+    for (const x of [17,25+shift]) {
       b.box(.58,3.1,.58,x,y+1.55,z+16.6,parapet);
       b.box(1.3,.32,3.9,x,y+2.94,z+15,kerb);
     }
-    for (const dz of [12,14,16,18,20]) b.box(8,.02,.6,31.5,y-.07,z+dz,kerb);
+    for (const dz of [12,14,16,18,20]) b.box(8,.02,.6,31.5+shift,y-.07,z+dz,kerb);
   }
 }
 
