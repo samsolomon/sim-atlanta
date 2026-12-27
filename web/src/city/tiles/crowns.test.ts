@@ -3,7 +3,7 @@ import { farCrown, farCrownDay } from '../../landscape/far-crown';
 import { cellRandom } from '../../vignette/geom';
 import { layout } from './atlas';
 import { circleRecords, CrownReplay, replayBytes } from './crowns';
-import type { Row, Strip } from './packets';
+import { Reader, type Row, type Strip } from './packets';
 
 const west = { coverage: [-1000,-11300,-200,-10500], crowns: 1 } as Row;
 const east = { coverage: [-200,-11300,600,-10500], crowns: 0 } as Row;
@@ -90,4 +90,25 @@ it('leaves the last complete texture up through a failed reload and repaints the
   await vi.waitFor(()=>expect(publish).toHaveBeenCalledTimes(2));
   replay.dispose();
   expect(restore.mock.calls[0][1].aborted).toBe(true);
+});
+
+it.each([404,410])('freezes the published season when the pinned paint returns %i',async status=>{
+  const noop=()=>{}, publish=vi.fn();
+  const ctx={save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,setTransform:noop,
+    moveTo:noop,arc:noop,fill:noop};
+  const get=vi.fn(async()=>new Response(null,{status}));
+  const restore=vi.fn(async (_row:Row,signal:AbortSignal)=>{
+    await new Reader(get).packet({hash:'0'.repeat(64),bytes:10,ext:'png'},signal);
+  });
+  const replay=new CrownReplay(layout('mixed'),ctx as unknown as CanvasRenderingContext2D,
+    circleRecords(strip,bundle()),195,publish,restore);
+  try {
+    replay.add(west);
+    replay.setDay(93);
+    await vi.waitFor(()=>expect(restore.mock.calls[0]?.[1].aborted).toBe(true));
+    replay.setDay(312);
+    await new Promise(resolve=>setTimeout(resolve,350));
+    expect(get).toHaveBeenCalledOnce();
+    expect(publish).not.toHaveBeenCalled();
+  } finally { replay.dispose(); }
 });

@@ -3,7 +3,7 @@ import { breathe } from '../../core/slice';
 import { FAR_CROWN_SHADES, farCrown } from '../../landscape/far-crown';
 import { cellRandom } from '../../vignette/geom';
 import type { layout } from './atlas';
-import type { Row, Strip } from './packets';
+import { ExpiredRelease, type Row, type Strip } from './packets';
 
 type Plan = ReturnType<typeof layout>;
 export type Reload = (row: Row, draw: (bitmap: ImageBitmap) => void, signal: AbortSignal, retry: boolean) => Promise<void>;
@@ -127,7 +127,7 @@ export class CrownReplay {
   }
 
   setDay(day: number) {
-    if (this.target === day) return;
+    if (this.life.signal.aborted || this.target === day) return;
     this.target = day;
     if (!this.running && this.leaves.some(l=>l.day!==day)) void this.refresh();
   }
@@ -156,6 +156,9 @@ export class CrownReplay {
     } catch (error) {
       if (signal.aborted) return;
       if (!this.restore) throw error;
+      // The immutable pin has gone away. Freeze the last complete texture
+      // even when a later date change would otherwise restart the reader.
+      if (error instanceof ExpiredRelease) { this.life.abort(); return; }
       // A failed leaf stays dirty. Keep the GPU's last complete season
       // until every cell, including the hidden ones, has caught up.
       const wait = Math.min(5000,delay ? delay*2 : 250);

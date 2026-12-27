@@ -2,6 +2,7 @@
 // node web/scripts/tiles/join-budget.mjs PATH_TO_BUILD > combined.jsonl
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
+import { checkReturn } from './join-return.mjs';
 import { preview } from 'vite';
 import { open, sleep } from './cdp.mjs';
 
@@ -39,9 +40,19 @@ function instrument() {
     for (let i=0;i<1200 && !mosaic.areas.has('east-s2');i++) await step();
     if (!mosaic.areas.has('east-s2')) throw Error('S2 failed to mount');
     for (let i=0;i<20;i++) await step();
-    this.flip = events.length;
-    for (let z=-5300;z>=-6900;z-=10) { move(2000,z); await step(); }
-    for (let i=0;i<100;i++) await step();
+    const leg = this.leg = {eventStart:events.length,validationStart:actual.length,mounted:false};
+    const sample = async () => {
+      await step();
+      if (mosaic.areas.has('east-s1') && ledger.charged('near/east-s1') &&
+          actual.slice(leg.validationStart).some(a=>a.id==='east-s1')) leg.mounted = true;
+    };
+    for (let z=-5300;z>=-6900;z-=10) { move(2000,z); await sample(); }
+    for (let i=0;i<1200;i++) {
+      await sample();
+      if (leg.mounted && !c.pendingTarget() && Math.abs(c.target().z+6900)<1) break;
+    }
+    leg.target = {x:c.target().x,z:c.target().z};
+    leg.pending = !!c.pendingTarget();
     this.done = true;
   }};
 }
@@ -72,19 +83,17 @@ async function run(tier,time,west) {
     await evaluate('('+instrument+')()');
     if (west) {
       await evaluate('route.move(1000,-6400);true');
-      await until('stripTest.mosaic.areas.has("r16") && !stripTest.cityView.pendingTarget()',35000);
+      await until('stripTest.mosaic.areas.has("r16") && !stripTest.cityView.pendingTarget() && '+
+        'Math.abs(stripTest.cityView.target().z+6400)<1 && Math.abs(stripTest.cityView.target().x-1000)<1',35000);
     } else {
       await evaluate('route.reverse().catch(e=>route.error=String(e));true');
       await until('route.done || route.error',75000);
     }
-    const {events,actual,flip,error} = await evaluate('({events:route.events,actual:route.actual,flip:route.flip,error:route.error})');
+    const {events,actual,leg,error} = await evaluate('({events:route.events,actual:route.actual,leg:route.leg,error:route.error})');
     assert.ifError(error);
     const ids = west ? ['r16'] : ['east-s1','east-s2'];
     for (const id of ids) assert(actual.some(a=>a.id===id),tier+' missing validation for '+id);
-    if (!west) {
-      const s1 = events.slice(flip).find(e=>e.id==='near/east-s1');
-      assert(s1 && (tier==='high' || s1.s2),'S1 admission on reverse');
-    }
+    if (!west) checkReturn(tier,events,actual,leg);
     const charges = events.filter(e=>ids.some(id=>e.id==='near/'+id));
     const peak = {};
     const limit = tier==='low' ? [98*2**20,1500000,220] : [208*2**20,5500000,220];
@@ -92,7 +101,7 @@ async function run(tier,time,west) {
       peak[key] = Math.max(...charges.map(e=>e.total[key]));
       assert(peak[key]>0 && peak[key]<=limit[i],key+' outside budget');
     }
-    return {tier,time,route:west?'R16':'S1/S2',peak,actual,charges};
+    return {tier,time,route:west?'R16':'S1/S2',peak,actual,charges,leg};
   } finally { await browser.close(); browser = undefined; }
 }
 

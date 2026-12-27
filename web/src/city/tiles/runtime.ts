@@ -167,7 +167,7 @@ export class StripRuntime {
 
   // These immutable PNGs are also staged individually. The browser can
   // satisfy a hit from HTTP cache. On failure retry the same pinned hash
-  // bypassing that cache, without expiring the working scene.
+  // bypassing that cache. A missing pin stops only the paint replay.
   private reloadPaint: Reload = async (row, draw, owner, retry) => {
     const ref = row.paint[192];
     const reader = new Reader(retry

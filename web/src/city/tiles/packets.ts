@@ -75,13 +75,15 @@ export async function bounded(stream: ReadableStream<Uint8Array>, size: number, 
 
 export const json = (bytes: ArrayBuffer) => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
 
+export class ExpiredRelease extends Error {}
+
 // A missing immutable object expires this scene. Never repin an old tab.
 export class Reader {
   private expired = false;
   constructor(private readonly get: typeof fetch = fetch) {}
   active(signal: AbortSignal) {
     signal.throwIfAborted();
-    if (this.expired) throw Error('Expired strip release');
+    if (this.expired) throw new ExpiredRelease('Expired strip release');
   }
   async packet(ref: Packet, signal: AbortSignal) {
     this.active(signal);
