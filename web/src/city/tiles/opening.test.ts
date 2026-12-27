@@ -1,3 +1,4 @@
+import { VehicleFollow } from '../vehicle-follow';
 import { expect, it, vi } from 'vitest';
 import { StripOpening } from './opening';
 
@@ -72,4 +73,43 @@ it('requires Retry after failure even on a stationary approach',async()=>{
   finish();
   expect(await pending).toBe(true);
   expect(land).toHaveBeenCalledOnce();
+});
+
+it.each(['503','410','budget'])('releases a followed train to the mounted edge after %s',async reason=>{
+  const {host,gate} = fixture();
+  const follow = new VehicleFollow();
+  const train = {kind:'train',id:'gold',pathId:'north',tier:'scheduled'} as const;
+  follow.start(train);
+  const point = {x:1450,z:-6600};
+  const fix = {...train,...point,cars:[point],hidden:null};
+  follow.frame({...fix,z:-6400,cars:[{x:1450,z:-6400}]},p=>p.z>=-6500,0,false);
+  expect(follow.phase).toBe('drawn');
+  const frame = () => {
+    if (!gate.holdFollow(fix)) follow.frame(fix,p=>p.z>=-6500,100,false);
+  };
+  host.prepare.mockRejectedValueOnce(Error(reason));
+  frame();
+  expect(follow.active).toBe(true);
+  expect(await gate.start()).toBe(false);
+  frame();
+  expect(follow.phase).toBe('outside');
+  expect(follow.active).toBe(false);
+  expect(host.prepare).toHaveBeenCalledOnce();
+});
+
+it('frames the old board on failure and on repeat, then expands only on Retry',async()=>{
+  const {host,gate,note,finish} = fixture();
+  host.prepare.mockRejectedValueOnce(Error('503'));
+  const frame = vi.fn(()=>host.ready);
+  const board = () => { if (!gate.wait(frame,undefined,frame)) frame(); };
+  board();
+  expect(await gate.start()).toBe(false);
+  expect(frame.mock.results.map(r=>r.value)).toEqual([false]);
+  board();
+  expect(note).toHaveBeenCalledTimes(2);
+  expect(frame.mock.results.map(r=>r.value)).toEqual([false,false]);
+  const pending = gate.retry();
+  finish();
+  await pending;
+  expect(frame.mock.results.map(r=>r.value)).toEqual([false,false,true]);
 });

@@ -9,7 +9,7 @@ export class StripOpening {
   private failed = false;
   private disposed = false;
   private revealed = false;
-  private intent?: { land():void; point?:Point };
+  private intent?: { land():void; point?:Point; fallback?():void };
   constructor(private host: { readonly ready:boolean; mask:Box; prepare():Promise<void> },
       private note:(text:string|null)=>void, private publish:()=>void) {}
   get pending() { return this.intent?.point; }
@@ -24,10 +24,24 @@ export class StripOpening {
   }
   cancel() { this.intent = undefined; }
   dispose() { this.disposed = true; this.cancel(); }
-  wait(land:()=>void, point?:Point) {
+  holdFollow(point:Point) {
+    if (!this.contains(point.x,point.z) || this.host.ready || this.disposed) return false;
+    this.cancel();
+    if (this.failed) return false;
+    void this.start();
+    return true;
+  }
+  private showFailure() {
+    this.note('Buckhead couldn’t load. You can still explore the rest of City.');
+  }
+  wait(land:()=>void, point?:Point, fallback?:()=>void) {
     this.cancel();
     if (this.host.ready || (point && !this.contains(point.x,point.z))) return false;
-    this.intent = { land,point };
+    this.intent = { land,point,fallback };
+    if (this.failed) {
+      this.showFailure();
+      return false;
+    }
     void this.start();
     return true;
   }
@@ -46,7 +60,8 @@ export class StripOpening {
     }, () => {
       if (!this.disposed) {
         this.failed = true;
-        this.note('Buckhead couldn’t load. You can still explore the rest of City.');
+        this.showFailure();
+        this.intent?.fallback?.();
       }
       return false;
     }).finally(()=>{ this.attempt = undefined; });

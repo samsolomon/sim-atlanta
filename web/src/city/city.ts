@@ -2630,11 +2630,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       approachEast(1400, 0);
       approachNorth(1400, 0);
     };
-    const frameFullBoard = (includeNorth = false) => {
-      if (__CITY_STRIP__ && (includeNorth || query.get('open')==='board') &&
-          openingStrip?.wait(()=>frameFullBoard(includeNorth))) return;
-      const frame = square!.fullBoardFrame(__CITY_STRIP__ && bridge ? mosaic.southEdge : 1100, __CITY_STRIP__ && bridge ? bridge.mask[1] : mosaic.framedNorthEdge(includeNorth), midtown, camera.aspect);
-      if (__CITY_STRIP__ && bridge) {
+    const showBoard = (includeNorth:boolean) => {
+      const frame = square!.fullBoardFrame(__CITY_STRIP__ && bridge?.ready ? mosaic.southEdge : 1100, __CITY_STRIP__ && bridge?.ready ? bridge.mask[1] : mosaic.framedNorthEdge(includeNorth), midtown, camera.aspect);
+      if (__CITY_STRIP__ && bridge?.ready) {
         controls.maxDistance = Math.max(controls.maxDistance,frame.distance);
         const x = (bridge.mask[0] + bridge.mask[2])/2;
         mosaic.remember(x,frame.targetZ);
@@ -2643,6 +2641,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       }
       mosaic.remember(400, frame.targetZ);
       setView(frame.azimuth, frame.tilt, Math.min(controls.maxDistance, frame.distance), 400, frame.targetZ);
+    };
+    const frameFullBoard = (includeNorth = false) => {
+      const frame = () => showBoard(includeNorth);
+      if (__CITY_STRIP__ && (includeNorth || query.get('open')==='board') &&
+          openingStrip?.wait(frame, undefined, frame)) return;
+      frame();
     };
     // Open on a curated landmark shot (city/opening-shots.ts; Sam, 2026-11-28), not the full board,
     // so no one starts beyond the far switch. A link with its own camera (cam=, a share URL) is placed
@@ -3290,11 +3294,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // board follow runs to the mounted edge. Off the mosaic, a train heading east keeps its trip
     // (as "out of view") while King Memorial and its rail load, then falls back to downtown.
     let followBounds: typeof trainBounds | ((p: { x: number; z: number }) => boolean) = trainBounds;
-    const waitForStrip = __CITY_STRIP__ && fix && openingStrip?.contains(fix.x,fix.z) && !bridge?.ready;
-    if (__CITY_STRIP__ && waitForStrip) {
-      openingStrip?.cancel();
-      void openingStrip?.start();
-    }
+    const waitForStrip = __CITY_STRIP__ && fix && openingStrip?.holdFollow(fix);
     if (fix && mosaic && !waitForStrip) {
       mosaic.seek(fix);
       approachMosaic(fix.x, fix.z);
