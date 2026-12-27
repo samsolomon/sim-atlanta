@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
 import { expect, it } from 'vitest';
-import { farGroundAt, farRow, farWindows } from '../east-far';
+import { farGroundAt, farRow, farWindows, installFarRim } from '../east-far';
 import { decodeEastFar } from '../east-far-data';
 import type { PlaceholderAreaData } from '../placeholder-data';
 import type { Tile } from './atlas';
@@ -18,6 +18,19 @@ function tile(x: number, points: Uint16Array): Tile {
 function edge(data: PlaceholderAreaData, colors: Uint8Array, heights: Float32Array) {
   const { bounds, ground } = data.area;
   const { land, masses } = farRow({ ...data, join: heights }, colors, bounds);
+  // A failed opening still has the original exterior. On Retry the same
+  // held row must draw exactly what a later, freshly built one would.
+  const early = farRow(data,colors,bounds);
+  expect(early.masses.index!.count - masses.index!.count).toBe(6*(ground.cols-1));
+  expect(early.land.attributes.position.count).toBe(ground.cols*ground.rows);
+  farWindows(early.masses,[early.masses]);
+  installFarRim(early,data,heights,bounds);
+  farWindows(masses,[masses]);
+  for (const [actual,want] of [[early.land,land],[early.masses,masses]]) {
+    expect(actual.index!.array).toEqual(want.index!.array);
+    for (const key of Object.keys(want.attributes))
+      expect(actual.attributes[key].array).toEqual(want.attributes[key].array);
+  }
   const p = land.attributes.position, ix = land.index!.array;
   const seen = new Set<number>();
   let error = 0;
@@ -70,7 +83,7 @@ function edge(data: PlaceholderAreaData, colors: Uint8Array, heights: Float32Arr
     }
     expect(tops).toEqual([p.getY(col)]);
   }
-  for (let i=0;i<m.count;i++) if (m.getZ(i)===bounds.minZ && m.getY(i)===bottom)
+  for (const i of masses.index!.array) if (m.getZ(i)===bounds.minZ && m.getY(i)===bottom)
     expect([bounds.minX,bounds.maxX]).toContain(m.getX(i));
 }
 it.each([['r16',-1000,1800],['east-s1',1800,3500]] as const)('meets all of %s within 5 cm and drops the internal wall', (id,minX,maxX)=>{

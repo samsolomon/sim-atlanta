@@ -578,6 +578,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const areaFailures = new Map<string, string>();
   const openingStrip = __CITY_STRIP__ && bridge ? new StripOpening(bridge,
     note => areaResult('strip',note), () => {
+      eastFar?.installRim?.();
       updatePlinth(mosaicBase());
       renderer.shadowMap.needsUpdate = true;
     }, options.signal) : undefined;

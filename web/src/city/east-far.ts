@@ -111,7 +111,7 @@ export function farGroundAt(data: Pick<FarData, 'area' | 'ground' | 'join'>, x: 
 type FarData = PlaceholderAreaData & { join?: Float32Array };
 
 /** The white's ground grid with texture coordinates over the row. */
-export function farGround({ area, ground, join }: FarData, zero = 323.8): THREE.BufferGeometry {
+export function farGround({ area, ground, join }: FarGrid, zero = 323.8): THREE.BufferGeometry {
   const { cols, rows, step } = area.ground, b = area.bounds;
   const pos = new Float32Array(cols * rows * 3), uv = new Float32Array(cols * rows * 2);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
@@ -258,38 +258,14 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
     vertex(bx, b0, bz, nx, 0, nz, rgb); vertex(bx, b1, bz, nx, 0, nz, rgb); vertex(ax, a1, az, nx, 0, nz, rgb);
     index.push(p, p + 1, p + 2, p, p + 2, p + 3);
   };
-  // A footprint can cross a low fan vertex between two high corners.
-  // Extend the buried wall to the lowest vertex of each touched first-row
-  // cell. Keep the original storey datum for the night window pattern.
-  const bases = data.join && new Map<number,number>();
-  const { minX, minZ } = area.bounds;
-  const { step: stride, cols: width } = area.ground;
   let at = 0, tri = 0;
   for (let i = 0; i < ringN.length; i++) {
     const n = ringN[i], y0 = y[i * 2], y1 = y[i * 2 + 1];
     const sides = colors.subarray(i * 6, i * 6 + 3), top = colors.subarray(i * 6 + 3, i * 6 + 6);
     if (omit?.has(i)) { at += n; tri += (n - 2) * 3; continue; }
-    let foot = y0;
-    if (data.join) {
-      let left = Infinity, right = -Infinity, north = Infinity;
-      for (let k = 0; k < n; k++) {
-        const x = xz[2*(at+k)]/10 + area.ox - minX;
-        left = Math.min(left,x);
-        right = Math.max(right,x);
-        north = Math.min(north,xz[2*(at+k)+1]/10 + area.oz);
-      }
-      if (north <= minZ + stride) {
-        for (let c = Math.max(0,Math.floor(left/stride)); c <= Math.floor(right/stride) && c < width-1; c++) {
-          foot = Math.min(foot,ground[width+c],ground[width+c+1]);
-          for (let j = c*stride/5; j <= (c+1)*stride/5 && j < data.join.length; j++)
-            foot = Math.min(foot,Math.round(data.join[j]*10));
-        }
-      }
-    }
     for (let k = 0; k < n; k++) {
       const a = (at + k) * 2, b = (at + (k + 1) % n) * 2;
-      if (foot < y0) bases!.set(pos.length/3,y0/10);
-      wall(xz[a], xz[a + 1], xz[b], xz[b + 1], foot, foot, y1, y1, sides);
+      wall(xz[a], xz[a + 1], xz[b], xz[b + 1], y0, y0, y1, y1, sides);
     }
     const first = pos.length / 3;
     for (let k = 0; k < n; k++) vertex(xz[(at + k) * 2], y1, xz[(at + k) * 2 + 1], 0, 1, 0, top);
@@ -322,13 +298,8 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
   const { cols, rows, step } = area.ground, b = area.bounds, bottom = Math.round(area.bottomY * 10);
   const dx = (c: number) => Math.round((Math.min(b.minX + c * step, b.maxX) - area.ox) * 10);
   const dz = (r: number) => Math.round((Math.min(b.minZ + r * step, b.maxZ) - area.oz) * 10);
-  // The first side panel meets the same corner as the fine north rim.
-  // The skirt stores decimetres. The pinned edge is on that same grid.
-  const top = (c: number, r: number) => data.join && r === 0
-    ? Math.round(data.join[c === 0 ? 0 : data.join.length - 1] * 10)
-    : ground[r * cols + c];
   const edge = (c0: number, r0: number, c1: number, r1: number) =>
-    wall(dx(c0), dz(r0), dx(c1), dz(r1), bottom, bottom, top(c0,r0), top(c1,r1), skirt);
+    wall(dx(c0), dz(r0), dx(c1), dz(r1), bottom, bottom, ground[r0 * cols + c0], ground[r1 * cols + c1], skirt);
   // The skirt along the Freedom Parkway rim follows it, or it stands across the ramp.
   const rimEdge = (c: number, r: number, forward: boolean) => {
     const x0 = b.minX + c * step, size = step / FREEDOM_RIM.step, p = r * cols + c;
@@ -343,13 +314,12 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
     const x = b.minX + c * step;
     const bore = nearBoulevard(x, step);
     if (freedomCell(area, 'north', x)) rimEdge(c, 0, true);
-    else if (!data.join && !(area.id === 'east-s10' && b.minZ === boulevardRim.z && bore)) edge(c, 0, c + 1, 0);
+    else if (!(area.id === 'east-s10' && b.minZ === boulevardRim.z && bore)) edge(c, 0, c + 1, 0);
     if (freedomCell(area, 'south', x)) rimEdge(c, rows - 1, false);
     else if (!(area.id === 'east-s9' && b.maxZ === boulevardRim.z && bore)) edge(c + 1, rows - 1, c, rows - 1);
   }
   for (let r = 0; r + 1 < rows; r++) { edge(0, r + 1, 0, r); edge(cols - 1, r, cols - 1, r + 1); }
   const result = geometry(Int16Array);
-  if (bases?.size) result.userData.windowBases = bases;
   result.userData.buildingEnd = buildingEnd;
   return result;
 }
@@ -446,12 +416,78 @@ export type FarRow = {
   glows?: PcmFar['glows'];
 };
 
+type FarGrid = Pick<FarData, 'area' | 'ground' | 'join'>;
+function rowLand(data: FarGrid, strip: Rect, zero?: number) {
+  const land = farGround(data, zero), pos = land.getAttribute('position'), uv = land.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - strip.minX) / (strip.maxX - strip.minX), 1 - (pos.getZ(i) - strip.minZ) / (strip.maxZ - strip.minZ));
+  return land;
+}
+
+/** Fit either a fresh or an already drawn R16/S1 in place, once. These two
+ * rows have ordinary perimeter panels and no separate landmark meshes. */
+function fitRim(g: THREE.BufferGeometry, { area, ground }: FarGrid, join: Float32Array) {
+  const p = g.attributes.position, normal = g.attributes.normal;
+  const { minX, minZ } = area.bounds, { cols, rows, step } = area.ground;
+  // As in farWindows, each footprint has wall quads followed by roof
+  // vertices. Keep the storey datum if the fan exposes a wall base.
+  const bases = new Map<number,number>();
+  for (let i = 0; i < g.userData.buildingEnd;) {
+    const start = i;
+    let left = Infinity, right = -Infinity, north = Infinity;
+    while (i < g.userData.buildingEnd && normal.getY(i) === 0) {
+      const x = p.getX(i) - minX;
+      left = Math.min(left,x);
+      right = Math.max(right,x);
+      north = Math.min(north,p.getZ(i));
+      i += 4;
+    }
+    if (north <= minZ + step) {
+      const y = p.getY(start);
+      let foot = y;
+      for (let c = Math.max(0,Math.floor(left/step)); c <= Math.floor(right/step) && c < cols-1; c++) {
+        foot = Math.min(foot,ground[cols+c]/10,ground[cols+c+1]/10);
+        for (let j = c*step/5; j <= (c+1)*step/5 && j < join.length; j++) foot = Math.min(foot,join[j]);
+      }
+      if (Math.fround(foot) < y) for (let k=start; k<i; k+=4) {
+        bases.set(k,y);
+        p.setY(k,foot);
+        p.setY(k+1,foot);
+      }
+    }
+    while (i < g.userData.buildingEnd && normal.getY(i) !== 0) i++;
+  }
+  if (bases.size) g.userData.windowBases = bases;
+  // The skirt ends with alternating west/east panels. Match their
+  // north tops, then keep just the south panel of each north/south pair.
+  const side = p.count - 8*(rows-1);
+  p.setY(side+2,join[0]);
+  p.setY(side+7,join[join.length-1]);
+  const ix = g.index!.array;
+  const end = ix.length - 12*(rows-1);
+  let to = end - 12*(cols-1);
+  for (let from=to+6; from<end; from+=12) {
+    ix.copyWithin(to,from,from+6);
+    to += 6;
+  }
+  ix.copyWithin(to,end);
+  g.setIndex(new THREE.BufferAttribute(ix.subarray(0,to+ix.length-end),1));
+  g.boundingBox = g.boundingSphere = null;
+}
+
+/** Upgrade the exterior once, without fetching, repainting or retaining
+ * the city's context. Release uploaded buffers before changing the index. */
+export function installFarRim(row: FarRow, grid: FarGrid, join: Float32Array, strip: Rect, zero?: number) {
+  row.land.dispose();
+  row.land = rowLand({ ...grid,join },strip,zero);
+  row.masses.dispose();
+  fitRim(row.masses,grid,join);
+}
+
 /** A row's geometry in the strip's shared frame. */
 export function farRow(data: FarData, colors: Uint8Array, strip: Rect, zero?: number,
   rail?: NonNullable<Parameters<typeof farMasses>[2]> & { high?: boolean }, bridge?: THREE.BufferGeometry | null,
   buildings?: Parameters<typeof pcmFarForm>[0]): FarRow {
-  const land = farGround(data, zero), pos = land.getAttribute('position'), uv = land.getAttribute('uv') as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - strip.minX) / (strip.maxX - strip.minX), 1 - (pos.getZ(i) - strip.minZ) / (strip.maxZ - strip.minZ));
+  const land = rowLand(data,strip,zero);
   // Ponce City Market's own far form, in place of its baked boxes; never both.
   let pcm = buildings ? pcmFarForm(buildings, (x, z) => farGroundAt(data, x, z) ?? 0, farBuffers) : null;
   const omit = pcm ? claimed(data, pcm.covers) : undefined;
@@ -478,6 +514,7 @@ export function farRow(data: FarData, colors: Uint8Array, strip: Rect, zero?: nu
   }
   if (pcm) masses = mergeRows([masses, pcm.body]);
   masses.userData.buildingEnd = buildingEnd;
+  if (data.join) fitRim(masses,data,data.join);
   const glows = pcm?.glows;
   const row = rail && hulseyRow(rail.city), join = row && handoffPieces(row, rail.runs);
   if (!join) return { land, masses, glows };
@@ -533,7 +570,7 @@ export function farWindows(draw: THREE.BufferGeometry, parts: readonly THREE.Buf
   draw.setAttribute('aBase', new THREE.BufferAttribute(bases, 1));
 }
 
-type Held = FarRow & { paint?: Paint; railGround?: Pick<PlaceholderAreaData, 'area' | 'ground'>; shown: boolean; joined?: boolean; lamps?: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; peak: number }[] };
+type Held = FarRow & { paint?: Paint; pendingRim?: FarGrid; railGround?: Pick<PlaceholderAreaData, 'area' | 'ground'>; shown: boolean; joined?: boolean; lamps?: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; peak: number }[] };
 
 declare const __CITY_STRIP__: boolean;
 export function createEastFar(o: {
@@ -686,6 +723,29 @@ export function createEastFar(o: {
     }
   }
 
+  // Before publication the north wall is still exterior. Keep only a
+  // copy of the small height grid, never the whole decoded far packet.
+  function awaitRim(row: string, data: FarData) {
+    if (__CITY_STRIP__ && o.bridge && !data.join && (row === 'r16' || row === 'east-s1')) {
+      held.get(row)!.pendingRim = { area:data.area, ground:data.ground.slice() };
+      // Publication may have overtaken an asynchronous load.
+      if (o.bridge.rim) installRim();
+    }
+  }
+  function installRim() {
+    for (const entry of held.values()) {
+      const grid = entry.pendingRim;
+      const join = grid && o.bridge?.rim?.(grid.area);
+      if (!grid || !join) continue;
+      const west = grid.area.id === 'r16';
+      installFarRim(entry,grid,join,west ? grid.area.bounds : o.strip,o.sceneZeroM);
+      entry.pendingRim = undefined;
+      if (west && r16) r16.land.geometry = entry.land;
+      else if (entry.shown) dirty = true;
+    }
+    if (dirty) rebuild();
+  }
+
   async function load(row: string) {
     const state = inputs.get(row)!;
     const signals = [state.controller.signal, ...(o.signal ? [o.signal] : [])];
@@ -728,6 +788,7 @@ export function createEastFar(o: {
       farWindows(form.masses, [form.masses]);
       r16.masses.geometry = form.masses;
       held.set(row, { ...form, paint, shown: false });
+      awaitRim(row,data);
       return;
     }
     // Spread over frames, as a row's own build is.
@@ -759,6 +820,7 @@ export function createEastFar(o: {
     const railGround = rail.length && hulseyRow(city)
       ? { area: far.area.area, ground: far.area.ground.slice() } : undefined;
     held.set(row, { ...form, paint, lamps, railGround, shown: false });
+    awaitRim(row,data);
   }
 
   function request(row: string, now = performance.now()) {
@@ -796,7 +858,7 @@ export function createEastFar(o: {
 
   return {
     group,
-    ...(__CITY_STRIP__ && o.bridge ? { unavailable(id: string) {
+    ...(__CITY_STRIP__ && o.bridge ? { installRim, unavailable(id: string) {
       const state = inputs.get(id);
       return failed.has(id) ? !state || state.retries >= 1 : (state?.retries ?? 0) >= 2;
     }} : {}),

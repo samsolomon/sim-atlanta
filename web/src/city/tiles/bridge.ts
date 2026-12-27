@@ -22,7 +22,10 @@ export function sharedCost(look: Look, tier: Tier) {
   // R16 and S1 add 787 intermediate vertices and triangles. Allow four
   // copies (staging, held, merged and GPU), plus the 901 shared heights.
   const rim = 787;
-  return cost(901*4 + 4*rim*(32+6) + c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
+  // While replacing two exterior grids, include their old land buffers
+  // (position, normal, UV, two triangles/cell) and copied height samples.
+  const pending = (71+44)*21*(32+12+2);
+  return cost(pending + 901*4 + 4*rim*(32+6) + c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
     rim + c.triangles! + largest('triangles') + 150024, c.separateDraws! + 2 + 32);
 }
 
@@ -117,12 +120,16 @@ export class Bridge implements StripHost {
         this.life.signal.throwIfAborted();
         if (!runtime.selection.charge('shared',shared)) throw Error('Shared strip budget');
       });
-      this.rim = readRim(runtime.atlas!.tiles.values());
+      if (runtime.atlas) this.rim = readRim(runtime.atlas.tiles.values());
       this.look = look;
       this.rows.push(...rows);
       trace?.('cover-ready',rows.length);
       this.retryPaint();
     } catch (e) {
+      // The pinned group may already have attached when rim validation
+      // rejects it. Retry must reload it, leaving no partial extension.
+      runtime.selection.release('strip-base');
+      this.rim = undefined;
       runtime.resetOpening();
       throw e;
     } finally { this.driver?.finishOpening(this.life.signal.aborted); }

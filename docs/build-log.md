@@ -7874,3 +7874,5 @@ In [Ansley Park in January](log/seasons-far/01-winter.webp), we kept every circl
 A black line ran through the trees at the edge of Buckhead. Turning off the ink left a sliver of brown. From the side it was the wall of the old board. At one point its coarse ground stood 3.375 metres above the strip. Farther east the strip stood 3.575 metres above the board.
 
 The strip already carried all 901 heights along the 4.5 km edge, even in the view from far away. In the candidate we split one triangle per boundary cell to follow those heights and took out the inside wall. The black line disappeared in rain and clear weather on Low and High. The tree paint still changes abruptly at the edge.
+
+The old wall still has a job while Buckhead loads. On a failed opening we counted 70 and 43 coarse intervals along the two exposed rows. At first, even a successful Retry left those rows unchanged. Now the same two rows switch to 560 and 340 intervals when the cover arrives, without downloading either row again.
