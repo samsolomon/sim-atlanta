@@ -26,8 +26,8 @@ export function stripTiming(): Plugin {
     } else if (id.endsWith('/city/east-far.ts')) {
       after('function request(row: string, now = performance.now()) {', 'far-request', 'row');
       after('entry.shown = on;', 'far-visible', 'row, on');
-      after('held.set(row, { ...form, shown: false });', 'far-published', 'row');
-      after(code.includes('held.set(row,entry);') ? 'held.set(row,entry);' : 'held.set(row, { ...form, lamps, railGround, shown: false });', 'far-published', 'row');
+      after('held.set(row, { ...form, paint, shown: false });', 'far-published', 'row');
+      after(code.includes('held.set(row,entry);') ? 'held.set(row,entry);' : 'held.set(row, { ...form, paint, lamps, railGround, shown: false });', 'far-published', 'row');
     } else if (id.endsWith('/core/slice.ts')) {
       after('const worked = sliceInput.workedMs;', 'slice', 'deadline-start, after-start, false, o.work?.traceRow ?? \'shared\'');
       after('if (r.done) { if (st) st.frames++;', 'slice', 'deadline-start, after-start, true, o.work?.traceRow ?? \'shared\'');

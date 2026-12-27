@@ -46,13 +46,13 @@ export default defineConfig(env=>{
     strip ??= makeStrip();`);
         replace('    const lamps = form.glows',`    const detail=publish(row,token,prepared,form.land);\n    const coarseMasses = form.masses;\n    form.masses = combine(form.masses,detail);
     const lamps = form.glows`);
-        replace('const trees = (city.trees ?? []).slice(0, city.treeLowCount);',
-          "const trees = scale && hasDetail(row) ? [] : (city.trees ?? []).slice(0, city.treeLowCount);");
-        replace("row: string, rail: readonly RowRailRun[]) {","row: string, rail: readonly RowRailRun[], scale?:number) {");
+        replace('const trees = city.trees ?? [], count =',
+          "const trees = scale && hasDetail(row) ? [] : city.trees ?? [], count =");
+        replace("row: string, rail: readonly RowRailRun[], day: number) {","row: string, rail: readonly RowRailRun[], day: number, scale?:number) {");
         replace("undefined, FAR.pxPerM[quality]","undefined, scale ?? FAR.pxPerM[quality]");
         replace("    const lamps = form.glows",`
     if(detail.length && (row==='east-s10'||row==='east-s11')){
-      const sharp=farMap(city,o.quality,row,rail,1.5);
+      const sharp=farMap(city,o.quality,row,rail,day,1.5).texture;
       sharp.colorSpace=THREE.SRGBColorSpace;
       sharp.anisotropy=4;
       const ground=new THREE.Mesh(farGround(far.area,o.sceneZeroM),groundMaterial(sharp,{value:0},o.sceneZeroM));
@@ -72,8 +72,8 @@ export default defineConfig(env=>{
     }`);
         replace('wanted = farRows(view, new Set(held.keys()));',
           'wanted = rankRows(farRows(view,new Set(held.keys())),view.visible,view.built);');
-        replace('    held.set(row, { ...form, lamps, railGround, shown: false });',`
-    const entry={ ...form, lamps, railGround, shown: false };
+        replace('    held.set(row, { ...form, paint, lamps, railGround, shown: false });',`
+    const entry={ ...form, paint, lamps, railGround, shown: false };
     const previous=held.get(row);
     if(previous)dropLamps(previous);
     held.set(row,entry);
