@@ -31,50 +31,75 @@ const darkGlass = ['#375869', '#406477', '#496c7e'];
 const stone = '#a99f8c';
 const roof = '#757a79';
 
-/** The occupied triangular wings sit upright beside the sloped mechanical screens. */
-function drawHundredCrown(shell: NonNullable<ReturnType<typeof localLandmarkShell>>, low: boolean) {
-  const { body, lights, prism, facade } = shell;
-  const ring = TERMINUS_PLANS.hundred;
-  const { hundredDiagonalToe: toe, hundredCrown: crest, hundredGlass: boxRoof } = TERMINUS_LEVELS;
-  const at = ([x, z]: P2, y: number) => [x, y, z];
-  const mix = (a: P2, b: P2, t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  const random = rng(100);
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i], b = ring[(i + 1) % ring.length];
-    const aHigh = i % 2 === 1;
-    const high = aHigh ? a : b;
-    const span = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const face = (t: number, y: number, offset: number) => {
-      const [x, z] = mix(a, b, t);
-      return [x + offset * (b[1] - a[1]) / span, y, z - offset * (b[0] - a[0]) / span];
-    };
-    const head = (t: number) => toe + (crest - toe) * (aHigh ? 1 - t : t);
-    body.tri(at(a, toe), at(high, crest), at(b, toe), '#a1b2bb');
+const finCount = 15;
+const finWidth = 1.15;
+const hundredGlass = ['#7d94a6', '#8098aa', '#859bad', '#8196aa'];
 
-    // Keep the same horizontal floor and mullion rhythm as the curtain wall below the toe.
-    const bays = Math.round(span / (low ? 7.5 : 4));
-    const rows = 19;
-    const pitch = (crest - toe) / rows;
-    for (let row = 0; row < rows; row++) {
-      const sill = toe + (row + .03) * pitch;
-      const top = sill + .94 * pitch;
-      const tSill = (sill - toe) / (crest - toe);
-      for (let bay = 0; bay < bays; bay++) {
-        const l = Math.max((bay + .045) / bays, aHigh ? 0 : tSill);
-        const r = Math.min((bay + .955) / bays, aHigh ? 1 - tSill : 1);
-        if (l >= r) continue;
-        const glass = random() < .05 ? lights : body;
-        const color = officeGlass[Math.floor(random() * officeGlass.length)];
-        const upperL = Math.min(top, head(l));
-        const upperR = Math.min(top, head(r));
-        if (upperL > sill + 1e-6 && upperR > sill + 1e-6) {
-          glass.quad(face(l, sill, .07), face(l, upperL, .07), face(r, upperR, .07), face(r, sill, .07), color);
-        } else if (upperL > sill + 1e-6) {
-          glass.tri(face(l, sill, .07), face(l, upperL, .07), face(r, sill, .07), color);
-        } else if (upperR > sill + 1e-6) {
-          glass.tri(face(l, sill, .07), face(r, upperR, .07), face(r, sill, .07), color);
+type TerminusShell = NonNullable<ReturnType<typeof localLandmarkShell>>;
+
+/** One bay layout for the lobby and upright glass, all the way to the diagonal. */
+function drawHundredWall(shell: TerminusShell, low: boolean) {
+  const { body, lights } = shell;
+  const ring = TERMINUS_PLANS.hundred;
+  const { hundredDiagonalToe: toe, hundredCrown: crest } = TERMINUS_LEVELS;
+  const glassColor = rng(100);
+  const occupancy = rng(105);
+  const floor = 4;
+  const lobbyTop = 8;
+  const bays = finCount + 1;
+
+  for (let i = 0; i < ring.length; i++) {
+    const [x, z] = ring[i], [endX, endZ] = ring[(i + 1) % ring.length];
+    const dx = endX - x, dz = endZ - z, span = Math.hypot(dx, dz);
+    const aHigh = i % 2 === 1;
+    const high = aHigh ? [x, crest, z] : [endX, crest, endZ];
+    body.tri([x, toe, z], high, [endX, toe, endZ], '#a1b2bb');
+    const face = (t: number, y: number, offset: number) =>
+      [x + dx * t + dz / span * offset, y, z + dz * t - dx / span * offset];
+    const head = (t: number) => toe + (crest - toe) * (aHigh ? 1 - t : t);
+    const halfFin = finWidth / (2 * span);
+    // Tuck the glass behind each fin to cover raster gaps where short panes meet a long edge.
+    const reveal = halfFin - .025 / span;
+
+    // Cut a bay or room against the sloping roof. Both glass and fins use this same profile.
+    const panel = (mesh: typeof body, left: number, right: number, sill: number, top: number, color: string, offset = .07) => {
+      const clip = (sill - toe) / (crest - toe);
+      const l = Math.max(left, aHigh ? 0 : clip);
+      const r = Math.min(right, aHigh ? 1 - clip : 1);
+      if (l >= r) return;
+      const upperL = Math.min(top, head(l));
+      const upperR = Math.min(top, head(r));
+      const a = face(l, sill, offset), b = face(l, upperL, offset);
+      const c = face(r, upperR, offset), d = face(r, sill, offset);
+      if (upperL <= sill + 1e-6) mesh.tri(a, c, d, color);
+      else if (upperR <= sill + 1e-6) mesh.tri(a, b, d, color);
+      else mesh.quad(a, b, c, d, color);
+    };
+
+    for (let bay = 0; bay < bays; bay++) {
+      const left = bay / bays + (bay === 0 ? 0 : reveal);
+      const right = (bay + 1) / bays - (bay === bays - 1 ? 0 : reveal);
+      panel(occupancy() < .6 ? lights : body, left, right, .65, 7.8, '#496c7e');
+      // Coarse reflected bands keep the glass tall, with no ledge at the 68 m join.
+      const paneHeight = (low ? 4 : 2) * floor;
+      const bayTop = head(aHigh ? left : right);
+      const roomTop = head(aHigh ? right : left);
+      for (let sill = lobbyTop; sill < bayTop; sill += paneHeight) {
+        const color = hundredGlass[Math.floor(glassColor() * hundredGlass.length)];
+        const paneTop = sill + paneHeight;
+        let glassSill = sill;
+        for (let level = sill; level + floor <= Math.min(paneTop, roomTop); level += floor) {
+          if (occupancy() >= .05) continue;
+          if (glassSill < level) panel(body, left, right, glassSill, level, color);
+          panel(lights, left, right, level, level + floor, color);
+          glassSill = level + floor;
         }
+        if (glassSill < paneTop) panel(body, left, right, glassSill, paneTop, color);
       }
+    }
+    for (let fin = 1; fin <= finCount; fin++) {
+      const t = fin / bays;
+      panel(body, t - halfFin, t + halfFin, .65, crest, '#e6e9e3', .09);
     }
 
     // The sloping frame is 1.45 m across the wall. The high corner clips the upper end.
@@ -88,6 +113,14 @@ function drawHundredCrown(shell: NonNullable<ReturnType<typeof localLandmarkShel
     if (aHigh) lights.quad(summit, belowSummit, innerTip, tip, '#c1c7c5');
     else lights.quad(summit, tip, innerTip, belowSummit, '#c1c7c5');
   }
+}
+
+function drawHundredCrown(shell: TerminusShell, low: boolean) {
+  const { body, lights, prism, facade } = shell;
+  const ring = TERMINUS_PLANS.hundred;
+  const { hundredDiagonalToe: toe, hundredCrown: crest, hundredGlass: boxRoof } = TERMINUS_LEVELS;
+  const at = ([x, z]: P2, y: number) => [x, y, z];
+  const mix = (a: P2, b: P2, t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
   for (const [left, right, corner] of [[ring[1], ring[3], ring[2]], [ring[3], ring[1], ring[0]]]) {
     // Parallel frit bars cross the leaning plane and are clipped by the two diagonal edges.
@@ -125,28 +158,31 @@ function drawHundredCrown(shell: NonNullable<ReturnType<typeof localLandmarkShel
 
 export function createTerminus(low: boolean) {
   const site: VBuilding = { id: 'lab:terminus', rings: [rect(-27, -116, 44, 119)], h: null, floors: null };
-  const shell = localLandmarkShell([site], site, 'Terminus', [0, 0], [1, 0], [], 0, 0)!;
+  // Keep the inset and neighbouring towers' existing window colours and room lights.
+  // Their shared sequence previously followed four lobby rows and four sets of 15 office rows.
+  const facadeRandom = rng(1976);
+  const oldPaneCount = 4 * 12 + 15 * (low ? 2 * (7 + 6) : 4 * 12);
+  for (let i = 0; i < oldPaneCount * 2; i++) facadeRandom();
+  const shell = localLandmarkShell([site], site, 'Terminus', [0, 0], [1, 0], [], 0, 0, facadeRandom)!;
   const { prism } = shell;
   const { hundred, twoHundred, residence, garage } = TERMINUS_PLANS;
   const h = TERMINUS_LEVELS;
 
-  function cladding(plan: P2[], base: number, top: number, rows: number, kind: 'office' | 'home' | 'lobby') {
+  function cladding(plan: P2[], base: number, top: number, rows: number, kind: 'home' | 'lobby') {
     const home = kind === 'home';
     const lobby = kind === 'lobby';
     for (let i = 0; i < plan.length; i++) {
       shell.facade(plan[i], plan[(i + 1) % plan.length], base, top, rows,
-        lobby ? 4 : home ? 5.7 : low ? 7.5 : 4,
-        home ? .83 : lobby ? .81 : .91, home ? .82 : .94,
-        home || lobby ? darkGlass : officeGlass, lobby ? .6 : home ? .11 : .075);
+        lobby ? 4 : 5.7, home ? .83 : .81, home ? .82 : .94,
+        darkGlass, lobby ? .6 : .11);
     }
   }
 
   // Terminus 100: low street canopy, full-height glazed square and a diagonal lantern screen.
   prism(hundred, 0, 8, stone, roof, { wall: surfaces.stucco() });
-  cladding(hundred, .65, 7.8, 1, 'lobby');
   prism(rect(-20.5, 111, 31.5, 118), 7.4, 8, '#bebdb4', '#929995');
   prism(hundred, 8, h.hundredDiagonalToe, '#a1b2bb', '#425b67');
-  cladding(hundred, 8, h.hundredDiagonalToe, 15, 'office');
+  drawHundredWall(shell, low);
   drawHundredCrown(shell, low);
 
   // 10 Terminus Place: a single garage plate. The roof garden occupies the exposed part of
