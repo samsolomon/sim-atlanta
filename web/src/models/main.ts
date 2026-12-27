@@ -1081,7 +1081,10 @@ resize();
 
 function setNight(on: boolean) {
   night.value = on ? 1 : 0;
-  const yardFloodlit = on && model === 'armour-shop';
+  const armour = model === 'armour-shop';
+  const yardFloodlit = on && armour;
+  sun.color.set(armour ? '#eef4ff' : '#fff3df');
+  hemi.groundColor.set(armour ? '#a2a6a3' : '#a08f78');
   hemi.intensity = on ? (yardFloodlit ? .80 : .50) : 1.5;
   hemi.color.set(on ? (yardFloodlit ? '#879bc1' : '#5d6fa8') : '#eef2f8');
   sun.intensity = on ? (yardFloodlit ? 1.05 : .15) : 2.6;

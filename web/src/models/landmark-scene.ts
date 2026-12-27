@@ -14,13 +14,13 @@ interface LandmarkEntry {
 export const LANDMARKS = {
   'armour-shop': {
     name: 'Armour Yard repair shop',
-    description: 'The Armour Rail Services Facility and its seven mapped shop-track approaches.',
+    description: 'Seven shop tracks, nine storage roads and illustrative parked trains.',
     views: {
       '¾ front': { pos: [209, 29, 45], target: [65, 6, 6], fov: 34 },
-      Front: { pos: [596, 35, 65], target: [60, 7, 8], fov: 17 },
-      Side: { pos: [191, 203, 372], target: [-8, 7, 2], fov: 40 },
+      Front: { pos: [581, 24, -35], target: [41, 7, -28], fov: 19 },
+      Side: { pos: [238, 340, 278], target: [48, 7, -15], fov: 44 },
       Rear: { pos: [-218, 28, -36], target: [-76, 7, -5], fov: 34 },
-      Top: { pos: [0, 540, .1], target: [0, 0, 0], fov: 33 },
+      Top: { pos: [12, 645, 20], target: [12, 0, -4], fov: 46 },
     },
     build: createArmourShop,
   },
@@ -59,15 +59,18 @@ export function createLandmarkScene(id: LandmarkKind, low: boolean) {
   model.group.traverse(object => { if (object instanceof Mesh) meshes.push(object); });
   const triangles = meshes.reduce((total, { geometry }) =>
     total + (geometry.index?.count ?? geometry.getAttribute('position').count) / 3, 0);
-  const bytes = meshes.reduce((total, { geometry }) =>
-    total + (geometry.index?.array.byteLength ?? 0)
-    + Object.values(geometry.attributes).reduce((size, attribute) => size + attribute.array.byteLength, 0), 0);
+  const geometries = new Set(meshes.map(mesh => mesh.geometry));
+  const buffers = new Set([...geometries].flatMap(geometry => [
+    ...(geometry.index ? [geometry.index.array.buffer] : []),
+    ...Object.values(geometry.attributes).map(attribute => attribute.array.buffer),
+  ]));
+  const bytes = [...buffers].reduce((total, buffer) => total + buffer.byteLength, 0);
   return {
     ...model, triangles, bytes, draws: meshes.length,
     dispose() {
       model.group.removeFromParent();
       const materials = new Set(meshes.flatMap(mesh => mesh.material));
-      for (const mesh of meshes) mesh.geometry.dispose();
+      for (const geometry of geometries) geometry.dispose();
       for (const material of materials) material.dispose();
     },
   };

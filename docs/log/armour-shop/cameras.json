@@ -28,6 +28,48 @@
       "distance": 540,
       "fov": 15
     },
+    "fan": {
+      "target": [
+        50,
+        3.4,
+        -29
+      ],
+      "direction": [
+        1,
+        0.029,
+        -0.035
+      ],
+      "distance": 540,
+      "fov": 19
+    },
+    "overview": {
+      "target": [
+        24,
+        2,
+        -9
+      ],
+      "direction": [
+        0.35,
+        0.83,
+        0.25
+      ],
+      "distance": 540,
+      "fov": 53
+    },
+    "seam": {
+      "target": [
+        -356,
+        7,
+        226
+      ],
+      "direction": [
+        0.53,
+        0.62,
+        0.52
+      ],
+      "distance": 150,
+      "fov": 42
+    },
     "aerial": {
       "target": [
         -6,
@@ -61,45 +103,105 @@
     "high": {
       "shell": [
         {
-          "triangles": 1662,
-          "bytes": 129636,
+          "triangles": 1854,
+          "bytes": 144612,
           "shader": "MeshLambertMaterial",
           "textureCount": 0
         },
         {
-          "triangles": 368,
-          "bytes": 19872,
+          "triangles": 440,
+          "bytes": 23760,
           "shader": "MeshLambertMaterial",
           "textureCount": 0
         }
       ],
       "approach": {
-        "triangles": 19408,
-        "bytes": 1048032,
+        "triangles": 27812,
+        "bytes": 1501848,
         "shader": "MeshLambertMaterial",
         "textureCount": 0
+      },
+      "stock": {
+        "triangles": 28048,
+        "bytes": 672000,
+        "draws": 12
+      },
+      "combined": {
+        "triangles": 58154,
+        "bytes": 2342220,
+        "draws": 15
+      },
+      "shellWithoutMasts": {
+        "triangles": 2086,
+        "bytes": 152532,
+        "draws": 2
+      },
+      "approachWithoutFan": {
+        "triangles": 19408,
+        "bytes": 1048032,
+        "draws": 1
+      },
+      "far": {
+        "triangles": 7306,
+        "bytes": 422700,
+        "draws": 3
+      },
+      "farRailAndStock": {
+        "triangles": 5852,
+        "bytes": 316008,
+        "draws": 1
       }
     },
     "low": {
       "shell": [
         {
-          "triangles": 982,
-          "bytes": 76596,
+          "triangles": 1174,
+          "bytes": 91572,
           "shader": "MeshLambertMaterial",
           "textureCount": 0
         },
         {
-          "triangles": 208,
-          "bytes": 11232,
+          "triangles": 280,
+          "bytes": 15120,
           "shader": "MeshLambertMaterial",
           "textureCount": 0
         }
       ],
       "approach": {
-        "triangles": 3820,
-        "bytes": 206280,
+        "triangles": 9770,
+        "bytes": 527580,
         "shader": "MeshLambertMaterial",
         "textureCount": 0
+      },
+      "stock": {
+        "triangles": 28048,
+        "bytes": 672000,
+        "draws": 12
+      },
+      "combined": {
+        "triangles": 39272,
+        "bytes": 1306272,
+        "draws": 15
+      },
+      "shellWithoutMasts": {
+        "triangles": 1246,
+        "bytes": 90852,
+        "draws": 2
+      },
+      "approachWithoutFan": {
+        "triangles": 3820,
+        "bytes": 206280,
+        "draws": 1
+      },
+      "far": {
+        "triangles": 7306,
+        "bytes": 422700,
+        "draws": 3
+      },
+      "farRailAndStock": {
+        "triangles": 5852,
+        "bytes": 316008,
+        "draws": 1
       }
     }
   }

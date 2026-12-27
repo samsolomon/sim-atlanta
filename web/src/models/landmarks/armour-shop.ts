@@ -2,11 +2,12 @@ import { DoubleSide, Group, Mesh, MeshLambertMaterial } from 'three';
 import { localLandmarkShell } from '../../city/landmark-shell';
 import { surfaces } from '../../materials';
 import { groundTrack } from '../../terrain/track-bed';
-import { Builder, compactAttributes, type P2 } from '../../vignette/geom';
+import { Builder, Line, compactAttributes, type P2 } from '../../vignette/geom';
+import { drawArmourFan, drawArmourMasts, drawYardRoad } from './armour-yard';
 import { shopFootprint, shopLadder, shopRoads } from './armour-shop-plan';
 
-const concrete = '#c2bdab';
-const trim = '#d7d4c4';
+const concrete = '#d2d7d7';
+const trim = '#e0e2df';
 const green = '#5a867b';
 const frame = '#49665e';
 const glazing = '#476d63';
@@ -21,7 +22,8 @@ export const approachMeshName = 'Armour shop approaches';
 export const shopShellName = 'Armour Yard repair shop';
 
 // Ground datum is 249.6 m NAVD88. Roof planes follow the B2 lidar sections.
-export function createArmourShop(low: boolean) {
+export function createArmourShop(low: boolean, scope: 'fan' | 'shop' | 'far' = 'fan') {
+  const detail = scope === 'far' ? 'far' : low ? 'low' : 'high';
   const site = { id: 'osm:way:269192469', rings: [shopFootprint], h: null, floors: null };
   const shell = localLandmarkShell([site], site, shopShellName, [0, 0], [1, 0], [], 0, 0)!;
   const { body, lights, paint, prism } = shell;
@@ -56,7 +58,19 @@ export function createArmourShop(low: boolean) {
         body.quad([x - side * .73, 0, v], [x - side * .73, 4.71, v],
           [x - side * 7.1, 4.71, v], [x - side * 7.1, 0, v], '#434944');
       }
-      if (side === 1) face(x - .82, z - 1.45, z + 1.45, 4.82, 5.01, '#96988a', lights);
+      if (side === 1) {
+        face(x - .82, z - 1.45, z + 1.45, 4.82, 5.01, '#a2aaa6', lights);
+        face(x + .042, z - .31, z + .31, 5.38, 5.59, '#b2bcba', lights);
+        // Pale inner bay walls catch the row of work lights. The panels sit against
+        // the reveals and leave the centre of the aperture open for the rails.
+        for (const offset of [-half + .015, half - .015]) {
+          const v = z + offset;
+          lights.quad([x - 2.35, .85, v], [x - 2.35, 4.5, v],
+            [x - 6.8, 4.5, v], [x - 6.8, .85, v], '#737e7d');
+        }
+        lights.quad([x - 1.6, 4.79, z - 1.86], [x - 6.8, 4.79, z - 1.86],
+          [x - 6.8, 4.79, z - 1.58], [x - 1.6, 4.79, z - 1.58], '#9caaa6');
+      }
     }
     const windows = Math.round((z1 - z0) / 4.05);
     for (let i = 0; i < windows; i++) {
@@ -201,7 +215,8 @@ export function createArmourShop(low: boolean) {
     if (!low) body.box(2.42, .28, 1.16, 64.1, 11.61, z, '#b1b4a4');
   }
 
-  const result = shell.finish('#ffdfa3', .80);
+  if (scope !== 'shop') drawArmourMasts(body, lights);
+  const result = shell.finish('#eaf5f8', .53);
   const structure = result.group;
   structure.traverse(object => {
     if (object instanceof Mesh) compactAttributes(object.geometry);
@@ -214,7 +229,13 @@ export function createArmourShop(low: boolean) {
     rails.quad([x0, .01, z0], [x0, .01, z1], [x1, .01, z1], [x1, .01, z0], '#98978a');
   }
   const tracks = shopRoads.map(({ west, passage, east }) => [...west.slice().reverse(), ...passage, ...east]);
-  for (const points of [...tracks, shopLadder]) groundTrack(points, () => 0, !low)?.draw(rails);
+  function drawSpine(line: Line) {
+    if (detail === 'far') drawYardRoad(rails, line, detail);
+    else groundTrack(line.pts, () => 0, !low)?.draw(rails);
+  }
+  for (const points of tracks) drawSpine(new Line(points));
+  const yard = scope === 'shop' ? null : drawArmourFan(rails, detail, drawSpine);
+  if (!yard) drawSpine(new Line(shopLadder));
   const approaches = new Mesh(compactAttributes(rails.geometry()), new MeshLambertMaterial({
     vertexColors: true, side: DoubleSide,
   }));
@@ -223,5 +244,9 @@ export function createArmourShop(low: boolean) {
   const group = new Group();
   group.name = 'Armour Yard';
   group.add(structure, approaches);
-  return { group, setNight: result.setNight };
+  if (yard) group.add(yard.trains);
+  return { group, setNight(night: number) {
+    result.setNight(night);
+    if (yard) yard.night.value = night;
+  } };
 }
