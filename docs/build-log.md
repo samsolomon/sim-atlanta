@@ -7775,3 +7775,9 @@ At I-85 the upper ramp has 17.09 m over the motorway and just 7.67 m over the ra
 ### 2026-12-27 · One frame before the GA 400 turn
 
 The first camera cut showed bare parent ground across 40% of the strip even though the coloured cover was ready. Publishing it before asking the camera to move took that to zero. Across the [round trip](log/ga400-overlap/jump-high.webp) the smallest Low margin was only 507,002 bytes. [Batching both windows](log/ga400-overlap/junction-high.webp) cut 15 draws to two, but the byte budget depended on releasing detail before R16 construction. Even with the road gone the ledger refused near S1 beside R16. Its distant view carried the crossing. [Offline measurements and limits](handoffs/ga400-overlap.md).
+
+## 2026-12-27 · A late tile can still cost memory
+
+A request can time out while a sibling is still decoding. Returning its budget immediately would let the next view spend the same bytes twice. The private strip reader now stops publication at the deadline and holds the reservation until the last sibling drains. In a standalone Chrome check, 36 parent meshes and 71 overview meshes came back down to zero geometries on disposal at both tiers. The public build stays off.
+
+The first instrumented Studio return asked for R16 immediately. It got a refusal, reserved space 213 ms later and spent 2.45 of its 3.05 seconds building the row. An early jump from the east waited 2.58 seconds just to ask for R16, until Brookwood Station had mounted. The phone still needs its own phase recording.
