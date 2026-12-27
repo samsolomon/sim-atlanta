@@ -114,6 +114,22 @@ function sliceRun(run: TransportRun, spans: number[][][]): TransportRun[] {
   return pieces;
 }
 
+const OFF_WAY = { distance: Infinity, station: 0 };
+const wayBoxes = new WeakMap<object, { minX: number; maxX: number; minZ: number; maxZ: number }>();
+/** A way's bounds, out to the 5 cm at which a vertex still counts as on it (and a margin for rounding). */
+function wayBox(way: { pts: number[][] }) {
+  let box = wayBoxes.get(way);
+  if (!box) {
+    box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+    for (const [x, z] of way.pts) {
+      box.minX = Math.min(box.minX, x - .1); box.maxX = Math.max(box.maxX, x + .1);
+      box.minZ = Math.min(box.minZ, z - .1); box.maxZ = Math.max(box.maxZ, z + .1);
+    }
+    wayBoxes.set(way, box);
+  }
+  return box;
+}
+
 /** Deck spans for a board polyline in its own stations, or null when no part of
  * it is a registered ramp. A board road may be a clipped piece of one OSM way or
  * several ways merged end to end; spans of consecutive ways that meet at a shared
@@ -124,7 +140,11 @@ export function rampSpans(pts: P2[]): number[][][] | null {
   for (let k = 1; k < pts.length; k++) cum.push(cum[k-1] + Math.hypot(pts[k][0]-pts[k-1][0], pts[k][1]-pts[k-1][1]));
   const spans: number[][][] = [];
   for (const way of survey.ways) {
-    const stations = pts.map(p => along(way.pts, p));
+    // A vertex outside the way's box is not on the way; most ways are nowhere near.
+    const box = wayBox(way);
+    const on = (p: P2) => p[0] >= box.minX && p[0] <= box.maxX && p[1] >= box.minZ && p[1] <= box.maxZ;
+    if (!pts.some(on)) continue;
+    const stations = pts.map(p => on(p) ? along(way.pts, p) : OFF_WAY);
     for (let k = 0; k < pts.length;) {
       if (stations[k].distance > .05) { k++; continue; }
       let j = k;

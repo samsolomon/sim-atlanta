@@ -313,7 +313,7 @@ export class HouseBlock extends THREE.LOD {
 }
 
 /** Merges the tiles' sole far meshes into one buffer; null when they cannot share a draw. */
-function block(tiles: HouseTile[]) {
+function* block(tiles: HouseTile[]) {
   const meshes = tiles.map(t => soleMesh(t.farWorld));
   if (meshes.some(m => !m)) return null;
   const ms = meshes as THREE.Mesh[];
@@ -326,6 +326,7 @@ function block(tiles: HouseTile[]) {
   if (ms.some(m => key(m) !== key(ms[0]))) return null;
   const merged = mergeGeometries(ms.map(m => m.geometry));
   if (!merged) return null;
+  yield 'house block';
   const indexed = !!merged.index;
   const range = (start: number, count: number, from?: THREE.BufferGeometry) => {
     const g = new THREE.BufferGeometry();
@@ -347,6 +348,7 @@ function block(tiles: HouseTile[]) {
     box.union(m.geometry.boundingBox!);
     start += count;
     old.dispose();
+    yield 'house block';
   }
   const all = range(0, start);
   all.boundingBox = box;
@@ -407,7 +409,7 @@ export function* buildHouseLod(o: HouseLodOptions) {
   const merged: THREE.Mesh[] = [];
   for (const members of blocks.values()) {
     yield 'house block start';
-    const b = members.length > 1 && !o.force && !blocksOff ? block(members) : null;
+    const b = members.length > 1 && !o.force && !blocksOff ? yield* block(members) : null;
     if (b) { group.add(b); merged.push(b.merged); } else group.add(...members);
     yield 'house block';
   }

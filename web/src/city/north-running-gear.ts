@@ -15,7 +15,7 @@ export class RailTops {
     const [[r,g2]]=builderColours([railColour],col);
     const vertices=g.index?.count ?? pos.count;
     for(let i=0;i<vertices;i+=3){
-      if(i%3072===0) yield 'north extension tops';
+      if(i%768===0) yield 'north extension tops';
       const at=(offset:number)=>g.index?.getX(i+offset) ?? i+offset;
       if(Math.abs(col.getX(at(0))-r)>.0001 || Math.abs(col.getY(at(0))-g2)>.0001)continue;
       const point=(n:number)=>new THREE.Vector3().fromBufferAttribute(pos,at(n)).applyMatrix4(mesh.matrixWorld);

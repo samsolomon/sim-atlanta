@@ -40,8 +40,10 @@ export function eastLandingYields(triangles: readonly LandingTriangle[]): Ground
 export function* seatLandingEdges(pos: number[], footprints: readonly GroundYield[]): Build<void> {
   const buckets = new Map<string, { face: GroundYield; minX: number; maxX: number; minZ: number; maxZ: number }[]>();
   const cell = (v: number) => Math.floor(v / 5);
+  let faces = 0;
   for (const face of footprints) {
     if (!landingFloors.has(face)) continue;
+    if (++faces % 32 === 0) yield 'landing edges';
     const xs = face.ring.map(p => p[0]), zs = face.ring.map(p => p[1]);
     // The box a seated vertex must lie in. A sliver no wider than the tolerance also seats
     // vertices along its whole line, so it keeps no box.
@@ -61,10 +63,13 @@ export function* seatLandingEdges(pos: number[], footprints: readonly GroundYiel
     }
   }
   if (!buckets.size) return;
+  let near = 0;
   for (let i=0; i<pos.length; i+=3) {
     if (i % 12288 === 12285) yield 'ground rows';
     const x = Math.fround(pos[i]), z = Math.fround(pos[i+2]);
     if (x < 1470 || x > 1545 || z < -6300 || z > -6190) continue;
+    // The few vertices in the landing's box cost far more than the rest of the board's.
+    if (++near % 128 === 0) yield 'landing edges';
     for (const { face, minX, maxX, minZ, maxZ } of buckets.get(cell(x)+','+cell(z)) ?? []) {
       if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
       let positive = false, negative = false;

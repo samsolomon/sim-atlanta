@@ -714,6 +714,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   yield 'yards carve';
   const clearOfArbor = ([x, z]: Tree) => options.quality === 'low' || !inOvalArbor(x, z);
   let streetTrees = trees.filter(crown => clearOfArbor(crown) && !onJunction(city, crown[0], crown[1]));
+  yield 'street trees';
   // Named species trees (trees/sites.ts) replace the generic crown the canopy map traced there.
   const named = treeSitesIn(city.bounds);
   if (piedmont) named.push(...piedmontGardenTrees);

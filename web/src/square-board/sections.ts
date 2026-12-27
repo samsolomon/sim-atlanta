@@ -435,8 +435,12 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const contextWithDecks = id === 'north-band' ? northConnectorTransport(context) :
         id === 'south-band' ? southConnectorTransport(context) :
         id === 'brookwood-south' || id === 'midtown-upper' ? seventeenthAccess(auburnTransport(context)) : auburnTransport(context);
-      const freeway = id in rowBounds ? northFreeway(midtownConnectorDecks(contextWithDecks)) : contextWithDecks;
+      yield 'row streets';
+      const connector = id in rowBounds ? midtownConnectorDecks(contextWithDecks) : contextWithDecks;
+      yield 'row streets';
+      const freeway = id in rowBounds ? northFreeway(connector) : connector;
       const mapped = id === "r16" ? eastHighwayApproaches(freeway) : freeway;
+      yield 'row streets';
       // A row standing free of its parent has no mounted half to match: its buildings keep their own floors against the parent's white.
       // Every board it joins that is in: S7 matches the north band and Midtown south.
       const city = (isWhiteRow(id) ? neighbors[id] : []).reduce((own, other) => {

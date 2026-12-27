@@ -2133,6 +2133,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const underSlab = slabApplies(grid.manifest);
   let gulch = underSlab && !replay ? gulchArms(data.roads, !!cut) : undefined;
   if (!replay) {
+  yield 'transport junctions';
   sharedDecks = drawStreetBridges(city, grid.manifest.vertical.sceneZeroNavd88M, terrainGround, structures, roadTreads, mouths);
   yield 'transport street bridges';
   drawKendedaWalk(city, sceneZero, terrainGround, structures, roadTreads, sharedDecks);
@@ -2215,7 +2216,8 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
       continue;
     }
     if (road.drawTread) {
-      roadTreads.set(road, road.drawTread(structures, sceneZero, terrainGround));
+      const { drawTread } = road;
+      roadTreads.set(road, drawTread.steps ? yield* drawTread.steps(structures, sceneZero, terrainGround) : drawTread(structures, sceneZero, terrainGround));
       yield 'source-fitted road';
       continue;
     }

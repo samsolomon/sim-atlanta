@@ -10,7 +10,7 @@ import { LENGTH, PAINT, vanPaintIndex, vehicleGeometry, vehicleMaterial } from '
 import { PICKUP_PAINTS, roadF150Geometry, roadPickupLength } from '../vignette/road-f150';
 import type { TerrainCity } from '../terrain/transport-data';
 import { perf, perfOverrides } from '../core/perf';
-import type { Build } from '../core/slice';
+import { runSync, type Build } from '../core/slice';
 import { POOL, type PoolSink } from './headlight-pools';
 import { legacySignalPositions } from './traffic-signals-legacy';
 import { signalPhase, signalPositions, SIGNAL_MAX_WAIT_S, type CourseSignal } from './traffic-signals';
@@ -136,6 +136,8 @@ export interface RoadTrafficOptions {
   electric?: 'arterial' | 'freeway';
   city: TerrainCity;
   quality: 'low' | 'high';
+  /** The caller runs laneSteps() itself, across frames, before the first update. */
+  deferLanes?: boolean;
   /** Give an eligible movement one existing slot when rounding omitted its course. */
   reserveMovement?: (course: TrafficCourse) => boolean;
   fitWheelPlane?: (road: VRoad, x: number, z: number) => boolean;
@@ -336,6 +338,8 @@ export class RoadTraffic {
   private share = 0;
   private pose = new THREE.Object3D();
   private lanes: LaneState[] = [];
+  /** Held only until laneSteps has built each course's state. */
+  private courses: TrafficCourse[] = [];
   private headPhases: Uint8Array = new Uint8Array(0);
   private readonly frustumBox = new THREE.Box3();
   private readonly axles = [{ x: 0, z: 0, y: 0 }, { x: 0, z: 0, y: 0 }, { x: 0, z: 0, y: 0 }];
@@ -369,7 +373,8 @@ export class RoadTraffic {
     });
     this.slots = this.peak > 0 ? slotsFor(courses, cap, this.peak, seed, opts.quality) : [];
     if (opts.reserveMovement) coverMovement(this.slots, courses, opts.reserveMovement);
-    this.lanes = this.buildLanes(courses);
+    this.courses = courses;
+    if (!opts.deferLanes) runSync(this.laneSteps());
     if (this.heads) this.headPhases = new Uint8Array(this.heads.signals.length).fill(255);
     this.material.clippingPlanes = opts.clippingPlanes ?? [];
     const fade = courses.some(course => course.fadeStartM || course.fadeEndM);
@@ -609,32 +614,36 @@ export class RoadTraffic {
     return kept;
   }
 
-  private buildLanes(courses: TrafficCourse[]): LaneState[] {
-    const point = new THREE.Vector3();
+  /** Each course's per-frame state, yielding after each. With `deferLanes`, run this before the first update. */
+  *laneSteps(): Build<void> {
+    const point = new THREE.Vector3(), lanes: LaneState[] = [];
     const byCourse = new Map<TrafficCourse, Slot[]>();
     for (const slot of this.slots) {
       const list = byCourse.get(slot.lane);
       if (list) list.push(slot); else byCourse.set(slot.lane, [slot]);
     }
     // Slots are generated course by course, so this keeps the original placement priority.
-    return courses.flatMap(course => {
+    for (const course of this.courses) {
       const slots = byCourse.get(course);
-      if (!slots) return [];
+      if (!slots) continue;
+      yield 'traffic lanes';
       const queue = this.movingQueues.get(course);
       const bounds = new THREE.Box3();
       for (const [x, z] of course.line.pts) bounds.expandByPoint(point.set(x, 0, z));
       bounds.min.set(bounds.min.x - CULL_MARGIN, CULL_Y[0], bounds.min.z - CULL_MARGIN);
       bounds.max.set(bounds.max.x + CULL_MARGIN, CULL_Y[1], bounds.max.z + CULL_MARGIN);
       const n = Math.ceil(course.line.length / HEIGHT_STEP) + 2;
-      return [{
+      lanes.push({
         course, slots, queue, bounds,
         timed: !course.closed && (!!course.signals?.length || !!queue),
         period: course.line.length + offstage(course),
         active: [], brakes: [], trips: slots.map(() => ({ start: 0, length: 0 })),
         heights: new Float64Array(n).fill(NaN), runs: new Int32Array(n), corner: corners(course.line, n),
         vertexHeights: new Float64Array(course.line.pts.length).fill(NaN), smooth: new Uint8Array(n),
-      }];
-    });
+      });
+    }
+    this.lanes = lanes;
+    this.courses = [];
   }
 
   /** The hour's share of peak demand, worked out once per clock second: building the local date
