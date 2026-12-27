@@ -7832,6 +7832,10 @@ The surprise was how much the fin width mattered from 1,600 metres away. At 90 c
 
 [Terminus 100 before and after at 540 m, daylight and full night](log/terminus-fins/01-540m.webp)
 
+## 2026-12-27 · A road that appeared only on the way home
+
+Two hundred metres into Buckhead the [winter view](log/strip-band/1000-day.webp) showed blurry dots instead of houses. Waiting did nothing. Go another 201 metres and come back, and the same spot had a road, houses and trees. An old 300 m exclusion still blocked detail on entry. Crossing its boundary did not always change which tile the camera wanted, so the next request could come another 100 m later. We removed that second check. The camera already waits for the heavy Midtown row to leave. On both tiers, crossing 20 m into the strip brought in detail and wobbling around that line kept it there until we reached the join again.
+
 ### 27 December 2026 · Rain at the edge of Brookwood Hills
 
 At the north edge of R16, rain fell on both sides but only the southern grass got darker. [Looking down through a gap in the trees](log/wet-far/ground.webp), the northern grass was 52% brighter on Low at 540 metres. Giving the distant ground, buildings and incoming tiles the same rain response brought that difference down to 1%. In clear weather the ratio stayed at 0.956. [Seen from lower down](log/wet-far/detail-rain.webp), the bigger difference is how many trees stand up when the detailed row arrives.
