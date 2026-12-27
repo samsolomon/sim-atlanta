@@ -81,7 +81,7 @@ export function* drawRowRailGround(builder: Builder, tracks: readonly TrackSourc
     if (pieces) pieces.push({ line, railheadAt });
     else positioned.set(run.id, [{ line, railheadAt }]);
     yield 'track formation';
-    const bed = model.draw(builder);
+    const bed = yield* model.drawSteps(builder);
     if (bounds) beds.push(bed);
     yield 'track ' + run.id;
   }

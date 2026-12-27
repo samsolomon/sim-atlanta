@@ -584,6 +584,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   // A covered run lies under its lid: a deck over it clears its bed, not the ground over it.
   for (const rail of data.rail) if (rail.kind === 'ground') indexCrossing(rail.pts, 2.1, 7, rail.bedAt, true);
 
+  yield 'transport index';
   // Connector ribbons drawn as decks on this board, as station intervals (for shared edges).
   const deckIntervals = new Map<Ribbon, [number, number][]>(), deckRuns = new Map<Ribbon, TransportRun[]>();
   for (const run of data.roads) {
@@ -2569,6 +2570,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const groundRoads = city.roads.filter(r => !r.tunnel && !r.bridge && !(r.cls === 'motorway' && r.pts.length > 1 && matchRibbon(r.pts[0], r.pts[1], r.sub === 'link')));
     const lanes = new Map<PierDeck, ReadonlySet<Ribbon>>();
     let current: PierDeck | null = null;
+    yield 'transport piers';
     const obstacles = pierObstacles(groundRoads, (x, z) => inConnectorLanes(x, z, 1, current ? lanes.get(current) : undefined), data.rail.filter(r => r.kind === 'ground'));
     for (const d of decks) { const r = ribbonOf(d.run); lanes.set(d, new Set(r ? [r] : [])); }
     // A column never stands on another deck's tread beneath this one.

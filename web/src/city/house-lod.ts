@@ -334,7 +334,6 @@ function* block(tiles: HouseTile[]) {
     if (merged.index) g.setIndex(merged.index);
     g.setDrawRange(start, count);
     if (from) {
-      from.computeBoundingBox(); from.computeBoundingSphere();
       g.boundingBox = from.boundingBox!.clone(); g.boundingSphere = from.boundingSphere!.clone();
     }
     return g;
@@ -343,6 +342,11 @@ function* block(tiles: HouseTile[]) {
   const box = new THREE.Box3();
   for (const m of ms) {
     const old = m.geometry;
+    // Each reads every vertex, so they are steps of their own.
+    old.computeBoundingBox();
+    yield 'house block';
+    old.computeBoundingSphere();
+    yield 'house block';
     const count = indexed ? old.index!.count : old.getAttribute('position').count;
     m.geometry = range(start, count, old);
     box.union(m.geometry.boundingBox!);
@@ -401,6 +405,7 @@ export function* buildHouseLod(o: HouseLodOptions) {
   // merged into one mesh on the far houses' own material and attribute layout, so it costs no
   // program. Past the very-far orbit a house is about 2 px: the boxes keep the ink outline and
   // side shading that give the wide view its texture (flat ground paint read flatter).
+  yield 'house boxes';
   // A forced version (the dev houses=near|far pin) stays pinned at every distance.
   // The boxes are also the houses' input to the low tier's far-board mesh (city/far-board.ts).
   const boxes = yield* buildHouseBoxes(o, tiles.flatMap(t => t.houses));

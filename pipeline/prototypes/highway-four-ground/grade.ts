@@ -159,7 +159,7 @@ export function* gradeSouthboundSteps<T extends Mesh>(mesh:T,bounds:Bounds,far?:
         const b=f.bounds;if(box.maxX<b.minX||box.minX>b.maxX||box.maxZ<b.minZ||box.minZ>b.maxZ)continue;
         const remain:number[][]=[];
         for(const p of pieces){
-          if (east && ++splits % 48 === 0) yield 'grade cuts';
+          if (east && ++splits % 24 === 0) yield 'grade cuts';
           const {inside,outside}=splitConvex(p,f.planes,pos,add);remain.push(...outside);
           if(inside)emit(inside.map(i=>{const x=pos[3*i],y=pos[3*i+1],z=pos[3*i+2];return add(x,blended(f,x,z,y),z);}));
         }

@@ -23,6 +23,8 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
   }
   const output:number[]=[], oldStarts=starts.slice();
   const cuts=new Map<string,number[]>();
+  // Vertices tested since the last yield: a crowded cell makes one edge cost as much as hundreds.
+  let tested=0;
   function splitEdge(a:number,b:number) {
     const edgeKey=a+','+b, known=cuts.get(edgeKey);
     if(known) return known;
@@ -32,6 +34,7 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
     if(len>1e-7) for(let x=Math.floor(Math.min(ax,bx));x<=Math.floor(Math.max(ax,bx));x++)
       for(let z=Math.floor(Math.min(az,bz));z<=Math.floor(Math.max(az,bz));z++)
         for(const v of cells.get(x+','+z)??[]) {
+          tested++;
           const vx=pos[3*v]-ax,vz=pos[3*v+2]-az;
           if(Math.abs(dx*vz-dz*vx)>1e-8*len) continue;
           const t=(vx*dx+vz*dz)/(len*len);
@@ -84,6 +87,7 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
         }
       }
       for(let e=0;e<3;e++) {
+        if(tested>8192) { yield 'ground edges'; tested=0; }
         const a=original[e],b=original[(e+1)%3], chain=splitEdge(a,b);
         if(!chain.length) continue;
         const j=faces.findIndex(f=>f.includes(a)&&f.includes(b));

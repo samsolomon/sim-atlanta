@@ -186,7 +186,7 @@ export function* drapeRingSteps(ring: P2[], cell: number, y: (x: number, z: numb
     for (let u = 0; u < n; u++) for (let v = 0; v < n - u; v++) {
       emit(at(u, v), at(u + 1, v), at(u, v + 1));
       if (u + v + 1 < n) emit(at(u + 1, v), at(u + 1, v + 1), at(u, v + 1));
-      if (++emitted % 32 === 0) yield 'drape';
+      if (++emitted % 12 === 0) yield 'drape';
     }
   }
 }

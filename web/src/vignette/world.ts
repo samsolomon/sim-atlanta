@@ -1174,6 +1174,7 @@ export class World {
   /** buildTrees as a build that yields every 128 trees (core/slice.ts). A mapped tree's seed comes
    * from where it stands, so an edit elsewhere never changes it; the scatter uses one stream, in order. */
   *treeSteps(leafGeometry: THREE.BufferGeometry = new THREE.DodecahedronGeometry(1, 0)) {
+    yield 'tree placement';
     const r = rng(20261120);
     const drivable = this.data.roads.filter((x) => DRIVABLE.has(x.cls) || x.cls === 'pedestrian' || x.cls === 'footway');
     const rails = this.data.rail.map((x) => x.pts);

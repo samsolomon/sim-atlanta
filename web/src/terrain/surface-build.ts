@@ -211,7 +211,7 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     const bankCells = springBankCells(spec);
     // R16 is repeatedly evicted and rebuilt. Keep the opening rows at their original cadence.
     const fine = isR16Ground(bounds);
-    const workPerStep = fine ? 192 : 1500;
+    const workPerStep = fine ? 128 : 1500;
     const blockCols = Math.ceil((cols - 1) / 2);
     const blockRows = Math.ceil((rows - 1) / 2);
     // A local carve keeps the previous build's block detail (it depends on heights and joins only).
