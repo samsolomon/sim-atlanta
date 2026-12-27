@@ -7776,6 +7776,14 @@ At I-85 the upper ramp has 17.09 m over the motorway and just 7.67 m over the ra
 
 The first camera cut showed bare parent ground across 40% of the strip even though the coloured cover was ready. Publishing it before asking the camera to move took that to zero. Across the [round trip](log/ga400-overlap/jump-high.webp) the smallest Low margin was only 507,002 bytes. [Batching both windows](log/ga400-overlap/junction-high.webp) cut 15 draws to two, but the byte budget depended on releasing detail before R16 construction. Even with the road gone the ledger refused near S1 beside R16. Its distant view carried the crossing. [Offline measurements and limits](handoffs/ga400-overlap.md).
 
+## 2026-12-27 · Sovereign’s two rooflines
+
+The street at 3344 Peachtree sits around 305 metres above sea level. The highest point-cloud returns sit at 499 metres, leaving about 194 metres of tower. We had started with 203 metres from a skyline list. The lower roof returns, about 104 metres up, trace the curve of the office shoulder. They leave a terrace outside the smaller residential tower.
+
+From Peachtree, the skirt lifts enough to expose the lobby and the columns under it. From above, the open terrace and the rounded bands of balconies explain why the building looks like two towers pushed together. The highest bands stay dark in the night references, even when rooms below are lit. Matching the Buckhead Grand photograph showed another balcony stack in a recess on the northwest side. Nineteen dark slab noses now run across that slot, with a few lit rooms behind them. The next comparison showed that the main glass front continues through the office floors. Only the smaller wing ends at the roof garden. The study uses 4,628 triangles on Low and 7,062 on High, with two draws per tier before shadows.
+
+[3344 Peachtree, massing and model by daylight and at night](log/sovereign/01.webp)
+
 ## 2026-12-27 · Light inside the diagonal
 
 At Peachtree and Piedmont, the point cloud rises almost 148 metres to the top of Terminus 100. The mapped height is 110 metres, close to the body of the building before the lantern starts. In the lighting designer's dusk photographs, the warm line runs from the crown down the glass. Different fixtures keep the line as even as the mechanical screen at the top.
