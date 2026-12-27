@@ -7776,6 +7776,14 @@ At I-85 the upper ramp has 17.09 m over the motorway and just 7.67 m over the ra
 
 The first camera cut showed bare parent ground across 40% of the strip even though the coloured cover was ready. Publishing it before asking the camera to move took that to zero. Across the [round trip](log/ga400-overlap/jump-high.webp) the smallest Low margin was only 507,002 bytes. [Batching both windows](log/ga400-overlap/junction-high.webp) cut 15 draws to two, but the byte budget depended on releasing detail before R16 construction. Even with the road gone the ledger refused near S1 beside R16. Its distant view carried the crossing. [Offline measurements and limits](handoffs/ga400-overlap.md).
 
+## 2026-12-27 · Light inside the diagonal
+
+At Peachtree and Piedmont, the point cloud rises almost 148 metres to the top of Terminus 100. The mapped height is 110 metres, close to the body of the building before the lantern starts. In the lighting designer's dusk photographs, the warm line runs from the crown down the glass. Different fixtures keep the line as even as the mechanical screen at the top.
+
+The three-tower study fits in two draw calls. It takes 5,842 triangles on Low and 9,182 on High. Matching the street photograph revealed which of the two glass faces leans into the lantern. The upright side stays dark between lit offices, and its triangular edge follows a pale frame that starts about 68 metres up the tower. An inset flat-roofed box interrupts the light below the crown. At 10 Terminus Place, the point cloud put most of the mapped outline at 41 metres above the sidewalk. The actual condominium tower takes up the west half of that footprint, leaving a broad garage roof with a much smaller pool and pavilion.
+
+[Terminus, massing and model by daylight and at night](log/terminus/01.webp)
+
 ## 2026-12-27 · A late tile can still cost memory
 
 A request can time out while a sibling is still decoding. Returning its budget immediately would let the next view spend the same bytes twice. The private strip reader now stops publication at the deadline and holds the reservation until the last sibling drains. In a standalone Chrome check, 36 parent meshes and 71 overview meshes came back down to zero geometries on disposal at both tiers. The public build stays off.
