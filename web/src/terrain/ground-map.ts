@@ -118,9 +118,11 @@ export function groundMap(...args: Parameters<typeof groundMapSteps>) {
 }
 
 /** The canvas stays private until every pass has painted, in the same order as boot. */
-export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, underpass?: Underpass, pxPerM?: number, board: TerrainCity = data) {
+export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, underpass?: Underpass, resolution?: number | { width: number; height: number }, board: TerrainCity = data) {
   const canvas = document.createElement('canvas');
-  Object.assign(canvas, groundMapSize(data.bounds, quality, pxPerM));
+  const size = typeof resolution === 'object' ? resolution : groundMapSize(data.bounds, quality, resolution);
+  canvas.width = size.width;
+  canvas.height = size.height;
   const ctx = canvas.getContext('2d')!;
   const b = data.bounds;
   ctx.scale(canvas.width / (b.maxX - b.minX), canvas.height / (b.maxZ - b.minZ));

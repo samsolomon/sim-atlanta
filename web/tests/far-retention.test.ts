@@ -5,14 +5,27 @@ import { join } from 'node:path';
 import { createServer } from 'vite';
 import { expect, it, vi } from 'vitest';
 import { buildFlags } from '../build-flags';
+import { FAR, farPixels } from '../src/city/east-far';
 import { farRailRuns } from '../src/city/east-far-rail';
-import { eastRows } from '../src/square-board/sections';
+import { bounds, eastRows } from '../src/square-board/sections';
 
 // If farMap declines a snapshot, the row keeps its first season forever.
 // Check the actual staged prefix and the same ground runs the painter retains.
 const rows = ['r16', ...eastRows];
 const root = new URL('../public/data/scene/square-board/', import.meta.url);
 const staged = existsSync(root);
+
+it.each(['low', 'high'] as const)('%s tiles every join with one integer edge', tier => {
+  const strip = { ...bounds[eastRows[0]], maxZ: bounds[eastRows.at(-1)!].maxZ };
+  const px = FAR.pxPerM[tier];
+  let end = 0;
+  for (const row of eastRows) {
+    const { y, height } = farPixels(bounds[row], strip, px);
+    expect(y, row).toBe(end);
+    end = y + height;
+    expect(end, row).toBe(Math.round((bounds[row].maxZ - strip.minZ) * px));
+  }
+});
 
 it.skipIf(!staged).each(rows)('%s fits the seasonal far-map input caps', row => {
   const city = JSON.parse(readFileSync(new URL(row + '/context.json', root), 'utf8'));
@@ -27,7 +40,7 @@ const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium']
   .find(path => path && existsSync(path));
 
-it.skipIf(!staged || !chrome)('retains every staged road snapshot on Low and High', async () => {
+it.skipIf(!staged || !chrome)('retains staged road snapshots and repaints both tiers like fresh Summer and Winter', async () => {
   vi.stubEnv('CHROME', chrome!);
   const { launchChrome } = await import(/* @vite-ignore */ new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href);
   const { connectAuditCdp } = await import(/* @vite-ignore */ new URL('../../scripts/ground-audit-cdp.mjs', import.meta.url).href);
@@ -38,9 +51,9 @@ it.skipIf(!staged || !chrome)('retains every staged road snapshot on Low and Hig
     plugins: [{
       name: 'far-retention',
       configureServer(dev) {
-        dev.middlewares.use('/far-retention', (_req, res) => {
+        dev.middlewares.use('/far-retention', async (_req, res) => {
           res.setHeader('Content-Type', 'text/html');
-          res.end('<!doctype html><title>Far retention</title>');
+          res.end(await dev.transformIndexHtml('/far-retention', '<!doctype html><html><head><title>Far retention</title></head></html>'));
         });
       },
       // Expose the real painter only on this private test server.
@@ -60,20 +73,7 @@ it.skipIf(!staged || !chrome)('retains every staged road snapshot on Low and Hig
       expect(title.result.value).toBe('Far retention');
     }, { timeout: 5000 });
     const result = await page.send('Runtime.evaluate', {
-      expression: `(async () => {
-        const {farMap} = await import('/src/city/east-far.ts');
-        const {farRailRuns} = await import('/src/city/east-far-rail.ts');
-        const sizes = {};
-        for (const row of ${JSON.stringify(rows)}) {
-          const city = await (await fetch('/data/scene/square-board/' + row + '/context.json')).json();
-          for (const tier of ['low', 'high']) {
-            const {paint, texture} = farMap(city, tier, row, farRailRuns(city), 15);
-            try { sizes[row + ' ' + tier] = (await paint?.base)?.size ?? 0; }
-            finally { texture.dispose(); }
-          }
-        }
-        return sizes;
-      })()`, awaitPromise: true, returnByValue: true,
+      expression: "import('/tests/far-retention.js').then(m => m.probe())", awaitPromise: true, returnByValue: true,
     }, 45000);
     if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
     for (const row of rows) for (const tier of ['low', 'high']) {
