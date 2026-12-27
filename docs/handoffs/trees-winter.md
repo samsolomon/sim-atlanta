@@ -33,7 +33,11 @@ Day and full night beside main, High and Low, for all three places: [25 November
 | `pnpm test:release`, browser tests included | See below |
 | `pnpm build` | Passes |
 
-- **Tests:** the first full run had 7 failures of 3,136, none from the trees, and all seven passed on their own. Four browser tests found port 5173 in use, two bake tests read a street bake staged before this change, and `follow-north` missed once under load. RERUN
+- **Tests:** `pnpm test:release` has not passed in one go on this Mac. Every test has passed, but in separate runs:
+  - First run: 7 failures of 3,136 web tests. Two were a street bake staged before this change, and pass after `pnpm data:bake`. Four were browser tests that start on port 5173 at the same moment, and one was `follow-north`.
+  - Second run, on `06f7a039f`: 4 failures, three on port 5173 and `follow-north` again. The Rust and pipeline tests passed.
+  - Run one file at a time, all 28 browser tests pass. The worker's 17 tests pass on their own; a web failure stops `test:release` before it reaches them.
+  - Main has both problems. Its full web run fails the same four port tests. With other tests running alongside, `follow-north` failed 2 of 3 times on main and 2 of 3 on this branch (R16 is asked for early).
 - **Low audit:** compare it with both checkouts freshly baked. A stale bake hides 636 downtown street samples, on main as well.
 - **Overlap counts** leave out downtown, King Memorial and Sweet Auburn, whose streets are stored elsewhere.
 - **`test:perf` against main:** High east walk peak 460 to 459 MB. Low east walk: geometry 186.6 MB both, heap after GC 343 to 341, peak 371 to 374 (ceiling 400). High visit 98 programs both. Textures the same in every entry. The other costs are in [trees-winter.md](../trees-winter.md#cost).
