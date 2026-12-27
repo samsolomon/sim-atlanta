@@ -6,36 +6,58 @@ describe('Terminus in the Model Lab', () => {
   it('retains the measured roof and district extents on both tiers', () => {
     const low = createLandmarkScene('terminus', true);
     const high = createLandmarkScene('terminus', false);
-    for (const model of [low, high]) {
+    for (const [model, triangles, bytes] of [[low, 5_842, 755_472], [high, 9_182, 1_190_880]] as const) {
       const box = new Box3().setFromObject(model.group);
       expect(box.max.y).toBeCloseTo(147.9, 3);
       expect(box.min.z).toBeCloseTo(-113.27, 3);
       expect(box.max.z).toBeCloseTo(118, 3);
       expect(model.draws).toBe(2);
-      expect(model.bytes).toBeLessThan(1_200_000);
+      expect(model.triangles).toBeLessThanOrEqual(triangles);
+      expect(model.bytes).toBeLessThanOrEqual(bytes);
+      model.dispose();
     }
-    expect(low.triangles).toBeLessThan(high.triangles);
-    expect(high.triangles).toBeLessThan(10_000);
-    for (const model of [low, high]) model.dispose();
   });
 
-  it('keeps the upright crown wing blue and lights the diagonal separately from its rooms', () => {
-    const model = createLandmarkScene('terminus', false);
-    const countWingPanes = (mesh: Mesh, x: number) => {
-      const position = mesh.geometry.getAttribute('position');
-      let triangles = 0;
-      for (let i = 0; i < position.count; i += 3) {
-        if ([i, i + 1, i + 2].every(v =>
-          Math.abs(position.getX(v) - x) < .001 && position.getY(v) >= 68 && position.getZ(v) >= 67.699,
-        )) triangles++;
+  it.each([true, false])('continues all 15 fins through the 68 m join (low=%s)', low => {
+    const model = createLandmarkScene('terminus', low);
+    const [shell] = model.group.children as Mesh[];
+    const position = shell.geometry.getAttribute('position');
+    const finRanges: number[][] = [];
+    for (let i = 0; i < position.count; i += 3) {
+      const vertices = [i, i + 1, i + 2];
+      if (!vertices.every(v => Math.abs(position.getX(v) - 30.09) < .001)) continue;
+      const ys = vertices.map(v => position.getY(v));
+      if (Math.abs(Math.min(...ys) - .65) > .001 || Math.max(...ys) <= 68) continue;
+      finRanges.push(vertices.map(v => position.getZ(v)).sort((a, b) => a - b));
+    }
+    expect(finRanges).toHaveLength(30);
+    for (let i = 0; i < finRanges.length; i += 2) {
+      const start = 67.7 + 48.6 * (i / 2 + 1) / 16 - .575;
+      for (const [left, , right] of finRanges.slice(i, i + 2)) {
+        expect(left).toBeCloseTo(start, 3);
+        expect(right).toBeCloseTo(start + 1.15, 3);
       }
-      return triangles;
-    };
-    const [shell, lamps] = model.group.children as Mesh[];
-    expect(countWingPanes(shell, 30.07)).toBeGreaterThan(100);
-    expect(countWingPanes(lamps, 30.07)).toBeGreaterThan(0);
-    expect(countWingPanes(lamps, 30.07)).toBeLessThan(countWingPanes(shell, 30.07) / 8);
-    expect(countWingPanes(lamps, 30.18)).toBe(2);
+    }
+    model.dispose();
+  });
+
+  it('keeps occupied rooms one floor high below and beside the separately lit diagonal', () => {
+    const model = createLandmarkScene('terminus', false);
+    const [, lamps] = model.group.children as Mesh[];
+    const position = lamps.geometry.getAttribute('position');
+    const roomSills: number[] = [];
+    let diagonal = 0;
+    for (let i = 0; i < position.count; i += 3) {
+      const vertices = [i, i + 1, i + 2];
+      if (vertices.every(v => Math.abs(position.getX(v) - 30.18) < .001)) diagonal++;
+      if (!vertices.every(v => Math.abs(position.getX(v) - 30.07) < .001 && position.getY(v) >= 8)) continue;
+      const ys = vertices.map(v => position.getY(v));
+      expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(4, 3);
+      roomSills.push(Math.min(...ys));
+    }
+    expect(roomSills.some(y => y < 68)).toBe(true);
+    expect(roomSills.some(y => y >= 68)).toBe(true);
+    expect(diagonal).toBe(2);
     model.dispose();
   });
 

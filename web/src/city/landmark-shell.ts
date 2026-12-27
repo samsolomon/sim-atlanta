@@ -34,6 +34,7 @@ export function landmarkShell(
 export function localLandmarkShell(
   buildings: VBuilding[], site: VBuilding, name: string, origin: P2, axis: P2,
   probes: P2[], base: number, originY: number,
+  facadeRandom = rng(1976),
 ) {
   const angle = Math.atan2(axis[1], axis[0]),
     c = Math.cos(angle),
@@ -45,7 +46,6 @@ export function localLandmarkShell(
   if (!probes.every(([x, z]) => pointInRing(x, z, ring))) return null;
   const body = new Builder(),
     lights = new Builder(),
-    random = rng(1976),
     painter = new SurfacePainter(body),
     lightPainter = new SurfacePainter(lights);
   /** Draws with a library material: everything `draw` adds to the body gets `surface`. */
@@ -110,8 +110,8 @@ export function localLandmarkShell(
           r = (i + (1 + fill) / 2) / count;
         const y = lo + (j + (1 - verticalFill) / 2) * pitch,
           top = y + verticalFill * pitch;
-        const lit = random() < occupancy;
-        const color = colors[Math.floor(random() * colors.length)];
+        const lit = facadeRandom() < occupancy;
+        const color = colors[Math.floor(facadeRandom() * colors.length)];
         if (lit && litInset) {
           const left = l + (r - l) * (1 - litInset.width) / 2;
           const right = r - (left - l);
