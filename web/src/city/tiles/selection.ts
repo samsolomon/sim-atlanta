@@ -43,6 +43,14 @@ export class Selection {
     return sum([...this.external.values(), ...Array.from(this.jobs.values(), j => j.peak), ...Array.from(this.held.values(), h => h.resident)]);
   }
 
+  // Retry only when reclaiming already-published detail is enough.
+  // A live or draining reader still owns its peak until it finishes.
+  fitsAfterRelease(id: string, peak: Cost) {
+    const total = sum([this.total(), peak]);
+    const held = this.held.get(id)?.resident ?? cost(0);
+    return fields.every(k => total[k] - held[k] <= limits[this.tier][k]);
+  }
+
   // City owns the section build and its cancellation. Keep it charged until
   // its own drain, even when the camera has already changed direction.
   charge(id: string, value: Cost) {

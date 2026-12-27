@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Group, PerspectiveCamera } from 'three';
+import { Bridge } from './bridge';
+import type { StripRuntime } from './runtime';
 import { Driver, type Crossing } from './driver';
 import type { StreamHost } from '../stream/stream-city';
 import { cost, limits, Selection } from './selection';
@@ -16,7 +18,7 @@ function scene() {
     eastRows:['east-s1'],unmount:vi.fn(),
   };
   const crossing: Crossing = {pending:()=>west,ready:()=>false,unavailable:()=>false,
-    retry:vi.fn(),yieldNorth:()=>false,reclaim:vi.fn()};
+    retry:vi.fn(),yieldNorth:()=>false,reclaim:vi.fn(),resumeDetail:vi.fn()};
   const d = new Driver(host,crossing,ledger);
   return {d,ledger,host,crossing,east,west};
 }
@@ -67,4 +69,80 @@ it('keeps the last good charge if a second pass would exceed the draw limit',()=
   expect(ledger.charge('near/r16',cost(1,2,110))).toBe(true);
   expect(ledger.charge('near/r16',cost(1,2,221))).toBe(false);
   expect(ledger.total()).toEqual(cost(1,2,110));
+});
+
+describe('recovering detail after a failed return', () => {
+  it.each(['failure','refusal','reversal','disposal'])('%s respects the last observed move', async state => {
+    const {host,ledger,crossing} = scene();
+    const select = vi.fn(async () => {});
+    const runtime = {selection:ledger,select,dispose:()=>ledger.dispose()} as unknown as StripRuntime;
+    const bridge = new Bridge(runtime,new Group(),[],[-1000,-11300,3500,-6500],{value:0},vi.fn());
+    const Gate = bridge.driverClass(crossing);
+    const driver = new Gate(host);
+    bridge.move(200,-9300,false);
+    expect(select).toHaveBeenCalledTimes(1);
+    if (state==='refusal') ledger.charge('other',cost(46*2**20));
+    const error = new Error('dropped');
+    await expect(driver.section('r16',async () => {
+      expect(ledger.charged('near/r16')).toBe(true);
+      if (state==='reversal') bridge.move(1000,-6400,false);
+      if (state==='disposal') bridge.dispose();
+      throw error;
+    },error)).rejects.toBe(error);
+    expect(ledger.charged('near/r16')).toBe(false);
+    expect(select).toHaveBeenCalledTimes(state==='failure' || state==='refusal' ? 2 : 1);
+    if (state==='failure') expect(select).toHaveBeenLastCalledWith(200,-9300,false,expect.any(AbortSignal));
+    bridge.dispose();
+  });
+});
+
+it('does not turn recovered detail into a new R16 request while capacity is unchanged', async () => {
+  const {host,ledger,crossing} = scene();
+  const select = vi.fn(async () => ledger.replace('children',cost(4*2**20),cost(2*2**20),
+    async () => ({ value:undefined, attach(){}, dispose(){} })));
+  const runtime = {selection:ledger,select,dispose:()=>ledger.dispose()} as unknown as StripRuntime;
+  const bridge = new Bridge(runtime,new Group(),[],[-1000,-11300,3500,-6500],{value:0},vi.fn());
+  const driver = new (bridge.driverClass(crossing))(host);
+  ledger.charge('other',cost(46*2**20));
+  bridge.move(200,-9300,false);
+  await select.mock.results[0].value;
+  const build = vi.fn(async()=>1);
+  await expect(driver.section('r16',build,'dropped')).rejects.toBe('dropped');
+  driver.tick(0); // restarted reader
+  await select.mock.results[1].value;
+  for (let t = 200; t <= 1200; t += 200) {
+    driver.tick(t);
+    // The mosaic can also ask directly, even without a retry callback.
+    await expect(driver.section('r16',build,'dropped')).rejects.toBe('dropped');
+  }
+  expect(crossing.retry).not.toHaveBeenCalled();
+  expect(select).toHaveBeenCalledTimes(2);
+  expect(build).not.toHaveBeenCalled();
+  ledger.release('other');
+  driver.tick(1500);
+  driver.tick(1800);
+  expect(crossing.retry).toHaveBeenCalledTimes(1);
+  await driver.section('r16',build,'dropped');
+  expect(build).toHaveBeenCalledTimes(1);
+  bridge.dispose();
+});
+
+it('counts a cancelled detail reader until it drains, then allows R16 again', async () => {
+  const {ledger,crossing,d} = scene();
+  ledger.charge('shared',cost(44*2**20));
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  const job = ledger.replace('children',cost(2*2**20),cost(1),async () => {
+    await pending;
+    return { value:undefined, attach(){}, dispose(){} };
+  });
+  crossing.reclaim = () => ledger.release('children');
+  await expect(d.section('r16',async()=>1,'dropped')).rejects.toBe('dropped');
+  await expect(job).rejects.toMatchObject({name:'AbortError'});
+  d.tick(0);
+  expect(crossing.retry).not.toHaveBeenCalled();
+  finish();
+  await vi.waitFor(()=>expect(ledger.total().bytes).toBe(44*2**20));
+  d.tick(250);
+  expect(crossing.retry).toHaveBeenCalledTimes(1);
 });
