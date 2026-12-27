@@ -7831,3 +7831,7 @@ The daylight photograph shows fifteen broad pale fins across Terminus 100. Our f
 The surprise was how much the fin width mattered from 1,600 metres away. At 90 centimetres the pale strips caught and lost pixels together as the camera moved. At 1.15 metres the stripes held steadier. The three-tower study now uses 5,794 triangles on Low and 8,750 on High, saving 48 and 432 respectively, with two draws on both tiers.
 
 [Terminus 100 before and after at 540 m, daylight and full night](log/terminus-fins/01-540m.webp)
+
+### 27 December 2026 · Rain at the edge of Brookwood Hills
+
+At the north edge of R16, rain fell on both sides but only the southern grass got darker. [Looking down through a gap in the trees](log/wet-far/ground.webp), the northern grass was 52% brighter on Low at 540 metres. Giving the distant ground, buildings and incoming tiles the same rain response brought that difference down to 1%. In clear weather the ratio stayed at 0.956. [Seen from lower down](log/wet-far/detail-rain.webp), the bigger difference is how many trees stand up when the detailed row arrives.
