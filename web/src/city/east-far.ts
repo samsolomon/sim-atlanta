@@ -341,7 +341,18 @@ export function sameRow(a: TerrainCity['bounds'], b: TerrainCity['bounds']) {
 }
 
 type CrownCity = TerrainCity & { trees?: number[][]; treeLowCount?: number };
+// Round shared edges in strip coordinates, never the individual row lengths.
+// At Low the S6/S7 edge is at 1142.5. It belongs to exactly one clip even
+// when rows arrive out of order or a season changes while one is loading.
+export function farPixels(b: Rect, strip: Rect, px: number) {
+  const x = Math.round((b.minX - strip.minX) * px), y = Math.round((b.minZ - strip.minZ) * px);
+  const width = Math.round((b.maxX - strip.minX) * px) - x;
+  const height = Math.round((b.maxZ - strip.minZ) * px) - y;
+  return { x, y, width, height };
+}
+
 type Paint = {
+  pixels: ReturnType<typeof farPixels>;
   bounds: TerrainCity['bounds']; crowns: Float32Array; rail: RowRailRun[];
   base: Promise<Blob | null>; day: number;
 };
@@ -386,12 +397,34 @@ function paintCrowns(ctx: CanvasRenderingContext2D, row: string, paint: Paint, d
   paint.day = day;
 }
 
+function rowTransform(ctx: CanvasRenderingContext2D, b: Rect, width: number, height: number, x = 0, y = 0) {
+  const sx = width / (b.maxX - b.minX), sz = height / (b.maxZ - b.minZ);
+  ctx.setTransform(sx, 0, 0, sz, x - b.minX * sx, y - b.minZ * sz);
+}
+
+function repaintRow(ctx: CanvasRenderingContext2D, row: string, paint: Paint, bitmap: ImageBitmap, day: number) {
+  const { x, y, width, height } = paint.pixels;
+  ctx.save();
+  try {
+    // R16 still has its initial world transform. Clip and copy in texels on both maps.
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath();
+    ctx.rect(x, y, width, height);
+    ctx.clip();
+    ctx.globalCompositeOperation = 'copy';
+    ctx.drawImage(bitmap, x, y);
+    ctx.globalCompositeOperation = 'source-over';
+    rowTransform(ctx, paint.bounds, width, height, x, y);
+    paintCrowns(ctx, row, paint, day);
+  } finally { ctx.restore(); }
+}
+
 /** Snapshot before painting. The first frame never waits for PNG encoding. */
-function farMap(city: CrownCity, quality: TerrainQuality, row: string, rail: readonly RowRailRun[], day: number) {
-  const texture = groundMap(farRoads(city), quality, undefined, FAR.pxPerM[quality]);
+function farMap(city: CrownCity, quality: TerrainQuality, row: string, rail: readonly RowRailRun[], day: number,
+  pixels = farPixels(city.bounds, city.bounds, FAR.pxPerM[quality])) {
+  const texture = groundMap(farRoads(city), quality, undefined, pixels);
   const canvas = texture.image as HTMLCanvasElement, ctx = canvas.getContext('2d')!, b = city.bounds;
-  const sx = canvas.width / (b.maxX - b.minX), sz = canvas.height / (b.maxZ - b.minZ);
-  ctx.setTransform(sx, 0, 0, sz, -b.minX * sx, -b.minZ * sz);
+  rowTransform(ctx, b, canvas.width, canvas.height);
   const trees = city.trees ?? [], count = Math.min(trees.length, city.treeLowCount ?? trees.length);
   const crowns = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
@@ -401,7 +434,7 @@ function farMap(city: CrownCity, quality: TerrainQuality, row: string, rail: rea
   }
   const ground = rail.filter(run => run.kind === 'ground');
   const retain = count > 0 && count <= 2048 && ground.reduce((n, run) => n + run.pts.length, 0) <= 512;
-  const paint = { bounds: b, crowns, rail: ground, day, base: retain ? saveBase(canvas) : Promise.resolve(null) };
+  const paint = { pixels, bounds: b, crowns, rail: ground, day, base: retain ? saveBase(canvas) : Promise.resolve(null) };
   paintCrowns(ctx, row, paint, day);
   return { texture, paint: retain ? paint : undefined };
 }
@@ -642,20 +675,8 @@ export function createEastFar(o: {
             if (!texture) continue;
             const ctx = (texture.image as HTMLCanvasElement).getContext('2d');
             if (!ctx) continue;
-            const b = paint.bounds, origin = row === 'r16' ? b : o.strip, px = FAR.pxPerM[o.quality];
-            ctx.save();
-            try {
-              ctx.setTransform(px, 0, 0, px, -origin.minX * px, -origin.minZ * px);
-              ctx.beginPath();
-              ctx.rect(b.minX, b.minZ, b.maxX - b.minX, b.maxZ - b.minZ);
-              ctx.clip();
-              // Copy replaces even translucent ground without first blanking the live map.
-              ctx.globalCompositeOperation = 'copy';
-              ctx.drawImage(bitmap, b.minX, b.minZ, b.maxX - b.minX, b.maxZ - b.minZ);
-              ctx.globalCompositeOperation = 'source-over';
-              paintCrowns(ctx, row, paint, target);
-              changed.add(texture);
-            } finally { ctx.restore(); }
+            repaintRow(ctx, row, paint, bitmap, target);
+            changed.add(texture);
           } finally { bitmap.close(); }
         }
         if (day === target) break;
@@ -668,7 +689,8 @@ export function createEastFar(o: {
 
   function makeStrip() {
     const canvas = document.createElement('canvas'), px = FAR.pxPerM[o.quality];
-    Object.assign(canvas, { width: Math.ceil((o.strip.maxX - o.strip.minX) * px), height: Math.ceil((o.strip.maxZ - o.strip.minZ) * px) });
+    const { width, height } = farPixels(o.strip, o.strip, px);
+    Object.assign(canvas, { width, height });
     // The ground map's own base, so a coarse mip never bleeds black in from a row not painted yet.
     const ctx = canvas.getContext('2d')!;
     ctx.fillStyle = '#b5bd97';
@@ -797,11 +819,12 @@ export function createEastFar(o: {
     if (disposed || o.signal?.aborted || !wanted.includes(row)) { bridge?.dispose(); return; }
     strip ??= makeStrip();
     const rail = farRailRuns(city);
-    const { texture: map, paint } = farMap(city, o.quality, row, rail, day), px = FAR.pxPerM[o.quality], b = city.bounds;
-    // Cleared first, so the row's alpha (ground-map.ts keepGreen) lands as painted.
-    strip.canvas.getContext('2d')!.clearRect((b.minX - o.strip.minX) * px, (b.minZ - o.strip.minZ) * px, (b.maxX - b.minX) * px, (b.maxZ - b.minZ) * px);
-    strip.canvas.getContext('2d')!.drawImage(map.image as HTMLCanvasElement,
-      (b.minX - o.strip.minX) * px, (b.minZ - o.strip.minZ) * px, (b.maxX - b.minX) * px, (b.maxZ - b.minZ) * px);
+    const pixels = farPixels(city.bounds, o.strip, FAR.pxPerM[o.quality]);
+    const { texture: map, paint } = farMap(city, o.quality, row, rail, day, pixels);
+    const ctx = strip.canvas.getContext('2d')!;
+    // Clear first so the row's managed-turf alpha lands as painted.
+    ctx.clearRect(pixels.x, pixels.y, pixels.width, pixels.height);
+    ctx.drawImage(map.image as HTMLCanvasElement, pixels.x, pixels.y);
     strip.texture.needsUpdate = true;
     map.dispose();
     const form = farRow(data, far.colors, o.strip, o.sceneZeroM,

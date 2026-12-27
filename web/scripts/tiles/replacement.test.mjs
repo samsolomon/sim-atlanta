@@ -85,7 +85,7 @@ it('installs the initial S1 exception in the real east-far busy gate', async () 
     expect(timing.transform(source,id).match(/far-published/g)).toHaveLength(2);
     const study=(await import('./strip.config')).default({command:'build',mode:'production'});
     const comparison=study.plugins.find(p=>p.name==='tile-comparison').transform(source,id);
-    expect(comparison).toContain('farMap(city,o.quality,row,rail,day,1.5).texture');
+    expect(comparison).toContain('farMap(city,o.quality,row,rail,day,undefined,1.5).texture');
     expect(timing.transform(plugin.transform(comparison,id),id).match(/far-published/g)).toHaveLength(2);
     expect(output.replace(/\s+/g,' ')).toContain('const opening = (window as any).strip?.takeOpening(row); if (view.busy && !early && !opening) return;');
     expect(output).not.toContain('if (view.busy && !early) return;');
