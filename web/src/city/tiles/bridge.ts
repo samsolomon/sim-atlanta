@@ -9,6 +9,9 @@ import { fingerprint, type Backing, type Box, type Look, type Ref } from './pack
 import { paintCover } from './paint';
 import { decodePlaceholder, eastPlaceholderFile, southPlaceholderFile } from '../placeholder-data';
 import { packing, paintChild } from './atlas';
+import { checkRailTerrain } from './north-track';
+import { railTriangles } from './north-batches';
+import { northWay } from './north-way';
 import { readRim } from './rim';
 import { trace } from './trace';
 
@@ -25,8 +28,10 @@ export function sharedCost(look: Look, tier: Tier) {
   // While replacing two exterior grids, include their old land buffers
   // (position, normal, UV, two triangles/cell) and copied height samples.
   const pending = (71+44)*21*(32+12+2);
-  return cost(pending + 901*4 + 4*rim*(32+6) + c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
-    rim + c.triangles! + largest('triangles') + 150024, c.separateDraws! + 2 + 32);
+  // Way and route data plus both copies of the simplified car buffers
+  // and instance records. The full models already belong to the host.
+  return cost(792*1024 + pending + 901*4 + 4*rim*(32+6) + c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
+    railTriangles + rim + c.triangles! + largest('triangles') + 150024, c.separateDraws! + 2 + 32 + 1 + 3 + 2 + 2);
 }
 
 // Host upload sees all three kinds before publication: shared masses, the
@@ -105,6 +110,7 @@ export class Bridge implements StripHost {
     // Downtown is built locally from far boxes and has no pending file style.
     if (id !== 'downtown' && !this.styles.has(id)) this.repaint.set(id,apply);
   }
+  way?: ReturnType<typeof northWay>;
   async prepare() {
     const runtime = this.runtime;
     try {
@@ -113,6 +119,7 @@ export class Bridge implements StripHost {
       const rows = await runtime.rows();
       if (rows.some(row => !Number.isFinite(row.y)) || JSON.stringify(this.mask) !== JSON.stringify(await runtime.bounds()))
         throw Error('Mismatched camera index');
+      if (runtime.packed) checkRailTerrain(rows);
       const shared = sharedCost(look,runtime.selection.tier);
       const paint = cost(Object.values(look.coverage.styles).reduce((n,ref)=>n+8*ref.bytes,0));
       await runtime.base(undefined,async peak=>{
@@ -120,7 +127,12 @@ export class Bridge implements StripHost {
         this.life.signal.throwIfAborted();
         if (!runtime.selection.charge('shared',shared)) throw Error('Shared strip budget');
       });
-      if (runtime.atlas) this.rim = readRim(runtime.atlas.tiles.values());
+      if (runtime.atlas) {
+        this.rim = readRim(runtime.atlas.tiles.values());
+        this.way = northWay();
+        this.root.add(this.way.mesh);
+        this.wet.register(this.root);
+      }
       this.look = look;
       this.rows.push(...rows);
       trace?.('cover-ready',rows.length);
@@ -129,6 +141,8 @@ export class Bridge implements StripHost {
       // The pinned group may already have attached when rim validation
       // rejects it. Retry must reload it, leaving no partial extension.
       runtime.selection.release('strip-base');
+      this.way?.dispose();
+      this.way = undefined;
       this.rim = undefined;
       runtime.resetOpening();
       throw e;
@@ -207,6 +221,7 @@ export class Bridge implements StripHost {
     this.desired = undefined;
     this.life.abort();
     this.cancel();
+    this.way?.dispose();
     this.runtime.dispose();
     this.root.removeFromParent();
     this.release();

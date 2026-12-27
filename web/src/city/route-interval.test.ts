@@ -28,9 +28,11 @@ import { createStreetcarCars } from './streetcar-cars';
 import { TerminalRoute, eastMain, northMain } from './terminal-route';
 import { drawnCar, leadFirst } from './vehicle-follow';
 import { eastPassengerTracks, eastCarClip } from './east-train-paths';
-import { northCar, northLinePaths, northLineTracks } from './midtown-marta-rail';
+import { createNorthLine, northCar, northLinePaths, northLineTracks } from './midtown-marta-rail';
 import { civicTrainEdge } from './civic-center';
 import rows from './fixtures/midtown-rail.json';
+import { northWay } from './tiles/north-way';
+import { mains } from './tiles/north-track';
 import axes from './fixtures/north-axes-study.json';
 import fixes from './fixtures/bus-seams.json';
 
@@ -100,6 +102,58 @@ describe.skipIf(!staged)('City route sweep with staged board and feed', () => {
   const drawnNorthPaths = () => northLinePaths(rf, origin,
     brookwood.map((line, i) => new Line([...line.pts, ...r16[i].pts.slice(1)])));
 
+  it('reaches the actual tunnel north of Lindbergh on both through tracks',()=>{
+    const routes=northLinePaths(rf, origin,brookwood.map((line,i)=>
+      new Line([...line.pts,...r16[i].pts.slice(1),...mains[i].pts.slice(1)])));
+
+    for(const route of ['marta:route:RED','marta:route:GOLD']) {
+      for (const dir of [-1,1]) expect([...routes.values()].some(r=>r.route===route&&r.dir===dir)).toBe(true);
+    }
+  });
+  it('keeps each scheduled car on its own track across R16 retirement',()=>{
+    const tf: TimetableFile=read('ga/timetable');
+    const schedule=new Schedule(rf,tf,read('ga/vehicle-types'));
+    const day=ordinaryDay(tf.timetables.find(t=>t.feed==='marta')!.services);
+    const line=createNorthLine({group:new Group(),groundAt:()=>-67},rf,origin,new Group())!;
+    const way=northWay();
+    line.connect(way,true);
+    const observed=new Set<number>();
+    for (const clock of ['14:00','21:00']) {
+      const seen=new Set<number>();
+      const start=atlanta(day,clock).getTime();
+      for(let i=0;i<1800 && seen.size<2;i+=1) {
+        const now=new Date(start+i*1000);
+        const states=schedule.trainsAt(now);
+        const through=states.filter(t=>t.routeId==='marta:route:RED'||t.routeId==='marta:route:GOLD');
+        for (const t of through) {
+          const path=schedule.path(t.pathId)!;
+          const point=pointAt(path,t.s.value);
+          const [x,z]=project(point.lon,point.lat);
+          if(Math.abs(z+6500)>15 || Math.abs(x-1427)>60) continue;
+          const dir=Math.sign(path.coords[1]-path.coords.at(-1)!);
+          if (seen.has(dir)) continue;
+          seen.add(dir);
+          observed.add(dir);
+          const sample=()=>{
+            line([t],0);
+            return line.cars().map(car=>[car.userData.trainId,car.userData.consistIndex,...car.position.toArray()]);
+          };
+          const before=sample();
+          console.log(clock,now.toISOString(),t.id,t.pathId,t.lengthM.value,before.length,before[0],before.at(-1));
+          expect(before).toHaveLength(6);
+          expect(Math.min(...before.map(p=>p[4]))).toBeLessThan(-6500);
+          expect(Math.max(...before.map(p=>p[4]))).toBeGreaterThan(-6500);
+          line.retract();
+          expect(sample()).toEqual(before);
+          line.extend(way.mesh);
+          expect(sample()).toEqual(before);
+        }
+      }
+    }
+    expect(observed.size).toBe(2);
+    way.dispose();
+    line.dispose();
+  },30000);
   // Independent of the emitted board list. The two northern cells have
   // timetable evidence only until the candidate track packet is placed.
   // Five Points local metres, +z south. Hash only the ordered North Line

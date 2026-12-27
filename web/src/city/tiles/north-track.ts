@@ -1,0 +1,119 @@
+import type { BufferGeometry } from 'three';
+import { Line, type P2 } from '../../vignette/geom';
+import { extensions } from '../north-profile-study';
+import type { Row } from './packets';
+import nodes from './north-track.json';
+
+// OSM 2026-12-24, nodes in Five Points metres. Directed ways are listed
+// south to north. The four switch legs retain the source orientation.
+export const trunk = {
+  NL: [-319512646,-319512617,-319512635,-319512615,-697038180,-429222952,-697222692,-905946821,-697222693,-697038155,-429222954],
+  NR: [144485852,144485853,144486491,144486494,697038183,429222951,697222695,697038156,905946822,429222953],
+  NX: [429222946], SR: [429222947], SL: [429222948], NNL: [429222949], NNR: [429222950],
+};
+type Road = keyof typeof trunk;
+
+// USGS 3DEP Georgia B2. NAVD88 m at the bed, not the railhead. Use
+// class 17 over water and the road, and the exposed track either side
+// of the two overhead roads. Under cover the grade is interpolated.
+// Both mapped tunnels continue beyond -8075. End inside them, before
+// their northern portals, with over 200 m beyond the station reservation.
+const profile = [
+  [6500,259.57],[6545,259.21],[6587,258.83],[6670,258.41],[6793,257.57],
+  [6834,257.32],[6875,256.83],[6915,256.37],[6998,255.33],[7121,253.73],
+  [7162,253.15],[7186,253.09],[7203,253.24],[7246,254.19],[7291,255.34],
+  [7337,256.54],[7386,257.67],[7434,258.24],[7508,258.52],[7561,258.84],
+  [7722,259.8],[8040,260.35],
+];
+export function bed(z: number, left = false) {
+  const i = Math.max(1,profile.findIndex(p=>p[0]>=Math.min(8040,-z)));
+  const [a,h] = profile[i-1], [b,k] = profile[i];
+  return h + (k-h)*(-z-a)/(b-a) + (left ? .07*Math.max(0,1-(-z-6500)/45) : 0) - 323.8;
+}
+export const gradeCuts = profile.map(p=>-p[0]).reverse();
+export function cross(points: P2[], z: number) {
+  const i = points.findIndex(p=>p[1]<=z);
+  if (i===0) return points[0][0];
+  const [x,a] = points[i-1], [u,b] = points[i];
+  return x + (u-x)*(z-a)/(b-a);
+}
+export const exitZ = -8040;
+export function northSection(id: Road) {
+  const pts: P2[] = nodes[id].map(([,x,z])=>[x,z]);
+  if (id==='NL' || id==='NR') {
+    const port = extensions.find(e=>e.track===id)!.line.pts.at(-1)!;
+    const x = cross(pts,exitZ);
+    pts.splice(pts.findIndex(p=>p[1]<=exitZ),Infinity,[x,exitZ]);
+    pts.unshift(port);
+  }
+  return new Line(pts);
+}
+
+export const mains = [/* @__PURE__ */ northSection('NL'), /* @__PURE__ */ northSection('NR')];
+// These are the actual two terrain pairs used for the section survey.
+// Reject a replacement before attaching anything. Paint-only changes are safe.
+export function checkRailTerrain(rows: Pick<Row,'key'|'terrain'|'coarse'>[]) {
+  for (const [key, sharp, coarse] of [
+    ['0/40/30','67bb89755b5c636ef2bf12d9b7e49e764a7250004278672bdc2d8d068d2c4e32','405fc20ee6434bc3d256e24c3221c46068b531ad2e9edf14edd111476029d348'],
+    ['0/40/31','d8f834be0eae7a232972e65f411141b8840a40f766642b402aab0eddb0b867e7','c80ece2d71138a4fde10cfc9e7a426a99a021ee4a449751416242db1d91c6e9f'],
+  ]) {
+    const row = rows.find(r=>r.key===key);
+    if (row?.terrain.hash!==sharp || row.coarse.hash!==coarse) throw Error('North Line terrain mismatch '+key);
+  }
+}
+
+// Cheap spatial lookup at the two crossed leaves. Widen only by the
+// radius of the actual incident triangle. Shared edges use the same
+// height on both leaves and the already matched R16 rim stays fixed.
+export function railCut(key: string, g: BufferGeometry) {
+  if (key!=='0/40/30' && key!=='0/40/31') return;
+  const p=g.attributes.position.array as Uint16Array, ix=g.index!.array;
+  const z0=key==='0/40/30'?-8100:-7300;
+  const touched = new Set<number>();
+  for (let i=0; i<ix.length; i+=3) {
+    const a=ix[i]*3,b=ix[i+1]*3,c=ix[i+2]*3;
+    const south=z0+Math.max(p[a+2],p[b+2],p[c+2])/40;
+    const north=z0+Math.min(p[a+2],p[b+2],p[c+2])/40;
+    if (south < -7750 || north > -6930) continue;
+    const lo=Math.max(-7750,north), hi=Math.min(-6930,south);
+    if (1400+Math.max(p[a],p[b],p[c])/40 < cross(mains[0].pts,hi)-2.1 ||
+        1400+Math.min(p[a],p[b],p[c])/40 > cross(mains[1].pts,lo)+2.1) continue;
+    touched.add(a); touched.add(b); touched.add(c);
+  }
+  // Both grids keep every 5 m edge vertex, but the incident triangles
+  // differ across the seam and between coarse and sharp. Use the same
+  // one-cell shoulder on all four copies of that edge.
+  const west = cross(mains[0].pts,-7300)-10, east = cross(mains[1].pts,-7300)+10;
+  for (let i=0;i<p.length;i+=3) if (z0+p[i+2]/40 === -7300) {
+    const x = 1400+p[i]/40;
+    if (x >= west && x <= east) touched.add(i);
+    else touched.delete(i);
+  }
+  for (const i of touched) {
+    const z=z0+p[i+2]/40;
+    p[i+1]=Math.min(p[i+1],Math.floor((bed(z)+323.8-.13)*40));
+  }
+}
+
+// All turnouts and the two trunk routes share these node objects. No yard
+// lead can enter this graph, even at an identical projected coordinate.
+export function directedRoads() {
+  const ports = new Map<number,P2>();
+  const roads = new Map<Road,P2[]>();
+  for (const id of Object.keys(trunk) as Road[]) {
+    const points = nodes[id].map(([node,x,z])=>{
+      const p: P2 = ports.get(node) ?? [x,z];
+      if (p[0]!==x || p[1]!==z) throw Error('Inconsistent rail port');
+      ports.set(node,p);
+      return p;
+    });
+    if (id==='NL' || id==='NR') {
+      const line=mains[id==='NL'?0:1];
+      points.splice(line.pts.length-2,Infinity,line.pts.at(-1)!);
+      points.unshift(line.pts[0]);
+    }
+    if (points[0][1]>points.at(-1)![1]) points.reverse();
+    roads.set(id,points);
+  }
+  return roads;
+}

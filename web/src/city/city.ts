@@ -579,6 +579,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const openingStrip = __CITY_STRIP__ && bridge ? new StripOpening(bridge,
     note => areaResult('strip',note), () => {
       eastFar?.installRim?.();
+      if (bridge.way) northLine?.connect(bridge.way,!!mosaic?.areas.has('r16'));
       updatePlinth(mosaicBase());
       renderer.shadowMap.needsUpdate = true;
     }, options.signal) : undefined;
@@ -1887,6 +1888,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const prepared = northLines.get(atl);
         if (prepared?.holder.children.length) atl.group.add(...prepared.holder.children);
         northLine = prepared?.line;
+        if (__CITY_STRIP__ && bridge?.way) northLine?.connect(bridge.way,mosaic!.areas.has('r16'));
         mountNorthGhost();
       }
       const railArea = atl ?? added.get('brookwood-south');
@@ -3338,6 +3340,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     camera.updateMatrixWorld();
     trafficView.setFromProjectionMatrix(trafficViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const pxPerMetre = container.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    if (__CITY_STRIP__ && bridge?.way) {
+      const owner = options.follow?.vehicle ?? picked;
+      northLine?.getBatches()?.finish(camera, trafficView, pxPerMetre, owner?.kind === 'train' ? owner.id : undefined);
+    }
     traffic?.update(sceneTime, atm.dark, trafficView, camera.position, pxPerMetre);
     arterials?.update(sceneTime, atm.dark, trafficView, camera.position, pxPerMetre);
     midtownArterials?.update(sceneTime, atm.dark, trafficView, camera.position, pxPerMetre);
@@ -3993,7 +3999,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     },
   };
   if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__)
-    Object.assign(window, { stripTest: { bridge, cityView, camera, controls, renderer, mosaic, eastFar, placeholder, follow: options.follow } });
+    Object.assign(window, { stripTest: { bridge, cityView, camera, controls, renderer, mosaic, eastFar, placeholder, northCars: () => northLine?.cars(), follow: options.follow } });
   return cityView;
 }
 

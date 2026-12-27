@@ -389,7 +389,7 @@ it('charges pending paint before reopening row admission and retries refused lat
   const base = 36 * 26 * 2;
   const held = sharedCost(look,'low').bytes + base + (pin.look.bytes+pin.strip.bytes)*4;
   expect(room).toHaveBeenCalledWith(cost(sharedCost(look,'low').bytes+base+36*26+3*8*paint.bytes,
-    150024+787+36,34+36),expect.any(AbortSignal));
+    150024+787+95240+36,42+36),expect.any(AbortSignal));
   expect(atResume).toBe(held + paint.bytes*8);
   await vi.waitFor(()=>expect(rt.selection.total().bytes).toBe(held+paint.bytes*4));
   expect(rt.selection.charge('near',cost(limits.low.bytes-rt.selection.total().bytes))).toBe(true);

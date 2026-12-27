@@ -450,7 +450,20 @@ export type FarRow = {
 };
 
 type FarGrid = Pick<FarData, 'area' | 'ground' | 'join'>;
+// On the joined R16 backing coarse facets cut through the
+// running rail. Limit only their four high corners, leaving every rim
+// sample and the detailed row alone. Heights are decimetres in scene space.
+export function seatNorthBacking(data: FarGrid) {
+  const { area, ground, join } = data;
+  if (!join || area.id !== 'r16' || area.ground.cols !== 71 || area.ground.step !== 40) return;
+  for (const [column,row,limit] of [[53,12,-546],[56,9,-562],[56,10,-528],[58,6,-571]]) {
+    const i = row * area.ground.cols + column;
+    ground[i] = Math.min(ground[i], limit);
+  }
+}
+
 function rowLand(data: FarGrid, strip: Rect, zero?: number) {
+  if (__CITY_STRIP__) seatNorthBacking(data);
   const land = farGround(data, zero), pos = land.getAttribute('position'), uv = land.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - strip.minX) / (strip.maxX - strip.minX), 1 - (pos.getZ(i) - strip.minZ) / (strip.maxZ - strip.minZ));
   return land;

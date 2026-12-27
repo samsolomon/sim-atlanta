@@ -1,0 +1,139 @@
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshLambertMaterial, Vector3 } from 'three';
+import { NorthBatches } from './north-batches';
+import { sweepRails } from '../rail-sweep';
+import { extensions } from '../north-profile-study';
+import { exitZ, bed, directedRoads, mains, gradeCuts, cross } from './north-track';
+
+// One indexed draw. The southern suffix is present only while the detailed
+// R16 is absent. Keep its buffers through a reversal, with no second copy
+// of the route graph and no build at the moment of eviction.
+export function northWay() {
+  const limit = 6144;
+  const positions = new Float32Array(limit*6), colours = new Uint8Array(limit*6);
+  const normals = new Int8Array(limit*6), indices = new Uint16Array(limit*3);
+  let vertices = 0, count = 0;
+  const rgb = new Color(), u=new Vector3(), v=new Vector3();
+  function quad(a:number[],b:number[],c:number[],d:number[],colour:Parameters<typeof rgb.set>[0]) {
+    rgb.set(colour);
+    u.fromArray(b).sub(v.fromArray(a));
+    v.fromArray(c).sub(new Vector3().fromArray(a));
+    u.cross(v).normalize();
+    if (count+6 > indices.length) throw Error('North Line triangle allowance');
+    const i=vertices;
+    for (const p of [a,b,c,d]) {
+      positions.set(p,3*vertices);
+      colours.set([Math.round(rgb.r*255),Math.round(rgb.g*255),Math.round(rgb.b*255)],3*vertices);
+      normals.set([Math.round(u.x*127),Math.round(u.y*127),Math.round(u.z*127)],3*vertices++);
+    }
+    indices.set([i,i+1,i+2,i,i+2,i+3], count);
+    count+=6;
+  }
+  // Mapped Armour Drive abutments on NL and NR. Keep each road's
+  // actual end and allow a six-metre return away from the opening.
+  const abutments = [[-6614.94,-6576.633],[-6612.694,-6574.509]];
+  const cuts = [...gradeCuts, ...abutments.flatMap(([n,s])=>[n-6,s+6])].sort((a,b)=>a-b);
+  const roads = directedRoads();
+  const tracks = [...roads.values()];
+  // Add grade breaks to each crossing of the section. In the pocket all
+  // roads use the same height at a given z, including the four frogs.
+  const lines = tracks.map(pts=>pts.flatMap(([x,z],i)=>{
+    const out=[pts[i]];
+    if (i+1===pts.length) return out;
+    const [x1,z1]=pts[i+1];
+    for (const t of cuts) if (t>z && t<z1) out.push([x+(x1-x)*(t-z)/(z1-z),t]);
+    return out;
+  }));
+  // The R16 rings are perpendicular to the last chord. Unproject the
+  // sweep's z-section there so both forms use exactly the same six edges.
+  const ports = extensions.map(({line})=>line.at(line.length));
+  function point([x,h,z]:number[]) {
+    const left = z>-6545 && x<(cross(mains[0].pts,z)+cross(mains[1].pts,z))/2;
+    const y = bed(z,left)+.07+h;
+    if(z!==-6500) return [x,y,z];
+    const i = left ? 0 : 1, port = ports[i];
+    const w = (x-port.x)*mains[i].at(0).dz;
+    return [port.x+w*port.nx,y,port.z+w*port.nz];
+  }
+  function down([x,y,z]:number[],d:number) { return [x,y-d,z]; }
+  function sides(a:number[],b:number[],c:number[],d:number[],span:boolean) {
+    const depth = span ? 1.5 : 20;
+    const colour = span ? '#aaa498' : '#968c77';
+    quad(a,b,down(b,depth),down(a,depth),colour);
+    quad(c,d,down(d,depth),down(c,depth),colour);
+    if (span) quad(down(a,depth),down(d,depth),down(c,depth),down(b,depth),'#716e68');
+  }
+  sweepRails({quad(a,b,c,d,colour) {
+    const l=point(a),r=point(b),u=point(c),v=point(d);
+    quad(l,r,u,v,colour);
+    if (a[1]!==-.07) return;
+    const z=(a[2]+b[2])/2;
+    if (z > -6640 && z < -6556) {
+      const west = (l[0]+v[0])/2 < (cross(mains[0].pts,a[2])+cross(mains[1].pts,a[2]))/2;
+      const [n,s] = abutments[west ? 0 : 1];
+      if (z > n && z < s) {
+        sides(l,r,u,v,true);
+        for (const [left,right] of [[l,v],[r,u]]) {
+          if (left[2]===n || left[2]===s)
+            quad(down(left,1.5),down(right,1.5),down(right,12),down(left,12),'#aaa498');
+        }
+        return;
+      }
+      if (z > n-6 && z < s+6) {
+        // Slope the exposed wing cap into the brown approach wall.
+        const cap = (p:number[])=>down(p,1.5+Math.min(Math.abs(p[2]-n),Math.abs(p[2]-s)));
+        for (const [a,b] of [[l,r],[u,v]]) {
+          quad(a,b,cap(b),cap(a),'#aaa498');
+          quad(cap(a),cap(b),down(b,20),down(a,20),'#968c77');
+        }
+        return;
+      }
+    }
+    sides(l,r,u,v,z < -6806 && z > -6915);
+  }},lines,1.435,true);
+
+  // Estimated twin piers on the mapped creek span. The deepest measured
+  // bed-to-ground drop is 17.6 m. Keep the channel at -6865 clear.
+  for(const line of mains) for(const z of [-6828,-6848,-6883,-6900]) {
+    const x=cross(line.pts,z), y=bed(z)-1.4;
+    const dx=cross(line.pts,z+1)-x, scale=.82/Math.hypot(1,dx);
+    const corners = [[1,1],[-1,1],[-1,-1],[1,-1]].map(([a,b])=>
+      [x+scale*(a+b*dx),y,z+scale*(b-a*dx)]);
+    for(const [i,a] of corners.entries()) {
+      const b=corners[(i+1)%4];
+      quad(a,b,down(b,19),down(a,19),'#a89f8e');
+    }
+  }
+  const northCount=count;
+  // Keep actual profile stations at bends. Split a chord if it leaves
+  // the surveyed rail by more than 4 cm horizontally or vertically.
+  for (const {line,at} of extensions) {
+    function draw(s:number,t:number) {
+      const a=line.at(s),b=line.at(t),y=at(s),h=at(t);
+      for (let i=1;i<4;i++) {
+        const f=i/4,k=s+(t-s)*f,p=line.at(k);
+        if (t-s>20 || Math.hypot(p.x-a.x-f*(b.x-a.x),p.z-a.z-f*(b.z-a.z),at(k)-y-f*(h-y))>.04) {
+          const mid=(s+t)/2;
+          draw(s,mid); draw(mid,t); return;
+        }
+      }
+      const p=(r:typeof a,rise:number,w:number)=>[r.x+r.nx*w,rise,r.z+r.nz*w];
+      for(const offset of [0,-.7175,.7175]) {
+        const w=offset ? .045 : 1.6,lift=offset ? .07 : 0;
+        quad(p(a,y+lift,offset-w),p(b,h+lift,offset-w),p(b,h+lift,offset+w),p(a,y+lift,offset+w),offset?'#c0b7a9':'#786d5e');
+      }
+      sides(p(a,y,-1.6),p(b,h,-1.6),p(b,h,1.6),p(a,y,1.6),false);
+    }
+    draw(0,line.length);
+  }
+  const g=new BufferGeometry();
+  g.setAttribute('position',new BufferAttribute(positions.subarray(0,3*vertices),3));
+  g.setAttribute('normal',new BufferAttribute(normals.subarray(0,3*vertices),3,true));
+  g.setAttribute('color',new BufferAttribute(colours.subarray(0,3*vertices),3,true));
+  g.setIndex(new BufferAttribute(indices.subarray(0,count),1));
+  const mesh=new Mesh(g,new MeshLambertMaterial({vertexColors:true,side:DoubleSide}));
+  mesh.name='North Line through track';
+  mesh.receiveShadow=true;
+  mesh.raycast=()=>{};
+  return {mesh, bed, mains, exitZ, NorthBatches, setR16(on:boolean){g.setDrawRange(0,on?northCount:g.index!.count);},
+    dispose(){mesh.removeFromParent();mesh.material.dispose();g.dispose();}};
+}

@@ -18,7 +18,9 @@ export interface Crossing {
   resumeDetail(): void;
 }
 
-function measure(group: Object3D) {
+declare const __S1_BOUND__: number;
+
+export function measure(group: Object3D) {
   let bytes = 2 * geometryBytes(group, true), triangles = 0, draws = 0;
   const maps = new Set<Texture>();
   group.traverseVisible(node => {
@@ -79,7 +81,8 @@ export class Driver {
   private rows;
   private highEast?: StreamCity;
   get eastRules() { return this.highEast?.eastRules ?? { cap: 2, free: false }; }
-  constructor(private host: StreamHost, private crossing: Crossing, private ledger: Selection) {
+  constructor(private host: StreamHost, private crossing: Crossing, private ledger: Selection,
+      private readonly freeS1 = typeof __S1_BOUND__ === 'undefined' ? undefined : __S1_BOUND__) {
     this.rows = host.boards.filter(b => host.eastRows?.includes(b.id));
     // Reuse City's heavy-row test, recency and turn recheck on High.
     // Only east boards belong to this policy. The crossing still owns
@@ -161,12 +164,18 @@ export class Driver {
   private state() { return JSON.stringify(this.ledger.total()); }
   private peak(id: string) {
     const high = !this.host.low;
+    if (!high && id === 'east-s1' && this.freeS1 !== undefined &&
+        !this.host.mounted().has('r16') && !this.active.has('r16') &&
+        new URLSearchParams(location.search).get('ground') !== 'old')
+      return cost(20*2**20,this.freeS1,52);
     return id === 'r16' ? cost((high?118:53)*2**20,high?1600000:800000,110)
       : cost((high?66:20)*2**20,high?1150000:470000,52);
   }
   private blocked(id: string) {
     const prior = this.refused.get(id);
     if (prior === undefined) return false;
+    if (id === 'east-s2' && (this.host.standsOn!(id,this.crossing.pending() ?? this.host.target!()) || this.host.needed(id)))
+      return !this.ledger.fitsAfterRelease('children',this.peak(id));
     return id === 'r16' ? !this.ledger.fitsAfterRelease('children',this.peak(id)) : prior === this.state();
   }
   tick(t: number) {
@@ -199,6 +208,15 @@ export class Driver {
     if (this.opening || this.blocked(id)) throw dropped;
     if (id === 'r16') this.crossing.reclaim();
     const peak = this.peak(id);
+    // Speculative S2 may wait on a live northern cell. Never evict that
+    // cell on its behalf. A committed destination can use the cover now.
+    if (id === 'east-s2' && !this.ledger.fits(peak)) {
+      if (!this.host.standsOn!(id,this.crossing.pending() ?? this.host.target!()) && !this.host.needed(id)) {
+        this.refused.set(id,this.state());
+        throw dropped;
+      }
+      this.crossing.reclaim();
+    }
     if (!this.ledger.charge(key,peak)) {
       this.refused.set(id,this.state());
       if (id === 'r16') this.crossing.resumeDetail();

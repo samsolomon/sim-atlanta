@@ -1,0 +1,81 @@
+import { readFileSync, existsSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { BufferAttribute, BufferGeometry } from 'three';
+import { seatNorthBacking } from '../east-far';
+import { decodeEastFar } from '../east-far-data';
+import { placeholderGroundAt } from '../placeholder';
+import { railGrid } from './rail-grid.fixture';
+import { railCut } from './north-track';
+import { expect,it } from 'vitest';
+import { extensions } from '../north-profile-study';
+import { bed,directedRoads,mains } from './north-track';
+import { northWay } from './north-way';
+
+it('keeps both R16 ports and the four directed NX connections distinct from the yard',()=>{
+  const roads=directedRoads();
+  for (const [i,m] of mains.entries()) {
+    const e=extensions[i];
+    expect(m.pts[0]).toEqual(e.line.pts.at(-1));
+    expect(bed(-6500,i===0)).toBeCloseTo(e.at(e.line.length),5);
+    expect(m.pts.at(-1)![1]).toBe(-8040);
+  }
+  for (const id of ['SL','SR','NNL','NNR'] as const) {
+    const leg=roads.get(id)!;
+    const ends=[leg[0],leg.at(-1)!];
+    for (const road of [roads.get('NX')!,roads.get(id.endsWith('L')?'NL':'NR')!])
+      expect(ends.filter(p=>road.includes(p))).toHaveLength(1);
+  }
+});
+
+it('changes only the submitted suffix when the R16 owner changes',()=>{
+  const way=northWay(),g=way.mesh.geometry;
+  const bytes=Object.values(g.attributes).reduce((n,a)=>n+a.array.byteLength,g.index!.array.byteLength);
+  way.setR16(false);
+  const count=g.drawRange.count;
+  way.setR16(true);
+  expect(2*bytes).toBeLessThanOrEqual(6144*84);
+  expect(count/3).toBeLessThanOrEqual(6144);
+  expect(g.drawRange.count).toBeLessThan(count);
+  expect(g.drawRange.count).toBeGreaterThan(0);
+  way.setR16(false);
+  expect(g.drawRange.count).toBe(count);
+  way.dispose();
+});
+
+it('lowers the two incident leaf meshes together but leaves the board rim and remote land alone',()=>{
+  function cut(key:string) {
+    const {p,index}=railGrid(800,()=>12000);
+    const g=new BufferGeometry();
+    g.setAttribute('position',new BufferAttribute(p,3,true));
+    g.setIndex(new BufferAttribute(index,1));
+    railCut(key,g);
+    return (x:number,z:number)=>p[3*(161*z+x)+1];
+  }
+  const north=cut('0/40/30'),south=cut('0/40/31');
+  expect(south(109,0)).toBeLessThan(12000);
+  for(let i=0;i<=160;i++) {
+    expect(north(i,160)).toBe(south(i,0));
+    expect(south(i,160)).toBe(12000);
+    expect(south(0,i)).toBe(12000);
+  }
+});
+
+const backing = new URL('../../../public/data/scene/placeholder/far/r16.bin.gz',import.meta.url);
+it.skipIf(!existsSync(backing) && process.env.PIPELINE_TESTS!=='strict')('keeps the far R16 floor under both beds from the station to the rim fan',()=>{
+  const data=decodeEastFar(Uint8Array.from(gunzipSync(readFileSync(backing))).buffer).area;
+  const before=data.ground.slice();
+  seatNorthBacking(data);
+  expect(data.ground).toEqual(before);
+  const joined={...data,join:new Float32Array(561)};
+  seatNorthBacking(joined);
+  let excess=-Infinity;
+  for(const {line,at} of extensions)for(let s=1;s<line.length;s+=0.25){
+    const p=line.at(s);
+    if(p.z < -6458)continue;
+    for(const w of [-1.6,-0.7175,0,0.7175,1.6]){
+      const y=placeholderGroundAt(joined,p.x+w*p.nx,p.z+w*p.nz);
+      if(y!==null)excess=Math.max(excess,y-at(s));
+    }
+  }
+  expect(excess).toBeLessThan(0);
+});
