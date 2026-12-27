@@ -7,4 +7,4 @@ Both pairs use camera `565,-3965,-101,55,421` and a frozen November 20 clock.
 
 ![Chrome at 02:00 ET. The round knob stays visible against the dark controls.](chrome-night.png)
 
-The Studio display was locked. Desktop Safari and iPhone still need a visual check.
+The Studio display was locked. Sam saw the round knob in Safari on an iPhone held sideways on 26 December, on release 77 plus this CSS. Desktop Safari and the exact drag feel were not checked.
