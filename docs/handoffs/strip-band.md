@@ -8,6 +8,10 @@ Refs #1259 and #1255. The strip remains disabled in ordinary builds. The observe
 
 Low, 384 × 692 at DPR 2.8125. From R16 move to (1000, −6700) and then (0, −6700), bearing 0, tilt 53°, 540 and 150 m, 4 January 2027 at 14:00 and 23:00 Atlanta, speed 0.001. Wait at least 3.2 seconds after reaching the target with R16 gone. Before uses 2f4701c52. The 150 m shot at x 0 fills the frame with the same facade. The close view at x 1000 changes from blurred spots to individual trees and a house. January still has autumn colours on the strip.
 
+[High by day](../log/strip-band/high-1000-day.webp) · [High at night](../log/strip-band/high-1000-night.webp)
+
+The High pair repeats the x 1000 approach from R16 at both distances and clocks. High shows more individual crowns, with the same seasonal mismatch.
+
 ## Studio verification
 
 The runtime fixture failed at the first western position on Low and High before the change. After the change 173 tests passed and one optional input test skipped across the tiles, stream, strip camera, square mosaic and materials checks. Type check and fresh data bake passed.
