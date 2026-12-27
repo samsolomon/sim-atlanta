@@ -463,6 +463,54 @@ export function cq400Geometry(spec: CarSpec, line: string, separateGear = false)
   return k.geometry();
 }
 
+/**
+ * One shared distant car for moving sets and parked stock. The outer ends face +z
+ * in car space. Role zero darkens the end markers at internal couplings. Keep the
+ * normal car transform, gap, roof, colours and material, even in the emergency form.
+ */
+export function cq400DistantGeometry(form: 'distant' | 'box' = 'distant') {
+  const k = new Kit();
+  const h = CAR_LENGTH / 2;
+  if (form === 'box') {
+    k.box(W, ROOF - 0.8, CAR_LENGTH, 0, (ROOF + 0.8) / 2, 0, C.body);
+    k.box(2.4, 0.8, CAR_LENGTH - 3, 0, 0.4, 0, C.bogie);
+    return k.geometry();
+  }
+
+  k.section(-h, h, C.body);
+  k.box(W - 0.4, 0.5, CAR_LENGTH - 5.5, 0, FLOOR - 0.45, -0.4, C.under);
+  for (const z of [-7.75, 7]) k.box(2.2, 0.95, 2.75, 0, 0.475, z, C.bogie);
+  for (const z of [-6.2, 4.6]) k.box(1.7, 0.13, 3.4, 0, ROOF + 0.065, z, C.roof);
+  k.box(W - 0.35, 2.6, CAR_GAP / 2, 0, 2.3, -h - CAR_GAP / 4, C.gangway);
+
+  // Flush panes instead of boxes. Reverse winding on the opposite side.
+  for (const s of [-1, 1]) {
+    const side = (z: number, width: number, y: number, height: number, paint: string, kind = 0) => {
+      const x = s * (W / 2 + 0.02);
+      const a = z - s * width / 2, b = z + s * width / 2;
+      k.quad([x, y, a], [x, y + height, a], [x, y + height, b], [x, y, b], paint, kind);
+    };
+    for (const z of CQ400_DOORS.middle) {
+      for (const offset of [-0.4, 0.4]) side(z + offset, 0.36, 2.05, 1, C.glass, 3);
+      side(z, 0.07, 1.52, 1.55, C.frame);
+      side(z, 1.05, 3.08, 0.06, C.blue, 5);
+    }
+    for (const z of [-9.6, -5.2, -3.6, -2, 2, 3.6, 5.2, 9.6]) side(z, 1.25, 2.09, 0.94, C.glass, 3);
+    side(-7.65, 7.2, 1.25, 0.23, C.orange);
+    side(-1.125, 5.85, 1.25, 0.23, C.gold);
+    side(6.525, 9.45, 1.25, 0.23, C.blue);
+  }
+  const face = (x: number, y: number, w: number, height: number, kind: number) => {
+    const z = h + (kind ? 0.04 : 0.02);
+    k.quad([x-w/2,y,z], [x+w/2,y,z], [x+w/2,y+height,z], [x-w/2,y+height,z], C.mask, kind);
+  };
+  face(0, 1.2, 2.7, 2.15, 0);
+  for (const x of [-1, 1]) face(x, 1.45, 0.35, 0.3, 8);
+  face(0, 1.86, 2.35, 0.1, 9);
+  face(0, 3.04, 1.3, 0.14, 6);
+  return k.geometry();
+}
+
 /** Private seam study. Local origin is the wheel tread at the axle or bogie pivot. */
 export function cq400StudyGear() {
   const bogie=new Kit(), axle=new Kit();
