@@ -1,0 +1,58 @@
+import { expect, it, vi } from 'vitest';
+import { farCrown, farCrownDay } from '../../landscape/far-crown';
+import { cellRandom } from '../../vignette/geom';
+import { layout } from './atlas';
+import { circleRecords, CrownReplay, replayBytes } from './crowns';
+import type { Row, Strip } from './packets';
+
+const west = { coverage: [-1000,-11300,-200,-10500], crowns: 1 } as Row;
+const east = { coverage: [-200,-11300,600,-10500], crowns: 0 } as Row;
+const strip = { rows: [west,east], overview: { crownOffset: 3, bytes: 9 } } as Strip;
+
+function bundle() {
+  const buffer = new ArrayBuffer(9), data = new DataView(buffer,3);
+  data.setUint16(0,7995,true); // x = -200.5, crosses into the eastern leaf
+  data.setUint16(2,4005,true);
+  data.setUint8(4,63);
+  return buffer;
+}
+
+it('owns just the six-byte tail and rejects a wrong owner, radius, shade or range', () => {
+  const input = bundle(), data = circleRecords(strip,input);
+  expect(data.buffer.byteLength).toBe(6);
+  new Uint8Array(input).fill(0);
+  expect(data.getUint16(0,true)).toBe(7995);
+  for (const [at,value] of [[4,255],[7,0],[7,101],[8,1]]) {
+    const bad = bundle();
+    new Uint8Array(bad)[at] = value;
+    expect(()=>circleRecords(strip,bad)).toThrow();
+  }
+  expect(()=>circleRecords(strip,bundle().slice(0,8))).toThrow();
+  expect(()=>circleRecords(strip,new ArrayBuffer(10))).toThrow();
+  expect(replayBytes(layout('mixed'),{...strip,overview:{...strip.overview,bytes:85179}})).toBeLessThan(1065182);
+});
+
+it('replays both sides of a cut at full radius and publishes only the latest pick', async () => {
+  const fill = vi.fn(), arc = vi.fn(), putImageData = vi.fn(), publish = vi.fn();
+  const noop = () => {};
+  const ctx = { save:noop, restore:noop, beginPath:noop, rect:noop, clip:noop, setTransform:noop,
+    moveTo:noop, arc, fill, getImageData:()=>({data:new Uint8ClampedArray(96*96*4)}), putImageData };
+  const replay = new CrownReplay(layout('mixed'),ctx as unknown as CanvasRenderingContext2D,
+    circleRecords(strip,bundle()),farCrownDay(195),publish);
+  replay.add(west);
+  replay.add(east);
+  expect(arc).toHaveBeenCalledTimes(2);
+  replay.setDay(farCrownDay(93));
+  replay.setDay(farCrownDay(15));
+  await vi.waitFor(()=>expect(publish).toHaveBeenCalledOnce());
+  expect(putImageData).toHaveBeenCalledTimes(2);
+  expect(arc).toHaveBeenCalledTimes(4);
+  for (const args of arc.mock.calls) expect(args).toEqual([-200.5,-10899.5,6.3,0,2*Math.PI]);
+  const winter = farCrown(cellRandom(-200.5,-10899.5),farCrownDay(15),0);
+  expect(fill).toHaveBeenCalled();
+  expect(ctx).toMatchObject({globalAlpha:winter.opacity});
+  replay.setDay(farCrownDay(195));
+  replay.dispose();
+  await new Promise(resolve=>setTimeout(resolve,20));
+  expect(publish).toHaveBeenCalledOnce();
+});

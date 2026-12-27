@@ -2698,6 +2698,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     dormancy.value = dormancyAt(day);
     (terrain ?? world).setSeason(day);
     eastFar?.setSeason(day);
+    if (__CITY_STRIP__) bridge?.runtime.setSeason(day);
     east?.setSeason(day);
     north?.setSeason(day);
     if (mosaic) for (const a of mosaic.patches.values()) if (a !== mounting) a.setSeason(day);

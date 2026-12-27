@@ -243,16 +243,13 @@ def _bake(archive, index, out):
     brush = ImageDraw.Draw(far)
     for xyz,colour in roof_paint:
         brush.polygon([(u-l,v-t) for u,_,v in xyz], colour)
-    for cell in cells.values():
-        for u,_,v,_,rad,k in cell['trees'][:cell['low']]:
-            brush.ellipse((u-l-rad,v-t-rad,u-l+rad,v-t+rad),
-                          ['#5d7040','#8d6a2f','#8a4a2b','#40603a'][k%4])
+    # Keep a pristine roof and road base. The overview carries the seasonal circles.
     for cell in cells.values():
         x,z,right,bottom = cell['coverage']
         far.crop((x-l,z-t,right-l+1,bottom-t+1)).resize(
             (192,192),Image.Resampling.BILINEAR).save(out / (cell['name']+'-192.png'))
         (out / (cell['name']+'.json')).write_bytes(canonical(cell))
-    manifest = dict(mask=STRIP, archive=files, prior=index.name, park=park, keys=list(cells),
+    manifest = dict(schema=2, mask=STRIP, archive=files, prior=index.name, park=park, keys=list(cells),
                     combined=dict(coverage((x0,z0,x1,BOARD[3]))))
     (out/'world.json').write_bytes(canonical(manifest))
     print('Park Avenue', park, 'leaves', len(cells), 'buildings', sum(len(c['buildings']) for c in cells.values()),

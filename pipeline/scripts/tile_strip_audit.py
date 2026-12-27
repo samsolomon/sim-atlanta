@@ -27,7 +27,7 @@ def checked(root, ref):
 def audit(root, original):
     index = json.loads(checked(root,json.loads((root / 'strip.json').read_bytes())))
     old = json.loads(original.read_bytes())['nodes']
-    if index['schema'] != 1 or index['prior'] != original.name or index['mask'] != list(STRIP):
+    if index['schema'] != 2 or index['prior'] != original.name or index['mask'] != list(STRIP):
         raise ValueError('Wrong release')
     mask = {k:list(v) for k,v in coverage(STRIP) if k.startswith('0/')}
     if sorted(mask) != sorted(r['key'] for r in index['rows']):

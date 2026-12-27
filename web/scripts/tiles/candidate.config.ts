@@ -7,16 +7,17 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 
 // Embed the pin and its verified mask for pre-City Map carries. The scene
-// reads both indices again through the bounded v1 reader.
+// reads both indices again through the bounded v2 reader.
 
 export default defineConfig(env => {
   const config = base(env);
   const root = process.env.CITY_STRIP_ROOT!;
   const pin = JSON.parse(readFileSync(join(root,'pin.json'),'utf8'));
-  if (!/^[a-f0-9]{64}$/.test(pin.strip.hash)) throw Error('Invalid strip pin');
+  if (pin.schema !== 2 || !/^[a-f0-9]{64}$/.test(pin.strip.hash)) throw Error('Invalid strip pin');
   const index = readFileSync(join(root,'strip/v1',pin.strip.hash+'.json'));
   if (createHash('sha256').update(index).digest('hex') !== pin.strip.hash) throw Error('Wrong camera index');
-  const { mask } = JSON.parse(index.toString());
+  const { mask, schema } = JSON.parse(index.toString());
+  if (schema !== pin.schema || index.length !== pin.strip.bytes) throw Error('Wrong strip contract');
   const rollup = config.build!.rollupOptions!;
   return {
     ...config,

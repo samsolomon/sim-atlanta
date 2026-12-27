@@ -85,7 +85,7 @@ function packageGraph(lookRoot, stripRoot, dataRoot, dest) {
   const look = JSON.parse(readFileSync(join(lookRoot, 'look.json')));
   const root = join(stripRoot, 'strip');
   const index = JSON.parse(read(root, JSON.parse(readFileSync(join(stripRoot, 'strip.json')))));
-  if (index.schema !== 1 || !/^[a-f0-9]{64}$/.test(index.prior) || index.prior !== look.release)
+  if (index.schema !== 2 || !/^[a-f0-9]{64}$/.test(index.prior) || index.prior !== look.release)
     throw Error('Mismatched strip indices');
   delete index.reservations;
   look.coverage = coverageParts(look.coverage, dataRoot, json);
@@ -120,13 +120,18 @@ function packageGraph(lookRoot, stripRoot, dataRoot, dest) {
   }
 
   const bundle = read(root, index.overview);
+  const offset = index.overview.crownOffset;
+  if (!Number.isSafeInteger(offset) || offset < 0 ||
+      index.rows.some(r => !Number.isInteger(r.crowns) || r.crowns < 0 || r.crowns > 2048 || r.paint[192].bytes > 512 * 1024) ||
+      offset + index.rows.reduce((n,r) => n + 6*r.crowns, 0) !== bundle.length)
+    throw Error('Invalid overview crowns');
   function stageFile(spec, paint = false, bundled = false) {
     const data = read(root, spec);
     if (bundled) {
       const start = index.overview.offsets[spec.hash];
       if (
         !Number.isSafeInteger(start) ||
-        start < 0 ||
+        start < 0 || start + data.length > offset ||
         !bundle.subarray(start, start + data.length).equals(data)
       )
         throw Error('Wrong overview range');
@@ -169,7 +174,7 @@ function packageGraph(lookRoot, stripRoot, dataRoot, dest) {
     stageFile(index.shared[key]);
   }
   stageFile(index.overview);
-  return { schema: 1, look: json(look), strip: json(index) };
+  return { schema: 2, look: json(look), strip: json(index) };
 }
 
 export function stage(lookRoot, stripRoot, dataRoot, out) {

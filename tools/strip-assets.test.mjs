@@ -57,6 +57,7 @@ function fixture(t, fill = 42) {
     const coverage = [x, z, Math.min(x + 800, 3500), z + 800];
     return {
       key: '0/' + (37 + (i % 6)) + '/' + (26 + Math.floor(i / 6)),
+      crowns: 0,
       coverage,
       bounds: coverage,
       coarse,
@@ -69,11 +70,11 @@ function fixture(t, fill = 42) {
     };
   });
   const index = {
-    schema: 1,
+    schema: 2,
     prior: 'a'.repeat(64),
     mask: [-1000, -11300, 3500, -6500],
     rows,
-    overview: { ...overview, offsets: { [coarse.hash]: 0, [skyline.hash]: 1024, [paint[192].hash]: 2048 } },
+    overview: { ...overview, crownOffset: bundle.length, offsets: { [coarse.hash]: 0, [skyline.hash]: 1024, [paint[192].hash]: 2048 } },
     reservations: {},
     shared: { 500: geo(6), 800: geo(7), far500: geo(8), far800: geo(9) },
   };
@@ -210,6 +211,9 @@ for (const [reason, breakIt] of [
   ['missing leaf', (f) => f.index.rows.pop()],
   ['wrong bounds', (f) => f.index.rows[0].coverage[0]++],
   ['stale backing', (f) => (f.look.coverage.files['scene/placeholder/board.bin.gz'] = 'AA==')],
+  ['old schema', (f) => (f.index.schema = 1)],
+  ['over crown cap', (f) => (f.index.rows[0].crowns = 2049)],
+  ['wrong appendix length', (f) => (f.index.overview.crownOffset--)],
   ['wrong offset', (f) => (f.index.overview.offsets = {})],
 ]) {
   test(reason + ' leaves no staged release', (t) => {

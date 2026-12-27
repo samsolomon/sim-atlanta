@@ -44,10 +44,10 @@ export async function packet(ref, get = fetch, signal) {
 }
 
 export async function openStrip(pin, get = fetch, signal) {
-  if (pin.schema !== 1) throw Error('Unsupported strip contract');
+  if (pin.schema !== 2) throw Error('Unsupported strip contract');
   const read = async (ref) => JSON.parse(new TextDecoder().decode(await packet(ref, get, signal)));
   const [look, strip] = await Promise.all([read(pin.look), read(pin.strip)]);
-  if (strip.schema !== 1 || !strip.prior || strip.prior !== look.release)
+  if (strip.schema !== 2 || !strip.prior || strip.prior !== look.release)
     throw Error('Mismatched strip indices');
   signal?.throwIfAborted();
   return { look, strip };
