@@ -396,7 +396,6 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { bridge?: Br
     material.vertexColors = true;
     material.side = THREE.DoubleSide;
     material.color.set(0xffffff);
-    o.reducedMotion = true;
   }
   const day = material.color.clone();
   const meshes = new Map<string, Entry>();
@@ -520,7 +519,7 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { bridge?: Br
     appear(id: string, done?: () => void) {
       const e = meshes.get(id);
       if (!e) { done?.(); return; }
-      if (o.reducedMotion) { settle(id, e, 'full'); done?.(); return; }
+      if (o.reducedMotion || (__CITY_STRIP__ && o.bridge && !done)) { settle(id, e, 'full'); done?.(); return; }
       settle(id, e, 'hidden');
       fadeTo(id, e, 'full', done);
     },

@@ -8,7 +8,7 @@ const [source, dir, output, tier, mode = 'history'] = process.argv.slice(2);
 const origin = new URL(source);
 assert.ok(['localhost','127.0.0.1'].includes(origin.hostname));
 assert.ok(['low','high'].includes(tier));
-assert.ok(['history','shots','once','always','reverse','share','follow'].includes(mode));
+assert.ok(['history','shots','once','always','reverse','share','follow','missing','summerhill'].includes(mode));
 mkdirSync(output,{recursive:true});
 const probe = readdirSync(join(dir,'assets')).find(name=>/^probe-.*\.js$/.test(name));
 assert.ok(probe);
@@ -107,15 +107,44 @@ async function back() {
   await send('Page.navigateToHistoryEntry',{entryId:h.entries[h.currentIndex-1].id});
   await sleep(1800);
 }
-try {
+async function run() {
+  if (mode==='missing') {
+    await send('Network.enable');
+    await send('Network.setBlockedURLs',{urls:['*/strip/v1/*']});
+  }
   const failure = ['once','always','reverse'].includes(mode);
   if (failure) await send('Page.addScriptToEvaluateOnNewDocument',{source:'('+inject+')("'+mode+'")'});
   await send('Emulation.setDeviceMetricsOverride',{width:384,height:692,deviceScaleFactor:2.8125,mobile:true});
-  const cam = failure?'2650,-6100,-90,53,540':mode==='share'?'200,-9300,0,53,1600':'1000,-6400,180,53,1600';
+  const cam = failure?'2650,-6100,-90,53,540':mode==='summerhill'?'0,1300,180,53,1600':
+    ['share','missing'].includes(mode)?'200,-9300,0,53,1600':'1000,-6400,180,53,1600';
   await send('Page.navigate',{url:origin.origin+'/?view=city&stripTrace=1&clean=1&speed=0&q='+tier+
     '&t=2026-11-20T13:20:00-05:00&cam='+cam});
+  if (mode==='missing') {
+    await until("location.search.includes('view=map') && document.querySelector('.maplibregl-canvas') && location.hash.startsWith('#15/') && !window.stripTest");
+    report.map=await ev("location.hash.split('/').slice(1).map(Number)");
+    const [lat,lon]=report.map;
+    assert.ok(Math.abs(lat-33.83754)*111195<1 && Math.abs(lon+84.38944)*92450<1);
+    return;
+  }
   await until('!!window.stripTest?.bridge');
   await ev('('+sample+')("/assets/'+probe+'")');
+  if (mode==='summerhill') {
+    await until("stripTest.mosaic.areas.has('summerhill-north') && !c.pendingTarget()");
+    await sleep(1000);
+    await ev(`window.cross=[];
+      const row=stripTest.placeholder.group.children.find(m=>m.name==='placeholder summerhill-north');
+      (function f(){
+        const mounted=stripTest.mosaic.areas.has('summerhill-north');
+        cross.push([mounted,row.visible,row.geometry.drawRange.count]);
+        if (mounted && cross.length<900) requestAnimationFrame(f);
+      })();
+      c.glide(0,740);true`);
+    await until('cross.some(a=>!a[0] && a[1])');
+    const frames=await ev('cross');
+    report.overlap=frames.filter(([mounted,visible,n])=>mounted && visible && n>0 && n<frames.at(-1)[2]).length;
+    assert.ok(report.overlap>0);
+    return;
+  }
   if (failure) {
     await until('readPose().s1 && hits && !c.pendingTarget()');
     await jump(1000,-6400,180);
@@ -205,8 +234,11 @@ try {
     const dispatches=await ev("stripTrace.filter(e=>e[1]==='dispatch' && Math.abs(e[2]-1000)<1 && Math.abs(e[3]+6400)<1).length");
     assert.ok(dispatches>=3);
   }
-  assert.deepEqual(b.logs.filter(v=>v.startsWith('EXCEPTION')),[]);
   console.log(s);
+}
+try {
+  await run();
+  assert.deepEqual(b.logs.filter(v=>v.startsWith('EXCEPTION')),[]);
 } finally {
   try {
     report.trace=await ev('window.stripTrace').catch(()=>[]);

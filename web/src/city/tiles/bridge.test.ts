@@ -48,7 +48,7 @@ it('keeps S1 through the first attempt and retry, then yields to the plain backi
   expect(host.unmount).not.toHaveBeenCalled();
   crossing.unavailable=()=>true;
   d.tick(2200);
-  expect(host.unmount).toHaveBeenCalledWith('east-s1',false);
+  expect(host.unmount).toHaveBeenCalledWith('east-s1',true);
   expect(d.permits('east-s1')).toBe(true);
 });
 

@@ -115,7 +115,9 @@ export class Driver {
     for (const id of mounted.keys()) {
       if (!this.managed(id) || this.leaving.has(id) || this.keep(id) || !this.host.canUnmount!(id)) continue;
       this.leaving.add(id);
-      this.host.unmount(id,false);
+      // A far form swaps immediately. A plain backing dissolves over its
+      // still-mounted row, then City checks permits again before removal.
+      this.host.unmount(id,true);
     }
     for (const [id, prior] of this.refused) {
       if (prior === this.state() || mounted.has(id) || !this.keep(id)) continue;
