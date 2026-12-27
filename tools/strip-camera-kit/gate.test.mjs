@@ -48,15 +48,48 @@ test('projection and evidence fail closed',()=>{
     assert.ok(judge(j).misses.length,String(corrupt));
   }
 });
+test('a missing return and a recovered standby error both stay red',()=>{
+  const j=join();
+  j.metrics.miss='standby fetch failed';
+  assert.deepEqual(judge(j).misses,['strip error']);
+  const timeout='Timeout waiting for q.near()';
+  assert.deepEqual(judge({row:'orbit',mode:'cost',timeout}).misses,[timeout]);
+});
 test('one failed S1 request needs a distinct, spaced retry and actual landing',()=>{
   const j=join();
   j.row='cold';
   j.mode='retry';
   j.metrics.attempts=[1,901];
-  j.phases=[{...j.phases[1],name:'retry',atDispatch:1,initial:{x:2650,z:-6100,east:true,near:false}}];
+  j.metrics.recovered=1050;
+  j.phases=[{...j.phases[1],name:'retry',start:950,frames:[960,1200],stop:1000,arrived:1500,end:1600,
+    atDispatch:2,initial:{x:2650,z:-6100,east:true,near:false}}];
+  assert.deepEqual(judge(j).misses,[]);
+  j.metrics.recovered=999;
+  assert.deepEqual(judge(j).misses,['retry S1 attempts']);
+  j.metrics.recovered=1050;
   assert.deepEqual(judge(j).misses,[]);
   j.metrics.attempts[1]--;
   assert.deepEqual(judge(j).misses,['retry S1 attempts']);
   j.phases[0].last.x=1800;
   assert.ok(judge(j).misses.includes('retry landing'));
+});
+
+test("the direct Orbit return checks both elapsed time and ground",()=>{
+  const j=join("coverage");
+  j.row="orbit";
+  const orbit=(name,x,z)=>{
+    const p={...far,x,z};
+    return {...phase,name,initial:p,last:p,turn:360,move:0,changes:1,refresh:1};
+  };
+  const inside=orbit("inside",200,-9300);
+  const back={...j.phases[1],name:"return",initial:inside.last};
+  j.phases=[j.phases[0],orbit("join",1000,-6450),inside,back];
+  assert.deepEqual(judge(j).misses,[]);
+  back.maxBare=39.53;
+  assert.deepEqual(judge(j).misses,["return coverage"]);
+  back.maxBare=0;
+  inside.turn=0;
+  assert.deepEqual(judge(j).misses,["inside rotation"]);
+  back.last.near=false;
+  assert.ok(judge(j).misses.includes("return R16 return"));
 });

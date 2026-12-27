@@ -3,7 +3,7 @@ import {once} from 'node:events';
 import {resolve} from 'node:path';
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {connectCdp,withOwnedTarget} from '../device-gate/a16-cdp.mjs';
-import {exercise} from './actions.mjs';
+import {exercise,ObservationMiss} from './actions.mjs';
 import {schedule,judge} from './gate.mjs';
 
 const [device,row,out,rootArg] = process.argv.slice(2);
@@ -68,9 +68,13 @@ try {
             timer=setTimeout(()=>reject(Error('300 s load deadline')),300000);
           })]);
         } catch (error) {
-          try { result.diagnostic=await ev('({pose:window.q?.pose(),info:window.q?.report(),ready:window.strip?.ready,requests:window.attempts})'); }
+          try { result.diagnostic=await ev(`({pose:window.q?.pose(),info:window.q?.report(),ready:window.strip?.ready,
+            requests:window.attempts,areas:[...(window.__cityDev?.areas()?.keys()??[])],
+            held:[...(window.strip?.ledger.held.keys()??[])],pending:[...(window.strip?.ledger.pending??[])].map(v=>v.id)})`); }
           catch {}
-          throw error;
+          if (!(error instanceof ObservationMiss) || !result.diagnostic?.requests) throw error;
+          result.timeout=error.message;
+          if (result.active) result.phases.push(await ev('q.finish()'));
         } finally { clearTimeout(timer); }
       },next=>{cdp=next;});
       result.verdict=judge(result);
@@ -79,6 +83,7 @@ try {
       if (result.verdict.misses.length) process.exitCode=2;
     } catch (error) {
       result.error=error.message;
+      process.exitCode=1;
       throw error;
     } finally { save(index+'-'+mode,result); }
   }

@@ -1,6 +1,8 @@
 import {setTimeout as sleep} from 'node:timers/promises';
 import {install,preload} from './page.mjs';
 
+export class ObservationMiss extends Error {}
+
 export async function exercise(send, ev, origin, result) {
   const {row,mode,phases} = result;
   const until = async (expr,ms=90000) => {
@@ -9,7 +11,7 @@ export async function exercise(send, ev, origin, result) {
       if (await ev(expr)) return;
       await sleep(120);
     }
-    throw Error('Timeout waiting for '+expr);
+    throw new ObservationMiss('Timeout waiting for '+expr);
   };
   async function settle() {
     await sleep(350);
@@ -52,13 +54,15 @@ export async function exercise(send, ev, origin, result) {
     (east?'2650,-6100,-90,53,540':'1000,-6400,180,53,1600')});
   if (nav.errorText) throw Error(nav.errorText);
   await until('Array.isArray(window.hiddenAt) && Array.isArray(window.attempts)',10000);
-  await until('window.strip?.ready && window.__studyCity?.follow && window.__cityDev?.areas()?.size>=10 && !strip.ledger.pending.size && '+
-    (east?'window.attempts?.length && strip.ledger.held.has("near/east-s1")':'strip.ledger.held.has("near/r16")'),120000);
+  // A retry held for dispatch can itself own a pending ticket.
+  await until('window.strip && window.__studyCity?.follow && window.__cityDev?.areas()?.size>=10 && '+
+    (east?'window.attempts?.length && __cityDev.areas().has("east-s1") && strip.ledger.held.has("near/east-s1")':
+      'strip.ready && !strip.ledger.pending.size && strip.ledger.held.has("near/r16")'),120000);
   await ev('('+install+')('+JSON.stringify(mode)+')');
   result.ready=await ev('performance.now()');
   const screen=await ev('[innerWidth,innerHeight,devicePixelRatio]');
   if (screen.join()!=='384,692,2.8125') throw Error('Wrong viewport '+screen.join());
-  await settle();
+  if (!east) await settle();
   if (row==='cold') {
     await phase(mode,east?jump:arrive);
   } else if (row==='join') {
