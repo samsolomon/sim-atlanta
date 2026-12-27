@@ -4,7 +4,7 @@ import { GroundGrid } from './grid';
 import { runSync, type Build } from '../core/slice';
 import { type OpenSlot } from './openings';
 import { bakeStats, heightsPrint, Read, yieldPrint, type BakedArrays, type GroundBake } from './ground-bake';
-import { farSurface, farSurfaceSteps, localCarveBlocks, localNormals, typedSteps, vertexNormals, vertexNormalsSteps, nodeHeights, tessellateSteps, yieldPlanes, type GroundYield, type LocalCarve, type GroundPatch, type PatchCapture, type SurfaceSpec, type TerrainJoins, type TerrainQuality } from './surface-build';
+import { farSurface, farSurfaceSteps, localCarveBlocks, localNormals, typedSteps, vertexNormals, vertexNormalsSteps, nodeHeights, nodeHeightsSteps, tessellateSteps, yieldPlanes, type GroundYield, type LocalCarve, type GroundPatch, type PatchCapture, type SurfaceSpec, type TerrainJoins, type TerrainQuality } from './surface-build';
 
 export { joinList, type GroundYield, type JoiningEdge, type TerrainJoins, type TerrainQuality } from './surface-build';
 
@@ -147,7 +147,7 @@ export class GroundSurface {
     };
     const inside: GroundYield[] = [];
     for (const [i, y] of yields.entries()) {
-      if (i % 128 === 127) yield 'ground filter';
+      if (i % 16 === 15) yield 'ground filter';
       if (valid(y)) inside.push(y);
     }
     if (!inside.length) return;
@@ -266,7 +266,8 @@ export class GroundSurface {
   private *tessellate() {
     const spec = surfaceSpec(this.grid);
     if (!this.heights) {
-      const { heights, minY } = nodeHeights(spec, (r, c) => this.grid.node(r, c));
+      const { heights, minY } = yield* nodeHeightsSteps(spec, (r, c) => this.grid.node(r, c));
+      yield 'ground heights';
       this.heights = heights;
       this.minY = minY;
     }

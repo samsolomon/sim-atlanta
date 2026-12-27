@@ -115,8 +115,8 @@ export function* connectorTrafficRouteSteps(city: TerrainCity, neighbors: Terrai
         pieces.push(p);
         if (p.startsWay) starts.set(laneKey(p), p);
       }
+      yield 'connector ribbon';
     }
-    yield 'connector ribbon';
   }
   // A branch taper (connector-corridor taperBranch) widens the single carriageway beside the
   // ramp: the ramp's lane ends in the added space, outside the lane it joins. Its traffic drives
@@ -137,7 +137,9 @@ export function* connectorTrafficRouteSteps(city: TerrainCity, neighbors: Terrai
     variants.set(q, v);
     return v;
   }
+  let joined = 0;
   for (const p of pieces) {
+    if (++joined % 32 === 0) yield 'connector joins';
     if (!p.endsWay) continue;
     for (const next of successors.get(laneKey({ ribbon: p.ribbon, lane: p.exitLane })) ?? []) {
       let q = starts.get(laneKey(next));

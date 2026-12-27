@@ -55,14 +55,14 @@ export type HouseBox = { centre: [number, number]; u: [number, number]; long: nu
  */
 export interface HouseFarBox { style: number; cx: number; cz: number; ux: number; uz: number; hx: number; hz: number; y0: number; y1: number; r: number; g: number; b: number; roof: { r: number; g: number; b: number } }
 
-/** Every house's far box (low tier, via `o.box`), yielding every 200 houses (core/slice.ts). */
+/** Every house's far box (low tier, via `o.box`), yielding every 24 houses (core/slice.ts). */
 export function* buildHouseBoxes(o: Pick<HouseLodOptions, 'box' | 'foundation' | 'ground'>, houses: Iterable<VBuilding>) {
   const out: HouseFarBox[] = [];
   if (!o.box) return out;
   const c = new THREE.Color();
   let n = 0;
   for (const h of houses) {
-    if (++n % 200 === 0) yield 'house boxes';
+    if (++n % 24 === 0) yield 'house boxes';
     const b = o.box(h);
     if (!b) continue;
     const y0 = o.foundation(h) ?? o.ground(b.centre[0], b.centre[1]);
@@ -386,6 +386,7 @@ export function* buildHouseLod(o: HouseLodOptions) {
   for (const [key, houses] of cells) {
     // `?perf&housefar=0` keeps the old float far houses (compactFar and the packing both skipped).
     const far = yield* buildWorld(houses, o, o.far, !houseFarOff);
+    yield 'house tile far';
     const tile = new HouseTile(houses, o, houseFarOff ? far : compactFar(far), state);
     if (o.force === 'near') tile.ensureNear();
     tiles.push(tile);
@@ -405,6 +406,7 @@ export function* buildHouseLod(o: HouseLodOptions) {
   if (farFar) { farFar.visible = false; group.add(farFar); }
   const merged: THREE.Mesh[] = [];
   for (const members of blocks.values()) {
+    yield 'house block start';
     const b = members.length > 1 && !o.force && !blocksOff ? block(members) : null;
     if (b) { group.add(b); merged.push(b.merged); } else group.add(...members);
     yield 'house block';
@@ -444,7 +446,7 @@ function* farFarMesh(tiles: HouseTile[], boxes: HouseFarBox[]) {
     for (const v of [a, b, d]) { pos.push(v[0], v[1], v[2]); nor.push(Math.round(n[0] / l * 127), Math.round(n[1] / l * 127), Math.round(n[2] / l * 127)); col.push(byte(c.r), byte(c.g), byte(c.b)); }
   };
   for (const [j, b] of boxes.entries()) {
-    if (j % 64 === 0) yield 'house boxes';
+    if (j % 16 === 0) yield 'house boxes';
     const { y0, y1, ux, uz } = b, vx = -uz, vz = ux;
     const at = (s: number, t2: number) => [b.cx + ux * s * b.hx + vx * t2 * b.hz, b.cz + uz * s * b.hx + vz * t2 * b.hz];
     const ring = [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)];
@@ -461,9 +463,12 @@ function* farFarMesh(tiles: HouseTile[], boxes: HouseFarBox[]) {
     if (up) { tri(p0, p1, p2, b.roof); tri(p0, p2, p3, b.roof); } else { tri(p0, p2, p1, b.roof); tri(p0, p3, p2, b.roof); }
   }
   if (!pos.length) return null;
+  yield 'house boxes';
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  yield 'house boxes';
   g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(nor), 3, true));
+  yield 'house boxes';
   g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(col), 3, true));
   const count = pos.length / 3;
   const styles = new Int8Array(count).fill(-1), bases = new Float32Array(count);

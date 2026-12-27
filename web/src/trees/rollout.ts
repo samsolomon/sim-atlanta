@@ -195,13 +195,14 @@ export function planRollout(input: RolloutInput): RolloutPlan {
 }
 
 /**
- * planRollout as a build that yields per island and every 64 crowns (core/slice.ts). Every draw
+ * planRollout as a build that yields per island and every 32 crowns (core/slice.ts). Every draw
  * is seeded by position, so a yield changes nothing; there is none between the sort and the slice.
  */
 export function* buildPlanRollout({ crowns, roads, ground = [], buildings = [], bounds, roundTwo, inAnsley = () => false, preview }: RolloutInput): Build<RolloutPlan> {
   let places = roundTwo ? rowLimits[roundTwo.id] ?? 0 : 0;
   const candidates: PlacedSpecies[] = [];
   const near = roadIndex(roads);
+  yield 'rollout roads';
   const parks = ground.filter(g => PARKLIKE.has(g.kind) || (g.kind === 'grass' && ringArea(g.rings[0]) > 2000));
   const plan: RolloutPlan = { replaced: new Set(), species: [], enlarged: new Map(), added: [], cleared: new Set(), context: new Map() };
   const contextOf = (x: number, z: number): Context => {
@@ -241,10 +242,11 @@ export function* buildPlanRollout({ crowns, roads, ground = [], buildings = [], 
     }
   }
 
+  yield 'rollout crowns';
   const keys = new Set(crowns.map(([x, z]) => crownKey(x, z)));
   let visited = 0;
   for (const [x, z, h, r] of crowns) {
-    if (++visited % 64 === 0) yield 'rollout crowns';
+    if (++visited % 32 === 0) yield 'rollout crowns';
     const key = crownKey(x, z);
     if (plan.cleared.has(key)) continue;
     const ctx = contextOf(x, z);

@@ -6,7 +6,7 @@ import { drawFourthWardPark } from '../city/fourth-ward-park';
 import { drawEastTrail, eastTrail, eastTrailDecks, eastTrailOpening, TRAIL_DECK_WIDTH } from './eastside-trail';
 import { drawKendedaWalk } from '../city/kendeda-walk';
 import { triangleHeight } from './tread-height';
-import { bedFlags, cuttingYields, type BallastQuad } from './cutting';
+import { bedFlags, cuttingYieldsSteps, type BallastQuad } from './cutting';
 import { cutOut, drapeTriangle, type DrapeGround, type TriangleSource } from './drape';
 import type { GroundYield } from './surface';
 import { drawJunctionDecks } from './junction-decks';
@@ -34,7 +34,7 @@ import { clearPiers, deckWidthOf, MIN_PIER_HEIGHT_M, placePierSteps, setPiers, s
 import { pierObstacles } from './pier-clearance';
 import { drawSeventeenthStreet } from '../city/seventeenth-street';
 import { drawStreetBridges, MOUTH_FADE_M, mouthLift, onMouth, rampMouthCuts, type MouthCut } from './street-bridges';
-import { drawFreewayMedians, type MedianDeckAt } from './freeway-median';
+import { drawFreewayMediansSteps, type MedianDeckAt } from './freeway-median';
 import { pathConcrete, pathWidth, westsidePaths } from './westside-path';
 
 type GroundAt = ((x: number, z: number, run?: TransportRun) => number | null) & { footingTerrain?: TriangleSource & { sampleScene?(x: number, z: number): number | null }; raisedEnds?: WeakMap<P2, number> };
@@ -574,7 +574,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   const surfaceJunctions = new Set<string>();
   let indexed = 0;
   for (const road of city.roads) {
-    if (++indexed % 64 === 0) yield 'transport index';
+    if (++indexed % 32 === 0) yield 'transport index';
     if (road.bridge || road.tunnel || road.pts.length < 2) continue;
     surfaceJunctions.add(road.pts[0].join(','));
     surfaceJunctions.add(road.pts.at(-1)!.join(','));
@@ -1616,7 +1616,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
           (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2) });
       }
       for (const s of dashed || paint || shift || offsetsAt ? stations : structural) {
-        if (++stripStations % 64 === 0) yield 'transport strip';
+        if (++stripStations % 24 === 0) yield 'transport strip';
         if (prev && s === lastS) continue;
         const p = line.at(s);
         // All five partial runs retain their eastern portion. Keep the
@@ -2134,10 +2134,12 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   let gulch = underSlab && !replay ? gulchArms(data.roads, !!cut) : undefined;
   if (!replay) {
   sharedDecks = drawStreetBridges(city, grid.manifest.vertical.sceneZeroNavd88M, terrainGround, structures, roadTreads, mouths);
+  yield 'transport street bridges';
   drawKendedaWalk(city, sceneZero, terrainGround, structures, roadTreads, sharedDecks);
   drawClaraMeerBridge(city, sceneZero, terrainGround, structures, roadTreads, sharedDecks);
   drawFourthWardPark(city, terrainGround, structures);
   drawEastTrail(city, terrainGround, structures);
+  yield 'transport park decks';
   const landWalks = new Map<TransportRun,P2[][]>();
   junctionRuns = drawJunctionDecks(city, grid.manifest.vertical.sceneZeroNavd88M, structures, roadTreads, junctionWidths, landWalks);
   for (const run of junctionRuns) sharedDecks.add(run);
@@ -2202,6 +2204,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
         }),
         mergedAt: [...sidewalks.attached].map(r => { const l = new Line(r.pts); const p = l.at(l.length / 2); return [Math.round(p.x), Math.round(p.z), Math.round(l.length)]; }) }];
   }
+  yield 'transport sidewalk plan';
   for (const road of deckOrder) {
     if (gulch?.owners.has(road) && !gulch.cuts.has(road)) continue;
     if (sharedDecks.has(road) || bridgeRuns.has(road) || sidewalks.attached.has(road)) continue;
@@ -2285,7 +2288,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     const footing = terrainGround.footingTerrain;
     const bare = footing?.sampleScene ? (x: number, z: number) => footing.sampleScene!(x, z) : terrainGround;
     const start = structures.pos.length;
-    drawFreewayMedians(bounds, bare, medianDeckAt, structures);
+    yield* drawFreewayMediansSteps(bounds, bare, medianDeckAt, structures);
     medianTriangles = (structures.pos.length - start) / 9;
   }
   yield 'transport medians';
@@ -2293,6 +2296,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
   for (const r of data.rail) if (!r.replaced) { yield* draw(r, r.cls === 'tram' ? 'tram' : 'freight'); yield 'transport rail'; }
   for (const { st, deck, surface } of railDecks) drawRailDeck((a, b, c, d, color) => structures.quad(a, b, c, d, color), st, { ...deck, surface }, PAL.concrete, PAL.concreteDark,
     (x, z) => { const y = grid.sample(x, z); return y !== null && Number.isFinite(y) ? y - sceneZero : null; });
+  yield 'transport rail decks';
   // Elevated gores (Sam's A5; road kit primitive 5): where a merge or diverge between two decks
   // parts, the wedge up to a lane apart is deck, at the two decks' surveyed levels, with chevrons.
   {
@@ -2346,6 +2350,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     if (import.meta.env.DEV && deckGores.size) paintedGores.set(String((city as { name?: string }).name) + '#decks', deckGores);
   }
   if (extra) {
+    yield 'transport gores';
     const steps = extra(structures);
     if (steps) yield* steps;
     yield 'transport extra';
@@ -2494,7 +2499,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     group.add(mesh);
     meshes.push(mesh);
   }
-  const cutting = cuttingYields(ballastRuns, (x, z) => terrainGround(x, z), carvable);
+  const cutting = yield* cuttingYieldsSteps(ballastRuns, (x, z) => terrainGround(x, z), carvable);
   cutting.push(...footbridgeYields, ...deckYields.filter(y => y.ring.every(([x, z]) =>
     x >= carvable.minX && x <= carvable.maxX && z >= carvable.minZ && z <= carvable.maxZ)));
   // The mesh attributes now own their copies. Drop build-time arrays held by the transport closures.

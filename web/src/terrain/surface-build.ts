@@ -109,10 +109,16 @@ export function apartFromFootprint(y: Footprint, pos: readonly number[], face: r
 
 /** Scene heights per grid node (NaN in voids), with the inferred underpass pavement applied. */
 export function nodeHeights(spec: SurfaceSpec, node: (row: number, col: number) => number | null) {
+  return runSync(nodeHeightsSteps(spec, node));
+}
+
+/** nodeHeights as a build that yields every few thousand nodes (same heights). */
+export function* nodeHeightsSteps(spec: SurfaceSpec, node: (row: number, col: number) => number | null) {
   const { rows, cols, sceneZeroNavd88M } = spec;
   const heights = new Float32Array(rows * cols);
   let minY = Infinity;
   for (let i = 0; i < heights.length; i++) {
+    if (i % 4096 === 4095) yield 'ground heights';
     const h = node(Math.floor(i / cols), i % cols);
     heights[i] = h === null ? NaN : h - sceneZeroNavd88M;
     if (h !== null) minY = Math.min(minY, heights[i]);
@@ -205,7 +211,7 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     const bankCells = springBankCells(spec);
     // R16 is repeatedly evicted and rebuilt. Keep the opening rows at their original cadence.
     const fine = isR16Ground(bounds);
-    const workPerStep = fine ? 512 : 1500;
+    const workPerStep = fine ? 192 : 1500;
     const blockCols = Math.ceil((cols - 1) / 2);
     const blockRows = Math.ceil((rows - 1) / 2);
     // A local carve keeps the previous build's block detail (it depends on heights and joins only).
@@ -213,7 +219,7 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     const starts = new Uint32Array(detail.length + 1);
     const joins = joinList(join);
     if (!local) for (let k = 0; k < detail.length; k++) {
-      if (fine && k % 512 === 511) yield 'ground detail';
+      if (fine && k % 128 === 127) yield 'ground detail';
       const x = 2 * (k % blockCols), z = 2 * Math.floor(k / blockCols);
       const bx = bounds.minX + x * stepM, bz = bounds.minZ + z * stepM, size = 2 * stepM;
       const onJoin = joins.some(edge => 'x' in edge
@@ -263,7 +269,7 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     // Hard-surface yields, indexed by block like the openings.
     const yieldBlocks = new Map<number, ReturnType<typeof yieldPlanes>[]>();
     for (let i = 0; i < yieldList.length; i++) {
-      if (fine && i % 128 === 127) yield 'ground footprints';
+      if (fine && i % 16 === 15) yield 'ground footprints';
       const y = yieldPlanes(yieldList[i]);
       const col = (x: number) => Math.floor((x - bounds.minX) / (2 * stepM));
       const row = (z: number) => Math.floor((z - bounds.minZ) / (2 * stepM));
@@ -388,7 +394,7 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
         return outside;
       });
     }
-    const batch = fine ? 128 : 2 * blockCols;
+    const batch = fine ? 64 : 2 * blockCols;
     for (let k = 0; k < detail.length; k++) {
       if (k % batch === batch - 1 || work > workPerStep) { yield 'ground rows'; work = 0; }
       starts[k] = indices.length;

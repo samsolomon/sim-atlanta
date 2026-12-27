@@ -57,14 +57,14 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
   }
   yield 'ground rows';
   for(let block=0;block<starts.length-1;block++) {
-    if(block%128===127) yield 'ground edges';
+    if(block%32===31) yield 'ground edges';
     starts[block]=output.length;
     if (!touched.has(block)) {
       for(let i=oldStarts[block];i<oldStarts[block+1];i++)output.push(indices[i]);
       continue;
     }
     for(let i=oldStarts[block];i<oldStarts[block+1];i+=3) {
-      if (++work % 64 === 0) yield 'ground edges';
+      if (++work % 8 === 0) yield 'ground edges';
       const original=indices.slice(i,i+3),faces=[original];
       if(touched.has(block)) {
         const [a,b,c]=original.map(v=>3*v);

@@ -596,9 +596,12 @@ function* yards(plans: Map<string, Plan>, all: VBuilding[], ground: (x: number, 
   if (high) pradoYieldSigns(b,city.bounds,ground);
   const yields: GroundYield[] = [], terraceSites: { id:string; at:P2; triangles:number }[] = [];
   const classes = new Map(all.map(b=>[b.id,b.cls]));
+  yield 'yard lots';
   // Footprint index, so drives and walks never cross another building.
   const cells = new Map<string, P2[][]>();
+  let lots = 0;
   for (const o of all) {
+    if (++lots % 64 === 0) yield 'yard lots';
     const ring = o.rings[0];
     if (!ring) continue;
     const xs = ring.map(q => q[0]), zs = ring.map(q => q[1]);
@@ -818,7 +821,7 @@ export function* buildResidential(city: TerrainCity, existing?: (b: VBuilding) =
   for (const b of city.buildings) {
     buildings.push(toHouse(b));
     // Each house's plan reads only its own footprint and the shared street index.
-    if (buildings.length % 8 === 0) yield 'residential';
+    if (buildings.length % 4 === 0) yield 'residential';
   }
   const finishFor = (b: VBuilding): BuildingFinish | undefined => {
     const own = existing?.(b);

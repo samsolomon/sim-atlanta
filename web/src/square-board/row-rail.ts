@@ -8,7 +8,7 @@ import type { TransportRun } from '../terrain/transport-data';
 import norcross from '../city/fixtures/norcross-north-study.json';
 import { NORTH_LINE } from '../city/midtown-marta-guideway';
 import { ARMOUR_LEAD_ID } from '../city/north-profile-study';
-import { CUTTING, cuttingYields, type BallastQuad } from '../terrain/cutting';
+import { CUTTING, cuttingYields, cuttingYieldsSteps, type BallastQuad } from '../terrain/cutting';
 import type { VData } from '../vignette/world';
 import type { GroundYield } from '../terrain/surface';
 import type { TrackJoins } from '../terrain/track-join';
@@ -86,7 +86,7 @@ export function* drawRowRailGround(builder: Builder, tracks: readonly TrackSourc
   }
   // The terrain cutter must see adjacent beds together so it can omit a
   // side slope that would intrude into another track's formation.
-  return bounds ? cuttingYields(beds, groundAt, bounds, CUTTING.width, !high) : [];
+  return bounds ? yield* cuttingYieldsSteps(beds, groundAt, bounds, CUTTING.width, !high) : [];
 }
 
 type BridgeOptions = {

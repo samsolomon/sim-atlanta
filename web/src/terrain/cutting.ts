@@ -1,4 +1,5 @@
 import type { GroundYield } from './surface';
+import { runSync, type Build } from '../core/slice';
 
 type V = readonly number[];
 /** One drawn ballast quad: a, b at the previous station (left, right), d, c at the next. */
@@ -23,12 +24,19 @@ export const CUTTING = { below: 0.05, slope: 1.5, width: 3, tolerance: 0.03, max
  * above the ballast (the drape lifts the ballast over smaller rises), and a quad steeper
  * than `maxGrade` along the track is a DEM pit or a missing structure, not a cutting.
  */
-export function cuttingYields(runs: readonly (readonly BallastQuad[])[], ground: (x: number, z: number) => number | null,
+export function cuttingYields(...args: Parameters<typeof cuttingYieldsSteps>): GroundYield[] {
+  return runSync(cuttingYieldsSteps(...args));
+}
+
+/** cuttingYields as a build that yields every few dozen quads (same yields, same order). */
+export function* cuttingYieldsSteps(runs: readonly (readonly BallastQuad[])[], ground: (x: number, z: number) => number | null,
   inside: { minX: number; maxX: number; minZ: number; maxZ: number }, sideWidthM: number = CUTTING.width,
-  mergeCoplanar = false): GroundYield[] {
+  mergeCoplanar = false): Build<GroundYield[]> {
   const beds: V[][] = [], sides: V[][] = [];
   for (const run of runs) {
+    yield 'track cutting';
     const bed = bedFlags(run, ground);
+    yield 'track cutting';
     for (let i = 0; i < run.length; i++) {
       if (!bed[i]) continue;
       const [a, b, c, d] = run[i].map(floorPoint);
@@ -51,7 +59,9 @@ export function cuttingYields(runs: readonly (readonly BallastQuad[])[], ground:
     for (let x = Math.min(...xs); x <= Math.max(...xs); x++) for (let z = Math.min(...zs); z <= Math.max(...zs); z++) out.push(x + ',' + z);
     return out;
   };
+  let seen = 0;
   for (const t of [...beds, ...sides]) {
+    if (++seen % 64 === 0) yield 'track cutting';
     const keys = cellsOf(t);
     if (side.has(t) && keys.some(k => cells.get(k)?.some(o => overlaps(o, t)))) continue;
     kept.push(t);
@@ -60,6 +70,7 @@ export function cuttingYields(runs: readonly (readonly BallastQuad[])[], ground:
   // Each floor is the plane of its unclipped triangle; a clipped sliver can't define one.
   const yields: GroundYield[] = [];
   for (let i = 0; i < kept.length; i++) {
+    if (i % 64 === 63) yield 'track cutting';
     const triangle = kept[i], floor = plane(triangle);
     let polygon = triangle;
     const next = mergeCoplanar ? kept[i + 1] : undefined;

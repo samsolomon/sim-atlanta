@@ -1,6 +1,7 @@
 // Private under-deck study for the two tracks crossing Mayson. All depths and
 // seat dimensions are illustrative. The signed rail and deck vertices are inputs.
 import * as THREE from 'three';
+import { runSync } from '../core/slice';
 import { Builder, type Line } from '../vignette/geom';
 
 type Track = { track: string; line: Line; at(s: number): number };
@@ -39,11 +40,16 @@ function prism(builder: Builder, upper: Vertex[], lower: Vertex[], color: string
   }
 }
 
-export function maysonSupports(tracks: Track[], ground: Ground) {
+export function maysonSupports(tracks: Track[], ground: Ground) { return runSync(maysonSupportsSteps(tracks, ground)); }
+
+/** maysonSupports as a build that yields between a bridge's parts (same meshes). */
+export function* maysonSupportsSteps(tracks: Track[], ground: Ground) {
   const group = new THREE.Group();
   group.name = 'Mayson guideway supports';
   const material = new THREE.MeshLambertMaterial({vertexColors:true, side:THREE.DoubleSide});
   const feet: {track:string; end:string; vertices:Vertex[]}[] = [];
+  let complete = false;
+  try {
 
   for (const { track:name, way, start, end, southEarth, northEarth } of supportExtents) {
     const track = tracks.find(t => t.track === name)!;
@@ -90,6 +96,7 @@ export function maysonSupports(tracks: Track[], ground: Ground) {
       }
     }
     ribbon(slab,-1.6,1.6,0,.26,'#939089');
+    yield 'rail supports';
     for(const offset of [-1.07,1.07])
       ribbon(beams,offset-.24,offset+.24,.26,1.22,'#8d9391');
 
@@ -98,12 +105,14 @@ export function maysonSupports(tracks: Track[], ground: Ground) {
     for (const [side, earth, bay] of [
       ['south', southEarth, start], ['north', northEarth, end],
     ] as const) {
+      yield 'rail supports';
       const from = Math.min(earth, bay), to = Math.max(earth, bay);
       const stations = [from];
       for (let s = (Math.floor(from / 1.5) + 1) * 1.5; s < to; s += 1.5) stations.push(s);
       stations.push(to);
       const approachSlab = new Builder(), approachBeams = new Builder(), closure = new Builder();
       ribbon(approachSlab, -1.6, 1.6, 0, .26, '#939089', stations, false);
+      yield 'rail supports';
       for (const offset of [-1.07, 1.07]) {
         ribbon(approachBeams, offset-.24, offset+.24, .26, 1.22, '#8d9391', stations, false);
       }
@@ -117,6 +126,7 @@ export function maysonSupports(tracks: Track[], ground: Ground) {
       attach(closure, side + ' earth end face');
     }
 
+    yield 'rail supports';
     for (const [label,station] of [['south',southSeat],['north',northSeat]] as const) {
       const seat = (halfLength:number,left:number,right:number,depth:number) =>
         level(section(station-halfLength,station+halfLength,left,right,0), seatY(station)-depth);
@@ -134,9 +144,15 @@ export function maysonSupports(tracks: Track[], ground: Ground) {
       prism(stems,upper,lower,'#a09a8e');
       feet.push({track:name,end:label,vertices:lower});
     }
+    yield 'rail supports';
     attach(slab,'deck soffit'); attach(beams,'edge girders'); attach(stems,'end piers');
     attach(caps,'caps'); attach(pads,'bearings');
   }
   group.userData.feet=feet;
+  complete = true;
   return group;
+  } finally {
+    // A cancelled build frees the parts made so far.
+    if (!complete) { for (const o of group.children) (o as THREE.Mesh).geometry.dispose(); material.dispose(); }
+  }
 }

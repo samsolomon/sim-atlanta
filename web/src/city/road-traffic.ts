@@ -610,6 +610,7 @@ export class RoadTraffic {
   }
 
   private buildLanes(courses: TrafficCourse[]): LaneState[] {
+    const point = new THREE.Vector3();
     const byCourse = new Map<TrafficCourse, Slot[]>();
     for (const slot of this.slots) {
       const list = byCourse.get(slot.lane);
@@ -621,7 +622,7 @@ export class RoadTraffic {
       if (!slots) return [];
       const queue = this.movingQueues.get(course);
       const bounds = new THREE.Box3();
-      for (const [x, z] of course.line.pts) bounds.expandByPoint(new THREE.Vector3(x, 0, z));
+      for (const [x, z] of course.line.pts) bounds.expandByPoint(point.set(x, 0, z));
       bounds.min.set(bounds.min.x - CULL_MARGIN, CULL_Y[0], bounds.min.z - CULL_MARGIN);
       bounds.max.set(bounds.max.x + CULL_MARGIN, CULL_Y[1], bounds.max.z + CULL_MARGIN);
       const n = Math.ceil(course.line.length / HEIGHT_STEP) + 2;

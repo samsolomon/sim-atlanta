@@ -473,10 +473,12 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           const y = terrainY(x, z);
           return y === null ? null : boulevardFormation(run.id, x, z, y, zero);
         }) : undefined;
+      yield 'site cuts';
       const cuts = siteCutYields(id, terrainY, grid.manifest.bounds, grid.manifest.stepM, city);
       const krogFinish = id === "east-s9" ? krogFinishes(quality === "high", terrainY) : undefined;
       const tavern = id === 'east-s5' ? parkTavernFinish(quality === 'high', terrainY) : undefined;
       let skirtCuts: GroundYield[] | undefined;
+      yield 'site cuts';
       const crowns = neighborhoodTrees(canopy, quality);
       const downtownPaint = id === 'south-band' ? mounted.get('downtown')?.groundPaint : undefined;
       const southPaint = downtownPaint && southSeamPaint(city, downtownPaint);
@@ -580,9 +582,11 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           : id === 'east-s5' || id === 'east-s9' || bridges.length || streetGround ? rowRailExtra
           : undefined;
         const decks = yield* buildSurfaceTransport(base, grid, area.groundAt, undefined, extra);
+        transports.push(decks);
+        yield 'transport done';
         decks.cutting.push(...railCuts);
         if (id === 'r16') decks.cutting.push(...eastLandingYields(eastLandingTriangles(city)));
-        transports.push(decks);
+        yield 'deck cuts';
         yield* area.carveSteps(trail ? [...decks.cutting, ...trail.yields] : decks.cutting);
         area.group.add(decks.group);
         if (id === "east-s9") {
