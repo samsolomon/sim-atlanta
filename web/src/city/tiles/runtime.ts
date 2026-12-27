@@ -176,8 +176,10 @@ export class StripRuntime {
     // Supersession invalidates the old publication immediately. A still
     // draining ticket refuses the new move until the owner retries it.
     if (!pin) this.selection.cancel('children');
-    const rows = overview ? strip.rows :
-      z > strip.mask[3] + 200 || (x < 2100 && z > strip.mask[3] - 300) ? [] : nearest(strip.rows, x, z).slice(0, this.host.packing && this.selection.tier === 'low' ? 2 : 4);
+    // The camera owns join hysteresis. Bridge waits for R16 to release
+    // before requesting detail, even on the western side of the join.
+    const rows = overview ? strip.rows : z > strip.mask[3] + 200 ? [] :
+      nearest(strip.rows, x, z).slice(0, this.host.packing && this.selection.tier === 'low' ? 2 : 4);
     if (!rows.length) { this.selection.release('children'); return; }
     const items = rows.map((row,i) => child(row,i,overview,this.selection.tier));
     const keys = [...new Set(items.map(i => i.key))];

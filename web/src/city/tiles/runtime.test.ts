@@ -124,7 +124,7 @@ it('rejects unknown attribute encodings and out-of-range indices before upload',
 });
 
 // Exercise the actual scene-owned reader and staging path without an external bake.
-function fixture() {
+function fixture(detail = false) {
   const files = new Map<string, Uint8Array<ArrayBuffer>>();
   function store(data: Uint8Array<ArrayBuffer>) {
     const r = ref(data);
@@ -137,16 +137,20 @@ function fixture() {
     p: ['Uint16Array',0,3], n: ['Int8Array',6,3], c: ['Uint8Array',9,3],
     style: ['Int8Array',12,1], base: ['Int16Array',14,1], idx: ['Uint16Array',16,3],
   }};
+  const terrain = { ...store(new Uint8Array(13)), layout: {
+    p:['Uint16Array',0,3], uv:['Uint16Array',6,2], n:['Int8Array',10,3] } };
+  const shared = {800:{...store(new Uint8Array(6)),layout:{idx:['Uint16Array',0,3]}}};
+  const paint = {800:store(new Uint8Array(1)),1152:store(new Uint8Array(2))};
   const rows = Array.from({length:36}, (_,k) => {
     const i = k%6, j = Math.floor(k/6), x = -1000 + i*800, z = -11300+j*800;
     const coverage = [x,z,Math.min(3500,x+800),z+800];
-    return { key: [0,37+i,26+j].join('/'), coverage, bounds: coverage, fallback,
+    return { key: [0,37+i,26+j].join('/'), coverage, bounds: coverage, fallback, ...(detail ? { terrain, paint } : {}),
       low: { width: 800 }, high: { width: 1152 } };
   });
   const parts = { board: fallback, east: fallback, south: fallback };
   const pin: Pin = { schema: 1, look: put({ release: hash, upper: { '6/0/0': fallback, '5/1/1': fallback },
       rows: { east: [{ key: 'one' }] }, parents: { east: {} }, coverage: { backing: parts, styles: parts } }),
-    strip: put({ schema: 1, prior: hash, mask: [-1000,-11300,3500,-6500], rows }) };
+    strip: put({ schema: 1, prior: hash, mask: [-1000,-11300,3500,-6500], rows, shared }) };
   const host: Host = { root: new Group(), masses: new MeshBasicMaterial(), paint: vi.fn(), upload: vi.fn(async () => {}) };
   const get = vi.fn(async (url: RequestInfo | URL) => new Response(files.get(String(url))));
   return { host, pin, get, files };
@@ -274,4 +278,19 @@ it.each(['5/1/1','6/0/0'])('charges both upper draws and both index streams for 
   await rt.layer(id);
   expect(rt.selection.total()).toEqual(cost(baseline.bytes+240,5,2));
   rt.dispose();
+});
+
+it.each(['low','high'] as const)('publishes sharp ground across the western join on %s',async tier=>{
+  const {host,pin,get}=fixture(true);
+  host.paint=()=>({material:host.masses,release(){}});
+  const size=tier==='low'?800:1152;
+  vi.stubGlobal('createImageBitmap',async()=>({width:size,height:size,close(){}}));
+  const rt=new StripRuntime(pin,host,tier,get);
+  try {
+    await rt.base();
+    for (const x of [-900,0,1000,2000]) for (const z of [-6520,-6700,-6801,-6700,-6501]) {
+      await rt.select(x,z,false);
+      expect(rt.detail?.children.length).toBeGreaterThan(0);
+    }
+  } finally { rt.dispose(); }
 });

@@ -108,3 +108,15 @@ it('ignores orbit roundoff either side of an exact leaf boundary', () => {
   frame(1599.9999999999998);
   expect(moves).toHaveLength(1);
 });
+
+it('does not toggle R16 while wobbling about the 20 metre entry',()=>{
+  const {frame,moves}=fixture();
+  frame(1000,-6490);
+  frame(1000,-6519);
+  expect(moves).toHaveLength(1);
+  for(let i=0;i<30;i++){ frame(1000,-6521); frame(1000,-6519); }
+  frame(1000,-6501);
+  expect(moves).toHaveLength(2);
+  frame(1000,-6500);
+  expect(moves).toHaveLength(3);
+});
