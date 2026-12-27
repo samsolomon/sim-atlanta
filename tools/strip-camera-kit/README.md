@@ -30,7 +30,7 @@ Remove only mappings created here, including after failure. If the outer watchdo
     adb reverse --remove tcp:5589
     adb forward --remove tcp:9222
 
-A load has a 300 s deadline plus cleanup. Navigation readiness gets 120 s, selection 90 s, return observation 65 s, individual CDP calls at most 30 s. Exit 0 requires all loads to pass, 2 records measured misses and finishes the row, other nonzero exits mean an invalid or incomplete run. Retain the individual JSON files including failures, raw frame times and summary.json. Never substitute a retry for a measured miss.
+A load has a 300 s deadline plus cleanup. Navigation readiness gets 120 s, selection 90 s, return observation 65 s, individual CDP calls at most 30 s. Exit 0 requires all loads to pass, 2 records measured misses (including observation timeouts on an instrumented page) and finishes the row, other nonzero exits mean an invalid or incomplete run. Retain the individual JSON files including failures, raw frame times and summary.json. Never substitute a retry for a measured miss.
 
 ## Pass rules
 
@@ -41,7 +41,7 @@ Low day, Atlanta 2026-11-20 13:20 at speed zero. Each movement row starts with o
 * **North, 1 + 2.** Follow −6400 to −7900, take over and drag across an interior selection from (200, −9300).
 * **Pinch, 1 + 2.** Drag across the edge, then use two fingers at (1000, −6850) and (200, −9300). Cross 2250 m, hold between 2150 and 2250 m for 20 s without a switch, then cross 2150 m. Require 36 overview leaves and a smaller sharp selection on return. Coverage also holds a strip fetch and reverses before publication at both locations.
 * **Orbit, 1 + 2.** Drag across the edge and rotate 360° in 12 s at each fixed target, join and interior. Require changed projection, refreshed selection with no center moves, and a direct return from Buckhead to (1000, −6400) with R16 remounted.
-* **Cold, 3 functional.** Direct URL to (1000, −6400), then two fresh east starts at (2650, −6100) with S1 mounted before dispatch. Inject one 503 in the last load and require two fetches at least 900 ms apart. Continuous S1 backing during the jump. Record direct navigation separately.
+* **Cold, 3 functional.** Direct URL to (1000, −6400), then two fresh east starts at (2650, −6100) with S1 mounted before dispatch. Inject one 503 in the last load and require two fetches at least 900 ms apart. If the retry starts early, hold it until dispatch for at most 4 s. A successful response must arrive between dispatch and landing. Require continuous S1 backing during the jump. Record direct navigation separately.
 
 Projected bare share ≤5% moving and zero settled. Each projected leaf must have one backing, with no visible standby lost before replacement or exit. Zero unrounded gaps over 250 ms on cost loads. Require R16 area and ticket at the actual target within 1 m and within 10 s of observed drag stop, final south fix or direct dispatch for east and Orbit. An already mounted row counts immediately at the stop. Review every miss separately.
 

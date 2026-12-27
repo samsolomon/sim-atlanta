@@ -10,8 +10,9 @@ export function schedule(row,studio=false) {
 const at=(p,x,z)=>Math.hypot(p.x-x,p.z-z)<1;
 const backed=g=>Array.isArray(g)&&g.every(v=>!v.parent && +v.child + +v.far===1);
 
-export function judge({row,mode,phases,metrics,views,ready}) {
+export function judge({row,mode,phases,metrics,views,ready,timeout}) {
   const misses=[], gaps=[], returns=[], coverage=[];
+  if (timeout) return {row,mode,misses:[timeout],gaps,returns,coverage};
   const check=(ok,label)=>{if (!ok) misses.push(label);};
   const clip=mode==='coverage';
   const expected=row==='cold'?[mode]:[...rows[row]];
@@ -55,7 +56,8 @@ export function judge({row,mode,phases,metrics,views,ready}) {
     if (n==='jump'||n==='retry') {
       verify(a.east && at(a,2650,-6100) && !b.east,'east handoff');
       const t=metrics.attempts;
-      verify(n==='jump'?t.length===1:r.atDispatch===1 && t.length===2 && t[1]>=r.stop && t[1]-t[0]>=900,'S1 attempts');
+      verify(n==='jump'?t.length===1:[1,2].includes(r.atDispatch) && t.length===2 &&
+        metrics.recovered>=r.stop && metrics.recovered<=r.arrived && t[1]-t[0]>=900,'S1 attempts');
     }
     if (n==='out') verify(at(a,1000,-6400)&&a.near&&at(b,1000,-6850)&&!b.near&&b.far&&b.live.length,'eviction');
     if (n==='back') verify(at(a,1000,-6850)&&a.far,'far start');

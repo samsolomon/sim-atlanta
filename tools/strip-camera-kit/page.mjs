@@ -8,11 +8,21 @@ export function preload(mode) {
   const original = window.fetch;
   window.fetch = async function(input, ...args) {
     const path = new URL(input.url ?? input, location.href).pathname;
-    if (path.endsWith('/scene/placeholder/far/east-s1.bin.gz')) {
+    const s1 = path.endsWith('/scene/placeholder/far/east-s1.bin.gz');
+    if (s1) {
       attempts.push(performance.now());
       if (mode === 'retry' && attempts.length === 1) return new Response('', {status:503});
+      // Busy startup can finish after the retry timer. Do not let the far
+      // form publish before the request whose handover we are testing.
+      if (mode === 'retry' && !window.dispatched) {
+        await new Promise(resolve=>{
+          const timer=setTimeout(resolve,4000);
+          window.resumeS1=()=>{ clearTimeout(timer); resolve(); };
+        });
+      }
     }
     const response = await original.call(this, input, ...args);
+    if (s1 && response.ok) window.recovered=performance.now();
     if (window.hold && path.startsWith('/strip/') && !window.release) {
       await new Promise(resolve => { window.release = resolve; });
     }
@@ -29,9 +39,13 @@ export function install(mode) {
     east:d.areas().has('east-s1') && l.held.has('near/east-s1'), follow:c.follow.active,
     ground:clip ? s.groundCheck() : undefined});
   let r, last, previous, overview = s.wanted?.length === 36;
+  // move clears the current error map. Latch the first error even on a
+  // cost load, where no later projection can reveal a failed standby.
+  let firstMiss=s.standbyError;
   for (const name of ['move','refresh']) {
     const fn = s[name];
     s[name] = (...args) => {
+      firstMiss ??= s.standbyError;
       if (r) r[name]++;
       if (name === 'move' && overview !== args[2]) {
         overview = args[2];
@@ -44,6 +58,7 @@ export function install(mode) {
     if (r && e.isTrusted && e.pointerType === 'touch' && e.target.tagName === 'CANVAS') r.touches++;
   }, true);
   function sample() {
+    firstMiss ??= s.standbyError;
     if (!r) return;
     const t = performance.now();
     r.frames.push(t);
@@ -93,6 +108,8 @@ export function install(mode) {
       r.stop = performance.now();
       if (r.name==='retry') r.atDispatch=attempts.length;
       c.lookAt(1000,-6400,{bearing:180,tilt:53,distanceM:1600});
+      window.dispatched=true;
+      window.resumeS1?.();
     },
     follow(start,end) {
       window.simulatedFix = {id:'study-train',tier:'scheduled',x:1000,z:start,cars:[{x:1000,z:start}],hidden:null};
@@ -125,8 +142,8 @@ export function install(mode) {
       });
     },
     report() {
-      return {hiddenAt,attempts,screen:[innerWidth,innerHeight,devicePixelRatio],
-        failures:s.failures,miss:s.standbyError,peak:s.peak.map(e=>e[1]),at:performance.now(),
+      return {hiddenAt,attempts,recovered:window.recovered,screen:[innerWidth,innerHeight,devicePixelRatio],
+        failures:s.failures,miss:firstMiss??s.standbyError,peak:s.peak.map(e=>e[1]),at:performance.now(),
         programs:d.renderer.info.programs.length,textures:d.renderer.info.memory.textures};
     }
   };
