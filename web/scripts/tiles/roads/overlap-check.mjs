@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {assertCoverage} from './overlap-page.mjs';
 
 const [, ,low,high,archive]=process.argv;
 const read=(dir,file)=>JSON.parse(readFileSync(join(dir,file+'.json')));
@@ -22,7 +23,8 @@ for(const [tier,dir] of Object.entries({low,high})){
     const d=read(dir,name),f=d.frames,last=f.at(-1);
     assert.deepEqual(d.limits,limits);
     assert.equal(d.build,build);
-    assert(d.arrived&&d.result&&!d.pending&&!d.bad&&!d.failures.length&&!d.armed.length,name);
+    assertCoverage(d);
+    assert(d.arrived&&d.result&&!d.pending&&!d.failures.length&&!d.armed.length,name);
     const all=[...f,...d.events];
     const reserve=list=>maxima(list.map(r=>r.total)).map((n,i)=>limits[i]-n);
     assert(reserve(all).every(v=>v>=0),name);

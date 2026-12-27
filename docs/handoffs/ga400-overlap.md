@@ -1,6 +1,6 @@
 # GA 400 overlap · 27 December 2026 · Refs #1244
 
-Road study owner on ga400-overlap from 627875e98. Coordinator owns push and integration. **Stop at this junction.** The fixed-camera offline design fits the existing selection and forced-GC gates. The native ledger refuses simultaneous near S1 and full R16 even with GA 400 removed. Keep S1 visible through its far backing and defer the road detail. No changes to City, the frozen kit, production packets or ceilings.
+Road study owner on ga400-overlap from 627875e98. Coordinator owns push and integration. **Stop at this junction.** **The native ledger refuses near S1 plus full R16 even with GA 400 removed.** The fixed-camera replay fits the existing selection and forced-GC gates only with S1 kept far while R16 builds and road detail deferred until R16 retires. No changes to City, the frozen kit, production packets or ceilings.
 
 [Stack High](../log/ga400-overlap/junction-high.webp) · [Low](../log/ga400-overlap/junction-low.webp) · [Round trip High](../log/ga400-overlap/jump-high.webp) · [Low](../log/ga400-overlap/jump-low.webp) · [Per-phase ledger](../log/ga400-overlap/ledger.json) · [Raw frames, reservations and controls](../log/ga400-overlap/samples.json.gz)
 
@@ -60,4 +60,4 @@ done
 node web/scripts/tiles/roads/overlap-check.mjs "$T/low" "$T/high" "$E"
 ```
 
-For the opening control append control after the tier and use a different output directory. It stops before reversal. The saved controls predate periodic collection and cover upload instrumentation. Compare their coverage and selection only. Ledger arrays use bytes, triangles, draws for selection, triangles, calls, programs, textures for render, and decoded then uploaded bytes for payloads. Extra means remaining reserve after the hypothetical addition. The compressed samples include each frame's free capacity and all native ledger events.
+For the opening control append control after the tier and use a different output directory. Both scripts now require zero bare ground and exactly one covering layer in every sampled frame of every phase. Removing `0/41/30` from the stack destination exposed 0.2233% bare ground on Low. Both scripts rejected that cut even though the kit counted zero bad frames. The control is expected to stop at the first uncovered phase after saving its samples. The saved controls predate periodic collection and cover upload instrumentation. Compare their coverage and selection only. Ledger arrays use bytes, triangles, draws for selection, triangles, calls, programs, textures for render, and decoded then uploaded bytes for payloads. Extra means remaining reserve after the hypothetical addition. The compressed samples include each frame's free capacity and all native ledger events.

@@ -4,7 +4,7 @@ import {once} from 'node:events';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {open,sleep} from '../cdp.mjs';
-import {installOverlap} from './overlap-page.mjs';
+import {assertCoverage,installOverlap} from './overlap-page.mjs';
 
 const [kit,pack,out,tier]=process.argv.slice(2);
 const control=process.argv[6]==='control';
@@ -79,7 +79,7 @@ try{
     console.log(name,arrived,result,data.target,data.total,data.held,data.s1,data.peakBare,
       f&&[f.programs,f.textures,f.decoded,f.uploaded],data.fullR16Extra);
     if(!arrived||!result||data.failures.length||data.pending||data.armed.length||!f)throw Error('Unsettled '+name);
-    if(reverse&&data.bad)throw Error('Reverse coverage stop '+name+' '+data.peakBare);
+    assertCoverage(data);
     if(data.frames.some(f=>f.free.some(n=>n<0)))throw Error('Selection miss');
     return data;
   }

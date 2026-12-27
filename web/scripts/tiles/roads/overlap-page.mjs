@@ -1,3 +1,9 @@
+// The kit counts bare ground as bad only above 5%. Require zero in this study.
+export function assertCoverage({phase,peakBare,bad,frames}){
+  if(peakBare!==0||bad!==0||!frames.length||frames.some(f=>f.bare!==0||f.holes!==0))
+    throw Error(`Coverage failure in ${phase}: peak bare ${peakBare}%, bad frames ${bad}`);
+}
+
 // Injected in the frozen camera-test tab only. Do not import a second Three.
 export function installOverlap(packet,tier) {
   const s=window.strip,l=s.ledger,c=window.__studyCity,d=window.__cityDev;
