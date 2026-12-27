@@ -7938,3 +7938,9 @@ A [winter tree in Ansley Park](log/winter-leader/switch.webp) looked as though i
 ## 2026-12-27 · Where a winter crown meets its trunk
 
 [The right column](log/winter-point/00-join.webp) takes the lowest point of the see-through crown down into the top of the trunk. At 850 metres in Ansley Park that covered about 5,900 more pixels in a 1.3 million pixel frame. The triangle count stayed exactly the same. We kept the darker 40% wash at every distance so the crown stays the same when the branches disappear. Refs #1332.
+
+## 2026-12-27 · January lasts until the trees load
+
+At Peachtree Hills the first trees to appear in January were soft brown circles. A moment later the same hillside turned orange as the detailed buildings arrived. [Hold the camera still and watch the three versions side by side](log/seasons-near/00-winter-arrival.webp).
+
+For the study we gave 200 trees on Low and 800 on High the same branches and leaf clumps as the trees south of the join. The surprise was which season cost the most. In January we could see every fork through the faint brown crowns. At leaf-out we were still drawing many of those branches under the first green clumps. On Low the extra triangles rose from 29,604 to 34,532, then fell to 17,368 in summer. The pale solid crowns in the background show where the detailed trees run out.
