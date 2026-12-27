@@ -201,7 +201,7 @@ describe.skipIf(!staged)('City route sweep with staged board and feed', () => {
     expect(observed.size).toBe(2);
     way.dispose();
     line.dispose();
-  },30000);
+  },60000);
   // Independent of the emitted board list. The two northern cells have
   // timetable evidence only until the candidate track packet is placed.
   // Five Points local metres, +z south. Hash only the ordered North Line

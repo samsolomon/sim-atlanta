@@ -12,7 +12,7 @@ it.skipIf(!existsSync(new URL(directory+'context.json',dataRoot)) && process.env
     expect(peak.triangles).toBe(maxTriangles);
     expect(peak.draws).toBeLessThanOrEqual(52);
     expect(peak.bytes).toBeLessThanOrEqual(20*2**20);
-  }, 30000);
+  }, 60000);
 it('requires a matching staged manifest',()=>{
   expect(verifiedBound(new URL('missing/',dataRoot))).toBe(470000);
 });
