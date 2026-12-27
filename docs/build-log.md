@@ -7909,3 +7909,8 @@ The surprise was one draw. We could fit the track and every car but needed 221 d
 [Entering Lindbergh’s eastern tunnel](log/p0-portals/after-high-day-mouth.webp) · [Coming out on the west](log/p0-portals/after-high-south-mouth.webp) · [Garson Drive over three tracks](log/p0-portals/after-low-day-garson.webp)
 
 At 2:04 the front of the six-car train was already underground while the rear was still 40 metres short of the opening. The flat station reservation hid none of it. In the Buckhead study the roofs now start 30 metres apart. A common cut inside both tunnels hides the buried cars and keeps taps and headlight pools off the ground beyond them. Two apparent level crossings turned out to be road decks about six metres above the tracks. Reusing the street bridge kit and ending the visible rails inside the tunnels put all four structures into the same draw for 324 extra triangles. The clock still runs down the full track.
+## 2026-12-27 · Six empty squares stopped the camera
+
+The camera stopped 800 metres early on the [approach to Buckhead](log/seasons-strip/low-join.webp). The new trains and the first spring leaves fit in the triangle budget together. The incoming row was short of memory by 774,996 bytes.
+
+We found six empty 96-pixel squares in the sheet under the trees. Packing them out saved 516,096 bytes without taking a pixel from the map. We could recover another 524,288 bytes by letting go of the ground colours under the tree circles. Low now reads the little ground tiles one at a time when the season changes. The old picture stays on screen until the new one is ready. That let the camera travel the last 800 metres with 265,388 bytes to spare.
