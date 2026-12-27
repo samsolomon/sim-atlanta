@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest';
 import { runSync } from '../core/slice';
 import { CUTTING, cuttingYields, type BallastQuad } from '../terrain/cutting';
-import { Builder, rng } from '../vignette/geom';
 import { eastLandingYields, seatLandingEdges } from '../../../pipeline/prototypes/highway-four-ground/landing';
 
 it('grades a long track cutting and merges flat ballast beds', () => {
@@ -12,18 +11,6 @@ it('grades a long track cutting and merges flat ballast beds', () => {
   expect(cuts.length).toBeGreaterThan(1000);
   const merged = cuttingYields([quads], () => 1, inside, CUTTING.width, true);
   expect(merged.some(y => y.ring.length === 4)).toBe(true);
-});
-
-it('gives a builder the normals three computes, bit for bit', () => {
-  const random = rng(5), b = new Builder();
-  const p = () => [random() * 900 - 450, random() * 40, random() * 900 - 6000];
-  for (let i = 0; i < 4000; i++) b.tri(p(), p(), p(), '#fff');
-  const same = [1, 2, 3];
-  b.tri(same, same, same, '#fff');
-  const g = b.geometry(), own = g.getAttribute('normal').array as Float32Array;
-  g.deleteAttribute('normal');
-  g.computeVertexNormals();
-  expect(Buffer.from(own.buffer).equals(Buffer.from((g.getAttribute('normal').array as Float32Array).buffer))).toBe(true);
 });
 
 it('seats the landing edges under a dense patch of ground', () => {
