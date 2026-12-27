@@ -1,3 +1,6 @@
+import { sceneToLonLat } from '../../core/places';
+import { nearestOnPath } from '../../sched/engine';
+import type { RoutesFile } from '../../model/types';
 import type { BufferGeometry } from 'three';
 import { Line, type P2 } from '../../vignette/geom';
 import { extensions } from '../north-profile-study';
@@ -116,4 +119,47 @@ export function directedRoads() {
     roads.set(id,points);
   }
   return roads;
+}
+
+
+// A shuttle has only one outer portal. Anchor its other end to the
+// actual GTFS endpoint on the inferred running main. Keep a half-set of
+// support beyond that stop so all six centres survive a terminal dwell.
+export function shortTurns(rf: Pick<RoutesFile,'paths'>, origin: {lon:number;lat:number}, tracks: Line[]) {
+  const runs = new Map<string,{route:string;line:Line;dir:number;points:{s:number;along:number}[]}>();
+  const axes = tracks.map(line=>({
+    coords: Float64Array.from(line.pts.flatMap(p=>sceneToLonLat(origin,...p))),
+    cum: Float64Array.from(line.cum),
+  }));
+  for (const path of rf.paths) {
+    if (path.routeId!=='marta:route:RED' && path.routeId!=='marta:route:GOLD') continue;
+    const shape={coords:Float64Array.from(path.coords),cum:Float64Array.from(path.cum)};
+    const project=(p:P2)=>nearestOnPath(shape,...sceneToLonLat(origin,...p));
+    const south=project(tracks[0].pts[0]), north=project(tracks[0].pts.at(-1)!);
+    if ((south.off<=50)===(north.off<=50)) continue;
+    const dir=Math.sign(north.s-south.s);
+    if (!dir) continue;
+    const i=dir>0?1:0, line=tracks[i];
+    const fromStop=(south.off>50)===(dir>0);
+    const j=fromStop?0:path.coords.length-2;
+    const end=nearestOnPath(axes[i],path.coords[j],path.coords[j+1]);
+    if (end.off>50 || Math.abs(line.at(end.s).z+7615)>180) continue;
+    const terminal=fromStop?0:path.cum.at(-1)!;
+    const points:{s:number;off:number;along:number}[]=[];
+    for (const [k,p] of line.pts.entries()) {
+      const along=line.cum[k];
+      if (south.off>50 ? along<=end.s : along>=end.s) continue;
+      const hit=project(p);
+      if (hit.s!==terminal) points.push({...hit,along});
+    }
+    if (dir<0) points.reverse();
+    if (!points.length || points.some((p,k)=>p.off>50 || (k>0 && p.s<=points[k-1].s))) continue;
+    const anchor={s:terminal,along:end.s,off:end.off};
+    const margin=fromStop?-72:72;
+    const tail={s:terminal+margin,along:end.s+dir*margin,off:0};
+    if (fromStop) points.unshift(tail,anchor);
+    else points.push(anchor,tail);
+    runs.set(path.id,{route:path.routeId,line,dir,points});
+  }
+  return runs;
 }

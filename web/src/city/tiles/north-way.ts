@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshLambertMa
 import { NorthBatches } from './north-batches';
 import { sweepRails } from '../rail-sweep';
 import { extensions } from '../north-profile-study';
-import { exitZ, bed, directedRoads, mains, gradeCuts, cross } from './north-track';
+import { exitZ, bed, directedRoads, mains, gradeCuts, cross, shortTurns } from './north-track';
 
 // One indexed draw. The southern suffix is present only while the detailed
 // R16 is absent. Keep its buffers through a reversal, with no second copy
@@ -31,7 +31,8 @@ export function northWay() {
   // Mapped Armour Drive abutments on NL and NR. Keep each road's
   // actual end and allow a six-metre return away from the opening.
   const abutments = [[-6614.94,-6576.633],[-6612.694,-6574.509]];
-  const cuts = [...gradeCuts, ...abutments.flatMap(([n,s])=>[n-6,s+6])].sort((a,b)=>a-b);
+  const creek = [[-6917.057,-6805.873],[-6913.476,-6805.94]];
+  const cuts = [...gradeCuts, ...[...abutments,...creek].flatMap(([n,s])=>[n-6,s+6])].sort((a,b)=>a-b);
   const roads = directedRoads();
   const tracks = [...roads.values()];
   // Add grade breaks to each crossing of the section. In the pocket all
@@ -67,14 +68,14 @@ export function northWay() {
     quad(l,r,u,v,colour);
     if (a[1]!==-.07) return;
     const z=(a[2]+b[2])/2;
-    if (z > -6640 && z < -6556) {
+    if (z > -6640 && z < -6556 || z > -6930 && z < -6790) {
       const west = (l[0]+v[0])/2 < (cross(mains[0].pts,a[2])+cross(mains[1].pts,a[2]))/2;
-      const [n,s] = abutments[west ? 0 : 1];
+      const [n,s] = (z < -6790 ? creek : abutments)[west ? 0 : 1];
       if (z > n && z < s) {
         sides(l,r,u,v,true);
         for (const [left,right] of [[l,v],[r,u]]) {
           if (left[2]===n || left[2]===s)
-            quad(down(left,1.5),down(right,1.5),down(right,12),down(left,12),'#aaa498');
+            quad(down(left,1.5),down(right,1.5),down(right,20),down(left,20),'#aaa498');
         }
         return;
       }
@@ -88,7 +89,7 @@ export function northWay() {
         return;
       }
     }
-    sides(l,r,u,v,z < -6806 && z > -6915);
+    sides(l,r,u,v,false);
   }},lines,1.435,true);
 
   // Estimated twin piers on the mapped creek span. The deepest measured
@@ -134,6 +135,6 @@ export function northWay() {
   mesh.name='North Line through track';
   mesh.receiveShadow=true;
   mesh.raycast=()=>{};
-  return {mesh, bed, mains, exitZ, NorthBatches, setR16(on:boolean){g.setDrawRange(0,on?northCount:g.index!.count);},
+  return {mesh, bed, mains, exitZ, shortTurns, NorthBatches, setR16(on:boolean){g.setDrawRange(0,on?northCount:g.index!.count);},
     dispose(){mesh.removeFromParent();mesh.material.dispose();g.dispose();}};
 }

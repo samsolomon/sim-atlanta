@@ -592,9 +592,10 @@ export function cq400Material(line: string, role: { value: number }, night: { va
         if (vKind > 7.5 && vKind < 8.5) totalEmissiveRadiance += diffuseColor.rgb * max(lead, tail) * glow;
         if (vKind > 8.5) totalEmissiveRadiance += uLine * (0.8 + 1.4 * uNight) * step(0.5, abs(uRole));`,
       );
-    // Use the same shader for ordinary cars and the strip's four draws.
+    // Study HTML served directly by middleware may omit the Vite client.
+    // Use the same shader for ordinary cars and all strip batches.
     // Uniform selection keeps singleton prewarm and all existing clips.
-    if (__CITY_STRIP__) {
+    if (typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__) {
       sh.uniforms.uRailBatch = { value: batch };
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>

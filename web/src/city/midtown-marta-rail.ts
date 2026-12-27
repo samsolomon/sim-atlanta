@@ -323,6 +323,7 @@ export function* createNorthLineSteps(
     for (const route of service) for (const dir of [-1,1]) {
       if (![...runs.values()].some(r=>r.route===route && r.dir===dir)) throw Error('No North Line through path');
     }
+    for (const [id,run] of way.shortTurns(rf,origin,joined)) runs.set(id,run);
     for (const [id,run] of stationPaths) if (!runs.has(id)) runs.set(id,run);
     through=way;
     batches=new way.NorthBatches(way.mesh,darkness,planes.get(lines[0])!);
