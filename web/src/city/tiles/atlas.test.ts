@@ -25,3 +25,9 @@ it.each(['mixed','uniform','high'] as const)('packs all leaves within the %s can
   expect(packing('low')).toBe('mixed');
   expect(packing('low',true)).toBe('uniform');
 });
+
+it('leaves no empty Low atlas slots while preserving the six 192 px join cells', () => {
+  const plan = layout('mixed');
+  expect(plan.width * plan.height).toBe(30*96**2 + 6*192**2);
+  for (const row of rows.slice(30)) expect(plan.cell(row).size).toBe(192);
+});

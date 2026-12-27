@@ -56,3 +56,38 @@ it('replays both sides of a cut at full radius and publishes only the latest pic
   await new Promise(resolve=>setTimeout(resolve,20));
   expect(publish).toHaveBeenCalledOnce();
 });
+
+it('keeps the records, indices and one decoded image on Low and preserves High RGB',()=>{
+  const full = {...strip,overview:{...strip.overview,bytes:85179}};
+  expect(replayBytes(layout('mixed'),full)).toBe(268632);
+  expect(replayBytes(layout('uniform'),full)).toBe(268632);
+  expect(replayBytes(layout('high'),full)).toBe(1317208);
+});
+
+it('leaves the last complete texture up through a failed reload and repaints the latest pick',async()=>{
+  const noop=()=>{}, publish=vi.fn(), read=vi.fn();
+  const ctx={save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,setTransform:noop,
+    moveTo:noop,arc:noop,fill:noop,getImageData:read};
+  let fail=true;
+  const restore=vi.fn(async (row:Row,_signal:AbortSignal,_retry:boolean)=>{
+    if(row===east && fail) throw Error('offline');
+  });
+  const replay=new CrownReplay(layout('mixed'),ctx as unknown as CanvasRenderingContext2D,
+    circleRecords(strip,bundle()),195,publish,restore);
+  replay.add(west);
+  replay.add(east);
+  replay.setDay(195);
+  expect(restore).not.toHaveBeenCalled();
+  replay.setDay(93);
+  await vi.waitFor(()=>expect(restore).toHaveBeenCalledTimes(2));
+  expect(publish).not.toHaveBeenCalled();
+  fail=false;
+  await vi.waitFor(()=>expect(publish).toHaveBeenCalledOnce());
+  expect(restore.mock.calls[2]).toEqual([east,expect.any(AbortSignal),true]);
+  expect(read).not.toHaveBeenCalled();
+  replay.setDay(312);
+  replay.setDay(195);
+  await vi.waitFor(()=>expect(publish).toHaveBeenCalledTimes(2));
+  replay.dispose();
+  expect(restore.mock.calls[0][1].aborted).toBe(true);
+});
