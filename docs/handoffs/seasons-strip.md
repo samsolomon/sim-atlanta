@@ -1,6 +1,6 @@
 # Seasonal strip overview · 27 December 2026 · Refs #1307
 
-Codex owns integration on `samsolomon/seasons-strip` from `461ef6dce`. The lead handles review and publication. Code at `724e840ef`. Visual proof complete. The lead will release the timed window for paired heap and upload checks.
+Codex owns integration on `samsolomon/seasons-strip` from `461ef6dce`. The lead handles review and publication. Code at `724e840ef`. Visual and timed proof complete at `e5af57ea6`. The lead has the window back. Next is coordinator review.
 
 ## Reproduction and rollback
 
@@ -46,3 +46,21 @@ The staged audit checked all 60 neighbouring cuts and six southern joins. All 12
 The City bake, TypeScript and both candidate and switch-off Vite builds passed. The switch-off bundle contained no strip reader path or seasonal replay markers. The default dev page sent zero strip requests. Weather proxy requests had no local worker during that check. The comparison builds use pinned time and clear weather. No art map was present, so these local builds are for verification only.
 
 Eight captioned sheets total 1,436,086 bytes. Reviewed each at full size. The north side retains softer street detail on Low. Near foliage looks brighter at leaf-out on both City tiers. At night the trees are faint against dark ground. The switch remains off.
+
+## Timed Studio check · e5af57ea6
+
+Headless Chrome, 1280 × 800 at DPR 1. Each build and tier used a fresh profile. After R16 and four east far forms settled with 12 City areas, we picked Summer then Winter, moved into detail at 200, −9300, mounted R16 at 1000, −6400 and returned to the join. The first main attempt ended when the harness tried to serialize the Three detail group. The corrected probe returns its presence as a boolean. The rerun completed on both builds. The measured route is narrower than the full release suite.
+
+| Tier | Main → seasonal at R16, heap after GC | Geometry at R16 | Programs | GL textures | Render calls | Strip ledger |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Low | 346.06 → 343.18 MiB (−2.88) | 170.7 / 210 MiB | 83 / 83 | 86 → 86 | 57 → 57 | 97.38 / 98 MiB |
+| High | 426.78 → 424.42 MiB (−2.36) | 265.2 / 300 MiB | 98 / 98 | 102 → 102 | 80 → 80 | 180.12 / 208 MiB |
+
+The 210 MiB geometry ceiling applies to Low. High exceeded 210 in both builds and met its 300 MiB budget. High's after-GC ceiling is 460 MiB. Both builds charged 200 draws and 1,318,803 triangles on Low at R16 against 220 and 1.5 million. High charged 206 draws and 1,951,206 triangles against 220 and 5.5 million. The small measured heap decreases should not be treated as savings. The ledger adds 794,852 B Low and 1,319,140 B High including the larger index.
+
+In the run without periodic collections each override repainted 36 leaves with one upload. Low took 28.3 and 29.2 ms from first paint to upload start, with 0.8 ms in each WebGL call. High took 23.7 and 33.4 ms with 1.6 and 1.7 ms in the calls. This measures CPU submission, not GPU completion. The largest animation-frame gaps overlapping those passes were 22.0 ms Low and 19.6 ms High. The slowest single leaf was 0.9 ms Low and 1.0 ms High. High also recorded two 1152 px canvas uploads during opening versus one on main.
+
+
+The Low heap pair above uses the repository runner’s one-second forced collections. The largest of 19 main samples was 346.64 MiB. The largest of 21 candidate samples was 358.40 MiB (+11.76), within 400 MiB. The settled R16 after-GC readings were within 370 MiB. These peaks depend on where a sample lands during construction. Uncollected frame readings during the R16 move reached 455.0 → 456.0 MiB even with periodic collections. Without periodic collection the raw construction peaks were 650.7 → 705.5 MiB Low and 790.9 → 784.2 MiB High. A 400 MiB limit on uncollected heap would fail on both branches.
+
+Builder time on 27 December was 0.50 elapsed hours (16:43–17:13 EST), including about 0.15 hours queued behind exclusive Studio use. The timed window ran 17:09:22–17:12:29 EST including the failed first attempt. All test browsers, servers and tickets were released.
