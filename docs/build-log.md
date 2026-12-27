@@ -7819,3 +7819,7 @@ Painting the road colour onto terrain vertices made close lanes turn into a hone
 ### 27 December 2026 · A view that stopped asking
 
 At rest in Buckhead, an interrupted return could leave only the coarse ground. The attempt to make room for R16 had cancelled the detail reader. The observer saw the same camera and correctly stayed silent. Repeating its latest eligible move after a failed build or refusal brings back detail without another drag. [The join at night](log/strip-guard/low-night-join.webp) also settled a lighting question. The zero in the ground shader controls 2 m contour lines. Scene lights already darken both sides. The separate High walk still exceeded 460 MiB in four runs, even though R16 had left at least 13 seconds before the peak.
+
+### 27 December 2026 · When to let the next row in
+
+[From Buckhead into the east rows](log/strip-parity/high-day-out.webp), the same road could be sharp a full nine seconds earlier than on the ordinary High walk. The strip used a two-row seam rule meant for Low. High now consults the existing east policy on those rows, including the permission check when the backing takes over. Across 1,694 sampled frames out and back, every projected strip leaf had ground. The separate heap test measures whether the timing matters.

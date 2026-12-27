@@ -48,7 +48,7 @@ export class Driver {
   private active = new Map<string, { peak: ReturnType<typeof cost>; actual: ReturnType<typeof cost> }>();
   private rows;
   private highEast?: StreamCity;
-  readonly eastRules = { cap: 2, free: false };
+  get eastRules() { return this.highEast?.eastRules ?? { cap: 2, free: false }; }
   constructor(private host: StreamHost, private crossing: Crossing, private ledger: Selection) {
     this.rows = host.boards.filter(b => host.eastRows?.includes(b.id));
     // Reuse City's heavy-row test, recency and turn recheck on High.
