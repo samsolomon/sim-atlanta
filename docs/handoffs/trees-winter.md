@@ -30,17 +30,16 @@ Day and full night beside main, High and Low, for all three places: [25 November
 | Bare crowns over streets, tracks, roofs | High 214, 0, 330 and Low 74, 0, 120, same as main. No new overlap |
 | `pnpm test:perf`, all entries, both tiers | Passed, 0 retries, no ceiling raised |
 | `pnpm audit:ground` | High and Low identical to main, line for line |
-| `pnpm test:release`, browser tests included | See below |
+| `pnpm test:release` and the browser tests | Pass in separate runs, see below |
 | `pnpm build` | Passes |
 
-- **Tests:** `pnpm test:release` has not passed in one go on this Mac. Every test has passed, but in separate runs:
-  - First run: 7 failures of 3,136 web tests. Two were a street bake staged before this change, and pass after `pnpm data:bake`. Four were browser tests that start on port 5173 at the same moment, and one was `follow-north`.
-  - Second run, on `06f7a039f`: 4 failures, three on port 5173 and `follow-north` again. The Rust and pipeline tests passed.
-  - Run one file at a time, all 28 browser tests pass. The worker's 17 tests pass on their own; a web failure stops `test:release` before it reaches them.
-  - Main has both problems. Its full web run fails the same four port tests. With other tests running alongside, `follow-north` failed 2 of 3 times on main and 2 of 3 on this branch (R16 is asked for early).
+- **Tests:** everything passes, but in two runs. `SKIP_BROWSER_TESTS=1 pnpm test:release` exits 0, and the 28 browser tests pass one file at a time (`npx vitest run tests --no-file-parallelism` in `web/`).
+  - Plain `pnpm test:release` failed both times on this Mac, and main has the same two problems. Several browser tests start on port 5173 at once, and `follow-north` asks for R16 early under load: 2 of 3 runs on main, 2 of 3 here.
+  - Two bake tests also failed at first, on a street bake staged before this change. They pass after `pnpm data:bake`.
+  - Two pipeline tests skip because they need pinned release files.
 - **Low audit:** compare it with both checkouts freshly baked. A stale bake hides 636 downtown street samples, on main as well.
 - **Overlap counts** leave out downtown, King Memorial and Sweet Auburn, whose streets are stored elsewhere.
-- **`test:perf` against main:** High east walk peak 460 to 459 MB. Low east walk: geometry 186.6 MB both, heap after GC 343 to 341, peak 371 to 374 (ceiling 400). High visit 98 programs both. Textures the same in every entry. The other costs are in [trees-winter.md](../trees-winter.md#cost).
+- **`test:perf` against main:** one full run on each, the branch's on code identical to `e7261e097`. Both used the older street bake. High east walk peak 460 to 459 MB, so there is still almost no room. Low east walk: geometry 186.6 MB both, heap after GC 343 to 341, peak 371 to 374 (ceiling 400). High visit 98 programs both. Textures the same in every entry. Low R16 reads 1.19 million triangles against 1.02 on main, but main's run was the odd one: release 77's own runs read 1.19 million too. The other costs are in [trees-winter.md](../trees-winter.md#cost).
 - **Garden lights:** five of the 13 trees that hold the light curtains stand 21 to 25 m from the walk, so they change shape. The curtains still hang inside their crowns, checked on 14 December by day and night.
 
 ## Not done
