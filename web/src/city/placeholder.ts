@@ -64,11 +64,22 @@ const pinnedFade = (() => {
   return { id, p: Number(p) };
 })();
 
-export async function loadPlaceholder(dataRoot: string, signal?: AbortSignal, file = placeholderFile): Promise<PlaceholderAreaData[] | null> {
+declare const __CITY_STRIP__: boolean;
+type Bridge = import('./tiles/bridge').Bridge;
+export async function loadPlaceholder(dataRoot: string, signal?: AbortSignal, file: string | { path: string; bridge: Bridge } = placeholderFile): Promise<PlaceholderAreaData[] | null> {
   if (placeholderOff) return null;
   try {
+    const bridge = __CITY_STRIP__ && typeof file !== 'string' ? file.bridge : undefined;
+    if (__CITY_STRIP__ && typeof file !== 'string') {
+      file = file.path;
+      const timeout = AbortSignal.timeout(8000);
+      signal = signal ? AbortSignal.any([signal,timeout]) : timeout;
+    }
     const r = await fetch(`${dataRoot}/${file}`, { signal });
     if (!r.ok) throw Error(`${file} (${r.status})`);
+    if (__CITY_STRIP__ && bridge) {
+      return await bridge.decode(String(file), await bakeBytes(r),signal);
+    }
     return decodePlaceholder(await bakeBytes(r));
   } catch (error) {
     // Older data (no bake yet) or a failed fetch: City shows what it did before.
@@ -371,7 +382,7 @@ export function placeholderGroups(ds: PlaceholderAreaData[], spanM = 4000) {
   return groups;
 }
 
-export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMotion: boolean; flat?: boolean;
+export function createPlaceholder(areas: PlaceholderAreaData[], o: { bridge?: Bridge; reducedMotion: boolean; flat?: boolean;
   /** Called when an area's placeholder appears or disappears (shadow maps that cache it). */
   changed?: () => void;
   /** The skirt's bottom (scene y), City's plinth bottom; the file's when not given. */
@@ -381,6 +392,12 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
   group.name = 'white placeholder';
   group.userData.perf = 'placeholder';
   const material = placeholderMaterial(o.flat);
+  if (__CITY_STRIP__ && o.bridge) {
+    material.vertexColors = true;
+    material.side = THREE.DoubleSide;
+    material.color.set(0xffffff);
+    o.reducedMotion = true;
+  }
   const day = material.color.clone();
   const meshes = new Map<string, Entry>();
   const bounds = new Map<string, PlaceholderAreaData['area']['bounds']>();
@@ -389,6 +406,7 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
   const fades = new Map<string, Fade>();
   const add = (d: PlaceholderAreaData) => {
     const built = buildArea(d, !o.flat, o.bottomY);
+    if (__CITY_STRIP__) o.bridge?.paint(built.geometry,d,!o.flat);
     const mesh = new THREE.Mesh(built.geometry, material);
     mesh.name = 'placeholder ' + d.area.id;
     mesh.position.set(d.area.ox, 0, d.area.oz);
@@ -629,7 +647,7 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { reducedMoti
     },
     /** City's darkness (0 day, 1 night): white by day, a lifted night blue by night. */
     setNight(night: number) {
-      material.color.copy(day).lerp(NIGHT_COLOR, night);
+      if (!(__CITY_STRIP__ && o.bridge)) material.color.copy(day).lerp(NIGHT_COLOR, night);
     },
     /**
      * The areas drawn white now, as minX, minZ, maxX, maxZ per area, for the ink pass's cream night

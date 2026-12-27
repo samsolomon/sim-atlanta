@@ -19,6 +19,7 @@ export function sum(items: Cost[]) {
 
 export interface Stage<T> {
   value: T;
+  measured?: Cost;
   // One synchronous scene swap, after the last liveness check.
   attach(): void;
   dispose(): void;
@@ -32,22 +33,39 @@ interface Held { resident: Cost; dispose(): void }
 export class Selection {
   private readonly jobs = new Map<string, Job>();
   private readonly held = new Map<string, Held>();
+  private external = new Map<string,Cost>();
   private closed = false;
   constructor(readonly tier: Tier, private readonly timeoutMs = 8000) {}
 
   total() {
-    return sum([...Array.from(this.jobs.values(), j => j.peak), ...Array.from(this.held.values(), h => h.resident)]);
+    return sum([...this.external.values(), ...Array.from(this.jobs.values(), j => j.peak), ...Array.from(this.held.values(), h => h.resident)]);
+  }
+
+  // City owns the section build and its cancellation. Keep it charged until
+  // its own drain, even when the camera has already changed direction.
+  charge(id: string, value: Cost) {
+    if (this.closed || this.jobs.has(id) || this.held.has(id)) throw Error('Unavailable selection');
+    const total = sum([value, ...Array.from(this.external, ([key,v]) => key === id ? cost(0) : v),
+      ...Array.from(this.held.values(), h => h.resident),
+      ...Array.from(this.jobs.values(), job => job.peak)]);
+    const over = fields.find(k => total[k] > limits[this.tier][k]);
+    if (over) { trace?.('refusal', id, over); return false; }
+    this.external.set(id,{ ...value });
+    trace?.('reserved', id, total.bytes);
+    return true;
   }
 
   cancel(id: string) { this.jobs.get(id)?.controller.abort(); }
   release(id: string) {
     this.cancel(id);
+    if (this.external.delete(id)) trace?.('release',id);
     const entry = this.held.get(id);
     this.held.delete(id);
     if (entry) { entry.dispose(); trace?.('release', id); }
   }
   dispose() {
     this.closed = true;
+    this.external.clear();
     for (const job of this.jobs.values()) job.controller.abort();
     for (const id of [...this.held.keys()].reverse()) this.release(id);
   }
@@ -55,7 +73,7 @@ export class Selection {
   async replace<T>(id: string, peak: Cost, resident: Cost,
       prepare: (signal: AbortSignal) => Promise<Stage<T>>, owner?: AbortSignal): Promise<T> {
     owner?.throwIfAborted();
-    if (this.closed || this.jobs.has(id)) throw Error('Strip unavailable or draining');
+    if (this.closed || this.jobs.has(id) || this.external.has(id)) throw Error('Strip unavailable or draining');
     const total = sum([this.total(), peak]);
     sum([resident]);
     const over = fields.find(k => total[k] > limits[this.tier][k] || resident[k] > peak[k]);
@@ -83,6 +101,11 @@ export class Selection {
         staged = await prepare(signal);
         if (performance.now() >= end) timeout();
         signal.throwIfAborted();
+        if (staged.measured) {
+          sum([staged.measured]);
+          if (fields.some(k => staged!.measured![k] > peak[k])) throw Error('Strip measurement exceeds reservation');
+          Object.assign(next, staged.measured);
+        }
         staged.attach();
         signal.throwIfAborted();
         const prior = this.held.get(id);

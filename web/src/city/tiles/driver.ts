@@ -1,0 +1,166 @@
+import type { Mesh, Object3D, Texture } from 'three';
+import { geometryBytes } from '../../core/geometry-bytes';
+import { eastRowSeen } from '../stream/east-view';
+import { eastRowUnder, eastSeamPair } from '../stream/residency';
+import type { StreamHost } from '../stream/stream-city';
+import { cost, type Selection } from './selection';
+import { trace } from './trace';
+
+type Point = { x: number; z: number };
+type Built = ReadonlyMap<string, { group: Object3D }>;
+export interface Crossing {
+  pending(): Point | undefined;
+  ready(id: string): boolean;
+  unavailable(id: string): boolean;
+  retry(): void;
+  yieldNorth(): boolean;
+  reclaim(): void;
+}
+
+function measure(group: Object3D) {
+  let bytes = 2 * geometryBytes(group, true), triangles = 0, draws = 0;
+  const maps = new Set<Texture>();
+  group.traverseVisible(node => {
+    const m = node as Mesh & { count?: number };
+    if (!m.isMesh) return;
+    const g = m.geometry, passes = m.castShadow ? 2 : 1;
+    const n = Math.min(g.drawRange.count, g.index?.count ?? g.attributes.position?.count ?? 0);
+    triangles += passes * Math.floor(n/3) * (m.count ?? 1);
+    draws += passes * (Array.isArray(m.material) ? g.groups.length : 1);
+    for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+      if ('map' in mat && mat.map && typeof mat.map === 'object' && 'isCanvasTexture' in mat.map)
+        maps.add(mat.map as unknown as Texture);
+    }
+  });
+  for (const map of maps) bytes += Math.ceil(map.image.width * map.image.height * 16/3);
+  return cost(bytes, triangles, draws);
+}
+
+// The host retains City's turn queue, deadlines, and section undo paths.
+// Only white-floor rows can yield. Station and the old core remain pinned.
+export class Driver {
+  private current: string | null = null;
+  private last = -Infinity;
+  private deadline?: number;
+  private leaving = new Set<string>();
+  private refused = new Map<string, string>();
+  private active = new Map<string, { peak: ReturnType<typeof cost>; actual: ReturnType<typeof cost> }>();
+  private rows;
+  readonly eastRules = { cap: 2, free: false };
+  constructor(private host: StreamHost, private crossing: Crossing, private ledger: Selection) {
+    this.rows = host.boards.filter(b => host.eastRows?.includes(b.id));
+  }
+  seenEastRow(target: Point) {
+    const seen = this.host.eastSeen?.(target);
+    return seen ? eastRowSeen(seen, this.rows.map(b=>b.id), [], this.current,
+      eastRowUnder(this.rows,target.x,target.z,this.current),null) : null;
+  }
+  private wanted(target: Point) {
+    const held = this.rows.filter(b => this.host.mounted().has(b.id)).map(b => b.id);
+    const pair = eastSeamPair(this.rows,target.x,target.z,this.current,held);
+    const west = this.host.boards.find(b => !b.pinned && !this.host.eastRows?.includes(b.id) &&
+      target.z >= b.bounds.minZ && target.z <= b.bounds.maxZ && target.x <= b.bounds.maxX+250 &&
+      (this.host.standsOn!(b.id,target) || this.host.wanted(b.id)));
+    if (west) {
+      const row = eastRowUnder(this.rows,target.x,target.z,this.current);
+      if (row && this.host.standsOn!(row,target)) return [row];
+      if (this.host.standsOn!(west.id,target)) return held.filter(id=>pair.includes(id)).slice(0,1);
+    }
+    if (pair.length) return pair;
+    const row = this.rows.find(b=>this.host.standsOn!(b.id,target))?.id ?? this.seenEastRow(target);
+    return row ? [row] : [];
+  }
+  private returning() {
+    const p = this.crossing.pending();
+    return p && this.host.standsOn!('r16',p) && !this.host.standsOn!('east-s1',p);
+  }
+  private keep(id: string) {
+    if (this.returning()) {
+      if (id === 'r16') return true;
+      if (id === 'east-s1') return !this.crossing.ready(id) && !this.crossing.unavailable(id)
+        && this.last < (this.deadline ?? Infinity);
+    }
+    const destination = this.crossing.pending() ?? this.host.target!();
+    if (id === 'r16' && this.host.standsOn!('east-s1',destination) && !this.host.standsOn!(id,destination))
+      return false;
+    if (id === 'r16' && this.crossing.yieldNorth() && !this.host.standsOn!(id))
+      return false; // City.prepareR16 waits for the backing before unmount.
+    return this.host.needed(id) || (this.host.eastRows?.includes(id)
+      ? this.wanted(this.host.target!()).includes(id) : this.host.wanted(id));
+  }
+  mayBuildEast(id: string | null, target: Point) {
+    if (!id) return true;
+    if (id === 'east-s1' && this.returning()) return false;
+    const wanted = this.wanted(target);
+    if (!wanted.includes(id) && !this.host.needed(id)) return false;
+    this.current = wanted[0] ?? id;
+    return true;
+  }
+  rowToLeave() { return false; }
+  permits(id: string) { return this.leaving.has(id) && !this.keep(id); }
+  cancel(id: string) { this.leaving.delete(id); }
+  leave(id: string) {
+    this.cancel(id);
+    this.ledger.release('near/'+id);
+    for (const key of this.refused.keys()) this.refused.set(key, "");
+  }
+  private managed(id: string) { return this.host.boards.some(b => !b.pinned && b.id === id); }
+  private state() { return JSON.stringify(this.ledger.total()); }
+  tick(t: number) {
+    if (t - this.last < 200) return;
+    this.last = t;
+    const mounted = this.host.mounted();
+    if (mounted.has('east-s1') && this.returning()) this.deadline ??= t+15000;
+    else this.deadline = undefined;
+    for (const id of mounted.keys()) {
+      if (!this.managed(id) || this.leaving.has(id) || this.keep(id) || !this.host.canUnmount!(id)) continue;
+      this.leaving.add(id);
+      this.host.unmount(id,false);
+    }
+    for (const [id, prior] of this.refused) {
+      if (prior === this.state() || mounted.has(id) || !this.keep(id)) continue;
+      this.refused.delete(id);
+      this.crossing.retry();
+      break;
+    }
+  }
+
+  async section<T>(id: string, run: () => Promise<T>, dropped: unknown) {
+    if (!this.managed(id)) return run();
+    const key = 'near/'+id, high = !this.host.low;
+    if (this.refused.get(id) === this.state()) throw dropped;
+    const peak = id === 'r16' ? cost((high?118:53)*2**20,high?1600000:800000,110)
+      : cost((high?66:20)*2**20,high?1150000:470000,52);
+    if (!this.ledger.charge(key,peak)) {
+      this.refused.set(id,this.state());
+      this.crossing.reclaim();
+      throw dropped;
+    }
+    this.refused.delete(id);
+    this.active.set(id,{peak,actual:peak});
+    try {
+      const value = await run();
+      this.ledger.charge(key,this.active.get(id)!.actual);
+      trace?.('ticket',key);
+      return value;
+    } catch (error) {
+      this.ledger.release(key);
+      throw error;
+    } finally { this.active.delete(id); }
+  }
+  validate(built: Built, dropped: unknown) {
+    for (const [id,area] of built) {
+      const ticket = this.active.get(id);
+      if (!ticket) continue;
+      const { peak } = ticket;
+      const actual = measure(area.group);
+      if (actual.bytes > peak.bytes || actual.draws > peak.draws || actual.triangles > peak.triangles) {
+        const enlarged = cost(Math.max(actual.bytes,peak.bytes), Math.max(actual.triangles,peak.triangles),
+          Math.max(actual.draws,peak.draws));
+        if (!this.ledger.charge('near/'+id,enlarged)) throw dropped;
+        ticket.peak = enlarged;
+      }
+      ticket.actual = actual;
+    }
+  }
+}

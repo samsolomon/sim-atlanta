@@ -7789,3 +7789,7 @@ The three-tower study fits in two draw calls. It takes 5,842 triangles on Low an
 A request can time out while a sibling is still decoding. Returning its budget immediately would let the next view spend the same bytes twice. The private strip reader now stops publication at the deadline and holds the reservation until the last sibling drains. In a standalone Chrome check, 36 parent meshes and 71 overview meshes came back down to zero geometries on disposal at both tiers. The public build stays off.
 
 The first instrumented Studio return asked for R16 immediately. It got a refusal, reserved space 213 ms later and spent 2.45 of its 3.05 seconds building the row. An early jump from the east waited 2.58 seconds just to ask for R16, until Brookwood Station had mounted. The phone still needs its own phase recording.
+
+### 27 December 2026 · The first frame after Back
+
+A jump back from Buckhead used to expose nearly 40% bare ground for three frames. A camera observer running on the next frame was already late. The private City build now puts down all 36 painted leaves before handing over the camera. The southern six keep 5 m seams and sample ground every 10 m inside. That extra resolution cost 1,925,208 bytes and 71,304 triangles in the selection ledger. Seven touch drags, Face north and two browser Back actions returned to the same spot with zero bare ground in 3,002 Studio samples. The public switch stays off. [North from the join](log/port-camera/low-2200.webp) · [Closer](log/port-camera/low-800.webp)

@@ -247,3 +247,31 @@ it('keeps the previous group when a replacement upload fails or is over budget',
   expect(next.attach.mock.invocationCallOrder[0]).toBeLessThan(old.dispose.mock.invocationCallOrder[0]);
   expect(s.total()).toEqual(cost(20));
 });
+
+it.each(['5/1/1','6/0/0'])('charges both upper draws and both index streams for %s',async id=>{
+  const {pin,files,host,get}=fixture();
+  const payload=new Uint8Array(8);
+  const packet={...ref(payload),raw:120,ext:'bin'};
+  files.set('/strip/v1/'+packet.hash+'.bin',payload);
+  const look=JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.look.hash+'.json')));
+  look.upper[id]=packet;
+  const data=text(JSON.stringify(look));
+  pin.look=ref(data);
+  files.set('/strip/v1/'+pin.look.hash+'.json',data);
+  vi.stubGlobal('Worker',class {
+    onmessage?: (e:unknown)=>void;
+    postMessage(){ this.onmessage?.({data:{kind:'upper',idx:new Uint32Array(6),indices:new Uint32Array(9)}}); }
+    terminate(){}
+  });
+  const rt=new StripRuntime(pin,host,'low',get);
+  await rt.rows();
+  const baseline=rt.selection.total();
+  rt.selection.charge('host',cost(0,0,219));
+  await expect(rt.layer(id)).rejects.toThrow('draws');
+  rt.selection.charge('host',cost(0,limits.low.triangles,0));
+  await expect(rt.layer(id)).rejects.toThrow('triangles');
+  rt.selection.release('host');
+  await rt.layer(id);
+  expect(rt.selection.total()).toEqual(cost(baseline.bytes+240,5,2));
+  rt.dispose();
+});

@@ -44,9 +44,15 @@ export const CITY_EAST_AREAS = [
   { minX: 1800, maxX: 3500, minZ: 1100, maxZ: 1500 },
 ];
 
+declare const __CITY_STRIP__: boolean;
+declare const __CITY_STRIP_MASK__: number[];
 const within = (r: typeof CITY_AREA, x: number, z: number) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
 
 export function inCityArea(x: number, z: number, east = typeof location !== 'undefined' && eastRowsOn(new URLSearchParams(location.search))): boolean {
+  if (typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__ && east && typeof __CITY_STRIP_MASK__ !== 'undefined') {
+    const [left,top,right,bottom] = __CITY_STRIP_MASK__;
+    if (x >= left && x <= right && z >= top && z <= bottom) return true;
+  }
   return within(CITY_AREA, x, z) || (east && CITY_EAST_AREAS.some(r => within(r, x, z)));
 }
 
