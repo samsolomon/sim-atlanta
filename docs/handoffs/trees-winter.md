@@ -1,0 +1,49 @@
+# Winter trees (#1280)
+
+Branch `samsolomon/tree-rollout`, from main `0601abddb`. The code is at `e7261e097`; later commits are docs and pictures only. Next: the Studio lead runs the other-model review and opens the PR.
+
+Bare trees get a clear trunk, a higher crown, tapered limbs and a gradual fall and spring. Summer and the Kendeda walk's trees don't change. This is the study's round 2 at strength 1, rewritten in the real source with no plugin and no flag. **Heights of large trees are estimates, and no species is known.** Rules: [trees-winter.md](../trees-winter.md).
+
+![Ansley Park and Sherwood Forest on 4 January, before and after](../log/trees-winter/january.jpg)
+
+Day and full night beside main, High and Low, for all three places: [25 November](../log/trees-winter/nov.jpg), [its night](../log/trees-winter/nov-night.jpg), [25 March](../log/trees-winter/mar.jpg), [its night](../log/trees-winter/mar-night.jpg).
+
+## Where it is
+
+- `web/src/trees/winter.ts`: the rules, and the two meshes that draw bare trees.
+- `web/src/vignette/world.ts`: applies them in `treeSteps` and `seasonSteps`.
+- `web/src/trees/rollout.ts` `largeCrowns`: picks the large trees. `terrain/model.ts` passes them, and the walk's trees, to World.
+
+## Different from the study
+
+- **Blossom trees open at an even rate** instead of easing, still over 16 days. The study left 56 trees on High and 78 on Low changing width by more than 15% in one day. Now none do. Every other tree near the share cameras matches the study to the millimetre.
+- **World no longer stores a limb matrix per tree.** The study added 2 to 3 MB of heap, and main's High east walk already peaks at its 460 MB ceiling.
+- The walk's limbs now leave the ink mask when a board is disposed. The study leaked them.
+
+## Checks
+
+| Check | Result |
+|---|---|
+| Summer (days 120, 172, 200, 290, 307), both tiers | Every tree identical to main |
+| Kendeda walk, 12 days | 21 trees on High and 6 on Low, all identical |
+| Largest one-day change, all 14,546 trees on High and 6,628 on Low | Height 9.3%, width 14.3%. On main: 32.7% and 87.1% |
+| Bare crowns over streets, tracks, roofs | High 214, 0, 330 and Low 74, 0, 120, same as main. No new overlap |
+| `pnpm test:perf`, all entries, both tiers | Passed, 0 retries, no ceiling raised |
+| `pnpm audit:ground` | High and Low identical to main, line for line |
+| `pnpm test:release`, browser tests included | See below |
+| `pnpm build` | Passes |
+
+- **Tests:** the first full run had 7 failures of 3,136, none from the trees, and all seven passed on their own. Four browser tests found port 5173 in use, two bake tests read a street bake staged before this change, and `follow-north` missed once under load. RERUN
+- **Low audit:** compare it with both checkouts freshly baked. A stale bake hides 636 downtown street samples, on main as well.
+- **Overlap counts** leave out downtown, King Memorial and Sweet Auburn, whose streets are stored elsewhere.
+- **`test:perf` against main:** High east walk peak 460 to 459 MB. Low east walk: geometry 186.6 MB both, heap after GC 343 to 341, peak 371 to 374 (ceiling 400). High visit 98 programs both. Textures the same in every entry. The other costs are in [trees-winter.md](../trees-winter.md#cost).
+- **Garden lights:** five of the 13 trees that hold the light curtains stand 21 to 25 m from the walk, so they change shape. The curtains still hang inside their crowns, checked on 14 December by day and night.
+
+## Not done
+
+- No phone run. Late March and early April matter most, when leaves, limbs and see-through crowns all draw.
+- Low still leaves out about half of the tallest trees. That needs its own issue.
+
+## Release
+
+No data source, format or on-screen label changes, so `data-model.md` stays as it is. Terrain shapes don't change, but `terrain/model.ts` has a few new lines, so the downtown street bake goes stale. Run `pnpm data:bake`, then rebuild `web/dist`.

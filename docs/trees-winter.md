@@ -36,6 +36,12 @@ No tree changes height or width by more than 15% in a day (`trees/winter.test.ts
 
 An area's bare trees share one limb mesh and one see-through crown mesh. The two rows beside the Kendeda walk add two more each, for the walk's trees. There are no new shader programs or textures.
 
+`pnpm test:perf` passes with no ceiling raised. Against main:
+
+- **Memory:** heap after garbage collection is 1 to 3 MB lower in nearly every entry, because World no longer stores a limb matrix per tree. The High east walk peaks at 459 MB of 460.
+- **Triangles:** about the same in winter and summer. In leaf-out the full board on High rises 6% (3 April: 5.96 to 6.34 million) and the east walk on Low 6% (1.32 to 1.39 million).
+- **Draws:** 2 to 4 more where the walk is in view, and up to 14 more on the full board in April.
+
 ## Checking it
 
 `web/src/trees/winter.test.ts` holds the rules. `web/src/city/kendeda-trees.test.ts` compares the walk's trees with a recording from main `0601abddb`. The scripts in `scripts/winter-trees/` read what City draws in Chrome, from any checkout:
