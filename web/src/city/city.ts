@@ -2990,6 +2990,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // A held ?perf still is not a flash to wait out.
     flashing3d = heldFlash === null && (level > 0 || bolt.mesh.visible);
     world.setWet(wx.rain);
+    eastFar?.setWet(wx.rain);
+    if (__CITY_STRIP__) bridge?.setWet(wx.rain);
     terrain?.setWet(wx.rain);
     east?.setWet(wx.rain);
     north?.setWet(wx.rain);

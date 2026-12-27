@@ -385,6 +385,23 @@ describe('far row retry', () => {
     try { await run({ tick, far, urls, recover: () => { broken = false; }, hold }); }
     finally { far.dispose(); warn.mockRestore(); vi.unstubAllGlobals(); }
   }
+  it('wets both east and R16 surfaces, including late arrivals and hidden standby maps', async () => {
+    await exercise(503, async ({ far, tick, recover }) => {
+      recover();
+      far.setWet(.75);
+      await tick(0);
+      await tick(500, ['r16']);
+      const meshes = far.group.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[];
+      expect(meshes).toHaveLength(4);
+      const shades = () => meshes.map(mesh => mesh.material.color.r);
+      expect(shades()).toEqual(Array(4).fill(.775));
+      far.uncover('r16');
+      far.setWet(1);
+      expect(shades()).toEqual(Array(4).fill(.7));
+      far.setWet(0);
+      expect(shades()).toEqual(Array(4).fill(1));
+    });
+  });
   it.each([503, 429, 'network', 'timeout', 'body', 'context'] as const)('recovers from %s without fetching the successful input twice', status =>
     exercise(status, async ({ tick, far, urls, recover }) => {
       await tick(0);

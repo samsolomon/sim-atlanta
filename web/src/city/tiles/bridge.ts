@@ -1,4 +1,4 @@
-import { DoubleSide, Group, MeshLambertMaterial, Plane, Vector3 } from 'three';
+import { DoubleSide, Group, Mesh, MeshLambertMaterial, Plane, Vector3 } from 'three';
 import { patchFacades } from '../../materials/facade';
 import type { StripHost } from '../strip-camera';
 import type { StreamHost } from '../stream/stream-city';
@@ -20,6 +20,30 @@ export function sharedCost(look: Look, tier: Tier) {
   const map = tier === 'low' ? 425*2000 : 850*4000;
   return cost(c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
     c.triangles! + largest('triangles') + 150024, c.separateDraws! + 2 + 32);
+}
+
+// Host upload sees all three kinds before publication: shared masses, the
+// atlas sheet and private child slots. Slot release disposes its material.
+export class WetMaterials {
+  private live = new Set<MeshLambertMaterial>();
+  private shade = 1;
+  register(group: Group) {
+    for (const mesh of group.children) {
+      if (!(mesh instanceof Mesh)) continue;
+      const m = mesh.material;
+      if (!(m instanceof MeshLambertMaterial) || this.live.has(m)) continue;
+      this.live.add(m);
+      m.color.setScalar(this.shade);
+      const drop = () => { this.live.delete(m); m.removeEventListener('dispose', drop); };
+      m.addEventListener('dispose', drop);
+    }
+  }
+  setWet(factor: number) {
+    const shade = 1 - .3 * factor;
+    if (shade === this.shade) return;
+    this.shade = shade;
+    for (const m of this.live) m.color.setScalar(shade);
+  }
 }
 
 export class Bridge implements StripHost {
@@ -44,7 +68,9 @@ export class Bridge implements StripHost {
     paintCover(geometry,area,normals,this.styles.get(area.area.id));
   }
   constructor(readonly runtime: StripRuntime, readonly root: Group, readonly rows: Row[],
-      readonly mask: Box, readonly night: { value: number }, private release: () => void) {}
+      readonly mask: Box, readonly night: { value: number }, private release: () => void,
+      private wet = new WetMaterials()) {}
+  setWet(factor: number) { this.wet.setWet(factor); }
   driverClass(crossing: Omit<Crossing,'yieldNorth'|'reclaim'|'resumeDetail'>) {
     const scene = this;
     return class extends Driver {
@@ -125,9 +151,11 @@ export async function open(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal)
   patchFacades(material,night,{ darkBacks: true });
   material.clippingPlanes = [[1,0],[-1,0],[0,1],[0,-1]].map(([x,z])=>new Plane(new Vector3(x,0,z),50000));
   const uniform = __CITY_STRIP_TEST__ && new URLSearchParams(location.search).get('packing') === 'uniform';
+  const wet = new WetMaterials();
   const runtime = new StripRuntime(pin, { root, masses: material, paint: paintChild, packing: packing(tier,uniform),
     async upload(group, signal) {
       signal.throwIfAborted();
+      wet.register(group);
       group.updateMatrixWorld();
     } }, tier, fetch, 8000, owner);
   try {
@@ -139,7 +167,7 @@ export async function open(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal)
     await runtime.base();
     owner?.throwIfAborted();
     trace?.('cover-ready',rows.length);
-    return new Bridge(runtime,root,rows,mask,night,()=>material.dispose());
+    return new Bridge(runtime,root,rows,mask,night,()=>material.dispose(),wet);
   } catch (error) {
     runtime.dispose();
     material.dispose();

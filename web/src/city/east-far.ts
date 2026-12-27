@@ -472,8 +472,9 @@ export function createEastFar(o: {
   }
   let wanted: string[] = [], loading: string | undefined, next = 0, disposed = false, dirty = false;
   const night = { value: 0 };
+  let wet = 1;
   /** The strip's map and its two meshes, made with the first row. */
-  let strip: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; land: THREE.Mesh; masses: THREE.Mesh } | undefined;
+  let strip: ReturnType<typeof makeStrip> | undefined;
 
   // R16 lies west of the strip. Keep its own map and two meshes so the strip's
   // canvas needn't cover the empty rectangle south of R16.
@@ -495,8 +496,10 @@ export function createEastFar(o: {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
     const land = new THREE.Mesh(new THREE.BufferGeometry(), groundMaterial(texture, { value: 0 }, o.sceneZeroM));
+    land.material.color.setScalar(wet);
     land.receiveShadow = true;
     const masses = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    masses.material.color.setScalar(wet);
     patchFacades(masses.material, night, { darkBacks: true });
     // Match the four-plane City program without clipping retained rows to mounted neighbours.
     masses.material.clippingPlanes = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(
@@ -646,6 +649,15 @@ export function createEastFar(o: {
       const state = inputs.get(id);
       return failed.has(id) ? !state || state.retries >= 1 : (state?.retries ?? 0) >= 2;
     }} : {}),
+    setWet(factor: number) {
+      const shade = 1 - .3 * factor;
+      if (shade === wet) return;
+      wet = shade;
+      for (const part of [strip, r16]) {
+        part?.land.material.color.setScalar(shade);
+        part?.masses.material.color.setScalar(shade);
+      }
+    },
     /** City's darkness, for the far forms that have lamps. */
     setNight(value: number) {
       night.value = value;
