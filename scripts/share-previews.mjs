@@ -1,6 +1,10 @@
 // Bake City pictures and crawler-readable entry pages into the finished Vite build.
+// SHARE_CLIP=<path of the approved clip>, or SHARE_CLIP=render, adds the main link's video (share-clip.mjs).
 import { launchChrome } from './chrome-cdp.mjs';
 import { feedClock } from './feed-clock.mjs';
+import { loadClip, writeSharePages } from './share-clip.mjs';
+import { offsetMin, viewPages } from './share-views.mjs';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -19,12 +23,14 @@ for (const { properties: { name } } of places.features) {
   if (pages.has(id) && pages.get(id).name !== name) throw Error('Duplicate share slug ' + id);
   pages.set(id, { name, cam: cameras.neighborhoods[name] });
 }
-for (const v of cameras.views) pages.set('view-' + v.id, v);
-const template = await readFile(join(dist, 'index.html'), 'utf8');
-const escape = text => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+for (const [id, view] of viewPages(cameras)) pages.set(id, view);
+// First, so a wrong or missing file stops the build before the pictures.
+const clip = await loadClip(process.env.SHARE_CLIP, folder =>
+  execFileSync(process.execPath, [fileURLToPath(new URL('share-video.mjs', import.meta.url)), '--out', folder, '--angle', 'curve'], { stdio: 'inherit' }));
 // Fails here, before any picture, when the staged feed has no trains to show. The pictures stay up all
 // season, so their date is one without Christmas decor.
-const clock = (await feedClock(async f => JSON.parse(await readFile(join(web, 'public/data/ga', f), 'utf8')))).at('14:00', 'Share previews', { plain: true });
+const feed = await feedClock(async f => JSON.parse(await readFile(join(web, 'public/data/ga', f), 'utf8')));
+const clock = feed.at('14:00', 'Share previews', { plain: true });
 console.log('Share pictures at ' + clock);
 const output = join(dist, 'previews');
 await mkdir(output, { recursive: true });
@@ -133,12 +139,28 @@ try {
     // their own load: the pictures of today's board don't change for them.
     const isEast = cam => Number(cam?.split(',')[0]) > 1800;
     const cover = ['default', { name: '', cam: '160,-380,32,55,1700' }];
-    for (const [id, page] of [cover, ...pages]) {
+    // Views with their own time come last: a picture's shadows can depend on the one taken before it.
+    const timed = [...pages].filter(([, p]) => p.at);
+    for (const [id, page] of [cover, ...[...pages].filter(([, p]) => !p.at), ...timed]) {
       if (!page.cam || isEast(page.cam)) continue;
       await evaluate(`(${framePreview.toString()})(${JSON.stringify(page)})`);
       if (id === 'view-connector-dusk') {
         await evaluate('__scene({offsetMin:200})');
         await wait(400);
+      }
+      if (page.at) {
+        await evaluate(`__scene({offsetMin:${offsetMin(page, feed, clock)}})`);
+        await wait(400);
+        // A picture that promises a train must have one: count MARTA cars in front of the camera.
+        const cars = await evaluate(`(() => {
+          const { trains, camera } = window.__cityDev, V = camera.position.constructor;
+          return trains.group.children.filter(c => {
+            if (!c.visible || !c.userData.trainId) return false;
+            const p = c.getWorldPosition(new V()).project(camera);
+            return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1;
+          }).length;
+        })()`);
+        if (cars < 3) throw Error(page.name + ': ' + cars + ' train cars in the picture at ' + page.at + '. Choose another time for this feed.');
       }
       await capture(id);
     }
@@ -158,12 +180,7 @@ try {
     ws.close();
   } finally { await browser.close(); }
 } finally { await server.close(); }
-for (const [id,{name,cam}] of pages) {
-  const title=escape(name+' · Sim Atlanta');
-  const html=template.replaceAll('"https://atlanta.solomon.io/"', '"https://atlanta.solomon.io/s/'+id+'/"')
-    .replaceAll('content="Sim Atlanta"', 'content="'+title+'"').replace('<title>Sim Atlanta</title>', '<title>'+title+'</title>').replaceAll('/previews/default.jpg','/previews/'+(cam?id:'default')+'.jpg');
-  const dir=join(dist,'s',id);
-  await mkdir(dir,{recursive:true});
-  await writeFile(join(dir,'index.html'),html);
-}
+await writeSharePages(dist, pages, clip);
 console.log('Built '+pages.size+' static share entries.');
+console.log(!clip ? 'No share clip (SHARE_CLIP is unset): the main page has no video tags.'
+  : `Share clip previews/${clip.name}, sha256 ${clip.sha256}` + (clip.approved ? ', the approved file.' : '. NOT APPROVED YET: show it before and after, then update APPROVED_SHA256.'));

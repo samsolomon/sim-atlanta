@@ -8,12 +8,14 @@
 
 /** A staged City camera: `cam` is the ?cam= value (x,z,bearing,tilt,distance), `at` an optional
  * Atlanta time of day that sets the scene clock (so the corner then reads Timetable). */
-export interface StagedView { id: string; name: string; cam: string; at?: string }
+export interface StagedView { id: string; name: string; cam: string; at?: string; also?: string }
 
 /** First set, all inside City's board (Sam, 2026-11-24). Framed in the review build. */
 export const VIEWS: StagedView[] = [
   // MARTA's two lines cross underground here: trains show where they surface north and west.
-  { id: 'five-points', name: 'Five Points from above, trains crossing', cam: '-60,60,30,30,700' },
+  // The name promises no train: the app opens at the visitor's clock, and the share picture's own time is what
+  // puts one in view. `also` keeps "train" findable.
+  { id: 'five-points', name: 'The tracks near Five Points', also: 'train', cam: '-68,-98,135,65,350' },
   { id: 'gulch', name: 'The Gulch rail yards, looking north', cam: '-330,150,10,62,900' },
   { id: 'capitol', name: 'State Capitol dome', cam: '333,545,-30,55,330' },
   { id: 'centennial', name: 'Centennial Olympic Park toward the skyline', cam: '-157,-712,70,70,900' },
@@ -60,7 +62,7 @@ export function search(text: string, sources: {
     const seen = new Set<string>();
     for (const it of items) {
       if (out.filter((h) => h.group === group).length >= PER_GROUP[group]) break;
-      if (!matches(it.name, q) || seen.has(norm(it.name))) continue;
+      if (!matches(`${it.name} ${it.view?.also ?? ''}`, q) || seen.has(norm(it.name))) continue;
       seen.add(norm(it.name));
       out.push({ group, ...it });
     }
