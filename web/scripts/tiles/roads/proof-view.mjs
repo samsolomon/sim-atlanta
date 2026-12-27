@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {painted,pixels} from '../../../src/city/tiles/vertex';
+import {painted,pixels} from './vertex-proof';
 import {geometry,place,shared} from '../../../src/city/tiles/upload';
 import {verify} from '../../../src/city/tiles/packets';
 
