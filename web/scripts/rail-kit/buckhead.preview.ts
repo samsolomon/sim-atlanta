@@ -10,7 +10,7 @@ export const study: MedianSite = {
 };
 
 const preview: Fixture = (params, low, night) => {
-  const { station, context, lights } = medianStation(study, low);
+  const { station, context, lights } = medianStation(study, low, params.has('access'));
   const colour = LINE_COLORS.blue;
   const car = new THREE.Mesh(cq400Geometry({ cab: true, u0: 0, u1: .25 }, colour),
     cq400Material(colour, { value: 1 }, night));

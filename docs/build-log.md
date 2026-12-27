@@ -7757,3 +7757,9 @@ From Midtown, the [empty field](log/strip-camera/low-control-2200.jpg) in our Bu
 When you drag back to Peachtree Hills on a phone, the city could freeze for a sixth of a second. The browser clears old memory in small steps while we build, and a frame can only end where our code pauses. One long stretch without a pause had collected 27 of those steps. So we added pauses. On the Studio, stretches that use over 1 MB fell from 140 to 18, and all 1,523 meshes we could compare across both quality settings came out identical.
 
 The surprise was that the first version made the neighborhood come back 0.6 seconds later. The work hadn't grown much. Frames used to run a little past their time limit, and that overrun had been free speed. We got it back by asking each ground vertex for its height once instead of every time a triangle touched it. The wait is now 8.1 seconds, against 8.3 before. The phone still has to confirm the freeze is gone.
+
+## 2026-12-27 · Where the bridge meets the street
+
+[Buckhead's bridge](log/station-fixtures/buckhead-bridge.jpg) used to end on two small slabs above the highway. In the rail lab, you can now trace both landings out to a sidewalk. At [Lenox](log/station-fixtures/lenox-west.jpg) the cover carries on around the corner, and at [Lindbergh](log/station-fixtures/lindbergh-nx.jpg) the sides of the cut step down past the switches.
+
+The expensive part of [Armour Yard](log/station-fixtures/armour-fleet.jpg) turned out to be standing still. Two switches, three sidings, stops and lights take 928 triangles at night on Low. Two parked six-car trains take 28,048. Each car shares its shape with its neighbours, but the renderer still has to draw all twelve. That is more calls than we have left at the busiest view. These are isolated studies. The [cost sheet](handoffs/station-fixtures.md) keeps the trains separate from the track.
