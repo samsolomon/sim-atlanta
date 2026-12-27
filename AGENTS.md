@@ -131,8 +131,9 @@ uses the timetable.
 
 ### Every area expansion (Sam, 2026-12-24)
 
-- Start with [`docs/expansion-checklist.md`](docs/expansion-checklist.md): copy it into a
-  launch issue before building. A new area opens only when it works like the rest of the map,
+- Start with [`docs/area-launch-checklist.md`](docs/area-launch-checklist.md): copy it into a
+  launch issue before building. The detailed technical checks behind it are in
+  [`docs/expansion-checklist.md`](docs/expansion-checklist.md). A new area opens only when it works like the rest of the map,
   with traffic, people, buses, trains, season and weather, and every row is tested or left
   out by Sam's decision (Sam, 2026-12-27).
 - Model every MARTA station in the new area. Most stations outside downtown and Midtown are
