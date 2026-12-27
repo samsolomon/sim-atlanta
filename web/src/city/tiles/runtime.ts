@@ -3,7 +3,7 @@ import { Reader, json, verify, type Backing, type Look, type Ref, type Binary, t
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
 import { railCut } from './north-track';
-import { NearTrees, readGrove, treeCost, type Grove } from './near-trees';
+import { NearTrees, readGrove, treeCap, treeCost, type Grove } from './near-trees';
 import { decodeStyles } from './paint';
 import { RailArea } from './rail-area';
 import { farCrownDay } from '../../landscape/far-crown';
@@ -267,13 +267,8 @@ export class StripRuntime {
     let cap = 0;
     if (view) {
       const count = items.reduce((n,item,i)=>n+(tier==='high' && i<2 ? 2304 : item.row.crowns),0);
-      const full = rows.some(r=>r.coverage[3]===-6500) ? (tier==='low'?200:800) : 0;
-      let upper = full;
-      while (cap<upper) {
-        const mid = Math.ceil((cap+upper)/2);
-        if (this.selection.fits(sum([resident,cost(extra),treeCost(count,mid,tier)]))) cap = mid;
-        else upper = mid-1;
-      }
+      if (rows.some(r=>r.coverage[3]===strip.mask[3]))
+        cap = treeCap(this.selection,sum([resident,cost(extra)]),count);
       Object.assign(resident,sum([resident,treeCost(count,cap,tier)]));
     }
     const peak = sum([resident, cost(extra)]);

@@ -4,7 +4,9 @@ import { BufferAttribute, BufferGeometry, Group, MeshLambertMaterial, Perspectiv
 import { expect, it, vi } from 'vitest';
 import { cellRandom } from '../../vignette/geom';
 import { expand } from './expand';
-import { NearTrees, priority, readGrove, treeCost } from './near-trees';
+import { NearTrees, priority, readGrove, treeCap, treeCost } from './near-trees';
+import { cost, Selection } from './selection';
+import { circleRecords } from './crowns';
 import { Reader } from './packets';
 import { decodeStyles } from './paint';
 import { geometry } from './upload';
@@ -71,6 +73,12 @@ it.each([0,1])('keeps one representation per tree at cap %i and releases its vei
 });
 
 it('leaves the train reserve in place at the Low spring peak',()=>{
+  const selection = new Selection('low');
+  expect(treeCap(selection,cost(0),900)).toBe(200);
+  expect(selection.charge('fleet and host',cost(85755576,1478068,199))).toBe(true);
+  expect(treeCap(selection,cost(0),900)).toBe(105);
+  expect(treeCap(selection,cost(0,0,11),900)).toBe(0);
+  expect(treeCap(selection,cost(0,21932),900)).toBe(0);
   expect(treeCost(900,105,'low').triangles+1478068).toBe(1499803);
   expect(treeCost(900,106,'low').triangles+1478068).toBeGreaterThan(1500000);
   expect(decodeStyles({a:{ground:'AQID',paint:'BAUG'}}).a).toEqual({
@@ -83,6 +91,8 @@ it.runIf(process.env.CITY_STRIP_ROOT)('reads the tree suffix of every real Low a
   const reader=new Reader(async url=>new Response(Uint8Array.from(readFileSync(join(root,String(url))))));
   const signal=new AbortController().signal;
   const {strip}=await reader.open(JSON.parse(readFileSync(join(root,'pin.json'),'utf8')),signal);
+  const circles=circleRecords(strip,await reader.packet(strip.overview,signal));
+  let offset=0;
   for (const row of strip.rows) {
     const lists=[];
     for (const tier of ['low','high'] as const) {
@@ -90,6 +100,12 @@ it.runIf(process.env.CITY_STRIP_ROOT)('reads the tree suffix of every real Low a
       const g=geometry(packet,await reader.packet(packet,signal));
       lists.push(readGrove(row,g,tier==='high').trees);
     }
+    const expected=lists[0].map(()=>{
+      const p=offset;
+      offset+=6;
+      return [circles.getUint16(p,true),circles.getUint16(p+2,true),circles.getUint8(p+4)];
+    });
+    expect(lists[0].map(t=>[Math.round(10*(t.x+1000)),Math.round(10*(t.z+11300)),Math.round(t.r*10)])).toEqual(expected);
     expect(lists[1].slice(0,row.crowns)).toEqual(lists[0]);
   }
 },30000);

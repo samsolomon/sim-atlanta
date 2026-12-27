@@ -6,7 +6,7 @@ import { cellRandom } from '../../vignette/geom';
 import { CITY_LOW_CLUMP_SCALE, World } from '../../vignette/world';
 import type { RailArea } from './rail-area';
 import type { Row } from './packets';
-import { cost, type Tier } from './selection';
+import { cost, sum, type Cost, type Selection, type Tier } from './selection';
 import { unitsPerMetre } from './upload';
 
 // expand.ts emits a pentagonal crown and three trunk faces per tree.
@@ -64,6 +64,17 @@ export function treeCost(count: number, cap: number, tier: Tier) {
   return cost(65536 + count*640 + cap*(tier==='low'?1900:2700), cap*(tier==='low'?207:287), cap?11:1);
 }
 
+// Reserve for the worst day so changing the date never has to evict a train.
+export function treeCap(selection: Selection, stage: Cost, count: number) {
+  let cap = 0, upper = selection.tier==='low' ? 200 : 800;
+  while (cap<upper) {
+    const mid = Math.ceil((cap+upper)/2);
+    if (selection.fits(sum([stage,treeCost(count,mid,selection.tier)]))) cap = mid;
+    else upper = mid-1;
+  }
+  return cap;
+}
+
 const point = new Vector3();
 export function priority(t: Pick<Tree,'x'|'y'|'z'|'h'|'r'>, camera: PerspectiveCamera) {
   const north = -6500-t.z;
@@ -75,6 +86,8 @@ export function priority(t: Pick<Tree,'x'|'y'|'z'|'h'|'r'>, camera: PerspectiveC
   const depth = Math.max(20,-point.z);
   const off = Math.hypot(point.x,point.y,Math.max(0,point.z));
   const taper = smooth((300-north)/170);
+  // Even a sparse leaf with room for every tree should fade out gradually.
+  if (taper * t.r < 2 * cellRandom(t.x,t.z+51)) return 0;
   return t.r / (depth+2*off) * taper * (.75+.5*cellRandom(t.x+92,t.z));
 }
 
@@ -89,7 +102,9 @@ function hostTrees(picked: Tree[], tier: Tier, areas: Map<string,RailArea>) {
         const y = area.groundAt(x,z);
         if (y!==null) return y;
       }
-      return picked.find(t=>t.x+1.6===x && t.z+.9===z)!.y;
+      // At the outer cut the nearest trunk still has a surveyed height.
+      const distance = (t: Tree) => (t.x-x)**2 + (t.z-z)**2;
+      return picked.reduce((best,t)=>distance(t)<distance(best) ? t : best).y;
     }
   }
   const world = new StripWorld({ bounds, buildings:[], roads:[], rail:[] },null,{
