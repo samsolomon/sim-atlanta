@@ -211,7 +211,7 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     const bankCells = springBankCells(spec);
     // R16 is repeatedly evicted and rebuilt. Keep the opening rows at their original cadence.
     const fine = isR16Ground(bounds);
-    const workPerStep = fine ? 128 : 1500;
+    const workPerStep = fine ? 192 : 1500;
     const blockCols = Math.ceil((cols - 1) / 2);
     const blockRows = Math.ceil((rows - 1) / 2);
     // A local carve keeps the previous build's block detail (it depends on heights and joins only).
@@ -219,7 +219,7 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     const starts = new Uint32Array(detail.length + 1);
     const joins = joinList(join);
     if (!local) for (let k = 0; k < detail.length; k++) {
-      if (fine && k % 128 === 127) yield 'ground detail';
+      if (fine && k % 512 === 511) yield 'ground detail';
       const x = 2 * (k % blockCols), z = 2 * Math.floor(k / blockCols);
       const bx = bounds.minX + x * stepM, bz = bounds.minZ + z * stepM, size = 2 * stepM;
       const onJoin = joins.some(edge => 'x' in edge
@@ -311,7 +311,14 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     // A local carve seeds the previous build's lowered vertices: a node an untouched block also
     // lowers keeps one vertex (one normal), as a full build would, where its height still agrees.
     const lowered = new Map<number, number>(local?.prev.lowered);
+    // Faces share vertices, and every footprint that cuts a face asks again. The answer never changes.
+    const answers = new Map<number, number>();
     const lower = (i: number) => {
+      let j = answers.get(i);
+      if (j === undefined) answers.set(i, j = lowerVertex(i));
+      return j;
+    };
+    const lowerVertex = (i: number) => {
       const x = pos[3 * i], y = pos[3 * i + 1], z = pos[3 * i + 2];
       let f = Infinity;
       let designed = y;
@@ -394,7 +401,7 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
         return outside;
       });
     }
-    const batch = fine ? 64 : 2 * blockCols;
+    const batch = fine ? 128 : 2 * blockCols;
     for (let k = 0; k < detail.length; k++) {
       if (k % batch === batch - 1 || work > workPerStep) { yield 'ground rows'; work = 0; }
       starts[k] = indices.length;

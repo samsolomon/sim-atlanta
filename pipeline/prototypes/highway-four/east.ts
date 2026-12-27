@@ -102,7 +102,7 @@ function carriageway(profile: Profile, east: number): Draw {
     for (let i=1; i<ordered.length; i++) {
       const a=ordered[i-1], b=ordered[i];
       if (b-a<.0001) continue;
-      yield 'source-fitted road';
+      if (i % 3 === 0) yield 'source-fitted road';
       const bands = (landingFirst ? a : line.length-b) < 10 ? 44 : 2;
       for (let band=0; band<bands; band++) {
         strip(a,b,-edge+2*edge*band/bands,-edge+2*edge*(band+1)/bands,PAL.asphaltHwy,true);

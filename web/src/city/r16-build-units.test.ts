@@ -110,7 +110,7 @@ it('seats the landing edges in small units', () => {
   const faces = eastLandingYields([{ way: 38983384, points: [[1475, 290, -6295], [1540, 290, -6295], [1475, 290, -6200]] }]);
   let units = 0;
   for (const _ of seatLandingEdges(pos, faces)) units++;
-  expect(units).toBeGreaterThanOrEqual(23);
+  expect(units).toBeGreaterThanOrEqual(11);
   expect(pos.filter((y, i) => i % 3 === 1 && y < 300).length).toBeGreaterThan(500);
 });
 
