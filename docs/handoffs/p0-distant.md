@@ -1,0 +1,7 @@
+# Shared distant CQ400 · 27 December 2026
+
+Refs #1309. The shared kit offers a distant car and a fallback box. Both take the ordinary car transform and CQ400 material. Face the outer ends outward and use role zero inside the set. The distant car has 218 triangles and 26,160 bytes of attributes before GPU duplication. Six cars cost 1,308 triangles against the 1,664 allowance. A box car costs 24 triangles. There is no runtime caller in this change. Keep the strip off and rebake downtown streets before a release because the source fingerprint changes.
+
+[Low daylight](../log/p0-distant/day.png) and [Low night](../log/p0-distant/night.png) show full above distant. The local through-track study held its timetable at 14:02:22 and 21:09:22 EST on 8 January 2027, x 1430 z −6503, bearing −62°, tilt 58°, orbit 920 m at 1280 × 720. At 0.497 m per pixel the nominal width is 6.44 pixels. A study script replaced the visible body attributes in place and disabled separate running gear for the second frame. Both use the same program among 83 warmed programs. Watch the squarer nose, window rhythm and dark underframe. Ranking, draw totals and moving transitions still need integration.
+
+Two focused Vitest cases passed and pnpm build produced 253 static entries. Local share preview API calls found no worker. Estimated 3 / 5 / 8 hours, about 0.08 builder-hour on this kit including verification, excluding the separate crossing clip. The lead owns review and publication.

@@ -7882,3 +7882,9 @@ The old wall still has a job while Buckhead loads. On a failed opening we counte
 On desktop Safari, changing the season punched a hairline through the ground between two east rows. At four metres per pixel their shared edge fell at 1142½. When we copied the roads back under the trees, Safari left 405 of the 425 pixels on that line transparent.
 
 Now each pair of neighbours shares one integer edge, and the road painter makes each row exactly the size of its slot. [The winter view over the join](log/seasons-far/09-safari-seam.webp) came after switching from summer to winter twice. The gap is gone.
+
+## 2026-12-27 · What survives at six pixels
+
+A train crossing the north edge of Midtown is only six pixels wide at our Low distance switch. The wheels and suspension alone cost 456 triangles per car up close. A pair of dark blocks carries the silhouette at this distance. We kept the curved roof section, the three pairs of doors, lit windows and cab markers. That brings a distant six-car train to 1,308 triangles, down from 14,024. The shared model is ready for a moving trial. These are still comparisons in the through-track study, full above distant.
+
+[Daylight at 920 m](log/p0-distant/day.png) · [Night at 920 m](log/p0-distant/night.png)
