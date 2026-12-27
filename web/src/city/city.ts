@@ -580,7 +580,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     note => areaResult('strip',note), () => {
       updatePlinth(mosaicBase());
       renderer.shadowMap.needsUpdate = true;
-    }) : undefined;
+    }, options.signal) : undefined;
+  if (__CITY_STRIP__ && bridge) bridge.paintFailed = () =>
+    areaResult('strip-paint', 'Some ground colours couldn’t load.');
   // Brookwood's station model is prepared once at boot; the notice offers no retry for it.
   const retryable = (key: string) => key !== 'brookwood-rail';
   function areaResult(key: string, note: string | null) {
@@ -604,6 +606,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     for (const key of failed) areaFailures.delete(key);
     options.areaNote?.([...areaFailures.values()].join(' · ') || null);
     if (__CITY_STRIP__ && failed.includes('strip')) void openingStrip?.retry();
+    if (__CITY_STRIP__ && failed.includes('strip-paint')) bridge?.retryPaint();
     const retryEast = eastFailed, retryNorth = northFailed;
     eastFailed = northFailed = false;
     mosaic?.retryFailed();

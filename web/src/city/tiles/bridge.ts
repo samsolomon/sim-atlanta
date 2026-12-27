@@ -5,7 +5,7 @@ import type { StreamHost } from '../stream/stream-city';
 import { Driver, type Crossing } from './driver';
 import { nearest, StripRuntime, type Pin, type Row } from './runtime';
 import { cost, sum, type Tier } from './selection';
-import type { Box, Look } from './packets';
+import { fingerprint, type Backing, type Box, type Look, type Ref } from './packets';
 import { paintCover } from './paint';
 import { decodePlaceholder, eastPlaceholderFile, southPlaceholderFile } from '../placeholder-data';
 import { packing, paintChild } from './atlas';
@@ -56,31 +56,47 @@ export class Bridge implements StripHost {
   private desired?: { x: number; z: number };
   private opening = true;
   private styles = new Map<string,{ ground?: string; paint?: string }>();
-  private files = new Map<import('./packets').Backing, ArrayBuffer>();
+  private files = new Map<Backing, Ref>();
+  private painting = new Set<Backing>();
+  private look?: Look;
+  paintFailed?: () => void;
   private repaint = new Map<string, () => void>();
-  decode(file: string, bytes: ArrayBuffer) {
+  async decode(file: string, bytes: ArrayBuffer) {
     const group = file === eastPlaceholderFile ? 'east' : file === southPlaceholderFile ? 'south' : 'board';
-    this.files.set(group,bytes);
-    if (this.ready) void this.style(group,bytes);
-    return decodePlaceholder(bytes);
+    const areas = decodePlaceholder(bytes);
+    // Keep the identity needed to check the later style, not the decompressed file.
+    const source = await fingerprint(bytes);
+    this.files.set(group,source);
+    if (this.ready) void this.style(group,source);
+    return areas;
   }
-  private async style(group: import('./packets').Backing, bytes: ArrayBuffer) {
-    this.files.delete(group);
+  retryPaint() {
+    for (const [group,source] of this.files) void this.style(group,source);
+  }
+  private async style(group: Backing, source: Ref) {
+    if (!this.look || this.painting.has(group) || this.life.signal.aborted) return;
+    this.painting.add(group);
     try {
-      const styles = await this.runtime.styles(group,bytes);
+      const styles = await this.runtime.styles(group,source,this.life.signal,this.look);
+      if (this.life.signal.aborted) return;
       for (const [id,s] of Object.entries(styles)) {
         this.styles.set(id,s);
         this.repaint.get(id)?.();
         this.repaint.delete(id);
       }
-    } catch { /* Leave the base colours in place if optional paint is unavailable. */ }
+      this.files.delete(group);
+    } catch {
+      if (!this.life.signal.aborted) this.paintFailed?.();
+    } finally { this.painting.delete(group); }
   }
   paint(geometry: import('three').BufferGeometry, area: import('../placeholder-data').PlaceholderAreaData,
       normals: boolean) {
     const id = area.area.id;
-    const apply = () => paintCover(geometry,area,normals,this.styles.get(id));
+    const walls = { area: area.area, ringN: area.ringN, y: area.y };
+    const apply = () => paintCover(geometry,walls,normals,this.styles.get(id));
     apply();
-    if (!this.styles.has(id)) this.repaint.set(id,apply);
+    // Downtown is built locally from far boxes and has no pending file style.
+    if (id !== 'downtown' && !this.styles.has(id)) this.repaint.set(id,apply);
   }
   async prepare() {
     const runtime = this.runtime;
@@ -91,14 +107,16 @@ export class Bridge implements StripHost {
       if (rows.some(row => !Number.isFinite(row.y)) || JSON.stringify(this.mask) !== JSON.stringify(await runtime.bounds()))
         throw Error('Mismatched camera index');
       const shared = sharedCost(look,runtime.selection.tier);
+      const paint = cost(Object.values(look.coverage.styles).reduce((n,ref)=>n+8*ref.bytes,0));
       await runtime.base(undefined,async peak=>{
-        await this.driver?.makeRoom(sum([peak,shared]),this.life.signal);
+        await this.driver?.makeRoom(sum([peak,shared,paint]),this.life.signal);
         this.life.signal.throwIfAborted();
         if (!runtime.selection.charge('shared',shared)) throw Error('Shared strip budget');
       });
+      this.look = look;
       this.rows.push(...rows);
       trace?.('cover-ready',rows.length);
-      for (const [group,bytes] of this.files) void this.style(group,bytes);
+      this.retryPaint();
     } catch (e) {
       runtime.resetOpening();
       throw e;

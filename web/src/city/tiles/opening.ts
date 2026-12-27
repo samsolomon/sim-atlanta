@@ -11,7 +11,7 @@ export class StripOpening {
   private revealed = false;
   private intent?: { land():void; point?:Point; fallback?():void };
   constructor(private host: { readonly ready:boolean; mask:Box; prepare():Promise<void> },
-      private note:(text:string|null)=>void, private publish:()=>void) {}
+      private note:(text:string|null)=>void, private publish:()=>void, private owner?:AbortSignal) {}
   get pending() { return this.intent?.point; }
   contains(x:number,z:number) {
     const [left,top,right,bottom] = this.host.mask;
@@ -47,18 +47,18 @@ export class StripOpening {
   }
   retry() { this.failed = false; return this.start(); }
   start():Promise<boolean> {
-    if (this.disposed || this.failed) return Promise.resolve(false);
+    if (this.disposed || this.owner?.aborted || this.failed) return Promise.resolve(false);
     if (this.attempt) return this.attempt;
     if (this.host.ready) return Promise.resolve(true);
     this.attempt = this.host.prepare().then(() => {
-      if (this.disposed) return false;
+      if (this.disposed || this.owner?.aborted) return false;
       this.publish();
       const next = this.intent;
       this.cancel();
       next?.land();
       return true;
     }, () => {
-      if (!this.disposed) {
+      if (!this.disposed && !this.owner?.aborted) {
         this.failed = true;
         this.showFailure();
         this.intent?.fallback?.();

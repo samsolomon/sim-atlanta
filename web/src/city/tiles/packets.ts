@@ -35,12 +35,14 @@ function check(ref: Ref) {
       !Number.isSafeInteger(ref.bytes) || ref.bytes < 1 || ref.bytes > 25 * 2 ** 20)
     throw Error('Invalid strip reference');
 }
+export async function fingerprint(bytes: ArrayBuffer): Promise<Ref> {
+  const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return { bytes: bytes.byteLength, hash: Array.from(sum, x => x.toString(16).padStart(2, '0')).join('') };
+}
 export async function verify(ref: Ref, bytes: ArrayBuffer) {
   check(ref);
   if (ref.bytes !== bytes.byteLength) throw Error('Wrong strip length');
-  const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  if (Array.from(sum, x => x.toString(16).padStart(2, '0')).join('') !== ref.hash)
-    throw Error('Wrong strip digest');
+  if ((await fingerprint(bytes)).hash !== ref.hash) throw Error('Wrong strip digest');
   return bytes;
 }
 

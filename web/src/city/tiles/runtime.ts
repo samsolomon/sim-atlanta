@@ -1,5 +1,5 @@
 import { Group, type Mesh, type Material, type Object3D } from 'three';
-import { Reader, json, verify, type Backing, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
+import { Reader, json, verify, type Backing, type Look, type Ref, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
 import { RailArea } from './rail-area';
@@ -107,11 +107,14 @@ export class StripRuntime {
     this.lifetime.abort();
     this.selection.dispose();
   }
-  async styles(group: Backing, decoded: ArrayBuffer, owner?: AbortSignal) {
-    const { look } = await this.indices();
+  async styles(group: Backing, decoded: ArrayBuffer | Ref, owner?: AbortSignal, loaded?: Look) {
+    // A supplied index lets the bridge charge the job before row admission resumes.
+    const look = loaded ?? (await this.indices()).look;
     const ref = look.coverage.styles[group];
     return this.selection.replace('style/'+group, cost(ref.bytes*8), cost(ref.bytes*4), async signal => {
-      await verify(look.coverage.backing[group], decoded);
+      const expected = look.coverage.backing[group];
+      if (decoded instanceof ArrayBuffer) await verify(expected, decoded);
+      else if (expected.hash !== decoded.hash || expected.bytes !== decoded.bytes) throw Error('Wrong placeholder source');
       const value: Record<string, { ground?: string; paint?: string }> = json(await this.reader.packet(ref, signal));
       return { value, attach: () => this.reader.active(signal), dispose() {} };
     }, owner);

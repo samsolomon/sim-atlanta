@@ -1,3 +1,5 @@
+import { Bridge, sharedCost } from './bridge';
+import { encodePlaceholder, placeholderFile, eastPlaceholderFile } from '../placeholder-data';
 import { createHash } from 'node:crypto';
 import { Group, MeshBasicMaterial } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -345,5 +347,52 @@ it('publishes rail height with the sharp group and invalidates old handles on re
   rt.dispose();
   expect(reloaded.groundAt(1400,-7300)).toBeNull();
   expect(rt.railAreas.size).toBe(0);
+});
+
+it('charges pending paint before reopening row admission and retries refused late paint', async () => {
+  const { host, pin, get, files } = fixture();
+  const store = (bytes: Uint8Array<ArrayBuffer>) => {
+    const r = ref(bytes);
+    files.set('/strip/v1/'+r.hash+'.json', bytes);
+    return r;
+  };
+  const read = (r: Ref) => JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+r.hash+'.json')));
+  const source = Uint8Array.from(encodePlaceholder([]));
+  const paint = store(text('{"row":{}}'));
+  const look = read(pin.look), strip = read(pin.strip);
+  for (const row of strip.rows) row.y = 0;
+  look.parents = { east: { decoded: 0, triangles: 0 } };
+  Object.assign(look.coverage, { separateBytes: 0, triangles: 0, separateDraws: 0 });
+  for (const key of ['board','east','south']) {
+    look.coverage.backing[key] = ref(source);
+    look.coverage.styles[key] = paint;
+  }
+  pin.look = store(text(JSON.stringify(look)));
+  pin.strip = store(text(JSON.stringify(strip)));
+  const rt = new StripRuntime(pin, host, 'low', get);
+  const bridge = new Bridge(rt, new Group(), [], strip.mask, { value: 0 }, vi.fn());
+  const failed = bridge.paintFailed = vi.fn();
+  const room = vi.fn(async () => {});
+  let atResume = 0;
+  bridge.driver = { makeRoom: room, finishOpening() { atResume = rt.selection.total().bytes; } } as unknown as NonNullable<Bridge['driver']>;
+  await bridge.decode(placeholderFile,source.buffer);
+  await bridge.prepare();
+  const base = 36 * 26 * 2;
+  const held = sharedCost(look,'low').bytes + base + (pin.look.bytes+pin.strip.bytes)*4;
+  expect(room).toHaveBeenCalledWith(cost(sharedCost(look,'low').bytes+base+36*26+3*8*paint.bytes,
+    150024+36,34+36),expect.any(AbortSignal));
+  expect(atResume).toBe(held + paint.bytes*8);
+  await vi.waitFor(()=>expect(rt.selection.total().bytes).toBe(held+paint.bytes*4));
+  expect(rt.selection.charge('near',cost(limits.low.bytes-rt.selection.total().bytes))).toBe(true);
+  await bridge.decode(eastPlaceholderFile,source.buffer);
+  await vi.waitFor(()=>expect(failed).toHaveBeenCalledOnce());
+  rt.selection.release('near');
+  bridge.retryPaint();
+  await vi.waitFor(()=>expect(rt.selection.total().bytes).toBe(held+paint.bytes*8));
+  const calls = get.mock.calls.length;
+  bridge.retryPaint();
+  expect(get).toHaveBeenCalledTimes(calls);
+  expect(failed).toHaveBeenCalledOnce();
+  bridge.dispose();
   expect(rt.selection.total()).toEqual(cost(0));
 });

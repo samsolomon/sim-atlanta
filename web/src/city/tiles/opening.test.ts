@@ -2,7 +2,7 @@ import { VehicleFollow } from '../vehicle-follow';
 import { expect, it, vi } from 'vitest';
 import { StripOpening } from './opening';
 
-function fixture() {
+function fixture(owner?:AbortSignal) {
   const note = vi.fn(), publish = vi.fn();
   let release!:()=>void;
   const host = { mask:[-1000,-11300,3500,-6500] as [number,number,number,number], ready:false,
@@ -10,7 +10,7 @@ function fixture() {
       await new Promise<void>(resolve=>{ release = resolve; });
       host.ready = true;
     }) };
-  const gate = new StripOpening(host,note,publish);
+  const gate = new StripOpening(host,note,publish,owner);
   return {gate,host,note,publish,finish:()=>release()};
 }
 const north = {x:200,z:-9300};
@@ -112,4 +112,18 @@ it('frames the old board on failure and on repeat, then expands only on Retry',a
   finish();
   await pending;
   expect(frame.mock.results.map(r=>r.value)).toEqual([false,false,true]);
+});
+
+it('does not report a failed opening after the incoming City load is cancelled',async()=>{
+  const owner = new AbortController();
+  const {gate,host,note,publish} = fixture(owner.signal);
+  const land = vi.fn();
+  host.prepare.mockRejectedValueOnce(Error('aborted while loading the pair'));
+  gate.wait(land,north);
+  const pending = gate.start();
+  owner.abort();
+  expect(await pending).toBe(false);
+  expect(note).not.toHaveBeenCalled();
+  expect(publish).not.toHaveBeenCalled();
+  expect(land).not.toHaveBeenCalled();
 });
