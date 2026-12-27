@@ -45,6 +45,25 @@ for (const low of [true,false]) {
       }
     });
   }
+  it('shows the night fittings past their housings from the study cameras, low='+low,()=>{
+    // Targets, eye directions and orbit from the matched sheets.
+    function visible(site:string, target:number[], direction:number[], point:number[]) {
+      const study = station(site);
+      study.setNight!(true);
+      for (const m of study.meshes) m.updateMatrixWorld();
+      const eye = new Vector3().fromArray(direction).setLength(150).add(new Vector3().fromArray(target));
+      const ray = new Raycaster(eye,new Vector3().fromArray(point).sub(eye).normalize());
+      const first = ray.intersectObjects(study.meshes.filter(m=>m.visible))[0];
+      expect(first?.object.name).toBe('Night fittings');
+      expect(first.point.distanceTo(new Vector3().fromArray(point))).toBeLessThan(.05);
+    }
+    visible('buckhead',[0,4,-103],[.49,.67,1],[40.2,9.98,-79.56]);
+    visible('buckhead',[0,6,181],[1,1,.53],[31.48,10.96,170]);
+    visible('lenox',[13,8,0],[.37,.21,1],[21,9.68,5.18]);
+    visible('lenox',[15,7,161],[1,.62,.55],[21,9.68,166.18]);
+    visible('lindbergh',[0,3,70],[.48,.64,1],[-14.6,3.98,102.44]);
+    visible('lindbergh',[0,1,151],[.16,.66,1],[-14.6,3.98,154.44]);
+  });
   it('tracks asymmetric road edges and a wider cover, low='+low,()=>{
     const {context} = medianStation({...study,
       west:{...study.west,landing:39}, east:{...study.east,landing:31}},low,true);

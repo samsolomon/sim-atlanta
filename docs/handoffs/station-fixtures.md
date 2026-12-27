@@ -1,8 +1,10 @@
 # Station approaches and Armour Yard
 
+**Static fixture prices only.** The triangle, draw and geometry totals come from isolated lab meshes. Shader keys and texture counts compare lab renders. The City heap and selection figures below are historical baselines. **Nothing was measured live** in City or on a phone.
+
 [**Buckhead bridge and both walks**](../log/station-fixtures/buckhead-bridge.jpg) · [Peachtree](../log/station-fixtures/buckhead-street.jpg) · [Lenox approach](../log/station-fixtures/lenox-west.jpg) · [second entrance](../log/station-fixtures/lenox-east.jpg) · [Lindbergh cut](../log/station-fixtures/lindbergh-cut.jpg) · [NX throat](../log/station-fixtures/lindbergh-nx.jpg) · [Armour berths](../log/station-fixtures/armour-fleet.jpg) · [switch](../log/station-fixtures/armour-points.jpg) · [ladder](../log/station-fixtures/armour-whole.jpg)
 
-27 December 2026 · Refs #1228. Astra owns the offline fixtures on `samsolomon/station-fixtures`, code 7250a6adc from 2b5a7f999. Studio lead owns integration. Stop here for costing. No City import, flag change, relocation, bake, phone run or deployment.
+27 December 2026 · Refs #1228. Astra owns the offline fixtures on `samsolomon/station-fixtures`, based on 2b5a7f999. Studio lead owns integration. Stop here for costing. No City import, flag change, relocation, bake, phone run or deployment.
 
 ## What the pictures show
 
@@ -46,4 +48,4 @@ Planning estimates only. All three need separate approval, visual references and
 
 ## Repeat
 
-From web, use the usual staged GA routes and vehicle types. Run `pnpm exec tsc --noEmit -p scripts/rail-kit/tsconfig.json` and `pnpm exec vitest run --config scripts/rail-kit/config.ts`. Both passed, 159 tests in 14 files. The budget test prints control and fitted counts. Start `pnpm exec vite --config scripts/rail-kit/config.ts --host 127.0.0.1 --port 5584 --strictPort`. Open `/?view=models&dev&clean&whole&q=high&kit=fit&site=buckhead`, substitute `lenox` or `lindbergh`, or use `&kit=armour` in place of the kit and site. Try `&before`, `&night=1`, `q=low` or the yard's `&mirror`. Only the dedicated dev configuration installs these fixtures.
+From web, use the usual staged GA routes and vehicle types. Run `pnpm exec tsc --noEmit -p scripts/rail-kit/tsconfig.json` and `pnpm exec vitest run --config scripts/rail-kit/config.ts`. Both passed, 161 tests in 14 files. The budget test prints control and fitted counts. Start `pnpm exec vite --config scripts/rail-kit/config.ts --host 127.0.0.1 --port 5584 --strictPort`. Open `/?view=models&dev&clean&whole&q=high&kit=fit&site=buckhead`, substitute `lenox` or `lindbergh`, or use `&kit=armour` in place of the kit and site. Try `&before`, `&night=1`, `q=low` or the yard's `&mirror`. Only the dedicated dev configuration installs these fixtures.

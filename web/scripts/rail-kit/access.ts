@@ -21,7 +21,9 @@ export function boardingEdges(site: keyof typeof platforms) {
 }
 
 function lens(b: Builder, x:number, y:number, z:number, w:number, d:number) {
-  b.quad([x-w/2,y,z-d/2],[x+w/2,y,z-d/2],[x+w/2,y,z+d/2],[x-w/2,y,z+d/2],'#ffedc2');
+  // A projecting diffuser rim catches the eye above the street. Keep
+  // the centre inside the opaque housing and face the exposed lip up.
+  b.quad([x-w/2,y,z+d/2],[x+w/2,y,z+d/2],[x+w/2,y,z-d/2],[x-w/2,y,z-d/2],'#ffedc2');
 }
 
 export function walks(b: Builder, light: Builder, site: MedianSite) {
@@ -38,7 +40,7 @@ export function walks(b: Builder, light: Builder, site: MedianSite) {
       b.box(.43,.12,37,x(1.17),y+1.18,z,kerb);
       b.box(.18,4,.18,x(4.8),y+2,z,parapet);
       b.box(1.6,.28,.58,x(4.2),y+4,z,parapet);
-      lens(light,x(4.2),y+3.85,z,1.25,.48);
+      lens(light,x(4.2),y+3.88,z,1.96,1.04);
       b.box(1,.55,29,x(5.5),y+.275,z,hedge);
     }
     b.box(12,.48,6,x(12),y-.24,-103,paving);
@@ -53,7 +55,7 @@ export function walks(b: Builder, light: Builder, site: MedianSite) {
       const px = side*(width-5);
       b.box(.24,5,.24,px,deck+2.52,183+sign*14,parapet);
       b.box(.66,.32,2.5,px,deck+5,183+sign*13,parapet);
-      lens(light,px,deck+4.83,183+sign*13,.55,2);
+      lens(light,px,deck+4.86,183+sign*13,1.12,2.86);
       b.box(width,.09,.35,side*width/2,deck+.065,183+sign*13.25,kerb);
     }
   }
@@ -73,7 +75,7 @@ export function forecourts(b: Builder, lights: Builder, y: number, east: number)
     b.box(10+shift,.24,11,21+shift/2,y+.12,z+6,hedge);
     b.box(7,.24,6,21.5+shift,y+.12,z+25.5,hedge);
     // Lateral covered approach, with an open bay for the promenade.
-    lights.box(12.5+shift,.1,.24,20.5+shift/2,y+3.06,z+16,'#fff0cb');
+    lights.box(12.5+shift,.2,.26,20.5+shift/2,y+3.08,z+17.1,'#fff0cb');
     b.box(13+shift,.42,4,20.5+shift/2,y+3.31,z+15,'#b5ad9e');
     for (const x of [17,25+shift]) {
       b.box(.58,3.1,.58,x,y+1.55,z+16.6,parapet);
@@ -105,7 +107,7 @@ export function cutReturns(b: Builder, glow: Builder, left: number, right: numbe
     b.box(2,.15,115,edge-side*1.6,-.105,152,paving);
     for (const z of [102,128,154,180,206]) {
       b.box(.18,4,.18,edge-side*.8,1.97,z,parapet);
-      lens(glow,edge-side*1.4,3.95,z,1.4,.45);
+      lens(glow,edge-side*1.4,3.98,z,1.96,1.04);
       b.box(1.6,.28,.54,edge-side*1.4,4.1,z,kerb);
     }
   }
