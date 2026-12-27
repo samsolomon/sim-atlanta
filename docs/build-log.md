@@ -7944,3 +7944,9 @@ A [winter tree in Ansley Park](log/winter-leader/switch.webp) looked as though i
 At Peachtree Hills the first trees to appear in January were soft brown circles. A moment later the same hillside turned orange as the detailed buildings arrived. [Hold the camera still and watch the three versions side by side](log/seasons-near/00-winter-arrival.webp).
 
 For the study we gave 200 trees on Low and 800 on High the same branches and leaf clumps as the trees south of the join. The surprise was which season cost the most. In January we could see every fork through the faint brown crowns. At leaf-out we were still drawing many of those branches under the first green clumps. On Low the extra triangles rose from 29,604 to 34,532, then fell to 17,368 in summer. The pale solid crowns in the background show where the detailed trees run out.
+
+## 2026-12-27 · Where the branches run out
+
+We tried leaving a [brown circle under each bare trunk](log/seasons-near/01-winter.webp). From 540 metres the circles looked like puddles. Raising a thin wash into the air put the treetops back at the height of their neighbours. A five-sided veil took exactly the ten triangles we got back from the old solid crown.
+
+The biggest trees keep their branches and leaf clumps first. [Looking along the edge in summer and autumn](log/seasons-near/02-edge.webp), the last few are scattered among the smaller trees. On Low we counted 49 detailed trees in one 50-metre band, then 42, then 11. At the crossing the trains and the incoming part of the city used all 220 draws. For a moment the distant treetops had to carry the whole view.

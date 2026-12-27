@@ -1,33 +1,52 @@
-# Buckhead near trees · shape decision · 27 December 2026
+# Buckhead near trees · 27 December 2026
 
-Refs #1308. Codex owns the mock on `samsolomon/seasons-near` from `82759615d`. The lead owns review and publication. Sam chooses the shape before implementation. Both choices need seasonal colour. No runtime, data, switch, ceilings or deployment changed.
+Refs #1308. Codex owns stage 3 on `samsolomon/seasons-near`, rebased on `76a06e7d9` after PR #1326. Runtime evidence at `675b142cc`. The lead owns publication and integration with trains. The default build leaves the strip off.
 
-[Winter arrival](../log/seasons-near/00-winter-arrival.webp) · [Low](../log/seasons-near/01-low-winter.webp) · [High](../log/seasons-near/02-high-winter.webp)
-[Leaf-out Low](../log/seasons-near/03-low-spring.webp) · [High](../log/seasons-near/04-high-spring.webp) · [Summer Low](../log/seasons-near/05-low-summer.webp) · [High](../log/seasons-near/06-high-summer.webp) · [Autumn Low](../log/seasons-near/07-low-autumn.webp) · [High](../log/seasons-near/08-high-autumn.webp)
+[Winter treatments](../log/seasons-near/01-winter.webp) · [540 and 150 m](../log/seasons-near/04-approach.webp) · [Spring on both sides](../log/seasons-near/03-spring.webp) · [Summer and autumn along the edge](../log/seasons-near/02-edge.webp) · [Original mock](../log/seasons-near/00-winter-arrival.webp)
 
-## What the stills show
+## What to look for
 
-I used the stage 2 comparison at `44fc3e213` with its v2 pin on both sides. Its near meshes match main. The shipping build keeps Buckhead off. These are local Vite renders in Chrome at 1280 × 800 and DPR 1. The clock stays at 4 January 2027, 14:00 EST, clear, speed 0.001, clean, east=1 and eastfar=all. Winter uses Auto. The other sheets use days 93, 195 and 312 through the season control. Cameras are `913,-6656,0,53,540` and `913,-6602,0,53,150`. The close frame moves 54 m south to show the stand nearer the join. The arrival comparison holds the detail fetch at 540 m.
+In a camera-test build with the [stage 2 pin and data](seasons-strip.md), use `?view=city&q=low&clean&east=1&eastfar=all&weather=clear&speed=0.001&t=2027-01-04T14:00:00-05:00&cam=913,-6656,0,53,540`. Repeat on High. Chrome at 1280 × 800, DPR 1. Start on the wide board to let R16 and the four east far forms settle, then move to the target. The close frame is `913,-6602,0,53,150`.
 
-The temporary browser mock reads the original tree records for 38/31 and 39/31. It removes the selected 13-triangle trees from the draw range and uses City's World tree builder with three or eight octahedron clumps, tapered limbs, winter veils and pine tiers. A single cap spans both tiles. Seeded selection favours larger crowns, the focus tile and proximity to z −6500, thinning out by 300 m. Remaining trees keep their angular shape with seasonal far colours and a lighter opaque winter fill. Those pale facets are still conspicuous through the branches. Spring clumps are brighter than the surrounding greens. The ground seam is separate.
+* Winter uses a thin trunk and a 30% warm grey-brown veil. It sits at the same height as the neighbouring branching crowns. The 50% ground-circle study put a dark disc under each tree, especially on Low. The selected veil preserves the ink mask, skips depth writes and uses ten faces, exactly the cost of the solid crown it replaces.
+* Pick Spring, day 93, and compare with `913,-6330,0,53,540` on R16. Both draw City's mapped clumps with the same fresh leaf colour (`#b6d872`), species seed, flower timing, Lambert material, sun and final grade. The local night wash has no daytime contribution. Ground, density and neighbours differ. The darker angular crowns around the clumps make the lime more conspicuous. The City stand is also bright. No separate strip tint.
+* Look east at `913,-6735,90,53,540` on days 195 and 312. A single ranking at admission favours large projected crowns near the camera, with seeded thinning over the last 170 m. It stays fixed while panning inside the selection. In successive 50 m bands north of the join the detailed counts were 45, 53, 49, 42, 11, 0 on Low and 190, 180, 188, 177, 65, 0 on High. There is still a difference in shape between adjacent individual trees.
 
-## Cost of the decision
+## Ownership and cost
 
-| Season | Low extra triangles | High extra triangles | Extra draws including shadows |
-| --- | ---: | ---: | ---: |
-| Winter | 29,604 | 118,984 | 9 |
-| Leaf-out | 34,532 | 187,716 | 10 |
-| Summer | 17,368 | 121,488 | 6 |
-| Autumn | 20,344 | 131,656 | 9 |
+The same v2 mesh supplies the buildings, tree run and lamps. Retain the index tail for replay. Rebuild just the drawn range and colours on season changes. Selected trees use the City tree builder and the actual day. Smaller trees follow the sampled far calendar. The compact suffix relies on the current face order, trunk colour and lamp marker. Recheck the corpus test whenever the packer changes. Both tiers agreed on all 14,196 dominant trees and their far positions and radii across 72 meshes.
 
-These are measured instance counts times prototype triangles including a second pass for shadow casters, less 13 per removed crown and trunk. The mock attaches after admission, so I add its charge separately. The two loaded tiles cost 682,604 triangles including shared reservations on Low and 707,558 on High. With leaf-out that gives 717,136 and 895,274, leaving 782,864 and 4,604,726 respectively. The earlier wider walk peaked at 1,438,976 and 2,419,813. Adding the measured leaf-out deltas to those peaks as a stress estimate leaves **26,492 Low** and **2,892,471 High**. The walk was not rerun with production admission.
+| Added cost over the original sharp trees | Low | High |
+| --- | ---: | ---: |
+| Trees upgraded at the winter camera | 200 of 927 | 800 of 2,825 |
+| Winter triangles | 29,704 | 119,064 |
+| Spring triangles | 34,884 | 188,328 |
+| Summer triangles at the edge camera | 17,240 | 121,520 |
+| Autumn triangles at the edge camera | 20,092 | 132,184 |
+| Instance bytes in winter, CPU plus GPU | 357,056 | 1,923,200 |
+| Instance bytes at leaf-out | 360,400 | 1,944,784 |
+| Reserved triangles including all other charges at the winter camera | 724,004 | 937,158 |
+| Remaining against the tier limit | 775,996 | 4,562,842 |
 
-Low stayed at 83 programs and 86 renderer textures, High at 98 and 102. There is no program headroom against the strip checks. The first attempt added three programs per tier until the trees got City's four clipping planes and shadow clipping. Instance arrays counted once per unique buffer, doubled for CPU and GPU, cost 264,000 and 1,664,000 B for 200 and 800 trees. Spring azaleas raise these to 267,800 and 1,685,584 B. This excludes records, prototype geometry and scratch. No credit for removed vertex storage.
+Triangle deltas count each instance and its shadow pass where enabled and subtract the original 13 faces per selected tree. The smaller veil breaks even. The peak measured addition was ten draws. Admission reserves eleven and prices every upgraded tree for a broadleaf with branches, clumps, veil and azalea together, 207 Low or 287 High extra triangles. The ledger also covers matrix buffers, prototypes, saved indices and records. Smaller stages get a shorter prefix of the same ranking. An atlas remains visible if the whole ticket cannot fit.
 
-## What could bind first
+## Combined with the train branch
 
-On the camera route through R16 at 1000, −6360 the unmodified ledger peaked at 1,350,886 Low and 2,150,886 High, leaving 149,114 and 3,349,114 triangles. Those reservations occur before the mock mounts. The same Low peak already reserves 102,724,436 B of 98 MiB and 212 of 220 draws. Only 36,012 B and eight draws remain there. A full tree batch cannot stay allocated through that handover without savings. Release it or keep the lighter crowns until the next batch fits. Count outgoing and incoming trees together. A real implementation must prove this on transitions, including cancelled requests and changes of season.
+A temporary merge of `675b142cc` and `004a24d1e` kept both runtime imports and rebaked S1 and downtown. No train code is included here. These Low ledger peaks already cover the fleet's 95,240 triangles.
 
-Allow **1.25–2.25 more builder-hours** for the capped version. Budget 0.25–0.45 h for records, repacking and reader checks, 0.35–0.60 h for the shared tree generator and disposal, 0.25–0.50 h for admission and swaps, and 0.40–0.70 h for visual, timing and rollback checks. The largest uncertainty is whether ownership can transfer without a visible step or a second batch. This excludes review queues, waiting for Studio, and the separate ground rim.
+| Crossing | Triangles | Spare | Bytes | Draws | Upgrades |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| S1 holding S2, 30 March | 1,478,068 | 21,932 | 85,755,576 | 199 | 0 |
+| R16, 30 March | 1,468,507 | 31,493 | 102,519,308 | 220 | 0 |
+| S1 holding S2, 25 December UTC | 1,435,804 | 64,196 | 85,721,832 | 198 | 0 |
+| R16, 25 December UTC | 1,446,126 | 53,874 | 102,519,308 | 220 | 0 |
 
-Across 32 settled frames the renderer reported at most 819,306 triangles Low and 1,925,977 High, leaving 680,694 and 3,574,023 against the respective ceilings. These individual frames exclude cached shadow work. Use the shadow-inclusive charges above for admission. All nine sheets were opened at full resolution and total 1,729,798 B. Mock time was about 0.15 builder-hours (17:24–17:33 EST), including captures and inspection. Untimed Studio tickets only. No full build or push. Rebase the evidence onto main once PR #1326 lands.
+The tightest triangle remainder alone would take 105 upgrades (1,499,803 total, 197 spare). A 106th would exceed the limit by ten. In the actual crossing the atlas stays up during both peaks. R16 has no spare draw and only 241,140 B left under 98 MiB. Keeping the same six 192 px cells and thirty 96 px cells but packing them into 576 × 864 saves 516,096 B. Retaining decoded paint bytes in place of JSON strings saves a further 500,040 B of reservation. No train was dropped and no limit moved.
+
+Two silent Low recordings in the Studio evidence archive, `seasons-near/stage3/{south,north}.mp4` and `-small` copies, run 20 s each from z −6850 to −6210 and back at x 1000, bearing 0°, tilt 53°, 540 m. One second at each end brackets an 18 s pan at 35.6 m/s. Capture timestamps were resampled to 24 fps at 1280 × 800 and 15 fps at 640 × 400. The detail change is visible. All 1,110 southbound and 1,202 northbound animation samples had exactly one owner per tile. On return the atlas held alone for 183 ms between R16 releasing and the first 176 upgrades. The incoming and outgoing layers trade visibility in one synchronous publication.
+
+## Checks and release
+
+Run `pnpm data:bake` to refresh the downtown fingerprint. Use the existing v2 pin and rebuild the client. No new data generation, textures or services. Reverting the client restores the previous sharp crowns against the same assets. The ordinary build contains no strip mesh reader or strip URLs. The changes use only existing mapped trees north of the join.
+
+Parked by the coordinator at 17:54 EST for the Low replay work, after about 0.30 builder-hours plus the earlier 0.15 h mock. Release tests passed (3,314 web tests and 31 worker tests), as did the build, corpus check and fresh bake. The four final sheets still need full-size signoff, a fresh cross-review and timed comparison. The queued timed run was withdrawn before use. The Low atlas packing now belongs in the replay branch. Resolve that overlap and check the new combined head before resuming.
