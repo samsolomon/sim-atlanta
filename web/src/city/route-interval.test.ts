@@ -202,6 +202,53 @@ describe.skipIf(!staged)('City route sweep with staged board and feed', () => {
     way.dispose();
     line.dispose();
   },60000);
+  it('picks exposed cars in both directions but never through a hood or past its clip',()=>{
+    const tf: TimetableFile=read('ga/timetable');
+    const schedule=new Schedule(rf,tf,read('ga/vehicle-types'));
+    const day=ordinaryDay(tf.timetables.find(t=>t.feed==='marta')!.services);
+    const cars=new Group(), way=northWay();
+    const line=createNorthLine({group:new Group(),groundAt:()=>-67},rf,origin,cars)!;
+    line.connect(way,true);
+    const pools:number[]=[];
+    line.lights={active:true,inRange:()=>true,add:(_x,_y,z,_u,_v,w)=>{pools.push(z,w);return true;}};
+    const camera=new PerspectiveCamera(45,1,1,300);
+    camera.up.set(0,0,-1);
+    function tap(p:Vector3) {
+      camera.position.copy(p).y+=70;
+      camera.lookAt(p);
+      camera.updateMatrixWorld();
+      return pickVehicle(250,250,500,500,camera,cars,[],[],[way.mesh]);
+    }
+    const seen=new Set<number>(), start=atlanta(day,'14:00').getTime();
+    for(let i=0;i<1800 && seen.size<2;i+=2) {
+      for(const t of schedule.trainsAt(new Date(start+i*1000))) {
+        if(t.routeId!=='marta:route:RED' && t.routeId!=='marta:route:GOLD') continue;
+        const path=schedule.path(t.pathId)!;
+        const point=pointAt(path,t.s.value);
+        const [,z]=project(point.lon,point.lat);
+        if(Math.abs(z+7740)>60) continue;
+        line([t],1);
+        const set=line.cars();
+        if(set.length!==6) continue;
+        const visible=set.find(c=>c.position.z>-7705);
+        const hidden=set.find(c=>c.position.z<-7778);
+        if(!visible || !hidden) continue;
+        const dir=Math.sign(path.coords[1]-path.coords.at(-1)!);
+        cars.updateMatrixWorld(true);
+        expect(tap(visible.position)).toEqual({kind:'train',id:t.id});
+        expect(tap(hidden.position)).toBeNull();
+        expect(set.map(c=>c.userData.consistIndex).sort()).toEqual([0,1,2,3,4,5]);
+        line([],1);
+        expect(tap(visible.position)).toBeNull();
+        seen.add(dir);
+      }
+    }
+    expect(seen.size).toBe(2);
+    expect(pools.length).toBeGreaterThan(0);
+    expect(Math.min(...pools)).toBeGreaterThanOrEqual(way.clipZ);
+    line.dispose();
+    way.dispose();
+  },60000);
   // Independent of the emitted board list. The two northern cells have
   // timetable evidence only until the candidate track packet is placed.
   // Five Points local metres, +z south. Hash only the ordered North Line

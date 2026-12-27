@@ -1,3 +1,4 @@
+import { paintCut } from './north-crossings';
 import { BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, SRGBColorSpace } from 'three';
 import { groundMaterial } from '../../terrain/model';
 import type { Row } from './packets';
@@ -50,6 +51,7 @@ export function paintChild(row: Row, bitmap: ImageBitmap) {
   const {ctx,map} = slot;
   const [x,z,right,bottom] = row.coverage;
   ctx.drawImage(bitmap,0,0);
+  paintCut(ctx,row,0,0,size);
   if (bottom === -6500) ctx.drawImage(bitmap,0,size-2,size,1,0,size-1,size,1);
   map.repeat.set(65535*(size-1)/((right-x)*size),65535*(size-1)/(800*size));
   map.offset.set(.5/size-(x+30600)*map.repeat.x/65535,1-.5/size-(32100-z)*map.repeat.y/65535);
@@ -75,9 +77,13 @@ export class Atlas {
   season(data: DataView, day: number) {
     this.crowns = new CrownReplay(this.plan,this.sheet.ctx,data,day,()=>{ this.sheet.map.needsUpdate = true; });
   }
-  add(row: Row, land: BufferGeometry, bitmap: ImageBitmap) {
+  private drawBase(row: Row, bitmap: ImageBitmap) {
     const {x,y,size} = this.plan.cell(row);
     this.sheet.ctx.drawImage(bitmap,x,y,size,size);
+    paintCut(this.sheet.ctx,row,x,y,size);
+  }
+  add(row: Row, land: BufferGeometry, bitmap: ImageBitmap) {
+    this.drawBase(row,bitmap);
     this.crowns?.add(row);
     const [u,v] = row.coverage;
     const key = Math.floor((u+1000)/1600)+','+Math.floor((v+11300)/1600);

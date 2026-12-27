@@ -1,8 +1,9 @@
+import { drawCrossings } from './north-crossings';
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshLambertMaterial, Vector3 } from 'three';
 import { NorthBatches } from './north-batches';
 import { sweepRails } from '../rail-sweep';
 import { extensions } from '../north-profile-study';
-import { exitZ, bed, directedRoads, mains, gradeCuts, cross, shortTurns } from './north-track';
+import { clipZ, bed, directedRoads, mains, gradeCuts, cross, shortTurns } from './north-track';
 
 // One indexed draw. The southern suffix is present only while the detailed
 // R16 is absent. Keep its buffers through a reversal, with no second copy
@@ -34,6 +35,11 @@ export function northWay() {
   const creek = [[-6917.057,-6805.873],[-6913.476,-6805.94]];
   const cuts = [...gradeCuts, ...[...abutments,...creek].flatMap(([n,s])=>[n-6,s+6])].sort((a,b)=>a-b);
   const roads = directedRoads();
+  for (const id of ['NL','NR'] as const) {
+    const pts = roads.get(id)!;
+    const x = cross(mains[id==='NL' ? 0 : 1].pts,clipZ);
+    pts.splice(0,pts.findIndex(p=>p[1]>clipZ),[x,clipZ]);
+  }
   const tracks = [...roads.values()];
   // Add grade breaks to each crossing of the section. In the pocket all
   // roads use the same height at a given z, including the four frogs.
@@ -104,6 +110,7 @@ export function northWay() {
       quad(a,b,down(b,19),down(a,19),'#a89f8e');
     }
   }
+  drawCrossings(quad);
   const northCount=count;
   // Keep actual profile stations at bends. Split a chord if it leaves
   // the surveyed rail by more than 4 cm horizontally or vertically.
@@ -134,7 +141,6 @@ export function northWay() {
   const mesh=new Mesh(g,new MeshLambertMaterial({vertexColors:true,side:DoubleSide}));
   mesh.name='North Line through track';
   mesh.receiveShadow=true;
-  mesh.raycast=()=>{};
-  return {mesh, bed, mains, exitZ, shortTurns, NorthBatches, setR16(on:boolean){g.setDrawRange(0,on?northCount:g.index!.count);},
+  return {mesh, bed, mains, clipZ, shortTurns, NorthBatches, setR16(on:boolean){g.setDrawRange(0,on?northCount:g.index!.count);},
     dispose(){mesh.removeFromParent();mesh.material.dispose();g.dispose();}};
 }

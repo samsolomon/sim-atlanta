@@ -1,6 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { BufferAttribute, BufferGeometry } from 'three';
+import { BufferAttribute, BufferGeometry, Raycaster, Vector3 } from 'three';
 import { seatNorthBacking } from '../east-far';
 import { decodeEastFar } from '../east-far-data';
 import { placeholderGroundAt } from '../placeholder';
@@ -8,7 +8,7 @@ import { railGrid } from './rail-grid.fixture';
 import { railCut } from './north-track';
 import { expect,it } from 'vitest';
 import { extensions } from '../north-profile-study';
-import { bed,directedRoads,mains } from './north-track';
+import { bed,clipZ,cross,directedRoads,mains } from './north-track';
 import { northWay } from './north-way';
 
 it('keeps both R16 ports and the four directed NX connections distinct from the yard',()=>{
@@ -78,4 +78,37 @@ it.skipIf(!existsSync(backing) && process.env.PIPELINE_TESTS!=='strict')('keeps 
     }
   }
   expect(excess).toBeLessThan(0);
+});
+
+it('leaves train clearance under both road slabs and ends the visible way inside both hoods',()=>{
+  const way=northWay();
+  const ray=new Raycaster();
+  function ceiling(x:number,z:number) {
+    ray.set(new Vector3(x,bed(z)+.25,z),new Vector3(0,1,0));
+    const hit=ray.intersectObject(way.mesh,false)[0];
+    return hit ? hit.point.y-bed(z) : Infinity;
+  }
+  for(const [i,line] of mains.entries()) {
+    for(const z of [-7244,-7469]) {
+      // Find the road centre along each main at the oblique crossing.
+      const x=z===-7244 ? 1923 : 1996, tan=Math.tan((z===-7244 ? 53 : 7)*Math.PI/180);
+      let a=z-22,b=z+22;
+      for(let n=0;n<16;n++) {
+        const mid=(a+b)/2;
+        if(mid-z<(cross(line.pts,mid)-x)*tan) a=mid;
+        else b=mid;
+      }
+      for(const w of [-1.6,0,1.6]) {
+        const h=ceiling(cross(line.pts,b)+w,b);
+        expect(h).toBeGreaterThan(4.5);
+        expect(h).toBeLessThan(6.5);
+      }
+    }
+    const front=i===0?-7749:-7719;
+    expect(ceiling(cross(line.pts,front+1),front+1)).toBe(Infinity);
+    for(let z=front-1;z>clipZ;z--) for(const w of [-1.6,0,1.6])
+      expect(ceiling(cross(line.pts,z)+w,z)).toBeCloseTo(4.7,1);
+  }
+  expect(way.clipZ).toBe(-7761);
+  way.dispose();
 });
