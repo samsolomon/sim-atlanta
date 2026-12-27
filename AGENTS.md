@@ -129,6 +129,17 @@ uses the timetable.
   lesson), append a dated entry to `docs/build-log.md` with concrete numbers and what
   surprised you, and save a screenshot to `docs/log/`. Write it blog-ready.
 
+### Every area expansion (Sam, 2026-12-24)
+
+- Model every MARTA station in the new area. Most stations outside downtown and Midtown are
+  above ground and visible. The first Buckhead strip set includes Buckhead, Lenox, Lindbergh
+  Center and Armour Yard (#1228).
+- Run trains on real, connected track built from the shared kit: `web/src/square-board/row-rail.ts`,
+  `web/src/city/midtown-marta-guideway.ts`, `web/src/city/station.ts`, `web/src/city/station-track.ts`,
+  and `web/src/city/route-interval.ts`. Extend the kit for any missing track pieces.
+- Keep trains, track height and spacing, and ballast and rail styles continuous at area edges.
+  Check for cut-off trains and track gaps, and keep #1144, #1152 and #1153 covered.
+
 ## Working here
 
 - Branch per task, and never commit to `main` directly. Orca runs each agent in its own

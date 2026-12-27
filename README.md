@@ -4,7 +4,7 @@ A miniature Atlanta you can watch. Follow a MARTA train through downtown, watch 
 cross the Connector, or drift north to Midtown and the High Museum. The City view draws
 Atlanta as a low-poly tabletop diorama. Switch to Map to follow rail lines across the region.
 
-**[Explore Sim Atlanta](https://atlanta.solomon.io)** · Free, no ads, no tracking.
+**[Explore Sim Atlanta](https://atlanta.solomon.io)** · [Video archive](docs/videos/) · Free, no ads, no tracking.
 This is an independent project with no affiliation with MARTA, Amtrak or the City of Atlanta.
 
 ![Midtown Atlanta in the City view, around the Woodruff Arts Center](docs/readme/city.jpg)
@@ -101,6 +101,7 @@ choose a tier yourself.
   Midtown and Brookwood rows to an older checkout. For a fresh checkout run the full
   `pnpm data` command before building or testing. City loads the r16 terrain as the
   camera approaches it or when a user chooses Show full board.
+  Its main downloads try up to six times when a server is busy or the connection fails, then stop with the URL.
 - **Baked ground** ([design](docs/handoffs/studio-baked-ground.md)). `pnpm data:bake`, the last
   step of `pnpm data`, records the ground surface work of the rows in `BAKED_AREAS`
   (`web/src/terrain/ground-bake.ts`) into `ground-bake-<tier>.bin.gz`.

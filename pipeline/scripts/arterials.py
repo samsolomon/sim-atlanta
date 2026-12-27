@@ -25,7 +25,8 @@ import os
 import re
 import sys
 import urllib.parse
-import urllib.request
+
+import fetch_retry
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SCENE = os.path.join(ROOT, "web", "public", "data", "scene", "downtown")
@@ -58,8 +59,7 @@ def hpms_segments(b, refresh=False, pad=60):
         q = {"where": "1=1", "geometry": f"{lon0},{lat0},{lon1},{lat1}", "geometryType": "esriGeometryEnvelope",
              "inSR": 4326, "outSR": 4326, "spatialRel": "esriSpatialRelIntersects", "outFields": FIELDS,
              "resultOffset": offset, "resultRecordCount": 1000, "f": "json"}
-        req = urllib.request.Request(HPMS + "?" + urllib.parse.urlencode(q), headers={"User-Agent": "sim-atlanta-pipeline"})
-        d = json.load(urllib.request.urlopen(req, timeout=120))
+        d = json.loads(fetch_retry.read(HPMS + "?" + urllib.parse.urlencode(q), timeout=120))
         if "error" in d or "features" not in d:
             # ArcGIS reports failures in a 200 body; never cache those as "no roads".
             raise RuntimeError(f"HPMS query failed: {d.get('error') or d}")
@@ -73,7 +73,7 @@ def hpms_segments(b, refresh=False, pad=60):
     if not out:
         raise RuntimeError("HPMS returned no segments for the downtown board; not caching an empty result")
     os.makedirs(RAW, exist_ok=True)
-    meta = json.load(urllib.request.urlopen(urllib.request.Request(HPMS.rsplit("/query", 1)[0] + "?f=json", headers={"User-Agent": "sim-atlanta-pipeline"}), timeout=60))
+    meta = json.loads(fetch_retry.read(HPMS.rsplit("/query", 1)[0] + "?f=json", timeout=60))
     json.dump({"service": HPMS, "fields": FIELDS, "meta": {"name": meta.get("name"), "dataLastEditDate": (meta.get("editingInfo") or {}).get("dataLastEditDate")},
                "segments": out}, open(cache, "w"))
     return out

@@ -8,9 +8,9 @@ afterEach(() => { seasonChoice.value = null; showHoliday(false); });
 
 describe('holiday window', () => {
   const on = (month: number, day: number) => inHolidayWindow({ month, day });
-  it('runs from 27 November to 6 January, over the new year', () => {
-    expect([on(11, 26), on(11, 27), on(12, 14), on(12, 31), on(1, 1), on(1, 6), on(1, 7), on(7, 14)])
-      .toEqual([false, true, true, true, true, true, false, false]);
+  it('runs from 27 November and comes down on 1 January', () => {
+    expect([on(11, 26), on(11, 27), on(12, 14), on(12, 31), on(1, 1), on(1, 6), on(7, 14)])
+      .toEqual([false, true, true, true, false, false, false]);
   });
   it('follows the date in Auto and a picked Winter, and is off for other seasons', () => {
     for (const [pick, month, want] of [[null, 12, true], [null, 7, false], ['winter', 12, true], ['winter', 7, false], ['spring', 12, false], ['summer', 12, false], ['autumn', 12, false]] as const) {

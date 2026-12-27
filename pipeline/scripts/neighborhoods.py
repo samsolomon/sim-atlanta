@@ -8,7 +8,8 @@ status card. Stdlib only.
 import json
 import pathlib
 import urllib.parse
-import urllib.request
+
+import fetch_retry
 
 URL = "https://gis.atlantaga.gov/dpcd/rest/services/AdministrativeArea/GeopoliticalArea/FeatureServer/1/query"
 OUT = pathlib.Path(__file__).resolve().parents[2] / "web/public/data/ga/neighborhoods.json"
@@ -18,8 +19,7 @@ def main() -> None:
     q = urllib.parse.urlencode(
         {"where": "1=1", "outFields": "NAME", "returnGeometry": "true", "outSR": "4326", "geometryPrecision": "5", "f": "geojson"}
     )
-    with urllib.request.urlopen(f"{URL}?{q}", timeout=60) as r:
-        data = json.load(r)
+    data = json.loads(fetch_retry.read(f"{URL}?{q}", timeout=60))
     if data.get("exceededTransferLimit"):
         raise SystemExit("neighborhoods: server truncated the result; page the query")
     feats = []

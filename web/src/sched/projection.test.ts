@@ -1,8 +1,9 @@
 /**
  * Past a GTFS feed's last published date the timetable repeats its last full published week by
  * weekday, calendar_dates exceptions dropped, and every repeated trip is `inferred`, never
- * `scheduled` (Sam, 2026-11-26). Synthetic calendars pin the rules; MARTA's real feed
- * f6a02f3b32a1 (2026-12-12 to 2027-04-16) pins the boundary when the data is built.
+ * `scheduled` (Sam, 2026-11-26). The synthetic calendar below is frozen and pins the rules. When
+ * the data is built, the staged MARTA feed is checked too, on dates from its own calendar, and
+ * the boundary night of any feed that ends 2027-04-16.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -10,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import type { Pattern, RoutesFile, Service, TimetableFile, VehicleType } from '../model/types';
 import { confidence, confidenceWords, feedNotice, frozenTrains, projectionText } from '../ui/status';
 import { Schedule } from './engine';
+import { atlanta, feedStart, ordinaryDay, stagedServices } from '../testing/feed-days';
 import { feedEnd, projectedSource, shortYmd, weekdayOf } from './time';
 
 const pattern: Pattern = { id: 'p', routeId: 'marta:route:RED', pathId: 'path', headsign: 'RED NORTHBOUND', stops: ['a', 'b'], dist: [0, 1000], arr: [0, 1800], dep: [0, 1800] };
@@ -127,17 +129,39 @@ const has = existsSync(resolve(dir, 'timetable.json'));
 const load = <T>(f: string): T => (has ? JSON.parse(readFileSync(resolve(dir, f), 'utf8')) : undefined) as T;
 const realEnds = has && load<TimetableFile>('timetable.json').timetables.some((t) => t.feed === 'marta' && feedEnd(t.services) === 20270416);
 
-// Only the feed that ends Apr 16; a newer MARTA feed moves these dates, and the synthetic tests still hold.
+// Built on first use: a skipped suite's body still runs at collection, without the data.
+let built: Schedule | undefined;
+const staged = () => (built ??= new Schedule(load<RoutesFile>('routes.json'), load<TimetableFile>('timetable.json'), load<VehicleType[]>('vehicle-types.json')));
+const real = { trainsAt: (d: Date) => staged().trainsAt(d), projectionsAt: (d: Date) => staged().projectionsAt(d) };
+const marta = (when: string | Date) => real.trainsAt(new Date(when)).filter((t) => t.routeId.startsWith('marta:'));
+
+describe.skipIf(!has)('inside the staged MARTA feed, whichever it is', () => {
+  it('shows every train as scheduled and projects nothing', () => {
+    const services = stagedServices(), friday = ordinaryDay(services), end = feedEnd(services);
+    const holidays = services.flatMap((s) => s.added).filter((d) => d >= feedStart(services)).sort();
+    const moments = [
+      atlanta(ordinaryDay(services, 0), '14:00'),
+      new Date(+atlanta(friday, '00:30') + 86_400_000), // Friday's trips after midnight
+      atlanta(end, '23:30'),
+      ...holidays.slice(0, 1).map((d) => atlanta(d, '12:00')),
+    ];
+    for (const when of moments) {
+      expect(real.projectionsAt(when)).toEqual([]);
+      expect(marta(when).length, when.toISOString()).toBeGreaterThan(0);
+      for (const t of real.trainsAt(when)) {
+        expect(t.s.tier).toBe('scheduled');
+        expect('projectedFrom' in t).toBe(false);
+      }
+    }
+  });
+});
+
+// Only a feed that ends Apr 16; a newer end moves these dates, and the synthetic tests still hold.
 // The end falls in daylight time, hence -04:00.
-describe.skipIf(!realEnds)('MARTA feed f6a02f3b32a1, ending 2027-04-16', () => {
-  // Built on first use: a skipped suite's body still runs at collection, without the data.
-  let built: Schedule | undefined;
-  const sched = () => (built ??= new Schedule(load<RoutesFile>('routes.json'), load<TimetableFile>('timetable.json'), load<VehicleType[]>('vehicle-types.json')));
-  const real = { trainsAt: (d: Date) => sched().trainsAt(d), projectionsAt: (d: Date) => sched().projectionsAt(d) };
-  const marta = (iso: string) => real.trainsAt(new Date(iso)).filter((t) => t.routeId.startsWith('marta:'));
+describe.skipIf(!realEnds)('a MARTA feed ending 2027-04-16', () => {
 
   it('runs real trips until 02:11 on Apr 17, then reads Inferred', () => {
-    const lastEnd = (sched() as unknown as { tables: { feed: string; lastEndSecs: number }[] }).tables.find((t) => t.feed === 'marta')!.lastEndSecs;
+    const lastEnd = (staged() as unknown as { tables: { feed: string; lastEndSecs: number }[] }).tables.find((t) => t.feed === 'marta')!.lastEndSecs;
     expect(lastEnd).toBe(26 * H + 11 * 60);
     expect(marta('2027-04-17T02:10:00-04:00').length).toBeGreaterThan(0);
     expect(marta('2027-04-17T02:10:00-04:00').every((t) => t.s.tier === 'scheduled')).toBe(true);
@@ -163,16 +187,5 @@ describe.skipIf(!realEnds)('MARTA feed f6a02f3b32a1, ending 2027-04-16', () => {
       expect(real.projectionsAt(d)).not.toEqual([]);
     }
     expect(inferred).toBeGreaterThan(0);
-  });
-
-  it('changes nothing inside the feed', () => {
-    for (const iso of ['2026-12-14T14:00:00-05:00', '2026-12-24T12:00:00-05:00', '2026-12-19T00:30:00-05:00', '2027-04-16T23:30:00-04:00']) {
-      expect(real.projectionsAt(new Date(iso))).toEqual([]);
-      expect(marta(iso).length).toBeGreaterThan(0);
-      for (const t of real.trainsAt(new Date(iso))) {
-        expect(t.s.tier).toBe('scheduled');
-        expect('projectedFrom' in t).toBe(false);
-      }
-    }
   });
 });

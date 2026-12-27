@@ -94,3 +94,67 @@ it('never retries without root coverage or beyond the fetch horizon',()=>{
   expect(a.canRefine(5000,5000)).toBe(true);
   expect(a.canRefine(5001,5000)).toBe(false);
 });
+
+it('keeps the stationary Cherokee retry until both provisional near tickets drain',()=>{
+  const a=new Admission('low'), retries=new Refinements(), row='east-s11';
+  const charge=(id,triangles)=>({id,cost:{bytes:0,draws:0,triangles}});
+  a.retain(a.reserve(charge('6/0/0',553341)));
+  const west=a.reserve({...charge('near/summerhill-north',470000),resident:charge('',250000).cost});
+  const east=a.reserve(charge('near/east-s11',470000));
+  const eligible=()=>a.canRefine(430,5000)&&retries.wanted(row,a.generation,true,false);
+  retries.record(row,a.generation);
+  expect(a.reserve(charge(row,10000))).toBeNull();
+  expect(eligible()).toBe(false);
+  a.retain(west);
+  expect(eligible()).toBe(false);
+  a.cancel(east,'withdrawn');
+  expect(eligible()).toBe(true);
+  retries.record(row,a.generation);
+  expect(a.reserve(charge(row,10000))).toBeTruthy();
+  expect(eligible()).toBe(false);
+});
+
+it.each(['bytes','triangles'])('saves another row’s one retry until resident %s free up',field=>{
+  const a=ledger(), row='east-s3', r=new Refinements();
+  const spec=(id,n)=>({id,cost:{bytes:0,triangles:0,draws:0,[field]:n}});
+  a.retain(a.reserve(spec('6/0/0',1)));
+  a.retain(a.reserve(spec('outgoing',a.cap[field]-1)));
+  const eligible=()=>a.canRefine(430,5000,row)&&r.wanted(row,a.generation,true,false);
+  r.record(row,a.generation);
+  expect(a.reserve(spec(row,5))).toBeNull();
+  for(let i=0;i<20;i++)expect(eligible()).toBe(false);
+  expect(a.rejected).toHaveLength(1);
+  a.release('outgoing');
+  expect(eligible()).toBe(true);
+  r.record(row,a.generation);
+  const ticket=a.reserve(spec(row,5));
+  expect(ticket).toBeTruthy();
+  a.cancel(ticket);
+  expect(eligible()).toBe(false);
+});
+
+it('does not spend a strip retry when a camera sample changes during pressure',()=>{
+  const a=ledger(), near=a.reserve(request('near/east-s4',90));
+  for(const id of ['strip-base','strip/0/40/30']){
+    expect(a.reserve(request(id,20))).toBeNull();
+    a.start(new Set());
+    expect(a.retryable(id)).toBe(false);
+  }
+  a.cancel(near);
+  expect(a.retryable('strip-base')).toBe(true);
+  expect(a.retryable('strip/0/40/30')).toBe(true);
+});
+
+it('recognises newly backed lower-priority victims without evicting during the check',()=>{
+  const a=ledger(), row=a.reserve(request('east-s4',90));
+  const spec=request('near/east-s3',20,{benefit:1e7});
+  expect(a.reserve(spec)).toBeNull();
+  expect(a.retryable(spec.id)).toBe(false);
+  a.retain(row);
+  row.dispose=()=>{};
+  row.backed=()=>true;
+  expect(a.retryable(spec.id)).toBe(true);
+  expect(a.held.has(row.id)).toBe(true);
+  expect(a.reserve(spec)).toBeTruthy();
+  expect(a.held.has(row.id)).toBe(false);
+});

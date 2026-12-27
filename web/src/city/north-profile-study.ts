@@ -64,7 +64,7 @@ export function armourLead(bare: Height) {
 
 /** Trim the inner ballast and sleepers to the eastern edge of NR until the
  * formation splits. The turnout rails and the common ballast stay on grade. */
-function drawArmourLead(body: Builder, lead: ReturnType<typeof armourLead>, high: boolean) {
+function* drawArmourLead(body: Builder, lead: ReturnType<typeof armourLead>, high: boolean) {
   const { line, at, innerEdge } = lead;
   const point = (s: number, offset: number, lift = 0) => {
     const p = line.at(s);
@@ -76,6 +76,7 @@ function drawArmourLead(body: Builder, lead: ReturnType<typeof armourLead>, high
     ...Array.from({ length: Math.ceil(line.length / step) }, (_, i) => i * step)])].sort((a,b) => a-b);
   const inner = (s: number) => THREE.MathUtils.clamp(innerEdge(s), -BED_HALF, BED_HALF);
   for (let i = 1; i < stations.length; i++) {
+    if (i % 4 === 0) yield 'Armour turnout mesh';
     const a = stations[i - 1], b = stations[i];
     const va = inner(a), vb = inner(b);
     body.quad(point(a, -BED_HALF), point(b, -BED_HALF), point(b, vb), point(a, va), BALLAST);
@@ -100,6 +101,7 @@ export function* studyRailsSteps(area: Pick<Area, 'grid' | 'terrainAt' | 'carveS
   const body = new Builder();
   for (const { line, at } of extensions) {
     for (let s = 0; s < line.length; s += 1.5) {
+      if (s % 96 === 0) yield 'north rail mesh';
       const end = Math.min(s + 1.5, line.length);
       const a = line.at(s), b = line.at(end);
       const edge = (p: typeof a, h: number, offset: number) =>
@@ -123,16 +125,17 @@ export function* studyRailsSteps(area: Pick<Area, 'grid' | 'terrainAt' | 'carveS
   const high = quality === 'high';
   const cuts = [];
   for (const profile of extensions) {
-    const windows = formationWindows(profile, area.terrainAt);
-    cuts.push(...formationEnvelope(profile, windows, area.terrainAt, area.grid.manifest, high));
+    const windows = yield* formationWindows(profile, area.terrainAt);
+    cuts.push(...(yield* formationEnvelope(profile, windows, area.terrainAt, area.grid.manifest, high)));
     yield 'North Line formation ' + profile.track;
   }
   yield* area.carveSteps([
     ...formationJoin(nr, area.grid.manifest),
     ...cuts,
-    ...formationEnvelope(lead, [[0, lead.line.length]], area.terrainAt, area.grid.manifest, high),
+    ...(yield* formationEnvelope(lead, [[0, lead.line.length]], area.terrainAt, area.grid.manifest, high)),
   ]);
-  drawArmourLead(body, lead, high);
+  yield 'north rail cut';
+  yield* drawArmourLead(body, lead, high);
   yield 'Armour turnout mesh';
   const mesh = new THREE.Mesh(body.geometry(), new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
   mesh.name = 'Inferred North Line extension';

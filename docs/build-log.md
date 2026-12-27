@@ -7497,6 +7497,69 @@ pixels crossed the comparison threshold. The [two High seams](log/i285-tile-pr4/
 changed much more, 28.27% and 23.04%. The old view still spent its second
 row on a distant section. Keeping the nearer pair cost 18 and 16 draws.
 
+## 2026-12-24 · What fits beside R16
+
+The first four Buckhead samples appeared to cost more than the sum of the
+old map and its busiest selection. We replayed the same 22 stops with just
+the old map. It reached 344.657 MiB. The samples reached 346.365. The
+difference was exactly the four pieces of coloured ground kept beneath
+the detail while it loaded.
+
+Keeping separate 16-bit indices and spacing the interior of the backup
+ground at 50 m let all 36 pieces fit with 2.171 MiB spare on Low. The rim
+still samples every 5 m. High came closest to its ceiling when the camera
+crossed diagonally and R16 had yet to leave. Just 0.394 MiB remained.
+[The four-way corner](log/i285-tile-pr5a/04-corner-high.jpg) shows what
+two sharp slots can cover. [The refusal test](log/i285-tile-pr5a/08-refusal-low.jpg)
+shows how little of a neighbourhood the backup can convey at street scale.
+The study stays off for visitors.
+
+The neighbours agreed on every height and still drew a line across
+GA 400. Both had sampled the paint at the same 5 m interval, skipping
+the same lane markings. Keeping the original metre of paint at each
+edge [put the stripes back](log/i285-tile-pr5a/09-stripes.jpg). The
+older board still uses a darker asphalt at the join.
+
+### 2026-12-24 · Why an empty car park looked like a lawn
+
+The mapped aisles at Lenox were there. The surface between them was
+missing. We used each at-grade aisle and a stall depth to infer 61,782 m²
+of paving around the mall, leaving the parking decks out of that count.
+A separate mask grades the asphalt, so smoothing a diagonal line cannot
+change which parts of the ground get lowered. The [matched Lenox
+views](log/i285-tile-pr5a/01-lenox-high.jpg) show the change in the private
+study. At the old board edge, all six numerical joins passed and one
+pale texel still traced the boundary. The archived edge carried an earlier
+street colour. That took a rendered comparison to catch.
+
+### 2026-12-24 · Where the lights went
+
+From above [Lenox Square](log/i285-tile-pr5a/01-lenox-high.jpg), the
+brightest marks after dark are the windows. The parking lamps are just
+pinpricks. Choosing the first dozen lamps in map order put most of them
+on a handful of streets. Spreading that same dozen across each 800 m
+leaf gave the Low view a better mix. The lamp heads share a warm face
+colour with the existing mesh. The bays are quarter-metre marks in the
+road paint. We had to paint the crossing lanes last or the stripes ran
+straight through them. All of this is inferred scenery in the study.
+
+### 2026-12-24 · Thirty-six waits at the board camera
+
+The phone took almost fourteen seconds to finish painting the wide Buckhead view. Hiding those 36 pieces made the highway disappear. The [comparison](log/i285-tile-pr5a/board-pair.jpg) shows why we kept them. The loader waited three times per piece just to read terrain, buildings and paint. We packed the same bytes together and reserved overlapping work before launch, retaining the one-child limit beside R16.
+
+### 2026-12-24 · A mall the colour of asphalt
+
+The estimate put [Lenox](log/i285-tile-pr5a/01-lenox-high.jpg) just
+6.4 m tall. Colouring short buildings like houses gave 70,364 m² of
+flat roof the shade of a pitched roof. The study now uses membrane
+and gravel greys on flat roofs of at least a hectare. Of 8,267 buildings,
+26 qualified and 17 changed colour. Two of those reach past the painted
+boundary, so the check follows their whole footprint.
+
+### 2026-12-24 · What stayed after the loading model disappeared
+
+Eleven parts of the opening model stayed in memory after their permanent replacements arrived. Low still draws the little white buildings in the distance, so we kept those triangles and retired the ground and decks beneath them. Two skyline levels also turned out to have exactly the same terrain. Together the changes freed 1,414,482 bytes at the tight Low handover. On High the extra room let another row stay loaded, spending 4,457,760 bytes of the gross saving. The [frame ledger](log/i285-tile-savings/README.md) shows why subtracting asset sizes alone would have overstated the gain.
+
 ## 2026-12-24 · Checking the east rows in Safari
 
 The first Safari automation run gave us black screenshots even on a solid red
@@ -7515,3 +7578,160 @@ circle to draw and keeps the full 44 × 48 px target. In the
 [day and night Chrome stills](log/safari-zoom-knob/README.md), the knob keeps its
 size in both themes. The Studio display was locked, so the Safari render still
 needs a check.
+
+## 2026-12-25 · A camera that stopped too soon
+
+Crossing the north edge quickly hid a failure. When we stopped 300 metres
+past it and looked back, a whole neighbourhood stayed green. The detailed
+row behind us still occupied 54,958,036 bytes. Its simpler map was already
+in memory, hidden under the buildings. Showing that map before unloading
+the row let the houses and streets ahead come in. A slow return exposed
+another jump. The camera had skipped 800 metres to the next loaded board,
+so the study now lets the orbit rest on the visible map during the return.
+
+## 2026-12-24 · Checking the east rows in Safari
+
+The first Safari automation run gave us black screenshots even on a solid red
+test page. With the display unlocked and the test page visible, all 56 stops
+painted, from Cherokee through eleven east rows to the full board and back.
+Safari also embedded a display profile in its screenshots. Comparing the
+stored colours gave a peak difference of 3.11% of the central crop. Converting
+to sRGB brought the peak to 0.60%. The [paired views](log/i285-tile-pr4/safari.md)
+show the same streets and roofs in both browsers at both clocks and tiers.
+
+## 2026-12-26 · The map beyond the last tree
+
+Looking north from the last row, as much as 50.73% of the frame showed bare
+parent ground. The [comparison](log/i285-tile-e/README.md) uses the little
+maps we already draw at board scale. A two-leaf limit left visible gaps
+in 84 of 2048 Low views. Using the measured cost once the row mounted
+cleared all 84. An early experiment painted the view correctly, then went
+blank again 200 ms later. Another row threw away both maps while trying
+to make room for itself, then failed to fit anyway. We kept the original
+all-or-nothing check when adding the new eviction order. The study stays off.
+
+### 2026-12-26 · Between the stills
+
+A sweep of 6400 settled views missed a motion problem. A 10 m step could
+throw away exactly the same maps the next frame needed. The scripted study
+now keeps visible painted ground and reuses a complete matching sharp set.
+Each pan records when a patch appears, disappears or changes detail, so
+the final still cannot hide the cost of getting there.
+
+### 2026-12-26 · The wrong side of the seam
+
+The tile study could stop a camera 800 m east of its destination. The target had been clamped to the last mounted row, so the loader treated that very row as home. Holding it left too little room to build the requested ground. Remembering the destination until the requested row mounts lets the eastern houses hand over to their painted backing. In the two-tier browser check, 1,537 sampled frames across the east starts kept at least one form of the eastern row. A fresh camera link already worked in the earlier Low check. The revealing test was to load the eastern view first and then jump.
+
+## 2026-12-24 · Christmas sails on 1180 Peachtree
+
+The two glass sails on top of 1180 Peachtree now glow for Christmas, one red
+and one green. They follow the holiday lights: 27 November to 6 January, at
+night only, and the glass is plain by day. The colours are invented, like the
+rest of the decorations.
+
+The first red came out pink. The sail's own light was red, but the glass was
+still picking up the blue of the night sky, so the glass is tinted as well. The
+white steel behind it drops to 30% so it stops washing out the colour. Each
+sail was already its own mesh, so there is no extra draw and no new shader.
+
+![1180 Peachtree's red and green sails at 9 pm on Christmas Eve](log/1180-christmas/night.jpg)
+
+## 2026-12-24 · The first frame of Christmas
+
+Of the 720 frames in [Christmas Eve in Atlanta](videos/README.md), the one we had to fix after the film was finished was the very first. The opening fade gave us a black thumbnail when we shared it. Now the tree in Ansley Park is lit from frame one. The two-second fade at the end stays.
+
+The longest shot lasts eight seconds. In the snow beneath the passenger train, a freight headlight moves the other way. [The crossing](log/christmas-eve/crossing.jpg) is staged for the film.
+
+### 2026-12-24 · A fork with two rulers
+
+In the [rail kit study](log/rail-kit-k1/paths.jpg), the first 200 timetable metres cover 205 metres of track. The branch determines which timetable marks we see on that same trunk. A reverse short turn caught an assumption in the test itself. Its second span is 95 metres long, while a train arriving from either branch has 110 metres there. The study now measures car positions along the track and keeps only the outer cut planes when rows connect. City still uses its existing routes.
+
+The [day](log/rail-kit-k1/armour.jpg) and [night](log/rail-kit-k1/night.jpg) trains pass Armour at the same second of the minute, at 14:07:48 and 22:17:48. Pausing the timetable still let the film grain move. We pinned the animation timestamp too, refreshed shadows and repeated noisy views in a fixed build order. The [controls](log/rail-kit-k1/controls.json) compare all 576,000 pixels per frame. Even the winter close-up's extra shader program was already there before the kit.
+
+### 2026-12-24 · A road through the railway embankment
+
+The train crossed the first [median study](log/rail-kit-k2/approach-day.jpg) perfectly. A pickup driving underneath it would have hit a wall of ballast. The bridge detector looked for a span within 60 cm of a rail, and the new span ran down the middle, 2.4 m from either track. Giving the two tracks the same abutments opened the [road under the deck](log/rail-kit-k2/below-day.jpg). The test now looks through the mesh at car height and again a centimetre below the required clearance.
+
+The 12 m ramp also sits 80 cm above the surrounding ground. Measuring from the pavement raises the rails by exactly those 80 cm. Across the [600 m study](log/rail-kit-k2/plan-day.jpg), keeping just the outside face of each parapet saves 648 triangles on Low. Both tiers share one draw for parapets and supports. [At night](log/rail-kit-k2/approach-night.jpg), a single lamp and the train windows mark the crossing. The site and lighting are illustrative. Nothing has moved on the map.
+
+## 2026-12-24 · Christmas ends with the year
+
+Christmas in the city had two end dates. House lights, yard trees, the Woodruff Park tree and 1180 Peachtree's sails ran to January 6, and the Botanical Garden's light curtains to January 10. Now everything shares one window: up on November 27, dark at midnight as January 1 begins. New Year's Eve is the last lit night, and 1180 goes back to its white sails without anyone touching it.
+
+### 2026-12-24 · From 33 triangles per metre to three
+
+On the [600 m crossing](log/rail-kit-k2b/150-day.jpg), the Low track had 19,808 triangles. The sleepers were still separate faces even where a whole metre spans only a few pixels. Blending them into the ballast colour let the rails and deck run in longer strips. The new mesh stops each strip at a grade change, a girder break or a tight bend. Even with the ends of the girders closed, the crossing now takes 1,744 triangles.
+
+[At 900 m](log/rail-kit-k2b/900-night.jpg) the same buffers draw 808 triangles including the parapets and a lit lamp. Drawing less saves no storage by itself. When the old north edge loads, just 179,368 bytes remain above the two-megabyte reserve. The [strip estimate](../web/scripts/rail-kit/low-budget.md) only works if the new and old areas hand over their detailed track in stages.
+
+### 2026-12-24 · Two switches at Canterbury
+
+The Red and Gold lines share track beyond Lindbergh. The [fork in plan](log/rail-kit-k3/plan-day.jpg) shows two switch points staggered by about 22.5 m. Where a wheel can take either route, drawing two complete tracks would put one sleeper on top of another. Cutting the strips wherever their edges change order gives the [crossing](log/rail-kit-k3/frog-day.jpg) a single running surface. In the Models lab, both switches together cost 972 triangles on High. Low keeps all 120 triangles of steel and uses another 16 for ballast. The two mapped 400 Line branches have bridge tags. The height of the North Line here is still open.
+
+### 2026-12-24 · A station in section
+
+A platform can look right from above while a train door opens over a gap. The new [boarding view](log/rail-kit-k5/doors-day.jpg) starts with the CQ400 floor, 1.12 m above the rail, and the 13 cm side gap used at Georgia State. The tests check all 24 doors on an eight-car train in both directions. At the [covered station](log/rail-kit-k5/covered-day.jpg), a flight of 27 steps climbs from the island through an opening in the deck to the small entrance above. The whole Low section, tracks included, takes 1,182 triangles in one draw. The [open cut](log/rail-kit-k5/cut-day.jpg) costs nearly as much because it has two canopies.
+
+### 2026-12-24 · Two lidar blocks under Peachtree
+
+The cloud that measured I-20 returned zero points in a 50 m box on Peachtree. The adjoining block returned 2,802 bridge points with a median of 303.05 m. Following the pavement between portals puts GA 400 roughly ten metres below. We tracked 160 crossing pairs and kept a reason for each inferred height.
+
+A second surprise came from the underside of a bridge. Removing it could change the silhouette even from above. Keeping nearby faces through a replay of the R16 handover brought twelve paired views to zero changed pixels. The [road study](log/ga400-register/README.md) still holds both index choices in memory.
+
+### 2026-12-24 · Two walks into Buckhead
+
+From above, the [north entrance](log/rail-kit-buckhead/north-day.jpg) looks like one bridge across GA 400. In the model each arm meets its own landing. Dropping one landing by 70 cm exposed a 6 cm lip where the flat hall deck overlapped the sloping walk. The deck now ends at the hall wall, and the window posts stay vertical on both approaches. The [platform view](log/rail-kit-buckhead/platform-night.jpg) shows the paired lamps after dark. Low uses 1,266 triangles by day and 1,780 with the night fittings. The station stays in the Models lab while the highway section takes shape.
+
+### 2026-12-24 · The extra track at Lindbergh
+
+The [third track](log/rail-kit-lindbergh/pocket-day.jpg) bends between two running lines south of [Lindbergh Center](log/rail-kit-lindbergh/hall-day.jpg). All four connectors are shorter than the kit’s 112 m turnout exit, so the rails follow the mapped bends and share a single top surface through the crossings. The addition costs 1,048 Low triangles. The bigger surprise was in the timetable. Fourteen weekday Red arrivals pair with departures nine minutes later. The first arrival, at 21:07, has no matching departure. On December 24 every Red call runs through. The track is in the Models lab. Any future animation of the reversing move will be inferred.
+
+### 2026-12-24 · Looking for Lenox
+
+The profile describes an at-grade station, but the [cutaway](log/rail-kit-lenox/cut-day.jpg) follows the mapped tracks into a tunnel beneath the development. Most of the detail went into the [entrance](log/rail-kit-lenox/hall-day.jpg). At street level the short concrete canopy frames a much taller ribbed vault. Each entrance drops from 1,704 triangles to 636 on Low. The second vault repeats the first as an estimate. The completed station’s night lighting remains uncertain.
+
+### 2026-12-24 · Four rails become eight
+
+At [Canterbury Junction](log/rail-kit-canterbury/bend-day.jpg) the switches are staggered by about 22.5 metres. Follow both pairs through the bend and the two outer tracks run on [separate spans](log/rail-kit-canterbury/span-day.jpg). The records leave the center tracks’ height unresolved. A removable block supports those rails in the Models lab until we can place them. The switches and their approaches cost 1,186 triangles on Low, including 540 for the piers.
+
+### 2026-12-24 · A lane across a gap
+
+At the [I-20 lane gain](log/road-kit-rules/README.md), a probe could see the next lane three metres before the slabs met. That was enough to stop the parapet. Checking both ends of each section brought those three metres back. Sweet Auburn showed us where to stop applying that rule. Several roads there share one fitted viaduct, and putting a barrier between them would block the road.
+
+## 2026-12-25 · When the east side went white
+
+A single failed download left the eastern third of a phone view in white relief. The camera had arrived and the buildings were there, but the loader remembered the error as long as the row stayed in sight. We reproduced it by returning HTTP 503 once for the first eastern strip. The [old view](log/east-far-retry/failed.jpg) was still missing its roads after 30 seconds. In the [same view with a retry](log/east-far-retry/recovered.jpg), the roads and colour returned without another camera move. The row gets up to three retry rounds (six extra requests if both files fail), and a successful half of the download no longer needs to be fetched again.
+
+## 2026-12-26 · Waiting for colour at the board edge
+
+The strip study could leave a camera bound for x 1000 at x 1800 for more than 95 seconds after one lost file. At the requested target the failed eastern row was outside the phone view. We now let the camera cross on plain backing after the first failed retry. Looking closer to the edge at x 1700 showed why the next retry still matters. The road colour returned four seconds later without another move.
+
+## 2026-12-25 · Letting the camera cross the join
+
+The strip study used to send a new destination only from the test camera. Following a train turned up a different problem. A minute of movement can supply 3,000 positions while the same ground stays in view. Restarting the download at every position could leave that ground waiting for the train to stop. In the simulated trip through one selection, City now asks once and keeps checking what else has come into view. At the old edge a drag waits for ground and discards its excess travel. A [direct link to Lenox](log/i285-live-camera/lenox.jpg) does remember where to land. The strip remains off in ordinary builds.
+
+## 2026-12-25 · The train that held the previous row
+
+A train travelling 1,100 m in one minute spent 16 seconds waiting for sharp ground. It had crossed the board edge, but the 600 m margin that anticipates a train approaching a row also kept that row behind the train. The study now hands the row to its distant version when the target has crossed and the backing is ready. The first replay published the nearest child in 148 ms. A pinch revealed a second problem. Two frames showed only plain ground as the overview gave way to detail. The study now brings in the same temporary ground used during a drag before removing the old meshes.
+
+### 2026-12-25 · Counting the ground under a moving camera
+
+One check of the visible ground near the Buckhead join allocated about 4.11 MB. It projected every ground grid, even if the camera could see only one corner of one leaf. The strip study now rejects whole grids outside the view and stops at the first visible triangle when checking which leaves are present. A warmed refresh with a small camera shift and the same leaves measured 420–456 bytes including 80 bytes of measurement overhead. A separate timing pass lets us check the camera without measuring the cost of proving its coverage on every frame.
+
+### 2026-12-25 · The tracks that never went down
+
+Sam remembered the two middle tracks at Canterbury Junction dipping under the outer pair. The lidar shows the outer Red tracks climbing about 10 metres while the Gold pair keeps rising gently between them. By the [crossing](log/canterbury-split/1-crossing.jpg) the gap from one bed to the other is about 7 metres, so it does look like Gold goes under. A test runs a train along all four tracks and measures the space over its roof. With our deepest City girder, a Gold train touches the bridge. The shallower lab girder leaves 1.1 metres. The survey also caught the tops of the beams that tie the two bridges together. The model grew from 1,186 to 1,982 triangles on Low and now shows the whole crossing.
+
+## 2026-12-26 · Nine red builds, one busy server
+
+One pull request failed CI nine times in a row, and none of the failures came from its code. Seven runs stopped at the federal crossing inventory, with six 503s and one 500. The other two got past it and hit a 503 on the hourly traffic counts from the same server. Each download had a single attempt, so one bad answer ended a build that makes dozens of requests. They now get six, spread over about two minutes, and a build that still fails names the URL and the last error.
+
+## 2026-12-26 · The download that never failed
+
+City already knew what to do when a neighborhood failed to load: say so and offer Retry. But a file that stops halfway doesn't fail. It just never finishes, so the neighborhood stayed white with no notice. Now 30 seconds without a byte counts as a failure, and a slow file that keeps arriving has no limit. In Chrome, with one file cut off at the halfway mark, the notice appeared at 29.9 seconds and Retry loaded the section. The surprise was a second file. Every section shares one read of the neighborhood outlines, so a single stall there could have held up all of them.
+
+![A stalled file before, after, and after Retry](log/section-deadline/01-stall-before-after.jpg)
+
+## 2026-12-26 · Eight seconds of train for a text message
+
+A train takes about 30 seconds to pass the ATL sign, and a preview clip has to stay near 8. So the clip starts with the train halfway round the bend, plays on, fades out, comes back a few seconds earlier and ends where it began. The first cut dissolved between the two moments and showed a second, see-through train, which is why the whole picture now fades. The file is 2.70 MB and only the main link points to it. Serving it brought a surprise: Cloudflare's static files ignore byte-range requests and send the whole file with a 200, and video players on Apple devices are known for asking in ranges.

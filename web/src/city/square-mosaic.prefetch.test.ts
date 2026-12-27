@@ -3,7 +3,7 @@
  * stand-in whose builds the test settles by hand, so no data or geometry is involved.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { Area, Board, Section } from '../square-board/sections';
+import type { Area, Board, Section, TrafficArea } from '../square-board/sections';
 import { SquareMosaic } from './square-mosaic';
 
 interface Build { section: Section; started: boolean; settle: (error?: Error) => void }
@@ -103,10 +103,15 @@ it('leaves a failed prefetch without a notice, and loads it when the camera arri
 
 it('asks for R16 on a zoom-in toward it, not on a step a stalled frame made look like a jump', () => {
   const mosaic = new SquareMosaic('/data', true, undefined, undefined, true);
-  mosaic.areas.set('brookwood-station', { bounds: { minX: -1000, maxX: 1800, minZ: -5700, maxZ: -4900 } } as Area);
+  const station = { bounds: { minX: -1000, maxX: 1800, minZ: -5700, maxZ: -4900 }, dispose() {} } as unknown as TrafficArea;
+  mosaic.areas.set('brookwood-station', station);
   const at = (orbitM: number) => mosaic.approach(0, -2100, 'low', new AbortController().signal, () => { }, () => { },
     () => ({ orbitM, inView: () => true }));
-  at(10545); now += 22; at(9695);
+  // A normal zoom must wait until City has published the Station patch.
+  at(6600); now += 100; at(6000);
+  expect(asked()).not.toContain('r16');
+  mosaic.patches.set('brookwood-station', station);
+  now += 5000; at(10545); now += 22; at(9695);
   expect(asked()).not.toContain('r16');
   now += 5000; at(6600); now += 100; at(6000);
   expect(asked()).toContain('r16');

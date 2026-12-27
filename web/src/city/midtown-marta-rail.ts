@@ -59,7 +59,11 @@ export function* northLinePathsSteps(rf: Pick<RoutesFile, 'paths'>, origin: Orig
     if (start.off > 50 || end.off > 50) continue; // e.g. Red's Lindbergh short-turn path
     const dir = Math.sign(end.s - start.s);
     const line = tracks[dir > 0 ? 1 : 0]; // Inferred normal right-hand running.
-    const points = line.pts.map((pt, i) => ({ ...project(pt), along: line.cum[i] }));
+    const points: { s: number; off: number; along: number }[] = [];
+    for (const [i, pt] of line.pts.entries()) {
+      points.push({ ...project(pt), along: line.cum[i] });
+      if (i % 16 === 15) yield 'north line paths';
+    }
     if (points.some((p, i) => p.off > 50 || (i > 0 && dir * (p.s - points[i - 1].s) <= 0))) continue;
     if (dir < 0) points.reverse();
     paths.set(path.id, { route: path.routeId, line, dir, points });
@@ -222,6 +226,31 @@ export function* prepareNorthLine(area: Parameters<typeof createNorthLineSteps>[
   return { holder, line };
 }
 
+// One per City. Capture identity at request time, before the fetch and the build turn.
+export function northExtensionRequests(current: () => ReturnType<typeof createNorthLine>) {
+  let warned = false;
+  return () => {
+    const line = current();
+    function validate() {
+      if (current() !== line) throw Error('R16 lost the North Line');
+    }
+    function* prepare(rails: THREE.Mesh) {
+      validate();
+      if (!line) return () => {
+        if (!warned) {
+          warned = true;
+          console.warn('City: mounted R16 without the North Line');
+        }
+      };
+      const commit = yield* line.prepareExtension(rails);
+      if (!commit) throw Error('R16 lost the North Line extension');
+      validate();
+      return () => { if (current() === line) commit(); };
+    }
+    return { prepare, validate };
+  };
+}
+
 export function createNorthLine(...args: Parameters<typeof createNorthLineSteps>) {
   return runSync(createNorthLineSteps(...args));
 }
@@ -278,38 +307,49 @@ export function* createNorthLineSteps(
   let height = (line: Line, along: number) => profile.at(line, along);
   const stationHeight = height;
   let tops: RailTops | undefined;
-  function extend(addedRails: THREE.Mesh) {
+  // Keep the live line at the Station until City publishes the whole row.
+  function* prepareExtension(addedRails: THREE.Mesh) {
     const continuation = northLineTracks(axes.map(run => ({ name: run.name, pts: run.pts.map(([x, z]): P2 => [x, z]) })), -6500);
     if (continuation.length !== lines.length) return;
-    const joined = lines.map((line, i) => new Line([...line.pts, ...continuation[i].pts.slice(1)]));
-    const nextPaths = northLinePaths(rf, origin, joined);
+    const joined: Line[] = [];
+    for (const [i, line] of lines.entries()) {
+      joined.push(new Line([...line.pts, ...continuation[i].pts.slice(1)]));
+      yield 'north extension track';
+    }
+    const nextPaths = yield* northLinePathsSteps(rf, origin, joined);
     // A short-turn schedule may serve the original segment only. Its station
     // samples still apply to the common prefix of the extended track.
     for (const [id, run] of stationPaths) {
       if (!nextPaths.has(id)) nextPaths.set(id, { ...run, line: joined[lines.indexOf(run.line)] });
     }
-    tops = new RailTops();
-    tops.add(guideway, '#a69b8c');
-    tops.add(addedRails, '#c0b7a9');
-    joined.forEach((line, i) => {
-      const clip = planes.get(lines[i])!;
-      clip[1].constant = 6500;
-      planes.set(line, clip);
-    });
-    for (const extension of continuation) {
-      for (const [x, z] of extension.pts) {
-        bounds.minX = Math.min(bounds.minX, x - 60);
-        bounds.maxX = Math.max(bounds.maxX, x + 60);
-        bounds.minZ = Math.min(bounds.minZ, z);
+    const nextTops = new RailTops();
+    yield* nextTops.addSteps(guideway, '#a69b8c');
+    yield* nextTops.addSteps(addedRails, '#c0b7a9');
+    return () => {
+      tops = nextTops;
+      joined.forEach((line, i) => {
+        const clip = planes.get(lines[i])!;
+        clip[1].constant = 6500;
+        planes.set(line, clip);
+      });
+      for (const extension of continuation) {
+        for (const [x, z] of extension.pts) {
+          bounds.minX = Math.min(bounds.minX, x - 60);
+          bounds.maxX = Math.max(bounds.maxX, x + 60);
+          bounds.minZ = Math.min(bounds.minZ, z);
+        }
       }
-    }
-    paths = nextPaths;
-    current = joined;
-    height = (line, s) => {
-      const i = joined.indexOf(line);
-      const seam = lines[i].length;
-      return s <= seam ? profile.at(lines[i], s) : extensions[i].at(s - seam);
+      paths = nextPaths;
+      current = joined;
+      height = (line, s) => {
+        const i = joined.indexOf(line);
+        const seam = lines[i].length;
+        return s <= seam ? profile.at(lines[i], s) : extensions[i].at(s - seam);
+      };
     };
+  }
+  function extend(addedRails: THREE.Mesh) {
+    runSync(prepareExtension(addedRails))?.();
   }
   /**
    * Undo extend (streaming: R16 unmounted). The line runs as it did before R16 mounted: the
@@ -462,6 +502,6 @@ export function* createNorthLineSteps(
   // `height` takes the current lines (joined once the row north extends them): map the originals.
   let current: Line[] = lines;
   const mouth = { lines, y: (line: Line, s: number) => height(current[lines.indexOf(line)] ?? line, s) };
-  const api = Object.assign(update, { extend, retract, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
+  const api = Object.assign(update, { extend, prepareExtension, retract, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
   return api;
 }

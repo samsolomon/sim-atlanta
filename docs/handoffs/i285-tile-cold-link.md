@@ -1,0 +1,5 @@
+# Requested ground at the R16 seam
+
+The tile worker owns `i285-tile-cold-link`, stacked on #1258 at `4777e51ab`. Refs #1259. The strip preview alone supplies the outstanding destination and far readiness to the selection driver. The real City lookAt path already remembers a destination. Its scripted counterpart now remembers jumps into the R16 footprint after cancelling the old request. No launch or merge is implied. Real drag, pinch, follow and Orbit still need their separate integration.
+
+With a local strip build served on port 5527, run `node web/scripts/tiles/cold-link.mjs http://127.0.0.1:5527 low` and repeat for high. Each run uses one disposable Chrome. It exercises a drained S1 opening followed by the 900 m target, immediate reversal, fresh 1000 m link and east-to-west jump through the public camera. Verify that both the area and ticket are present, the target stays within a metre, and neither tier loses the eastern backing. The tile Vitest suite exercises the missing-backing branch and stale destinations. No production assets or data bake change.

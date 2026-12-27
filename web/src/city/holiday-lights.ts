@@ -25,9 +25,10 @@ export function showHoliday(on: boolean) {
   farHolidayLights.value = Number(on);
   holiday.epoch++;
 }
-/** 27 November to 6 January, by the clock's Atlanta date. */
+/** 27 November to 31 December, by the clock's Atlanta date. All Christmas decor comes down as the
+ * new year starts (Sam, 2026-12-24). Garden Lights shares this window. */
 export const inHolidayWindow = ({ month, day }: { month: number; day: number }) =>
-  (month === 11 && day >= 27) || month === 12 || (month === 1 && day <= 6);
+  (month === 11 && day >= 27) || month === 12;
 /** Auto follows the date; a picked Winter does too; picking another season turns the lights off. */
 export function setHoliday(date: { month: number; day: number }) {
   const pick = seasonChoice.value;

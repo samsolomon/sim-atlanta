@@ -65,8 +65,13 @@ vehicle layers, and downtown landmarks (buildings). An object's `userData.perf` 
    Rerun any result with `summary.areas` below 12.
 3. Keep the clock pinned (`t=2026-12-14T14:00:00-05:00`), which also means timetable data and clear weather.
    It was `2026-11-20` until 2026-12-12: MARTA's new feed starts that day, so earlier clocks draw no MARTA
-   trains. `test:perf` uses the same date. City draws winter from 12-01, so compare with a control run on
+   trains. City draws winter from 12-01, so compare with a control run on
    the same clock, never with a November result.
+   A staged feed that starts later has no MARTA trains on that date either: with the one that starts
+   2026-12-26, use `t=2026-12-28T14:00:00-05:00`, the same Monday timetable. `test:perf` picks the date from
+   the feed itself (`scripts/feed-clock.mjs`) and stops if no MARTA trains run.
+   The tree season follows that date, so a feed that starts in spring moves the budget scene into spring:
+   re-measure the ceilings then, because `test:perf` could pass without anyone noticing.
    Use `q=low` and the default UI (no `ui=next`). Use the same four cameras every time:
 
 | # | View | Query, after `?view=city&q=low&t=2026-12-14T14:00:00-05:00&perf=run` |

@@ -5,13 +5,14 @@
 //!   cargo run --release -- all               both
 //!   cargo run --release -- scene             downtown 3D scene (needs pipeline/scripts/extract_overture.py first)
 
+mod download;
 mod freight;
 mod geo;
 mod gtfs;
 mod path_ids;
 mod scene;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -27,27 +28,12 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf()
 }
 
-fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
-        .timeout(std::time::Duration::from_secs(600))
-        .user_agent("railprep/0.1 (open-data rail map)")
-        .build()
-}
-
 fn download(url: &str, query: &[(&str, &str)], dest: &Path, force: bool) -> Result<()> {
     if dest.exists() && !force {
         println!("  cached  {}", dest.file_name().unwrap().to_string_lossy());
         return Ok(());
     }
-    let mut req = agent().get(url);
-    for (k, v) in query {
-        req = req.query(k, v);
-    }
-    let resp = req.call().with_context(|| format!("GET {url}"))?;
-    let tmp = dest.with_extension("part");
-    let mut f = std::fs::File::create(&tmp)?;
-    std::io::copy(&mut resp.into_reader(), &mut f)?;
-    std::fs::rename(&tmp, dest)?;
+    download::download(url, query, dest, &download::RETRY)?;
     println!("  fetched {} ({} KB)", dest.file_name().unwrap().to_string_lossy(), std::fs::metadata(dest)?.len() / 1024);
     Ok(())
 }

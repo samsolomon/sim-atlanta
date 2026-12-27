@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
 import type { probe } from './house-upload';
+import { buildFlags } from '../build-flags';
 
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find(path => path && existsSync(path));
@@ -15,7 +16,7 @@ it.skipIf(!chrome)('picks through a clipped uploaded house and rebuilds its buff
   const { connectAuditCdp } = await import(/* @vite-ignore */ new URL('../../scripts/ground-audit-cdp.mjs', import.meta.url).href);
   const dir = mkdtempSync(join(tmpdir(), 'house-upload-'));
   const server = await createServer({
-    configFile: false, cacheDir: dir, logLevel: 'error', server: { host: '127.0.0.1', port: 5488, strictPort: true, hmr: false },
+    configFile: false, define: buildFlags, cacheDir: dir, logLevel: 'error', server: { host: '127.0.0.1', port: 5488, strictPort: true, hmr: false },
     plugins: [{ name: 'house-probe', configureServer(dev) {
       dev.middlewares.use('/house-probe', (_req, res) => {
         res.setHeader('Content-Type', 'text/html');

@@ -161,7 +161,8 @@ def check(file):
 
 
 def check_assets():
-    files = [p for p in root.rglob('*') if p.is_file() and not any(s.startswith('.') for s in p.relative_to(root).parts)]
+    # _headers holds Cloudflare's header rules (share-clip.mjs); it is never served.
+    files = [p for p in root.rglob('*') if p.is_file() and p != root / '_headers' and not any(s.startswith('.') for s in p.relative_to(root).parts)]
     if not (root / "index.html").is_file() or not (root / "assets").is_dir():
         raise SystemExit(f"No release dist at {root}")
     pending, late, rounds = list(files), set(), 0

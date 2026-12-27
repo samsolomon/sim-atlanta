@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
+import { buildFlags } from '../build-flags';
 
 // SKIP_BROWSER_TESTS=1: a machine whose Chrome has no GPU (CI) is too slow to draw City.
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -20,7 +21,7 @@ it.skipIf(!chrome || !staged)('tells sliced builds about every camera input, and
   const helper = new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href;
   const { launchChrome } = await import(/* @vite-ignore */ helper) as { launchChrome: Launch };
   const dir = mkdtempSync(join(tmpdir(), 'camera-input-'));
-  const server = await createServer({ configFile: false, cacheDir: join(dir, 'vite'), logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false } });
+  const server = await createServer({ configFile: false, define: buildFlags, cacheDir: join(dir, 'vite'), logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false } });
   let browser: Awaited<ReturnType<Launch>> | undefined;
   let ws: WebSocket | undefined;
   try {

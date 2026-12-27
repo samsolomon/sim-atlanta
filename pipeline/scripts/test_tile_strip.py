@@ -1,0 +1,184 @@
+"""No network. Run the packet checks with the explicitly staged strip directory."""
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+import shapely as sh
+
+from tile_world import BOARD, coverage
+from tile_strip import STRIP, textures
+from tile_strip_audit import audit, checked
+
+
+class StripTest(unittest.TestCase):
+    def test_combined_lattice(self):
+        def leaves(bounds):
+            return {k:v for k,v in coverage(bounds) if k.startswith('0/')}
+        original = leaves(BOARD)
+        strip = leaves(STRIP)
+        self.assertEqual((len(original),len(strip)),(60,36))
+        self.assertFalse(original.keys() & strip.keys())
+        self.assertEqual(original | strip, leaves((*STRIP[:3],BOARD[3])))
+        self.assertEqual(sum((a-x)*(b-z) for x,z,a,b in strip.values()),21_600_000)
+        self.assertEqual(strip['0/42/26'],(3000,-11300,3500,-10500))
+        self.assertEqual(strip['0/37/31'],(-1000,-7300,-200,-6500))
+
+    def test_one_metre_stripe_between_height_samples(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pic = Image.new('RGB',(801,801),'#76787c')
+            # A one-metre lane mark at x=402 never lands on a 5 m vertex.
+            for y in range(801):
+                pic.putpixel((402,y),(216,189,121))
+            textures(pic,Path(tmp),'test')
+            for size in (512,800,1152):
+                with Image.open(Path(tmp)/f'test-{size}.png') as chart:
+                    col = round(402*(size-1)/800)
+                    for row in (0,size-1):
+                        self.assertGreater(chart.getpixel((col,row))[0],130)
+
+    def test_only_listed_verified_bytes(self):
+        from tile_release import digest
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/'strip').mkdir()
+            name = digest(b'abc')
+            packet = root/'strip'/name
+            ref = dict(hash=name,bytes=3)
+            packet.write_bytes(b'abc')
+            self.assertEqual(checked(root,ref),b'abc')
+            packet.write_bytes(b'cba')
+            with self.assertRaises(ValueError):
+                checked(root,ref)
+            with self.assertRaises(ValueError):
+                checked(root,dict(hash='../bad',bytes=3))
+
+    @unittest.skipUnless(os.getenv('I285_STRIP') and os.getenv('TILE_INDEX'),'Needs paired local release')
+    def test_staged_strip(self):
+        folder = Path(os.environ['I285_STRIP'])
+        prior = Path(os.environ['TILE_INDEX'])
+        self.assertEqual(audit(folder,prior),(60,6))
+        index = json.loads(checked(folder,json.loads((folder/'strip.json').read_bytes())))
+        records = json.loads(checked(folder,index['reservations']))
+        by_part = {(r['site'],r['part']):r for r in records}
+        for name,part,owner,grade in [
+                ('Buckhead','platform','0/40/26',290.8),
+                ('Lenox','platform','0/42/27',None),
+                ('Lenox','westPortal','0/41/27',277.4),
+                ('Lenox','eastPortal','0/42/27',280.8),
+                ('Lindbergh Center','cut','0/40/30',259.7),
+                ('Armour Yard','yard','0/40/31',249.6)]:
+            rec = by_part[name,part]
+            self.assertEqual((rec['owner'],rec['gradeM']),(owner,grade))
+
+        def covers(site,part,*points):
+            polygon = sh.geometry.shape(by_part[site,part]['footprint'])
+            for point in points:
+                self.assertTrue(polygon.covers(sh.Point(point)),(site,part,point))
+        covers('Lenox','westPortal',(2919,-10048),(2915,-10054))
+        covers('Lenox','eastPortal',(3353,-10327),(3346,-10339))
+        covers('Lenox','tunnel',(3143,-10205))
+        covers('Lindbergh Center','cut',(2016,-7575),(2027,-7572),(2048,-7722))
+        covers('Buckhead','median',(2138,-10586))
+        covers('Canterbury Junction','split',(2656,-8659),(2669,-8677))
+        self.assertFalse(by_part['Lenox','tunnel']['graded'])
+        self.assertFalse(by_part['Canterbury Junction','northAllowance']['graded'])
+        owner = next(r for r in index['rows'] if r['key']=='0/41/26')
+        self.assertLessEqual(owner['bounds'][1],-11300.63)
+
+
+class StreetTest(unittest.TestCase):
+    def test_inferred_aisle_extents_avoid_footprints_cuts_and_upper_decks(self):
+        from tile_paving import parking
+        roads = [dict(cls='service', sub='parking_aisle', raised=high, pts=[(x,-10100),(x,-10000)])
+                 for high,x in [(False,2600),(True,2630)]]
+        land = [dict(kind='commercial',rings=[list(sh.box(2500,-10200,2700,-9900).exterior.coords)])]
+        lots = parking(roads,land,[(None,sh.box(2598,-10090,2602,-10080))],
+                       sh.box(2598,-10060,2602,-10050),[(2600,-10030,5,4)])
+        self.assertTrue(lots.contains(sh.Point(2606,-10040)))
+        for point in [(2600,-10085),(2600,-10055),(2600,-10030),(2630,-10010),(2612,-10010)]:
+            self.assertFalse(lots.contains(sh.Point(*point)))
+
+    def test_city_colours_paths_and_antialiased_verge(self):
+        from tile_paving import streets,road_width
+        roads = [dict(cls=cls,sub=None,raised=False,pts=[(2,y),(62,y+3)])
+                 for cls,y in [('residential',10),('footway',30),('primary',50)]]
+        image = Image.new('RGB',(65,65),'#b5bd97')
+        grade,ink = streets(image,roads,sh.Polygon(),0,0)
+        image.paste(ink,mask=ink.getchannel('A'))
+        self.assertEqual(road_width(dict(cls='motorway',sub='link')),6.5)
+        self.assertEqual(image.getpixel((32,12)),(93,95,102))
+        self.assertEqual(image.getpixel((32,16)),(217,211,199))
+        self.assertTrue(grade[12,32])
+        self.assertFalse(grade[32,32])
+        self.assertGreater(image.getpixel((32,52))[0],93)
+        self.assertTrue(any(0 < ink.getpixel((x,y))[3] < 255 for x in range(65) for y in range(65)))
+
+    def test_partial_ramp_and_crosswalk_order(self):
+        from tile_paving import intervals, streets
+        props = dict(level_rules=[dict(value=1,between=[.25,.75])],subclass=None)
+        props['class']='primary'
+        parts = list(intervals(props,sh.LineString([(0,20),(40,20)])))
+        self.assertEqual([r['raised'] for r in parts],[False,True,False])
+        self.assertEqual(parts[1]['pts'],[(10,20),(30,20)])
+        cross=dict(cls='footway',sub='crosswalk',raised=False,pts=[(15,0),(15,40)])
+        def draw(roads):
+            return streets(Image.new('RGB',(41,41)),roads,sh.Polygon(),0,0)[1]
+        self.assertEqual(draw([cross,*parts]).tobytes(),draw([*parts,cross]).tobytes())
+
+    def test_archive_sample_cannot_bleed_into_display_filter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clean = Image.new('RGB',(801,801),'#5d5f66')
+            archive = clean.copy()
+            archive.paste('#76787c',(0,800,801,801))
+            textures(archive,Path(tmp),'edge',clean)
+            for size in (512,800,1152):
+                with Image.open(Path(tmp)/f'edge-{size}.png') as pic:
+                    self.assertEqual(pic.getpixel((size//2,size-1)),(118,120,124))
+                    self.assertEqual(pic.getpixel((size//2,size-2)),(93,95,102))
+
+    def test_large_flat_roofs_only_change_the_roof_palette(self):
+        from tile_finish import finish, FLAT, PITCH
+        for k in range(20):
+            props={'id':str(k),'class':'commercial'}
+            small,style,roof=finish(props,6.4,flat_area=9999)
+            large,next_style,light=finish(props,6.4,flat_area=10000)
+            self.assertIn(roof[1:],PITCH)
+            self.assertIn(light[1:],FLAT[:6])
+            self.assertEqual((small[:3],style),(large[:3],next_style))
+            self.assertEqual(finish(props,6.4),finish(props,6.4,flat_area=9999))
+
+    def test_stable_finishes_and_roof_setback(self):
+        from tile_finish import finish, unit
+        props={'id':'tower','class':'office'}
+        self.assertEqual(finish(props,50),finish(props,50))
+        self.assertIn(finish(props,50)[1],(1,2))
+        self.assertEqual(finish(dict(props,**{'class':'parking'}),12)[1],-1)
+        self.assertIsNone(unit(sh.box(0,0,5,60),20))
+        self.assertIsNotNone(unit(sh.box(0,0,7,7),20))
+
+    def test_bay_ticks_and_cross_street_lamp_exclusion(self):
+        from tile_finish import fixtures
+        from tile_paving import streets
+        road=dict(cls='primary',sub=None,raised=False,pts=[(0,20),(40,20)])
+        cross=dict(road,pts=[(16,0),(16,40)])
+        far=sh.box(300,300,310,310)
+        self.assertEqual(len(list(fixtures([road],far,far,[],[]))),1)
+        self.assertFalse(any(x==16 for x,_,_ in fixtures([road,cross],far,far,[],[])))
+        lot=sh.box(0,0,40,40)
+        aisle=dict(road,cls='service',sub='parking_aisle')
+        _,ink=streets(Image.new('RGB',(41,41)),[aisle],lot,0,0)
+        self.assertTrue(any(ink.getpixel((x,25))[3] for x in range(40)))
+        crossing=dict(aisle,sub=None,pts=[(13,0),(13,40)])
+        _,ink=streets(Image.new('RGB',(41,41)),[aisle,crossing],lot,0,0)
+        self.assertEqual(ink.getpixel((13,25)),(93,95,102,255))
+
+    def test_small_tier_lights_reach_a_second_street_and_a_lot(self):
+        from tile_finish import spread
+        points=[[i*24,0,z,z==600] for z in (0,600) for i in range(24)]
+        result=spread(points)
+        self.assertEqual(len(result),32)
+        self.assertEqual({p[2] for p in result[:2]},{0,600})
+        self.assertTrue(result[0][3])

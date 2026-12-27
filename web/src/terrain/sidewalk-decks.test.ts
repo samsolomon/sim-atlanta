@@ -108,3 +108,15 @@ it('draws the Park Drive pedestrian span and its two separately mapped sidewalks
     expect(attachSidewalks([center, left, other], [center]).attached.size).toBe(0);
   }
 });
+
+it('attaches paired bank-to-bank walks on a profiled road only at its own layer', () => {
+  const host = { ...road, deckNavd88M: [100, 102], bridgeLayer: 2, crossSection: { width: 12, lanes: 3, opposing: 1 } };
+  const left = walk(0, { pts: [[0, 8], [200, 8]], bridgeLayer: 2 });
+  const right = walk(0, { pts: [[200, -8], [0, -8]], bridgeLayer: 2 });
+  const result = attachSidewalks([host, left, right], [host]);
+  expect(result.attached).toEqual(new Set([left, right]));
+  expect(result.byRoad.get(host)?.map(b => b.intervals)).toEqual([[[0, 200]], [[0, 200]]]);
+  for (const other of [{ ...right, bridgeLayer: 1 }, { ...right, deckNavd88M: [105, 105] }]) {
+    expect(attachSidewalks([host, left, other], [host]).attached.size).toBe(0);
+  }
+});

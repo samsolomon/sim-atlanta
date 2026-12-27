@@ -952,7 +952,8 @@ function taperBranch(key: string, joint: { incoming: End[]; outgoing: End[] }) {
 }
 /** Near an unbalanced merge or diverge the branch lies alongside the main carriageway over this
  * far from the node, fully alongside within BRANCH_FULL_M, metres. */
-const BRANCH_ALONG_M = 40, BRANCH_FULL_M = 15;
+export const BRANCH_ALONG_M = 40;
+const BRANCH_FULL_M = 15;
 /** The single carriageway narrows from main plus branch to main over this far, eased at both
  * ends so the outer edge and wall bend without a kink, with rows this far apart. */
 const BRANCH_TAPER_M = 30, BRANCH_ROW_M = 3;

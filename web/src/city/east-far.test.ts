@@ -344,3 +344,107 @@ describe('Cherokee while near boards are building', () => {
     }
   });
 });
+
+describe('far row retry', () => {
+  async function exercise(status: number | 'network' | 'timeout' | 'layout' | 'body' | 'context' | 'both', run: (f: {
+    tick: (t: number, ids?: string[]) => Promise<void>; far: ReturnType<typeof createEastFar>;
+    urls: string[]; recover: () => void; hold: () => () => void;
+  }) => Promise<void>) {
+    const urls: string[] = [];
+    let visible = ['east-s1'], broken = true, gate: Promise<void> | undefined;
+    const ctx = { setTransform() {}, beginPath() {}, fill() {}, fillRect() {}, drawImage() {}, clearRect() {} };
+    groundMapMock.mockImplementation(() => new THREE.CanvasTexture({ getContext: () => ctx, width: 10, height: 10 } as unknown as HTMLCanvasElement));
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(url);
+      if (gate) await gate;
+      if (broken && status === 'both') return new Response(null, { status: 503 });
+      if (broken && status === 'body' && url.endsWith('.bin.gz'))
+        return new Response(new ReadableStream({ start(c) { c.error(new TypeError('connection lost')); } }));
+      if (broken && status === 'context' && url.endsWith('.json'))
+        return new Response(new ReadableStream({ start(c) { c.error(new DOMException('slow body', 'TimeoutError')); } }));
+      if (!url.endsWith('.bin.gz')) return Response.json({ bounds: status === 'layout' ? { ...area.area.bounds, minX: -40 } : area.area.bounds, roads: [] });
+      if (broken && status === 'network') throw new TypeError('Failed to fetch');
+      if (broken && status === 'timeout') throw new DOMException('timeout', 'TimeoutError');
+      if (broken && typeof status === 'number') return new Response(null, { status });
+      return new Response(encodeEastFar(area, colors).buffer as ArrayBuffer);
+    });
+    const far = createEastFar({ dataRoot: '/data', quality: 'low', sceneZeroM: 323.8, strip: area.area.bounds,
+      view: () => view({ visible, built: [] }), mounted: () => false, white() {} });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const tick = async (t: number, ids = visible) => {
+      visible = ids;
+      far.tick(t);
+      await new Promise(resolve => setTimeout(resolve, 5));
+    };
+    const hold = () => {
+      let release!: () => void;
+      gate = new Promise<void>(resolve => { release = resolve; });
+      return release;
+    };
+    try { await run({ tick, far, urls, recover: () => { broken = false; }, hold }); }
+    finally { far.dispose(); warn.mockRestore(); vi.unstubAllGlobals(); }
+  }
+  it.each([503, 429, 'network', 'timeout', 'body', 'context'] as const)('recovers from %s without fetching the successful input twice', status =>
+    exercise(status, async ({ tick, far, urls, recover }) => {
+      await tick(0);
+      recover();
+      await tick(500);
+      expect(urls).toHaveLength(2);
+      await tick(1250);
+      expect(urls).toHaveLength(3);
+      expect(far.rows).toEqual(['east-s1']);
+    }));
+  it.each([[503, 5], [404, 2], ['layout', 2]] as const)('bounds attempts on %s', (status, count) =>
+    exercise(status, async ({ tick, urls }) => {
+      for (const t of [0, 1250, 3500, 8000, 17000, 33000]) await tick(t);
+      expect(urls).toHaveLength(count);
+    }));
+  it.each([true, false])('allows three retry rounds when both inputs fail, recovery=%s', success =>
+    exercise('both', async ({ tick, far, urls, recover }) => {
+      await tick(0);
+      await tick(1250);
+      await tick(4750);
+      expect(urls).toHaveLength(4);
+      await tick(5500);
+      expect(urls).toHaveLength(6);
+      if (success) recover();
+      await tick(15000);
+      expect(urls).toHaveLength(6);
+      await tick(15750);
+      for (const t of [30000, 60000, 120000]) await tick(t);
+      expect(urls).toHaveLength(8);
+      expect(far.rows).toEqual(success ? ['east-s1'] : []);
+    }));
+  it.each(['dispose', 'unwanted'])('cancels after %s', action =>
+    exercise(503, async ({ tick, far, urls }) => {
+      await tick(0);
+      if (action === 'dispose') far.dispose();
+      await tick(1500, action === 'unwanted' ? [] : undefined);
+      expect(urls).toHaveLength(2);
+    }));
+  it('never starts a second row during a retry', () =>
+    exercise(503, async ({ tick, urls, hold, far }) => {
+      await tick(0);
+      const release = hold();
+      try {
+        await tick(1250);
+        await tick(2000, ['east-s1', 'east-s2']);
+        const resume = vi.fn();
+        expect(far.prepareR16(resume)).toBe(true);
+        expect(urls).toHaveLength(3);
+        expect(resume).not.toHaveBeenCalled();
+        release();
+        await vi.waitFor(() => expect(resume).toHaveBeenCalledOnce());
+        expect(urls).toHaveLength(5);
+      } finally { release(); }
+    }));
+  it('resumes R16 immediately on failure and never waits for the retry', () =>
+    exercise(503, async ({ far, urls }) => {
+      const resume = vi.fn();
+      expect(far.prepareR16(resume)).toBe(true);
+      await vi.waitFor(() => expect(resume).toHaveBeenCalledOnce());
+      expect(far.prepareR16(resume)).toBe(false);
+      expect(urls).toHaveLength(2);
+    }));
+});

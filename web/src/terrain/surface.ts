@@ -137,16 +137,22 @@ export class GroundSurface {
     const { bounds, stepM } = this.grid.manifest;
     // Seams must match the neighbouring board node for node, so a yield near an edge is
     // skipped (the stair still draws, uncarved) rather than failing the whole board.
-    const inside = yields.filter(y => {
+    const valid = (y: GroundYield) => {
       const { minX, maxX, minZ, maxZ } = yieldPlanes(y);
       // A row-clipped design grade shares its datum and edge weights with its neighbour.
       if (y.grade) return minX >= bounds.minX && maxX <= bounds.maxX && minZ >= bounds.minZ && maxZ <= bounds.maxZ;
       const ok = minX > bounds.minX + stepM && maxX < bounds.maxX - stepM && minZ > bounds.minZ + stepM && maxZ < bounds.maxZ - stepM;
       if (!ok) console.warn('Ground yield skipped: within a cell of the board edge', y.ring);
       return ok;
-    });
+    };
+    const inside: GroundYield[] = [];
+    for (const [i, y] of yields.entries()) {
+      if (i % 128 === 127) yield 'ground filter';
+      if (valid(y)) inside.push(y);
+    }
     if (!inside.length) return;
-    this.yields = [...this.yields, ...inside];
+    const previous = this.yields;
+    this.yields = [...previous, ...inside];
     // A local carve (road kit): only the blocks the new yields reach are rebuilt, the rest kept as
     // built, so a carve costs its own ground, not the board's. A bake recording or replaying keeps
     // the full build its tape describes.
@@ -155,7 +161,15 @@ export class GroundSurface {
       ? localCarveBlocks(surfaceSpec(this.grid), inside, this.yields) : null;
     this.localBlocks = blocks ?? undefined;
     this.patch = patch;
-    try { yield* this.buildSteps(); } finally { this.localBlocks = undefined; this.patch = undefined; }
+    let complete = false;
+    try {
+      yield* this.buildSteps();
+      complete = true;
+    } finally {
+      if (!complete) this.yields = previous;
+      this.localBlocks = undefined;
+      this.patch = undefined;
+    }
   }
 
   /**
@@ -262,7 +276,15 @@ export class GroundSurface {
     yield 'ground rows';
     // The normals read the positions as float32, as computeVertexNormals reads the attribute,
     // and sum in a float32 array as it does, a chunk per step.
-    const position = new THREE.Float32BufferAttribute(pos, 3);
+    const position = new THREE.BufferAttribute(yield* typedSteps(new Float32Array(pos.length), pos, 'ground arrays'), 3);
+    const uvs = yield* typedSteps(new Float32Array(uv.length), uv, 'ground arrays');
+    // Three selects 32 bits at the primitive restart index, even if the mesh has unused vertices.
+    let wide = false;
+    for (let i = indices.length - 1; i >= 0; --i) {
+      if (indices[i] >= 65535) { wide = true; break; }
+      if (i % 16384 === 0) yield 'ground arrays';
+    }
+    const index = yield* typedSteps(wide ? new Uint32Array(indices.length) : new Uint16Array(indices.length), indices, 'ground arrays');
     // A local carve sums normals again only around the blocks it rebuilt (the same float32 values).
     const normal = local ? localNormals(position.array, indices, starts, blockCols, local.blocks, local.prevNormal) : yield* vertexNormalsSteps(position.array, indices, 'ground normals');
     // Nothing of the old mesh changes until here, so a cancelled rebuild leaves it whole.
@@ -272,8 +294,8 @@ export class GroundSurface {
     // A rebuild (carve) changes the vertex count, so cached bounds are stale too.
     this.geometry.boundingBox = this.geometry.boundingSphere = null;
     this.geometry.setAttribute('position', position);
-    this.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    this.geometry.setIndex(indices);
+    this.geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    this.geometry.setIndex(new THREE.BufferAttribute(index, 1));
     this.geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
     this.shadeExitBank(this.geometry);
   }

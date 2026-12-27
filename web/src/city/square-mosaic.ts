@@ -119,7 +119,7 @@ export class SquareMosaic {
   /** `south`: load the south band's rows when wanted (streaming: on unless ?stream=0).
    * `east`: load the east strip's rows too (?east=1, with streaming). */
   constructor(private readonly dataRoot: string, readonly midtown = false, private readonly brookwood?: BrookwoodGrid,
-    private readonly prepare?: PrepareRow, readonly south = false, readonly east = false) {
+    private readonly beginRow?: (direction: Section) => { prepare: PrepareRow; validate?: () => void }, readonly south = false, readonly east = false) {
     // The scheduler is part of streaming (which is what loads south rows): without it
     // every section builds as soon as its files are in, as before.
     this.turns = south ? new BuildTurns() : undefined;
@@ -322,7 +322,10 @@ export class SquareMosaic {
     }
     const head = (id: Board) => { this.heading.set(id, performance.now()); return true; };
     const looking = () => { const v = northView?.(); return !!v && looksNorth(v.orbitM, v.inView); };
-    const showNorth = !this.northBarred() && (this.fullNorth || (this.areas.has('brookwood-station') && !this.areas.has('r16') && looking()));
+    // connect() populates areas before the mount callback publishes the Station's North Line.
+    // Both demand and prefetch must wait to capture that line in beginRow.
+    const stationReady = this.patches.has('brookwood-station');
+    const showNorth = !this.northBarred() && (this.fullNorth || (stationReady && !this.areas.has('r16') && looking()));
     const sought = (id: Board) => !!this.seeking && inside(bounds[id], this.seeking.x, this.seeking.z, seekMarginM);
     let lastRow = this.midtown ? (this.fullBoard || showNorth ? midtownRows.length - 1 :
       midtownRows.reduce((last, id, i) => inside(bounds[id], target.x, target.z, 100) || sought(id) ? i : last, -1)) : -1;
@@ -340,10 +343,11 @@ export class SquareMosaic {
     if (lastRow >= 0 && this.areas.has('north-band')) {
       const row = midtownRows.slice(0, lastRow + 1).find(id => !this.areas.has(id));
       // With the east in play R16 is asked for only from on it: a 100 m margin would reload it just after streaming sent it back.
-      if (row && (row !== 'r16' || showNorth || inside(bounds.r16, target.x, target.z, this.northBarred() ? 0 : 100) || sought('r16'))) requested.push(row);
+      if (row && (row !== 'r16' || (stationReady &&
+        (showNorth || inside(bounds.r16, target.x, target.z, this.northBarred() ? 0 : 100) || sought('r16'))))) requested.push(row);
     }
     // R16 ahead of the camera, once the row it stands on is in.
-    if (this.turns && this.midtown && this.areas.has('brookwood-station') && !this.areas.has('r16') && !requested.includes('r16') && !this.northBarred()) {
+    if (this.turns && this.midtown && stationReady && !this.areas.has('r16') && !requested.includes('r16') && !this.northBarred()) {
       const view = nextOrbit === undefined ? undefined : northView?.();
       if ((next && inside(bounds.r16, next.x, next.z, 100)) || (!!view && looksNorth(nextOrbit!, view.inView))) head('r16');
       // Still heading, so a follow-up request (its parent just arrived) keeps it.
@@ -413,7 +417,13 @@ export class SquareMosaic {
         // and the build together are over the heap ceiling. Bounded, so a row that can't go holds nothing.
         if ((direction === 'r16' || direction === 'summerhill-north') && this.rowLeaving?.()) return this.rowGone(signal);
       }));
-      const load: Promise<void> = addSection(direction, this.areas, quality, signal, { northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot, prepare: this.prepare, ready: built => this.beforeMount?.(built), southRows: this.south, eastRows: this.east, turn }).then(added => {
+      // Capture synchronously at request time, but route a capture error through the same cleanup.
+      const start = async () => addSection(direction, this.areas, quality, signal, {
+        northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot,
+        ...this.beginRow?.(direction), ready: built => this.beforeMount?.(built),
+        southRows: this.south, eastRows: this.east, turn,
+      });
+      const load: Promise<void> = start().then(added => {
         if (signal.aborted) { for (const area of added.values()) area.dispose(); return; }
         for (const [id, area] of added) this.patches.set(id, area);
         const p = this.wanted;

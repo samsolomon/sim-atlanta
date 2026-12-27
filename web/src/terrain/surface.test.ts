@@ -96,3 +96,36 @@ it.each(['low', 'high'] as const)('a surface built from typed arrays (the Worker
   expect(Array.from(settledWorker.farGeometry(2, 160, true).getAttribute('position').array))
     .toEqual(Array.from(main.farGeometry(2, 160, true).getAttribute('position').array));
 });
+
+it('discarding a cut at each slice leaves the old buffers, sampler and cut list intact', () => {
+  const surface = new GroundSurface(patch(Array.from({ length: 41 }, () => Array(41).fill(100))), 'high');
+  const cut = { ring: [[40,40],[70,40],[70,70],[40,70]] as const, floor: () => 8, conformEdges: true };
+  const { geometry } = surface;
+  const original = { ...geometry.attributes, index: geometry.index };
+  const labels = new Set<string | void>();
+  for (let stop = 0; ; stop++) {
+    const build = surface.carveSteps([cut]);
+    let step = build.next();
+    for (let i = 0; i < stop && !step.done; i++) step = build.next();
+    if (step.done) break;
+    labels.add(step.value);
+    build.return();
+    expect(surface.carvedYields).toHaveLength(0);
+    expect(surface.sampleScene(55,55)).toBeCloseTo(10);
+    for (const [name, attr] of Object.entries(original))
+      expect(name === 'index' ? geometry.index : geometry.getAttribute(name)).toBe(attr);
+  }
+  expect(labels.has('ground arrays')).toBe(true);
+  expect(surface.carvedYields).toHaveLength(1);
+  expect(surface.sampleScene(55,55)).toBeCloseTo(8);
+});
+
+it.each(['brookwood-south', 'r16'] as const)('keeps dense terrain checkpoints local to R16 (%s)', async id => {
+  const { tessellateSteps } = await import('./surface-build');
+  const spec = JSON.parse(readFileSync(new URL('../square-board/' + id + '/ground.json', dir), 'utf8'));
+  const labels = [...tessellateSteps({ ...spec, sceneZeroNavd88M: spec.vertical.sceneZeroNavd88M },
+    new Float32Array(spec.rows * spec.cols), 'low')];
+  expect(labels.includes('ground detail')).toBe(id === 'r16');
+  expect(labels.includes('ground grade')).toBe(id === 'r16');
+  expect(labels.filter(label => label === 'ground rows').length).toBeGreaterThan(10);
+});

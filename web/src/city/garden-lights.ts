@@ -3,14 +3,11 @@ import * as THREE from 'three';
 import { seasonChoice, treeKind } from '../landscape/season';
 import { Builder, compactAttributes } from '../vignette/geom';
 import type { World } from '../vignette/world';
-
-function inGardenLightsWindow({ month, day }: { month: number; day: number }) {
-  return (month === 11 && day >= 27) || month === 12 || (month === 1 && day <= 10);
-}
+import { inHolidayWindow } from './holiday-lights';
 
 let inSeason = false;
 export function setGardenLightsDate(date: { month: number; day: number }) {
-  inSeason = inGardenLightsWindow(date) && (seasonChoice.value === null || seasonChoice.value === 'winter');
+  inSeason = inHolidayWindow(date) && (seasonChoice.value === null || seasonChoice.value === 'winter');
 }
 
 type Anchor = readonly [number, number];

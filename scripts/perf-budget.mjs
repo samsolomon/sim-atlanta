@@ -11,6 +11,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { feedClock } from './feed-clock.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const web = join(root, 'web');
@@ -23,6 +24,22 @@ const dist = noBuild ? join(web, 'dist') : outDir;
 if (!noBuild) {
   const b = spawnSync('npx', ['vite', 'build', '--outDir', outDir, '--emptyOutDir'], { cwd: web, stdio: 'inherit' });
   if (b.status !== 0) { rmSync(tmp, { recursive: true, force: true }); process.exit(b.status ?? 1); }
+}
+// Every entry's clock, from the timetable in the build being measured. An entry without MARTA trains
+// measures too little and passes, so it stops the run unless it says `trains: false`.
+const clocks = {};
+let sweepClock;
+try {
+  const feed = await feedClock(name => JSON.parse(readFileSync(join(dist, 'data/ga', name), 'utf8')));
+  for (const [key, b] of Object.entries(budget).filter(([k]) => !k.startsWith('_'))) {
+    clocks[key] = b.at ? (b.trains === false ? b.at : feed.need(b.at, `test:perf ${key}`)) : feed.at(b.time ?? '14:00', `test:perf ${key}`);
+  }
+  sweepClock = feed.at('14:00', 'test:perf sweep');
+  console.log(`Clock: ${sweepClock}, ${feed.trains(sweepClock)} MARTA trains.`);
+} catch (error) {
+  rmSync(tmp, { recursive: true, force: true });
+  console.error(`test:perf FAILED: ${error.message}`);
+  process.exit(1);
 }
 const port = 4700 + Math.floor(Math.random() * 200);
 // The vite binary itself, not npx, so kill() stops the server and not just a wrapper.
@@ -51,7 +68,7 @@ try {
     // PERF_QUERY appends A/B switches to every run (e.g. PERF_QUERY='&placeholder=off'), for a
     // same-build A/B; such a run is a measurement, not the budget check.
     // An entry may add its own query (e.g. '&open=board' for the full-board frame; city/opening-shots.ts).
-    const url = `http://127.0.0.1:${port}/?view=city&q=${b.tier ?? tier}&t=${b.at ?? `2026-12-14T${b.time ?? '14:00:00'}-05:00`}&perf=run${b.motion ? `&motion=${b.motion}` : ''}${b.query ?? ''}${process.env.PERF_QUERY ?? ''}`;
+    const url = `http://127.0.0.1:${port}/?view=city&q=${b.tier ?? tier}&t=${clocks[tier]}&perf=run${b.motion ? `&motion=${b.motion}` : ''}${b.query ?? ''}${process.env.PERF_QUERY ?? ''}`;
     // One retry on a run that failed or was invalid (another agent's load can stall a headless GPU),
     // with the reason printed either way; a second failure fails the check.
     let s = null;
@@ -124,7 +141,7 @@ try {
   const allow = budget._lateCompiles?.allow ?? [];
   for (const tier of ['low', 'high']) {
     const json = join(tmp, `sweep-${tier}.json`);
-    const r = spawnSync('node', [join(root, 'scripts/program-sweep.mjs'), '--url', `http://127.0.0.1:${port}`, '--q', tier, '--quick', '--json', json], { stdio: ['ignore', 'ignore', 'inherit'] });
+    const r = spawnSync('node', [join(root, 'scripts/program-sweep.mjs'), '--url', `http://127.0.0.1:${port}`, '--q', tier, '--t', sweepClock, '--quick', '--json', json], { stdio: ['ignore', 'ignore', 'inherit'] });
     if (r.status !== 0) { console.error(`${tier} sweep: failed to run (program-sweep exited ${r.status ?? r.signal}; its error is above)`); failed = true; continue; }
     const sweep = JSON.parse(readFileSync(json, 'utf8'));
     const late = sweep.rows.flatMap(row => row.newPrograms.map(p => ({ step: row.label, text: `${p.owners.map(o => `${o.path} ${o.type}`).join('; ')} ${p.key}`, owners: p.owners })));

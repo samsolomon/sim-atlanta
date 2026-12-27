@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Builder, pointInRing, type P2 } from '../vignette/geom';
 import { flowerBed, hedge, ornamentals } from '../landscape/primitives';
+import { holiday } from './holiday-lights';
 import type { localLandmarkShell } from './landmark-shell';
 import sites from './fixtures/midtown-skyline.json';
 import plan from './fixtures/midtown-skyline/1180-peachtree.json';
@@ -51,6 +52,11 @@ function curtainWall() {
 
 /** Night emissive strengths for the crown (Kendall/Heaton night skyline: a lit pale wash, never clipped). */
 export const CROWN_NIGHT = { veil: .82, lattice: .78, frames: .75, edge: .75 };
+
+/** Christmas (illustrative, asked for by Sam): the south sail glows red and the north one
+ * green while the holiday lights are up. The white steel dims so it does not wash the colours out. */
+export const CROWN_HOLIDAY = { veils: ['#008f3c', '#e60a26'], steel: .3 };
+const VEIL_LIGHT = '#d5dfdc';
 
 /** 1180 Peachtree, as a build that yields between its parts (core/slice.ts; createSkylineLandmark runs it). */
 export function* symphonyTower(shell: Shell) {
@@ -239,19 +245,23 @@ export function* symphonyTower(shell: Shell) {
   glass.name = '1180 curtain wall';
   // Kendall/Heaton's night skyline: the veil glass is a soft pale grey-green wash,
   // dimmer than the white lattice behind it; nothing on the crown clips to white.
-  const veilMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true,
-    forceSinglePass: true, opacity: .88, depthWrite: true, emissive: '#d5dfdc', emissiveIntensity: 0 });
-  // The ink pass needs the veil's own depth, rather than the lattice/scene behind it.
-  // A single smooth wash rises gently towards the crest; no window atlas or texture.
-  veilMaterial.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying float vVeilHeight;\n' + shader.vertexShader;
-    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
-      `#include <begin_vertex>\nvVeilHeight = clamp((position.y - ${ROOF.toFixed(3)}) / ${VEIL.toFixed(3)}, 0.0, 1.0);`);
-    shader.fragmentShader = 'varying float vVeilHeight;\n' + shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= mix(0.72, 1.0, vVeilHeight);');
-  };
-  veilMaterial.customProgramCacheKey = () => '1180-veil-wash-v1';
+  // One material per veil, because Christmas lights them in different colours; they share a program.
+  const veilMaterials = veilSides.map(() => {
+    const veilMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true,
+      forceSinglePass: true, opacity: .88, depthWrite: true, emissive: VEIL_LIGHT, emissiveIntensity: 0 });
+    // The ink pass needs the veil's own depth, rather than the lattice/scene behind it.
+    // A single smooth wash rises gently towards the crest; no window atlas or texture.
+    veilMaterial.onBeforeCompile = shader => {
+      shader.vertexShader = 'varying float vVeilHeight;\n' + shader.vertexShader;
+      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
+        `#include <begin_vertex>\nvVeilHeight = clamp((position.y - ${ROOF.toFixed(3)}) / ${VEIL.toFixed(3)}, 0.0, 1.0);`);
+      shader.fragmentShader = 'varying float vVeilHeight;\n' + shader.fragmentShader;
+      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= mix(0.72, 1.0, vVeilHeight);');
+    };
+    veilMaterial.customProgramCacheKey = () => '1180-veil-wash-v1';
+    return veilMaterial;
+  });
   // One mesh per veil, so three.js sorts the near one over the far one.
   const veil = veilSides.map((b, i) => {
     const geometry = b.geometry();
@@ -260,7 +270,7 @@ export function* symphonyTower(shell: Shell) {
     // Transparent sorting uses object origins. Separate those origins across the crown;
     // keep local y intact for the emission gradient.
     geometry.translate(-centre.x, 0, -centre.z);
-    const m = new THREE.Mesh(geometry, veilMaterial);
+    const m = new THREE.Mesh(geometry, veilMaterials[i]);
     m.position.set(centre.x, 0, centre.z);
     m.name = `1180 veil ${i}`;
     return m;
@@ -270,14 +280,22 @@ export function* symphonyTower(shell: Shell) {
   lattice.name = '1180 veil frames';
   for (const mesh of [glass, lattice]) { mesh.castShadow = mesh.receiveShadow = true; model.group.add(mesh); }
   model.group.add(...veil);
+  const veilTint = new THREE.Color();
   return { ...model, terraceTrees, setNight(night: number) {
     model.setNight(night);
     wall.material.emissiveIntensity = 1.6 * night;
-    veilMaterial.emissiveIntensity = CROWN_NIGHT.veil * night;
-    veilMaterial.opacity = .88 + .12 * Math.min(1, Math.max(0, night));
-    (crownFrame.material as THREE.MeshLambertMaterial).emissiveIntensity = CROWN_NIGHT.lattice * night;
+    veilMaterials.forEach((m, i) => {
+      m.emissive.set(holiday.on ? CROWN_HOLIDAY.veils[i] : VEIL_LIGHT);
+      // Tint the glass too, or the blue night sky on it turns the red pink. By day it stays plain glass.
+      m.color.set('#ffffff');
+      if (holiday.on) m.color.lerp(veilTint.set(CROWN_HOLIDAY.veils[i]), Math.min(1, Math.max(0, night)));
+      m.emissiveIntensity = CROWN_NIGHT.veil * night;
+      m.opacity = .88 + .12 * Math.min(1, Math.max(0, night));
+    });
+    const steel = holiday.on ? CROWN_HOLIDAY.steel : 1;
+    (crownFrame.material as THREE.MeshLambertMaterial).emissiveIntensity = CROWN_NIGHT.lattice * steel * night;
     lineMaterial.color.setScalar(CROWN_NIGHT.edge * Math.min(1, night));
     edgeLine.visible = night > .001;
-    (lattice.material as THREE.MeshLambertMaterial).emissiveIntensity = CROWN_NIGHT.frames * night;
+    (lattice.material as THREE.MeshLambertMaterial).emissiveIntensity = CROWN_NIGHT.frames * steel * night;
   } };
 }

@@ -970,7 +970,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   const park = piedmontPark(city, groundAt, options.quality);
   if (park) { park.group.userData.perf = 'landscape'; scenery.group.add(park.group); }
   if (winn) { winn.group.userData.perf = 'landscape'; scenery.group.add(winn.group); }
-  const piedmontLandscape = piedmont?.finish();
+  const piedmontLandscape = piedmont ? yield* piedmont.finish() : null;
   if (piedmontLandscape) {
     piedmontLandscape.mesh.name = 'Piedmont Peachtree plaza';
     piedmontLandscape.mesh.userData.perf = 'landscape';

@@ -1,3 +1,5 @@
+import { StripCamera, type StripHost } from './strip-camera';
+declare const __CITY_STRIP__: boolean;
 import type { MedianDeckAt } from '../terrain/freeway-median';
 import { TerminalRoute } from './terminal-route';
 import { grantFormation } from './grant-street';
@@ -44,7 +46,7 @@ import type { Atmosphere } from '../core/atmosphere';
 import { parseCityCamera, type GroundCamera } from '../core/camera';
 import type { RoutesFile, TrainState } from '../model/types';
 import { makeProjector, type SceneManifest } from '../core/scene-data';
-import { prepareNorthLine, type createNorthLine } from './midtown-marta-rail';
+import { northExtensionRequests, prepareNorthLine, type createNorthLine } from './midtown-marta-rail';
 import { drawnAt } from './drawn-at';
 import { FOLLOW_CAMERA, keptCar, leadFirst, liveSource, needsHandoff, trainHidden, type Fix, type Followed, type VehicleFollow } from './vehicle-follow';
 import { alignment } from '../vignette/alignment';
@@ -459,7 +461,20 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const nextFrame = () => sliceBudget() ? frameOrTimeout() : Promise.resolve();
   // The North Line is built with its row, aside, and joins the row's group when City mounts it.
   const northLines = new WeakMap<object, { holder: THREE.Group; line: ReturnType<typeof createNorthLine> }>();
-  function prepareRow(id: string, area: Parameters<typeof prepareNorthLine>[0]): Build<void> | undefined {
+  const extensions = new WeakMap<SeamArea, () => void>();
+  const beginExtension = northExtensionRequests(() => northLine);
+  function beginRow(direction: string) {
+    if (direction !== 'r16') return { prepare: prepareStation };
+    const extension = beginExtension();
+    return {
+      validate: extension.validate,
+      *prepare(_: string, area: SeamArea) {
+        if (!area.northMount) throw Error('R16 requires mounted rails');
+        extensions.set(area, yield* extension.prepare(area.northMount.rails));
+      },
+    };
+  }
+  function prepareStation(id: string, area: SeamArea): Build<void> | undefined {
     if (id !== 'brookwood-station') return;
     return (function* () {
       northLines.set(area, yield* prepareNorthLine(area, rf, manifest.origin, trains.group, line => { if (northLine === line) northLine = undefined; }));
@@ -471,7 +486,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const streamSouth = streaming !== 'off';
   // The east strip: its rows stand on Midtown rows, so only the Midtown board loads them.
   const streamEast = eastRowsOn(query);
-  const mosaic = square && new square.SquareMosaic(DATA, midtown, midtown ? brookwoodGrid : undefined, prepareRow, streamSouth, streamEast);
+  const mosaic = square && new square.SquareMosaic(DATA, midtown, midtown ? brookwoodGrid : undefined, beginRow, streamSouth, streamEast);
   // Every area not loaded yet draws as the white study model (city/placeholder.ts). Its file loads
   // beside the board's build; it joins the scene before the first frame.
   const placeholderLoad = mosaic ? import('./placeholder').then(async m => {
@@ -1817,22 +1832,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const northernRow = added.get('r16');
       if (northernRow) {
         const station = mosaic!.areas.get('brookwood-station') as SeamArea;
-        const { structures, rails, freightRailhead, passengerRailhead, disposeBuildings } = northernRow.northMount!;
+        const { freightRailhead, passengerRailhead, disposeBuildings } = northernRow.northMount!;
         const restoreMaps = joinGroundMaps(
           northernRow.board.material.map as THREE.CanvasTexture, station.board.material.map as THREE.CanvasTexture);
         preparedBrookwood?.mountNorthRail(freightRailhead, passengerRailhead);
-        northLine?.extend(rails);
+        const northCommit = extensions.get(northernRow);
+        extensions.delete(northernRow);
+        northCommit?.();
 
         const disposeArea = northernRow.dispose.bind(northernRow);
         northernRow.dispose = () => {
-          const materials = new Set<THREE.Material>();
-          structures.traverse(object => {
-            if (object instanceof THREE.Mesh) {
-              object.geometry.dispose();
-              for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material);
-            }
-          });
-          for (const material of materials) material.dispose();
           restoreMaps();
           // Streaming unmount (docs/streaming-plan.md §4): the North Line and Main 2 freight end at
           // the Station's edge again, as before R16 mounted.
@@ -2191,12 +2200,21 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     return null;
   }
-  const pointOnBoard = (x: number, z: number) => mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
+  const adapter = __CITY_STRIP__ ? (window as Window & { strip?: StripHost }).strip : undefined;
+  const stripCamera = __CITY_STRIP__ && adapter && (!adapter.scene || adapter.scene === scene) ? new StripCamera(adapter) : undefined;
+  const onFarR16 = (x: number, z: number) => {
+    const r = square?.boardBounds.r16;
+    return stripCamera && r && z >= r.minZ && z <= r.maxZ && x >= r.minX && x <= r.maxX && eastFar?.shows('r16');
+  };
+  const pointOnBoard = (x: number, z: number) => __CITY_STRIP__ && onFarR16(x,z) ? {x,z} :
+    (__CITY_STRIP__ ? stripCamera?.point(x,z) : undefined) ?? mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
   // The orbit aims at the deck's top where there is one, not the ground under it.
   const deckY = (x: number, z: number) => grid && slabApplies(grid.manifest) ? slabAt(x, z) : null;
   // Over an east row that isn't loaded, the camera stands at the white file's ground.
   const whiteY = (x: number, z: number) => (mosaic?.whiteStands.size ? placeholder?.groundAt(x, z) ?? null : null);
-  const targetY = (x: number, z: number) => deckY(x, z) ?? patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? whiteY(x, z) ?? world.ground(x, z);
+  const targetY = (x: number, z: number) =>
+    (__CITY_STRIP__ ? stripCamera?.height(x,z) ?? (onFarR16(x,z) ? placeholder?.groundAt(x,z) : null) : null) ??
+    deckY(x, z) ?? patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? whiteY(x, z) ?? world.ground(x, z);
   /** The opening shot's target while its row loads (city/opening-shots.ts): the camera aims there over
    * the white placeholder, unclamped, until the row mounts or the camera moves. */
   let openingTarget: { x: number; z: number } | null = null;
@@ -2446,6 +2464,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   /** A point the orbit target is gliding to (framing a place). */
   let glideTo: THREE.Vector3 | null = null;
   const cancelPendingTarget = () => {
+    if (__CITY_STRIP__) stripCamera?.cancel();
     mosaic?.cancelTarget();
     pendingNorthTarget = undefined;
     pendingEastTarget = undefined;
@@ -3107,6 +3126,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     frameDt = Math.min(1, Math.max(0, (ts - lastFrame) / 1000));
     environment(frameDt);
     lastFrame = ts;
+    if (__CITY_STRIP__ && stripCamera) {
+      const link = stripCamera.takeLink();
+      if (link && !options.follow?.active) {
+        camera.position.sub(controls.target);
+        controls.target.set(link.x, targetY(link.x, link.z), link.z);
+        camera.position.add(controls.target);
+      }
+    }
     // Watching a vehicle counts as using the camera, even while it stands still.
     if (options.follow?.vehicle) sliceInput.inputAt = performance.now();
     if (glideTo) {
@@ -3209,6 +3236,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // vehicle keeps the trip, as the east board does.
       const rects = Array.from(mosaic.areas.values(), a => a.bounds);
       followBounds = p => rects.some(r => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ) || mosaic.pending(p);
+      if (__CITY_STRIP__ && stripCamera) {
+        const mounted = followBounds;
+        followBounds = p => mounted(p) || stripCamera.contains(p) || !!onFarR16(p.x, p.z);
+      }
     } else if (fix && previewEast) {
       approachEast(fix.x, fix.z);
       if (!eastFailed && !eastRailFailed && !eastRail && (eastLoading || east)) followBounds = { ...b, maxX: eastBounds.maxX };
@@ -3232,6 +3263,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         clampTarget();
       }
     }
+    if (__CITY_STRIP__ && !drive) stripCamera?.frame(ts, controls.target, camera);
     watchCamera(camera.position, controls.target, camera.quaternion);
     treeDetail();
     parkPeople?.setSky(atm);
@@ -3725,6 +3757,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // A carried Map pose or Graphics rebuild supersedes the shot. Restore all
       // white stands before mosaic.point decides whether to clamp that pose.
       releaseEast();
+      if (__CITY_STRIP__) stripCamera?.remember(x, z);
       glideTo = null;
       pendingEastTarget = previewEast && !east && x > b.maxX && x <= eastBounds.maxX &&
         z >= eastBounds.minZ && z <= eastBounds.maxZ ? { x, z } : undefined;
@@ -3788,7 +3821,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       atm = a;
       const date = local(now), day = sceneryDay(date.doy);
       const season = () => {
+        const { epoch } = holiday;
         setHoliday(date);
+        if (holiday.epoch !== epoch) nightDirty = true; // 1180 Peachtree's sails change colour with it
         setGardenLightsDate(date);
         applySceneSeason(day);
       };
@@ -3816,6 +3851,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       whiteModel?.begin();
     },
     glide(x, z) {
+      if (__CITY_STRIP__) stripCamera?.cancel();
       // A loading area must not pull the camera back to a remembered point afterwards.
       mosaic?.cancelTarget();
       pendingNorthTarget = undefined;

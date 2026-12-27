@@ -8,10 +8,14 @@ const key = (x:number,z:number) => Math.floor(x/8)+','+Math.floor(z/8);
 export class RailTops {
   private cells = new Map<string,Face[]>();
   add(mesh: THREE.Mesh, railColour: string) {
+    for (const _ of this.addSteps(mesh, railColour)) { /* synchronous caller */ }
+  }
+  *addSteps(mesh: THREE.Mesh, railColour: string) {
     const g=mesh.geometry, pos=g.getAttribute('position'), col=g.getAttribute('color');
     const [[r,g2]]=builderColours([railColour],col);
     const vertices=g.index?.count ?? pos.count;
     for(let i=0;i<vertices;i+=3){
+      if(i%3072===0) yield 'north extension tops';
       const at=(offset:number)=>g.index?.getX(i+offset) ?? i+offset;
       if(Math.abs(col.getX(at(0))-r)>.0001 || Math.abs(col.getY(at(0))-g2)>.0001)continue;
       const point=(n:number)=>new THREE.Vector3().fromBufferAttribute(pos,at(n)).applyMatrix4(mesh.matrixWorld);
