@@ -1,5 +1,8 @@
 import { StripCamera, type StripHost } from './strip-camera';
 declare const __CITY_STRIP__: boolean;
+declare const __CITY_STRIP_PIN__: import('./tiles/runtime').Pin;
+declare const __CITY_STRIP_MASK__: import('./tiles/packets').Box;
+declare const __CITY_STRIP_TEST__: boolean;
 import type { MedianDeckAt } from '../terrain/freeway-median';
 import { TerminalRoute } from './terminal-route';
 import { grantFormation } from './grant-street';
@@ -487,19 +490,25 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // The east strip: its rows stand on Midtown rows, so only the Midtown board loads them.
   const streamEast = eastRowsOn(query);
   const mosaic = square && new square.SquareMosaic(DATA, midtown, midtown ? brookwoodGrid : undefined, beginRow, streamSouth, streamEast);
+  const bridge = __CITY_STRIP__ && typeof __CITY_STRIP_PIN__ !== 'undefined' && mosaic && streamEast
+    ? await import('./tiles/bridge').then(module =>
+      module.open(__CITY_STRIP_PIN__, __CITY_STRIP_MASK__, quality, options.signal))
+      .catch(() => undefined)
+    : undefined;
+  if (__CITY_STRIP__ && bridge && mosaic) mosaic.bridge = bridge;
   // Every area not loaded yet draws as the white study model (city/placeholder.ts). Its file loads
   // beside the board's build; it joins the scene before the first frame.
   const placeholderLoad = mosaic ? import('./placeholder').then(async m => {
-    const data = await m.loadPlaceholder(DATA, options.signal);
+    const data = __CITY_STRIP__ && bridge ? await m.loadPlaceholder(DATA,options.signal,{path:m.placeholderFile,bridge}) : await m.loadPlaceholder(DATA, options.signal);
     return data && { m, data };
   }).catch(error => { console.warn('City placeholder unavailable', error); return null; }) : Promise.resolve(null);
   // When streaming, the south rows' white comes in a file of its own, fetched beside the board's and
   // never waited for with it; without it a row just stays mounted.
   const southPlaceholder = mosaic && streamSouth
-    ? import('./placeholder').then(m => m.loadPlaceholder(DATA, options.signal, m.southPlaceholderFile)).catch(() => null)
+    ? import('./placeholder').then(m => __CITY_STRIP__ && bridge ? m.loadPlaceholder(DATA,options.signal,{path:m.southPlaceholderFile,bridge}) : m.loadPlaceholder(DATA, options.signal, m.southPlaceholderFile)).catch(() => null)
     : Promise.resolve(null);
   const eastPlaceholder = mosaic && streamEast
-    ? import('./placeholder').then(m => m.loadPlaceholder(DATA, options.signal, m.eastPlaceholderFile)).catch(() => null)
+    ? import('./placeholder').then(m => __CITY_STRIP__ && bridge ? m.loadPlaceholder(DATA,options.signal,{path:m.eastPlaceholderFile,bridge}) : m.loadPlaceholder(DATA, options.signal, m.eastPlaceholderFile)).catch(() => null)
     : Promise.resolve(null);
   let placeholder: Placeholder | null = null;
   // White as the far form (city/far-board.ts; Sam's option B, 2026-11-28): Low's mosaic draws each
@@ -1228,6 +1237,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   perf.phase('city:renderer');
 
   const scene = new THREE.Scene();
+  if (__CITY_STRIP__ && bridge) scene.add(bridge.root);
   // `?perf&freeze=off` keeps three.js recomposing every static matrix each frame, for A/B runs.
   const freezeOn = !(perfEnabled && new URLSearchParams(location.search).get('freeze') === 'off');
   if (freezeOn) freezeSelf(scene);
@@ -1668,6 +1678,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     // Follow the mounted footprint, so a row that is missing or failed leaves no crowns over the table.
     if (perimeter) edgePlanes(square!.mountedBounds(rects)).forEach((plane, i) => perimeter[i].copy(plane));
+    if (__CITY_STRIP__ && bridge) {
+      const [minX,minZ,maxX] = bridge.mask;
+      return square!.mosaicPlinth([{minX,minZ,maxX,maxZ:mosaic!.southEdge}],terrain!.bottomY);
+    }
     return square!.mosaicPlinth(rects, terrain!.bottomY);
   }
   // Set once the prewarm scheduler exists (below); an area mounting before then is covered by its first run.
@@ -1903,7 +1917,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   // Streaming (docs/streaming-plan.md), on unless ?stream=0 (=eager: every permitted demotion). 1b: a white-floor board (R16) unmounts to its white placeholder when unwanted and
   // over budget; today's 12 areas are pinned.
-  const stream: StreamCity | undefined = mosaic && square && streaming !== 'off' ? new StreamCity({
+  const stream: StreamCity | import('./tiles/driver').Driver | undefined = mosaic && square && streaming !== 'off'
+    ? new (__CITY_STRIP__ && bridge ? bridge.driverClass({
+      pending: () => mosaic.pendingTarget,
+      ready: id => !!eastFar?.rows.includes(id),
+      unavailable: id => !!eastFar?.unavailable?.(id),
+      retry: () => mosaic.rerun(),
+    }) : StreamCity)({
     // The board manifest (city/stream/boards.ts). Far-floor boards stay pinned until 1a frees detail.
     boards: boardsFromSections().filter(b => b.pinned || mosaic.loads(b.id))
       .map(b => ({ id: b.id, bounds: b.bounds, floor: b.floor, pinned: b.pinned || b.floor === 'far' })),
@@ -1972,6 +1992,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   /** East rows on screen that aren't built, in colour (east-far.ts). */
   const eastFar = square && mosaic?.east && terrain && grid ? square.createEastFar({
     dataRoot: DATA, quality, sceneZeroM: grid.manifest.vertical.sceneZeroNavd88M, signal: options.signal,
+    ...(__CITY_STRIP__ && bridge ? { bridge } : {}),
     view: eastFarView,
     strip: square.eastRows.map(id => square.boardBounds[id]).reduce((s, b) => ({ minX: Math.min(s.minX, b.minX), maxX: Math.max(s.maxX, b.maxX), minZ: Math.min(s.minZ, b.minZ), maxZ: Math.max(s.maxZ, b.maxZ) })),
     mounted: id => mosaic.areas.has(id as never),
@@ -1999,6 +2020,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (i >= 0) scenery.splice(i, 1);
       try { mosaic.unmount(id as never); }
       catch (error) { console.warn('City streaming: unmount refused', error); return; }
+      if (__CITY_STRIP__) bridge?.driver?.leave(id);
       parkAreas.delete(id);
       parkPeople?.removeBoard(id);
       updatePlinth(mosaicBase());
@@ -2213,7 +2235,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     return null;
   }
-  const adapter = __CITY_STRIP__ ? (window as Window & { strip?: StripHost }).strip : undefined;
+  const adapter: StripHost | undefined = __CITY_STRIP__ ? bridge ?? (window as Window & { strip?: StripHost }).strip : undefined;
   const stripCamera = __CITY_STRIP__ && adapter && (!adapter.scene || adapter.scene === scene) ? new StripCamera(adapter) : undefined;
   const onFarR16 = (x: number, z: number) => {
     const r = square?.boardBounds.r16;
@@ -2399,6 +2421,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     camera.aspect = w / h;
     if (mosaic && !drive) {
       controls.maxDistance = midtown ? Math.max(32000, 11700 / Math.max(.25, camera.aspect)) : Math.max(11000, 9600 / Math.max(.25, camera.aspect));
+      if (__CITY_STRIP__ && bridge) {
+        const frame = square!.fullBoardFrame(mosaic.southEdge,bridge.mask[1],true,camera.aspect);
+        controls.maxDistance = Math.max(controls.maxDistance,frame.distance);
+      }
       camera.far = Math.max(20000, controls.maxDistance + 4000);
     }
     camera.updateProjectionMatrix();
@@ -2597,7 +2623,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       approachNorth(1400, 0);
     };
     const frameFullBoard = (includeNorth = false) => {
-      const frame = square!.fullBoardFrame(1100, mosaic.framedNorthEdge(includeNorth), midtown, camera.aspect);
+      const frame = square!.fullBoardFrame(__CITY_STRIP__ && bridge ? mosaic.southEdge : 1100, __CITY_STRIP__ && bridge ? bridge.mask[1] : mosaic.framedNorthEdge(includeNorth), midtown, camera.aspect);
+      if (__CITY_STRIP__ && bridge) {
+        controls.maxDistance = Math.max(controls.maxDistance,frame.distance);
+        const x = (bridge.mask[0] + bridge.mask[2])/2;
+        mosaic.remember(x,frame.targetZ);
+        setView(frame.azimuth,frame.tilt,frame.distance,x,frame.targetZ);
+        return;
+      }
       mosaic.remember(400, frame.targetZ);
       setView(frame.azimuth, frame.tilt, Math.min(controls.maxDistance, frame.distance), 400, frame.targetZ);
     };
@@ -2802,6 +2835,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       floyd?.setNight(night);
       eastRail?.setNight(night, mosaic?.areas.get('east-s10')?.terrainTriangles);
       eastFar?.setNight(night);
+      if (__CITY_STRIP__ && bridge) bridge.night.value = night;
       hyatt?.setNight(night);
       parking260?.setNight(night);
       marquis?.setNight(night);
@@ -2998,6 +3032,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // follow never frames a consist that a board edge or tunnel mouth has cut away.
   const busDrawn = (x: number, z: number) => edges.every(plane => plane.distanceToPoint(new THREE.Vector3(x, 0, z)) >= 0);
   function locate(v: Followed, states: ReturnType<typeof options.trains>): Fix | null {
+    if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && v.id === 'study-train')
+      return (window as Window & { simulatedFix?: Fix }).simulatedFix ?? null;
     if (v.kind === 'train') {
       const t = states.find(s => s.id === v.id);
       if (!t) return null;
@@ -3570,6 +3606,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const attachPlaceholder = (loaded: Awaited<typeof placeholderLoad>, late: boolean) => {
     if (!loaded || options.signal?.aborted || cityDisposed) { placeholderSettled(); return; }
     const p = placeholder = loaded.m.createPlaceholder(loaded.data, {
+      ...(__CITY_STRIP__ && bridge ? { bridge } : {}),
       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
       // A dissolve that ends (or an area shown again) changes what casts shadows: redraw Low's
       // manual shadow map then, not every frame of the dissolve.
@@ -3590,7 +3627,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (!rows || options.signal?.aborted || cityDisposed) return;
       const attach = (rows: NonNullable<Awaited<typeof file>>, whole = false) => {
         // The east strip's rows share one or two meshes (one draw, not one per row).
-        const batched = file === eastPlaceholder ? p.addBatch(rows) : null;
+        const batched = __CITY_STRIP__ && bridge ? null : file === eastPlaceholder ? p.addBatch(rows) : null;
         if (freezeOn) for (const m of batched ?? []) freezeStatic(m);
         for (const d of rows) {
           const id = d.area.id, mesh = batched ? null : p.addArea(d), area = mosaic!.areas.get(id as never);
@@ -3620,6 +3657,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // the renderer and canvas exist now, and the caller disposes a City it no longer wants (main.ts).
   await breathe(0);
   // Wait briefly: a file that misses this dissolves in when it arrives (appear), so ready never waits on it.
+  if (__CITY_STRIP__ && bridge) await Promise.all([placeholderLoad,southPlaceholder,eastPlaceholder]);
   const early = await Promise.race([placeholderLoad.then(p => ({ p })), new Promise<null>(r => setTimeout(() => r(null), 400))]);
   if (early) attachPlaceholder(early.p, false);
   else void placeholderLoad.then(p => attachPlaceholder(p, true));
@@ -3750,7 +3788,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     dusting.value = 0;
     showGlass(false);
   }
-  return {
+  const cityView: CityView = {
     pause: pauseRendering,
     resume() {
       if (renderer.getContext().isContextLost()) return false;
@@ -3764,7 +3802,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     hasPeople: !!figures,
     buses,
     get hasTraffic() { return !!(traffic?.group.children.length || arterials?.group.children.length || midtownArterials?.group.children.length); },
-    bounds: b,
+    bounds: __CITY_STRIP__ && bridge && mosaic ? { ...mosaic.bounds, minZ: bridge.mask[1] } : b,
     quality,
     lookAt(x, z, view) {
       // A carried Map pose or Graphics rebuild supersedes the shot. Restore all
@@ -3808,6 +3846,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       approachMosaic(controls.target.x, controls.target.z);
     },
     onBoard(x, z, eventually = false) {
+      if (__CITY_STRIP__ && stripCamera?.contains({x,z})) return true;
       if (eventually && mosaic) return mosaic.covers(x, z);
       const p = pointOnBoard(x, z);
       return Math.hypot(p.x - x, p.z - z) < 1;
@@ -3880,6 +3919,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       whiteModel?.dispose();
       cityDisposed = true;
       placeholder?.dispose();
+      if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__) {
+        const probe = window as Window & { stripTest?: { cityView: CityView } };
+        if (probe.stripTest?.cityView === cityView) delete probe.stripTest;
+      }
+      if (__CITY_STRIP__) bridge?.dispose();
       eastFar?.dispose();
       stopGestures?.();
       directDrag?.dispose();
@@ -3920,6 +3964,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       renderer.domElement.remove();
     },
   };
+  if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__)
+    Object.assign(window, { stripTest: { bridge, cityView, camera, controls, renderer, mosaic, eastFar, placeholder, follow: options.follow } });
+  return cityView;
 }
 
 /**

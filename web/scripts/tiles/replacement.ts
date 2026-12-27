@@ -18,7 +18,7 @@ export function replacement(id:string,replace:(a:string,b:string)=>void){
   }
   if(id.endsWith('/city/city.ts')){
     replace('  const DATA = `${BASE}/data`;','  if(tilesEnabled)options={...options,whiteModel:false};\n  const DATA = `${BASE}/data`;');
-    replace('? new StreamCity({','? new (tilesEnabled?LayerSelection:StreamCity)({ retry:()=>mosaic.rerun(),');
+    replace(': StreamCity)({',': tilesEnabled?LayerSelection:StreamCity)({ retry:()=>mosaic.rerun(),');
     // Let Three collect the scene lights before its first depth pass. Without
     // City's white opening the first caster otherwise sees an empty light set.
     replace('    if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) perf.shadowUpdate();',`    const deferDepth=tilesEnabled&&!firstFrame&&renderer.shadowMap.enabled&&renderer.shadowMap.needsUpdate;
@@ -55,15 +55,15 @@ export function replacement(id:string,replace:(a:string,b:string)=>void){
     replace('if (!this.patches.has(id) && calls(id)) lastRow =','if (!independent(id) && !this.patches.has(id) && calls(id)) lastRow =');
     replace('if (this.areas.has(this.stem(id)) && (now || this.headingFor(id)))','if ((independent(id)||this.areas.has(this.stem(id))) && (now || this.headingFor(id)))');
     replace('const parentIn = this.areas.has(southRows','const parentIn = tilesEnabled || this.areas.has(southRows');
-    replace('private northBarred() { return this.east','private northBarred() { return !tilesEnabled && this.east');
+    replace('private northBarred() { return','private northBarred() { return !tilesEnabled &&');
     // R16 needs the station's joined structures, but never a chain of intervening sections.
     replace('const row = midtownRows.slice(0, lastRow + 1).find',`const row = tilesEnabled&&!this.fullBoard&&lastRow>=midtownRows.indexOf('brookwood-station')
         && !midtownRows.slice(0,midtownRows.indexOf('brookwood-station')).some(id=>
           !this.areas.has(id)&&(inside(bounds[id],target.x,target.z,100)||sought(id)))
         ? (['brookwood-station','r16'] as const).find(id=>!this.areas.has(id)&&midtownRows.indexOf(id)<=lastRow)
         : midtownRows.slice(0, lastRow + 1).find`);
-    replace('const load: Promise<void> = start().then(added => {','const load: Promise<void> = section(direction,start,dropped).then(added => {');
-    replace('ready: built => this.beforeMount?.(built),','ready: async built => {validateBuilt(built,dropped);await this.beforeMount?.(built);validateBuilt(built,dropped,true);},');
+    replace(': start()).then(added => {',': section(direction,start,dropped)).then(added => {');
+    replace(': built => this.beforeMount?.(built),',': async built => {validateBuilt(built,dropped);await this.beforeMount?.(built);validateBuilt(built,dropped,true);},');
     replace('this.loading.delete(direction); this.inflight.delete(load);',
       'this.loading.delete(direction); this.inflight.delete(load); if(!signal.aborted&&retryAfterRelease(direction))queueMicrotask(()=>this.latest?.());');
     return "import {independent,section,validateBuilt,retryAfterRelease} from '../../scripts/tiles/selection';";

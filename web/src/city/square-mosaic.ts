@@ -115,7 +115,9 @@ export function mosaicPlinth(rects: Rect[], bottom: number) {
   return base;
 }
 
+declare const __CITY_STRIP__: boolean;
 export class SquareMosaic {
+  declare bridge?: import('./tiles/bridge').Bridge;
   /** `south`: load the south band's rows when wanted (streaming: on unless ?stream=0).
    * `east`: load the east strip's rows too (?east=1, with streaming). */
   constructor(private readonly dataRoot: string, readonly midtown = false, private readonly brookwood?: BrookwoodGrid,
@@ -267,7 +269,7 @@ export class SquareMosaic {
    * request it (east plan §2: the two together are over the heap ceiling). Walking into R16 itself
    * or following a vehicle there still loads it.
    */
-  private northBarred() { return this.east && (this.eastWanted || eastRows.some(id => this.patches.has(id))); }
+  private northBarred() { return !(__CITY_STRIP__ && this.bridge) && this.east && (this.eastWanted || eastRows.some(id => this.patches.has(id))); }
   /** An east row is being asked for (gate open or held): R16 stays out meanwhile, so it can't rebuild before the row. */
   private eastWanted = false;
   /** An east row is wanted: Show full board's hold on R16 ends. */
@@ -395,6 +397,12 @@ export class SquareMosaic {
     this.requested = requested;
     for (const id of this.failed) if (!requested.includes(id)) { this.failed.delete(id); this.onForget?.(id); }
     for (const direction of requested) {
+      // lookAt runs before the observer sees the new camera. Its explicit
+      // request wins even when the last displayed pose was in Buckhead.
+      if (__CITY_STRIP__ && this.bridge && direction === 'r16' &&
+          !(this.wanted && inside(bounds.r16,this.wanted.x,this.wanted.z)) &&
+          (this.bridge.yielding || (inside(bounds['east-s1'],target.x,target.z) &&
+            !inside(bounds.r16,target.x,target.z)))) continue;
       const id = direction === 'north' || direction === 'south' ? `${direction}-band` as const : direction;
       if (this.patches.has(id) || this.loading.has(direction) || this.failed.has(direction) || signal.aborted) continue;
       this.loading.add(direction);
@@ -420,10 +428,15 @@ export class SquareMosaic {
       // Capture synchronously at request time, but route a capture error through the same cleanup.
       const start = async () => addSection(direction, this.areas, quality, signal, {
         northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot,
-        ...this.beginRow?.(direction), ready: built => this.beforeMount?.(built),
+        ...this.beginRow?.(direction), ready: __CITY_STRIP__ && this.bridge ? async built => {
+          this.bridge?.driver?.validate(built,dropped);
+          await this.beforeMount?.(built);
+          this.bridge?.driver?.validate(built,dropped);
+        } : built => this.beforeMount?.(built),
         southRows: this.south, eastRows: this.east, turn,
       });
-      const load: Promise<void> = start().then(added => {
+      const load: Promise<void> = (__CITY_STRIP__ && this.bridge?.driver
+        ? this.bridge.driver.section(direction,start,dropped) : start()).then(added => {
         if (signal.aborted) { for (const area of added.values()) area.dispose(); return; }
         for (const [id, area] of added) this.patches.set(id, area);
         const p = this.wanted;

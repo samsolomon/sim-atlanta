@@ -1,0 +1,277 @@
+import { createHash } from 'node:crypto';
+import { Group, MeshBasicMaterial } from 'three';
+import { afterEach, expect, it, vi } from 'vitest';
+import { Reader, type Pin, type Ref, type MeshPacket } from './packets';
+import { cost, limits, Selection, together } from './selection';
+import { geometry } from './upload';
+import { StripRuntime, type Host } from './runtime';
+
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>(r => { resolve = r; });
+  return { promise, resolve };
+}
+function stage() { return { value: 1, attach: vi.fn(), dispose: vi.fn() }; }
+const signal = () => new AbortController().signal;
+
+it('holds a failed group through the late sibling, even after scene replacement', async () => {
+  const old = new Selection('low'), next = new Selection('low');
+  const late = deferred<void>(), ready = stage();
+  const work = old.replace('row', cost(90), cost(45), async () => {
+    await together([Promise.reject(Error('corrupt')), late.promise]);
+    return ready;
+  });
+  await Promise.resolve();
+  expect(old.total()).toEqual(cost(90));
+  old.dispose();
+  await expect(work).rejects.toThrow();
+  expect(old.total()).toEqual(cost(90));
+  await next.replace('row', cost(90), cost(45), async () => ready);
+  late.resolve();
+  await vi.waitFor(() => expect(old.total()).toEqual(cost(0)));
+  expect(ready.attach).toHaveBeenCalledOnce();
+  expect(next.total()).toEqual(cost(45));
+});
+
+it('rejects before dispatch, and checks the live owner again after upload', async () => {
+  const selection = new Selection('low'), owner = new AbortController();
+  const prepare = vi.fn(async () => stage());
+  owner.abort();
+  await expect(selection.replace('base', cost(9), cost(4), prepare, owner.signal)).rejects.toThrow();
+  expect(prepare).not.toHaveBeenCalled();
+  const outgoing = stage(), incoming = stage(), done = deferred<void>();
+  await selection.replace('base', cost(9), cost(4), async () => outgoing);
+  const task = selection.replace('base', cost(9), cost(5), async () => { await done.promise; return incoming; });
+  selection.cancel('base');
+  await expect(task).rejects.toThrow();
+  expect(selection.total()).toEqual(cost(13));
+  done.resolve();
+  await vi.waitFor(() => expect(incoming.dispose).toHaveBeenCalledOnce());
+  expect(incoming.attach).not.toHaveBeenCalled();
+  expect(outgoing.dispose).not.toHaveBeenCalled();
+  selection.dispose();
+  selection.dispose();
+  expect(outgoing.dispose).toHaveBeenCalledOnce();
+});
+
+it.each(['low', 'high'] as const)('keeps the reserve through both orders of overlap on %s', async tier => {
+  const s = new Selection(tier);
+  const start = vi.fn(async () => stage());
+  const cap = limits[tier];
+  await s.replace('current', cap, cap, start);
+  for (const delta of [cost(1), cost(0,1), cost(0,0,1), cost(-1), cost(NaN)])
+    await expect(s.replace('next', delta, cost(0), start)).rejects.toThrow();
+  expect(start).toHaveBeenCalledOnce();
+  expect(cap.draws).toBe(220);
+  expect(cap.bytes).toBe((tier === 'low' ? 98 : 208)*2**20);
+});
+
+function ref(bytes: Uint8Array): Ref {
+  return { hash: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
+}
+const text = (s: string) => new TextEncoder().encode(s);
+
+it('times out a body that stalls after headers and cancels its reader', async () => {
+  vi.useFakeTimers();
+  const cancel = vi.fn(), prepared = stage();
+  const reader = new Reader(async () => new Response(new ReadableStream({ cancel })));
+  const s = new Selection('low', 30);
+  const work = s.replace('body', cost(10), cost(0), async signal => {
+    await reader.packet(ref(text('ok')), signal);
+    return prepared;
+  });
+  const failed = expect(work).rejects.toThrow('deadline');
+  await vi.advanceTimersByTimeAsync(31);
+  await failed;
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(prepared.attach).not.toHaveBeenCalled();
+  expect(s.total()).toEqual(cost(0));
+});
+
+it('verifies the JSON body and the decoded layout separately and refuses redirects', async () => {
+  const encoded = JSON.stringify(btoa('ok'));
+  const get = vi.fn(async () => new Response(encoded));
+  const reader = new Reader(get);
+  const spec = { ...ref(text('ok')), base64: ref(text(encoded)) };
+  expect(await reader.packet(spec, signal())).toEqual(text('ok').buffer);
+  expect(get).toHaveBeenCalledWith('/strip/v1/'+spec.base64.hash+'.json', expect.objectContaining({ redirect: 'error' }));
+  await expect(reader.packet({ ...spec, ...ref(text('no')) }, signal())).rejects.toThrow('digest');
+  await expect(reader.packet({ ...spec, base64: ref(text('x'.repeat(encoded.length))) }, signal())).rejects.toThrow('digest');
+  await expect(reader.packet(ref(text('x')), signal())).rejects.toThrow('Oversized');
+});
+
+it('expires the scene on a missing immutable sibling, with no retry or repin', async () => {
+  const get = vi.fn(async () => new Response('', { status: 404 }));
+  const r = new Reader(get);
+  for (let i = 0; i < 2; i++) await expect(r.packet(ref(text('x')), signal())).rejects.toThrow('Expired');
+  expect(get).toHaveBeenCalledOnce();
+});
+
+it('rejects unknown attribute encodings and out-of-range indices before upload', () => {
+  const spec: MeshPacket = { ...ref(new Uint8Array(48)), layout: {
+    p: ['Uint16Array',0,6], n: ['Int8Array',12,6], c: ['Uint8Array',18,6],
+    style: ['Int8Array',24,2], base: ['Int16Array',26,2], idx: ['Uint16Array',30,3],
+  }};
+  const bytes = new ArrayBuffer(48);
+  const g = geometry(spec, bytes);
+  expect(g.attributes.position.normalized).toBe(true);
+  expect(g.attributes.aBase.normalized).toBe(false);
+  new Uint16Array(bytes)[15] = 2;
+  expect(() => geometry(spec, bytes)).toThrow('triangles');
+  spec.layout.p[0] = 'Int16Array';
+  expect(() => geometry(spec, bytes)).toThrow('attribute');
+});
+
+// Exercise the actual scene-owned reader and staging path without an external bake.
+function fixture() {
+  const files = new Map<string, Uint8Array<ArrayBuffer>>();
+  function store(data: Uint8Array<ArrayBuffer>) {
+    const r = ref(data);
+    files.set('/strip/v1/'+r.hash+'.json', data);
+    return r;
+  }
+  const put = (v: unknown) => store(text(JSON.stringify(v)));
+  const hash = 'a'.repeat(64);
+  const fallback: MeshPacket = { ...store(new Uint8Array(26)), layout: {
+    p: ['Uint16Array',0,3], n: ['Int8Array',6,3], c: ['Uint8Array',9,3],
+    style: ['Int8Array',12,1], base: ['Int16Array',14,1], idx: ['Uint16Array',16,3],
+  }};
+  const rows = Array.from({length:36}, (_,k) => {
+    const i = k%6, j = Math.floor(k/6), x = -1000 + i*800, z = -11300+j*800;
+    const coverage = [x,z,Math.min(3500,x+800),z+800];
+    return { key: [0,37+i,26+j].join('/'), coverage, bounds: coverage, fallback,
+      low: { width: 800 }, high: { width: 1152 } };
+  });
+  const parts = { board: fallback, east: fallback, south: fallback };
+  const pin: Pin = { schema: 1, look: put({ release: hash, upper: { '6/0/0': fallback, '5/1/1': fallback },
+      rows: { east: [{ key: 'one' }] }, parents: { east: {} }, coverage: { backing: parts, styles: parts } }),
+    strip: put({ schema: 1, prior: hash, mask: [-1000,-11300,3500,-6500], rows }) };
+  const host: Host = { root: new Group(), masses: new MeshBasicMaterial(), paint: vi.fn(), upload: vi.fn(async () => {}) };
+  const get = vi.fn(async (url: RequestInfo | URL) => new Response(files.get(String(url))));
+  return { host, pin, get, files };
+}
+
+it('pins once per scene and publishes all 36 parents after upload, then detaches them', async () => {
+  const { host, pin, get } = fixture();
+  const runtime = new StripRuntime(pin, host, 'low', get);
+  pin.look.hash = 'b'.repeat(64);
+  await runtime.base();
+  await runtime.base();
+  expect(get).toHaveBeenCalledTimes(38);
+  expect(host.root.children[0].children).toHaveLength(36);
+  expect(host.upload).toHaveBeenCalledOnce();
+  runtime.dispose();
+  expect(host.root.children).toHaveLength(0);
+  expect(runtime.selection.total()).toEqual(cost(0));
+});
+
+it('does not publish a corrupt parent set or a stale pair', async () => {
+  const { host, pin, get, files } = fixture();
+  files.values().next().value![0] = 1;
+  await expect(new StripRuntime(pin, host, 'low', get).base()).rejects.toThrow('digest');
+  const wrong = text(JSON.stringify({ release: 'b'.repeat(64) }));
+  pin.look = ref(wrong);
+  files.set('/strip/v1/'+pin.look.hash+'.json', wrong);
+  await expect(new StripRuntime(pin, host, 'low', get).base()).rejects.toThrow('Mismatched');
+  expect(host.upload).not.toHaveBeenCalled();
+  expect(host.root.children).toHaveLength(0);
+});
+
+it('disposes a late renderer result after scene replacement', async () => {
+  const { host, pin, get } = fixture();
+  const entered = deferred<Group>(), late = deferred<void>();
+  host.upload = async g => { entered.resolve(g); await late.promise; };
+  const scene = new StripRuntime(pin, host, 'low', get);
+  const work = scene.base();
+  const staged = await entered.promise;
+  const free = vi.spyOn((staged.children[0] as import('three').Mesh).geometry, 'dispose');
+  scene.dispose();
+  await expect(work).rejects.toThrow();
+  expect(scene.selection.total().bytes).toBeGreaterThan(0);
+  late.resolve();
+  await vi.waitFor(() => expect(free).toHaveBeenCalledOnce());
+  expect(scene.selection.total().bytes).toBe(0);
+  expect(host.root.children).toHaveLength(0);
+});
+
+it('keeps the construction ticket through native cancellation after the body deadline', async () => {
+  vi.useFakeTimers();
+  const pending = deferred<void>();
+  const reader = new Reader(async () => new Response(new ReadableStream({ cancel: () => pending.promise })));
+  const s = new Selection('low', 50);
+  const request = s.replace('pending', cost(21), cost(5), async signal => {
+    await reader.packet(ref(text('a')), signal);
+    return stage();
+  });
+  const timeout = expect(request).rejects.toThrow('deadline');
+  await vi.advanceTimersByTimeAsync(51);
+  await timeout;
+  expect(s.total()).toEqual(cost(21));
+  pending.resolve();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(s.total()).toEqual(cost(0));
+});
+
+it('never starts a scene or its Worker under an already cancelled owner', async () => {
+  const { host, get, pin } = fixture();
+  const scene = new StripRuntime(pin, host, 'low', get, 8000, AbortSignal.abort());
+  await expect(scene.layer('east')).rejects.toThrow('Disposed');
+  expect(get).not.toHaveBeenCalled();
+});
+
+it('withdraws a pending Worker and ignores late replies', async () => {
+  const { unpack } = await import('./upload');
+  const stop = vi.fn(), send = vi.fn();
+  vi.stubGlobal('Worker', class {
+    terminate = stop;
+    postMessage = send;
+  });
+  const controller = new AbortController();
+  const task = unpack({ kind: 'compact', data: new ArrayBuffer(10), raw: 100 }, controller.signal);
+  expect(send).toHaveBeenCalledOnce();
+  controller.abort();
+  await expect(task).rejects.toThrow();
+  expect(stop).toHaveBeenCalledOnce();
+});
+
+it('keeps the previous group when a replacement upload fails or is over budget', async () => {
+  const s = new Selection('low'), old = stage();
+  await s.replace('set', cost(81), cost(70), async () => old);
+  await expect(s.replace('set', cost(limits.low.bytes), cost(0), async () => stage())).rejects.toThrow('budget');
+  await expect(s.replace('set', cost(30), cost(20), async () => { throw Error('upload failed'); })).rejects.toThrow('upload');
+  expect(s.total()).toEqual(cost(70));
+  expect(old.dispose).not.toHaveBeenCalled();
+  const next = stage();
+  await s.replace('set', cost(30), cost(20), async () => next);
+  expect(next.attach.mock.invocationCallOrder[0]).toBeLessThan(old.dispose.mock.invocationCallOrder[0]);
+  expect(s.total()).toEqual(cost(20));
+});
+
+it.each(['5/1/1','6/0/0'])('charges both upper draws and both index streams for %s',async id=>{
+  const {pin,files,host,get}=fixture();
+  const payload=new Uint8Array(8);
+  const packet={...ref(payload),raw:120,ext:'bin'};
+  files.set('/strip/v1/'+packet.hash+'.bin',payload);
+  const look=JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.look.hash+'.json')));
+  look.upper[id]=packet;
+  const data=text(JSON.stringify(look));
+  pin.look=ref(data);
+  files.set('/strip/v1/'+pin.look.hash+'.json',data);
+  vi.stubGlobal('Worker',class {
+    onmessage?: (e:unknown)=>void;
+    postMessage(){ this.onmessage?.({data:{kind:'upper',idx:new Uint32Array(6),indices:new Uint32Array(9)}}); }
+    terminate(){}
+  });
+  const rt=new StripRuntime(pin,host,'low',get);
+  await rt.rows();
+  const baseline=rt.selection.total();
+  rt.selection.charge('host',cost(0,0,219));
+  await expect(rt.layer(id)).rejects.toThrow('draws');
+  rt.selection.charge('host',cost(0,limits.low.triangles,0));
+  await expect(rt.layer(id)).rejects.toThrow('triangles');
+  rt.selection.release('host');
+  await rt.layer(id);
+  expect(rt.selection.total()).toEqual(cost(baseline.bytes+240,5,2));
+  rt.dispose();
+});

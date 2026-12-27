@@ -44,9 +44,23 @@ export const CITY_EAST_AREAS = [
   { minX: 1800, maxX: 3500, minZ: 1100, maxZ: 1500 },
 ];
 
+declare const __CITY_STRIP__: boolean;
+declare const __CITY_STRIP_MASK__: number[];
+// Before the first City, Map can offer the pinned mask. Once City has
+// tried it, the last completed scene says whether it can actually land.
+let stripAvailable = true;
+export function acceptsStrip(minZ: number) {
+  return stripAvailable = typeof __CITY_STRIP_MASK__ !== 'undefined' && minZ <= __CITY_STRIP_MASK__[1];
+}
+export function stripDestination(x: number,z: number) {
+  if (typeof __CITY_STRIP_MASK__ === 'undefined') return false;
+  const [left,top,right,bottom] = __CITY_STRIP_MASK__;
+  return x >= left && x <= right && z >= top && z < bottom;
+}
 const within = (r: typeof CITY_AREA, x: number, z: number) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
 
 export function inCityArea(x: number, z: number, east = typeof location !== 'undefined' && eastRowsOn(new URLSearchParams(location.search))): boolean {
+  if (__CITY_STRIP__ && east && stripAvailable && stripDestination(x,z)) return true;
   return within(CITY_AREA, x, z) || (east && CITY_EAST_AREAS.some(r => within(r, x, z)));
 }
 

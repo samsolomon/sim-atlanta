@@ -1,3 +1,4 @@
+import { stripTiming } from './timing';
 // The optional study supplies the strip adapter.
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -45,8 +46,8 @@ export default (env:any)=>{
     }
     if(id.endsWith('/city/city.ts')){
       // Exercise City's public lookAt in the study, independently of __setView.
-      replace('  return {\n    pause: pauseRendering,',
-        '  return (window as any).__studyCity = {\n    pause: pauseRendering,');
+      replace('  const cityView: CityView = {\n    pause: pauseRendering,',
+        '  const cityView = (window as any).__studyCity = {\n    pause: pauseRendering,');
       replace('    pause: pauseRendering,',
         '    placeholderVisible: (id:string) => !!placeholder?.entries.get(id)?.visible, pause: pauseRendering,');
       if(env.mode==='camera-test'){
@@ -82,23 +83,24 @@ export default (env:any)=>{
     if(id.endsWith('/city/east-far.ts')){
       // Give colour one retry before yielding to the plain backing. Later
       // retries keep running even after the destination is reachable.
-      replace('    group,\n    /** City', `    group,
+      replace('    /** City\'s darkness,', `
     unavailable(id:string) {
       const state = inputs.get(id);
       return failed.has(id) ? !state || state.retries >= 1 : (state?.retries ?? 0) >= 2;
     },
-    /** City`);
+    /** City's darkness,`);
       // Bound the pending S1 detail reservation even if the initial fetch hangs.
-      replace("if (row === 'r16' || state.retries)", "if (row === 'r16' || state.retries || (enabled && row === 'east-s1'))");
+      replace("if (row === 'r16' || state.retries", "if (row === 'r16' || state.retries || (enabled && row === 'east-s1')");
       // The first far material unlocks the 36 parents. At the S1 opening
       // near builds can stay busy for seconds after the row is visible.
       // Consume the opportunity even on an idle tick or a withdrawn load.
-      replace('if (view.busy && !early) return;',
-        'const opening = (window as any).strip?.takeOpening(row); if (view.busy && !early && !opening) return;');
+      replace('const opening = __CITY_STRIP__ && o.bridge?.takeOpening(row);',
+        'const opening = (window as any).strip?.takeOpening(row);');
       replace('    return { texture, land, masses };',
         '    (window as any).strip?.materials(land.material,masses.material); return { texture, land, masses };');
       return code;
     }
   }});
+  base.plugins.push(stripTiming());
   return base;
 };

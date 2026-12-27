@@ -440,7 +440,9 @@ export function farWindows(draw: THREE.BufferGeometry, parts: readonly THREE.Buf
 
 type Held = FarRow & { railGround?: Pick<PlaceholderAreaData, 'area' | 'ground'>; shown: boolean; joined?: boolean; lamps?: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; peak: number }[] };
 
+declare const __CITY_STRIP__: boolean;
 export function createEastFar(o: {
+  bridge?: import('./tiles/bridge').Bridge;
   dataRoot: string; quality: TerrainQuality; sceneZeroM: number; signal?: AbortSignal;
   /** The box around every east row: the one map they are all painted on. */
   strip: Rect;
@@ -539,7 +541,7 @@ export function createEastFar(o: {
     const signals = [state.controller.signal, ...(o.signal ? [o.signal] : [])];
     // Leave ordinary east downloads alone. A background retry can have
     // a crossing queued behind it, so bound that wait like an R16 load.
-    if (row === 'r16' || state.retries) signals.push(AbortSignal.timeout(5000));
+    if (row === 'r16' || state.retries || (__CITY_STRIP__ && o.bridge && row === 'east-s1')) signals.push(AbortSignal.timeout(5000));
     const signal = AbortSignal.any(signals);
     const get = async <T>(file: string, read: (response: Response) => Promise<T>) => {
       try {
@@ -640,6 +642,10 @@ export function createEastFar(o: {
 
   return {
     group,
+    ...(__CITY_STRIP__ && o.bridge ? { unavailable(id: string) {
+      const state = inputs.get(id);
+      return failed.has(id) ? !state || state.retries >= 1 : (state?.retries ?? 0) >= 2;
+    }} : {}),
     /** City's darkness, for the far forms that have lamps. */
     setNight(value: number) {
       night.value = value;
@@ -655,6 +661,10 @@ export function createEastFar(o: {
       const view = o.view();
       if (!view) return;
       wanted = farRows(view, new Set(held.keys()));
+      if (__CITY_STRIP__ && o.bridge) {
+        let east = 0;
+        wanted = wanted.filter(id => id === 'r16' || ++east <= 4);
+      }
       if (preparing && !wanted.includes('r16')) wanted.push('r16');
       for (const row of [...held.keys()]) if (!wanted.includes(row)) drop(row);
       if (!held.size) dropStrip();
@@ -673,7 +683,8 @@ export function createEastFar(o: {
       // A continuous chain of near builds otherwise holds visible I-20
       // behind Brookwood. Hidden standbys still wait their turn.
       const early = view.colour && row === 'east-s11' && !view.built.includes(row);
-      if (view.busy && !early) return;
+      const opening = __CITY_STRIP__ && o.bridge?.takeOpening(row);
+      if (view.busy && !early && !opening) return;
       loading = row;
       // Waiting rows do not occupy the load slot.
       const pending = request(row, now).finally(() => { loading = undefined; });
