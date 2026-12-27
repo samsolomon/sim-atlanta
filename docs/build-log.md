@@ -7903,3 +7903,9 @@ Keeping 14,196 trees separate made the picture smaller. Even with six bytes for 
 Half a train can be north of Midtown when the detailed ground under its tail leaves memory. The north line now keeps one continuous path. Only the southern 600 metres of track switch owners. Watch the train from the west and the same six cars stay in order across the line, even when the detailed row returns.
 
 The surprise was one draw. We could fit the track and every car but needed 221 draws on Low, one too many to bring Midtown back. Drawing the bogies and axles together kept their separate poses and got us to 220. The [night view](log/p0-track/low-night-west.jpg) shows the lit windows across all five couplings. This is still a study behind the strip switch.
+
+### 2026-12-27 · A train can disappear one car at a time
+
+[Entering Lindbergh’s eastern tunnel](log/p0-portals/after-high-day-mouth.webp) · [Coming out on the west](log/p0-portals/after-high-south-mouth.webp) · [Garson Drive over three tracks](log/p0-portals/after-low-day-garson.webp)
+
+At 2:04 the front of the six-car train was already underground while the rear was still 40 metres short of the opening. The flat station reservation hid none of it. In the Buckhead study the roofs now start 30 metres apart. A common cut inside both tunnels hides the buried cars and keeps taps and headlight pools off the ground beyond them. Two apparent level crossings turned out to be road decks about six metres above the tracks. Reusing the street bridge kit and ending the visible rails inside the tunnels put all four structures into the same draw for 324 extra triangles. The clock still runs down the full track.

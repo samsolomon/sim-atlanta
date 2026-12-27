@@ -330,7 +330,7 @@ export function* createNorthLineSteps(
     way.setR16(mounted);
     joined.forEach((line,i)=>{
       const clip=planes.get(lines[i])!;
-      clip[1].constant=-way.exitZ;
+      clip[1].constant=-way.clipZ;
       planes.set(line,clip);
       for (const [x,z] of line.pts) {
         bounds.maxX=Math.max(bounds.maxX,x+60);
@@ -510,6 +510,8 @@ export function* createNorthLineSteps(
           const a0 = place.along + run.dir * CAR_LENGTH / 2, a1 = a0 + run.dir * POOL.rail.length;
           if (a0 > 0.05 && a1 > 0.05 && a0 < run.line.length - 2 && a1 < run.line.length - 2) {
             const p0 = run.line.at(a0), p1 = run.line.at(a1);
+            // An additive pool beyond the buried end would shine on open land.
+            if (through && Math.min(p0.z, p1.z) < through.clipZ) continue;
             cars.updateWorldMatrix(true, false); // the cars' group is the pool's frame of reference
             const n = new THREE.Vector3(p0.x, height(run.line, a0) - 0.05, p0.z).applyMatrix4(cars.matrixWorld);
             const f = new THREE.Vector3(p1.x, height(run.line, a1) - 0.05, p1.z).applyMatrix4(cars.matrixWorld);

@@ -20,10 +20,12 @@ function position(row: number[], fraction: number): P2 {
 /** Dashed lane lines: 3 m of paint every 12 m, as on the ramps. */
 const DASH_M = 3, DASH_EVERY_M = 12, LANE_LINE_M = 0.14;
 
+type DeckBands = { rows: number[][]; lanes?: number[] };
+
 /** A deck's lane lines on the half of its row left (0) or right (1) of the centre line, as shares of
  * the way across at a row. Empty without a surveyed lane count (street-bridges.json lanes). */
-function laneShares(deck: Deck, half: 0 | 1, row: number[]): number[] {
-  const n = ('lanes' in deck ? (deck.lanes as number[])[half] : 0);
+function laneShares(deck: DeckBands, half: 0 | 1, row: number[]): number[] {
+  const n = deck.lanes?.[half] ?? 0;
   const curb = row[half ? 8 : 6];
   return Array.from({ length: Math.max(0, n - 1) }, (_, k) => mix(row[7], curb, (k + 1) / n));
 }
@@ -286,124 +288,131 @@ export function drawStreetBridges(
         }
       }
     }
-    const { rows } = deck;
-    function point(row: number[], f: number, lift: number): Point {
-      const [x, z] = position(row, f);
-      return [x, mix(row[2], row[5], f) - zero + lift, z];
-    }
-    // Ramp mouths in this deck's edges: the parapet opens across the ramp's own slab and the
-    // sidewalk drops to road level a kerb return wider (road kit, Fulton Street).
-    const mine = cuts.filter((c) => c.deck === deck);
-    const within = (side: number, u: number, span: 'open' | 'drop') =>
-      mine.some((c) => c.side === side && u > c[span][0] && u < c[span][1]);
-    const breaks = mine.flatMap((c) => [...c.open, ...c.drop]);
-    const rowAt = (u: number) => {
-      const i = Math.min(Math.floor(u), rows.length - 2), t = u - i;
-      return rows[i].map((v, k) => mix(v, rows[i + 1][k], t));
-    };
-    const pavement = 0.12,
-      sidewalk = 0.27,
-      parapet = 1.0;
-    for (let i = 1; i < rows.length; i++) {
-      const stations = [...new Set([i - 1, i, ...breaks.filter((u) => u > i - 1 + 1e-6 && u < i - 1e-6)])].sort((p, q) => p - q);
-      for (let k = 1; k < stations.length; k++) {
-        const a = stations[k - 1] === i - 1 ? rows[i - 1] : rowAt(stations[k - 1]),
-          b = stations[k] === i ? rows[i] : rowAt(stations[k]),
-          mid = (stations[k - 1] + stations[k]) / 2;
-        const dropped = [within(0, mid, 'drop'), within(1, mid, 'drop')],
-          open = [within(0, mid, 'open'), within(1, mid, 'open')];
-        function strip(
-          leftA: number,
-          rightA: number,
-          leftB: number,
-          rightB: number,
-          height: number,
-          color: string,
-          owners?: TransportRun[],
-        ) {
-          face(
-            [
-              point(a, leftA, height),
-              point(b, leftB, height),
-              point(b, rightB, height),
-              point(a, rightA, height),
-            ],
-            color,
-            owners,
-          );
-        }
-        function wall(fa: number, fb: number, base: number, top: number, color: string) {
-          face([point(a, fa, base), point(b, fb, base), point(b, fb, top), point(a, fa, top)], color);
-        }
-        strip(a[6], a[7], b[6], b[7], pavement, PAL.asphalt, streets);
-        strip(a[7], a[8], b[7], b[8], pavement, PAL.asphalt, streets);
-        const da = 0.12 / distance(position(a, 0), position(a, 1)),
-          db = 0.12 / distance(position(b, 0), position(b, 1));
-        // Where a lowered band still has its parapet, it stops at the parapet's inner face: its edge
-        // on the outer face showed as dark dots along the wall.
-        const under = [0, 1].map((side) => dropped[side] && !open[side] ? 2.2 : 0);
-        strip(under[0] * da, a[6], under[0] * db, b[6], dropped[0] ? pavement : sidewalk, dropped[0] ? PAL.asphalt : PAL.sidewalk, walks[0]);
-        strip(a[8], 1 - under[1] * da, b[8], 1 - under[1] * db, dropped[1] ? pavement : sidewalk, dropped[1] ? PAL.asphalt : PAL.sidewalk, walks[1]);
-        if (!dropped[0]) wall(a[6], b[6], pavement, sidewalk, PAL.concrete);
-        if (!dropped[1]) wall(a[8], b[8], pavement, sidewalk, PAL.concrete);
-        strip(a[7] - da, a[7] + da, b[7] - db, b[7] + db, pavement + 0.016, PAL.lineYellow);
-        for (const side of [0, 1]) {
-          const sign = side ? -1 : 1;
-          const fa = side + sign * da * 2.2,
-            fb = side + sign * db * 2.2;
-          wall(side, side, -0.8, open[side] ? pavement : parapet, PAL.concreteDark);
-          if (open[side]) continue;
-          wall(fa, fb, dropped[side] ? pavement : sidewalk, parapet, PAL.concrete);
-          strip(
-            Math.min(fa, side),
-            Math.max(fa, side),
-            Math.min(fb, side),
-            Math.max(fb, side),
-            parapet,
-            PAL.concrete,
-          );
-        }
+    drawDeckBands(deck, zero, face, cuts.filter((c) => c.deck === deck), streets, walks);
+  }
+  return replaced;
+}
+
+/** Shared section for surveyed road bridges and isolated rail overpasses. */
+export function drawDeckBands(
+  deck: DeckBands, zero: number, face: (points: Point[], color: string, owners?: TransportRun[]) => void,
+  mine: MouthCut[] = [], streets: TransportRun[] = [], walks: TransportRun[][] = [[], []],
+) {
+  const { rows } = deck;
+  function point(row: number[], f: number, lift: number): Point {
+    const [x, z] = position(row, f);
+    return [x, mix(row[2], row[5], f) - zero + lift, z];
+  }
+  // Ramp mouths in this deck's edges: the parapet opens across the ramp's own slab and the
+  // sidewalk drops to road level a kerb return wider (road kit, Fulton Street).
+  const within = (side: number, u: number, span: 'open' | 'drop') =>
+    mine.some((c) => c.side === side && u > c[span][0] && u < c[span][1]);
+  const breaks = mine.flatMap((c) => [...c.open, ...c.drop]);
+  const rowAt = (u: number) => {
+    const i = Math.min(Math.floor(u), rows.length - 2), t = u - i;
+    return rows[i].map((v, k) => mix(v, rows[i + 1][k], t));
+  };
+  const pavement = 0.12,
+    sidewalk = 0.27,
+    parapet = 1.0;
+  for (let i = 1; i < rows.length; i++) {
+    const stations = [...new Set([i - 1, i, ...breaks.filter((u) => u > i - 1 + 1e-6 && u < i - 1e-6)])].sort((p, q) => p - q);
+    for (let k = 1; k < stations.length; k++) {
+      const a = stations[k - 1] === i - 1 ? rows[i - 1] : rowAt(stations[k - 1]),
+        b = stations[k] === i ? rows[i] : rowAt(stations[k]),
+        mid = (stations[k - 1] + stations[k]) / 2;
+      const dropped = [within(0, mid, 'drop'), within(1, mid, 'drop')],
+        open = [within(0, mid, 'open'), within(1, mid, 'open')];
+      function strip(
+        leftA: number,
+        rightA: number,
+        leftB: number,
+        rightB: number,
+        height: number,
+        color: string,
+        owners?: TransportRun[],
+      ) {
+        face(
+          [
+            point(a, leftA, height),
+            point(b, leftB, height),
+            point(b, rightB, height),
+            point(a, rightA, height),
+          ],
+          color,
+          owners,
+        );
       }
-    }
-    // Lane lines on a deck with a surveyed lane count (Capitol Avenue, 3 each way), dashed by
-    // distance along the deck, each dash split at the rows it crosses.
-    const along = [0];
-    for (let i = 1; i < rows.length; i++)
-      along.push(along[i - 1] + distance(position(rows[i - 1], .5), position(rows[i], .5)));
-    for (let from = DASH_EVERY_M / 4; from + DASH_M <= along.at(-1)!; from += DASH_EVERY_M) {
-      const station = (d: number) => {
-        const i = Math.max(1, along.findIndex((v) => v >= d));
-        return i - 1 + (d - along[i - 1]) / (along[i] - along[i - 1]);
-      };
-      const [u0, u1] = [station(from), station(from + DASH_M)];
-      const cuts = [u0, ...rows.map((_, i) => i).filter((i) => i > u0 && i < u1), u1];
-      for (let k = 1; k < cuts.length; k++) {
-        const a = rowAt(cuts[k - 1]), b = rowAt(cuts[k]);
-        for (const half of [0, 1] as const) {
-          const there = laneShares(deck, half, b);
-          laneShares(deck, half, a).forEach((f, j) => {
-            const wa = LANE_LINE_M / distance(position(a, 0), position(a, 1)),
-              wb = LANE_LINE_M / distance(position(b, 0), position(b, 1));
-            face([point(a, f - wa, .136), point(b, there[j] - wb, .136), point(b, there[j] + wb, .136), point(a, f + wa, .136)], PAL.lineWhite);
-          });
-        }
+      function wall(fa: number, fb: number, base: number, top: number, color: string) {
+        face([point(a, fa, base), point(b, fb, base), point(b, fb, top), point(a, fa, top)], color);
       }
-    }
-    // The dropped band's riser at each end, and the parapet's end cap at each side of an opening.
-    for (const c of mine) {
-      const band = (row: number[]) => (c.side ? [row[8], 1] : [0, row[6]]);
-      for (const u of c.drop) {
-        if (u <= 0 || u >= rows.length - 1) continue;
-        const row = rowAt(u), [f, g] = band(row);
-        face([point(row, f, pavement), point(row, g, pavement), point(row, g, sidewalk), point(row, f, sidewalk)], PAL.concrete);
-      }
-      for (const u of c.open) {
-        const row = rowAt(u), cap = c.side + (c.side ? -1 : 1) * (0.12 / distance(position(row, 0), position(row, 1))) * 2.2;
-        face([point(row, c.side, pavement), point(row, cap, pavement), point(row, cap, parapet), point(row, c.side, parapet)], PAL.concrete);
+      strip(a[6], a[7], b[6], b[7], pavement, PAL.asphalt, streets);
+      strip(a[7], a[8], b[7], b[8], pavement, PAL.asphalt, streets);
+      const da = 0.12 / distance(position(a, 0), position(a, 1)),
+        db = 0.12 / distance(position(b, 0), position(b, 1));
+      // Where a lowered band still has its parapet, it stops at the parapet's inner face: its edge
+      // on the outer face showed as dark dots along the wall.
+      const under = [0, 1].map((side) => dropped[side] && !open[side] ? 2.2 : 0);
+      strip(under[0] * da, a[6], under[0] * db, b[6], dropped[0] ? pavement : sidewalk, dropped[0] ? PAL.asphalt : PAL.sidewalk, walks[0]);
+      strip(a[8], 1 - under[1] * da, b[8], 1 - under[1] * db, dropped[1] ? pavement : sidewalk, dropped[1] ? PAL.asphalt : PAL.sidewalk, walks[1]);
+      if (!dropped[0]) wall(a[6], b[6], pavement, sidewalk, PAL.concrete);
+      if (!dropped[1]) wall(a[8], b[8], pavement, sidewalk, PAL.concrete);
+      strip(a[7] - da, a[7] + da, b[7] - db, b[7] + db, pavement + 0.016, PAL.lineYellow);
+      for (const side of [0, 1]) {
+        const sign = side ? -1 : 1;
+        const fa = side + sign * da * 2.2,
+          fb = side + sign * db * 2.2;
+        wall(side, side, -0.8, open[side] ? pavement : parapet, PAL.concreteDark);
+        if (open[side]) continue;
+        wall(fa, fb, dropped[side] ? pavement : sidewalk, parapet, PAL.concrete);
+        strip(
+          Math.min(fa, side),
+          Math.max(fa, side),
+          Math.min(fb, side),
+          Math.max(fb, side),
+          parapet,
+          PAL.concrete,
+        );
       }
     }
   }
-  return replaced;
+  // Lane lines on a deck with a surveyed lane count (Capitol Avenue, 3 each way), dashed by
+  // distance along the deck, each dash split at the rows it crosses.
+  const along = [0];
+  for (let i = 1; i < rows.length; i++)
+    along.push(along[i - 1] + distance(position(rows[i - 1], .5), position(rows[i], .5)));
+  for (let from = DASH_EVERY_M / 4; from + DASH_M <= along.at(-1)!; from += DASH_EVERY_M) {
+    const station = (d: number) => {
+      const i = Math.max(1, along.findIndex((v) => v >= d));
+      return i - 1 + (d - along[i - 1]) / (along[i] - along[i - 1]);
+    };
+    const [u0, u1] = [station(from), station(from + DASH_M)];
+    const cuts = [u0, ...rows.map((_, i) => i).filter((i) => i > u0 && i < u1), u1];
+    for (let k = 1; k < cuts.length; k++) {
+      const a = rowAt(cuts[k - 1]), b = rowAt(cuts[k]);
+      for (const half of [0, 1] as const) {
+        const there = laneShares(deck, half, b);
+        laneShares(deck, half, a).forEach((f, j) => {
+          const wa = LANE_LINE_M / distance(position(a, 0), position(a, 1)),
+            wb = LANE_LINE_M / distance(position(b, 0), position(b, 1));
+          face([point(a, f - wa, .136), point(b, there[j] - wb, .136), point(b, there[j] + wb, .136), point(a, f + wa, .136)], PAL.lineWhite);
+        });
+      }
+    }
+  }
+  // The dropped band's riser at each end, and the parapet's end cap at each side of an opening.
+  for (const c of mine) {
+    const band = (row: number[]) => (c.side ? [row[8], 1] : [0, row[6]]);
+    for (const u of c.drop) {
+      if (u <= 0 || u >= rows.length - 1) continue;
+      const row = rowAt(u), [f, g] = band(row);
+      face([point(row, f, pavement), point(row, g, pavement), point(row, g, sidewalk), point(row, f, sidewalk)], PAL.concrete);
+    }
+    for (const u of c.open) {
+      const row = rowAt(u), cap = c.side + (c.side ? -1 : 1) * (0.12 / distance(position(row, 0), position(row, 1))) * 2.2;
+      face([point(row, c.side, pavement), point(row, cap, pavement), point(row, cap, parapet), point(row, c.side, parapet)], PAL.concrete);
+    }
+  }
 }
 
 // The visible bridge ends can be oblique by more than a sidewalk width. Bring

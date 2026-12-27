@@ -40,6 +40,8 @@ export function cross(points: P2[], z: number) {
   const [x,a] = points[i-1], [u,b] = points[i];
   return x + (u-x)*(z-a)/(b-a);
 }
+// The train clock runs through the tunnel. Only draw to the back of the hood.
+export const mouthZ = -7749, clipZ = mouthZ - 12;
 export const exitZ = -8040;
 export function northSection(id: Road) {
   const pts: P2[] = nodes[id].map(([,x,z])=>[x,z]);
@@ -77,8 +79,8 @@ export function railCut(key: string, g: BufferGeometry) {
     const a=ix[i]*3,b=ix[i+1]*3,c=ix[i+2]*3;
     const south=z0+Math.max(p[a+2],p[b+2],p[c+2])/40;
     const north=z0+Math.min(p[a+2],p[b+2],p[c+2])/40;
-    if (south < -7750 || north > -6930) continue;
-    const lo=Math.max(-7750,north), hi=Math.min(-6930,south);
+    if (south < clipZ || north > -6930) continue;
+    const lo=Math.max(clipZ,north), hi=Math.min(-6930,south);
     if (1400+Math.max(p[a],p[b],p[c])/40 < cross(mains[0].pts,hi)-2.1 ||
         1400+Math.min(p[a],p[b],p[c])/40 > cross(mains[1].pts,lo)+2.1) continue;
     touched.add(a); touched.add(b); touched.add(c);
