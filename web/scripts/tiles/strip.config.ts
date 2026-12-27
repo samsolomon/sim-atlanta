@@ -1,3 +1,4 @@
+import { stripTiming } from './timing';
 // The optional study supplies the strip adapter.
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -100,5 +101,6 @@ export default (env:any)=>{
       return code;
     }
   }});
+  base.plugins.push(stripTiming());
   return base;
 };

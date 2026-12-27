@@ -7758,6 +7758,12 @@ When you drag back to Peachtree Hills on a phone, the city could freeze for a si
 
 The surprise was that the first version made the neighborhood come back 0.6 seconds later. The work hadn't grown much. Frames used to run a little past their time limit, and that overrun had been free speed. We got it back by asking each ground vertex for its height once instead of every time a triangle touched it. The wait is now 8.1 seconds, against 8.3 before. The phone still has to confirm the freeze is gone.
 
+## 2026-12-27 · Where the bridge meets the street
+
+[Buckhead's bridge](log/station-fixtures/buckhead-bridge.jpg) used to end on two small slabs above the highway. In the rail lab, you can now trace both landings out to a sidewalk. At [Lenox](log/station-fixtures/lenox-west.jpg) the cover carries on around the corner, and at [Lindbergh](log/station-fixtures/lindbergh-nx.jpg) the sides of the cut step down past the switches.
+
+The expensive part of [Armour Yard](log/station-fixtures/armour-fleet.jpg) turned out to be standing still. Two switches, three sidings, stops and lights take 928 triangles at night on Low. Two parked six-car trains take 28,048. Each car shares its shape with its neighbours, but the renderer still has to draw all twelve. That is more calls than we have left at the busiest view. These are isolated studies. The [cost sheet](handoffs/station-fixtures.md) keeps the trains separate from the track.
+
 ## 2026-12-27 · The shoulder that disappeared at Atlanta Financial Center
 
 [GA 400 at 150 m, before and after](log/ga400-first/high-day.webp) · [Full night](log/ga400-first/high-night.webp) · [Cameras and costs](log/ga400-first/README.md)
@@ -7777,3 +7783,9 @@ At Peachtree and Piedmont, the point cloud rises almost 148 metres to the top of
 The three-tower study fits in two draw calls. It takes 5,842 triangles on Low and 9,182 on High. Matching the street photograph revealed which of the two glass faces leans into the lantern. The upright side stays dark between lit offices, and its triangular edge follows a pale frame that starts about 68 metres up the tower. An inset flat-roofed box interrupts the light below the crown. At 10 Terminus Place, the point cloud put most of the mapped outline at 41 metres above the sidewalk. The actual condominium tower takes up the west half of that footprint, leaving a broad garage roof with a much smaller pool and pavilion.
 
 [Terminus, massing and model by daylight and at night](log/terminus/01.webp)
+
+## 2026-12-27 · A late tile can still cost memory
+
+A request can time out while a sibling is still decoding. Returning its budget immediately would let the next view spend the same bytes twice. The private strip reader now stops publication at the deadline and holds the reservation until the last sibling drains. In a standalone Chrome check, 36 parent meshes and 71 overview meshes came back down to zero geometries on disposal at both tiers. The public build stays off.
+
+The first instrumented Studio return asked for R16 immediately. It got a refusal, reserved space 213 ms later and spent 2.45 of its 3.05 seconds building the row. An early jump from the east waited 2.58 seconds just to ask for R16, until Brookwood Station had mounted. The phone still needs its own phase recording.
