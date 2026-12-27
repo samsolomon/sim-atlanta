@@ -7765,3 +7765,7 @@ The surprise was that the first version made the neighborhood come back 0.6 seco
 On the first pass, grass ate a wedge of pavement at the south portal even though the centre of the road was clear. The bank rose 8.9 cm above a sampled shoulder. Grading the formation before the road kit sampled its ends kept both three-lane roads continuous under Peachtree and through the four staggered road and rail openings. Counting the full 1.8 m shoulders cut the estimated wall margins to 66 and 74 cm.
 
 At I-85 the upper ramp has 17.09 m over the motorway and just 7.67 m over the ramp beside it. Indexing identical vertices saved 656,136 bytes across the two Low road meshes and changed no pixels in 16 comparisons. Keeping both complete windows still put the archived Low R16 construction peak 2,500,355 bytes over the usable allowance. The experiment stops here, offline.
+
+### 2026-12-27 · One frame before the GA 400 turn
+
+The first camera cut showed bare parent ground across 40% of the strip even though the coloured cover was ready. Publishing it before asking the camera to move took that to zero. Across the [round trip](log/ga400-overlap/jump-high.webp) the smallest Low margin was only 507,002 bytes. [Batching both windows](log/ga400-overlap/junction-high.webp) cut 15 draws to two, but the byte budget depended on releasing detail before R16 construction. Even with the road gone the ledger refused near S1 beside R16. Its distant view carried the crossing. [Offline measurements and limits](handoffs/ga400-overlap.md).

@@ -1,0 +1,2083 @@
+{
+  "low": {
+    "build": "1d92fa5e28ba6f528e735606fcc4026b1e975125",
+    "limits": [
+      102760448,
+      1500000,
+      220
+    ],
+    "prices": [
+      {
+        "bytes": 4581752,
+        "triangles": 91142,
+        "draws": 15
+      },
+      {
+        "bytes": 4581752,
+        "triangles": 91142,
+        "draws": 2
+      }
+    ],
+    "archive": {
+      "events": 1629,
+      "base": [
+        102531101,
+        1367247,
+        204
+      ],
+      "hypothetical": [
+        [
+          107112853,
+          1458389,
+          219
+        ],
+        [
+          107112853,
+          1458389,
+          206
+        ]
+      ]
+    },
+    "phases": {
+      "s1": {
+        "target": {
+          "x": 2649.9999999999995,
+          "z": -6100
+        },
+        "frames": 57,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 63536762,
+          "triangles": 883028,
+          "draws": 124
+        },
+        "frameSpare": [
+          39223686,
+          616972,
+          96
+        ],
+        "eventAndFrameSpare": [
+          39223686,
+          616972,
+          96
+        ],
+        "render": [
+          1058396,
+          55,
+          80,
+          83
+        ],
+        "maxRender": [
+          1058396,
+          55,
+          80,
+          83
+        ],
+        "geometry": 146195205,
+        "rawHeap": 474699445,
+        "gcPeak": 309612635,
+        "afterGC": 309612635,
+        "gcWindows": [],
+        "maxGap": 24,
+        "over50": 0,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          0,
+          0
+        ],
+        "simultaneous": 0,
+        "fullR16Extra": [
+          -16350842,
+          -183028,
+          -14
+        ],
+        "detailExtra": [
+          34641934,
+          525830,
+          81
+        ],
+        "construction": []
+      },
+      "s1-detail": {
+        "target": {
+          "x": 2649.9999999999995,
+          "z": -6100
+        },
+        "frames": 57,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 68118514,
+          "triangles": 974170,
+          "draws": 139
+        },
+        "frameSpare": [
+          34641934,
+          525830,
+          81
+        ],
+        "eventAndFrameSpare": [
+          34641934,
+          525830,
+          81
+        ],
+        "render": [
+          1149538,
+          70,
+          80,
+          83
+        ],
+        "maxRender": [
+          1149538,
+          70,
+          80,
+          83
+        ],
+        "geometry": 148486065,
+        "rawHeap": 313878324,
+        "gcPeak": 311894309,
+        "afterGC": 311894309,
+        "gcWindows": [],
+        "maxGap": 23,
+        "over50": 0,
+        "road": [
+          2290876,
+          2290860
+        ],
+        "cover": [
+          0,
+          0
+        ],
+        "simultaneous": 4581736,
+        "fullR16Extra": [
+          -20932594,
+          -274170,
+          -29
+        ],
+        "detailExtra": null,
+        "construction": []
+      },
+      "construct": {
+        "target": {
+          "x": 1000.0000000000001,
+          "z": -6400.000000000001
+        },
+        "frames": 243,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 100973430,
+          "triangles": 1329563,
+          "draws": 193
+        },
+        "frameSpare": [
+          1170526,
+          121648,
+          15
+        ],
+        "eventAndFrameSpare": [
+          1170526,
+          121648,
+          15
+        ],
+        "render": [
+          1257080,
+          84,
+          81,
+          85
+        ],
+        "maxRender": [
+          1851759,
+          127,
+          81,
+          85
+        ],
+        "geometry": 157583316,
+        "rawHeap": 476696459,
+        "gcPeak": 353626092,
+        "afterGC": 344138494,
+        "gcWindows": [
+          49,
+          68,
+          66
+        ],
+        "maxGap": 66,
+        "over50": 3,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          211662,
+          211662
+        ],
+        "simultaneous": 423324,
+        "fullR16Extra": null,
+        "detailExtra": [
+          -2794734,
+          79295,
+          12
+        ],
+        "construction": [
+          {
+            "t": 14214,
+            "phase": "construct",
+            "key": "reserve",
+            "name": "near/r16",
+            "ok": false,
+            "total": {
+              "bytes": 63960086,
+              "triangles": 897425,
+              "draws": 125
+            },
+            "owners": [
+              "shared",
+              "6/0/0",
+              "5/1/1",
+              "east-s1",
+              "strip-base",
+              "near/east-s1",
+              "standby/0/39/31"
+            ],
+            "s1": "near",
+            "request": {
+              "bytes": 55574528,
+              "triangles": 800000,
+              "draws": 110
+            }
+          },
+          {
+            "t": 14338,
+            "phase": "construct",
+            "key": "reserve",
+            "name": "near/r16",
+            "ok": true,
+            "total": {
+              "bytes": 101589922,
+              "triangles": 1378352,
+              "draws": 205
+            },
+            "owners": [
+              "shared",
+              "6/0/0",
+              "5/1/1",
+              "strip-base",
+              "standby/0/39/31",
+              "+near/r16"
+            ],
+            "s1": "far",
+            "request": {
+              "bytes": 55574528,
+              "triangles": 800000,
+              "draws": 110
+            }
+          }
+        ]
+      },
+      "north-540": {
+        "target": {
+          "x": 1000,
+          "z": -6450
+        },
+        "frames": 57,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 100973430,
+          "triangles": 1329563,
+          "draws": 193
+        },
+        "frameSpare": [
+          1787018,
+          170437,
+          27
+        ],
+        "eventAndFrameSpare": [
+          1787018,
+          170437,
+          27
+        ],
+        "render": [
+          1199200,
+          56,
+          81,
+          85
+        ],
+        "maxRender": [
+          2047576,
+          111,
+          81,
+          85
+        ],
+        "geometry": 175154534,
+        "rawHeap": 439606287,
+        "gcPeak": 352525176,
+        "afterGC": 352525176,
+        "gcWindows": [],
+        "maxGap": 31,
+        "over50": 0,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          211662,
+          211662
+        ],
+        "simultaneous": 423324,
+        "fullR16Extra": null,
+        "detailExtra": [
+          -2794734,
+          79295,
+          12
+        ],
+        "construction": []
+      },
+      "north-800": {
+        "target": {
+          "x": 1000,
+          "z": -6450
+        },
+        "frames": 57,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 100973430,
+          "triangles": 1329563,
+          "draws": 193
+        },
+        "frameSpare": [
+          1787018,
+          170437,
+          27
+        ],
+        "eventAndFrameSpare": [
+          1787018,
+          170437,
+          27
+        ],
+        "render": [
+          995491,
+          50,
+          81,
+          85
+        ],
+        "maxRender": [
+          1687950,
+          98,
+          81,
+          85
+        ],
+        "geometry": 175154534,
+        "rawHeap": 354436028,
+        "gcPeak": 352176996,
+        "afterGC": 352176996,
+        "gcWindows": [],
+        "maxGap": 23,
+        "over50": 0,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          211662,
+          211662
+        ],
+        "simultaneous": 423324,
+        "fullR16Extra": null,
+        "detailExtra": [
+          -2794734,
+          79295,
+          12
+        ],
+        "construction": []
+      },
+      "north-1600": {
+        "target": {
+          "x": 1000,
+          "z": -6450
+        },
+        "frames": 57,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 100973430,
+          "triangles": 1329563,
+          "draws": 193
+        },
+        "frameSpare": [
+          1787018,
+          170437,
+          27
+        ],
+        "eventAndFrameSpare": [
+          1787018,
+          170437,
+          27
+        ],
+        "render": [
+          1116043,
+          59,
+          81,
+          85
+        ],
+        "maxRender": [
+          1801951,
+          107,
+          81,
+          85
+        ],
+        "geometry": 178985410,
+        "rawHeap": 353150784,
+        "gcPeak": 352233500,
+        "afterGC": 352233500,
+        "gcWindows": [],
+        "maxGap": 23,
+        "over50": 0,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          211662,
+          211662
+        ],
+        "simultaneous": 423324,
+        "fullR16Extra": null,
+        "detailExtra": [
+          -2794734,
+          79295,
+          12
+        ],
+        "construction": []
+      },
+      "north-2200": {
+        "target": {
+          "x": 1000,
+          "z": -6450
+        },
+        "frames": 57,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 101395830,
+          "triangles": 1343939,
+          "draws": 194
+        },
+        "frameSpare": [
+          1364618,
+          156061,
+          26
+        ],
+        "eventAndFrameSpare": [
+          1364618,
+          156061,
+          26
+        ],
+        "render": [
+          1171438,
+          70,
+          81,
+          85
+        ],
+        "maxRender": [
+          1766117,
+          113,
+          81,
+          85
+        ],
+        "geometry": 179196601,
+        "rawHeap": 353413079,
+        "gcPeak": 352504964,
+        "afterGC": 352504964,
+        "gcWindows": [],
+        "maxGap": 24,
+        "over50": 0,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          422862,
+          422853
+        ],
+        "simultaneous": 845715,
+        "fullR16Extra": null,
+        "detailExtra": [
+          -3217134,
+          64919,
+          11
+        ],
+        "construction": []
+      },
+      "junction": {
+        "target": {
+          "x": 3109.999999999996,
+          "z": -7654.999999999999
+        },
+        "frames": 69,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 68043905,
+          "triangles": 759566,
+          "draws": 102
+        },
+        "frameSpare": [
+          614686,
+          131596,
+          24
+        ],
+        "eventAndFrameSpare": [
+          614686,
+          131596,
+          24
+        ],
+        "render": [
+          96803,
+          14,
+          80,
+          85
+        ],
+        "maxRender": [
+          253907,
+          28,
+          81,
+          85
+        ],
+        "geometry": 142040283,
+        "rawHeap": 365054187,
+        "gcPeak": 352045611,
+        "afterGC": 310264683,
+        "gcWindows": [
+          47
+        ],
+        "maxGap": 54,
+        "over50": 1,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          797828,
+          797808
+        ],
+        "simultaneous": 1595636,
+        "fullR16Extra": [
+          -20857985,
+          -59566,
+          8
+        ],
+        "detailExtra": [
+          30134791,
+          649292,
+          103
+        ],
+        "construction": []
+      },
+      "junction-detail": {
+        "target": {
+          "x": 3109.999999999996,
+          "z": -7654.999999999999
+        },
+        "frames": 57,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 72625657,
+          "triangles": 850708,
+          "draws": 117
+        },
+        "frameSpare": [
+          30134791,
+          649292,
+          103
+        ],
+        "eventAndFrameSpare": [
+          30134791,
+          649292,
+          103
+        ],
+        "render": [
+          187945,
+          29,
+          80,
+          85
+        ],
+        "maxRender": [
+          187945,
+          29,
+          80,
+          85
+        ],
+        "geometry": 144331143,
+        "rawHeap": 313488574,
+        "gcPeak": 311345072,
+        "afterGC": 311345072,
+        "gcWindows": [],
+        "maxGap": 24,
+        "over50": 0,
+        "road": [
+          2290876,
+          2290860
+        ],
+        "cover": [
+          0,
+          0
+        ],
+        "simultaneous": 4581736,
+        "fullR16Extra": [
+          -25439737,
+          -150708,
+          -7
+        ],
+        "detailExtra": null,
+        "construction": []
+      },
+      "junction-batch": {
+        "target": {
+          "x": 3109.999999999996,
+          "z": -7654.999999999999
+        },
+        "frames": 57,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 72625657,
+          "triangles": 850708,
+          "draws": 104
+        },
+        "frameSpare": [
+          30134791,
+          649292,
+          116
+        ],
+        "eventAndFrameSpare": [
+          30134791,
+          649292,
+          116
+        ],
+        "render": [
+          187945,
+          16,
+          80,
+          85
+        ],
+        "maxRender": [
+          187945,
+          16,
+          80,
+          85
+        ],
+        "geometry": 142769778,
+        "rawHeap": 314637253,
+        "gcPeak": 307975294,
+        "afterGC": 307975294,
+        "gcWindows": [],
+        "maxGap": 23,
+        "over50": 0,
+        "road": [
+          2290876,
+          2290860
+        ],
+        "cover": [
+          0,
+          0
+        ],
+        "simultaneous": 4581736,
+        "fullR16Extra": [
+          -25439737,
+          -150708,
+          6
+        ],
+        "detailExtra": null,
+        "construction": []
+      },
+      "inside": {
+        "target": {
+          "x": 200,
+          "z": -9300
+        },
+        "frames": 58,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 60863175,
+          "triangles": 658167,
+          "draws": 98
+        },
+        "frameSpare": [
+          33436527,
+          697006,
+          115
+        ],
+        "eventAndFrameSpare": [
+          28854775,
+          605864,
+          113
+        ],
+        "render": [
+          99847,
+          16,
+          80,
+          83
+        ],
+        "maxRender": [
+          101431,
+          17,
+          80,
+          85
+        ],
+        "geometry": 129581602,
+        "rawHeap": 310984933,
+        "gcPeak": 304465409,
+        "afterGC": 304465409,
+        "gcWindows": [],
+        "maxGap": 25,
+        "over50": 0,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          640008,
+          639993
+        ],
+        "simultaneous": 1280001,
+        "fullR16Extra": [
+          -13677255,
+          41833,
+          12
+        ],
+        "detailExtra": [
+          37315521,
+          750691,
+          107
+        ],
+        "construction": []
+      },
+      "inside-detail": {
+        "target": {
+          "x": 200,
+          "z": -9300
+        },
+        "frames": 58,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 65444927,
+          "triangles": 749309,
+          "draws": 100
+        },
+        "frameSpare": [
+          37315521,
+          750691,
+          120
+        ],
+        "eventAndFrameSpare": [
+          37315521,
+          750691,
+          120
+        ],
+        "render": [
+          190989,
+          18,
+          80,
+          83
+        ],
+        "maxRender": [
+          190989,
+          18,
+          80,
+          83
+        ],
+        "geometry": 131872462,
+        "rawHeap": 307738878,
+        "gcPeak": 306766361,
+        "afterGC": 306766361,
+        "gcWindows": [],
+        "maxGap": 25,
+        "over50": 0,
+        "road": [
+          2290876,
+          2290860
+        ],
+        "cover": [
+          410460,
+          410454
+        ],
+        "simultaneous": 5402650,
+        "fullR16Extra": [
+          -18259007,
+          -49309,
+          10
+        ],
+        "detailExtra": null,
+        "construction": []
+      },
+      "back": {
+        "target": {
+          "x": 1000.0000000000001,
+          "z": -6400.000000000002
+        },
+        "frames": 242,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 100973430,
+          "triangles": 1329563,
+          "draws": 193
+        },
+        "frameSpare": [
+          1170526,
+          121648,
+          15
+        ],
+        "eventAndFrameSpare": [
+          1170526,
+          121648,
+          15
+        ],
+        "render": [
+          1257080,
+          84,
+          81,
+          85
+        ],
+        "maxRender": [
+          1848231,
+          126,
+          81,
+          85
+        ],
+        "geometry": 157583652,
+        "rawHeap": 467913785,
+        "gcPeak": 350104512,
+        "afterGC": 345301827,
+        "gcWindows": [
+          53,
+          53,
+          58
+        ],
+        "maxGap": 55,
+        "over50": 2,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          622122,
+          622116
+        ],
+        "simultaneous": 1244238,
+        "fullR16Extra": null,
+        "detailExtra": [
+          -2794734,
+          79295,
+          12
+        ],
+        "construction": [
+          {
+            "t": 32915.700000047684,
+            "phase": "back",
+            "key": "reserve",
+            "name": "near/r16",
+            "ok": false,
+            "total": {
+              "bytes": 61286499,
+              "triangles": 672564,
+              "draws": 99
+            },
+            "owners": [
+              "shared",
+              "6/0/0",
+              "5/1/1",
+              "strip-base",
+              "standby/0/38/27",
+              "standby/0/38/29",
+              "strip-atlas",
+              "strip-index/800",
+              "strip/0/38/28",
+              "standby/0/39/31"
+            ],
+            "s1": "far",
+            "request": {
+              "bytes": 55574528,
+              "triangles": 800000,
+              "draws": 110
+            }
+          },
+          {
+            "t": 33045.40000003576,
+            "phase": "back",
+            "key": "reserve",
+            "name": "near/r16",
+            "ok": true,
+            "total": {
+              "bytes": 101589922,
+              "triangles": 1378352,
+              "draws": 205
+            },
+            "owners": [
+              "shared",
+              "6/0/0",
+              "5/1/1",
+              "strip-base",
+              "standby/0/39/31",
+              "+near/r16"
+            ],
+            "s1": "far",
+            "request": {
+              "bytes": 55574528,
+              "triangles": 800000,
+              "draws": 110
+            }
+          }
+        ]
+      },
+      "reverse": {
+        "target": {
+          "x": 200,
+          "z": -9300
+        },
+        "frames": 69,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 60863175,
+          "triangles": 658167,
+          "draws": 98
+        },
+        "frameSpare": [
+          507002,
+          127009,
+          24
+        ],
+        "eventAndFrameSpare": [
+          507002,
+          127009,
+          24
+        ],
+        "render": [
+          99847,
+          16,
+          80,
+          83
+        ],
+        "maxRender": [
+          161232,
+          25,
+          81,
+          85
+        ],
+        "geometry": 129581602,
+        "rawHeap": 351297591,
+        "gcPeak": 344007352,
+        "afterGC": 304942989,
+        "gcWindows": [
+          43
+        ],
+        "maxGap": 57,
+        "over50": 1,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          851670,
+          851655
+        ],
+        "simultaneous": 1703325,
+        "fullR16Extra": [
+          -13677255,
+          41833,
+          12
+        ],
+        "detailExtra": [
+          37315521,
+          750691,
+          107
+        ],
+        "construction": []
+      },
+      "readmit": {
+        "target": {
+          "x": 200,
+          "z": -9300
+        },
+        "frames": 58,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 65444927,
+          "triangles": 749309,
+          "draws": 100
+        },
+        "frameSpare": [
+          37315521,
+          750691,
+          120
+        ],
+        "eventAndFrameSpare": [
+          37315521,
+          750691,
+          120
+        ],
+        "render": [
+          190989,
+          18,
+          80,
+          83
+        ],
+        "maxRender": [
+          192573,
+          19,
+          80,
+          83
+        ],
+        "geometry": 131872462,
+        "rawHeap": 309020754,
+        "gcPeak": 307306781,
+        "afterGC": 307306781,
+        "gcWindows": [],
+        "maxGap": 25,
+        "over50": 0,
+        "road": [
+          2290876,
+          2290860
+        ],
+        "cover": [
+          410460,
+          410454
+        ],
+        "simultaneous": 5402650,
+        "fullR16Extra": [
+          -18259007,
+          -49309,
+          10
+        ],
+        "detailExtra": null,
+        "construction": []
+      }
+    }
+  },
+  "high": {
+    "build": "1d92fa5e28ba6f528e735606fcc4026b1e975125",
+    "limits": [
+      218103808,
+      5500000,
+      220
+    ],
+    "prices": [
+      {
+        "bytes": 5148236,
+        "triangles": 106415,
+        "draws": 15
+      },
+      {
+        "bytes": 5148236,
+        "triangles": 106415,
+        "draws": 2
+      }
+    ],
+    "archive": {
+      "events": 1630,
+      "base": [
+        190119771,
+        2212476,
+        207
+      ],
+      "hypothetical": [
+        [
+          195268007,
+          2318891,
+          222
+        ],
+        [
+          195268007,
+          2318891,
+          209
+        ]
+      ]
+    },
+    "phases": {
+      "s1": {
+        "target": {
+          "x": 2649.9999999999995,
+          "z": -6100
+        },
+        "frames": 58,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 104799199,
+          "triangles": 1316255,
+          "draws": 127
+        },
+        "frameSpare": [
+          113304609,
+          4183745,
+          93
+        ],
+        "eventAndFrameSpare": [
+          113304609,
+          4183745,
+          93
+        ],
+        "render": [
+          2318660,
+          72,
+          95,
+          99
+        ],
+        "maxRender": [
+          2318660,
+          72,
+          95,
+          99
+        ],
+        "geometry": 230677067,
+        "rawHeap": 507041366,
+        "gcPeak": 378905278,
+        "afterGC": 378905278,
+        "gcWindows": [],
+        "maxGap": 24,
+        "over50": 0,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          0,
+          0
+        ],
+        "simultaneous": 0,
+        "fullR16Extra": [
+          -10427359,
+          2583745,
+          -17
+        ],
+        "detailExtra": [
+          108156373,
+          4077330,
+          78
+        ],
+        "construction": []
+      },
+      "s1-detail": {
+        "target": {
+          "x": 2649.9999999999995,
+          "z": -6100
+        },
+        "frames": 58,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 109947435,
+          "triangles": 1422670,
+          "draws": 142
+        },
+        "frameSpare": [
+          108156373,
+          4077330,
+          78
+        ],
+        "eventAndFrameSpare": [
+          108156373,
+          4077330,
+          78
+        ],
+        "render": [
+          2425075,
+          87,
+          95,
+          99
+        ],
+        "maxRender": [
+          2425075,
+          87,
+          95,
+          99
+        ],
+        "geometry": 233251169,
+        "rawHeap": 383645015,
+        "gcPeak": 381612946,
+        "afterGC": 381612946,
+        "gcWindows": [],
+        "maxGap": 25,
+        "over50": 0,
+        "road": [
+          2574118,
+          2574102
+        ],
+        "cover": [
+          0,
+          0
+        ],
+        "simultaneous": 5148220,
+        "fullR16Extra": [
+          -15575595,
+          2477330,
+          -32
+        ],
+        "detailExtra": null,
+        "construction": []
+      },
+      "construct": {
+        "target": {
+          "x": 1000.0000000000001,
+          "z": -6400.000000000001
+        },
+        "frames": 267,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 178734931,
+          "triangles": 2221853,
+          "draws": 201
+        },
+        "frameSpare": [
+          36002526,
+          3273127,
+          13
+        ],
+        "eventAndFrameSpare": [
+          36002526,
+          3273127,
+          13
+        ],
+        "render": [
+          4204215,
+          122,
+          96,
+          101
+        ],
+        "maxRender": [
+          6598297,
+          193,
+          96,
+          101
+        ],
+        "geometry": 257045657,
+        "rawHeap": 557000234,
+        "gcPeak": 457096768,
+        "afterGC": 424363846,
+        "gcWindows": [
+          53,
+          56,
+          63,
+          53
+        ],
+        "maxGap": 62,
+        "over50": 4,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          211662,
+          211662
+        ],
+        "simultaneous": 423324,
+        "fullR16Extra": null,
+        "detailExtra": [
+          34220641,
+          3171732,
+          4
+        ],
+        "construction": [
+          {
+            "t": 11421.5,
+            "phase": "construct",
+            "key": "reserve",
+            "name": "near/r16",
+            "ok": false,
+            "total": {
+              "bytes": 105222523,
+              "triangles": 1330652,
+              "draws": 128
+            },
+            "owners": [
+              "shared",
+              "6/0/0",
+              "5/1/1",
+              "east-s1",
+              "strip-base",
+              "near/east-s1",
+              "standby/0/39/31"
+            ],
+            "s1": "near",
+            "request": {
+              "bytes": 123731968,
+              "triangles": 1600000,
+              "draws": 110
+            }
+          },
+          {
+            "t": 11552.399999976158,
+            "phase": "construct",
+            "key": "reserve",
+            "name": "near/r16",
+            "ok": true,
+            "total": {
+              "bytes": 182101282,
+              "triangles": 2226873,
+              "draws": 207
+            },
+            "owners": [
+              "shared",
+              "6/0/0",
+              "5/1/1",
+              "east-s1",
+              "strip-base",
+              "standby/0/39/31",
+              "+near/r16"
+            ],
+            "s1": "far",
+            "request": {
+              "bytes": 123731968,
+              "triangles": 1600000,
+              "draws": 110
+            }
+          }
+        ]
+      },
+      "north-540": {
+        "target": {
+          "x": 1000,
+          "z": -6450
+        },
+        "frames": 57,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 178734931,
+          "triangles": 2221853,
+          "draws": 201
+        },
+        "frameSpare": [
+          39368877,
+          3278147,
+          19
+        ],
+        "eventAndFrameSpare": [
+          39368877,
+          3278147,
+          19
+        ],
+        "render": [
+          2711083,
+          73,
+          96,
+          101
+        ],
+        "maxRender": [
+          5331295,
+          146,
+          96,
+          101
+        ],
+        "geometry": 272266983,
+        "rawHeap": 576531553,
+        "gcPeak": 436176044,
+        "afterGC": 436176044,
+        "gcWindows": [],
+        "maxGap": 24,
+        "over50": 0,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          211662,
+          211662
+        ],
+        "simultaneous": 423324,
+        "fullR16Extra": null,
+        "detailExtra": [
+          34220641,
+          3171732,
+          4
+        ],
+        "construction": []
+      },
+      "north-800": {
+        "target": {
+          "x": 1000,
+          "z": -6450
+        },
+        "frames": 58,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 178734931,
+          "triangles": 2221853,
+          "draws": 201
+        },
+        "frameSpare": [
+          39368877,
+          3278147,
+          19
+        ],
+        "eventAndFrameSpare": [
+          39368877,
+          3278147,
+          19
+        ],
+        "render": [
+          2714251,
+          75,
+          96,
+          101
+        ],
+        "maxRender": [
+          5334463,
+          148,
+          96,
+          101
+        ],
+        "geometry": 272266983,
+        "rawHeap": 438038844,
+        "gcPeak": 436265020,
+        "afterGC": 436265020,
+        "gcWindows": [],
+        "maxGap": 25,
+        "over50": 0,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          211662,
+          211662
+        ],
+        "simultaneous": 423324,
+        "fullR16Extra": null,
+        "detailExtra": [
+          34220641,
+          3171732,
+          4
+        ],
+        "construction": []
+      },
+      "north-1600": {
+        "target": {
+          "x": 1000,
+          "z": -6450
+        },
+        "frames": 57,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 178734931,
+          "triangles": 2221853,
+          "draws": 201
+        },
+        "frameSpare": [
+          39368877,
+          3278147,
+          19
+        ],
+        "eventAndFrameSpare": [
+          39368877,
+          3278147,
+          19
+        ],
+        "render": [
+          2899474,
+          88,
+          96,
+          101
+        ],
+        "maxRender": [
+          5526805,
+          174,
+          96,
+          101
+        ],
+        "geometry": 272266983,
+        "rawHeap": 437387884,
+        "gcPeak": 436308916,
+        "afterGC": 436308916,
+        "gcWindows": [],
+        "maxGap": 24,
+        "over50": 0,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          211662,
+          211662
+        ],
+        "simultaneous": 423324,
+        "fullR16Extra": null,
+        "detailExtra": [
+          34220641,
+          3171732,
+          4
+        ],
+        "construction": []
+      },
+      "north-2200": {
+        "target": {
+          "x": 1000,
+          "z": -6450
+        },
+        "frames": 57,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 179157331,
+          "triangles": 2236229,
+          "draws": 202
+        },
+        "frameSpare": [
+          38946477,
+          3263771,
+          18
+        ],
+        "eventAndFrameSpare": [
+          38946477,
+          3263771,
+          18
+        ],
+        "render": [
+          2962778,
+          100,
+          96,
+          101
+        ],
+        "maxRender": [
+          5520095,
+          197,
+          96,
+          101
+        ],
+        "geometry": 272478174,
+        "rawHeap": 437491855,
+        "gcPeak": 436574032,
+        "afterGC": 436574032,
+        "gcWindows": [],
+        "maxGap": 24,
+        "over50": 0,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          422862,
+          422853
+        ],
+        "simultaneous": 845715,
+        "fullR16Extra": null,
+        "detailExtra": [
+          33798241,
+          3157356,
+          3
+        ],
+        "construction": []
+      },
+      "junction": {
+        "target": {
+          "x": 3109.999999999996,
+          "z": -7654.999999999999
+        },
+        "frames": 62,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 94201394,
+          "triangles": 817748,
+          "draws": 104
+        },
+        "frameSpare": [
+          6484928,
+          3223442,
+          16
+        ],
+        "eventAndFrameSpare": [
+          5639204,
+          3194669,
+          14
+        ],
+        "render": [
+          106580,
+          20,
+          95,
+          101
+        ],
+        "maxRender": [
+          976067,
+          42,
+          96,
+          102
+        ],
+        "geometry": 234585537,
+        "rawHeap": 442733151,
+        "gcPeak": 436515553,
+        "afterGC": 381222346,
+        "gcWindows": [
+          51
+        ],
+        "maxGap": 52,
+        "over50": 1,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          797828,
+          797808
+        ],
+        "simultaneous": 1595636,
+        "fullR16Extra": [
+          170446,
+          3082252,
+          6
+        ],
+        "detailExtra": [
+          118754178,
+          4575837,
+          101
+        ],
+        "construction": []
+      },
+      "junction-detail": {
+        "target": {
+          "x": 3109.999999999996,
+          "z": -7654.999999999999
+        },
+        "frames": 57,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 99349630,
+          "triangles": 924163,
+          "draws": 119
+        },
+        "frameSpare": [
+          118754178,
+          4575837,
+          101
+        ],
+        "eventAndFrameSpare": [
+          118754178,
+          4575837,
+          101
+        ],
+        "render": [
+          212995,
+          35,
+          95,
+          101
+        ],
+        "maxRender": [
+          212995,
+          35,
+          95,
+          101
+        ],
+        "geometry": 237098027,
+        "rawHeap": 384843241,
+        "gcPeak": 382105525,
+        "afterGC": 382105525,
+        "gcWindows": [],
+        "maxGap": 25,
+        "over50": 0,
+        "road": [
+          2574118,
+          2574102
+        ],
+        "cover": [
+          0,
+          0
+        ],
+        "simultaneous": 5148220,
+        "fullR16Extra": [
+          -4977790,
+          2975837,
+          -9
+        ],
+        "detailExtra": null,
+        "construction": []
+      },
+      "junction-batch": {
+        "target": {
+          "x": 3109.999999999996,
+          "z": -7654.999999999999
+        },
+        "frames": 58,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 99349630,
+          "triangles": 924163,
+          "draws": 106
+        },
+        "frameSpare": [
+          118754178,
+          4575837,
+          114
+        ],
+        "eventAndFrameSpare": [
+          118754178,
+          4575837,
+          114
+        ],
+        "render": [
+          212995,
+          22,
+          95,
+          101
+        ],
+        "maxRender": [
+          212995,
+          22,
+          95,
+          101
+        ],
+        "geometry": 234779072,
+        "rawHeap": 385648096,
+        "gcPeak": 376490706,
+        "afterGC": 376490706,
+        "gcWindows": [],
+        "maxGap": 25,
+        "over50": 0,
+        "road": [
+          2574118,
+          2574102
+        ],
+        "cover": [
+          0,
+          0
+        ],
+        "simultaneous": 5148220,
+        "fullR16Extra": [
+          -4977790,
+          2975837,
+          4
+        ],
+        "detailExtra": null,
+        "construction": []
+      },
+      "inside": {
+        "target": {
+          "x": 200,
+          "z": -9300
+        },
+        "frames": 57,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 88083360,
+          "triangles": 723071,
+          "draws": 100
+        },
+        "frameSpare": [
+          122622398,
+          4638824,
+          113
+        ],
+        "eventAndFrameSpare": [
+          117474162,
+          4532409,
+          111
+        ],
+        "render": [
+          116380,
+          23,
+          95,
+          99
+        ],
+        "maxRender": [
+          553960,
+          36,
+          95,
+          101
+        ],
+        "geometry": 224008437,
+        "rawHeap": 380801270,
+        "gcPeak": 373308823,
+        "afterGC": 373308823,
+        "gcWindows": [],
+        "maxGap": 24,
+        "over50": 0,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          640008,
+          639993
+        ],
+        "simultaneous": 1280001,
+        "fullR16Extra": [
+          6288480,
+          3176929,
+          10
+        ],
+        "detailExtra": [
+          124872212,
+          4670514,
+          105
+        ],
+        "construction": []
+      },
+      "inside-detail": {
+        "target": {
+          "x": 200,
+          "z": -9300
+        },
+        "frames": 58,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 93231596,
+          "triangles": 829486,
+          "draws": 102
+        },
+        "frameSpare": [
+          124872212,
+          4670514,
+          118
+        ],
+        "eventAndFrameSpare": [
+          124872212,
+          4670514,
+          118
+        ],
+        "render": [
+          222795,
+          25,
+          95,
+          99
+        ],
+        "maxRender": [
+          222795,
+          25,
+          95,
+          99
+        ],
+        "geometry": 226582539,
+        "rawHeap": 377204946,
+        "gcPeak": 375907183,
+        "afterGC": 375907183,
+        "gcWindows": [],
+        "maxGap": 25,
+        "over50": 0,
+        "road": [
+          2574118,
+          2574102
+        ],
+        "cover": [
+          410460,
+          410454
+        ],
+        "simultaneous": 5969134,
+        "fullR16Extra": [
+          1140244,
+          3070514,
+          8
+        ],
+        "detailExtra": null,
+        "construction": []
+      },
+      "back": {
+        "target": {
+          "x": 1000.0000000000001,
+          "z": -6400.000000000002
+        },
+        "frames": 268,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 178734931,
+          "triangles": 2220501,
+          "draws": 198
+        },
+        "frameSpare": [
+          5865156,
+          3162532,
+          9
+        ],
+        "eventAndFrameSpare": [
+          5865156,
+          3162532,
+          9
+        ],
+        "render": [
+          4204215,
+          122,
+          96,
+          101
+        ],
+        "maxRender": [
+          6598297,
+          191,
+          96,
+          101
+        ],
+        "geometry": 257045657,
+        "rawHeap": 568596458,
+        "gcPeak": 449315598,
+        "afterGC": 425617331,
+        "gcWindows": [
+          55,
+          55,
+          65,
+          57
+        ],
+        "maxGap": 57,
+        "over50": 3,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          622122,
+          622116
+        ],
+        "simultaneous": 1244238,
+        "fullR16Extra": null,
+        "detailExtra": [
+          34220641,
+          3173084,
+          7
+        ],
+        "construction": [
+          {
+            "t": 31111.69999998808,
+            "phase": "back",
+            "key": "reserve",
+            "name": "near/r16",
+            "ok": true,
+            "total": {
+              "bytes": 212238652,
+              "triangles": 2337468,
+              "draws": 211
+            },
+            "owners": [
+              "shared",
+              "6/0/0",
+              "5/1/1",
+              "east-s1",
+              "strip-base",
+              "standby/0/38/27",
+              "standby/0/38/29",
+              "strip-atlas",
+              "strip-index/800",
+              "strip/0/38/28",
+              "standby/0/39/31",
+              "+near/r16"
+            ],
+            "s1": "far",
+            "request": {
+              "bytes": 123731968,
+              "triangles": 1600000,
+              "draws": 110
+            }
+          }
+        ]
+      },
+      "reverse": {
+        "target": {
+          "x": 200,
+          "z": -9300
+        },
+        "frames": 69,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 88083360,
+          "triangles": 723071,
+          "draws": 100
+        },
+        "frameSpare": [
+          9654831,
+          3183301,
+          19
+        ],
+        "eventAndFrameSpare": [
+          3105309,
+          3153900,
+          17
+        ],
+        "render": [
+          116380,
+          23,
+          95,
+          99
+        ],
+        "maxRender": [
+          1085011,
+          51,
+          96,
+          102
+        ],
+        "geometry": 224070049,
+        "rawHeap": 434081710,
+        "gcPeak": 425082538,
+        "afterGC": 373755867,
+        "gcWindows": [
+          51
+        ],
+        "maxGap": 52,
+        "over50": 1,
+        "road": [
+          0,
+          0
+        ],
+        "cover": [
+          851670,
+          851655
+        ],
+        "simultaneous": 1703325,
+        "fullR16Extra": [
+          6288480,
+          3176929,
+          10
+        ],
+        "detailExtra": [
+          124872212,
+          4670514,
+          105
+        ],
+        "construction": []
+      },
+      "readmit": {
+        "target": {
+          "x": 200,
+          "z": -9300
+        },
+        "frames": 57,
+        "peakBare": 0,
+        "settled": {
+          "bytes": 93231596,
+          "triangles": 829486,
+          "draws": 102
+        },
+        "frameSpare": [
+          124872212,
+          4670514,
+          118
+        ],
+        "eventAndFrameSpare": [
+          124872212,
+          4670514,
+          118
+        ],
+        "render": [
+          222795,
+          25,
+          95,
+          99
+        ],
+        "maxRender": [
+          222795,
+          25,
+          95,
+          99
+        ],
+        "geometry": 226582539,
+        "rawHeap": 377299042,
+        "gcPeak": 376382493,
+        "afterGC": 376382493,
+        "gcWindows": [],
+        "maxGap": 25,
+        "over50": 0,
+        "road": [
+          2574118,
+          2574102
+        ],
+        "cover": [
+          410460,
+          410454
+        ],
+        "simultaneous": 5969134,
+        "fullR16Extra": [
+          1140244,
+          3070514,
+          8
+        ],
+        "detailExtra": null,
+        "construction": []
+      }
+    }
+  }
+}
