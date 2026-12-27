@@ -1,3 +1,4 @@
+import { sweepRails } from '../../src/city/rail-sweep';
 import { Builder } from '../../src/vignette/geom';
 import { gauge } from './turnout';
 
@@ -39,76 +40,6 @@ export function pocketPath(north: 0 | 1, south: 0 | 1) {
 export function pocketRails(low: boolean, bare: boolean) {
   const body = new Builder();
   const lines = bare ? mains : [...mains, ...Object.values(pocket)];
-  // Shared endpoints use one ring even where the first branch segment
-  // diverges from the through road. Use the main (or NX) tangent there.
-  const rings = new Map<Point, number>();
-  for (const line of lines) line.forEach((point,k) => {
-    if (rings.has(point)) return;
-    const l = line[Math.max(0,k-1)], r = line[Math.min(line.length-1,k+1)];
-    rings.set(point, Math.hypot(1, (r[0]-l[0])/(r[1]-l[1])));
-  });
-  const cuts = [...new Set(lines.flatMap(line => line.map(p => p[1])))].sort((x,y) => x-y);
-  for (let i = 1; i < cuts.length; i++) {
-    const z0 = cuts[i-1], z1 = cuts[i];
-    const active = lines.flatMap(line => {
-      const j = line.findIndex(p => p[1] >= z1);
-      if (j < 1) return [];
-      const [x,z] = line[j-1], [u,v] = line[j];
-      const slope = (u-x)/(v-z);
-      const start = rings.get(line[j-1])!, end = rings.get(line[j])!;
-      return [(t: number, offset: number) =>
-        x + slope*(t-z) + offset*(start + (end-start)*(t-z)/(v-z))];
-    });
-    function sweep(offsets: number[], width: number, y: number, colour: string, from = z0, to = z1) {
-      const bands = active.flatMap(at => offsets.map(o => ({
-        left: (z: number) => at(z, o-width), right: (z: number) => at(z, o+width),
-      })));
-      const edges = bands.flatMap(q => [q.left, q.right]);
-      const rows = new Set([from,to]);
-      for (const [k,f] of edges.entries()) for (const g of edges.slice(k+1)) {
-        const l = f(from)-g(from), r = f(to)-g(to);
-        if (l*r < 0) rows.add(from + (to-from)*l/(l-r));
-      }
-      const sorted = [...rows].sort((u,v) => u-v);
-      for (let j = 1; j < sorted.length; j++) {
-        const lo = sorted[j-1], hi = sorted[j], mid = (lo+hi)/2;
-        if (hi-lo < 1e-6) continue;
-        bands.sort((u,v) => u.left(mid)-v.left(mid));
-        for (let k = 0; k < bands.length; k++) {
-          const l = bands[k].left;
-          let r = bands[k].right;
-          while (k+1 < bands.length && bands[k+1].left(mid) <= r(mid)) {
-            const next = bands[++k].right;
-            if (next(mid) > r(mid)) r = next;
-          }
-          body.quad([l(lo),y,lo],[l(hi),y,hi],[r(hi),y,hi],[r(lo),y,lo],colour);
-        }
-      }
-    }
-    sweep([0],1.6,-.07,low ? '#786d5e' : '#898375');
-    if (!low) for (let z = Math.floor(z0); z < z1; z++) {
-      const lo = Math.max(z0,z+.39), hi = Math.min(z1,z+.61);
-      if (hi > lo) sweep([0],1.28,-.03,'#65594f',lo,hi);
-    }
-    // The inner rail crossing moves with each measured divergence.
-    // Fit the kit's 4.8 m check rails inside the two outer stock rails.
-    const sorted = active.sort((l,r) => l((z0+z1)/2,0)-r((z0+z1)/2,0));
-    for (let k = 1; k < sorted.length; k++) {
-      const l = sorted[k-1], r = sorted[k];
-      const delta = (z: number) => r(z,-gauge/2) - l(z,gauge/2);
-      const u = delta(z0), v = delta(z1);
-      if (u*v > 0 || u === v || v === 0) continue;
-      const frog = z0+(z1-z0)*u/(u-v);
-      for (const [at,side] of [[l,-1],[r,1]] as const) {
-        const p = (z: number, dx: number) => [at(z,side*(gauge/2-.19)+dx),-.01,z];
-        // A straight guard follows the local tangent through the frog.
-        // Keep all 4.8 m even when another line adds a cut beside it.
-        const half = 2.4 / Math.hypot(1, p(frog+1,0)[0] - p(frog,0)[0]);
-        const lo = frog-half, hi = frog+half;
-        body.quad(p(lo,-.035),p(hi,-.035),p(hi,.035),p(lo,.035),'#665e56');
-      }
-    }
-    sweep([-gauge/2,gauge/2],.045,0,low ? '#c0b7a9' : '#d4cebf');
-  }
+  sweepRails(body,lines,gauge,low);
   return body;
 }

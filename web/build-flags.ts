@@ -5,4 +5,5 @@ export const buildFlags = {
   __CITY_STRIP_TEST__: false,
   __CITY_STRIP_PIN__: 'undefined',
   __CITY_STRIP_MASK__: 'undefined',
+  __S1_BOUND__: 'undefined',
 };

@@ -191,3 +191,45 @@ it('never evicts unbacked ground to make room for cover',async()=>{
   d.finishOpening();
   expect(ledger.charged('near/east-s1')).toBe(true);
 });
+
+it('waits for off-target S2, then releases outgoing detail for a committed S2 even on an unchanged ledger',async()=>{
+  const {d,host,crossing,ledger}=scene();
+  host.boards = [...host.boards,{id:'east-s2',bounds:{minX:1800,maxX:3500,minZ:-5700,maxZ:-4900},floor:'white'}];
+  host.standsOn=(id,p)=>id==='east-s2' && !!p && p.z>=-5700;
+  const dispose=vi.fn();
+  ledger.charge('shared',cost(1,1_000_000));
+  const detail=cost(1,80_000);
+  await ledger.replace('children',detail,detail,async()=>({value:1,attach(){},dispose}));
+  crossing.reclaim=()=>ledger.release('children');
+  const build=vi.fn(async()=>1);
+  await expect(d.section('east-s2',build,'wait')).rejects.toBe('wait');
+  expect(dispose).not.toHaveBeenCalled();
+  expect(build).not.toHaveBeenCalled();
+  crossing.pending=()=>({x:2000,z:-5300});
+  await d.section('east-s2',build,'wait');
+  expect(dispose).toHaveBeenCalledTimes(1);
+  expect(build).toHaveBeenCalledTimes(1);
+  expect(ledger.total().triangles).toBe(1_470_000);
+});
+
+it('uses the verified S1 price only for free Low construction with current ground',async()=>{
+  const page={search:''};
+  vi.stubGlobal('location',page);
+  try {
+    const {host,ledger,crossing}=scene();
+    const d=new Driver(host,crossing,ledger,335823);
+    const s1=()=>d.section('east-s1',async()=>ledger.total().triangles,'dropped');
+    expect(await s1()).toBe(335823);
+    d.leave('east-s1');
+    page.search='?ground=old';
+    expect(await s1()).toBe(470000);
+    d.leave('east-s1');
+    page.search='';
+    const mounted=host.mounted;
+    host.mounted=()=>new Map([['r16',{group:new Group()}]]);
+    expect(await s1()).toBe(470000);
+    d.leave('east-s1');
+    host.mounted=mounted;
+    await d.section('r16',async()=>expect(await s1()).toBe(800000+470000),'dropped');
+  } finally { vi.unstubAllGlobals(); }
+});

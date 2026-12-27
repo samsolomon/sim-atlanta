@@ -1,6 +1,8 @@
+declare const __CITY_STRIP__: boolean;
 import { roadsideWalls } from '../../../pipeline/prototypes/paired-span-walls/walls';
 import { POOL, type PoolSink } from './headlight-pools';
 import { articulate, RailTops } from './north-running-gear';
+import type { northWay } from './tiles/north-way';
 import { extensions } from './north-profile-study';
 import axes from './fixtures/north-axes-study.json';
 import * as THREE from 'three';
@@ -307,8 +309,49 @@ export function* createNorthLineSteps(
   let height = (line: Line, along: number) => profile.at(line, along);
   const stationHeight = height;
   let tops: RailTops | undefined;
+  // A validated strip owns the uninterrupted route, independently of
+  // which form of R16 is drawn. Never reset the car clock on a handoff.
+  let batches: import('./tiles/north-batches').NorthBatches | undefined;
+  let through: ReturnType<typeof northWay> | undefined;
+  function connect(way: ReturnType<typeof northWay>, mounted: boolean) {
+    if ((!__CITY_STRIP__ && import.meta.env.MODE !== 'test') || through) return;
+    // Preserve the existing R16 timetable anchors. The dense surveyed
+    // profile contains repeated nearest-shape projections on tight bends.
+    const r16 = northLineTracks(axes.map(run => ({ name: run.name, pts: run.pts as P2[] })), -6500);
+    const joined=lines.map((line,i)=>new Line([...line.pts,...r16[i].pts.slice(1),...way.mains[i].pts.slice(1)]));
+    const runs=northLinePaths(rf,origin,joined);
+    for (const route of service) for (const dir of [-1,1]) {
+      if (![...runs.values()].some(r=>r.route===route && r.dir===dir)) throw Error('No North Line through path');
+    }
+    for (const [id,run] of way.shortTurns(rf,origin,joined)) runs.set(id,run);
+    for (const [id,run] of stationPaths) if (!runs.has(id)) runs.set(id,run);
+    through=way;
+    batches=new way.NorthBatches(way.mesh,darkness,planes.get(lines[0])!);
+    way.setR16(mounted);
+    joined.forEach((line,i)=>{
+      const clip=planes.get(lines[i])!;
+      clip[1].constant=-way.exitZ;
+      planes.set(line,clip);
+      for (const [x,z] of line.pts) {
+        bounds.maxX=Math.max(bounds.maxX,x+60);
+        bounds.minZ=Math.min(bounds.minZ,z);
+      }
+    });
+    paths=runs;
+    current=joined;
+    height=(line,s)=>{
+      const i=joined.indexOf(line);
+      if(i<0) return stationHeight(line,s);
+      if(s<=lines[i].length) return stationHeight(lines[i],s);
+      const along=s-lines[i].length;
+      if (along<=r16[i].length) return extensions[i].at(along);
+      return way.bed(line.at(s).z,i===0);
+    };
+    tops = new RailTops();
+  }
   // Keep the live line at the Station until City publishes the whole row.
   function* prepareExtension(addedRails: THREE.Mesh) {
+    if (through) return () => through!.setR16(true);
     const continuation = northLineTracks(axes.map(run => ({ name: run.name, pts: run.pts.map(([x, z]): P2 => [x, z]) })), -6500);
     if (continuation.length !== lines.length) return;
     const joined: Line[] = [];
@@ -326,6 +369,7 @@ export function* createNorthLineSteps(
     yield* nextTops.addSteps(guideway, '#a69b8c');
     yield* nextTops.addSteps(addedRails, '#c0b7a9');
     return () => {
+      if (through) { through.setR16(true); return; }
       tops = nextTops;
       joined.forEach((line, i) => {
         const clip = planes.get(lines[i])!;
@@ -356,6 +400,7 @@ export function* createNorthLineSteps(
    * station's tracks, paths and heights, clipped at the row edge again.
    */
   function retract() {
+    if (through) { through.setR16(false); return; }
     if (current === lines) return;
     for (const line of current) planes.delete(line);
     for (const line of lines) planes.get(line)![1].constant = 5700;
@@ -400,6 +445,7 @@ export function* createNorthLineSteps(
     darkness.value = dark;
     (spans.lamps.material as THREE.MeshLambertMaterial).emissiveIntensity = dark * 0.9;
     (portalParts.glow.material as THREE.MeshLambertMaterial).emissiveIntensity = dark * 0.8;
+    batches?.begin();
     for (const pool of pools.values()) pool.count = 0;
     let total = 0;
     for (const t of states) {
@@ -423,7 +469,7 @@ export function* createNorthLineSteps(
           front = height(run.line, clamp(place.along + run.dir * 2)),
           rear = height(run.line, clamp(place.along - run.dir * 2));
         const role = i === 0 ? 1 : i === n - 1 ? -1 : 0,
-          key = [t.routeId, run.dir, role, !!tops].join('/');
+          key = batches ? (role ? 'cab' : 'middle') : [t.routeId, run.dir, role, !!tops].join('/');
         let pool = pools.get(key);
         if (!pool) {
           pool = {
@@ -452,6 +498,7 @@ export function* createNorthLineSteps(
         if (i >= n / 2) car.rotateY(Math.PI);
         if (tops) articulate(car,run.line,place.along,run.dir*(i>=n/2?-1:1),tops,s=>height(run.line,s));
         car.userData.trainId = t.id;
+        batches?.add(car,role,color);
         car.userData.consistIndex = i;
         car.userData.inferredTrack = true;
         car.visible = true;
@@ -486,6 +533,7 @@ export function* createNorthLineSteps(
         (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
       });
     }
+    batches?.dispose();
     prewarm.removeFromParent();
     prewarm.geometry.dispose();
     prewarm.material.dispose();
@@ -502,6 +550,6 @@ export function* createNorthLineSteps(
   // `height` takes the current lines (joined once the row north extends them): map the originals.
   let current: Line[] = lines;
   const mouth = { lines, y: (line: Line, s: number) => height(current[lines.indexOf(line)] ?? line, s) };
-  const api = Object.assign(update, { extend, prepareExtension, retract, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
+  const api = Object.assign(update, { getBatches: () => batches, connect, extend, prepareExtension, retract, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
   return api;
 }

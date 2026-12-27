@@ -2,6 +2,7 @@ import { Group, type Mesh, type Material, type Object3D } from 'three';
 import { Reader, json, verify, type Backing, type Look, type Ref, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
+import { railCut } from './north-track';
 import { RailArea } from './rail-area';
 import { farCrownDay } from '../../landscape/far-crown';
 import { circleRecords, replayBytes } from './crowns';
@@ -61,6 +62,7 @@ export class StripRuntime {
   private readonly pin: Pin;
   private pair?: Promise<Pair>;
   private parents?: Group;
+  get packed() { return !!this.host.packing; }
   atlas?: Atlas;
   private day = farCrownDay(180);
   setSeason(day: number) {
@@ -262,6 +264,7 @@ export class StripRuntime {
           this.reader.active(signal);
           const g = geometry(terrain, data, sharedIndices[keys.indexOf(key)]);
           if (!atlas) release.push(() => g.dispose());
+          if (this.host.packing) railCut(row.key,g);
           if (!overview) areas.set(row.key, new RailArea(row, g));
           if (mesh) {
             const m = geometry(mesh, masses);

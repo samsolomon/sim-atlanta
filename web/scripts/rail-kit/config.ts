@@ -1,3 +1,4 @@
+import { buildFlags } from '../../build-flags';
 import { defineConfig } from 'vitest/config';
 import { groundBakeCodePlugin } from '../../ground-bake-code';
 
@@ -67,6 +68,7 @@ export function patchLab(source: string) {
 
 // Run from web with --config scripts/rail-kit/config.ts (Vite or Vitest).
 export default defineConfig({
+  define: buildFlags,
   // Discover the lazy fixture dependency before app URL normalization.
   // A late Vite reload would turn the implicit CQ400 into an explicit pick.
   optimizeDeps: { include: ['three/addons/utils/BufferGeometryUtils.js'] },

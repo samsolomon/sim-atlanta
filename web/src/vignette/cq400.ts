@@ -468,7 +468,7 @@ export function cq400Geometry(spec: CarSpec, line: string, separateGear = false)
  * in car space. Role zero darkens the end markers at internal couplings. Keep the
  * normal car transform, gap, roof, colours and material, even in the emergency form.
  */
-export function cq400DistantGeometry(form: 'distant' | 'box' = 'distant') {
+export function cq400DistantGeometry(form: 'distant' | 'box' = 'distant', front: 'cab' | 'middle' | 'batch' = 'cab') {
   const k = new Kit();
   const h = CAR_LENGTH / 2;
   if (form === 'box') {
@@ -482,6 +482,10 @@ export function cq400DistantGeometry(form: 'distant' | 'box' = 'distant') {
   for (const z of [-7.75, 7]) k.box(2.2, 0.95, 2.75, 0, 0.475, z, C.bogie);
   for (const z of [-6.2, 4.6]) k.box(1.7, 0.13, 3.4, 0, ROOF + 0.065, z, C.roof);
   k.box(W - 0.35, 2.6, CAR_GAP / 2, 0, 2.3, -h - CAR_GAP / 4, C.gangway);
+
+  // In the shared batch, retract this half into the body for either
+  // outer cab. A parked singleton can request the middle explicitly.
+  if (front !== 'cab') k.box(W - 0.35, 2.6, CAR_GAP / 2, 0, 2.3, h + CAR_GAP / 4, C.gangway, front === 'batch' ? -1 : 0);
 
   // Flush panes instead of boxes. Reverse winding on the opposite side.
   for (const s of [-1, 1]) {
@@ -525,6 +529,21 @@ export function cq400StudyGear() {
   return {bogie:bogie.geometry(),axle:axle.geometry()};
 }
 
+// One instanced bogie and its two independently posed wheelsets. Negative
+// kinds select a transform only, never an emissive fragment treatment.
+export function cq400RunningGear() {
+  const { bogie, axle } = cq400StudyGear();
+  const k = new Kit();
+  for (const [g, kind] of [[bogie, 0], [axle, -2], [axle, -3]] as const) {
+    k.pos.push(...g.attributes.position.array);
+    k.col.push(...g.attributes.color.array);
+    k.kind.push(...Array(g.attributes.position.count).fill(kind));
+  }
+  bogie.dispose();
+  axle.dispose();
+  return k.geometry();
+}
+
 /**
  * Material for one car. `role`: 1 = the leading cab end (white lights and name bar),
  * −1 = the tail end (red), 0 = no lit end (middle cars, or cabs coupled inside a train).
@@ -534,7 +553,8 @@ export function cq400StudyGear() {
 export const CQ400_CLIP_PLANES = 5;
 const NEVER_CLIP = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e6);
 
-export function cq400Material(line: string, role: { value: number }, night: { value: number }, clip?: THREE.Plane[]) {
+declare const __CITY_STRIP__: boolean;
+export function cq400Material(line: string, role: { value: number }, night: { value: number }, clip?: THREE.Plane[], batch = false) {
   if (clip && clip.length > CQ400_CLIP_PLANES) throw new Error(`CQ400 takes at most ${CQ400_CLIP_PLANES} clip planes`);
   const planes = clip ? [...clip, ...Array.from({ length: CQ400_CLIP_PLANES - clip.length }, () => NEVER_CLIP)] : null;
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, clippingPlanes: planes });
@@ -572,6 +592,43 @@ export function cq400Material(line: string, role: { value: number }, night: { va
         if (vKind > 7.5 && vKind < 8.5) totalEmissiveRadiance += diffuseColor.rgb * max(lead, tail) * glow;
         if (vKind > 8.5) totalEmissiveRadiance += uLine * (0.8 + 1.4 * uNight) * step(0.5, abs(uRole));`,
       );
+    // Study HTML served directly by middleware may omit the Vite client.
+    // Use the same shader for ordinary cars and all strip batches.
+    // Uniform selection keeps singleton prewarm and all existing clips.
+    if (typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__) {
+      sh.uniforms.uRailBatch = { value: batch };
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', `#include <common>
+          uniform bool uRailBatch;
+          uniform float uRole;
+          uniform vec3 uLine;
+          attribute mat4 railFrame;
+          attribute vec4 railService;
+          attribute mat3 axleA, axleB;
+          mat4 partFrame(float kind) {
+            if (kind > -1.5) return railFrame;
+            mat3 pose = kind > -2.5 ? axleA : axleB;
+            return mat4(vec4(pose[0],0.), vec4(pose[1],0.),
+              vec4(cross(pose[0],pose[1]),0.), vec4(pose[2],1.));
+          }
+          varying vec4 vService;`)
+        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+          mat4 railPart;
+          if (uRailBatch) {
+            railPart = partFrame(aKind);
+            objectNormal = mat3(railPart) * objectNormal;
+          }`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vService = uRailBatch ? railService : vec4(uLine,uRole);
+          if (uRailBatch) {
+            if (aKind == -1.0 && abs(railService.w) > 0.5) transformed = vec3(0.);
+            transformed = (railPart * vec4(transformed,1.)).xyz;
+          }`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('uniform float uRole;', 'varying vec4 vService;')
+        .replace('uniform vec3 uLine;', '')
+        .replaceAll('uLine','vService.rgb').replaceAll('uRole','vService.w');
+    }
   };
   m.customProgramCacheKey = () => 'cq400';
   return m;
