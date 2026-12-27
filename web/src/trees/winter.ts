@@ -99,7 +99,7 @@ export function treeShape(t: WinterTree, bare: number): TreeShape {
 // ---- the calendar ---------------------------------------------------------------------------------
 
 /** The tree's own day: its leaf calendar (vignette/time.ts leafState) runs up to 14 days early or late. */
-export const leafOffset = (t: WinterTree) => (t.c * 997) % 1 * 28 - 14;
+export const leafOffset = (t: Pick<WinterTree, 'c'>) => (t.c * 997) % 1 * 28 - 14;
 
 /**
  * 0 in leaf, 1 when bare. Eases in over the 23 days a tree's leaves drop (its own days 322 to 345)
@@ -111,20 +111,20 @@ export function bareness(t: WinterTree, doy: number) {
   const d = doy + leafOffset(t);
   return d > 200 ? smooth((d - 322) / 23) : 1 - smooth((d - 75) / 30);
 }
-const flowers = (t: WinterTree) => (t.c * 131.7) % 1 < BLOOM_SHARE;
+const flowers = (t: Pick<WinterTree, 'c'>) => (t.c * 131.7) % 1 < BLOOM_SHARE;
 const even = (t: number) => Math.min(1, Math.max(0, t));
 /**
  * How open a flowering crown is, 0 to 1. It opens over 16 days, ending when season.ts crownBloom is
  * fully open, then fades with the flowers. Flowering crowns open at an even rate: eased, their fastest
  * days changed a crown's width by over 15%.
  */
-function blossom(t: WinterTree, doy: number) {
+function blossom(t: Pick<WinterTree, 'c'>, doy: number) {
   if (!flowers(t)) return 0;
   const spread = (t.c * 61.7) % 1, opens = 75 + 16 * spread;
   return doy < opens + 3 ? even((doy - opens + 13) / 16) : crownBloom(doy, spread);
 }
 /** The crown's leaf share, given the calendar's. A flowering tree's opens early, from a third as the calendar's does. */
-export function leafShare(t: WinterTree, doy: number, left: number) {
+export function leafShare(t: Pick<WinterTree, 'c'>, doy: number, left: number) {
   const open = blossom(t, doy);
   return open > 0 ? Math.max(left, 0.3 + 0.6 * open) : left;
 }
@@ -133,7 +133,7 @@ export function leafShare(t: WinterTree, doy: number, left: number) {
  * blossom come first: its crown gains clumps with the blossom while they open, and over 12 days the
  * two together widened a crown by over 15% in a day. 1 from then until spring comes again.
  */
-export function leafOpen(t: WinterTree, doy: number) {
+export function leafOpen(t: Pick<WinterTree, 'c'>, doy: number) {
   const d = doy + leafOffset(t);
   if (d > 200) return 1;
   return flowers(t) ? Math.max(even((d - 75) / 16), blossom(t, doy)) : smooth((d - 75) / 12);

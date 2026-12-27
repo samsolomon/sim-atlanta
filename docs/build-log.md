@@ -7861,3 +7861,9 @@ The first version of the switch waited for the whole northern cover before showi
 Breaking the work into smaller pieces took the number of steps to rebuild Peachtree Hills from 18,038 to 25,925. The Studio handled that well. On the phone, the neighborhood still took too long to come back. We backed out [the step changes](https://github.com/samsolomon/sim-atlanta/pull/1289) so we can try them one at a time on the phone and see which ones earn their keep. [The pause investigation continues in #1276](https://github.com/samsolomon/sim-atlanta/issues/1276).
 
 [Brookwood Hills after the rebuild](log/revert-1289-brookwood-hills.jpg)
+
+## 2026-12-27 · Why the distant trees looked sparse
+
+The first winter view left us with a puzzle. The streets looked empty even though all 9,829 distant trees were still in the data. We had narrowed the bare crowns to 35% of their summer radius. That left just 12% of the area.
+
+In [Ansley Park in January](log/seasons-far/01-winter.webp), we kept every circle at its mapped width and let the pavement show through a half-transparent wash of warm grey-brown. Two overlapping trees get the same wash as one. The first colour looked olive once the grass showed through. A little more red brought it closer to the branches that appear [as you zoom in](log/seasons-far/03-swap.webp). [Autumn](log/seasons-far/02-seasons.webp) kept the original four colours, right down to which tree paints over its neighbour.
