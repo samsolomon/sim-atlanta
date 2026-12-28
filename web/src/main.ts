@@ -247,6 +247,7 @@ function hideCard() {
   shownKey = '';
   selectedMapFeature = undefined;
   pendingFollow = null;
+  yardFollowPending = false;
   follow?.stop();
   card.classList.remove('following-trip');
   followPanel.hidden = true;
@@ -256,7 +257,6 @@ function hideCard() {
   carriedDeparture = null;
   selectedFreight = null;
   selectedYard = null;
-  yardFollowPending = false;
 }
 function dismissCard() {
   hideCard();
@@ -1117,6 +1117,7 @@ function closeCity(keepMapView = false, writeUrl = true) {
   if (keep) {
     follow?.stop();
     pendingFollow = null;
+    yardFollowPending = false;
   } else hideCard();
   cityLoad++;
   cityAbort?.abort();
@@ -1351,6 +1352,7 @@ const shellOptions: ShellOptions = {
       // In City: move City's camera, keeping its angle. A place City can't show opens on the Map.
       if (!mapExitActive && !view3d.hidden && !inModels()) {
         pendingFollow = null; // a Follow in 3D still waiting would take the camera back
+        yardFollowPending = false;
         updateFollowPanel();
         if (diorama?.onBoard(x, z, true)) {
           // The search takes the camera: a follow would pull it straight back to the vehicle.
