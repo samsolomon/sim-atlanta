@@ -1,5 +1,6 @@
 import { Group, Mesh } from 'three';
 import { createArmourShop } from './landmarks/armour-shop';
+import { createRitzResidences, RITZ_HEIGHT } from './landmarks/ritz-residences';
 import { createSovereign } from './landmarks/sovereign';
 import { createTerminus } from './landmarks/terminus';
 import { towerViews } from './landmarks/tower-views';
@@ -55,6 +56,12 @@ export const LANDMARKS = {
     description: 'The stepped limestone shaft and gold crown at 3376 Peachtree.',
     views: towerViews(WALDORF_HEIGHT, { bearing: 215, tilt: .12, range: 2.4 }),
     build: createWaldorf,
+  },
+  'ritz-residences': {
+    name: 'Ritz-Carlton Residences',
+    description: 'The glass office block and residential shaft at 3630 Peachtree.',
+    views: towerViews(RITZ_HEIGHT, { bearing: 232, tilt: .08, range: 2.4 }),
+    build: createRitzResidences,
   },
 } satisfies Record<string, LandmarkEntry>;
 

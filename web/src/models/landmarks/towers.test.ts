@@ -2,11 +2,13 @@ import { Box3, Mesh, MeshLambertMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
 import { createLandmarkScene, type LandmarkKind } from '../landmark-scene';
+import { RITZ_HEIGHT, ritzResidencesFar } from './ritz-residences';
 import { waldorfFar, WALDORF_HEIGHT } from './waldorf';
 
 // [id, height, Low triangles ceiling, Low bytes ceiling]
 const TOWERS: [LandmarkKind, number, number, number][] = [
   ['waldorf', WALDORF_HEIGHT, 1_500, 60_000],
+  ['ritz-residences', RITZ_HEIGHT, 1_500, 60_000],
 ];
 
 describe.each(TOWERS)('%s in the Model Lab', (id, height, triangles, bytes) => {
@@ -37,7 +39,7 @@ describe.each(TOWERS)('%s in the Model Lab', (id, height, triangles, bytes) => {
 
 describe('the far form every tower shares', () => {
   it('is one 12-triangle box in the landmark material, reused by all five', () => {
-    const forms = [waldorfFar]
+    const forms = [waldorfFar, ritzResidencesFar]
       .map(far => far().children[0] as Mesh);
     for (const mesh of forms) {
       expect(mesh.geometry).toBe(forms[0].geometry);
