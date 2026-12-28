@@ -1,27 +1,22 @@
-# A lower tip for bare crowns · 27 December 2026
+# Winter crowns at 40% · 27 December 2026
 
-Refs #1332. Codex prepared this local trial on `samsolomon/winter-point`, based on the [leader study](winter-leader.md) at `2e898ffe3`. The lead owns the visual decision. No PR yet.
+Refs #1332. Codex prepared `samsolomon/winter-point` at runtime `c62532afd`. The lead owns review and publication. Refresh the bakes and rebuild the client. There is no new asset or data dependency.
 
-[Start with the trunk join](../log/winter-point/00-join.webp) · [Low Ansley Park](../log/winter-point/ansley.webp) · [Low Morningside](../log/winter-point/morning.webp) · [High close](../log/winter-point/high.webp)
+[Start at 850 and 700 m on Low](../log/winter-point/00-join.webp) · [High at 220 m and Low at night](../log/winter-point/01-close-night.webp)
 
-I recommend the middle column. The lower faces now extend from the same equator to the foot of the limbs. The original tip was at 0.382 and the mapped winter trunk ends at 0.18 in that coordinate system. Moving the tip to zero gives a small overlap. A sphere stores the same pole several times for its UV seams, so the change moves every copy. The walk's blunt trees keep their old geometry.
+The lower tip now meets the foot of the limbs at zero. The mapped winter trunk reaches 0.18 in those coordinates. Every copy of the pole moves together. The generic veil stays at 40% opacity on both sides of the Low limb switch. The Kendeda walk retains its original shape and 56% opacity.
 
-At 850 and 1200 m the narrow daylight gap is less apparent. The effect is subtle at 2000 m. The shape looks natural at 220 m with branches present, so I kept one shape at every distance. It leaves the existing limb switch alone. A 40% far trial darkened the whole crown and would add another visible change at 800 m. Keep 30%.
+The crown looks denser over pale roofs up close, but the branches still read clearly. At 850 m the trunk meets a clearer lower edge. At night the difference is subtle. The existing change in visible limbs remains.
 
-## Measurements
+## Checks
 
-Ordinary City, clear sky, 4 January 2027 at 14:00 EST, speed 0.001, 1440 × 900 at DPR 1. Use `1128,-4347,-162,48` and `2800,-4400,0,48`, approaching from 640 m. Low drops its limbs beyond 800 m and brings them back below 680 m. The matched comparison changed only the pole positions in the same running scene. The final column sums front-facing triangle areas after projection and clipping to the viewport, allowing overlaps and ignoring depth occlusion. This estimates added fill as a fraction of the whole frame. It is not a GPU timing.
+These matched native crops use ordinary City at 1440 × 900, DPR 1, clear, speed 0.001, 4 January 2027 at 14:00 or 22:00 EST. Use `1128,-4347,-162,48` and the orbit in the caption. Approach from 640 m. For the left column restore the main `844a0014c` pole at 0.382 and opacity 0.30 in the same session. Both sheets were opened full size.
 
-| View | Triangles both | Draws both | Programs both | Veil area before → after, px | Added frame area |
+| Ansley view | Triangles both | Draws both | Programs both | Veil pixels before → after | Added frame area |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Low Ansley 700 m | 2,106,243 | 88 | 82 | 104,447 → 110,500 | 0.47% |
-| 850 m | 1,561,728 | 84 | 82 | 103,861 → 109,723 | 0.45% |
-| 1200 m | 1,601,053 | 87 | 82 | 100,752 → 106,177 | 0.42% |
-| 2000 m | 1,462,176 | 102 | 82 | 81,559 → 85,416 | 0.30% |
-| Low Morningside 700 m | 790,212 | 41 | 82 | 71,005 → 75,887 | 0.38% |
-| 850 m | 621,415 | 37 | 82 | 71,051 → 75,734 | 0.36% |
-| 1200 m | 693,308 | 42 | 82 | 76,957 → 82,136 | 0.40% |
-| 2000 m | 529,046 | 45 | 82 | 57,264 → 60,725 | 0.27% |
-| High Ansley 220 m | 3,880,786 | 104 | 97 | 317,580 → 330,045 | 0.96% |
+| Low 850 m | 1,561,728 | 84 | 82 | 103,861 → 109,723 | 0.45% |
+| Low 700 m | 2,106,243 | 88 | 82 | 104,447 → 110,500 | 0.47% |
+| High 220 m | 3,880,786 | 104 | 97 | 317,580 → 330,045 | 0.96% |
+| Low 1200 m night | 1,623,629 | 91 | 82 | 100,752 → 106,177 | 0.42% |
 
-The summer preset submitted no bare veils in either version. Low remained at 563,750 triangles, 42 draws and 82 programs. High remained at 3,202,750 triangles, 89 draws and 97 programs. TypeScript and 233 tree tests passed. No new meshes, materials, textures or data. If approved, refresh the usual bakes and rebuild the client.
+Projected fill sums the clipped front-facing areas of submitted generic veils before depth rejection, counting overlaps. The lower tip adds area. Opacity alone changes no coverage. This is a fill estimate, not a frame time. TypeScript and all 402 tree tests passed.

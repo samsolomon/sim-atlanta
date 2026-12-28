@@ -7937,4 +7937,4 @@ A [winter tree in Ansley Park](log/winter-leader/switch.webp) looked as though i
 
 ## 2026-12-27 · Where a winter crown meets its trunk
 
-[The middle column](log/winter-point/00-join.webp) takes the lowest point of the see-through crown down into the top of the trunk. At 850 metres in Ansley Park that covered about 5,900 more pixels in a 1.3 million pixel frame. The triangle count stayed exactly the same. We tried a darker wash as well. It made the whole tree heavier, while the small gap only needed a change at the tip. Refs #1332.
+[The right column](log/winter-point/00-join.webp) takes the lowest point of the see-through crown down into the top of the trunk. At 850 metres in Ansley Park that covered about 5,900 more pixels in a 1.3 million pixel frame. The triangle count stayed exactly the same. We kept the darker 40% wash at every distance so the crown stays the same when the branches disappear. Refs #1332.
