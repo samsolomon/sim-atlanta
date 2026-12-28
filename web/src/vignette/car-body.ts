@@ -312,11 +312,14 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
   if (lean) {
     const [z0, z1] = [seam('tail', rocker), seam('nose', rocker)], x = shell.tub ?? .82;
     for (const s of [-1, 1]) kit.panel([[s * x, rocker, z0], [s * x, rocker, z1], [s * x, tyre + arch + .04, z1], [s * x, tyre + arch + .04, z0]], BLACK, [0, .5, 0]);
-  } else {
-    const [z0, z1] = [seam('tail', rocker), seam('nose', rocker)], x = shell.tub ?? .82, top = tyre + arch + .04, bed = shell.bed;
+  } else if (shell.bed?.housing === undefined) kit.box(0, (rocker + .01 + tyre + arch + .04) / 2, (seam('nose', rocker) + seam('tail', rocker)) / 2, 2 * (shell.tub ?? .82), tyre + arch + .03 - rocker,
+    seam('nose', rocker) - seam('tail', rocker), BLACK);
+  else {
+    // The tub stops under the bed floor behind the front wall.
+    const x = shell.tub ?? .82, { wall, floor } = shell.bed;
     const tub = (from: number, to: number, high: number) => kit.box(0, (rocker + .01 + high) / 2, (from + to) / 2, 2 * x, high - .01 - rocker, to - from, BLACK);
-    if (bed?.housing === undefined) tub(z0, z1, top);
-    else { tub(bed.wall, z1, top); tub(z0, bed.wall, bed.floor - .005); }
+    tub(wall, seam('nose', rocker), tyre + arch + .04);
+    tub(seam('tail', rocker), wall, floor - .005);
   }
 
   // Cabin sides are ruled between the slanted windscreen and rear-glass seams.

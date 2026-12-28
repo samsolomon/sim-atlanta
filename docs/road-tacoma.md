@@ -13,7 +13,9 @@
 | Bed length / depth | 1.532 / 0.539 m | same |
 | Tyre | 265/65R18, radius 0.401 m | same (TRD Sport package) |
 
-The published column is the manual 5 ft TRD Sport+. The US TRD Sport may differ by a few millimetres.
+These are Toyota Canada's manual 5 ft column. Its base package is the TRD Off-Road, with TRD Sport+ as an option, so the height and track may be the Off-Road's.
+
+The Lab's roof is 1.848 m, and High's aerial fin reaches about 1.884 m against 1.895 m published. Low and City have no fin.
 
 **Measured from the photos:** each photo's camera was solved from the wheel positions and matching points on the body. All six were solved together, with the two sides held symmetrical. The fit is 5.6 to 8.5 pixels (root mean square) on 960-pixel images. Belt, roof corners, windows, mirrors, bed rail and tailgate come from that solve.
 
@@ -21,7 +23,7 @@ The published column is the manual 5 ft TRD Sport+. The US TRD Sport may differ 
 
 ## Stills beside the photos
 
-Open each photo next to its row. The photos are linked, never copied. Daylight only; no night photo was looked for at this stage.
+Open each photo next to its row. The stills use `paint=silver` as a neutral tone; the Lab entry still offers the older study's eight paints, unreviewed for this truck. The photos are linked, never copied. Daylight only; no night photo was looked for at this stage.
 
 | Photo (angle, date, licence) | High | Low |
 | --- | --- | --- |
