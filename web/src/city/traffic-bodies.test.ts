@@ -168,6 +168,28 @@ describe('City traffic bodies', () => {
     expect(tried).toContain('modelY');
   });
 
+  it('keeps a far Model Y slot on its long fallback body while an R2 has the shared mesh', () => {
+    const ms = Date.parse('2026-12-14T17:00:00-05:00'), perMetre = 1000;
+    let tried = 0;
+    for (let seed = 1; seed <= 120 && !tried; seed++) {
+      const t = layer('low', 'connector', 400, seed), inside = t as unknown as { slots: Slot[]; lanes: { slots: Slot[] }[] };
+      const drawn = (slots: Slot[], eye?: Vector3) => { inside.lanes[0].slots = slots; t.update(ms, 0, undefined, eye, eye ? perMetre : 0); return meshes(t); };
+      const place = (slot: Slot) => { const car = drawn([slot])[0]; return car && car.instanceMatrix.array[12]; };
+      const of = (kind: string) => inside.slots.filter(slot => (slot.variant as { kind: string } | undefined)?.kind === kind);
+      for (const r2 of of('electricSuv')) for (const y of of('modelY').filter(slot => slot.look?.body === 'fullSizeSuv')) {
+        const a = place(r2), b = place(y);
+        if (tried || a === undefined || b === undefined || Math.abs(a - b) < 600) continue;
+        // The R2 is at least 600 m nearer the eye, so it stays in range at both distances.
+        const from = (metres: number) => drawn([r2, y], new Vector3(b + Math.sign(a - b) * metres, 0, -200)).map(mesh => mesh.userData.body ?? mesh.name).sort();
+        expect(from((LENGTH.suv + bodyLength('fullSizeSuv')) / 2 * perMetre)).toEqual(['electricSuv', 'fullSizeSuv']);
+        expect(from((bodyLength('fullSizeSuv') + .1) * perMetre)).toEqual(['electricSuv']);
+        tried++;
+      }
+      t.dispose();
+    }
+    expect(tried).toBe(1);
+  });
+
   it('pays for the electric cars with any SUV body in view', () => {
     const ms = Date.parse('2026-12-14T17:00:00-05:00');
     let lost = 0, before = 0;

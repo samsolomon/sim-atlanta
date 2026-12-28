@@ -230,7 +230,7 @@ interface Slot {
   look?: Look;
   batch?: Batch;
   length?: number;
-  /** An electric car's length for the size cull: its drawn body or the plain kind it stands in for, whichever is longer. */
+  /** An electric car's length for the size cull: the longest of its own body, the plain kind and the shaped body it may fall back to. */
   cullLength?: number;
   /** A pickup eligible for the XL work-truck body. */
   work?: boolean;
@@ -476,7 +476,8 @@ export class RoadTraffic {
         this.variantMeshes.set(kind, mesh);
       }
     }
-    // The shaped body dealt to an electric slot may be shorter than the car drawn there.
+    // The shaped body dealt to an electric slot may be shorter than the car drawn there, and is itself
+    // drawn when the electric body is not (R2 and Model Y share one mesh).
     const drawn = new Map<VariantKind, number>();
     for (const slot of this.slots) if (slot.variant && slot.variant.kind !== 'pickupXL') {
       const { kind } = slot.variant;
@@ -485,7 +486,7 @@ export class RoadTraffic {
         const { min, max } = new THREE.Box3().setFromBufferAttribute(geometry.getAttribute('position') as THREE.BufferAttribute);
         drawn.set(kind, max.z - min.z);
       }
-      slot.cullLength = Math.max(KIND_LENGTH[slot.kind], drawn.get(kind)!);
+      slot.cullLength = Math.max(KIND_LENGTH[slot.kind], drawn.get(kind)!, slot.length ?? 0);
     }
   }
 
