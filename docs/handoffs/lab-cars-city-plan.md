@@ -27,8 +27,8 @@ The Lab's Low forms are too heavy for City: the shaped cars built so far are 674
 | CR-V, Telluride | opus-cars | 674 and 700 | 350 |
 | R3, Civic hatch, Tahoe, Wrangler, Ioniq 5 | opus-cars | not all built | 350 |
 | Sedan (Camry class), if wanted | opus-cars | not built | 350 |
-| Work van, minivan | this branch | 450 | 350 |
-| Box truck | this branch | 324 | 350, as it is |
+| Work van | this branch | 454 | 350 |
+| Box truck | this branch | 330 | 350, as it is |
 | Step van | this branch | 316 | 350, as it is |
 
 A City form at 350 is about 16 KB (measured: 316 triangles is 11 KB, 450 is 20 KB). The 350 forms are not built.
