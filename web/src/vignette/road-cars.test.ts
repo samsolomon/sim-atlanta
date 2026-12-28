@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { PAINT, carKit, carStats, farCarGeometry, packCar, strip } from './car-parts';
 import { COMPACT_SUV, COMPACT_SUV_PAINTS, roadCompactSuvGeometry } from './road-compact-suv';
+import { THREE_ROW_SUV, THREE_ROW_SUV_PAINTS, roadThreeRowSuvGeometry } from './road-three-row-suv';
 
 const cars = [
   { name: 'compact SUV', build: roadCompactSuvGeometry, size: COMPACT_SUV, paints: COMPACT_SUV_PAINTS },
+  { name: 'three-row SUV', build: roadThreeRowSuvGeometry, size: THREE_ROW_SUV, paints: THREE_ROW_SUV_PAINTS },
 ];
 
 describe.each(cars)('$name', ({ build, size, paints }) => {
@@ -12,8 +14,9 @@ describe.each(cars)('$name', ({ build, size, paints }) => {
   it('keeps its Low and High budgets', () => {
     const l = carStats(low), h = carStats(high);
     expect(l.triangles).toBeLessThanOrEqual(700);
+    console.log(size.length, 'Low', l, 'High', h);
     expect(l.bytes).toBeLessThanOrEqual(30_000);
-    expect(h.triangles).toBeLessThanOrEqual(4 * 700);
+    expect(h.triangles).toBeLessThanOrEqual(4 * l.triangles);
     expect(h.triangles).toBeGreaterThan(l.triangles);
   });
   it('packs one mesh with the attributes the shared vehicle material reads', () => {

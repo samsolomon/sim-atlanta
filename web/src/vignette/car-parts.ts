@@ -3,7 +3,7 @@
  * body surface (glass, lamps, grilles, shut lines) and the packer. Metres, +z forward, y up.
  *
  * API for other models (keep it small and stable): the palette constants, `carKit`, `wheel`,
- * `mirror`, `strip`, `line`, `ribs`, `packCar`, `farCarGeometry` and `carStats`.
+ * `mirror`, `strip`, `pair`, `line`, `ribs`, `packCar`, `farCarGeometry` and `carStats`.
  */
 import * as THREE from 'three';
 import { faceKit, packFaces, type FaceKit, type V } from './face-kit';
@@ -56,7 +56,7 @@ export function strip(kit: CarKit, on: Surface, a: readonly P2[], b: readonly P2
       const m = between(p, q, t), [c, d, e] = [on(m[0], m[1], 0), on(p[0], p[1], 0), on(q[0], q[1], 0)];
       return Math.hypot(...c.map((v, k) => v - d[k] - (e[k] - d[k]) * t));
     }));
-    const pieces = (p: P2, q: P2) => { let n = 1; while (n < 12 && sag(p, between(p, q, 1 / n)) + sag(between(p, q, 1 - 1 / n), q) > .011) n++; return n; };
+    const pieces = (p: P2, q: P2) => { let n = 1; while (n < 12 && sag(p, between(p, q, 1 / n)) + sag(between(p, q, 1 - 1 / n), q) > .013) n++; return n; };
     const cuts = a.flatMap((p, i) => {
       if (i === 0) return [[0, 0]];
       const n = Math.max(pieces(a[i - 1], p), pieces(b[i - 1], b[i]));
@@ -76,6 +76,11 @@ export function strip(kit: CarKit, on: Surface, a: readonly P2[], b: readonly P2
     // Judge facing from inside the car at the band's own station, so a long body can't flip an end.
     if (points.length >= 3) kit.panel(points, colour, away, smooth);
   }
+}
+
+/** The same band on both sides of an end: `a` and `b` are given for +x and mirrored. */
+export function pair(kit: CarKit, on: Surface, a: readonly P2[], b: readonly P2[], colour: string, layer = 1, away: V = [0, .8, 0]) {
+  for (const s of [-1, 1]) strip(kit, on, a.map(([x, y]) => [s * x, y] as const), b.map(([x, y]) => [s * x, y] as const), colour, layer, away);
 }
 
 /** A line of constant width: a shut line, a crease highlight or a chrome strip. */
@@ -110,6 +115,8 @@ export interface Wheel {
   hub?: number;
   tip?: number;
   colour?: string;
+  /** Radius of a dark centre over the spokes, for wheels with bright tips only. */
+  cap?: number;
   /** What shows between the spokes. */
   dish?: string;
   /** The one flat colour the Low form uses for the whole wheel face. */
@@ -150,7 +157,7 @@ export function wheel(kit: CarKit, x: number, z: number, spec: Wheel) {
     kit.panel([across(.05, hub, face - .006, -1), across(rim - .012, tip, face - .002, -1),
       across(rim - .012, tip, face - .002, 1), across(.05, hub, face - .006, 1)], colour, hubPoint);
   }
-  kit.panel(ring(face - .001, .055, 10), colour, hubPoint);
+  kit.panel(ring(face + .001, spec.cap ?? .055, 10), spec.cap ? dish : colour, hubPoint);
 }
 
 /** A door mirror: a tapered housing on a short stalk, its glass facing back. */
@@ -160,7 +167,7 @@ export function mirror(kit: CarKit, x: number, y: number, z: number, { w = .20, 
   const front: V[] = [[x + s * .05, y - h * .34, z + l / 2], [out - s * .05, y - h * .30, z + l * .36], [out - s * .05, y + h * .30, z + l * .36], [x + s * .05, y + h * .36, z + l / 2]];
   kit.panel(back, GLASS, mid);
   kit.panel(front, cap, mid);
-  for (let i = 0; i < 4; i++) {
+  for (let i = kit.near ? 0 : 1; i < 4; i++) {
     const j = (i + 1) % 4;
     kit.panel([back[i], back[j], front[j], front[i]], i === 0 ? TRIM : cap, mid);
   }

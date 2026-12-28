@@ -58,7 +58,7 @@ export interface Shell {
     roofColour?: string;
     side?: string;
   };
-  /** Body and roof stations the Low form keeps. High keeps them all and adds midpoints. */
+  /** Body and roof stations the Low form keeps. High keeps them all. */
   low: { body: readonly number[]; roof: readonly number[] };
 }
 
@@ -127,7 +127,9 @@ export function carShape(shell: Shell, near: boolean): CarShape {
   const width = (z: number, y: number) => y > body(z)[1] + 1e-6 ? cabinX(z, y) : bodyX(z, y);
   /** Plan curve of a corner: 0 on the centre line, 1 where it meets the side. */
   const turn = (s: number, n: number) => 1 - Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, s), n)), 1 / n);
-  const end = (profile: (y: number) => number, depth: number, round: number, dir: number, x: (z: number, y: number) => number): Surface => Object.assign((across: number, y: number, lift: number): V => {
+  const end = (profile: (y: number) => number, depth: number, round: number, dir: number, x: (z: number, y: number) => number): Surface => Object.assign((across: number, y: number, over: number): V => {
+    // Clear the shell's flat facets, which are coarser in the Low form.
+    const lift = over + (near ? .004 : .018);
     const sign = Math.sign(across) || 1, u = Math.abs(across), seam = profile(y) - dir * depth, w = x(seam, y);
     if (u > w) {
       const z = seam - dir * (u - w);
@@ -242,7 +244,7 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
     }
   }
   // The dark tub closes sightlines through the arches and under the sills.
-  kit.box(0, (rocker - .05 + tyre + arch + .04) / 2, (seam('nose', rocker) + seam('tail', rocker)) / 2, 2 * (shell.tub ?? .82), tyre + arch + .09 - rocker,
+  kit.box(0, (rocker + .01 + tyre + arch + .04) / 2, (seam('nose', rocker) + seam('tail', rocker)) / 2, 2 * (shell.tub ?? .82), tyre + arch + .03 - rocker,
     seam('nose', rocker) - seam('tail', rocker), BLACK);
 
   // Cabin sides are ruled between the slanted windscreen and rear-glass seams.
@@ -251,7 +253,7 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
   const front = (t: number) => solve(cabin.roof[cabin.roof.length - 1][0], z => cabY(z, t), y => faces.screen(y)[0] - cabin.screenDepth);
   const rear = (t: number) => solve(cabin.roof[0][0], z => cabY(z, t), y => faces.back(y)[0] + cabin.backDepth);
   const tops = [rear(1), front(1)];
-  const roofZ = (near ? cabin.roof.map(r => r[0]).flatMap((z, i, all) => i ? [(z + all[i - 1]) / 2, z] : [z]) : [...shell.low.roof])
+  const roofZ = (near ? cabin.roof.map(r => r[0]) : [...shell.low.roof])
     .filter(z => z > tops[0] + .05 && z < tops[1] - .05);
   const shares = [0, ...roofZ.map(z => (z - tops[0]) / (tops[1] - tops[0])), 1];
   const cabinPoint = (z: number, t: number, s: number): V => {
