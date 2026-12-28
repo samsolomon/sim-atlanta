@@ -8015,3 +8015,8 @@ The nine shaped cars now drive in the City. On a phone each part of town gets tw
 Real American traffic is mostly white, black, grey and silver. We tried that first, and black cars disappeared on our navy roads. So the colours still come from each maker's catalogue, but about four in ten cars are now clearly coloured and about one in twenty is black.
 
 The surprise was silver. The City's afternoon sun lifts it almost to white, so a view with a white, a pearl and two silver sedans looked like four copies of one car. Giving mid grey more of the share fixed that.
+## 2026-12-28: vans and trucks from one kit
+
+Three plain vehicles joined the Model Lab: a work van, a 16 ft box truck and a parcel step van. A minivan on the same builder was not approved: its wedge nose and slab sides did not read as the car. The Low forms run 316 to 454 triangles, against 1,176 for the generic City sedan. The surprise: the SUV station builder drew a convincing cargo van from a few side-view rows, but its hatch left the back of the van open until the cabin's rear got its own cap.
+
+![Work van](log/lab-cars/work-van.webp)

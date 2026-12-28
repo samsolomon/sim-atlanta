@@ -11,6 +11,8 @@ import { ELECTRIC_HATCH_PAINTS } from '../vignette/road-electric-hatch';
 import { HATCHBACK_PAINTS } from '../vignette/road-hatchback';
 import { MIDSIZE_SEDAN_PAINTS } from '../vignette/road-midsize-sedan';
 import { MINIVAN_PAINTS } from '../vignette/road-minivan';
+import { BOX_TRUCK_PAINTS, STEP_VAN_PAINTS } from '../vignette/road-trucks';
+import { WORK_VAN_PAINTS } from '../vignette/road-work-van';
 import { FULL_SIZE_SUV_PAINTS } from '../vignette/road-full-size-suv';
 import { OFFROAD_SUV_PAINTS } from '../vignette/road-offroad-suv';
 import { ELECTRIC_CROSSHATCH_PAINTS } from '../vignette/road-electric-crosshatch';
@@ -77,6 +79,21 @@ export const VARIANT_FAMILIES: readonly VariantFamily[] = [
     id: 'minivan', label: 'Minivan (Odyssey-like)',
     controls: [paints(MINIVAN_PAINTS)],
     members: [{ id: 'minivan', state: { paint: 'white' } }],
+  },
+  {
+    id: 'workVan', label: 'Work van (Transit-like)',
+    controls: [paints(WORK_VAN_PAINTS)],
+    members: [{ id: 'workVan', state: { paint: 'white' } }],
+  },
+  {
+    id: 'boxTruck', label: '16 ft box truck',
+    controls: [paints(BOX_TRUCK_PAINTS)],
+    members: [{ id: 'boxTruck', state: { paint: 'white' } }],
+  },
+  {
+    id: 'stepVan', label: 'Parcel step van',
+    controls: [paints(STEP_VAN_PAINTS)],
+    members: [{ id: 'stepVan', state: { paint: 'white' } }],
   },
   {
     id: 'fullSizeSuv', label: 'Full-size SUV (Tahoe-like)',

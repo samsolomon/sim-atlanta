@@ -24,6 +24,8 @@ import { ELECTRIC_HATCH, ELECTRIC_HATCH_PAINTS, roadElectricHatchGeometry } from
 import { HATCHBACK, HATCHBACK_PAINTS, roadHatchbackGeometry } from '../vignette/road-hatchback';
 import { MIDSIZE_SEDAN, MIDSIZE_SEDAN_PAINTS, roadMidsizeSedanGeometry } from '../vignette/road-midsize-sedan';
 import { MINIVAN, MINIVAN_PAINTS, roadMinivanGeometry } from '../vignette/road-minivan';
+import { BOX_TRUCK, BOX_TRUCK_PAINTS, STEP_VAN, STEP_VAN_PAINTS, roadBoxTruckGeometry, roadStepVanGeometry } from '../vignette/road-trucks';
+import { WORK_VAN, WORK_VAN_PAINTS, roadWorkVanGeometry } from '../vignette/road-work-van';
 import { FULL_SIZE_SUV, FULL_SIZE_SUV_PAINTS, roadFullSizeSuvGeometry } from '../vignette/road-full-size-suv';
 import { OFFROAD_SUV, OFFROAD_SUV_PAINTS, roadOffroadSuvGeometry } from '../vignette/road-offroad-suv';
 import { ELECTRIC_CROSSHATCH, ELECTRIC_CROSSHATCH_PAINTS, roadElectricCrosshatchGeometry } from '../vignette/road-electric-crosshatch';
@@ -110,6 +112,9 @@ const models = {
   hatchback: 'Hatchback (Civic-like)',
   midsizeSedan: 'Midsize sedan (Camry-like)',
   minivan: 'Minivan (Odyssey-like)',
+  workVan: 'Work van (Transit-like)',
+  boxTruck: '16 ft box truck',
+  stepVan: 'Parcel step van',
   fullSizeSuv: 'Full-size SUV (Tahoe-like)',
   offroadSuv: 'Off-road SUV (Wrangler-like)',
   electricCrosshatch: 'Electric crossover hatch (IONIQ 5-like)',
@@ -863,6 +868,21 @@ function build() {
     roadCar(buildCar({ near: treeQuality === 'high', lean: cityForm }), paints, `${text} No badges or lettering. `, doc);
     return;
   }
+  if (model === 'workVan') {
+    roadCar(roadWorkVanGeometry({ near: treeQuality === 'high' }), WORK_VAN_PAINTS,
+      `A ${WORK_VAN.length.toFixed(2)} m medium-roof cargo van in the proportions of a 2026 Transit 250. No badges or lettering. `, 'road-work-van.md');
+    return;
+  }
+  if (model === 'boxTruck') {
+    roadCar(roadBoxTruckGeometry({ near: treeQuality === 'high' }), BOX_TRUCK_PAINTS,
+      `A ${BOX_TRUCK.length.toFixed(1)} m box truck: a 16 ft body on an E-450 class cutaway. No badges or lettering. `, 'road-trucks.md');
+    return;
+  }
+  if (model === 'stepVan') {
+    roadCar(roadStepVanGeometry({ near: treeQuality === 'high' }), STEP_VAN_PAINTS,
+      `A ${STEP_VAN.length.toFixed(1)} m walk-in parcel van in the proportions of a P1000 body. No badges or lettering. `, 'road-trucks.md');
+    return;
+  }
   if (model === 'r2Like') {
     const paint = R2_PAINTS[variantState.paint as keyof typeof R2_PAINTS] ?? R2_PAINTS.silver;
     const suv = new THREE.Mesh(roadR2LikeGeometry(paint), vehicleMaterial(night));
@@ -1051,8 +1071,8 @@ function fitModel(animate: boolean) {
   const box = new THREE.Box3();
   // The leading cab points along +Z in the lab.
   const lead = cars.map(car => new THREE.Box3().setFromObject(car)).sort((a,b) => b.max.z - a.max.z)[0];
-  // Upright, a train or bus shows its near end only. A car is short enough to show whole.
-  if (lead && lead.max.z - lead.min.z > 8 && width < height && stage.width < stage.height) {
+  // Upright, a train or bus shows its near end only. A road vehicle, up to the 8.3 m step van, is short enough to show whole.
+  if (lead && lead.max.z - lead.min.z > 9 && width < height && stage.width < stage.height) {
     box.copy(lead);
     if (activePreset === 'Rear') {
       box.copy(cars.map(car => new THREE.Box3().setFromObject(car)).sort((a, b) => a.min.z - b.min.z)[0]);
@@ -1304,6 +1324,21 @@ const R2_VIEWS: Record<string, ViewPreset> = {
   '¾ rear': { pos: [-7.7, 3.8, -6.6], target: [0, .84, 0], fov: 32 },
   'Top': { pos: [.01, 11, 0], target: [0, 0, 0], fov: 30 },
 };
+/** The work van is 6 m long: the car presets, each held wider in a narrow window so the whole body fits. */
+const VAN_VIEWS: Record<string, ViewPreset> = Object.fromEntries(Object.entries(R2_VIEWS)
+  // Top lies the van's length across the window, so it needs the most.
+  .map(([name, view]) => [name, { ...view, minAspect: name === 'Top' ? 1.5 : name === 'Side' ? 1.3 : 1.25 }]));
+// From behind, the car preset cuts off the van's roof at any width: aim higher and open it a little.
+VAN_VIEWS.Rear = { ...VAN_VIEWS.Rear, target: [0, 1.2, 0], fov: 28 };
+/** The trucks are up to 8.3 m long and 3.2 m tall. */
+const TRUCK_VIEWS: Record<string, ViewPreset> = {
+  'Front': { pos: [0, 2.6, 15], target: [0, 1.6, 0], fov: 26, minAspect: 1 },
+  '¾ front': { pos: [10.5, 4, 11.5], target: [0, 1.5, 0], fov: 32, minAspect: 1 },
+  'Side': { pos: [19, 2.6, 0], target: [0, 1.6, 0], fov: 29, minAspect: 1 },
+  'Rear': { pos: [0, 2.6, -15], target: [0, 1.6, 0], fov: 26, minAspect: 1 },
+  '¾ rear': { pos: [-10.5, 5, -10], target: [0, 1.5, 0], fov: 32, minAspect: 1 },
+  'Top': { pos: [.01, 23, 0], target: [0, 0, 0], fov: 30, minAspect: 1 },
+};
 const TAXI_VIEWS: Record<string, ViewPreset> = {
   'Front': { pos: [0, 1.65, 9], target: [0, .93, 0], fov: 26 },
   '¾ front': { pos: [6.9, 2.6, 7.5], target: [0, .93, 0], fov: 32 },
@@ -1380,7 +1415,7 @@ function setModel(id: Model) {
     }
   }
   camera.far = id === 'crescent' ? 1800 : isLandmark(id) ? 900 : 400;
-  presets = isLandmark(id) ? LANDMARKS[id].views : id === 'freightIntermodal' ? STRIP_VIEWS : isMaterial(id) ? MATERIAL_VIEWS : isHouse(id) ? HOUSE_VIEWS : isLandscape(id) ? LANDSCAPE_VIEWS : id === 'crescent' || id === 's70' || isFreightModel(id) || isPassengerUnit(id) ? passengerViews : ({ cq400: TRAIN_VIEWS, xn40: BUS_VIEWS, xn40Rapid: BUS_VIEWS, xpressCoach: BUS_VIEWS, xe60: passengerViews, semi589: SEMI_VIEWS, f150: PICKUP_VIEWS, compactSuv: R2_VIEWS, threeRowSuv: R2_VIEWS, electricHatch: R2_VIEWS, hatchback: R2_VIEWS, midsizeSedan: R2_VIEWS, minivan: R2_VIEWS, fullSizeSuv: R2_VIEWS, offroadSuv: R2_VIEWS, electricCrosshatch: R2_VIEWS, r2Like: R2_VIEWS, robotaxi: TAXI_VIEWS, modelYLike: CROSSOVER_VIEWS, modelYPremium: CROSSOVER_VIEWS, walker: FIGURE_VIEWS, cyclist: FIGURE_VIEWS, generic: TRAIN_VIEWS, ginkgo: TRAIN_VIEWS } as Record<string, Record<string, ViewPreset>>)[id];
+  presets = isLandmark(id) ? LANDMARKS[id].views : id === 'freightIntermodal' ? STRIP_VIEWS : isMaterial(id) ? MATERIAL_VIEWS : isHouse(id) ? HOUSE_VIEWS : isLandscape(id) ? LANDSCAPE_VIEWS : id === 'crescent' || id === 's70' || isFreightModel(id) || isPassengerUnit(id) ? passengerViews : ({ cq400: TRAIN_VIEWS, xn40: BUS_VIEWS, xn40Rapid: BUS_VIEWS, xpressCoach: BUS_VIEWS, xe60: passengerViews, semi589: SEMI_VIEWS, f150: PICKUP_VIEWS, compactSuv: R2_VIEWS, threeRowSuv: R2_VIEWS, electricHatch: R2_VIEWS, hatchback: R2_VIEWS, midsizeSedan: R2_VIEWS, minivan: R2_VIEWS, workVan: VAN_VIEWS, boxTruck: TRUCK_VIEWS, stepVan: TRUCK_VIEWS, fullSizeSuv: R2_VIEWS, offroadSuv: R2_VIEWS, electricCrosshatch: R2_VIEWS, r2Like: R2_VIEWS, robotaxi: TAXI_VIEWS, modelYLike: CROSSOVER_VIEWS, modelYPremium: CROSSOVER_VIEWS, walker: FIGURE_VIEWS, cyclist: FIGURE_VIEWS, generic: TRAIN_VIEWS, ginkgo: TRAIN_VIEWS } as Record<string, Record<string, ViewPreset>>)[id];
   modelSelect.value = entry;
   renderingButtons();
   document.querySelectorAll<HTMLButtonElement>('[data-model]').forEach(button =>
@@ -1439,7 +1474,7 @@ function variantControls() {
   document.getElementById('title')!.textContent = title;
   document.title = title + ' · Model Lab · Sim Atlanta';
 }
-for (const [group, ids] of [['vehicles', ['cq400', 's70', 'xn40', 'xn40Rapid', 'xpressCoach', 'xe60', 'semi589', 'f150', 'compactSuv', 'threeRowSuv', 'electricHatch', 'hatchback', 'midsizeSedan', 'minivan', 'fullSizeSuv', 'offroadSuv', 'electricCrosshatch', 'modelYLike', 'modelYPremium', 'r2Like', 'robotaxi', ...Object.keys(freightModels) as (keyof typeof freightModels)[], ...Object.keys(stockNames) as (keyof typeof stockNames)[], 'crescent']], ['consists', ['freightIntermodal']], ['people', ['walker', 'cyclist']], ['trees', ['generic', 'ginkgo', ...LOOKS.map(l => l.species.id as Model), 'lineup' as Model]], ['landscape', Object.keys(LANDSCAPE_KINDS) as LandscapeKind[]], ['houses', Object.keys(HOUSE_KINDS) as HouseKind[]], ['landmarks', Object.keys(LANDMARKS)], ['materials', Object.keys(MATERIAL_KINDS) as MaterialKind[]]] as const) {
+for (const [group, ids] of [['vehicles', ['cq400', 's70', 'xn40', 'xn40Rapid', 'xpressCoach', 'xe60', 'semi589', 'f150', 'compactSuv', 'threeRowSuv', 'electricHatch', 'hatchback', 'midsizeSedan', 'minivan', 'workVan', 'boxTruck', 'stepVan', 'fullSizeSuv', 'offroadSuv', 'electricCrosshatch', 'modelYLike', 'modelYPremium', 'r2Like', 'robotaxi', ...Object.keys(freightModels) as (keyof typeof freightModels)[], ...Object.keys(stockNames) as (keyof typeof stockNames)[], 'crescent']], ['consists', ['freightIntermodal']], ['people', ['walker', 'cyclist']], ['trees', ['generic', 'ginkgo', ...LOOKS.map(l => l.species.id as Model), 'lineup' as Model]], ['landscape', Object.keys(LANDSCAPE_KINDS) as LandscapeKind[]], ['houses', Object.keys(HOUSE_KINDS) as HouseKind[]], ['landmarks', Object.keys(LANDMARKS)], ['materials', Object.keys(MATERIAL_KINDS) as MaterialKind[]]] as const) {
   const list = document.getElementById(group)!;
   const options = document.createElement('optgroup');
   options.label = list.querySelector('h2')!.textContent!;
