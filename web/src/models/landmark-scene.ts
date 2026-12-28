@@ -1,5 +1,6 @@
 import { Group, Mesh } from 'three';
 import { createArmourShop } from './landmarks/armour-shop';
+import { createParkAvenue, PARK_AVENUE_HEIGHT } from './landmarks/park-avenue';
 import { createRitzResidences, RITZ_HEIGHT } from './landmarks/ritz-residences';
 import { createSovereign } from './landmarks/sovereign';
 import { createTerminus } from './landmarks/terminus';
@@ -62,6 +63,12 @@ export const LANDMARKS = {
     description: 'The glass office block and residential shaft at 3630 Peachtree.',
     views: towerViews(RITZ_HEIGHT, { bearing: 232, tilt: .08, range: 2.4 }),
     build: createRitzResidences,
+  },
+  'park-avenue': {
+    name: 'Park Avenue Condominiums',
+    description: 'Curved balconies and a rose medallion crown at 750 Park Avenue.',
+    views: towerViews(PARK_AVENUE_HEIGHT, { bearing: 195, tilt: .1, range: 2.3 }),
+    build: createParkAvenue,
   },
 } satisfies Record<string, LandmarkEntry>;
 
