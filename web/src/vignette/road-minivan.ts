@@ -90,9 +90,10 @@ export function roadMinivanGeometry(detail: { near?: boolean; lean?: boolean } =
   if (!lean) strip(kit, shape.nose, [[-.86, .872], [-.45, .846], [0, .840], [.45, .846], [.86, .872]], [[-.86, .846], [-.45, .812], [0, .806], [.45, .812], [.86, .846]], BLACK, 3, inside);
   strip(kit, shape.nose, [[-.43, .815], [0, .818], [.43, .815]], [[-.50, .715], [0, .715], [.50, .715]], BLACK, 1, inside);
   strip(kit, shape.nose, [[-.50, .715], [0, .715], [.50, .715]], [[-.405, .600], [0, .596], [.405, .600]], BLACK, 1, inside);
-  // Wide lamps: tall at the grille's shoulder, running back along the wing.
-  pair(kit, shape.nose, [[.40, .820], [.62, .848], [.80, .872], [1.18, .918]], [[.52, .685], [.62, .688], [.80, .752], [1.18, .880]], BLACK, 2, inside);
-  pair(kit, shape.nose, [[.45, .796], [.62, .820], [.80, .848], [1.10, .895]], [[.535, .712], [.62, .720], [.80, .782], [1.10, .872]], HEAD, 3, inside);
+  // Wide lamps: tall at the grille's shoulder, running back along the wing. Low's corner bends once more.
+  const low = (points: P2[]) => near || lean ? points.filter(([x]) => x !== .90) : points;
+  pair(kit, shape.nose, low([[.40, .820], [.62, .848], [.80, .872], [.90, .884], [1.18, .918]]), low([[.52, .685], [.62, .688], [.80, .752], [.90, .786], [1.18, .880]]), BLACK, near || lean ? 2 : 3, inside);
+  pair(kit, shape.nose, low([[.45, .796], [.62, .820], [.80, .848], [.90, .864], [1.10, .895]]), low([[.535, .712], [.62, .720], [.80, .782], [.90, .812], [1.10, .872]]), HEAD, near || lean ? 3 : 4, inside);
   if (near) {
     pair(kit, shape.nose, [[.50, .772], [.62, .784], [.80, .814]], [[.55, .728], [.62, .734], [.80, .796]], '#8b9197', 4, inside);
     strip(kit, shape.nose, [[-.415, .775], [0, .778], [.415, .775]], [[-.44, .748], [0, .750], [.44, .748]], '#3b4045', 2, inside);
