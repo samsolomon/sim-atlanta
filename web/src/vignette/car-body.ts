@@ -60,6 +60,8 @@ export interface Shell {
   };
   /** A pickup's open bed in place of the tail deck: rail width, floor height, and the inner faces of its front wall and tailgate. */
   bed?: { rail: number; floor: number; wall: number; gate: number };
+  /** City's end corners are one straight cut. Details laid across them follow the cut, not the curve it replaces. */
+  cut?: boolean;
   /** Body and roof stations the Low form keeps. High keeps them all, and `lean` may keep fewer. `rows` are end heights Low keeps besides the trim line. */
   low: { body: readonly number[]; roof: readonly number[]; rows?: readonly number[]; lean?: { body: readonly number[]; roof: readonly number[] } };
 }
@@ -144,6 +146,8 @@ export function carShape(shell: Shell, near: boolean, flat = false): CarShape {
   const width = (z: number, y: number) => y > body(z)[1] + 1e-6 ? cabinX(z, y) : bodyX(z, y);
   /** Plan curve of a corner: 0 on the centre line, 1 where it meets the side. */
   const turn = (s: number, n: number) => 1 - Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, s), n)), 1 / n);
+  /** The plan curve as drawn: City's lean form has one sample between the centre and the side. */
+  const bend = (s: number, n: number) => !(flat && shell.cut) ? turn(s, n) : s < .8 ? turn(.8, n) * s / .8 : mix(turn(.8, n), 1, (s - .8) / .2);
   const end = (profile: (y: number) => number, depth: number, round: number, dir: number, x: (z: number, y: number) => number): Surface => Object.assign((across: number, y: number, over: number): V => {
     // Clear the shell's flat facets, which are coarser in the Low form.
     const lift = over + (near ? .004 : flat ? .030 : .018);
@@ -153,7 +157,7 @@ export function carShape(shell: Shell, near: boolean, flat = false): CarShape {
       return [sign * (x(z, y) + lift), y, z];
     }
     const s = u / w, lean = s ** round;
-    return [sign * (u + lift * lean), y, profile(y) - dir * depth * turn(s, round) + dir * lift * (1 - .6 * lean)];
+    return [sign * (u + lift * lean), y, profile(y) - dir * depth * bend(s, round) + dir * lift * (1 - .6 * lean)];
   }, near ? { curved: true } : {});
   return {
     facet(which, heights) {
@@ -376,7 +380,8 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
     };
     let split = .9;
     for (let i = 0; i < 12; i++) split = (shoulder(edgeAt(split)[2])[1] - rail) / edge[edge.length - 1][0];
-    const cap = [...across.filter(t => t < split - .02), split], corner = [split, ...across.filter(t => t > split + .02)];
+    // Every body sample stays, however close to the split: a dropped one leaves a hairline between rail and tail.
+    const cap = [...across.filter(t => t < split - 1e-3), split], corner = [split, ...across.filter(t => t > split + 1e-3)];
     // City's corner is one straight cut, so there the tailgate moves forward to stay inside it.
     const gate = Math.max(asked, edgeAt(split)[2] + .004);
     const zs = [wall, ...nodes.filter(z => z < wall - .06 && z > gate + .06).reverse(), gate];
