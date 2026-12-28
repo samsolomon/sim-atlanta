@@ -203,13 +203,15 @@ vec3 surfaceColour(vec4 s, vec3 p, vec3 n, vec3 base) {
 /**
  * The metal highlight, run after three has lit the fragment. It brightens the direct sun term
  * where the surface faces halfway between the sun and the eye, so it is already sun-coloured,
- * shadowed, and gone when the sun is. p1 is the sharpness (low is broad), strength the gain.
+ * and shadowed. A weak key light (the Model Lab's night, a sun nearly set or lost in overcast) gets no
+ * highlight: it fades between luminance .2 and .8. p1 is the sharpness (low is broad), strength the gain.
  */
 export const SURFACE_SHEEN_GLSL = /* glsl */ `
 #if NUM_DIR_LIGHTS > 0
 if (floor(vSurface.x + .5) == ${SURFACE_KINDS.indexOf('metal')}.) {
   vec3 sfHalf = normalize(directionalLights[0].direction + geometryViewDir);
-  reflectedLight.directDiffuse *= 1. + vSurface.z * pow(saturate(dot(geometryNormal, sfHalf)), vSurface.y);
+  float sfSun = smoothstep(.2, .8, dot(directionalLights[0].color, vec3(.2126, .7152, .0722)));
+  reflectedLight.directDiffuse *= 1. + sfSun * vSurface.z * pow(saturate(dot(geometryNormal, sfHalf)), vSurface.y);
 }
 #endif
 `;
