@@ -87,11 +87,34 @@ describe('Atlanta Tech Village in the Model Lab', () => {
   });
 
   it.each([true, false])('roofs the whole drive, out to the slanting southeast wall (low=%s)', low => {
-    // Straight up from inside the drive; (21, -8) and (23.5, -14) lie between x = 19.6 and that wall.
-    for (const [x, z] of [[13.5, -8], [17, -12], [21, -8], [23.5, -14], [20.2, -3]]) {
+    // Straight up from inside the drive. Under the building the ceiling is the drive's own; past the
+    // glazed face at x = 19.6, out to the brick line, it is the soffit under the lowest silver band.
+    for (const [x, z, height] of [[13.5, -8, DRIVE.height], [17, -12, DRIVE.height], [19.3, -8, DRIVE.height],
+      [20.2, -3, DRIVE.open], [21, -8, DRIVE.open], [23.5, -14, DRIVE.open]]) {
       const up = probe(low, [x, 2, z], [0, 1, 0]);
-      expect(2 + up.distance, `ceiling over ${x}, ${z}`).toBeCloseTo(DRIVE.height, 3);
+      expect(2 + up.distance, `ceiling over ${x}, ${z}`).toBeCloseTo(height, 3);
     }
+  });
+
+  it.each([true, false])('opens the drive on the brick side up to the lowest silver band (low=%s)', low => {
+    const side = (y: number, z: number) => probe(low, [60, y, z], [-1, 0, 0]);
+    // Under the 8 m band, from the corner back to the pier where the drive ends, no brick is left.
+    for (const z of [-1, -2.5, -6, -10, -14.5])
+      for (const y of [4.7, 6.6, 7.8]) expect(side(y, z).brick, `brick at ${y}, ${z}`).toBe(false);
+    // The recessed floors end in a glazed face set in under the overhang, like the front.
+    expect(side(6.6, -10).glass).toBe(true);
+    expect(side(4.7, -10).silver).toBe(true);
+    expect(60 - side(6.6, -10).distance).toBeCloseTo(19.6, 1);
+    // Brick still hangs from the band upward, and behind the pier it runs to the ground.
+    expect(side(8.6, -10).brick).toBe(true);
+    for (const y of [1, 4.7, 8.6]) expect(side(y, -16.2).brick, `pier at ${y}`).toBe(true);
+    // A soffit closes the cut at the band's underside, and a silver return edges it.
+    for (const [x, z] of [[20.3, -6], [21.5, -10], [23, -14], [20, -2]]) {
+      expect(6 + probe(low, [x, 6, z], [0, 1, 0]).distance, `soffit over ${x}, ${z}`).toBeCloseTo(8, 3);
+    }
+    expect(side(8.15, -10).silver).toBe(true);
+    // Nothing is open into the building behind the recess.
+    expect(probe(low, [22, 6, -5], [0, 0, -1]).distance).toBeCloseTo(11, 1);
   });
 
   it.each([true, false])('keeps brick to the southeast side and the back (low=%s)', low => {
