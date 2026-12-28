@@ -22,9 +22,14 @@ it.skipIf(!chrome || !staged)('puts the Regal sign out when City\'s clock runs f
     await server.listen();
     browser = await launchChrome('city-regal-midnight-', ['--headless=new', '--window-size=1100,800']);
     const ws = socket = new WebSocket(browser.wsUrl);
-    await new Promise(resolve => { ws.onopen = resolve; });
+    // A socket that fails or closes must reject whatever is waiting, or `finally` never runs.
+    const gone = new Promise<never>((_, reject) => {
+      ws.onclose = ws.onerror = () => reject(new Error('Chrome debug socket closed'));
+    });
+    gone.catch(() => {});
+    await Promise.race([new Promise(resolve => { ws.onopen = resolve; }), gone]);
     let id = 0;
-    const send = (method: string, params: object) => new Promise<unknown>((resolve, reject) => {
+    const send = (method: string, params: object) => Promise.race([gone, new Promise<unknown>((resolve, reject) => {
       ws.onmessage = e => {
         const m = JSON.parse(String(e.data));
         if (m.id !== id) return;
@@ -33,7 +38,7 @@ it.skipIf(!chrome || !staged)('puts the Regal sign out when City\'s clock runs f
         else resolve(m.result?.result?.value);
       };
       ws.send(JSON.stringify({ id: ++id, method, params }));
-    });
+    })]);
     const read = (expression: string) => send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     const until = async (expression: string) => {
       for (let i = 0; i < 600; i++) {

@@ -138,8 +138,7 @@ export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: 
 
   // The barrel vault over the entrance bay, its glazed end facing the street.
   const bx0 = Math.min(...bay.map(p => p[0])), bx1 = Math.max(...bay.map(p => p[0]));
-  // The marquee runs unbroken across the front, so the vault ends just behind its lip.
-  const bz = Math.min(Math.max(...bay.map(p => p[1])), Math.max(...curve.map(p => p[1])) - 1.5);
+  const bz = Math.max(...bay.map(p => p[1]));
   const vx = (bx0 + bx1) / 2, radius = (bx1 - bx0) / 2, ribs = high ? 8 : 6;
   const spring = street(marquee.top);
   /** A point on the vault's section, `inset` metres inside it. */
@@ -162,13 +161,22 @@ export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: 
       [x - nx, v - ny, bz + 0.06], [vx - nx, spring - ny, bz + 0.06], [0, 0, 1], FRAME);
   }
 
-  // The curved marquee: the mapped front of its part, hung clear of the entrance.
-  const zs = curve.map(p => p[1]), lip = Math.max(...zs);
-  const ends = curve.filter(p => p[1] > lip - 6.5).sort((a, b) => a[0] - b[0]);
+  // The curved marquee: the mapped front of its part, hung clear of the entrance. That is the ring
+  // from its west end to its east end by the street side; the notched back is the other way round.
+  const westmost = curve.reduce((best, p, i) => p[0] < curve[best][0] ? i : best, 0);
+  const eastmost = curve.reduce((best, p, i) => p[0] > curve[best][0] ? i : best, 0);
+  const walk = (step: number) => {
+    const chain = [curve[westmost]];
+    for (let i = westmost; i !== eastmost;) chain.push(curve[i = (i + step + curve.length) % curve.length]);
+    return chain;
+  };
+  const meanZ = (chain: P2[]) => chain.reduce((sum, p) => sum + p[1], 0) / chain.length;
+  const [one, other] = [walk(1), walk(-1)];
+  const ends = meanZ(one) > meanZ(other) ? one : other;
   const outline: P2[] = [];
   for (const [i, p] of ends.entries()) {
     const last = outline[outline.length - 1];
-    if (!last || i === ends.length - 1 || Math.hypot(p[0] - last[0], p[1] - last[1]) >= (high ? 2 : 4)) outline.push(p);
+    if (!last || i === ends.length - 1 || Math.hypot(p[0] - last[0], p[1] - last[1]) >= 2) outline.push(p);
   }
   const wallZ = Math.min(...outline.map(p => p[1]));
   const low = street(marquee.bottom), top = street(marquee.top);

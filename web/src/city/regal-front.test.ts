@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { Mesh, type MeshLambertMaterial } from 'three';
+import { Mesh, Raycaster, Vector3, type MeshLambertMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { GroundGrid } from '../terrain/grid';
 import type { TerrainCity } from '../terrain/transport-data';
 import { World, type VBuilding } from '../vignette/world';
 import { midtownFoundations } from './midtown-foundations';
-import { createRegalFront, theatreParts } from './regal-front';
-import { createRegalSign, regalParentId, setRegalClock } from './regal-sign';
+import { createRegalFront, frontDims, theatreParts } from './regal-front';
+import { createRegalSign, regalBaseNavd88M, regalParentId, setRegalClock, southFaceZ } from './regal-sign';
 
 const context = JSON.parse(readFileSync(
   new URL('../../../pipeline/prototypes/square-board/brookwood-south/context.json', import.meta.url), 'utf8',
@@ -40,6 +40,18 @@ describe.each([['low', 500], ['high', 1500]] as const)('Regal theatre front, %s'
       const [x0, x1] = span(0), [y0, y1] = span(1);
       const near = x1 > x - 5.2 && x0 < x + 5.2 && y1 > y - 1.05 && y0 < y + 1.05 && span(2)[1] > z;
       expect(near, JSON.stringify(tri)).toBe(false);
+    }
+  });
+
+  it('draws the marquee band on the mapped front edge, the recessed centre included', () => {
+    const curve = site.parts!.find(p => p.id === 'osm:way:1562299156')!.rings[0];
+    const band = meshes(front)[1];
+    const height = regalBaseNavd88M - zero + (frontDims.marquee.bottom + frontDims.marquee.top) / 2;
+    front.group.updateMatrixWorld(true);
+    // -427 is between the two notches cut into the back of the marquee's part.
+    for (const x of [-427, -443, -435, -419, -411]) {
+      const [hit] = new Raycaster(new Vector3(x, height, -4300), new Vector3(0, 0, -1)).intersectObject(band);
+      expect(hit?.point.z, `x = ${x}`).toBeCloseTo(southFaceZ(curve, x), 0);
     }
   });
 
