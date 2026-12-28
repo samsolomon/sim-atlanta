@@ -510,14 +510,13 @@ export class RoadTraffic {
   }
 
   private drawVariants(eye: THREE.Vector3, pxPerMetre: number) {
-    // Any SUV body on screen can take the far cars, so the fold does not wait for the main one.
-    const suv = this.farSuvs.find(mesh => mesh.count) ?? this.farSuvs[0];
+    const suv = this.farSuvs[0];
     if (!this.variantMeshes.size) return false;
     const sources = [...this.variantCandidates.keys()];
-    // If the SUV is present, process it first so folds append after retained instances.
-    if (suv) {
-      sources.splice(sources.indexOf(suv), 1);
-      sources.unshift(suv);
+    // Process SUVs first so folds append after retained instances.
+    for (const mesh of [...this.farSuvs].reverse()) {
+      sources.splice(sources.indexOf(mesh), 1);
+      sources.unshift(mesh);
     }
     const active = new Set<VariantKind>();
     let originalDraws = 0;
@@ -543,7 +542,7 @@ export class RoadTraffic {
     }
 
     const foldable: THREE.InstancedMesh[] = [];
-    if (suv?.count) for (const mesh of this.farFolds) {
+    if (this.farSuvs.some(mesh => mesh.count)) for (const mesh of this.farFolds) {
       if (!mesh.count) continue;
       const matrices = mesh.instanceMatrix.array;
       const body = mesh.userData.body as BodyId | undefined;
@@ -571,15 +570,17 @@ export class RoadTraffic {
         return false;
       });
       const folds = foldable.filter(source => remaining.includes(source));
+      // Far cars join any SUV body still drawn. An electric car may have emptied the main one.
+      const target = this.farSuvs.find(mesh => remaining.includes(mesh)) ?? suv;
       let cost = enabled.size + remaining.length;
       const folded = new Set<THREE.InstancedMesh>();
       for (const source of folds) {
         if (cost <= limit) break;
         folded.add(source);
         cost--;
-        if (folded.size === 1 && suv && !remaining.includes(suv)) cost++;
+        if (folded.size === 1 && target && !remaining.includes(target)) cost++;
       }
-      return cost <= limit ? { cost, folded } : undefined;
+      return cost <= limit ? { cost, folded, target } : undefined;
     };
 
     // First preserve the electric fleet's previous allocation and draw total.
@@ -598,7 +599,7 @@ export class RoadTraffic {
       }
       if (!enabled.size) return false;
       this.useSharedBody(enabled);
-      this.replaceVariants(sources, suv, enabled, chosen.folded);
+      this.replaceVariants(sources, chosen.target, enabled, chosen.folded);
       return true;
     }
     return false;

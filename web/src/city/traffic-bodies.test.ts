@@ -150,6 +150,17 @@ describe('City traffic bodies', () => {
     expect(lost / before).toBeLessThanOrEqual(.03);
   });
 
+  it('folds into an SUV body the electric cars leave behind', () => {
+    const ms = Date.parse('2026-12-14T17:00:00-05:00'), board = { bounds: { minX: 880, maxX: 1120, minZ: -300, maxZ: 10 } } as never;
+    // Boards where R2 takes every car of the main SUV body while another body is still drawn.
+    for (const [cap, seed, k, cars] of [[30, 93, 4, 2], [50, 89, 0, 2], [80, 37, 9, 2], [80, 42, 0, 1], [80, 46, 3, 2]]) {
+      const t = layer('high', 'midtown', cap, seed, board);
+      t.update(ms + k * 37_000, 0, undefined, new Vector3(1000, 1500, 0), 2315);
+      expect(count(t), `${cap} ${seed}`).toBe(cars);
+      t.dispose();
+    }
+  });
+
   it('keeps every slot where it was', () => {
     const plan = (t: RoadTraffic) => (t as unknown as { slots: Slot[] }).slots.map(({ kind, phase, threshold }) => ({ kind, phase, threshold }));
     for (const quality of ['low', 'high'] as const) {
