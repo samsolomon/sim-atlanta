@@ -4,6 +4,10 @@ Open `/?view=models&v=electricHatch` or `/models.html?v=electricHatch`. Detail s
 
 **This car is not on sale.** The reference is the Rivian R3 as revealed on 7 March 2024. A production car may differ. If City ever uses it, it should be rare.
 
+![High, Low and night views](log/opus-cars/electric-hatch-views.webp)
+
+![Paints](log/opus-cars/electric-hatch-paints.webp)
+
 ## Reference and dimensions
 
 | Dimension | Source | Lab |

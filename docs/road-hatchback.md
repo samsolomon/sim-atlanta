@@ -2,6 +2,10 @@
 
 Open `/?view=models&v=hatchback` or `/models.html?v=hatchback`. Detail switches between High and the Low form City traffic would draw. No badges or lettering.
 
+![High, Low and night views](log/opus-cars/hatchback-views.webp)
+
+![Eight paints](log/opus-cars/hatchback-paints.webp)
+
 ## Reference and dimensions
 
 **2026 Honda Civic Hatchback Sport.** Figures are from [Honda's 2026 specifications](https://www.hondainfocenter.com/2026/Civic-Hatchback/Feature-Guide/Civic-Hatchback-Specifications/).

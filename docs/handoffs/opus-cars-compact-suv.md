@@ -8,7 +8,7 @@ Refs #1071. City is unchanged: nothing places this car yet. Study, sources and e
 | --- | ---: | ---: |
 | Triangles | 2,624 | 666 |
 | Draw calls | 1 | 1 |
-| Geometry, packed | 114.6 KB | 27.8 KB |
+| Geometry, packed | 114.5 KB | 27.8 KB |
 | Textures | 0 | 0 |
 | Programs added | 0 | 0 |
 
