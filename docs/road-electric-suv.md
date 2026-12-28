@@ -51,9 +51,9 @@ Eight names from [Rivian's R2 builder](https://rivian.com/stories/r2-builder-liv
 
 ![City before and after, Low and High, day and night](log/opus-cars/electric-suv-city.webp)
 
-*Low shows the map's one R2 in its real place. High's traffic has no R2 at the moment, so one was put on the Connector for the picture, in the same slot before and after.*
+*Low shows the map's one R2 at the time, in its real place. High's traffic had none, so one was put on the Connector for the picture, in the same slot before and after.*
 
-Every one of Low's 173 slots and High's 433 keeps its car, place and time. In City traffic, 1 R2 in 20 is Canyon Red. The paint shares are illustrative.
+That picture is from the first version, when R2s were 1% of SUV slots. They are now 12%: about 7 on High's roads at midday and 4 on Low's ([counts](city-traffic-cars.md#the-r2-and-r3-at-midday)). One on each tier is Canyon Red. The paint shares are illustrative.
 
 ## Cost
 

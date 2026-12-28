@@ -8114,3 +8114,11 @@ Sam saw that City's box truck was a blank white block while the vans had door li
 The boxy electric SUV was rebuilt on the kit the other shaped cars use, and the old body is gone. The new one is 2,498 triangles up close and 388 in City's lightest form, against 3,020 and 288 before.
 
 It is the rarest thing we have polished. Low has one R2 among 173 traffic slots and High has none among 433, so the High picture needed one put there by hand. Taking that picture found a bug before it shipped: a slot just before the start of its road has a negative position, and our new paint picker answered with no colour at all, which draws as plain white.
+
+### 2026-12-28 · An R2 you can find
+
+[Before and after, Low and High](log/opus-cars/r2-share-city.webp) · [Counts](city-traffic-cars.md#the-r2-and-r3-at-midday)
+
+The rebuilt R2 was on the road once on Low and never on High. It now takes 12% of SUV slots instead of 1%, from the Model Y and the compact SUV. At midday about seven are on High's roads at once and four on Low's, in downtown, Midtown and the Connector. No view we measured on High gained a draw.
+
+Percentages were a poor guide with this few cars. At 12%, a paint meant for 1 car in 20 landed on 3 of Low's 10 R2s. The one-in-four red on the R3-like hatch landed on none of High's three. So the test now runs on all 606 slots recorded from the running map, and checks how many are on the road and what colour they are.
