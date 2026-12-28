@@ -7986,6 +7986,6 @@ The hard part was flat panels. Glass and lamps were laid on the smooth curve of 
 
 Four in ten cars on a High street are the same sedan, and it was the plainest model we had: flat sides, a square tail and no doors. The Model Lab has a new one with haunches, door cuts and a boot that kicks up at the edge. It has 2,236 triangles against 1,176, and takes 85.5 KB against 125.2 KB because its numbers are packed smaller.
 
-We had already built its Low form from three-quarter photos. Then a full walk-around of the same car turned up, with a clean side view, and it showed the side glass ending 18 centimetres further forward than we had guessed. High uses the measured line.
+We had already built its Low form from three-quarter photos. Then a full walk-around of the same car turned up, with a clean side view, and it showed the side glass ending 18 centimetres further forward than we had guessed. High uses the measured line, and Low and its City form were moved to match.
 
 One headlamp cost 156 triangles. The band crossed the corner of the bumper with no point where the corner bends, so it was cut finer and finer to follow it. Moving one point brought the lamp down to 12.

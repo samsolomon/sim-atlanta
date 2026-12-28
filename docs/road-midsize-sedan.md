@@ -17,11 +17,11 @@ Open `/?view=models&model=midsizeSedan` or `/models.html?v=midsizeSedan`. City s
 | Height | 1.445 m | 1.445 m |
 | Wheelbase | 2.825 m | 2.825 m |
 
-**Measured from side photos,** scaled by the published wheelbase, so good to about 5 cm: door cuts, side-glass outline, lamp ends, wheel positions and the boot. High uses these.
+**Measured from side photos,** scaled by the published wheelbase, so good to about 5 cm: door cuts, side-glass outline, lamp ends, wheel positions and the boot. High uses all of these; Low and City form use the side-glass outline.
 
 **Estimated:** overhangs (front 0.985 m), corner curvature, how far the doors draw in, and the hood creases.
 
-**High and Low differ.** Low and its City form were approved before a side photo was found. Their side glass runs about 0.18 m too far back, and their shoulders are fuller. They have not been changed.
+**High and Low differ.** Low and its City form were approved before a side photo was found. Their side glass ran about 0.18 m too far back; it now ends where High's does, at the same triangle count. Their shoulders are still fuller than High's.
 
 ## Photos (linked, not copied)
 
