@@ -54,6 +54,32 @@ it('picks the exposed end of a portal car and skips the clipped end, hidden stoc
   expect(pick(10)).toBeNull();
 });
 
+it('still blocks a through vehicle under a North Line deck while yard stock is present', () => {
+  const trains = new THREE.Group();
+  const car = new THREE.Mesh(new THREE.BoxGeometry(3,4,23), new THREE.MeshBasicMaterial());
+  car.userData.trainId = 'through train';
+  trains.add(car);
+  trains.updateMatrixWorld();
+  const northLine = new THREE.Group();
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(25,1,35), new THREE.MeshBasicMaterial());
+  mesh.position.y = 10;
+  northLine.add(mesh);
+  northLine.updateMatrixWorld();
+  const yard = {
+    mesh,
+    sets: [{id:'parked set',matrices:[new THREE.Matrix4().makeTranslation(30,0,0)],faces:[12,24] as const}],
+    armourMoving: () => false,
+  };
+  const pick = (scenery: THREE.Object3D[]) => pickVehicle(200,200,400,400,camera,trains,[],[],scenery,
+    undefined,undefined,undefined,undefined,yard);
+  expect(pick([])).toEqual({kind:'train',id:'through train'});
+  expect(pick([northLine])).toBeNull();
+  car.geometry.dispose();
+  car.material.dispose();
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+});
+
 it('preserves drag and pinch gestures, including a drag that returns to its start', () => {
   const canvas = new EventTarget() as HTMLCanvasElement;
   const taps: number[] = [];

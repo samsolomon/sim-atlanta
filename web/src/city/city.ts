@@ -2606,7 +2606,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const x = clientX - r.left, y = clientY - r.top;
     const way = __CITY_STRIP__ ? bridge?.way : undefined;
     const yard = way?.yardSets.length
-      ? { mesh:way.mesh,sets:way.yardSets,faces:way.yardFaces,armourMoving:way.armourMoving } : undefined;
+      ? { mesh:way.mesh,sets:way.yardSets,armourMoving:way.armourMoving } : undefined;
     const vehicle = pickVehicle(x, y, r.width, r.height, camera, trains.group, buses.positions, edges,
       scenery, freight?.poses, brookwood?.cars, brookwood?.freightPoses, streetcar.group,yard);
     if (vehicle) return options.select(vehicle);

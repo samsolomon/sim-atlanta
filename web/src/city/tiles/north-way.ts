@@ -157,7 +157,6 @@ export function northWay(armour?: ArmourOptions) {
   }
   drawCrossings(quad);
   drawLindbergh(quad);
-  const yardStart=count/3;
   if (armour) drawArmourTrack({quad},armour.tier==='high',!!armour.pilot);
   const stockStart = vertices;
   const yardSets:{id:string; matrices:readonly Matrix4[]; faces:readonly [number,number]}[]=[];
@@ -170,7 +169,6 @@ export function northWay(armour?: ArmourOptions) {
     for(const part of stock.structure) append(part.geometry,part.matrix,part.light);
     stock.releaseStatic();
   }
-  const yardFaces=[yardStart,count/3] as const;
   const northCount=count;
   // Keep actual profile stations at bends. Split a chord if it leaves
   // the surveyed rail by more than 4 cm horizontally or vertically.
@@ -249,7 +247,7 @@ export function northWay(armour?: ArmourOptions) {
   const mesh=new Mesh(g,new MeshLambertMaterial({vertexColors:true,side:DoubleSide}));
   mesh.name='North Line through track';
   mesh.receiveShadow=true;
-  return {mesh, night, poseArmour, advanceArmour, yardSets, yardFaces,
+  return {mesh, night, poseArmour, advanceArmour, yardSets,
     armourMoving: (id:string)=>id===armourShuntId && shunt.moving,
     armourEastbound: (id:string)=>id===armourShuntId && shunt.eastbound,
     stationBerths, bed, mains, clipZ, shortTurns, roads, NorthBatches, setR16(on:boolean){g.setDrawRange(0,on?northCount:g.index!.count);},

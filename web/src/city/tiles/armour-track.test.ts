@@ -146,8 +146,8 @@ it('the shop occludes a through train across the yard',()=>{
   camera.lookAt(x,y+3,z);
   camera.updateMatrixWorld(true);
   expect(pickVehicle(300,300,600,600,camera,train,[],[],[])).toEqual({kind:'train',id:'through-red'});
-  expect(pickVehicle(300,300,600,600,camera,train,[],[],[],undefined,undefined,undefined,undefined,
-    {mesh:way.mesh,sets:way.yardSets,faces:way.yardFaces,armourMoving:way.armourMoving})).toBeNull();
+  expect(pickVehicle(300,300,600,600,camera,train,[],[],[way.mesh],undefined,undefined,undefined,undefined,
+    {mesh:way.mesh,sets:way.yardSets,armourMoving:way.armourMoving})).toBeNull();
   way.dispose();
   car.material.dispose();
   car.geometry.dispose();
