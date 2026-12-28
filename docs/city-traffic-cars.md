@@ -2,9 +2,9 @@
 
 City traffic draws the shaped cars from the Model Lab on both tiers. Traffic stays `illustrative`: which car is where, and in what colour, is made up. Code: `web/src/city/traffic-bodies.ts`.
 
-![Ten cars in one High view, each enlarged](log/opus-cars/city-cars-mix.webp)
+![Before and after: one High view, its ten cars enlarged below](log/opus-cars/city-cars-wide-high-day.webp)
 
-*High at 10:30 am on a weekday. Six of these ten are coloured, more than the average of the whole map.*
+*High at 10:30 am on a weekday, before on the left. Six of the ten new cars are coloured, more than the average of the whole map. The same for [High at night](log/opus-cars/city-cars-wide-high-night.webp), [Low by day](log/opus-cars/city-cars-wide-low-day.webp) and [Low at night](log/opus-cars/city-cars-wide-low-night.webp).*
 
 ![Before and after by day](log/opus-cars/city-cars-day.webp)
 
@@ -24,6 +24,30 @@ Every slot keeps its place, time and kind. Only the body and paint are new.
 - **The electric hatch (R3) is very rare** because it is not on sale yet. It is 4% of hatches, about 1 in 200 cars.
 - **The robotaxi, Model Y and R2 keep their shares.** They take over slots as before, and a test checks that neither tier loses any.
 - **Pickups, vans and trucks** keep their own bodies and paints.
+
+### How many of each
+
+Counted from the running map, trucks included. Peachtree has few slots, so one car there moves a figure by 2 points on High and 6 on Low. The one R2 slot on Low is downtown.
+
+| Per 100 slots | Peachtree, High (42 slots) | Peachtree, Low (17 slots) | Connector, High (120 slots) | Connector, Low (48 slots) |
+| --- | ---: | ---: | ---: | ---: |
+| Midsize sedan | 40.5 | 35.3 | 30.8 | 39.6 |
+| Hatchback | 19.0 | 0 | 8.3 | 0 |
+| Electric crosshatch | 4.8 | 23.5 | 2.5 | 0 |
+| Electric hatch (R3) | 0 | 0 | 0.8 | 0 |
+| Minivan | 0 | 0 | 0 | 16.7 |
+| Compact SUV | 2.4 | 11.8 | 10.8 | 22.9 |
+| Three-row SUV | 4.8 | 11.8 | 5.8 | 0 |
+| Full-size SUV | 2.4 | 0 | 4.2 | 14.6 |
+| Off-road SUV | 2.4 | 0 | 3.3 | 0 |
+| Robotaxi | 4.8 | 17.6 | 0 | 0 |
+| Model Y | 0 | 0 | 0.8 | 2.1 |
+| R2 | 0 | 0 | 0 | 0 |
+| Pickup | 2.4 | 0 | 12.5 | 0 |
+| Work pickup | 7.1 | 0 | 4.2 | 0 |
+| Van | 7.1 | 0 | 8.3 | 0 |
+| Box truck | 2.4 | 0 | 1.7 | 4.2 |
+| Semi | 0 | 0 | 5.8 | 0 |
 
 ## Paint
 

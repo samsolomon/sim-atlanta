@@ -3,8 +3,9 @@
 Refs #1071. How it works, shares, cost and stills: [city-traffic-cars.md](../city-traffic-cars.md).
 
 - **Live with no switch.** It needs `pnpm data:bake`, a `web/dist` rebuild and a deploy. The map data is unchanged, but any site code change makes the baked downtown streets stale, and the page then builds them itself.
-- **Still to do:** `pnpm test:perf` in the performance window, and the phone gate. If a High view is tight, the High sedan goes to its Low form first. No ceiling rises.
-- **Low has no view with ten cars.** The most in plain sight at once was five, so the mix picture is High only.
+- **Performance:** all 34 `test:perf` rows passed with the High forms in every layer, and no ceiling rose. That run was at `d0a1f8b11`, whose web code is the same patch.
+- **Still to do:** the phone gate.
+- **Low has no view with ten cars.** The most found in plain sight was nine by day and six at night, from 1,200 m.
 - **Last to replace:** the boxy SUV in East Portal and the art map.
 - **Next cars:** a compact crossover and a midsize pickup, on their own branches.
 

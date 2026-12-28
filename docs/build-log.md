@@ -8000,7 +8000,7 @@ Two folded entrance roofs, the island, the side platform and earth beside both t
 
 ### 2026-12-28 · Nine new cars join the traffic
 
-[Ten cars in one view](log/opus-cars/city-cars-mix.webp) · [Before and after by day](log/opus-cars/city-cars-day.webp) · [At night](log/opus-cars/city-cars-night.webp)
+[Ten cars in one view, before and after](log/opus-cars/city-cars-wide-high-day.webp) · [Before and after by day](log/opus-cars/city-cars-day.webp) · [At night](log/opus-cars/city-cars-night.webp)
 
 The nine shaped cars now drive in the City. On a phone each part of town gets two kinds of sedan and two of SUV, and the picture has slightly fewer triangles than before, because the old sedan was 1,176 triangles and the new one is 356. On High every car is the detailed one, for about 11,000 to 37,000 more triangles in a wide view.
 
