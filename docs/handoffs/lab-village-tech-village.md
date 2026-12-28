@@ -67,7 +67,11 @@ cumulative 1,844 with the Theatre (882) and the Big Fish (218).
   opening, so none is added. The opening follows Sam's mark-up.
   The old ceiling wedge out to the brick line at 4.2 m is gone (it showed as a shelf across the opening); past the
   glazed face the drive is now covered by the soffit at 8 m, and the roof test expects that. The new soffit is lit,
-  so it glows at night; no night still was re-rendered and `village-night-front.jpg` shows the old corner.
+  like the front one, which the dusk photo shows lit; no photo shows the underside on the brick side. Night views
+  (`village-drive-{front,side,under,underfront}-night-{high,low}.jpg`, before left and after right; the `under`
+  pairs look up from near the ground) show it covers none of the recessed face and is hidden from the higher
+  cameras. The recessed face on the brick side has no lit panes, so from the ground the soffit is the only light
+  in that opening.
 - Single-slope metal roofs on the roof houses. Read from the walls' top edges in the two aerials: the tall house
   steps up to the southeast in two sheds, the small one falls to the southeast, the long one to the northwest.
   The heights and pitches are estimates.
