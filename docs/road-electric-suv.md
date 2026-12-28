@@ -53,7 +53,7 @@ Eight names from [Rivian's R2 builder](https://rivian.com/stories/r2-builder-liv
 
 *Low shows the map's one R2 at the time, in its real place. High's traffic had none, so one was put on the Connector for the picture, in the same slot before and after.*
 
-That picture is from the first version, when R2s were 1% of SUV slots. They are now 12%: about 7 on High's roads at midday and 4 on Low's ([counts](city-traffic-cars.md#the-r2-and-r3-at-midday)). One on each tier is Canyon Red. The paint shares are illustrative.
+That picture is from the first version, when R2s were 1% of SUV slots. They are now 11%: about 6 to 8 on High's roads at midday and 3 or 4 on Low's ([counts](city-traffic-cars.md#the-r2-and-r3-at-midday)). One on each tier is Canyon Red. The paint shares are illustrative.
 
 ## Cost
 

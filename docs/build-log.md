@@ -8119,6 +8119,6 @@ It is the rarest thing we have polished. Low has one R2 among 173 traffic slots 
 
 [Before and after, Low and High](log/opus-cars/r2-share-city.webp) · [Counts](city-traffic-cars.md#the-r2-and-r3-at-midday)
 
-The rebuilt R2 was on the road once on Low and never on High. It now takes 12% of SUV slots instead of 1%, from the Model Y and the compact SUV. At midday about seven are on High's roads at once and four on Low's, in downtown, Midtown and the Connector. No view we measured on High gained a draw.
+The rebuilt R2 was on the road once on Low and never on High. It now takes 11% of SUV slots instead of 1%, from the Model Y and the compact SUV. At midday six to eight are on High's roads at once and three or four on Low's, in downtown, Midtown and the Connector. No view we measured on High gained a draw.
 
-Percentages were a poor guide with this few cars. At 12%, a paint meant for 1 car in 20 landed on 3 of Low's 10 R2s. The one-in-four red on the R3-like hatch landed on none of High's three. So the test now runs on all 606 slots recorded from the running map, and checks how many are on the road and what colour they are.
+Percentages were a poor guide with this few cars. Our first try put a paint meant for 1 car in 20 on 3 of Low's 10 R2s. Then we checked the page as it opens, with 12 of its 13 areas loaded, and found a different set of cars with no red one at all: loading an area rebuilds the routes. The test now runs on slots recorded from the running map in both states, and checks how many R2s are on the road and what colour they are.
