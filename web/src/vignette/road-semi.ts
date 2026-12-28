@@ -1,3 +1,4 @@
+import { MARKER } from './car-parts';
 import { faceKit, packFaces } from './face-kit';
 
 /**
@@ -50,6 +51,7 @@ const bodyPaint = '#ffffff',
   wind = '#465d69',
   lens = '#d9d9c7',
   red = '#a3302c',
+  marker = MARKER, // red side and corner lamps, which braking does not brighten
   amber = '#c88c4b',
   van = '#eeede6',
   vanRail = '#959ca0',
@@ -206,7 +208,7 @@ function farTrailer({ panel, box, lamp }: Kit) {
     panel([[s * half, roof, VAN_REAR], [s * (half - 0.13), roof, VAN_REAR], [s * (half - 0.13), roof, VAN_FRONT], [s * half, roof, VAN_FRONT]],
       vanRail, [0, 0, mid]);
     for (let i = 1; i < 6; i++) lamp(s * (half + 0.015), y, VAN_FRONT - (i * VAN_LENGTH) / 6, 0.12, h - 0.2, 'x', vanRail);
-    for (const [z, color] of [[VAN_FRONT - 0.4, amber], [mid, amber], [VAN_REAR + 0.4, red]] as const)
+    for (const [z, color] of [[VAN_FRONT - 0.4, amber], [mid, amber], [VAN_REAR + 0.4, marker]] as const)
       lamp(s * (half + 0.022), VAN_TOP - 0.065, z, 0.16, 0.07, 'x', color);
     for (const x of [0.22, 0.75]) {
       lamp(s * x, y, door, 0.09, h - 0.45, '-z', vanFrame); // lock rod
@@ -261,9 +263,9 @@ function dryVan(k: Kit, near: boolean) {
       box(s * 0.85, 1.0, LANDING + 0.13, 0.05, 0.05, 0.14, dark);
       // Composite panel seams, side marker lamps and the door hinges.
       for (let i = 1; i < 13; i++) box(s * (half + 0.004), (VAN_FLOOR + VAN_TOP) / 2, VAN_FRONT - (i * VAN_LENGTH) / 13, 0.008, h - 0.2, 0.04, vanRail);
-      for (const z of [VAN_FRONT - 0.3, VAN_REAR + 0.3]) box(s * (half + 0.012), VAN_FLOOR + 0.02, z, 0.02, 0.05, 0.1, z === VAN_REAR + 0.3 ? red : amber);
+      for (const z of [VAN_FRONT - 0.3, VAN_REAR + 0.3]) box(s * (half + 0.012), VAN_FLOOR + 0.02, z, 0.02, 0.05, 0.1, z === VAN_REAR + 0.3 ? marker : amber);
       // Red clearance lamps at the top rear corners.
-      box(s * (half - 0.05), VAN_TOP - 0.2, rear - 0.03, 0.06, 0.05, 0.02, red);
+      box(s * (half - 0.05), VAN_TOP - 0.2, rear - 0.03, 0.06, 0.05, 0.02, marker);
       for (const y of [1.65, 2.6, 3.55]) box(s * (half - 0.22), y, rear - 0.035, 0.12, 0.1, 0.02, alloy);
     }
   }
@@ -279,7 +281,7 @@ function dryVan(k: Kit, near: boolean) {
  * box is kind 6 (white, or a traffic slot's van colour), and the rest is fixed. */
 function kindOf(color: string) {
   return color === bodyPaint ? 0 : color === lens ? 1 : color === red ? 2 : color === glass || color === wind ? 3
-    : color === amber ? 5 : color === van ? 6 : 4;
+    : color === amber || color === marker ? 5 : color === van ? 6 : 4;
 }
 
 /**

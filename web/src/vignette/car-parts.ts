@@ -23,9 +23,11 @@ export const TYRE = '#1b1c1f';
 export const HEAD = '#f9f7ec';
 export const TAIL = '#c42b33';
 export const AMBER = '#da8d36';
+/** A red clearance or identification lamp: lit at night like an amber marker, and no brighter under braking. */
+export const MARKER = '#ed5046';
 
-/** Vehicle-material kinds: 0 paint, 1 headlamp, 2 tail lamp, 3 glass, 4 fixed, 5 amber marker. */
-const KINDS: Record<string, number> = { [PAINT]: 0, [SHADE]: 0, [HEAD]: 1, [TAIL]: 2, [GLASS]: 3, [AMBER]: 5 };
+/** Vehicle-material kinds: 0 paint, 1 headlamp, 2 tail lamp, 3 glass, 4 fixed, 5 marker (amber or red). */
+const KINDS: Record<string, number> = { [PAINT]: 0, [SHADE]: 0, [HEAD]: 1, [TAIL]: 2, [GLASS]: 3, [AMBER]: 5, [MARKER]: 5 };
 export const carKind = (colour: string) => KINDS[colour] ?? 4;
 
 /** Maps two flat coordinates to a point on the body: (z, y) from the side or (across, y) from an end. */

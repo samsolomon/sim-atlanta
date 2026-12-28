@@ -1,6 +1,6 @@
 // A 16 ft box truck (2025 Ford E-450 cutaway class) and a parcel step van (Freightliner MT45/MT55 with a
 // P1000-class walk-in body). No badges or lettering. Sources and estimates in docs/road-trucks.md.
-import { AMBER, BLACK as DARK, GLASS, HEAD, METAL, PAINT as BODY, TAIL, TRIM, carKit, packCar, wheel, type CarKit, type CarPaint } from './car-parts';
+import { AMBER, BLACK as DARK, GLASS, HEAD, MARKER, METAL, PAINT as BODY, TAIL, TRIM, carKit, packCar, wheel, type CarKit, type CarPaint } from './car-parts';
 import type { V } from './face-kit';
 
 export const BOX_TRUCK = { length: 7.48, width: 2.44, height: 3.20, wheelbase: 4.47 };
@@ -80,10 +80,10 @@ function boxTruckFaces(near: boolean) {
       const x = s * (width + .024);
       for (const k of [1, 2, 3]) kit.lamp(s * (width + .02), 2.085, -half + k * 4.95 / 4, .07, 1.95, 'x', SEAM);
       // Marker lamps along the top rail: amber ahead, red at the back.
-      for (const [z, colour] of [[boxFront - .25, AMBER], [mid, AMBER], [-half + .25, TAIL]] as const)
+      for (const [z, colour] of [[boxFront - .25, AMBER], [mid, AMBER], [-half + .25, MARKER]] as const)
         kit.lamp(x, top - .07, z, .12, .06, 'x', colour);
       kit.lamp(s * (width - .08), 2.075, boxFront + .012, .16, 2.25, 'z', BOX_RAIL);
-      kit.lamp(s * (width - .08), top - .08, rear - .004, .10, .06, '-z', TAIL);
+      kit.lamp(s * (width - .08), top - .08, rear - .004, .10, .06, '-z', MARKER);
       kit.lamp(s * (width - .08), top - .08, boxFront + .016, .10, .06, 'z', AMBER);
     }
     kit.lamp(s * 1.02, .82, -half + .01, .26, .14, '-z', TAIL);
@@ -94,7 +94,7 @@ function boxTruckFaces(near: boolean) {
     kit.lamp(0, top - .07, boxFront + .012, BOX_TRUCK.width - .32, .14, 'z', BOX_RAIL);
     // Three identification lamps over the door and over the cab.
     for (const x of [-.3, 0, .3]) {
-      kit.lamp(x, top - .08, rear - .004, .09, .06, '-z', TAIL);
+      kit.lamp(x, top - .08, rear - .004, .09, .06, '-z', MARKER);
       kit.lamp(x, top - .07, boxFront + .016, .09, .06, 'z', AMBER);
     }
     kit.lamp(0, 1.22, rear - .004, .24, .07, '-z', DARK); // door latch

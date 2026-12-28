@@ -159,6 +159,20 @@ describe.each(models)('$name', ({ name, build, size, low: ceiling, size30, sideY
       g.dispose();
     }
   });
+  // vehicleMaterial brightens kind 2 alone under braking, so no marker or identification lamp may be that kind.
+  it.runIf(name === 'box truck')('brightens only the stop lamps under braking', () => {
+    for (const near of [false, true]) {
+      const g = build({ near }), position = g.getAttribute('position'), kind = g.getAttribute('aKind');
+      let stop = 0, marker = 0;
+      for (let i = 0; i < kind.count; i++) {
+        if (kind.getX(i) === 2) { stop++; expect(position.getY(i), `near ${near}`).toBeLessThan(1); }
+        if (kind.getX(i) === 5 && position.getY(i) > 2.9) marker++;
+      }
+      expect(stop).toBeGreaterThan(0);
+      if (near) expect(marker).toBeGreaterThan(0);
+      g.dispose();
+    }
+  });
   it.runIf(name === 'step van')('runs its mirror arms well into the body', () => {
     const nose = STEP_VAN.length / 2 - 1.30; // the walk-in body's front face, 1.215 m each side
     for (const near of [false, true]) {
