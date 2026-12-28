@@ -8127,4 +8127,6 @@ Review asked whether each slot we count is a car you can see. On High, not alway
 
 ### 2026-12-28 · 171 Seventeenth was 14 metres short
 
-171 Seventeenth straddles a drop: its west side meets the 17th Street bridge at 276 m, and its east side reaches Fowler Street about 14 m lower. City measured its roofs from the lowest corner, so the whole tower sank by that drop. The lidar had it right all along: the west wing roof is at 365.4 m and the crown at 382.4 m. The roofs are now set as heights above sea level, so the ground under one corner can't move them.
+171 Seventeenth straddles a drop: its west side meets the 17th Street bridge at 276 m, and its east side reaches Fowler Street about 14 m lower. City measured its roofs from the lowest corner, so the whole tower sank by that drop. The lidar had it right all along: the west wing roof is at 365.4 m and the crown at 382.4 m. The roofs are now set as heights above sea level, so the ground under one corner can't move them. The taller tower left a blank slab below the bridge on the Fowler side, so its windows now carry on down to the street.
+
+[Before and after](log/fix-171/1-height-day.jpg) · [At night](log/fix-171/2-height-night.jpg) · [Fowler Street](log/fix-171/3-fowler-day.jpg)

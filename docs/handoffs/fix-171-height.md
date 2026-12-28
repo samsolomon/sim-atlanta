@@ -38,15 +38,31 @@ so merging both cannot move the tower twice.
 
 ## What a visitor sees
 
-- The tower is 14 m taller. The stone base is now 30.7 m tall on the Fowler side. Its windows
-  start at the landing, so the lowest 14 m there is blank stone. That face has not been surveyed.
-- Price: the same quads and facade row counts, so no added triangles, draws or textures.
+- The tower is 14 m taller. The stone podium now sits at the bridge landing.
+- Below the landing, on the Fowler Street side, the windows and the central glazing continue down
+  to the ground. Without them the lowest 14 m read as a blank slab. That face has not been
+  surveyed; the window pattern there is illustrative.
+- Price on the staged data: 204 more triangles (3,726 + 408 lit, to 3,904 + 434 lit), the same two
+  meshes, no textures.
 - Deploy: rebuild `web/dist` and redeploy. `web/src` is in the downtown transport bake
   fingerprint, so run `pnpm data:bake` in the release; without it, streets build in the browser.
   The ground bake's sources are unchanged.
 
 ## Checks
 
-`171-seventeenth.test.ts` (fails without the fix, at 351.4 m), `201-seventeenth`, `skin-footprint`
-and `tsc --noEmit` pass. The Lab model on `samsolomon/lab-yards` also passes its test with this
-builder. City stills, before and after, day and night: pending a timed-run hold.
+`171-seventeenth.test.ts`, `201-seventeenth`, `skin-footprint` and `tsc --noEmit` pass. The 171
+test fails with the old floor line, with a floor override that is ignored, and without the lower
+windows.
+
+## Stills (before | after, 10:30 and 23:00, High unless named)
+
+| View | Day | Night | City camera |
+|---|---|---|---|
+| Full height | [day](../log/fix-171/1-height-day.jpg) | [night](../log/fix-171/2-height-night.jpg) | `cam=-205,-4185,-105,68,760` |
+| Fowler Street | [day](../log/fix-171/3-fowler-day.jpg) | [night](../log/fix-171/4-fowler-night.jpg) | `cam=-175,-4185,-90,70,300` |
+| Bridge side | [day](../log/fix-171/5-bridge-day.jpg) | [night](../log/fix-171/6-bridge-night.jpg) | `cam=-205,-4170,20,62,330` |
+| Review camera | [day](../log/fix-171/7-review-day.jpg) | [night](../log/fix-171/8-review-night.jpg) | `cam=-200,-4158,-68,53,330` |
+| Review camera, Low | [day](../log/fix-171/9-review-low-day.jpg) | [night](../log/fix-171/10-review-low-night.jpg) | same |
+
+Heavy runs, through the perf lock, 2026-12-28 Eastern: stills 18:15-18:22, after retake
+18:37-18:41.
