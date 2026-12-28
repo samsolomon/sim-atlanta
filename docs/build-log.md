@@ -8124,3 +8124,7 @@ The rebuilt R2 was on the road once on Low and never on High. It now takes 11% o
 Percentages were a poor guide with this few cars. Our first try put a paint meant for 1 car in 20 on 3 of Low's 10 R2s. Then we checked the page as it opens, with 12 of its 13 areas loaded, and found a different set of cars with no red one at all: loading an area rebuilds the routes. The test now runs on slots recorded from the running map in both states, and checks how many slots are R2s and what colour they are.
 
 Review asked whether each slot we count is a car you can see. On High, not always: it swaps some R2s for a plain SUV to save a draw. Pointing the camera at each one from 150 m to 1 km showed an R2 in 85% to 90% of views, and at 2.5 km in all of them. Our first check said about half were missing. Moving the camera had loaded the last area and rebuilt the traffic, and the check was still watching the old cars.
+
+### 2026-12-28 · 171 Seventeenth was 14 metres short
+
+171 Seventeenth straddles a drop: its west side meets the 17th Street bridge at 276 m, and its east side reaches Fowler Street about 14 m lower. City measured its roofs from the lowest corner, so the whole tower sank by that drop. The lidar had it right all along: the west wing roof is at 365.4 m and the crown at 382.4 m. The roofs are now set as heights above sea level, so the ground under one corner can't move them.
