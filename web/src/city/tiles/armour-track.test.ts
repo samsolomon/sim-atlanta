@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Color, Mesh, Raycaster, Vector3 } from 'three';
+import { Color, Group, Mesh, MeshLambertMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { Builder } from '../../vignette/geom';
 import { armourLead } from '../north-profile-study';
@@ -11,6 +11,8 @@ import { Reader } from './packets';
 import { geometry, shared } from './upload';
 import { RailArea } from './rail-area';
 import { northWay } from './north-way';
+import { bed, cross, mains } from './north-track';
+import { pickVehicle } from '../pick';
 import { armourCost } from './armour-draw';
 import { buildArmourShopShell } from '../../models/landmarks/armour-shop';
 
@@ -130,6 +132,25 @@ it.each(['low','high'] as const)('holds the %s yard to its draw and buffer allow
   expect(resident).toBeLessThanOrEqual(armourCost({tier}).bytes);
   for(const way of [yard,base]) way.dispose();
   source.dispose();
+});
+
+it('the shop occludes a through train across the yard',()=>{
+  const way=northWay({tier:'low'}), train=new Group(), car=new Mesh(undefined,new MeshLambertMaterial());
+  const z=-6670,x=cross(mains[0].pts,z),y=bed(z,true);
+  car.position.set(x,y,z);
+  car.userData.trainId='through-red';
+  train.add(car);
+  train.updateMatrixWorld(true);
+  const camera=new PerspectiveCamera(25,1,1,1000);
+  camera.position.set(2010,-62,z);
+  camera.lookAt(x,y+3,z);
+  camera.updateMatrixWorld(true);
+  expect(pickVehicle(300,300,600,600,camera,train,[],[],[])).toEqual({kind:'train',id:'through-red'});
+  expect(pickVehicle(300,300,600,600,camera,train,[],[],[],undefined,undefined,undefined,undefined,
+    {mesh:way.mesh,sets:way.yardSets,faces:way.yardFaces,armourMoving:way.armourMoving})).toBeNull();
+  way.dispose();
+  car.material.dispose();
+  car.geometry.dispose();
 });
 
 it.runIf(root)('checks the first approach against the staged sharp terrain',async()=>{

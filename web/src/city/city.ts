@@ -2605,7 +2605,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const r = renderer.domElement.getBoundingClientRect();
     const x = clientX - r.left, y = clientY - r.top;
     const way = __CITY_STRIP__ ? bridge?.way : undefined;
-    const yard = way?.yardSets.length ? { mesh:way.mesh,sets:way.yardSets,armourMoving:way.armourMoving } : undefined;
+    const yard = way?.yardSets.length
+      ? { mesh:way.mesh,sets:way.yardSets,faces:way.yardFaces,armourMoving:way.armourMoving } : undefined;
     const vehicle = pickVehicle(x, y, r.width, r.height, camera, trains.group, buses.positions, edges,
       scenery, freight?.poses, brookwood?.cars, brookwood?.freightPoses, streetcar.group,yard);
     if (vehicle) return options.select(vehicle);
@@ -3073,7 +3074,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const way=bridge?.way, set=way?.yardSets.find(stock=>stock.id===v.id);
       if (!set || !way) return null;
       const cars=set.matrices.map(({elements:m})=>({x:m[12],z:m[14]}));
-      if (way.armourReversed(v.id)) cars.reverse();
+      if (way.armourEastbound(v.id)) cars.reverse();
       return {id:v.id,tier:'illustrative',x:(cars[0].x+cars[1].x)/2,z:(cars[0].z+cars[1].z)/2,cars,hidden:null};
     }
     if (v.kind === 'train') {

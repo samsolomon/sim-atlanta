@@ -157,6 +157,7 @@ export function northWay(armour?: ArmourOptions) {
   }
   drawCrossings(quad);
   drawLindbergh(quad);
+  const yardStart=count/3;
   if (armour) drawArmourTrack({quad},armour.tier==='high',!!armour.pilot);
   const stockStart = vertices;
   const yardSets:{id:string; matrices:readonly Matrix4[]; faces:readonly [number,number]}[]=[];
@@ -169,6 +170,7 @@ export function northWay(armour?: ArmourOptions) {
     for(const part of stock.structure) append(part.geometry,part.matrix,part.light);
     stock.releaseStatic();
   }
+  const yardFaces=[yardStart,count/3] as const;
   const northCount=count;
   // Keep actual profile stations at bends. Split a chord if it leaves
   // the surveyed rail by more than 4 cm horizontally or vertically.
@@ -196,7 +198,7 @@ export function northWay(armour?: ArmourOptions) {
   g.setAttribute('position',new BufferAttribute(positions.subarray(0,3*vertices),3));
   g.setAttribute('normal',new BufferAttribute(normals.subarray(0,3*vertices),3,true));
   g.setAttribute('color',colours);
-  const shunt = {moving:false,reversed:false,metres:NaN};
+  const shunt = {moving:false,eastbound:false,metres:NaN};
   function poseArmour(metres?: number) {
     if (!stock) return;
     const {pilotLine,shuntLine,rimMetres}=armourLayout();
@@ -221,7 +223,7 @@ export function northWay(armour?: ArmourOptions) {
     if (!stock || armour?.pilot) return;
     const at=armourShuntAt(ms);
     shunt.moving=at.moving;
-    shunt.reversed=at.reversed;
+    shunt.eastbound=at.eastbound;
     poseArmour(at.metres);
   }
   let level=0;
@@ -247,9 +249,9 @@ export function northWay(armour?: ArmourOptions) {
   const mesh=new Mesh(g,new MeshLambertMaterial({vertexColors:true,side:DoubleSide}));
   mesh.name='North Line through track';
   mesh.receiveShadow=true;
-  return {mesh, night, poseArmour, advanceArmour, yardSets,
+  return {mesh, night, poseArmour, advanceArmour, yardSets, yardFaces,
     armourMoving: (id:string)=>id===armourShuntId && shunt.moving,
-    armourReversed: (id:string)=>id===armourShuntId && shunt.reversed,
+    armourEastbound: (id:string)=>id===armourShuntId && shunt.eastbound,
     stationBerths, bed, mains, clipZ, shortTurns, roads, NorthBatches, setR16(on:boolean){g.setDrawRange(0,on?northCount:g.index!.count);},
     dispose(){mesh.removeFromParent();mesh.material.dispose();g.dispose();stock?.dispose();}};
 }

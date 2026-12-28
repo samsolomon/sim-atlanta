@@ -79,6 +79,14 @@ try {
         assert.equal(await evaluate(`${card}.querySelectorAll('.chip.illustrative').length`),3);
         await sleep(450);
         await screenshot('shunting-card');
+        await evaluate("document.querySelector('[data-follow]').click()");
+        await until(`stripTest.follow?.vehicle?.id===${JSON.stringify(moving)}`);
+        if (q==='high') {
+          await evaluate("document.querySelector('[data-gfx=low]').click()");
+          await until(`window.stripTest?.cityView.quality==='low' && stripTest.follow?.vehicle?.id===${JSON.stringify(moving)}`);
+          await evaluate("document.querySelector('[data-view=map]').click()");
+          await until("!window.stripTest?.follow?.active && document.querySelector('#card').hidden");
+        }
       }
       console.log(JSON.stringify({q,when,...counts}));
     } finally {

@@ -10,6 +10,7 @@ export type VehicleSelection = { kind: 'train'; id: string } | { kind: 'bus'; id
 type YardPicking = {
   mesh: THREE.Mesh;
   sets: readonly { id:string; matrices:readonly THREE.Matrix4[]; faces:readonly [number,number] }[];
+  faces: readonly [number,number];
   armourMoving(id:string): boolean;
 };
 
@@ -76,10 +77,12 @@ export function pickVehicle(x: number, y: number, width: number, height: number,
     ray.set(camera.position, a.copy(hit.point).sub(camera.position).normalize());
     ray.far = camera.position.distanceTo(hit.point) - 1; // allow the near face of the vehicle
     const picked = hit.vehicle.kind==='yard' ? yard?.sets.find(set=>set.id===hit.vehicle.id) : undefined;
-    const blockers = picked && yard ? [...scenery,yard.mesh] : scenery;
+    const blockers = yard ? [...scenery,yard.mesh] : scenery;
     const occluded = ray.intersectObjects(blockers, true).some(({ object, point, face, faceIndex }) => {
-      if (picked && object===yard?.mesh && typeof faceIndex==='number' &&
-        faceIndex>=picked.faces[0] && faceIndex<picked.faces[1]) return false;
+      if (yard && object===yard.mesh && typeof faceIndex==='number') {
+        const inside=(range:readonly [number,number])=>faceIndex>=range[0] && faceIndex<range[1];
+        if (!inside(yard.faces) || picked && inside(picked.faces)) return false;
+      }
       const materials = (object as THREE.Mesh).material;
       const material = Array.isArray(materials) ? materials[face?.materialIndex ?? 0] : materials;
       return material?.visible && !material.clippingPlanes?.some(plane => plane.distanceToPoint(point) < 0);

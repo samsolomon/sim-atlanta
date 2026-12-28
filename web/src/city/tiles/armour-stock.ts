@@ -68,5 +68,5 @@ export function armourShuntAt(ms: number) {
   const progress=Math.min(1,(t-(returned ? moveSeconds+45 : 0))/moveSeconds);
   const f=progress*progress*(3-2*progress);
   return { metres: returned ? westStop+(eastStop-westStop)*f : eastStop+(westStop-eastStop)*f,
-    moving: progress>0 && progress<1, reversed: !returned };
+    moving: progress>0 && progress<1, eastbound: returned };
 }
