@@ -17,8 +17,16 @@ const bladeWallId = 'osm:way:1562299162';
  */
 export const REGAL_OPEN_HOUR = 11;
 let open = true;
-export function setRegalClock(date: Date) {
-  open = local(date).hour >= REGAL_OPEN_HOUR;
+let minute = NaN;
+/** Called every frame with City's clock. True when the window just opened or closed, so City
+ * re-applies night light at once: the night factor itself is steady at midnight. */
+export function setRegalClock(clockMs: number) {
+  const now = Math.floor(clockMs / 60_000);
+  if (now === minute) return false;
+  minute = now;
+  const was = open;
+  open = local(new Date(clockMs)).hour >= REGAL_OPEN_HOUR;
+  return open !== was;
 }
 
 /** Past this from the sign the camera draws neither form (hysteresis keeps the edge still). */

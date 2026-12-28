@@ -27,7 +27,7 @@ All sizes come from photo proportions and are not surveyed.
 
 ## Lit window
 
-The faces light with City's night factor from dusk until midnight, Atlanta time. This is an estimate, not live data: OSM lists the cinema 11:00–23:30 and some showtimes run later. The sign's night light is off from 00:00 until 11:00.
+The faces light with City's night factor from dusk until midnight, Atlanta time. This is an estimate, not live data: OSM lists the cinema 11:00–23:30 and some showtimes run later. The sign's night light is off from 00:00 until 11:00. City checks the window from its frame clock, so it closes at midnight even though the night factor is steady then; a run at 60× showed it lit at 11:52 PM and off at 12:00 AM.
 
 ## Cost
 
@@ -80,4 +80,4 @@ High, 1280 × 800, `?view=city&q=high&speed=0&clean&weather=clear&dev&mindist=20
 
 ## Checks
 
-`vitest run src/city/regal-sign.test.ts` (11 tests) records the sign centre, the east and west face normals, clearance over every part and its parapet, the lit window, the budgets and the far switch. `tsc --noEmit` passes.
+`vitest run src/city/regal-sign.test.ts` (12 tests) records the sign centre, the east and west face normals, clearance over every part and its parapet, the lit window, the budgets and the far switch. `tsc --noEmit` passes.

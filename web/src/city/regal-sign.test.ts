@@ -35,7 +35,7 @@ describe.each(['low', 'high'] as const)('Regal sign, %s', quality => {
   const faces = meshes(sign).find(m => m.name === 'Regal sign faces')!;
 
   it('keeps inside the triangle and draw budget', () => {
-    setRegalClock(new Date('2026-12-14T22:00:00-05:00'));
+    setRegalClock(Date.parse('2026-12-14T22:00:00-05:00'));
     sign.setNight(0);
     expect(visible(sign)).toEqual([day]);
     expect(triangles(day).length).toBeLessThanOrEqual(quality === 'low' ? 160 : 320);
@@ -81,7 +81,7 @@ describe('Regal sign', () => {
   const sign = createRegalSign(context.buildings, zero, 'high')!;
   const faces = meshes(sign).find(m => m.name === 'Regal sign faces')!;
   const glow = (time: string, night: number) => {
-    setRegalClock(new Date(time));
+    setRegalClock(Date.parse(time));
     sign.setNight(night);
     return faces.visible && (faces.material as MeshLambertMaterial).emissiveIntensity > 0;
   };
@@ -95,6 +95,13 @@ describe('Regal sign', () => {
     // Summer time: the window follows Atlanta's clock, not UTC or a fixed offset.
     expect(glow('2026-07-15T03:30:00Z', 1)).toBe(true);
     expect(glow('2026-07-15T04:30:00Z', 1)).toBe(false);
+  });
+
+  it('tells City when midnight closes the window, so it need not wait for the night factor', () => {
+    setRegalClock(Date.parse('2026-12-14T23:59:00-05:00'));
+    expect(setRegalClock(Date.parse('2026-12-14T23:59:30-05:00'))).toBe(false);
+    expect(setRegalClock(Date.parse('2026-12-15T00:00:00-05:00'))).toBe(true);
+    expect(setRegalClock(Date.parse('2026-12-15T00:01:00-05:00'))).toBe(false);
   });
 
   it('draws nothing from a far camera', () => {
