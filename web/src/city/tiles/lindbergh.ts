@@ -1,7 +1,8 @@
 import { CAR_FLOOR, CAR_WIDTH } from '../../vignette/cq400';
 import { bed, cross, gradeCuts, mains, stationZ } from './north-track';
 
-export type Face = (a:number[],b:number[],c:number[],d:number[],colour:string,gain?:number)=>void;
+export type Gain = number | [number,number,number,number];
+export type Face = (a:number[],b:number[],c:number[],d:number[],colour:string,gain?:Gain)=>void;
 
 // Bend the rail-kit Lindbergh section onto the two running lines. The
 // platform edges follow each chord. The concourse runs on a straight
@@ -9,14 +10,18 @@ export type Face = (a:number[],b:number[],c:number[],d:number[],colour:string,ga
 export function drawLindbergh(quad:Face) {
   const floor=.07+CAR_FLOOR, lip=CAR_WIDTH/2+.13;
   const north=stationZ-92.2, south=stationZ+92.2;
-  const cuts=[north,...[...gradeCuts,...mains.flatMap(m=>m.pts.map(p=>p[1]))]
+  const posts=[49,66,83];
+  // Split the exposed pavement under the lamps and halfway between
+  // them. Interpolate the falloff across each face in the shared draw.
+  const lighting=posts.flatMap(u=>[stationZ+u-8.5,stationZ+u]);
+  const cuts=[north,...[...gradeCuts,...lighting,...mains.flatMap(m=>m.pts.map(p=>p[1]))]
     .filter(z=>z>north && z<south).sort((a,b)=>a-b),south];
   function edges(z:number) {
     const [l,r]=mains.map(m=>cross(m.pts,z));
     const d=lip/.976;
     return [l+d,r-d,r+d,r+d+6/.976];
   }
-  const stone='#b7b2a5', metal='#595b60', cream='#e2ded0', tile='#c39875', stripe='#eeca69';
+  const stone='#b7b2a5', metal='#595b60', cream='#e2ded0', tile='#b3a99a', stripe='#eeca69';
   for(let i=1;i<cuts.length;i++) {
     const a=cuts[i-1], b=cuts[i];
     for(const j of [0,2]) {
@@ -25,9 +30,14 @@ export function drawLindbergh(quad:Face) {
         quad(p(a,k,-2),p(b,k,-2),p(b,k,floor),p(a,k,floor),stone);
         if(j && k) continue;
         const w=k?-.37:.37;
-        quad(p(a,k,floor+.02),p(b,k,floor+.02),p(b,k,floor+.02,w),p(a,k,floor+.02,w),stripe);
+        quad(p(a,k,floor+.02),p(b,k,floor+.02),p(b,k,floor+.02,w),p(a,k,floor+.02,w),stripe,1.8);
       }
-      quad(p(a,0,floor),p(a,1,floor),p(b,1,floor),p(b,0,floor),tile);
+      const light=(z:number)=>{
+        const u=z-stationZ-(j?2:0);
+        const distance=Math.min(...posts.map(v=>Math.abs(u-v)));
+        return .65+4.5/(1+(distance/3)**2);
+      };
+      quad(p(a,0,floor),p(a,1,floor),p(b,1,floor),p(b,0,floor),tile,[light(a),light(a),light(b),light(b)]);
       for(const z of [a,b]) if(z===north || z===south)
         quad(p(z,0,-2),p(z,1,-2),p(z,1,floor),p(z,0,floor),stone);
     }
@@ -38,14 +48,14 @@ export function drawLindbergh(quad:Face) {
     const z=stationZ+.976*u+.218*x;
     return [x0+.976*x-.218*u,bed(z)+h,z];
   }
-  function slab(x:number,u:number,w:number,l:number,y:number,h:number,c:string) {
+  function slab(x:number,u:number,w:number,l:number,y:number,h:number,c:string,gain=0) {
     const ring=[[-1,-1],[1,-1],[1,1],[-1,1]];
     const p=(i:number,t:number)=>point(x+ring[i%4][0]*w/2,u+ring[i%4][1]*l/2,y+t);
     for(let i=0;i<4;i++) quad(p(i,0),p(i+1,0),p(i+1,h),p(i,h),c);
-    for(const t of [0,h]) quad(p(0,t),p(1,t),p(2,t),p(3,t),c);
+    for(const t of [0,h]) quad(p(0,t),p(1,t),p(2,t),p(3,t),c,gain);
   }
   const street=6.4;
-  slab(1,-29,32,140,street-.6,.6,stone);
+  slab(1,-29,32,140,street-.6,.6,stone,1.3);
   // Retained plaza edges return into the banks on both sides of
   // the cut. Step down before the northern pocket turnouts.
   for(const s of [-1,1]) {
@@ -73,27 +83,29 @@ export function drawLindbergh(quad:Face) {
       slab(x,z,1.45,.8,street+3.5,.18,metal);
       // Visible rim of the downward-facing lamp.
       const rim=(w:number,h:number)=>point(x+w,z+.41,street+h);
-      quad(rim(-.65,3.36),rim(.65,3.36),rim(.65,3.5),rim(-.65,3.5),'#ffc979',48);
+      quad(rim(-.65,3.36),rim(.65,3.36),rim(.65,3.5),rim(-.65,3.5),'#fff3da',54);
       const p=(w:number,v:number)=>point(x+w,z+v,street+3.43);
-      quad(p(-.65,-.35),p(.65,-.35),p(.65,.35),p(-.65,.35),'#ffc979',48);
+      quad(p(-.65,-.35),p(.65,-.35),p(.65,.35),p(-.65,.35),'#fff3da',54);
     }
   }
   for(const z of [-59,-54,-8,-3,32,37]) slab(1,z,32,.35,street,.03,cream);
   for(const x of [0,11]) {
     for(const u of [-88,-55,-20,15,38]) slab(x,u,.65,.65,floor,street-.6-floor,stone);
-    slab(x,68,6,52,4.64,.32,metal);
-    for(const side of [-1,1]) {
-      const a=x+side*2.88;
-      slab(a,68,.24,52,4.58,.28,cream);
-      quad(point(a-.13,42,4.57),point(a+.13,42,4.57),point(a+.13,94,4.57),point(a-.13,94,4.57),'#ffdda8',5);
-    }
-    for(let u=47;u<=89;u+=14) {
-      slab(x,u,.45,.45,floor,4.64-floor,stone);
-      slab(x,u,5.6,.3,4.36,.28,stone);
+    // South of the concourse both platforms are open to the sky.
+    // Twin heads on a single mast, with a lit underside and rim.
+    for(const u of posts) {
+      const p=(w:number,v:number,h:number)=>point(x+w,u+v,h);
+      slab(x,u,.22,.22,floor,5,metal);
+      for(const side of [-1,1]) {
+        const tip=side*1.28;
+        quad(p(0,0,floor+4.82),p(tip*.42,0,floor+4.72),p(tip*.42,0,floor+4.88),p(0,0,floor+5),metal);
+        quad(p(tip,-.21,floor+4.6),p(tip,.21,floor+4.6),p(tip*.42,.21,floor+4.7),p(tip*.42,-.21,floor+4.7),'#fff2d9',68);
+        quad(p(tip,.21,floor+4.6),p(tip,.21,floor+4.79),p(tip*.42,.21,floor+4.89),p(tip*.42,.21,floor+4.7),'#fff2d9',68);
+      }
     }
   }
   // Two entrance halls. A folded fascia projects past the glazed ends.
-  // Only the glazing and the recessed soffit lamps brighten after dusk.
+  // The two clerestories sit over a green band and clear entry glazing.
   for(const u of [-77,14]) {
     const eave=street+5.55;
     const profile=[[-16,0],[-12,0],[-5,1.75],[7,1.75],[14,0],[18,0]];
@@ -108,7 +120,7 @@ export function drawLindbergh(quad:Face) {
         const v=s*15;
         quad(l(v,0),r(v,0),r(v,.48),l(v,.48),metal);
         quad(l(v+s*.02,.29),r(v+s*.02,.29),r(v+s*.02,.45),l(v+s*.02,.45),cream);
-        if(h+k) quad(point(a,u+s*12,eave-.03),point(b,u+s*12,eave-.03),r(s*12,0),l(s*12,0),'#635078',23);
+        if(h+k) quad(point(a,u+s*12,eave-.03),point(b,u+s*12,eave-.03),r(s*12,0),l(s*12,0),'#74538e',21);
       }
     }
     for(const s of [-1,1]) {
@@ -126,9 +138,9 @@ export function drawLindbergh(quad:Face) {
       }
       for(const x of [-4,1,6]) {
         const p=(w:number,h:number)=>point(x+w,end+s*1.91,street+h);
-        quad(p(-.72,2.46),p(.72,2.46),p(.72,2.67),p(-.72,2.67),'#ffbd74',48);
+        quad(p(-.72,2.46),p(.72,2.46),p(.72,2.67),p(-.72,2.67),'#fff3da',54);
       }
-      for(const [h,k,c,g] of [[0,2.5,'#656e74',9],[2.5,3.85,'#366659',25],[3.85,5.55,'#506e8b',11]] as const) {
+      for(const [h,k,c,g] of [[0,2.5,'#656e74',6],[2.5,3.85,'#286d3e',26],[3.85,5.55,'#355f90',16]] as const) {
         const p=(x:number,y:number)=>point(x,end,street+y);
         quad(p(-13,h),p(15,h),p(15,k),p(-13,k),c,g);
         slab(1,end,28,.28,street+k-.13,.13,'#273844');
@@ -145,7 +157,7 @@ export function drawLindbergh(quad:Face) {
       for(const x of [-9,-3,5,11]) {
         const y=eave+Math.min(1.75,(13-Math.abs(x-1))*.25)-.12;
         const p=(w:number,v:number)=>point(x+w,end+s*1.9+v,y);
-        quad(p(-.35,-.35),p(.35,-.35),p(.35,.35),p(-.35,.35),'#ffcb90',64);
+        quad(p(-.35,-.35),p(.35,-.35),p(.35,.35),p(-.35,.35),'#fff3da',72);
       }
       const x=1+s*17;
       quad(point(x,u-15,eave),point(x,u+15,eave),point(x,u+15,eave+.48),point(x,u-15,eave+.48),metal);

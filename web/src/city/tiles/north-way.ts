@@ -1,10 +1,10 @@
-import { drawLindbergh } from './lindbergh';
+import { drawLindbergh, type Gain } from './lindbergh';
 import { drawCrossings } from './north-crossings';
 import { BufferAttribute, BufferGeometry, Color, Float16BufferAttribute, DoubleSide, Mesh, MeshLambertMaterial, Vector3 } from 'three';
 import { NorthBatches, wayTriangles } from './north-batches';
 import { sweepRails } from '../rail-sweep';
 import { extensions } from '../north-profile-study';
-import { clipZ, bed, directedRoads, mains, gradeCuts, cross, stationBerths, shortTurns } from './north-track';
+import { clipZ, mouthZ, bed, directedRoads, mains, gradeCuts, cross, stationBerths, shortTurns } from './north-track';
 
 // One indexed draw. The southern suffix is present only while the detailed
 // R16 is absent. Keep its buffers through a reversal, with no second copy
@@ -12,11 +12,11 @@ import { clipZ, bed, directedRoads, mains, gradeCuts, cross, stationBerths, shor
 export function northWay() {
   const limit = wayTriangles;
   const positions = new Float32Array(limit*6), colours = new Float16BufferAttribute(limit*6,3);
-  const lamps:{i:number; r:number; g:number; b:number; gain:number}[]=[];
+  const lamps:{i:number; r:number; g:number; b:number; gain:Gain}[]=[];
   const normals = new Int8Array(limit*6), indices = new Uint16Array(limit*3);
   let vertices = 0, count = 0;
   const rgb = new Color(), u=new Vector3(), v=new Vector3();
-  function quad(a:number[],b:number[],c:number[],d:number[],colour:Parameters<typeof rgb.set>[0],gain=0) {
+  function quad(a:number[],b:number[],c:number[],d:number[],colour:Parameters<typeof rgb.set>[0],gain:Gain=0) {
     rgb.set(colour);
     // Retain the previous byte palette on the existing spans and bed.
     if(!gain) rgb.setRGB(Math.round(rgb.r*255)/255,Math.round(rgb.g*255)/255,Math.round(rgb.b*255)/255);
@@ -38,7 +38,8 @@ export function northWay() {
   // actual end and allow a six-metre return away from the opening.
   const abutments = [[-6614.94,-6576.633],[-6612.694,-6574.509]];
   const creek = [[-6917.057,-6805.873],[-6913.476,-6805.94]];
-  const cuts = [...gradeCuts, ...[...abutments,...creek].flatMap(([n,s])=>[n-6,s+6])].sort((a,b)=>a-b);
+  const mouths=[mouthZ,-7719];
+  const cuts = [...gradeCuts, ...mouths.flatMap(z=>[z-5,z+7]), ...[...abutments,...creek].flatMap(([n,s])=>[n-6,s+6])].sort((a,b)=>a-b);
   const roads = directedRoads();
   for (const id of ['NL','NR'] as const) {
     const pts = roads.get(id)!;
@@ -76,9 +77,15 @@ export function northWay() {
   }
   sweepRails({quad(a,b,c,d,colour) {
     const l=point(a),r=point(b),u=point(c),v=point(d);
-    quad(l,r,u,v,colour);
-    if (a[1]!==-.07) return;
     const z=(a[2]+b[2])/2;
+    let gain=0;
+    if(z>mouthZ-5 && z<mouths[1]+7) {
+      const mid=(cross(mains[0].pts,z)+cross(mains[1].pts,z))/2;
+      const front=mouths[(a[0]+b[0])/2<mid?0:1];
+      if(z>front-5 && z<front+7) gain=a[1]===-.07?4:7;
+    }
+    quad(l,r,u,v,colour,gain);
+    if (a[1]!==-.07) return;
     if (z > -6640 && z < -6556 || z > -6930 && z < -6790) {
       const west = (l[0]+v[0])/2 < (cross(mains[0].pts,a[2])+cross(mains[1].pts,a[2]))/2;
       const [n,s] = (z < -6790 ? creek : abutments)[west ? 0 : 1];
@@ -149,8 +156,12 @@ export function northWay() {
     if(next===level) return;
     level=next;
     for(const {i,r,g,b,gain} of lamps) {
-      const scale=1+level*gain/64;
-      for(let k=i;k<i+4;k++) colours.setXYZ(k,r*scale,g*scale,b*scale);
+      // Compensate the blue night fill on the lit surfaces. At noon
+      // the multiplier returns to one in all three channels.
+      for(let k=0;k<4;k++) {
+        const light=level*(typeof gain==='number'?gain:gain[k])/64;
+        colours.setXYZ(i+k,r*(1+2.3*light),g*(1+1.55*light),b*(1+.72*light));
+      }
     }
     const first=lamps[0].i;
     colours.clearUpdateRanges();

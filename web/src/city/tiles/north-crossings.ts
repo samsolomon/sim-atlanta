@@ -57,7 +57,7 @@ export function drawCrossings(quad:Face) {
     const front=i===0?mouthZ:-7719;
     const point=(w:number,h:number,z:number)=>[cross(line.pts,z)+w,bed(z)+h,z];
     const panel=(z:number,a:number,b:number,h:number,k:number,c:string)=>
-      quad(point(a,h,z),point(b,h,z),point(b,k,z),point(a,k,z),c);
+      quad(point(a,h,z),point(b,h,z),point(b,k,z),point(a,k,z),c,z===clipZ?0:4);
     const strip=(a:number,h:number,b:number,k:number,c:string,z=front,end=clipZ)=>
       quad(point(a,h,z),point(b,k,z),point(b,k,end),point(a,h,end),c);
     const stone='#b7ad9b', shade='#262627';
@@ -79,14 +79,14 @@ export function drawCrossings(quad:Face) {
       strip(j,-2,j,4.7,shade);
       strip(k,-2,k,5.6,'#918a7d');
       const light=(z:number,h:number)=>point(j-sign*.03,h,z);
-      quad(light(front-1,3.92),light(front-5,3.92),light(front-5,4.17),light(front-1,4.17),'#edbf88',32);
+      quad(light(front-1,3.92),light(front-5,3.92),light(front-5,4.17),light(front-1,4.17),'#ffdfb8',48);
       const inset=(x:number,h:number)=>point(sign*x,h,front+.02);
-      quad(inset(2.32,4.77),inset(1.13,4.77),inset(1.13,5),inset(2.32,5),'#edb779',26);
+      quad(inset(2.32,4.77),inset(1.13,4.77),inset(1.13,5),inset(2.32,5),'#ffdfb8',48);
       // Battered returns either side of the opening.
       const foot=front+7;
       for(const w of [j,k])
-        quad(point(w,-2,front),point(w,4.7,front),point(w,.15,foot),point(w,-2,foot),'#a89e8f');
-      quad(point(j,4.7,front),point(k,4.7,front),point(k,.15,foot),point(j,.15,foot),stone);
+        quad(point(w,-2,front),point(w,4.7,front),point(w,.15,foot),point(w,-2,foot),'#a89e8f',2);
+      quad(point(j,4.7,front),point(k,4.7,front),point(k,.15,foot),point(j,.15,foot),stone,3);
     }
   }
   // Both tubes disappear under one retained bank. Join the staggered
@@ -112,6 +112,6 @@ export function drawCrossings(quad:Face) {
     quad(shoulder(front,4.9,7),shoulder(clipZ,4.9,7),toe(clipZ),toe(front),'#999568');
     quad(b,c,shoulder(rear,-1.2,10),shoulder(clipZ,4.9,7),'#85845a');
     quad(shoulder(clipZ,4.9,7),shoulder(rear,-1.2,10),toe(rear),toe(clipZ),'#999568');
-    quad(a,shoulder(front,4.9,7),toe(front),d,'#93885f');
+    quad(a,shoulder(front,4.9,7),toe(front),d,'#82835b');
   }
 }

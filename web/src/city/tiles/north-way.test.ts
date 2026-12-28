@@ -149,3 +149,26 @@ it('keeps the three boarding lips outside gauge and returns the lamps to dayligh
   }
   way.dispose();
 });
+
+it('leaves the southern platforms open and lights each portal approach at night',()=>{
+  const way=northWay(), ray=new Raycaster(), g=way.mesh.geometry;
+  const colors=g.getAttribute('color');
+  const z=-7555;
+  for(const x of [(cross(mains[0].pts,z)+cross(mains[1].pts,z))/2,cross(mains[1].pts,z)+4]) {
+    ray.set(new Vector3(x,bed(z)+2,z),new Vector3(0,1,0));
+    expect(ray.intersectObject(way.mesh,false)).toHaveLength(0);
+  }
+  for(const [i,front] of [-7749,-7719].entries()) {
+    const brightness=(z:number)=>{
+      ray.set(new Vector3(cross(mains[i].pts,z),bed(z)+.4,z),new Vector3(0,-1,0));
+      const vertex=ray.intersectObject(way.mesh,false)[0].face!.a;
+      return colors.getX(vertex)+colors.getY(vertex)+colors.getZ(vertex);
+    };
+    way.night(0);
+    const day=brightness(front+2), dark=brightness(front-9);
+    way.night(1);
+    expect(brightness(front+2)).toBeGreaterThan(day*3);
+    expect(brightness(front-9)).toBe(dark);
+  }
+  way.dispose();
+});
