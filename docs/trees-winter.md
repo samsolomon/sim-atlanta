@@ -28,7 +28,7 @@ Each tree follows its own leaf calendar, up to 14 days early or late (`vignette/
 - **Shape:** eases to bare over days 322 to 345, and back over 75 to 105. Trunk, limbs, see-through crown and leaves move together.
 - **Leaves:** the last five clumps shrink or grow together instead of vanishing whole.
 - **Spring:** leaves open from nothing over 12 days. A flowering tree's crown opens at an even rate over 16 days, whether its blossom or its leaves come first.
-- **Limbs and see-through crown** appear below 97% leaf, while the leaves still hide them.
+- **Limbs** appear below 97% leaf. The see-through crown follows below 60–75% leaf, staggered by tree. The Kendeda walk keeps its 35% threshold.
 
 No tree changes height or width by more than 15% in a day. The most any does is 14.7% on High and 13.8% on Low, of 35,009 and 14,766 broadleaves on all 25 boards (`square-board/winter-rows.test.ts`). The Kendeda walk's trees aren't counted: they change as they always have. The rule is tight for small wide crowns, about 5 m tall and 8 m across, so new canopy data could break it. That test would fail.
 

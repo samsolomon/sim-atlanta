@@ -133,6 +133,19 @@ describe('bare trees', () => {
     expect(walk.d.walkBare!.veil.visible && walk.d.bare.veil.visible).toBe(true);
   });
 
+  it.each(['low', 'high'] as const)('keeps the veil under thin leaves only on %s', tier => {
+    const { w, d } = wood(tier);
+    for (const day of [103, 323]) {
+      w.setSeason(day);
+      expect(d.bare.limbs.count).toBeGreaterThan(0);
+      expect(d.bare.veil.count).toBeLessThan(d.bare.limbs.count);
+    }
+    w.setSeason(4);
+    expect(d.bare.veil.count).toBe(d.bare.limbs.count);
+    expect(d.bare.veil.instanceMatrix).toBe(d.bare.limbs.instanceMatrix);
+    w.dispose();
+  });
+
   it('lowers only the tapered veil pole to the trunk, with the same shape at both distances', () => {
     const { w, d } = wood('low', { walk: true });
     try {

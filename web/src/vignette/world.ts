@@ -1387,9 +1387,12 @@ export class World {
           }
         }
         if (eased) canopyLeft = leafShare(t, doy, canopyLeft);
-        // The see-through crown comes in with the limbs, while leaves still hide it. The walk's waits
-        // until the crown is thin.
-        if (canopyLeft < 0.97) (walk ? this.walkBare : this.bare)?.add(limbMatrix(m, t, shape), !walk || canopyLeft < WALK_VEIL_UNDER);
+        // Let the limbs show first. Phase the veil in across the stand
+        // as leaves thin so its lower point never hangs under a full crown.
+        if (canopyLeft < 0.97) {
+          const under = walk ? WALK_VEIL_UNDER : 0.60 + 0.15 * ((t.c * 71.3) % 1);
+          (walk ? this.walkBare : this.bare)?.add(limbMatrix(m, t, shape), canopyLeft < under);
+        }
         if (eased && (bare > 0 || trunksWereBare)) {
           this.trunks!.setMatrixAt(ti, trunkMatrix(m, t, shape));
           if (bare > 0) this.trunksBare = true;
