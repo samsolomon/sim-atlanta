@@ -7927,3 +7927,7 @@ At [20 metres](log/seasons-railpack/close.webp) we could still follow the steel 
 [Low before and after](log/p0-bed/low-pair.png) · [High before and after](log/p0-bed/high-pair.png) · [The gap at street scale](log/p0-bed/low-after-150.webp)
 
 South of Garson Drive, all three beds vanished together at 2,400 metres. Up close they were intact. The distant ground stretched a straight face across a dip in the tracks. Clearing both ends still left the middle above the ballast. The strip now cuts the ground at the deepest point of each dip. Checking every intersection with the 500 bed triangles also caught a second crossing near a tile edge. The closest ground now stays 13 centimetres below the bed.
+
+## 2026-12-27 · Three electric cars reach phones
+
+City Low now draws the robotaxi, the R2-like SUV and the Model Y that High has carried since 20 December. High hides their cost by folding distant batches, but Low draws only sedans, SUVs and box trucks and has nothing to fold. It pays in draws: one more at a matched Downtown camera with a taxi in view, with 16 fewer triangles and the same 81 programs. The first frame counts were useless, swinging from 64 to 171 calls, until the harness waited for streaming to finish and took a median of 30 frames. [Before and after](log/lab-cars/low-electric-street.webp)
