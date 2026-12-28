@@ -1,8 +1,7 @@
-import { CustomBlending, InstancedMesh, MeshLambertMaterial, OneFactor, OneMinusSrcAlphaFactor, SphereGeometry, SrcAlphaFactor, ZeroFactor } from 'three';
 import { Color, Matrix4, OctahedronGeometry, Vector3, type BufferGeometry, type Group, type Material, type Mesh, type PerspectiveCamera } from 'three';
 import { farCrown, farCrownDay } from '../../landscape/far-crown';
 import { smooth } from '../../landscape/season';
-import { limbMatrix, treeShape, VEIL, type WinterTree } from '../../trees/winter';
+import { fixedTrunkVeil, winterVeil, type WinterTree } from '../../trees/winter';
 import { cellRandom } from '../../vignette/geom';
 import { CITY_LOW_CLUMP_SCALE, World } from '../../vignette/world';
 import type { RailArea } from './rail-area';
@@ -128,19 +127,6 @@ function hostTrees(picked: Tree[], tier: Tier, areas: Map<string,RailArea>) {
   return world;
 }
 
-// Five sides reuse the ten faces removed from each sharp crown. Keep
-// the warm, translucent City wash and preserve the alpha used for ink.
-function stripVeil(capacity: number) {
-  const crown = new SphereGeometry(1.4,5,2).scale(1,.62,1).translate(0,1.25,0);
-  const p = crown.getAttribute('position');
-  for (let i=0;i<p.count;i++) if (p.getY(i)<1.25) p.setY(i,0);
-  return new InstancedMesh(crown, new MeshLambertMaterial({
-    color:'#8c7a6e', flatShading:true, transparent:true, opacity:VEIL, depthWrite:false,
-    blending:CustomBlending, blendSrc:SrcAlphaFactor, blendDst:OneMinusSrcAlphaFactor,
-    blendSrcAlpha:ZeroFactor, blendDstAlpha:OneFactor,
-  }),capacity);
-}
-
 export class NearTrees {
   private readonly world?: ReturnType<typeof hostTrees>;
   private readonly ranked: Tree[];
@@ -156,7 +142,7 @@ export class NearTrees {
     const picked = this.ranked = trees.filter(t=>t.score>0).sort((a,b)=>b.score-a.score || a.x-b.x || a.z-b.z).slice(0,cap);
     for (const t of picked) t.detailed = true;
     this.group = group;
-    this.veil = stripVeil(trees.length);
+    this.veil = winterVeil(trees.length, 5);
     this.veil.name = 'strip winter veils';
     this.veil.count = 0;
     if (picked.length) {
@@ -214,7 +200,11 @@ export class NearTrees {
         const style = farCrown(t.c,sample,i);
         const a = i*stride;
         if (style.opacity<1) {
-          this.veil.setMatrixAt(bare++,limbMatrix(matrix,t,treeShape(t,1)));
+          // The first trunk triangle starts at the foot. Its other two
+          // vertices can swap winding, so read the higher packed vertex.
+          const p = geometry.attributes.position.array;
+          const tip = Math.max(p[3*tail[a+crown+1]+1],p[3*tail[a+crown+2]+1])/unitsPerMetre-100;
+          this.veil.setMatrixAt(bare++,fixedTrunkVeil(matrix,t,tip-t.y));
         } else {
           colour.set(style.colour);
           for (let j=0; j<crown; j++) {

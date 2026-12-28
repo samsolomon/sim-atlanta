@@ -7956,3 +7956,9 @@ The biggest trees keep their branches and leaf clumps first. [Looking along the 
 [The same January stand before and after](log/seasons-near/06-main.webp) made a useful test for a future landmark. We asked for enough triangles to draw one large building and a car, 4,700 in all. The smallest crowns gave up their branches first. On Low that took 23 of the 200 detailed trees. On High it took 16 of 800. Every trunk stayed put.
 
 A model can leave the view and come straight back. We gave each returning tree half a second before it has to surrender its branches again. At [the crossing into R16](log/seasons-near/05-handover.webp) the whole stand changes hands. On the northbound trip the painted trees carried the view alone for 148 milliseconds.
+
+## 2026-12-27 · A short trunk under a wide crown
+
+[Look above the little dark trunk beside the red house](log/seasons-near/07-contact.webp). The winter crown already came down to a point. The trouble was where that point landed. City gives a broad tree extra height in winter and grows the trunk to match. Buckhead’s smaller trees keep their baked trunks. One five-metre tree had more than three metres of daylight above its trunk.
+
+We kept the treetop still and stretched the veil down to meet the wood. In a second view, 32 of 448 bare crowns on Low and 185 of 2,069 on High had gaps. All met their trunks on the next pass, still at ten triangles each.

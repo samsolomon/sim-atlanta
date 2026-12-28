@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BufferAttribute, BufferGeometry, Group, MeshLambertMaterial, PerspectiveCamera, type InstancedMesh } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Matrix4, MeshLambertMaterial, PerspectiveCamera, type InstancedMesh } from 'three';
 import { expect, it, vi } from 'vitest';
-import { VEIL } from '../../trees/winter';
+import { BareCrowns, treeShape, VEIL } from '../../trees/winter';
 import { cellRandom } from '../../vignette/geom';
 import { expand } from './expand';
 import { NearTrees, priority, readGrove, treeCap, treeCost } from './near-trees';
@@ -12,11 +12,11 @@ import { Reader } from './packets';
 import { decodeStyles } from './paint';
 import { geometry } from './upload';
 
-function fixture() {
+function fixture(h=18,r=6) {
   const trees: number[][] = [];
   for (let i=0; trees.length<3; i++) {
     const x = 800.5+10*i;
-    if (cellRandom(x,-6650.5)>.3) trees.push([x,-56,-6650.5,18,6,trees.length]);
+    if (cellRandom(x,-6650.5)>.3) trees.push([x,-56,-6650.5,h,r,trees.length]);
   }
   const {p,c,idx} = expand({roofs:[],trees});
   const g = new BufferGeometry();
@@ -71,6 +71,33 @@ it.each([0,1])('keeps one representation per tree at cap %i and releases its vei
   trees.dispose();
   expect(free).toHaveBeenCalledOnce();
   expect(group.children).toHaveLength(0);
+});
+
+it('fits City’s lowered veil to the packed tip of a short, wide tree without moving the crown top',()=>{
+  const {g,row}=fixture(5,10);
+  const grove=readGrove(row,g,false), t=grove.trees[0];
+  const group=new Group(), mat=new MeshLambertMaterial();
+  const batch=new NearTrees([grove],group,mat,new PerspectiveCamera(),'low',0,new Map());
+  batch.setSeason(4);
+  const veil=group.getObjectByName('strip winter veils') as InstancedMesh;
+  const city=new BareCrowns(true,VEIL,1);
+  city.veil.geometry.computeBoundingBox();
+  veil.geometry.computeBoundingBox();
+  const bounds=city.veil.geometry.boundingBox!;
+  expect(veil.material).toMatchObject({opacity:VEIL});
+  expect(veil.geometry.boundingBox!.min.y).toBe(bounds.min.y);
+  expect(veil.geometry.boundingBox!.max.y).toBe(bounds.max.y);
+  const matrix=new Matrix4();
+  veil.getMatrixAt(0,matrix);
+  const tip=Math.max(...Array.from(g.index!.array.slice(0,9),v=>g.attributes.position.array[3*v+1]/40-100));
+  const shape=treeShape(t,1);
+  expect(t.y+shape.base).toBeGreaterThan(tip);
+  const placed=bounds.clone().applyMatrix4(matrix);
+  expect(placed.min.y).toBeLessThan(tip);
+  expect(placed.max.y).toBeCloseTo(t.y+shape.base+shape.limbH*bounds.max.y,4);
+  expect((tip-placed.min.y)/matrix.elements[5]).toBeCloseTo((shape.trunkTop-shape.base)/shape.limbH,4);
+  batch.dispose();
+  city.dispose();
 });
 
 it('leaves the train reserve in place at the Low spring peak',()=>{
