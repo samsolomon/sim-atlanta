@@ -39,11 +39,11 @@ const shell: Shell = {
     roof: [[-1.45, 1.495, 1.452, .630], [-1.00, 1.525, 1.482, .660], [-.45, 1.540, 1.498, .675], [-.02, 1.532, 1.492, .675], [.14, 1.512, 1.472, .668]],
     inset: .020, screenWidth: .93, backWidth: .86, backGlass: [.05, .97],
   },
-  low: { body: [-.30, .95], roof: [-1.00, -.20] },
+  low: { body: [-.30, .95], roof: [-1.00, -.20], lean: { body: [], roof: [-.20] } },
 };
 
-export function roadElectricHatchGeometry({ near = true }: { near?: boolean } = {}) {
-  const kit = carKit(near), shape = carShell(kit, shell);
+export function roadElectricHatchGeometry({ near = true, lean = false }: { near?: boolean; lean?: boolean } = {}) {
+  const kit = carKit(near, lean), shape = carShell(kit, shell);
   archTrim(kit, shell, shape, .078);
   // Dark spokes over five pale pockets.
   for (const z of [REAR, FRONT]) for (const s of [-1, 1])

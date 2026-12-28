@@ -44,12 +44,12 @@ const shell: Shell = {
     roof: [[-1.80, 1.605, 1.555, .600], [-1.36, 1.655, 1.600, .632], [-.55, 1.689, 1.628, .655], [-.10, 1.680, 1.620, .655], [.05, 1.662, 1.600, .650], [.24, 1.625, 1.562, .640]],
     inset: .020, screenWidth: .90, backWidth: .80, backGlass: [.12, .97], backPillar: SHADE,
   },
-  low: { body: [-.30, .95], roof: [-1.36, -.35] },
+  low: { body: [-.30, .95], roof: [-1.36, -.35], lean: { body: [], roof: [-.35] } },
 };
 
-export function roadCompactSuvGeometry({ near = true }: { near?: boolean } = {}) {
-  const kit = carKit(near), shape = carShell(kit, shell);
-  archTrim(kit, shell, shape, .088);
+export function roadCompactSuvGeometry({ near = true, lean = false }: { near?: boolean; lean?: boolean } = {}) {
+  const kit = carKit(near, lean), shape = carShell(kit, shell);
+  if (!lean) archTrim(kit, shell, shape, .088);
   for (const z of [REAR, FRONT]) for (const s of [-1, 1])
     wheel(kit, s * .806, z, { r: .370, w: .235, rim: .250, spokes: 10, hub: .018, tip: .027, far: '#8b9094' });
 
@@ -59,7 +59,7 @@ export function roadCompactSuvGeometry({ near = true }: { near?: boolean } = {})
     const keep = (points: P2[]) => near ? points : points.filter((_, i) => i !== 1 && i !== 4);
     const top = keep([[-1.50, 1.505], [-1.28, 1.545], [-.62, 1.578], [-.10, 1.572], [.12, 1.535], [.40, 1.400], [.90, 1.140]]);
     const low = keep([[-1.66, 1.335], [-1.40, 1.238], [-.62, 1.190], [-.10, 1.170], [.12, 1.162], [.40, 1.150], [.90, 1.128]]);
-    strip(kit, side, top, low, METAL, 1, away);
+    if (!lean) strip(kit, side, top, low, METAL, 1, away);
     const inset = (points: P2[], dy: number): P2[] => points.map(([z, y], i) =>
       [z + (i === 0 ? .024 : i === points.length - 1 ? -.05 : 0), y + dy]);
     strip(kit, side, inset(top, -.020), inset(low, .018), near ? BLACK : GLASS, 2, away);
@@ -93,7 +93,7 @@ export function roadCompactSuvGeometry({ near = true }: { near?: boolean } = {})
     ribs(kit, shape.nose, [-.50, .575], [.50, .865], 3, 'x', .014, '#454a4f', 3, inside);
     line(kit, shape.nose, [[-.57, .72], [-.44, .562], [0, .557], [.44, .562], [.57, .72]], .014, METAL, 3, inside);
   }
-  line(kit, shape.nose, [[-.52, .882], [-.25, .889], [.25, .889], [.52, .882]], .026, METAL, 3, inside);
+  if (!lean) line(kit, shape.nose, [[-.52, .882], [-.25, .889], [.25, .889], [.52, .882]], .026, METAL, 3, inside);
   for (const s of [-1, 1]) {
     const lamp = (a: P2[], b: P2[], colour: string, layer: number) =>
       strip(kit, shape.nose, a.map(([x, y]) => [s * x, y] as const), b.map(([x, y]) => [s * x, y] as const), colour, layer, inside);

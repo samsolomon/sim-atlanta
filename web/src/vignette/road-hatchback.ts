@@ -44,25 +44,25 @@ const shell: Shell = {
     roof: [[-1.12, 1.345, 1.288, .555], [-.75, 1.392, 1.334, .585], [-.28, 1.415, 1.354, .602], [.03, 1.405, 1.344, .602], [.20, 1.375, 1.314, .592]],
     inset: .022, screenWidth: .91, backWidth: .82, backGlass: [.16, .96],
   },
-  low: { body: [-.60, .95], roof: [-.75, -.28] },
+  low: { body: [-.60, .95], roof: [-.75, -.28], lean: { body: [], roof: [-.28] } },
 };
 
-export function roadHatchbackGeometry({ near = true }: { near?: boolean } = {}) {
-  const kit = carKit(near), shape = carShell(kit, shell);
+export function roadHatchbackGeometry({ near = true, lean = false }: { near?: boolean; lean?: boolean } = {}) {
+  const kit = carKit(near, lean), shape = carShell(kit, shell);
   for (const z of [REAR, FRONT]) for (const s of [-1, 1])
     wheel(kit, s * (z > 0 ? .768 : .776), z, { r: .323, w: .230, rim: .240, spokes: 10, hub: .016, tip: .024, colour: '#565b60', far: '#3e4246' });
 
   for (const s of [-1, 1]) {
     const side = shape.side(s), away = [0, 1.1, -.3];
     // Long low glass running to a point over the rear wheel.
-    const keep = (points: P2[]) => near ? points : points.filter((_, i) => i !== 3);
+    const keep = (points: P2[]) => near ? points : points.filter((_, i) => i !== 3 && !(lean && i === 1));
     strip(kit, side, keep([[-1.690, 1.082], [-1.18, 1.236], [-.80, 1.303], [-.45, 1.322], [-.02, 1.312], [.24, 1.238], [.665, .953]]),
       keep([[-1.690, 1.066], [-1.36, .984], [-.80, .976], [-.45, .970], [-.02, .962], [.24, .958], [.665, .942]]), near ? BLACK : GLASS, 1, away);
     if (near) {
       strip(kit, side, [[-1.555, 1.088], [-1.225, 1.193]], [[-1.530, 1.054], [-1.355, 1.008]], GLASS, 2, away);
       strip(kit, side, [[-1.090, 1.236], [-.80, 1.281], [-.505, 1.298]], [[-1.165, .999], [-.80, .994], [-.495, .989]], GLASS, 2, away);
       strip(kit, side, [[-.375, 1.300], [-.05, 1.288], [.20, 1.218], [.525, .995]], [[-.315, .985], [-.05, .981], [.20, .976], [.525, .966]], GLASS, 2, away);
-    } else for (const [z, z1] of [[-1.26, -1.14], [-.40, -.44]]) line(kit, side, [[z, .990], [z1, z < -1 ? 1.225 : 1.298]], .085, BLACK, 2, away);
+    } else for (const [z, z1] of lean ? [[-.40, -.44]] : [[-1.26, -1.14], [-.40, -.44]]) line(kit, side, [[z, .990], [z1, z < -1 ? 1.225 : 1.298]], .085, BLACK, 2, away);
     mirror(kit, s * .850, 1.015, .43, { w: .185, h: .125, l: .20, cap: BLACK });
     if (near) for (const z of [-1.15, -.22]) {
       const y = z < -1 ? .848 : .830;

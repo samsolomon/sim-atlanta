@@ -35,13 +35,14 @@ export interface Surface {
   curved?: boolean;
 }
 export type P2 = readonly [number, number];
-export type Detail = { near: boolean };
+/** High is `near`. Low is not, and `lean` is the smaller form for City traffic: same curves, fewest cuts. */
+export type Detail = { near: boolean; lean?: boolean };
 
 export interface CarKit extends FaceKit, Detail {
   /** Height one stacked layer stands off the surface below it. Coarse facets need a little more. */
   layer: number;
 }
-export const carKit = (near: boolean): CarKit => ({ ...faceKit(), near, layer: near ? .007 : .009 });
+export const carKit = (near: boolean, lean = false): CarKit => ({ ...faceKit(), near, lean: lean && !near, layer: near ? .007 : .009 });
 
 /**
  * A band between two edges of equal length, laid on a surface. `layer` stacks one band over another
@@ -126,7 +127,7 @@ export interface Wheel {
 /** One wheel, its outer face looking away from the centre line. `x` is the centre of the tyre. */
 export function wheel(kit: CarKit, x: number, z: number, spec: Wheel) {
   const { r, w, rim, spokes, hub = .04, tip = .025, colour = METAL, dish = BLACK } = spec;
-  const s = Math.sign(x), n = kit.near ? 16 : 10, face = w / 2;
+  const s = Math.sign(x), n = kit.near ? 16 : kit.lean ? 8 : 10, face = w / 2;
   const at = (d: number, radius: number, a: number): V => [x + s * d, r + radius * Math.cos(a), z + radius * Math.sin(a)];
   const ring = (d: number, radius: number, m = n) => Array.from({ length: m }, (_, i) => at(d, radius, i * 2 * Math.PI / m));
   const hubPoint: V = [x - s, r, z];
@@ -138,6 +139,14 @@ export function wheel(kit: CarKit, x: number, z: number, spec: Wheel) {
       kit.panel([a[i], a[j], b[j], b[i]], c, d0 === d1 || Math.abs(d1 - d0) < .03 ? hubPoint : [x, r, z], smooth);
     }
   };
+  if (kit.lean) {
+    // Flat tread down, and no tread where the arch hides it.
+    const turn = Math.PI / n, a = Array.from({ length: n }, (_, i) => at(-face, r / Math.cos(turn), turn + i * 2 * turn)), b = a.map((p): V => [x + s * face, p[1], p[2]]);
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (a[i][1] + a[j][1] < 3 * r) kit.panel([a[i], a[j], b[j], b[i]], TYRE, [x, r, z], `tread${x}${z}`); }
+    kit.panel(b, TYRE, hubPoint);
+    kit.panel(ring(face + .012, rim * 1.05, 6), spec.far ?? colour, hubPoint);
+    return;
+  }
   if (!kit.near) {
     band(-face, r, face, r, TYRE, `tread${x}${z}`);
     kit.panel(ring(face, r), TYRE, hubPoint);
@@ -168,7 +177,7 @@ export function mirror(kit: CarKit, x: number, y: number, z: number, { w = .20, 
   const front: V[] = [[x + s * .05, y - h * .34, z + l / 2], [out - s * .05, y - h * .30, z + l * .36], [out - s * .05, y + h * .30, z + l * .36], [x + s * .05, y + h * .36, z + l / 2]];
   kit.panel(back, GLASS, mid);
   kit.panel(front, cap, mid);
-  for (let i = kit.near ? 0 : 1; i < 4; i++) {
+  for (let i = kit.near ? 0 : 1; i < (kit.lean ? 3 : 4); i++) {
     const j = (i + 1) % 4;
     kit.panel([back[i], back[j], front[j], front[i]], i === 0 ? TRIM : cap, mid);
   }

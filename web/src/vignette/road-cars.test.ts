@@ -4,6 +4,8 @@ import { PAINT, carKit, carStats, farCarGeometry, packCar, strip } from './car-p
 import { COMPACT_SUV, COMPACT_SUV_PAINTS, roadCompactSuvGeometry } from './road-compact-suv';
 import { THREE_ROW_SUV, THREE_ROW_SUV_PAINTS, roadThreeRowSuvGeometry } from './road-three-row-suv';
 import { ELECTRIC_HATCH, ELECTRIC_HATCH_PAINTS, roadElectricHatchGeometry } from './road-electric-hatch';
+import { MIDSIZE_SEDAN, roadMidsizeSedanGeometry } from './road-midsize-sedan';
+import { MINIVAN, MINIVAN_PAINTS, roadMinivanGeometry } from './road-minivan';
 import { HATCHBACK, HATCHBACK_PAINTS, roadHatchbackGeometry } from './road-hatchback';
 
 const cars = [
@@ -11,9 +13,10 @@ const cars = [
   { name: 'three-row SUV', build: roadThreeRowSuvGeometry, size: THREE_ROW_SUV, paints: THREE_ROW_SUV_PAINTS, tub: 0.867 },
   { name: 'electric hatch', build: roadElectricHatchGeometry, size: ELECTRIC_HATCH, paints: ELECTRIC_HATCH_PAINTS, tub: 0.849 },
   { name: 'hatchback', build: roadHatchbackGeometry, size: HATCHBACK, paints: HATCHBACK_PAINTS, tub: 0.73 },
+  { name: 'minivan', build: roadMinivanGeometry, size: MINIVAN, paints: MINIVAN_PAINTS, tub: 0.81, roof: 1.730 },
 ];
 
-describe.each(cars)('$name', ({ build, size, paints, tub }) => {
+describe.each(cars.map(car => ({ roof: car.size.height, ...car })))('$name', ({ build, size, paints, tub, roof }) => {
   const low = build({ near: false }), high = build();
   it('keeps its Low and High budgets', () => {
     const l = carStats(low), h = carStats(high);
@@ -42,7 +45,8 @@ describe.each(cars)('$name', ({ build, size, paints, tub }) => {
       expect(min.y).toBeLessThan(.03);
       expect(Math.abs(max.z - min.z - size.length)).toBeLessThan(.06);
       expect(Math.abs(max.z + min.z)).toBeLessThan(.05);
-      expect(max.y).toBeGreaterThan(size.height - .03);
+      // The minivan's published height takes in its roof fin, which Low leaves out.
+      expect(max.y).toBeGreaterThan((g === low ? roof : size.height) - .03);
       expect(max.y).toBeLessThan(size.height + .08);
       // The body's own half width, clear of the mirrors.
       const p = g.getAttribute('position');
@@ -94,6 +98,21 @@ describe.each(cars)('$name', ({ build, size, paints, tub }) => {
     // Paint is neutral in the mesh, so the instance colour alone decides the hue.
     for (let i = 0; i < c.count; i++) if (kind.getX(i) === 0) { expect(c.getX(i)).toBe(c.getY(i)); expect(c.getY(i)).toBe(c.getZ(i)); }
   });
+});
+
+it.each([...cars.map(c => ({ name: c.name, g: c.build({ near: false, lean: true }), size: c.size, most: 390 })),
+  { name: 'sedan for City', g: roadMidsizeSedanGeometry({ city: true }), size: MIDSIZE_SEDAN, most: 390 },
+  { name: 'sedan for Low', g: roadMidsizeSedanGeometry(), size: MIDSIZE_SEDAN, most: 450 }])('$name: keeps its traffic budget and size', ({ g, size, most }) => {
+  // The boxy SUV these replace is 392 triangles.
+  expect(carStats(g).triangles).toBeLessThanOrEqual(most);
+  expect(carStats(g).bytes).toBeLessThan(18_000);
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox!;
+  expect(Math.abs(max.z - min.z - size.length)).toBeLessThan(.12);
+  expect(min.y).toBeGreaterThan(-.002);
+  expect(min.y).toBeLessThan(.03);
+  expect(max.y).toBeGreaterThan(size.height - .08);
+  for (const kind of [0, 1, 2, 3, 4]) expect(new Set(g.getAttribute('aKind').array)).toContain(kind);
 });
 
 it('shares one 12-triangle far box', () => {

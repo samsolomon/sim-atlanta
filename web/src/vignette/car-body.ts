@@ -58,8 +58,8 @@ export interface Shell {
     roofColour?: string;
     side?: string;
   };
-  /** Body and roof stations the Low form keeps. High keeps them all. */
-  low: { body: readonly number[]; roof: readonly number[] };
+  /** Body and roof stations the Low form keeps. High keeps them all, and `lean` may keep fewer. `rows` are end heights Low keeps besides the trim line. */
+  low: { body: readonly number[]; roof: readonly number[]; rows?: readonly number[]; lean?: { body: readonly number[]; roof: readonly number[] } };
 }
 
 /** Monotone cubic through table rows: curved between stations, with no overshoot at them. */
@@ -106,12 +106,14 @@ export interface CarShape {
   eave(z: number): number;
   /** Half width at (z, y). */
   width(z: number, y: number): number;
+  /** Lay an end's details on flat facets between these heights: the lean form's rows are far apart. Above them it keeps the curve, which the hood falls to. */
+  facet(which: 'nose' | 'tail', heights: readonly number[]): void;
 }
 
-export function carShape(shell: Shell, near: boolean): CarShape {
+export function carShape(shell: Shell, near: boolean, flat = false): CarShape {
   const body = curve(shell.body), roof = curve(shell.cabin.roof);
   const { cabin, nose, tail } = shell;
-  const faces = { nose: curve(nose.face), tail: curve(tail.face), screen: curve(cabin.screen), back: curve(cabin.back) };
+  const faces: Record<'nose' | 'tail' | 'screen' | 'back', (y: number) => number[]> = { nose: curve(nose.face), tail: curve(tail.face), screen: curve(cabin.screen), back: curve(cabin.back) };
   const bodyX = (z: number, y: number) => {
     const [, beltY, beltX, creaseY, creaseX, lowY, lowX] = body(z);
     if (y >= beltY) return beltX;
@@ -129,7 +131,7 @@ export function carShape(shell: Shell, near: boolean): CarShape {
   const turn = (s: number, n: number) => 1 - Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, s), n)), 1 / n);
   const end = (profile: (y: number) => number, depth: number, round: number, dir: number, x: (z: number, y: number) => number): Surface => Object.assign((across: number, y: number, over: number): V => {
     // Clear the shell's flat facets, which are coarser in the Low form.
-    const lift = over + (near ? .004 : .018);
+    const lift = over + (near ? .004 : flat ? .030 : .018);
     const sign = Math.sign(across) || 1, u = Math.abs(across), seam = profile(y) - dir * depth, w = x(seam, y);
     if (u > w) {
       const z = seam - dir * (u - w);
@@ -139,6 +141,13 @@ export function carShape(shell: Shell, near: boolean): CarShape {
     return [sign * (u + lift * lean), y, profile(y) - dir * depth * turn(s, round) + dir * lift * (1 - .6 * lean)];
   }, near ? { curved: true } : {});
   return {
+    facet(which, heights) {
+      const rows = heights.map(y => [y, faces[which](y)[0]]).sort((a, b) => a[0] - b[0]), smooth = faces[which];
+      faces[which] = y => {
+        const i = rows.findIndex(row => row[0] > y);
+        return i <= 0 ? smooth(y) : [mix(rows[i - 1][1], rows[i][1], (y - rows[i - 1][0]) / (rows[i][0] - rows[i - 1][0]))];
+      };
+    },
     side: s => (z, y, over) => {
       // Past the seam the side runs on round the corner, so nothing hangs in the air beyond it.
       for (const [face, spec, dir] of [[faces.nose, nose, 1], [faces.tail, tail, -1]] as const) {
@@ -173,8 +182,8 @@ export function carShape(shell: Shell, near: boolean): CarShape {
 
 /** Draw the shell. Returns the surfaces its details are laid on. */
 export function carShell(kit: CarKit, shell: Shell): CarShape {
-  const { near } = kit;
-  const shape = carShape(shell, near);
+  const { near, lean = false } = kit, kept = lean && shell.low.lean || shell.low;
+  const shape = carShape(shell, near, lean);
   const body = curve(shell.body), { cabin, axles, tyre, arch, rocker } = shell;
   const turn = (s: number, n: number) => 1 - Math.pow(Math.max(0, 1 - Math.pow(s, n)), 1 / n);
   const faces = { nose: curve(shell.nose.face), tail: curve(shell.tail.face), screen: curve(cabin.screen), back: curve(cabin.back) };
@@ -202,7 +211,7 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
   const rows: ((z: number) => number)[] = [
     z => body(z)[1],
     z => Math.max(body(z)[3], opening(z) + .05),
-    z => Math.max(body(z)[5], opening(z) + .02),
+    ...(lean ? [] : [(z: number) => Math.max(body(z)[5], opening(z) + .02)]),
     opening,
   ];
   const ends = rows.map(row => {
@@ -211,9 +220,9 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
     return [from, to];
   });
   const lo = Math.max(...ends.map(e => e[0])) + .02, hi = Math.min(...ends.map(e => e[1])) - .02;
-  const steps = near ? 8 : 4;
+  const steps = near ? 8 : lean ? 3 : 4;
   const arches = axles.flatMap(axle => Array.from({ length: steps + 1 }, (_, i) => axle - arch * Math.cos(i * Math.PI / steps)));
-  const tableZ = near ? shell.body.map(r => r[0]) : shell.low.body;
+  const tableZ = near ? shell.body.map(r => r[0]) : kept.body;
   const stations = [...arches, ...tableZ.filter(z => arches.every(a => Math.abs(a - z) > .06))]
     .filter(z => z > lo && z < hi).sort((a, b) => a - b);
   // The hood, the shelf and the deck are cut at the table stations only. The side's top edge keeps to
@@ -246,11 +255,12 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
   };
 
   // Nose and tail: rows of constant height, wrapped round the plan corner to meet the side.
-  const across = near ? [0, .35, .62, .80, .91, .975, 1] : [0, .62, .93, 1];
+  const across = near ? [0, .35, .62, .80, .91, .975, 1] : lean ? [0, .80, 1] : [0, .62, .93, 1];
   for (const which of ['nose', 'tail'] as const) {
     const spec = shell[which], dir = which === 'nose' ? 1 : -1, e = dir === 1 ? 1 : 0;
     const top = rows[0](ends[0][e]);
-    const heights = uniq([...ends.map((z, j) => rows[j](z[e])), ...(spec.rows ?? []).filter(y => (near || y === spec.trim) && y < top - .02 && y > rocker)]).reverse();
+    const heights = uniq([...ends.map((z, j) => rows[j](z[e])), ...(spec.rows ?? []).filter(y => (near || y === spec.trim && (!lean || y > rocker + .12) || !lean && shell.low.rows?.includes(y)) && y < top - .02 && y > rocker)]).reverse();
+    if (lean) shape.facet(which, heights.slice(1));
     for (const s of [-1, 1]) {
       const grid = heights.map((y, i) => across.map((t): V => {
         if (i === 0) return brow(which, s, t, ends[0][e]);
@@ -276,7 +286,10 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
     }
   }
   // The dark tub closes sightlines through the arches and under the sills.
-  kit.box(0, (rocker + .01 + tyre + arch + .04) / 2, (seam('nose', rocker) + seam('tail', rocker)) / 2, 2 * (shell.tub ?? .82), tyre + arch + .03 - rocker,
+  if (lean) {
+    const [z0, z1] = [seam('tail', rocker), seam('nose', rocker)], x = shell.tub ?? .82;
+    for (const s of [-1, 1]) kit.panel([[s * x, rocker, z0], [s * x, rocker, z1], [s * x, tyre + arch + .04, z1], [s * x, tyre + arch + .04, z0]], BLACK, [0, .5, 0]);
+  } else kit.box(0, (rocker + .01 + tyre + arch + .04) / 2, (seam('nose', rocker) + seam('tail', rocker)) / 2, 2 * (shell.tub ?? .82), tyre + arch + .03 - rocker,
     seam('nose', rocker) - seam('tail', rocker), BLACK);
 
   // Cabin sides are ruled between the slanted windscreen and rear-glass seams.
@@ -285,7 +298,7 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
   const front = (t: number) => solve(cabin.roof[cabin.roof.length - 1][0], z => cabY(z, t), y => faces.screen(y)[0] - cabin.screenDepth);
   const rear = (t: number) => solve(cabin.roof[0][0], z => cabY(z, t), y => faces.back(y)[0] + cabin.backDepth);
   const tops = [rear(1), front(1)];
-  const roofZ = (near ? cabin.roof.map(r => r[0]) : [...shell.low.roof])
+  const roofZ = (near ? cabin.roof.map(r => r[0]) : [...kept.roof])
     .filter(z => z > tops[0] + .05 && z < tops[1] - .05);
   const shares = [0, ...roofZ.map(z => (z - tops[0]) / (tops[1] - tops[0])), 1];
   const cabinPoint = (z: number, t: number, s: number): V => {
@@ -332,7 +345,7 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
     }
   }
   // Hood ahead of the glass, tail deck behind it, and a narrow shelf along the shoulder between them.
-  const hoodAcross = near ? [0, .35, .62, .80, .91, .975, 1] : [0, .62, .93, 1];
+  const hoodAcross = across;
   const cowl = front(0) - .06, deck = rear(0) + .06;
   for (const [e, dir, inner] of [[1, 1, cowl], [0, -1, deck]] as const) {
     const edge = ends[0][e], list = tableZ.filter(z => dir * z > dir * inner + (near ? .012 : .05) && dir * z < dir * edge - .06);
@@ -354,10 +367,12 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
 
 /** Plastic lip round both wheel openings, down to the rocker. */
 export function archTrim(kit: CarKit, shell: Shell, shape: CarShape, width: number, colour = TRIM, layer = 2) {
-  const steps = kit.near ? 8 : 4, { arch, tyre, rocker } = shell;
+  const steps = kit.near ? 8 : kit.lean ? 3 : 4, { arch, tyre, rocker } = shell;
   for (const s of [-1, 1]) for (const axle of shell.axles) {
-    const ring = (r: number): P2[] => [[axle - r, rocker], ...Array.from({ length: steps + 1 }, (_, i): P2 =>
-      [axle - r * Math.cos(i * Math.PI / steps), tyre + r * Math.sin(i * Math.PI / steps)]), [axle + r, rocker]];
+    // Lean leaves out the two short legs below the axle.
+    const legs = (points: P2[]) => kit.lean ? points.slice(1, -1) : points;
+    const ring = (r: number): P2[] => legs([[axle - r, rocker], ...Array.from({ length: steps + 1 }, (_, i): P2 =>
+      [axle - r * Math.cos(i * Math.PI / steps), tyre + r * Math.sin(i * Math.PI / steps)]), [axle + r, rocker]]);
     strip(kit, shape.side(s), ring(arch - .004), ring(arch + width), colour, layer, [0, .5, axle]);
   }
 }

@@ -42,12 +42,12 @@ const shell: Shell = {
     roof: [[-2.04, 1.675, 1.632, .705], [-1.45, 1.712, 1.668, .728], [-.45, 1.735, 1.690, .742], [.15, 1.728, 1.682, .740], [.44, 1.702, 1.655, .728]],
     inset: .022, screenWidth: .91, backWidth: .90, backGlass: [.06, .93], pillar: BLACK, backPillar: BLACK,
   },
-  low: { body: [-.30, 1.05], roof: [-1.45, -.20] },
+  low: { body: [-.30, 1.05], roof: [-1.45, -.20], lean: { body: [], roof: [-.20] } },
 };
 
-export function roadThreeRowSuvGeometry({ near = true }: { near?: boolean } = {}) {
-  const kit = carKit(near), shape = carShell(kit, shell);
-  archTrim(kit, shell, shape, .105);
+export function roadThreeRowSuvGeometry({ near = true, lean = false }: { near?: boolean; lean?: boolean } = {}) {
+  const kit = carKit(near, lean), shape = carShell(kit, shell);
+  if (!lean) archTrim(kit, shell, shape, .105);
   for (const z of [REAR, FRONT]) for (const s of [-1, 1])
     wheel(kit, s * .862, z, { r: .381, w: .255, rim: .285, spokes: 6, hub: .030, tip: .062, cap: .125, far: '#6f7377' });
 
@@ -66,7 +66,7 @@ export function roadThreeRowSuvGeometry({ near = true }: { near?: boolean } = {}
     } else for (const [z, z1] of [[-1.10, -1.08], [-.05, -.12]]) line(kit, side, [[z, 1.272], [z1, 1.618]], .095, BLACK, 2, away);
     mirror(kit, s * .955, 1.285, .76, { w: .20, h: .155, l: .19 });
     // Bright step along the sill, and the notches over each arch.
-    line(kit, side, [[REAR + .575, .425], [FRONT - .575, .425]], .055, METAL, 2, [0, .5, 0]);
+    if (!lean) line(kit, side, [[REAR + .575, .425], [FRONT - .575, .425]], .055, METAL, 2, [0, .5, 0]);
     if (near) {
       for (const z of [REAR, FRONT]) strip(kit, side, [[z - .035, 1.035], [z + .035, 1.035]], [[z - .035, .90], [z + .035, .90]], BLACK, 3, [0, .6, z]);
       for (const z of [-.86, .20]) {
@@ -79,7 +79,7 @@ export function roadThreeRowSuvGeometry({ near = true }: { near?: boolean } = {}
     }
     // Raised roof rail.
     const bar = (z: number, y: number) => [[-.020, 0], [.020, 0], [.016, .030], [-.016, .030]].map(([dx, dy]) => [s * .672 + dx, y + dy, z]);
-    kit.skin(near ? [bar(-1.95, 1.640), bar(-1.62, 1.728), bar(-.55, 1.745), bar(.02, 1.735), bar(.32, 1.672)] : [bar(-1.80, 1.710), bar(.12, 1.725)], BLACK);
+    if (!lean) kit.skin(near ? [bar(-1.95, 1.640), bar(-1.62, 1.728), bar(-.55, 1.745), bar(.02, 1.735), bar(.32, 1.672)] : [bar(-1.80, 1.710), bar(.12, 1.725)], BLACK);
   }
   if (near) {
     shut(kit, shape, [[-.055, 1.232], [-.075, .93], [-.075, .50]]);
@@ -106,7 +106,7 @@ export function roadThreeRowSuvGeometry({ near = true }: { near?: boolean } = {}
     pair(kit, shape.nose, [[.868, .985], [.950, .985]], [[.868, .760], [.950, .760]], '#767d83', 2, inside);
   }
   // Lower grille in a bright frame.
-  strip(kit, shape.nose, [[-.755, .490], [0, .500], [.755, .490]], [[-.72, .335], [0, .330], [.72, .335]], METAL, 1, inside);
+  if (!lean) strip(kit, shape.nose, [[-.755, .490], [0, .500], [.755, .490]], [[-.72, .335], [0, .330], [.72, .335]], METAL, 1, inside);
   strip(kit, shape.nose, [[-.630, .475], [0, .482], [.630, .475]], [[-.600, .365], [0, .362], [.600, .365]], BLACK, 2, inside);
 
   // Tail: slim vertical lamps at the corners, a plain tailgate, a deep black bumper.

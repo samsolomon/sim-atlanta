@@ -9,6 +9,8 @@ import type { CarPaint } from '../vignette/car-parts';
 import { COMPACT_SUV_PAINTS } from '../vignette/road-compact-suv';
 import { ELECTRIC_HATCH_PAINTS } from '../vignette/road-electric-hatch';
 import { HATCHBACK_PAINTS } from '../vignette/road-hatchback';
+import { MIDSIZE_SEDAN_PAINTS } from '../vignette/road-midsize-sedan';
+import { MINIVAN_PAINTS } from '../vignette/road-minivan';
 import { THREE_ROW_SUV_PAINTS } from '../vignette/road-three-row-suv';
 
 export interface VariantControl {
@@ -62,6 +64,16 @@ export const VARIANT_FAMILIES: readonly VariantFamily[] = [
     id: 'hatchback', label: 'Hatchback (Civic-like)',
     controls: [paints(HATCHBACK_PAINTS)],
     members: [{ id: 'hatchback', state: { paint: 'white' } }],
+  },
+  {
+    id: 'midsizeSedan', label: 'Midsize sedan (Camry-like)',
+    controls: [paints(MIDSIZE_SEDAN_PAINTS)],
+    members: [{ id: 'midsizeSedan', state: { paint: 'white' } }],
+  },
+  {
+    id: 'minivan', label: 'Minivan (Odyssey-like)',
+    controls: [paints(MINIVAN_PAINTS)],
+    members: [{ id: 'minivan', state: { paint: 'white' } }],
   },
   {
     id: 'r2Like', label: 'Electric SUV (R2-like)',
