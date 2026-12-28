@@ -5,7 +5,7 @@ import { NorthBatches, wayTriangles } from './north-batches';
 import { sweepRails } from '../rail-sweep';
 import { extensions } from '../north-profile-study';
 import { clipZ, mouthZ, bed, directedRoads, mains, gradeCuts, cross, stationBerths, shortTurns } from './north-track';
-import { drawArmourBacking, drawArmourTrack, armourPilotLine, armourShuntLine, armourRimMetres } from './armour-track';
+import { armourLayout, drawArmourBacking, drawArmourTrack } from './armour-track';
 import { armourPair, armourShuntAt, armourShuntId } from './armour-stock';
 import { armourGeometry, type ArmourOptions } from './armour-draw';
 
@@ -13,7 +13,7 @@ import { armourGeometry, type ArmourOptions } from './armour-draw';
 // R16 is absent. Keep its buffers through a reversal, with no second copy
 // of the route graph and no build at the moment of eviction.
 export function northWay(armour?: ArmourOptions) {
-  const railAllowance = !armour ? 0 : armour.pilot ? (armour.tier==='high' ? 1774 : 308) : 2440;
+  const railAllowance = !armour ? 0 : armour.pilot ? (armour.tier==='high' ? 1782 : 314) : 2450;
   const limit = wayTriangles + railAllowance;
   const stock = armour && armourGeometry(armour);
   const positions = new Float32Array(limit*6+(stock?.vertices??0)*3), colours = new Float16BufferAttribute(positions.length,3);
@@ -49,7 +49,7 @@ export function northWay(armour?: ArmourOptions) {
       normals[j+2]=Math.round(v.z);
     }
   }
-  function append(source:BufferGeometry,matrix:Matrix4,gain=0) {
+  function append(source:BufferGeometry,matrix:Matrix4,lit=false) {
     const col=source.attributes.color, end=vertices+col.count, index=source.index!;
     if (end>positions.length/3 || end>65535 || count+index.count>indices.length)
       throw Error('Armour Yard geometry allowance');
@@ -57,7 +57,12 @@ export function northWay(armour?: ArmourOptions) {
     for(let i=0;i<col.count;i++) {
       const r=col.getX(i),g=col.getY(i),b=col.getZ(i);
       colours.setXYZ(vertices+i,r,g,b);
-      if(gain) lamps.push({i:vertices+i,r,g,b,gain,length:1});
+      if(lit) {
+        // Cool yard floods read in the distance. The lower bay windows use
+        // a gentler boost, so the shop retains its roof and door outlines.
+        const gain=source.attributes.position.getY(i)>13?46:14;
+        lamps.push({i:vertices+i,r,g,b,gain,length:1});
+      }
     }
     for(let i=0;i<index.count;i++) indices[count++]=vertices+index.getX(i);
     vertices=end;
@@ -161,7 +166,7 @@ export function northWay(armour?: ArmourOptions) {
       for(const matrix of set.matrices) append(set.geometry,matrix);
       yardSets.push({id:set.id,matrices:set.matrices,faces:[first,count/3]});
     }
-    for(const part of stock.structure) append(part.geometry,part.matrix,part.light?4:0);
+    for(const part of stock.structure) append(part.geometry,part.matrix,part.light);
     stock.releaseStatic();
   }
   const northCount=count;
@@ -194,8 +199,9 @@ export function northWay(armour?: ArmourOptions) {
   const shunt = {moving:false,reversed:false,metres:NaN};
   function poseArmour(metres?: number) {
     if (!stock) return;
-    const line = armour?.pilot ? armourPilotLine : armourShuntLine;
-    const at = metres ?? (armour?.pilot ? armourRimMetres : armourShuntAt(0).metres);
+    const {pilotLine,shuntLine,rimMetres}=armourLayout();
+    const line = armour?.pilot ? pilotLine : shuntLine;
+    const at = metres ?? (armour?.pilot ? rimMetres : armourShuntAt(0).metres);
     if (Math.abs(at-shunt.metres)<.01) return;
     shunt.metres=at;
     const source=stock.moving.geometry, size=source.attributes.position.count;

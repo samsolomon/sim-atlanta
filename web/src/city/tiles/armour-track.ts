@@ -11,48 +11,70 @@ const yardBed = districtFloor + 0.24;
 const blendDistance = 420;
 const leadEndBed = districtFloor + r16End.bed;
 const seam = leadFromR16[0];
+const seamTangentMetres = 2;
 
 export function armourWorld([u,v]: P2): P2 {
   return [1863 + .9883464*u - .1522215*v, -6691 + .1522215*u + .9883464*v];
 }
 
-// The mapped storage spine and its first direct switch from the lead.
-const storageSpine = storageRoads.find(road => road.way === 429222736)!.points;
-const turnout = storageRoads.find(road => road.way === 429222746)!.points;
-const frog = storageSpine.findIndex(([u,v]) => u === turnout[0][0] && v === turnout[0][1]);
-const lead = [...leadFromR16.slice(0,-1), ...storageSpine.slice(0,frog+1)];
-const approach = new Line(lead);
-const main = [...lead, ...storageSpine.slice(frog+1,frog+3)];
-const branch = [lead[lead.length-1], ...turnout.slice(1,8)];
-const first = approach.at(0);
-const siding = storageRoads.find(road=>road.way===429222734)!.points;
-const crossover = ladderLinks[1].slice().reverse();
-const storage = [429222744,429222745,429222746].map(way=>storageRoads.find(road=>road.way===way)!);
-const shop = shopRoads[6];
-const fullSpine = [...leadFromR16.slice(0,-1),...storageSpine];
-const sidingJoin = siding.findIndex(([u])=>u===crossover.at(-1)![0]);
-const spineJoin = storageSpine.findIndex(([u])=>u===crossover[0][0]);
-const shopJoin = shopLadder.findIndex(([u])=>u===ladderLinks[3].at(-1)![0]);
-const shopRoad = [...shop.passage,...shop.east];
-const shopEntry = shopRoad.at(-1)!;
-const ladder = shopLadder.slice(shopJoin,shopLadder.findIndex(([u])=>u===shopEntry[0])+1);
-const serviceRoads = [fullSpine,siding,...storage.map(road=>road.points),crossover,ladderLinks[3],ladder,shopRoad];
+function createArmourLayout() {
+  // The mapped storage spine and its first direct switch from the lead.
+  const storageSpine = storageRoads.find(road => road.way === 429222736)!.points;
+  const turnout = storageRoads.find(road => road.way === 429222746)!.points;
+  const frog = storageSpine.findIndex(([u,v]) => u === turnout[0][0] && v === turnout[0][1]);
+  const [x,z]=seam, [a,b]=leadFromR16[1];
+  const seamBlend=seamTangentMetres/Math.hypot(a-x,b-z);
+  const near:P2[]=[seam,[x+(a-x)*seamBlend,z+(b-z)*seamBlend],...leadFromR16.slice(1,-1)];
+  const lead = [...near, ...storageSpine.slice(0,frog+1)];
+  const approach = new Line(lead);
+  const main = [...lead, ...storageSpine.slice(frog+1,frog+3)];
+  const branch = [lead[lead.length-1], ...turnout.slice(1,8)];
+  const first = approach.at(0);
+  const siding = storageRoads.find(road=>road.way===429222734)!.points;
+  const crossover = ladderLinks[1].slice().reverse();
+  const storage = [429222744,429222745,429222746].map(way=>storageRoads.find(road=>road.way===way)!);
+  const shop = shopRoads[6];
+  const fullSpine = [...near,...storageSpine];
+  const sidingJoin = siding.findIndex(([u])=>u===crossover.at(-1)![0]);
+  const spineJoin = storageSpine.findIndex(([u])=>u===crossover[0][0]);
+  const shopJoin = shopLadder.findIndex(([u])=>u===ladderLinks[3].at(-1)![0]);
+  const shopRoad = [...shop.passage,...shop.east];
+  const shopEntry = shopRoad.at(-1)!;
+  const ladder = shopLadder.slice(shopJoin,shopLadder.findIndex(([u])=>u===shopEntry[0])+1);
+  const serviceRoads = [fullSpine,siding,...storage.map(road=>road.points),crossover,ladderLinks[3],ladder,shopRoad];
+
+  const south: P2[] = [[1407.99,-6441.03],[1426.03,-6473.14]];
+  const pilotLine = new Line([...south,r16End.point,...lead.slice(1).map(armourWorld),...branch.slice(1).map(armourWorld)]);
+  const shuntLine = new Line([...south,r16End.point,...leadFromR16.slice(1).map(armourWorld),
+    ...storageSpine.slice(1,spineJoin+1).map(armourWorld), ...crossover.slice(1).map(armourWorld),
+    ...siding.slice(sidingJoin+1).map(armourWorld)]);
+
+  return {lead,approach,main,branch,first,serviceRoads,south,pilotLine,shuntLine,rimMetres:pilotLine.cum[south.length],
+    berths:[storageSpine,...storage.map(road=>road.points)].map(road=>new Line(road.map(armourWorld)))};
+}
+
+let layout: ReturnType<typeof createArmourLayout> | undefined;
+export const armourLayout = () => layout ??= createArmourLayout();
 
 function approachBed(s: number) {
+  if (s<=seamTangentMetres+.000001) return landOriginY+leadEndBed+r16End.grade*s;
   const t = Math.min(1,s / blendDistance);
   const blend = t*t*(3-2*t);
   return landOriginY + leadEndBed + (yardBed-leadEndBed)*blend + r16End.grade*s*(1-t)**2;
 }
 
 function bedAt(u: number) {
+  const {lead,approach}=armourLayout();
   const right = lead.findIndex(([x]) => x > u);
   if (right < 1) return landOriginY + yardBed;
   const left = right-1;
   const f = (u-lead[left][0])/(lead[right][0]-lead[left][0]);
-  return approachBed(approach.cum[left]+f*(approach.cum[right]-approach.cum[left]));
+  const y0=approachBed(approach.cum[left]), y1=approachBed(approach.cum[right]);
+  return y0+f*(y1-y0);
 }
 
 export function drawArmourTrack(body: Pick<Builder,'quad'>, high: boolean, pilot = true) {
+  const {first,main,branch,serviceRoads}=armourLayout();
   const points = new Map<string,P2>();
   const section=(road:P2[])=>road.map(([u,v])=>{
     const key=u+','+v;
@@ -71,7 +93,7 @@ export function drawArmourTrack(body: Pick<Builder,'quad'>, high: boolean, pilot
     const offset = (x + seam[1])*first.dx;
     const [east,north] = r16End.point;
     const [dx,dz] = r16End.tangent;
-    return [east-offset*dz,landOriginY+leadEndBed+.07+y,north+offset*dx];
+    return [east+offset*dz,landOriginY+leadEndBed+.07+y,north-offset*dx];
   }
   const target:Pick<Builder,'quad'>={quad(a,b,c,d,colour) {
     const p=point(a),q=point(b),r=point(c),s=point(d);
@@ -106,36 +128,27 @@ export function drawArmourTrack(body: Pick<Builder,'quad'>, high: boolean, pilot
   sweepRails(target,core.map(section),gauge,true);
 }
 
-const south: P2[] = [[1407.99,-6441.03],[1426.03,-6473.14]];
-const travelling = new Line([...south,r16End.point,...lead.slice(1).map(armourWorld),...branch.slice(1).map(armourWorld)]);
-const shunt = new Line([...south,r16End.point,...leadFromR16.slice(1).map(armourWorld),
-  ...storageSpine.slice(1,spineJoin+1).map(armourWorld), ...crossover.slice(1).map(armourWorld),
-  ...siding.slice(sidingJoin+1).map(armourWorld)]);
-
-export const armourRimMetres = travelling.cum[south.length];
-export const armourPilotLine = travelling;
-export const armourShuntLine = shunt;
-export const armourBerths = [storageSpine,...storage.map(road=>road.points)].map(road=>new Line(road.map(armourWorld)));
-
 export function armourRailhead(line: Line, metres: number) {
+  const {pilotLine,shuntLine,rimMetres}=armourLayout();
   const point = line.at(metres);
-  if ((line===travelling || line===shunt) && metres < armourRimMetres)
-    return landOriginY + leadEndBed + .07 + r16End.grade*(metres-armourRimMetres);
+  if ((line===pilotLine || line===shuntLine) && metres < rimMetres)
+    return landOriginY + leadEndBed + .07 + r16End.grade*(metres-rimMetres);
   return bedAt(inShopFrame([point.x,point.z])[0])+.07;
 }
 
 // The detailed host owns the southern lead when it is mounted. Keep two
 // archived chords in the far suffix so a pair can cross during that swap.
 export function drawArmourBacking(body: Pick<Builder,'quad'>) {
+  const {south,pilotLine,rimMetres}=armourLayout();
   function point(metres: number, offset: number, rise: number) {
-    const p=travelling.at(metres);
-    const normal=metres===armourRimMetres ? [r16End.tangent[1],-r16End.tangent[0]] : [p.nx,p.nz];
-    return [p.x+normal[0]*offset,armourRailhead(travelling,metres)+rise,p.z+normal[1]*offset];
+    const p=pilotLine.at(metres);
+    const normal=metres===rimMetres ? [r16End.tangent[1],-r16End.tangent[0]] : [p.nx,p.nz];
+    return [p.x+normal[0]*offset,armourRailhead(pilotLine,metres)+rise,p.z+normal[1]*offset];
   }
   for(let i=0;i<south.length;i++) for(const [offset,width,rise,colour] of [
     [0,1.6,-.07,'#898375'],[-gauge/2,.045,0,'#c0b7a9'],[gauge/2,.045,0,'#c0b7a9'],
   ] as const) {
-    const a=travelling.cum[i], b=travelling.cum[i+1];
+    const a=pilotLine.cum[i], b=pilotLine.cum[i+1];
     body.quad(point(a,offset+width,rise),point(b,offset+width,rise),point(b,offset-width,rise),
       point(a,offset-width,rise),colour);
   }

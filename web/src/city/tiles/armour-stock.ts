@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR_GAP, CAR_LENGTH, cq400DistantGeometry, cq400Geometry, LINE_COLORS } from '../../vignette/cq400';
 import type { Line } from '../../vignette/geom';
-import { armourBerths, armourPilotLine, armourRailhead, armourRimMetres, armourShuntLine } from './armour-track';
+import { armourLayout, armourRailhead } from './armour-track';
 
 export const armourPairLength = 2*CAR_LENGTH+CAR_GAP;
 export const LOW_PARKED_PAIRS = 4;
@@ -10,7 +10,7 @@ const wheelBase = [-7.75,7] as const;
 const berthMargin = 8;
 
 export const armourShuntId = 'illustrative:yard:armour-shunt';
-export const armourParked = armourBerths.map((line,i)=>({
+export const armourParked = () => armourLayout().berths.map((line,i)=>({
   id: 'illustrative:yard:armour-storage-'+(i+1),
   line,
   centre: line.length-armourPairLength/2-berthMargin-i*9,
@@ -51,17 +51,17 @@ export function armourPair(line: Line, metres: number) {
   return [armourCarMatrix(line,metres-halfSpacing,-1),armourCarMatrix(line,metres+halfSpacing,1)] as const;
 }
 
-export function armourPilotCars(metres = armourRimMetres) {
-  return armourPair(armourPilotLine,metres);
+export function armourPilotCars(metres = armourLayout().rimMetres) {
+  return armourPair(armourLayout().pilotLine,metres);
 }
 
 // One out-and-back per four scene hours. Hold the stopped pair in its
 // storage road between moves. Smooth acceleration peaks below 2 m/s.
-const eastStop=armourShuntLine.length-armourPairLength/2-berthMargin;
-const westStop=armourRimMetres+armourPairLength/2+berthMargin;
-const moveSeconds=1.5*(eastStop-westStop)/1.8;
-
 export function armourShuntAt(ms: number) {
+  const {shuntLine,rimMetres}=armourLayout();
+  const eastStop=shuntLine.length-armourPairLength/2-berthMargin;
+  const westStop=rimMetres+armourPairLength/2+berthMargin;
+  const moveSeconds=1.5*(eastStop-westStop)/1.8;
   const cycle=4*60*60;
   const t=((ms/1000)%cycle+cycle)%cycle;
   const returned=t>moveSeconds+45;

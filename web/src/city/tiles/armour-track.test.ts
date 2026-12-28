@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Color, Vector3 } from 'three';
+import { Color, Mesh, Raycaster, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { Builder } from '../../vignette/geom';
 import { armourLead } from '../north-profile-study';
 import { GroundGrid } from '../../terrain/grid';
-import { armourPilotLine, armourRailhead, armourRimMetres, drawArmourTrack } from './armour-track';
+import { armourLayout, armourRailhead, drawArmourTrack } from './armour-track';
 import { armourCarModel, armourPilotCars, indexedArmourCar } from './armour-stock';
 import { Reader } from './packets';
 import { geometry, shared } from './upload';
@@ -13,9 +13,9 @@ import { RailArea } from './rail-area';
 import { northWay } from './north-way';
 import { armourCost } from './armour-draw';
 import { buildArmourShopShell } from '../../models/landmarks/armour-shop';
-import { Mesh } from 'three';
 
 const root = process.env.CITY_STRIP_ROOT;
+const {pilotLine:armourPilotLine,rimMetres:armourRimMetres}=armourLayout();
 
 it.each([false,true])('uses the existing R16 end ring and carries the CQ400 pair across it (high %s)', high=>{
   const source=new URL('../../../../pipeline/prototypes/square-board/r16/',import.meta.url);
@@ -77,6 +77,26 @@ it.each(['low','high'] as const)('packs the %s pilot in the same draw and pays f
   for (const way of [pilot,base]) way.dispose();
   stock.dispose();
   full.dispose();
+});
+
+it('finds both drawn rails under the pilot wheels across the old rim',()=>{
+  const way=northWay({tier:'low',pilot:true}),ray=new Raycaster();
+  const down=new Vector3(0,-1,0);
+  ray.far=.065;
+  const from=armourRimMetres-12,to=armourRimMetres+12;
+  let worst=0;
+  for(let s=from;s<=to;s+=.25) {
+    const {x,z,nx,nz}=armourPilotLine.at(s);
+    const y=armourRailhead(armourPilotLine,s);
+    for(const w of [-.7175,.7175]) {
+      ray.set(new Vector3(x+w*nx,y+.04,z+w*nz),down);
+      const hit=ray.intersectObject(way.mesh,false)[0];
+      expect(hit,`railhead at ${s}, ${w}`).toBeDefined();
+      worst=Math.max(worst,Math.abs(hit.point.y-y));
+    }
+  }
+  expect(worst).toBeLessThan(.02);
+  way.dispose();
 });
 
 it('prices the four mapped storage roads and the existing shell',()=>{

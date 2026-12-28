@@ -3,7 +3,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from '../../vignette/geom';
 import { buildArmourShopShell } from '../../models/landmarks/armour-shop';
 import { drawArmourBuffer } from '../../models/landmarks/armour-yard';
-import { armourBerths, armourPilotLine, armourRailhead, armourRimMetres, armourShuntLine, armourWorld } from './armour-track';
+import { armourLayout, armourRailhead, armourWorld } from './armour-track';
 import { LOW_PARKED_PAIRS, armourPair, armourParked, armourShuntAt, armourShuntId, indexedArmourCar } from './armour-stock';
 import { landOriginY } from './upload';
 
@@ -15,12 +15,13 @@ export function armourCost({tier,pilot}: ArmourOptions) {
 }
 
 export function armourGeometry(options: ArmourOptions) {
+  const {berths,pilotLine,rimMetres,shuntLine}=armourLayout();
   const distant=indexedArmourCar(false);
   let detailed=!options.pilot && options.tier==='high' ? indexedArmourCar(true) : undefined;
-  const parked=(options.pilot ? [] : armourParked.slice(0,options.tier==='low' ? LOW_PARKED_PAIRS : 4))
+  const parked=(options.pilot ? [] : armourParked().slice(0,options.tier==='low' ? LOW_PARKED_PAIRS : 4))
     .map((berth,i)=>({id:berth.id,matrices:armourPair(berth.line,berth.centre),geometry:i===1 && detailed ? detailed : distant}));
-  const moving={id:armourShuntId,matrices:armourPair(options.pilot ? armourPilotLine : armourShuntLine,
-    options.pilot ? armourRimMetres : armourShuntAt(0).metres),geometry:distant};
+  const moving={id:armourShuntId,matrices:armourPair(options.pilot ? pilotLine : shuntLine,
+    options.pilot ? rimMetres : armourShuntAt(0).metres),geometry:distant};
   const structure:{geometry: BufferGeometry; matrix:Matrix4; light:boolean}[]=[];
   if (!options.pilot) {
     const site=buildArmourShopShell(true,true);
@@ -35,7 +36,7 @@ export function armourGeometry(options: ArmourOptions) {
       child.material.dispose();
     }
     const stops=new Builder();
-    for(const line of [...armourBerths,armourShuntLine]) {
+    for(const line of [...berths,shuntLine]) {
       const at=line.length-.48;
       drawArmourBuffer(stops,line,at,false,armourRailhead(line,at),false);
     }
