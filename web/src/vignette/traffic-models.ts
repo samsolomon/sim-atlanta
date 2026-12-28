@@ -22,4 +22,3 @@ export const TRAFFIC_MODELS: Record<TrafficModel, {
   tractor: { length: TRACTOR_LENGTH, build: ({ near }: { near: boolean }) => roadTractorGeometry(near) },
   trailer: { length: TRAILER_LENGTH, build: ({ near }: { near: boolean }) => roadTrailerGeometry(near) },
 };
-

@@ -4,7 +4,8 @@ import { NORTH_LINE, northLineDepths, northLineGuideway, northLinePiers, northLi
 import { Builder, compactAttributes } from '../../src/vignette/geom';
 import { colourDrop, updateFarForms } from '../../src/terrain/far-form';
 import { cq400Geometry, cq400Material, LINE_COLORS } from '../../src/vignette/cq400';
-import { vehicleGeometry, vehicleMaterial } from '../../src/vignette/vehicles';
+import { TRAFFIC_MODELS } from '../../src/vignette/traffic-models';
+import { vehicleMaterial } from '../../src/vignette/vehicles';
 import { lowGuideway, registerLowTrack } from './low-guideway';
 import { medianFixture } from './median.fixture';
 import { medianBarriers, medianProfile } from './median';
@@ -117,7 +118,8 @@ const median: Fixture = (params, low, night) => {
   ground.name = 'Study ground';
   meshes.push(terrain, ground);
   for (const offset of [-13, 3, 21]) {
-    const vehicle = new THREE.Mesh(vehicleGeometry(offset === 3 ? 'pickup' : 'sedan'), vehicleMaterial(night));
+    const model = TRAFFIC_MODELS[offset === 3 ? 'pickup' : 'sedan'];
+    const vehicle = new THREE.Mesh(model.build({ near: !low, lean: low }), vehicleMaterial(night));
     const lane = offset === 3 ? -2.6 : 2.6;
     vehicle.name = 'Scale traffic';
     vehicle.position.set(r.dx * offset + lane * r.nx, road.top, r.dz * offset + lane * r.nz);
