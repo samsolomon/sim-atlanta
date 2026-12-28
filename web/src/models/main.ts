@@ -565,7 +565,7 @@ const ROAD_CARS = {
   offroadSuv: { build: roadOffroadSuvGeometry, paints: OFFROAD_SUV_PAINTS, doc: 'road-offroad-suv.md',
     text: `A ${OFFROAD_SUV.length.toFixed(2)} m four-door off-roader in the shape of a 2026 Wrangler Sport S.` },
   r2Like: { build: roadElectricSuvGeometry, paints: ELECTRIC_SUV_PAINTS, doc: 'road-electric-suv.md',
-    text: `A ${ELECTRIC_SUV.length.toFixed(2)} m two-row electric SUV in the shape of the 2026 Rivian R2 with 20-inch all-terrain wheels.` },
+    text: `A ${ELECTRIC_SUV.length.toFixed(2)} m two-row electric SUV in the shape of the 2027 Rivian R2 with 20-inch all-terrain wheels.` },
   electricCrosshatch: { build: roadElectricCrosshatchGeometry, paints: ELECTRIC_CROSSHATCH_PAINTS, doc: 'road-electric-crosshatch.md',
     text: `A ${ELECTRIC_CROSSHATCH.length.toFixed(2)} m electric crossover hatch in the shape of a 2026 IONIQ 5 SEL.` },
 };
