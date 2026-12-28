@@ -1324,21 +1324,18 @@ const R2_VIEWS: Record<string, ViewPreset> = {
   '¾ rear': { pos: [-7.7, 3.8, -6.6], target: [0, .84, 0], fov: 32 },
   'Top': { pos: [.01, 11, 0], target: [0, 0, 0], fov: 30 },
 };
-/** The work van is 6 m long: the car presets, held wider in a narrow window. */
-const VAN_VIEWS: Record<string, ViewPreset> = {
-  ...R2_VIEWS,
-  '¾ front': { ...R2_VIEWS['¾ front'], minAspect: 1.25 },
-  'Side': { ...R2_VIEWS['Side'], minAspect: 1.3 },
-  '¾ rear': { ...R2_VIEWS['¾ rear'], minAspect: 1.25 },
-};
+/** The work van is 6 m long: the car presets, each held wider in a narrow window so the whole body fits. */
+const VAN_VIEWS: Record<string, ViewPreset> = Object.fromEntries(Object.entries(R2_VIEWS)
+  // Top lies the van's length across the window, so it needs the most.
+  .map(([name, view]) => [name, { ...view, minAspect: name === 'Top' ? 1.5 : name === 'Side' ? 1.3 : 1.25 }]));
 /** The trucks are up to 8.3 m long and 3.2 m tall. */
 const TRUCK_VIEWS: Record<string, ViewPreset> = {
-  'Front': { pos: [0, 2.6, 15], target: [0, 1.6, 0], fov: 26 },
+  'Front': { pos: [0, 2.6, 15], target: [0, 1.6, 0], fov: 26, minAspect: 1 },
   '¾ front': { pos: [10.5, 4, 11.5], target: [0, 1.5, 0], fov: 32, minAspect: 1 },
   'Side': { pos: [19, 2.6, 0], target: [0, 1.6, 0], fov: 29, minAspect: 1 },
-  'Rear': { pos: [0, 2.6, -15], target: [0, 1.6, 0], fov: 26 },
+  'Rear': { pos: [0, 2.6, -15], target: [0, 1.6, 0], fov: 26, minAspect: 1 },
   '¾ rear': { pos: [-10.5, 5, -10], target: [0, 1.5, 0], fov: 32, minAspect: 1 },
-  'Top': { pos: [.01, 23, 0], target: [0, 0, 0], fov: 30 },
+  'Top': { pos: [.01, 23, 0], target: [0, 0, 0], fov: 30, minAspect: 1 },
 };
 const TAXI_VIEWS: Record<string, ViewPreset> = {
   'Front': { pos: [0, 1.65, 9], target: [0, .93, 0], fov: 26 },

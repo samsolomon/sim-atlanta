@@ -1,6 +1,6 @@
 # Handoff: work van, box truck and step van for the Model Lab (Refs #1071)
 
-Branch `samsolomon/lab-cars`, on main `a3e6c9a92` (after #1343, #1344 and #1348). Lab only: City is unchanged and **0 of the 21,932 free join triangles** are used.
+Branch `samsolomon/lab-cars`, rebased onto main `5df68244c`. Lab only: City is unchanged and **0 of the 21,932 free join triangles** are used.
 
 ## Cost
 
@@ -34,7 +34,7 @@ One sheet per model in `docs/log/lab-cars/`, plus `paint.webp` (tint only on pai
 - **One change to shared Lab behaviour:** #1348 frames road vehicles whole on a portrait phone when they are 8 m or shorter. The step van is 8.28 m, so this branch raises that cutoff to 9 m; trains and buses are far longer.
 - **Dropped:** this branch's compact SUV (main has it) and minivan (not approved; main has opus-cars').
 - **Review:** `pnpm review` findings fixed: a slot under the van's windscreen and headlamps that floated ahead of its nose, the van's Side view in a square window, triplicated cab markers, narrow-window cropping of the truck views, and the stale electric plan.
-- **Review state:** two `pnpm review` rounds, the most the charter allows. The second round's two fixes (the van's side views in a square window, and its headlamps) have tests or screenshots but no third review.
+- **Review state:** two `pnpm review` rounds, then the coordinator's review of the rebased branch. It found the box truck's nose ridge cutting through both headlamps (the lamps and grille now fold over it) and the work van's Front view cropping in narrow windows (every van and truck preset now holds its width; checked at 700×1000). The coordinator re-reviews that change.
 - **City:** `lab-cars-city-plan.md`, partly superseded; see its first note.
 - **Sources:** several dimension figures were seen only as search summaries; each doc marks them.
 - **Gaps:** no night photo for any model; thin photo angles, listed in each doc.
