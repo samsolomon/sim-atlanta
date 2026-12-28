@@ -10,7 +10,7 @@ Status: **proposed, for the lead and the track owner to agree.** No road code un
 3. **The numbers live in [median.csv](../../pipeline/prototypes/ga400/median.csv)**, every 10 m. `design_bed` is the shared bed for both tracks. `sb_y` and `nb_y` are the road treads. Offsets are metres east (+) or west (−) of the midline, square to the tangent `tx, tz`.
 4. **Nobody takes these heights from the baked strip ground.** It is up to 5.7 m too low under the rail and up to 6.2 m too high on the road (see below).
 
-South of the median the highway runs alone, on its own two axes: [carriageways.csv](../../pipeline/prototypes/ga400/carriageways.csv). South of station 780, the approved Canterbury table keeps the track levels.
+South of the median the highway runs alone, on its own two axes: [carriageways.csv](../../pipeline/prototypes/ga400/carriageways.csv). South of station 780 the two tracks keep separate levels, in `w_bed` and `e_bed`. The approved Canterbury table supplies them up to about station 740.
 
 ## The levels
 
@@ -39,8 +39,9 @@ Station 0 is at the Canterbury split. Metres, NAVD88. Offsets are west road / we
 
 Source: archived USGS 3DEP returns (B2 and B3, 2018) every 5 m along [OSM axes](https://www.openstreetmap.org/copyright), smoothed as in the Canterbury table. The tier columns say `m` measured, `c` Canterbury, `d` USGS bare-earth grid, `i` interpolated.
 
-- **Measured:** about three quarters of the road rows in the shared table. The fit is within 0.09 m of the returns on the roads. On the tracks it is within 0.2 m in the median and worse by the split, where Canterbury's values replace it. My independent track levels matched Canterbury's within 0.12 m from station 100 north.
-- **Bare-earth grid:** everything north of z −11025. On the roads elsewhere it agrees with the returns within 0.04 m at the 95th percentile.
+- **Measured:** about three quarters of the road rows in the shared table. The fit is within 0.09 m of the returns on the roads. On the tracks it is within 0.25 m, and worse only by the split, where Canterbury's values replace it. My independent track levels matched Canterbury's within 0.12 m from station 100 north.
+- **Rail bank, stations 900–1190:** measured, but from returns tagged as vegetation. Where those overlap deck or ground returns they read about 0.25 m high, so the bed here may be up to 0.25 m too high.
+- **Bare-earth grid:** everything north of z −11025, plus short gaps on the west road at z −7508 to −7618 and the east road at z −10065 to −10082. On the roads elsewhere it agrees with the returns within 0.04 m at the 95th percentile.
 - **Interpolated:** under the Financial Center (about 150 m), Peachtree, Lenox Road, the pedestrian bridges, the Gold Line and NS bridges, and parts of the station roof.
 - **Plan position is OSM only.** I have not checked it against imagery. The lidar shows heights, not track centres.
 
@@ -95,7 +96,7 @@ GA 400 costs about **4.4 triangles per metre of carriageway**. That is the packe
 
 | View | Low triangles near | High triangles near | Far |
 |---|---:|---:|---:|
-| R16 join | 0 | 0 | 0 |
+| R16 join, camera target (1000, −6400) | 0 | 0 | 0 |
 | Lindbergh | 11,600 | 14,400 | 0 |
 | I-85 stack | 17,500 | 20,300 | 0 |
 | GA 400 mid-strip (z −8700) | 12,200 | 19,300 | 0 |
@@ -104,14 +105,16 @@ GA 400 costs about **4.4 triangles per metre of carriageway**. That is the packe
 | Phipps | 150 | 150 | 0 |
 | Strip-wide | 0 | 0 | 0 |
 
+- **The join has one trap.** If the camera target sits at the join line east of x 1800, square 0/41/31 comes within the 400 m loading range and would add about 2,800 triangles. Its road must wait until R16 has gone. I will add a test for that.
+- **Whole strip:** 15.2 km comes to about 67,000 triangles, against the planner's 36,000 Low and 40,000 High. Mine counts every ramp and never loads all at once, so use the per-view rows.
 - **Included:** GA 400 and its Lenox and Sidney Marcus ramps. **Not included:** I-85 itself, the Peachtree slab (about 1,900), Financial Center shell (5,800, building owner), track, terrain splits at landings (440 for the one tested).
-- **Draws:** the target is 0 extra, by merging into each square's existing mesh, as the [landing proof](../log/ga400-proof/README.md) did. If supports cannot merge, allow 1 per loaded square: 2 Low, 4 High.
+- **Draws:** the target is 0 extra, by merging into each square's existing mesh, as the [landing proof](../log/ga400-proof/README.md) did. Vertex limits allow it on Low. On High, squares 0/40/26 and 0/41/29 would end up close to the 65,535 limit of a small index, so check those two first. If supports cannot merge, allow 1 per loaded square: 2 Low, 4 High.
 - **Programs and textures:** 0 and 0.
-- **Memory:** about 57 bytes per triangle for both copies. Buckhead station is about 0.9 MiB Low and 1.5 MiB High. Heap is not measured.
+- **Memory:** about 57 bytes per triangle for both copies, from the packed study. Buckhead station is then about 0.9 MiB Low and 1.5 MiB High. At the planner's more cautious 120 bytes it is 1.9 and 3.1 MiB. Loading needs extra on top, and heap is not measured.
 - **Far form:** today's painted road, at no cost. Bridges will read as flat paint until their square loads. That swap needs a look before it ships.
 - **Low lean:** Buckhead station and the stack are the two to cut. Straight stretches at grade can use longer steps. My target is 12,000 Low in every view. That is a target, not a result.
 
-**Does it fit?** The join is unaffected if the squares load as above. I cannot say for the other views, because nobody has recorded their current totals. That measurement should come before the first road PR.
+**Does it fit?** The join is unaffected if the squares load as above. The stack had room on 27 December: the [overlap study](../handoffs/ga400-overlap.md) recorded 759,566 Low triangles and 102 draws there without the road. I found no current totals for the other views. They should be measured before the first road PR.
 
 ## Open, and who can answer
 
@@ -119,7 +122,7 @@ GA 400 costs about **4.4 triangles per metre of carriageway**. That is the packe
 2. **Track owner:** the North Line seam at z −8040 is outside this table. They report 260.35 there implies a 6.3% climb, and are regrading it under cover.
 3. **Building owner:** Financial Center opening heights and wall positions are assumptions.
 4. **Me, before road code:** ramp levels, bridge depths at Bynum, NS and Lenox Road, and a check of the OSM axes against imagery.
-5. **Lead:** one strip rebake for the rail bank and both roads, shared with the track owner. Baselines for the seven views.
+5. **Lead:** one strip rebake for the rail bank and both roads, shared with the track owner. Current totals for each view.
 
 ## Signatures
 
