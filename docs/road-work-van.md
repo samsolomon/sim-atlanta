@@ -1,6 +1,6 @@
 # Work van (Transit 250 class) study
 
-Open `/?view=models&v=workVan`. High shows the close form, Low the form City traffic would draw. No badges, oval or lettering. Refs #1071.
+Open `/?view=models&v=workVan`. High shows the close form, Low the form City traffic draws. No badges, oval or lettering. Refs #1071.
 
 ## Reference and dimensions
 
