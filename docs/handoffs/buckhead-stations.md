@@ -72,3 +72,25 @@ Checked against `railSection` at `a0ab9aad3`: both stations build and the heads 
 Lenox far is 84, not the 60 first quoted, and still under the 100 limit. The design adds 0 draws, programs and textures because it joins the North Line batch. That is not measured in City. One indexed copy is about 48 B per triangle. The caps plus both far forms come to about 0.30 MiB Low and 0.65 MiB High with the upload copy.
 
 The review mocks of the full layouts measure 1,570 / 3,180 at Buckhead and 776 / 1,662 at Lenox, inside the caps.
+
+## Night light
+
+The coordinator asked for a brighter Buckhead platform whichever layout Sam picks. `drawPlatform` now lights the paving from 18 points in `sites.buckhead.lights`, using the existing vertex-colour lamps. The strongest pool is 5.15, the same as Lindbergh, and the triangle counts are unchanged. The points follow the survey layout, so they move if Sam picks the Lab layout. Canopy undersides, the vault and lamp rims are lit in the review mock only.
+
+## Checks, 28 December 2026
+
+- Station tests 10 of 10, rail-kit tests 162 of 162, both type checks clean.
+- `CHECK_STRIP_OFF=1` build passed: 45 outputs, 0 leaks. It took 27 s in the lock with the tests, 18:55:45 to 18:56:12 EST, untimed.
+
+## Not checked
+
+- No City view, ground audit or `test:perf`: nothing is wired in, and the yields need the shared strip rebake.
+- The full test suite was not run. The strip-bundle, ghost-station and North Line tests passed before the night light change.
+- Draws, programs and heap in City are design figures, not measurements.
+- Lenox rail height is estimated. The near and far swap inside the batch is not written.
+
+## Next
+
+1. Sam picks a layout for each station.
+2. Build the canopies, halls, walks, stairs, vaults, portals and lamps in City form, then correct the Lab models to match.
+3. The track owner wires `drawStation`, the berths, the yields and the Lenox outline.

@@ -121,7 +121,9 @@ export function kit(face: Face, frame: Frame) {
     bar(1.5, .1, y + height, y + height + .16, mast, { sides: high ? undefined : [0, 2] });
     for (const s of [-1, 1]) {
       const [cu, cv] = across ? [u, v + s * 1.5] : [u + s * 1.5, v];
-      box(cu - .32, cu + .32, cv - .32, cv + .32, y + height - .1, y + height + .2, mast, { sides: high ? undefined : [] });
+      // The rim is lit like the Lindbergh heads. The cap stays dark.
+      if (high) box(cu - .32, cu + .32, cv - .32, cv + .32, y + height - .1, y + height + .2, '#fff0cf', { top: false, gain: 40 });
+      sheet(cu - .32, cu + .32, cv - .32, cv + .32, y + height + .2, mast);
       sheet(cu - .4, cu + .4, cv - .4, cv + .4, y + height - .12, '#fff0cf', 60);
     }
   }
@@ -132,8 +134,9 @@ export type Kit = ReturnType<typeof kit>;
 /** The island between two boarding lips. Its edges follow each track. */
 export function island(k: Kit, locate: ReturnType<typeof railLocator>, half: number, cuts: number[],
   paving: (u: number) => string, lights: number[] = []) {
+  // Peaks at 5.15, the strongest pool on the Lindbergh platforms.
   const light = (u: number) => lights.length
-    ? .6 + 4 / (1 + (Math.min(...lights.map(l => Math.abs(u - l))) / 4) ** 2) : 0;
+    ? 1.2 + 3.95 / (1 + (Math.min(...lights.map(l => Math.abs(u - l))) / 4) ** 2) : 0;
   const stations = [...new Set([-half, ...cuts.filter(u => Math.abs(u) < half), half])].sort((a, b) => a - b)
     .map(u => {
       const [a, b] = locate(u);

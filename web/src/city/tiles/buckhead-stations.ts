@@ -22,6 +22,9 @@ export const sites = {
       { a: [-111.9, 10.8], b: [-111.9, 43.5], roof: y(300.8) },
       { a: [-109.8, -10.8], b: [-84.4, -56.5], roof: y(301.2) },
     ] as const,
+    // Where light falls on the platform: under the vault, below each open
+    // mast and below the fixtures in the roofed bays.
+    lights: [-76, -68, -56, -48, -40, -32, -24, -16, -7.4, 0, 12, 17, 29, 35, 47, 55, 68, 76],
     walkDeck: y(296.8), // estimated, roof less 4 m
     covers: [
       { u0: -9.5, u1: 69, v: 6.6, roof: y(296.5) },
@@ -81,7 +84,8 @@ export function drawPlatform(face: Face, id: SiteId, rail: RailSection, high: bo
   // Buckhead alternates pink and grey paving. Lenox is plain tile.
   const paving = (u: number) => id === 'lenox' ? '#ba9b7c' :
     Math.floor((u + half) / (high ? 5 : 10)) % 2 ? '#c99a86' : '#c9c3b6';
-  return island(kit(face, frame), railLocator(route, rail, frame), half, cutsEvery(half, high ? 5 : 10), paving);
+  return island(kit(face, frame), railLocator(route, rail, frame), half, cutsEvery(half, high ? 5 : 10), paving,
+    id === 'buckhead' ? [...sites.buckhead.lights] : []);
 }
 
 /** Masses only, for cameras past 800 m. */

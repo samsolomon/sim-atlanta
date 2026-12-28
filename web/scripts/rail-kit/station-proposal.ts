@@ -55,13 +55,14 @@ export function proposeBuckhead(face: Face, rail: RailSection, high: boolean) {
     k.box(u, u + 13 / steps, -1.6, 1.6, foot, deck - (deck - foot) * i / steps, '#a9a294', { sides: [0, 1, 2] });
   } else k.prism([[-93, -1.6], [-80, -1.6], [-80, 1.6], [-93, 1.6]], foot, u => deck + (foot - deck) * (u + 93) / 13, '#a9a294');
   const segments = high ? 8 : 4, ribs = high ? 6 : 2;
-  k.vault('u', -91, -81, 0, 3.8, 1.5, y(299), segments, '#dfe6e3', { ribs, rib: cream, gain: 3 });
-  k.vault('u', -81, -63, 0, 3.8, 1.5, y(294.8), segments, '#dfe6e3', { ribs: high ? 9 : 3, rib: cream, gain: 3 });
+  k.vault('u', -91, -81, 0, 3.8, 1.5, y(299), segments, '#dfe6e3', { ribs, rib: cream, gain: 5 });
+  k.vault('u', -81, -63, 0, 3.8, 1.5, y(294.8), segments, '#dfe6e3', { ribs: high ? 9 : 3, rib: cream, gain: 5 });
   for (let u = -80; u <= -63; u += high ? 4 : 8) for (const v of [-2, 2]) k.box(u - .12, u + .12, v - .12, v + .12, floor(u), y(296), cream, { top: false });
   for (let u = -56; u <= -16; u += 8) k.lamp(u, 0, floor(u), 4.8, true, cream, high);
   // Four pyramids on lit clerestories, with open bays and beams between.
   const [bays, box, street] = s.covers, under = bays.roof - .3;
-  k.box(bays.u0, bays.u1, -bays.v, bays.v, under, bays.roof, concrete, { top: brown, under: true });
+  k.box(bays.u0, bays.u1, -bays.v, bays.v, under, bays.roof, concrete, { top: brown });
+  k.sheet(bays.u0, bays.u1, -bays.v, bays.v, under, concrete, 4);
   for (const u of [-9.5, -2, 10, 15, 27, 33, 45, 53, 66]) {
     k.box(u - .35, u + .35, -s.trench.v, s.trench.v, under, bays.roof + .3, pale, { under: true });
     for (const v of high ? [-3, 3] : []) k.box(u - .3, u + .3, v - .3, v + .3, floor(u), under, concrete, { top: false });
