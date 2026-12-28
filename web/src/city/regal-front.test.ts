@@ -45,12 +45,12 @@ describe.each([['low', 500], ['high', 1500]] as const)('Regal theatre front, %s'
 
   it('draws the marquee band on the mapped front edge, the recessed centre included', () => {
     const curve = site.parts!.find(p => p.id === 'osm:way:1562299156')!.rings[0];
-    const band = meshes(front)[1];
+    const screens = meshes(front).slice(3);
     const height = regalBaseNavd88M - zero + (frontDims.marquee.bottom + frontDims.marquee.top) / 2;
     front.group.updateMatrixWorld(true);
     // -427 is between the two notches cut into the back of the marquee's part.
     for (const x of [-427, -443, -435, -419, -411]) {
-      const [hit] = new Raycaster(new Vector3(x, height, -4300), new Vector3(0, 0, -1)).intersectObject(band);
+      const [hit] = new Raycaster(new Vector3(x, height, -4300), new Vector3(0, 0, -1)).intersectObjects(screens, false);
       expect(hit?.point.z, `x = ${x}`).toBeCloseTo(southFaceZ(curve, x), 0);
     }
   });
@@ -75,11 +75,23 @@ describe.each([['low', 500], ['high', 1500]] as const)('Regal theatre front, %s'
   it('puts its lights out with the cinema', () => {
     const lamps = meshes(front)[1].material as MeshLambertMaterial;
     setRegalClock(Date.parse('2026-12-14T22:00:00-05:00'));
+    const glass = meshes(front)[2].material as MeshLambertMaterial;
     front.setNight(1);
     expect(lamps.emissiveIntensity).toBeGreaterThan(0);
+    // The lobby glow behind the arch is faint beside the marquee.
+    expect(glass.emissiveIntensity).toBeGreaterThan(0);
+    expect(glass.emissiveIntensity).toBeLessThan(lamps.emissiveIntensity / 3);
+    const screens = meshes(front).slice(3).map(m => m.material as MeshLambertMaterial);
+    expect(screens).toHaveLength(3);
+    // The screen glows by day too, while the cinema is open.
+    front.setNight(0);
+    expect(lamps.emissiveIntensity).toBe(0);
+    for (const screen of screens) expect(screen.emissiveIntensity).toBeGreaterThan(0);
     setRegalClock(Date.parse('2026-12-15T00:30:00-05:00'));
     front.setNight(1);
     expect(lamps.emissiveIntensity).toBe(0);
+    expect(glass.emissiveIntensity).toBe(0);
+    for (const screen of screens) expect(screen.emissiveIntensity).toBe(0);
   });
 });
 
@@ -99,4 +111,39 @@ it('leaves every other part of the shell exactly as drawn before', () => {
   const before = triangles(draw(site)), kept = triangles(draw(after));
   expect(kept.size).toBeLessThan(before.size);
   for (const t of kept) expect(before.has(t)).toBe(true);
+});
+
+// From the blade to the east corner, 19th sees only the theatre front's blank walls.
+it.each(['low', 'high'] as const)('leaves no generic window wall on the 19th Street frontage, %s', (quality) => {
+  const front = createRegalFront(buildings, site, grid, quality)!;
+  const after = front.buildings.find(b => b.id === regalParentId)!;
+  const w = new World({ bounds: { minX: -600, maxX: -300, minZ: -4500, maxZ: -4350 }, buildings: [after], roads: [], rail: [] },
+    null, { cityFacades: true, terrain: 'flat', clumps: 1, lightMapMax: 256 });
+  w.buildBuildings(() => site.floorY!, 8, undefined, quality);
+  front.group.updateMatrixWorld(true);
+  w.group.updateMatrixWorld(true);
+  const own = new Set<unknown>(front.group.children);
+  const targets = [...front.group.children, ...w.group.children.filter(o => (o as Mesh).isMesh)];
+  const seen: string[] = [];
+  for (let x = -461.7; x < -391.5; x += 1.3) for (const h of [1, 3, 5, 9, 14]) {
+    const [hit] = new Raycaster(new Vector3(x, site.floorY! + h, -4300), new Vector3(0, 0, -1)).intersectObjects(targets, false);
+    if (hit && hit.point.z > -4422 && !own.has(hit.object)) seen.push(`x ${x.toFixed(1)} h ${h} z ${hit.point.z.toFixed(2)}`);
+  }
+  expect(seen).toEqual([]);
+});
+
+// The front ships before the Atlantic Station deck, which raises this shell's floor to its level.
+it.each([['off', 0], ['on', 1]] as const)('keeps the sign clear and the roof line where it is with the deck %s', (_, deck) => {
+  const raised = deck ? { ...site, floorY: regalBaseNavd88M - zero } : site;
+  const front = createRegalFront(buildings.map(b => b === site ? raised : b), raised, grid, 'high')!;
+  const all = meshes(front).flatMap(points);
+  const sign = createRegalSign(context.buildings, zero, 'high')!.group.position;
+  // The crest is an absolute height, and nothing of the front reaches into the letters.
+  expect(Math.max(...all.map(p => p[1]))).toBeCloseTo(frontDims.datumNavd88M - zero + frontDims.parapet.crest, 2);
+  const inFront = all.filter(p => Math.abs(p[0] - sign.x) < 5.2
+    && Math.abs(p[1] - sign.y) < 1.05 && p[2] > sign.z);
+  expect(inFront).toEqual([]);
+  // The marquee hangs from the street base either way.
+  const lamps = meshes(front).slice(3).flatMap(points);
+  expect(Math.min(...lamps.map(p => p[1]))).toBeCloseTo(regalBaseNavd88M - zero + frontDims.marquee.bottom + 0.3, 2);
 });

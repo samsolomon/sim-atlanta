@@ -1,7 +1,7 @@
-import { ShapeUtils, Vector2, Vector3 } from 'three';
+import { DoubleSide, Mesh, MeshLambertMaterial, ShapeUtils, Vector2, Vector3 } from 'three';
 import { surfaces } from '../materials';
 import type { GroundGrid } from '../terrain/grid';
-import { rng, type Builder, type P2 } from '../vignette/geom';
+import { Builder, rng, type P2 } from '../vignette/geom';
 import type { VBuilding, VBuildingPart } from '../vignette/world';
 import { localLandmarkShell } from './landmark-shell';
 import { regalArchId, regalBaseNavd88M, regalDims, regalNight, southFaceZ } from './regal-sign';
@@ -9,7 +9,12 @@ import { regalArchId, regalBaseNavd88M, regalDims, regalNight, southFaceZ } from
 const bayId = 'osm:way:1562299155';
 const marqueeId = 'osm:way:1562299156';
 const flankIds = ['osm:way:1562299160', 'osm:way:1562299161'];
-/** The theatre's own mapped parts. The retail shell's other parts keep their generic look. */
+/** Parts on 19th beside the theatre, from the blade to its east corner: their walls are covered. */
+const neighbourIds = ['746812474', '1562299150', '1562299151', '1562299157', '1562299158', '1562299159', '1562299162']
+  .map(id => 'osm:way:' + id);
+// The covered frontage in City x, and how far north it reaches: walls behind it keep their windows.
+const frontage = { west: -463.2, east: -390.8, north: -4422 };
+/** The theatre's own mapped parts, drawn here in place of the shell's generic walls. */
 export const theatreParts = new Set([regalArchId, bayId, marqueeId, ...flankIds]);
 
 // Estimated from the Aug 2023 photograph. `window` and `parapet` are absolute: metres above
@@ -25,15 +30,18 @@ export const frontDims = {
   shop: { top: 3.2 },
 };
 
+// The marquee's video screen: soft blocks of colour, no pictures or lettering.
+const SCREEN_GLOWS = ['#5a3ce0', '#1796a8', '#a8357c'], SCREEN_BLOCK_M = 6;
 const STUCCO = '#e6dcc6', TRIM = '#f1ebdc', FLANK = '#dcc8a6', ROOF = '#9a968c', GLASS = '#3f5870', MULLION = '#a9bcc8',
-  VAULT = '#8aa6b8', FRAME = '#dfe3e4', BLACK = '#1f2023', SCREEN = '#efeadc', SOFFIT = '#77705f', SHOP = '#38485a';
+  VAULT = '#8aa6b8', FRAME = '#dfe3e4', BLACK = '#1f2023', SCREEN = '#141a28', SOFFIT = '#77705f', SHOP = '#38485a';
 
 /**
  * The theatre front of the Atlantic Station Regal on 19th Street: a blank cream stucco wall with a
  * stepped parapet, the half-round window under a thick arch, the glass barrel vault over the
  * entrance and the curved marquee. It draws the theatre's own parts of the retail shell; their
  * footprints and heights stay mapped, and the shell's id and other parts are unchanged. The
- * marquee's screen is a plain lit band: no advertisements, and no property emblem.
+ * marquee's screen is dark with blocks of colour: no advertisements, lettering or motion, and no
+ * property emblem.
  */
 export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: GroundGrid, quality: 'low' | 'high') {
   const part = (id: string) => site.parts?.find(p => p.id === id)?.rings[0];
@@ -111,7 +119,9 @@ export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: 
     const [bx, by] = hole[(i + 1) % hole.length];
     quad(body, [ax, ay, front], [bx, by, front], [bx, by, glassZ], [ax, ay, glassZ], [ay - by, bx - ax, 0], TRIM);
   });
-  panel(body, hole, [], glassZ, GLASS);
+  // The glass has its own lamp, far dimmer than the marquee: a lit lobby behind it.
+  const glass = new Builder();
+  panel(glass, hole, [], glassZ, GLASS);
   // Glazing bars, behind the sign.
   const glassTop = (dx: number) => y(win.spring + Math.sqrt(Math.max(0, win.radius ** 2 - dx ** 2)));
   for (const dx of high ? [-7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2] : [-4.8, 0, 4.8])
@@ -180,13 +190,26 @@ export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: 
   }
   const wallZ = Math.min(...outline.map(p => p[1]));
   const low = street(marquee.bottom), top = street(marquee.top);
+  const screens = SCREEN_GLOWS.map(() => new Builder());
+  let run = 0;
   for (let i = 0; i + 1 < outline.length; i++) {
     const [ax, az] = outline[i], [ex, ez] = outline[i + 1];
     const out: V = [az - ez, 0, ex - ax];
     const band = (lo: number, hi: number, into: Builder, color: string) =>
       quad(into, [ax, lo, az], [ex, lo, ez], [ex, hi, ez], [ax, hi, az], out, color);
     band(low, low + 0.3, body, BLACK);
-    band(low + 0.3, top - 0.3, lights, SCREEN);
+    // The screen, cut where one colour block ends and the next begins.
+    const length = Math.hypot(ex - ax, ez - az);
+    for (let at = 0; at < length - 1e-6;) {
+      const block = Math.floor((run + at + 1e-6) / SCREEN_BLOCK_M);
+      const next = Math.min(length, (block + 1) * SCREEN_BLOCK_M - run);
+      const p = (d: number): P2 => [ax + (ex - ax) * d / length, az + (ez - az) * d / length];
+      const [p0, p1] = [p(at), p(next)];
+      quad(screens[block % screens.length],
+        [p0[0], low + 0.3, p0[1]], [p1[0], low + 0.3, p1[1]], [p1[0], top - 0.3, p1[1]], [p0[0], top - 0.3, p0[1]], out, SCREEN);
+      at = next;
+    }
+    run += length;
     band(top - 0.3, top, body, BLACK);
   }
   const canopy: P2[] = [...outline, [outline[outline.length - 1][0], wallZ - 0.05], [outline[0][0], wallZ - 0.05]];
@@ -203,21 +226,51 @@ export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: 
   for (const [x0, x1] of [[westEdge, bx0], [bx1, east]])
     flat(body, [[x0, front], [x1, front], [x1, wallZ], [x0, wallZ]], y(6), ROOF);
 
-  // The stucco flanks, at their mapped 7 m with the shell's 1.1 m parapet.
-  for (const ring of flanks as P2[][]) {
+  // Stucco walls on mapped footprints, standing `proud` of the ring, to the drawn parapet.
+  const walls = (id: string, color: string, proud: number, keep: (a: P2, b: P2) => boolean) => {
+    const p = site.parts!.find(p => p.id === id);
+    if (!p) return;
+    const ring = p.rings[0], top = floor + p.h + (p.h > 6 ? 1.1 : 0);
     const area = ring.reduce((s, [x, z], i) => s + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0);
     shell.paint(surfaces.stucco(), () => ring.forEach(([ax, az], i) => {
-      const [nx, nz] = ring[(i + 1) % ring.length];
-      const out: V = area > 0 ? [nz - az, 0, ax - nx] : [az - nz, 0, nx - ax];
-      quad(body, [ax, foot, az], [nx, foot, nz], [nx, y(8.1), nz], [ax, y(8.1), az], out, FLANK);
+      const [bx, bz] = ring[(i + 1) % ring.length];
+      if (!keep([ax, az], [bx, bz])) return;
+      const length = Math.hypot(bx - ax, bz - az), turn = (area > 0 ? 1 : -1) / length;
+      const out: V = [(bz - az) * turn, 0, (ax - bx) * turn];
+      const [ox, oz] = [out[0] * proud, out[2] * proud];
+      quad(body, [ax + ox, foot, az + oz], [bx + ox, foot, bz + oz], [bx + ox, top, bz + oz], [ax + ox, top, az + oz], out, color);
     }));
-    flat(body, ring, y(7), ROOF);
+  };
+  // The flanks are the theatre's own, so they are drawn whole, roofs included.
+  for (const [i, id] of flankIds.entries()) {
+    walls(id, FLANK, 0, () => true);
+    flat(body, flanks[i]!, floor + site.parts!.find(p => p.id === id)!.h, ROOF);
   }
+  // The rest of the frontage keeps its shell geometry; blank stucco covers its small windows.
+  const inFront = ([x, z]: P2) => x >= frontage.west && x <= frontage.east && z >= frontage.north;
+  for (const id of neighbourIds) walls(id, STUCCO, 0.08, (a, b) => inFront(a) && inFront(b));
 
   const built = shell.finish('#ffd595', 0.7);
+  const glazing = new Mesh(glass.geometry(),
+    new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive: '#ffb366', emissiveIntensity: 0 }));
+  glazing.receiveShadow = true;
+  built.group.add(glazing);
+  // One mesh a colour; the landmark batch draws their lights together.
+  const video = screens.map((screen, i) => {
+    const mesh = new Mesh(screen.geometry(),
+      new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive: SCREEN_GLOWS[i], emissiveIntensity: 0 }));
+    mesh.receiveShadow = true;
+    built.group.add(mesh);
+    return mesh;
+  });
   return {
     group: built.group,
     buildings: buildings.map(b => b === site ? { ...b, parts: b.parts!.map((p): VBuildingPart => theatreParts.has(p.id) ? { ...p, replaced: true } : p) } : b),
-    setNight: (night: number) => built.setNight(regalNight(night)),
+    setNight: (night: number) => {
+      built.setNight(regalNight(night));
+      glazing.material.emissiveIntensity = regalNight(night) * 0.16;
+      // The screen is on by day too, for as long as the cinema's lights may be on.
+      for (const mesh of video) mesh.material.emissiveIntensity = regalNight(1) * (0.55 + 0.3 * night);
+    },
   };
 }
