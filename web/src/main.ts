@@ -28,6 +28,7 @@ import { TrainSource } from './core/trains';
 import { railStatus } from './ui/status';
 import type { CityView } from './city/city';
 import { VehicleFollow } from './city/vehicle-follow';
+import { TURNBACK_COPY } from './city/tiles/turnback-copy';
 declare const __CITY_STRIP__: boolean;
 import { acceptsStrip, carries, followLabel, inCityArea, stripDestination, type Selection } from './core/carry';
 import { mountGlassDebug, setGlassMode } from './ui/glass';
@@ -330,7 +331,7 @@ function startPendingFollow() {
 
 function renderTrainCard() {
   if (!selectedTrain) return;
-  if (!selectedCarriedDeparture()) carriedDeparture = null;
+  if (__CITY_STRIP__ && !selectedCarriedDeparture()) carriedDeparture = null;
   // After a tier handoff the card describes the vehicle now followed (or the one whose follow
   // just ended). It is a continuation, not a new tap: keep the A2c panel where the user left it.
   // Drawn-track facts are recomputed below from the train City draws now.
@@ -342,18 +343,20 @@ function renderTrainCard() {
   }
   const t = source.find(selectedTrain);
   if (!t) {
-    if (pendingFollow?.id === selectedTrain && pendingFollow.turnback) {
-      const station = schedule.stops.get(LINDBERGH.arrival.stop)?.name;
-      if (__CITY_STRIP__ && station && pendingFollow.turnback.plan.departure)
-        return showCard(turnbackWaitingCard(station, 'Restoring Follow. Loading the train’s track in City.'), true);
-      return showCard('<h2>Restoring Follow</h2><p class="sub">Loading the train’s track in City.</p>', true);
+    if (__CITY_STRIP__) {
+      if (pendingFollow?.id === selectedTrain && pendingFollow.turnback) {
+        const station = schedule.stops.get(LINDBERGH.arrival.stop)?.name;
+        if (station && pendingFollow.turnback.plan.departure)
+          return showCard(turnbackWaitingCard(station, `${TURNBACK_COPY.followTitle}. ${TURNBACK_COPY.followMessage}`), true);
+        return showCard(`<h2>${TURNBACK_COPY.followTitle}</h2><p class="sub">${TURNBACK_COPY.followMessage}</p>`, true);
+      }
+      const mapStation = selectedCarriedDeparture() || params.get('train') === selectedTrain
+        ? mapTurnbackStation(selectedTrain) : undefined;
+      if (mapStation)
+        return showCard(turnbackWaitingCard(mapStation, TURNBACK_COPY.mapMessage), view3d.hidden);
+      if (selectedCarriedDeparture())
+        return showCard(`<h2>${TURNBACK_COPY.departureTitle}</h2><p class="sub">${TURNBACK_COPY.mapMessage}</p>`, view3d.hidden);
     }
-    const mapStation = selectedCarriedDeparture() || params.get('train') === selectedTrain
-      ? mapTurnbackStation(selectedTrain) : undefined;
-    if (mapStation)
-      return showCard(turnbackWaitingCard(mapStation, 'This trip has no timetable position at the selected time.'), view3d.hidden);
-    if (selectedCarriedDeparture())
-      return showCard('<h2>Scheduled departure</h2><p class="sub">This trip has no timetable position at the selected time.</p>', view3d.hidden);
     if (follow?.ended?.id === selectedTrain) return showCard('<h2>Train no longer available</h2><p class="sub">Tap another train.</p>', true);
     if (selectedTrain === params.get('train')) {
       if (selectedTrain.startsWith('marta:train:') && clock.isRealTime() && !live.firstPollComplete) {
@@ -1490,7 +1493,7 @@ setInterval(() => {
   }
   followFromLink();
   startPendingFollow();
-  if (view3d.hidden && selectedCarriedDeparture()) source.update(now);
+  if (__CITY_STRIP__ && view3d.hidden && selectedCarriedDeparture()) source.update(now);
   if (selectedTrain) renderTrainCard();
   else if (selectedBus) renderBusCard();
   else if (selectedFreight) { refreshFreightCard(); if (follow) updateFollowPanel(); }

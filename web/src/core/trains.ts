@@ -9,6 +9,8 @@ import type { Schedule } from '../sched/engine';
 import type { Turnback } from '../sched/turnback';
 import { clock } from './clock';
 
+declare const __CITY_STRIP__: boolean;
+
 export type CityTrainSupplement = (now: Date) => { states: TrainState[]; turns: Turnback[] } | undefined;
 
 export class TrainSource {
@@ -32,11 +34,14 @@ export class TrainSource {
   update(now = clock.now(), citySupplement?: CityTrainSupplement): TrainState[] {
     const scheduled = this.schedule.trainsAt(now);
     const live = this.liveActive;
-    const supplement = live ? undefined : citySupplement?.(now);
-    this.turns = supplement?.turns ?? [];
+    if (__CITY_STRIP__ || import.meta.env.MODE === 'test') {
+      const supplement = live ? undefined : citySupplement?.(now);
+      this.turns = supplement?.turns ?? [];
+      if (supplement?.states.length) return this.current = scheduled.concat(supplement.states);
+    }
     this.current = live
       ? scheduled.filter((t) => !this.isMartaRail(t.routeId)).concat(this.live.trains())
-      : supplement?.states.length ? scheduled.concat(supplement.states) : scheduled;
+      : scheduled;
     return this.current;
   }
 
@@ -47,7 +52,7 @@ export class TrainSource {
 
   find(id: string) {
     const exact = this.current.find(t => t.id === id);
-    if (exact) return exact;
+    if (exact || (!__CITY_STRIP__ && import.meta.env.MODE !== 'test')) return exact;
     const turn = this.turns.find(t => id === t.id || id === t.arrival.id || id === t.departure?.id);
     if (turn) return this.current.find(t => t.id === turn.id || t.id === turn.arrival.id || t.id === turn.departure?.id);
   }

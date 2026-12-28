@@ -1,6 +1,8 @@
 import type { Pattern, Service, TrainState } from '../model/types';
 import { projectedSource, serviceDays, serviceRuns, serviceRunsRegular } from './time';
 
+export const TURNBACK_ID_MARKER = ':turnback:';
+
 export interface Terminal {
   routeId: string;
   /** Stop IDs are directional. Bearings verify the path's approach or exit. */
@@ -37,7 +39,7 @@ export interface Turnback {
  * consumed once. The stop and direction filter has already excluded through trips. */
 export function matchTurnbacks(arrivals: TerminalCall[], departures: TerminalCall[], minSeconds: number): Turnback[] {
   const turns = arrivals.map((arrival): Turnback => ({
-    id: arrival.id.replace(':trip:', ':turnback:'),
+    id: arrival.id.replace(':trip:', TURNBACK_ID_MARKER),
     arrival,
   }));
   const minimumGap = Math.max(1, minSeconds);
