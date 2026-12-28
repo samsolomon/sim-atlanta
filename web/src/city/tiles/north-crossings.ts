@@ -2,12 +2,14 @@ import { drawDeckBands } from '../../terrain/street-bridges';
 import { bed, clipZ, cross, mains, mouthZ } from './north-track';
 import type { Row } from './packets';
 
+declare const __CITY_STRIP__: boolean;
+
 type Quad = (a:number[], b:number[], c:number[], d:number[], colour:string)=>void;
 
 // Garson and Lindbergh Drives. OSM centre lines, USGS class 17 cross
 // sections (s along road, pavement in NAVD88 m). Estimate the landings
 // beyond the last deck returns to meet the 5 m ground on both sides.
-const roads = [
+const roads = __CITY_STRIP__ || import.meta.env.MODE === 'test' ? [
   {x:1923,z:-7244,angle:53,left:-7,right:7,rows:[[-25,260],[-18,260.8],[15,260.1],[28,259.2]]},
   {x:1996,z:-7469,angle:7,left:-19,right:15,rows:[[-22,265],[-10,264.8],[25,264.4],[31,264.2]],lanes:[2,2]},
 ].map(({x,z,angle,left,right,rows,lanes})=>{
@@ -17,7 +19,7 @@ const roads = [
     const walk=2.2/(right-left);
     return [...edge(left),...edge(right),walk,.5,1-walk];
   })};
-});
+}) : [];
 
 // Remove the second, painted crossing in the cut on both paint sheets.
 // Each span lies wholly within a single leaf.

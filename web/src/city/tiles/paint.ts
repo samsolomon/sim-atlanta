@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { PlaceholderAreaData } from '../placeholder-data';
 export type CoverStyle = { ground?: Uint8Array; paint?: Uint8Array };
 
+declare const __CITY_STRIP__: boolean;
+
 // Keep the RGB bytes, never the larger JSON strings, through row remounts.
 export function decodeStyles(input: Record<string, { ground?: string; paint?: string }>) {
   const decode = (s?: string) => s ? Uint8Array.from(atob(s), c => c.charCodeAt(0)) : undefined;
@@ -10,10 +12,11 @@ export function decodeStyles(input: Record<string, { ground?: string; paint?: st
     styles[id] = { ground: decode(style.ground), paint: decode(style.paint) };
   return styles;
 }
-const linear=Array.from({length:256},(_,i)=>{
+
+const linear = __CITY_STRIP__ || import.meta.env.MODE === 'test' ? Array.from({length:256},(_,i)=>{
   const v=i/255;
   return Math.round(255*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4));
-});
+}) : [];
 
 // The native geometry stores ground, skirt, rings and deck quads in that order.
 // Preserve the indices and draw ranges, including independently hidden areas.

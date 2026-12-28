@@ -1,0 +1,69 @@
+import type { Plugin } from 'vite';
+
+type Output = { fileName: string } & (
+  | { type: 'chunk'; modules: Record<string, { renderedLength: number }>; code?: string }
+  | { type: 'asset'; source: string | Uint8Array }
+);
+
+// Rollup can keep top-level work from otherwise unused modules. Vite can
+// also emit a standalone worker asset before Rollup drops the caller.
+const stripModule = /(?:^|\/)src\/city\/(?:tiles\/|strip-camera\.ts$)/;
+// Include the host's strip-only probes and messages. Shared words such as
+// "bridge" and "selection" are checked by module path, never as literals.
+const names = [
+  '__CITY_STRIP', 'StripCamera', 'StripOpening', 'StripRuntime', 'stripTest', 'stripTrace', 'strip-base',
+  'acceptsStrip', 'stripDestination', 'strip:opening', 'strip:committed', '__studyCity', 'simulatedFix', 'study-train', 'readRim',
+  'Inconsistent strip rim', 'Incomplete strip rim', 'Buckhead couldn', 'Invalid strip cost',
+  'Unlisted strip layer', 'Disposed strip', 'Invalid strip target', '/strip/v1/', 'strip winter veils',
+  'Buckhead candidate paint', 'Invalid tile mesh', 'Invalid upper mesh',
+];
+const markers = new RegExp(names.join('|'));
+
+export function stripLeaks(outputs: Output[]) {
+  const leaks: string[] = [];
+  for (const out of outputs) {
+    if (out.type === 'chunk') {
+      for (const [id, mod] of Object.entries(out.modules)) {
+        const path = id.replaceAll('\\', '/');
+        if (mod.renderedLength && stripModule.test(path))
+          leaks.push(`${out.fileName} renders ${path.slice(path.lastIndexOf('src/city/'))} (${mod.renderedLength} chars)`);
+      }
+    }
+    if (!/\.m?js$/.test(out.fileName)) continue;
+    const js = out.type === 'chunk' ? out.code ?? '' :
+      typeof out.source === 'string' ? out.source : new TextDecoder().decode(out.source);
+    const marker = js.match(markers)?.[0];
+    if (marker) leaks.push(`${out.fileName} contains "${marker}" (${Buffer.byteLength(js)} bytes)`);
+  }
+  return leaks;
+}
+
+export function checkStripOff(): Plugin {
+  const workers: Output[] = [];
+  return {
+    name: 'check-strip-off',
+    apply: 'build',
+    // Worker chunks become ordinary assets in the page bundle, losing their
+    // module attribution. Capture it while the worker build still has it.
+    config() {
+      return { worker: { plugins: () => [{
+        name: 'strip-worker-modules',
+        generateBundle(_, bundle) {
+          for (const out of Object.values(bundle)) if (out.type === 'chunk')
+            workers.push({ type: 'chunk', fileName: out.fileName, modules: out.modules });
+        },
+      }] } };
+    },
+    configResolved(config) {
+      if (config.define?.__CITY_STRIP__ !== false) throw Error('Expected a switch-off build');
+    },
+    writeBundle(_, bundle) {
+      const start = performance.now();
+      const outputs = Object.values(bundle);
+      const leaks = stripLeaks([...outputs, ...workers]);
+      const ms = (performance.now() - start).toFixed(1);
+      console.log(`[strip-off] ${outputs.length} outputs, ${leaks.length} leaks in ${ms} ms`);
+      if (leaks.length) this.error(leaks.join('\n'));
+    },
+  };
+}
