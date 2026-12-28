@@ -157,22 +157,23 @@ function building(shell: Shell, low: boolean) {
 
   // Roof: white stair and plant houses under dark metal gables, and the shaded deck.
   /** A white house under one sloping metal roof; `top` gives the roof height over a plan point. */
-  const shed = (x0: number, x1: number, z0: number, z1: number, top: (x: number, z: number) => number) => {
+  const shed = (x0: number, x1: number, z0: number, z1: number, top: (x: number, z: number) => number, past = .3) => {
     const plan: P2[] = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
     plan.forEach((a, i) => {
       const b = plan[(i + 1) % plan.length];
       body.quad([a[0], ROOF - .7, a[1]], [a[0], top(...a), a[1]], [b[0], top(...b), b[1]], [b[0], ROOF - .7, b[1]], WHITE);
     });
-    const eave: P2[] = [[x0 - .3, z0 - .3], [x0 - .3, z1 + .3], [x1 + .3, z1 + .3], [x1 + .3, z0 - .3]];
-    // The eaves hang past the walls but stay at the walls' heights.
-    const [p, q, r, t] = eave.map(([x, z]) => [x, top(Math.max(x0, Math.min(x1, x)), Math.max(z0, Math.min(z1, z))), z]);
+    const eave: P2[] = [[x0 - .3, z0 - .3], [x0 - .3, z1 + .3], [x1 + past, z1 + .3], [x1 + past, z0 - .3]];
+    // The eaves hang past the walls on the same plane as the wall tops, so neither shows through the other.
+    const [p, q, r, t] = eave.map(([x, z]) => [x, top(x, z), z]);
     body.quad(p, q, r, t, METAL);
   };
   const slope = (from: number, to: number, a: number, b: number) => (v: number) => a + (b - a) * (v - from) / (to - from);
   // Read from the walls' top edges in the aerials: the tall house steps up to the southeast in two sheds,
   // the small one falls to the southeast, and the long one falls to the northwest.
-  shed(-5, -.5, -23, -14, x => slope(-5, -.5, 24.6, 26)(x));
-  shed(-.5, 4, -25, -16, x => slope(-.5, 4, 26, PENTHOUSE_TOP)(x));
+  // The lower roof stops at the upper house's wall; the upper one's eave tip is the building's top.
+  shed(-5, -.5, -23, -14, x => slope(-5, -.5, 24.6, 26)(x), 0);
+  shed(-.5, 4, -25, -16, x => slope(-.5, 4.3, 26.4, PENTHOUSE_TOP)(x));
   shed(-19, -14, -14, -9, x => slope(-19, -14, 24.6, 23.6)(x));
   shed(11, 15.5, -25, -16, x => slope(11, 15.5, 23.5, 25)(x));
   box(4, 11, ROOF - .7, 23.2, -24, -17, WHITE);

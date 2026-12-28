@@ -134,6 +134,17 @@ describe('Atlanta Tech Village in the Model Lab', () => {
     expect(glass.getHSL({ h: 0, s: 0, l: 0 }, 'srgb').l).toBeLessThan(.21);
   });
 
+  it.each([true, false])('meets the top of every house wall with its roof (low=%s)', low => {
+    // Down from `from`: the upper house's eave hangs over the lower roof, so that wall is probed from under it.
+    const roofAt = (x: number, z: number, from = 40) => from - probe(low, [x, from, z], [0, -1, 0]).distance;
+    // Just inside each low and high wall: [x, z, the wall's top there].
+    const tip = PENTHOUSE_TOP - .3 * (PENTHOUSE_TOP - 26.4) / 4.8;
+    for (const [x, z, top] of [[-4.999, -18, 24.6], [-.501, -18, 26], [-.499, -20, 26.4], [3.999, -20, tip],
+      [-18.999, -11, 24.6], [-14.001, -11, 23.6], [11.001, -20, 23.5], [15.499, -20, 25]]) {
+      expect(roofAt(x, z, x === -.501 ? 26.2 : 40), `roof at ${x}`).toBeCloseTo(top, 2);
+    }
+  });
+
   it.each([true, false])('roofs each house with one slope (low=%s)', low => {
     // Heights straight down onto each house, at two points across its fall.
     const roofAt = (x: number, z: number) => 40 - probe(low, [x, 40, z], [0, -1, 0]).distance;
