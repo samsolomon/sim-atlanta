@@ -1,6 +1,6 @@
 # Winter crowns at 40% · 27 December 2026
 
-Refs #1332. Codex prepared `samsolomon/winter-point` at runtime `c62532afd`. The lead owns review and publication. Refresh the bakes and rebuild the client. There is no new asset or data dependency.
+Refs #1332. Codex prepared `samsolomon/winter-point` at runtime `5934ffeb0`. The lead owns review and publication. Refresh the bakes and rebuild the client. There is no new asset or data dependency.
 
 [Start at 850 and 700 m on Low](../log/winter-point/00-join.webp) · [High at 220 m and Low at night](../log/winter-point/01-close-night.webp)
 
@@ -19,4 +19,10 @@ These matched native crops use ordinary City at 1440 × 900, DPR 1, clear, speed
 | High 220 m | 3,880,786 | 104 | 97 | 317,580 → 330,045 | 0.96% |
 | Low 1200 m night | 1,623,629 | 91 | 82 | 100,752 → 106,177 | 0.42% |
 
-Projected fill sums the clipped front-facing areas of submitted generic veils before depth rejection, counting overlaps. The lower tip adds area. Opacity alone changes no coverage. This is a fill estimate, not a frame time. TypeScript and all 402 tree tests passed.
+Projected fill sums the clipped front-facing areas of submitted generic veils before depth rejection, counting overlaps. The lower tip adds area. Opacity alone changes no coverage. This is a fill estimate, not a frame time. TypeScript and all 404 tree tests passed.
+
+## Leaf drop and leaf-out
+
+[Compare the three versions](../log/winter-point/02-shoulder.webp) in Ansley Park at 220 m and 850 m on both tiers and at the East Portal. The first two columns in each tier restore the original 30% rounded bottom and the 40% point on the same loaded scene. The last uses the updated code. November 12 and 19, 2026 and April 5 and 13, 2027 are at 2 pm local. The vignette uses November 19.
+
+The pointed veil made a small existing patch of grey wider under green leaves in April at 220 m. The limbs still enter below 97% leaf share. The veil now comes in tree by tree below 60–75%, using the existing shared matrix and separate instance counts. Each veil stays at 40% when drawn. Waiting until 25–50% made some trees change width or height by 18.8% in a day, above the 15% limit. Both tiers pass at the earlier transition. A bare January tree follows exactly the same path as before this adjustment. The walk keeps its 35% threshold.
