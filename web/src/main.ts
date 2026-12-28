@@ -997,7 +997,7 @@ async function applyGraphics() {
   // openCity resumes it. Other selections close.
   const followed = follow?.vehicle ?? pendingFollow ?? undefined;
   if (__CITY_STRIP__ && selectedYard) {
-    yardFollowPending = followed?.kind === 'yard';
+    yardFollowPending ||= followed?.kind === 'yard';
     follow?.stop();
   } else if (!followed || followed.kind === 'freight' || followed.kind === 'yard') hideCard();
   else if (followed.kind === 'train') {

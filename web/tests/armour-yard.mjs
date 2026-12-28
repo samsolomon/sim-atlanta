@@ -15,6 +15,11 @@ function releaseCity() {
   resumeCity?.();
   resumeCity = undefined;
 }
+async function waitForCityRequest() {
+  const deadline = Date.now() + 10000;
+  while (!resumeCity && Date.now() < deadline) await sleep(50);
+  assert.ok(resumeCity, 'City rebuild must be waiting for its scene');
+}
 const server=await preview({
   configFile:false, build:{outDir}, logLevel:'error', preview:{host:'127.0.0.1',port:0,open:false},
   plugins:[{
@@ -144,15 +149,27 @@ try {
           const { steps: reversals, error } = await evaluate('window.yardReversalSteps');
           assert.ok(reversals, error);
           console.log(JSON.stringify({reversals}));
+
+          // Choose High while Low is still loading. Both rebuilds must carry the same Follow.
+          holdCity = true;
+          await evaluate("document.querySelector('[data-gfx=low]').click()");
+          await waitForCityRequest();
+          await evaluate("document.querySelector('[data-gfx=high]').click()");
+          const resumeLow = resumeCity;
+          resumeCity = undefined;
+          resumeLow();
+          await waitForCityRequest();
+          releaseCity();
+          await until(`window.stripTest?.cityView.quality==='high' && stripTest.follow?.vehicle?.id===${JSON.stringify(moving)}`);
+          console.log(JSON.stringify({followAfterConsecutiveGraphicsChanges:moving}));
+
           await evaluate("document.querySelector('[data-gfx=low]').click()");
           await until(`window.stripTest?.cityView.quality==='low' && stripTest.follow?.vehicle?.id===${JSON.stringify(moving)}`);
 
           // Pick a regular place result with the yard Follow pending and City still rebuilding.
           holdCity = true;
           await evaluate("document.querySelector('[data-gfx=high]').click()");
-          const heldUntil = Date.now() + 10000;
-          while (!resumeCity && Date.now() < heldUntil) await sleep(50);
-          assert.ok(resumeCity, 'City rebuild must be waiting for its scene');
+          await waitForCityRequest();
           await evaluate(`(() => {
             const field = document.querySelector('input[aria-label="Search Atlanta"]');
             field.value = 'Lenox';
