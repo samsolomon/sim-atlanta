@@ -135,7 +135,29 @@ it.skipIf(!staged)('mounts R16 when the Station never had a North Line', async (
         prepare: function* (_, area) { yield* request.prepare(area.northMount!.rails); },
       });
       expect(mounted.has('r16')).toBe(true);
-      (mounted.get('r16') as import('./sections').TrafficArea).northMount!.disposeBuildings();
+      const row = mounted.get('r16') as import('./sections').TrafficArea;
+      row.northMount!.disposeBuildings();
+      // The running traffic copies roadHeight before the replacement routes are ready.
+      // A Peachtree axle can still be north of the cut while the car straddles it.
+      const { city, roadHeight } = row.connectorBoard;
+      const road = city.roads.find(r => r.name === 'Peachtree Road Northeast'
+        && r.pts.some(([x, z]) => Math.abs(x + 197.1) < .05 && z === -5700))!;
+      const link = city.roads.find(r => r.cls === 'motorway' && r.sub === 'link'
+        && Math.abs(r.pts[0][0] - 996.63) < .05 && Math.abs(r.pts[0][1] + 5810.29) < .05)!;
+      const [x, z] = link.pts[Math.floor(link.pts.length / 2)];
+      const sample = () => [roadHeight(-197.1, -5701, road), roadHeight(x, z, link)];
+      const heights = sample();
+      expect(heights.every(Number.isFinite)).toBe(true);
+      const ground = row.terrainTriangles.geometry;
+      expect(row.terrainTriangles.carvedYields.length).toBeGreaterThan(0);
+      expect(ground.hasAttribute('normal')).toBe(true);
+      expect(ground.hasAttribute('uv')).toBe(true);
+      mounted.delete('r16');
+      row.dispose();
+      expect(row.terrainTriangles.carvedYields).toHaveLength(0);
+      expect(ground.hasAttribute('normal')).toBe(false);
+      expect(ground.hasAttribute('uv')).toBe(false);
+      expect(sample()).toEqual(heights);
     } finally { for (const area of [...mounted.values()].reverse()) area.dispose(); }
   } finally { restore(); }
 }, 30000);

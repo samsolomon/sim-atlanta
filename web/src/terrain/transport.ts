@@ -2629,6 +2629,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
     builtTransports.delete(city);
     clearPiers(city);
     for (const mesh of meshes) { mesh.geometry.dispose(); mesh.material.dispose(); }
+    meshes.length = 0; // Traffic still holds deckAt, which shares this scope.
     map.dispose();
     group.clear();
   } };

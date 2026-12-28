@@ -28,10 +28,23 @@ export function* rampStudySteps(grid: GroundGrid, quality: TerrainQuality, joins
   rampLining(exposed, liningBuilder.quad.bind(liningBuilder));
   const lining = new THREE.Mesh(liningBuilder.geometry(), surface.material);
   lining.name = "Inferred ramp lining, soffit and headers";
+  return {
+    slots, surface, lining, originalHeight: exposed, ...rampSampler(exposed),
+    dispose() {
+      original.geometry.dispose();
+      original.retireForSampling();
+      lining.geometry.dispose();
+      surface.geometry.dispose();
+      surface.material.dispose();
+    },
+  };
+}
+
+// The old traffic may outlive the ramp meshes and their parent scene.
+function rampSampler(exposed: GroundSurface['sampleScene']) {
   const ribbon = {line: lowerAxis, pts: lowerAxis.pts};
   const owners = new WeakSet<P2[]>();
   return {
-    slots, surface, lining, originalHeight: exposed,
     register(axis: P2[]) {
       if (axis.length < 2) return;
       const a = alongOn(ribbon, axis[0]), b = alongOn(ribbon, axis[axis.length - 1]);
@@ -46,7 +59,6 @@ export function* rampStudySteps(grid: GroundGrid, quality: TerrainQuality, joins
       const y = lowerPoint(s.s, offset, exposed);
       return y?.[1] ?? null;
     },
-    dispose() { original.geometry.dispose(); lining.geometry.dispose(); surface.geometry.dispose(); surface.material.dispose(); }
   };
 }
 

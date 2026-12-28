@@ -421,6 +421,17 @@ export class GroundSurface {
     }
   }
 
+  /** After disposal, traffic can still sample the last drawn triangles until its next
+   * rebuild. Keep positions, indices and block starts, but drop the rendering attributes. */
+  retireForSampling() {
+    this.geometry.deleteAttribute('normal');
+    this.geometry.deleteAttribute('uv');
+    // Yield floors can close over the entire scenery build. Sampling the finished
+    // surface reads only the triangles, and a retired surface is never carved again.
+    this.yields = [];
+    this.carveState = undefined;
+  }
+
   /** Scene y on the actual drawn triangle, for placement at this quality. */
   sampleScene(x: number, z: number): number | null {
     const { record, replay } = this.bake;

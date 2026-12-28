@@ -7980,6 +7980,14 @@ The surprise was how little it takes. From 150 metres the shape of the side wind
 
 The hard part was flat panels. Glass and lamps were laid on the smooth curve of the body, but the body is drawn as flat facets, so in places a pillar dipped a centimetre below the paint. A lamp test we wrote passed on a car whose headlight was half covered, because it counted the black housing in front of the lens as lens. Checking every strip against whatever lies under it found more of these than we had seen by eye.
 
+### 2026-12-28 · The ground under a truck
+
+A truck can have one axle on either side of the cut at Brookwood. When the northern board leaves the map, the old traffic still needs to know the height under each wheel until the replacement routes are ready. Asking that small question kept 53.94 MiB alive on High.
+
+The surprise was in the ground. After the roads, houses and bridges had carved their shapes into the hillside, the finished triangles still carried the instructions for carving them. Those instructions alone held on to 30.08 MiB in a heap snapshot. We let them go when the board leaves and kept the triangles for the wheels. The old height sampler now holds 14.03 MiB at the first east row. The truck sits in the same place.
+
+![Traffic beside the I-85 ramp, before and after on High and Low](log/retired-r16.webp)
+
 ### 2026-12-28 · The commonest car was the worst one
 
 [Today's sedan and the new one](log/opus-cars/high-sedan-city.webp) · [Up close](log/opus-cars/midsize-sedan-views.webp)

@@ -6,7 +6,7 @@ import { BoulevardGround, boulevardFloor, boulevardFormation, boulevardPaint, bo
 import { grocerySite, groceryRampCut } from "../city/kroger-725";
 import { drawHulseyGuideway, drawHulseyFurniture, hulseyBuilding, hulseyStock } from '../city/hulsey-yard';
 import { drawRowRailBridges, drawRowRailGround, groundRowTracks, modelledLegacyRail, splitRowRail, type MountedRowTrack, type RowTrackIndex } from './row-rail';
-import { Builder } from '../vignette/geom';
+import { Builder, type P2 } from '../vignette/geom';
 import type { RowRailRun } from '../model/types';
 import { pierObstacles } from '../terrain/pier-clearance';
 import { inConnectorLanes } from '../terrain/connector-paint';
@@ -146,6 +146,18 @@ export type TrafficArea = Area & { connectorBoard: ConnectorBoard; orbitGround?:
   railTracks?: ReadonlyMap<RowRailRun['id'], readonly MountedRowTrack[]>;
   /** The height of one of this area's transport runs' drawn tread at (x, z), or null off it. */
   deckAt?: (x:number,z:number,run:TransportRun)=>number|null };
+
+// A copied traffic sampler can outlive the section until the next quiet frame.
+// Capture only the height functions, never the section generator's disposal scope.
+type DeckHeight = NonNullable<TrafficArea['deckAt']>;
+function pairedDecks(primary: DeckHeight, station: DeckHeight): DeckHeight {
+  return (x, z, run) => primary(x, z, run) ?? station(x, z, run);
+}
+
+function withRamp(stock: ConnectorBoard['roadHeight'], ramp: (x: number, z: number, axis: P2[]) => number | null): ConnectorBoard['roadHeight'] {
+  return (x, z, road) => ramp(x, z, road.pts) ?? stock(x, z, road);
+}
+
 export const bounds: Record<Board, GroundManifest['bounds']> = {
   downtown: { minX: -1000, maxX: 1000, minZ: -1300, maxZ: 700 },
   king: eastBounds, auburn: northBounds,
@@ -597,8 +609,8 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
           stationDeck.group.name = stationRoad.id!;
           area.group.add(stationDeck.group);
         }
-        const deckHeight: typeof decks.deckAt = (x, z, run) =>
-          decks.deckAt(x, z, run) ?? transports[1]?.deckAt(x, z, run) ?? null;
+        // Only the Station has a second deck. A closure here would retain the whole row.
+        const deckHeight = transports[1] ? pairedDecks(decks.deckAt, transports[1].deckAt) : decks.deckAt;
         const nbWays = new Set([28038801, 1416312985, 484857197, 369529900]);
         const nbRuns = id === 'r16' || id === 'brookwood-station' ? data.roads.filter(run => {
           const axis = run.sourceAxis ?? run.pts;
@@ -622,8 +634,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         if (ramp) for (const road of city.roads) {
           if (road.cls === 'motorway' && road.sub === 'link') ramp.register(road.pts);
         }
-        const roadHeight: typeof stockRoadHeight = ramp
-          ? (x,z,road) => ramp.roadHeight(x,z,road.pts) ?? stockRoadHeight(x,z,road) : stockRoadHeight;
+        const roadHeight = ramp ? withRamp(stockRoadHeight, ramp.roadHeight) : stockRoadHeight;
         yield 'piers and road heights';
         const lights = civic ? civicLights(zero) : undefined;
         if (lights) area.group.add(lights.lamps);
@@ -654,6 +665,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
             trail?.dispose();
             ramp?.dispose();
             area.dispose();
+            area.terrainTriangles.retireForSampling();
           },
         });
       } catch (error) { yardStock?.dispose(); hospitalLink?.dispose(); for (const t of transports) t.dispose(); area.dispose(); throw error; }
