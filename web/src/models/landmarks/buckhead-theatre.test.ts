@@ -1,0 +1,48 @@
+import { Box3, Mesh, MeshLambertMaterial } from 'three';
+import { describe, expect, it } from 'vitest';
+import { createLandmarkScene } from '../landmark-scene';
+import { BLADE_TOP, createBuckheadTheatreFar, HALF_FRONT, THEATRE_FRAME, TOWER_TOP } from './buckhead-theatre';
+
+describe('Buckhead Theatre in the Model Lab', () => {
+  it('stays inside its Low and High budgets with two draws', () => {
+    const low = createLandmarkScene('buckhead-theatre', true);
+    const high = createLandmarkScene('buckhead-theatre', false);
+    expect(low.draws).toBe(2);
+    expect(high.draws).toBe(2);
+    expect(low.triangles).toBeLessThanOrEqual(1_800);
+    expect(low.bytes).toBeLessThanOrEqual(100_000);
+    expect(high.triangles).toBeLessThanOrEqual(low.triangles * 6);
+    for (const model of [low, high]) {
+      const box = new Box3().setFromObject(model.group);
+      expect(box.max.y).toBeCloseTo(TOWER_TOP, 3);
+      expect(box.max.y).toBeGreaterThan(BLADE_TOP);
+      model.dispose();
+    }
+  });
+
+  it('keeps Low unpainted so it carries no surface attribute', () => {
+    const model = createLandmarkScene('buckhead-theatre', true);
+    for (const mesh of model.group.children as Mesh[]) expect(mesh.geometry.getAttribute('aSurface')).toBeUndefined();
+    model.dispose();
+  });
+
+  it('lights the panes only at night', () => {
+    const model = createLandmarkScene('buckhead-theatre', false);
+    const lamps = (model.group.children[1] as Mesh).material as MeshLambertMaterial;
+    expect(lamps.emissiveIntensity).toBe(0);
+    model.setNight(1);
+    expect(lamps.emissiveIntensity).toBeGreaterThan(0);
+    model.dispose();
+  });
+
+  it('has a frontage frame matching the OSM east wall', () => {
+    const [c, s] = THEATRE_FRAME.axis;
+    expect(Math.hypot(c, s)).toBeCloseTo(1, 2);
+    expect(HALF_FRONT * 2).toBeCloseTo(Math.hypot(42.8 - 33.7, -7.8 - 21.3), 1);
+  });
+
+  it('has a far form under 100 triangles', () => {
+    const mesh = createBuckheadTheatreFar().children[0] as Mesh;
+    expect(mesh.geometry.getAttribute('position').count / 3).toBeLessThan(100);
+  });
+});

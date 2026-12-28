@@ -1,5 +1,6 @@
 import { Group, Mesh } from 'three';
 import { createArmourShop } from './landmarks/armour-shop';
+import { createBuckheadTheatre } from './landmarks/buckhead-theatre';
 import { createSovereign } from './landmarks/sovereign';
 import { createTerminus } from './landmarks/terminus';
 
@@ -23,6 +24,18 @@ export const LANDMARKS = {
       Top: { pos: [12, 645, 20], target: [12, 0, -4], fov: 52 },
     },
     build: createArmourShop,
+  },
+  'buckhead-theatre': {
+    name: 'Buckhead Theatre',
+    description: 'The 1930 Spanish Baroque theatre on Roswell Road, with Charlie Loudermilk Park across the street.',
+    views: {
+      '¾ front': { pos: [52, 26, 74], target: [-2, 5, 8], fov: 34 },
+      Front: { pos: [0, 8, 37], target: [0, 6.2, 0], fov: 46 },
+      Side: { pos: [84, 30, 44], target: [8, 4, 22], fov: 40 },
+      Rear: { pos: [-22, 34, 108], target: [0, 4, 20], fov: 38 },
+      Top: { pos: [-6, 215, 22.01], target: [-6, 0, 22], fov: 34 },
+    },
+    build: createBuckheadTheatre,
   },
   sovereign: {
     name: '3344 Peachtree · Sovereign',
