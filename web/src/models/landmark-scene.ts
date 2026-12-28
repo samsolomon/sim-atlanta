@@ -1,5 +1,6 @@
 import { Group, Mesh } from 'three';
 import { createArmourShop } from './landmarks/armour-shop';
+import { createParamount, PARAMOUNT_HEIGHT } from './landmarks/paramount';
 import { createParkAvenue, PARK_AVENUE_HEIGHT } from './landmarks/park-avenue';
 import { createRitzResidences, RITZ_HEIGHT } from './landmarks/ritz-residences';
 import { createSovereign } from './landmarks/sovereign';
@@ -69,6 +70,12 @@ export const LANDMARKS = {
     description: 'Curved balconies and a rose medallion crown at 750 Park Avenue.',
     views: towerViews(PARK_AVENUE_HEIGHT, { bearing: 195, tilt: .1, range: 2.3 }),
     build: createParkAvenue,
+  },
+  'paramount': {
+    name: 'The Paramount at Buckhead',
+    description: 'The stone tower with bowed balconies at 3445 Stratford Road.',
+    views: towerViews(PARAMOUNT_HEIGHT, { bearing: 258, tilt: .45, range: 2.4 }),
+    build: createParamount,
   },
 } satisfies Record<string, LandmarkEntry>;
 
