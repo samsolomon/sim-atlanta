@@ -428,6 +428,7 @@ export function createPlaceholder(areas: PlaceholderAreaData[], o: { bridge?: Br
     mesh.raycast = () => {};
     group.add(mesh);
     const e: Entry = { mesh, built, state: 'full', range: [0, built.massEnd], visible: true };
+    if (__CITY_STRIP__) o.bridge?.distant.add(d.area, e);
     meshes.set(d.area.id, e);
     bounds.set(d.area.id, d.area.bounds);
     grounds.set(d.area.id, { area: d.area, ground: d.ground });

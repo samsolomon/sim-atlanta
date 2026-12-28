@@ -3438,6 +3438,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       placeholder.update(ts);
       stream?.tick(ts);
       if (!holdEast) eastFar?.tick(ts);
+      if (__CITY_STRIP__ && bridge?.ready) bridge.distant.update(camera, sun);
       // Night blue with cream ink after dark; white while the opening's white model holds.
       const dark = whiteModel?.phase === 'white' ? 0 : atm.dark;
       placeholder.setNight(dark);
