@@ -91,21 +91,27 @@ describe('The St. Regis in the Model Lab', () => {
     model.dispose();
   });
 
-  it('leaves the shaft walls nearly unlit between a lit base and crown', () => {
+  it('washes the shaft dimly, about a fifth of the crown, with no step above the base', () => {
     const model = createLandmarkScene('st-regis', true);
     const [, lit] = model.group.children as Mesh[];
     const position = lit.geometry.getAttribute('position'), wash = lit.geometry.getAttribute('aWash');
-    const stone = new Set<number>();
-    for (let i = 0; i < position.count; i += 3) {
-      const ys = [0, 1, 2].map(k => position.getY(i + k));
-      if (Math.min(...ys) !== 26 || Math.max(...ys) !== 71) continue;
-      stone.add(wash.getX(i));
+    /** The stone weights drawn at one height by the walls spanning `from` to `to`. */
+    const weights = (from: number, to: number, at: number) => {
+      const found: number[] = [];
+      for (let i = 0; i < position.count; i += 3) {
+        const ys = [0, 1, 2].map(k => position.getY(i + k));
+        if (Math.min(...ys) !== from || Math.max(...ys) !== to) continue;
+        ys.forEach((y, k) => { if (y === at) found.push(wash.getX(i + k)); });
+      }
+      return found.reduce((a, b) => a + b, 0) / found.length;
+    };
+    const crown = weights(71, 83, 71), foot = weights(26, 71, 26), head = weights(26, 71, 71);
+    for (const shaft of [foot, head]) {
+      expect(shaft / crown).toBeGreaterThan(.18);
+      expect(shaft / crown).toBeLessThan(.36);
     }
-    expect(stone.size).toBe(1);
-    // Nearly unlit, against a base and crown washed in the stone's own colour (negative weights).
-    expect(Math.abs([...stone][0])).toBeLessThan(.05);
-    expect(WASH.base).toBeLessThanOrEqual(-.3);
-    expect(WASH.crown).toBeLessThan(WASH.base);
+    expect(Math.abs(weights(0, 26, 26) - foot)).toBeLessThan(.1);
+    expect(Math.abs(weights(0, 26, 0))).toBeGreaterThan(Math.abs(weights(0, 26, 26)));
     expect(WASH.lit).toBeGreaterThan(0);
     model.dispose();
   });

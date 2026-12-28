@@ -21,7 +21,7 @@ const STONE = '#d9d2c3', TRIM = '#eee9dc', GLASS = '#46525f', SLATE = '#5c7b80',
 const WING_ROOF = '#6f978f', PAVING = '#bdb7aa', WATER = '#5f98a8', HEDGE = '#557245', METAL = '#3a3d42';
 
 /** Night weights. Negative glows in the stone's own pale colour (warm white); positive is amber. */
-export const WASH = { shaft: -.02, base: -.6, crown: -.95, lit: 15, dark: 0, canopy: -.8 };
+export const WASH = { shaftFoot: -.31, shaftTop: -.22, base: -.62, baseTop: -.36, crown: -.95, lit: 15, dark: 0, canopy: -.8 };
 
 /** The tower plan: two end pavilions standing 2 m proud of the middle, front and back. */
 const PLAN: P2[] = [
@@ -44,15 +44,15 @@ const EDGES = PLAN.map((p, i) => face(p, PLAN[(i + 1) % PLAN.length]));
 
 interface Parts { body: Builder; lit: Builder; wash: number[]; low: boolean }
 
-/** A quad on the lit mesh, with the night weight its vertices carry. */
-function glow(parts: Parts, corners: number[][], color: string, weight: number) {
+/** A quad on the lit mesh, weighted at night; `upper` fades it toward its last two corners. */
+function glow(parts: Parts, corners: number[][], color: string, weight: number, upper = weight) {
   parts.lit.quad(corners[0], corners[1], corners[2], corners[3], color);
-  for (let i = 0; i < 6; i++) parts.wash.push(weight);
+  parts.wash.push(weight, weight, upper, weight, upper, upper);
 }
 
 /** A rectangle on a face, `out` metres proud of it. */
-function panel(parts: Parts, f: Face, from: number, to: number, y0: number, y1: number, color: string, weight: number, out = .08) {
-  glow(parts, [at(f, from, y0, out), at(f, to, y0, out), at(f, to, y1, out), at(f, from, y1, out)], color, weight);
+function panel(parts: Parts, f: Face, from: number, to: number, y0: number, y1: number, color: string, weight: number, out = .08, upper = weight) {
+  glow(parts, [at(f, from, y0, out), at(f, to, y0, out), at(f, to, y1, out), at(f, from, y1, out)], color, weight, upper);
 }
 
 /** A round head over a window. */
@@ -80,12 +80,15 @@ function tower(parts: Parts) {
   const random = rng(8826);
   const window = () => random() < .62 ? WASH.lit : WASH.dark;
   for (const [i, f] of EDGES.entries()) {
-    for (const [y0, y1, weight] of [[0, BASE_TOP, WASH.base], [BASE_TOP, SHAFT_TOP, WASH.shaft], [SHAFT_TOP, EAVE, WASH.crown]]) {
-      panel(parts, f, 0, f.length, y0, y1, STONE, weight, 0);
+    // The base uplight fades out up its own wall and on into the dim shaft.
+    for (const [y0, y1, foot, head] of [
+      [0, BASE_TOP, WASH.base, WASH.baseTop], [BASE_TOP, SHAFT_TOP, WASH.shaftFoot, WASH.shaftTop], [SHAFT_TOP, EAVE, WASH.crown, WASH.crown],
+    ]) {
+      panel(parts, f, 0, f.length, y0, y1, STONE, foot, 0, head);
     }
     // Cornices: over the base, under the crown and at the eaves.
     if (f.length < 3) continue;
-    for (const y of [BASE_TOP, SHAFT_TOP, EAVE - .9]) panel(parts, f, -.3, f.length + .3, y, y + .9, TRIM, y === BASE_TOP ? WASH.base : WASH.shaft, .3);
+    for (const y of [BASE_TOP, SHAFT_TOP, EAVE - .9]) panel(parts, f, -.3, f.length + .3, y, y + .9, TRIM, y === BASE_TOP ? WASH.baseTop : WASH.shaftTop, .3);
 
     const centre = i === 2 || i === 8;
     const bays = centre ? (low ? 6 : 9) : Math.max(1, Math.round(f.length / (low ? 5.4 : 3.6)));
@@ -190,7 +193,7 @@ function grounds(parts: Parts) {
     const ring: P2[] = [[x0, -12], [x1, -12], [x1, -48], [x0, -48]];
     ring.forEach((p, i) => {
       const f = face(p, ring[(i + 1) % 4]);
-      panel(parts, f, 0, f.length, 0, 10, STONE, WASH.shaft, 0);
+      panel(parts, f, 0, f.length, 0, 10, STONE, WASH.shaftTop, 0);
       if (i === 0) return;
       const bays = low ? 1 : Math.floor(f.length / 4);
       for (let k = 0; k < bays; k++) {

@@ -52,8 +52,28 @@ crest or operator mark.
 ## Lighting
 Photos show dusk: warm-white uplight on the pale stone of the crown and base, most windows lit warm, a column
 of orange-lit balconies on the side, and a dark mansard. No late-night photo was found. The model washes the
-crown and base in the stone's own pale colour, leaves the shaft walls nearly unlit, and lights about 62 % of
+crown and base in the stone's own pale colour, washes the shaft dimly (measured 19 to 25 % of the crown in the night render), and lights about 62 % of
 windows amber in a fixed random pattern. The orange balconies are not modelled.
+
+## Wash colour and strength (for the move to the shared hook)
+All in `web/src/models/landmarks/st-regis.ts`. Each lit vertex carries one `aWash` weight; the size is the strength,
+the sign picks the colour. Positive is the City's warm amber `(.76, .32, .08)`; negative is the surface's own
+vertex colour. To move: give each negative weight that surface's colour as the per-vertex wash colour, use its
+size as the strength, then swap `labNightWash` for the shared hook (one call, at the end of the create function)
+and delete the Lab copy once nothing imports it.
+
+All in `WASH`, on the stone `#dfd5c0` unless named; negative glows in its own colour.
+
+| Surface | Key | Weight |
+|---|---|---|
+| Crown wall | `crown` | -.95 |
+| Base wall, foot to head (graded) | `base` to `baseTop` | -.62 to -.36 |
+| Shaft wall, foot to head (graded) | `shaftFoot` to `shaftTop` | -.31 to -.22 |
+| String courses | `baseTop` at the base, `shaftTop` above | -.36, -.22 |
+| Wing walls | `shaftTop` | -.22 |
+| Portico canopy | `canopy` | -.8 |
+| Lit windows (amber) | `lit` | 15 (warm) |
+| Dark windows | `dark` | 0 |
 
 ## Placement notes
 Front (local +z) faces north-northeast to West Paces Ferry Road. The grounds are flat at y = 0 and need

@@ -1,7 +1,7 @@
 import { Box3, Color, type Group, Mesh, type MeshLambertMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
-import { createBuckheadLibraryFar, JOINT, LIBRARY_FRAME, PINS, SAIL_TOP, sailPoint, SLATE, WASH } from './buckhead-library';
+import { CANOPY, createBuckheadLibraryFar, JOINT, LIBRARY_FRAME, PINS, SAIL_TOP, sailPoint, SLATE, WASH } from './buckhead-library';
 
 /** The night value the lit mesh's shader is actually handed. */
 function nightUniform(model: { group: Group }) {
@@ -88,7 +88,10 @@ describe('Buckhead Library in the Model Lab', () => {
       return hits[hits.length - 1].point.y;
     };
     expect(height(.97, 0)).toBeGreaterThan((height(.97, -.45) + height(.97, .45)) / 2 + .8);
-    const width = (t: number) => Math.abs(sailPoint(0, t, .5)[2] - sailPoint(0, t, -.5)[2]);
+    const width = (t: number) => {
+      const [a, , c] = sailPoint(0, t, -.5), [d, , f] = sailPoint(0, t, .5);
+      return Math.hypot(d - a, f - c);
+    };
     expect(width(1)).toBeGreaterThan(8 * width(0));
     model.dispose();
   });
@@ -124,13 +127,47 @@ describe('Buckhead Library in the Model Lab', () => {
     const position = lit.geometry.getAttribute('position'), colors = lit.geometry.getAttribute('color'), wash = lit.geometry.getAttribute('aWash');
     let sails = 0;
     for (let i = 0; i < position.count; i++) {
-      // Everything lit above the walkway canopies and out from the wall is sail.
-      if (position.getY(i) < 3.7 || position.getZ(i) < 26) continue;
+      // Everything lit above head height and out from the wall is sail or canopy.
+      if (position.getY(i) < 3.4 || position.getZ(i) < 26) continue;
       sails++;
       expect(wash.getX(i)).toBeLessThan(0);
       expect(colors.getZ(i)).toBeGreaterThan(colors.getX(i));
     }
     expect(sails).toBeGreaterThan(20);
+    model.dispose();
+  });
+
+  it('stands the sails beyond the east end of the building, leaving the street front clear', () => {
+    // Local +x is west. The low tip is at the east frame's end, the wide end well past the wall at x = -14.
+    const [tipX] = sailPoint(0, 0, 0), [endX] = sailPoint(0, 1, 0);
+    expect(tipX).toBeLessThanOrEqual(-13);
+    expect(endX).toBeLessThan(-24);
+    // Nothing lit hangs over the facade or either frame, apart from the entrance canopy.
+    const model = createLandmarkScene('buckhead-library', false);
+    model.group.updateMatrixWorld(true);
+    const lit = model.group.children[1] as Mesh;
+    for (let x = -12; x <= 18; x += 2) {
+      if (Math.abs(x - CANOPY.x) <= CANOPY.half + .2) continue;
+      for (const z of [26, 28, 30, 32, 34]) {
+        const hits = new Raycaster(new Vector3(x, 3.4, z), new Vector3(0, 1, 0)).intersectObject(lit);
+        expect(hits.length, `${x},${z}`).toBe(0);
+      }
+    }
+    model.dispose();
+  });
+
+  it.each([true, false])('shades the door with a V canopy running out to the street (low=%s)', low => {
+    const model = createLandmarkScene('buckhead-library', low);
+    model.group.updateMatrixWorld(true);
+    const lit = model.group.children[1] as Mesh;
+    const under = (x: number, z: number) =>
+      new Raycaster(new Vector3(x, 2, z), new Vector3(0, 1, 0)).intersectObject(lit)[0]?.point.y ?? 0;
+    for (const z of [26, 32, 38]) {
+      const middle = under(CANOPY.x + .2, z), west = under(CANOPY.x + 4.2, z), east = under(CANOPY.x - 4.2, z);
+      expect(middle).toBeGreaterThan(3);
+      expect(west).toBeGreaterThan(middle + .8);
+      expect(east).toBeGreaterThan(middle + .8);
+    }
     model.dispose();
   });
 

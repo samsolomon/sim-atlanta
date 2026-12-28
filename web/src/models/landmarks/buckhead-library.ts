@@ -21,12 +21,12 @@ const WING: P2[] = [[-8, -55], [11, -55], [11, -9], [-12, -9]];
 const WING_TOP = 6.2;
 
 export const SLATE = '#7b828d', JOINT = '#646a75';
-const ROOF = '#d8d9d6';
+const ROOF = '#d8d9d6', ROOF_GLASS = '#cdd9e6';
 const METAL_ROOF = '#9aa1a4', SOLAR = '#27364a', DRUM = '#c9cbc6', GLASS = '#3f5661';
 const STEEL = '#25272a', SEAM = '#59636b', SAIL = '#a7b7c6', PAVING = '#b9b5ab', BRONZE = '#4a4038', PATINA = '#4f7265';
 
 /** Night weights. Positive is amber; negative glows in the surface's own cool colour. */
-export const WASH = { glass: 7, canopy: -.9, sail: -.45, path: -6, lantern: 8 };
+export const WASH = { glass: 7, canopy: -.55, sail: -.45, path: -6, lantern: 8 };
 
 interface Parts { body: Builder; lit: Builder; wash: number[]; low: boolean }
 
@@ -124,8 +124,8 @@ function building(parts: Parts) {
 /** The two open black steel frames standing off the street face. */
 function frames(parts: Parts) {
   const { body, low } = parts;
-  for (const [x0, x1, top] of [[-15, -3, 9], [6, 18, 8.4]]) {
-    const z = 28.5;
+  for (const [x0, x1, top] of [[-13, -1, 9], [8, 18, 8.4]]) {
+    const z = 26.4;
     for (const x of [x0, x1]) beam(body, [x, 0, z], [x, top, z], .35);
     for (const y of [3.4, top]) beam(body, [x0, y, z], [x1, y, z], .3);
     if (!low) {
@@ -135,29 +135,36 @@ function frames(parts: Parts) {
   }
 }
 
-/** The low point both sails fan out from. */
-const APEX = [7, 4.2, 31] as const;
+/**
+ * The low point both sails fan out from, at the far end of the east frame, and their line on east
+ * over the walk. Read from aerial imagery, where the frame roof runs straight from the entrance and
+ * the outline only then flares; the north side is in shadow there, so allow a few metres.
+ */
+const APEX = [-13, 4.2, 27] as const;
+const HEADING = 0;
 /** Each sail: reach from the apex, its far edge's mean height, its spread and its swing to the wall. */
 const SAILS = [
-  { radius: 29, high: 10.6, spread: .5, swing: 0 },
-  { radius: 25, high: 8.5, spread: .46, swing: -.13 },
+  { radius: 13.5, high: 11.4, spread: .44, swing: 0 },
+  { radius: 11.5, high: 9, spread: .4, swing: -.1 },
 ];
 /** The far edge rises this far in its middle, and the street side sits this far below the wall side. */
-const ARCH = 1.6, ROLL = 1.4;
+const ARCH = 1.2, ROLL = .8;
+/** A plan point `r` metres along the sails' line. */
+const along = (r: number): P2 => [APEX[0] - r * Math.cos(HEADING), APEX[2] + r * Math.sin(HEADING)];
 
 /** A point on a sail: `t` from the low end (0) to the far edge (1), `u` across from wall to street. */
 export function sailPoint(sail: number, t: number, u: number) {
   const { radius, high, spread, swing } = SAILS[sail];
-  const r = 2 + (radius - 2) * t, angle = swing + u * spread;
+  const r = 1.5 + (radius - 1.5) * t, angle = HEADING + swing + u * spread;
   return [
     APEX[0] - r * Math.cos(angle),
-    APEX[1] + (high - APEX[1]) * t + t * (ARCH * (1 - (2 * u) ** 2) - ROLL * u),
+    APEX[1] + (high - APEX[1]) * t ** 1.5 + t * (ARCH * (1 - (2 * u) ** 2) - ROLL * u),
     APEX[2] + r * Math.sin(angle),
   ];
 }
 
 /** Where each portal's pin meets the sails, as plan positions. */
-export const PINS: P2[] = [[-17.4, 32], [-8.4, 32], [.6, 31.8]];
+export const PINS: P2[] = [along(9.5), along(6.5), along(3.5)];
 
 /**
  * The metal sails over the walkway along the north face: stiff panelled fans, narrow at the low west
@@ -180,7 +187,7 @@ function sails(parts: Parts) {
         undersides.push([under[0], under[1], under[2]], [under[0], under[2], under[3]]);
         // A fine seam along the panel's far side, seen from below.
         if (!low && i < spans - 1) {
-          const t = (i + 1) / spans, d = .12 / (SAILS[sail].radius - 2);
+          const t = (i + 1) / spans, d = .12 / (SAILS[sail].radius - 1.5);
           const u0 = j / across - .5, u1 = (j + 1) / across - .5;
           body.quad(below(sailPoint(sail, t - d, u0), .11), below(sailPoint(sail, t - d, u1), .11),
             below(sailPoint(sail, t + d, u1), .11), below(sailPoint(sail, t + d, u0), .11), SEAM);
@@ -191,15 +198,16 @@ function sails(parts: Parts) {
     }
   }
   // The two mast ends that stand proud of the upper sail's far edge.
-  for (const u of [-.48, -.12]) beam(body, sailPoint(0, .98, u), sailPoint(0, 1.03, u), .45);
+  if (!low) for (const u of [-.48, -.12]) beam(body, sailPoint(0, .98, u), sailPoint(0, 1.03, u), .45);
   // Leaning portals: a raking leg and a beam back to a post by the wall, headed by an upright pin
   // that runs through the lower sail and ends on the underside of the upper one.
   for (const [x, z] of PINS) {
-    const [lowest, highest = lowest] = heightsAt(undersides, x, z);
+    const heights = heightsAt(undersides, x, z);
+    const lowest = heights[0], highest = heights[heights.length - 1];
     const head = lowest - .25;
     beam(body, [x - 2, 0, z + 1], [x, head, z], .45);
-    beam(body, [x, head, z], [x - 2.6, Math.max(1.6, head - 2.6), 27], .35);
-    beam(body, [x - 2.6, 0, 27], [x - 2.6, Math.max(1.6, head - 2.6), 27], .25);
+    beam(body, [x, head, z], [x - 2.6, Math.max(1.6, head - 2.6), 25], .35);
+    beam(body, [x - 2.6, 0, 25], [x - 2.6, Math.max(1.6, head - 2.6), 25], .25);
     beam(body, [x, head - .2, z], [x, highest, z], .25);
   }
 }
@@ -211,23 +219,39 @@ function heightsAt(triangles: number[][][], x: number, z: number) {
     const area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
     const v = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / area;
     const w = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / area;
-    if (v >= 0 && w >= 0 && v + w <= 1) heights.push(a[1] + v * (b[1] - a[1]) + w * (c[1] - a[1]));
+    // A support on a panel seam counts as under it.
+    if (v >= -1e-9 && w >= -1e-9 && v + w <= 1 + 1e-9) heights.push(a[1] + v * (b[1] - a[1]) + w * (c[1] - a[1]));
   }
   return heights.sort((p, q) => p - q);
 }
 
-/** The flat slatted canopy reaching out to the pavement, the paving and the path lights. */
+/**
+ * The glazed entrance canopy, from the door out to the street: two leaves rising from a central
+ * valley, the V of the street photographs. Its line and length are from aerial imagery; its width
+ * and heights are fitted to the photographs.
+ */
+export const CANOPY = { x: 3.2, half: 4.5, from: 24.4, to: 39.4, valley: 3.6, wing: 5.2 };
 function walk(parts: Parts) {
   const { body, low } = parts;
   const flat = (x0: number, x1: number, z0: number, z1: number, y: number, color: string) =>
     body.quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], color);
-  flat(-24, 19, 24, 42, .04, PAVING);
-  flat(-2, 7, 31, 41, 3.5, SAIL);
-  glowQuad(parts, [[-2, 3.42, 31], [7, 3.42, 31], [7, 3.42, 41], [-2, 3.42, 41]], ROOF, WASH.canopy);
-  for (const x of [-1.7, 6.7]) for (const z of [31.5, 40.5]) beam(body, [x, 0, z], [x, 3.5, z], .22);
-  if (!low) for (let z = 31; z <= 41; z += 1.25) beam(body, [-2.1, 3.56, z], [7.1, 3.56, z], .12);
-  for (const x of low ? [-15, -5] : [-19, -15, -10, -5, -1]) {
-    glowQuad(parts, [[x - .25, .07, 31.8], [x - .25, .07, 32.3], [x + .25, .07, 32.3], [x + .25, .07, 31.8]], '#cfe0f0', WASH.path);
+  flat(-28, 19, 22, 41, .04, PAVING);
+  const { x, half, from, to, valley, wing } = CANOPY;
+  for (const side of [-1, 1]) {
+    const edge = x + side * half;
+    const leaf = [[x, valley, from], [x, valley, to], [edge, wing, to], [edge, wing, from]];
+    const top = side < 0 ? [leaf[3], leaf[2], leaf[1], leaf[0]] : leaf;
+    body.quad(top[0], top[1], top[2], top[3], SAIL);
+    glowQuad(parts, leaf.map(([px, py, pz]) => [px, py - .07, pz]), ROOF_GLASS, WASH.canopy);
+    // Glazing bars across each leaf.
+    if (!low) for (let z = from; z <= to; z += 1.25) beam(body, [x, valley + .05, z], [edge, wing + .05, z], .1);
+  }
+  for (const z of [30.5, 38]) beam(body, [x, 0, z], [x, valley, z], .3);
+  if (!low) beam(body, [x, valley - .1, from], [x, valley - .1, to], .18);
+  // Ground lamps beside the walk under the sails.
+  for (const r of low ? [4, 10] : [2, 4.5, 7, 9.5, 12]) {
+    const [px, pz] = along(r);
+    glowQuad(parts, [[px - .25, .07, pz - 2.6], [px - .25, .07, pz - 2.1], [px + .25, .07, pz - 2.1], [px + .25, .07, pz - 2.6]], '#cfe0f0', WASH.path);
   }
 }
 

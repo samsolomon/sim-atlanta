@@ -6,8 +6,8 @@ Code: `web/src/models/landmarks/buckhead-library.ts`.
 ## Cost
 | Form | Triangles | Draws | Geometry bytes (packed) |
 |---|---|---|---|
-| Low (ceiling 600 / 2 / 30 KB) | 556 | 2 | 30,540 |
-| High | 2,772 | 2 | 151,248 |
+| Low (ceiling 600 / 2 / 30 KB) | 528 | 2 | 29,040 |
+| High | 2,904 | 2 | 158,388 |
 | Far (`createBuckheadLibraryFar`) | 40 | 1 | 2,160 |
 
 No textures. The night light is a Lab-only copy of the City hook (`web/src/models/lab-night-wash.ts`) with a
@@ -15,7 +15,7 @@ second tint: negative weights glow in the surface's own colour. City code and sh
 **Placement in City must either reuse the shared hook (folding the second tint into it, as its own reviewed
 change) or price one extra program: High would be 98 of 100.** The washed mesh is double-sided and outside the static batch.
 
-Running total against the 21,932 Low join budget: this model 556 and the St. Regis 777 make 1,333; on the
+Running total against the 21,932 Low join budget: this model 528 and the St. Regis 777 make 1,305; on the
 coordinator's base of about 10,800 for all buildings that is about 12,100. The far forms (40 and 60) have
 been tested for size only and never drawn on screen.
 
@@ -25,8 +25,8 @@ placement would add is still unmeasured.
 
 ## What is in it
 The 1989 Scogin Elam and Bray branch: the slate-shingled block and long reading wing, skylight drum,
-metal wing roof with solar panels, two open steel frames at the street, the two fan-shaped sails (flat panels,
-arched far edges, seams and mast ends at High) on leaning portals, the slatted entrance canopy, path lights, and **The Storyteller** (stag-headed figure on a log,
+metal wing roof with solar panels, two open steel frames at the street, two fan-shaped sails past the east end (flat panels,
+arched far edges, seams and mast ends at High) on leaning portals, the glazed V entrance canopy, path lights, and **The Storyteller** (stag-headed figure on a log,
 two-lantern staff, three dogs), which moved here from the theatre's park in 2017
 ([Rough Draft](https://roughdraftatlanta.com/2017/05/09/bcid-unveils-sculpture-loudermilk-park/)).
 
@@ -43,7 +43,7 @@ Left out: the round window in the walkway wall, interiors, trees and parking. No
 - Roof layout: top-down satellite imagery, looked at only.
 - Storyteller: [Livable Buckhead](https://livablebuckhead.com/developments/the-storyteller-3/).
 
-Stills beside photos: `library-day-sails.jpg` against the ArtsATL dusk end view,
+Stills beside photos: `library-day-sails.jpg` and `library-night-sails.jpg` against the ArtsATL dusk end view,
 `library-day-front.jpg` against its street front.
 
 ## Dimensions
@@ -58,10 +58,34 @@ undersides, small ground lights along the walk, little light from the glass and 
 photo was found, so present-day lighting is unverified. The model follows the old photo: sails, canopy and path
 lights glow pale and cool; the drum, glass and the sculpture's lanterns stay warm.
 
+## Wash colour and strength (for the move to the shared hook)
+All in `web/src/models/landmarks/buckhead-library.ts`. Each lit vertex carries one `aWash` weight; the size is the strength,
+the sign picks the colour. Positive is the City's warm amber `(.76, .32, .08)`; negative is the surface's own
+vertex colour. To move: give each negative weight that surface's colour as the per-vertex wash colour, use its
+size as the strength, then swap `labNightWash` for the shared hook (one call, at the end of the create function)
+and delete the Lab copy once nothing imports it.
+
+| Surface | `WASH` key | Weight | Night colour | Vertex colour |
+|---|---|---|---|---|
+| Sail undersides | `sail` | -.45 | own | `#a7b7c6`, alternate panels `#96a6b6` |
+| Canopy underside | `canopy` | -.55 | own | `#cdd9e6` |
+| Path lights | `path` | -6 | own | `#cfe0f0` |
+| Drum and wall glass | `glass` | 7 | warm | `GLASS` |
+| Storyteller lanterns | `lantern` | 8 | warm | lantern colour in the file |
+
+## Sail position and canopy
+- Source: Esri World Imagery at zoom 20 (0.124 m a pixel). The USGS NAIP export timed out (504) and the USDA
+  server reset the connection. OSM has no canopy outline.
+- Read from the aerial: a straight frame roof runs about 16 m east of the entrance canopy and only then does the
+  outline flare, to about 5.7 m wide some 28 m east. The model puts the sail's low tip at the east frame's end
+  and runs it 13.5 m east. `ArtsATL BuckheadBranch1` agrees: both frames and the canopy are clear of it.
+- Confidence is limited: that side is in shadow, the imagery shows building lean (an 11 m sail can shift a few
+  metres), and nothing separates the sail tip from the frame roof sharply.
+- Canopy: line and 15 m length from the aerial; width, V angle and heights fitted to the street photo.
+
 ## Open
-The street-front photo (ArtsATL `BuckheadBranch1`) shows no sails and a V-shaped canopy over the entrance. The
-model runs the sails along the street face and has no V canopy. That layout is an estimate and may be wrong; a
-site plan or a current photo from the street would settle it.
+The block's north face is mirrored against OSM way 267772928 and the aerial: the real face is flat west of the
+entrance and angles back to the east of it; the model angles back on the west. Not changed in this round.
 
 ## Stills
 `docs/log/lab-village/library-*.jpg`. Builder hours: about 0.6 (estimate).
