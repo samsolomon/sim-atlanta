@@ -11,6 +11,7 @@ import { PICKUP_PAINTS, roadF150Geometry, roadPickupLength } from '../vignette/r
 import type { TerrainCity } from '../terrain/transport-data';
 import { perf, perfOverrides } from '../core/perf';
 import type { Build } from '../core/slice';
+import { bodyGeometry, bodyLength, dealLooks, fleetFor, type BodyId, type BodyKind, type FleetName, type Look } from './traffic-bodies';
 import { POOL, type PoolSink } from './headlight-pools';
 import { legacySignalPositions } from './traffic-signals-legacy';
 import { signalPhase, signalPositions, SIGNAL_MAX_WAIT_S, type CourseSignal } from './traffic-signals';
@@ -90,16 +91,26 @@ type Kind = typeof models[number];
  * a layer takes its own copy, with its own buffers, to add instance attributes to and dispose. */
 type VariantKind = ElectricKind | 'pickupXL';
 const WORK_PICKUP_VARIANT = { kind: 'pickupXL' } as const;
-const templates = new Map<Kind | VariantKind, THREE.BufferGeometry>();
-function carGeometry(kind: Kind | VariantKind) {
-  let template = templates.get(kind);
-  if (!template) {
-    template = kind === 'electricSuv' || kind === 'modelY' || kind === 'robotaxi'
-      ? electricTrafficGeometry(kind) : kindGeometry(kind);
-    templates.set(kind, template);
-  }
-  return template.clone();
+const templates = new Map<string, THREE.BufferGeometry>();
+function template(key: string, build: () => THREE.BufferGeometry) {
+  let geometry = templates.get(key);
+  if (!geometry) templates.set(key, geometry = build());
+  return geometry.clone();
 }
+const carGeometry = (kind: Kind | VariantKind) => template(kind, () => kind === 'electricSuv' || kind === 'modelY' || kind === 'robotaxi'
+  ? electricTrafficGeometry(kind) : kindGeometry(kind));
+const bodyTemplate = (body: BodyId, quality: 'low' | 'high') => template(`${body} ${quality}`, () => bodyGeometry(body, quality));
+/** Build a fleet's bodies one per step, before the layer that draws them: together High's take about 150 ms on a Mac. */
+export function* fleetSteps(name: FleetName, quality: 'low' | 'high'): Build<void> {
+  for (const mix of Object.values(fleetFor(name, quality))) for (const [body] of mix) {
+    const key = `${body} ${quality}`;
+    if (templates.has(key)) continue;
+    templates.set(key, bodyGeometry(body, quality));
+    yield 'car body';
+  }
+}
+/** One instanced draw: a kind, or one shaped body of it. */
+type Batch = Kind | `${BodyKind}:${BodyId}`;
 /** Footprint length by kind: the pickups are the F-150-like traffic form, not the vignette's generic one. */
 const KIND_LENGTH: Record<Kind, number> = { ...LENGTH, pickup: roadPickupLength('xlt') };
 /** Beyond this distance in a lane, every passenger car is under one pixel. */
@@ -136,6 +147,8 @@ export function passengerKind(passenger: number): { kind: Kind; work?: boolean; 
 }
 type RoadHeight = (x: number, z: number, run: VRoad) => number | null;
 export interface RoadTrafficOptions {
+  /** Which shaped cars fill this layer's sedan, SUV and hatch slots (traffic-bodies.ts). Without it they keep the plain kinds. */
+  fleet?: FleetName;
   /** City arterial and freeway layers use electric SUVs. Only arterial courses can draw taxis. */
   electric?: 'arterial' | 'freeway';
   city: TerrainCity;
@@ -179,7 +192,7 @@ function fillTrips(lane: LaneState, seconds: number) {
   for (let i = 0; i < active.length; i++) {
     const trip = trips[i] ??= { start: 0, length: 0 };
     trip.start = (Math.floor((seconds * v + active[i].phase) / period) * period - active[i].phase) / v;
-    trip.length = KIND_LENGTH[active[i].kind];
+    trip.length = active[i].length ?? KIND_LENGTH[active[i].kind];
   }
 }
 export interface TrafficCourse {
@@ -213,6 +226,10 @@ interface Slot {
   threshold: number;
   kind: Kind;
   color: THREE.Color;
+  /** Shaped body and catalogue paint, on layers with a fleet. */
+  look?: Look;
+  batch?: Batch;
+  length?: number;
   /** A pickup eligible for the XL work-truck body. */
   work?: boolean;
   variant?: { kind: VariantKind; color?: THREE.Color };
@@ -327,9 +344,12 @@ export class RoadTraffic {
    * frame. A queue should never need it; opposing lanes pinching at a node are not counted. */
   signalOverlaps = 0;
   private readonly material = vehicleMaterial(this.night, true);
-  private readonly contactAxles = new Map<Kind, ReturnType<typeof outerAxles>>();
-  private readonly meshes = new Map<Kind, THREE.InstancedMesh>();
+  private readonly contactAxles = new Map<Batch, ReturnType<typeof outerAxles>>();
+  private readonly meshes = new Map<Batch, THREE.InstancedMesh>();
   private readonly slots: Slot[];
+  /** The SUV batch far hatches and vans may fold into, and those batches. */
+  private farSuv?: THREE.InstancedMesh;
+  private readonly farFolds: THREE.InstancedMesh[] = [];
   private readonly variantMeshes = new Map<VariantKind, THREE.InstancedMesh>();
   private readonly sharedSuvBodies = new Map<'electricSuv' | 'modelY', THREE.BufferGeometry>();
   private readonly variantCandidates = new Map<THREE.InstancedMesh, (Slot['variant'])[]>();
@@ -404,16 +424,30 @@ export class RoadTraffic {
       }
       variantCounts.set(kind, (variantCounts.get(kind) ?? 0) + 1);
     }
+    const fleet = opts.fleet && fleetFor(opts.fleet, opts.quality);
+    if (fleet) {
+      dealLooks(this.slots, fleet);
+      for (const slot of this.slots) if (slot.look) {
+        slot.color = new THREE.Color(slot.look.hex);
+        slot.batch = `${slot.kind as BodyKind}:${slot.look.body}`;
+        slot.length = bodyLength(slot.look.body);
+      }
+    }
     const work = variantCounts.has('pickupXL');
-    for (const kind of models) {
-      const count = this.slots.filter(s => s.kind === kind).length;
-      if (!count) continue;
-      const capacity = kind === 'suv' && variantCounts.size > 0
-        ? this.slots.filter(s => s.kind === 'suv' || s.kind === 'hatch' || s.kind === 'van').length : count;
-      const mesh = this.carMesh(carGeometry(kind), capacity, fade);
+    for (const kind of models) for (const [i, body] of [...(fleet?.[kind as BodyKind]?.map(([id]) => id) ?? [undefined])].entries()) {
+      const batch: Batch = body ? `${kind as BodyKind}:${body}` : kind;
+      const count = this.slots.filter(s => (s.batch ?? s.kind) === batch).length;
+      // The first SUV batch also takes far hatches and vans (drawVariants), so it is built for them alone too.
+      const takesFar = kind === 'suv' && i === 0 && variantCounts.size > 0 && this.slots.some(s => s.kind === 'suv');
+      if (!count && !takesFar) continue;
+      const capacity = takesFar ? count + this.slots.filter(s => s.kind === 'hatch' || s.kind === 'van').length : count;
+      const mesh = this.carMesh(body ? bodyTemplate(body, opts.quality) : carGeometry(kind), capacity, fade);
       mesh.name = kind;
-      if (opts.fitWheelPlane) this.contactAxles.set(kind, outerAxles(mesh.geometry.getAttribute('position')));
-      this.meshes.set(kind, mesh);
+      if (body) mesh.userData.body = body;
+      if (takesFar) this.farSuv = mesh;
+      if (kind === 'hatch' || kind === 'van') this.farFolds.push(mesh);
+      if (opts.fitWheelPlane) this.contactAxles.set(batch, outerAxles(mesh.geometry.getAttribute('position')));
+      this.meshes.set(batch, mesh);
       if ((variantCounts.size && (kind === 'suv' || kind === 'hatch' || kind === 'van' || kind === 'sedan')) ||
           (work && kind === 'pickup')) this.variantCandidates.set(mesh, []);
     }
@@ -475,7 +509,7 @@ export class RoadTraffic {
   }
 
   private drawVariants(eye: THREE.Vector3, pxPerMetre: number) {
-    const suv = this.meshes.get('suv');
+    const suv = this.farSuv;
     if (!this.variantMeshes.size) return false;
     const sources = [...this.variantCandidates.keys()];
     // If the SUV is present, process it first so folds append after retained instances.
@@ -507,11 +541,10 @@ export class RoadTraffic {
     }
 
     const foldable: THREE.InstancedMesh[] = [];
-    if (suv?.count) for (const kind of ['hatch', 'van'] as const) {
-      const mesh = this.meshes.get(kind);
-      if (!mesh?.count) continue;
+    if (suv?.count) for (const mesh of this.farFolds) {
+      if (!mesh.count) continue;
       const matrices = mesh.instanceMatrix.array;
-      const minDistance = KIND_LENGTH[kind] * pxPerMetre / 12;
+      const minDistance = KIND_LENGTH[mesh.name as Kind] * pxPerMetre / 12;
       let distant = true;
       for (let i = 0; i < mesh.count; i++) {
         const offset = 16 * i + 12;
@@ -851,7 +884,7 @@ export class RoadTraffic {
         if (timed === null) continue;
         const free = THREE.MathUtils.euclideanModulo(seconds * v + slot.phase, period);
         const s = timed ?? rushDistance(free, course, rushHour);
-        const length = KIND_LENGTH[slot.kind], half = length / 2;
+        const length = slot.length ?? KIND_LENGTH[slot.kind], half = length / 2;
         if (!course.closed && (s < half || s > line.length - half)) continue;
         if (view || eye) {
           const c = pointAt(line, course.closed ? THREE.MathUtils.euclideanModulo(s, line.length) : s, this.point);
@@ -880,7 +913,7 @@ export class RoadTraffic {
         const place = this.visible[this.visibleCars] ??= { x, y, z, half: end, ux, uz };
         place.x = x; place.y = y; place.z = z; place.half = end; place.ux = ux; place.uz = uz; place.lane = course;
         this.visibleCars++;
-        const mesh = this.meshes.get(slot.kind)!;
+        const mesh = this.meshes.get(slot.batch ?? slot.kind)!;
         const index = mesh.count++;
         const candidates = this.variantCandidates.get(mesh);
         if (candidates) candidates[index] = slot.variant;
@@ -896,7 +929,7 @@ export class RoadTraffic {
         const m = mesh.instanceMatrix.array as Float32Array, o = index * 16;
         const owner = this.opts.fitWheelPlane && !perfOverrides.wheelPlaneOff && course.roads[Math.min(course.roads.length - 1, Math.floor(line.vertexAt(s)))];
         const p0 = timing ? performance.now() : 0;
-        const plane = owner && this.opts.fitWheelPlane?.(owner, x, z) ? wheelPlane(this.contactAxles.get(slot.kind)!,
+        const plane = owner && this.opts.fitWheelPlane?.(owner, x, z) ? wheelPlane(this.contactAxles.get(slot.batch ?? slot.kind)!,
           (at, px, pz) => this.exactHeight(lane, at, px, pz), s, x, z, ux, uz) : undefined;
         if (timing && plane !== undefined) { this.planeMs += performance.now() - p0; this.planes++; }
         if (plane) {
@@ -953,10 +986,10 @@ export class RoadTraffic {
     this.finish(counts, dirty || folded);
   }
 
-  private readonly meshCounts = new Map<Kind, number>();
+  private readonly meshCounts = new Map<Batch, number>();
 
   /** Upload instance matrices only when a pose or the drawn count changed. */
-  private finish(previous: Map<Kind, number>, dirty: boolean) {
+  private finish(previous: Map<Batch, number>, dirty: boolean) {
     for (const [kind, mesh] of this.meshes) {
       if (!dirty && mesh.count === previous.get(kind)) continue;
       mesh.instanceMatrix.clearUpdateRanges();
@@ -1024,7 +1057,7 @@ export class RoadTraffic {
     for (const [lane, slots] of byLane) {
       const period = lane.line.length + offstage(lane), v = lane.speedMps;
       const trips = slots.map(sl => ({
-        start: (Math.floor((seconds * v + sl.phase) / period) * period - sl.phase) / v, length: KIND_LENGTH[sl.kind] }));
+        start: (Math.floor((seconds * v + sl.phase) / period) * period - sl.phase) / v, length: sl.length ?? KIND_LENGTH[sl.kind] }));
       const pos = this.movingQueues.get(lane)?.at(trips, seconds)
         ?? legacySignalPositions(lane.signals!, lane.line.length, v, trips, seconds);
       slots.forEach((sl, i) => signalled.set(sl, pos[i]));
@@ -1036,7 +1069,7 @@ export class RoadTraffic {
       if (timed === null) continue;
       const free = THREE.MathUtils.euclideanModulo(seconds * slot.lane.speedMps + slot.phase, line.length + offstage(slot.lane));
       const s = timed ?? rushDistance(free, slot.lane, rushHour);
-      const length = KIND_LENGTH[slot.kind], half = length / 2;
+      const length = slot.length ?? KIND_LENGTH[slot.kind], half = length / 2;
       if (!slot.lane.closed && (s < half || s > line.length - half)) continue;
       const axle = (at: number) => {
         if (slot.lane.closed) at = THREE.MathUtils.euclideanModulo(at,line.length);
@@ -1081,7 +1114,7 @@ export class RoadTraffic {
       this.pose.position.set(x, (front.y+rear.y)*.5+.03, z);
       this.pose.rotation.set(-Math.atan2(front.y-rear.y,horizontal), heading, 0, 'YXZ');
       this.pose.updateMatrix();
-      const mesh = this.meshes.get(slot.kind)!;
+      const mesh = this.meshes.get(slot.batch ?? slot.kind)!;
       const opacity = mesh.geometry.getAttribute('tripOpacity');
       if (opacity) {
         const fromStart = slot.lane.fadeStartM ? (s-half) / slot.lane.fadeStartM : 1;
