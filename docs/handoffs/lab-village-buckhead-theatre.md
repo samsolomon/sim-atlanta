@@ -10,8 +10,10 @@ Code: `web/src/models/landmarks/buckhead-theatre.ts`.
 | High | 2,049 | 2 | 147,474 |
 | Far (`createBuckheadTheatreFar`) | 31 | 1 | 1,674 |
 
-No textures, no new programs: StaticLandmarkMaterial for the body (library surfaces on High only) and the
-City's existing `nightWash` material for the lit mesh. In City that lit mesh keeps its own draw.
+No textures. StaticLandmarkMaterial for the body (library surfaces on High only); the lit mesh, which now
+carries the whole front, reuses the existing `nightWash` hook. No new program is expected; confirm at placement
+by diffing `__perf.programs()`. That mesh is outside the static batch, so it keeps its own draw, and the
+front has no library stucco.
 Running total against the 21,932 Low join budget (worker B): 882 full form, 31 far form; cumulative 882.
 
 ## Sources (links only, nothing copied)
@@ -49,6 +51,10 @@ the sign faces show plain lit bars, and the gables above the cornice stay dark.
 ## Left for placement
 `THEATRE_FRAME` gives origin and axis relative to the theatre way's centroid; the park is at its true offset
 across Roswell Road (road not drawn). The park's flat ground will need draping. Build-log entry left to the lead.
+
+Before placing: front layers sit 1–2 cm apart (other landmarks use about 7 cm) and may z-fight at City
+camera distances; Low has only been seen in close Lab views; the far form has not been drawn on screen;
+OSM has a second artwork node near (−29, 25) in this frame, which may be the statue's real position.
 
 ## Stills
 `docs/log/lab-village/theatre-*.jpg`. Builder hours: about 0.6.
