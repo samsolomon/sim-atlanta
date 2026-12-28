@@ -35,7 +35,7 @@ import { createNorthLine, northCar, northLinePaths, northLineTracks } from './mi
 import { civicTrainEdge } from './civic-center';
 import rows from './fixtures/midtown-rail.json';
 import { northWay } from './tiles/north-way';
-import { LINDBERGH } from './tiles/north-turnback';
+import { LINDBERGH } from '../sched/turnback';
 import { mains, shortTurns } from './tiles/north-track';
 import axes from './fixtures/north-axes-study.json';
 import fixes from './fixtures/bus-seams.json';
@@ -319,8 +319,9 @@ describe.skipIf(!staged)('City route sweep with staged board and feed', () => {
       expect(movement.state.s.tier).toBe('inferred');
       expect(movement.state.scheduledStop).toBeUndefined();
       expect(movement.state.nextStop).toBeUndefined();
-      expect(trainCard(movement.state, schedule.routes.get(movement.state.routeId), undefined, undefined, true))
-        .toContain('Estimated movement between timetable trips');
+      const card = trainCard(movement.state, schedule.routes.get(movement.state.routeId), undefined, undefined, true);
+      expect(card).toContain('<h2>Turning back at Lindbergh Center</h2>');
+      expect(card).toContain('Estimated movement between timetable trips <span class="chip inferred">Inferred</span>');
       for (const [i, p] of arrival.positions.entries()) expect(p.distanceTo(movement.positions[i]), 'arrival splice').toBeLessThan(.01);
       const middle = (a + d) / 2;
       const before = render(middle - 0.01, turn.id);

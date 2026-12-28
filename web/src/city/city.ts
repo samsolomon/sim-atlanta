@@ -7,7 +7,7 @@ declare const __CITY_STRIP_MASK__: import('./tiles/packets').Box;
 declare const __CITY_STRIP_TEST__: boolean;
 import type { CityTrainSupplement } from '../core/trains';
 import type { Terminal, TurnbackReader } from '../sched/turnback';
-import { LINDBERGH } from './tiles/north-turnback';
+import { LINDBERGH } from '../sched/turnback';
 import type { MedianDeckAt } from '../terrain/freeway-median';
 import { TerminalRoute } from './terminal-route';
 import { grantFormation } from './grant-street';

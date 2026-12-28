@@ -1,16 +1,9 @@
 import { sceneToLonLat } from '../../core/places';
 import type { TrainState } from '../../model/types';
 import { ease } from '../../sched/engine';
-import type { Terminal, TerminalCall, Turnback, TurnbackDay } from '../../sched/turnback';
+import type { TerminalCall, Turnback, TurnbackDay } from '../../sched/turnback';
 import { CAR_GAP, CAR_LENGTH } from '../../vignette/cq400';
 import { Line, type P2 } from '../../vignette/geom';
-
-export const LINDBERGH: Terminal = {
-  routeId: 'marta:route:RED',
-  arrival: { stop: 'marta:stop:907823', bearing: 180 },
-  departure: { stop: 'marta:stop:907775', bearing: 0 },
-  minSeconds: 120,
-};
 
 const PITCH = CAR_LENGTH + CAR_GAP;
 const EXIT_SECONDS = 58;

@@ -10,6 +10,13 @@ export interface Terminal {
   minSeconds: number;
 }
 
+export const LINDBERGH: Terminal = {
+  routeId: 'marta:route:RED',
+  arrival: { stop: 'marta:stop:907823', bearing: 180 },
+  departure: { stop: 'marta:stop:907775', bearing: 0 },
+  minSeconds: 120,
+};
+
 export interface TerminalCall {
   id: string;
   pathId: string;

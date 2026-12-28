@@ -13,13 +13,13 @@ import { createShellNext } from './ui/next/shell';
 import { lonLatToScene, sceneToLonLat } from './core/places';
 import { sliceInput } from './core/slice';
 import { formatCityCamera, mapMetresPerPixel, mapZoomForScale, parseCityCamera } from './core/camera';
-import { place as stationName, allStopsHTML, busCard, chip, cityFreightCard, crossingCard, freightCard, trainCard } from './map/card';
+import { place as stationName, allStopsHTML, busCard, chip, cityFreightCard, crossingCard, freightCard, trainCard, turnbackWaitingCard } from './map/card';
 import { followStatusHTML } from './map/follow-line';
 import { MODE_COLOR, addStaticLayers, trainsSource } from './map/layers';
 import { addTrainLayer, trainFeatures } from './map/trains';
 import type { LiveBus, CrossingProps, Meta, RoutesFile, TimetableFile, TrackArcProps, VehicleType } from './model/types';
 import { Schedule } from './sched/engine';
-import type { Turnback } from './sched/turnback';
+import { LINDBERGH, type Turnback, type TurnbackReader } from './sched/turnback';
 import { LiveBuses } from './live/buses';
 import { LiveMarta } from './live/marta';
 import { clock } from './core/clock';
@@ -282,6 +282,20 @@ function selectedTurnback() {
   return source.turnbackFor(selectedTrain) ?? (pendingFollow?.id === selectedTrain ? pendingFollow.turnback?.plan : undefined);
 }
 
+let readLindbergh: TurnbackReader | undefined;
+function lindberghTurnbacks() {
+  return readLindbergh ??= schedule.turnbacks(LINDBERGH);
+}
+
+/** A Map link carries a published trip ID. Use the timetable gap to label its card. */
+function mapTurnbackStation(id: string) {
+  if (!__CITY_STRIP__ || !view3d.hidden || source.liveActive) return;
+  for (const { secs, turns, train } of lindberghTurnbacks()(clock.now())) {
+    if (turns.some(({ arrival, departure }) => departure && (id === departure.id || id === arrival.id)
+      && arrival.visibleAt < secs && secs < departure.visibleAt)) return train.headsign;
+  }
+}
+
 function startPendingFollow() {
   if (!pendingFollow || !follow || !diorama || !cityLoading.hidden) return;
   const p = pendingFollow;
@@ -328,8 +342,16 @@ function renderTrainCard() {
   }
   const t = source.find(selectedTrain);
   if (!t) {
-    if (pendingFollow?.id === selectedTrain && pendingFollow.turnback)
+    if (pendingFollow?.id === selectedTrain && pendingFollow.turnback) {
+      const station = schedule.stops.get(LINDBERGH.arrival.stop)?.name;
+      if (__CITY_STRIP__ && station && pendingFollow.turnback.plan.departure)
+        return showCard(turnbackWaitingCard(station, 'Restoring Follow. Loading the train’s track in City.'), true);
       return showCard('<h2>Restoring Follow</h2><p class="sub">Loading the train’s track in City.</p>', true);
+    }
+    const mapStation = selectedCarriedDeparture() || params.get('train') === selectedTrain
+      ? mapTurnbackStation(selectedTrain) : undefined;
+    if (mapStation)
+      return showCard(turnbackWaitingCard(mapStation, 'This trip has no timetable position at the selected time.'), view3d.hidden);
     if (selectedCarriedDeparture())
       return showCard('<h2>Scheduled departure</h2><p class="sub">This trip has no timetable position at the selected time.</p>', view3d.hidden);
     if (follow?.ended?.id === selectedTrain) return showCard('<h2>Train no longer available</h2><p class="sub">Tap another train.</p>', true);
@@ -764,7 +786,7 @@ async function openCity() {
       mapGestures: true,
       whiteModel: overMap ? (cityBuiltOnce ? 'fade' : 'map') : 'paper',
       trains: supplement => source.update(undefined, supplement),
-      terminalTurnbacks: __CITY_STRIP__ ? terminal => schedule.turnbacks(terminal) : undefined,
+      terminalTurnbacks: __CITY_STRIP__ ? terminal => terminal === LINDBERGH ? lindberghTurnbacks() : schedule.turnbacks(terminal) : undefined,
       trainById: __CITY_STRIP__ ? id => source.find(id) : undefined,
       scheduledStreetcarsAt: ms => schedule.trainsAt(new Date(ms)).filter(t => t.routeId === 'marta:route:STREETCAR'),
       stopDistances: (pathId, stopId) => schedule.stopDistances(pathId, stopId),

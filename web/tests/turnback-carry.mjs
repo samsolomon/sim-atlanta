@@ -34,9 +34,12 @@ const arrival = 'marta:trip:27-77520-20270108';
 const turn = 'marta:turnback:27-77520-20270108';
 const departure = 'marta:trip:25-78960-20270108';
 const holdText = 'Estimated movement between timetable trips';
+const turnTitle = 'Turning back at Lindbergh Center';
 const at = '2027-01-08T21:46:59-05:00';
 const card = "document.querySelector('#card-content').innerText";
+const title = "document.querySelector('#card-content h2')?.textContent";
 const showingHold = `${card}.includes(${JSON.stringify(holdText)})`;
+const showingTurnTitle = `${title} === ${JSON.stringify(turnTitle)}`;
 const cars = id => `stripTest.northCars?.()?.some(car => car.userData.trainId === ${JSON.stringify(id)})`;
 const followId = id => `stripTest.follow?.active && stripTest.follow.vehicle?.id === ${JSON.stringify(id)}`;
 const scene = (seconds) => `__scene({offsetMin:${seconds / 60}, conditions:{hour:14,cloud:0}}); true`;
@@ -76,7 +79,8 @@ async function check(name, run) {
       const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 84 });
       writeFileSync(resolve(proof, label + '.jpg'), Buffer.from(data, 'base64'));
     };
-    await run({ evaluate, until, screenshot });
+    const navigate = url => send('Page.navigate', { url });
+    await run({ evaluate, until, screenshot, navigate });
     console.log(`PASS ${name}`);
     return true;
   } catch (error) {
@@ -90,6 +94,33 @@ async function check(name, run) {
 }
 
 async function checkCarry() {
+  const titles = await check('the turnback title matches in City, Map and their frozen links', async ({ evaluate, until, navigate, screenshot }) => {
+    const share = `(() => {
+      document.querySelector('.a2-share').click();
+      document.querySelector('[name=a2-share-mode][value=freeze]').click();
+      const url = document.querySelector('.a2-share-url').textContent;
+      document.querySelector('.a2-share').click();
+      return url;
+    })()`;
+    assert.equal(await evaluate(title), turnTitle, 'City card');
+    const cityLink = await evaluate(share);
+    await evaluate("document.querySelector('.a2-three-d').click(); true");
+    await until("document.querySelector('#view3d').hidden");
+    assert.equal(await evaluate(title), turnTitle, 'Map card');
+    const mapLink = await evaluate(share);
+    for (const link of [cityLink, mapLink]) {
+      const url = new URL(link);
+      assert.equal(url.searchParams.get('train'), departure);
+      assert.ok(url.searchParams.has('t'), 'the link must freeze the hold time');
+      url.searchParams.set('clean', '1');
+      url.searchParams.set('perf', 'silent');
+      await navigate(url.href);
+      const city = link === cityLink;
+      const detail = city ? showingHold : `${card}.includes('This trip has no timetable position')`;
+      await until(`${showingTurnTitle} && ${detail} && !document.querySelector('#card').hidden`);
+      await screenshot(city ? 'shared-city-title' : 'shared-map-title');
+    }
+  });
   const map = await check('published share ID and Map carry across departure', async ({ evaluate, until }) => {
     const shared = await evaluate(`(() => {
       document.querySelector('.a2-share').click();
@@ -136,7 +167,7 @@ async function checkCarry() {
     assert.match(loadingCard, /Restoring Follow/);
     await screenshot('graphics-follow-resumed');
   });
-  return map && returnToCity && graphics;
+  return titles && map && returnToCity && graphics;
 }
 
 async function captureTurn() {
@@ -149,7 +180,7 @@ async function captureTurn() {
     for (const [i, t] of times.entries()) {
       await evaluate(scene(t + 1));
       if (i === 0) await until(`${card}.includes('Timetable; delays not shown')`);
-      if (t === 2) await until(showingHold);
+      if (t === 2) await until(`${showingHold} && ${showingTurnTitle}`);
       if (t === 540) await until(`${card}.includes('Timetable; delays not shown') && !${showingHold}`);
       await evaluate(`(async () => {
         const frame = () => new Promise(requestAnimationFrame);
@@ -167,6 +198,7 @@ async function captureTurn() {
         return true;
       })()`);
       if (t >= 180 && t <= 380) {
+        assert.equal(await evaluate(title), turnTitle);
         const inView = await evaluate(`stripTest.northCars().filter(car => car.userData.trainId === ${JSON.stringify(turn)}).map(car => {
           const p = car.getWorldPosition(car.position.clone()).project(stripTest.camera);
           return p.x > -.95 && p.x < .4 && Math.abs(p.y) < .85;
