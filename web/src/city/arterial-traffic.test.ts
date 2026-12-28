@@ -83,8 +83,8 @@ it.each(['low','high'] as const)('draws repeatable %s traffic within its cap and
   const draws = () => fleet.group.children.filter(o => (o as InstancedMesh).count > 0).length;
   const genericDraws = draws();
   // Low has no batch to fold, so its electric cars add the robotaxi and shared SUV batches to 3 generic ones.
-  // Two sedan and two SUV bodies on Low; three hatch and four SUV bodies on High (traffic-bodies.ts).
-  expect(genericDraws).toBeLessThanOrEqual(quality === 'low' ? 7 : 12);
+  // Five car bodies on Low; three hatch and five SUV bodies on High (traffic-bodies.ts).
+  expect(genericDraws).toBeLessThanOrEqual(quality === 'low' ? 8 : 12);
   fleet.update(noon, .5, undefined, new Vector3(0, 1000, 0), 1500);
   expect(draws()).toBeLessThanOrEqual(genericDraws);
   expect(fleet.group.userData.positionTier).toBe('illustrative');

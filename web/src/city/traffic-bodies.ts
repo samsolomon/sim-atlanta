@@ -1,11 +1,11 @@
 /**
  * The shaped cars City traffic draws (docs/city-traffic-cars.md): which bodies share each kind of
  * slot in each layer, and how their catalogue paints are weighted for the map. Shares are
- * illustrative. Low draws two bodies for sedans and two for SUVs in each layer, a different pair
- * per layer; High draws each body.
+ * illustrative. Low draws five bodies in each layer, a different set per layer. High draws each body.
  */
 import type { BufferGeometry } from 'three';
 import type { CarPaint } from '../vignette/car-parts';
+import { COMPACT_CROSSOVER, COMPACT_CROSSOVER_PAINTS, roadCompactCrossoverGeometry } from '../vignette/road-compact-crossover';
 import { COMPACT_SUV, COMPACT_SUV_PAINTS, roadCompactSuvGeometry } from '../vignette/road-compact-suv';
 import { ELECTRIC_CROSSHATCH, ELECTRIC_CROSSHATCH_PAINTS, roadElectricCrosshatchGeometry } from '../vignette/road-electric-crosshatch';
 import { ELECTRIC_HATCH, ELECTRIC_HATCH_PAINTS, roadElectricHatchGeometry } from '../vignette/road-electric-hatch';
@@ -15,11 +15,13 @@ import { MIDSIZE_SEDAN, MIDSIZE_SEDAN_PAINTS, roadMidsizeSedanGeometry } from '.
 import { MINIVAN, MINIVAN_PAINTS, roadMinivanGeometry } from '../vignette/road-minivan';
 import { OFFROAD_SUV, OFFROAD_SUV_PAINTS, roadOffroadSuvGeometry } from '../vignette/road-offroad-suv';
 import { THREE_ROW_SUV, THREE_ROW_SUV_PAINTS, roadThreeRowSuvGeometry } from '../vignette/road-three-row-suv';
+import { BOX_TRUCK, BOX_TRUCK_PAINTS, STEP_VAN, STEP_VAN_PAINTS, roadBoxTruckGeometry, roadStepVanGeometry } from '../vignette/road-trucks';
+import { WORK_VAN, WORK_VAN_PAINTS, roadWorkVanGeometry } from '../vignette/road-work-van';
 
 /** How a paint reads on City's dark navy roads: a clear colour, white to mid grey, or near-black. */
 export type Tone = 'colour' | 'light' | 'dark';
-/** Shares for the shaped cars. Pickups and vans keep their own palettes, with more black, so dark
- * sits below the 10% the whole street may have. */
+/** Shares for the shaped cars. Pickups keep their own palette, with more black, so dark
+ * sits below the 10% the whole street may have. Vans and box trucks are mostly white (`fleet`). */
 export const TONES: Record<Tone, number> = { colour: .40, light: .54, dark: .06 };
 
 interface Car {
@@ -29,6 +31,8 @@ interface Car {
   /** Catalogue paints by tone, with their weights within it. City's sun lifts silver to near-white,
    * so mid greys carry the most weight among the light paints. */
   tones: Record<Tone, Record<string, number>>;
+  /** Working vehicles skip the street's tones: most are fleet white. */
+  fleet?: Record<string, number>;
 }
 export const BODIES = {
   sedan: { build: roadMidsizeSedanGeometry, size: MIDSIZE_SEDAN, paints: MIDSIZE_SEDAN_PAINTS, tones: {
@@ -43,42 +47,58 @@ export const BODIES = {
     colour: { blue: 5, red: 4 }, light: { white: 2, silver: 2, sonic: 3, steel: 1 }, dark: { black: 1 } } },
   compactSuv: { build: roadCompactSuvGeometry, size: COMPACT_SUV, paints: COMPACT_SUV_PAINTS, tones: {
     colour: { blue: 4, green: 3, red: 3 }, light: { white: 2, silver: 2, urban: 3, meteorite: 1 }, dark: { black: 1 } } },
+  compactCrossover: { build: roadCompactCrossoverGeometry, size: COMPACT_CROSSOVER, paints: COMPACT_CROSSOVER_PAINTS, tones: {
+    colour: { red: 4, green: 3, brown: 2 }, light: { white: 2, pearl: 1, meteor: 4, storm: 1 }, dark: { black: 1 } } },
   threeRowSuv: { build: roadThreeRowSuvGeometry, size: THREE_ROW_SUV, paints: THREE_ROW_SUV_PAINTS, tones: {
     colour: { blue: 4, green: 3, brown: 2 }, light: { white: 2, silver: 2, grey: 3, panthera: 1 }, dark: { black: 1 } } },
   fullSizeSuv: { build: roadFullSizeSuvGeometry, size: FULL_SIZE_SUV, paints: FULL_SIZE_SUV_PAINTS, tones: {
     colour: { blue: 5, red: 4 }, light: { white: 2, pearl: 1, silver: 4, cypress: 1 }, dark: { black: 2, ash: 1 } } },
   offroadSuv: { build: roadOffroadSuvGeometry, size: OFFROAD_SUV, paints: OFFROAD_SUV_PAINTS, tones: {
     colour: { olive: 4, red: 5 }, light: { white: 4, anvil: 1 }, dark: { black: 1, granite: 1, blue: 1 } } },
+  workVan: { build: roadWorkVanGeometry, size: WORK_VAN, paints: WORK_VAN_PAINTS, tones: {
+    colour: { blue: 1, red: 1 }, light: { white: 1, silver: 1 }, dark: { grey: 1, black: 1 } }, fleet: { white: 80, silver: 8, blue: 5, grey: 4, red: 3 } },
+  boxTruck: { build: roadBoxTruckGeometry, size: BOX_TRUCK, paints: BOX_TRUCK_PAINTS, tones: {
+    colour: { red: 1 }, light: { white: 1, silver: 1 }, dark: { black: 1 } }, fleet: { white: 80, silver: 10, red: 10 } },
+  stepVan: { build: roadStepVanGeometry, size: STEP_VAN, paints: STEP_VAN_PAINTS, tones: {
+    colour: {}, light: { white: 1 }, dark: {} }, fleet: { white: 1 } },
 } satisfies Record<string, Car>;
 export type BodyId = keyof typeof BODIES;
 const cars: Record<BodyId, Car> = BODIES;
 
-/** Kinds of slot the shaped cars fill. Trucks, pickups and vans keep their own bodies. */
-export type BodyKind = 'sedan' | 'suv' | 'hatch';
+/** Kinds of slot the shaped cars fill. Pickups and tractor-trailers keep their own bodies. */
+export type BodyKind = 'sedan' | 'suv' | 'hatch' | 'van' | 'box';
 type Mix = readonly (readonly [BodyId, number])[];
 export type Fleet = Partial<Record<BodyKind, Mix>>;
-/** The first body of each mix is its main one. Far hatches and vans join it, or another SUV body when it is off screen (drawVariants). */
+/** The first body of each mix is its main one. Far hatches, vans and other SUV bodies join it, or the next SUV body when it is off screen (drawVariants). */
 export const LOW_FLEETS = {
-  downtown: { sedan: [['sedan', .65], ['hatchback', .35]], suv: [['compactSuv', .70], ['offroadSuv', .30]] },
-  midtown: { sedan: [['sedan', .70], ['crosshatch', .30]], suv: [['threeRowSuv', .55], ['compactSuv', .45]] },
-  connector: { sedan: [['sedan', .70], ['minivan', .30]], suv: [['compactSuv', .60], ['fullSizeSuv', .40]] },
+  downtown: { sedan: [['sedan', .355], ['hatchback', .35], ['compactCrossover', .295]], suv: [['compactSuv', .70], ['offroadSuv', .30]], box: [['boxTruck', 1]] },
+  midtown: { sedan: [['sedan', .505], ['crosshatch', .30], ['compactCrossover', .195]], suv: [['threeRowSuv', .365], ['compactSuv', .45], ['compactCrossover', .185]], box: [['boxTruck', 1]] },
+  connector: { sedan: [['sedan', .505], ['minivan', .30], ['compactCrossover', .195]], suv: [['compactSuv', .60], ['fullSizeSuv', .215], ['compactCrossover', .185]], box: [['boxTruck', 1]] },
 } as const satisfies Record<string, Fleet>;
 export type FleetName = keyof typeof LOW_FLEETS;
 /** The electric hatch is not on sale yet, so it is very rare (Refs #1071). */
 export const HIGH_FLEET: Fleet = {
-  sedan: [['sedan', 1]],
+  sedan: [['sedan', .69], ['compactCrossover', .31]],
   hatch: [['hatchback', .71], ['crosshatch', .25], ['electricHatch', .04]],
-  suv: [['compactSuv', .45], ['threeRowSuv', .25], ['fullSizeSuv', .18], ['offroadSuv', .12]],
+  suv: [['compactSuv', .45], ['compactCrossover', .235], ['threeRowSuv', .115], ['fullSizeSuv', .08], ['offroadSuv', .12]],
+  box: [['boxTruck', 1]],
 };
-export const fleetFor = (name: FleetName, quality: 'low' | 'high'): Fleet => quality === 'low' ? LOW_FLEETS[name] : HIGH_FLEET;
+/** One van body per layer, so the vans add no draw: parcel vans in Midtown, trade vans elsewhere. */
+const HIGH_VANS = { downtown: 'workVan', midtown: 'stepVan', connector: 'workVan' } as const satisfies Record<FleetName, BodyId>;
+export const fleetFor = (name: FleetName, quality: 'low' | 'high'): Fleet => quality === 'low' ? LOW_FLEETS[name] : { ...HIGH_FLEET, van: [[HIGH_VANS[name], 1]] };
 
 export const bodyLength = (id: BodyId) => cars[id].size.length;
+/** The longest body on a slot that is culled by size. Trucks are not. */
+export const LONGEST_BODY = Math.max(...Object.values(cars).filter(car => car !== BODIES.boxTruck).map(car => car.size.length));
 /** High draws the detailed form, Low the City form. */
 export const bodyGeometry = (id: BodyId, quality: 'low' | 'high') => cars[id].build(quality === 'high' ? { near: true } : { near: false, lean: true });
 export const toneOf = (id: BodyId, paint: string) => (Object.keys(TONES) as Tone[]).find(tone => paint in cars[id].tones[tone]);
 
 export interface Look { body: BodyId; paint: string; hex: string }
 export interface Dealt<Lane> { lane: Lane; phase: number; threshold: number; kind: string; variant?: unknown; look?: Look }
+
+/** The two saloon-shaped cars look alike from above, so in one paint they count as the same car. */
+const alike = (id: BodyId) => id === 'hatchback' ? 'sedan' : id;
 
 /** Hand out the option furthest behind its share, so any run of draws keeps the shares. */
 function dealer<T extends string>(options: readonly (readonly [T, number])[]) {
@@ -98,9 +118,9 @@ function dealer<T extends string>(options: readonly (readonly [T, number])[]) {
 }
 
 /**
- * Give every sedan, SUV and hatch slot a body and a catalogue paint. Slots are dealt in the order the
+ * Give every slot of a kind the fleet lists a body and a catalogue paint. Slots are dealt in the order the
  * hourly profile brings them on, so the shares hold at any hour, not only at the busiest. The
- * nearest cars dealt before it in its lane, ahead and behind, may not match in both. No random draw is used and no slot moves.
+ * nearest cars dealt before it in its lane, ahead and behind, may not match in both (`alike` bodies count as one). No random draw is used and no slot moves.
  */
 export function dealLooks<Lane>(slots: readonly Dealt<Lane>[], fleet: Fleet) {
   const lanes = new Map<Lane, Dealt<Lane>[]>();
@@ -115,10 +135,11 @@ export function dealLooks<Lane>(slots: readonly Dealt<Lane>[], fleet: Fleet) {
       const lane = lanes.get(slot.lane) ?? lanes.set(slot.lane, []).get(slot.lane)!;
       const at = lane.filter(other => other.phase < slot.phase).length;
       const near = lane.length ? [lane[(at + lane.length - 1) % lane.length], lane[at % lane.length]] : [];
-      const free = (key: string) => !near.some(other => other.look!.body === id && other.look!.paint === key);
-      const t = tone()!, key = `${id} ${t}`;
-      const next = paint.get(key) ?? paint.set(key, dealer(Object.entries(cars[id].tones[t]))).get(key)!;
-      const choice = next(free) ?? next()!;
+      const free = (key: string) => !near.some(other => alike(other.look!.body) === alike(id) && other.look!.paint === key);
+      const { fleet } = cars[id], t = fleet ? 'fleet' : tone()!, key = `${id} ${t}`;
+      const next = paint.get(key) ?? paint.set(key, dealer(Object.entries(t === 'fleet' ? fleet! : cars[id].tones[t]))).get(key)!;
+      // Working vehicles are mostly one colour, so neighbours may match and the fleet share holds.
+      const choice = (fleet ? undefined : next(free)) ?? next()!;
       slot.look = { body: id, paint: choice, hex: cars[id].paints[choice].hex };
       lane.splice(at, 0, slot);
     }

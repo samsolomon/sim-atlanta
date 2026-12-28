@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { PAINT, carKit, carStats, farCarGeometry, packCar, strip } from './car-parts';
 import { COMPACT_SUV, COMPACT_SUV_PAINTS, roadCompactSuvGeometry } from './road-compact-suv';
 import { MIDSIZE_PICKUP, MIDSIZE_PICKUP_PAINTS, roadMidsizePickupGeometry } from './road-midsize-pickup';
@@ -197,5 +197,40 @@ it("lays the pickup's bed rails and tailgate cap side by side, never one over th
     expect(capped).toBeGreaterThan(500);
     expect.soft(over, `overlap ${JSON.stringify(detail)}`).toEqual([]);
     expect.soft(proud, `overhang ${JSON.stringify(detail)}`).toEqual([]);
+  }
+});
+
+it('sets the City pickup’s tail lamps on its rear corners, not in the air beside them', () => {
+  const g = roadMidsizePickupGeometry({ near: false, lean: true }), mesh = new Mesh(g, new MeshBasicMaterial({ side: DoubleSide })), ray = new Raycaster();
+  const kind = g.getAttribute('aKind'), at = g.getAttribute('position');
+  let lamps = 0;
+  for (let i = 0; i < kind.count; i++) if (kind.getX(i) === 2) {
+    lamps++;
+    // From just behind the lamp, straight on: the body must be right under it.
+    ray.set(new Vector3(at.getX(i) * .999, at.getY(i), at.getZ(i) + .004), new Vector3(0, 0, 1));
+    expect(ray.intersectObject(mesh)[0]?.distance ?? 9, `lamp ${i}`).toBeLessThan(.08);
+  }
+  expect(lamps).toBeGreaterThan(4);
+});
+
+it('closes the pickup’s far wheels in the Low forms, as seen from City’s lowest camera', () => {
+  for (const detail of [{ near: false }, { near: false, lean: true }]) {
+    const mesh = new Mesh(roadMidsizePickupGeometry(detail), new MeshBasicMaterial()), ray = new Raycaster();
+    // From the other side at 18 degrees, under the body, to the inner face of the far wheel.
+    for (const z of [MIDSIZE_PICKUP.length / 2 - .940, MIDSIZE_PICKUP.length / 2 - .940 - MIDSIZE_PICKUP.wheelbase]) {
+      ray.set(new Vector3(0, .20, z), new Vector3(1, 0, 0));
+      expect(ray.intersectObject(mesh)[0]?.point.x ?? 9, JSON.stringify(detail)).toBeLessThan(.75);
+    }
+  }
+});
+
+it('leaves no gap between the pickup’s bed rails and the tail panel at the corners', () => {
+  const mesh = new Mesh(roadMidsizePickupGeometry({ near: true }), new MeshBasicMaterial({ side: DoubleSide })), ray = new Raycaster();
+  for (let x = .815; x < .86; x += .0005) {
+    // Straight ahead at the rail, then straight down a tenth of a millimetre inside that edge.
+    ray.set(new Vector3(x, 1.350, -6), new Vector3(0, 0, 1));
+    const panel = ray.intersectObject(mesh)[0].point.z;
+    ray.set(new Vector3(x, 3, panel + .0016), new Vector3(0, -1, 0));
+    expect(ray.intersectObject(mesh)[0]?.point.y ?? 0, x.toFixed(4)).toBeGreaterThan(1.3);
   }
 });

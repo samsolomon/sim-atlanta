@@ -138,7 +138,7 @@ function stepVanFaces(near: boolean) {
     const x = s * 1.221;
     // Sliding cab door with its window, just behind the front wheel.
     kit.lamp(x, 2.18, nose - .50, .62, .80, 'x', GLASS);
-    kit.lamp(x, .97, rearAxle, 1.02, .50, 'x', DARK);
+    arch(kit, s * 1.222, rearAxle, .72, .51);
     // The hood is narrower than the walk-in body, so a fender carries the arch out to the body side.
     kit.box(s * 1.10, 1.01, (nose + frontAxle + .52) / 2, .23, .58, frontAxle + .52 - nose, BODY);
     arch(kit, s * 1.222, frontAxle, .72, .50);

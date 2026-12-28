@@ -122,6 +122,8 @@ export interface Wheel {
   dish?: string;
   /** Stands clear of the body: keep all of the tread, and close the inner face at every level. */
   open?: boolean;
+  /** Under a tall body: close the lower inner face in the Low forms too, where City's lowest camera sees the far wheels. */
+  low?: boolean;
   /** The one flat colour the Low form uses for the whole wheel face. */
   far?: string;
 }
@@ -133,7 +135,7 @@ export function wheel(kit: CarKit, x: number, z: number, spec: Wheel) {
   const at = (d: number, radius: number, a: number): V => [x + s * d, r + radius * Math.cos(a), z + radius * Math.sin(a)];
   const ring = (d: number, radius: number, m = n) => Array.from({ length: m }, (_, i) => at(d, radius, i * 2 * Math.PI / m));
   const hubPoint: V = [x - s, r, z];
-  // Tread, then shoulder. Only High closes the inner face, below the sill, where a low camera sees it.
+  // Tread, then shoulder. High closes the inner face below the sill, and `low` does so in the Low forms, where a low camera sees it.
   const band = (d0: number, r0: number, d1: number, r1: number, c: string, smooth?: string) => {
     const a = ring(d0, r0), b = ring(d1, r1);
     for (let i = 0; i < n; i++) {
@@ -147,6 +149,7 @@ export function wheel(kit: CarKit, x: number, z: number, spec: Wheel) {
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (spec.open || a[i][1] + a[j][1] < 3 * r) kit.panel([a[i], a[j], b[j], b[i]], TYRE, [x, r, z], `tread${x}${z}`); }
     kit.panel(b, TYRE, hubPoint);
     if (spec.open) kit.panel(a, TYRE, [x, r, z]);
+    else if (spec.low) kit.panel(a.slice(1, -1), TYRE, [x, r, z]);
     kit.panel(ring(face + .012, rim * 1.05, 6), spec.far ?? colour, hubPoint);
     return;
   }
@@ -154,6 +157,7 @@ export function wheel(kit: CarKit, x: number, z: number, spec: Wheel) {
     band(-face, r, face, r, TYRE, `tread${x}${z}`);
     kit.panel(ring(face, r), TYRE, hubPoint);
     if (spec.open) kit.panel(ring(-face, r), TYRE, [x, r, z]);
+    else if (spec.low) kit.panel(ring(-face, r).slice(2, -1), TYRE, [x, r, z]);
     // A spoked wheel at City size reads as a grey disc: rim colour and dish, mixed.
     kit.panel(ring(face + .012, rim, 8), spec.far ?? colour, hubPoint);
     return;

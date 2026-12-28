@@ -8057,3 +8057,12 @@ Looking north from the Buckhead join, eight distant rows held 72,696 building tr
 The Saturday streetcar reaches Centennial Olympic Park at 14:14 and the next trip starts at 14:18. For those four minutes the model now keeps all three sections at the platform. At Dobbs Plaza the two trips meet in the same second. At King Memorial the six-car Green train uses the mapped crossover, clears it, changes ends and returns west. The surprising case was King Historic District. Its last two arrivals had no published return from the stop. City now shows an estimated roll beyond the terminus on the yard lead under the Connector.
 
 [Centennial hold with its position marked Inferred](log/endpoints-1354/centennial-hold.webp) · [All four matched clips](handoffs/public-terminals.md)
+### 2026-12-28 · Parcel trucks on Peachtree
+
+[High before and after](log/opus-cars/city-vans-wide-high-all.webp) · [Close up by day](log/opus-cars/city-vans-day.webp) · [Close up at night](log/opus-cars/city-vans-night.webp)
+
+City traffic gained a RAV4-size crossover, a cargo van, a parcel step van and a 16 ft box truck. The crossover is now one in six of High's 433 slots. The working vehicles are mostly white, because real ones are.
+
+The longest newcomer caused the oddest problem. A layer decides when to stop drawing distant cars by the length of its longest one. At 8.3 metres, the step van kept far traffic in view for longer and used up draws the electric cars needed. In one test sweep, 19 of 242 electric cars turned into ordinary SUVs. Letting distant SUVs share one body brought that down to 7.
+
+We also learned that a sedan and a hatchback in the same blue look like one car copied twice from above. The paint dealer now treats the two as the same shape when it checks a car's neighbours.

@@ -11,7 +11,7 @@ import { PICKUP_PAINTS, roadF150Geometry, roadPickupLength } from '../vignette/r
 import type { TerrainCity } from '../terrain/transport-data';
 import { perf, perfOverrides } from '../core/perf';
 import type { Build } from '../core/slice';
-import { bodyGeometry, bodyLength, dealLooks, fleetFor, type BodyId, type BodyKind, type FleetName, type Look } from './traffic-bodies';
+import { bodyGeometry, bodyLength, dealLooks, fleetFor, LONGEST_BODY, type BodyId, type BodyKind, type FleetName, type Look } from './traffic-bodies';
 import { POOL, type PoolSink } from './headlight-pools';
 import { legacySignalPositions } from './traffic-signals-legacy';
 import { signalPhase, signalPositions, SIGNAL_MAX_WAIT_S, type CourseSignal } from './traffic-signals';
@@ -113,8 +113,8 @@ export function* fleetSteps(name: FleetName, quality: 'low' | 'high'): Build<voi
 type Batch = Kind | `${BodyKind}:${BodyId}`;
 /** Footprint length by kind: the pickups are the F-150-like traffic form, not the vignette's generic one. */
 const KIND_LENGTH: Record<Kind, number> = { ...LENGTH, pickup: roadPickupLength('xlt') };
-/** Beyond this distance in a lane, every passenger car is under one pixel. */
-const LONGEST_CAR = Math.max(...models.filter(kind => !isTruck(kind)).map(kind => KIND_LENGTH[kind]));
+/** Beyond this distance in a lane, every passenger car is under one pixel. The step van is the longest. */
+const LONGEST_CAR = Math.max(LONGEST_BODY, ...models.filter(kind => !isTruck(kind)).map(kind => KIND_LENGTH[kind]));
 /** About 1 in 4 pickups is the work trim (Sam, 2026-11-26). */
 export const WORK_PICKUP_SHARE = 0.25;
 const PICKUP_COLORS = Object.values(PICKUP_PAINTS);
@@ -349,8 +349,7 @@ export class RoadTraffic {
   private readonly contactAxles = new Map<Batch, ReturnType<typeof outerAxles>>();
   private readonly meshes = new Map<Batch, THREE.InstancedMesh>();
   private readonly slots: Slot[];
-  /** The SUV batch far hatches and vans may fold into, and those batches. */
-  /** SUV batches a far hatch or van can join, the main body first. */
+  /** SUV batches a far hatch, van or other SUV body can join, the main body first; and the batches that may join one. */
   private readonly farSuvs: THREE.InstancedMesh[] = [];
   private readonly farFolds: THREE.InstancedMesh[] = [];
   private readonly variantMeshes = new Map<VariantKind, THREE.InstancedMesh>();
@@ -432,7 +431,9 @@ export class RoadTraffic {
       dealLooks(this.slots, fleet);
       for (const slot of this.slots) if (slot.look) {
         slot.color = new THREE.Color(slot.look.hex);
-        slot.batch = `${slot.kind as BodyKind}:${slot.look.body}`;
+        // A body in both the sedan and SUV mixes is one draw, the SUV one.
+        const { body } = slot.look, kind = fleet.suv?.some(([id]) => id === body) ? 'suv' : slot.kind as BodyKind;
+        slot.batch = `${kind}:${body}`;
         slot.length = bodyLength(slot.look.body);
       }
     }
@@ -440,15 +441,16 @@ export class RoadTraffic {
     for (const kind of models) for (const [i, body] of [...(fleet?.[kind as BodyKind]?.map(([id]) => id) ?? [undefined])].entries()) {
       const batch: Batch = body ? `${kind as BodyKind}:${body}` : kind;
       const count = this.slots.filter(s => (s.batch ?? s.kind) === batch).length;
-      // An SUV batch also takes far hatches and vans (drawVariants).
+      // An SUV batch also takes far hatches, vans and other SUV bodies (drawVariants).
       const takesFar = kind === 'suv' && variantCounts.size > 0 && this.slots.some(s => s.kind === 'suv');
       if (!count && !(takesFar && i === 0)) continue;
-      const capacity = takesFar ? count + this.slots.filter(s => s.kind === 'hatch' || s.kind === 'van').length : count;
+      const capacity = takesFar ? this.slots.filter(s => s.kind === 'hatch' || s.kind === 'van' || (s.batch ?? s.kind).startsWith('suv')).length : count;
       const mesh = this.carMesh(body ? bodyTemplate(body, opts.quality) : carGeometry(kind), capacity, fade);
       mesh.name = kind;
       if (body) mesh.userData.body = body;
       if (takesFar) this.farSuvs.push(mesh);
-      if (kind === 'hatch' || kind === 'van') this.farFolds.push(mesh);
+      // Far away one SUV body looks like another, so a second one can pay for an electric car's draw too.
+      if (kind === 'hatch' || kind === 'van' || (takesFar && i > 0)) this.farFolds.push(mesh);
       if (opts.fitWheelPlane) this.contactAxles.set(batch, outerAxles(mesh.geometry.getAttribute('position')));
       this.meshes.set(batch, mesh);
       if ((variantCounts.size && (kind === 'suv' || kind === 'hatch' || kind === 'van' || kind === 'sedan')) ||
@@ -583,9 +585,9 @@ export class RoadTraffic {
         }
         return false;
       });
-      const folds = foldable.filter(source => remaining.includes(source));
       // Far cars join any SUV body still drawn. An electric car may have emptied the main one.
       const target = this.farSuvs.find(mesh => remaining.includes(mesh)) ?? suv;
+      const folds = foldable.filter(source => source !== target && remaining.includes(source));
       let cost = enabled.size + remaining.length;
       const folded = new Set<THREE.InstancedMesh>();
       for (const source of folds) {

@@ -1,6 +1,6 @@
 # Box truck and parcel step van studies
 
-Open `/?view=models&v=boxTruck` or `/?view=models&v=stepVan`. High shows the close form, Low the form City traffic would draw. No badges or lettering. Refs #1071.
+Open `/?view=models&v=boxTruck` or `/?view=models&v=stepVan`. High shows the close form, Low the form City traffic draws. No badges or lettering. Refs #1071.
 
 ## 16 ft box truck
 
@@ -45,7 +45,7 @@ Each is one indexed mesh, one draw, no textures, no new programs.
 | Model | High triangles, bytes | Low triangles, bytes |
 | --- | ---: | ---: |
 | Box truck | 730, 26,230 | 330, 12,050 |
-| Step van | 682, 23,662 | 340, 12,034 |
+| Step van | 684, 23,712 | 342, 12,084 |
 
 Far form: the shared 12-triangle box.
 
