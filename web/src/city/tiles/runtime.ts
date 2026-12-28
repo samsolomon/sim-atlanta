@@ -339,7 +339,7 @@ export class StripRuntime {
           }
           if (mesh) {
             const m = geometry(mesh, masses);
-            release.push(() => m.dispose());
+            if (!atlas) release.push(() => m.dispose());
             if (view) groves[slot] = readGrove(row,m,tier==='high' && slot<2);
             place(group, row, m, this.host.masses);
             if (this.host.packing && !pin) group.children.at(-1)!.name = 'masses/'+row.key;
@@ -361,9 +361,14 @@ export class StripRuntime {
         for (let i = 0; i < items.length; i += concurrency)
           await together(items.slice(i,i+concurrency).map((item,j) => stage(item, i+j)));
         this.reader.active(signal);
+        // Peak already includes the original packets plus a CPU and GPU
+        // copy. Release only draws actually combined after validation.
+        const saved = atlas?.skyline.pack(group) ?? 0;
+        if (atlas) for (const mesh of group.children as Mesh[]) release.push(() => mesh.geometry.dispose());
         atlas?.publish(group);
         await this.host.upload(group, signal);
-        return { value: undefined, dispose, attach: () => {
+        const measured = { ...resident, draws: resident.draws-saved };
+        return { value: undefined, measured, dispose, attach: () => {
           this.reader.active(signal);
           if (pin) {
             this.atlas = atlas;

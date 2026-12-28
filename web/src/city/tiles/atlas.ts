@@ -4,6 +4,7 @@ import { groundMaterial } from '../../terrain/model';
 import type { Row } from './packets';
 import type { Tier } from './selection';
 import { CrownReplay, type Reload } from './crowns';
+import { Skyline } from './skyline';
 import { place } from './upload';
 
 export type Packing = 'mixed' | 'uniform' | 'high';
@@ -67,9 +68,10 @@ export type Tile = {
 };
 
 // Four contiguous cells fit the 16-bit position scale (1600 m < 1638 m).
-// One land draw per block, one skyline per populated leaf. Switch the
+// One land draw per block, adjacent skylines share a draw. Switch the
 // outgoing index ranges synchronously so no frame sees two ground surfaces.
 export class Atlas {
+  readonly skyline = new Skyline();
   readonly tiles = new Map<string,Tile>();
   private blocks = new Map<string,Cell[]>();
   private sheet;
