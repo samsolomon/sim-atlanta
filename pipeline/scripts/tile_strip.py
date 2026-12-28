@@ -44,6 +44,14 @@ def rings(g):
     return [list(r.coords)[:-1] for r in [g.exterior, *g.interiors]]
 
 
+def paint_station_floor(image, left, top):
+    """The street and path layer runs over the lowered rail bed.
+    End it under the two retaining aprons and the Lindbergh Drive deck."""
+    corners = [(2030.88+.976*w-.218*u-left, -7615+.218*w+.976*u-top)
+               for w,u in [(-17,-145),(19,-145),(19,130),(-17,130)]]
+    ImageDraw.Draw(image).polygon(corners, (169,164,149))
+
+
 def pin(index, grid, normals, pixels):
     validate(index.parent, index.name)
     original = json.loads(index.read_bytes())['nodes']
@@ -159,6 +167,7 @@ def _bake(archive, index, out):
     (out/'reserves.json').write_bytes(canonical(reservations))
     image = Image.fromarray(pixels)
     image.paste(ink, mask=ink.getchannel('A'))
+    paint_station_floor(image,l,t)
     unpinned = image
     pixels = np.array(image)
     pin(index, grid, normals, pixels)

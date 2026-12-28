@@ -14,7 +14,7 @@ from tile_footprints import restore, UPTOWN, PLAZA, WINGS, ANNEX, plaza_box
 from tile_reserves import street_returns
 
 from tile_world import BOARD, coverage
-from tile_strip import STRIP, textures
+from tile_strip import STRIP, paint_station_floor, textures
 from tile_strip_audit import audit, checked
 
 
@@ -83,15 +83,27 @@ class CivilBuildingTest(unittest.TestCase):
         self.assertEqual(annex[0][0].intersection(annex[1][0]).area,0)
         self.assertEqual(restore({'id':'other'},tunnel,mask,mask.buffer(-2),[],masks)[0],[])
 
+    def test_street_paint_stops_at_the_track_bed(self):
+        image = Image.new('RGB',(180,350),(93,95,102))
+        paint_station_floor(image,1950,-7810)
+        for u in (-115,80,115,125):
+            for w in (-25,-12,0,12,25):
+                point = (round(80.88+.976*w-.218*u),round(195+.218*w+.976*u))
+                self.assertEqual(image.getpixel(point), (169,164,149) if abs(w)<=12 else (93,95,102))
+
     def test_lindbergh_street_returns_blend_into_the_unchanged_rim(self):
-        world = np.full((61,33),2597,dtype='f4')
-        street_returns(world,1950,-7760)
+        world = np.full((71,37),2597,dtype='f4')
+        street_returns(world,1950,-7810)
         for x,z in [(2005,-7620),(2055,-7610),(2025,-7710),(2075,-7700)]:
-            self.assertTrue(2640 <= world[(z+7760)//5,(x-1950)//5] <= 2665)
+            self.assertTrue(2640 <= world[(z+7810)//5,(x-1950)//5] <= 2665)
+        # Street on either side and immediately behind the north hood.
+        for z, xs in [(-7750,[2035,2085]),(-7775,[2045,2065,2085])]:
+            for x in xs:
+                self.assertTrue(2655 <= world[(z+7810)//5,(x-1950)//5] <= 2665)
         np.testing.assert_array_equal(world[:,[0,-1]],2597)
         # The east sidewalk at u=-40 would otherwise reach 266.1 m,
         # higher than the deck and its paved apron.
-        self.assertLessEqual(world[(-7650+7760)//5,(2060-1950)//5], 2657)
+        self.assertLessEqual(world[(-7650+7810)//5,(2060-1950)//5], 2657)
 
     @unittest.skipUnless(os.getenv('STRIP_WORLD'), 'Needs the local strip bake log')
     def test_baked_footprint_decisions(self):
@@ -218,6 +230,8 @@ class StripTest(unittest.TestCase):
         covers('Lenox','eastPortal',(3353,-10327),(3346,-10339))
         covers('Lenox','tunnel',(3143,-10205))
         covers('Lindbergh Center','cut',(2016,-7575),(2027,-7572),(2048,-7722))
+        self.assertGreaterEqual(by_part['Lindbergh Center','cut']['bounds'][1], -7766)
+        covers('Lindbergh Center','uptown',(2065,-7775))
         covers('Buckhead','median',(2138,-10586))
         covers('Canterbury Junction','split',(2656,-8659),(2669,-8677))
         self.assertFalse(by_part['Lenox','tunnel']['graded'])

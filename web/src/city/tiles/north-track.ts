@@ -102,10 +102,10 @@ export function railCut(key: string, g: BufferGeometry) {
     const x0=(cross(mains[0].pts,stationZ)+cross(mains[1].pts,stationZ))/2;
     for(let i=0;i<p.length;i+=3) {
       const z=z0+p[i+2]/40-stationZ;
-      if(z< -110 || z>137) continue;
+      if(z< -156 || z>137) continue;
       const x=1400+p[i]/40-x0;
       const w=.976*x+.218*z-1, u=.976*z-.218*x;
-      if(u< -99 || u>125) continue;
+      if(u< -150 || u>125) continue;
       const d=Math.abs(w);
       if(d<=19 && !touched.has(i)) touched.set(i,0);
       if(d<=10 || d>=30) continue;
@@ -132,9 +132,16 @@ export function railCut(key: string, g: BufferGeometry) {
       else touched.delete(i);
     }
   }
+  const normal=g.attributes.normal;
   for (const [i,sag] of touched) {
     const z=z0+p[i+2]/40;
-    p[i+1]=Math.min(p[i+1],Math.floor((bed(z)+323.8-.13-sag)*40));
+    const ceiling=Math.floor((bed(z)+323.8-.13-sag)*40);
+    if (p[i+1]<=ceiling) continue;
+    p[i+1]=ceiling;
+    // A former five-metre street step left a dark band across the
+    // lowered floor. Light only the reshaped bed with its actual grade.
+    if (normal && z>=clipZ && z<=-7440)
+      normal.setXYZ(i/3,0,1,(bed(z-1)-bed(z+1))/2);
   }
 }
 

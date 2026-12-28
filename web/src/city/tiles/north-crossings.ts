@@ -1,5 +1,5 @@
 import { drawDeckBands } from '../../terrain/street-bridges';
-import { bed, clipZ, cross, mains, mouthZ } from './north-track';
+import { bed, clipZ, cross, mains, mouthZ, stationZ } from './north-track';
 import type { Row } from './packets';
 import type { Face } from './lindbergh';
 
@@ -63,7 +63,6 @@ export function drawCrossings(quad:Face) {
     const stone='#b7ad9b', shade='#262627';
     panel(clipZ,-3.6,3.6,-2,4.7,'#101116');
     strip(-2.5,4.7,2.5,4.7,shade);
-    strip(-3.6,5.6,3.6,5.6,'#9f9889');
     panel(front,-3.6,3.6,4.7,5.6,stone);
     // Shallow projecting lintel, drip edge and raised coping.
     panel(front+.32,-3.7,3.7,5.16,5.8,'#c9bdac');
@@ -72,9 +71,6 @@ export function drawCrossings(quad:Face) {
     panel(front-.6,-3.7,3.7,5.6,5.8,'#837f79');
     for(const sign of [-1,1]) {
       const j=sign*2.5, k=sign*3.6;
-      strip(k,5.6,k,5.95,stone);
-      strip(k,5.95,k-sign*.3,5.95,'#cec3ae');
-      strip(k-sign*.3,5.95,k-sign*.3,5.6,'#847e72');
       panel(front,j,k,-2,4.7,stone);
       strip(j,-2,j,4.7,shade);
       strip(k,-2,k,5.6,'#918a7d');
@@ -89,29 +85,52 @@ export function drawCrossings(quad:Face) {
       quad(point(j,4.7,front),point(k,4.7,front),point(k,.15,foot),point(j,.15,foot),stone,3);
     }
   }
-  // Both tubes disappear under one retained bank. Join the staggered
-  // roofs at the shorter hood and run the fill back into the ground.
-  const edge=(i:number,w:number,z:number,h:number)=>[cross(mains[i].pts,z)+w,bed(z)+h,z];
-  const left=(z:number,h:number)=>edge(0,3.6,z,h);
-  const right=(z:number,h:number)=>edge(1,-3.6,z,h);
-  quad(left(mouthZ,5.6),right(mouthZ,5.6),right(clipZ,5.6),left(clipZ,5.6),'#9e9989');
-  quad(left(mouthZ,-2),right(mouthZ,-2),right(mouthZ,5.6),left(mouthZ,5.6),'#9c9587');
-  quad(left(mouthZ+.1,4.9),right(mouthZ+.1,4.9),right(mouthZ+.1,5.6),left(mouthZ+.1,5.6),'#baaf99');
-  const bank=(side:number,z:number,h:number,w=3.6)=>edge(side,side?w:-w,z,h);
-  const rear=clipZ-30;
-  quad(bank(0,clipZ,5.6),bank(1,clipZ,5.6),bank(1,rear,-1,7),bank(0,rear,-1,7),'#989576');
-  for (const side of [0,1]) {
-    // A shoulder runs from the coping down into the cut, tapering
-    // around each wing. Return the turf behind the common black caps.
-    const front=side ? -7719 : mouthZ;
-    const shoulder=(z:number,h:number,w:number)=>bank(side,z,h,w);
-    const toe=(z:number)=>shoulder(z,-2,16);
-    const a=shoulder(front,5.6,3.6), b=shoulder(clipZ,5.6,3.6);
-    const c=shoulder(rear,-1,7), d=shoulder(front+7,-.1,3.6);
-    quad(a,b,shoulder(clipZ,4.9,7),shoulder(front,4.9,7),'#82835b');
-    quad(shoulder(front,4.9,7),shoulder(clipZ,4.9,7),toe(clipZ),toe(front),'#999568');
-    quad(b,c,shoulder(rear,-1.2,10),shoulder(clipZ,4.9,7),'#85845a');
-    quad(shoulder(clipZ,4.9,7),shoulder(rear,-1.2,10),toe(rear),toe(clipZ),'#999568');
-    quad(a,shoulder(front,4.9,7),toe(front),d,'#82835b');
+  // B2 class 2 elevations across the closed bores at station -140 m
+  // are 266.0..266.6 m. Extend the street across the roofs, with a
+  // vertical return to the open cut at each of the two staggered lips.
+  const x0=(cross(mains[0].pts,stationZ)+cross(mains[1].pts,stationZ))/2;
+  const street=(x:number,z:number,h=6.4)=>[x,bed(z)+h,z];
+  const edge=(i:number,z:number,w:number,h=6.4)=>street(cross(mains[i].pts,z)+w,z,h);
+  const back=clipZ-15;
+  const paving='#aaa595', stone='#9c9587';
+  const join=(i:number,z:number,h=6.4)=>edge(i,z,i?-3.6:3.6,h);
+  const skirt=(a:number[],b:number[])=>{
+    const lower=([x,y,z]:number[])=>[x,y-2,z];
+    quad(a,b,lower(b),lower(a),stone);
+  };
+  quad(join(0,mouthZ),join(1,mouthZ),join(1,back),join(0,back),paving);
+  skirt(join(0,back),join(1,back));
+  quad(join(0,mouthZ,-2),join(1,mouthZ,-2),join(1,mouthZ),join(0,mouthZ),stone);
+  for(const i of [0,1]) {
+    const front=i?-7719:mouthZ;
+    const sign=i?1:-1;
+    const wall=(z:number,h=6.4)=>edge(i,z,sign*3.6,h);
+    const side=(w:number,z:number,h=6.4)=>street(x0+(1+sign*w-.218*(z-stationZ))/.976,z,h);
+    const inner=(z:number,h=6.4)=>side(16,z,h);
+    const outer=(z:number)=>side(22,z);
+    // End exactly on the two corners of the six-metre station apron.
+    const corner=(w:number,h=6.4)=>{
+      const x=1+sign*w;
+      return street(x0+.976*x+.218*99,stationZ-.976*99+.218*x,h);
+    };
+    // Share the lip vertex with both paving panels. A single long
+    // edge across the change in grade left a dotted crack in the ink.
+    quad(corner(16),corner(22),outer(front),inner(front),paving);
+    const cover=(a:number,b:number)=>{
+      quad(inner(a),outer(a),outer(b),inner(b),paving);
+      quad(inner(a),wall(a),wall(b),inner(b),paving);
+      quad(wall(a),join(i,a),join(i,b),wall(b),paving);
+      skirt(outer(a),outer(b));
+    };
+    if(i) cover(front,mouthZ);
+    cover(mouthZ,back);
+    skirt(corner(22),outer(front));
+    skirt(outer(back),inner(back));
+    skirt(inner(back),wall(back));
+    skirt(wall(back),join(i,back));
+    quad(corner(16,-2),corner(16),inner(front),inner(front,-2),stone);
+    quad(inner(front,-2),wall(front,-2),wall(front),inner(front),stone);
+    quad(wall(front,5.6),join(i,front,5.6),join(i,front),wall(front),'#b7ad9b');
+    if(i) quad(join(i,front,5.6),join(i,mouthZ,5.6),join(i,mouthZ),join(i,front),stone);
   }
 }

@@ -20,3 +20,20 @@ The annex has two distinct roofs over 926 m². Extending solid walls along the n
 ## Reproduction
 
 This is opt-in strip pipeline work. Regenerate the strip from the pinned 18 November 2026 archive, audit the paired release and run the staged tests in `pipeline/scripts/test_tile_strip.py` with `STRIP_WORLD`, `I285_STRIP` and `TILE_INDEX`. Repack the candidate against the application proofs and rebuild with the new pin. Normal builds keep the strip off.
+
+## Lindbergh north cover
+
+[Georgia Statewide B2 2018](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/GA_Statewide_B2_2018/ept.json) class 2 returns show a street on either side of the cut and a level crossing above the closed bores. These medians use 6 m across by 10 m along the tracks. Offsets are relative to the plaza centre, positive east and south. A dash means no ground sample.
+
+| Along | 24 m west | 12 m west | 6 m west | Centre | 6 m east | 12 m east | 24 m east |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| −150 m | 265.9 | 266.1 | 266.2 | 266.2 | 266.3 | 266.3 | 266.5 |
+| −140 m | 266.0 | 266.1 | 266.3 | 266.3 | 266.3 | 266.3 | 266.6 |
+| −130 m | 266.0 | 266.3 | 259.7 | 259.8 | — | 266.2 | 266.3 |
+| −120 m | 265.6 | — | 259.7 | 259.7 | — | 265.8 | 266.3 |
+
+The old excavation continued roughly 110 m beyond the back wall. The new excavation ends one sample behind it. The rest stays reserved as covered ground. The two mouths remain 30 m apart along z. The cover continues the station street 6.4 m above the bed with vertical returns. Both soffits keep 4.7 m clearance.
+
+The apparent paint smudge south of the platforms survived switching off the sun shadow. Resetting the surface normals removed it. The terrain was lowered at runtime but still shaded like the former step from 259.7 to 264 m. Lowered vertices at the station now use the rail grade for their normals. This leaves surrounding street slopes alone.
+
+At the west lip the old steep triangle produced a detached ink line. The retaining apron now reaches the mouth. The cover and apron share vertices at each change of grade so the ink pass cannot see through a seam. The bed colour runs under the apron and stops beneath the road deck, preventing surface path paint from crossing the exposed floor.
