@@ -120,6 +120,26 @@ describe.each(models)('$name', ({ name, build, size, low: ceiling, size30, sideY
       g.dispose();
     }
   });
+  it.runIf(name === 'box truck')('carries its tow mirrors on arms that reach into the cab', () => {
+    for (const near of [false, true]) {
+      const g = build({ near });
+      const position = g.getAttribute('position');
+      const points = Array.from({ length: position.count }, (_, i) => new Vector3().fromBufferAttribute(position, i));
+      const mesh = new Mesh(g, new MeshBasicMaterial({ side: DoubleSide })), ray = new Raycaster();
+      for (const s of [-1, 1]) {
+        const head = points.filter(p => p.x * s > 1.3 && p.y > 1.5 && p.y < 2.1);
+        const z = head.reduce((sum, p) => sum + p.z, 0) / head.length;
+        for (const y of near ? [1.62, 1.98] : [1.98]) {
+          const arm = points.filter(p => p.x * s > .8 && Math.abs(p.y - y) < .025 && Math.abs(p.z - z) < .07);
+          const end = Math.min(...arm.map(p => Math.abs(p.x)));
+          // From the arm's inner end, the cab glass or roof must be overhead: the end is inside the cab.
+          ray.set(new Vector3(s * (end + .001), y + .021, z), new Vector3(0, 1, 0));
+          expect(ray.intersectObject(mesh).some(hit => hit.point.y > y + .03), `near ${near}, side ${s}, arm at ${y}`).toBe(true);
+        }
+      }
+      g.dispose();
+    }
+  });
   it('faces outwards from every side and from above', () => {
     const g = build();
     const mesh = new Mesh(g, new MeshBasicMaterial());

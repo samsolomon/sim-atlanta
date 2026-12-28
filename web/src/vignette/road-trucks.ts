@@ -86,11 +86,12 @@ function boxTruckFaces(near: boolean) {
     kit.panel(door.map(([z, y]) => [x(z, y), y, z]), GLASS, [0, 1.9, cabBack + 1]);
     arch(kit, s * 1.012, frontAxle, .55, .47);
     truckWheel(kit, s * .93, frontAxle, .39, .26);
-    // Tow mirrors on two arms.
-    kit.box(s * 1.28, 1.80, screenBase - .02, .14, .44, .12, TRIM);
-    kit.box(s * 1.12, 1.98, screenBase - .03, .22, .04, .04, TRIM);
+    // Tow mirrors on two arms into the door, behind the foot of the windscreen: the glass leans back.
+    const mirrorZ = screenBase - .38;
+    kit.box(s * 1.28, 1.80, mirrorZ, .14, .44, .12, TRIM);
+    kit.box(s * 1.06, 1.98, mirrorZ, .32, .04, .04, TRIM);
     if (!near) continue;
-    kit.box(s * 1.12, 1.62, screenBase - .03, .22, .04, .04, TRIM);
+    kit.box(s * 1.06, 1.62, mirrorZ, .32, .04, .04, TRIM);
     for (const z of [cabBack + .42, screenBase - .02]) kit.lamp(s * 1.016, 1.11, z, .016, .95, 'x', DARK);
     kit.lamp(s * 1.02, 1.42, cabBack + .58, .17, .05, 'x', DARK);
     kit.lamp(s * .32, 2.345, half - 1.9, .08, .05, 'z', AMBER); // cab roof marker
