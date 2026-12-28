@@ -175,7 +175,7 @@ export function limbGeometry(tapered: boolean) {
 }
 
 /** The see-through crown's opacity over tapered limbs, and over the walk's blunt ones. */
-export const VEIL = 0.3, WALK_VEIL = 0.56;
+export const VEIL = 0.4, WALK_VEIL = 0.56;
 
 /** Limbs and a see-through crown for a set of trees: two instanced meshes over one matrix buffer. */
 export class BareCrowns {

@@ -125,7 +125,7 @@ describe('bare trees', () => {
     expect(walk.d.walkBare!.limbs.count).toBe(kept);
     expect(walk.d.walkBare!.limbs.material).toBe(walk.d.bare.limbs.material);
     expect((walk.d.walkBare!.veil.material as THREE.Material).opacity).toBe(0.56);
-    expect((walk.d.bare.veil.material as THREE.Material).opacity).toBe(0.3);
+    expect((walk.d.bare.veil.material as THREE.Material).opacity).toBe(0.4);
     // Tapered and blunt limbs cost the same triangles.
     expect(walk.d.bare.limbs.geometry.getAttribute('position').count).toBe(walk.d.walkBare!.limbs.geometry.getAttribute('position').count);
     walk.w.setDetail({ farTrees: true });
@@ -148,7 +148,7 @@ describe('bare trees', () => {
       }
       w.setDetail({ farTrees: true });
       expect(d.bare.veil.geometry).toBe(shape);
-      expect((d.bare.veil.material as THREE.Material).opacity).toBe(0.3);
+      expect((d.bare.veil.material as THREE.Material).opacity).toBe(0.4);
     } finally { w.dispose(); }
   });
 

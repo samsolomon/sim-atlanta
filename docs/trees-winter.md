@@ -18,7 +18,7 @@ Only bare ones. From 29 April to 4 November (28 April to 3 November in a leap ye
 
 - **Width is mapped, not estimated.** A large tree's bare crown is held to about its June width, so it reaches over no new street, track or roof.
 - **Limbs** narrow to a near point on every bare tree except the walk's. The triangle count is the same as the blunt ones.
-- **See-through crown:** 30% opaque.
+- **See-through crown:** 40% opaque at every distance. The lower tip reaches the foot of the limbs and overlaps the top of the trunk. The Kendeda walk keeps its original shape and 56% opacity.
 - **Both tiers pick the same large trees,** from the row's full crown list (`largeCrowns` in `trees/rollout.ts`). A crown takes no place if the plan doesn't draw it, such as one cleared for an Ansley traffic island, or if it stands within 18 m of the Kendeda walk, where crowns are cleared or keep their shape. Low still leaves out about half of the tallest trees, as before. That is separate work.
 
 ## Through the year
