@@ -212,16 +212,37 @@ GA 400 costs about **4.4 triangles per metre of carriageway**. That is the packe
 - **Far form:** today's painted road, at no cost. Bridges will read as flat paint until their square loads. That swap needs a look before it ships.
 - **Low lean:** Buckhead station and the stack are the two to cut. Straight stretches at grade can use longer steps. My target is 12,000 Low in every view. That is a target, not a result.
 
-**Does it fit?** The join is unaffected if the squares load as above. The stack had room on 27 December: the [overlap study](../handoffs/ga400-overlap.md) recorded 759,566 Low triangles and 102 draws there without the road. I found no current totals for the other views. They should be measured before the first road PR.
+**Does it fit?** Yes at every view measured, with wide room north of the join. These are today's totals from the City's own budget ledger, before GA 400, the through rail or the malls are added. The limits are 1,500,000 triangles, 220 draws and 98 MiB on Low, and 5,500,000, 220 and 208 MiB on High.
+
+| View, camera target | Low triangles / draws / MiB | High triangles / draws / MiB |
+|---|---:|---:|
+| Join west, 1000, −6400 | 1,471,124 / 193 / 93.7 | 2,421,819 / 196 / 178.4 |
+| Join west, highest while loading | 1,472,268 / 204 / 95.4 | 2,421,819 / 204 / 185.7 |
+| Join east, 2000, −6400 | 987,194 / 123 / 58.3 | 1,465,698 / 126 / 112.4 |
+| Join from the strip side, 2000, −6900 | 814,097 / 109 / 60.7 | 1,038,890 / 109 / 100.8 |
+| Lindbergh, 2059, −7735 | 775,765 / 99 / 60.4 | 942,433 / 103 / 107.5 |
+| Sidney Marcus and I-85 ramps, 2900, −8084 | 775,350 / 99 / 60.4 | 888,722 / 103 / 105.9 |
+| GA 400 mid-strip, 2885, −8700 | 759,524 / 99 / 60.8 | 903,765 / 103 / 107.4 |
+| Red deck over GA 400, 2935, −9265 | 763,580 / 99 / 61.3 | 911,677 / 103 / 108.4 |
+| Median near Bynum, 2640, −9990 | 784,558 / 99 / 61.2 | 864,577 / 101 / 104.1 |
+| Buckhead station, 2165, −10530 | 777,503 / 99 / 60.6 | 930,064 / 103 / 106.2 |
+| Lenox station, 3084, −10173 | 756,032 / 99 / 60.5 | 886,710 / 103 / 105.7 |
+| Phipps, 2724, −10979 | 752,317 / 99 / 60.1 | 779,672 / 99 / 97.8 |
+| Strip-wide, 1500, −8600 from 8 km | 656,099 / 94 / 45.4 | 676,899 / 94 / 67.7 |
+
+- **Buckhead station with everything priced so far** (road 17,000 / 27,200, walls and lid 600, track 14,378 / 20,978) comes to about 809,000 Low and 979,000 High.
+- **The join is the only tight view.** Low has 27,732 triangles and 2.6 MiB left at its highest point, so GA 400 has to stay at zero there.
+- **Programs:** 83 Low and 98 High at the join, 82 and 97 elsewhere. High's limit is 98, so the road can add none.
+- **How it was measured:** the strip-on build of main `94eece258`, 1440 × 900, 540 m orbit, bearing 0, tilt 53, clear March afternoon, one run per tier. Each view was held until the ledger stopped changing for 2.5 s. The join figure matches the earlier skyline study exactly.
+- **Not measured:** heap, frame time, a phone, night, or a view centred on the I-85 stack itself.
 
 ## Open, and who can answer
 
 1. **Track owner:** keep the vertical curve smooth under the Financial Center near station 2010, where the interpolated grade changes by 1.2% in 10 m.
 2. **Track owner:** the North Line seam at z −8040 is outside this table. They report 260.35 there implies a 6.3% climb, and are regrading it under cover.
 3. **Me, before drawing the tunnel:** Financial Center opening heights, wall positions and lid level against photos.
-4. **Me, before road code:** current totals for each view.
-5. **Lead:** the one rebake, once the change list is agreed.
-6. **Anyone with a source:** structural depth at NS and Bynum.
+4. **Lead:** the one rebake, at integration.
+5. **Anyone with a source:** structural depth at NS and Bynum.
 
 ## Through rail ties · 28 December 2026
 
