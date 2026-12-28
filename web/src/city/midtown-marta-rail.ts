@@ -17,6 +17,8 @@ import railRows from './fixtures/midtown-rail.json';
 import { northLineDepths, northLineGuidewaySteps, northLinePiers, northLineProfileSteps, northLineStructure, undersideFaces } from './midtown-marta-guideway';
 import { inConnectorLanes } from '../terrain/connector-paint';
 import { runSync } from '../core/slice';
+import { northTurnback } from './tiles/north-turnback';
+import type { TurnbackDay } from '../sched/turnback';
 
 const service = new Set(['marta:route:RED', 'marta:route:GOLD']);
 type Origin = { lon: number; lat: number };
@@ -92,9 +94,13 @@ export function northCar(run: Run, s: number) {
   const a = points[lo],
     b = points[hi];
   const along = a.along + ((b.along - a.along) * (s - a.s)) / (b.s - a.s);
-  const p = run.line.at(along);
-  const over = along - THREE.MathUtils.clamp(along, 0, run.line.length);
-  return { x: p.x + over * p.dx, z: p.z + over * p.dz, along, dx: p.dx * run.dir, dz: p.dz * run.dir };
+  return northCarAt(run.line, along, run.dir);
+}
+
+function northCarAt(line: Line, along: number, dir: number) {
+  const p = line.at(along);
+  const over = along - THREE.MathUtils.clamp(along, 0, line.length);
+  return { x: p.x + over * p.dx, z: p.z + over * p.dz, along, dx: p.dx * dir, dz: p.dz * dir };
 }
 
 // One cut-and-cover box carries both mains (aerial imagery), so a single headwall
@@ -314,6 +320,7 @@ export function* createNorthLineSteps(
   // which form of R16 is drawn. Never reset the car clock on a handoff.
   let batches: import('./tiles/north-batches').NorthBatches | undefined;
   let through: ReturnType<typeof northWay> | undefined;
+  let turnback: ReturnType<typeof northTurnback> | undefined;
   function connect(way: ReturnType<typeof northWay>, mounted: boolean, distances?: (path:string,stop:string)=>number[]) {
     if ((!__CITY_STRIP__ && import.meta.env.MODE !== 'test') || through) return;
     // Preserve the existing R16 timetable anchors. The dense surveyed
@@ -327,6 +334,21 @@ export function* createNorthLineSteps(
     for (const [id,run] of way.shortTurns(rf,origin,joined)) runs.set(id,run);
     if (distances) for (const [id,run] of runs) run.berths=way.stationBerths(id,run,distances);
     for (const [id,run] of stationPaths) if (!runs.has(id)) runs.set(id,run);
+    if (distances) turnback = northTurnback(way.roads, joined, way.clipZ, (call, count) => {
+      const run = runs.get(call.pathId);
+      if (!run?.berths?.some(b => b.stopS === call.s)) return;
+      const pitch = CAR_LENGTH + CAR_GAP;
+      const centre = call.s + berthShift(call.s, count * pitch - CAR_GAP, run.berths);
+      const place = northCar(run, centre);
+      if (!place) return;
+      const berthOffsets: number[] = [];
+      for (let i = 0; i < count; i++) {
+        const car = northCar(run, centre + ((count - 1) / 2 - i) * pitch);
+        if (!car) return;
+        berthOffsets.push(car.along - place.along);
+      }
+      return { line: run.line, dir: run.dir, along: place.along, berthOffsets };
+    }, origin);
     through=way;
     batches=new way.NorthBatches(way.mesh,darkness,planes.get(lines[0])!);
     way.setR16(mounted);
@@ -451,34 +473,37 @@ export function* createNorthLineSteps(
     for (const pool of pools.values()) pool.count = 0;
     let total = 0;
     for (const t of states) {
-      const run = paths.get(t.pathId),
-        color = colors.get(t.routeId);
-      if (!run || !color || run.route !== t.routeId || !planes.has(run.line)) continue;
+      const run = paths.get(t.pathId);
+      const turning = t.turnback ? turnback?.pose(t) : undefined;
+      const line = turning ? turning.line : run?.line;
+      const dir = turning ? turning.dir : run?.dir;
+      const color = colors.get(t.routeId);
+      if (!line || !dir || !color || (!turning && run?.route !== t.routeId)) continue;
+      const clip = planes.get(turning?.pocket ? current[0] : line);
+      if (!clip) continue;
       const n = Math.max(1, Math.round(t.lengthM.value / CAR_LENGTH));
-      if (
-        t.s.value < run.points[0].s - (n * (CAR_LENGTH + CAR_GAP)) / 2 ||
-        t.s.value > run.points.at(-1)!.s + (n * (CAR_LENGTH + CAR_GAP)) / 2
-      )
-        continue;
-      const centre=t.s.value+(run.berths && t.s.tier!=='live'
-        ? berthShift(t.s.value,n*(CAR_LENGTH+CAR_GAP)-CAR_GAP,run.berths) : 0);
+      const reach = n * (CAR_LENGTH + CAR_GAP) / 2;
+      if (run && (t.s.value < run.points[0].s - reach || t.s.value > run.points.at(-1)!.s + reach)) continue;
+      const bedAt = turning?.pocket ? (s: number) => through!.bed(line.at(s).z) : (s: number) => height(line, s);
+      const centre = t.s.value + (run?.berths && t.s.tier !== 'live'
+        ? berthShift(t.s.value, n * (CAR_LENGTH + CAR_GAP) - CAR_GAP, run.berths) : 0);
+      const clamp = (along: number) => THREE.MathUtils.clamp(along, 0.05, line.length - 2);
       for (let i = 0; i < n; i++) {
-        const place = northCar(run, centre + ((n - 1) / 2 - i) * (CAR_LENGTH + CAR_GAP));
+        const offset = ((n - 1) / 2 - i) * (CAR_LENGTH + CAR_GAP);
+        const alongOffset = turning?.berthOffsets
+          ? THREE.MathUtils.lerp(dir * offset, turning.berthOffsets[i], turning.berthWeight ?? 0) : dir * offset;
+        const place = turning ? northCarAt(line, turning.along + alongOffset, dir) : northCar(run!, centre + offset);
         if (!place) continue;
-        const clamp = (along: number) => THREE.MathUtils.clamp(along, 0.05, run.line.length - 2);
-        const p = run.line.at(clamp(place.along)),
-          ahead = run.line.at(clamp(place.along + run.dir * 2)),
-          back = run.line.at(clamp(place.along - run.dir * 2));
-        const y = height(run.line, clamp(place.along)),
-          front = height(run.line, clamp(place.along + run.dir * 2)),
-          rear = height(run.line, clamp(place.along - run.dir * 2));
+        const { x, z, along, dx, dz } = place;
+        const ahead = line.at(clamp(along + dir * 2)), back = line.at(clamp(along - dir * 2));
+        const y = bedAt(clamp(along)), front = bedAt(clamp(along + dir * 2)), rear = bedAt(clamp(along - dir * 2));
         const role = i === 0 ? 1 : i === n - 1 ? -1 : 0,
-          key = batches ? (role ? 'cab' : 'middle') : [t.routeId, run.dir, role, !!tops].join('/');
+          key = batches ? (role ? 'cab' : 'middle') : [t.routeId, dir, role, !!tops].join('/');
         let pool = pools.get(key);
         if (!pool) {
           pool = {
             geometry: cq400Geometry({ cab: role !== 0, u0: 0, u1: 1 }, color, !!tops),
-            material: cq400Material(color, { value: role }, darkness, planes.get(run.line)),
+            material: cq400Material(color, { value: role }, darkness, clip),
             meshes: [],
             count: 0,
           };
@@ -491,16 +516,16 @@ export function* createNorthLineSteps(
           cars.add(car);
           car.receiveShadow = true;
         }
-        car.position.set(place.x, y, place.z);
+        car.position.set(x, y, z);
         car.rotation.order = 'YXZ';
         car.rotation.set(
           -Math.atan2(front - rear, Math.hypot(ahead.x - back.x, ahead.z - back.z)),
-          Math.atan2(place.dx, place.dz),
+          Math.atan2(dx, dz),
           0,
           'YXZ',
         );
         if (i >= n / 2) car.rotateY(Math.PI);
-        if (tops) articulate(car,run.line,place.along,run.dir*(i>=n/2?-1:1),tops,s=>height(run.line,s));
+        if (tops) articulate(car, line, along, dir * (i >= n / 2 ? -1 : 1), tops, bedAt);
         car.userData.trainId = t.id;
         batches?.add(car,role,color);
         car.userData.consistIndex = i;
@@ -508,17 +533,17 @@ export function* createNorthLineSteps(
         car.visible = true;
         total++;
         const lights = api.lights;
-        if (i === 0 && lights?.active && lights.inRange(place.x, y, place.z)) {
+        if (i === 0 && lights?.active && lights.inRange(x, y, z)) {
           // Ahead of the lead cab on its own track. A pool that runs into the portal lies under the
           // hood and the ground, which hide it, as they hide the cars.
-          const a0 = place.along + run.dir * CAR_LENGTH / 2, a1 = a0 + run.dir * POOL.rail.length;
-          if (a0 > 0.05 && a1 > 0.05 && a0 < run.line.length - 2 && a1 < run.line.length - 2) {
-            const p0 = run.line.at(a0), p1 = run.line.at(a1);
+          const a0 = along + dir * CAR_LENGTH / 2, a1 = a0 + dir * POOL.rail.length;
+          if (a0 > 0.05 && a1 > 0.05 && a0 < line.length - 2 && a1 < line.length - 2) {
+            const p0 = line.at(a0), p1 = line.at(a1);
             // An additive pool beyond the buried end would shine on open land.
             if (through && Math.min(p0.z, p1.z) < through.clipZ) continue;
             cars.updateWorldMatrix(true, false); // the cars' group is the pool's frame of reference
-            const n = new THREE.Vector3(p0.x, height(run.line, a0) - 0.05, p0.z).applyMatrix4(cars.matrixWorld);
-            const f = new THREE.Vector3(p1.x, height(run.line, a1) - 0.05, p1.z).applyMatrix4(cars.matrixWorld);
+            const n = new THREE.Vector3(p0.x, bedAt(a0) - 0.05, p0.z).applyMatrix4(cars.matrixWorld);
+            const f = new THREE.Vector3(p1.x, bedAt(a1) - 0.05, p1.z).applyMatrix4(cars.matrixWorld);
             lights.add(n.x, n.y, n.z, f.x, f.y, f.z, POOL.rail.width, POOL.rail.power);
           }
         }
@@ -556,6 +581,6 @@ export function* createNorthLineSteps(
   // `height` takes the current lines (joined once the row north extends them): map the originals.
   let current: Line[] = lines;
   const mouth = { lines, y: (line: Line, s: number) => height(current[lines.indexOf(line)] ?? line, s) };
-  const api = Object.assign(update, { getBatches: () => batches, connect, extend, prepareExtension, retract, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
+  const api = Object.assign(update, { getBatches: () => batches, turnbacks: (days: TurnbackDay[]) => turnback?.sample(days), connect, extend, prepareExtension, retract, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
   return api;
 }

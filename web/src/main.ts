@@ -13,12 +13,13 @@ import { createShellNext } from './ui/next/shell';
 import { lonLatToScene, sceneToLonLat } from './core/places';
 import { sliceInput } from './core/slice';
 import { formatCityCamera, mapMetresPerPixel, mapZoomForScale, parseCityCamera } from './core/camera';
-import { place as stationName, allStopsHTML, busCard, chip, cityFreightCard, crossingCard, freightCard, trainCard } from './map/card';
+import { place as stationName, allStopsHTML, busCard, chip, cityFreightCard, crossingCard, freightCard, trainCard, turnbackWaitingCard } from './map/card';
 import { followStatusHTML } from './map/follow-line';
 import { MODE_COLOR, addStaticLayers, trainsSource } from './map/layers';
 import { addTrainLayer, trainFeatures } from './map/trains';
 import type { LiveBus, CrossingProps, Meta, RoutesFile, TimetableFile, TrackArcProps, VehicleType } from './model/types';
 import { Schedule } from './sched/engine';
+import { LINDBERGH, type Turnback, type TurnbackReader } from './sched/turnback';
 import { LiveBuses } from './live/buses';
 import { LiveMarta } from './live/marta';
 import { clock } from './core/clock';
@@ -162,6 +163,9 @@ let lastCardHTML = '';
 const HOLIDAY_CARD_KEY = 'holiday-lights';
 let selectedBus: string | null = null;
 let selectedTrain: string | null = null;
+// Map carries the linked departure through the gap until its timetable position appears.
+type TurnbackCarry = { at: { lon: number; lat: number }; plan: Turnback };
+let carriedDeparture: { id: string; turnback?: TurnbackCarry } | null = null;
 let selectedFreight: string | null = null;
 /** The passage the open freight card describes; the same id draws a new train each slot. */
 let freightCardKey = '';
@@ -232,6 +236,7 @@ function hideCard() {
   card.hidden = true;
   selectedBus = null;
   selectedTrain = null;
+  carriedDeparture = null;
   selectedFreight = null;
 }
 function dismissCard() {
@@ -250,17 +255,47 @@ function selection(): Selection {
 function selectedAt(): { lon: number; lat: number } | null {
   const t = selectedTrain ? source.find(selectedTrain) : null;
   if (t && Number.isFinite(t.lon) && Number.isFinite(t.lat)) return { lon: t.lon, lat: t.lat };
+  if (selectedTrain && pendingFollow?.id === selectedTrain && pendingFollow.turnback) return pendingFollow.turnback.at;
   const b = !t && selectedBus && clock.isRealTime() ? buses.current().find((x) => x.id === selectedBus) : null;
   return b ? b.position.value : null;
 }
 function selectedInCityArea() {
-  const at = selectedAt();
+  const at = selectedAt() ?? selectedCarriedDeparture()?.turnback?.at;
   if (!at) return false;
   const [x, z] = lonLatToScene(CITY_ORIGIN, at.lon, at.lat);
   return inCityArea(x, z);
 }
 /** A vehicle carried into City, followed once City is up and its area has mounted. */
-let pendingFollow: { kind: 'train' | 'bus'; id: string; since?: number } | null = null;
+let pendingFollow: {
+  kind: 'train' | 'bus';
+  id: string;
+  since?: number;
+  turnback?: TurnbackCarry;
+} | null = null;
+
+function selectedCarriedDeparture() {
+  return carriedDeparture?.id === selectedTrain ? carriedDeparture : null;
+}
+
+function selectedTurnback() {
+  if (!__CITY_STRIP__ || !selectedTrain) return;
+  return source.turnbackFor(selectedTrain) ?? (pendingFollow?.id === selectedTrain ? pendingFollow.turnback?.plan : undefined);
+}
+
+let readLindbergh: TurnbackReader | undefined;
+function lindberghTurnbacks() {
+  return readLindbergh ??= schedule.turnbacks(LINDBERGH);
+}
+
+/** A Map link carries a published trip ID. Use the timetable gap to label its card. */
+function mapTurnbackStation(id: string) {
+  if (!__CITY_STRIP__ || !view3d.hidden || source.liveActive) return;
+  for (const { secs, turns, train } of lindberghTurnbacks()(clock.now())) {
+    if (turns.some(({ arrival, departure }) => departure && (id === departure.id || id === arrival.id)
+      && arrival.visibleAt < secs && secs < departure.visibleAt)) return train.headsign;
+  }
+}
+
 function startPendingFollow() {
   if (!pendingFollow || !follow || !diorama || !cityLoading.hidden) return;
   const p = pendingFollow;
@@ -277,14 +312,14 @@ function startPendingFollow() {
   // end at a loading edge.
   const [x, z] = lonLatToScene(CITY_ORIGIN, at.lon, at.lat);
   p.since ??= performance.now();
-  if (!diorama.onBoard(x, z)) {
+  const train = p.kind === 'train' ? source.find(p.id) : undefined;
+  if ((p.turnback && !train) || !diorama.onBoard(x, z)) {
     diorama.seek(x, z);
     if (performance.now() - p.since < 20_000) return;
   }
   pendingFollow = null;
   if (p.kind === 'train') {
-    const t = source.find(p.id);
-    if (t) follow.start({ kind: 'train', id: t.id, pathId: t.pathId, tier: t.s.tier });
+    if (train) follow.start({ kind: 'train', id: train.id, pathId: train.pathId, tier: train.s.tier });
     renderTrainCard();
   } else {
     const b = clock.isRealTime() && buses.current().find((x) => x.id === p.id);
@@ -295,6 +330,7 @@ function startPendingFollow() {
 
 function renderTrainCard() {
   if (!selectedTrain) return;
+  if (!selectedCarriedDeparture()) carriedDeparture = null;
   // After a tier handoff the card describes the vehicle now followed (or the one whose follow
   // just ended). It is a continuation, not a new tap: keep the A2c panel where the user left it.
   // Drawn-track facts are recomputed below from the train City draws now.
@@ -306,6 +342,18 @@ function renderTrainCard() {
   }
   const t = source.find(selectedTrain);
   if (!t) {
+    if (pendingFollow?.id === selectedTrain && pendingFollow.turnback) {
+      const station = schedule.stops.get(LINDBERGH.arrival.stop)?.name;
+      if (__CITY_STRIP__ && station && pendingFollow.turnback.plan.departure)
+        return showCard(turnbackWaitingCard(station, 'Restoring Follow. Loading the train’s track in City.'), true);
+      return showCard('<h2>Restoring Follow</h2><p class="sub">Loading the train’s track in City.</p>', true);
+    }
+    const mapStation = selectedCarriedDeparture() || params.get('train') === selectedTrain
+      ? mapTurnbackStation(selectedTrain) : undefined;
+    if (mapStation)
+      return showCard(turnbackWaitingCard(mapStation, 'This trip has no timetable position at the selected time.'), view3d.hidden);
+    if (selectedCarriedDeparture())
+      return showCard('<h2>Scheduled departure</h2><p class="sub">This trip has no timetable position at the selected time.</p>', view3d.hidden);
     if (follow?.ended?.id === selectedTrain) return showCard('<h2>Train no longer available</h2><p class="sub">Tap another train.</p>', true);
     if (selectedTrain === params.get('train')) {
       if (selectedTrain.startsWith('marta:train:') && clock.isRealTime() && !live.firstPollComplete) {
@@ -314,6 +362,10 @@ function renderTrainCard() {
       return showCard('<h2>Train location unavailable</h2><p class="sub">This train has no position for the shared time.</p>');
     }
     return showCard('<h2>That train has finished its trip</h2><p class="sub">Tap another train.</p>');
+  }
+  if (t.id !== selectedTrain) {
+    selectedTrain = t.id;
+    shownKey = t.id;
   }
   showCard(
     trainCard(t, schedule.routes.get(t.routeId), t.nextStop ? schedule.stops.get(t.nextStop) : undefined, schedule.vehicleTypes.get(t.vehicleType),
@@ -692,7 +744,11 @@ async function openCity() {
     follow.stop();
     // The vehicle chosen on the Map supersedes even a link target that has yet to arrive.
     cancelDeferredFollowLink();
-    pendingFollow = { kind: carried.kind, id: carried.id };
+    if (!pendingFollow?.turnback || pendingFollow.id !== carried.id) {
+      // Map has no pose in the timetable gap. Use the last City position to load the track.
+      const turnback = carried.kind === 'train' && !selectedAt() ? selectedCarriedDeparture()?.turnback : undefined;
+      pendingFollow = { kind: carried.kind, id: carried.id, turnback };
+    }
     updateFollowPanel();
   } else hideCard();
   const carriedAt = pendingFollow ? selectedAt() : null;
@@ -729,7 +785,9 @@ async function openCity() {
       },
       mapGestures: true,
       whiteModel: overMap ? (cityBuiltOnce ? 'fade' : 'map') : 'paper',
-      trains: () => source.update(),
+      trains: supplement => source.update(undefined, supplement),
+      terminalTurnbacks: __CITY_STRIP__ ? terminal => terminal === LINDBERGH ? lindberghTurnbacks() : schedule.turnbacks(terminal) : undefined,
+      trainById: __CITY_STRIP__ ? id => source.find(id) : undefined,
       scheduledStreetcarsAt: ms => schedule.trainsAt(new Date(ms)).filter(t => t.routeId === 'marta:route:STREETCAR'),
       stopDistances: (pathId, stopId) => schedule.stopDistances(pathId, stopId),
       clockMs: () => clock.now().getTime(),
@@ -917,8 +975,17 @@ async function applyGraphics() {
   // openCity resumes it. Other selections close.
   const followed = follow?.vehicle ?? pendingFollow ?? undefined;
   if (!followed || followed.kind === 'freight') hideCard();
-  else if (followed.kind === 'train') { selectedTrain = followed.id; selectedBus = selectedFreight = null; }
-  else { selectedBus = followed.id; selectedTrain = selectedFreight = null; }
+  else if (followed.kind === 'train') {
+    selectedTrain = followed.id;
+    selectedBus = selectedFreight = null;
+    const plan = selectedTurnback();
+    const at = selectedAt();
+    if (plan && at) {
+      pendingFollow = { kind: 'train', id: followed.id, turnback: { plan, at } };
+      // The incoming renderer has to supply its own pose before Follow can restart.
+      source.update();
+    }
+  } else { selectedBus = followed.id; selectedTrain = selectedFreight = null; }
   cityLoad++;
   cityAbort?.abort();
   diorama.dispose();
@@ -1014,6 +1081,13 @@ function closeCity(keepMapView = false, writeUrl = true) {
     selectedTrain = followed.id;
     shownKey = followed.id;
   }
+  const turn = selectedTurnback();
+  if (turn) {
+    const at = selectedAt();
+    carriedDeparture = turn.departure ? { id: turn.departure.id, turnback: at ? { plan: turn, at } : undefined } : null;
+    selectedTrain = carriedDeparture?.id ?? turn.arrival.id;
+    shownKey = selectedTrain;
+  }
   const keep = carries(selection(), 'map', clock.isRealTime());
   if (keep) {
     follow?.stop();
@@ -1041,6 +1115,7 @@ function closeCity(keepMapView = false, writeUrl = true) {
   }
   if (import.meta.env.DEV) Object.assign(window, { __diorama: null });
   view3d.hidden = true;
+  if (__CITY_STRIP__ && selectedTrain) source.update();
   if (lastAtm) paintMapAtmosphere?.(lastAtm);
   document.body.classList.remove('in3d');
   shell.setNote(null);
@@ -1349,7 +1424,8 @@ const shellOptions: ShellOptions = {
     }
     // Decide by the view on screen: City still loading has no camera to share yet.
     if (!view3d.hidden && !diorama) return null;
-    const selection = selectedTrain ? { kind: 'train', id: selectedTrain }
+    const turn = selectedTurnback();
+    const selection = selectedTrain ? { kind: 'train', id: turn?.departure?.id ?? turn?.arrival.id ?? selectedTrain }
       : selectedBus ? { kind: 'bus', id: selectedBus } : selectedFreight ? { kind: 'freight', id: selectedFreight } : undefined;
     if (diorama) {
       const t = diorama.target(), c = diorama.camera();
@@ -1402,7 +1478,7 @@ setInterval(() => {
     keepSharedCamera = true;
     if (params.has('train')) {
       selectedTrain = params.get('train');
-      source.update(now);
+      if (!__CITY_STRIP__ || !diorama) source.update(now);
     }
     else if (params.has('bus')) selectedBus = params.get('bus');
     else if (diorama && ['illustrative:freight:downtown', 'illustrative:freight:norcross'].includes(params.get('freight') ?? '')) {
@@ -1414,6 +1490,7 @@ setInterval(() => {
   }
   followFromLink();
   startPendingFollow();
+  if (view3d.hidden && selectedCarriedDeparture()) source.update(now);
   if (selectedTrain) renderTrainCard();
   else if (selectedBus) renderBusCard();
   else if (selectedFreight) { refreshFreightCard(); if (follow) updateFollowPanel(); }

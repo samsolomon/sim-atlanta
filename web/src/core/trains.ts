@@ -6,10 +6,14 @@
 import type { LiveMarta } from '../live/marta';
 import type { TrainState } from '../model/types';
 import type { Schedule } from '../sched/engine';
+import type { Turnback } from '../sched/turnback';
 import { clock } from './clock';
+
+export type CityTrainSupplement = (now: Date) => { states: TrainState[]; turns: Turnback[] } | undefined;
 
 export class TrainSource {
   current: TrainState[] = [];
+  private turns: readonly Turnback[] = [];
 
   constructor(
     readonly schedule: Schedule,
@@ -25,15 +29,26 @@ export class TrainSource {
   }
 
   /** Recompute `current` for the clock's present moment. */
-  update(now = clock.now()): TrainState[] {
+  update(now = clock.now(), citySupplement?: CityTrainSupplement): TrainState[] {
     const scheduled = this.schedule.trainsAt(now);
-    this.current = this.liveActive
+    const live = this.liveActive;
+    const supplement = live ? undefined : citySupplement?.(now);
+    this.turns = supplement?.turns ?? [];
+    this.current = live
       ? scheduled.filter((t) => !this.isMartaRail(t.routeId)).concat(this.live.trains())
-      : scheduled;
+      : supplement?.states.length ? scheduled.concat(supplement.states) : scheduled;
     return this.current;
   }
 
+  turnbackFor(id: string) {
+    const drawn = this.find(id);
+    return this.turns.find(t => t.id === id || t.id === drawn?.id);
+  }
+
   find(id: string) {
-    return this.current.find((t) => t.id === id);
+    const exact = this.current.find(t => t.id === id);
+    if (exact) return exact;
+    const turn = this.turns.find(t => id === t.id || id === t.arrival.id || id === t.departure?.id);
+    if (turn) return this.current.find(t => t.id === turn.id || t.id === turn.arrival.id || t.id === turn.departure?.id);
   }
 }

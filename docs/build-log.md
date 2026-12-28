@@ -8038,3 +8038,11 @@ Two square metres of contact with the station reservation had erased all 4,154 s
 At the station the street sat five metres too low. Raising it brought the sidewalk back and put a row of triangular teeth through the platform. A five-metre grid triangle reaches almost six metres across this angled wall. We tucked the sloping triangles under the retaining aprons and checked the height under each one. The sidewalks now meet a straight edge and the Low skyline and two largest detail changes together cost 1,471 triangles.
 
 Moving the grid pulled the road paint as much as 3.15 metres toward or away from the plaza. In the [daylight comparison](log/strip-mask/paint-review.webp), watch the width of the blue road where it meets the side street. Moving the paint coordinates with the 356 displaced vertices brought the largest error down to half a metre, the rounding limit of the map stored in whole metres.
+
+## 28 December 2026 · Nine minutes between two trips
+
+[The train waits in the pocket at 21:50](log/p0-turnback/night-hold.webp)
+
+At 21:47 on 8 January, the Red shuttle reaches Lindbergh Center. A train on the same block leaves northbound at 21:56. Fourteen pairs in the staged feed follow that nine-minute pattern. City joins the terminal calls using direction and time and labels the movement inferred. The six cars fit in the 293 m pocket south of the platforms, with about 75 m to spare at each end while the active cab changes. The unmatched 21:07 arrival heads into the mapped bore.
+
+The first replay measured a 32 cm shift even though both poses put the middle of the train at the same berth. The timetable positions each car in metres along its route shape. The pocket measures metres along the drawn rail. Carrying each car's berth position into the movement and easing the spacing onto the rail removed the shift. Refs #1347.
