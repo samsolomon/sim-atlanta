@@ -172,6 +172,6 @@ export function northWay() {
   const mesh=new Mesh(g,new MeshLambertMaterial({vertexColors:true,side:DoubleSide}));
   mesh.name='North Line through track';
   mesh.receiveShadow=true;
-  return {mesh, night, stationBerths, bed, mains, clipZ, shortTurns, NorthBatches, setR16(on:boolean){g.setDrawRange(0,on?northCount:g.index!.count);},
+  return {mesh, night, stationBerths, bed, mains, clipZ, shortTurns, roads, NorthBatches, setR16(on:boolean){g.setDrawRange(0,on?northCount:g.index!.count);},
     dispose(){mesh.removeFromParent();mesh.material.dispose();g.dispose();}};
 }

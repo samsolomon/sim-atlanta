@@ -5,6 +5,9 @@ declare const __CITY_STRIP__: boolean;
 declare const __CITY_STRIP_PIN__: import('./tiles/runtime').Pin;
 declare const __CITY_STRIP_MASK__: import('./tiles/packets').Box;
 declare const __CITY_STRIP_TEST__: boolean;
+import type { CityTrainSupplement } from '../core/trains';
+import type { Terminal, TurnbackReader } from '../sched/turnback';
+import { LINDBERGH } from './tiles/north-turnback';
 import type { MedianDeckAt } from '../terrain/freeway-median';
 import { TerminalRoute } from './terminal-route';
 import { grantFormation } from './grant-street';
@@ -327,7 +330,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   mapGestures?: boolean;
   /** Arrive as a white study model, then fade colour in (A2c step 9; see white-model.ts). */
   whiteModel?: false | 'paper' | 'map' | 'fade';
-  trains: () => TrainState[];
+  trains: (supplement?: CityTrainSupplement) => TrainState[];
+  terminalTurnbacks?: (terminal: Terminal) => TurnbackReader;
+  trainById?: (id: string) => TrainState | undefined;
   /** Timetable-only historical samples for deterministic streetcar following. */
   scheduledStreetcarsAt?: (clockMs: number) => readonly TrainState[];
   /** Where the timetable stops trains along a path (for platform berthing). */
@@ -3052,11 +3057,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // A car counts as drawn only when it is visible and inside its own clipping planes, so
   // follow never frames a consist that a board edge or tunnel mouth has cut away.
   const busDrawn = (x: number, z: number) => edges.every(plane => plane.distanceToPoint(new THREE.Vector3(x, 0, z)) >= 0);
+  let readTurnbacks: TurnbackReader | undefined;
+  const citySupplement: CityTrainSupplement = now => {
+    if (!northLine?.getBatches()) return;
+    readTurnbacks ??= options.terminalTurnbacks?.(LINDBERGH);
+    if (readTurnbacks) return northLine.turnbacks(readTurnbacks(now));
+  };
   function locate(v: Followed, states: ReturnType<typeof options.trains>): Fix | null {
     if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && v.id === 'study-train')
       return (window as Window & { simulatedFix?: Fix }).simulatedFix ?? null;
     if (v.kind === 'train') {
-      const t = states.find(s => s.id === v.id);
+      const t = states.find(s => s.id === v.id) ?? (__CITY_STRIP__ ? options.trainById?.(v.id) : undefined);
       if (!t) return null;
       const [gx, gz] = project(t.lon, t.lat);
       // Where the consist is drawn (a timetable train calling at a ghost platform is berthed along it,
@@ -3078,7 +3089,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           new THREE.Vector3(0, 0, CAR_LENGTH / 2).applyMatrix4(c.matrixWorld), board));
       }
       const aim = [...places].sort((a, b) => a[0] - b[0]).flatMap(([, c]) => c ?? []);
-      return { id: t.id, pathId: t.pathId, tier: t.s.tier, routeId: t.routeId, heading: t.heading, x, z, cars,
+      return { id: t.id, pathId: t.pathId, tier: t.s.tier, routeId: t.routeId, heading: t.heading, turnback: t.turnback, x, z, cars,
         ...(aim.length && { aim }),
         hidden: __CITY_STRIP__ && bridge?.way && northLine && !cars.length &&
           inNorthBore(northLine.cars(),t.id,bridge.way.clipZ) ? 'underground' : trainHidden(trainRail, t.routeId, t.pathId, t.s.value, gx, gz) };
@@ -3124,7 +3135,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
    * and rail cars from other sources (the North Line, Brookwood). Each source mesh's geometry is
    * its own batch, drawn from its world matrix; its centreline lets ink skip the visible part.
    */
-  function xrayOthers(target: ReturnType<typeof xrayTarget>) {
+  function xrayOthers(target: ReturnType<typeof xrayTarget>, states: readonly TrainState[]) {
     xraySelf.length = 0;
     if (!ghosts || !target) return;
     if (target.kind === 'bus') {
@@ -3139,7 +3150,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     xraySelf.push(...trains.xrayPoints);
     Object.assign(xraySelf_, BODY.train);
-    const routeId = options.trains().find(t => t.id === target.id)?.routeId;
+    const routeId = states.find(t => t.id === target.id)?.routeId;
     xrayColor.set(MODE_COLOR[(routeId && routeMode.get(routeId)) || 'heavy_rail'] ?? MODE_COLOR.heavy_rail);
     const trams = new Set<THREE.Object3D>(streetcar.cars());
     const cars = [...trains.group.children, ...(brookwood?.cars.children ?? []), ...trams]
@@ -3257,12 +3268,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     for (const layer of [traffic, arterials, midtownArterials]) if (layer) layer.lights = lightPools;
     buses.night.value = atm.dark;
     buses.update(options.buses?.() ?? null);
-    const states = options.trains();
+    const states = options.trains(__CITY_STRIP__ && options.terminalTurnbacks ? citySupplement : undefined);
     // The followed vehicle, else the selected one (main.ts): its cars x-ray wherever hidden.
     // Ghosts draw only while ink runs (decided below, last frame's answer here): beyond ink's fade
     // they build nothing, so the far view pays no CPU and no ghost buffers.
     const ghostsLive = !!ghosts && inkRan;
-    const xray = ghostsLive ? xrayTarget(options.follow?.vehicle, options.selected?.() ?? null) : null;
+    let xray = ghostsLive ? xrayTarget(options.follow?.vehicle, options.selected?.() ?? null) : null;
+    if (__CITY_STRIP__ && xray?.kind === 'train') {
+      const train = options.trainById?.(xray.id);
+      if (train && train.id !== xray.id) xray = { ...xray, id: train.id };
+    }
     ghosts?.begin();
     trains.ghosts = ghostsLive ? ghosts : null;
     if (ghostsLive) {
@@ -3280,7 +3295,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (brookwood) {
       trains.surfaceCars += brookwood.update(states, atm.dark);
     }
-    if (ghostsLive) xrayOthers(xray);
+    if (ghostsLive) xrayOthers(xray, states);
     else xraySelf.length = 0;
     const sceneTime = options.clockMs();
     // Only while the downtown freight train is selected or followed (Sam: ghosts only for a selection).
@@ -3291,8 +3306,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     brookwood?.updateFreight(sceneTime);
     const followed = options.follow?.vehicle;
     let fix = followed ? locate(followed, states) : null;
+    if (__CITY_STRIP__ && fix && followed?.kind === 'train' && fix.id !== followed.id) options.follow!.continueTurn(fix);
     // A timetable trip replaced by live rail (or the reverse) hands off to its nearest match.
-    if (followed && needsHandoff(followed, fix)) {
+    if (followed && needsHandoff(options.follow?.vehicle, fix)) {
       const others = states.filter(s => liveSource(s.s.tier) !== liveSource(followed.tier)).flatMap(s => locate({ kind: 'train', id: s.id, tier: s.s.tier }, states) ?? []);
       fix = options.follow!.handoff(others) ?? fix;
     }

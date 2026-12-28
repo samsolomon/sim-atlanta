@@ -315,6 +315,10 @@ function renderTrainCard() {
     }
     return showCard('<h2>That train has finished its trip</h2><p class="sub">Tap another train.</p>');
   }
+  if (t.id !== selectedTrain) {
+    selectedTrain = t.id;
+    shownKey = t.id;
+  }
   showCard(
     trainCard(t, schedule.routes.get(t.routeId), t.nextStop ? schedule.stops.get(t.nextStop) : undefined, schedule.vehicleTypes.get(t.vehicleType),
       !view3d.hidden, (!view3d.hidden && diorama?.drawnAt(t.id)) || {}),
@@ -729,7 +733,9 @@ async function openCity() {
       },
       mapGestures: true,
       whiteModel: overMap ? (cityBuiltOnce ? 'fade' : 'map') : 'paper',
-      trains: () => source.update(),
+      trains: supplement => source.update(undefined, supplement),
+      terminalTurnbacks: __CITY_STRIP__ ? terminal => schedule.turnbacks(terminal) : undefined,
+      trainById: __CITY_STRIP__ ? id => source.find(id) : undefined,
       scheduledStreetcarsAt: ms => schedule.trainsAt(new Date(ms)).filter(t => t.routeId === 'marta:route:STREETCAR'),
       stopDistances: (pathId, stopId) => schedule.stopDistances(pathId, stopId),
       clockMs: () => clock.now().getTime(),
@@ -1041,6 +1047,7 @@ function closeCity(keepMapView = false, writeUrl = true) {
   }
   if (import.meta.env.DEV) Object.assign(window, { __diorama: null });
   view3d.hidden = true;
+  if (__CITY_STRIP__ && selectedTrain) source.update();
   if (lastAtm) paintMapAtmosphere?.(lastAtm);
   document.body.classList.remove('in3d');
   shell.setNote(null);
@@ -1402,7 +1409,7 @@ setInterval(() => {
     keepSharedCamera = true;
     if (params.has('train')) {
       selectedTrain = params.get('train');
-      source.update(now);
+      if (!__CITY_STRIP__ || !diorama) source.update(now);
     }
     else if (params.has('bus')) selectedBus = params.get('bus');
     else if (diorama && ['illustrative:freight:downtown', 'illustrative:freight:norcross'].includes(params.get('freight') ?? '')) {

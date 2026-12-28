@@ -23,7 +23,7 @@ export type Followed = { kind: FollowKind; id: string; tier: Tier; pathId?: stri
 export type Fix = {
   id: string; pathId?: string; tier: Tier;
   /** Trains only: the route and heading (degrees clockwise from north), used to match a handoff. */
-  routeId?: string; heading?: number;
+  routeId?: string; heading?: number; turnback?: 'matched' | 'exit';
   /** Source position in scene metres. */
   x: number; z: number;
   /** Cars that are drawn and inside their own clipping planes this frame, front first in the
@@ -102,6 +102,15 @@ export class VehicleFollow {
     return next;
   }
 
+  /** Advance to an explicitly linked terminal movement or trip. */
+  continueTurn(next: Fix) {
+    if (this.followed?.kind !== 'train') return;
+    this.followed = { kind: 'train', id: next.id, pathId: next.pathId, tier: next.tier };
+    this.tier = next.tier;
+    if (!this.lineage.includes(next.id)) this.lineage.push(next.id);
+    this.easing = true;
+  }
+
   /** Returns the camera target for this frame, or undefined to leave the camera alone.
    * `current` is the camera's actual target, so anything else that moved the camera
    * (an area finishing its load, a board clamp) is corrected on the next frame. */
@@ -125,6 +134,8 @@ export class VehicleFollow {
       this.stop('outside');
       return;
     }
+    if (fix.turnback && fix.heading !== undefined && this.last?.heading !== undefined &&
+      Math.abs((fix.heading - this.last.heading + 540) % 360 - 180) > 90) this.easing = true;
     this.last = fix;
     this.phase = cars.length ? 'drawn' : fix.hidden ?? 'unseen';
     // Frame the front car on the board. A source with cover places it in `aim` wherever it is, so
