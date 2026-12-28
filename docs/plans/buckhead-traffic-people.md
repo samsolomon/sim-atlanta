@@ -154,7 +154,7 @@ The far form is nothing: past the near limit there are no cars or people, only t
 - **Draws.** The baseline leaves 16, and the track-first plan gives traffic and people 4 of them. A station view could need 12 on Low or 33 on High, so it depends on the same point: Lindbergh's capture leaves 105 on Low and 91 on High. The join needs at most 2 on Low, usually none, because Midtown's cars are already on screen.
 - **High is under the 72,000 target in every view,** with every moving car kept. Phipps was 108,530.
   - **Dropping interiors and undersides isn't enough.** I counted the triangles no camera above 12 degrees can see. They are 3–8% of a High car, and 11–21% of a van or truck. Removing them past 400 m saves about 2,600 at Phipps, which would still be about 77,000 with no parked cars at all.
-  - **Using the Low body past 400 m saves about 42,000.** It is the car Low already draws, so it needs no new model. At 400 m a car is about 27 pixels long on a 900-pixel-high screen. PR 3 must show the change isn't visible in matched stills.
+  - **Using the Low body past 400 m saves about 42,000.** It is the car Low already draws, so it needs no new model. At 400 m a car is about 27 pixels long on a 900-pixel-high screen. The coordinator approved this if PR 3 passes the stills gate below.
   - **Parked cars stay at 12.** If stills call for a further cut, each parked High car saves about 2,430.
 - **Few cars on Low.** Two to eleven is what Midtown's ratio gives. If stills look empty, each extra Low car costs about 383 triangles.
 - **Cut in this order if needed:** parked cars, then people on High, then people on Low. Don't cut cars below Midtown's density.
@@ -213,6 +213,8 @@ All are flag-off. None starts until the lead says the GA 400 geometry is fixed, 
 | 10 | People at the Buckhead and Lenox entrances | 9, both stations placed |
 | 11 | Mall people and parked cars | 9, Lenox Square and Phipps placed |
 | 12 | Combined check: density floors, day and night, weather, edges, budgets | All |
+
+**Stills gate for PR 3.** The switch to the Low car body on High must not be visible. Take matched High stills of the same cars with the camera 400, 500 and 600 m from them, at 2560 × 1440, in daylight and at full night. Take each one twice, with the High body and with the Low body, at the same clock and camera. Compare them at full size. If the switch shows, move it farther out and price the views again. PR 3 doesn't merge until this passes.
 
 **Where PR 1's data lives.** Put it in its own file under `web/src/city/tiles/`, imported only behind the flag. The strip-off scan already rejects anything from that folder in a visitor build. That needs a rebuild but no new strip bake or pin, because the ground doesn't change.
 
