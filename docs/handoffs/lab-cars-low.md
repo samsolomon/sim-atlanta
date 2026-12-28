@@ -22,7 +22,7 @@ Geometry per arterial layer: 77,864 bytes (robotaxi 33,296, R2 23,008, Model Y 2
 
 ## Checks
 
-`tsc --noEmit -p web` and focused vitest (road-traffic-mix, arterial, connector, midtown arterial, equivalence, rejoin, headlight pools, `src/ui`). The arterial draw-budget test now allows Low two more draws.
+`tsc --noEmit -p web` and focused vitest (road-traffic-mix, arterial, connector, midtown arterial, equivalence, rejoin, headlight pools, `src/ui`). The arterial draw-budget test now allows Low two more draws. Codex review (`pnpm review`, one round): two confirmed findings, both fixed (a weak freeway assertion, and `?traffic=allsizes` dropping the Low electric cars).
 
 **Open:** the A16 gate (coordinator). If it costs frames, the change is dropped. Ships with a normal web rebuild.
 

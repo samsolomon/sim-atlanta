@@ -203,7 +203,11 @@ describe('electric traffic', () => {
     expect(after.length).toBe(before.length + 2);
     expect(poses(after)).toEqual(poses(before));
     expect(drawn(freeway).map(m => m.name)).not.toContain('robotaxi');
-    expect(drawn(freeway).length).toBeLessThanOrEqual(before.length + 1);
+    expect(drawn(freeway).filter(m => ['electricSuv', 'modelY'].includes(m.name))).toHaveLength(1);
+    expect(drawn(freeway).length).toBe(before.length + 1);
+    // Turning size culling off must not turn the electric cars back into generic ones.
+    arterial.update(ms, 0);
+    expect((arterial.group.children as InstancedMesh[]).some(m => m.name === 'robotaxi' && m.count > 0)).toBe(true);
     // A second frame starts from the generic batches again.
     expect(poses(drawn(arterial))).toEqual(poses(before));
     for (const t of [plain, arterial, freeway]) t.dispose();

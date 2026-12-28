@@ -948,7 +948,8 @@ export class RoadTraffic {
         }
       }
     }
-    const folded = !!eye && pxPerMetre > 0 && this.drawVariants(eye, pxPerMetre);
+    // Low's variants never read `eye` (no folding), so `?traffic=allsizes` keeps its vehicle mix.
+    const folded = (this.opts.quality === 'low' || (!!eye && pxPerMetre > 0)) && this.drawVariants(eye!, pxPerMetre);
     this.finish(counts, dirty || folded);
   }
 
