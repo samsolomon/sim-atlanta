@@ -92,13 +92,13 @@ function building(shell: Shell, low: boolean, trim: Builder) {
     body.box(x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, color);
   /** A balcony: slab, its white edge and the rail above it. */
   const balcony = (e: Edge, d0: number, d1: number, y: number, depth: number) => {
+    // Low is just the white face of the slab and rail, standing off the wall.
+    if (low) { panel(e, d0, d1, y - .28, y + .9, depth, RAIL); return; }
     ledge(e, d0, d1, y, 0, depth, CONCRETE);
     panel(e, d0, d1, y - .28, y, depth, TRIM);
     panel(e, d0, d1, y + .35, y + 1.08, depth, RAIL);
-    if (!low) {
-      panel(e, d0, d1, y + 1.02, y + 1.12, depth + .02, TRIM);
-      for (const d of [d0, d1]) wall(e.at(d, 0), e.at(d, depth), y, y + 1.08, RAIL);
-    }
+    panel(e, d0, d1, y + 1.02, y + 1.12, depth + .02, TRIM);
+    for (const d of [d0, d1]) wall(e.at(d, 0), e.at(d, depth), y, y + 1.08, RAIL);
   };
   const pane = (e: Edge, d0: number, d1: number, y0: number, y1: number, lit: number) =>
     panel(e, d0, d1, y0, y1, .07, GLASS, random() < lit ? lights : body);
@@ -134,28 +134,37 @@ function building(shell: Shell, low: boolean, trim: Builder) {
           panel(e, d0, d1, y0, y1 - .28, .035, NAVY);
         }
       }
-      // Punched windows, two floors to a pane at Low.
-      const step = low ? 2 : 1, bay = low ? 5.6 : 2.9;
+      // Punched windows.
+      const bay = low ? 5.6 : 2.9;
       const bays = Math.max(1, Math.floor((length - .6) / bay)), pitch = (length - .6) / bays;
       // Recessed balcony stacks, every few bays on the Market, 20th and court faces.
       const stack = (i: number) => !fowler && bays > 3 && i % 5 === 2;
-      for (let i = 0; i < bays; i++) {
-        const d = .3 + i * pitch;
-        const first = (block.name === 'west' && e.n[0] < -.9) || (block.name === 'west' && e.n[1] > .9) ? 2 : 0;
-        if (stack(i)) {
-          const from = Math.max(floorTop(first), covered);
-          if (from < top) panel(e, d, d + Math.min(pitch, 3.4), from, top, .045, NAVY);
+      const first = (block.name === 'west' && e.n[0] < -.9) || (block.name === 'west' && e.n[1] > .9) ? 2 : 0;
+      const from = Math.max(floorTop(first), covered);
+      if (low) {
+        // Painted: a dark strip up each column of windows, cut into panes by a white band at every floor.
+        for (let i = 0; i < bays && from < top - 1; i++) {
+          const d = .3 + i * pitch;
+          panel(e, d + pitch * .25, d + pitch * .75, from, top - .5, .05, stack(i) ? NAVY : GLASS);
+          for (let floor = first; floor < block.floors; floor++) {
+            if (floorTop(floor) < covered - .5 || random() >= .1) continue;
+            panel(e, d + pitch * .25, d + pitch * .75, floorTop(floor) + .45, floorTop(floor + 1) - .5, .1, GLASS, lights);
+          }
         }
-        for (let floor = first; floor < block.floors; floor += step) {
-          const y0 = floorTop(floor), y1 = floorTop(Math.min(block.floors, floor + step));
+        for (let floor = Math.max(1, first); floor < block.floors; floor++) {
+          if (floorTop(floor) > covered + .5) panel(e, 0, length, floorTop(floor) - .5, floorTop(floor) + .45, .15, WHITE);
+        }
+      } else for (let i = 0; i < bays; i++) {
+        const d = .3 + i * pitch;
+        if (stack(i) && from < top) panel(e, d, d + Math.min(pitch, 3.4), from, top, .045, NAVY);
+        for (let floor = first; floor < block.floors; floor++) {
+          const y0 = floorTop(floor), y1 = floorTop(floor + 1);
           if (y0 < covered - .5) continue;
           const wide = stack(i) || random() < .35;
           const width = Math.min(pitch - .5, wide ? pitch * .72 : pitch * .42);
-          const from = d + (pitch - width) * (i % 2 ? .3 : .6);
-          pane(e, from, from + width, y0 + .45, y1 - .5, .2);
-          if (stack(i)) for (let f = floor; f < Math.min(block.floors, floor + step); f++) {
-            if (f > 0) balcony(e, d, d + Math.min(pitch, 3.4), floorTop(f), .45);
-          }
+          const at = d + (pitch - width) * (i % 2 ? .3 : .6);
+          pane(e, at, at + width, y0 + .45, y1 - .5, .2);
+          if (stack(i) && floor > 0) balcony(e, d, d + Math.min(pitch, 3.4), y0, .45);
         }
       }
       // The deep continuous balconies of the Fowler face, wrapping 9 m round the north-east corner.
@@ -196,7 +205,7 @@ function building(shell: Shell, low: boolean, trim: Builder) {
     if (!low) for (let k = 0; k < 4; k++) box(x + 13 + k * 1.6, x + 14.1 + k * 1.6, y, y + .9, z0 + 4.8, z0 + 6.4, UNIT);
   });
   const units = (x0: number, z0: number, nx: number, nz: number, y: number) => {
-    if (low) { box(x0, x0 + nx * 1.7, y, y + .9, z0, z0 + nz * 2.2, UNIT); return; }
+    if (low) { flat([[x0, z0], [x0 + nx * 1.7, z0], [x0 + nx * 1.7, z0 + nz * 2.2], [x0, z0 + nz * 2.2]], y + .3, UNIT); return; }
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) box(x0 + i * 1.7, x0 + i * 1.7 + 1.1, y, y + .9, z0 + j * 2.2, z0 + j * 2.2 + 1.3, UNIT);
   };
   const roofY = floorTop(10) + .2;
@@ -210,15 +219,18 @@ function building(shell: Shell, low: boolean, trim: Builder) {
 
   // The Market Street plinth: two storeys of dark brick with shopfront glass, wrapping the south-west corner.
   const plinth: [P2, P2][] = [[[-35.2, -58], [-35.2, 59.8]], [[-36, 59], [-23.4, 59]]];
+  // It stops just under the first balcony trim, so its cap and that slab never share a plane.
+  const cap = floorTop(2) - .35;
   // The plinth stands 0.8 m proud; close its two ends.
-  wall([-36, -58], [-35.2, -58], 0, floorTop(2), BRICK);
-  wall([-23.4, 59], [-23.4, 59.8], 0, floorTop(2), BRICK);
+  wall([-36, -58], [-35.2, -58], 0, cap, BRICK);
+  wall([-23.4, 59], [-23.4, 59.8], 0, cap, BRICK);
   for (const [a, b] of plinth) {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const out: P2 = a[0] === b[0] ? [-1, 0] : [0, 1];
     const e: Edge = { a, b, n: out, length, at: (d, o = 0) => [a[0] + (b[0] - a[0]) * d / length + out[0] * o, a[1] + (b[1] - a[1]) * d / length + out[1] * o] };
-    surfaced(surfaces.brick({ colour: 'brown' }), () => panel(e, 0, length, 0, floorTop(2), .8, BRICK));
-    ledge(e, 0, length, floorTop(2), 0, .8, BRICK);
+    surfaced(surfaces.brick({ colour: 'brown' }), () => panel(e, 0, length, 0, cap, .8, BRICK));
+    // The south cap starts past the corner square the west one already covers.
+    ledge(e, out[1] ? .8 : 0, length, cap, 0, .8, BRICK);
     const bays = Math.max(1, Math.round(length / 8));
     for (let i = 0; i < bays; i++) {
       const d0 = length * i / bays + 1.4, d1 = length * (i + 1) / bays - 1.4;
@@ -243,7 +255,7 @@ function building(shell: Shell, low: boolean, trim: Builder) {
   flat([[-8, -17], [5, -17], [8, 8], [-8, 8]], .05, '#65804d');
   flat([[13, 26], [27, 26], [27, 35], [13, 35]], .08, '#4fa9bd');
   box(-11, 1, 3.3, 3.7, 9, 21, TRIM);
-  for (const [x, z] of [[-.2, 9.8], [-.2, 20.2], [-10.2, 9.8], [-10.2, 20.2]]) box(x, x + .4, 0, 3.3, z - .2, z + .2, UNIT);
+  if (!low) for (const [x, z] of [[-.2, 9.8], [-.2, 20.2], [-10.2, 9.8], [-10.2, 20.2]]) box(x, x + .4, 0, 3.3, z - .2, z + .2, UNIT);
 
   podium(shell, low, { panel, ledge, flat, box, surfaced, concrete });
 
@@ -288,7 +300,9 @@ function podium(shell: Shell, low: boolean, tools: {
     const bays = Math.max(1, Math.round(e.length / 8));
     for (let i = 0; i <= bays; i++) {
       const [x, z] = e.at(Math.min(e.length - .4, Math.max(.4, e.length * i / bays)), -1.1);
-      box(x - .35, x + .35, PARKING_FLOOR, SOFFIT_Y, z - .35, z + .35, CONCRETE);
+      const d = Math.min(e.length - .4, Math.max(.4, e.length * i / bays));
+      if (low) panel(e, d - .35, d + .35, PARKING_FLOOR, SOFFIT_Y, -.75, CONCRETE);
+      else box(x - .35, x + .35, PARKING_FLOOR, SOFFIT_Y, z - .35, z + .35, CONCRETE);
     }
     if (!low) for (let i = 0; i < bays; i++) {
       const d = e.length * (i + .5) / bays;
@@ -325,7 +339,7 @@ export function createAmliAtlanticStation(low: boolean) {
   const stage = new Builder();
   const slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: string) =>
     stage.box(x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, color);
-  slab(-35.2, 70, PODIUM_FOOT - .4, PODIUM_FOOT - .05, -82, 40, '#77756f');
+  slab(-35.2, 70, PODIUM_FOOT - .4, PODIUM_FOOT - .05, -82, 64.1, '#77756f');
   slab(-62, -35.3, PODIUM_FOOT - .4, -.04, -74, 84, '#8b877e');
   slab(-35.3, 46, PODIUM_FOOT - .4, -.04, 64.1, 84, '#8b877e');
   const ground = new Mesh(stage.geometry(), new StaticLandmarkMaterial());

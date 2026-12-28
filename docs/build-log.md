@@ -8119,7 +8119,7 @@ It is the rarest thing we have polished. Low has one R2 among 173 traffic slots 
 
 ![AMLI Atlantic Station in the Model Lab, first render and final](log/lab-amli/high-before-after.jpg)
 
-The white apartments on the Connector went up after the 2018 lidar survey, and OpenStreetMap still calls them six levels and 19 m. Photos say ten floors over two parking levels, so the Model Lab version was built from those: a U round a courtyard, five terraces stepping from nine floors down to five, and a parapet 33 m over the retail deck. It is 9,767 triangles in three draws up close, 2,999 in two at Low, and 94 far away.
+The white apartments on the Connector went up after the 2018 lidar survey, and OpenStreetMap still calls them six levels and 19 m. Photos say ten floors over two parking levels, so the Model Lab version was built from those: a U round a courtyard, five terraces stepping from nine floors down to five, and a parapet 33 m over the retail deck. It is 9,767 triangles in three draws up close, 1,453 in two at Low, and 94 far away. Low started at 2,999; painting its windows as columns crossed by floor bands, so that the cost grows with columns plus floors rather than columns times floors, halved it.
 
 The first render had striped roofs. The roof triangles were wound face-down, and the tests had passed because a ray hits either side of them. There is now a test on which way a roof faces. The night fixes were about angles: a 14 cm violet roof line was too thin to see, and a light high on the back wall of the parking bays was hidden by the slab above it.
 

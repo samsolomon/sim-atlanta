@@ -7,7 +7,7 @@ placement. Code: `web/src/models/landmarks/amli-atlantic-station.ts`, registered
 ## Cost
 | Form | Triangles | Draws | Geometry bytes (packed) |
 |---|---|---|---|
-| Low | 2,999 | 2 | 161,946 |
+| Low | 1,453 | 2 | 78,462 |
 | High | 9,767 | 3 | 744,546 |
 | Far (`createAmliAtlanticStationFar`) | 94 | 1 | 5,076 |
 
@@ -24,7 +24,9 @@ strip, which needs its own night colour. The Lab-only street blocks are not coun
 - Its own podium: a concrete base with the 20th Street garage entrance and three roll-up doors, open parking
   bays with columns, a recessed, lit back wall and the recessed fascia: a white slab edge under the apartments.
 - The two-storey dark brick shopfront plinth on Market Street and the Tower Street entrance with its canopy.
-- Low merges floors into two-floor panes and simplifies balconies and condensers; it has no violet strip.
+- Low is painted: a dark strip up each window column, cut by a white band at every floor, with a few lit cells.
+  Balconies are a single white face, parking columns and condensers single quads, and it has no violet strip,
+  sconces or pavilion posts. Windows sit on a regular grid, wider spaced than High's.
 
 ## Heights (the deck builder rebases these)
 Local y = 0 is the retail deck, taken as 276.25 m NAVD88 (City y about -47.55), from the Atlantic Station plan.
@@ -77,11 +79,11 @@ rendering, so the night brightness and the unseen south and west faces are estim
   level with y = 0. The far form has not been drawn on screen.
 
 ## Stills
-All are renders of the model; no photo is committed. The model is new, so the "before" in each pair is the first
-render of this branch, before the fixes.
+All are renders of the model; no photo is committed. The model is new, so the "before" in the High pair is the first
+render of this branch; in the Low pair it is the form before the triangle cut.
 
 - [High, before and after, day and night](../log/lab-amli/high-before-after.jpg)
-- [Low, before and after, day and night](../log/lab-amli/low-before-after.jpg)
+- [Low, before and after the cut from 2,999 to 1,453 triangles, day and night](../log/lab-amli/low-before-after.jpg)
 - [High, the other views](../log/lab-amli/high-views.jpg)
 
 Matched views: the `¾ front` view matches the dusk photo from the north-east, `Side` the day photo from the

@@ -18,7 +18,7 @@ describe('AMLI Atlantic Station in the Model Lab', () => {
       expect(box.max.y).toBeGreaterThanOrEqual(ROOF_MAIN);
       expect(box.max.y).toBeLessThan(ROOF_MAIN + 2);
     }
-    expect(low.triangles).toBeLessThanOrEqual(5_000);
+    expect(low.triangles).toBeLessThanOrEqual(1_500);
     expect(high.triangles).toBeLessThanOrEqual(16_000);
     low.dispose();
     high.dispose();
@@ -52,6 +52,31 @@ describe('AMLI Atlantic Station in the Model Lab', () => {
     const [hit] = new Raycaster(new Vector3(-33, 60, 3), new Vector3(0, -1, 0))
       .intersectObjects(model.group.children.filter(o => !o.userData.labOnly));
     expect(hit.face!.normal.y).toBeGreaterThan(.9);
+    model.dispose();
+  });
+
+  // Either side of the panes' own diagonals, on both arms of the Market Street plinth.
+  it.each([true, false])('keeps the plinth cap off the first balcony slab (low=%s)', low => {
+    const model = createLandmarkScene('amli-atlantic-station', low);
+    model.group.updateMatrixWorld(true);
+    for (const [x, z] of [[-35.5, 55], [-35.5, 54.1], [-30, 59.5], [-31.3, 59.6]]) {
+      const ys = new Raycaster(new Vector3(x, 8, z), new Vector3(0, -1, 0))
+        .intersectObjects(model.group.children.filter(o => !o.userData.labOnly))
+        .map(hit => hit.point.y).filter(y => y > 6.5);
+      // Low's balconies have no slab, so only the cap is under the ray there.
+      expect(ys.length).toBeGreaterThanOrEqual(low ? 0 : 2);
+      for (let i = 1; i < ys.length; i++) expect(ys[i - 1] - ys[i]).toBeGreaterThan(.02);
+    }
+    model.dispose();
+  });
+
+  it('stands on Lab ground all round its foot', () => {
+    const model = createLandmarkScene('amli-atlantic-station', false);
+    model.group.updateMatrixWorld(true);
+    const ground = model.group.children.filter(o => o.userData.labOnly);
+    for (const [x, z] of [[40, 30], [37, 45], [38, 55], [20, 62], [-10, 50]]) {
+      expect(new Raycaster(new Vector3(x, 1, z), new Vector3(0, -1, 0)).intersectObjects(ground).length).toBeGreaterThan(0);
+    }
     model.dispose();
   });
 
