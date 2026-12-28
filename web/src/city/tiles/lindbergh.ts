@@ -11,20 +11,22 @@ export function drawLindbergh(quad:Face) {
   const floor=.07+CAR_FLOOR, lip=CAR_WIDTH/2+.13;
   const north=stationZ-92.2, south=stationZ+92.2;
   const posts=[49,66,83];
-  // Split the exposed pavement under the lamps and halfway between
-  // them. Interpolate the falloff across each face in the shared draw.
-  const lighting=posts.flatMap(u=>[stationZ+u-8.5,stationZ+u]);
-  const cuts=[north,...[...gradeCuts,...lighting,...mains.flatMap(m=>m.pts.map(p=>p[1]))]
-    .filter(z=>z>north && z<south).sort((a,b)=>a-b),south];
+  const localZ=(x:number,u:number)=>stationZ+.976*u+.218*x;
   function edges(z:number) {
     const [l,r]=mains.map(m=>cross(m.pts,z));
     const d=lip/.976;
     return [l+d,r-d,r+d,r+d+6/.976];
   }
   const stone='#b7b2a5', metal='#595b60', cream='#e2ded0', tile='#b3a99a', stripe='#eeca69';
-  for(let i=1;i<cuts.length;i++) {
-    const a=cuts[i-1], b=cuts[i];
-    for(const j of [0,2]) {
+  for(const j of [0,2]) {
+    // Split each platform under its own masts and halfway between them.
+    // The local grid rotates the side platform south of the island.
+    const masts=posts.map(u=>localZ(j?11:0,u));
+    const lighting=masts.flatMap(z=>[z-.976*8.5,z]);
+    const cuts=[north,...[...gradeCuts,...lighting,...mains.flatMap(m=>m.pts.map(p=>p[1]))]
+      .filter(z=>z>north && z<south).sort((a,b)=>a-b),south];
+    for(let i=1;i<cuts.length;i++) {
+      const a=cuts[i-1], b=cuts[i];
       const p=(z:number,right:number,h:number,w=0)=>[edges(z)[j+right]+w,bed(z)+h,z];
       for(const k of [0,1]) {
         quad(p(a,k,-2),p(b,k,-2),p(b,k,floor),p(a,k,floor),stone);
@@ -33,8 +35,7 @@ export function drawLindbergh(quad:Face) {
         quad(p(a,k,floor+.02),p(b,k,floor+.02),p(b,k,floor+.02,w),p(a,k,floor+.02,w),stripe,1.8);
       }
       const light=(z:number)=>{
-        const u=z-stationZ-(j?2:0);
-        const distance=Math.min(...posts.map(v=>Math.abs(u-v)));
+        const distance=Math.min(...masts.map(v=>Math.abs(z-v)));
         return .65+4.5/(1+(distance/3)**2);
       };
       quad(p(a,0,floor),p(a,1,floor),p(b,1,floor),p(b,0,floor),tile,[light(a),light(a),light(b),light(b)]);
@@ -45,7 +46,7 @@ export function drawLindbergh(quad:Face) {
 
   const x0=mains.reduce((s,m)=>s+cross(m.pts,stationZ)/2,0);
   function point(x:number,u:number,h:number) {
-    const z=stationZ+.976*u+.218*x;
+    const z=localZ(x,u);
     return [x0+.976*x-.218*u,bed(z)+h,z];
   }
   function slab(x:number,u:number,w:number,l:number,y:number,h:number,c:string,gain=0) {
@@ -55,7 +56,7 @@ export function drawLindbergh(quad:Face) {
     for(const t of [0,h]) quad(p(0,t),p(1,t),p(2,t),p(3,t),c,gain);
   }
   const street=6.4;
-  slab(1,-29,32,140,street-.6,.6,stone,1.3);
+  slab(1,-29,32,140,street-.6,.6,stone,1.1);
   // Retained plaza edges return into the banks on both sides of
   // the cut. Step down before the northern pocket turnouts.
   for(const s of [-1,1]) {

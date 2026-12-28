@@ -10,6 +10,7 @@ import { expect,it } from 'vitest';
 import { extensions } from '../north-profile-study';
 import { bed,clipZ,cross,directedRoads,mains } from './north-track';
 import { northWay } from './north-way';
+import { drawLindbergh } from './lindbergh';
 
 it('keeps both R16 ports and the four directed NX connections distinct from the yard',()=>{
   const roads=directedRoads();
@@ -171,4 +172,20 @@ it('leaves the southern platforms open and lights each portal approach at night'
     expect(brightness(front-9)).toBe(dark);
   }
   way.dispose();
+});
+
+it('centres all six light pools on the paired lamp heads on the rotated platform grid',()=>{
+  const posts=new Set<string>(), peaks=new Set<string>();
+  drawLindbergh((a,b,c,d,colour,gain)=>{
+    // The horizontal bottom of each five-metre mast sits at platform level.
+    if(colour==='#595b60' && a[2]>-7575 && [a,b,c,d].every(p=>Math.abs(p[1]-bed(p[2])-1.19)<.001)) {
+      const z=(a[2]+b[2]+c[2]+d[2])/4;
+      posts.add(z.toFixed(4));
+    }
+    if(Array.isArray(gain)) [a,b,c,d].forEach((p,i)=>{
+      if(gain[i]===5.15) peaks.add(p[2].toFixed(4));
+    });
+  });
+  expect(posts.size).toBe(6);
+  expect(peaks).toEqual(posts);
 });
