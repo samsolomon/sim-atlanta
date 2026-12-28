@@ -1,14 +1,15 @@
-import { Box3, Color, Mesh, MeshLambertMaterial, MeshPhongMaterial, Raycaster, Vector3 } from 'three';
+import { Box3, BufferGeometry, Color, Mesh, MeshLambertMaterial, Raycaster, Vector3 } from 'three';
+import { SURFACE_KINDS } from '../../materials';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
 import { BRICK, COLUMNS, createTechVillageFar, DRIVE, GLASS, PENTHOUSE_TOP, ROOF, SILVER, VILLAGE_FRAME } from './tech-village';
 
 describe('Atlanta Tech Village in the Model Lab', () => {
-  it('stays inside its Low and High budgets, with a third draw for the silver at High', () => {
+  it('stays inside its Low and High budgets, in two draws at both tiers', () => {
     const low = createLandmarkScene('tech-village', true);
     const high = createLandmarkScene('tech-village', false);
     expect(low.draws).toBe(2);
-    expect(high.draws).toBe(3);
+    expect(high.draws).toBe(2);
     for (const model of [low, high]) {
       expect(new Box3().setFromObject(model.group).max.y).toBeCloseTo(PENTHOUSE_TOP, 3);
       model.dispose();
@@ -110,15 +111,36 @@ describe('Atlanta Tech Village in the Model Lab', () => {
     model.dispose();
   });
 
-  it('finishes the silver as a matte metal under dark bronze glass', () => {
+  it('paints the silver as library metal at High, in the two ordinary draws, under dark bronze glass', () => {
     const model = createLandmarkScene('tech-village', false);
-    const metal = (model.group.children[2] as Mesh).material as MeshPhongMaterial;
-    expect(metal).toBeInstanceOf(MeshPhongMaterial);
-    expect(metal.shininess).toBeLessThan(20);
+    const silver = new Color(SILVER), color = new Color(), kind = SURFACE_KINDS.indexOf('metal');
+    for (const mesh of model.group.children as Mesh<BufferGeometry, MeshLambertMaterial>[]) {
+      expect(mesh.material).toBeInstanceOf(MeshLambertMaterial);
+      const colors = mesh.geometry.getAttribute('color'), surface = mesh.geometry.getAttribute('aSurface');
+      let painted = 0;
+      // Both the bands (body) and the columns (lamps) carry it, and nothing else does.
+      for (let i = 0; i < colors.count; i++) {
+        if (surface.getX(i) !== kind) continue;
+        painted++;
+        color.fromBufferAttribute(colors, i);
+        if (color.b <= color.r) throw new Error('metal on a warm vertex');
+      }
+      expect(painted).toBeGreaterThan(100);
+    }
     model.dispose();
+    expect(silver.b).toBeGreaterThan(silver.r);
     const glass = new Color(GLASS);
     expect(glass.r).toBeGreaterThan(glass.b);
     expect(glass.getHSL({ h: 0, s: 0, l: 0 }, 'srgb').l).toBeLessThan(.21);
+  });
+
+  it.each([true, false])('roofs each house with one slope (low=%s)', low => {
+    // Heights straight down onto each house, at two points across its fall.
+    const roofAt = (x: number, z: number) => 40 - probe(low, [x, 40, z], [0, -1, 0]).distance;
+    expect(roofAt(-1, -18)).toBeGreaterThan(roofAt(-4.5, -18) + .5);
+    expect(roofAt(3.5, -18)).toBeGreaterThan(roofAt(0, -18) + .5);
+    expect(roofAt(-18.5, -11)).toBeGreaterThan(roofAt(-14.5, -11) + .5);
+    expect(roofAt(14.8, -20)).toBeGreaterThan(roofAt(11.7, -20) + .5);
   });
 
   it('faces southwest toward Piedmont Road', () => {
