@@ -118,14 +118,68 @@ GA 400 costs about **4.4 triangles per metre of carriageway**. That is the packe
 
 ## Open, and who can answer
 
-1. **Track owner:** agree the midline, `design_bed`, the wall split and the no-pier stretch. Keep the vertical curve smooth under the Financial Center near station 2010, where the interpolated grade changes by 1.2% in 10 m.
+1. **Track owner:** keep the vertical curve smooth under the Financial Center near station 2010, where the interpolated grade changes by 1.2% in 10 m.
 2. **Track owner:** the North Line seam at z −8040 is outside this table. They report 260.35 there implies a 6.3% climb, and are regrading it under cover.
 3. **Building owner:** Financial Center opening heights and wall positions are assumptions.
 4. **Me, before road code:** ramp levels, bridge depths at Bynum, NS and Lenox Road, and a check of the OSM axes against imagery.
 5. **Lead:** one strip rebake for the rail bank and both roads, shared with the track owner. Current totals for each view.
 
+## Through rail ties · 28 December 2026
+
+Track owns the formation and bank walls, including the shared barrier at the pinch. Road owns shoulders and other barriers. Keep supports out of the west carriageway at median stations 620–770. Stations own their trench walls, platforms and lids. The modelled head is bed + 0.07 m and the car floor is head + 1.12 m. Each ballast strip extends 1.60 m each side. Before curve throw, reserve 1.89 m each side and 3.92 m above head plus 0.90 m free above the roof. Use a 1.45 m girder at Canterbury. These are model dimensions.
+
+Median s = 0 is on the normal near the west turnout. The Canterbury east profile starts about 25 m earlier. Transfer by plan coordinates on each mapped way. Never splice the two tables by row number. Use design_bed at 780 and beyond. At z −10411 the reference is x 2222.43, bed 292.18, head 292.25. Continue the last grade from station 3040 for the remaining 8.24 m to the north boundary.
+
+The table below gives additional controls outside the median in Five Points metres. Each x is the intersection of its own [mapped axis](../../pipeline/prototypes/ga400/axes.json) with the indicated z, west then east. Use linear interpolation along the mapped tracks between height controls. At the split use the [Canterbury profile](../../pipeline/prototypes/canterbury/profile.json) for each separate track. Bed levels are NAVD88. Direction assignments are inferred.
+
+| z | West x | East x | Bed | Evidence |
+|---:|---:|---:|---:|---|
+| −7761 | 2057.40 | 2069.17 | 259.867 | Existing south hood |
+| −7840 | 2075.34 | 2085.42 | 260.12 | Inferred bore |
+| −7940 | 2098.06 | 2105.99 | 260.89 | Inferred bore |
+| −7990 | 2109.42 | 2116.28 | 261.55 | Inferred bore |
+| −8040 | 2120.78 | 2126.56 | 262.59 | Revised bore tie |
+| −8075 | 2128.73 | 2133.76 | 263.66 | Inferred bore |
+| −8106 | 2139.33 | 2144.61 | 264.69 | USGS 3DEP B2 north mouth |
+| −8151 | 2158.47 | 2164.09 | 266.22 | B2 exposed bed |
+| −8194 | 2181.29 | 2185.79 | 267.6 | Bare earth fit |
+| −8247 | 2219.24 | 2224.97 | 269.62 | Inferred bridge start |
+| −8282 | 2250.61 | 2256.80 | 270.94 | Inferred bridge end |
+| −8340 | 2311.08 | 2318.24 | 272.05 | Bare earth fit |
+| −8410 | 2384.85 | 2392.32 | 272.76 | Bare earth fit |
+| −8510 | 2490.83 | 2498.00 | 274.18 | Bare earth fit |
+| −8582 | 2567.13 | 2574.09 | 275.48 | Bare earth fit |
+| −8658.516 | 2648.66 | 2655.71 | 276.57 | East turnout, west follows its own toe |
+| −9372 | 2875.16 | 2880.27 | 284.99 | Gold B3 bridge start |
+| −9414 | 2857.22 | 2862.24 | 286.26 | B3 class 17 |
+| −9460 | 2837.57 | 2842.49 | 287.76 | B3 class 17 |
+| −9506 | 2817.93 | 2822.74 | 289.22 | B3 class 17 |
+| −9552 | 2799.35 | 2803.90 | 290.23 | Fitted bridge |
+| −9600 | 2784.04 | 2788.43 | 290.44 | Fitted bridge |
+| −9649 | 2773.77 | 2778.35 | 290.26 | Fitted bridge |
+| −9698 | 2769.32 | 2773.87 | 289.34 | Fitted bridge |
+| −9748 | 2770.18 | 2774.41 | 287.94 | Fitted bridge |
+| −9798 | 2776.27 | 2780.74 | 286.55 | Fitted bridge |
+| −9834 | 2784.14 | 2789.04 | 285.43 | Fitted bridge |
+| −9875 | 2796.15 | 2801.14 | 284.11 | Fitted bridge over Red |
+| −9920 | 2815.47 | 2820.42 | 282.75 | Fitted bridge end |
+| −9963 | 2839.09 | 2845.02 | 281.2 | B3 class 2 |
+| −10004 | 2868.05 | 2874.62 | 279.79 | B3 class 2 |
+| −10051 | 2911.90 | 2922.82 | 278.5 | Inferred southwest portal |
+| −10135 | 3015.74 | 3043.54 | 279.73 | Lenox south approach |
+| −10275 | 3243.11 | 3269.93 | 279.73 | Lenox north approach |
+| −10333 | 3336.87 | 3362.26 | 280.93 | Inferred northeast portal |
+| −10419 | 3474.08 | 3498.82 | 284.56 | Bare earth fit |
+
+The old 260.35 m endpoint at −8040 was inferred inside the bore. It would require a 4.34 m rise over 69 m (6.3%) to reach the first exposed class 2 returns. Keep the old grade through the back of the south hood at −7761, then ease into the north mouth under cover. At Lenox the head is 279.80 m across the island and both 20 m approaches, below an inferred 288.5 m lid. The class 6 band on the Gold bridge informs the fitted slope only. It does not establish a measured railhead.
+
+| Edge | West or southbound | East or northbound |
+|---|---|---|
+| Red, z −11300 | x 2023.114 | x 2027.664 |
+| Gold, x 3500 | z −10435.258 | z −10419.744 |
+
 ## Signatures
 
 - GA 400 road owner: proposed, 28 December 2026
-- Track owner: berth accepted by message; the rest pending
+- Track owner: signed 28 December 2026 on the midline, design_bed, berth, bank wall split, west road exclusion and through ties above
 - Lead: pending
