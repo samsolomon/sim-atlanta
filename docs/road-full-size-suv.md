@@ -2,9 +2,13 @@
 
 Open `/?view=models&v=fullSizeSuv` or `/models.html?v=fullSizeSuv`. Detail switches between High and Low. No badges or lettering.
 
+![High, Low and night views](log/opus-cars/full-size-suv-views.webp)
+
+![Eight paints](log/opus-cars/full-size-suv-paints.webp)
+
 ## Reference and dimensions
 
-**2026 Chevrolet Tahoe LT 4WD.** Figures are from [Auto123](https://www.auto123.com/en/specs/chevrolet/tahoe/chevrolet-tahoe-2026-lt-4wd-4dr-478099/) and [iSeeCars](https://www.iseecars.com/car/2026-chevrolet-tahoe-dimensions). Chevrolet's own sheet was not checked.
+**2026 Chevrolet Tahoe LT 4WD.** Figures are from [Auto123](https://www.auto123.com/en/specs/chevrolet/tahoe/chevrolet-tahoe-2026-lt-4wd-4dr-478099/) and [iSeeCars](https://www.iseecars.com/car/2026-chevrolet-tahoe-dimensions). [Chevrolet's Tahoe page](https://www.chevrolet.com/suvs/tahoe) refused automated reading, so neither the trim nor the figures are confirmed by the maker.
 
 | Dimension | Published | Lab |
 | --- | ---: | ---: |

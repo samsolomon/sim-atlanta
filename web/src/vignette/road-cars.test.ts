@@ -145,6 +145,17 @@ it.each([...cars.map(c => ({ name: c.name, g: c.build({ near: false, lean: true 
   for (const kind of [0, 1, 2, 3, 4]) expect(new Set(g.getAttribute('aKind').array)).toContain(kind);
 });
 
+it('closes the off-roader where its roof meets the windscreen', () => {
+  // The roof overhangs the top of the glass by a centimetre, finer than the shell test's 21 mm slices.
+  for (const detail of [{}, { near: false }, { near: false, lean: true }]) {
+    const mesh = new Mesh(roadOffroadSuvGeometry(detail), new MeshBasicMaterial()), ray = new Raycaster();
+    for (let z = .460; z < .500; z += .001) for (const x of [-.6, -.3, 0, .3, .6]) {
+      ray.set(new Vector3(x, 5, z), new Vector3(0, -1, 0));
+      expect(ray.intersectObject(mesh)[0]?.point.y ?? 0, `${x} ${z.toFixed(3)}`).toBeGreaterThan(1.74);
+    }
+  }
+});
+
 it('shares one 12-triangle far box', () => {
   const { triangles, bytes } = carStats(farCarGeometry());
   expect(triangles).toBe(12);

@@ -7970,3 +7970,12 @@ A model can leave the view and come straight back. We gave each returning tree h
 [Look above the little dark trunk beside the red house](log/seasons-near/07-contact.webp). The winter crown already came down to a point. The trouble was where that point landed. City gives a broad tree extra height in winter and grows the trunk to match. Buckhead’s smaller trees keep their baked trunks. One five-metre tree had more than three metres of daylight above its trunk.
 
 We kept the treetop still and stretched the veil down to meet the wood. In a second view, 32 of 448 bare crowns on Low and 185 of 2,069 on High had gaps. All met their trunks on the next pass, still at ten triangles each.
+### 2026-12-27 · Nine cars you can tell apart from the sky
+
+[Today's boxes, the Lab cars and the City-size forms](log/opus-cars/city-forms.webp) · [The off-roader up close](log/opus-cars/offroad-suv-views.webp) · [The first pair](log/opus-cars/pair1-city-low.webp)
+
+Traffic in the City is made of a few boxy shapes. In the Model Lab there are now nine cars traced from side photos: two family SUVs, a full-size one, a hatchback, a sedan, a minivan, a four-door off-roader and two electric hatches. A size made for City traffic takes 356 to 389 triangles, about what today's boxy SUV takes, and roughly a third of its memory. None of them drive in the City yet.
+
+The surprise was how little it takes. From 150 metres the shape of the side windows, a spare wheel on the tailgate or a dark roof lip does most of the work. Grilles and door lines disappear.
+
+The hard part was flat panels. Glass and lamps were laid on the smooth curve of the body, but the body is drawn as flat facets, so in places a pillar dipped a centimetre below the paint. A lamp test we wrote passed on a car whose headlight was half covered, because it counted the black housing in front of the lens as lens. Checking every strip against whatever lies under it found more of these than we had seen by eye.

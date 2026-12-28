@@ -2,9 +2,13 @@
 
 Open `/?view=models&v=electricCrosshatch` or `/models.html?v=electricCrosshatch`. Detail switches between High and Low. No badges or lettering.
 
+![High, Low and night views](log/opus-cars/electric-crosshatch-views.webp)
+
+![Six paints](log/opus-cars/electric-crosshatch-paints.webp)
+
 ## Reference and dimensions
 
-**2026 Hyundai IONIQ 5 SEL.** Figures are from [EV Specifications](https://www.evspecifications.com/en/model/d7a3363). Hyundai's own sheet was not checked.
+**2026 Hyundai IONIQ 5 SEL.** Figures are from [EV Specifications](https://www.evspecifications.com/en/model/d7a3363). [Hyundai's site](https://www.hyundaiusa.com/us/en/vehicles/2026-ioniq-5/sel) lists the 2026 SEL, but its specifications could not be read, so the figures are not confirmed by the maker.
 
 | Dimension | Published | Lab |
 | --- | ---: | ---: |

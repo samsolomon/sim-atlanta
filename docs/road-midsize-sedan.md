@@ -2,9 +2,13 @@
 
 Open `/?view=models&v=midsizeSedan` or `/models.html?v=midsizeSedan`. High shows City's existing sedan, which stays as it is. Low shows a lighter one for City's Low tier. No badges or lettering.
 
+![High, Low and night views](log/opus-cars/midsize-sedan-views.webp)
+
+![Seven paints on the Low form](log/opus-cars/midsize-sedan-paints.webp)
+
 ## Reference and dimensions
 
-**2026 Toyota Camry LE.** Dimensions are from [J.D. Power's 2026 Camry SE page](https://www.jdpower.com/cars/2026/toyota/camry/se/specs), read through a search summary. The SE and LE share a body, but Toyota's own LE sheet was not checked.
+**2026 Toyota Camry LE.** Dimensions are from [J.D. Power's 2026 Camry SE page](https://www.jdpower.com/cars/2026/toyota/camry/se/specs), read through a search summary. The SE and LE share a body. [Toyota's 2026 announcement](https://pressroom.toyota.com/toyota-camry-brings-bold-new-nightshade-edition-to-lineup-in-2026/) confirms the LE for 2026. Toyota's specification page would not load, so the dimensions are not confirmed by the maker.
 
 | Dimension | Published | Lab |
 | --- | ---: | ---: |
@@ -26,4 +30,4 @@ Daylight, lamps off, 2025 cars of the same generation:
 
 ## Paint
 
-Seven colours from [Toyota's 2026 Camry line-up](https://pressroom.toyota.com/toyota-camry-brings-bold-new-nightshade-edition-to-lineup-in-2026/), read through a search summary: Ice Cap, Wind Chill Pearl, Midnight Black Metallic, Celestial Silver Metallic, Heavy Metal, Underground and Supersonic Red. Which ones the LE offers was not confirmed. Hex values are estimates for City's grade, not paint codes.
+Seven colours from [Toyota's 2026 Camry line-up](https://pressroom.toyota.com/toyota-camry-brings-bold-new-nightshade-edition-to-lineup-in-2026/): Ice Cap, Wind Chill Pearl, Midnight Black Metallic, Celestial Silver Metallic, Heavy Metal, Underground and Supersonic Red. Which ones the LE offers was not confirmed. Hex values are estimates for City's grade, not paint codes.

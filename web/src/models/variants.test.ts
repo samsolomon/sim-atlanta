@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { FOLDED_IDS, VARIANT_FAMILIES, WELL_CONTAINER_SETS, entryFor, familyOf, labOpen, labOpenRequest, nextEntry, resolveModel, viewUrl, writeEntryParams } from './variants';
+import { FOLDED_IDS, VARIANT_FAMILIES, WELL_CONTAINER_SETS, entryFor, familyOf, labOpen, labOpenRequest, nextEntry, resolveModel, shareParams, viewUrl, writeEntryParams } from './variants';
+import { shareUrl } from '../ui/share';
 import { WELL_LOADS } from '../vignette/intermodal';
 
 describe('Model Lab families', () => {
@@ -101,6 +102,19 @@ describe('no control state leaks from one Models visit into the next', () => {
     // …and the Lab writes the kept state back, so a reload or Share shows NS-like.
     expect(s.url.searchParams.get('model')).toBe('es44');
     expect(s.url.searchParams.get('scheme')).toBe('ns');
+  });
+  it('a shared link opens the same detail and City form as the page it came from', () => {
+    const page = 'https://sim.example/?view=models&model=minivan&tier=low&form=city&paint=red';
+    const share = (low: boolean, cityForm: boolean) => new URL(shareUrl(page, { view: 'models', model: 'minivan', params: shareParams({ paint: 'red' }, { low, cityForm }) }, 'live', new Date())).searchParams;
+    expect(Object.fromEntries(share(true, true))).toEqual({ view: 'models', model: 'minivan', paint: 'red', tier: 'low', form: 'city' });
+    // Switched to High, or to a model with no City form: neither stays behind.
+    expect(share(false, false).has('tier')).toBe(false);
+    expect(share(false, false).has('form')).toBe(false);
+    // Opening the link keeps both keys while the app settles its URL.
+    const s = visit('https://sim.example/?' + share(true, true), { entry: 'minivan', state: { paint: 'white' } }, 'models', null);
+    expect([s.url.searchParams.get('tier'), s.url.searchParams.get('form'), s.lab.state.paint]).toEqual(['low', 'city', 'red']);
+    // The app builds its link from what the Lab says is on screen.
+    expect(readFileSync(new URL('../main.ts', import.meta.url), 'utf8')).toContain('params: current?.share');
   });
 });
 
