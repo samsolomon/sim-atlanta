@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { Raycaster, Vector3, Mesh, MeshBasicMaterial, type BufferGeometry } from 'three';
+import { WORK_VAN, roadWorkVanGeometry } from './road-work-van';
+import { BOX_TRUCK, STEP_VAN, roadBoxTruckGeometry, roadStepVanGeometry } from './road-trucks';
+
+// Low ceilings: 700 triangles and 30 KB for a car or van, 900 and 36 KB for a truck. sideY is a
+// height the body side covers.
+const car = { low: 700, size30: 30_000, sideY: .8 };
+const truck = { low: 900, size30: 36_000, sideY: 1.8 };
+const models = [
+  { name: 'work van', build: roadWorkVanGeometry, size: WORK_VAN, ...car },
+  { name: 'box truck', build: roadBoxTruckGeometry, size: BOX_TRUCK, ...truck },
+  { name: 'step van', build: roadStepVanGeometry, size: STEP_VAN, ...truck },
+];
+const triangles = (g: BufferGeometry) => g.index!.count / 3;
+const bytes = (g: BufferGeometry) => Object.values(g.attributes).reduce((s, a) => s + a.array.byteLength, 0) + g.index!.array.byteLength;
+
+describe.each(models)('$name', ({ name, build, size, low: ceiling, size30, sideY }) => {
+  it('stays inside the Low and High budgets, packed', () => {
+    const low = build({ near: false }), high = build();
+    console.log(name, 'Low', triangles(low), bytes(low), 'High', triangles(high), bytes(high));
+    expect(triangles(low)).toBeLessThanOrEqual(ceiling);
+    expect(bytes(low)).toBeLessThanOrEqual(size30);
+    expect(triangles(high)).toBeLessThanOrEqual(4 * triangles(low));
+    for (const g of [low, high]) {
+      expect(g.groups).toHaveLength(0);
+      expect(g.getAttribute('color').array).toBeInstanceOf(Uint8Array);
+      expect(g.getAttribute('normal').array).toBeInstanceOf(Int8Array);
+      g.dispose();
+    }
+  });
+  it('matches its length, width over the body and height, and sits on the ground', () => {
+    for (const near of [false, true]) {
+      const g = build({ near });
+      g.computeBoundingBox();
+      const b = g.boundingBox!;
+      expect(b.min.y).toBeGreaterThan(-.001);
+      expect(b.min.y).toBeLessThan(.03);
+      expect(b.max.z - b.min.z).toBeCloseTo(size.length, 1);
+      expect(b.max.y).toBeGreaterThan(size.height - .02);
+      expect(b.max.y).toBeLessThan(size.height + .08);
+      expect(b.max.x).toBeGreaterThan(size.width / 2);
+      expect(b.max.x).toBeLessThan(size.width / 2 + .22); // mirrors
+      g.dispose();
+    }
+  });
+  it('has no opening in the roofline, hood or deck along the centre', () => {
+    for (const near of [false, true]) {
+      const mesh = new Mesh(build({ near }), new MeshBasicMaterial());
+      const ray = new Raycaster();
+      // From above, just off the centre line, every station along the body must be covered at
+      // the hood or higher, not just the dark box inside. Trucks have open frame between cab and box, so cars only.
+      if (ceiling === car.low) for (let z = -size.length / 2 + .3; z < size.length / 2 - .3; z += .02) {
+        ray.set(new Vector3(.21, 5, z), new Vector3(0, -1, 0));
+        const hit = ray.intersectObject(mesh)[0];
+        expect(hit?.point.y ?? 0, `near ${near}, z ${z.toFixed(2)}`).toBeGreaterThan(.84);
+      }
+      mesh.geometry.dispose();
+    }
+  });
+  it('faces outwards from every side and from above', () => {
+    const g = build();
+    const mesh = new Mesh(g, new MeshBasicMaterial());
+    const ray = new Raycaster();
+    // Front faces only: a flipped panel lets the ray through to nothing or to the far side.
+    // Each ray must stop on the near side, within half a metre of the outer box.
+    const z = size.length * .1;
+    for (const [from, dir, reach] of [
+      [[5, sideY, z], [-1, 0, 0], 5 - size.width / 2], [[-5, sideY, -z], [1, 0, 0], 5 - size.width / 2],
+      [[.2, .7, 8], [0, 0, -1], 8 - size.length / 2], [[-.2, .8, -8], [0, 0, 1], 8 - size.length / 2],
+      [[.1, 5, -z], [0, -1, 0], 5 - size.height], [[.1, 5, size.length * .37], [0, -1, 0], 4.2],
+    ] as [number[], number[], number][]) {
+      ray.set(new Vector3().fromArray(from), new Vector3().fromArray(dir));
+      const hit = ray.intersectObject(mesh)[0];
+      expect(hit).toBeDefined();
+      expect(hit.distance).toBeLessThan(reach + .5);
+    }
+    g.dispose();
+  }, 30_000);
+});
+
