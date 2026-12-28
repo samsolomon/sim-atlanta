@@ -39,7 +39,7 @@ interface Block { ring: P2[]; floors: number; name: 'west' | 'north' | 'south' |
 
 export const BLOCKS: Block[] = [
   { name: 'west', floors: 10, ring: [[-35.2, -58], [-11, -58], [-11, 59], [-35.2, 59]] },
-  { name: 'north', floors: 10, ring: [[-11, -58], [eastX(-58), -58], [eastX(-34), -34], [courtX(-34), -34], [10.4, -31.5], [-11, -31.5]] },
+  { name: 'north', floors: 10, ring: [[-11, -58], [eastX(-58), -58], [eastX(-34), -34], [courtX(-34), -34], [10.8, -31.5], [-11, -31.5]] },
   { name: 'south', floors: 8, ring: [[-23.4, 59], [-11, 59], [-11, 40], [33, 40], [33, 64], [-23.4, 64]] },
   ...TERRACE_FLOORS.map((floors, i): Block => {
     const [z0, z1] = [STEPS[i], STEPS[i + 1]];
@@ -105,7 +105,9 @@ function building(shell: Shell, low: boolean, trim: Builder) {
 
   for (const block of BLOCKS) {
     const top = floorTop(block.floors);
-    for (const e of edges(block.ring)) {
+    // Coverage is probed once per wall, so the west wing's south face is split where the south wing begins.
+    const walls: P2[] = block.name === 'west' ? [...block.ring.slice(0, 3), [-23.4, 59], block.ring[3]] : block.ring;
+    for (const e of edges(walls)) {
       // What a neighbouring block already covers, probed just outside the wall's middle.
       const [px, pz] = e.at(e.length / 2, .4);
       const covered = BLOCKS.filter(o => o !== block && pointInRing(px, pz, o.ring)).reduce((h, o) => Math.max(h, floorTop(o.floors) + PARAPET), 0);

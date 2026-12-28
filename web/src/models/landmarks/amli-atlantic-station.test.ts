@@ -80,6 +80,16 @@ describe('AMLI Atlantic Station in the Model Lab', () => {
     model.dispose();
   });
 
+  // The south wing only covers this face east of x = -23.4.
+  it.each([true, false])('closes the west wing south face beside the south wing (low=%s)', low => {
+    const model = createLandmarkScene('amli-atlantic-station', low);
+    model.group.updateMatrixWorld(true);
+    const [hit] = new Raycaster(new Vector3(-25.5, 12, 65), new Vector3(0, 0, -1))
+      .intersectObjects(model.group.children.filter(o => !o.userData.labOnly));
+    expect(hit.point.z).toBeGreaterThan(58.9);
+    model.dispose();
+  });
+
   it('keeps Low unpainted', () => {
     const model = createLandmarkScene('amli-atlantic-station', true);
     for (const mesh of model.group.children as Mesh[]) expect(mesh.geometry.getAttribute('aSurface')).toBeUndefined();

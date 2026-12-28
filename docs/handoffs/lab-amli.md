@@ -4,11 +4,14 @@ Model Lab only: `/?view=models&v=amli-atlantic-station` (or `/models.html?v=amli
 placement. Code: `web/src/models/landmarks/amli-atlantic-station.ts`, registered in
 `web/src/models/landmark-scene.ts`.
 
+**Deploy:** the web bundle needs a rebuild (`web/dist`) and a redeploy before the Model Lab URL can select AMLI
+Atlantic Station; the registry entry reaches visitors only then. No data rebuild is needed.
+
 ## Cost
 | Form | Triangles | Draws | Geometry bytes (packed) |
 |---|---|---|---|
-| Low | 1,453 | 2 | 78,462 |
-| High | 9,767 | 3 | 744,546 |
+| Low | 1,471 | 2 | 79,434 |
+| High | 9,795 | 3 | 746,346 |
 | Far (`createAmliAtlanticStationFar`) | 94 | 1 | 5,076 |
 
 No textures. Library surfaces (precast, brick, concrete) on High only. High's third draw is the violet roof
@@ -83,7 +86,7 @@ All are renders of the model; no photo is committed. The model is new, so the "b
 render of this branch; in the Low pair it is the form before the triangle cut.
 
 - [High, before and after, day and night](../log/lab-amli/high-before-after.jpg)
-- [Low, before and after the cut from 2,999 to 1,453 triangles, day and night](../log/lab-amli/low-before-after.jpg)
+- [Low, before and after the cut from 2,999 to under 1,500 triangles, day and night](../log/lab-amli/low-before-after.jpg)
 - [High, the other views](../log/lab-amli/high-views.jpg)
 
 Matched views: the `¾ front` view matches the dusk photo from the north-east, `Side` the day photo from the
