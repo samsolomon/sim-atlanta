@@ -118,7 +118,7 @@ export function roadFullSizeSuvGeometry(detail: { near?: boolean; lean?: boolean
   const bends = (points: P2[]) => lean ? points.filter((_, i) => i !== 1) : points;
   pair(kit, shape.tail, bends(lampTop), bends(lampLow), near ? BLACK : TAIL, near ? 1 : 3, back);
   if (near) {
-    pair(kit, shape.tail, [[.802, 1.352], [.92, 1.350], [1.10, 1.296]], [[.802, .985], [.92, 1.002], [1.10, 1.066]], TAIL, 3, back);
+    pair(kit, shape.tail, [[.802, 1.352], [.92, 1.350], [1.10, 1.296]], [[.802, .985], [.92, 1.002], [1.10, 1.066]], TAIL, 4, back);
     pair(kit, shape.tail, [[.855, 1.185], [.95, 1.182]], [[.855, 1.025], [.95, 1.040]], '#b9b7b2', 5, back);
   }
   strip(kit, shape.tail, [[-.60, 1.325], [0, 1.330], [.60, 1.325]], [[-.62, 1.268], [0, 1.270], [.62, 1.268]], near ? BLACK : METAL, 1, back);
