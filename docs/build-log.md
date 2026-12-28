@@ -8055,3 +8055,5 @@ The old scene submitted every reserved instance, even the empty parking stalls. 
 ### 2026-12-28 · The white blocks on the Connector
 
 Sam saw that City's box truck was a blank white block while the vans had door lines. Its detail was too fine to read in the close form, and the Low form had none. The box now has aluminium posts and rails, roof edge rails and a roll-up door in both forms, and the semi's trailer has posts, seams, swing doors and lamps. All of it is flat colour: 42 more triangles on a Low box truck, 64 on High and 114 on a semi, with no new draw or program.
+
+[Box truck by day](log/truck-boxes/box-day.webp) · [At night](log/truck-boxes/box-night.webp) · [Semi trailer](log/truck-boxes/semi.webp)

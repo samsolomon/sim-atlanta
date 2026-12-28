@@ -10,4 +10,6 @@ Branch `samsolomon/box-detail`, from main `8c14bcf88`. Flat faces only; no new d
 
 - The semi's Lab close form is unchanged but for the darker rail colour, which both forms share.
 - The colour band uses the cab's paint, so it shows on the red and silver box trucks. Coloured trailers were already in City (about one in seven).
-- Stills are City dev-server views with the camera aimed at the road deck; they are not committed.
+- Stills are City dev-server views with the camera aimed at the road deck. The reference photo is linked in docs/road-trucks.md, not committed.
+
+Stills: [box truck, day](../log/truck-boxes/box-day.webp) · [box truck, night](../log/truck-boxes/box-night.webp) · [semi](../log/truck-boxes/semi.webp).
