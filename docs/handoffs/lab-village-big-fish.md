@@ -10,9 +10,11 @@ Code: `web/src/models/landmarks/big-fish.ts`.
 | High | 2,002 | 1 | 120,120 |
 | Far (`createBigFishFar`) | 35 | 1 | 1,890 |
 
-No textures, no new programs: the one mesh uses the City's existing `nightWash` material (not batched).
+No textures. The one mesh reuses the existing `nightWash` hook, so no new program is expected; confirm at
+placement by diffing `__perf.programs()`. The mesh is outside the static batch, and High no longer uses the
+library's aged copper.
 Running total against the 21,932 Low join budget (worker B): 218 full form, 35 far form;
-cumulative 1,132 with the Theatre (914).
+cumulative 1,100 with the Theatre (882).
 
 ## Sources (links only, nothing copied)
 Current verdigris finish: [Livable Buckhead](https://livablebuckhead.com/developments/the-great-fish-2/),
@@ -34,6 +36,8 @@ No reliable night photo of the fish was found. The older photos are in low sun.
 No night photograph of the fish was found, so what real nights look like is not known here. The model
 shows a warm uplight from the rockery fading up the body, and glinting eyes. Both are invented.
 The restaurant and its name sign are not part of this model.
+
+Low has only been seen in close Lab views, and the far form has not been drawn on screen.
 
 ## Stills
 `docs/log/lab-village/fish-*.jpg`. Builder hours: about 0.2.
