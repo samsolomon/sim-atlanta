@@ -98,6 +98,27 @@ describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width 
         expect(e * (hit([x, .7, e * 6], [0, 0, -e])?.z ?? 0), `end ${x}`).toBeGreaterThan(half - .35);
     }
   });
+  it('leaves High alone when the City form is asked for', () => {
+    expect(carStats(build({ near: true, lean: true }))).toEqual(carStats(high));
+  });
+  it('keeps its lenses clear of the body', () => {
+    for (const [name, g] of [['high', high], ['low', low], ['city', build({ near: false, lean: true })]] as const) {
+      const mesh = new Mesh(g, new MeshBasicMaterial()), ray = new Raycaster(), p = g.getAttribute('position'), n = g.getAttribute('normal'), kind = g.getAttribute('aKind'), ix = g.index!.array;
+      for (const [lens, dir] of [[1, 1], [2, -1]]) {
+        let seen = 0, hidden = 0;
+        for (let f = 0; f < ix.length; f += 3) {
+          if (kind.getX(ix[f]) !== lens || n.getZ(ix[f]) * dir < .1) continue;
+          const [x, y] = [0, 1].map(k => [0, 1, 2].reduce((sum, v) => sum + p.getComponent(ix[f + v], k) / 3, 0));
+          ray.set(new Vector3(x, y, dir * 6), new Vector3(0, 0, -dir));
+          // A lens may carry a small detail of its own; bodywork in front of it is a fault.
+          const first = ray.intersectObject(mesh)[0];
+          if (kind.getX(first.face!.a) === 0) hidden++; else seen++;
+        }
+        expect.soft(hidden, `${name} ${lens === 1 ? 'headlamp' : 'tail lamp'} faces behind paint`).toBe(0);
+        expect(seen).toBeGreaterThan(0);
+      }
+    }
+  });
   it('offers five to eight paints, tinting paint only', () => {
     expect(Object.keys(paints).length).toBeGreaterThanOrEqual(5);
     expect(Object.keys(paints).length).toBeLessThanOrEqual(8);

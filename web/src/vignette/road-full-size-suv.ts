@@ -45,8 +45,9 @@ const shell: Shell = {
   low: { body: [-.60, 1.00], roof: [-1.60, -.25], lean: { body: [], roof: [-.40] } },
 };
 
-export function roadFullSizeSuvGeometry({ near = true, lean = false }: { near?: boolean; lean?: boolean } = {}) {
-  const kit = carKit(near, lean), shape = carShell(kit, shell);
+export function roadFullSizeSuvGeometry(detail: { near?: boolean; lean?: boolean } = {}) {
+  const kit = carKit(detail.near ?? true, detail.lean), shape = carShell(kit, shell);
+  const { near, lean } = kit;
   for (const z of [REAR, FRONT]) for (const s of [-1, 1])
     wheel(kit, s * .869, z, { r: .401, w: .265, rim: .262, spokes: 6, hub: .038, tip: .058, cap: .075, far: '#8f9498' });
 

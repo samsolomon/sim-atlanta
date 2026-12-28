@@ -37,8 +37,9 @@ const WINGS: Record<'rear' | 'front', P2[]> = {
   front: [[.925, .585], [1.300, 1.065], [1.880, 1.085], [2.060, 1.035], [2.075, .945]],
 };
 
-export function roadOffroadSuvGeometry({ near = true, lean = false }: { near?: boolean; lean?: boolean } = {}) {
-  const kit = carKit(near, lean), inside: V = [0, .9, 0];
+export function roadOffroadSuvGeometry(detail: { near?: boolean; lean?: boolean } = {}) {
+  const kit = carKit(detail.near ?? true, detail.lean), inside: V = [0, .9, 0];
+  const { near, lean } = kit;
   for (const z of [REAR, FRONT]) for (const s of [-1, 1])
     wheel(kit, s * .799, z, { r: .400, w: .245, rim: .236, spokes: 5, hub: .034, tip: .050, colour: '#74797d', dish: '#1f2225', far: '#5d6266', open: true });
   const wings = lean ? { rear: WINGS.rear.filter((_, i) => i !== 2), front: WINGS.front.slice(0, 4) } : WINGS;
@@ -140,7 +141,7 @@ export function roadOffroadSuvGeometry({ near = true, lean = false }: { near?: b
   for (let i = 0; i < n; i++) kit.panel([a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]], TYRE, mid, 'spare');
   kit.panel(b, TYRE, mid);
   if (!lean) kit.panel(a, TYRE, mid);
-  kit.panel(ring(.236, z1 - .010, near ? 16 : 8), near ? '#1f2225' : '#5d6266', mid);
+  kit.panel(ring(.236, z1 - .010, near ? 16 : lean ? 6 : 8), near ? '#1f2225' : '#5d6266', mid);
   if (near) {
     for (let k = 0; k < 5; k++) {
       const t = k * 2 * Math.PI / 5, at = (r: number, w: number): V => [hub[0] + r * Math.sin(t) + w * Math.cos(t), hub[1] + r * Math.cos(t) - w * Math.sin(t), z1 - .016];
@@ -167,6 +168,7 @@ export function roadOffroadSuvGeometry({ near = true, lean = false }: { near?: b
   const bumper = (bars: V[][], outer: number) => {
     if (!lean) return kit.skin(bars, TRIM);
     for (let i = 1; i < bars.length; i++) for (const k of [outer, 2]) kit.panel([bars[i - 1][k], bars[i][k], bars[i][(k + 1) % 4], bars[i - 1][(k + 1) % 4]], TRIM, [0, .5, 0]);
+    for (const end of [bars[0], bars[3]]) kit.panel(end, TRIM, [0, .6, end[0][2]]);
   };
   const bar = (x: number, back: number, front: number, y0: number, y1: number): V[] => [[x, y0, back], [x, y0, front], [x, y1, front], [x, y1, back]];
   bumper([bar(-.830, 2.020, 2.200, .570, .765), bar(-.500, 2.000, half, .520, .745), bar(.500, 2.000, half, .520, .745), bar(.830, 2.020, 2.200, .570, .765)], 1);

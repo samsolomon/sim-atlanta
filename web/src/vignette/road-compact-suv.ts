@@ -47,8 +47,9 @@ const shell: Shell = {
   low: { body: [-.30, .95], roof: [-1.36, -.35], lean: { body: [], roof: [-.35] } },
 };
 
-export function roadCompactSuvGeometry({ near = true, lean = false }: { near?: boolean; lean?: boolean } = {}) {
-  const kit = carKit(near, lean), shape = carShell(kit, shell);
+export function roadCompactSuvGeometry(detail: { near?: boolean; lean?: boolean } = {}) {
+  const kit = carKit(detail.near ?? true, detail.lean), shape = carShell(kit, shell);
+  const { near, lean } = kit;
   if (!lean) archTrim(kit, shell, shape, .088);
   for (const z of [REAR, FRONT]) for (const s of [-1, 1])
     wheel(kit, s * .806, z, { r: .370, w: .235, rim: .250, spokes: 10, hub: .018, tip: .027, far: '#8b9094' });

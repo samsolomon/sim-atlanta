@@ -43,8 +43,9 @@ const shell: Shell = {
   low: { rows: [.45], body: [-.80, .90], roof: [-1.00, -.20], lean: { body: [.90], roof: [-.35] } },
 };
 
-export function roadElectricCrosshatchGeometry({ near = true, lean = false }: { near?: boolean; lean?: boolean } = {}) {
-  const kit = carKit(near, lean), shape = carShell(kit, shell);
+export function roadElectricCrosshatchGeometry(detail: { near?: boolean; lean?: boolean } = {}) {
+  const kit = carKit(detail.near ?? true, detail.lean), shape = carShell(kit, shell);
+  const { near, lean } = kit;
   if (!lean) archTrim(kit, shell, shape, .075);
   for (const z of [REAR, FRONT]) for (const s of [-1, 1])
     wheel(kit, s * .823, z, { r: .370, w: .235, rim: .262, spokes: 5, hub: .020, tip: .082, cap: .085, far: '#7c8286' });
@@ -78,23 +79,25 @@ export function roadElectricCrosshatchGeometry({ near = true, lean = false }: { 
   }
 
   const inside = [0, .6, 1.2], back = [0, .8, -1.2];
+  // Low's nose turns the corner in two steps, so its lamps need a vertex at each.
+  const corner = (points: P2[]) => lean ? points.filter((_, i) => i !== 2) : points;
   // One dark band across the nose with square lamps at its ends, over a bright line.
   strip(kit, shape.nose, [[-.62, .770], [0, .776], [.62, .770]], [[-.62, .682], [0, .682], [.62, .682]], BLACK, 1, inside);
-  pair(kit, shape.nose, near ? [[.62, .770], [.86, .768], [1.12, .765]] : [[.62, .770], [.80, .768], [1.12, .765]], near ? [[.62, .682], [.86, .690], [1.12, .728]] : [[.62, .682], [.80, .688], [1.12, .728]], BLACK, 1, inside);
+  pair(kit, shape.nose, near ? [[.62, .770], [.86, .768], [1.12, .765]] : corner([[.62, .770], [.80, .768], [.865, .768], [1.12, .765]]), near ? [[.62, .682], [.86, .690], [1.12, .728]] : corner([[.62, .682], [.80, .688], [.865, .692], [1.12, .728]]), BLACK, 1, inside);
   if (near) {
     pair(kit, shape.nose, [[.440, .760], [.560, .760]], [[.440, .694], [.560, .694]], HEAD, 2, inside);
     pair(kit, shape.nose, [[.575, .757], [.720, .757]], [[.575, .697], [.720, .699]], '#9aa1a4', 2, inside);
     pair(kit, shape.nose, [[.735, .757], [.900, .756]], [[.735, .699], [.900, .706]], HEAD, 2, inside);
     pair(kit, shape.nose, [[.915, .755], [1.030, .752]], [[.915, .709], [1.030, .728]], AMBER, 2, inside);
-  } else pair(kit, shape.nose, [[.440, .762], [.80, .760], [1.03, .757]], [[.440, .692], [.80, .698], [1.03, .728]], HEAD, 2, inside);
-  line(kit, shape.nose, [[-1.02, .706], [-.80, .664], [-.50, .650], [0, .645], [.50, .650], [.80, .664], [1.02, .706]], near ? .032 : .036, METAL, 2, inside);
+  } else pair(kit, shape.nose, corner([[.440, .762], [.80, .760], [.865, .759], [1.03, .757]]), corner([[.440, .692], [.80, .698], [.865, .702], [1.03, .728]]), HEAD, 2, inside);
+  line(kit, shape.nose, ([[-1.02, .706], [-.80, .664], [-.50, .650], [0, .645], [.50, .650], [.80, .664], [1.02, .706]] as P2[]).filter((_, i) => near || i !== 2 && i !== 4), near ? .032 : .036, METAL, 2, inside);
   // Black lower band, then a bright skid plate round the intake.
   // The lighter forms need a vertex where their coarse corner bends, and a little more clearance.
   const bend = lean ? .735 : .57, lift = lean ? 1 : 0;
   strip(kit, shape.nose, near ? [[-.80, .470], [0, .474], [.80, .470]] : [[-.86, .440], [-bend, .470], [0, .474], [bend, .470], [.86, .440]],
     near ? [[-.92, .305], [0, .305], [.92, .305]] : [[-.86, .305], [-bend, .305], [0, .305], [bend, .305], [.86, .305]], BLACK, 1 + lift, inside);
-  if (!lean) pair(kit, shape.nose, [[.44, .405], [.57, .400], [.86, .285]], [[.44, .285], [.57, .255], [.86, .245]], METAL, 2 + lift, inside);
-  if (!lean) line(kit, shape.nose, [[-.45, .390], [0, .393], [.45, .390]], .030, METAL, 2 + lift, inside);
+  if (!lean) pair(kit, shape.nose, [[.44, .405], [.57, .400], [.86, .285]], [[.44, .285], [.57, .255], [.86, .245]], METAL, near ? 2 : 3, inside);
+  if (near) line(kit, shape.nose, [[-.45, .390], [0, .393], [.45, .390]], .030, METAL, near ? 2 : 3, inside);
   if (near) {
     line(kit, shape.nose, [[-.48, .262], [0, .260], [.48, .262]], .022, METAL, 2, inside);
     pair(kit, shape.nose, [[.80, .425], [.90, .420]], [[.80, .380], [.90, .380]], '#b9bcba', 2, inside);
