@@ -32,7 +32,7 @@ export const LANDMARKS = {
       '¾ front': { pos: [52, 26, 74], target: [-2, 5, 8], fov: 34 },
       Front: { pos: [0, 8, 37], target: [0, 6.2, 0], fov: 46 },
       Side: { pos: [84, 30, 44], target: [8, 4, 22], fov: 40 },
-      Rear: { pos: [-22, 34, 108], target: [0, 4, 20], fov: 38 },
+      Rear: { pos: [-20, 32, -100], target: [6, 4, -14], fov: 38 },
       Top: { pos: [-6, 215, 22.01], target: [-6, 0, 22], fov: 34 },
     },
     build: createBuckheadTheatre,

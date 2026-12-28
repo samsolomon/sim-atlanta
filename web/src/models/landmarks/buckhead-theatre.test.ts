@@ -1,7 +1,7 @@
 import { Box3, Mesh, MeshLambertMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
-import { BLADE_TOP, createBuckheadTheatreFar, HALF_FRONT, THEATRE_FRAME, TOWER_TOP } from './buckhead-theatre';
+import { BLADE_TOP, createBuckheadTheatreFar, HALF_FRONT, PARK, SCULPTURE_AT, THEATRE_FRAME, TOWER_TOP } from './buckhead-theatre';
 
 describe('Buckhead Theatre in the Model Lab', () => {
   it('stays inside its Low and High budgets with two draws', () => {
@@ -39,6 +39,14 @@ describe('Buckhead Theatre in the Model Lab', () => {
     const [c, s] = THEATRE_FRAME.axis;
     expect(Math.hypot(c, s)).toBeCloseTo(1, 2);
     expect(HALF_FRONT * 2).toBeCloseTo(Math.hypot(42.8 - 33.7, -7.8 - 21.3), 1);
+  });
+
+  it('faces the street, with the park across it', () => {
+    // The frontage normal is local +z: it must point east (toward Roswell Road) in world terms.
+    const [c, s] = THEATRE_FRAME.axis;
+    expect(-s).toBeGreaterThan(.9);
+    expect(c).toBeGreaterThan(0);
+    for (const [, v] of [...PARK, SCULPTURE_AT]) expect(v).toBeGreaterThan(10);
   });
 
   it('has a far form under 100 triangles', () => {
