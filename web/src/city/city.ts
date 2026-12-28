@@ -3496,6 +3496,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // A lost context renders nothing, so the panels need CSS until it is restored.
     const glassRects = glass && composed && canvasGlassAllowed() && grade.enabled && !gl.isContextLost() ? glassSource(renderer.domElement) : null;
     glass?.prepare(glassRects);
+    if (__CITY_STRIP__ && bridge?.runtime.atlas) {
+      const atlas = bridge.runtime.atlas;
+      atlas.skyline.update(camera,atlas.tiles);
+    }
     if (perfOverrides.postOff) renderer.render(scene, camera);
     else if (composed) composer.render();
     if (glass) showGlass(!!glassRects && glass.drew());

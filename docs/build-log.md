@@ -8083,3 +8083,13 @@ About two thirds of Resurgens Plaza stands inside the rail reservation on our ma
 At [Lindbergh](log/resurgens/west-95-high-day.webp) we had the opposite problem. The street should run level over the north tunnels. Our excavation carried on for another 110 m, leaving a green mound where the street met the concrete. We stopped the cut behind the wall. A [dark patch between the platforms](log/resurgens/west115-high-day.webp) survived turning off the sun shadow. The ground had been lowered but the lighting still followed the old slope. Matching the surface normals to the track bed took out the patch.
 
 [Survey, cameras and costs](handoffs/resurgens.md) · Refs #1357
+
+## 2026-12-28 · Drawing two pieces of skyline together
+
+![The same Buckhead skyline at 8 km with 35 meshes and 19](log/skyline-wide.webp)
+
+In the experimental strip, the buildings in two neighbouring 800 m squares usually fit into one draw. The awkward part was the buildings that straddle a boundary. One pair stretched to 1,640.7 m. At 25 mm per step our coordinates ran out 2.325 m short, so those neighbours stayed separate.
+
+We could still pair 32 of the 35 occupied squares. Each half keeps its own visibility check. At 8 km the whole strip took 16 fewer calls per frame on both tiers. [At 540 m](log/skyline-pairs.webp), one neighbour was usually out of view already. We saved the same 16 slots in the draw budget there, with no change in frame calls.
+
+[Measurements and orbit checks](handoffs/skyline-pairs.md) · Refs #1309
