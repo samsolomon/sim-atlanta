@@ -16,6 +16,7 @@ from shapely.geometry import shape
 import downtown_terrain as dt
 import expanded_canopy as ec
 import tile_surface as surface
+from tile_footprints import UPTOWN, restore
 from tile_paving import intervals, parking, streets
 from tile_finish import finish, fixtures, unit, spread
 import vignette_trees as vt
@@ -190,16 +191,17 @@ def _bake(archive, index, out):
 
     park = []
     roof_paint = []
-    for props, g in buildings:
-        a,c,e,f = g.bounds
-        u,v = (a+e)/2,(c+f)/2
-        if exclusion.intersects(g):
-            continue
-        cell = owner(u,v,g.bounds)
-        if cell is None:
-            continue
-        base = height(u,v)
+    reasons = {site+' '+k:g for site, parts in civil.items() for k,g in parts.items()}
+    inset = exclusion.buffer(-2)
+    towers = [g for p,g in features(raw,'building_parts') if p['building_id']==UPTOWN and p['num_floors']==15]
+    if len(towers) != 2:
+        raise ValueError('Uptown tower parts changed')
+    decisions = []
+
+    def emit(cell, props, g, base, level=None):
         h = round(props['height'] or (props['num_floors'] or 2)*3.2, 2)
+        if level is not None:
+            h = round(level-323.8-base, 2)
         ring = rings(sh.orient_polygons(g, exterior_cw=True))[0]
         positions = {v:k for k,v in enumerate(ring)}
         idx = [positions[v] for tri in sh.get_parts(sh.constrained_delaunay_triangles(sh.Polygon(ring)))
@@ -213,14 +215,36 @@ def _bake(archive, index, out):
         paint,style,roof_colour = finish(props,h,flat_area=0 if pitch else g.area)
         roof_paint.append((xyz,roof_colour))
         cell['buildings'].append([xyz,base,paint,idx,style])
-        if h>10 and g.area>300 and props.get('class')!='parking':
+        if level is None and h>10 and g.area>300 and props.get('class')!='parking':
             fixture=unit(g,xyz[0][1])
             if fixture:
                 cell['units'].append((g.area,fixture))
         if pitch:
             cell['roofs'].append([xyz,paint[3:],pitch])
         if props.get('name')=='Park Avenue Condominiums':
-            park.append([cell['name'], c, len(xyz)])
+            park.append([cell['name'], g.bounds[1], len(xyz)])
+
+    for props, g in buildings:
+        a,c,e,f = g.bounds
+        u,v = (a+e)/2,(c+f)/2
+        if not (x0 <= u < x1 and z0 <= v < z1):
+            continue
+        pieces = [(g, None)]
+        if exclusion.intersects(g):
+            pieces, decision = restore(props, g, exclusion, inset, towers, reasons)
+            decision['owner'] = f'0/{math.floor((u+30600)/800)}/{math.floor((v+32100)/800)}'
+            decisions.append(decision)
+            print('Civil footprint', json.dumps(decision, sort_keys=True))
+        # Keep all pieces under the original owner, including overhangs.
+        for piece, level in pieces:
+            cell = owner(u, v, piece.bounds)
+            base = height(u, v)
+            if piece is not g or level is not None:
+                # A clipped centroid can lie in the excavation. Seat the
+                # restored walls at the lowest sampled edge instead.
+                base = min(height(x,z) for x,z in piece.exterior.coords)
+            emit(cell, props, piece, base, level)
+    (out/'civil-buildings.json').write_bytes(canonical(decisions))
     if park != [['0-41-26',-11300.63,13]]:
         raise ValueError(park)
     for k,(u,v,h,rad) in enumerate(crowns['strip']['trees']):

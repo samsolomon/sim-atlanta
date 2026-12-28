@@ -61,7 +61,7 @@ export const mains = [/* @__PURE__ */ northSection('NL'), /* @__PURE__ */ northS
 // Reject a replacement before attaching anything. Paint-only changes are safe.
 export function checkRailTerrain(rows: Pick<Row,'key'|'terrain'|'coarse'>[]) {
   for (const [key, sharp, coarse] of [
-    ['0/40/30','67bb89755b5c636ef2bf12d9b7e49e764a7250004278672bdc2d8d068d2c4e32','405fc20ee6434bc3d256e24c3221c46068b531ad2e9edf14edd111476029d348'],
+    ['0/40/30','d88628eeb6afe5a30f62db9f75aa2f63f29bddea156b4bd8dd726a7449ca8ee9','a6703c223628cbdae18bc9a3b8593081ca314e64bb34039c54aa2a80b444d78b'],
     ['0/40/31','d8f834be0eae7a232972e65f411141b8840a40f766642b402aab0eddb0b867e7','c80ece2d71138a4fde10cfc9e7a426a99a021ee4a449751416242db1d91c6e9f'],
   ]) {
     const row = rows.find(r=>r.key===key);
