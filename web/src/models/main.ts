@@ -934,7 +934,7 @@ function fitNearPlane() {
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 /** `near` defaults to the lab's 0.1 m; the swatches' City-distance view uses City's 20 m so the ink matches. */
-type ViewPreset = { pos: [number, number, number]; target: [number, number, number]; fov: number; near?: number };
+type ViewPreset = { pos: [number, number, number]; target: [number, number, number]; fov: number; near?: number; minAspect?: number };
 /**
  * The 20-well intermodal strip, keyed by the Lab's View buttons: ¾ front (the initial view) is a
  * close run of cars, Front and Rear are each half of the train side-on, Side is the whole train
@@ -1050,10 +1050,11 @@ function fitModel(animate: boolean) {
 document.addEventListener('lab-layout', () => fitModel(true));
 
 function viewFov(fov: number) {
-  if (embedded || model !== 'armour-shop' || (activePreset !== 'Front' && activePreset !== 'Top')) return fov;
-  // The standalone sidebar can narrow the stage. Keep the full yard in the wide presets.
+  // The standalone sidebar can narrow the stage. Keep the full width in the wide presets.
+  const minAspect = presets[activePreset]?.minAspect;
+  if (embedded || !minAspect) return fov;
   return THREE.MathUtils.radToDeg(2 * Math.atan(
-    Math.tan(THREE.MathUtils.degToRad(fov / 2)) * Math.max(1, 1.45 / camera.aspect),
+    Math.tan(THREE.MathUtils.degToRad(fov / 2)) * Math.max(1, minAspect / camera.aspect),
   ));
 }
 
@@ -1100,7 +1101,7 @@ function resize() {
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
   camera.aspect = w / Math.max(1, h);
-  if (!embedded && model === 'armour-shop' && activePreset) camera.fov = viewFov(presets[activePreset].fov);
+  if (!embedded && activePreset && presets[activePreset]) camera.fov = viewFov(presets[activePreset].fov);
   camera.updateProjectionMatrix();
   const pr = renderer.getPixelRatio();
   ink.uniforms.uTexel.value.set(1 / (w * pr), 1 / (h * pr));
