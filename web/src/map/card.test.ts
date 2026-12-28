@@ -1,6 +1,8 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { Schedule } from '../sched/engine';
 import { busCard, cityFreightCard, crossingCard, destination, freightCard, trainCard } from './card';
-import type { CrossingProps, LiveBus, Route, TrackArcProps, TrainState } from '../model/types';
+import type { CrossingProps, LiveBus, Route, RoutesFile, TimetableFile, TrackArcProps, TrainState, VehicleType } from '../model/types';
 
 const route = { id: 'marta:route:RED', mode: 'heavy_rail', shortName: 'RED', longName: 'Red Line', operator: 'MARTA', color: 'd22030' } as unknown as Route;
 const train = (tier: 'live' | 'scheduled') => ({
@@ -12,6 +14,13 @@ describe('A2c train card', () => {
   it('names the direction and destination', () => {
     expect(destination('RED NORTHBOUND TO NORTH SPRINGS STATION')).toBe('Northbound to North Springs');
     expect(destination('Lakewood-Ft Mcpherson Station')).toBe('To Lakewood-Ft Mcpherson');
+  });
+  it('falls back to the last stop when a headsign lacks a destination', () => {
+    expect(destination('', 'King Memorial Station')).toBe('To King Memorial');
+    expect(destination('   ', 'Vine City Station')).toBe('To Vine City');
+    expect(destination('Green Eastbound To', 'King Memorial Station')).toBe('Eastbound to King Memorial');
+    expect(destination('GREEN EASTBOUND', 'King Memorial Station')).toBe('Eastbound to King Memorial');
+    expect(destination('To')).toBe('Destination unavailable');
   });
   it('retains report age for raw positions and marks an undated fix Reported', () => {
     const raw = { ...train('live'), pathId: '' };
@@ -29,6 +38,29 @@ describe('A2c train card', () => {
     expect(sched).not.toMatch(/chip live/);
     expect(sched).toMatch(/chip scheduled">Scheduled/);
   });
+});
+
+const data = new URL('../../public/data/ga/', import.meta.url);
+const staged = ['routes.json', 'timetable.json', 'vehicle-types.json'].every(f => existsSync(new URL(f, data)));
+const read = <T>(f: string): T => JSON.parse(readFileSync(new URL(f, data), 'utf8')) as T;
+
+it.skipIf(!staged)('renders a destination title for every staged timetable trip', () => {
+  const routes = read<RoutesFile>('routes.json');
+  const timetable = read<TimetableFile>('timetable.json');
+  const schedule = new Schedule(routes, timetable, read<VehicleType[]>('vehicle-types.json'));
+  const missing: string[] = [];
+  for (const table of timetable.timetables) {
+    for (const [pattern, , start] of table.trips) {
+      const p = table.patterns[pattern];
+      // Only the feed and pattern identify a trip’s last stop. No active date is needed.
+      const id = `${table.feed}:trip:${pattern}-${start}-20000101`;
+      const t = { ...train('scheduled'), id, headsign: p.headsign, routeId: p.routeId };
+      const title = /<h2>(.*?)<\/h2>/.exec(trainCard(t, schedule.routes.get(p.routeId), undefined, undefined,
+        false, {}, schedule.lastStopName(id)))?.[1].trim();
+      if (!title || /\bto$/i.test(title) || title === 'Destination unavailable') missing.push(id);
+    }
+  }
+  expect(missing).toEqual([]);
 });
 
 const trip = (routeId: string) => ({
