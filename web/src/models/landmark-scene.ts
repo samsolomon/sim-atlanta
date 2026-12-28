@@ -1,6 +1,7 @@
 import { Group, Mesh } from 'three';
 import { createArmourShop } from './landmarks/armour-shop';
 import { createBigFish } from './landmarks/big-fish';
+import { createBuckheadLibrary } from './landmarks/buckhead-library';
 import { createBuckheadTheatre } from './landmarks/buckhead-theatre';
 import { createSovereign } from './landmarks/sovereign';
 import { createStRegis } from './landmarks/st-regis';
@@ -39,6 +40,18 @@ export const LANDMARKS = {
       Top: { pos: [-5, 70, .01], target: [-5, 0, 0], fov: 30, minAspect: 0.65 },
     },
     build: createBigFish,
+  },
+  'buckhead-library': {
+    name: 'Buckhead Library',
+    description: 'The slate-shingled branch library on Buckhead Avenue, with its steel sails and The Storyteller.',
+    views: {
+      '¾ front': { pos: [-68, 30, 82], target: [0, 4, 6], fov: 36, minAspect: 1.3 },
+      Front: { pos: [0, 12, 110], target: [0, 4.5, 0], fov: 30, minAspect: 1.35 },
+      Side: { pos: [-108, 22, 22], target: [0, 4, 2], fov: 32, minAspect: 1.45 },
+      Rear: { pos: [45, 36, -112], target: [0, 3, -10], fov: 34, minAspect: 1.1 },
+      Top: { pos: [0, 175, -7.99], target: [0, 0, -8], fov: 36, minAspect: 0.9 },
+    },
+    build: createBuckheadLibrary,
   },
   'buckhead-theatre': {
     name: 'Buckhead Theatre',
