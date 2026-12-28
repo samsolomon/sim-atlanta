@@ -1,4 +1,4 @@
-import { Box3, Raycaster, Vector3 } from 'three';
+import { Box3, Mesh, Raycaster, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
 import type { P2 } from '../vignette/geom';
@@ -31,10 +31,11 @@ const grid = new GroundGrid(
 );
 
 it.each([
-  ['the staged building', site],
-  // A deck that already sets the floor and its own part heights must not move the roofs again.
-  ['a deck-fitted building', { ...site, floorY: 276.25 - 323.8, parts: site.parts!.map(p => ({ ...p, h: p.h - 1 })) }],
-])('puts the three roofs of %s at their lidar heights over an unmoved wall foot', (_, building) => {
+  ['the staged building', site, 276.25],
+  // A fitted floor (set apart from the landing here, so ignoring it shows) moves the podium, never
+  // the roofs, whatever part heights come with it.
+  ['a fitted building', { ...site, floorY: 270 - 323.8, parts: site.parts!.map(p => ({ ...p, h: p.h - 1 })) }, 270],
+])('stands the podium of %s on its floor and its roofs at their lidar heights', (_, building, floor) => {
   const result = createSeventeenthTower([building], building, grid)!;
   result.group.updateMatrixWorld(true);
   const roof = (x: number, z: number) =>
@@ -42,5 +43,17 @@ it.each([
   expect(roof(-225, -4185)).toBeCloseTo(365.4, 1); // west wing
   expect(roof(-205, -4171)).toBeCloseTo(374.4, 1); // shaft shoulder
   expect(roof(-188, -4185)).toBeCloseTo(382.4, 1); // lightwell crown
-  expect(new Box3().setFromObject(result.group).min.y + 323.8).toBeCloseTo(262.4 - .35, 2);
+  const foot = new Box3().setFromObject(result.group).min.y + 323.8;
+  expect(foot).toBeCloseTo(262.4 - .35, 2);
+  // The stone podium's top, and the lowest glazing: every window starts just above the floor.
+  const heights: number[] = [];
+  result.group.traverse(o => {
+    if (!(o instanceof Mesh)) return;
+    const position = o.geometry.getAttribute('position');
+    for (let i = 0; i < position.count; i++) heights.push(new Vector3().fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).y + 323.8);
+  });
+  expect(heights.some(y => Math.abs(y - (floor + 16.5)) < .01)).toBe(true);
+  const glazing = Math.min(...heights.filter(y => y > foot + .1));
+  expect(glazing - floor).toBeGreaterThan(.5);
+  expect(glazing - floor).toBeLessThan(1.5);
 });
