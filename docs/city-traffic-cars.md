@@ -46,9 +46,9 @@ Whole frame at 7 am on a weekday, the busiest hour, before and after:
 
 | View | Low draws | Low triangles | High draws | High triangles |
 | --- | ---: | ---: | ---: | ---: |
-| Peachtree, wide | 90 → 90 | 1,567,185 → 1,565,537 | 160 → 162 | 4,378,085 → 4,393,635 |
+| Peachtree, wide | 90 → 90 | 1,567,185 → 1,565,537 | 160 → 162 | 4,378,085 → 4,393,937 |
 | Connector, wide | 76 → 77 | 1,277,146 → 1,274,694 | 139 → 140 | 3,066,495 → 3,077,509 |
-| Downtown, wide | 84 → 85 | 986,833 → 986,822 | 146 → 151 | 2,336,884 → 2,374,341 |
+| Downtown, wide | 84 → 85 | 986,833 → 986,822 | 146 → 151 | 2,336,884 → 2,375,263 |
 | North interchange | 134 → 135 | 1,984,344 → 1,983,508 | 211 → 212 | 6,144,096 → 6,167,149 |
 
 Shader programs stay at 82 on Low and 97 on High, and there are no new textures. Bodies are built one per loading step, because a High body takes about 20 ms on a Mac.
