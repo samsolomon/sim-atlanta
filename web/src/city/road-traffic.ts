@@ -241,17 +241,17 @@ interface Slot {
   variant?: { kind: VariantKind; color?: THREE.Color };
 }
 
-/** Where the R2's paint draw starts, chosen so City's few real slots hold one Canyon Red per tier. */
-const R2_PAINT_START = .73;
+/** Where the R2's paint draw starts. Tuned by hand: City has so few R2s that only some starts give each tier one Canyon Red. */
+const R2_PAINT_START = .1725;
 /** The slot's own paint picks the electric one, except on the R2: its shares need an even draw, unlike the hash that picks R2 slots. */
 export function electricColor(kind: ElectricKind, phase: number, red: number) {
   const palette = electricPaint[kind], at = kind === 'electricSuv' ? Math.floor(phase * 65536) * .6180339887 + R2_PAINT_START : red;
   return palette[Math.floor((at - Math.floor(at)) * palette.length)];
 }
 
-/** Shares of SUV slots. At 12% about seven R2s are on High's roads at midday and four on Low's, some in every layer
- * (midday-slots.test.ts). Illustrative: far more than Atlanta has. */
-export const R2_SHARE = .12, MODEL_Y_SHARE = .02;
+/** Shares of SUV slots. At 11% about six to eight R2s are on High's roads at midday and three or four on Low's, some
+ * in every layer (midday-slots.test.ts). Illustrative: far more than Atlanta has. */
+export const R2_SHARE = .11, MODEL_Y_SHARE = .035;
 export function electricKind(kind: Kind, phase: number, eligible: boolean): ElectricKind | undefined {
   if (kind !== 'sedan' && kind !== 'suv' && kind !== 'hatch' && kind !== 'van') return;
   // Hash the phase without advancing the lane's random stream or using its density threshold.
