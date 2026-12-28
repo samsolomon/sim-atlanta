@@ -2,6 +2,10 @@
 
 Open `/?view=models&v=offroadSuv` or `/models.html?v=offroadSuv`. Detail switches between High and Low. No badges or lettering.
 
+![High, Low and night views](log/opus-cars/offroad-suv-views.webp)
+
+![Seven paints](log/opus-cars/offroad-suv-paints.webp)
+
 ## Reference and dimensions
 
 **2026 Jeep Wrangler four-door Sport S.** Figures are from [Stellantis's 2026 specification sheet](https://s3.amazonaws.com/chryslermedia.iconicweb.com/mediasite/specs/2026_JP_Wrangler_SPl4u58u77eeicb0t51n2lc8s5fg.pdf).

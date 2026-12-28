@@ -2,6 +2,10 @@
 
 Open `/?view=models&v=minivan` or `/models.html?v=minivan`. Detail switches between High and Low. No badges or lettering.
 
+![High, Low and night views](log/opus-cars/minivan-views.webp)
+
+![Seven paints](log/opus-cars/minivan-paints.webp)
+
 ## Reference and dimensions
 
 **2026 Honda Odyssey EX-L.** Figures are from [Honda's 2026 specifications](https://www.hondainfocenter.com/2026/Odyssey/Feature-Guide/Specifications/).
