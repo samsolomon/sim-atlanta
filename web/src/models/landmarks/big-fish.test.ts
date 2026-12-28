@@ -18,6 +18,21 @@ describe('The Big Fish in the Model Lab', () => {
     expect(high.triangles).toBeLessThanOrEqual(low.triangles * 10);
   });
 
+  it('uplights the body from the ground at night without a second draw', () => {
+    for (const isLow of [true, false]) {
+      const model = createLandmarkScene('big-fish', isLow);
+      const geometry = (model.group.children[0] as Mesh).geometry;
+      const weight = geometry.getAttribute('aWash'), position = geometry.getAttribute('position');
+      let low = 0, high = 0;
+      for (let i = 0; i < position.count; i++) {
+        if (position.getY(i) < 1) low = Math.max(low, weight.getX(i));
+        if (position.getY(i) > 15 && weight.getX(i) < 4) high = Math.max(high, weight.getX(i));
+      }
+      expect(low).toBeGreaterThan(high * 2);
+      model.dispose();
+    }
+  });
+
   it('keeps Low unpainted and has a far form under 100 triangles', () => {
     const low = createLandmarkScene('big-fish', true);
     expect((low.group.children[0] as Mesh).geometry.getAttribute('aSurface')).toBeUndefined();

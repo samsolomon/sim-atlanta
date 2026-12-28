@@ -6,11 +6,11 @@ Code: `web/src/models/landmarks/big-fish.ts`.
 ## Cost
 | Form | Triangles | Draws | Geometry bytes (packed) |
 |---|---|---|---|
-| Low | 218 | 1 | 11,772 |
-| High | 2,002 | 1 | 156,156 |
+| Low | 218 | 1 | 13,080 |
+| High | 2,002 | 1 | 120,120 |
 | Far (`createBigFishFar`) | 35 | 1 | 1,890 |
 
-No textures, no new programs. High is painted with the library's aged copper (no seams).
+No textures, no new programs: the one mesh uses the City's existing `nightWash` material (not batched).
 Running total against the 21,932 Low join budget (worker B): 218 full form, 35 far form;
 cumulative 1,132 with the Theatre (914).
 
@@ -31,8 +31,8 @@ No reliable night photo of the fish was found. The older photos are in low sun.
   not set; placement must orient the side view toward Pharr Road.
 
 ## Lighting
-One draw, so nothing glows: at night the model is only as bright as the scene's night light,
-and reads very dark in the Lab. If the City should floodlight it, that needs a second draw.
+No night photograph of the fish was found, so what real nights look like is not known here. The model
+shows a warm uplight from the rockery fading up the body, and glinting eyes. Both are invented.
 The restaurant and its name sign are not part of this model.
 
 ## Stills

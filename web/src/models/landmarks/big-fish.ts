@@ -1,7 +1,7 @@
-import { Group, Mesh } from 'three';
+import { DoubleSide, Float16BufferAttribute, Group, Mesh, MeshLambertMaterial } from 'three';
 import { localLandmarkShell } from '../../city/landmark-shell';
-import { surfaces } from '../../materials';
 import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
+import { nightWash } from '../../materials/night-wash';
 import { Builder, compactAttributes, type P2 } from '../../vignette/geom';
 import type { VBuilding } from '../../vignette/world';
 
@@ -69,31 +69,28 @@ function fin(b: Builder, outline: P2[], z: number, color: string, flare = 0) {
   for (let i = 1; i < outline.length - 1; i++) b.tri(at(outline[0], 0), at(outline[i], i), at(outline[i + 1], i + 1), color);
 }
 
-function draw(body: Builder, low: boolean, painted: (run: () => void) => void) {
-  const span = BODY.length - 1, sides = low ? 6 : 14;
-  painted(() => {
-    loft(body, BODY, low ? span : span * 3, sides);
-    loft(body, TAIL, low ? 2 : 6, low ? 5 : 10);
-  });
+/** Draws the fish and returns the vertex ranges of its eyes. */
+function draw(body: Builder, low: boolean) {
+  const span = BODY.length - 1, sides = low ? 6 : 14, eyes: [number, number][] = [];
+  loft(body, BODY, low ? span : span * 3, sides);
+  loft(body, TAIL, low ? 2 : 6, low ? 5 : 10);
 
   // Overlapping copper scales, pointed toward the tail and lifted at their free edge.
   if (!low) {
-    painted(() => {
-      const around = 16;
-      for (let row = 2; row < 24; row++) {
-        const s = row * .25 + .2, half = Math.PI / around;
-        for (let j = 0; j < around; j++) {
-          const a = (j + (row % 2) / 2) / around * Math.PI * 2;
-          const color = SCALES[(row * 7 + j * 3) % SCALES.length];
-          const left = skin(BODY, s + .22, a - half, .03), right = skin(BODY, s + .22, a + half, .03);
-          const lowerLeft = skin(BODY, s, a - half * .75, .13), lowerRight = skin(BODY, s, a + half * .75, .13);
-          const tip = skin(BODY, s - .1, a, .15);
-          body.tri(left, lowerLeft, tip, color);
-          body.tri(left, tip, right, color);
-          body.tri(right, tip, lowerRight, color);
-        }
+    const around = 16;
+    for (let row = 2; row < 24; row++) {
+      const s = row * .25 + .2, half = Math.PI / around;
+      for (let j = 0; j < around; j++) {
+        const a = (j + (row % 2) / 2) / around * Math.PI * 2;
+        const color = SCALES[(row * 7 + j * 3) % SCALES.length];
+        const left = skin(BODY, s + .22, a - half, .03), right = skin(BODY, s + .22, a + half, .03);
+        const lowerLeft = skin(BODY, s, a - half * .75, .13), lowerRight = skin(BODY, s, a + half * .75, .13);
+        const tip = skin(BODY, s - .1, a, .15);
+        body.tri(left, lowerLeft, tip, color);
+        body.tri(left, tip, right, color);
+        body.tri(right, tip, lowerRight, color);
       }
-    });
+    }
   }
 
   // Head: open jaws from the last ring, a dark mouth between them, eyes and gill plates.
@@ -107,11 +104,12 @@ function draw(body: Builder, low: boolean, painted: (run: () => void) => void) {
   }
   for (const c of [corner, farCorner]) body.tri(c, upper, lower, MOUTH);
   for (const side of [1, -1]) {
-    const s = span - .25, centre = skin(BODY, s, side * 2.1, .1), sides8 = low ? 4 : 8;
+    const from = body.vertices, s = span - .25, centre = skin(BODY, s, side * 2.1, .1), sides8 = low ? 4 : 8;
     for (let i = 0; i < sides8; i++) {
       const p = (k: number) => [centre[0] + Math.cos(k / sides8 * Math.PI * 2) * .28, centre[1] + Math.sin(k / sides8 * Math.PI * 2) * .28, centre[2] + side * .03];
       body.tri(centre, p(i), p(i + 1), '#c99a68');
     }
+    eyes.push([from, body.vertices]);
     // The gill cover's trailing edge.
     for (let i = 0; i < (low ? 2 : 5); i++) {
       const steps = low ? 2 : 5, a = (k: number) => side * (.5 + k / steps * 2.2);
@@ -143,15 +141,27 @@ function draw(body: Builder, low: boolean, painted: (run: () => void) => void) {
       for (let k = 0; k < 4; k++) body.tri(base[k], base[(k + 1) % 4], top, i % 2 ? '#a59c8b' : '#8d8678');
     }
   }
+  return eyes;
 }
 
 export function createBigFish(low: boolean) {
   const site: VBuilding = { id: 'lab:big-fish', h: null, floors: null, rings: [[[-3, -3], [3, -3], [3, 3], [-3, 3]]] };
   const shell = localLandmarkShell([site], site, 'The Big Fish', [0, 0], [1, 0], [], 0, 0)!;
-  draw(shell.body, low, run => low ? run() : shell.paint(surfaces.agedCopper({ seam: 0 }), run));
+  const eyes = draw(shell.body, low);
   const model = shell.finish();
-  model.group.traverse(o => { if (o instanceof Mesh) compactAttributes(o.geometry); });
-  return model;
+  const mesh = model.group.children[0] as Mesh;
+  // A warm uplight from the rockery, fading up the body, and glinting eyes, all in the one draw
+  // through the City's existing night-wash program. Illustrative: no night photograph was found.
+  const position = mesh.geometry.getAttribute('position');
+  const weights = new Float16BufferAttribute(new Uint16Array(position.count), 1);
+  for (let i = 0; i < position.count; i++) weights.setX(i, 1.2 * Math.max(.2, 1 - position.getY(i) / 18));
+  for (const [from, to] of eyes) for (let i = from; i < to; i++) weights.setX(i, 5);
+  mesh.geometry.setAttribute('aWash', weights);
+  const night = { value: 0 };
+  (mesh.material as MeshLambertMaterial).dispose();
+  mesh.material = nightWash(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), night);
+  compactAttributes(mesh.geometry);
+  return { ...model, setNight(value: number) { night.value = value; } };
 }
 
 /** The distant stand-in: the body's silhouette as a four-sided tube and a tail blade. */
