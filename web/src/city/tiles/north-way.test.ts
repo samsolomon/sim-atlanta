@@ -175,17 +175,22 @@ it('leaves the southern platforms open and lights each portal approach at night'
 });
 
 it('centres all six light pools on the paired lamp heads on the rotated platform grid',()=>{
-  const posts=new Set<string>(), peaks=new Set<string>();
+  // The east running line separates the island from the side platform.
+  const platform=(x:number,z:number)=>x<cross(mains[1].pts,z)?0:1;
+  const strips=[0,1].map(()=>({posts:new Set<string>(),peaks:new Set<string>()}));
   drawLindbergh((a,b,c,d,colour,gain)=>{
     // The horizontal bottom of each five-metre mast sits at platform level.
     if(colour==='#595b60' && a[2]>-7575 && [a,b,c,d].every(p=>Math.abs(p[1]-bed(p[2])-1.19)<.001)) {
       const z=(a[2]+b[2]+c[2]+d[2])/4;
-      posts.add(z.toFixed(4));
+      const x=(a[0]+b[0]+c[0]+d[0])/4;
+      strips[platform(x,z)].posts.add(z.toFixed(4));
     }
     if(Array.isArray(gain)) [a,b,c,d].forEach((p,i)=>{
-      if(gain[i]===5.15) peaks.add(p[2].toFixed(4));
+      if(gain[i]===5.15) strips[platform(p[0],p[2])].peaks.add(p[2].toFixed(4));
     });
   });
-  expect(posts.size).toBe(6);
-  expect(peaks).toEqual(posts);
+  for(const {posts,peaks} of strips) {
+    expect(posts.size).toBe(3);
+    expect(peaks).toEqual(posts);
+  }
 });
