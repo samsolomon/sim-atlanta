@@ -95,10 +95,6 @@ The `pnpm test:perf` rows look from much farther out, so they draw few cars. Cou
 
 No ceiling rises, and there are no new textures. A Low arterial layer may now use 8 draws, one more than before. The figures without the new vehicles are from the same code with them switched off, before the last merge of main.
 
-## The boxy SUV
+## Retiring the boxy bodies
 
-City no longer draws it. These places still do:
-
-- East Portal traffic and its parked cars (`web/src/vignette/traffic.ts`)
-- the art map's vehicle capture (`web/src/artmap/capture.ts`)
-- `RoadTraffic` without a `fleet`, which only tests use
+The remaining plain road bodies were retired in #1352. East Portal traffic, its parking lots and the art-map capture now use the shaped models. City requires a fleet for every traffic layer. [East Portal costs and matched renders](handoffs/retire-plain.md)
