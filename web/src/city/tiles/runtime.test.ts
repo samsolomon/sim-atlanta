@@ -6,6 +6,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Reader, type Pin, type Ref, type MeshPacket } from './packets';
 import { cost, limits, Selection, together } from './selection';
 import { railGrid } from './rail-grid.fixture';
+import * as northTrack from './north-track';
+import * as rim from './rim';
 import { geometry } from './upload';
 import { StripRuntime, type Host } from './runtime';
 
@@ -147,25 +149,28 @@ function fixture(detail = false) {
   const rows = Array.from({length:36}, (_,k) => {
     const i = k%6, j = Math.floor(k/6), x = -1000 + i*800, z = -11300+j*800;
     const coverage = [x,z,Math.min(3500,x+800),z+800];
-    return { crowns: 0, key: [0,37+i,26+j].join('/'), coverage, bounds: coverage, fallback, ...(detail ? { terrain, paint } : {}),
+    return { crowns: 0, key: [0,37+i,26+j].join('/'), y: 0, coverage, bounds: coverage, fallback, ...(detail ? { terrain, paint } : {}),
       low: { width: 800 }, high: { width: 1152 } };
   });
   const parts = { board: fallback, east: fallback, south: fallback };
   const pin: Pin = { schema: 2, look: put({ release: hash, upper: { '6/0/0': fallback, '5/1/1': fallback },
-      rows: { east: [{ key: 'one' }] }, parents: { east: {} }, coverage: { backing: parts, styles: parts } }),
+      rows: { east: [{ key: 'one' }] }, parents: { east: {decoded:0,triangles:0} },
+      coverage: { backing: parts, styles: parts, separateBytes:0, separateDraws:0, triangles:0 } }),
     strip: put({ schema: 2, prior: hash, overview: { crownOffset: 1, bytes: 1 }, mask: [-1000,-11300,3500,-6500], rows, shared }) };
-  const host: Host = { root: new Group(), masses: new MeshBasicMaterial(), paint: vi.fn(), upload: vi.fn(async () => {}) };
+  const root = new Group();
+  const host: Host = { root, masses: new MeshBasicMaterial(), paint: vi.fn(), upload: vi.fn(async () => {}) };
   const get = vi.fn(async (url: RequestInfo | URL) => new Response(files.get(String(url))));
-  return { host, pin, get, files, store, put };
+  return { host, root, pin, get, files, store, put };
 }
 
-it('replays Low atlas paint under a season-paint ticket without capturing RGB', async () => {
-  const {host,pin,get,files,store,put} = fixture();
+function packedFixture(land = new Uint8Array(13)) {
+  const f = fixture();
+  const {host,pin,files,store,put} = f;
   host.packing = 'mixed';
   const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
   // One shared triangle, one PNG and one crown in the first cell.
   const index = {...store(new Uint8Array(6)),layout:{idx:['Uint16Array',0,3]}};
-  const land = new Uint8Array(13), png = new Uint8Array([1,2,3,4]);
+  const png = new Uint8Array([1,2,3,4]);
   const coarse = {...ref(land),layout:{p:['Uint16Array',0,3],uv:['Uint16Array',6,2],n:['Int8Array',10,3]}};
   const paint = {...ref(png),ext:'png'};
   const url = '/strip/v1/'+paint.hash+'.png';
@@ -183,6 +188,37 @@ it('replays Low atlas paint under a season-paint ticket without capturing RGB', 
   vi.stubGlobal('__CITY_STRIP__',true);
   vi.stubGlobal('document',{createElement:()=>({getContext:()=>ctx})});
   vi.stubGlobal('createImageBitmap',async()=>({width:192,height:192,close:noop}));
+  return {...f, url, png, drawImage, getImageData};
+}
+
+it.each([['', 249.7], ['?armour=off', 251], ['?armour=pilot', 251]])(
+  'publishes the correct coarse height in the stock fan for query %j', async (search, height) => {
+    const land = new Uint8Array(13);
+    // Interior vertex of 0/41/31, at world x=2300 and z=-6700.
+    new Uint16Array(land.buffer,0,3).set([100*40,251*40,600*40]);
+    const {host,root,pin,get} = packedFixture(land);
+    const runtime = new StripRuntime(pin,host,'low',get);
+    const bridge = new Bridge(runtime,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
+    // This fixture has one vertex per tile and no production hashes or southern rim.
+    const checkHashes = vi.spyOn(northTrack,'checkRailTerrain').mockImplementation(()=>{});
+    const readRim = vi.spyOn(rim,'readRim').mockReturnValue(()=>undefined);
+    vi.stubGlobal('__CITY_STRIP_TEST__',true);
+    vi.stubGlobal('location',{search});
+    try {
+      await bridge.prepare();
+      const {mesh,offset} = runtime.atlas!.tiles.get('0/41/31')!;
+      expect(mesh.geometry.attributes.position.array[offset*3+1]).toBe(height*40);
+      const neighbour = runtime.atlas!.tiles.get('0/42/31')!;
+      expect(neighbour.mesh.geometry.attributes.position.array[neighbour.offset*3+1]).toBe(251*40);
+    } finally {
+      readRim.mockRestore();
+      checkHashes.mockRestore();
+      bridge.dispose();
+    }
+  });
+
+it('replays Low atlas paint under a season-paint ticket without capturing RGB', async () => {
+  const {host,pin,get,files,url,png,drawImage,getImageData} = packedFixture();
   const rt = new StripRuntime(pin,host,'low',get);
   try {
     await rt.base();
