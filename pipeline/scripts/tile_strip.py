@@ -23,6 +23,7 @@ import vignette_trees as vt
 from tile_release import canonical, digest, validate
 from tile_world import BOARD, coverage
 from tile_reserves import reserve, sites
+from tile_skip import require_all, skipped
 
 STRIP = (-1000, -11300, 3500, BOARD[1])
 HALO = 120
@@ -206,6 +207,7 @@ def _bake(archive, index, out):
     if len(towers) != 2:
         raise ValueError('Uptown tower parts changed')
     decisions = []
+    replaced, met = skipped(), set()
 
     def emit(cell, props, g, base, level=None):
         h = round(props['height'] or (props['num_floors'] or 2)*3.2, 2)
@@ -243,6 +245,11 @@ def _bake(archive, index, out):
         u,v = (a+e)/2,(c+f)/2
         if not (x0 <= u < x1 and z0 <= v < z1):
             continue
+        # A modelled landmark stands here. Trees, parking and lamps still see the footprint.
+        if props['id'] in replaced:
+            met.add(props['id'])
+            print('Replaced footprint', props['id'], replaced[props['id']])
+            continue
         pieces = [(g, None)]
         if exclusion.intersects(g):
             pieces, decision = restore(props, g, exclusion, inset, towers, reasons)
@@ -263,6 +270,7 @@ def _bake(archive, index, out):
                 if not piece.contains(cap):
                     raise ValueError('Resurgens roof setback changed')
                 emit(cell, props, cap, round(level-323.8,2), 385)
+    require_all(replaced, met)
     (out/'civil-buildings.json').write_bytes(canonical(decisions))
     if park != [['0-41-26',-11300.63,13]]:
         raise ValueError(park)
