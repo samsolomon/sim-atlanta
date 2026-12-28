@@ -11,10 +11,10 @@ export function lenoxForm(tier: Tier, near: boolean): StripForm {
   return mergeForm(createLenoxSquare(tier === 'low', !near, { footing: lenoxFooting }).group);
 }
 
-const [x, z] = lonLatToScene({ lon: -84.3916, lat: 33.7539 }, LENOX_FRAME.lon, LENOX_FRAME.lat);
-
 /** Lenox Square at its surveyed heights (NAVD88). */
 export function lenoxSpec(tier: Tier): StripLandmarkSpec {
+  // In here: a call at the top level would stay in the switch-off build.
+  const [x, z] = lonLatToScene({ lon: -84.3916, lat: 33.7539 }, LENOX_FRAME.lon, LENOX_FRAME.lat);
   return {
     id: 'lenox-square',
     origin: [x, landOriginY + LENOX_FRAME.datumNavd88, z],
