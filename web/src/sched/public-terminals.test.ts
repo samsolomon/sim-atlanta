@@ -7,6 +7,8 @@ import type { LiveMarta } from '../live/marta';
 import { trainCard } from '../map/card';
 import { Schedule } from './engine';
 
+vi.hoisted(() => vi.stubGlobal('location', { search: '' }));
+
 const dir = new URL('../../public/data/ga/', import.meta.url);
 const staged = ['routes.json', 'timetable.json', 'vehicle-types.json'].every(file => existsSync(new URL(file, dir)));
 const read = (file: string) => JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
@@ -26,7 +28,7 @@ describe.skipIf(!staged)('public terminal timetable continuity', () => {
     const { source } = setup();
     const arrived = id('21-50400'), departs = id('22-51240'), connecting = inferred('21-50400');
     expect(source.update(at('14:10:00')).find(t => t.id === arrived)?.s.tier).toBe('scheduled');
-    const positions = ['14:10:01', '14:11:59', '14:13:59'].map(time => {
+    const positions = ['14:10:01', '14:12:44', '14:13:59'].map(time => {
       source.update(at(time));
       const state = source.find(departs);
       expect(state?.id).toBe(connecting);

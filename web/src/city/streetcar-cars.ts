@@ -4,6 +4,7 @@ import type { RoutesFile, TerminalRail, TrainState } from '../model/types';
 import { Line, segDist, type P2 } from '../vignette/geom';
 import { S70_LAYOUT, S70_LENGTH, s70Material, s70Sections } from '../vignette/streetcar';
 import { STREETCAR_ROUTE } from './streetcar';
+import { nearestOnLine } from './line-distance';
 import { streetcarShapes } from './streetcar-shape';
 import { POOL, type PoolSink } from './headlight-pools';
 
@@ -35,8 +36,14 @@ export function streetcarPosition(rf: RoutesFile, origin: Origin) {
       const move = t.terminalRail;
       if (!move) {
         const path = paths.get(t.pathId);
-        if (path) return { path, along: alongAt(path, t.s.value) };
-        return;
+        if (!path) return;
+        const along = alongAt(path, t.s.value);
+        const berth = t.terminalBerth;
+        const departure = berth && paths.get(berth.pathId);
+        if (!departure || !berth) return { path, along };
+        const point = pointAt(departure, berth.s);
+        const target = nearestOnLine(path.line, point.x, point.z).s;
+        return { path, along: along + (target - along) * berth.progress };
       }
       let path = exits.get(move.points);
       if (!path) {

@@ -19,7 +19,8 @@ import { MODE_COLOR, addStaticLayers, trainsSource } from './map/layers';
 import { addTrainLayer, trainFeatures } from './map/trains';
 import type { LiveBus, CrossingProps, Meta, RoutesFile, TimetableFile, TrackArcProps, VehicleType } from './model/types';
 import { Schedule } from './sched/engine';
-import { LINDBERGH, type Turnback, type TurnbackReader } from './sched/turnback';
+import type { Turnback, TurnbackReader } from './sched/turnback';
+import { LINDBERGH } from './sched/lindbergh-terminal';
 import { LiveBuses } from './live/buses';
 import { LiveMarta } from './live/marta';
 import { clock } from './core/clock';
@@ -284,13 +285,11 @@ function selectedTurnback() {
 }
 
 let readLindbergh: TurnbackReader | undefined;
-function lindberghTurnbacks() {
-  return readLindbergh ??= schedule.turnbacks(LINDBERGH);
-}
+const lindberghTurnbacks = __CITY_STRIP__ ? () => readLindbergh ??= schedule.turnbacks(LINDBERGH) : undefined;
 
 /** A Map link carries a published trip ID. Use the timetable gap to label its card. */
 function mapTurnbackStation(id: string) {
-  if (!__CITY_STRIP__ || !view3d.hidden || source.liveActive) return;
+  if (!lindberghTurnbacks || !view3d.hidden || source.liveActive) return;
   for (const { secs, turns, train } of lindberghTurnbacks()(clock.now())) {
     if (turns.some(({ arrival, departure }) => departure && (id === departure.id || id === arrival.id)
       && arrival.visibleAt < secs && secs < departure.visibleAt)) return train.headsign;
@@ -789,7 +788,7 @@ async function openCity() {
       mapGestures: true,
       whiteModel: overMap ? (cityBuiltOnce ? 'fade' : 'map') : 'paper',
       trains: supplement => source.update(undefined, supplement),
-      terminalTurnbacks: __CITY_STRIP__ ? terminal => terminal === LINDBERGH ? lindberghTurnbacks() : schedule.turnbacks(terminal) : undefined,
+      terminalTurnbacks: __CITY_STRIP__ ? terminal => terminal === LINDBERGH ? lindberghTurnbacks!() : schedule.turnbacks(terminal) : undefined,
       trainById: id => source.find(id),
       scheduledStreetcarsAt: ms => source.scheduledStreetcarsAt(new Date(ms)),
       stopDistances: (pathId, stopId) => schedule.stopDistances(pathId, stopId),

@@ -7,7 +7,7 @@ declare const __CITY_STRIP_MASK__: import('./tiles/packets').Box;
 declare const __CITY_STRIP_TEST__: boolean;
 import type { CityTrainSupplement } from '../core/trains';
 import type { Terminal, TurnbackReader } from '../sched/turnback';
-import { LINDBERGH } from '../sched/turnback';
+import { LINDBERGH } from '../sched/lindbergh-terminal';
 import type { MedianDeckAt } from '../terrain/freeway-median';
 import { TerminalRoute } from './terminal-route';
 import { grantFormation } from './grant-street';
@@ -3058,11 +3058,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // follow never frames a consist that a board edge or tunnel mouth has cut away.
   const busDrawn = (x: number, z: number) => edges.every(plane => plane.distanceToPoint(new THREE.Vector3(x, 0, z)) >= 0);
   let readTurnbacks: TurnbackReader | undefined;
-  const citySupplement: CityTrainSupplement = now => {
+  const citySupplement: CityTrainSupplement | undefined = __CITY_STRIP__ ? now => {
     if (!northLine?.getBatches()) return;
     readTurnbacks ??= options.terminalTurnbacks?.(LINDBERGH);
     if (readTurnbacks) return northLine.turnbacks(readTurnbacks(now));
-  };
+  } : undefined;
   function locate(v: Followed, states: ReturnType<typeof options.trains>): Fix | null {
     if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && v.id === 'study-train')
       return (window as Window & { simulatedFix?: Fix }).simulatedFix ?? null;

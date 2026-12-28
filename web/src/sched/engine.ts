@@ -1,5 +1,5 @@
 import type { Pattern, Projection, Route, RoutesFile, Stop, TimetableFile, TrainState, VehicleType } from '../model/types';
-import { terminalTurnbacks, type Terminal, type TurnbackReader } from './turnback';
+import { terminalTurnbacks, TURNBACK_ID_MARKER, type Terminal, type TurnbackReader } from './turnback';
 import { feedEnd, projectedSource, serviceDays, serviceRuns, serviceRunsRegular, weekdayOf, type ServiceDay } from './time';
 
 declare const __CITY_STRIP__: boolean;
@@ -212,10 +212,10 @@ export class Schedule {
 
   turnbacks(terminal: Terminal): TurnbackReader {
     if (!__CITY_STRIP__ && import.meta.env.MODE !== 'test') return () => [];
-    return this.terminalReader(terminal);
+    return this.terminalReader(terminal, TURNBACK_ID_MARKER);
   }
 
-  terminalReader(terminal: Terminal, idMarker?: string): TurnbackReader {
+  terminalReader(terminal: Terminal, idMarker: string): TurnbackReader {
     const route = this.routes.get(terminal.routeId);
     const table = this.tables.find(t => terminal.routeId.startsWith(t.feed + ':'));
     if (!route || !table) return () => [];

@@ -18,6 +18,7 @@ const AUBURN_YARD: P2[] = [
 ];
 const BERTH_RADIUS = 7;
 const SWITCH_TOLERANCE = 5;
+const MAX_MATCH_SECONDS = 15 * 60;
 const EAST_LEG_SECONDS = 75;
 const WEST_LEG_SECONDS = 75;
 const KING_ORIGIN = { lon: -84.3757, lat: 33.75 };
@@ -126,11 +127,20 @@ function streetcarExit(schedule: Schedule, call: TerminalCall): Leg | undefined 
   const stop = pointAt(arrival, call.s);
   const join = nearestOnPath(road, stop.lon, stop.lat);
   const turnout = nearestOnPath(road, ...AUBURN_YARD[0]);
-  if (join.off > 1 || turnout.off > 3 || turnout.s - join.s < 150) return;
+  if (join.off > 1 || turnout.off > SWITCH_TOLERANCE || turnout.s - join.s < 150) return;
   const approach = range(arrival, call.s - 16, call.s, 0);
   const straight = range(road, join.s, turnout.s, 0);
   const yard = AUBURN_YARD.map(([lon, lat]) => lonLatToScene(KING_ORIGIN, lon, lat));
-  const line = new Line([...approach, ...straight.slice(1, -1), ...yard]);
+  const [x, z] = straight.at(-1)!;
+  const dx = yard[0][0] - x, dz = yard[0][1] - z;
+  // Carry the small offset between the GTFS road shape and the surveyed turnout
+  // over the last 30 m of the approach, without a jump or a kink at the switch.
+  const lead = 30 / ((turnout.s - join.s) / (straight.length - 1));
+  const joined = straight.slice(1, -1).map(([x, z], i): P2 => {
+    const f = ease(Math.max(0, 1 - (straight.length - 2 - i) / lead));
+    return [x + f * dx, z + f * dz];
+  });
+  const line = new Line([...approach, ...joined, ...yard]);
   return asLeg(line, line.cum[approach.length - 1], line.length - 16, 1);
 }
 
@@ -167,18 +177,18 @@ function railState(day: TurnbackDay, turn: Turnback, leg: Leg, progress: number,
     ...baseState(day, turn, call.pathId, call.s, { lon, lat, heading }),
     turnback: turn.departure ? 'matched' : 'exit',
     terminalRail: {
-      points: leg.points, fraction: s / leg.line.length, direction: leg.direction,
+      points: leg.points, fraction: s / leg.line.length, berthFraction: leg.start / leg.line.length, direction: leg.direction,
       berthWeight: 1 - Math.min(1, Math.abs(s - leg.start) / 55),
     },
   };
 }
 
-function kingState(day: TurnbackDay, turn: Turnback, move: KingMove, start: number): TrainState {
-  const reversing = day.secs >= start + EAST_LEG_SECONDS;
+function kingState(day: TurnbackDay, secs: number, turn: Turnback, move: KingMove, start: number): TrainState {
+  const reversing = secs >= start + EAST_LEG_SECONDS;
   const leg = reversing ? move.inbound : move.outbound;
   const progress = reversing
-    ? ease(Math.min(1, (turn.departure!.visibleAt - day.secs) / WEST_LEG_SECONDS))
-    : ease(Math.max(0, (day.secs - start) / EAST_LEG_SECONDS));
+    ? ease(Math.min(1, (turn.departure!.visibleAt - secs) / WEST_LEG_SECONDS))
+    : ease(Math.max(0, (secs - start) / EAST_LEG_SECONDS));
   return railState(day, turn, leg, progress, reversing ? turn.departure! : turn.arrival);
 }
 
@@ -229,30 +239,83 @@ export function publicTerminals(schedule: Schedule) {
           turns.push({ turn, held: baseState(day, turn, arrival.pathId, arrival.s, p) });
       }
     }
+    turns.sort((a, b) => a.turn.arrival.visibleAt - b.turn.arrival.visibleAt);
     ready.set(day.turns, turns);
     return turns;
   }
 
-  return (date: Date, includeGreen: boolean) => {
-    const states: TrainState[] = [], turns: Turnback[] = [], superseded: string[] = [];
-    for (const { terminal, read } of routes) {
-      if (terminal === king && !includeGreen) continue;
-      for (const day of read(date)) for (const { turn, start, move, exit, held } of prepare(day, terminal)) {
+  type Snapshot = {
+    minute: number;
+    ms: number;
+    groups: { day: TurnbackDay; plans: ServiceTurn[] }[];
+    aliases: Turnback[];
+  };
+  // City samples continuously while road traffic replays earlier streetcar seconds. Each has
+  // a separate minute snapshot so historical queries do not evict the visible train's clock.
+  let visible: Snapshot | undefined;
+  let historical: Snapshot | undefined;
+  let visibleIncludesGreen = false;
+
+  function snapshot(date: Date, minute: number, includeGreen: boolean): Snapshot {
+    const groups = routes.flatMap(({ terminal, read }) => terminal === king && !includeGreen ? []
+      : read(date).map(day => ({ day, plans: prepare(day, terminal) })));
+    return {
+      minute, ms: date.getTime(), groups,
+      aliases: groups.flatMap(({ plans }) => plans.filter(({ turn }) => turn.departure).map(({ turn }) => turn)),
+    };
+  }
+
+  return (date: Date, includeGreen: boolean, history = false) => {
+    const ms = date.getTime(), minute = Math.floor(ms / 60_000);
+    let current = history ? historical : visible;
+    if (!current || minute !== current.minute || (!history && includeGreen !== visibleIncludesGreen)) {
+      current = snapshot(date, minute, includeGreen);
+      if (history) historical = current;
+      else {
+        visible = current;
+        visibleIncludesGreen = includeGreen;
+      }
+    }
+    const states: TrainState[] = [], superseded: string[] = [];
+    let turns = current.aliases;
+    for (const { day, plans } of current.groups) {
+      const secs = day.secs + (ms - current.ms) / 1000;
+      // Only arrivals in the last 15 minutes can still occupy an inferred slot.
+      let lo = 0, hi = plans.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (plans[mid].turn.arrival.visibleAt < secs - MAX_MATCH_SECONDS) lo = mid + 1;
+        else hi = mid;
+      }
+      for (let i = lo; i < plans.length; i++) {
+        const { turn, start, move, exit, held } = plans[i];
         const { arrival, departure } = turn;
+        if (arrival.visibleAt > secs) break;
+        const elapsed = secs - arrival.visibleAt;
         if (!departure) {
-          const elapsed = day.secs - arrival.visibleAt;
           if (exit && elapsed > 0 && elapsed < STREETCAR_EXIT_SECONDS) {
             states.push(railState(day, turn, exit, ease(elapsed / STREETCAR_EXIT_SECONDS), arrival));
-            turns.push(turn);
+            turns = [...turns, turn];
           }
           continue;
         }
-        // Keep aliases for the same service day so a selection can cross either seam.
-        turns.push(turn);
-        if (day.secs === departure.visibleAt && arrival.visibleAt === departure.visibleAt) superseded.push(arrival.id);
-        if (day.secs <= arrival.visibleAt || day.secs >= departure.visibleAt) continue;
-        if (move && start !== undefined) states.push(kingState(day, turn, move, start));
-        else if (held) states.push(held);
+        if (secs === departure.visibleAt && elapsed === 0) superseded.push(arrival.id);
+        if (elapsed <= 0 || secs >= departure.visibleAt) continue;
+        if (move && start !== undefined) states.push(kingState(day, secs, turn, move, start));
+        else if (held) {
+          const secondsLeft = departure.visibleAt - secs;
+          if (secondsLeft >= 6) states.push(held);
+          else {
+            const path = schedule.path(departure.pathId)!;
+            const target = pointAt(path, departure.s);
+            const progress = ease(1 - secondsLeft / 6);
+            states.push({
+              ...held, lon: held.lon + (target.lon - held.lon) * progress,
+              lat: held.lat + (target.lat - held.lat) * progress,
+              terminalBerth: { pathId: departure.pathId, s: departure.s, progress },
+            });
+          }
+        }
       }
     }
     return { states, turns, superseded };

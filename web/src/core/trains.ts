@@ -58,7 +58,7 @@ export class TrainSource {
   }
 
   scheduledStreetcarsAt(now: Date): TrainState[] {
-    const terminal = this.sampleTerminals(now, false);
+    const terminal = this.sampleTerminals(now, false, true);
     return this.schedule.trainsAt(now)
       .filter(t => t.routeId === 'marta:route:STREETCAR' && !terminal.superseded.includes(t.id))
       .concat(terminal.states);
@@ -78,9 +78,19 @@ export class TrainSource {
   find(id: string) {
     const exact = this.current.find(t => t.id === id);
     if (exact) return exact;
-    const matches = (t: Turnback) => id === t.id || id === t.arrival.id || id === t.departure?.id;
-    const turn = this.publicTurns.find(matches)
-      ?? (__CITY_STRIP__ || import.meta.env.MODE === 'test' ? this.turns.find(matches) : undefined);
-    if (turn) return this.current.find(t => t.id === turn.id || t.id === turn.arrival.id || t.id === turn.departure?.id);
+    const linked = (t: Turnback) => id === t.id || id === t.arrival.id || id === t.departure?.id;
+    const resolve = (turn: Turnback) => this.current.find(t =>
+      t.id === turn.id || t.id === turn.arrival.id || t.id === turn.departure?.id);
+    // A tram trip can be the departure from one terminus and the arrival at the next.
+    // If both links exist, take the one that currently has a vehicle.
+    for (const turn of this.publicTurns) {
+      if (!linked(turn)) continue;
+      const current = resolve(turn);
+      if (current) return current;
+    }
+    if (__CITY_STRIP__ || import.meta.env.MODE === 'test') {
+      const turn = this.turns.find(linked);
+      if (turn) return resolve(turn);
+    }
   }
 }

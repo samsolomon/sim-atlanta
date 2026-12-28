@@ -150,7 +150,7 @@ export class CityTrains {
   private readonly poolNear = new THREE.Vector3();
   private readonly poolFar = new THREE.Vector3();
   private tracks: CityTracks;
-  private terminalAlignments = new WeakMap<TerminalRail['points'], Alignment | null>();
+  private terminalAlignments = new WeakMap<TerminalRail['points'], { al: Alignment; source: Line } | null>();
   private project: ReturnType<typeof makeProjector>;
   private night = { value: 0 };
   private geometries = new Map<string, THREE.BufferGeometry>();
@@ -346,31 +346,50 @@ export class CityTrains {
   }
 
   private terminalTrack(motion: TerminalRail) {
-    let al = this.terminalAlignments.get(motion.points);
-    if (al === undefined) {
+    let cached = this.terminalAlignments.get(motion.points);
+    if (cached === undefined) {
       const pts = motion.points.map(([lon, lat]): [number, number] => this.project(lon, lat));
-      const line = new Line(pts);
-      // Sample the mounted railhead along the crossover, preserving the station grade and Hulsey descent.
-      const fit = pts.map(([x, z]) => this.eastTrack?.(x, z, 70) ?? this.tracks.locate(x, z, 70));
-      al = fit.every((p): p is NonNullable<typeof p> => !!p) ? {
-        line, trackOffset: 0,
-        elev: s => {
-          const v = line.vertexAt(s), i = Math.floor(v);
-          const a = fit[i], b = fit[i + 1];
-          const y = a.al.elev(a.s);
-          return b ? y + (b.al.elev(b.s) - y) * (v - i) : y;
-        },
-        openToSky: () => true,
-        visibleInStation: () => true,
-        coverAt: () => 'open',
-        formAt: s => {
-          const p = fit[Math.floor(line.vertexAt(s))];
-          return p.al.formAt?.(p.s);
-        },
-      } : null;
-      this.terminalAlignments.set(motion.points, al);
+      const source = new Line(pts);
+      const heading = motion.direction === 1 ? 70 : 250;
+      const fit = pts.map(([x, z]) => this.eastTrack?.(x, z, heading) ?? this.tracks.locate(x, z, heading));
+      cached = null;
+      if (fit.every((p): p is NonNullable<typeof p> => !!p)) {
+        const berth = source.length * motion.berthFraction;
+        // At the berth use the same fitted rail as the scheduled train. Leave its axis gradually
+        // before the switch, while keeping the OSM crossover and far reversal untouched.
+        const line = new Line(pts.map(([x, z], i) => {
+          const f = Math.max(0, Math.min(1, (berth + 115 - source.cum[i]) / 35));
+          const weight = f * f * (3 - 2 * f);
+          const p = fit[i], q = p.al.line.at(p.s);
+          const offset = p.dir * (p.al.trackOffset ?? MARTA_TRACK_OFFSET);
+          return [x + (q.x - q.nx * offset - x) * weight, z + (q.z - q.nz * offset - z) * weight];
+        }));
+        const al: Alignment = {
+          line, trackOffset: 0,
+          elev: s => {
+            const v = line.vertexAt(s), i = Math.floor(v);
+            const a = fit[i], b = fit[i + 1];
+            const y = a.al.elev(a.s);
+            return b ? y + (b.al.elev(b.s) - y) * (v - i) : y;
+          },
+          openToSky: () => true,
+          visibleInStation: () => true,
+          coverAt: () => 'open',
+          formAt: s => {
+            const p = fit[Math.floor(line.vertexAt(s))];
+            return p.al.formAt?.(p.s);
+          },
+        };
+        cached = { al, source };
+      }
+      this.terminalAlignments.set(motion.points, cached);
     }
-    if (al) return { al, s: al.line.length * motion.fraction, dir: motion.direction };
+    if (!cached) return;
+    const { al, source } = cached;
+    const vertex = source.vertexAt(source.length * motion.fraction);
+    const i = Math.min(al.line.cum.length - 2, Math.floor(vertex));
+    const s = al.line.cum[i] + (vertex - i) * (al.line.cum[i + 1] - al.line.cum[i]);
+    return { al, s, dir: motion.direction };
   }
 
   private car(trainId: string, color: string, role: number, placement?: { name: string; clipped?: string; plane?: THREE.Plane }) {

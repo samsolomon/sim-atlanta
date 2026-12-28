@@ -13,13 +13,6 @@ export interface Terminal {
   minSeconds: number;
 }
 
-export const LINDBERGH: Terminal = {
-  routeId: 'marta:route:RED',
-  arrival: { stop: 'marta:stop:907823', bearing: 180 },
-  departure: { stop: 'marta:stop:907775', bearing: 0 },
-  minSeconds: 120,
-};
-
 export interface TerminalCall {
   id: string;
   pathId: string;
@@ -38,7 +31,7 @@ export interface Turnback {
 
 /** Latest eligible arrival wins each departure, in departure order. Both ends are
  * consumed once. The stop and direction filter has already excluded through trips. */
-export function matchTurnbacks(arrivals: TerminalCall[], departures: TerminalCall[], minSeconds: number, idMarker = TURNBACK_ID_MARKER): Turnback[] {
+export function matchTurnbacks(arrivals: TerminalCall[], departures: TerminalCall[], minSeconds: number, idMarker: string): Turnback[] {
   const turns = arrivals.map((arrival): Turnback => ({
     id: arrival.id.replace(':trip:', idMarker),
     arrival,
@@ -80,7 +73,7 @@ export type TurnbackReader = (date: Date) => TurnbackDay[];
  * the same two service days the ordinary timetable can draw. */
 export function terminalTurnbacks(table: Table, terminal: Terminal, train: TurnbackDay['train'],
   source: string, asOf: string, projection: TrainState['projectedFrom'],
-  headingAt: (pathId: string, s: number) => number | undefined, idMarker?: string): TurnbackReader {
+  headingAt: (pathId: string, s: number) => number | undefined, idMarker: string): TurnbackReader {
   const endpoints = table.patterns.map(p => {
     if (p.routeId !== terminal.routeId || p.stops.length < 2) return;
     const last = p.stops.length - 1;

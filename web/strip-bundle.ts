@@ -1,6 +1,7 @@
 import type { Plugin } from 'vite';
 import { TURNBACK_COPY } from './src/city/tiles/turnback-copy';
-import { LINDBERGH, TURNBACK_ID_MARKER } from './src/sched/turnback';
+import { LINDBERGH } from './src/sched/lindbergh-terminal';
+import { TURNBACK_ID_MARKER } from './src/sched/turnback';
 
 type Output = { fileName: string } & (
   | { type: 'chunk'; modules: Record<string, { renderedLength: number }>; code?: string }

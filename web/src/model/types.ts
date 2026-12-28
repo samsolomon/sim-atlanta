@@ -218,12 +218,15 @@ export interface TrainState {
   turnback?: 'matched' | 'exit';
   /** Additional mapped alignment for an inferred terminal movement. */
   terminalRail?: TerminalRail;
+  /** Settles a held streetcar into the outgoing path's berth before the handoff. */
+  terminalBerth?: { pathId: Id; s: number; progress: number };
 }
 
 export interface TerminalRail {
   /** Longitude and latitude pairs on the mapped tracks. */
   points: readonly [lon: number, lat: number][];
   fraction: number;
+  berthFraction: number;
   direction: 1 | -1;
   /** Share of the normal platform berth shift to keep at the seam. */
   berthWeight: number;
