@@ -3075,7 +3075,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (!set || !way) return null;
       const cars=set.matrices.map(({elements:m})=>({x:m[12],z:m[14]}));
       if (way.armourEastbound(v.id)) cars.reverse();
-      return {id:v.id,tier:'illustrative',x:(cars[0].x+cars[1].x)/2,z:(cars[0].z+cars[1].z)/2,cars,hidden:null};
+      // The shunt changes which car leads at each stop. Frame the pair through both reversals.
+      const centre = { x: (cars[0].x + cars[1].x) / 2, z: (cars[0].z + cars[1].z) / 2 };
+      return {id:v.id,tier:'illustrative',...centre,cars,aim:[centre],hidden:null};
     }
     if (v.kind === 'train') {
       const t = states.find(s => s.id === v.id) ?? options.trainById?.(v.id);

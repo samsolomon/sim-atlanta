@@ -8,9 +8,27 @@ import { open, sleep } from '../scripts/tiles/cdp.mjs';
 
 const outDir=resolve(process.argv[2]), proof=resolve(process.argv[3]);
 mkdirSync(proof,{recursive:true});
-const server=await preview({configFile:false,build:{outDir},logLevel:'error',preview:{host:'127.0.0.1',port:0,open:false}});
+let holdCity = false;
+let resumeCity;
+function releaseCity() {
+  holdCity = false;
+  resumeCity?.();
+  resumeCity = undefined;
+}
+const server=await preview({
+  configFile:false, build:{outDir}, logLevel:'error', preview:{host:'127.0.0.1',port:0,open:false},
+  plugins:[{
+    name:'delay-yard-graphics-rebuild',
+    configurePreviewServer({middlewares}) {
+      middlewares.use((req, _res, next) => {
+        if (holdCity && req.url === '/data/scene/downtown/scene.json') resumeCity = next;
+        else next();
+      });
+    },
+  }],
+});
 let browser;
-process.once('SIGTERM',async()=>{await browser?.close();await server.close();process.exit(124);});
+process.once('SIGTERM',async()=>{releaseCity();await browser?.close();await server.close();process.exit(124);});
 
 const parked='illustrative:yard:armour-storage-2', moving='illustrative:yard:armour-shunt';
 const camera='2000,-6693,10,46,900';
@@ -25,8 +43,8 @@ try {
       const {data}=await send('Page.captureScreenshot',{format:'webp',quality:91});
       writeFileSync(join(proof,q+'-'+when+'-'+name+'.webp'),Buffer.from(data,'base64'));
     };
-    const until=async expression=>{
-      const end=Date.now()+40000;
+    const until=async (expression, timeoutMs = 40000)=>{
+      const end=Date.now()+timeoutMs;
       while (Date.now()<end) {
         if (await evaluate(expression)) return;
         await sleep(100);
@@ -45,6 +63,8 @@ try {
       await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
     }
     try {
+      await send('Network.enable');
+      await send('Network.setCacheDisabled',{cacheDisabled:true});
       const query=new URLSearchParams({view:'city',q,clean:'1',perf:'silent',east:'1',weather:'clear',speed:'0',cam:camera,
         t:'2027-01-08T'+hour+':00-05:00'});
       await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
@@ -84,14 +104,81 @@ try {
         await evaluate("document.querySelector('[data-follow]').click()");
         await until(`stripTest.follow?.vehicle?.id===${JSON.stringify(moving)}`);
         if (q==='high') {
+          // Start at the east stop before the cycle wraps and play through both reversals at 30×.
+          await evaluate("__scene({offsetMin:-184.5}); true");
+          await sleep(1200);
+          await evaluate(`(() => {
+            const {way} = stripTest.bridge;
+            const {camera, cityView} = stripTest;
+            const id = ${JSON.stringify(moving)};
+            let eastbound = way.armourEastbound(id);
+            let previous = camera.position.clone();
+            let target = cityView.target();
+            const steps = [];
+            const frame = () => {
+              if (stripTest.follow?.vehicle?.id !== id) {
+                window.yardReversalSteps = { error:'Lost yard Follow' };
+                return;
+              }
+              const east = way.armourEastbound(id);
+              const next = cityView.target();
+              if (east !== eastbound) steps.push({
+                reversal:east ? 'west stop' : 'cycle wrap',
+                cameraM:camera.position.distanceTo(previous),
+                targetM:Math.hypot(next.x-target.x,next.z-target.z),
+              });
+              if (steps.length === 2) {
+                document.querySelector('[data-speed="0"]').click();
+                window.yardReversalSteps = { steps };
+              } else {
+                eastbound = east;
+                previous.copy(camera.position);
+                target = next;
+                requestAnimationFrame(frame);
+              }
+            };
+            document.querySelector('[data-speed="30"]').click();
+            requestAnimationFrame(frame);
+          })()`);
+          await until('window.yardReversalSteps', 55000);
+          const { steps: reversals, error } = await evaluate('window.yardReversalSteps');
+          assert.ok(reversals, error);
+          console.log(JSON.stringify({reversals}));
           await evaluate("document.querySelector('[data-gfx=low]').click()");
           await until(`window.stripTest?.cityView.quality==='low' && stripTest.follow?.vehicle?.id===${JSON.stringify(moving)}`);
+
+          // Pick a regular place result with the yard Follow pending and City still rebuilding.
+          holdCity = true;
+          await evaluate("document.querySelector('[data-gfx=high]').click()");
+          const heldUntil = Date.now() + 10000;
+          while (!resumeCity && Date.now() < heldUntil) await sleep(50);
+          assert.ok(resumeCity, 'City rebuild must be waiting for its scene');
+          await evaluate(`(() => {
+            const field = document.querySelector('input[aria-label="Search Atlanta"]');
+            field.value = 'Lenox';
+            field.dispatchEvent(new Event('input', {bubbles:true}));
+            const place = document.querySelector('#a2-search-list [aria-labelledby="a2-search-h-Stations"] .a2-hit');
+            if (!place) throw Error('Place search returned no match');
+            place.click();
+          })()`);
+          releaseCity();
+          await until("window.stripTest?.cityView.quality==='high' && document.querySelector('#city-loading').hidden && !stripTest.cityView.pendingTarget()");
+          await until(`${card}.textContent.includes('Shunting in the yard') && stripTest.bridge.way?.yardSets.length >= 2`);
+          await sleep(750); // The yard card refreshes on the 500 ms app tick.
+          const reopened = await evaluate("({following:stripTest.follow.active,target:stripTest.cityView.target()})");
+          console.log(JSON.stringify({afterPlaceSearch:reopened}));
+          assert.equal(reopened.following, false, 'place search must cancel pending yard Follow');
+          assert.ok(reopened.target.z < -9000, 'camera must stay at Lenox');
+          for (const step of reversals)
+            assert.ok(step.cameraM < 1 && step.targetM < 1, `Follow camera jerked at ${step.reversal}`);
+
           await evaluate("document.querySelector('.a2-three-d').click()");
           await until("!window.stripTest?.follow?.active && document.querySelector('#card').hidden");
         }
       }
       console.log(JSON.stringify({q,when,...counts}));
     } finally {
+      releaseCity();
       await browser.close();
       browser=undefined;
     }
