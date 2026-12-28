@@ -128,6 +128,25 @@ it('leaves train clearance under both road slabs and ends the visible way inside
   way.dispose();
 });
 
+it('returns both staggered mouths to a level street without sloping shoulders',()=>{
+  const way=northWay(), ray=new Raycaster();
+  function surface(x:number,z:number) {
+    ray.set(new Vector3(x,bed(z)+12,z),new Vector3(0,-1,0));
+    return (ray.intersectObject(way.mesh,false)[0]?.point.y??-Infinity)-bed(z);
+  }
+  for (const [i,front] of [-7749,-7719].entries()) {
+    for (let z=front-1;z>=-7774;z--) {
+      const x=cross(mains[i].pts,z);
+      for (let w=0;w<=12;w++) expect(surface(x+(i?1:-1)*w,z)).toBeCloseTo(6.4,1);
+    }
+    const z=front+1;
+    expect(surface(cross(mains[i].pts,z),z)).toBeLessThan(1);
+  }
+  for(let z=-7750;z>=-7774;z--)
+    expect(surface((cross(mains[0].pts,z)+cross(mains[1].pts,z))/2,z)).toBeCloseTo(6.4,1);
+  way.dispose();
+});
+
 it('keeps the three boarding lips outside gauge and returns the lamps to daylight without a new draw',()=>{
   const way=northWay(), g=way.mesh.geometry;
   const colours=g.getAttribute('color'), before=colours.array.slice();
@@ -200,6 +219,9 @@ it('seats every sharp grid face crossing the side platform below the paving and 
   const {p,index}=railGrid(800,()=>265*40);
   const g=new BufferGeometry();
   g.setAttribute('position',new BufferAttribute(p,3,true));
+  const normal=new BufferAttribute(new Int8Array(p.length),3,true);
+  for(let i=0;i<normal.count;i++) normal.setXYZ(i,0,.9,-.44);
+  g.setAttribute('normal',normal);
   const uv=new Uint16Array(161*161*2);
   for(let i=0;i<p.length/3;i++) uv.set([32000+p[3*i]/40,40200-p[3*i+2]/40],2*i);
   g.setAttribute('uv',new BufferAttribute(uv,2,true));
@@ -224,13 +246,19 @@ it('seats every sharp grid face crossing the side platform below the paving and 
   expect(height(2000,-7550)).toBeLessThan(260);
   expect(height(2045,-7550)).toBe(265);
   expect(height(1985,-7550)).toBe(265);
+  for(const z of [-7535,-7505,-7480]) {
+    const i=161*((z+8100)/5)+Math.round((cross(mains[0].pts,z)-1400)/5);
+    expect(normal.getY(i)).toBe(1);
+    expect(Math.abs(normal.getZ(i))).toBeLessThan(.02);
+    expect(normal.getZ(i-10)).toBeCloseTo(-.44,2);
+  }
   // No mixed street/floor triangle can reach outside the retaining
   // apron. Test both facets of the rotated five-metre lattice.
   let count=0;
   for(let i=0;i<index.length;i+=3) {
     const a=index[i]*3,b=index[i+1]*3,c=index[i+2]*3;
     const z=p[a+2]/40-485;
-    if(z< -80 || z>95) continue;
+    if(z< -137 || z>95) continue;
     const w=[a,b,c].map(j=>Math.abs(.976*(p[j]/40-630.8815)+.218*(p[j+2]/40-485)-1));
     if(Math.max(...w)>32 || Math.min(...w)<8) continue;
     const levels=[a,b,c].map(j=>p[j+1]/40);

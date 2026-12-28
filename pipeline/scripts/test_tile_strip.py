@@ -10,11 +10,11 @@ from PIL import Image
 import shapely as sh
 import numpy as np
 
-from tile_footprints import restore, UPTOWN
+from tile_footprints import restore, UPTOWN, PLAZA, WINGS, ANNEX, plaza_box
 from tile_reserves import street_returns
 
 from tile_world import BOARD, coverage
-from tile_strip import STRIP, textures
+from tile_strip import STRIP, paint_station_floor, textures
 from tile_strip_audit import audit, checked
 
 
@@ -59,22 +59,58 @@ class CivilBuildingTest(unittest.TestCase):
         self.assertEqual(sorted(level for _,level in pieces), [283.2,328,328])
         self.assertEqual(sum(q.area for q,_ in pieces), 75*60)
 
+    def test_lenox_roofs_cross_only_covered_track(self):
+        tunnel = plaza_box(-120,-10,60,10)
+        portal = plaza_box(40,-15,80,15)
+        platform = plaza_box(-120,-20,-78,25)
+        masks = {'Lenox tunnel':tunnel, 'Lenox eastPortal':portal, 'Lenox platform':platform}
+        mask = sh.union_all(list(masks.values()))
+        def roofs(key, g):
+            pieces, log = restore({'id':key}, g, mask, mask.buffer(-2), [], masks)
+            self.assertEqual(log['action'], 'over-tunnel')
+            for poly,_ in pieces:
+                self.assertFalse(poly.intersects(portal.union(platform)))
+            return pieces
+        core, = roofs(PLAZA, plaza_box(-52,-21,52,21))
+        self.assertAlmostEqual(core[0].area, 2416.18, places=2)
+        self.assertEqual(core[1], 379.2)
+        self.assertTrue(core[0].contains(plaza_box(-12,-8,18,14)))
+        west, = roofs(WINGS, plaza_box(-51,-19,-33,19))
+        east, = roofs(WINGS, plaza_box(32,-19,51,19))
+        self.assertEqual((west[1],east[1]),(324.2,323.8))
+        annex = roofs(ANNEX, plaza_box(-97,-10,-52,30))
+        self.assertEqual(sorted(h for _,h in annex), [291,295.6])
+        self.assertEqual(annex[0][0].intersection(annex[1][0]).area,0)
+        self.assertEqual(restore({'id':'other'},tunnel,mask,mask.buffer(-2),[],masks)[0],[])
+
+    def test_street_paint_stops_at_the_track_bed(self):
+        image = Image.new('RGB',(180,350),(93,95,102))
+        paint_station_floor(image,1950,-7810)
+        for u in (-115,80,115,125):
+            for w in (-25,-12,0,12,25):
+                point = (round(80.88+.976*w-.218*u),round(195+.218*w+.976*u))
+                self.assertEqual(image.getpixel(point), (169,164,149) if abs(w)<=12 else (93,95,102))
+
     def test_lindbergh_street_returns_blend_into_the_unchanged_rim(self):
-        world = np.full((61,33),2597,dtype='f4')
-        street_returns(world,1950,-7760)
+        world = np.full((71,37),2597,dtype='f4')
+        street_returns(world,1950,-7810)
         for x,z in [(2005,-7620),(2055,-7610),(2025,-7710),(2075,-7700)]:
-            self.assertTrue(2640 <= world[(z+7760)//5,(x-1950)//5] <= 2665)
+            self.assertTrue(2640 <= world[(z+7810)//5,(x-1950)//5] <= 2665)
+        # Street on either side and immediately behind the north hood.
+        for z, xs in [(-7750,[2035,2085]),(-7775,[2045,2065,2085])]:
+            for x in xs:
+                self.assertTrue(2655 <= world[(z+7810)//5,(x-1950)//5] <= 2665)
         np.testing.assert_array_equal(world[:,[0,-1]],2597)
         # The east sidewalk at u=-40 would otherwise reach 266.1 m,
         # higher than the deck and its paved apron.
-        self.assertLessEqual(world[(-7650+7760)//5,(2060-1950)//5], 2657)
+        self.assertLessEqual(world[(-7650+7810)//5,(2060-1950)//5], 2657)
 
     @unittest.skipUnless(os.getenv('STRIP_WORLD'), 'Needs the local strip bake log')
     def test_baked_footprint_decisions(self):
         world = Path(os.environ['STRIP_WORLD'])
         entries = json.loads((world/'civil-buildings.json').read_bytes())
         self.assertEqual(len(entries), 37)
-        self.assertEqual(sum(e['action']=='drop' for e in entries), 24)
+        self.assertEqual(sum(e['action']=='drop' for e in entries), 20)
         for e in entries:
             self.assertTrue(e['masks'])
             self.assertEqual(e['action']=='drop', e['pieces']==0)
@@ -85,12 +121,30 @@ class CivilBuildingTest(unittest.TestCase):
         cells = [json.loads(p.read_bytes()) for p in world.glob('0-*-*.json')]
         self.assertEqual(len(cells), 36)
         self.assertEqual(sum(len(c['buildings']) for c in cells),
-                         8267 + sum(e['pieces'] for e in entries))
+                         8267 + 1 + sum(e['pieces'] for e in entries))
         tower = next(e for e in entries if e['id']==UPTOWN)
         self.assertEqual(tower['owner'], '0/40/30')
         cell = json.loads((world/'0-40-30.json').read_bytes())
         roofs = [ring for ring,base,*_ in cell['buildings'] if ring[0][1] == 4.2 and 60 < 4.2-base < 70]
         self.assertEqual(len(roofs), 2)
+        lenox = json.loads((world/'0-42-27.json').read_bytes())
+        parts = [e for e in entries if e['action']=='over-tunnel']
+        self.assertCountEqual([e['id'] for e in parts], [PLAZA,WINGS,WINGS,ANNEX])
+        # Six roofs from five ground footprints and one mechanical room.
+        openings = [sh.geometry.shape(r['footprint']) for r in json.loads((world/'reserves.json').read_bytes())
+                    if r['site']=='Lenox' and r['part']!='tunnel']
+        levels = {}
+        for ring,base,*_ in lenox['buildings']:
+            poly = sh.Polygon([(x,z) for x,y,z in ring])
+            if not plaza_box(-75,-21,53,32).covers(poly.centroid):
+                continue
+            self.assertFalse(poly.intersects(sh.union_all(openings)))
+            levels[round(ring[0][1]+323.8,1)] = (poly,base)
+        self.assertEqual(sorted(levels),[291,295.6,323.8,324.2,379.2,385])
+        self.assertEqual(levels[385][1],55.4)
+        self.assertTrue(levels[379.2][0].contains(levels[385][0]))
+        bases = [p for h,(p,_) in levels.items() if h!=385]
+        self.assertAlmostEqual(sum(p.area for p in bases),sh.union_all(bases).area,places=2)
 
 
 class StripTest(unittest.TestCase):
@@ -176,6 +230,8 @@ class StripTest(unittest.TestCase):
         covers('Lenox','eastPortal',(3353,-10327),(3346,-10339))
         covers('Lenox','tunnel',(3143,-10205))
         covers('Lindbergh Center','cut',(2016,-7575),(2027,-7572),(2048,-7722))
+        self.assertGreaterEqual(by_part['Lindbergh Center','cut']['bounds'][1], -7766)
+        covers('Lindbergh Center','uptown',(2065,-7775))
         covers('Buckhead','median',(2138,-10586))
         covers('Canterbury Junction','split',(2656,-8659),(2669,-8677))
         self.assertFalse(by_part['Lenox','tunnel']['graded'])

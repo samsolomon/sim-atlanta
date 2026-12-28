@@ -8073,3 +8073,13 @@ We also learned that a sedan and a hatchback in the same blue look like one car 
 The old board ended halfway through the lead into Armour Yard. The new track takes it through the storage ladder beside the repair shop. Four pairs of CQ400 cars are parked by the buffers and another pair occasionally shunts along the lead. The position, timing and consist on the yard card are illustrative. The Red and Gold timetable trains use their own running tracks.
 
 The first test showed all six seam vertices in the right places. A pass along both rails found that the strips crossed while connecting those vertices. Joining each rail to its own end let the wheelsets cross. The fine ground already cleared the fan, but a 50-metre coarse triangle rose a full metre through its east end. Lowering a few interior coarse support points left 110 mm of clearance and preserved the tile edges. On Low the yard adds 6,142 triangles and 593,442 bytes of resident geometry and shape data. The shop, rail and cars all share the North Line draw.
+
+## 2026-12-28 · The building above the tunnel
+
+![Resurgens Plaza seen from Lenox, before and after](log/resurgens/lenox-high-day.webp)
+
+About two thirds of Resurgens Plaza stands inside the rail reservation on our map. Clearing it for trains erased a 97 m tower. The roof returns from a 2018 laser survey let us put it back above the covered tunnel in the experimental strip. Two lower wings step down to the street. At the platform we kept 926 m² of a neighbouring footprint where the survey showed two distinct roofs. The whole group costs 136 triangles in the skyline and detail batches combined.
+
+At [Lindbergh](log/resurgens/west-95-high-day.webp) we had the opposite problem. The street should run level over the north tunnels. Our excavation carried on for another 110 m, leaving a green mound where the street met the concrete. We stopped the cut behind the wall. A [dark patch between the platforms](log/resurgens/west115-high-day.webp) survived turning off the sun shadow. The ground had been lowered but the lighting still followed the old slope. Matching the surface normals to the track bed took out the patch.
+
+[Survey, cameras and costs](handoffs/resurgens.md) · Refs #1357

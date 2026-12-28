@@ -53,10 +53,48 @@ def extrusions(props, parts, towers):
             yield part, None
 
 
+PLAZA = '1afb2077-be8a-4ee4-85e7-d6e0b7cce649'
+WINGS = 'bd4d183d-2dd7-4943-a84e-a2341aeba29f'
+ANNEX = '43f85062-d142-4fdf-950b-c3a52444965c'
+
+
+def plaza_box(a, b, c, d):
+    """Metres along and across the long facade from the centre of the office."""
+    return sh.Polygon([(3300+.84*u+.542*v, -10315-.542*u+.84*v)
+                       for u,v in [(a,b),(a,d),(c,d),(c,b)]])
+
+
+def lenox_roofs(key, g, reasons):
+    """Georgia 3DEP B3 main roof planes, NAVD88 m. Only these surveyed
+    parts may straddle the covered line. Leave a metre for rounding and
+    simplification beside the actual openings."""
+    clear = g.difference(sh.union_all([m for name,m in reasons.items()
+                                       if name != 'Lenox tunnel' and m.intersects(g)]).buffer(1))
+    if key == PLAZA:
+        # Inner edges of the two Overture wings. The parent covers both.
+        core = sh.Polygon([(3262.86,-10313.27),(3283.63,-10281.04),
+                           (3336.67,-10315.30),(3315.98,-10347.40)])
+        if not clear.buffer(.1).covers(core):
+            raise ValueError('Resurgens joints or portal changed')
+        yield core, 379.2
+    elif key == WINGS:
+        # The two detached ends share a single feature id.
+        yield clear, 324.2 if g.centroid.x < 3300 else 323.8
+    else:
+        # Only the two flat planes beside the west wing. The narrow
+        # continuation over the platform is not a solid building.
+        for lo, hi, h in [(-20,20,295.6),(20,32,291.0)]:
+            yield clear.intersection(plaza_box(-74,lo,-50,hi)), h
+
+
 def restore(props, g, mask, inset, towers, reasons):
     action, overlap, parts = retain(g, mask, inset)
     result = []
-    for poly, level in extrusions(props, parts, towers):
+    roofs = extrusions(props, parts, towers)
+    if props['id'] in (PLAZA, WINGS, ANNEX) and reasons['Lenox tunnel'].intersects(g):
+        action = 'over-tunnel'
+        roofs = lenox_roofs(props['id'], g, reasons)
+    for poly, level in roofs:
         # Only simplify restored outlines. A sub-metre tolerance trades
         # facade jogs for the additional walls at cuts and courtyards.
         for piece in simple_parts(poly):

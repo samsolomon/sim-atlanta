@@ -61,7 +61,7 @@ export const mains = [/* @__PURE__ */ northSection('NL'), /* @__PURE__ */ northS
 // Reject a replacement before attaching anything. Paint-only changes are safe.
 export function checkRailTerrain(rows: Pick<Row,'key'|'terrain'|'coarse'>[]) {
   for (const [key, sharp, coarse] of [
-    ['0/40/30','d88628eeb6afe5a30f62db9f75aa2f63f29bddea156b4bd8dd726a7449ca8ee9','a6703c223628cbdae18bc9a3b8593081ca314e64bb34039c54aa2a80b444d78b'],
+    ['0/40/30','5acae7e671836d479bb1147cc9f220d45cb04db12f57b25868e63f7ebc8d4f21','4d4353b92b5068744637ba0b6a44655216dcfe97cbc9645124dcd64f1fa960fb'],
     ['0/40/31','d8f834be0eae7a232972e65f411141b8840a40f766642b402aab0eddb0b867e7','c80ece2d71138a4fde10cfc9e7a426a99a021ee4a449751416242db1d91c6e9f'],
   ]) {
     const row = rows.find(r=>r.key===key);
@@ -102,10 +102,10 @@ export function railCut(key: string, g: BufferGeometry) {
     const x0=(cross(mains[0].pts,stationZ)+cross(mains[1].pts,stationZ))/2;
     for(let i=0;i<p.length;i+=3) {
       const z=z0+p[i+2]/40-stationZ;
-      if(z< -110 || z>137) continue;
+      if(z< -156 || z>137) continue;
       const x=1400+p[i]/40-x0;
       const w=.976*x+.218*z-1, u=.976*z-.218*x;
-      if(u< -99 || u>125) continue;
+      if(u< -150 || u>125) continue;
       const d=Math.abs(w);
       if(d<=19 && !touched.has(i)) touched.set(i,0);
       if(d<=10 || d>=30) continue;
@@ -132,9 +132,16 @@ export function railCut(key: string, g: BufferGeometry) {
       else touched.delete(i);
     }
   }
+  const normal=g.attributes.normal;
   for (const [i,sag] of touched) {
     const z=z0+p[i+2]/40;
-    p[i+1]=Math.min(p[i+1],Math.floor((bed(z)+323.8-.13-sag)*40));
+    const ceiling=Math.floor((bed(z)+323.8-.13-sag)*40);
+    if (p[i+1]<=ceiling) continue;
+    p[i+1]=ceiling;
+    // A former five-metre street step left a dark band across the
+    // lowered floor. Light only the reshaped bed with its actual grade.
+    if (normal && z>=clipZ && z<=-7440)
+      normal.setXYZ(i/3,0,1,(bed(z-1)-bed(z+1))/2);
   }
 }
 

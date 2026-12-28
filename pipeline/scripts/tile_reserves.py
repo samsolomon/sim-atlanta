@@ -140,30 +140,35 @@ def sites(raw, features, mask):
     # actual excavation between the retaining walls. At the north end
     # keep the mapped portal cuts beyond the platform.
     cut = lindbergh['platform'].union(tracks.intersection(sh.box(1950,-7860,2160,-7550)).buffer(14))
-    def station_box(west, east):
+    def station_box(west, east, start=-100):
         return sh.Polygon([(2030.88+.976*w-.218*u,-7615+.218*w+.976*u)
-                           for w,u in [(west,-100),(east,-100),(east,110),(west,110)]])
-    shoulders = station_box(-45,45).difference(station_box(-14.8,16.8))
-    lindbergh.update(uptown=uptown,cut=cut.difference(shoulders))
+                           for w,u in [(west,start),(east,start),(east,110),(west,110)]])
+    shoulders = station_box(-45,45,-160).difference(station_box(-14.8,16.8,-160))
+    # The original reservation ran 110 metres beyond the closed bores.
+    # Keep the same exclusion for trees and buildings. Only excavate to
+    # the back wall plus one grid cell. The rest is covered street.
+    reserved = cut.difference(station_box(-45,45).difference(station_box(-14.8,16.8)))
+    open_cut = cut.difference(shoulders).intersection(sh.box(1800,-7766,2300,-7400))
+    lindbergh.update(uptown=uptown.union(reserved.difference(open_cut)),cut=open_cut)
     return {name:{part:g.intersection(board) for part,g in parts.items()}
             for name,parts in result.items()}
 
 
 def street_returns(world, left, top):
     """Existing Georgia B2 ground returns outside the Lindbergh walls.
-    Work only in this 160 by 300 m patch. Blend into the unchanged grid
+    Work only in this 180 by 350 m patch. Blend into the unchanged grid
     at the two ends and beyond the former cut shoulder."""
-    x0, z0 = (1950-left)//5, (-7760-top)//5
-    if x0 < 0 or z0 < 0 or z0+61 > len(world) or x0+33 > world.shape[1]:
+    x0, z0 = (1950-left)//5, (-7810-top)//5
+    if x0 < 0 or z0 < 0 or z0+71 > len(world) or x0+37 > world.shape[1]:
         return
-    patch = world[z0:z0+61,x0:x0+33]
-    x = left+5*(x0+np.arange(33))-2030.88
-    z = top+5*(z0+np.arange(61))[:,None]+7615
+    patch = world[z0:z0+71,x0:x0+37]
+    x = left+5*(x0+np.arange(37))-2030.88
+    z = top+5*(z0+np.arange(71))[:,None]+7615
     w, u = .976*x+.218*z, .976*z-.218*x
-    along = [-110,-90,-60,-40,-20,0,25,50,75,100,125]
-    west = np.interp(u,along,[265.2,264.8,264.4,265.6,265.4,265.1,264.4,264.6,264.4,264.5,264.6])
-    east = np.interp(u,along,[265.5,265.3,265.4,266.1,265.7,264.7,264.4,264.4,264.1,264,264.1])
-    blend = np.clip((43-np.abs(w))/12,0,1)*np.clip(np.minimum(u+115,135-u)/15,0,1)
+    along = [-160,-140,-120,-110,-90,-60,-40,-20,0,25,50,75,100,125]
+    west = np.interp(u,along,[266,266,265.7,265.2,264.8,264.4,265.6,265.4,265.1,264.4,264.6,264.4,264.5,264.6])
+    east = np.interp(u,along,[266.4,266.4,266,265.5,265.3,265.4,266.1,265.7,264.7,264.4,264.4,264.1,264,264.1])
+    blend = np.clip((43-np.abs(w))/12,0,1)*np.clip(np.minimum(u+190,135-u)/15,0,1)
     # The east sidewalk rises above the plaza near the north hall. Cut
     # the sampled ground under its six-metre apron so no 5 m triangle
     # pokes through. Follow the actual deck fall, with one decimetre

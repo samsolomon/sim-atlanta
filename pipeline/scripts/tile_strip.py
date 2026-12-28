@@ -16,9 +16,9 @@ from shapely.geometry import shape
 import downtown_terrain as dt
 import expanded_canopy as ec
 import tile_surface as surface
-from tile_footprints import UPTOWN, restore
+from tile_footprints import PLAZA, WINGS, ANNEX, UPTOWN, plaza_box, restore
 from tile_paving import intervals, parking, streets
-from tile_finish import finish, fixtures, unit, spread
+from tile_finish import finish, fixtures, unit, spread, linear, STONE, FLAT
 import vignette_trees as vt
 from tile_release import canonical, digest, validate
 from tile_world import BOARD, coverage
@@ -42,6 +42,14 @@ def features(raw, kind):
 
 def rings(g):
     return [list(r.coords)[:-1] for r in [g.exterior, *g.interiors]]
+
+
+def paint_station_floor(image, left, top):
+    """The street and path layer runs over the lowered rail bed.
+    End it under the two retaining aprons and the Lindbergh Drive deck."""
+    corners = [(2030.88+.976*w-.218*u-left, -7615+.218*w+.976*u-top)
+               for w,u in [(-17,-145),(19,-145),(19,130),(-17,130)]]
+    ImageDraw.Draw(image).polygon(corners, (169,164,149))
 
 
 def pin(index, grid, normals, pixels):
@@ -159,6 +167,7 @@ def _bake(archive, index, out):
     (out/'reserves.json').write_bytes(canonical(reservations))
     image = Image.fromarray(pixels)
     image.paste(ink, mask=ink.getchannel('A'))
+    paint_station_floor(image,l,t)
     unpinned = image
     pixels = np.array(image)
     pin(index, grid, normals, pixels)
@@ -208,11 +217,16 @@ def _bake(archive, index, out):
                for v in list(sh.orient_polygons(tri, exterior_cw=True).exterior.coords)[:3]]
         xyz = [[x,round(base+h,2),z] for x,z in ring]
         pitch=0
-        if len(ring)==4 and 3<=h<=10:
+        if level is None and len(ring)==4 and 3<=h<=10:
             sides = [math.dist(ring[m],ring[m-1]) for m in range(4)]
             if min(sides)>=5 and max(sides)<=28:
                 pitch=min(2.6,min(sides)*.22)
         paint,style,roof_colour = finish(props,h,flat_area=0 if pitch else g.area)
+        if props['id'] in (PLAZA, WINGS, ANNEX):
+            # Pale piers and dark bays, with a windowless mechanical cap.
+            paint = linear(STONE[2]) + linear(FLAT[3])
+            style = -1 if level == 385 else 1
+            roof_colour = '#'+FLAT[3]
         roof_paint.append((xyz,roof_colour))
         cell['buildings'].append([xyz,base,paint,idx,style])
         if level is None and h>10 and g.area>300 and props.get('class')!='parking':
@@ -244,6 +258,11 @@ def _bake(archive, index, out):
                 # restored walls at the lowest sampled edge instead.
                 base = min(height(x,z) for x,z in piece.exterior.coords)
             emit(cell, props, piece, base, level)
+            if props['id'] == PLAZA and level == 379.2:
+                cap = sh.set_precision(plaza_box(-12,-8,18,14),.01)
+                if not piece.contains(cap):
+                    raise ValueError('Resurgens roof setback changed')
+                emit(cell, props, cap, round(level-323.8,2), 385)
     (out/'civil-buildings.json').write_bytes(canonical(decisions))
     if park != [['0-41-26',-11300.63,13]]:
         raise ValueError(park)
