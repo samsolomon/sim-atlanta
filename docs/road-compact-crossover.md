@@ -31,6 +31,18 @@ The straight-on views show a Japanese-market car at a motor show. It has the sam
 
 **No night photo was found.** Lit shapes follow the lamps in the front photo, which are switched on.
 
+## Beside the photos
+
+![The crossover from three photo angles: High and Low by day, High at night](log/opus-cars/compact-crossover-photo-angles.webp)
+
+Each camera was solved from the wheels, tyre heights and mirror in the photo, so open the photo next to its row:
+
+1. **Front right:** [XLE Premium](https://commons.wikimedia.org/wiki/File:2026_Toyota_Rav4_XLE_Premium_in_Wind_Chill_Pearl,_front_right,_2026-10-27.jpg)
+2. **Rear right:** [XLE Premium](https://commons.wikimedia.org/wiki/File:2026_Toyota_Rav4_XLE_Premium_in_Wind_Chill_Pearl,_rear_right,_2026-10-27.jpg)
+3. **Side:** [Japanese-market car](https://commons.wikimedia.org/wiki/File:Japan_Mobility_Show_Kansai_2025_(19)_-_Toyota_RAV4_HEV_CORE_(XA60).jpg)
+
+**Differences:** the photographed XLE Premium has black wheels, and ours are silver. From eye level, the far wheels show as thin slivers, because the wheels have no inner faces.
+
 ## Paint
 
 Eight names from Toyota's announcement and cars.com's list for the 2026 RAV4: Ice Cap, Wind Chill Pearl, Meteor Shower, Storm Cloud, Midnight Black Metallic, Everest, Brown Sugar Metallic and Ruby Flare Pearl. Which ones the XLE Premium offers was not confirmed. Hex values are estimates for City's grade, not paint codes. Only Wind Chill Pearl was seen in a photo of this car.

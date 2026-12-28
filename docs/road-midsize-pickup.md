@@ -34,6 +34,18 @@ The source does not say whether its width includes the mirrors. [cars.com](https
 
 **No night photo was found.** Lit shapes follow the lamp outlines in the daylight photos.
 
+## Beside the photos
+
+![The pickup from three photo angles: High and Low by day, High at night](log/opus-cars/midsize-pickup-photo-angles.webp)
+
+Each camera was solved from the wheels, tyre heights and mirror in the photo, so open the photo next to its row:
+
+1. **Front right:** [SR5 Double Cab](https://commons.wikimedia.org/wiki/File:2025_Toyota_Tacoma_Double_Cab_SR5_4x4_in_Celestial_Silver_Metallic,_front_right,_2025-10-17.jpg)
+2. **Front left:** [SR5](https://commons.wikimedia.org/wiki/File:25_Toyota_Tacoma_SR5.jpg)
+3. **Rear right:** [XtraCab](https://commons.wikimedia.org/wiki/File:Toyota_Tacoma_(rear).jpg), so the cab differs
+
+**Differences:** the real truck has a dark lip under its front bumper, and ours has only a thin dark edge. From eye level, the far wheels show as thin slivers, because the wheels have no inner faces.
+
 ## Paint
 
 Eight names from Toyota's announcement: Ice Cap, Celestial Silver Metallic, Underground, Black, Mudbath, Bronze Oxide, Heritage Blue and Supersonic Red. Which ones the SR5 offers was not confirmed. Hex values are estimates for City's grade, not paint codes. Only the silver was seen in a photo of this truck.
