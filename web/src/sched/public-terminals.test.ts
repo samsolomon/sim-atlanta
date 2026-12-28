@@ -4,7 +4,7 @@ import { streetcarPosition } from '../city/streetcar-cars';
 import { clock } from '../core/clock';
 import { TrainSource } from '../core/trains';
 import type { LiveMarta } from '../live/marta';
-import { trainCard } from '../map/card';
+import { pendingTurnbackCard, trainCard } from '../map/card';
 import { Schedule } from './engine';
 
 vi.hoisted(() => vi.stubGlobal('location', { search: '' }));
@@ -57,6 +57,21 @@ describe.skipIf(!staged)('public terminal timetable continuity', () => {
       .toMatch(/Waiting at Centennial Olympic Park[\s\S]*Estimated movement between timetable trips <span class="chip inferred">Inferred/);
     source.update(at('14:18:00'));
     expect(source.find(trip)?.id).toBe(id('1-51480'));
+  });
+
+  it.each([
+    ['14:12:00', '21-50400', 'King Memorial'],
+    ['14:16:00', '0-50520', 'Centennial Olympic Park'],
+  ])('keeps the pending turn’s station when its train ages out during loading (%s)', (time, trip, station) => {
+    const { source, schedule } = setup();
+    source.update(at(time));
+    const pending = source.turnbackFor(inferred(trip));
+    expect(pending).toBeDefined();
+    source.update(at('23:45:00'));
+    expect(source.find(inferred(trip))).toBeUndefined();
+    const card = pendingTurnbackCard(pending!, schedule.stops, 'Restoring Follow');
+    expect(card).toContain(`<h2>Turning back at ${station}</h2>`);
+    expect(card).toContain('<span class="chip inferred">Inferred</span>');
   });
 
   it('uses the published departure for Dobbs Plaza’s zero-second seam without a second tram', () => {

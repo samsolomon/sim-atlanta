@@ -13,7 +13,7 @@ import { createShellNext } from './ui/next/shell';
 import { lonLatToScene, sceneToLonLat } from './core/places';
 import { sliceInput } from './core/slice';
 import { formatCityCamera, mapMetresPerPixel, mapZoomForScale, parseCityCamera } from './core/camera';
-import { place as stationName, allStopsHTML, busCard, chip, cityFreightCard, crossingCard, freightCard, trainCard, turnbackWaitingCard } from './map/card';
+import { place as stationName, allStopsHTML, busCard, chip, cityFreightCard, crossingCard, freightCard, pendingTurnbackCard, trainCard, turnbackWaitingCard } from './map/card';
 import { followStatusHTML } from './map/follow-line';
 import { MODE_COLOR, addStaticLayers, trainsSource } from './map/layers';
 import { addTrainLayer, trainFeatures } from './map/trains';
@@ -344,9 +344,9 @@ function renderTrainCard() {
   if (!t) {
     if (__CITY_STRIP__) {
       if (pendingFollow?.id === selectedTrain && pendingFollow.turnback) {
-        const station = schedule.stops.get(LINDBERGH.arrival.stop)?.name;
-        if (station && pendingFollow.turnback.plan.departure)
-          return showCard(turnbackWaitingCard(station, `${TURNBACK_COPY.followTitle}. ${TURNBACK_COPY.followMessage}`), true);
+        const waiting = pendingTurnbackCard(pendingFollow.turnback.plan, schedule.stops,
+          `${TURNBACK_COPY.followTitle}. ${TURNBACK_COPY.followMessage}`);
+        if (waiting) return showCard(waiting, true);
         return showCard(`<h2>${TURNBACK_COPY.followTitle}</h2><p class="sub">${TURNBACK_COPY.followMessage}</p>`, true);
       }
       const mapStation = selectedCarriedDeparture() || params.get('train') === selectedTrain

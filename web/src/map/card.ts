@@ -2,7 +2,7 @@ import type { LiveBus, CrossingProps, Route, Stop, Tier, TrackArcProps, TrainSta
 import { MODE_COLOR, routeColor } from './layers';
 import { RESERVE_DELAY_MS } from '../live/motion';
 import { projectionText } from '../ui/status';
-import { PUBLIC_TERMINAL_ID_MARKER } from '../sched/turnback';
+import { PUBLIC_TERMINAL_ID_MARKER, type Turnback } from '../sched/turnback';
 
 declare const __CITY_STRIP__: boolean;
 
@@ -35,6 +35,11 @@ export const turnbackWaitingCard = (station: string, message: string) =>
    <dl class="a2-facts">
      <div class="a2-row-fact"><dt>Position</dt><dd>${turnbackEstimate} ${chip('inferred')}</dd></div>
    </dl>`;
+
+export function pendingTurnbackCard(turn: Turnback, stops: ReadonlyMap<string, Stop>, message: string) {
+  const station = turn.arrival.stopId && stops.get(turn.arrival.stopId)?.name;
+  if (station && turn.departure) return turnbackWaitingCard(station, message);
+}
 
 const ago = (ms: number, now = Date.now()) => {
   const s = Math.max(0, Math.round((now - ms) / 1000));
