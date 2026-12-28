@@ -1,4 +1,6 @@
 import type { Plugin } from 'vite';
+import { TURNBACK_COPY } from './src/city/tiles/turnback-copy';
+import { TURNBACK_ID_MARKER } from './src/sched/turnback';
 
 type Output = { fileName: string } & (
   | { type: 'chunk'; modules: Record<string, { renderedLength: number }>; code?: string }
@@ -16,10 +18,9 @@ const names = [
   'Inconsistent strip rim', 'Incomplete strip rim', 'Buckhead couldn', 'Invalid strip cost',
   'Unlisted strip layer', 'Disposed strip', 'Invalid strip target', '/strip/v1/', 'strip winter veils',
   'Buckhead candidate paint', 'Invalid tile mesh', 'Invalid upper mesh',
-  ':turnback:', 'Turning back at ', 'Estimated movement between timetable trips', 'Estimated exit after the last scheduled stop',
-  'Restoring Follow', 'This trip has no timetable position at the selected time',
+  TURNBACK_ID_MARKER, ...Object.values(TURNBACK_COPY),
 ];
-const markers = new RegExp(names.join('|'));
+const markers = new RegExp(names.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
 
 export function stripLeaks(outputs: Output[]) {
   const leaks: string[] = [];

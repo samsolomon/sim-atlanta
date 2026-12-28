@@ -2,6 +2,7 @@ import type { LiveBus, CrossingProps, Route, Stop, Tier, TrackArcProps, TrainSta
 import { MODE_COLOR, routeColor } from './layers';
 import { RESERVE_DELAY_MS } from '../live/motion';
 import { projectionText } from '../ui/status';
+import { TURNBACK_COPY } from '../city/tiles/turnback-copy';
 
 declare const __CITY_STRIP__: boolean;
 
@@ -26,13 +27,12 @@ const OWNERS: Record<string, string> = { NS: 'Norfolk Southern', CSXT: 'CSX', GF
 /** "RED SOUTHBOUND TO AIRPORT STATION" → "Airport"; "Lakewood-Ft Mcpherson Station" → "Lakewood-Ft Mcpherson". */
 export const place = (s: string) => titleCase(s.replace(/^.*\bto\s+/i, '').replace(/\s+station\b.*$/i, ''));
 
-const turnbackTitle = (station: string) => `Turning back at ${place(station)}`;
-const turnbackEstimate = 'Estimated movement between timetable trips';
+const turnbackTitle = (station: string) => TURNBACK_COPY.titlePrefix + place(station);
 export const turnbackWaitingCard = (station: string, message: string) =>
   `<h2>${esc(turnbackTitle(station))}</h2>
    <p class="sub">${esc(message)}</p>
    <dl class="a2-facts">
-     <div class="a2-row-fact"><dt>Position</dt><dd>${turnbackEstimate} ${chip('inferred')}</dd></div>
+     <div class="a2-row-fact"><dt>Position</dt><dd>${TURNBACK_COPY.estimate} ${chip('inferred')}</dd></div>
    </dl>`;
 
 const ago = (ms: number, now = Date.now()) => {
@@ -190,7 +190,7 @@ export function trainCard(t: TrainState, route: Route | undefined, next: Stop | 
           ? `Placed between reports, about ${Math.round(RESERVE_DELAY_MS / 1000)} s behind the latest · ${esc(report)} ${positionChip(t)}`
           : `Last reported location · ${esc(report)} ${positionChip(t)}`)
         : turnback
-          ? row('Position', `${turnback === 'matched' ? turnbackEstimate : 'Estimated exit after the last scheduled stop'} ${positionChip(t)}${t.projectedFrom ? `<br>${esc(projectionText(t.projectedFrom))}` : ''}`)
+          ? row('Position', `${turnback === 'matched' ? TURNBACK_COPY.estimate : TURNBACK_COPY.exitEstimate} ${positionChip(t)}${t.projectedFrom ? `<br>${esc(projectionText(t.projectedFrom))}` : ''}`)
           : t.projectedFrom
             ? row('Position', `${esc(projectionText(t.projectedFrom))} ${positionChip(t)}`)
             : row('Position', `Timetable; delays not shown ${positionChip(t)}`)}
