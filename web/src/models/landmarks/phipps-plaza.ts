@@ -33,14 +33,16 @@ export const MALL: { plan: P2[]; top: number; roof: string }[] = [
 export const PATCHES: { plan: P2[]; base: number; top: number; roof: string }[] = [
   { plan: rect(28, 23, 68, 70), base: 19.6, top: 28.9, roof: roofWhite },
   { plan: rect(62, -20, 100, 9), base: 19.6, top: 21.6, roof: '#6f6158' },
+  // The north anchor's roof steps out under its pyramid.
+  { plan: rect(62, -59, 80, -44), base: 19.6, top: 21.1, roof: roofGrey },
 ];
 
 /** Rooflights as [u0, v0, u1, v1, roof they stand on]. */
 export const PYRAMIDS: [number, number, number, number, number][] = [
-  [-73, 14, -61, 26, 27.1], [63, -61, 79, -45, 19.6], [71.5, 37.5, 86.5, 52.5, 19.6],
+  [-73, 14, -61, 26, 27.1], [63, -61, 79, -45, 21.1], [71.5, 37.5, 86.5, 52.5, 19.6],
 ];
 export const GABLES: [number, number, number, number, number][] = [
-  [-50, 8, -31, 27, 27.1], [65, -42, 73, -18, 19.6], [38, 11, 64, 21, 19.6], [76, 10, 87, 34, 19.6],
+  [-50, 8, -31, 27, 27.1], [65, -42, 73, -21, 19.6], [38, 11, 64, 21, 19.6], [76, 10, 87, 34, 19.6],
   [-13, 40, -3, 58, 27.1], [-9, -14, -2, 0, 27.1],
 ];
 
@@ -94,7 +96,7 @@ function instances(low: boolean) {
   const random = rng(3500);
   const list: Placed[] = [];
   // Roof plant on the mall, away from the rooflights.
-  const clear: [number, number, number][] = [[-7, 14, 22], [-67, 20, 10], [71, -53, 11], [79, 45, 11], [-40, 17, 12], [51, 16, 15], [81, 22, 13], [-8, 49, 11], [69, -30, 13]];
+  const clear: [number, number, number][] = [[-7, 14, 22], [-67, 20, 10], [71, -53, 13], [79, 45, 11], [-40, 17, 12], [51, 16, 15], [81, 22, 13], [-8, 49, 11], [69, -30, 13]];
   for (const [u0, v0, u1, v1, top] of [[-55, -12, 24, 65, 27.1], [32, -55, 128, 20, 19.6], [32, -120, 110, -64, 21.1], [47, 73, 111, 119, 20], [70, 20, 128, 66, 19.6]]) {
     const count = Math.round((u1 - u0) * (v1 - v0) / (low ? 500 : 190));
     for (let i = 0; i < count; i++) {

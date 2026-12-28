@@ -1,3 +1,4 @@
+import { Color, InstancedMesh, Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
 import { GABLES, MALL, NOBU, ONE_PHIPPS, PATCHES, PYRAMIDS, TOWER_TOPS } from './phipps-plaza';
@@ -26,11 +27,42 @@ describe('Phipps Plaza lab group', () => {
     expect(far.draws).toBe(1);
   });
 
-  it('stands every rooflight on a roof, never above it', () => {
-    for (const [u0, v0, u1, v1, y] of [...PYRAMIDS, ...GABLES]) {
-      for (const u of [u0 + .1, (u0 + u1) / 2, u1 - .1]) for (const v of [v0 + .1, (v0 + v1) / 2, v1 - .1]) {
-        const roof = Math.max(...[...MALL, ...PATCHES].filter(({ plan }) => pointInRing(u, v, plan)).map(block => block.top));
-        expect(y, `rooflight ${u0},${v0} at ${u},${v}`).toBeLessThanOrEqual(roof);
+  it('builds every rooflight with its kerb resting on the roof beneath', () => {
+    const rooflights = [
+      ...PYRAMIDS.map(light => ({ light, glass: ['#62809a', '#7d98ab'] })),
+      ...GABLES.map(light => ({ light, glass: ['#617f97', '#829cae'] })),
+    ];
+    for (const low of [true, false]) {
+      const scene = createLandmarkScene('phipps-plaza', low);
+      const vertices: { u: number; y: number; v: number; colour: Color }[] = [];
+      scene.group.traverse(object => {
+        if (!(object instanceof Mesh) || object instanceof InstancedMesh || object.userData.labOnly) return;
+        const at = object.geometry.getAttribute('position'), colour = object.geometry.getAttribute('color');
+        for (let i = 0; i < at.count; i++) vertices.push({
+          u: at.getX(i), y: at.getY(i), v: at.getZ(i), colour: new Color(colour.getX(i), colour.getY(i), colour.getZ(i)),
+        });
+      });
+      scene.dispose();
+      const painted = (hexes: string[], [u0, v0, u1, v1]: number[]) => {
+        const wanted = hexes.map(hex => new Color(hex));
+        return vertices.filter(({ u, v, colour }) => u > u0 - 1 && u < u1 + 1 && v > v0 - 1 && v < v1 + 1
+          && wanted.some(w => Math.abs(w.r - colour.r) + Math.abs(w.g - colour.g) + Math.abs(w.b - colour.b) < .012));
+      };
+      for (const { light, glass } of rooflights) {
+        const name = `rooflight at ${light[0]},${light[1]}`;
+        const kerb = painted(['#dad9d2'], light), panes = painted(glass, light);
+        expect(kerb.length, `${name} kerb`).toBeGreaterThan(0);
+        expect(panes.length, `${name} glass`).toBeGreaterThan(0);
+        const foot = Math.min(...kerb.map(p => p.y));
+        expect(Math.min(...panes.map(p => p.y)), `${name} glass above its kerb foot`).toBeGreaterThan(foot);
+        const span = (values: number[]) => {
+          const lo = Math.min(...values) + .05, hi = Math.max(...values) - .05;
+          return Array.from({ length: 9 }, (_, i) => lo + (hi - lo) * i / 8);
+        };
+        for (const u of span(kerb.map(p => p.u))) for (const v of span(kerb.map(p => p.v))) {
+          const roof = Math.max(...[...MALL, ...PATCHES].filter(({ plan }) => pointInRing(u, v, plan)).map(block => block.top));
+          expect(foot, `${name} over the roof at ${u.toFixed(1)},${v.toFixed(1)}`).toBeCloseTo(roof, 3);
+        }
       }
     }
   });

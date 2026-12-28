@@ -5,7 +5,7 @@ import { createPhippsPlaza } from './landmarks/phipps-plaza';
 import { createSovereign } from './landmarks/sovereign';
 import { createTerminus } from './landmarks/terminus';
 
-type LandmarkView = { pos: [number, number, number]; target: [number, number, number]; fov: number };
+type LandmarkView = { pos: [number, number, number]; target: [number, number, number]; fov: number; minAspect?: number };
 interface LandmarkEntry {
   name: string;
   description: string;
@@ -33,11 +33,11 @@ export const LANDMARKS = {
     description: 'The Peachtree Road mall: glazed spine, anchor blocks, north entrance and parking decks.',
     wide: true,
     views: {
-      '¾ front': { pos: [-300, 270, -500], target: [0, 0, -30], fov: 36 },
-      Front: { pos: [-139, 26, -308], target: [-76, 14, -193], fov: 30 },
-      Side: { pos: [-640, 330, 200], target: [0, 0, 0], fov: 36 },
-      Rear: { pos: [270, 330, 570], target: [0, 0, 30], fov: 36 },
-      Top: { pos: [0, 960, .01], target: [0, 0, 0], fov: 32 },
+      '¾ front': { pos: [-300, 270, -500], target: [0, 0, -30], fov: 36, minAspect: 1.45 },
+      Front: { pos: [-139, 26, -308], target: [-76, 14, -193], fov: 30, minAspect: 1.45 },
+      Side: { pos: [-640, 330, 200], target: [0, 0, 0], fov: 36, minAspect: 1.45 },
+      Rear: { pos: [270, 330, 570], target: [0, 0, 30], fov: 36, minAspect: 1.45 },
+      Top: { pos: [0, 960, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
     },
     build: (low: boolean) => createLenoxSquare(low),
   },
@@ -46,11 +46,11 @@ export const LANDMARKS = {
     description: 'The distant six-box massing.',
     wide: true,
     views: {
-      '¾ front': { pos: [-300, 270, -500], target: [0, 0, -30], fov: 36 },
-      Front: { pos: [-139, 26, -308], target: [-76, 14, -193], fov: 30 },
-      Side: { pos: [-640, 330, 200], target: [0, 0, 0], fov: 36 },
-      Rear: { pos: [270, 330, 570], target: [0, 0, 30], fov: 36 },
-      Top: { pos: [0, 960, .01], target: [0, 0, 0], fov: 32 },
+      '¾ front': { pos: [-300, 270, -500], target: [0, 0, -30], fov: 36, minAspect: 1.45 },
+      Front: { pos: [-139, 26, -308], target: [-76, 14, -193], fov: 30, minAspect: 1.45 },
+      Side: { pos: [-640, 330, 200], target: [0, 0, 0], fov: 36, minAspect: 1.45 },
+      Rear: { pos: [270, 330, 570], target: [0, 0, 30], fov: 36, minAspect: 1.45 },
+      Top: { pos: [0, 960, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
     },
     build: (low: boolean) => createLenoxSquare(low, true),
   },
@@ -59,11 +59,11 @@ export const LANDMARKS = {
     description: 'The mall and its glass atrium, One Phipps Plaza, the Nobu Hotel and the block between.',
     wide: true,
     views: {
-      '¾ front': { pos: [-430, 230, 190], target: [-35, 8, -5], fov: 36 },
-      Front: { pos: [-390, 110, 40], target: [-85, 20, -30], fov: 32 },
-      Side: { pos: [60, 260, 480], target: [-25, 5, 0], fov: 36 },
-      Rear: { pos: [400, 260, -270], target: [0, 8, 0], fov: 36 },
-      Top: { pos: [0, 700, .01], target: [0, 0, 0], fov: 32 },
+      '¾ front': { pos: [-430, 230, 190], target: [-35, 8, -5], fov: 36, minAspect: 1.45 },
+      Front: { pos: [-390, 110, 40], target: [-85, 20, -30], fov: 32, minAspect: 1.45 },
+      Side: { pos: [60, 260, 480], target: [-25, 5, 0], fov: 36, minAspect: 1.45 },
+      Rear: { pos: [400, 260, -270], target: [0, 8, 0], fov: 36, minAspect: 1.45 },
+      Top: { pos: [0, 700, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
     },
     build: (low: boolean) => createPhippsPlaza(low),
   },
@@ -72,11 +72,11 @@ export const LANDMARKS = {
     description: 'The distant seven-box massing.',
     wide: true,
     views: {
-      '¾ front': { pos: [-430, 230, 190], target: [-35, 8, -5], fov: 36 },
-      Front: { pos: [-390, 110, 40], target: [-85, 20, -30], fov: 32 },
-      Side: { pos: [60, 260, 480], target: [-25, 5, 0], fov: 36 },
-      Rear: { pos: [400, 260, -270], target: [0, 8, 0], fov: 36 },
-      Top: { pos: [0, 700, .01], target: [0, 0, 0], fov: 32 },
+      '¾ front': { pos: [-430, 230, 190], target: [-35, 8, -5], fov: 36, minAspect: 1.45 },
+      Front: { pos: [-390, 110, 40], target: [-85, 20, -30], fov: 32, minAspect: 1.45 },
+      Side: { pos: [60, 260, 480], target: [-25, 5, 0], fov: 36, minAspect: 1.45 },
+      Rear: { pos: [400, 260, -270], target: [0, 8, 0], fov: 36, minAspect: 1.45 },
+      Top: { pos: [0, 700, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
     },
     build: (low: boolean) => createPhippsPlaza(low, true),
   },
