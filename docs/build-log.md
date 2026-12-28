@@ -7920,3 +7920,5 @@ We found six empty 96-pixel squares in the sheet under the trees. Packing them o
 The two sets of tracks [north of Brookwood](log/seasons-railpack/join.webp) held almost as much information about the direction of their surfaces as they did about where the rails went. We tried the same compact colours and normals we use on buildings. On Low those two meshes gave back 4,354,992 bytes across the CPU and GPU. The position arrays stayed identical, down to the last byte.
 
 At [20 metres](log/seasons-railpack/close.webp) we could still follow the steel over each sleeper. The hardest case was a missing file. When the white study model is unavailable, the scene keeps a second set of coloured buildings. Even with those boxes and the first spring leaves, the whole northern row now fits in 50 MiB.
+
+[Garson Drive through a season change](log/seasons-railpack/garson.webp) needed a longer view than we expected. At 1,600 m the sharp ground still covered the map underneath. At 2,400 m we could watch the map itself change from winter to summer and back. The pixel under the centre of the bridge kept the same earth colour in all twelve frames. The road stayed on its deck.

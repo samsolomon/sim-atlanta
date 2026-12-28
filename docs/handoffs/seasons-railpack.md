@@ -1,6 +1,6 @@
 # R16 rail packing · 27 December 2026
 
-Refs #1308. Codex owns `samsolomon/seasons-railpack`, stacked on [Low replay](seasons-lowrelease.md) at `a769e92cb`. Restacked runtime at `861622ef7`. The lead handles publication and rebasing after replay. Run `pnpm data:bake` before rebuilding the app. Roll back the app and its generated proof together. The existing v2 strip assets remain valid.
+Refs #1308. Codex owns `samsolomon/seasons-railpack`, rebased onto main `844a0014c` after [Low replay](seasons-lowrelease.md) and the [Lindbergh crossings](p0-portals.md). Rail runtime at `041eeaaba`. The lead handles review and publication. Run `pnpm data:bake` before rebuilding the app. Roll back the app and its generated proof together. The existing v2 strip assets remain valid.
 
 ## Visible change
 
@@ -50,3 +50,13 @@ Each cell for heap or backing storage is based on three runs per version and tie
 TypeScript, a fresh bake and 109 focused tests passed with one skip. The live comparison and original combined check used runtime `87ecc6c61` on `4def393b8`. The timed Low and High R16 entries passed with no retries, 123 ms and 0 ms longest tasks, and zero late programs on either sweep. Low reported 344 MB after GC, 4 MB over the target. High reported 438 MB. This was a targeted measurement. The first handoff took 0.15 builder-hours including queue time.
 
 After replay review round one, the restacked runtime passed a fresh bake, TypeScript, 106 focused tests with one skip and all eight combined camera rows. Every reversal validated and mounted S1 and reached (2000, −6900). Both High S1/S2 runs measured 138,516,564 B this time. Retain the larger previous figures in the table. Restacking and rerunning added 0.04 builder-hours. The lead owns the separate review and publication. The seasonal near-tree changes remain parked for the next stage.
+
+## Garson Drive after replay merged
+
+[Winter, summer and back on Low and High](../log/seasons-railpack/garson.webp)
+
+At `eb4d18070`, open the camera-test build at `?view=city&q=low&clean&perf=silent&stripTrace=1&east=1&weather=clear&speed=0.001&cam=1920,-7244,32,64,170&t=2027-01-08T19:04:00Z`. At 1440 × 900, DPR 1, choose winter, summer and winter again without reloading. Wait for every atlas cell to finish each time. Repeat at 2400 m, then in a fresh High session. The first trial at 1600 m still showed sharp ground. At 2400 m the atlas owned the Garson leaf on both tiers.
+
+The full-size comparison shows the raised deck with no duplicate painted crossing below it. The atlas sample at the bridge centre (1923, −7244) stayed #958e79 in all twelve frames. Low retained zero RGB bytes, High 931,815 B. The sharp trees still have the earlier fixed colours pending stage 3.
+
+The regression test uses the real Low runtime, atlas and replay with a synthetic 36-cell bundle and a canvas spy. It checks the live byte total during every PNG read and the release afterwards. Removing the reload argument caused 36 unexpected RGB reads. Setting the encoded reservation to zero also failed the test. Both mutations were reverted.

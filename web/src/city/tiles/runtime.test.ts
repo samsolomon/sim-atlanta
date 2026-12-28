@@ -156,8 +156,51 @@ function fixture(detail = false) {
     strip: put({ schema: 2, prior: hash, overview: { crownOffset: 1, bytes: 1 }, mask: [-1000,-11300,3500,-6500], rows, shared }) };
   const host: Host = { root: new Group(), masses: new MeshBasicMaterial(), paint: vi.fn(), upload: vi.fn(async () => {}) };
   const get = vi.fn(async (url: RequestInfo | URL) => new Response(files.get(String(url))));
-  return { host, pin, get, files };
+  return { host, pin, get, files, store, put };
 }
+
+it('replays Low atlas paint under a season-paint ticket without capturing RGB', async () => {
+  const {host,pin,get,files,store,put} = fixture();
+  host.packing = 'mixed';
+  const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
+  // One shared triangle, one PNG and one crown in the first cell.
+  const index = {...store(new Uint8Array(6)),layout:{idx:['Uint16Array',0,3]}};
+  const land = new Uint8Array(13), png = new Uint8Array([1,2,3,4]);
+  const coarse = {...ref(land),layout:{p:['Uint16Array',0,3],uv:['Uint16Array',6,2],n:['Int8Array',10,3]}};
+  const paint = {...ref(png),ext:'png'};
+  const url = '/strip/v1/'+paint.hash+'.png';
+  files.set(url,png);
+  strip.shared = {far800:index,far500:index};
+  for (const row of strip.rows) Object.assign(row,{coarse,paint:{192:paint}});
+  strip.rows[0].crowns = 1;
+  strip.overview = {...store(new Uint8Array([...land,...png,100,0,100,0,30,0])),
+    crownOffset:land.length+png.length,offsets:{[coarse.hash]:0,[paint.hash]:land.length}};
+  pin.strip = put(strip);
+
+  const noop = ()=>{}, drawImage = vi.fn(), getImageData = vi.fn();
+  const ctx = {drawImage,getImageData,save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,
+    setTransform:noop,moveTo:noop,lineTo:noop,arc:noop,fill:noop};
+  vi.stubGlobal('__CITY_STRIP__',true);
+  vi.stubGlobal('document',{createElement:()=>({getContext:()=>ctx})});
+  vi.stubGlobal('createImageBitmap',async()=>({width:192,height:192,close:noop}));
+  const rt = new StripRuntime(pin,host,'low',get);
+  try {
+    await rt.base();
+    expect(getImageData).not.toHaveBeenCalled();
+    const before = rt.selection.total(), replace = vi.spyOn(rt.selection,'replace');
+    const charges: number[] = [];
+    get.mockImplementation(async path=>{
+      if (path===url) charges.push(rt.selection.total().bytes-before.bytes);
+      return new Response(files.get(String(path)));
+    });
+    rt.setSeason(15);
+    await vi.waitFor(()=>expect(drawImage).toHaveBeenCalledTimes(72));
+    expect(getImageData).not.toHaveBeenCalled();
+    expect(replace).toHaveBeenCalledWith('season-paint',cost(2*png.length),cost(0),expect.any(Function),expect.any(AbortSignal));
+    expect(charges).toEqual(Array(36).fill(2*png.length));
+    expect(rt.selection.total()).toEqual(before);
+  } finally { rt.dispose(); }
+});
 
 it('pins once per scene and publishes all 36 parents after upload, then detaches them', async () => {
   const { host, pin, get } = fixture();
