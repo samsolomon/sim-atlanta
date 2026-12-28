@@ -59,7 +59,8 @@ export interface Shell {
     side?: string;
   };
   /** A pickup's open bed in place of the tail deck: rail width, floor height, and the inner faces of its front wall and tailgate. */
-  bed?: { rail: number; floor: number; wall: number; gate: number };
+  /** `housing` is half the width between the wheel housings. With it the dark tub stops under the floor behind the front wall, so the bed can be its real depth. */
+  bed?: { rail: number; floor: number; wall: number; gate: number; housing?: number };
   /** City's end corners are one straight cut. Details laid across them follow the cut, not the curve it replaces. */
   cut?: boolean;
   /** Body and roof stations the Low form keeps. High keeps them all, and `lean` may keep fewer. `rows` are end heights Low keeps besides the trim line. */
@@ -311,8 +312,12 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
   if (lean) {
     const [z0, z1] = [seam('tail', rocker), seam('nose', rocker)], x = shell.tub ?? .82;
     for (const s of [-1, 1]) kit.panel([[s * x, rocker, z0], [s * x, rocker, z1], [s * x, tyre + arch + .04, z1], [s * x, tyre + arch + .04, z0]], BLACK, [0, .5, 0]);
-  } else kit.box(0, (rocker + .01 + tyre + arch + .04) / 2, (seam('nose', rocker) + seam('tail', rocker)) / 2, 2 * (shell.tub ?? .82), tyre + arch + .03 - rocker,
-    seam('nose', rocker) - seam('tail', rocker), BLACK);
+  } else {
+    const [z0, z1] = [seam('tail', rocker), seam('nose', rocker)], x = shell.tub ?? .82, top = tyre + arch + .04, bed = shell.bed;
+    const tub = (from: number, to: number, high: number) => kit.box(0, (rocker + .01 + high) / 2, (from + to) / 2, 2 * x, high - .01 - rocker, to - from, BLACK);
+    if (bed?.housing === undefined) tub(z0, z1, top);
+    else { tub(bed.wall, z1, top); tub(z0, bed.wall, bed.floor - .005); }
+  }
 
   // Cabin sides are ruled between the slanted windscreen and rear-glass seams.
   const roof = curve(cabin.roof), tier = [0, 1];
@@ -401,6 +406,9 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
       quads(zs.map(z => [lip(z), foot(z)]), () => BLACK, () => undefined, i => [s * 4, 1, zs[i]]);
       for (const [z, out] of [[wall, 2], [gate, -2]]) kit.panel([[0, shoulder(z)[0], z], lip(z), foot(z), [0, floor, z]], BLACK, [0, 1, z + out]);
       quads([wall, gate].map(z => [[0, floor, z] as V, foot(z)]), () => TRIM, () => undefined, () => [0, 0, wall]);
+      // The wheel housing stands in the bed, and closes the top of the arch from outside.
+      const { housing } = shell.bed!, x = shell.tub ?? .82, high = tyre + arch + .04;
+      if (housing !== undefined && high > floor) kit.box(s * (housing + x) / 2, (floor + high) / 2, axles[0], x - housing, high - floor, 2 * (arch + .02), BLACK);
     }
   }
   for (const [e, dir, inner] of [[1, 1, cowl], [0, -1, deck]] as const) {

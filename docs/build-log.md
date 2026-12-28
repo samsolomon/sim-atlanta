@@ -8114,3 +8114,9 @@ Sam saw that City's box truck was a blank white block while the vans had door li
 The boxy electric SUV was rebuilt on the kit the other shaped cars use, and the old body is gone. The new one is 2,498 triangles up close and 388 in City's lightest form, against 3,020 and 288 before.
 
 It is the rarest thing we have polished. Low has one R2 among 173 traffic slots and High has none among 433, so the High picture needed one put there by hand. Taking that picture found a bug before it shipped: a slot just before the start of its road has a negative position, and our new paint picker answered with no colour at all, which draws as plain white.
+
+### 2026-12-28 · A Tacoma measured from six photos at once
+
+[Study and stills](road-tacoma.md)
+
+The first midsize pickup read as the older truck. Its redo starts as a plain silhouette of the 2026 TRD Sport Double Cab. Six photo cameras were solved together with shared body points, to 5.6 to 8.5 pixels, so roof corners, glass and bed rail are measured rather than guessed. A small software overlay checked the outline against each photo before any Lab render. The bed is now its real 0.539 m deep: the dark tub under the body had to stop below the floor, with a housing over each rear wheel.
