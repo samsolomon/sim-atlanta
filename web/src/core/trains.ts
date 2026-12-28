@@ -8,6 +8,7 @@ import type { TrainState } from '../model/types';
 import type { Schedule } from '../sched/engine';
 import type { Turnback } from '../sched/turnback';
 import { clock } from './clock';
+import { publicTerminals } from '../sched/public-terminals';
 
 declare const __CITY_STRIP__: boolean;
 
@@ -16,11 +17,15 @@ export type CityTrainSupplement = (now: Date) => { states: TrainState[]; turns: 
 export class TrainSource {
   current: TrainState[] = [];
   private turns: readonly Turnback[] = [];
+  private publicTurns: readonly Turnback[] = [];
+  private sampleTerminals: ReturnType<typeof publicTerminals>;
 
   constructor(
     readonly schedule: Schedule,
     readonly live: LiveMarta,
-  ) {}
+  ) {
+    this.sampleTerminals = publicTerminals(schedule);
+  }
 
   get liveActive() {
     return clock.isRealTime() && this.live.available;
@@ -32,28 +37,50 @@ export class TrainSource {
 
   /** Recompute `current` for the clock's present moment. */
   update(now = clock.now(), citySupplement?: CityTrainSupplement): TrainState[] {
-    const scheduled = this.schedule.trainsAt(now);
     const live = this.liveActive;
-    if (__CITY_STRIP__ || import.meta.env.MODE === 'test') {
-      const supplement = live ? undefined : citySupplement?.(now);
-      this.turns = supplement?.turns ?? [];
-      if (supplement?.states.length) return this.current = scheduled.concat(supplement.states);
+    const terminal = this.sampleTerminals(now, !live);
+    this.publicTurns = terminal.turns;
+    const scheduled = this.schedule.trainsAt(now);
+    for (const id of terminal.superseded) {
+      const i = scheduled.findIndex(t => t.id === id);
+      if (i >= 0) scheduled.splice(i, 1);
     }
     this.current = live
       ? scheduled.filter((t) => !this.isMartaRail(t.routeId)).concat(this.live.trains())
       : scheduled;
+    if (__CITY_STRIP__ || import.meta.env.MODE === 'test') {
+      const supplement = live ? undefined : citySupplement?.(now);
+      this.turns = supplement?.turns ?? [];
+      if (supplement?.states.length) this.current = this.current.concat(supplement.states);
+    }
+    if (terminal.states.length) this.current = this.current.concat(terminal.states);
     return this.current;
+  }
+
+  scheduledStreetcarsAt(now: Date): TrainState[] {
+    const terminal = this.sampleTerminals(now, false);
+    return this.schedule.trainsAt(now)
+      .filter(t => t.routeId === 'marta:route:STREETCAR' && !terminal.superseded.includes(t.id))
+      .concat(terminal.states);
+  }
+
+  isPublicTurnback(turn: Turnback) {
+    return this.publicTurns.includes(turn);
   }
 
   turnbackFor(id: string) {
     const drawn = this.find(id);
-    return this.turns.find(t => t.id === id || t.id === drawn?.id);
+    const matches = (t: Turnback) => t.id === id || t.id === drawn?.id;
+    return this.publicTurns.find(matches)
+      ?? (__CITY_STRIP__ || import.meta.env.MODE === 'test' ? this.turns.find(matches) : undefined);
   }
 
   find(id: string) {
     const exact = this.current.find(t => t.id === id);
-    if (exact || (!__CITY_STRIP__ && import.meta.env.MODE !== 'test')) return exact;
-    const turn = this.turns.find(t => id === t.id || id === t.arrival.id || id === t.departure?.id);
+    if (exact) return exact;
+    const matches = (t: Turnback) => id === t.id || id === t.arrival.id || id === t.departure?.id;
+    const turn = this.publicTurns.find(matches)
+      ?? (__CITY_STRIP__ || import.meta.env.MODE === 'test' ? this.turns.find(matches) : undefined);
     if (turn) return this.current.find(t => t.id === turn.id || t.id === turn.arrival.id || t.id === turn.departure?.id);
   }
 }

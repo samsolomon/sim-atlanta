@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { makeProjector, type SceneManifest } from '../core/scene-data';
-import type { TrainState } from '../model/types';
+import type { TerminalRail, TrainState } from '../model/types';
 import { CAR_GAP, CAR_LENGTH, cq400Geometry, cq400Material } from '../vignette/cq400';
+import { Line } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
 import { MARTA_TRACK_OFFSET, trackVisible, type Alignment, type VData } from '../vignette/world';
 
@@ -149,6 +150,7 @@ export class CityTrains {
   private readonly poolNear = new THREE.Vector3();
   private readonly poolFar = new THREE.Vector3();
   private tracks: CityTracks;
+  private terminalAlignments = new WeakMap<TerminalRail['points'], Alignment | null>();
   private project: ReturnType<typeof makeProjector>;
   private night = { value: 0 };
   private geometries = new Map<string, THREE.BufferGeometry>();
@@ -334,12 +336,41 @@ export class CityTrains {
   setTracks(alignments: Alignment[], bounds: VData['bounds']) {
     this.drawnAlignments = alignments;
     this.tracks = new CityTracks([...alignments, ...this.ghostAlignments]);
+    this.terminalAlignments = new WeakMap();
     this.bounds = bounds;
     this.profiles = new WeakMap();
     this.chunks.clear();
     this.routeBases.clear(); this.dups.clear();
     this.alignmentIds.clear();
     this.learnRoutes();
+  }
+
+  private terminalTrack(motion: TerminalRail) {
+    let al = this.terminalAlignments.get(motion.points);
+    if (al === undefined) {
+      const pts = motion.points.map(([lon, lat]): [number, number] => this.project(lon, lat));
+      const line = new Line(pts);
+      // Sample the mounted railhead along the crossover, preserving the station grade and Hulsey descent.
+      const fit = pts.map(([x, z]) => this.eastTrack?.(x, z, 70) ?? this.tracks.locate(x, z, 70));
+      al = fit.every((p): p is NonNullable<typeof p> => !!p) ? {
+        line, trackOffset: 0,
+        elev: s => {
+          const v = line.vertexAt(s), i = Math.floor(v);
+          const a = fit[i], b = fit[i + 1];
+          const y = a.al.elev(a.s);
+          return b ? y + (b.al.elev(b.s) - y) * (v - i) : y;
+        },
+        openToSky: () => true,
+        visibleInStation: () => true,
+        coverAt: () => 'open',
+        formAt: s => {
+          const p = fit[Math.floor(line.vertexAt(s))];
+          return p.al.formAt?.(p.s);
+        },
+      } : null;
+      this.terminalAlignments.set(motion.points, al);
+    }
+    if (al) return { al, s: al.line.length * motion.fraction, dir: motion.direction };
   }
 
   private car(trainId: string, color: string, role: number, placement?: { name: string; clipped?: string; plane?: THREE.Plane }) {
@@ -613,11 +644,11 @@ export class CityTrains {
       const pitch = CAR_LENGTH + CAR_GAP;
       const pad = units * pitch / 2;
       if (x < b.minX - pad || x > b.maxX + pad || z < b.minZ - pad || z > b.maxZ + pad) continue;
-      const track = this.eastTrack?.(x, z, t.heading) ?? this.tracks.locate(x, z, t.heading);
+      const track = t.terminalRail ? this.terminalTrack(t.terminalRail) : this.eastTrack?.(x, z, t.heading) ?? this.tracks.locate(x, z, t.heading);
       // Live positions are drawn as reported; only timetable positions (scheduled, or inferred
       // from an expired timetable) berth at a platform.
       const berth = t.s.tier !== 'live'
-        ? berthShift(t.s.value, units * pitch - CAR_GAP, this.berths.get(t.pathId)) : 0;
+        ? berthShift(t.s.value, units * pitch - CAR_GAP, this.berths.get(t.pathId)) * (t.terminalRail?.berthWeight ?? 1) : 0;
       if (track) {
         const c = track.al.line.at(track.s + track.dir * berth), o = track.dir * (track.al.trackOffset ?? MARTA_TRACK_OFFSET);
         this.viewSphere.center.set(c.x - c.nx * o, 0, c.z - c.nz * o).applyMatrix4(this.group.matrixWorld);

@@ -2,7 +2,7 @@ import type { LiveBus, CrossingProps, Route, Stop, Tier, TrackArcProps, TrainSta
 import { MODE_COLOR, routeColor } from './layers';
 import { RESERVE_DELAY_MS } from '../live/motion';
 import { projectionText } from '../ui/status';
-import { TURNBACK_COPY } from '../city/tiles/turnback-copy';
+import { PUBLIC_TERMINAL_ID_MARKER } from '../sched/turnback';
 
 declare const __CITY_STRIP__: boolean;
 
@@ -27,12 +27,13 @@ const OWNERS: Record<string, string> = { NS: 'Norfolk Southern', CSXT: 'CSX', GF
 /** "RED SOUTHBOUND TO AIRPORT STATION" → "Airport"; "Lakewood-Ft Mcpherson Station" → "Lakewood-Ft Mcpherson". */
 export const place = (s: string) => titleCase(s.replace(/^.*\bto\s+/i, '').replace(/\s+station\b.*$/i, ''));
 
-const turnbackTitle = (station: string) => TURNBACK_COPY.titlePrefix + place(station);
+const turnbackTitle = (station: string) => `Turning back at ${place(station)}`;
+const turnbackEstimate = 'Estimated movement between timetable trips';
 export const turnbackWaitingCard = (station: string, message: string) =>
   `<h2>${esc(turnbackTitle(station))}</h2>
    <p class="sub">${esc(message)}</p>
    <dl class="a2-facts">
-     <div class="a2-row-fact"><dt>Position</dt><dd>${TURNBACK_COPY.estimate} ${chip('inferred')}</dd></div>
+     <div class="a2-row-fact"><dt>Position</dt><dd>${turnbackEstimate} ${chip('inferred')}</dd></div>
    </dl>`;
 
 const ago = (ms: number, now = Date.now()) => {
@@ -165,11 +166,15 @@ export function positionChip(t: TrainState): string {
 /** The A2c detail panel's train card: service and line, destination, then one row per fact,
  * each with its own truth tier. */
 export function trainCard(t: TrainState, route: Route | undefined, next: Stop | undefined, vt: VehicleType | undefined, city = false, drawn: DrawnAt = {}) {
-  const turnback = __CITY_STRIP__ || import.meta.env.MODE === 'test' ? t.turnback : undefined;
+  const turnback = __CITY_STRIP__ || import.meta.env.MODE === 'test' || t.id.includes(PUBLIC_TERMINAL_ID_MARKER)
+    ? t.turnback : undefined;
   const line = route?.mode === 'heavy_rail' ? `${route.operator ?? 'MARTA'} ${titleCase(route.shortName)} Line` : route?.longName ?? 'Train';
   const service = route ? SERVICE[route.mode] ?? 'Rail' : 'Rail';
   const swatch = route ? MODE_COLOR[route.mode] : '#495057';
   const live = t.s.tier === 'live';
+  let title = destination(t.headsign);
+  if (turnback === 'matched') title = route?.mode === 'streetcar' ? `Waiting at ${place(t.headsign)}` : turnbackTitle(t.headsign);
+  if (turnback === 'exit' && route?.mode === 'streetcar') title = `Leaving ${place(t.headsign)}`;
   const report = [route?.operator, t.observedAt == null ? 'report time unknown' : `reported ${ago(t.observedAt)}`].filter(Boolean).join(' · ');
   const name = t.nextStopName ?? next?.name;
   const eta = t.nextInSec != null ? ` · ${t.nextInSec < 60 ? 'arriving' : `${Math.round(t.nextInSec / 60)} min`}` : '';
@@ -180,7 +185,7 @@ export function trainCard(t: TrainState, route: Route | undefined, next: Stop | 
   const model = ({ 'marta:vt:heavy-rail': 'cq400', 'marta:vt:streetcar': 's70', 'amtrak:vt:long-distance': 'crescent' } as Record<string, string>)[t.vehicleType];
   return `
     <p class="a2-kicker"><span class="a2-svc" style="background:${esc(swatch)}"></span>${esc(service)} · ${esc(line)}${route ? `<span class="dot" style="background:${esc(routeColor(route))}"></span>` : ''}</p>
-    <h2>${esc(turnback === 'matched' ? turnbackTitle(t.headsign) : destination(t.headsign))}</h2>
+    <h2>${esc(title)}</h2>
     <dl class="a2-facts">
       ${name ? row(live && t.nextInSec != null ? 'Next arrival' : 'Next stop', `<strong>${esc(place(name))}${eta}</strong> ${chip(t.s.tier, TIER_WORD[t.s.tier])}`) : ''}
       ${units ? row(route?.mode === 'heavy_rail' ? 'Cars' : 'Consist', `${esc(units)} ${chip('illustrative')}`) : ''}
@@ -190,7 +195,7 @@ export function trainCard(t: TrainState, route: Route | undefined, next: Stop | 
           ? `Placed between reports, about ${Math.round(RESERVE_DELAY_MS / 1000)} s behind the latest · ${esc(report)} ${positionChip(t)}`
           : `Last reported location · ${esc(report)} ${positionChip(t)}`)
         : turnback
-          ? row('Position', `${turnback === 'matched' ? TURNBACK_COPY.estimate : TURNBACK_COPY.exitEstimate} ${positionChip(t)}${t.projectedFrom ? `<br>${esc(projectionText(t.projectedFrom))}` : ''}`)
+          ? row('Position', `${turnback === 'matched' ? turnbackEstimate : 'Estimated exit after the last scheduled stop'} ${positionChip(t)}${t.projectedFrom ? `<br>${esc(projectionText(t.projectedFrom))}` : ''}`)
           : t.projectedFrom
             ? row('Position', `${esc(projectionText(t.projectedFrom))} ${positionChip(t)}`)
             : row('Position', `Timetable; delays not shown ${positionChip(t)}`)}

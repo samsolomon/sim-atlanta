@@ -1,7 +1,7 @@
 import type { RoutesFile, TrainState } from '../model/types';
 import { S70_LENGTH } from '../vignette/streetcar';
 import { type Line } from '../vignette/geom';
-import { alongAt, pointAlong, streetcarPaths } from './streetcar-cars';
+import { pointAlong, streetcarPosition } from './streetcar-cars';
 import { STREETCAR_ROUTE } from './streetcar';
 import { MOVING_QUEUE_WAIT_S, type MovingBlock, type MovingBlocks } from './traffic-queues';
 import { SIGNAL_MAX_WAIT_S } from './traffic-signals';
@@ -34,7 +34,7 @@ export function streetcarProjection(line: Line, point: Point, height: (s:number)
 export function streetcarTraffic(rf: RoutesFile, origin:{lon:number;lat:number},
   statesAt:(clockMs:number)=>readonly TrainState[], streetHeight:(x:number,z:number)=>number|null,
   roadHeight:(x:number,z:number,road:TrafficCourse['roads'][number])=>number|null) {
-  const paths=streetcarPaths(rf,origin);
+  const positions=streetcarPosition(rf,origin);
   const cache=new Map<number,Tram[]>();
   let cacheSamples=2400;
   const posesAt=(seconds:number)=>{
@@ -42,8 +42,8 @@ export function streetcarTraffic(rf: RoutesFile, origin:{lon:number;lat:number},
     const poses:Tram[]=[];
     for(const state of statesAt(TRAFFIC_EPOCH_MS+seconds*1000)) {
       if(state.routeId!==STREETCAR_ROUTE || state.s.tier==='live')continue;
-      const path=paths.get(state.pathId);if(!path)continue;
-      const s=alongAt(path,state.s.value);
+      const pose=positions.at(state);if(!pose)continue;
+      const {path,along:s}=pose;
       const rear=pointAlong(path,s-S70_LENGTH/2),front=pointAlong(path,s+S70_LENGTH/2);
       const ry=streetHeight(rear.x,rear.z),fy=streetHeight(front.x,front.z);
       if(ry===null || fy===null)continue;
@@ -59,7 +59,7 @@ export function streetcarTraffic(rf: RoutesFile, origin:{lon:number;lat:number},
   let rail:({x:number;z:number;dx:number;dz:number;y:number}|null)[][]|undefined;
   const railSamples=()=>{
     if(rail)return rail;
-    rail=[...paths.values()].map(({line})=>{
+    rail=[...positions.paths.values()].map(({line})=>{
       const out:({x:number;z:number;dx:number;dz:number;y:number}|null)[]=[];
       for(let s=0;s<=line.length;s+=5){const p=line.at(s),y=streetHeight(p.x,p.z);out.push(y===null?null:{...p,y});}
       return out;
