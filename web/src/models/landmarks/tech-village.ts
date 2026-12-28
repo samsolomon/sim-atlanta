@@ -1,4 +1,4 @@
-import { Group, Mesh, ShapeUtils, Vector2 } from 'three';
+import { Color, DoubleSide, Group, Mesh, MeshPhongMaterial, ShapeUtils, Vector2 } from 'three';
 import { localLandmarkShell } from '../../city/landmark-shell';
 import { surfaces } from '../../materials';
 import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
@@ -14,16 +14,24 @@ export const VILLAGE_FRAME = { origin: [-9.4, 15.75] as P2, axis: [.803, .596] a
 export const ROOF = 21.6;
 export const PENTHOUSE_TOP = 27.4;
 
+/** The Lenox Road side, from the back corner to where the curved corner starts. */
+const LENOX: P2[] = [[-27.8, -32], [-27.75, -27.25], [-27.7, -22.5], [-27.65, -17.75], [-27.6, -13]];
 /** The wavy glass front, from the rounded west nose to the southeast corner. */
 const FRONT: P2[] = [
   [-27.6, -13], [-26.9, -6], [-23.5, -1.4], [-18, .6], [-11, .2], [-4, -2.6], [2.5, -4.5],
   [9, -4], [15, -1.6], [19.6, 0],
 ];
-/** Southeast corner to the northwest one: the brown stone side and back. */
-const REAR: P2[] = [[19.6, 0], [33.4, -43.5], [-27.8, -32], [-27.6, -13]];
+/** Southeast corner to the back corner of the Lenox side: the brick side and back. */
+const REAR: P2[] = [[19.6, 0], [33.4, -43.5], [-27.8, -32]];
 
-const SILVER = '#d5d8d8', GLASS = '#4b6579', STONE = '#8d6a55', STRIP = '#33424c', DECK = '#9a9890';
-const WHITE = '#e3e4e0', METAL = '#6f767d', NAME = '#23262b', PAVING = '#bdb9ae';
+/** Warm matte silver, and dark bronze glass that reads nearly black by day. */
+export const SILVER = '#c6c4bc', GLASS = '#393029', BRICK = '#a37a65';
+const DECK = '#9a9890', WHITE = '#e3e4e0', METAL = '#6f767d', NAME = '#23262b', PAVING = '#bdb9ae';
+const MULLION = '#6a5f52', JOINT = '#97958e', SOFFIT = '#c9cac5', CEILING = '#77756f', GARAGE = '#2e2d2b', ASPHALT = '#55544f';
+/** The drive under the southeast end: east of `x`, back to `z`, under a ceiling at `height`. */
+export const DRIVE = { x: 11.5, z: -16, height: 4.2 };
+/** Round silver columns along the overhang; the last one stands at the corner over the drive. */
+export const COLUMNS: P2[] = [[-6, -2.4], [2.5, -5], [11.5, -3.4], [19, -.7]];
 /** Floors above the two-storey colonnade: each a silver band and then dark ribbon glass. */
 const BANDS = [[8, 9.4], [12.1, 13.5], [16.2, 17.6]];
 const RIBBONS = [[9.4, 12.1], [13.5, 16.2], [17.6, 20]];
@@ -62,7 +70,7 @@ function along(line: P2[], distance: number, out: number): P2 {
 
 type Shell = NonNullable<ReturnType<typeof localLandmarkShell>>;
 
-function building(shell: Shell, low: boolean) {
+function building(shell: Shell, silver: Builder, low: boolean) {
   const { body, lights, paint } = shell;
   const random = rng(3423);
   const surfaced = (surface: () => Parameters<typeof paint>[0], draw: () => void) => low ? draw() : paint(surface(), draw);
@@ -76,51 +84,73 @@ function building(shell: Shell, low: boolean) {
   };
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: string) =>
     shell.prism([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0, y1, color, color);
+  const glass = (a: P2, b: P2, y0: number, y1: number, lit: number) => wall(a, b, y0, y1, GLASS, random() < lit ? lights : body);
 
+  // The banded face: the whole Lenox side, round the corner and along the wavy front.
   const front = curve(FRONT, low ? 1 : 4);
-  for (let i = 1; i < front.length; i++) {
-    const a = front[i - 1], b = front[i];
-    for (const [y0, y1] of RIBBONS) wall(a, b, y0, y1, GLASS, random() < .2 ? lights : body);
-    surfaced(() => surfaces.precast({ width: 2.4, height: 1.4 }), () => {
-      for (const [y0, y1] of [...BANDS, [20, ROOF]]) wall(a, b, y0, y1, SILVER);
-    });
-    // The two lower floors: flush round the nose, set back behind the columns elsewhere.
-    const recessed = a[0] > -9;
+  const banded = [...LENOX.slice(0, -1), ...front];
+  for (let i = 1; i < banded.length; i++) {
+    const a = banded[i - 1], b = banded[i];
+    for (const [y0, y1] of RIBBONS) glass(a, b, y0, y1, .2);
+    for (const [y0, y1] of [...BANDS, [20, ROOF]]) wall(a, b, y0, y1, SILVER, silver);
+    // The two lower floors: flush along Lenox and round the nose, set back behind the columns elsewhere.
+    const recessed = i >= LENOX.length && a[0] > -9;
     const set = ([x, z]: P2): P2 => [x, recessed ? z - 4 : z];
-    const ga = set(a), gb = set(b);
-    wall(ga, gb, 0, 4.2, GLASS, random() < .75 ? lights : body);
-    wall(ga, gb, 4.2, 5.2, SILVER);
-    wall(ga, gb, 5.2, 8, GLASS, random() < .5 ? lights : body);
+    let ga = set(a), gb = set(b);
+    wall(ga, gb, 4.2, 5.2, SILVER, silver);
+    glass(ga, gb, 5.2, 8, .5);
     // The lit soffit over the recess.
-    if (recessed) lights.quad([a[0], 8, a[1]], [b[0], 8, b[1]], [gb[0], 8, gb[1]], [ga[0], 8, ga[1]], '#c9cac5');
+    if (recessed) lights.quad([a[0], 8, a[1]], [b[0], 8, b[1]], [gb[0], 8, gb[1]], [ga[0], 8, ga[1]], SOFFIT);
+    // The ground floor stops at the drive, which runs open under the floor above.
+    const cut = (p: P2, q: P2, x: number): P2 => [x, p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0])];
+    if (!recessed || ga[0] < DRIVE.x) glass(ga, recessed && gb[0] > DRIVE.x ? cut(ga, gb, DRIVE.x) : gb, 0, 4.2, .75);
+    if (recessed && gb[0] > DRIVE.x) {
+      const from = ga[0] < DRIVE.x ? cut(ga, gb, DRIVE.x) : ga;
+      body.quad([from[0], DRIVE.height, from[1]], [gb[0], DRIVE.height, gb[1]], [gb[0], DRIVE.height, DRIVE.z], [from[0], DRIVE.height, DRIVE.z], CEILING);
+    }
     if (!low) {
-      // Mullions, one to a segment.
-      for (const [y0, y1] of RIBBONS) {
-        const run = [a, b], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        wall(along(run, 0, .04), along(run, Math.min(.12, l), .04), y0, y1, '#7c8a92');
-      }
+      // A mullion to each pane segment, and a joint between the silver panels.
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]), run = [a, b];
+      for (const [y0, y1] of RIBBONS) wall(along(run, 0, .04), along(run, Math.min(.12, length), .04), y0, y1, MULLION);
+      for (const [y0, y1] of [...BANDS, [20, ROOF]]) wall(along(run, 0, .03), along(run, Math.min(.06, length), .03), y0, y1, JOINT, silver);
     }
   }
 
-  // Close the two ends of the recess.
-  const first = front.findIndex(([x]) => x > -9);
-  for (const [x, z] of [front[first], front[front.length - 1]]) wall([x, z - 4], [x, z], 0, 8, STONE);
+  // The inner end of the recess, and the glazed floor over the drive at the corner.
+  const first = banded.findIndex((p, i) => i >= LENOX.length - 1 && p[0] > -9);
+  const [x0, z0] = banded[first], [x1, z1] = banded[banded.length - 1];
+  wall([x0, z0 - 4], [x0, z0], 0, 8, GLASS);
+  wall([x1, z1 - 4], [x1, z1], 5.2, 8, GLASS);
+  wall([x1, z1 - 4], [x1, z1], 4.2, 5.2, SILVER, silver);
 
-  // Southeast side and back: brown stone with flat strip windows.
-  for (let i = 1; i < REAR.length; i++) {
-    const a = REAR[i - 1], b = REAR[i];
-    surfaced(() => surfaces.granite({ course: 1.4 }), () => wall(a, b, 0, ROOF, STONE));
+  // Southeast side and back: brown brick bands between dark ribbon windows. The side stands on
+  // the drive's ceiling as far back as the drive goes.
+  const [corner, back] = REAR;
+  const turn: P2 = [corner[0] + (back[0] - corner[0]) * DRIVE.z / (back[1] - corner[1]), DRIVE.z];
+  const runs: [P2, P2, number][] = [[corner, turn, DRIVE.height], [turn, back, 0], [back, REAR[2], 0]];
+  for (const [a, b, foot] of runs) {
+    surfaced(() => surfaces.brick({ colour: 'brown' }), () => wall(a, b, foot, ROOF, BRICK));
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]), run = [a, b];
-    const bays = low ? 1 : Math.round(length / 8);
-    for (const [y0, y1] of [[4.8, 7.6], ...RIBBONS]) {
+    const bays = low ? 1 : Math.max(1, Math.round(length / 8));
+    for (const [y0, y1] of [[1, 3.4], [5.2, 7.6], ...RIBBONS]) {
+      if (y0 < foot) continue;
       for (let k = 0; k < bays; k++) {
-        const from = along(run, length * k / bays + .8, .06), to = along(run, length * (k + 1) / bays - .8, .06);
-        wall(from, to, y0 + .2, y1 - .2, STRIP, random() < .12 ? lights : body);
+        const from = along(run, length * k / bays + (k ? 0 : .5), .06);
+        const to = along(run, length * (k + 1) / bays - (k === bays - 1 ? .5 : 0), .06);
+        glass(from, to, y0, y1, .12);
       }
     }
   }
-  const outline = [...front, ...REAR.slice(1, -1)];
-  roof(outline, ROOF - .7, DECK);
+  // The side wall slants outward going back, so the ceiling takes one more wedge to reach it.
+  body.tri([corner[0], DRIVE.height, corner[1]], [turn[0], DRIVE.height, turn[1]], [corner[0], DRIVE.height, DRIVE.z], CEILING);
+  // The drive's back and inner walls, under the building.
+  const inner = front.findIndex(p => p[0] > DRIVE.x);
+  const [p, q] = [front[inner - 1], front[inner]];
+  const mouth = p[1] + (q[1] - p[1]) * (DRIVE.x - p[0]) / (q[0] - p[0]) - 4;
+  wall([DRIVE.x, DRIVE.z], [turn[0], DRIVE.z], 0, DRIVE.height, GARAGE);
+  wall([DRIVE.x, mouth], [DRIVE.x, DRIVE.z], 0, DRIVE.height, GARAGE);
+
+  roof([...banded, back], ROOF - .7, DECK);
 
   // Roof: white stair and plant houses under dark metal gables, and the shaded deck.
   const gable = (x0: number, x1: number, z0: number, z1: number, eave: number, ridge: number) => {
@@ -141,10 +171,10 @@ function building(shell: Shell, low: boolean) {
   if (low) box(4, 22, 23.6, 23.9, -38, -28, '#aab0b3');
   else for (let x = 4; x < 22; x += 1.5) box(x, x + .7, 23.6, 23.85, -38, -28, '#aab0b3');
 
-  // The building's own name on the top band, right of the entrance.
-  const name = front, cell = .2, text = 'ATLANTA TECH VILLAGE';
+  // The building's own name on the top band: right of the entrance, and at the far end of Lenox.
+  const cell = .2, text = 'ATLANTA TECH VILLAGE';
+  const width = (text.length * 4 - 1) * cell;
   const total = front.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - front[i][0], p[1] - front[i][1]), 0);
-  const width = (text.length * 4 - 1) * cell, start = total - width - 1.4;
   // 3×5 strokes, [col, row from the bottom, width, height].
   const letters: Record<string, number[][]> = {
     A: [[0, 0, 1, 5], [2, 0, 1, 5], [1, 4, 1, 1], [1, 2, 1, 1]],
@@ -156,38 +186,41 @@ function building(shell: Shell, low: boolean) {
     I: [[1, 0, 1, 5]],
     L: [[0, 0, 1, 5], [1, 0, 2, 1]],
     N: [[0, 0, 1, 5], [1, 4, 1, 1], [2, 0, 1, 4]],
-    V: [[0, 2, 1, 3], [2, 2, 1, 3], [1, 0, 1, 2]],
+    V: [[0, 2, 1, 3], [2, 2, 1, 3], [.45, 1, .8, 1], [1.75, 1, .8, 1], [1, 0, 1, 1]],
   };
-  const mark = (at: number, size: number, y0: number, y1: number) =>
-    wall(along(name, at, .12), along(name, at + size, .12), y0, y1, NAME);
-  if (low) {
-    // At this distance the words are three dark runs.
-    let from = 0;
-    for (const word of text.split(' ')) {
-      mark(start + from * cell * 4, (word.length * 4 - 1) * cell, 20.45, 21.15);
-      from += word.length + 1;
-    }
-  } else {
-    [...text].forEach((letter, i) => {
-      for (const [c, r, w, h] of letters[letter] ?? []) {
-        mark(start + (i * 4 + c) * cell, w * cell, 20.3 + r * cell, 20.3 + (r + h) * cell);
+  for (const [line, start] of [[front, total - width - 1.4], [LENOX, 1.4]] as const) {
+    const mark = (at: number, size: number, y0: number, y1: number) =>
+      wall(along(line, at, .12), along(line, at + size, .12), y0, y1, NAME);
+    if (low) {
+      // At this distance the words are three dark runs.
+      let from = 0;
+      for (const word of text.split(' ')) {
+        mark(start + from * cell * 4, (word.length * 4 - 1) * cell, 20.45, 21.15);
+        from += word.length + 1;
       }
-    });
+    } else {
+      [...text].forEach((letter, i) => {
+        for (const [c, r, w, h] of letters[letter] ?? []) {
+          mark(start + (i * 4 + c) * cell, w * cell, 20.3 + r * cell, 20.3 + (r + h) * cell);
+        }
+      });
+    }
   }
 }
 
-/** The corner forecourt: white columns, chessboard patio, red umbrellas and the striped walk. */
-function forecourt(shell: Shell, low: boolean) {
+/** The corner forecourt: silver columns, the drive, chessboard patio, red umbrellas and the striped walk. */
+function forecourt(shell: Shell, silver: Builder, low: boolean) {
   const { body, lights } = shell;
   const flat = (x0: number, x1: number, z0: number, z1: number, y: number, color: string) =>
     body.quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], color);
   flat(-24, 20, -5, 9, .05, PAVING);
-  for (const x of [-6, 1.5, 9, 16.5]) {
-    const z = x < -3 ? -2.6 : x < 6 ? -5.4 : x < 12 ? -5 : -2.4;
+  flat(DRIVE.x, 20, DRIVE.z, 9, .07, ASPHALT);
+  for (const [x, z] of COLUMNS) {
     const sides = low ? 4 : 10;
     for (let i = 0; i < sides; i++) {
       const p = (k: number, y: number) => [x + .48 * Math.cos(k / sides * Math.PI * 2), y, z + .48 * Math.sin(k / sides * Math.PI * 2)];
-      lights.quad(p(i, 0), p(i, 8), p(i + 1, 8), p(i + 1, 0), WHITE);
+      // At Low the columns stand in the lit mesh, so they still read lit after dark.
+      (low ? lights : silver).quad(p(i, 0), p(i, 8), p(i + 1, 8), p(i + 1, 0), SILVER);
     }
   }
   const [cols, rows] = low ? [4, 2] : [8, 6];
@@ -201,26 +234,47 @@ function forecourt(shell: Shell, low: boolean) {
     const step = low ? 1.8 : .9, x = -3 + i * step;
     flat(x, x + step * .5, -.5, 9, .09, '#8c8981');
   }
-  const umbrellas: [number, number][] = low ? [[-12, 4], [8, 1.5], [13, 3]] : [[-12, 4], [-9.5, 6], [8, 1.5], [10.5, 4], [13, 2]];
+  const umbrellas: [number, number][] = low ? [[-12, 4], [8, 1.5], [9.5, 5]] : [[-12, 4], [-9.5, 6], [8, 1.5], [9.5, 5], [5.5, 4]];
   for (const [x, z] of umbrellas) {
     const c = [[x - 1.3, 2.3, z], [x, 2.3, z + 1.3], [x + 1.3, 2.3, z], [x, 2.3, z - 1.3]];
     for (let i = 0; i < 4; i++) body.tri(c[i], c[(i + 1) % 4], [x, 3, z], i % 2 ? '#d8503f' : '#e96a4f');
     body.quad([x - .06, 0, z], [x - .06, 2.4, z], [x + .06, 2.4, z], [x + .06, 0, z], METAL);
   }
   // Lit bollards along the patio edge.
-  for (const x of [-21, -13, -5, 7, 15]) {
+  for (const x of [-21, -13, -5, 7]) {
     lights.quad([x - .15, 0, 8.6], [x - .15, 1.1, 8.6], [x + .15, 1.1, 8.6], [x + .15, 0, 8.6], '#e8e2d2');
   }
 }
 
 export function createTechVillage(low: boolean) {
-  const site: VBuilding = { id: 'lab:tech-village', h: null, floors: null, rings: [[...FRONT, ...REAR.slice(1, -1)]] };
+  const ring: P2[] = [...LENOX.slice(0, -1), ...FRONT, ...REAR.slice(1, -1)];
+  const site: VBuilding = { id: 'lab:tech-village', h: null, floors: null, rings: [ring] };
   const shell = localLandmarkShell([site], site, 'Atlanta Tech Village', [0, 0], [1, 0], [], 0, 0)!;
-  building(shell, low);
-  forecourt(shell, low);
+  // High gives the silver its own matte metal; Low keeps it in the two ordinary draws.
+  const silver = low ? shell.body : new Builder();
+  building(shell, silver, low);
+  forecourt(shell, silver, low);
   const model = shell.finish('#ffd9a0', .6);
+  // A broad soft highlight from the scene's own lights, as on the Capitol's gold leaf. The library
+  // has no metal surface. At dusk a faint cool glow stands in for the sky the panels still catch.
+  const metal = low ? null : new MeshPhongMaterial({
+    vertexColors: true, side: DoubleSide, specular: new Color('#f4f2ea'), shininess: 4,
+    emissive: new Color('#8c91a6'), emissiveIntensity: 0,
+  });
+  if (metal) {
+    const mesh = new Mesh(silver.geometry(), metal);
+    mesh.name = 'silver';
+    mesh.castShadow = mesh.receiveShadow = true;
+    model.group.add(mesh);
+  }
   model.group.traverse(o => { if (o instanceof Mesh) compactAttributes(o.geometry); });
-  return model;
+  return {
+    ...model,
+    setNight(night: number) {
+      model.setNight(night);
+      if (metal) metal.emissiveIntensity = night * .5;
+    },
+  };
 }
 
 /** The distant stand-in: the banded block and its tallest roof house. */
@@ -229,7 +283,9 @@ export function createTechVillageFar() {
   const ring: P2[] = [[-27.6, -13], [-18, .6], [2.5, -4.5], [19.6, 0], [33.4, -43.5], [-27.8, -32]];
   ring.forEach((a, i) => {
     const c = ring[(i + 1) % ring.length];
-    for (const [y0, y1, color] of [[0, 9.4, GLASS], [9.4, 13.5, SILVER], [13.5, ROOF, i < 3 ? GLASS : STONE]] as const) {
+    // The front and the Lenox side, which closes the ring.
+    const banded = i < 3 || i === ring.length - 1;
+    for (const [y0, y1, color] of [[0, 9.4, banded ? GLASS : BRICK], [9.4, 13.5, banded ? SILVER : BRICK], [13.5, ROOF, GLASS]] as const) {
       b.quad([a[0], y0, a[1]], [a[0], y1, a[1]], [c[0], y1, c[1]], [c[0], y0, c[1]], color);
     }
   });
