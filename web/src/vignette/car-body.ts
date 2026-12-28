@@ -58,6 +58,8 @@ export interface Shell {
     roofColour?: string;
     side?: string;
   };
+  /** A pickup's open bed in place of the tail deck: rail width, floor height, and the inner faces of its front wall and tailgate. */
+  bed?: { rail: number; floor: number; wall: number; gate: number };
   /** Body and roof stations the Low form keeps. High keeps them all, and `lean` may keep fewer. `rows` are end heights Low keeps besides the trim line. */
   low: { body: readonly number[]; roof: readonly number[]; rows?: readonly number[]; lean?: { body: readonly number[]; roof: readonly number[] } };
 }
@@ -364,7 +366,40 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
   // Hood ahead of the glass, tail deck behind it, and a narrow shelf along the shoulder between them.
   const hoodAcross = across;
   const cowl = front(0) - .06, deck = rear(0) + .06;
+  function openBed({ rail, floor, wall, gate: asked }: NonNullable<Shell['bed']>) {
+    // The body's rear edge rounds the corner. The rails run on to it, and the tailgate's cap stops at
+    // the rails' inner line, so the two never cover the same spot.
+    const edge = across.map(t => brow('tail', 1, t, ends[0][0]));
+    const edgeAt = (t: number): V => {
+      const i = Math.max(1, across.findIndex(a => a >= t)), f = (t - across[i - 1]) / (across[i] - across[i - 1]);
+      return [0, 1, 2].map(k => mix(edge[i - 1][k], edge[i][k], f)) as V;
+    };
+    let split = .9;
+    for (let i = 0; i < 12; i++) split = (shoulder(edgeAt(split)[2])[1] - rail) / edge[edge.length - 1][0];
+    const cap = [...across.filter(t => t < split - .02), split], corner = [split, ...across.filter(t => t > split + .02)];
+    // City's corner is one straight cut, so there the tailgate moves forward to stay inside it.
+    const gate = Math.max(asked, edgeAt(split)[2] + .004);
+    const zs = [wall, ...nodes.filter(z => z < wall - .06 && z > gate + .06).reverse(), gate];
+    const top = (z: number, t: number, s: number): V => { const [y, x] = shoulder(z); return [s * x * t, y, z]; };
+    for (const s of [-1, 1]) {
+      const lip = (z: number): V => { const [y, x] = shoulder(z); return [s * (x - rail), y, z]; };
+      // One straight foot line, so the floor meets the walls where the sides curve.
+      const inner = Math.min(...zs.map(z => shoulder(z)[1])) - rail;
+      const foot = (z: number): V => [s * inner, floor, z];
+      const under = (i: number): V => [0, .2, zs[i]];
+      const rear = (t: number): V => { const [x, y, z] = edgeAt(t); return [s * x, y, z]; };
+      const railAt = (z: number) => corner.map((t): V => { const [y, x] = shoulder(z); return [s * (x - rail * (1 - t) / (1 - split)), y, z]; });
+      // The gap behind the cab, the rails' caps, the tailgate's top edge.
+      quads([deck, wall].map(z => [0, 1].map(t => top(z, t, s))), () => BLACK, () => undefined, () => [0, .2, wall]);
+      quads([...zs.slice(0, -1).map(railAt), corner.map(rear)], () => BLACK, () => undefined, under);
+      quads([cap.map(t => t === split ? lip(gate) : top(gate, t, s)), cap.map(rear)], () => PAINT, () => undefined, () => [0, .2, gate]);
+      quads(zs.map(z => [lip(z), foot(z)]), () => BLACK, () => undefined, i => [s * 4, 1, zs[i]]);
+      for (const [z, out] of [[wall, 2], [gate, -2]]) kit.panel([[0, shoulder(z)[0], z], lip(z), foot(z), [0, floor, z]], BLACK, [0, 1, z + out]);
+      quads([wall, gate].map(z => [[0, floor, z] as V, foot(z)]), () => TRIM, () => undefined, () => [0, 0, wall]);
+    }
+  }
   for (const [e, dir, inner] of [[1, 1, cowl], [0, -1, deck]] as const) {
+    if (e === 0 && shell.bed) { openBed(shell.bed); continue; }
     const edge = ends[0][e], list = tableZ.filter(z => dir * z > dir * inner + (near ? .012 : .05) && dir * z < dir * edge - .06);
     const zs = [inner, ...list].sort((a, b) => dir * (a - b));
     for (const s of [-1, 1]) {

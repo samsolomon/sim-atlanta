@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { PAINT, carKit, carStats, farCarGeometry, packCar, strip } from './car-parts';
 import { COMPACT_SUV, COMPACT_SUV_PAINTS, roadCompactSuvGeometry } from './road-compact-suv';
+import { MIDSIZE_PICKUP, MIDSIZE_PICKUP_PAINTS, roadMidsizePickupGeometry } from './road-midsize-pickup';
+import { COMPACT_CROSSOVER, COMPACT_CROSSOVER_PAINTS, roadCompactCrossoverGeometry } from './road-compact-crossover';
 import { THREE_ROW_SUV, THREE_ROW_SUV_PAINTS, roadThreeRowSuvGeometry } from './road-three-row-suv';
 import { ELECTRIC_HATCH, ELECTRIC_HATCH_PAINTS, roadElectricHatchGeometry } from './road-electric-hatch';
 import { MIDSIZE_SEDAN, MIDSIZE_SEDAN_PAINTS, roadMidsizeSedanGeometry } from './road-midsize-sedan';
@@ -13,6 +15,8 @@ import { HATCHBACK, HATCHBACK_PAINTS, roadHatchbackGeometry } from './road-hatch
 
 const cars = [
   { name: 'compact SUV', build: roadCompactSuvGeometry, size: COMPACT_SUV, paints: COMPACT_SUV_PAINTS, tub: 0.836 },
+  { name: 'midsize pickup', build: roadMidsizePickupGeometry, size: MIDSIZE_PICKUP, paints: MIDSIZE_PICKUP_PAINTS, tub: 0.95 },
+  { name: 'compact crossover', build: roadCompactCrossoverGeometry, size: COMPACT_CROSSOVER, paints: COMPACT_CROSSOVER_PAINTS, tub: 0.84 },
   { name: 'three-row SUV', build: roadThreeRowSuvGeometry, size: THREE_ROW_SUV, paints: THREE_ROW_SUV_PAINTS, tub: 0.867 },
   { name: 'electric hatch', build: roadElectricHatchGeometry, size: ELECTRIC_HATCH, paints: ELECTRIC_HATCH_PAINTS, tub: 0.849, detailed: 1 },
   { name: 'hatchback', build: roadHatchbackGeometry, size: HATCHBACK, paints: HATCHBACK_PAINTS, tub: 0.73 },
@@ -174,4 +178,24 @@ it('cuts a band finely enough to stay on a curved surface', () => {
     expect(Math.hypot(...mid)).toBeGreaterThan(.99);
   }
   packCar(kit).dispose();
+});
+
+it("lays the pickup's bed rails and tailgate cap side by side, never one over the other", () => {
+  for (const detail of [{ near: true }, { near: false }, { near: false, lean: true }]) {
+    const g = roadMidsizePickupGeometry(detail), mesh = new Mesh(g, new MeshBasicMaterial()), ray = new Raycaster();
+    const over: string[] = [], proud: string[] = []; let capped = 0;
+    for (const s of [-1, 1]) for (let x = .7003; x < .93; x += .0071) for (let z = -2.6993; z < -2.4; z += .0067) {
+      ray.set(new Vector3(s * x, 3, z), new Vector3(0, -1, 0));
+      const hits = ray.intersectObject(mesh);
+      if (!hits.length || hits[0].point.y < 1.33) continue;
+      capped++;
+      if (hits[1] && hits[0].point.y - hits[1].point.y < .0005) over.push(`${x.toFixed(3)} ${z.toFixed(3)}`);
+      // Nothing at the rail's height may hang out past the rounded corner of the body below it.
+      ray.set(new Vector3(s * x, 1.355, -6), new Vector3(0, 0, 1));
+      if (!((ray.intersectObject(mesh)[0]?.point.z ?? 0) < z + .012)) proud.push(`${x.toFixed(3)} ${z.toFixed(3)}`);
+    }
+    expect(capped).toBeGreaterThan(500);
+    expect.soft(over, `overlap ${JSON.stringify(detail)}`).toEqual([]);
+    expect.soft(proud, `overhang ${JSON.stringify(detail)}`).toEqual([]);
+  }
 });

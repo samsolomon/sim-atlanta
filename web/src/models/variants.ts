@@ -7,6 +7,8 @@
 
 import type { CarPaint } from '../vignette/car-parts';
 import { COMPACT_SUV_PAINTS } from '../vignette/road-compact-suv';
+import { MIDSIZE_PICKUP_PAINTS } from '../vignette/road-midsize-pickup';
+import { COMPACT_CROSSOVER_PAINTS } from '../vignette/road-compact-crossover';
 import { ELECTRIC_HATCH_PAINTS } from '../vignette/road-electric-hatch';
 import { HATCHBACK_PAINTS } from '../vignette/road-hatchback';
 import { MIDSIZE_SEDAN_PAINTS } from '../vignette/road-midsize-sedan';
@@ -54,6 +56,16 @@ export const VARIANT_FAMILIES: readonly VariantFamily[] = [
     id: 'compactSuv', label: 'Compact SUV (CR-V-like)',
     controls: [paints(COMPACT_SUV_PAINTS)],
     members: [{ id: 'compactSuv', state: { paint: 'white' } }],
+  },
+  {
+    id: 'midsizePickup', label: 'Midsize pickup (Tacoma-like)',
+    controls: [paints(MIDSIZE_PICKUP_PAINTS)],
+    members: [{ id: 'midsizePickup', state: { paint: 'white' } }],
+  },
+  {
+    id: 'compactCrossover', label: 'Compact crossover (RAV4-like)',
+    controls: [paints(COMPACT_CROSSOVER_PAINTS)],
+    members: [{ id: 'compactCrossover', state: { paint: 'white' } }],
   },
   {
     id: 'threeRowSuv', label: 'Three-row SUV (Telluride-like)',

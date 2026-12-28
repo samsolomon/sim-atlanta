@@ -124,7 +124,7 @@ describe.skipIf(!chrome || !staged)('Model Lab links', () => {
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     const cropped: string[] = [];
     await open('view=models&model=minivan&tier=low&form=city');
-    for (const model of ['compactSuv', 'threeRowSuv', 'electricHatch', 'hatchback', 'midsizeSedan', 'minivan', 'fullSizeSuv', 'offroadSuv', 'electricCrosshatch']) {
+    for (const model of ['compactSuv', 'compactCrossover', 'midsizePickup', 'threeRowSuv', 'electricHatch', 'hatchback', 'midsizeSedan', 'minivan', 'fullSizeSuv', 'offroadSuv', 'electricCrosshatch']) {
       await read(`document.querySelector('[data-model=${model}]').click()`);
       await framed(model);
       for (const view of ['¾ front', 'Side', 'Rear', 'Front', 'Top']) {
@@ -139,7 +139,7 @@ describe.skipIf(!chrome || !staged)('Model Lab links', () => {
   it('frames the whole of every road car on the stand-alone page beside its sidebar', async () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 700, height: 900, deviceScaleFactor: 1, mobile: true });
     const cropped: string[] = [];
-    for (const model of ['compactSuv', 'threeRowSuv', 'electricHatch', 'hatchback', 'midsizeSedan', 'minivan', 'fullSizeSuv', 'offroadSuv', 'electricCrosshatch']) {
+    for (const model of ['compactSuv', 'compactCrossover', 'midsizePickup', 'threeRowSuv', 'electricHatch', 'hatchback', 'midsizeSedan', 'minivan', 'fullSizeSuv', 'offroadSuv', 'electricCrosshatch']) {
       await send('Page.navigate', { url: 'about:blank' });
       await until<string>('location.href', href => href === 'about:blank', 'a blank page');
       await send('Page.navigate', { url: `${server.resolvedUrls!.local[0]}models.html?v=${model}` });
