@@ -6,10 +6,10 @@ import { connectCdp, withOwnedTarget } from './gate/a16-cdp.mjs';
 import { exercise } from './gate/actions.mjs';
 import { probe } from './gate/page.mjs';
 import { secondBuildGap } from './gap.mjs';
+import { watchPages } from './pages.mjs';
 import { headless, phone, record, serve } from './runtime.mjs';
+import { viewportCheck } from './viewport.mjs';
 
-const idleUrls = new Set(['', 'about:blank', 'about:newtab', 'chrome://newtab/', 'chrome-native://newtab/', 'chrome://new-tab-page/']);
-const viewport = { width: 384, height: 692, deviceScaleFactor: 2.8125, mobile: true };
 const cleanup = [];
 const interrupt = new AbortController();
 const { signal } = interrupt;
@@ -21,10 +21,11 @@ function stop(sig) {
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 
-let out, attempted = 0, valid = 0, cdp, found, failure;
+let out, dimensions, startupTabs, attempted = 0, valid = 0, cdp, found, failure;
 try {
   const { values } = parseArgs({ options: {
     port: { type: 'string', default: '5584' },
+    viewport: { type: 'string' },
     url: { type: 'string' },
     site: { type: 'string', default: resolve(import.meta.dirname, 'site') },
     out: { type: 'string' },
@@ -36,6 +37,8 @@ try {
   if (!Number.isInteger(port) || port < (values.headless ? 0 : 1) || port > 65535 ||
       [5580, 5585, 9336].includes(port)) throw Error('Choose a dedicated trace-kit port (default 5584)');
   if (!Number.isInteger(loads) || loads < 1 || loads > 8) throw Error('--loads must be from 1 through 8');
+  dimensions = viewportCheck(values.viewport);
+  if (values.headless && !dimensions.selected) throw Error('--headless requires --viewport 636 or --viewport 692');
   const results = resolve(values.out ?? `r16-traces-${new Date().toISOString().replaceAll(':', '-')}`);
   mkdirSync(results);
   out = results;
@@ -60,21 +63,26 @@ try {
     }
   }
 
-  async function checkPages(ownedId) {
+  async function listPages() {
     const [{ targetInfos }, pages] = await Promise.all([
       cdp.send('Target.getTargets'), cdp.listPages(5000),
     ]);
-    for (const page of [...targetInfos, ...pages]) {
-      if (page.type !== 'page') continue;
-      if (page.targetId === ownedId) {
-        if (URL.parse(page.url)?.origin !== url.origin) throw Error('The trial tab left the trace site');
-      } else if (!idleUrls.has(page.url)) {
-        throw Error('Foreign page detected. Close other active pages before recording');
-      }
-    }
+    return [...targetInfos, ...pages];
   }
+  const tabs = watchPages(await listPages());
+  startupTabs = tabs.startupCount;
+  async function discoverPages() {
+    const unlisten = cdp.listen(({ method, params }) => {
+      if (method === 'Target.targetCreated' || method === 'Target.targetInfoChanged') tabs.observe(params.targetInfo);
+    });
+    cleanup.push(unlisten);
+    await cdp.send('Target.setDiscoverTargets', { discover: true });
+  }
+  await discoverPages();
+  let watchingConnection = cdp;
+  const checkPages = async ownedId => tabs.check(await listPages(), ownedId, url.origin);
   function line(result) {
-    const json = JSON.stringify(result);
+    const json = JSON.stringify({ ...result, viewport: dimensions.selected });
     appendFileSync(resolve(out, 'results.jsonl'), json + '\n');
     console.log(json);
   }
@@ -86,8 +94,10 @@ try {
     try {
       await checkPages();
       gap = await withOwnedTarget(cdp, url.origin, async (id, targetId) => {
+        tabs.claim(targetId);
         const send = (method, params) => {
           signal.throwIfAborted();
+          tabs.assertUnchanged();
           return cdp.send(method, params, id);
         };
         const ev = async expression => {
@@ -103,13 +113,12 @@ try {
           } while (Date.now() < end);
           throw Error(`Timed out waiting for ${what}`);
         };
-        const checkViewport = async () => {
-          const [w, h, dpr] = await ev('[innerWidth, innerHeight, devicePixelRatio]');
-          if (w !== viewport.width || h !== viewport.height || dpr !== viewport.deviceScaleFactor)
-            throw Error(`Wrong viewport ${w} x ${h} at DPR ${dpr}`);
-        };
+        const checkViewport = async () => dimensions.check(await ev('[innerWidth, innerHeight, devicePixelRatio]'));
         for (const domain of ['Runtime', 'Page', 'Network']) await send(domain + '.enable');
-        if (values.headless) await send('Emulation.setDeviceMetricsOverride', viewport);
+        if (values.headless) {
+          const { width, height, dpr } = dimensions.selected;
+          await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile: true });
+        }
         await ev(`new Promise(done => {
           const meta = document.createElement('meta');
           meta.name = 'viewport';
@@ -143,6 +152,10 @@ try {
         cdp.close();
         cdp = replacement;
       });
+      if (cdp !== watchingConnection) {
+        await discoverPages();
+        watchingConnection = cdp;
+      }
       await checkPages();
     } catch (error) {
       const saved = existsSync(trace) ? trace : existsSync(trace + '.partial') ? trace + '.partial' : null;
@@ -164,7 +177,8 @@ try {
   if (signal.aborted) failure ??= signal.reason.message;
   console.log(JSON.stringify({
     summary: failure || cleanupErrors.length ? 'error' : found ? 'captured' : 'no qualifying gap',
-    attempted, valid, firstHit: found ?? null, out: out ?? null, error: failure ?? null, cleanupErrors,
+    attempted, valid, firstHit: found ?? null, out: out ?? null, viewport: dimensions?.selected ?? null,
+    startupTabs: startupTabs ?? null, error: failure ?? null, cleanupErrors,
   }));
   process.exitCode = exitSignal === 'SIGINT' ? 130 : exitSignal === 'SIGTERM' ? 143 : failure || cleanupErrors.length ? 1 : 0;
   process.off('SIGINT', stop);

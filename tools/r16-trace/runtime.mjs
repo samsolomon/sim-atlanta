@@ -124,9 +124,10 @@ const categories = [
   '-*', 'blink.console', 'blink.user_timing', 'loading', 'navigation', 'rail', 'toplevel',
   'devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.frame',
   'disabled-by-default-devtools.timeline.stack', 'disabled-by-default-devtools.target-rundown',
-  'disabled-by-default-devtools.v8-source-rundown', 'disabled-by-default-devtools.v8-source-rundown-sources',
-  'v8', 'v8.execute', 'disabled-by-default-v8.cpu_profiler', 'gpu', 'disabled-by-default-gpu.service', 'viz',
+  'v8', 'v8.execute', 'disabled-by-default-v8.cpu_profiler', 'gpu', 'viz',
 ];
+const flushTimeoutMs = 240_000;
+const chunkBytes = 1024 * 1024;
 
 export async function record(cdp, path) {
   const complete = Promise.withResolvers();
@@ -143,16 +144,18 @@ export async function record(cdp, path) {
   }
   return async () => {
     try {
-      await cdp.send('Tracing.end');
-      const { stream, dataLossOccurred } = await Promise.race([complete.promise, sleep(30000, undefined, { ref: false }).then(() => {
-        throw Error('Trace did not finish flushing');
-      })]);
+      const { stream, dataLossOccurred } = await Promise.race([
+        cdp.send('Tracing.end', {}, undefined, flushTimeoutMs).then(() => complete.promise),
+        sleep(flushTimeoutMs, undefined, { ref: false }).then(() => {
+          throw Error('Trace did not finish flushing');
+        }),
+      ]);
       if (!stream) throw Error('Chrome returned no trace stream');
       try {
         const file = await open(path + '.partial', 'wx');
         try {
           for (;;) {
-            const { data, base64Encoded, eof } = await cdp.send('IO.read', { handle: stream, size: 65536 });
+            const { data, base64Encoded, eof } = await cdp.send('IO.read', { handle: stream, size: chunkBytes });
             if (data) await file.writeFile(Buffer.from(data, base64Encoded ? 'base64' : 'utf8'));
             if (eof) break;
           }

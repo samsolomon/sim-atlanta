@@ -5,9 +5,17 @@ node ~/Developer/sim-atlanta-releases/r82/trace-kit/run.mjs --out ~/Developer/si
 ```
 
 Use Node 24 and an unlocked, awake Android device with USB debugging enabled.
-If more than one device is attached, set `ANDROID_SERIAL`. Leave Chrome at a
-blank or New Tab page. The runner rejects foreign pages and does not close
-them. The phone must report a viewport of **384 × 692 CSS pixels at DPR 2.8125**.
+If more than one device is attached, set `ANDROID_SERIAL`. The runner records
+the identities and URLs of Chrome's existing tabs before the first load.
+Those tabs can stay open with their original URLs. A new or changed foreign
+tab ends the run. The runner closes only its own trial tabs.
+
+The runner measures the phone at the start of the run and accepts
+**384 × 636** or **384 × 692 CSS pixels at DPR 2.8125**. Chrome can switch
+heights between sessions. The measured height is required for every load
+in the current run. Use `--viewport 636` or `--viewport 692` to require a
+specific height from the start. Each result and the summary report the
+selected viewport. The summary also counts the tabs present at startup.
 
 The runner serves the kit on Studio loopback port **5584**, opens Chrome on
 Android, and makes its own USB reverse and temporary CDP forward mappings.
@@ -15,14 +23,15 @@ Android, and makes its own USB reverse and temporary CDP forward mappings.
 reachable trace-kit site instead of serving it or setting up USB reverse.
 The runner restores the two saved screen-rotation settings and removes its
 mappings on completion, error, SIGINT, or SIGTERM. Existing mappings are kept.
-Only the tabs created for the trials are closed.
 
 ## What the command records
 
 Each trial uses the South gate's warm, eviction, and Follow sequence. It
 records a fresh Chrome Performance trace with JavaScript samples, Main and
 GPU activity, and no CPU or network throttling. Screenshot and optional
-Web Vitals collection are off. The output folder receives one
+Web Vitals collection are off. The trace omits V8 source rundown and GPU
+service events, waits up to 240 seconds for Chrome to flush, and downloads
+the stream in 1 MiB chunks. The output folder receives one
 `load-NN.json.gz` per recorded trial and one JSON line per load in
 `results.jsonl`. Standard output repeats those lines and ends with a summary.
 
@@ -62,11 +71,16 @@ the marks and adds no renderer callback or extra timing reads.
 
 ## Studio rehearsal
 
-One fresh headless Chrome load on Studio completed the South Follow and
-remount with the expected emulated viewport. Its worst second-build gap was
+The earlier **384 × 692** headless Chrome rehearsal on Studio completed the
+South Follow and remount with the expected emulated viewport. Its worst second-build gap was
 25.8 ms at z −6673 during Follow. The trace and summary are in the external
 kit's `studio-rehearsal/`. Chrome used its own profile and an automatically
 assigned debug port. Cleanup reported no errors.
+
+The updated runner requires an explicit height for headless rehearsals.
+Use `--headless --viewport 636 --port 0 --loads 1` through the Studio
+performance lock when the phone-run hold lifts. The updated runner has
+unit coverage for both heights and rejects a height change within a run.
 
 The rehearsal could not verify USB ADB reverse or forward mappings,
 physical screen rotation and restoration, or whether A16 Chrome reports the
