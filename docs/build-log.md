@@ -7950,3 +7950,9 @@ For the study we gave 200 trees on Low and 800 on High the same branches and lea
 We tried leaving a [brown circle under each bare trunk](log/seasons-near/01-winter.webp). From 540 metres the circles looked like puddles. Raising a thin wash into the air put the treetops back at the height of their neighbours. A five-sided veil took exactly the ten triangles we got back from the old solid crown.
 
 The biggest trees keep their branches and leaf clumps first. [Looking along the edge in summer and autumn](log/seasons-near/02-edge.webp), the last few are scattered among the smaller trees. On Low we counted 49 detailed trees in one 50-metre band, then 42, then 11. At the crossing the trains and the incoming part of the city used all 220 draws. For a moment the distant treetops had to carry the whole view.
+
+## 2026-12-27 · Giving the biggest trees the last few branches
+
+[The same January stand before and after](log/seasons-near/06-main.webp) made a useful test for a future landmark. We asked for enough triangles to draw one large building and a car, 4,700 in all. The smallest crowns gave up their branches first. On Low that took 23 of the 200 detailed trees. On High it took 16 of 800. Every trunk stayed put.
+
+A model can leave the view and come straight back. We gave each returning tree half a second before it has to surrender its branches again. At [the crossing into R16](log/seasons-near/05-handover.webp) the whole stand changes hands. On the northbound trip the painted trees carried the view alone for 148 milliseconds.
