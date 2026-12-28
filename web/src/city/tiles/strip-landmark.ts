@@ -28,7 +28,7 @@ export interface StripForm {
 }
 
 /** Lit panes' night colour, linear. It stands in for the Lab's emissive lamp mesh in one draw. */
-const GLOW = [4.2, 2.9, 1.5];
+const GLOW = [20, 9, 2.2];
 const RETRY_MS = 1000;
 
 // The renderer calls update() on any LOD it traverses, so City needs no per-frame hook.
