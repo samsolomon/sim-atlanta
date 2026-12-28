@@ -1,6 +1,6 @@
 # Lenox Square, lab model
 
-27 December 2026 · Refs #1228. Branch `samsolomon/lab-malls`. Lab only: no City placement. Open `/?view=models&v=lenox-square` (or `/models.html?v=lenox-square`) for the model and `v=lenox-square-far` for the distant form. Presets: ¾ front (from the north-west), Front (north entrance), Side, Rear, Top; add the Night and Low controls.
+27 December 2026 · Refs #1228. Branch `samsolomon/sonnet-malls`. Lab only: no City placement. Open `/?view=models&v=lenox-square` (or `/models.html?v=lenox-square`) for the model and `v=lenox-square-far` for the distant form. Presets: ¾ front (from the north-west), Front (north entrance), Side, Rear, Top; add the Night and Low controls.
 
 ## Price
 
