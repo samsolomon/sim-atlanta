@@ -1,5 +1,6 @@
 import { Group, Mesh } from 'three';
 import { createArmourShop } from './landmarks/armour-shop';
+import { BUCKHEAD_GRAND_HEIGHT, createBuckheadGrand } from './landmarks/buckhead-grand';
 import { createParamount, PARAMOUNT_HEIGHT } from './landmarks/paramount';
 import { createParkAvenue, PARK_AVENUE_HEIGHT } from './landmarks/park-avenue';
 import { createRitzResidences, RITZ_HEIGHT } from './landmarks/ritz-residences';
@@ -76,6 +77,12 @@ export const LANDMARKS = {
     description: 'The stone tower with bowed balconies at 3445 Stratford Road.',
     views: towerViews(PARAMOUNT_HEIGHT, { bearing: 258, tilt: .45, range: 2.4 }),
     build: createParamount,
+  },
+  'buckhead-grand': {
+    name: 'Buckhead Grand',
+    description: 'The bowed glass tower with a steel-framed pointed crown at 3338 Peachtree.',
+    views: towerViews(BUCKHEAD_GRAND_HEIGHT, { bearing: 0, tilt: .55, range: 2.6 }),
+    build: createBuckheadGrand,
   },
 } satisfies Record<string, LandmarkEntry>;
 
