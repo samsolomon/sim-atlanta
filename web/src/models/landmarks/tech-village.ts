@@ -141,6 +141,8 @@ function building(shell: Shell, silver: Builder, low: boolean) {
       }
     }
   }
+  // The side wall slants outward going back, so the ceiling takes one more wedge to reach it.
+  body.tri([corner[0], DRIVE.height, corner[1]], [turn[0], DRIVE.height, turn[1]], [corner[0], DRIVE.height, DRIVE.z], CEILING);
   // The drive's back and inner walls, under the building.
   const inner = front.findIndex(p => p[0] > DRIVE.x);
   const [p, q] = [front[inner - 1], front[inner]];

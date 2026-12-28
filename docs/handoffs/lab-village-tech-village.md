@@ -9,19 +9,23 @@ changes shared shaders, which Lab work does not. So the silver is a Lab-local `M
 `#f4f2ea`, shininess 4), the recipe City already uses for the Capitol's gold leaf. It is High only: Low keeps the
 silver colour in its two ordinary draws, with no highlight. With the highlight on, 8,600 to 17,000 pixels of a half-size
 still are brighter than with it off (by 14 to 22 levels of 255 on average, 67 at most) and none clips. It shows
-most on the curved nose and least on the Lenox flat. What placing it in City costs in shader programs is
-not measured.
+most on the curved nose and least on the Lenox flat.
+
+**Programs at placement: unmeasured.** Nothing was placed in City, so how many shader programs the High silver
+adds is not known. It may share the Capitol gold's program, which uses the same material settings, but that has
+not been checked. At Low there is no sheen and no added program from the silver: the bands and columns are the
+same silver colour on the ordinary matte (Lambert) material, lit flat by sun and sky.
 
 ## Cost
 | Form | Triangles | Draws | Geometry bytes (packed) |
 |---|---|---|---|
-| Low | 541 | 2 | 29,214 |
-| High | 2,288 | 3 (one is the silver) | 154,128 |
+| Low | 542 | 2 | 29,268 |
+| High | 2,289 | 3 (one is the silver) | 154,206 |
 | Far (`createTechVillageFar`) | 52 | 1 | 2,808 |
 
 No textures. Library surfaces (brick) on High only.
-Running total against the 21,932 Low join budget (worker B): 541 full form, 52 far form;
-cumulative 1,641 with the Theatre (882) and the Big Fish (218).
+Running total against the 21,932 Low join budget (worker B): 542 full form, 52 far form;
+cumulative 1,642 with the Theatre (882) and the Big Fish (218).
 
 ## What is in it
 - Silver bands and dark bronze ribbon glass along the whole Lenox Road side, round the curved corner and along
@@ -45,7 +49,9 @@ cumulative 1,641 with the Theatre (882) and the Big Fish (218).
 Dusk photo: warm interiors in the ribbon glass and lower floors, lit soffit and columns, pale silver bands still
 catching the sky, dark name sign. The Lab has no dusk, so the stills use its Night. New at High, and not asked
 for: the silver keeps a cool glow that stands in for the sky (emissive `#8c91a6`, strength `night * .5`, in
-`createTechVillage`). It covers the columns too, which were warm-lit before. It reads slate blue where the photo's
+`createTechVillage`). **This glow is a guess.** No night photo was found. The Chamber photo is at dusk, where the
+bands are pale from the remaining sky light, which does not show that they are lit or how they look after dark.
+It covers the columns too, which were warm-lit before. It reads slate blue where the photo's
 bands are a neutral pale grey. At Low the bands go dark and the columns glow amber with the lamps.
 
 ## Dimensions
@@ -59,5 +65,6 @@ bands are a neutral pale grey. At Low the bands go dark and the columns glow amb
 the forecourt, the raised terrace and the hedges are not modelled. The far form has not been drawn on screen.
 
 ## Stills
+All are renders of the model; no photo is committed. The photos they are compared with are linked under Sources.
 `docs/log/lab-village/village-*.jpg`: `village-day-quarter` and `village-night` match aerial 1,
 `village-day-front` and `village-night-front` match aerial 2. Builder hours: about 0.9 over both rounds (estimate).

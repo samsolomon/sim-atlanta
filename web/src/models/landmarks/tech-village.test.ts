@@ -85,6 +85,14 @@ describe('Atlanta Tech Village in the Model Lab', () => {
     expect(20 - column.distance).toBeCloseTo(z + (low ? .48 : .48 * Math.sin(Math.PI * .4)), 0);
   });
 
+  it.each([true, false])('roofs the whole drive, out to the slanting southeast wall (low=%s)', low => {
+    // Straight up from inside the drive; (21, -8) and (23.5, -14) lie between x = 19.6 and that wall.
+    for (const [x, z] of [[13.5, -8], [17, -12], [21, -8], [23.5, -14], [20.2, -3]]) {
+      const up = probe(low, [x, 2, z], [0, 1, 0]);
+      expect(2 + up.distance, `ceiling over ${x}, ${z}`).toBeCloseTo(DRIVE.height, 3);
+    }
+  });
+
   it.each([true, false])('keeps brick to the southeast side and the back (low=%s)', low => {
     expect(probe(low, [0, 6.6, -60], [0, 0, 1]).glass).toBe(true);
     expect(probe(low, [0, 8.6, -60], [0, 0, 1]).brick).toBe(true);
