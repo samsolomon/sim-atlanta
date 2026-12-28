@@ -138,7 +138,8 @@ export function dealLooks<Lane>(slots: readonly Dealt<Lane>[], fleet: Fleet) {
       const free = (key: string) => !near.some(other => alike(other.look!.body) === alike(id) && other.look!.paint === key);
       const { fleet } = cars[id], t = fleet ? 'fleet' : tone()!, key = `${id} ${t}`;
       const next = paint.get(key) ?? paint.set(key, dealer(Object.entries(t === 'fleet' ? fleet! : cars[id].tones[t]))).get(key)!;
-      const choice = next(free) ?? next()!;
+      // Working vehicles are mostly one colour, so neighbours may match and the fleet share holds.
+      const choice = (fleet ? undefined : next(free)) ?? next()!;
       slot.look = { body: id, paint: choice, hex: cars[id].paints[choice].hex };
       lane.splice(at, 0, slot);
     }

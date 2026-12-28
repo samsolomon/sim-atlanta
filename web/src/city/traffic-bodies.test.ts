@@ -70,6 +70,14 @@ describe('City traffic paints', () => {
     }
   });
 
+  it('keeps the box truck paint shares on a road with only trucks', () => {
+    const slots = slotsFor([course(1)], 100, 1, 7, 'low') as unknown as Slot[];
+    dealLooks(slots, fleetFor('connector', 'low'));
+    const trucks = slots.filter(slot => slot.look?.body === 'boxTruck'), of = (paint: string) => trucks.filter(slot => slot.look!.paint === paint).length / trucks.length;
+    expect(trucks.length).toBeGreaterThan(40);
+    for (const [paint, share] of Object.entries(BODIES.boxTruck.fleet!)) expect(Math.abs(of(paint) - share / 100), paint).toBeLessThan(.03);
+  });
+
   it('rarely puts the same body and paint on neighbouring cars', () => {
     for (const name of names) for (const quality of ['low', 'high'] as const) {
       const slots = deal(name, quality, 400);
