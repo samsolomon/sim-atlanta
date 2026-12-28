@@ -195,7 +195,14 @@ export class BareCrowns {
     // Registered when first drawn: a cancelled build is dropped without dispose, and the registry
     // would otherwise keep its trees.
     this.limbs.onBeforeRender = () => { this.unink ??= inkFoliageMesh(this.limbs, 1); };
-    this.veil = new THREE.InstancedMesh(new THREE.SphereGeometry(1.4, 6, 2).scale(1, 0.62, 1).translate(0, 1.25, 0),
+    const crown = new THREE.SphereGeometry(1.4, 6, 2).scale(1, 0.62, 1).translate(0, 1.25, 0);
+    // SphereGeometry repeats the pole at each seam. Lower all copies to the
+    // limb foot so the veil still meets the trunk when Low hides the limbs.
+    if (tapered) {
+      const p = crown.getAttribute('position');
+      for (let i = 0; i < p.count; i++) if (p.getY(i) < 1.25) p.setY(i, 0);
+    }
+    this.veil = new THREE.InstancedMesh(crown,
       new THREE.MeshLambertMaterial({ color: '#8c7a6e', flatShading: true, transparent: true, opacity, depthWrite: false,
         blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
         blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), capacity);

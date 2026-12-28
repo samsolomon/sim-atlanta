@@ -7934,3 +7934,7 @@ City Low now draws the robotaxi, the R2-like SUV and the Model Y that High has c
 ## 2026-12-27 · A single branch across the whole neighbourhood
 
 A [winter tree in Ansley Park](log/winter-leader/switch.webp) looked as though its crown floated above its trunk when the camera pulled back past 800 m. Keeping just the upright branch seemed inexpensive at eight triangles. The same branch ran through both the colour pass and the foliage mask on 5,112 trees. That added 81,792 triangles at 850 m, and the other six branches still disappeared in one step. We kept the existing trees. Refs #1332.
+
+## 2026-12-27 · Where a winter crown meets its trunk
+
+[The middle column](log/winter-point/00-join.webp) takes the lowest point of the see-through crown down into the top of the trunk. At 850 metres in Ansley Park that covered about 5,900 more pixels in a 1.3 million pixel frame. The triangle count stayed exactly the same. We tried a darker wash as well. It made the whole tree heavier, while the small gap only needed a change at the tip. Refs #1332.
