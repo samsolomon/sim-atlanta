@@ -68,9 +68,16 @@ of every material. The defaults are tuned for that.
 | Wall shingle | `shingle` | | tone only | ~100 far, ~140 near / ~50 |
 | Concrete | `concrete` | `lift` (m) | lift lines, tone | ~120 / ~70 |
 | Asphalt roofing | `asphaltRoof` | | tone only | ~100 far, ~120 near / ~50 |
+| Metal panel, matte: silver | `metal` | `sharpness`, `strength` | a broad highlight that follows the sun | ~30 / ~30 |
 
 The costs are static estimates. Measured frame times are in the proof section below. All
 materials share one program per tier, `…|surfaces-high` or `…|surfaces-low`.
+
+**Metal** is the one material that changes the lit result, not the base colour: after three's lighting,
+it scales the direct sun term where the surface faces halfway between the sun and the eye. So the highlight
+is sun-coloured and shadowed; it fades out as the key light's luminance falls from .8 to .2 (night, including
+the Model Lab's weak night key, a sun nearly set, heavy overcast), adds no program and no `#define`, and works on the Lambert
+shell. Other kinds do not enter that branch.
 
 ## Texture budget
 

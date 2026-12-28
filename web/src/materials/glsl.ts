@@ -15,7 +15,7 @@
 /** Kinds, in the order the shader tests them. Stored in the vertex data, so new kinds go last. */
 export const SURFACE_KINDS = [
   'none', 'brick', 'stucco', 'ashlar', 'precast', 'granite', 'curtain-glass', 'aged-copper',
-  'slate', 'terracotta-tile', 'clapboard', 'shingle', 'concrete', 'asphalt-roof', 'granite-ashlar',
+  'slate', 'terracotta-tile', 'clapboard', 'shingle', 'concrete', 'asphalt-roof', 'granite-ashlar', 'metal',
 ] as const;
 export type SurfaceKind = typeof SURFACE_KINDS[number];
 
@@ -170,7 +170,7 @@ vec3 surfaceColour(vec4 s, vec3 p, vec3 n, vec3 base) {
     c.x += .5 * mod(floor(c.y), 2.);
     if (px < .07) m -= .07 * sfSee(.14, px) * (sfJoint(c.y, .06, fw.y / .14) + sfJoint(c.x, .015, fw.x / .33));
 #endif
-  } else {
+  } else if (kind < 14.5) {
     // Granite ashlar, random coursed: bands p1 m high, about half of them split into two courses
     // at a varied height, blocks 1.3-2.6 courses long (half split again), each stone its own
     // light or dark grey with a faint warm or cool cast, thin pale mortar, and light and dark
@@ -195,6 +195,23 @@ vec3 surfaceColour(vec4 s, vec3 p, vec3 n, vec3 base) {
       m += .16 * sfSee(.022, px) * (step(.9, g) - step(g, .1)) + .03 * sfSee(.022, px) * (g - .5); }
 #endif
   }
+  // Metal (kind 15) has no pattern: its highlight needs the lights, so it comes after them.
   return base * hue * (1. + a * m);
 }
+`;
+
+/**
+ * The metal highlight, run after three has lit the fragment. It brightens the direct sun term
+ * where the surface faces halfway between the sun and the eye, so it is already sun-coloured,
+ * and shadowed. A weak key light (the Model Lab's night, a sun nearly set or lost in overcast) gets no
+ * highlight: it fades between luminance .2 and .8. p1 is the sharpness (low is broad), strength the gain.
+ */
+export const SURFACE_SHEEN_GLSL = /* glsl */ `
+#if NUM_DIR_LIGHTS > 0
+if (floor(vSurface.x + .5) == ${SURFACE_KINDS.indexOf('metal')}.) {
+  vec3 sfHalf = normalize(directionalLights[0].direction + geometryViewDir);
+  float sfSun = smoothstep(.2, .8, dot(directionalLights[0].color, vec3(.2126, .7152, .0722)));
+  reflectedLight.directDiffuse *= 1. + sfSun * vSurface.z * pow(saturate(dot(geometryNormal, sfHalf)), vSurface.y);
+}
+#endif
 `;
