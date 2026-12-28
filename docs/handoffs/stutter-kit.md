@@ -14,3 +14,19 @@ transport bakes staged with its own source fingerprint.
 
 The coordinator can run the whole South sequence with the single command in
 `tools/r16-trace/README.md`. The external kit carries the same runner.
+
+## 2026-12-28 · Studio rehearsal at 636
+
+Ran `f89635e43` under the untimed `r16-trace-rehearsal-636` ticket.
+The runner started at 18:22:03 EST, finished at 18:24:29 EST, and took
+146.25 s. One headless load at 384 × 636 and DPR 2.8125 completed with one
+startup tab and no cleanup errors. The worst second-build gap was 30.6 ms
+at z −6673 during Follow.
+
+The external kit holds the trace and results in `studio-rehearsal-636/`
+and the timing and CPU samples in `studio-rehearsal-636.log` and
+`studio-rehearsal-636.cpu.jsonl`. Sampled peak CPU was 1.1% for
+`spotlightknowledged`, 99.5% for `Virtualization.VirtualMachine`, 76.1%
+for `mediaanalysisd`, 74.4% for `textunderstandingd`, and 56.5% for
+`opencode`. The runner used headless Chrome and accessed no phone
+transport.

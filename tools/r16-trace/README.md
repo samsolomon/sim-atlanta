@@ -77,10 +77,12 @@ South Follow and remount with the expected emulated viewport. Its worst second-b
 kit's `studio-rehearsal/`. Chrome used its own profile and an automatically
 assigned debug port. Cleanup reported no errors.
 
-The updated runner requires an explicit height for headless rehearsals.
-Use `--headless --viewport 636 --port 0 --loads 1` through the Studio
-performance lock when the phone-run hold lifts. The updated runner has
-unit coverage for both heights and rejects a height change within a run.
+The updated runner completed one **384 × 636** load on Studio in 146.25 s.
+It accepted the startup tab and saved the trace in `studio-rehearsal-636/`.
+The worst gap during the second build was 30.6 ms at z −6673. Cleanup
+reported no errors. The untimed reproduction command uses
+`--headless --viewport 636 --port 0 --loads 1` through the Studio
+performance lock.
 
 The rehearsal could not verify USB ADB reverse or forward mappings,
 physical screen rotation and restoration, or whether A16 Chrome reports the
