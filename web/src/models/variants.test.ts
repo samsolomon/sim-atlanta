@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { FOLDED_IDS, VARIANT_FAMILIES, WELL_CONTAINER_SETS, entryFor, familyOf, labOpen, labOpenRequest, nextEntry, resolveModel, shareParams, viewUrl, writeEntryParams } from './variants';
+import { FOLDED_IDS, VARIANT_FAMILIES, WELL_CONTAINER_SETS, entryFor, familyOf, labOpen, labOpenRequest, nextEntry, detailOf, resolveModel, shareParams, viewUrl, writeEntryParams } from './variants';
 import { shareUrl } from '../ui/share';
 import { WELL_LOADS } from '../vignette/intermodal';
 
@@ -63,7 +63,7 @@ describe('the app opens Lab ids through the Lab', () => {
     const lab = readFileSync(new URL('./main.ts', import.meta.url), 'utf8');
     const api = lab.slice(lab.indexOf('export const lab = {'));
     // lab.open: always show labOpen's URL, then move only when there is somewhere to go.
-    expect(api).toMatch(/const \{ next, url \} = labOpen\(\{ entry, state: variantState \}, request, location\.href, embedded\);\s+history\.replaceState\(history\.state, '', url\);\s+if \(next\) applyEntry/);
+    expect(api).toMatch(/const \{ next, url \} = labOpen\(\{ entry, state: variantState \}, request, location\.href, embedded\);\s+history\.replaceState\(history\.state, '', url\);[\s\S]*?if \(next\) applyEntry\(next\.entry, next\.state\);\s+else if \(changed\) build\(\);/);
     // Reset view re-selects the current entry; that keeps its controls.
     expect(lab).toMatch(/if \(id === entry\) applyEntry\(entry, variantState\);/);
   });
@@ -107,6 +107,12 @@ describe('no control state leaks from one Models visit into the next', () => {
     const page = 'https://sim.example/?view=models&model=minivan&tier=low&form=city&paint=red';
     const share = (low: boolean, cityForm: boolean) => new URL(shareUrl(page, { view: 'models', model: 'minivan', params: shareParams({ paint: 'red' }, { low, cityForm }) }, 'live', new Date())).searchParams;
     expect(Object.fromEntries(share(true, true))).toEqual({ view: 'models', model: 'minivan', paint: 'red', tier: 'low', form: 'city' });
+    // The City form is a Low form, so it needs Low; an address without a tier gets the page's default.
+    const detail = (q: string, low = false) => detailOf(new URLSearchParams(q), low);
+    expect(detail('tier=low&form=city')).toEqual({ low: true, cityForm: true });
+    expect(detail('tier=high&form=city', true)).toEqual({ low: false, cityForm: false });
+    expect(detail('form=city')).toEqual({ low: false, cityForm: false });
+    expect(detail('form=city', true)).toEqual({ low: true, cityForm: true });
     // Switched to High, or to a model with no City form: neither stays behind.
     expect(share(false, false).has('tier')).toBe(false);
     expect(share(false, false).has('form')).toBe(false);
