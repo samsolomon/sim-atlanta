@@ -103,7 +103,6 @@ const bodyTemplate = (body: BodyId, quality: 'low' | 'high') => template(`${body
 /** Build a fleet's bodies one per step, before the layer that draws them: together High's take about 150 ms on a Mac. */
 export function* fleetSteps(name: FleetName, quality: 'low' | 'high'): Build<void> {
   for (const mix of Object.values(fleetFor(name, quality))) for (const [body] of mix) {
-    if (body === 'plain') continue;
     const key = `${body} ${quality}`;
     if (templates.has(key)) continue;
     templates.set(key, bodyGeometry(body, quality));
@@ -439,7 +438,7 @@ export class RoadTraffic {
       }
     }
     const work = variantCounts.has('pickupXL');
-    for (const kind of models) for (const [i, body] of [...(fleet?.[kind as BodyKind]?.map(([id]) => id === 'plain' ? undefined : id) ?? [undefined])].entries()) {
+    for (const kind of models) for (const [i, body] of [...(fleet?.[kind as BodyKind]?.map(([id]) => id) ?? [undefined])].entries()) {
       const batch: Batch = body ? `${kind as BodyKind}:${body}` : kind;
       const count = this.slots.filter(s => (s.batch ?? s.kind) === batch).length;
       // An SUV batch also takes far hatches, vans and other SUV bodies (drawVariants).

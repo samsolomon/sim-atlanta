@@ -88,11 +88,11 @@ describe('City traffic paints', () => {
 });
 
 describe('City traffic bodies', () => {
-  it('gives each Low layer six car bodies in one draw each, a different set in each layer', () => {
+  it('gives each Low layer five car bodies in one draw each, a different set in each layer', () => {
     const sets = names.map(name => {
       const slots = deal(name, 'low', 400).filter(slot => slot.look && slot.kind !== 'box');
       const bodies = [...new Set(slots.map(slot => slot.look!.body))].sort();
-      expect(bodies, name).toHaveLength(6);
+      expect(bodies, name).toHaveLength(5);
       const t = layer('low', name, 400, 7), drawn = (t.group.children as InstancedMesh[]).filter(mesh => mesh.userData.body && mesh.name !== 'box').map(mesh => mesh.userData.body).sort();
       t.dispose();
       expect(drawn, name).toEqual(bodies);
@@ -101,25 +101,33 @@ describe('City traffic bodies', () => {
     expect(new Set(sets).size).toBe(names.length);
   });
 
-  it.each([['low', 14], ['high', 20]] as const)('makes about 1 car in 6 a crossover on %s and 1 in %i a midsize pickup', (quality, oneIn) => {
+  it.each(['low', 'high'] as const)('makes about 1 car in 6 a crossover on %s, from the sedans and large SUVs', quality => {
     for (const name of names) {
       const slots = deal(name, quality, 4000), of = (id: BodyId) => slots.filter(slot => slot.look?.body === id).length / slots.length;
       expect(of('compactCrossover'), name).toBeGreaterThan(1 / 7);
       expect(of('compactCrossover'), name).toBeLessThan(1 / 5);
-      expect(of('midsizePickup'), name).toBeGreaterThan(1 / (oneIn * 1.2));
-      expect(of('midsizePickup'), name).toBeLessThan(1 / (oneIn * .8));
+      expect(of('sedan'), name).toBeGreaterThan(of('compactCrossover'));
       if (quality === 'low') continue;
-      // The full-size pickup keeps every work-truck slot and some others.
-      const pickups = slots.filter(slot => slot.kind === 'pickup'), work = pickups.filter(slot => slot.work);
-      expect(work.length).toBeGreaterThan(50);
-      expect(work.every(slot => !slot.look)).toBe(true);
-      // It stays the commoner pickup: 6 to 7 in 100 against about 5.
-      const full = pickups.filter(slot => !slot.look).length / slots.length;
-      expect(full).toBeGreaterThan(.055);
-      expect(full).toBeLessThan(.08);
-      expect(full).toBeGreaterThan(of('midsizePickup'));
+      expect(of('threeRowSuv') + of('fullSizeSuv'), name).toBeGreaterThan(.04);
       expect(slots.filter(slot => slot.kind === 'van').every(slot => slot.look?.body === (name === 'midtown' ? 'stepVan' : 'workVan'))).toBe(true);
+      expect(slots.filter(slot => slot.kind === 'pickup').every(slot => !slot.look)).toBe(true);
     }
+  });
+
+  it('never parks the midsize sedan and the hatchback together in one paint, where another is free', () => {
+    const slots = deal('downtown', 'low', 400), two = ['sedan', 'hatchback'];
+    let pairs = 0, same = 0;
+    for (const lane of new Set(slots.map(slot => slot.lane))) {
+      const row = slots.filter(slot => slot.lane === lane && slot.look && slot.kind !== 'box').sort((a, b) => a.phase - b.phase);
+      for (let i = 1; i < row.length; i++) {
+        const [a, b] = [row[i - 1].look!, row[i].look!];
+        if (a.body === b.body || !two.includes(a.body) || !two.includes(b.body)) continue;
+        pairs++;
+        if (a.paint === b.paint) same++;
+      }
+    }
+    expect(pairs).toBeGreaterThan(30);
+    expect(same / pairs).toBeLessThan(.03);
   });
 
   it('draws a crossover once, whether it stands in a sedan or an SUV slot', () => {
@@ -155,7 +163,7 @@ describe('City traffic bodies', () => {
 
   it('draws every High body, with the electric hatch very rare', () => {
     const slots = deal('connector', 'high', 4000).filter(slot => slot.look);
-    expect(new Set(slots.map(slot => slot.look!.body))).toEqual(new Set([...Object.values(HIGH_FLEET).flatMap(mix => mix!.map(([id]) => id)).filter(id => id !== 'plain'), 'workVan']));
+    expect(new Set(slots.map(slot => slot.look!.body))).toEqual(new Set([...Object.values(HIGH_FLEET).flatMap(mix => mix!.map(([id]) => id)), 'workVan']));
     const rare = slots.filter(slot => slot.look!.body === 'electricHatch').length / slots.length;
     expect(rare).toBeGreaterThan(0);
     expect(rare).toBeLessThan(.01);
