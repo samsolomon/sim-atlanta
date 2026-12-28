@@ -7,6 +7,6 @@ GA 400 road owner on samsolomon/ga400-road from `94eece258`. **Phase 2, measurem
 - **Main finding:** the 5.7 m rail bank cannot come from the 5 m ground grid without burying the road edge. The track owner has to build it as a mesh.
 - **Imagery:** the mapped track midline is within 0.7 m of the aerial images and the roads within about 1.3 m, where they can be seen. The ramps were not compared.
 - **Under way:** current totals per view, queued behind the April timed run.
-- **Waiting on:** the coordinator to see the section, and the lead to accept the bank as a mesh, before the rebake. The track, Phipps and Lenox owners have agreed the change list.
+- **Waiting on:** the track owner to confirm that their per-view price includes the bank mesh. The lead has accepted the section and the bank as a mesh, and all owners have agreed the change list.
 
 **Not checked:** structural depth at NS and Bynum (no source found), the Gold Line's ground, heap, and anything visual in City. The corrected ground is computed, not baked. No tests cover the prototype scripts.

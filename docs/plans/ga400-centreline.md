@@ -1,7 +1,7 @@
 # GA 400 and the Red Line: one centreline, two heights
 
 28 December 2026 · Refs #1244, #1309 · GA 400 road owner, branch samsolomon/ga400-road from `94eece258`
-Status: **separate heights and one shared rebake agreed by the coordinator. Both owners have signed. The rebake waits for the section below and the change list.** Measurements only, no road code.
+Status: **separate heights and one shared rebake agreed by the coordinator. Both owners have signed, and every owner has agreed the rebake list.** Measurements only, no road code.
 
 ## What to agree
 
@@ -83,6 +83,7 @@ The lead runs it once, at integration. **Agreement:** the track, Phipps and Leno
 2. **Ground under the Red Line in the open**, stations −780 to −620, −570 to −20 and 1190 to 3040: nodes within 8 m of the midline go to the bed minus 0.2 m.
 3. **Where both claim a node, the lower one wins.** Neither surface can then be buried.
 4. **Leave the ground alone** over the bores, under the Canterbury deck and the short bridge, and along the walled bank (stations 890 to 1190), apart from rule 1. Under a deck, lower it only where it would show through the bed.
+   **Bank: excluded from ground, owned by buckhead-track.** The lead decided this on 28 December 2026. The track owner's per-view price has to include it.
 5. **Replace two old rules for the Red Line** in `pipeline/scripts/tile_reserves.py`: the `MEDIAN` height list, and the corridor rule, which smooths the ground across the rail and its lower surroundings and then takes off 0.2 m. Apply rules 1 to 3 after the step that restores the neutral ground at the Canterbury split.
    **Gold Line, from the track owner (I have not checked these numbers).** Beds come from `web/src/city/tiles/buckhead-track.json` at `fb24db5a7`. West track first, then east:
    - Open ground within 8 m of each axis goes to the bed minus 0.2 m.
@@ -247,4 +248,4 @@ The old 260.35 m endpoint at −8040 was inferred inside the bore. It would requ
 
 - GA 400 road owner: signed 28 December 2026 on the midline, road levels, `design_bed`, berth, bank wall split and west road exclusion. The through ties outside the median are the track owner's, and I have not checked them
 - Track owner: signed 28 December 2026 on the midline, design_bed, berth, bank wall split, west road exclusion and through ties above
-- Lead and coordinator: separate heights in one table, and one shared rebake, agreed in principle 28 December 2026. Rebake on hold until the coordinator has seen the section
+- Lead and coordinator: separate heights in one table, and one shared rebake, agreed in principle 28 December 2026. The lead has read the section and decided that the bank is a track mesh
