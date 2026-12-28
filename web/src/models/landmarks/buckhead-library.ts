@@ -1,7 +1,7 @@
 import { DoubleSide, Float16BufferAttribute, Group, Mesh, ShapeUtils, Vector2 } from 'three';
 import { localLandmarkShell } from '../../city/landmark-shell';
 import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
-import { nightWash } from '../../materials/night-wash';
+import { labNightWash } from '../lab-night-wash';
 import { Builder, compactAttributes, type P2 } from '../../vignette/geom';
 import type { VBuilding } from '../../vignette/world';
 
@@ -23,10 +23,10 @@ const WING_TOP = 6.2;
 export const SLATE = '#7b828d', JOINT = '#646a75';
 const ROOF = '#d8d9d6';
 const METAL_ROOF = '#9aa1a4', SOLAR = '#27364a', DRUM = '#c9cbc6', GLASS = '#3f5661';
-const STEEL = '#25272a', SEAM = '#59636b', SAIL = '#a9b2b7', PAVING = '#b9b5ab', BRONZE = '#4a4038', PATINA = '#4f7265';
+const STEEL = '#25272a', SEAM = '#59636b', SAIL = '#a7b7c6', PAVING = '#b9b5ab', BRONZE = '#4a4038', PATINA = '#4f7265';
 
-/** Night weights: lit glass, the soft underside of the canopies, and small bright lamps. */
-export const WASH = { glass: 12, canopy: 1.1, sail: .22, lamp: 8 };
+/** Night weights. Positive is amber; negative glows in the surface's own cool colour. */
+export const WASH = { glass: 7, canopy: -.9, sail: -.45, path: -6, lantern: 8 };
 
 interface Parts { body: Builder; lit: Builder; wash: number[]; low: boolean }
 
@@ -176,7 +176,7 @@ function sails(parts: Parts) {
         const q = [point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1)];
         body.quad(q[0], q[1], q[2], q[3], SAIL);
         const under = q.map(p => below(p, .06));
-        glowQuad(parts, under, i % 2 ? SAIL : '#98a1a7', WASH.sail);
+        glowQuad(parts, under, i % 2 ? SAIL : '#96a6b6', WASH.sail);
         undersides.push([under[0], under[1], under[2]], [under[0], under[2], under[3]]);
         // A fine seam along the panel's far side, seen from below.
         if (!low && i < spans - 1) {
@@ -227,7 +227,7 @@ function walk(parts: Parts) {
   for (const x of [-1.7, 6.7]) for (const z of [31.5, 40.5]) beam(body, [x, 0, z], [x, 3.5, z], .22);
   if (!low) for (let z = 31; z <= 41; z += 1.25) beam(body, [-2.1, 3.56, z], [7.1, 3.56, z], .12);
   for (const x of low ? [-15, -5] : [-19, -15, -10, -5, -1]) {
-    glowQuad(parts, [[x - .25, .07, 31.8], [x - .25, .07, 32.3], [x + .25, .07, 32.3], [x + .25, .07, 31.8]], ROOF, WASH.lamp);
+    glowQuad(parts, [[x - .25, .07, 31.8], [x - .25, .07, 32.3], [x + .25, .07, 32.3], [x + .25, .07, 31.8]], '#cfe0f0', WASH.path);
   }
 }
 
@@ -261,7 +261,7 @@ function storyteller(parts: Parts) {
     bar([-.55, 2.6, .1], [-.55, 3.5, .1 + s * .32], .07, PATINA);
     const lx = x - .55, lz = z + .1 + s * .32;
     for (const [dx, dz] of [[.16, 0], [0, .16], [-.16, 0], [0, -.16]]) {
-      glow(parts, [lx + dx, 3.6, lz + dz], [lx - dz, 3.6, lz + dx], [lx, 4.05, lz], '#e6d7ae', WASH.lamp);
+      glow(parts, [lx + dx, 3.6, lz + dz], [lx - dz, 3.6, lz + dx], [lx, 4.05, lz], '#e6d7ae', WASH.lantern);
     }
   }
   for (const [dx, dz] of [[-2.6, -1.4], [-3, .5], [-1.9, 2]]) {
@@ -288,7 +288,7 @@ export function createBuckheadLibrary(low: boolean) {
   parts.wash.forEach((weight, i) => weights.setX(i, weight));
   lit.geometry.setAttribute('aWash', weights);
   for (const material of [lit.material].flat()) material.dispose();
-  lit.material = nightWash(new StaticLandmarkMaterial(), night);
+  lit.material = labNightWash(new StaticLandmarkMaterial(), night);
   lit.material.side = DoubleSide;
   lit.castShadow = lit.receiveShadow = true;
   return { ...model, setNight(value: number) { night.value = value; } };

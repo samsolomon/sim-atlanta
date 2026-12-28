@@ -11,8 +11,10 @@ Code: `web/src/models/landmarks/st-regis.ts`.
 | Far (`createStRegisFar`) | 60 | 1 | 3,240 |
 
 Low has 330 bytes to spare under 45 KB, so any added Low detail has to replace something.
-No textures. The night wash reuses the existing `nightWash` hook, so no new program is expected; confirm
-at placement by diffing `__perf.programs()`. The washed mesh is outside the static batch.
+No textures. The night light is a Lab-only copy of the City hook (`web/src/models/lab-night-wash.ts`) with a
+second tint: negative weights glow in the surface's own colour. City code and shared shaders are unchanged.
+**Placement in City must either reuse the shared hook (folding the second tint into it, as its own reviewed
+change) or price one extra program: High would be 98 of 100.** The washed mesh is outside the static batch.
 
 City program count on this branch (`__perf.programs()`, clock pinned 14:00): Low 81 at the default open and 80
 on the full board; High 96 and 94. No City module imports these models, so this is unchanged by them; what
@@ -48,10 +50,10 @@ crest or operator mark.
   and was not used.
 
 ## Lighting
-Photos show dusk: warm uplight on the crown and base, most windows lit warm, a column of orange-lit
-balconies on the side, and a dark mansard. No late-night photo was found. The model washes the stone
-faintly, the crown strongly, and lights about 62 % of windows in a fixed random pattern. The orange
-balconies are not modelled.
+Photos show dusk: warm-white uplight on the pale stone of the crown and base, most windows lit warm, a column
+of orange-lit balconies on the side, and a dark mansard. No late-night photo was found. The model washes the
+crown and base in the stone's own pale colour, leaves the shaft walls nearly unlit, and lights about 62 % of
+windows amber in a fixed random pattern. The orange balconies are not modelled.
 
 ## Placement notes
 Front (local +z) faces north-northeast to West Paces Ferry Road. The grounds are flat at y = 0 and need
@@ -59,4 +61,5 @@ draping or carving on real ground.
 
 ## Stills
 `docs/log/lab-village/regis-*.jpg`: `regis-day-front.jpg` beside the 88 West Paces Ferry dusk front,
-`regis-rear.jpg` beside the Travoh aerial, `regis-night.jpg` against the same dusk front. Builder hours: about 0.6 (estimate).
+`regis-rear.jpg` beside the Travoh aerial, `regis-night.jpg` against the same dusk front,
+`regis-low.jpg` and `regis-low-night.jpg` from the same camera at Low. Builder hours: about 0.6 (estimate).

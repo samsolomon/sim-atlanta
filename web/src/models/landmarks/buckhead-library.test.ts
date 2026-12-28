@@ -8,7 +8,7 @@ function nightUniform(model: { group: Group }) {
   const material = (model.group.children[1] as Mesh).material as MeshLambertMaterial;
   const shader = { uniforms: {} as Record<string, { value: number }>, vertexShader: '', fragmentShader: '' };
   material.onBeforeCompile(shader as never, null as never);
-  return shader.uniforms.uAuburnNight;
+  return shader.uniforms.uLabNight;
 }
 
 describe('Buckhead Library in the Model Lab', () => {
@@ -32,7 +32,7 @@ describe('Buckhead Library in the Model Lab', () => {
     const wash = lit.geometry.getAttribute('aWash');
     expect(wash.count).toBe(lit.geometry.getAttribute('position').count);
     const weights = new Set(Array.from({ length: wash.count }, (_, i) => Number(wash.getX(i).toFixed(2))));
-    expect(weights.has(WASH.lamp)).toBe(true);
+    expect(weights.has(WASH.path)).toBe(true);
     expect(weights.has(Number(WASH.canopy.toFixed(2)))).toBe(true);
     model.dispose();
   });
@@ -116,6 +116,22 @@ describe('Buckhead Library in the Model Lab', () => {
       else expect(joints).toBeGreaterThan(200);
       model.dispose();
     }
+  });
+
+  it('glows pale and cool under the sails, not amber', () => {
+    const model = createLandmarkScene('buckhead-library', true);
+    const lit = model.group.children[1] as Mesh;
+    const position = lit.geometry.getAttribute('position'), colors = lit.geometry.getAttribute('color'), wash = lit.geometry.getAttribute('aWash');
+    let sails = 0;
+    for (let i = 0; i < position.count; i++) {
+      // Everything lit above the walkway canopies and out from the wall is sail.
+      if (position.getY(i) < 3.7 || position.getZ(i) < 26) continue;
+      sails++;
+      expect(wash.getX(i)).toBeLessThan(0);
+      expect(colors.getZ(i)).toBeGreaterThan(colors.getX(i));
+    }
+    expect(sails).toBeGreaterThan(20);
+    model.dispose();
   });
 
   it('has a far form under 100 triangles', () => {

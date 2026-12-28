@@ -1,7 +1,7 @@
 import { Float16BufferAttribute, Group, Mesh } from 'three';
 import { localLandmarkShell } from '../../city/landmark-shell';
 import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
-import { nightWash } from '../../materials/night-wash';
+import { labNightWash } from '../lab-night-wash';
 import { Builder, compactAttributes, rng, type P2 } from '../../vignette/geom';
 import type { VBuilding } from '../../vignette/world';
 
@@ -20,8 +20,8 @@ const BASE_TOP = 26, SHAFT_TOP = 71;
 const STONE = '#d9d2c3', TRIM = '#eee9dc', GLASS = '#46525f', SLATE = '#5c7b80', ROOF = '#8b9396';
 const WING_ROOF = '#6f978f', PAVING = '#bdb7aa', WATER = '#5f98a8', HEDGE = '#557245', METAL = '#3a3d42';
 
-/** How hard night lights each surface: floodlit stone, the brighter crown, and lit or dark windows. */
-export const WASH = { shaft: .02, base: .5, crown: 1.1, lit: 15, dark: 0, canopy: 1.5 };
+/** Night weights. Negative glows in the stone's own pale colour (warm white); positive is amber. */
+export const WASH = { shaft: -.02, base: -.6, crown: -.95, lit: 15, dark: 0, canopy: -.8 };
 
 /** The tower plan: two end pavilions standing 2 m proud of the middle, front and back. */
 const PLAN: P2[] = [
@@ -236,7 +236,7 @@ export function createStRegis(low: boolean) {
   parts.wash.forEach((weight, i) => weights.setX(i, weight));
   lit.geometry.setAttribute('aWash', weights);
   for (const material of [lit.material].flat()) material.dispose();
-  lit.material = nightWash(new StaticLandmarkMaterial(), night);
+  lit.material = labNightWash(new StaticLandmarkMaterial(), night);
   lit.castShadow = lit.receiveShadow = true;
   return { ...model, setNight(value: number) { night.value = value; } };
 }

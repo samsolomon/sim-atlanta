@@ -8,7 +8,7 @@ function nightUniform(model: { group: Group }) {
   const material = (model.group.children[1] as Mesh).material as MeshLambertMaterial;
   const shader = { uniforms: {} as Record<string, { value: number }>, vertexShader: '', fragmentShader: '' };
   material.onBeforeCompile(shader as never, null as never);
-  return shader.uniforms.uAuburnNight;
+  return shader.uniforms.uLabNight;
 }
 
 describe('The St. Regis in the Model Lab', () => {
@@ -102,8 +102,11 @@ describe('The St. Regis in the Model Lab', () => {
       stone.add(wash.getX(i));
     }
     expect(stone.size).toBe(1);
-    expect(Math.max(...stone)).toBeLessThan(.05);
-    expect(WASH.base).toBeGreaterThan(.3);
+    // Nearly unlit, against a base and crown washed in the stone's own colour (negative weights).
+    expect(Math.abs([...stone][0])).toBeLessThan(.05);
+    expect(WASH.base).toBeLessThanOrEqual(-.3);
+    expect(WASH.crown).toBeLessThan(WASH.base);
+    expect(WASH.lit).toBeGreaterThan(0);
     model.dispose();
   });
 
