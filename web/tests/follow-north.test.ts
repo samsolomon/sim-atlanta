@@ -78,7 +78,9 @@ it.skipIf(!chrome || !staged)('keeps following a train that crosses into R16 whi
       },
       configureServer(dev) {
         dev.middlewares.use((req, res: ServerResponse, next) => {
-          if (released || !req.url?.includes('/square-board/r16/context.json')) return next();
+          // The far view also reads context.json as soon as R16 is in
+          // the frustum. Only the detailed row needs this height field.
+          if (released || !req.url?.includes('/square-board/r16/ground.i16')) return next();
           waiting.push(() => next());
         });
         dev.middlewares.use('/__held', (_req, res) => { res.end(String(waiting.length)); });
