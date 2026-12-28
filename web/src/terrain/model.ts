@@ -469,6 +469,23 @@ export function terrainOpenings(grid: GroundGrid, options: Pick<DowntownTerrainO
   return options.extraSlots ? [...(slots ?? []), ...options.extraSlots] : slots;
 }
 
+// Traffic can still sample a seam after its board unmounts. Keep the height inputs in
+// their own scope so the delayed traffic rebuild does not pin the board and scenery.
+function groundSampler(mesh: GroundSurface, quality: TerrainQuality, bare: GroundSurface['sampleScene'],
+  approaches: ReturnType<typeof bridgeApproaches> | null) {
+  // On the high tier the sampler also carries the drawn triangles, so ground-following
+  // layers can drape (terrain/drape.ts). The low tier skips the drape until the phone
+  // memory budget is known: it adds ~100k triangles across the board.
+  // Forward the optional road: unconnected motorways must keep sampling bare earth.
+  type Road = Parameters<NonNullable<typeof approaches>['groundAt']>[2];
+  // An approach sampled over a terrain opening (an undercroft slot) can come out NaN: no height.
+  return Object.assign((x: number, z: number, road?: Road) => {
+    const h = approaches ? approaches.groundAt(x, z, road) : bare(x, z);
+    return h !== null && Number.isFinite(h) ? h : null;
+  },
+    { footingTerrain: mesh, triangles: quality === 'high' ? mesh : undefined, raisedEnds: approaches?.groundAt.raisedEnds }) satisfies DrapeGround;
+}
+
 /** City entry point. groundAt returns scene y on a drawn triangle, or null in a slot,
  * void or outside the board. Absolute DEM readings remain available via grid.sample. */
 export function createDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees: Tree[], options: DowntownTerrainOptions) {
@@ -490,7 +507,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   // The area's closures keep `options`; don't let them keep the prebuilt surface's arrays (or a bake) too.
   if (options.surface || options.bake) options = { ...options, surface: undefined, bake: undefined };
   yield 'ground surface';
-  const bare = (x: number, z: number) => mesh.sampleScene(x, z);
+  const bare = mesh.sampleScene.bind(mesh);
   const decked = slabApplies(grid.manifest);
   const roadCity = options.boardRoads || options.boardGround
     ? { ...city, roads: options.boardRoads ?? city.roads, ground: options.boardGround ?? city.ground } : city;
@@ -524,17 +541,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     board.add(top, new THREE.Mesh(approaches.walls, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   }
   yield 'bridge approaches';
-  // On the high tier the sampler also carries the drawn triangles, so ground-following
-  // layers can drape (terrain/drape.ts). The low tier skips the drape until the phone
-  // memory budget is known: it adds ~100k triangles across the board.
-  // Forward the optional road: unconnected motorways must keep sampling bare earth.
-  type Road = Parameters<NonNullable<typeof approaches>['groundAt']>[2];
-  // An approach sampled over a terrain opening (an undercroft slot) can come out NaN: no height.
-  const groundAt = Object.assign((x: number, z: number, road?: Road) => {
-    const h = approaches ? approaches.groundAt(x, z, road) : bare(x, z);
-    return h !== null && Number.isFinite(h) ? h : null;
-  },
-    { footingTerrain: mesh, triangles: options.quality === 'high' ? mesh : undefined, raisedEnds: approaches?.groundAt.raisedEnds }) satisfies DrapeGround;
+  const groundAt = groundSampler(mesh, options.quality, bare, approaches);
   const candidate = options.separateBuilding && city.buildings.find(b => b.id === options.separateBuilding);
   const hasShepherdMain = city.buildings.some(b => b.id === shepherdMainId);
   let sceneryCity = city;
