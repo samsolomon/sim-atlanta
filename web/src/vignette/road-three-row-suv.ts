@@ -13,9 +13,9 @@ export const THREE_ROW_SUV_PAINTS: Record<string, CarPaint> = {
   black: { name: 'Ebony Black', hex: '#25262a' },
   silver: { name: 'Ivory Silver', hex: '#b9bab2' },
   grey: { name: 'Wolf Gray', hex: '#7d8386' },
-  panthera: { name: 'Panthera Metal', hex: '#4c4f52' },
-  blue: { name: 'Midnight Lake Blue', hex: '#454e58' },
-  green: { name: 'Black Jade Green', hex: '#2f3d38' },
+  panthera: { name: 'Panthera Metal', hex: '#6b6862' },
+  blue: { name: 'Midnight Lake Blue', hex: '#5e6972' },
+  green: { name: 'Black Jade Green', hex: '#4c594c' },
   brown: { name: 'Terrain Brown', hex: '#5d5349' },
 };
 

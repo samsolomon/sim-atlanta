@@ -265,9 +265,12 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
     quads(grid, () => cabin.side ?? PAINT, () => `cabin${s}`, i => [0, 1.1, (grid[i][0][2] + grid[i - 1][0][2]) / 2]);
   }
   // Roof.
-  const over = near ? [1, .88, .6, .3, 0] : [1, .7, 0];
+  // Its columns run from the rear glass's to the windscreen's, so all three share their edges.
+  const columns = (glass: number) => near ? [0, .35, .65, glass, 1] : [0, glass, 1];
+  const [rearCols, frontCols] = [columns(cabin.backWidth), columns(cabin.screenWidth)];
   for (const s of [-1, 1]) {
-    const grid = shares.map(u => over.map((t): V => {
+    const grid = shares.map(u => rearCols.map((c, k): V => {
+      const t = mix(c, frontCols[k], u);
       const z = mix(tops[0], tops[1], u), [centre, edgeY, edgeX] = roof(z), bulge = 1 - turn(t, cabin.round);
       return [s * edgeX * t, edgeY + (centre - edgeY) * (1 - t ** 2.5), z + bulge * mix(-cabin.backDepth, cabin.screenDepth, u)];
     }));
@@ -280,7 +283,7 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
   ] as const) {
     const at = which === 'screen' ? front : rear;
     const levels = uniq([0, ...(near ? [.35, .7] : []), ...glass, 1]);
-    const cols = uniq([0, ...(near ? [.35, .65, .92] : []), glassTo, 1]);
+    const cols = which === 'screen' ? frontCols : rearCols;
     for (const s of [-1, 1]) {
       const grid = levels.map(t => cols.map((c): V => {
         const z = at(t), y = cabY(z, t), w = shape.width(z, Math.max(y, body(z)[1] + 2e-6)), [centre, edgeY] = roof(at(1));

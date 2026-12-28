@@ -5,11 +5,11 @@ import { COMPACT_SUV, COMPACT_SUV_PAINTS, roadCompactSuvGeometry } from './road-
 import { THREE_ROW_SUV, THREE_ROW_SUV_PAINTS, roadThreeRowSuvGeometry } from './road-three-row-suv';
 
 const cars = [
-  { name: 'compact SUV', build: roadCompactSuvGeometry, size: COMPACT_SUV, paints: COMPACT_SUV_PAINTS },
-  { name: 'three-row SUV', build: roadThreeRowSuvGeometry, size: THREE_ROW_SUV, paints: THREE_ROW_SUV_PAINTS },
+  { name: 'compact SUV', build: roadCompactSuvGeometry, size: COMPACT_SUV, paints: COMPACT_SUV_PAINTS, tub: 0.836 },
+  { name: 'three-row SUV', build: roadThreeRowSuvGeometry, size: THREE_ROW_SUV, paints: THREE_ROW_SUV_PAINTS, tub: 0.867 },
 ];
 
-describe.each(cars)('$name', ({ build, size, paints }) => {
+describe.each(cars)('$name', ({ build, size, paints, tub }) => {
   const low = build({ near: false }), high = build();
   it('keeps its Low and High budgets', () => {
     const l = carStats(low), h = carStats(high);
@@ -56,6 +56,9 @@ describe.each(cars)('$name', ({ build, size, paints }) => {
         expect(Math.abs(hit([s * 4, .60, z], [-s, 0, 0])?.x ?? 0), `side ${z}`).toBeGreaterThan(size.width / 2 - .24);
         expect(hit([s * .31, 5, z], [0, -1, 0])?.y ?? 0, `top ${z}`).toBeGreaterThan(.6);
       }
+      // A gap at a seam shows the dark tub inside, so nothing seen from above may be as low as its top.
+      for (let z = -half + .36; z < half - .36; z += .021) for (const x of [.05, .2, .35, .45, .52, .55, .58])
+        expect(hit([x, 5, z], [0, -1, 0])?.y ?? 0, `seam ${x} ${z}`).toBeGreaterThan(tub + .002);
       for (let x = -.6; x <= .6; x += .11) for (const e of [-1, 1])
         expect(e * (hit([x, .7, e * 6], [0, 0, -e])?.z ?? 0), `end ${x}`).toBeGreaterThan(half - .35);
     }

@@ -552,6 +552,7 @@ function build() {
   for (const c of cars) {
     c.customDepthMaterial?.dispose();
     scene.remove(c);
+    if (c instanceof THREE.InstancedMesh) c.dispose();
     c.geometry.dispose();
     const materials = Array.isArray(c.material) ? c.material : [c.material];
     for (const material of materials) retiredMaterials.add(material);

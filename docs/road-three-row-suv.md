@@ -34,4 +34,4 @@ The dusk photos show C-shaped white and amber running lamps in front and red ver
 
 ## Paint
 
-Eight colours named on [Kia's Telluride page](https://www.kia.com/us/en/telluride): Glacial White Pearl, Ebony Black, Ivory Silver, Wolf Gray, Panthera Metal, Midnight Lake Blue, Black Jade Green and Terrain Brown. Which trims offer each colour was not confirmed. Hex values are estimates, with the blue and brown muted so that City's grade does not push them towards the rail blue or the freight rust. Paint is the instance colour: glass, lamps, tyres and plastic do not take it.
+Eight colours named on [Kia's Telluride page](https://www.kia.com/us/en/telluride): Glacial White Pearl, Ebony Black, Ivory Silver, Wolf Gray, Panthera Metal, Midnight Lake Blue, Black Jade Green and Terrain Brown. Which trims offer each colour was not confirmed. Hex values are estimates for City's grade, not paint codes. The blue, green and Panthera Metal are lighter and warmer than the real paint so they show against the navy roads. The blue and brown are muted to stay clear of the rail blue and the freight rust. Paint is the instance colour: glass, lamps, tyres and plastic do not take it.
