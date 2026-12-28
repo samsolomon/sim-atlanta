@@ -1,5 +1,5 @@
 import type { Pattern, Projection, Route, RoutesFile, Stop, TimetableFile, TrainState, VehicleType } from '../model/types';
-import { terminalTurnbacks, type Terminal, type TurnbackReader } from './turnback';
+import { terminalTurnbacks, TURNBACK_ID_MARKER, type Terminal, type TurnbackReader } from './turnback';
 import { feedEnd, projectedSource, serviceDays, serviceRuns, serviceRunsRegular, weekdayOf, type ServiceDay } from './time';
 
 declare const __CITY_STRIP__: boolean;
@@ -212,6 +212,10 @@ export class Schedule {
 
   turnbacks(terminal: Terminal): TurnbackReader {
     if (!__CITY_STRIP__ && import.meta.env.MODE !== 'test') return () => [];
+    return this.terminalReader(terminal, TURNBACK_ID_MARKER);
+  }
+
+  terminalReader(terminal: Terminal, idMarker: string): TurnbackReader {
     const route = this.routes.get(terminal.routeId);
     const table = this.tables.find(t => terminal.routeId.startsWith(t.feed + ':'));
     if (!route || !table) return () => [];
@@ -223,7 +227,44 @@ export class Schedule {
     }, table.source, table.asOf, table.projection, (id, s) => {
       const path = this.path(id);
       if (path) return pointAt(path, s).heading;
+    }, idMarker);
+  }
+
+  /** Timetable occupation of the two King Memorial mains around the switch. The corridor
+   * bounds include half a consist at each end, so a through train clears before the shuttle moves. */
+  kingTerminalTraffic(day: ServiceDay, terminal: Terminal) {
+    const east: [number, number][] = [], west: [number, number][] = [];
+    const table = this.tables.find(t => t.feed === 'marta');
+    if (!table) return { east, west };
+    const active = table.services.map(s => day.ymd > table.end
+      ? serviceRunsRegular(s, projectedSource(day, table.end))
+      : serviceRuns(s, day));
+    const intervals = table.patterns.map(p => {
+      if (p.routeId !== 'marta:route:BLUE' && p.routeId !== terminal.routeId) return;
+      if (p.routeId === terminal.routeId && (p.stops[0] === terminal.departure?.stop || p.stops.at(-1) === terminal.arrival.stop)) return;
+      const path = this.path(p.pathId);
+      if (!path) return;
+      const a = nearestOnPath(path, -84.3767, 33.74964);
+      const b = nearestOnPath(path, -84.37195, 33.75107);
+      if (a.off > 30 || b.off > 30 || Math.abs(a.s - b.s) < 300) return;
+      const first = Math.min(a.s, b.s) - 70, last = Math.max(a.s, b.s) + 70;
+      if (p.dist[0] > last || p.dist.at(-1)! < first) return;
+      const at = (s: number) => {
+        let lo = 0, hi = p.arr.at(-1)!;
+        while (lo < hi) {
+          const mid = Math.floor((lo + hi) / 2);
+          if (distanceAt(p, mid).s < s) lo = mid + 1;
+          else hi = mid;
+        }
+        return lo;
+      };
+      return { enter: at(first) - 4, leave: at(last) + 4, eastbound: a.s < b.s };
     });
+    for (const [pi, si, start] of table.trips) {
+      const interval = intervals[pi];
+      if (interval && active[si]) (interval.eastbound ? east : west).push([start + interval.enter, start + interval.leave]);
+    }
+    return { east, west };
   }
 
   private consistLength(vehicleType: string): TrainState['lengthM'] {

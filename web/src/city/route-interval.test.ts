@@ -35,7 +35,7 @@ import { createNorthLine, northCar, northLinePaths, northLineTracks } from './mi
 import { civicTrainEdge } from './civic-center';
 import rows from './fixtures/midtown-rail.json';
 import { northWay } from './tiles/north-way';
-import { LINDBERGH } from '../sched/turnback';
+import { LINDBERGH } from '../sched/lindbergh-terminal';
 import { mains, shortTurns } from './tiles/north-track';
 import axes from './fixtures/north-axes-study.json';
 import fixes from './fixtures/bus-seams.json';

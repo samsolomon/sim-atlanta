@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Pattern, Service } from '../model/types';
-import { matchTurnbacks, terminalTurnbacks, type Terminal, type TerminalCall } from './turnback';
+import { matchTurnbacks, terminalTurnbacks, TURNBACK_ID_MARKER, type Terminal, type TerminalCall } from './turnback';
 
 const call = (id: string, time: number, visibleAt = time): TerminalCall => ({ id, time, visibleAt, pathId: 'path', s: 0 });
 
@@ -8,14 +8,14 @@ describe('terminal turns', () => {
   it('claims the latest available inbound once, including after midnight and at the limit', () => {
     const arrivals = [call('early', 85_800), call('late', 86_200), call('later', 89_000)];
     const departures = [call('out2', 86_700), call('impossible', 85_900), call('out1', 86_500), call('too-late', 89_901)];
-    expect(matchTurnbacks(arrivals, departures, 120).map(t => t.departure?.id)).toEqual(['out2', 'out1', undefined]);
+    expect(matchTurnbacks(arrivals, departures, 120, TURNBACK_ID_MARKER).map(t => t.departure?.id)).toEqual(['out2', 'out1', undefined]);
   });
 
   it('checks the published departure against the limit and reserves time for the origin dwell', () => {
     const arrival = call('in', 1000);
-    expect(matchTurnbacks([arrival], [call('out', 1700, 1050)], 120)[0].departure).toBeUndefined();
-    expect(matchTurnbacks([arrival], [call('out', 1901, 1200)], 120)[0].departure).toBeUndefined();
-    expect(matchTurnbacks([arrival], [call('out', 1900, 1200)], 120)[0].departure?.visibleAt).toBe(1200);
+    expect(matchTurnbacks([arrival], [call('out', 1700, 1050)], 120, TURNBACK_ID_MARKER)[0].departure).toBeUndefined();
+    expect(matchTurnbacks([arrival], [call('out', 1901, 1200)], 120, TURNBACK_ID_MARKER)[0].departure).toBeUndefined();
+    expect(matchTurnbacks([arrival], [call('out', 1900, 1200)], 120, TURNBACK_ID_MARKER)[0].departure?.visibleAt).toBe(1200);
   });
 
   it('pairs only terminal patterns on the same effective service day, including exceptions and projection', () => {
@@ -47,7 +47,7 @@ describe('terminal turns', () => {
     }, terminal, {
       routeId: terminal.routeId, vehicleType: 'rail', headsign: 'East',
       lengthM: { value: 137.4, tier: 'illustrative', source: 'vehicle-types', asOf: '' },
-    }, 'test-gtfs', '', projection, path => path === 'EASTBOUND' ? 90 : 270);
+    }, 'test-gtfs', '', projection, path => path === 'EASTBOUND' ? 90 : 270, TURNBACK_ID_MARKER);
     const at = (iso: string) => read(new Date(iso))[1];
     const holiday = at('2026-12-25T00:05:00-05:00');
     expect(holiday.turns).toHaveLength(1);

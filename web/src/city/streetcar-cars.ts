@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { lonLatToScene } from '../core/places';
-import type { RoutesFile, TrainState } from '../model/types';
+import type { RoutesFile, TerminalRail, TrainState } from '../model/types';
 import { Line, segDist, type P2 } from '../vignette/geom';
 import { S70_LAYOUT, S70_LENGTH, s70Material, s70Sections } from '../vignette/streetcar';
 import { STREETCAR_ROUTE } from './streetcar';
+import { nearestOnLine } from './line-distance';
 import { streetcarShapes } from './streetcar-shape';
 import { POOL, type PoolSink } from './headlight-pools';
 
@@ -23,6 +24,36 @@ export function streetcarPaths(rf: Pick<RoutesFile, 'paths'>, origin: Origin) {
   const out = new Map<string, Path>();
   for (const shape of streetcarShapes(rf, origin, STREETCAR_ROUTE)) out.set(shape.id, { line: new Line(shape.pts), cum: [...shape.cum] });
   return out;
+}
+
+/** Share the terminal path and its chainage between the S70 and historical road occupancy. */
+export function streetcarPosition(rf: RoutesFile, origin: Origin) {
+  const paths = streetcarPaths(rf, origin);
+  const exits = new WeakMap<TerminalRail['points'], Path>();
+  return {
+    paths,
+    at(t: TrainState) {
+      const move = t.terminalRail;
+      if (!move) {
+        const path = paths.get(t.pathId);
+        if (!path) return;
+        const along = alongAt(path, t.s.value);
+        const berth = t.terminalBerth;
+        const departure = berth && paths.get(berth.pathId);
+        if (!departure || !berth) return { path, along };
+        const point = pointAt(departure, berth.s);
+        const target = nearestOnLine(path.line, point.x, point.z).s;
+        return { path, along: along + (target - along) * berth.progress };
+      }
+      let path = exits.get(move.points);
+      if (!path) {
+        const line = new Line(move.points.map(([lon, lat]) => lonLatToScene(origin, lon, lat)));
+        path = { line, cum: line.cum };
+        exits.set(move.points, path);
+      }
+      return { path, along: move.fraction * path.line.length };
+    },
+  };
 }
 
 /** Drawn distance along the scene polyline for a GTFS distance s (proportional per segment). */
@@ -66,7 +97,7 @@ export function pointAt(path: Path, s: number) {
  * hangs from the centre at its joint and rides its power truck. Cab A leads.
  */
 export function createStreetcarCars(rf: RoutesFile, origin: Origin, height: Height, clippingPlanes: THREE.Plane[]) {
-  const paths = streetcarPaths(rf, origin);
+  const positions = streetcarPosition(rf, origin);
   const group = new THREE.Group();
   group.name = 'Atlanta Streetcar cars';
   const night = { value: 0 };
@@ -97,10 +128,10 @@ export function createStreetcarCars(rf: RoutesFile, origin: Origin, height: Heig
     let used = 0;
     for (const t of states) {
       if (t.routeId !== STREETCAR_ROUTE) continue;
-      const path = paths.get(t.pathId);
-      if (!path) continue;
+      const pose = positions.at(t);
+      if (!pose) continue;
       // The car's centre on the drawn shape; every pivot offset below is in drawn metres.
-      const s = alongAt(path, t.s.value);
+      const { path, along: s } = pose;
       const c0 = on(path, s - 0.9),
         c1 = on(path, s + 0.9),
         tA = on(path, s + S70_LAYOUT.sections.A.pivots[1]),

@@ -13,13 +13,14 @@ import { createShellNext } from './ui/next/shell';
 import { lonLatToScene, sceneToLonLat } from './core/places';
 import { sliceInput } from './core/slice';
 import { formatCityCamera, mapMetresPerPixel, mapZoomForScale, parseCityCamera } from './core/camera';
-import { place as stationName, allStopsHTML, busCard, chip, cityFreightCard, crossingCard, freightCard, trainCard, turnbackWaitingCard } from './map/card';
+import { place as stationName, allStopsHTML, busCard, chip, cityFreightCard, crossingCard, freightCard, pendingTurnbackCard, trainCard, turnbackWaitingCard } from './map/card';
 import { followStatusHTML } from './map/follow-line';
 import { MODE_COLOR, addStaticLayers, trainsSource } from './map/layers';
 import { addTrainLayer, trainFeatures } from './map/trains';
 import type { LiveBus, CrossingProps, Meta, RoutesFile, TimetableFile, TrackArcProps, VehicleType } from './model/types';
 import { Schedule } from './sched/engine';
-import { LINDBERGH, type Turnback, type TurnbackReader } from './sched/turnback';
+import type { Turnback, TurnbackReader } from './sched/turnback';
+import { LINDBERGH } from './sched/lindbergh-terminal';
 import { LiveBuses } from './live/buses';
 import { LiveMarta } from './live/marta';
 import { clock } from './core/clock';
@@ -279,18 +280,16 @@ function selectedCarriedDeparture() {
 }
 
 function selectedTurnback() {
-  if (!__CITY_STRIP__ || !selectedTrain) return;
+  if (!selectedTrain) return;
   return source.turnbackFor(selectedTrain) ?? (pendingFollow?.id === selectedTrain ? pendingFollow.turnback?.plan : undefined);
 }
 
 let readLindbergh: TurnbackReader | undefined;
-function lindberghTurnbacks() {
-  return readLindbergh ??= schedule.turnbacks(LINDBERGH);
-}
+const lindberghTurnbacks = __CITY_STRIP__ ? () => readLindbergh ??= schedule.turnbacks(LINDBERGH) : undefined;
 
 /** A Map link carries a published trip ID. Use the timetable gap to label its card. */
 function mapTurnbackStation(id: string) {
-  if (!__CITY_STRIP__ || !view3d.hidden || source.liveActive) return;
+  if (!lindberghTurnbacks || !view3d.hidden || source.liveActive) return;
   for (const { secs, turns, train } of lindberghTurnbacks()(clock.now())) {
     if (turns.some(({ arrival, departure }) => departure && (id === departure.id || id === arrival.id)
       && arrival.visibleAt < secs && secs < departure.visibleAt)) return train.headsign;
@@ -345,9 +344,9 @@ function renderTrainCard() {
   if (!t) {
     if (__CITY_STRIP__) {
       if (pendingFollow?.id === selectedTrain && pendingFollow.turnback) {
-        const station = schedule.stops.get(LINDBERGH.arrival.stop)?.name;
-        if (station && pendingFollow.turnback.plan.departure)
-          return showCard(turnbackWaitingCard(station, `${TURNBACK_COPY.followTitle}. ${TURNBACK_COPY.followMessage}`), true);
+        const waiting = pendingTurnbackCard(pendingFollow.turnback.plan, schedule.stops,
+          `${TURNBACK_COPY.followTitle}. ${TURNBACK_COPY.followMessage}`);
+        if (waiting) return showCard(waiting, true);
         return showCard(`<h2>${TURNBACK_COPY.followTitle}</h2><p class="sub">${TURNBACK_COPY.followMessage}</p>`, true);
       }
       const mapStation = selectedCarriedDeparture() || params.get('train') === selectedTrain
@@ -789,9 +788,9 @@ async function openCity() {
       mapGestures: true,
       whiteModel: overMap ? (cityBuiltOnce ? 'fade' : 'map') : 'paper',
       trains: supplement => source.update(undefined, supplement),
-      terminalTurnbacks: __CITY_STRIP__ ? terminal => terminal === LINDBERGH ? lindberghTurnbacks() : schedule.turnbacks(terminal) : undefined,
-      trainById: __CITY_STRIP__ ? id => source.find(id) : undefined,
-      scheduledStreetcarsAt: ms => schedule.trainsAt(new Date(ms)).filter(t => t.routeId === 'marta:route:STREETCAR'),
+      terminalTurnbacks: __CITY_STRIP__ ? terminal => terminal === LINDBERGH ? lindberghTurnbacks!() : schedule.turnbacks(terminal) : undefined,
+      trainById: id => source.find(id),
+      scheduledStreetcarsAt: ms => source.scheduledStreetcarsAt(new Date(ms)),
       stopDistances: (pathId, stopId) => schedule.stopDistances(pathId, stopId),
       clockMs: () => clock.now().getTime(),
       clockPaused: () => clock.speed === 0,
@@ -1085,7 +1084,7 @@ function closeCity(keepMapView = false, writeUrl = true) {
     shownKey = followed.id;
   }
   const turn = selectedTurnback();
-  if (turn) {
+  if (__CITY_STRIP__ && turn && !source.isPublicTurnback(turn)) {
     const at = selectedAt();
     carriedDeparture = turn.departure ? { id: turn.departure.id, turnback: at ? { plan: turn, at } : undefined } : null;
     selectedTrain = carriedDeparture?.id ?? turn.arrival.id;
@@ -1118,7 +1117,7 @@ function closeCity(keepMapView = false, writeUrl = true) {
   }
   if (import.meta.env.DEV) Object.assign(window, { __diorama: null });
   view3d.hidden = true;
-  if (__CITY_STRIP__ && selectedTrain) source.update();
+  if (selectedTrain) source.update();
   if (lastAtm) paintMapAtmosphere?.(lastAtm);
   document.body.classList.remove('in3d');
   shell.setNote(null);

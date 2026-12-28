@@ -8052,3 +8052,8 @@ The first replay measured a 32 cm shift even though both poses put the middle of
 Looking north from the Buckhead join, eight distant rows held 72,696 building triangles in the budget. Turning around was only half the test. A building behind us can still cast a shadow ahead. Across 85 camera poses on High we found seven rows with points inside the sun box and none inside the main view. We now test both boxes before skipping a row, keeping its place in a dissolve so it can return in one frame. The spring Low return had 1,398,947 triangles in its frame budget. We still reserve 1,471,643 for work that cannot yield on a turn.
 
 [Looking south at 8 km on Low and High, with and without the extra visibility test](log/strip-masses.webp)
+## 28 December 2026 · A streetcar waits between trips
+
+The Saturday streetcar reaches Centennial Olympic Park at 14:14 and the next trip starts at 14:18. For those four minutes the model now keeps all three sections at the platform. At Dobbs Plaza the two trips meet in the same second. At King Memorial the six-car Green train uses the mapped crossover, clears it, changes ends and returns west. The surprising case was King Historic District. Its last two arrivals had no published return from the stop. City now shows an estimated roll beyond the terminus on the yard lead under the Connector.
+
+[Centennial hold with its position marked Inferred](log/endpoints-1354/centennial-hold.webp) · [All four matched clips](handoffs/public-terminals.md)

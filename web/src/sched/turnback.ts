@@ -1,27 +1,22 @@
 import type { Pattern, Service, TrainState } from '../model/types';
-import { projectedSource, serviceDays, serviceRuns, serviceRunsRegular } from './time';
+import { projectedSource, serviceDays, serviceRuns, serviceRunsRegular, type ServiceDay } from './time';
 
 export const TURNBACK_ID_MARKER = ':turnback:';
+export const PUBLIC_TERMINAL_ID_MARKER = ':terminal:';
 
 export interface Terminal {
   routeId: string;
   /** Stop IDs are directional. Bearings verify the path's approach or exit. */
   arrival: { stop: string; bearing: number };
-  departure: { stop: string; bearing: number };
+  departure?: { stop: string; bearing: number };
   /** Least time required to move between the two drawn berths. */
   minSeconds: number;
 }
 
-export const LINDBERGH: Terminal = {
-  routeId: 'marta:route:RED',
-  arrival: { stop: 'marta:stop:907823', bearing: 180 },
-  departure: { stop: 'marta:stop:907775', bearing: 0 },
-  minSeconds: 120,
-};
-
 export interface TerminalCall {
   id: string;
   pathId: string;
+  stopId?: string;
   s: number;
   /** First or last second the published trip is drawn, on the GTFS service day. */
   visibleAt: number;
@@ -37,12 +32,12 @@ export interface Turnback {
 
 /** Latest eligible arrival wins each departure, in departure order. Both ends are
  * consumed once. The stop and direction filter has already excluded through trips. */
-export function matchTurnbacks(arrivals: TerminalCall[], departures: TerminalCall[], minSeconds: number): Turnback[] {
+export function matchTurnbacks(arrivals: TerminalCall[], departures: TerminalCall[], minSeconds: number, idMarker: string): Turnback[] {
   const turns = arrivals.map((arrival): Turnback => ({
-    id: arrival.id.replace(':trip:', TURNBACK_ID_MARKER),
+    id: arrival.id.replace(':trip:', idMarker),
     arrival,
   }));
-  const minimumGap = Math.max(1, minSeconds);
+  const minimumGap = Math.max(0, minSeconds);
   for (const departure of departures.sort((a, b) => a.time - b.time)) {
     let best: Turnback | undefined;
     for (const turn of turns) {
@@ -66,6 +61,7 @@ interface Table {
 
 export interface TurnbackDay {
   secs: number;
+  serviceDay: ServiceDay;
   turns: readonly Turnback[];
   train: Pick<TrainState, 'routeId' | 'lengthM' | 'vehicleType' | 'headsign' | 'projectedFrom'>;
   source: string;
@@ -78,7 +74,7 @@ export type TurnbackReader = (date: Date) => TurnbackDay[];
  * the same two service days the ordinary timetable can draw. */
 export function terminalTurnbacks(table: Table, terminal: Terminal, train: TurnbackDay['train'],
   source: string, asOf: string, projection: TrainState['projectedFrom'],
-  headingAt: (pathId: string, s: number) => number | undefined): TurnbackReader {
+  headingAt: (pathId: string, s: number) => number | undefined, idMarker: string): TurnbackReader {
   const endpoints = table.patterns.map(p => {
     if (p.routeId !== terminal.routeId || p.stops.length < 2) return;
     const last = p.stops.length - 1;
@@ -88,12 +84,12 @@ export function terminalTurnbacks(table: Table, terminal: Terminal, train: Turnb
       return heading !== undefined && Math.abs((heading - end.bearing + 540) % 360 - 180) < 90;
     };
     if (matches(last, terminal.arrival))
-      return { arrival: true, visibleAt: p.arr[last], time: p.arr[last], s: p.dist[last], pathId: p.pathId };
-    if (matches(0, terminal.departure))
-      return { arrival: false, visibleAt: 0, time: p.dep[0], s: p.dist[0], pathId: p.pathId };
+      return { arrival: true, stopId: p.stops[last], visibleAt: p.arr[last], time: p.arr[last], s: p.dist[last], pathId: p.pathId };
+    if (terminal.departure && matches(0, terminal.departure))
+      return { arrival: false, stopId: p.stops[0], visibleAt: 0, time: p.dep[0], s: p.dist[0], pathId: p.pathId };
   });
   const trips = table.trips.filter(([pi]) => endpoints[pi]);
-  const cache = new Map<number, Omit<TurnbackDay, 'secs'>>();
+  const cache = new Map<number, Omit<TurnbackDay, 'secs' | 'serviceDay'>>();
   return date => {
     const days = serviceDays(date, table.tz);
     for (const day of cache.keys()) if (!days.some(d => d.ymd === day)) cache.delete(day);
@@ -112,17 +108,17 @@ export function terminalTurnbacks(table: Table, terminal: Terminal, train: Turnb
           if (seen.has(id)) continue;
           seen.add(id);
           (p.arrival ? arrivals : departures).push({
-            id, pathId: p.pathId, s: p.s, visibleAt: start + p.visibleAt, time: start + p.time,
+            id, pathId: p.pathId, stopId: p.stopId, s: p.s, visibleAt: start + p.visibleAt, time: start + p.time,
           });
         }
         plan = {
-          turns: matchTurnbacks(arrivals, departures, terminal.minSeconds),
+          turns: matchTurnbacks(arrivals, departures, terminal.minSeconds, idMarker),
           train: projected ? { ...train, projectedFrom: projection } : train,
           source, asOf,
         };
         cache.set(day.ymd, plan);
       }
-      return { ...plan, secs: day.secs };
+      return { ...plan, secs: day.secs, serviceDay: day };
     });
   };
 }

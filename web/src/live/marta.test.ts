@@ -6,7 +6,7 @@ vi.hoisted(() => {
 });
 import { TrainSource } from '../core/trains';
 import { clock } from '../core/clock';
-import type { Schedule } from '../sched/engine';
+import { Schedule } from '../sched/engine';
 import { confidence, confidenceWords, railStatus } from '../ui/status';
 import { freshness } from './freshness';
 import { FIX_FUTURE_MS, LiveMarta, STALE_MS } from './marta';
@@ -14,13 +14,7 @@ import { FIX_FUTURE_MS, LiveMarta, STALE_MS } from './marta';
 const NOW = Date.UTC(2026, 10, 24, 6, 0, 0);
 const MIN = 60_000;
 
-const schedule = {
-  pathsFor: () => [],
-  path: () => undefined,
-  routes: new Map(),
-  vehicleTypes: new Map(),
-  trainsAt: () => [],
-} as unknown as Schedule;
+const schedule = new Schedule({ paths: [], routes: [], stops: [] }, { sourceAsOf: {}, timetables: [] }, []);
 
 function feed(fetched: number) {
   return { fetched, trains: [{ id: 'marta:train:101', line: 'RED', direction: 'N', destination: 'North Springs', lat: 33.75, lon: -84.39, at: fetched - 20_000 }] };

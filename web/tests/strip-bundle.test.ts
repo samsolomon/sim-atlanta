@@ -35,12 +35,12 @@ it('ignores shared board words and non-JavaScript assets', () => {
   ])).toEqual([]);
 });
 
-it('detects turnback IDs and card copy while allowing other inferred positions', () => {
+it('detects Lindbergh IDs and waiting copy while allowing public terminal cards', () => {
   const outputs = [
     'id.replace(":trip:",":turnback:")',
-    'Turning back at Lindbergh Center',
-    'Estimated movement between timetable trips <span class="chip inferred">Inferred</span>',
-    'Placed between reports <span class="chip inferred">Inferred</span>',
+    'marta:stop:907823',
+    'This trip has no timetable position at the selected time. <span class="chip inferred">Inferred</span>',
+    'Waiting at Centennial Olympic Park <span class="chip inferred">Inferred</span>',
   ].map((source, index) => ({ type: 'asset' as const, fileName: `assets/${index}.js`, source }));
 
   expect(stripLeaks(outputs).map(leak => leak.split(' contains')[0]))
