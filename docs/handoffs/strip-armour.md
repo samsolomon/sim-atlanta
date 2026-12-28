@@ -1,0 +1,25 @@
+# Armour Yard · 28 December 2026
+
+Refs #1309 and #1228. The yard is on `samsolomon/strip-armour`, application head `6c6d3903e`, based on integrated mask and turnback main `04781340a`. The Studio coordinator owns integration and publication. The visitor build keeps the strip off.
+
+| Tier | Day | Full night |
+| --- | --- | --- |
+| Low | [Fan and shop](../log/strip-armour/low-day-fan.webp) | [Same camera](../log/strip-armour/low-night-fan.webp) |
+| High | [Fan and shop](../log/strip-armour/high-day-fan.webp) | [Same camera](../log/strip-armour/high-night-fan.webp) |
+
+The City camera is `2000,-6693,10,46,900`, clear, at 14:04 and 22:00 EST on 8 January 2027. The [shunting card](../log/strip-armour/high-day-shunting-card.webp) uses the 220 m following approach with an offset into a four-hour example cycle. The pair travels at up to 1.8 m/s and holds clear of the R16 turnout. Both tiers show four parked CQ400 pairs and one moving pair. One parked pair uses the full model on High. The other consists use the existing distant CQ400. The card marks yard position, timing and consist Illustrative. Passenger trips retain their existing source labels and Lindbergh turnback.
+
+The mask ledger excludes 13 audited yard polygons. The repair shop replaces the largest, `ec07c0b1` (16,596.59 m²). The other outbuildings remain part of the launch-area decisions. The shop reuses the Lab model and its referenced day and night photography. The mapped lead, storage roads and shop approach use estimated grades. See the [shop survey and night references](armour-shop.md).
+
+| Added on the full mesh | Low | High |
+| --- | ---: | ---: |
+| Triangles | 6,142 | 14,082 |
+| Resident geometry and moving shape bytes | 593,442 | 1,473,030 |
+| Charged bytes | 655,360 | 1,572,864 |
+| Net draws, programs and textures | 0 / 0 / 0 | 0 / 0 / 0 |
+
+Track, shell, lights and stock share the North Line indexed mesh. All four pairs fit the Armour allowance. `LOW_PARKED_PAIRS` is the Low-only population control if the combined launch needs the space. The full way stays resident with the strip and is disposed with it. The additional southern approach triangles are submitted only while detailed R16 is absent.
+
+The seam experiment matched all six R16 terminal vertices within 1 mm. An additional railhead sweep at 0.25 m found where the same vertices had been joined in reverse. The corrected ribbons carry both rails through the first chord. On the 3118dae6 mask pin, 522 ballast faces clear sharp by 121 mm and coarse by 110 mm. The narrow coarse yield preserves every shared boundary height and the sharp geometry.
+
+For a matching candidate, use the mask owner's refreshed application proofs and the existing strip/look pair. Repeat `node web/scripts/tiles/north-clearance.mjs STRIP_ROOT --armour`, `node web/scripts/tiles/join-budget.mjs BUILD`, and `node web/tests/armour-yard.mjs BUILD EVIDENCE` with the untimed Studio lock. The card proof taps a parked pair and the shunt, starts Follow, switches Graphics and leaves for Map. The shop blocks selection of through trains behind it. The coordinator still needs the integrated launch budget and phone pass before publishing.

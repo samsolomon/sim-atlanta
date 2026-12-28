@@ -8066,3 +8066,10 @@ City traffic gained a RAV4-size crossover, a cargo van, a parcel step van and a 
 The longest newcomer caused the oddest problem. A layer decides when to stop drawing distant cars by the length of its longest one. At 8.3 metres, the step van kept far traffic in view for longer and used up draws the electric cars needed. In one test sweep, 19 of 242 electric cars turned into ordinary SUVs. Letting distant SUVs share one body brought that down to 7.
 
 We also learned that a sedan and a hatchback in the same blue look like one car copied twice from above. The paint dealer now treats the two as the same shape when it checks a car's neighbours.
+## 28 December 2026 · Four trains in the Armour storage fan
+
+[The shop and storage fan by day](log/strip-armour/high-day-fan.webp) · [The same camera at night](log/strip-armour/low-night-fan.webp) · [The shunting pair and its card](log/strip-armour/high-day-shunting-card.webp)
+
+The old board ended halfway through the lead into Armour Yard. The new track takes it through the storage ladder beside the repair shop. Four pairs of CQ400 cars are parked by the buffers and another pair occasionally shunts along the lead. The position, timing and consist on the yard card are illustrative. The Red and Gold timetable trains use their own running tracks.
+
+The first test showed all six seam vertices in the right places. A pass along both rails found that the strips crossed while connecting those vertices. Joining each rail to its own end let the wheelsets cross. The fine ground already cleared the fan, but a 50-metre coarse triangle rose a full metre through its east end. Lowering a few interior coarse support points left 110 mm of clearance and preserved the tile edges. On Low the yard adds 6,142 triangles and 593,442 bytes of resident geometry and shape data. The shop, rail and cars all share the North Line draw.
