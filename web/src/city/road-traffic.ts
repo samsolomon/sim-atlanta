@@ -12,7 +12,7 @@ import { PICKUP_PAINTS, roadF150Geometry, roadPickupLength } from '../vignette/r
 import type { TerrainCity } from '../terrain/transport-data';
 import { perf, perfOverrides } from '../core/perf';
 import type { Build } from '../core/slice';
-import { bodyGeometry, bodyLength, dealLooks, fleetFor, LONGEST_BODY, type BodyId, type BodyKind, type FleetName, type Look } from './traffic-bodies';
+import { bodyGeometry, bodyLength, dealLooks, FIRST_PAINT, fleetFor, LONGEST_BODY, type BodyId, type BodyKind, type FleetName, type Look } from './traffic-bodies';
 import { POOL, type PoolSink } from './headlight-pools';
 import { legacySignalPositions } from './traffic-signals-legacy';
 import { signalPhase, signalPositions, SIGNAL_MAX_WAIT_S, type CourseSignal } from './traffic-signals';
@@ -241,12 +241,17 @@ interface Slot {
   variant?: { kind: VariantKind; color?: THREE.Color };
 }
 
+/** Where the R2's paint draw starts, chosen so City's few real slots hold one Canyon Red per tier. */
+const R2_PAINT_START = .73;
 /** The slot's own paint picks the electric one, except on the R2: its shares need an even draw, unlike the hash that picks R2 slots. */
 export function electricColor(kind: ElectricKind, phase: number, red: number) {
-  const palette = electricPaint[kind], at = kind === 'electricSuv' ? Math.floor(phase * 65536) * .6180339887 : red;
+  const palette = electricPaint[kind], at = kind === 'electricSuv' ? Math.floor(phase * 65536) * .6180339887 + R2_PAINT_START : red;
   return palette[Math.floor((at - Math.floor(at)) * palette.length)];
 }
 
+/** Shares of SUV slots. At 12% about seven R2s are on High's roads at midday and four on Low's, some in every layer
+ * (midday-slots.test.ts). Illustrative: far more than Atlanta has. */
+export const R2_SHARE = .12, MODEL_Y_SHARE = .02;
 export function electricKind(kind: Kind, phase: number, eligible: boolean): ElectricKind | undefined {
   if (kind !== 'sedan' && kind !== 'suv' && kind !== 'hatch' && kind !== 'van') return;
   // Hash the phase without advancing the lane's random stream or using its density threshold.
@@ -254,12 +259,12 @@ export function electricKind(kind: Kind, phase: number, eligible: boolean): Elec
     const bits = Math.imul(Math.floor(phase * 65536) ^ salt, 0x45d9f3b);
     return ((bits ^ (bits >>> 16)) >>> 0) / 4294967296;
   };
-  const suvShare = .01;
+  const suvShare = R2_SHARE;
   if (kind === 'suv' && sample(0x1a39) < suvShare) return 'electricSuv';
   const taxiShare = .1 / .87 / (kind === 'suv' ? 1 - suvShare : 1);
   if (eligible && sample(0x6e37) < taxiShare) return 'robotaxi';
-  // Reserve 5% of all SUV slots after the existing R2 and in-zone taxi assignments.
-  if (kind === 'suv' && sample(0x2f67) < .05 / ((1 - suvShare) * (eligible ? 1 - taxiShare : 1))) return 'modelY';
+  // Reserve the Model Y's share of all SUV slots after the R2 and in-zone taxi assignments.
+  if (kind === 'suv' && sample(0x2f67) < MODEL_Y_SHARE / ((1 - suvShare) * (eligible ? 1 - taxiShare : 1))) return 'modelY';
 }
 
 // A monotone distance map concentrates existing cars at a bottleneck. Value and
@@ -434,7 +439,7 @@ export class RoadTraffic {
       variantCounts.set(kind, (variantCounts.get(kind) ?? 0) + 1);
     }
     const fleet = fleetFor(opts.fleet, opts.quality);
-    dealLooks(this.slots, fleet);
+    dealLooks(this.slots, fleet, FIRST_PAINT[opts.fleet]);
     for (const slot of this.slots) {
       if (slot.kind === 'pickup' || slot.kind === 'semi') {
         slot.batch = slot.kind;
