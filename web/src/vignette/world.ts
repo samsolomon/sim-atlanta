@@ -33,6 +33,8 @@ export interface VBuildingPart {
   h: number;
   minH?: number;
   plantedRoof?: boolean;
+  /** A landmark draws this part: the shell emits nothing for it, and every other part stays as it was. */
+  replaced?: boolean;
   /** Height source: a `height` tag is reported, levels are inferred, defaults are illustrative. */
   tier: 'reported' | 'inferred' | 'illustrative';
 }
@@ -962,8 +964,8 @@ export class World {
       const whole = bd.h ?? (bd.floors ? bd.floors * 3.6 : finish?.fallbackHeight ?? 8);
       // Mapped building:parts replace the whole footprint, each with its own roof and base.
       const masses = bd.parts?.length
-        ? groundLiftedParts(bd.parts).map((part) => ({ rings: part.rings, h: part.h, minH: part.minH ?? 0, plantedRoof: part.plantedRoof }))
-        : [{ rings: bd.rings, h: whole, minH: 0, plantedRoof: bd.plantedRoof }];
+        ? groundLiftedParts(bd.parts).map((part) => ({ rings: part.rings, h: part.h, minH: part.minH ?? 0, plantedRoof: part.plantedRoof, replaced: (part as VBuildingPart).replaced }))
+        : [{ rings: bd.rings, h: whole, minH: 0, plantedRoof: bd.plantedRoof, replaced: false }];
       const h = Math.max(...masses.map((mass) => mass.h));
       const r = rng(hashStr(bd.id));
       // Massing class decides the material: brick low-rise, stone/concrete mid-rise, glass towers.
@@ -999,8 +1001,16 @@ export class World {
       }
       const defaultRoof = finish?.roof ?? flatRoofColour(bd.id, bd.cls, tall, look);
       const shop = bd.parts?.length ? null : woodruffLot(bd);
+      let drop: number[] | null = null;
+      const discard = () => {
+        if (!drop) return;
+        [b.pos.length, b.col.length, style.length, base.length, clutter.length, clutterCol.length] = drop;
+        drop = null;
+      };
       for (const mass of masses) {
+      discard();
       farBox(); // one far box per mass: a podium and its tower are two boxes, not one fat one
+      if (mass.replaced) drop = [b.pos.length, b.col.length, style.length, base.length, clutter.length, clutterCol.length];
       const outer = mass.rings[0];
       farRing = outer?.flat();
       if (!outer || outer.length < 3) continue;
@@ -1118,6 +1128,8 @@ export class World {
         placed++;
       }
       }
+      // Here as well as at the top of the loop: a mass that left early must not keep its triangles.
+      discard();
     }
     farBox();
     // Shop glass emits light; washed surfaces reflect a weaker light scaled by

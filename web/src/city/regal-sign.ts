@@ -29,13 +29,23 @@ export function setRegalClock(clockMs: number) {
   return open !== was;
 }
 
+/** The night factor the theatre's own lights take: none once the cinema's window has closed. */
+export const regalNight = (night: number) => open ? night : 0;
+
 /** Past this from the sign the camera draws neither form (hysteresis keeps the edge still). */
 export const REGAL_FAR_M = 1500;
 
+/**
+ * Street level at the theatre's door, NAVD88 metres: the Atlantic Station deck (branch
+ * samsolomon/atlantic-deck). The entrance, marquee and vault hang from it; the roofs, the arch and
+ * both signs are absolute heights and stay put when it changes.
+ */
+export const regalBaseNavd88M = 276.25;
+
 // Estimated from the photographs' proportions; see docs/handoffs/regal-sign.md.
 export const regalDims = {
-  main: { x: -427, aboveFloor: 12.3, cap: 1.2, stretch: 1.38, gap: 0.27, icon: 2.1, iconGap: 0.55, standOff: 0.16 },
-  blade: { aboveFloor: 7.5, width: 1.2, height: 4.5, depth: 0.24, cap: 0.52, stretch: 1.25, pitch: 0.66, icon: 0.9 },
+  main: { x: -427, centreNavd88M: 287.3, cap: 1.2, stretch: 1.38, gap: 0.27, icon: 2.1, iconGap: 0.55, standOff: 0.16 },
+  blade: { centreNavd88M: 282.5, width: 1.2, height: 4.5, depth: 0.24, cap: 0.52, stretch: 1.25, pitch: 0.66, icon: 0.9 },
 };
 
 type Glyph = { w: number; outer: P2[]; hole?: P2[] };
@@ -87,7 +97,7 @@ export function southFaceZ(ring: P2[], x: number) {
  * Regal's name sign on the 19th Street front of the Atlantic Station cinema: the octagon R and
  * REGAL on the arch window over the canopy, and the narrow blade at the storefront's west end,
  * lettered on both faces. An accessory beside the shared generic shell, which it leaves alone.
- * Heights hang from the shell's fitted floor, so a later change to that floor carries the sign.
+ * Both signs sit at absolute heights (regalDims), so a change to the street level leaves them.
  */
 export function createRegalSign(buildings: VBuilding[], sceneZeroNavd88M: number, quality: 'low' | 'high') {
   const parent = buildings.find(b => b.id.split('/')[0] === regalParentId);
@@ -105,7 +115,7 @@ export function createRegalSign(buildings: VBuilding[], sceneZeroNavd88M: number
   const wordWidth = word.reduce((s, c) => s + letters[c].w * main.cap * main.stretch, 0) + main.gap * (word.length - 1);
   const mainWidth = main.icon + main.iconGap + wordWidth;
   const wallZ = Math.max(...[-0.5, 0, 0.5].map(t => southFaceZ(arch.rings[0], main.x + t * mainWidth)));
-  const origin = [main.x, floor + main.aboveFloor, wallZ + main.standOff] as const;
+  const origin = [main.x, main.centreNavd88M - sceneZeroNavd88M, wallZ + main.standOff] as const;
 
   // `all` is the day draw. After dark `dark` and `lit` take over, so only the faces glow.
   const all = new Builder(), dark = new Builder(), lit = new Builder();
@@ -172,7 +182,7 @@ export function createRegalSign(buildings: VBuilding[], sceneZeroNavd88M: number
   // The blade stands out from the drum's south face, its two faces looking east and west.
   const bladeX = Math.min(...drum.rings[0].map(p => p[0])) + 0.5;
   const nearZ = southFaceZ(drum.rings[0], bladeX) + 0.05;
-  const bx = bladeX - origin[0], by = floor + blade.aboveFloor - origin[1], bz = nearZ + blade.width / 2 - origin[2];
+  const bx = bladeX - origin[0], by = blade.centreNavd88M - sceneZeroNavd88M - origin[1], bz = nearZ + blade.width / 2 - origin[2];
   const half = blade.depth / 2, hw = blade.width / 2, hh = blade.height / 2;
   const face = (side: 1 | -1): Plane => (s, v, out) => [bx + side * (half + out), by + v, bz - side * s];
   // Low keeps one lettered face (east, the side seen with the main sign) on a flat panel.
@@ -223,7 +233,7 @@ export function createRegalSign(buildings: VBuilding[], sceneZeroNavd88M: number
     group,
     floor,
     setNight(night: number) {
-      const glow = open ? night : 0;
+      const glow = regalNight(night);
       day.visible = glow <= 0.02;
       cases.visible = faces.visible = !day.visible;
       faces.material.emissiveIntensity = glow * 0.9;

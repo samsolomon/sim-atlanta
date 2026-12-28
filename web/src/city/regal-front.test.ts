@@ -1,0 +1,90 @@
+import { readFileSync } from 'node:fs';
+import { Mesh, type MeshLambertMaterial } from 'three';
+import { describe, expect, it } from 'vitest';
+import type { GroundGrid } from '../terrain/grid';
+import type { TerrainCity } from '../terrain/transport-data';
+import { World, type VBuilding } from '../vignette/world';
+import { midtownFoundations } from './midtown-foundations';
+import { createRegalFront, theatreParts } from './regal-front';
+import { createRegalSign, regalParentId, setRegalClock } from './regal-sign';
+
+const context = JSON.parse(readFileSync(
+  new URL('../../../pipeline/prototypes/square-board/brookwood-south/context.json', import.meta.url), 'utf8',
+)) as { buildings: VBuilding[] };
+const zero = 323.8;
+const buildings = midtownFoundations(context as unknown as TerrainCity, zero).buildings as VBuilding[];
+const site = buildings.find(b => b.id === regalParentId)!;
+const grid = { manifest: { vertical: { sceneZeroNavd88M: zero } } } as unknown as GroundGrid;
+const meshes = (front: NonNullable<ReturnType<typeof createRegalFront>>) => front.group.children as Mesh[];
+const points = (mesh: Mesh) => {
+  const p = mesh.geometry.getAttribute('position');
+  return Array.from({ length: p.count }, (_, i) => [p.getX(i), p.getY(i), p.getZ(i)]);
+};
+
+describe.each([['low', 500], ['high', 1500]] as const)('Regal theatre front, %s', (quality, cap) => {
+  const front = createRegalFront(buildings, site, grid, quality)!;
+  const all = meshes(front).flatMap(points);
+
+  it('keeps inside the triangle budget', () => {
+    expect(all.length / 3).toBeLessThanOrEqual(cap);
+  });
+
+  it('stays inside the mapped arch height and leaves the sign in the clear', () => {
+    expect(Math.max(...all.map(p => p[1]))).toBeLessThanOrEqual(site.floorY! + 27);
+    const sign = createRegalSign(context.buildings, zero, quality)!;
+    const { x, y, z } = sign.group.position;
+    // Nothing of the front stands between the main sign and 19th Street above the vault and marquee.
+    for (let i = 0; i < all.length; i += 3) {
+      const tri = all.slice(i, i + 3);
+      const span = (axis: number) => [Math.min(...tri.map(p => p[axis])), Math.max(...tri.map(p => p[axis]))];
+      const [x0, x1] = span(0), [y0, y1] = span(1);
+      const near = x1 > x - 5.2 && x0 < x + 5.2 && y1 > y - 1.05 && y0 < y + 1.05 && span(2)[1] > z;
+      expect(near, JSON.stringify(tri)).toBe(false);
+    }
+  });
+
+  it('keeps the marquee in front of everything else at its height', () => {
+    const [shellMesh] = meshes(front);
+    const body = points(shellMesh);
+    const lip = Math.max(...meshes(front).slice(1).flatMap(points).map(p => p[2]));
+    // Nothing near the middle of the marquee band stands south of its lit face.
+    const band = body.filter(p => Math.abs(p[0] + 427) < 8 && p[1] < site.floorY! + 6);
+    expect(Math.max(...band.map(p => p[2]))).toBeLessThanOrEqual(lip + 0.01);
+  });
+
+  it('replaces the theatre parts only and keeps the shell', () => {
+    const after = front.buildings.find(b => b.id === regalParentId)!;
+    expect(after.rings).toBe(site.rings);
+    expect(after.parts!.map(p => p.id)).toEqual(site.parts!.map(p => p.id));
+    expect(after.parts!.filter(p => p.replaced).map(p => p.id).sort()).toEqual([...theatreParts].sort());
+    expect(front.buildings.filter(b => b.id !== regalParentId)).toEqual(buildings.filter(b => b !== site));
+  });
+
+  it('puts its lights out with the cinema', () => {
+    const lamps = meshes(front)[1].material as MeshLambertMaterial;
+    setRegalClock(Date.parse('2026-12-14T22:00:00-05:00'));
+    front.setNight(1);
+    expect(lamps.emissiveIntensity).toBeGreaterThan(0);
+    setRegalClock(Date.parse('2026-12-15T00:30:00-05:00'));
+    front.setNight(1);
+    expect(lamps.emissiveIntensity).toBe(0);
+  });
+});
+
+// Rooftop equipment is placed from one random sequence per building, so a replaced part has to make
+// its draws and emit nothing.
+it('leaves every other part of the shell exactly as drawn before', () => {
+  const draw = (b: VBuilding) => {
+    const bounds = { minX: -600, maxX: -300, minZ: -4500, maxZ: -4350 };
+    const w = new World({ bounds, buildings: [b], roads: [], rail: [] }, null, { cityFacades: true, terrain: 'flat', clumps: 1, lightMapMax: 256 });
+    w.buildBuildings(() => 0, 8, undefined, 'high');
+    return w.group.children.filter((o): o is Mesh => (o as Mesh).isMesh).map(m =>
+      Array.from(m.geometry.getAttribute('position').array, v => Math.round(v * 100)).join());
+  };
+  const after = createRegalFront(buildings, site, grid, 'high')!.buildings.find(b => b.id === regalParentId)!;
+  // The same shell with each replaced part emptied by hand: the same triangles, minus theirs.
+  const triangles = (strings: string[]) => new Set(strings[0].split(',').join(' ').match(/(\S+ ){8}\S+/g));
+  const before = triangles(draw(site)), kept = triangles(draw(after));
+  expect(kept.size).toBeLessThan(before.size);
+  for (const t of kept) expect(before.has(t)).toBe(true);
+});

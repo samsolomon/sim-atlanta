@@ -8140,3 +8140,11 @@ The Atlantic Station cinema now carries its own name: the orange badge and word 
 The surprise was the back of the blade. The photo we planned from shows one side only. A December 2025 Street View from the other direction shows the same letters, so both sides have them. The other catch was a parapet. The sign cleared the mapped 10 m roof of the entrance bay, but the drawn roof has a 1.1 m rim on top, which cut off the bottom of the letters until we raised it.
 
 [Photos, estimates and counts](handoffs/regal-sign.md) · Refs #1370
+
+## 2026-12-28 · A front for the cinema
+
+The Regal sign floated across rows of small apartment windows, because the whole 18-part retail
+shell drew with one generic wall. The theatre's five parts now have their own front: blank cream
+stucco, a half-round window under a thick arch, a glass vault and a curved marquee. The other
+parts are untouched. The catch was the rooftop equipment: it comes from one random sequence per
+building, so a replaced part still makes its draws and then emits nothing.
