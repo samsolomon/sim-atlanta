@@ -8068,7 +8068,7 @@ The longest newcomer caused the oddest problem. A layer decides when to stop dra
 We also learned that a sedan and a hatchback in the same blue look like one car copied twice from above. The paint dealer now treats the two as the same shape when it checks a car's neighbours.
 ## 28 December 2026 · Four trains in the Armour storage fan
 
-[The shop and storage fan by day](log/strip-armour/high-day-fan.webp) · [The same camera at night](log/strip-armour/low-night-fan.webp) · [The shunting pair and its card](log/strip-armour/high-day-shunting-card.webp)
+[Storage fan by day](log/strip-armour/high-day-close.webp) · [The same camera at night](log/strip-armour/high-night-close.webp) · [Whole yard and shop at night](log/strip-armour/high-night-wide.webp)
 
 The old board ended halfway through the lead into Armour Yard. The new track takes it through the storage ladder beside the repair shop. Four pairs of CQ400 cars are parked by the buffers and another pair occasionally shunts along the lead. The position, timing and consist on the yard card are illustrative. The Red and Gold timetable trains use their own running tracks.
 

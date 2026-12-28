@@ -2,12 +2,14 @@
 
 Refs #1309 and #1228. The yard is on `samsolomon/strip-armour`, application head `6c6d3903e`, based on integrated mask and turnback main `04781340a`. The Studio coordinator owns integration and publication. The visitor build keeps the strip off.
 
-| Tier | Day | Full night |
-| --- | --- | --- |
-| Low | [Fan and shop](../log/strip-armour/low-day-fan.webp) | [Same camera](../log/strip-armour/low-night-fan.webp) |
-| High | [Fan and shop](../log/strip-armour/high-day-fan.webp) | [Same camera](../log/strip-armour/high-night-fan.webp) |
+## Matched City comparisons
 
-The City camera is `2000,-6693,10,46,900`, clear, at 14:04 and 22:00 EST on 8 January 2027. The [shunting card](../log/strip-armour/high-day-shunting-card.webp) uses the 220 m following approach with an offset into a four-hour example cycle. The pair travels at up to 1.8 m/s and holds clear of the R16 turnout. Both tiers show four parked CQ400 pairs and one moving pair. One parked pair uses the full model on High. The other consists use the existing distant CQ400. The card marks yard position, timing and consist Illustrative. Passenger trips retain their existing source labels and Lindbergh turnback.
+| View | Low day | High day | Low full night | High full night |
+| --- | --- | --- | --- | --- |
+| Storage fan, 158 m | [Before and after](../log/strip-armour/low-day-close.webp) | [Before and after](../log/strip-armour/high-day-close.webp) | [Before and after](../log/strip-armour/low-night-close.webp) | [Before and after](../log/strip-armour/high-night-close.webp) |
+| Whole yard, 780 m | [Before and after](../log/strip-armour/low-day-wide.webp) | [Before and after](../log/strip-armour/high-day-wide.webp) | [Before and after](../log/strip-armour/low-night-wide.webp) | [Before and after](../log/strip-armour/high-night-wide.webp) |
+
+Each pair compares main `01800ad1f` with Armour application head `6c6d3903e`, using the same strip pin, clear weather, a frozen clock and a matched camera. The camera is `2219,-6668,250,70,158` at the fan and `2060,-6600,290,70,780` for the whole yard. The clocks are 15:01:05 and 23:01:05 EST on 8 January 2027, at the same phase of the four-hour example cycle. Both halves of each night plate use the same exposure lift for readability. The pair travels at up to 1.8 m/s and holds clear of the R16 turnout. Both tiers show four parked CQ400 pairs and one moving pair. One parked pair uses the full model on High. The other consists use the existing distant CQ400. The card marks yard position, timing and consist Illustrative. Passenger trips retain their existing source labels and Lindbergh turnback.
 
 The mask ledger excludes 13 audited yard polygons. The repair shop replaces the largest, `ec07c0b1` (16,596.59 m²). The other outbuildings remain part of the launch-area decisions. The shop reuses the Lab model and its referenced day and night photography. The mapped lead, storage roads and shop approach use estimated grades. See the [shop survey and night references](armour-shop.md).
 
