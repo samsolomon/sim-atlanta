@@ -49,7 +49,7 @@ export function patchLab(source: string) {
       setNight(!!night.value);
       return;
     }`);
-  replace('  if (cars.length && width < height', '  if (!kitStudy && cars.length && width < height');
+  replace('  if (lead && lead.max.z', '  if (!kitStudy && lead && lead.max.z');
   replace('  trees?.update?.(dt, camera);', '  trees?.update?.(dt, camera); kitStudy?.update?.(camera.position);');
   replace('  night.value = on ? 1 : 0;', '  night.value = on ? 1 : 0; kitStudy?.setNight?.(on);');
   // Add cool fill for long night studies. Restore the lab's normal lights

@@ -4,7 +4,7 @@ import { PAINT, carKit, carStats, farCarGeometry, packCar, strip } from './car-p
 import { COMPACT_SUV, COMPACT_SUV_PAINTS, roadCompactSuvGeometry } from './road-compact-suv';
 import { THREE_ROW_SUV, THREE_ROW_SUV_PAINTS, roadThreeRowSuvGeometry } from './road-three-row-suv';
 import { ELECTRIC_HATCH, ELECTRIC_HATCH_PAINTS, roadElectricHatchGeometry } from './road-electric-hatch';
-import { MIDSIZE_SEDAN, roadMidsizeSedanGeometry } from './road-midsize-sedan';
+import { MIDSIZE_SEDAN, MIDSIZE_SEDAN_PAINTS, roadMidsizeSedanGeometry } from './road-midsize-sedan';
 import { MINIVAN, MINIVAN_PAINTS, roadMinivanGeometry } from './road-minivan';
 import { FULL_SIZE_SUV, FULL_SIZE_SUV_PAINTS, roadFullSizeSuvGeometry } from './road-full-size-suv';
 import { OFFROAD_SUV, OFFROAD_SUV_PAINTS, roadOffroadSuvGeometry } from './road-offroad-suv';
@@ -14,21 +14,23 @@ import { HATCHBACK, HATCHBACK_PAINTS, roadHatchbackGeometry } from './road-hatch
 const cars = [
   { name: 'compact SUV', build: roadCompactSuvGeometry, size: COMPACT_SUV, paints: COMPACT_SUV_PAINTS, tub: 0.836 },
   { name: 'three-row SUV', build: roadThreeRowSuvGeometry, size: THREE_ROW_SUV, paints: THREE_ROW_SUV_PAINTS, tub: 0.867 },
-  { name: 'electric hatch', build: roadElectricHatchGeometry, size: ELECTRIC_HATCH, paints: ELECTRIC_HATCH_PAINTS, tub: 0.849, ringed: true },
+  { name: 'electric hatch', build: roadElectricHatchGeometry, size: ELECTRIC_HATCH, paints: ELECTRIC_HATCH_PAINTS, tub: 0.849, detailed: 1 },
   { name: 'hatchback', build: roadHatchbackGeometry, size: HATCHBACK, paints: HATCHBACK_PAINTS, tub: 0.73 },
+  // Its Low form is much lighter than the others', so four times Low would leave High a poor car.
+  { name: 'midsize sedan', build: roadMidsizeSedanGeometry, size: MIDSIZE_SEDAN, paints: MIDSIZE_SEDAN_PAINTS, tub: 0.80, most: 2300, detailed: 2 },
   { name: 'minivan', build: roadMinivanGeometry, size: MINIVAN, paints: MINIVAN_PAINTS, tub: 0.81, roof: 1.730 },
   { name: 'full-size SUV', build: roadFullSizeSuvGeometry, size: FULL_SIZE_SUV, paints: FULL_SIZE_SUV_PAINTS, tub: 0.93 },
   { name: 'off-road SUV', build: roadOffroadSuvGeometry, size: OFFROAD_SUV, paints: OFFROAD_SUV_PAINTS, tub: 1.05, chassis: .59, body: 1.65, hood: 1.92 },
   { name: 'electric crosshatch', build: roadElectricCrosshatchGeometry, size: ELECTRIC_CROSSHATCH, paints: ELECTRIC_CROSSHATCH_PAINTS, tub: 0.81 },
 ];
 
-describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width / 2 - .24, body: car.size.width, hood: car.size.length / 2 - .36, ringed: false, ...car })))('$name', ({ build, size, paints, tub, roof, chassis, body, hood, ringed }) => {
+describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width / 2 - .24, body: car.size.width, hood: car.size.length / 2 - .36, detailed: 0, most: 0, ...car })))('$name', ({ build, size, paints, tub, roof, chassis, body, hood, detailed, most }) => {
   const low = build({ near: false }), high = build();
   it('keeps its Low and High budgets', () => {
     const l = carStats(low), h = carStats(high);
     expect(l.triangles).toBeLessThanOrEqual(700);
     expect(l.bytes).toBeLessThanOrEqual(30_000);
-    expect(h.triangles).toBeLessThanOrEqual(4 * l.triangles);
+    expect(h.triangles).toBeLessThanOrEqual(most || 4 * l.triangles);
     expect(h.triangles).toBeGreaterThan(l.triangles);
   });
   it('packs one mesh with the attributes the shared vehicle material reads', () => {
@@ -111,10 +113,12 @@ describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width 
           const [x, y] = [0, 1].map(k => [0, 1, 2].reduce((sum, v) => sum + p.getComponent(ix[f + v], k) / 3, 0));
           ray.set(new Vector3(x, y, dir * 6), new Vector3(0, 0, -dir));
           // A High lens may carry a small detail of its own. Low and City lenses don't, so nothing
-          // may cover them, except on the electric hatch: its lamps are lit rings round a dark lens.
+          // may cover them, except two dark details: the electric hatch's lamps are lit rings round a dark
+          // lens, and the sedan's tail lamps have a dark cut between their blades. Never paint.
           const first = ray.intersectObject(mesh)[0];
           const over = kind.getX(first.face!.a);
-          if (over === 0 || name !== 'high' && !(ringed && lens === 1) && over !== lens) hidden++; else seen++;
+          if (over === 0 || name !== 'high' && !(detailed === lens && over === 4) && over !== lens) hidden++;
+          else if (over === lens) seen++;
         }
         expect.soft(hidden, `${name} ${lens === 1 ? 'headlamp' : 'tail lamp'} faces covered`).toBe(0);
         expect(seen).toBeGreaterThan(0);
@@ -131,8 +135,7 @@ describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width 
 });
 
 it.each([...cars.map(c => ({ name: c.name, g: c.build({ near: false, lean: true }), size: c.size, most: 390 })),
-  { name: 'sedan for City', g: roadMidsizeSedanGeometry({ city: true }), size: MIDSIZE_SEDAN, most: 390 },
-  { name: 'sedan for Low', g: roadMidsizeSedanGeometry(), size: MIDSIZE_SEDAN, most: 450 }])('$name: keeps its traffic budget and size', ({ g, size, most }) => {
+  { name: 'sedan for Low', g: roadMidsizeSedanGeometry({ near: false }), size: MIDSIZE_SEDAN, most: 450 }])('$name: keeps its traffic budget and size', ({ g, size, most }) => {
   // The boxy SUV these replace is 392 triangles.
   expect(carStats(g).triangles).toBeLessThanOrEqual(most);
   expect(carStats(g).bytes).toBeLessThan(18_000);
