@@ -95,12 +95,14 @@ function boxTruckFaces(near: boolean) {
     kit.lamp(s * 1.02, 1.42, cabBack + .58, .17, .05, 'x', DARK);
     kit.lamp(s * .32, 2.345, half - 1.9, .08, .05, 'z', AMBER); // cab roof marker
   }
-  // Grille, lamps and bumper.
-  const face = half - .06;
-  kit.panel([[-.52, .86, face + .012], [.52, .86, face + .012], [.50, 1.24, half - .10], [-.50, 1.24, half - .10]], TRIM, [0, 1, 0]);
-  if (near) for (const y of [.97, 1.08]) kit.lamp(0, y, half - .058 + .016, .96, .035, 'z', METAL);
-  for (const s of [-1, 1])
-    kit.panel([[s * .58, .92, half - .045], [s * .86, .92, half - .075], [s * .84, 1.24, half - .115], [s * .58, 1.24, half - .09]],
+  // Grille, lamps and bumper. The nose has a ridge at 1.02 m, so both fold over it: one flat
+  // panel would be cut through there.
+  const nose = (y: number) => half - .06 - (y < 1.02 ? (1.02 - y) / .47 * .10 : (y - 1.02) / .34 * .12);
+  for (const [lo, hi] of [[.86, 1.02], [1.02, 1.24]] as const)
+    kit.panel([[-.52, lo, nose(lo) + .010], [.52, lo, nose(lo) + .010], [.50, hi, nose(hi) + .010], [-.50, hi, nose(hi) + .010]], TRIM, [0, 1, 0]);
+  if (near) for (const y of [.97, 1.08]) kit.lamp(0, y, nose(y) + .022, .96, .035, 'z', METAL);
+  for (const s of [-1, 1]) for (const [lo, hi] of [[.92, 1.02], [1.02, 1.24]] as const)
+    kit.panel([[s * .58, lo, nose(lo) + .014], [s * .86, lo, nose(lo) + .014], [s * .84, hi, nose(hi) + .014], [s * .58, hi, nose(hi) + .014]],
       HEAD, [s * .7, 1, 0]);
   kit.box(0, .68, half - .09, 2.02, .28, .18, METAL);
   return kit;

@@ -70,7 +70,7 @@ describe.each(models)('$name', ({ name, build, size, low: ceiling, size30, sideY
       mesh.geometry.dispose();
     }
   });
-  it.runIf(name === 'work van')('lays its headlamps on the nose', () => {
+  it.runIf(name !== 'step van')('lays whole headlamps on the nose', () => {
     for (const near of [false, true]) {
       const g = build({ near });
       const position = g.getAttribute('position'), kind = g.getAttribute('aKind'), index = g.index!;
@@ -90,9 +90,11 @@ describe.each(models)('$name', ({ name, build, size, low: ceiling, size30, sideY
       expect(lamps).toBeGreaterThan(0);
       // And nothing covers them: a ray from ahead lands on each lamp.
       const mesh = new Mesh(g, new MeshBasicMaterial()), ray = new Raycaster();
-      for (const x of [-.75, -.6, .6, .75]) {
-        ray.set(new Vector3(x, .855, 8), new Vector3(0, 0, -1));
-        expect(kind.getX(ray.intersectObject(mesh)[0].face!.a), `near ${near}, x ${x}`).toBe(1);
+      // The truck's nose has a ridge at 1.02 m, so sample its lamps above, on and below it.
+      const [xs, ys] = name === 'work van' ? [[.6, .75], [.855]] : [[.6, .72, .84], [.93, 1, 1.02, 1.04, 1.12, 1.22]];
+      for (const x of xs.flatMap(x => [-x, x])) for (const y of ys) {
+        ray.set(new Vector3(x, y, 8), new Vector3(0, 0, -1));
+        expect(kind.getX(ray.intersectObject(mesh)[0].face!.a), `near ${near}, x ${x}, y ${y}`).toBe(1);
       }
       g.dispose();
     }

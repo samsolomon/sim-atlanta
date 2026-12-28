@@ -7,9 +7,9 @@ Branch `samsolomon/lab-cars`, on main `a3e6c9a92` (after #1343, #1344 and #1348)
 | Model | Lab id | High tris / bytes | Low tris / bytes | Draws | Programs added | Doc |
 | --- | --- | --- | --- | ---: | ---: | --- |
 | Work van | `workVan` | 1,512 / 60,638 | 454 / 20,014 | 1 | 0 | `docs/road-work-van.md` |
-| 16 ft box truck | `boxTruck` | 724 / 26,042 | 324 / 11,862 | 1 | 0 | `docs/road-trucks.md` |
+| 16 ft box truck | `boxTruck` | 730 / 26,230 | 330 / 12,050 | 1 | 0 | `docs/road-trucks.md` |
 | Parcel step van | `stepVan` | 634 / 21,626 | 316 / 11,054 | 1 | 0 | `docs/road-trucks.md` |
-| **All three** | | **2,870 / 108,306** | **1,094 / 42,930** | **3** | **0** | |
+| **All three** | | **2,876 / 108,494** | **1,100 / 43,118** | **3** | **0** | |
 
 No textures. These three have no `&form=city` form: the trucks' Low is already under 350 triangles, the work van's is 454.
 
@@ -20,7 +20,7 @@ High stills were compared beside the linked photos at about the same angle. The 
 | | Work van | Box truck | Step van |
 | --- | --- | --- | --- |
 | Outline | Matches. The photo van is the shorter 130 in wheelbase. No black arch cladding. | Matches. The grille is two thin bars, against a deep chrome grille. | Matches. The photo has an older MT45 nose. |
-| Roof | High roof with the step over the cab. | Box roof and corner posts read; the corners are sharper than the photo's. | Rounded roof edge as one chamfer, marker lamps present. |
+| Roof | Medium roof, as photographed, with a step up behind the cab. | Box roof and corner posts read; the corners are sharper than the photo's. | Rounded roof edge as one chamfer, marker lamps present. |
 | Wall colour | White paint and dark lower trim match. | White box with grey frame matches. | Fleet white matches. |
 | Night colour | No night photo. | No night photo. | No night photo. |
 
