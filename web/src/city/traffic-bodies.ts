@@ -26,26 +26,27 @@ interface Car {
   build(detail: { near?: boolean; lean?: boolean }): BufferGeometry;
   size: { length: number };
   paints: Record<string, CarPaint>;
-  /** Catalogue paints by tone, with their weights within it. */
+  /** Catalogue paints by tone, with their weights within it. City's sun lifts silver to near-white,
+   * so mid greys carry the most weight among the light paints. */
   tones: Record<Tone, Record<string, number>>;
 }
 export const BODIES = {
   sedan: { build: roadMidsizeSedanGeometry, size: MIDSIZE_SEDAN, paints: MIDSIZE_SEDAN_PAINTS, tones: {
-    colour: { blue: 5, red: 4 }, light: { white: 3, pearl: 2, silver: 3, metal: 2 }, dark: { black: 2, underground: 1 } } },
+    colour: { blue: 5, red: 4 }, light: { white: 2, pearl: 1, silver: 2, metal: 4 }, dark: { black: 2, underground: 1 } } },
   hatchback: { build: roadHatchbackGeometry, size: HATCHBACK, paints: HATCHBACK_PAINTS, tones: {
-    colour: { sand: 5, red: 4 }, light: { white: 3, silver: 2, urban: 1, sonic: 2, meteorite: 1 }, dark: { black: 1 } } },
+    colour: { sand: 5, red: 4 }, light: { white: 2, silver: 2, urban: 2, sonic: 2, meteorite: 1 }, dark: { black: 1 } } },
   crosshatch: { build: roadElectricCrosshatchGeometry, size: ELECTRIC_CROSSHATCH, paints: ELECTRIC_CROSSHATCH_PAINTS, tones: {
     colour: { blue: 5, red: 4 }, light: { white: 3, sage: 3, grey: 2 }, dark: { black: 1 } } },
   electricHatch: { build: roadElectricHatchGeometry, size: ELECTRIC_HATCH, paints: ELECTRIC_HATCH_PAINTS, tones: {
     colour: { green: 1 }, light: { sage: 3, white: 2, grey: 1 }, dark: { black: 1 } } },
   minivan: { build: roadMinivanGeometry, size: MINIVAN, paints: MINIVAN_PAINTS, tones: {
-    colour: { blue: 5, red: 4 }, light: { white: 3, silver: 3, sonic: 2, steel: 1 }, dark: { black: 1 } } },
+    colour: { blue: 5, red: 4 }, light: { white: 2, silver: 2, sonic: 3, steel: 1 }, dark: { black: 1 } } },
   compactSuv: { build: roadCompactSuvGeometry, size: COMPACT_SUV, paints: COMPACT_SUV_PAINTS, tones: {
-    colour: { blue: 4, green: 3, red: 3 }, light: { white: 3, silver: 3, urban: 2, meteorite: 1 }, dark: { black: 1 } } },
+    colour: { blue: 4, green: 3, red: 3 }, light: { white: 2, silver: 2, urban: 3, meteorite: 1 }, dark: { black: 1 } } },
   threeRowSuv: { build: roadThreeRowSuvGeometry, size: THREE_ROW_SUV, paints: THREE_ROW_SUV_PAINTS, tones: {
-    colour: { blue: 4, green: 3, brown: 2 }, light: { white: 3, silver: 3, grey: 2, panthera: 1 }, dark: { black: 1 } } },
+    colour: { blue: 4, green: 3, brown: 2 }, light: { white: 2, silver: 2, grey: 3, panthera: 1 }, dark: { black: 1 } } },
   fullSizeSuv: { build: roadFullSizeSuvGeometry, size: FULL_SIZE_SUV, paints: FULL_SIZE_SUV_PAINTS, tones: {
-    colour: { blue: 5, red: 4 }, light: { white: 3, pearl: 2, silver: 3, cypress: 1 }, dark: { black: 2, ash: 1 } } },
+    colour: { blue: 5, red: 4 }, light: { white: 2, pearl: 1, silver: 4, cypress: 1 }, dark: { black: 2, ash: 1 } } },
   offroadSuv: { build: roadOffroadSuvGeometry, size: OFFROAD_SUV, paints: OFFROAD_SUV_PAINTS, tones: {
     colour: { olive: 4, red: 5 }, light: { white: 4, anvil: 1 }, dark: { black: 1, granite: 1, blue: 1 } } },
 } satisfies Record<string, Car>;

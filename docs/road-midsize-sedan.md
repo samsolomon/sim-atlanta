@@ -1,10 +1,10 @@
 # Midsize sedan (Camry class)
 
-Open `/?view=models&model=midsizeSedan` or `/models.html?v=midsizeSedan`. City still draws its older sedan. No badges or lettering.
+Open `/?view=models&model=midsizeSedan` or `/models.html?v=midsizeSedan`. City traffic draws it on both tiers ([how](city-traffic-cars.md)). No badges or lettering.
 
 ![High, Low and night views](log/opus-cars/midsize-sedan-views.webp)
 
-![Seven paints on the High form](log/opus-cars/midsize-sedan-paints.webp)
+![Seven of the eight paints on the High form](log/opus-cars/midsize-sedan-paints.webp)
 
 ## Reference and dimensions
 
@@ -41,4 +41,4 @@ Cars sold in North America, in daylight:
 
 ## Paint
 
-Seven colours from [Toyota's 2026 Camry line-up](https://pressroom.toyota.com/toyota-camry-brings-bold-new-nightshade-edition-to-lineup-in-2026/): Ice Cap, Wind Chill Pearl, Midnight Black Metallic, Celestial Silver Metallic, Heavy Metal, Underground and Supersonic Red. Which ones the LE offers was not confirmed. Hex values are estimates for City's grade, not paint codes.
+Eight colours from [Toyota's 2026 Camry line-up](https://pressroom.toyota.com/toyota-camry-brings-bold-new-nightshade-edition-to-lineup-in-2026/): Ice Cap, Wind Chill Pearl, Midnight Black Metallic, Celestial Silver Metallic, Heavy Metal, Underground, Supersonic Red and Ocean Gem. Which ones the LE offers was not confirmed. Hex values are estimates for City's grade, not paint codes. Ocean Gem's is the weakest: no photo of it would load, so it follows the name alone. It is missing from the paint sheet above and shows in [City's stills](city-traffic-cars.md).
