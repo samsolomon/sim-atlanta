@@ -76,9 +76,27 @@ async function run(tier,time,west) {
     const x = west ? 1000 : 2000;
     const url = server.resolvedUrls.local[0]+'?view=city&clean&perf=silent&stripTrace=1&east=1&weather=clear'+
       '&speed=0.001&q='+tier+'&t='+time+'&cam='+x+',-6900,0,53,540';
+    // Sample through the cold load and both legs. Heap figures describe
+    // Chrome allocations, separately from the selection ledger.
+    await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+      window.joinSample = {heapPeak:0,programs:0,upgrades:0,bytes:0,triangles:0,draws:0};
+      function sampleJoin() {
+        const s = window.joinSample, t = window.stripTest, r = t?.bridge?.runtime;
+        s.heapPeak = Math.max(s.heapPeak,performance.memory.usedJSHeapSize);
+        if (t) s.programs = Math.max(s.programs,t.renderer.info.programs.length);
+        if (r) {
+          s.upgrades = Math.max(s.upgrades,r.trees?.world?.trees.length ?? 0);
+          const total = r.selection.total();
+          for (const k of ['bytes','triangles','draws']) s[k] = Math.max(s[k],total[k]);
+        }
+        requestAnimationFrame(sampleJoin);
+      }
+      requestAnimationFrame(sampleJoin);
+    `});
     await send('Page.navigate',{url});
     await sleep(550);
     await until('window.stripTest?.bridge?.ready && window.__perf?.report(false)?.phases?.some(p=>p.name==="ready")',50000);
+    const heapReady = await evaluate('performance.memory.usedJSHeapSize');
     await until('!!stripTest.bridge.runtime.detail && !stripTest.cityView.pendingTarget()',40000);
     await evaluate('('+instrument+')()');
     if (west) {
@@ -95,13 +113,18 @@ async function run(tier,time,west) {
     for (const id of ids) assert(actual.some(a=>a.id===id),tier+' missing validation for '+id);
     if (!west) checkReturn(tier,events,actual,leg);
     const charges = events.filter(e=>ids.some(id=>e.id==='near/'+id));
+    await sleep(800);
+    const sample = await evaluate('joinSample');
+    await send('HeapProfiler.enable');
+    await send('HeapProfiler.collectGarbage');
+    const heapAfterGc = await evaluate('performance.memory.usedJSHeapSize');
     const peak = {};
     const limit = tier==='low' ? [98*2**20,1500000,220] : [208*2**20,5500000,220];
     for (const [i,key] of ['bytes','triangles','draws'].entries()) {
-      peak[key] = Math.max(...charges.map(e=>e.total[key]));
+      peak[key] = Math.max(sample[key],...charges.map(e=>e.total[key]));
       assert(peak[key]>0 && peak[key]<=limit[i],key+' outside budget');
     }
-    return {tier,time,route:west?'R16':'S1/S2',peak,actual,charges,leg};
+    return {tier,time,route:west?'R16':'S1/S2',peak,programs:sample.programs,heapReady,heapAfterGc,heapPeak:sample.heapPeak,upgrades:sample.upgrades,actual,charges,leg};
   } finally { await browser.close(); browser = undefined; }
 }
 
