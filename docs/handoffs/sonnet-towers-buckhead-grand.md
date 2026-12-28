@@ -24,7 +24,7 @@ The shape follows two Wikimedia Commons photographs (both CC BY-SA 4.0):
   like the outline's straight south-south-east edge; the outline is deeper than the tower looks),
   the high roof (124 m), low roof (108 m), frame, balconies and colours. Floor pitch about 3.4 m.
 - The mast end is drawn as a narrow prow so the round balconies show from both sides, as they do
-  in the two photographs. The glass reads darker than in the photographs.
+  in the two photographs. The roof lamps are drawn as a line; the night photograph shows separate lamps.
 
 ## Cost
 
@@ -34,7 +34,9 @@ The shape follows two Wikimedia Commons photographs (both CC BY-SA 4.0):
 | High | 2,744 | 2 | 148,176 |
 | Far (shared box) | 12 | 1 | 648, one buffer shared by all towers |
 
-No textures, no library paint and no new programs in the Lab. Colours and normals are bytes
+No textures and no library paint. **One new shader program**: a hook on the lit mesh makes the frame
+and roof lamps glow white while the windows stay warm, in the same draw. City's landmark batcher
+leaves a hooked material out, so placement must either accept that or teach the batcher this glow. Colours and normals are bytes
 (`compactAttributes`). City batching and the far form are not yet tried in City.
 
 **Running total against 21,932 Low triangles** (towers so far, full form): 4,551 (+1,066; all five towers, 245,754 bytes of the 250 KB cap). Far forms: 60.

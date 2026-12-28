@@ -40,7 +40,7 @@ export function createRitzResidences(low: boolean) {
   // The office wing's floor lines are heavier than the residential shaft's.
   // Floor lines sit on the boundaries between rows of bays, so none cuts a lit bay in two.
   const wing = pitch(low, STREET, PODIUM), shaft = pitch(low, STREET, ROOF);
-  bands(t, WING, STREET + wing, PODIUM - 2, wing, low ? .9 : .7, lineColour);
+  bands(t, WING, STREET + wing, PODIUM - 2, wing, low ? .9 : .7, dark);
   bands(t, WING, PODIUM - 1.6, PODIUM, 2, 1.6, frame, .25);
   bands(t, SITE, STREET - .8, STREET, 2, .8, frame, .4);
 

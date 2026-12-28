@@ -220,3 +220,28 @@ describe.each([true, false])('Waldorf entrance canopy (low: %s)', low => {
     model.dispose();
   });
 });
+
+describe.each([true, false])('Buckhead Grand night colours (low: %s)', low => {
+  it('glows white on the frame and roof lamps only, in the same two draws', () => {
+    const model = createLandmarkScene('buckhead-grand', low);
+    const lamps = model.group.children[1] as Mesh;
+    const material = lamps.material as MeshLambertMaterial;
+    const count = material.userData.frameVertices as number;
+    const at = lamps.geometry.getAttribute('position');
+    // The frame and lamps come first and reach the mast tip; every window after them is under the low roof.
+    for (let i = 0; i < at.count; i++) {
+      if (i < count) expect(at.getY(i)).toBeGreaterThanOrEqual(100);
+      else expect(at.getY(i)).toBeLessThanOrEqual(108);
+    }
+    const shader = {
+      uniforms: {} as Record<string, { value: number }>,
+      vertexShader: '#include <common>\n#include <begin_vertex>',
+      fragmentShader: '#include <common>\n#include <emissivemap_fragment>',
+    };
+    material.onBeforeCompile(shader as never, null as never);
+    expect(shader.uniforms.uFrameVertices.value).toBe(count);
+    expect(shader.fragmentShader).toContain('if (vFrame > .5)');
+    expect(model.draws).toBe(2);
+    model.dispose();
+  });
+});
