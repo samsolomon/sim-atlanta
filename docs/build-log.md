@@ -8046,3 +8046,9 @@ Moving the grid pulled the road paint as much as 3.15 metres toward or away from
 At 21:47 on 8 January, the Red shuttle reaches Lindbergh Center. A train on the same block leaves northbound at 21:56. Fourteen pairs in the staged feed follow that nine-minute pattern. City joins the terminal calls using direction and time and labels the movement inferred. The six cars fit in the 293 m pocket south of the platforms, with about 75 m to spare at each end while the active cab changes. The unmatched 21:07 arrival heads into the mapped bore.
 
 The first replay measured a 32 cm shift even though both poses put the middle of the train at the same berth. The timetable positions each car in metres along its route shape. The pocket measures metres along the drawn rail. Carrying each car's berth position into the movement and easing the spacing onto the rail removed the shift. Refs #1347.
+
+### 2026-12-28 • The buildings behind the camera
+
+Looking north from the Buckhead join, eight distant rows held 72,696 building triangles in the budget. Turning around was only half the test. A building behind us can still cast a shadow ahead. Across 85 camera poses on High we found seven rows with points inside the sun box and none inside the main view. We now test both boxes before skipping a row, keeping its place in a dissolve so it can return in one frame. The spring Low return had 1,398,947 triangles in its frame budget. We still reserve 1,471,643 for work that cannot yield on a turn.
+
+[Looking south at 8 km on Low and High, with and without the extra visibility test](log/strip-masses.webp)

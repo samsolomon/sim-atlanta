@@ -1,0 +1,37 @@
+# Eight distant rows on the Buckhead strip
+
+[Look south before and after the turn](../log/strip-masses.webp) at City camera `1000,-6900,180,53,8000`. The pictures use the same strip build with the extra visibility test bypassed on the left and active on the right. Film grain and moving objects can vary.
+
+The strip bridge checks the actual mesh bounds of Summerhill North and east S5–S11, padded by one metre. A whole row can skip a frame only outside both the view and the upcoming sun box. The switch runs after the streaming changes and before the render passes. The placeholder still owns each fade and its index range. A reversal restores that exact state. The sun test leaves the cached shadow matrix alone.
+
+## What the saving buys
+
+`join-budget.mjs` reports both the original peak reservation and `frameTriangles`. Only ring walls and roofs count toward the difference. Ground, skirts, decks, all bytes and every draw stay charged. Three can already reject some or all of these rows by bounding sphere. This measures the available triangle allowance for work that can yield in the same frame. It does not measure a GPU speedup. Durable builds still need to fit the full reservation because the next frame can turn back. A future optional population would have to trim its visible count after the visibility test and before rendering.
+
+## Reproduce
+
+Run `pnpm data:bake` for the application proofs. Build the camera-test candidate with the existing paired strip and look files, copy the strip directory into the build, then run these from the repository root.
+
+```sh
+node web/scripts/tiles/distant-masses.mjs "$BUILD" "$EXISTING_PICTURE_DIRECTORY"
+node web/scripts/tiles/join-budget.mjs "$BUILD"
+```
+
+The browser check projected actual vertices at 85 poses per tier, including opposite orbits, reversals and passes down the east rows. All eight rows reappeared. Three Low and seven High rows had a vertex in the light box while none projected into the main view. No required row disappeared. The unit tests also cover a glancing shadow, a partial dissolve, an already-hidden row and an attempted permanent spend.
+
+Normal builds keep the strip off. No new strip bake, textures, shaders, data request or deployment is needed for this check.
+
+## Untimed Studio joins
+
+All eight rows removed 72,696 triangles from the frame allowance. Both Low reversals admitted S1 with S2 mounted. The peak figures below are independent maxima over each run. No phone timing claim follows from these runs.
+
+| Tier | Season | Route | Reserved triangles | Frame triangles | Bytes | Draws | Programs |
+|---|---|---|---:|---:|---:|---:|---:|
+| Low | March | R16 | 1,466,010 | 1,393,314 | 99,415,032 | 220 | 83 |
+| Low | March | S1/S2 | 1,471,643 | 1,398,947 | 92,661,161 | 199 | 82 |
+| Low | December | R16 | 1,466,010 | 1,393,314 | 99,415,032 | 220 | 83 |
+| Low | December | S1/S2 | 1,434,791 | 1,362,095 | 92,638,057 | 198 | 82 |
+| High | March | R16 | 2,394,761 | 2,322,065 | 193,108,216 | 220 | 98 |
+| High | March | S1/S2 | 1,806,430 | 1,733,734 | 178,395,557 | 162 | 97 |
+| High | December | R16 | 2,249,841 | 2,177,145 | 193,108,216 | 220 | 98 |
+| High | December | S1/S2 | 2,161,832 | 2,089,136 | 200,686,956 | 177 | 97 |

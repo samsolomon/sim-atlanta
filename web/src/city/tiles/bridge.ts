@@ -2,6 +2,7 @@ import { DoubleSide, Group, Mesh, MeshLambertMaterial, Plane, Vector3 } from 'th
 import { patchFacades } from '../../materials/facade';
 import type { StripHost } from '../strip-camera';
 import type { StreamHost } from '../stream/stream-city';
+import { DistantMasses } from './distant-masses';
 import { Driver, type Crossing } from './driver';
 import { nearest, StripRuntime, type Pin, type Row } from './runtime';
 import { cost, sum, type Tier } from './selection';
@@ -61,6 +62,14 @@ export class WetMaterials {
 }
 
 export class Bridge implements StripHost {
+  readonly distant = new DistantMasses();
+  // Only synchronous, reversible work can use this frame's margin. A job
+  // that can outlive a turn must still pass Selection with every row present.
+  frameCost() {
+    const total = this.runtime.selection.total();
+    if (this.runtime.selection.charged('shared')) total.triangles -= this.distant.omitted;
+    return total;
+  }
   get ready() { return this.rows.length > 0; }
   private life = new AbortController();
   driver?: Driver;

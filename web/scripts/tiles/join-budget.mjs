@@ -22,7 +22,7 @@ function instrument() {
   ledger.charge = (id,value) => {
     const ok = charge(id,value);
     if (ok && ['near/r16','near/east-s1','near/east-s2'].includes(id)) {
-      events.push({id,value,total:ledger.total(),s2:mosaic.areas.has('east-s2')});
+      events.push({id,value,total:ledger.total(),frameTriangles:bridge.frameCost().triangles,s2:mosaic.areas.has('east-s2')});
     }
     return ok;
   };
@@ -79,7 +79,7 @@ async function run(tier,time,west) {
     // Sample through the cold load and both legs. Heap figures describe
     // Chrome allocations, separately from the selection ledger.
     await send('Page.addScriptToEvaluateOnNewDocument',{source:`
-      window.joinSample = {heapPeak:0,programs:0,upgrades:0,bytes:0,triangles:0,draws:0};
+      window.joinSample = {frameTriangles:0,heapPeak:0,programs:0,upgrades:0,bytes:0,triangles:0,draws:0};
       function sampleJoin() {
         const s = window.joinSample, t = window.stripTest, r = t?.bridge?.runtime;
         s.heapPeak = Math.max(s.heapPeak,performance.memory.usedJSHeapSize);
@@ -87,6 +87,7 @@ async function run(tier,time,west) {
         if (r) {
           s.upgrades = Math.max(s.upgrades,r.trees?.world?.trees.length ?? 0);
           const total = r.selection.total();
+          s.frameTriangles = Math.max(s.frameTriangles,t.bridge.frameCost().triangles);
           for (const k of ['bytes','triangles','draws']) s[k] = Math.max(s[k],total[k]);
         }
         requestAnimationFrame(sampleJoin);
@@ -126,7 +127,9 @@ async function run(tier,time,west) {
       peak[key] = Math.max(sample[key],...charges.map(e=>e.total[key]));
       assert(peak[key]>0 && peak[key]<=limit[i],key+' outside budget');
     }
-    return {tier,time,route:west?'R16':'S1/S2',peak,programs:sample.programs,heapReady,heapAfterGc,heapPeak:sample.heapPeak,upgrades:sample.upgrades,actual,charges,leg};
+    const frameTriangles = Math.max(sample.frameTriangles,...charges.map(e=>e.frameTriangles));
+    assert(frameTriangles>0 && frameTriangles<=peak.triangles);
+    return {tier,time,frameTriangles,route:west?'R16':'S1/S2',peak,programs:sample.programs,heapReady,heapAfterGc,heapPeak:sample.heapPeak,upgrades:sample.upgrades,actual,charges,leg};
   } finally { await browser.close(); browser = undefined; }
 }
 
