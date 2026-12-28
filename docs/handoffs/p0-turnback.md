@@ -30,3 +30,7 @@ The Map now carries the linked published departure and shows when it has no time
 The browser regression reproduced both findings on the prior candidate. On the corrected build, the Map card recovered after 21:56 and City share links used the published departure. Follow resumed after the Station row request was deliberately held past the Low reveal. The 74 focused tests, 60 Mac browser tests, type check, and strip-off scan passed. Run the strip-specific regression with `node web/tests/turnback-carry.mjs PATH_TO_CAMERA_TEST_BUILD`.
 
 [Full turn with the card visible](../log/p0-turnback/high-day-full-turn.mp4). The High daytime clip compresses the nine-minute evening timetable interval. Both linked trips show the timetable tier, and the movement between them shows **Inferred**.
+
+## Return from Map during the hold
+
+During the gap, the Map card carries the published departure. On return, City uses the last known turnback position to load the track and restores the inferred card and Follow when its renderer supplies the current pose. The strip browser regression switched to Map and back at 21:50 EST on January 8. It reproduced the missing card on `16531ccb7` and verified the visible inferred card and active Follow on the corrected build. The shared report contains `return-before.log`, `return-after.log`, and `map-return-proof/map-return-follow.jpg`. A Graphics rebuild that takes more than 20 seconds remains outside the verified case.

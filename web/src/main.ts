@@ -164,7 +164,8 @@ const HOLIDAY_CARD_KEY = 'holiday-lights';
 let selectedBus: string | null = null;
 let selectedTrain: string | null = null;
 // Map carries the linked departure through the gap until its timetable position appears.
-let carriedDeparture: string | null = null;
+type TurnbackCarry = { at: { lon: number; lat: number }; plan: Turnback };
+let carriedDeparture: { id: string; turnback?: TurnbackCarry } | null = null;
 let selectedFreight: string | null = null;
 /** The passage the open freight card describes; the same id draws a new train each slot. */
 let freightCardKey = '';
@@ -259,7 +260,7 @@ function selectedAt(): { lon: number; lat: number } | null {
   return b ? b.position.value : null;
 }
 function selectedInCityArea() {
-  const at = selectedAt();
+  const at = selectedAt() ?? selectedCarriedDeparture()?.turnback?.at;
   if (!at) return false;
   const [x, z] = lonLatToScene(CITY_ORIGIN, at.lon, at.lat);
   return inCityArea(x, z);
@@ -269,8 +270,12 @@ let pendingFollow: {
   kind: 'train' | 'bus';
   id: string;
   since?: number;
-  turnback?: { at: { lon: number; lat: number }; plan: Turnback };
+  turnback?: TurnbackCarry;
 } | null = null;
+
+function selectedCarriedDeparture() {
+  return carriedDeparture?.id === selectedTrain ? carriedDeparture : null;
+}
 
 function selectedTurnback() {
   if (!__CITY_STRIP__ || !selectedTrain) return;
@@ -311,7 +316,7 @@ function startPendingFollow() {
 
 function renderTrainCard() {
   if (!selectedTrain) return;
-  if (carriedDeparture !== selectedTrain) carriedDeparture = null;
+  if (!selectedCarriedDeparture()) carriedDeparture = null;
   // After a tier handoff the card describes the vehicle now followed (or the one whose follow
   // just ended). It is a continuation, not a new tap: keep the A2c panel where the user left it.
   // Drawn-track facts are recomputed below from the train City draws now.
@@ -325,8 +330,8 @@ function renderTrainCard() {
   if (!t) {
     if (pendingFollow?.id === selectedTrain && pendingFollow.turnback)
       return showCard('<h2>Restoring Follow</h2><p class="sub">Loading the train’s track in City.</p>', true);
-    if (selectedTrain === carriedDeparture)
-      return showCard('<h2>Scheduled departure</h2><p class="sub">This trip has no timetable position at the selected time.</p>');
+    if (selectedCarriedDeparture())
+      return showCard('<h2>Scheduled departure</h2><p class="sub">This trip has no timetable position at the selected time.</p>', view3d.hidden);
     if (follow?.ended?.id === selectedTrain) return showCard('<h2>Train no longer available</h2><p class="sub">Tap another train.</p>', true);
     if (selectedTrain === params.get('train')) {
       if (selectedTrain.startsWith('marta:train:') && clock.isRealTime() && !live.firstPollComplete) {
@@ -717,8 +722,11 @@ async function openCity() {
     follow.stop();
     // The vehicle chosen on the Map supersedes even a link target that has yet to arrive.
     cancelDeferredFollowLink();
-    if (!pendingFollow?.turnback || pendingFollow.id !== carried.id)
-      pendingFollow = { kind: carried.kind, id: carried.id };
+    if (!pendingFollow?.turnback || pendingFollow.id !== carried.id) {
+      // Map has no pose in the timetable gap. Use the last City position to load the track.
+      const turnback = carried.kind === 'train' && !selectedAt() ? selectedCarriedDeparture()?.turnback : undefined;
+      pendingFollow = { kind: carried.kind, id: carried.id, turnback };
+    }
     updateFollowPanel();
   } else hideCard();
   const carriedAt = pendingFollow ? selectedAt() : null;
@@ -1053,8 +1061,9 @@ function closeCity(keepMapView = false, writeUrl = true) {
   }
   const turn = selectedTurnback();
   if (turn) {
-    carriedDeparture = turn.departure?.id ?? null;
-    selectedTrain = carriedDeparture ?? turn.arrival.id;
+    const at = selectedAt();
+    carriedDeparture = turn.departure ? { id: turn.departure.id, turnback: at ? { plan: turn, at } : undefined } : null;
+    selectedTrain = carriedDeparture?.id ?? turn.arrival.id;
     shownKey = selectedTrain;
   }
   const keep = carries(selection(), 'map', clock.isRealTime());
@@ -1459,7 +1468,7 @@ setInterval(() => {
   }
   followFromLink();
   startPendingFollow();
-  if (carriedDeparture && selectedTrain === carriedDeparture && view3d.hidden) source.update(now);
+  if (view3d.hidden && selectedCarriedDeparture()) source.update(now);
   if (selectedTrain) renderTrainCard();
   else if (selectedBus) renderBusCard();
   else if (selectedFreight) { refreshFreightCard(); if (follow) updateFollowPanel(); }

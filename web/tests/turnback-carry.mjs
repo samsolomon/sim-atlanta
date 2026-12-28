@@ -105,6 +105,19 @@ async function checkCarry() {
     assert.deepEqual({ shared, waiting: gap.includes('This trip has no timetable position'), recovered },
       { shared: departure, waiting: true, recovered: true }, gap);
   });
+  const returnToCity = await check('the waiting train card and Follow return from Map to City', async ({ evaluate, until, screenshot }) => {
+    await evaluate("document.querySelector('[data-follow]').click(); window.previousStrip = stripTest; true");
+    await until(followId(turn));
+    await evaluate("document.querySelector('.a2-three-d').click(); true");
+    await until("document.querySelector('#view3d').hidden");
+    assert.match(await evaluate(card), /This trip has no timetable position/);
+    await evaluate("document.querySelector('.a2-three-d').click(); true");
+    await until("window.stripTest && stripTest !== window.previousStrip && document.querySelector('#city-loading').hidden");
+    await until(cars(turn));
+    await until(`${showingHold} && !document.querySelector('#card').hidden`, 5000);
+    await until(followId(turn), 5000);
+    await screenshot('map-return-follow');
+  });
   const graphics = await check('Follow survives a Graphics rebuild with the Station row delayed', async ({ evaluate, until, screenshot }) => {
     await evaluate("document.querySelector('[data-follow]').click(); window.previousStrip = stripTest; true");
     await until(followId(turn));
@@ -123,7 +136,7 @@ async function checkCarry() {
     assert.match(loadingCard, /Restoring Follow/);
     await screenshot('graphics-follow-resumed');
   });
-  return map && graphics;
+  return map && returnToCity && graphics;
 }
 
 async function captureTurn() {
