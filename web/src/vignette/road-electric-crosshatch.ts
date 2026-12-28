@@ -80,7 +80,7 @@ export function roadElectricCrosshatchGeometry(detail: { near?: boolean; lean?: 
 
   const inside = [0, .6, 1.2], back = [0, .8, -1.2];
   // Low's nose turns the corner in two steps, so its lamps need a vertex at each.
-  const corner = (points: P2[]) => lean ? points.filter((_, i) => i !== 2) : points;
+  const corner = (points: P2[]) => lean ? points.filter(([x]) => x !== .865) : points;
   // One dark band across the nose with square lamps at its ends, over a bright line.
   strip(kit, shape.nose, [[-.62, .770], [0, .776], [.62, .770]], [[-.62, .682], [0, .682], [.62, .682]], BLACK, 1, inside);
   pair(kit, shape.nose, near ? [[.62, .770], [.86, .768], [1.12, .765]] : corner([[.62, .770], [.80, .768], [.865, .768], [1.12, .765]]), near ? [[.62, .682], [.86, .690], [1.12, .728]] : corner([[.62, .682], [.80, .688], [.865, .692], [1.12, .728]]), BLACK, 1, inside);
@@ -89,7 +89,7 @@ export function roadElectricCrosshatchGeometry(detail: { near?: boolean; lean?: 
     pair(kit, shape.nose, [[.575, .757], [.720, .757]], [[.575, .697], [.720, .699]], '#9aa1a4', 2, inside);
     pair(kit, shape.nose, [[.735, .757], [.900, .756]], [[.735, .699], [.900, .706]], HEAD, 2, inside);
     pair(kit, shape.nose, [[.915, .755], [1.030, .752]], [[.915, .709], [1.030, .728]], AMBER, 2, inside);
-  } else pair(kit, shape.nose, corner([[.440, .762], [.80, .760], [.865, .759], [1.03, .757]]), corner([[.440, .692], [.80, .698], [.865, .702], [1.03, .728]]), HEAD, 2, inside);
+  } else pair(kit, shape.nose, corner([[.440, .762], [.62, .761], [.80, .760], [.865, .759], [0.98, .757]]), corner([[.440, .692], [.62, .692], [.80, .698], [.865, .702], [0.98, .715]]), HEAD, 3, inside);
   line(kit, shape.nose, ([[-1.02, .706], [-.80, .664], [-.50, .650], [0, .645], [.50, .650], [.80, .664], [1.02, .706]] as P2[]).filter((_, i) => near || i !== 2 && i !== 4), near ? .032 : .036, METAL, 2, inside);
   // Black lower band, then a bright skid plate round the intake.
   // The lighter forms need a vertex where their coarse corner bends, and a little more clearance.

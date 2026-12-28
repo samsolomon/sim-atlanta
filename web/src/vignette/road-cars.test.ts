@@ -14,7 +14,7 @@ import { HATCHBACK, HATCHBACK_PAINTS, roadHatchbackGeometry } from './road-hatch
 const cars = [
   { name: 'compact SUV', build: roadCompactSuvGeometry, size: COMPACT_SUV, paints: COMPACT_SUV_PAINTS, tub: 0.836 },
   { name: 'three-row SUV', build: roadThreeRowSuvGeometry, size: THREE_ROW_SUV, paints: THREE_ROW_SUV_PAINTS, tub: 0.867 },
-  { name: 'electric hatch', build: roadElectricHatchGeometry, size: ELECTRIC_HATCH, paints: ELECTRIC_HATCH_PAINTS, tub: 0.849 },
+  { name: 'electric hatch', build: roadElectricHatchGeometry, size: ELECTRIC_HATCH, paints: ELECTRIC_HATCH_PAINTS, tub: 0.849, ringed: true },
   { name: 'hatchback', build: roadHatchbackGeometry, size: HATCHBACK, paints: HATCHBACK_PAINTS, tub: 0.73 },
   { name: 'minivan', build: roadMinivanGeometry, size: MINIVAN, paints: MINIVAN_PAINTS, tub: 0.81, roof: 1.730 },
   { name: 'full-size SUV', build: roadFullSizeSuvGeometry, size: FULL_SIZE_SUV, paints: FULL_SIZE_SUV_PAINTS, tub: 0.93 },
@@ -22,7 +22,7 @@ const cars = [
   { name: 'electric crosshatch', build: roadElectricCrosshatchGeometry, size: ELECTRIC_CROSSHATCH, paints: ELECTRIC_CROSSHATCH_PAINTS, tub: 0.81 },
 ];
 
-describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width / 2 - .24, body: car.size.width, hood: car.size.length / 2 - .36, ...car })))('$name', ({ build, size, paints, tub, roof, chassis, body, hood }) => {
+describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width / 2 - .24, body: car.size.width, hood: car.size.length / 2 - .36, ringed: false, ...car })))('$name', ({ build, size, paints, tub, roof, chassis, body, hood, ringed }) => {
   const low = build({ near: false }), high = build();
   it('keeps its Low and High budgets', () => {
     const l = carStats(low), h = carStats(high);
@@ -110,11 +110,13 @@ describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width 
           if (kind.getX(ix[f]) !== lens || n.getZ(ix[f]) * dir < .1) continue;
           const [x, y] = [0, 1].map(k => [0, 1, 2].reduce((sum, v) => sum + p.getComponent(ix[f + v], k) / 3, 0));
           ray.set(new Vector3(x, y, dir * 6), new Vector3(0, 0, -dir));
-          // A lens may carry a small detail of its own; bodywork in front of it is a fault.
+          // A High lens may carry a small detail of its own. Low and City lenses don't, so nothing
+          // may cover them, except on the electric hatch: its lamps are lit rings round a dark lens.
           const first = ray.intersectObject(mesh)[0];
-          if (kind.getX(first.face!.a) === 0) hidden++; else seen++;
+          const over = kind.getX(first.face!.a);
+          if (over === 0 || name !== 'high' && !(ringed && lens === 1) && over !== lens) hidden++; else seen++;
         }
-        expect.soft(hidden, `${name} ${lens === 1 ? 'headlamp' : 'tail lamp'} faces behind paint`).toBe(0);
+        expect.soft(hidden, `${name} ${lens === 1 ? 'headlamp' : 'tail lamp'} faces covered`).toBe(0);
         expect(seen).toBeGreaterThan(0);
       }
     }
