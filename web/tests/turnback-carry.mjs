@@ -40,6 +40,12 @@ const card = "document.querySelector('#card-content').innerText";
 const title = "document.querySelector('#card-content h2')?.textContent";
 const showingHold = `${card}.includes(${JSON.stringify(holdText)})`;
 const showingTurnTitle = `${title} === ${JSON.stringify(turnTitle)}`;
+const showingInferredTurn = `${showingTurnTitle} && (() => {
+  const position = [...document.querySelectorAll('#card-content dt')]
+    .find(label => label.textContent === 'Position')?.nextElementSibling;
+  return position?.textContent.includes(${JSON.stringify(holdText)})
+    && position.querySelector('.chip.inferred')?.textContent === 'Inferred';
+})()`;
 const cars = id => `stripTest.northCars?.()?.some(car => car.userData.trainId === ${JSON.stringify(id)})`;
 const followId = id => `stripTest.follow?.active && stripTest.follow.vehicle?.id === ${JSON.stringify(id)}`;
 const scene = (seconds) => `__scene({offsetMin:${seconds / 60}, conditions:{hour:14,cloud:0}}); true`;
@@ -94,7 +100,7 @@ async function check(name, run) {
 }
 
 async function checkCarry() {
-  const titles = await check('the turnback title matches in City, Map and their frozen links', async ({ evaluate, until, navigate, screenshot }) => {
+  const titles = await check('City, Map and their frozen links mark the turnback position Inferred', async ({ evaluate, until, navigate, screenshot }) => {
     const share = `(() => {
       document.querySelector('.a2-share').click();
       document.querySelector('[name=a2-share-mode][value=freeze]').click();
@@ -102,11 +108,11 @@ async function checkCarry() {
       document.querySelector('.a2-share').click();
       return url;
     })()`;
-    assert.equal(await evaluate(title), turnTitle, 'City card');
+    assert.ok(await evaluate(showingInferredTurn), 'City card must show the turnback title and inferred position');
     const cityLink = await evaluate(share);
     await evaluate("document.querySelector('.a2-three-d').click(); true");
     await until("document.querySelector('#view3d').hidden");
-    assert.equal(await evaluate(title), turnTitle, 'Map card');
+    assert.ok(await evaluate(showingInferredTurn), 'Map card must show the turnback title and inferred position');
     const mapLink = await evaluate(share);
     for (const link of [cityLink, mapLink]) {
       const url = new URL(link);
@@ -116,8 +122,7 @@ async function checkCarry() {
       url.searchParams.set('perf', 'silent');
       await navigate(url.href);
       const city = link === cityLink;
-      const detail = city ? showingHold : `${card}.includes('This trip has no timetable position')`;
-      await until(`${showingTurnTitle} && ${detail} && !document.querySelector('#card').hidden`);
+      await until(`${showingInferredTurn} && !document.querySelector('#card').hidden`);
       await screenshot(city ? 'shared-city-title' : 'shared-map-title');
     }
   });
@@ -159,6 +164,7 @@ async function checkCarry() {
     assert.ok(held.length > 0, 'the new Station row must still be waiting');
     await sleep(900);
     const loadingCard = await evaluate(card);
+    assert.ok(await evaluate(showingInferredTurn), 'the Graphics loading card must show the turnback title and inferred position');
     await screenshot('graphics-loading');
     releaseStation();
     await until(cars(turn));

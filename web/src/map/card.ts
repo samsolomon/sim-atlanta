@@ -25,8 +25,13 @@ const OWNERS: Record<string, string> = { NS: 'Norfolk Southern', CSXT: 'CSX', GF
 export const place = (s: string) => titleCase(s.replace(/^.*\bto\s+/i, '').replace(/\s+station\b.*$/i, ''));
 
 const turnbackTitle = (station: string) => `Turning back at ${place(station)}`;
+const turnbackEstimate = 'Estimated movement between timetable trips';
 export const turnbackWaitingCard = (station: string, message: string) =>
-  `<h2>${esc(turnbackTitle(station))}</h2><p class="sub">${esc(message)}</p>`;
+  `<h2>${esc(turnbackTitle(station))}</h2>
+   <p class="sub">${esc(message)}</p>
+   <dl class="a2-facts">
+     <div class="a2-row-fact"><dt>Position</dt><dd>${turnbackEstimate} ${chip('inferred')}</dd></div>
+   </dl>`;
 
 const ago = (ms: number, now = Date.now()) => {
   const s = Math.max(0, Math.round((now - ms) / 1000));
@@ -182,7 +187,7 @@ export function trainCard(t: TrainState, route: Route | undefined, next: Stop | 
           ? `Placed between reports, about ${Math.round(RESERVE_DELAY_MS / 1000)} s behind the latest · ${esc(report)} ${positionChip(t)}`
           : `Last reported location · ${esc(report)} ${positionChip(t)}`)
         : t.turnback
-          ? row('Position', `${t.turnback === 'matched' ? 'Estimated movement between timetable trips' : 'Estimated exit after the last scheduled stop'} ${positionChip(t)}${t.projectedFrom ? `<br>${esc(projectionText(t.projectedFrom))}` : ''}`)
+          ? row('Position', `${t.turnback === 'matched' ? turnbackEstimate : 'Estimated exit after the last scheduled stop'} ${positionChip(t)}${t.projectedFrom ? `<br>${esc(projectionText(t.projectedFrom))}` : ''}`)
           : t.projectedFrom
             ? row('Position', `${esc(projectionText(t.projectedFrom))} ${positionChip(t)}`)
             : row('Position', `Timetable; delays not shown ${positionChip(t)}`)}
