@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { MeshLambertMaterial } from 'three';
+import { MeshLambertMaterial, ShaderLib } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Builder } from '../vignette/geom';
 import { localLandmarkShell } from '../city/landmark-shell';
@@ -80,6 +80,15 @@ describe('SurfacePainter', () => {
 
 describe('shader patch', () => {
   const lambert = () => ({ vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>' });
+
+  it('adds the metal highlight after the lights, without a define of its own', () => {
+    const shader = { vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader };
+    patchSurfaceShader(shader, 'high');
+    const at = shader.fragmentShader.indexOf('sfHalf');
+    expect(at).toBeGreaterThan(shader.fragmentShader.indexOf('#include <lights_fragment_end>'));
+    expect(at).toBeLessThan(shader.fragmentShader.indexOf('vec3 outgoingLight'));
+    expect(shader.fragmentShader).toContain(`== ${SURFACE_KINDS.indexOf('metal')}.)`);
+  });
 
   it('compiles the fine detail out of the low tier', () => {
     const high = lambert(), low = lambert();

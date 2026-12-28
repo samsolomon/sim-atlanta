@@ -35,6 +35,7 @@ export const PALETTE = {
   shingle: { cedar: '#7a6048', weathered: '#8a8780' },
   concrete: { light: '#c4bfb5', board: '#b2ada3' },
   asphalt: { charcoal: '#55575a', weathered: '#6b6a66', brown: '#5e5348' },
+  metal: { silver: '#acb7c6' },
 } as const;
 
 export type Bond = 'running' | 'flemish' | 'stack' | 'english';
@@ -104,6 +105,14 @@ export const surfaces = {
   asphaltRoof(o: { colour?: Of<'asphalt'>; strength?: number } = {}) {
     return surface(`asphalt:${o.colour ?? 'charcoal'}`, 'asphalt-roof', PALETTE.asphalt[o.colour ?? 'charcoal'], 0, o.strength ?? 1);
   },
+  /**
+   * Matte architectural metal panel: no pattern, and a highlight that follows the sun.
+   * `sharpness` is the falloff's exponent (low is broad); `strength` is how much the sunlit
+   * colour can gain at the peak.
+   */
+  metal(o: { colour?: Of<'metal'>; sharpness?: number; strength?: number } = {}) {
+    return surface(`metal:${o.colour ?? 'silver'}`, 'metal', PALETTE.metal[o.colour ?? 'silver'], o.sharpness ?? 3, o.strength ?? 2.4);
+  },
 } as const;
 
 /** No pattern: the plain vertex colour. Used to keep window quads flat inside a painted wall. */
@@ -116,6 +125,6 @@ export function catalogue(): Surface[] {
     surfaces.brick({ colour: 'painted' }), surfaces.stucco(), surfaces.limestone(), surfaces.precast(),
     surfaces.granite({ colour: 'pink' }), surfaces.granite(), surfaces.curtainGlass(), surfaces.curtainGlass({ tint: 'silver' }),
     surfaces.agedCopper(), surfaces.slate(), surfaces.terracottaTile(), surfaces.clapboard(), surfaces.shingle(),
-    surfaces.concrete(), surfaces.asphaltRoof(), surfaces.graniteAshlar(),
+    surfaces.concrete(), surfaces.asphaltRoof(), surfaces.graniteAshlar(), surfaces.metal(),
   ];
 }

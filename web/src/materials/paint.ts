@@ -1,5 +1,5 @@
 import { Float16BufferAttribute, type Material, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
-import { SURFACE_GLSL } from './glsl';
+import { SURFACE_GLSL, SURFACE_SHEEN_GLSL } from './glsl';
 import type { Surface } from './library';
 
 export type SurfaceTier = 'high' | 'low';
@@ -69,5 +69,6 @@ export function patchSurfaceShader(shader: { vertexShader: string; fragmentShade
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = aSurface; vSurfacePos = position; vSurfaceNormal = normal;');
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${define}varying vec4 vSurface;\nvarying vec3 vSurfacePos;\nvarying vec3 vSurfaceNormal;\n${SURFACE_GLSL}`)
-    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = surfaceColour(vSurface, vSurfacePos, normalize(vSurfaceNormal), diffuseColor.rgb);');
+    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = surfaceColour(vSurface, vSurfacePos, normalize(vSurfaceNormal), diffuseColor.rgb);')
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${SURFACE_SHEEN_GLSL}`);
 }
