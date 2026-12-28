@@ -1,7 +1,7 @@
 # GA 400 and the Red Line: one centreline, two heights
 
 28 December 2026 · Refs #1244, #1309 · GA 400 road owner, branch samsolomon/ga400-road from `94eece258`
-Status: **proposed, signed by both owners, waiting for the lead.** No road code until then.
+Status: **separate heights and one shared rebake agreed by the coordinator. Both owners have signed. The rebake waits for the section below and the change list.** Measurements only, no road code.
 
 ## What to agree
 
@@ -35,6 +35,18 @@ Station 0 is at the Canterbury split. Metres, NAVD88. Offsets are west road / we
 
 **Shared bed grade:** 3.2% at most.
 
+## Section: the ground before and after
+
+[![Section along the Red Line and GA 400 with the strip ground now and corrected](../log/ga400-road/section.png)](../log/ga400-road/section.png)
+
+*Along the Red Line from the North Line bores to the Buckhead strip edge. Brown is the baked ground now. Dashed green is the corrected ground, computed on the bake's own 5 m grid. It has not been baked. Heights are stretched 31 times. Numbers every 10 m: [section.csv](../log/ga400-road/section.csv).*
+
+- **The bank cannot come from the ground.** It stands up to 5.7 m above the road, with its walls 1 to 3 m from the road edge, and the grid has a node every 5 m. Raising the grid there pushes ground through the road, so the track owner builds the bank as a mesh and the ground stays at road level.
+- **The other errors can be corrected.** The corrected ground stays below both roads across their full width.
+- **Rail on open ground still needs sides.** Where the bed is above the road, the grid ends up as much as 1.5 m under it, and 1.8 m at the end of the short bridge at station −610. The ballast edge or a low wall has to reach that far down.
+
+Rebuild with `python pipeline/prototypes/ga400/section.py WORLD TRACK OUT`.
+
 ## How sure each number is
 
 Source: archived USGS 3DEP returns (B2 and B3, 2018) every 5 m along [OSM axes](https://www.openstreetmap.org/copyright), smoothed as in the Canterbury table. The tier columns say `m` measured, `c` Canterbury, `d` USGS bare-earth grid, `i` interpolated.
@@ -49,7 +61,7 @@ Rebuild both files with the [survey archive](../../pipeline/prototypes/ga400/REA
 
 ## What the baked ground gets wrong
 
-Checked against the latest archived strip bake (Resurgens). Phase 2 needs one strip rebake, with a matching pack, pin and rebuild.
+Checked against the latest archived strip bake (Resurgens). The [change list](#what-the-one-rebake-must-change) says what to do about each.
 
 | Where | Error | Cause |
 |---|---|---|
@@ -60,20 +72,44 @@ Checked against the latest archived strip bake (Resurgens). Phase 2 needs one st
 | Both roads at Lenox Road | 1 to 2 m high | Same |
 | Both roads at Buckhead station | 0.5 to 0.9 m low | The station cut spreads into the road |
 
+## What the one rebake must change
+
+The lead runs it once, at integration. **Agreement: track owner pending, Phipps owner pending.**
+
+1. **Ground under both roads**, stations 330 to 3040: every node within 14.2 m of a carriageway centre goes to the road level minus 0.2 m. That is half the road plus one grid diagonal, so no cell under the road keeps an old height.
+2. **Ground under the Red Line in the open**, stations −780 to −620, −570 to −20 and 1190 to 3040: nodes within 8 m of the midline go to the bed minus 0.2 m.
+3. **Where both claim a node, the lower one wins.** Neither surface can then be buried.
+4. **Leave the ground alone** over the bores, under the Canterbury deck and the short bridge, and along the walled bank (stations 890 to 1190), apart from rule 1. Under a deck, lower it only where it would show through the bed.
+5. **Replace two old rules for the Red Line** in `pipeline/scripts/tile_reserves.py`: the `MEDIAN` height list, and the corridor rule that lowers smoothed ground by 2 m. They cause the 0.5 to 1.2 m error on open track. Gold uses the same corridor rule, and I have not measured it. The track owner decides what replaces it.
+6. **Buildings to skip**: six ids for Phipps Plaza and six for Lenox Square, in `pipeline/scripts/tile_strip_skip.json`. The copy on samsolomon/lenox-square-city holds both sets. The loader is on samsolomon/phipps-city.
+7. **Track data**: the bed heights in rule 2 come from this table and the track owner's `buckhead-track.json`. I know of nothing else from the track that has to be baked.
+8. **Keep the painted road.** It is the free far view of GA 400, including where the real road is on a bridge. Paint left under a bridge may show up close. Decide that from a still, not in this bake.
+9. **Afterwards:** pack, pin and rebuild `web/dist`. Compare the baked ground with section.csv and run the strip-off scan.
+
+The mainline south of station 330 and the ramps need no ground change. They are off by more than 0.7 m only on bridges and at bridge ends, where the deck has to start earlier than OpenStreetMap says.
+
 ## Clashes
 
-**Overhead, above a train.** Train top is bed + 0.07 + 3.92 m. "Deck top" is measured. Structural depth is not, so the last column still has to cover it.
+**Overhead, above a train.** Train top is bed + 0.07 + 3.92 m. "Deck top" is measured. The last column has to cover the bridge structure and the air gap. It is the tightest station under each deck.
 
 | Crossing | Deck top | Train top | Left for structure and air |
 |---|---:|---:|---:|
-| NS freight, station 1280 | 278.5 | 274.6 | 3.9 |
-| Gold Line, station 1300–1320 | 284.2 | 275.2 | 9.0 |
-| Bynum footbridge, station 1480 | 282.7 | 279.8 | 2.9 |
+| NS freight, station 1267 | 278.4 | 274.5 | 3.9 |
+| Gold Line, station 1300–1315 | 284.5 | 275.1 | 9.3 |
+| Bynum footbridge, station 1485 | 282.5 | 279.9 | 2.6 |
 | Financial Center, south mouth | 293.0 (assumed opening) | 290.5 | 2.5 |
-| Peachtree, station 2100–2120 | 302.8 | 296.2 | 6.6 |
-| Lenox Road, station 2640 | 292.7 | 289.2 | 3.5 |
+| Peachtree, station 2090–2130 | 302.6 | 296.1 | 6.5 |
+| Lenox Road, station 2625 | 292.5 | 289.5 | 3.0 |
 
-Bynum is the tightest measured crossing: a 1 m deck would leave about 1.9 m, against the 0.90 m minimum the track owner uses.
+**Bridge depth.** The lidar shows deck tops and nothing beneath them, so depth comes from the [National Bridge Inventory](https://www.fhwa.dot.gov/bridge/nbi.cfm) where it has the bridge. It lists the lowest clearance over the road.
+
+| Bridge | Inventory | What it means here |
+|---|---|---|
+| Peachtree, 12107330 | 7.31 m clear, 3 spans, longest 25.9 m, prestressed girders, 1992 | Deck and girders at most 2.8 m. At least 3.7 m free above a train |
+| Lenox Road, 12107340 | 5.28 m clear, 3 spans, longest 22.9 m, prestressed girders, 1992 | At most 3.0 m deep near station 2625. That limit alone does not prove clearance. A 1.5 m depth, my estimate for that span, leaves 1.5 m |
+| NS freight and Bynum | Not listed | Unknown. To keep the track owner's 0.90 m gap, NS can be up to 3.0 m deep and Bynum up to 1.7 m |
+
+The inventory calls Lenox Road "SR 141 (LOOP-CONN)". Its recorded latitude places it at z −10,896.
 
 **The Red deck over the west carriageway** (stations 660–700): with the 1.45 m girder, 8.7 m clear at the tighter track. No rail pier may stand in the west road between stations 620 and 770, where the tracks cross it at a shallow angle.
 
@@ -86,9 +122,27 @@ Bynum is the tightest measured crossing: a 1 m deck would leave about 1.9 m, aga
 **Lindbergh to Buckhead.**
 
 - GA 400 and the tracks are separate until station 660. The highway passes about 800 m east of Lindbergh station, so the two do not share a structure there.
-- The road is on bridges at Sidney Marcus, over I-85 and over Creek Walk. Under them the ground stays. The old road paint must go.
-- The Sidney Marcus and I-85 ramps meet the mainline at z −7950, −8084, −8199 and −8538. I have measured the mainline there, not the ramps.
+- The road is on bridges at Sidney Marcus, over I-85 and over Creek Walk. Under them the ground stays.
+- The Sidney Marcus and I-85 ramps meet the mainline at z −7950, −8084, −8199 and −8538. The ramps are now measured (below).
 - The accepted northbound landing at z −7705 (266.55 m) still fits: this table has 266.5 m there.
+
+## Ramps
+
+[ramps.csv](../../pipeline/prototypes/ga400/ramps.csv) has a level every 5 m on the 54 Lenox and Sidney Marcus ways, from the same survey. Rebuild it with `python pipeline/prototypes/ga400/ramps.py ARCHIVE`. Two runs gave identical bytes. An end with no return of its own takes the level of the way it joins.
+
+| Where a ramp meets the mainline | Ramp | Mainline |
+|---|---:|---:|
+| Northbound, z −8084 | 269.19 | 269.33 |
+| Southbound, z −8199 | 272.87 | 272.76 |
+| Southbound, z −8538 | 277.96 | 277.93 |
+| Northbound, z −8709 | 275.52 | 275.61 |
+| Southbound, z −10440 | 293.21 | 293.22 |
+| Northbound, z −10443 | 292.81 | 292.77 |
+
+- **Every ramp agrees with the mainline within 0.14 m**, so the joins need no invented heights.
+- **Lenox Road deck:** 292.1 to 293.2, about 8 to 9 m above the baked ground.
+- **I-85 to GA 400 north flyover:** the highest ramp, 279.8 at its top and up to 27 m above the ground, with a 6.3% grade.
+- **Weakest numbers:** north of z −11025 the Lenox ramps use the bare-earth grid. The two that run to the strip edge have rows past it, which must be clipped.
 
 ## Price
 
@@ -121,8 +175,9 @@ GA 400 costs about **4.4 triangles per metre of carriageway**. That is the packe
 1. **Track owner:** keep the vertical curve smooth under the Financial Center near station 2010, where the interpolated grade changes by 1.2% in 10 m.
 2. **Track owner:** the North Line seam at z −8040 is outside this table. They report 260.35 there implies a 6.3% climb, and are regrading it under cover.
 3. **Building owner:** Financial Center opening heights and wall positions are assumptions.
-4. **Me, before road code:** ramp levels, bridge depths at Bynum, NS and Lenox Road, and a check of the OSM axes against imagery.
-5. **Lead:** one strip rebake for the rail bank and both roads, shared with the track owner. Current totals for each view.
+4. **Me, before road code:** a check of the OSM axes against imagery, and current totals for each view. Both are under way.
+5. **Lead:** the one rebake, once the change list is agreed.
+6. **Anyone with a source:** structural depth at NS and Bynum.
 
 ## Through rail ties · 28 December 2026
 
@@ -182,4 +237,4 @@ The old 260.35 m endpoint at −8040 was inferred inside the bore. It would requ
 
 - GA 400 road owner: signed 28 December 2026 on the midline, road levels, `design_bed`, berth, bank wall split and west road exclusion. The through ties outside the median are the track owner's, and I have not checked them
 - Track owner: signed 28 December 2026 on the midline, design_bed, berth, bank wall split, west road exclusion and through ties above
-- Lead: pending
+- Lead and coordinator: separate heights in one table, and one shared rebake, agreed in principle 28 December 2026. Rebake on hold until the coordinator has seen the section
