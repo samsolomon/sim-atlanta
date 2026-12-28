@@ -1,6 +1,6 @@
 # Phipps Plaza in the City strip (flag off)
 
-28 December 2026 · Refs #1309 and #1228. Branch `samsolomon/phipps-city`. **Code and focused tests only. No strip bake, build, strip-off scan or City render yet.**
+28 December 2026 · Refs #1309 and #1228. Branch `samsolomon/phipps-city`. **Code, focused tests and the strip-off scan. No strip bake or City render yet.**
 
 ## Price, per view
 
@@ -36,4 +36,5 @@ Roofs are 3DEP absolute heights (294 m NAVD88 frame), so they are not hung from 
 ## Open
 
 - The six ids are in `pipeline/scripts/tile_strip_skip.json`. The lead runs one shared strip bake and pin at integration. **Deploy note:** this needs that bake, repack, pin and `web/dist` rebuild; on the old pin the model draws over the generic shells.
-- Not checked: any City render (day, night, near/far switch, z-fighting, the wing and tower neighbours), the night glow strength, program and draw counts, the join budget run, `CHECK_STRIP_OFF=1`, stills beside photos.
+- Not checked: any City render (day, night, near/far switch, z-fighting, the wing and tower neighbours), the night glow strength, program and draw counts, the join budget run, stills beside photos.
+- Heavy runs on 28 December: two `CHECK_STRIP_OFF=1` app builds under the lock, seconds each. The first found `phipps.ts` running code at module load (one leak); the second passed with 0 leaks in 45 outputs.
