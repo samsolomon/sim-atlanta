@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DoubleSide, Raycaster, Vector3, Mesh, MeshBasicMaterial, type BufferGeometry } from 'three';
+import { DoubleSide, Raycaster, Triangle, Vector3, Mesh, MeshBasicMaterial, type BufferGeometry } from 'three';
 import { WORK_VAN, roadWorkVanGeometry } from './road-work-van';
 import { BOX_TRUCK, STEP_VAN, roadBoxTruckGeometry, roadStepVanGeometry } from './road-trucks';
 
@@ -68,6 +68,33 @@ describe.each(models)('$name', ({ name, build, size, low: ceiling, size30, sideY
         expect(ray.intersectObject(mesh)[0]?.point.z ?? -9, `near ${near}, y ${y.toFixed(2)}`).toBeGreaterThan(2);
       }
       mesh.geometry.dispose();
+    }
+  });
+  it.runIf(name === 'work van')('lays its headlamps on the nose', () => {
+    for (const near of [false, true]) {
+      const g = build({ near });
+      const position = g.getAttribute('position'), kind = g.getAttribute('aKind'), index = g.index!;
+      const point = (i: number) => new Vector3().fromBufferAttribute(position, i);
+      const body: Triangle[] = [];
+      for (let i = 0; i < index.count; i += 3)
+        if (kind.getX(index.getX(i)) !== 1) body.push(new Triangle(point(index.getX(i)), point(index.getX(i + 1)), point(index.getX(i + 2))));
+      const at = new Vector3();
+      let lamps = 0;
+      for (let i = 0; i < position.count; i++) {
+        if (kind.getX(i) !== 1) continue;
+        const p = point(i);
+        lamps++;
+        const gap = Math.min(...body.map(t => t.closestPointToPoint(p, at).distanceTo(p)));
+        expect(gap, `near ${near}, lamp at ${p.toArray().map(v => v.toFixed(2))}`).toBeLessThan(.04);
+      }
+      expect(lamps).toBeGreaterThan(0);
+      // And nothing covers them: a ray from ahead lands on each lamp.
+      const mesh = new Mesh(g, new MeshBasicMaterial()), ray = new Raycaster();
+      for (const x of [-.75, -.6, .6, .75]) {
+        ray.set(new Vector3(x, .855, 8), new Vector3(0, 0, -1));
+        expect(kind.getX(ray.intersectObject(mesh)[0].face!.a), `near ${near}, x ${x}`).toBe(1);
+      }
+      g.dispose();
     }
   });
   it('faces outwards from every side and from above', () => {

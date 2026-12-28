@@ -63,9 +63,9 @@ export const WORK_VAN_SPEC: SuvSpec = {
       // Tall tail lamps on the rear corners.
       kit.panel([[s * .83, .95, rear], [s * .99, .95, rear], [s * .985, 1.60, rear], [s * .86, 1.60, rear]], TAIL,
         [s * .9, 1.2, 0]);
-      // Swept headlamps.
-      kit.panel([[s * .50, .99, front], [s * .84, .92, front], [s * .84, 1.0, front], [s * .50, 1.08, front]].map(
-        ([x, y]): V => [x, y, front]), HEAD, [s * .6, 1, 0]);
+      // Swept headlamps, on the flat of the nose below where the hood starts.
+      kit.panel([[s * .53, .81], [s * .82, .79], [s * .82, .905], [s * .53, .92]].map(([x, y]): V => [x, y, front]),
+        HEAD, [s * .6, 1, 0]);
       // Big black door mirrors.
       mirror(kit, s * 1.02, 1.48, 1.92, { w: .20, h: .34, l: .14, colour: TRIM });
       if (!near) continue;
@@ -74,8 +74,8 @@ export const WORK_VAN_SPEC: SuvSpec = {
       for (const z of [-.95, .25, .90]) kit.lamp(s * (w + .006), 1.02, z, .016, .46, 'x', DARK);
       for (const z of [.12, .98]) kit.lamp(s * (w + .008), 1.14, z, .17, .035, 'x', TRIM);
     }
-    // Black grille and bumper.
-    kit.panel([[-.46, .99, front], [.46, .99, front], [.50, .80, front], [.34, .66, front], [-.34, .66, front],
+    // Black grille and bumper. The grille stays on the flat of the nose.
+    kit.panel([[-.46, .93, front], [.46, .93, front], [.50, .80, front], [.34, .66, front], [-.34, .66, front],
       [-.50, .80, front]], DARK, [0, .8, 0]);
     kit.panel([[-.84, .66, front + .002], [.84, .66, front + .002], [.80, .42, front + .002], [-.80, .42, front + .002]],
       TRIM, [0, .5, 0]);

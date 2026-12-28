@@ -1324,6 +1324,13 @@ const R2_VIEWS: Record<string, ViewPreset> = {
   '¾ rear': { pos: [-7.7, 3.8, -6.6], target: [0, .84, 0], fov: 32 },
   'Top': { pos: [.01, 11, 0], target: [0, 0, 0], fov: 30 },
 };
+/** The work van is 6 m long: the car presets, held wider in a narrow window. */
+const VAN_VIEWS: Record<string, ViewPreset> = {
+  ...R2_VIEWS,
+  '¾ front': { ...R2_VIEWS['¾ front'], minAspect: 1.25 },
+  'Side': { ...R2_VIEWS['Side'], minAspect: 1.3 },
+  '¾ rear': { ...R2_VIEWS['¾ rear'], minAspect: 1.25 },
+};
 /** The trucks are up to 8.3 m long and 3.2 m tall. */
 const TRUCK_VIEWS: Record<string, ViewPreset> = {
   'Front': { pos: [0, 2.6, 15], target: [0, 1.6, 0], fov: 26 },
@@ -1409,7 +1416,7 @@ function setModel(id: Model) {
     }
   }
   camera.far = id === 'crescent' ? 1800 : isLandmark(id) ? 900 : 400;
-  presets = isLandmark(id) ? LANDMARKS[id].views : id === 'freightIntermodal' ? STRIP_VIEWS : isMaterial(id) ? MATERIAL_VIEWS : isHouse(id) ? HOUSE_VIEWS : isLandscape(id) ? LANDSCAPE_VIEWS : id === 'crescent' || id === 's70' || isFreightModel(id) || isPassengerUnit(id) ? passengerViews : ({ cq400: TRAIN_VIEWS, xn40: BUS_VIEWS, xn40Rapid: BUS_VIEWS, xpressCoach: BUS_VIEWS, xe60: passengerViews, semi589: SEMI_VIEWS, f150: PICKUP_VIEWS, compactSuv: R2_VIEWS, threeRowSuv: R2_VIEWS, electricHatch: R2_VIEWS, hatchback: R2_VIEWS, midsizeSedan: R2_VIEWS, minivan: R2_VIEWS, workVan: R2_VIEWS, boxTruck: TRUCK_VIEWS, stepVan: TRUCK_VIEWS, fullSizeSuv: R2_VIEWS, offroadSuv: R2_VIEWS, electricCrosshatch: R2_VIEWS, r2Like: R2_VIEWS, robotaxi: TAXI_VIEWS, modelYLike: CROSSOVER_VIEWS, modelYPremium: CROSSOVER_VIEWS, walker: FIGURE_VIEWS, cyclist: FIGURE_VIEWS, generic: TRAIN_VIEWS, ginkgo: TRAIN_VIEWS } as Record<string, Record<string, ViewPreset>>)[id];
+  presets = isLandmark(id) ? LANDMARKS[id].views : id === 'freightIntermodal' ? STRIP_VIEWS : isMaterial(id) ? MATERIAL_VIEWS : isHouse(id) ? HOUSE_VIEWS : isLandscape(id) ? LANDSCAPE_VIEWS : id === 'crescent' || id === 's70' || isFreightModel(id) || isPassengerUnit(id) ? passengerViews : ({ cq400: TRAIN_VIEWS, xn40: BUS_VIEWS, xn40Rapid: BUS_VIEWS, xpressCoach: BUS_VIEWS, xe60: passengerViews, semi589: SEMI_VIEWS, f150: PICKUP_VIEWS, compactSuv: R2_VIEWS, threeRowSuv: R2_VIEWS, electricHatch: R2_VIEWS, hatchback: R2_VIEWS, midsizeSedan: R2_VIEWS, minivan: R2_VIEWS, workVan: VAN_VIEWS, boxTruck: TRUCK_VIEWS, stepVan: TRUCK_VIEWS, fullSizeSuv: R2_VIEWS, offroadSuv: R2_VIEWS, electricCrosshatch: R2_VIEWS, r2Like: R2_VIEWS, robotaxi: TAXI_VIEWS, modelYLike: CROSSOVER_VIEWS, modelYPremium: CROSSOVER_VIEWS, walker: FIGURE_VIEWS, cyclist: FIGURE_VIEWS, generic: TRAIN_VIEWS, ginkgo: TRAIN_VIEWS } as Record<string, Record<string, ViewPreset>>)[id];
   modelSelect.value = entry;
   renderingButtons();
   document.querySelectorAll<HTMLButtonElement>('[data-model]').forEach(button =>

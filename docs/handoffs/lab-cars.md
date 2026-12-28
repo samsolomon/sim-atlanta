@@ -33,7 +33,8 @@ One sheet per model in `docs/log/lab-cars/`, plus `paint.webp` (tint only on pai
 - **Shared parts:** all three use main's `car-parts.ts` unchanged; the work van uses its mirrors and the station builder in `road-suv.ts`. Truck wheels pass `open: true` so the open frame shows a closed inner face.
 - **One change to shared Lab behaviour:** on a portrait phone, road cars built by the Lab's `roadCar` are now framed whole. Before, the automatic fit took the leading 35%, as for a train. This covers opus-cars' nine as well.
 - **Dropped:** this branch's compact SUV (main has it) and minivan (not approved; main has opus-cars').
-- **Review:** `pnpm review` findings fixed: a slot under the van's windscreen, triplicated cab markers, narrow-window cropping of the truck views, and the stale electric plan.
+- **Review:** `pnpm review` findings fixed: a slot under the van's windscreen and headlamps that floated ahead of its nose, the van's Side view in a square window, triplicated cab markers, narrow-window cropping of the truck views, and the stale electric plan.
+- **Review state:** two `pnpm review` rounds, the most the charter allows. The second round's two fixes (the van's side views in a square window, and its headlamps) have tests or screenshots but no third review.
 - **City:** `lab-cars-city-plan.md`, partly superseded; see its first note.
 - **Sources:** several dimension figures were seen only as search summaries; each doc marks them.
 - **Gaps:** no night photo for any model; thin photo angles, listed in each doc.
