@@ -1,6 +1,12 @@
 # Eight distant rows on the Buckhead strip
 
-[Look south before and after the turn](../log/strip-masses.webp) at City camera `1000,-6900,180,53,8000`. The pictures use the same strip build with the extra visibility test bypassed on the left and active on the right. Film grain and moving objects can vary.
+[Look south with the rows restored](../log/strip-masses.webp) at City camera `1000,-6900,180,53,8000`. The pictures use the same strip build with the extra visibility test bypassed on the left and active on the right. Both captures wait for the same settled areas and hold the film-grain phase. The clock runs at 0.001× on 30 March 2027 at 18:02:22 UTC.
+
+## The horizon check
+
+At Low, two settled bypass frames 3.41 seconds apart had a mean absolute channel difference of 2.0514 out of 255 in the top 160 rows of the 1280 × 800 image. One pixel changed by more than 25 in any channel. Comparing the first bypass to the enabled frame gave 2.0505 and two pixels. Both comparisons let grain animate. Across the full image the means were 2.4105 and 2.4095.
+
+The first gallery had 10,589 such pixels at the horizon. An early bypass-only pair reproduced the change with 35,497 pixels as Midtown Central and Upper dissolved and Brookwood South mounted. All eight candidate rows remained enabled throughout that control. The original captures had no fade log. For the replacement pair we waited until the placeholder reported no active dissolve and held only the grade shader’s grain time constant. On each tier all 1,024,000 pixels of the two original PNGs then matched exactly before resizing and WebP encoding.
 
 The strip bridge checks the actual mesh bounds of Summerhill North and east S5–S11, padded by one metre. A whole row can skip a frame only outside both the view and the upcoming sun box. The switch runs after the streaming changes and before the render passes. The placeholder still owns each fade and its index range. A reversal restores that exact state. The sun test leaves the cached shadow matrix alone.
 
