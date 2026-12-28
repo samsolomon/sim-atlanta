@@ -1279,12 +1279,12 @@ export class World {
 
   private canopy?: THREE.InstancedMesh;
   private pines?: THREE.InstancedMesh;
-  private trunks?: THREE.InstancedMesh;
+  protected trunks?: THREE.InstancedMesh;
   /** Limbs and see-through crowns of the thinning and bare broadleaves; `walkBare` holds the Kendeda walk's. */
   private bare?: BareCrowns;
   private walkBare?: BareCrowns;
   /** True while some trunk stands in its winter shape. */
-  private trunksBare = false;
+  protected trunksBare = false;
   private detail = { farTrees: false, branchShadows: true, farLamps: false };
   /**
    * Level-of-detail hook for the generic trees (phone performance). `farTrees` hides the
@@ -1299,7 +1299,7 @@ export class World {
   private applyBranchVisibility() {
     for (const b of [this.bare, this.walkBare]) b?.show(this.detail.farTrees, this.detail.branchShadows);
   }
-  private seasonDoy = -1;
+  protected seasonDoy = -1;
 
   /**
    * Dress the trees for a day of the year. About a quarter are evergreen (loblolly pines and
