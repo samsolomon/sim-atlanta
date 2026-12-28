@@ -8018,7 +8018,7 @@ The surprise was silver. The City's afternoon sun lifts it almost to white, so a
 
 ### 2026-12-28 · A crossover and a small pickup for the Lab
 
-[Both beside today's cars at City size](log/opus-cars/pair5-city-low.webp) · [Crossover](log/opus-cars/compact-crossover-views.webp) · [Pickup](log/opus-cars/midsize-pickup-views.webp)
+[Both beside City's older boxy SUV and full-size pickup](log/opus-cars/pair5-city-low.webp) · [Crossover](log/opus-cars/compact-crossover-views.webp) · [Pickup](log/opus-cars/midsize-pickup-views.webp)
 
 Two of the most common shapes on an American road were still missing: a RAV4-size crossover and a Tacoma-size pickup. Both are now in the Model Lab, at 682 and 638 triangles in their Low form. City doesn't draw them yet.
 

@@ -13,7 +13,7 @@ Refs #1071. City is unchanged: nothing places this truck yet. Study, sources and
 
 - **City form:** passes the 390-triangle and 18 KB tests.
 - **Beside photos:** [day and night from three photo angles](../log/opus-cars/midsize-pickup-photo-angles.webp). The study links the photo for each row and lists the differences.
-- **City size:** [next to today's car at the same Low camera, by day, in winter overcast and at night](../log/opus-cars/pair5-city-low.webp).
+- **City size:** [next to City's full-size pickup at the same Low camera, by day, in winter overcast and at night](../log/opus-cars/pair5-city-low.webp).
 - **Paint:** [eight Toyota colours](../log/opus-cars/midsize-pickup-paints.webp), tinted per instance.
 - **Shared code:** `carShell` takes an optional `bed`, which draws an open bed in place of the tail deck. The other cars don't set it.
 - **Known limits:** the bed is about 14 cm shallower than the real one. No night photo was found. In Low the wheels are plain discs.

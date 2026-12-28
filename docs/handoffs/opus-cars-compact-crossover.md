@@ -12,6 +12,6 @@ Refs #1071. City is unchanged: nothing places this car yet. Study, sources and e
 | Textures and programs added | 0 | 0 | 0 |
 
 - **Beside photos:** [day and night from three photo angles](../log/opus-cars/compact-crossover-photo-angles.webp). The study links the photo for each row and lists the differences.
-- **City size:** [next to today's car at the same Low camera, by day, in winter overcast and at night](../log/opus-cars/pair5-city-low.webp).
+- **City size:** [next to the boxy SUV City drew before #1355 at the same Low camera, by day, in winter overcast and at night](../log/opus-cars/pair5-city-low.webp).
 - **Paint:** [eight Toyota colours](../log/opus-cars/compact-crossover-paints.webp), tinted per instance.
 - **Known limits:** no night photo was found. The measured photos show a Japanese-market car. In Low the wheels are plain discs.
