@@ -139,7 +139,19 @@ export function carShape(shell: Shell, near: boolean): CarShape {
     return [sign * (u + lift * lean), y, profile(y) - dir * depth * turn(s, round) + dir * lift * (1 - .6 * lean)];
   }, near ? { curved: true } : {});
   return {
-    side: s => (z, y, lift) => [s * (width(z, y) + lift), y, z],
+    side: s => (z, y, over) => {
+      // Past the seam the side runs on round the corner, so nothing hangs in the air beyond it.
+      for (const [face, spec, dir] of [[faces.nose, nose, 1], [faces.tail, tail, -1]] as const) {
+        const tip = face(y)[0], seam = tip - dir * spec.depth;
+        if (y > body(seam)[1] || dir * (z - seam) <= 0) continue;
+        const left = Math.min(1, Math.max(0, dir * (tip - z) / spec.depth));
+        const share = (1 - (1 - left) ** spec.round) ** (1 / spec.round), lean = share ** spec.round;
+        return [s * (bodyX(seam, y) * share + over * lean), y, tip - dir * spec.depth * left + dir * over * (1 - .6 * lean)];
+      }
+      // The cabin twists between belt and roof, so its flat facets stand further from a chord.
+      const lift = over + (y > body(z)[1] + .02 ? near ? .010 : .016 : 0);
+      return [s * (width(z, y) + lift), y, z];
+    },
     nose: end(y => faces.nose(y)[0], nose.depth, nose.round, 1, bodyX),
     tail: end(y => faces.tail(y)[0], tail.depth, tail.round, -1, bodyX),
     screen: end(y => faces.screen(y)[0], cabin.screenDepth, cabin.round, 1, cabinX),
@@ -168,6 +180,8 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
   const faces = { nose: curve(shell.nose.face), tail: curve(shell.tail.face), screen: curve(cabin.screen), back: curve(cabin.back) };
   /** The station where a height on an end meets the side. */
   const seam = (which: 'nose' | 'tail', y: number) => faces[which](y)[0] - (which === 'nose' ? 1 : -1) * shell[which].depth;
+  if (seam('nose', rocker) < axles[1] + arch || seam('tail', rocker) > axles[0] - arch)
+    throw new Error('A bumper corner starts inside its wheel arch');
   const solve = (guess: number, height: (z: number) => number, station: (y: number) => number) => {
     let z = guess;
     for (let i = 0; i < 24; i++) z = mix(z, station(height(z)), .7);
@@ -202,8 +216,18 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
   const tableZ = near ? shell.body.map(r => r[0]) : shell.low.body;
   const stations = [...arches, ...tableZ.filter(z => arches.every(a => Math.abs(a - z) > .06))]
     .filter(z => z > lo && z < hi).sort((a, b) => a - b);
+  // The hood, the shelf and the deck are cut at the table stations only. The side's top edge keeps to
+  // their straight edges in between, so no gap opens along the shoulder.
+  const nodes = [ends[0][0], ...tableZ.filter(z => z > ends[0][0] && z < ends[0][1]).sort((a, b) => a - b), ends[0][1]];
+  const shoulder = (z: number) => {
+    const i = Math.max(1, nodes.findIndex(n => n >= z - 1e-9)), [a, b] = [nodes[i - 1], nodes[i]], f = (z - a) / (b - a);
+    const [p, q] = [body(a), body(b)];
+    return [mix(p[1], q[1], f), mix(p[2], q[2], f)];
+  };
   for (const s of [-1, 1]) {
-    const point = (z: number, j: number): V => { const y = rows[j](z); return [s * shape.width(z, Math.min(y, rows[0](z))), y, z]; };
+    const point = (z: number, j: number): V => {
+      if (j === 0) { const [y, x] = shoulder(z); return [s * x, y, z]; }
+      const y = rows[j](z); return [s * shape.width(z, Math.min(y, rows[0](z))), y, z]; };
     const column = (z: number) => rows.map((_, j) => point(z, j));
     const grid = [ends.map((e, j) => point(e[0], j)), ...stations.map(column), ends.map((e, j) => point(e[1], j))];
     if (near) for (const col of grid) col.push([col[3][0] - s * .13, col[3][1], col[3][2]]);
@@ -229,6 +253,13 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
     for (const s of [-1, 1]) {
       const grid = heights.map((y, i) => across.map((t): V => {
         if (i === 0) return brow(which, s, t, ends[0][e]);
+        // On the seam, keep to the side's own straight edge between its corners.
+        if (t === 1) {
+          const j = Math.min(rows.length - 1, Math.max(1, ends.findIndex((z, k) => rows[k](z[e]) <= y + 1e-6)));
+          const [a, b] = [j - 1, j].map(k => { const z = ends[k][e], v = rows[k](z); return [s * shape.width(z, Math.min(v, rows[0](z))), v, z]; });
+          const f = (a[1] - y) / Math.max(1e-6, a[1] - b[1]);
+          return [mix(a[0], b[0], f), y, mix(a[2], b[2], f)];
+        }
         const z0 = seam(which, y);
         return [s * shape.width(z0, y) * t, y, z0 + dir * spec.depth * (1 - turn(t, spec.round))];
       }));
@@ -285,14 +316,18 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
     const levels = uniq([0, ...(near ? [.35, .7] : []), ...glass, 1]);
     const cols = which === 'screen' ? frontCols : rearCols;
     for (const s of [-1, 1]) {
+      // The outer edge is the cabin side's own straight edge.
+      const [foot, head] = [0, 1].map(t => cabinPoint(at(t), t, s));
       const grid = levels.map(t => cols.map((c): V => {
+        if (c === 1) return [mix(foot[0], head[0], t), mix(foot[1], head[1], t), mix(foot[2], head[2], t)];
         const z = at(t), y = cabY(z, t), w = shape.width(z, Math.max(y, body(z)[1] + 2e-6)), [centre, edgeY] = roof(at(1));
         return [s * w * c, y + t * (centre - edgeY) * (1 - c ** 2.5), z + dir * depth * (1 - turn(c, cabin.round))];
       }));
       quads(grid, (i, j) => {
         const t = (levels[i] + levels[i - 1]) / 2, c = (cols[j] + cols[j - 1]) / 2;
         return c < glassTo && t > glass[0] && t < glass[1] ? GLASS : c >= glassTo ? pillar : PAINT;
-      }, () => which, () => [0, 1.2, 0]);
+        // The pillar turns the corner, so it shades with the cabin side.
+      }, j => j === cols.length - 1 ? `cabin${s}` : which, () => [0, 1.2, 0]);
     }
   }
   // Hood ahead of the glass, tail deck behind it, and a narrow shelf along the shoulder between them.
@@ -303,7 +338,7 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
     const zs = [inner, ...list].sort((a, b) => dir * (a - b));
     for (const s of [-1, 1]) {
       const row = (z: number) => hoodAcross.map((t): V => {
-        const [hood, beltY, beltX] = body(z);
+        const [hood] = body(z), [beltY, beltX] = shoulder(z);
         return [s * beltX * t, beltY + (hood - beltY) * (1 - t ** shell.crown), z];
       });
       const grid = [...zs.map(row), hoodAcross.map(t => brow(e === 1 ? 'nose' : 'tail', s, t, edge))];
@@ -311,14 +346,14 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
     }
   }
   const shelf = uniq([deck, ...tableZ.filter(z => z > deck && z < cowl), cowl]);
-  for (const s of [-1, 1]) strip(kit, (x, z) => [s * x, body(z)[1] + (body(z)[2] - x) * .1, z],
-    shelf.map(z => [body(z)[2], z] as const), shelf.map(z => [body(z)[2] - cabin.inset - .05, z] as const), PAINT, 0, [0, 0, 0]);
+  for (const s of [-1, 1]) strip(kit, (x, z) => [s * x, shoulder(z)[0] + (shoulder(z)[1] - x) * .1, z],
+    shelf.map(z => [shoulder(z)[1] + .003, z] as const), shelf.map(z => [shoulder(z)[1] - cabin.inset - .05, z] as const), PAINT, 0, [0, 0, 0]);
   return shape;
 }
 
 /** Plastic lip round both wheel openings, down to the rocker. */
 export function archTrim(kit: CarKit, shell: Shell, shape: CarShape, width: number, colour = TRIM, layer = 2) {
-  const steps = kit.near ? 12 : 5, { arch, tyre, rocker } = shell;
+  const steps = kit.near ? 8 : 4, { arch, tyre, rocker } = shell;
   for (const s of [-1, 1]) for (const axle of shell.axles) {
     const ring = (r: number): P2[] => [[axle - r, rocker], ...Array.from({ length: steps + 1 }, (_, i): P2 =>
       [axle - r * Math.cos(i * Math.PI / steps), tyre + r * Math.sin(i * Math.PI / steps)]), [axle + r, rocker]];

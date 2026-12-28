@@ -57,8 +57,9 @@ describe.each(cars)('$name', ({ build, size, paints, tub }) => {
         expect(hit([s * .31, 5, z], [0, -1, 0])?.y ?? 0, `top ${z}`).toBeGreaterThan(.6);
       }
       // A gap at a seam shows the dark tub inside, so nothing seen from above may be as low as its top.
-      for (let z = -half + .36; z < half - .36; z += .021) for (const x of [.05, .2, .35, .45, .52, .55, .58])
-        expect(hit([x, 5, z], [0, -1, 0])?.y ?? 0, `seam ${x} ${z}`).toBeGreaterThan(tub + .002);
+      for (let z = -half + .36; z < half - .36; z += .021) for (let x = .04; x < size.width / 2 - .05; x += .03)
+        if (x < .6 || Math.abs(z) < half - .9)
+          expect(hit([x, 5, z], [0, -1, 0])?.y ?? 0, `seam ${x} ${z}`).toBeGreaterThan(tub + .002);
       for (let x = -.6; x <= .6; x += .11) for (const e of [-1, 1])
         expect(e * (hit([x, .7, e * 6], [0, 0, -e])?.z ?? 0), `end ${x}`).toBeGreaterThan(half - .35);
     }
