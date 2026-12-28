@@ -44,7 +44,7 @@ Each camera was solved from the wheels, tyre heights and mirror in the photo, so
 2. **Front left:** [SR5](https://commons.wikimedia.org/wiki/File:25_Toyota_Tacoma_SR5.jpg)
 3. **Rear right:** [XtraCab](https://commons.wikimedia.org/wiki/File:Toyota_Tacoma_(rear).jpg), so the cab differs
 
-**Differences:** the real truck has a dark lip under its front bumper, and ours has only a thin dark edge. From eye level, the far wheels show as thin slivers, because the wheels have no inner faces.
+**Differences:** the real truck has a dark lip under its front bumper, and ours has only a thin dark edge. From eye level, the far wheels show as thin slivers. Every shaped car shares this: Low wheels have no inner face, and High closes only the lower part.
 
 ## Paint
 

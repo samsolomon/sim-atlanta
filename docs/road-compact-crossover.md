@@ -41,7 +41,7 @@ Each camera was solved from the wheels, tyre heights and mirror in the photo, so
 2. **Rear right:** [XLE Premium](https://commons.wikimedia.org/wiki/File:2026_Toyota_Rav4_XLE_Premium_in_Wind_Chill_Pearl,_rear_right,_2026-10-27.jpg)
 3. **Side:** [Japanese-market car](https://commons.wikimedia.org/wiki/File:Japan_Mobility_Show_Kansai_2025_(19)_-_Toyota_RAV4_HEV_CORE_(XA60).jpg)
 
-**Differences:** the photographed XLE Premium has black wheels, and ours are silver. From eye level, the far wheels show as thin slivers, because the wheels have no inner faces.
+**Differences:** the photographed XLE Premium has black wheels, and ours are silver. From eye level, the far wheels show as thin slivers. Every shaped car shares this: Low wheels have no inner face, and High closes only the lower part.
 
 ## Paint
 

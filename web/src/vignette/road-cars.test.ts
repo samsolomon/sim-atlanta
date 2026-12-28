@@ -179,3 +179,23 @@ it('cuts a band finely enough to stay on a curved surface', () => {
   }
   packCar(kit).dispose();
 });
+
+it("lays the pickup's bed rails and tailgate cap side by side, never one over the other", () => {
+  for (const detail of [{ near: true }, { near: false }, { near: false, lean: true }]) {
+    const g = roadMidsizePickupGeometry(detail), mesh = new Mesh(g, new MeshBasicMaterial()), ray = new Raycaster();
+    const over: string[] = [], proud: string[] = []; let capped = 0;
+    for (const s of [-1, 1]) for (let x = .7003; x < .93; x += .0071) for (let z = -2.6993; z < -2.4; z += .0067) {
+      ray.set(new Vector3(s * x, 3, z), new Vector3(0, -1, 0));
+      const hits = ray.intersectObject(mesh);
+      if (!hits.length || hits[0].point.y < 1.33) continue;
+      capped++;
+      if (hits[1] && hits[0].point.y - hits[1].point.y < .0005) over.push(`${x.toFixed(3)} ${z.toFixed(3)}`);
+      // Nothing at the rail's height may hang out past the rounded corner of the body below it.
+      ray.set(new Vector3(s * x, 1.355, -6), new Vector3(0, 0, 1));
+      if (!((ray.intersectObject(mesh)[0]?.point.z ?? 0) < z + .012)) proud.push(`${x.toFixed(3)} ${z.toFixed(3)}`);
+    }
+    expect(capped).toBeGreaterThan(500);
+    expect.soft(over, `overlap ${JSON.stringify(detail)}`).toEqual([]);
+    expect.soft(proud, `overhang ${JSON.stringify(detail)}`).toEqual([]);
+  }
+});

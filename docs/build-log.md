@@ -8020,6 +8020,6 @@ The surprise was silver. The City's afternoon sun lifts it almost to white, so a
 
 [Both beside City's older boxy SUV and full-size pickup](log/opus-cars/pair5-city-low.webp) · [Crossover](log/opus-cars/compact-crossover-views.webp) · [Pickup](log/opus-cars/midsize-pickup-views.webp)
 
-Two of the most common shapes on an American road were still missing: a RAV4-size crossover and a Tacoma-size pickup. Both are now in the Model Lab, at 682 and 638 triangles in their Low form. City doesn't draw them yet.
+Two of the most common shapes on an American road were still missing: a RAV4-size crossover and a Tacoma-size pickup. Both are now in the Model Lab, at 682 and 640 triangles in their Low form. City doesn't draw them yet.
 
 The pickup needed something no other car had, an open bed. The body builder now cuts one where a sedan would have its trunk lid. Our first bed had a gap one centimetre wide, because the floor ran straight while the walls followed the curved sides. A test that slices the truck every two centimetres found it. No picture had shown it.
