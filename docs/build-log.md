@@ -8020,3 +8020,10 @@ The surprise was silver. The City's afternoon sun lifts it almost to white, so a
 Three plain vehicles joined the Model Lab: a work van, a 16 ft box truck and a parcel step van. A minivan on the same builder was not approved: its wedge nose and slab sides did not read as the car. The Low forms run 316 to 454 triangles, against 1,176 for the generic City sedan. The surprise: the SUV station builder drew a convincing cargo van from a few side-view rows, but its hatch left the back of the van open until the cabin's rear got its own cap.
 
 ![Work van](log/lab-cars/work-van.webp)
+### 2026-12-28 · The street that disappeared into Lindbergh
+
+[Street view](log/strip-mask/day-side.webp) · [Station after dark](log/strip-mask/night-whole.webp)
+
+Two square metres of contact with the station reservation had erased all 4,154 square metres of Garson City Garage. Across the strip, 37 buildings touched land held for construction. Cutting back the ones mostly outside it brought back 13 buildings and 77,420 square metres of footprint, including both Uptown towers. The laser survey puts their main roofs at the same elevation, 328 metres above sea level.
+
+At the station the street sat five metres too low. Raising it brought the sidewalk back and put a row of triangular teeth through the platform. A five-metre grid triangle reaches almost six metres across this angled wall. We tucked the sloping triangles under the retaining aprons and checked the height under each one. The sidewalks now meet a straight edge and the Low skyline and two largest detail changes together cost 1,471 triangles.
