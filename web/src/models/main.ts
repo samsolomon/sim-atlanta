@@ -1327,10 +1327,10 @@ const R2_VIEWS: Record<string, ViewPreset> = {
 /** The trucks are up to 8.3 m long and 3.2 m tall. */
 const TRUCK_VIEWS: Record<string, ViewPreset> = {
   'Front': { pos: [0, 2.6, 15], target: [0, 1.6, 0], fov: 26 },
-  '¾ front': { pos: [10.5, 4, 11.5], target: [0, 1.5, 0], fov: 32 },
-  'Side': { pos: [19, 2.6, 0], target: [0, 1.6, 0], fov: 29 },
+  '¾ front': { pos: [10.5, 4, 11.5], target: [0, 1.5, 0], fov: 32, minAspect: 1 },
+  'Side': { pos: [19, 2.6, 0], target: [0, 1.6, 0], fov: 29, minAspect: 1 },
   'Rear': { pos: [0, 2.6, -15], target: [0, 1.6, 0], fov: 26 },
-  '¾ rear': { pos: [-10.5, 5, -10], target: [0, 1.5, 0], fov: 32 },
+  '¾ rear': { pos: [-10.5, 5, -10], target: [0, 1.5, 0], fov: 32, minAspect: 1 },
   'Top': { pos: [.01, 23, 0], target: [0, 0, 0], fov: 30 },
 };
 const TAXI_VIEWS: Record<string, ViewPreset> = {

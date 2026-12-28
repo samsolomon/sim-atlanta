@@ -136,11 +136,12 @@ export function suvFaces(spec: SuvSpec, near: boolean) {
     }
   }
 
-  // Close the cabin's rear end, which a raked hatch glass would otherwise leave to chance.
-  for (const s of [-1, 1]) {
-    const r = cabinRing(cabinFrom, s);
+  // Close both cabin ends. Raked glass leaves a step there, open into the cabin: at the hatch, and at
+  // the cowl between the hood and the foot of the windscreen.
+  for (const z of [cabinFrom, cabinTo]) for (const s of [-1, 1]) {
+    const r = cabinRing(z, s);
     for (let j = 1; j < r.length; j++)
-      kit.panel([r[j - 1], r[j], [0, r[j][1], cabinFrom], [0, r[j - 1][1], cabinFrom]], BODY, [0, 1.1, 0]);
+      kit.panel([r[j - 1], r[j], [0, r[j][1], z], [0, r[j - 1][1], z]], BODY, [0, 1.1, 0]);
   }
 
   const tyre = { r: tyreRadius, w: spec.tyreWidth, rim: spec.rimRadius, spokes: spec.spokes };

@@ -6,12 +6,12 @@ Branch `samsolomon/lab-cars`, rebuilt on main `b2bc0f6ea` (after #1343 and #1344
 
 | Model | Lab id | High tris / bytes | Low tris / bytes | Draws | Programs added | Doc |
 | --- | --- | --- | --- | ---: | ---: | --- |
-| Work van | `workVan` | 1,496 / 60,238 | 446 / 19,776 | 1 | 0 | `docs/road-work-van.md` |
-| 16 ft box truck | `boxTruck` | 732 / 26,090 | 324 / 11,862 | 1 | 0 | `docs/road-trucks.md` |
+| Work van | `workVan` | 1,512 / 60,638 | 454 / 20,014 | 1 | 0 | `docs/road-work-van.md` |
+| 16 ft box truck | `boxTruck` | 724 / 26,042 | 324 / 11,862 | 1 | 0 | `docs/road-trucks.md` |
 | Parcel step van | `stepVan` | 634 / 21,626 | 316 / 11,054 | 1 | 0 | `docs/road-trucks.md` |
-| **All three** | | **2,862 / 107,954** | **1,086 / 42,692** | **3** | **0** | |
+| **All three** | | **2,870 / 108,306** | **1,094 / 42,930** | **3** | **0** | |
 
-No textures. These three have no `&form=city` form: the trucks' Low is already under 350 triangles, the work van's is 446.
+No textures. These three have no `&form=city` form: the trucks' Low is already under 350 triangles, the work van's is 454.
 
 ## Against the photos
 
@@ -33,6 +33,7 @@ One sheet per model in `docs/log/lab-cars/`, plus `paint.webp` (tint only on pai
 - **Shared parts:** all three use main's `car-parts.ts` unchanged; the work van uses its mirrors and the station builder in `road-suv.ts`. Truck wheels pass `open: true` so the open frame shows a closed inner face.
 - **One change to shared Lab behaviour:** on a portrait phone, road cars built by the Lab's `roadCar` are now framed whole. Before, the automatic fit took the leading 35%, as for a train. This covers opus-cars' nine as well.
 - **Dropped:** this branch's compact SUV (main has it) and minivan (not approved; main has opus-cars').
+- **Review:** `pnpm review` findings fixed: a slot under the van's windscreen, triplicated cab markers, narrow-window cropping of the truck views, and the stale electric plan.
 - **City:** `lab-cars-city-plan.md`, partly superseded; see its first note.
 - **Sources:** several dimension figures were seen only as search summaries; each doc marks them.
 - **Gaps:** no night photo for any model; thin photo angles, listed in each doc.

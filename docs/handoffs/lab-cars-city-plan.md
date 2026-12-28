@@ -1,6 +1,6 @@
 # Plan: the new Lab vehicles in City traffic (Refs #1071)
 
-**2026-12-28: read [opus-cars-city-forms.md](opus-cars-city-forms.md) first.** The City forms are now built for the nine shaped cars, at 356 to 389 triangles, not the 350 assumed below, and opus-cars has priced City traffic with them on a prototype branch. The body counts, averages and byte figures below are older estimates. Work van Low is now 446 triangles, over the 350 ceiling, with no City form yet.
+**2026-12-28: read [opus-cars-city-forms.md](opus-cars-city-forms.md) first.** The City forms are now built for the nine shaped cars, at 356 to 389 triangles, not the 350 assumed below, and opus-cars has priced City traffic with them on a prototype branch. The body counts, averages and byte figures below are older estimates. Work van Low is now 454 triangles, over the 350 ceiling, with no City form yet.
 
 2026-12-27, from main `fd54df201` plus the Low electric work (#1337). No City code changed; it waits for the lead's go.
 

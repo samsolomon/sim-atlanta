@@ -93,7 +93,7 @@ function boxTruckFaces(near: boolean) {
     kit.box(s * 1.12, 1.62, screenBase - .03, .22, .04, .04, TRIM);
     for (const z of [cabBack + .42, screenBase - .02]) kit.lamp(s * 1.016, 1.11, z, .016, .95, 'x', DARK);
     kit.lamp(s * 1.02, 1.42, cabBack + .58, .17, .05, 'x', DARK);
-    for (const z of [-.45, 0, .45]) kit.lamp(s * .32, 2.345, half - 1.9 + z * 0, .08, .05, 'z', AMBER);
+    kit.lamp(s * .32, 2.345, half - 1.9, .08, .05, 'z', AMBER); // cab roof marker
   }
   // Grille, lamps and bumper.
   const face = half - .06;

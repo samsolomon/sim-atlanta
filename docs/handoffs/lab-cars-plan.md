@@ -1,6 +1,8 @@
 # Plan: the three electric Lab cars in City traffic (Refs #1071)
 
-2026-12-27, read from main `fd54df201`. No City code changed. It waits for the lead's go.
+**Shipped: Option A merged as #1337 ([lab-cars-low.md](lab-cars-low.md)). Nothing here is left to do; the text below is the plan as written on 2026-12-27.**
+
+Read from main `fd54df201`.
 
 ## High is already done
 
@@ -13,7 +15,7 @@ The #1071 comment asking for this plan (2026-12-20 08:33Z) is older than the two
 
 **Questions:** (1) Keep the Premium body, or switch to `modelYLike`? (2) Is High's occasional visibility enough?
 
-## What is left: Low
+## Low, as planned
 
 Low draws `sedan`, `suv` and `box`, and `road-traffic.ts` gates every variant to High.
 

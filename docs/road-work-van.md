@@ -35,8 +35,8 @@ One indexed mesh, one draw, no textures, no new programs.
 
 | Form | Triangles | Geometry bytes |
 | --- | ---: | ---: |
-| High | 1,496 | 60,238 |
-| Low | 446 | 19,776 |
+| High | 1,512 | 60,638 |
+| Low | 454 | 20,014 |
 | Far (shared by all road vehicles) | 12 | under 600 |
 
 [Sheet](log/lab-cars/work-van.webp)

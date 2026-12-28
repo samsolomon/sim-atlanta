@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Raycaster, Vector3, Mesh, MeshBasicMaterial, type BufferGeometry } from 'three';
+import { DoubleSide, Raycaster, Vector3, Mesh, MeshBasicMaterial, type BufferGeometry } from 'three';
 import { WORK_VAN, roadWorkVanGeometry } from './road-work-van';
 import { BOX_TRUCK, STEP_VAN, roadBoxTruckGeometry, roadStepVanGeometry } from './road-trucks';
 
@@ -54,6 +54,18 @@ describe.each(models)('$name', ({ name, build, size, low: ceiling, size30, sideY
         ray.set(new Vector3(.21, 5, z), new Vector3(0, -1, 0));
         const hit = ray.intersectObject(mesh)[0];
         expect(hit?.point.y ?? 0, `near ${near}, z ${z.toFixed(2)}`).toBeGreaterThan(.84);
+      }
+      mesh.geometry.dispose();
+    }
+  });
+  it.runIf(name === 'work van')('has no slot under the windscreen seen from ahead', () => {
+    for (const near of [false, true]) {
+      const mesh = new Mesh(build({ near }), new MeshBasicMaterial({ side: DoubleSide }));
+      const ray = new Raycaster();
+      // Between the hood and the foot of the glass a ray must stop at the cowl, not run into the cabin.
+      for (let y = 1.2; y < 1.36; y += .01) {
+        ray.set(new Vector3(.2, y, 8), new Vector3(0, 0, -1));
+        expect(ray.intersectObject(mesh)[0]?.point.z ?? -9, `near ${near}, y ${y.toFixed(2)}`).toBeGreaterThan(2);
       }
       mesh.geometry.dispose();
     }
