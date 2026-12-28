@@ -27,7 +27,7 @@ Every slot keeps its place, time and kind. Only the body and paint are new.
 
 ### How many of each
 
-Counted from the running map, trucks included. Peachtree has few slots, so one car there moves a figure by 2 points on High and 6 on Low. The one R2 slot on Low is downtown.
+Counted from the running map, trucks included. Peachtree has few slots, so one car there moves a figure by 2 points on High and 6 on Low. The map's one R2 slot on Low is on neither road, and High has none.
 
 | Per 100 slots | Peachtree, High (42 slots) | Peachtree, Low (17 slots) | Connector, High (120 slots) | Connector, Low (48 slots) |
 | --- | ---: | ---: | ---: | ---: |
