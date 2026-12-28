@@ -1,7 +1,9 @@
 import { Box3, Color, Matrix4, Vector3, type BufferAttribute, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Line } from '../vignette/geom';
-import { LENGTH } from '../vignette/vehicles';
+import { ArterialTraffic } from './arterial-traffic';
+import { ConnectorTraffic } from './connector-traffic';
+import { MidtownArterialTraffic } from './midtown-arterial-traffic';
 import { electricTrafficGeometry, type ElectricKind } from './electric-traffic';
 import { RoadTraffic, slotsFor, type TrafficCourse } from './road-traffic';
 import { BODIES, bodyGeometry, bodyLength, dealLooks, fleetFor, HIGH_FLEET, LOW_FLEETS, toneOf, TONES, type BodyId, type Dealt, type FleetName, type Tone } from './traffic-bodies';
@@ -189,34 +191,70 @@ describe('City traffic bodies', () => {
   });
 
   const hourly = { weekday: Array(24).fill(1), weekend: Array(24).fill(1) };
-  const city = { bounds: { minX: -10, maxX: 2010, minZ: -300, maxZ: 10 } } as never;
-  const layer = (quality: 'low' | 'high', fleet: FleetName | undefined, cap: number, seed: number, board = city) =>
+  const city = { bounds: { minX: -10, maxX: 2010, minZ: -300, maxZ: 10 }, roads: [], buildings: [], rail: [] };
+  const layer = (quality: 'low' | 'high', fleet: FleetName, cap: number, seed: number, board = city) =>
     new RoadTraffic({ city: board, hourly, roadHeight: () => 0, quality, electric: 'arterial', fleet }, [course()], cap, seed, 'test');
+  it.each(['low', 'high'] as const)('builds only shaped passenger and box bodies in every %s City layer', quality => {
+    const lane = course(.3);
+    const opts = { city, hourly, quality, roadHeight: () => 0 };
+    const layers = [
+      new ArterialTraffic(opts, [lane]),
+      new MidtownArterialTraffic(opts, [], {
+        corridors: [], heights: new Map(), bounds: city.bounds, skipped: 0, drifted: 0, hasNorth: false,
+        courses: [lane],
+      }),
+      new ConnectorTraffic(opts, [{
+        line: lane.line, roads: lane.roads, direction: 'northbound', lane: 0, share: 1,
+        crossing: false, fadeStartM: 0, fadeEndM: 0,
+      }]),
+    ];
+    const kinds = new Set(['sedan', 'suv', 'hatch', 'van', 'box']);
+    const seen = new Set<string>();
+    try {
+      for (const layer of layers) {
+        const bodies = (layer.group.children as InstancedMesh[]).filter(mesh => kinds.has(mesh.name));
+        expect(bodies.length, layer.group.name).toBeGreaterThanOrEqual(3);
+        for (const mesh of bodies) {
+          seen.add(mesh.name);
+          const id = mesh.userData.body as BodyId;
+          expect(BODIES[id], `${layer.group.name}: ${mesh.name}`).toBeDefined();
+          const shaped = bodyGeometry(id, quality);
+          try {
+            expect(mesh.geometry.getAttribute('position').array).toEqual(shaped.getAttribute('position').array);
+          } finally {
+            shaped.dispose();
+          }
+        }
+      }
+      expect(seen).toEqual(quality === 'high' ? kinds : new Set(['sedan', 'suv', 'box']));
+    } finally {
+      for (const layer of layers) layer.dispose();
+    }
+  });
+
   const meshes = (t: RoadTraffic) => (t.group.children as InstancedMesh[]).filter(mesh => mesh.count > 0);
   const electric = ['robotaxi', 'electricSuv', 'modelY'];
   const count = (t: RoadTraffic) => meshes(t).filter(mesh => electric.includes(mesh.name)).reduce((sum, mesh) => sum + mesh.count, 0);
 
   it.each(['low', 'high'] as const)('squeezes no electric car out of %s, near or far', quality => {
     const ms = Date.parse('2026-12-14T17:00:00-05:00');
-    let before = 0, after = 0;
+    let after = 0;
     for (const seed of [3, 7, 11, 19]) {
-      const plain = layer(quality, undefined, 60, seed), shaped = layer(quality, 'midtown', 60, seed);
+      const shaped = layer(quality, 'midtown', 60, seed);
       for (const height of [100, 400, 1500]) for (let k = 0; k < 6; k++) {
-        for (const t of [plain, shaped]) t.update(ms + k * 37_000, 0, undefined, new Vector3(1000, height, 0), 2315);
-        before += count(plain);
+        shaped.update(ms + k * 37_000, 0, undefined, new Vector3(1000, height, 0), 2315);
         after += count(shaped);
       }
-      plain.dispose();
       shaped.dispose();
     }
-    expect(before).toBeGreaterThan(20);
-    expect(after).toBeGreaterThanOrEqual(before * .97); // a longer body can hide a car at a lane end
+    // The former fleet, measured on these same seeded courses, drew 648 on Low and 192 on High.
+    expect(after).toBeGreaterThanOrEqual(quality === 'low' ? 648 : 192);
   });
 
   it.each(['low', 'high'] as const)('culls an electric car on %s by its own size, not by the body it replaces', quality => {
     type Inside = { slots: (Slot & { length?: number })[]; lanes: { slots: Slot[] }[] };
     const ms = Date.parse('2026-12-14T17:00:00-05:00'), perMetre = 1000;
-    const plainLength: Record<string, number> = { sedan: LENGTH.sedan, suv: LENGTH.suv, hatch: LENGTH.hatch, van: LENGTH.van };
+    const plainLength: Record<string, number> = { sedan: 4.885, suv: 4.9, hatch: 4.1, van: 5.3 };
     const tried = new Set<string>();
     const lengths = new Map<ElectricKind, number>();
     const drawnLength = (kind: ElectricKind) => {
@@ -261,7 +299,7 @@ describe('City traffic bodies', () => {
         if (tried || a === undefined || b === undefined || Math.abs(a - b) < 600) continue;
         // The R2 is at least 600 m nearer the eye, so it stays in range at both distances.
         const from = (metres: number) => drawn([r2, y], new Vector3(b + Math.sign(a - b) * metres, 0, -200)).map(mesh => mesh.userData.body ?? mesh.name).sort();
-        expect(from((LENGTH.suv + bodyLength('fullSizeSuv')) / 2 * perMetre)).toEqual(['electricSuv', 'fullSizeSuv']);
+        expect(from((4.9 + bodyLength('fullSizeSuv')) / 2 * perMetre)).toEqual(['electricSuv', 'fullSizeSuv']);
         expect(from((bodyLength('fullSizeSuv') + .1) * perMetre)).toEqual(['electricSuv']);
         tried++;
       }
@@ -272,21 +310,19 @@ describe('City traffic bodies', () => {
 
   it('pays for the electric cars with any SUV body in view', () => {
     const ms = Date.parse('2026-12-14T17:00:00-05:00');
-    let lost = 0, before = 0;
+    let drawn = 0;
     // A small board, where a frame often holds an SUV but no compact one.
     const board = { bounds: { minX: 800, maxX: 1200, minZ: -300, maxZ: 10 } } as never;
     for (let seed = 1; seed <= 24; seed++) {
-      const plain = layer('high', undefined, 40, seed, board), shaped = layer('high', 'midtown', 40, seed, board);
+      const shaped = layer('high', 'midtown', 40, seed, board);
       for (let k = 0; k < 8; k++) {
-        for (const t of [plain, shaped]) t.update(ms + k * 37_000, 0, undefined, new Vector3(1000, 1500, 0), 2315);
-        before += count(plain);
-        lost += Math.max(0, count(plain) - count(shaped));
+        shaped.update(ms + k * 37_000, 0, undefined, new Vector3(1000, 1500, 0), 2315);
+        drawn += count(shaped);
       }
-      plain.dispose();
       shaped.dispose();
     }
-    expect(before).toBeGreaterThan(50);
-    expect(lost / before).toBeLessThanOrEqual(.03);
+    // The former fleet drew 122 in this sample. The 3% allowance covers differences at the board edge.
+    expect(drawn).toBeGreaterThanOrEqual(119);
   });
 
   it('folds into an SUV body the electric cars leave behind', () => {
@@ -303,9 +339,8 @@ describe('City traffic bodies', () => {
   it('keeps every slot where it was', () => {
     const plan = (t: RoadTraffic) => (t as unknown as { slots: Slot[] }).slots.map(({ kind, phase, threshold }) => ({ kind, phase, threshold }));
     for (const quality of ['low', 'high'] as const) {
-      const plain = layer(quality, undefined, 60, 7), shaped = layer(quality, 'downtown', 60, 7);
-      expect(plan(shaped)).toEqual(plan(plain));
-      plain.dispose();
+      const shaped = layer(quality, 'downtown', 60, 7);
+      expect(plan(shaped)).toEqual(slotsFor([course()], 60, 1, 7, quality).map(({ kind, phase, threshold }) => ({ kind, phase, threshold })));
       shaped.dispose();
     }
   });

@@ -133,7 +133,7 @@ it('interpolates the shortened last profile step to the lane end', async () => {
   const line = new Line([[0, 0], [0, 101]]);
   const course = { line, roads: [road], speedMps: 10, dailyFlow: 1000, truckShare: 0 };
   const layer = new RoadTraffic({ city: { bounds: { minX: -50, maxX: 50, minZ: -50, maxZ: 200 }, roads: [], buildings: [], rail: [] } as never,
-    quality: 'low', hourly: { weekday: Array(24).fill(1), weekend: Array(24).fill(1) }, roadHeight: (_x, z) => .1 * z }, [course], 4, 1, 'test');
+    quality: 'low', fleet: 'downtown', hourly: { weekday: Array(24).fill(1), weekend: Array(24).fill(1) }, roadHeight: (_x, z) => .1 * z }, [course], 4, 1, 'test');
   const lane = (layer as unknown as { lanes: unknown[] }).lanes[0];
   const heightAt = (layer as unknown as { heightAt(l: unknown, s: number, x: number, z: number): number | null }).heightAt.bind(layer);
   for (const s of [0, 3.3, 99.9, 100.5, 101]) expect(heightAt(lane, s, 0, s)).toBeCloseTo(.1 * s, 9);
@@ -147,7 +147,7 @@ it('keeps a lane corner inside a profile step at its own height', async () => {
   const road = { cls: 'primary', name: '', bridge: false, tunnel: false, pts } as never;
   const course = { line: new Line(pts), roads: [road, road], speedMps: 10, dailyFlow: 1000, truckShare: 0 };
   const layer = new RoadTraffic({ city: { bounds: { minX: -50, maxX: 50, minZ: -50, maxZ: 200 }, roads: [], buildings: [], rail: [] } as never,
-    quality: 'low', hourly: { weekday: Array(24).fill(1), weekend: Array(24).fill(1) }, roadHeight: (_x, z) => .2 * z }, [course], 4, 1, 'test');
+    quality: 'low', fleet: 'downtown', hourly: { weekday: Array(24).fill(1), weekend: Array(24).fill(1) }, roadHeight: (_x, z) => .2 * z }, [course], 4, 1, 'test');
   const lane = (layer as unknown as { lanes: unknown[] }).lanes[0];
   const heightAt = (layer as unknown as { heightAt(l: unknown, s: number, x: number, z: number): number | null }).heightAt.bind(layer);
   for (const s of [10, 10.25, 10.5, 11, 11.75, 12]) {
@@ -162,7 +162,7 @@ it('gives each layer its own copy of a car model, so disposing one leaves the ot
   const road = { cls: 'primary', name: '', bridge: false, tunnel: false, pts: [[0, 0], [0, 900]] } as never;
   const course = { line: new Line([[0, 0], [0, 900]]), roads: [road], speedMps: 10, dailyFlow: 100_000, truckShare: 0 };
   const make = () => new RoadTraffic({ city: { bounds: { minX: -50, maxX: 50, minZ: -50, maxZ: 950 }, roads: [], buildings: [], rail: [] } as never,
-    quality: 'low', hourly: { weekday: Array(24).fill(1), weekend: Array(24).fill(1) }, roadHeight: () => 0 }, [course], 8, 1, 'test');
+    quality: 'low', fleet: 'downtown', hourly: { weekday: Array(24).fill(1), weekend: Array(24).fill(1) }, roadHeight: () => 0 }, [course], 8, 1, 'test');
   const [a, b] = [make(), make()];
   const geometries = (layer: InstanceType<typeof RoadTraffic>) => (layer.group.children as THREE.InstancedMesh[]).map(m => m.geometry);
   const [first, second] = [geometries(a), geometries(b)];

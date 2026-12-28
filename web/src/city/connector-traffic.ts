@@ -7,7 +7,7 @@ export const CONNECTOR_TRAFFIC_CAP = { low: 48, high: 120 } as const;
 export const CONNECTOR_AADT = 237_000; // GDOT station 121-5472, 2025 calculated, both directions.
 /** A loaded board and the ground/deck sampler used to render its roads. */
 export type ConnectorBoard = Pick<RoadTrafficOptions, 'city' | 'roadHeight'>;
-export type ConnectorTrafficOptions = RoadTrafficOptions & { neighbors?: ConnectorBoard[] };
+export type ConnectorTrafficOptions = Omit<RoadTrafficOptions, 'fleet'> & { neighbors?: ConnectorBoard[] };
 
 // Illustrative weekday bottleneck at the Fifth Street crossing. Find its chainage on
 // each through lane so reversing direction also reverses approach and departure.

@@ -6,7 +6,8 @@ import { rng, type Line } from '../vignette/geom';
 import type { VRoad } from '../vignette/world';
 import { local } from '../vignette/time';
 import type { TrafficData } from '../vignette/traffic';
-import { LENGTH, PAINT, vanPaintIndex, vehicleGeometry, vehicleMaterial } from '../vignette/vehicles';
+import { PAINT, vanPaintIndex, vehicleMaterial } from '../vignette/vehicles';
+import { roadSemiGeometry, SEMI_LENGTH } from '../vignette/road-semi';
 import { PICKUP_PAINTS, roadF150Geometry, roadPickupLength } from '../vignette/road-f150';
 import type { TerrainCity } from '../terrain/transport-data';
 import { perf, perfOverrides } from '../core/perf';
@@ -87,6 +88,7 @@ const models = ['sedan', 'suv', 'box', 'hatch', 'pickup', 'van', 'semi'] as cons
 /** High-tier car mix, as cumulative shares of the non-truck slots. */
 const CAR_MIX: [Kind, number][] = [['sedan', .40], ['suv', .67], ['hatch', .79], ['pickup', .92], ['van', 1]];
 type Kind = typeof models[number];
+type StandaloneKind = Exclude<Kind, BodyKind>;
 /** Each car model is built once (18–43 ms for the sedan alone at 6x CPU, on every traffic rejoin);
  * a layer takes its own copy, with its own buffers, to add instance attributes to and dispose. */
 type VariantKind = ElectricKind | 'pickupXL';
@@ -97,7 +99,7 @@ function template(key: string, build: () => THREE.BufferGeometry) {
   if (!geometry) templates.set(key, geometry = build());
   return geometry.clone();
 }
-const carGeometry = (kind: Kind | VariantKind) => template(kind, () => kind === 'electricSuv' || kind === 'modelY' || kind === 'robotaxi'
+const carGeometry = (kind: StandaloneKind | VariantKind) => template(kind, () => kind === 'electricSuv' || kind === 'modelY' || kind === 'robotaxi'
   ? electricTrafficGeometry(kind) : kindGeometry(kind));
 const bodyTemplate = (body: BodyId, quality: 'low' | 'high') => template(`${body} ${quality}`, () => bodyGeometry(body, quality));
 /** Build a fleet's bodies one per step, before the layer that draws them: together High's take about 150 ms on a Mac. */
@@ -110,9 +112,11 @@ export function* fleetSteps(name: FleetName, quality: 'low' | 'high'): Build<voi
   }
 }
 /** One instanced draw: a kind, or one shaped body of it. */
-type Batch = Kind | `${BodyKind}:${BodyId}`;
-/** Footprint length by kind: the pickups are the F-150-like traffic form, not the vignette's generic one. */
-const KIND_LENGTH: Record<Kind, number> = { ...LENGTH, pickup: roadPickupLength('xlt') };
+type Batch = StandaloneKind | `${BodyKind}:${BodyId}`;
+/** Keep the electric variants' existing minimum culling reach even when their fallback body is shorter. */
+const KIND_LENGTH: Record<Kind, number> = {
+  sedan: 4.885, hatch: 4.1, suv: 4.9, van: 5.3, box: 8.2, pickup: roadPickupLength('xlt'), semi: SEMI_LENGTH,
+};
 /** Beyond this distance in a lane, every passenger car is under one pixel. The step van is the longest. */
 const LONGEST_CAR = Math.max(LONGEST_BODY, ...models.filter(kind => !isTruck(kind)).map(kind => KIND_LENGTH[kind]));
 /** About 1 in 4 pickups is the work trim (Sam, 2026-11-26). */
@@ -120,11 +124,11 @@ export const WORK_PICKUP_SHARE = 0.25;
 const PICKUP_COLORS = Object.values(PICKUP_PAINTS);
 /** Work trucks are mostly fleet white, otherwise silver or grey. */
 const WORK_COLORS = [PICKUP_PAINTS.white, PICKUP_PAINTS.white, PICKUP_PAINTS.white, PICKUP_PAINTS.silver, PICKUP_PAINTS.grey];
-function kindGeometry(kind: Kind | 'pickupXL') {
+function kindGeometry(kind: StandaloneKind | 'pickupXL') {
   if (kind === 'pickup' || kind === 'pickupXL') {
     return roadF150Geometry({ near: false, paint: '#ffffff', trim: kind === 'pickupXL' ? 'xl' : 'xlt' });
   }
-  return vehicleGeometry(kind);
+  return roadSemiGeometry();
 }
 /**
  * The high-tier passenger kind and, for a pickup, its trim and paint, from the passenger share alone, so no
@@ -147,8 +151,8 @@ export function passengerKind(passenger: number): { kind: Kind; work?: boolean; 
 }
 type RoadHeight = (x: number, z: number, run: VRoad) => number | null;
 export interface RoadTrafficOptions {
-  /** Which shaped cars fill this layer's sedan, SUV and hatch slots (traffic-bodies.ts). Without it they keep the plain kinds. */
-  fleet?: FleetName;
+  /** Which shaped bodies fill the layer's car, van and box truck slots. */
+  fleet: FleetName;
   /** City arterial and freeway layers use electric SUVs. Only arterial courses can draw taxis. */
   electric?: 'arterial' | 'freeway';
   city: TerrainCity;
@@ -226,11 +230,11 @@ interface Slot {
   threshold: number;
   kind: Kind;
   color: THREE.Color;
-  /** Shaped body and catalogue paint, on layers with a fleet. */
+  /** Shaped body and catalogue paint for car, van and box slots. */
   look?: Look;
   batch?: Batch;
   length?: number;
-  /** An electric car's length for the size cull: the longest of its own body, the plain kind and the shaped body it may fall back to. */
+  /** An electric car's length for the size cull: the longest of its own body, the minimum kind length and the shaped body it may fall back to. */
   cullLength?: number;
   /** A pickup eligible for the XL work-truck body. */
   work?: boolean;
@@ -426,35 +430,42 @@ export class RoadTraffic {
       }
       variantCounts.set(kind, (variantCounts.get(kind) ?? 0) + 1);
     }
-    const fleet = opts.fleet && fleetFor(opts.fleet, opts.quality);
-    if (fleet) {
-      dealLooks(this.slots, fleet);
-      for (const slot of this.slots) if (slot.look) {
-        slot.color = new THREE.Color(slot.look.hex);
-        // A body in both the sedan and SUV mixes is one draw, the SUV one.
-        const { body } = slot.look, kind = fleet.suv?.some(([id]) => id === body) ? 'suv' : slot.kind as BodyKind;
-        slot.batch = `${kind}:${body}`;
-        slot.length = bodyLength(slot.look.body);
+    const fleet = fleetFor(opts.fleet, opts.quality);
+    dealLooks(this.slots, fleet);
+    for (const slot of this.slots) {
+      if (slot.kind === 'pickup' || slot.kind === 'semi') {
+        slot.batch = slot.kind;
+        continue;
       }
+      if (!slot.look) throw new Error(`No ${opts.quality} ${opts.fleet} body for ${slot.kind}`);
+      slot.color = new THREE.Color(slot.look.hex);
+      // A body in both the sedan and SUV mixes is one draw, the SUV one.
+      const { body } = slot.look, kind = fleet.suv?.some(([id]) => id === body) ? 'suv' : slot.kind;
+      slot.batch = `${kind}:${body}`;
+      slot.length = bodyLength(body);
     }
     const work = variantCounts.has('pickupXL');
-    for (const kind of models) for (const [i, body] of [...(fleet?.[kind as BodyKind]?.map(([id]) => id) ?? [undefined])].entries()) {
-      const batch: Batch = body ? `${kind as BodyKind}:${body}` : kind;
-      const count = this.slots.filter(s => (s.batch ?? s.kind) === batch).length;
-      // An SUV batch also takes far hatches, vans and other SUV bodies (drawVariants).
-      const takesFar = kind === 'suv' && variantCounts.size > 0 && this.slots.some(s => s.kind === 'suv');
-      if (!count && !(takesFar && i === 0)) continue;
-      const capacity = takesFar ? this.slots.filter(s => s.kind === 'hatch' || s.kind === 'van' || (s.batch ?? s.kind).startsWith('suv')).length : count;
-      const mesh = this.carMesh(body ? bodyTemplate(body, opts.quality) : carGeometry(kind), capacity, fade);
-      mesh.name = kind;
-      if (body) mesh.userData.body = body;
-      if (takesFar) this.farSuvs.push(mesh);
-      // Far away one SUV body looks like another, so a second one can pay for an electric car's draw too.
-      if (kind === 'hatch' || kind === 'van' || (takesFar && i > 0)) this.farFolds.push(mesh);
-      if (opts.fitWheelPlane) this.contactAxles.set(batch, outerAxles(mesh.geometry.getAttribute('position')));
-      this.meshes.set(batch, mesh);
-      if ((variantCounts.size && (kind === 'suv' || kind === 'hatch' || kind === 'van' || kind === 'sedan')) ||
-          (work && kind === 'pickup')) this.variantCandidates.set(mesh, []);
+    for (const kind of models) {
+      const standalone = kind === 'pickup' || kind === 'semi';
+      const bodies = standalone ? [undefined] : (fleet[kind] ?? []).map(([id]) => id);
+      for (const [i, body] of bodies.entries()) {
+        const batch: Batch = body ? `${kind as BodyKind}:${body}` : kind as StandaloneKind;
+        const count = this.slots.filter(s => s.batch === batch).length;
+        // An SUV batch also takes far hatches, vans and other SUV bodies (drawVariants).
+        const takesFar = kind === 'suv' && variantCounts.size > 0 && this.slots.some(s => s.kind === 'suv');
+        if (!count && !(takesFar && i === 0)) continue;
+        const capacity = takesFar ? this.slots.filter(s => s.kind === 'hatch' || s.kind === 'van' || s.batch!.startsWith('suv')).length : count;
+        const mesh = this.carMesh(body ? bodyTemplate(body, opts.quality) : carGeometry(kind as StandaloneKind), capacity, fade);
+        mesh.name = kind;
+        if (body) mesh.userData.body = body;
+        if (takesFar) this.farSuvs.push(mesh);
+        // Far away one SUV body looks like another, so a second one can pay for an electric car's draw too.
+        if (kind === 'hatch' || kind === 'van' || (takesFar && i > 0)) this.farFolds.push(mesh);
+        if (opts.fitWheelPlane) this.contactAxles.set(batch, outerAxles(mesh.geometry.getAttribute('position')));
+        this.meshes.set(batch, mesh);
+        if ((variantCounts.size && (kind === 'suv' || kind === 'hatch' || kind === 'van' || kind === 'sedan')) ||
+            (work && kind === 'pickup')) this.variantCandidates.set(mesh, []);
+      }
     }
     for (const [kind, count] of variantCounts) {
       if (kind === 'electricSuv' || kind === 'modelY') continue;
@@ -933,7 +944,7 @@ export class RoadTraffic {
         const place = this.visible[this.visibleCars] ??= { x, y, z, half: end, ux, uz };
         place.x = x; place.y = y; place.z = z; place.half = end; place.ux = ux; place.uz = uz; place.lane = course;
         this.visibleCars++;
-        const mesh = this.meshes.get(slot.batch ?? slot.kind)!;
+        const mesh = this.meshes.get(slot.batch!)!;
         const index = mesh.count++;
         const candidates = this.variantCandidates.get(mesh);
         if (candidates) candidates[index] = slot.variant;
@@ -949,7 +960,7 @@ export class RoadTraffic {
         const m = mesh.instanceMatrix.array as Float32Array, o = index * 16;
         const owner = this.opts.fitWheelPlane && !perfOverrides.wheelPlaneOff && course.roads[Math.min(course.roads.length - 1, Math.floor(line.vertexAt(s)))];
         const p0 = timing ? performance.now() : 0;
-        const plane = owner && this.opts.fitWheelPlane?.(owner, x, z) ? wheelPlane(this.contactAxles.get(slot.batch ?? slot.kind)!,
+        const plane = owner && this.opts.fitWheelPlane?.(owner, x, z) ? wheelPlane(this.contactAxles.get(slot.batch!)!,
           (at, px, pz) => this.exactHeight(lane, at, px, pz), s, x, z, ux, uz) : undefined;
         if (timing && plane !== undefined) { this.planeMs += performance.now() - p0; this.planes++; }
         if (plane) {
@@ -1134,7 +1145,7 @@ export class RoadTraffic {
       this.pose.position.set(x, (front.y+rear.y)*.5+.03, z);
       this.pose.rotation.set(-Math.atan2(front.y-rear.y,horizontal), heading, 0, 'YXZ');
       this.pose.updateMatrix();
-      const mesh = this.meshes.get(slot.batch ?? slot.kind)!;
+      const mesh = this.meshes.get(slot.batch!)!;
       const opacity = mesh.geometry.getAttribute('tripOpacity');
       if (opacity) {
         const fromStart = slot.lane.fadeStartM ? (s-half) / slot.lane.fadeStartM : 1;

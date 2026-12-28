@@ -266,3 +266,25 @@ export function roadSemiGeometry({ near = false, paint = bodyPaint } = {}) {
   dryVan(k, near);
   return packFaces(k.faces, kindOf, paint, -(SEMI_FRONT + SEMI_REAR) / 2);
 }
+
+
+/** Articulated pieces for the East Portal simulation. Both pivot about the same fifth wheel. */
+export const TRACTOR_LENGTH = BUMPER - FRAME_TAIL;
+export const TRACTOR_TO_PIN = (BUMPER + FRAME_TAIL) / 2 - SEMI_KINGPIN;
+const TRAILER_CENTRE = (VAN_FRONT + SEMI_REAR) / 2;
+export const TRAILER_LENGTH = VAN_FRONT - SEMI_REAR;
+export const PIN_TO_TRAILER_CENTRE = SEMI_KINGPIN - TRAILER_CENTRE;
+export const PIN_TO_TRAILER_AXLE = SEMI_KINGPIN - VAN_REAR_AXLE;
+
+export function roadTractorGeometry(near: boolean) {
+  const k = kit();
+  tractor(k, near);
+  return packFaces(k.faces, kindOf, bodyPaint, -(BUMPER + FRAME_TAIL) / 2);
+}
+
+export function roadTrailerGeometry(near: boolean) {
+  const k = kit();
+  dryVan(k, near);
+  // The vignette picks one colour per trailer. In City the coupled rig uses its own van palette.
+  return packFaces(k.faces, color => color === van ? 0 : kindOf(color), bodyPaint, -TRAILER_CENTRE);
+}

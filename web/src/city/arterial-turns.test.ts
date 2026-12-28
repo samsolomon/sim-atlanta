@@ -5,7 +5,8 @@ import { signalPhase, signalPositions } from './traffic-signals';
 import type { VRoad } from '../vignette/world';
 import { roadWidth } from '../terrain/transport-data';
 import { slotsFor } from './road-traffic';
-import { LENGTH, vehicleGeometry } from '../vignette/vehicles';
+import { BOX_TRUCK, roadBoxTruckGeometry } from '../vignette/road-trucks';
+import { SEMI_LENGTH, roadSemiGeometry } from '../vignette/road-semi';
 import { segDist, type P2 } from '../vignette/geom';
 
 const bounds={minX:-250,maxX:250,minZ:-250,maxZ:250};
@@ -53,8 +54,8 @@ describe('arterial turns',()=>{
     // approach and departure, where the rigid nose or tail can still cross the lane edge.
     const { line } = turn;
     const sweep = (kind: 'box' | 'semi') => {
-      const half = LENGTH[kind] / 2;
-      const mesh = vehicleGeometry(kind);
+      const half = (kind === 'box' ? BOX_TRUCK.length : SEMI_LENGTH) / 2;
+      const mesh = kind === 'box' ? roadBoxTruckGeometry() : roadSemiGeometry();
       const vertices = mesh.getAttribute('position');
       const footprint = new Map<string, P2>();
       for (let i = 0; i < vertices.count; i++) {
@@ -85,7 +86,7 @@ describe('arterial turns',()=>{
       return { peaks, outside };
     };
     const rigid = sweep('semi'), box = sweep('box');
-    // The replacement truck uses the same mesh on both quality tiers.
+    // The shaped replacement truck stays inside the junction.
     expect(box.outside).toEqual([0, 0, 0]);
     for (let zone = 0; zone < 3; zone++) {
       expect(rigid.outside[zone]).toBeGreaterThan(0);

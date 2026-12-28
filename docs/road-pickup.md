@@ -28,7 +28,7 @@ A midsize sedan follows 3 m behind for scale. City High traffic draws the traffi
 |---|---:|---:|---|
 | Close | 3,110 | — | Model Lab only |
 | Traffic | 1,178 | — | City High traffic |
-| Generic `pickup` (vehicles.ts) | 432 | 1,296 | East Portal vignette |
+| Retired generic pickup | 432 | 1,296 | Former East Portal vignette |
 
 It uses the shared `vehicleMaterial` kinds: 0 paint, 1 headlamps and C-clamp running lamps, 2 tail lamps, 3 glass, 4 trim, and 5 amber markers. It adds no program. Faces come from the shared `face-kit.ts` (the semi's kit, now shared), and a test raycasts both forms and both trims for back faces.
 
@@ -38,7 +38,7 @@ City High traffic draws the traffic form for every pickup slot, 13% of passenger
 
 - **Paint.** XLT-like trucks spread evenly over `PICKUP_PAINTS`. Work trucks are fleet white three times in five, otherwise silver or grey.
 - **Length.** The footprint is 5.893 m (it was 5.6 m), which also sets traffic spacing and the headlight pool's start.
-- City Low draws sedans, SUVs and box trucks. The East Portal vignette uses the generic `pickup` from `vehicles.ts`.
+- City Low draws shaped passenger cars and box trucks. East Portal and the art-map atlas use the 5.41 m midsize pickup.
 
 ## Lighting
 
