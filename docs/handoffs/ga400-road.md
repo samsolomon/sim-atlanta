@@ -9,4 +9,4 @@ GA 400 road owner on samsolomon/ga400-road from `94eece258`. **Phase 1 is done a
 
 **Not checked:** plan positions against imagery, ramp levels, bridge depths, current totals per view, heap, and anything visual. No stills, because nothing is drawn. No build-log entry yet, for the same reason.
 
-**Next:** the track owner signs, the lead agrees, then phase 2 starts flag-off with ramp levels first.
+**Next:** both owners have signed; once the lead agrees, phase 2 starts flag-off with ramp levels first.
