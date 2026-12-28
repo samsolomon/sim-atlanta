@@ -31,7 +31,10 @@ compare of two other painted landmarks, built from `origin/main`'s shared materi
 branch, same camera and clock: `city-metal-compare-academy.jpg` (stucco, aged copper) and
 `city-metal-compare-biltmore.jpg` (brick), each at 13:00, 16:55 and 21:00, High. In the full frames the changed
 pixels are the perf readout, the toolbar's weather icon and edge speckle that a repeat run of the same build
-also shows. Low was compared the same way without a repeat-run control and is not pictured.
+also shows. Low was compared for the Biltmore against a same-build control (`origin/main` 407e0c4e4 twice and the branch
+at 8085d4cdd once): outside the perf readout, toolbar and map buttons, pixels differing by more than 12 levels
+were 206 main against main and 202 and 4 main against branch at 13:00, and 0 for every pair at 16:55 and 21:00
+(`city-metal-compare-biltmore-low.jpg`).
 
 **Tech Village in City** (`city-tech-village-injected.jpg`) is injected into the running page in Piedmont Park
 with board clipping off, not placed. At 16:55 the sunward silver turns a strong gold; judge that at placement.
