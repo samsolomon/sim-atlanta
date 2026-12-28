@@ -200,9 +200,23 @@ it('seats every sharp grid face crossing the side platform below the paving and 
   const {p,index}=railGrid(800,()=>265*40);
   const g=new BufferGeometry();
   g.setAttribute('position',new BufferAttribute(p,3,true));
+  const uv=new Uint16Array(161*161*2);
+  for(let i=0;i<p.length/3;i++) uv.set([32000+p[3*i]/40,40200-p[3*i+2]/40],2*i);
+  g.setAttribute('uv',new BufferAttribute(uv,2,true));
   g.setIndex(new BufferAttribute(index,1));
   const area=new RailArea({ key:'0/40/30', coverage:[1400,-8100,2200,-7300] },g);
   railCut('0/40/30',g);
+  // The packed chart stores integer board metres. Sample both sides
+  // of the cut and the unchanged rim against the final surface.
+  let drift=0,west=0,east=0;
+  for(let i=0;i<p.length/3;i++) {
+    const x=p[3*i]/40;
+    drift=Math.max(drift,Math.abs(32000+x-uv[2*i]),Math.abs(40200-p[3*i+2]/40-uv[2*i+1]));
+    if(x!==(i%161)*5) { if(x<630) west++; else east++; }
+  }
+  expect(west).toBeGreaterThan(0);
+  expect(east).toBeGreaterThan(0);
+  expect(drift).toBeLessThanOrEqual(.5);
   const height=(x:number,z:number)=>p[3*(161*((z+8100)/5)+(x-1400)/5)+1]/40;
   // East and west retaining aprons at the open south end, then
   // samples beyond both walls at the measured street level.

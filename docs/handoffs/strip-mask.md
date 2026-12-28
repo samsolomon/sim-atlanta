@@ -14,17 +14,23 @@ The original Overture parent has a single height of 22.27 m. A 70 m² intersecti
 
 A reservation for the construction site extended the 259.7 m floor across both sidewalks. At 90 m north of the station centre the B2 ground returns sit at 264.8 and 265.3 m on the two sides. The street profile interpolates those samples longitudinally on the original 5 m grid, then feathers into unchanged ground. The platform reservation still protects both approaches. Only the space between the walls needs the low floor. Measurements are estimates between samples.
 
+## Street paint
+
+[Daylight paint comparison, High and Low](../log/strip-mask/paint-review.webp) shows the same street geometry before and after correcting the paint. The twelve original plates remain the mask comparison. At 14:04 EST on 8 January 2027, compare `2035,-7640,115,58,228` and `2030,-7615,30,55,540` against main `5df68244c` and the original cut `9040f8d91`. The road narrowed along the plaza, especially at the junction opposite the centre planting bed. Changing only the texture coordinates in the browser reproduced the difference on both sides. At 150 m on both tiers, `2035,-7640,115,58,150` shows the junction meeting the plaza edge again and `2020,-7550,12,65,150` shows straighter road edges beside the platforms.
+
+On sharp leaf `0/40/30`, 356 vertices moved. The largest horizontal mismatch was 3.15 m. Beyond 22 m from the centre line the west and east maxima were 3.125 and 3.075 m. The U coordinate now follows the slide to the nearest whole board metre. Both tiers measured at most 0.5 m overall, 0.45 m west and 0.475 m east beyond 22 m. These are vertex errors. The blur of the painted boundary also depends on texture resolution. No geometry, packet or allocation changed in this correction.
+
 ## Building decisions
 
 Compare each source polygon with the union of the civil reservations so two overlapping reservations count only once. Drop when at least half lies inside. Keep shallow contacts that miss the two-metre inset. Otherwise subtract the union and preserve the original owner for every remainder. The one-ring packet represents courtyards by splitting through their interiors. Split pieces use the lowest sampled perimeter elevation to seat their walls. The old obstacle list still keeps trees and parking off building sites.
 
 The local bake emits civil-buildings.json with full IDs, owner, masks, area, overlap, retained area and piece count. The table uses ID prefixes, source polygon centroids in metres and union area before rounding. Decisions describe the inferred rail and road clearances. A dropped footprint has no generic extrusion. The rows do not claim a surveyed demolition or a replacement model.
 
-One local bake recovered 77,420.3 m² of the 124,405.7 m² previously excluded. It kept one, clipped twelve and dropped twenty-four. Garson City Garage used to lose 4,154 m² to just 2.08 m² of contact.
+One local bake recovered 77,420.3 m² of the 124,405.7 m² previously excluded. It kept one, clipped twelve and dropped twenty-four polygons from 23 source IDs. Two Resurgens Plaza polygons share ID prefix `bd4d183d` and differ in area (767.57 and 692.61 m²). Garson City Garage used to lose 4,154 m² to just 2.08 m² of contact.
 
 | Building or part | Source ID prefix | Centre x, z | Area m² | Inside m² | Result | Reservations |
 | --- | --- | --- | ---: | ---: | --- | --- |
-| train_station | 0290f672 | 2094, -10680 | 515.55 | 515.55 | drop | Guideway corridor, Buckhead platform, Buckhead cover0, Buckhead cover5, Buckhead openings, Buckhead median |
+| train_station | 0290f672 | 2094, -10680 | 515.55 | 515.55 | Drop (100.0% inside) | Guideway corridor, Buckhead platform, Buckhead cover0, Buckhead cover5, Buckhead openings, Buckhead median |
 | commercial | 7a247b4f | 2123, -10474 | 7,120.93 | 106.61 | clip | Buckhead concourse |
 | parking | 40788c64 | 2042, -7900 | 12,342.96 | 455.65 | clip | Lindbergh Center uptown, Lindbergh Center cut |
 | Uptown Towers | f1b2ab00 | 2129, -7684 | 9,937.67 | 70.26 | clip | Lindbergh Center platform, Lindbergh Center cut |
@@ -33,34 +39,34 @@ One local bake recovered 77,420.3 m² of the 124,405.7 m² previously excluded. 
 | Avana on Main Apartments | 5fed728a | 1930, -7598 | 4,359.28 | 513.05 | clip | Lindbergh Center platform, Lindbergh Center concourse |
 | Garson City Garage | 87c79697 | 1951, -7558 | 4,153.96 | 2.08 | keep | Lindbergh Center platform |
 | Unnamed | b47b0b09 | 2122, -7806 | 3,588.75 | 208.20 | clip | Lindbergh Center uptown, Lindbergh Center cut |
-| train_station | d7741291 | 2039, -7700 | 3,364.71 | 2,780.73 | drop | Guideway corridor, Lindbergh Center platform, Lindbergh Center uptown, Lindbergh Center cut |
-| train_station | 30c315dd | 2028, -7598 | 1,856.80 | 1,856.80 | drop | Guideway corridor, Lindbergh Center platform, Lindbergh Center concourse, Lindbergh Center uptown, Lindbergh Center cut |
+| train_station | d7741291 | 2039, -7700 | 3,364.71 | 2,780.73 | Drop (82.6% inside) | Guideway corridor, Lindbergh Center platform, Lindbergh Center uptown, Lindbergh Center cut |
+| train_station | 30c315dd | 2028, -7598 | 1,856.80 | 1,856.80 | Drop (100.0% inside) | Guideway corridor, Lindbergh Center platform, Lindbergh Center concourse, Lindbergh Center uptown, Lindbergh Center cut |
 | Unnamed | f0a9bb3d | 2014, -7714 | 1,155.10 | 52.24 | clip | Lindbergh Center platform, Lindbergh Center cut |
 | Unnamed | 2603411e | 2112, -7608 | 1,070.50 | 85.25 | clip | Lindbergh Center concourse |
-| Unnamed | e805d949 | 2098, -7856 | 21.59 | 21.59 | drop | Lindbergh Center uptown, Lindbergh Center cut |
-| Armour Yard Rail Services Facility | ec07c0b1 | 1840, -6669 | 16,596.59 | 16,596.59 | drop | Armour Yard yard |
-| Unnamed | c00193b5 | 1652, -6668 | 745.98 | 745.98 | drop | Armour Yard yard |
-| Unnamed | cb6c5635 | 1978, -6623 | 480.75 | 480.75 | drop | Armour Yard yard |
-| Unnamed | a23d005c | 2159, -6646 | 327.51 | 327.51 | drop | Armour Yard yard |
-| Unnamed | ba1fc1db | 1676, -6725 | 273.59 | 273.59 | drop | Armour Yard yard |
-| Unnamed | d49b34fa | 1685, -6805 | 261.59 | 261.59 | drop | Armour Yard yard |
-| transportation | 08a38a2d | 1677, -6717 | 156.19 | 156.19 | drop | Armour Yard yard |
-| Unnamed | b73f10e7 | 2109, -6648 | 117.16 | 117.16 | drop | Armour Yard yard |
-| Unnamed | f1fa3258 | 2084, -6649 | 63.10 | 63.10 | drop | Armour Yard yard |
-| Unnamed | 1714cd8d | 1675, -6735 | 20.52 | 20.52 | drop | Armour Yard yard |
-| Unnamed | 6605c9c0 | 1637, -6731 | 19.11 | 19.11 | drop | Armour Yard yard |
-| Unnamed | c5eb5270 | 1669, -6733 | 15.76 | 15.76 | drop | Armour Yard yard |
+| Unnamed | e805d949 | 2098, -7856 | 21.59 | 21.59 | Drop (100.0% inside) | Lindbergh Center uptown, Lindbergh Center cut |
+| Armour Yard Rail Services Facility | ec07c0b1 | 1840, -6669 | 16,596.59 | 16,596.59 | Drop (100.0% inside) | Armour Yard |
+| Unnamed | c00193b5 | 1652, -6668 | 745.98 | 745.98 | Drop (100.0% inside) | Armour Yard |
+| Unnamed | cb6c5635 | 1978, -6623 | 480.75 | 480.75 | Drop (100.0% inside) | Armour Yard |
+| Unnamed | a23d005c | 2159, -6646 | 327.51 | 327.51 | Drop (100.0% inside) | Armour Yard |
+| Unnamed | ba1fc1db | 1676, -6725 | 273.59 | 273.59 | Drop (100.0% inside) | Armour Yard |
+| Unnamed | d49b34fa | 1685, -6805 | 261.59 | 261.59 | Drop (100.0% inside) | Armour Yard |
+| transportation | 08a38a2d | 1677, -6717 | 156.19 | 156.19 | Drop (100.0% inside) | Armour Yard |
+| Unnamed | b73f10e7 | 2109, -6648 | 117.16 | 117.16 | Drop (100.0% inside) | Armour Yard |
+| Unnamed | f1fa3258 | 2084, -6649 | 63.10 | 63.10 | Drop (100.0% inside) | Armour Yard |
+| Unnamed | 1714cd8d | 1675, -6735 | 20.52 | 20.52 | Drop (100.0% inside) | Armour Yard |
+| Unnamed | 6605c9c0 | 1637, -6731 | 19.11 | 19.11 | Drop (100.0% inside) | Armour Yard |
+| Unnamed | c5eb5270 | 1669, -6733 | 15.76 | 15.76 | Drop (100.0% inside) | Armour Yard |
 | parking | b95efc49 | 2322, -10235 | 11,061.92 | 2,727.73 | clip | Guideway corridor, Buckhead cover2, Buckhead cover3, Buckhead openings, Buckhead median |
-| train_station | 4fb86057 | 2201, -10453 | 2,488.13 | 2,488.13 | drop | Guideway corridor, Buckhead platform, Buckhead cover1, Buckhead cover4, Buckhead openings, Buckhead median |
+| train_station | 4fb86057 | 2201, -10453 | 2,488.13 | 2,488.13 | Drop (100.0% inside) | Guideway corridor, Buckhead platform, Buckhead cover1, Buckhead cover4, Buckhead openings, Buckhead median |
 | Atlanta Financial Center, East Tower | f1fa50c0 | 2284, -10320 | 1,916.10 | 895.22 | clip | Guideway corridor, Buckhead cover2, Buckhead cover3, Buckhead openings, Buckhead median |
 | retail | f958f94a | 2706, -8644 | 9,508.73 | 319.24 | clip | Guideway corridor, Canterbury Junction split, Canterbury Junction redBridge |
-| Unnamed | cbb37a6b | 2639, -8635 | 158.78 | 158.78 | drop | Canterbury Junction split |
-| Unnamed | 9a3d5979 | 2218, -6719 | 573.34 | 573.34 | drop | Armour Yard yard |
-| train_station | 276210dc | 3078, -10163 | 6,004.44 | 5,957.03 | drop | Lenox platform, Lenox concourse, Lenox tunnel |
-| Resurgens Plaza | 1afb2077 | 3301, -10315 | 3,876.36 | 2,587.53 | drop | Lenox tunnel, Lenox eastPortal |
-| Unnamed | 43f85062 | 3242, -10267 | 1,617.68 | 1,462.98 | drop | Lenox platform, Lenox tunnel |
-| Resurgens Plaza | bd4d183d | 3266, -10292 | 767.57 | 497.60 | drop | Lenox tunnel, Lenox eastPortal |
-| Resurgens Plaza | bd4d183d | 3266, -10292 | 692.61 | 475.60 | drop | Lenox tunnel |
+| Unnamed | cbb37a6b | 2639, -8635 | 158.78 | 158.78 | Drop (100.0% inside) | Canterbury Junction split |
+| Unnamed | 9a3d5979 | 2218, -6719 | 573.34 | 573.34 | Drop (100.0% inside) | Armour Yard |
+| train_station | 276210dc | 3078, -10163 | 6,004.44 | 5,957.03 | Drop (99.2% inside) | Lenox platform, Lenox concourse, Lenox tunnel |
+| Resurgens Plaza | 1afb2077 | 3301, -10315 | 3,876.36 | 2,587.53 | Drop (66.8% inside) | Lenox tunnel, Lenox eastPortal |
+| Unnamed | 43f85062 | 3242, -10267 | 1,617.68 | 1,462.98 | Drop (90.4% inside) | Lenox platform, Lenox tunnel |
+| Resurgens Plaza | bd4d183d | 3266, -10292 | 767.57 | 497.60 | Drop (64.8% inside) | Lenox tunnel, Lenox eastPortal |
+| Resurgens Plaza | bd4d183d | 3266, -10292 | 692.61 | 475.60 | Drop (68.7% inside) | Lenox tunnel |
 
 ## Packet price
 

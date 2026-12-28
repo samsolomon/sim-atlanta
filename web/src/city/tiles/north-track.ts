@@ -98,6 +98,7 @@ export function railCut(key: string, g: BufferGeometry) {
   // never reaches the paving on either side. Slide only along a grid
   // row, monotonically, preserving winding, the rail bed and the rim.
   if (key==='0/40/30' && p.length===161*161*3) {
+    const uv=g.attributes.uv?.array;
     const x0=(cross(mains[0].pts,stationZ)+cross(mains[1].pts,stationZ))/2;
     for(let i=0;i<p.length;i+=3) {
       const z=z0+p[i+2]/40-stationZ;
@@ -111,7 +112,11 @@ export function railCut(key: string, g: BufferGeometry) {
       // Map [13,25] to [16.12,21.88]. Ease out to the unchanged
       // vertices at 10 and 30 m. Keep the outer grid fixed.
       const offset=d<13 ? (d-10)*1.04 : d<=25 ? (19-d)*.52 : (d-30)*.624;
-      p[i]+=Math.round(Math.sign(w)*offset*40/.976);
+      const slide=Math.round(Math.sign(w)*offset*40/.976);
+      p[i]+=slide;
+      // The sharp paint chart uses integer board metres. Follow the
+      // quantized slide so a street edge stays within half a metre.
+      if(uv) uv[i/3*2]+=Math.round(slide/40);
     }
   }
   // Both resolutions keep every 5 m edge vertex. Match the entire
