@@ -1,10 +1,152 @@
 # Atlantic Station deck · #1370 · 2026-12-28
 
-The Atlantic deck builder owns integration on `samsolomon/atlantic-deck`. North prototype `b9be090d9` builds from `61dccba22`. Visitors get the off build. Set `CITY_ATLANTIC_DECK=1` for both `pnpm data:bake` and the dev server or build. Rebuild matching bakes when switching. CI's `CHECK_STRIP_OFF=1` checks the deck too.
+The Atlantic deck builder owns integration on `samsolomon/atlantic-deck`. The first price used prototype `b9be090d9` on `61dccba22`. The working branch now builds from `94eece258`. Visitors get the off build. Set `CITY_ATLANTIC_DECK=1` for both `pnpm data:bake` and the dev server or build. Rebuild matching bakes when switching. CI's `CHECK_STRIP_OFF=1` checks the deck too.
 
-## North and east with Lab replacements
+## Complete footprint and Lab integration
 
-Code `bfc681cdd`, restored in `4dafcf853`, integrates the apartment, store and cinema. The [south survey and price](atlantic-deck-south.md) cover the next step. Both grades are now visible in [the Fowler view](../log/atlantic-deck/high-14-fowler.jpg). The frame, lighting and terrain add 4,326 / 5,819 triangles before the models. The [20th Street service bay](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7941481,-84.3947055&heading=180&pitch=0&fov=100) has pale roll-ups in January 2025. The store now stands over curved parking bands. The initial grade check finds intersections at the lower ramp, carried into the next pass.
+Integration owner remains the Atlantic deck builder. The integrated scene includes the full north and east garage, the store platform, the apartment, the cinema and both sides of 17th Street. [South survey and original price](atlantic-deck-south.md) records the bridge, lower streets and Yards. The 171 and Yards replacements are separate Lab work. Their current City forms are the existing 171 landmark and temporary office shells. No new company lettering.
+
+The 17th bridge end row runs from (−169.30, −4166.37) to (−169.38, −4126.86). Its 276.30–276.33 m surveyed finish meets a 276.25 m structural slab. The west earth approach is disabled. The east approach remains. A second pass through the [Georgia point cloud](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/GA_Statewide_B2_2018/ept.json) found the Market carriageway in class 6 between the upper and lower streets. Four-metre half-width samples at z −4125 / −4105 / −4095 / −4075 / −4055 gave 276.17 / 274.86 / 273.88 / 271.90 / 270.20 m. Both rows use 274.37 m at their boundary. West of Market the [arena exit](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7905383,-84.3951370&heading=270&pitch=2&fov=100) descends from the upper service court to the road. Its turn at (−389, −4070) is estimated from the mapped drive. The 2018 ground survey predates the current court. The [opposite side](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7905383,-84.3951370&heading=90&pitch=2&fov=100) has a solid brick cheek. The deck stops behind the houses on 16th.
+
+### Which pieces moved
+
+Base means the lowest wall of the occupied shell, excluding garage supports, and roof means the top of the main roof surface before trim. Numbers are metres NAVD88. A change to both can use an absolute survey target or a mapped height where the survey has no credible cluster. Small mapped projections without a reliable cluster retain their mapped rise. Identifiers are OSM way numbers. The footprint check covers 23 fitted sites in Brookwood South and five in Midtown Upper, with four shared across their seam.
+
+| Site | Change | Roof check |
+| --- | --- | --- |
+| 201 · 269542287 | Base only | Keep 348.8 slab and 353.3 spine. EPT 348.4 / 353.3. |
+| 271 · 269542282 | Base only | Keep 383.2 roof and 389.7 rim. EPT 383.0 / 389.4. |
+| Twelve · 247997228 | Base only | Keep 363.3. EPT 363.2. |
+| The Atlantic · 269542078 | Base and entrance only | Keep 431 occupied roof and 288.6 garage. EPT upper cluster 430.6 and podium median 288.8. |
+| 171 · 269542125 | Both | West 365.4, shaft shoulder 374.4 and lightwell 382.4. See the return counts below. |
+| Cinema and attached retail · 269542271 | Both | Main roof 293.9, arch return 302.4. The separate shaped front uses the sign builder’s absolute 301.6 crest and a 276.25 threshold. |
+| Apartments · 1469757369 | Both | Lab `bdbe299de`, 309.25 / 303.05 parapets, terraces down to 293.75. |
+| Store · 269542267 | Both | Lab `de2012e40`, 293.45 roof and 294.05 main parapet, 282.15 roof and 284.65 parapet on the east, 288.25 north parapet. EPT main 293.5, lower roofs 288 and 282.2. The exposed east elevation follows the Lab study. |
+| 17th Street Lofts · 269542145 | Both | 302.2 |
+| District Lofts · 269542149 | Both | 295.5 / 281.9 |
+| East shops · 269542218 and 269542223 | Both | 300.9 main decks, 304.5 upper projections |
+| Central connector · 269542231 | Both | 287.5 |
+| Northwest retail · 247997223 | Both | 292.6 and 290.6 on the main blocks |
+| West blocks · 1562430039 and 1562430040 | Both | 302.9 / 303.1, with 300.9 / 301 setbacks |
+| Green edges · 269542167 and 269542293 | Both | 287.7 / 283.0, small samples |
+| Green kiosks · 269542147 and 269542191 | Both, estimated | No roof cluster above pavement. Keep mapped rises up to 6.6. |
+| Hotel · 884897813 and arena · 1078514010 | Both, estimated | No surveyed roof. Mapped rises 30 and 26. |
+| Yards · 943416885 and 1078513137 | Both, temporary | No surveyed roof. Mapped ranges up to 26 and 41 until the Lab models arrive. |
+
+[Apartment exterior at dusk](https://www.amli.com/apartments/atlanta/midtown-apartments/amli-atlantic-station) and [daytime aerial](https://atlanta.urbanize.city/sites/default/files/styles/1140w/public/2025-03/AMLI%20Atlantic%20Station%202.jpg) guide the stepped balconies, pale walls and scattered warm panes. High adds the violet roof strip. Full-night intensity is estimated. [January 2025 garage doors](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7941481,-84.3947055&heading=180&pitch=0&fov=100) and [the adjacent station](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7941449,-84.3943811&heading=180&pitch=0&fov=100) show pale roll-ups and plain concrete. The apartment supplies those doors. The north garage has pale spandrels, recessed bays, an explicit paved Market end and a curb. [The Fowler recess](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7927480,-84.3937983&heading=270&pitch=0&fov=100) has a 274.5 m round apron with estimated square posts and ramp pitches. The store stands on projecting open bays along the lower road. See [the two bridge views](atlantic-deck-south.md) for the change from the earlier brick-only study.
+
+[The east strip from the Connector, March 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7914964,-84.392966&heading=312&pitch=11&fov=35) and [the store from Fowler, January 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7922335,-84.3936031&heading=270&pitch=22&fov=100) show the brick above a separate curved ramp. The ramp starts at 267.45 m near (−199, −4276), where the ground sample gave 267.48 m. It rises to a flat 271.85 m landing. This is lower than the round apron farther north. The service lane runs down from the retail deck to this landing. Within 2.5 m of each point, the lidar medians are as follows.
+
+| x,z | Height | Class | Returns |
+| --- | ---: | --- | ---: |
+| −242, −4215 | 276.11 | Ground | 33 |
+| −224, −4218 | 274.34 | Ground | 46 |
+| −215, −4219 | 273.22 | Ground | 51 |
+| −198, −4221 | 271.66 | Building | 30 |
+| −187, −4222 | 271.82 | Building | 42 |
+
+The last two samples sit on structure. The model interpolates the run and assumes a level bend. No reliable night image was available for the store. The warm entrances and lit windows are estimates.
+
+### Live tower check before the flag
+
+For each tier the offline City mount used `mountRows` and the deck-off `area.groundAt` on the drawn triangles, including the bridge approaches. The source snapshot was `61dccba22`. Its City and terrain code and data are identical to `94eece258` (the intervening change was a Lab model in another area). The high edge is the maximum around the clipped footprint, sampled every 10 cm or closer. Coordinates identify the side sampled, not a surveyed door centre. All heights are metres NAVD88. A single reading holds on both tiers to the precision shown.
+
+| Model | Live wall base | Landing x,z | Live ground Low / High | High edge Low / High | Base on deck |
+| --- | ---: | --- | ---: | ---: | ---: |
+| 171 | 262.03 | −204, −4167 | 276.37 / 276.36 | 276.40 | 276.25 |
+| 271 | 271.26 | −377, −4168 | 276.26 / 276.30 | 276.55 / 276.52 | 276.25 |
+| Twelve | 272.10 | −602, −4171 | 276.31 / 276.32 | 276.55 | 276.25 |
+| The Atlantic tower | 272.20 | east canopy −513.46, −4112.3 | 273.09 | 276.40 | 276.25 |
+| The Atlantic tower | 272.20 | 17th −547, −4128 | 276.30 | 276.40 | 276.25 |
+| The Atlantic podium | 264.47 | east drive −515, −4076 | 272.36 | 276.37 | 276.25 |
+| 201 | 275.90 | −284, −4166 | 276.28 / 276.32 | 276.40 | 276.25 |
+
+The live [landmark shell](../../web/src/city/landmark-shell.ts) starts 35 cm below the lowest footprint vertex. For [171](../../web/src/city/171-seventeenth.ts) the live floor is 262.38, and the lightwell reaches 368.38 from a mapped 106 m rise. The branch fits the floor and wall to 276.25 and the lightwell to 382.4. Within the mapped crown, only 21 class 6 points clear 380 m. Including the other classes gives 525 points above 380 m, with a 99th percentile of 382.42 m across the upper returns above 350 m. The class 6 filter hid most of the upper glass. The earlier 370.3 and 374.8 estimates mixed in lower roof decks. The corrected 365.4 / 374.4 / 382.4 m levels match the [9 m and 8 m steps in the November study](../log/ui/171-seventeenth/README.md) and the mapped rises to within 15 cm. At 201, 271, Twelve and The Atlantic the principal roof elevations already come from absolute targets. A buried wall at the uphill side need not mean the crown is low. The Atlantic’s east canopy follows its own drive on main.
+
+The generic sites use [foundation](../../web/src/terrain/model.ts) and [World](../../web/src/vignette/world.ts). The wall starts half a metre below the rounded-down scene footing. The fitted floor can differ substantially. The following High figures are for the old generic shells. The geographic context and the survey predate several of these buildings.
+
+| Site | Live wall base | Live fitted floor | Live ground at side sampled | Structural top for the new base |
+| --- | ---: | ---: | ---: | ---: |
+| Apartment, Market | 266.3 | 266.8 | 271.82 | 276.25 |
+| Store, Market | 262.3 | 272.9 | 276.36 | 276.25 |
+| Cinema, retail street | 266.3 | 275.0 | 276.20 | 276.25 |
+| Hotel, 17th | 263.3 | 267.7 | 266.58 | 276.25 |
+| Yards north, 17th | 261.3 | 264.5 | 265.84 | 276.25 |
+| Yards north, southern clip | 262.3 | 265.4 | 264.08 | 276.25 |
+| Yards south, north side | 259.3 | 266.4 | 262.90 | 276.25 |
+| Arena, 17th | 263.3 | 263.8 | 265.64 | 276.25 |
+
+### Geometry with the curved platform and service descent
+
+Measured on `a48bdcb8e` against the unchanged grids. These figures count both rows in full, before view culling or shadows, and include the night strips.
+
+| Addition | Low triangles | High triangles |
+| --- | ---: | ---: |
+| Two tops | 75 | 75 |
+| Concrete and parking frames | 1,548 | 3,062 |
+| Night strips | 76 | 144 |
+| Drawn ground change on isolated grids | 2,991 | 3,139 |
+| Total before building replacements | 4,690 | 6,420 |
+| Apartment, store and curved platform at near range | 2,701 | 13,027 |
+
+The upper four lines use 371,748 / 534,632 additional buffer bytes. The last line uses 145,854 / 992,010 bytes before credit for the removed generic buildings. The far apartment and store together cost 134 triangles. The cinema is priced separately. The Brookwood South bakes are 1,885 / 4,053 KiB gzipped.
+
+### Geometry at the first south proof
+
+These figures and the gallery precede the latest Lab revisions and the arena exit. The revised apartment alone now costs 1,471 Low triangles in two draws, down 1,528, and 9,795 High in three. Its packed Low near geometry fell from 161,946 to 79,434 bytes.
+
+| New geometry at near range | Low triangles | High triangles |
+| --- | ---: | ---: |
+| Both tops | 61 | 61 |
+| Both concrete frames | 1,635 | 3,165 |
+| Night strips | 82 | 152 |
+| Drawn ground change on isolated grids | 3,004 | 3,163 |
+| Total before building replacements, shadows and view culling | 4,782 | 6,541 |
+
+Both near frames condense to 36 triangles combined past 1,250 m. The two Lab replacements switch from 3,874 / 12,179 near triangles to 124 at 1,150 m. The sign disappears at 1,500 m. The two ground files still match both pinned SHA-256 digests, starting `4f399cfa` and `4b81a2b2`. Brookwood South now bakes to 1,885 / 4,053 KiB gzipped. The placeholder check covers 689/689 and 490/490 buildings. No new textures. The garage cars, people, light positions, street end finishes and ramp geometry are illustrative. No route or data tier changes.
+
+## Low Midtown comparison
+
+Proof `058acea87` · [Before](../log/atlantic-deck/christmas-before.png) · [After](../log/atlantic-deck/christmas-after.png) · `640,-3150,250,68,220`, 384 × 692, 28 December 2026 at 14:00 Eastern. In one settled City session with the deck on, freeze the clock and animation timestamp. Disable just the two shell draw callbacks, capture, restore them, and capture again. The performance overlay is left visible so the counts can be read. This is a colour-frame comparison outside the timed gate.
+
+| Frame | Triangles | Draws | Programs |
+| --- | ---: | ---: | ---: |
+| Original | 1,524,992 | 77 | 82 |
+| With bounds test | 1,492,525 | 75 | 82 |
+
+Midtown Upper contributed 19,164 triangles and Brookwood South 13,303. The camera looks away from both. Their wide bounding spheres still pass Three’s usual visibility test. We compare the eight corners of the view volume against the actual bounds of the generic buildings in each row. A disjoint box skips that one colour draw and restores its range immediately. The shadow pass and picking see the complete mesh. Low saves 32,467 triangles and two calls at this camera. High and the visitor build keep their previous behaviour.
+
+The only 2,681 changed RGB pixels lie in the performance overlay (x 42–350, y 4–80 inclusive). All 234,624 pixels below it match exactly. The frame leaves 7,475 triangles under 1.5 million. The formal row still requires the production run on the final models. The new `low-atlantic-ne` row uses the same canvas at `-341,-4465,-154,82,150` with a 1,500,000 triangle limit, 220 calls, 210 MiB geometry, 370 MiB heap after GC and 400 MiB peak heap. Phone confirmation remains with the coordinator.
+
+## South draft checks
+
+[At the bridge, March 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7911702,-84.3927724&heading=244&pitch=2&fov=100) · [Looking toward the office base from Fowler](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7908171,-84.3932333&heading=270&pitch=2&fov=100) · [Market at the houses](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7901786,-84.3951478&heading=40&pitch=2&fov=100). See the [south survey](atlantic-deck-south.md) for the other angles.
+
+High City views on `a7e67d648`, 28 December 2026 at 14:00 and 22:00 Eastern, clear, 1440 × 900. The Yards and 171 models are temporary. Bridge shafts, caps and braces are separate work.
+
+| Camera | Day | Night |
+| --- | --- | --- |
+| Landing `-172,-4146,-95,78,230` | ![Landing day](../log/atlantic-deck/high-14-landing.jpg) | ![Landing night](../log/atlantic-deck/high-22-landing.jpg) |
+| Yards `-219,-4094,-67,68,410` | ![Yards day](../log/atlantic-deck/high-14-yards.jpg) | ![Yards night](../log/atlantic-deck/high-22-yards.jpg) |
+| Market `-327,-4075,8,74,180` | ![Market day](../log/atlantic-deck/high-14-market.jpg) | ![Market night](../log/atlantic-deck/high-22-market.jpg) |
+
+The off build, TypeScript, 60 focused tests, bake and 10 replay tests passed. The full-board audit found zero penetrations on 3,024,404 deck-top samples per tier. Its camera sees the distant garage. Running the same solver after moving to the 150 m corner revealed a lip on the western edge of Fowler. In `81381301a` the roadway cut extends under the apron ramp. All ten deck tests passed again. Each tier cleared the same 3,024,404 deck-top samples and all 132,583 close frame samples. Unrelated full-board findings remain.
+
+## Registered work on 28 December, Eastern time
+
+The following intervals are from the local execution log. The timed price and the later draft checks used separate tickets.
+
+| Job | Time |
+| --- | --- |
+| North build, staging and checks | 14:38:33–14:40:50, 14:40:50–14:41:33, 15:07:49–15:10:50 |
+| First matched price | 15:16:24–15:32:24 |
+| North integration and south survey | 15:41:55–15:42:42, 15:47:25–15:50:40, 15:50:40–15:53:06, 15:53:15–15:56:49, 15:59:19–16:02:56, 16:02:56–16:03:19 |
+| Low Midtown matched frames | 16:30:15–16:30:57 |
+| South and ramp checks | 17:36:03–17:40:32, 17:42:08–17:43:08, 17:43:52–17:44:56 |
+| Store integration | 17:49:08–17:53:39 |
+| Live tower probe and focused tests | 17:55:10–17:55:16, 18:05:30–18:05:35, 18:06:35–18:06:40 |
+| Service lane bake and near audit | 18:11:23–18:12:29 |
+| North soffit tests | 18:24:31–18:24:36 |
 
 ## North price before extension
 
@@ -35,13 +177,13 @@ The first window ran 15:16–15:32 Eastern. It stopped before the candidate nigh
 ## Height checks and references
 
 - Both base and roof changed for the cinema parent. Its lowest grid footing was about 266.8 m. The sign and shell share the fitted 276.25 m threshold. From the planner's Georgia B2 EPT survey, the class 6 median inside a 0.55 m inset was 293.9 m on 15,820 main-roof returns and 302.4 m on 303 arch returns. Small projections without a reliable roof cluster retain mapped relative heights. [Front at dusk, page 5](https://hines-assets.s3.amazonaws.com/documents/Atlantic-Station-Leasing-Deck.pdf#page=5) shows the warm canopy and lit sign. The separate sign branch fits the supplied parent again, so the row supplies its structural base before that call.
-- Both base and roof changed for the apartment shell. The survey predates construction. The [owner](https://www.amli.com/apartments/atlanta/midtown-apartments/amli-atlantic-station) reports 12 stories. The Lab study interprets this as two parking levels and ten above the 276.25 m deck, with a 4.2 m first floor, nine 3.1 m floors and a 0.9 m parapet. The resulting 309.25 m parapet is estimated. The temporary single-height shell omits the stepped terraces until the Lab integration.
+- Both base and roof changed for the apartment shell. The survey predates construction. The [owner](https://www.amli.com/apartments/atlanta/midtown-apartments/amli-atlantic-station) reports 12 stories. The Lab study interprets this as two parking levels and ten above the 276.25 m deck, with a 4.2 m first floor, nine 3.1 m floors and a 0.9 m parapet. The resulting 309.25 m parapet is estimated. The integrated apartment model steps down toward the garage.
 - [Northeast aerial](https://atlanta.urbanize.city/sites/default/files/styles/1140w/public/2025-03/AMLI%20Atlantic%20Station%202.jpg) and [southeast aerial](https://atlanta.urbanize.city/sites/default/files/styles/1140w/public/2025-03/AMLI%20Atlantic%20Station%204.jpg) show the recessed podium, apron and brick wall. [20th, January 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.79400,-84.39560&heading=180&pitch=0&fov=100) shows two open levels. [West transition, January 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.79405,-84.39640&heading=180&pitch=0&fov=100) shows local closures. Keep the rising State return low.
 - [17th at night](https://commons.wikimedia.org/wiki/File:Atlantic_Station_office_buildings_at_night_-_panoramio.jpg) shows bright lower bays under a darker edge and mixed office lighting. No reliable full-night 20th exposure was available. Fixture brightness, spacing, 0.78 m beams, 0.64 m columns, 1.13 m railing and parking occupancy are estimates.
 
 ## City review
 
-Captured in City with clear weather, 28 December 2026 at 14:00 and 22:00 Eastern, speed zero, 1440 × 900. The gallery now shows the north and east edges with the two Lab replacements and the cinema. The office buildings at the bridge are temporary. For the north prototype without these models see commit `1e63b66dc`.
+Captured in City with clear weather, 28 December 2026 at 14:00 and 22:00 Eastern, speed zero, 1440 × 900. The gallery now shows both sides of 17th with the two Lab replacements and the cinema. The office buildings at the bridge are temporary. For the north prototype without these models see commit `1e63b66dc`.
 
 | Camera and reference | Low day | Low night | High day | High night |
 | --- | --- | --- | --- | --- |

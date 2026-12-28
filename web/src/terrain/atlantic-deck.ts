@@ -25,7 +25,7 @@ const serviceGrade = (x: number) => PLATFORM.top * Math.min(1,Math.max(0,(x+244)
 
 // Convex panels share the retail datum. Leave the daylight court on
 // 17th and State's descending driveway open to the original pavement.
-const plots: P2[][] = [
+const retail: P2[][] = [
   north, podium,
   [[-549,-4422],[-549,-4390],[-635,-4340]],
   [[-549,-4390],[-315,-4390],[-315,-4230],[-650,-4230],[-650,-4310],[-635,-4340]],
@@ -42,8 +42,41 @@ const plots: P2[][] = [
   block(-440,-4210,-244,-4205),
   block(-180,-4210,-165,-4205),
   block(-440,-4205,-165,-4165),
-  block(-650,-4165,-170,-4135),
+  [[-650,-4165],[-169.30,-4165],[-169.37,-4135],[-650,-4135]],
+  block(-650,-4135,-340,-4100),
+  [[-315,-4135],[-169.37,-4135],[-169.38,-4126.86],[-315,-4126.86]],
+  block(-315,-4126.86,-160,-4100),
 ];
+const yards: P2[][] = [
+  block(-650,-4100,-510,-4053),
+  block(-510,-4100,-389,-4070),
+  [[-389,-4100],[-340,-4100],[-389,-4070]],
+  block(-315,-4100,-160,-4053),
+];
+// The pavement is classified with the building through the covered
+// section. Measured medians meet 17th and the two 16th carriageways.
+const market = [[-4135,276.25],[-4125,276.17],[-4115,275.73],[-4100,274.37],
+  [-4085,272.89],[-4075,271.90],[-4065,270.96],[-4055,270.20],[-4045,269.80],[-4035,269.38]];
+function marketGrade(z: number) {
+  for (let i=1; i<market.length; i++) {
+    const [d,h] = market[i], [a,k] = market[i-1];
+    if (z <= d) return k + (h-k)*(z-a)/(d-a) - atlanticDatum;
+  }
+  return market.at(-1)![1]-atlanticDatum;
+}
+// The arena service lane turns southeast to meet Market. Fan the paving
+// from its bend to the grade breaks at the kerb. The north corner stays
+// on the flat court. The survey predates this drive, so its slope is inferred.
+const bend: P2 = [-389,-4070];
+const driveBreaks = [-4100,-4075,-4065,-4055];
+function arenaGrade(x: number,z: number) {
+  const t = (x-bend[0])/(-340-bend[0]);
+  if (t <= 0 || t > 1) return null;
+  const s = bend[1] + (z-bend[1])/t;
+  if (s < -4100 || s > -4055) return null;
+  return t * (s < -4075 ? marketGrade(-4075)*(s+4100)/25 : marketGrade(s));
+}
+
 const regal = 'osm:way:269542271', apartments = 'osm:way:1469757369';
 
 // Class 6 median NAVD88 on the main roofs and entrance, excluding the
@@ -123,10 +156,14 @@ function parkingFloor(x: number) {
 }
 
 export function atlanticDeck(city: TerrainCity, manifest: GroundManifest) {
-  if (manifest.sha256 !== '4f399cfaea7173aa5fcd56d2ca52f12aa8cd5afd17a65b10277fb49b5afb624d' ||
+  const south = manifest.sha256 === '4b81a2b22668e3a41514fc4369351d5df6e474f36b27539d11fa74d465d870c1';
+  if (south ? !city.buildings.some(b => b.id === 'osm:way:1078513137') :
+      manifest.sha256 !== '4f399cfaea7173aa5fcd56d2ca52f12aa8cd5afd17a65b10277fb49b5afb624d' ||
       !city.buildings.some(b => b.id === regal) || !city.buildings.some(b => b.id === apartments)) return null;
   const y = atlanticDatum - manifest.vertical.sceneZeroNavd88M;
+  const plots = south ? yards : retail;
   const sites = new Set([
+    269542078,884897813,943416885,1078513137,1078514010,
     247997223,247997228,269542125,269542145,269542147,269542149,269542167,269542191,
     269542218,269542223,269542231,269542267,269542271,269542282,269542287,269542293,
     1562430039,1562430040,
@@ -144,11 +181,11 @@ export function atlanticDeck(city: TerrainCity, manifest: GroundManifest) {
   });
   // Merge shared edges for the carve. The outer metre includes the
   // concrete fascia so terrain skirts sit clear of the walking surface.
-  const banks: P2[][] = [
+  const banks: P2[][] = south ? [block(-650,-4100,-160,-4053)] : [
     [[-502,-4470],[-240,-4470],[-230,-4400],[-235,-4340],[-640,-4340]],
     [[-640,-4340],[-240,-4340],[-240,-4210],[-650,-4210],[-650,-4310]],
     block(-240,-4300,-200,-4210),
-    block(-650,-4210,-170,-4135),
+    block(-650,-4210,-160,-4100),
   ];
   const cuts: GroundYield[] = banks.map(plot => ({
     // The lower sidewalk extends to the grid line, a metre beyond the
@@ -158,35 +195,62 @@ export function atlanticDeck(city: TerrainCity, manifest: GroundManifest) {
     // it is already clear, including the climb west towards State.
     floor: (x, z) => y + (z < -4456 ? Math.min(-4.6, parkingFloor(x) - .06) : -.45),
   }));
-  // Cut the DEM's diagonal ridges off the exposed toe. Use a straight
-  // segment per grade break, stopping before the adjacent highway lane.
-  for (let i=1; i<fowler.length; i++) {
-    const [x,z,h] = fowler[i-1], [u,v,k] = fowler[i];
-    const grade = (s: number) => y + h - atlanticDatum + (s-z)*(k-h)/(v-z);
-    cuts.push({
-      ring: [[x+6.8,z],[x+13,z],[u+13,v],[u+6.8,v]], crisp: true,
-      floor: (_,s) => Math.min(grade(s)-1.2, y-13.7),
-    });
-    // Carry the cut west beneath the ramp toe too. Stopping it at
-    // the kerb leaves a narrow ridge between the two sloping treads.
-    const west = z === -4302.86 ? 12 : 4.5;
-    cuts.push({
-      ring: [[x-west,z],[x+6.8,z],[u+6.8,v],[u-west,v]], crisp: true,
-      floor: (_,s) => grade(s)-.08,
-    });
+  // The approach is carried between the two blocks up to the seam.
+  for (let i=1; i<market.length; i++) {
+    const a = market[i-1][0], d = market[i][0];
+    if (south !== (a >= -4100)) continue;
+    cuts.push({ ring: block(-340,a,-315,d), floor: (_,s) => y + marketGrade(s) - .08 });
   }
-  cuts.push({ring: block(-535,-4220,-440,-4165), floor: () => y-11.9, crisp: true});
-  // The back of the throat sits below the DEM at the southern jamb.
-  cuts.push({ring: [[-213,-4287],[-197,-4287],[-193.5,-4275],[-213,-4275]], floor: () => y-9.3, crisp: true});
-  // Extend under the tower by one grid cell. Ending the cut flush with
-  // the road leaves a diagonal sliver at the southern edge on Low.
-  cuts.push({ ring: block(-245,-4230,-180,-4200), floor: x => y + serviceGrade(x) - .2, crisp: true });
-  // The platform carries a 0.8 m soffit below its north landing.
-  cuts.push({ ring: block(-206,-4280,-195,-4254), floor: () => y + PLATFORM.northTop - 1.05, crisp: true });
-  // The round apron and its descent are independent of the public plane.
-  cuts.push({ ring: block(-260,-4342,-220,-4327), floor: () => y + apronY - .7 });
+  if (south) cuts.push({ ring: block(-205,-4100,-160,-4053), floor: () => y-14.8, crisp: true });
+  if (!south) {
+    // Cut the DEM's diagonal ridges off the exposed toe. Use a straight
+    // segment per grade break, stopping before the adjacent highway lane.
+    for (let i=1; i<fowler.length; i++) {
+      const [x,z,h] = fowler[i-1], [u,v,k] = fowler[i];
+      const grade = (s: number) => y + h - atlanticDatum + (s-z)*(k-h)/(v-z);
+      cuts.push({
+        ring: [[x+6.8,z],[x+13,z],[u+13,v],[u+6.8,v]], crisp: true,
+        floor: (_,s) => Math.min(grade(s)-1.2, y-13.7),
+      });
+      // Carry the cut west beneath the ramp toe too. Stopping it at
+      // the kerb leaves a narrow ridge between the two sloping treads.
+      const west = z === -4302.86 ? 12 : 4.5;
+      cuts.push({
+        ring: [[x-west,z],[x+6.8,z],[u+6.8,v],[u-west,v]], crisp: true,
+        floor: (_,s) => grade(s)-.08,
+      });
+    }
+    cuts.push({ring: block(-535,-4220,-440,-4165), floor: () => y-11.9, crisp: true});
+    // The back of the throat sits below the DEM at the southern jamb.
+    cuts.push({ring: [[-213,-4287],[-197,-4287],[-193.5,-4275],[-213,-4275]], floor: () => y-9.3, crisp: true});
+    // Extend under the tower by one grid cell. Ending the cut flush with
+    // the road leaves a diagonal sliver at the southern edge on Low.
+    cuts.push({ ring: block(-245,-4230,-180,-4200), floor: x => y + serviceGrade(x) - .2, crisp: true });
+    // The platform carries a 0.8 m soffit below its north landing.
+    cuts.push({ ring: block(-206,-4280,-195,-4254), floor: () => y + PLATFORM.northTop - 1.05, crisp: true });
+    // The round apron and its descent are independent of the public plane.
+    cuts.push({ ring: block(-260,-4342,-220,-4327), floor: () => y + apronY - .7 });
+    // The bridge lands on beams, with lower pavement below the bays.
+    cuts.push({ring: block(-205,-4165,-160,-4100), floor: () => y-14.8, crisp: true});
+  }
+  // Both clips of the join use the same datum and cut only down.
+  for (const cut of cuts) if (cut.ring.some(p => p[1] === -4100)) {
+    const limit = cut.floor;
+    cut.grade = true;
+    cut.floor = (x,z,h) => Math.min(h ?? Infinity,limit(x,z));
+  }
   function at(x: number, z: number, road?: { cls: string; pts: P2[] }) {
-    if (road?.cls === 'motorway' || x < -650 || x > -158 || z < -4469 || z > -4135) return null;
+    if (road?.cls === 'motorway' || x < -650 || x > -158 || z < -4469 || z > -4035) return null;
+    if (x >= -340 && x <= -315 && z >= -4135 && z <= -4035) return y + marketGrade(z);
+    if (south && z >= -4100 && z <= -4055) {
+      const grade = arenaGrade(x,z);
+      if (grade !== null) return y + grade;
+    }
+    if (z >= -4135) {
+      if (road?.cls === 'service' && x > -215) return null;
+      // Half-open panels meet exactly on the row seam.
+      return plots.some(p => pointInRing(x,!south && z === -4100 ? -4100.001 : z,p)) ? y : null;
+    }
     if (z >= -4225 && z < -4205 && x >= -244 && x <= -180) return y + serviceGrade(x);
     if (road?.cls === 'service') {
       // The mapped lane passes through the garage doors in both walls.
@@ -213,15 +277,44 @@ export function atlanticDeck(city: TerrainCity, manifest: GroundManifest) {
     const top = new THREE.Mesh(flatTop(plots, y, city.bounds), board.material);
     top.name = 'Atlantic parking surface';
     top.receiveShadow = true;
-    const { frame, lights } = frontage(y, high);
+    const { frame, lights } = frontage(y, high, south);
     const body = new THREE.Mesh(frame, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     body.name = 'Atlantic parking frame';
     body.receiveShadow = true;
-    board.add(top, body);
+    board.add(top);
+    // Switch the complete frontage together. Beyond the readable range
+    // keep the slab silhouette and the support under the bridge.
+    const lod = new THREE.LOD(), near = new THREE.Group();
+    lod.position.set(-400,y,south ? -4070 : -4300);
+    near.position.copy(lod.position).negate();
+    near.add(body);
+    const distant = new Builder();
+    const fascia = (x: number,z: number,u: number,v: number,d: number) => {
+      distant.quad([x,y,z],[u,y,v],[u,y-d,v],[x,y-d,z],'#858381');
+      distant.quad([x,y+.1,z],[u,y+.1,v],[u,y-1,v],[x,y-1,z],'#ede4d4');
+    };
+    if (south) {
+      fascia(-160,-4100,-160,-4053,16);
+      fascia(-160,-4053,-315,-4053,16);
+      fascia(-650,-4053,-510,-4053,9);
+      fascia(-510,-4070,-389,-4070,9);
+    } else {
+      fascia(-501,-4469,-312,-4469,10);
+      fascia(-203,-4300,-203,-4210,13);
+      fascia(-165,-4210,-165,-4165,16);
+      fascia(-170,-4165,-170,-4135,16);
+      fascia(-160,-4135,-160,-4100,16);
+    }
+    const far = new THREE.Mesh(compactAttributes(distant.geometry()),body.material);
+    far.position.copy(near.position);
+    far.visible = false;
+    lod.addLevel(near,0);
+    lod.addLevel(far,1250,.08);
+    board.add(lod);
 
     const lamps = new THREE.Mesh(lights, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     lamps.visible = false;
-    board.add(lamps);
+    near.add(lamps);
     return (night: number) => {
       lamps.visible = night > .12;
       lamps.material.color.setScalar(night);
@@ -264,6 +357,20 @@ function flatTop(plots: P2[][], y: number, b: TerrainCity['bounds']) {
       uv.push((x-b.minX)/(b.maxX-b.minX), (b.maxZ-z)/(b.maxZ-b.minZ));
     }
   }
+  for (let i=1; i<market.length; i++) {
+    const a = market[i-1][0], d = market[i][0];
+    if (a < b.minZ || d > b.maxZ) continue;
+    for (const [x,z] of [[-340,a],[-340,d],[-315,d],[-340,a],[-315,d],[-315,a]]) {
+      pos.push(x,y+marketGrade(z),z);
+      uv.push((x-b.minX)/(b.maxX-b.minX), (b.maxZ-z)/(b.maxZ-b.minZ));
+    }
+  }
+  if (plots === yards) for (let i=1; i<driveBreaks.length; i++) {
+    for (const [x,z] of [bend,[-340,driveBreaks[i]],[-340,driveBreaks[i-1]]]) {
+      pos.push(x,y+(arenaGrade(x,z) ?? 0),z);
+      uv.push((x-b.minX)/(b.maxX-b.minX), (b.maxZ-z)/(b.maxZ-b.minZ));
+    }
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv,2));
@@ -271,7 +378,7 @@ function flatTop(plots: P2[][], y: number, b: TerrainCity['bounds']) {
   return g;
 }
 
-function frontage(y: number, high: boolean) {
+function frontage(y: number, high: boolean, south: boolean) {
   const b = new Builder(), glow = new Builder();
   const beam = '#fff7df', side = '#958f85', shadow = '#26282c', rail = '#46494b';
   const depth = high ? 9 : 2.4;
@@ -333,66 +440,68 @@ function frontage(y: number, high: boolean) {
       }
     }
   }
-  span([-635,-4340],[-549,-4422],9,'wall',-5.7);
-  span([-650,-4310],[-635,-4340],3,'wall',-3);
-  span([-549,-4422],[-501,-4469],8,'wall',-5.7);
-  const run = (l: number,r: number,n: number,k: Parameters<typeof span>[3]) => span([l,-4469],[r,-4469],n,k);
-  run(-501,-481,2,'single');
-  run(-481,-465,2,'portal');
-  run(-465,-439,3,'open');
-  run(-439,-422,2,'wall');
-  run(-422,-408,2,'open');
-  run(-408,-394,1,'portal');
-  run(-394,-330,8,'open');
-  run(-330,-311,1,'portal');
-  if (high) for (const x of [-459,-446,-389,-372,-355,-343]) {
-    appendParkedSedan(b,[x,-4465],y-3.86,0,-1,x%2 ? '#b7b9c1' : '#82483a');
-  }
+  southernEdge(b,y,south,high);
+  if (!south) {
+    span([-635,-4340],[-549,-4422],9,'wall',-5.7);
+    span([-650,-4310],[-635,-4340],3,'wall',-3);
+    span([-549,-4422],[-501,-4469],8,'wall',-5.7);
+    const run = (l: number,r: number,n: number,k: Parameters<typeof span>[3]) => span([l,-4469],[r,-4469],n,k);
+    run(-501,-481,2,'single');
+    run(-481,-465,2,'portal');
+    run(-465,-439,3,'open');
+    run(-439,-422,2,'wall');
+    run(-422,-408,2,'open');
+    run(-408,-394,1,'portal');
+    run(-394,-330,8,'open');
+    run(-330,-311,1,'portal');
+    if (high) for (const x of [-459,-446,-389,-372,-355,-343]) {
+      appendParkedSedan(b,[x,-4465],y-3.86,0,-1,x%2 ? '#b7b9c1' : '#82483a');
+    }
 
-  span([-440,-4210],[-535,-4210],10,'open',-12.5);
-  span([-535,-4210],[-535,-4165],5,'wall',-12.5);
-  span([-440,-4165],[-440,-4210],5,'wall',-12.5);
-  span([-535,-4165],[-440,-4165],10,'wall',-12.5);
-  // The office above the bridge has a solid stone base.
-  b.quad([-165,y,-4210],[-165,y,-4165],[-165,y-15,-4165],[-165,y-15,-4210],'#c9b698');
-  // The brick plinth turns into open parking at the Fowler mouth.
-  const brick = (x: number,z: number,u: number,v: number) =>
-    b.quad([x,y,z],[u,y,v],[u,y-13,v],[x,y-13,z],'#915a47');
-  brick(-244,-4327,-244,-4300);
-  b.quad([-244,y+apronY,-4342],[-244,y+apronY,-4327],[-244,y-10,-4327],[-244,y-10,-4342],'#746c63');
-  b.tri([-260,y,-4327],[-244,y,-4327],[-244,y+apronY,-4327],side);
-  brick(-244,-4300,-203,-4300);
-  brick(-203,-4300,-203,-4289);
-  span([-203,-4289],[-203,-4273],2,'open',-11);
-  // The store's separate curved ramp meets the lower service street.
-  // Set the actual garage back behind its opening and square columns.
-  span([-203,-4273],[-203,-4225],6,'open',-13,PLATFORM.top);
-  const landing = y + PLATFORM.top;
-  span([-180,-4226],[-180,-4210],2,'portal',-10,-3.86,landing);
-  b.tri([-244,y,-4225],[-203,y,-4225],[-203,landing,-4225],side);
-  b.tri([-244,y,-4205],[-203,landing,-4205],[-203,y,-4205],'#b7a689');
-  b.quad([-203,y,-4205],[-203,landing,-4205],[-180,landing,-4205],[-180,y,-4205],'#b7a689');
-  b.quad([-180,y,-4205],[-180,landing,-4205],[-180,landing,-4210],[-180,y,-4210],'#b7a689');
-  b.quad([-180,y,-4210],[-165,y,-4210],[-165,y-15,-4210],[-180,y-15,-4210],'#b7a689');
+    span([-440,-4210],[-535,-4210],10,'open',-12.5);
+    span([-535,-4210],[-535,-4165],5,'wall',-12.5);
+    span([-440,-4165],[-440,-4210],5,'wall',-12.5);
+    span([-535,-4165],[-440,-4165],10,'wall',-12.5);
+    // The office above the bridge has a solid stone base.
+    b.quad([-165,y,-4210],[-165,y,-4165],[-165,y-15,-4165],[-165,y-15,-4210],'#c9b698');
+    // The brick plinth turns into open parking at the Fowler mouth.
+    const brick = (x: number,z: number,u: number,v: number) =>
+      b.quad([x,y,z],[u,y,v],[u,y-13,v],[x,y-13,z],'#915a47');
+    brick(-244,-4327,-244,-4300);
+    b.quad([-244,y+apronY,-4342],[-244,y+apronY,-4327],[-244,y-10,-4327],[-244,y-10,-4342],'#746c63');
+    b.tri([-260,y,-4327],[-244,y,-4327],[-244,y+apronY,-4327],side);
+    brick(-244,-4300,-203,-4300);
+    brick(-203,-4300,-203,-4289);
+    span([-203,-4289],[-203,-4273],2,'open',-11);
+    // The store's separate curved ramp meets the lower service street.
+    // Set the actual garage back behind its opening and square columns.
+    span([-203,-4273],[-203,-4225],6,'open',-13,PLATFORM.top);
+    const landing = y + PLATFORM.top;
+    span([-180,-4226],[-180,-4210],2,'portal',-10,-3.86,landing);
+    b.tri([-244,y,-4225],[-203,y,-4225],[-203,landing,-4225],side);
+    b.tri([-244,y,-4205],[-203,landing,-4205],[-203,y,-4205],'#b7a689');
+    b.quad([-203,y,-4205],[-203,landing,-4205],[-180,landing,-4205],[-180,y,-4205],'#b7a689');
+    b.quad([-180,y,-4205],[-180,landing,-4205],[-180,landing,-4210],[-180,y,-4210],'#b7a689');
+    b.quad([-180,y,-4210],[-165,y,-4210],[-165,y-15,-4210],[-180,y-15,-4210],'#b7a689');
 
-  brick(-170,-4165,-170,-4135);
-  span([-605,-4212],[-605,-4225],2,'portal',-6);
-  for (const z of [-4212,-4225]) {
-    b.quad([-650,y,z],[-605,y,z],[-605,y-6,z],[-650,y-.4,z],side);
+    span([-605,-4212],[-605,-4225],2,'portal',-6);
+    for (const z of [-4212,-4225]) {
+      b.quad([-650,y,z],[-605,y,z],[-605,y-6,z],[-650,y-.4,z],side);
+    }
+    // Finish exposed walk ends and the central court. The board paint
+    // otherwise carries the ground colour into the last few metres.
+    function paving(w: number,n: number,e: number,s: number,h: number,c: string) {
+      b.quad([w,y+h,n],[w,y+h,s],[e,y+h,s],[e,y+h,n],c);
+    }
+    paving(-335,-4468,-311,-4448,.08,'#a9a597');
+    paving(-332,-4465,-316,-4448,.1,'#666970');
+    paving(-335,-4468,-311,-4466,.14,beam);
+    paving(-550,-4412,-544,-4392,.04,'#c2b9a5');
+    paving(-325,-4343,-260,-4327,.035,'#78787a');
+    paving(-450,-4356,-407,-4328,.04,'#7e9d58');
+    paving(-535,-4210,-440,-4165,-11.8,'#737377');
+    fowlerFrontage(b,y,high);
   }
-  // Finish exposed walk ends and the central court. The board paint
-  // otherwise carries the ground colour into the last few metres.
-  function paving(w: number,n: number,e: number,s: number,h: number,c: string) {
-    b.quad([w,y+h,n],[w,y+h,s],[e,y+h,s],[e,y+h,n],c);
-  }
-  paving(-335,-4468,-311,-4448,.08,'#a9a597');
-  paving(-332,-4465,-316,-4448,.1,'#666970');
-  paving(-335,-4468,-311,-4466,.14,beam);
-  paving(-550,-4412,-544,-4392,.04,'#c2b9a5');
-  paving(-325,-4343,-260,-4327,.035,'#78787a');
-  paving(-450,-4356,-407,-4328,.04,'#7e9d58');
-  paving(-535,-4210,-440,-4165,-11.8,'#737377');
-  fowlerFrontage(b,y,high);
 
   return { frame: compactAttributes(b.geometry()), lights: compactAttributes(glow.geometry()) };
 }
@@ -469,4 +578,92 @@ function fowlerFrontage(b: Builder, y: number, high: boolean) {
   for (const [p,q] of [[left,a],[right,c]]) {
     b.quad(p,q,[q[0],q[1]+.7,q[2]],[p[0],p[1]+.12,p[2]],pale);
   }
+}
+
+/** The road climbs between the arena and the offices. The east end
+ * faces the lower road, and 16th has houses in front of the plinth. */
+function southernEdge(b: Builder,y: number,south: boolean,high: boolean) {
+  const brick = '#924f3e', stone = '#c3b7a5', pale = '#eee4ce';
+  function wall(x: number,z: number,u: number,v: number,depth: number,color: string) {
+    b.quad([x,y,z],[u,y,v],[u,y-depth,v],[x,y-depth,z],color);
+  }
+  function garage(x: number,z: number,u: number,v: number,n: number,levels: number,color: string) {
+    const length = Math.hypot(u-x,v-z);
+    const p = (s: number,h: number,d=0) => [x+((u-x)*s-(v-z)*d)/length,y+h,z+((v-z)*s+(u-x)*d)/length];
+    const face = (l: number,r: number,lo: number,hi: number,d: number,c: string) =>
+      b.quad(p(l,lo,d),p(l,hi,d),p(r,hi,d),p(r,lo,d),c);
+    const bottom = -4*levels;
+    face(0,length,-17,bottom,0,color);
+    face(0,length,bottom,0,1.7,'#292a2d');
+    for (let j=0; j<levels; j++) {
+      const top = -4*j;
+      face(0,length,top-1,top,0,color);
+      b.quad(p(0,top-1),p(length,top-1),p(length,top-1,1.7),p(0,top-1,1.7),'#635f5c');
+      if (high && color === brick) for (let k=1; k<=4; k++) {
+        face(0,length,top-1-k*.6,top-.91-k*.6,.12,'#555456');
+      }
+    }
+    for (let j=0; j<=n; j++) {
+      const s = j*length/n;
+      face(Math.max(0,s-.56),Math.min(s+.56,length),bottom,0,-.02,color);
+      if (high) for (const t of [s-.56,s+.56]) {
+        b.quad(p(t,bottom),p(t,0),p(t,0,1.7),p(t,bottom,1.7),'#74665f');
+      }
+    }
+  }
+  if (south) {
+    garage(-160,-4100,-160,-4053,6,3,brick);
+    garage(-160,-4053,-290,-4053,12,3,brick);
+    wall(-290,-4053,-315,-4053,11,brick);
+    wall(-389,-4070,-510,-4070,10,stone);
+    const foot = y+marketGrade(-4055);
+    b.quad([-389,y,-4070],[-340,foot,-4055],[-340,foot-5,-4055],[-389,y-10,-4070],stone);
+    b.quad([-340,y,-4100],[-340,y+marketGrade(-4075),-4075],[-340,y-14,-4075],[-340,y-14,-4100],stone);
+    wall(-510,-4070,-510,-4053,9,stone);
+    garage(-510,-4053,-610,-4053,10,2,stone);
+    wall(-610,-4053,-650,-4053,10,stone);
+    wall(-650,-4053,-650,-4100,9,stone);
+  } else {
+    garage(-169.30,-4165,-169.38,-4126.86,5,3,pale);
+    wall(-169.38,-4126.86,-160,-4126.86,16,pale);
+    garage(-160,-4126.86,-160,-4100,3,3,brick);
+    wall(-650,-4100,-650,-4135,4,stone);
+    // The 17th Street bridge joins this soffit over the lower street.
+    b.quad([-205,y-1,-4165],[-170,y-1,-4165],[-170,y-1,-4135],[-205,y-1,-4135],'#807966');
+  }
+  const start = south ? -4100 : -4135;
+  if (!south) wall(-340,start,-340,-4100,14,stone);
+  wall(-315,start,-315,south ? -4053 : -4100,15,brick);
+  for (let i=1; i<market.length; i++) {
+    const a = market[i-1][0], d = market[i][0];
+    if ((a >= -4100) !== south) continue;
+    for (const x of [-340,-315]) {
+      // A single cheek at each station. The adjoining podium walls
+      // already extend below the roadway up to their respective ends.
+      const from = Math.max(a,x === -340 ? -4075 : -4053);
+      if (from >= d) continue;
+      const h = y+marketGrade(from), k = y+marketGrade(d);
+      b.quad([x,h,from],[x,k,d],[x,k-12,d],[x,h-12,from],stone);
+    }
+  }
+}
+
+// A row is 2.8 km wide. Its sphere can cover the camera even when the
+// entire row lies behind the view. Compare the actual shell bounds to
+// the eight clip corners in mesh space. Only the colour pass can skip
+// the draw. Shadow maps, picking and far-board swaps keep the full mesh.
+export function cullAtlanticShells(mesh: THREE.Mesh) {
+  const geometry = mesh.geometry;
+  geometry.computeBoundingBox();
+  const bounds = geometry.boundingBox!.clone().expandByScalar(1);
+  const local = new THREE.Matrix4(), view = new THREE.Box3();
+  let saved: number;
+  mesh.onBeforeRender = function atlanticShellView(_renderer, _scene, camera) {
+    saved = geometry.drawRange.count;
+    local.copy(mesh.matrixWorld).invert().multiply(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
+    view.min.set(-1,-1,-1);
+    view.max.set(1,1,1);
+    if (!view.applyMatrix4(local).intersectsBox(bounds)) geometry.drawRange.count = -1;
+  };
+  mesh.onAfterRender = () => { geometry.drawRange.count = saved; };
 }

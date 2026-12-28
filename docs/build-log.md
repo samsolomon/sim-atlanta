@@ -8181,3 +8181,19 @@ Atlantic Station's shops stand about nine metres above 20th Street. Our cinema h
 The first section now ends the walls at 276.25 m and puts the shops and upper street on one slab. The lidar puts the cinema's main roof at 293.9 m and the top of its entrance arch around 302.4 m. Six little cars sit under the slab on High. The first daylight picture caught a piece of lawn showing through the lower parking row, and the first night picture showed that we'd tucked the lamps so far behind the beams that we couldn't see them. The lower row now has its own paving, and the lights sit closer to the edge.
 
 The unchanged ground file still describes the bank. Cutting the drawn terrain back to the parking floor added 539 triangles on Low and 683 on High. The new surface cleared all 255,077 samples on each tier. This is the north prototype, still switched off for visitors.
+
+## 2026-12-28 · Two invisible blocks of Midtown
+
+[Before](log/atlantic-deck/christmas-before.png) · [After](log/atlantic-deck/christmas-after.png) · [Camera and comparison](handoffs/atlantic-deck.md#low-midtown-comparison)
+
+The Atlantic Station garage reached the other side of 17th Street. To make room for it we looked back from a Christmas camera in Midtown, almost a kilometre away. Two rows of buildings completely outside that narrow phone view still reached the GPU. Each row is 2.8 km wide. The sphere around it can reach right past the camera.
+
+Keeping a second, tighter box around those buildings let Low skip 19,164 triangles in Midtown Upper and 13,303 in Brookwood South. In the two City frames the triangle counter drops from 1,524,992 to 1,492,525. Every pixel below the counter matches. The buildings still cast shadows, and turning toward them brings them back into the draw.
+
+## 2026-12-28 · The climb from 16th Street
+
+[Market by day](log/atlantic-deck/high-14-market.jpg) · [Market at night](log/atlantic-deck/high-22-market.jpg) · [Office base and bridge](handoffs/atlantic-deck.md#south-draft-checks)
+
+From the houses on 16th Street, Market climbs almost seven metres to the shops on 17th. The laser survey counted the pavement as part of the building. Following the ground points alone put the street under its own entrance. The two halves of the model now meet at 274.37 m, and the lane beside the arena slopes into Market.
+
+The overhead check cleared more than three million samples of the deck top on each setting. Moving the camera in to 150 m brought the ramp into the check too. A strip of hillside poked through at the kerb. Carrying the cut under the ramp cleared the last ten contacts on Fowler, with both original terrain files intact.

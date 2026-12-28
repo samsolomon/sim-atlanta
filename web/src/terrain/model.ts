@@ -1,4 +1,4 @@
-import type { atlanticDeck } from './atlantic-deck';
+import { cullAtlanticShells, type atlanticDeck } from './atlantic-deck';
 declare const __ATLANTIC_DECK__: boolean;
 import { buildingFootprintForFoundation } from '../city/row-seam-buildings';
 
@@ -538,7 +538,11 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   const lighting = underpassLights(city,mesh,board.material.map);
   if (lighting) board.add(lighting.group);
   yield 'board';
-  const portals = [...streetPortals(city), ...junctionPortals(city), ...seventeenthPortals(city), ...landingPortals(city, bare, zero)];
+  // The west end of 17th lands on the parking slab. Retain the eastern
+  // earth approach and every other portal in the row.
+  const seventeenth = seventeenthPortals(city);
+  const portals = [...streetPortals(city), ...junctionPortals(city),
+    ...(__ATLANTIC_DECK__ && atlantic ? seventeenth.slice(1) : seventeenth), ...landingPortals(city, bare, zero)];
   const approaches = portals.length ? bridgeApproaches(portals, grid.manifest.vertical.sceneZeroNavd88M, bare, city.bounds, city.roads) : null;
   if (approaches) {
     const top = new THREE.Mesh(approaches.geometry, board.material);
@@ -886,7 +890,9 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   // generic blocks, far houses and landmarks. It replaces them all beyond FAR_BUILDINGS_M.
   let farMesh: { day: THREE.Mesh; night: THREE.Mesh | null } | null = null, farOn = false, farNight = false;
   // The far boxes draw with the generic buildings' material (city/far-board.ts styledBoxMesh).
-  const buildingMaterial = scenery.group.children.find((o): o is THREE.Mesh => o.userData.building && (o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh)?.material as THREE.Material | undefined;
+  const buildingMesh = scenery.group.children.find((o): o is THREE.Mesh => o.userData.building && (o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh);
+  if (__ATLANTIC_DECK__ && atlantic && options.quality === 'low' && buildingMesh) cullAtlanticShells(buildingMesh);
+  const buildingMaterial = buildingMesh?.material as THREE.Material | undefined;
   const garden = buildingMaterial
     ? gardenLights(scenery.group, scenery.trees, buildingMaterial, options.quality === 'low', city.bounds, sceneryGround) : null;
   const farHidden: THREE.Object3D[] = [];

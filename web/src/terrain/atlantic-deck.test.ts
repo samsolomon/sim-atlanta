@@ -1,10 +1,17 @@
 import { readFileSync } from 'node:fs';
-import { Mesh, MeshLambertMaterial, Raycaster, Vector3 } from 'three';
+import { Box3, BoxGeometry, Group, Mesh, MeshLambertMaterial, PerspectiveCamera, Raycaster, Scene, Vector3, type WebGLRenderer } from 'three';
 import { expect, it } from 'vitest';
-import { atlanticDeck } from './atlantic-deck';
+import { createSeventeenthTower } from '../city/171-seventeenth';
+import { create201Seventeenth } from '../city/201-seventeenth';
+import { create271Seventeenth } from '../city/271-seventeenth';
+import { createAtlantic } from '../city/the-atlantic';
+import { createTwelveMidtown } from '../city/twelve-midtown';
+import { atlanticDeck, cullAtlanticShells } from './atlantic-deck';
 import { GroundGrid } from './grid';
 import { GroundSurface } from './surface';
 import type { TerrainCity } from './transport-data';
+
+declare const __ATLANTIC_DECK__: boolean;
 
 const root = new URL('../../../pipeline/prototypes/square-board/brookwood-south/', import.meta.url);
 const read = (file: string) => readFileSync(new URL(file, root));
@@ -32,6 +39,24 @@ it('pins both wall bottoms, cinema roof, arch and ten-storey apartment parapet i
   expect(amli.floorY! + 323.8 + amli.h! + 1.1).toBeCloseTo(309.25);
 });
 
+it('checks the drawn 17th Street tower shells against their own footprints', () => {
+  const grid = new GroundGrid(manifest,new Uint8Array(original).buffer);
+  const buildings = (__ATLANTIC_DECK__ ? deck.city : city).buildings;
+  for (const [id,make] of [
+    [269542125,createSeventeenthTower], [269542287,create201Seventeenth],
+    [269542282,create271Seventeenth], [269542078,createAtlantic], [247997228,() => createTwelveMidtown(buildings,grid,'high')],
+  ] as const) {
+    // The independent 171 change owns its visitor datum. Only pin the deck fit here.
+    if (id === 269542125 && !__ATLANTIC_DECK__) continue;
+    const site = buildings.find(b => b.id === 'osm:way:' + id)!;
+    const model = make(buildings,site,grid);
+    const bounds = new Box3().setFromObject(model!.group);
+    const lowest = Math.min(...site.rings[0].map(([x,z]) => grid.sample(x,z)!));
+    expect(bounds.min.y + 323.8, site.id).toBeCloseTo(__ATLANTIC_DECK__ ? 276.25 : lowest-.35, 2);
+    if (id === 269542125) expect(bounds.max.y+323.8).toBeCloseTo(382.4, 2);
+  }
+});
+
 it('separates the upper Market turn and lower service approaches', () => {
   expect(deck.at(-323,-4459)).toBeCloseTo(-47.55);
   for (const [x,z] of [[-401,-4477],[-323,-4476],[-233,-4465],[-473,-4470]]) expect(deck.at(x,z)).toBeNull();
@@ -40,9 +65,9 @@ it('separates the upper Market turn and lower service approaches', () => {
   }
 });
 
-it('seats all 19 shells and keeps both lower approaches and the central court open', () => {
+it('seats all 23 northern shells and keeps both lower approaches and the central court open', () => {
   const fitted = deck.city.buildings.filter(b => b.structuralBase !== undefined);
-  expect(fitted).toHaveLength(19);
+  expect(fitted).toHaveLength(23);
   for (const b of fitted) for (const [x,z] of b.rings[0]) {
     expect(deck.at(x,z), b.id).toBe(b.structuralBase);
   }
@@ -103,14 +128,15 @@ it.each(['low','high'] as const)('keeps the bank below the slab and leaves the %
   expect(Buffer.from(grid.copyBytes()).equals(original)).toBe(true);
   expect(surface.sampleScene(-401,-4477)).toBeCloseTo(street!);
   let clearance = Infinity;
-  for (let x=-650; x < -165; x+=.5) for (let z=-4469; z < -4135; z+=.5) {
+  for (let x=-650; x < -165; x+=.5) for (let z=-4469; z < -4100; z+=.5) {
     const y = deck.at(x,z); if (y !== null && y < -47.56) continue;
     if (y !== null) clearance = Math.min(clearance, y - surface.sampleScene(x,z)!);
   }
   expect(clearance).toBeGreaterThan(.03);
   const board = new Mesh(undefined, new MeshLambertMaterial());
   const light = deck.mount(board,tier === 'high');
-  const [top, frame, lights] = board.children as Mesh[];
+  const top = board.children[0] as Mesh;
+  const [frame,lights] = board.children[1].children[0].children as Mesh[];
   // Both ends of the sloping tread share Fowler's crossfall.
   const positions = frame.geometry.getAttribute('position');
   for (const [x,z] of [[-198.4,-4289.65],[-200.5,-4296.35]]) {
@@ -140,4 +166,79 @@ it.each(['low','high'] as const)('keeps the bank below the slab and leaves the %
   light(0);
   expect(lights.visible).toBe(false);
   surface.geometry.dispose();
+});
+
+it('joins both rows across Market and keeps the lower 16th Street homes off the deck', () => {
+  const readSouth = (f: string) => readFileSync(new URL('../midtown-upper/' + f, root));
+  const lower = JSON.parse(readSouth('context.json').toString()) as TerrainCity;
+  const meta = JSON.parse(readSouth('ground.json').toString());
+  const bytes = readSouth('ground.i16');
+  const other = atlanticDeck(lower,meta)!;
+  const sites = other.city.buildings.filter(b => b.structuralBase !== undefined);
+  expect(sites).toHaveLength(5);
+  const southGrid = new GroundGrid(meta,new Uint8Array(bytes).buffer);
+  const buildings = (__ATLANTIC_DECK__ ? other.city : lower).buildings;
+  const podium = createAtlantic(buildings,buildings.find(b => b.id === 'osm:way:269542078')!,southGrid)!;
+  expect(new Box3().setFromObject(podium.group).min.y+323.8).toBeCloseTo(__ATLANTIC_DECK__ ? 276.25 : 264.465,2);
+  for (const b of sites) for (const [x,z] of b.rings[0]) expect(other.at(x,z),b.id).toBe(b.structuralBase);
+  expect(other.at(-250,-4041)).toBeNull();
+  expect(other.at(-151,-4066)).toBeNull();
+  for (let x=-649; x<=-161; x++) expect(deck.at(x,-4100)).toBe(other.at(x,-4100));
+  expect(deck.at(-327,-4100)!+323.8).toBeCloseTo(274.37);
+  expect(other.at(-327,-4075)!+323.8).toBeCloseTo(271.9);
+  const exit = lower.roads.find(r => r.cls === 'service' && r.pts.some(([x,z]) => x === -344.58 && z === -4062.99))!;
+  const board = new Mesh(undefined, new MeshLambertMaterial());
+  other.mount(board,false);
+  const top = board.children[0];
+  top.updateMatrixWorld();
+  let previous = -Infinity;
+  for (let i=1; i<exit.pts.length; i++) {
+    const [x,z] = exit.pts[i-1], [u,v] = exit.pts[i];
+    for (let j=0; j<=30; j++) {
+      const px = x+(u-x)*j/30, pz = z+(v-z)*j/30;
+      const height = other.at(px,pz,exit)!;
+      const hit = new Raycaster(new Vector3(px,0,pz), new Vector3(0,-1,0)).intersectObject(top)[0];
+      expect(hit?.point.y).toBeCloseTo(height, 3);
+      expect(height).toBeGreaterThanOrEqual(previous-.001);
+      expect(height).toBeLessThanOrEqual(-47.55+.001);
+      if (Number.isFinite(previous)) expect(height-previous).toBeLessThan(.25);
+      previous = height;
+    }
+  }
+  expect(previous).toBeCloseTo(-47.55);
+  for (const tier of ['high','low'] as const) {
+    const grid = new GroundGrid(meta,new Uint8Array(bytes).buffer);
+    const surface = new GroundSurface(grid,tier);
+    surface.carve(other.cuts);
+    expect(Buffer.from(grid.copyBytes()).equals(bytes)).toBe(true);
+    let clearance = Infinity;
+    for (let x=-650; x < -160; x+=.5) for (let z=-4100; z < -4035; z+=.5) {
+      const top = other.at(x,z);
+      if (top !== null) clearance = Math.min(clearance,top-surface.sampleScene(x,z)!);
+    }
+    expect(clearance).toBeGreaterThan(.03);
+    surface.geometry.dispose();
+  }
+});
+
+it('culls only an entirely off-camera row and restores its range for picking and shadows', () => {
+  const row = new Mesh(new BoxGeometry(2800, 120, 800), new MeshLambertMaterial());
+  row.position.set(400, 0, -3700);
+  row.updateMatrixWorld();
+  row.geometry.setDrawRange(3, 30);
+  cullAtlanticShells(row);
+  const camera = new PerspectiveCamera(22, 384 / 692, 20, 40000);
+  camera.position.set(830, 70, -3220);
+  const draw = (z: number, count: number) => {
+    camera.lookAt(640, 0, z);
+    camera.updateMatrixWorld();
+    const args = [{} as WebGLRenderer, new Scene(), camera, row.geometry, row.material, new Group()] as const;
+    row.onBeforeRender(...args);
+    expect(row.geometry.drawRange).toEqual({ start: 3, count });
+    row.onAfterRender(...args);
+    expect(row.geometry.drawRange).toEqual({ start: 3, count: 30 });
+  };
+  draw(-3150, -1);
+  draw(-3500, 30);
+  draw(-3300, 30); // The view clips the front edge.
 });
