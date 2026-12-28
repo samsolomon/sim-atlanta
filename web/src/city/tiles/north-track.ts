@@ -61,7 +61,7 @@ export const mains = [/* @__PURE__ */ northSection('NL'), /* @__PURE__ */ northS
 // Reject a replacement before attaching anything. Paint-only changes are safe.
 export function checkRailTerrain(rows: Pick<Row,'key'|'terrain'|'coarse'>[]) {
   for (const [key, sharp, coarse] of [
-    ['0/40/30','67bb89755b5c636ef2bf12d9b7e49e764a7250004278672bdc2d8d068d2c4e32','405fc20ee6434bc3d256e24c3221c46068b531ad2e9edf14edd111476029d348'],
+    ['0/40/30','d88628eeb6afe5a30f62db9f75aa2f63f29bddea156b4bd8dd726a7449ca8ee9','a6703c223628cbdae18bc9a3b8593081ca314e64bb34039c54aa2a80b444d78b'],
     ['0/40/31','d8f834be0eae7a232972e65f411141b8840a40f766642b402aab0eddb0b867e7','c80ece2d71138a4fde10cfc9e7a426a99a021ee4a449751416242db1d91c6e9f'],
   ]) {
     const row = rows.find(r=>r.key===key);
@@ -91,6 +91,33 @@ export function railCut(key: string, g: BufferGeometry) {
     for (const z of gradeCuts) if (z>north && z<south)
       sag=Math.max(sag,bed(north)+(bed(south)-bed(north))*(z-north)/(south-north)-bed(z));
     for (const i of [a,b,c]) touched.set(i,Math.max(touched.get(i)??0,sag));
+  }
+  // The retaining aprons occupy 16..22 m either side of the plaza
+  // centre. A sharp grid triangle spans up to 5.97 m across the rotated
+  // cut. Compress the two incident rows into each apron so the slope
+  // never reaches the paving on either side. Slide only along a grid
+  // row, monotonically, preserving winding, the rail bed and the rim.
+  if (key==='0/40/30' && p.length===161*161*3) {
+    const uv=g.attributes.uv?.array;
+    const x0=(cross(mains[0].pts,stationZ)+cross(mains[1].pts,stationZ))/2;
+    for(let i=0;i<p.length;i+=3) {
+      const z=z0+p[i+2]/40-stationZ;
+      if(z< -110 || z>137) continue;
+      const x=1400+p[i]/40-x0;
+      const w=.976*x+.218*z-1, u=.976*z-.218*x;
+      if(u< -99 || u>125) continue;
+      const d=Math.abs(w);
+      if(d<=19 && !touched.has(i)) touched.set(i,0);
+      if(d<=10 || d>=30) continue;
+      // Map [13,25] to [16.12,21.88]. Ease out to the unchanged
+      // vertices at 10 and 30 m. Keep the outer grid fixed.
+      const offset=d<13 ? (d-10)*1.04 : d<=25 ? (19-d)*.52 : (d-30)*.624;
+      const slide=Math.round(Math.sign(w)*offset*40/.976);
+      p[i]+=slide;
+      // The sharp paint chart uses integer board metres. Follow the
+      // quantized slide so a street edge stays within half a metre.
+      if(uv) uv[i/3*2]+=Math.round(slide/40);
+    }
   }
   // Both resolutions keep every 5 m edge vertex. Match the entire
   // coarse fan at the internal seam on both incident leaves. At -7300

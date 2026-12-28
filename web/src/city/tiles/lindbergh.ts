@@ -57,7 +57,7 @@ export function drawLindbergh(quad:Face) {
   }
   const street=6.4;
   slab(1,-29,32,140,street-.6,.6,stone,1.1);
-  // Retained plaza edges return into the banks on both sides of
+  // Return the plaza edges to street level on both sides of
   // the cut. Step down before the northern pocket turnouts.
   for(const s of [-1,1]) {
     const edge=1+s*16;
@@ -71,10 +71,6 @@ export function drawLindbergh(quad:Face) {
       const top=street*(2-i)/3;
       slab(edge+s*3,130+i*10,6,10,-2,top+2,stone);
       slab(edge+s*3,130+i*10,5,10,top,.45,'#767c50');
-    }
-    for(const [a,b] of [[-99,-61],[-61,-1],[-1,41]]) {
-      const x=edge+s*6;
-      quad(point(x,a,street),point(x,b,street),point(x+s*10,b,-2),point(x+s*10,a,-2),'#9a976b');
     }
     slab(1+s*11,-31,3.5,46,street,.4,'#aaa190');
     slab(1+s*11,-31,3,45,street+.4,.32,'#788252');

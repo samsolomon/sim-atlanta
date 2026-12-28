@@ -8,10 +8,89 @@ from pathlib import Path
 
 from PIL import Image
 import shapely as sh
+import numpy as np
+
+from tile_footprints import restore, UPTOWN
+from tile_reserves import street_returns
 
 from tile_world import BOARD, coverage
 from tile_strip import STRIP, textures
 from tile_strip_audit import audit, checked
+
+
+class CivilBuildingTest(unittest.TestCase):
+    def decide(self, g, masks, towers=()):
+        mask = sh.union_all(list(masks.values()))
+        pieces, log = restore({'id': UPTOWN if towers else 'fixture'}, g, mask, mask.buffer(-2), towers, masks)
+        self.assertEqual(log['masks'], list(masks))
+        if not pieces:
+            self.assertGreaterEqual(g.intersection(mask).area, g.area/2)
+        return pieces, log
+
+    def test_touching_and_shallow_intersections_keep_the_whole_building(self):
+        building = sh.box(0,0,50,80)
+        for depth in (0,1.9):
+            pieces, log = self.decide(building, {'platform':sh.box(-12,0,depth,80)})
+            self.assertEqual(log['action'], 'keep')
+            self.assertTrue(pieces[0][0].equals(building))
+
+    def test_split_and_overlapping_reservations_count_once(self):
+        building = sh.box(0,0,60,30)
+        for width in (8,22,29,30,40,60):
+            band = sh.box(10,-10,10+width,40)
+            pieces, log = self.decide(building, {'platform':band,'cut':band})
+            self.assertEqual(log['overlap'], min(width,50)*30)
+            if width < 30:
+                self.assertEqual(len(pieces), 2)
+                self.assertTrue(sh.union_all([q for q,_ in pieces]).equals(building.difference(band)))
+            else:
+                self.assertFalse(pieces)
+
+    def test_courtyard_and_civil_opening_are_not_roofed(self):
+        shell = sh.box(0,0,60,80).difference(sh.box(20,15,30,25))
+        opening = sh.box(40,40,50,60)
+        pieces, _ = self.decide(shell, {'hall':opening})
+        self.assertTrue(all(not q.interiors for q,_ in pieces))
+        self.assertTrue(sh.union_all([q for q,_ in pieces]).equals(shell.difference(opening)))
+
+    def test_towers_over_the_atrium_keep_two_roofs(self):
+        pieces, _ = self.decide(sh.box(0,0,80,60), {'wall':sh.box(-5,-5,5,70)},
+                                [sh.box(0,0,20,60),sh.box(50,0,80,60)])
+        self.assertEqual(sorted(level for _,level in pieces), [283.2,328,328])
+        self.assertEqual(sum(q.area for q,_ in pieces), 75*60)
+
+    def test_lindbergh_street_returns_blend_into_the_unchanged_rim(self):
+        world = np.full((61,33),2597,dtype='f4')
+        street_returns(world,1950,-7760)
+        for x,z in [(2005,-7620),(2055,-7610),(2025,-7710),(2075,-7700)]:
+            self.assertTrue(2640 <= world[(z+7760)//5,(x-1950)//5] <= 2665)
+        np.testing.assert_array_equal(world[:,[0,-1]],2597)
+        # The east sidewalk at u=-40 would otherwise reach 266.1 m,
+        # higher than the deck and its paved apron.
+        self.assertLessEqual(world[(-7650+7760)//5,(2060-1950)//5], 2657)
+
+    @unittest.skipUnless(os.getenv('STRIP_WORLD'), 'Needs the local strip bake log')
+    def test_baked_footprint_decisions(self):
+        world = Path(os.environ['STRIP_WORLD'])
+        entries = json.loads((world/'civil-buildings.json').read_bytes())
+        self.assertEqual(len(entries), 37)
+        self.assertEqual(sum(e['action']=='drop' for e in entries), 24)
+        for e in entries:
+            self.assertTrue(e['masks'])
+            self.assertEqual(e['action']=='drop', e['pieces']==0)
+            area = e['overlap'] if not e['pieces'] else e['retained']
+            self.assertGreaterEqual(area+.01, e['area']/2, e['id'])
+        # Verify the emitted cells too. A correct decision log alone
+        # cannot catch a later pass omitting one of the restored walls.
+        cells = [json.loads(p.read_bytes()) for p in world.glob('0-*-*.json')]
+        self.assertEqual(len(cells), 36)
+        self.assertEqual(sum(len(c['buildings']) for c in cells),
+                         8267 + sum(e['pieces'] for e in entries))
+        tower = next(e for e in entries if e['id']==UPTOWN)
+        self.assertEqual(tower['owner'], '0/40/30')
+        cell = json.loads((world/'0-40-30.json').read_bytes())
+        roofs = [ring for ring,base,*_ in cell['buildings'] if ring[0][1] == 4.2 and 60 < 4.2-base < 70]
+        self.assertEqual(len(roofs), 2)
 
 
 class StripTest(unittest.TestCase):

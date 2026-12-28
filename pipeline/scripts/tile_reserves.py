@@ -136,10 +136,42 @@ def sites(raw, features, mask):
                                             sh.Point(2257,-10436).buffer(14)]),
                     median=median)
     lindbergh = result['Lindbergh Center']
-    lindbergh.update(uptown=uptown,cut=lindbergh['platform'].union(
-        tracks.intersection(sh.box(1950,-7860,2160,-7550)).buffer(14)))
+    # Reserve the whole approach for construction, but only grade the
+    # actual excavation between the retaining walls. At the north end
+    # keep the mapped portal cuts beyond the platform.
+    cut = lindbergh['platform'].union(tracks.intersection(sh.box(1950,-7860,2160,-7550)).buffer(14))
+    def station_box(west, east):
+        return sh.Polygon([(2030.88+.976*w-.218*u,-7615+.218*w+.976*u)
+                           for w,u in [(west,-100),(east,-100),(east,110),(west,110)]])
+    shoulders = station_box(-45,45).difference(station_box(-14.8,16.8))
+    lindbergh.update(uptown=uptown,cut=cut.difference(shoulders))
     return {name:{part:g.intersection(board) for part,g in parts.items()}
             for name,parts in result.items()}
+
+
+def street_returns(world, left, top):
+    """Existing Georgia B2 ground returns outside the Lindbergh walls.
+    Work only in this 160 by 300 m patch. Blend into the unchanged grid
+    at the two ends and beyond the former cut shoulder."""
+    x0, z0 = (1950-left)//5, (-7760-top)//5
+    if x0 < 0 or z0 < 0 or z0+61 > len(world) or x0+33 > world.shape[1]:
+        return
+    patch = world[z0:z0+61,x0:x0+33]
+    x = left+5*(x0+np.arange(33))-2030.88
+    z = top+5*(z0+np.arange(61))[:,None]+7615
+    w, u = .976*x+.218*z, .976*z-.218*x
+    along = [-110,-90,-60,-40,-20,0,25,50,75,100,125]
+    west = np.interp(u,along,[265.2,264.8,264.4,265.6,265.4,265.1,264.4,264.6,264.4,264.5,264.6])
+    east = np.interp(u,along,[265.5,265.3,265.4,266.1,265.7,264.7,264.4,264.4,264.1,264,264.1])
+    blend = np.clip((43-np.abs(w))/12,0,1)*np.clip(np.minimum(u+115,135-u)/15,0,1)
+    # The east sidewalk rises above the plaza near the north hall. Cut
+    # the sampled ground under its six-metre apron so no 5 m triangle
+    # pokes through. Follow the actual deck fall, with one decimetre
+    # for rounding to the terrain lattice. Release it beyond the wall.
+    deck = np.interp(7615-z,[7508,7561,7722,8040],[258.52,258.84,259.8,260.35])+6.4
+    street = np.where(w<0,west,east)
+    limit = deck-.1 + np.maximum(0,np.abs(w-1)-28)*.15
+    patch += blend*(10*np.minimum(street,limit)-patch)
 
 
 def reserve(sites, left, top, grid, image):
@@ -180,6 +212,9 @@ def reserve(sites, left, top, grid, image):
                 # dropped bridge decks into the rail bed.
                 grade = round(float(np.median(grid[inside])))/10
             if level is not None:
+                if part == 'cut':
+                    street_returns(world,left,top)
+                    shoulder = 5
                 weight = np.clip(1-distance_transform_edt(~inside)*5/shoulder,0,1)
                 world += weight * (level-world)
                 paint = mask(1,pixels.shape[:2])
