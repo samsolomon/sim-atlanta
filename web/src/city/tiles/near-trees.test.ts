@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BufferAttribute, BufferGeometry, Group, MeshLambertMaterial, PerspectiveCamera, type InstancedMesh } from 'three';
 import { expect, it, vi } from 'vitest';
+import { VEIL } from '../../trees/winter';
 import { cellRandom } from '../../vignette/geom';
 import { expand } from './expand';
 import { NearTrees, priority, readGrove, treeCap, treeCost } from './near-trees';
@@ -56,7 +57,7 @@ it.each([0,1])('keeps one representation per tree at cap %i and releases its vei
   expect(veil.count).toBe(n);
   expect(veil.geometry.index!.count).toBe(30);
   expect(g.drawRange.count).toBe(n*9);
-  expect(veil.material).toMatchObject({transparent:true,depthWrite:false,opacity:.3});
+  expect(veil.material).toMatchObject({transparent:true,depthWrite:false,opacity:VEIL});
   trees.setSeason(195);
   expect(veil.count).toBe(0);
   expect(g.drawRange.count).toBe(n*39);
