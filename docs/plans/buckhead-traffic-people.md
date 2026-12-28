@@ -8,16 +8,18 @@ Step 5 of the [Buckhead build order](https://github.com/samsolomon/sim-atlanta/i
 
 - **No new pool.** Buckhead's surface streets join the Midtown traffic layer, GA 400 and I-85 join the Connector layer, and people join the park-people mesh. No new material, program or texture is planned.
 - **The join is the tight view, and street life costs little there:** about 770 Low triangles. The stations have far more room. Lindbergh's capture used 768,121 of 1.5M Low triangles.
-- **At the join and the stations, Low adds about 800 to 13,400 triangles per view and High about 8,500 to 85,000.** These are estimates. No view was rendered.
-- **Cars can only stand on ground the strip has loaded sharply,** two 800 m cells on Low and four on High. That gives us "near the camera only", but it also empties the road just past the join. PR 5 deals with that.
-- **The lead has four decisions to make,** listed next.
+- **At the join and the stations, Low adds about 800 to 14,500 triangles per view and High about 13,000 to 109,000.** These are estimates. No view was rendered.
+- **Cars need a second height source.** The strip only gives road heights in its sharp cells, two on Low and four on High. Buckhead station sits by a corner where four cells meet, so on Low the road would go empty 43 m north of it. Reading the coarse ground too removes that hole, and the empty road at the join.
+- **The lead has six decisions to make,** listed next.
 
 ## Decisions for the lead
 
-1. **How strip cars get their slots.** Each layer shares one fixed cap across all its roads. Adding Buckhead's roads under the same cap would take about 60% of Midtown's cars and 20% of the Connector's, and move every remaining car. *Recommended:* keep today's slots exactly as they are and append strip slots at the same sampling ratio, in the same meshes. That is about 49 more slots on Low and 122 on High across the whole strip.
+1. **How strip cars get their slots.** Each layer shares one fixed cap across all its roads. Adding Buckhead's roads under the same cap would take about 60% of Midtown's cars and 20% of the Connector's, and move every remaining car. *Recommended:* keep today's slots exactly as they are and append strip slots at the same sampling ratio, in the same meshes, with their own random seed and their own paint and body deal. Otherwise strip cars would change whenever a Midtown row loads. That is about 49 more slots on Low and 122 on High across the whole strip.
 2. **Sidewalk people near the join.** Midtown's sidewalks have no walkers today. They exist only downtown and in parks. *Recommended:* put people at stations, malls, Buckhead Village and PATH400, and none on the residential sidewalks by the join, so no line appears there.
 3. **Distant trucks.** Sam's rule keeps trucks drawn when cars shrink below a pixel. A strip truck outside the loaded cells has no road height, so it can't follow that rule. *Recommended:* treat trucks like cars on the strip, and ask Sam.
-4. **What the 50,000-triangle allowance covers.** The strip ledger already charges 50,000 triangles, 8 draws and 2 MiB for moving agents (the first part of the 150,024 in `tiles/bridge.ts`). If that includes strip cars and people, Low needs no new reservation. If not, reserve the largest Low view below.
+4. **What the 50,000-triangle allowance covers.** The strip ledger seems to charge 50,000 triangles, 8 draws and 2 MiB for moving agents. I infer that from the order of a comment in the older study code (`web/scripts/tiles/session.ts`), whose parts add up to the 150,024 in `tiles/bridge.ts`. If that includes strip cars and people, Low needs no new reservation. If not, reserve the largest Low view below.
+5. **Empty strip roads from far away.** The near-only rule means strip roads show no cars past the limit, while Midtown's still do. A wide view holding both will show the difference. *Recommended:* accept it, then judge it from stills.
+6. **Traffic signals.** The launch checklist asks for signals and turns, but no signal data exists for the strip yet. *Recommended:* build them in PR 5. Leaving them out needs Sam's decision on #1309.
 
 ## How it works today
 
@@ -81,64 +83,66 @@ One sampler answers for every strip road. It takes the road's own ID, never just
 
 1. **On a deck or in a cut:** the height comes from the deck owner's drawn surface.
 2. **On the ground, in a sharp cell:** `RailArea.groundAt`, which reads the triangles on screen. It already refuses bridges and tunnels.
-3. **On the ground, in the six cells along the join:** a small new sampler over the coarse ground, used only while that ground is what's drawn.
+3. **On the ground, in a coarse cell:** a small new sampler over the coarse ground, used only while that ground is what's drawn.
 4. **Anywhere else:** no height, so no car.
 
-Three details matter:
+Four details matter:
 
 - **Heights must refresh whenever cells change.** The traffic layer remembers "no road here", so without a refresh a newly loaded cell stays empty. The existing `refreshHeights` does this, and only cars in view are sampled again.
 - **Bounds and clip planes must reach the strip mask,** behind the flag. Keep four planes per layer, or High compiles a new program.
-- **People sample height once, when their route is built.** Build routes per sharp cell, add them when it appears and remove them when it goes.
+- **Signal posts also sample height once,** and are dropped if there is none. Strip signals must be placed per cell, as cells load.
+- **People sample height once, when their route is built.** Build routes per cell, and rebuild a cell's routes when it changes between sharp and coarse.
 
 ## Near the camera only
 
 | | Low | High |
 | --- | --- | --- |
-| Cars | The 2 sharp cells | The 4 sharp cells |
+| Cars | Within 800 m | Within 1,200 m |
 | People | Within 600 m, at most 40 in view | Within 900 m, at most 100 in view |
 | Spacing of people at the busiest hour | One per 100 m | One per 50 m |
 | Parked cars | Within 500 m, at most 12 | Within 500 m, at most 12 |
 | Strip-wide view, past about 2,200 m | None | None |
 
-Cars fade over the last car lengths of a loaded area, with the fade the layers already have. The 40 and 100 limits apply to strip people only and sit inside the existing 150 and 300.
+Distances are from the point the camera looks at. Today's fade works only at the ends of a path, so fading cars at this limit is new logic. It can reuse the same per-car opacity, with no new program. The 40 and 100 limits apply to strip people only and sit inside the existing 150 and 300.
 
 ## Price per view
 
-**Measured:** triangles per model, from the geometry builders. Low cars are 356–389, High cars 1,495–2,722 and a person 176. **Estimated:** every count and total. Cars are the busiest-hour number across the loaded cells at today's sampling ratios, rounded up for each layer. Averages used are 383 per Low car and 2,130 per High car. Many will be off screen. People are at the limits above, except mid-strip, where 8 and 20 on PATH400 are my guess.
+**Measured:** triangles per model, from the geometry builders. Low cars are 356–389, High cars 1,495–2,722 and a person 176. **Estimated:** every count and total. Cars are the busiest-hour number within the limits above at today's sampling ratios, rounded up for each layer. Averages used are 383 per Low car and 2,130 per High car. Many will be off screen. People are at the limits above, except mid-strip, where 8 and 20 on PATH400 are my guess.
 
 | View | Low: cars / people / parked | Low triangles | High: cars / people / parked | High triangles |
 | --- | ---: | ---: | ---: | ---: |
-| Join, on Peachtree | 2 / 0 / 0 | 766 | 4 / 0 / 0 | 8,520 |
-| Lindbergh | 6 / 40 / 0 | 9,338 | 29 / 100 / 0 | 79,370 |
-| Buckhead station | 6 / 40 / 0 | 9,338 | 29 / 100 / 0 | 79,370 |
-| Lenox | 4 / 40 / 12 | 13,012 | 18 / 100 / 12 | 85,100 |
-| Phipps | 5 / 40 / 12 | 13,395 | 11 / 100 / 12 | 70,190 |
-| GA 400 mid-strip | 4 / 8 / 0 | 2,940 | 16 / 20 / 0 | 37,600 |
+| Join, on Peachtree | 2 / 0 / 0 | 766 | 6 / 0 / 0 | 12,780 |
+| Lindbergh | 5 / 40 / 0 | 8,955 | 38 / 100 / 0 | 98,540 |
+| Buckhead station | 11 / 40 / 0 | 11,253 | 38 / 100 / 0 | 98,540 |
+| Lenox | 6 / 40 / 12 | 13,778 | 28 / 100 / 12 | 106,400 |
+| Phipps | 8 / 40 / 12 | 14,544 | 29 / 100 / 12 | 108,530 |
+| GA 400 mid-strip | 8 / 8 / 0 | 4,472 | 33 / 20 / 0 | 73,810 |
 | Strip-wide | 0 / 0 / 0 | 0 | 0 / 0 / 0 | 0 |
 
 The far form is nothing: past the near limit there are no cars or people, only the painted road.
 
 | Other cost | Estimate |
 | --- | --- |
-| Draws, Low | Up to 7 at a station (one per car body in view, one for people), up to 2 at the join. Zero for bodies already on screen. |
+| Draws, Low | Up to 12 at a station (one per car body in view, one for people), up to 2 at the join. Zero for bodies already on screen. |
 | Draws, High | Up to 13 car bodies per layer plus 1 for people, so at most 27. Zero for bodies already on screen. |
 | Programs, textures | 0 and 0, if clip planes and the fade setting stay the same. Parked cars need a check, below. |
 | Instance buffers | About 8 KB Low and 20 KB High, counting both copies |
 | Height profiles | About 8.5 bytes per metre of lane: up to about 1 MB if every matched road is driven both ways, more if interchange paths repeat |
 | Road and path data | Not baked yet. Expect under 100 KB. |
 
-- **Against the budget.** The largest Low view, 13,395, fits the 22,099 left, but not after the 18,000 the [track-first plan](https://github.com/samsolomon/sim-atlanta/blob/samsolomon/buckhead-plan/docs/plans/buckhead-track-first.md) gives to track. That sum matters only if both peak in the same view as the baseline. Lindbergh's capture suggests they don't: 768,121 triangles and 115 draws on Low, 1,128,011 and 129 on High. Buckhead, Lenox and Phipps have no such capture.
-- **High is over the older plan.** That plan allowed 72,000 High triangles for all of step 5. Lindbergh, Buckhead and Lenox pass that on their own, and Phipps comes within 2,000. High still has about 3.08M triangles free.
-- **Few cars on Low.** Two to six is what Midtown's ratio gives. If stills look empty, each extra Low car costs about 383 triangles.
+- **Triangles.** The largest Low view, 14,544, fits the 22,099 left, but not after the 18,000 the [track-first plan](https://github.com/samsolomon/sim-atlanta/blob/samsolomon/buckhead-plan/docs/plans/buckhead-track-first.md) gives to track. That sum matters only if both peak in the same view as the baseline. Lindbergh's capture suggests they don't: 768,121 triangles and 115 draws on Low, 1,128,011 and 129 on High. Buckhead, Lenox and Phipps have no such capture.
+- **Draws.** The baseline leaves 16, and the track-first plan gives traffic and people 4 of them. A station view could need 12 on Low or 27 on High, so it depends on the same point: Lindbergh's capture leaves 105 on Low and 91 on High. The join needs at most 2 on Low, usually none, because Midtown's cars are already on screen.
+- **High is over the older plan.** That plan allowed 72,000 High triangles for all of step 5. Every view except the join passes it. High still has about 3.08M triangles free.
+- **Few cars on Low.** Two to eleven is what Midtown's ratio gives. If stills look empty, each extra Low car costs about 383 triangles.
 - **Cut in this order if needed:** parked cars, then people on High, then people on Low. Don't cut cars below Midtown's density.
 
 ## Crossing the join
 
-R16 and the strip's sharp cells are never loaded together. Whichever side the camera is on, the other side has no heights, so traffic would stop at z −6500. The launch checklist forbids that.
+R16 and the strip's sharp cells are never loaded together. Whichever side the camera is on, the other side has no sharp ground, so without the coarse sampler traffic would stop at z −6500. The launch checklist forbids that.
 
-- **Looking north from R16,** cars use the coarse ground in the six join cells.
+- **Looking north from R16,** cars use the strip's coarse ground.
 - **Looking south from the strip,** check whether R16's far form can seat cars the same way. City already reads a height from it for the camera.
-- **Peachtree and Piedmont are one path across the line.** Their shape must come from fixed data, not from whichever row is mounted. Otherwise the path changes length when R16 unloads and every car on it jumps.
+- **Peachtree and Piedmont are one path across the line.** Their shape must come from fixed data, not from whichever row is mounted. Otherwise the path changes length when R16 unloads and every car on it jumps. The layer must also still build with no Midtown row loaded.
 
 ## Truth tiers
 
@@ -165,7 +169,8 @@ Road cars and people can't be followed. These checks protect trains, buses and t
 7. Watch the north, east and west edges for half vehicles and for people ending in the open.
 8. Check that GA 400 cars pass under Peachtree and Lenox, and that both branches of each fork carry traffic.
 9. With reduced motion, people stand still.
-10. With the strip off, every existing slot is unchanged and `CHECK_STRIP_OFF=1` passes.
+10. At night on High, headlight pools stay under their limit of 640 with the strip's extra cars.
+11. With the strip off, every existing slot is unchanged and `CHECK_STRIP_OFF=1` passes.
 
 ## Pull requests, in order
 
@@ -173,19 +178,22 @@ All are flag-off. None starts until the lead says the GA 400 geometry is fixed, 
 
 | # | Change | Depends on |
 | ---: | --- | --- |
-| 1 | Road, sidewalk and parking paths from the pinned archive, with HPMS volumes and a contract test. List every rejected road. | Nothing |
-| 2 | The height sampler: sharp cells, the six coarse join cells, and an empty slot for decks. Refresh on cell changes. | Strip runtime owner's agreement |
-| 3 | Append strip slots without moving existing ones, and give each road its own flow | Decision 1 |
-| 4 | Cars on ground-level Peachtree, Piedmont, Roswell, West Paces Ferry, Lenox and Sidney Marcus | 1, 2, 3, decisions 3 and 4 |
-| 5 | Peachtree and Piedmont across the join, both ways | 4 |
-| 6 | Cars on the decks and cuts listed above, one owner's decks at a time | 4, GA 400 road, track crossings |
-| 7 | GA 400, I-85 and ramp traffic | 2, 3, GA 400 lanes and treads |
-| 8 | People at Lindbergh, Buckhead Village and PATH400 | 1, 2, decision 2 |
-| 9 | People at the Buckhead and Lenox entrances | 8, both stations placed |
-| 10 | Mall people and parked cars | 8, Lenox Square and Phipps placed |
-| 11 | Combined check: density floors, day and night, weather, edges, budgets | All |
+| 1 | Road, sidewalk and parking paths from the pinned archive, with HPMS volumes, a signal extract and a contract test. List every rejected road. | Nothing |
+| 2 | The height sampler: sharp cells, coarse cells, and an empty slot for decks. Refresh on cell changes. | Strip runtime owner's agreement |
+| 3 | Append strip slots with their own seed and deal, give each road its own flow, and fade cars at the distance limit | Decision 1 |
+| 4 | Cars on ground-level Peachtree, Piedmont, Roswell, West Paces Ferry, Lenox and Sidney Marcus | 1, 2, 3, decisions 3 to 5 |
+| 5 | Signals and turns on those roads, with posts placed per cell | 4, decision 6 |
+| 6 | Peachtree and Piedmont across the join, both ways | 4 |
+| 7 | Cars on the decks and cuts listed above, one owner's decks at a time | 4, GA 400 road, track crossings |
+| 8 | GA 400, I-85 and ramp traffic | 2, 3, GA 400 lanes and treads |
+| 9 | People at Lindbergh, Buckhead Village and PATH400 | 1, 2, decision 2 |
+| 10 | People at the Buckhead and Lenox entrances | 9, both stations placed |
+| 11 | Mall people and parked cars | 9, Lenox Square and Phipps placed |
+| 12 | Combined check: density floors, day and night, weather, edges, budgets | All |
 
-**Parked cars need care in PR 10.** The shared car material lights every headlight at night. Parked cars need a lamps-off value, which edits that shader. Prove the program count stays level and the visitor build doesn't change, or leave parked cars out.
+**Where PR 1's data lives.** Put it in its own file under `web/src/city/tiles/`, imported only behind the flag. The strip-off scan already rejects anything from that folder in a visitor build. That needs a rebuild but no new strip bake or pin, because the ground doesn't change.
+
+**Parked cars need care in PR 11.** The shared car material lights every headlight at night. Parked cars need a lamps-off value, which edits that shader. Prove the program count stays level and the visitor build doesn't change, or leave parked cars out.
 
 Set the density floors in the [expansion checklist](../expansion-checklist.md) before looking at PR 4's result.
 
@@ -195,7 +203,7 @@ Set the density floors in the [expansion checklist](../expansion-checklist.md) b
 - **GA 400 lanes, ramps and heights.** The road owner's branch has no commits past main yet.
 - **Exact car counts.** My road-to-volume match is looser than `arterials.py`, which also requires matching names and road class. Fewer roads may pass. About 2.4 km of GA 400 and 1.2 km of I-85 found no volume. Ramp volumes are partial.
 - **Today's exact sampling ratios.** I worked them out from road lengths and volumes without signal delays: about 3% Low and 8% High in Midtown, 2% and 4% on the Connector.
-- **Traffic signals.** The pinned archive has no signal points. Midtown's came from OpenStreetMap. The strip needs its own extract.
+- **Traffic signals.** The pinned archive has no signal points. Midtown's came from OpenStreetMap. The strip needs its own extract, and I did not price signal posts.
 - **Entrances.** Which mapped walkways are station entrances, and their floor heights.
 - **Whether the coarse ground can seat a car well.** Its height error against the painted road was not measured.
 - **How empty Low looks.** That needs stills.
