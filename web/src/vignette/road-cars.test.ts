@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { PAINT, carKit, carStats, farCarGeometry, packCar, strip } from './car-parts';
+import { COMPACT_SUV, COMPACT_SUV_PAINTS, roadCompactSuvGeometry } from './road-compact-suv';
+import { THREE_ROW_SUV, THREE_ROW_SUV_PAINTS, roadThreeRowSuvGeometry } from './road-three-row-suv';
+import { ELECTRIC_HATCH, ELECTRIC_HATCH_PAINTS, roadElectricHatchGeometry } from './road-electric-hatch';
+import { MIDSIZE_SEDAN, roadMidsizeSedanGeometry } from './road-midsize-sedan';
+import { MINIVAN, MINIVAN_PAINTS, roadMinivanGeometry } from './road-minivan';
+import { FULL_SIZE_SUV, FULL_SIZE_SUV_PAINTS, roadFullSizeSuvGeometry } from './road-full-size-suv';
+import { OFFROAD_SUV, OFFROAD_SUV_PAINTS, roadOffroadSuvGeometry } from './road-offroad-suv';
+import { ELECTRIC_CROSSHATCH, ELECTRIC_CROSSHATCH_PAINTS, roadElectricCrosshatchGeometry } from './road-electric-crosshatch';
+import { HATCHBACK, HATCHBACK_PAINTS, roadHatchbackGeometry } from './road-hatchback';
+
+const cars = [
+  { name: 'compact SUV', build: roadCompactSuvGeometry, size: COMPACT_SUV, paints: COMPACT_SUV_PAINTS, tub: 0.836 },
+  { name: 'three-row SUV', build: roadThreeRowSuvGeometry, size: THREE_ROW_SUV, paints: THREE_ROW_SUV_PAINTS, tub: 0.867 },
+  { name: 'electric hatch', build: roadElectricHatchGeometry, size: ELECTRIC_HATCH, paints: ELECTRIC_HATCH_PAINTS, tub: 0.849, ringed: true },
+  { name: 'hatchback', build: roadHatchbackGeometry, size: HATCHBACK, paints: HATCHBACK_PAINTS, tub: 0.73 },
+  { name: 'minivan', build: roadMinivanGeometry, size: MINIVAN, paints: MINIVAN_PAINTS, tub: 0.81, roof: 1.730 },
+  { name: 'full-size SUV', build: roadFullSizeSuvGeometry, size: FULL_SIZE_SUV, paints: FULL_SIZE_SUV_PAINTS, tub: 0.93 },
+  { name: 'off-road SUV', build: roadOffroadSuvGeometry, size: OFFROAD_SUV, paints: OFFROAD_SUV_PAINTS, tub: 1.05, chassis: .59, body: 1.65, hood: 1.92 },
+  { name: 'electric crosshatch', build: roadElectricCrosshatchGeometry, size: ELECTRIC_CROSSHATCH, paints: ELECTRIC_CROSSHATCH_PAINTS, tub: 0.81 },
+];
+
+describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width / 2 - .24, body: car.size.width, hood: car.size.length / 2 - .36, ringed: false, ...car })))('$name', ({ build, size, paints, tub, roof, chassis, body, hood, ringed }) => {
+  const low = build({ near: false }), high = build();
+  it('keeps its Low and High budgets', () => {
+    const l = carStats(low), h = carStats(high);
+    expect(l.triangles).toBeLessThanOrEqual(700);
+    expect(l.bytes).toBeLessThanOrEqual(30_000);
+    expect(h.triangles).toBeLessThanOrEqual(4 * l.triangles);
+    expect(h.triangles).toBeGreaterThan(l.triangles);
+  });
+  it('packs one mesh with the attributes the shared vehicle material reads', () => {
+    for (const g of [low, high]) {
+      expect(g.groups).toHaveLength(0);
+      expect(Object.keys(g.attributes).sort()).toEqual(['aKind', 'color', 'normal', 'position']);
+      expect(g.getAttribute('color').array).toBeInstanceOf(Uint8Array);
+      expect(g.getAttribute('normal').array).toBeInstanceOf(Int8Array);
+      expect(g.getAttribute('aKind').array).toBeInstanceOf(Uint8Array);
+      const kinds = new Set(g.getAttribute('aKind').array);
+      for (const kind of [0, 1, 2, 3, 4]) expect(kinds).toContain(kind);
+      expect([...g.getAttribute('position').array].every(Number.isFinite)).toBe(true);
+    }
+  });
+  it('matches the published size and stands on the ground', () => {
+    for (const g of [low, high]) {
+      g.computeBoundingBox();
+      const { min, max } = g.boundingBox!;
+      expect(min.y).toBeGreaterThan(-.002);
+      expect(min.y).toBeLessThan(.03);
+      expect(Math.abs(max.z - min.z - size.length)).toBeLessThan(.06);
+      expect(Math.abs(max.z + min.z)).toBeLessThan(.05);
+      // The minivan's published height takes in its roof fin, which Low leaves out.
+      expect(max.y).toBeGreaterThan((g === low ? roof : size.height) - .03);
+      expect(max.y).toBeLessThan(size.height + .08);
+      // The body's own half width, clear of the mirrors.
+      const p = g.getAttribute('position');
+      let wide = 0;
+      for (let i = 0; i < p.count; i++) if (p.getY(i) < .9) wide = Math.max(wide, Math.abs(p.getX(i)));
+      expect(Math.abs(wide * 2 - size.width)).toBeLessThan(.05);
+      expect(max.x).toBeCloseTo(-min.x, 3);
+    }
+  });
+  it('has no hole in its shell from the sides, ends or above', () => {
+    for (const g of [low, high]) {
+      const mesh = new Mesh(g, new MeshBasicMaterial()), ray = new Raycaster(), half = size.length / 2;
+      const hit = (from: number[], dir: number[]) => { ray.set(new Vector3(...from), new Vector3(...dir)); return ray.intersectObject(mesh)[0]?.point; };
+      // The off-roader's wings stand clear of its body, so its dark chassis shows through the arches.
+      for (let z = -half + .35; z < half - .35; z += .137) for (const s of [-1, 1]) {
+        expect(Math.abs(hit([s * 4, .60, z], [-s, 0, 0])?.x ?? 0), `side ${z}`).toBeGreaterThan(chassis - .001);
+        expect(hit([s * .31, 5, z], [0, -1, 0])?.y ?? 0, `top ${z}`).toBeGreaterThan(.6);
+      }
+      // A gap at a seam shows the dark tub inside. Slice the car across, and look down every 2 mm:
+      // nothing seen between two higher panels may be as low as the tub's top.
+      const p = g.getAttribute('position'), ix = g.index!.array;
+      for (let z = -half + .36; z < hood; z += .021) {
+        const top = new Float32Array(500).fill(-1);
+        for (let f = 0; f < ix.length; f += 3) {
+          // The mirrors stand clear of the body, with air between.
+          if ([0, 1, 2].every(k => p.getX(ix[f + k]) > body / 2 - .06)) continue;
+          const cut: number[][] = [];
+          for (let k = 0; k < 3; k++) {
+            const [i, j] = [ix[f + k], ix[f + (k + 1) % 3]], [a, b] = [p.getZ(i) - z, p.getZ(j) - z];
+            if ((a > 0) !== (b > 0)) { const t = a / (a - b); cut.push([p.getX(i) + (p.getX(j) - p.getX(i)) * t, p.getY(i) + (p.getY(j) - p.getY(i)) * t]); }
+          }
+          if (cut.length < 2) continue;
+          const [l, r] = cut.sort((m, n) => m[0] - n[0]);
+          for (let n = Math.max(0, Math.ceil(l[0] / .002)); n <= Math.min(499, Math.floor(r[0] / .002)); n++)
+            top[n] = Math.max(top[n], l[1] + (r[1] - l[1]) * (n * .002 - l[0]) / Math.max(1e-9, r[0] - l[0]));
+        }
+        // At the rounded corners the lamps wrap round and stand a little proud, so only the middle counts.
+        let outer = Math.abs(z) > half - .6 ? 300 : 499;
+        while (outer && (outer * .002 > body / 2 - .06 || top[outer] < tub + .03)) outer--;
+        for (let n = 0; n < outer; n++) expect(top[n], `seam ${n * .002} ${z}`).toBeGreaterThan(tub + .002);
+      }
+      for (let x = -.6; x <= .6; x += .11) for (const e of [-1, 1])
+        expect(e * (hit([x, .7, e * 6], [0, 0, -e])?.z ?? 0), `end ${x}`).toBeGreaterThan(half - .35);
+    }
+  });
+  it('leaves High alone when the City form is asked for', () => {
+    expect(carStats(build({ near: true, lean: true }))).toEqual(carStats(high));
+  });
+  it('keeps its lenses clear of the body', () => {
+    for (const [name, g] of [['high', high], ['low', low], ['city', build({ near: false, lean: true })]] as const) {
+      const mesh = new Mesh(g, new MeshBasicMaterial()), ray = new Raycaster(), p = g.getAttribute('position'), n = g.getAttribute('normal'), kind = g.getAttribute('aKind'), ix = g.index!.array;
+      for (const [lens, dir] of [[1, 1], [2, -1]]) {
+        let seen = 0, hidden = 0;
+        for (let f = 0; f < ix.length; f += 3) {
+          if (kind.getX(ix[f]) !== lens || n.getZ(ix[f]) * dir < .1) continue;
+          const [x, y] = [0, 1].map(k => [0, 1, 2].reduce((sum, v) => sum + p.getComponent(ix[f + v], k) / 3, 0));
+          ray.set(new Vector3(x, y, dir * 6), new Vector3(0, 0, -dir));
+          // A High lens may carry a small detail of its own. Low and City lenses don't, so nothing
+          // may cover them, except on the electric hatch: its lamps are lit rings round a dark lens.
+          const first = ray.intersectObject(mesh)[0];
+          const over = kind.getX(first.face!.a);
+          if (over === 0 || name !== 'high' && !(ringed && lens === 1) && over !== lens) hidden++; else seen++;
+        }
+        expect.soft(hidden, `${name} ${lens === 1 ? 'headlamp' : 'tail lamp'} faces covered`).toBe(0);
+        expect(seen).toBeGreaterThan(0);
+      }
+    }
+  });
+  it('offers five to eight paints, tinting paint only', () => {
+    expect(Object.keys(paints).length).toBeGreaterThanOrEqual(5);
+    expect(Object.keys(paints).length).toBeLessThanOrEqual(8);
+    const c = high.getAttribute('color'), kind = high.getAttribute('aKind');
+    // Paint is neutral in the mesh, so the instance colour alone decides the hue.
+    for (let i = 0; i < c.count; i++) if (kind.getX(i) === 0) { expect(c.getX(i)).toBe(c.getY(i)); expect(c.getY(i)).toBe(c.getZ(i)); }
+  });
+});
+
+it.each([...cars.map(c => ({ name: c.name, g: c.build({ near: false, lean: true }), size: c.size, most: 390 })),
+  { name: 'sedan for City', g: roadMidsizeSedanGeometry({ city: true }), size: MIDSIZE_SEDAN, most: 390 },
+  { name: 'sedan for Low', g: roadMidsizeSedanGeometry(), size: MIDSIZE_SEDAN, most: 450 }])('$name: keeps its traffic budget and size', ({ g, size, most }) => {
+  // The boxy SUV these replace is 392 triangles.
+  expect(carStats(g).triangles).toBeLessThanOrEqual(most);
+  expect(carStats(g).bytes).toBeLessThan(18_000);
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox!;
+  expect(Math.abs(max.z - min.z - size.length)).toBeLessThan(.12);
+  expect(min.y).toBeGreaterThan(-.002);
+  expect(min.y).toBeLessThan(.03);
+  expect(max.y).toBeGreaterThan(size.height - .08);
+  for (const kind of [0, 1, 2, 3, 4]) expect(new Set(g.getAttribute('aKind').array)).toContain(kind);
+});
+
+it('shares one 12-triangle far box', () => {
+  const { triangles, bytes } = carStats(farCarGeometry());
+  expect(triangles).toBe(12);
+  expect(bytes).toBeLessThan(600);
+});
+
+it('cuts a band finely enough to stay on a curved surface', () => {
+  const kit = carKit(true), curved = Object.assign((u: number, v: number, lift: number) => [Math.sin(u) * (1 + lift), v, Math.cos(u) * (1 + lift)], { curved: true });
+  strip(kit, curved, [[-1.2, 1], [1.2, 1]], [[-1.2, 0], [1.2, 0]], PAINT, 1, [0, .5, 0]);
+  expect(kit.faces.length).toBeGreaterThan(6);
+  for (const { points } of kit.faces) {
+    const mid = [0, 2].map(k => points.reduce((sum, p) => sum + p[k], 0) / points.length);
+    expect(Math.hypot(...mid)).toBeGreaterThan(.99);
+  }
+  packCar(kit).dispose();
+});
