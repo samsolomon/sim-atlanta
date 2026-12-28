@@ -1,5 +1,9 @@
 import { Group, InstancedMesh, Mesh } from 'three';
 import { createArmourShop } from './landmarks/armour-shop';
+import { BUCKHEAD_GRAND_HEIGHT, createBuckheadGrand } from './landmarks/buckhead-grand';
+import { createParamount, PARAMOUNT_HEIGHT } from './landmarks/paramount';
+import { createParkAvenue, PARK_AVENUE_HEIGHT } from './landmarks/park-avenue';
+import { createRitzResidences, RITZ_HEIGHT } from './landmarks/ritz-residences';
 import { createLenoxSquare } from './landmarks/lenox-square';
 import { createPhippsPlaza } from './landmarks/phipps-plaza';
 import { createBigFish } from './landmarks/big-fish';
@@ -9,6 +13,8 @@ import { createSovereign } from './landmarks/sovereign';
 import { createStRegis } from './landmarks/st-regis';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
+import { towerViews } from './landmarks/tower-views';
+import { createWaldorf, WALDORF_HEIGHT } from './landmarks/waldorf';
 
 type LandmarkView = { pos: [number, number, number]; target: [number, number, number]; fov: number; minAspect?: number };
 interface LandmarkEntry {
@@ -168,6 +174,36 @@ export const LANDMARKS = {
       Top: { pos: [4, 373, .01], target: [4, 45, 0], fov: 48 },
     },
     build: createTerminus,
+  },
+  waldorf: {
+    name: 'Waldorf Astoria Buckhead',
+    description: 'The stepped limestone shaft and gold crown at 3376 Peachtree.',
+    views: towerViews(WALDORF_HEIGHT, { bearing: 215, tilt: .12, range: 2.4 }),
+    build: createWaldorf,
+  },
+  'ritz-residences': {
+    name: 'Ritz-Carlton Residences',
+    description: 'The glass office block and residential shaft at 3630 Peachtree.',
+    views: towerViews(RITZ_HEIGHT, { bearing: 232, tilt: .08, range: 2.4 }),
+    build: createRitzResidences,
+  },
+  'park-avenue': {
+    name: 'Park Avenue Condominiums',
+    description: 'Curved balconies and a rose medallion crown at 750 Park Avenue.',
+    views: towerViews(PARK_AVENUE_HEIGHT, { bearing: 195, tilt: .1, range: 2.3 }),
+    build: createParkAvenue,
+  },
+  'paramount': {
+    name: 'The Paramount at Buckhead',
+    description: 'The stone tower with rounded corner balconies at 3445 Stratford Road.',
+    views: towerViews(PARAMOUNT_HEIGHT, { bearing: 205, tilt: .2, range: 2.4 }),
+    build: createParamount,
+  },
+  'buckhead-grand': {
+    name: 'Buckhead Grand',
+    description: 'The glass slab with a bowed end, a sloped roof and a white steel frame at 3338 Peachtree.',
+    views: towerViews(BUCKHEAD_GRAND_HEIGHT, { bearing: 355, tilt: .55, range: 2.6 }),
+    build: createBuckheadGrand,
   },
 } satisfies Record<string, LandmarkEntry>;
 

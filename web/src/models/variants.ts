@@ -287,6 +287,14 @@ export function labOpen(current: { entry: string; state: VariantState }, request
   return { next, url };
 }
 
+/**
+ * What a shared model link carries: the control state, Low when it is on screen (High is the
+ * default), and `form=city` when the Lab is showing a road car's City form.
+ */
+export function shareParams(state: VariantState, { low, cityForm }: { low: boolean; cityForm: boolean }): VariantState {
+  return { ...state, ...(low && { tier: 'low' }), ...(cityForm && { form: 'city' }) };
+}
+
 /** Write the entry and its control state into a URL, dropping keys that belong to other families. */
 export function writeEntryParams(url: URL, idKey: 'v' | 'model', entry: string, state: VariantState) {
   url.searchParams.set(idKey, entry);

@@ -33,7 +33,7 @@ import { CROSSOVER_LENGTH, CROSSOVER_PAINTS, roadElectricCrossoverGeometry } fro
 import { R2_LENGTH, R2_PAINTS, roadR2LikeGeometry } from '../vignette/road-r2-like';
 import { TAXI_LENGTH, TAXI_PAINTS, roadRobotaxiGeometry } from '../vignette/road-robotaxi';
 import { roadPickupLength, PICKUP_PAINTS, roadF150Geometry, type PickupTrim } from '../vignette/road-f150';
-import { VARIANT_FAMILIES, entryFor, familyOf, labOpen, resolveModel, writeEntryParams, type VariantState } from './variants';
+import { VARIANT_FAMILIES, entryFor, familyOf, labOpen, resolveModel, shareParams, writeEntryParams, type VariantState } from './variants';
 import { LENGTH, vehicleGeometry, vehicleMaterial } from '../vignette/vehicles';
 import { stockNames, formation, layout, passengerGeometry, passengerMaterial } from '../vignette/crescent-stock';
 import { FoliageMaskPass, inkShader } from '../vignette/ink';
@@ -326,6 +326,8 @@ let scaleFigure: ReturnType<typeof createFigurePreview> | undefined;
 // Trees follow the City clock's date: ?t= as in City, otherwise today in Atlanta.
 const labParams = new URLSearchParams(location.search);
 const clockParam = labParams.get('t');
+/** `&form=city` with Low shows a road car's smaller form, made for City traffic. */
+const cityForm = labParams.get('form') === 'city';
 const clockDate = clockParam && !Number.isNaN(Date.parse(clockParam)) ? new Date(clockParam) : new Date();
 const clockDoy = calendarDoy(clockDate);
 let seasonDoy = clockDoy;
@@ -858,8 +860,7 @@ function build() {
   }
   if (model in ROAD_CARS) {
     const { build: buildCar, paints, text, doc } = ROAD_CARS[model as keyof typeof ROAD_CARS];
-    // `&form=city` with Low shows the smaller form made for City traffic.
-    roadCar(buildCar({ near: treeQuality === 'high', lean: labParams.get('form') === 'city' }), paints, `${text} No badges or lettering. `, doc);
+    roadCar(buildCar({ near: treeQuality === 'high', lean: cityForm }), paints, `${text} No badges or lettering. `, doc);
     return;
   }
   if (model === 'r2Like') {
@@ -1653,7 +1654,7 @@ Object.assign(window, { __lab: { framed: () => activePreset !== '' && fitFrame =
  * (for Share), and opening any id, including a former per-state id from City's "See the model".
  */
 export const lab = {
-  current: () => ({ entry, state: { ...variantState } }),
+  current: () => ({ entry, state: { ...variantState }, share: shareParams(variantState, { low: treeQuality === 'low', cityForm: cityForm && model in ROAD_CARS }) }),
   /** Open a request from the app (models/variants.ts labOpenRequest); the URL is always rewritten. */
   open(request: { id: string; params?: URLSearchParams; preset: boolean }) {
     const { next, url } = labOpen({ entry, state: variantState }, request, location.href, embedded);

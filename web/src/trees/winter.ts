@@ -34,7 +34,8 @@ const CROWN_SHARE = 0.66, WIDEST = 1.15;
 /** Widest bare crown against the tree's scale that stays inside its June crown: width is mapped, not estimated. */
 const INSIDE_JUNE = 1.22;
 /** Top of the see-through crown, in units of the limbs' own scale. */
-const VEIL_TOP = 1.25 + 1.4 * 0.62;
+const VEIL_CENTRE = 1.25, VEIL_RADIUS = 1.4, VEIL_SCALE_Y = 0.62;
+const VEIL_TOP = VEIL_CENTRE + VEIL_RADIUS * VEIL_SCALE_Y;
 
 /** A tree's winter form, from its drawn height. `named` crowns have a size of their own (World.crownSize). */
 export function winterForm(h: number, o: { named: boolean; planted: boolean; large: boolean; walk: boolean }): WinterForm | undefined {
@@ -64,7 +65,8 @@ function summerShape(t: WinterTree): TreeShape {
   return { th, trunkTop: th + 0.65 * CROWN_R * t.s, trunkW: 0.8 * t.s, base: 0.85 * th, limbW: 1.3 * t.s, limbH: 1.3 * t.s, leafW: 1, leafH: 1 };
 }
 /** The tapered centre limb is too thin to hide a trunk run up into the crown, so a bare trunk ends inside its foot. */
-const trunkEnd = (base: number, limbH: number) => base + 0.18 * limbH;
+const TRUNK_OVERLAP = 0.18;
+const trunkEnd = (base: number, limbH: number) => base + TRUNK_OVERLAP * limbH;
 
 /** A bare tree `h` tall with clear trunk `th`, crown radius CROWN_R × `w`, and a trunk `trunk` times as thick for its width. */
 function bareShape(t: WinterTree, h: number, th: number, w: number, trunk: number): TreeShape {
@@ -177,6 +179,31 @@ export function limbGeometry(tapered: boolean) {
 /** The see-through crown's opacity over tapered limbs, and over the walk's blunt ones. */
 export const VEIL = 0.4, WALK_VEIL = 0.56;
 
+/** Keep the same crown top when a mapped tree has a fixed trunk too short for its winter height. */
+export function fixedTrunkVeil(m: THREE.Matrix4, t: WinterTree, trunkHeight: number) {
+  const a = treeShape(t, 1);
+  if (trunkEnd(a.base, a.limbH) > trunkHeight) {
+    const top = a.base + a.limbH * VEIL_TOP;
+    a.limbH = (top - trunkHeight) / (VEIL_TOP - TRUNK_OVERLAP);
+    a.base = trunkHeight - TRUNK_OVERLAP * a.limbH;
+  }
+  return limbMatrix(m, t, a);
+}
+
+export function winterVeil(capacity: number, sides: number, tapered = true, opacity = VEIL) {
+  const crown = new THREE.SphereGeometry(VEIL_RADIUS, sides, 2).scale(1, VEIL_SCALE_Y, 1).translate(0, VEIL_CENTRE, 0);
+  // SphereGeometry repeats the pole at each seam. Lower all copies to the
+  // limb foot so the veil still meets the trunk when Low hides the limbs.
+  if (tapered) {
+    const p = crown.getAttribute('position');
+    for (let i = 0; i < p.count; i++) if (p.getY(i) < VEIL_CENTRE) p.setY(i, 0);
+  }
+  return new THREE.InstancedMesh(crown,
+    new THREE.MeshLambertMaterial({ color: '#8c7a6e', flatShading: true, transparent: true, opacity, depthWrite: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), capacity);
+}
+
 /** Limbs and a see-through crown for a set of trees: two instanced meshes over one matrix buffer. */
 export class BareCrowns {
   readonly limbs: THREE.InstancedMesh;
@@ -195,17 +222,7 @@ export class BareCrowns {
     // Registered when first drawn: a cancelled build is dropped without dispose, and the registry
     // would otherwise keep its trees.
     this.limbs.onBeforeRender = () => { this.unink ??= inkFoliageMesh(this.limbs, 1); };
-    const crown = new THREE.SphereGeometry(1.4, 6, 2).scale(1, 0.62, 1).translate(0, 1.25, 0);
-    // SphereGeometry repeats the pole at each seam. Lower all copies to the
-    // limb foot so the veil still meets the trunk when Low hides the limbs.
-    if (tapered) {
-      const p = crown.getAttribute('position');
-      for (let i = 0; i < p.count; i++) if (p.getY(i) < 1.25) p.setY(i, 0);
-    }
-    this.veil = new THREE.InstancedMesh(crown,
-      new THREE.MeshLambertMaterial({ color: '#8c7a6e', flatShading: true, transparent: true, opacity, depthWrite: false,
-        blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-        blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }), capacity);
+    this.veil = winterVeil(capacity, 6, tapered, opacity);
     this.veil.instanceMatrix = this.limbs.instanceMatrix;
     this.veil.count = 0;
   }
