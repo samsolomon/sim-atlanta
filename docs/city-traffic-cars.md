@@ -59,13 +59,13 @@ Counted from the running map, trucks included. Peachtree has few slots, so one c
 
 ### The R2 and R3 at midday
 
-Cars on a drawn road at once, sampled every 10 minutes from 12:00 to 13:00 on a weekday. The page opens with 12 of its 13 areas loaded, and loading the last one rebuilds the routes, so the cars differ. `midday-slots.test.ts` checks both on slots recorded from the running map.
+Slots given each car whose place is on a drawn road, sampled every 10 minutes from 12:00 to 13:00 on a weekday. These are assigned slots, not drawn cars; the next table has those. The page opens with 12 of its 13 areas loaded, and loading the last one rebuilds the routes, so the cars differ. `midday-slots.test.ts` checks both on slots recorded from the running map.
 
 | | High | Low |
 | --- | --- | --- |
 | R2, as the page opens | 7 to 9, average 8.3 | 2 to 5, average 3.3 |
 | R2, all areas loaded | 3 to 8, average 5.7 | 3 to 6, average 4.3 |
-| R2 in Canyon Red | one, downtown, on the road in 2 of 7 samples | one, downtown, in 3 of 7 |
+| R2 in Canyon Red | one, downtown, its place on the road in 2 of 7 samples | one, downtown, in 3 of 7 |
 | R3-like hatch | one in each area; Midtown's is off the road at midday until all areas load | none: Low has no hatches |
 | R3-like hatch in Canyon Red | one, on the Connector the whole hour | none |
 
@@ -75,7 +75,22 @@ Every area has some R2s. With so few cars, a share alone cannot promise a rare p
 
 *Same camera and minute in each pair, with all areas loaded. The hatch has no night picture because its slot is off the road at 7 pm, when traffic is lighter.*
 
-High draws an R2 only when it can free another draw to pay for it. In a close view with no such saving, the slot shows its ordinary SUV. An R2 and a Model Y share one mesh, so an area showing an R2 draws its Model Y as an ordinary SUV.
+#### How many of those are drawn
+
+Measured on the running page as it opens, at the same seven times. The camera was pointed at each R2 slot from three sides at each distance.
+
+| | High | Low |
+| --- | ---: | ---: |
+| R2 slots with a place on the road | 7 to 9, average 8.3 | 2 to 5, average 3.3 |
+| With a car there in at least one view | 4 to 6, average 5.1 | 2 to 4, average 3.0 |
+| Drawn as an R2 at 150 m | 87 of 174 views | 63 of 69 |
+| at 400 m | 81 | 63 |
+| at 1 km | 78 | 63 |
+| at 2.5 km | 92 | 63 |
+
+- **Most of the gap is cars left out.** City does not place a car that would overlap one already there, which is common on High's Connector: 20 of its 34 slots had no car in any view.
+- **The rest is High's draw limit.** High draws an R2 only when it can free another draw to pay for it. Otherwise the slot shows its ordinary SUV: 9 views at 150 m, 13 at 400 m, 15 at 1 km and none at 2.5 km. The red R2 at 12:40 did this in 1 of 12 views.
+- These counts ignore buildings, which can hide a car. The same check has not been run with all areas loaded, or for the R3-like hatches. An R2 and a Model Y share one mesh, so an area showing an R2 draws its Model Y as an ordinary SUV.
 
 ## Paint
 

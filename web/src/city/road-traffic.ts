@@ -294,6 +294,23 @@ function visibleLength(lane: TrafficCourse) {
   return lane.line.length + (lane.offstageM ?? 0) + delay * lane.speedMps;
 }
 
+/** Give every slot its car and paint, in place: the electric and work variants, then a body and paint from the fleet.
+ * `eligible` holds the lanes a robotaxi may use. A layer's only paint setup, so tests of recorded slots run it too. */
+export function dressSlots(slots: Slot[], opts: Pick<RoadTrafficOptions, 'electric' | 'fleet' | 'quality'>, eligible: ReadonlySet<TrafficCourse>) {
+  const variantCounts = new Map<VariantKind, number>();
+  // Work pickups are High slots only; the electric cars are drawn on both tiers.
+  for (const slot of slots) {
+    const kind = slot.work ? 'pickupXL' : opts.electric && electricKind(slot.kind, slot.phase, eligible.has(slot.lane));
+    if (!kind) continue;
+    if (kind === 'pickupXL') slot.variant = WORK_PICKUP_VARIANT;
+    else slot.variant = { kind, color: new THREE.Color(electricColor(kind, slot.phase, slot.color.r)) };
+    variantCounts.set(kind, (variantCounts.get(kind) ?? 0) + 1);
+  }
+  const fleet = fleetFor(opts.fleet, opts.quality);
+  dealLooks(slots, fleet, FIRST_PAINT[opts.fleet]);
+  return { fleet, variantCounts };
+}
+
 export function slotsFor(routes: TrafficCourse[], cap: number, peak: number, seed: number, quality: 'low' | 'high' = 'low') {
   const random = rng(seed);
   const demand = routes.map(r => r.dailyFlow * (r.sampleWeight ?? 1) * peak / 3600 * (r.line.length + offstage(r)) / r.speedMps);
@@ -428,18 +445,7 @@ export class RoadTraffic {
           .replace('#include <alphahash_fragment>', 'diffuseColor.a *= vTripOpacity;\n#include <alphahash_fragment>');
       };
     }
-    const variantCounts = new Map<VariantKind, number>();
-    // Work pickups are High slots only; the electric cars are drawn on both tiers.
-    const eligible = new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []);
-    for (const slot of this.slots) {
-      const kind = slot.work ? 'pickupXL' : opts.electric && electricKind(slot.kind, slot.phase, eligible.has(slot.lane));
-      if (!kind) continue;
-      if (kind === 'pickupXL') slot.variant = WORK_PICKUP_VARIANT;
-      else slot.variant = { kind, color: new THREE.Color(electricColor(kind, slot.phase, slot.color.r)) };
-      variantCounts.set(kind, (variantCounts.get(kind) ?? 0) + 1);
-    }
-    const fleet = fleetFor(opts.fleet, opts.quality);
-    dealLooks(this.slots, fleet, FIRST_PAINT[opts.fleet]);
+    const { fleet, variantCounts } = dressSlots(this.slots, opts, new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []));
     for (const slot of this.slots) {
       if (slot.kind === 'pickup' || slot.kind === 'semi') {
         slot.batch = slot.kind;
