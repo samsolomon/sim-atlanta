@@ -3,9 +3,10 @@ import { breathe } from '../../core/slice';
 import { FAR_CROWN_SHADES, farCrown } from '../../landscape/far-crown';
 import { cellRandom } from '../../vignette/geom';
 import type { layout } from './atlas';
-import type { Row, Strip } from './packets';
+import { ExpiredRelease, type Row, type Strip } from './packets';
 
 type Plan = ReturnType<typeof layout>;
+export type Reload = (row: Row, draw: (bitmap: ImageBitmap) => void, signal: AbortSignal, retry: boolean) => Promise<void>;
 type Leaf = { row: Row; indices: Uint16Array; base: Uint8Array; day: number };
 
 // Hold only the opaque RGB under the marks. Budget one ImageData readback,
@@ -13,7 +14,9 @@ type Leaf = { row: Row; indices: Uint16Array; base: Uint8Array; day: number };
 // The pinned leaves use 451,578 B mixed, about 523 kB uniform and 931,815 B High.
 function baseLimit(plan: Plan) { return (plan.height === 1152 ? 1024 : 512) * 1024; }
 export function replayBytes(plan: Plan, strip: Strip) {
-  return baseLimit(plan) + 4*192*192 + 2*18000 + strip.overview.bytes - strip.overview.crownOffset;
+  // Low retains records and indices. Its scratch holds one decoded PNG
+  // instead of an ImageData readback. Encoded bytes have a separate ticket.
+  return (plan.height===1152 ? baseLimit(plan) : 0) + 4*192*192 + 2*18000 + strip.overview.bytes - strip.overview.crownOffset;
 }
 
 export function circleRecords(strip: Strip, bundle: ArrayBuffer) {
@@ -38,9 +41,11 @@ export class CrownReplay {
   private bytes = 0;
   private count = 0;
   private running = false;
-  private stopped = false;
+  private life = new AbortController();
+  private retry?: ReturnType<typeof setTimeout>;
   constructor(private plan: Plan, private ctx: CanvasRenderingContext2D, private data: DataView,
-    private target: number, private publish: () => void) {}
+    private target: number, private publish: () => void,
+    private restore?: (row: Row, signal: AbortSignal, retry: boolean) => Promise<void>) {}
 
   add(row: Row) {
     const [x,z,right,bottom] = row.coverage, indices = [];
@@ -61,7 +66,7 @@ export class CrownReplay {
     const { x,y,size } = this.plan.cell(leaf.row);
     const [left,top,right] = leaf.row.coverage;
     const sx = size/(right-left), sz = size/800;
-    const pixels = ctx.getImageData(x,y,size,size);
+    const pixels = this.restore ? undefined : ctx.getImageData(x,y,size,size);
     const groups = new Map<string,{ style: ReturnType<typeof farCrown>; indices: number[] }>();
     const boxes = [];
     let bytes = 0;
@@ -74,28 +79,31 @@ export class CrownReplay {
       let group = groups.get(style.colour);
       if (!group) groups.set(style.colour,group={ style, indices:[] });
       group.indices.push(p);
+      if (!pixels) continue;
       // Round outwards with a subpixel guard for rasterizer rounding.
       const a = Math.max(0,Math.floor((u-r-left)*sx-.1)), b = Math.min(size,Math.ceil((u+r-left)*sx+.1));
       const c = Math.max(0,Math.floor((v-r-top)*sz-.1)), d = Math.min(size,Math.ceil((v+r-top)*sz+.1));
       boxes.push({a,b,c,d});
       bytes += (b-a)*(d-c)*3;
     }
-    if (first) {
-      this.bytes += bytes;
-      if (this.bytes>baseLimit(this.plan)) throw Error('Strip base budget');
-      leaf.base = new Uint8Array(bytes);
-    }
-    let n = 0;
-    const rgba = pixels.data;
-    for (const {a,b,c,d} of boxes) for (let j=c; j<d; j++) for (let k=a; k<b; k++) {
-      const p = (j*size+k)*4;
+    if (pixels) {
       if (first) {
-        leaf.base[n++] = rgba[p]; leaf.base[n++] = rgba[p+1]; leaf.base[n++] = rgba[p+2];
-      } else {
-        rgba[p] = leaf.base[n++]; rgba[p+1] = leaf.base[n++]; rgba[p+2] = leaf.base[n++]; rgba[p+3] = 255;
+        this.bytes += bytes;
+        if (this.bytes>baseLimit(this.plan)) throw Error('Strip base budget');
+        leaf.base = new Uint8Array(bytes);
       }
+      let n = 0;
+      const rgba = pixels.data;
+      for (const {a,b,c,d} of boxes) for (let j=c; j<d; j++) for (let k=a; k<b; k++) {
+        const p = (j*size+k)*4;
+        if (first) {
+          leaf.base[n++] = rgba[p]; leaf.base[n++] = rgba[p+1]; leaf.base[n++] = rgba[p+2];
+        } else {
+          rgba[p] = leaf.base[n++]; rgba[p+1] = leaf.base[n++]; rgba[p+2] = leaf.base[n++]; rgba[p+3] = 255;
+        }
+      }
+      if (!first) ctx.putImageData(pixels,x,y);
     }
-    if (!first) ctx.putImageData(pixels,x,y);
     ctx.save();
     try {
       ctx.beginPath(); ctx.rect(x,y,size,size); ctx.clip();
@@ -119,26 +127,43 @@ export class CrownReplay {
   }
 
   setDay(day: number) {
-    if (this.target === day) return;
+    if (this.life.signal.aborted || this.target === day) return;
     this.target = day;
     if (!this.running && this.leaves.some(l=>l.day!==day)) void this.refresh();
   }
-  private async refresh() {
+  private async refresh(delay = 0) {
+    clearTimeout(this.retry);
     this.running = true;
+    const { signal } = this.life;
     try {
       // A superseding pick revisits any already-painted leaves. Detail
       // visibility only changes indices and never owns the atlas pixels.
       for (;;) {
         await breathe();
-        if (this.stopped) return;
+        if (signal.aborted) return;
         const start = performance.now();
         do {
           const leaf = this.leaves.find(l=>l.day!==this.target);
           if (!leaf) { this.publish(); return; }
+          if (this.restore) {
+            await this.restore(leaf.row,signal,delay>0);
+            if (signal.aborted) return;
+            delay = 0;
+          }
           this.paint(leaf,false);
         } while (performance.now()-start<2);
       }
+    } catch (error) {
+      if (signal.aborted) return;
+      if (!this.restore) throw error;
+      // The immutable pin has gone away. Freeze the last complete texture
+      // even when a later date change would otherwise restart the reader.
+      if (error instanceof ExpiredRelease) { this.life.abort(); return; }
+      // A failed leaf stays dirty. Keep the GPU's last complete season
+      // until every cell, including the hidden ones, has caught up.
+      const wait = Math.min(5000,delay ? delay*2 : 250);
+      this.retry = setTimeout(()=>void this.refresh(wait),wait);
     } finally { this.running = false; }
   }
-  dispose() { this.stopped = true; this.leaves.length = 0; }
+  dispose() { this.life.abort(); clearTimeout(this.retry); this.leaves.length = 0; }
 }

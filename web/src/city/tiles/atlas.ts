@@ -3,7 +3,7 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, SRGBColorS
 import { groundMaterial } from '../../terrain/model';
 import type { Row } from './packets';
 import type { Tier } from './selection';
-import { CrownReplay } from './crowns';
+import { CrownReplay, type Reload } from './crowns';
 import { place } from './upload';
 
 export type Packing = 'mixed' | 'uniform' | 'high';
@@ -11,16 +11,19 @@ export function packing(tier: Tier, uniform = false): Packing {
   return tier === 'high' ? 'high' : uniform ? 'uniform' : 'mixed';
 }
 export function layout(setting: Packing) {
-  const width = setting === 'uniform' ? 768 : 1152;
-  const height = setting === 'mixed' ? 480 : width;
+  const width = setting === 'mixed' ? 864 : setting === 'uniform' ? 768 : 1152;
+  const height = setting === 'mixed' ? 576 : width;
   return { width, height, cell(row: Row) {
     const col = (row.coverage[0]+1000)/800, line = (row.coverage[1]+11300)/800;
-    if (setting === 'mixed' && line < 5) {
+    if (setting === 'mixed') {
+      // A nine-by-six grid. Six double-size join cells fill the upper left.
+      if (line === 5) return { x: col%3*192, y: Math.floor(col/3)*192, size: 192 };
       const i = line*6 + col;
-      return { x: i%12*96, y: Math.floor(i/12)*96, size: 96 };
+      return i < 12 ? { x: 576 + i%3*96, y: Math.floor(i/3)*96, size: 96 }
+        : { x: (i-12)%9*96, y: 384 + Math.floor((i-12)/9)*96, size: 96 };
     }
     const size = width/6;
-    return { x: col*size, y: setting === 'mixed' ? 288 : line*size, size };
+    return { x: col*size, y: line*size, size };
   }};
 }
 
@@ -74,8 +77,9 @@ export class Atlas {
   constructor(private plan: ReturnType<typeof layout>) {
     this.sheet = surface(plan.width,plan.height,true);
   }
-  season(data: DataView, day: number) {
-    this.crowns = new CrownReplay(this.plan,this.sheet.ctx,data,day,()=>{ this.sheet.map.needsUpdate = true; });
+  season(data: DataView, day: number, reload?: Reload) {
+    this.crowns = new CrownReplay(this.plan,this.sheet.ctx,data,day,()=>{ this.sheet.map.needsUpdate = true; },
+      reload && ((row,signal,retry)=>reload(row,bitmap=>this.drawBase(row,bitmap),signal,retry)));
   }
   private drawBase(row: Row, bitmap: ImageBitmap) {
     const {x,y,size} = this.plan.cell(row);

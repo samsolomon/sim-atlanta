@@ -55,3 +55,15 @@ Before looking at the candidate, register a density floor for each row, tier, ti
 4. Publish a compact per-row result with source revision, build SHA, any explicitly unserved class, signed first failure and camera, paired screenshots, and performance deltas. Mark the square ready only after cross-row acceptance. For Brookwood, include Piedmont at the corner and map distance, both Ansley halves, an r16 ordinary neighborhood view, the approved rail/walls, and the four highway marks.
 
 Existing starting points include [base row bake](../pipeline/scripts/square_board.py), [elevation](../pipeline/scripts/downtown_terrain.py), [transport clipping](../pipeline/scripts/terrain_transport.py), [landscape](../pipeline/scripts/midtown_landscape.py), [arterials](../pipeline/scripts/arterials.py), [GTFS](../pipeline/src/gtfs.rs), [freight](../pipeline/src/freight.rs) and the [road and rail rules](road-rail-profiles.md). The proposed end-to-end gate still needs implementation.
+
+## Combined join budget for every strip PR
+
+- [ ] Run `pnpm data:bake`, then prepare a fresh camera-test build with the [pinned strip assets](handoffs/seasons-lowrelease.md). Keep it separate from the shipping build. On Studio, run the builds and checks through the performance lock with a timeout.
+
+```sh
+pnpm --filter web exec vite build --mode camera-test --config scripts/tiles/candidate.config.ts --outDir "$CITY_STRIP_ROOT" --no-emptyOutDir
+node web/scripts/tiles/join-budget.mjs "$CITY_STRIP_ROOT" > combined.jsonl
+```
+
+- [ ] Attach all eight rows. Keep the seasonal crowns and full fleet reservation. Test Low and High on 30 March 2027 and 25 December 2026 UTC. At 540 m approach R16 from z −6900 to −6400 at x 1000, then in a fresh session at x 2000 cross S1 to S2 at z −5300 and return to z −6900. Check a fresh S1 admission, validation and mount on the return leg and confirm camera arrival. Record peak bytes, triangles and draws, including the overlap at admission and validation.
+- [ ] Treat a stuck camera, missing row validation, failed S1 return, Low releasing S2 before S1 admission, or a tier overrun as a failure. High can wait for S2 to release. Use at least **145,791,677 B (145.8 MB)** for the High spring S1/S2 budget even when a rerun misses the overlapping stage. Keep the larger value if a new run exceeds it.

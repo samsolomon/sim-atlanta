@@ -5,7 +5,7 @@ import { geometry, place, shared, unpack } from './upload';
 import { railCut } from './north-track';
 import { RailArea } from './rail-area';
 import { farCrownDay } from '../../landscape/far-crown';
-import { circleRecords, replayBytes } from './crowns';
+import { circleRecords, replayBytes, type Reload } from './crowns';
 import { Atlas, layout, type Packing } from './atlas';
 import type { Decoded } from './decode';
 
@@ -165,6 +165,32 @@ export class StripRuntime {
     }, owner);
   }
 
+  // These immutable PNGs are also staged individually. The browser can
+  // satisfy a hit from HTTP cache. On failure retry the same pinned hash
+  // bypassing that cache. A missing pin stops only the paint replay.
+  private reloadPaint: Reload = async (row, draw, owner, retry) => {
+    const ref = row.paint[192];
+    const reader = new Reader(retry
+      ? (url,init)=>(this.get ?? fetch)(url,{...init,cache:'reload'})
+      : this.get);
+    const id = 'season-paint';
+    // The resident scratch covers the bitmap. Reserve both the compressed
+    // response and the decoder's blob while this one reader is live.
+    await this.selection.replace(id,cost(2*ref.bytes),cost(0),async signal=>{
+      const png = await reader.packet(ref,signal);
+      const bitmap = await createImageBitmap(new Blob([png],{type:'image/png'}));
+      return {
+        value: undefined,
+        attach() {
+          if (bitmap.width!==192 || bitmap.height!==192) throw Error('Wrong strip paint');
+          draw(bitmap);
+        },
+        dispose() { bitmap.close(); },
+      };
+    },owner);
+    this.selection.release(id);
+  };
+
   async base(owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>) {
     const { strip } = await this.indices();
     if (this.parents) return;
@@ -249,7 +275,8 @@ export class StripRuntime {
       try {
         const sharedIndices = await together(indices.map(async ix => shared(ix, await this.reader.packet(ix, signal))));
         const bundle = overview ? await this.reader.packet(strip.overview, signal) : null;
-        if (atlas && bundle) atlas.season(circleRecords(strip,bundle),this.day);
+        if (atlas && bundle) atlas.season(circleRecords(strip,bundle),this.day,
+          this.selection.tier==='low' ? this.reloadPaint : undefined);
         const read = async (ref: Packet) => {
           this.reader.active(signal);
           if (!bundle) return this.reader.packet(ref, signal);
