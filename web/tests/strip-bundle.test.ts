@@ -32,3 +32,15 @@ it('ignores shared board words and non-JavaScript assets', () => {
     { type: 'chunk', fileName: 'assets/city.js', modules: {}, code: 'bridge.selection(strip)' },
   ])).toEqual([]);
 });
+
+it('detects turnback IDs and card copy while allowing other inferred positions', () => {
+  const outputs = [
+    'id.replace(":trip:",":turnback:")',
+    'Turning back at Lindbergh Center',
+    'Estimated movement between timetable trips <span class="chip inferred">Inferred</span>',
+    'Placed between reports <span class="chip inferred">Inferred</span>',
+  ].map((source, index) => ({ type: 'asset' as const, fileName: `assets/${index}.js`, source }));
+
+  expect(stripLeaks(outputs).map(leak => leak.split(' contains')[0]))
+    .toEqual(['assets/0.js', 'assets/1.js', 'assets/2.js']);
+});

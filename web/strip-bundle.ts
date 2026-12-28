@@ -16,6 +16,8 @@ const names = [
   'Inconsistent strip rim', 'Incomplete strip rim', 'Buckhead couldn', 'Invalid strip cost',
   'Unlisted strip layer', 'Disposed strip', 'Invalid strip target', '/strip/v1/', 'strip winter veils',
   'Buckhead candidate paint', 'Invalid tile mesh', 'Invalid upper mesh',
+  ':turnback:', 'Turning back at ', 'Estimated movement between timetable trips', 'Estimated exit after the last scheduled stop',
+  'Restoring Follow', 'This trip has no timetable position at the selected time',
 ];
 const markers = new RegExp(names.join('|'));
 
