@@ -4,7 +4,6 @@ import { surfaces } from '../../materials';
 import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
 import { Builder, compactAttributes, rng, type P2 } from '../../vignette/geom';
 import type { VBuilding } from '../../vignette/world';
-import { FONT } from './buckhead-theatre';
 
 /**
  * Local frame: +x runs southeast along the Piedmont Road face, +z out toward the street
@@ -145,8 +144,13 @@ function building(shell: Shell, low: boolean) {
   const name = front, cell = .2, text = 'ATLANTA TECH VILLAGE';
   const total = front.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - front[i][0], p[1] - front[i][1]), 0);
   const width = (text.length * 4 - 1) * cell, start = total - width - 1.4;
+  // 3×5 strokes, [col, row from the bottom, width, height].
   const letters: Record<string, number[][]> = {
-    ...FONT,
+    A: [[0, 0, 1, 5], [2, 0, 1, 5], [1, 4, 1, 1], [1, 2, 1, 1]],
+    C: [[0, 0, 1, 5], [1, 4, 2, 1], [1, 0, 2, 1]],
+    E: [[0, 0, 1, 5], [1, 4, 2, 1], [1, 2, 1, 1], [1, 0, 2, 1]],
+    H: [[0, 0, 1, 5], [2, 0, 1, 5], [1, 2, 1, 1]],
+    T: [[1, 0, 1, 4], [0, 4, 3, 1]],
     G: [[0, 0, 1, 5], [1, 4, 2, 1], [1, 0, 2, 1], [2, 1, 1, 2]],
     I: [[1, 0, 1, 5]],
     L: [[0, 0, 1, 5], [1, 0, 2, 1]],

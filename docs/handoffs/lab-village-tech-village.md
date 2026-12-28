@@ -1,7 +1,7 @@
 # Lab: Atlanta Tech Village (Refs #1228)
 
 Model Lab only: `/?view=models&v=tech-village`. No City placement.
-Code: `web/src/models/landmarks/tech-village.ts` (it reuses the Theatre's stroke letters).
+Code: `web/src/models/landmarks/tech-village.ts`.
 
 ## Cost
 | Form | Triangles | Draws | Geometry bytes (packed) |
@@ -19,7 +19,7 @@ Day: [Browder + LeGuizamon, aerials](https://blaengineers.com/project-items/atla
 [Atlanta Business Chronicle](https://www.bizjournals.com/atlanta/inno/stories/inno-on-fire/2021/06/04/atlanta-innos-2021-fire-awards.html),
 [Yelp, street](https://www.yelp.com/biz/atlanta-tech-village-atlanta-3).
 Dusk: [Metro Atlanta Chamber](https://metroatlantachamber.com/built-for-business/),
-[CEON Foundation, forecourt](https://ceonfoundation.org/atlanta-tech-village/).
+[Buckhead.com, forecourt](https://www.buckhead.com/buckheads-david-cummings-atlanta-tech-village/).
 
 ## Lighting seen
 Dusk: warm interiors in the ribbon glass and the two lower floors, lit soffit and columns, dark name sign.
@@ -34,6 +34,8 @@ The model matches those. The silver bands still catch sky light in the photos; h
 ## Left for placement
 `VILLAGE_FRAME` gives origin and axis. The forecourt is flat and will need draping; the drive under the
 southeast end is not modelled.
+
+Low has only been seen in close Lab views, and the far form has not been drawn on screen.
 
 ## Stills
 `docs/log/lab-village/village-*.jpg`. Builder hours: about 0.3.
