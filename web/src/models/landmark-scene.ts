@@ -1,5 +1,6 @@
 import { Group, Mesh } from 'three';
 import { createArmourShop } from './landmarks/armour-shop';
+import { createBigFish } from './landmarks/big-fish';
 import { createBuckheadTheatre } from './landmarks/buckhead-theatre';
 import { createSovereign } from './landmarks/sovereign';
 import { createTerminus } from './landmarks/terminus';
@@ -24,6 +25,18 @@ export const LANDMARKS = {
       Top: { pos: [12, 645, 20], target: [12, 0, -4], fov: 52 },
     },
     build: createArmourShop,
+  },
+  'big-fish': {
+    name: 'The Big Fish',
+    description: 'The leaping copper fish outside Atlanta Fish Market on Pharr Road, weathered to verdigris.',
+    views: {
+      '¾ front': { pos: [-27, 9, 36], target: [-4, 9, 0], fov: 38 },
+      Front: { pos: [-4, 5, 46], target: [-4, 9.5, 0], fov: 34 },
+      Side: { pos: [-44, 8, 8], target: [-3, 9.5, 0], fov: 34 },
+      Rear: { pos: [22, 14, -36], target: [-3, 8, 0], fov: 38 },
+      Top: { pos: [-5, 70, .01], target: [-5, 0, 0], fov: 30 },
+    },
+    build: createBigFish,
   },
   'buckhead-theatre': {
     name: 'Buckhead Theatre',
