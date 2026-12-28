@@ -104,6 +104,12 @@ describe('Regal sign', () => {
     expect(setRegalClock(Date.parse('2026-12-15T00:01:00-05:00'))).toBe(false);
   });
 
+  // CI has no GPU and skips web/tests/regal-midnight.test.ts, which runs City across midnight.
+  it('is told the time by City every frame', () => {
+    const src = readFileSync(new URL('./city.ts', import.meta.url), 'utf8');
+    expect(src).toContain('if (setRegalClock(sceneTime)) nightDirty = true;');
+  });
+
   it('draws nothing from a far camera', () => {
     const lod: LOD = sign.group;
     const camera = new PerspectiveCamera();

@@ -56,21 +56,34 @@ High, 1280 × 800, `?view=city&q=high&speed=0&clean&weather=clear&dev&mindist=20
 
 ## Stills
 
-**The City cameras do not match the photo angles.** Both main-sign photos are from street level. City cannot see the sign from there: the drawn entrance bay's parapet tops out 0.15 m below the letters and stands about 10.7 m in front of them. The "across" camera is about 28 m above the sign and the east oblique about 30 m above it. Only the blade stills are near a street-level view.
+All are the City canvas alone: `&clean` only removes the opening controls card, so the interface was removed in the page before each capture.
 
-| | City | Photo |
-| --- | --- | --- |
-| Across, 14:00 | ![](../log/regal-sign/across-day.jpg) | [Aug 2023 day](https://commons.wikimedia.org/wiki/File:Atlantic_Station_Cinema.jpg) |
-| Across, dusk | ![](../log/regal-sign/across-dusk.jpg) | [Dusk, page 5](https://hines-assets.s3.amazonaws.com/documents/Atlantic-Station-Leasing-Deck.pdf#page=5) |
-| Across, 22:00 | ![](../log/regal-sign/across-night.jpg) | No full-night photo |
-| Across, 00:30 | ![](../log/regal-sign/across-late.jpg) | No photo |
-| East, 14:00 | ![](../log/regal-sign/east-day.jpg) | [Aug 2023 day](https://commons.wikimedia.org/wiki/File:Atlantic_Station_Cinema.jpg) |
-| East, dusk | ![](../log/regal-sign/east-dusk.jpg) | [Dusk, page 5](https://hines-assets.s3.amazonaws.com/documents/Atlantic-Station-Leasing-Deck.pdf#page=5) |
-| East, 22:00 | ![](../log/regal-sign/east-night.jpg) | No full-night photo |
-| East, 00:30 | ![](../log/regal-sign/east-late.jpg) | No photo |
-| Blade from the west, 22:00 | ![](../log/regal-sign/blade-west-night.jpg) | No photo of the blade lit |
-| Blade from the west, 14:00 | ![](../log/regal-sign/blade-west-day.jpg) | [Dec 2025 Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.79343,-84.39690&heading=95&pitch=15&fov=60) |
-| Low, 150 m, 22:00 | ![](../log/regal-sign/low-night.jpg) | No full-night photo |
+### Matched to the photo angles
+
+These keep each photo's compass bearing, ground position (from the photo's GPS for the day view, estimated for dusk) and framing, with the camera **raised to about 13 m above the fitted floor**. At street level the drawn entrance bay hides the sign: its parapet tops out 0.15 m below the letters and stands about 10.7 m in front of them.
+
+| City | Photo |
+| --- | --- |
+| ![](../log/regal-sign/match-day.jpg) | [Aug 2023 day](https://commons.wikimedia.org/wiki/File:Atlantic_Station_Cinema.jpg) |
+| ![](../log/regal-sign/match-dusk.jpg) | [Dusk, page 5](https://hines-assets.s3.amazonaws.com/documents/Atlantic-Station-Leasing-Deck.pdf#page=5) |
+
+### Other views
+
+| View | Still |
+| --- | --- |
+| Across, 14:00 | ![](../log/regal-sign/across-day.jpg) |
+| Across, dusk | ![](../log/regal-sign/across-dusk.jpg) |
+| Across, 22:00 | ![](../log/regal-sign/across-night.jpg) |
+| Across, 00:30 | ![](../log/regal-sign/across-late.jpg) |
+| East, 14:00 | ![](../log/regal-sign/east-day.jpg) |
+| East, dusk | ![](../log/regal-sign/east-dusk.jpg) |
+| East, 22:00 | ![](../log/regal-sign/east-night.jpg) |
+| East, 00:30 | ![](../log/regal-sign/east-late.jpg) |
+| Blade from the west, 14:00 | ![](../log/regal-sign/blade-west-day.jpg) |
+| Blade from the west, 22:00 | ![](../log/regal-sign/blade-west-night.jpg) |
+| Low, 150 m, 22:00 | ![](../log/regal-sign/low-night.jpg) |
+
+The blade's back can be compared with the [Dec 2025 Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.79343,-84.39690&heading=95&pitch=15&fov=60). No full-night photo of the current front was found.
 
 ## Limits
 
@@ -80,7 +93,7 @@ High, 1280 × 800, `?view=city&q=high&speed=0&clean&weather=clear&dev&mindist=20
 
 ## Checks
 
-`vitest run src/city/regal-sign.test.ts` (12 tests) records the sign centre, the east and west face normals, clearance over every part and its parapet, the lit window, the budgets and the far switch. `tsc --noEmit` passes.
+`vitest run src/city/regal-sign.test.ts` (13 tests) records the sign centre, the east and west face normals, clearance over every part and its parapet, the lit window, the budgets and the far switch. `web/tests/regal-midnight.test.ts` runs a real City from 23:59 across midnight without refreshing the atmosphere. With the `setRegalClock` call removed from `city.ts` it fails (the faces are still lit), and so does the source check in the unit test, which covers CI where browser tests are skipped. `tsc --noEmit` passes.
 
 ## Review
 
