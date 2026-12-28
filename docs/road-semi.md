@@ -36,10 +36,10 @@ The earlier rigid semi in `vehicles.ts` is 19.16 m.
 | Form | Triangles | Vertices | Use |
 |---|---:|---:|---|
 | Close | 7,618 | 14,034 | Model Lab only |
-| Traffic | 1,624 | 3,088 | City High traffic at every distance |
+| Traffic | 1,738 | 3,312 | City High traffic at every distance |
 | Rigid semi it replaced | 900 | 2,700 | |
 
-Low traffic draws no semis (`road-traffic.ts`), so the semi costs nothing on Low. Both forms pack into one vertex-colour draw on the shared `vehicleMaterial`, so they need no new shader program. The traffic form keeps the grille slats, mirrors and amber markers (as flat quads) that Sam asked for, and drops the panel seams, door hardware, catwalk treads, fifth-wheel plate and air cleaners. It also uses eight-sided wheels with two-ring inner duals and six-sided tanks, stacks and fenders.
+Low traffic draws no semis (`road-traffic.ts`), so the semi costs nothing on Low. Both forms pack into one vertex-colour draw on the shared `vehicleMaterial`, so they need no new shader program. The traffic form keeps the grille slats, mirrors and amber markers (as flat quads) that Sam asked for, adds flat trailer posts, roof edge rails, five seams a side, side marker lamps, swing doors with lock rods and hinges and landing-gear shoes (+114 triangles), and drops the panel seams, door hardware, catwalk treads, fifth-wheel plate and air cleaners. It also uses eight-sided wheels with two-ring inner duals and six-sided tanks, stacks and fenders.
 
 The study kit's faces are not wound consistently: 838 of the close rig's 3,147 come out inside out in construction order. The port therefore orients every face away from an interior point. A test raycasts both forms from both sides, above, front and rear, and fails on any back face. Fender undersides face only the ground.
 
@@ -51,7 +51,7 @@ The study kit's faces are not wound consistently: 838 of the close rig's 3,147 c
 ## Lighting
 
 - **Photographs.** The dealer walkaround is a daytime set. The night reference is a Peterbilt 389, the 589's predecessor with the same long-hood form, pulling a van before sunrise. It shows warm headlamps, five lit amber cab-roof markers, and a row of amber clearance lamps along the van's top rail. No reliable night photo of a 589 itself or of a van's rear lamps turned up; the rear layout follows FMVSS 108 as described in the manufacturer sheets: three red ID lamps in the header (Wabash wires them as stop lamps), red tail/stop lamps in the sill, red rear corner clearance lamps, and amber front corner and mid-ship side markers.
-- **Model.** `vehicleMaterial` glows only the headlamp and tail kinds. Lit at night: headlamps, the sill tail lamps, the three ID lamps, the rear corner clearance lamps and the red rear side markers. All the red lamps also flash with the brakes in traffic. Amber (kind 5) lights at night too: the five cab-roof markers, the van's front corner clearance lamps and its mid-ship side markers. The amber branch lives inside the existing vehicle shader, whose program key does not change, so it adds no program.
+- **Model.** `vehicleMaterial` glows only the headlamp and tail kinds. Lit at night: headlamps, the sill tail lamps, the three ID lamps, the rear corner clearance lamps and the red rear side markers. The sill tail lamps and the ID lamps also flash with the brakes in traffic. The red corner clearance lamps and side markers are marker lamps (kind 5, like the amber ones), so braking does not brighten them. Amber lights at night too: the five cab-roof markers, the van's front corner clearance lamps and its mid-ship side markers. The amber branch lives inside the existing vehicle shader, whose program key does not change, so it adds no program.
 - **Paint.** The tractor takes the slot's colour from City's traffic paint list. The van box is kind 6: white, except about one van in seven, which takes a plain blue, red or green. The van colour index rides on the per-instance `braking` float as `lamp + 2 × index` (`vanPaintIndex` in `vehicles.ts`), so it needs no new attribute either.
 
 ## References

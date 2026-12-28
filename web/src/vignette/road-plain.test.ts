@@ -140,6 +140,39 @@ describe.each(models)('$name', ({ name, build, size, low: ceiling, size30, sideY
       g.dispose();
     }
   });
+  it.runIf(name === 'box truck')('keeps the door lines, posts and rails on the box in both forms', () => {
+    const rear = -BOX_TRUCK.length / 2;
+    for (const near of [false, true]) {
+      const g = build({ near }), mesh = new Mesh(g, new MeshBasicMaterial()), ray = new Raycaster();
+      const colour = g.getAttribute('color');
+      const seen = (from: Vector3, dir: Vector3) => {
+        ray.set(from, dir);
+        const i = ray.intersectObject(mesh)[0].face!.a;
+        return [colour.getX(i), colour.getY(i), colour.getZ(i)].join();
+      };
+      const side = (y: number, z: number) => seen(new Vector3(5, y, z), new Vector3(-1, 0, 0));
+      const back = (x: number, y: number) => seen(new Vector3(x, y, -8), new Vector3(0, 0, 1));
+      // A plain patch of each face, then the rails, the posts and a door line beside it.
+      const wall = side(2.4, rear + .8), door = back(.5, 2.0);
+      for (const at of [side(3.13, rear + .8), side(1.03, rear + .8), side(2.4, rear + .08)]) expect(at, `near ${near}`).not.toBe(wall);
+      for (const at of [back(.5, 2.16), back(1.14, 2.0)]) expect(at, `near ${near}`).not.toBe(door);
+      g.dispose();
+    }
+  });
+  // vehicleMaterial brightens kind 2 alone under braking, so no marker or identification lamp may be that kind.
+  it.runIf(name === 'box truck')('brightens only the stop lamps under braking', () => {
+    for (const near of [false, true]) {
+      const g = build({ near }), position = g.getAttribute('position'), kind = g.getAttribute('aKind');
+      let stop = 0, marker = 0;
+      for (let i = 0; i < kind.count; i++) {
+        if (kind.getX(i) === 2) { stop++; expect(position.getY(i), `near ${near}`).toBeLessThan(1); }
+        if (kind.getX(i) === 5 && position.getY(i) > 2.9) marker++;
+      }
+      expect(stop).toBeGreaterThan(0);
+      if (near) expect(marker).toBeGreaterThan(0);
+      g.dispose();
+    }
+  });
   it.runIf(name === 'step van')('runs its mirror arms well into the body', () => {
     const nose = STEP_VAN.length / 2 - 1.30; // the walk-in body's front face, 1.215 m each side
     for (const near of [false, true]) {

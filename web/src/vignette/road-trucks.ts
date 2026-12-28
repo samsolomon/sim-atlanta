@@ -1,6 +1,6 @@
 // A 16 ft box truck (2025 Ford E-450 cutaway class) and a parcel step van (Freightliner MT45/MT55 with a
 // P1000-class walk-in body). No badges or lettering. Sources and estimates in docs/road-trucks.md.
-import { AMBER, BLACK as DARK, GLASS, HEAD, METAL, PAINT as BODY, TAIL, TRIM, carKit, packCar, wheel, type CarKit, type CarPaint } from './car-parts';
+import { AMBER, BLACK as DARK, GLASS, HEAD, MARKER, METAL, PAINT as BODY, TAIL, TRIM, carKit, packCar, wheel, type CarKit, type CarPaint } from './car-parts';
 import type { V } from './face-kit';
 
 export const BOX_TRUCK = { length: 7.48, width: 2.44, height: 3.20, wheelbase: 4.47 };
@@ -14,7 +14,10 @@ export const BOX_TRUCK_PAINTS: Record<string, CarPaint> = {
 };
 export const STEP_VAN_PAINTS: Record<string, CarPaint> = { white: { name: 'Fleet white', hex: '#eef0ee' } };
 
-const BOX = '#e9ebe9';
+const BOX = '#eef0ee'; // the white cab's paint, so its band does not show
+/** The box's aluminium posts and rails, darker than the box so they still read at driving distance. */
+export const BOX_RAIL = '#959ca1';
+const DOOR_LINE = '#858c91', SEAM = '#c6cacc';
 
 /** One profile point: z, y, half width. */
 type P = [number, number, number];
@@ -49,26 +52,56 @@ function boxTruckFaces(near: boolean) {
   const boxFront = -half + 4.95, frontAxle = half - .95, rearAxle = frontAxle - BOX_TRUCK.wheelbase;
   const cabBack = boxFront + .08;
 
-  // Cargo box, its aluminium frame and roll-up door.
-  kit.box(0, 2.075, -half + 2.475, BOX_TRUCK.width, 2.25, 4.95, BOX);
+  // Cargo box. Its aluminium frame, roll-up door and colour band are flat faces, kept in both forms.
+  const mid = -half + 2.475, top = 3.20, width = BOX_TRUCK.width / 2;
+  kit.box(0, 2.075, mid, BOX_TRUCK.width, 2.25, 4.95, BOX);
   for (const s of [-1, 1]) {
-    const x = s * 1.223;
-    kit.lamp(x, 1.01, -half + 2.475, 4.95, .12, 'x', METAL);
+    const x = s * (width + .012);
+    kit.lamp(x, 1.03, mid, 4.95, .16, 'x', BOX_RAIL);
+    kit.lamp(x, top - .07, mid, 4.95, .14, 'x', BOX_RAIL);
+    for (const z of [-half + .08, boxFront - .08]) kit.lamp(x + s * .004, 2.075, z, .16, 2.25, 'x', BOX_RAIL);
+    // One plain band in the cab's paint: it shows on the few trucks whose cab is not white.
+    kit.lamp(s * (width + .008), 1.62, mid, 4.63, .24, 'x', BODY);
+    // Roof edge rails, seen from above.
+    kit.panel([[s * width, top + .006, -half], [s * (width - .12), top + .006, -half], [s * (width - .12), top + .006, boxFront],
+      [s * width, top + .006, boxFront]], BOX_RAIL, [0, 0, mid]);
+  }
+  for (const [z, z2] of [[-half, -half + .12], [boxFront - .12, boxFront]])
+    kit.panel([[-width + .12, top + .006, z], [width - .12, top + .006, z], [width - .12, top + .006, z2], [-width + .12, top + .006, z2]],
+      BOX_RAIL, [0, 0, mid]);
+  // Rear door frame and the roll-up door's panel lines.
+  const rear = -half - .012;
+  for (const s of [-1, 1]) kit.lamp(s * (width - .08), 2.075, rear, .16, 2.25, '-z', BOX_RAIL);
+  kit.lamp(0, top - .09, rear, BOX_TRUCK.width - .32, .18, '-z', BOX_RAIL);
+  kit.lamp(0, 1.03, rear, BOX_TRUCK.width - .32, .16, '-z', BOX_RAIL);
+  for (let y = 1.48; y < 2.9; y += .34) kit.lamp(0, y, rear, 2.06, .07, '-z', DOOR_LINE);
+  for (const s of [-1, 1]) {
     if (near) {
-      kit.lamp(x, 3.16, -half + 2.475, 4.95, .08, 'x', METAL);
-      for (const z of [-half + .06, boxFront - .08]) kit.lamp(x + s * .001, 2.075, z, .12, 2.25, 'x', METAL);
-      kit.lamp(s * 1.14, 3.13, boxFront + .004, .10, .05, 'z', AMBER);
-      kit.lamp(s * 1.14, 3.13, -half - .004, .10, .05, '-z', TAIL);
+      const x = s * (width + .024);
+      for (const k of [1, 2, 3]) kit.lamp(s * (width + .02), 2.085, -half + k * 4.95 / 4, .07, 1.95, 'x', SEAM);
+      // Marker lamps along the top rail: amber ahead, red at the back.
+      for (const [z, colour] of [[boxFront - .25, AMBER], [mid, AMBER], [-half + .25, MARKER]] as const)
+        kit.lamp(x, top - .07, z, .12, .06, 'x', colour);
+      kit.lamp(s * (width - .08), 2.075, boxFront + .012, .16, 2.25, 'z', BOX_RAIL);
+      kit.lamp(s * (width - .08), top - .08, rear - .004, .10, .06, '-z', MARKER);
+      kit.lamp(s * (width - .08), top - .08, boxFront + .016, .10, .06, 'z', AMBER);
     }
     kit.lamp(s * 1.02, .82, -half + .01, .26, .14, '-z', TAIL);
     truckWheel(kit, s * .93, rearAxle, .39, .50, true);
   }
   kit.box(0, .86, -half + .06, 2.30, .18, .08, DARK); // lamp bar under the box floor
   if (near) {
-    for (const s of [-1, 1]) kit.box(s * .60, .66, -half + .10, .08, .30, .08, TRIM); // bumper legs
-    for (let y = 1.45; y < 3.0; y += .42) kit.lamp(0, y, -half - .003, 2.20, .015, '-z', METAL);
-    for (const s of [-1, 1]) kit.lamp(s * 1.13, 2.02, -half - .004, .06, 2.0, '-z', METAL);
-    kit.box(0, .50, -half + .10, 2.10, .12, .10, TRIM);
+    kit.lamp(0, top - .07, boxFront + .012, BOX_TRUCK.width - .32, .14, 'z', BOX_RAIL);
+    // Three identification lamps over the door and over the cab.
+    for (const x of [-.3, 0, .3]) {
+      kit.lamp(x, top - .08, rear - .004, .09, .06, '-z', MARKER);
+      kit.lamp(x, top - .07, boxFront + .016, .09, .06, 'z', AMBER);
+    }
+    kit.lamp(0, 1.22, rear - .004, .24, .07, '-z', DARK); // door latch
+    // Step bumper below the door, with its tread.
+    for (const s of [-1, 1]) kit.box(s * .60, .66, -half + .14, .08, .30, .08, TRIM);
+    kit.box(0, .50, -half + .12, 2.20, .14, .24, TRIM);
+    kit.panel([[-1.05, .574, -half + .02], [1.05, .574, -half + .02], [1.05, .574, -half + .22], [-1.05, .574, -half + .22]], METAL, [0, 0, -half + .12]);
     for (const s of [-1, 1]) kit.box(s * .95, .62, rearAxle - .52, .52, .52, .03, DARK); // mud flaps
   }
   // Frame rails under the box.

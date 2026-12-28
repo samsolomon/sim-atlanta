@@ -26,7 +26,8 @@ describe('road semi', () => {
     const near = triangles(true),
       far = triangles(false);
     // 1,370 at the first review, plus Sam's grille slats (+168), mirrors (+72) and amber lamps.
-    expect(far).toBeLessThan(1700);
+    // And the trailer's posts, roof edge, seams, doors and lamps.
+    expect(far).toBeLessThan(1850);
     expect(near).toBeGreaterThan(far * 2);
   });
 
@@ -58,4 +59,20 @@ describe('road semi', () => {
       expect(inward.slice(0, 12), `${near ? 'near' : 'distant'}: ${inward.length} back faces`).toEqual([]);
     }
   }, 30_000); // about 5 s of raycasts alone; more under the full suite's load
+
+  it('brightens only the stop lamps under braking, not the side or corner markers', () => {
+    // vehicleMaterial brightens kind 2 alone. The header's three ID lamps are wired as stop lamps (docs/road-semi.md).
+    for (const near of [true, false]) {
+      const g = roadSemiGeometry({ near }), position = g.getAttribute('position'), kind = g.getAttribute('aKind');
+      let stop = 0;
+      for (let i = 0; i < kind.count; i++) {
+        if (kind.getX(i) !== 2) continue;
+        stop++;
+        const x = Math.abs(position.getX(i)), y = position.getY(i);
+        expect(y < 1.5 || x < 0.35, `near ${near}, braking lamp at x ${x.toFixed(2)}, y ${y.toFixed(2)}`).toBe(true);
+      }
+      expect(stop).toBeGreaterThan(0);
+      g.dispose();
+    }
+  });
 });

@@ -65,7 +65,7 @@ describe('road vehicle mix', () => {
     const b = g.boundingBox!;
     expect(b.max.z - b.min.z).toBeCloseTo(SEMI_LENGTH, 1);
     expect(Math.abs(b.max.z + b.min.z)).toBeLessThan(0.05); // centred on its footprint
-    expect((g.index ? g.index.count : g.getAttribute('position').count) / 3).toBeLessThanOrEqual(1700);
+    expect((g.index ? g.index.count : g.getAttribute('position').count) / 3).toBeLessThanOrEqual(1850);
     const kinds = g.getAttribute('aKind');
     const positions = g.getAttribute('position');
     const paintedZ = [], rearLampZ = [];

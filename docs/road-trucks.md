@@ -17,9 +17,11 @@ Open `/?view=models&v=boxTruck` or `/?view=models&v=stepVan`. High shows the clo
 
 Everything else is estimated by eye: cab profile, grille, lamps, mirrors, rails.
 
+The box follows the photo's aluminium posts and top and bottom rails. Its roll-up door lines, side seams, marker lamps and step bumper are typical ones, since no rear or side photo was found. Both forms keep the door lines, posts, rails and one band in the cab's paint, which shows only when the cab is not white. High adds the seams, marker lamps, latch, bumper and mud flaps.
+
 Photo (linked, not copied): [2022 E-450 box truck, front right, day](https://commons.wikimedia.org/wiki/File:2022_Ford_E-450_DRW_Cutaway_Box_Truck_in_Oxford_White,_Front_Right,_01-21-2023.jpg). Overcast, lamps off. **No rear or side photo and no night photo were found**; the roll-up door is a typical one, not taken from a photo.
 
-Paint: the box stays white; only the cab takes the tint. Ford's [2025 E-Series order guide](https://dealerimages.dealereprocess.com/image/upload/v1718738805/2025_E-Series_Cutaway_Order_Guide_k4twzt.pdf) (a dealer's copy, colour table read from the PDF): Oxford White, Race Red, Agate Black Metallic, Iconic Silver, and School Bus Yellow (fleet only, not offered here). Hex values are by eye.
+Paint: the box stays white; only the cab and the box's band take the tint. Ford's [2025 E-Series order guide](https://dealerimages.dealereprocess.com/image/upload/v1718738805/2025_E-Series_Cutaway_Order_Guide_k4twzt.pdf) (a dealer's copy, colour table read from the PDF): Oxford White, Race Red, Agate Black Metallic, Iconic Silver, and School Bus Yellow (fleet only, not offered here). Hex values are by eye.
 
 ## Parcel step van
 
@@ -44,7 +46,7 @@ Each is one indexed mesh, one draw, no textures, no new programs.
 
 | Model | High triangles, bytes | Low triangles, bytes |
 | --- | ---: | ---: |
-| Box truck | 730, 26,230 | 330, 12,050 |
+| Box truck | 794, 28,856 | 372, 13,746 |
 | Step van | 684, 23,712 | 342, 12,084 |
 
 Far form: the shared 12-triangle box.
