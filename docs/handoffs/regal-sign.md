@@ -52,14 +52,14 @@ At the 1.5 km switch the roughly 10 m sign is about 14 px wide in an 800 px tall
 
 ### Theatre front
 
-The front draws 431 triangles on Low and 563 on High (caps 500 and 1,500). In headless Chrome at 150 m, City with the front against City without it, untimed, at 14:00 and 22:00:
+The front draws 417 triangles on Low and 549 on High (caps 500 and 1,500). In headless Chrome at 150 m, City with the front against City without it, untimed, at 14:00 and 22:00:
 
 | Tier | Draws | Triangles | Programs |
 | --- | ---: | ---: | ---: |
-| Low | **+5** | +178 | +0 |
-| High | **+5** | +176 | +0 |
+| Low | +1 | +164 | +0 |
+| High | +1 | +162 | +0 |
 
-**The priced +1 draw is exceeded by 4.** The arch glow and the three screen colours each have their own light, and they did not share a draw. One screen colour instead of three would save two. `pnpm test:perf` was not run.
+This is the priced +1 draw. The arch glass and the screen keep the same shadow flags as the lamps, so the landmark batch draws all three as one with a light of their own each. `pnpm test:perf` was not run.
 
 ## Matched cameras
 
@@ -103,9 +103,9 @@ The blade's back can be compared with the [Dec 2025 Street View](https://www.goo
 
 ## Theatre front
 
-`web/src/city/regal-front.ts` draws the theatre's own parts of `osm:way:269542271` (arch 1562299154, bay 1562299155, marquee 1562299156, flanks 1562299160 and 1562299161; five of the shell's 18): a blank stucco wall with a stepped, curved parapet, a half-round window under a thick arch, a glass barrel vault, a curved marquee whose band is a dark video screen with blocks of violet, teal and magenta (no adverts, lettering, motion or emblem) and stucco flanks. On the 19th Street frontage from the blade to the east corner, blank stucco also covers the small windows of parts 746812474 (front walls only), 1562299150, 151, 157, 158, 159 and 162; their back and far walls keep their windows. The shell's own geometry is unchanged.
+`web/src/city/regal-front.ts` draws the theatre's own parts of `osm:way:269542271` (arch 1562299154, bay 1562299155, marquee 1562299156, flanks 1562299160 and 1562299161; five of the shell's 18): a blank stucco wall with a stepped, curved parapet, a half-round window under a thick arch, a glass barrel vault, a curved marquee whose black-framed band is a video screen in one plain deep blue-violet (no adverts, lettering, motion or emblem; after the colour grade it reads more blue than violet) and stucco flanks. On the 19th Street frontage from the blade to the east corner, blank stucco also covers the small windows of parts 746812474 (front walls only), 1562299150, 151, 157, 158, 159 and 162; their back and far walls keep their windows. The shell's own geometry is unchanged.
 
-After dark the arch glass has a faint warm glow. The screen glows by day and night from 11:00 to midnight, and everything is dark after midnight. These hours are estimates. All dimensions are estimated from the Aug 2023 photograph.
+After dark the arch glass has a faint warm glow. The screen is a sunlit colour by day and gives off its own light only with the other lamps, dusk to midnight; a true daytime glow would cost one more draw. After midnight nothing emits light. These hours are estimates. All dimensions are estimated from the Aug 2023 photograph.
 
 ### Heights and the deck
 
@@ -122,8 +122,8 @@ After dark the arch glass has a faint warm glow. The screen glows by day and nig
 
 ## Checks
 
-`regal-front.test.ts` holds the triangle caps, the arch height, the clear space in front of the sign, the marquee on the mapped front edge (the old trace fails it by 5.4 m at x −427), no generic window wall seen from 19th between the blade and the east corner, the lamps' hours, and both deck cases. `web/tests/regal-midnight.test.ts` runs a real City across midnight and fails if `setRegalClock` is removed from `city.ts`. With `regal-sign`, `building-parts` and `skin-footprint`, 38 tests pass, and `tsc --noEmit` passes. No timed run was made.
+`regal-front.test.ts` holds the triangle caps, the arch height, the clear space in front of the sign, the marquee on the mapped front edge (the old trace fails it by 5.4 m at x −427), no generic window wall seen from 19th between the blade and the east corner, the lamps' hours, the shared flags that keep the lit meshes in one draw, both deck cases, and that the shell's walls and rooftop units outside the replaced parts are where they were (a mutation that skips the replaced parts' random draws fails it). `web/tests/regal-midnight.test.ts` runs a real City across midnight and fails if `setRegalClock` is removed from `city.ts`. With `regal-sign`, `building-parts` and `skin-footprint`, 38 tests pass, and `tsc --noEmit` passes. No timed run was made.
 
 ## Review
 
-The coordinator's Codex round on c48632daa found two faults, both fixed: the marquee band traced through the footprint's rear corners, and a browser test that could hang on a closed debug socket. The changes made with and after those fixes await round 2. Earlier, on the sign: `pnpm review` (Codex, gpt-6.2-sol), two rounds, both with one confirmed finding, both fixed. Round 1 on 14b02a718: the sign could stay lit past a simulated midnight (fixed in da6d14b69). Round 2 on da6d14b69: the deploy note omitted the bake (fixed in the commit that adds this section, which changes only this file and was not reviewed again).
+The coordinator's Codex round on c48632daa found two faults, both fixed: the marquee band traced through the footprint's rear corners, and a browser test that could hang on a closed debug socket. Round 2 on f360be24a found that the rooftop test ignored instance placement and that the front was 4 draws over its price; both are fixed in the commit that adds this sentence, which no review has seen. Earlier, on the sign: `pnpm review` (Codex, gpt-6.2-sol), two rounds, both with one confirmed finding, both fixed. Round 1 on 14b02a718: the sign could stay lit past a simulated midnight (fixed in da6d14b69). Round 2 on da6d14b69: the deploy note omitted the bake (fixed in the commit that adds this section, which changes only this file and was not reviewed again).

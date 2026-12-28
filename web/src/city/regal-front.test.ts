@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { Mesh, Raycaster, Vector3, type MeshLambertMaterial } from 'three';
+import { Matrix4, Mesh, Raycaster, Vector3, type InstancedMesh, type MeshLambertMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { GroundGrid } from '../terrain/grid';
 import type { TerrainCity } from '../terrain/transport-data';
+import { pointInRing } from '../vignette/geom';
 import { World, type VBuilding } from '../vignette/world';
 import { midtownFoundations } from './midtown-foundations';
 import { createRegalFront, frontDims, theatreParts } from './regal-front';
@@ -45,12 +46,12 @@ describe.each([['low', 500], ['high', 1500]] as const)('Regal theatre front, %s'
 
   it('draws the marquee band on the mapped front edge, the recessed centre included', () => {
     const curve = site.parts!.find(p => p.id === 'osm:way:1562299156')!.rings[0];
-    const screens = meshes(front).slice(3);
+    const screen = meshes(front)[3];
     const height = regalBaseNavd88M - zero + (frontDims.marquee.bottom + frontDims.marquee.top) / 2;
     front.group.updateMatrixWorld(true);
     // -427 is between the two notches cut into the back of the marquee's part.
     for (const x of [-427, -443, -435, -419, -411]) {
-      const [hit] = new Raycaster(new Vector3(x, height, -4300), new Vector3(0, 0, -1)).intersectObjects(screens, false);
+      const [hit] = new Raycaster(new Vector3(x, height, -4300), new Vector3(0, 0, -1)).intersectObject(screen);
       expect(hit?.point.z, `x = ${x}`).toBeCloseTo(southFaceZ(curve, x), 0);
     }
   });
@@ -81,28 +82,34 @@ describe.each([['low', 500], ['high', 1500]] as const)('Regal theatre front, %s'
     // The lobby glow behind the arch is faint beside the marquee.
     expect(glass.emissiveIntensity).toBeGreaterThan(0);
     expect(glass.emissiveIntensity).toBeLessThan(lamps.emissiveIntensity / 3);
-    const screens = meshes(front).slice(3).map(m => m.material as MeshLambertMaterial);
-    expect(screens).toHaveLength(3);
-    // The screen glows by day too, while the cinema is open.
+    const screen = meshes(front)[3].material as MeshLambertMaterial;
+    expect(screen.emissiveIntensity).toBeGreaterThan(0);
+    // Nothing emits by day, and the three lit meshes keep the same flags: that is what lets the
+    // landmark batch draw them as one.
     front.setNight(0);
-    expect(lamps.emissiveIntensity).toBe(0);
-    for (const screen of screens) expect(screen.emissiveIntensity).toBeGreaterThan(0);
+    for (const lit of [lamps, glass, screen]) expect(lit.emissiveIntensity).toBe(0);
+    const [first, ...rest] = meshes(front).slice(1);
+    for (const mesh of rest) expect([mesh.castShadow, mesh.receiveShadow]).toEqual([first.castShadow, first.receiveShadow]);
+    front.setNight(1);
     setRegalClock(Date.parse('2026-12-15T00:30:00-05:00'));
     front.setNight(1);
     expect(lamps.emissiveIntensity).toBe(0);
     expect(glass.emissiveIntensity).toBe(0);
-    for (const screen of screens) expect(screen.emissiveIntensity).toBe(0);
+    expect(screen.emissiveIntensity).toBe(0);
   });
 });
 
 // Rooftop equipment is placed from one random sequence per building, so a replaced part has to make
 // its draws and emit nothing.
 it('leaves every other part of the shell exactly as drawn before', () => {
-  const draw = (b: VBuilding) => {
+  const build = (b: VBuilding) => {
     const bounds = { minX: -600, maxX: -300, minZ: -4500, maxZ: -4350 };
     const w = new World({ bounds, buildings: [b], roads: [], rail: [] }, null, { cityFacades: true, terrain: 'flat', clumps: 1, lightMapMax: 256 });
     w.buildBuildings(() => 0, 8, undefined, 'high');
-    return w.group.children.filter((o): o is Mesh => (o as Mesh).isMesh).map(m =>
+    return w;
+  };
+  const draw = (b: VBuilding) => {
+    return build(b).group.children.filter((o): o is Mesh => (o as Mesh).isMesh).map(m =>
       Array.from(m.geometry.getAttribute('position').array, v => Math.round(v * 100)).join());
   };
   const after = createRegalFront(buildings, site, grid, 'high')!.buildings.find(b => b.id === regalParentId)!;
@@ -111,6 +118,19 @@ it('leaves every other part of the shell exactly as drawn before', () => {
   const before = triangles(draw(site)), kept = triangles(draw(after));
   expect(kept.size).toBeLessThan(before.size);
   for (const t of kept) expect(before.has(t)).toBe(true);
+
+  // The units are instances, which the vertices above do not show. Every one on a part that is
+  // still drawn stands exactly where it did with nothing replaced.
+  const units = (b: VBuilding) => build(b).group.children.filter((o): o is InstancedMesh => (o as InstancedMesh).isInstancedMesh)
+    .flatMap(mesh => Array.from({ length: mesh.count }, (_, k) => {
+      const m = new Matrix4();
+      mesh.getMatrixAt(k, m);
+      return m.elements.map(v => Math.round(v * 100) / 100);
+    }));
+  const replaced = after.parts!.filter(p => p.replaced);
+  const retained = units(site).filter(e => !replaced.some(p => pointInRing(e[12], e[14], p.rings[0])));
+  expect(retained.length).toBeGreaterThan(0);
+  expect(units(after)).toEqual(retained);
 });
 
 // From the blade to the east corner, 19th sees only the theatre front's blank walls.

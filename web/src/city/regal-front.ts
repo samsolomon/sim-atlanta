@@ -30,17 +30,15 @@ export const frontDims = {
   shop: { top: 3.2 },
 };
 
-// The marquee's video screen: soft blocks of colour, no pictures or lettering.
-const SCREEN_GLOWS = ['#5a3ce0', '#1796a8', '#a8357c'], SCREEN_BLOCK_M = 6;
 const STUCCO = '#e6dcc6', TRIM = '#f1ebdc', FLANK = '#dcc8a6', ROOF = '#9a968c', GLASS = '#3f5870', MULLION = '#a9bcc8',
-  VAULT = '#8aa6b8', FRAME = '#dfe3e4', BLACK = '#1f2023', SCREEN = '#141a28', SOFFIT = '#77705f', SHOP = '#38485a';
+  VAULT = '#8aa6b8', FRAME = '#dfe3e4', BLACK = '#1f2023', SCREEN = '#4631b8', SOFFIT = '#77705f', SHOP = '#38485a';
 
 /**
  * The theatre front of the Atlantic Station Regal on 19th Street: a blank cream stucco wall with a
  * stepped parapet, the half-round window under a thick arch, the glass barrel vault over the
  * entrance and the curved marquee. It draws the theatre's own parts of the retail shell; their
  * footprints and heights stay mapped, and the shell's id and other parts are unchanged. The
- * marquee's screen is dark with blocks of colour: no advertisements, lettering or motion, and no
+ * marquee's screen is one plain deep blue-violet: no advertisements, lettering or motion, and no
  * property emblem.
  */
 export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: GroundGrid, quality: 'low' | 'high') {
@@ -190,26 +188,14 @@ export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: 
   }
   const wallZ = Math.min(...outline.map(p => p[1]));
   const low = street(marquee.bottom), top = street(marquee.top);
-  const screens = SCREEN_GLOWS.map(() => new Builder());
-  let run = 0;
+  const screen = new Builder();
   for (let i = 0; i + 1 < outline.length; i++) {
     const [ax, az] = outline[i], [ex, ez] = outline[i + 1];
     const out: V = [az - ez, 0, ex - ax];
     const band = (lo: number, hi: number, into: Builder, color: string) =>
       quad(into, [ax, lo, az], [ex, lo, ez], [ex, hi, ez], [ax, hi, az], out, color);
     band(low, low + 0.3, body, BLACK);
-    // The screen, cut where one colour block ends and the next begins.
-    const length = Math.hypot(ex - ax, ez - az);
-    for (let at = 0; at < length - 1e-6;) {
-      const block = Math.floor((run + at + 1e-6) / SCREEN_BLOCK_M);
-      const next = Math.min(length, (block + 1) * SCREEN_BLOCK_M - run);
-      const p = (d: number): P2 => [ax + (ex - ax) * d / length, az + (ez - az) * d / length];
-      const [p0, p1] = [p(at), p(next)];
-      quad(screens[block % screens.length],
-        [p0[0], low + 0.3, p0[1]], [p1[0], low + 0.3, p1[1]], [p1[0], top - 0.3, p1[1]], [p0[0], top - 0.3, p0[1]], out, SCREEN);
-      at = next;
-    }
-    run += length;
+    band(low + 0.3, top - 0.3, screen, SCREEN);
     band(top - 0.3, top, body, BLACK);
   }
   const canopy: P2[] = [...outline, [outline[outline.length - 1][0], wallZ - 0.05], [outline[0][0], wallZ - 0.05]];
@@ -251,26 +237,26 @@ export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: 
   for (const id of neighbourIds) walls(id, STUCCO, 0.08, (a, b) => inFront(a) && inFront(b));
 
   const built = shell.finish('#ffd595', 0.7);
-  const glazing = new Mesh(glass.geometry(),
-    new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive: '#ffb366', emissiveIntensity: 0 }));
-  glazing.receiveShadow = true;
-  built.group.add(glazing);
-  // One mesh a colour; the landmark batch draws their lights together.
-  const video = screens.map((screen, i) => {
-    const mesh = new Mesh(screen.geometry(),
-      new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive: SCREEN_GLOWS[i], emissiveIntensity: 0 }));
-    mesh.receiveShadow = true;
+  // The arch glass and the screen light separately from the lamps, but take the lamps' flags: the
+  // landmark batch then draws all three as one, each with its own light after dusk. Nothing here
+  // may glow by day, which would cost a draw of its own.
+  const lamps = built.group.children[1] as Mesh;
+  const lit = (from: Builder, emissive: string) => {
+    const mesh = new Mesh(from.geometry(),
+      new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive, emissiveIntensity: 0 }));
+    mesh.castShadow = lamps.castShadow;
+    mesh.receiveShadow = lamps.receiveShadow;
     built.group.add(mesh);
     return mesh;
-  });
+  };
+  const glazing = lit(glass, '#ffb366'), video = lit(screen, SCREEN);
   return {
     group: built.group,
     buildings: buildings.map(b => b === site ? { ...b, parts: b.parts!.map((p): VBuildingPart => theatreParts.has(p.id) ? { ...p, replaced: true } : p) } : b),
     setNight: (night: number) => {
       built.setNight(regalNight(night));
       glazing.material.emissiveIntensity = regalNight(night) * 0.16;
-      // The screen is on by day too, for as long as the cinema's lights may be on.
-      for (const mesh of video) mesh.material.emissiveIntensity = regalNight(1) * (0.55 + 0.3 * night);
+      video.material.emissiveIntensity = regalNight(night) * 0.55;
     },
   };
 }
