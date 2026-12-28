@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Group, Mesh, MeshLambertMaterial, PerspectiveCamera } from 'three';
+import { r16Peak } from '../../../scripts/tiles/r16-proof';
+import { maxTriangles as s1Triangles } from '../../../scripts/tiles/s1-proof';
 import { Bridge, WetMaterials } from './bridge';
 import type { StripRuntime } from './runtime';
 import { Driver, type Crossing } from './driver';
@@ -217,9 +219,9 @@ it('uses the verified S1 price only for free Low construction with current groun
   vi.stubGlobal('location',page);
   try {
     const {host,ledger,crossing}=scene();
-    const d=new Driver(host,crossing,ledger,335823);
+    const d=new Driver(host,crossing,ledger,s1Triangles);
     const s1=()=>d.section('east-s1',async()=>ledger.total().triangles,'dropped');
-    expect(await s1()).toBe(335823);
+    expect(await s1()).toBe(s1Triangles);
     d.leave('east-s1');
     page.search='?ground=old';
     expect(await s1()).toBe(470000);
@@ -242,7 +244,7 @@ it.each([
   try {
     const driver = new Driver(host,crossing,ledger,undefined,verified);
     await driver.section('r16',async()=>{
-      expect(ledger.total()).toEqual(cost(mib*2**20,mib===50 ? 823525 : 800000,110));
+      expect(ledger.total()).toEqual(cost(mib*2**20,mib===50 ? r16Peak.triangles : 800000,110));
     },'dropped');
   } finally { vi.unstubAllGlobals(); }
 });

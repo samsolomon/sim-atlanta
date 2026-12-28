@@ -1,6 +1,6 @@
 # Winter crowns at 40% · 27 December 2026
 
-Refs #1332. Codex prepared `samsolomon/winter-point` at runtime `5934ffeb0`. The lead owns review and publication. Refresh the bakes and rebuild the client. There is no new asset or data dependency.
+Refs #1332. Codex prepared `samsolomon/winter-point` with the phased veil at `51c7f988d`. The lead owns review and publication. Refresh the bakes and rebuild the client. There is no new asset or data dependency.
 
 [Start at 850 and 700 m on Low](../log/winter-point/00-join.webp) · [High at 220 m and Low at night](../log/winter-point/01-close-night.webp)
 
@@ -26,3 +26,14 @@ Projected fill sums the clipped front-facing areas of submitted generic veils be
 [Compare the three versions](../log/winter-point/02-shoulder.webp) in Ansley Park at 220 m and 850 m on both tiers and at the East Portal. The first two columns in each tier restore the original 30% rounded bottom and the 40% point on the same loaded scene. The last uses the updated code. November 12 and 19, 2026 and April 5 and 13, 2027 are at 2 pm local. The vignette uses November 19.
 
 The pointed veil made a small existing patch of grey wider under green leaves in April at 220 m. The limbs still enter below 97% leaf share. The veil now comes in tree by tree below 60–75%, using the existing shared matrix and separate instance counts. Each veil stays at 40% when drawn. Waiting until 25–50% made some trees change width or height by 18.8% in a day, above the 15% limit. Both tiers pass at the earlier transition. A bare January tree follows exactly the same path as before this adjustment. The walk keeps its 35% threshold.
+
+## Low row proofs
+
+The veil still has twelve faces. Fewer veils draw while the leaves and branches overlap, which lowers the peak triangle counts. The S1 and R16 bakes each checked days 0 through 366, three canopy modes and two far forms. R16 included both validation passes.
+
+| Low row | Previous triangles | New triangles | Bytes | Draws |
+| --- | ---: | ---: | ---: | ---: |
+| Free S1 | 335,823 | 331,095 | 14,467,502 | 29 |
+| Packed R16 | 823,525 | 816,169 | 51,914,768 | 102 |
+
+Bytes and draws are unchanged. Refresh both manifests with `pnpm data:bake` before building the strip candidate. Stale or missing measurements still select the conservative tickets.

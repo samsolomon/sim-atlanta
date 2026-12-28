@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { transportBakeCode } from '../../ground-bake-code';
 
 export const manifest = 'scene/square-board/r16/ground-bake-r16-bound.bin';
-export const r16Peak = { bytes:51914768, triangles:823525, draws:102 };
+export const r16Peak = { bytes:51914768, triangles:816169, draws:102 };
 export const inputs = ['ga/neighborhoods.json', ...['brookwood-station','r16'].flatMap(id=>
   ['context.json','ground.json','ground.i16'].map(name=>'scene/square-board/'+id+'/'+name))];
 
