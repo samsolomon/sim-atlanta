@@ -214,6 +214,8 @@ export interface TrainState {
   /** Set only on a trip repeated from an expired timetable's last published week (`s` is then
    * `inferred`): who published it and the last date it covered. */
   projectedFrom?: Projection;
+  /** City position between services or on an inferred terminal exit. */
+  turnback?: 'matched' | 'exit';
 }
 
 /** An expired timetable standing in for one no one has published yet. */

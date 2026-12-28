@@ -6,7 +6,10 @@ import { Group, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { sceneToLonLat } from '../core/places';
 import { makeProjector } from '../core/scene-data';
-import { cityFreightCard } from '../map/card';
+import { clock } from '../core/clock';
+import { TrainSource } from '../core/trains';
+import type { LiveMarta } from '../live/marta';
+import { cityFreightCard, trainCard } from '../map/card';
 import type { BoardRect, BoardsFile, TimetableFile, LiveBus, RoutesFile, TrainState } from '../model/types';
 import { atlanta, ordinaryDay } from '../testing/feed-days';
 import { railInputs } from '../testing/rail-inputs';
@@ -32,9 +35,15 @@ import { createNorthLine, northCar, northLinePaths, northLineTracks } from './mi
 import { civicTrainEdge } from './civic-center';
 import rows from './fixtures/midtown-rail.json';
 import { northWay } from './tiles/north-way';
+import { LINDBERGH } from '../sched/turnback';
 import { mains, shortTurns } from './tiles/north-track';
 import axes from './fixtures/north-axes-study.json';
 import fixes from './fixtures/bus-seams.json';
+
+// TrainSource reads the page clock when it loads.
+vi.hoisted(() => {
+  (globalThis as { location?: unknown }).location ??= { search: '' };
+});
 
 const pin = Date.parse('2026-12-18T17:52:40.600Z');
 const root = resolve(__dirname, '../../public/data');
@@ -271,6 +280,93 @@ describe.skipIf(!staged)('City route sweep with staged board and feed', () => {
     }
     expect(checked).toBeGreaterThan(0);
     line.dispose(); way.dispose();
+  });
+  it('replays a complete terminal turn, then draws an unmatched arrival into the bore', () => {
+    const tf: TimetableFile = read('ga/timetable');
+    const schedule = new Schedule(rf, tf, read('ga/vehicle-types'));
+    const day = ordinaryDay(tf.timetables.find(t => t.feed === 'marta')!.services);
+    const midnight = +atlanta(day, '00:00');
+    const turnbacks = schedule.turnbacks(LINDBERGH);
+    const date = (secs: number) => new Date(midnight + secs * 1000);
+    const { turns } = turnbacks(date(12 * 3600))[0];
+    const turn = turns.find(t => t.departure && t.arrival.time > 86400)!;
+    const exit = turns.find(t => !t.departure)!;
+    expect(turn, 'the staged Red shuttle has an overnight pair').toBeDefined();
+    expect(exit, 'the staged Red shuttle has an unmatched arrival').toBeDefined();
+    expect(turn.departure!.time - turn.arrival.time).toBe(540);
+    const way = northWay();
+    const line = createNorthLine({ group: new Group(), groundAt: () => -67 }, rf, origin, new Group())!;
+    line.connect(way, true, schedule.stopDistances.bind(schedule));
+    const liveFix = { ...schedule.trainsAt(date(turn.arrival.time)).find(t => t.id === turn.arrival.id)!,
+      id: 'marta:train:live', s: { value: 15800, tier: 'live' as const, source: 'live', asOf: '' } };
+    const live = { available: false, trains: () => [liveFix] };
+    const source = new TrainSource(schedule, live as unknown as LiveMarta);
+    const supplement = (at: Date) => line.turnbacks(turnbacks(at));
+    const render = (seconds: number, id: string) => {
+      const states = source.update(date(seconds), supplement);
+      line(states, 1);
+      const state = source.find(id)!;
+      const cars = line.cars().filter(c => c.userData.trainId === state.id)
+        .sort((a, b) => a.userData.consistIndex - b.userData.consistIndex);
+      expect(cars).toHaveLength(6);
+      return { state, cars, positions: cars.map(c => c.position.clone()) };
+    };
+    try {
+      const a = turn.arrival.visibleAt, d = turn.departure!.visibleAt;
+      const arrival = render(a, turn.arrival.id);
+      const movement = render(a + 0.01, turn.arrival.id);
+      expect(movement.state.id).toBe(turn.id);
+      expect(movement.state.s.tier).toBe('inferred');
+      expect(movement.state.scheduledStop).toBeUndefined();
+      expect(movement.state.nextStop).toBeUndefined();
+      const card = trainCard(movement.state, schedule.routes.get(movement.state.routeId), undefined, undefined, true);
+      expect(card).toContain('<h2>Turning back at Lindbergh Center</h2>');
+      expect(card).toContain('Estimated movement between timetable trips <span class="chip inferred">Inferred</span>');
+      for (const [i, p] of arrival.positions.entries()) expect(p.distanceTo(movement.positions[i]), 'arrival splice').toBeLessThan(.01);
+      const middle = (a + d) / 2;
+      const before = render(middle - 0.01, turn.id);
+      const after = render(middle, turn.id);
+      for (const [i, p] of before.positions.entries()) {
+        expect(p.distanceTo(after.positions[5 - i]), 'cab reversal').toBeLessThan(.01);
+        expect(p.z).toBeGreaterThan(-7415);
+        expect(p.z).toBeLessThan(-7151);
+      }
+      const returning = render(d - 0.01, turn.id);
+      const departure = render(d, turn.id);
+      expect(departure.state.id).toBe(turn.departure!.id);
+      expect(departure.state.s.tier).toBe('scheduled');
+      for (const [i, p] of returning.positions.entries()) expect(p.distanceTo(departure.positions[i]), 'departure splice').toBeLessThan(.01);
+
+      const exitAt = exit.arrival.visibleAt;
+      const lastCall = render(exitAt, exit.arrival.id);
+      const reversed = render(exitAt + 0.01, exit.arrival.id);
+      for (const [i, p] of lastCall.positions.entries()) {
+        expect(p.distanceTo(reversed.positions[5 - i]), 'unmatched cab reversal').toBeLessThan(.01);
+      }
+      const leaving = render(exitAt + 25, exit.arrival.id);
+      expect(leaving.state.turnback).toBe('exit');
+      expect(leadFirst(leaving.cars)).not.toHaveLength(0);
+      const hidden = render(exitAt + 57.99, exit.arrival.id);
+      expect(leadFirst(hidden.cars)).toHaveLength(0);
+      expect(inNorthBore(hidden.cars, exit.id, way.clipZ)).toBe(true);
+      source.update(date(exitAt + 58), supplement);
+      expect(source.find(exit.arrival.id)).toBeUndefined();
+
+      const real = vi.spyOn(clock, 'isRealTime').mockReturnValue(true);
+      try {
+        live.available = true;
+        const neverCalled = vi.fn(supplement);
+        const states = source.update(date(middle), neverCalled);
+        expect(states).toContain(liveFix);
+        expect(neverCalled).not.toHaveBeenCalled();
+        expect(source.find(turn.id)).toBeUndefined();
+      } finally {
+        real.mockRestore();
+      }
+    } finally {
+      line.dispose();
+      way.dispose();
+    }
   });
   it('picks exposed cars in both directions but never through a hood or past its clip',()=>{
     const tf: TimetableFile=read('ga/timetable');

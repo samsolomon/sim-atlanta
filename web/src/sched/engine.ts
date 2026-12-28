@@ -1,5 +1,8 @@
 import type { Pattern, Projection, Route, RoutesFile, Stop, TimetableFile, TrainState, VehicleType } from '../model/types';
+import { terminalTurnbacks, type Terminal, type TurnbackReader } from './turnback';
 import { feedEnd, projectedSource, serviceDays, serviceRuns, serviceRunsRegular, weekdayOf, type ServiceDay } from './time';
+
+declare const __CITY_STRIP__: boolean;
 
 /** The publisher a feed's projected trips name on their card. */
 const AGENCY: Record<string, string> = { marta: 'MARTA', amtrak: 'Amtrak' };
@@ -207,6 +210,27 @@ export class Schedule {
     return first;
   }
 
+  turnbacks(terminal: Terminal): TurnbackReader {
+    if (!__CITY_STRIP__ && import.meta.env.MODE !== 'test') return () => [];
+    const route = this.routes.get(terminal.routeId);
+    const table = this.tables.find(t => terminal.routeId.startsWith(t.feed + ':'));
+    if (!route || !table) return () => [];
+    return terminalTurnbacks(table, terminal, {
+      routeId: route.id,
+      vehicleType: route.vehicleType,
+      lengthM: this.consistLength(route.vehicleType),
+      headsign: this.stops.get(terminal.arrival.stop)?.name ?? route.longName,
+    }, table.source, table.asOf, table.projection, (id, s) => {
+      const path = this.path(id);
+      if (path) return pointAt(path, s).heading;
+    });
+  }
+
+  private consistLength(vehicleType: string): TrainState['lengthM'] {
+    const vt = this.vehicleTypes.get(vehicleType);
+    return { value: vt ? vt.lengthM * vt.typicalUnits : 100, tier: 'illustrative', source: 'vehicle-types', asOf: '' };
+  }
+
   /** Every train the timetables say should be on the line at `date`. Past a feed's end its
    * trips repeat the last published week and carry the `inferred` tier, never `scheduled`. */
   trainsAt(date: Date): TrainState[] {
@@ -232,7 +256,6 @@ export class Schedule {
           if (!geom || !route) continue;
           const { s, nextStop, atStop } = distanceAt(p, elapsed);
           const pt = pointAt(geom, s);
-          const vt = this.vehicleTypes.get(route.vehicleType);
           out.push({
             id: `${t.feed}:trip:${pi}-${start}-${day.ymd}`,
             routeId: route.id,
@@ -241,12 +264,7 @@ export class Schedule {
             heading: pt.heading,
             lon: pt.lon,
             lat: pt.lat,
-            lengthM: {
-              value: vt ? vt.lengthM * vt.typicalUnits : 100,
-              tier: 'illustrative',
-              source: 'vehicle-types',
-              asOf: '',
-            },
+            lengthM: this.consistLength(route.vehicleType),
             vehicleType: route.vehicleType,
             headsign: p.headsign,
             nextStop: p.stops[nextStop],

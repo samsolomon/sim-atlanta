@@ -24,6 +24,15 @@ const OWNERS: Record<string, string> = { NS: 'Norfolk Southern', CSXT: 'CSX', GF
 /** "RED SOUTHBOUND TO AIRPORT STATION" → "Airport"; "Lakewood-Ft Mcpherson Station" → "Lakewood-Ft Mcpherson". */
 export const place = (s: string) => titleCase(s.replace(/^.*\bto\s+/i, '').replace(/\s+station\b.*$/i, ''));
 
+const turnbackTitle = (station: string) => `Turning back at ${place(station)}`;
+const turnbackEstimate = 'Estimated movement between timetable trips';
+export const turnbackWaitingCard = (station: string, message: string) =>
+  `<h2>${esc(turnbackTitle(station))}</h2>
+   <p class="sub">${esc(message)}</p>
+   <dl class="a2-facts">
+     <div class="a2-row-fact"><dt>Position</dt><dd>${turnbackEstimate} ${chip('inferred')}</dd></div>
+   </dl>`;
+
 const ago = (ms: number, now = Date.now()) => {
   const s = Math.max(0, Math.round((now - ms) / 1000));
   return s < 90 ? `${s} s ago` : `${Math.round(s / 60)} min ago`;
@@ -168,7 +177,7 @@ export function trainCard(t: TrainState, route: Route | undefined, next: Stop | 
   const model = ({ 'marta:vt:heavy-rail': 'cq400', 'marta:vt:streetcar': 's70', 'amtrak:vt:long-distance': 'crescent' } as Record<string, string>)[t.vehicleType];
   return `
     <p class="a2-kicker"><span class="a2-svc" style="background:${esc(swatch)}"></span>${esc(service)} · ${esc(line)}${route ? `<span class="dot" style="background:${esc(routeColor(route))}"></span>` : ''}</p>
-    <h2>${esc(destination(t.headsign))}</h2>
+    <h2>${esc(t.turnback === 'matched' ? turnbackTitle(t.headsign) : destination(t.headsign))}</h2>
     <dl class="a2-facts">
       ${name ? row(live && t.nextInSec != null ? 'Next arrival' : 'Next stop', `<strong>${esc(place(name))}${eta}</strong> ${chip(t.s.tier, TIER_WORD[t.s.tier])}`) : ''}
       ${units ? row(route?.mode === 'heavy_rail' ? 'Cars' : 'Consist', `${esc(units)} ${chip('illustrative')}`) : ''}
@@ -177,9 +186,11 @@ export function trainCard(t: TrainState, route: Route | undefined, next: Stop | 
           // Playback runs RESERVE_DELAY_MS behind the newest fix (live/motion.ts): the report age is the newest one's.
           ? `Placed between reports, about ${Math.round(RESERVE_DELAY_MS / 1000)} s behind the latest · ${esc(report)} ${positionChip(t)}`
           : `Last reported location · ${esc(report)} ${positionChip(t)}`)
-        : t.projectedFrom
-          ? row('Position', `${esc(projectionText(t.projectedFrom))} ${positionChip(t)}`)
-          : row('Position', `Timetable; delays not shown ${positionChip(t)}`)}
+        : t.turnback
+          ? row('Position', `${t.turnback === 'matched' ? turnbackEstimate : 'Estimated exit after the last scheduled stop'} ${positionChip(t)}${t.projectedFrom ? `<br>${esc(projectionText(t.projectedFrom))}` : ''}`)
+          : t.projectedFrom
+            ? row('Position', `${esc(projectionText(t.projectedFrom))} ${positionChip(t)}`)
+            : row('Position', `Timetable; delays not shown ${positionChip(t)}`)}
       ${drawnRows(city, drawn, row)}
     </dl>
     ${t.nextStop || t.nextStopName ? `<button type="button" class="a2-allstops" data-all-stops>All stops<span aria-hidden="true">›</span></button>` : ''}
