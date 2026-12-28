@@ -80,7 +80,7 @@ it('leaves the train reserve in place at the Low spring peak',()=>{
   expect(treeCap(selection,cost(0),900)).toBe(105);
   expect(treeCap(selection,cost(0,0,11),900)).toBe(0);
   expect(treeCap(selection,cost(0,21932),900)).toBe(0);
-  expect(treeCost(900,105,'low').triangles+1478068).toBe(1499803);
+  expect(treeCost(900,105,'low').triangles+1478068).toBe(1499907);
   expect(treeCost(900,106,'low').triangles+1478068).toBeGreaterThan(1500000);
   expect(decodeStyles({a:{ground:'AQID',paint:'BAUG'}}).a).toEqual({
     ground:Uint8Array.of(1,2,3),paint:Uint8Array.of(4,5,6),
@@ -110,3 +110,51 @@ it.runIf(process.env.CITY_STRIP_ROOT)('reads the tree suffix of every real Low a
     expect(lists[1].slice(0,row.crowns)).toEqual(lists[0]);
   }
 },30000);
+
+it('shares the train-safe ring with landmarks and cars, smallest crowns first',()=>{
+  const {g,row}=fixture(), grove=readGrove(row,g,false);
+  const group=new Group(), mat=new MeshLambertMaterial();
+  const batch=new NearTrees([grove],group,mat,new PerspectiveCamera(),'low',200,new Map(),0);
+  const veil=group.getObjectByName('strip winter veils') as InstancedMesh;
+  batch.setSeason(4);
+  const reserve=treeCost(3,200,'low').triangles;
+  // Ten visible models and one car leave 804 triangles, then another
+  // 400 triangles of detail leave room for just the largest tree.
+  expect(batch.share(()=>10*4000+700,1000)).toBe(true);
+  expect(batch.detailCount).toBe(3);
+  expect(batch.share(()=>10*4000+700+400,1600)).toBe(true);
+  expect(batch.detailCount).toBe(1);
+  expect(grove.trees.find(t=>t.detailed)!.score).toBe(Math.max(...grove.trees.map(t=>t.score)));
+  expect([veil.count,g.drawRange.count]).toEqual([2,18]);
+  expect(batch.share(()=>reserve+1,1700)).toBe(false);
+  expect(batch.detailCount).toBe(1);
+  expect(batch.share(()=>reserve,1800)).toBe(true);
+  expect([batch.detailCount,veil.count,g.drawRange.count]).toEqual([0,3,27]);
+  batch.setSeason(195);
+  expect([veil.count,g.drawRange.count]).toEqual([0,117]);
+  expect(batch.share(()=>0,2400)).toBe(true);
+  expect([batch.detailCount,veil.count,g.drawRange.count]).toEqual([3,0,0]);
+  batch.dispose();
+  mat.dispose();
+});
+
+it('requires spare triangles to restore a tree and holds a new admission for 500 ms',()=>{
+  const {g,row}=fixture(), group=new Group(), mat=new MeshLambertMaterial();
+  const batch=new NearTrees([readGrove(row,g,false)],group,mat,new PerspectiveCamera(),'low',3,new Map(),0);
+  batch.setSeason(4);
+  const unit=207, slack=104;
+  expect(batch.share(()=>unit+slack+1,499)).toBe(false);
+  expect(batch.detailCount).toBe(3);
+  expect(batch.share(()=>unit+slack+1,1000)).toBe(true);
+  expect(batch.detailCount).toBe(1);
+  expect(batch.share(()=>unit+slack-1,2000)).toBe(true);
+  expect(batch.detailCount).toBe(1);
+  expect(batch.share(()=>unit,2100)).toBe(true);
+  expect(batch.detailCount).toBe(2);
+  expect(batch.share(()=>unit+slack+1,2599)).toBe(false);
+  expect(batch.detailCount).toBe(2);
+  expect(batch.share(()=>unit+slack+1,2600)).toBe(true);
+  expect(batch.detailCount).toBe(1);
+  batch.dispose();
+  mat.dispose();
+});

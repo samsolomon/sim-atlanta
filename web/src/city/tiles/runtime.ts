@@ -70,6 +70,16 @@ export class StripRuntime {
   private nearDay = 180;
   private trees?: NearTrees;
   treeView?: { camera: import('three').PerspectiveCamera; changed(): void };
+  // Call before publishing full landmark and car models on this selection.
+  // Reclaim on each new selection. False leaves their lighter forms in place.
+  shareTreeBudget(visibleTriangles: () => number, now = performance.now()) {
+    if (!this.trees) return false;
+    const before = this.trees.detailCount;
+    const accepted = this.trees.share(visibleTriangles,now);
+    if (this.trees.detailCount !== before) this.treeView?.changed();
+    return accepted;
+  }
+
   setSeason(day: number) {
     this.nearDay = day;
     this.trees?.setSeason(day);

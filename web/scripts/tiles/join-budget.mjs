@@ -113,7 +113,9 @@ async function run(tier,time,west) {
     for (const id of ids) assert(actual.some(a=>a.id===id),tier+' missing validation for '+id);
     if (!west) checkReturn(tier,events,actual,leg);
     const charges = events.filter(e=>ids.some(id=>e.id==='near/'+id));
-    await sleep(800);
+    // Include lazy shaders that finish after R16 publishes. Keep sampling
+    // from navigation so this never discards a cold allocation peak.
+    await sleep(3600);
     const sample = await evaluate('joinSample');
     await send('HeapProfiler.enable');
     await send('HeapProfiler.collectGarbage');

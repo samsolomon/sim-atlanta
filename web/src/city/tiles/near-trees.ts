@@ -61,8 +61,10 @@ export function readGrove(row: Pick<Row,'coverage'|'crowns'>, geometry: BufferGe
 // prototypes, tree objects, a saved index run and two copies of each matrix.
 // A five-sided veil costs the ten removed crown triangles. A detailed
 // broadleaf adds at most 212/292 + 8 azalea faces less the original 13.
+const upgrade = { low:207, high:287 };
+const ringTriangles = (cap: number, tier: Tier) => cap ? Math.ceil((cap + 0.5) * upgrade[tier]) : 0;
 export function treeCost(count: number, cap: number, tier: Tier) {
-  return cost(65536 + count*640 + cap*(tier==='low'?1900:2700), cap*(tier==='low'?207:287), cap?11:1);
+  return cost(65536 + count*640 + cap*(tier==='low'?1900:2700), ringTriangles(cap,tier), cap?11:1);
 }
 
 // Reserve for the worst day so changing the date never has to evict a train.
@@ -97,6 +99,15 @@ function hostTrees(picked: Tree[], tier: Tier, areas: Map<string,RailArea>) {
   // heights, so no heightfield covering the entire strip is needed.
   const bounds = {minX:-1002,maxX:3502,minZ:-6802,maxZ:-6498};
   class StripWorld extends World {
+    // Reuse the full buffers. Recompute even on the same day, including
+    // trunks that were last drawn in a different season.
+    prefix(n: number) {
+      this.trees.length = 0;
+      this.trees.push(...picked.slice(0,n));
+      this.trunks!.count = n;
+      this.trunksBare = true;
+      this.seasonDoy = -1;
+    }
     override ground(x: number, z: number) {
       // Azaleas are offset from the trunk and may sit on another leaf.
       for (const area of areas.values()) {
@@ -131,18 +142,21 @@ function stripVeil(capacity: number) {
 }
 
 export class NearTrees {
-  private readonly world?: World;
+  private readonly world?: ReturnType<typeof hostTrees>;
+  private readonly ranked: Tree[];
+  private holdUntil: number;
   private readonly veil;
   private readonly group: Group;
   private day = -1;
   constructor(private groves: Grove[], group: Group, material: Material, camera: PerspectiveCamera,
-      tier: Tier, cap: number, areas: Map<string,RailArea>) {
+      private tier: Tier, private cap: number, areas: Map<string,RailArea>, now = performance.now()) {
+    this.holdUntil = now + 500;
     const trees = groves.flatMap(g=>g.trees);
     for (const t of trees) t.score = priority(t,camera);
-    const picked = trees.filter(t=>t.score>0).sort((a,b)=>b.score-a.score || a.x-b.x || a.z-b.z).slice(0,cap);
+    const picked = this.ranked = trees.filter(t=>t.score>0).sort((a,b)=>b.score-a.score || a.x-b.x || a.z-b.z).slice(0,cap);
     for (const t of picked) t.detailed = true;
     this.group = group;
-    this.veil = stripVeil(trees.length-picked.length);
+    this.veil = stripVeil(trees.length);
     this.veil.name = 'strip winter veils';
     this.veil.count = 0;
     if (picked.length) {
@@ -155,6 +169,33 @@ export class NearTrees {
     const clip = (m: Material) => { m.clippingPlanes = material.clippingPlanes; m.clipShadows = true; };
     clip(this.veil.material);
     this.world?.group.traverse(o=>{ if ((o as Mesh).isMesh) clip((o as Mesh).material as Material); });
+  }
+
+  get detailCount() { return this.world?.trees.length ?? 0; }
+
+  // The train reserve already came out before treeCap. Share just the
+  // remaining ring triangles with visible models. Their buffers and draws
+  // stay on their own tickets. A refused claim keeps its cheap model until
+  // the next attempt. No callback or polling is needed on today's board.
+  share(visibleTriangles: () => number, now: number) {
+    const claim = visibleTriangles(), unit = upgrade[this.tier];
+    if (!Number.isSafeInteger(claim) || claim < 0) throw Error('Invalid visible model cost');
+    const room = ringTriangles(this.cap,this.tier) - claim;
+    if (room < 0) return false;
+    const old = this.world?.trees.length ?? 0;
+    // Leave half a tree of slack on restoration. The initial reservation
+    // includes that margin so even the last tree can come back.
+    const margin = room >= old * unit ? Math.ceil(unit / 2) : 0;
+    const next = Math.max(0,Math.min(this.ranked.length,Math.floor((room-margin)/unit)));
+    if (room >= old * unit && next <= old) return true;
+    if (next < old && now < this.holdUntil) return false;
+    if (next > old) this.holdUntil = now + 500;
+    for (const [i,t] of this.ranked.entries()) t.detailed = i < next;
+    this.world!.prefix(next);
+    const day = this.day;
+    this.day = -1;
+    if (day >= 0) this.setSeason(day);
+    return true;
   }
 
   setSeason(day: number) {
