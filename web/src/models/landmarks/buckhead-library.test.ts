@@ -1,4 +1,4 @@
-import { Box3, type Group, Mesh, type MeshLambertMaterial } from 'three';
+import { Box3, Color, type Group, Mesh, type MeshLambertMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
 import { createBuckheadLibraryFar, LIBRARY_FRAME, SAIL_TOP, WASH } from './buckhead-library';
@@ -54,6 +54,27 @@ describe('Buckhead Library in the Model Lab', () => {
     // The front normal (local +z) in east/south terms is (-s, c).
     expect(-s).toBeGreaterThan(.2);
     expect(c).toBeLessThan(-.8);
+  });
+
+  it.each([true, false])('carries the sails on every portal (low=%s)', low => {
+    const model = createLandmarkScene('buckhead-library', low);
+    model.group.updateMatrixWorld(true);
+    const [body, lit] = model.group.children as Mesh[];
+    const position = body.geometry.getAttribute('position'), colors = body.geometry.getAttribute('color');
+    const steel = new Color('#25272a'), color = new Color();
+    for (const x of [-17.4, -8.4, .6]) {
+      // The highest steel at the portal head, and the highest sail underside above that spot.
+      let head = 0;
+      for (let i = 0; i < position.count; i++) {
+        color.fromBufferAttribute(colors, i);
+        if (Math.abs(color.r - steel.r) + Math.abs(color.g - steel.g) + Math.abs(color.b - steel.b) > .01) continue;
+        if (Math.hypot(position.getX(i) - x, position.getZ(i) - 32.5) < .4) head = Math.max(head, position.getY(i));
+      }
+      const hits = new Raycaster(new Vector3(x, 4, 32.5), new Vector3(0, 1, 0)).intersectObject(lit);
+      expect(hits.length, `sail over ${x}`).toBeGreaterThan(0);
+      expect(Math.abs(hits[hits.length - 1].point.y - head), `support at ${x}`).toBeLessThan(.35);
+    }
+    model.dispose();
   });
 
   it('has a far form under 100 triangles', () => {

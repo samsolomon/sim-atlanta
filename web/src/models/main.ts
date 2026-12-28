@@ -41,6 +41,7 @@ import { createLook, lookTriangles, type Look } from '../trees/looks';
 import { LANDSCAPE_KINDS, LANDSCAPE_NOTES, createLandscapeScene, type LandscapeKind } from './landscape-scene';
 import { HOUSE_KINDS, HOUSE_NOTES, createHouseScene, type HouseKind } from './house-scene';
 import { createLandmarkScene, isLandmark, LANDMARKS, type LandmarkKind } from './landmark-scene';
+import { widenedFov } from './view-fov';
 import { MATERIAL_KINDS, MATERIAL_NOTES, createMaterialScene, type MaterialKind } from './materials-scene';
 
 // The markup is shared with the in-app Models view (lab-markup.ts); mount it before any lookup.
@@ -1051,11 +1052,7 @@ document.addEventListener('lab-layout', () => fitModel(true));
 
 function viewFov(fov: number) {
   // The standalone sidebar can narrow the stage. Keep the full width in the wide presets.
-  const minAspect = presets[activePreset]?.minAspect;
-  if (embedded || !minAspect) return fov;
-  return THREE.MathUtils.radToDeg(2 * Math.atan(
-    Math.tan(THREE.MathUtils.degToRad(fov / 2)) * Math.max(1, minAspect / camera.aspect),
-  ));
+  return embedded ? fov : widenedFov(fov, presets[activePreset]?.minAspect, camera.aspect);
 }
 
 function view(name: string) {

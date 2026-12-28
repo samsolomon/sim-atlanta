@@ -14,6 +14,10 @@ Low has 654 bytes to spare under 45 KB, so any added Low detail has to replace s
 No textures. The night wash reuses the existing `nightWash` hook, so no new program is expected; confirm
 at placement by diffing `__perf.programs()`. The washed mesh is outside the static batch.
 
+City program count on this branch (`__perf.programs()`, clock pinned 14:00): Low 81 at the default open and 80
+on the full board; High 96 and 94. No City module imports these models, so this is unchanged by them; what
+placement would add is still unmeasured.
+
 ## What is in it
 The tower as it stands today: two end pavilions proud of the middle, the three great crown arches,
 slate mansard with dormers and chimneys, arched lobby windows, the motor court portico and fountain,

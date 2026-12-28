@@ -137,6 +137,8 @@ function frames(parts: Parts) {
 function sails(parts: Parts) {
   const { body, low } = parts;
   const spans = low ? 3 : 8, across = low ? 4 : 6;
+  /** The sails' underside triangles, as drawn at this tier, for standing the supports against. */
+  const undersides: number[][][] = [];
   for (const [drop, shift, reach] of [[0, 0, -24], [1.6, -3.2, -19]]) {
     const point = (i: number, j: number) => {
       const t = i / spans, u = j / across - .5, width = 1.2 + 11.8 * t;
@@ -150,17 +152,33 @@ function sails(parts: Parts) {
         body.quad(q[0], q[3], q[2], q[1], SAIL);
         const under = q.map(([x, y, z]) => [x, y - .06, z]);
         glowQuad(parts, under, i % 2 ? SAIL : '#98a1a7', WASH.sail);
+        undersides.push([under[0], under[1], under[2]], [under[0], under[2], under[3]]);
       }
       // Dark rolled edges.
       if (!low) for (const j of [0, across]) beam(body, point(i, j), point(i + 1, j), .28);
     }
   }
-  // Leaning portals: a raking leg, and a beam back to a post by the wall.
-  for (const [x, top] of [[-18, 7], [-9, 5.6], [0, 4.6]]) {
-    beam(body, [x - 1.4, 0, 33.5], [x + .6, top, 32.5], .45);
-    beam(body, [x + .6, top, 32.5], [x - 2, top - 2, 27], .35);
-    beam(body, [x - 2, 0, 27], [x - 2, top - 2, 27], .25);
+  // Leaning portals: a raking leg up to the sail, and a beam back to a post by the wall.
+  for (const x of [-18, -9, 0]) {
+    const [lowest, highest = lowest] = heightsAt(undersides, x + .6, 32.5);
+    beam(body, [x - 1.4, 0, 33.5], [x + .6, lowest, 32.5], .45);
+    beam(body, [x + .6, lowest, 32.5], [x - 2, lowest - 2.8, 27], .35);
+    beam(body, [x - 2, 0, 27], [x - 2, lowest - 2.8, 27], .25);
+    // Where one sail passes over the other, a strut carries the upper one too.
+    if (highest - lowest > .2) beam(body, [x + .6, lowest, 32.5], [x + .6, highest, 32.5], .25);
   }
+}
+
+/** The heights at which the vertical through (x, z) meets `triangles`, lowest first. */
+function heightsAt(triangles: number[][][], x: number, z: number) {
+  const heights: number[] = [];
+  for (const [a, b, c] of triangles) {
+    const area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+    const v = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / area;
+    const w = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / area;
+    if (v >= 0 && w >= 0 && v + w <= 1) heights.push(a[1] + v * (b[1] - a[1]) + w * (c[1] - a[1]));
+  }
+  return heights.sort((p, q) => p - q);
 }
 
 /** The flat slatted canopy reaching out to the pavement, the paving and the path lights. */

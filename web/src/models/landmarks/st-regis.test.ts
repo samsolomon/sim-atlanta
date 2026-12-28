@@ -56,6 +56,22 @@ describe('The St. Regis in the Model Lab', () => {
     expect(c).toBeLessThan(-.8);
   });
 
+  it.each([true, false])('lights each arched crown window as one opening (low=%s)', low => {
+    const model = createLandmarkScene('st-regis', low);
+    const [, lit] = model.group.children as Mesh[];
+    const position = lit.geometry.getAttribute('position'), wash = lit.geometry.getAttribute('aWash');
+    // Where the pavilions' arched heads spring from their panes, both pieces share corners.
+    const corners = new Map<string, Set<number>>();
+    for (let i = 0; i < position.count; i++) {
+      if (Math.abs(position.getY(i) - 79.4) > .02) continue;
+      const key = [position.getX(i), position.getZ(i)].map(v => v.toFixed(1)).join();
+      corners.set(key, (corners.get(key) ?? new Set()).add(wash.getX(i)));
+    }
+    expect(corners.size).toBeGreaterThan(10);
+    for (const [key, weights] of corners) expect(weights.size, key).toBe(1);
+    model.dispose();
+  });
+
   it('has a far form under 100 triangles', () => {
     const mesh = createStRegisFar().children[0] as Mesh;
     expect(mesh.geometry.getAttribute('position').count / 3).toBeLessThan(100);

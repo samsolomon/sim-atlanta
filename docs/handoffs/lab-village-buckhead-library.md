@@ -6,16 +6,20 @@ Code: `web/src/models/landmarks/buckhead-library.ts`.
 ## Cost
 | Form | Triangles | Draws | Geometry bytes (packed) |
 |---|---|---|---|
-| Low (ceiling 600 / 2 / 30 KB) | 516 | 2 | 28,380 |
-| High | 2,352 | 2 | 128,568 |
+| Low (ceiling 600 / 2 / 30 KB) | 524 | 2 | 28,812 |
+| High | 2,360 | 2 | 129,000 |
 | Far (`createBuckheadLibraryFar`) | 40 | 1 | 2,160 |
 
 No textures. The night wash reuses the existing `nightWash` hook, so no new program is expected; confirm
 at placement by diffing `__perf.programs()`. The washed mesh is double-sided and outside the static batch.
 
-Running total against the 21,932 Low join budget: this model 516 and the St. Regis 771 make 1,287; on the
+Running total against the 21,932 Low join budget: this model 524 and the St. Regis 771 make 1,295; on the
 coordinator's base of about 10,800 for all buildings that is about 12,100. The far forms (40 and 60) have
 been tested for size only and never drawn on screen.
+
+City program count on this branch (`__perf.programs()`, clock pinned 14:00): Low 81 at the default open and 80
+on the full board; High 96 and 94. No City module imports these models, so this is unchanged by them; what
+placement would add is still unmeasured.
 
 ## What is in it
 The 1989 Scogin Elam and Bray branch: the slate-shingled block and long reading wing, skylight drum,

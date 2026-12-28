@@ -104,8 +104,10 @@ function tower(parts: Parts) {
       for (let k = 0; k < small; k++) {
         const x = (k + .5) * f.length / small;
         panel(parts, f, x - 1, x + 1, 73, 75.6, GLASS, window());
-        panel(parts, f, x - 1, x + 1, 77, 79.4, GLASS, window());
-        arch(parts, f, x - 1, x + 1, 79.4, GLASS, window());
+        // The upper pane and its arched head are one opening, so one light.
+        const upper = window();
+        panel(parts, f, x - 1, x + 1, 77, 79.4, GLASS, upper);
+        arch(parts, f, x - 1, x + 1, 79.4, GLASS, upper);
       }
     }
     // Tall arched windows at the lobby floors.
