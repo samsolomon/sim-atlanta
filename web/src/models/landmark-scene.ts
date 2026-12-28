@@ -1,4 +1,5 @@
 import { Group, InstancedMesh, Mesh } from 'three';
+import { createAmliAtlanticStation } from './landmarks/amli-atlantic-station';
 import { createArmourShop } from './landmarks/armour-shop';
 import { BUCKHEAD_GRAND_HEIGHT, createBuckheadGrand } from './landmarks/buckhead-grand';
 import { createParamount, PARAMOUNT_HEIGHT } from './landmarks/paramount';
@@ -27,6 +28,19 @@ interface LandmarkEntry {
 }
 
 export const LANDMARKS = {
+  'amli-atlantic-station': {
+    name: 'AMLI Atlantic Station',
+    description: 'The white apartments over two parking levels at Atlantic Station, terraced down toward the Connector.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [160, 62, -165], target: [0, 8, -4], fov: 34, minAspect: 1.45 },
+      Front: { pos: [245, 113, 62], target: [0, 6, 2], fov: 34, minAspect: 1.45 },
+      Side: { pos: [-175, 55, 180], target: [-6, 9, 6], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [30, 95, -225], target: [0, 4, 0], fov: 34, minAspect: 1.45 },
+      Top: { pos: [3, 370, 3.01], target: [3, 0, 3], fov: 34, minAspect: 1.2 },
+    },
+    build: createAmliAtlanticStation,
+  },
   'armour-shop': {
     name: 'Armour Yard repair shop',
     description: 'Seven shop tracks, nine storage roads and illustrative parked trains.',

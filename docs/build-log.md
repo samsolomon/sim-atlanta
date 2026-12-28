@@ -8114,3 +8114,13 @@ Sam saw that City's box truck was a blank white block while the vans had door li
 The boxy electric SUV was rebuilt on the kit the other shaped cars use, and the old body is gone. The new one is 2,498 triangles up close and 388 in City's lightest form, against 3,020 and 288 before.
 
 It is the rarest thing we have polished. Low has one R2 among 173 traffic slots and High has none among 433, so the High picture needed one put there by hand. Taking that picture found a bug before it shipped: a slot just before the start of its road has a negative position, and our new paint picker answered with no colour at all, which draws as plain white.
+
+### 2026-12-28 · A building the lidar never saw
+
+![AMLI Atlantic Station in the Model Lab, first render and final](log/lab-amli/high-before-after.jpg)
+
+The white apartments on the Connector went up after the 2018 lidar survey, and OpenStreetMap still calls them six levels and 19 m. Photos say ten floors over two parking levels, so the Model Lab version was built from those: a U round a courtyard, five terraces stepping from nine floors down to five, and a parapet 33 m over the retail deck. It is 9,681 triangles in three draws up close, 2,955 in two at Low, and 94 far away.
+
+The first render had striped roofs. The roof triangles were wound face-down, and the tests had passed because a ray hits either side of them. There is now a test on which way a roof faces. The night fixes were about angles: a 14 cm violet roof line was too thin to see, and a light high on the back wall of the parking bays was hidden by the slab above it.
+
+[South-west and other views](log/lab-amli/high-views.jpg) · [Low](log/lab-amli/low-before-after.jpg) · [Handoff](handoffs/lab-amli.md) · Refs #1370
