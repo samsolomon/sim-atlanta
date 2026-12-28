@@ -49,8 +49,8 @@ At Low there is no sheen: the bands and columns are the same silver colour on th
 | Far (`createTechVillageFar`) | 52 | 1 | 2,808 |
 
 No textures. Library surfaces (brick, metal) on High only. Low grew by 200 triangles for the sign letters.
-Running total against the 21,932 Low join budget (worker B): 742 full form, 52 far form;
-cumulative 1,842 with the Theatre (882) and the Big Fish (218).
+Running total against the 21,932 Low join budget (worker B): 744 full form, 52 far form;
+cumulative 1,844 with the Theatre (882) and the Big Fish (218).
 
 ## What is in it
 - Silver bands and dark bronze ribbon glass along the whole Lenox Road side, round the curved corner and along
@@ -60,8 +60,14 @@ cumulative 1,842 with the Theatre (882) and the Big Fish (218).
   lowest silver band (8 m), from the corner back to the first full-height brick pier (16 m), with a soffit, a silver
   edge and the two recessed floors set in under it. Before this the brick hung to 4.2 m there (742 triangles Low,
   2,281 High, 2 draws).
-  Trees hide the lower side wall in the aerial, so it neither shows nor rules out this opening or a column at its
-  back edge; the opening follows the coordinator's reading and no column is added.
+  **Open question for Sam:** the brick-side aerial may disagree. Trees hide most of the lower side wall, but about a
+  third of the way back a brick band shows one level below the lowest silver band (read by following the bands
+  round the corner, so not certain), within the stretch now opened unless the drive is shorter than modelled. A
+  pale post shows there too, running behind the brick bands; it is not clearly a column at the back of the
+  opening, so none is added. The opening follows Sam's mark-up.
+  The old ceiling wedge out to the brick line at 4.2 m is gone (it showed as a shelf across the opening); past the
+  glazed face the drive is now covered by the soffit at 8 m, and the roof test expects that. The new soffit is lit,
+  so it glows at night; no night still was re-rendered and `village-night-front.jpg` shows the old corner.
 - Single-slope metal roofs on the roof houses. Read from the walls' top edges in the two aerials: the tall house
   steps up to the southeast in two sheds, the small one falls to the southeast, the long one to the northwest.
   The heights and pitches are estimates.
