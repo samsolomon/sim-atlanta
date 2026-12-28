@@ -84,7 +84,8 @@ it.each(['low','high'] as const)('draws repeatable %s traffic within its cap and
   const genericDraws = draws();
   expect(genericDraws).toBeLessThanOrEqual(quality === 'low' ? 3 : 7);
   fleet.update(noon, .5, undefined, new Vector3(0, 1000, 0), 1500);
-  expect(draws()).toBeLessThanOrEqual(genericDraws);
+  // Low has no batch to fold, so the electric cars add the robotaxi and shared SUV batches.
+  expect(draws()).toBeLessThanOrEqual(genericDraws + (quality === 'low' ? 2 : 0));
   expect(fleet.group.userData.positionTier).toBe('illustrative');
   fleet.update(noon+7000,1);
   expect(snapshot(fleet)).not.toEqual(first);

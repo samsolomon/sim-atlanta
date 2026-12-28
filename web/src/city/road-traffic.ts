@@ -90,10 +90,14 @@ type Kind = typeof models[number];
  * a layer takes its own copy, with its own buffers, to add instance attributes to and dispose. */
 type VariantKind = ElectricKind | 'pickupXL';
 const WORK_PICKUP_VARIANT = { kind: 'pickupXL' } as const;
-const templates = new Map<Kind | 'pickupXL', THREE.BufferGeometry>();
-function carGeometry(kind: Kind | 'pickupXL') {
+const templates = new Map<Kind | VariantKind, THREE.BufferGeometry>();
+function carGeometry(kind: Kind | VariantKind) {
   let template = templates.get(kind);
-  if (!template) templates.set(kind, template = kindGeometry(kind));
+  if (!template) {
+    template = kind === 'electricSuv' || kind === 'modelY' || kind === 'robotaxi'
+      ? electricTrafficGeometry(kind) : kindGeometry(kind);
+    templates.set(kind, template);
+  }
   return template.clone();
 }
 /** Footprint length by kind: the pickups are the F-150-like traffic form, not the vignette's generic one. */
@@ -388,18 +392,17 @@ export class RoadTraffic {
       };
     }
     const variantCounts = new Map<VariantKind, number>();
-    if (opts.quality === 'high') {
-      const eligible = new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []);
-      for (const slot of this.slots) {
-        const kind = slot.work ? 'pickupXL' : opts.electric && electricKind(slot.kind, slot.phase, eligible.has(slot.lane));
-        if (!kind) continue;
-        if (kind === 'pickupXL') slot.variant = WORK_PICKUP_VARIANT;
-        else {
-          const palette = electricPaint[kind];
-          slot.variant = { kind, color: new THREE.Color(palette[Math.floor(slot.color.r * palette.length) % palette.length]) };
-        }
-        variantCounts.set(kind, (variantCounts.get(kind) ?? 0) + 1);
+    // Work pickups are High slots only; the electric cars are drawn on both tiers.
+    const eligible = new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []);
+    for (const slot of this.slots) {
+      const kind = slot.work ? 'pickupXL' : opts.electric && electricKind(slot.kind, slot.phase, eligible.has(slot.lane));
+      if (!kind) continue;
+      if (kind === 'pickupXL') slot.variant = WORK_PICKUP_VARIANT;
+      else {
+        const palette = electricPaint[kind];
+        slot.variant = { kind, color: new THREE.Color(palette[Math.floor(slot.color.r * palette.length) % palette.length]) };
       }
+      variantCounts.set(kind, (variantCounts.get(kind) ?? 0) + 1);
     }
     const work = variantCounts.has('pickupXL');
     for (const kind of models) {
@@ -416,18 +419,18 @@ export class RoadTraffic {
     }
     for (const [kind, count] of variantCounts) {
       if (kind === 'electricSuv' || kind === 'modelY') continue;
-      const mesh = this.carMesh(kind === 'pickupXL' ? carGeometry(kind) : electricTrafficGeometry(kind), count, fade);
+      const mesh = this.carMesh(carGeometry(kind), count, fade);
       mesh.name = kind;
       this.variantMeshes.set(kind, mesh);
     }
     const suvKinds = (['electricSuv', 'modelY'] as const).filter(kind => variantCounts.has(kind));
     if (suvKinds.length) {
       const capacity = Math.max(...suvKinds.map(kind => variantCounts.get(kind)!));
-      const body = electricTrafficGeometry(suvKinds[0]);
+      const body = carGeometry(suvKinds[0]);
       const mesh = this.carMesh(body, capacity, fade);
       mesh.name = suvKinds[0];
       for (const kind of suvKinds) {
-        const geometry = kind === suvKinds[0] ? body : electricTrafficGeometry(kind);
+        const geometry = kind === suvKinds[0] ? body : carGeometry(kind);
         for (const name of ['braking', 'tripOpacity']) {
           const attribute = body.getAttribute(name);
           if (attribute) geometry.setAttribute(name, attribute);
@@ -492,6 +495,17 @@ export class RoadTraffic {
     }
     if (!active.size) return false;
 
+    // Low draws only sedans and SUVs, so no batch can fold to pay for a draw: the robotaxi and the
+    // shared SUV mesh add one each (Refs #1071). R2 has priority in the shared mesh, as on High.
+    if (this.opts.quality === 'low') {
+      const enabled = new Set<VariantKind>(active.has('robotaxi') ? ['robotaxi'] : []);
+      if (active.has('electricSuv')) enabled.add('electricSuv');
+      else if (active.has('modelY')) enabled.add('modelY');
+      this.useSharedBody(enabled);
+      this.replaceVariants(sources, suv, enabled, new Set());
+      return true;
+    }
+
     const foldable: THREE.InstancedMesh[] = [];
     if (suv?.count) for (const kind of ['hatch', 'van'] as const) {
       const mesh = this.meshes.get(kind);
@@ -547,16 +561,21 @@ export class RoadTraffic {
         else enabled.delete(kind);
       }
       if (!enabled.size) return false;
-      for (const [kind, geometry] of this.sharedSuvBodies) {
-        if (!enabled.has(kind)) continue;
-        const mesh = this.variantMeshes.get(kind)!;
-        mesh.geometry = geometry;
-        mesh.name = kind;
-      }
+      this.useSharedBody(enabled);
       this.replaceVariants(sources, suv, enabled, chosen.folded);
       return true;
     }
     return false;
+  }
+
+  /** Point the one mesh R2 and Model Y share at the body this frame draws. */
+  private useSharedBody(enabled: Set<VariantKind>) {
+    for (const [kind, geometry] of this.sharedSuvBodies) {
+      if (!enabled.has(kind)) continue;
+      const mesh = this.variantMeshes.get(kind)!;
+      mesh.geometry = geometry;
+      mesh.name = kind;
+    }
   }
 
   private replaceVariants(sources: THREE.InstancedMesh[], suv: THREE.InstancedMesh | undefined,
