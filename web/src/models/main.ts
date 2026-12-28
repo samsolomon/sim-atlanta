@@ -572,11 +572,13 @@ function build() {
     document.title = item.name + ' · Model Lab · Sim Atlanta';
     document.getElementById('blurb')!.textContent = item.description;
     landmarkScene = createLandmarkScene(model, treeQuality === 'low');
-    if (model === 'armour-shop') {
+    const wide = 'wide' in item && item.wide;
+    ground.visible = !wide; // wide sites bring their own sloping stage
+    if (model === 'armour-shop' || wide) {
       const bounds = new THREE.Box3().setFromObject(landmarkScene.group);
       const sphere = bounds.getBoundingSphere(new THREE.Sphere());
       const padding = 25;
-      const presetFar = Math.max(...Object.values(LANDMARKS[model].views).map(({ pos }) =>
+      const presetFar = Math.max(...Object.values(LANDMARKS[model as LandmarkKind].views).map(({ pos }) =>
         sphere.center.distanceTo(new THREE.Vector3(...pos)) + sphere.radius + padding));
       // The in-app view fits the camera to the stage and raises far itself; a tier rebuild must not lower it.
       camera.far = embedded ? Math.max(camera.far, presetFar) : presetFar;
