@@ -14,6 +14,7 @@ export const ELECTRIC_HATCH_PAINTS: Record<string, CarPaint> = {
   black: { name: 'Black (assumed)', hex: '#26282b' },
   grey: { name: 'Gray (assumed)', hex: '#777d80' },
   green: { name: 'Dark green (assumed)', hex: '#46524a' },
+  red: { name: 'Canyon Red (assumed: an R1 color)', hex: '#8f2a1c' },
 };
 
 const shell: Shell = {

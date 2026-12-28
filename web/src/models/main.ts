@@ -34,7 +34,7 @@ import { MIDSIZE_PICKUP, MIDSIZE_PICKUP_PAINTS, roadMidsizePickupGeometry } from
 import { COMPACT_CROSSOVER, COMPACT_CROSSOVER_PAINTS, roadCompactCrossoverGeometry } from '../vignette/road-compact-crossover';
 import { roadModelYGeometry } from '../vignette/road-model-y';
 import { CROSSOVER_LENGTH, CROSSOVER_PAINTS, roadElectricCrossoverGeometry } from '../vignette/road-electric-crossover';
-import { R2_LENGTH, R2_PAINTS, roadR2LikeGeometry } from '../vignette/road-r2-like';
+import { ELECTRIC_SUV, ELECTRIC_SUV_PAINTS, roadElectricSuvGeometry } from '../vignette/road-electric-suv';
 import { TAXI_LENGTH, TAXI_PAINTS, roadRobotaxiGeometry } from '../vignette/road-robotaxi';
 import { roadPickupLength, PICKUP_PAINTS, roadF150Geometry, type PickupTrim } from '../vignette/road-f150';
 import { VARIANT_FAMILIES, entryFor, familyOf, labOpen, detailOf, resolveModel, shareParams, writeEntryParams, type VariantState } from './variants';
@@ -564,6 +564,8 @@ const ROAD_CARS = {
     text: `A ${FULL_SIZE_SUV.length.toFixed(2)} m full-size SUV in the shape of a 2026 Tahoe LT.` },
   offroadSuv: { build: roadOffroadSuvGeometry, paints: OFFROAD_SUV_PAINTS, doc: 'road-offroad-suv.md',
     text: `A ${OFFROAD_SUV.length.toFixed(2)} m four-door off-roader in the shape of a 2026 Wrangler Sport S.` },
+  r2Like: { build: roadElectricSuvGeometry, paints: ELECTRIC_SUV_PAINTS, doc: 'road-electric-suv.md',
+    text: `A ${ELECTRIC_SUV.length.toFixed(2)} m two-row electric SUV in the shape of the 2026 Rivian R2 with 20-inch all-terrain wheels.` },
   electricCrosshatch: { build: roadElectricCrosshatchGeometry, paints: ELECTRIC_CROSSHATCH_PAINTS, doc: 'road-electric-crosshatch.md',
     text: `A ${ELECTRIC_CROSSHATCH.length.toFixed(2)} m electric crossover hatch in the shape of a 2026 IONIQ 5 SEL.` },
 };
@@ -889,20 +891,6 @@ function build() {
   if (model === 'stepVan') {
     roadCar(roadStepVanGeometry({ near: treeQuality === 'high' }), STEP_VAN_PAINTS,
       `A ${STEP_VAN.length.toFixed(1)} m walk-in parcel van in the proportions of a P1000 body. No badges or lettering. `, 'road-trucks.md');
-    return;
-  }
-  if (model === 'r2Like') {
-    const paint = R2_PAINTS[variantState.paint as keyof typeof R2_PAINTS] ?? R2_PAINTS.silver;
-    const suv = new THREE.Mesh(roadR2LikeGeometry(paint), vehicleMaterial(night));
-    suv.castShadow = suv.receiveShadow = true;
-    cars = [suv];
-    scene.add(suv);
-    const blurb = document.getElementById('blurb')!;
-    blurb.textContent = `A ${R2_LENGTH.toFixed(2)} m electric SUV with an upright liftgate and stadium-shaped front lamps. `;
-    const link = document.createElement('a');
-    link.href = 'https://github.com/samsolomon/sim-atlanta/blob/main/docs/road-r2-like.md';
-    link.textContent = 'Dimensions and photo comparison';
-    blurb.append(link);
     return;
   }
   if (model === 'robotaxi') {
