@@ -77,20 +77,20 @@ Every area has some R2s. With so few cars, a share alone cannot promise a rare p
 
 #### How many of those are drawn
 
-Measured on the running page as it opens, at the same seven times. The camera was pointed at each R2 slot from three sides at each distance.
+A slot is not always an R2 on screen. High draws an R2 only when it can free another draw to pay for it. Otherwise the slot shows its ordinary SUV. This was measured on the running page at the same seven times, with the camera pointed at each R2 from three sides at each distance.
 
-| | High | Low |
-| --- | ---: | ---: |
-| R2 slots with a place on the road | 7 to 9, average 8.3 | 2 to 5, average 3.3 |
-| With a car there in at least one view | 4 to 6, average 5.1 | 2 to 4, average 3.0 |
-| Drawn as an R2 at 150 m | 87 of 174 views | 63 of 69 |
-| at 400 m | 81 | 63 |
-| at 1 km | 78 | 63 |
-| at 2.5 km | 92 | 63 |
+| | High, as the page opens | High, all areas loaded | Low, both states |
+| --- | ---: | ---: | ---: |
+| R2 slots with a car in full traffic | 7 to 9, average 8.3 | 3 to 8, average 5.4 | 2 to 6 |
+| Drawn as an R2 at 150 m | 142 of 160 views | 103 of 114 | 157 of 157 |
+| at 400 m | 133 of 156 | 98 of 114 | 157 of 157 |
+| at 1 km | 135 of 156 | 97 of 114 | 157 of 157 |
+| at 2.5 km | 155 of 155 | 114 of 114 | 157 of 157 |
 
-- **Most of the gap is cars left out.** City does not place a car that would overlap one already there, which is common on High's Connector: 20 of its 34 slots had no car in any view.
-- **The rest is High's draw limit.** High draws an R2 only when it can free another draw to pay for it. Otherwise the slot shows its ordinary SUV: 9 views at 150 m, 13 at 400 m, 15 at 1 km and none at 2.5 km. The red R2 at 12:40 did this in 1 of 12 views.
-- These counts ignore buildings, which can hide a car. The same check has not been run with all areas loaded, or for the R3-like hatches. An R2 and a Model Y share one mesh, so an area showing an R2 draws its Model Y as an ordinary SUV.
+- **Every other view showed an ordinary SUV.** No car was missing.
+- **City leaves out a car that would overlap another.** With all areas loaded that dropped one of High's R2s at 12:00 and one at 12:40. The first table counts slots on an empty road, so it includes both.
+- **Canyon Red:** High's red R2 was drawn in 23 of 24 views in each state, and the red R3-like hatch in all 84 as the page opens and 83 of 84 with all areas loaded.
+- These counts ignore buildings, which can hide a car. An R2 and a Model Y share one mesh, so an area showing an R2 draws its Model Y as an ordinary SUV.
 
 ## Paint
 

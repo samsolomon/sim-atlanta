@@ -27,8 +27,8 @@ const at = (slots: { onRoad: number }[], time: number) => slots.filter(s => s.on
 const mean = (slots: { onRoad: number }[]) => times.reduce((sum, t) => sum + at(slots, t), 0) / times.length;
 
 // These count the slots given each car, not the cars drawn. Each slot was recorded with no other traffic, so its place is
-// on a road, but City leaves out a car that would overlap another. High also shows an ordinary SUV in an R2's slot when it
-// cannot free a draw. docs/city-traffic-cars.md has how many are drawn.
+// on a road, but City leaves out a car that would overlap another (rare here). High also shows an ordinary SUV in an R2's
+// slot when it cannot free a draw. docs/city-traffic-cars.md has how many are drawn.
 describe.each(boards)('electric cars assigned on City’s real midday slots, %s board', board => {
   for (const [quality, least, low, high] of [['low', 2, 3, 5], ['high', 3, 5.5, 8.5]] as const) it(`assigns R2s to slots on the road in every area on ${quality}`, () => {
     const r2 = traffic(board, quality).filter(s => s.variant?.kind === 'electricSuv');
