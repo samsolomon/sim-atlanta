@@ -7925,8 +7925,8 @@ At [20 metres](log/seasons-railpack/close.webp) we could still follow the steel 
 
 ## 2026-12-27 · Lenox Square in the model lab
 
-Lenox Square is now a lab model: 2,927 triangles and 181 KB on Low, 3 draws, plus a 60-triangle far form. The surprise was the lidar. The 2018 block the repo usually reads (B2) has nothing over this site, while the neighbouring B3 block gave 1.6 million returns and every roof height. Rotating the height map 29° into the mall's own frame turned the whole mall into axis-aligned boxes. Stills: [day](log/sonnet-malls/00-lenox-day.webp), [night](log/sonnet-malls/01-lenox-night.webp). Refs #1228.
+Lenox Square is now a lab model: 2,935 triangles and 181 KB on Low, 3 draws, plus a 60-triangle far form. The surprise was the lidar. The 2018 block the repo usually reads (B2) has nothing over this site, while the neighbouring B3 block gave 1.6 million returns and every roof height. Rotating the height map 29° into the mall's own frame turned the whole mall into axis-aligned boxes. Stills: [day](log/sonnet-malls/00-lenox-day.webp), [night](log/sonnet-malls/01-lenox-night.webp). Refs #1228.
 
 ## 2026-12-27 · Phipps Plaza group in the model lab
 
-The mall, its glass atrium dome, One Phipps Plaza, the Nobu Hotel and the block between are a lab group: 1,992 triangles and 123 KB on Low, 3 draws. The lidar is from 2018, so the mall's roofs are measured and the three newer buildings are estimated from floor counts and an as-built photo. Stills: [day](log/sonnet-malls/10-phipps-day.webp), [night](log/sonnet-malls/11-phipps-night.webp). Refs #1228.
+The mall, its glass atrium dome, One Phipps Plaza, the Nobu Hotel and the block between are a lab group: 1,998 triangles and 124 KB on Low, 3 draws. The lidar is from 2018, so the mall's roofs are measured and the three newer buildings are estimated from floor counts and an as-built photo. Stills: [day](log/sonnet-malls/10-phipps-day.webp), [night](log/sonnet-malls/11-phipps-night.webp). Refs #1228.

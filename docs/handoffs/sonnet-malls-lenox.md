@@ -6,13 +6,13 @@
 
 | Form | Triangles | Draws | Geometry bytes (incl. instance data) | Textures |
 |---|---:|---:|---:|---:|
-| Full, Low (ceiling 4,000 / 4 / 200 KB) | 2,927 | 3 | 180,824 | 0 |
-| Full, High | 5,663 | 3 | 285,528 | 0 |
+| Full, Low (ceiling 4,000 / 4 / 200 KB) | 2,935 | 3 | 181,448 | 0 |
+| Full, High | 5,671 | 3 | 286,152 | 0 |
 | Far (both tiers) | 60 | 1 | 3,240 | 0 |
 
-**Running total against the 21,932 Low triangles free at the join** (this worker's models): full 2,927, far 60; cumulative 2,927 full / 60 far.
+**Running total against the 21,932 Low triangles free at the join** (this worker's models): full 2,935, far 60; cumulative 2,935 full / 60 far.
 
-Draws are: painted shell, lamp batch, and one instanced box (roof plant, deck light poles, and on High a few illustrative parked cars). The shell and lamps use the existing `StaticLandmarkMaterial`, stucco and curtain-glass surfaces and lamp Lambert. The instanced box is an instanced Lambert with instance colour. **Whether City already compiles that program is not verified**; check `__perf.programs()` at placement, and give it City's clipping planes there or it becomes another variant.
+Draws are: painted shell, lamp batch, and one instanced box (roof plant, deck light poles, and on High a few illustrative parked cars). The shell and lamps use the existing `StaticLandmarkMaterial`, stucco and curtain-glass surfaces and lamp Lambert. The instanced box is an instanced Lambert with instance colour. **City check for the instanced box (headless dev build, High and `q=low`, daytime):** yes, it is the same Lambert program as City's existing instance-coloured boxes **when it carries City's four scenery clipping planes**: added to the live City scene it reused program 61 (High) or 40 (Low), which 16 unnamed instance-coloured meshes already use, and compiled nothing. Without the planes it compiled one new program. `boxInstances` sets no planes, so placement must set them.
 
 ## Sources (linked, none committed)
 

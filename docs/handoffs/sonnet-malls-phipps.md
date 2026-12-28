@@ -8,13 +8,13 @@ The group is the mall with its oval atrium dome and glass rooflights, One Phipps
 
 | Form | Triangles | Draws | Geometry bytes (incl. instance data) | Textures |
 |---|---:|---:|---:|---:|
-| Full, Low (ceiling 3,500 / 4 / 180 KB) | 1,992 | 3 | 123,446 | 0 |
-| Full, High | 4,906 | 3 | 295,522 | 0 |
+| Full, Low (ceiling 3,500 / 4 / 180 KB) | 1,998 | 3 | 123,522 | 0 |
+| Full, High | 4,912 | 3 | 295,598 | 0 |
 | Far (both tiers) | 70 | 1 | 3,780 | 0 |
 
-**Running total against the 21,932 Low triangles free at the join** (this worker's models): Lenox 2,927 + Phipps 1,992 = **4,919 full**; far forms 60 + 70 = **130**.
+**Running total against the 21,932 Low triangles free at the join** (this worker's models): Lenox 2,935 + Phipps 1,998 = **4,933 full**; far forms 60 + 70 = **130**.
 
-Draws and programs are as for Lenox: shell, lamps and one instanced box. The shell uses the stucco and brick library surfaces. No textures. The instanced Lambert with instance colour is **not verified** against City's compiled programs.
+Draws and programs are as for Lenox: shell, lamps and one instanced box. The shell uses the stucco and brick library surfaces. No textures. **City check for the instanced box (headless dev build, High and `q=low`, daytime):** yes, it is the same Lambert program as City's existing instance-coloured boxes **when it carries City's four scenery clipping planes**: added to the live City scene it reused program 61 (High) or 40 (Low), which 16 unnamed instance-coloured meshes already use, and compiled nothing. Without the planes it compiled one new program. `boxInstances` sets no planes, so placement must set them.
 
 ## Sources (linked, none committed)
 
