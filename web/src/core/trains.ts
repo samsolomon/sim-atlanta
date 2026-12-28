@@ -40,6 +40,11 @@ export class TrainSource {
     return this.current;
   }
 
+  turnbackFor(id: string) {
+    const drawn = this.find(id);
+    return this.turns.find(t => t.id === id || t.id === drawn?.id);
+  }
+
   find(id: string) {
     const exact = this.current.find(t => t.id === id);
     if (exact) return exact;
