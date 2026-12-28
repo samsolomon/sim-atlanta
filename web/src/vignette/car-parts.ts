@@ -120,6 +120,8 @@ export interface Wheel {
   cap?: number;
   /** What shows between the spokes. */
   dish?: string;
+  /** Stands clear of the body: keep all of the tread, and close the inner face at every level. */
+  open?: boolean;
   /** The one flat colour the Low form uses for the whole wheel face. */
   far?: string;
 }
@@ -142,20 +144,22 @@ export function wheel(kit: CarKit, x: number, z: number, spec: Wheel) {
   if (kit.lean) {
     // Flat tread down, and no tread where the arch hides it.
     const turn = Math.PI / n, a = Array.from({ length: n }, (_, i) => at(-face, r / Math.cos(turn), turn + i * 2 * turn)), b = a.map((p): V => [x + s * face, p[1], p[2]]);
-    for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (a[i][1] + a[j][1] < 3 * r) kit.panel([a[i], a[j], b[j], b[i]], TYRE, [x, r, z], `tread${x}${z}`); }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (spec.open || a[i][1] + a[j][1] < 3 * r) kit.panel([a[i], a[j], b[j], b[i]], TYRE, [x, r, z], `tread${x}${z}`); }
     kit.panel(b, TYRE, hubPoint);
+    if (spec.open) kit.panel(a, TYRE, [x, r, z]);
     kit.panel(ring(face + .012, rim * 1.05, 6), spec.far ?? colour, hubPoint);
     return;
   }
   if (!kit.near) {
     band(-face, r, face, r, TYRE, `tread${x}${z}`);
     kit.panel(ring(face, r), TYRE, hubPoint);
+    if (spec.open) kit.panel(ring(-face, r), TYRE, [x, r, z]);
     // A spoked wheel at City size reads as a grey disc: rim colour and dish, mixed.
     kit.panel(ring(face + .012, rim, 8), spec.far ?? colour, hubPoint);
     return;
   }
   const key = `tyre${x}${z}`;
-  kit.panel([4, 6, 8, 10, 12].map(i => at(-face, r, i * Math.PI / 8)), TYRE, [x, r, z]);
+  kit.panel(spec.open ? ring(-face, r) : [4, 6, 8, 10, 12].map(i => at(-face, r, i * Math.PI / 8)), TYRE, [x, r, z]);
   band(-face, r, face * .78, r, TYRE, key);
   band(face * .78, r, face, r - .035, TYRE, key + 'wall');
   band(face, r - .035, face + .004, rim + .004, TYRE, key + 'side');

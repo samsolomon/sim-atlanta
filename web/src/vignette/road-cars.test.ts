@@ -6,6 +6,9 @@ import { THREE_ROW_SUV, THREE_ROW_SUV_PAINTS, roadThreeRowSuvGeometry } from './
 import { ELECTRIC_HATCH, ELECTRIC_HATCH_PAINTS, roadElectricHatchGeometry } from './road-electric-hatch';
 import { MIDSIZE_SEDAN, roadMidsizeSedanGeometry } from './road-midsize-sedan';
 import { MINIVAN, MINIVAN_PAINTS, roadMinivanGeometry } from './road-minivan';
+import { FULL_SIZE_SUV, FULL_SIZE_SUV_PAINTS, roadFullSizeSuvGeometry } from './road-full-size-suv';
+import { OFFROAD_SUV, OFFROAD_SUV_PAINTS, roadOffroadSuvGeometry } from './road-offroad-suv';
+import { ELECTRIC_CROSSHATCH, ELECTRIC_CROSSHATCH_PAINTS, roadElectricCrosshatchGeometry } from './road-electric-crosshatch';
 import { HATCHBACK, HATCHBACK_PAINTS, roadHatchbackGeometry } from './road-hatchback';
 
 const cars = [
@@ -14,9 +17,12 @@ const cars = [
   { name: 'electric hatch', build: roadElectricHatchGeometry, size: ELECTRIC_HATCH, paints: ELECTRIC_HATCH_PAINTS, tub: 0.849 },
   { name: 'hatchback', build: roadHatchbackGeometry, size: HATCHBACK, paints: HATCHBACK_PAINTS, tub: 0.73 },
   { name: 'minivan', build: roadMinivanGeometry, size: MINIVAN, paints: MINIVAN_PAINTS, tub: 0.81, roof: 1.730 },
+  { name: 'full-size SUV', build: roadFullSizeSuvGeometry, size: FULL_SIZE_SUV, paints: FULL_SIZE_SUV_PAINTS, tub: 0.93 },
+  { name: 'off-road SUV', build: roadOffroadSuvGeometry, size: OFFROAD_SUV, paints: OFFROAD_SUV_PAINTS, tub: 1.05, chassis: .59, body: 1.65, hood: 1.92 },
+  { name: 'electric crosshatch', build: roadElectricCrosshatchGeometry, size: ELECTRIC_CROSSHATCH, paints: ELECTRIC_CROSSHATCH_PAINTS, tub: 0.81 },
 ];
 
-describe.each(cars.map(car => ({ roof: car.size.height, ...car })))('$name', ({ build, size, paints, tub, roof }) => {
+describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width / 2 - .24, body: car.size.width, hood: car.size.length / 2 - .36, ...car })))('$name', ({ build, size, paints, tub, roof, chassis, body, hood }) => {
   const low = build({ near: false }), high = build();
   it('keeps its Low and High budgets', () => {
     const l = carStats(low), h = carStats(high);
@@ -60,18 +66,19 @@ describe.each(cars.map(car => ({ roof: car.size.height, ...car })))('$name', ({ 
     for (const g of [low, high]) {
       const mesh = new Mesh(g, new MeshBasicMaterial()), ray = new Raycaster(), half = size.length / 2;
       const hit = (from: number[], dir: number[]) => { ray.set(new Vector3(...from), new Vector3(...dir)); return ray.intersectObject(mesh)[0]?.point; };
+      // The off-roader's wings stand clear of its body, so its dark chassis shows through the arches.
       for (let z = -half + .35; z < half - .35; z += .137) for (const s of [-1, 1]) {
-        expect(Math.abs(hit([s * 4, .60, z], [-s, 0, 0])?.x ?? 0), `side ${z}`).toBeGreaterThan(size.width / 2 - .24);
+        expect(Math.abs(hit([s * 4, .60, z], [-s, 0, 0])?.x ?? 0), `side ${z}`).toBeGreaterThan(chassis - .001);
         expect(hit([s * .31, 5, z], [0, -1, 0])?.y ?? 0, `top ${z}`).toBeGreaterThan(.6);
       }
       // A gap at a seam shows the dark tub inside. Slice the car across, and look down every 2 mm:
       // nothing seen between two higher panels may be as low as the tub's top.
       const p = g.getAttribute('position'), ix = g.index!.array;
-      for (let z = -half + .36; z < half - .36; z += .021) {
+      for (let z = -half + .36; z < hood; z += .021) {
         const top = new Float32Array(500).fill(-1);
         for (let f = 0; f < ix.length; f += 3) {
           // The mirrors stand clear of the body, with air between.
-          if ([0, 1, 2].every(k => p.getX(ix[f + k]) > size.width / 2 - .06)) continue;
+          if ([0, 1, 2].every(k => p.getX(ix[f + k]) > body / 2 - .06)) continue;
           const cut: number[][] = [];
           for (let k = 0; k < 3; k++) {
             const [i, j] = [ix[f + k], ix[f + (k + 1) % 3]], [a, b] = [p.getZ(i) - z, p.getZ(j) - z];
@@ -84,7 +91,7 @@ describe.each(cars.map(car => ({ roof: car.size.height, ...car })))('$name', ({ 
         }
         // At the rounded corners the lamps wrap round and stand a little proud, so only the middle counts.
         let outer = Math.abs(z) > half - .6 ? 300 : 499;
-        while (outer && (outer * .002 > size.width / 2 - .06 || top[outer] < tub + .03)) outer--;
+        while (outer && (outer * .002 > body / 2 - .06 || top[outer] < tub + .03)) outer--;
         for (let n = 0; n < outer; n++) expect(top[n], `seam ${n * .002} ${z}`).toBeGreaterThan(tub + .002);
       }
       for (let x = -.6; x <= .6; x += .11) for (const e of [-1, 1])

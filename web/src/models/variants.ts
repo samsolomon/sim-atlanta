@@ -11,6 +11,9 @@ import { ELECTRIC_HATCH_PAINTS } from '../vignette/road-electric-hatch';
 import { HATCHBACK_PAINTS } from '../vignette/road-hatchback';
 import { MIDSIZE_SEDAN_PAINTS } from '../vignette/road-midsize-sedan';
 import { MINIVAN_PAINTS } from '../vignette/road-minivan';
+import { FULL_SIZE_SUV_PAINTS } from '../vignette/road-full-size-suv';
+import { OFFROAD_SUV_PAINTS } from '../vignette/road-offroad-suv';
+import { ELECTRIC_CROSSHATCH_PAINTS } from '../vignette/road-electric-crosshatch';
 import { THREE_ROW_SUV_PAINTS } from '../vignette/road-three-row-suv';
 
 export interface VariantControl {
@@ -74,6 +77,21 @@ export const VARIANT_FAMILIES: readonly VariantFamily[] = [
     id: 'minivan', label: 'Minivan (Odyssey-like)',
     controls: [paints(MINIVAN_PAINTS)],
     members: [{ id: 'minivan', state: { paint: 'white' } }],
+  },
+  {
+    id: 'fullSizeSuv', label: 'Full-size SUV (Tahoe-like)',
+    controls: [paints(FULL_SIZE_SUV_PAINTS)],
+    members: [{ id: 'fullSizeSuv', state: { paint: 'white' } }],
+  },
+  {
+    id: 'offroadSuv', label: 'Off-road SUV (Wrangler-like)',
+    controls: [paints(OFFROAD_SUV_PAINTS)],
+    members: [{ id: 'offroadSuv', state: { paint: 'white' } }],
+  },
+  {
+    id: 'electricCrosshatch', label: 'Electric crossover hatch (IONIQ 5-like)',
+    controls: [paints(ELECTRIC_CROSSHATCH_PAINTS)],
+    members: [{ id: 'electricCrosshatch', state: { paint: 'white' } }],
   },
   {
     id: 'r2Like', label: 'Electric SUV (R2-like)',
