@@ -7,8 +7,10 @@ import { createRitzResidences, RITZ_HEIGHT } from './landmarks/ritz-residences';
 import { createLenoxSquare } from './landmarks/lenox-square';
 import { createPhippsPlaza } from './landmarks/phipps-plaza';
 import { createBigFish } from './landmarks/big-fish';
+import { createBuckheadLibrary } from './landmarks/buckhead-library';
 import { createBuckheadTheatre } from './landmarks/buckhead-theatre';
 import { createSovereign } from './landmarks/sovereign';
+import { createStRegis } from './landmarks/st-regis';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
 import { towerViews } from './landmarks/tower-views';
@@ -101,6 +103,18 @@ export const LANDMARKS = {
     },
     build: createBigFish,
   },
+  'buckhead-library': {
+    name: 'Buckhead Library',
+    description: 'The slate-shingled branch library on Buckhead Avenue, with its steel sails and The Storyteller.',
+    views: {
+      '¾ front': { pos: [-68, 30, 82], target: [0, 4, 6], fov: 36, minAspect: 1.3 },
+      Front: { pos: [-4, 12, 112], target: [-4, 4.5, 0], fov: 30, minAspect: 1.35 },
+      Side: { pos: [-150, 30, -7], target: [0, 4, -7], fov: 32, minAspect: 1.45 },
+      Rear: { pos: [45, 36, -112], target: [0, 3, -10], fov: 34, minAspect: 1.1 },
+      Top: { pos: [0, 175, -7.99], target: [0, 0, -8], fov: 36, minAspect: 0.9 },
+    },
+    build: createBuckheadLibrary,
+  },
   'buckhead-theatre': {
     name: 'Buckhead Theatre',
     description: 'The 1930 Spanish Baroque theatre on Roswell Road, with Charlie Loudermilk Park across the street.',
@@ -124,6 +138,18 @@ export const LANDMARKS = {
       Top: { pos: [4, 373, .01], target: [4, 45, 0], fov: 39 },
     },
     build: createSovereign,
+  },
+  'st-regis': {
+    name: 'The St. Regis Atlanta',
+    description: 'The hotel and residences tower on West Paces Ferry Road, with its slate mansard roof.',
+    views: {
+      '¾ front': { pos: [-135, 90, 185], target: [0, 42, -6], fov: 34, minAspect: 1.1 },
+      Front: { pos: [0, 56, 230], target: [0, 45, 0], fov: 30, minAspect: 1 },
+      Side: { pos: [230, 60, -10], target: [0, 44, -16], fov: 32, minAspect: 1 },
+      Rear: { pos: [70, 95, -220], target: [0, 40, -14], fov: 33, minAspect: 1 },
+      Top: { pos: [0, 300, -3.99], target: [0, 0, -4], fov: 36, minAspect: 0.9 },
+    },
+    build: createStRegis,
   },
   'tech-village': {
     name: 'Atlanta Tech Village',

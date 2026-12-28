@@ -1,6 +1,7 @@
 import { Box3, Mesh, MeshLambertMaterial, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene, LANDMARKS, type LandmarkKind } from './landmark-scene';
+import { widenedFov } from './view-fov';
 
 describe('Terminus in the Model Lab', () => {
   it('retains the measured roof and district extents on both tiers', () => {
@@ -75,34 +76,41 @@ describe('Terminus in the Model Lab', () => {
 });
 
 describe('landmark view presets on narrow stages', () => {
-  // The widest aspect a preset has to keep: about the desktop Lab stage.
-  const DESKTOP = 1.45;
+  // The desktop Lab stage, then the narrower ones the standalone sidebar leaves (550 x 900 last).
+  const DESKTOP = 1.45, STAGES = [DESKTOP, 1, 550 / 900];
+  // These presets frame the building and let its wide surroundings run off, even on desktop.
+  // The two malls (and their far forms) are the same until the narrow-stage framing in #1309 is done.
+  const RUNS_OFF: LandmarkKind[] = ['armour-shop', 'buckhead-theatre', 'terminus',
+    'lenox-square', 'lenox-square-far', 'phipps-plaza', 'phipps-plaza-far'];
 
-  it.each(Object.keys(LANDMARKS) as LandmarkKind[])('%s crops no more on a narrow stage than on desktop', id => {
+  it.each(Object.keys(LANDMARKS) as LandmarkKind[])('%s is not cropped by a narrow stage', id => {
     const model = createLandmarkScene(id, false);
     model.group.updateMatrixWorld(true);
     for (const [name, view] of Object.entries(LANDMARKS[id].views)) {
-      const { pos, target, fov, minAspect = 0 } = view as { pos: number[]; target: number[]; fov: number; minAspect?: number };
-      const camera = new PerspectiveCamera(fov, 1);
-      camera.position.fromArray(pos);
-      camera.lookAt(new Vector3().fromArray(target));
-      camera.updateMatrixWorld(true);
-      // The aspect needed to hold the whole model across. The Theatre's Front is framed on its
-      // 30.5 m facade alone, not the park around it.
-      let needed = 0;
-      const half = Math.tan(fov * Math.PI / 360), point = new Vector3();
-      model.group.traverse(object => {
-        if (!(object instanceof Mesh)) return;
-        const position = object.geometry.getAttribute('position');
-        for (let i = 0; i < position.count; i++) {
-          point.fromBufferAttribute(position, i).applyMatrix4(object.matrixWorld);
-          if (id === 'buckhead-theatre' && name === 'Front' && (point.z > 3 || Math.abs(point.x) > 15.5)) continue;
-          point.applyMatrix4(camera.matrixWorldInverse);
-          if (point.z < -1) needed = Math.max(needed, Math.abs(point.x / point.z) / half);
-        }
-      });
-      // 550 x 900 is the narrowest stage checked.
-      expect(Math.max(minAspect, 550 / 900), name).toBeGreaterThanOrEqual(Math.min(needed, DESKTOP));
+      const { pos, target, fov, minAspect } = view as { pos: number[]; target: number[]; fov: number; minAspect?: number };
+      let allowed = 1;
+      for (const aspect of STAGES) {
+        const camera = new PerspectiveCamera(widenedFov(fov, minAspect, aspect), aspect);
+        camera.position.fromArray(pos);
+        camera.lookAt(new Vector3().fromArray(target));
+        camera.updateMatrixWorld(true);
+        camera.updateProjectionMatrix();
+        let widest = 0;
+        const point = new Vector3();
+        model.group.traverse(object => {
+          if (!(object instanceof Mesh)) return;
+          const position = object.geometry.getAttribute('position');
+          for (let i = 0; i < position.count; i++) {
+            point.fromBufferAttribute(position, i).applyMatrix4(object.matrixWorld);
+            // The Theatre's Front is framed on its 30.5 m facade alone, not the park around it.
+            if (id === 'buckhead-theatre' && name === 'Front' && (point.z > 3 || Math.abs(point.x) > 15.5)) continue;
+            if (point.clone().applyMatrix4(camera.matrixWorldInverse).z > -1) continue;
+            widest = Math.max(widest, Math.abs(point.project(camera).x));
+          }
+        });
+        if (aspect === DESKTOP && RUNS_OFF.includes(id)) allowed = Math.max(1, widest * 1.001);
+        expect(widest, `${name} at ${aspect}`).toBeLessThanOrEqual(allowed);
+      }
     }
     model.dispose();
   });
