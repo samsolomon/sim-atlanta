@@ -256,7 +256,7 @@ export function createTechVillage(low: boolean) {
   // A broad soft highlight from the scene's own lights, as on the Capitol's gold leaf. The library
   // has no metal surface. At dusk a faint cool glow stands in for the sky the panels still catch.
   const metal = low ? null : new MeshPhongMaterial({
-    vertexColors: true, side: DoubleSide, specular: new Color('#a5a39b'), shininess: 4,
+    vertexColors: true, side: DoubleSide, specular: new Color('#f4f2ea'), shininess: 4,
     emissive: new Color('#8c91a6'), emissiveIntensity: 0,
   });
   if (metal) {

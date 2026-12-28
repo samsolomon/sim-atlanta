@@ -6,9 +6,10 @@ Code: `web/src/models/landmarks/tech-village.ts`.
 ## The silver: no library metal exists
 The request was a library metal with a soft broad highlight. The material library has none, and adding one
 changes shared shaders, which Lab work does not. So the silver is a Lab-local `MeshPhongMaterial` (specular
-`#a5a39b`, shininess 4), the recipe City already uses for the Capitol's gold leaf. It is High only: Low keeps the
-silver colour in its two ordinary draws, with no highlight. Switching the highlight off lifts 4,600 to 12,000
-pixels of a half-size still by up to 18 to 34 levels of 255. What placing it in City costs in shader programs is
+`#f4f2ea`, shininess 4), the recipe City already uses for the Capitol's gold leaf. It is High only: Low keeps the
+silver colour in its two ordinary draws, with no highlight. With the highlight on, 8,600 to 17,000 pixels of a half-size
+still are brighter than with it off (by 14 to 22 levels of 255 on average, 67 at most) and none clips. It shows
+most on the curved nose and least on the Lenox flat. What placing it in City costs in shader programs is
 not measured.
 
 ## Cost
@@ -35,11 +36,17 @@ cumulative 1,641 with the Theatre (882) and the Big Fish (218).
   [aerial 2](https://blaengineers.com/wp-content/uploads/2024/05/Atlantatechvillage2-new.jpg) (front and brick side).
 - [Metro Atlanta Chamber dusk photo](https://metroatlantachamber.com/wp-content/uploads/2022/11/Atlanta-Tech-Village-Buckhead10-edited-2.jpg),
   from [this page](https://metroatlantachamber.com/built-for-business/).
+- Also used for the forecourt and the first model:
+  [Atlanta Business Chronicle](https://www.bizjournals.com/atlanta/inno/stories/inno-on-fire/2021/06/04/atlanta-innos-2021-fire-awards.html),
+  [Yelp, street](https://www.yelp.com/biz/atlanta-tech-village-atlanta-3),
+  [Buckhead.com, forecourt](https://www.buckhead.com/buckheads-david-cummings-atlanta-tech-village/).
 
 ## Lighting
 Dusk photo: warm interiors in the ribbon glass and lower floors, lit soffit and columns, pale silver bands still
-catching the sky, dark name sign. The Lab has no dusk, so the stills use its Night. At High the silver keeps a
-faint cool glow that stands in for the sky; at Low the bands go dark and the columns glow warm with the lamps.
+catching the sky, dark name sign. The Lab has no dusk, so the stills use its Night. New at High, and not asked
+for: the silver keeps a cool glow that stands in for the sky (emissive `#8c91a6`, strength `night * .5`, in
+`createTechVillage`). It covers the columns too, which were warm-lit before. It reads slate blue where the photo's
+bands are a neutral pale grey. At Low the bands go dark and the columns glow amber with the lamps.
 
 ## Dimensions
 - From OSM: way 244094458 (footprint, five levels). The front curve is smoothed from that outline and photos.
@@ -53,4 +60,4 @@ the forecourt, the raised terrace and the hedges are not modelled. The far form 
 
 ## Stills
 `docs/log/lab-village/village-*.jpg`: `village-day-quarter` and `village-night` match aerial 1,
-`village-day-front` and `village-night-front` match aerial 2.
+`village-day-front` and `village-night-front` match aerial 2. Builder hours: about 0.9 over both rounds (estimate).
