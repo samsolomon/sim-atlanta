@@ -1,7 +1,15 @@
-import { Box3, Mesh, MeshLambertMaterial } from 'three';
+import { Box3, type Group, Mesh, MeshLambertMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
 import { BLADE_TOP, createBuckheadTheatreFar, HALF_FRONT, PARK, SCULPTURE_AT, THEATRE_FRAME, TOWER_TOP, WASH } from './buckhead-theatre';
+
+/** The night value the lit mesh's shader is actually handed. */
+function nightUniform(model: { group: Group }, mesh: number) {
+  const material = (model.group.children[mesh] as Mesh).material as MeshLambertMaterial;
+  const shader = { uniforms: {} as Record<string, { value: number }>, vertexShader: '', fragmentShader: '' };
+  material.onBeforeCompile(shader as never, null as never);
+  return shader.uniforms.uAuburnNight;
+}
 
 describe('Buckhead Theatre in the Model Lab', () => {
   it('stays inside its Low and High budgets with two draws', () => {
@@ -36,6 +44,19 @@ describe('Buckhead Theatre in the Model Lab', () => {
       expect([...used].sort((a, b) => a - b)).toEqual([WASH.dark, WASH.wall, WASH.sign, WASH.door]);
       // No uniform glow: that would light every shopfront alike.
       expect((lamps.material as MeshLambertMaterial).emissive.getHex()).toBe(0);
+      model.dispose();
+    }
+  });
+
+  it('turns the wash, signs and entrance on and off with Night at both tiers', () => {
+    for (const low of [true, false]) {
+      const model = createLandmarkScene('buckhead-theatre', low);
+      const night = nightUniform(model, 1);
+      expect(night.value).toBe(0);
+      model.setNight(1);
+      expect(night.value).toBe(1);
+      model.setNight(0);
+      expect(night.value).toBe(0);
       model.dispose();
     }
   });

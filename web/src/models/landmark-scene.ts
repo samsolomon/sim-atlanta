@@ -6,7 +6,7 @@ import { createSovereign } from './landmarks/sovereign';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
 
-type LandmarkView = { pos: [number, number, number]; target: [number, number, number]; fov: number };
+type LandmarkView = { pos: [number, number, number]; target: [number, number, number]; fov: number; minAspect?: number };
 interface LandmarkEntry {
   name: string;
   description: string;
@@ -44,7 +44,7 @@ export const LANDMARKS = {
     description: 'The 1930 Spanish Baroque theatre on Roswell Road, with Charlie Loudermilk Park across the street.',
     views: {
       '¾ front': { pos: [52, 26, 74], target: [-2, 5, 8], fov: 34 },
-      Front: { pos: [0, 8, 37], target: [0, 6.2, 0], fov: 46 },
+      Front: { pos: [0, 8, 37], target: [0, 6.2, 0], fov: 46, minAspect: 1.15 },
       Side: { pos: [84, 30, 44], target: [8, 4, 22], fov: 40 },
       Rear: { pos: [-20, 32, -100], target: [6, 4, -14], fov: 38 },
       Top: { pos: [-6, 215, 22.01], target: [-6, 0, 22], fov: 34 },
@@ -68,7 +68,7 @@ export const LANDMARKS = {
     description: 'The five-storey startup office at Piedmont and Lenox roads, with its wavy silver bands.',
     views: {
       '¾ front': { pos: [-58, 42, 70], target: [0, 10, -10], fov: 36 },
-      Front: { pos: [-4, 18, 84], target: [-2, 11, -6], fov: 36 },
+      Front: { pos: [-4, 18, 84], target: [-2, 11, -6], fov: 36, minAspect: 1.2 },
       Side: { pos: [88, 36, 30], target: [8, 10, -16], fov: 36 },
       Rear: { pos: [10, 46, -120], target: [2, 9, -20], fov: 36 },
       Top: { pos: [0, 160, -15.99], target: [0, 0, -16], fov: 34 },
