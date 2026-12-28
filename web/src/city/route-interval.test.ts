@@ -26,7 +26,7 @@ import { pickVehicle } from './pick';
 import { withoutTram } from './streetcar';
 import { createStreetcarCars } from './streetcar-cars';
 import { TerminalRoute, eastMain, northMain } from './terminal-route';
-import { drawnCar, leadFirst } from './vehicle-follow';
+import { drawnCar, inNorthBore, leadFirst } from './vehicle-follow';
 import { eastPassengerTracks, eastCarClip } from './east-train-paths';
 import { createNorthLine, northCar, northLinePaths, northLineTracks } from './midtown-marta-rail';
 import { civicTrainEdge } from './civic-center';
@@ -202,13 +202,83 @@ describe.skipIf(!staged)('City route sweep with staged board and feed', () => {
     way.dispose();
     line.dispose();
   },60000);
+  it('berths each scheduled Lindbergh pattern on its own main without moving a live fix',()=>{
+    const tf: TimetableFile=read('ga/timetable');
+    const schedule=new Schedule(rf,tf,read('ga/vehicle-types'));
+    const way=northWay();
+    const line=createNorthLine({group:new Group(),groundAt:()=>-67},rf,origin,new Group())!;
+    line.connect(way,true,schedule.stopDistances.bind(schedule));
+    const cases=new Set<string>();
+    for(const pat of tf.timetables.find(t=>t.feed==='marta')!.patterns) {
+      const j=pat.stops.findIndex(stop=>/^marta:stop:(907775|907823|908055|908054)$/.test(stop));
+      if(j<0) continue;
+      const s=pat.dist[j], dir=['907775','908055'].includes(pat.stops[j].split(':')[2])?1:-1;
+      const train={id:'berth',routeId:pat.routeId,pathId:pat.pathId,
+        s:{value:s,tier:'scheduled'},lengthM:{value:137.4}} as TrainState;
+      const at=(value:number)=>{
+        line([{...train,s:{...train.s,value}}],0);
+        return line.cars().sort((a,b)=>a.userData.consistIndex-b.userData.consistIndex);
+      };
+      const call=at(s);
+      expect(call,pat.pathId).toHaveLength(6);
+      for(const c of call) expect(Math.abs(c.position.z+7615)).toBeLessThan(78);
+      const first=call[0].position.clone();
+      line.retract();
+      expect(at(s)[0].position.distanceTo(first)).toBeLessThan(.001);
+      line.extend(way.mesh);
+      line([{...train,s:{...train.s,value:s,tier:'live'}}],0);
+      expect(line.cars()[0].position.z).toBeLessThan(first.z-90);
+      let previous=Infinity;
+      // Beyond 230 m the lead car may already be past the modelled
+      // line at -8040, deep inside the bore.
+      for(let d=j===0?0:-230;d<=(j===pat.stops.length-1?0:230);d+=5) {
+        const cars=at(s+d);
+        expect(cars,JSON.stringify([pat.pathId,j,d,cars.map(c=>c.position.z)])).toHaveLength(6);
+        const z=cars[0].position.z*dir;
+        expect(z).toBeLessThan(previous);
+        previous=z;
+        if(!leadFirst(cars).length) expect(inNorthBore(cars,train.id,way.clipZ)).toBe(true);
+      }
+      cases.add(pat.routeId+'/'+dir+'/'+(j===0||j===pat.stops.length-1?'turn':'through'));
+    }
+    expect(cases.size).toBe(6);
+    line.dispose(); way.dispose();
+  });
+  it('keeps the previous service day and clears the shuttle only after its published arrival',()=>{
+    const tf: TimetableFile=read('ga/timetable');
+    const feed=tf.timetables.find(t=>t.feed==='marta')!;
+    const schedule=new Schedule(rf,tf,read('ga/vehicle-types'));
+    const day=ordinaryDay(feed.services);
+    const way=northWay(), line=createNorthLine({group:new Group(),groundAt:()=>-67},rf,origin,new Group())!;
+    line.connect(way,true,schedule.stopDistances.bind(schedule));
+    const midnight=atlanta(day,'00:00').getTime();
+    let checked=0;
+    for(const [pi,,start] of feed.trips) {
+      const p=feed.patterns[pi], end=start+p.arr.at(-1)!;
+      if(p.stops.at(-1)!=='marta:stop:907823' || end<86400) continue;
+      const id='marta:trip:'+pi+'-'+start+'-'+day;
+      const at=(ms:number)=>schedule.trainsAt(new Date(midnight+end*1000+ms)).filter(t=>t.id===id);
+      const arrival=at(0);
+      if(!arrival.length) continue;
+      expect(arrival).toHaveLength(1);
+      expect(arrival[0].scheduledStop).toBe('marta:stop:907823');
+      line(arrival,1);
+      expect(line.cars()).toHaveLength(6);
+      for(const car of line.cars()) expect(Math.abs(car.position.z+7615)).toBeLessThan(78);
+      line(at(1),1);
+      expect(line.cars()).toHaveLength(0);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
+    line.dispose(); way.dispose();
+  });
   it('picks exposed cars in both directions but never through a hood or past its clip',()=>{
     const tf: TimetableFile=read('ga/timetable');
     const schedule=new Schedule(rf,tf,read('ga/vehicle-types'));
     const day=ordinaryDay(tf.timetables.find(t=>t.feed==='marta')!.services);
     const cars=new Group(), way=northWay();
     const line=createNorthLine({group:new Group(),groundAt:()=>-67},rf,origin,cars)!;
-    line.connect(way,true);
+    line.connect(way,true,schedule.stopDistances.bind(schedule));
     const pools:number[]=[];
     line.lights={active:true,inRange:()=>true,add:(_x,_y,z,_u,_v,w)=>{pools.push(z,w);return true;}};
     const camera=new PerspectiveCamera(45,1,1,300);
@@ -220,17 +290,20 @@ describe.skipIf(!staged)('City route sweep with staged board and feed', () => {
       return pickVehicle(250,250,500,500,camera,cars,[],[],[way.mesh]);
     }
     const seen=new Set<number>(), start=atlanta(day,'14:00').getTime();
-    for(let i=0;i<1800 && seen.size<2;i+=2) {
+    for(let i=0;i<1800 && seen.size<2;i+=.5) {
       for(const t of schedule.trainsAt(new Date(start+i*1000))) {
         if(t.routeId!=='marta:route:RED' && t.routeId!=='marta:route:GOLD') continue;
         const path=schedule.path(t.pathId)!;
         const point=pointAt(path,t.s.value);
         const [,z]=project(point.lon,point.lat);
-        if(Math.abs(z+7740)>60) continue;
+        if(Math.abs(z+7740)>220) continue;
         line([t],1);
         const set=line.cars();
         if(set.length!==6) continue;
-        const visible=set.find(c=>c.position.z>-7705);
+        // Between the staggered hoods and the north edge of the new deck.
+        const visible=set.find(c=>c.position.z>-7718 && c.position.z<-7711);
+        const hall=set.find(c=>c.position.z>-7695 && c.position.z<-7600);
+        if(hall) expect(tap(hall.position)).toBeNull();
         const hidden=set.find(c=>c.position.z<-7778);
         if(!visible || !hidden) continue;
         const dir=Math.sign(path.coords[1]-path.coords.at(-1)!);

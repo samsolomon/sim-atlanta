@@ -1,10 +1,9 @@
 import { drawDeckBands } from '../../terrain/street-bridges';
 import { bed, clipZ, cross, mains, mouthZ } from './north-track';
 import type { Row } from './packets';
+import type { Face } from './lindbergh';
 
 declare const __CITY_STRIP__: boolean;
-
-type Quad = (a:number[], b:number[], c:number[], d:number[], colour:string)=>void;
 
 // Garson and Lindbergh Drives. OSM centre lines, USGS class 17 cross
 // sections (s along road, pavement in NAVD88 m). Estimate the landings
@@ -38,7 +37,7 @@ export function paintCut(ctx:CanvasRenderingContext2D,row:Row,x:number,y:number,
   }
 }
 
-export function drawCrossings(quad:Quad) {
+export function drawCrossings(quad:Face) {
   for(const deck of roads) {
     drawDeckBands(deck,323.8,([a,b,c,d],colour)=>quad(a,b,c,d,colour));
     const edge=(r:number[],i:number,h:number)=>[r[i],r[i+2]-323.8+h,r[i+1]];
@@ -58,7 +57,7 @@ export function drawCrossings(quad:Quad) {
     const front=i===0?mouthZ:-7719;
     const point=(w:number,h:number,z:number)=>[cross(line.pts,z)+w,bed(z)+h,z];
     const panel=(z:number,a:number,b:number,h:number,k:number,c:string)=>
-      quad(point(a,h,z),point(b,h,z),point(b,k,z),point(a,k,z),c);
+      quad(point(a,h,z),point(b,h,z),point(b,k,z),point(a,k,z),c,z===clipZ?0:4);
     const strip=(a:number,h:number,b:number,k:number,c:string,z=front,end=clipZ)=>
       quad(point(a,h,z),point(b,k,z),point(b,k,end),point(a,h,end),c);
     const stone='#b7ad9b', shade='#262627';
@@ -79,11 +78,15 @@ export function drawCrossings(quad:Quad) {
       panel(front,j,k,-2,4.7,stone);
       strip(j,-2,j,4.7,shade);
       strip(k,-2,k,5.6,'#918a7d');
+      const light=(z:number,h:number)=>point(j-sign*.03,h,z);
+      quad(light(front-1,3.92),light(front-5,3.92),light(front-5,4.17),light(front-1,4.17),'#ffdfb8',48);
+      const inset=(x:number,h:number)=>point(sign*x,h,front+.02);
+      quad(inset(2.32,4.77),inset(1.13,4.77),inset(1.13,5),inset(2.32,5),'#ffdfb8',48);
       // Battered returns either side of the opening.
       const foot=front+7;
       for(const w of [j,k])
-        quad(point(w,-2,front),point(w,4.7,front),point(w,.15,foot),point(w,-2,foot),'#a89e8f');
-      quad(point(j,4.7,front),point(k,4.7,front),point(k,.15,foot),point(j,.15,foot),stone);
+        quad(point(w,-2,front),point(w,4.7,front),point(w,.15,foot),point(w,-2,foot),'#a89e8f',2);
+      quad(point(j,4.7,front),point(k,4.7,front),point(k,.15,foot),point(j,.15,foot),stone,3);
     }
   }
   // Both tubes disappear under one retained bank. Join the staggered
@@ -98,6 +101,17 @@ export function drawCrossings(quad:Quad) {
   const rear=clipZ-30;
   quad(bank(0,clipZ,5.6),bank(1,clipZ,5.6),bank(1,rear,-1,7),bank(0,rear,-1,7),'#989576');
   for (const side of [0,1]) {
-    quad(bank(side,clipZ,5.6),bank(side,clipZ,-2),bank(side,rear,-2,7),bank(side,rear,-1,7),'#948b7a');
+    // A shoulder runs from the coping down into the cut, tapering
+    // around each wing. Return the turf behind the common black caps.
+    const front=side ? -7719 : mouthZ;
+    const shoulder=(z:number,h:number,w:number)=>bank(side,z,h,w);
+    const toe=(z:number)=>shoulder(z,-2,16);
+    const a=shoulder(front,5.6,3.6), b=shoulder(clipZ,5.6,3.6);
+    const c=shoulder(rear,-1,7), d=shoulder(front+7,-.1,3.6);
+    quad(a,b,shoulder(clipZ,4.9,7),shoulder(front,4.9,7),'#82835b');
+    quad(shoulder(front,4.9,7),shoulder(clipZ,4.9,7),toe(clipZ),toe(front),'#999568');
+    quad(b,c,shoulder(rear,-1.2,10),shoulder(clipZ,4.9,7),'#85845a');
+    quad(shoulder(clipZ,4.9,7),shoulder(rear,-1.2,10),toe(rear),toe(clipZ),'#999568');
+    quad(a,shoulder(front,4.9,7),toe(front),d,'#82835b');
   }
 }

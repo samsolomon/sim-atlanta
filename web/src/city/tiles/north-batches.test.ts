@@ -45,7 +45,7 @@ it.each([7,14,21,53])('submits every car of %i six-car sets and retains the sele
     expect(instances('distant')).toBe(Math.min(17,count-3)*6);
     expect(instances('box')).toBe(Math.max(0,count-20)*6);
     expect(warning).toHaveBeenCalledTimes(count>52 ? 1 : 0);
-    expect(railTriangles).toBe(95240);
+    expect(railTriangles).toBe(98312);
   } finally { batches.dispose(); warning.mockRestore(); }
 });
 

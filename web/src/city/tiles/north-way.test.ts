@@ -10,6 +10,7 @@ import { expect,it } from 'vitest';
 import { extensions } from '../north-profile-study';
 import { bed,clipZ,cross,directedRoads,mains } from './north-track';
 import { northWay } from './north-way';
+import { drawLindbergh } from './lindbergh';
 
 it('keeps both R16 ports and the four directed NX connections distinct from the yard',()=>{
   const roads=directedRoads();
@@ -33,8 +34,8 @@ it('changes only the submitted suffix when the R16 owner changes',()=>{
   way.setR16(false);
   const count=g.drawRange.count;
   way.setR16(true);
-  expect(2*bytes).toBeLessThanOrEqual(6144*84);
-  expect(count/3).toBeLessThanOrEqual(6144);
+  expect(2*bytes).toBeLessThanOrEqual(9216*96);
+  expect(count/3).toBeLessThanOrEqual(9216);
   expect(g.drawRange.count).toBeLessThan(count);
   expect(g.drawRange.count).toBeGreaterThan(0);
   way.setR16(false);
@@ -124,4 +125,72 @@ it('leaves train clearance under both road slabs and ends the visible way inside
   }
   expect(way.clipZ).toBe(-7761);
   way.dispose();
+});
+
+it('keeps the three boarding lips outside gauge and returns the lamps to daylight without a new draw',()=>{
+  const way=northWay(), g=way.mesh.geometry;
+  const colours=g.getAttribute('color'), before=colours.array.slice();
+  way.night(1);
+  expect(colours.array.some((v,i)=>v!==before[i])).toBe(true);
+  expect(way.mesh.children).toHaveLength(0);
+  expect(g.index!.count/3-5784).toBeLessThanOrEqual(3072);
+  way.night(0);
+  expect(colours.array.every((v,i)=>v===before[i])).toBe(true);
+  const ray=new Raycaster();
+  for(const z of [-7700,-7653,-7615,-7572,-7530]) {
+    for(const [i,sign] of [[0,1],[1,-1],[1,1]]) {
+      function floor(w:number) {
+        ray.set(new Vector3(cross(mains[i].pts,z)+sign*w/.976,bed(z)+2,z),new Vector3(0,-1,0));
+        return (ray.intersectObject(way.mesh,false)[0]?.point.y??-Infinity)-bed(z);
+      }
+      expect(floor(1.61)).toBeLessThan(.2);
+      expect(floor(1.84)).toBeCloseTo(1.21,2);
+      expect(floor(2.25)).toBeCloseTo(1.19,2);
+    }
+  }
+  way.dispose();
+});
+
+it('leaves the southern platforms open and lights each portal approach at night',()=>{
+  const way=northWay(), ray=new Raycaster(), g=way.mesh.geometry;
+  const colors=g.getAttribute('color');
+  const z=-7555;
+  for(const x of [(cross(mains[0].pts,z)+cross(mains[1].pts,z))/2,cross(mains[1].pts,z)+4]) {
+    ray.set(new Vector3(x,bed(z)+2,z),new Vector3(0,1,0));
+    expect(ray.intersectObject(way.mesh,false)).toHaveLength(0);
+  }
+  for(const [i,front] of [-7749,-7719].entries()) {
+    const brightness=(z:number)=>{
+      ray.set(new Vector3(cross(mains[i].pts,z),bed(z)+.4,z),new Vector3(0,-1,0));
+      const vertex=ray.intersectObject(way.mesh,false)[0].face!.a;
+      return colors.getX(vertex)+colors.getY(vertex)+colors.getZ(vertex);
+    };
+    way.night(0);
+    const day=brightness(front+2), dark=brightness(front-9);
+    way.night(1);
+    expect(brightness(front+2)).toBeGreaterThan(day*3);
+    expect(brightness(front-9)).toBe(dark);
+  }
+  way.dispose();
+});
+
+it('centres all six light pools on the paired lamp heads on the rotated platform grid',()=>{
+  // The east running line separates the island from the side platform.
+  const platform=(x:number,z:number)=>x<cross(mains[1].pts,z)?0:1;
+  const strips=[0,1].map(()=>({posts:new Set<string>(),peaks:new Set<string>()}));
+  drawLindbergh((a,b,c,d,colour,gain)=>{
+    // The horizontal bottom of each five-metre mast sits at platform level.
+    if(colour==='#595b60' && a[2]>-7575 && [a,b,c,d].every(p=>Math.abs(p[1]-bed(p[2])-1.19)<.001)) {
+      const z=(a[2]+b[2]+c[2]+d[2])/4;
+      const x=(a[0]+b[0]+c[0]+d[0])/4;
+      strips[platform(x,z)].posts.add(z.toFixed(4));
+    }
+    if(Array.isArray(gain)) [a,b,c,d].forEach((p,i)=>{
+      if(gain[i]===5.15) strips[platform(p[0],p[2])].peaks.add(p[2].toFixed(4));
+    });
+  });
+  for(const {posts,peaks} of strips) {
+    expect(posts.size).toBe(3);
+    expect(peaks).toEqual(posts);
+  }
 });

@@ -176,3 +176,33 @@ export function shortTurns(rf: Pick<RoutesFile,'paths'>, origin: {lon:number;lat
   }
   return runs;
 }
+
+// Convert the centre of the surveyed section to path metres once. Only
+// the two Red and two Gold Lindbergh stop IDs can opt in. The physical
+// faces remain unassigned. Never redirect a terminating service into NX.
+export const stationZ = -7615;
+export function stationBerths(id:string, run:{line:Line; dir:number; points:{s:number;along:number}[]},
+  distances:(path:string,stop:string)=>number[]) {
+  const stops=['907775','907823','908055','908054'].flatMap(n=>distances(id,'marta:stop:'+n));
+  if (!stops.length) return [];
+  const {line,points,dir}=run;
+  const j=line.pts.findIndex(p=>p[1]<=stationZ);
+  if(j<1) return [];
+  const z=line.pts[j-1][1];
+  const centre=line.cum[j-1]+(line.cum[j]-line.cum[j-1])*(stationZ-z)/(line.pts[j][1]-z);
+  // The northbound shuttle starts at its GTFS point north of the
+  // platform. Extend pose support only, never the trip's running time.
+  for (const end of [-1,1]) {
+    const edge=end<0?points[0]:points.at(-1)!;
+    const missing=94.5-end*dir*(edge.along-centre);
+    if(missing<=0 || missing>260) continue;
+    const p={s:edge.s+end*missing,along:edge.along+dir*end*missing};
+    if(end<0) points.unshift(p); else points.push(p);
+  }
+  const i=points.findIndex(p=>dir*(p.along-centre)>=0);
+  if(i<1) return [];
+  const a=points[i-1], b=points[i];
+  const s=a.s+(b.s-a.s)*(centre-a.along)/(b.along-a.along);
+  // Hold the outer 20 m clear of the canopies' ends for six-car trains.
+  return stops.filter(stopS=>Math.abs(stopS-s)<200).map(stopS=>({stopS,p0:s-74.5,p1:s+74.5}));
+}
