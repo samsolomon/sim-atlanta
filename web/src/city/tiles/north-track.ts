@@ -7,6 +7,8 @@ import { extensions } from '../north-profile-study';
 import type { Row } from './packets';
 import nodes from './north-track.json';
 
+declare const __CITY_STRIP__: boolean;
+
 // OSM 2026-12-24, nodes in Five Points metres. Directed ways are listed
 // south to north. The four switch legs retain the source orientation.
 export const trunk = {
@@ -33,7 +35,7 @@ export function bed(z: number, left = false) {
   const [a,h] = profile[i-1], [b,k] = profile[i];
   return h + (k-h)*(-z-a)/(b-a) + (left ? .07*Math.max(0,1-(-z-6500)/45) : 0) - 323.8;
 }
-export const gradeCuts = profile.map(p=>-p[0]).reverse();
+export const gradeCuts = __CITY_STRIP__ || import.meta.env.MODE === 'test' ? profile.map(p=>-p[0]).reverse() : [];
 export function cross(points: P2[], z: number) {
   const i = points.findIndex(p=>p[1]<=z);
   if (i===0) return points[0][0];

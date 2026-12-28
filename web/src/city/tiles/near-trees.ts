@@ -78,7 +78,7 @@ export function treeCap(selection: Selection, stage: Cost, count: number) {
   return cap;
 }
 
-const point = new Vector3();
+const point = /* @__PURE__ */ new Vector3();
 export function priority(t: Pick<Tree,'x'|'y'|'z'|'h'|'r'>, camera: PerspectiveCamera) {
   const north = -6500-t.z;
   if (north<0 || north>=300) return 0;

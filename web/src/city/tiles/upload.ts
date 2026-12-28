@@ -2,14 +2,20 @@ import { BufferAttribute, BufferGeometry, Group, Mesh, type Material } from 'thr
 import { types, type MeshPacket, type Row } from './packets';
 import type { Decoded, Input } from './decode';
 
+declare const __CITY_STRIP__: boolean;
+
 export function unpack(input: Input, signal: AbortSignal) {
   return new Promise<Decoded>((resolve, reject) => {
     signal.throwIfAborted();
-    const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-    function stop() {
+    // Vite emits the asset before Rollup can drop unused functions.
+    // Fold away the constructor itself in the switch-off build.
+    const worker = (__CITY_STRIP__ || import.meta.env.MODE === 'test') &&
+      new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    if (!worker) throw Error('Strip worker disabled');
+    const stop = () => {
       signal.removeEventListener('abort', abort);
       worker.terminate();
-    }
+    };
     function abort() { stop(); reject(signal.reason); }
     signal.addEventListener('abort', abort, { once: true });
     worker.onmessage = ({ data }) => {

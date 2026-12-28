@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import { configDefaults } from 'vitest/config';
 import { groundBakeCodePlugin, transportBakeCode } from './ground-bake-code';
+import { checkStripOff } from './strip-bundle';
 import { buildFlags } from './build-flags';
 
 // In dev, /api/* goes to the Cloudflare Worker running under wrangler dev.
@@ -22,7 +23,7 @@ export default defineConfig(({ command }) => {
     define: buildFlags,
     // Rust still bakes the legacy meshes locally. City and East Portal only consume the
     // profile manifest; don't copy unused binary meshes into the deployed static assets.
-    plugins: [groundBakeCodePlugin(), (() => {
+    plugins: [process.env.CHECK_STRIP_OFF === '1' && checkStripOff(), groundBakeCodePlugin(), (() => {
       // The resolved output directory: test:perf builds into its own --outDir, not web/dist.
       let outDir = resolve('dist');
       return {
