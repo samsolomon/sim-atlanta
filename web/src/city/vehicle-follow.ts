@@ -5,6 +5,8 @@ import type { Tier } from '../model/types';
 import tunnelRuns from './fixtures/midtown-tunnel.json';
 import downtownCover from './fixtures/downtown-rail-cover.json';
 
+declare const __CITY_STRIP__: boolean;
+
 export const FOLLOW_CAMERA = { bearing: -148, tilt: 26, distance: 300 };
 export type FollowKind = 'train' | 'bus' | 'freight';
 type Point = { x: number; z: number };
@@ -134,7 +136,7 @@ export class VehicleFollow {
       this.stop('outside');
       return;
     }
-    if (fix.turnback && fix.heading !== undefined && this.last?.heading !== undefined &&
+    if (__CITY_STRIP__ && fix.turnback && fix.heading !== undefined && this.last?.heading !== undefined &&
       Math.abs((fix.heading - this.last.heading + 540) % 360 - 180) > 90) this.easing = true;
     this.last = fix;
     this.phase = cars.length ? 'drawn' : fix.hidden ?? 'unseen';
