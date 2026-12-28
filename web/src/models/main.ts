@@ -33,7 +33,7 @@ import { CROSSOVER_LENGTH, CROSSOVER_PAINTS, roadElectricCrossoverGeometry } fro
 import { R2_LENGTH, R2_PAINTS, roadR2LikeGeometry } from '../vignette/road-r2-like';
 import { TAXI_LENGTH, TAXI_PAINTS, roadRobotaxiGeometry } from '../vignette/road-robotaxi';
 import { roadPickupLength, PICKUP_PAINTS, roadF150Geometry, type PickupTrim } from '../vignette/road-f150';
-import { VARIANT_FAMILIES, entryFor, familyOf, labOpen, resolveModel, shareParams, writeEntryParams, type VariantState } from './variants';
+import { VARIANT_FAMILIES, entryFor, familyOf, labOpen, detailOf, resolveModel, shareParams, writeEntryParams, type VariantState } from './variants';
 import { LENGTH, vehicleGeometry, vehicleMaterial } from '../vignette/vehicles';
 import { stockNames, formation, layout, passengerGeometry, passengerMaterial } from '../vignette/crescent-stock';
 import { FoliageMaskPass, inkShader } from '../vignette/ink';
@@ -326,14 +326,15 @@ let scaleFigure: ReturnType<typeof createFigurePreview> | undefined;
 // Trees follow the City clock's date: ?t= as in City, otherwise today in Atlanta.
 const labParams = new URLSearchParams(location.search);
 const clockParam = labParams.get('t');
-/** `&form=city` with Low shows a road car's smaller form, made for City traffic. */
-const cityForm = labParams.get('form') === 'city';
 const clockDate = clockParam && !Number.isNaN(Date.parse(clockParam)) ? new Date(clockParam) : new Date();
 const clockDoy = calendarDoy(clockDate);
 let seasonDoy = clockDoy;
 const sizeParam = labParams.get('size');
 let treeSize: SizeClass | 'all' = sizeParam === 'all' || SIZE_CLASSES.includes(sizeParam as SizeClass) ? sizeParam as SizeClass | 'all' : 'all';
-let treeQuality: TreeQuality = labParams.get('tier') === 'low' || low ? 'low' : 'high';
+const opened = detailOf(labParams, low);
+let treeQuality: TreeQuality = opened.low ? 'low' : 'high';
+/** `&form=city` with Low shows a road car's smaller form, made for City traffic. */
+let cityForm = opened.cityForm;
 const platformReport = document.getElementById('platform-report')!;
 const treeReport = document.getElementById('tree-report')!;
 const seasonReport = document.getElementById('season-report')!;
@@ -542,9 +543,8 @@ const ROAD_CARS = {
     text: `A ${ELECTRIC_HATCH.length.toFixed(2)} m electric hatchback in the shape of the Rivian R3 as revealed in 2024. It is not on sale, and only its wheelbase is confirmed.` },
   hatchback: { build: roadHatchbackGeometry, paints: HATCHBACK_PAINTS, doc: 'road-hatchback.md',
     text: `A ${HATCHBACK.length.toFixed(2)} m hatchback in the shape of a 2026 Civic Hatchback Sport.` },
-  midsizeSedan: { build: ({ near, lean }: { near: boolean; lean: boolean }) => near ? vehicleGeometry('sedan') : roadMidsizeSedanGeometry({ city: lean }),
-    paints: MIDSIZE_SEDAN_PAINTS, doc: 'road-midsize-sedan.md',
-    text: `A midsize sedan. High is City’s sedan, a ${LENGTH.sedan.toFixed(2)} m 2017 Camry shape. Low is lighter, a ${MIDSIZE_SEDAN.length.toFixed(2)} m 2026 Camry LE shape.` },
+  midsizeSedan: { build: roadMidsizeSedanGeometry, paints: MIDSIZE_SEDAN_PAINTS, doc: 'road-midsize-sedan.md',
+    text: `A ${MIDSIZE_SEDAN.length.toFixed(2)} m midsize sedan in the shape of a 2026 Camry LE.` },
   minivan: { build: roadMinivanGeometry, paints: MINIVAN_PAINTS, doc: 'road-minivan.md',
     text: `A ${MINIVAN.length.toFixed(2)} m minivan in the shape of a 2026 Odyssey EX-L.` },
   fullSizeSuv: { build: roadFullSizeSuvGeometry, paints: FULL_SIZE_SUV_PAINTS, doc: 'road-full-size-suv.md',
@@ -1049,9 +1049,10 @@ function fitModel(animate: boolean) {
   if (width < 44 || height < 44) return;
 
   const box = new THREE.Box3();
-  if (cars.length && width < height && stage.width < stage.height) {
-    // The leading cab points along +Z in the lab.
-    const lead = cars.map(car => new THREE.Box3().setFromObject(car)).sort((a,b) => b.max.z - a.max.z)[0];
+  // The leading cab points along +Z in the lab.
+  const lead = cars.map(car => new THREE.Box3().setFromObject(car)).sort((a,b) => b.max.z - a.max.z)[0];
+  // Upright, a train or bus shows its near end only. A car is short enough to show whole.
+  if (lead && lead.max.z - lead.min.z > 8 && width < height && stage.width < stage.height) {
     box.copy(lead);
     if (activePreset === 'Rear') {
       box.copy(cars.map(car => new THREE.Box3().setFromObject(car)).sort((a, b) => a.min.z - b.min.z)[0]);
@@ -1118,8 +1119,10 @@ function fitModel(animate: boolean) {
 document.addEventListener('lab-layout', () => fitModel(true));
 
 function viewFov(fov: number) {
-  // The standalone sidebar can narrow the stage. Keep the full width in the wide presets.
-  return embedded ? fov : widenedFov(fov, presets[activePreset]?.minAspect, camera.aspect);
+  // The standalone sidebar can narrow the stage. Keep the full width in the wide presets, and a whole
+  // road car in every one.
+  const minAspect = model in ROAD_CARS ? 1.2 : presets[activePreset]?.minAspect;
+  return embedded ? fov : widenedFov(fov, minAspect, camera.aspect);
 }
 
 function view(name: string) {
@@ -1485,7 +1488,15 @@ for (const n of [1, 20, 50, 300])
   mk('count', String(n), () => { treeCount = n; setParam('n', String(n)); build(); view('Front'); }, n === treeCount);
 document.getElementById('count')!.append(document.getElementById('perf-report')!);
 for (const tier of ['high', 'low'] as const)
-  mk('tier', tier === 'high' ? 'High' : 'Low', () => { treeQuality = tier; setParam('tier', tier); build(); }, tier === treeQuality);
+  mk('tier', tier === 'high' ? 'High' : 'Low', () => {
+    treeQuality = tier;
+    setParam('tier', tier);
+    // The City form is a Low form: High leaves it, and Low then shows the Lab's own.
+    if (tier === 'high') cityForm = false;
+    if (!cityForm) setParam('form', null);
+    build();
+    variantControls(); // build() names the model only; this names its paint too
+  }, tier === treeQuality);
 document.getElementById('tier')!.append(landscapeReport);
 modelSelect.addEventListener('change', () => selectModel(modelSelect.value as Model));
 setModel(model);
@@ -1659,7 +1670,14 @@ export const lab = {
   open(request: { id: string; params?: URLSearchParams; preset: boolean }) {
     const { next, url } = labOpen({ entry, state: variantState }, request, location.href, embedded);
     history.replaceState(history.state, '', url);
+    // Back and Forward reach a mounted Lab too, so the address decides the detail as well as the model.
+    const detail = detailOf(url.searchParams, low), tier = detail.low ? 'low' : 'high';
+    const changed = tier !== treeQuality || detail.cityForm !== cityForm;
+    treeQuality = tier;
+    cityForm = detail.cityForm;
+    document.querySelectorAll('#tier button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent?.toLowerCase() === tier)));
     if (next) applyEntry(next.entry, next.state);
+    else if (changed) { build(); variantControls(); }
     return !!next;
   },
 };

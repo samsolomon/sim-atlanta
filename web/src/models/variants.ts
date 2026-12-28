@@ -288,6 +288,15 @@ export function labOpen(current: { entry: string; state: VariantState }, request
 }
 
 /**
+ * The detail an address asks for: Low, and a road car's City form (`form=city`, which is a Low form,
+ * so it means nothing with High). An address without `tier` gets the page's default.
+ */
+export function detailOf(params: URLSearchParams, lowByDefault: boolean): { low: boolean; cityForm: boolean } {
+  const tier = params.get('tier'), low = tier === 'low' || lowByDefault && tier !== 'high';
+  return { low, cityForm: low && params.get('form') === 'city' };
+}
+
+/**
  * What a shared model link carries: the control state, Low when it is on screen (High is the
  * default), and `form=city` when the Lab is showing a road car's City form.
  */

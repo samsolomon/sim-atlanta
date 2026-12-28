@@ -7979,3 +7979,13 @@ Traffic in the City is made of a few boxy shapes. In the Model Lab there are now
 The surprise was how little it takes. From 150 metres the shape of the side windows, a spare wheel on the tailgate or a dark roof lip does most of the work. Grilles and door lines disappear.
 
 The hard part was flat panels. Glass and lamps were laid on the smooth curve of the body, but the body is drawn as flat facets, so in places a pillar dipped a centimetre below the paint. A lamp test we wrote passed on a car whose headlight was half covered, because it counted the black housing in front of the lens as lens. Checking every strip against whatever lies under it found more of these than we had seen by eye.
+
+### 2026-12-28 · The commonest car was the worst one
+
+[Today's sedan and the new one](log/opus-cars/high-sedan-city.webp) · [Up close](log/opus-cars/midsize-sedan-views.webp)
+
+Four in ten cars on a High street are the same sedan, and it was the plainest model we had: flat sides, a square tail and no doors. The Model Lab has a new one with haunches, door cuts and a boot that kicks up at the edge. It has 2,236 triangles against 1,176, and takes 85.5 KB against 125.2 KB because its numbers are packed smaller.
+
+We had already built its Low form from three-quarter photos. Then a full walk-around of the same car turned up, with a clean side view, and it showed the side glass ending 18 centimetres further forward than we had guessed. High uses the measured line, and Low and its City form were moved to match.
+
+One headlamp cost 156 triangles. The band crossed the corner of the bumper with no point where the corner bends, so it was cut finer and finer to follow it. Moving one point brought the lamp down to 12.
