@@ -104,7 +104,7 @@ export function roadElectricSuvGeometry(detail: { near?: boolean; lean?: boolean
   /** Carry a band from the flat of an end round its corner and `along` metres down the side. It breaks exactly where the corner meets the side. */
   const wrap = (end: 'nose' | 'tail', from: number, along: number, y0: number, y1: number, colour: string, layer: number) => {
     const edge = (y: number): P2[] => {
-      const x = shape.width(end === 'nose' ? 2.095 : -2.115, y);
+      const x = shape.width(end === 'nose' ? 2.095 - .28 * Math.max(0, y - .95) : -2.115 + .278 * Math.max(0, y - 1.10), y);
       return [from, ...(near ? [mid(from, x, .5), mid(from, x, .8)] : [x * (lean ? .8 : .93)]), x, x + along].map(u => [u, y] as const);
     };
     pair(kit, shape[end], edge(y1), edge(y0), colour, layer, end === 'nose' ? inside : back);
