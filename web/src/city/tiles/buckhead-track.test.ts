@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { railSection, branches } from './buckhead-track';
+import { railSection, branches, branchLine } from './buckhead-track';
 import { bed, cross, mains } from './north-track';
 
 it.each(['RED','GOLD'] as const)('keeps %s on the bore axes with continuous, bounded grades', route => {
   for (const [side, path] of branches[route].entries()) {
+    const clock = branchLine(mains[side],route,side);
     const [x,z] = path[0];
     expect(z).toBe(-7761);
     expect(x).toBeCloseTo(cross(mains[side].pts,z),3);
@@ -12,6 +13,7 @@ it.each(['RED','GOLD'] as const)('keeps %s on the bore axes with continuous, bou
     for (let i=1; i<path.length; i++) {
       const [a,b,h] = path[i-1], [u,v,k] = path[i];
       expect(v).toBeLessThan(b);
+      expect(Math.abs(cross(clock.pts,v)-u)).toBeLessThan(.001);
       expect(Math.abs(k-h)/Math.hypot(u-a,v-b), JSON.stringify([route,side,b,v])).toBeLessThan(.03201);
       expect(u).toBeLessThanOrEqual(3500);
       expect(v).toBeGreaterThanOrEqual(-11300);
