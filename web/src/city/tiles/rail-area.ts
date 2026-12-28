@@ -50,8 +50,22 @@ export class RailArea {
     if (!p || !(x >= minX && x <= maxX && z >= minZ && z <= maxZ)) return null;
     const u = (x - minX) / step, v = (z - minZ) / step;
     const i = Math.min(Math.floor(u), this.cols - 2), j = Math.min(Math.floor(v), (maxZ - minZ) / step - 1);
-    const dx = u - i, dz = v - j;
-    const a = 3 * (j * this.cols + i) + 1, c = a + 3 * this.cols, d = c + 3;
+    const dz = v - j;
+    let dx = u - i, a = 3 * (j * this.cols + i) + 1;
+    // Lindbergh slides vertices horizontally by less than one grid
+    // interval. Find the actual column at this z, then interpolate in
+    // the triangle on the appropriate side of the original diagonal.
+    if (this.key === '0/40/30') {
+      const px = (x-minX)*unitsPerMetre;
+      const edge = (k:number) => p[k-1]+dz*(p[k-1+3*this.cols]-p[k-1]);
+      if (px < edge(a)) a -= 3;
+      else if (px > edge(a+3)) a += 3;
+      const left = edge(a), bottom = a + 3*this.cols;
+      const diagonal = left + dz*(p[bottom+2]-p[bottom-1]);
+      dx = px <= diagonal ? (px-left)/(p[bottom+2]-p[bottom-1])
+        : dz + (px-diagonal)/(p[a+2]-p[a-1]);
+    }
+    const c = a + 3 * this.cols, d = c + 3;
     const h = dx <= dz
       ? (1 - dz) * p[a] + (dz - dx) * p[c] + dx * p[d]
       : (1 - dx) * p[a] + (dx - dz) * p[a + 3] + dz * p[d];

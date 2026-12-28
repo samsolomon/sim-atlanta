@@ -8029,3 +8029,12 @@ Three plain vehicles joined the Model Lab: a work van, a 16 ft box truck and a p
 Two of the most common shapes on an American road were still missing: a RAV4-size crossover and a Tacoma-size pickup. Both are now in the Model Lab, at 682 and 640 triangles in their Low form. City doesn't draw them yet.
 
 The pickup needed something no other car had, an open bed. The body builder now cuts one where a sedan would have its trunk lid. Our first bed had a gap one centimetre wide, because the floor ran straight while the walls followed the curved sides. A test that slices the truck every two centimetres found it. No picture had shown it.
+### 2026-12-28 · The street that disappeared into Lindbergh
+
+[Street view](log/strip-mask/day-side.webp) · [Station after dark](log/strip-mask/night-whole.webp)
+
+Two square metres of contact with the station reservation had erased all 4,154 square metres of Garson City Garage. Across the strip, 37 buildings touched land held for construction. Cutting back the ones mostly outside it brought back 13 buildings and 77,420 square metres of footprint, including both Uptown towers. The laser survey puts their main roofs at the same elevation, 328 metres above sea level.
+
+At the station the street sat five metres too low. Raising it brought the sidewalk back and put a row of triangular teeth through the platform. A five-metre grid triangle reaches almost six metres across this angled wall. We tucked the sloping triangles under the retaining aprons and checked the height under each one. The sidewalks now meet a straight edge and the Low skyline and two largest detail changes together cost 1,471 triangles.
+
+Moving the grid pulled the road paint as much as 3.15 metres toward or away from the plaza. In the [daylight comparison](log/strip-mask/paint-review.webp), watch the width of the blue road where it meets the side street. Moving the paint coordinates with the 356 displaced vertices brought the largest error down to half a metre, the rounding limit of the map stored in whole metres.

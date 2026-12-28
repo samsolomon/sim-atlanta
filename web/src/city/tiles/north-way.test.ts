@@ -5,6 +5,7 @@ import { seatNorthBacking } from '../east-far';
 import { decodeEastFar } from '../east-far-data';
 import { placeholderGroundAt } from '../placeholder';
 import { railGrid } from './rail-grid.fixture';
+import { RailArea } from './rail-area';
 import { railCut } from './north-track';
 import { expect,it } from 'vitest';
 import { extensions } from '../north-profile-study';
@@ -193,4 +194,52 @@ it('centres all six light pools on the paired lamp heads on the rotated platform
     expect(posts.size).toBe(3);
     expect(peaks).toEqual(posts);
   }
+});
+
+it('seats every sharp grid face crossing the side platform below the paving and keeps the street',()=>{
+  const {p,index}=railGrid(800,()=>265*40);
+  const g=new BufferGeometry();
+  g.setAttribute('position',new BufferAttribute(p,3,true));
+  const uv=new Uint16Array(161*161*2);
+  for(let i=0;i<p.length/3;i++) uv.set([32000+p[3*i]/40,40200-p[3*i+2]/40],2*i);
+  g.setAttribute('uv',new BufferAttribute(uv,2,true));
+  g.setIndex(new BufferAttribute(index,1));
+  const area=new RailArea({ key:'0/40/30', coverage:[1400,-8100,2200,-7300] },g);
+  railCut('0/40/30',g);
+  // The packed chart stores integer board metres. Sample both sides
+  // of the cut and the unchanged rim against the final surface.
+  let drift=0,west=0,east=0;
+  for(let i=0;i<p.length/3;i++) {
+    const x=p[3*i]/40;
+    drift=Math.max(drift,Math.abs(32000+x-uv[2*i]),Math.abs(40200-p[3*i+2]/40-uv[2*i+1]));
+    if(x!==(i%161)*5) { if(x<630) west++; else east++; }
+  }
+  expect(west).toBeGreaterThan(0);
+  expect(east).toBeGreaterThan(0);
+  expect(drift).toBeLessThanOrEqual(.5);
+  const height=(x:number,z:number)=>p[3*(161*((z+8100)/5)+(x-1400)/5)+1]/40;
+  // East and west retaining aprons at the open south end, then
+  // samples beyond both walls at the measured street level.
+  expect(height(2035,-7550)).toBeLessThan(260);
+  expect(height(2000,-7550)).toBeLessThan(260);
+  expect(height(2045,-7550)).toBe(265);
+  expect(height(1985,-7550)).toBe(265);
+  // No mixed street/floor triangle can reach outside the retaining
+  // apron. Test both facets of the rotated five-metre lattice.
+  let count=0;
+  for(let i=0;i<index.length;i+=3) {
+    const a=index[i]*3,b=index[i+1]*3,c=index[i+2]*3;
+    const z=p[a+2]/40-485;
+    if(z< -80 || z>95) continue;
+    const w=[a,b,c].map(j=>Math.abs(.976*(p[j]/40-630.8815)+.218*(p[j+2]/40-485)-1));
+    if(Math.max(...w)>32 || Math.min(...w)<8) continue;
+    const levels=[a,b,c].map(j=>p[j+1]/40);
+    const mean=(k:number)=>(p[a+k]+p[b+k]+p[c+k])/120;
+    expect(area.groundAt(1400+mean(0),-8100+mean(2))).toBeCloseTo(mean(1)-323.8,5);
+    if(Math.max(...levels)-Math.min(...levels)<4) continue;
+    expect(Math.min(...w)).toBeGreaterThan(16);
+    expect(Math.max(...w)).toBeLessThan(22);
+    count++;
+  }
+  expect(count).toBeGreaterThan(100);
 });

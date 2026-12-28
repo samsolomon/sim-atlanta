@@ -328,8 +328,10 @@ export class StripRuntime {
           this.reader.active(signal);
           const g = geometry(terrain, data, sharedIndices[keys.indexOf(key)]);
           if (!atlas) release.push(() => g.dispose());
-          if (this.host.packing) railCut(row.key,g);
+          // Validate the original grid before the retaining-wall cut.
+          // RailArea borrows the live positions, including the final grade.
           if (!overview) areas.set(row.key, new RailArea(row, g));
+          if (this.host.packing) railCut(row.key,g);
           if (mesh) {
             const m = geometry(mesh, masses);
             release.push(() => m.dispose());
