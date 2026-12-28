@@ -56,7 +56,7 @@ const preview: Fixture = (params, low, night) => {
   // Stand-in ground at lidar levels, and simple rails. Not deliverables.
   const context = mesh('Stand-in ground', face => {
     const k = kit(face, frame), y = (n: number) => n - datum;
-    const [u0, u1] = id === 'buckhead' ? [-200, 178] : [-300, 300];
+    const [u0, u1] = id === 'buckhead' ? [-200, 178] : [-273, 280];
     for (let u = u0; u < u1; u += 21) {
       const e = Math.min(u1, u + 21), p = locate(u), q = locate(e);
       if (id === 'lenox' && !params.has('section') && u > -273 && u < 243) continue;

@@ -4,7 +4,7 @@ Branch `samsolomon/buckhead-stations` from `94eece258`. City does not import the
 
 **Waiting on Sam.** The approved Lab layouts disagree with the aerial and lidar. Until Sam has seen the comparison, `drawStation` provides only what both agree on. The proposed layout is a review mock in `web/scripts/rail-kit/station-proposal.ts`, and City cannot reach it.
 
-[Buckhead sheet](../log/buckhead-stations/buckhead-sheet.jpg) · [Lenox sheet](../log/buckhead-stations/lenox-sheet.jpg). Lab model on the left, proposed layout on the right, same camera.
+[Buckhead sheet](../log/buckhead-stations/buckhead-sheet.jpg) · [Lenox sheet](../log/buckhead-stations/lenox-sheet.jpg). Lab model on the left, proposed layout on the right. Each pair uses one camera, except the two Lenox entrance rows: the entrances stand in different places, so each model has its own. Ground, roads and grass beside the proposed layout are stand-ins.
 
 ## Where the Lab and the real place differ
 
@@ -70,3 +70,5 @@ Checked against `railSection` at `a0ab9aad3`: both stations build and the heads 
 | Phipps and GA 400 mid-strip, both near | 3,150 / 6,900 |
 
 Lenox far is 84, not the 60 first quoted, and still under the 100 limit. The design adds 0 draws, programs and textures because it joins the North Line batch. That is not measured in City. One indexed copy is about 48 B per triangle. The caps plus both far forms come to about 0.30 MiB Low and 0.65 MiB High with the upload copy.
+
+The review mocks of the full layouts measure 1,570 / 3,180 at Buckhead and 776 / 1,662 at Lenox, inside the caps.

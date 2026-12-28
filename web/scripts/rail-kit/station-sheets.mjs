@@ -4,14 +4,14 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launchChrome } from '../../../scripts/chrome-cdp.mjs';
 
-const out = process.argv[2], W = 900, H = 500;
+const out = process.argv[2], only = process.argv[3], W = 900, H = 500;
 mkdirSync(out, { recursive: true });
 const plan = 'Plan view, north at left. Compare: Esri World Imagery (link in the handoff)';
 const sheets = {
   buckhead: { title: 'Buckhead · approved Lab model (left) and proposed survey layout (right)', rows: [
     { note: plan, eye: [0, 330, 46], at: [0, 0, 46], up: [1, 0, 0], fov: 34 },
     { note: 'From the northeast. Compare: Buckhead CID, May 2014 bridge photo', eye: [125, 80, -185], at: [0, 2, -78], fov: 42 },
-    { note: 'On the platform, looking south. Compare: MARTA, summer 2018, Flickr 53027174812', eye: [2.4, 3, -52], at: [-1, 3.2, 30], fov: 55 },
+    { note: 'On the platform, looking south. Compare: MARTA, summer 2018, Flickr 53027174812', eye: [3.1, 3, -47], at: [-1, 3.2, 30], fov: 55 },
     { note: 'Night, above the platform. Compare: S. Steinman, undated long exposure', eye: [0, 9.5, -62], at: [0, 1, 20], fov: 58, night: true },
   ] },
   lenox: { title: 'Lenox · approved Lab model (left) and proposed survey layout (right)', rows: [
@@ -43,40 +43,53 @@ try {
     const id = ++n; pending.set(id, m => m.error ? no(Error(m.error.message)) : ok(m.result));
     ws.send(JSON.stringify({ id, method, params, sessionId }));
   });
-  const { targetId } = await root('Target.createTarget', { url: 'about:blank' });
-  const { sessionId } = await root('Target.attachToTarget', { targetId, flatten: true });
-  const cdp = (m, p) => root(m, p, sessionId);
+  let cdp, targetId;
   const run = async expression => {
     const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description);
     return r.result.value;
   };
-  await cdp('Page.enable'); await cdp('Runtime.enable');
-  await cdp('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+  // A fresh tab per page, so no lab state or canvas carries over.
+  async function open(url) {
+    if (targetId) await root('Target.closeTarget', { targetId });
+    ({ targetId } = await root('Target.createTarget', { url: 'about:blank' }));
+    const { sessionId } = await root('Target.attachToTarget', { targetId, flatten: true });
+    cdp = (m, p) => root(m, p, sessionId);
+    await cdp('Page.enable'); await cdp('Runtime.enable');
+    await cdp('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+    if (url) await cdp('Page.navigate', { url });
+  }
   for (const [site, { title, rows }] of Object.entries(sheets)) {
+    if (only && only !== site) continue;
     const shots = [];
     for (const before of [true, false]) for (const night of [false, true]) {
-      await cdp('Page.navigate', { url: `${base}/?view=models&dev&clean&whole&q=high&kit=stations&site=${site}${before ? '&before' : ''}${night ? '&night=1' : ''}` });
+      await open(`${base}/?view=models&dev&clean&whole&q=high&kit=stations&site=${site}${before ? '&before' : ''}${night ? '&night=1' : ''}`);
       for (let i = 0; ; i++) {
         await sleep(200);
-        const names = await run('(window.__lab?.scene?.children ?? []).filter(o => o.isMesh && o.visible).map(o => o.name).join()').catch(() => '');
+        const names = await run('(window.__lab?.scene?.children ?? []).filter(o => o.isMesh && o.visible).map(o => o.name).join()').catch(e => e.message);
         if (/survey|Buckhead|Lenox/.test(names)) break;
         if (i > 100) throw Error('Fixture did not load: ' + names);
       }
-      await run('document.fonts.ready.then(() => 1)');
+      await run(`document.fonts.ready.then(() => new Promise(r => setTimeout(r, 700))).then(() => {
+        const l = window.__lab, canvas = l.controls.domElement.tagName === 'CANVAS' ? l.controls.domElement : document.querySelector('canvas');
+        // Same event as a drag: the lab stops fitting the camera.
+        l.controls.dispatchEvent({ type: 'start' });
+        l.controls.update = () => false;
+        for (const e of document.querySelectorAll('body *')) if (!e.contains(canvas)) e.style.setProperty('visibility', 'hidden', 'important');
+      })`);
       for (const [i, row] of rows.entries()) if (!!row.night === night) {
         const c = before && row.before ? row.before : row;
-        await run(`(async () => { const l = window.__lab, c = l.camera; l.controls.update = () => false;
-          document.querySelectorAll('body > *').forEach(e => { if (!e.contains(document.querySelector('canvas'))) e.style.visibility = 'hidden'; });
+        await run(`(async () => { const l = window.__lab, c = l.camera;
           c.up.set(...${JSON.stringify(row.up ?? [0, 1, 0])}); c.fov = ${row.fov}; c.near = .5; c.far = 4000; c.clearViewOffset(); c.position.set(...${JSON.stringify(c.eye)}); c.lookAt(...${JSON.stringify(c.at)}); c.updateProjectionMatrix();
-          for (let k = 0; k < 6; k++) { l.render(); await new Promise(requestAnimationFrame); } })()`);
+          for (let k = 0; k < 6; k++) { l.render(); await new Promise(requestAnimationFrame); }
+          if (c.position.distanceTo({ x: ${c.eye[0]}, y: ${c.eye[1]}, z: ${c.eye[2]} }) > .01) throw Error('Camera moved'); })()`);
         const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
         (shots[i] ??= [])[before ? 0 : 1] = data;
       }
     }
     const body = rows.map((r, i) => `<p>${r.note}</p><div>${shots[i].map(d => `<img src="data:image/png;base64,${d}">`).join('')}</div>`).join('');
     const html = `<body style="margin:0;padding:16px;width:1816px;background:#f4f2ec;font:20px system-ui;color:#222"><style>p{margin:12px 0 6px}img{width:900px;margin-right:8px;vertical-align:top}</style><h2 style="margin:0">${title}</h2>${body}</body>`;
-    await cdp('Page.navigate', { url: 'about:blank' });
+    await open();
     await run(`document.documentElement.innerHTML = ${JSON.stringify(html)}; Promise.all([...document.images].map(i => i.decode())).then(() => 1)`);
     const { data } = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 86, captureBeyondViewport: true, clip: { x: 0, y: 0, width: 1848, height: 60 + 4 * 546, scale: 1 } });
     writeFileSync(`${out}/${site}-sheet.jpg`, Buffer.from(data, 'base64'));
