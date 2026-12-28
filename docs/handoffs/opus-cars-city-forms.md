@@ -1,6 +1,6 @@
-# City traffic forms of the shaped cars, Model Lab only
+# City traffic forms of the shaped cars
 
-Refs #1071. City is unchanged: nothing places these yet. Each car has a third, smaller form made for City traffic at Low. It uses the same curves and parts as Low, cut as few times as the silhouette allows.
+Refs #1071. City traffic at Low draws these: [city-traffic-cars.md](../city-traffic-cars.md). Each car has a third, smaller form made for City traffic at Low. It uses the same curves and parts as Low, cut as few times as the silhouette allows.
 
 ![Today's cars, the Lab Low forms and the City forms at the same Low camera](../log/opus-cars/city-forms.webp)
 
@@ -23,4 +23,4 @@ Today's boxy SUV is 392 triangles and 47.0 KB, and City's sedan is 1,176 triangl
 - **What they drop:** arch trim (the R3 class keeps it), roof rails, the running board, small grille and lamp detail, and tread hidden by the body.
 - **To see one:** open the car in the Lab at Low with `&form=city`, for example `/models.html?v=minivan&tier=low&form=city`.
 - **To build one:** pass `{ near: false, lean: true }` to the car's builder, or `{ city: true }` for the sedan.
-- **For whoever places them:** keep the electric hatch very rare because the R3 is not on sale. Weight paint mostly to white, black, grey and silver.
+- **For whoever places them:** keep the electric hatch very rare because the R3 is not on sale. City weights paint for the map instead of the real mix, because black cars vanish on its navy roads.

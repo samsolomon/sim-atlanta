@@ -15,6 +15,7 @@ export const MIDSIZE_SEDAN_PAINTS: Record<string, CarPaint> = {
   silver: { name: 'Celestial Silver Metallic', hex: '#b7bbbd' },
   metal: { name: 'Heavy Metal', hex: '#85888a' },
   underground: { name: 'Underground', hex: '#55585a' },
+  blue: { name: 'Ocean Gem', hex: '#456379' },
   red: { name: 'Supersonic Red', hex: '#a02428' },
 };
 

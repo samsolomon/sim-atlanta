@@ -8005,3 +8005,13 @@ One headlamp cost 156 triangles. The band crossed the corner of the bumper with 
 As the timetable called Lindbergh Center, a northbound train already had its nose in the tunnel. The four stop points were 116–129 metres north of the platform midpoint. We mapped the platform back onto each route and eased the drawn train into the berth. All six cars now fit when the clock reaches the stop. The timetable gives every Red and Gold train zero seconds of dwell here.
 
 Two folded entrance roofs, the island, the side platform and earth beside both tunnel mouths added 3,028 triangles to the existing track draw. The platform photographs changed the model. Both exposed ends have paired lamps and open sky. At night the lights pick out the track for [a few metres inside the tunnel mouths](log/p0-station/night-portal2.webp). The dark still exposed something the daylight one missed. At 21:47 a southbound shuttle trip ends with the lit cab still in view. The source block departs again nine minutes later. Keeping one train through that gap is [separate work](handoffs/p0-station.md) before the strip opens.
+
+### 2026-12-28 · Nine new cars join the traffic
+
+[Ten cars in one view, before and after](log/opus-cars/city-cars-wide-high-day.webp) · [Before and after by day](log/opus-cars/city-cars-day.webp) · [At night](log/opus-cars/city-cars-night.webp)
+
+The nine shaped cars now drive in the City. On a phone each part of town gets two kinds of sedan and two of SUV, and the picture has slightly fewer triangles than before, because the old sedan was 1,176 triangles and the new one is 356. On High every car is the detailed one, for about 11,000 to 37,000 more triangles in a wide view.
+
+Real American traffic is mostly white, black, grey and silver. We tried that first, and black cars disappeared on our navy roads. So the colours still come from each maker's catalogue, but about four in ten cars are now clearly coloured and about one in twenty is black.
+
+The surprise was silver. The City's afternoon sun lifts it almost to white, so a view with a white, a pearl and two silver sedans looked like four copies of one car. Giving mid grey more of the share fixed that.

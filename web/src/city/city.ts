@@ -103,6 +103,7 @@ import { StreetFigures } from './street-figures';
 import { PARK_BOARDS, ParkPeople, parkRouteSteps, type ParkRoute } from './park-people';
 import { cityTravellers, type BakedWalkway, type Traveller } from './walkways';
 import { ArterialTraffic } from './arterial-traffic';
+import { fleetSteps } from './road-traffic';
 import midtownRowBounds from '../../../pipeline/prototypes/square-board/midtown-rows.json';
 import { loadArterials } from './arterials';
 import { cityRoadHeight } from './road-height';
@@ -1429,6 +1430,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           buses.occupies(x, y, z, lengthM, headingRad) || streetcarCovers(streetcar, x, y, z, lengthM, headingRad),
         roadHeight: roadOnSlab(grid!.manifest, cityRoadHeight(vd, terrain.groundAt, transport?.deckAt, !!cut)) }
     : undefined;
+  if (trafficOptions) await inTasks(fleetSteps('connector', quality));
   let traffic = trafficOptions && new ConnectorTraffic(trafficOptions);
   /** Set when an area mounts: ground and joins may change, so cached car heights refresh next frame. */
   let trafficHeightsStale = false;
@@ -1490,6 +1492,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const clippingPlanes = edges.map(p => p.clone());
     const neighbors = [east, north, ...(mosaic?.patches.values() ?? [])].flatMap(a => a ? [a.connectorBoard] : []);
     const options = { ...trafficOptions, neighbors, clippingPlanes };
+    yield* fleetSteps('connector', quality);
     const routes = yield* ConnectorTraffic.routeSteps(options);
     yield 'connector layer';
     if (eastController.signal.aborted) return;
@@ -1515,6 +1518,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (!mosaic || eastController.signal.aborted) return;
       const boards = [...mosaic.patches].filter(([id]) => trafficRow(id))
         .map(([row, a]) => ({ row, ...a.connectorBoard }));
+      yield* fleetSteps('midtown', quality);
       const routes = yield* MidtownArterialTraffic.routeSteps(boards);
       yield 'arterial layer';
       if (eastController.signal.aborted) return;
