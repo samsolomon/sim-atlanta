@@ -5,6 +5,7 @@ import { seatNorthBacking } from '../east-far';
 import { decodeEastFar } from '../east-far-data';
 import { placeholderGroundAt } from '../placeholder';
 import { railGrid } from './rail-grid.fixture';
+import { RailArea } from './rail-area';
 import { railCut } from './north-track';
 import { expect,it } from 'vitest';
 import { extensions } from '../north-profile-study';
@@ -200,6 +201,7 @@ it('seats every sharp grid face crossing the side platform below the paving and 
   const g=new BufferGeometry();
   g.setAttribute('position',new BufferAttribute(p,3,true));
   g.setIndex(new BufferAttribute(index,1));
+  const area=new RailArea({ key:'0/40/30', coverage:[1400,-8100,2200,-7300] },g);
   railCut('0/40/30',g);
   const height=(x:number,z:number)=>p[3*(161*((z+8100)/5)+(x-1400)/5)+1]/40;
   // East and west retaining aprons at the open south end, then
@@ -218,6 +220,8 @@ it('seats every sharp grid face crossing the side platform below the paving and 
     const w=[a,b,c].map(j=>Math.abs(.976*(p[j]/40-630.8815)+.218*(p[j+2]/40-485)-1));
     if(Math.max(...w)>32 || Math.min(...w)<8) continue;
     const levels=[a,b,c].map(j=>p[j+1]/40);
+    const mean=(k:number)=>(p[a+k]+p[b+k]+p[c+k])/120;
+    expect(area.groundAt(1400+mean(0),-8100+mean(2))).toBeCloseTo(mean(1)-323.8,5);
     if(Math.max(...levels)-Math.min(...levels)<4) continue;
     expect(Math.min(...w)).toBeGreaterThan(16);
     expect(Math.max(...w)).toBeLessThan(22);
