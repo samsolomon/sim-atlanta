@@ -230,6 +230,8 @@ interface Slot {
   look?: Look;
   batch?: Batch;
   length?: number;
+  /** An electric car's length for the size cull: its drawn body or the plain kind it stands in for, whichever is longer. */
+  cullLength?: number;
   /** A pickup eligible for the XL work-truck body. */
   work?: boolean;
   variant?: { kind: VariantKind; color?: THREE.Color };
@@ -473,6 +475,17 @@ export class RoadTraffic {
         this.sharedSuvBodies.set(kind, geometry);
         this.variantMeshes.set(kind, mesh);
       }
+    }
+    // The shaped body dealt to an electric slot may be shorter than the car drawn there.
+    const drawn = new Map<VariantKind, number>();
+    for (const slot of this.slots) if (slot.variant && slot.variant.kind !== 'pickupXL') {
+      const { kind } = slot.variant;
+      if (!drawn.has(kind)) {
+        const geometry = kind === 'robotaxi' ? this.variantMeshes.get(kind)!.geometry : this.sharedSuvBodies.get(kind)!;
+        const { min, max } = new THREE.Box3().setFromBufferAttribute(geometry.getAttribute('position') as THREE.BufferAttribute);
+        drawn.set(kind, max.z - min.z);
+      }
+      slot.cullLength = Math.max(KIND_LENGTH[slot.kind], drawn.get(kind)!);
     }
   }
 
@@ -893,7 +906,7 @@ export class RoadTraffic {
         if (view || eye) {
           const c = pointAt(line, course.closed ? THREE.MathUtils.euclideanModulo(s, line.length) : s, this.point);
           // Road heights are tens of metres, the reach kilometres: measured to y = 0.
-          if (eye && !isTruck(slot.kind) && (c.x - eye.x) ** 2 + eye.y ** 2 + (c.z - eye.z) ** 2 > (length * reach) ** 2) continue;
+          if (eye && !isTruck(slot.kind) && (c.x - eye.x) ** 2 + eye.y ** 2 + (c.z - eye.z) ** 2 > ((slot.cullLength ?? length) * reach) ** 2) continue;
           this.frustumBox.min.set(c.x - CULL_MARGIN, CULL_Y[0], c.z - CULL_MARGIN);
           this.frustumBox.max.set(c.x + CULL_MARGIN, CULL_Y[1], c.z + CULL_MARGIN);
           if (view && !view.intersectsBox(this.frustumBox)) continue;

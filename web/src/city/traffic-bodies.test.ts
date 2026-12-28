@@ -1,6 +1,8 @@
-import { Color, Vector3, type InstancedMesh } from 'three';
+import { Box3, Color, Matrix4, Vector3, type BufferAttribute, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Line } from '../vignette/geom';
+import { LENGTH } from '../vignette/vehicles';
+import { electricTrafficGeometry, type ElectricKind } from './electric-traffic';
 import { RoadTraffic, slotsFor, type TrafficCourse } from './road-traffic';
 import { BODIES, bodyGeometry, bodyLength, dealLooks, fleetFor, HIGH_FLEET, LOW_FLEETS, toneOf, TONES, type BodyId, type Dealt, type FleetName, type Tone } from './traffic-bodies';
 
@@ -129,6 +131,41 @@ describe('City traffic bodies', () => {
     }
     expect(before).toBeGreaterThan(20);
     expect(after).toBeGreaterThanOrEqual(before * .97); // a longer body can hide a car at a lane end
+  });
+
+  it.each(['low', 'high'] as const)('culls an electric car on %s by its own size, not by the body it replaces', quality => {
+    type Inside = { slots: (Slot & { length?: number })[]; lanes: { slots: Slot[] }[] };
+    const ms = Date.parse('2026-12-14T17:00:00-05:00'), perMetre = 1000;
+    const plainLength: Record<string, number> = { sedan: LENGTH.sedan, suv: LENGTH.suv, hatch: LENGTH.hatch };
+    const tried = new Set<string>();
+    const lengths = new Map<ElectricKind, number>();
+    const drawnLength = (kind: ElectricKind) => {
+      if (!lengths.has(kind)) {
+        const box = new Box3().setFromBufferAttribute(electricTrafficGeometry(kind).getAttribute('position') as BufferAttribute);
+        lengths.set(kind, box.max.z - box.min.z);
+      }
+      return lengths.get(kind)!;
+    };
+    for (let seed = 1; seed <= 30; seed++) {
+      const t = layer(quality, 'midtown', 60, seed), inside = t as unknown as Inside;
+      for (const slot of inside.slots.filter(s => s.look && s.variant)) {
+        const { kind } = slot.variant as { kind: string }, body = slot.length!;
+        const reach = Math.max(plainLength[slot.kind], drawnLength(kind as ElectricKind));
+        if (reach - body < .02) continue;
+        // This slot alone, first with no size limit to learn where it is.
+        inside.lanes[0].slots = [slot];
+        t.update(ms, 0);
+        const car = (t.group.children as InstancedMesh[]).find(mesh => mesh.count > 0);
+        if (!car) continue; // offstage
+        const at = new Vector3().setFromMatrixPosition(new Matrix4().fromArray(car.instanceMatrix.array));
+        const drawnFrom = (metres: number) => { t.update(ms, 0, undefined, new Vector3(at.x, 0, at.z + metres), perMetre); return count(t); };
+        expect(drawnFrom((body + reach) / 2 * perMetre), `${kind} for ${slot.look!.body}`).toBe(1);
+        expect(drawnFrom((reach + .1) * perMetre), `${kind} for ${slot.look!.body}`).toBe(0);
+        tried.add(kind);
+      }
+      t.dispose();
+    }
+    expect(tried).toContain('modelY');
   });
 
   it('pays for the electric cars with any SUV body in view', () => {
