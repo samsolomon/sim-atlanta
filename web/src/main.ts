@@ -1345,7 +1345,7 @@ const shellOptions: ShellOptions = {
       // The entry and its controls (load, paint, scheme), so the link opens the same state.
       const current = labApi?.current();
       const model = current?.entry ?? labView?.model();
-      return model ? { view: 'models' as const, model, params: current?.state } : null;
+      return model ? { view: 'models' as const, model, params: current?.share } : null;
     }
     // Decide by the view on screen: City still loading has no camera to share yet.
     if (!view3d.hidden && !diorama) return null;
