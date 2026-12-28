@@ -1,7 +1,7 @@
 # GA 400 and the Red Line: one centreline, two heights
 
 28 December 2026 · Refs #1244, #1309 · GA 400 road owner, branch samsolomon/ga400-road from `94eece258`
-Status: **proposed, for the lead and the track owner to agree.** No road code until then.
+Status: **proposed, signed by both owners, waiting for the lead.** No road code until then.
 
 ## What to agree
 
@@ -180,6 +180,6 @@ The old 260.35 m endpoint at −8040 was inferred inside the bore. It would requ
 
 ## Signatures
 
-- GA 400 road owner: proposed, 28 December 2026
+- GA 400 road owner: signed 28 December 2026 on the midline, road levels, `design_bed`, berth, bank wall split and west road exclusion. The through ties outside the median are the track owner's, and I have not checked them
 - Track owner: signed 28 December 2026 on the midline, design_bed, berth, bank wall split, west road exclusion and through ties above
 - Lead: pending
