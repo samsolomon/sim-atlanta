@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import base from '../../vite.config';
+import { verifiedR16 } from './r16-proof';
 import { verifiedBound } from './s1-proof';
 import { stripTiming } from './timing';
 
@@ -22,7 +23,8 @@ export default defineConfig(env => {
   const rollup = config.build!.rollupOptions!;
   return {
     ...config,
-    define: { ...config.define, __S1_BOUND__: verifiedBound(new URL('../../public/data/', import.meta.url)), __CITY_STRIP__: true, __CITY_STRIP_PIN__: JSON.stringify(pin), __CITY_STRIP_MASK__: JSON.stringify(mask), __CITY_STRIP_TEST__: env.mode === 'camera-test' },
+    define: { ...config.define, __R16_VERIFIED__: verifiedR16(new URL('../../public/data/', import.meta.url)),
+      __S1_BOUND__: verifiedBound(new URL('../../public/data/', import.meta.url)), __CITY_STRIP__: true, __CITY_STRIP_PIN__: JSON.stringify(pin), __CITY_STRIP_MASK__: JSON.stringify(mask), __CITY_STRIP_TEST__: env.mode === 'camera-test' },
     plugins: [...config.plugins!, stripTiming()],
     // A separate runtime entry splits City's normal startup chunks. Only the
     // standalone smoke harness needs those exports.

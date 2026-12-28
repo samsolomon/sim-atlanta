@@ -7914,3 +7914,11 @@ At 2:04 the front of the six-car train was already underground while the rear wa
 The camera stopped 800 metres early on the [approach to Buckhead](log/seasons-strip/low-join.webp). The new trains and the first spring leaves fit in the triangle budget together. The incoming row was short of memory by 774,996 bytes.
 
 We found six empty 96-pixel squares in the sheet under the trees. Packing them out saved 516,096 bytes without taking a pixel from the map. We could recover another 524,288 bytes by letting go of the ground colours under the tree circles. Low now reads the little ground tiles one at a time when the season changes. The old picture stays on screen until the new one is ready. That let the camera travel the last 800 metres with 265,388 bytes to spare.
+
+## 2026-12-27 · The rails stayed exactly where they were
+
+The two sets of tracks [north of Brookwood](log/seasons-railpack/join.webp) held almost as much information about the direction of their surfaces as they did about where the rails went. We tried the same compact colours and normals we use on buildings. On Low those two meshes gave back 4,354,992 bytes across the CPU and GPU. The position arrays stayed identical, down to the last byte.
+
+At [20 metres](log/seasons-railpack/close.webp) we could still follow the steel over each sleeper. The hardest case was a missing file. When the white study model is unavailable, the scene keeps a second set of coloured buildings. Even with those boxes and the first spring leaves, the whole northern row now fits in 50 MiB.
+
+[Garson Drive through a season change](log/seasons-railpack/garson.webp) needed a longer view than we expected. At 1,600 m the sharp ground still covered the map underneath. At 2,400 m we could watch the map itself change from winter to summer and back. The pixel under the centre of the bridge kept the same earth colour in all twelve frames. The road stayed on its deck.

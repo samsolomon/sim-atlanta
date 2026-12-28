@@ -233,3 +233,16 @@ it('uses the verified S1 price only for free Low construction with current groun
     await d.section('r16',async()=>expect(await s1()).toBe(800000+470000),'dropped');
   } finally { vi.unstubAllGlobals(); }
 });
+
+it.each([
+  [false,'',53],[true,'?ground=old',53],[true,'?perf&pack=off',53],[true,'',50],
+] as const)('prices R16 with verified=%s and search %s',async(verified,search,mib)=>{
+  const {host,crossing,ledger}=scene();
+  vi.stubGlobal('location',{search});
+  try {
+    const driver = new Driver(host,crossing,ledger,undefined,verified);
+    await driver.section('r16',async()=>{
+      expect(ledger.total()).toEqual(cost(mib*2**20,mib===50 ? 823525 : 800000,110));
+    },'dropped');
+  } finally { vi.unstubAllGlobals(); }
+});
