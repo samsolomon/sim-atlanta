@@ -1,6 +1,6 @@
 # Handoff: work van, box truck and step van for the Model Lab (Refs #1071)
 
-Branch `samsolomon/lab-cars`, rebuilt on main `b2bc0f6ea` (after #1343 and #1344). Lab only: City is unchanged and **0 of the 21,932 free join triangles** are used.
+Branch `samsolomon/lab-cars`, on main `a3e6c9a92` (after #1343, #1344 and #1348). Lab only: City is unchanged and **0 of the 21,932 free join triangles** are used.
 
 ## Cost
 
@@ -31,7 +31,7 @@ One sheet per model in `docs/log/lab-cars/`, plus `paint.webp` (tint only on pai
 ## Notes
 
 - **Shared parts:** all three use main's `car-parts.ts` unchanged; the work van uses its mirrors and the station builder in `road-suv.ts`. Truck wheels pass `open: true` so the open frame shows a closed inner face.
-- **One change to shared Lab behaviour:** on a portrait phone, road cars built by the Lab's `roadCar` are now framed whole. Before, the automatic fit took the leading 35%, as for a train. This covers opus-cars' nine as well.
+- **One change to shared Lab behaviour:** #1348 frames road vehicles whole on a portrait phone when they are 8 m or shorter. The step van is 8.28 m, so this branch raises that cutoff to 9 m; trains and buses are far longer.
 - **Dropped:** this branch's compact SUV (main has it) and minivan (not approved; main has opus-cars').
 - **Review:** `pnpm review` findings fixed: a slot under the van's windscreen and headlamps that floated ahead of its nose, the van's Side view in a square window, triplicated cab markers, narrow-window cropping of the truck views, and the stale electric plan.
 - **Review state:** two `pnpm review` rounds, the most the charter allows. The second round's two fixes (the van's side views in a square window, and its headlamps) have tests or screenshots but no third review.
