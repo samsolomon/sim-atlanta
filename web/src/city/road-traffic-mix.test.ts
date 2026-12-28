@@ -234,6 +234,8 @@ describe('electric traffic', () => {
     expect(picks.length).toBeGreaterThan(500);
     for (const hex of new Set(electricPaint.electricSuv)) expect(Math.abs(share(hex, picks) - share(hex, electricPaint.electricSuv)), hex).toBeLessThan(.03);
     expect(share(ELECTRIC_SUV_PAINTS.red.hex, picks)).toBeLessThan(.08);
+    // A slot can sit just before the start of its road, or thousands of metres along it.
+    for (const phase of [-0.4, -12.7, -.00001, 0, 811.3, 6893.59]) expect(electricPaint.electricSuv, `${phase}`).toContain(electricColor('electricSuv', phase, .5));
   });
 
   it('keeps each City variant in one compact vehicle mesh', () => {
