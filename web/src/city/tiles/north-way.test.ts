@@ -194,3 +194,34 @@ it('centres all six light pools on the paired lamp heads on the rotated platform
     expect(peaks).toEqual(posts);
   }
 });
+
+it('seats every sharp grid face crossing the side platform below the paving and keeps the street',()=>{
+  const {p,index}=railGrid(800,()=>265*40);
+  const g=new BufferGeometry();
+  g.setAttribute('position',new BufferAttribute(p,3,true));
+  g.setIndex(new BufferAttribute(index,1));
+  railCut('0/40/30',g);
+  const height=(x:number,z:number)=>p[3*(161*((z+8100)/5)+(x-1400)/5)+1]/40;
+  // East and west retaining aprons at the open south end, then
+  // samples beyond both walls at the measured street level.
+  expect(height(2035,-7550)).toBeLessThan(260);
+  expect(height(2000,-7550)).toBeLessThan(260);
+  expect(height(2045,-7550)).toBe(265);
+  expect(height(1985,-7550)).toBe(265);
+  // No mixed street/floor triangle can reach outside the retaining
+  // apron. Test both facets of the rotated five-metre lattice.
+  let count=0;
+  for(let i=0;i<index.length;i+=3) {
+    const a=index[i]*3,b=index[i+1]*3,c=index[i+2]*3;
+    const z=p[a+2]/40-485;
+    if(z< -80 || z>95) continue;
+    const w=[a,b,c].map(j=>Math.abs(.976*(p[j]/40-630.8815)+.218*(p[j+2]/40-485)-1));
+    if(Math.max(...w)>32 || Math.min(...w)<8) continue;
+    const levels=[a,b,c].map(j=>p[j+1]/40);
+    if(Math.max(...levels)-Math.min(...levels)<4) continue;
+    expect(Math.min(...w)).toBeGreaterThan(16);
+    expect(Math.max(...w)).toBeLessThan(22);
+    count++;
+  }
+  expect(count).toBeGreaterThan(100);
+});

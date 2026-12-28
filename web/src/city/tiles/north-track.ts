@@ -92,6 +92,28 @@ export function railCut(key: string, g: BufferGeometry) {
       sag=Math.max(sag,bed(north)+(bed(south)-bed(north))*(z-north)/(south-north)-bed(z));
     for (const i of [a,b,c]) touched.set(i,Math.max(touched.get(i)??0,sag));
   }
+  // The retaining aprons occupy 16..22 m either side of the plaza
+  // centre. A sharp grid triangle spans up to 5.97 m across the rotated
+  // cut. Compress the two incident rows into each apron so the slope
+  // never reaches the paving on either side. Slide only along a grid
+  // row, monotonically, preserving winding, the rail bed and the rim.
+  if (key==='0/40/30' && p.length===161*161*3) {
+    const x0=(cross(mains[0].pts,stationZ)+cross(mains[1].pts,stationZ))/2;
+    for(let i=0;i<p.length;i+=3) {
+      const z=z0+p[i+2]/40-stationZ;
+      if(z< -110 || z>137) continue;
+      const x=1400+p[i]/40-x0;
+      const w=.976*x+.218*z-1, u=.976*z-.218*x;
+      if(u< -99 || u>125) continue;
+      const d=Math.abs(w);
+      if(d<=19 && !touched.has(i)) touched.set(i,0);
+      if(d<=10 || d>=30) continue;
+      // Map [13,25] to [16.12,21.88]. Ease out to the unchanged
+      // vertices at 10 and 30 m. Keep the outer grid fixed.
+      const offset=d<13 ? (d-10)*1.04 : d<=25 ? (19-d)*.52 : (d-30)*.624;
+      p[i]+=Math.round(Math.sign(w)*offset*40/.976);
+    }
+  }
   // Both resolutions keep every 5 m edge vertex. Match the entire
   // coarse fan at the internal seam on both incident leaves. At -7300
   // the west ballast overlaps a fan reaching x 1925 (four intervals).
