@@ -7,6 +7,9 @@ export const COMPACT_CROSSOVER = { length: 4.597, width: 1.854, height: 1.699, w
 const half = COMPACT_CROSSOVER.length / 2;
 const FRONT = half - .930, REAR = FRONT - COMPACT_CROSSOVER.wheelbase;
 
+/** This trim's wheels are gloss black in the photos. A little lighter than the tyre, so the spokes still show. */
+const WHEEL = '#62676d';
+
 /** Toyota's 2026 RAV4 colours. Hex values are estimates for City's grade. */
 export const COMPACT_CROSSOVER_PAINTS: Record<string, CarPaint> = {
   white: { name: 'Ice Cap', hex: '#e0e1df' },
@@ -52,7 +55,7 @@ export function roadCompactCrossoverGeometry(detail: { near?: boolean; lean?: bo
   const { near, lean } = kit;
   if (!lean) archTrim(kit, shell, shape, .100);
   for (const z of [REAR, FRONT]) for (const s of [-1, 1])
-    wheel(kit, s * .800, z, { r: .369, w: .235, rim: .245, spokes: 10, hub: .020, tip: .030, far: '#7f8488' });
+    wheel(kit, s * .800, z, { r: .369, w: .235, rim: .245, spokes: 10, hub: .020, tip: .030, colour: WHEEL, far: WHEEL });
 
   for (const s of [-1, 1]) {
     const side = shape.side(s), away = [0, 1.2, -.2];

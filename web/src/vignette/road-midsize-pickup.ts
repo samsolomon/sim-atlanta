@@ -45,6 +45,7 @@ const shell: Shell = {
     inset: .020, screenWidth: .91, backWidth: .76, backGlass: [.16, .86],
   },
   bed: { rail: .085, floor: .975, wall: -1.015, gate: -2.560 },
+  cut: true,
   low: { body: [-.88, 1.20], roof: [0], rows: [.84], lean: { body: [1.20], roof: [0] } },
 };
 
@@ -56,7 +57,7 @@ export function roadMidsizePickupGeometry(detail: { near?: boolean; lean?: boole
   if (near) for (const s of [-1, 1]) for (const z of [REAR, FRONT])
     line(kit, shape.side(s), Array.from({ length: 11 }, (_, i): P2 => { const a = i * 18 * Math.PI / 180; return [z - .628 * Math.cos(a), .387 + .628 * Math.sin(a) + .02]; }), .012, SHADE, 3, [0, .5, z]);
   for (const z of [REAR, FRONT]) for (const s of [-1, 1])
-    wheel(kit, s * .833, z, { r: .387, w: .245, rim: .235, spokes: 6, hub: .034, tip: .052, far: '#8d9295' });
+    wheel(kit, s * .833, z, { low: true, r: .387, w: .245, rim: .235, spokes: 6, hub: .034, tip: .052, far: '#8d9295' });
 
   for (const s of [-1, 1]) {
     const side = shape.side(s), away = [0, 1.3, 0];
