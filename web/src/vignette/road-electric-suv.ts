@@ -1,4 +1,4 @@
-// Boxy two-row electric SUV in the shape of the 2026 Rivian R2, 20-inch all-terrain wheels.
+// Boxy two-row electric SUV in the shape of the 2027 Rivian R2, 20-inch all-terrain wheels.
 // No badges or lettering. Sources, measurements and estimates: docs/road-electric-suv.md.
 import { AMBER, BLACK, GLASS, HEAD, METAL, PAINT, SHADE, TAIL, TRIM, carKit, line, mirror, packCar, pair, strip, wheel, type CarPaint, type P2 } from './car-parts';
 import type { V } from './face-kit';
@@ -8,7 +8,7 @@ export const ELECTRIC_SUV = { length: 4.722, width: 1.905, height: 1.700, wheelb
 const half = ELECTRIC_SUV.length / 2;
 const FRONT = half - .787, REAR = FRONT - ELECTRIC_SUV.wheelbase;
 
-/** Rivian's 2026 names. Hex values are read off its paint chips and photos. The red is sold on the R1, not on this car. */
+/** Rivian's names. Hex values are read off its paint chips and photos. The red is sold on the R1, not on this car. */
 export const ELECTRIC_SUV_PAINTS: Record<string, CarPaint> = {
   silver: { name: 'Esker Silver', hex: '#b7bcba' },
   white: { name: 'Glacier White', hex: '#e2e3e1' },
