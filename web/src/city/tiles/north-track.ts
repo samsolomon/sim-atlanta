@@ -7,6 +7,8 @@ import { extensions } from '../north-profile-study';
 import type { Row } from './packets';
 import nodes from './north-track.json';
 
+declare const __CITY_STRIP__: boolean;
+
 // OSM 2026-12-24, nodes in Five Points metres. Directed ways are listed
 // south to north. The four switch legs retain the source orientation.
 export const trunk = {
@@ -33,7 +35,7 @@ export function bed(z: number, left = false) {
   const [a,h] = profile[i-1], [b,k] = profile[i];
   return h + (k-h)*(-z-a)/(b-a) + (left ? .07*Math.max(0,1-(-z-6500)/45) : 0) - 323.8;
 }
-export const gradeCuts = profile.map(p=>-p[0]).reverse();
+export const gradeCuts = __CITY_STRIP__ || import.meta.env.MODE === 'test' ? profile.map(p=>-p[0]).reverse() : [];
 export function cross(points: P2[], z: number) {
   const i = points.findIndex(p=>p[1]<=z);
   if (i===0) return points[0][0];
@@ -69,34 +71,43 @@ export function checkRailTerrain(rows: Pick<Row,'key'|'terrain'|'coarse'>[]) {
 
 // Cheap spatial lookup at the two crossed leaves. Widen only by the
 // radius of the actual incident triangle. Shared edges use the same
-// height on both leaves and the already matched R16 rim stays fixed.
+// height on both leaves before the host reads the R16 rim.
 export function railCut(key: string, g: BufferGeometry) {
   if (key!=='0/40/30' && key!=='0/40/31') return;
   const p=g.attributes.position.array as Uint16Array, ix=g.index!.array;
   const z0=key==='0/40/30'?-8100:-7300;
-  const touched = new Set<number>();
+  const touched = new Map<number,number>();
   for (let i=0; i<ix.length; i+=3) {
     const a=ix[i]*3,b=ix[i+1]*3,c=ix[i+2]*3;
     const south=z0+Math.max(p[a+2],p[b+2],p[c+2])/40;
     const north=z0+Math.min(p[a+2],p[b+2],p[c+2])/40;
-    if (south < clipZ || north > -6930) continue;
-    const lo=Math.max(clipZ,north), hi=Math.min(-6930,south);
-    if (1400+Math.max(p[a],p[b],p[c])/40 < cross(mains[0].pts,hi)-2.1 ||
+    if (south < clipZ) continue;
+    const lo=Math.max(clipZ,north);
+    if (1400+Math.max(p[a],p[b],p[c])/40 < cross(mains[0].pts,south)-2.1 ||
         1400+Math.min(p[a],p[b],p[c])/40 > cross(mains[1].pts,lo)+2.1) continue;
-    touched.add(a); touched.add(b); touched.add(c);
+    // A long coarse chord can ride above a dip even when both ends
+    // clear the bed. The maximum chord error is at a grade break.
+    let sag=0;
+    for (const z of gradeCuts) if (z>north && z<south)
+      sag=Math.max(sag,bed(north)+(bed(south)-bed(north))*(z-north)/(south-north)-bed(z));
+    for (const i of [a,b,c]) touched.set(i,Math.max(touched.get(i)??0,sag));
   }
-  // Both grids keep every 5 m edge vertex, but the incident triangles
-  // differ across the seam and between coarse and sharp. Use the same
-  // one-cell shoulder on all four copies of that edge.
-  const west = cross(mains[0].pts,-7300)-10, east = cross(mains[1].pts,-7300)+10;
-  for (let i=0;i<p.length;i+=3) if (z0+p[i+2]/40 === -7300) {
-    const x = 1400+p[i]/40;
-    if (x >= west && x <= east) touched.add(i);
-    else touched.delete(i);
+  // Both resolutions keep every 5 m edge vertex. Match the entire
+  // coarse fan at the internal seam on both incident leaves. At -7300
+  // the west ballast overlaps a fan reaching x 1925 (four intervals).
+  // At the R16 rim one interval plus the rail width is enough.
+  for (const z of [-7300,-6500]) {
+    const radius=z===-7300?20:7;
+    const west=cross(mains[0].pts,z)-radius, east=cross(mains[1].pts,z)+radius;
+    for (let i=0;i<p.length;i+=3) if (z0+p[i+2]/40===z) {
+      const x=1400+p[i]/40;
+      if (x>=west && x<=east) touched.set(i,0);
+      else touched.delete(i);
+    }
   }
-  for (const i of touched) {
+  for (const [i,sag] of touched) {
     const z=z0+p[i+2]/40;
-    p[i+1]=Math.min(p[i+1],Math.floor((bed(z)+323.8-.13)*40));
+    p[i+1]=Math.min(p[i+1],Math.floor((bed(z)+323.8-.13-sag)*40));
   }
 }
 

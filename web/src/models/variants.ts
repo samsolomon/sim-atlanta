@@ -5,6 +5,17 @@
  * its family with the matching control preset. Nothing here changes what City draws.
  */
 
+import type { CarPaint } from '../vignette/car-parts';
+import { COMPACT_SUV_PAINTS } from '../vignette/road-compact-suv';
+import { ELECTRIC_HATCH_PAINTS } from '../vignette/road-electric-hatch';
+import { HATCHBACK_PAINTS } from '../vignette/road-hatchback';
+import { MIDSIZE_SEDAN_PAINTS } from '../vignette/road-midsize-sedan';
+import { MINIVAN_PAINTS } from '../vignette/road-minivan';
+import { FULL_SIZE_SUV_PAINTS } from '../vignette/road-full-size-suv';
+import { OFFROAD_SUV_PAINTS } from '../vignette/road-offroad-suv';
+import { ELECTRIC_CROSSHATCH_PAINTS } from '../vignette/road-electric-crosshatch';
+import { THREE_ROW_SUV_PAINTS } from '../vignette/road-three-row-suv';
+
 export interface VariantControl {
   key: string;
   legend: string;
@@ -25,6 +36,10 @@ const load = (...options: [string, string][]): VariantControl =>
 const choice = (key: string, legend: string, ...options: [string, string][]): VariantControl =>
   ({ key, legend, options: options.map(([value, label]) => ({ value, label })) });
 
+/** One button per colour in the maker's catalogue. */
+const paints = (list: Record<string, CarPaint>): VariantControl =>
+  choice('paint', 'Paint', ...Object.entries(list).map(([id, { name }]): [string, string] => [id, name]));
+
 /** Well-car container sets: lower and upper box colours. A single stack shows the lower box only. */
 export const WELL_CONTAINER_SETS: Record<string, [string, string]> = {
   whiteRed: ['#d6d4cc', '#8b3a2e'],
@@ -33,6 +48,51 @@ export const WELL_CONTAINER_SETS: Record<string, [string, string]> = {
 };
 
 export const VARIANT_FAMILIES: readonly VariantFamily[] = [
+  {
+    id: 'compactSuv', label: 'Compact SUV (CR-V-like)',
+    controls: [paints(COMPACT_SUV_PAINTS)],
+    members: [{ id: 'compactSuv', state: { paint: 'white' } }],
+  },
+  {
+    id: 'threeRowSuv', label: 'Three-row SUV (Telluride-like)',
+    controls: [paints(THREE_ROW_SUV_PAINTS)],
+    members: [{ id: 'threeRowSuv', state: { paint: 'white' } }],
+  },
+  {
+    id: 'electricHatch', label: 'Small electric hatch (R3-like, as revealed)',
+    controls: [paints(ELECTRIC_HATCH_PAINTS)],
+    members: [{ id: 'electricHatch', state: { paint: 'sage' } }],
+  },
+  {
+    id: 'hatchback', label: 'Hatchback (Civic-like)',
+    controls: [paints(HATCHBACK_PAINTS)],
+    members: [{ id: 'hatchback', state: { paint: 'white' } }],
+  },
+  {
+    id: 'midsizeSedan', label: 'Midsize sedan (Camry-like)',
+    controls: [paints(MIDSIZE_SEDAN_PAINTS)],
+    members: [{ id: 'midsizeSedan', state: { paint: 'white' } }],
+  },
+  {
+    id: 'minivan', label: 'Minivan (Odyssey-like)',
+    controls: [paints(MINIVAN_PAINTS)],
+    members: [{ id: 'minivan', state: { paint: 'white' } }],
+  },
+  {
+    id: 'fullSizeSuv', label: 'Full-size SUV (Tahoe-like)',
+    controls: [paints(FULL_SIZE_SUV_PAINTS)],
+    members: [{ id: 'fullSizeSuv', state: { paint: 'white' } }],
+  },
+  {
+    id: 'offroadSuv', label: 'Off-road SUV (Wrangler-like)',
+    controls: [paints(OFFROAD_SUV_PAINTS)],
+    members: [{ id: 'offroadSuv', state: { paint: 'white' } }],
+  },
+  {
+    id: 'electricCrosshatch', label: 'Electric crossover hatch (IONIQ 5-like)',
+    controls: [paints(ELECTRIC_CROSSHATCH_PAINTS)],
+    members: [{ id: 'electricCrosshatch', state: { paint: 'white' } }],
+  },
   {
     id: 'r2Like', label: 'Electric SUV (R2-like)',
     controls: [choice('paint', 'Paint', ['silver', 'Silver'], ['green', 'Green'], ['white', 'White'],

@@ -42,7 +42,7 @@ it('changes only the submitted suffix when the R16 owner changes',()=>{
   way.dispose();
 });
 
-it('lowers the two incident leaf meshes together but leaves the board rim and remote land alone',()=>{
+it('lowers the two incident leaf meshes together and shares the rail cut with the R16 rim',()=>{
   function cut(key:string) {
     const {p,index}=railGrid(800,()=>12000);
     const g=new BufferGeometry();
@@ -53,11 +53,24 @@ it('lowers the two incident leaf meshes together but leaves the board rim and re
   }
   const north=cut('0/40/30'),south=cut('0/40/31');
   expect(south(109,0)).toBeLessThan(12000);
+  expect(south(105,0)).toBeLessThan(12000);
+  expect(south(5,160)).toBeLessThan(12000);
   for(let i=0;i<=160;i++) {
     expect(north(i,160)).toBe(south(i,0));
-    expect(south(i,160)).toBe(12000);
+    if (i<4 || i>7) expect(south(i,160)).toBe(12000);
     expect(south(0,i)).toBe(12000);
   }
+});
+
+it('carves the interior grade dip below a 50 m coarse chord south of Garson',()=>{
+  const g=new BufferGeometry();
+  const p=new Uint16Array([450,300,100, 450,300,150, 500,300,100].map(x=>x*40));
+  g.setAttribute('position',new BufferAttribute(p,3,true));
+  g.setIndex([0,1,2]);
+  railCut('0/40/31',g);
+  // Barycentric height at (1879,-7186), inside this face.
+  const atDip=(p[1]*.14+p[4]*.28+p[7]*.58)/40-323.8;
+  expect(atDip).toBeLessThan(bed(-7186));
 });
 
 const backing = new URL('../../../public/data/scene/placeholder/far/r16.bin.gz',import.meta.url);

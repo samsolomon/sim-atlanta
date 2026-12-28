@@ -18,6 +18,16 @@ import { COUPLER_GAP, planPassage, type LineProfile } from '../city/freight-cons
 import { NORCROSS_PROFILE } from '../city/brookwood-freight';
 import { s70Geometry } from '../vignette/streetcar';
 import { roadSemiGeometry, SEMI_LENGTH } from '../vignette/road-semi';
+import type { CarPaint } from '../vignette/car-parts';
+import { THREE_ROW_SUV, THREE_ROW_SUV_PAINTS, roadThreeRowSuvGeometry } from '../vignette/road-three-row-suv';
+import { ELECTRIC_HATCH, ELECTRIC_HATCH_PAINTS, roadElectricHatchGeometry } from '../vignette/road-electric-hatch';
+import { HATCHBACK, HATCHBACK_PAINTS, roadHatchbackGeometry } from '../vignette/road-hatchback';
+import { MIDSIZE_SEDAN, MIDSIZE_SEDAN_PAINTS, roadMidsizeSedanGeometry } from '../vignette/road-midsize-sedan';
+import { MINIVAN, MINIVAN_PAINTS, roadMinivanGeometry } from '../vignette/road-minivan';
+import { FULL_SIZE_SUV, FULL_SIZE_SUV_PAINTS, roadFullSizeSuvGeometry } from '../vignette/road-full-size-suv';
+import { OFFROAD_SUV, OFFROAD_SUV_PAINTS, roadOffroadSuvGeometry } from '../vignette/road-offroad-suv';
+import { ELECTRIC_CROSSHATCH, ELECTRIC_CROSSHATCH_PAINTS, roadElectricCrosshatchGeometry } from '../vignette/road-electric-crosshatch';
+import { COMPACT_SUV, COMPACT_SUV_PAINTS, roadCompactSuvGeometry } from '../vignette/road-compact-suv';
 import { roadModelYGeometry } from '../vignette/road-model-y';
 import { CROSSOVER_LENGTH, CROSSOVER_PAINTS, roadElectricCrossoverGeometry } from '../vignette/road-electric-crossover';
 import { R2_LENGTH, R2_PAINTS, roadR2LikeGeometry } from '../vignette/road-r2-like';
@@ -93,6 +103,15 @@ const models = {
   semi589: 'Long-hood sleeper tractor · 53 ft dry van',
   modelYPremium: 'Electric crossover (2026 Premium study)',
   modelYLike: 'Electric crossover (Model Y-like)',
+  compactSuv: 'Compact SUV (CR-V-like)',
+  threeRowSuv: 'Three-row SUV (Telluride-like)',
+  electricHatch: 'Small electric hatch (R3-like, as revealed)',
+  hatchback: 'Hatchback (Civic-like)',
+  midsizeSedan: 'Midsize sedan (Camry-like)',
+  minivan: 'Minivan (Odyssey-like)',
+  fullSizeSuv: 'Full-size SUV (Tahoe-like)',
+  offroadSuv: 'Off-road SUV (Wrangler-like)',
+  electricCrosshatch: 'Electric crossover hatch (IONIQ 5-like)',
   r2Like: 'Electric SUV (R2-like)',
   robotaxi: 'Electric crossover robotaxi',
   f150: '2027 F-150 pickup',
@@ -509,6 +528,44 @@ function setJoint() {
 }
 jointSlider.oninput = setJoint;
 document.getElementById('joint-reset')!.onclick = () => { jointSlider.value = '0'; setJoint(); };
+/** A road car packed in white, painted by its instance colour as City traffic does. High and Low share the lab's Detail control. */
+/** The shaped road cars: how each is built, its paints, what it is and its study. */
+const ROAD_CARS = {
+  compactSuv: { build: roadCompactSuvGeometry, paints: COMPACT_SUV_PAINTS, doc: 'road-compact-suv.md',
+    text: `A ${COMPACT_SUV.length.toFixed(2)} m compact SUV in the shape of a 2026 CR-V EX-L.` },
+  threeRowSuv: { build: roadThreeRowSuvGeometry, paints: THREE_ROW_SUV_PAINTS, doc: 'road-three-row-suv.md',
+    text: `A ${THREE_ROW_SUV.length.toFixed(2)} m three-row SUV in the shape of a 2027 Telluride S.` },
+  electricHatch: { build: roadElectricHatchGeometry, paints: ELECTRIC_HATCH_PAINTS, doc: 'road-electric-hatch.md',
+    text: `A ${ELECTRIC_HATCH.length.toFixed(2)} m electric hatchback in the shape of the Rivian R3 as revealed in 2024. It is not on sale, and only its wheelbase is confirmed.` },
+  hatchback: { build: roadHatchbackGeometry, paints: HATCHBACK_PAINTS, doc: 'road-hatchback.md',
+    text: `A ${HATCHBACK.length.toFixed(2)} m hatchback in the shape of a 2026 Civic Hatchback Sport.` },
+  midsizeSedan: { build: ({ near, lean }: { near: boolean; lean: boolean }) => near ? vehicleGeometry('sedan') : roadMidsizeSedanGeometry({ city: lean }),
+    paints: MIDSIZE_SEDAN_PAINTS, doc: 'road-midsize-sedan.md',
+    text: `A midsize sedan. High is City’s sedan, a ${LENGTH.sedan.toFixed(2)} m 2017 Camry shape. Low is lighter, a ${MIDSIZE_SEDAN.length.toFixed(2)} m 2026 Camry LE shape.` },
+  minivan: { build: roadMinivanGeometry, paints: MINIVAN_PAINTS, doc: 'road-minivan.md',
+    text: `A ${MINIVAN.length.toFixed(2)} m minivan in the shape of a 2026 Odyssey EX-L.` },
+  fullSizeSuv: { build: roadFullSizeSuvGeometry, paints: FULL_SIZE_SUV_PAINTS, doc: 'road-full-size-suv.md',
+    text: `A ${FULL_SIZE_SUV.length.toFixed(2)} m full-size SUV in the shape of a 2026 Tahoe LT.` },
+  offroadSuv: { build: roadOffroadSuvGeometry, paints: OFFROAD_SUV_PAINTS, doc: 'road-offroad-suv.md',
+    text: `A ${OFFROAD_SUV.length.toFixed(2)} m four-door off-roader in the shape of a 2026 Wrangler Sport S.` },
+  electricCrosshatch: { build: roadElectricCrosshatchGeometry, paints: ELECTRIC_CROSSHATCH_PAINTS, doc: 'road-electric-crosshatch.md',
+    text: `A ${ELECTRIC_CROSSHATCH.length.toFixed(2)} m electric crossover hatch in the shape of a 2026 IONIQ 5 SEL.` },
+};
+function roadCar(geometry: THREE.BufferGeometry, paints: Record<string, CarPaint>, text: string, doc: string) {
+  document.getElementById('tier')!.hidden = false;
+  const car = new THREE.InstancedMesh(geometry, vehicleMaterial(night), 1);
+  car.setMatrixAt(0, new THREE.Matrix4());
+  car.setColorAt(0, new THREE.Color((paints[variantState.paint] ?? Object.values(paints)[0]).hex));
+  car.castShadow = car.receiveShadow = true;
+  cars = [car];
+  scene.add(car);
+  const blurb = document.getElementById('blurb')!;
+  blurb.textContent = text;
+  const link = document.createElement('a');
+  link.href = `https://github.com/samsolomon/sim-atlanta/blob/main/docs/${doc}`;
+  link.textContent = 'Dimensions and reference photos';
+  blurb.append(link);
+}
 function build() {
   trailer = undefined;
   strip?.dispose();
@@ -531,6 +588,7 @@ function build() {
   for (const c of cars) {
     c.customDepthMaterial?.dispose();
     scene.remove(c);
+    if (c instanceof THREE.InstancedMesh) c.dispose();
     c.geometry.dispose();
     const materials = Array.isArray(c.material) ? c.material : [c.material];
     for (const material of materials) retiredMaterials.add(material);
@@ -572,11 +630,13 @@ function build() {
     document.title = item.name + ' · Model Lab · Sim Atlanta';
     document.getElementById('blurb')!.textContent = item.description;
     landmarkScene = createLandmarkScene(model, treeQuality === 'low');
-    if (model === 'armour-shop') {
+    const wide = 'wide' in item && item.wide;
+    ground.visible = !wide; // wide sites bring their own sloping stage
+    if (model === 'armour-shop' || wide) {
       const bounds = new THREE.Box3().setFromObject(landmarkScene.group);
       const sphere = bounds.getBoundingSphere(new THREE.Sphere());
       const padding = 25;
-      const presetFar = Math.max(...Object.values(LANDMARKS[model].views).map(({ pos }) =>
+      const presetFar = Math.max(...Object.values(LANDMARKS[model as LandmarkKind].views).map(({ pos }) =>
         sphere.center.distanceTo(new THREE.Vector3(...pos)) + sphere.radius + padding));
       // The in-app view fits the camera to the stage and raises far itself; a tier rebuild must not lower it.
       camera.far = embedded ? Math.max(camera.far, presetFar) : presetFar;
@@ -795,6 +855,12 @@ function build() {
     blurb.append(link);
     return;
   }
+  if (model in ROAD_CARS) {
+    const { build: buildCar, paints, text, doc } = ROAD_CARS[model as keyof typeof ROAD_CARS];
+    // `&form=city` with Low shows the smaller form made for City traffic.
+    roadCar(buildCar({ near: treeQuality === 'high', lean: labParams.get('form') === 'city' }), paints, `${text} No badges or lettering. `, doc);
+    return;
+  }
   if (model === 'r2Like') {
     const paint = R2_PAINTS[variantState.paint as keyof typeof R2_PAINTS] ?? R2_PAINTS.silver;
     const suv = new THREE.Mesh(roadR2LikeGeometry(paint), vehicleMaterial(night));
@@ -934,7 +1000,7 @@ function fitNearPlane() {
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 /** `near` defaults to the lab's 0.1 m; the swatches' City-distance view uses City's 20 m so the ink matches. */
-type ViewPreset = { pos: [number, number, number]; target: [number, number, number]; fov: number; near?: number };
+type ViewPreset = { pos: [number, number, number]; target: [number, number, number]; fov: number; near?: number; minAspect?: number };
 /**
  * The 20-well intermodal strip, keyed by the Lab's View buttons: ¾ front (the initial view) is a
  * close run of cars, Front and Rear are each half of the train side-on, Side is the whole train
@@ -1050,10 +1116,11 @@ function fitModel(animate: boolean) {
 document.addEventListener('lab-layout', () => fitModel(true));
 
 function viewFov(fov: number) {
-  if (embedded || model !== 'armour-shop' || (activePreset !== 'Front' && activePreset !== 'Top')) return fov;
-  // The standalone sidebar can narrow the stage. Keep the full yard in the wide presets.
+  // The standalone sidebar can narrow the stage. Keep the full width in the wide presets.
+  const minAspect = presets[activePreset]?.minAspect;
+  if (embedded || !minAspect) return fov;
   return THREE.MathUtils.radToDeg(2 * Math.atan(
-    Math.tan(THREE.MathUtils.degToRad(fov / 2)) * Math.max(1, 1.45 / camera.aspect),
+    Math.tan(THREE.MathUtils.degToRad(fov / 2)) * Math.max(1, minAspect / camera.aspect),
   ));
 }
 
@@ -1100,7 +1167,7 @@ function resize() {
   renderer.setSize(w, h, false);
   composer.setSize(w, h);
   camera.aspect = w / Math.max(1, h);
-  if (!embedded && model === 'armour-shop' && activePreset) camera.fov = viewFov(presets[activePreset].fov);
+  if (!embedded && activePreset && presets[activePreset]) camera.fov = viewFov(presets[activePreset].fov);
   camera.updateProjectionMatrix();
   const pr = renderer.getPixelRatio();
   ink.uniforms.uTexel.value.set(1 / (w * pr), 1 / (h * pr));
@@ -1312,7 +1379,7 @@ function setModel(id: Model) {
     }
   }
   camera.far = id === 'crescent' ? 1800 : isLandmark(id) ? 900 : 400;
-  presets = isLandmark(id) ? LANDMARKS[id].views : id === 'freightIntermodal' ? STRIP_VIEWS : isMaterial(id) ? MATERIAL_VIEWS : isHouse(id) ? HOUSE_VIEWS : isLandscape(id) ? LANDSCAPE_VIEWS : id === 'crescent' || id === 's70' || isFreightModel(id) || isPassengerUnit(id) ? passengerViews : ({ cq400: TRAIN_VIEWS, xn40: BUS_VIEWS, xn40Rapid: BUS_VIEWS, xpressCoach: BUS_VIEWS, xe60: passengerViews, semi589: SEMI_VIEWS, f150: PICKUP_VIEWS, r2Like: R2_VIEWS, robotaxi: TAXI_VIEWS, modelYLike: CROSSOVER_VIEWS, modelYPremium: CROSSOVER_VIEWS, walker: FIGURE_VIEWS, cyclist: FIGURE_VIEWS, generic: TRAIN_VIEWS, ginkgo: TRAIN_VIEWS } as Record<string, Record<string, ViewPreset>>)[id];
+  presets = isLandmark(id) ? LANDMARKS[id].views : id === 'freightIntermodal' ? STRIP_VIEWS : isMaterial(id) ? MATERIAL_VIEWS : isHouse(id) ? HOUSE_VIEWS : isLandscape(id) ? LANDSCAPE_VIEWS : id === 'crescent' || id === 's70' || isFreightModel(id) || isPassengerUnit(id) ? passengerViews : ({ cq400: TRAIN_VIEWS, xn40: BUS_VIEWS, xn40Rapid: BUS_VIEWS, xpressCoach: BUS_VIEWS, xe60: passengerViews, semi589: SEMI_VIEWS, f150: PICKUP_VIEWS, compactSuv: R2_VIEWS, threeRowSuv: R2_VIEWS, electricHatch: R2_VIEWS, hatchback: R2_VIEWS, midsizeSedan: R2_VIEWS, minivan: R2_VIEWS, fullSizeSuv: R2_VIEWS, offroadSuv: R2_VIEWS, electricCrosshatch: R2_VIEWS, r2Like: R2_VIEWS, robotaxi: TAXI_VIEWS, modelYLike: CROSSOVER_VIEWS, modelYPremium: CROSSOVER_VIEWS, walker: FIGURE_VIEWS, cyclist: FIGURE_VIEWS, generic: TRAIN_VIEWS, ginkgo: TRAIN_VIEWS } as Record<string, Record<string, ViewPreset>>)[id];
   modelSelect.value = entry;
   renderingButtons();
   document.querySelectorAll<HTMLButtonElement>('[data-model]').forEach(button =>
@@ -1371,7 +1438,7 @@ function variantControls() {
   document.getElementById('title')!.textContent = title;
   document.title = title + ' · Model Lab · Sim Atlanta';
 }
-for (const [group, ids] of [['vehicles', ['cq400', 's70', 'xn40', 'xn40Rapid', 'xpressCoach', 'xe60', 'semi589', 'f150', 'modelYLike', 'modelYPremium', 'r2Like', 'robotaxi', ...Object.keys(freightModels) as (keyof typeof freightModels)[], ...Object.keys(stockNames) as (keyof typeof stockNames)[], 'crescent']], ['consists', ['freightIntermodal']], ['people', ['walker', 'cyclist']], ['trees', ['generic', 'ginkgo', ...LOOKS.map(l => l.species.id as Model), 'lineup' as Model]], ['landscape', Object.keys(LANDSCAPE_KINDS) as LandscapeKind[]], ['houses', Object.keys(HOUSE_KINDS) as HouseKind[]], ['landmarks', Object.keys(LANDMARKS)], ['materials', Object.keys(MATERIAL_KINDS) as MaterialKind[]]] as const) {
+for (const [group, ids] of [['vehicles', ['cq400', 's70', 'xn40', 'xn40Rapid', 'xpressCoach', 'xe60', 'semi589', 'f150', 'compactSuv', 'threeRowSuv', 'electricHatch', 'hatchback', 'midsizeSedan', 'minivan', 'fullSizeSuv', 'offroadSuv', 'electricCrosshatch', 'modelYLike', 'modelYPremium', 'r2Like', 'robotaxi', ...Object.keys(freightModels) as (keyof typeof freightModels)[], ...Object.keys(stockNames) as (keyof typeof stockNames)[], 'crescent']], ['consists', ['freightIntermodal']], ['people', ['walker', 'cyclist']], ['trees', ['generic', 'ginkgo', ...LOOKS.map(l => l.species.id as Model), 'lineup' as Model]], ['landscape', Object.keys(LANDSCAPE_KINDS) as LandscapeKind[]], ['houses', Object.keys(HOUSE_KINDS) as HouseKind[]], ['landmarks', Object.keys(LANDMARKS)], ['materials', Object.keys(MATERIAL_KINDS) as MaterialKind[]]] as const) {
   const list = document.getElementById(group)!;
   const options = document.createElement('optgroup');
   options.label = list.querySelector('h2')!.textContent!;
