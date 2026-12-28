@@ -45,7 +45,7 @@ it.each([
   expect(roof(-188, -4185)).toBeCloseTo(382.4, 1); // lightwell crown
   const foot = new Box3().setFromObject(result.group).min.y + 323.8;
   expect(foot).toBeCloseTo(262.4 - .35, 2);
-  // The stone podium's top, and the lowest glazing: every window starts just above the floor.
+  // The stone podium's top, a window row just above the floor, and windows down the Fowler side.
   const heights: number[] = [];
   result.group.traverse(o => {
     if (!(o instanceof Mesh)) return;
@@ -53,7 +53,9 @@ it.each([
     for (let i = 0; i < position.count; i++) heights.push(new Vector3().fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).y + 323.8);
   });
   expect(heights.some(y => Math.abs(y - (floor + 16.5)) < .01)).toBe(true);
+  expect(heights.some(y => y > floor + .5 && y < floor + 1.5)).toBe(true);
+  // Fowler Street is at 262.4: the lowest glazing is within one storey or so of it, above ground.
   const glazing = Math.min(...heights.filter(y => y > foot + .1));
-  expect(glazing - floor).toBeGreaterThan(.5);
-  expect(glazing - floor).toBeLessThan(1.5);
+  expect(glazing).toBeGreaterThan(262.4);
+  expect(glazing).toBeLessThan(262.4 + 5.5);
 });

@@ -62,6 +62,19 @@ export function createSeventeenthTower(buildings: VBuilding[], site: VBuilding, 
   });
   const shoulder = ROOFS.shoulder;
   const crownBase = shoulder - 4;
+  // Where the ground falls away below the landing (Fowler Street), the windows and the central
+  // glazing carry on down to it, in the same row heights as the storeys above.
+  faces(perimeter, false, (a, b) => {
+    const ground = Math.min(...[0, 0.5, 1].map(t =>
+      grid.sample(origin[0] + a[0] + t * (b[0] - a[0]), origin[1] + a[1] + t * (b[1] - a[1])) ?? floor));
+    const central = [a, b].every(([x, z]) => spine.some(([sx, sz]) => x === sx && z === sz));
+    const pitch = central ? (crownBase - floor - 0.5) / 22 : (podium - floor - 0.8) / 4;
+    const rows = Math.floor((floor - ground) / pitch);
+    if (rows < 1) return;
+    const lo = floor + 0.5 - rows * pitch;
+    if (central) shell.facade(a, b, lo, floor + 0.5, rows, 2.9, 0.95, 0.92, ['#597178', '#627c80'], 0.075);
+    else shell.facade(a, b, lo, floor + 0.5, rows, 3.5, 0.5, 0.62, glass, 0.13);
+  });
   // Pale stone piers about 1.7 m apart frame narrow office windows on the west wing.
   shell.prism(west, podium, ROOFS.west, '#cfc6b7', '#81847e');
   faces(west, true, (a, b) => shell.facade(a, b, podium, ROOFS.west - 0.7, 17, 1.7, 0.5, 0.8, glass, 0.08));
