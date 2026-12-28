@@ -6,6 +6,7 @@ import { MIDSIZE_PICKUP, MIDSIZE_PICKUP_PAINTS, roadMidsizePickupGeometry } from
 import { COMPACT_CROSSOVER, COMPACT_CROSSOVER_PAINTS, roadCompactCrossoverGeometry } from './road-compact-crossover';
 import { THREE_ROW_SUV, THREE_ROW_SUV_PAINTS, roadThreeRowSuvGeometry } from './road-three-row-suv';
 import { ELECTRIC_HATCH, ELECTRIC_HATCH_PAINTS, roadElectricHatchGeometry } from './road-electric-hatch';
+import { ELECTRIC_SUV, ELECTRIC_SUV_PAINTS, roadElectricSuvGeometry } from './road-electric-suv';
 import { MIDSIZE_SEDAN, MIDSIZE_SEDAN_PAINTS, roadMidsizeSedanGeometry } from './road-midsize-sedan';
 import { MINIVAN, MINIVAN_PAINTS, roadMinivanGeometry } from './road-minivan';
 import { FULL_SIZE_SUV, FULL_SIZE_SUV_PAINTS, roadFullSizeSuvGeometry } from './road-full-size-suv';
@@ -19,6 +20,8 @@ const cars = [
   { name: 'compact crossover', build: roadCompactCrossoverGeometry, size: COMPACT_CROSSOVER, paints: COMPACT_CROSSOVER_PAINTS, tub: 0.84 },
   { name: 'three-row SUV', build: roadThreeRowSuvGeometry, size: THREE_ROW_SUV, paints: THREE_ROW_SUV_PAINTS, tub: 0.867 },
   { name: 'electric hatch', build: roadElectricHatchGeometry, size: ELECTRIC_HATCH, paints: ELECTRIC_HATCH_PAINTS, tub: 0.849, detailed: 1 },
+  // All eight of Rivian's colours, and the red asked for.
+  { name: 'electric SUV', build: roadElectricSuvGeometry, size: ELECTRIC_SUV, paints: ELECTRIC_SUV_PAINTS, tub: 0.85, detailed: 1, colours: 9 },
   { name: 'hatchback', build: roadHatchbackGeometry, size: HATCHBACK, paints: HATCHBACK_PAINTS, tub: 0.73 },
   // Its Low form is much lighter than the others', so four times Low would leave High a poor car.
   { name: 'midsize sedan', build: roadMidsizeSedanGeometry, size: MIDSIZE_SEDAN, paints: MIDSIZE_SEDAN_PAINTS, tub: 0.80, most: 2300, detailed: 2 },
@@ -28,7 +31,7 @@ const cars = [
   { name: 'electric crosshatch', build: roadElectricCrosshatchGeometry, size: ELECTRIC_CROSSHATCH, paints: ELECTRIC_CROSSHATCH_PAINTS, tub: 0.81 },
 ];
 
-describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width / 2 - .24, body: car.size.width, hood: car.size.length / 2 - .36, detailed: 0, most: 0, ...car })))('$name', ({ build, size, paints, tub, roof, chassis, body, hood, detailed, most }) => {
+describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width / 2 - .24, body: car.size.width, hood: car.size.length / 2 - .36, detailed: 0, most: 0, colours: 8, ...car })))('$name', ({ build, size, paints, tub, roof, chassis, body, hood, detailed, most, colours }) => {
   const low = build({ near: false }), high = build();
   it('keeps its Low and High budgets', () => {
     const l = carStats(low), h = carStats(high);
@@ -117,7 +120,7 @@ describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width 
           const [x, y] = [0, 1].map(k => [0, 1, 2].reduce((sum, v) => sum + p.getComponent(ix[f + v], k) / 3, 0));
           ray.set(new Vector3(x, y, dir * 6), new Vector3(0, 0, -dir));
           // A High lens may carry a small detail of its own. Low and City lenses don't, so nothing
-          // may cover them, except two dark details: the electric hatch's lamps are lit rings round a dark
+          // may cover them, except two dark details: the electric hatch's and electric SUV's lamps are lit rings round a dark
           // lens, and the sedan's tail lamps have a dark cut between their blades. Never paint.
           const first = ray.intersectObject(mesh)[0];
           const over = kind.getX(first.face!.a);
@@ -129,9 +132,9 @@ describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width 
       }
     }
   });
-  it('offers five to eight paints, tinting paint only', () => {
+  it('offers five to eight paints, or the full list from its maker, tinting paint only', () => {
     expect(Object.keys(paints).length).toBeGreaterThanOrEqual(5);
-    expect(Object.keys(paints).length).toBeLessThanOrEqual(8);
+    expect(Object.keys(paints).length).toBeLessThanOrEqual(colours);
     const c = high.getAttribute('color'), kind = high.getAttribute('aKind');
     // Paint is neutral in the mesh, so the instance colour alone decides the hue.
     for (let i = 0; i < c.count; i++) if (kind.getX(i) === 0) { expect(c.getX(i)).toBe(c.getY(i)); expect(c.getY(i)).toBe(c.getZ(i)); }

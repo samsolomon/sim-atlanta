@@ -1,0 +1,9 @@
+# The R2-like SUV, rebuilt
+
+Refs #1071. Study, sources, estimates and stills: [road-electric-suv.md](../road-electric-suv.md).
+
+- **Replaced everywhere:** the Model Lab (`?view=models&v=r2Like`, same link) and City traffic on both tiers. The old body, its test and its study are deleted.
+- **City:** High draws the close form, Low the City form. The R2 is still 1% of SUV slots and still shares one mesh with the Model Y.
+- **Canyon Red** is on the R2 and the R3-like hatch, marked assumed. In traffic it is 1 R2 in 20, and 1 in 4 of the clearly coloured R3s.
+- **Live with no switch.** It needs `pnpm data:bake`, a `web/dist` rebuild and a deploy. The map data is unchanged.
+- **Next:** the midsize pickup (Tacoma) redo, in its own PR.

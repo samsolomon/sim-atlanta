@@ -42,7 +42,7 @@ export const BODIES = {
   crosshatch: { build: roadElectricCrosshatchGeometry, size: ELECTRIC_CROSSHATCH, paints: ELECTRIC_CROSSHATCH_PAINTS, tones: {
     colour: { blue: 5, red: 4 }, light: { white: 3, sage: 3, grey: 2 }, dark: { black: 1 } } },
   electricHatch: { build: roadElectricHatchGeometry, size: ELECTRIC_HATCH, paints: ELECTRIC_HATCH_PAINTS, tones: {
-    colour: { green: 1 }, light: { sage: 3, white: 2, grey: 1 }, dark: { black: 1 } } },
+    colour: { green: 3, red: 1 }, light: { sage: 3, white: 2, grey: 1 }, dark: { black: 1 } } },
   minivan: { build: roadMinivanGeometry, size: MINIVAN, paints: MINIVAN_PAINTS, tones: {
     colour: { blue: 5, red: 4 }, light: { white: 2, silver: 2, sonic: 3, steel: 1 }, dark: { black: 1 } } },
   compactSuv: { build: roadCompactSuvGeometry, size: COMPACT_SUV, paints: COMPACT_SUV_PAINTS, tones: {

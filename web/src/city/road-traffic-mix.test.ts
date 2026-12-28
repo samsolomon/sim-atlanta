@@ -5,8 +5,9 @@ import { VAN_PAINT, vanPaintIndex } from '../vignette/vehicles';
 import { BOX_TRUCK } from '../vignette/road-trucks';
 import { roadSemiGeometry, SEMI_LENGTH } from '../vignette/road-semi';
 import { PICKUP_PAINTS, roadPickupLength } from '../vignette/road-f150';
-import { electricTrafficGeometry, robotaxiCourse } from './electric-traffic';
-import { electricKind, passengerKind, RoadTraffic, slotsFor, WORK_PICKUP_SHARE, type TrafficCourse } from './road-traffic';
+import { ELECTRIC_SUV_PAINTS } from '../vignette/road-electric-suv';
+import { electricPaint, electricTrafficGeometry, robotaxiCourse } from './electric-traffic';
+import { electricColor, electricKind, passengerKind, RoadTraffic, slotsFor, WORK_PICKUP_SHARE, type TrafficCourse } from './road-traffic';
 
 const course = (speedMps: number, truckShare: number, semiShare?: number): TrafficCourse => ({
   line: new Line([[0, 0], [2000, 0]]), roads: [], speedMps, dailyFlow: 60000, truckShare, semiShare,
@@ -226,10 +227,23 @@ describe('electric traffic', () => {
     }
   });
 
+  it('keeps Canyon Red rare on the R2 and every other paint near its share', () => {
+    const picks: string[] = [];
+    for (let i = 0; i < 65536; i++) if (electricKind('suv', i / 65536, false) === 'electricSuv') picks.push(electricColor('electricSuv', i / 65536, .5));
+    const share = (hex: string, list: string[]) => list.filter(c => c === hex).length / list.length;
+    expect(picks.length).toBeGreaterThan(500);
+    for (const hex of new Set(electricPaint.electricSuv)) expect(Math.abs(share(hex, picks) - share(hex, electricPaint.electricSuv)), hex).toBeLessThan(.03);
+    // Rare, but there: about 1 in 20.
+    expect(share(ELECTRIC_SUV_PAINTS.red.hex, picks)).toBeGreaterThan(.02);
+    expect(share(ELECTRIC_SUV_PAINTS.red.hex, picks)).toBeLessThan(.08);
+    // A slot can sit just before the start of its road, or thousands of metres along it.
+    for (const phase of [-0.4, -12.7, -.00001, 0, 811.3, 6893.59]) expect(electricPaint.electricSuv, `${phase}`).toContain(electricColor('electricSuv', phase, .5));
+  });
+
   it('keeps each City variant in one compact vehicle mesh', () => {
     for (const kind of ['electricSuv', 'robotaxi'] as const) {
       const mesh = electricTrafficGeometry(kind);
-      expect(mesh.index!.count / 3).toBeLessThanOrEqual(384);
+      expect(mesh.index!.count / 3).toBeLessThanOrEqual(392);
       expect(mesh.groups).toHaveLength(0);
       expect(new Set(mesh.getAttribute('aKind').array)).toEqual(new Set([0, 1, 2, 3, 4]));
       mesh.dispose();

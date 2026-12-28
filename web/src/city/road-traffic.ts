@@ -99,8 +99,8 @@ function template(key: string, build: () => THREE.BufferGeometry) {
   if (!geometry) templates.set(key, geometry = build());
   return geometry.clone();
 }
-const carGeometry = (kind: StandaloneKind | VariantKind) => template(kind, () => kind === 'electricSuv' || kind === 'modelY' || kind === 'robotaxi'
-  ? electricTrafficGeometry(kind) : kindGeometry(kind));
+const carGeometry = (kind: StandaloneKind | VariantKind, quality: 'low' | 'high') => template(kind === 'electricSuv' ? `${kind} ${quality}` : kind,
+  () => kind === 'electricSuv' || kind === 'modelY' || kind === 'robotaxi' ? electricTrafficGeometry(kind, quality) : kindGeometry(kind));
 const bodyTemplate = (body: BodyId, quality: 'low' | 'high') => template(`${body} ${quality}`, () => bodyGeometry(body, quality));
 /** Build a fleet's bodies one per step, before the layer that draws them: together High's take about 150 ms on a Mac. */
 export function* fleetSteps(name: FleetName, quality: 'low' | 'high'): Build<void> {
@@ -239,6 +239,12 @@ interface Slot {
   /** A pickup eligible for the XL work-truck body. */
   work?: boolean;
   variant?: { kind: VariantKind; color?: THREE.Color };
+}
+
+/** The slot's own paint picks the electric one, except on the R2: its shares need an even draw, unlike the hash that picks R2 slots. */
+export function electricColor(kind: ElectricKind, phase: number, red: number) {
+  const palette = electricPaint[kind], at = kind === 'electricSuv' ? Math.floor(phase * 65536) * .6180339887 : red;
+  return palette[Math.floor((at - Math.floor(at)) * palette.length)];
 }
 
 export function electricKind(kind: Kind, phase: number, eligible: boolean): ElectricKind | undefined {
@@ -424,10 +430,7 @@ export class RoadTraffic {
       const kind = slot.work ? 'pickupXL' : opts.electric && electricKind(slot.kind, slot.phase, eligible.has(slot.lane));
       if (!kind) continue;
       if (kind === 'pickupXL') slot.variant = WORK_PICKUP_VARIANT;
-      else {
-        const palette = electricPaint[kind];
-        slot.variant = { kind, color: new THREE.Color(palette[Math.floor(slot.color.r * palette.length) % palette.length]) };
-      }
+      else slot.variant = { kind, color: new THREE.Color(electricColor(kind, slot.phase, slot.color.r)) };
       variantCounts.set(kind, (variantCounts.get(kind) ?? 0) + 1);
     }
     const fleet = fleetFor(opts.fleet, opts.quality);
@@ -455,7 +458,7 @@ export class RoadTraffic {
         const takesFar = kind === 'suv' && variantCounts.size > 0 && this.slots.some(s => s.kind === 'suv');
         if (!count && !(takesFar && i === 0)) continue;
         const capacity = takesFar ? this.slots.filter(s => s.kind === 'hatch' || s.kind === 'van' || s.batch!.startsWith('suv')).length : count;
-        const mesh = this.carMesh(body ? bodyTemplate(body, opts.quality) : carGeometry(kind as StandaloneKind), capacity, fade);
+        const mesh = this.carMesh(body ? bodyTemplate(body, opts.quality) : carGeometry(kind as StandaloneKind, opts.quality), capacity, fade);
         mesh.name = kind;
         if (body) mesh.userData.body = body;
         if (takesFar) this.farSuvs.push(mesh);
@@ -469,18 +472,18 @@ export class RoadTraffic {
     }
     for (const [kind, count] of variantCounts) {
       if (kind === 'electricSuv' || kind === 'modelY') continue;
-      const mesh = this.carMesh(carGeometry(kind), count, fade);
+      const mesh = this.carMesh(carGeometry(kind, opts.quality), count, fade);
       mesh.name = kind;
       this.variantMeshes.set(kind, mesh);
     }
     const suvKinds = (['electricSuv', 'modelY'] as const).filter(kind => variantCounts.has(kind));
     if (suvKinds.length) {
       const capacity = Math.max(...suvKinds.map(kind => variantCounts.get(kind)!));
-      const body = carGeometry(suvKinds[0]);
+      const body = carGeometry(suvKinds[0], opts.quality);
       const mesh = this.carMesh(body, capacity, fade);
       mesh.name = suvKinds[0];
       for (const kind of suvKinds) {
-        const geometry = kind === suvKinds[0] ? body : carGeometry(kind);
+        const geometry = kind === suvKinds[0] ? body : carGeometry(kind, opts.quality);
         for (const name of ['braking', 'tripOpacity']) {
           const attribute = body.getAttribute(name);
           if (attribute) geometry.setAttribute(name, attribute);

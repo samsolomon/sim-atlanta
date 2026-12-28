@@ -9,6 +9,7 @@ import type { CarPaint } from '../vignette/car-parts';
 import { COMPACT_SUV_PAINTS } from '../vignette/road-compact-suv';
 import { MIDSIZE_PICKUP_PAINTS } from '../vignette/road-midsize-pickup';
 import { COMPACT_CROSSOVER_PAINTS } from '../vignette/road-compact-crossover';
+import { ELECTRIC_SUV_PAINTS } from '../vignette/road-electric-suv';
 import { ELECTRIC_HATCH_PAINTS } from '../vignette/road-electric-hatch';
 import { HATCHBACK_PAINTS } from '../vignette/road-hatchback';
 import { MIDSIZE_SEDAN_PAINTS } from '../vignette/road-midsize-sedan';
@@ -124,8 +125,7 @@ export const VARIANT_FAMILIES: readonly VariantFamily[] = [
   },
   {
     id: 'r2Like', label: 'Electric SUV (R2-like)',
-    controls: [choice('paint', 'Paint', ['silver', 'Silver'], ['green', 'Green'], ['white', 'White'],
-      ['blue', 'Blue grey'], ['grey', 'Dark grey'], ['black', 'Black'])],
+    controls: [paints(ELECTRIC_SUV_PAINTS)],
     members: [{ id: 'r2Like', state: { paint: 'silver' } }],
   },
   {

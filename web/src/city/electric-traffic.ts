@@ -1,7 +1,6 @@
 import { roadModelYTrafficGeometry } from '../vignette/road-model-y';
-import { faceKit, packFaces, type V } from '../vignette/face-kit';
 import { TAXI_PAINTS, roadRobotaxiGeometry } from '../vignette/road-robotaxi';
-import { R2_LENGTH, R2_PAINTS } from '../vignette/road-r2-like';
+import { ELECTRIC_SUV_PAINTS, roadElectricSuvGeometry } from '../vignette/road-electric-suv';
 import type { TrafficCourse } from './road-traffic';
 
 export type ElectricKind = keyof typeof electricPaint;
@@ -20,47 +19,17 @@ export function robotaxiCourse(course: TrafficCourse) {
     road.pts.every(inZone)) && course.line.pts.every(inZone);
 }
 
+/** How many in twenty R2s wear each paint. Canyon Red is assumed, so it is the rarest (docs/road-electric-suv.md). */
+const suvPaint = { silver: 3, white: 3, grey: 3, green: 4, blue: 3, forest: 1, borealis: 1, black: 1, red: 1 };
 export const electricPaint = {
-  electricSuv: Object.values(R2_PAINTS),
+  electricSuv: Object.entries(suvPaint).flatMap(([name, n]) => Array<string>(n).fill(ELECTRIC_SUV_PAINTS[name].hex)),
   robotaxi: Object.values(TAXI_PAINTS),
   modelY: ['#f2f3f3', '#24262b', '#70777e', '#254662', '#831a29'],
 };
 
-// Reduced City bodies use the Lab silhouettes and lamps, with the same material attributes.
-export function electricTrafficGeometry(kind: ElectricKind) {
+// City bodies use the Lab silhouettes and lamps, with the same material attributes. The R2 has a close form for High.
+export function electricTrafficGeometry(kind: ElectricKind, quality: 'low' | 'high' = 'low') {
   if (kind === 'modelY') return roadModelYTrafficGeometry();
   if (kind === 'robotaxi') return roadRobotaxiGeometry('#ffffff', { near: false });
-  const kit = faceKit();
-  const half = R2_LENGTH / 2;
-  const width = .973, sill = 1.19, roof = 1.70;
-  const body = '#ffffff', glass = '#233443', dark = '#272b30';
-  const front = '#faf8ec', rear = '#ca252d';
-  const hull = ([z, w]: number[]): V[] => [
-    [-w * .82, .30, z], [w * .82, .30, z], [w, .53, z],
-    [w * .93, sill, z], [-w * .93, sill, z], [-w, .53, z],
-  ];
-  kit.skin([[-half, width * .83], [-half + .22, width], [half - .24, width],
-    [half, width * .82]].map(hull), body);
-  const cabin = (z: number, w: number, h: number): V[] => [
-    [-width * .89, sill - .01, z], [width * .89, sill - .01, z],
-    [w, h, z], [-w, h, z],
-  ];
-  kit.skin([
-    cabin(-half + .14, width * .72, roof - .12),
-    cabin(-1.65, width * .75, roof - .017),
-    cabin(.63, width * .74, roof),
-    cabin(1.19, width * .72, sill + .035),
-  ], glass);
-  const radius = .40;
-  for (const side of [-1, 1]) {
-    for (const z of [-1.43, 1.43]) {
-      const x = side * (width - .075);
-      kit.round(x, radius, z, 'x', [[-side * .085, radius], [side * .085, radius]], dark, 8);
-      kit.round(x, radius, z, 'x', [[side * .087, radius * .57], [side * .092, radius * .57]], '#a9aeb1', 7);
-    }
-  }
-  kit.lamp(0, sill - .13, half + .003, width * 1.5, .034, 'z', front);
-  kit.lamp(0, sill - .064, -half - .003, width * 1.5, .037, '-z', rear);
-  for (const x of [-.52, .52]) kit.lamp(x, sill - .13, half + .006, .10, .214, 'z', front);
-  return packFaces(kit.faces, c => c === body ? 0 : c === front ? 1 : c === rear ? 2 : c === glass ? 3 : 4, body);
+  return roadElectricSuvGeometry(quality === 'high' ? { near: true } : { near: false, lean: true });
 }

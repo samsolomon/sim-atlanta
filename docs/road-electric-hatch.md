@@ -28,4 +28,4 @@ The stadium lamps and light bar are the same family as the Lab's R2-like SUV. Th
 
 ## Paint
 
-Rivian has published no R3 colour list. The silver-green is estimated from the reveal car, and the white, black, gray and dark green are assumed. The Lab names them that way.
+Rivian has published no R3 colour list. **Canyon Red is assumed:** it is an R1 colour. The silver-green is estimated from the reveal car, and the white, black, gray and dark green are assumed. The Lab names them that way.
