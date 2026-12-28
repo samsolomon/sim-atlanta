@@ -7929,4 +7929,4 @@ Lenox Square is now a lab model: 2,935 triangles and 181 KB on Low, 3 draws, plu
 
 ## 2026-12-27 · Phipps Plaza group in the model lab
 
-The mall, its glass atrium dome, One Phipps Plaza, the Nobu Hotel and the block between are a lab group: 2,002 triangles and 124 KB on Low, 3 draws. The lidar is from 2018, so the mall's roofs are measured and the three newer buildings are estimated from floor counts and an as-built photo. Stills: [day](log/sonnet-malls/10-phipps-day.webp), [night](log/sonnet-malls/11-phipps-night.webp). Refs #1228.
+The mall, its glass atrium dome, One Phipps Plaza, the Nobu Hotel and the block between are a lab group: 1,978 triangles and 123 KB on Low, 3 draws. The lidar is from 2018, so the mall's roofs are measured and the three newer buildings are estimated from floor counts and an as-built photo. Stills: [day](log/sonnet-malls/10-phipps-day.webp), [night](log/sonnet-malls/11-phipps-night.webp). Refs #1228.

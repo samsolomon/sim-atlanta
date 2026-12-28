@@ -4,7 +4,7 @@ import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
 import { surfaces } from '../../materials';
 import { Builder, compactAttributes, rng, type P2 } from '../../vignette/geom';
 import type { VBuilding } from '../../vignette/world';
-import { boxInstances, deck, groundFrom, labStage, lettering, lowestGround, massing, rect, type Placed } from './mall-kit';
+import { boxInstances, deck, groundFrom, labStage, lowestGround, massing, rect, type Placed } from './mall-kit';
 
 /**
  * Phipps Plaza with One Phipps Plaza, the Nobu Hotel and the fitness block between them. Local +u
@@ -75,6 +75,15 @@ function gable(body: Builder, u0: number, v0: number, u1: number, v1: number, ba
       [[u1, eave, v0], [mid, eave + rise, v0], [mid, eave + rise, v1], [u1, eave, v1]]];
   body.box(u1 - u0 + 1, .8, v1 - v0 + 1, (u0 + u1) / 2, base + .4, (v0 + v1) / 2, '#dad9d2');
   sides.forEach(([a, b, c, d], i) => body.quad(a, b, c, d, i ? '#617f97' : '#829cae'));
+  // Close both ends above the eaves, facing outward.
+  const ridge = eave + rise;
+  if (alongU) {
+    body.tri([u0, eave, v0], [u0, eave, v1], [u0, ridge, mid], '#617f97');
+    body.tri([u1, eave, v1], [u1, eave, v0], [u1, ridge, mid], '#617f97');
+  } else {
+    body.tri([u1, eave, v0], [u0, eave, v0], [mid, ridge, v0], '#617f97');
+    body.tri([u0, eave, v1], [u1, eave, v1], [mid, ridge, v1], '#617f97');
+  }
 }
 /** The atrium's oval glass dome, the mall's signature from above. */
 function dome(body: Builder, lights: Builder, low: boolean) {
@@ -184,7 +193,7 @@ export function createPhippsPlaza(low: boolean, far = false) {
     facade([a, b], [c, d], grade(ONE_PHIPPS), officeTop - .4, low ? 6 : 13, low ? 12 : 4.6, .93, .78,
       ['#5d8496', '#6d94a4', '#557a8e'], .3);
   }
-  // Nobu: a dark tower with warm windows and a glazed crown floor carrying the hotel's name.
+  // Nobu: a dark tower with warm windows and a glazed crown floor, with no sign.
   const hotelTop = TOWER_TOPS.nobu, hotelBase = base(NOBU);
   prism(NOBU, hotelBase, hotelTop, '#37383a', '#6d6e6c', { wall: stucco });
   for (const edge of edges(NOBU)) {
@@ -195,15 +204,6 @@ export function createPhippsPlaza(low: boolean, far = false) {
       ['#56636b', '#4a555d', '#6a747a'], .28);
     facade([a, b], [c, d], hotelTop - 4.6, hotelTop - .6, 1, low ? 9 : 4.2, .9, .9, ['#7b8b94'], .8);
   }
-  // The name faces south-west, on the end wall from the last corner back to the first.
-  const [from, to] = [NOBU[0], NOBU[NOBU.length - 1]];
-  const run = Math.hypot(to[0] - from[0], to[1] - from[1]);
-  const du = (to[0] - from[0]) / run, dv = (to[1] - from[1]) / run;
-  const out: P2 = [-dv, du], centre: P2 = [(from[0] + to[0]) / 2 + out[0] * .25, (from[1] + to[1]) / 2 + out[1] * .25];
-  // `along` runs right to left for a viewer facing the wall.
-  lettering(lights, 'NOBU', 0, hotelTop - 8.4, 0, '#e9e6da',
-    (along, y) => [centre[0] - out[1] * along, y, centre[1] + out[0] * along], .5);
-
   // The fitness block: grey walls, brick piers, broad glazing and roof pools.
   const clubTop = TOWER_TOPS.fitness, clubBase = base(FITNESS);
   prism(FITNESS, clubBase, clubTop, '#77797b', '#c4c2ba', { wall: stucco });

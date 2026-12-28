@@ -8,11 +8,11 @@ The group is the mall with its oval atrium dome and glass rooflights, One Phipps
 
 | Form | Triangles | Draws | Geometry bytes (incl. instance data) | Textures |
 |---|---:|---:|---:|---:|
-| Full, Low (ceiling 3,500 / 4 / 180 KB) | 2,002 | 3 | 124,226 | 0 |
-| Full, High | 4,922 | 3 | 296,378 | 0 |
+| Full, Low (ceiling 3,500 / 4 / 180 KB) | 1,978 | 3 | 123,218 | 0 |
+| Full, High | 4,898 | 3 | 295,370 | 0 |
 | Far (both tiers) | 70 | 1 | 3,780 | 0 |
 
-**Running total against the 21,932 Low triangles free at the join** (this worker's models): Lenox 2,935 + Phipps 2,002 = **4,937 full**; far forms 60 + 70 = **130**.
+**Running total against the 21,932 Low triangles free at the join** (this worker's models): Lenox 2,935 + Phipps 1,978 = **4,913 full**; far forms 60 + 70 = **130**.
 
 Draws and programs are as for Lenox: shell, lamps and one instanced box. The shell uses the stucco and brick library surfaces. No textures. **City check for the instanced box (headless dev build, High and `q=low`, daytime):** yes, it is the same Lambert program as City's existing instance-coloured boxes **when it carries City's four scenery clipping planes**: added to the live City scene it reused program 61 (High) or 40 (Low), which 16 unnamed instance-coloured meshes already use, and compiled nothing. Without the planes it compiled one new program. `boxInstances` sets no planes, so placement must set them.
 
@@ -26,7 +26,7 @@ Draws and programs are as for Lenox: shell, lamps and one instanced box. The she
 - Renderings only, used as a cross-check: [AIA Atlanta, 2019](https://aiaatl.org/?p=4678)
 - Floors: One Phipps is 13 storeys ([topping-out report](https://rebusinessonline.com/simon-tops-out-365263-sf-one-phipps-plaza-office-tower-in-atlanta/))
 
-**Night lighting.** The only as-built evening photo found is at dusk: warm windows in all three new buildings, a lit hotel name, lit ground floors and path lamps. **No full-night photo of this group was found.** Window occupancy, the glowing dome and the deck lights are estimates.
+**Night lighting.** The only as-built evening photo found is at dusk: warm windows in all three new buildings, a lit hotel sign (not modelled), lit ground floors and path lamps. **No full-night photo of this group was found.** Window occupancy, the glowing dome and the deck lights are estimates.
 
 ## What is measured and what is estimated
 
@@ -34,7 +34,7 @@ Draws and programs are as for Lenox: shell, lamps and one instanced box. The she
 - From OSM: the four footprints.
 - Estimated: tower heights (One Phipps 55 m from 13 floors; Nobu 38 m and the fitness block 19 m by proportion in the dusk photo), rooflight sizes and positions (read from the aerial), the restaurant wing, the deck's outline and height, facade rhythms and colours, brick piers and the pale panel.
 - Illustrative: roof plant, deck poles, parked cars.
-- Left out: tenant and retailer signs (the hotel's own name is the only lettering), the park, streets, surface lots, neighbouring towers.
+- Left out: every sign and name, including the hotel's (operator names stay off buildings), the park, streets, surface lots, neighbouring towers.
 
 ## Placement notes
 

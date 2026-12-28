@@ -1,4 +1,4 @@
-import { Color, InstancedMesh, Mesh } from 'three';
+import { Color, InstancedMesh, Mesh, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
 import { GABLES, MALL, NOBU, ONE_PHIPPS, PATCHES, PYRAMIDS, TOWER_TOPS } from './phipps-plaza';
@@ -64,6 +64,26 @@ describe('Phipps Plaza lab group', () => {
           expect(foot, `${name} over the roof at ${u.toFixed(1)},${v.toFixed(1)}`).toBeCloseTo(roof, 3);
         }
       }
+    }
+  });
+
+  it('closes both ends of every gabled rooflight above its eaves', () => {
+    for (const low of [true, false]) {
+      const scene = createLandmarkScene('phipps-plaza', low);
+      scene.group.rotation.set(0, 0, 0); // cast in the mall's own frame
+      scene.group.updateMatrixWorld(true);
+      for (const [u0, v0, u1, v1, y] of GABLES) {
+        const alongU = u1 - u0 > v1 - v0;
+        const [lo, hi, mid] = alongU ? [u0, u1, (v0 + v1) / 2] : [v0, v1, (u0 + u1) / 2];
+        for (const [end, direction] of [[lo, 1], [hi, -1]]) {
+          const start = end - direction * .4, height = y + 1.6;
+          const ray = new Raycaster(
+            alongU ? new Vector3(start, height, mid) : new Vector3(mid, height, start),
+            alongU ? new Vector3(direction, 0, 0) : new Vector3(0, 0, direction), 0, .6);
+          expect(ray.intersectObject(scene.group, true).length, `rooflight at ${u0},${v0}, end ${end}`).toBeGreaterThan(0);
+        }
+      }
+      scene.dispose();
     }
   });
 
