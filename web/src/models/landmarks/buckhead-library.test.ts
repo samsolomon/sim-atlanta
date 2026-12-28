@@ -1,7 +1,7 @@
 import { Box3, Color, type Group, Mesh, type MeshLambertMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
-import { createBuckheadLibraryFar, LIBRARY_FRAME, SAIL_TOP, WASH } from './buckhead-library';
+import { createBuckheadLibraryFar, JOINT, LIBRARY_FRAME, PINS, SAIL_TOP, sailPoint, SLATE, WASH } from './buckhead-library';
 
 /** The night value the lit mesh's shader is actually handed. */
 function nightUniform(model: { group: Group }) {
@@ -62,19 +62,60 @@ describe('Buckhead Library in the Model Lab', () => {
     const [body, lit] = model.group.children as Mesh[];
     const position = body.geometry.getAttribute('position'), colors = body.geometry.getAttribute('color');
     const steel = new Color('#25272a'), color = new Color();
-    for (const x of [-17.4, -8.4, .6]) {
+    for (const [x, z] of PINS) {
       // Steel has to end on the underside of the upper sail, not merely near it.
       let head = 0;
       for (let i = 0; i < position.count; i++) {
         color.fromBufferAttribute(colors, i);
         if (Math.abs(color.r - steel.r) + Math.abs(color.g - steel.g) + Math.abs(color.b - steel.b) > .01) continue;
-        if (Math.hypot(position.getX(i) - x, position.getZ(i) - 32.5) < .4) head = Math.max(head, position.getY(i));
+        if (Math.hypot(position.getX(i) - x, position.getZ(i) - z) < .4) head = Math.max(head, position.getY(i));
       }
-      const hits = new Raycaster(new Vector3(x, 4, 32.5), new Vector3(0, 1, 0)).intersectObject(lit);
+      const hits = new Raycaster(new Vector3(x, 4, z), new Vector3(0, 1, 0)).intersectObject(lit);
       expect(hits.length, `sail over ${x}`).toBeGreaterThan(0);
       expect(Math.abs(hits[hits.length - 1].point.y - head), `support at ${x}`).toBeLessThan(.02);
     }
     model.dispose();
+  });
+
+  it('spreads each sail as a fan with an arched far edge', () => {
+    const model = createLandmarkScene('buckhead-library', false);
+    model.group.updateMatrixWorld(true);
+    const lit = model.group.children[1] as Mesh;
+    /** The highest sail drawn above a point of the upper sail. */
+    const height = (t: number, u: number) => {
+      const [x, , z] = sailPoint(0, t, u);
+      const hits = new Raycaster(new Vector3(x, 4.3, z), new Vector3(0, 1, 0)).intersectObject(lit);
+      return hits[hits.length - 1].point.y;
+    };
+    expect(height(.97, 0)).toBeGreaterThan((height(.97, -.45) + height(.97, .45)) / 2 + .8);
+    const width = (t: number) => Math.abs(sailPoint(0, t, .5)[2] - sailPoint(0, t, -.5)[2]);
+    expect(width(1)).toBeGreaterThan(8 * width(0));
+    model.dispose();
+  });
+
+  it('walls itself in one dark blue-grey slate with diagonal joints', () => {
+    const slate = new Color(SLATE), joint = new Color(JOINT);
+    expect(slate.b).toBeGreaterThan(slate.r);
+    for (const low of [true, false]) {
+      const model = createLandmarkScene('buckhead-library', low);
+      const body = model.group.children[0] as Mesh;
+      const position = body.geometry.getAttribute('position'), colors = body.geometry.getAttribute('color');
+      const is = (i: number, c: Color) => Math.hypot(colors.getX(i) - c.r, colors.getY(i) - c.g, colors.getZ(i) - c.b) < .01;
+      let joints = 0;
+      for (let i = 0; i < position.count; i += 3) {
+        // Every upright face of the two slate blocks is slate or joint: no scattered tiles.
+        const ys = [0, 1, 2].map(k => position.getY(i + k));
+        const behind = [0, 1, 2].every(k => position.getZ(i + k) < -9.5 && position.getY(i + k) <= 6.2);
+        const upright = Math.max(...ys) - Math.min(...ys) > .2;
+        if (behind && upright) expect(is(i, slate) || is(i, joint)).toBe(true);
+        if (!is(i, joint)) continue;
+        joints++;
+        expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(.1);
+      }
+      if (low) expect(joints).toBe(0);
+      else expect(joints).toBeGreaterThan(200);
+      model.dispose();
+    }
   });
 
   it('has a far form under 100 triangles', () => {

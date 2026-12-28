@@ -1,4 +1,4 @@
-import { Box3, type Group, Mesh, type MeshLambertMaterial, Raycaster, Vector3 } from 'three';
+import { Box3, Color, type Group, Mesh, type MeshLambertMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
 import { CHIMNEY_TOP, createStRegisFar, EAVE, REGIS_FRAME, WASH } from './st-regis';
@@ -89,6 +89,56 @@ describe('The St. Regis in the Model Lab', () => {
       }
     }
     model.dispose();
+  });
+
+  it('leaves the shaft walls nearly unlit between a lit base and crown', () => {
+    const model = createLandmarkScene('st-regis', true);
+    const [, lit] = model.group.children as Mesh[];
+    const position = lit.geometry.getAttribute('position'), wash = lit.geometry.getAttribute('aWash');
+    const stone = new Set<number>();
+    for (let i = 0; i < position.count; i += 3) {
+      const ys = [0, 1, 2].map(k => position.getY(i + k));
+      if (Math.min(...ys) !== 26 || Math.max(...ys) !== 71) continue;
+      stone.add(wash.getX(i));
+    }
+    expect(stone.size).toBe(1);
+    expect(Math.max(...stone)).toBeLessThan(.05);
+    expect(WASH.base).toBeGreaterThan(.3);
+    model.dispose();
+  });
+
+  it('lays the Low fountain flush with the paving', () => {
+    const model = createLandmarkScene('st-regis', true);
+    const [body] = model.group.children as Mesh[];
+    const position = body.geometry.getAttribute('position'), colors = body.geometry.getAttribute('color');
+    const water = new Color('#5f98a8');
+    let seen = 0;
+    for (let i = 0; i < position.count; i++) {
+      if (Math.hypot(colors.getX(i) - water.r, colors.getY(i) - water.g, colors.getZ(i) - water.b) > .01) continue;
+      seen++;
+      expect(position.getY(i)).toBeLessThan(.11);
+    }
+    expect(seen).toBeGreaterThan(0);
+    model.dispose();
+  });
+
+  it('roofs the far form as wide as its walls', () => {
+    const position = (createStRegisFar().children[0] as Mesh).geometry.getAttribute('position');
+    let x = 0, z = 0;
+    for (let i = 0; i < position.count; i++) {
+      if (Math.abs(position.getY(i) - EAVE) > .01) continue;
+      x = Math.max(x, position.getX(i));
+      z = Math.max(z, position.getZ(i));
+    }
+    const roof = new Set<string>();
+    const colors = (createStRegisFar().children[0] as Mesh).geometry.getAttribute('color');
+    const slate = new Color('#5c7b80');
+    for (let i = 0; i < position.count; i++) {
+      if (Math.hypot(colors.getX(i) - slate.r, colors.getY(i) - slate.g, colors.getZ(i) - slate.b) > .02) continue;
+      if (Math.abs(position.getY(i) - EAVE) < .01) roof.add(`${Math.abs(position.getX(i))},${Math.abs(position.getZ(i))}`);
+    }
+    expect([x, z]).toEqual([32, 12]);
+    expect([...roof]).toEqual(['32,12']);
   });
 
   it('has a far form under 100 triangles', () => {

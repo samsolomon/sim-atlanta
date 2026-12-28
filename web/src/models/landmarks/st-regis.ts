@@ -21,7 +21,7 @@ const STONE = '#d9d2c3', TRIM = '#eee9dc', GLASS = '#46525f', SLATE = '#5c7b80',
 const WING_ROOF = '#6f978f', PAVING = '#bdb7aa', WATER = '#5f98a8', HEDGE = '#557245', METAL = '#3a3d42';
 
 /** How hard night lights each surface: floodlit stone, the brighter crown, and lit or dark windows. */
-export const WASH = { stone: .22, crown: 1.1, lit: 15, dark: 0, canopy: 1.5 };
+export const WASH = { shaft: .02, base: .5, crown: 1.1, lit: 15, dark: 0, canopy: 1.5 };
 
 /** The tower plan: two end pavilions standing 2 m proud of the middle, front and back. */
 const PLAN: P2[] = [
@@ -80,12 +80,12 @@ function tower(parts: Parts) {
   const random = rng(8826);
   const window = () => random() < .62 ? WASH.lit : WASH.dark;
   for (const [i, f] of EDGES.entries()) {
-    for (const [y0, y1, weight] of [[0, BASE_TOP, WASH.stone], [BASE_TOP, SHAFT_TOP, WASH.stone * .8], [SHAFT_TOP, EAVE, WASH.crown]]) {
+    for (const [y0, y1, weight] of [[0, BASE_TOP, WASH.base], [BASE_TOP, SHAFT_TOP, WASH.shaft], [SHAFT_TOP, EAVE, WASH.crown]]) {
       panel(parts, f, 0, f.length, y0, y1, STONE, weight, 0);
     }
     // Cornices: over the base, under the crown and at the eaves.
     if (f.length < 3) continue;
-    for (const y of [BASE_TOP, SHAFT_TOP, EAVE - .9]) panel(parts, f, -.3, f.length + .3, y, y + .9, TRIM, WASH.stone, .3);
+    for (const y of [BASE_TOP, SHAFT_TOP, EAVE - .9]) panel(parts, f, -.3, f.length + .3, y, y + .9, TRIM, y === BASE_TOP ? WASH.base : WASH.shaft, .3);
 
     const centre = i === 2 || i === 8;
     const bays = centre ? (low ? 6 : 9) : Math.max(1, Math.round(f.length / (low ? 5.4 : 3.6)));
@@ -190,7 +190,7 @@ function grounds(parts: Parts) {
     const ring: P2[] = [[x0, -12], [x1, -12], [x1, -48], [x0, -48]];
     ring.forEach((p, i) => {
       const f = face(p, ring[(i + 1) % 4]);
-      panel(parts, f, 0, f.length, 0, 10, STONE, WASH.stone, 0);
+      panel(parts, f, 0, f.length, 0, 10, STONE, WASH.shaft, 0);
       if (i === 0) return;
       const bays = low ? 1 : Math.floor(f.length / 4);
       for (let k = 0; k < bays; k++) {
@@ -209,7 +209,8 @@ function grounds(parts: Parts) {
 
   // Motor court: paving, the fountain basin and clipped hedges.
   flat(-24, 24, 12, 44, .05, PAVING);
-  flat(-4, 4, 30, 35, .5, WATER);
+  // Low has no basin, so its water lies flush with the paving.
+  flat(-4, 4, 30, 35, low ? .08 : .5, WATER);
   if (!low) {
     for (const [z, half] of [[35, 5], [30, 4]]) stand(2 * half, .6, .5, 0, 0, z, TRIM);
     stand(2.4, 1.6, 2.4, 0, 0, 32.5, TRIM);
@@ -250,7 +251,13 @@ export function createStRegisFar() {
       b.quad([a[0], y0, a[1]], [c[0], y0, c[1]], [c[0], y1, c[1]], [a[0], y1, a[1]], color);
     }
   });
-  b.box(2 * HALF - 4, RIDGE - EAVE, 18, 0, (RIDGE + EAVE) / 2, 0, SLATE);
+  // The mansard, from the full walls at the eaves to the inset ridge.
+  const top = ring.map(([x, z]): P2 => [x - Math.sign(x) * 2.2, z - Math.sign(z) * 3.5]);
+  ring.forEach((a, i) => {
+    const j = (i + 1) % 4, c = ring[j];
+    b.quad([a[0], EAVE, a[1]], [c[0], EAVE, c[1]], [top[j][0], RIDGE, top[j][1]], [top[i][0], RIDGE, top[i][1]], SLATE);
+  });
+  b.quad([top[0][0], RIDGE, top[0][1]], [top[1][0], RIDGE, top[1][1]], [top[2][0], RIDGE, top[2][1]], [top[3][0], RIDGE, top[3][1]], SLATE);
   for (const x of [-24, 24]) b.box(4, CHIMNEY_TOP - RIDGE, 6, x, (CHIMNEY_TOP + RIDGE) / 2, 0, TRIM);
   const mesh = new Mesh(compactAttributes(b.geometry({ byteNormals: true })), new StaticLandmarkMaterial());
   mesh.castShadow = mesh.receiveShadow = true;

@@ -20,9 +20,10 @@ const NORTH: P2[] = [[-14, -9], [15, -12], [17.3, 13], [17.2, 20], [1, 25], [-14
 const WING: P2[] = [[-8, -55], [11, -55], [11, -9], [-12, -9]];
 const WING_TOP = 6.2;
 
-const SLATE = '#858079', SLATE_LIGHT = '#9b958c', SLATE_DARK = '#716d69', ROOF = '#d8d9d6';
+export const SLATE = '#7b828d', JOINT = '#646a75';
+const ROOF = '#d8d9d6';
 const METAL_ROOF = '#9aa1a4', SOLAR = '#27364a', DRUM = '#c9cbc6', GLASS = '#3f5661';
-const STEEL = '#25272a', SAIL = '#a9b2b7', PAVING = '#b9b5ab', BRONZE = '#4a4038', PATINA = '#4f7265';
+const STEEL = '#25272a', SEAM = '#59636b', SAIL = '#a9b2b7', PAVING = '#b9b5ab', BRONZE = '#4a4038', PATINA = '#4f7265';
 
 /** Night weights: lit glass, the soft underside of the canopies, and small bright lamps. */
 export const WASH = { glass: 12, canopy: 1.1, sail: .22, lamp: 8 };
@@ -53,7 +54,7 @@ function block(parts: Parts, ring: P2[], height: number, roof: string) {
   const { body } = parts;
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length];
-    body.quad([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], height, b[1]], [a[0], height, a[1]], i % 2 ? SLATE : SLATE_DARK);
+    body.quad([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], height, b[1]], [a[0], height, a[1]], SLATE);
   });
   for (const [i, j, k] of ShapeUtils.triangulateShape(ring.map(([x, z]) => new Vector2(x, z)), [])) {
     const p = (n: number) => [ring[n][0], height, ring[n][1]];
@@ -61,17 +62,21 @@ function block(parts: Parts, ring: P2[], height: number, roof: string) {
   }
 }
 
-/** The diagonal slate shingles, as scattered paler and darker diamonds over every wall. */
-function shingles(parts: Parts, ring: P2[], height: number) {
+/** The fine diagonal joints of the slate, ruled both ways across every wall. */
+function joints(parts: Parts, ring: P2[], height: number) {
+  const step = 1.4, width = .09;
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length], length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const dir = [(b[0] - a[0]) / length, (b[1] - a[1]) / length], out = [dir[1], -dir[0]];
-    const at = (along: number, y: number) => [a[0] + dir[0] * along + out[0] * .07, y, a[1] + dir[1] * along + out[1] * .07];
-    for (let row = 0; row * .8 + 1.6 <= height; row++) {
-      for (let x = (row % 2) * .8 + .8; x + .8 < length; x += 1.6) {
-        if ((row * 7 + Math.round(x * 3)) % 3) continue;
-        const y = row * .8 + .8;
-        parts.body.quad(at(x - .75, y), at(x, y - .75), at(x + .75, y), at(x, y + .75), (row + Math.round(x)) % 2 ? SLATE_LIGHT : SLATE_DARK);
+    const at = (along: number, y: number) => [a[0] + dir[0] * along + out[0] * .04, y, a[1] + dir[1] * along + out[1] * .04];
+    for (const slant of [1, -1]) {
+      for (let c = -height; c < length + height; c += step) {
+        // The line runs `along = c + slant * y`, kept to the wall's own rectangle.
+        const ends = [0, height].map(y => c + slant * y);
+        const from = Math.max(0, Math.min(...ends)), to = Math.min(length - width, Math.max(...ends));
+        if (to - from < .3) continue;
+        const y0 = (from - c) * slant, y1 = (to - c) * slant;
+        parts.body.quad(at(from, y0), at(to, y1), at(to + width, y1), at(from + width, y0), JOINT);
       }
     }
   });
@@ -82,8 +87,8 @@ function building(parts: Parts) {
   block(parts, NORTH, WALL, ROOF);
   block(parts, WING, WING_TOP, METAL_ROOF);
   if (!low) {
-    shingles(parts, NORTH, WALL);
-    shingles(parts, WING, WING_TOP);
+    joints(parts, NORTH, WALL);
+    joints(parts, WING, WING_TOP);
     for (let z = -53; z < -11; z += 2.6) body.box(19, .1, .12, 1.5, WING_TOP + .05, z, '#7d8488');
   }
   // Solar panels along the wing roof.
@@ -130,43 +135,72 @@ function frames(parts: Parts) {
   }
 }
 
+/** The low point both sails fan out from. */
+const APEX = [7, 4.2, 31] as const;
+/** Each sail: reach from the apex, its far edge's mean height, its spread and its swing to the wall. */
+const SAILS = [
+  { radius: 29, high: 10.6, spread: .5, swing: 0 },
+  { radius: 25, high: 8.5, spread: .46, swing: -.13 },
+];
+/** The far edge rises this far in its middle, and the street side sits this far below the wall side. */
+const ARCH = 1.6, ROLL = 1.4;
+
+/** A point on a sail: `t` from the low end (0) to the far edge (1), `u` across from wall to street. */
+export function sailPoint(sail: number, t: number, u: number) {
+  const { radius, high, spread, swing } = SAILS[sail];
+  const r = 2 + (radius - 2) * t, angle = swing + u * spread;
+  return [
+    APEX[0] - r * Math.cos(angle),
+    APEX[1] + (high - APEX[1]) * t + t * (ARCH * (1 - (2 * u) ** 2) - ROLL * u),
+    APEX[2] + r * Math.sin(angle),
+  ];
+}
+
+/** Where each portal's pin meets the sails, as plan positions. */
+export const PINS: P2[] = [[-17.4, 32], [-8.4, 32], [.6, 31.8]];
+
 /**
- * The curved metal sails over the walkway along the north face: each starts narrow and low at the west
- * end and widens as it climbs east, carried by leaning steel portals.
+ * The metal sails over the walkway along the north face: stiff panelled fans, narrow at the low west
+ * end and widest where they climb to the east, carried by leaning steel portals.
  */
 function sails(parts: Parts) {
   const { body, low } = parts;
   const spans = low ? 3 : 8, across = low ? 4 : 6;
   /** The sails' underside triangles, as drawn at this tier, for standing the supports against. */
   const undersides: number[][][] = [];
-  for (const [drop, shift, reach] of [[0, 0, -24], [1.6, -3.2, -19]]) {
-    const point = (i: number, j: number) => {
-      const t = i / spans, u = j / across - .5, width = 1.2 + 11.8 * t;
-      const x = 9 + (reach - 9) * t;
-      // Cupped like a hull: the rolled edges ride 3 m above the keel at the high end.
-      return [x, 4.2 - drop * .5 + (SAIL_TOP - 4.2 - drop) * t - (1 - (2 * u) ** 2) * 3 * t, 31 + shift * t + u * width];
-    };
+  const below = (p: number[], by: number) => [p[0], p[1] - by, p[2]];
+  for (const sail of [0, 1]) {
+    const point = (i: number, j: number) => sailPoint(sail, i / spans, j / across - .5);
     for (let i = 0; i < spans; i++) {
       for (let j = 0; j < across; j++) {
         const q = [point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1)];
-        body.quad(q[0], q[3], q[2], q[1], SAIL);
-        const under = q.map(([x, y, z]) => [x, y - .06, z]);
+        body.quad(q[0], q[1], q[2], q[3], SAIL);
+        const under = q.map(p => below(p, .06));
         glowQuad(parts, under, i % 2 ? SAIL : '#98a1a7', WASH.sail);
         undersides.push([under[0], under[1], under[2]], [under[0], under[2], under[3]]);
+        // A fine seam along the panel's far side, seen from below.
+        if (!low && i < spans - 1) {
+          const t = (i + 1) / spans, d = .12 / (SAILS[sail].radius - 2);
+          const u0 = j / across - .5, u1 = (j + 1) / across - .5;
+          body.quad(below(sailPoint(sail, t - d, u0), .11), below(sailPoint(sail, t - d, u1), .11),
+            below(sailPoint(sail, t + d, u1), .11), below(sailPoint(sail, t + d, u0), .11), SEAM);
+        }
       }
       // Dark rolled edges.
       if (!low) for (const j of [0, across]) beam(body, point(i, j), point(i + 1, j), .28);
     }
   }
+  // The two mast ends that stand proud of the upper sail's far edge.
+  for (const u of [-.48, -.12]) beam(body, sailPoint(0, .98, u), sailPoint(0, 1.03, u), .45);
   // Leaning portals: a raking leg and a beam back to a post by the wall, headed by an upright pin
   // that runs through the lower sail and ends on the underside of the upper one.
-  for (const x of [-18, -9, 0]) {
-    const [lowest, highest = lowest] = heightsAt(undersides, x + .6, 32.5);
+  for (const [x, z] of PINS) {
+    const [lowest, highest = lowest] = heightsAt(undersides, x, z);
     const head = lowest - .25;
-    beam(body, [x - 1.4, 0, 33.5], [x + .6, head, 32.5], .45);
-    beam(body, [x + .6, head, 32.5], [x - 2, head - 2.6, 27], .35);
-    beam(body, [x - 2, 0, 27], [x - 2, head - 2.6, 27], .25);
-    beam(body, [x + .6, head - .2, 32.5], [x + .6, highest, 32.5], .25);
+    beam(body, [x - 2, 0, z + 1], [x, head, z], .45);
+    beam(body, [x, head, z], [x - 2.6, Math.max(1.6, head - 2.6), 27], .35);
+    beam(body, [x - 2.6, 0, 27], [x - 2.6, Math.max(1.6, head - 2.6), 27], .25);
+    beam(body, [x, head - .2, z], [x, highest, z], .25);
   }
 }
 
@@ -266,8 +300,9 @@ export function createBuckheadLibraryFar() {
   b.box(31, WALL, 34, 1.5, WALL / 2, 7.5, SLATE);
   b.box(19, WING_TOP, 46, 1.5, WING_TOP / 2, -32, METAL_ROOF);
   b.box(7, DRUM_TOP - WALL, 7, -1.5, (DRUM_TOP + WALL) / 2, 4, DRUM);
-  b.quad([9, 4.2, 30.4], [9, 4.2, 31.6], [-24, SAIL_TOP, 37.5], [-24, SAIL_TOP, 24.5], SAIL);
-  b.quad([9, 4.2, 31.6], [9, 4.2, 30.4], [-24, SAIL_TOP, 24.5], [-24, SAIL_TOP, 37.5], SAIL);
+  const [w, x, y, z] = [sailPoint(0, 0, -.5), sailPoint(0, 1, -.5), sailPoint(0, 1, .5), sailPoint(0, 0, .5)];
+  b.quad(w, x, y, z, SAIL);
+  b.quad(z, y, x, w, SAIL);
   const mesh = new Mesh(compactAttributes(b.geometry({ byteNormals: true })), new StaticLandmarkMaterial());
   mesh.castShadow = mesh.receiveShadow = true;
   const group = new Group();
