@@ -146,8 +146,10 @@ function stepVanFaces(near: boolean) {
     truckWheel(kit, s * .96, rearAxle, .42, .48, true);
     // Mirrors on the front corners.
     kit.box(s * 1.36, 2.20, nose + .16, .10, .48, .14, TRIM);
-    kit.box(s * 1.28, 2.42, nose + .08, .14, .03, .18, TRIM);
+    // Each arm starts inside the body's front corner and ends inside the mirror.
+    kit.box(s * 1.25, 2.42, nose + .045, .16, .04, .17, TRIM);
     if (!near) continue;
+    kit.box(s * 1.25, 2.00, nose + .045, .16, .04, .17, TRIM);
     for (const z of [nose - .12, nose - .90]) kit.lamp(x + s * .001, 1.72, z, .018, 1.95, 'x', DARK);
     kit.lamp(x + s * .001, 1.55, (nose - 1.0 - half + .2) / 2, nose - 1.0 + half - .2, .06, 'x', METAL); // rub rail
     for (const z of [-half + .5, -1.0, nose - 1.1]) kit.lamp(x + s * .002, 3.04, z, .10, .05, 'x', AMBER);

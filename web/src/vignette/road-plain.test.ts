@@ -140,6 +140,21 @@ describe.each(models)('$name', ({ name, build, size, low: ceiling, size30, sideY
       g.dispose();
     }
   });
+  it.runIf(name === 'step van')('runs its mirror arms well into the body', () => {
+    const nose = STEP_VAN.length / 2 - 1.30; // the walk-in body's front face, 1.215 m each side
+    for (const near of [false, true]) {
+      const g = build({ near });
+      const position = g.getAttribute('position');
+      const points = Array.from({ length: position.count }, (_, i) => new Vector3().fromBufferAttribute(position, i));
+      for (const s of [-1, 1]) for (const y of near ? [2.42, 2.0] : [2.42]) {
+        const arm = points.filter(p => p.x * s > 1.1 && Math.abs(p.y - y) < .025 && p.z > nose - .08 && p.z < nose + .3);
+        const at = `near ${near}, side ${s}, arm at ${y}`;
+        expect(Math.min(...arm.map(p => Math.abs(p.x))), at).toBeLessThan(1.19);
+        expect(Math.min(...arm.map(p => p.z)), at).toBeLessThan(nose - .02);
+      }
+      g.dispose();
+    }
+  });
   it('faces outwards from every side and from above', () => {
     const g = build();
     const mesh = new Mesh(g, new MeshBasicMaterial());
