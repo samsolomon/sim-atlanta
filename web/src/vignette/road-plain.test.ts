@@ -99,6 +99,27 @@ describe.each(models)('$name', ({ name, build, size, low: ceiling, size30, sideY
       g.dispose();
     }
   });
+  it.runIf(name === 'step van')('puts its front wheel arches against the body', () => {
+    const axle = STEP_VAN.length / 2 - 1.12;
+    for (const near of [false, true]) {
+      const g = build({ near });
+      const position = g.getAttribute('position'), index = g.index!;
+      const point = (i: number) => new Vector3().fromBufferAttribute(position, i);
+      // The arch is a flat half-disc just outboard of the body side; all else is what it can rest on.
+      const onArch = (p: Vector3) => Math.abs(Math.abs(p.x) - 1.222) < .0005 && Math.abs(p.z - axle) < .51 && p.y < 1.23;
+      const rest: Triangle[] = [], arch: Vector3[] = [];
+      for (let i = 0; i < index.count; i += 3) {
+        const corners = [0, 1, 2].map(k => point(index.getX(i + k)));
+        if (corners.every(onArch)) arch.push(...corners);
+        else rest.push(new Triangle(...corners as [Vector3, Vector3, Vector3]));
+      }
+      expect(arch.length).toBeGreaterThan(0);
+      const at = new Vector3();
+      for (const p of arch) expect(Math.min(...rest.map(t => t.closestPointToPoint(p, at).distanceTo(p))),
+        `near ${near}, arch at ${p.toArray().map(v => v.toFixed(2))}`).toBeLessThan(.02);
+      g.dispose();
+    }
+  });
   it('faces outwards from every side and from above', () => {
     const g = build();
     const mesh = new Mesh(g, new MeshBasicMaterial());

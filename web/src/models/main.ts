@@ -1328,6 +1328,8 @@ const R2_VIEWS: Record<string, ViewPreset> = {
 const VAN_VIEWS: Record<string, ViewPreset> = Object.fromEntries(Object.entries(R2_VIEWS)
   // Top lies the van's length across the window, so it needs the most.
   .map(([name, view]) => [name, { ...view, minAspect: name === 'Top' ? 1.5 : name === 'Side' ? 1.3 : 1.25 }]));
+// From behind, the car preset cuts off the van's roof at any width: aim higher and open it a little.
+VAN_VIEWS.Rear = { ...VAN_VIEWS.Rear, target: [0, 1.2, 0], fov: 28 };
 /** The trucks are up to 8.3 m long and 3.2 m tall. */
 const TRUCK_VIEWS: Record<string, ViewPreset> = {
   'Front': { pos: [0, 2.6, 15], target: [0, 1.6, 0], fov: 26, minAspect: 1 },

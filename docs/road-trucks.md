@@ -45,7 +45,7 @@ Each is one indexed mesh, one draw, no textures, no new programs.
 | Model | High triangles, bytes | Low triangles, bytes |
 | --- | ---: | ---: |
 | Box truck | 730, 26,230 | 330, 12,050 |
-| Step van | 634, 21,626 | 316, 11,054 |
+| Step van | 658, 22,606 | 340, 12,034 |
 
 Far form: the shared 12-triangle box.
 

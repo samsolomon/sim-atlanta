@@ -29,7 +29,7 @@ The Lab's Low forms are too heavy for City: the shaped cars built so far are 674
 | Sedan (Camry class), if wanted | opus-cars | not built | 350 |
 | Work van | this branch | 454 | 350 |
 | Box truck | this branch | 330 | 350, as it is |
-| Step van | this branch | 316 | 350, as it is |
+| Step van | this branch | 340 | 350, as it is |
 
 A City form at 350 is about 16 KB (measured: 316 triangles is 11 KB, 450 is 20 KB). The 350 forms are not built.
 
@@ -66,7 +66,7 @@ A's cost: every SUV in one layer is the same model, and a freeway layer is long.
 | --- | ---: | ---: |
 | `sedan` | 1,176 | 350 or less (1,176 if the layer keeps the generic sedan) |
 | `suv` | 392 | 350 or less |
-| `box` | 536 | 316 to 350 |
+| `box` | 536 | 330 to 350 |
 
 Per average vehicle, with a 10% truck share (illustrative): today 838; with a new body in every batch, 350; with the generic sedan kept, 802. Every batch body is at or below the one it replaces, so no layer gets heavier at any truck share.
 
