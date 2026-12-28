@@ -10,6 +10,8 @@ Branch `samsolomon/box-detail`, from main `ac4964d8c`. Flat faces only; no new d
 
 - The semi's Lab close form is unchanged but for the darker rail colour, which both forms share.
 - The colour band uses the cab's paint, so it shows on the red and silver box trucks. Coloured trailers were already in City (about one in seven).
-- Stills are City dev-server views with the camera aimed at the road deck. The reference photo is linked in docs/road-trucks.md, not committed.
+- Worst case with every truck slot drawn at once, from the slot counts in the running map: Low +1,260 triangles (30 box trucks), High +9,110 (23 box trucks, 67 semis).
+- Stills are City dev-server views at 150 m, the closest the production orbit comes. The High box truck has no clear side view by day (it is under a bridge), so its side shows in the quarter view. The reference photo is linked in docs/road-trucks.md, not committed.
+- `test:perf` was not run.
 
-Stills: [box truck, day](../log/truck-boxes/box-day.webp) · [box truck, night](../log/truck-boxes/box-night.webp) · [semi](../log/truck-boxes/semi.webp).
+Stills: [150 m, all](../log/truck-boxes/city-150m.webp) · [box truck, day](../log/truck-boxes/box-day.webp) · [box truck, night](../log/truck-boxes/box-night.webp) · [semi](../log/truck-boxes/semi.webp).
