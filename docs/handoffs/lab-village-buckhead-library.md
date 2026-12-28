@@ -68,20 +68,29 @@ and delete the Lab copy once nothing imports it.
 | Surface | `WASH` key | Weight | Night colour | Vertex colour |
 |---|---|---|---|---|
 | Sail undersides | `sail` | -.45 | own | `#a7b7c6`, alternate panels `#96a6b6` |
-| Canopy underside | `canopy` | -.55 | own | `#cdd9e6` |
+| Canopy underside | `canopy` | -.4 | own | `#cdd9e6` |
 | Path lights | `path` | -6 | own | `#cfe0f0` |
 | Drum and wall glass | `glass` | 7 | warm | `GLASS` |
 | Storyteller lanterns | `lantern` | 8 | warm | lantern colour in the file |
 
 ## Sail position and canopy
-- Source: Esri World Imagery at zoom 20 (0.124 m a pixel). The USGS NAIP export timed out (504) and the USDA
-  server reset the connection. OSM has no canopy outline.
-- Read from the aerial: a straight frame roof runs about 16 m east of the entrance canopy and only then does the
-  outline flare, to about 5.7 m wide some 28 m east. The model puts the sail's low tip at the east frame's end
-  and runs it 13.5 m east. `ArtsATL BuckheadBranch1` agrees: both frames and the canopy are clear of it.
-- Confidence is limited: that side is in shadow, the imagery shows building lean (an 11 m sail can shift a few
-  metres), and nothing separates the sail tip from the frame roof sharply.
+- Source: [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) at zoom 20
+  (0.124 m a pixel). The USGS NAIP export timed out (504) and the USDA server reset the connection. OSM has no
+  canopy outline.
+- From the aerial: a straight frame roof runs about 16 m east of the entrance canopy, then the outline flares,
+  reaching some 28 m east. The model's wide end follows that.
+- Inferred, not read from the aerial: the low tip at the east frame's end, from `ArtsATL BuckheadBranch1`, where
+  both frames and the canopy are clear of the sail.
+- **Conflict, width.** The aerial flare reads about 5.7 m wide. The dusk photo's far edge is about as wide as it
+  is high above eye level, and a 5.7 m fan reads half that. The model follows the photo (about 10.5 m). The
+  aerial is in shadow there and shows building lean. To side with the aerial, set the two `spread` values in
+  `SAILS` to about .44 and .40.
 - Canopy: line and 15 m length from the aerial; width, V angle and heights fitted to the street photo.
+
+## Also changed in this round
+Steel frames moved from z = 28.5 to 26.4 m and narrowed (east 12 m, now x -13 to -1; west 10 m, x 8 to 18).
+The Front preset moved 4 m east. The two mast ends are now High only. Path lamps follow the sail line. A pin
+that met a panel seam now reaches the upper sail.
 
 ## Open
 The block's north face is mirrored against OSM way 267772928 and the aerial: the real face is flat west of the

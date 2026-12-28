@@ -26,7 +26,7 @@ const METAL_ROOF = '#9aa1a4', SOLAR = '#27364a', DRUM = '#c9cbc6', GLASS = '#3f5
 const STEEL = '#25272a', SEAM = '#59636b', SAIL = '#a7b7c6', PAVING = '#b9b5ab', BRONZE = '#4a4038', PATINA = '#4f7265';
 
 /** Night weights. Positive is amber; negative glows in the surface's own cool colour. */
-export const WASH = { glass: 7, canopy: -.55, sail: -.45, path: -6, lantern: 8 };
+export const WASH = { glass: 7, canopy: -.4, sail: -.45, path: -6, lantern: 8 };
 
 interface Parts { body: Builder; lit: Builder; wash: number[]; low: boolean }
 
@@ -144,8 +144,8 @@ const APEX = [-13, 4.2, 27] as const;
 const HEADING = 0;
 /** Each sail: reach from the apex, its far edge's mean height, its spread and its swing to the wall. */
 const SAILS = [
-  { radius: 13.5, high: 11.4, spread: .44, swing: 0 },
-  { radius: 11.5, high: 9, spread: .4, swing: -.1 },
+  { radius: 13.5, high: 11.4, spread: .82, swing: 0 },
+  { radius: 11.5, high: 9, spread: .74, swing: -.16 },
 ];
 /** The far edge rises this far in its middle, and the street side sits this far below the wall side. */
 const ARCH = 1.2, ROLL = .8;

@@ -62,17 +62,19 @@ vertex colour. To move: give each negative weight that surface's colour as the p
 size as the strength, then swap `labNightWash` for the shared hook (one call, at the end of the create function)
 and delete the Lab copy once nothing imports it.
 
-All in `WASH`, on the stone `#dfd5c0` unless named; negative glows in its own colour.
+All in `WASH`. Stone is `STONE` `#d9d2c3`, trim is `TRIM` `#eee9dc`; negative glows in the surface's own colour.
 
 | Surface | Key | Weight |
 |---|---|---|
 | Crown wall | `crown` | -.95 |
 | Base wall, foot to head (graded) | `base` to `baseTop` | -.62 to -.36 |
 | Shaft wall, foot to head (graded) | `shaftFoot` to `shaftTop` | -.31 to -.22 |
-| String courses | `baseTop` at the base, `shaftTop` above | -.36, -.22 |
+| String courses (trim) | `baseTop` at the base, `shaftTop` above | -.36, -.22 |
 | Wing walls | `shaftTop` | -.22 |
-| Portico canopy | `canopy` | -.8 |
-| Lit windows (amber) | `lit` | 15 (warm) |
+| Dormer fronts (stone) | `crown` | -.95 |
+| Portico roof edge (trim) | `crown` | -.95 |
+| Portico underside (trim) | `canopy` | -.8 |
+| Lit windows (`GLASS`) | `lit`, and `lit` x .6 in the wings | 15, 9 (warm) |
 | Dark windows | `dark` | 0 |
 
 ## Placement notes
