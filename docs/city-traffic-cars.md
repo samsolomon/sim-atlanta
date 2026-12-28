@@ -21,7 +21,7 @@ Every slot keeps its place, time and kind. Only the body and paint are new.
 | Hatch | hatchback 71%, electric crosshatch 25%, electric hatch 4% | none | none | none |
 
 - **High** draws the detailed form. **Low** draws the City form, 356 to 389 triangles.
-- **The electric hatch (R3) is very rare** because it is not on sale yet. It is 4% of hatches, about 1 in 200 cars.
+- **The electric hatch (R3) is very rare** because it is not on sale yet. It is 4% of hatches, 3 of the 433 slots on High.
 - **The robotaxi, Model Y and R2 keep their shares.** They take over slots as before, and a test checks that neither tier loses any.
 - **Pickups, vans and trucks** keep their own bodies and paints.
 
