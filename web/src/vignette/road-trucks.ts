@@ -14,7 +14,7 @@ export const BOX_TRUCK_PAINTS: Record<string, CarPaint> = {
 };
 export const STEP_VAN_PAINTS: Record<string, CarPaint> = { white: { name: 'Fleet white', hex: '#eef0ee' } };
 
-const BOX = '#e9ebe9';
+const BOX = '#eef0ee'; // the white cab's paint, so its band does not show
 /** The box's aluminium posts and rails, darker than the box so they still read at driving distance. */
 export const BOX_RAIL = '#959ca1';
 const DOOR_LINE = '#858c91', SEAM = '#c6cacc';
@@ -74,11 +74,11 @@ function boxTruckFaces(near: boolean) {
   for (const s of [-1, 1]) kit.lamp(s * (width - .08), 2.075, rear, .16, 2.25, '-z', BOX_RAIL);
   kit.lamp(0, top - .09, rear, BOX_TRUCK.width - .32, .18, '-z', BOX_RAIL);
   kit.lamp(0, 1.03, rear, BOX_TRUCK.width - .32, .16, '-z', BOX_RAIL);
-  for (let y = 1.48; y < 2.9; y += .34) kit.lamp(0, y, rear, 2.06, .04, '-z', DOOR_LINE);
+  for (let y = 1.48; y < 2.9; y += .34) kit.lamp(0, y, rear, 2.06, .07, '-z', DOOR_LINE);
   for (const s of [-1, 1]) {
     if (near) {
-      const x = s * (width + .02);
-      for (const k of [1, 2, 3]) kit.lamp(s * (width + .009), 2.085, -half + k * 4.95 / 4, .035, 1.95, 'x', SEAM);
+      const x = s * (width + .024);
+      for (const k of [1, 2, 3]) kit.lamp(s * (width + .02), 2.085, -half + k * 4.95 / 4, .07, 1.95, 'x', SEAM);
       // Marker lamps along the top rail: amber ahead, red at the back.
       for (const [z, colour] of [[boxFront - .25, AMBER], [mid, AMBER], [-half + .25, TAIL]] as const)
         kit.lamp(x, top - .07, z, .12, .06, 'x', colour);

@@ -1,6 +1,6 @@
 # Box truck and trailer detail (Refs #1071)
 
-Branch `samsolomon/box-detail`, from main `8c14bcf88`. Flat faces only; no new draw, program or texture.
+Branch `samsolomon/box-detail`, from main `ac4964d8c`. Flat faces only; no new draw, program or texture.
 
 | Form | Triangles before → after | Limit |
 | --- | ---: | --- |

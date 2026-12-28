@@ -205,11 +205,11 @@ function farTrailer({ panel, box, lamp }: Kit) {
     for (const z of [VAN_FRONT - 0.11, VAN_REAR + 0.11]) lamp(s * (half + 0.018), y, z, 0.22, h - 0.02, 'x', vanRail);
     panel([[s * half, roof, VAN_REAR], [s * (half - 0.13), roof, VAN_REAR], [s * (half - 0.13), roof, VAN_FRONT], [s * half, roof, VAN_FRONT]],
       vanRail, [0, 0, mid]);
-    for (let i = 1; i < 6; i++) lamp(s * (half + 0.006), y, VAN_FRONT - (i * VAN_LENGTH) / 6, 0.07, h - 0.2, 'x', vanRail);
+    for (let i = 1; i < 6; i++) lamp(s * (half + 0.015), y, VAN_FRONT - (i * VAN_LENGTH) / 6, 0.12, h - 0.2, 'x', vanRail);
     for (const [z, color] of [[VAN_FRONT - 0.4, amber], [mid, amber], [VAN_REAR + 0.4, red]] as const)
       lamp(s * (half + 0.022), VAN_TOP - 0.065, z, 0.16, 0.07, 'x', color);
     for (const x of [0.22, 0.75]) {
-      lamp(s * x, y, door, 0.05, h - 0.45, '-z', vanFrame); // lock rod
+      lamp(s * x, y, door, 0.09, h - 0.45, '-z', vanFrame); // lock rod
       lamp(s * x, VAN_FLOOR + 0.75, door - 0.004, 0.22, 0.07, '-z', dark); // its handle
     }
     for (const at of [1.6, 2.65, 3.7]) lamp(s * (half - 0.2), at, door - 0.018, 0.16, 0.08, '-z', alloy); // hinge
@@ -218,7 +218,7 @@ function farTrailer({ panel, box, lamp }: Kit) {
   box(0, 0.7, LANDING, 1.6, 0.07, 0.07, vanFrame); // landing gear brace
   for (const [z, z2] of [[VAN_REAR, VAN_REAR + 0.13], [VAN_FRONT - 0.13, VAN_FRONT]])
     panel([[-half + 0.13, roof, z], [half - 0.13, roof, z], [half - 0.13, roof, z2], [-half + 0.13, roof, z2]], vanRail, [0, 0, mid]);
-  lamp(0, y, door, 0.04, h - 0.4, '-z', dark); // where the doors meet
+  lamp(0, y, door, 0.07, h - 0.4, '-z', dark); // where the doors meet
 }
 
 function dryVan(k: Kit, near: boolean) {
