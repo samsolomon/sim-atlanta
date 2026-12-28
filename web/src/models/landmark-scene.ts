@@ -1,6 +1,7 @@
 import { Group, InstancedMesh, Mesh } from 'three';
 import { createArmourShop } from './landmarks/armour-shop';
 import { createLenoxSquare } from './landmarks/lenox-square';
+import { createPhippsPlaza } from './landmarks/phipps-plaza';
 import { createSovereign } from './landmarks/sovereign';
 import { createTerminus } from './landmarks/terminus';
 
@@ -52,6 +53,32 @@ export const LANDMARKS = {
       Top: { pos: [0, 960, .01], target: [0, 0, 0], fov: 32 },
     },
     build: (low: boolean) => createLenoxSquare(low, true),
+  },
+  'phipps-plaza': {
+    name: 'Phipps Plaza',
+    description: 'The mall and its glass atrium, One Phipps Plaza, the Nobu Hotel and the block between.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-430, 230, 190], target: [-35, 8, -5], fov: 36 },
+      Front: { pos: [-390, 110, 40], target: [-85, 20, -30], fov: 32 },
+      Side: { pos: [60, 260, 480], target: [-25, 5, 0], fov: 36 },
+      Rear: { pos: [400, 260, -270], target: [0, 8, 0], fov: 36 },
+      Top: { pos: [0, 700, .01], target: [0, 0, 0], fov: 32 },
+    },
+    build: (low: boolean) => createPhippsPlaza(low),
+  },
+  'phipps-plaza-far': {
+    name: 'Phipps Plaza · far form',
+    description: 'The distant seven-box massing.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-430, 230, 190], target: [-35, 8, -5], fov: 36 },
+      Front: { pos: [-390, 110, 40], target: [-85, 20, -30], fov: 32 },
+      Side: { pos: [60, 260, 480], target: [-25, 5, 0], fov: 36 },
+      Rear: { pos: [400, 260, -270], target: [0, 8, 0], fov: 36 },
+      Top: { pos: [0, 700, .01], target: [0, 0, 0], fov: 32 },
+    },
+    build: (low: boolean) => createPhippsPlaza(low, true),
   },
   sovereign: {
     name: '3344 Peachtree · Sovereign',
