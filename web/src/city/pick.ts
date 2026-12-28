@@ -5,14 +5,20 @@ import type { CityBuses } from './buses';
 
 /** Freight carries its illustrative passage record so the card never infers it from names. */
 export interface FreightPick { kind: 'freight'; id: string; line?: string; railroad?: 'csx' | 'ns'; consist?: string; lead?: string }
-export type VehicleSelection = { kind: 'train'; id: string } | { kind: 'bus'; id: string } | FreightPick;
+export interface YardPick { kind: 'yard'; id: string; moving: boolean }
+export type VehicleSelection = { kind: 'train'; id: string } | { kind: 'bus'; id: string } | FreightPick | YardPick;
+type YardPicking = {
+  mesh: THREE.Mesh;
+  sets: readonly { id:string; matrices:readonly THREE.Matrix4[]; faces:readonly [number,number] }[];
+  armourMoving(id:string): boolean;
+};
 
 /** Work only on a tap. Project the visible length of each drawn car into CSS pixels.
  * Comparing screen distances gives the same touch radius on both quality tiers. */
 export function pickVehicle(x: number, y: number, width: number, height: number,
   camera: THREE.PerspectiveCamera, trains: THREE.Group, buses: CityBuses['positions'],
   edges: THREE.Plane[], scenery: THREE.Object3D[], freight?: THREE.Group, intercity?: THREE.Group, corridorFreight?: THREE.Group,
-  streetcars?: THREE.Group): VehicleSelection | null {
+  streetcars?: THREE.Group, yard?: YardPicking): VehicleSelection | null {
   const a = new THREE.Vector3(), b = new THREE.Vector3();
   const frustum = new THREE.Frustum().setFromProjectionMatrix(
     new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -48,6 +54,13 @@ export function pickVehicle(x: number, y: number, width: number, height: number,
   const freightPick = (car: THREE.Object3D): FreightPick => ({ kind: 'freight', id: car.userData.trainId, line: car.userData.line,
     railroad: car.userData.railroad, consist: car.userData.consist, lead: car.userData.lead });
   for (const car of [...(freight?.children ?? []), ...(corridorFreight?.children ?? [])]) railCar(car, car.userData.lengthM, freightPick(car));
+  if (yard) for (const {id,matrices} of yard.sets) for (const matrix of matrices) {
+    for (const y of [2,3.4]) {
+      a.set(0,y,-CAR_LENGTH/2).applyMatrix4(matrix);
+      b.set(0,y,CAR_LENGTH/2).applyMatrix4(matrix);
+      consider({kind:'yard',id,moving:yard.armourMoving(id)},[]);
+    }
+  }
   for (const bus of buses) {
     const dx = Math.sin(bus.a) * BUS_LENGTH / 2, dz = Math.cos(bus.a) * BUS_LENGTH / 2;
     for (const height of [1.7, 3]) {
@@ -62,7 +75,10 @@ export function pickVehicle(x: number, y: number, width: number, height: number,
   for (const hit of hits) {
     ray.set(camera.position, a.copy(hit.point).sub(camera.position).normalize());
     ray.far = camera.position.distanceTo(hit.point) - 1; // allow the near face of the vehicle
-    const occluded = ray.intersectObjects(scenery, true).some(({ object, point, face }) => {
+    const picked = hit.vehicle.kind==='yard' ? yard?.sets.find(set=>set.id===hit.vehicle.id) : undefined;
+    const occluded = ray.intersectObjects(scenery, true).some(({ object, point, face, faceIndex }) => {
+      if (picked && object === yard?.mesh && typeof faceIndex === 'number' &&
+          faceIndex >= picked.faces[0] && faceIndex < picked.faces[1]) return false;
       const materials = (object as THREE.Mesh).material;
       const material = Array.isArray(materials) ? materials[face?.materialIndex ?? 0] : materials;
       return material?.visible && !material.clippingPlanes?.some(plane => plane.distanceToPoint(point) < 0);

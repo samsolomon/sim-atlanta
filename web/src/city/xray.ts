@@ -11,7 +11,7 @@ export type XrayTarget = { kind: 'train' | 'bus'; id: string };
  * ghost look covers). Nothing selected or followed: null.
  */
 export function xrayTarget(followed: Followed | undefined, selected: VehicleSelection | null): XrayTarget | null {
-  if (followed) return followed.kind === 'freight' ? null : { kind: followed.kind, id: followed.id };
+  if (followed) return followed.kind === 'train' || followed.kind === 'bus' ? { kind: followed.kind, id: followed.id } : null;
   if (selected && (selected.kind === 'train' || selected.kind === 'bus')) return { kind: selected.kind, id: selected.id };
   return null;
 }

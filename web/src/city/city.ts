@@ -233,7 +233,7 @@ const HAZE_WARM = new THREE.Color('#e9dcbb'), HAZE_SUN = new THREE.Color('#ffd9a
 const DAMPING_PER_60HZ_FRAME = 0.05;
 const GLIDE_PER_60HZ_FRAME = 0.12;
 const WHITE_INK = (import.meta.env.DEV && Number(new URLSearchParams(location.search).get('whiteink'))) || 0.9;
-import { listenForTap, pickGround, pickVehicle, type FreightPick, type VehicleSelection } from './pick';
+import { listenForTap, pickGround, pickVehicle, type FreightPick, type VehicleSelection, type YardPick } from './pick';
 import { Snow } from './snow';
 import { weatherCentre } from '../vignette/weather-box';
 import { boxedFromAfar, boxesFromObject, FAR_LANDMARKS, isWhiteFar, setWhiteFar } from './far-board';
@@ -295,6 +295,7 @@ export interface CityView {
   drawnAt(trainId: string): { inferredTrack: boolean; inferredBerth: boolean };
   /** The passage a freight id is drawing now (it changes each slot), or null when none is drawn. */
   freightPassage(trainId: string): FreightPick | null;
+  yardStock(id: string): YardPick | null | undefined;
   stats(): { roadVehicles: number; arterialCars: number; freightCars: number; surfaceCars: number; buses: number; fps: number; drawCalls: number; triangles: number; buildMs: number; stages: Record<string, number> };
   pause(): void;
   resume(): boolean;
@@ -2603,8 +2604,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (!options.select) return;
     const r = renderer.domElement.getBoundingClientRect();
     const x = clientX - r.left, y = clientY - r.top;
+    const way = __CITY_STRIP__ ? bridge?.way : undefined;
+    const yard = way?.yardSets.length
+      ? { mesh:way.mesh,sets:way.yardSets,armourMoving:way.armourMoving } : undefined;
     const vehicle = pickVehicle(x, y, r.width, r.height, camera, trains.group, buses.positions, edges,
-      scenery, freight?.poses, brookwood?.cars, brookwood?.freightPoses, streetcar.group);
+      scenery, freight?.poses, brookwood?.cars, brookwood?.freightPoses, streetcar.group,yard);
     if (vehicle) return options.select(vehicle);
     const ground = holiday.on ? pickGround(x, y, r.width, r.height, camera, controls.target.y, targetY) : null;
     const note = ground && holidayNote(ground.x, ground.z);
@@ -3066,6 +3070,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   function locate(v: Followed, states: ReturnType<typeof options.trains>): Fix | null {
     if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && v.id === 'study-train')
       return (window as Window & { simulatedFix?: Fix }).simulatedFix ?? null;
+    if (__CITY_STRIP__ && v.kind==='yard') {
+      const way=bridge?.way, set=way?.yardSets.find(stock=>stock.id===v.id);
+      if (!set || !way) return null;
+      const cars=set.matrices.map(({elements:m})=>({x:m[12],z:m[14]}));
+      if (way.armourEastbound(v.id)) cars.reverse();
+      // The shunt changes which car leads at each stop. Frame the pair through both reversals.
+      const centre = { x: (cars[0].x + cars[1].x) / 2, z: (cars[0].z + cars[1].z) / 2 };
+      return {id:v.id,tier:'illustrative',...centre,cars,aim:[centre],hidden:null};
+    }
     if (v.kind === 'train') {
       const t = states.find(s => s.id === v.id) ?? options.trainById?.(v.id);
       if (!t) return null;
@@ -3298,6 +3311,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (ghostsLive) xrayOthers(xray, states);
     else xraySelf.length = 0;
     const sceneTime = options.clockMs();
+    if (__CITY_STRIP__) bridge?.way?.advanceArmour(sceneTime);
     // Only while the downtown freight train is selected or followed (Sam: ghosts only for a selection).
     const picked = options.follow?.vehicle ?? options.selected?.() ?? null;
     const freightPicked = picked?.kind === 'freight' && String(picked.id).startsWith(FREIGHT_ID);
@@ -3952,6 +3966,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         .find(c => c.visible && c.userData.trainId === trainId);
       return car ? { kind: 'freight', id: trainId, line: car.userData.line, railroad: car.userData.railroad,
         consist: car.userData.consist, lead: car.userData.lead } : null;
+    },
+    yardStock: (id:string) => {
+      if (__CITY_STRIP__ && !bridge?.ready) return undefined;
+      const way = __CITY_STRIP__ ? bridge?.way : undefined;
+      return way?.yardSets.some(set=>set.id===id) ? {kind:'yard',id,moving:way.armourMoving(id)} : null;
     },
     stats: () => ({ roadVehicles: (traffic?.visibleCars ?? 0) + (arterials?.visibleCars ?? 0) + (midtownArterials?.visibleCars ?? 0), arterialCars: (arterials?.visibleCars ?? 0) + (midtownArterials?.visibleCars ?? 0), freightCars: (freight?.visibleCars ?? 0) + (brookwood?.freightCars ?? 0), surfaceCars: trains.surfaceCars, buses: buses.summary().count, fps, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, buildMs, stages }),
     revealed: whiteModel?.revealed ?? Promise.resolve(),

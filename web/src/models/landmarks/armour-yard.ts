@@ -75,12 +75,12 @@ export function drawYardRoad(body: Builder, line: Line, detail: YardDetail, lead
   }
 }
 
-function stop(body: Builder, line: Line, end: number, west = false) {
+export function drawArmourBuffer(body: Builder, line: Line, end: number, west = false, y = railTop, braces = true) {
   const p = line.at(end);
   const m = new Matrix4().makeRotationY(Math.atan2(p.dx, p.dz) + (west ? Math.PI : 0));
-  m.setPosition(p.x, railTop, p.z);
+  m.setPosition(p.x, y, p.z);
   body.box(2.24, .25, .29, 0, .94, 0, '#ec8c43', m);
-  for (const side of [-1, 1]) {
+  if (braces) for (const side of [-1, 1]) {
     const brace = new Matrix4().makeRotationX(-.61).setPosition(side * .74, .42, -.63).premultiply(m);
     body.box(.20, 1.54, .20, 0, 0, 0, '#b96538', brace);
   }
@@ -135,9 +135,9 @@ export function drawArmourFan(body: Builder, detail: YardDetail, drawSpine: (lin
       drawYardRoad(body, new Line(line.pts.slice(0, first + 1)), detail);
       drawSpine(new Line(line.pts.slice(first, last + 1)));
       drawYardRoad(body, new Line(line.pts.slice(last)), detail);
-      stop(body, line, line.cum[1], true);
+      drawArmourBuffer(body, line, line.cum[1], true);
     } else drawYardRoad(body, line, detail, lead);
-    stop(body, line, line.length - .48);
+    drawArmourBuffer(body, line, line.length - .48);
     const start = line.length - 9 - sixCars;
     if (start < 8) throw Error('Armour parked set exceeds its mapped road');
     for (let i = 0; i < 6; i++) {

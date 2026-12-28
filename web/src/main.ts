@@ -13,7 +13,7 @@ import { createShellNext } from './ui/next/shell';
 import { lonLatToScene, sceneToLonLat } from './core/places';
 import { sliceInput } from './core/slice';
 import { formatCityCamera, mapMetresPerPixel, mapZoomForScale, parseCityCamera } from './core/camera';
-import { place as stationName, allStopsHTML, busCard, chip, cityFreightCard, crossingCard, freightCard, pendingTurnbackCard, trainCard, turnbackWaitingCard } from './map/card';
+import { place as stationName, allStopsHTML, armourYardCard, busCard, chip, cityFreightCard, crossingCard, freightCard, pendingTurnbackCard, trainCard, turnbackWaitingCard } from './map/card';
 import { followStatusHTML } from './map/follow-line';
 import { MODE_COLOR, addStaticLayers, trainsSource } from './map/layers';
 import { addTrainLayer, trainFeatures } from './map/trains';
@@ -157,6 +157,8 @@ followAction.addEventListener('click', () => {
     if (bus) follow.start({ kind: 'bus', id: bus.id, tier: bus.position.tier });
   } else if (selectedFreight) {
     follow.start({ kind: 'freight', id: selectedFreight, tier: 'illustrative' });
+  } else if (__CITY_STRIP__ && selectedYard) {
+    follow.start({ kind: 'yard', id: selectedYard, tier: 'illustrative' });
   }
   updateFollowPanel();
 });
@@ -169,6 +171,8 @@ let selectedTrain: string | null = null;
 type TurnbackCarry = { at: { lon: number; lat: number }; plan: Turnback };
 let carriedDeparture: { id: string; turnback?: TurnbackCarry } | null = null;
 let selectedFreight: string | null = null;
+let selectedYard: string | null = null;
+let yardFollowPending = false;
 /** The passage the open freight card describes; the same id draws a new train each slot. */
 let freightCardKey = '';
 function refreshFreightCard() {
@@ -177,6 +181,17 @@ function refreshFreightCard() {
   if (!hit) return;
   const key = `${hit.consist}|${hit.lead}`;
   if (key !== freightCardKey) { freightCardKey = key; showCard(cityFreightCard(hit), !!follow); }
+}
+function refreshYardCard() {
+  if (!selectedYard || !diorama || !cityLoading.hidden) return;
+  const hit=diorama.yardStock(selectedYard);
+  if (hit===undefined) return;
+  if (!hit) { hideCard(); return; }
+  if (yardFollowPending) {
+    yardFollowPending=false;
+    follow?.start({kind:'yard',id:hit.id,tier:'illustrative'});
+  }
+  showCard(armourYardCard(hit.moving),!!follow,hit.id);
 }
 let selectedMapFeature: { kind: 'crossing' | 'arc'; id: string } | undefined;
 let keepSharedCamera = false;
@@ -232,6 +247,7 @@ function hideCard() {
   shownKey = '';
   selectedMapFeature = undefined;
   pendingFollow = null;
+  yardFollowPending = false;
   follow?.stop();
   card.classList.remove('following-trip');
   followPanel.hidden = true;
@@ -240,6 +256,7 @@ function hideCard() {
   selectedTrain = null;
   carriedDeparture = null;
   selectedFreight = null;
+  selectedYard = null;
 }
 function dismissCard() {
   hideCard();
@@ -752,7 +769,7 @@ async function openCity() {
       pendingFollow = { kind: carried.kind, id: carried.id, turnback };
     }
     updateFollowPanel();
-  } else hideCard();
+  } else if (!__CITY_STRIP__ || !keepPose || !selectedYard) hideCard();
   const carriedAt = pendingFollow ? selectedAt() : null;
   const load = ++cityLoad;
   cityAbort?.abort();
@@ -808,9 +825,12 @@ async function openCity() {
         selectedTrain = hit?.kind === 'train' ? hit.id : null;
         selectedBus = hit?.kind === 'bus' ? hit.id : null;
         selectedFreight = hit?.kind === 'freight' ? hit.id : null;
+        selectedYard = hit?.kind === 'yard' ? hit.id : null;
+        yardFollowPending = false;
         if (selectedTrain) renderTrainCard();
         else if (selectedBus) renderBusCard();
         else if (hit?.kind === 'freight') { freightCardKey = `${hit.consist}|${hit.lead}`; showCard(cityFreightCard(hit), !!follow); }
+        else if (__CITY_STRIP__ && hit?.kind === 'yard') showCard(armourYardCard(hit.moving),!!follow,hit.id);
         else {
           hideCard();
           if (hit?.kind === 'holiday') {
@@ -976,7 +996,10 @@ async function applyGraphics() {
   // A follow carries through the rebuild (Auto can step down to Low seconds after a follow starts);
   // openCity resumes it. Other selections close.
   const followed = follow?.vehicle ?? pendingFollow ?? undefined;
-  if (!followed || followed.kind === 'freight') hideCard();
+  if (__CITY_STRIP__ && selectedYard) {
+    yardFollowPending ||= followed?.kind === 'yard';
+    follow?.stop();
+  } else if (!followed || followed.kind === 'freight' || followed.kind === 'yard') hideCard();
   else if (followed.kind === 'train') {
     selectedTrain = followed.id;
     selectedBus = selectedFreight = null;
@@ -1094,6 +1117,7 @@ function closeCity(keepMapView = false, writeUrl = true) {
   if (keep) {
     follow?.stop();
     pendingFollow = null;
+    yardFollowPending = false;
   } else hideCard();
   cityLoad++;
   cityAbort?.abort();
@@ -1328,6 +1352,7 @@ const shellOptions: ShellOptions = {
       // In City: move City's camera, keeping its angle. A place City can't show opens on the Map.
       if (!mapExitActive && !view3d.hidden && !inModels()) {
         pendingFollow = null; // a Follow in 3D still waiting would take the camera back
+        yardFollowPending = false;
         updateFollowPanel();
         if (diorama?.onBoard(x, z, true)) {
           // The search takes the camera: a follow would pull it straight back to the vehicle.
@@ -1388,6 +1413,7 @@ const shellOptions: ShellOptions = {
     updateClock(clock.now());
     if (selectedTrain) renderTrainCard();
     else if (selectedBus) renderBusCard();
+    else if (__CITY_STRIP__ && selectedYard) refreshYardCard();
     else refreshFreightCard();
   },
   metresPerPixel() {
@@ -1496,6 +1522,7 @@ setInterval(() => {
   if (selectedTrain) renderTrainCard();
   else if (selectedBus) renderBusCard();
   else if (selectedFreight) { refreshFreightCard(); if (follow) updateFollowPanel(); }
+  else if (__CITY_STRIP__ && selectedYard) refreshYardCard();
   else if (shownKey === HOLIDAY_CARD_KEY && !diorama?.holidayActive) hideCard();
   keepSharedCamera = false;
 }, 500);

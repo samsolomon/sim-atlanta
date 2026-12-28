@@ -13,6 +13,7 @@ import { packing, paintChild } from './atlas';
 import { checkRailTerrain } from './north-track';
 import { railTriangles } from './north-batches';
 import { northWay } from './north-way';
+import { armourCost, type ArmourOptions } from './armour-draw';
 import { readRim } from './rim';
 import { trace } from './trace';
 
@@ -131,7 +132,13 @@ export class Bridge implements StripHost {
       if (rows.some(row => !Number.isFinite(row.y)) || JSON.stringify(this.mask) !== JSON.stringify(await runtime.bounds()))
         throw Error('Mismatched camera index');
       if (runtime.packed) checkRailTerrain(rows);
-      const shared = sharedCost(look,runtime.selection.tier);
+      const tier = runtime.selection.tier;
+      const study = typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__
+        ? new URLSearchParams(location.search).get('armour') : null;
+      const armour:ArmourOptions|undefined = runtime.packed && study!=='off' ? {tier,pilot:study==='pilot'} : undefined;
+      runtime.armourYard = !!armour && !armour.pilot;
+      const extra=armour && armourCost(armour);
+      const shared = sum([sharedCost(look,tier),extra ? cost(extra.bytes,extra.triangles) : cost(0)]);
       const paint = cost(Object.values(look.coverage.styles).reduce((n,ref)=>n+8*ref.bytes,0));
       await runtime.base(undefined,async peak=>{
         await this.driver?.makeRoom(sum([peak,shared,paint]),this.life.signal);
@@ -140,7 +147,7 @@ export class Bridge implements StripHost {
       });
       if (runtime.atlas) {
         this.rim = readRim(runtime.atlas.tiles.values());
-        this.way = northWay();
+        this.way = northWay(armour);
         this.root.add(this.way.mesh);
         this.wet.register(this.root);
       }
