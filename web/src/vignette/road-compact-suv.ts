@@ -63,7 +63,7 @@ export function roadCompactSuvGeometry(detail: { near?: boolean; lean?: boolean 
     if (!lean) strip(kit, side, top, low, METAL, 1, away);
     const inset = (points: P2[], dy: number): P2[] => points.map(([z, y], i) =>
       [z + (i === 0 ? .024 : i === points.length - 1 ? -.05 : 0), y + dy]);
-    strip(kit, side, inset(top, -.020), inset(low, .018), near ? BLACK : GLASS, 2, away);
+    strip(kit, side, inset(top, -.020), inset(low, .018), near ? BLACK : GLASS, near ? 2 : 3, away);
     if (near) {
       strip(kit, side, [[-1.455, 1.475], [-1.27, 1.515], [-1.075, 1.530]], [[-1.61, 1.350], [-1.40, 1.270], [-1.20, 1.248]], GLASS, 3, away);
       strip(kit, side, [[-1.005, 1.535], [-.62, 1.548], [-.285, 1.545]], [[-1.115, 1.243], [-.62, 1.216], [-.235, 1.200]], GLASS, 3, away);

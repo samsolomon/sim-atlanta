@@ -90,7 +90,7 @@ export function roadElectricCrosshatchGeometry(detail: { near?: boolean; lean?: 
     pair(kit, shape.nose, [[.735, .757], [.900, .756]], [[.735, .699], [.900, .706]], HEAD, 2, inside);
     pair(kit, shape.nose, [[.915, .755], [1.030, .752]], [[.915, .709], [1.030, .728]], AMBER, 2, inside);
   } else pair(kit, shape.nose, corner([[.440, .762], [.62, .761], [.80, .760], [.865, .759], [0.98, .757]]), corner([[.440, .692], [.62, .692], [.80, .698], [.865, .702], [0.98, .715]]), HEAD, 3, inside);
-  line(kit, shape.nose, ([[-1.02, .706], [-.80, .664], [-.50, .650], [0, .645], [.50, .650], [.80, .664], [1.02, .706]] as P2[]).filter((_, i) => near || i !== 2 && i !== 4), near ? .032 : .036, METAL, 2, inside);
+  line(kit, shape.nose, ([[near ? -1.02 : -.97, .706], [-.80, .664], [-.50, .650], [0, .645], [.50, .650], [.80, .664], [near ? 1.02 : .97, .706]] as P2[]).filter((_, i) => near || i !== 2 && i !== 4), near ? .032 : .036, METAL, near ? 2 : 3, inside);
   // Black lower band, then a bright skid plate round the intake.
   // The lighter forms need a vertex where their coarse corner bends, and a little more clearance.
   const bend = lean ? .735 : .57, lift = lean ? 1 : 0;

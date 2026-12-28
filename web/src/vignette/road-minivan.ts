@@ -87,7 +87,7 @@ export function roadMinivanGeometry(detail: { near?: boolean; lean?: boolean } =
 
   const inside = [0, .7, 1.4], back = [0, .8, -1.4];
   // One dark brow runs lamp to lamp over the six-sided grille.
-  if (!lean) strip(kit, shape.nose, [[-.86, .872], [-.45, .846], [0, .840], [.45, .846], [.86, .872]], [[-.86, .846], [-.45, .812], [0, .806], [.45, .812], [.86, .846]], BLACK, 1, inside);
+  if (!lean) strip(kit, shape.nose, [[-.86, .872], [-.45, .846], [0, .840], [.45, .846], [.86, .872]], [[-.86, .846], [-.45, .812], [0, .806], [.45, .812], [.86, .846]], BLACK, 3, inside);
   strip(kit, shape.nose, [[-.43, .815], [0, .818], [.43, .815]], [[-.50, .715], [0, .715], [.50, .715]], BLACK, 1, inside);
   strip(kit, shape.nose, [[-.50, .715], [0, .715], [.50, .715]], [[-.405, .600], [0, .596], [.405, .600]], BLACK, 1, inside);
   // Wide lamps: tall at the grille's shoulder, running back along the wing.

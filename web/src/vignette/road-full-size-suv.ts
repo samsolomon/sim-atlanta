@@ -94,7 +94,7 @@ export function roadFullSizeSuvGeometry(detail: { near?: boolean; lean?: boolean
   strip(kit, shape.nose, [[-.62, 1.112], [0, 1.120], [.62, 1.112]], [[-.62, .755], [0, .758], [.62, .755]], BLACK, 1, inside);
   pair(kit, shape.nose, [[.62, 1.112], [.74, 1.110], [.93, 1.106], [1.18, 1.098]], [[.62, .985], [.74, .985], [.93, .985], [1.18, 1.040]], BLACK, 1, inside);
   pair(kit, shape.nose, [[.66, 1.100], [.74, 1.099], [.93, 1.095], [1.13, 1.088]], [[.66, 1.055], [.74, 1.055], [.93, 1.055], [1.13, 1.060]], HEAD, 2, inside);
-  line(kit, shape.nose, [[-.93, 1.022], [-.62, 1.018], [0, 1.022], [.62, 1.018], [.93, 1.022]], near ? .050 : .055, METAL, near ? 2 : 3, inside);
+  line(kit, shape.nose, [[-.93, 1.022], [-.62, 1.018], [0, 1.022], [.62, 1.018], [.93, 1.022]], near ? .050 : .055, METAL, near ? 2 : 4, inside);
   // Lamp brackets: a dark C at each corner round a painted tongue.
   pair(kit, shape.nose, [[.62, .985], [.74, .985]], [[.62, .735], [.74, .715]], BLACK, 1, inside);
   pair(kit, shape.nose, [[.74, .925], [.93, .915], [.965, .910]], [[.74, .715], [.93, .690], [.965, .665]], BLACK, 1, inside);
@@ -118,8 +118,8 @@ export function roadFullSizeSuvGeometry(detail: { near?: boolean; lean?: boolean
   const bends = (points: P2[]) => lean ? points.filter((_, i) => i !== 1) : points;
   pair(kit, shape.tail, bends(lampTop), bends(lampLow), near ? BLACK : TAIL, near ? 1 : 3, back);
   if (near) {
-    pair(kit, shape.tail, [[.802, 1.352], [.92, 1.350], [1.10, 1.296]], [[.802, .985], [.92, 1.002], [1.10, 1.066]], TAIL, 2, back);
-    pair(kit, shape.tail, [[.855, 1.185], [.95, 1.182]], [[.855, 1.025], [.95, 1.040]], '#b9b7b2', 3, back);
+    pair(kit, shape.tail, [[.802, 1.352], [.92, 1.350], [1.10, 1.296]], [[.802, .985], [.92, 1.002], [1.10, 1.066]], TAIL, 3, back);
+    pair(kit, shape.tail, [[.855, 1.185], [.95, 1.182]], [[.855, 1.025], [.95, 1.040]], '#b9b7b2', 5, back);
   }
   strip(kit, shape.tail, [[-.60, 1.325], [0, 1.330], [.60, 1.325]], [[-.62, 1.268], [0, 1.270], [.62, 1.268]], near ? BLACK : METAL, 1, back);
   if (!lean) strip(kit, shape.tail, [[-.26, 1.130], [.26, 1.130]], [[-.23, .930], [.23, .930]], SHADE, 1, back);

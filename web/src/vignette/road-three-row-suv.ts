@@ -107,7 +107,7 @@ export function roadThreeRowSuvGeometry(detail: { near?: boolean; lean?: boolean
     pair(kit, shape.nose, [[.868, .985], [.950, .985]], [[.868, .760], [.950, .760]], '#767d83', 2, inside);
   }
   // Lower grille in a bright frame.
-  if (!lean) strip(kit, shape.nose, [[-.755, .490], [0, .500], [.755, .490]], [[-.72, .335], [0, .330], [.72, .335]], METAL, 1, inside);
+  if (!lean) strip(kit, shape.nose, [[-.755, .490], [0, .500], [.755, .490]], [[-.72, .335], [0, .330], [.72, .335]], METAL, near ? 1 : 2, inside);
   strip(kit, shape.nose, [[-.630, .475], [0, .482], [.630, .475]], [[-.600, .365], [0, .362], [.600, .365]], BLACK, 2, inside);
 
   // Tail: slim vertical lamps at the corners, a plain tailgate, a deep black bumper.

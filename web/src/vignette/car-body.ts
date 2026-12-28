@@ -108,6 +108,8 @@ export interface CarShape {
   width(z: number, y: number): number;
   /** Lay an end's details on flat facets between these heights: the lean form's rows are far apart. Above them it keeps the curve, which the hood falls to. */
   facet(which: 'nose' | 'tail', heights: readonly number[]): void;
+  /** Lay details on the cabin side's drawn facets: columns of [sill, roof edge], rear first. */
+  facetCabin(columns: readonly (readonly V[])[]): void;
 }
 
 export function carShape(shell: Shell, near: boolean, flat = false): CarShape {
@@ -125,6 +127,17 @@ export function carShape(shell: Shell, near: boolean, flat = false): CarShape {
     const [, beltY, beltX] = body(z), [, edgeY, edgeX] = roof(z);
     const t = (y - beltY) / (edgeY - beltY);
     return mix(beltX - cabin.inset, edgeX, t);
+  };
+  let panes: V[][] = [];
+  /** Half width that clears both the cabin curve and its drawn facets, whichever way a quad splits. */
+  const paneX = (z: number, y: number) => {
+    let x = cabinX(z, y);
+    for (const [a, b, c] of panes) {
+      const d = (b[1] - c[1]) * (a[2] - c[2]) + (c[2] - b[2]) * (a[1] - c[1]);
+      const u = ((b[1] - c[1]) * (z - c[2]) + (c[2] - b[2]) * (y - c[1])) / d, v = ((c[1] - a[1]) * (z - c[2]) + (a[2] - c[2]) * (y - c[1])) / d;
+      if (u > -1e-6 && v > -1e-6 && u + v < 1 + 1e-6) x = Math.max(x, Math.abs(u * a[0] + v * b[0] + (1 - u - v) * c[0]));
+    }
+    return x;
   };
   const width = (z: number, y: number) => y > body(z)[1] + 1e-6 ? cabinX(z, y) : bodyX(z, y);
   /** Plan curve of a corner: 0 on the centre line, 1 where it meets the side. */
@@ -148,6 +161,9 @@ export function carShape(shell: Shell, near: boolean, flat = false): CarShape {
         return i <= 0 ? smooth(y) : [mix(rows[i - 1][1], rows[i][1], (y - rows[i - 1][0]) / (rows[i][0] - rows[i - 1][0]))];
       };
     },
+    facetCabin(columns) {
+      panes = columns.slice(1).flatMap((c, i) => { const [a, b] = [columns[i], c]; return [[a[0], b[0], b[1]], [a[0], b[1], a[1]], [a[0], b[0], a[1]], [b[0], b[1], a[1]]]; });
+    },
     side: s => (z, y, over) => {
       // Past the seam the side runs on round the corner, so nothing hangs in the air beyond it.
       for (const [face, spec, dir] of [[faces.nose, nose, 1], [faces.tail, tail, -1]] as const) {
@@ -159,7 +175,7 @@ export function carShape(shell: Shell, near: boolean, flat = false): CarShape {
       }
       // The cabin twists between belt and roof, so its flat facets stand further from a chord.
       const lift = over + (y > body(z)[1] + .02 ? near ? .010 : .016 : 0);
-      return [s * (width(z, y) + lift), y, z];
+      return [s * ((y > body(z)[1] + 1e-6 ? paneX(z, y) : bodyX(z, y)) + lift), y, z];
     },
     nose: end(y => faces.nose(y)[0], nose.depth, nose.round, 1, bodyX),
     tail: end(y => faces.tail(y)[0], tail.depth, tail.round, -1, bodyX),
@@ -307,6 +323,7 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
   };
   for (const s of [-1, 1]) {
     const grid = shares.map(u => tier.map(t => cabinPoint(mix(rear(t), front(t), u), t, s)));
+    if (s === 1) shape.facetCabin(grid);
     quads(grid, () => cabin.side ?? PAINT, () => `cabin${s}`, i => [0, 1.1, (grid[i][0][2] + grid[i - 1][0][2]) / 2]);
   }
   // Roof.
