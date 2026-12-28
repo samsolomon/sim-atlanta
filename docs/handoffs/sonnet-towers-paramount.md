@@ -32,7 +32,7 @@ Ritz, Park Avenue, Paramount, Buckhead Grand (each adds a line to `landmark-scen
 No textures, no library paint and no new programs in the Lab. Colours and normals are bytes
 (`compactAttributes`). City batching and the far form are not yet tried in City.
 
-**Running total against 21,932 Low triangles** (towers so far, full form): 3,765 (+1,066). Far forms: 48.
+**Running total against 21,932 Low triangles** (towers so far, full form): 3,773 (+1,066). Far forms: 48.
 
 ## Checks
 
@@ -47,3 +47,6 @@ City placement. Low was rendered by day and night (bottom of the sheet above). T
 box in `StaticLandmarkMaterial` with the tower's colour; it has no Lab view and is untried in City.
 No `docs/build-log.md` entry was added. Some listing sites refuse scripted requests (403), so open
 those links in a browser.
+
+Review round 2: the lit doors and canopy now sit on the podium wall, not behind it. `towers.test.ts` casts a ray to check it, and
+[the still](../log/sonnet-towers/round2-fixes.webp) shows it.

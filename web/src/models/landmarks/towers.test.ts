@@ -1,7 +1,7 @@
-import { Box3, Mesh, MeshLambertMaterial } from 'three';
+import { Box3, Mesh, MeshLambertMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
-import { createLandmarkScene, type LandmarkKind } from '../landmark-scene';
+import { createLandmarkScene, LANDMARKS, type LandmarkKind } from '../landmark-scene';
 import { BUCKHEAD_GRAND_HEIGHT, buckheadGrandFar } from './buckhead-grand';
 import { PARAMOUNT_HEIGHT, paramountFar } from './paramount';
 import { PARK_AVENUE_HEIGHT, parkAvenueFar } from './park-avenue';
@@ -54,5 +54,47 @@ describe('the far form every tower shares', () => {
     expect(forms[0].geometry.getAttribute('position').count / 3).toBe(12);
     const bytes = Object.values(forms[0].geometry.attributes).reduce((n, attribute) => n + attribute.array.byteLength, 0);
     expect(bytes).toBe(648);
+  });
+});
+
+describe('the five towers together', () => {
+  it('stay at the documented Low triangles and inside the 250 KB cap', () => {
+    const forms = TOWERS.map(([id]) => createLandmarkScene(id, true));
+    const total = (key: 'triangles' | 'bytes') => forms.reduce((sum, form) => sum + form[key], 0);
+    // The figure in the handoffs. A change here must change them too.
+    expect(total('triangles')).toBe(4_298);
+    expect(total('bytes')).toBeLessThanOrEqual(250_000);
+    forms.forEach(form => form.dispose());
+  });
+
+  it('offer only views the Lab has buttons for, with the photo angle as the opening view', () => {
+    for (const [id] of TOWERS) expect(Object.keys(LANDMARKS[id].views)).toEqual(Object.keys(LANDMARKS.sovereign.views));
+  });
+});
+
+/** The first surface a level ray meets, fired from 40 m out along a tower's own axis (before its turn). */
+function firstHit(id: LandmarkKind, turn: number, from: [number, number], y: number, low: boolean) {
+  const model = createLandmarkScene(id, low);
+  model.group.updateMatrixWorld(true);
+  const c = Math.cos(turn * Math.PI / 180), s = Math.sin(turn * Math.PI / 180);
+  const world = ([x, z]: [number, number], h: number) => new Vector3(x * c - z * s, h, x * s + z * c);
+  const length = Math.hypot(...from);
+  const direction = world([-from[0] / length, -from[1] / length], 0);
+  const [hit] = new Raycaster(world(from, y), direction).intersectObjects(model.group.children);
+  return { distance: hit.distance, lit: hit.object === model.group.children[1], dispose: model.dispose };
+}
+
+describe.each([true, false])('surfaces that must be seen (low: %s)', low => {
+  it('shows the lit Paramount entrance in front of its podium wall', () => {
+    const hit = firstHit('paramount', -27, [-40, 0], 4, low);
+    expect(hit.lit).toBe(true);
+    expect(hit.distance).toBeCloseTo(40 - 16.2, 1);
+    hit.dispose();
+  });
+
+  it('closes the back of the round head on the Park Avenue crown', () => {
+    const hit = firstHit('park-avenue', 33, [0, -40], 145.5, low);
+    expect(hit.distance).toBeCloseTo(40 - 8, 1);
+    hit.dispose();
   });
 });

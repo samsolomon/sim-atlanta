@@ -75,8 +75,10 @@ export function createParamount(low: boolean) {
   }
   // Plain balcony slabs on the two end faces.
   for (const end of [edges(SHAFT)[0], edges(SHAFT)[2]]) balconies(t, end, .34, .66, 14.5, 120, low ? 14 : 3.5, 1, trim);
-  balconies(t, face, .1, .9, 8, 9, 2, 2.6, trim);
-  patch(t, face, .36, .64, .2, 7.4, .2, '#8c7a5c', true);
+  // The canopy and lit doors belong on the podium's wall, which stands proud of the bay.
+  const front = edges(BASE)[3];
+  balconies(t, front, .33, .67, 8, 9, 2, 2.6, trim);
+  patch(t, front, .45, .55, .2, 7.4, .2, '#8c7a5c', true);
   return finishTower(t, '#f6dbae', .6);
 }
 

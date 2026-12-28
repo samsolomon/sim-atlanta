@@ -55,6 +55,7 @@ export function createParkAvenue(low: boolean) {
   for (let i = 0; i < segments; i++) {
     body.tri(mid(143), curve(front, i), curve(front, i + 1), cream);
     body.quad(curve(front, i), curve(back, segments - i), curve(back, segments - i - 1), curve(front, i + 1), rose);
+    body.tri(faceAt(back, .5, 143), curve(back, i), curve(back, i + 1), cream);
   }
   const radius = Math.min(3.4, half * .7), centreY = 142.6;
   for (let i = 0; i < segments; i++) {
