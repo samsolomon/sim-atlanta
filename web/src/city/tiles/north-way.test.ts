@@ -33,8 +33,8 @@ it('changes only the submitted suffix when the R16 owner changes',()=>{
   way.setR16(false);
   const count=g.drawRange.count;
   way.setR16(true);
-  expect(2*bytes).toBeLessThanOrEqual(6144*84);
-  expect(count/3).toBeLessThanOrEqual(6144);
+  expect(2*bytes).toBeLessThanOrEqual(9216*96);
+  expect(count/3).toBeLessThanOrEqual(9216);
   expect(g.drawRange.count).toBeLessThan(count);
   expect(g.drawRange.count).toBeGreaterThan(0);
   way.setR16(false);
@@ -123,5 +123,29 @@ it('leaves train clearance under both road slabs and ends the visible way inside
       expect(ceiling(cross(line.pts,z)+w,z)).toBeCloseTo(4.7,1);
   }
   expect(way.clipZ).toBe(-7761);
+  way.dispose();
+});
+
+it('keeps the three boarding lips outside gauge and returns the lamps to daylight without a new draw',()=>{
+  const way=northWay(), g=way.mesh.geometry;
+  const colours=g.getAttribute('color'), before=colours.array.slice();
+  way.night(1);
+  expect(colours.array.some((v,i)=>v!==before[i])).toBe(true);
+  expect(way.mesh.children).toHaveLength(0);
+  expect(g.index!.count/3-5784).toBeLessThanOrEqual(3072);
+  way.night(0);
+  expect(colours.array.every((v,i)=>v===before[i])).toBe(true);
+  const ray=new Raycaster();
+  for(const z of [-7700,-7653,-7615,-7572,-7530]) {
+    for(const [i,sign] of [[0,1],[1,-1],[1,1]]) {
+      function floor(w:number) {
+        ray.set(new Vector3(cross(mains[i].pts,z)+sign*w/.976,bed(z)+2,z),new Vector3(0,-1,0));
+        return (ray.intersectObject(way.mesh,false)[0]?.point.y??-Infinity)-bed(z);
+      }
+      expect(floor(1.61)).toBeLessThan(.2);
+      expect(floor(1.84)).toBeCloseTo(1.21,2);
+      expect(floor(2.25)).toBeCloseTo(1.19,2);
+    }
+  }
   way.dispose();
 });

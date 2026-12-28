@@ -56,7 +56,7 @@ try {
   const faces = [];
   for (let i=0;i<g.drawRange.count;i+=3) {
     const j = g.index.array[i]*3;
-    if (!colour.every((x,k)=>g.attributes.color.array[j+k]===x)) continue;
+    if (!colour.every((x,k)=>Math.round(g.attributes.color[['getX','getY','getZ'][k]](j/3)*255)===x)) continue;
     const face = [0,1,2].map(k=>{
       const n = g.index.array[i+k]*3;
       return Array.from(g.attributes.position.array.subarray(n,n+3));

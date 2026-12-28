@@ -1,29 +1,34 @@
+import { drawLindbergh } from './lindbergh';
 import { drawCrossings } from './north-crossings';
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshLambertMaterial, Vector3 } from 'three';
-import { NorthBatches } from './north-batches';
+import { BufferAttribute, BufferGeometry, Color, Float16BufferAttribute, DoubleSide, Mesh, MeshLambertMaterial, Vector3 } from 'three';
+import { NorthBatches, wayTriangles } from './north-batches';
 import { sweepRails } from '../rail-sweep';
 import { extensions } from '../north-profile-study';
-import { clipZ, bed, directedRoads, mains, gradeCuts, cross, shortTurns } from './north-track';
+import { clipZ, bed, directedRoads, mains, gradeCuts, cross, stationBerths, shortTurns } from './north-track';
 
 // One indexed draw. The southern suffix is present only while the detailed
 // R16 is absent. Keep its buffers through a reversal, with no second copy
 // of the route graph and no build at the moment of eviction.
 export function northWay() {
-  const limit = 6144;
-  const positions = new Float32Array(limit*6), colours = new Uint8Array(limit*6);
+  const limit = wayTriangles;
+  const positions = new Float32Array(limit*6), colours = new Float16BufferAttribute(limit*6,3);
+  const lamps:{i:number; r:number; g:number; b:number; gain:number}[]=[];
   const normals = new Int8Array(limit*6), indices = new Uint16Array(limit*3);
   let vertices = 0, count = 0;
   const rgb = new Color(), u=new Vector3(), v=new Vector3();
-  function quad(a:number[],b:number[],c:number[],d:number[],colour:Parameters<typeof rgb.set>[0]) {
+  function quad(a:number[],b:number[],c:number[],d:number[],colour:Parameters<typeof rgb.set>[0],gain=0) {
     rgb.set(colour);
+    // Retain the previous byte palette on the existing spans and bed.
+    if(!gain) rgb.setRGB(Math.round(rgb.r*255)/255,Math.round(rgb.g*255)/255,Math.round(rgb.b*255)/255);
     u.fromArray(b).sub(v.fromArray(a));
     v.fromArray(c).sub(new Vector3().fromArray(a));
     u.cross(v).normalize();
     if (count+6 > indices.length) throw Error('North Line triangle allowance');
     const i=vertices;
+    if(gain) lamps.push({i,r:rgb.r,g:rgb.g,b:rgb.b,gain});
     for (const p of [a,b,c,d]) {
       positions.set(p,3*vertices);
-      colours.set([Math.round(rgb.r*255),Math.round(rgb.g*255),Math.round(rgb.b*255)],3*vertices);
+      colours.setXYZ(vertices,rgb.r,rgb.g,rgb.b);
       normals.set([Math.round(u.x*127),Math.round(u.y*127),Math.round(u.z*127)],3*vertices++);
     }
     indices.set([i,i+1,i+2,i,i+2,i+3], count);
@@ -111,6 +116,7 @@ export function northWay() {
     }
   }
   drawCrossings(quad);
+  drawLindbergh(quad);
   const northCount=count;
   // Keep actual profile stations at bends. Split a chord if it leaves
   // the surveyed rail by more than 4 cm horizontally or vertically.
@@ -136,11 +142,25 @@ export function northWay() {
   const g=new BufferGeometry();
   g.setAttribute('position',new BufferAttribute(positions.subarray(0,3*vertices),3));
   g.setAttribute('normal',new BufferAttribute(normals.subarray(0,3*vertices),3,true));
-  g.setAttribute('color',new BufferAttribute(colours.subarray(0,3*vertices),3,true));
+  g.setAttribute('color',colours);
+  let level=0;
+  function night(value:number) {
+    const next=Math.round(value*64);
+    if(next===level) return;
+    level=next;
+    for(const {i,r,g,b,gain} of lamps) {
+      const scale=1+level*gain/64;
+      for(let k=i;k<i+4;k++) colours.setXYZ(k,r*scale,g*scale,b*scale);
+    }
+    const first=lamps[0].i;
+    colours.clearUpdateRanges();
+    colours.addUpdateRange(first*3,(lamps.at(-1)!.i+4-first)*3);
+    colours.needsUpdate=true;
+  }
   g.setIndex(new BufferAttribute(indices.subarray(0,count),1));
   const mesh=new Mesh(g,new MeshLambertMaterial({vertexColors:true,side:DoubleSide}));
   mesh.name='North Line through track';
   mesh.receiveShadow=true;
-  return {mesh, bed, mains, clipZ, shortTurns, NorthBatches, setR16(on:boolean){g.setDrawRange(0,on?northCount:g.index!.count);},
+  return {mesh, night, stationBerths, bed, mains, clipZ, shortTurns, NorthBatches, setR16(on:boolean){g.setDrawRange(0,on?northCount:g.index!.count);},
     dispose(){mesh.removeFromParent();mesh.material.dispose();g.dispose();}};
 }

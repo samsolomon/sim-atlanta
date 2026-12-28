@@ -53,7 +53,7 @@ import type { RoutesFile, TrainState } from '../model/types';
 import { makeProjector, type SceneManifest } from '../core/scene-data';
 import { northExtensionRequests, prepareNorthLine, type createNorthLine } from './midtown-marta-rail';
 import { drawnAt } from './drawn-at';
-import { FOLLOW_CAMERA, keptCar, leadFirst, liveSource, needsHandoff, trainHidden, type Fix, type Followed, type VehicleFollow } from './vehicle-follow';
+import { FOLLOW_CAMERA, inNorthBore, keptCar, leadFirst, liveSource, needsHandoff, trainHidden, type Fix, type Followed, type VehicleFollow } from './vehicle-follow';
 import { alignment } from '../vignette/alignment';
 import { Line, pointInRing } from '../vignette/geom';
 import { gradeShader } from '../vignette/grade';
@@ -579,7 +579,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const openingStrip = __CITY_STRIP__ && bridge ? new StripOpening(bridge,
     note => areaResult('strip',note), () => {
       eastFar?.installRim?.();
-      if (bridge.way) northLine?.connect(bridge.way,!!mosaic?.areas.has('r16'));
+      if (bridge.way) northLine?.connect(bridge.way,!!mosaic?.areas.has('r16'),options.stopDistances);
       updatePlinth(mosaicBase());
       renderer.shadowMap.needsUpdate = true;
     }, options.signal) : undefined;
@@ -1891,7 +1891,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const prepared = northLines.get(atl);
         if (prepared?.holder.children.length) atl.group.add(...prepared.holder.children);
         northLine = prepared?.line;
-        if (__CITY_STRIP__ && bridge?.way) northLine?.connect(bridge.way,mosaic!.areas.has('r16'));
+        if (__CITY_STRIP__ && bridge?.way) northLine?.connect(bridge.way,mosaic!.areas.has('r16'),options.stopDistances);
         mountNorthGhost();
       }
       const railArea = atl ?? added.get('brookwood-south');
@@ -2847,7 +2847,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       floyd?.setNight(night);
       eastRail?.setNight(night, mosaic?.areas.get('east-s10')?.terrainTriangles);
       eastFar?.setNight(night);
-      if (__CITY_STRIP__ && bridge) bridge.night.value = night;
+      if (__CITY_STRIP__ && bridge) {
+        bridge.night.value = night;
+        bridge.way?.night(night);
+      }
       hyatt?.setNight(night);
       parking260?.setNight(night);
       marquis?.setNight(night);
@@ -3073,7 +3076,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const aim = [...places].sort((a, b) => a[0] - b[0]).flatMap(([, c]) => c ?? []);
       return { id: t.id, pathId: t.pathId, tier: t.s.tier, routeId: t.routeId, heading: t.heading, x, z, cars,
         ...(aim.length && { aim }),
-        hidden: trainHidden(trainRail, t.routeId, t.pathId, t.s.value, gx, gz) };
+        hidden: __CITY_STRIP__ && bridge?.way && northLine && !cars.length &&
+          inNorthBore(northLine.cars(),t.id,bridge.way.clipZ) ? 'underground' : trainHidden(trainRail, t.routeId, t.pathId, t.s.value, gx, gz) };
     }
     if (v.kind === 'freight') {
       const cars = leadFirst([...(freight?.poses.children ?? []), ...(brookwood?.freightPoses.children ?? [])]

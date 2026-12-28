@@ -4,7 +4,8 @@ import { CAR_WIDTH, cq400DistantGeometry, cq400Material, cq400RunningGear } from
 type Form = 'full' | 'distant' | 'box';
 type Car = { car: Mesh; role: number; line: string };
 
-export const railTriangles = 6144 + 3*14024 + 17*1664 + 32*6*24 + 14024 + 52*2;
+export const wayTriangles = 9216;
+export const railTriangles = wayTriangles + 3*14024 + 17*1664 + 32*6*24 + 14024 + 52*2;
 
 // Width is the largest on-screen nominal car width of the consist. Keep
 // an existing large owner through a close pass. A selection is the one

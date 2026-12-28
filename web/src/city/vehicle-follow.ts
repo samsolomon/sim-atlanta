@@ -221,6 +221,12 @@ export function keptCar(rear: THREE.Vector3, front: THREE.Vector3, planes: reado
   return shown < 1 - 1e-9 ? { ...centre, shown } : centre;
 }
 
+// Called only after leadFirst has clipped every car. A bore behind
+// Lindbergh must not claim a pooled car from a previous tick or owner.
+export function inNorthBore(current: readonly THREE.Object3D[], id:string, clipZ:number) {
+  return current.some(c=>c.visible && c.userData.trainId===id && c.position.z<clipZ);
+}
+
 /** One train's drawn cars, front first in the direction of travel. Every rail source stamps
  * `userData.consistIndex` (0 = leading) as it places a car: child order is mesh pool order,
  * which says nothing about the consist. */

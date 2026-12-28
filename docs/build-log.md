@@ -7989,3 +7989,11 @@ Four in ten cars on a High street are the same sedan, and it was the plainest mo
 We had already built its Low form from three-quarter photos. Then a full walk-around of the same car turned up, with a clean side view, and it showed the side glass ending 18 centimetres further forward than we had guessed. High uses the measured line, and Low and its City form were moved to match.
 
 One headlamp cost 156 triangles. The band crossed the corner of the bumper with no point where the corner bends, so it was cut finer and finer to follow it. Moving one point brought the lamp down to 12.
+
+## 28 December 2026 · A stop point beyond the platform
+
+[The Lindbergh cut before and after](log/p0-station/day-cut.webp) · [Night entrance](log/p0-station/night-hall.webp)
+
+As the timetable called Lindbergh Center, a northbound train already had its nose in the tunnel. The four stop points were 116–129 metres north of the platform midpoint. We mapped the platform back onto each route and eased the drawn train into the berth. All six cars now fit when the clock reaches the stop. The timetable gives every Red and Gold train zero seconds of dwell here.
+
+Two folded entrance roofs, the island, the side platform and earth beside both tunnel mouths added 2,968 triangles to the existing track draw. The dark still exposed something the daylight one missed. At 21:47 a southbound shuttle trip ends with the lit cab still in view. The source block departs again nine minutes later. Keeping one train through that gap is [separate work](handoffs/p0-station.md) before the strip opens.

@@ -4,7 +4,7 @@ import tunnelRuns from './fixtures/midtown-tunnel.json';
 import { BoxGeometry, Mesh, MeshBasicMaterial, Plane, Vector3 } from 'three';
 import { CAR_LENGTH } from '../vignette/cq400';
 import { NORTH_LINE_VANISH_DEPTH } from './midtown-marta-rail';
-import { downtownCoverAt, drawnCar, inMappedTunnel, leadFirst, needsHandoff, pickHandoff, trainHidden, VehicleFollow, type Fix, type Followed } from './vehicle-follow';
+import { downtownCoverAt, drawnCar, inNorthBore, inMappedTunnel, leadFirst, needsHandoff, pickHandoff, trainHidden, VehicleFollow, type Fix, type Followed } from './vehicle-follow';
 
 const bounds = {minX:0,maxX:500,minZ:0,maxZ:100};
 const train: Followed = {kind:'train',id:'trip-1',pathId:'blue-east',tier:'scheduled'};
@@ -368,4 +368,26 @@ describe('following a long train', () => {
     made[1].visible = false; // the lead is hidden: the car behind it is in front
     expect(leadFirst(made)[0].x).toBe(370);
   });
+});
+
+it('retains the visible tail, shows Underground only in the owned bore and clears on emergence',()=>{
+  const f=new VehicleFollow(); f.start(train);
+  const material=new MeshBasicMaterial();
+  material.clippingPlanes=[new Plane(new Vector3(0,0,1),-30)];
+  const cars=[new Mesh(new BoxGeometry(),material),new Mesh(new BoxGeometry(),material)];
+  cars.forEach((c,i)=>{c.userData={trainId:train.id,consistIndex:i}; c.position.set(30,0,17+i*14);});
+  const frame=(time:number)=>{
+    const shown=leadFirst(cars);
+    f.frame(fix(30,shown,!shown.length && inNorthBore(cars,train.id,30)?'underground':null),bounds,time,false);
+    return f.phase;
+  };
+  expect(frame(0)).toBe('drawn');
+  cars[1].position.z=18;
+  expect(frame(100)).toBe('underground');
+  expect(inNorthBore(cars,'other',30)).toBe(false);
+  cars[0].position.z=19;
+  expect(frame(200)).toBe('drawn');
+  cars.forEach(c=>{c.visible=false;});
+  expect(frame(300)).toBe('unseen');
+  expect(inNorthBore([],train.id,30)).toBe(false);
 });

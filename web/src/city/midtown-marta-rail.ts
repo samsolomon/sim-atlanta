@@ -1,4 +1,5 @@
 declare const __CITY_STRIP__: boolean;
+import { berthShift, type Berth } from './trains';
 import { roadsideWalls } from '../../../pipeline/prototypes/paired-span-walls/walls';
 import { POOL, type PoolSink } from './headlight-pools';
 import { articulate, RailTops } from './north-running-gear';
@@ -73,7 +74,7 @@ export function* northLinePathsSteps(rf: Pick<RoutesFile, 'paths'>, origin: Orig
   return paths;
 }
 
-type Run = { route: string; line: Line; dir: number; points: { s: number; along: number }[] };
+type Run = { berths?: Berth[]; route: string; line: Line; dir: number; points: { s: number; along: number }[] };
 
 export function northCar(run: Run, s: number) {
   const points = run.points,
@@ -313,7 +314,7 @@ export function* createNorthLineSteps(
   // which form of R16 is drawn. Never reset the car clock on a handoff.
   let batches: import('./tiles/north-batches').NorthBatches | undefined;
   let through: ReturnType<typeof northWay> | undefined;
-  function connect(way: ReturnType<typeof northWay>, mounted: boolean) {
+  function connect(way: ReturnType<typeof northWay>, mounted: boolean, distances?: (path:string,stop:string)=>number[]) {
     if ((!__CITY_STRIP__ && import.meta.env.MODE !== 'test') || through) return;
     // Preserve the existing R16 timetable anchors. The dense surveyed
     // profile contains repeated nearest-shape projections on tight bends.
@@ -324,6 +325,7 @@ export function* createNorthLineSteps(
       if (![...runs.values()].some(r=>r.route===route && r.dir===dir)) throw Error('No North Line through path');
     }
     for (const [id,run] of way.shortTurns(rf,origin,joined)) runs.set(id,run);
+    if (distances) for (const [id,run] of runs) run.berths=way.stationBerths(id,run,distances);
     for (const [id,run] of stationPaths) if (!runs.has(id)) runs.set(id,run);
     through=way;
     batches=new way.NorthBatches(way.mesh,darkness,planes.get(lines[0])!);
@@ -458,8 +460,10 @@ export function* createNorthLineSteps(
         t.s.value > run.points.at(-1)!.s + (n * (CAR_LENGTH + CAR_GAP)) / 2
       )
         continue;
+      const centre=t.s.value+(run.berths && t.s.tier!=='live'
+        ? berthShift(t.s.value,n*(CAR_LENGTH+CAR_GAP)-CAR_GAP,run.berths) : 0);
       for (let i = 0; i < n; i++) {
-        const place = northCar(run, t.s.value + ((n - 1) / 2 - i) * (CAR_LENGTH + CAR_GAP));
+        const place = northCar(run, centre + ((n - 1) / 2 - i) * (CAR_LENGTH + CAR_GAP));
         if (!place) continue;
         const clamp = (along: number) => THREE.MathUtils.clamp(along, 0.05, run.line.length - 2);
         const p = run.line.at(clamp(place.along)),
