@@ -26,7 +26,7 @@ it.each(['ramp', 'trail'])('cancelling after the %s frees the unfinished row bef
     events.push('trail');
     return { ...part, dispose() { events.push('free trail'); part.dispose(); } };
   });
-  vi.stubGlobal('location', { search: '' });
+  vi.stubGlobal('location', { search: '?trace=r16' });
   vi.stubGlobal('fetch', async (url: string) => {
     if (!url.includes('/r16/')) return new Response(null, { status: 404 });
     const path = new URL('../../../pipeline/prototypes/square-board/r16/' + url.split('/').pop(), import.meta.url);

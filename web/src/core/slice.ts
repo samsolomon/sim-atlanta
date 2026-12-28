@@ -29,6 +29,8 @@ export interface BudgetOptions {
   /** This build's own steps are added here, ms. `stats.totalMs` is shared by every build on the
    * page, so a change in it over one build's lifetime also counts whatever overlapped it. */
   work?: { ms: number };
+  /** Optional trace for the step that ended a slice strictly over budget, including completion. */
+  onOverrun?: (label: string, ms: number) => void;
 }
 
 export interface SliceStats {
@@ -99,6 +101,7 @@ export async function runBudgeted<T>(build: Build<T>, o: BudgetOptions): Promise
   const now = o.now ?? (() => performance.now());
   const nextFrame = o.nextFrame ?? frameOrTimeout;
   const st = o.stats;
+  const onOverrun = o.onOverrun;
   sliceInput.building++;
   try {
   let start = now(), deadline = start + o.budgetMs(0);
@@ -113,10 +116,15 @@ export async function runBudgeted<T>(build: Build<T>, o: BudgetOptions): Promise
       if (after - start > st.maxSliceMs) { st.maxSliceMs = after - start; st.maxSliceAt = label; }
       st.totalMs += after - t;
     }
-    if (r.done) { if (st) st.frames++; sliceInput.workedMs += after - start; return r.value; }
+    if (r.done) { if (st) st.frames++;
+      sliceInput.workedMs += after - start;
+      if (onOverrun && after > deadline) onOverrun('end', after - start);
+      return r.value;
+    }
     if (after >= deadline || o.breakFrame?.(r.value)) {
       if (st) st.frames++;
       sliceInput.workedMs += after - start;
+      if (onOverrun && after > deadline) onOverrun(r.value || 'unlabeled', after - start);
       const worked = sliceInput.workedMs;
       await nextFrame();
       start = now();

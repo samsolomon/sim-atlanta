@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { r16SliceTrace, r16Trace } from '../city/r16-trace';
 import { deferIdle, nextFrame, nextTask, SHARE, cameraWatch, emptySliceStats, frameShare, releaseCamera, runBudgeted, runEveryStep, runSync, sliceInput, type Build } from './slice';
 
 function* work(units: number, msEach: number, clock: { t: number }): Build<number> {
@@ -31,6 +32,27 @@ it('breaks frames at the budget, reads it every frame, and records the longest s
     await runBudgeted(work(10, 2, c), { budgetMs: () => (sliceInput.dragging ? 2 : 4), nextFrame, now: () => c.t });
   } finally { sliceInput.dragging = false; }
   expect(frames).toBe(10);
+});
+
+it.each(['', 'trace=other', 'trace=r16'])('records R16 overrun marks only for ?%s', async query => {
+  const mark = vi.spyOn(performance, 'mark').mockImplementation(() => ({} as PerformanceMark));
+  const trace = r16Trace(new URLSearchParams(query));
+  const c = { t: 0 };
+  function* r16(): Build<void> {
+    c.t += 2;
+    yield 'exact budget';
+    c.t += 7;
+    yield 'ground';
+    c.t += 5;
+  }
+  try {
+    trace?.('build-start');
+    await runBudgeted(r16(), { budgetMs: () => 2, nextFrame: async () => {}, now: () => c.t, onOverrun: r16SliceTrace(trace) });
+    trace?.('built');
+    expect(mark.mock.calls).toEqual(query === 'trace=r16' ? [
+      ['r16:build-start'], ['r16:slice-overrun:ground:7.00ms'], ['r16:slice-overrun:end:5.00ms'], ['r16:built'],
+    ] : []);
+  } finally { mark.mockRestore(); }
 });
 
 it('counts each of two overlapping builds\' own steps, not what ran beside it', async () => {

@@ -52,6 +52,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { guardBloom } from './bloom-guard';
 import type { Atmosphere } from '../core/atmosphere';
 import { parseCityCamera, type GroundCamera } from '../core/camera';
+import { r16Trace } from './r16-trace';
 import type { RoutesFile, TrainState } from '../model/types';
 import { makeProjector, type SceneManifest } from '../core/scene-data';
 import { northExtensionRequests, prepareNorthLine, type createNorthLine } from './midtown-marta-rail';
@@ -428,6 +429,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
   }
   const query = new URLSearchParams(location.search);
+  const traceR16 = r16Trace(query);
   /** `?worker=0`: build downtown's first ground surface on the main thread (A/B runs). */
   const surfaceWorkerOff = () => query.get('worker') === '0';
   // A/B for phone measurements: ?ground=old draws the near ground at every distance.
@@ -1731,6 +1733,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     return area.stationWindows ? [area.scenery, area.stationWindows] : [area.scenery];
   }
   function addArea(area: SeamArea, id: string) {
+    const trace = id === 'r16' ? traceR16 : undefined;
     // Its placeholder dissolves into it from the next frame, then hides (or, beyond the far
     // switch, settles as its far form: the area's first update decides).
     placeholder?.reveal(id);
@@ -1745,6 +1748,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       for (const root of clippedRoots(area)) clipScenery(root, planes);
     }
     scene.add(area.group);
+    trace?.('attach');
     addParkRoutes(id, area, area.connectorBoard.city, area.groundAt);
     if (!keepEmpty) hideEmptyMeshes(area.group);
     scenery.push(area.group);
@@ -1768,6 +1772,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (squareButton && mosaic) squareButton.textContent = mosaic.countedAreas === mosaic.areaCount
       ? 'Frame the full board' : `Show full board (${mosaic.countedAreas}/${mosaic.areaCount} areas loaded)`;
     renderer.shadowMap.needsUpdate = true;
+    if (trace) {
+      trace('shadow-redraw-requested');
+      const afterRender = scene.onAfterRender;
+      scene.onAfterRender = (...args) => {
+        // Prewarming scratch-draws this scene with a different camera.
+        const mainView = args[2] === camera;
+        if (mainView) scene.onAfterRender = afterRender;
+        afterRender.apply(scene, args);
+        if (mainView && area.group.parent === scene) trace('first-frame');
+      };
+    }
   }
   function attachBrookwood(area: NonNullable<typeof east>) {
     if (!preparedBrookwood) {

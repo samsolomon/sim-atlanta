@@ -744,7 +744,7 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
   (window as unknown as { __perfSampling?: boolean }).__perfSampling = false;
   sampling = false;
   turning = false;
-  const r16Built = performance.getEntriesByName('r16:built')[0]?.startTime;
+  const mounts = phases.filter(p => p.name.startsWith('area:') && p.ms >= sampleStart).flatMap(p => p.name.slice(5).split('+'));
   const full = report(true);
   const f = frames(sampleMs);
   const at = (n: string) => phases.find(p => p.name === n)?.ms ?? null;
@@ -782,11 +782,11 @@ async function run({ quietMs = 5000, maxWaitMs = 150000, sampleMs = 10000 } = {}
     sampleLoad,
     finalLoad: loadState(),
     // R16 joined the board while the sample ran, so its mount is in the long tasks below.
-    r16BuiltInSample: r16Built !== undefined && r16Built >= sampleStart,
+    r16BuiltInSample: mounts.includes('r16'),
     // Streaming unmounts (city/stream/stream-city.ts), in order: each growth check needs its board's.
     unmounts: phases.filter(p => p.name.startsWith('unmount:')).map(p => p.name.slice(8)),
     // Areas that mounted while the sample ran (the dolly check needs row 1's).
-    mounts: phases.filter(p => p.name.startsWith('area:') && p.ms >= sampleStart).flatMap(p => p.name.slice(5).split('+')),
+    mounts,
     // Longest main-thread task during the sample, and how many passed 100 ms.
     // The longest task a visitor meets after the page is ready, while the other areas load.
     // Before ready (start-up, increment 1b): the longest main-thread task and every one over 100 ms
