@@ -1,7 +1,7 @@
 # GA 400 and the Red Line: one centreline, two heights
 
 28 December 2026 · Refs #1244, #1309 · GA 400 road owner, branch samsolomon/ga400-road from `94eece258`
-Status: **separate heights and one shared rebake agreed by the coordinator. Both owners have signed, every owner agreed the first rebake list, and the coordinator has approved the ground with the edits below.** The track owner still has to accept the deeper track sides that came with the smoothing. Measurements only, no road code.
+Status: **separate heights and one shared rebake agreed by the coordinator. Both owners have signed, every owner has agreed the rebake list, and the coordinator has approved the ground with the edits below.** Measurements only, no road code.
 
 ## What to agree
 
@@ -53,7 +53,7 @@ No rail grade reaches 4%. The steepest single piece of track is 3.20%. The track
 - **The bank cannot come from the ground.** It stands up to 5.7 m above the road, with its walls 1 to 3 m from the road edge, and the grid has a node every 5 m. Raising the grid there pushes ground through the road, so the track owner builds the bank as a mesh and the ground stays at road level. They have agreed to own its top, walls, shared barrier and the exposed ballast sides.
 - **The other errors can be corrected.** The corrected ground stays below both roads across their full width.
 - **The ground under the rail is now smooth.** The first version jumped by up to 1.4 m, because grid nodes alternated between bed and road level. In the median the ground now follows the lower road, and changes against the bed by at most 0.23 m in 10 m. Trains follow the bed, never the ground.
-- **The track sides have to reach further down as a result:** up to 2.7 m at station 1200, 1.8 m from there to the Financial Center, and 2.3 m from Buckhead station to the strip edge. It is 1.8 m at the end of the short bridge at station −610.
+- **The track sides have to reach further down as a result:** up to 2.7 m at station 1200, easing to 1.8 m by 1330 and staying within that to the Financial Center. North of Buckhead station it is up to 2.3 m, deepest at 2570. The track owner has accepted this, at no change in price. It is 1.8 m at the end of the short bridge at station −610.
 
 [![Ground under the rail before and after smoothing](../log/ga400-road/smoothing.png)](../log/ga400-road/smoothing.png)
 
