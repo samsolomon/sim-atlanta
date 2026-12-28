@@ -147,6 +147,10 @@ The following intervals are from the local execution log. The timed price and th
 | Live tower probe and focused tests | 17:55:10–17:55:16, 18:05:30–18:05:35, 18:06:35–18:06:40 |
 | Service lane bake and near audit | 18:11:23–18:12:29 |
 | North soffit tests | 18:24:31–18:24:36 |
+| North and east review snapshot | 18:37:30–18:37:31 |
+| Combined close audit after the soffit correction | 18:54:45–18:55:45 |
+
+The north and east snapshot `aee65d910` passed TypeScript and 32 focused tests. The south extension `0b443a984` reproduces the combined tree exactly. On the combined City the 150 m audit found zero intersections at both tiers. Each tier sampled 3,073,904 points on the two slabs, 132,583 on the garage frame and 4,512 on the store platform including its underside. Five Low contacts had remained after the first cut. Carrying it 2 m north to z −4280 aligned it with a terrain grid line. The correction used the same triangle and buffer counts.
 
 ## North price before extension
 
