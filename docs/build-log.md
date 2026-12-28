@@ -8130,3 +8130,13 @@ Review asked whether each slot we count is a car you can see. On High, not alway
 171 Seventeenth straddles a drop: its west side meets the 17th Street bridge at 276 m, and its east side reaches Fowler Street about 14 m lower. City measured its roofs from the lowest corner, so the whole tower sank by that drop. The lidar had it right all along: the west wing roof is at 365.4 m and the crown at 382.4 m. The roofs are now set as heights above sea level, so the ground under one corner can't move them. The taller tower left a blank slab below the bridge on the Fowler side, so its windows now carry on down to the street.
 
 [Before and after](log/fix-171/1-height-day.jpg) · [At night](log/fix-171/2-height-night.jpg) · [Fowler Street](log/fix-171/3-fowler-day.jpg)
+
+## 2026-12-28 · A name over the cinema door
+
+![REGAL lit on the Atlantic Station front](log/regal-sign/across-night.jpg)
+
+The Atlantic Station cinema now carries its own name: the orange badge and word over the entrance, and a slim upright blade at the west end. It is hand-drawn from polygons, 160 triangles on phones and 319 on desktop, with no texture. It lights at dusk and goes dark at midnight, which is our estimate of the cinema's evening and not a live schedule.
+
+The surprise was the back of the blade. The photo we planned from shows one side only. A December 2025 Street View from the other direction shows the same letters, so both sides have them. The other catch was a parapet. The sign cleared the mapped 10 m roof of the entrance bay, but the drawn roof has a 1.1 m rim on top, which cut off the bottom of the letters until we raised it.
+
+[Photos, estimates and counts](handoffs/regal-sign.md) · Refs #1370

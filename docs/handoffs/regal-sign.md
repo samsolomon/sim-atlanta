@@ -1,0 +1,83 @@
+# Regal Cinema sign at Atlantic Station
+
+2026-12-28 · Branch `samsolomon/regal-sign` · Refs #1370 · Not pushed
+
+The octagon R and REGAL stand on the arch window above 19th Street, with the narrow blade at the west end of the storefront. `web/src/city/regal-sign.ts` builds both from polygons. `square-board/sections.ts` mounts it with the `brookwood-south` row and releases it with the row. The retail shell `osm:way:269542271` and every id are unchanged.
+
+## Photos
+
+| View | Link | What it shows | Light in the photo |
+| --- | --- | --- | --- |
+| Day, south-east of the sign, Aug 2023 | [Clifflandis, Wikimedia Commons (CC0)](https://commons.wikimedia.org/wiki/File:Atlantic_Station_Cinema.jpg) | Main sign, canopy, east face of the blade | High midday sun; letters unlit |
+| Dusk, across 19th | [Hines leasing deck, page 5](https://hines-assets.s3.amazonaws.com/documents/Atlantic-Station-Leasing-Deck.pdf#page=5) | Main sign lit orange over a warm canopy | Blue dusk, lamps and canopy on |
+| Day, from the west, Dec 2025 | [Google Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.79343,-84.39690&heading=95&pitch=15&fov=60) | **Back of the blade: the same R and REGAL** | Low winter sun |
+
+The blade has the same letters on both faces, from the December 2025 view. High draws both. Low draws the east face on a flat panel, so from the west Low shows a plain dark back.
+
+**Gaps.** No dated full-night photo of the current sign was found. No photo shows the blade lit, so its night lighting follows the main sign as an assumption. The dusk photo is the only evidence of the switched-on look.
+
+## Estimates
+
+All sizes come from photo proportions and are not surveyed.
+
+- Main sign: about 10.2 m wide, 1.2 m cap height, 2.1 m badge, 0.16 m stand-off. Centre at City x −427, z −4414.97, about 287.3 m NAVD88.
+- The height is 12.3 m above the shell's fitted floor. The plan estimated 285–287 m. The drawn entrance bay is 10 m plus a 1.1 m parapet, so the sign sits just above that.
+- Blade: 1.2 m wide, 4.5 m tall, 0.24 m deep, centre 7.5 m above the floor.
+- Heights hang from the fitted floor. A change to the floor in `midtown-foundations` grades carries the sign. A separate deck or slab raise does not, so the slab PR should recheck both walls.
+
+## Lit window
+
+The faces light with City's night factor from dusk until midnight, Atlanta time. This is an estimate, not live data: OSM lists the cinema 11:00–23:30 and some showtimes run later. The sign's night light is off from 00:00 until 11:00.
+
+## Cost
+
+Untimed counts in headless Chrome, sign shown against sign hidden. "Near" is 150 m from the sign.
+
+| View | Draws | Triangles | Programs |
+| --- | ---: | ---: | ---: |
+| Low near, 14:00 / 22:00 | +1 / +2 | +160 / +160 | +0 |
+| High near, 14:00 / 22:00 | +1 / +2 | +319 / +319 | +0 |
+| `low-christmas-midtown` camera (1.7 km) | +0 | +0 | +0 |
+| `high-night-board` camera (21 km) | +0 | +0 | +0 |
+
+Hiding the sign cannot show a program that stays compiled, so the program evidence is that each sign material runs the same compiled program as about 80 other materials (`usedTimes` 82–83).
+
+The sign uses its own draw, not a landmark batch, so that a distance switch at 1.5 km can drop it. It casts no shadow and uses no texture. No timed run was made.
+
+At the 1.5 km switch the roughly 10 m sign is about 14 px wide in an 800 px tall window, or 31 px in an 1800 px one, so a desktop viewer may see it appear.
+
+## Matched cameras
+
+High, 1280 × 800, `?view=city&q=high&speed=0&clean&weather=clear&dev&mindist=20&t=<time>`, times 14:00, 17:40, 22:00 on 2026-12-14 and 00:30 on 2026-12-15 (all −05:00). Then in the console, `__setView(...)` and `camera.setViewOffset` to centre the aim point:
+
+- Across: `__setView(0, 72, 110, -427, -4412, 2.6)`, aim (−427, −39, −4415).
+- East oblique: `__setView(-40, 74, 120, -440, -4408, 1.5)`, aim (−442, −40, −4410).
+- West face of the blade: `__setView(90, 82, 32, -462, -4401)` with `controls.maxPolarAngle = Math.PI / 2`.
+
+## Stills
+
+**The City cameras do not match the photo angles.** Both main-sign photos are from street level. City cannot see the sign from there: the drawn entrance bay's parapet tops out 0.15 m below the letters and stands about 10.7 m in front of them. The "across" camera is about 28 m above the sign and the east oblique about 30 m above it. Only the blade stills are near a street-level view.
+
+| | City | Photo |
+| --- | --- | --- |
+| Across, 14:00 | ![](../log/regal-sign/across-day.jpg) | [Aug 2023 day](https://commons.wikimedia.org/wiki/File:Atlantic_Station_Cinema.jpg) |
+| Across, dusk | ![](../log/regal-sign/across-dusk.jpg) | [Dusk, page 5](https://hines-assets.s3.amazonaws.com/documents/Atlantic-Station-Leasing-Deck.pdf#page=5) |
+| Across, 22:00 | ![](../log/regal-sign/across-night.jpg) | No full-night photo |
+| Across, 00:30 | ![](../log/regal-sign/across-late.jpg) | No photo |
+| East, 14:00 | ![](../log/regal-sign/east-day.jpg) | [Aug 2023 day](https://commons.wikimedia.org/wiki/File:Atlantic_Station_Cinema.jpg) |
+| East, dusk | ![](../log/regal-sign/east-dusk.jpg) | [Dusk, page 5](https://hines-assets.s3.amazonaws.com/documents/Atlantic-Station-Leasing-Deck.pdf#page=5) |
+| East, 22:00 | ![](../log/regal-sign/east-night.jpg) | No full-night photo |
+| East, 00:30 | ![](../log/regal-sign/east-late.jpg) | No photo |
+| Blade from the west, 22:00 | ![](../log/regal-sign/blade-west-night.jpg) | No photo of the blade lit |
+| Blade from the west, 14:00 | ![](../log/regal-sign/blade-west-day.jpg) | [Dec 2025 Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.79343,-84.39690&heading=95&pitch=15&fov=60) |
+| Low, 150 m, 22:00 | ![](../log/regal-sign/low-night.jpg) | No full-night photo |
+
+## Limits
+
+- From eye level across 19th the drawn entrance bay hides the sign. The real glass barrel vault is lower and curved. The shell is unchanged here.
+- The arch is a flat mapped box, so the sign sits on a plain windowed wall, not the arched window in the photos.
+- `brookwood-south` data and code are unchanged apart from the mount. No `pnpm data` or bake is needed; a `web/dist` rebuild is.
+
+## Checks
+
+`vitest run src/city/regal-sign.test.ts` (11 tests) records the sign centre, the east and west face normals, clearance over every part and its parapet, the lit window, the budgets and the far switch. `tsc --noEmit` passes.

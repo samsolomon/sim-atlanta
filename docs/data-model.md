@@ -43,6 +43,9 @@ shows the tier only where someone might take a value as fact:
   control or icon, and name the sky illustrative.
 - **Lightning** (City) is ambient scenery: a thunderstorm, live or chosen, flashes at invented times
   and places (`illustrative`). About says so; no on-screen label.
+- **Venue name signs** (City) are ambient scenery. The Regal sign at Atlantic Station lights from
+  dusk to midnight, Atlanta time. That window is an estimate (`illustrative`), not live data:
+  OSM lists 11:00–23:30 and some showtimes run later.
 
 ### Estimated building heights
 

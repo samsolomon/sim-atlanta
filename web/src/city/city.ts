@@ -215,6 +215,7 @@ import { createImperialHotel } from './imperial-hotel';
 import { createCandler } from './candler';
 import { createEquitable } from './equitable';
 import { createOlympia } from './olympia-building';
+import { setRegalClock } from './regal-sign';
 import { createGrady } from './grady';
 import { createStateFarmArena } from './state-farm-arena';
 import { createCongressCenter } from './congress-center';
@@ -3946,6 +3947,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     },
     setAtmosphere(a, now) {
       atm = a;
+      setRegalClock(now);
       const date = local(now), day = sceneryDay(date.doy);
       const season = () => {
         const { epoch } = holiday;
