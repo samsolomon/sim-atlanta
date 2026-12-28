@@ -41,7 +41,7 @@ Station 0 is at the Canterbury split. Metres, NAVD88. Offsets are west road / we
 
 *Along the Red Line from the North Line bores to the Buckhead strip edge. Brown is the baked ground now. Dashed green is the corrected ground, computed on the bake's own 5 m grid. It has not been baked. Heights are stretched 31 times. Numbers every 10 m: [section.csv](../log/ga400-road/section.csv).*
 
-- **The bank cannot come from the ground.** It stands up to 5.7 m above the road, with its walls 1 to 3 m from the road edge, and the grid has a node every 5 m. Raising the grid there pushes ground through the road, so the track owner builds the bank as a mesh and the ground stays at road level.
+- **The bank cannot come from the ground.** It stands up to 5.7 m above the road, with its walls 1 to 3 m from the road edge, and the grid has a node every 5 m. Raising the grid there pushes ground through the road, so the track owner builds the bank as a mesh and the ground stays at road level. They have agreed to own its top, walls, shared barrier and the exposed ballast sides.
 - **The other errors can be corrected.** The corrected ground stays below both roads across their full width.
 - **Rail on open ground still needs sides.** Where the bed is above the road, the grid ends up as much as 1.5 m under it, and 1.8 m at the end of the short bridge at station −610. The ballast edge or a low wall has to reach that far down.
 
@@ -77,15 +77,22 @@ Checked against the latest archived strip bake (Resurgens). The [change list](#w
 
 ## What the one rebake must change
 
-The lead runs it once, at integration. **Agreement:** Phipps and Lenox owners agreed on 28 December 2026. Track owner pending.
+The lead runs it once, at integration. **Agreement:** the track, Phipps and Lenox owners agreed on 28 December 2026, with the track owner's corrections included below.
 
 1. **Ground under both roads**, stations 330 to 3040: every node within 14.2 m of a carriageway centre goes to the road level minus 0.2 m. That is half the road plus one grid diagonal, so no cell under the road keeps an old height.
 2. **Ground under the Red Line in the open**, stations −780 to −620, −570 to −20 and 1190 to 3040: nodes within 8 m of the midline go to the bed minus 0.2 m.
 3. **Where both claim a node, the lower one wins.** Neither surface can then be buried.
 4. **Leave the ground alone** over the bores, under the Canterbury deck and the short bridge, and along the walled bank (stations 890 to 1190), apart from rule 1. Under a deck, lower it only where it would show through the bed.
-5. **Replace two old rules for the Red Line** in `pipeline/scripts/tile_reserves.py`: the `MEDIAN` height list, and the corridor rule that lowers smoothed ground by 2 m. They cause the 0.5 to 1.2 m error on open track. Gold uses the same corridor rule, and I have not measured it. The track owner decides what replaces it.
+5. **Replace two old rules for the Red Line** in `pipeline/scripts/tile_reserves.py`: the `MEDIAN` height list, and the corridor rule, which smooths the ground across the rail and its lower surroundings and then takes off 0.2 m. Apply rules 1 to 3 after the step that restores the neutral ground at the Canterbury split.
+   **Gold Line, from the track owner (I have not checked these numbers).** Beds come from `web/src/city/tiles/buckhead-track.json` at `fb24db5a7`. West track first, then east:
+   - Open ground within 8 m of each axis goes to the bed minus 0.2 m.
+   - From the split to z −9371 / −9373, only lower the ground, never raise it. This keeps the drops beside the bank and clears the flyover.
+   - Under the bridge to z −9922 / −9920, leave the ground alone except where it would show through.
+   - Then cut to the fitted bed as far as the southwest portals at z −10054 / −10048. Leave the Lenox lid alone. Resume at z −10339 / −10327 and continue to x 3500.
+   - Use the fitted bed in place of the old fixed portal grades.
+   - Leave Lindbergh, the yard, its lead and the original south approach unchanged.
 6. **Buildings to skip**: six ids for Phipps Plaza and six for Lenox Square, in `pipeline/scripts/tile_strip_skip.json`. The copy on samsolomon/lenox-square-city holds both sets. The loader is on samsolomon/phipps-city. Both sets are final, and neither mall needs a ground change. Lenox stills are still queued and could reopen that.
-7. **Track data**: the bed heights in rule 2 come from this table and the track owner's `buckhead-track.json`. I know of nothing else from the track that has to be baked.
+7. **Track data**: the bed heights in rule 2 come from this table and the track owner's `buckhead-track.json`. The track owner confirms that nothing else from the track has to be baked.
 8. **Keep the painted road.** It is the free far view of GA 400, including where the real road is on a bridge. Paint left under a bridge may show up close. Decide that from a still, not in this bake.
 9. **Afterwards:** pack, pin and rebuild `web/dist`. Compare the baked ground with section.csv and run the strip-off scan.
 
