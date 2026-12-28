@@ -58,3 +58,7 @@ City placement. Low was rendered by day and night (bottom of the sheet above). T
 box in `StaticLandmarkMaterial` with the tower's colour; it has no Lab view and is untried in City.
 No `docs/build-log.md` entry was added. Some listing sites refuse scripted requests (403), so open
 those links in a browser.
+
+Review round 4: the fan canopy now springs from the west wall over the doors (it had stood about
+1.5 m clear of it), and `towers.test.ts` checks that. The day comparison photo is
+<https://commons.wikimedia.org/wiki/File:The_Mansion_on_Peachtree,_Buckhead_GA.jpg>.

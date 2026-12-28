@@ -80,8 +80,8 @@ export const LANDMARKS = {
   },
   'buckhead-grand': {
     name: 'Buckhead Grand',
-    description: 'The bowed glass tower with a steel-framed pointed crown at 3338 Peachtree.',
-    views: towerViews(BUCKHEAD_GRAND_HEIGHT, { bearing: 0, tilt: .55, range: 2.6 }),
+    description: 'The glass slab with a bowed end, a sloped roof and a white steel frame at 3338 Peachtree.',
+    views: towerViews(BUCKHEAD_GRAND_HEIGHT, { bearing: 355, tilt: .55, range: 2.6 }),
     build: createBuckheadGrand,
   },
 } satisfies Record<string, LandmarkEntry>;

@@ -6,12 +6,12 @@ Ritz, Park Avenue, Paramount, Buckhead Grand (each adds a line to `landmark-scen
 
 ![High day and night, Low day and night](../log/sonnet-towers/buckhead-grand.webp)
 
-**Photo sources:** [night, the lit frame and roof edge](https://universalsteelinc.com/portfolio/buckhead-grand/buckhead-grand-at-night/); [day aerials of the crown](https://www.apartments.com/buckhead-grand-condominium-atlanta-ga/yhjm56v/) (opens in a browser; refuses scripted requests).
-
 ## Sources (linked, not copied)
 
-- Day, aerial views of the sloped crown and frame: <https://www.apartments.com/buckhead-grand-condominium-atlanta-ga/yhjm56v/>
-- Day, the crown close up: <https://www.loopnet.com/Listing/3338-Peachtree-Rd-NE-Atlanta-GA/31940267/>
+The shape follows two Wikimedia Commons photographs (both CC BY-SA 4.0):
+
+- Aerial (slab, bowed end, one-sided roof, frame and mast, two balcony columns): <https://commons.wikimedia.org/wiki/File:ABuckheadGrandBH2510-0397.jpg>
+- Street, from the east (the other flat face, round balconies under the mast): <https://commons.wikimedia.org/wiki/File:Buckhead_Grand.jpg>
 - Night, the lit frame and roof edge: <https://universalsteelinc.com/portfolio/buckhead-grand/buckhead-grand-at-night/>
 - Outline: OpenStreetMap way 536715884.
 
@@ -20,22 +20,24 @@ Ritz, Park Avenue, Paramount, Buckhead Grand (each adds a line to `landmark-scen
 ## Dimensions
 
 - **Height 138 m** (451 ft) to the frame tip: published. Sources give 36 or 38 floors (38 × 3.3 m = 125 m, plus about 13 m of pointed cap and frame). Not surveyed and no lidar used.
-- **Estimated** from the photographs: the bowed plan, glass eave (110 m), pointed roof (to 127 m), frame,
-  balcony stacks and colours. Floor pitch about 3.4 m.
-- The frame reads thinner and less intricate than the real one.
+- **Estimated** from the photographs: the plan (about 45 m long and 19 m deep, turned 27 degrees
+  like the outline's straight south-south-east edge; the outline is deeper than the tower looks),
+  the high roof (124 m), low roof (108 m), frame, balconies and colours. Floor pitch about 3.4 m.
+- The mast end is drawn as a narrow prow so the round balconies show from both sides, as they do
+  in the two photographs. The glass reads darker than in the photographs.
 
 ## Cost
 
 | Form | Triangles | Draws | Geometry bytes |
 |---|---:|---:|---:|
-| Low | 525 | 2 | 28,350 |
-| High | 1,407 | 2 | 75,978 |
+| Low | 1,066 | 2 | 57,564 |
+| High | 2,744 | 2 | 148,176 |
 | Far (shared box) | 12 | 1 | 648, one buffer shared by all towers |
 
 No textures, no library paint and no new programs in the Lab. Colours and normals are bytes
 (`compactAttributes`). City batching and the far form are not yet tried in City.
 
-**Running total against 21,932 Low triangles** (towers so far, full form): 3,953 (+525; all five towers, 213,462 bytes of the 250 KB cap). Far forms: 60.
+**Running total against 21,932 Low triangles** (towers so far, full form): 4,551 (+1,066; all five towers, 245,754 bytes of the 250 KB cap). Far forms: 60.
 
 ## Checks
 

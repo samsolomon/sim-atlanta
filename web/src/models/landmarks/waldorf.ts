@@ -24,7 +24,7 @@ const TIERS = [
 ] as const;
 
 // Hotel wings round the tower, simplified from the OpenStreetMap outline (way 268014809).
-const WINGS: P2[] = [[-21, -30], [8, -30], [30, 12], [8, 35], [-8, 35], [-27, 3]];
+export const WALDORF_WINGS: P2[] = [[-21, -30], [8, -30], [30, 12], [8, 35], [-8, 35], [-27, 3]];
 
 function tier(t: Tower, low: boolean, lo: number, hi: number, w: number, d: number, c: number) {
   const plan = chamfered(w, d, c);
@@ -42,16 +42,16 @@ function tier(t: Tower, low: boolean, lo: number, hi: number, w: number, d: numb
 }
 
 export function createWaldorf(low: boolean) {
-  const t = towerShell('lab:waldorf', 'Waldorf Astoria Atlanta Buckhead', WINGS, 3376);
+  const t = towerShell('lab:waldorf', 'Waldorf Astoria Atlanta Buckhead', WALDORF_WINGS, 3376);
   const { prism } = t;
-  prism(WINGS, -.5, PODIUM, stone, '#8e8a80', low ? {} : { wall: surfaces.limestone({ colour: 'warm' }) });
-  for (const face of edges(WINGS)) {
+  prism(WALDORF_WINGS, -.5, PODIUM, stone, '#8e8a80', low ? {} : { wall: surfaces.limestone({ colour: 'warm' }) });
+  for (const face of edges(WALDORF_WINGS)) {
     const cols = Math.max(2, Math.round(span(face) / (low ? 10 : 4)));
     strips(t, face, 1.2, PODIUM - 1.8, cols, .46, glass);
     lit(t, face, .5, PODIUM - 1.6, cols, low ? 1 : 3, .46, glass, .45);
   }
-  bands(t, WINGS, 5, PODIUM - 2, low ? 8 : 3.8, 1, stone);
-  bands(t, WINGS, PODIUM - 1, PODIUM, 2, 1, trim, .3);
+  bands(t, WALDORF_WINGS, 5, PODIUM - 2, low ? 8 : 3.8, 1, stone);
+  bands(t, WALDORF_WINGS, PODIUM - 1, PODIUM, 2, 1, trim, .3);
 
   // The taller central house under the shaft, above the lower wings.
   const house = chamfered(40, 38, 10);
@@ -82,17 +82,17 @@ export function createWaldorf(low: boolean) {
     for (let i = 0; i < slots; i++) patch(t, face, (i + .35) / slots, (i + .65) / slots, 171, 174.6, .12, '#9a8140', true);
   }
 
-  // The porte-cochère's fan canopy over the west entrance.
-  const hub: P2 = [-27, 6];
+  // The porte-cochère's fan canopy springs from the west wall, over the entrance doors.
+  const door = edges(WALDORF_WINGS)[5];
+  const hub = faceAt(door, .5, 6.2), ahead = faceAt(door, .5, 6.2, 1);
+  const outward = Math.atan2(ahead[2] - hub[2], ahead[0] - hub[0]);
   const ribs = low ? 5 : 9;
   for (let i = 0; i < ribs; i++) {
-    const a = Math.PI * (.62 + .76 * i / ribs), b = Math.PI * (.62 + .76 * (i + .8) / ribs);
-    const tip = (angle: number, r: number) => [hub[0] + Math.cos(angle) * r, 7.4, hub[1] + Math.sin(angle) * r];
-    t.body.tri([hub[0], 6.2, hub[1]], tip(b, 9), tip(a, 9), '#b8bec0');
+    const a = outward + Math.PI * (-.38 + .76 * i / ribs), b = outward + Math.PI * (-.38 + .76 * (i + .8) / ribs);
+    const tip = (angle: number) => [hub[0] + Math.cos(angle) * 9, 7.4, hub[2] + Math.sin(angle) * 9];
+    t.body.tri(hub, tip(b), tip(a), '#b8bec0');
   }
-  for (const face of [edges(WINGS)[5]]) {
-    t.lights.quad(faceAt(face, .42, .2, .12), faceAt(face, .42, 4.8, .12), faceAt(face, .58, 4.8, .12), faceAt(face, .58, .2, .12), '#6d5b45');
-  }
+  t.lights.quad(faceAt(door, .42, .2, .12), faceAt(door, .42, 4.8, .12), faceAt(door, .58, 4.8, .12), faceAt(door, .58, .2, .12), '#6d5b45');
   return finishTower(t, '#f7d7a2', .7);
 }
 

@@ -81,6 +81,27 @@ export function balconies(t: Tower, face: [P2, P2], s0: number, s1: number, lo: 
   }
 }
 
+/**
+ * The part of a wall between `base` and a straight sloping top (`top0` at s = 0, `top1` at s = 1):
+ * horizontal floor lines and upright bays, both cut off at the slope.
+ */
+export function underSlope(t: Tower, face: [P2, P2], base: number, top0: number, top1: number,
+  lines: { ys: number[]; thick: number; color: string; out: number },
+  bays: { spans: [number, number][]; color: string; out: number }) {
+  const top = (s: number) => top0 + (top1 - top0) * s;
+  for (const y of lines.ys) {
+    const need = y + lines.thick;
+    const cross = top1 === top0 ? 0 : Math.max(0, Math.min(1, (need - top0) / (top1 - top0)));
+    const s0 = top0 >= need ? 0 : cross, s1 = top1 >= need ? 1 : cross;
+    if (s1 - s0 > .02) patch(t, face, s0, s1, y, need, lines.out, lines.color);
+  }
+  for (const [s0, s1] of bays.spans) {
+    if (Math.max(top(s0), top(s1)) <= base) continue;
+    t.body.quad(faceAt(face, s0, base, bays.out), faceAt(face, s0, Math.max(base, top(s0)), bays.out),
+      faceAt(face, s1, Math.max(base, top(s1)), bays.out), faceAt(face, s1, base, bays.out), bays.color);
+  }
+}
+
 /** A sloped cap: each edge of `from` at `lo` joins the matching edge of `to` at `hi`. */
 export function taper(t: Tower, from: P2[], to: P2[], lo: number, hi: number, wall: string, roof?: string) {
   for (let i = 0; i < from.length; i++) {

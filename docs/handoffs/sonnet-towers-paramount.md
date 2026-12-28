@@ -38,7 +38,7 @@ The shape follows the two Wikimedia Commons photographs (both CC BY-SA 4.0):
 No textures, no library paint and no new programs in the Lab. Colours and normals are bytes
 (`compactAttributes`). City batching and the far form are not yet tried in City.
 
-**Running total against 21,932 Low triangles** (towers so far, full form): 3,428 (+739). Far forms: 48.
+**Running total against 21,932 Low triangles** (towers so far, full form): 3,485 (+739). Far forms: 48.
 
 ## Checks
 

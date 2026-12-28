@@ -6,7 +6,7 @@ Ritz, Park Avenue, Paramount, Buckhead Grand (each adds a line to `landmark-scen
 
 ![High day and night, Low day and night](../log/sonnet-towers/ritz-residences.webp)
 
-**Photo sources:** [Peachtree view, massing and sharp corner](https://www.aboveatlanta.com/atlanta-high-rise-condominiums/3630-peachtree-condos-buckhead.htm); [dusk at the pool terrace](https://www.atlantaskyrise.com/condo/ritz-carlton-residences-buckhead-atlanta).
+**Photo sources:** [Peachtree view, the matched angle](https://www.aboveatlanta.com/wp-content/uploads/2016/06/Ritz.jpg) ([its page](https://www.aboveatlanta.com/atlanta-high-rise-condominiums/3630-peachtree-condos-buckhead.htm)); [dusk at the pool terrace](https://www.atlantaskyrise.com/condo/ritz-carlton-residences-buckhead-atlanta).
 
 ## Sources (linked, not copied)
 
@@ -21,21 +21,21 @@ Ritz, Park Avenue, Paramount, Buckhead Grand (each adds a line to `landmark-scen
 
 - **Height 143 m** (469 ft, 40 floors): the published figure in #1228. Cross-check: 40 floors × 3.6 m = 144 m. Other listings say 34 floors. Not surveyed and no lidar used. OpenStreetMap's height tag on this outline says 65 m; the photographs put the office wing at roughly half the height or more, so I used 74 m for it.
 - **Estimated** from the photographs: the office wing (74 m), shaft outline (which runs to the
-  ground), balcony slots, crown (131 to 143 m), pool and planting, and colours. Floor pitch 3.6 m.
+  ground), balcony slots, crown (walls rising from the 133 m roof to the 143 m corner), 3 m base, pool and planting, and colours. Floor pitch 3.6 m.
 
 ## Cost
 
 | Form | Triangles | Draws | Geometry bytes |
 |---|---:|---:|---:|
-| Low | 676 | 2 | 36,504 |
-| High | 1,784 | 2 | 96,336 |
+| Low | 733 | 2 | 39,582 |
+| High | 1,953 | 2 | 105,462 |
 | Far (shared box) | 12 | 1 | 648, one buffer shared by all towers |
 
 Floor lines follow the rows of lit bays, so none splits one (`towers.test.ts`).
 No textures, no library paint and no new programs in the Lab. Colours and normals are bytes
 (`compactAttributes`). City batching and the far form are not yet tried in City.
 
-**Running total against 21,932 Low triangles** (towers so far, full form): 1,713 (Waldorf 1,037 + 676). Far forms: 24.
+**Running total against 21,932 Low triangles** (towers so far, full form): 1,770 (Waldorf 1,037 + 733). Far forms: 24.
 
 ## Checks
 
