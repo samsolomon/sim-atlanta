@@ -6,7 +6,7 @@ import { Builder } from '../../vignette/geom';
 import { armourLead } from '../north-profile-study';
 import { GroundGrid } from '../../terrain/grid';
 import { armourLayout, armourRailhead, drawArmourTrack } from './armour-track';
-import { armourCarModel, armourPilotCars, indexedArmourCar } from './armour-stock';
+import { LOW_PARKED_PAIRS, armourCarModel, armourPilotCars, indexedArmourCar } from './armour-stock';
 import { Reader } from './packets';
 import { geometry, shared } from './upload';
 import { RailArea } from './rail-area';
@@ -124,7 +124,7 @@ it.each(['low','high'] as const)('holds the %s yard to its draw and buffer allow
   const resident=2*(bytes(after)-bytes(before))+bytes(source);
   const triangles=(after.index!.count-before.index!.count)/3;
   console.log(JSON.stringify({tier,resident,triangles,sets:yard.yardSets.length}));
-  expect(yard.yardSets).toHaveLength(5);
+  expect(yard.yardSets).toHaveLength(1+(tier==='low'?LOW_PARKED_PAIRS:4));
   expect(after.groups).toHaveLength(0);
   expect(yard.mesh.children).toHaveLength(0);
   expect(yard.mesh.material.type).toBe(base.mesh.material.type);

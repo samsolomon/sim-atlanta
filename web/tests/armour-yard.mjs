@@ -54,13 +54,15 @@ try {
       await screenshot('fan');
       const counts=await evaluate("(()=>{const s=stripTest;return {sets:s.bridge.way.yardSets.length,programs:s.renderer.info.programs.length,textures:s.renderer.info.memory.textures,calls:s.renderer.info.render.calls}})()");
       if (when==='day') {
-        await tap(parked);
+        const parkedId=await evaluate(`stripTest.bridge.way.yardSets.some(set=>set.id===${JSON.stringify(parked)})`)
+          ? parked : 'illustrative:yard:armour-storage-1';
+        await tap(parkedId);
         await until(`${card}.textContent.includes('Parked in the yard')`);
         assert.equal(await evaluate(`${card}.querySelectorAll('.chip.illustrative').length`),3);
         await sleep(450);
         await screenshot('parked-card');
         await evaluate("document.querySelector('[data-follow]').click()");
-        await until(`stripTest.follow?.vehicle?.id===${JSON.stringify(parked)}`);
+        await until(`stripTest.follow?.vehicle?.id===${JSON.stringify(parkedId)}`);
         await evaluate("document.querySelector('[data-follow]').click()");
         // A temporary clock offset moves the pair in the same scene. Choose
         // the slow outbound leg, four minutes after its cycle opens.
@@ -84,7 +86,7 @@ try {
         if (q==='high') {
           await evaluate("document.querySelector('[data-gfx=low]').click()");
           await until(`window.stripTest?.cityView.quality==='low' && stripTest.follow?.vehicle?.id===${JSON.stringify(moving)}`);
-          await evaluate("document.querySelector('[data-view=map]').click()");
+          await evaluate("document.querySelector('.a2-three-d').click()");
           await until("!window.stripTest?.follow?.active && document.querySelector('#card').hidden");
         }
       }
