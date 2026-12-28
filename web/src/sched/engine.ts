@@ -7,6 +7,8 @@ declare const __CITY_STRIP__: boolean;
 /** The publisher a feed's projected trips name on their card. */
 const AGENCY: Record<string, string> = { marta: 'MARTA', amtrak: 'Amtrak' };
 
+const SCHEDULED_TRIP_ID = /^(.+):trip:(\d+)-(\d+)-(\d+)$/;
+
 export interface PathGeom {
   coords: Float64Array;
   cum: Float64Array;
@@ -151,6 +153,14 @@ export class Schedule {
     return out.size || !word ? [...out] : this.pathsFor(routeId);
   }
 
+  /** The published final stop of this trip, including when the train is already at it. */
+  lastStopName(tripId: string): string | undefined {
+    const id = tripId.match(SCHEDULED_TRIP_ID);
+    const table = id && this.tables.find(t => t.feed === id[1]);
+    const stop = id && table && table.patterns[Number(id[2])]?.stops.at(-1);
+    return stop ? this.stops.get(stop)?.name : undefined;
+  }
+
   /**
    * The stops still ahead of a train, for the A2c "All stops" list. A timetable trip gives each
    * stop's scheduled arrival (seconds from `date`); a live train has no prediction past its next
@@ -161,7 +171,7 @@ export class Schedule {
     // A live train names its next stop ("FIVE POINTS STATION") rather than giving its id.
     const norm = (x: string) => x.toLowerCase().replace(/\s+station\b.*$/, '').replace(/[^a-z0-9]+/g, ' ').trim();
     const isNext = (id: string) => id === t.nextStop || (!t.nextStop && !!t.nextStopName && norm(named(id)) === norm(t.nextStopName));
-    const m = t.id.match(/^(.+):trip:(\d+)-(\d+)-(\d+)$/);
+    const m = t.id.match(SCHEDULED_TRIP_ID);
     const table = m && this.tables.find((x) => x.feed === m[1]);
     if (m && table) {
       const p = table.patterns[Number(m[2])];

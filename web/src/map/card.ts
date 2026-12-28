@@ -50,9 +50,13 @@ const TIER_WORD: Record<Tier, string> = { live: 'Live', scheduled: 'Scheduled', 
 const SERVICE: Record<string, string> = { heavy_rail: 'City rail', light_rail: 'City rail', streetcar: 'City rail', intercity: 'Intercity', freight: 'Freight', bus: 'Bus' };
 
 /** "RED SOUTHBOUND TO AIRPORT STATION" → "Southbound to Airport"; no direction → "To Airport". */
-export const destination = (headsign: string) => {
-  const dir = headsign.match(/\b(north|south|east|west)bound\b/i)?.[0];
-  return `${dir ? `${dir.charAt(0).toUpperCase()}${dir.slice(1).toLowerCase()} to` : 'To'} ${place(headsign)}`;
+export const destination = (headsign: string, lastStopName?: string) => {
+  const text = headsign.trim();
+  const dir = text.match(/\b(north|south|east|west)bound\b/i)?.[0];
+  const noDestination = /\bto$/i.test(text) || (dir && text.endsWith(dir) && !/\bto\s/i.test(text));
+  const name = (noDestination ? '' : place(text).trim()) || place(lastStopName ?? '').trim();
+  if (!name) return 'Destination unavailable';
+  return `${dir ? `${dir.charAt(0).toUpperCase()}${dir.slice(1).toLowerCase()} to` : 'To'} ${name}`;
 };
 
 /** Where City drew the tapped car: on the North Line open cut, whose alignment is inferred,
@@ -180,14 +184,14 @@ export function positionChip(t: TrainState): string {
 
 /** The A2c detail panel's train card: service and line, destination, then one row per fact,
  * each with its own truth tier. */
-export function trainCard(t: TrainState, route: Route | undefined, next: Stop | undefined, vt: VehicleType | undefined, city = false, drawn: DrawnAt = {}) {
+export function trainCard(t: TrainState, route: Route | undefined, next: Stop | undefined, vt: VehicleType | undefined, city = false, drawn: DrawnAt = {}, lastStopName?: string) {
   const turnback = __CITY_STRIP__ || import.meta.env.MODE === 'test' || t.id.includes(PUBLIC_TERMINAL_ID_MARKER)
     ? t.turnback : undefined;
   const line = route?.mode === 'heavy_rail' ? `${route.operator ?? 'MARTA'} ${titleCase(route.shortName)} Line` : route?.longName ?? 'Train';
   const service = route ? SERVICE[route.mode] ?? 'Rail' : 'Rail';
   const swatch = route ? MODE_COLOR[route.mode] : '#495057';
   const live = t.s.tier === 'live';
-  let title = destination(t.headsign);
+  let title = destination(t.headsign, lastStopName);
   if (turnback === 'matched') title = route?.mode === 'streetcar' ? `Waiting at ${place(t.headsign)}` : turnbackTitle(t.headsign);
   if (turnback === 'exit' && route?.mode === 'streetcar') title = `Leaving ${place(t.headsign)}`;
   const report = [route?.operator, t.observedAt == null ? 'report time unknown' : `reported ${ago(t.observedAt)}`].filter(Boolean).join(' · ');

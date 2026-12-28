@@ -388,7 +388,7 @@ function renderTrainCard() {
   }
   showCard(
     trainCard(t, schedule.routes.get(t.routeId), t.nextStop ? schedule.stops.get(t.nextStop) : undefined, schedule.vehicleTypes.get(t.vehicleType),
-      !view3d.hidden, (!view3d.hidden && diorama?.drawnAt(t.id)) || {}),
+      !view3d.hidden, (!view3d.hidden && diorama?.drawnAt(t.id)) || {}, schedule.lastStopName(t.id)),
     !!follow,
   );
 }
