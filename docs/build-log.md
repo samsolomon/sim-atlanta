@@ -7151,7 +7151,7 @@ The next pass moved the roof peak forward by 0.29 m and raked the glass down tow
 
 ## 2026-12-20 · A squared-off electric SUV
 
-The R2-like Lab study keeps the 1.70 m roof almost level back to the liftgate. At 4.722 m long it is shorter than the fastback crossover, but the 245 mm clearance and square wheel openings give it a different stance. Looking through those openings revealed an unfinished inner wheel housing, so I closed the sightline before taking the stills. The finished mesh has 3,020 triangles and uses the existing six Lab shader programs. [Side profile with the traced outline](log/r2-like/side-day.jpg) · [Lighting and dimensions](road-r2-like.md)
+The R2-like Lab study keeps the 1.70 m roof almost level back to the liftgate. At 4.722 m long it is shorter than the fastback crossover, but the 245 mm clearance and square wheel openings give it a different stance. Looking through those openings revealed an unfinished inner wheel housing, so I closed the sightline before taking the stills. The finished mesh has 3,020 triangles and uses the existing six Lab shader programs. [Side profile with the traced outline](log/r2-like/side-day.jpg) · [The rebuilt body, with dimensions](road-electric-suv.md)
 
 ## 2026-12-20 · Virginia Hill’s two ground floors
 
@@ -8106,3 +8106,11 @@ The old scene submitted every reserved instance, even the empty parking stalls. 
 Sam saw that City's box truck was a blank white block while the vans had door lines. Its detail was too fine to read in the close form, and the Low form had none. The box now has aluminium posts and rails, roof edge rails and a roll-up door in both forms, and the semi's trailer has posts, seams, swing doors and lamps. All of it is flat colour: 42 more triangles on a Low box truck, 64 on High and 114 on a semi, with no new draw or program.
 
 [City at 150 m](log/truck-boxes/city-150m.webp) · [Box truck by day](log/truck-boxes/box-day.webp) · [At night](log/truck-boxes/box-night.webp) · [Semi trailer](log/truck-boxes/semi.webp)
+
+### 2026-12-28 · A better R2, for one car
+
+[Before and after](log/opus-cars/electric-suv-before-after.webp) · [In City](log/opus-cars/electric-suv-city.webp) · [Study](road-electric-suv.md)
+
+The boxy electric SUV was rebuilt on the kit the other shaped cars use, and the old body is gone. The new one is 2,498 triangles up close and 388 in City's lightest form, against 3,020 and 288 before.
+
+It is the rarest thing we have polished. Low has one R2 among 173 traffic slots and High has none among 433, so the High picture needed one put there by hand. Taking that picture found a bug before it shipped: a slot just before the start of its road has a negative position, and our new paint picker answered with no colour at all, which draws as plain white.

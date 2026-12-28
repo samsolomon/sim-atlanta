@@ -1,6 +1,6 @@
 # Boxy electric SUV (Rivian R2) study
 
-Open `/?view=models&v=r2Like`. High shows the close form, Low the lighter one. No badges or lettering. This body replaces the flat-panelled one in the Model Lab. City traffic still draws the [old body](road-r2-like.md).
+Open `/?view=models&v=r2Like`. High shows the close form, Low the lighter one. No badges or lettering. This body replaces the flat-panelled one everywhere: the Model Lab, and City traffic on both tiers.
 
 ![Before and after](log/opus-cars/electric-suv-before-after.webp)
 
@@ -33,7 +33,7 @@ Each camera was solved from the wheels, lamps and roof in the photo, so open the
 3. **Rear side:** [Launch Green car](https://commons.wikimedia.org/wiki/File:RivianR2SideRear.jpg)
 4. **Rear quarter:** [silver car on the road](https://st.arenaev.com/specs/rivian/rivian-r2-rear-1.jpg). This camera fits only roughly.
 
-**Night:** no full-night photo was found. The [old study](road-r2-like.md) links a factory photo with the lamps on and a dusk photo. Both show the front bar, stadium lamps and tail bar lit, so those are what lights here.
+**Night:** no full-night photo was found. A [factory photo with the lamps on](https://downloads.ctfassets.net/2md5qhoeajym/6CvaebM11eIcny5hYQ4WUv/6036559046fc7f37552792ad60a0dc5e/EX_-_99.2_4Q25_Shareholder_Letter_web_quality.pdf#page=4) (page 4) and a [prototype at dusk](https://www.rivianforums.com/forum/threads/r2-tail-lights-brake-light-rear-light-bar-lit-up-on-prototype-photos.52677/) show the front bar, stadium lamps and tail bar lit, so those are what lights here.
 
 **Differences:**
 
@@ -47,6 +47,14 @@ Each camera was solved from the wheels, lamps and roof in the photo, so open the
 
 Eight names from [Rivian's R2 builder](https://rivian.com/stories/r2-builder-live): Esker Silver, Glacier White, Launch Green, Catalina Cove, Forest Green, Half Moon Grey, Borealis and Midnight. **Canyon Red is assumed:** Rivian sells it on the [R1S](https://rivian.com/r1s), not on the R2 or R3. Hex values are read by eye from Rivian's paint chips and photos.
 
+## In City traffic
+
+![City before and after, Low and High, day and night](log/opus-cars/electric-suv-city.webp)
+
+*Low shows the map's one R2 in its real place. High's traffic has no R2 at the moment, so one was put on the Connector for the picture, in the same slot before and after.*
+
+Every one of Low's 173 slots and High's 433 keeps its car, place and time. In City traffic, 1 R2 in 20 is Canyon Red. The paint shares are illustrative.
+
 ## Cost
 
 | Form | Triangles |
@@ -54,3 +62,5 @@ Eight names from [Rivian's R2 builder](https://rivian.com/stories/r2-builder-liv
 | High | 2,498 |
 | Low | 684 |
 | City | 388 |
+
+High traffic draws the High form, Low traffic the City form. The old City body had 288 triangles on both.

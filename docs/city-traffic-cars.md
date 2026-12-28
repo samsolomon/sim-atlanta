@@ -26,6 +26,7 @@ Every slot keeps its place, time and kind. Only the body and paint are new.
 
 - **High** draws the detailed form. **Low** draws the City form, 356 to 389 triangles for the cars; the box truck is 372.
 - **The electric hatch (R3) is very rare** because it is not on sale yet. It is 4% of hatches, 3 of the 433 slots on High.
+- **The R2 is the [rebuilt body](road-electric-suv.md),** close form on High and City form on Low. It is still 1% of SUV slots.
 - **The robotaxi, Model Y and R2 keep their shares.** They take over slots as before. A test on the ordinary layers checks that neither tier loses any, near or far. On a small test board with few SUVs in view, up to 3% may draw as a plain SUV in the distance.
 - **Pickups and semis** keep their old bodies and paints. The midsize pickup from the Model Lab is held back while its shape is redone.
 - **The step van is a parcel truck, 8.3 m long.** It takes Midtown's van slots, and the work van takes the rest. One van per layer keeps the draw count down.
