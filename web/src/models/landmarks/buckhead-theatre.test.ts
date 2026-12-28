@@ -1,7 +1,7 @@
 import { Box3, Mesh, MeshLambertMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
-import { BLADE_TOP, createBuckheadTheatreFar, HALF_FRONT, PARK, SCULPTURE_AT, THEATRE_FRAME, TOWER_TOP } from './buckhead-theatre';
+import { BLADE_TOP, createBuckheadTheatreFar, HALF_FRONT, PARK, SCULPTURE_AT, THEATRE_FRAME, TOWER_TOP, WASH } from './buckhead-theatre';
 
 describe('Buckhead Theatre in the Model Lab', () => {
   it('stays inside its Low and High budgets with two draws', () => {
@@ -26,13 +26,18 @@ describe('Buckhead Theatre in the Model Lab', () => {
     model.dispose();
   });
 
-  it('lights the panes only at night', () => {
-    const model = createLandmarkScene('buckhead-theatre', false);
-    const lamps = (model.group.children[1] as Mesh).material as MeshLambertMaterial;
-    expect(lamps.emissiveIntensity).toBe(0);
-    model.setNight(1);
-    expect(lamps.emissiveIntensity).toBeGreaterThan(0);
-    model.dispose();
+  it('washes the front, keeps most shop glass dark and lights the entrance and signs', () => {
+    for (const low of [true, false]) {
+      const model = createLandmarkScene('buckhead-theatre', low);
+      const lamps = model.group.children[1] as Mesh;
+      const weight = lamps.geometry.getAttribute('aWash');
+      expect(weight.count).toBe(lamps.geometry.getAttribute('position').count);
+      const used = new Set(Array.from({ length: weight.count }, (_, i) => Math.round(weight.getX(i) * 10) / 10));
+      expect([...used].sort((a, b) => a - b)).toEqual([WASH.dark, WASH.wall, WASH.sign, WASH.door]);
+      // No uniform glow: that would light every shopfront alike.
+      expect((lamps.material as MeshLambertMaterial).emissive.getHex()).toBe(0);
+      model.dispose();
+    }
   });
 
   it('has a frontage frame matching the OSM east wall', () => {

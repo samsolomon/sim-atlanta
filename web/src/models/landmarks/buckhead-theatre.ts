@@ -1,7 +1,8 @@
-import { Group, IcosahedronGeometry, Mesh } from 'three';
+import { DoubleSide, Float16BufferAttribute, Group, IcosahedronGeometry, Mesh, MeshLambertMaterial } from 'three';
 import { localLandmarkShell } from '../../city/landmark-shell';
 import { surfaces } from '../../materials';
 import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
+import { nightWash } from '../../materials/night-wash';
 import { Builder, compactAttributes, type P2 } from '../../vignette/geom';
 import type { VBuilding } from '../../vignette/world';
 
@@ -42,7 +43,7 @@ const CREAM = '#eee0c0', TAN = '#c9a474', TRIM = '#b0876a', ROOF = '#8d8a82', GL
 const WINDOW = '#a9bdb8', BURGUNDY = '#6b2533', CANOPY = '#2e262b', NAME = '#f4ead2';
 
 /** 3×5 letter strokes, [col, row from the bottom, width, height]. */
-const FONT: Record<string, number[][]> = {
+export const FONT: Record<string, number[][]> = {
   A: [[0, 0, 1, 5], [2, 0, 1, 5], [1, 4, 1, 1], [1, 2, 1, 1]],
   B: [[0, 0, 1, 5], [1, 4, 1, 1], [1, 2, 1, 1], [1, 0, 1, 1], [2, 3, 1, 1], [2, 1, 1, 1]],
   C: [[0, 0, 1, 5], [1, 4, 2, 1], [1, 0, 2, 1]],
@@ -56,6 +57,13 @@ const FONT: Record<string, number[][]> = {
 };
 
 type Shell = NonNullable<ReturnType<typeof localLandmarkShell>>;
+
+/** Night weights for materials/night-wash.ts. The front is washed as in the dusk photograph; signs
+ * and the entrance are bright; other glass stays dark. */
+export const WASH = { wall: .5, sign: 1.8, door: 7, dark: 0 };
+
+/** Remembers the night weight of each range of the lit mesh's vertices. */
+type Washer = <T>(weight: number, draw: () => T) => T;
 
 /** A ribbon's spine as [along, height, out, width] in metres from the plinth's centre. */
 type Spine = [number, number, number, number][];
@@ -89,7 +97,7 @@ function kit(shell: Shell) {
     for (let i = 0; i < 4; i++) body.tri(c[(i + 1) % 4], c[i], [x, y1, z], color);
   };
   /** A pointed, ogee-like head over a flat sill. */
-  const arch = (x: number, half: number, y0: number, spring: number, apex: number, z: number, color: string, fine: boolean) => {
+  const arch = (x: number, half: number, y0: number, spring: number, apex: number, z: number, color: string, fine: boolean, b: Builder = body) => {
     const rise = apex - spring;
     const side: P2[] = fine
       ? [[1, 0], [.95, .3], [.7, .5], [.35, .62], [.12, .8], [0, 1]]
@@ -99,7 +107,7 @@ function kit(shell: Shell) {
       ...side.slice(0, -1).reverse().map(([u, v]): P2 => [x - u * half, spring + v * rise]), [x - half, y0],
     ];
     for (let i = 1; i < points.length - 1; i++) {
-      body.tri([points[0][0], points[0][1], z], [points[i][0], points[i][1], z], [points[i + 1][0], points[i + 1][1], z], color);
+      b.tri([points[0][0], points[0][1], z], [points[i][0], points[i][1], z], [points[i + 1][0], points[i + 1][1], z], color);
     }
   };
   const word = (text: string, centre: number, y: number, z: number, cell: number) => {
@@ -121,22 +129,27 @@ function kit(shell: Shell) {
   return { front, box, pyramid, arch, word, clump };
 }
 
-function theatre(shell: Shell, low: boolean) {
+function theatre(shell: Shell, low: boolean, wash: Washer) {
   const { body, lights, prism, paint } = shell;
   const { front, box, pyramid, arch, word } = kit(shell);
   const surfaced = <T>(surface: () => Parameters<typeof paint>[0], draw: () => T) => low ? draw() : paint(surface(), draw);
 
   surfaced(() => surfaces.stucco(), () => prism(low ? FOOTPRINT_LOW : FOOTPRINT, 0, PARAPET - .5, CREAM, ROOF));
-  // The parapet stands proud of the flat roof along the street, with a stepped cornice.
-  surfaced(() => surfaces.stucco(), () => box(-HALF_FRONT, HALF_FRONT, PARAPET - 1.5, PARAPET, -.5, .22, CREAM));
-  front(-HALF_FRONT, HALF_FRONT, PARAPET - 1.6, PARAPET - 1.42, .24, TAN);
-  front(-HALF_FRONT, HALF_FRONT, PARAPET - .28, PARAPET, .24, TAN);
-  if (!low) {
-    // The little blind arcade under the cornice.
-    for (let x = -HALF_FRONT + .45; x < HALF_FRONT - .4; x += .76) arch(x, .28, PARAPET - 1.2, PARAPET - .85, PARAPET - .42, .235, TAN, false);
-    front(-HALF_FRONT, HALF_FRONT, 4.65, 4.85, .05, TRIM);
-  }
-  front(-HALF_FRONT, HALF_FRONT, 0, .55, .04, TRIM);
+  // The parapet stands proud of the flat roof along the street, with a stepped cornice. Everything
+  // on the front that the floodlights reach goes in the washed mesh.
+  wash(WASH.wall, () => {
+    front(-HALF_FRONT, HALF_FRONT, .55, PARAPET - 1.5, .02, CREAM, lights);
+    front(-HALF_FRONT, HALF_FRONT, PARAPET - 1.5, PARAPET, .22, CREAM, lights);
+    front(-HALF_FRONT, HALF_FRONT, PARAPET - 1.6, PARAPET - 1.42, .24, TAN, lights);
+    front(-HALF_FRONT, HALF_FRONT, PARAPET - .28, PARAPET, .24, TAN, lights);
+    if (!low) {
+      // The little blind arcade under the cornice.
+      for (let x = -HALF_FRONT + .45; x < HALF_FRONT - .4; x += .76) arch(x, .28, PARAPET - 1.2, PARAPET - .85, PARAPET - .42, .235, TAN, false, lights);
+      front(-HALF_FRONT, HALF_FRONT, 4.65, 4.85, .05, TRIM, lights);
+    }
+    front(-HALF_FRONT, HALF_FRONT, 0, .55, .04, TRIM, lights);
+  });
+  box(-HALF_FRONT, HALF_FRONT, PARAPET - .02, PARAPET, -.5, .22, CREAM);
 
   // Six bays a side, in two groups of three between piers, each with a tall window under an ogee.
   const piers = [HALF_FRONT - .25, 10.1, 5.15];
@@ -146,25 +159,31 @@ function theatre(shell: Shell, low: boolean) {
       const step = (to - from) / 3;
       for (let i = 0; i < 3; i++) {
         const x = side * (from + step * (i + .5));
-        arch(x, .68, 7.35, 7.4, 8.65, .04, TAN, !low);
-        if (!low) arch(x, .46, 7.45, 7.5, 8.3, .06, CREAM, false);
-        front(x - .52, x + .52, 5.55, 7.4, .07, WINDOW, (i + (side > 0 ? 1 : 0)) % 4 === 0 ? lights : body);
+        wash(WASH.wall, () => {
+          arch(x, .68, 7.35, 7.4, 8.65, .04, TAN, !low, lights);
+          if (!low) arch(x, .46, 7.45, 7.5, 8.3, .06, CREAM, false, lights);
+        });
+        // One upstairs office stays lit.
+        wash(side < 0 && from < 6 && i === 1 ? WASH.door : WASH.dark, () => front(x - .52, x + .52, 5.55, 7.4, .07, WINDOW, lights));
         if (!low) {
           front(x - .62, x + .62, 5.4, 5.55, .09, TRIM);
           front(x - .025, x + .025, 5.55, 7.4, .08, TRIM);
         }
       }
-      // The long panel under each group, and the shopfront below it.
+      // The long panel under each group, and the shopfront below it: dark but for the bay by the door.
       const left = side < 0 ? -to : from, right = side < 0 ? -from : to;
-      front(left + .2, right - .2, 4.0, 4.55, .05, TAN);
-      if (!low) front(left + .3, right - .3, 4.1, 4.45, .07, CREAM);
-      front(left + .2, right - .2, .55, 3.3, .05, TRIM);
-      for (let i = 0; i < 3; i++) front(left + .3 + step * i, left + step * (i + 1) - .3 + .2, .65, 3.15, .08, GLASS, lights);
+      wash(WASH.wall, () => {
+        front(left + .2, right - .2, 4.0, 4.55, .05, TAN, lights);
+        if (!low) front(left + .3, right - .3, 4.1, 4.45, .07, CREAM, lights);
+        front(left + .2, right - .2, .55, 3.3, .05, TRIM, lights);
+      });
+      wash(side > 0 && from < 6 ? WASH.door : WASH.dark, () => {
+        for (let i = 0; i < 3; i++) front(left + .3 + step * i, left + step * (i + 1) - .1, .65, 3.15, .08, GLASS, lights);
+      });
     }
     for (const x of piers) {
-      surfaced(() => surfaces.limestone({ course: .6 }), () => box(side * x - .25, side * x + .25, .55, PARAPET - 1.5, 0, .14, CREAM));
-      // Warm wall washers up each pier, as in the dusk photograph.
-      front(side * x - .1, side * x + .1, .9, 3.6, .15, CREAM, lights);
+      wash(WASH.wall, () => front(side * x - .25, side * x + .25, .55, PARAPET - 1.5, .14, CREAM, lights));
+      for (const e of [-.25, .25]) body.quad([side * x + e, .55, 0], [side * x + e, .55, .14], [side * x + e, PARAPET - 1.5, .14], [side * x + e, PARAPET - 1.5, 0], CREAM);
       // Twin turned finials crown each pier.
       for (const dx of x > 14 ? [-.02] : [-.3, .3]) {
         if (!low) box(side * x + dx - .13, side * x + dx + .13, PARAPET, PARAPET + .35, -.13, .13, TAN);
@@ -188,35 +207,41 @@ function theatre(shell: Shell, low: boolean) {
     };
     face(0, 1, 5.4, BLADE_TOP, 0, CANOPY, body);
     face(.05, .95, 5.7, BLADE_TOP - .3, .03, BURGUNDY, body);
-    face(.14, .86, 9.5, 10.6, .06, NAME, lights);
-    face(.22, .78, 8.6, 9.0, .06, TAN, lights);
-    if (!low) face(.14, .86, 6.4, 6.55, .06, NAME, lights);
+    wash(WASH.sign, () => {
+      face(.14, .86, 9.5, 10.6, .06, NAME, lights);
+      face(.22, .78, 8.6, 9.0, .06, TAN, lights);
+      if (!low) face(.14, .86, 6.4, 6.55, .06, NAME, lights);
+    });
     // Back of the sign.
     body.quad([far[0], 5.4, far[1]], [far[0], 5.4, 0], [far[0], BLADE_TOP, 0], [far[0], BLADE_TOP, far[1]], CANOPY);
     body.tri([near[0], BLADE_TOP, near[1]], [far[0], BLADE_TOP, far[1]], [far[0], BLADE_TOP, 0], CANOPY);
     body.tri([near[0], BLADE_TOP, near[1]], [far[0], BLADE_TOP, 0], [near[0], BLADE_TOP, 0], CANOPY);
   }
   box(-.28, .28, 5.0, BLADE_TOP + .25, 0, 1.95, '#e9e6dc');
-  front(-.09, .09, 5.2, BLADE_TOP, 1.97, NAME, lights);
+  wash(WASH.sign, () => front(-.09, .09, 5.2, BLADE_TOP, 1.97, NAME, lights));
 
   // The entry canopy with the theatre's own name, its underside lit.
   box(-5, 5, 3.55, 5.0, 0, 2.35, CANOPY);
   front(-5, 5, 4.9, 5.0, 2.37, '#cfc7b4');
-  front(-5, 5, 3.55, 3.68, 2.37, NAME, lights);
-  lights.quad([-4.8, 3.54, .2], [4.8, 3.54, .2], [4.8, 3.54, 2.2], [-4.8, 3.54, 2.2], NAME);
-  word('BUCKHEAD', 0, 4.2, 2.38, .125);
-  if (!low) word('THEATRE', 0, 3.82, 2.38, .058);
-  // Recessed doors and ticket window.
-  front(-4.6, 4.6, 0, 3.5, .1, '#d6c29a');
+  wash(WASH.sign, () => {
+    front(-5, 5, 3.55, 3.68, 2.37, NAME, lights);
+    lights.quad([-4.8, 3.54, .2], [4.8, 3.54, .2], [4.8, 3.54, 2.2], [-4.8, 3.54, 2.2], NAME);
+    word('BUCKHEAD', 0, 4.2, 2.38, .125);
+    if (!low) word('THEATRE', 0, 3.82, 2.38, .058);
+  });
+  // Recessed doors and ticket window, brightly lit.
+  wash(WASH.wall, () => front(-4.6, 4.6, 0, 3.5, .1, '#d6c29a', lights));
   for (const x of [-1.2, 1.2]) {
     front(x - 1.05, x + 1.05, .1, 2.65, .13, TRIM);
-    front(x - .93, x - .07, .2, 2.55, .15, GLASS, lights);
-    front(x + .07, x + .93, .2, 2.55, .15, GLASS, lights);
+    wash(WASH.door, () => {
+      front(x - .93, x - .07, .2, 2.55, .15, GLASS, lights);
+      front(x + .07, x + .93, .2, 2.55, .15, GLASS, lights);
+    });
   }
-  for (const x of [-3.5, 3.5]) front(x - .5, x + .5, 1.0, 2.5, .15, GLASS, lights);
+  wash(WASH.door, () => { for (const x of [-3.5, 3.5]) front(x - .5, x + .5, 1.0, 2.5, .15, GLASS, lights); });
 }
 
-function park(shell: Shell, low: boolean) {
+function park(shell: Shell, low: boolean, wash: Washer) {
   const { body, lights, prism, paint } = shell;
   const { front, box, pyramid, clump } = kit(shell);
   const surfaced = <T>(surface: () => Parameters<typeof paint>[0], draw: () => T) => low ? draw() : paint(surface(), draw);
@@ -270,11 +295,13 @@ function park(shell: Shell, low: boolean) {
     const c = Math.round(Math.cos(turn * Math.PI / 2)), s = Math.round(Math.sin(turn * Math.PI / 2));
     const at = (u: number, y: number, out: number) => [tx + u * c - out * s, y, tz + u * s + out * c];
     const sides = low ? 6 : 12;
-    for (let i = 0; i < sides; i++) {
-      const a = i / sides * Math.PI * 2, b = (i + 1) / sides * Math.PI * 2;
-      lights.tri(at(0, 9.95, 1.9), at(Math.cos(a) * .95, 9.95 + Math.sin(a) * .95, 1.9),
-        at(Math.cos(b) * .95, 9.95 + Math.sin(b) * .95, 1.9), '#f2efe4');
-    }
+    wash(WASH.sign, () => {
+      for (let i = 0; i < sides; i++) {
+        const a = i / sides * Math.PI * 2, b = (i + 1) / sides * Math.PI * 2;
+        lights.tri(at(0, 9.95, 1.9), at(Math.cos(a) * .95, 9.95 + Math.sin(a) * .95, 1.9),
+          at(Math.cos(b) * .95, 9.95 + Math.sin(b) * .95, 1.9), '#f2efe4');
+      }
+    });
     if (!low) {
       body.quad(at(-.05, 9.9, 1.92), at(.05, 9.9, 1.92), at(.05, 10.65, 1.92), at(-.05, 10.65, 1.92), '#23272b');
       body.quad(at(0, 9.9, 1.92), at(.55, 9.9, 1.92), at(.55, 10.0, 1.92), at(0, 10.0, 1.92), '#23272b');
@@ -293,9 +320,9 @@ function park(shell: Shell, low: boolean) {
   else {
     for (const dx of [-.18, .18]) box(bx + dx - .12, bx + dx + .12, .5, 1.45, bz - .14, bz + .14, bronze);
     box(bx - .36, bx + .36, 1.45, 2.3, bz - .22, bz + .22, bronze);
-    for (const dx of [-.46, .46]) box(bx + dx - .08, bx + dx + .08, 1.45, 2.22, bz - .1, bz + .1, bronze);
+    for (const dx of [-.43, .43]) box(bx + dx - .08, bx + dx + .08, 1.45, 2.22, bz - .1, bz + .1, bronze);
   }
-  box(bx - .17, bx + .17, 2.34, 2.72, bz - .17, bz + .17, bronze);
+  box(bx - .17, bx + .17, 2.27, 2.72, bz - .17, bz + .17, bronze);
 
   // Young street trees round the edges and two larger ones behind the lawn.
   const trees: [number, number, number][] = [
@@ -315,18 +342,34 @@ function park(shell: Shell, low: boolean) {
   for (const x of [-36, -21, 19, 29]) {
     const z = 17 + (x + 36) * .02;
     box(x - .1, x + .1, 0, 4.2, z - .1, z + .1, '#24272a');
-    front(x - .28, x + .28, 4.2, 4.75, z, '#f0e4c4', lights);
+    wash(WASH.sign, () => front(x - .28, x + .28, 4.2, 4.75, z, '#f0e4c4', lights));
   }
 }
 
 export function createBuckheadTheatre(low: boolean) {
   const site: VBuilding = { id: 'lab:buckhead-theatre', h: null, floors: null, rings: [FOOTPRINT] };
   const shell = localLandmarkShell([site], site, 'Buckhead Theatre', [0, 0], [1, 0], [], 0, 0)!;
-  theatre(shell, low);
-  park(shell, low);
-  const model = shell.finish('#ffc682', .62);
+  const ranges: { start: number; end: number; weight: number }[] = [];
+  const wash: Washer = (weight, draw) => {
+    const start = shell.lights.vertices, result = draw();
+    ranges.push({ start, end: shell.lights.vertices, weight });
+    return result;
+  };
+  theatre(shell, low, wash);
+  park(shell, low, wash);
+  const count = shell.lights.vertices;
+  const model = shell.finish();
+  // The lit mesh takes the City's existing night-wash program, weighted per vertex, so the front,
+  // signs and doorway differ without another draw.
+  const lamps = model.group.children[1] as Mesh;
+  const weights = new Float16BufferAttribute(new Uint16Array(count), 1);
+  for (const { start, end, weight } of ranges) for (let i = start; i < end; i++) weights.setX(i, weight);
+  lamps.geometry.setAttribute('aWash', weights);
+  const night = { value: 0 };
+  (lamps.material as MeshLambertMaterial).dispose();
+  lamps.material = nightWash(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), night);
   model.group.traverse(o => { if (o instanceof Mesh) compactAttributes(o.geometry); });
-  return model;
+  return { ...model, setNight(value: number) { night.value = value; } };
 }
 
 /** The distant stand-in: the block, the sign, the clock tower and the park's ground in one mesh. */

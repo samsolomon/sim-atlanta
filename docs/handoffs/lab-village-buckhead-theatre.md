@@ -6,12 +6,13 @@ Code: `web/src/models/landmarks/buckhead-theatre.ts`.
 ## Cost
 | Form | Triangles | Draws | Geometry bytes (packed) |
 |---|---|---|---|
-| Low | 914 | 2 | 49,356 |
-| High | 2,081 | 2 | 156,654 |
+| Low | 882 | 2 | 49,236 |
+| High | 2,049 | 2 | 147,474 |
 | Far (`createBuckheadTheatreFar`) | 31 | 1 | 1,674 |
 
-No textures, no new programs (StaticLandmarkMaterial and Lambert lamps as other landmarks; library surfaces on High only).
-Running total against the 21,932 Low join budget (worker B): 914 full form, 31 far form; cumulative 914.
+No textures, no new programs: StaticLandmarkMaterial for the body (library surfaces on High only) and the
+City's existing `nightWash` material for the lit mesh. In City that lit mesh keeps its own draw.
+Running total against the 21,932 Low join budget (worker B): 882 full form, 31 far form; cumulative 882.
 
 ## Sources (links only, nothing copied)
 Day: [Cinema Treasures front](https://cinematreasures.org/theaters/11420/photos/296608),
@@ -31,8 +32,10 @@ so that is what is modelled (coordinator's ruling). No night photo of the park w
 
 ## Lighting seen
 Dusk: amber wall light over the whole cream front, bright sign faces and canopy, lit shopfronts, dark upper windows.
-The model lights panes, shopfronts, name, canopy underside, pier washers, clock faces and lamps.
-It does not wash the whole front, because lamp panes share one glow colour.
+Night now matches that dusk picture in these ways: a warm wash over the tan front, dark upper windows and
+shopfronts except one upstairs window and the bay right of the entrance, a lit entrance, and lit sign bars,
+name and canopy edge. It differs in that the wash is flat (no pools from separate fittings) and more orange,
+the sign faces show plain lit bars, and the gables above the cornice stay dark.
 
 ## Dimensions
 - From OSM: theatre footprint (way 887735886; frontage 30.5 m), park outline (way 96433200), sculpture point.
