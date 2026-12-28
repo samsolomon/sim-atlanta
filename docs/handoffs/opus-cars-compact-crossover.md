@@ -11,5 +11,6 @@ Refs #1071. City is unchanged: nothing places this car yet. Study, sources and e
 | Geometry, packed | 102.8 KB | 27.8 KB | about 15 KB |
 | Textures and programs added | 0 | 0 | 0 |
 
+- **City size:** [next to today's car at the same Low camera, by day, in winter overcast and at night](../log/opus-cars/pair5-city-low.webp).
 - **Paint:** [eight Toyota colours](../log/opus-cars/compact-crossover-paints.webp), tinted per instance.
 - **Known limits:** no night photo was found. The measured photos show a Japanese-market car. In Low the wheels are plain discs.

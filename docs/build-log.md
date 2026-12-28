@@ -8015,3 +8015,11 @@ The nine shaped cars now drive in the City. On a phone each part of town gets tw
 Real American traffic is mostly white, black, grey and silver. We tried that first, and black cars disappeared on our navy roads. So the colours still come from each maker's catalogue, but about four in ten cars are now clearly coloured and about one in twenty is black.
 
 The surprise was silver. The City's afternoon sun lifts it almost to white, so a view with a white, a pearl and two silver sedans looked like four copies of one car. Giving mid grey more of the share fixed that.
+
+### 2026-12-28 · A crossover and a small pickup for the Lab
+
+[Both beside today's cars at City size](log/opus-cars/pair5-city-low.webp) · [Crossover](log/opus-cars/compact-crossover-views.webp) · [Pickup](log/opus-cars/midsize-pickup-views.webp)
+
+Two of the most common shapes on an American road were still missing: a RAV4-size crossover and a Tacoma-size pickup. Both are now in the Model Lab, at 682 and 638 triangles in their Low form. City doesn't draw them yet.
+
+The pickup needed something no other car had, an open bed. The body builder now cuts one where a sedan would have its trunk lid. Our first bed had a gap one centimetre wide, because the floor ran straight while the walls followed the curved sides. A test that slices the truck every two centimetres found it. No picture had shown it.
