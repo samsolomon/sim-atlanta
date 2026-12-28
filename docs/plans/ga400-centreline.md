@@ -1,7 +1,7 @@
 # GA 400 and the Red Line: one centreline, two heights
 
 28 December 2026 · Refs #1244, #1309 · GA 400 road owner, branch samsolomon/ga400-road from `94eece258`
-Status: **separate heights and one shared rebake agreed by the coordinator. Both owners have signed, and every owner has agreed the rebake list.** Measurements only, no road code.
+Status: **separate heights and one shared rebake agreed by the coordinator. Both owners have signed, every owner agreed the first rebake list, and the coordinator has approved the ground with the edits below.** The track owner still has to accept the deeper track sides that came with the smoothing. Measurements only, no road code.
 
 ## What to agree
 
@@ -27,13 +27,22 @@ Station 0 is at the Canterbury split. Metres, NAVD88. Offsets are west road / we
 | 1840 | 2380, −10187 | −16.4 / −2.7 / 2.7 / 15.6 | 286.24 | 286.52 | 285.51 | Financial Center, south mouth |
 | 2040 | 2259, −10345 | −15.7 / −3.6 / 3.6 / 16.2 | 291.97 | 291.87 | 291.36 | Financial Center, north mouth |
 | 2110 | 2225, −10406 | −17.7 / −4.9 / 4.9 / 17.7 | 292.84 | 292.21 | 292.46 | Under Peachtree |
-| 2310 | 2138, −10587 | −19.6 / −5.9 / 5.9 / 19.0 | 292.11 | 291.00 | 292.06 | Buckhead platform centre |
+| 2310 | 2138, −10587 | −19.6 / −5.9 / 5.9 / 19.0 | 292.11 | **291.00** | 292.06 | Buckhead platform centre. **Working level for the station** |
 | 2600 | 2027, −10854 | −19.1 / −2.9 / 2.9 / 17.7 | 284.88 | 286.28 | 284.29 | South of Lenox Road |
 | 3040 | 2025, −11292 | −14.8 / −2.3 / 2.3 / 15.7 | 280.53 | 281.73 | 280.49 | Strip edge |
 
-**Buckhead berth.** One grade for both tracks from station 2230 to 2390 (z −10514 to −10659): bed 291.00 at (2138.31, −10586.68), tangent (−0.4324, −0.9017), falling 0.863% northbound, with 20 m blends. The measured beds stay within 0.07 m of it. The track owner has accepted it. It replaces the planner's provisional 292.86 rail base, and rules out a railhead near 287.5: of 1,098 returns in the trench, one is below 290 m, and the island top shows at 292.0 to 292.2.
+**Buckhead berth.** One grade for both tracks from station 2230 to 2390 (z −10514 to −10659): bed 291.00 at (2138.31, −10586.68), tangent (−0.4324, −0.9017), falling 0.863% northbound, with 20 m blends. The measured beds stay within 0.07 m of it. The track owner has accepted it. It is the station owner's working level unless lidar at the platform says otherwise. The bed is 1.1 m below the road here. It replaces the planner's provisional 292.86 rail base, and rules out a railhead near 287.5: of 1,098 returns in the trench, one is below 290 m, and the island top shows at 292.0 to 292.2.
 
-**Shared bed grade:** 3.2% at most.
+**Steepest grade over any 100 m**, measured along the track or road:
+
+| Line | Grade | Where |
+|---|---:|---|
+| Red and Gold, shared approach north of the bores | 3.11% | z −8058 to −8152 |
+| Red Line in the median | 3.05% | z −9535 to −9631 |
+| GA 400 west road beside the rail | 3.35% | z −10044 to −10102 |
+| GA 400 east road beside the rail | 3.24% | z −10037 to −10094 |
+
+No rail grade reaches 4%. The steepest single piece of track is 3.20%. The track owner computed the rail figures separately and got the same result.
 
 ## Section: the ground before and after
 
@@ -43,7 +52,12 @@ Station 0 is at the Canterbury split. Metres, NAVD88. Offsets are west road / we
 
 - **The bank cannot come from the ground.** It stands up to 5.7 m above the road, with its walls 1 to 3 m from the road edge, and the grid has a node every 5 m. Raising the grid there pushes ground through the road, so the track owner builds the bank as a mesh and the ground stays at road level. They have agreed to own its top, walls, shared barrier and the exposed ballast sides.
 - **The other errors can be corrected.** The corrected ground stays below both roads across their full width.
-- **Rail on open ground still needs sides.** Where the bed is above the road, the grid ends up as much as 1.5 m under it, and 1.8 m at the end of the short bridge at station −610. The ballast edge or a low wall has to reach that far down.
+- **The ground under the rail is now smooth.** The first version jumped by up to 1.4 m, because grid nodes alternated between bed and road level. In the median the ground now follows the lower road, and changes against the bed by at most 0.23 m in 10 m. Trains follow the bed, never the ground.
+- **The track sides have to reach further down as a result:** up to 2.7 m at station 1200, 1.8 m from there to the Financial Center, and 2.3 m from Buckhead station to the strip edge. It is 1.8 m at the end of the short bridge at station −610.
+
+[![Ground under the rail before and after smoothing](../log/ga400-road/smoothing.png)](../log/ga400-road/smoothing.png)
+
+*Corrected ground before and after smoothing, in the two stretches the coordinator picked out.*
 
 Rebuild with `python pipeline/prototypes/ga400/section.py WORLD TRACK OUT`.
 
@@ -81,7 +95,7 @@ The lead runs it once, at integration. **Agreement:** the track, Phipps and Leno
 
 1. **Ground under both roads**, stations 330 to 3040: every node within 14.2 m of a carriageway centre goes to the road level minus 0.2 m. That is half the road plus one grid diagonal, so no cell under the road keeps an old height.
 2. **Ground under the Red Line in the open**, stations −780 to −620, −570 to −20 and 1190 to 3040: nodes within 8 m of the midline go to the bed minus 0.2 m.
-3. **Where both claim a node, the lower one wins.** Neither surface can then be buried.
+3. **Where both claim a node, the lower one wins.** Neither surface can then be buried. In the median, stations 1190 to 3040, the rail claims the lower of its bed and the two roads, minus 0.2 m. This is what keeps the ground smooth.
 4. **Leave the ground alone** over the bores, under the Canterbury deck and the short bridge, and along the walled bank (stations 890 to 1190), apart from rule 1. Under a deck, lower it only where it would show through the bed.
    **Bank: excluded from ground, owned by buckhead-track.** The lead decided this on 28 December 2026. The track owner's per-view price has to include it.
 5. **Replace two old rules for the Red Line** in `pipeline/scripts/tile_reserves.py`: the `MEDIAN` height list, and the corridor rule, which smooths the ground across the rail and its lower surroundings and then takes off 0.2 m. Apply rules 1 to 3 after the step that restores the neutral ground at the Canterbury split.
@@ -95,9 +109,27 @@ The lead runs it once, at integration. **Agreement:** the track, Phipps and Leno
 6. **Buildings to skip**: six ids for Phipps Plaza and six for Lenox Square, in `pipeline/scripts/tile_strip_skip.json`. The copy on samsolomon/lenox-square-city holds both sets. The loader is on samsolomon/phipps-city. Both sets are final, and neither mall needs a ground change. Lenox stills are still queued and could reopen that.
 7. **Track data**: the bed heights in rule 2 come from this table and the track owner's `buckhead-track.json`. The track owner confirms that nothing else from the track has to be baked.
 8. **Keep the painted road.** It is the free far view of GA 400, including where the real road is on a bridge. Paint left under a bridge may show up close. Decide that from a still, not in this bake.
-9. **Afterwards:** pack, pin and rebuild `web/dist`. Compare the baked ground with section.csv and run the strip-off scan.
+9. **Order:** one rebake for all four owners (road, track, Phipps, Lenox), once the skip list is final.
+10. **Afterwards:** pack, pin and rebuild `web/dist`, then:
+    - compare the baked ground with section.csv and run the strip-off scan
+    - run the ground audit, `pnpm audit:ground`
+    - check the join seam at z −6500
+    - compare Lindbergh and Armour Yard stills with today's approved views
 
 The mainline south of station 330 and the ramps need no ground change. They are off by more than 0.7 m only on bridges and at bridge ends, where the deck has to start earlier than OpenStreetMap says.
+
+## Walls and the tunnel lid
+
+The corrected ground cuts up to 6.4 m under the Financial Center and 4.0 m under Peachtree. The real road has walls there, so the GA 400 road owner draws them. This replaces the earlier plan, where the building owner drew the lid.
+
+| Place | Stations | The road owner draws |
+|---|---|---|
+| Financial Center | about 1850 to 2045 | Tunnel walls, ceiling, both mouths and the lid, over both roads and both tracks |
+| Peachtree | about 2065 to 2155 | Retaining walls beside both roads, up to the street deck |
+
+- **Handover to landmark placement: the top of the lid, a flat plane at 303.60 m NAVD88.** Everything above it, the three towers, garage and plaza, belongs to landmark placement and stands over the road. Nothing from the building may reach below that plane inside the tunnel outline.
+- **Openings:** 6.6 m above the ground at each mouth, so 292.8 to 293.4 at the south end and 298.0 to 298.4 at the north. The outline comes from [afc.json](../../pipeline/prototypes/ga400/afc.json).
+- **These are estimates.** The survey does not see under the building. The 303.60 m floor, wall positions and opening heights come from the [first massing study](../log/ga400-register/README.md#atlanta-financial-center--first-massing-review), and need checking against photos before drawing.
 
 ## Clashes
 
@@ -172,7 +204,8 @@ GA 400 costs about **4.4 triangles per metre of carriageway**. That is the packe
 
 - **The join has one trap.** If the camera target sits at the join line east of x 1800, square 0/41/31 comes within the 400 m loading range and would add about 2,800 triangles. Its road must wait until R16 has gone. I will add a test for that.
 - **Whole strip:** 15.2 km comes to about 67,000 triangles, against the planner's 36,000 Low and 40,000 High. Mine counts every ramp and never loads all at once, so use the per-view rows.
-- **Included:** GA 400 and its Lenox and Sidney Marcus ramps. **Not included:** I-85 itself, the Peachtree slab (about 1,900), Financial Center shell (5,800, building owner), track, terrain splits at landings (440 for the one tested).
+- **Walls and lid are extra:** about 600 triangles near, both tiers, in the Buckhead view. That is a count from the outline at 10 m steps, not a build. They have no far form.
+- **Included:** GA 400 and its Lenox and Sidney Marcus ramps. **Not included:** I-85 itself, the Peachtree slab (about 1,900), the Financial Center above the lid, track (the track owner's price includes 560 for the bank), terrain splits at landings (440 for the one tested).
 - **Draws:** the target is 0 extra, by merging into each square's existing mesh, as the [landing proof](../log/ga400-proof/README.md) did. Vertex limits allow it on Low. On High, squares 0/40/26 and 0/41/29 would end up close to the 65,535 limit of a small index, so check those two first. If supports cannot merge, allow 1 per loaded square: 2 Low, 4 High.
 - **Programs and textures:** 0 and 0.
 - **Memory:** about 57 bytes per triangle for both copies, from the packed study. Buckhead station is then about 0.9 MiB Low and 1.5 MiB High. At the planner's more cautious 120 bytes it is 1.9 and 3.1 MiB. Loading needs extra on top, and heap is not measured.
@@ -185,7 +218,7 @@ GA 400 costs about **4.4 triangles per metre of carriageway**. That is the packe
 
 1. **Track owner:** keep the vertical curve smooth under the Financial Center near station 2010, where the interpolated grade changes by 1.2% in 10 m.
 2. **Track owner:** the North Line seam at z −8040 is outside this table. They report 260.35 there implies a 6.3% climb, and are regrading it under cover.
-3. **Building owner:** Financial Center opening heights and wall positions are assumptions.
+3. **Me, before drawing the tunnel:** Financial Center opening heights, wall positions and lid level against photos.
 4. **Me, before road code:** current totals for each view.
 5. **Lead:** the one rebake, once the change list is agreed.
 6. **Anyone with a source:** structural depth at NS and Bynum.
