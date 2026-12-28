@@ -55,7 +55,10 @@ Source: archived USGS 3DEP returns (B2 and B3, 2018) every 5 m along [OSM axes](
 - **Rail bank, stations 900–1190:** measured, but from returns tagged as vegetation. Where those overlap deck or ground returns they read about 0.25 m high, so the bed here may be up to 0.25 m too high.
 - **Bare-earth grid:** everything north of z −11025, plus short gaps on the west road at z −7508 to −7618 and the east road at z −10065 to −10082. On the roads elsewhere it agrees with the returns within 0.04 m at the 95th percentile.
 - **Interpolated:** under the Financial Center (about 150 m), Peachtree, Lenox Road, the pedestrian bridges, the Gold Line and NS bridges, and parts of the station roof.
-- **Plan position is OSM only.** I have not checked it against imagery. The lidar shows heights, not track centres.
+- **Plan position is OpenStreetMap, checked against [USGS NAIP](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer) aerial images** (0.6 m pixels, viewed 28 December 2026, not committed). I averaged the image along each axis and compared the paint lines with it.
+  - *Track midline:* the pale pair between the two tracks centres within 0.7 m of it at nine of ten stretches from station 800 to 3035. At Buckhead station the roof hides it. This assumes the pair sits midway between the tracks.
+  - *Roads:* the lane lines centre within 1.0 m of both roads in the median, and within about 1.3 m south of it. The west road is painted about 0.9 m nearer the rail than mapped at stations 800 to 1180.
+  - *Not settled:* single rails are too fine to see, so the spacing between the two tracks is still OpenStreetMap's. Nothing is visible under the Financial Center, Peachtree or Lenox Road, and tree shadow hides most of the west road at stations 1590 to 1790. I did not check the ramps.
 
 Rebuild both files with the [survey archive](../../pipeline/prototypes/ga400/README.md): `python pipeline/prototypes/ga400/centreline.py ARCHIVE`. Two runs gave identical bytes.
 
@@ -74,14 +77,14 @@ Checked against the latest archived strip bake (Resurgens). The [change list](#w
 
 ## What the one rebake must change
 
-The lead runs it once, at integration. **Agreement: track owner pending, Phipps owner pending.**
+The lead runs it once, at integration. **Agreement:** Phipps and Lenox owners agreed on 28 December 2026. Track owner pending.
 
 1. **Ground under both roads**, stations 330 to 3040: every node within 14.2 m of a carriageway centre goes to the road level minus 0.2 m. That is half the road plus one grid diagonal, so no cell under the road keeps an old height.
 2. **Ground under the Red Line in the open**, stations −780 to −620, −570 to −20 and 1190 to 3040: nodes within 8 m of the midline go to the bed minus 0.2 m.
 3. **Where both claim a node, the lower one wins.** Neither surface can then be buried.
 4. **Leave the ground alone** over the bores, under the Canterbury deck and the short bridge, and along the walled bank (stations 890 to 1190), apart from rule 1. Under a deck, lower it only where it would show through the bed.
 5. **Replace two old rules for the Red Line** in `pipeline/scripts/tile_reserves.py`: the `MEDIAN` height list, and the corridor rule that lowers smoothed ground by 2 m. They cause the 0.5 to 1.2 m error on open track. Gold uses the same corridor rule, and I have not measured it. The track owner decides what replaces it.
-6. **Buildings to skip**: six ids for Phipps Plaza and six for Lenox Square, in `pipeline/scripts/tile_strip_skip.json`. The copy on samsolomon/lenox-square-city holds both sets. The loader is on samsolomon/phipps-city.
+6. **Buildings to skip**: six ids for Phipps Plaza and six for Lenox Square, in `pipeline/scripts/tile_strip_skip.json`. The copy on samsolomon/lenox-square-city holds both sets. The loader is on samsolomon/phipps-city. Both sets are final, and neither mall needs a ground change. Lenox stills are still queued and could reopen that.
 7. **Track data**: the bed heights in rule 2 come from this table and the track owner's `buckhead-track.json`. I know of nothing else from the track that has to be baked.
 8. **Keep the painted road.** It is the free far view of GA 400, including where the real road is on a bridge. Paint left under a bridge may show up close. Decide that from a still, not in this bake.
 9. **Afterwards:** pack, pin and rebuild `web/dist`. Compare the baked ground with section.csv and run the strip-off scan.
@@ -115,7 +118,7 @@ The inventory calls Lenox Road "SR 141 (LOOP-CONN)". Its recorded latitude place
 
 **Side to side.** I allow a 14.25 m road (three lanes and shoulders) and a train swept 1.89 m each side of its track.
 
-- Tightest between train and road edge: 2.0 m on the west at station 1970, under the Financial Center, and 3.0 m on the east at station 1230. Usually about 4.3 m.
+- Tightest between train and road edge: 2.0 m on the west at station 1970, under the Financial Center, and 3.0 m on the east at station 1230. Usually about 4.3 m. The imagery allows about 1 m of error in these gaps, so the 2.0 m could be 1.0 m.
 - Tightest between bank wall and road edge: about 1 m on the east near station 960. The wall and the road barrier should be one structure there.
 - **Proposed split:** the track owner draws everything between the bank walls, including the walls. I draw the road, shoulders and barriers. On the pinched stretch the wall is the barrier.
 
@@ -175,7 +178,7 @@ GA 400 costs about **4.4 triangles per metre of carriageway**. That is the packe
 1. **Track owner:** keep the vertical curve smooth under the Financial Center near station 2010, where the interpolated grade changes by 1.2% in 10 m.
 2. **Track owner:** the North Line seam at z −8040 is outside this table. They report 260.35 there implies a 6.3% climb, and are regrading it under cover.
 3. **Building owner:** Financial Center opening heights and wall positions are assumptions.
-4. **Me, before road code:** a check of the OSM axes against imagery, and current totals for each view. Both are under way.
+4. **Me, before road code:** current totals for each view.
 5. **Lead:** the one rebake, once the change list is agreed.
 6. **Anyone with a source:** structural depth at NS and Bynum.
 
