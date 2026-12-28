@@ -76,8 +76,12 @@ High, 1280 × 800, `?view=city&q=high&speed=0&clean&weather=clear&dev&mindist=20
 
 - From eye level across 19th the drawn entrance bay hides the sign. The real glass barrel vault is lower and curved. The shell is unchanged here.
 - The arch is a flat mapped box, so the sign sits on a plain windowed wall, not the arched window in the photos.
-- `brookwood-south` data and code are unchanged apart from the mount. No `pnpm data` or bake is needed; a `web/dist` rebuild is.
+- **Deploy needs `pnpm data:bake`, then a `web/dist` rebuild.** The downtown street bakes are fingerprinted against all of `web/src`, so stale ones are rejected and the streets build on the visitor's device. No upstream `pnpm data` run is needed.
 
 ## Checks
 
 `vitest run src/city/regal-sign.test.ts` (12 tests) records the sign centre, the east and west face normals, clearance over every part and its parapet, the lit window, the budgets and the far switch. `tsc --noEmit` passes.
+
+## Review
+
+`pnpm review` (Codex, gpt-6.2-sol), two rounds, both with one confirmed finding, both fixed. Round 1 on c21c3b81: the sign could stay lit past a simulated midnight (fixed in 669b7143). Round 2 on 669b7143: the deploy note omitted the bake (fixed in the commit that adds this section, which changes only this file and was not reviewed again).
