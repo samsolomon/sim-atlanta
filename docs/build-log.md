@@ -7922,6 +7922,14 @@ The two sets of tracks [north of Brookwood](log/seasons-railpack/join.webp) held
 At [20 metres](log/seasons-railpack/close.webp) we could still follow the steel over each sleeper. The hardest case was a missing file. When the white study model is unavailable, the scene keeps a second set of coloured buildings. Even with those boxes and the first spring leaves, the whole northern row now fits in 50 MiB.
 
 [Garson Drive through a season change](log/seasons-railpack/garson.webp) needed a longer view than we expected. At 1,600 m the sharp ground still covered the map underneath. At 2,400 m we could watch the map itself change from winter to summer and back. The pixel under the centre of the bridge kept the same earth colour in all twelve frames. The road stayed on its deck.
+
+## 2026-12-27 · Lenox Square in the model lab
+
+Lenox Square is now a lab model: 2,935 triangles and 181 KB on Low, 3 draws, plus a 60-triangle far form. The surprise was the lidar. The 2018 block the repo usually reads (B2) has nothing over this site, while the neighbouring B3 block gave 1.6 million returns and every roof height. Rotating the height map 29° into the mall's own frame turned the whole mall into axis-aligned boxes. Stills: [day](log/sonnet-malls/00-lenox-day.webp), [night](log/sonnet-malls/01-lenox-night.webp). Refs #1228.
+
+## 2026-12-27 · Phipps Plaza group in the model lab
+
+The mall, its glass atrium dome, One Phipps Plaza, the Nobu Hotel and the block between are a lab group: 1,978 triangles and 123 KB on Low, 3 draws. The lidar is from 2018, so the mall's roofs are measured and the three newer buildings are estimated from floor counts and an as-built photo. Stills: [day](log/sonnet-malls/10-phipps-day.webp), [night](log/sonnet-malls/11-phipps-night.webp). Refs #1228.
 ### 2026-12-27 · Three tracks disappeared when we zoomed out
 
 [Low before and after](log/p0-bed/low-pair.png) · [High before and after](log/p0-bed/high-pair.png) · [The gap at street scale](log/p0-bed/low-after-150.webp)

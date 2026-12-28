@@ -1,5 +1,7 @@
-import { Group, Mesh } from 'three';
+import { Group, InstancedMesh, Mesh } from 'three';
 import { createArmourShop } from './landmarks/armour-shop';
+import { createLenoxSquare } from './landmarks/lenox-square';
+import { createPhippsPlaza } from './landmarks/phipps-plaza';
 import { createBigFish } from './landmarks/big-fish';
 import { createBuckheadTheatre } from './landmarks/buckhead-theatre';
 import { createSovereign } from './landmarks/sovereign';
@@ -11,6 +13,8 @@ interface LandmarkEntry {
   name: string;
   description: string;
   views: Record<string, LandmarkView>;
+  /** A site too big for the default lab light: fit the camera depth and shadows to its bounds. */
+  wide?: boolean;
   build(low: boolean): { group: Group; setNight(night: number): void };
 }
 
@@ -26,6 +30,58 @@ export const LANDMARKS = {
       Top: { pos: [12, 645, 20], target: [12, 0, -4], fov: 52, minAspect: 1.35 },
     },
     build: createArmourShop,
+  },
+  'lenox-square': {
+    name: 'Lenox Square',
+    description: 'The Peachtree Road mall: glazed spine, anchor blocks, north entrance and parking decks.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-300, 270, -500], target: [0, 0, -30], fov: 36, minAspect: 1.45 },
+      Front: { pos: [-139, 26, -308], target: [-76, 14, -193], fov: 30, minAspect: 1.45 },
+      Side: { pos: [-640, 330, 200], target: [0, 0, 0], fov: 36, minAspect: 1.45 },
+      Rear: { pos: [270, 330, 570], target: [0, 0, 30], fov: 36, minAspect: 1.45 },
+      Top: { pos: [0, 960, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
+    },
+    build: (low: boolean) => createLenoxSquare(low),
+  },
+  'lenox-square-far': {
+    name: 'Lenox Square · far form',
+    description: 'The distant six-box massing.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-300, 270, -500], target: [0, 0, -30], fov: 36, minAspect: 1.45 },
+      Front: { pos: [-139, 26, -308], target: [-76, 14, -193], fov: 30, minAspect: 1.45 },
+      Side: { pos: [-640, 330, 200], target: [0, 0, 0], fov: 36, minAspect: 1.45 },
+      Rear: { pos: [270, 330, 570], target: [0, 0, 30], fov: 36, minAspect: 1.45 },
+      Top: { pos: [0, 960, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
+    },
+    build: (low: boolean) => createLenoxSquare(low, true),
+  },
+  'phipps-plaza': {
+    name: 'Phipps Plaza',
+    description: 'The mall and its glass atrium, One Phipps Plaza, the Nobu Hotel and the block between.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-430, 230, 190], target: [-35, 8, -5], fov: 36, minAspect: 1.45 },
+      Front: { pos: [-390, 110, 40], target: [-85, 20, -30], fov: 32, minAspect: 1.45 },
+      Side: { pos: [60, 260, 480], target: [-25, 5, 0], fov: 36, minAspect: 1.45 },
+      Rear: { pos: [400, 260, -270], target: [0, 8, 0], fov: 36, minAspect: 1.45 },
+      Top: { pos: [0, 700, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
+    },
+    build: (low: boolean) => createPhippsPlaza(low),
+  },
+  'phipps-plaza-far': {
+    name: 'Phipps Plaza · far form',
+    description: 'The distant seven-box massing.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-430, 230, 190], target: [-35, 8, -5], fov: 36, minAspect: 1.45 },
+      Front: { pos: [-390, 110, 40], target: [-85, 20, -30], fov: 32, minAspect: 1.45 },
+      Side: { pos: [60, 260, 480], target: [-25, 5, 0], fov: 36, minAspect: 1.45 },
+      Rear: { pos: [400, 260, -270], target: [0, 8, 0], fov: 36, minAspect: 1.45 },
+      Top: { pos: [0, 700, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
+    },
+    build: (low: boolean) => createPhippsPlaza(low, true),
   },
   'big-fish': {
     name: 'The Big Fish',
@@ -95,21 +151,28 @@ export const isLandmark = (id: string): id is LandmarkKind => Object.hasOwn(LAND
 export function createLandmarkScene(id: LandmarkKind, low: boolean) {
   const model = LANDMARKS[id].build(low);
   const meshes: Mesh[] = [];
-  model.group.traverse(object => { if (object instanceof Mesh) meshes.push(object); });
-  const triangles = meshes.reduce((total, { geometry }) =>
-    total + (geometry.index?.count ?? geometry.getAttribute('position').count) / 3, 0);
+  const staged: Mesh[] = [];
+  model.group.traverse(object => { if (object instanceof Mesh) (object.userData.labOnly ? staged : meshes).push(object); });
+  const triangles = meshes.reduce((total, mesh) =>
+    total + (mesh.geometry.index?.count ?? mesh.geometry.getAttribute('position').count) / 3
+      * (mesh instanceof InstancedMesh ? mesh.count : 1), 0);
   const geometries = new Set(meshes.map(mesh => mesh.geometry));
   const buffers = new Set([...geometries].flatMap(geometry => [
     ...(geometry.index ? [geometry.index.array.buffer] : []),
     ...Object.values(geometry.attributes).map(attribute => attribute.array.buffer),
   ]));
+  for (const mesh of meshes) if (mesh instanceof InstancedMesh) {
+    buffers.add(mesh.instanceMatrix.array.buffer);
+    if (mesh.instanceColor) buffers.add(mesh.instanceColor.array.buffer);
+  }
   const bytes = [...buffers].reduce((total, buffer) => total + buffer.byteLength, 0);
   return {
     ...model, triangles, bytes, draws: meshes.length,
     dispose() {
       model.group.removeFromParent();
-      const materials = new Set(meshes.flatMap(mesh => mesh.material));
-      for (const geometry of geometries) geometry.dispose();
+      const materials = new Set([...meshes, ...staged].flatMap(mesh => mesh.material));
+      for (const mesh of [...meshes, ...staged]) if (mesh instanceof InstancedMesh) mesh.dispose();
+      for (const geometry of new Set([...geometries, ...staged.map(mesh => mesh.geometry)])) geometry.dispose();
       for (const material of materials) material.dispose();
     },
   };
