@@ -15,9 +15,13 @@ export const WALL = 7.5;
 export const DRUM_TOP = 10.8;
 export const SAIL_TOP = 13;
 
-/** The compact slate block at the street, and the long reading wing behind it. */
-const NORTH: P2[] = [[-14, -9], [15, -12], [17.3, 13], [17.2, 20], [1, 25], [-14, 24]];
-const WING: P2[] = [[-8, -55], [11, -55], [11, -9], [-12, -9]];
+/**
+ * The compact slate block at the street, and the long reading wing behind it, following the outline of
+ * OSM way 267772928 (the street face is within 1.5 m of it).
+ */
+const NORTH: P2[] = [[-15.1, -8.9], [-9.6, -9.5], [-9.5, -14.5], [15.3, -14.5], [17.3, 13.3], [14.6, 13.2], [14.6, 18.8],
+  [17.2, 19.6], [1, 25], [-14, 24], [-11.8, -1.5]];
+const WING: P2[] = [[-9.5, -14.5], [-9.5, -16.6], [-7.1, -16.8], [-7, -51.4], [10.7, -55.7], [10.7, -14.5]];
 const WING_TOP = 6.2;
 
 export const SLATE = '#7b828d', JOINT = '#646a75';
@@ -89,7 +93,7 @@ function building(parts: Parts) {
   if (!low) {
     joints(parts, NORTH, WALL);
     joints(parts, WING, WING_TOP);
-    for (let z = -53; z < -11; z += 2.6) body.box(19, .1, .12, 1.5, WING_TOP + .05, z, '#7d8488');
+    for (let z = -50.6; z < -16; z += 2.6) body.box(17.7, .1, .12, 1.85, WING_TOP + .05, z, '#7d8488');
   }
   // Solar panels along the wing roof.
   for (const x of [-2.5, 5.5]) {
@@ -259,7 +263,7 @@ function walk(parts: Parts) {
  * The Storyteller: a stag-headed figure on a log with a two-lamp staff, and three dogs listening. It sits
  * against the east slate wall. The exact spot is estimated.
  */
-export const STORYTELLER_AT: P2 = [-16.4, 11];
+export const STORYTELLER_AT: P2 = [-15.4, 11];
 function storyteller(parts: Parts) {
   const { body, low } = parts;
   const [x, z] = STORYTELLER_AT;

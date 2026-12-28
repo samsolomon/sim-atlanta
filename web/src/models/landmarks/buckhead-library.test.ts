@@ -49,6 +49,55 @@ describe('Buckhead Library in the Model Lab', () => {
     }
   });
 
+  /** OSM way 267772928 as mapped: east and south metres from its centroid. */
+  const OSM: [number, number][] = [[20.3, -18.7], [10.9, 4.8], [12, 12.8], [6.5, 11.8], [4.4, 18.6], [2, 18.1], [-7.9, 51.3],
+    [-26.1, 50.4], [-14.4, 10.9], [-18.8, 9.6], [-12.8, -17.7], [-10.3, -16.8], [-8.7, -22.2], [-10.9, -23.7], [6.2, -25.1],
+    [6.5, -25.6], [20.6, -19.6]];
+
+  /**
+   * How far (m) the plan under the built roofs strays from the outline: the farthest any ground that
+   * is in one and not the other lies from the outline. `flip` -1 mirrors the model east to west.
+   */
+  function stray(low: boolean, flip: 1 | -1) {
+    const [c, s] = LIBRARY_FRAME.axis;
+    const ring = OSM.map(([e, south]) => [e * c + south * s, -e * s + south * c]);
+    const model = createLandmarkScene('buckhead-library', low);
+    const body = model.group.children[0] as Mesh;
+    const position = body.geometry.getAttribute('position'), colors = body.geometry.getAttribute('color');
+    const color = new Color(), roofs: number[][][] = [];
+    for (let i = 0; i < position.count; i += 3) {
+      color.fromBufferAttribute(colors, i);
+      const flat = (y: number, hex: string) => [0, 1, 2].every(k => Math.abs(position.getY(i + k) - y) < .05)
+        && new Color(hex).toArray().every((v, k) => Math.abs(v - color.toArray()[k]) < .01);
+      if (flat(7.5, '#d8d9d6') || flat(6.2, '#9aa1a4')) roofs.push([0, 1, 2].map(k => [position.getX(i + k), position.getZ(i + k)]));
+    }
+    model.dispose();
+    const side = (a: number[], b: number[], x: number, z: number) => (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]);
+    const covered = (x: number, z: number) => roofs.some(([a, b, d]) => {
+      const turns = [side(a, b, x, z), side(b, d, x, z), side(d, a, x, z)];
+      return turns.every(t => t >= 0) || turns.every(t => t <= 0);
+    });
+    let worst = 0;
+    for (let x = -28; x <= 28; x += .4) {
+      for (let z = -62; z <= 32; z += .4) {
+        let mapped = false, near = Infinity;
+        ring.forEach((a, i) => {
+          const b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dz = b[1] - a[1];
+          if ((a[1] > z) !== (b[1] > z) && x < a[0] + (z - a[1]) / dz * dx) mapped = !mapped;
+          const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
+          near = Math.min(near, Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz));
+        });
+        if (covered(x * flip, z) !== mapped) worst = Math.max(worst, near);
+      }
+    }
+    return worst;
+  }
+
+  it.each([true, false])('keeps the walls on the mapped outline, the right way round (low=%s)', low => {
+    expect(stray(low, 1)).toBeLessThan(1.6);
+    expect(stray(low, -1)).toBeGreaterThan(3);
+  });
+
   it('faces north-northeast toward Buckhead Avenue', () => {
     const [c, s] = LIBRARY_FRAME.axis;
     // The front normal (local +z) in east/south terms is (-s, c).

@@ -116,6 +116,19 @@ describe('The St. Regis in the Model Lab', () => {
     model.dispose();
   });
 
+  it('closes all four sides of the High fountain basin', () => {
+    const model = createLandmarkScene('st-regis', false);
+    model.group.updateMatrixWorld(true);
+    const body = model.group.children[0] as Mesh;
+    // Level with the water, looking out from just above it in each direction.
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const from = new Vector3(dz ? 2.5 : 0, .55, dx ? 33.8 : 32.5);
+      const hit = new Raycaster(from, new Vector3(dx, 0, dz), 0, 6).intersectObject(body)[0];
+      expect(hit, `${dx},${dz}`).toBeDefined();
+    }
+    model.dispose();
+  });
+
   it('lays the Low fountain flush with the paving', () => {
     const model = createLandmarkScene('st-regis', true);
     const [body] = model.group.children as Mesh[];

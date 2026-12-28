@@ -7,7 +7,7 @@ Code: `web/src/models/landmarks/st-regis.ts`.
 | Form | Triangles | Draws | Geometry bytes (packed) |
 |---|---|---|---|
 | Low (ceiling 900 / 2 / 45 KB) | 777 | 2 | 45,750 |
-| High | 2,948 | 2 | 174,564 |
+| High | 2,972 | 2 | 175,860 |
 | Far (`createStRegisFar`) | 60 | 1 | 3,240 |
 
 Low has 330 bytes to spare under 45 KB, so any added Low detail has to replace something.

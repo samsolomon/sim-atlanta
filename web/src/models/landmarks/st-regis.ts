@@ -216,6 +216,8 @@ function grounds(parts: Parts) {
   flat(-4, 4, 30, 35, low ? .08 : .5, WATER);
   if (!low) {
     for (const [z, half] of [[35, 5], [30, 4]]) stand(2 * half, .6, .5, 0, 0, z, TRIM);
+    // The basin's sides, from end rim to end rim.
+    for (const x of [-4, 4]) stand(.5, .6, 5.5, x, 0, 32.5, TRIM);
     stand(2.4, 1.6, 2.4, 0, 0, 32.5, TRIM);
     for (const x of [-15, 15]) {
       for (let k = 0; k < 4; k++) stand(9, .8, 1.1, x, 0, 27 + k * 3.4, HEDGE);

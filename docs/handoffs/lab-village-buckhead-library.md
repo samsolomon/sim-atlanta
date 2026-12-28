@@ -6,8 +6,8 @@ Code: `web/src/models/landmarks/buckhead-library.ts`.
 ## Cost
 | Form | Triangles | Draws | Geometry bytes (packed) |
 |---|---|---|---|
-| Low (ceiling 600 / 2 / 30 KB) | 528 | 2 | 29,040 |
-| High | 2,904 | 2 | 158,388 |
+| Low (ceiling 600 / 2 / 30 KB) | 549 | 2 | 30,174 |
+| High | 3,011 | 2 | 164,166 |
 | Far (`createBuckheadLibraryFar`) | 40 | 1 | 2,160 |
 
 No textures. The night light is a Lab-only copy of the City hook (`web/src/models/lab-night-wash.ts`) with a
@@ -15,7 +15,7 @@ second tint: negative weights glow in the surface's own colour. City code and sh
 **Placement in City must either reuse the shared hook (folding the second tint into it, as its own reviewed
 change) or price one extra program: High would be 98 of 100.** The washed mesh is double-sided and outside the static batch.
 
-Running total against the 21,932 Low join budget: this model 528 and the St. Regis 777 make 1,305; on the
+Running total against the 21,932 Low join budget: this model 549 and the St. Regis 777 make 1,326; on the
 coordinator's base of about 10,800 for all buildings that is about 12,100. The far forms (40 and 60) have
 been tested for size only and never drawn on screen.
 
@@ -92,9 +92,16 @@ Steel frames moved from z = 28.5 to 26.4 m and narrowed (east 12 m, now x -13 to
 The Front preset moved 4 m east. The two mast ends are now High only. Path lamps follow the sail line. A pin
 that met a panel seam now reaches the upper sail.
 
+## Footprint
+The walls follow OSM way 267772928 to within 1.5 m, and a test holds that at both tiers. An earlier handoff called
+the north face mirrored. That was wrong: it compared north-up directions with the model's street-aligned frame,
+which is turned about 16.5 degrees. The wing, south end, east wall and north-west notch were up to 3.8 m out and
+now follow the outline. The street face, frames, canopy and sail did not move; the Storyteller moved 1 m west with
+the east wall.
+
 ## Open
-The block's north face is mirrored against OSM way 267772928 and the aerial: the real face is flat west of the
-entrance and angles back to the east of it; the model angles back on the west. Not changed in this round.
+The sails run along the model's x axis, parallel to the street face. A first aerial reading had them turned with
+the building frame's 16.5 degrees; not settled.
 
 ## Stills
 `docs/log/lab-village/library-*.jpg`. Builder hours: about 0.6 (estimate).
