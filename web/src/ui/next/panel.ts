@@ -58,7 +58,7 @@ export function trainRows(): string {
     ${row(outlined, 'Outlined: timetable', 'The streetcar and Crescent always, and MARTA rail on a changed clock or without the live feed. Past a timetable’s last date, its last week repeats (inferred)')}`;
 }
 
-const ROBOTAXI_NOTE = '<p class="a2-k-note">Illustrative robotaxi · simulated vehicle and route (City High only).</p>';
+const ROBOTAXI_NOTE = '<p class="a2-k-note">Illustrative robotaxi · simulated vehicle and route.</p>';
 
 function keyNode(): HTMLElement {
   const east = eastCopy(new URLSearchParams(location.search));

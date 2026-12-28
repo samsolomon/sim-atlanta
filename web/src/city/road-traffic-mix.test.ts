@@ -178,6 +178,41 @@ describe('electric traffic', () => {
     layer.dispose();
   });
 
+  it('adds the electric cars to Low as at most two batches, without moving any car', () => {
+    const points: [number, number][] = [[0, -200], [2000, -200]];
+    const lane = { ...course(13, 0.05), line: new Line(points), roads: [{ cls: 'primary', pts: points } as never] };
+    const hourly = { weekday: Array(24).fill(1), weekend: Array(24).fill(1) };
+    const city = { bounds: { minX: -10, maxX: 2010, minZ: -300, maxZ: 10 } } as never;
+    const layer = (electric?: 'arterial' | 'freeway') => new RoadTraffic(
+      { city, hourly, roadHeight: () => 0, quality: 'low', electric }, [lane], 600, 7, 'test');
+    const ms = Date.parse('2026-12-14T17:00:00-05:00');
+    const drawn = (t: RoadTraffic) => {
+      t.update(ms, 0, undefined, new Vector3(1000, 100, 0), 5000);
+      return (t.group.children as InstancedMesh[]).filter(mesh => mesh.count > 0);
+    };
+    // Every car's pose, paint and brake lamp, in an order that does not depend on the batch.
+    const poses = (meshes: InstancedMesh[]) => meshes.flatMap(mesh => Array.from({ length: mesh.count },
+      (_, i) => [...mesh.instanceMatrix.array.slice(16 * i, 16 * i + 16),
+        mesh.geometry.getAttribute('braking').getX(i)].join())).sort();
+
+    const plain = layer(), arterial = layer('arterial'), freeway = layer('freeway');
+    const before = drawn(plain), after = drawn(arterial);
+    expect(before.map(m => m.name).sort()).toEqual(['box', 'sedan', 'suv']);
+    expect(after.map(m => m.name)).toContain('robotaxi');
+    expect(after.filter(m => ['electricSuv', 'modelY'].includes(m.name))).toHaveLength(1);
+    expect(after.length).toBe(before.length + 2);
+    expect(poses(after)).toEqual(poses(before));
+    expect(drawn(freeway).map(m => m.name)).not.toContain('robotaxi');
+    expect(drawn(freeway).filter(m => ['electricSuv', 'modelY'].includes(m.name))).toHaveLength(1);
+    expect(drawn(freeway).length).toBe(before.length + 1);
+    // Turning size culling off must not turn the electric cars back into generic ones.
+    arterial.update(ms, 0);
+    expect((arterial.group.children as InstancedMesh[]).some(m => m.name === 'robotaxi' && m.count > 0)).toBe(true);
+    // A second frame starts from the generic batches again.
+    expect(poses(drawn(arterial))).toEqual(poses(before));
+    for (const t of [plain, arterial, freeway]) t.dispose();
+  });
+
   it('requires the whole surface course to stay within the illustrative area', () => {
     const points = [[0, -200], [100, -300]] as [number, number][];
     const lane = { ...course(12, .03), line: new Line(points), roads: [
