@@ -14,7 +14,6 @@ describe.each(cars)('$name', ({ build, size, paints }) => {
   it('keeps its Low and High budgets', () => {
     const l = carStats(low), h = carStats(high);
     expect(l.triangles).toBeLessThanOrEqual(700);
-    console.log(size.length, 'Low', l, 'High', h);
     expect(l.bytes).toBeLessThanOrEqual(30_000);
     expect(h.triangles).toBeLessThanOrEqual(4 * l.triangles);
     expect(h.triangles).toBeGreaterThan(l.triangles);

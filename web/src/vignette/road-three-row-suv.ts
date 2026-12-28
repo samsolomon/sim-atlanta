@@ -9,14 +9,14 @@ const FRONT = half - .90, REAR = FRONT - THREE_ROW_SUV.wheelbase;
 
 /** Colours Kia shows for the 2027 Telluride. Hex values are estimated from photographs. */
 export const THREE_ROW_SUV_PAINTS: Record<string, CarPaint> = {
-  white: { name: 'Glacial White Pearl', hex: '#e8e9e6' },
-  black: { name: 'Ebony Black', hex: '#1b1c1f' },
+  white: { name: 'Glacial White Pearl', hex: '#dcdedb' },
+  black: { name: 'Ebony Black', hex: '#25262a' },
   silver: { name: 'Ivory Silver', hex: '#b9bab2' },
   grey: { name: 'Wolf Gray', hex: '#7d8386' },
   panthera: { name: 'Panthera Metal', hex: '#4c4f52' },
-  blue: { name: 'Midnight Lake Blue', hex: '#33475f' },
+  blue: { name: 'Midnight Lake Blue', hex: '#454e58' },
   green: { name: 'Black Jade Green', hex: '#2f3d38' },
-  brown: { name: 'Terrain Brown', hex: '#6b5a48' },
+  brown: { name: 'Terrain Brown', hex: '#5d5349' },
 };
 
 const shell: Shell = {
@@ -64,7 +64,7 @@ export function roadThreeRowSuvGeometry({ near = true }: { near?: boolean } = {}
       strip(kit, side, [[-1.035, 1.614], [-.175, 1.622]], [[-1.055, 1.283], [-.115, 1.274]], GLASS, 2, away);
       strip(kit, side, [[-.055, 1.622], [.20, 1.616], [.42, 1.592], [.90, 1.285]], [[.005, 1.272], [.20, 1.268], [.42, 1.264], [.90, 1.254]], GLASS, 2, away);
     } else for (const [z, z1] of [[-1.10, -1.08], [-.05, -.12]]) line(kit, side, [[z, 1.272], [z1, 1.618]], .095, BLACK, 2, away);
-    mirror(kit, s * .955, 1.300, .70, { w: .20, h: .155, l: .19 });
+    mirror(kit, s * .955, 1.285, .76, { w: .20, h: .155, l: .19 });
     // Bright step along the sill, and the notches over each arch.
     line(kit, side, [[REAR + .575, .425], [FRONT - .575, .425]], .055, METAL, 2, [0, .5, 0]);
     if (near) {

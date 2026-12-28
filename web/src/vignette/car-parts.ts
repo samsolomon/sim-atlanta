@@ -130,7 +130,7 @@ export function wheel(kit: CarKit, x: number, z: number, spec: Wheel) {
   const at = (d: number, radius: number, a: number): V => [x + s * d, r + radius * Math.cos(a), z + radius * Math.sin(a)];
   const ring = (d: number, radius: number, m = n) => Array.from({ length: m }, (_, i) => at(d, radius, i * 2 * Math.PI / m));
   const hubPoint: V = [x - s, r, z];
-  // Tread, then shoulder. The hidden inner face is left out.
+  // Tread, then shoulder. Only High closes the inner face, below the sill, where a low camera sees it.
   const band = (d0: number, r0: number, d1: number, r1: number, c: string, smooth?: string) => {
     const a = ring(d0, r0), b = ring(d1, r1);
     for (let i = 0; i < n; i++) {
@@ -146,6 +146,7 @@ export function wheel(kit: CarKit, x: number, z: number, spec: Wheel) {
     return;
   }
   const key = `tyre${x}${z}`;
+  kit.panel([4, 6, 8, 10, 12].map(i => at(-face, r, i * Math.PI / 8)), TYRE, [x, r, z]);
   band(-face, r, face * .78, r, TYRE, key);
   band(face * .78, r, face, r - .035, TYRE, key + 'wall');
   band(face, r - .035, face + .004, rim + .004, TYRE, key + 'side');

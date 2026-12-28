@@ -2,6 +2,10 @@
 
 Open `/?view=models&v=compactSuv` or `/models.html?v=compactSuv`. Detail switches between High and the Low form City traffic would draw. No badges or lettering.
 
+![High, Low and night views](log/opus-cars/compact-suv-views.webp)
+
+![Eight paints](log/opus-cars/compact-suv-paints.webp)
+
 ## Reference and dimensions
 
 **2026 Honda CR-V EX-L AWD.** Figures are from [Honda's 2026 specifications](https://www.hondainfocenter.com/2026/cr-v/feature-guide/specifications/).
@@ -30,4 +34,4 @@ The EX-L photos show the 2023 car, the same generation. Whether the 2026 update 
 
 ## Paint
 
-Honda lists [eight colours for the 2026 CR-V](https://www.hondainfocenter.com/2026/cr-v/feature-guide/colors/): Platinum White Pearl, Crystal Black Pearl, Meteorite Gray Metallic, Urban Gray Pearl, Solar Silver Metallic, Canyon River Blue Metallic, Radiant Red Metallic and Ash Green Metallic. The page's per-trim availability could not be read, so this is the model's list, not a confirmed EX-L list. Hex values are estimates. Paint is the instance colour: glass, lamps, tyres and plastic do not take it.
+Honda lists [eight colours for the 2026 CR-V](https://www.hondainfocenter.com/2026/cr-v/feature-guide/colors/): Platinum White Pearl, Crystal Black Pearl, Meteorite Gray Metallic, Urban Gray Pearl, Solar Silver Metallic, Canyon River Blue Metallic, Radiant Red Metallic and Ash Green Metallic. The page's per-trim availability could not be read, so this is the model's list, not a confirmed EX-L list. Hex values are estimates, with the blue muted so that City's grade does not push it towards the rail blue. Paint is the instance colour: glass, lamps, tyres and plastic do not take it.

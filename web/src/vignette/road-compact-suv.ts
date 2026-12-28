@@ -9,12 +9,12 @@ const FRONT = half - .945, REAR = FRONT - COMPACT_SUV.wheelbase;
 
 /** Honda's 2026 CR-V colours. Hex values are estimated from photographs. */
 export const COMPACT_SUV_PAINTS: Record<string, CarPaint> = {
-  white: { name: 'Platinum White Pearl', hex: '#e9eae6' },
-  black: { name: 'Crystal Black Pearl', hex: '#1d1f22' },
+  white: { name: 'Platinum White Pearl', hex: '#dddfdb' },
+  black: { name: 'Crystal Black Pearl', hex: '#26282b' },
   meteorite: { name: 'Meteorite Gray Metallic', hex: '#4b5157' },
   urban: { name: 'Urban Gray Pearl', hex: '#8d9294' },
   silver: { name: 'Solar Silver Metallic', hex: '#b9bdbe' },
-  blue: { name: 'Canyon River Blue Metallic', hex: '#3b5a72' },
+  blue: { name: 'Canyon River Blue Metallic', hex: '#566770' },
   red: { name: 'Radiant Red Metallic', hex: '#8f1f26' },
   green: { name: 'Ash Green Metallic', hex: '#66705f' },
 };
