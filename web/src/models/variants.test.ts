@@ -63,7 +63,7 @@ describe('the app opens Lab ids through the Lab', () => {
     const lab = readFileSync(new URL('./main.ts', import.meta.url), 'utf8');
     const api = lab.slice(lab.indexOf('export const lab = {'));
     // lab.open: always show labOpen's URL, then move only when there is somewhere to go.
-    expect(api).toMatch(/const \{ next, url \} = labOpen\(\{ entry, state: variantState \}, request, location\.href, embedded\);\s+history\.replaceState\(history\.state, '', url\);[\s\S]*?if \(next\) applyEntry\(next\.entry, next\.state\);\s+else if \(changed\) build\(\);/);
+    expect(api).toMatch(/const \{ next, url \} = labOpen\(\{ entry, state: variantState \}, request, location\.href, embedded\);\s+history\.replaceState\(history\.state, '', url\);[\s\S]*?if \(next\) applyEntry\(next\.entry, next\.state\);\s+else if \(changed\) \{ build\(\);/);
     // Reset view re-selects the current entry; that keeps its controls.
     expect(lab).toMatch(/if \(id === entry\) applyEntry\(entry, variantState\);/);
   });

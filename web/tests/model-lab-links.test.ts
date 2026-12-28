@@ -95,6 +95,9 @@ describe.skipIf(!chrome || !staged)('Model Lab links', () => {
     await click('#tier button', 'High');
     await car('High', MINIVAN.high);
     expect(await read<string>('location.search')).not.toContain('form=');
+    // The heading and the tab still name the paint.
+    expect(await read<string>(`document.getElementById('title').textContent`)).toContain(' · ');
+    expect(await read<string>('document.title')).toMatch(/ · .+ · Model Lab/);
     const link = await read<string>(`(async () => {
       [...document.querySelectorAll('button')].find(b => b.offsetParent && /share/i.test(b.title + b.ariaLabel)).click();
       await new Promise(r => setTimeout(r, 400));
@@ -123,5 +126,20 @@ describe.skipIf(!chrome || !staged)('Model Lab links', () => {
       }
     }
     expect(cropped).toEqual([]);
-  }, 180_000);
+  }, 90_000);
+
+  it('frames the whole of every road car on the stand-alone page beside its sidebar', async () => {
+    await send('Emulation.setDeviceMetricsOverride', { width: 700, height: 900, deviceScaleFactor: 1, mobile: true });
+    const cropped: string[] = [];
+    for (const model of ['compactSuv', 'threeRowSuv', 'electricHatch', 'hatchback', 'midsizeSedan', 'minivan', 'fullSizeSuv', 'offroadSuv', 'electricCrosshatch']) {
+      await send('Page.navigate', { url: `${server.resolvedUrls!.local[0]}models.html?v=${model}` });
+      await car(model);
+      for (const view of ['¾ front', 'Side', 'Rear', 'Front', 'Top']) {
+        await click('#views button', view);
+        const c = (await read<Car>(CAR.replace('!lab?.framed()', '!lab')))!;
+        if (c.left < -1 || c.right > 1 || c.bottom < -1 || c.top > 1) cropped.push(`${model} ${view} ${c.left.toFixed(2)} to ${c.right.toFixed(2)}`);
+      }
+    }
+    expect(cropped).toEqual([]);
+  }, 90_000);
 });

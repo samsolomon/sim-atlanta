@@ -542,9 +542,8 @@ const ROAD_CARS = {
     text: `A ${ELECTRIC_HATCH.length.toFixed(2)} m electric hatchback in the shape of the Rivian R3 as revealed in 2024. It is not on sale, and only its wheelbase is confirmed.` },
   hatchback: { build: roadHatchbackGeometry, paints: HATCHBACK_PAINTS, doc: 'road-hatchback.md',
     text: `A ${HATCHBACK.length.toFixed(2)} m hatchback in the shape of a 2026 Civic Hatchback Sport.` },
-  midsizeSedan: { build: ({ near, lean }: { near: boolean; lean: boolean }) => near ? vehicleGeometry('sedan') : roadMidsizeSedanGeometry({ city: lean }),
-    paints: MIDSIZE_SEDAN_PAINTS, doc: 'road-midsize-sedan.md',
-    text: `A midsize sedan. High is City’s sedan, a ${LENGTH.sedan.toFixed(2)} m 2017 Camry shape. Low is lighter, a ${MIDSIZE_SEDAN.length.toFixed(2)} m 2026 Camry LE shape.` },
+  midsizeSedan: { build: roadMidsizeSedanGeometry, paints: MIDSIZE_SEDAN_PAINTS, doc: 'road-midsize-sedan.md',
+    text: `A ${MIDSIZE_SEDAN.length.toFixed(2)} m midsize sedan in the shape of a 2026 Camry LE.` },
   minivan: { build: roadMinivanGeometry, paints: MINIVAN_PAINTS, doc: 'road-minivan.md',
     text: `A ${MINIVAN.length.toFixed(2)} m minivan in the shape of a 2026 Odyssey EX-L.` },
   fullSizeSuv: { build: roadFullSizeSuvGeometry, paints: FULL_SIZE_SUV_PAINTS, doc: 'road-full-size-suv.md',
@@ -1119,8 +1118,9 @@ function fitModel(animate: boolean) {
 document.addEventListener('lab-layout', () => fitModel(true));
 
 function viewFov(fov: number) {
-  // The standalone sidebar can narrow the stage. Keep the full width in the wide presets.
-  const minAspect = presets[activePreset]?.minAspect;
+  // The standalone sidebar can narrow the stage. Keep the full width in the wide presets, and a whole
+  // road car in every one.
+  const minAspect = model in ROAD_CARS ? 1.2 : presets[activePreset]?.minAspect;
   if (embedded || !minAspect) return fov;
   return THREE.MathUtils.radToDeg(2 * Math.atan(
     Math.tan(THREE.MathUtils.degToRad(fov / 2)) * Math.max(1, minAspect / camera.aspect),
@@ -1497,6 +1497,7 @@ for (const tier of ['high', 'low'] as const)
     if (tier === 'high') cityForm = false;
     if (!cityForm) setParam('form', null);
     build();
+    variantControls(); // build() names the model only; this names its paint too
   }, tier === treeQuality);
 document.getElementById('tier')!.append(landscapeReport);
 modelSelect.addEventListener('change', () => selectModel(modelSelect.value as Model));
@@ -1678,7 +1679,7 @@ export const lab = {
     cityForm = detail.cityForm;
     document.querySelectorAll('#tier button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent?.toLowerCase() === tier)));
     if (next) applyEntry(next.entry, next.state);
-    else if (changed) build();
+    else if (changed) { build(); variantControls(); }
     return !!next;
   },
 };
