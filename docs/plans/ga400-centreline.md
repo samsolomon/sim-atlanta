@@ -165,13 +165,19 @@ The table below gives additional controls outside the median in Five Points metr
 | −9920 | 2815.47 | 2820.42 | 282.75 | Fitted bridge end |
 | −9963 | 2839.09 | 2845.02 | 281.2 | B3 class 2 |
 | −10004 | 2868.05 | 2874.62 | 279.79 | B3 class 2 |
-| −10051 | 2911.90 | 2922.82 | 278.5 | Inferred southwest portal |
-| −10135 | 3015.74 | 3043.54 | 279.73 | Lenox south approach |
-| −10275 | 3243.11 | 3269.93 | 279.73 | Lenox north approach |
-| −10333 | 3336.87 | 3362.26 | 280.93 | Inferred northeast portal |
+| −10026 | 2886.81 | 2894.62 | 279.08 | B3 southwest approach |
+| −10040 | 2900.77 | 2909.46 | 278.45 | B3 southwest approach, fitted |
+| −10054 | 2914.93 | 2926.82 | 277.89 | B3 southwest mouth |
+| −10070 | 2934.35 | 2948.12 | 277.42 | Inferred sag |
+| −10095 | 2964.81 | 2981.41 | 277.13 | Lenox south approach |
+| −10268 | 3231.79 | 3258.70 | 277.13 | Lenox north approach |
+| −10278 | 3247.96 | 3274.74 | 277.44 | Inferred rise |
+| −10341 | 3349.75 | 3374.97 | 281.02 | B3 northeast mouth |
+| −10362 | 3383.23 | 3408.31 | 282.06 | B3 northeast approach |
+| −10383 | 3416.70 | 3441.66 | 283.07 | B3 northeast approach |
 | −10419 | 3474.08 | 3498.82 | 284.56 | Bare earth fit |
 
-The old 260.35 m endpoint at −8040 was inferred inside the bore. It would require a 4.34 m rise over 69 m (6.3%) to reach the first exposed class 2 returns. Keep the old grade through the back of the south hood at −7761, then ease into the north mouth under cover. At Lenox the head is 279.80 m across the island and both 20 m approaches, below an inferred 288.5 m lid. The class 6 band on the Gold bridge informs the fitted slope only. It does not establish a measured railhead.
+The old 260.35 m endpoint at −8040 was inferred inside the bore. It would require a 4.34 m rise over 69 m (6.3%) to reach the first exposed class 2 returns. Keep the old grade through the back of the south hood at −7761, then ease into the north mouth under cover. At Lenox use the west axis controls from −10026 north and transfer their grades east along platform normals. The estimated head is 277.20 m across the island and both 20 m approaches. The station owner's B3 returns place the bus level at 282.80 m, leaving 5.0 m below an assumed 0.60 m slab. The class 6 band on the Gold bridge informs the fitted slope only. It does not establish a measured railhead.
 
 | Edge | West or southbound | East or northbound |
 |---|---|---|
