@@ -1617,6 +1617,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // ---- camera ---------------------------------------------------------------------------
   const drive = underpassDrive(query, vd);
   const camera = new THREE.PerspectiveCamera(drive ? 66 : 22, 1, drive ? 0.18 : 20, midtown ? 40000 : 20000);
+  if (__CITY_STRIP__ && bridge) bridge.runtime.treeView = {
+    camera, changed: () => { renderer.shadowMap.needsUpdate = true; },
+  };
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = DAMPING_PER_60HZ_FRAME;

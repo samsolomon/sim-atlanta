@@ -6,7 +6,7 @@ import { Driver, type Crossing } from './driver';
 import { nearest, StripRuntime, type Pin, type Row } from './runtime';
 import { cost, sum, type Tier } from './selection';
 import { fingerprint, type Backing, type Box, type Look, type Ref } from './packets';
-import { paintCover } from './paint';
+import { paintCover, type CoverStyle } from './paint';
 import { decodePlaceholder, eastPlaceholderFile, southPlaceholderFile } from '../placeholder-data';
 import { packing, paintChild } from './atlas';
 import { checkRailTerrain } from './north-track';
@@ -67,7 +67,7 @@ export class Bridge implements StripHost {
   private north = false;
   private desired?: { x: number; z: number };
   private opening = true;
-  private styles = new Map<string,{ ground?: string; paint?: string }>();
+  private styles = new Map<string,CoverStyle>();
   private files = new Map<Backing, Ref>();
   private painting = new Set<Backing>();
   private look?: Look;

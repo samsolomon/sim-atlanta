@@ -7938,3 +7938,21 @@ A [winter tree in Ansley Park](log/winter-leader/switch.webp) looked as though i
 ## 2026-12-27 · Where a winter crown meets its trunk
 
 [The right column](log/winter-point/00-join.webp) takes the lowest point of the see-through crown down into the top of the trunk. At 850 metres in Ansley Park that covered about 5,900 more pixels in a 1.3 million pixel frame. The triangle count stayed exactly the same. We kept the darker 40% wash at every distance so the crown stays the same when the branches disappear. Refs #1332.
+
+## 2026-12-27 · January lasts until the trees load
+
+At Peachtree Hills the first trees to appear in January were soft brown circles. A moment later the same hillside turned orange as the detailed buildings arrived. [Hold the camera still and watch the three versions side by side](log/seasons-near/00-winter-arrival.webp).
+
+For the study we gave 200 trees on Low and 800 on High the same branches and leaf clumps as the trees south of the join. The surprise was which season cost the most. In January we could see every fork through the faint brown crowns. At leaf-out we were still drawing many of those branches under the first green clumps. On Low the extra triangles rose from 29,604 to 34,532, then fell to 17,368 in summer. The pale solid crowns in the background show where the detailed trees run out.
+
+## 2026-12-27 · Where the branches run out
+
+We tried leaving a [brown circle under each bare trunk](log/seasons-near/01-winter.webp). From 540 metres the circles looked like puddles. Raising a thin wash into the air put the treetops back at the height of their neighbours. A five-sided veil took exactly the ten triangles we got back from the old solid crown.
+
+The biggest trees keep their branches and leaf clumps first. [Looking along the edge in summer and autumn](log/seasons-near/02-edge.webp), the last few are scattered among the smaller trees. On Low we counted 49 detailed trees in one 50-metre band, then 42, then 11. At the crossing the trains and the incoming part of the city used all 220 draws. For a moment the distant treetops had to carry the whole view.
+
+## 2026-12-27 · Giving the biggest trees the last few branches
+
+[The same January stand before and after](log/seasons-near/06-main.webp) made a useful test for a future landmark. We asked for enough triangles to draw one large building and a car, 4,700 in all. The smallest crowns gave up their branches first. On Low that took 23 of the 200 detailed trees. On High it took 16 of 800. Every trunk stayed put.
+
+A model can leave the view and come straight back. We gave each returning tree half a second before it has to surrender its branches again. At [the crossing into R16](log/seasons-near/05-handover.webp) the whole stand changes hands. On the northbound trip the painted trees carried the view alone for 148 milliseconds.
