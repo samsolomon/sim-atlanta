@@ -23,16 +23,25 @@ const stone = '#c6bcaa', brick = '#a3705a', roofWhite = '#d9d8d2', roofGrey = '#
 const storefront = ['#45606c', '#52707c', '#3d5560'];
 
 /** The mall's roof heights are 3DEP medians; its plan is OSM way 107533617. */
-const MALL: { plan: P2[]; top: number; roof: string }[] = [
+export const MALL: { plan: P2[]; top: number; roof: string }[] = [
   { plan: [[-90, 36], [-72, 5], [-62, -13], [-55, -15], [28, -16], [28, 69], [-6, 69], [-42, 68], [-90, 41]], top: 27.1, roof: roofWhite },
   { plan: rect(28, -59, 132, 69), top: 19.6, roof: roofWhite },
   { plan: rect(28, -124, 114, -59), top: 21.1, roof: roofGrey },
   { plan: rect(43, 69, 115, 123), top: 20, roof: roofWhite },
 ];
 /** Raised theatre level, the brown membrane roof and the low parking level north of the atrium. */
-const PATCHES: { plan: P2[]; base: number; top: number; roof: string }[] = [
+export const PATCHES: { plan: P2[]; base: number; top: number; roof: string }[] = [
   { plan: rect(28, 23, 68, 70), base: 19.6, top: 28.9, roof: roofWhite },
   { plan: rect(62, -20, 100, 9), base: 19.6, top: 21.6, roof: '#6f6158' },
+];
+
+/** Rooflights as [u0, v0, u1, v1, roof they stand on]. */
+export const PYRAMIDS: [number, number, number, number, number][] = [
+  [-73, 14, -61, 26, 27.1], [63, -61, 79, -45, 19.6], [71.5, 37.5, 86.5, 52.5, 19.6],
+];
+export const GABLES: [number, number, number, number, number][] = [
+  [-50, 8, -31, 27, 27.1], [65, -42, 73, -18, 19.6], [38, 11, 64, 21, 19.6], [76, 10, 87, 34, 19.6],
+  [-13, 40, -3, 58, 27.1], [-9, -14, -2, 0, 27.1],
 ];
 
 /** OSM footprints of the three new buildings, in the mall's frame. */
@@ -85,7 +94,7 @@ function instances(low: boolean) {
   const random = rng(3500);
   const list: Placed[] = [];
   // Roof plant on the mall, away from the rooflights.
-  const clear: [number, number, number][] = [[-7, 14, 22], [-67, 20, 10], [71, -53, 11], [79, 45, 11], [-40, 17, 12], [45, 11, 13], [81, 22, 13], [-8, 49, 11], [69, -30, 13]];
+  const clear: [number, number, number][] = [[-7, 14, 22], [-67, 20, 10], [71, -53, 11], [79, 45, 11], [-40, 17, 12], [51, 16, 15], [81, 22, 13], [-8, 49, 11], [69, -30, 13]];
   for (const [u0, v0, u1, v1, top] of [[-55, -12, 24, 65, 27.1], [32, -55, 128, 20, 19.6], [32, -120, 110, -64, 21.1], [47, 73, 111, 119, 20], [70, 20, 128, 66, 19.6]]) {
     const count = Math.round((u1 - u0) * (v1 - v0) / (low ? 500 : 190));
     for (let i = 0; i < count; i++) {
@@ -159,11 +168,9 @@ export function createPhippsPlaza(low: boolean, far = false) {
   }
   for (const { plan, base: lo, top, roof } of PATCHES) prism(plan, lo, top, stone, roof, { wall: stucco });
   dome(body, lights, low);
-  pyramid(body, -67, 20, 6, 27.1, 32);
-  pyramid(body, 71, -53, 8, 19.6, 26);
-  pyramid(body, 79, 45, 7.5, 19.6, 25);
-  for (const [u0, v0, u1, v1, y] of [[-50, 8, -31, 27, 27.1], [65, -42, 73, -18, 19.6], [34, 5, 58, 17, 28.9],
-    [76, 10, 87, 34, 19.6], [-13, 40, -3, 58, 27.1], [-9, -14, -2, 0, 27.1]]) gable(body, u0, v0, u1, v1, y);
+  const apexes = [32, 26, 25];
+  PYRAMIDS.forEach(([u0, v0, u1, v1, y], i) => pyramid(body, (u0 + u1) / 2, (v0 + v1) / 2, (u1 - u0) / 2, y, apexes[i]));
+  for (const [u0, v0, u1, v1, y] of GABLES) gable(body, u0, v0, u1, v1, y);
 
   // One Phipps: a glass slab of 13 floors under a taller screen wall.
   const officeTop = TOWER_TOPS.onePhipps - 4, officeBase = base(ONE_PHIPPS);

@@ -60,6 +60,10 @@ function spine(body: Builder, low: boolean) {
   const runs: [number, number, string][] = [
     [-198, -147, '#91a99c'], [-147, -80, '#48655f'], [-80, 32, '#6f8c7f'], [32, 88, '#48665f'],
   ];
+  // The roofs under the spine sit up to 1.6 m below its eaves, so a skirt closes the glazing to them.
+  const [north, south, foot] = [runs[0][0], runs[runs.length - 1][1], 17.6];
+  for (const u of [centre - half, centre + half]) body.quad([u, foot, north], [u, eave, north], [u, eave, south], [u, foot, south], '#c6c4b4');
+  for (const v of [north, south]) body.quad([centre - half, foot, v], [centre - half, eave, v], [centre + half, eave, v], [centre + half, foot, v], '#c6c4b4');
   for (const [a, b, colour] of runs) {
     for (const side of [-1, 1]) {
       const edge = centre + side * half;
