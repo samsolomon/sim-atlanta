@@ -1,7 +1,7 @@
-import { Box3, type Group, Mesh, type MeshLambertMaterial } from 'three';
+import { Box3, type Group, Mesh, type MeshLambertMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
-import { CHIMNEY_TOP, createStRegisFar, REGIS_FRAME, WASH } from './st-regis';
+import { CHIMNEY_TOP, createStRegisFar, EAVE, REGIS_FRAME, WASH } from './st-regis';
 
 /** The night value the lit mesh's shader is actually handed. */
 function nightUniform(model: { group: Group }) {
@@ -69,6 +69,25 @@ describe('The St. Regis in the Model Lab', () => {
     }
     expect(corners.size).toBeGreaterThan(10);
     for (const [key, weights] of corners) expect(weights.size, key).toBe(1);
+    model.dispose();
+  });
+
+  it.each([true, false])('closes both sides of every dormer (low=%s)', low => {
+    const model = createLandmarkScene('st-regis', low);
+    model.group.updateMatrixWorld(true);
+    const [body] = model.group.children as Mesh[];
+    // Centre, half width and height of each dormer; Low keeps the small ones on the street side only.
+    for (const [x, half, height] of [[-24, 2.6, 4], [-9.4, 1.3, 2.4], [0, 1.3, 2.4], [9.4, 1.3, 2.4], [24, 2.6, 4]]) {
+      for (const side of low && half < 2 ? [1] : [1, -1]) {
+        // Just behind the front, between the main roof and the dormer's own eave.
+        const z = side * 11.2, y = (EAVE + 2 * (12 - 11.2) + EAVE + height) / 2;
+        for (const end of [-1, 1]) {
+          const from = new Vector3(x + end * (half + .5), y, z);
+          const [hit] = new Raycaster(from, new Vector3(-end, 0, 0)).intersectObject(body);
+          expect(hit?.distance, `dormer ${x} side ${side} end ${end}`).toBeCloseTo(.5, 3);
+        }
+      }
+    }
     model.dispose();
   });
 

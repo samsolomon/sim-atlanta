@@ -6,11 +6,11 @@ Code: `web/src/models/landmarks/st-regis.ts`.
 ## Cost
 | Form | Triangles | Draws | Geometry bytes (packed) |
 |---|---|---|---|
-| Low (ceiling 900 / 2 / 45 KB) | 771 | 2 | 45,426 |
-| High | 2,944 | 2 | 174,348 |
+| Low (ceiling 900 / 2 / 45 KB) | 777 | 2 | 45,750 |
+| High | 2,948 | 2 | 174,564 |
 | Far (`createStRegisFar`) | 60 | 1 | 3,240 |
 
-Low has 654 bytes to spare under 45 KB, so any added Low detail has to replace something.
+Low has 330 bytes to spare under 45 KB, so any added Low detail has to replace something.
 No textures. The night wash reuses the existing `nightWash` hook, so no new program is expected; confirm
 at placement by diffing `__perf.programs()`. The washed mesh is outside the static batch.
 

@@ -158,14 +158,15 @@ function sails(parts: Parts) {
       if (!low) for (const j of [0, across]) beam(body, point(i, j), point(i + 1, j), .28);
     }
   }
-  // Leaning portals: a raking leg up to the sail, and a beam back to a post by the wall.
+  // Leaning portals: a raking leg and a beam back to a post by the wall, headed by an upright pin
+  // that runs through the lower sail and ends on the underside of the upper one.
   for (const x of [-18, -9, 0]) {
     const [lowest, highest = lowest] = heightsAt(undersides, x + .6, 32.5);
-    beam(body, [x - 1.4, 0, 33.5], [x + .6, lowest, 32.5], .45);
-    beam(body, [x + .6, lowest, 32.5], [x - 2, lowest - 2.8, 27], .35);
-    beam(body, [x - 2, 0, 27], [x - 2, lowest - 2.8, 27], .25);
-    // Where one sail passes over the other, a strut carries the upper one too.
-    if (highest - lowest > .2) beam(body, [x + .6, lowest, 32.5], [x + .6, highest, 32.5], .25);
+    const head = lowest - .25;
+    beam(body, [x - 1.4, 0, 33.5], [x + .6, head, 32.5], .45);
+    beam(body, [x + .6, head, 32.5], [x - 2, head - 2.6, 27], .35);
+    beam(body, [x - 2, 0, 27], [x - 2, head - 2.6, 27], .25);
+    beam(body, [x + .6, head - .2, 32.5], [x + .6, highest, 32.5], .25);
   }
 }
 

@@ -63,7 +63,7 @@ describe('Buckhead Library in the Model Lab', () => {
     const position = body.geometry.getAttribute('position'), colors = body.geometry.getAttribute('color');
     const steel = new Color('#25272a'), color = new Color();
     for (const x of [-17.4, -8.4, .6]) {
-      // The highest steel at the portal head, and the highest sail underside above that spot.
+      // Steel has to end on the underside of the upper sail, not merely near it.
       let head = 0;
       for (let i = 0; i < position.count; i++) {
         color.fromBufferAttribute(colors, i);
@@ -72,7 +72,7 @@ describe('Buckhead Library in the Model Lab', () => {
       }
       const hits = new Raycaster(new Vector3(x, 4, 32.5), new Vector3(0, 1, 0)).intersectObject(lit);
       expect(hits.length, `sail over ${x}`).toBeGreaterThan(0);
-      expect(Math.abs(hits[hits.length - 1].point.y - head), `support at ${x}`).toBeLessThan(.35);
+      expect(Math.abs(hits[hits.length - 1].point.y - head), `support at ${x}`).toBeLessThan(.02);
     }
     model.dispose();
   });

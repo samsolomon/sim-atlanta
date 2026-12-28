@@ -65,6 +65,16 @@ function arch(parts: Parts, f: Face, from: number, to: number, spring: number, c
   }
 }
 
+/** A chimney stack rising out of the roof: four sides and a cap, with no buried underside. */
+function chimney(body: Builder, x: number, z: number, width: number, depth: number) {
+  const x0 = x - width / 2, x1 = x + width / 2, z0 = z - depth / 2, z1 = z + depth / 2, y0 = RIDGE - 2, y1 = CHIMNEY_TOP;
+  body.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], TRIM);
+  body.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], TRIM);
+  body.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], TRIM);
+  body.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], TRIM);
+  body.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], TRIM);
+}
+
 function tower(parts: Parts) {
   const { body, low } = parts;
   const random = rng(8826);
@@ -137,6 +147,14 @@ function tower(parts: Parts) {
       panel(parts, f, 0, 2 * half, EAVE, EAVE + height, STONE, WASH.crown, 0);
       const peak = EAVE + height + half * .8, back = side * (11.6 - 3.2);
       body.tri(at(f, 0, EAVE + height, 0), at(f, 2 * half, EAVE + height, 0), at(f, half, peak, 0), TRIM);
+      // Cheeks close each side, from the front back to where the main slope (2 m up per metre in)
+      // reaches the dormer's eave.
+      for (const end of [-1, 1]) {
+        const edge = x + end * half;
+        const foot = [edge, EAVE + .8, z], eave = [edge, EAVE + height, z], rear = [edge, EAVE + height, side * (12 - height / 2)];
+        if (end * side < 0) body.tri(foot, eave, rear, STONE);
+        else body.tri(foot, rear, eave, STONE);
+      }
       for (const end of [x - half, x + half]) {
         body.quad([end, EAVE + height, z], [x, peak, z], [x, peak, back], [end, EAVE + height, back], SLATE);
       }
@@ -144,7 +162,7 @@ function tower(parts: Parts) {
     }
   }
   for (const x of [-28, -18, 18, 28]) {
-    for (const z of low ? [0] : [-4, 4]) body.box(low ? 2.4 : 2, CHIMNEY_TOP - RIDGE + 2, low ? 5 : 2, x, (CHIMNEY_TOP + RIDGE - 2) / 2, z, TRIM);
+    for (const z of low ? [0] : [-4, 4]) chimney(body, x, z, low ? 2.4 : 2, low ? 5 : 2);
   }
 }
 
