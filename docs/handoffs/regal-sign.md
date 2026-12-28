@@ -52,7 +52,14 @@ At the 1.5 km switch the roughly 10 m sign is about 14 px wide in an 800 px tall
 
 ### Theatre front
 
-Triangles counted offline on the shell: the front draws 299 on Low and 463 on High, and replaces 241 and 387 generic shell triangles. It is two meshes (walls and lamps) handed to the landmark batches, uses the existing stucco material and adds no texture. Draw and program counts for the front were **not measured** in the browser.
+Triangles counted offline on the shell: the front draws 299 on Low and 463 on High, and replaces 241 and 387 generic shell triangles. It is two meshes (walls and lamps) handed to the landmark batches, uses the existing stucco material and adds no texture. In headless Chrome at 150 m, City loaded with the front against City loaded without it (14:00 and 22:00, untimed):
+
+| Tier | Draws | Triangles | Programs |
+| --- | ---: | ---: | ---: |
+| Low | +1 | +46 | +0 |
+| High | +1 | +76 | +0 |
+
+No program key appears or disappears.
 
 ## Matched cameras
 
@@ -75,7 +82,9 @@ These keep each photo's compass bearing, ground position (from the photo's GPS f
 | ![](../log/regal-sign/match-day.jpg) | [Aug 2023 day](https://commons.wikimedia.org/wiki/File:Atlantic_Station_Cinema.jpg) |
 | ![](../log/regal-sign/match-dusk.jpg) | [Dusk, page 5](https://hines-assets.s3.amazonaws.com/documents/Atlantic-Station-Leasing-Deck.pdf#page=5) |
 
-The same day camera at 22:00:
+The same day camera on Low, then High at 22:00:
+
+![](../log/regal-sign/match-day-low.jpg)
 
 ![](../log/regal-sign/match-night.jpg)
 
@@ -94,7 +103,7 @@ The blade's back can be compared with the [Dec 2025 Street View](https://www.goo
 
 ## Theatre front
 
-`web/src/city/regal-front.ts` draws the theatre's own parts of `osm:way:269542271` (arch 1562299154, bay 1562299155, marquee 1562299156, flanks 1562299160 and 1562299161): a blank stucco wall with a stepped, curved parapet, a half-round window under a thick arch, a glass barrel vault, a curved marquee with a plain lit band (no adverts, no emblem) and stucco flanks. The other parts keep their generic look; a test checks that no triangle of theirs changes. All dimensions are estimated from the Aug 2023 photograph.
+`web/src/city/regal-front.ts` draws the theatre's own parts of `osm:way:269542271` (arch 1562299154, bay 1562299155, marquee 1562299156, flanks 1562299160 and 1562299161; five of the shell's 18): a blank stucco wall with a stepped, curved parapet, a half-round window under a thick arch, a glass barrel vault, a curved marquee with a plain lit band (no adverts, no emblem) and stucco flanks. The other parts keep their generic look; a test checks that no triangle of theirs changes. All dimensions are estimated from the Aug 2023 photograph.
 
 ### Heights and the deck
 
@@ -104,6 +113,7 @@ The blade's back can be compared with the [Dec 2025 Street View](https://www.goo
 
 ## Limits
 
+- The windowed wall just behind and beside the arch is part 746812474 (19 m, the long block of the shell). The photo shows blank stucco near the arch; that part was left as it was because it is not only the theatre's.
 - The arched window's glass stays dark at night. The dusk photo suggests it glows, but it is not lit here.
 - The photo shows a tall beige wall right of the arch; the mapped flank is only 7 m and is drawn at that.
 - The marquee's ends are chamfered in a few segments where the real one curves.
@@ -115,4 +125,4 @@ The blade's back can be compared with the [Dec 2025 Street View](https://www.goo
 
 ## Review
 
-For the sign only; the midnight test and the theatre front have not been reviewed (the coordinator has asked to run that review). `pnpm review` (Codex, gpt-6.2-sol), two rounds, both with one confirmed finding, both fixed. Round 1 on c21c3b81: the sign could stay lit past a simulated midnight (fixed in 669b7143). Round 2 on 669b7143: the deploy note omitted the bake (fixed in the commit that adds this section, which changes only this file and was not reviewed again).
+For the sign only; the midnight test and the theatre front have not been reviewed (the coordinator has asked to run that review). `pnpm review` (Codex, gpt-6.2-sol), two rounds, both with one confirmed finding, both fixed. Round 1 on 14b02a718: the sign could stay lit past a simulated midnight (fixed in da6d14b69). Round 2 on da6d14b69: the deploy note omitted the bake (fixed in the commit that adds this section, which changes only this file and was not reviewed again).

@@ -8148,3 +8148,5 @@ shell drew with one generic wall. The theatre's five parts now have their own fr
 stucco, a half-round window under a thick arch, a glass vault and a curved marquee. The other
 parts are untouched. The catch was the rooftop equipment: it comes from one random sequence per
 building, so a replaced part still makes its draws and then emits nothing.
+
+![The theatre front from the angle of the 2023 photo](log/regal-sign/match-day.jpg)
