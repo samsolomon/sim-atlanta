@@ -1152,7 +1152,6 @@ The first freight span crosses the western freeway carriageway at 304.1 m of bar
 
 At 2:12:49 p.m. Eastern on November 20, the scheduled eastbound Blue Line crosses the Downtown Connector. The replay now uses the same terrain triangles for the scenery and the lower surface transport. Overture's bridge limits split the elevated sections from their ground approaches. This replaces the earlier study's single bank height for every lower bridge. At one western carriageway, the ground reads 304.08 m NAVD88 and the model places the freight deck at 312.30 m. The scheduled train crosses on a separate MARTA structure about 25 m away in plan. The deck heights are illustrative. [Combined crossing in Orca](log/ui/2026-11-21-connector-scoped-crossing.jpg)
 
-
 ## 2026-11-21 · Cover is not depth: a rail contract for terrain
 
 Real ground is coming to City: USGS 1 m bare earth, baked by the terrain agent. With it, a single
@@ -2063,7 +2062,6 @@ Use HTTPS or a localhost proxy for smoke testing. On plain HTTP at a LAN IP, the
 
 We photographed all 12 City areas from the same cameras at noon and 11 p.m. The five northern rows already contained 4,629 building pieces, yet just three had bespoke replacements and none had trees. The abrupt change at North Avenue survived a check of every shared ground edge. All 16 joins matched at 2.5 m intervals. The more revealing height problems lay inside the blocks. At Arts Center, one corner of the generic station roof sat 3.3 m below the uphill ground. The inventory gives the five detail teams matched views and a camera for each elevation measurement. [Upper Midtown in daylight](log/rectangle-detail/midtown-upper-day.jpg) · [Same camera at night](log/rectangle-detail/midtown-upper-night.jpg) · [Rectangle detail plan](rectangle-detail-plan.md)
 
-
 ## 2026-11-23 — One board from Five Points to Brookwood
 
 City opens on 19.04 km². The camera looks at (400, −2300), bearing 15°, tilt 35°. Twelve areas mount on open, in connected sections. The north edge lies 636 m beyond the Amtrak stop. The header follows the camera’s mapped neighborhood. Square and downtown remain available by URL. [Previous and new opening, day and night](log/ui/city-rectangle/opening.jpg)
@@ -2340,7 +2338,6 @@ Sam's note was blunt: you could see the hillside straight through the North Line
 
 Under `?ui=next`, tapping the time now grows the subject card into Time & weather; on a phone it opens as a bottom sheet. The panel has a date button and a slider marked −12 h · Now · +12 h, filled from Now to the chosen time. Speed offers Pause, 1× and 30×, and Weather offers Auto, Clear, Rain, Fog and Storm, followed by a quiet Back to now. A link can open at another speed, such as `?speed=600`, and that speed then shows as the selected segment. When you drag the slider on a phone, the sheet shrinks to just the time and the slider, pinned under your finger, so the city stays visible. A tap doesn't collapse it. The card also stopped saying "Midtown" over the whole 15 km board: once the view is more than 6 km across, it reads "Metro Atlanta". An illustrative sky now names its condition ("Clear") without a temperature. At the present, a failed weather fetch shows no condition at all, never a guessed "Clear" in the observed slot. Review caught the surprise: the first date picker added 24-hour days, so jumping across a DST change, or from 11:30 PM, landed on the wrong day. It now keeps the Atlanta wall-clock time. [Board vs build](log/ui/a2c/step3-board-time.jpg) · [Phone](log/ui/a2c/step3-phone-time.jpg) · [Metro Atlanta](log/ui/a2c/step3-metro.jpg)
 
-
 ### 2026-11-23 — The napkin holder curves in
 
 1180 Peachtree's crown is the one Midtown shape people name, and we had it backwards. Our two glass fins flared outward. Seen end-on in the owner's aerial, the real veils lean about 7.8 m in toward each other over their 36.6 m, leaving the tips about 15 m apart over a 30 m-wide roof. The fix needed more segments than a flat billboard: 8 rows by 10 columns per veil is enough for the curve to read at both quality tiers. The first pass used 20 by 10 and drowned the crown in black ink, because every mullion drew its own outline. The tower body lost its random tile shades for one curtain-wall texture. The wing gained the roof garden Sam remembered: an oval lawn around a white pavilion, 68 m up. [Crown before and after](log/ui/midtown-skyline/napkin-crown-compare-day.jpg)
@@ -2349,11 +2346,9 @@ Under `?ui=next`, tapping the time now grows the subject card into Time & weathe
 
 Sam's second note was that the cars looked like different heights and should match. They shouldn't. Amfleet II stands 12 ft 8 in and Viewliner 14 ft, and a June 2026 photograph of train 20 at Elizabeth shows the same 0.41 m step where the coaches meet the diner. What does line up on the real train is everything below the roof. The lower window rows share 2.48–3.10 m, and the red sill lines run along the foot of the fluting at about 1.45 m. The model had both wrong. The Amfleet's red stripe ran *under* a navy band that sat too high, when Phase VI puts red/white/red pinstripes *above* a blue band that runs 0.4 m below the windows. The sill line sat 0.4 m too high on a side that tucked in too early. The Viewliners wore thin red and blue lines with silver between, a stand-in for Phase IIIB's three equal red, white and blue bands. Repaints made it a mix. Two of the three coaches on train 20 on 24 May 2025 were already Phase VII, so the formation now runs two Phase VII coaches and one Phase VI, and the lab gains a Phase VII coach. The nine-unit train rises from 8,622 to 8,914 triangles, with no new draws. Only a web rebuild is needed. [Roof step: photo and labelled lab](log/crescent/cars/roof-step.jpg) · [Full consist](log/crescent/cars/consist.jpg) · [Side elevation](log/crescent/cars/consist-side.jpg) · [Notes](crescent-stock.md#car-liveries-and-the-roof-step)
 
-
 ### 2026-11-23 — Piers that miss the lanes
 
 Sam noticed that the Midtown bridges over the Connector floated: no deck from the survey had a single support. The North Line spans had just gained piers with a footprint test that avoids every rendered lane, road and railway, so the street and freeway decks now share it. At first it found no room at all on North Avenue or 10th Street. The culprit was the mapped freeway centreline, which the test widened to a generic 14 m road and so buried the 5 m median. The rendered lanes already describe the freeway exactly, so the centreline was dropped from the obstacle list, and both bridges now stand on a median pier. Requires a web rebuild only. [10th Street before and after](log/ui/midtown-piers/compare-10th-street.jpg)
-
 
 ### 2026-11-23 — The hill was inside the tunnel
 
@@ -2362,7 +2357,6 @@ The first portal fix added a headwall and a dark tube, and Sam still saw green i
 ### 2026-11-23 — An Airo coach for a train that isn't coming to Atlanta (yet)
 
 Sam's photos of the new Airo trainset showed dark-blue cars with lighter blue panels between white diagonal swooshes. They prompted the whole Crescent review, but Airo doesn't run on the Crescent. Its routes are corridor services from the Northeast Regional to the Cascades. So the Airo coach got its own lab entry instead of a place in the train. The envelope comes from the Siemens data sheet: 25.9 m long and 4.44 m over the HVAC, slightly taller than a Viewliner. The scheme came from Amtrak's promotional renders, and the surprise was its logic. The midnight blue isn't the body colour; it marks the door zones at each end. Two white diagonals that lean the same way hand over to lighter blue panels above and below one continuous window strip, and at night that strip glows as a single ribbon. No free photograph of an east-coast Airo car exists yet, so the renders stay out of the repository and the Seattle Cascades delivery checks proportions. Lab only, so only a web rebuild is needed. [Lab views](log/crescent/airo/airo-lab.jpg) · [Proportions](log/crescent/airo/airo-proportions.jpg)
-
 
 ### 2026-11-23 — Ink that leaves the gold alone
 
@@ -2381,7 +2375,6 @@ Two bugs only showed up in the browser. A stationary train lost the camera when 
 
 Under `?ui=next`, the right side of the screen is now a single detail panel. On a phone it becomes a bottom sheet, and the app bar steps aside. The panel holds the selected train, the Key, or About & credits, and it is only as tall as its content. About fills the height above the camera column and scrolls inside. The newer content replaces the older one, and a back row ("‹ To Doraville", or "‹ Key") returns to it. Escape steps back the same way. The panel adopts the page's existing card, so Follow keeps working without changes. Sam's new tier rule (#231) arrived midway through, so the step changed course. The corner now says only Live or Timetable, and "illustrative sky" is gone. Away from the present the sky is an icon, with no words. Brookwood and North Line tier notes stay off screen, while load failures still show. Every selected train, bus and freight train shows a chip on each fact instead: next stop Live, cars Illustrative, and a scheduled position marked "Timetable; delays not shown". The lesson came from a near-miss. A squash-and-reset onto a main that had moved quietly reverted another agent's overpass piers, and only the code review caught it. The branch is now rebuilt from a patch of the UI files alone. [Train card vs board](log/ui/a2c/step4-board-train.jpg) · [Key with back row](log/ui/a2c/step4-board-key.jpg) · [About](log/ui/a2c/step4-board-about.jpg) · [Phone sheet](log/ui/a2c/step4-phone.jpg)
 
-
 ### 2026-11-23 — The Biltmore gets its letters back
 
 The 1924 Biltmore had been drawn as a 65 m blue glass box. It is now brick on a limestone base with the Georgian Terrace's cornice kit, which moved into a shared module so other historic buildings can use it. The two WSB masts on its roof, 95 m apart, spell BILTMORE down each side in red neon. The first night render showed a huge black rectangle over the building: the horizontal mast bars were widened along their own length, so their triangles had zero area and NaN normals, and the bloom pass smeared those NaNs into a square. A test now rejects NaN normals. [Before and after](log/ui/midtown-skyline/biltmore-front-compare-day.jpg)
@@ -2394,15 +2387,12 @@ Sam's new rule (#231) takes truth-tier words out of the scene. The ambient notes
 
 Sam's third note on 1180 Peachtree moved from shape to life. The 68 m garden gained mounded beds, ornamental grasses, a louvred drum and a row of crape myrtles. The trees are stand-ins tagged for the tree lab's species model, which Sam hasn't approved yet. Inside the crown, a white lattice now sits behind the veil glass. At night the crown glows cool white-green and the lattice shows through, which also tamed the earlier blown-out white wedges. A thin light line climbs each veil's curved edge. [Night before and after](log/ui/midtown-skyline/garden2-sam-compare-night.jpg)
 
-
-
 ### 2026-11-23 — Turning the ground down
 
 The new ground covers were a hit, but Sam found them "almost strenuous to look at". The fix was to measure them: the default lawn's luminance spread was 4 % of its value, and the earth and pine straw ran over 15 %. Now every cover is lighter, in the board ground's own colour family, and the everyday lawn varies by about 1.6 %. Mow stripes moved to a separate "manicured" turf, kept for the few lawns that really are striped. The lesson: ground texture should be felt, not seen. Buildings, trains and trees carry the picture. [Measurements and before/after views](log/ui/ground-calm/README.md)
 ### 2026-11-23 — A2c, step 2: City moves like a map
 
 Under `?ui=next`, City's camera now behaves like Apple or Google Maps instead of a 3D viewer. Drag pans. Right-drag, or Ctrl-drag, turns and tilts. Scroll and double-click zoom toward the cursor, and in a test double-click took the scale from 167 to 77 mm per pixel. On touch, one finger pans, pinch zooms, two fingers dragged up or down tilt, and twisting two fingers turns the view. A 30° clockwise twist moved the bearing down by exactly 30°, so the map turns with the fingers. OrbitControls already handled most of this: changing its button map and switching on `zoomToCursor` covered the mouse, and its own Ctrl-plus-pan path supplies Ctrl-drag rotation. Only the twist and the double tap needed new code, about 80 lines. Every gesture still runs through City's `manualCamera()`, so any touch ends Follow (#238), as agreed with the Follow agent. The surprise was in testing. A background browser tab draws no frames, and OrbitControls applies input in its frame update, so synthetic drags appeared to do nothing until a screenshot forced a frame. Review then caught a real-device bug that the synthetic test missed: OrbitControls ends its touch state after our tap handler runs, so double-tap now zooms on the next tick. It needs only a web rebuild. [Before and after](log/ui/a2c/step2-gestures.jpg)
-
 
 ### 2026-11-23 — A temple on West Peachtree
 
@@ -2424,7 +2414,6 @@ The Ponce de Leon Apartments seemed to be missing from the map until a search fo
 
 Under `?ui=next`, the menu now matches the approved board. It opens upward from the app bar with no title block, and on phones it is a sheet. It holds Key and About & credits, then Graphics (Auto, High, Low, with the caption "Low draws at standard resolution with simpler shadows, fewer leaves and less rain. Good for older phones"), then "Built by Sam Solomon ↗", X and Instagram, then the map-data credit in small print. The menu button turns into × while it's open. Graphics maps onto City's existing `low` path, which used to be reachable only through `?q=` or a phone check. Choosing Low disposes City and rebuilds it on the low tier at the exact camera: 565, −3965, −101°, 55°, 421 m before and after. The choice is remembered per viewer in browser storage, and a menu choice replaces a `?q=` from the link. The old "About this City view" popover row is gone, because About now explains what is illustrative. It needs only a web rebuild. [Board vs build, and phone](log/ui/a2c/step6-menu.jpg)
 
-
 ### 2026-11-23 — Composing a house front
 
 Sam's verdict on the textured houses was "a dormitory": every wall carried the same evenly spaced windows. A shader can tile a wall, but it can't tell a front from a side. So windows became a few quads per wall, laid out by style. Colonials get a centred door between symmetric pairs, Craftsman houses an off-centre door under a porch beside a ribbon of lights, and Tudors a door beside a steep front gable. Side walls get one or two windows, rears fewer and smaller, and gable ends an attic light. Storeys finally read: eaves sit at 3.2, 6.2 and 9.2 m with a trim belt at each floor. The cost is about 90 triangles a house, still in the existing building draw. [Lab grid, swatch sheet and before/after views](log/ui/residential-v2c/README.md)
@@ -2440,7 +2429,6 @@ Formal beds want freshly composted, almost black soil, and almost black is exact
 ### 2026-11-23 — The streetcar's sweeps, and a car that bends
 
 The Atlanta Streetcar joins the lab as a Siemens S70, built from Siemens's Atlanta data sheet (24.11 m, 2.65 m wide, 3.84 m with the pantograph down) and dated photos from 2016 to 2020. The data-sheet drawing settled what the photos couldn't: three body sections, two long end sections and a short 4.3 m centre section under the pantograph, with all four doors a side in the end sections. The livery took three passes. The first two drew the violet, teal and lime as thin stripes, but in the 2020 broadside they are bold shapes anchored to the mid-section door. Teal drops through the door, a lime wedge tapers from the roof, and three bands fall to the cab's bottom corner. Another agent is bringing streetcars into City, so the car is also exported as three section geometries, each with two pivots on the track, so it can bend round Edgewood and Auburn corners instead of cutting across them. No free photograph from 2021–2026 or at night exists. The relaunch press photo in January 2026 shows the same livery, and night lighting is inferred. It's lab only, so only a web rebuild is needed. [Front three-quarter](log/streetcar/s70-front34.jpg) · [Side](log/streetcar/s70-side.jpg) · [Night](log/streetcar/s70-rear-night.jpg) · [Notes](atlanta-streetcar.md)
-
 
 ### 2026-11-23 — Card tiers that follow the train
 
@@ -2463,8 +2451,6 @@ My first pass filled each species' crown outline with evenly spaced leaf cards. 
 ### 2026-11-23 — Checking what the Academy is made of
 
 Sam asked whether the Academy of Medicine was stucco, painted brick or stone, and the paperwork didn't say. The National Register nomination lists the metal roof, the cupola, the Tuscan columns and the caduceus, but never the walls. The answer came from zooming a 4592-pixel Wikimedia photograph to a wall in raking light: smooth stucco, no brick coursing anywhere. With that settled, the pass went into the parts people see. The teal roofs became aged copper with seams. The dark arches became sashes with surrounds, muntins and keystones. And the bare lawn became the formal 1941 garden that Georgia Tech's preservation plan says survives: boxwood, a brick walk and black-soil beds. [Close before and after](log/ui/midtown-skyline/academy2-close-compare-day.jpg)
-
-
 
 ### 2026-11-23 — Beds that are mostly plants
 
@@ -2496,7 +2482,6 @@ Sam's sunlit shots of the streetcar showed a car much brighter than the overcast
 ### 2026-11-23 — Eaves
 
 Sam's note on the houses was "something feels funny", and the single biggest cause was the roof edge. The roofs stopped exactly at the walls, with no overhang and no shadow. Now eaves and rakes overhang by 0.3–0.6 m with a fascia and soffit, so every wall carries a shadow line, the strongest "house" cue there is. The same pass made roofs lighter and front-gabled Craftsman houses, gave windows real size and spacing with sky-toned glass, and added deep porches with columns and steps. Long footprints became period apartments rather than giant houses. [Before and after views, the lab and the budget](log/ui/residential-v2d/README.md)
-
 
 ### 2026-11-23 — Trains under downtown, accounted for
 
@@ -2667,7 +2652,6 @@ The night photo shows warm rooms across the curtain wall and a bright rooftop ca
 ### 2026-11-24 — When emissive means "white"
 
 Sam flagged 1180 Peachtree's crown glowing like a light box in production. Three.js adds emissive light on top of the lit colour, so a near-white emissive at intensity 1.8 is white no matter what the glass looks like, and bloom then spreads it past the silhouette. The architect's own night photograph shows a soft grey-green wash with the steel lattice just a little brighter. A grey-green emissive below 1.0 gets there, and a test now refuses any crown material that could saturate a channel. [Before and after](log/ui/midtown-skyline/napkin-night-aerial-compare-high.jpg)
-
 
 ### 2026-11-23 — Ansley's streets are wide
 
@@ -2956,7 +2940,6 @@ The GP38-2 now shares the ES44AH navy instead of its earlier grey YN2 hood. Mark
 
 A level tread can meet the middle of a walk and still miss its corners by 15.6 cm on a cross-slope. We seated both corners and cut the terrain beneath the approach. A neighbouring walk crossed the proposed stairs on one lot, so the shared-frontage check leaves that yard open. The high board now has 33 terraced yards, with 66 matching corners and 4.04 cm minimum sampled walk clearance. Low adds no terraces. [Day and night comparisons](log/ui/ansley-terraces/README.md).
 
-
 ### 2026-11-23 — A final vertex is not another road segment
 
 At 21:00, a streetcar nose could project onto the exact end of a traffic course.
@@ -3034,7 +3017,6 @@ samples matched the original ground at both tiers. The production board passed
 ### 2026-11-23 — The paths across The Prado
 
 At The Prado circle the mapped pedestrian ways run across several road legs and the verge in between. The ground painter now follows those ways but clips the white bars to the carriageways. Across two Ansley boards, 33 crossing ways join 83 mapped sidewalk ways. The phone gets the warm paver colour, while the high board carries hex joints and four small yield signs in its existing landscape mesh. [Circle, fork and crossing comparisons](log/ui/ansley-street-edge/README.md).
-
 
 ### 2026-11-23 — Rhodes Hall at 21:00
 
@@ -3157,7 +3139,6 @@ The first Galaxy A16 runs changed the return design. Rebuilding a warm City took
 The wide lab now centres the projected silhouette of the train between the panels. The eight box corners are tested in screen space, so the far end no longer leaves a large empty margin. [Desktop](log/ui/final-models/desktop-final.jpg) · [Phone](log/ui/final-models/phone-final.jpg).
 
 The repeated A16 probe returned in 278 ms and 569 ms with City paused. Cold builds took 16.1 s and 10.9 s. Both warm runs met the 1 s target on the 4 GB phone.
-
 
 ### 2026-11-23 — River birch starts with three stems and peeling bark
 
@@ -3313,7 +3294,6 @@ Midtown Union's 26-storey office tower at Spring and 17th was a generic striped 
 [Before and after](log/ui/midtown-union/compare.jpg) · [day and night](log/ui/midtown-union/daynight.jpg) · [garage close](log/ui/midtown-union/close.jpg)
 ### 2026-11-23 — The Four Seasons' pyramid
 
-
 ### 2026-11-24 · The glass was the frame rate
 
 On the M5 Air, City ran at 44 fps with its UI and 59 without, and the 3D scene wasn't the difference. Chrome traces showed why. With any CSS `backdrop-filter` over the WebGL canvas, the display compositor ran two full-screen render passes every frame and blurred the canvas behind each panel. Without one, it ran none and handed the canvas straight to macOS as a CALayer overlay. The dock, place card and camera buttons cover 7.5% of the desktop screen, but the cost scales with the whole screen. On a Galaxy A16 the blur put 26.9 ms per frame on Android's compositor GPU thread. Without it, 3.9 ms.
@@ -3334,7 +3314,6 @@ so the top doesn't speckle. The attic and corner piers are floodlit, as in the
 only full-night photograph I found. [Before and after](log/ui/four-seasons/compare-day.jpg) ·
 [night](log/ui/four-seasons/compare-night.jpg) · [crown, day and night](log/ui/four-seasons/day-night.jpg) ·
 [sources and estimates](four-seasons.md)
-
 
 ### 2026-11-23 — Every tree a species, for one look
 
@@ -3501,7 +3480,6 @@ model follows them. At night the lobby drum glows and the offices stay mostly
 dark. [Before and after](log/ui/two-midtown-plaza/compare-day.jpg) ·
 [night](log/ui/two-midtown-plaza/compare-night.jpg) · [sources](two-midtown-plaza.md)
 
-
 ### 2026-11-24 — The longest car, and a curve it can't take
 
 The autorack is the longest car in the kit: Greenbrier's Multi-Max, 28.6 m over couplers and 5.79 m high. It costs 1,094 triangles on desktop and 446 on phones. Before letting it into City, I measured how tightly the drawn track bends. Consecutive car poses from a sped-up run gave a 5th-percentile radius of 268 m downtown, with two kinks as tight as 41 m in the cut. There, a car this long would swing 1.3 m off the rail centreline at its ends and 1.2 m inside at its middle, three times the boxcar's overhang. Brookwood's tightest is near 296 m, where the overhang is under 0.2 m. So autoracks run at Brookwood and stay off the downtown line, the same honest call as the double stacks, until someone smooths or verifies that curvature. [Lab and City](log/freight/autorack/comparison.jpg)
@@ -3529,22 +3507,17 @@ The map gave Atlantic House 125 m. The lidar puts its stone crown about 110 m ab
 
 No good public photographs of the 1927 Medical Arts Building turned up, but the 2016 National Register nomination describes every elevation in turn. That was enough to model it. The two-storey limestone base and orange terracotta band run on Peachtree and the north side. A pilastered capital and a cornice turn both corners and stop. On the north side, a tile panel sits between heightened bays. The south wall is plain red brick with a blank strip where the elevator core sits. The nomination's "60 feet of frontage, 140 feet deep" matched the Overture outline. The lidar put the elevator penthouse and stair head at 357 m and 362 m NAVD88, exactly where the nomination says the two-storey penthouse stands. The building has been boarded since at least 2016, so it is the first skin with no lamp mesh at all. It costs about 470 triangles and goes straight into the downtown landmark batch. [Before and after](log/ui/medical-arts/compare-ne.jpg)
 
-
 ### 2026-11-24 · Modera Parkside, height by report
 
 Modera Parkside went up on a lot the 2019 lidar recorded as empty, so the only height available is a reported one: 32 storeys and a rooftop club. City builds that as a white parking podium filling the block, with a blue-grey glass slab over its south end, about 104 m to the roof. The marketing renderings add rainbow stripes up the park side, but no photograph confirmed them, so they're left out and noted in the review README. [Day, night and podium views](log/ui/modera-parkside/README.md)
-
-
 
 ### 2026-11-24 · The Standard, measured from the point cloud
 
 The Standard's map entry had one inferred 68.4 m part covering everything, so the 2019 lidar was sampled on an 8 m grid instead of as one number. The grid shows a 63 m north bar, a 61 m east bar with a 64 m core, a 44 m step to the west, a 31 m mid-rise over the garage and a courtyard notch. Each became a mass. The precast skin has the amber "cutouts" from the architect's photos, the mid-rise's roof carries the pool and green roofs, and at 23:30 the student rooms are lit more than a typical apartment tower's. [Day, night and amenity deck](log/ui/the-standard/README.md)
 
-
 ### 2026-11-24 · University House is sixteen metres shorter
 
 University House on Spring Street was mapped at 80 m and drawn as a block over the whole lot. The 2019 lidar puts its roof at 63.8 m, or 19 floors at 3.3 m, which matches the floor count reported when it opened. The returns also trace an L around an 8 m garage deck. From a single Midtown Alliance photograph, the skin carries over the grey, charcoal and yellow panel blocks that make the tower easy to pick out near Georgia Tech. This build also showed that on-and-off camera triangle counts carry ±400 of noise and count a mesh several times, so the skin reports its mesh size, 350 triangles on the phone tier, alongside them. [Before/after, day and night](log/ui/university-house/README.md)
-
 
 ### 2026-11-24 · MAA Midtown is 84 m, not 98
 
@@ -3623,11 +3596,9 @@ One of the largest footprints City still drew as a box was unnamed in the data. 
 Park Central's buff slab on 12th Street is now one of the park-edge buildings people actually see. The lidar trimmed it from a mapped 71 m to a 54.6 m hip ridge. The interesting part was the budget. Punched windows with frames came to 6,500 triangles, and the low tier caps a landmark at 2,400. On the phone tier, each window column is now one glass strip crossed by a stucco band per floor, and only lit windows get their own quads. That gives 1,724 triangles and reads almost the same at the orbit. The high tier keeps punched windows, framed on the lowest storeys only.
 [Before and after](log/ui/park-central/compare.jpg) · [day, night and low tier](log/ui/park-central/daynight.jpg) · [close](log/ui/park-central/close.jpg)
 
-
 ### 2026-11-24 · Ten Peachtree Place
 
 The overnight queue ended at a 1991 red granite tower. Its lidar profile is the most legible of the night. The flat roof sits at 374.4 m, the castellated parapet at 376.1 m and the penthouse at 378.0 m, which matches the mapped 96 m from the low south corner. Granite, green corner slots, window rows, a setback ledge and a crown of merlons are all vertex colour. Night uses `litHash` over 3 m window bays. The first try lit whole floors and read as stripes. [Day](log/ui/ten-peachtree-place/day.jpg) · [Crown](log/ui/ten-peachtree-place/close.jpg)
-
 
 ### 2026-11-24 — Transport far form
 
@@ -3714,8 +3685,6 @@ The M by Radius opened in 2013 as SkyHouse Midtown.
 
 Neither skin adds a draw on the low tier, and each adds about 0.2 MB of geometry.
 [Museum Tower](museum-tower.md) · [The M by Radius](m-by-radius.md)
-
-
 
 ### 2026-11-24 · Vireo's balconies at night
 
@@ -3958,7 +3927,6 @@ Review found that "the camera is in use" had been wired one input at a time, and
 
 Capitol Gateway looked like the hardest crossing on the Connector: a knot of raised streets and walks with kinked joints and walks hanging off the edges. The plan was one big asymmetric slab. The lidar said otherwise. The classifier labels the whole lid top as ground, and every street on it sits within 0.1 m of the board the City already draws. OSM tags them `bridge=yes` because the freeway runs underneath. The City believed the tag and built about thirty decks 1–6 m above the lid. Drawing those streets on the lid instead removed 7,000 triangles. It also cleared every Capitol failure the crossing checker had been holding as an accepted limit, 95-point grade breaks and a 6.7 m walk gap among them. [Before and after](log/ui/connector-repairs/d-lid/L1-high-before-after.jpg) · [The joint](log/ui/connector-repairs/d-lid/L2-high-before-after.jpg)
 
-
 ### 2026-11-26 — A long-hood semi in the Model Lab
 
 The Connector carries mostly long-haul sleepers. City drew them as a 19.16 m rigid block: a box cab and a box trailer that together cost 900 triangles. The replacement started as a finish study of a Peterbilt 589-proportioned tractor, with the hood, fenders, lamp pods, sleeper door and paired tandem tyres modelled separately. That study ended uncoupled, so it needed a real trailer. Great Dane and Wabash spec sheets supplied the 53 ft van: 102.4 in wide, 13 ft 6 in tall, a 36 in kingpin setback and landing gear 134.5 in back. Coupled at the study's fifth-wheel position, the rig measures 22.9 m from bumper to rear sill, which is 3.7 m longer than the old block. Placed 4 m ahead of a 4.9 m sedan in the Lab, it reads at that scale.
@@ -4174,8 +4142,6 @@ The audit said Tower Square had strong piers but a generic flat top and no base.
 
 The generic builder drew the Olympia Building at Five Points as a 27.5 m block. The 2019 lidar says the building is about 10.5 m, two stone storeys and a set-back glass floor; the 27 m return is only the famous rooftop sign over the west corner. The skin brings the building down to its real height and keeps the sign as a disc and message board on a mast. Sam's review on 2026-11-27 found the blank sign read as unfinished, so it now carries a generic ad: a cream headline bar and yellow and orange panels on a blue disc, over a yellow board with a blue copy bar. No words, logos or real brand. At night the sign is floodlit in its own colours. The surprise was the budget: the shared lamp material adds one uniform warm white, which would have washed the blocks to a blank glow, and a second night mesh would have pushed High night draws past the 630 cap. So the sign and the office windows share one night-only additive overlay with the same material as City Hall's uplights. The building lost its lamp mesh, so the sign's colour costs no draw beyond what the blank version did. It's the first downtown skin on this list, so it mounts in `city.ts` and joins the batcher's listed array. [Before/after, views and four-side sheet](log/ui/olympia-building/README.md)
 
-
-
 ### 2026-11-27 — A skylight that looked like a bug
 
 The Courtland Grand's glass courtyard roof was lit as one 38 by 28 m sheet. Next to windows a few metres wide it read as a rendering fault, a blank cream rectangle in the middle of the block. It now lights about half of an 8 by 5 grid of panes with dark ribs between. The first attempt laid the panes on top of the roof, and by day each one left a small shadow mark and the old rim disappeared. The fix was to tile lit and unlit glass in one flat layer in one colour, so by day no more than one pixel in 100,000 differs visibly from before.
@@ -4388,7 +4354,6 @@ tracks and car height) into the ghost alignment's end took that to under 0.03 m 
 ### 2026-11-28 · The Gulch is a platform, not a tunnel
 
 Sam's correction to the "tracks to nowhere": downtown's freight doesn't tunnel. Around the Congress Center and through the Gulch, street level is a deck on columns, and the NS and CSX mains run underneath it. City now draws all 1,214 m of covered track (seven spans, five decks). The track continues under each deck on a bed graded straight between the mouths, beneath a soffit 7 m up, which is AREMA's freight clearance. Columns stand down both sides. The Gulch deck and the 90 Central Ave garage, which stood on the track at grade, are now slabs on a 9 m column grid. All of it goes into a mesh City already draws, so it adds no draw calls and no shader programs. The CSX train now runs under the decks instead of vanishing at each one. The surprise came from the lidar: the bare-earth model had filtered out the Red Deck garage, so City's Georgia International Plaza sits 2 to 7 m *below* the tracks it really covers. The plaza deck is drawn at its real height over the tracks only, and raising the whole plaza is left as a follow-up. The same branch also draws the north band's missing 400 m of track. [Research, estimates and segment table](undercroft.md)
-
 
 ### 2026-11-28 · Covered rail is a tunnel after all
 
@@ -5017,7 +4982,6 @@ the same, and the dolly to row 1 costs about the same long task with or without 
 
 ![The pan across the z 1100 seam, High and Low](log/streaming/2-scheduler-pan.jpg)
 
-
 ### 2026-12-03 · The ink that was never off
 
 A road seam was written up as the ink pass's fault because it "vanished with ink off". It never was off: `nopass=ink` is read only under `?perf`, so both stills were the same render, and the difference was framing. With ink really off the line is still there, and swapping the bridge approach's ground texture for a flat colour removes it. The lesson: before believing an on/off pair, check something the switch must change. Here that is the black outline along the deck's edges.
@@ -5153,7 +5117,6 @@ triangles from the positions the City already keeps for deck heights. Nothing ne
 visitors. The floors now pass. Open edge rose from 679 m to 869 m (budget 640), which is the
 honest answer: the slab's edges drop straight down with no parapet.
 
-
 ### 2026-12-04 · Nine bytes that made a faraway loop slow
 
 Storing the planting normals as bytes saved 2 MB and, without us noticing, doubled a build step. Three steps that had taken 4-5 ms took 9-11, over the 8 ms a frame can spare. Part of it was honest work: a second pass over every vertex to convert the normals, now done in the same pass that computes them (the yard step is 3.3 ms, less than before).
@@ -5170,7 +5133,6 @@ missed it. It is one photograph, so only the bowl glows. The white forms hid a s
 arena's lamps were boxed again on top of its walls, flickering as thin white lines.
 
 ![Night before and after](log/ui/row1-night/night-before-after.jpg)
-
 
 ### 2026-12-04 · Little room to the east
 
@@ -5267,7 +5229,6 @@ glow is computed from those normals; it matches. Needs `pnpm data:bake` and a we
 
 ![Decks before and after](log/packing/decks-before-after.jpg)
 
-
 ### 2026-12-06 · Ponce City Market gets its tower
 
 The biggest brick building in the new east row was a cream box. Its footprint turned out to be the
@@ -5322,7 +5283,6 @@ flag off. They now ask the mosaic, which drops a parent's east join unless the f
 
 ![S9 near Inman Park, High](log/east-rows/s9-high-14.jpg)
 
-
 ### 2026-12-06 · Eleven rows, two draws
 
 The white strip is eleven more areas, and a white area is one mesh and so one draw, two with shadows.
@@ -5334,7 +5294,6 @@ white rectangles, so rows that abut share one. Built and tested on one real row 
 the other ten wait on their data.
 
 ![S6 at night, white then loaded, through the batched white](log/east-white-strip/night-white-loaded.jpg)
-
 
 ### 2026-12-06 · Historic Fourth Ward Park: the walls were in the 1 m DEM all along
 
@@ -5378,7 +5337,6 @@ own size. Still behind the dev flag.
 
 ![Slab edges without and with parapets, day](log/undercroft/slab-parapets-day.jpg)
 
-
 ## 2026-12-06: a 70 m parapet that vanished as one quad
 
 The last open-edge site on the Gulch slab was a footway that had lost both its parapets. Its walk
@@ -5390,7 +5348,6 @@ because each of those ways passes 3 m or more under the deck. With the slab on, 
 count and open sites now match slab-off. Still behind the dev flag.
 
 ![Four slab edges, before and after](log/undercroft/slab-gaps.jpg)
-
 
 ### 2026-12-06 · Fourth Ward Park, step 2: the small things that make it a park
 
@@ -5418,7 +5375,6 @@ two thousand more than step 1.
 At the Ansley porte-cochere a red maple's crown floated above a 1.4 m stump. The cause was every broadleaf tree on every board: the crown is rotated octahedra around `trunkH + 0.85R`, so the lowest clumps start 0.3–1.8 m above a trunk that stops at `trunkH` (median gap 0.6–0.8 m, worst 3.3 m over 6,595 trees). Running broadleaf trunks 0.65R further into the centre clump closes every gap with at least 0.79 m of overlap, adds no triangles, and leaves calls, programs, triangles and geometry identical on four measured views.
 
 ![Ansley maple, before and after](log/ui/tree-trunks/high-ansley-june.jpg)
-
 
 ### 2026-12-06 · The cascade was in the map after all
 
@@ -5975,7 +5931,6 @@ The mapped warehouse looks solid from above, but a roof alone does not tell you 
 
 The 190 m district view gained 3,578 High triangles at 10 pm, with the same 124 draws. Low held at 155 MB geometry. Both full-board counts matched main, including 482 night draws and 93 programs. [Full measurements](handoffs/krog-district-stove-works.md) · [Day and night across the district](log/krog-district-stove-works/district.jpg)
 
-
 ### 2026-12-09 · The Krog storefronts at closing time
 
 At 22:00, groups of warm windows now follow the Stove Works dining bays, the Gravel gateway, the Butler shops and the lower panes of the market hall. The upper offices stay dark. At the 190 m district orbit the whole PR measured 125 → 125 High night draws and 95 → 95 programs against main. Low district geometry measured 154 → 154 MB at the same hour. [Sam’s 596 m view](log/krog-district-stove-works/district-night.jpg) · [Stove Works frontage](log/krog-district-stove-works/stove-night.jpg)
@@ -6453,8 +6408,6 @@ IPV Lofts was a box of red brick. It now has the pale stucco frames with stacked
 
 A software render of the pylon showed the lettering the right way round, but the first real still showed the corner bridge cutting straight across the V. The pylon stood about two metres behind the bridge; moving it out front fixed that and put the full name in the picture. No night or dusk photo of IPV exists, so the night is a guess (about half the windows on the entry face lit, the letters unlit), and the Low seams run moved 0.1 MB. Vertex counts put IPV at about 0.25 MB Low.
 
-
-
 ### 2026-12-15 — Looking back at R16
 
 Crossing east into S1 left a strip of white at the bottom of the phone screen.
@@ -6493,7 +6446,6 @@ The April and July Low east-walk rows (#995) were new, so they started with the 
 ### 2026-12-15 · IPV Lofts after dark: a pylon that glows and a fairer share of lit windows
 
 At night IPV Lofts read dimmer than the generic block it replaced, and its name pylon was a blue strip. Two causes. The pylon's letters were dark grey on the sign layer, and that layer glows in its own colour, so dark letters on a pale post lit nothing. And the building's panes are a subset of its wall cells, so a 30% share lit fewer windows than the shader's one-room-in-three on its neighbours. The fix is a pale panel behind the letters on the same sign layer (it glows, the dark letters stand out, and by day it is the pylon's own colour) and a pane share of 50%, an estimate because no night photo of IPV exists. One trap on the way: the lit-pane colour is also what you see by day, so raising the share would have turned more panes beige in daylight. Night emission ignores that colour, so panes lit by the raise keep their glass colour. No new mesh or program; programs read 96 High and 81 Low before and after. [150 m night, before and after](log/ipv-night/ipv-night.jpg), [Low](log/ipv-night/ipv-night-low.jpg), [day unchanged](log/ipv-night/ipv-day.jpg).
-
 
 ### 2026-12-15 · The temperature on the card was never "reported"
 
@@ -7086,7 +7038,6 @@ trail. Moving the estimated toe 7.16 m west puts the branch on that outdoor
 route. Local sampling found all four toes within 17 mm of the drawn terrain.
 The nearest bridge geometry still gives the future rail strip 1.243 m of clearance.
 [See the daylight comparison](log/north-avenue-east-landing/high-day.jpg).
-
 
 ## 2026-12-20 · One opening for four tracks at Five Points
 
@@ -8101,3 +8052,6 @@ We could still pair 32 of the 35 occupied squares. Each half keeps its own visib
 The City already had shaped cars. East Portal still drew the old boxes, including the ones in the parking decks. The sedan, hatchback, SUV, pickup and two halves of the semi now come from the same models we built for the streets and the Model Lab. The art map takes its sprites from those models too.
 
 The old scene submitted every reserved instance, even the empty parking stalls. At the daylight camera there were 611 parked cars in 714 stalls, and at night there were just 97. Packing the occupied slots cut Low's daylight frame from 7.75 million submitted triangles to 2.34 million. High uses the details that hold up close, and its daylight figure went from 7.75 million to 8.67 million. The lamps and silhouettes kept the same draw and shader counts, and both held 16.7 ms median frames on the Studio.
+### 2026-12-28 · The white blocks on the Connector
+
+Sam saw that City's box truck was a blank white block while the vans had door lines. Its detail was too fine to read in the close form, and the Low form had none. The box now has aluminium posts and rails, roof edge rails and a roll-up door in both forms, and the semi's trailer has posts, seams, swing doors and lamps. All of it is flat colour: 42 more triangles on a Low box truck, 64 on High and 114 on a semi, with no new draw or program.

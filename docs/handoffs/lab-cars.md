@@ -7,9 +7,9 @@ Branch `samsolomon/lab-cars`, rebased onto main `cde117c08`. Lab only: City is u
 | Model | Lab id | High tris / bytes | Low tris / bytes | Draws | Programs added | Doc |
 | --- | --- | --- | --- | ---: | ---: | --- |
 | Work van | `workVan` | 1,512 / 60,638 | 454 / 20,014 | 1 | 0 | `docs/road-work-van.md` |
-| 16 ft box truck | `boxTruck` | 730 / 26,230 | 330 / 12,050 | 1 | 0 | `docs/road-trucks.md` |
+| 16 ft box truck | `boxTruck` | 794 / 28,856 | 372 / 13,746 | 1 | 0 | `docs/road-trucks.md` |
 | Parcel step van | `stepVan` | 684 / 23,712 | 342 / 12,084 | 1 | 0 | `docs/road-trucks.md` |
-| **All three** | | **2,926 / 110,580** | **1,126 / 44,148** | **3** | **0** | |
+| **All three** | | **2,990 / 113,206** | **1,168 / 45,844** | **3** | **0** | |
 
 No textures. These three have no `&form=city` form: the trucks' Low is already under 350 triangles, the work van's is 454.
 

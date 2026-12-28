@@ -36,10 +36,10 @@ The earlier rigid semi in `vehicles.ts` is 19.16 m.
 | Form | Triangles | Vertices | Use |
 |---|---:|---:|---|
 | Close | 7,618 | 14,034 | Model Lab only |
-| Traffic | 1,624 | 3,088 | City High traffic at every distance |
+| Traffic | 1,738 | 3,312 | City High traffic at every distance |
 | Rigid semi it replaced | 900 | 2,700 | |
 
-Low traffic draws no semis (`road-traffic.ts`), so the semi costs nothing on Low. Both forms pack into one vertex-colour draw on the shared `vehicleMaterial`, so they need no new shader program. The traffic form keeps the grille slats, mirrors and amber markers (as flat quads) that Sam asked for, and drops the panel seams, door hardware, catwalk treads, fifth-wheel plate and air cleaners. It also uses eight-sided wheels with two-ring inner duals and six-sided tanks, stacks and fenders.
+Low traffic draws no semis (`road-traffic.ts`), so the semi costs nothing on Low. Both forms pack into one vertex-colour draw on the shared `vehicleMaterial`, so they need no new shader program. The traffic form keeps the grille slats, mirrors and amber markers (as flat quads) that Sam asked for, adds flat trailer posts, roof edge rails, five seams a side, side marker lamps, swing doors with lock rods and hinges and landing-gear shoes (+114 triangles), and drops the panel seams, door hardware, catwalk treads, fifth-wheel plate and air cleaners. It also uses eight-sided wheels with two-ring inner duals and six-sided tanks, stacks and fenders.
 
 The study kit's faces are not wound consistently: 838 of the close rig's 3,147 come out inside out in construction order. The port therefore orients every face away from an interior point. A test raycasts both forms from both sides, above, front and rear, and fails on any back face. Fender undersides face only the ground.
 

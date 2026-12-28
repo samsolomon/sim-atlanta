@@ -26,7 +26,8 @@ describe('road semi', () => {
     const near = triangles(true),
       far = triangles(false);
     // 1,370 at the first review, plus Sam's grille slats (+168), mirrors (+72) and amber lamps.
-    expect(far).toBeLessThan(1700);
+    // And the trailer's posts, roof edge, seams, doors and lamps.
+    expect(far).toBeLessThan(1850);
     expect(near).toBeGreaterThan(far * 2);
   });
 

@@ -52,7 +52,7 @@ const bodyPaint = '#ffffff',
   red = '#a3302c',
   amber = '#c88c4b',
   van = '#eeede6',
-  vanRail = '#b9bebd',
+  vanRail = '#959ca0',
   vanFrame = '#8c9294';
 
 
@@ -196,8 +196,33 @@ function tractor(k: Kit, near: boolean) {
   }
 }
 
+/** What City's driving-distance view reads of the trailer, as flat faces: posts, roof edge, side
+ * seams, marker lamps, swing doors with their lock rods and hinges, and the landing gear's shoes. */
+function farTrailer({ panel, box, lamp }: Kit) {
+  const half = VAN_WIDTH / 2, mid = (VAN_FRONT + VAN_REAR) / 2, y = (VAN_FLOOR + VAN_TOP) / 2, h = VAN_TOP - VAN_FLOOR,
+    roof = VAN_TOP + 0.004, door = VAN_REAR - 0.016;
+  for (const s of [-1, 1]) {
+    for (const z of [VAN_FRONT - 0.11, VAN_REAR + 0.11]) lamp(s * (half + 0.018), y, z, 0.22, h - 0.02, 'x', vanRail);
+    panel([[s * half, roof, VAN_REAR], [s * (half - 0.13), roof, VAN_REAR], [s * (half - 0.13), roof, VAN_FRONT], [s * half, roof, VAN_FRONT]],
+      vanRail, [0, 0, mid]);
+    for (let i = 1; i < 6; i++) lamp(s * (half + 0.006), y, VAN_FRONT - (i * VAN_LENGTH) / 6, 0.07, h - 0.2, 'x', vanRail);
+    for (const [z, color] of [[VAN_FRONT - 0.4, amber], [mid, amber], [VAN_REAR + 0.4, red]] as const)
+      lamp(s * (half + 0.022), VAN_TOP - 0.065, z, 0.16, 0.07, 'x', color);
+    for (const x of [0.22, 0.75]) {
+      lamp(s * x, y, door, 0.05, h - 0.45, '-z', vanFrame); // lock rod
+      lamp(s * x, VAN_FLOOR + 0.75, door - 0.004, 0.22, 0.07, '-z', dark); // its handle
+    }
+    for (const at of [1.6, 2.65, 3.7]) lamp(s * (half - 0.2), at, door - 0.018, 0.16, 0.08, '-z', alloy); // hinge
+    box(s * 0.85, 0.23, LANDING, 0.3, 0.07, 0.34, dark); // sand shoe
+  }
+  box(0, 0.7, LANDING, 1.6, 0.07, 0.07, vanFrame); // landing gear brace
+  for (const [z, z2] of [[VAN_REAR, VAN_REAR + 0.13], [VAN_FRONT - 0.13, VAN_FRONT]])
+    panel([[-half + 0.13, roof, z], [half - 0.13, roof, z], [half - 0.13, roof, z2], [-half + 0.13, roof, z2]], vanRail, [0, 0, mid]);
+  lamp(0, y, door, 0.04, h - 0.4, '-z', dark); // where the doors meet
+}
+
 function dryVan(k: Kit, near: boolean) {
-  const { box, wheel, innerDual } = k;
+  const { panel, box, wheel, innerDual } = k;
   // The box takes the van paint kind: white unless a traffic slot picks one of the plain colours.
   const half = VAN_WIDTH / 2,
     mid = (VAN_FRONT + VAN_REAR) / 2,
@@ -242,6 +267,7 @@ function dryVan(k: Kit, near: boolean) {
       for (const y of [1.65, 2.6, 3.55]) box(s * (half - 0.22), y, rear - 0.035, 0.12, 0.1, 0.02, alloy);
     }
   }
+  if (!near) farTrailer(k);
   if (near) {
     // Centre door seam and four lock rods.
     box(0, (VAN_FLOOR + VAN_TOP) / 2, rear - 0.01, 0.03, h - 0.4, 0.04, vanFrame);
