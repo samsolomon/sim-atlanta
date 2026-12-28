@@ -6,7 +6,7 @@ import tunnelRuns from './fixtures/midtown-tunnel.json';
 import downtownCover from './fixtures/downtown-rail-cover.json';
 
 export const FOLLOW_CAMERA = { bearing: -148, tilt: 26, distance: 300 };
-export type FollowKind = 'train' | 'bus' | 'freight';
+export type FollowKind = 'train' | 'bus' | 'freight' | 'yard';
 type Point = { x: number; z: number };
 /** A drawn car's centre, and the share of its length on show when cover or a clipping plane cuts it. */
 export type CarPoint = Point & { shown?: number };

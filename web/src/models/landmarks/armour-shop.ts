@@ -22,8 +22,7 @@ export const approachMeshName = 'Armour shop approaches';
 export const shopShellName = 'Armour Yard repair shop';
 
 // Ground datum is 249.6 m NAVD88. Roof planes follow the B2 lidar sections.
-export function createArmourShop(low: boolean, scope: 'fan' | 'shop' | 'far' = 'fan') {
-  const detail = scope === 'far' ? 'far' : low ? 'low' : 'high';
+export function buildArmourShopShell(low: boolean, masts: boolean) {
   const site = { id: 'osm:way:269192469', rings: [shopFootprint], h: null, floors: null };
   const shell = localLandmarkShell([site], site, shopShellName, [0, 0], [1, 0], [], 0, 0)!;
   const { body, lights, paint, prism } = shell;
@@ -215,17 +214,23 @@ export function createArmourShop(low: boolean, scope: 'fan' | 'shop' | 'far' = '
     if (!low) body.box(2.42, .28, 1.16, 64.1, 11.61, z, '#b1b4a4');
   }
 
-  if (scope !== 'shop') drawArmourMasts(body, lights);
+  if (masts) drawArmourMasts(body, lights);
   const result = shell.finish('#eaf5f8', .53);
   const structure = result.group;
   structure.traverse(object => {
     if (object instanceof Mesh) compactAttributes(object.geometry);
   });
+  return result;
+}
 
+export function createArmourShop(low: boolean, scope: 'fan' | 'shop' | 'far' = 'fan') {
+  const detail = scope === 'far' ? 'far' : low ? 'low' : 'high';
+  const result=buildArmourShopShell(low, scope !== 'shop');
+  const {group:structure}=result;
   const rails = new Builder();
   // The light concrete throat ends at the ballast apron. The standard kit
   // keeps the same rail gauge and a level threshold on either side of each door.
-  for (const [x0, x1, z0, z1] of [[east, 110, -19.8, 26], [west - 25, west, -19.8, 28]]) {
+  for (const [x0, x1, z0, z1] of [[71.44, 110, -19.8, 26], [-93.30, -68.30, -19.8, 28]]) {
     rails.quad([x0, .01, z0], [x0, .01, z1], [x1, .01, z1], [x1, .01, z0], '#98978a');
   }
   const tracks = shopRoads.map(({ west, passage, east }) => [...west.slice().reverse(), ...passage, ...east]);

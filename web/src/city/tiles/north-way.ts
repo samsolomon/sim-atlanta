@@ -1,19 +1,24 @@
 import { drawLindbergh, type Gain } from './lindbergh';
 import { drawCrossings } from './north-crossings';
-import { BufferAttribute, BufferGeometry, Color, Float16BufferAttribute, DoubleSide, Mesh, MeshLambertMaterial, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Float16BufferAttribute, DoubleSide, Mesh, MeshLambertMaterial, Vector3, type Matrix4 } from 'three';
 import { NorthBatches, wayTriangles } from './north-batches';
 import { sweepRails } from '../rail-sweep';
 import { extensions } from '../north-profile-study';
 import { clipZ, mouthZ, bed, directedRoads, mains, gradeCuts, cross, stationBerths, shortTurns } from './north-track';
+import { drawArmourBacking, drawArmourTrack, armourPilotLine, armourShuntLine, armourRimMetres } from './armour-track';
+import { armourPair, armourShuntAt, armourShuntId } from './armour-stock';
+import { armourGeometry, type ArmourOptions } from './armour-draw';
 
 // One indexed draw. The southern suffix is present only while the detailed
 // R16 is absent. Keep its buffers through a reversal, with no second copy
 // of the route graph and no build at the moment of eviction.
-export function northWay() {
-  const limit = wayTriangles;
-  const positions = new Float32Array(limit*6), colours = new Float16BufferAttribute(limit*6,3);
-  const lamps:{i:number; r:number; g:number; b:number; gain:Gain}[]=[];
-  const normals = new Int8Array(limit*6), indices = new Uint16Array(limit*3);
+export function northWay(armour?: ArmourOptions) {
+  const railAllowance = !armour ? 0 : armour.pilot ? (armour.tier==='high' ? 1774 : 308) : 2440;
+  const limit = wayTriangles + railAllowance;
+  const stock = armour && armourGeometry(armour);
+  const positions = new Float32Array(limit*6+(stock?.vertices??0)*3), colours = new Float16BufferAttribute(positions.length,3);
+  const lamps:{i:number; r:number; g:number; b:number; gain:Gain; length?:number}[]=[];
+  const normals = new Int8Array(positions.length), indices = new Uint16Array(limit*3+(stock?.indices??0));
   let vertices = 0, count = 0;
   const rgb = new Color(), u=new Vector3(), v=new Vector3();
   function quad(a:number[],b:number[],c:number[],d:number[],colour:Parameters<typeof rgb.set>[0],gain:Gain=0) {
@@ -23,7 +28,7 @@ export function northWay() {
     u.fromArray(b).sub(v.fromArray(a));
     v.fromArray(c).sub(new Vector3().fromArray(a));
     u.cross(v).normalize();
-    if (count+6 > indices.length) throw Error('North Line triangle allowance');
+    if (count+6 > indices.length || vertices+4 > positions.length/3) throw Error('North Line triangle allowance');
     const i=vertices;
     if(gain) lamps.push({i,r:rgb.r,g:rgb.g,b:rgb.b,gain});
     for (const p of [a,b,c,d]) {
@@ -33,6 +38,29 @@ export function northWay() {
     }
     indices.set([i,i+1,i+2,i,i+2,i+3], count);
     count+=6;
+  }
+  function writeAt(source:BufferGeometry,matrix:Matrix4,start:number) {
+    const pos=source.attributes.position, normal=source.attributes.normal;
+    for(let i=0,j=start*3;i<pos.count;i++,j+=3) {
+      u.fromBufferAttribute(pos,i).applyMatrix4(matrix).toArray(positions,j);
+      v.fromBufferAttribute(normal,i).transformDirection(matrix).multiplyScalar(127);
+      normals[j]=Math.round(v.x);
+      normals[j+1]=Math.round(v.y);
+      normals[j+2]=Math.round(v.z);
+    }
+  }
+  function append(source:BufferGeometry,matrix:Matrix4,gain=0) {
+    const col=source.attributes.color, end=vertices+col.count, index=source.index!;
+    if (end>positions.length/3 || end>65535 || count+index.count>indices.length)
+      throw Error('Armour Yard geometry allowance');
+    writeAt(source,matrix,vertices);
+    for(let i=0;i<col.count;i++) {
+      const r=col.getX(i),g=col.getY(i),b=col.getZ(i);
+      colours.setXYZ(vertices+i,r,g,b);
+      if(gain) lamps.push({i:vertices+i,r,g,b,gain,length:1});
+    }
+    for(let i=0;i<index.count;i++) indices[count++]=vertices+index.getX(i);
+    vertices=end;
   }
   // Mapped Armour Drive abutments on NL and NR. Keep each road's
   // actual end and allow a six-metre return away from the opening.
@@ -124,6 +152,18 @@ export function northWay() {
   }
   drawCrossings(quad);
   drawLindbergh(quad);
+  if (armour) drawArmourTrack({quad},armour.tier==='high',!!armour.pilot);
+  const stockStart = vertices;
+  const yardSets:{id:string; matrices:readonly Matrix4[]; faces:readonly [number,number]}[]=[];
+  if (stock) {
+    for(const set of stock.sets) {
+      const first=count/3;
+      for(const matrix of set.matrices) append(set.geometry,matrix);
+      yardSets.push({id:set.id,matrices:set.matrices,faces:[first,count/3]});
+    }
+    for(const part of stock.structure) append(part.geometry,part.matrix,part.light?4:0);
+    stock.releaseStatic();
+  }
   const northCount=count;
   // Keep actual profile stations at bends. Split a chord if it leaves
   // the surveyed rail by more than 4 cm horizontally or vertically.
@@ -146,32 +186,64 @@ export function northWay() {
     }
     draw(0,line.length);
   }
+  if (armour) drawArmourBacking({quad});
   const g=new BufferGeometry();
   g.setAttribute('position',new BufferAttribute(positions.subarray(0,3*vertices),3));
   g.setAttribute('normal',new BufferAttribute(normals.subarray(0,3*vertices),3,true));
   g.setAttribute('color',colours);
+  const shunt = {moving:false,reversed:false,metres:NaN};
+  function poseArmour(metres?: number) {
+    if (!stock) return;
+    const line = armour?.pilot ? armourPilotLine : armourShuntLine;
+    const at = metres ?? (armour?.pilot ? armourRimMetres : armourShuntAt(0).metres);
+    if (Math.abs(at-shunt.metres)<.01) return;
+    shunt.metres=at;
+    const source=stock.moving.geometry, size=source.attributes.position.count;
+    for (const [i,matrix] of armourPair(line,at).entries()) {
+      stock.moving.matrices[i].copy(matrix);
+      writeAt(source,matrix,stockStart+i*size);
+    }
+    for(const name of ['position','normal']) {
+      const attr=g.getAttribute(name) as BufferAttribute;
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(stockStart*3,size*6);
+      attr.needsUpdate=true;
+    }
+  }
+  poseArmour();
+  function advanceArmour(ms:number) {
+    if (!stock || armour?.pilot) return;
+    const at=armourShuntAt(ms);
+    shunt.moving=at.moving;
+    shunt.reversed=at.reversed;
+    poseArmour(at.metres);
+  }
   let level=0;
   function night(value:number) {
     const next=Math.round(value*64);
     if(next===level) return;
     level=next;
-    for(const {i,r,g,b,gain} of lamps) {
+    for(const {i,r,g,b,gain,length=4} of lamps) {
       // Compensate the blue night fill on the lit surfaces. At noon
       // the multiplier returns to one in all three channels.
-      for(let k=0;k<4;k++) {
+      for(let k=0;k<length;k++) {
         const light=level*(typeof gain==='number'?gain:gain[k])/64;
         colours.setXYZ(i+k,r*(1+2.3*light),g*(1+1.55*light),b*(1+.72*light));
       }
     }
     const first=lamps[0].i;
     colours.clearUpdateRanges();
-    colours.addUpdateRange(first*3,(lamps.at(-1)!.i+4-first)*3);
+    const last=lamps.at(-1)!;
+    colours.addUpdateRange(first*3,(last.i+(last.length??4)-first)*3);
     colours.needsUpdate=true;
   }
   g.setIndex(new BufferAttribute(indices.subarray(0,count),1));
   const mesh=new Mesh(g,new MeshLambertMaterial({vertexColors:true,side:DoubleSide}));
   mesh.name='North Line through track';
   mesh.receiveShadow=true;
-  return {mesh, night, stationBerths, bed, mains, clipZ, shortTurns, roads, NorthBatches, setR16(on:boolean){g.setDrawRange(0,on?northCount:g.index!.count);},
-    dispose(){mesh.removeFromParent();mesh.material.dispose();g.dispose();}};
+  return {mesh, night, poseArmour, advanceArmour, yardSets,
+    armourMoving: (id:string)=>id===armourShuntId && shunt.moving,
+    armourReversed: (id:string)=>id===armourShuntId && shunt.reversed,
+    stationBerths, bed, mains, clipZ, shortTurns, roads, NorthBatches, setR16(on:boolean){g.setDrawRange(0,on?northCount:g.index!.count);},
+    dispose(){mesh.removeFromParent();mesh.material.dispose();g.dispose();stock?.dispose();}};
 }

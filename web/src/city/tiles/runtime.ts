@@ -3,6 +3,7 @@ import { Reader, json, verify, type Backing, type Look, type Ref, type Binary, t
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
 import { railCut } from './north-track';
+import { yieldArmourCoarse } from './armour-ground';
 import { NearTrees, readGrove, treeCap, treeCost, type Grove } from './near-trees';
 import { decodeStyles } from './paint';
 import { RailArea } from './rail-area';
@@ -87,6 +88,7 @@ export class StripRuntime {
     this.atlas?.crowns?.setDay(this.day);
   }
   private current?: Group;
+  armourYard = false;
   private published = new Map<string, RailArea>();
   get railAreas(): ReadonlyMap<string, Omit<RailArea, 'dispose'>> { return this.published; }
   private readonly lifetime = new AbortController();
@@ -331,7 +333,10 @@ export class StripRuntime {
           // Validate the original grid before the retaining-wall cut.
           // RailArea borrows the live positions, including the final grade.
           if (!overview) areas.set(row.key, new RailArea(row, g));
-          if (this.host.packing) railCut(row.key,g);
+          if (this.host.packing) {
+            railCut(row.key,g);
+            if (overview && this.armourYard) yieldArmourCoarse(row,g);
+          }
           if (mesh) {
             const m = geometry(mesh, masses);
             release.push(() => m.dispose());

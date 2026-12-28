@@ -17,7 +17,7 @@ export function followStatusHTML(
     ? ` · matched to the nearest train in the ${follow.tier === 'live' ? 'live feed' : 'timetable'} ${chip('inferred')}` : '';
   const v = follow.vehicle;
   let position = '';
-  if (v?.kind === 'freight') position = chip('illustrative');
+  if (v?.kind === 'freight' || v?.kind === 'yard') position = chip('illustrative');
   else if (v?.kind === 'bus') {
     const bus = find.bus(v.id);
     if (bus) position = chip(bus.position.tier);

@@ -9,6 +9,7 @@ import { Color } from 'three';
 import { createServer } from 'vite';
 
 const root = process.argv[2];
+const armour = process.argv.includes('--armour');
 const pin = JSON.parse(readFileSync(join(root,'pin.json')));
 
 
@@ -44,36 +45,59 @@ const server = await createServer({root:fileURLToPath(new URL('../../',import.me
 try {
   const {northWay} = await server.ssrLoadModule('/src/city/tiles/north-way.ts');
   const {railCut,checkRailTerrain} = await server.ssrLoadModule('/src/city/tiles/north-track.ts');
+  const {yieldArmourCoarse} = await server.ssrLoadModule('/src/city/tiles/armour-ground.ts');
   const {geometry,shared} = await server.ssrLoadModule('/src/city/tiles/upload.ts');
   const {Reader} = await server.ssrLoadModule('/src/city/tiles/packets.ts');
   const reader = new Reader(url=>new Response(readFileSync(join(root,url))));
   const signal = new AbortController().signal;
   const {strip} = await reader.open(pin,signal);
   checkRailTerrain(strip.rows);
-  const way = northWay(), g = way.mesh.geometry;
-  way.setR16(true); // Omit the host suffix.
   const colour = new Color('#786d5e').toArray().map(x=>Math.round(x*255));
   const faces = [];
-  for (let i=0;i<g.drawRange.count;i+=3) {
-    const j = g.index.array[i]*3;
-    if (!colour.every((x,k)=>Math.round(g.attributes.color[['getX','getY','getZ'][k]](j/3)*255)===x)) continue;
-    const face = [0,1,2].map(k=>{
-      const n = g.index.array[i+k]*3;
-      return Array.from(g.attributes.position.array.subarray(n,n+3));
-    });
-    faces.push(face);
+  if (armour) {
+    const {drawArmourTrack}=await server.ssrLoadModule('/src/city/tiles/armour-track.ts');
+    const {Builder}=await server.ssrLoadModule('/src/vignette/geom.ts');
+    const body=new Builder();
+    drawArmourTrack(body,false,false);
+    for(let i=0;i<body.pos.length;i+=9) {
+      if(colour.every((x,k)=>Math.round(body.col[i+k]*255)===x))
+        faces.push([0,3,6].map(k=>body.pos.slice(i+k,i+k+3).map(Math.fround)));
+    }
+  } else {
+    const way = northWay(), g = way.mesh.geometry;
+    way.setR16(true); // Omit the host suffix.
+    for (let i=0;i<g.drawRange.count;i+=3) {
+      const j = g.index.array[i]*3;
+      if (!colour.every((x,k)=>Math.round(g.attributes.color[['getX','getY','getZ'][k]](j/3)*255)===x)) continue;
+      const face = [0,1,2].map(k=>{
+        const n = g.index.array[i+k]*3;
+        return Array.from(g.attributes.position.array.subarray(n,n+3));
+      });
+      faces.push(face);
+    }
+    way.dispose();
+    assert(faces.some(f=>f.some(p=>p[2]<=-7760)) && faces.some(f=>f.some(p=>p[2]>=-6501)));
   }
-  assert(faces.length && faces.some(f=>f.some(p=>p[2]<=-7760)) && faces.some(f=>f.some(p=>p[2]>=-6501)));
+  assert(faces.length);
   let worst = -Infinity;
   for (const mode of ['terrain','coarse']) {
     const idx = strip.shared[mode==='terrain'?'800':'far800'];
     const index = shared(idx,await reader.packet(idx,signal));
     const seen = new Set();
     const result = {mode,excess:-Infinity,vertices:0};
-    for (const row of strip.rows.filter(r=>['0/40/30','0/40/31'].includes(r.key))) {
+    const keys = armour ? ['0/40/31','0/41/31'] : ['0/40/30','0/40/31'];
+    for (const row of strip.rows.filter(r=>keys.includes(r.key))) {
       const land = geometry(row[mode],await reader.packet(row[mode],signal),index);
       railCut(row.key,land);
       const p = land.attributes.position.array, [x,z] = row.coverage;
+      if (armour && mode==='coarse') {
+        const original=p.slice();
+        yieldArmourCoarse(row,land);
+        for(let j=0;j<p.length;j+=3) {
+          if (p[j]===0 || p[j+2]===0 || p[j]===(row.coverage[2]-x)*40 || p[j+2]===(row.coverage[3]-z)*40)
+            assert.equal(p[j+1],original[j+1],row.key+' shared height');
+        }
+      }
       for (let i=0;i<index.count;i+=3) {
         const tri = [0,1,2].map(k=>{
           const j = index.array[i+k]*3;
@@ -94,6 +118,5 @@ try {
     console.log('Low and High',faces.length,'bed faces',result);
     worst=Math.max(worst,result.excess);
   }
-  way.dispose();
-  assert(worst<=0,'Ground above North Line bed by '+worst+' m');
+  assert(worst<=0,'Ground above '+(armour?'Armour Yard':'North Line')+' bed by '+worst+' m');
 } finally { await server.close(); }
