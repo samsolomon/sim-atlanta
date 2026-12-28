@@ -2,6 +2,8 @@ import { Group, Mesh } from 'three';
 import { createArmourShop } from './landmarks/armour-shop';
 import { createSovereign } from './landmarks/sovereign';
 import { createTerminus } from './landmarks/terminus';
+import { towerViews } from './landmarks/tower-views';
+import { createWaldorf, WALDORF_HEIGHT } from './landmarks/waldorf';
 
 type LandmarkView = { pos: [number, number, number]; target: [number, number, number]; fov: number };
 interface LandmarkEntry {
@@ -47,6 +49,12 @@ export const LANDMARKS = {
       Top: { pos: [4, 373, .01], target: [4, 45, 0], fov: 48 },
     },
     build: createTerminus,
+  },
+  waldorf: {
+    name: 'Waldorf Astoria Buckhead',
+    description: 'The stepped limestone shaft and gold crown at 3376 Peachtree.',
+    views: towerViews(WALDORF_HEIGHT, { bearing: 215, tilt: .12, range: 2.4 }),
+    build: createWaldorf,
   },
 } satisfies Record<string, LandmarkEntry>;
 
