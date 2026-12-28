@@ -6,13 +6,13 @@ Code: `web/src/models/landmarks/tech-village.ts`.
 ## Cost
 | Form | Triangles | Draws | Geometry bytes (packed) |
 |---|---|---|---|
-| Low | 400 | 2 | 21,600 |
+| Low | 440 | 2 | 23,760 |
 | High | 1,731 | 2 | 127,866 |
 | Far (`createTechVillageFar`) | 52 | 1 | 2,808 |
 
 No textures, no new programs. Library surfaces on High only.
-Running total against the 21,932 Low join budget (worker B): 400 full form, 52 far form;
-cumulative 1,500 with the Theatre (882) and the Big Fish (218).
+Running total against the 21,932 Low join budget (worker B): 440 full form, 52 far form;
+cumulative 1,540 with the Theatre (882) and the Big Fish (218).
 
 ## Sources (links only, nothing copied)
 Day: [Browder + LeGuizamon, aerials](https://blaengineers.com/project-items/atlanta-tech-village/),

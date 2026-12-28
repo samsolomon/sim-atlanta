@@ -1051,8 +1051,7 @@ document.addEventListener('lab-layout', () => fitModel(true));
 
 function viewFov(fov: number) {
   // The standalone sidebar can narrow the stage. Keep the full width in the wide presets.
-  const minAspect = model === 'armour-shop' && (activePreset === 'Front' || activePreset === 'Top')
-    ? 1.45 : presets[activePreset]?.minAspect;
+  const minAspect = presets[activePreset]?.minAspect;
   if (embedded || !minAspect) return fov;
   return THREE.MathUtils.radToDeg(2 * Math.atan(
     Math.tan(THREE.MathUtils.degToRad(fov / 2)) * Math.max(1, minAspect / camera.aspect),

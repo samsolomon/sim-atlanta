@@ -135,7 +135,8 @@ function building(shell: Shell, low: boolean) {
   gable(11, 15.5, -25, -16, 23.6, 24.8);
   box(4, 11, ROOF - .7, 23.2, -24, -17, WHITE);
   box(-24, -21.5, ROOF - .7, 22.6, -11, -8, METAL);
-  const posts = low ? [] : [[5, -37], [13, -37], [21, -37], [5, -29], [13, -29], [21, -29]];
+  // The shade stands on posts at both tiers: its corners at Low.
+  const posts = low ? [[5, -37], [21, -37], [5, -29], [21, -29]] : [[5, -37], [13, -37], [21, -37], [5, -29], [13, -29], [21, -29]];
   for (const [x, z] of posts) box(x - .12, x + .12, ROOF - .7, 23.8, z - .12, z + .12, METAL);
   if (low) box(4, 22, 23.6, 23.9, -38, -28, '#aab0b3');
   else for (let x = 4; x < 22; x += 1.5) box(x, x + .7, 23.6, 23.85, -38, -28, '#aab0b3');
