@@ -62,7 +62,7 @@ describe('the five towers together', () => {
     const forms = TOWERS.map(([id]) => createLandmarkScene(id, true));
     const total = (key: 'triangles' | 'bytes') => forms.reduce((sum, form) => sum + form[key], 0);
     // The figure in the handoffs. A change here must change them too.
-    expect(total('triangles')).toBe(4_298);
+    expect(total('triangles')).toBe(3_953);
     expect(total('bytes')).toBeLessThanOrEqual(250_000);
     forms.forEach(form => form.dispose());
   });
@@ -96,5 +96,33 @@ describe.each([true, false])('surfaces that must be seen (low: %s)', low => {
     const hit = firstHit('park-avenue', 33, [0, -40], 145.5, low);
     expect(hit.distance).toBeCloseTo(40 - 8, 1);
     hit.dispose();
+  });
+});
+
+/**
+ * A floor line stands a few centimetres in front of the panes, so one that crosses a lit bay splits it
+ * in two. Recesses and balconies stand further out (0.2 m or more) and may hide a pane.
+ */
+describe.each(['ritz-residences', 'paramount'] as const)('%s lit bays', id => {
+  it.each([true, false])('are not split by a floor line (low: %s)', low => {
+    const model = createLandmarkScene(id, low);
+    model.group.updateMatrixWorld(true);
+    const panes = (model.group.children[1] as Mesh).geometry.getAttribute('position');
+    const ray = new Raycaster();
+    let split = 0;
+    for (let i = 0; i < panes.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map(k => new Vector3().fromBufferAttribute(panes, i + k));
+      const normal = new Vector3().subVectors(b, a).cross(new Vector3().subVectors(c, a)).normalize();
+      const centre = a.clone().add(b).add(c).divideScalar(3);
+      const lo = Math.min(a.y, b.y, c.y), hi = Math.max(a.y, b.y, c.y);
+      for (let k = 1; k < 10; k++) {
+        const at = centre.clone().setY(lo + (hi - lo) * k / 10);
+        ray.set(at.addScaledVector(normal, 5), normal.clone().negate());
+        const [hit] = ray.intersectObjects(model.group.children);
+        if (hit && hit.object !== model.group.children[1] && hit.distance > 4.9 && hit.distance < 4.999) { split++; break; }
+      }
+    }
+    expect(split).toBe(0);
+    model.dispose();
   });
 });

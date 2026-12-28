@@ -74,8 +74,8 @@ export const LANDMARKS = {
   },
   'paramount': {
     name: 'The Paramount at Buckhead',
-    description: 'The stone tower with bowed balconies at 3445 Stratford Road.',
-    views: towerViews(PARAMOUNT_HEIGHT, { bearing: 258, tilt: .45, range: 2.4 }),
+    description: 'The stone tower with rounded corner balconies at 3445 Stratford Road.',
+    views: towerViews(PARAMOUNT_HEIGHT, { bearing: 205, tilt: .2, range: 2.4 }),
     build: createParamount,
   },
   'buckhead-grand': {

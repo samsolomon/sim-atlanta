@@ -33,7 +33,7 @@ Ritz, Park Avenue, Paramount, Buckhead Grand (each adds a line to `landmark-scen
 No textures, no library paint and no new programs in the Lab. Colours and normals are bytes
 (`compactAttributes`). City batching and the far form are not yet tried in City.
 
-**Running total against 21,932 Low triangles** (towers so far, full form): 2,707 (+976). Far forms: 36.
+**Running total against 21,932 Low triangles** (towers so far, full form): 2,689 (+976). Far forms: 36.
 
 ## Checks
 

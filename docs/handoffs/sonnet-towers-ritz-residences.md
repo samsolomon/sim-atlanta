@@ -6,6 +6,8 @@ Ritz, Park Avenue, Paramount, Buckhead Grand (each adds a line to `landmark-scen
 
 ![High day and night, Low day and night](../log/sonnet-towers/ritz-residences.webp)
 
+**Photo sources:** [Peachtree view, massing and sharp corner](https://www.aboveatlanta.com/atlanta-high-rise-condominiums/3630-peachtree-condos-buckhead.htm); [dusk at the pool terrace](https://www.atlantaskyrise.com/condo/ritz-carlton-residences-buckhead-atlanta).
+
 ## Sources (linked, not copied)
 
 - Day, from Peachtree (the massing and sharp corner): <https://www.aboveatlanta.com/atlanta-high-rise-condominiums/3630-peachtree-condos-buckhead.htm>
@@ -25,14 +27,15 @@ Ritz, Park Avenue, Paramount, Buckhead Grand (each adds a line to `landmark-scen
 
 | Form | Triangles | Draws | Geometry bytes |
 |---|---:|---:|---:|
-| Low | 694 | 2 | 37,476 |
+| Low | 676 | 2 | 36,504 |
 | High | 1,784 | 2 | 96,336 |
 | Far (shared box) | 12 | 1 | 648, one buffer shared by all towers |
 
+Floor lines follow the rows of lit bays, so none splits one (`towers.test.ts`).
 No textures, no library paint and no new programs in the Lab. Colours and normals are bytes
 (`compactAttributes`). City batching and the far form are not yet tried in City.
 
-**Running total against 21,932 Low triangles** (towers so far, full form): 1,731 (Waldorf 1,037 + 694). Far forms: 24.
+**Running total against 21,932 Low triangles** (towers so far, full form): 1,713 (Waldorf 1,037 + 676). Far forms: 24.
 
 ## Checks
 

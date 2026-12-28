@@ -14,12 +14,17 @@ const SITE: P2[] = [[-21, -32], [18, -32], [18, 31], [13.5, 34.5], [-22, 42], [-
 const SHAFT = rectangle(-21, -32, 18, 3);
 const WING: P2[] = [[-20, 3], [17, 3], [17, 31], [13.5, 34.5], [-20, 39]];
 
+/** Rows of lit bays between lo and hi: one a floor on High, one for two floors on Low. */
+function pitch(low: boolean, lo: number, hi: number) {
+  const floors = Math.round((hi - lo) / 3.6);
+  return (hi - lo) / (low ? Math.round(floors / 2) : floors);
+}
+
 function curtain(t: Tower, low: boolean, face: [P2, P2], lo: number, hi: number, occupancy: number) {
   const cols = Math.max(2, Math.round(span(face) / (low ? 7 : 3.2)));
-  const floors = Math.round((hi - lo) / 3.6);
   // Alternate bays reflect darker, which keeps a plain glass wall from reading as one block.
   strips(t, face, lo + .2, hi - .2, Math.max(1, Math.round(cols / 2)), .5, '#739eb0', .04);
-  lit(t, face, lo, hi, cols, low ? Math.round(floors / 2) : floors, .8, '#668fa4', occupancy);
+  lit(t, face, lo, hi, cols, Math.round((hi - lo) / pitch(low, lo, hi)), .8, '#668fa4', occupancy);
 }
 
 export function createRitzResidences(low: boolean) {
@@ -29,7 +34,9 @@ export function createRitzResidences(low: boolean) {
   prism(WING, 9, PODIUM, glass, '#8c9696');
   for (const face of edges(WING).slice(1)) if (span(face) > 5) curtain(t, low, face, 9, PODIUM, .2);
   // The office wing's floor lines are heavier than the residential shaft's.
-  bands(t, WING, 12.6, PODIUM - 2, low ? 7.2 : 3.6, low ? .9 : .7, lineColour);
+  // Floor lines sit on the boundaries between rows of bays, so none cuts a lit bay in two.
+  const wing = pitch(low, 9, PODIUM), shaft = pitch(low, 9, 130);
+  bands(t, WING, 9 + wing, PODIUM - 2, wing, low ? .9 : .7, lineColour);
   bands(t, WING, PODIUM - 1.6, PODIUM, 2, 1.6, frame, .25);
   bands(t, SITE, 7.6, 9, 2, 1.4, frame, .4);
 
@@ -39,7 +46,7 @@ export function createRitzResidences(low: boolean) {
 
   prism(SHAFT, 9, 131, glass, '#6e7b80');
   for (const face of edges(SHAFT)) curtain(t, low, face, 9, 130, .18);
-  bands(t, SHAFT, 12.6, 128, low ? 7.2 : 3.6, .35, lineColour, .14);
+  bands(t, SHAFT, 9 + shaft, 128, shaft, .35, lineColour, .14);
 
   // Dark recessed balcony stacks: one up the west face, one up the north-east corner.
   const [north, east, , west] = edges(SHAFT);

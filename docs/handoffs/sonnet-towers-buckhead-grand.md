@@ -6,6 +6,8 @@ Ritz, Park Avenue, Paramount, Buckhead Grand (each adds a line to `landmark-scen
 
 ![High day and night, Low day and night](../log/sonnet-towers/buckhead-grand.webp)
 
+**Photo sources:** [night, the lit frame and roof edge](https://universalsteelinc.com/portfolio/buckhead-grand/buckhead-grand-at-night/); [day aerials of the crown](https://www.apartments.com/buckhead-grand-condominium-atlanta-ga/yhjm56v/) (opens in a browser; refuses scripted requests).
+
 ## Sources (linked, not copied)
 
 - Day, aerial views of the sloped crown and frame: <https://www.apartments.com/buckhead-grand-condominium-atlanta-ga/yhjm56v/>
@@ -33,7 +35,7 @@ Ritz, Park Avenue, Paramount, Buckhead Grand (each adds a line to `landmark-scen
 No textures, no library paint and no new programs in the Lab. Colours and normals are bytes
 (`compactAttributes`). City batching and the far form are not yet tried in City.
 
-**Running total against 21,932 Low triangles** (towers so far, full form): 4,298 (+525; all five towers, 232,092 bytes of the 250 KB cap). Far forms: 60.
+**Running total against 21,932 Low triangles** (towers so far, full form): 3,953 (+525; all five towers, 213,462 bytes of the 250 KB cap). Far forms: 60.
 
 ## Checks
 
