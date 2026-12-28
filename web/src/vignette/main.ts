@@ -105,11 +105,12 @@ async function main() {
   const east = new Train(al, 2.1, LINE_COLORS.blue, clip, b, 2);
   const west = new Train(al, -2.1, LINE_COLORS.green, clip, b, 1);
   scene.add(east.group, west.group);
-  const traffic = new Traffic(world, td);
+  const nearVehicles = params.get('q') === 'high';
+  const traffic = new Traffic(world, td, nearVehicles);
   scene.add(traffic.group);
   const buses = new DioramaBuses(world, manifest.origin);
   scene.add(buses.mesh);
-  const parked = new ParkedCars(world.stalls);
+  const parked = new ParkedCars(world.stalls, nearVehicles);
   scene.add(parked.group);
   const clock = new SimClock(params.get('at'), Number(params.get('speed') ?? 1));
   const runLen = al.line.length + east.length;

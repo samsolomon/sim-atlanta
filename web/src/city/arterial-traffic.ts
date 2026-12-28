@@ -5,7 +5,7 @@ import type { Build } from '../core/slice';
 import type { P2 } from '../vignette/geom';
 
 export const ARTERIAL_TRAFFIC_CAP = { low: 24, high: 60 } as const;
-export interface ArterialTrafficOptions extends RoadTrafficOptions {
+export interface ArterialTrafficOptions extends Omit<RoadTrafficOptions, 'fleet'> {
   /** Resolved corridors from the optional downtown arterial bake. */
   arterials?: readonly ArterialCorridor[];
 }

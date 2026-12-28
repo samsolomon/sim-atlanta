@@ -8093,3 +8093,11 @@ In the experimental strip, the buildings in two neighbouring 800 m squares usual
 We could still pair 32 of the 35 occupied squares. Each half keeps its own visibility check. At 8 km the whole strip took 16 fewer calls per frame on both tiers. [At 540 m](log/skyline-pairs.webp), one neighbour was usually out of view already. We saved the same 16 slots in the draw budget there, with no change in frame calls.
 
 [Measurements and orbit checks](handoffs/skyline-pairs.md) · Refs #1309
+
+## 28 December 2026 · The last boxy cars leave East Portal
+
+[East Portal before and after](log/retire-plain/00-east-portal-day.webp) · [After dark](log/retire-plain/01-east-portal-night.webp)
+
+The City already had shaped cars. East Portal still drew the old boxes, including the ones in the parking decks. The sedan, hatchback, SUV, pickup and two halves of the semi now come from the same models we built for the streets and the Model Lab. The art map takes its sprites from those models too.
+
+The old scene submitted every reserved instance, even the empty parking stalls. At the daylight camera there were 611 parked cars in 714 stalls, and at night there were just 97. Packing the occupied slots cut Low's daylight frame from 7.75 million submitted triangles to 2.34 million. High uses the details that hold up close, and its daylight figure went from 7.75 million to 8.67 million. The lamps and silhouettes kept the same draw and shader counts, and both held 16.7 ms median frames on the Studio.

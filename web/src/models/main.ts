@@ -38,7 +38,7 @@ import { R2_LENGTH, R2_PAINTS, roadR2LikeGeometry } from '../vignette/road-r2-li
 import { TAXI_LENGTH, TAXI_PAINTS, roadRobotaxiGeometry } from '../vignette/road-robotaxi';
 import { roadPickupLength, PICKUP_PAINTS, roadF150Geometry, type PickupTrim } from '../vignette/road-f150';
 import { VARIANT_FAMILIES, entryFor, familyOf, labOpen, detailOf, resolveModel, shareParams, writeEntryParams, type VariantState } from './variants';
-import { LENGTH, vehicleGeometry, vehicleMaterial } from '../vignette/vehicles';
+import { vehicleMaterial } from '../vignette/vehicles';
 import { stockNames, formation, layout, passengerGeometry, passengerMaterial } from '../vignette/crescent-stock';
 import { FoliageMaskPass, inkShader } from '../vignette/ink';
 import { figureLooks } from '../city/figure-looks';
@@ -933,16 +933,16 @@ function build() {
       truck.onBeforeShadow = () => { truck.geometry.drawRange.count = truck.geometry.userData.shadowCount; };
       truck.onAfterShadow = () => { truck.geometry.drawRange.count = Infinity; };
     }
-    const sedan = new THREE.Mesh(vehicleGeometry('sedan'), material);
-    sedan.position.z = -roadPickupLength(trim) / 2 - 3 - LENGTH.sedan / 2;
+    const sedan = new THREE.Mesh(roadMidsizeSedanGeometry({ near: false, lean: true }), material);
+    sedan.position.z = -roadPickupLength(trim) / 2 - 3 - MIDSIZE_SEDAN.length / 2;
     cars = [truck];
     props = [sedan];
     for (const part of [truck, sedan]) { part.castShadow = part.receiveShadow = true; scene.add(part); }
     const triangles = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
-    const other = roadF150Geometry({ near: !near, trim }), today = vehicleGeometry('pickup');
+    const other = roadF150Geometry({ near: !near, trim });
     landscapeReport.textContent = `${near ? 'Close' : 'Traffic'} form shown. Triangles: close ${triangles(near ? truck.geometry : other).toLocaleString()} (Lab only), `
-      + `traffic ${triangles(near ? other : truck.geometry).toLocaleString()} (City High, if adopted), today's generic pickup ${triangles(today).toLocaleString()}.`;
-    other.dispose(); today.dispose();
+      + `traffic ${triangles(near ? other : truck.geometry).toLocaleString()} (City High).`;
+    other.dispose();
     landscapeReport.hidden = false;
     document.getElementById('blurb')!.textContent = `2027 F-150 ${trim === 'xl' ? 'XL Regular Cab, 8 ft bed' : 'XLT SuperCrew, 5.5 ft bed'} (4×4, ${roadPickupLength(trim).toFixed(3)} m) with a midsize sedan behind for scale. No badges, oval or lettering; traffic is illustrative. `;
     const link = document.createElement('a');
@@ -957,8 +957,8 @@ function build() {
     const near = treeQuality === 'high';
     const material = vehicleMaterial(night);
     const rig = new THREE.Mesh(roadSemiGeometry({ near, paint: SEMI_LAB_PAINT }), material);
-    const sedan = new THREE.Mesh(vehicleGeometry('sedan'), material);
-    sedan.position.z = -SEMI_LENGTH / 2 - 4 - LENGTH.sedan / 2;
+    const sedan = new THREE.Mesh(roadMidsizeSedanGeometry({ near: false, lean: true }), material);
+    sedan.position.z = -SEMI_LENGTH / 2 - 4 - MIDSIZE_SEDAN.length / 2;
     cars = [rig];
     props = [sedan];
     for (const part of [rig, sedan]) { part.castShadow = part.receiveShadow = true; scene.add(part); }

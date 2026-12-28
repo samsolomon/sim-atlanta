@@ -5,8 +5,9 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { Builder, Line } from "../vignette/geom";
 import type { World } from "../vignette/world";
 import type { Traffic } from "../vignette/traffic";
+import { TRAFFIC_MODELS } from "../vignette/traffic-models";
 import type { Train } from "../vignette/train";
-import { vehicleGeometry, vehicleMaterial } from "../vignette/vehicles";
+import { vehicleMaterial } from "../vignette/vehicles";
 import spec from "./camera.json";
 
 function camera(width: number, height: number, target: T.Vector3) {
@@ -212,7 +213,7 @@ async function spriteSheet(kind: string, train: Train) {
   for (const [i, type] of (["sedan", "pickup", "box"] as const).entries()) {
     const mat = vehicleMaterial(night);
     mat.color.set(["#a84237", "#507584", "#e6cc98"][i]);
-    models.push(new T.Mesh(vehicleGeometry(type), mat));
+    models.push(new T.Mesh(TRAFFIC_MODELS[type].build({ near: true }), mat));
   }
   const height = new T.ShaderMaterial({
     vertexShader:
@@ -235,6 +236,11 @@ async function spriteSheet(kind: string, train: Train) {
     stage.remove(m);
   });
   train.night.value = trainNight;
+  for (const model of models.slice(2)) {
+    model.geometry.dispose();
+    (model.material as T.Material).dispose();
+  }
+  height.dispose();
   r.dispose();
   return await new Promise<Blob>((resolve) => atlas.toBlob((b) => resolve(b!)));
 }

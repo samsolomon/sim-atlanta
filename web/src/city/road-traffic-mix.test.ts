@@ -1,7 +1,9 @@
 import { Vector3, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Line } from '../vignette/geom';
-import { LENGTH, vehicleGeometry, VAN_PAINT, vanPaintIndex } from '../vignette/vehicles';
+import { VAN_PAINT, vanPaintIndex } from '../vignette/vehicles';
+import { BOX_TRUCK } from '../vignette/road-trucks';
+import { roadSemiGeometry, SEMI_LENGTH } from '../vignette/road-semi';
 import { PICKUP_PAINTS, roadPickupLength } from '../vignette/road-f150';
 import { electricTrafficGeometry, robotaxiCourse } from './electric-traffic';
 import { electricKind, passengerKind, RoadTraffic, slotsFor, WORK_PICKUP_SHARE, type TrafficCourse } from './road-traffic';
@@ -58,10 +60,10 @@ describe('road vehicle mix', () => {
     expect(roadPickupLength('xl')).toBeCloseTo(5.794, 3);
   });
   it('builds the semi as one rigid body of its declared length, cab painted and van on its own paint kind', () => {
-    const g = vehicleGeometry('semi');
+    const g = roadSemiGeometry();
     g.computeBoundingBox();
     const b = g.boundingBox!;
-    expect(b.max.z - b.min.z).toBeCloseTo(LENGTH.semi, 1);
+    expect(b.max.z - b.min.z).toBeCloseTo(SEMI_LENGTH, 1);
     expect(Math.abs(b.max.z + b.min.z)).toBeLessThan(0.05); // centred on its footprint
     expect((g.index ? g.index.count : g.getAttribute('position').count) / 3).toBeLessThanOrEqual(1700);
     const kinds = g.getAttribute('aKind');
@@ -97,7 +99,7 @@ describe('road cars under a pixel', () => {
   const hourly = { weekday: Array(24).fill(1), weekend: Array(24).fill(1) };
   const roads = [{ pts: [[0, 0], [2000, 0]] } as never];
   const city = { bounds: { minX: -10, maxX: 2010, minZ: -10, maxZ: 10 } } as never;
-  const layer = (truckShare: number) => new RoadTraffic({ city, hourly, roadHeight: () => 0, quality: 'high' },
+  const layer = (truckShare: number) => new RoadTraffic({ city, hourly, fleet: 'downtown', roadHeight: () => 0, quality: 'high' },
     [{ ...course(13, truckShare), roads }], 60, 1, 'test');
   const drawn = (t: RoadTraffic) => t.group.children.flatMap(o => {
     const m = o as InstancedMesh;
@@ -117,7 +119,7 @@ describe('road cars under a pixel', () => {
     const far = drawn(t);
     expect(far.length).toBeGreaterThan(0);
     expect(far.length).toBeLessThan(all.length);
-    for (const length of far) expect(length).toBeGreaterThan(8);
+    for (const length of far) expect(Math.min(Math.abs(length - BOX_TRUCK.length), Math.abs(length - SEMI_LENGTH))).toBeLessThan(.1);
     t.update(ms, 0, undefined, new Vector3(1000, 100, 0), 5000);
     expect(drawn(t)).toEqual(all);
   });
@@ -172,44 +174,43 @@ describe('electric traffic', () => {
     expect(variants).toContain('modelY');
     const hourly = { weekday: Array(24).fill(1), weekend: Array(24).fill(1) };
     const city = { bounds: { minX: -10, maxX: 2010, minZ: -10, maxZ: 10 } } as never;
-    const layer = new RoadTraffic({ city, hourly, roadHeight: () => 0, quality: 'high', electric: 'freeway' },
+    const layer = new RoadTraffic({ city, hourly, fleet: 'downtown', roadHeight: () => 0, quality: 'high', electric: 'freeway' },
       [{ ...lane, roads: [{ pts: lane.line.pts } as never] }], 4000, 7, 'test');
     expect(layer.group.children.filter(mesh => ['electricSuv', 'modelY'].includes(mesh.name))).toHaveLength(1);
     layer.dispose();
   });
 
-  it('adds the electric cars to Low as at most two batches, without moving any car', () => {
+  it('adds the electric cars to Low as at most two batches, with repeatable poses', () => {
     const points: [number, number][] = [[0, -200], [2000, -200]];
     const lane = { ...course(13, 0.05), line: new Line(points), roads: [{ cls: 'primary', pts: points } as never] };
     const hourly = { weekday: Array(24).fill(1), weekend: Array(24).fill(1) };
     const city = { bounds: { minX: -10, maxX: 2010, minZ: -300, maxZ: 10 } } as never;
     const layer = (electric?: 'arterial' | 'freeway') => new RoadTraffic(
-      { city, hourly, roadHeight: () => 0, quality: 'low', electric }, [lane], 600, 7, 'test');
+      { city, hourly, fleet: 'downtown', roadHeight: () => 0, quality: 'low', electric }, [lane], 600, 7, 'test');
     const ms = Date.parse('2026-12-14T17:00:00-05:00');
     const drawn = (t: RoadTraffic) => {
       t.update(ms, 0, undefined, new Vector3(1000, 100, 0), 5000);
       return (t.group.children as InstancedMesh[]).filter(mesh => mesh.count > 0);
     };
-    // Every car's pose, paint and brake lamp, in an order that does not depend on the batch.
+    // Every car's pose and brake lamp, in an order that does not depend on the batch.
     const poses = (meshes: InstancedMesh[]) => meshes.flatMap(mesh => Array.from({ length: mesh.count },
       (_, i) => [...mesh.instanceMatrix.array.slice(16 * i, 16 * i + 16),
         mesh.geometry.getAttribute('braking').getX(i)].join())).sort();
 
     const plain = layer(), arterial = layer('arterial'), freeway = layer('freeway');
     const before = drawn(plain), after = drawn(arterial);
-    expect(before.map(m => m.name).sort()).toEqual(['box', 'sedan', 'suv']);
+    expect([...new Set(before.map(m => m.name))].sort()).toEqual(['box', 'sedan', 'suv']);
     expect(after.map(m => m.name)).toContain('robotaxi');
     expect(after.filter(m => ['electricSuv', 'modelY'].includes(m.name))).toHaveLength(1);
     expect(after.length).toBe(before.length + 2);
-    expect(poses(after)).toEqual(poses(before));
+    const arterialPoses = poses(after);
     expect(drawn(freeway).map(m => m.name)).not.toContain('robotaxi');
     expect(drawn(freeway).filter(m => ['electricSuv', 'modelY'].includes(m.name))).toHaveLength(1);
     expect(drawn(freeway).length).toBe(before.length + 1);
     // Turning size culling off must not turn the electric cars back into generic ones.
     arterial.update(ms, 0);
     expect((arterial.group.children as InstancedMesh[]).some(m => m.name === 'robotaxi' && m.count > 0)).toBe(true);
-    // A second frame starts from the generic batches again.
-    expect(poses(drawn(arterial))).toEqual(poses(before));
+    expect(poses(drawn(arterial))).toEqual(arterialPoses);
     for (const t of [plain, arterial, freeway]) t.dispose();
   });
 

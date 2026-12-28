@@ -94,7 +94,7 @@ export class MidtownArterialTraffic extends RoadTraffic {
     return { ...plan, courses };
   }
 
-  constructor(opts: Omit<RoadTrafficOptions, 'city' | 'roadHeight'>, boards: readonly MidtownTrafficBoard[],
+  constructor(opts: Omit<RoadTrafficOptions, 'city' | 'roadHeight' | 'fleet'>, boards: readonly MidtownTrafficBoard[],
     routes: MidtownRoutes = runSync(MidtownArterialTraffic.routeSteps(boards))) {
     const { corridors, heights, bounds, hasNorth, courses } = routes;
     const city = { ...(boards[0]?.city ?? {}), bounds: bounds ?? { minX: 0, maxX: 0, minZ: 0, maxZ: 0 } } as TerrainCity;

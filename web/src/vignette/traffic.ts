@@ -17,7 +17,9 @@
  */
 import * as THREE from 'three';
 import { Builder, Line, rng, type P2 } from './geom';
-import { FLEET, LENGTH, PAINT, vehicleGeometry, vehicleMaterial, type VehicleType } from './vehicles';
+import { FLEET, PAINT, vehicleMaterial } from './vehicles';
+import { PIN_TO_TRAILER_AXLE, PIN_TO_TRAILER_CENTRE, SEMI_LENGTH, TRACTOR_TO_PIN } from './road-semi';
+import { TRAFFIC_MODELS, type TrafficModel } from './traffic-models';
 import type { World } from './world';
 
 export interface TrafficData {
@@ -70,7 +72,7 @@ interface Signal {
   offset: number;
 }
 interface Veh {
-  type: VehicleType;
+  type: TrafficModel;
   seg: Seg;
   s: number;
   v: number;
@@ -103,14 +105,14 @@ export class Traffic {
   private entries: Edge[] = [];
   private vehicles: Veh[] = [];
   private conns = new Map<string, Seg>();
-  private meshes = new Map<VehicleType, { mesh: THREE.InstancedMesh; free: number[] }>();
+  private meshes = new Map<TrafficModel, { mesh: THREE.InstancedMesh; free: number[]; paints: THREE.Color[] }>();
   private rand = rng(9001);
   private time = 0;
   private share = 0.05;
   private obj = new THREE.Object3D();
   /** Things the simulation must not drive through (live buses): centre, heading, length. */
   obstacles: { x: number; y: number; z: number; len: number }[] = [];
-  private hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+
 
   private beams: THREE.InstancedMesh;
   private beamMat: THREE.MeshBasicMaterial;
@@ -118,6 +120,7 @@ export class Traffic {
   constructor(
     private world: World,
     private data: TrafficData,
+    near = false,
   ) {
     this.buildNetwork();
     this.group.add(this.markings());
@@ -145,17 +148,18 @@ export class Traffic {
     this.beams.frustumCulled = false;
     this.beams.renderOrder = 6;
     this.group.add(this.beams);
-    const caps: Partial<Record<VehicleType, number>> = { sedan: 520, hatch: 260, suv: 420, pickup: 180, van: 140, box: 90, tractor: 90, trailer: 90 };
-    const col = new THREE.Color();
-    for (const [t, n] of Object.entries(caps) as [VehicleType, number][]) {
-      const mesh = new THREE.InstancedMesh(vehicleGeometry(t), vehicleMaterial(this.night), n);
+    const caps: Record<TrafficModel, number> = { sedan: 520, hatch: 260, suv: 420, pickup: 180, van: 140, box: 90, tractor: 90, trailer: 90 };
+    const material = vehicleMaterial(this.night);
+    for (const [type, cap] of Object.entries(caps) as [TrafficModel, number][]) {
+      const mesh = new THREE.InstancedMesh(TRAFFIC_MODELS[type].build({ near, lean: !near }), material, cap);
+      mesh.name = type;
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
-      for (let i = 0; i < n; i++) {
-        mesh.setMatrixAt(i, this.hidden);
-        mesh.setColorAt(i, col.set(paintFor(t, this.rand)));
-      }
-      this.meshes.set(t, { mesh, free: Array.from({ length: n }, (_, i) => n - 1 - i) });
+      mesh.count = 0;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      const paints = Array.from({ length: cap }, () => new THREE.Color(paintFor(type, this.rand)));
+      // Keep the seeded allocation and paints independent of the visible draw order.
+      this.meshes.set(type, { mesh, paints, free: Array.from({ length: cap }, (_, i) => cap - 1 - i) });
       this.group.add(mesh);
     }
   }
@@ -384,20 +388,18 @@ export class Traffic {
 
   // ---- simulation ---------------------------------------------------------------------
 
-  private mix(e: Edge): VehicleType {
+  private mix(e: Edge): TrafficModel {
     if (this.rand() < e.truckShare) return this.rand() < (e.hwy ? 0.65 : 0.25) ? 'tractor' : 'box';
     const c = this.rand();
     return c < 0.34 ? 'sedan' : c < 0.52 ? 'hatch' : c < 0.82 ? 'suv' : c < 0.93 ? 'pickup' : 'van';
   }
 
-  private alloc(t: VehicleType) {
-    const m = this.meshes.get(t);
-    return m && m.free.length ? m.free.pop()! : -1;
+  private alloc(t: TrafficModel) {
+    return this.meshes.get(t)!.free.pop()!;
   }
-  private release(t: VehicleType, i: number) {
-    const m = this.meshes.get(t)!;
-    m.mesh.setMatrixAt(i, this.hidden);
-    m.free.push(i);
+
+  private release(t: TrafficModel, i: number) {
+    this.meshes.get(t)!.free.push(i);
   }
 
   private spawn(e: Edge, laneIdx: number) {
@@ -405,14 +407,11 @@ export class Traffic {
     const first = seg.vehicles.reduce((m, v) => Math.min(m, v.s - v.len), Infinity);
     let type = this.mix(e);
     if (type === 'tractor' && this.meshes.get('trailer')!.free.length === 0) type = 'box';
-    const len = type === 'tractor' ? LENGTH.tractor + LENGTH.trailer - 2 : LENGTH[type];
+    if (!this.meshes.get(type)!.free.length) type = 'sedan';
+    if (!this.meshes.get(type)!.free.length) return false;
+    const len = type === 'tractor' ? SEMI_LENGTH : TRAFFIC_MODELS[type].length;
     if (first < len + 4 || this.vehicles.length >= MAX_VEH) return false;
-    let inst = this.alloc(type);
-    if (inst < 0) {
-      type = 'sedan';
-      inst = this.alloc(type);
-      if (inst < 0) return false;
-    }
+    const inst = this.alloc(type);
     const heavy = type === 'tractor' || type === 'box';
     const v: Veh = {
       type,
@@ -421,7 +420,7 @@ export class Traffic {
       v: e.vFree * 0.85,
       vf: (0.88 + this.rand() * 0.22) * (heavy ? 0.92 : 1),
       v0: 0,
-      len: type === 'tractor' ? len : LENGTH[type],
+      len,
       inst,
       prev: null,
       next: null,
@@ -433,7 +432,8 @@ export class Traffic {
     v.v0 = e.vFree * v.vf;
     if (type === 'tractor') {
       const p = seg.line.at(0);
-      v.trailer = { inst: this.alloc('trailer'), x: p.x - p.dx * 14, z: p.z - p.dz * 14 };
+      const behind = TRAFFIC_MODELS.tractor.length / 2 + TRACTOR_TO_PIN + PIN_TO_TRAILER_AXLE;
+      v.trailer = { inst: this.alloc('trailer'), x: p.x - p.dx * behind, z: p.z - p.dz * behind };
     }
     this.plan(v);
     seg.vehicles.push(v);
@@ -598,7 +598,7 @@ export class Traffic {
 
   private retire(v: Veh, i: number) {
     this.release(v.type, v.inst);
-    if (v.trailer && v.trailer.inst >= 0) this.release('trailer', v.trailer.inst);
+    if (v.trailer) this.release('trailer', v.trailer.inst);
     this.vehicles.splice(i, 1);
   }
 
@@ -622,16 +622,23 @@ export class Traffic {
     return { x, z, y: this.yAt(seg, Math.max(0, s), x, z) };
   }
 
+  private drawVehicle(type: TrafficModel, slot: number) {
+    const { mesh, paints } = this.meshes.get(type)!;
+    mesh.setMatrixAt(mesh.count, this.obj.matrix);
+    mesh.setColorAt(mesh.count++, paints[slot]);
+  }
+
   private draw() {
     const w = this.world;
     let hwyV = 0;
     let hwyN = 0;
     const nightOn = this.night.value > 0.05;
     let nb = 0;
+    for (const { mesh } of this.meshes.values()) mesh.count = 0;
     for (const v of this.vehicles) {
       // Place by front and rear axles (each looked up across the previous segment too),
       // so the body pivots through turns instead of snapping at segment joins.
-      const L = LENGTH[v.type];
+      const L = TRAFFIC_MODELS[v.type].length;
       const f = this.pointAt(v, L * 0.18);
       const r = this.pointAt(v, L * 0.82);
       let hx = f.x - r.x;
@@ -642,13 +649,11 @@ export class Traffic {
       // Lane-change slide: offset sideways (Line.offset convention: positive = right).
       const p = { x: (f.x + r.x) / 2 - hz * v.lat, z: (f.z + r.z) / 2 + hx * v.lat, dx: hx, dz: hz };
       const y = (f.y + r.y) / 2;
-      const m = this.meshes.get(v.type)!.mesh;
-      if (!w.inBounds(p.x, p.z, 1)) m.setMatrixAt(v.inst, this.hidden);
-      else {
+      if (w.inBounds(p.x, p.z, 1)) {
         this.obj.position.set(p.x, y, p.z);
         this.obj.rotation.set(0, Math.atan2(hx, hz), 0);
         this.obj.updateMatrix();
-        m.setMatrixAt(v.inst, this.obj.matrix);
+        this.drawVehicle(v.type, v.inst);
         if (nightOn && nb < MAX_VEH) {
           this.obj.position.set(f.x + hx * (L * 0.18) - hz * v.lat, y + 0.3, f.z + hz * (L * 0.18) + hx * v.lat);
           this.obj.updateMatrix();
@@ -660,30 +665,31 @@ export class Traffic {
         hwyN++;
       }
       const tr = v.trailer;
-      if (tr && tr.inst >= 0) {
-        // Fifth wheel 2 m behind the tractor's centre; the trailer is dragged toward it.
-        const kx = p.x - p.dx * 2.0;
-        const kz = p.z - p.dz * 2.0;
+      if (tr) {
+        // Drag the rear axle behind the fifth-wheel pin while the trailer pivots on it.
+        const kx = p.x - p.dx * TRACTOR_TO_PIN;
+        const kz = p.z - p.dz * TRACTOR_TO_PIN;
         let dx = kx - tr.x;
         let dz = kz - tr.z;
         const d = Math.hypot(dx, dz) || 1;
         dx /= d;
         dz /= d;
-        tr.x = kx - dx * 12.2;
-        tr.z = kz - dz * 12.2;
-        const cx = kx - dx * 6.3;
-        const cz = kz - dz * 6.3;
-        const tm = this.meshes.get('trailer')!.mesh;
-        if (!w.inBounds(cx, cz, 1)) tm.setMatrixAt(tr.inst, this.hidden);
-        else {
+        tr.x = kx - dx * PIN_TO_TRAILER_AXLE;
+        tr.z = kz - dz * PIN_TO_TRAILER_AXLE;
+        const cx = kx - dx * PIN_TO_TRAILER_CENTRE;
+        const cz = kz - dz * PIN_TO_TRAILER_CENTRE;
+        if (w.inBounds(cx, cz, 1)) {
           this.obj.position.set(cx, y, cz);
           this.obj.rotation.set(0, Math.atan2(dx, dz), 0);
           this.obj.updateMatrix();
-          tm.setMatrixAt(tr.inst, this.obj.matrix);
+          this.drawVehicle('trailer', tr.inst);
         }
       }
     }
-    for (const { mesh } of this.meshes.values()) mesh.instanceMatrix.needsUpdate = true;
+    for (const { mesh } of this.meshes.values()) if (mesh.count) {
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor!.needsUpdate = true;
+    }
     this.beams.count = nb;
     this.beams.instanceMatrix.needsUpdate = true;
     this.beamMat.opacity = Math.min(1, this.night.value) * 0.55;
@@ -743,7 +749,7 @@ function trim(l: Line, a: number, b: number): Line {
 }
 
 /** Paint: fleet colours for trucks, the usual mix for cars. */
-export function paintFor(t: VehicleType, r: () => number) {
+function paintFor(t: TrafficModel, r: () => number) {
   const list = t === 'box' || t === 'tractor' || t === 'trailer' ? FLEET : PAINT;
   return list[Math.floor(r() * list.length)];
 }
@@ -764,10 +770,11 @@ export class ParkedCars {
   readonly group = new THREE.Group();
   private meshes: THREE.InstancedMesh[] = [];
   private slot: { mesh: number; idx: number; prio: number }[];
+  private paints: THREE.Color[][] = [];
   private last = -1;
-  constructor(private stalls: { x: number; y: number; z: number; ang: number }[]) {
+  constructor(private stalls: { x: number; y: number; z: number; ang: number }[], near = false) {
     const r = rng(404);
-    const types: VehicleType[] = ['sedan', 'hatch', 'suv', 'pickup'];
+    const types: TrafficModel[] = ['sedan', 'hatch', 'suv', 'pickup'];
     const counts = [0, 0, 0, 0];
     this.slot = stalls.map(() => {
       const c = r();
@@ -775,12 +782,14 @@ export class ParkedCars {
       return { mesh, idx: counts[mesh]++, prio: r() };
     });
     const mat = vehicleMaterial({ value: 0 });
-    const col = new THREE.Color();
     types.forEach((t, i) => {
-      const m = new THREE.InstancedMesh(vehicleGeometry(t), mat, Math.max(1, counts[i]));
-      for (let k = 0; k < counts[i]; k++) m.setColorAt(k, col.set(PAINT[Math.floor(r() * PAINT.length)]));
+      if (!counts[i]) return;
+      const m = new THREE.InstancedMesh(TRAFFIC_MODELS[t].build({ near, lean: !near }), mat, counts[i]);
+      m.name = t;
+      m.frustumCulled = false;
+      this.paints[i] = Array.from({ length: counts[i] }, () => new THREE.Color(paintFor(t, r)));
       m.castShadow = m.receiveShadow = true;
-      this.meshes.push(m);
+      this.meshes[i] = m;
       this.group.add(m);
     });
     this.update(12, false);
@@ -790,15 +799,20 @@ export class ParkedCars {
     if (Math.abs(occ - this.last) < 0.005) return;
     this.last = occ;
     const m = new THREE.Matrix4();
-    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    this.meshes.forEach(mesh => { mesh.count = 0; });
     this.stalls.forEach((st, i) => {
       const s = this.slot[i];
       const mesh = this.meshes[s.mesh];
-      if (s.prio > occ) return mesh.setMatrixAt(s.idx, zero);
+      if (s.prio > occ) return;
       const j = (s.prio * 1000) % 1;
       m.makeRotationY(st.ang + (j - 0.5) * 0.08).setPosition(st.x + (j - 0.5) * 0.3, st.y, st.z);
-      mesh.setMatrixAt(s.idx, m);
+      mesh.setMatrixAt(mesh.count, m);
+      mesh.setColorAt(mesh.count++, this.paints[s.mesh][s.idx]);
     });
-    for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;
+    this.meshes.forEach(mesh => {
+      if (!mesh.count) return;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor!.needsUpdate = true;
+    });
   }
 }
