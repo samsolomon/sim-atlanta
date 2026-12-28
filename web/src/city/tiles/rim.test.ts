@@ -9,6 +9,7 @@ import type { PlaceholderAreaData } from '../placeholder-data';
 import type { Tile } from './atlas';
 import type { Strip, MeshPacket } from './packets';
 import { readRim } from './rim';
+import { railCut } from './north-track';
 
 function tile(x: number, points: Uint16Array): Tile {
   const mesh = new Mesh(new BufferGeometry().setAttribute('position',new BufferAttribute(points,3,true)));
@@ -112,7 +113,16 @@ it.skipIf(!root)('checks both actual far meshes against all sharp and cover edge
     const bytes = Buffer.from(file(packet.base64!.hash),'base64');
     return new Uint16Array(bytes.buffer,bytes.byteOffset+packet.layout.p[1],packet.layout.p[2]);
   };
-  const sample = (key:'terrain'|'coarse')=>readRim(rows.map(row=>tile(row.coverage[0],read(row[key]))));
+  const sample = (key:'terrain'|'coarse')=>readRim(rows.map(row=>{
+    const t=tile(row.coverage[0],read(row[key]));
+    if (row.key==='0/40/31') {
+      const ix=strip.shared[key==='terrain'?'800':'far800'];
+      const bytes=Buffer.from(file(ix.base64!.hash),'base64');
+      t.mesh.geometry.setIndex(new BufferAttribute(new Uint16Array(bytes.buffer,bytes.byteOffset,bytes.length/2),1));
+      railCut(row.key,t.mesh.geometry);
+    }
+    return t;
+  }));
   const sharp = sample('terrain'), coarse = sample('coarse');
   for (const id of ['r16','east-s1']) {
     const raw = gunzipSync(readFileSync('public/data/scene/placeholder/far/'+id+'.bin.gz'));

@@ -125,12 +125,44 @@ describe('bare trees', () => {
     expect(walk.d.walkBare!.limbs.count).toBe(kept);
     expect(walk.d.walkBare!.limbs.material).toBe(walk.d.bare.limbs.material);
     expect((walk.d.walkBare!.veil.material as THREE.Material).opacity).toBe(0.56);
-    expect((walk.d.bare.veil.material as THREE.Material).opacity).toBe(0.3);
+    expect((walk.d.bare.veil.material as THREE.Material).opacity).toBe(0.4);
     // Tapered and blunt limbs cost the same triangles.
     expect(walk.d.bare.limbs.geometry.getAttribute('position').count).toBe(walk.d.walkBare!.limbs.geometry.getAttribute('position').count);
     walk.w.setDetail({ farTrees: true });
     expect(walk.d.walkBare!.limbs.visible || walk.d.bare.limbs.visible).toBe(false);
     expect(walk.d.walkBare!.veil.visible && walk.d.bare.veil.visible).toBe(true);
+  });
+
+  it.each(['low', 'high'] as const)('keeps the veil under thin leaves only on %s', tier => {
+    const { w, d } = wood(tier);
+    for (const day of [103, 323]) {
+      w.setSeason(day);
+      expect(d.bare.limbs.count).toBeGreaterThan(0);
+      expect(d.bare.veil.count).toBeLessThan(d.bare.limbs.count);
+    }
+    w.setSeason(4);
+    expect(d.bare.veil.count).toBe(d.bare.limbs.count);
+    expect(d.bare.veil.instanceMatrix).toBe(d.bare.limbs.instanceMatrix);
+    w.dispose();
+  });
+
+  it('lowers only the tapered veil pole to the trunk, with the same shape at both distances', () => {
+    const { w, d } = wood('low', { walk: true });
+    try {
+      w.setSeason(10);
+      const shape = d.bare.veil.geometry, walk = d.walkBare!.veil.geometry;
+      const p = shape.getAttribute('position'), original = walk.getAttribute('position');
+      expect(shape.index!.count).toBe(36);
+      expect(Math.min(...Array.from({ length: original.count }, (_, i) => original.getY(i)))).toBeCloseTo(0.382);
+      for (let i = 0; i < p.count; i++) {
+        expect(p.getX(i)).toBe(original.getX(i));
+        expect(p.getZ(i)).toBe(original.getZ(i));
+        expect(p.getY(i)).toBe(original.getY(i) < 1.25 ? 0 : original.getY(i));
+      }
+      w.setDetail({ farTrees: true });
+      expect(d.bare.veil.geometry).toBe(shape);
+      expect((d.bare.veil.material as THREE.Material).opacity).toBe(0.4);
+    } finally { w.dispose(); }
   });
 
   it('let go of the ink mask when disposed', () => {
