@@ -8,6 +8,11 @@ const origin: P2 = [-203, -4185];
 const lightwellId = 'osm:way:1562299338';
 const officeId = 'osm:way:1562299339';
 const westWingId = 'osm:way:1562299337';
+/** The 17th Street bridge landing, NAVD88. The footprint's low side is about 14 m under it. */
+const LANDING = 276.25;
+/** Roofs, NAVD88: the 2018 lidar's tops for the west wing, shaft shoulder and lightwell crown,
+ * the mapped 89, 98 and 106 m above the landing. */
+const ROOFS = { west: 365.4, shoulder: 374.4, crown: 382.4 };
 
 export function createSeventeenthTower(buildings: VBuilding[], site: VBuilding, grid: GroundGrid) {
   const lightwell = site.parts?.find(part => part.id === lightwellId);
@@ -42,8 +47,8 @@ export function createSeventeenthTower(buildings: VBuilding[], site: VBuilding, 
     });
   };
 
-  // Use the same inferred street datum as the generic parts, with walls down to the DEM.
-  const floor = site.floorY === undefined ? shell.base + 0.35 : site.floorY + grid.manifest.vertical.sceneZeroNavd88M;
+  // The street is the landing, not the lowest corner. Walls still run down to the DEM.
+  const floor = site.floorY === undefined ? LANDING : site.floorY + grid.manifest.vertical.sceneZeroNavd88M;
   const podium = floor + 16.5;
   const glass = ['#607d92', '#658398', '#5b768b', '#6e899c'];
   const west = plan(westWing.rings[0]);
@@ -55,18 +60,18 @@ export function createSeventeenthTower(buildings: VBuilding[], site: VBuilding, 
     if ([a, b].every(([x, z]) => spine.some(([sx, sz]) => x === sx && z === sz))) return;
     shell.facade(a, b, floor + 0.5, podium - 0.3, 4, 3.5, 0.5, 0.62, glass, 0.13);
   });
-  const shoulder = floor + office.h;
+  const shoulder = ROOFS.shoulder;
   const crownBase = shoulder - 4;
   // Pale stone piers about 1.7 m apart frame narrow office windows on the west wing.
-  shell.prism(west, podium, floor + westWing.h, '#cfc6b7', '#81847e');
-  faces(west, true, (a, b) => shell.facade(a, b, podium, floor + westWing.h - 0.7, 17, 1.7, 0.5, 0.8, glass, 0.08));
+  shell.prism(west, podium, ROOFS.west, '#cfc6b7', '#81847e');
+  faces(west, true, (a, b) => shell.facade(a, b, podium, ROOFS.west - 0.7, 17, 1.7, 0.5, 0.8, glass, 0.08));
   shell.prism(shaft, podium, shoulder, '#414d58', '#757e84');
   faces(shaft, true, (a, b) => shell.facade(a, b, podium, shoulder - 0.8, 19, 2.8, 0.965, 0.8, glass, 0.09));
 
   // The glazed central return reaches to the street, then changes to a backlit crown:
   // one even glass panel per face, divided only by thin mullions that stay dark at night.
   shell.prism(spine, podium, crownBase, '#4b5a61', '#647074');
-  const crownTop = floor + lightwell.h;
+  const crownTop = ROOFS.crown;
   shell.prism(spine, crownBase, crownTop, '#c3ccc8', '#9aa3a4');
   faces(spine, true, (a, b) =>
     shell.facade(a, b, floor + 0.5, crownBase, 22, 2.9, 0.95, 0.92, ['#597178', '#627c80'], 0.075));
