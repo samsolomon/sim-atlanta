@@ -44,6 +44,13 @@ describe.skipIf(!chrome || !staged)('Model Lab links', () => {
     throw Error(`Timed out waiting for ${what}: ${JSON.stringify(last)}`);
   };
   const car = (what: string, triangles?: number) => until<Car | null>(CAR, c => !!c && (triangles === undefined || c.triangles === triangles), what) as Promise<Car>;
+  /** The framed car once this page shows the asked model and view, never the page or view before it. */
+  const framed = (model: string, view?: string) => until<Car | null>(`(() => {
+    const pressed = selector => [...document.querySelectorAll(selector)].find(b => b.getAttribute('aria-pressed') === 'true');
+    if (pressed('[data-model]')?.dataset.model !== ${JSON.stringify(model)}) return null;
+    if (${JSON.stringify(view ?? '')} && pressed('#views button')?.textContent !== ${JSON.stringify(view ?? '')}) return null;
+    return ${CAR};
+  })()`, c => !!c, `${model} ${view ?? ''}`) as Promise<Car>;
   const open = async (query: string) => {
     await send('Page.navigate', { url: 'about:blank' });
     await send('Page.navigate', { url: `${server.resolvedUrls!.local[0]}?${query}` });
@@ -119,9 +126,10 @@ describe.skipIf(!chrome || !staged)('Model Lab links', () => {
     await open('view=models&model=minivan&tier=low&form=city');
     for (const model of ['compactSuv', 'threeRowSuv', 'electricHatch', 'hatchback', 'midsizeSedan', 'minivan', 'fullSizeSuv', 'offroadSuv', 'electricCrosshatch']) {
       await read(`document.querySelector('[data-model=${model}]').click()`);
+      await framed(model);
       for (const view of ['¾ front', 'Side', 'Rear', 'Front', 'Top']) {
         await click('#views button', view);
-        const c = await car(`${model} ${view}`);
+        const c = await framed(model, view);
         if (c.left < -1 || c.right > 1 || c.bottom < -1 || c.top > 1) cropped.push(`${model} ${view} ${c.left.toFixed(2)} to ${c.right.toFixed(2)}`);
       }
     }
@@ -132,11 +140,13 @@ describe.skipIf(!chrome || !staged)('Model Lab links', () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 700, height: 900, deviceScaleFactor: 1, mobile: true });
     const cropped: string[] = [];
     for (const model of ['compactSuv', 'threeRowSuv', 'electricHatch', 'hatchback', 'midsizeSedan', 'minivan', 'fullSizeSuv', 'offroadSuv', 'electricCrosshatch']) {
+      await send('Page.navigate', { url: 'about:blank' });
+      await until<string>('location.href', href => href === 'about:blank', 'a blank page');
       await send('Page.navigate', { url: `${server.resolvedUrls!.local[0]}models.html?v=${model}` });
-      await car(model);
+      await framed(model);
       for (const view of ['¾ front', 'Side', 'Rear', 'Front', 'Top']) {
         await click('#views button', view);
-        const c = (await read<Car>(CAR.replace('!lab?.framed()', '!lab')))!;
+        const c = await framed(model, view);
         if (c.left < -1 || c.right > 1 || c.bottom < -1 || c.top > 1) cropped.push(`${model} ${view} ${c.left.toFixed(2)} to ${c.right.toFixed(2)}`);
       }
     }
