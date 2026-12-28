@@ -4,7 +4,7 @@ import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
 import { surfaces } from '../../materials';
 import { Builder, compactAttributes, rng, type P2 } from '../../vignette/geom';
 import type { VBuilding } from '../../vignette/world';
-import { boxInstances, deck, groundFrom, labStage, lowestGround, massing, rect, type Placed } from './mall-kit';
+import { boxInstances, deck, groundFrom, labStage, lowestGround, massing, rect, type Ground, type Placed } from './mall-kit';
 
 /**
  * Phipps Plaza with One Phipps Plaza, the Nobu Hotel and the fitness block between them. Local +u
@@ -101,7 +101,17 @@ function dome(body: Builder, lights: Builder, low: boolean) {
   }
 }
 
-function instances(low: boolean) {
+/** City placement: the drawn terrain replaces the lab's grid, and only what stands clear of
+ * other mapped buildings is drawn. The lab model is unchanged without it. */
+export interface PhippsSite {
+  ground: Ground;
+  /** Wall feet, below every point of the site. */
+  floor: number;
+  /** East edge of the parking deck, clear of the mapped tower inside the lab's rectangle. */
+  deckEast: number;
+}
+
+function instances(low: boolean, deckEast: number) {
   const random = rng(3500);
   const list: Placed[] = [];
   // Roof plant on the mall, away from the rooflights.
@@ -123,11 +133,11 @@ function instances(low: boolean) {
   }
   // Deck light poles.
   const lamps: Placed[] = [];
-  for (let u = -172; u < -108; u += 30) for (let v = 52; v < 116; v += 30) lamps.push({ u, y: 12.5, v, size: [.3, 7, .3], colour: '#55595c' });
+  for (let u = -172; u < deckEast - 4; u += 30) for (let v = 52; v < 116; v += 30) lamps.push({ u, y: 12.5, v, size: [.3, 7, .3], colour: '#55595c' });
   list.push(...lamps);
   if (!low) {
     const cars = ['#e7e8e6', '#262a2e', '#8d949a', '#a4453d', '#3d5f86', '#c9c7bf'];
-    for (let v = 48; v < 118; v += 17) for (let u = -176; u < -110; u += 2.9) {
+    for (let v = 48; v < 118; v += 17) for (let u = -176; u < deckEast - 6; u += 2.9) {
       if (random() > .22) continue;
       list.push({ u, y: 9.75, v, size: [1.9, 1.3, 4.5], colour: cars[Math.floor(random() * cars.length)] });
     }
@@ -136,45 +146,54 @@ function instances(low: boolean) {
 }
 
 /** A six-storey-style massing per building for distance, under 100 triangles. */
-export function phippsFarForm() {
-  return massing(phippsGround, [
+export function phippsFarForm(ground: Ground = phippsGround, deckEast = -104) {
+  return massing(ground, [
     [-78, -15, 28, 68, 27.1, roofWhite], [28, -124, 132, 69, 20, roofWhite], [43, 69, 115, 123, 20, roofWhite],
     [-112, -76, -50, -32, TOWER_TOPS.onePhipps, '#7f9aa8'], [-178, -92, -140, -40, TOWER_TOPS.nobu, '#3b3d40'],
-    [-148, -12, -88, 22, TOWER_TOPS.fitness, '#8a8580'], [-184, 40, -104, 124, 9, deckTop],
+    [-148, -12, -88, 22, TOWER_TOPS.fitness, '#8a8580'], [-184, 40, deckEast, 124, 9, deckTop],
   ], stone);
 }
 
-export function createPhippsPlaza(low: boolean, far = false) {
-  const site: VBuilding = { id: 'lab:phipps-plaza', rings: [rect(-190, -130, 135, 126)], h: null, floors: null };
-  const shell = localLandmarkShell([site], site, 'Phipps Plaza', [0, 0], PHIPPS_FRAME.axis, [], 0, 0)!;
+export function createPhippsPlaza(low: boolean, far = false, site?: PhippsSite) {
+  const ground = site?.ground ?? phippsGround, deckEast = site?.deckEast ?? -104;
+  const lot: VBuilding = { id: 'lab:phipps-plaza', rings: [rect(-190, -130, 135, 126)], h: null, floors: null };
+  const shell = localLandmarkShell([lot], lot, 'Phipps Plaza', [0, 0], PHIPPS_FRAME.axis, [], 0, 0)!;
   const { body, lights, prism, facade, paint } = shell;
   const angle = Math.atan2(PHIPPS_FRAME.axis[1], PHIPPS_FRAME.axis[0]);
   if (far) {
     const group = new Group();
     group.name = 'Phipps Plaza far form';
     group.rotation.y = -angle;
-    group.add(new Mesh(compactAttributes(phippsFarForm().geometry()), new StaticLandmarkMaterial()), labStage(phippsGround, 240, 180));
+    group.add(new Mesh(compactAttributes(phippsFarForm(ground, deckEast).geometry()), new StaticLandmarkMaterial()));
+    if (!site) group.add(labStage(phippsGround, 240, 180));
     return { group, setNight() {} };
   }
-  const base = (plan: P2[]) => lowestGround(phippsGround, plan);
-  const grade = (plan: P2[]) => Math.max(...plan.map(([u, v]) => phippsGround(u, v))) + .6;
+  const base = (plan: P2[]) => site?.floor ?? lowestGround(ground, plan);
+  const grade = (plan: P2[]) => Math.max(...plan.map(([u, v]) => ground(u, v))) + .6;
   const edges = (plan: P2[]) => plan.map((a, i) => [a, plan[(i + 1) % plan.length]] as const);
   const length = ([a, b]: readonly [P2, P2]) => Math.hypot(b[0] - a[0], b[1] - a[1]);
   const stucco = surfaces.stucco({ strength: .8 });
 
   // The mall: brick lower storey, pale stone above and a pale parapet, with shopfront glass.
   for (const { plan, top, roof } of MALL) {
-    const lo = base(plan), sill = grade(plan);
+    const lo = base(plan);
     prism(plan, lo, top, stone, roof, { wall: stucco });
     for (const edge of edges(plan)) {
-      const [[a, b], [c, d]] = edge;
-      body.quad([a, top, b], [a, top + .9, b], [c, top + .9, d], [c, top, d], '#e3ded0');
+      const [[a0, b0], [c0, d0]] = edge;
+      body.quad([a0, top, b0], [a0, top + .9, b0], [c0, top + .9, d0], [c0, top, d0], '#e3ded0');
       if (length(edge) < 14) continue;
-      const dx = c - a, dz = d - b, l = Math.hypot(dx, dz), out: P2 = [dz / l * .09, -dx / l * .09];
-      paint(surfaces.brick(), () => body.quad([a + out[0], lo, b + out[1]], [a + out[0], sill + 4.6, b + out[1]],
-        [c + out[0], sill + 4.6, d + out[1]], [c + out[0], lo, d + out[1]], brick));
-      facade([a + out[0], b + out[1]], [c + out[0], d + out[1]], sill, sill + 3.8, 1, low ? 11 : 5, .62, .85, storefront, .55);
-      facade([a, b], [c, d], sill + 7, sill + 9.6, 1, low ? 14 : 7, .45, .7, storefront, .12);
+      // On the drawn hillside the shopfronts step with the ground, in runs short enough to follow it.
+      const runs = site ? Math.ceil(length(edge) / 24) : 1;
+      for (let i = 0; i < runs; i++) {
+        const at = (k: number): P2 => [a0 + (c0 - a0) * k / runs, b0 + (d0 - b0) * k / runs];
+        const [a, b] = at(i), [c, d] = at(i + 1);
+        const sill = site ? Math.max(ground(a, b), ground(c, d)) + .6 : grade(plan);
+        const dx = c - a, dz = d - b, l = Math.hypot(dx, dz), out: P2 = [dz / l * .09, -dx / l * .09];
+        paint(surfaces.brick(), () => body.quad([a + out[0], lo, b + out[1]], [a + out[0], sill + 4.6, b + out[1]],
+          [c + out[0], sill + 4.6, d + out[1]], [c + out[0], lo, d + out[1]], brick));
+        facade([a + out[0], b + out[1]], [c + out[0], d + out[1]], sill, sill + 3.8, 1, low ? 11 : 5, .62, .85, storefront, .55);
+        facade([a, b], [c, d], sill + 7, sill + 9.6, 1, low ? 14 : 7, .45, .7, storefront, .12);
+      }
     }
   }
   for (const { plan, base: lo, top, roof } of PATCHES) prism(plan, lo, top, stone, roof, { wall: stucco });
@@ -231,15 +250,17 @@ export function createPhippsPlaza(low: boolean, far = false) {
     body.quad(at(4, -1.6), at(4, 1.6), at(34, 1.6), at(34, -1.6), '#4ea3b8');
   }
   // The low dark restaurant wing beside the hotel, and the curved parking deck to the south-west.
-  prism([[-176, -30], [-160, -32], [-150, -16], [-158, -4], [-172, -12]], base(rect(-176, -32, -150, -4)), 3.5, '#4a4642', '#3f4347');
-  deck(body, lights, phippsGround, rect(-184, 40, -104, 124), 9);
+  // In City a mapped parking block stands where the wing would, so the wing is left out.
+  if (!site) prism([[-176, -30], [-160, -32], [-150, -16], [-158, -4], [-172, -12]], base(rect(-176, -32, -150, -4)), 3.5, '#4a4642', '#3f4347');
+  deck(body, lights, ground, rect(-184, 40, deckEast, 124), 9);
 
-  const units = instances(low);
+  const units = instances(low, deckEast);
   for (const { u, v } of units.lamps) {
     lights.quad([u - 1.3, 16, v - 1.3], [u - 1.3, 16, v + 1.3], [u + 1.3, 16, v + 1.3], [u + 1.3, 16, v - 1.3], '#d9dcd6');
   }
   const result = shell.finish('#ffe6bd', .55);
   result.group.traverse(object => { if (object instanceof Mesh) compactAttributes(object.geometry); });
-  result.group.add(units.mesh, labStage(phippsGround, 240, 180));
+  result.group.add(units.mesh);
+  if (!site) result.group.add(labStage(phippsGround, 240, 180));
   return { group: result.group, setNight: result.setNight };
 }

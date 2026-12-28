@@ -1,0 +1,59 @@
+import { Box3, PerspectiveCamera, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { phippsCityGround, phippsForm, phippsSpec } from './phipps';
+import { formCost, StripLandmark } from './strip-landmark';
+import { Selection } from './selection';
+import { landOriginY } from './upload';
+
+const tiers = ['low', 'high'] as const;
+
+describe('Phipps Plaza on the strip', () => {
+  it('holds its forms inside their reservations, the far one under 100 triangles', () => {
+    for (const tier of tiers) {
+      const spec = phippsSpec(tier);
+      for (const [near, room] of [[true, spec.nearCost], [false, spec.farCost]] as const) {
+        const { geometry } = phippsForm(tier, near), held = formCost(geometry);
+        console.info(tier, near ? 'near' : 'far', held.triangles, 'triangles', held.bytes, 'bytes');
+        expect(held.triangles).toBeLessThanOrEqual(room.triangles);
+        expect(held.bytes).toBeLessThanOrEqual(room.bytes);
+        if (!near) expect(held.triangles).toBeLessThan(100);
+        geometry.dispose();
+      }
+    }
+  });
+
+  // The 39-vertex generic ring in leaf 0/41/26 that this replaces.
+  it('stands on the footprint it replaces', () => {
+    const spec = phippsSpec('low'), selection = new Selection('low');
+    const landmark = new StripLandmark(spec, { value: 0 }, selection, null);
+    landmark.updateMatrixWorld(true);
+    const camera = new PerspectiveCamera();
+    camera.position.set(spec.origin[0], 200, spec.origin[2]);
+    landmark.update(camera);
+    const near = landmark.children.find(child => child.visible)!;
+    near.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(near, true);
+    expect(box.min.x).toBeLessThan(2593.4);
+    expect(box.max.x).toBeGreaterThan(2849);
+    expect(box.min.z).toBeLessThan(-11100);
+    expect(box.max.z).toBeGreaterThan(-10858);
+    // Roofs are absolute 3DEP heights; the walls reach below every point of the site.
+    expect(box.min.y).toBeCloseTo(landOriginY + 294 - 6, 1);
+    landmark.dispose();
+  });
+
+  it('seats its shopfronts on the drawn ground along the west front', () => {
+    const { geometry } = phippsForm('low', true), p = geometry.attributes.position;
+    const v = new Vector3();
+    for (const [u, w] of [[-72, 5], [-62, -13], [-90, 38]]) {
+      const ground = phippsCityGround(u, w);
+      let lowest = Infinity;
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i);
+        // Shopfront glass stands 16 cm off the wall.
+        if (Math.hypot(v.x - u, v.z - w) < 8 && v.y > ground) lowest = Math.min(lowest, v.y);
+      }
+      expect(lowest - ground, `sill at ${u},${w}`).toBeLessThan(1.5);
+    }
+  });
+});
