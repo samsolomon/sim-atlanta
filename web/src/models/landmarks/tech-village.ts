@@ -28,8 +28,11 @@ const REAR: P2[] = [[19.6, 0], [33.4, -43.5], [-27.8, -32]];
 export const SILVER = PALETTE.metal.silver, GLASS = '#393029', BRICK = '#a37a65';
 const DECK = '#9a9890', WHITE = '#e3e4e0', METAL = '#6f767d', NAME = '#23262b', PAVING = '#bdb9ae';
 const MULLION = '#6a5f52', JOINT = '#8b929d', SOFFIT = '#c9cac5', CEILING = '#77756f', GARAGE = '#2e2d2b', ASPHALT = '#55544f';
-/** The drive under the southeast end: east of `x`, back to `z`, under a ceiling at `height`. */
-export const DRIVE = { x: 11.5, z: -16, height: 4.2 };
+/**
+ * The drive under the southeast end: east of `x`, back to `z`, under a ceiling at `height`. On the
+ * brick side it is open higher, to `open`: the underside of the lowest silver band over the front.
+ */
+export const DRIVE = { x: 11.5, z: -16, height: 4.2, open: 8 };
 /** Round silver columns along the overhang; the last one stands at the corner over the drive. */
 export const COLUMNS: P2[] = [[-6, -2.4], [2.5, -5], [11.5, -3.4], [19, -.7]];
 /** Floors above the two-storey colonnade: each a silver band and then dark ribbon glass. */
@@ -119,18 +122,16 @@ function building(shell: Shell, low: boolean) {
     }
   }
 
-  // The inner end of the recess, and the glazed floor over the drive at the corner.
+  // The inner end of the recess. Its other end is open to the side, over the drive.
   const first = banded.findIndex((p, i) => i >= LENOX.length - 1 && p[0] > -9);
   const [x0, z0] = banded[first], [x1, z1] = banded[banded.length - 1];
   wall([x0, z0 - 4], [x0, z0], 0, 8, GLASS);
-  wall([x1, z1 - 4], [x1, z1], 5.2, 8, GLASS);
-  metal([x1, z1 - 4], [x1, z1], 4.2, 5.2);
-
   // Southeast side and back: brown brick bands between dark ribbon windows. The side stands on
   // the drive's ceiling as far back as the drive goes.
   const [corner, back] = REAR;
   const turn: P2 = [corner[0] + (back[0] - corner[0]) * DRIVE.z / (back[1] - corner[1]), DRIVE.z];
-  const runs: [P2, P2, number][] = [[corner, turn, DRIVE.height], [turn, back, 0], [back, REAR[2], 0]];
+  // As far back as the drive, the brick starts at the lowest silver band; behind that pier, at the ground.
+  const runs: [P2, P2, number][] = [[corner, turn, DRIVE.open], [turn, back, 0], [back, REAR[2], 0]];
   for (const [a, b, foot] of runs) {
     surfaced(() => surfaces.brick({ colour: 'brown' }), () => wall(a, b, foot, ROOF, BRICK));
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]), run = [a, b];
@@ -144,8 +145,15 @@ function building(shell: Shell, low: boolean) {
       }
     }
   }
-  // The side wall slants outward going back, so the ceiling takes one more wedge to reach it.
-  body.tri([corner[0], DRIVE.height, corner[1]], [turn[0], DRIVE.height, turn[1]], [corner[0], DRIVE.height, DRIVE.z], CEILING);
+  // Under the cut: the two floors over the drive end in a face set in from the brick (which slants
+  // outward going back), a soffit runs from that face out to the wall, and a silver return edges it.
+  wall([x1, DRIVE.z], [x1, z1 - 4], 5.2, DRIVE.open, GLASS);
+  metal([x1, DRIVE.z], [x1, z1 - 4], DRIVE.height, 5.2);
+  lights.tri([corner[0], DRIVE.open, corner[1]], [turn[0], DRIVE.open, turn[1]], [x1, DRIVE.open, DRIVE.z], SOFFIT);
+  const edge = [corner, turn], reach = Math.hypot(corner[0] - turn[0], corner[1] - turn[1]);
+  metal(along(edge, 0, .12), along(edge, reach, .12), DRIVE.open, DRIVE.open + .35);
+  // The wall at the back of the drive closes the two floors' height too.
+  wall([x1, DRIVE.z], [turn[0], DRIVE.z], DRIVE.height, DRIVE.open, GARAGE);
   // The drive's back and inner walls, under the building.
   const inner = front.findIndex(p => p[0] > DRIVE.x);
   const [p, q] = [front[inner - 1], front[inner]];

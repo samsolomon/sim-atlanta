@@ -44,19 +44,34 @@ At Low there is no sheen: the bands and columns are the same silver colour on th
 ## Cost
 | Form | Triangles | Draws | Geometry bytes (packed) |
 |---|---|---|---|
-| Low | 742 | 2 | 40,068 |
+| Low | 744 | 2 | 40,176 |
 | High | 2,281 | 2 | 177,918 |
 | Far (`createTechVillageFar`) | 52 | 1 | 2,808 |
 
 No textures. Library surfaces (brick, metal) on High only. Low grew by 200 triangles for the sign letters.
-Running total against the 21,932 Low join budget (worker B): 742 full form, 52 far form;
-cumulative 1,842 with the Theatre (882) and the Big Fish (218).
+Running total against the 21,932 Low join budget (worker B): 744 full form, 52 far form;
+cumulative 1,844 with the Theatre (882) and the Big Fish (218).
 
 ## What is in it
 - Silver bands and dark bronze ribbon glass along the whole Lenox Road side, round the curved corner and along
   the wavy front, with the building's name on the top band at both ends. No logo.
 - Two recessed lower floors behind round silver columns. At the southeast end the ground floor is open: a drive
-  runs under the floor above, past a corner column.
+  runs under the floor above, past a corner column. On the brick side the drive is open up to the underside of the
+  lowest silver band (8 m), from the corner back to the first full-height brick pier (16 m), with a soffit, a silver
+  edge and the two recessed floors set in under it. Before this the brick hung to 4.2 m there (742 triangles Low,
+  2,281 High, 2 draws).
+  **Open question for Sam:** the brick-side aerial may disagree. Trees hide most of the lower side wall, but about a
+  third of the way back a brick band shows one level below the lowest silver band (read by following the bands
+  round the corner, so not certain), within the stretch now opened unless the drive is shorter than modelled. A
+  pale post shows there too, running behind the brick bands; it is not clearly a column at the back of the
+  opening, so none is added. The opening follows Sam's mark-up.
+  The old ceiling wedge out to the brick line at 4.2 m is gone (it showed as a shelf across the opening); past the
+  glazed face the drive is now covered by the soffit at 8 m, and the roof test expects that. The new soffit is lit,
+  like the front one, which the dusk photo shows lit; no photo shows the underside on the brick side. Night views
+  (`village-drive-{front,side,under,underfront}-night-{high,low}.jpg`, before left and after right; the `under`
+  pairs look up from near the ground) show it covers none of the recessed face and is hidden from the higher
+  cameras. The recessed face on the brick side has no lit panes, so from the ground the soffit is the only light
+  in that opening.
 - Single-slope metal roofs on the roof houses. Read from the walls' top edges in the two aerials: the tall house
   steps up to the southeast in two sheds, the small one falls to the southeast, the long one to the northwest.
   The heights and pitches are estimates.
@@ -83,7 +98,7 @@ the name sign are nearly invisible at both tiers, and the columns glow amber wit
 ## Dimensions
 - From OSM: way 244094458 (footprint, five levels). The front curve is smoothed from that outline and photos.
 - Estimated: floors 4 m, roof 21.6 m, roof houses to 27.4 m, 4 m recess, the drive (16 m deep from x = 11.5,
-  4.2 m high), column, umbrella and patio positions, name signs 16 m long.
+  4.2 m high, open to 8 m on the brick side), column, umbrella and patio positions, name signs 16 m long.
 - The roof deck, plant and forecourt are simplified; tenant signs are left off.
 
 ## Left for placement
@@ -94,4 +109,6 @@ the forecourt, the raised terrace and the hedges are not modelled. The far form 
 All are renders of the model; no photo is committed. The photos they are compared with are linked under Sources.
 `docs/log/lab-village/village-*.jpg`: `village-day-quarter` and `village-night` match aerial 1,
 `village-day-front` and `village-night-front` match aerial 2. Builder hours: about 0.9 over both rounds (estimate).
+`village-drive-{front,side}-{high,low}.jpg` show the side opening before (left) and after (right): `front` is the
+`village-day-front` camera, `side` a lower view from the drive side.
 `village-before-after-*.jpg` are the previous head (left) and this one (right) from the same cameras.
