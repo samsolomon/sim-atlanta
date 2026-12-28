@@ -105,7 +105,7 @@ it('lights the stopped lead car behind a scheduled streetcar and clears its lamp
   }
   try {
     const held=leadCar(departure-1000);
-    expect(held.x).toBeCloseTo(43.598,2); // half a compact SUV (4.694 m) behind the stop
+    expect(held.x).toBeCloseTo(43.240,2); // half a midsize pickup (5.410 m) behind the stop
     expect(leadCar(departure-250)).toEqual(held);
     expect(held.brake).toBe(1);
     const moving=leadCar(departure+250);
