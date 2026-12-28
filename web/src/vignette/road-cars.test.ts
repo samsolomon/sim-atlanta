@@ -60,10 +60,29 @@ describe.each(cars)('$name', ({ build, size, paints, tub }) => {
         expect(Math.abs(hit([s * 4, .60, z], [-s, 0, 0])?.x ?? 0), `side ${z}`).toBeGreaterThan(size.width / 2 - .24);
         expect(hit([s * .31, 5, z], [0, -1, 0])?.y ?? 0, `top ${z}`).toBeGreaterThan(.6);
       }
-      // A gap at a seam shows the dark tub inside, so nothing seen from above may be as low as its top.
-      for (let z = -half + .36; z < half - .36; z += .021) for (let x = .04; x < size.width / 2 - .05; x += .03)
-        if (x < .6 || Math.abs(z) < half - .9)
-          expect(hit([x, 5, z], [0, -1, 0])?.y ?? 0, `seam ${x} ${z}`).toBeGreaterThan(tub + .002);
+      // A gap at a seam shows the dark tub inside. Slice the car across, and look down every 2 mm:
+      // nothing seen between two higher panels may be as low as the tub's top.
+      const p = g.getAttribute('position'), ix = g.index!.array;
+      for (let z = -half + .36; z < half - .36; z += .021) {
+        const top = new Float32Array(500).fill(-1);
+        for (let f = 0; f < ix.length; f += 3) {
+          // The mirrors stand clear of the body, with air between.
+          if ([0, 1, 2].every(k => p.getX(ix[f + k]) > size.width / 2 - .06)) continue;
+          const cut: number[][] = [];
+          for (let k = 0; k < 3; k++) {
+            const [i, j] = [ix[f + k], ix[f + (k + 1) % 3]], [a, b] = [p.getZ(i) - z, p.getZ(j) - z];
+            if ((a > 0) !== (b > 0)) { const t = a / (a - b); cut.push([p.getX(i) + (p.getX(j) - p.getX(i)) * t, p.getY(i) + (p.getY(j) - p.getY(i)) * t]); }
+          }
+          if (cut.length < 2) continue;
+          const [l, r] = cut.sort((m, n) => m[0] - n[0]);
+          for (let n = Math.max(0, Math.ceil(l[0] / .002)); n <= Math.min(499, Math.floor(r[0] / .002)); n++)
+            top[n] = Math.max(top[n], l[1] + (r[1] - l[1]) * (n * .002 - l[0]) / Math.max(1e-9, r[0] - l[0]));
+        }
+        // At the rounded corners the lamps wrap round and stand a little proud, so only the middle counts.
+        let outer = Math.abs(z) > half - .6 ? 300 : 499;
+        while (outer && (outer * .002 > size.width / 2 - .06 || top[outer] < tub + .03)) outer--;
+        for (let n = 0; n < outer; n++) expect(top[n], `seam ${n * .002} ${z}`).toBeGreaterThan(tub + .002);
+      }
       for (let x = -.6; x <= .6; x += .11) for (const e of [-1, 1])
         expect(e * (hit([x, .7, e * 6], [0, 0, -e])?.z ?? 0), `end ${x}`).toBeGreaterThan(half - .35);
     }

@@ -218,7 +218,8 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
     .filter(z => z > lo && z < hi).sort((a, b) => a - b);
   // The hood, the shelf and the deck are cut at the table stations only. The side's top edge keeps to
   // their straight edges in between, so no gap opens along the shoulder.
-  const nodes = [ends[0][0], ...tableZ.filter(z => z > ends[0][0] && z < ends[0][1]).sort((a, b) => a - b), ends[0][1]];
+  // A station too close to an end is left out of all of them.
+  const nodes = [ends[0][0], ...tableZ.filter(z => z > ends[0][0] + .06 && z < ends[0][1] - .06).sort((a, b) => a - b), ends[0][1]];
   const shoulder = (z: number) => {
     const i = Math.max(1, nodes.findIndex(n => n >= z - 1e-9)), [a, b] = [nodes[i - 1], nodes[i]], f = (z - a) / (b - a);
     const [p, q] = [body(a), body(b)];
@@ -334,7 +335,7 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
   const hoodAcross = near ? [0, .35, .62, .80, .91, .975, 1] : [0, .62, .93, 1];
   const cowl = front(0) - .06, deck = rear(0) + .06;
   for (const [e, dir, inner] of [[1, 1, cowl], [0, -1, deck]] as const) {
-    const edge = ends[0][e], list = tableZ.filter(z => dir * z > dir * inner + .05 && dir * z < dir * edge - .06);
+    const edge = ends[0][e], list = tableZ.filter(z => dir * z > dir * inner + (near ? .012 : .05) && dir * z < dir * edge - .06);
     const zs = [inner, ...list].sort((a, b) => dir * (a - b));
     for (const s of [-1, 1]) {
       const row = (z: number) => hoodAcross.map((t): V => {
