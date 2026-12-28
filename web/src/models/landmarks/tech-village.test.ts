@@ -1,4 +1,4 @@
-import { Box3, BufferGeometry, Color, Mesh, MeshLambertMaterial, Raycaster, Vector3 } from 'three';
+import { Box3, BufferGeometry, Color, Mesh, MeshLambertMaterial, Plane, Raycaster, Vector3 } from 'three';
 import { SURFACE_KINDS } from '../../materials';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
@@ -135,13 +135,35 @@ describe('Atlanta Tech Village in the Model Lab', () => {
   });
 
   it.each([true, false])('meets the top of every house wall with its roof (low=%s)', low => {
-    // Down from `from`: the upper house's eave hangs over the lower roof, so that wall is probed from under it.
-    const roofAt = (x: number, z: number, from = 40) => from - probe(low, [x, from, z], [0, -1, 0]).distance;
-    // Just inside each low and high wall: [x, z, the wall's top there].
-    const tip = PENTHOUSE_TOP - .3 * (PENTHOUSE_TOP - 26.4) / 4.8;
-    for (const [x, z, top] of [[-4.999, -18, 24.6], [-.501, -18, 26], [-.499, -20, 26.4], [3.999, -20, tip],
-      [-18.999, -11, 24.6], [-14.001, -11, 23.6], [11.001, -20, 23.5], [15.499, -20, 25]]) {
-      expect(roofAt(x, z, x === -.501 ? 26.2 : 40), `roof at ${x}`).toBeCloseTo(top, 2);
+    const model = createLandmarkScene('tech-village', low);
+    const vertices: { at: Vector3; white: boolean; metal: boolean }[] = [];
+    const color = new Color(), is = (hex: string) => new Color(hex).toArray().every((v, i) => Math.abs(v - color.toArray()[i]) < .02);
+    for (const mesh of model.group.children as Mesh[]) {
+      const position = mesh.geometry.getAttribute('position'), colors = mesh.geometry.getAttribute('color');
+      for (let i = 0; i < position.count; i++) {
+        color.fromBufferAttribute(colors, i);
+        vertices.push({ at: new Vector3().fromBufferAttribute(position, i), white: is('#e3e4e0'), metal: is('#6f767d') });
+      }
+    }
+    model.dispose();
+    const over = (v: Vector3, x: number, z: number) => Math.abs(v.x - x) < .001 && Math.abs(v.z - z) < .001;
+    // Each house's walls, and how far its roof hangs past the last one.
+    for (const [x0, x1, z0, z1, past] of [[-5, -.5, -23, -14, 0], [-.5, 4, -25, -16, .3], [-19, -14, -14, -9, .3], [11, 15.5, -25, -16, .3]]) {
+      // The roof is the plane through its eave corners.
+      const eave = [[x0 - .3, z0 - .3], [x0 - .3, z1 + .3], [x1 + past, z1 + .3], [x1 + past, z0 - .3]].map(([x, z]) => {
+        const found = vertices.find(v => v.metal && over(v.at, x, z) && v.at.y > ROOF);
+        expect(found, `eave corner ${x}, ${z}`).toBeDefined();
+        return found!.at;
+      });
+      const plane = new Plane().setFromCoplanarPoints(eave[0], eave[1], eave[2]);
+      expect(Math.abs(plane.distanceToPoint(eave[3])), 'flat roof').toBeLessThan(.01);
+      const roofAt = (x: number, z: number) => -(plane.constant + plane.normal.x * x + plane.normal.z * z) / plane.normal.y;
+      for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x1, z0]]) {
+        // Every white vertex above the deck at this corner is the top of one of the house's two walls there.
+        const tops = vertices.filter(v => v.white && over(v.at, x, z) && v.at.y > ROOF);
+        expect(tops.length, `wall tops at ${x}, ${z}`).toBeGreaterThan(0);
+        for (const { at } of tops) expect(Math.abs(at.y - roofAt(x, z)), `wall top ${at.y} at ${x}, ${z}`).toBeLessThan(.01);
+      }
     }
   });
 
