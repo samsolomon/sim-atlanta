@@ -3,6 +3,7 @@ import { createArmourShop } from './landmarks/armour-shop';
 import { createBigFish } from './landmarks/big-fish';
 import { createBuckheadTheatre } from './landmarks/buckhead-theatre';
 import { createSovereign } from './landmarks/sovereign';
+import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
 
 type LandmarkView = { pos: [number, number, number]; target: [number, number, number]; fov: number };
@@ -61,6 +62,18 @@ export const LANDMARKS = {
       Top: { pos: [4, 373, .01], target: [4, 45, 0], fov: 39 },
     },
     build: createSovereign,
+  },
+  'tech-village': {
+    name: 'Atlanta Tech Village',
+    description: 'The five-storey startup office at Piedmont and Lenox roads, with its wavy silver bands.',
+    views: {
+      '¾ front': { pos: [-58, 42, 70], target: [0, 10, -10], fov: 36 },
+      Front: { pos: [-4, 18, 84], target: [-2, 11, -6], fov: 36 },
+      Side: { pos: [88, 36, 30], target: [8, 10, -16], fov: 36 },
+      Rear: { pos: [10, 46, -120], target: [2, 9, -20], fov: 36 },
+      Top: { pos: [0, 160, -15.99], target: [0, 0, -16], fov: 34 },
+    },
+    build: createTechVillage,
   },
   terminus: {
     name: 'Terminus',
