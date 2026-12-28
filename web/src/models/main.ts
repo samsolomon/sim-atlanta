@@ -18,6 +18,8 @@ import { COUPLER_GAP, planPassage, type LineProfile } from '../city/freight-cons
 import { NORCROSS_PROFILE } from '../city/brookwood-freight';
 import { s70Geometry } from '../vignette/streetcar';
 import { roadSemiGeometry, SEMI_LENGTH } from '../vignette/road-semi';
+import type { CarPaint } from '../vignette/car-parts';
+import { COMPACT_SUV, COMPACT_SUV_PAINTS, roadCompactSuvGeometry } from '../vignette/road-compact-suv';
 import { roadModelYGeometry } from '../vignette/road-model-y';
 import { CROSSOVER_LENGTH, CROSSOVER_PAINTS, roadElectricCrossoverGeometry } from '../vignette/road-electric-crossover';
 import { R2_LENGTH, R2_PAINTS, roadR2LikeGeometry } from '../vignette/road-r2-like';
@@ -93,6 +95,7 @@ const models = {
   semi589: 'Long-hood sleeper tractor · 53 ft dry van',
   modelYPremium: 'Electric crossover (2026 Premium study)',
   modelYLike: 'Electric crossover (Model Y-like)',
+  compactSuv: 'Compact SUV (CR-V-like)',
   r2Like: 'Electric SUV (R2-like)',
   robotaxi: 'Electric crossover robotaxi',
   f150: '2027 F-150 pickup',
@@ -509,6 +512,22 @@ function setJoint() {
 }
 jointSlider.oninput = setJoint;
 document.getElementById('joint-reset')!.onclick = () => { jointSlider.value = '0'; setJoint(); };
+/** A road car packed in white, painted by its instance colour as City traffic does. High and Low share the lab's Detail control. */
+function roadCar(geometry: THREE.BufferGeometry, paints: Record<string, CarPaint>, text: string, doc: string) {
+  document.getElementById('tier')!.hidden = false;
+  const car = new THREE.InstancedMesh(geometry, vehicleMaterial(night), 1);
+  car.setMatrixAt(0, new THREE.Matrix4());
+  car.setColorAt(0, new THREE.Color((paints[variantState.paint] ?? Object.values(paints)[0]).hex));
+  car.castShadow = car.receiveShadow = true;
+  cars = [car];
+  scene.add(car);
+  const blurb = document.getElementById('blurb')!;
+  blurb.textContent = text;
+  const link = document.createElement('a');
+  link.href = `https://github.com/samsolomon/sim-atlanta/blob/main/docs/${doc}`;
+  link.textContent = 'Dimensions and reference photos';
+  blurb.append(link);
+}
 function build() {
   trailer = undefined;
   strip?.dispose();
@@ -793,6 +812,12 @@ function build() {
     link.href = 'https://github.com/samsolomon/sim-atlanta/blob/main/docs/road-electric-crossover.md';
     link.textContent = 'Dimensions and photo comparison';
     blurb.append(link);
+    return;
+  }
+  if (model === 'compactSuv') {
+    const near = treeQuality === 'high';
+    roadCar(roadCompactSuvGeometry({ near }), COMPACT_SUV_PAINTS,
+      `A ${COMPACT_SUV.length.toFixed(2)} m compact SUV in the shape of a 2026 CR-V EX-L. No badges or lettering. `, 'road-compact-suv.md');
     return;
   }
   if (model === 'r2Like') {
@@ -1312,7 +1337,7 @@ function setModel(id: Model) {
     }
   }
   camera.far = id === 'crescent' ? 1800 : isLandmark(id) ? 900 : 400;
-  presets = isLandmark(id) ? LANDMARKS[id].views : id === 'freightIntermodal' ? STRIP_VIEWS : isMaterial(id) ? MATERIAL_VIEWS : isHouse(id) ? HOUSE_VIEWS : isLandscape(id) ? LANDSCAPE_VIEWS : id === 'crescent' || id === 's70' || isFreightModel(id) || isPassengerUnit(id) ? passengerViews : ({ cq400: TRAIN_VIEWS, xn40: BUS_VIEWS, xn40Rapid: BUS_VIEWS, xpressCoach: BUS_VIEWS, xe60: passengerViews, semi589: SEMI_VIEWS, f150: PICKUP_VIEWS, r2Like: R2_VIEWS, robotaxi: TAXI_VIEWS, modelYLike: CROSSOVER_VIEWS, modelYPremium: CROSSOVER_VIEWS, walker: FIGURE_VIEWS, cyclist: FIGURE_VIEWS, generic: TRAIN_VIEWS, ginkgo: TRAIN_VIEWS } as Record<string, Record<string, ViewPreset>>)[id];
+  presets = isLandmark(id) ? LANDMARKS[id].views : id === 'freightIntermodal' ? STRIP_VIEWS : isMaterial(id) ? MATERIAL_VIEWS : isHouse(id) ? HOUSE_VIEWS : isLandscape(id) ? LANDSCAPE_VIEWS : id === 'crescent' || id === 's70' || isFreightModel(id) || isPassengerUnit(id) ? passengerViews : ({ cq400: TRAIN_VIEWS, xn40: BUS_VIEWS, xn40Rapid: BUS_VIEWS, xpressCoach: BUS_VIEWS, xe60: passengerViews, semi589: SEMI_VIEWS, f150: PICKUP_VIEWS, compactSuv: R2_VIEWS, r2Like: R2_VIEWS, robotaxi: TAXI_VIEWS, modelYLike: CROSSOVER_VIEWS, modelYPremium: CROSSOVER_VIEWS, walker: FIGURE_VIEWS, cyclist: FIGURE_VIEWS, generic: TRAIN_VIEWS, ginkgo: TRAIN_VIEWS } as Record<string, Record<string, ViewPreset>>)[id];
   modelSelect.value = entry;
   renderingButtons();
   document.querySelectorAll<HTMLButtonElement>('[data-model]').forEach(button =>
@@ -1371,7 +1396,7 @@ function variantControls() {
   document.getElementById('title')!.textContent = title;
   document.title = title + ' · Model Lab · Sim Atlanta';
 }
-for (const [group, ids] of [['vehicles', ['cq400', 's70', 'xn40', 'xn40Rapid', 'xpressCoach', 'xe60', 'semi589', 'f150', 'modelYLike', 'modelYPremium', 'r2Like', 'robotaxi', ...Object.keys(freightModels) as (keyof typeof freightModels)[], ...Object.keys(stockNames) as (keyof typeof stockNames)[], 'crescent']], ['consists', ['freightIntermodal']], ['people', ['walker', 'cyclist']], ['trees', ['generic', 'ginkgo', ...LOOKS.map(l => l.species.id as Model), 'lineup' as Model]], ['landscape', Object.keys(LANDSCAPE_KINDS) as LandscapeKind[]], ['houses', Object.keys(HOUSE_KINDS) as HouseKind[]], ['landmarks', Object.keys(LANDMARKS)], ['materials', Object.keys(MATERIAL_KINDS) as MaterialKind[]]] as const) {
+for (const [group, ids] of [['vehicles', ['cq400', 's70', 'xn40', 'xn40Rapid', 'xpressCoach', 'xe60', 'semi589', 'f150', 'compactSuv', 'modelYLike', 'modelYPremium', 'r2Like', 'robotaxi', ...Object.keys(freightModels) as (keyof typeof freightModels)[], ...Object.keys(stockNames) as (keyof typeof stockNames)[], 'crescent']], ['consists', ['freightIntermodal']], ['people', ['walker', 'cyclist']], ['trees', ['generic', 'ginkgo', ...LOOKS.map(l => l.species.id as Model), 'lineup' as Model]], ['landscape', Object.keys(LANDSCAPE_KINDS) as LandscapeKind[]], ['houses', Object.keys(HOUSE_KINDS) as HouseKind[]], ['landmarks', Object.keys(LANDMARKS)], ['materials', Object.keys(MATERIAL_KINDS) as MaterialKind[]]] as const) {
   const list = document.getElementById(group)!;
   const options = document.createElement('optgroup');
   options.label = list.querySelector('h2')!.textContent!;

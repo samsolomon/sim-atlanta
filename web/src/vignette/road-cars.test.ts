@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { PAINT, carKit, carStats, farCarGeometry, packCar, strip } from './car-parts';
+import { COMPACT_SUV, COMPACT_SUV_PAINTS, roadCompactSuvGeometry } from './road-compact-suv';
+
+const cars = [
+  { name: 'compact SUV', build: roadCompactSuvGeometry, size: COMPACT_SUV, paints: COMPACT_SUV_PAINTS },
+];
+
+describe.each(cars)('$name', ({ build, size, paints }) => {
+  const low = build({ near: false }), high = build();
+  it('keeps its Low and High budgets', () => {
+    const l = carStats(low), h = carStats(high);
+    expect(l.triangles).toBeLessThanOrEqual(700);
+    expect(l.bytes).toBeLessThanOrEqual(30_000);
+    expect(h.triangles).toBeLessThanOrEqual(4 * 700);
+    expect(h.triangles).toBeGreaterThan(l.triangles);
+  });
+  it('packs one mesh with the attributes the shared vehicle material reads', () => {
+    for (const g of [low, high]) {
+      expect(g.groups).toHaveLength(0);
+      expect(Object.keys(g.attributes).sort()).toEqual(['aKind', 'color', 'normal', 'position']);
+      expect(g.getAttribute('color').array).toBeInstanceOf(Uint8Array);
+      expect(g.getAttribute('normal').array).toBeInstanceOf(Int8Array);
+      expect(g.getAttribute('aKind').array).toBeInstanceOf(Uint8Array);
+      const kinds = new Set(g.getAttribute('aKind').array);
+      for (const kind of [0, 1, 2, 3, 4]) expect(kinds).toContain(kind);
+      expect([...g.getAttribute('position').array].every(Number.isFinite)).toBe(true);
+    }
+  });
+  it('matches the published size and stands on the ground', () => {
+    for (const g of [low, high]) {
+      g.computeBoundingBox();
+      const { min, max } = g.boundingBox!;
+      expect(min.y).toBeGreaterThan(-.002);
+      expect(min.y).toBeLessThan(.03);
+      expect(Math.abs(max.z - min.z - size.length)).toBeLessThan(.06);
+      expect(Math.abs(max.z + min.z)).toBeLessThan(.05);
+      expect(max.y).toBeGreaterThan(size.height - .03);
+      expect(max.y).toBeLessThan(size.height + .08);
+      // The body's own half width, clear of the mirrors.
+      const p = g.getAttribute('position');
+      let wide = 0;
+      for (let i = 0; i < p.count; i++) if (p.getY(i) < .9) wide = Math.max(wide, Math.abs(p.getX(i)));
+      expect(Math.abs(wide * 2 - size.width)).toBeLessThan(.05);
+      expect(max.x).toBeCloseTo(-min.x, 3);
+    }
+  });
+  it('has no hole in its shell from the sides, ends or above', () => {
+    for (const g of [low, high]) {
+      const mesh = new Mesh(g, new MeshBasicMaterial()), ray = new Raycaster(), half = size.length / 2;
+      const hit = (from: number[], dir: number[]) => { ray.set(new Vector3(...from), new Vector3(...dir)); return ray.intersectObject(mesh)[0]?.point; };
+      for (let z = -half + .35; z < half - .35; z += .137) for (const s of [-1, 1]) {
+        expect(Math.abs(hit([s * 4, .60, z], [-s, 0, 0])?.x ?? 0), `side ${z}`).toBeGreaterThan(size.width / 2 - .24);
+        expect(hit([s * .31, 5, z], [0, -1, 0])?.y ?? 0, `top ${z}`).toBeGreaterThan(.6);
+      }
+      for (let x = -.6; x <= .6; x += .11) for (const e of [-1, 1])
+        expect(e * (hit([x, .7, e * 6], [0, 0, -e])?.z ?? 0), `end ${x}`).toBeGreaterThan(half - .35);
+    }
+  });
+  it('offers five to eight paints, tinting paint only', () => {
+    expect(Object.keys(paints).length).toBeGreaterThanOrEqual(5);
+    expect(Object.keys(paints).length).toBeLessThanOrEqual(8);
+    const c = high.getAttribute('color'), kind = high.getAttribute('aKind');
+    // Paint is neutral in the mesh, so the instance colour alone decides the hue.
+    for (let i = 0; i < c.count; i++) if (kind.getX(i) === 0) { expect(c.getX(i)).toBe(c.getY(i)); expect(c.getY(i)).toBe(c.getZ(i)); }
+  });
+});
+
+it('shares one 12-triangle far box', () => {
+  const { triangles, bytes } = carStats(farCarGeometry());
+  expect(triangles).toBe(12);
+  expect(bytes).toBeLessThan(600);
+});
+
+it('cuts a band finely enough to stay on a curved surface', () => {
+  const kit = carKit(true), curved = Object.assign((u: number, v: number, lift: number) => [Math.sin(u) * (1 + lift), v, Math.cos(u) * (1 + lift)], { curved: true });
+  strip(kit, curved, [[-1.2, 1], [1.2, 1]], [[-1.2, 0], [1.2, 0]], PAINT, 1, [0, .5, 0]);
+  expect(kit.faces.length).toBeGreaterThan(6);
+  for (const { points } of kit.faces) {
+    const mid = [0, 2].map(k => points.reduce((sum, p) => sum + p[k], 0) / points.length);
+    expect(Math.hypot(...mid)).toBeGreaterThan(.99);
+  }
+  packCar(kit).dispose();
+});

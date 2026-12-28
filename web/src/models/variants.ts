@@ -5,6 +5,9 @@
  * its family with the matching control preset. Nothing here changes what City draws.
  */
 
+import type { CarPaint } from '../vignette/car-parts';
+import { COMPACT_SUV_PAINTS } from '../vignette/road-compact-suv';
+
 export interface VariantControl {
   key: string;
   legend: string;
@@ -25,6 +28,10 @@ const load = (...options: [string, string][]): VariantControl =>
 const choice = (key: string, legend: string, ...options: [string, string][]): VariantControl =>
   ({ key, legend, options: options.map(([value, label]) => ({ value, label })) });
 
+/** One button per colour in the maker's catalogue. */
+const paints = (list: Record<string, CarPaint>): VariantControl =>
+  choice('paint', 'Paint', ...Object.entries(list).map(([id, { name }]): [string, string] => [id, name]));
+
 /** Well-car container sets: lower and upper box colours. A single stack shows the lower box only. */
 export const WELL_CONTAINER_SETS: Record<string, [string, string]> = {
   whiteRed: ['#d6d4cc', '#8b3a2e'],
@@ -33,6 +40,11 @@ export const WELL_CONTAINER_SETS: Record<string, [string, string]> = {
 };
 
 export const VARIANT_FAMILIES: readonly VariantFamily[] = [
+  {
+    id: 'compactSuv', label: 'Compact SUV (CR-V-like)',
+    controls: [paints(COMPACT_SUV_PAINTS)],
+    members: [{ id: 'compactSuv', state: { paint: 'white' } }],
+  },
   {
     id: 'r2Like', label: 'Electric SUV (R2-like)',
     controls: [choice('paint', 'Paint', ['silver', 'Silver'], ['green', 'Green'], ['white', 'White'],
