@@ -8041,7 +8041,7 @@ Moving the grid pulled the road paint as much as 3.15 metres toward or away from
 
 ## 28 December 2026 · Nine minutes between two trips
 
-[The train waits in the pocket at 21:50](log/p0-turnback/night-hold.png)
+[The train waits in the pocket at 21:50](log/p0-turnback/night-hold.webp)
 
 At 21:47 on 8 January, the Red shuttle reaches Lindbergh Center. A train on the same block leaves northbound at 21:56. Fourteen pairs in the staged feed follow that nine-minute pattern. City joins the terminal calls using direction and time and labels the movement inferred. The six cars fit in the 293 m pocket south of the platforms, with about 75 m to spare at each end while the active cab changes. The unmatched 21:07 arrival heads into the mapped bore.
 
