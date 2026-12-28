@@ -348,7 +348,8 @@ export class RoadTraffic {
   private readonly meshes = new Map<Batch, THREE.InstancedMesh>();
   private readonly slots: Slot[];
   /** The SUV batch far hatches and vans may fold into, and those batches. */
-  private farSuv?: THREE.InstancedMesh;
+  /** SUV batches a far hatch or van can join, the main body first. */
+  private readonly farSuvs: THREE.InstancedMesh[] = [];
   private readonly farFolds: THREE.InstancedMesh[] = [];
   private readonly variantMeshes = new Map<VariantKind, THREE.InstancedMesh>();
   private readonly sharedSuvBodies = new Map<'electricSuv' | 'modelY', THREE.BufferGeometry>();
@@ -437,14 +438,14 @@ export class RoadTraffic {
     for (const kind of models) for (const [i, body] of [...(fleet?.[kind as BodyKind]?.map(([id]) => id) ?? [undefined])].entries()) {
       const batch: Batch = body ? `${kind as BodyKind}:${body}` : kind;
       const count = this.slots.filter(s => (s.batch ?? s.kind) === batch).length;
-      // The first SUV batch also takes far hatches and vans (drawVariants), so it is built for them alone too.
-      const takesFar = kind === 'suv' && i === 0 && variantCounts.size > 0 && this.slots.some(s => s.kind === 'suv');
-      if (!count && !takesFar) continue;
+      // An SUV batch also takes far hatches and vans (drawVariants).
+      const takesFar = kind === 'suv' && variantCounts.size > 0 && this.slots.some(s => s.kind === 'suv');
+      if (!count && !(takesFar && i === 0)) continue;
       const capacity = takesFar ? count + this.slots.filter(s => s.kind === 'hatch' || s.kind === 'van').length : count;
       const mesh = this.carMesh(body ? bodyTemplate(body, opts.quality) : carGeometry(kind), capacity, fade);
       mesh.name = kind;
       if (body) mesh.userData.body = body;
-      if (takesFar) this.farSuv = mesh;
+      if (takesFar) this.farSuvs.push(mesh);
       if (kind === 'hatch' || kind === 'van') this.farFolds.push(mesh);
       if (opts.fitWheelPlane) this.contactAxles.set(batch, outerAxles(mesh.geometry.getAttribute('position')));
       this.meshes.set(batch, mesh);
@@ -509,7 +510,8 @@ export class RoadTraffic {
   }
 
   private drawVariants(eye: THREE.Vector3, pxPerMetre: number) {
-    const suv = this.farSuv;
+    // Any SUV body on screen can take the far cars, so the fold does not wait for the main one.
+    const suv = this.farSuvs.find(mesh => mesh.count) ?? this.farSuvs[0];
     if (!this.variantMeshes.size) return false;
     const sources = [...this.variantCandidates.keys()];
     // If the SUV is present, process it first so folds append after retained instances.
@@ -544,7 +546,8 @@ export class RoadTraffic {
     if (suv?.count) for (const mesh of this.farFolds) {
       if (!mesh.count) continue;
       const matrices = mesh.instanceMatrix.array;
-      const minDistance = KIND_LENGTH[mesh.name as Kind] * pxPerMetre / 12;
+      const body = mesh.userData.body as BodyId | undefined;
+      const minDistance = (body ? bodyLength(body) : KIND_LENGTH[mesh.name as Kind]) * pxPerMetre / 12;
       let distant = true;
       for (let i = 0; i < mesh.count; i++) {
         const offset = 16 * i + 12;

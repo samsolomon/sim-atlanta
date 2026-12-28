@@ -57,7 +57,7 @@ const cars: Record<BodyId, Car> = BODIES;
 export type BodyKind = 'sedan' | 'suv' | 'hatch';
 type Mix = readonly (readonly [BodyId, number])[];
 export type Fleet = Partial<Record<BodyKind, Mix>>;
-/** The first body of each mix is its main one: the SUV's also takes far hatches and vans (drawVariants). */
+/** The first body of each mix is its main one. Far hatches and vans join it, or another SUV body when it is off screen (drawVariants). */
 export const LOW_FLEETS = {
   downtown: { sedan: [['sedan', .65], ['hatchback', .35]], suv: [['compactSuv', .70], ['offroadSuv', .30]] },
   midtown: { sedan: [['sedan', .70], ['crosshatch', .30]], suv: [['threeRowSuv', .55], ['compactSuv', .45]] },

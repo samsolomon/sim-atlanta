@@ -108,8 +108,8 @@ describe('City traffic bodies', () => {
 
   const hourly = { weekday: Array(24).fill(1), weekend: Array(24).fill(1) };
   const city = { bounds: { minX: -10, maxX: 2010, minZ: -300, maxZ: 10 } } as never;
-  const layer = (quality: 'low' | 'high', fleet: FleetName | undefined, cap: number, seed: number) =>
-    new RoadTraffic({ city, hourly, roadHeight: () => 0, quality, electric: 'arterial', fleet }, [course()], cap, seed, 'test');
+  const layer = (quality: 'low' | 'high', fleet: FleetName | undefined, cap: number, seed: number, board = city) =>
+    new RoadTraffic({ city: board, hourly, roadHeight: () => 0, quality, electric: 'arterial', fleet }, [course()], cap, seed, 'test');
   const meshes = (t: RoadTraffic) => (t.group.children as InstancedMesh[]).filter(mesh => mesh.count > 0);
   const electric = ['robotaxi', 'electricSuv', 'modelY'];
   const count = (t: RoadTraffic) => meshes(t).filter(mesh => electric.includes(mesh.name)).reduce((sum, mesh) => sum + mesh.count, 0);
@@ -129,6 +129,25 @@ describe('City traffic bodies', () => {
     }
     expect(before).toBeGreaterThan(20);
     expect(after).toBeGreaterThanOrEqual(before * .97); // a longer body can hide a car at a lane end
+  });
+
+  it('pays for the electric cars with any SUV body in view', () => {
+    const ms = Date.parse('2026-12-14T17:00:00-05:00');
+    let lost = 0, before = 0;
+    // A small board, where a frame often holds an SUV but no compact one.
+    const board = { bounds: { minX: 800, maxX: 1200, minZ: -300, maxZ: 10 } } as never;
+    for (let seed = 1; seed <= 24; seed++) {
+      const plain = layer('high', undefined, 40, seed, board), shaped = layer('high', 'midtown', 40, seed, board);
+      for (let k = 0; k < 8; k++) {
+        for (const t of [plain, shaped]) t.update(ms + k * 37_000, 0, undefined, new Vector3(1000, 1500, 0), 2315);
+        before += count(plain);
+        lost += Math.max(0, count(plain) - count(shaped));
+      }
+      plain.dispose();
+      shaped.dispose();
+    }
+    expect(before).toBeGreaterThan(50);
+    expect(lost / before).toBeLessThanOrEqual(.03);
   });
 
   it('keeps every slot where it was', () => {
