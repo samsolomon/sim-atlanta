@@ -7,6 +7,8 @@
 
 import type { CarPaint } from '../vignette/car-parts';
 import { COMPACT_SUV_PAINTS } from '../vignette/road-compact-suv';
+import { ELECTRIC_HATCH_PAINTS } from '../vignette/road-electric-hatch';
+import { HATCHBACK_PAINTS } from '../vignette/road-hatchback';
 import { THREE_ROW_SUV_PAINTS } from '../vignette/road-three-row-suv';
 
 export interface VariantControl {
@@ -50,6 +52,16 @@ export const VARIANT_FAMILIES: readonly VariantFamily[] = [
     id: 'threeRowSuv', label: 'Three-row SUV (Telluride-like)',
     controls: [paints(THREE_ROW_SUV_PAINTS)],
     members: [{ id: 'threeRowSuv', state: { paint: 'white' } }],
+  },
+  {
+    id: 'electricHatch', label: 'Small electric hatch (R3-like, as revealed)',
+    controls: [paints(ELECTRIC_HATCH_PAINTS)],
+    members: [{ id: 'electricHatch', state: { paint: 'sage' } }],
+  },
+  {
+    id: 'hatchback', label: 'Hatchback (Civic-like)',
+    controls: [paints(HATCHBACK_PAINTS)],
+    members: [{ id: 'hatchback', state: { paint: 'white' } }],
   },
   {
     id: 'r2Like', label: 'Electric SUV (R2-like)',
