@@ -52,14 +52,14 @@ At the 1.5 km switch the roughly 10 m sign is about 14 px wide in an 800 px tall
 
 ### Theatre front
 
-Triangles counted offline on the shell: the front draws 299 on Low and 463 on High, and replaces 241 and 387 generic shell triangles. It is two meshes (walls and lamps) handed to the landmark batches, uses the existing stucco material and adds no texture. In headless Chrome at 150 m, City loaded with the front against City loaded without it (14:00 and 22:00, untimed):
+The front draws 431 triangles on Low and 563 on High (caps 500 and 1,500). In headless Chrome at 150 m, City with the front against City without it, untimed, at 14:00 and 22:00:
 
 | Tier | Draws | Triangles | Programs |
 | --- | ---: | ---: | ---: |
-| Low | +1 | +46 | +0 |
-| High | +1 | +76 | +0 |
+| Low | **+5** | +178 | +0 |
+| High | **+5** | +176 | +0 |
 
-No program key appears or disappears.
+**The priced +1 draw is exceeded by 4.** The arch glow and the three screen colours each have their own light, and they did not share a draw. One screen colour instead of three would save two. `pnpm test:perf` was not run.
 
 ## Matched cameras
 
@@ -103,26 +103,27 @@ The blade's back can be compared with the [Dec 2025 Street View](https://www.goo
 
 ## Theatre front
 
-`web/src/city/regal-front.ts` draws the theatre's own parts of `osm:way:269542271` (arch 1562299154, bay 1562299155, marquee 1562299156, flanks 1562299160 and 1562299161; five of the shell's 18): a blank stucco wall with a stepped, curved parapet, a half-round window under a thick arch, a glass barrel vault, a curved marquee with a plain lit band (no adverts, no emblem) and stucco flanks. The other parts keep their generic look; a test checks that no triangle of theirs changes. All dimensions are estimated from the Aug 2023 photograph.
+`web/src/city/regal-front.ts` draws the theatre's own parts of `osm:way:269542271` (arch 1562299154, bay 1562299155, marquee 1562299156, flanks 1562299160 and 1562299161; five of the shell's 18): a blank stucco wall with a stepped, curved parapet, a half-round window under a thick arch, a glass barrel vault, a curved marquee whose band is a dark video screen with blocks of violet, teal and magenta (no adverts, lettering, motion or emblem) and stucco flanks. On the 19th Street frontage from the blade to the east corner, blank stucco also covers the small windows of parts 746812474 (front walls only), 1562299150, 151, 157, 158, 159 and 162; their back and far walls keep their windows. The shell's own geometry is unchanged.
+
+After dark the arch glass has a faint warm glow. The screen glows by day and night from 11:00 to midnight, and everything is dark after midnight. These hours are estimates. All dimensions are estimated from the Aug 2023 photograph.
 
 ### Heights and the deck
 
 - **Move with `regalBaseNavd88M`** (276.25 m, the Atlantic Station deck, in `regal-sign.ts`): the marquee (4.2–6 m above it), the vault (springs at 6 m, rises 3 m), the shop glass (0–3.2 m) and the entrance walls under them.
 - **Absolute**: the arch wall, window and parapet (from `frontDims.datumNavd88M`, 275 m: sill 281, arch crown 298, parapet crest 301.6), the mapped part roofs, the sign centre at 287.3 m and the blade at 282.5 m. 287.3 m is the sign, not the arch crown.
-- On this branch the deck does not exist yet, so the entrance stands at deck height over the old, lower ground.
+- **Deck off** (this branch, what ships first): the entrance stands at deck height over the present ground. The stills show this case.
+- **Deck on**: the arch, roof line and sign do not move and the sign stays clear, checked by a unit test with the shell's floor raised to 276.25 m. It was **not rendered**. `samsolomon/atlantic-deck` carries an older copy of `regal-front.ts`; when it takes this one, keep its `foot = site.structuralBase ?? …` line.
 
 ## Limits
 
-- The windowed wall just behind and beside the arch is part 746812474 (19 m, the long block of the shell). The photo shows blank stucco near the arch; that part was left as it was because it is not only the theatre's.
-- The arched window's glass stays dark at night. The dusk photo suggests it glows, but it is not lit here.
 - The photo shows a tall beige wall right of the arch; the mapped flank is only 7 m and is drawn at that.
 - The marquee's ends are chamfered in a few segments where the real one curves.
 - **Deploy needs `pnpm data:bake`, then a `web/dist` rebuild.** The downtown street bakes are fingerprinted against all of `web/src`, so stale ones are rejected and the streets build on the visitor's device. No upstream `pnpm data` run is needed.
 
 ## Checks
 
-`regal-front.test.ts` (9 tests) holds the triangle caps, the arch height, the clear space in front of the sign, the unbroken marquee, the replaced part list, the lamps' window, and that no other part's triangle changes. `regal-sign.test.ts` (13 tests) records the sign centre, the face normals, clearance over every part and its parapet, the lit window, the budgets and the far switch. `web/tests/regal-midnight.test.ts` runs a real City from 23:59 across midnight without refreshing the atmosphere; with the `setRegalClock` call removed from `city.ts` it fails, as does the source check in the unit test, which covers CI where browser tests are skipped. With `building-parts` and `skin-footprint`, 32 tests pass, and `tsc --noEmit` passes. No timed run was made.
+`regal-front.test.ts` holds the triangle caps, the arch height, the clear space in front of the sign, the marquee on the mapped front edge (the old trace fails it by 5.4 m at x −427), no generic window wall seen from 19th between the blade and the east corner, the lamps' hours, and both deck cases. `web/tests/regal-midnight.test.ts` runs a real City across midnight and fails if `setRegalClock` is removed from `city.ts`. With `regal-sign`, `building-parts` and `skin-footprint`, 38 tests pass, and `tsc --noEmit` passes. No timed run was made.
 
 ## Review
 
-For the sign only; the midnight test and the theatre front have not been reviewed (the coordinator has asked to run that review). `pnpm review` (Codex, gpt-6.2-sol), two rounds, both with one confirmed finding, both fixed. Round 1 on 14b02a718: the sign could stay lit past a simulated midnight (fixed in da6d14b69). Round 2 on da6d14b69: the deploy note omitted the bake (fixed in the commit that adds this section, which changes only this file and was not reviewed again).
+The coordinator's Codex round on c48632daa found two faults, both fixed: the marquee band traced through the footprint's rear corners, and a browser test that could hang on a closed debug socket. The changes made with and after those fixes await round 2. Earlier, on the sign: `pnpm review` (Codex, gpt-6.2-sol), two rounds, both with one confirmed finding, both fixed. Round 1 on 14b02a718: the sign could stay lit past a simulated midnight (fixed in da6d14b69). Round 2 on da6d14b69: the deploy note omitted the bake (fixed in the commit that adds this section, which changes only this file and was not reviewed again).
