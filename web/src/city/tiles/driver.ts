@@ -170,7 +170,7 @@ export class Driver {
       // Geometry studies can bypass both the ground and attribute packing.
       const query = new URLSearchParams(location.search);
       if (query.get('ground')!=='old' && query.get('pack')!=='off')
-        return cost(50*2**20,823525,110);
+        return cost(50*2**20,816169,110);
     }
     if (!high && id === 'east-s1' && this.freeS1 !== undefined &&
         !this.host.mounted().has('r16') && !this.active.has('r16') &&

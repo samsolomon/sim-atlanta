@@ -14,12 +14,14 @@ On ordinary City with the strip off, use `?view=city&dev&mindist=20&clean&q=low&
 
 `pnpm data:bake` stages a measurement for Low, keyed to the transport code fingerprint, neighbourhoods, Brookwood Station and R16 input files. The camera-test candidate accepts only the exact measured tuple for that fingerprint. The CI test independently recomputes both validation passes, before and after the north extension is built, across days 0 through 366, three canopy settings and both far forms. It checks the tuple against the source and the 50 MiB and draw bounds. Missing, changed or stale proof, the old ground path and the unpacked study retain the prior ticket. Runtime validation still accounts for any overage. High keeps its prior ticket. Ordinary City has no strip ticket.
 
-| Low R16 maximum | Before | After |
+| Low R16 maximum | Before packing | After packing |
 | --- | ---: | ---: |
 | White far forms, bytes | 54,994,516 | 50,639,524 |
 | Coloured far forms, bytes | 56,269,760 | 51,914,768 |
-| Triangles | 823,525 | 823,525 |
+| Triangles before the winter update | 823,525 | 823,525 |
 | Draws | 102 | 102 |
+
+The later [winter veil update](winter-point.md) lowered the verified Low R16 maximum to **816,169 triangles**. Bytes and draws stayed unchanged. The combined run below records the original packing comparison.
 
 At 52,428,800 B the verified ticket covers the larger case with 514,032 B of margin. It charges the peak triangle count up front and keeps all 110 draws. The validation metric counts distinct geometry buffers twice plus the mipmapped GPU maps. It does not measure transient allocator peaks.
 
