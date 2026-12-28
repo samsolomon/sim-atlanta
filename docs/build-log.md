@@ -8046,3 +8046,13 @@ Moving the grid pulled the road paint as much as 3.15 metres toward or away from
 At 21:47 on 8 January, the Red shuttle reaches Lindbergh Center. A train on the same block leaves northbound at 21:56. Fourteen pairs in the staged feed follow that nine-minute pattern. City joins the terminal calls using direction and time and labels the movement inferred. The six cars fit in the 293 m pocket south of the platforms, with about 75 m to spare at each end while the active cab changes. The unmatched 21:07 arrival heads into the mapped bore.
 
 The first replay measured a 32 cm shift even though both poses put the middle of the train at the same berth. The timetable positions each car in metres along its route shape. The pocket measures metres along the drawn rail. Carrying each car's berth position into the movement and easing the spacing onto the rail removed the shift. Refs #1347.
+
+### 2026-12-28 · Parcel trucks on Peachtree
+
+[High before and after](log/opus-cars/city-vans-wide-high-all.webp) · [Close up by day](log/opus-cars/city-vans-day.webp) · [Close up at night](log/opus-cars/city-vans-night.webp)
+
+City traffic gained a RAV4-size crossover, a cargo van, a parcel step van and a 16 ft box truck. The crossover is now one in six of High's 433 slots. The working vehicles are mostly white, because real ones are.
+
+The longest newcomer caused the oddest problem. A layer decides when to stop drawing distant cars by the length of its longest one. At 8.3 metres, the step van kept far traffic in view for longer and used up draws the electric cars needed. In one test sweep, 19 of 242 electric cars turned into ordinary SUVs. Letting distant SUVs share one body brought that down to 7.
+
+We also learned that a sedan and a hatchback in the same blue look like one car copied twice from above. The paint dealer now treats the two as the same shape when it checks a car's neighbours.

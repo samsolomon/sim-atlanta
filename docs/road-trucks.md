@@ -1,6 +1,6 @@
 # Box truck and parcel step van studies
 
-Open `/?view=models&v=boxTruck` or `/?view=models&v=stepVan`. High shows the close form, Low the form City traffic would draw. No badges or lettering. Refs #1071.
+Open `/?view=models&v=boxTruck` or `/?view=models&v=stepVan`. High shows the close form, Low the form City traffic draws. No badges or lettering. Refs #1071.
 
 ## 16 ft box truck
 
