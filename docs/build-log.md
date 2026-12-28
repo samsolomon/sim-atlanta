@@ -7922,3 +7922,8 @@ The two sets of tracks [north of Brookwood](log/seasons-railpack/join.webp) held
 At [20 metres](log/seasons-railpack/close.webp) we could still follow the steel over each sleeper. The hardest case was a missing file. When the white study model is unavailable, the scene keeps a second set of coloured buildings. Even with those boxes and the first spring leaves, the whole northern row now fits in 50 MiB.
 
 [Garson Drive through a season change](log/seasons-railpack/garson.webp) needed a longer view than we expected. At 1,600 m the sharp ground still covered the map underneath. At 2,400 m we could watch the map itself change from winter to summer and back. The pixel under the centre of the bridge kept the same earth colour in all twelve frames. The road stayed on its deck.
+### 2026-12-27 · Three tracks disappeared when we zoomed out
+
+[Low before and after](log/p0-bed/low-pair.png) · [High before and after](log/p0-bed/high-pair.png) · [The gap at street scale](log/p0-bed/low-after-150.webp)
+
+South of Garson Drive, all three beds vanished together at 2,400 metres. Up close they were intact. The distant ground stretched a straight face across a dip in the tracks. Clearing both ends still left the middle above the ballast. The strip now cuts the ground at the deepest point of each dip. Checking every intersection with the 500 bed triangles also caught a second crossing near a tile edge. The closest ground now stays 13 centimetres below the bed.
