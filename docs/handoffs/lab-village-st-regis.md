@@ -1,0 +1,58 @@
+# Lab: The St. Regis Atlanta (Refs #1228)
+
+Model Lab only: `/?view=models&v=st-regis`. No City placement.
+Code: `web/src/models/landmarks/st-regis.ts`.
+
+## Cost
+| Form | Triangles | Draws | Geometry bytes (packed) |
+|---|---|---|---|
+| Low (ceiling 900 / 2 / 45 KB) | 771 | 2 | 45,426 |
+| High | 2,944 | 2 | 174,348 |
+| Far (`createStRegisFar`) | 60 | 1 | 3,240 |
+
+Low has 654 bytes to spare under 45 KB, so any added Low detail has to replace something.
+No textures. The night wash reuses the existing `nightWash` hook, so no new program is expected; confirm
+at placement by diffing `__perf.programs()`. The washed mesh is outside the static batch.
+
+## What is in it
+The tower as it stands today: two end pavilions proud of the middle, the three great crown arches,
+slate mansard with dormers and chimneys, arched lobby windows, the motor court portico and fountain,
+and the two low green-roofed wings around the pool.
+
+**Left out:** Elyse Buckhead, the condo tower under construction next door
+([Rough Draft](https://roughdraftatlanta.com/2025/03/29/elyse-buckhead-luxury-condo/),
+[Urbanize](https://atlanta.urbanize.city/post/elyse-buckhead-condo-tower-vertical-climb-begins-crane-watch)).
+Also left out: flags, balconies and their railings, trees, and the neighbouring buildings. No name sign,
+crest or operator mark.
+
+## Sources (links only, nothing copied)
+- Dusk front: [88 West Paces Ferry](https://www.88westpacesferry.com/) (the same picture appears on
+  Marriott and buckhead.com).
+- Front drive and fountain, day corner view:
+  [Marriott photos](https://www.marriott.com/en-us/hotels/atlxr-the-st-regis-atlanta/photos/).
+- Day aerial from the front: [Atlanta Skyrise](https://www.atlantaskyrise.com/condo/st-regis-residences-buckhead-atlanta).
+- Day aerial from behind, pool and wings:
+  [Travoh](https://www.travoh.com/stays/the-st-regis-atlanta-hotel-atlanta-ga-usa/).
+- Sunset crown, second angle:
+  [Forbes Travel Guide](https://www.forbestravelguide.com/hotels/atlanta-georgia/the-st-regis-atlanta).
+
+## Dimensions
+- Position and facing: centroid of OSM way 536844677 (`REGIS_FRAME`). The outline covers the whole
+  complex and is tagged 4 levels, so the tower plan is not taken from it.
+- All sizes are estimates from photo proportions: tower 64 × 24 m, eaves 83 m, ridge 90 m, chimneys 94 m,
+  wings, portico, motor court and pool. A listing figure of 334 ft (about 102 m) could not be verified
+  and was not used.
+
+## Lighting
+Photos show dusk: warm uplight on the crown and base, most windows lit warm, a column of orange-lit
+balconies on the side, and a dark mansard. No late-night photo was found. The model washes the stone
+faintly, the crown strongly, and lights about 62 % of windows in a fixed random pattern. The orange
+balconies are not modelled.
+
+## Placement notes
+Front (local +z) faces north-northeast to West Paces Ferry Road. The grounds are flat at y = 0 and need
+draping or carving on real ground.
+
+## Stills
+`docs/log/lab-village/regis-*.jpg`: `regis-day-front.jpg` beside the 88 West Paces Ferry dusk front,
+`regis-rear.jpg` beside the Travoh aerial, `regis-night.jpg` against the same dusk front. Builder hours: about 0.6 (estimate).
