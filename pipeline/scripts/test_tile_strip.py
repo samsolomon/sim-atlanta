@@ -16,6 +16,7 @@ from tile_reserves import street_returns
 from tile_world import BOARD, coverage
 from tile_strip import STRIP, paint_station_floor, textures
 from tile_strip_audit import audit, checked
+from tile_skip import skipped
 
 
 class CivilBuildingTest(unittest.TestCase):
@@ -121,7 +122,7 @@ class CivilBuildingTest(unittest.TestCase):
         cells = [json.loads(p.read_bytes()) for p in world.glob('0-*-*.json')]
         self.assertEqual(len(cells), 36)
         self.assertEqual(sum(len(c['buildings']) for c in cells),
-                         8267 + 1 + sum(e['pieces'] for e in entries))
+                         8267 + 1 + sum(e['pieces'] for e in entries) - len(skipped()))
         tower = next(e for e in entries if e['id']==UPTOWN)
         self.assertEqual(tower['owner'], '0/40/30')
         cell = json.loads((world/'0-40-30.json').read_bytes())
