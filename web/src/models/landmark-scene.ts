@@ -30,7 +30,7 @@ interface LandmarkEntry {
 export const LANDMARKS = {
   'amli-atlantic-station': {
     name: 'AMLI Atlantic Station',
-    description: 'The white apartments over two parking levels at Atlantic Station, terraced down toward the Connector.',
+    description: 'The white apartments over two parking levels at Atlantic Station, with terraces stepping down beside the Connector.',
     wide: true,
     views: {
       '¾ front': { pos: [160, 62, -165], target: [0, 8, -4], fov: 34, minAspect: 1.45 },

@@ -7,8 +7,8 @@ placement. Code: `web/src/models/landmarks/amli-atlantic-station.ts`, registered
 ## Cost
 | Form | Triangles | Draws | Geometry bytes (packed) |
 |---|---|---|---|
-| Low | 2,955 | 2 | 159,570 |
-| High | 9,681 | 3 | 737,838 |
+| Low | 2,999 | 2 | 161,946 |
+| High | 9,767 | 3 | 744,546 |
 | Far (`createAmliAtlanticStationFar`) | 94 | 1 | 5,076 |
 
 No textures. Library surfaces (precast, brick, concrete) on High only. High's third draw is the violet roof
@@ -19,10 +19,10 @@ strip, which needs its own night colour. The Lab-only street blocks are not coun
   north wing, an eight-floor south wing over Tower Street, and five terraces stepping down nine floors to five
   along Fowler Street.
 - Deep continuous balconies on the Fowler face over dark navy walls, wrapping the north-east corner; recessed
-  balcony stacks and stacked corner balconies elsewhere.
+  balcony stacks and stacked corner balconies elsewhere, and long bands on seven floors of the Tower Street face.
 - Grey roof houses on each terrace, rows of condensers, the court's lawn, pool and pavilion.
 - Its own podium: a concrete base with the 20th Street garage entrance and three roll-up doors, open parking
-  bays with columns under a recessed, lit back wall, and a white slab edge.
+  bays with columns, a recessed, lit back wall and the recessed fascia: a white slab edge under the apartments.
 - The two-storey dark brick shopfront plinth on Market Street and the Tower Street entrance with its canopy.
 - Low merges floors into two-floor panes and simplifies balconies and condensers; it has no violet strip.
 
@@ -88,4 +88,4 @@ Matched views: the `¾ front` view matches the dusk photo from the north-east, `
 south-west, `Front` the 2025 aerials over the Connector, and `Rear` the aerial from the north.
 
 Where the model still differs: faces out of the Lab's sun read grey rather than white, the brick plinth has no
-pier relief or shop signs, and the night scene is darker than the dusk photo.
+pier relief or shop signs, window and balcony positions are a regular approximation, and the night scene is darker than the dusk photo.

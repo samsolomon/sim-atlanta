@@ -22,7 +22,7 @@ const PARAPET = .9;
 export const ROOF_MAIN = floorTop(10) + PARAPET, ROOF_SOUTH = floorTop(8) + PARAPET;
 export const TERRACE_FLOORS = [9, 8, 7, 6, 5];
 
-export const WHITE = '#e4e5e3', NAVY = '#68727f', GLASS = '#39414c', BRICK = '#7d716e';
+export const WHITE = '#e4e5e3', NAVY = '#68727f', GLASS = '#39414c', BRICK = '#77736f';
 const GREY = '#8d939a', ROOF_DECK = '#cfd0cc', UNIT = '#565a5e', CONCRETE = '#b4b1a9', RAIL = '#eef0f1', TRIM = '#f1f1ee';
 const GARAGE = '#3a3936', CEILING = '#8e8a7f', DOOR = '#d9dad6';
 
@@ -228,6 +228,10 @@ function building(shell: Shell, low: boolean, trim: Builder) {
   // Tower Street entrance: pale columns under the first balcony floor, glass behind, a dark canopy.
   const tower = edges(BLOCKS[2].ring).find(e => e.n[1] > .9 && e.length > 40)!;
   panel(tower, 0, tower.length, 0, floorTop(1) - .3, .1, NAVY);
+  // The long balcony bands over the entrance, on floors two to eight of the day photo's south-west view.
+  const bands = [-18 - tower.a[0], 10 - tower.a[0]].map(d => tower.b[0] > tower.a[0] ? d : -d).sort((a, b) => a - b) as [number, number];
+  panel(tower, ...bands, floorTop(1), floorTop(8) - .3, .055, NAVY);
+  for (let f = 1; f < 8; f++) balcony(tower, ...bands, floorTop(f), 1.3);
   for (let d = 2; d < tower.length; d += low ? 14 : 7) {
     panel(tower, d + 1.4, d + 5, .2, 3.6, .14, GLASS, random() < .8 ? lights : body);
     box(tower.at(d)[0] - .45, tower.at(d)[0] + .45, 0, floorTop(1), 64 - .2, 64 + .9, DOOR);
