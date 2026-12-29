@@ -10,7 +10,7 @@ import type { RoadTraffic, slotsFor } from '../road-traffic';
 import { Bridge } from './bridge';
 import type { StripRuntime } from './runtime';
 import { Selection } from './selection';
-import { reserveStreet, streetCost, streetCourse, streetFade, streetPlan, type StreetPlan } from './street';
+import { reserveStreet, streetCost, streetCourse, streetFade, streetPlan, useDistantBody, type StreetPlan } from './street';
 
 const hourly = { weekday: Array(24).fill(.08), weekend: Array(24).fill(.08) };
 const clock = Date.parse('2026-11-20T19:00:00Z');
@@ -63,11 +63,15 @@ for (const quality of ['low','high'] as const) {
 
 it('upgrades the street ticket before selecting detail and gives it back before R16',async()=>{
   const selection = new Selection('low');
-  reserveStreet(selection,false);
   const seen: number[] = [];
   const runtime = {selection,select:async()=>{seen.push(selection.total().triangles);},
     dispose:()=>selection.dispose()} as unknown as StripRuntime;
   const bridge = new Bridge(runtime,new Group(),[],[-1000,-11300,3500,-6500],{value:0},()=>{});
+  bridge.move(500,-8500,false);
+  await Promise.resolve();
+  expect(selection.charged('street')).toBe(false);
+  expect(seen.splice(0)).toEqual([0]);
+  bridge.streets.midtown = street;
   bridge.move(500,-8500,false);
   await Promise.resolve();
   expect(seen).toEqual([streetCost('low',true).triangles]);
@@ -87,15 +91,15 @@ it('draws on an empty host, changes detail without moving cars and forgets retir
       ({distant:mesh.name.startsWith('Distant'),xyz:Array.from(mesh.instanceMatrix.array.slice(i*16+12,i*16+15))})));
   };
   try {
-    const near=poses(300), far=poses(1600);
+    const near=poses(4), far=poses(460);
     expect(near.length).toBeGreaterThan(2);
-    expect(near.some(p=>p.distant)).toBe(false);
+    expect(near.some(p=>!p.distant)).toBe(true);
     expect(far.some(p=>p.distant)).toBe(true);
     expect(far.map(p=>p.xyz).sort()).toEqual(near.map(p=>p.xyz).sort());
     revision++;
     expect(poses(300)).toHaveLength(0);
     revision++;
-    expect(poses(300)).toEqual(near);
+    expect(poses(4).map(p=>p.xyz).sort()).toEqual(near.map(p=>p.xyz).sort());
   } finally { layer.dispose(); }
 });
 
@@ -107,6 +111,36 @@ it('assigns stable independent seeds and weights each strip road by its own flow
   try {
     expect(slots(layer).filter(s=>s.lane===course)).toHaveLength(3);
     expect(slots(layer).filter(s=>s.lane===second)).toHaveLength(7);
+  } finally { layer.dispose(); }
+});
+
+it('keeps each High slot on its current body between the two camera distances',()=>{
+  let distant=false;
+  const steps=[400,425,450,450.01,449,451,425,400.01,400,425,450];
+  expect(steps.map(d=>distant=useDistantBody(d,distant))).toEqual(
+    [false,false,false,true,true,true,true,true,false,false,false]);
+});
+
+it('changes the actual sedan batch at the eye thresholds without changing paint or pose',()=>{
+  const layer = new MidtownArterialTraffic({quality:'high',hourly,street:{
+    ...street, seed:1, ratio:1, courses:[{...course,truckShare:0,dailyFlow:450}],
+  }},[]);
+  try {
+    const stock = slots(layer);
+    expect(stock).toHaveLength(1);
+    stock[0].phase = 500;
+    function frame(distance:number) {
+      layer.update(Date.UTC(2026,0,1),0,undefined,new Vector3(500,4+distance,-8000),4000);
+      const active = (layer.group.children as InstancedMesh[]).filter(mesh=>mesh.count);
+      expect(active).toHaveLength(1);
+      const mesh = active[0];
+      return { far:mesh.name.startsWith('Distant'), paint:Array.from(mesh.instanceColor!.array.slice(0,3)),
+        pose:Array.from(mesh.instanceMatrix.array.slice(0,16)) };
+    }
+    const near = frame(450);
+    expect(near.far).toBe(false);
+    for (const distance of [450.1,449,451,401]) expect(frame(distance)).toEqual({...near,far:true});
+    for (const distance of [400,401,449,450]) expect(frame(distance)).toEqual(near);
   } finally { layer.dispose(); }
 });
 

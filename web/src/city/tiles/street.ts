@@ -7,7 +7,7 @@ import { cost, type Selection, type Tier } from './selection';
 export function streetCost(tier: Tier, near: boolean) {
   return tier === 'low'
     ? cost(1024 ** 2, near ? 15_000 : 4_000, near ? 12 : 5)
-    : cost(2 * 1024 ** 2, near ? 110_000 : 18_000, near ? 40 : 10);
+    : cost(2 * 1024 ** 2, near ? 72_000 : 18_000, near ? 40 : 10);
 }
 
 export function reserveStreet(ledger: Selection, near: boolean) {
@@ -41,7 +41,9 @@ export function streetCourse(course: Omit<TrafficCourse,'dailyFlow'>, aadt: numb
 
 export const streetBounds = { minX: -1000, minZ: -11300, maxX: 3500, maxZ: -6500 };
 // Eye distance controls projected body size. The outer fade uses target distance.
-export const lowBodyBeyond = 1500;
+export function useDistantBody(distance: number, distant = false) {
+  return distance > (distant ? 400 : 450);
+}
 export function streetFade(tier: Tier, distance: number, truck: boolean) {
   const limit = tier === 'low' ? 800 : 1200;
   return truck ? 1 : Math.max(0, Math.min(1, (limit-distance)/80));

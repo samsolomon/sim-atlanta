@@ -68,6 +68,7 @@ export class WetMaterials {
 
 export class Bridge implements StripHost {
   readonly streets: Partial<Record<'midtown' | 'connector', StreetPlan>> = {};
+  private get hasTraffic() { return !!(this.streets.midtown?.courses.length || this.streets.connector?.courses.length); }
   readonly distant = new DistantMasses();
   // Only synchronous, reversible work can use this frame's margin. A job
   // that can outlive a turn must still pass Selection with every row present.
@@ -155,9 +156,9 @@ export class Bridge implements StripHost {
         ...landmarks.map(l => l.farCost)]);
       const paint = cost(Object.values(look.coverage.styles).reduce((n,ref)=>n+8*ref.bytes,0));
       await runtime.base(undefined,async peak=>{
-        await this.driver?.makeRoom(sum([peak,shared,paint,streetCost(tier,false)]),this.life.signal);
+        await this.driver?.makeRoom(sum([peak,shared,paint,this.hasTraffic ? streetCost(tier,false) : cost(0)]),this.life.signal);
         this.life.signal.throwIfAborted();
-        if (!runtime.selection.charge('shared',shared) || !reserveStreet(runtime.selection,false)) throw Error('Shared strip budget');
+        if (!runtime.selection.charge('shared',shared) || (this.hasTraffic && !reserveStreet(runtime.selection,false))) throw Error('Shared strip budget');
       });
       if (runtime.atlas) {
         this.rim = readRim(runtime.atlas.tiles.values());
@@ -252,7 +253,7 @@ export class Bridge implements StripHost {
       }
       const ledger = this.runtime.selection;
       try {
-        if (ledger.charged('street') && !reserveStreet(ledger,true)) throw Error('Street budget');
+        if (this.hasTraffic && !reserveStreet(ledger,true)) throw Error('Street budget');
         await this.runtime.select(x,z,false,signal);
       }
       catch (e) {

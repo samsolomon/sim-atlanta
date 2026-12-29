@@ -17,7 +17,7 @@ import { POOL, type PoolSink } from './headlight-pools';
 import { legacySignalPositions } from './traffic-signals-legacy';
 import { signalPhase, signalPositions, SIGNAL_MAX_WAIT_S, type CourseSignal } from './traffic-signals';
 
-import { streetFade, streetBounds, lowBodyBeyond, type StreetPlan } from './tiles/street';
+import { streetFade, streetBounds, useDistantBody, type StreetPlan } from './tiles/street';
 
 declare const __CITY_STRIP__: boolean;
 const allowStreet = __CITY_STRIP__ || import.meta.env.MODE === 'test';
@@ -239,6 +239,7 @@ interface Slot {
   look?: Look;
   batch?: Batch;
   distant?: Batch;
+  usingDistant?: boolean;
   length?: number;
   /** An electric car's length for the size cull: the longest of its own body, the minimum kind length and the shaped body it may fall back to. */
   cullLength?: number;
@@ -983,7 +984,10 @@ export class RoadTraffic {
         if (allowStreet && street && focus) {
           alpha = streetFade(this.opts.quality,Math.hypot(x-focus.x,z-focus.z),isTruck(slot.kind));
           if (!alpha) continue;
-          if (slot.distant && eye && Math.hypot(x-eye.x,y-eye.y,z-eye.z) > lowBodyBeyond) batch = slot.distant;
+          if (slot.distant && eye) {
+            slot.usingDistant = useDistantBody(Math.hypot(x-eye.x,y-eye.y,z-eye.z),slot.usingDistant);
+            if (slot.usingDistant) batch = slot.distant;
+          }
         }
         const dx = front.x - rear.x, dz = front.z - rear.z, horizontal = Math.hypot(dx, dz);
         if (!horizontal) continue;
