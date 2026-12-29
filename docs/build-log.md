@@ -8122,3 +8122,5 @@ It is the rarest thing we have polished. Low has one R2 among 173 traffic slots 
 The first midsize pickup read as the older truck. Its redo is a shape study of the 2026 TRD Off-Road Double Cab. Seven photo cameras were solved together with shared body points, to 5.4 to 8.9 pixels, so roof corners, glass and bed rail are measured rather than guessed. A small software overlay checked the outline against each photo before any Lab render. High's bed is now near its real depth (0.58 m against 0.539): the dark tub under the body had to stop below the floor, with a housing over each rear wheel.
 
 The first silhouette fitted the photos' length, wheels and cab, and still read as a smooth electric truck. Matching outlines is not enough: the Tacoma's character is in what stands out from them, the squared fenders and the drawn-in doors.
+
+Then paint: three colours from Toyota's 2026 range. The coordinator allowed City 422 triangles against the usual 390, for the squared fenders. Two things the tests passed and only a full-size still showed: a lamp's two halves leaving a slit of paint on the rounded corner, and a bumper end you could see the sky through.

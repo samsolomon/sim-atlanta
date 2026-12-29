@@ -41,7 +41,8 @@ Also used to solve the cameras and shared body points: [front right](https://com
 
 - The grille is a grid of square openings in High and a flat panel in Low, not a hex mesh.
 - Lamps are flat blocks. There is no handle, tailgate recess, recovery hook or step detail.
-- The bumper's dark centre is one flat panel, with no tow hitch. Its squared ends show past the body's rounded rear corners.
+- The bumper's dark centre is one flat panel, with no tow hitch. It is 1.81 m wide, narrower than the body, and its squared ends show past the rounded rear corners.
+- From some front angles a row of small dashes shows above the far bed rail, and the tail lamps stand a few centimetres proud of the corner.
 - The mirrors are black; the real truck's caps are painted.
 - Low's wheels are City's eight-sided ones, and its bed is shallow.
 

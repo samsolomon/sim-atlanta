@@ -13,7 +13,7 @@ Refs #1071. Study, photo links, stills, cost and known differences: [road-tacoma
 - **Gap:** no lit night photo, so night lighting is illustrative.
 - **Still to do:** handles, tailgate and step detail, hex grille, night view.
 
-**Checks:** `tsc` clean; vitest for `road-tacoma`, `road-cars` and `src/models/` passed (296 tests); `CHECK_STRIP_OFF=1` build: 36 outputs, 0 leaks.
+**Checks:** `tsc` clean; vitest for `road-tacoma`, `road-cars` and `src/models/` passed (296 tests); `CHECK_STRIP_OFF=1` build: 36 outputs, 0 leaks (37 before the paint step; the Lab no longer importing the older pickup's paints is the likely cause, not compared).
 
 **Not checked:** the browser tests in `web/tests/`, night, a phone.
 

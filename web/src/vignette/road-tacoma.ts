@@ -130,14 +130,15 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
   // Upright lamps at the tail's corners.
   pair(kit, shape.tail, ...corner(tailSeam)(.775, 1.335, .975), TAIL, near ? 2 : 4, back);
 
-  // The step bumper stands out behind the tailgate, with a dark centre. Its front face is inside the body.
-  const [rear, lip, under, over] = [-half, STEP - half + .016, .5425, .7475];
+  // The step bumper stands out behind the tailgate, with a dark centre. It runs forward to where the corners meet the sides,
+  // so its front, which is left out, is inside the body.
+  const [rear, lip, under, over] = [-half, STEP - half + shell.tail.depth, .5425, .7475];
   const box = (w: number, y: number, z: number): V => [w, y, z];
   const inside: V = [0, .645, rear + .06];
-  kit.panel([box(-.95, under, rear), box(.95, under, rear), box(.95, over, rear), box(-.95, over, rear)], PAINT, inside);
-  kit.panel([box(-.95, over, rear), box(.95, over, rear), box(.95, over, lip), box(-.95, over, lip)], PAINT, inside);
-  for (const s of [-1, 1]) kit.panel([box(s * .95, under, rear), box(s * .95, under, lip), box(s * .95, over, lip), box(s * .95, over, rear)], PAINT, inside);
-  if (!lean) kit.panel([box(-.95, under, rear), box(.95, under, rear), box(.95, under, lip), box(-.95, under, lip)], PAINT, inside);
+  kit.panel([box(-.905, under, rear), box(.905, under, rear), box(.905, over, rear), box(-.905, over, rear)], PAINT, inside);
+  kit.panel([box(-.905, over, rear), box(.905, over, rear), box(.905, over, lip), box(-.905, over, lip)], PAINT, inside);
+  for (const s of [-1, 1]) kit.panel([box(s * .905, under, rear), box(s * .905, under, lip), box(s * .905, over, lip), box(s * .905, over, rear)], PAINT, inside);
+  if (!lean) kit.panel([box(-.905, under, rear), box(.905, under, rear), box(.905, under, lip), box(-.905, under, lip)], PAINT, inside);
   kit.panel([box(-.55, under + .02, rear - .004), box(.55, under + .02, rear - .004), box(.55, over - .02, rear - .004), box(-.55, over - .02, rear - .004)], BLACK, inside);
   if (!lean) {
     // The dark cap along the tailgate's top: its top and rear faces.
@@ -145,7 +146,7 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
     kit.panel([box(-.81, 1.399, a), box(.81, 1.399, a), box(.81, 1.399, b), box(-.81, 1.399, b)], BLACK, [0, 1.36, STEP - half]);
     kit.panel([box(-.81, 1.369, a), box(.81, 1.369, a), box(.81, 1.399, a), box(-.81, 1.399, a)], BLACK, [0, 1.36, STEP - half]);
   }
-  if (near) kit.panel([box(-.55, over + .004, rear), box(.55, over + .004, rear), box(.55, over + .004, lip), box(-.55, over + .004, lip)], BLACK, inside);
+  if (near) kit.panel([box(-.55, over + .004, rear), box(.55, over + .004, rear), box(.55, over + .004, rear + STEP), box(-.55, over + .004, rear + STEP)], BLACK, inside);
   if (!lean) {
     // The air dam. Its corners draw back with the bumper's.
     kit.skin([[2.20, .860], [2.58, .640]].map(([z, w]) => [[-w, .335, z], [w, .335, z], [w, .490, z], [-w, .490, z]]), BLACK);
