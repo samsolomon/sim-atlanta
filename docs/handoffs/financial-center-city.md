@@ -23,7 +23,7 @@ Only one form draws. An earlier far form was priced at 410 triangles.
 
 **Checked in City on bake 1:** [both tunnel mouths, the west side and the court, day and night](../log/financial-center-city/city.jpg), and the swap at 1,400, 1,700 and 2,000 m, both tiers, as stills. Strip-off scan: 0 leaks.
 
-**Lit windows (29 December).** The coordinator wanted the towers about as lit as their neighbours. [Before and after, both tiers, near and far](../log/financial-center-city/lit-windows.jpg). After dark both forms draw with a second copy of the strip buildings' material. It shares their program, and rain does not darken it, as with City's other landmarks. It lights office windows on the glass in the wall's own colour. By day the towers keep their own material. The panes, lobby and tunnel lamps from the model stay on top.
+**Lit windows (29 December).** The coordinator wanted the towers about as lit as their neighbours. [Before and after, both tiers, near and far](../log/financial-center-city/lit-windows.jpg). [In rain at night](../log/financial-center-city/rain-night.jpg). After dark both forms draw with a second copy of the strip buildings' material. It shares their program, and rain does not darken it, as with City's other landmarks. It lights office windows on the glass in the wall's own colour. By day the towers keep their own material. The panes, lobby and tunnel lamps from the model stay on top.
 
 | Bright share of a wall | Before | After | A neighbour |
 |---|---:|---:|---:|
