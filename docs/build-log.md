@@ -8135,6 +8135,14 @@ The boxy electric SUV was rebuilt on the kit the other shaped cars use, and the 
 
 It is the rarest thing we have polished. Low has one R2 among 173 traffic slots and High has none among 433, so the High picture needed one put there by hand. Taking that picture found a bug before it shipped: a slot just before the start of its road has a negative position, and our new paint picker answered with no colour at all, which draws as plain white.
 
+### 2026-12-28 · One more shader at Centennial
+
+At 2 p.m. on April 5, R82 keeps a Streetcar at Centennial between trips. The three sections add 2,112 faces and bring one passenger shader into the first colour frame, raising its cold program count from 41 to 42. The Studio saw an 11.5 ms median increase at reveal where the A16 saw 215 ms, so there is still a device measurement to make.
+
+The Streetcar keeps its material and the same place on the track. One of its sections warms the program on the scratch layer while the white model settles, before City draws the colour frame.
+
+[Held Streetcar at 2 p.m.](log/april-freeze/held-streetcar.png) · [April measurements and R83 gate](handoffs/april-freeze.md)
+
 ### 2026-12-28 · An R2 you can find
 
 [Before and after, Low and High](log/opus-cars/r2-share-city.webp) · [Counts](city-traffic-cars.md#the-r2-and-r3-at-midday)
