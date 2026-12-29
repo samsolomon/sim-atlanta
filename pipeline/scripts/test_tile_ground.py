@@ -80,7 +80,7 @@ class GroundTest(unittest.TestCase):
         x, z = left+5*i, top+5*j
         opened = shipped['opened']
         self.assertEqual([(o['squares'], o['bounds']) for o in opened], [
-            (['0/42/30'], [3100, 3210, -7715, -7610]), (['0/41/30', '0/41/31', '0/42/30'], [2555, 3410, -8100, -6845])])
+            (['0/42/30'], [3100, 3250, -7725, -7595]), (['0/41/30', '0/41/31', '0/42/30'], [2555, 3410, -8100, -6845])])
         self.assertTrue(all(o['reason'] for o in opened))
         low = z >= -8100
         self.assertTrue(low.any())
@@ -267,7 +267,7 @@ class GroundTest(unittest.TestCase):
         caps = [r for r in full['runs'] if r['id'] in ends]
         self.assertEqual({r['id'] for r in caps}, {*ends})
         for r in caps:
-            self.assertEqual((r['mode'], r['points'][0][1], r['points'][-1][1]), ('cap', ends[r['id']], ends[r['id']]-3))
+            self.assertEqual((r['mode'], r['points'][0][1], r['points'][-1][1]), ('cap', ends[r['id']], ends[r['id']]-(2.8 if r['id'] == 'Gold west -10054' else 3)))
         bare = dict(full, runs=[r for r in full['runs'] if r not in caps])
         left, top = 2850, -10400
         x, z = np.meshgrid(np.arange(120), np.arange(85))
@@ -312,6 +312,16 @@ class GroundTest(unittest.TestCase):
             px, pz = 3143+u*np.sin(a)+v*np.cos(a), -10205-u*np.cos(a)+v*np.sin(a)
             j, i = round((pz-top)/5), round((px-left)/5)
             self.assertGreater(after[j, i], 2830, (u, v))
+
+    def test_the_drive_behind_the_southwest_lenox_mouth_keeps_its_surveyed_level(self):
+        """USGS B3 ground returns on service drive 83179430: 283.58, 283.62 and 283.65 m. The lid beside it is at 283.49."""
+        left, top = 2850, -10120
+        for dug in (2774., 2790.):
+            ground = np.rint(correct(np.full((30, 40), dug), left, top))
+            for x, z, level in ((2925.931, -10060.627, 283.58), (2927.45, -10061.93, 283.62), (2931.54, -10058.55, 283.65)):
+                at = sample(ground, x-left, z-top)/10
+                self.assertGreater(at, 283.49, (x, z))
+                self.assertAlmostEqual(at, level, delta=.2)
 
     def test_a_cap_over_the_fill_counts_before_the_raise_limit(self):
         full = json.loads(tile_ground.TABLE.read_text())

@@ -67,7 +67,7 @@ def junction_cut(ways):
     legs = [(n, np.array(a, float), np.array(b, float), width/2)
             for n,(r,width) in enumerate(ways) if not r['raised'] and r['cls'] in STREETS
             for a,b in zip(r['pts'],r['pts'][1:]) if a != b]
-    cuts = [sh.LineString(r['pts']).buffer(2,cap_style='flat') for r,_ in ways
+    cuts = [sh.LineString(direct(r)).buffer(2,cap_style='flat') for r,_ in ways
             if r['sub']=='crosswalk' and not r['raised']]
     if not legs:
         return sh.union_all(cuts)
@@ -95,6 +95,17 @@ def centre_line(pts, cut):
     return [list(part.coords) for part in getattr(rest,'geoms',[rest]) if part.length > .5]
 
 
+def direct(r):
+    """A crossing's points. One that jogs along the median is drawn straight: at City's scale the jog is a square zigzag."""
+    pts=r['pts']
+    if r['sub']!='crosswalk':
+        return pts
+    legs=[(c-a,d-b) for (a,b),(c,d) in zip(pts,pts[1:]) if dist((a,b),(c,d))>1]
+    # The sine of each turn, signed. Two sharp ones in a row, opposite ways, are a jog.
+    turns=[(a*d-b*c)/hypot(a,b)/hypot(c,d) for (a,b),(c,d) in zip(legs,legs[1:])]
+    return [pts[0],pts[-1]] if any(abs(u)>.86 and abs(v)>.86 and u*v<0 for u,v in zip(turns,turns[1:])) else pts
+
+
 def streets(image, roads, lots, left, top):
     """Keep a binary grade mask independent of colour and antialiasing."""
     w,h=image.size
@@ -113,7 +124,7 @@ def streets(image, roads, lots, left, top):
     draw=ImageDraw.Draw(layer)
     def pixel(x,z):
         return (round((x-left+.5)*scale-.5),round((z-top+.5)*scale-.5))
-    ways=[(r,width,[pixel(*p) for p in r['pts']]) for r,width in lanes]
+    ways=[(r,width,[pixel(*p) for p in direct(r)]) for r,width in lanes]
     # Bay spacing follows ground-map.ts. Clip each tick to the inferred lot,
     # including the holes left by decks, walks, trees and station reservations.
     for r,_,_ in ways:

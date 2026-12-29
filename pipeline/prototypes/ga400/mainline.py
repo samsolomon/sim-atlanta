@@ -47,6 +47,8 @@ PARTLY = {'543459736', '96024372', '9234700'}      # only the climb to the bridg
 # Two mapped ways drawn as one, with this many lanes: the map says 2 for 56 m and then 4, and the kit pinches the road
 # to a point where they meet.
 JOINED = {'1016564628': ('957066458', 3)}
+# These two part from one road of two lanes, each in its own lane. The map starts both in the middle of it.
+ABREAST, LANE = {'369529883': -1, '46868871': 1}, 3.55
 OTHER = {'ga400': 'i85', 'i85': 'ga400'}
 SLACK = .05         # metres a ramp's straight grades may miss its survey levels
 
@@ -74,6 +76,19 @@ def beside(road):
     return ease
 
 
+def drawn_line(key, pts):
+    """A ramp's mapped line, moved where two ramps start in one lane."""
+    if key in ABREAST:
+        line, out = LineString(pts), []
+        for s in sorted({*np.arange(0, 41, 5.), *(line.project(Point(p)) for p in pts)}):
+            p, q = (np.array(line.interpolate(v).coords[0]) for v in (max(0, s-.5), s+.5))
+            n = np.array([-(q-p)[1], (q-p)[0]])/np.hypot(*(q-p))
+            t = min(1, s/40)
+            out.append(tuple(np.round(np.array(line.interpolate(s).coords[0])-n*LANE/2*ABREAST[key]*(1-t*t*(3-2*t)), 3)))
+        return out
+    return pts
+
+
 def ramps(road):
     """Each ramp way inside the strip: its line as [x, z, level], and whether it is a bridge."""
     axes = json.loads((HERE/'axes.json').read_text())
@@ -87,8 +102,11 @@ def ramps(road):
         more, lanes = JOINED.get(key, (None, int(axes[key]['tags'].get('lanes') or 1)))
         seen = np.array(rows[key]+(rows[more][1:] if more else []))
         axis = LineString(seen[:, :2])
-        whole = LineString([p[:2] for p in axes[key]['pts']+(axes[more]['pts'][1:] if more else [])])
+        mapped = [tuple(p[:2]) for p in axes[key]['pts']+(axes[more]['pts'][1:] if more else [])]
+        whole = LineString(drawn_line(key, mapped))
         ends = sorted(whole.project(Point(p)) for p in (seen[0, :2], seen[-1, :2]))
+        if key in ABREAST:
+            ends = 0, whole.length
         line = substring(whole, *ends).intersection(box(-1000, -11300, 3500, -6500))
         if line.geom_type != 'LineString' or line.length < 1:
             raise ValueError(f'Ramp {key} leaves the strip')
@@ -251,8 +269,13 @@ def laid(road):
                                hov=False, pts=[[round(v, 3) for v in p[:2]] for p in pts])
             roads.append(dict(way=int(key), cls='motorway', kind='bridge', name=tags.get('name'), rampApproach=not bridge,
                               span=bridge, run=run, pts=result[key]['pts'], deckNavd88M=[round(p[2], 3) for p in pts]))
+    main = list(result)
     for key, (pts, bridge, lanes) in ramps(road).items():
         flat = [[round(v, 3) for v in p[:2]] for p in pts]
+        # The kit only sees a join where both lines hold the very same point, and some differ by 3 mm.
+        # Not on a bridge: there the kit would bend the ramp's levels to the road's, 30 cm off the survey.
+        for end in () if bridge else (0, -1):
+            flat[end] = next((q for k in main for q in result[k]['pts'] if math.dist(q, flat[end]) < .02), flat[end])
         result[key] = dict(version=1, lanes=lanes, link=True, road=ref.replace('I ', 'I-'), kind='bridge' if bridge else 'ground', hov=False, pts=flat)
         roads.append(dict(way=int(key), cls='motorway', sub='link', kind='bridge', name=None, rampApproach=not bridge, span=bridge,
                           run='ramp '+key, pts=flat, deckNavd88M=[round(p[2], 3) for p in pts]))

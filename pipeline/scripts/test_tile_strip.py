@@ -544,6 +544,15 @@ class StreetTest(unittest.TestCase):
             return streets(Image.new('RGB',(41,41)),roads,sh.Polygon(),0,0)[1]
         self.assertEqual(draw([cross,*parts]).tobytes(),draw([*parts,cross]).tobytes())
 
+    def test_a_crossing_with_a_jog_in_the_median_is_drawn_straight(self):
+        from tile_paving import direct
+        way=lambda sub,*pts: dict(cls='footway',sub=sub,raised=False,pts=list(pts))
+        jog=[(12,-21),(12,-25),(24,-25),(24,-31),(24,-37)]
+        self.assertEqual(direct(way('crosswalk',*jog)),[(12,-21),(24,-37)])
+        self.assertEqual(direct(way('sidewalk',*jog)),jog)
+        corner=[(12,-21),(12,-25),(24,-25)]             # one turn is a corner, not a jog
+        self.assertEqual(direct(way('crosswalk',*corner)),corner)
+
     def test_archive_sample_cannot_bleed_into_display_filter(self):
         with tempfile.TemporaryDirectory() as tmp:
             clean = Image.new('RGB',(801,801),'#5d5f66')
