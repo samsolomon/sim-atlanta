@@ -34,12 +34,14 @@ def correct(world, left, top, table=None):
     """Return a corrected copy of a decimetre grid with 5 m nodes from (left, top).
 
     `set` runs seat the ground and the lowest claim wins. `cap` runs only cut ground that would
-    show through a deck. Within `clear` metres of any run, the bank beside it comes down only as
+    show through a deck. `fill` runs put ground back that a civil reservation dug out: they only
+    raise, and every road and track wins over them. Within `clear` metres of any run, the bank beside it comes down only as
     far as it takes to keep every cell off the tread or bed, so a cutting keeps its slope.
     Ends are square, so a run never reaches into the span or bank beyond it.
     """
     table = table or json.loads(TABLE.read_text())
     seat, cap = (np.full(world.shape, np.inf) for _ in range(2))
+    fill = np.full(world.shape, -np.inf)
     lanes = []
     for run in table['runs']:
         axis, level = dense(run['points'])
@@ -53,9 +55,12 @@ def correct(world, left, top, table=None):
         tree = cKDTree(axis)
         inside, target = claim(tree, level-UNDER, np.c_[left+5*i.ravel(), top+5*j.ravel()], run['reach'])
         where = j.ravel()[inside], i.ravel()[inside]
+        if run['mode'] == 'fill':
+            np.maximum.at(fill, where, target)
+            continue
         np.minimum.at(cap if run['mode'] == 'cap' else seat, where, target)
         lanes.append((tree, level, run['clear']+STEP, lo, hi))
-    fixed = np.where(np.isfinite(seat), seat, world)
+    fixed = np.where(np.isfinite(seat), seat, np.maximum(world, fill))
     if (fixed-world).max() > RAISE:
         j, i = np.unravel_index(np.argmax(fixed-world), world.shape)
         raise ValueError(f'Ground raised {(fixed-world).max()/10:.1f} m at {left+5*i}, {top+5*j}')
@@ -81,8 +86,10 @@ def seats(x, z, table=None):
             continue
         tree = cKDTree(axis)
         inside, target = claim(tree, level-UNDER, nodes[near], run['reach'])
-        top[near[inside]] = np.minimum(top[near[inside]], target)
-        (deck if run['mode'] == 'cap' else seat)[near[inside]] = True
+        # Ground that is put back carries nothing, so it has no level to hold.
+        if run['mode'] != 'fill':
+            top[near[inside]] = np.minimum(top[near[inside]], target)
+            (deck if run['mode'] == 'cap' else seat)[near[inside]] = True
         still[near[tree.query(nodes[near], distance_upper_bound=reach*1.001)[0] <= reach]] = False
     return tuple(a.reshape(np.shape(x)) for a in (top, seat & ~deck, still))
 

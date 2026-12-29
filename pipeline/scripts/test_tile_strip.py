@@ -15,7 +15,7 @@ from PIL import Image
 import shapely as sh
 import numpy as np
 
-from tile_footprints import restore, UPTOWN, PLAZA, WINGS, ANNEX, plaza_box
+from tile_footprints import beyond_mouth, restore, UPTOWN, PLAZA, WINGS, ANNEX, plaza_box
 from tile_reserves import crossed_bed, reserve, street_returns
 
 from tile_world import BOARD, coverage
@@ -89,7 +89,7 @@ class CivilBuildingTest(unittest.TestCase):
             pieces, log = restore({'id':key}, g, mask, mask.buffer(-2), [], masks)
             self.assertEqual(log['action'], 'over-tunnel')
             for poly,_ in pieces:
-                self.assertFalse(poly.intersects(portal.union(platform)))
+                self.assertFalse(poly.intersects(portal.intersection(beyond_mouth()).union(platform)))
             return pieces
         core, = roofs(PLAZA, plaza_box(-52,-21,52,21))
         self.assertAlmostEqual(core[0].area, 2416.18, places=2)
@@ -98,6 +98,12 @@ class CivilBuildingTest(unittest.TestCase):
         west, = roofs(WINGS, plaza_box(-51,-19,-33,19))
         east, = roofs(WINGS, plaza_box(32,-19,51,19))
         self.assertEqual((west[1],east[1]),(324.2,323.8))
+        # The wing carries on over the covered approach, to 3 m inside the mouth and no farther.
+        inside = plaza_box(41,-14,47,14)
+        self.assertTrue(portal.contains(inside))
+        self.assertTrue(east[0].contains(inside))
+        for x,z in ((3346.2,-10343.1),(3353.1,-10331.7)):
+            self.assertGreater(east[0].distance(sh.Point(x,z)), 2.5)
         annex = roofs(ANNEX, plaza_box(-97,-10,-52,30))
         self.assertEqual(sorted(h for _,h in annex), [291,295.6])
         self.assertEqual(annex[0][0].intersection(annex[1][0]).area,0)

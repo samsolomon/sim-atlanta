@@ -34,6 +34,9 @@ OPEN = 1190                          # the median is open track from here to the
 # The sunken court in front of the Financial Center's lobby: COURT, COURT_DEPTH and COURT_EAST in
 # web/scripts/tiles/roads/afc-facade.ts. The survey puts it at 295.9 to 296.3.
 COURT, COURT_DEPTH, COURT_EAST, COURT_BAYS = 296, 3, 9, 6
+# Over the southwest Lenox tunnel mouth, across the tracks just behind the headwall. The westPortal reservation in
+# tile_reserves.py digs out up to 6 m of hill there. The survey has the ground behind the wall at 283.1 to 283.9.
+LENOX_COVER, LENOX_REACH = [(2915.1, -10055.4, 283.6), (2934.26, -10067.19, 284.0)], 14
 NORTH, EAST, PAST = -11300, 3500, 20  # the strip's edges, and how far a run that meets one carries on
 
 
@@ -122,6 +125,7 @@ def main(path, sha):
         add(f'Red median {side}', 'set', TRACK, [(x, z, min(y, float(np.interp(-z, north, level))))
                                                  for x, z, y in cut(tracks['RED'][i], median[0][1], median[-1][1])])
     add('Financial Center court', 'set', 8.4, court(), 1.8)
+    add('Lenox southwest cover', 'fill', LENOX_REACH, LENOX_COVER, .1)
     add('GA 13 under I-85', 'set', GA13_REACH, kept(GA13_REACH), 7)
     for end, (line, reach) in GA13_ENDS.items():
         add(f'GA 13 {end} end', 'cap', reach, line, 1.6)
