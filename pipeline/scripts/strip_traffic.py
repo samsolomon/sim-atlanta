@@ -40,11 +40,18 @@ def compatible(p, s, direction):
 
 
 def match(p, line, direction, segments, tree, lines):
-    candidates = [(int(i), lines[i]) for i in sorted(tree.query(line.buffer(hp.MAX_D)))
+    # A divided freeway can put the opposite carriageway across a broad
+    # median from the single HPMS line. Only widen for named mainlines,
+    # requiring the matching route number and a two-direction total.
+    divided = p['class'] == 'motorway' and p['subclass'] != 'link'
+    radius = 60 if divided else hp.MAX_D
+    candidates = [(int(i), lines[i]) for i in sorted(tree.query(line.buffer(radius)))
+                  if not divided or (segments[i]['FACILITY_TYPE'] == 2 and
+                                     segments[i]['RouteNumber'] in ROUTES.get(hp.norm(p['name']), ()))
                   if compatible(p, segments[i], direction)]
     votes = Counter()
     for point, bearing, length in hp.samples(list(line.coords)):
-        hit = hp.best_line(point, bearing, candidates, hp.MAX_D)
+        hit = hp.best_line(point, bearing, candidates, radius)
         if hit:
             s = segments[hit[0]]
             votes[s['ROUTE_ID'], s['AADT'], s['FACILITY_TYPE']] += length
@@ -106,7 +113,7 @@ def main(raw):
                 result['paths'].append(base)
                 continue
             reason = None
-            if kind not in hp.CLASSES | {'motorway'}:
+            if kind not in hp.CLASSES | {'motorway'} and not (kind == 'tertiary' and hp.norm(p['name']) == 'lenox rd'):
                 reason = 'outside traffic classes'
             elif not direction:
                 reason = 'conditional direction'

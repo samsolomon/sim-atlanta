@@ -62,7 +62,6 @@ source:part,name,class,subclass,grade,metres,reason
 0379b7b2-4e5d-47f4-a051-7a5f5fb3e006:0,,service,driveway,ground,125.51,outside traffic classes
 037a973f-48b7-412a-9d2b-fd658a1332e2:0,,unknown,,ground,12.16,outside traffic classes
 038cf5d2-0835-4e4c-b015-24b9b18ea125:0,Phipps Boulevard,secondary,,ground,62.91,no compatible HPMS coverage
-0395c0a0-b370-4078-bcfa-68acadb975d1:0,Lenox Road,tertiary,,ground,183.78,outside traffic classes
 03b2f7c5-fc22-4444-9455-fae55964e1de:0,,service,,ground,110.73,outside traffic classes
 03c57b4b-29b8-487a-b10f-376bc0f31508:0,,service,driveway,ground,62.88,outside traffic classes
 03c64ca0-1903-469f-a26f-f1fc708a2163:0,,service,,ground,56.94,outside traffic classes
@@ -73,17 +72,11 @@ source:part,name,class,subclass,grade,metres,reason
 03e96435-533e-45c5-84dd-1ec5eedb2895:0,,service,driveway,ground,54.42,outside traffic classes
 040a3783-9323-4041-baa0-e7c49f8d74e6:0,Habersham Valley Northwest,residential,,ground,63.86,outside traffic classes
 0412f20b-f507-477b-9550-77e9c983fc79:0,,service,,ground,65.67,outside traffic classes
-04170693-bccc-4339-b8dd-b4f9587a43b3:0,Lenox Road,tertiary,,ground,138.54,outside traffic classes
 041c11f0-5b07-46ec-875d-5102ed1f1b13:0,,unknown,,ground,125.11,outside traffic classes
 04375d78-c871-435f-b285-ed59d25f5bb2:0,,service,,ground,50.28,outside traffic classes
 0467e75e-99f1-4112-82b6-e065fdb57098:0,Morosgo Drive Northeast,residential,,ground,80.64,outside traffic classes
 046a2011-77a4-4efb-b597-66c8d4df4d7e:0,,residential,,ground,10.29,outside traffic classes
 046eafb6-6bd4-47f7-89c0-24f2e710cb27:0,,service,,ground,96.86,outside traffic classes
-04720303-27e9-4ff6-9f1f-203f241c0b3a:0,T Harvey Mathis Parkway,motorway,,ground,15.14,no compatible HPMS coverage
-04720303-27e9-4ff6-9f1f-203f241c0b3a:1,T Harvey Mathis Parkway,motorway,,is_tunnel,63.43,no compatible HPMS coverage
-04720303-27e9-4ff6-9f1f-203f241c0b3a:2,T Harvey Mathis Parkway,motorway,,ground,56.2,no compatible HPMS coverage
-04720303-27e9-4ff6-9f1f-203f241c0b3a:3,T Harvey Mathis Parkway,motorway,,is_tunnel,190.66,no compatible HPMS coverage
-04720303-27e9-4ff6-9f1f-203f241c0b3a:4,T Harvey Mathis Parkway,motorway,,ground,1878.39,no compatible HPMS coverage
 0486f512-0c55-49bf-a940-59f9258fa3e9:0,,service,,ground,17.2,outside traffic classes
 048a2498-7d27-4108-bb48-b63284a67945:0,,service,driveway,ground,20.99,outside traffic classes
 049fdb6c-22c3-40fc-8665-2d3ac6ca6000:0,,trunk,link,ground,40.37,no compatible HPMS coverage
@@ -161,7 +154,6 @@ source:part,name,class,subclass,grade,metres,reason
 085072bd-e193-4d4f-8fbd-a5d8ca1523c4:0,Fountainhead Lane Northeast,residential,,ground,145.83,outside traffic classes
 08816994-df77-4df3-91c7-ca5edabd2ece:0,,service,,ground,55.83,outside traffic classes
 0886bc21-1f66-4193-806b-94f2aa98c8a7:0,,service,,ground,36.18,outside traffic classes
-08891f0d-da8e-4145-850c-30e4baeaee60:0,Lenox Road,tertiary,,ground,45.37,outside traffic classes
 08bfc9f5-1c26-4e0f-b704-1d02889f0165:0,Nacoochee Drive Northwest,residential,,ground,348.44,outside traffic classes
 08c94fec-d920-494c-905c-c320846e7702:0,,service,,ground,44.01,outside traffic classes
 08daf240-f80d-4fce-8426-34a670f0d880:0,,service,,ground,119.68,outside traffic classes
@@ -283,7 +275,6 @@ source:part,name,class,subclass,grade,metres,reason
 0f7af255-20bb-4b52-b3dd-0193f7612022:0,,service,driveway,ground,46.13,outside traffic classes
 0fb44b03-e8b3-46c9-a68c-7f4fe63f5a27:0,,service,,ground,52.24,outside traffic classes
 0fcdabdb-b464-496f-8924-1b247e69b0f6:0,Peachtree Battle Avenue Northwest,residential,,ground,259.13,outside traffic classes
-0fceb454-8e72-4f07-8c65-6928d6491e74:0,Lenox Road,tertiary,,ground,255.5,outside traffic classes
 0fd69854-8e21-405d-b3c4-e33b159f8915:0,,service,driveway,ground,75.77,outside traffic classes
 0fdd358f-ba30-47d8-8555-8a5d1e2ddeb1:0,,service,,ground,8.61,outside traffic classes
 0fe53697-6462-4ab6-a42f-232687713839:0,,service,driveway,ground,50.73,outside traffic classes
@@ -305,11 +296,9 @@ source:part,name,class,subclass,grade,metres,reason
 10f29d43-ca16-42fa-a521-e9d550b552f7:0,,service,,ground,56.15,outside traffic classes
 11021314-7a2a-4d1b-97af-43f8a6bf3543:0,,service,,ground,66.42,outside traffic classes
 1102d301-1b3e-4edb-845e-76f99ef83558:0,,unknown,,ground,12.6,outside traffic classes
-113444a1-bc74-4282-abb5-86436d021e35:0,Northeast Expressway,motorway,,is_bridge,95.33,no compatible HPMS coverage
 113444a1-bc74-4282-abb5-86436d021e35:1,Northeast Expressway,motorway,,ground,373.29,no compatible HPMS coverage
 113444a1-bc74-4282-abb5-86436d021e35:2,Northeast Expressway,motorway,,is_bridge,57.32,no compatible HPMS coverage
 113444a1-bc74-4282-abb5-86436d021e35:3,Northeast Expressway,motorway,,ground,223.0,no compatible HPMS coverage
-113444a1-bc74-4282-abb5-86436d021e35:4,Northeast Expressway,motorway,,is_bridge,31.44,no compatible HPMS coverage
 11470a53-b198-412c-b48a-60006aed89c7:0,,service,driveway,ground,51.22,outside traffic classes
 117a380f-b737-4190-a615-f7162ae045a6:0,Buckhead Forest Mews,residential,,ground,71.37,outside traffic classes
 118ec369-3fcc-44fd-9db8-e480571ab527:0,Elliott Circle Northeast,residential,,ground,363.6,outside traffic classes
@@ -346,7 +335,6 @@ source:part,name,class,subclass,grade,metres,reason
 12f2da8f-3e9d-44d7-a4d7-3f4c8d71c82e:0,,service,,ground,108.9,outside traffic classes
 12f54ae9-ccf2-4b87-abe7-edeaf063ffec:0,Tuxedo Road Northwest,residential,,ground,300.87,outside traffic classes
 12f61927-3a0f-4899-adc5-aef6d5eaf87f:0,,service,,ground,14.47,outside traffic classes
-12f86f40-812e-415f-baa2-78eb7852e081:0,Lenox Road,tertiary,,ground,75.62,outside traffic classes
 130fa65c-99f1-4e3b-97ce-fdc6b49faba3:0,,service,,ground,47.21,outside traffic classes
 1322ee83-1589-4f7c-88f6-bacc4489e9b7:0,,service,,ground,29.75,outside traffic classes
 132e1287-7e49-4a2f-af66-98024da47eb9:0,Peachtree Battle Avenue Northwest,residential,,ground,297.37,outside traffic classes
@@ -751,9 +739,6 @@ source:part,name,class,subclass,grade,metres,reason
 2c5b8d42-f9f2-4f18-935c-2a3173b9914e:0,,service,,ground,13.53,outside traffic classes
 2c604ce6-ce59-4ecb-be39-0cc482baadb6:0,,service,,ground,19.09,outside traffic classes
 2c774dd3-afe1-40d5-b9df-38cd58825cb8:0,,unknown,,ground,67.97,outside traffic classes
-2c932d71-5fba-47c5-8b0e-eb038baf3a62:0,Lenox Road,tertiary,,ground,127.78,outside traffic classes
-2c932d71-5fba-47c5-8b0e-eb038baf3a62:1,Lenox Road,tertiary,,is_bridge,91.54,outside traffic classes
-2c932d71-5fba-47c5-8b0e-eb038baf3a62:2,Lenox Road,tertiary,,ground,9.74,outside traffic classes
 2c9b1cf7-8487-467b-80a7-737752604712:0,,service,,ground,318.51,outside traffic classes
 2cb1a77a-c554-43e4-945a-42f0ff4dd322:0,,service,,ground,10.0,outside traffic classes
 2cb4a719-4b3b-4be9-8f82-62b97e314493:0,Paces Ferry Place Northwest,residential,,ground,98.52,outside traffic classes
@@ -1122,7 +1107,6 @@ source:part,name,class,subclass,grade,metres,reason
 4264534b-731f-4587-9f9b-a97e8beb5976:0,,residential,,ground,33.37,outside traffic classes
 427c4d15-f36f-437a-bd57-9f999b35a0af:0,,service,driveway,ground,43.08,outside traffic classes
 427de9e4-70ee-49ae-b282-8e7535df98d6:0,,service,driveway,ground,69.48,outside traffic classes
-427fb228-48f6-451f-a632-46346b2a8d0a:0,Lenox Road,tertiary,,ground,106.58,outside traffic classes
 42aea4ad-4450-4cdf-a6e4-a3ab6673eedd:0,,service,,ground,24.79,outside traffic classes
 42c23574-8b69-4848-9e0f-21ddce7dcc8e:0,,service,,ground,30.6,outside traffic classes
 42cfe2f7-33bf-486a-8beb-31cef3f1e32a:0,,service,,ground,89.9,outside traffic classes
@@ -1133,7 +1117,6 @@ source:part,name,class,subclass,grade,metres,reason
 4331c52d-f6a1-4f67-b0ee-baf0cfe2d2d8:0,,service,,ground,74.35,outside traffic classes
 4356dd6a-4253-48fb-b82b-fb0b4b0eda7d:0,,service,driveway,ground,100.98,outside traffic classes
 435effdc-33e5-45bc-a731-898ec7d15e16:0,,service,,ground,9.54,outside traffic classes
-436be148-5988-48dc-b74e-4d3f60966856:0,Lenox Road,tertiary,,ground,7.28,outside traffic classes
 43796bac-eecf-412b-8f65-52de6c3fc50b:0,,service,,ground,9.1,outside traffic classes
 43a0cc46-dbe4-4198-afe5-68c314f6ffce:0,,service,,ground,94.64,outside traffic classes
 43b4f201-5cdf-44d0-afad-21a8dd457a09:0,,service,,ground,96.38,outside traffic classes
@@ -1146,7 +1129,6 @@ source:part,name,class,subclass,grade,metres,reason
 441c7c3e-e914-4480-bdb2-4bce9da0076d:0,,service,driveway,ground,46.8,outside traffic classes
 44251abc-f802-4616-ad43-a6bf4ac8a82c:0,,residential,,ground,86.53,outside traffic classes
 442c6759-5a41-45a9-90f7-5ddf887f852d:0,,unknown,,ground,34.46,outside traffic classes
-443b81e5-a93a-4dcb-8fec-05f20ccb7dd2:0,Lenox Road,tertiary,,ground,37.27,outside traffic classes
 448c1f59-24ad-4488-8cc9-af892d361e47:0,,unknown,,ground,34.96,outside traffic classes
 449b7f38-212d-4aa3-9197-9793e36193e2:0,,unknown,,ground,50.38,outside traffic classes
 44a1f094-0ecd-48c6-9cdc-22165bfcbd4f:0,Lakeland Drive Northeast,residential,,ground,73.17,outside traffic classes
@@ -1354,7 +1336,6 @@ source:part,name,class,subclass,grade,metres,reason
 5049df80-16b5-4929-ab89-eb3604daef6d:0,Conifer Circle Northeast,residential,,ground,3.13,outside traffic classes
 50625efd-d987-4394-878a-9f2f35737bfb:0,Peachtree Road Northeast,trunk,,ground,105.24,no compatible HPMS coverage
 507b75d2-d2a6-4c1e-ae33-8eb13df27e31:0,,service,,ground,2.66,outside traffic classes
-507d7ca0-c3e3-4a8d-bf32-0e4bafbacf84:0,Lenox Road,tertiary,,ground,126.26,outside traffic classes
 509a0193-e613-4208-8e05-8e467a822f61:0,,unclassified,,ground,31.24,outside traffic classes
 50a92224-fc03-4cb5-a16c-758f618a4e19:0,,service,driveway,ground,46.74,outside traffic classes
 50ad96fe-c01a-463a-b406-6f55fa032b2a:0,,service,,ground,87.05,outside traffic classes
@@ -1400,9 +1381,7 @@ source:part,name,class,subclass,grade,metres,reason
 536110a2-2d1b-47e0-9aeb-fd2e9472db4f:0,Main Street,residential,,ground,11.3,outside traffic classes
 53792b1d-70dd-4f84-88d5-8d5be9f16178:0,,unknown,,ground,15.77,outside traffic classes
 537b004a-5cf9-44ca-a30c-0fef869ae77c:0,,service,,ground,42.18,outside traffic classes
-53ccfffe-06e0-441a-8145-c0f6e6f677d8:0,Lenox Road,tertiary,,ground,4.0,outside traffic classes
 53ebb56c-4f14-4c92-be04-ea028b1cc979:0,,service,,ground,167.31,outside traffic classes
-53f7c81e-496a-4229-9421-d3ddf00e982a:0,T Harvey Mathis Parkway,motorway,,ground,339.57,no compatible HPMS coverage
 5402f916-7d1d-4d2f-8dfa-5f21f00fff77:0,Potomac Avenue Northeast,residential,,ground,209.04,outside traffic classes
 540985cf-70ae-44b0-9814-6f26acb62937:0,,service,driveway,ground,166.89,outside traffic classes
 5413672c-e31c-460f-ba38-f22cf9035b63:0,,service,,ground,32.44,outside traffic classes
@@ -1422,7 +1401,6 @@ source:part,name,class,subclass,grade,metres,reason
 54c7223c-a6e9-4d06-a3d3-413f4e24d940:0,,service,,ground,17.88,outside traffic classes
 54c7223c-a6e9-4d06-a3d3-413f4e24d940:1,,service,,is_tunnel,17.57,outside traffic classes
 54c7223c-a6e9-4d06-a3d3-413f4e24d940:2,,service,,ground,2.66,outside traffic classes
-54c982c6-0768-418e-9cde-f30094de462e:0,T Harvey Mathis Parkway,motorway,,ground,233.04,no compatible HPMS coverage
 54c982c6-0768-418e-9cde-f30094de462e:1,T Harvey Mathis Parkway,motorway,,is_bridge,88.06,no compatible HPMS coverage
 54c982c6-0768-418e-9cde-f30094de462e:2,T Harvey Mathis Parkway,motorway,,ground,456.16,no compatible HPMS coverage
 54c982c6-0768-418e-9cde-f30094de462e:3,T Harvey Mathis Parkway,motorway,,is_bridge,55.07,no compatible HPMS coverage
@@ -1643,7 +1621,6 @@ source:part,name,class,subclass,grade,metres,reason
 605c11e1-ecb5-4e95-a069-d20908ceddf1:0,,service,,ground,7.49,outside traffic classes
 608394fd-d0ca-450e-9e44-269b6b1d53dd:0,,service,,ground,64.73,outside traffic classes
 608ddf68-8932-4dca-9eb5-1897fbbdce6d:0,,service,driveway,ground,98.68,outside traffic classes
-6096384f-f238-42e9-bcf5-f9ccbec23de2:0,Lenox Road,tertiary,,ground,12.83,outside traffic classes
 6099ef01-97cf-452d-99dc-7152320d05eb:0,,service,driveway,ground,78.96,outside traffic classes
 60c9714b-eeb3-48ea-8d5e-670e057d947c:0,,service,,ground,111.49,outside traffic classes
 60ee5440-82c3-40fe-9c63-0cf1a2b53bf7:0,Habersham Road Northwest,tertiary,,ground,177.67,outside traffic classes
@@ -1681,7 +1658,6 @@ source:part,name,class,subclass,grade,metres,reason
 6312ddd9-5423-4d34-bd3b-d97807aadbdc:0,,service,,ground,64.02,outside traffic classes
 6321ce95-ed6f-4251-bc20-b6b64ca769d6:0,,service,driveway,ground,11.86,outside traffic classes
 632a7172-4e85-46ed-9bcf-02623ccb801e:0,,service,,ground,109.55,outside traffic classes
-63520ba9-bca0-42dc-bed9-3988d7d2b627:0,Lenox Road,tertiary,,ground,88.93,outside traffic classes
 638a3abe-7fb7-4878-9bdb-013cf9feee70:0,,service,,ground,51.05,outside traffic classes
 6392f947-04fc-4139-8e4f-d370ece923b9:0,,service,,ground,14.47,outside traffic classes
 639572d3-43c4-4cd9-bede-5e279834b712:0,Rumson Road Northeast,residential,,ground,34.85,outside traffic classes
@@ -1690,7 +1666,6 @@ source:part,name,class,subclass,grade,metres,reason
 63edb9a2-e724-4232-9170-e9235f12c0aa:0,,service,driveway,ground,36.96,outside traffic classes
 63edb9a2-e724-4232-9170-e9235f12c0aa:1,,service,driveway,is_bridge,9.8,outside traffic classes
 63edb9a2-e724-4232-9170-e9235f12c0aa:2,,service,driveway,ground,16.24,outside traffic classes
-63ee11d1-894f-40d8-a778-6ddb850f59c7:0,Lenox Road,tertiary,,ground,170.83,outside traffic classes
 640047d4-7c42-45d9-b36a-cab1cea08e52:0,Rumson Road Northeast,residential,,ground,23.36,outside traffic classes
 64073715-7f05-41d5-9b54-182ad5f3bb40:0,,unknown,,ground,35.35,outside traffic classes
 6425bae6-29a9-49d6-be11-9c51b207d330:0,,unknown,,ground,81.51,outside traffic classes
@@ -1865,7 +1840,6 @@ source:part,name,class,subclass,grade,metres,reason
 6e86c262-d395-4e05-a646-0b17bdeb09e1:0,Lindbergh Drive,secondary,,ground,99.4,no compatible HPMS coverage
 6e88abcd-3e1a-4849-a6e1-dcb863bc10e5:0,Melante Drive Northeast,residential,,ground,28.96,outside traffic classes
 6e8c5264-825c-444e-803c-78be0d09bea7:0,,service,,ground,89.81,outside traffic classes
-6e95c9bc-f57f-45cd-8068-174d2c6daef4:0,Lenox Road,tertiary,,ground,103.98,outside traffic classes
 6ea117d9-bff0-46e3-bf7d-dbe6d01257c3:0,,service,,ground,20.37,outside traffic classes
 6ecbd3a0-cef8-4c34-9475-23a9288fb4f1:0,,service,,ground,38.05,outside traffic classes
 6ef8ce03-f8cb-4a24-9616-45cef710f03f:0,,service,driveway,ground,26.31,outside traffic classes
@@ -2271,7 +2245,6 @@ source:part,name,class,subclass,grade,metres,reason
 86c25ee5-3e1e-4c81-876a-6c35d2118d9d:0,Cedar Chase Drive Northeast,residential,,ground,34.16,outside traffic classes
 86cb0fe4-ef7f-40eb-a476-80956e55e794:0,,service,,ground,16.63,outside traffic classes
 86e5b83f-1c3b-4c9c-8ea7-1b13411e3bb3:0,Rumson Road Northeast,residential,,ground,54.0,outside traffic classes
-86ecabd0-83a4-4a58-b694-7619d6e8108c:0,Lenox Road,tertiary,,ground,44.02,outside traffic classes
 871d3139-f261-405b-8c56-ffaa3a6f4fae:0,,service,,ground,102.97,outside traffic classes
 87244647-b636-4dda-8d5c-c2298d40b1ec:0,,service,,ground,108.11,outside traffic classes
 8724f370-08cc-4ccd-ba2d-66a32f9becbe:0,,unknown,,ground,21.35,outside traffic classes
@@ -2335,7 +2308,6 @@ source:part,name,class,subclass,grade,metres,reason
 8aa95012-4491-463f-971d-9af4a1ad1eeb:0,,service,,ground,65.2,outside traffic classes
 8ab795a6-feb3-43e2-9a39-1c5889d17f5a:0,Lenox Way,residential,,ground,6.26,outside traffic classes
 8aca4947-515a-412d-8bd0-eadb49210b16:0,,service,,ground,472.18,outside traffic classes
-8ad286cb-dfcf-4ef1-a574-4308fd205e4f:0,Lenox Road,tertiary,,ground,157.34,outside traffic classes
 8b17615a-f0c3-4eb6-a390-84d6d5b8f8ef:0,,residential,,ground,102.01,outside traffic classes
 8b19df1a-a6b6-4163-93f7-d2d2790fe200:0,,service,,ground,73.18,outside traffic classes
 8b2a5ee4-563c-465c-b2dd-4e4344c44ddb:0,Lenox Way,residential,,ground,2.4,outside traffic classes
@@ -2407,9 +2379,6 @@ source:part,name,class,subclass,grade,metres,reason
 8edfa121-2fc1-44bf-af51-ddb85c464149:0,,service,,ground,51.33,outside traffic classes
 8ee2a5e9-ea52-4a8e-aaea-4c3149447827:0,,service,driveway,ground,69.64,outside traffic classes
 8efa3ece-5578-4c80-be7d-c2806ba2b233:0,St Claire Lane Northeast,residential,,ground,60.74,outside traffic classes
-8f00008a-bd95-4e95-acfd-f2efa2ae7382:0,Northeast Expressway,motorway,,is_bridge,52.03,no compatible HPMS coverage
-8f00008a-bd95-4e95-acfd-f2efa2ae7382:1,Northeast Expressway,motorway,,ground,224.88,no compatible HPMS coverage
-8f00008a-bd95-4e95-acfd-f2efa2ae7382:2,Northeast Expressway,motorway,,is_bridge,676.45,no compatible HPMS coverage
 8f0bf504-5837-4034-9f0d-f8ef8b4f29fd:0,,residential,,ground,159.97,outside traffic classes
 8f203c2a-5890-4548-9637-35e7d6ce33cb:0,Lindbergh Way Northeast,secondary,,ground,63.57,no compatible HPMS coverage
 8f32e8eb-1abe-4b01-bd0d-4abb466dbffb:0,,service,,ground,15.32,outside traffic classes
@@ -2507,7 +2476,6 @@ source:part,name,class,subclass,grade,metres,reason
 94ca4ff7-6377-459f-8405-c836e1ed7e93:0,,service,driveway,ground,123.04,outside traffic classes
 94cfbd6d-d4ec-452a-81d2-198e5d98b9b8:0,,service,,ground,6.16,outside traffic classes
 94d1f8f3-d6a7-4274-b35a-00d2da9c7bfd:0,,residential,,ground,27.5,outside traffic classes
-94dd02c9-0a1b-4271-8f53-e894f609cfb4:0,Lenox Road,tertiary,,ground,9.64,outside traffic classes
 94e39322-eefe-43cd-bc87-7befca5e8fdd:0,,service,,ground,112.21,outside traffic classes
 9514bb07-1bfa-492f-ab56-3523cf1ed444:0,,service,,ground,121.6,outside traffic classes
 95271b5d-8fa2-45e2-839e-10858daf6c1f:0,Camellia Lane Northeast,residential,,ground,22.5,outside traffic classes
@@ -2533,7 +2501,6 @@ source:part,name,class,subclass,grade,metres,reason
 962880eb-1ea7-4043-8bec-125b9710148b:0,,service,driveway,ground,60.54,outside traffic classes
 963f4413-a486-4b25-9df5-449fc1e02985:0,,service,,ground,165.96,outside traffic classes
 964ede75-cd11-4669-8cc8-a40c548f5e41:0,,service,,ground,18.91,outside traffic classes
-96582491-0b22-47e6-bea2-2b56b97617d4:0,Lenox Road,tertiary,,ground,32.52,outside traffic classes
 967d329b-8f54-4cc3-a7a8-2b58ed97c973:0,,service,driveway,ground,79.91,outside traffic classes
 968708ba-a914-4594-b084-a3ca8bca9c84:0,,residential,,ground,45.7,outside traffic classes
 9687c8da-8e9f-4c16-8797-34ecc8ee47ac:0,,service,,ground,171.19,outside traffic classes
@@ -2681,7 +2648,6 @@ source:part,name,class,subclass,grade,metres,reason
 9efe6cd0-9004-4ac7-ad8a-8e483af57e45:0,Overlook Court,residential,,ground,20.46,outside traffic classes
 9f083a2e-db05-4210-a8d7-d2e4da44bf36:0,,service,,ground,77.24,outside traffic classes
 9f180ea3-eed3-4016-bdc2-323aa37157eb:0,Peachtree Drive Northeast,residential,,ground,122.03,outside traffic classes
-9f34c28b-74ed-4d8a-a43f-c75ac4c4ce42:0,Lenox Road,tertiary,,ground,56.02,outside traffic classes
 9f458d53-edc7-46da-9081-e8c62fffa6c6:0,,service,,ground,71.76,outside traffic classes
 9f45e498-2faa-4f48-a024-76f0faf0a676:0,,unknown,,ground,46.78,outside traffic classes
 9f53b650-3860-4bb5-99fa-81f9b3d077fa:0,,unknown,,ground,48.05,outside traffic classes
@@ -2701,7 +2667,6 @@ a0000040-e551-47a3-a773-0cdb850c7a70:0,,service,,ground,14.1,outside traffic cla
 a00300f7-0519-47c1-867f-dbe49be52063:0,East Wesley Road,residential,,ground,151.11,outside traffic classes
 a004dcc9-f693-4c62-8f8f-a43efc1717f1:0,,service,driveway,ground,16.62,outside traffic classes
 a021b638-1da3-4cf5-9a90-c8ef7bb0443f:0,,unknown,,ground,63.39,outside traffic classes
-a038c79f-93b1-4c08-9875-4b4d2728d4ab:0,Lenox Road,tertiary,,ground,88.64,outside traffic classes
 a043143e-b749-4a52-a59c-e7859e5be12a:0,,residential,,ground,21.94,outside traffic classes
 a0605264-e2aa-4df3-9c14-625f92e4681f:0,,service,,ground,150.02,outside traffic classes
 a0635cd7-e038-4514-bcf5-ff768bd26ace:0,Tuxedo Road Northwest,residential,,ground,6.88,outside traffic classes
@@ -2774,7 +2739,6 @@ a4e697af-8108-4d12-82a2-153a2a4ff292:0,,unknown,,ground,18.65,outside traffic cl
 a4f63c83-f8c6-4c71-a904-deb133eb03b4:0,Miami Circle Northeast,residential,,ground,38.16,outside traffic classes
 a4f8f64f-5d73-4c94-a1aa-48af1a21f4e1:0,Peachtree Battle Avenue Northwest,residential,,ground,144.63,outside traffic classes
 a4fc5da5-ad3d-42d1-8a53-12df7627d7f9:0,,residential,,ground,13.97,outside traffic classes
-a50eb464-0478-4e25-ae63-839fcbe2ea88:0,Lenox Road,tertiary,,ground,84.8,outside traffic classes
 a523ed1c-8f9a-46be-b526-4be76fa37558:0,,service,,ground,292.51,outside traffic classes
 a52a6863-a32d-443d-8e90-677be4315343:0,,service,,ground,25.99,outside traffic classes
 a52c9aa0-0b41-4627-8e1f-af058d7380b3:0,,secondary,link,ground,15.08,no compatible HPMS coverage
@@ -2825,7 +2789,6 @@ a7cd47e6-85c5-4ef6-9a9d-243d96f116fa:0,,service,,ground,60.58,outside traffic cl
 a7d0ec0c-1035-4bd6-8652-1d70ee1ba3a1:0,,unknown,,ground,64.35,outside traffic classes
 a7e2da45-3f74-49d3-b2fe-88aa82445304:0,,service,driveway,ground,63.61,outside traffic classes
 a7ee9ac4-2494-4b66-bd9e-113e8b307e5e:0,Parkland Drive Northeast,residential,,ground,25.91,outside traffic classes
-a7fe979a-25de-4e70-8084-7ecfceda17e9:0,Lenox Road,tertiary,,ground,36.07,outside traffic classes
 a8063087-9d0a-415a-b317-2d7d9887dfca:0,,service,,ground,94.89,outside traffic classes
 a80dd19a-8898-4169-87f5-0bfd4c17d233:0,Mathieson Drive Northeast,residential,,ground,371.52,outside traffic classes
 a8205c38-c3c8-480d-a3f6-0b65f0fbdd81:0,,service,,ground,16.95,outside traffic classes
@@ -2905,7 +2868,6 @@ abc70869-65d5-4bfc-8d97-ba86594de2cd:0,Summit North Drive,residential,,ground,13
 abcd4fcb-6b4e-46fa-a150-dbde68fae4df:0,,unknown,,ground,16.19,outside traffic classes
 abd8c2a4-0665-49e6-a883-e39b7268a408:0,,service,,ground,40.01,outside traffic classes
 abe693e0-8152-4df0-9dea-dcb3c3f125bb:0,,unknown,,ground,27.66,outside traffic classes
-ac0461b6-f56e-4e46-802e-bc13402c77a8:0,Lenox Road,tertiary,,ground,182.74,outside traffic classes
 ac1ab735-c004-417f-bd73-ca5a26fa0064:0,,service,,ground,7.58,outside traffic classes
 ac209d55-011b-405b-8e2d-6910ac7bc555:0,Brentwood Drive Northeast,residential,,ground,290.56,outside traffic classes
 ac34fdf7-2497-4c65-b880-729ee1f275c8:0,,service,driveway,ground,61.25,outside traffic classes
@@ -2927,7 +2889,6 @@ ace73c66-0099-41cf-b09f-e84625e34ce0:0,,service,driveway,ground,78.82,outside tr
 ace96fd0-9665-4d8f-9fbe-85d36d64fde0:0,Parkland Drive Northeast,residential,,ground,52.18,outside traffic classes
 acf33b0e-b799-44c8-9a61-b5169ea036b8:0,Martina Drive Northeast,residential,,ground,10.47,outside traffic classes
 ad157920-705e-455c-85d9-dd8d87adfdcf:0,Lindbergh Drive,secondary,,ground,136.18,no compatible HPMS coverage
-ad19c9ac-00d1-488f-88f0-5e32bb683a06:0,Lenox Road,tertiary,,ground,13.67,outside traffic classes
 ad1df833-708b-4b90-b49f-f88cba03073f:0,,unknown,,ground,19.44,outside traffic classes
 ad221e00-417e-4c21-916c-f51525a3ef7b:0,Whitmore Drive Northwest,residential,,ground,144.56,outside traffic classes
 ad25a41b-a1ba-4cef-b48e-7e1ebfec9e10:0,,service,,ground,52.63,outside traffic classes
@@ -2986,7 +2947,6 @@ b089f59c-7f5f-4b03-81ca-114db4773d63:0,,service,,ground,50.82,outside traffic cl
 b0a9b1cc-378f-4281-b4c9-5be1be30415f:0,,service,,ground,16.52,outside traffic classes
 b0b36de8-4856-4652-86e5-b4c0fa8618e6:0,,service,,ground,80.82,outside traffic classes
 b0b7b480-3fed-4362-9f8b-2eba94cb1e59:0,Pharr Road Northeast,tertiary,,ground,9.17,outside traffic classes
-b0c40ff6-dca6-4319-a38d-e6495a09e8ef:0,Lenox Road,tertiary,,ground,69.93,outside traffic classes
 b0c71fff-7740-45ac-a0d6-e7f54a2165d5:0,,service,,ground,57.93,outside traffic classes
 b0fd9d83-2e6e-455a-9d88-9071330d63d1:0,,unknown,,ground,48.13,outside traffic classes
 b1231831-5811-494c-9876-7803697d84c0:0,West Pine Valley Road Northwest,residential,,ground,292.25,outside traffic classes
@@ -3009,7 +2969,6 @@ b21f6ee9-e8c0-442a-abca-2e3b7af51ee8:0,,service,,ground,79.62,outside traffic cl
 b222b163-43b4-4acb-aa6d-5f904fa3c669:0,,service,driveway,ground,49.66,outside traffic classes
 b22c606c-c7df-48f6-bcca-bf31584ce729:0,Ferncliff Commons,residential,,ground,135.26,outside traffic classes
 b22cbaf4-4ec4-4376-8100-0ee762abc350:0,,service,,ground,52.3,outside traffic classes
-b253b8f9-bd11-4d98-bf01-45ccbfe8c38d:0,Lenox Road,tertiary,,ground,145.42,outside traffic classes
 b26fbddf-4f9d-409f-a3f7-7db49596e4fa:0,,service,,ground,77.31,outside traffic classes
 b2910192-c3a1-443f-88b5-63d837774c04:0,,service,,ground,36.73,outside traffic classes
 b2ab0946-a86e-4e81-a142-7a72737aed61:0,,service,driveway,ground,12.55,outside traffic classes
@@ -3060,7 +3019,6 @@ b54a8c55-5b50-4575-9894-2f64a5f8f70c:0,,service,driveway,ground,90.32,outside tr
 b5713be7-3eb2-47d2-84c4-3a66e115c2a1:0,,residential,,ground,124.57,outside traffic classes
 b59035de-1a6a-469f-9f22-cd955249f733:0,,service,driveway,ground,15.51,outside traffic classes
 b597660c-e327-430c-8dc0-68b604845d73:0,,service,,ground,139.63,outside traffic classes
-b5c54677-1a68-42d5-bd25-d62aa5d4e25a:0,Lenox Road,tertiary,,ground,4.2,outside traffic classes
 b5e7179b-c4a3-43bc-bc95-33b049c5a380:0,,service,,ground,282.15,outside traffic classes
 b5eccc8e-2c65-4342-bd77-4b011d6f2d52:0,,service,,ground,19.62,outside traffic classes
 b6004342-aa17-4a1f-ae66-bc5c82c15f75:0,Lindbergh Way Northeast,secondary,,ground,67.77,no compatible HPMS coverage
@@ -3321,7 +3279,6 @@ c52340ea-0492-455f-bd95-059be0cd9695:0,,service,,ground,28.62,outside traffic cl
 c528c375-2b0d-4f5f-9d84-919c0c2750f6:0,,residential,,ground,298.52,outside traffic classes
 c54bd117-caf7-474b-ae2e-aa1fe4d61ab2:0,,unknown,,ground,16.51,outside traffic classes
 c55069ef-c5cc-4113-93da-d2cb27a8a3f9:0,,service,,ground,16.49,outside traffic classes
-c5531e59-f99a-4693-bc52-e9d2144d566f:0,Lenox Road,tertiary,,ground,171.04,outside traffic classes
 c55970e4-b5d1-4765-8ce3-1e0ade56d3db:0,,service,,ground,20.47,outside traffic classes
 c5679628-21f7-45d6-acdd-aca10a84d5d5:0,,service,,ground,146.81,outside traffic classes
 c5a382b0-f3c4-49b4-bd0a-36b070bdd3f5:0,,residential,,ground,55.5,outside traffic classes
@@ -3506,14 +3463,12 @@ cfba2d44-3e59-43c3-a903-394b6a663eea:1,,service,,is_tunnel,9.96,outside traffic 
 cfba2d44-3e59-43c3-a903-394b6a663eea:2,,service,,ground,62.74,outside traffic classes
 cfbd19ab-0071-4ae9-90c3-aaf5d3fcfeda:0,,residential,,ground,52.32,outside traffic classes
 cfcc81bd-d4c4-4522-9c7d-81352f701984:0,,service,,ground,92.02,outside traffic classes
-cfe5580e-15f3-4f2e-9d62-51e71b13246a:0,Lenox Road,tertiary,,ground,12.3,outside traffic classes
 d003e83c-9572-4f9d-b5ab-3713d41a7092:0,,service,,ground,43.44,outside traffic classes
 d0047814-d70b-4dc6-bb6d-3003d06c75c4:0,,service,driveway,ground,38.51,outside traffic classes
 d00d4c77-5b8e-48a9-b990-7cadda046fb0:0,,residential,,ground,10.46,outside traffic classes
 d024cdae-9106-4fc9-a8c8-740989d05068:0,,service,,level,384.35,outside traffic classes
 d0353f6c-2698-4d29-89c6-5f07d09d2cce:0,,service,,ground,196.87,outside traffic classes
 d03982f5-34bb-45bb-b79b-a5f3dc734fad:0,,unknown,,ground,25.86,outside traffic classes
-d045bf60-9c79-4055-b903-76c241c18269:0,Lenox Road,tertiary,,ground,8.13,outside traffic classes
 d0638dad-b78e-4f71-8304-70df513382f4:0,Canterbury Road Northeast,residential,,ground,140.91,outside traffic classes
 d08e338d-539f-4c52-9d08-a3c3311f4bab:0,,service,,ground,17.12,outside traffic classes
 d09a1192-129a-4679-bbdf-e2546082272a:0,,service,driveway,ground,46.51,outside traffic classes
@@ -3581,7 +3536,6 @@ d3cddbe7-05fd-4457-a912-722b5f1b9fa9:0,,service,,ground,20.54,outside traffic cl
 d3d0dcb2-9ef9-4fe3-8dea-2279181979a8:0,,service,,ground,7.27,outside traffic classes
 d41a9f71-36be-4f3b-8cf7-cfa1c63591a8:0,Alexander Drive,residential,,ground,61.17,outside traffic classes
 d438ea36-3f64-40e5-8066-b8c2286e54dc:0,,service,,ground,16.14,outside traffic classes
-d43b093e-e54d-42b2-bc9b-9c49a8ba4224:0,Lenox Road,tertiary,,ground,6.63,outside traffic classes
 d45396ac-d67a-4d83-97ad-743be82b39b4:0,,service,,ground,146.6,outside traffic classes
 d46f446e-42db-4c4a-bf8b-fa24214b37f3:0,West Bolling Road Northeast,residential,,ground,182.47,outside traffic classes
 d47dea18-a640-41cc-9788-c62b0b3ebf5f:0,,service,,ground,31.82,outside traffic classes
@@ -3645,7 +3599,6 @@ d7dd5540-0088-473a-affe-ec3f83d9f496:0,,service,,ground,39.98,outside traffic cl
 d7ef18b6-1252-448e-9db6-4071ef7404fc:0,Dale Drive Northeast,residential,,ground,133.6,outside traffic classes
 d7f458fe-c870-489e-ac1f-e782fc3e1678:0,Cordoba Square Northwest,residential,,ground,61.36,outside traffic classes
 d80e8aaa-a327-4faa-a2bc-8774edd71e66:0,Plasamour Drive Northeast,unclassified,,ground,446.61,outside traffic classes
-d8118fba-4328-44cb-b938-08e4f3fbb420:0,Buford-Spring Connector,motorway,,ground,410.96,no compatible HPMS coverage
 d81335d6-1557-4a9d-9de4-dd88f498d7d2:0,,service,driveway,ground,143.3,outside traffic classes
 d817970a-7800-4ed3-a097-23bb47d564e8:0,,service,,ground,96.9,outside traffic classes
 d81fe9e3-f4aa-4397-b705-43f382032a5d:0,,service,driveway,ground,36.64,outside traffic classes
@@ -3825,7 +3778,6 @@ e37afbd8-59c8-401f-a86e-99e7902a7436:0,Wieuca Road Northeast,secondary,,ground,4
 e37b6202-095b-42fd-bb8b-8bff6e1e217a:0,,residential,,ground,41.28,outside traffic classes
 e382b0b1-646b-415d-a25d-a53c865aa342:0,,service,,ground,96.11,outside traffic classes
 e38553c2-3846-4fa0-aa58-27a6103b9ab6:0,,service,driveway,ground,199.57,outside traffic classes
-e387da16-9c83-44af-bfb2-702765434eb7:0,Northeast Expressway,motorway,,is_bridge,283.01,no compatible HPMS coverage
 e38ca833-133b-4985-a98a-c04b4ca53d6b:0,Hurst Drive Northeast,residential,,ground,115.09,outside traffic classes
 e39b7059-2ad7-4712-af79-fed643618a21:0,Narmore Drive Northeast,residential,,ground,100.76,outside traffic classes
 e3b4766e-998c-41f0-8d8f-381b2caf29ed:0,,service,,ground,24.76,outside traffic classes
@@ -3977,7 +3929,6 @@ ebb35e1f-3eca-4444-a8ec-790f04e9513e:0,,service,,ground,5.66,outside traffic cla
 ebbe1754-9c5d-4a43-920e-d94be37bf6ea:0,,service,driveway,ground,64.74,outside traffic classes
 ebde5157-fb55-422b-b333-58c7be0fa6c0:0,,service,,ground,28.36,outside traffic classes
 ebe01eb4-b61a-4be8-b2a9-fdedf96cbfa5:0,West Road,residential,,ground,62.8,outside traffic classes
-ebed8ef4-a210-4440-b663-f5aec77e9329:0,Lenox Road,tertiary,,ground,44.3,outside traffic classes
 ebf3a0d7-1708-4492-a516-ccffc4fc3a04:0,Maple Drive Northeast,unclassified,,ground,169.07,outside traffic classes
 ebf88f00-7cee-4134-92b8-71a9c38fc3e3:0,,service,,ground,54.78,outside traffic classes
 ebff77d0-449f-41b1-8eda-81f7c2abe1aa:0,,service,,ground,51.32,outside traffic classes
@@ -4042,7 +3993,6 @@ f03e8f91-722b-4585-9cb6-44bafd24e455:0,East Wesley Road,residential,,ground,124.
 f04d614e-b377-46b1-a2d2-5b8c68f1be41:0,,unknown,,ground,16.29,outside traffic classes
 f05444ba-7efa-4040-8361-d3871e9ea4d8:0,,service,,ground,163.06,outside traffic classes
 f05a9705-0d6c-4d35-85da-d8f68b1541f5:0,,service,,ground,47.76,outside traffic classes
-f080e4df-bccd-421a-aee9-b3debcaa9b93:0,Lenox Road,tertiary,,ground,45.44,outside traffic classes
 f095628d-6745-4ce5-9879-3da05fde4b82:0,,service,,ground,158.08,outside traffic classes
 f0bed052-4c0b-4f48-bdcd-5cabee87cb42:0,Overlook Trace,residential,,ground,105.87,outside traffic classes
 f0cdbdb4-8407-4ade-b72e-bb3e818642c2:0,,service,,ground,25.9,outside traffic classes
@@ -4137,7 +4087,6 @@ f63ba975-c0c5-4394-a632-1683fb27e600:0,,service,driveway,ground,40.53,outside tr
 f65751be-3596-4057-96aa-faffe033c480:0,Park Avenue,residential,,ground,32.57,outside traffic classes
 f6721db2-15fd-4432-98e5-074598a1b597:0,Virginia Place Northeast,residential,,ground,249.85,outside traffic classes
 f672c425-c933-4fb1-a7e8-29e02dc29de6:0,,service,,ground,79.84,outside traffic classes
-f6b94677-782b-4d12-a1b5-5824555e4d43:0,Lenox Road,tertiary,,ground,42.84,outside traffic classes
 f6d40824-2f86-4d90-8258-d645400f7ba7:0,,unknown,,ground,123.15,outside traffic classes
 f6e83b37-567e-4b4f-8680-624bd68d6852:0,,residential,,ground,5.63,outside traffic classes
 f6f5911b-361a-4b4a-8405-bb2f7ba8ad43:0,Longleaf Drive Northeast,residential,,ground,5.62,outside traffic classes
