@@ -39,7 +39,7 @@ it('joins both R16 rail pairs and ballast edges in the single High batch', () =>
     }
     console.log('R16 worst height gap (m)', Math.max(...match.values()), 'High vertices',pos.count);
     expect(match.size).toBe(12);
-    expect(Math.max(...match.values())).toBeLessThan(.00005);
+    expect(Math.max(...match.values())).toBe(0);
     expect(pos.count).toBeLessThanOrEqual(65535);
     expect(g.groups).toHaveLength(0);
     const far = g.drawRange.count;

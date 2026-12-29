@@ -25,6 +25,10 @@ const highwaySouth = -9770.1487;
 const highwayNorth = -9877.841;
 const highwayDeckWidth = 11.8;
 const highwayDeckShift = -1.15;
+// Retain the unrounded R16 crest plus 0.12 m at the cut. The four-decimal
+// route export shifts the west ballast by five float32 steps. The join
+// test regenerates this ring from the archived High ground triangles.
+const southBed = [257.16360247802737, 257.1475634498716] as const;
 const southTangent = [[.4939578948, -.8694858240], [.4983735844, -.8669623812]] as const;
 
 export const nsRoute = /* @__PURE__ */ source.map(({ points, ways, bridges }) => ({
@@ -148,7 +152,9 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
   for (const [side, route] of nsRoute.entries()) {
     const points = simplify(route.points, spanEdges, .16, .18);
     const { line, sample } = frame(points);
-    const at = (s: number) => section(sample(s), s === line.length, s === 0 ? southTangent[side] : undefined);
+    const at = (s: number) => s === 0
+      ? section({ ...sample(0), y: southBed[side] - datum }, false, southTangent[side])
+      : section(sample(s), s === line.length);
     const w = nsBallastWidth / 2;
     for (let i = 1; i < points.length; i++) {
       const a = at(line.cum[i - 1]), b = at(line.cum[i]);
