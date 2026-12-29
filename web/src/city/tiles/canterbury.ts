@@ -58,15 +58,31 @@ function drawSwitch(body: RailDraw, side: 0 | 1, detail: 'far' | 'low' | 'high',
     body.quad(left, nextLeft, nextRight, right, colour);
     // Follow only the exposed edges of the swept ballast union through each fork.
     if (groundAt && detail !== 'far' && a[1] === -RAIL_LIFT) {
-      formationReturn(body, left, nextLeft, groundAt);
-      formationReturn(body, nextRight, right, groundAt);
+      formationReturn(body, left, nextLeft, groundAt, true);
+      formationReturn(body, nextRight, right, groundAt, true);
     }
   }}, lines, TRACK_GAUGE, detail !== 'high');
 }
 
-function formationReturn(body: RailDraw, a: number[], b: number[], groundAt: GroundAt) {
+function formationReturn(body: RailDraw, a: number[], b: number[], groundAt: GroundAt, fit = false) {
   const foot = ([x, y, z]: number[]) => [x, Math.min(y - .12, groundAt(x, z) ?? y - .12) - .08, z];
-  body.quad(a, b, foot(b), foot(a), trackColours.formation);
+  const mix = (u: number[], v: number[], t: number) => u.map((p, k) => p + t * (v[k] - p));
+  const draw = (start: number[], end: number[], bottom: number[], nextBottom: number[]) => {
+    // An edge can cross several terrain triangles between its ballast vertices.
+    // Subdivide only the return where its straight foot would expose a gap.
+    const samples = fit ? Math.ceil(Math.hypot(end[0] - start[0], end[2] - start[2]) / .25) : 0;
+    for (let i = 1; i < samples; i++) {
+      const t = i / samples;
+      const [x, y, z] = mix(bottom, nextBottom, t);
+      if (y <= (groundAt(x, z) ?? Infinity) - .025) continue;
+      const mid = mix(start, end, .5), midFoot = foot(mid);
+      draw(start, mid, bottom, midFoot);
+      draw(mid, end, midFoot, nextBottom);
+      return;
+    }
+    body.quad(start, end, nextBottom, bottom, trackColours.formation);
+  };
+  draw(a, b, foot(a), foot(b));
 }
 
 function drawFormation(body: RailDraw, rings: TrackRing[], branch: Branch, side: 0 | 1, groundAt?: GroundAt) {
