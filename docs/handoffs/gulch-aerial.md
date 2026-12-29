@@ -75,14 +75,15 @@ Also off by 0.5 to 1.5 m: `docs/handoffs/hulsey-rail.md` (0.9 m), `docs/landmark
 Unmerged `i85-gap` handoff (commit 91c5b1ffe): asks NAIPPlus for about 555 x 400 m at 1200 x 864 (bboxSR 4326, imageSR 3857). The server answered 504, so the returned extent was not read.
 
 ## Stills
-`docs/log/gulch-aerial/city-before-after.jpg`: City, Low and High, 2026-11-20 13:00, camera (-630, -385), bearing 0,
-tilt 20, 520 m, interface hidden. Another source to compare with:
-[Esri World Imagery of the same ground](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-84.399496,33.755609,-84.397225,33.758307&bboxSR=4326&imageSR=4326&size=1010,1200&format=jpg&f=image)
-(Nearmap, captured 2025-10-23; looked at only, not committed; the server returned the asked extent).
+City, Low and High, 2026-11-20 13:00, camera (-630, -345), bearing 0, tilt 20, interface hidden. Before is the old
+`lawn` field, after is this branch.
+- `docs/log/gulch-aerial/city-before-after.jpg`: full frames at 660 m, both southern lawns in view.
+- `docs/log/gulch-aerial/city-vs-naip2025.jpg`: beside USDA FSA NAIP flown 11 Oct 2025 (the lawns were traced from
+  the 2023 flight). The City panels are cropped to the lawn field, shot from 800 m aimed at (-630, -325).
+  Credit: USDA FSA NAIP.
 
-The two southern lawns are mostly below the frame; `lawns-on-aerial.jpg` shows them. These stills were rendered at
-`3abfb4622`, before the south triangle's west end was added, so their bottom-left edge is out of date. A wider
-re-shoot (camera (-630, -345), 660 m) waits for the Studio lock.
+The south triangle's west end is painted. The central circle is a solid paved disk both before and after, where the
+aerial shows a ring path with grass inside; this change does not address it.
 
 ## Checks
 - `slab.test.ts` and `gulch-sections.test.ts` (39), `test_aerial.py` (2), and `CHECK_STRIP_OFF=1` `build:app` passed.
