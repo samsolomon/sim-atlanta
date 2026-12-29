@@ -1,4 +1,5 @@
 """The street decks over GA 400: room below, columns out of the way, joined to the road pack. No survey archive."""
+import gzip
 import json
 import sys
 import unittest
@@ -61,7 +62,9 @@ class Decks(unittest.TestCase):
                         level = heights(self.tri, x, z)
                         raised = max([h for area, h, _ in d.raised if area.buffer(.1).contains(sh.Point(x, z))], default=0)
                         self.assertLess(level.max()-float(d.level(x, z))-decks.LIFT, raised+.06, (d.name, x, z))
-                        self.assertGreater(level.max()-float(d.level(x, z))-decks.LIFT, -.04, (d.name, x, z))
+                        # Well inside a sidewalk or bed the pack holds its top, not the bare tread below.
+                        least = max([h for area, h, _ in d.raised if area.buffer(-.1).contains(sh.Point(x, z))], default=0)
+                        self.assertGreater(level.max()-float(d.level(x, z))-decks.LIFT, least-.04, (d.name, x, z))
                         seen += 1
             self.assertGreater(seen, 15, d.name)
 
@@ -89,6 +92,27 @@ class Decks(unittest.TestCase):
         way = sh.LineString(np.array(json.loads((decks.HERE/'axes.json').read_text())['40793599']['pts'])[:, :2])
         self.assertLess(beds.intersection(way.buffer(1.2)).area, .5)
         self.assertGreater(beds.area, .35*d.shape.area)
+
+    def test_the_pack_carries_the_whole_garden_and_the_lawn_that_paints_it(self):
+        beds, area = self.decks[2].raised[0][0], 0
+        for key, m in json.loads(gzip.decompress((decks.HERE/'mainline.json.gz').read_bytes())).items():
+            self.assertEqual('bed' in m, 'lawn' in m, key)
+            if 'bed' in m:
+                self.assertEqual(m['lawn'], list(decks.LAWN), key)
+                t = np.array(m['bed'], float).reshape(-1, 3, 3)[:, :, [0, 2]]/40
+                a, b = t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]
+                area += np.abs(a[:, 0]*b[:, 1]-a[:, 1]*b[:, 0]).sum()/2
+        self.assertAlmostEqual(area, beds.area, delta=beds.area*.02)
+
+    def test_guards_meet_at_every_corner(self):
+        for d in self.decks:
+            tops = [{tuple(p) for p in q.round(3)} for q, col in decks.faces(d) if col == decks.CONCRETE and len(q) == 4
+                    and np.ptp(q[:, 1]-d.level(q[:, 0], q[:, 2])) < 1e-6]
+            guards = [k for k in range(len(d.ring)) if k not in d.open]
+            self.assertEqual(len(tops), len(guards), d.name)
+            for (i, a), (j, b) in zip(zip(guards, tops), zip(guards[1:]+guards[:1], tops[1:]+tops[:1])):
+                if (i+1) % len(d.ring) == j:
+                    self.assertEqual(len(a & b), 2, (d.name, j))
 
     def test_faces_point_outwards(self):
         for d in self.decks:

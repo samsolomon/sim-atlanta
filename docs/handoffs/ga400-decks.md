@@ -31,3 +31,5 @@ The whole GA 400 road is now 17,454 triangles, 785 more than the bridges branch.
 - A phone, a moving approach and draw counts in City.
 
 **Deploy:** needs the strip bake, pack, pin and a `web/dist` rebuild.
+
+**For the opening list:** Lenox Road deck: guards, edges and detail. It reads as a flat star with painted lanes.

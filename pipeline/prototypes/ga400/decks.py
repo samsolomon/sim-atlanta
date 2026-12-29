@@ -89,6 +89,16 @@ def faces(deck):
         yield q, UNDER
     inward = -1 if sh.LinearRing(deck.ring).is_ccw else 1
     count = len(deck.ring)
+    side = np.roll(deck.ring, -1, 0)-deck.ring
+    out_of = np.c_[-side[:, 1], side[:, 0]]*inward/np.hypot(*side.T)[:, None]
+
+    def step(k, corner):
+        """Inward at one end of guard k, per metre of depth. Where another guard meets it, both use the corner's mitre."""
+        other = (k-1 if corner == k else k+1) % count
+        if other in deck.open:
+            return -out_of[k]
+        return -(out_of[k]+out_of[other])/(1+out_of[k]@out_of[other])
+
     for k, a in enumerate(deck.ring):
         b = deck.ring[(k+1) % count]
         way = (b-a)/np.hypot(*(b-a))
@@ -98,8 +108,8 @@ def faces(deck):
         if k in deck.open:
             continue
         # The guard stands with its outer foot on the edge.
-        foot, top = deck.at([a, b], LIFT), deck.at([a-out*(FOOT-TOP), b-out*(FOOT-TOP)], LIFT+TALL)
-        back, inner = deck.at([a-out*(FOOT+TOP), b-out*(FOOT+TOP)], LIFT+TALL), deck.at([a-out*2*FOOT, b-out*2*FOOT], LIFT)
+        u, v = step(k, k), step(k, k+1)
+        foot, top, back, inner = (deck.at([a+u*d, b+v*d], LIFT+h) for d, h in ((0, 0), (FOOT-TOP, TALL), (FOOT+TOP, TALL), (2*FOOT, 0)))
         yield facing(np.array([foot[0], top[0], top[1], foot[1]]), out), CONCRETE
         yield facing(np.array([inner[0], back[0], back[1], inner[1]]), -out), CONCRETE
         cap = np.array([top[0], back[0], back[1], top[1]])
