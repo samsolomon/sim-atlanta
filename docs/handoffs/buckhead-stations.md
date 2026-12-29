@@ -67,7 +67,7 @@ Checked against `railSection` at `a0ab9aad3`: both stations build and the heads 
 | Near | 1,538 / 3,132 | 774 / 1,654 |
 | Approved near price | 1,570 / 3,180 | 776 / 1,662 |
 
-**Far forms count against the Low handover ledger:** 182 triangles for both stations, 114 at Buckhead and 68 at Lenox. Buckhead was 74 until 29 December 2026, when the coordinator approved its five pyramid roofs in the far form. Half of the added 40 have no area, because a slope is stored as a four-cornered face, but they count. The pyramids stand where the [aerial of 23 October 2025](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/20/419404/278547) shows them. Their glass bands and slope heights are estimated. No draw is added.
+**Far forms count against the Low handover ledger:** 182 triangles for both stations, 114 at Buckhead and 68 at Lenox. Buckhead was 74 until 29 December 2026, when the coordinator approved its five pyramid roofs in the far form. Half of the added 40 have no area, because a slope is stored as a four-cornered face, but they count. The pyramids stand where the [aerial of 23 October 2025](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/20/419404/278547) shows them. Their glass bands and slope heights are estimated. No draw is added. [Before and after at 1,050 m](../log/buckhead-stations/buckhead-far.webp).
 
 | View | Triangles, Low / High |
 | --- | ---: |
@@ -104,7 +104,7 @@ Run through the bake's own `correct` on the archived ground, the bed hides none 
 
 [Before and after, City, High and Low, January, July and night](../log/buckhead-stations/portals.webp). Before is the strip ground on main now. After is a trial bake with all three changes, on which the strip audit and its tests pass. Both use a review-only hook, the track owner's rounded rails and stand-in ballast, and neither is the packet that will ship.
 
-The Lab sheets still show the old portals. The closed Lenox Lab views, `form=far` and `before`, draw their own dark faces again, with a test. CHECKS_HERE The train test caught my first lid, which was straight and cut through the curved track.
+The Lab sheets still show the old portals. The closed Lenox Lab views, `form=far` and `before`, draw their own dark faces again, with a test. Full checks, rebased on main `b6860ca42`: the whole web suite ran at `a17aa8c96` with 3,834 passed and 4 browser tests stopped by a port another process held. Those four pass at `4b82731b5`, which adds only the far pyramids, as do the City tile tests, rail-kit (145), both type checks and the strip-off build (0 leaks). The train test caught my first lid, which was straight and cut through the curved track.
 
 ## Near and far, and the season
 
