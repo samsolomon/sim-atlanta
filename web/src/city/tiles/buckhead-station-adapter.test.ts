@@ -88,7 +88,7 @@ it('places the Lenox outline at the mean railhead and uses its true normal spaci
   for (const referenceY of [-20, 10]) {
     const outline = branchGhost(referenceY);
     expect(outline.slug).toBe('lenox');
-    expect(referenceY - outline.depthM).toBeCloseTo((a.head + b.head) / 2, 9);
+    expect(outline.depthM).toBeCloseTo(referenceY - (a.head + b.head) / 2, 9);
     expect(outline.trackSpacingM).toBeCloseTo(b.v - a.v, 9);
     expect(outline.lengthM).toBe(174);
     expect(outline.stops).toEqual(['marta:stop:906827', 'marta:stop:908717']);
