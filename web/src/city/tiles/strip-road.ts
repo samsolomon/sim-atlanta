@@ -2,11 +2,27 @@ import { BufferAttribute, BufferGeometry, Mesh, type Material } from 'three';
 import { releaseUploadedArray } from '../../core/geometry-bytes';
 import { rememberGeometryHash } from '../../core/geometry-hash';
 import type { Box, Packet, Row } from './packets';
+import { LANE_MIDDLE } from '../../materials/facade';
 import { cost } from './selection';
 
 export interface RoadPacket extends Packet {
   vertices: number;
-  runs: { key: string; near: number; far: number }[];
+  /** `plain` counts the indices at the end of both lists that are I-85's plain deck (pipeline/prototypes/ga400/i85_plain.py). */
+  runs: { key: string; near: number; far: number; plain?: number }[];
+}
+
+/** The plain deck's top carries lane positions in place of its colour: red 23, green the edge (1 the median side, 2 the
+ * outer, 3 and 4 the same with the lines faded out), blue half metres along since a dash began. Asphalt has green 24.
+ * The shared shader draws the lines from them (materials/facade.ts, LANE_MIDDLE), for no triangles. */
+const LANE_HALF = 1055;
+function lanes(color: Uint8Array, style: Int8Array, base: Int16Array) {
+  for (let i=0; i<style.length; i++) {
+    const [red,edge,along] = [color[3*i],color[3*i+1],color[3*i+2]];
+    if (red!==23 || edge<1 || edge>4) continue;
+    base[i] = LANE_MIDDLE+(edge%2 ? -LANE_HALF : LANE_HALF);
+    style[i] = along-128;
+    color.set([23,24,edge<3 ? 28 : 24],3*i);
+  }
 }
 
 // One vertex pool and two lists per leaf. A sub-400 m radius intersects at
@@ -15,7 +31,8 @@ export function roadCost(spec: RoadPacket) {
   const { vertices, runs } = spec;
   if (!Number.isSafeInteger(vertices) || vertices < 1 || vertices > 65535 ||
       !runs.length || runs.length > 36 || new Set(runs.map(r=>r.key)).size !== runs.length ||
-      runs.some(({near,far})=> ![near,far].every(n=>Number.isSafeInteger(n) && n>0 && n%3===0) || far>near))
+      runs.some(({near,far,plain=0})=> ![near,far].every(n=>Number.isSafeInteger(n) && n>0 && n%3===0) || far>near ||
+        !Number.isSafeInteger(plain) || plain<0 || plain%3!==0 || plain>far))
     throw Error('Invalid strip road runs');
   const near = runs.reduce((n,r)=>n+r.near,0);
   const far = runs.reduce((n,r)=>n+r.far,0);
@@ -44,12 +61,15 @@ function read(spec: RoadPacket, data: ArrayBuffer) {
   if (data.byteLength !== spec.bytes) throw Error('Short strip road');
   const position = new Float32Array(data,0,n*3);
   if (!position.every(Number.isFinite)) throw Error('Invalid strip road geometry');
+  // A copy of the colours: the same packet may be read again.
+  const color = new Uint8Array(data,15*n,3*n).slice(), aStyle = new Int8Array(n).fill(-1), aBase = new Int16Array(n).fill(1);
+  lanes(color,aStyle,aBase);
   return {
     position,
     normal: new Int8Array(data,12*n,3*n),
-    color: new Uint8Array(data,15*n,3*n),
-    aStyle: new Int8Array(n).fill(-1),
-    aBase: new Int16Array(n).fill(1),
+    color,
+    aStyle,
+    aBase,
   };
 }
 
@@ -60,7 +80,7 @@ function read(spec: RoadPacket, data: ArrayBuffer) {
  */
 export class StripRoad {
   readonly mesh: Mesh;
-  private runs: { bounds: Box; near: Uint16Array; far: Uint16Array; sharp: boolean }[];
+  private runs: { key: string; bounds: Box; near: Uint16Array; far: Uint16Array; plain: number; sharp: boolean; covered: boolean }[];
   private readonly index: BufferAttribute;
   /** Called each time the last of the five arrays has left the page's memory. */
   freed?: () => void;
@@ -80,7 +100,7 @@ export class StripRoad {
       const far = source.subarray(offset,offset+r.far);
       offset += r.far;
       count += r.near;
-      return { bounds, near, far, sharp:false };
+      return { key: r.key, bounds, near, far, plain: r.plain ?? 0, sharp:false, covered:false };
     });
     const g = new BufferGeometry();
     for (const [name,array] of Object.entries(fields)) {
@@ -149,10 +169,20 @@ export class StripRoad {
     if (changed) this.write();
   }
 
+  /** The squares that draw City's own sharp I-85 from this frame on: their plain deck goes, so there is never both. */
+  cover(keys: ReadonlySet<string>) {
+    let changed = false;
+    for (const run of this.runs) {
+      const covered = run.plain>0 && keys.has(run.key);
+      if (covered !== run.covered) { run.covered = covered; changed = true; }
+    }
+    if (changed) this.write();
+  }
+
   private write() {
     let count = 0;
     for (const r of this.runs) {
-      const ix = r.sharp ? r.near : r.far;
+      const list = r.sharp ? r.near : r.far, ix = r.covered ? list.subarray(0,list.length-r.plain) : list;
       this.index.array.set(ix,count);
       count += ix.length;
     }

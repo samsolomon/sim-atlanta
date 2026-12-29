@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MeshLambertMaterial, type BufferAttribute } from 'three';
 import { roadCost, StripRoad, type RoadPacket } from './strip-road';
 import type { Row } from './packets';
+import { LANE_MIDDLE } from '../../materials/facade';
 
 const rows = ['0/40/26','0/41/26','0/40/27','0/41/27','0/41/28'].map(key=>{
   const [,col,line] = key.split('/').map(Number);
@@ -74,5 +75,56 @@ describe('resident road',()=>{
     new Uint16Array(raw,18*4)[0]=4;
     expect(()=>make(raw)).toThrow();
     expect(()=>make(data.slice(2))).toThrow();
+  });
+});
+
+describe('the plain I-85 deck',()=>{
+  // Two squares: a road with the deck at the end of both lists, and a square with the deck alone.
+  const at=(key:string)=>rows.find(r=>r.key===key)!;
+  const spec: RoadPacket = {hash:'',bytes:18*8+2*(9+6+3+3),vertices:8,
+    runs:[{key:'0/40/26',near:9,far:6,plain:3},{key:'0/41/26',near:3,far:3,plain:3}]};
+  const packet=()=>{
+    const data=new ArrayBuffer(spec.bytes);
+    // Vertices 4 to 7: median side, outer side, the same faded out. Vertex 0 is ordinary asphalt.
+    new Uint8Array(data,15*8,24).set([23,24,28, 1,1,1, 1,1,1, 1,1,1, 23,1,6, 23,2,255, 23,3,0, 23,4,24]);
+    new Uint16Array(data,18*8).set([0,1,2,1,2,3,4,5,6, 0,1,2,4,5,6, 5,6,7, 5,6,7]);
+    return data;
+  };
+  const make=()=>new StripRoad(spec,packet(),[at('0/40/26'),at('0/41/26')],new MeshLambertMaterial());
+  const drawn=(r:StripRoad)=>Array.from(r.mesh.geometry.index!.array.slice(0,r.mesh.geometry.drawRange.count));
+
+  it('goes only where the sharp road is drawn, near and far, and comes back with it',()=>{
+    const road=make();
+    expect(drawn(road)).toEqual([0,1,2,4,5,6,5,6,7]);
+    road.cover(new Set(['0/40/26']));
+    expect(drawn(road)).toEqual([0,1,2,5,6,7]);
+    road.update(1500,-11000,240);
+    expect(drawn(road)).toEqual([0,1,2,1,2,3,5,6,7]);
+    road.cover(new Set(['0/40/26','0/41/26','0/9/9']));
+    expect(drawn(road)).toEqual([0,1,2,1,2,3]);
+    const version=road.mesh.geometry.index!.version;
+    road.cover(new Set(['0/41/26','0/40/26']));
+    expect(road.mesh.geometry.index!.version).toBe(version);
+    road.cover(new Set());
+    expect(drawn(road)).toEqual([0,1,2,1,2,3,4,5,6,5,6,7]);
+  });
+  it('turns the marks into lanes and plain asphalt, again after a lost context',()=>{
+    const road=make(), look=()=>{
+      const { color, aBase, aStyle } = road.mesh.geometry.attributes;
+      return { base:Array.from(aBase.array), style:Array.from(aStyle.array), color:Array.from(color.array) };
+    };
+    const first=look();
+    expect(first.base).toEqual([1,1,1,1,LANE_MIDDLE-1055,LANE_MIDDLE+1055,LANE_MIDDLE-1055,LANE_MIDDLE+1055]);
+    expect(first.style).toEqual([-1,-1,-1,-1,-122,127,-128,-104]);
+    expect(first.color.slice(12)).toEqual([23,24,28, 23,24,28, 23,24,24, 23,24,24]);
+    expect(first.color.slice(0,3)).toEqual([23,24,28]);
+    for(const a of Object.values(road.mesh.geometry.attributes) as BufferAttribute[]) a.onUploadCallback();
+    expect(road.lost()).toBe(true);
+    road.restore(packet());
+    expect(look()).toEqual(first);
+  });
+  it('rejects a deck longer than its list',()=>{
+    expect(()=>roadCost({...spec,runs:[{...spec.runs[0]!,plain:9},spec.runs[1]!]})).toThrow();
+    expect(()=>roadCost({...spec,runs:[{...spec.runs[0]!,plain:2},spec.runs[1]!]})).toThrow();
   });
 });
