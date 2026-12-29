@@ -304,3 +304,29 @@ My working time, not counting waits for the Studio lock.
 ## Not checked
 
 Any render or timing, the phone, heap, programs, draws, the signal count, lamp positions against buildings and tracks, and which squares the stills were taken in.
+
+## Build log entry, for the PR body
+
+The coordinator collects these in one docs-only PR.
+
+### 2026-12-29 · Lamps and signals for Buckhead, in one draw
+
+[Before and after at 150 m](../log/buckhead-lamps/piedmont150.webp) · [Beside Midtown](../log/buckhead-lamps/beside-midtown.webp) · [Price and notes](handoffs/buckhead-lamps.md)
+
+Buckhead's main streets now have 1,197 lamp spots and 120 signal heads from mapped OpenStreetMap signals. They are one mesh on the material the strip's buildings already use, so they add one draw and no shader program. That material already had a warm lamp face and a self-lit tint, which a signal head could borrow.
+
+Two surprises. Half the signal arms were missing at first, because the map splits roads at junctions and a piece can be 13 m long: the script now walks onto the next piece. And the heads glow but the road stays black. Midtown's night look comes from pools painted on the ground, which Buckhead does not have yet.
+
+### 2026-12-29 · Posts off the road, and a mock-up of light on the ground
+
+[Ground pools beside Midtown](../log/buckhead-lamps/ground-pools-high.webp) · [Poles](../log/buckhead-lamps/poles.webp) · [Notes](handoffs/buckhead-lamps.md)
+
+The first placement passed an offline "not on road paint" test and still put poles in the road: a 4 m median is painted ground, and at 150 m it reads as asphalt. The rule is now about kerbs: no post where road lies on opposite sides.
+
+The mock-up stored lamp pools in the unused alpha channel of the ground sheet. It looks like Midtown at night, costs no draw or triangle, and added one shader program.
+
+### 2026-12-29 · Lamp pools reach Buckhead's ground
+
+![Midtown, Buckhead before, Buckhead after](../log/buckhead-lamps/pools-beside-midtown.webp)
+
+The pools now live in the alpha of the ground sheets, so they cost no draw, triangle or program, and about 0.5 MB on a visit to Buckhead Village on High. The surprise: the alpha was not spare. It already told the winter shader which painted crowns are evergreen, so those are now found by their colour. Signals moved from one head per mapped arm to one per corner (133 heads at 43 crossings), after stills showed four poles bunched on one corner and every light green at once. [Three crossings](../log/buckhead-lamps/signals-three-crossings.webp).
