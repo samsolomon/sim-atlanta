@@ -4,6 +4,8 @@ import {
 } from 'three';
 import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
 import { applySurfaces, surfaceDefaults } from '../../materials';
+import { dormancy, dormantColour } from '../../landscape/dormancy';
+import { dusting } from '../../materials/dusting';
 import { cost, type Cost, type Selection } from './selection';
 
 /** One landmark standing on the strip: a single mesh, near or far by camera distance. */
@@ -28,6 +30,8 @@ export interface StripForm {
   lit: ArrayLike<number>;
   /** Night colour of each lit vertex, linear, when a model has more than one. */
   glow?: ArrayLike<number>;
+  /** Planted vertices, all in one lawn paint. They turn with City's lawns and hold snow. */
+  lawn?: ArrayLike<number>;
 }
 
 /** Lit panes' night colour, linear. It stands in for the Lab's emissive lamp mesh in one draw. */
@@ -39,7 +43,7 @@ export class StripLandmark extends LOD {
   private readonly material = new StaticLandmarkMaterial();
   private readonly far: Mesh;
   private near?: Mesh;
-  private readonly forms = new Map<Mesh, { windows: boolean; lit: ArrayLike<number>; glow?: ArrayLike<number>; day: Float32Array; level: number }>();
+  private readonly forms = new Map<Mesh, { windows: boolean; lit: ArrayLike<number>; glow?: ArrayLike<number>; day: Float32Array; level: number; lawn: ArrayLike<number>; paint: number[]; season: string }>();
   private readonly centre: Vector3;
   private retry = 0;
   private disposed = false;
@@ -56,7 +60,7 @@ export class StripLandmark extends LOD {
     this.far = this.mesh(spec.build(false));
     this.add(this.far);
   }
-  private mesh({ geometry, lit, glow }: StripForm) {
+  private mesh({ geometry, lit, glow, lawn = [] }: StripForm) {
     const mesh = new Mesh(geometry, this.material);
     mesh.name = this.name;
     mesh.receiveShadow = true;
@@ -64,7 +68,8 @@ export class StripLandmark extends LOD {
     const colour = geometry.getAttribute('color') as Float16BufferAttribute;
     const day = new Float32Array(3 * lit.length);
     for (let i = 0; i < lit.length; i++) day.set([colour.getX(lit[i]), colour.getY(lit[i]), colour.getZ(lit[i])], 3 * i);
-    this.forms.set(mesh, { windows: !!geometry.getAttribute('aStyle'), lit, glow, day, level: 0 });
+    this.forms.set(mesh, { windows: !!geometry.getAttribute('aStyle'), lit, glow, day, level: 0, lawn, season: '',
+      paint: lawn.length ? [colour.getX(lawn[0]), colour.getY(lawn[0]), colour.getZ(lawn[0])] : [] });
     return mesh;
   }
   override raycast() {}
@@ -74,6 +79,7 @@ export class StripLandmark extends LOD {
     if (!this.near && d < this.spec.enter) this.load();
     else if (this.near && d > this.spec.leave) this.unload();
     this.light(this.near ?? this.far);
+    this.turn(this.near ?? this.far);
   }
   private key() { return 'landmark/' + this.spec.id; }
   private load() {
@@ -109,6 +115,18 @@ export class StripLandmark extends LOD {
       const [r, g, b] = [0, 1, 2].map(k => form.day[3 * i + k] * (1 - level) + (form.glow?.[3 * i + k] ?? GLOW[k]) * level);
       colour.setXYZ(form.lit[i], r, g, b);
     }
+    colour.needsUpdate = true;
+  }
+  /** Planting on the building follows the ground's lawns through the year and under snow. */
+  private turn(mesh: Mesh) {
+    const form = this.forms.get(mesh)!;
+    if (!form.lawn.length) return;
+    // The colour comes from the rounded values too, so one key is always one colour.
+    const [day, snow] = [dormancy, dusting].map(v => Math.round(v.value * 64) / 64), season = day + ' ' + snow;
+    if (season === form.season) return;
+    form.season = season;
+    const colour = mesh.geometry.getAttribute('color') as BufferAttribute, today = dormantColour(form.paint, day, snow);
+    for (let i = 0; i < form.lawn.length; i++) colour.setXYZ(form.lawn[i], ...today);
     colour.needsUpdate = true;
   }
   dispose() {

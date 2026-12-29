@@ -1,7 +1,7 @@
-import { Int8BufferAttribute } from 'three';
+import { Color, Int8BufferAttribute } from 'three';
 import { SURFACE_KINDS } from '../../materials/glsl';
 import { OFFICE_BOX } from '../../materials/facade';
-import { createFinancialCenter, FINANCIAL_CENTER_ZERO } from '../../models/landmarks/financial-center';
+import { createFinancialCenter, FINANCIAL_CENTER_ZERO, LAWN } from '../../models/landmarks/financial-center';
 import { createFinancialCenterFar } from '../../models/landmarks/financial-center/far';
 import { cost, type Tier } from './selection';
 import { mergeForm, type StripForm, type StripLandmarkSpec } from './strip-landmark';
@@ -27,9 +27,18 @@ function windows({ geometry, lit }: StripForm) {
   geometry.setAttribute('aStyle', new Int8BufferAttribute(style, 1)).setAttribute('aBase', new Int8BufferAttribute(base, 1));
 }
 
+/** The hedges' vertices, by their paint. */
+function lawn({ geometry }: StripForm) {
+  const colour = geometry.attributes.color, paint = new Color(LAWN).toArray(), out: number[] = [];
+  for (let i = 0; i < colour.count; i++)
+    if ([colour.getX(i), colour.getY(i), colour.getZ(i)].every((v, k) => Math.abs(v - paint[k]) < 1e-3)) out.push(i);
+  return out;
+}
+
 export function financialCenterForm(tier: Tier, near: boolean): StripForm {
   const form = mergeForm(near ? createFinancialCenter({ tier, finish: 'city' }).building : createFinancialCenterFar());
   windows(form);
+  form.lawn = lawn(form);
   form.geometry.translate(-CENTRE[0], 0, -CENTRE[1]);
   form.geometry.computeBoundingSphere();
   return form;
