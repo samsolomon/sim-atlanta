@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import * as THREE from 'three';
 import { expect, test, vi } from 'vitest';
 import type { TerrainCity } from '../terrain/transport-data';
@@ -431,4 +432,27 @@ test('a season flip and back during a sliced build does not leave the tile curre
   for (let i = 0; i < 20; i++) { tile.update(camera); await new Promise(r => setTimeout(r, 10)); }
   expect(tile.nearWorld).toBe(first);
   lod.dispose();
+});
+
+test('every near and far house buffer matches the pre-slicing geometry, including packed seams', () => {
+  const lod = make('near');
+  try {
+    const hash = createHash('sha256');
+    lod.group.traverse(mesh => {
+      if (!(mesh instanceof THREE.Mesh)) return;
+      const g = mesh.geometry;
+      const attrs: Record<string, THREE.BufferAttribute | null> = { ...g.attributes, index: g.index };
+      if (mesh instanceof THREE.InstancedMesh) {
+        attrs.instanceMatrix = mesh.instanceMatrix;
+        attrs.instanceColor = mesh.instanceColor;
+      }
+      for (const [name, attr] of Object.entries(attrs)) {
+        if (!attr) continue;
+        const a = attr.array;
+        hash.update(JSON.stringify([name, a.constructor.name, attr.itemSize, attr.normalized, a.length]));
+        hash.update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
+      }
+    });
+    expect(hash.digest('hex')).toBe('f587a6347c16be11f2a4f59fdb7041b7d0f644f0e8984f39b8cef7ad64c3ab67');
+  } finally { lod.dispose(); }
 });

@@ -8130,3 +8130,16 @@ Review asked whether each slot we count is a car you can see. On High, not alway
 171 Seventeenth straddles a drop: its west side meets the 17th Street bridge at 276 m, and its east side reaches Fowler Street about 14 m lower. City measured its roofs from the lowest corner, so the whole tower sank by that drop. The lidar had it right all along: the west wing roof is at 365.4 m and the crown at 382.4 m. The roofs are now set as heights above sea level, so the ground under one corner can't move them. The taller tower left a blank slab below the bridge on the Fowler side, so its windows now carry on down to the street.
 
 [Before and after](log/fix-171/1-height-day.jpg) · [At night](log/fix-171/2-height-night.jpg) · [Fowler Street](log/fix-171/3-fowler-day.jpg)
+
+### 2026-12-28 · Where the second north row spent its memory (#1378)
+
+The phone paused in the house builder, but the biggest allocation site on Studio was
+cutting the ground. One South remount allocated an estimated 2,707 MB across the
+page, including 283 MB in the convex clipper alone. Evicting the row took just
+11 MB. The clipper now borrows rings until each triangle is drawn, and the house
+builder writes packed attributes directly and pauses inside a tile's index pass.
+
+Two Studio remounts averaged 1,278 MB of sampled allocations, down 53.5%.
+After a forced collection both versions held about 119 MB. All 233 geometry
+buffers on the rebuilt row matched byte for byte. The [High view](log/gc-r16/high.jpg)
+still drew 2,798,745 triangles in 75 calls. The phone has the final say on the pause.
