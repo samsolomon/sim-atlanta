@@ -1,5 +1,6 @@
 import { yieldPlanes } from '../../terrain/surface-build';
-import { Vector3 } from 'three';
+import { readFileSync } from 'node:fs';
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { CAR_FLOOR, CAR_WIDTH } from '../../vignette/cq400';
 import { berth, drawPlatform, drawStation, frames, lenoxGhost, mouthDark, sites, stationYields, type SiteId } from './buckhead-stations';
@@ -91,11 +92,30 @@ it('gives every face of both stations a batched normal square to its triangles',
   }
 });
 
-it('carries both walks at least 4.9 m over the highway', () => {
-  // Highest measured GA 400 tread where the walks cross, station 2410 to
-  // 2430 in the road owner's table: 290.06 m southbound.
-  const { walkDeck } = sites.buckhead;
-  expect(walkDeck - .6 - (290.06 - datum)).toBeGreaterThan(4.9);
+it('carries both walks at least 6 m over every lane of the highway', () => {
+  // Look straight up from the road owner's measured treads, every metre along
+  // GA 400 and across all three lanes each way, at the drawn station.
+  const [head, ...rows] = readFileSync(new URL('../../../../pipeline/prototypes/ga400/median.csv', import.meta.url), 'utf8').trim().split(/\r?\n/).map(l => l.split(','));
+  const road = rows.map(r => Object.fromEntries(head.map((k, i) => [k, Number(r[i])]))).filter(r => r.s >= 2350 && r.s <= 2500);
+  expect(road.length).toBe(16);
+  for (const [form, high] of [['near', false], ['near', true], ['far', false]] as const) {
+    const { position, index } = collect(f => drawStation(f, 'buckhead', rails(), form, high));
+    const shape = new BufferGeometry().setIndex(index).setAttribute('position', new Float32BufferAttribute(position, 3));
+    const station = new Mesh(shape, new MeshBasicMaterial({ side: DoubleSide })), up = new Vector3(0, 1, 0);
+    for (const side of ['sb', 'nb']) {
+      let least = Infinity, under = 0;
+      for (let i = 1; i < road.length; i++) for (let t = 0; t < 1; t += .1) for (let lane = -5.5; lane <= 5.5; lane += 1) {
+        const at = (k: string) => road[i - 1][k] + (road[i][k] - road[i - 1][k]) * t, off = at(side + '_off') + lane;
+        const eye = new Vector3(at('x') - at('tz') * off, at(side + '_y') - datum, at('z') + at('tx') * off);
+        const hit = new Raycaster(eye, up).intersectObject(station)[0];
+        if (hit) { under++; least = Math.min(least, hit.distance); }
+      }
+      // Each walk is about 5 m wide, so every lane passes under it.
+      expect(under, `${form} ${side}`).toBeGreaterThan(40);
+      // They clear it by 6.3 m or more. The rule is 4.9, but a lower walk is a mistake.
+      expect(least, `${form} ${side}`).toBeGreaterThan(6);
+    }
+  }
 });
 
 it('prices both forms inside the sheets Sam approved', () => {

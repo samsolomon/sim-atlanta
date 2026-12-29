@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launchChrome } from '../../../scripts/chrome-cdp.mjs';
+import { connect } from './cdp-client.mjs';
 
 const out = process.argv[2], only = process.argv[3], W = 900, H = 500;
 mkdirSync(out, { recursive: true });
@@ -30,7 +31,7 @@ const sheets = {
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const vite = spawn('node_modules/.bin/vite', ['--config', 'scripts/rail-kit/config.ts', '--host', '127.0.0.1', '--port', '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
-let browser;
+let browser, client;
 try {
   const base = await new Promise((ok, no) => {
     let text = '';
@@ -38,18 +39,10 @@ try {
     setTimeout(() => no(Error('Vite did not start: ' + text)), 20000);
   });
   browser = await launchChrome('station-sheets-', ['--headless=new', '--ignore-gpu-blocklist', `--window-size=${W},${H}`]);
-  const ws = new WebSocket(browser.wsUrl), pending = new Map();
-  await new Promise(r => ws.addEventListener('open', r, { once: true }));
-  let n = 0;
-  ws.addEventListener('message', e => {
-    const m = JSON.parse(e.data);
+  client = await connect(new WebSocket(browser.wsUrl), m => {
     if (m.method === 'Runtime.exceptionThrown') console.error(m.params.exceptionDetails.exception?.description);
-    pending.get(m.id)?.(m); pending.delete(m.id);
   });
-  const root = (method, params = {}, sessionId) => new Promise((ok, no) => {
-    const id = ++n; pending.set(id, m => m.error ? no(Error(m.error.message)) : ok(m.result));
-    ws.send(JSON.stringify({ id, method, params, sessionId }));
-  });
+  const root = client.send;
   let cdp, targetId;
   const run = async expression => {
     const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -104,8 +97,10 @@ try {
     writeFileSync(`${out}/${name}.jpg`, Buffer.from(data, 'base64'));
     console.log(name, Buffer.byteLength(data, 'base64'));
   }
-  ws.close();
 } finally {
-  await browser?.close();
+  // Each stops only the process this script started. Vite goes first, so a
+  // slow Chrome cannot leave it running.
   vite.kill();
+  client?.close();
+  await browser?.close();
 }

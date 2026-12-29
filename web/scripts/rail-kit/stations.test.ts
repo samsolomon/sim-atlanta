@@ -34,6 +34,9 @@ it('hides the station in the control and opens Lenox on request', async () => {
   const shut = await study('lenox', true), open = await study('lenox&section', true);
   expect(new Box3().setFromObject(shut.meshes[0]).min.y).toBeGreaterThan(-1);
   expect(open.meshes[0].userData.triangles).toBeGreaterThan(shut.meshes[0].userData.triangles);
+  // The section shows the platform, so it shows the train beside it too.
+  const train = (f: typeof open) => f.meshes.find(m => m.name === 'Scale CQ400')!.visible;
+  expect([train(shut), train(open), train(await study('buckhead', true))]).toEqual([false, true, true]);
 });
 
 it('opens both stations from the fit links too', async () => {

@@ -131,7 +131,7 @@ The orange dashes on the Buckhead trench walls, High only, stand for the station
 ## Checks, 28 December 2026
 
 - On the final code: rail-kit tests 144 of 144, City strip, outline and scan tests 157 passed and 8 skipped (they need strip data), both type checks clean, `CHECK_STRIP_OFF=1` build passed with 45 outputs and 0 leaks.
-- New tests: no part of either station, near or far, enters the train envelope. Both walks clear the highway by at least 4.9 m, about 6.1 m at the measured road. Lab and City geometry match corner by corner.
+- New tests: no part of either station, near or far, enters the train envelope. Both walks clear every lane of the highway by 6.3 m or more, measured from the drawn walks to the road owner's treads. The test fails below 6 m. Lab and City geometry match corner by corner.
 - Lock jobs, all untimed: earlier check runs took 27 to 31 s. Render jobs ran under two minutes each.
 
 ## Codex review, round 1

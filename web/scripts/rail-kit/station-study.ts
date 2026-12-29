@@ -136,7 +136,8 @@ export const stationStudy = (id: SiteId, reference = false): Fixture => (params,
   const p = locate(-20)[1];
   car.position.set(...local(p.x, p.head, p.z));
   car.castShadow = true;
-  car.visible = id === 'buckhead';
+  // Lenox's platform is underground, so its train shows only in the section.
+  car.visible = id === 'buckhead' || params.has('section');
   const setNight = (on: boolean) => { station.setNight(on); context.setNight(on); };
   setNight(!!night.value);
   // Resizing frames the first mesh, so the station leads.
