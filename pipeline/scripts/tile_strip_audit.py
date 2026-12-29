@@ -16,6 +16,9 @@ from tile_strip import STRIP
 
 LAWN = (0xb5, 0xbd, 0x97)     # tile_surface.py's ground
 
+# The squares with I-85. High draws it there in its third and fourth square too, from a mesh of their own.
+I_85 = {'0/40/31', '0/41/30', '0/41/31', '0/42/30'}
+
 RAIL = Path(__file__).parents[2]/'web/src/city/tiles/north-track.ts'
 
 
@@ -37,6 +40,10 @@ def audit(root, original):
     mask = {k:list(v) for k,v in coverage(STRIP) if k.startswith('0/')}
     if sorted(mask) != sorted(r['key'] for r in index['rows']):
         raise ValueError('Missing or duplicate strip cell')
+    # Without it City quietly shows Low's square, with I-85 as paint.
+    outer = {r['key'] for r in index['rows'] if r.get('outer')}
+    if outer != I_85:
+        raise ValueError(('Wrong squares with I-85 of their own',sorted(outer ^ I_85)))
 
     records = json.loads(checked(root,index['reservations']))
     sites = {'Buckhead','Lenox','Lindbergh Center'}
@@ -158,7 +165,7 @@ def audit(root, original):
         uv = g['uv'].reshape(*shape,2)
         tex = {s:np.asarray(Image.open(io.BytesIO(checked(root,row['paint'][str(s)])))) for s in (512,800,1152)}
         checked(root,row['paint']['192'])
-        outer = np.asarray(Image.open(io.BytesIO(checked(root,row['outer']['paint'])))) if 'outer' in row else tex[512]
+        own = np.asarray(Image.open(io.BytesIO(checked(root,row['outer']['paint'])))) if 'outer' in row else tex[512]
         # The first vertices of the merged fallback are its ground, before the skyline.
         p = parent['p'].reshape(-1,3).astype('i4') + [40*(x-300),-4000,40*(z-300)]
         lookup = {tuple(q):i for i,q in enumerate(p[:len(coarse['p'])//3])}
@@ -169,7 +176,7 @@ def audit(root, original):
                 np.testing.assert_array_equal(coarse[attr].reshape(-1,expected.shape[-1])[ids],expected[sl])
             np.testing.assert_array_equal(parent['n'].reshape(-1,3)[ids],normal[sl])
             values = [pos[sl],normal[sl],uv[sl],parent['c'].reshape(-1,3)[ids]]
-            values += [t[sl] for t in tex.values()]+[outer[sl]]
+            values += [t[sl] for t in tex.values()]+[own[sl]]
             trace = tuple(v.tobytes() for v in values)
             if side in edges:
                 if trace != edges[side]:

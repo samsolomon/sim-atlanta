@@ -75,7 +75,7 @@ The 30% covers the median barrier and what this count leaves out: on GA 400 the 
 
 **Painted at launch, no kit:** the Buford-Spring Connector (GA 13, 3.4 km in the strip) and the I-85 ramps that are not GA 400's own. Cars may use GA 13 on the painted surface if its heights are clean. No cars on the other ramps. The I-85 work has to check that all of them meet I-85 without a step or gap.
 
-**At the Midtown edge:** Midtown holds the two viaduct ways, 38982156 and 369529892, with the same points, but its deck ends at x 1800. The last 300 m to z −6500 are only painted on the ground, 10 m below the surveyed deck. A separate PR from main adds the missing deck. Both sides draw the same ways at the levels in `pipeline/prototypes/ga400/i85-join.json` and are cut at z −6500.
+**At the Midtown edge:** Midtown holds the two viaduct ways, 38982156 and 369529892, with the same points. Its deck used to end at x 1800, and the last 300 m to z −6500 were painted on the ground. `i85Viaduct` now draws that deck (issue #1394). Both sides draw the same ways at the levels in `pipeline/prototypes/ga400/i85-join.json` and are cut at z −6500.
 
 ## Every crossing of GA 400 in the strip
 

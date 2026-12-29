@@ -19,7 +19,7 @@ The worst pair of squares has 9,504, against about 10,300 approved.
 
 **Room left in 0/41/31 on High: about 5,700 points when last counted, before the ground change.** The ramps of step (d) need at most about 2,500. GA 13 as a real road would need about 6,000 and would not fit; it is painted for launch, like 774 m of freight track and 1.2 km of trails. The track owner's work adds nothing to this square. If the ramps overflow it, that one square may use 32-bit indexes, on High only: about 0.15 MB and no draw. The bake stops with an error at the limit.
 
-**Midtown edge.** The strip stops at z −6500 on the section in `i85-join.json`. The missing deck south of it is issue #1394, on its own branch. `test_ga400_i85.py` holds the strip to that file.
+**Midtown edge.** The strip stops at z −6500 on the section in `i85-join.json`. South of it Midtown draws both viaduct ways on their deck, from x 1800 to z −6500 (`i85Viaduct`, issue #1394). `test_ga400_i85.py` holds the strip to that file.
 
 **Supports.** The kit's, plus four that `i85_bents.py` adds where two mapped bridge pieces meet and the kit leaves a long gap. GA 400 clears I-85 by at least 4.9 m.
 
