@@ -447,6 +447,25 @@ class StreetTest(unittest.TestCase):
         self.assertGreater(image.getpixel((32,52))[0],93)
         self.assertTrue(any(0 < ink.getpixel((x,y))[3] < 255 for x in range(65) for y in range(65)))
 
+    def test_centre_lines_stop_at_junctions_and_crosswalks(self):
+        from tile_paving import streets
+        def road(pts,cls='primary',sub=None):
+            return dict(cls=cls,sub=sub,raised=False,pts=pts)
+        main = road([(0,40),(40,40),(100,40)])
+        cross = road([(40,0),(40,80)],'secondary')
+        walk = road([(70,30),(70,50)],'footway','crosswalk')
+        def draw(roads):
+            return streets(Image.new('RGB',(101,81)),roads,sh.Polygon(),0,0)
+        grade,ink = draw([main,cross,walk])
+        yellow = lambda x,y: ink.getpixel((x,y))[0] > 150 and ink.getpixel((x,y))[2] < 160
+        self.assertTrue(yellow(15,40) and yellow(55,40) and yellow(85,40) and yellow(40,10))
+        # The box reaches each kerb; the crosswalk keeps its own paint.
+        self.assertFalse(yellow(40,40) or yellow(44,40) or yellow(40,45) or yellow(70,40))
+        # One street split in two is not a junction, and paint never moves the grade.
+        parts = [road([(0,40),(40,40)]),road([(40,40),(100,40)])]
+        self.assertTrue(draw(parts)[1].getpixel((40,40))[0] > 150)
+        self.assertTrue(grade[40,40])
+
     def test_partial_ramp_and_crosswalk_order(self):
         from tile_paving import intervals, streets
         props = dict(level_rules=[dict(value=1,between=[.25,.75])],subclass=None)

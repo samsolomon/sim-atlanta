@@ -60,6 +60,41 @@ def road_width(r):
     return 6.5 if r['cls']=='motorway' and r['sub']=='link' else WIDTH.get(r['cls'],4)
 
 
+def junction_cut(ways):
+    """Where no centre line runs: Midtown's junction box (terrain/junction-boxes.ts) wherever two
+    at-grade streets cross or meet at 17 degrees or more, and every mapped crosswalk. ways are
+    (road, width)."""
+    legs = [(n, np.array(a, float), np.array(b, float), width/2)
+            for n,(r,width) in enumerate(ways) if not r['raised'] and r['cls'] in STREETS
+            for a,b in zip(r['pts'],r['pts'][1:]) if a != b]
+    cuts = [sh.LineString(r['pts']).buffer(2,cap_style='flat') for r,_ in ways
+            if r['sub']=='crosswalk' and not r['raised']]
+    if not legs:
+        return sh.union_all(cuts)
+    lines = [sh.LineString([a,b]) for _,a,b,_ in legs]
+    tree = sh.STRtree(lines)
+    for i,(n,a,b,half) in enumerate(legs):
+        for j in tree.query(lines[i],predicate='dwithin',distance=1):
+            m,c,d,other = legs[j]
+            if j <= i or m == n:
+                continue
+            u,v = (b-a)/np.linalg.norm(b-a), (d-c)/np.linalg.norm(d-c)
+            sin = abs(u[0]*v[1]-u[1]*v[0])
+            if sin < .3:
+                continue
+            at = np.array(sh.shortest_line(lines[i],lines[j]).coords[0])
+            ea,eb = other/sin+.5, half/sin+.5
+            cuts.append(sh.Polygon([at+u*ea*s+v*eb*t for s,t in ((1,1),(1,-1),(-1,-1),(-1,1))]))
+    # A big crossing is several boxes: close the gaps up to 16 m between them.
+    return sh.union_all(cuts).buffer(8,join_style='mitre').buffer(-8,join_style='mitre')
+
+
+def centre_line(pts, cut):
+    """The pieces of a street's centre line outside every junction."""
+    rest = sh.LineString(pts).difference(cut)
+    return [list(part.coords) for part in getattr(rest,'geoms',[rest]) if part.length > .5]
+
+
 def streets(image, roads, lots, left, top):
     """Keep a binary grade mask independent of colour and antialiasing."""
     w,h=image.size
@@ -107,9 +142,11 @@ def streets(image, roads, lots, left, top):
     for r,width,pts in sorted(ways,key=order):
         color='#d9d3c7' if r['cls'] in PATHS else '#54565d' if r['cls']=='motorway' else '#5d5f66'
         draw.line(pts,color,width=round(width*scale),joint='curve')
+    cut = junction_cut(lanes)
     for r,width,pts in ways:
         if r['cls'] in STREETS and width>=9:
-            draw.line(pts,'#d8bd79',width=round(.4*scale),joint='curve')
+            for piece in centre_line(r['pts'],cut):
+                draw.line([pixel(*p) for p in piece],'#d8bd79',width=round(.4*scale),joint='curve')
         elif r['cls']=='motorway' and r['sub']!='link':
             along=0
             for a,b in zip(r['pts'],r['pts'][1:]):
