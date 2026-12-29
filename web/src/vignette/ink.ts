@@ -20,6 +20,16 @@ import * as THREE from 'three';
 import { Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { neverClip } from '../core/clip-planes';
 
+declare const __CITY_STRIP__: boolean;
+const strip = typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__;
+/** What the Buckhead strip's ground writes into the scene's alpha (terrain/model.ts). Everything else
+ * opaque writes 1 and a ghost less, so ink can tell ground from the rest. Snow, rain and glows blend
+ * over it (alpha a leaves 1 - a of what was there, a glow adds its own), so the mark is far too large for
+ * them to bring under GROUND_LEAST, and too large for glows to add up to. Half floats hold 65,504. */
+export const GROUND_ALPHA = 4096;
+/** The least alpha ink still reads as ground: three flakes of 0.8 (snow.ts), one over another, leave 33. */
+export const GROUND_LEAST = 32;
+
 /** The most areas the ink pass tests for the placeholder's cream night lines. */
 export const MARK_RECTS = 16;
 /** Points on the x-rayed vehicle's centreline (city/ghosts.ts): its own surface is never ghosted. */
@@ -125,7 +135,11 @@ export function inkShader() {
         return perspectiveDepthToViewZ(z, uNear, uFar) * -1.0;
       }
       float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-      void main() {
+${strip ? /* glsl */ `      // The one pixel the depth at uv comes from. A filtered read would mix in its neighbours' mark at a
+      // fractional pixel ratio, and a one-pixel rail over ground would pass for ground. Held inside the picture,
+      // as the depth's own read is: past the edge a fetch gives 0, and ground there would be inked.
+      bool ground(vec2 uv) { ivec2 size = textureSize(tDiffuse, 0); return texelFetch(tDiffuse, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).a > ${GROUND_LEAST.toFixed(1)}; }
+` : ''}      void main() {
         vec4 col = texture2D(tDiffuse, vUv);
         if (uStrength < 0.01) { gl_FragColor = vec4(col.rgb, 1.0); return; }
         vec2 o = uTexel * uWidth;
@@ -181,7 +195,11 @@ export function inkShader() {
             }
           }
         }
-        float edgeC = smoothstep(0.035, 0.11, max(abs(cl - cr), abs(cu - cd)));
+${strip ? /* glsl */ `        // The strip's ground has a node every 5 m, so a steep bank that crosses that grid at an angle is a
+        // row of small ridges, and each one drew a dark dash. Ground against ground takes a line only
+        // where a whole hill stands in front of what lies behind it.
+        if (ground(vUv) && ground(vUv - vec2(o.x, 0.0)) && ground(vUv + vec2(o.x, 0.0)) && ground(vUv - vec2(0.0, o.y)) && ground(vUv + vec2(0.0, o.y))) edgeD *= smoothstep(0.08, 0.2, jump);
+` : ''}        float edgeC = smoothstep(0.035, 0.11, max(abs(cl - cr), abs(cu - cd)));
         // Fade lines out with distance so the far side doesn't fill with noise.
         float fade = 1.0 - smoothstep(1400.0, 4200.0, d);
         // Mostly silhouettes (depth); colour creases only faintly, so shapes stay clean inside.
