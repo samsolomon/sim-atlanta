@@ -8,6 +8,7 @@ Branch `samsolomon/strip-road-release`, from `main`. Strip only, so visitors see
 
 **After a lost graphics context** the road hides, takes its packet again and shows (`StripRuntime.watchContext`, called from City through the bridge).
 - If the context goes before the first upload, the arrays are still in memory. The road keeps them and asks for nothing.
+- It asks for the packet it was built from, so each tier gets its own road back even if the index holds two.
 - One reload runs at a time, however often the context is lost.
 - A failed request is tried again every 5 seconds, past the browser's cache. If the server no longer has the file (404 or 410), it stops, and the road stays hidden until the page is loaded again.
 

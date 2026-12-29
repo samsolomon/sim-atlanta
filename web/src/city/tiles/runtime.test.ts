@@ -717,3 +717,47 @@ it('tries a failed road packet again past the cache, and stops when its release 
     expect(gone.rt.atlas!.road!.mesh.visible).toBe(false);
   } finally { vi.useRealTimers(); gone.rt.dispose(); }
 });
+
+it.each(['low','high'] as const)('restores the very packet the road was built from on %s, whatever the index offers', async tier => {
+  const { rt, canvas, lose, asked, upload } = roadFixture(tier);
+  try {
+    await rt.base();
+    rt.watchContext(canvas);
+    upload();
+    const rest = rt.selection.total(), road = rt.atlas!.road!;
+    // The other tier's road: another file, and longer.
+    const { strip } = await (rt as unknown as { pair: Promise<{ strip: { road: object } }> }).pair;
+    strip.road = { ...road.spec, hash: 'b'.repeat(64), vertices: 6, bytes: road.spec.bytes+36 };
+    lose();
+    await vi.waitFor(() => expect(road.mesh.visible).toBe(true));
+    expect(asked()).toBe(2);
+    upload();
+    expect(rt.selection.total()).toEqual(rest);
+  } finally { rt.dispose(); }
+});
+
+it('drops the near squares through the bridge when the road needs their room, and asks for them again', async () => {
+  const { rt, canvas, lose, asked, upload } = roadFixture();
+  const bridge = new Bridge(rt,new Group(),[],[-1000,-11300,3500,-6500],{ value: 0 },() => {});
+  try {
+    await rt.base();
+    upload();
+    const rest = rt.selection.total(), road = rt.atlas!.road!;
+    const select = vi.spyOn(rt,'select').mockResolvedValue(undefined);
+    bridge.move(2197,-10498,false);
+    await vi.waitFor(() => expect(select).toHaveBeenCalledOnce());
+    // They leave one byte less than the restore needs.
+    const near = cost(limits.low.bytes-rest.bytes-roadTicket+1), detail = stage();
+    await rt.selection.replace('children',near,near,async () => detail);
+    bridge.watchContext(canvas);
+    lose();
+    await vi.waitFor(() => expect(road.mesh.visible).toBe(true));
+    expect(detail.dispose).toHaveBeenCalledOnce();
+    expect(asked()).toBe(2);
+    expect(select).toHaveBeenCalledOnce();
+    upload();
+    await vi.waitFor(() => expect(select).toHaveBeenCalledTimes(2));
+    expect(select.mock.calls[1].slice(0,3)).toEqual([2197,-10498,false]);
+    expect(rt.selection.total()).toEqual(rest);
+  } finally { bridge.dispose(); }
+});

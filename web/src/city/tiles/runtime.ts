@@ -160,7 +160,8 @@ export class StripRuntime {
     };
     this.reloading = road;
     try {
-      const spec = (await this.indices()).strip.road!;
+      // The packet it was built from. The index may hold another road for the other tier.
+      const { spec } = road;
       while (live()) {
         if (!this.selection.charge(id,cost(restoreBytes(spec)))) {
           // The detail's own reader may take a moment to drain.

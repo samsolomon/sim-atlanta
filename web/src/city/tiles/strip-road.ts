@@ -63,7 +63,7 @@ export class StripRoad {
   /** Called each time the last of the five arrays has left the page's memory. */
   freed?: () => void;
 
-  constructor(private readonly spec: RoadPacket, data: ArrayBuffer, rows: Row[], material: Material) {
+  constructor(readonly spec: RoadPacket, data: ArrayBuffer, rows: Row[], material: Material) {
     roadCost(spec);
     const fields = read(spec,data);
     // A copy: a view would keep the whole packet alive.
