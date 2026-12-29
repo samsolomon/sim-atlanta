@@ -15,11 +15,19 @@ import shapely as sh
 import numpy as np
 
 from tile_footprints import restore, UPTOWN, PLAZA, WINGS, ANNEX, plaza_box
-from tile_reserves import street_returns
+from tile_reserves import crossed_bed, reserve, street_returns
 
 from tile_world import BOARD, coverage
 from tile_strip import STRIP, paint_station_floor, textures
 from tile_strip_audit import audit, checked
+from tile_skip import skipped
+
+# A point inside each shell City draws as part of Lenox Square, scene x, z.
+LENOX_SHELLS = {
+    'cc35c42c': (2657.4,-10317.0), 'bec4ab76': (2831.7,-10351.5), 'f7d37e9d': (2875.5,-10222.6),
+    'd60684a8': (2604.2,-10168.9), '93a4d56c': (2759.4,-10080.5), '58963ae1': (2909.6,-10175.4),
+    'c9c4221b': (2568.7,-10421.0),
+}
 
 
 class CivilBuildingTest(unittest.TestCase):
@@ -95,6 +103,30 @@ class CivilBuildingTest(unittest.TestCase):
                 point = (round(80.88+.976*w-.218*u),round(195+.218*w+.976*u))
                 self.assertEqual(image.getpixel(point), (169,164,149) if abs(w)<=12 else (93,95,102))
 
+    def test_the_red_line_bed_runs_on_where_the_gold_line_crosses_it(self):
+        red = sh.LineString([(2700,-9950),(2880,-9770)]).buffer(6)
+        gold = sh.LineString([(2790,-9950),(2790,-9770)]).buffer(9)
+        bed = crossed_bed({'Guideway':{'corridor':red.difference(gold)}, 'Canterbury Junction':{'northAllowance':gold}})
+        missing = red.intersection(gold)
+        self.assertGreater(missing.area, 200)
+        self.assertLess(bed.symmetric_difference(missing).area, 2)
+
+    def test_the_bake_paints_the_red_line_bed_where_the_gold_line_crosses_it(self):
+        left, top = 2700, -9950
+        red = sh.LineString([(2700,-9950),(2880,-9770)]).buffer(6)
+        gold = sh.LineString([(2790,-9950),(2790,-9770)]).buffer(9)
+        sites = {'Guideway':{'corridor':red.difference(gold)},
+                 'Canterbury Junction':{'northAllowance':gold,'split':gold,'redBridge':gold}}
+        grid = np.full((37,37),3000,dtype='i2')
+        _, _, pixels = reserve(sites,left,top,grid,Image.new('RGB',(181,181),(124,132,92)))
+        # Along the Red Line through the crossing, and out to 4 m either side of it.
+        for t in range(75,106):
+            for side in (-3,0,3):
+                self.assertEqual(tuple(pixels[t-side,t+side]), (154,151,138), (t,side))
+        # The Gold Line's own ground beside the crossing keeps its colour.
+        for z in (40,60,120,140):
+            self.assertEqual(tuple(pixels[z,90]), (124,132,92), z)
+
     def test_lindbergh_street_returns_blend_into_the_unchanged_rim(self):
         world = np.full((71,37),2597,dtype='f4')
         street_returns(world,1950,-7810)
@@ -125,7 +157,13 @@ class CivilBuildingTest(unittest.TestCase):
         cells = [json.loads(p.read_bytes()) for p in world.glob('0-*-*.json')]
         self.assertEqual(len(cells), 36)
         self.assertEqual(sum(len(c['buildings']) for c in cells),
-                         8267 + 1 + sum(e['pieces'] for e in entries))
+                         8267 + 1 + sum(e['pieces'] for e in entries) - len(skipped()))
+        # A total can hide a listed shell behind another loss, so look where each one stood.
+        roofs = [sh.Polygon([(x,z) for x,y,z in ring]) for c in cells for ring,*_ in c['buildings']]
+        lenox_ids = [i for i, name in skipped().items() if name == 'Lenox Square']
+        self.assertCountEqual([i[:8] for i in lenox_ids], LENOX_SHELLS)
+        for i, point in LENOX_SHELLS.items():
+            self.assertFalse(any(r.covers(sh.Point(point)) for r in roofs), i)
         tower = next(e for e in entries if e['id']==UPTOWN)
         self.assertEqual(tower['owner'], '0/40/30')
         cell = json.loads((world/'0-40-30.json').read_bytes())
