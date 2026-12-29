@@ -224,7 +224,9 @@ export function createPhippsPlaza(low: boolean, far = false, site?: PhippsSite) 
     const [[a, b], [c, d]] = edge;
     body.quad([a, officeTop, b], [a, TOWER_TOPS.onePhipps, b], [c, TOWER_TOPS.onePhipps, d], [c, officeTop, d], '#a9c0c8');
     if (length(edge) < 6) continue;
-    facade([a, b], [c, d], grade(ONE_PHIPPS), officeTop - .4, low ? 6 : 13, low ? 12 : 4.6, .93, .78,
+    // City's Low keeps real floors and narrow panes: at 6 by 12 m each lit one read as a block.
+    const floors = low && !site ? 6 : 13, bay = low ? (site ? 9 : 12) : 4.6;
+    facade([a, b], [c, d], grade(ONE_PHIPPS), officeTop - .4, floors, bay, low && site ? .55 : .93, .78,
       ['#5d8496', '#6d94a4', '#557a8e'], .3);
   }
   // Nobu: a dark tower with warm windows and a glazed crown floor, with no sign.
@@ -243,7 +245,7 @@ export function createPhippsPlaza(low: boolean, far = false, site?: PhippsSite) 
       facade([a + out[0] * 2, b + out[1] * 2], [c + out[0] * 2, d + out[1] * 2], podium - 12, podium - 1.2, 3, low ? 9 : 5,
         .8, .66, ['#8fa3ad', '#7f949f'], .35);
     }
-    facade([a, b], [c, d], podium + (site ? 1.5 : 0), hotelTop - 9, site ? (low ? 3 : 6) : low ? 4 : 7, low ? 9 : 4.2, .55, .68,
+    facade([a, b], [c, d], podium + (site ? 1.5 : 0), hotelTop - 9, site ? 6 : low ? 4 : 7, low ? 9 : 4.2, .55, .68,
       ['#56636b', '#4a555d', '#6a747a'], .28);
     facade([a, b], [c, d], hotelTop - 4.6, hotelTop - .6, 1, low ? 9 : 4.2, .9, .9, ['#7b8b94'], .8);
   }

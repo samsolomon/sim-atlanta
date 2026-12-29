@@ -11,7 +11,7 @@ The form depends only on the camera's distance from the site centre: near inside
 | View | Phipps form | Triangles Low / High | Draws | Geometry, two copies |
 |---|---|---:|---:|---:|
 | Join (4.5 km), Lindbergh (3.4 km), strip-wide | far | 96 / 96 (cap 100) | +1 | 0.02 MiB |
-| Phipps, Lenox Square, Buckhead station, Lenox station | near | 1,992 / 4,412 | +1 | 0.33 / 0.73 MiB |
+| Phipps, Lenox Square, Buckhead station, Lenox station | near | 2,552 / 4,412 | +1 | 0.42 / 0.73 MiB |
 | GA 400 mid-strip | by distance | either | +1 | either |
 
 No new programs or textures. The 1,800 / 2,100 m radii are my estimate (a 2 m rooflight is about 3 pixels at 1.5 km), not a measurement. Whether to shrink them is the lead's call.
@@ -22,7 +22,7 @@ One mesh is visible at a time (`strip-landmark.ts`): far beyond 2.1 km, near ins
 
 ## Measured in City (scratch bake, headless Studio, clock pinned to 8 January 2027)
 
-- Each view adds one draw; the near form holds 1,992 Low / 4,412 High triangles and the far form 96. Phipps's material reuses programs that other materials already use; total programs in these views (and the street-level ones) were 82 at most on Low and 96 on High (one view; ceiling 100).
+- Each view adds one draw; the near form holds 2,552 Low / 4,412 High triangles and the far form 96. Phipps's material reuses programs that other materials already use; total programs in these views (and the street-level ones) were 82 at most on Low and 96 on High (one view; ceiling 100).
 - The near form's ledger reservation loaded in near views and was released in far views.
 - There were three scratch bakes (the second for the seventh shell, the third for the street level). The third is kept for the review round and deleted after it. **The integration bake and pin are the lead's and are open.**
 
@@ -94,3 +94,7 @@ Roofs are 3DEP absolute heights (294 m NAVD88 frame), so they are not hung from 
 - **Open:** night lighting across the near/far swap (1.8 to 2.1 km) on the integration pin, with the shared glow merged. It waits on the lead's bake.
 - Not checked: rain (Phipps does not darken while the strip's masses do), the join budget run, heap, a phone, the near/far switch in motion, a ground audit, and the build on the integration pin.
 - Heavy runs, all under the lock, finish times on 28 December: strip-off app builds (18:15; the first found `phipps.ts` running code at module load, then 0 leaks in 45 outputs), scratch bake (18:27, stopped at the staged building count, now allowed for; 20 tests passed when resumed, 18:43), stills and counts (18:58), glow rebuild and stills (19:03), tests, second bake and first retry (about 19:25 to 19:45), then tests, tsc (314 passed, 5 skipped), strip-off (0 leaks in 45 outputs) and final stills. The staged strip tests (21, including the new ground check) passed on the second bake. For the street level: strip-off (0 leaks in 45 outputs), a third scratch bake (21 staged tests passed), stills, a queued re-render with pulled-back cameras (22:08), and two rounds of strip-off check, rebuild and hotel stills.
+
+## Low night panes
+
+On City's Low the office tower drew 6 floors by 12 m bays and the hotel tower 3 rows, so each lit pane read as a large orange block. They now draw 13 floors by 9 m bays with narrow panes, and 6 rows. Near form 1,992 to 2,552 Low triangles (reservation 2,600); High, the far form, draws and programs are unchanged, and the Lab model is untouched. Stills beside the neighbours, 21:11: [Low](../log/phipps-city/night-low.webp), [High](../log/phipps-city/night-high.webp), camera `2700,-11000,122,68,750`. They are built from the integration `bake1/input2` data, and show the "ground colours couldn't load" notice; the bake tree's bake script is newer than this branch, which is my guess at the cause. The earlier composites above predate this change.
