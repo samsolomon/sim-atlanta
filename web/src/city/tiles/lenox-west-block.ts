@@ -16,7 +16,7 @@ export const WEST_BLOCKS: { plan: P2[]; top: number }[] = [
 ];
 const PATIO_N = N - 10;
 const timber = '#7a6a58', timberDark = '#6a5c4e', roof = '#c9c5b8', steel = '#34373a';
-const ochre = '#c29a3c', planter = '#a9a7a0', pot = '#dcdbd4', glass = '#3f5864', room = '#8a7a62';
+const ochre = '#c29a3c', planter = '#a9a7a0', pot = '#dcdbd4', glass = '#3f5864', room = '#8a7a62', lamp = '#d9d2bd';
 
 export function westBlock(body: Builder, lights: Builder, footing: Ground, low: boolean) {
   const f = WEST_FLOOR;
@@ -63,4 +63,13 @@ export function westBlock(body: Builder, lights: Builder, footing: Ground, low: 
   wall(E - W, .35, (W + E) / 2, PATIO_N);
   wall(.35, N - PATIO_N, W, (N + PATIO_N) / 2);
   if (!low) for (let u = W + 2; u < E - 1; u += 4.1) body.box(.7, 1.4, .7, u, f + .7, PATIO_N - .7, pot);
+  // Lamps that light after dark, placed to show under the roof from City's cameras, which look
+  // down: pendants at its front edge and table lamps behind. No night photo: illustrative.
+  for (const u of low ? [W + 2, (W + E) / 2, E - 2] : [W + 1.5, W + 4.9, (W + E) / 2, E - 4.9, E - 1.5])
+    lights.box(.6, .4, .6, u, f + 3.4, PATIO_N + .2, lamp);
+  for (const u of low ? [W + 4.1, E - 4.1] : [W + 2.5, W + 6, E - 6, E - 2.5]) {
+    const y = footing(u, PATIO_N + 3);
+    body.box(.1, f + 1.05 - y, .1, u, (f + 1.05 + y) / 2, PATIO_N + 3, steel);
+    lights.box(.6, .3, .6, u, f + 1.2, PATIO_N + 3, lamp);
+  }
 }
