@@ -6,6 +6,8 @@ import {DEEP,columnFaults,type Column} from './columns';
 import fixture from './fixture';
 import {longJoins,type Join} from './joins';
 import {lengthenTapers} from './tapers';
+import {laneKey,ribbons,stripePoint,successors} from '../../../src/terrain/connector-corridor';
+import {midtownThroughLane,trafficLaneFraction} from '../../../src/terrain/midtown-connector-lanes';
 import {COLUMN_M} from '../../../src/terrain/piers';
 
 type Run={way:number;run:string;pts:[number,number][];deckNavd88M:number[];span:boolean};
@@ -54,6 +56,16 @@ for(const tier of ['low','high'] as const)it.runIf(patches.mainline)('draws the 
       const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry,p=g.attributes.position.array,c=g.attributes.color.array;
       writeFileSync(`${process.env.GA400_OUT}-${tier}.json`,JSON.stringify({p:Array.from(p,v=>+v.toFixed(3)),c:Array.from(c,v=>+v.toFixed(4))}));
     }
+    // lane_table.py: every lane as the kit drew it, its height on the finished road, and the lanes it leads to.
+    if(process.env.GA400_OUT&&tier==='low')writeFileSync(process.env.GA400_OUT+'-lanes.json',JSON.stringify(ribbons.map(r=>{
+      const run=city.terrainTransport!.roads.find(o=>(o as {way?:number}).way===r.id)??city.terrainTransport!.roads[roads.findIndex(o=>o.way===r.id)];
+      return {way:r.id,key:r.key,link:r.link,lanes:Array.from({length:r.lanes},(_,lane)=>({
+        points:r.rows.map(row=>{
+          const [x,z]=stripePoint(row.lanes?{...row,...row.lanes}:row,trafficLaneFraction(lane,midtownThroughLane(r,lane),r.lanes,row.s));
+          return [x,z,run?transport.deckAt(x,z,run)??null:null,row.s];
+        }),
+        next:(successors.get(laneKey({ribbon:r,lane}))??[]).map(n=>[n.ribbon.id,n.lane])}))};
+    })));
     expect(triangles).toBeGreaterThan(0);
   }finally{study.dispose();}
 },60_000);
