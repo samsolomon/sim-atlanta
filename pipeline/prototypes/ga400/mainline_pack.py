@@ -1,10 +1,11 @@
 """Turn the road kit's GA 400 mainline into per-square triangles for the strip's mesh packets.
 
-    python mainline_pack.py KIT.json      # the study's output, writes mainline.json.gz
+    python mainline_pack.py KIT-low.json KIT-piers.json    # the study's two outputs, writes mainline.json.gz
 
-The kit draws the roads (web/scripts/tiles/roads/mainline.study.ts). This only keeps the roads on the
-ground, adds the kit's barrier along each inside shoulder, drops the buried undersides, joins straight
-rows and cuts the result at the 800 m squares. strip-bake.mjs adds it to each square's mesh, so it costs no draw.
+The kit draws the roads (web/scripts/tiles/roads/mainline.study.ts). On the ground this
+adds the kit's barrier along each inside shoulder and drops the buried undersides. The bridges and the raised
+road between them keep their undersides and both guards, and stand on the kit's own columns. Straight rows are
+joined and the result is cut at the 800 m squares. strip-bake.mjs adds it to each square's mesh, so it costs no draw.
 """
 import csv
 import gzip
@@ -21,7 +22,7 @@ from mainline import mainline
 HERE = Path(__file__).parent
 OUT = HERE/'mainline.json.gz'
 DATUM = 323.8
-SOUTH = -7449         # where the southbound road leaves the ground; the rest is step (c), with the bridges
+SOUTH = -7449         # where the southbound road leaves the ground
 BANK = (890, 1190)    # the track owner's walled rail bank stands here instead
 PAINT = {(218, 210, 190), (202, 134, 17)}
 CONCRETE = (149, 141, 124)
@@ -131,7 +132,7 @@ def squares(tri):
                 yield f'0/{i}/{j}', (x, z), poly[[0, k-1, k]]
 
 
-def build(kit):
+def build(kit, columns):
     p = np.array(kit['p']).reshape(-1, 3, 3)
     c = np.rint(np.array(kit['c']).reshape(-1, 3, 3)[:, 0]).astype(int)
     quad, colour = quads(p, c)
@@ -172,6 +173,16 @@ def build(kit):
             if col == ROAD:
                 treads.append((run, left, right))
     faces += [(q, CONCRETE) for q in walls(treads, ways, order)]
+    raised = ~ground & (size > 1e-6)
+    for run in order:
+        mine = raised & np.array([w[0] == run for w in way])
+        for left, right, col in rows(quad[mine], colour[mine]):
+            keep = thin(left, right)
+            col = tuple(col.tolist())
+            if col in PAINT:
+                left, right = left+(0, LIFT, 0), right+(0, LIFT, 0)
+            faces += [(np.array([right[a], left[a], left[b], right[b]]), col) for a, b in zip(keep, keep[1:])]
+    faces += [(q, CONCRETE) for box in columns for q in sides(box)]
     out = defaultdict(lambda: ({}, []))
     for q, col in faces:
         for t in (q[[0, 1, 2]], q[[0, 2, 3]]):
@@ -186,6 +197,17 @@ def build(kit):
                 seen, idx = out[key]
                 idx += [seen.setdefault((*v, *n, *col), len(seen)) for v in at.tolist()]
     return {key: dict(v=[k for v in seen for k in v], idx=idx) for key, (seen, idx) in sorted(out.items())}
+
+
+def sides(box):
+    """The four upright faces of one column. Its top is inside the deck and its foot in the ground."""
+    m = np.array(box).reshape(4, 4)
+    corner = lambda x, y, z: (np.array([x, y, z, 1])@m)[:3]
+    ring = [(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)]
+    for (a, b), (c, d) in zip(ring, ring[1:]+ring[:1]):
+        q = np.array([corner(a, -.5, b), corner(a, .5, b), corner(c, .5, d), corner(c, -.5, d)])
+        n = np.cross(q[1]-q[0], q[2]-q[0])
+        yield q if n@(q.mean(0)-m[3, :3]) > 0 else q[::-1]
 
 
 def walls(treads, ways, order):
@@ -231,7 +253,7 @@ def dense(line):
 
 
 if __name__ == '__main__':
-    result = build(json.loads(Path(sys.argv[1]).read_text()))
+    result = build(*(json.loads(Path(f).read_text()) for f in sys.argv[1:3]))
     with OUT.open('wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', mtime=0, filename='') as f:
         f.write(json.dumps(result, separators=(',', ':')).encode())
     print({k: (len(v['idx'])//3, len(v['v'])//9) for k, v in result.items()}, sum(len(v['idx'])//3 for v in result.values()), OUT.stat().st_size)

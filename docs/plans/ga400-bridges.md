@@ -72,7 +72,9 @@ Both directions for their whole length in the strip, 3.9 km, after the bridges. 
 
 The 30% covers the median barrier and what this count leaves out: on GA 400 the same count came to 9,807 against 12,741 for the packed road plus the bridge estimate.
 
-**Not in the price:** the Buford-Spring Connector (GA 13, 3.4 km in the strip) and the I-85 ramps. Neither has an owner beyond GA 400's own ramps in step (d).
+**Approved as priced on 28 December.** It comes after the bridges.
+
+**Painted at launch, no kit:** the Buford-Spring Connector (GA 13, 3.4 km in the strip) and the I-85 ramps that are not GA 400's own. Cars may use GA 13 on the painted surface if its heights are clean. No cars on the other ramps. The I-85 work has to check that all of them meet I-85 without a step or gap.
 
 **At the Midtown edge:** Midtown already holds the two viaduct ways, 38982156 and 369529892, with the same points. The strip has to continue them from z −6500 without drawing them twice, at Midtown's deck height.
 

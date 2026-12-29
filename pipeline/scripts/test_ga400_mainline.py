@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).parent.parent/'prototypes/ga400'
-ROAD, WALL = (23, 24, 28), (149, 141, 124)
+ROAD, WALL, UNDER = (23, 24, 28), (149, 141, 124), (99, 91, 79)
 
 
 def load():
@@ -42,7 +42,8 @@ class Mainline(unittest.TestCase):
         colour = np.concatenate([c[1] for c in cls.cells.values()])
         cls.road = tri[(colour == ROAD).all(1)]
         cls.wall = tri[(colour == WALL).all(1)]
-        paint = ~((colour == ROAD) | (colour == WALL) | (colour == (99, 91, 79))).all(1)
+        cls.under = tri[(colour == UNDER).all(1)]
+        paint = ~((colour == ROAD) | (colour == WALL) | (colour == UNDER)).all(1)
         cls.paint = tri[paint]
         with (HERE/'median.csv').open() as f:
             cls.rows = [{k: float(v) for k, v in r.items() if v and not k.endswith('tier')} for r in csv.DictReader(f)]
@@ -154,11 +155,50 @@ class Mainline(unittest.TestCase):
                 edge = lambda m, at: {tuple(q) for q in np.delete(m[m[:, axis] == at], axis, 1).tolist()}
                 self.assertEqual(edge(v, 1100*40), edge(w, 300*40), (key, other))
 
-    def test_the_join_square_carries_no_near_road_and_the_rest_stays_lean(self):
-        self.assertNotIn('0/41/31', self.cells)
-        size = sorted(len(c[0]) for c in self.cells.values())
-        self.assertLess(size[-1]+size[-2], 4700)
-        self.assertLess(sum(size), 10600)
+    def test_the_bridges_carry_on_from_the_road_and_keep_their_undersides(self):
+        axes = json.loads((HERE/'axes.json').read_text())
+        seen = 0
+        for v in axes.values():
+            if v['tags'].get('ref') != 'GA 400' or v['tags'].get('highway') != 'motorway' or not v['tags'].get('bridge'):
+                continue
+            for a, b in zip(np.array(v['pts']), np.array(v['pts'])[1:]):
+                x, z = ((a+b)/2)[:2]
+                road, under = heights(self.road, x, z), heights(self.under, x, z)
+                self.assertTrue(len(road), (x, z))
+                self.assertTrue(len(under), (x, z))
+                self.assertGreater(road.max()-under.min(), .5)
+                seen += 1
+        self.assertEqual(seen, 17)
+
+    def test_every_column_reaches_a_deck_and_the_ground(self):
+        # A column is four upright faces, 1.2 by 1.6 m. No other concrete is that narrow and tall.
+        n = np.cross(self.wall[:, 1]-self.wall[:, 0], self.wall[:, 2]-self.wall[:, 0])
+        low, high = self.wall.min(1), self.wall.max(1)
+        upright = (np.abs(n[:, 1]) < 1e-3*np.linalg.norm(n, axis=1)) & (np.hypot(*(high-low)[:, [0, 2]].T) < 1.7)
+        found = {}
+        for k in np.flatnonzero(upright & ((high-low)[:, 1] > 3)):
+            x, _, z = (low[k]+high[k])/2
+            found.setdefault(next((q for q in found if np.hypot(q[0]-x, q[1]-z) < 2.5), (x, z)), []).append(k)
+        # Then every face around each, with the offcuts of one that stands across a square edge.
+        for at, ks in found.items():
+            a, b = low[ks].min(0)-.05, high[ks].max(0)+.05
+            found[at] = self.wall[upright & (low >= a).all(1) & (high <= b).all(1)]
+        self.assertEqual(len(found), 18)
+        for (x, z), faces in found.items():
+            area = np.linalg.norm(np.cross(faces[:, 1]-faces[:, 0], faces[:, 2]-faces[:, 0]), axis=1).sum()/2
+            top = faces[:, :, 1].max()
+            self.assertAlmostEqual(area/(top-faces[:, :, 1].min()), 2*(1.2+1.6), delta=.1, msg=(x, z))
+            deck = np.r_[heights(self.under, x, z), heights(self.road, x, z)]
+            self.assertLess(np.abs(deck-top).min(), 1.6, (x, z))
+
+    def test_every_view_stays_lean(self):
+        size = {k: len(c[0]) for k, c in self.cells.items()}
+        # Two near squares on Low, and they always touch. 0/41/31 is the join's.
+        pair = max(size[a]+size[b] for a in size for b in size
+                   if a < b and max(abs(int(p)-int(q)) for p, q in zip(a.split('/'), b.split('/'))) == 1)
+        self.assertLess(size['0/41/31'], 1800)
+        self.assertLess(pair, 5000)
+        self.assertLess(sum(size.values()), 13500)
 
     def test_the_corrected_ground_can_be_read_up_to_its_last_node(self):
         sys.path.append(str(HERE))
