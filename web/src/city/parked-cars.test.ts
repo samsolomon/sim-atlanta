@@ -198,3 +198,12 @@ describe('a believable lot', () => {
     group.dispose();
   });
 });
+
+it('fills every stall it is given, except one by a post', () => {
+  const stalls: Stall[] = Array.from({ length: 40 }, (_, i) => ({ x: i * 2.7, y: 0, z: 0, dx: 0, dz: 1, depth: 4.9 }));
+  const full = (avoid?: [number, number, number][]) => parkCars(stalls, { share: 1, full: true, seed: 34, tier: 'high', avoid });
+  expect(full()).toHaveLength(40);
+  const cars = full([[stalls[20].x, 0, .2]]);
+  expect(cars.some(c => Math.abs(c.x - stalls[20].x) < 1)).toBe(false);
+  expect(cars.length).toBeGreaterThanOrEqual(37);
+});

@@ -104,7 +104,7 @@ export const PARKED_CLEAR_M = 2;
  * stand nose out. A body longer than its stall is never put there, nor one within `PARKED_CLEAR_M`
  * of an `avoid` circle (x, z, radius: lamp posts and tree trunks). `ground` gives surface heights,
  * so cars tilt with a slope and none stands where it is over `PARKED_STEEPEST`. `full` puts a car in
- * every stall given, for a caller that has already chosen them.
+ * every stall given that is clear of those circles, for a caller that has already chosen them.
  */
 export function parkCars(stalls: readonly Stall[], { share, entrances = [], avoid = [], ground, seed, tier, full }: {
   share: number; full?: boolean; avoid?: readonly (readonly [number, number, number])[]; ground?: (x: number, z: number) => number | null; entrances?: readonly (readonly [number, number])[]; seed: number; tier: 'low' | 'high';
@@ -122,7 +122,7 @@ export function parkCars(stalls: readonly Stall[], { share, entrances = [], avoi
   }).filter(({ stall, i }) => (!skip(i) || skip(i - 1)) && open(stall));
   // One car in five ignores the entrances, so a lot far from a door is thin and not bare.
   const want = Math.round(share * stalls.length), best = scored.sort((a, b) => b.score - a.score || a.i - b.i), close = Math.round(want * .8);
-  const taken = full ? stalls.map((stall, i) => ({ stall, i })) : [...best.slice(0, close), ...best.slice(close).sort((a, b) => b.loose - a.loose || a.i - b.i).slice(0, want - close)].sort((a, b) => a.i - b.i);
+  const taken = full ? stalls.map((stall, i) => ({ stall, i })).filter(({ stall }) => open(stall)) : [...best.slice(0, close), ...best.slice(close).sort((a, b) => b.loose - a.loose || a.i - b.i).slice(0, want - close)].sort((a, b) => a.i - b.i);
   const cars: ParkedCar[] = [];
   const reds: ParkedCar[] = [];
   let last: ParkedCar | undefined, lastAt = -2;

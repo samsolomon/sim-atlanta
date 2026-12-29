@@ -7,14 +7,16 @@ import peachtree from './fixtures/peachtree-international-deck.json';
 import { createInternationalGarage } from './international-garage';
 import { createLandmarkDeck } from './landmark-deck';
 import { carGap, parkCars, type Stall } from './parked-cars';
+import { lightCarGeometry } from './parked-forms';
 import { createPeachtreeInternationalDeck } from './peachtree-international-deck';
 
-const lots = vi.hoisted(() => [] as { stalls: Stall[]; seed: number }[]);
+const lots = vi.hoisted(() => [] as { stalls: Stall[]; seed: number; triangles: number }[]);
 vi.mock('./parked-cars', async original => {
   const kit = await original<typeof import('./parked-cars')>();
   return { ...kit, appendParkedCars: (...[batch, stalls, seed]: Parameters<typeof kit.appendParkedCars>) => {
-    lots.push({ stalls: [...stalls], seed });
+    const before = batch.pos.length;
     kit.appendParkedCars(batch, stalls, seed);
+    lots.push({ stalls: [...stalls], seed, triangles: (batch.pos.length - before) / 9 });
   } };
 });
 
@@ -35,8 +37,10 @@ it.each([
   lots.length = 0;
   expect(build()).not.toBeNull();
   expect(lots).toHaveLength(1);
-  const { stalls, seed } = lots[0], cars = parkCars(stalls, { share: 1, full: true, seed, tier: 'high' });
+  const { stalls, seed, triangles } = lots[0], cars = parkCars(stalls, { share: 1, full: true, seed, tier: 'high' });
   expect(cars).toHaveLength(count);
+  // Every one of them reached the building's mesh.
+  expect(triangles).toBe(cars.reduce((n, car) => n + lightCarGeometry(car.body).index!.count / 3, 0));
   for (const [i, car] of cars.entries()) {
     expect(Math.hypot(car.x - stalls[i].x, car.z - stalls[i].z)).toBeLessThan(0.5);
     for (const other of cars.slice(0, i)) expect(carGap(car, other)).toBeGreaterThan(0.05);
