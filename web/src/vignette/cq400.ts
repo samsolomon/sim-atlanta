@@ -463,6 +463,35 @@ export function cq400Geometry(spec: CarSpec, line: string, separateGear = false)
   return k.geometry();
 }
 
+/** Strip Low. Three separated panes match the light from the individual
+ * windows and door glass at the switch distance. No overlapping
+ * decals on the sides, even at a shallow viewing angle. */
+export function cq400LowGeometry() {
+  const k = new Kit(), h = CAR_LENGTH / 2, w = W / 2;
+  for (const s of [-1, 1]) {
+    const side = (x: number, y: number, u: number, v: number, paint: string, kind = 0, a = -h, b = h) =>
+      k.quad([s*x,y,s*a], [s*u,v,s*a], [s*u,v,s*b], [s*x,y,s*b], paint, kind);
+    side(1.18, 0, 1.18, .85, C.bogie, 0, -9.6, 9.6);
+    side(1.45, .85, w, 1.16, C.bodyShade);
+    side(w, 1.16, w, 1.43, C.blue);
+    side(w, 1.43, w, 2.06, C.body);
+    const edges = [-h, -9.3, -5.7, -1.8, 1.8, 5.7, 9.3, h];
+    for (let i = 1; i < edges.length; i++) {
+      const pane = i % 2 === 0;
+      side(w, 2.06, w, 2.92, pane ? C.glass : C.door, pane ? 3 : 0, edges[i-1], edges[i]);
+    }
+    side(w, 2.92, w, 3.23, C.body);
+    side(w, 3.23, 1.1, ROOF, C.door);
+    const z = s*h;
+    k.quad([-s*w,.85,z], [s*w,.85,z], [s*w,3.23,z], [-s*w,3.23,z], C.mask, 0);
+    k.quad([-s*w,3.23,z], [s*w,3.23,z], [s*1.1,ROOF,z], [-s*1.1,ROOF,z], C.roof, 0);
+  }
+  k.quad([-1.1,ROOF,-h], [-1.1,ROOF,h], [1.1,ROOF,h], [1.1,ROOF,-h], C.roof, 0);
+  const z = h + .03;
+  k.quad([-.8,1.4,z], [.8,1.4,z], [.8,1.68,z], [-.8,1.68,z], C.mask, 8);
+  return k.geometry();
+}
+
 /**
  * One shared distant car for moving sets and parked stock. The outer ends face +z
  * in car space. Role zero darkens the end markers at internal couplings. Keep the
