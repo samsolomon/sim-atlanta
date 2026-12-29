@@ -8326,7 +8326,3 @@ Both are rebuilt, at 1,538 triangles for Buckhead and 766 for Lenox in the light
 At Buckhead, a one-metre camera step could move half the picture. The road belonged to squares that Low could evict, and the orbit target took a different height on either side of the line. Keeping the road in one draw fixed the first problem. Blending the four neighbouring heights fixed the second. The distant road takes 4,844 triangles. In the strip test build the largest average brightness change over 96 Low step pairs fell from 49.5 to 14.7 levels out of 255.
 
 ![GA 400 with both detailed squares released, 400 m](log/strip-road/low-day-400-base.jpg)
-
-### 29 December 2026 · Letting lane markings fade into GA 400
-
-The first trial switched white dashes and the yellow edge off together on the bend. That made the end of the detailed paint easier to see than the paint itself. On the Low camera build the stripes now blend into the pavement over 70 metres before their triangles leave the draw. The [northern pullback at 600 m](log/ga13-low-paint/north-600.png) is one of 360 frames from the trial. The four runs saved 561 triangles in the road reservation at a cost of 41,106 bytes. The two Lindbergh bridges still need a combined check.
