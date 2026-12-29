@@ -11,6 +11,9 @@ import { open, sleep } from './tiles/cdp.mjs';
 const output = process.argv[2];
 if (!output) throw Error('Supply a new output JSON filename');
 const root = fileURLToPath(new URL('../', import.meta.url));
+const file = resolve(output);
+// The web Vite config resolves its HTML inputs relative to the working directory.
+process.chdir(root);
 const outDir = mkdtempSync(join(tmpdir(), 'city-grid-'));
 let server, browser;
 async function close() {
@@ -111,7 +114,7 @@ try {
     for (const x of i % 2 ? [...xs].reverse() : xs) rows.push(...await evaluate('gridAt(' + [x,z] + ')'));
   }
   rows.sort((a, b) => b.triangles - a.triangles);
-  writeFileSync(resolve(output), JSON.stringify(rows) + '\n', { flag: 'wx' });
+  writeFileSync(file, JSON.stringify(rows) + '\n', { flag: 'wx' });
   const over = rows.filter(row => row.triangles > 2060000);
   console.log(over.length, 'over 2.06M of', rows.length);
   for (const { cam, triangles, groups } of over)

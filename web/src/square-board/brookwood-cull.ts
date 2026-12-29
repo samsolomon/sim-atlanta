@@ -34,7 +34,17 @@ export function cullRowMesh(mesh: THREE.Mesh) {
     } else if (!source.boundingBox) source.computeBoundingBox();
     local.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld);
     frustum.setFromProjectionMatrix(local);
-    if (source.boundingBox!.isEmpty() || !frustum.intersectsBox(view.copy(source.boundingBox!).expandByScalar(1))) geometry.drawRange.count = -1;
+    const box = source.boundingBox!;
+    if (box.isEmpty() || !frustum.intersectsBox(view.copy(box).expandByScalar(1))) {
+      geometry.drawRange.count = -1;
+      return;
+    }
+    // The row can straddle several camera planes while lying entirely
+    // behind a box face. Also test the three axes of the row itself.
+    local.copy(mesh.matrixWorld).invert().multiply(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
+    view.min.set(-1,-1,-1);
+    view.max.set(1,1,1);
+    if (!view.applyMatrix4(local).expandByScalar(1).intersectsBox(box)) geometry.drawRange.count = -1;
   };
   mesh.onAfterRender = function (...args) {
     args[3].drawRange.count = saved;
