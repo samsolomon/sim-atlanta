@@ -54,7 +54,7 @@ describe.each(forms)('Tacoma %s', (name, detail) => {
 it('keeps the High and Low budgets of the other road cars', () => {
   const [high, low, city] = forms.map(([, d]) => carStats(roadTacomaGeometry(d)));
   console.log('tacoma', { high, low, city });
-  // The squared, proud fenders do not fit the other cars' 390; this is the number asked for.
+  // PENDING the coordinator's decision: the cap is 390. The squared, proud fenders take 422, held here until answered.
   expect(city.triangles).toBeLessThanOrEqual(422);
   expect(low.triangles).toBeLessThanOrEqual(700);
   expect(low.bytes).toBeLessThanOrEqual(30_000);

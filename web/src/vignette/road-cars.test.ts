@@ -17,6 +17,7 @@ import { TACOMA, roadTacomaGeometry } from './road-tacoma';
 
 const cars = [
   // Its real-depth bed lies below the front tub's top, so behind the cab the floor is the limit.
+  // PENDING the coordinator's decision: cityMost 422 stands in for the 390 cap until answered.
   { name: 'Tacoma', build: roadTacomaGeometry, size: TACOMA, paints: MIDSIZE_PICKUP_PAINTS, tub: .98, under: (z: number) => z > -.985 ? .98 : .797, roof: 1.87, cityMost: 422 },
   { name: 'compact SUV', build: roadCompactSuvGeometry, size: COMPACT_SUV, paints: COMPACT_SUV_PAINTS, tub: 0.836 },
   { name: 'midsize pickup', build: roadMidsizePickupGeometry, size: MIDSIZE_PICKUP, paints: MIDSIZE_PICKUP_PAINTS, tub: 0.95 },

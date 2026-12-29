@@ -19,6 +19,8 @@
 
 ## Stills beside the photos
 
+[All three angles on one sheet](log/tacoma-2026/sheet-2.jpg), renders only.
+
 Open each photo next to its row. The photos are linked, never copied. The stills use `paint=silver`; the entry still offers the older study's eight paints, unreviewed for this truck.
 
 | Photo (angle, date, licence, author) | High | Low |
@@ -58,3 +60,5 @@ No textures or programs are added. City's cost is zero in every view: nothing pl
 `carShell` takes two opt-in shapes that no other car sets, so theirs are built as before. `squareArch` cuts a flat-topped wheel opening. `bed.housing` stops the dark tub under the bed floor and stands a housing over each rear wheel.
 
 The shared shell checks in `road-cars.test.ts` run on this truck too, with two exceptions: behind the cab its real-depth bed may be seen down to the floor, and its City cap is 422.
+
+Measured on City: without the headlamp, tail lamp, grille and bumper pieces altogether it is 398, so no plainer set of those reaches 390. Without the mirrors as well it is 382.
