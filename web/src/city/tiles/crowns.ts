@@ -1,4 +1,3 @@
-import { keepGreen } from '../../landscape/dormancy';
 import { breathe } from '../../core/slice';
 import { FAR_CROWN_SHADES, farCrown } from '../../landscape/far-crown';
 import { cellRandom } from '../../vignette/geom';
@@ -105,10 +104,11 @@ export class CrownReplay {
       const rgba = pixels.data;
       for (const {a,b,c,d} of boxes) for (let j=c; j<d; j++) for (let k=a; k<b; k++) {
         const p = (j*size+k)*4;
+        // The alpha is the lamp pool: crowns never change it, so it is neither saved nor restored.
         if (first) {
           leaf.base[n++] = rgba[p]; leaf.base[n++] = rgba[p+1]; leaf.base[n++] = rgba[p+2];
         } else {
-          rgba[p] = leaf.base[n++]; rgba[p+1] = leaf.base[n++]; rgba[p+2] = leaf.base[n++]; rgba[p+3] = 255;
+          rgba[p] = leaf.base[n++]; rgba[p+1] = leaf.base[n++]; rgba[p+2] = leaf.base[n++];
         }
       }
       if (!first) ctx.putImageData(pixels,x,y);
@@ -116,6 +116,9 @@ export class CrownReplay {
     ctx.save();
     try {
       ctx.beginPath(); ctx.rect(x,y,size,size); ctx.clip();
+      // Colour only: the alpha under a crown stays the lamp pool baked there. Evergreen crowns
+      // stay green in winter by their colour (landscape/dormancy.ts).
+      ctx.globalCompositeOperation = 'source-atop';
       ctx.setTransform(sx,0,0,sz,x+offset-left*sx,y+offset-top*sz);
       // One wash for the union of bare crowns, solid evergreen paths last.
       for (const {style,indices} of [...groups.values()].sort((a,b)=>a.style.opacity-b.style.opacity)) {
@@ -129,7 +132,6 @@ export class CrownReplay {
         ctx.globalAlpha = style.opacity;
         ctx.fillStyle = style.colour;
         ctx.fill();
-        if (style.managed) keepGreen(ctx);
       }
       leaf.day = this.target;
     } finally { ctx.restore(); }

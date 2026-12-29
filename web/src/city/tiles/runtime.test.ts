@@ -210,7 +210,7 @@ function packedFixture(land = new Uint8Array(13)) {
   pin.strip = put(strip);
 
   const noop = ()=>{}, drawImage = vi.fn(), getImageData = vi.fn();
-  const ctx = {drawImage,getImageData,save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,
+  const ctx = {drawImage,getImageData,save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,clearRect:noop,
     setTransform:noop,moveTo:noop,lineTo:noop,arc:noop,fill:noop};
   vi.stubGlobal('__CITY_STRIP__',true);
   vi.stubGlobal('document',{createElement:()=>({getContext:()=>ctx})});

@@ -15,6 +15,14 @@ export const dormancy = { value: 0 };
 /** Day of year of each turn: browning 10 November to 11 December, green-up 1 March to 1 May. */
 const BROWN_FROM = 314, BROWN_BY = 345, GREEN_FROM = 60, GREEN_BY = 121;
 
+/**
+ * Strip sheets have no alpha to mark kept turf, so their winter evergreen crowns (far-crown.ts,
+ * the one kept colour on those sheets) are told by linear luminance: fully kept up to the first
+ * value, not at all from the second. #40593c is .086; the darkest crown that must brown,
+ * #40603a, is .098. dormancy.test.ts holds every crown colour to the band.
+ */
+export const SHEET_KEEP = [.088, .096] as const;
+
 export function dormancyAt(doy: number): number {
   return doy > 200 ? ramp(doy, BROWN_FROM, BROWN_BY) : 1 - ramp(doy, GREEN_FROM, GREEN_BY);
 }
@@ -59,14 +67,21 @@ export function dormantMap(shader: WebGLProgramParametersWithUniforms) {
   shader.uniforms.uDormant = dormancy;
   // Repeated keepGreen passes (e.g. a golf green and its collar) can also
   // reduce alpha below .8. Only interpret it as flowers around these beds.
-  const varying = 'varying vec2 vBedOffset;\n';
+  // Strip ground sheets keep lamp light in the alpha (groundMaterial's uSheetPools), so their
+  // evergreen crowns, the only kept turf there, are told apart by their dark colour.
+  const varying = 'varying vec2 vBedOffset;\nuniform float uSheetPools;\n';
   shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>',
     '#include <begin_vertex>\n vBedOffset = position.xz - vec2(1624.0, -3927.0);');
   shader.fragmentShader = varying + DORMANT_GLSL + '\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
     #ifdef USE_MAP
     float bed = all(lessThan(abs(vBedOffset), vec2(40.0)))
       ? 1.0 - smoothstep(.5, .79, sampledDiffuseColor.a) : 0.0;
-    float keep = clamp((1.0 - sampledDiffuseColor.a) * 5.0, 0.0, 1.0);
+    float sheetA = sampledDiffuseColor.a;
+    float keep = clamp((1.0 - sheetA) * 5.0, 0.0, 1.0);
+    if (uSheetPools > .5) {
+      keep = 1.0 - smoothstep(${SHEET_KEEP[0]}, ${SHEET_KEEP[1]}, dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)));
+      bed = 0.0;
+    }
     diffuseColor.rgb = dormantLawn(diffuseColor.rgb, keep * (1.0 - bed), bed);
     diffuseColor.a = opacity;
     #endif`);

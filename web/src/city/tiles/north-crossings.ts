@@ -28,6 +28,8 @@ export function paintCut(ctx:CanvasRenderingContext2D,row:Row,x:number,y:number,
     if(a[0]<west || a[0]>=east || a[1]<north || a[1]>=south) continue;
     const f=(size-1)/800;
     ctx.save();
+    // Colour only: the sheet's alpha carries the lamp pools, which this repaint must keep.
+    ctx.globalCompositeOperation='source-atop';
     ctx.beginPath();
     for(const [r,i] of [[a,0],[b,0],[b,3],[a,3]] as const)
       ctx.lineTo(x+.5+(r[i]-west)*f,y+.5+(r[i+1]-north)*f);

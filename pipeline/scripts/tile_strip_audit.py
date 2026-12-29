@@ -192,7 +192,7 @@ def audit(root, original):
                 samples = rgb[0]
                 expected = np.column_stack([np.interp(np.linspace(0,width,size),np.arange(width+1),ch)
                                             for ch in samples.T]).round().astype('u1')
-                np.testing.assert_array_equal(paint[-1],expected)
+                np.testing.assert_array_equal(paint[-1,:,:3],expected)  # alpha is the lamp pool
             joins += 1
     if probes or (pairs,joins) != (60,6):
         raise ValueError('Incomplete joins')

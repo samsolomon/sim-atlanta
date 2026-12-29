@@ -205,12 +205,16 @@ function checkBounds(grid: GroundGrid, city: VData) {
 
 /** The ground's material. One source for every ground, so they share one shader program
  * (the east rows' far form borrows it: city/east-far.ts). */
-export function groundMaterial(map: THREE.Texture, contours: Contours, sceneZeroM: number) {
+export function groundMaterial(map: THREE.Texture, contours: Contours, sceneZeroM: number,
+    pools?: { value: number }) {
   const material = new THREE.MeshLambertMaterial({ map });
   // Draw true 2 m contours on the interpolated triangle surface, antialiased in screen space.
   material.onBeforeCompile = shader => {
     dormantMap(shader);
     shader.uniforms.uContours = contours;
+    // A sheet with lamp pools in its alpha passes the night level; every other ground passes none.
+    shader.uniforms.uSheetPools = { value: pools ? 1 : 0 };
+    shader.uniforms.uPoolNight = pools ?? { value: 0 };
     shader.vertexShader = 'varying float vGroundM;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>', `#include <begin_vertex>\n vGroundM = position.y + ${sceneZeroM.toFixed(4)};`);
     shader.fragmentShader = 'uniform float uContours; varying float vGroundM;\n' + shader.fragmentShader.replace(
@@ -220,6 +224,14 @@ export function groundMaterial(map: THREE.Texture, contours: Contours, sceneZero
        float contour = (1.0 - smoothstep(0.25, 1.5, distM / widthM))
          * smoothstep(0.0001, 0.01, widthM) * (1.0 - smoothstep(0.3, 1.0, widthM));
        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.48, 0.55, 0.50), contour * uContours);`);
+    // Midtown's lamp light (vignette/world.ts): the warm sRGB colour times the light value,
+    // decoded, then 2.2 of it on the ground at night. No new program: uniforms only.
+    shader.fragmentShader = 'uniform float uPoolNight;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `#ifdef USE_MAP
+      // Branched, so a ground without pools pays for no pow().
+      if (uSheetPools > .5) outgoingLight += diffuseColor.rgb
+        * pow(vec3(1.0, 0.769, 0.502) * ((1.0 - sheetA) * 2.0 * step(.49, sheetA)), vec3(2.2)) * uPoolNight * 2.2;
+      #endif
+      #include <opaque_fragment>`);
   };
   return material;
 }

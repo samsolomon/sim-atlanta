@@ -30,7 +30,8 @@ export function layout(setting: Packing, corners = false) {
 }
 
 declare const __CITY_STRIP__: boolean;
-function surface(width: number, height: number, read = false) {
+type Night = { value: number };
+function surface(width: number, height: number, read = false, night: Night = { value: 0 }) {
   if (!__CITY_STRIP__) throw Error('Strip paint disabled');
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
   const ctx = canvas.getContext('2d',{ willReadFrequently: read })!;
@@ -38,9 +39,9 @@ function surface(width: number, height: number, read = false) {
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 4;
   map.name = 'Buckhead candidate paint';
-  // The second uniform controls contour lines. Night lighting comes from
-  // the scene, as on the host ground. Keep contours off on these sheets.
-  const material = groundMaterial(map, { value: 0 }, 323.8);
+  // The second uniform controls contour lines: off on these sheets. The last lights the lamp
+  // pools baked into their alpha; the rest of the night comes from the scene, as on the host ground.
+  const material = groundMaterial(map, { value: 0 }, 323.8, night);
   return {ctx, map, material, release() {
     material.dispose();
     map.dispose();
@@ -50,14 +51,18 @@ function surface(width: number, height: number, read = false) {
 
 // Packet UVs are addresses in the original 65535 m board, north at the top.
 // Match the study's half-texel inset and extend its last interior road pixel.
-export function paintChild(row: Row, bitmap: ImageBitmap) {
+export function paintChild(row: Row, bitmap: ImageBitmap, night?: Night) {
   const size = bitmap.width;
-  const slot = surface(size,size);
+  const slot = surface(size,size,false,night);
   const {ctx,map} = slot;
   const [x,z,right,bottom] = row.coverage;
   ctx.drawImage(bitmap,0,0);
   paintCut(ctx,row,0,0,size);
-  if (bottom === -6500) ctx.drawImage(bitmap,0,size-2,size,1,0,size-1,size,1);
+  // Cleared first: the sheet's alpha is data, so nothing may blend with what is there.
+  if (bottom === -6500) {
+    ctx.clearRect(0,size-1,size,1);
+    ctx.drawImage(bitmap,0,size-2,size,1,0,size-1,size,1);
+  }
   map.repeat.set(65535*(size-1)/((right-x)*size),65535*(size-1)/(800*size));
   map.offset.set(.5/size-(x+30600)*map.repeat.x/65535,1-.5/size-(32100-z)*map.repeat.y/65535);
   return { material: slot.material, release: slot.release };
@@ -78,8 +83,8 @@ export class Atlas {
   private blocks = new Map<string,Cell[]>();
   private sheet;
   crowns?: CrownReplay;
-  constructor(private plan: ReturnType<typeof layout>) {
-    this.sheet = surface(plan.width,plan.height,true);
+  constructor(private plan: ReturnType<typeof layout>, night?: Night) {
+    this.sheet = surface(plan.width,plan.height,true,night);
   }
   season(data: DataView, day: number, reload?: Reload) {
     this.crowns = new CrownReplay(this.plan,this.sheet.ctx,data,day,()=>{ this.sheet.map.needsUpdate = true; },
@@ -93,6 +98,7 @@ export class Atlas {
   }
   private drawBase(row: Row, bitmap: ImageBitmap) {
     const {x,y,size} = this.plan.cell(row);
+    this.sheet.ctx.clearRect(x,y,size,size);
     this.sheet.ctx.drawImage(bitmap,x,y,size,size);
     paintCut(this.sheet.ctx,row,x,y,size);
   }

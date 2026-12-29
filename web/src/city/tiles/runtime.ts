@@ -7,6 +7,7 @@ import { railCut } from './north-track';
 import { yieldArmourCoarse } from './armour-ground';
 import { NearTrees, readGrove, treeCap, treeCost, type Grove } from './near-trees';
 import { decodeStyles } from './paint';
+import { StreetLamps, streetLampCost } from './street-lamps';
 import { RailArea } from './rail-area';
 import { farCrownDay } from '../../landscape/far-crown';
 import { circleRecords, replayBytes, type Reload } from './crowns';
@@ -22,6 +23,8 @@ export interface Paint {
 export interface Host {
   root: Object3D;
   masses: Material;
+  /** How dark it is, for the lamp pools in the ground sheets. */
+  night?: { value: number };
   paint: Paint;
   packing?: Packing;
   // Warm the detached batch, including any asynchronous renderer preparation.
@@ -93,6 +96,11 @@ export class StripRuntime {
     this.day = farCrownDay(day);
     this.atlas?.crowns?.setDay(this.day);
     this.atlas?.skyline.setDay(this.day);
+  }
+  private street?: StreetLamps;
+  /** Lamps and signals follow the camera target, and signal heads the scene clock. */
+  updateStreet(x: number, z: number, clockMs: number, night = 0) {
+    this.street?.update(x,z,(clockMs-Date.UTC(2026,0,1))/1000,night);
   }
   private current?: Group;
   armourYard = false;
@@ -346,6 +354,9 @@ export class StripRuntime {
     const view = !overview && this.host.packing ? this.treeView : undefined;
     const tier = this.selection.tier;
     let cap = 0;
+    // Taken before the trees, so they give way to it.
+    const lit = !overview && !!this.host.packing;
+    if (lit) Object.assign(resident,sum([resident,streetLampCost(tier)]));
     if (view) {
       const count = items.reduce((n,item,i)=>n+(tier==='high' && i<2 ? 2304 : item.row.crowns),0);
       if (rows.some(r=>r.coverage[3]===strip.mask[3]))
@@ -360,13 +371,16 @@ export class StripRuntime {
     if (pin && reserve) await reserve(peak);
     await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async signal => {
       const group = new Group();
-      const atlas = plan && new Atlas(plan);
+      const atlas = plan && new Atlas(plan, this.host.night);
       const areas = new Map<string, RailArea>();
       const groves: Grove[] = [];
       let trees: NearTrees | undefined;
+      let street: StreetLamps | undefined;
       const release: (() => void)[] = [];
       const dispose = () => {
         group.removeFromParent();
+        street?.dispose();
+        if (this.street === street) this.street = undefined;
         trees?.dispose();
         if (trees && this.trees===trees) {
           this.trees = undefined;
@@ -478,6 +492,11 @@ export class StripRuntime {
             trees.setSeason(this.nearDay);
             this.trees = trees;
             view.changed();
+          }
+          if (lit) {
+            street = new StreetLamps(tier,this.host.masses,areas);
+            group.add(street.mesh);
+            this.street = street;
           }
           this.host.root.add(group);
           this.current = group;

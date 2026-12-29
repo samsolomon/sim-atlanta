@@ -9,7 +9,7 @@ import numpy as np
 
 from PIL import Image
 
-from strip_road import ROOT, conflicts, packet, paint_roofs, strip_old, surface
+from strip_road import CORNERS, ROOT, conflicts, corner_skyline, packet, paint_roofs, strip_old, surface
 from tile_finish import FLAT, linear
 
 
@@ -22,6 +22,16 @@ class RoadOverlayTest(unittest.TestCase):
             paint_roofs(image, roofs, left, 0, scale)
             self.assertEqual(image.getpixel((x, 7)), tuple(bytes.fromhex(FLAT[0])))
             self.assertEqual(image.getpixel((x, 20)), (0, 0, 0))
+
+    def test_a_corner_square_with_thirteen_lamps_keeps_them_all(self):
+        u, v = CORNERS[0]
+        source = dict(units=[], buildings=[], roofs=[], trees=[], low=0,
+                      lamps=[[u+i, 0, v, 0] for i in range(13)])
+        count = 13*12
+        low = dict(idx=np.arange(count), p=np.zeros(3*count), n=np.zeros(3*count),
+                   c=np.zeros(3*count), base=np.zeros(count), style=np.zeros(count))
+        sky = corner_skyline(dict(key='0/1/2'), source, low, {k: a[:0] for k, a in low.items()})
+        self.assertEqual(len(sky['idx']), count)
 
     def test_interior_hump(self):
         # All three asphalt vertices clear the ground. A terrain vertex

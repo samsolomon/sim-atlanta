@@ -249,7 +249,7 @@ def corner_skyline(row, source, low, sky):
         if close(x, z):
             trees.append((cursor, x, z, slot % 4))
         take(39, False)
-    for x, y, z, *_ in source['lamps'][:12]:
+    for x, y, z, *_ in source['lamps']:          # every Low mesh draws them all (strip-bake.mjs)
         take(12, close(x, z))
     if cursor != len(low['idx']):
         raise ValueError('Wrong detail order '+row['key'])

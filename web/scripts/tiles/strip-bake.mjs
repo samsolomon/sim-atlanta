@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
-import {addHighways,bank,grid,indexed,indices,focusCost} from './compact.mjs';
+import {addHighways,bank,drawnLamps,grid,indexed,indices,focusCost} from './compact.mjs';
 import {decode} from './detail.mjs';
 
 const [source,dest]=process.argv.slice(2);
@@ -100,17 +100,22 @@ for(const key of world.keys){
   circles.push(records);
   const row={key,crowns:low,coarse,skyline,coverage,bounds,y,terrain,fallback,...far.own?{far:farKey}:{},...own?{bank:own}:{},paint:{},errorM:5};
   for(const size of [192,512,800,1152])row.paint[size]=put(read(name+'-'+size+'.png'));
+  // Every mesh draws every baked lamp: the ground sheets they share have a pool under each.
+  const lit=(source,name)=>{
+    const lamps=cell.lamps??[],built=detail({...source,lamps},x,z),dark=lamps.length-drawnLamps(built);
+    if(dark)throw Error(name+': '+dark+' lamp pools with no drawn lamp');
+    return built;
+  };
   for(const tier of ['low','high']){
     const units=cell.units?.slice(0,tier==='low'?4:16)??[];
-    const lamps=cell.lamps?.slice(0,tier==='low'?12:32)??[];
-    const mesh=file(addHighways(detail({buildings:[...buildings,...units],lamps,roofs,trees:tier==='low'?trees.slice(0,low):trees},x,z),key,tier,highways));
+    const mesh=file(addHighways(lit({buildings:[...buildings,...units],roofs,trees:tier==='low'?trees.slice(0,low):trees},key+' '+tier),key,tier,highways));
     const decoded=mesh.bytes+terrain.bytes+(own?.bytes??0),triangles=mesh.layout.idx[2]/3+width*64+(own?own.layout.p[2]/9:0);
     row[tier]={mesh,decoded,triangles,draws:own?3:2,...focusCost(tier,decoded)};
     console.log(key,tier,triangles,decoded,row[tier].peak);
   }
   // High's third and fourth squares wear Low's mesh. Where I-85 runs they need it too, and an image without its old paint.
   if(highways.i85[key])row.outer={paint:put(read(name+'-i85-512.png')),
-    mesh:file(addHighways(detail({buildings:[...buildings,...cell.units?.slice(0,4)??[]],lamps:cell.lamps?.slice(0,12)??[],roofs,trees:trees.slice(0,low)},x,z),key,'high',highways))};
+    mesh:file(addHighways(lit({buildings:[...buildings,...cell.units?.slice(0,4)??[]],roofs,trees:trees.slice(0,low)},key+' outer'),key,'high',highways))};
   rows.push(row);
 }
 // Board views need the painted surface and skyline of every cell. Ship
