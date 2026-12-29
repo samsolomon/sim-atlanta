@@ -55,8 +55,17 @@ export function groundCorridors(): ArterialCorridor[] {
 
 export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'target'|'height'>) {
   const courses = arterialTrafficRoutes(groundCorridors(),streetBounds);
+  // Cumulative slot rounding should carry between nearby movements,
+  // not between arbitrary archive IDs. Deal by 800 m row and direction.
+  const ordered = courses.map(course => {
+    const { line } = course;
+    const z = line.at(line.length / 2).z;
+    const row = Math.floor((streetBounds.maxZ - z) / 800);
+    const direction = Math.sign(line.pts.at(-1)![1] - line.pts[0][1]);
+    return { course, row, direction, z };
+  }).sort((a,b) => a.row - b.row || a.direction - b.direction || b.z - a.z);
   // The Midtown join is a later pass. Until then dissolve at the board
   // edge too, since the host clipping planes do not own these cars.
   for (const c of courses) if (!c.closed) c.fadeStartM = c.fadeEndM = Math.min(12,c.line.length/4);
-  return streetPlan('midtown',tier,{...source,courses});
+  return streetPlan('midtown',tier,{...source,courses:ordered.map(c => c.course)});
 }
