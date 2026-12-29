@@ -50,12 +50,12 @@ export const OUTLINES = {
   compactSuv: {
     half: 2.347, width: .930, ends: [.76, .72], corner: [.32, .46], top: [1.12, 1.18, 1.13, 1.00, .90], rocker: .275, sill: .50,
     cabin: [-2.17, -1.93, .22, 1.27], roof: 1.675, roofWidth: .645, glass: [.09, .90, .50],
-    wheel: { r: .370, x: .80, rear: -1.298, front: 1.402, face: '#858b90' }, head: [.77, .88, .30], tail: [.84, 1.10, .20], grille: [.56, .85, .40],
+    wheel: { r: .370, x: .80, rear: -1.298, front: 1.402, face: '#858b90' }, head: [.77, .88, .30], tail: [.84, 1.10, .20], grille: [.56, .85, .365],
   },
   fullSizeSuv: {
     half: 2.6835, width: 1.022, ends: [.90, .86], corner: [.24, .42], top: [1.40, 1.415, 1.35, 1.24, 1.17], rocker: .335, sill: .44,
     cabin: [-2.53, -2.30, .51, 1.40], roof: 1.880, roofWidth: .765, glass: [.05, .92, .60],
-    wheel: { r: .401, x: .895, rear: -1.4075, front: 1.6635, face: '#8f9498' }, head: [.98, 1.11, .32], tail: [.97, 1.35, .17], grille: [.74, 1.10, .54],
+    wheel: { r: .401, x: .895, rear: -1.4075, front: 1.6635, face: '#8f9498' }, head: [.98, 1.11, .32], tail: [.97, 1.35, .17], grille: [.74, 1.10, .485],
   },
   offroadSuv: {
     half: 2.3925, width: .775, ends: [.775, .62], corner: [.10, .50], top: [1.26, 1.26, 1.30, 1.21, 1.145], rocker: .56, sill: .56,

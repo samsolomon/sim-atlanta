@@ -66,6 +66,11 @@ describe.each(Object.keys(cars).filter(id => id !== 'newcomer' && !(id in OUTLIN
   });
 });
 
+it.each(Object.keys(cars).filter(id => outlineOf(id)?.grille))('keeps the grille of %s clear of its lamps', id => {
+  const { ends, head: [low, high, run], grille } = outlineOf(id)!, [lo, hi, wide] = grille!;
+  expect(wide <= ends[1] - .045 - run || lo >= high || hi <= low).toBe(true);
+});
+
 it('refuses a body that does not match its road model', () => {
   expect(strays(OUTLINES.sedan, lowBody(cars.minivan)).length).toBeGreaterThan(3);
 });

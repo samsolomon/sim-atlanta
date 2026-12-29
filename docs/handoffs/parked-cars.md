@@ -21,7 +21,7 @@ Branch `samsolomon/parked-cars-catalogue` (step 2, PR 1). The 34 cars on three g
 ### Adding a car
 
 1. Add one entry to `web/src/vignette/road-catalogue.ts`: how it is built, its size, its paints and its kind (car, SUV, large, pickup, van or truck). Give a rare car a `weight` under 1.
-2. Run `pnpm data:cars` and commit `web/src/city/parked-outlines.json`. `pnpm data:bake` runs it too. A test fails if the file is stale.
+2. Run `pnpm data:cars` and commit `web/src/city/parked-outlines.json`. `pnpm data:bake` runs it too. A stale file fails a test, and CI's bake compares it instead of rewriting it.
 
 The car now parks in every baked lot it fits. Without step 2 it still parks, as its Low road body. City traffic keeps its own shares in `traffic-bodies.ts`, so a new entry does not join traffic. Every new entry reshuffles which car is in which stall.
 
@@ -43,9 +43,14 @@ Measured against main deab445a4, clock frozen, settled median. No draws or progr
 | Centennial Park opening shot | 1,081,093 | 1,081,011 | -82 | 2,060,000 |
 | Full board | 1,599,757 | 1,599,665 | -92 | 2,060,000 |
 
+A draw-by-draw comparison of the last two views found every draw equal to main's except the two merged building batches that hold these roofs. City traffic's cars, shapes, paints and order are byte-identical to main.
+
 ### Still to know
 
-- **Not looked at:** the Atlantic deck, off for visitors, has its six High-only cars dealt the same way. Its tests pass, but [its picture](../log/parked-cars/atlantic-deck.jpg) shows step 1's cars. No phone was used.
+- **Atlantic deck, off for visitors:** its six High-only cars are dealt the same way, and [stand clear in their bays](../log/parked-cars/atlantic-deck.jpg). At night they are almost lost in the shade.
+- **Lenox is unchanged** apart from two grilles a few centimetres narrower (below): same places and models on both tiers.
+- **Lamps and grille lie in one plane**, so they may not overlap or they would flicker. Five cars had overlaps, two of them (compact SUV, full-size SUV) live since step 1. All are cut clear, and a test holds it.
+- **No phone was used.**
 - **Seen, not changed:** from 45 m, closer than visitors can get, a few dark dashes show along the white Tacoma's bed rail. The Landmark's aisles are drawn only 1.7 m wide.
 - **Next:** Lenox from the catalogue (PR 2: 3 shapes on Low, up to 10 on High if the join budget and 98 programs allow, neighbouring lots with different sets), then the 266 old sedans on ten decks (#1418).
 - **Deploy:** `pnpm data:bake`, which now runs `pnpm data:cars` first, then a `web/dist` rebuild. No new data download.

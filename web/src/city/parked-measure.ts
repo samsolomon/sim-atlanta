@@ -76,6 +76,14 @@ export function measure(g: BufferGeometry): Outline {
   // The tallest single opening in the nose; a truck's skid plate below it is another.
   const mouth = steps(.3, tops[4] - .06, .02).reduce<number[][]>((runs, y) => (dark(.12, y) ? runs[runs.length - 1].push(y) : runs.push([]), runs), [[]]).reduce((a, b) => b.length > a.length ? b : a), at = mouth[mouth.length >> 1];
   const across = at === undefined ? 0 : steps(.12, ends[1], .04).filter(x => dark(x, at)).length * .04 + .10;
+  const head = lamp(1, ends[1], tops[4]);
+  // Lamps and grille lie in one plane on a light body, so they may not overlap: end the grille under the lamps or between them, whichever keeps more of it.
+  const clear = ([lo, hi, wide]: [number, number, number]): [number, number, number] => {
+    const between = ends[1] - .045 - head[2] - .01;
+    if (wide <= between || lo >= head[1] || hi <= head[0]) return [lo, hi, wide];
+    const under = head[0] - .01;
+    return (under - lo) * wide > (hi - lo) * between ? [lo, under, wide] : [lo, hi, between];
+  };
   const lid = above(crown)!, reach = Math.max(...steps(.2, width, .02).filter(x => (above(crown, x)?.point.y ?? 0) > roof - .13));
   const side = steps(cabin[0], cabin[3], .04).filter(z => { const f = (z - cabin[0]) / (cabin[3] - cabin[0]); return f > 0 && f < 1 && see([4, (shelf + roof) / 2, z], [-1, 0, 0])?.kind === 3; });
   const share = (z: number) => (z - cabin[0]) / (cabin[3] - cabin[0]);
@@ -84,8 +92,8 @@ export function measure(g: BufferGeometry): Outline {
     half: round(half), width: round(width), ends: rows(ends), corner: rows(corner), top: rows(tops), rocker: round(rocker), sill: round(Math.max(rocker, painted)),
     cabin: rows(cabin), roof: round(roof), roofWidth: round(reach), glass: rows([Math.max(.05, share(side[0] ?? cabin[1]) - .04), Math.min(.92, share(side[side.length - 1] ?? cabin[2]) + .06), share(crown)] as const),
     wheel: { r: round(r), x: .82, rear: round(rear), front: round(front), face: hub && hub.kind === 4 ? hub.colour : '#8d9397' },
-    head: rows(lamp(1, ends[1], tops[4])), tail: rows(lamp(2, ends[0], tops[0])),
-    ...(mouth.length > 2 ? { grille: rows([mouth[0], mouth[mouth.length - 1], Math.min(across, ends[1] - .1)] as const) } : {}),
+    head: rows(head), tail: rows(lamp(2, ends[0], tops[0])),
+    ...(mouth.length > 2 ? { grille: rows(clear([mouth[0], mouth[mouth.length - 1], Math.min(across, ends[1] - .1)])) } : {}),
     ...(lid.kind === 0 ? {} : { roofColour: lid.kind === 3 ? GLASS : lid.colour }),
     ...(bed ? { bed: { floor: round(floor), rail: .1 } } : {}),
   };
