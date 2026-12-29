@@ -11,7 +11,7 @@ from tile_skip import require_all, skipped
 class SkipListTest(unittest.TestCase):
     def test_the_committed_list_holds_full_overture_ids(self):
         listed = skipped()
-        self.assertIn('Phipps Plaza', listed.values())
+        self.assertIn('Lenox Square', listed.values())
         for i in listed:
             self.assertEqual(str(uuid.UUID(i)), i)
 
