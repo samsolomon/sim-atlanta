@@ -8172,6 +8172,57 @@ After a forced collection both versions held about 119 MB. All 233 geometry
 buffers on the rebuilt row matched byte for byte. The [High view](log/gc-r16/high.jpg)
 still drew 2,798,745 triangles in 75 calls. The phone has the final say on the pause.
 
+## 2026-12-28 · A street above 20th Street
+
+[The corner in daylight](log/atlantic-deck/high-14-corner.webp) · [After dark](log/atlantic-deck/high-22-corner.webp) · [All four views](handoffs/atlantic-deck.md#city-review)
+
+Atlantic Station's shops stand about nine metres above 20th Street. Our cinema had two different ideas of where the ground was. Its doors followed a fitted floor near the shops, while the walls ran down to the lowest point around the building. Raising the floor alone left those walls in the parking bays.
+
+The first section now ends the walls at 276.25 m and puts the shops and upper street on one slab. The lidar puts the cinema's main roof at 293.9 m and the top of its entrance arch around 302.4 m. Six little cars sit under the slab on High. The first daylight picture caught a piece of lawn showing through the lower parking row, and the first night picture showed that we'd tucked the lamps so far behind the beams that we couldn't see them. The lower row now has its own paving, and the lights sit closer to the edge.
+
+The unchanged ground file still describes the bank. Cutting the drawn terrain back to the parking floor added 539 triangles on Low and 683 on High. The new surface cleared all 255,077 samples on each tier. This is the north prototype, still switched off for visitors.
+
+## 2026-12-28 · Two invisible blocks of Midtown
+
+[Before](log/atlantic-deck/christmas-before.webp) · [After](log/atlantic-deck/christmas-after.webp) · [Camera and comparison](handoffs/atlantic-deck.md#low-midtown-comparison)
+
+The Atlantic Station garage reached the other side of 17th Street. To make room for it we looked back from a Christmas camera in Midtown, almost a kilometre away. Two rows of buildings completely outside that narrow phone view still reached the GPU. Each row is 2.8 km wide. The sphere around it can reach right past the camera.
+
+Keeping a second, tighter box around those buildings let Low skip 19,164 triangles in Midtown Upper and 13,303 in Brookwood South. In the two City frames the triangle counter drops from 1,524,992 to 1,492,525. Every pixel below the counter matches. The buildings still cast shadows, and turning toward them brings them back into the draw.
+
+## 2026-12-28 · The climb from 16th Street
+
+[Market by day](log/atlantic-deck/high-14-market.webp) · [Market at night](log/atlantic-deck/high-22-market.webp) · [Office base and bridge](handoffs/atlantic-deck.md#south-draft-checks)
+
+From the houses on 16th Street, Market climbs almost seven metres to the shops on 17th. The laser survey counted the pavement as part of the building. Following the ground points alone put the street under its own entrance. The two halves of the model now meet at 274.37 m, and the lane beside the arena slopes into Market.
+
+The overhead check cleared more than three million samples of the deck top on each setting. Moving the camera in to 150 m brought the ramp into the check too. A strip of hillside poked through at the kerb. Carrying the cut under the ramp cleared the last ten contacts on Fowler, with both original terrain files intact.
+
+## 2026-12-28 · Two ramps at different heights
+
+[Store platform by day](log/atlantic-deck/high-14-platform.webp) · [The north apron](log/atlantic-deck/high-14-fowler.webp) · [Cinema at night](log/atlantic-deck/high-22-regal.webp)
+
+From the Connector, the concrete in front of the department store looks continuous. The round apron is at 274.50 m. The service lane behind the store leads to a second platform at 271.85 m. Its north end falls another 4.40 m to meet the lower road. Five samples on the underside of the ramp still caught the hillside on Low. Moving the cut two metres to the next grid line cleared all five without adding a triangle.
+
+The apartment and the store, including the curved platform, cost 2,701 triangles on Low and 13,027 on High. From 1,150 m away their two simpler shapes use 134 between them. The cinema marquee goes from navy to dim teal after sunset. Its lights have to remember their separate colours even if the city first opens at half past midnight, when every lamp in the cinema is off.
+
+## 2026-12-28 · A hillside behind the camera
+
+[Before](log/atlantic-deck/ne-before.webp) · [After](log/atlantic-deck/ne-after.webp) · [Measurements and camera](handoffs/atlantic-deck.md#northeast-camera)
+
+At 150 m from the garage the phone frame cost 1,798,598 triangles. The visitor build without the deck already used 1,793,440. One reason was a 2.8 km wide stretch of Brookwood Station behind the viewer. A sphere large enough to contain that much ground reached all the way into the picture.
+
+Testing the actual boxes of the ground and tree batches saved 362,508 triangles in eight draws. The same shot now takes 1,436,090. Comparing the two frames pixel by pixel, only the counter in the corner changed. We kept the shadows because a tree behind the camera can still throw its shadow into view.
+### 2026-12-28 · The malls stood on a lawn
+
+![The paving outlines before and after the correction](log/mall-paving/outlines.jpg)
+
+Both Buckhead malls rose straight out of grass. The bake inferred parking from mapped aisles, inside a box that ended just south of Phipps Plaza, so Phipps had about 800 m² of lot paint and 67,000 m² of lawn, some of it under the buildings. We traced the two sites on a public aerial and let its near infrared band find the planting. The first try followed every tree crown and left the paving with a moth-eaten edge, so rows of street trees are now one bed that runs to the kerb.
+
+The outlines were also wrong, and looked fine. Asked for 700 m of ground in a square picture, the image server sent 842 m, because it keeps square pixels in degrees, and said nothing. Everything was right at the middle of the mall and up to 66 m out at its ends. We noticed only when motorway ramps drifted off the same kind of picture. The script now compares the edges it gets with the edges it asked for.
+
+The paint goes on after the ground is shaped, so no height moves and no triangle is added. The images even shrank by 32 KB.
+
 ### 2026-12-28 · Behind the viewer at 20th Street
 
 [Before and after the turn](handoffs/brookwood-row-cull.md) · [Low corner](log/brookwood-cull/low-after.jpg)

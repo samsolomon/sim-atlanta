@@ -20,6 +20,8 @@ export interface MeshPacket extends Packet {
 export type Box = [number, number, number, number];
 export type Row = {
   key: string; crowns: number; y?: number; coverage: Box; bounds: Box;
+  /** The shared index of this row's own far ground, where open track needs more detail. */
+  far?: string;
   terrain: MeshPacket; coarse: MeshPacket; fallback: MeshPacket; skyline?: MeshPacket;
   paint: Record<number, Packet>;
 } & Record<Tier, { mesh: MeshPacket; width: number; decoded: number; triangles: number }>;

@@ -3,6 +3,7 @@ import base from '../../vite.config';
 import { verifiedR16 } from './r16-proof';
 import { verifiedBound } from './s1-proof';
 import { stripTiming } from './timing';
+import { requireWalls } from './walls';
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,6 +13,7 @@ import { createHash } from 'node:crypto';
 // reads both indices again through the bounded v2 reader.
 
 export default defineConfig(env => {
+  requireWalls(env.mode);
   const config = base(env);
   const root = process.env.CITY_STRIP_ROOT!;
   const pin = JSON.parse(readFileSync(join(root,'pin.json'),'utf8'));

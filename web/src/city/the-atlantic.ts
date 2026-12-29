@@ -1,3 +1,4 @@
+declare const __ATLANTIC_DECK__: boolean;
 import { Mesh } from 'three';
 import type { GroundGrid } from '../terrain/grid';
 import type { P2 } from '../vignette/geom';
@@ -172,7 +173,7 @@ function createTower(buildings: VBuilding[], site: VBuilding, towerRing: P2[], g
   tiers.forEach(({ plan, lo, hi }, i) => piers(plan, lo, hi, false, 40 + 20 * i));
 
   // Lobby: tall warm windows in the stone base, with the arrival canopy on the east drive.
-  const grade = (u: number, v: number) => grid.sample(u + towerOrigin[0], v + towerOrigin[1]) ?? s.base;
+  const grade = (u: number, v: number) => __ATLANTIC_DECK__ && site.structuralBase !== undefined ? s.base : grid.sample(u + towerOrigin[0], v + towerOrigin[1]) ?? s.base;
   for (const f of faces(ring)) {
     if (f.length < 15 || f.n[1] > 0.5) continue; // The south face meets the garage.
     const mid = at(f, 0.5, 0, 0);
@@ -232,7 +233,7 @@ function createPodium(buildings: VBuilding[], site: VBuilding, podiumRing: P2[],
   const ring = mergeCollinear(local(podiumRing.map(([x, z]): P2 => Math.abs(z - towerSouthZ) < 0.5 ? [x, clear] : [x, z]), podiumOrigin));
   const top = 288.6;
   s.prism(ring, s.base, top, deck, '#9d978a');
-  const grade = (u: number, v: number) => grid.sample(u + podiumOrigin[0], v + podiumOrigin[1]);
+  const grade = (u: number, v: number) => __ATLANTIC_DECK__ && site.structuralBase !== undefined ? s.base : grid.sample(u + podiumOrigin[0], v + podiumOrigin[1]);
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // entire row lies behind the view. Compare the actual mesh bounds to
 // the eight clip corners in mesh space. Only the colour pass can skip
 // the draw. Shadow maps, picking and far-board swaps keep the full mesh.
-function cullRowMesh(mesh: THREE.Mesh) {
+export function cullRowMesh(mesh: THREE.Mesh) {
   const local = new THREE.Matrix4(), view = new THREE.Box3();
   const before = mesh.onBeforeRender, after = mesh.onAfterRender;
   let saved: number;

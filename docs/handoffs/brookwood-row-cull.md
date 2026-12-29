@@ -1,6 +1,14 @@
 # Brookwood Station at the 20th Street camera · #1390
 
-The Atlantic Station deck builder owns this separate R84 change on `samsolomon/brookwood-row-cull`. Code `5f34893eb` builds on `172d14837`. This branch has no deck dependency. The matching change in the deck branch must be removed when the two meet.
+The Atlantic Station deck builder owns this separate R84 change on `samsolomon/brookwood-row-cull`. The original proof used `5f34893eb` on `172d14837`. The 29 December integration merges main `2cf9dee5f` into `b3e43dc37`. Brookwood Station now installs one Low callback per eligible mesh in either build. Only the deck build applies the same helper to the two building batches on Midtown Upper and Brookwood South.
+
+## What the existing comparisons cover
+
+The 44 unobstructed pairs and two opening pairs below compare the hook disabled and enabled within a single visitor scene. The merge only exports the existing mesh helper. The Low row, board, direct instance selection and callback bodies are unchanged. High still installs no hook. The two functions also match the former deck implementation exactly after renaming. With both feature switches off, City still uses the joined buildings, original grades and regular far terrain. The tile replacement and alternate far index only affect the strip. None of these changes alters the paired visitor comparison, including the −93° return and 3,000 m pullback.
+
+The old hashes are evidence for the original pairs. A new run can change the performance overlay, streaming order and object IDs. Switching the deck on can change the scene, counts and shadow casters in views that include Atlantic Station, particularly the south-facing opener and wide pullbacks. The visitor hashes do not establish deck-on parity. No new browser capture or timing was taken during phone testing.
+
+TypeScript and 58 visitor tests passed, including both sections suites, winter trees, the cull, the deck and all five tile replacement tests. Another 19 checks passed with the deck enabled. Eight offline budget selections checked both switches and explicit row requests. Use `PERF_ONLY=low-atlantic-ne` for visitors and `CITY_ATLANTIC_DECK=1 PERF_ONLY=low-atlantic-ne-deck` for the garage with `pnpm test:perf`. Only the latter requires the parking draw and allows 1,440,000 triangles. Refresh `pnpm data:bake` before the next build because the terrain source fingerprint changed.
 
 ## Cost at the corner
 
