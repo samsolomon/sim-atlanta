@@ -372,6 +372,15 @@ pools. `strip_pools.py` now paints it, and a test covers it. With a fresh world 
 audit passes (60 pairs, 6 joins) and the join budget passes: High peaks at 2,424,245 triangles and
 98 programs, Low at 1,472,945 triangles. No stills were rendered of the outer squares.
 
+Low's road overlay (`strip_road.py`) counted only 12 lamps in a corner square and aborted on the
+32 these squares now carry. It walks all of them, and ran on the real pack.
+
+**Known open, for the junction PR (`samsolomon/strip-junction-alpha`):** with the overlay, Low's 20
+junction patches draw no pool from far off; the pool returns when the sharp square loads. Its change
+to `paint_corners` keeps the pool: merged over this branch and run on this pack, alpha at the lamp
+at (2978.2, -8867.6) reads 167, against 255 here. Merging it conflicts only in
+`scripts/test-pipeline.mjs`.
+
 ## Build log entry, for the PR body
 
 The coordinator collects these in one docs-only PR.
