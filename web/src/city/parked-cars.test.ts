@@ -102,3 +102,23 @@ describe('parking', () => {
     expect(Math.hypot(mid.x - cars[0].x, mid.z - cars[0].z)).toBeLessThan(.3);
   });
 });
+
+describe('a full lot', () => {
+  it.each(['low', 'high'] as const)('keeps cars parked back to back apart, %s', tier => {
+    const stalls: Stall[] = [];
+    for (let i = 0; i < 600; i++) for (const s of [0, 1]) stalls.push({ x: i * 2.7, y: 0, z: s * 5.5, dx: 0, dz: s ? -1 : 1, depth: 5.5 });
+    const cars = parkCars(stalls, { share: 1, seed: 11, tier });
+    const front = cars.filter(c => c.z < 2.75), back = cars.filter(c => c.z >= 2.75);
+    expect(front.length + back.length).toBe(1200);
+    // Turning a car by the most the kit allows (0.025 rad) moves a bumper corner by under 3 cm.
+    expect(Math.max(...front.map(c => c.z + OUTLINES[c.body].half))).toBeLessThanOrEqual(2.7 + 1e-6);
+    expect(Math.min(...back.map(c => c.z - OUTLINES[c.body].half))).toBeGreaterThanOrEqual(2.8 - 1e-6);
+  });
+  it('leaves a few cars in a lot far from the door', () => {
+    const lot = (x0: number): Stall[] => Array.from({ length: 400 }, (_, i) => ({ x: x0 + (i % 20) * 2.7, y: 0, z: Math.floor(i / 20) * 8.5, dx: 0, dz: 1, depth: 5.5 }));
+    const cars = parkCars([...lot(0), ...lot(600)], { share: .2, entrances: [[20, -10]], seed: 5, tier: 'high' });
+    const far = cars.filter(c => c.x > 300).length;
+    expect(far).toBeGreaterThan(5);
+    expect(far).toBeLessThan(cars.length / 3);
+  });
+});

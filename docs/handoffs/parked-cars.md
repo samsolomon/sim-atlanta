@@ -41,9 +41,11 @@ The vehicle shader reads a number on each vertex, `aKind`. Lamps are 1 (head), 2
 | High, day | 96 | 96 | 0 | 0 |
 | High, night | 95 | 95 | 0 | 0 |
 
-**This only holds with the right material.** The first version used a plain `vehicleMaterial` and added one program on each tier. Every road-traffic layer in the test turns on `alphaHash` and adds a `tripOpacity` fade for cars leaving the board, which makes a different program. A control run with the plain material still adds exactly one, and the key differs in the `alphaHash` bit and the fade patch. To wire a place in:
+This holds for a material that carries `RoadTraffic`'s own patch function. The key includes that function's source, so a retyped copy would not match. The kit does not provide that material yet.
 
-1. Build a `vehicleMaterial(night, true)`, set `alphaHash`, and give it the *same* `onBeforeCompile` function as `RoadTraffic`. That patch needs a small shared export; the mock-up borrowed it from the live material.
+**A plain material costs a program.** The first version used a plain `vehicleMaterial` and added one program on each tier. Every road-traffic layer in the test turns on `alphaHash` and adds a `tripOpacity` fade for cars leaving the board, which makes a different program. A control run with the plain material still adds exactly one, and the key differs in the `alphaHash` bit and the fade patch. To wire a place in:
+
+1. Build a `vehicleMaterial(night, true)`, set `alphaHash`, and give it the *same* `onBeforeCompile` function as `RoadTraffic`. That patch needs a small shared export, which is **not written**; the mock-up borrowed it from the live material.
 2. Share the traffic `night` uniform.
 3. Give it four clipping planes. The count is part of the key. Traffic's own planes stop at the old board and would cut the malls' cars away.
 4. `ParkedCars` sets `tripOpacity` to 1 on every car. Without it the cars vanish.
@@ -64,20 +66,25 @@ The vehicle shader reads a number on each vertex, `aKind`. Lamps are 1 (head), 2
 | Added shadow draws | 0 (cars cast none) | 0 |
 | Memory, CPU and GPU copies (computed) | about 85 KB | about 280 KB |
 
-The shares used were 12% of roof and 10% of lot stalls on Low, 42% and 45% on High. A car averages 125 triangles on Low and 127 on High, plus 80 bytes.
+The shares used were 12% of roof and 10% of lot stalls on Low, 42% and 45% on High. A car averages 125 triangles on Low and 127 on High, plus 80 bytes in each of the CPU and GPU buffers. The memory row counts buffers only. `ParkedCars` also keeps a matrix, a colour and a record per car in JavaScript, which was not measured.
+
+These figures are from the first shoot. Placement has changed since (see Lots), so the reshoot may move the counts slightly.
 
 ### Each view against its spare
 
 | View | Spare | What fits |
 | --- | --- | --- |
-| Lenox, Low, 420 m | Strip ledger 776,905 of 1.5M triangles, 100 of 220 draws (measured) | All 337 cars: 819,013 triangles, 103 draws |
+| Lenox, Low, 420 m | Strip ledger 776,905 of 1.5M triangles, 100 of 220 draws (measured) | All 337 cars: 819,013 triangles, 103 draws (computed: the mock-up did not charge the ledger) |
+| Programs | Low 82 of 86. High 96 of 100, already inside the reserve that starts at 90 (measured) | None, so the shared material above is required |
 | Strip at its heaviest, Low | 1,477,901 of 1.5M, 204 of 220 draws (earlier strip measurement) | **Not all of Lenox.** 22,099 triangles is about 176 cars |
 | Phipps | Ledger 716,099 Low, 743,235 High, 98 draws (measured) | Room for cars. No stalls laid out, so no count: allow 12,500 triangles per 100 |
-| Atlantic Station, `low-atlantic-ne` | 1,436,090 of 1,440,000 (from the Atlantic deck handoff) | 3,910 triangles, about 31 cars |
+| Atlantic Station, `low-atlantic-ne` | 1,436,090 of 1,440,000. Both come from the unmerged Atlantic deck branch; this branch's budget file has no such row | 3,910 triangles, about 31 cars |
 | Midtown, `low-christmas-midtown` | 1,527,253 of 1,528,000, about 190 of 192 calls (budget file) | 747 triangles: about 5 new cars, or 35 swaps of existing sedans. Two draws, fewer than Low's three shapes |
-| High night, full board | 495 of 495 calls (from the Atlantic deck handoff) | **No spare draw.** Lots must be hidden at that range |
+| High night, full board | 495 of 495 calls, in the Atlantic deck branch's first timing, taken before its later cut | Probably no spare draw, so hide the lots at that range |
 
-Two rules follow:
+Three rules follow:
+
+- **Charge a lot to the strip ledger** when it is wired in. Otherwise its cars sit outside the 1.5M and 220 caps.
 
 - **Hide a lot when it is far away or out of view.** The kit's meshes are never frustum culled, so every shape is a draw while it is mounted. Lenox's cars must be off at the strip's heaviest view and on the full board.
 - **Bake cars into the building downtown and in Midtown.** `appendLightCar` writes a car into the building's own mesh: no draw, but about 22 KB a car over CPU and GPU (computed). Instancing suits the malls, where one draw covers hundreds.
@@ -100,7 +107,11 @@ City builds 266 old sedans and 34 boxes. Swapping all of them adds about 9,400 t
 
 ## Lots
 
-The best stalls fill first: near an entrance, then in clumps about 11 m across, then by chance. Three in ten cars back in. No car goes in a stall more than 40 cm too short for it. Neighbours never match in both shape and paint. About 11% of cars are red, 56% are light and 18% dark by weight.
+Four cars in five take the best stalls: near an entrance, then in clumps about 11 m across, then by chance. The fifth ignores the entrances, so a far lot is thin and not bare. Three in ten cars back in. No car goes in a stall more than 40 cm too short for it, and a long one stands out into the aisle. Neighbours never match in both shape and paint. About 11% of cars are red, 56% are light and 18% dark by weight.
+
+The first shoot parked 5% to 7% of back-to-back pairs up to 60 cm into each other. That is fixed and tested. **The committed mock-ups still show it** until they are reshot.
+
+The caller must not pass stalls that cross each other, as painted aisles do at their corners.
 
 Truth tier: `illustrative`. Key and About need that line when the first place is wired in. There is no on-screen label.
 
@@ -110,7 +121,8 @@ Truth tier: `illustrative`. Key and About need that line when the first place is
 - The strip-off scan and the full test suite. Both wait for the Studio lock.
 - Phipps, Atlantic Station and Midtown with cars in them. Those rows are arithmetic.
 - Snow, rain, and dawn or dusk.
-- Cars do not avoid lamp posts or trees, and some overlap in the mock-up. They stand level on sloping ground.
+- The R3 and Telluride, named in the issue, have no light body.
+- Cars do not avoid lamp posts or trees. They stand level on sloping ground.
 - Entrances and surface-lot stalls are estimates laid over the painted lot, not surveyed.
 
 ## How the stills were made

@@ -70,11 +70,15 @@ export function parkCars(stalls: readonly Stall[], { share, entrances = [], seed
   const scored = stalls.map((stall, i) => {
     const d = Math.min(...entrances.map(([x, z]) => Math.hypot(stall.x - x, stall.z - z)));
     const near = Number.isFinite(d) ? 1 / (1 + (d / 70) ** 2) : .5;
-    return { stall, i, score: .9 * near + .75 * clump(stall.x, stall.z, seed) + .45 * parkHash(i, seed + 1) };
-  }).sort((a, b) => b.score - a.score || a.i - b.i).slice(0, Math.round(share * stalls.length)).sort((a, b) => a.i - b.i);
+    const loose = .75 * clump(stall.x, stall.z, seed) + .45 * parkHash(i, seed + 1);
+    return { stall, i, loose, score: .9 * near + loose };
+  });
+  // One car in five ignores the entrances, so a lot far from a door is thin and not bare.
+  const want = Math.round(share * stalls.length), best = scored.sort((a, b) => b.score - a.score || a.i - b.i), close = Math.round(want * .8);
+  const taken = [...best.slice(0, close), ...best.slice(close).sort((a, b) => b.loose - a.loose || a.i - b.i).slice(0, want - close)].sort((a, b) => a.i - b.i);
   const cars: ParkedCar[] = [];
   let last: ParkedCar | undefined, lastAt = -2;
-  for (const { stall, i } of scored) {
+  for (const { stall, i } of taken) {
     // A bumper may stand 20 cm over the line, as they do.
     const fits = PARKED_MIX[tier].filter(([body]) => 2 * OUTLINES[body].half <= stall.depth + .4);
     if (!fits.length) continue;
@@ -87,7 +91,9 @@ export function parkCars(stalls: readonly Stall[], { share, entrances = [], seed
       if (lastAt !== i - 1 || last!.body !== body || last!.paint !== paint) break;
     }
     const out = parkHash(i, seed + 5) < .3 ? -1 : 1, [a, b, c] = [6, 7, 8].map(n => parkHash(i, seed + n) - .5);
-    last = { body, paint, x: stall.x + a * .24 * stall.dz + b * .3 * stall.dx, y: stall.y, z: stall.z - a * .24 * stall.dx + b * .3 * stall.dz,
+    // The far end stays 5 cm inside the line, so a long truck stands out into the aisle, not into the car behind.
+    const along = Math.min(b * .3, stall.depth / 2 - OUTLINES[body].half - .05);
+    last = { body, paint, x: stall.x + a * .24 * stall.dz + along * stall.dx, y: stall.y, z: stall.z - a * .24 * stall.dx + along * stall.dz,
       turn: Math.atan2(out * stall.dx, out * stall.dz) + c * .05 };
     lastAt = i;
     cars.push(last);
