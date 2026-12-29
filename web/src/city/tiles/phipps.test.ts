@@ -1,5 +1,6 @@
 import { Box3, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { ENTRANCES } from '../../models/landmarks/phipps-street';
 import { phippsCityGround, phippsForm, phippsSpec } from './phipps';
 import { formCost, StripLandmark } from './strip-landmark';
 import { Selection } from './selection';
@@ -48,18 +49,22 @@ describe('Phipps Plaza on the strip', () => {
     geometry.dispose();
   });
 
-  it('seats its shopfronts on the drawn ground along the west front', () => {
-    const { geometry } = phippsForm('low', true), p = geometry.attributes.position;
-    const v = new Vector3();
-    for (const [u, w] of [[-72, 5], [-62, -13], [-90, 38]]) {
-      const ground = phippsCityGround(u, w);
-      let lowest = Infinity;
-      for (let i = 0; i < p.count; i++) {
-        v.fromBufferAttribute(p, i);
-        // Shopfront glass stands 16 cm off the wall.
-        if (Math.hypot(v.x - u, v.z - w) < 8 && v.y > ground) lowest = Math.min(lowest, v.y);
+  it('puts a door on the ground at every mapped entrance, on both tiers', () => {
+    for (const tier of tiers) {
+      const { geometry } = phippsForm(tier, true), p = geometry.attributes.position;
+      const v = new Vector3();
+      for (const { name, u, v: w } of Object.values(ENTRANCES)) {
+        const ground = phippsCityGround(u, w);
+        let sill = Infinity;
+        for (let i = 0; i < p.count; i++) {
+          v.fromBufferAttribute(p, i);
+          // Doors stand within a few metres of the mapped point; wall feet are far below ground.
+          if (Math.hypot(v.x - u, v.z - w) < 8 && v.y > ground - .3 && v.y < ground + 3) sill = Math.min(sill, v.y);
+        }
+        expect(sill - ground, `${tier} ${name}`).toBeGreaterThan(-.3);
+        expect(sill - ground, `${tier} ${name}`).toBeLessThan(1.5);
       }
-      expect(lowest - ground, `sill at ${u},${w}`).toBeLessThan(1.5);
+      geometry.dispose();
     }
   });
 });

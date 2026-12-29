@@ -4,6 +4,7 @@ import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
 import { surfaces } from '../../materials';
 import { Builder, compactAttributes, rng, type P2 } from '../../vignette/geom';
 import type { VBuilding } from '../../vignette/world';
+import { phippsRoofPools, phippsStreet } from './phipps-street';
 import { boxInstances, deck, groundFrom, labStage, lowestGround, massing, rect, type Ground, type Placed } from './mall-kit';
 
 /**
@@ -111,7 +112,7 @@ export interface PhippsSite {
   deckEast: number;
 }
 
-function instances(low: boolean, deckEast: number) {
+function instances(low: boolean, deckEast: number, pools: boolean) {
   const random = rng(3500);
   const list: Placed[] = [];
   // Roof plant on the mall, away from the rooflights.
@@ -128,6 +129,7 @@ function instances(low: boolean, deckEast: number) {
   }
   // Plant and terrace furniture on the new roofs.
   for (const [u, v, w, h, d] of [[-92, -62, 16, 2.6, 8], [-70, -46, 10, 3.4, 9], [-152, -80, 9, 2.4, 10], [-116, -4, 9, 3, 7]]) {
+    if (pools && u === -116) continue;
     const top = u > -105 && v < -30 ? TOWER_TOPS.onePhipps - 4 : u < -140 ? TOWER_TOPS.nobu : TOWER_TOPS.fitness;
     list.push({ u, y: top + h / 2, v, size: [w, h, d], colour: '#a9aaa4' });
   }
@@ -199,19 +201,14 @@ export function createPhippsPlaza(low: boolean, far = false, site?: PhippsSite) 
     for (const edge of edges(plan)) {
       const [[a0, b0], [c0, d0]] = edge;
       body.quad([a0, top, b0], [a0, top + .9, b0], [c0, top + .9, d0], [c0, top, d0], '#e3ded0');
-      if (length(edge) < 14) continue;
-      // On the drawn hillside the shopfronts step with the ground, in runs short enough to follow it.
-      const runs = site ? Math.ceil(length(edge) / 24) : 1;
-      for (let i = 0; i < runs; i++) {
-        const at = (k: number): P2 => [a0 + (c0 - a0) * k / runs, b0 + (d0 - b0) * k / runs];
-        const [a, b] = at(i), [c, d] = at(i + 1);
-        const sill = site ? Math.max(ground(a, b), ground(c, d)) + .6 : grade(plan);
-        const dx = c - a, dz = d - b, l = Math.hypot(dx, dz), out: P2 = [dz / l * .09, -dx / l * .09];
-        paint(surfaces.brick(), () => body.quad([a + out[0], lo, b + out[1]], [a + out[0], sill + 4.6, b + out[1]],
-          [c + out[0], sill + 4.6, d + out[1]], [c + out[0], lo, d + out[1]], brick));
-        facade([a + out[0], b + out[1]], [c + out[0], d + out[1]], sill, sill + 3.8, 1, low ? 11 : 5, .62, .85, storefront, .55);
-        facade([a, b], [c, d], sill + 7, sill + 9.6, 1, low ? 14 : 7, .45, .7, storefront, .12);
-      }
+      // City's walls are pale stone to the ground, broken only where the photos break them.
+      if (site || length(edge) < 14) continue;
+      const sill = grade(plan);
+      const dx = c0 - a0, dz = d0 - b0, l = Math.hypot(dx, dz), out: P2 = [dz / l * .09, -dx / l * .09];
+      paint(surfaces.brick(), () => body.quad([a0 + out[0], lo, b0 + out[1]], [a0 + out[0], sill + 4.6, b0 + out[1]],
+        [c0 + out[0], sill + 4.6, d0 + out[1]], [c0 + out[0], lo, d0 + out[1]], brick));
+      facade([a0 + out[0], b0 + out[1]], [c0 + out[0], d0 + out[1]], sill, sill + 3.8, 1, low ? 11 : 5, .62, .85, storefront, .55);
+      facade([a0, b0], [c0, d0], sill + 7, sill + 9.6, 1, low ? 14 : 7, .45, .7, storefront, .12);
     }
   }
   for (const { plan, base: lo, top, roof } of PATCHES) prism(plan, lo, top, stone, roof, { wall: stucco });
@@ -237,7 +234,16 @@ export function createPhippsPlaza(low: boolean, far = false, site?: PhippsSite) 
     const [[a, b], [c, d]] = edge;
     body.quad([a, hotelTop, b], [a, hotelTop + 1.2, b], [c, hotelTop + 1.2, d], [c, hotelTop, d], '#5a5248');
     if (length(edge) < 6) continue;
-    facade([a, b], [c, d], grade(NOBU) + 7, hotelTop - 9, low ? 4 : 7, low ? 9 : 4.2, .55, .68,
+    // City stands the tower on a grey gridded podium from the ground at each wall.
+    const podium = site ? Math.max(ground(a, b), ground(c, d)) + 13 : grade(NOBU) + 7;
+    if (site) {
+      const l = length(edge), out: P2 = [(d - b) / l * .12, -(c - a) / l * .12];
+      body.quad([a + out[0], hotelBase, b + out[1]], [a + out[0], podium, b + out[1]],
+        [c + out[0], podium, d + out[1]], [c + out[0], hotelBase, d + out[1]], '#74777a');
+      facade([a + out[0] * 2, b + out[1] * 2], [c + out[0] * 2, d + out[1] * 2], podium - 12, podium - 1.2, 3, low ? 9 : 5,
+        .8, .66, ['#8fa3ad', '#7f949f'], .35);
+    }
+    facade([a, b], [c, d], podium + (site ? 1.5 : 0), hotelTop - 9, site ? (low ? 3 : 6) : low ? 4 : 7, low ? 9 : 4.2, .55, .68,
       ['#56636b', '#4a555d', '#6a747a'], .28);
     facade([a, b], [c, d], hotelTop - 4.6, hotelTop - .6, 1, low ? 9 : 4.2, .9, .9, ['#7b8b94'], .8);
   }
@@ -263,7 +269,8 @@ export function createPhippsPlaza(low: boolean, far = false, site?: PhippsSite) 
     body.quad(at(l * .4, clubBase), at(l * .4, clubTop + 2.6), at(l * .4 + 8, clubTop + 2.6), at(l * .4 + 8, clubBase), '#c3c3bd');
   }
   // The pools lie along the block, on its own slightly turned axis.
-  for (const offset of [0, 8]) {
+  if (site) phippsRoofPools(body, clubTop);
+  else for (const offset of [0, 8]) {
     const at = (s: number, t: number) => [-134 + s * .866 + t * -.5, clubTop + .12, -8 + s * .5 + (t + offset) * .866];
     body.quad(at(4, -1.6), at(4, 1.6), at(34, 1.6), at(34, -1.6), '#4ea3b8');
   }
@@ -276,8 +283,9 @@ export function createPhippsPlaza(low: boolean, far = false, site?: PhippsSite) 
     if (head - sill > 1) facade([a, b], [c, d], sill, head, 1, low ? 5 : 3.5, .82, .9, storefront, .75);
   }
   deck(body, lights, ground, rect(-184, 40, deckEast, 124), 9);
+  if (site) phippsStreet(body, lights, ground);
 
-  const units = instances(low, deckEast);
+  const units = instances(low, deckEast, !!site);
   for (const { u, v } of units.lamps) {
     lights.quad([u - 1.3, 16, v - 1.3], [u - 1.3, 16, v + 1.3], [u + 1.3, 16, v + 1.3], [u + 1.3, 16, v - 1.3], '#d9dcd6');
   }
