@@ -280,6 +280,23 @@ def named(name):
     return next((k for k in VOLUME if name.startswith(k)), None)
 
 
+def inbound(ways, cx, cz, ax, az):
+    """Whether a road runs out from the crossing along (ax, az) and lets traffic drive back.
+    A divided street's other carriageway counts: same name, parallel, within 25 m."""
+    for out_m in (28, 40):
+        x, z = cx + ax * out_m, cz + az * out_m
+        names = {r['name'] for r in ways if r['line'].nearest(x, z)[0] <= r['width'] / 2 + 4}
+        for r in ways:
+            away, at = r['line'].nearest(x, z)
+            if r['name'] not in names or away > (25 if r['name'] else r['width'] / 2 + 4):
+                continue
+            _, _, dx, dz = r['line'].at(at)
+            along = dx * ax + dz * az
+            if abs(along) > .8 and (not r['oneway'] or r['oneway'] * along < 0):
+                return True
+    return False
+
+
 def signals(ways, clear, points, kerb=lambda *_: True):
     """One head per corner of each crossing on the three main roads: a junction's controllers
     are one crossing with one clock. Each head stands on the near right of one approach and
@@ -301,8 +318,7 @@ def signals(ways, clear, points, kerb=lambda *_: True):
         for k in range(4):
             # The arm leaving the crossing, a quarter turn at a time from the busiest road.
             ax, az = ((mx, mz), (-mz, mx), (-mx, -mz), (mz, -mx))[k]
-            if not any(r['line'].nearest(cx + ax * out_m, cz + az * out_m)[0] <= r['width'] / 2 + 4
-                       for r in sides for out_m in (28, 40)):
+            if not inbound(sides, cx, cz, ax, az):
                 continue
             # Traffic arrives along -a, so its right-hand corner lies along (az, -ax).
             corner = sorted(((back + side, back, side) for back in range(6, 40, 2) for side in range(4, 34, 2)))
