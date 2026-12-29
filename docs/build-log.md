@@ -8131,6 +8131,6 @@ Then paint: three colours from Toyota's 2026 range. The coordinator allowed City
 
 Sam's verdict on the measured Tacoma: "The Tacoma shape is right, but it looks pretty funny to me." The proportions stayed. The skin was thrown away and built again, because everything that makes a truck look like a truck had been stuck on top: flares standing off the fender, lamps floating over the corners, a grille drawn on a flat plate.
 
-Now those parts are cut into the body. High went from 2,382 triangles to 2,436, Low from 698 to 680, and City's form stayed at 422. The room came from above the wheels: the upper body no longer repeats every cut the wheel arches need.
+Now those parts are cut into the body. High went from 2,382 triangles to 2,428, Low from 698 to 680, and City's form stayed at 422. The room came from above the wheels: the upper body no longer repeats every cut the wheel arches need.
 
 One old mystery was solved on the way. A row of small dashes over the far bed rail turned out to be the tailgate's lip, seen edge-on with its front face missing.

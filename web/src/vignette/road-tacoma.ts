@@ -20,11 +20,13 @@ export const TACOMA_PAINTS: Record<string, CarPaint> = {
   red: { name: 'Supersonic Red', hex: '#a3242b' },
 };
 
-/** Unpainted flares and bumper plastic, a little warmer than the kit's trim so shade doesn't turn it navy. */
-const FLARE = '#6f6f6e';
+/** Grille frame and bumper plastic. */
+const PLASTIC = '#6f6f6e';
+/** Black flares: warm, because the shade's blue would turn a neutral grey navy. */
+const FLARE = '#272524';
 const SKID = '#7d8184';
 /** The tail lamp's dark red housing. The lit part inside it is the kit's tail lamp. */
-const LENS = '#7a1418';
+const LENS = '#560d11';
 const RIM = '#b9bec1';
 const SPOKE = '#55585b';
 
@@ -110,7 +112,7 @@ function tyre(kit: CarKit, x: number, z: number) {
     kit.panel(b, TYRE, hub);
     // The far wheels' inner faces, seen under the body.
     kit.panel(a.filter(p => p[1] < r * (lean ? 1.5 : 1.2)), TYRE, [x, r, z]);
-    kit.panel(ring(face + .010, .240), '#a5aaad', hub);
+    kit.panel(ring(face + .010, .205), '#7f8488', hub);
     return;
   }
   kit.panel(ring(-face, size), TYRE, [x, r, z]);
@@ -320,10 +322,10 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
     const lip = mouth(-.030, .012), rim = mouth(-.036, -.045), n = frame.length;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
-      kit.panel([frame[i], frame[j], lip[j], lip[i]], FLARE, [0, 1, 2.3]);
+      kit.panel([frame[i], frame[j], lip[j], lip[i]], PLASTIC, [0, 1, 2.3]);
       kit.panel([lip[i], lip[j], rim[j], rim[i]], BLACK, mixV(mixV(lip[i], lip[j], .5), [0, 1, 2.66], -1));
     }
-    kit.panel(rim, FLARE, ahead);
+    kit.panel(rim, PLASTIC, ahead);
     const cell = (x: number, y: number) => {
       const w = .040, h = .031;
       kit.panel(([[-w, 0], [-w * .55, h], [w * .55, h], [w, 0], [w * .55, -h], [-w * .55, -h]] as P2[]).map(([dx, dy]) => onNose(x + dx, y + dy, -.040)), '#0b0d10', ahead);
@@ -334,10 +336,10 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
     }
     laid([[-.494, 1.124], [.494, 1.124]], [[-.490, 1.098], [.490, 1.098]], BLACK, 1, (x, y, l) => onNose(x, y, l - .040));
   } else {
-    kit.panel(frame, FLARE, ahead);
+    kit.panel(frame, PLASTIC, ahead);
     const inner = mouth(-.034, .010);
     kit.panel(inner, BLACK, ahead);
-    if (!lean) laid([[-.496, 1.086], [.496, 1.086]], [[-.488, 1.058], [.488, 1.058]], FLARE, 2);
+    if (!lean) laid([[-.496, 1.086], [.496, 1.086]], [[-.488, 1.058], [.488, 1.058]], PLASTIC, 2);
   }
   // Lamp: a thin light line along the top of the dark unit, round the corner and back along the fender.
   {
@@ -356,13 +358,13 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
     }
   }
   // The slotted vent under each lamp.
-  if (!lean) pairs([[.625, 1.030], [.735, 1.030]], [[.590, .872], [.705, .872]], near ? FLARE : BLACK, 1);
+  if (!lean) pairs([[.625, 1.030], [.735, 1.030]], [[.590, .872], [.705, .872]], near ? PLASTIC : BLACK, 1);
   if (near) for (const y of [1.004, .966, .928, .890]) pairs([[.624, y + .012], [.722, y + .012]], [[.617, y - .012], [.714, y - .012]], BLACK, 2);
   // Bumper insert and skid plate as one shape, wider as it falls, under a painted bar.
   const sill = low[1], chin: V[] = [[.700, sill, half + .004], [.560, .430, 2.600]];
   const insert = onNose(.500, .782, .012);
-  kit.panel([flip(insert, -1), insert, chin[0], flip(chin[0], -1)], FLARE, ahead);
-  kit.panel([flip(chin[0], -1), chin[0], chin[1], flip(chin[1], -1)], near ? SKID : FLARE, [0, .8, 1.4]);
+  kit.panel([flip(insert, -1), insert, chin[0], flip(chin[0], -1)], PLASTIC, ahead);
+  kit.panel([flip(chin[0], -1), chin[0], chin[1], flip(chin[1], -1)], near ? SKID : PLASTIC, [0, .8, 1.4]);
   if (!lean) laid([[-.455, .765], [.455, .765]], [[-.490, .690], [.490, .690]], BLACK, near ? 3 : 2);
   if (!lean) {
     // Underside of the bumper corners, back to the wheels.
@@ -398,7 +400,7 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
     kit.panel(c, PAINT, behind);
     const panel: Surface = (x, y, lift) => [x, y, GATE + .020 - lift];
     laid([[-.112, 1.250], [.112, 1.250]], [[-.100, 1.130], [.100, 1.130]], BLACK, 1, panel, behind);
-    laid([[-.086, 1.232], [.086, 1.232]], [[-.086, 1.192], [.086, 1.192]], FLARE, 3, panel, behind);
+    laid([[-.086, 1.232], [.086, 1.232]], [[-.086, 1.192], [.086, 1.192]], PLASTIC, 3, panel, behind);
     // Shut lines beside the lamps.
     for (const s of [-1, 1]) line(kit, onTail, [[s * (G[0] - .006), 1.340], [s * (G[0] - .002), .780]], .012, BLACK, 1, behind);
   } else {
@@ -407,14 +409,10 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
     if (!lean) laid([[-.660, .872], [.660, .872]], [[-.660, .850], [.660, .850]], SHADE, 1, onTail, behind);
     laid([[-.095, 1.236], [.095, 1.236]], [[-.090, 1.140], [.090, 1.140]], BLACK, 1, onTail, behind);
   }
-  // Lit bars inside the dark lens: one upright by the gate, with High's second round the corner.
+  // Lit bars inside the dark lens: one upright by the gate, with short returns in High. The rest of the block stays dark red.
   if (near) {
     pairs([[.768, 1.300], [.812, 1.300]], [[.782, .956], [.824, .956]], TAIL, 1, onTail, behind);
     for (const y of [1.300, .990]) pairs([[.812, y], [.868, y]], [[.812, y - .034], [.868, y - .034]], TAIL, 1, onTail, behind);
-    both((_, on) => {
-      strip(kit, on, [[-2.436, 1.290], [-2.356, 1.290]], [[-2.436, .980], [-2.356, .980]], BLACK, 1, [0, 1, -2.4]);
-      strip(kit, on, [[-2.424, 1.262], [-2.390, 1.262]], [[-2.424, 1.010], [-2.390, 1.010]], '#8a1d20', 2, [0, 1, -2.4]);
-    });
   } else pairs([[.772, 1.290], [lean ? .820 : .826, 1.290]], [[.788, .965], [lean ? .836 : .840, .965]], TAIL, 1, onTail, behind);
   // The gate's lip stands out over it, black on top.
   if (!lean) {
@@ -437,8 +435,8 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
     }
     // The step: a tread set down between the corners, and its dark face.
     const y = lean ? hi : hi - .050, z = near ? -half + .018 : -half;
-    kit.panel([[-.440, y, z], [.440, y, z], [.440, y, GATE], [-.440, y, GATE]], FLARE, [0, .3, -2.6]);
-    kit.panel([[-.440, y, z], [.440, y, z], [.440, lo - (near ? .040 : 0), z + .018], [-.440, lo - (near ? .040 : 0), z + .018]], FLARE, behind);
+    kit.panel([[-.440, y, z], [.440, y, z], [.440, y, GATE], [-.440, y, GATE]], PLASTIC, [0, .3, -2.6]);
+    kit.panel([[-.440, y, z], [.440, y, z], [.440, lo - (near ? .040 : 0), z + .018], [-.440, lo - (near ? .040 : 0), z + .018]], PLASTIC, behind);
     if (!lean) kit.panel([[-.440, hi, GATE], [.440, hi, GATE], [.440, y, GATE], [-.440, y, GATE]], BLACK, behind);
     if (!lean) for (const s of [-1, 1]) kit.panel([[s * .440, hi, -half], [s * .440, y, z], [s * .440, y, GATE], [s * .440, hi, GATE]], PAINT, [s * .8, .7, -2.65]);
     if (near) for (const s of [-1, 1]) kit.panel([[s * .440, hi, -half], [s * .440, lo, -half + .018], [s * .440, lo, z + .018], [s * .440, y, z]], PAINT, [s * .8, .7, -2.65]);
@@ -465,7 +463,7 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
     if (lean) kit.panel([[-G[0], TOP, GATE], [G[0], TOP, GATE], [G[0], TOP, end], [-G[0], TOP, end]], BLACK, under);
     kit.panel([[-inner, TOP, WALL], [inner, TOP, WALL], [inner, floor, WALL], [-inner, floor, WALL]], BLACK, [0, 1.2, 0]);
     kit.panel([[-inner, TOP, end], [inner, TOP, end], [inner, floor, end], [-inner, floor, end]], BLACK, [0, 1.2, -4]);
-    kit.panel([[-inner, floor, WALL], [inner, floor, WALL], [inner, floor, end], [-inner, floor, end]], FLARE, under);
+    kit.panel([[-inner, floor, WALL], [inner, floor, WALL], [inner, floor, end], [-inner, floor, end]], PLASTIC, under);
     if (near) for (const x of [-.45, -.27, -.09, .09, .27, .45]) kit.panel([[x - .02, floor + .006, WALL - .02], [x + .02, floor + .006, WALL - .02], [x + .02, floor + .006, end + .02], [x - .02, floor + .006, end + .02]], BLACK, under);
   }
 

@@ -53,7 +53,7 @@ Also used to solve the cameras and shared body points: [front right](https://com
 
 | Form | Triangles | Cap | Packed geometry | Draws |
 | --- | ---: | ---: | ---: | ---: |
-| High | 2,436 | 2,498 (the R2's count) | 87.7 KB | 1 |
+| High | 2,428 | 2,498 (the R2's count) | 87.1 KB | 1 |
 | Low | 680 | 700 | 25.1 KB | 1 |
 | City (for a later swap) | 422 | 422, allowed for this truck; the others have 390 | 14.7 KB | 1 |
 
