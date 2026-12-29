@@ -35,10 +35,15 @@ Against the join's 27,732 spare Low triangles, taking the conservative charge: 6
 [High](../log/i85-gap/high-before-after.jpg) and [Low](../log/i85-gap/low-before-after.jpg), before and after, day and night: from Midtown, the board-edge end, the x 1800 join, the side, and far.
 
 ## Perf
-`pnpm test:perf` on 7223c6d07 (untimed, Studio lock): passed, 0 retries, no ceiling raised. Low 1,243,265 triangles / 166 calls / 82 programs, heap after GC 289 MB; High 2,846,457 / 218 / 97; `high-visit` programs 98 of 100, unchanged by this (it adds no program). Lowest Low triangle room: `low-christmas-midtown` 1,522,704 of 1,528,000. `low-r16` heap after GC reads 346 MB against a 340 target (that row has no heap ceiling); no base run was made to compare.
+`pnpm test:perf` on 7223c6d07 before the rebase (now e2690b359; untimed, Studio lock): passed, 0 retries, no ceiling raised. Low 1,243,265 triangles / 166 calls / 82 programs, heap after GC 289 MB; High 2,846,457 / 218 / 97; `high-visit` programs 98 of 100, unchanged by this (it adds no program). Lowest Low triangle room: `low-christmas-midtown` 1,522,704 of 1,528,000. `low-r16` heap after GC reads 346 MB against a 340 target (that row has no heap ceiling); no base run was made to compare.
 
 ## Tests
-Full web suite: 3,737 passed, 20 skipped, 3 failed. One was the S1 bound above (now updated). `christmas-midnight` also fails on the base commit here (port 5173 was taken by another server). `city-snow` passed when run alone.
+Rebased onto main at b4c1e4ae6. On e4d577134: `data:bake`, the strip-off build (`CHECK_STRIP_OFF=1`) and `tsc` pass. Full web suite: 3,799 passed, 20 skipped, 4 failed, none from this diff:
+- `christmas-midnight`: port 5173 was taken by another server.
+- `holiday-card` (2): passed when run alone.
+- `house-upload`: `__ATLANTIC_DECK__ is not defined`, a flag main's Atlantic Station deck added. Worth telling its owner; not checked on a clean main.
+
+The stills and `test:perf` were run before that rebase and not repeated after it.
 
 ## Not checked
 - No phone run. No CPU or heap trace beyond what `test:perf` reads.
