@@ -86,7 +86,7 @@ def taper(rows, run, end, way, old, new):
             return
         p = profile(between(rows, at), run, old, new)
         left = 1-k/n
-        wide = FACE+(back-FACE)*(.4+.6*left)
+        wide = FACE+(back-FACE)*(.1+.9*left)
         front, rear = (float(np.interp(o, p['off'], p['ground'])) for o in (FACE, wide))
         # The last point lies just under the ground.
         yield [round(float(v), 2) for v in (at, *p['at'](FACE), p['y'], max(p['y']+(top-y)*left, front+COVER*left-.05*(k == n)),
