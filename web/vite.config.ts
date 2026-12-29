@@ -21,6 +21,7 @@ export default defineConfig(({ command }) => {
   }
   return {
     define: buildFlags,
+    publicDir: process.env.CITY_PERF_PUBLIC ?? 'public',
     // Rust still bakes the legacy meshes locally. City and East Portal only consume the
     // profile manifest; don't copy unused binary meshes into the deployed static assets.
     plugins: [process.env.CHECK_STRIP_OFF === '1' && checkStripOff(), groundBakeCodePlugin(), (() => {

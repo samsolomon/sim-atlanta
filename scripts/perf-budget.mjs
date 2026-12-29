@@ -7,7 +7,7 @@
  * staged data (`pnpm data`). Pass --no-build to reuse web/dist.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { constants, cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,9 +25,6 @@ if (process.env.CITY_ATLANTIC_DECK !== '1') {
     process.exit(1);
   }
   delete budget[deckRow];
-} else if (!process.argv.includes('--no-build')) {
-  const bake = spawnSync('pnpm', ['data:bake'], { cwd: root, stdio: 'inherit' });
-  if (bake.status !== 0) process.exit(bake.status ?? 1);
 }
 const tmp = mkdtempSync(join(tmpdir(), 'perf-budget-'));
 const outDir = join(tmp, 'dist');
@@ -35,7 +32,18 @@ const noBuild = process.argv.includes('--no-build');
 const dist = noBuild ? join(web, 'dist') : outDir;
 
 if (!noBuild) {
-  const b = spawnSync('npx', ['vite', 'build', '--outDir', outDir, '--emptyOutDir'], { cwd: web, stdio: 'inherit' });
+  // The white placeholder includes fitted buildings. Even an interrupted
+  // feature run must leave the next visitor build's staged files untouched.
+  const env = { ...process.env };
+  if (env.CITY_ATLANTIC_DECK === '1') {
+    env.CITY_PERF_PUBLIC = join(tmp, 'public');
+    cpSync(join(web, 'public'), env.CITY_PERF_PUBLIC, {
+      recursive: true, dereference: true, mode: constants.COPYFILE_FICLONE,
+    });
+    const bake = spawnSync('pnpm', ['data:bake'], { cwd: root, stdio: 'inherit', env });
+    if (bake.status !== 0) { rmSync(tmp, { recursive: true, force: true }); process.exit(bake.status ?? 1); }
+  }
+  const b = spawnSync('npx', ['vite', 'build', '--outDir', outDir, '--emptyOutDir'], { cwd: web, stdio: 'inherit', env });
   if (b.status !== 0) { rmSync(tmp, { recursive: true, force: true }); process.exit(b.status ?? 1); }
 }
 // Every entry's clock, from the timetable in the build being measured. An entry without MARTA trains
@@ -86,7 +94,7 @@ try {
     // with the reason printed either way; a second failure fails the check.
     let s = null;
     for (let attempt = 1; attempt <= 2 && !s; attempt++) {
-      const r = spawnSync('node', [join(root, 'scripts/perf-run.mjs'), '--ceilings', JSON.stringify(b.ceiling), ...(b.viewport === 'desktop' ? ['--desktop'] : b.viewport === 'a16' ? ['--viewport', '384x692@1'] : []), ...(b.cpu ? ['--cpu', String(b.cpu)] : []), ...(b.peak ? ['--peak'] : []), url],
+      const r = spawnSync('node', [join(root, 'scripts/perf-run.mjs'), '--ceilings', JSON.stringify(b.ceiling), ...(b.viewport === 'desktop' ? ['--desktop'] : b.viewport === 'a16' ? ['--viewport', '384x692@1'] : []), ...(b.cpu ? ['--cpu', String(b.cpu)] : []), ...(b.peak ? ['--peak'] : []), ...(tier === deckRow ? ['--draws'] : []), url],
         { env: { ...process.env, PERF_JSON: json }, stdio: 'inherit' });
       let res = null;
       try { res = JSON.parse(readFileSync(json, 'utf8'))[0]; } catch { /* no result file */ }
