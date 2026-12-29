@@ -27,7 +27,7 @@ import decks
 from mainline import OTHER, ROADS, mainline, ramps
 
 HERE = Path(__file__).parent
-OUT = {'ga400': HERE/'mainline.json.gz', 'i85': HERE/'i85.json.gz'}
+OUT = {'ga400': HERE/'mainline.json.gz', 'i85': HERE/'i85.json.gz', 'ga13': HERE/'ga13.json.gz'}
 DATUM = 323.8
 FADE = 5       # metres of one shade where a ramp's lines come up out of ground paint
 LOOSE, PAINTED = 30, 6    # metres over which a ramp widens into the painted one that carries on from it, and that one's width
