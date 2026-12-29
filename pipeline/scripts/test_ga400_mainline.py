@@ -273,8 +273,8 @@ class Mainline(unittest.TestCase):
         pair = max(size[a]+size[b] for a in size for b in size
                    if a < b and max(abs(int(p)-int(q)) for p, q in zip(a.split('/'), b.split('/'))) == 1)
         self.assertLess(size['0/41/31'], 2250)
-        self.assertLess(pair, 6500)
-        self.assertLess(sum(size.values()), 17600)     # 17,250 before the walls ran down into the ground
+        self.assertLess(pair, 8400)         # with 2,401 for the streets beside the decks and the open beams
+        self.assertLess(sum(size.values()), 20000)
 
     def test_a_wall_and_its_top_stand_wherever_the_ground_steps_up_to_the_bank(self):
         tri = np.concatenate([c[0] for c in self.cells.values()])

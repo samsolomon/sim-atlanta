@@ -22,7 +22,7 @@ from tile_finish import finish, fixtures, unit, spread, linear, STONE, FLAT
 import vignette_trees as vt
 from tile_release import canonical, digest, validate
 from tile_world import BOARD, coverage
-from tile_ground import far_ids, far_mesh
+from tile_ground import far_ids, far_mesh, planted
 from tile_lid import stand
 from tile_reserves import reserve, sites
 from tile_skip import require_all, skipped
@@ -294,6 +294,12 @@ def _bake(archive, index, out):
         if cell is not None:
             cell['trees'].append([u,height(u,v),v,h,rad,abs(math.floor(u*17+v*3))%5])
             cell['low'] += int(k < crowns['strip']['lowCount'])
+    for u,v,h,rad in planted():                # street trees the canopy survey does not list
+        cell = owner(u,v,(u-rad,v-rad,u+rad,v+rad))
+        if cell is not None:
+            # Low draws a leaf's first `low` trees, so these go in just behind them.
+            cell['trees'].insert(cell['low'],[u,height(u,v),v,h,rad,abs(math.floor(u*17+v*3))%5])
+            cell['low'] += 1
     for u,v,lot in fixtures(ctx['roads'],lots,exclusion,buildings,crowns['strip']['trees']):
         cell=owner(u,v,(u-1,v-1,u+1,v+1))
         if cell is not None:

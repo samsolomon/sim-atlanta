@@ -18,6 +18,7 @@ import numpy as np
 import shapely as sh
 from scipy.spatial import cKDTree
 
+import arms
 import decks
 from mainline import mainline
 
@@ -263,6 +264,7 @@ def build(kit, columns):
     streets = decks.load()
     faces += retaining(json.loads((HERE/'walls.json').read_text())['walls'], streets)
     faces += [(q-(0, DATUM, 0), col) for d in streets for part in (decks.faces, decks.posts) for q, col in part(d)]
+    faces += [(q-(0, DATUM, 0), col) for q, col in arms.faces()]
     return split(faces)
 
 
@@ -337,12 +339,13 @@ def walls(treads, ways, order):
 
 def retaining(some, streets=()):
     """Each wall from walls.py: its face to the road, the top reaching back to the bank, and both ends."""
+    beyond = [(s, s.cover().buffer(4)) for s in arms.load()] if streets else []
     for w in some:
         q = np.array(w['points'])
         if TUNNEL[0] <= q[0, 0] < TUNNEL[1]:
             continue
         face = PANELS if w['run'] == 'nb' and q[0, 0] < TUNNEL[0] else CONCRETE
-        if any(d.shape.distance(sh.LineString(q[:, 1:3])) < 20 for d in streets):
+        if any(shape.distance(sh.LineString(q[:, 1:3])) < 20 for shape in [d.shape for d in streets]+[cover for _, cover in beyond]):
             # One metre steps, so the top bends at a deck's edge and not at the next station.
             at = np.unique(np.r_[np.arange(q[0, 0], q[-1, 0], 1), q[-1, 0]])
             q = np.stack([np.interp(at, q[:, 0], c) for c in q.T], 1)
@@ -355,6 +358,12 @@ def retaining(some, streets=()):
             for edge in (front, back):
                 under = sh.contains_xy(d.shape.buffer(2.5), edge[:, 0], edge[:, 2])
                 edge[under, 1] = np.minimum(edge[under, 1], d.level(edge[under, 0], edge[under, 2])-.1)
+        # The same under the streets on either side of it.
+        for street, cover in beyond:
+            for edge in (front, back):
+                under = sh.contains_xy(cover, edge[:, 0], edge[:, 2])
+                if under.any():
+                    edge[under, 1] = np.minimum(edge[under, 1], street.level(edge[under][:, [0, 2]])-.15)
         front, back, foot = (a-(0, DATUM, 0) for a in (front, back, foot))
         keep = thin(foot, front, back, level=.08, plan=.08)
         way = front-back                                     # towards the road

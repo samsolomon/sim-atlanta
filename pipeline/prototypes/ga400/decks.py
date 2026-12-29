@@ -10,9 +10,11 @@ from pathlib import Path
 import numpy as np
 import shapely as sh
 import shapely.ops
+from scipy.interpolate import CubicSpline
 
 HERE = Path(__file__).parent
 ROAD, CONCRETE, UNDER, WALK = (23, 24, 28), (149, 141, 124), (99, 91, 79), (170, 163, 148)
+PALE = (108, 103, 91)    # the two street decks' worn concrete, estimated from the USGS NAIP aerial
 BED = (-2, -2, -2)       # not a colour: beds wear the paint of the lawn at LAWN, so they follow the season
 LAWN = (2560, -9980)     # a lawn in the garden bridge's own square, 0/41/27
 LAP = 4                  # metres a deck reaches onto the bank
@@ -26,6 +28,24 @@ WHITE, YELLOW = (218, 210, 190), (202, 134, 17)
 LANE, STRIPE, DASH, PITCH = 3.55, .28, 3, 12    # the kit's lane, line width and dash
 PAINT = .03              # paint above the tread, as on the main road
 EDGE = 1.6                                      # a column keeps this far inside the deck's edge
+
+
+def rounded(ring, spans, landings):
+    """The outline with each run of corners in `spans` drawn as a curve of eight pieces through its survey points."""
+    keep, new = {}, []
+    inside = {k for a, b in spans for k in range(a+1, b)}
+    for k, p in enumerate(ring):
+        if k in inside:
+            continue
+        keep[k] = len(new)
+        new.append(p)
+        for a, b in spans:
+            if a == k:
+                q = ring[a:b+1]
+                s = np.r_[0, np.cumsum(np.sqrt(np.hypot(*np.diff(q, axis=0).T)))]
+                curve = CubicSpline(s, q)(np.linspace(0, s[-1], 9)[1:-1])
+                new += list(curve)
+    return np.array(new), [[keep[i], keep[j]] for i, j in landings]
 
 
 class Deck:
@@ -43,7 +63,8 @@ class Deck:
             open_ = [k for k in range(len(ring)) if min(sh.Point((ring[k]+ring[(k+1) % len(ring)])/2).distance(sh.Point(e)) for e in ends) < .5]
         else:
             ring, open_, middle = np.array(d['outline'], float), [], np.mean(d['outline'], 0)
-            for i, j in d['landings']:
+            ring, landings = rounded(ring, d.get('round', []), d['landings'])
+            for i, j in landings:
                 a, b = ring[i].copy(), ring[j].copy()
                 n = np.array([-(b-a)[1], (b-a)[0]])/np.hypot(*(b-a))
                 n *= LAP*np.sign(n@((a+b)/2-middle))
@@ -55,7 +76,7 @@ class Deck:
         self.ways = [(sh.LineString(np.array(axes[k]['pts'])[:, :2]).simplify(.1), int(axes[k]['tags']['lanes'])) for k in self.lines]
         # (outline, height above the tread, colour) of everything raised on the deck
         self.raised = [(sh.Polygon(w), KERB, WALK) for w in self.walks]
-        self.tread = WALK if 'path' in d else ROAD
+        self.tread = WALK if 'path' in d else PALE
         if 'path' in d:
             path = sh.LineString([ends[0], *way, ends[1]]).simplify(.15).buffer(d['path']/2, cap_style='flat', join_style='mitre')
             self.raised.append((self.shape.buffer(-2*FOOT, join_style='mitre')-path, PLANTER, BED))
@@ -72,6 +93,17 @@ class Deck:
 
 def load():
     return [Deck(d) for d in json.loads((HERE/'decks.json').read_text())['decks']]
+
+
+def load_cut():
+    """The open cut between GA 400's retaining walls north of station 2400: nothing may lie over it but a deck or beam."""
+    walls = [w['points'] for w in json.loads((HERE/'walls.json').read_text())['walls']]
+    out = []
+    for run in {(round(w[0][0], -2) > 2300) for w in walls}:
+        some = [w for w in walls if (round(w[0][0], -2) > 2300) == run and w[0][0] > 2045]
+        if len(some) == 2:
+            out.append(sh.Polygon([p[1:3] for p in some[0]]+[p[1:3] for p in some[1]][::-1]).buffer(0))
+    return sh.union_all(out)
 
 
 def flat(shape, deck, lift, up):

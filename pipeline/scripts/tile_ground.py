@@ -21,6 +21,11 @@ NORTH, EAST = -11300, 3500  # the strip's outer edges, where a run leaves it
 RAISE = 65          # decimetres. The two rail embankments need 6.1 m. More means a run crosses a gap
 
 
+def planted():
+    """Street trees from arms.py: x, z, height, radius."""
+    return json.loads(TABLE.read_text()).get('trees', [])
+
+
 def dense(points):
     """A run every 0.1 m: positions, and levels in decimetres."""
     p = np.array(points, float)

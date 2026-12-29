@@ -39,6 +39,7 @@ run(['-m', 'unittest', 'test_tile_lid']);
 run(['-m', 'unittest', 'test_tile_ground']);
 run(['-m', 'unittest', 'test_ga400_mainline']);
 run(['-m', 'unittest', 'test_ga400_decks']);
+run(['-m', 'unittest', 'test_ga400_arms']);
 // The release check: retried transfers, real mismatches and unrouted live buses.
 run(['-m', 'unittest', 'test_verify_production'], './');
 // Every committed OSM board context must match what the extractor produces now.

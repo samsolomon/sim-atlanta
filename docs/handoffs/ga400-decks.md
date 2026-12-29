@@ -6,11 +6,17 @@ Branch `samsolomon/ga400-decks`, on top of `samsolomon/ga400-bridges`. Strip onl
 
 | Deck | Triangles, both tiers | Columns | Least room above the road | Least room above a train |
 |---|---:|---:|---:|---:|
-| Lenox Road | 306 | 8 | 7.3 m | 2.0 m |
+| Lenox Road | 378 | 8 | 7.3 m | 2.0 m |
 | Peachtree Road | 265 | 9 | 9.0 m | 5.6 m |
 | Bynum | 128 | 0 | 7.1 m | 2.0 m |
 
-The whole GA 400 road is now 17,454 triangles, 785 more than the bridges branch. The heaviest touching pair of squares stays at 6,469.
+The streets beyond the two decks and the open beams (below) add 2,329 more, the same on Low and High, with no draws. With the 72 for the rounded openings that is **2,401 of the agreed 2,900**. GA 400 is now 19,855 triangles in all, and the heaviest touching pair of squares goes from 6,469 to 8,188.
+
+**The streets run on past the decks** (`arms.py`, with its inputs in `arms.json`). Lenox Road is drawn 80 to 100 m each way, with its turn lanes, corner islands, thin medians and stop lines. Peachtree Road is drawn for 50 to 80 m each way with its sidewalks. Lines and lane counts come from OpenStreetMap. Levels come from the USGS bare ground. The surface follows it to within about 10 cm for nine tenths of its area. The streets meet Peachtree Road's deck within 2 cm. At Lenox Road the join is within 8 cm along most of the edge and up to 25 cm off at the two northern tips, because the real deck dips there and ours is one flat piece. `ground.py` now writes 151 extra runs that only cut, so the bank stays below the streets. On a scratch bake no ground showed above a street, island or deck at any of 26,000 points a metre apart. The retaining walls' tops now drop below the streets too: they stood up to 23 cm above them and showed as blurred patches at the deck's edge.
+
+**Open beams.** Seventy-five concrete beams cross GA 400 beside the Lenox Road deck: 22 and 11 south of it, 27 and 15 north. The number and the spacing (2.2 to 2.4 m) are **estimated** from the USGS NAIP aerial. Their tops, 291.2 to 293.5 m, and their depth of about 0.95 m come from lidar returns. A test holds them 5.28 m above the road, and either clear to the side of the trains or above them. The girder under their inner ends and its thin posts are guesses. 570 triangles.
+
+**Paint on the track bed, for bake 2.** Old road and footpath paint still lies across the grey bed: 787 m² under Peachtree Road (x 2202 to 2239, z −10454 to −10383), 49 m² under Bynum and 299 m² under Lenox Road. The rule in `tile_drawn.py` on the I-85 branch clears Bynum and Lenox Road and leaves 222 m² at Peachtree Road. That rest is station footpaths and steps and needs one more rule: no path paint on the track bed.
 
 **Lane lines.** They follow the mapped streets and their lane counts: yellow on the driver's left, white on the right, dashes between. They stop where another street's lanes cross, so the middle of the Lenox Road junction is plain.
 
@@ -22,7 +28,7 @@ The whole GA 400 road is now 17,454 triangles, 785 more than the bridges branch.
 
 **Pictures.** [Day](../log/ga400-decks/day.jpg) and [night](../log/ga400-decks/night.jpg), Low and High, on a scratch bake with the Financial Center branch.
 
-**Estimated:** slab depth, column places, the beds' height, sidewalks on Peachtree and the flat station plaza beside it, which really rises about 2 m.
+**Estimated:** the decks' pale concrete colour (from NAIP), the five small trees in Lenox Road's west median (5.5 m high; that square had 341 of 2,048 Low trees), sidewalk width, slab depth, column places, the beds' height, sidewalks on Peachtree and the flat station plaza beside it, which really rises about 2 m.
 
 **Not done**
 - Cars and walkers do not use the decks yet. The levels are in `decks.json` for that. `tile_gate.json` lists the three as drawn, which says nothing about traffic.
@@ -30,6 +36,4 @@ The whole GA 400 road is now 17,454 triangles, 785 more than the bridges branch.
 - The painted street still shows on the track bed under Peachtree Road.
 - A phone, a moving approach and draw counts in City.
 
-**Deploy:** needs the strip bake, pack, pin and a `web/dist` rebuild.
-
-**For the opening list:** Lenox Road deck: guards, edges and detail. It reads as a flat star with painted lanes.
+**Deploy:** the streets need a new strip bake for the lower ground and the trees, then the pack, pin and a `web/dist` rebuild.

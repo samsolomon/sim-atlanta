@@ -13,7 +13,8 @@ FACE = 1.7      # a column's face is 1.2 or 1.6 m wide
 
 
 def columns(wall):
-    """{(x, z): triangles} of every column: four narrow upright faces. No other concrete is that narrow and tall."""
+    """{(x, z): triangles} of every column: four narrow upright faces. No other concrete is that narrow and tall,
+    but for the thinner posts of the open beams (arms.py)."""
     n = np.cross(wall[:, 1]-wall[:, 0], wall[:, 2]-wall[:, 0])
     low, high = wall.min(1), wall.max(1)
     upright = (np.abs(n[:, 1]) < 1e-3*np.linalg.norm(n, axis=1)) & (np.hypot(*(high-low)[:, [0, 2]].T) < FACE)
@@ -26,6 +27,8 @@ def columns(wall):
     for ks in found.values():
         a, b = low[ks].min(0)-.05, high[ks].max(0)+.05
         x, _, z = (a+b)/2
+        if max((b-a)[[0, 2]]) < 1:
+            continue
         mine = upright & (low >= a).all(1) & (high <= b).all(1)
         faces, way = wall[mine], n[mine]/np.linalg.norm(n[mine], axis=1)[:, None]
         # A column's faces look different ways. A short piece of wall has one side.
