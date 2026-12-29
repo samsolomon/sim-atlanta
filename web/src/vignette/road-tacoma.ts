@@ -226,7 +226,8 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
     }
   }
 
-  if (!near) kit.panel([[-tub, .42, tubEnd(.42)], [tub, .42, tubEnd(.42)], [tub, .42, 2.42], [-tub, .42, 2.42]], BLACK, [0, 1, 0]);
+  // It faces down only, and runs on under the rear bumper so that the bumper's shadow has no gap.
+  if (!near) kit.panel([[-tub, .42, -half + .030], [tub, .42, -half + .030], [tub, .42, 2.42], [-tub, .42, 2.42]], BLACK, [0, 1, 0]);
   // ---- The side as a surface for its details: (z, y), body and cabin.
   const EAVE = near ? [[-.910, 1.812, .722], [-.400, 1.826, .730], [.300, 1.816, .717], [.450, 1.794, .690]] : lean ? [[-.910, 1.812, .722], [.440, 1.806, .700]] : [[-.910, 1.812, .722], [.300, 1.820, .722], [.450, 1.794, .690]];
   const eaveAt = (z: number): V => {
