@@ -9,7 +9,7 @@ import numpy as np
 import shapely as sh
 
 import tile_strip
-from tile_lid import DATUM, LID, TOP, stand
+from tile_lid import CLEAR, DATUM, LID, TOP, stand
 
 X, Z = (round(v) for v in LID.centroid.coords[0])
 GROUND = 288-DATUM
@@ -25,7 +25,7 @@ class LidTest(unittest.TestCase):
         self.assertEqual(len(on), 1)
         self.assertAlmostEqual(on[0][2], 288+80)
         self.assertAlmostEqual(on[0][0].area, WIDE.intersection(LID).area, delta=1)
-        self.assertAlmostEqual(sum(p[0].area for p in out), WIDE.area, delta=1)
+        self.assertAlmostEqual(sum(p[0].area for p in out), WIDE.area-WIDE.intersection(CLEAR.difference(LID)).area, delta=1)
 
     def test_a_building_that_ends_below_the_lid_is_left_out_over_the_tunnel(self):
         out = stand(WIDE, 14.8, [(WIDE, GROUND, None)])
@@ -37,7 +37,7 @@ class LidTest(unittest.TestCase):
             for level in (None, 370.0):
                 beside = [p for p in stand(WIDE, height, [(WIDE, GROUND, level)]) if p[1] != ON]
                 self.assertEqual([p[1:] for p in beside], [(GROUND, level)])
-                self.assertAlmostEqual(beside[0][0].area, WIDE.difference(LID).area, delta=1)
+                self.assertAlmostEqual(beside[0][0].area, WIDE.difference(CLEAR).area, delta=1)
 
     def test_a_building_clear_of_the_lid_is_not_touched(self):
         far = sh.box(X+200, Z, X+220, Z+20)
@@ -61,7 +61,7 @@ class LidTest(unittest.TestCase):
                     if off not in r or not 1840 <= r['s'] <= 2055:
                         continue
                     a = r[off]+edge
-                    inside = LID.contains(sh.Point(r['x']-r['tz']*a, r['z']+r['tx']*a))
+                    inside = CLEAR.contains(sh.Point(r['x']-r['tz']*a, r['z']+r['tx']*a))
                     if 1855 <= r['s'] <= 2035:
                         self.assertTrue(inside, (r['s'], off))
                         seen += 1
@@ -69,7 +69,7 @@ class LidTest(unittest.TestCase):
 
     def test_every_mouth_and_its_approach_are_clear_from_wall_to_wall(self):
         afc = json.loads((Path(__file__).parent.parent/'prototypes/ga400/afc.json').read_text())
-        self.assertTrue(LID.contains(sh.Point(2367.019, -10176.737)))      # five metres inside the south mouth
+        self.assertTrue(CLEAR.contains(sh.Point(2367.019, -10176.737)))      # five metres inside the south mouth
         seen = 0
         for c in afc['channels']:
             axis = np.array(c['axis'])
@@ -82,9 +82,34 @@ class LidTest(unittest.TestCase):
                     v = (b-a)/np.hypot(*(b-a))
                     for across in np.linspace(-c['width']/2, c['width']/2, 7):
                         q = p+across*np.array([v[1], -v[0]])
-                        self.assertTrue(LID.contains(sh.Point(q)), (c['id'], s, across))
+                        self.assertTrue(CLEAR.contains(sh.Point(q)), (c['id'], s, across))
                         seen += 1
         self.assertGreater(seen, 1000)
+
+    def test_nothing_stands_over_an_open_approach(self):
+        # Eight metres outside the north mouth of road 197122533.
+        x, z = 2249.69, -10330.30
+        hut = sh.box(x-2, z-2, x+2, z+2)
+        self.assertTrue(CLEAR.contains(hut))
+        self.assertFalse(LID.intersects(hut))
+        self.assertEqual(stand(hut, 80, [(hut, GROUND, None)]), [])
+        # A building half over the approach keeps the half beside it and gets nothing on the lid's level.
+        for q, base, _ in stand(hut.buffer(30), 80, [(hut.buffer(30), GROUND, None)]):
+            self.assertLess(q.intersection(CLEAR.difference(LID)).area, .5)
+            self.assertLess(q.intersection(LID).area if base != ON else q.difference(LID).area, .5)
+
+    def test_the_lid_follows_the_model_at_the_start_of_each_outer_road(self):
+        """9 m out, square to the way the road runs there. Neither road has a mapped piece before its mouth."""
+        afc = json.loads((Path(__file__).parent.parent/'prototypes/ga400/afc.json').read_text())
+        found = []
+        for k, out in ((0, -9), (3, 9)):
+            self.assertEqual(afc['channels'][k]['before'], [])
+            a, b = (np.array(p) for p in afc['channels'][k]['axis'][:2])
+            v = (b-a)/np.hypot(*(b-a))
+            corner = a+out*np.array([v[1], -v[0]])
+            self.assertLess(min(np.hypot(*(np.array(p)-corner)) for p in LID.exterior.coords), .1, k)
+            found.append(corner)
+        self.assertLess(np.hypot(*(found[0]-(2246.59, -10318.67))), .1)
 
     def test_a_building_all_round_the_lid_leaves_it_open(self):
         podium = sh.box(2200, -10380, 2410, -10140)
@@ -92,8 +117,8 @@ class LidTest(unittest.TestCase):
         # The bake draws outer rings only, so a hole would be roofed over.
         self.assertFalse(any(len(q.interiors) for q, *_ in out))
         drawn = [sh.Polygon(q.exterior) for q, *_ in out]
-        self.assertLess(sum(q.intersection(LID).area for q in drawn), .5)
-        self.assertAlmostEqual(sum(q.area for q in drawn), podium.difference(LID).area, delta=5)
+        self.assertLess(sum(q.intersection(CLEAR).area for q in drawn), .5)
+        self.assertAlmostEqual(sum(q.area for q in drawn), podium.difference(CLEAR).area, delta=5)
         self.assertEqual({p[1:] for p in out}, {(GROUND, None)})
 
     def test_the_bake_seats_every_building_through_the_rule(self):
