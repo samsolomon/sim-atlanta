@@ -39,7 +39,8 @@ The strip already upgrades trees, but only within 300 m of the join (`near-trees
 - [Poles, after the fixes](../log/buckhead-lamps/poles.webp). The ground and tree sheets were shot before the last pole moves.
 - The price table and handover run in the first build section below were measured on 1,051 lamps and 118 heads. The caps are unchanged, so the ledger charge is the same. The handover run was not repeated.
 - The first build's before and after stills are superseded.
-- Not run: `test:perf`, `pnpm review`, the full suite, the switch-off scan since the warm-head change, a phone.
+- On the final code: switch-off scan 45 outputs, 0 leaks; city tile and panel tests 198 passed, 8 skipped; web type check clean.
+- Not run: `test:perf`, `pnpm review`, the full suite, a phone.
 
 ---
 

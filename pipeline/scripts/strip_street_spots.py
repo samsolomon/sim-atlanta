@@ -235,7 +235,7 @@ def lamps(ways, clear, kerb=lambda *_: True):
         highway = road in ga
         if road['link'] or not (highway or road['cls'] in LIT):
             continue
-        offset, side, s = road['width'] / 2 + 1.2, 1, 12.0
+        offset, side, s = road['width'] / 2 + 2.6, 1, 12.0
         while s < road['line'].length:
             x, z, dx, dz = road['line'].at(s)
             on_ground = not any(a <= s <= b for a, b in road['off'])
