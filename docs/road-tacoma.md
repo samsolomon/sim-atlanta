@@ -29,7 +29,7 @@ Open each photo next to its row. The photos are linked, never copied. The stills
 
 Also used to solve the cameras and shared body points: [front right](https://commons.wikimedia.org/wiki/File:Toyota_Tacoma_TRD_Off_Road_(N400)_IMG_9727.jpg) (2024-07-07, CC BY-SA 4.0), and three TRD Sport photos, which share the body: [front left](https://commons.wikimedia.org/wiki/File:24_Toyota_Tacoma_TRD_Sport.jpg) (2025-01-31, CC0), [front](https://commons.wikimedia.org/wiki/File:2024_Toyota_Tacoma_TRD_Sport_front_view.jpg) and [rear right](https://commons.wikimedia.org/wiki/File:2024_Toyota_Tacoma_TRD_Sport_rear_view.jpg) (2024-02-13, CC BY-SA 4.0). The 2024 and 2025 trucks are assumed to share the 2026 body.
 
-**2026 front check:** the front-left row uses a photo dated 2026-01-18; its model year is not stated. The only photo labelled 2026 is the [SIAM show truck](https://commons.wikimedia.org/wiki/File:2026_Toyota_Tacoma_SIAM_2026.JPG) (2026-01-16, public domain, Bull-Doser). Its front matches in layout: a hex-mesh grille, slim high lamps over slotted vents and a black lower bumper. It also wears a roof rack and hood stripes, which this study leaves out.
+**2026 front check:** the front-left row uses a photo dated 2026-01-18; its model year is not stated. The only photo labelled 2026 is the [SIAM show truck](https://commons.wikimedia.org/wiki/File:2026_Toyota_Tacoma_SIAM_2026.JPG) (2026-01-16, public domain, Bull-Doser). Its front matches in layout: a hex-mesh grille, slim high lamps over slotted vents and a black lower bumper. It is a show truck with a roof rack, hood stripes and 18-inch wheels, none of which this study copies; its trim is not stated.
 
 **Night:** no lit night photo of this truck was found. Night lighting is illustrative, and this is a recorded gap.
 
@@ -41,6 +41,7 @@ Also used to solve the cameras and shared body points: [front right](https://com
 - The mirrors are black; the real truck's caps are painted.
 - Low's wheels are City's eight-sided ones, and its bed is shallow.
 - A small light sliver shows where the belt kicks up behind the rear door, and the top of each tail lamp is ragged.
+- The headlamps do not turn into the fender corners cleanly: High's corner piece stands apart from the face block by a strip of paint, and Low and City stop short of the corner.
 
 ## Cost
 

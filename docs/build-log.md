@@ -8115,10 +8115,10 @@ The boxy electric SUV was rebuilt on the kit the other shaped cars use, and the 
 
 It is the rarest thing we have polished. Low has one R2 among 173 traffic slots and High has none among 433, so the High picture needed one put there by hand. Taking that picture found a bug before it shipped: a slot just before the start of its road has a negative position, and our new paint picker answered with no colour at all, which draws as plain white.
 
-### 2026-12-28 · A Tacoma measured from six photos at once
+### 2026-12-28 · A Tacoma measured from seven photos at once
 
 [Study and stills](road-tacoma.md)
 
-The first midsize pickup read as the older truck. Its redo is a shape study of the 2026 TRD Off-Road Double Cab. Six photo cameras were solved together with shared body points, to 5.6 to 8.5 pixels, so roof corners, glass and bed rail are measured rather than guessed. A small software overlay checked the outline against each photo before any Lab render. High's bed is now near its real depth (0.58 m against 0.539): the dark tub under the body had to stop below the floor, with a housing over each rear wheel.
+The first midsize pickup read as the older truck. Its redo is a shape study of the 2026 TRD Off-Road Double Cab. Seven photo cameras were solved together with shared body points, to 5.4 to 8.9 pixels, so roof corners, glass and bed rail are measured rather than guessed. A small software overlay checked the outline against each photo before any Lab render. High's bed is now near its real depth (0.58 m against 0.539): the dark tub under the body had to stop below the floor, with a housing over each rear wheel.
 
 The first silhouette fitted the photos' length, wheels and cab, and still read as a smooth electric truck. Matching outlines is not enough: the Tacoma's character is in what stands out from them, the squared fenders and the drawn-in doors.
