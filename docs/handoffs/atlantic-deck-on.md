@@ -8,7 +8,7 @@ Run `pnpm data:grade && pnpm data:bake`, then `CHECK_STRIP_OFF=1 pnpm --filter w
 
 Only `data:grade` writes cut-site patches. They carry the same ground code as the bake, so a change of state requires both steps. Rollback performance runs grade and bake a private copy of the data. The earlier measurements skipped grading. At this revision `CUT_SITES` is empty, so grading writes zero patches and City requests none.
 
-The enabled ground and downtown transport fingerprints include `atlantic-deck-on` before the source bytes. Rollback omits the salt. The review builds produced ground codes `84c2be338707f0d9` (default) and `6c3e469e70001cbf` (rollback). Both tiers shipped downtown transport codes `15d81d245780d98c` and `b8ad802add579bbc` respectively. The default staged files retained their codes after rollback. The white board placeholder also changes. Ground bakes are for replay tests, while the site ships the transport bakes and placeholders. A change to the performance JSON also changes the transport fingerprint.
+The enabled ground and downtown transport fingerprints include `atlantic-deck-on` before the source bytes. Rollback omits the salt. The `830f002f7` review builds produced ground codes `84c2be338707f0d9` (default) and `6c3e469e70001cbf` (rollback). Both tiers shipped downtown transport codes `15d81d245780d98c` and `b8ad802add579bbc` respectively. The default staged files retained their codes after rollback. The subsequent far facade fix changed the default ground code to `87679b64d6fd219a` and transport to `063561c476bcd7bb`. The white board placeholder also changes. Ground bakes are for replay tests, while the site ships the transport bakes and placeholders. A change to the performance JSON also changes the transport fingerprint.
 
 Both staged grids match the survey and checked-in bytes. Brookwood South starts with SHA-256 `4f399cfaea7173aa` and Midtown Upper with `4b81a2b22668e3a4`. No regeneration was needed. The bake mounts both rows and requires the surface and frame in each. Changing one Midtown Upper sample and recomputing its manifest in an isolated copy passed the normal checksum but failed the bake, naming Midtown Upper and its manifest. The rollback bake passed on the restored copy.
 
@@ -47,9 +47,22 @@ The focused run used `pnpm test:perf --no-build` with these ten entries in `PERF
 
 Registered on 29 December, Eastern time. Default checks ran 09:28–09:29, captures and audits 09:30–09:33, rollback and the negative bake 09:33–09:34, contact checks 09:34 and settled production corners 09:34–09:35. The first timed slot ran 09:39:23–09:50:06. Both grades, bakes, builds and focused checks ran 10:00:30–10:01:35. The timed repeat ran 10:03:36–10:15:18, starting with the two rollback rows.
 
+## Distant windows
+
+The apartments now share City’s facade shader. The five terraces use the near model’s footprint and floor heights. Punched windows and the Fowler ribbons follow its 3.1 m upper storeys. Distant rooms use an estimated 35% of the kit’s night intensity because the kit lights more rooms than the near model. The store keeps the plain brick at Fowler and lights the raised bays and north wing. Both distant meshes stay at one draw each, with 188 and 98 triangles respectively. TypeScript, 60 focused tests and the 44-output strip scan passed.
+
+The switch pairs are native-size crops at `-266.9,-4342.25,-97.6,67` with orbit distances 1,143 and 1,155 m. Moving out from 965 m resets hysteresis. Both model origins measured 1,145 m then 1,157 m from the camera, on opposite sides of the 1,150 m switch. Roof equipment and individual lit rooms still change at the switch.
+
+| Tier and hour | Opening | Inside | Outside |
+| --- | --- | --- | --- |
+| low 14 | [opening](../log/atlantic-deck-on/low-14-opening.webp) | [near](../log/atlantic-deck-on/low-14-near.webp) | [far](../log/atlantic-deck-on/low-14-far.webp) |
+| low 22 | [opening](../log/atlantic-deck-on/low-22-opening.webp) | [near](../log/atlantic-deck-on/low-22-near.webp) | [far](../log/atlantic-deck-on/low-22-far.webp) |
+| high 14 | [opening](../log/atlantic-deck-on/high-14-opening.webp) | [near](../log/atlantic-deck-on/high-14-near.webp) | [far](../log/atlantic-deck-on/high-14-far.webp) |
+| high 22 | [opening](../log/atlantic-deck-on/high-22-opening.webp) | [near](../log/atlantic-deck-on/high-22-near.webp) | [far](../log/atlantic-deck-on/high-22-far.webp) |
+
 ## Review views
 
-Clear weather, 28 December 2026 at 14:00 and 22:00 Eastern, clock stopped. The four 150 m corner views use the production preview after the Atlantic Station title and coloured buildings appeared. The others use the same revision in City’s dev camera. All 48 WebPs were inspected at published size and total 1,872,312 bytes. The 1,287 m view uses the normal desktop opening distance. The department store and apartment switch to their simpler distant forms there.
+Clear weather, 28 December 2026 at 14:00 and 22:00 Eastern, clock stopped. The four 150 m corner views use the production preview after the Atlantic Station title and coloured buildings appeared. The others use the same revision in City’s dev camera. All 56 WebPs were inspected at published size and total 1,982,966 bytes. The 1,287 m view uses the normal desktop opening distance. The department store and apartment switch to their simpler distant forms there.
 
 | View and camera | Low day | Low night | High day | High night |
 | --- | --- | --- | --- | --- |

@@ -1,7 +1,7 @@
 import { DoubleSide, Group, Mesh, MeshLambertMaterial, ShapeUtils, Vector2 } from 'three';
 import { localLandmarkShell } from '../../city/landmark-shell';
 import { surfaces } from '../../materials';
-import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
+import { atlanticFacade } from './atlantic-facade';
 import { Builder, compactAttributes, rng, type P2 } from '../../vignette/geom';
 import type { VBuilding } from '../../vignette/world';
 
@@ -375,8 +375,8 @@ export function createDillardsLab(low: boolean) {
 }
 
 /** The distant stand-in: the three blocks and the raised east bay. */
-export function createDillardsFar() {
-  const b = new Builder();
+export function createDillardsFar(night = { value: 0 }) {
+  const { body: b, mark, finish } = atlanticFacade('Atlantic Station department store (far)', night);
   const { west, mid, east, north, south, wingWest, wingEast, wingNorth } = PLAN;
   const block = (x0: number, x1: number, z0: number, z1: number, foot: number, top: number, color: string) => {
     const ring: P2[] = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -390,10 +390,30 @@ export function createDillardsFar() {
   block(mid, east, north, south, 0, EAST_PARAPET, BRICK);
   block(mid - .1, mid, PAVILION.east - 8, PAVILION.east + 8, PARAPET, SHOULDER, BRICK);
   block(wingWest, wingEast, wingNorth, north, 0, NORTH_PARAPET, BRICK);
-  const mesh = new Mesh(compactAttributes(b.geometry({ byteNormals: true })), new StaticLandmarkMaterial());
-  mesh.castShadow = mesh.receiveShadow = true;
-  const group = new Group();
-  group.name = 'Atlantic Station department store (far)';
-  group.add(mesh);
-  return group;
+  // Keep the lower Fowler strip solid brick. The four raised bays and the north
+  // wing storefronts carry the light, in the same draw as the masonry (style -2).
+  const pane = (f: Face, centre: number, width: number, sill: number, head: number, lit = true) => {
+    const lo = centre - width / 2, hi = centre + width / 2, start = b.vertices;
+    b.quad(f.at(lo, sill, .2), f.at(lo, head, .2), f.at(hi, head, .2), f.at(hi, sill, .2), GLASS);
+    if (lit) mark(start, -2);
+  };
+  const bay = (f: Face, centre: number, upper = false) => {
+    for (const side of [-1, 0, 1]) {
+      pane(f, centre + side * (upper ? 4.6 : 6.4), upper ? (side ? 2.8 : 4.2) : (side ? 4.6 : 5.6),
+        upper ? 12.1 : 6.8, side ? 13.5 : 15);
+    }
+  };
+  bay(face([west, south], [west, north]), south - PAVILION.west);
+  bay(face([mid, south], [west, south]), mid - PAVILION.south);
+  bay(face([wingEast, north], [mid, north]), (mid - wingEast) / 2);
+  bay(face([mid, north], [mid, south]), PAVILION.east - north, true);
+  const cornice = (f: Face, top: number) => b.quad(f.at(0, top - 1, .15), f.at(0, top, .15),
+    f.at(f.length, top, .15), f.at(f.length, top - 1, .15), CREAM);
+  cornice(face([east, north], [east, south]), EAST_PARAPET);
+  cornice(face([mid, north], [mid, south]), 11.7);
+  const wing = face([wingWest, wingNorth], [wingEast, wingNorth]);
+  cornice(wing, NORTH_PARAPET);
+  for (let i = 0; i < 9; i++) pane(wing, (i + .5) * wing.length / 9, 4, 5, 9, i % 4 === 1);
+  for (let i = 0; i < 5; i++) pane(wing, 5.75 + i * 6.5, 3.5, 1.2, 3.8, i % 2 === 0);
+  return finish();
 }

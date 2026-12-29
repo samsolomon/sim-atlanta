@@ -4,9 +4,10 @@ import { stripLeaks } from '../strip-bundle';
 it('rejects deck geometry, probes and worker strings in the rollback build', () => {
   expect(stripLeaks([
     { type: 'chunk', fileName: 'assets/a.js', modules: { '/src/terrain/atlantic-deck.ts': { renderedLength: 2 } } },
+    { type: 'chunk', fileName: 'assets/d.js', modules: { '/src/models/landmarks/atlantic-facade.ts': { renderedLength: 2 } } },
     { type: 'asset', fileName: 'assets/b.js', source: 'Atlantic parking surface' },
     { type: 'chunk', fileName: 'assets/c.js', modules: {}, code: 'b.structuralBase' },
-  ])).toHaveLength(3);
+  ])).toHaveLength(4);
 });
 
 it('allows the deck in City while still rejecting strip modules, worker strings and unresolved flags', () => {

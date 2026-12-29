@@ -12,7 +12,7 @@ type Output = { fileName: string } & (
 // also emit a standalone worker asset before Rollup drops the caller.
 // Downtown roofs share the parked-car kit. Its instanced drawer, named 'Parked cars' below, is the strip's alone.
 const stripModule = /(?:^|\/)src\/city\/(?:tiles\/|strip-camera\.ts$|parked-near\.ts$)/;
-const deckModule = /(?:^|\/)src\/(?:models\/landmarks\/(?:amli-atlantic-station|dillards)\.ts$|terrain\/atlantic-deck\.ts$)/;
+const deckModule = /(?:^|\/)src\/(?:models\/landmarks\/(?:amli-atlantic-station|atlantic-facade|dillards)\.ts$|terrain\/atlantic-deck\.ts$)/;
 // Include the host's strip-only probes and messages. Shared words such as
 // "bridge" and "selection" are checked by module path, never as literals.
 const deckNames = ['Atlantic parking surface', 'Atlantic parking frame', 'structuralBase', 'AMLI Atlantic Station (far)'];
