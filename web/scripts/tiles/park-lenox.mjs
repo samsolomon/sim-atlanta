@@ -65,10 +65,17 @@ try {
     const u = a.x + s * p.half * A + w * p.width * B - b.x, v = a.z + s * p.half * B - w * p.width * A - b.z;
     return Math.abs(u * C + v * D) < q.half && Math.abs(u * D - v * C) < q.width;
   }));
+  // The west decks run on under the mall's blocks, whose walls rise through them: no car within .3 m of a block.
+  const walled = (c, { plan }) => {
+    const p = local(c.x, c.z), o = OUTLINES[c.body], turn = c.turn - spec.turn, [s, k] = [Math.abs(Math.sin(turn)), Math.abs(Math.cos(turn))];
+    const u = s * o.half + k * o.width + .3, v = k * o.half + s * o.width + .3, us = plan.map(q => q[0]), vs = plan.map(q => q[1]);
+    return p.x + u > Math.min(...us) && p.x - u < Math.max(...us) && p.z + v > Math.min(...vs) && p.z - v < Math.max(...vs);
+  };
   const bodies = [], paints = [], index = (list, v) => { if (!list.includes(v)) list.push(v); return list.indexOf(v); };
   const out = {};
   for (const [tier, roofShare, lotShare] of [['low', .11, .09], ['high', .25, .25]]) {
-    const roofs = parkCars(roof, { share: roofShare, entrances: at(roofDoors), avoid: LENOX_DECKS.flatMap(d => at(deckLamps(d)).map(p => [...p, .35])), seed: 11, tier });
+    const roofs = parkCars(roof, { share: roofShare, entrances: at(roofDoors), avoid: LENOX_DECKS.flatMap(d => at(deckLamps(d)).map(p => [...p, .35])), seed: 11, tier })
+      .filter(c => !LENOX_BLOCKS.some(b => b.top > c.y && walled(c, b)));
     // Some aisles run too close for two full bays, so a few cars would stand in each other: the first one stays.
     const lots = parkCars(lot, { share: lotShare, entrances: at(lotDoors), avoid: posts, ground, seed: 12, tier })
       .filter((c, i, all) => !all.slice(0, i).some(o => touch(c, o) || touch(o, c)));

@@ -34,6 +34,8 @@ def stalls(roads, lots):
             p, q = line.interpolate(a-1), line.interpolate(a+1)
             dx, dz = q.x-p.x, q.y-p.y
             n = hypot(dx, dz)
+            if n < .1:  # the aisle doubles back here; the painter skips it too
+                continue
             x, z = (p.x+q.x)/2, (p.y+q.y)/2
             for s in (-1, 1):
                 d = -s*dz/n, s*dx/n

@@ -254,6 +254,16 @@ class LandmarkGroundTest(unittest.TestCase):
             lots += 1
         self.assertGreater(lots, 400)
 
+    def test_an_aisle_that_doubles_back_still_yields_its_stalls(self):
+        """At the turn the samples 1 m before and after are the same point, so it has no direction."""
+        from tile_stalls import stalls
+        z, east = -10300, 2606
+        aisle = dict(cls='service', sub='parking_aisle', raised=False, pts=[(2580, z), (east, z), (2580, z)])
+        found = stalls([aisle], sh.box(2560, z-20, 2620, z+20))
+        self.assertGreater(len(found), 8)
+        for _, _, dx, dz in found:
+            self.assertAlmostEqual(math.hypot(dx, dz), 1, places=2)
+
 
 class StripTest(unittest.TestCase):
     def test_combined_lattice(self):

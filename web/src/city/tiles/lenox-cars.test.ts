@@ -34,6 +34,17 @@ describe.each(['low', 'high'] as const)('Lenox parked cars, %s', tier => {
       for (const [u, v] of deckLamps(deck)) expect(gap(c, u, v)).toBeGreaterThan(PARKED_CLEAR_M);
     }
   });
+  it('keeps every roof car wholly outside the mall blocks that rise through the decks', () => {
+    for (const c of roofs) {
+      const o = OUTLINES[c.body], [s, k] = [Math.abs(Math.sin(c.turn)), Math.abs(Math.cos(c.turn))];
+      const u = s * o.half + k * o.width, v = k * o.half + s * o.width;
+      for (const { plan, top } of LENOX_BLOCKS) {
+        const us = plan.map(q => q[0]), vs = plan.map(q => q[1]);
+        const clear = c.x - u > Math.max(...us) || c.x + u < Math.min(...us) || c.z - v > Math.max(...vs) || c.z + v < Math.min(...vs);
+        expect(top < c.y || clear, `${c.body} at ${c.x}, ${c.z}`).toBe(true);
+      }
+    }
+  });
   it('keeps lot cars off the buildings, the banks and the lamps and trees', () => {
     expect(lots.length).toBeGreaterThan(100);
     for (const c of lots) {
