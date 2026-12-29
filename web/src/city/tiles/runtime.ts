@@ -136,6 +136,28 @@ export class StripRuntime {
   get backing() { return this.parents; }
   get detail() { return this.current; }
   async rows() { return structuredClone((await this.indices()).strip.rows); }
+  /**
+   * The far road drops its arrays once they are on the graphics card (strip-road.ts). After a lost context it takes
+   * its packet again, most likely from the browser's cache, and stays hidden until it has it.
+   */
+  watchContext(canvas: EventTarget, retryMs = 5000) {
+    let turn = 0;
+    canvas.addEventListener('webglcontextlost', () => { void this.reloadRoad(++turn,() => turn,retryMs); }, { signal: this.lifetime.signal });
+  }
+  private async reloadRoad(mine: number, turn: () => number, retryMs: number) {
+    const road = this.atlas?.road, signal = this.lifetime.signal;
+    if (!road) return;
+    road.lost();
+    const { strip } = await this.indices();
+    while (!signal.aborted && mine === turn()) {
+      try {
+        const data = await this.reader.packet(strip.road!,signal);
+        if (mine === turn()) road.restore(data);
+        return;
+      } catch { await new Promise(resolve => setTimeout(resolve,retryMs)); }
+    }
+  }
+
   dispose() {
     this.pair = undefined;
     this.lifetime.abort();

@@ -1,4 +1,6 @@
 import { BufferAttribute, BufferGeometry, Mesh, type Material } from 'three';
+import { releaseUploadedArray } from '../../core/geometry-bytes';
+import { rememberGeometryHash } from '../../core/geometry-hash';
 import type { Box, Packet, Row } from './packets';
 import { cost } from './selection';
 
@@ -29,18 +31,36 @@ export function roadCost(spec: RoadPacket) {
   return cost(spec.bytes + vertices*24 + 4*near, peak/3, 1);
 }
 
+/** The packet as arrays. Everything but the index lists goes to the graphics card once and is not read again. */
+function read(spec: RoadPacket, data: ArrayBuffer) {
+  const n = spec.vertices;
+  if (data.byteLength !== spec.bytes) throw Error('Short strip road');
+  const position = new Float32Array(data,0,n*3);
+  // A copy: a view would keep the whole packet alive.
+  const source = new Uint16Array(data,n*18).slice();
+  if (!position.every(Number.isFinite) || source.some(i=>i>=n)) throw Error('Invalid strip road geometry');
+  return { source, fields: {
+    position,
+    normal: new Int8Array(data,12*n,3*n),
+    color: new Uint8Array(data,15*n,3*n),
+    aStyle: new Int8Array(n).fill(-1),
+    aBase: new Int16Array(n).fill(1),
+  } };
+}
+
+/**
+ * The vertex arrays leave the page's memory after their upload. Only the two index lists stay, for `update`.
+ * Nothing else reads the vertices: the mesh takes no raycast, and its bounds are worked out here.
+ * A lost graphics context needs them again, so `restore` takes the same packet a second time.
+ */
 export class StripRoad {
   readonly mesh: Mesh;
   private runs: { bounds: Box; near: Uint16Array; far: Uint16Array; sharp: boolean }[];
   private readonly index: BufferAttribute;
 
-  constructor(spec: RoadPacket, data: ArrayBuffer, rows: Row[], material: Material) {
+  constructor(private readonly spec: RoadPacket, data: ArrayBuffer, rows: Row[], material: Material) {
     roadCost(spec);
-    const n = spec.vertices;
-    if (data.byteLength !== spec.bytes) throw Error('Short strip road');
-    const positions = new Float32Array(data,0,n*3);
-    const source = new Uint16Array(data,n*18);
-    if (!positions.every(Number.isFinite) || source.some(i=>i>=n)) throw Error('Invalid strip road geometry');
+    const { source, fields } = read(spec,data);
     let offset = 0, count = 0;
     this.runs = spec.runs.map(r=>{
       const bounds = rows.find(row=>row.key===r.key)?.coverage;
@@ -53,17 +73,32 @@ export class StripRoad {
       return { bounds, near, far, sharp:false };
     });
     const g = new BufferGeometry();
-    g.setAttribute('position',new BufferAttribute(positions,3));
-    g.setAttribute('normal',new BufferAttribute(new Int8Array(data,12*n,3*n),3,true));
-    g.setAttribute('color',new BufferAttribute(new Uint8Array(data,15*n,3*n),3,true));
-    g.setAttribute('aStyle',new BufferAttribute(new Int8Array(n).fill(-1),1));
-    g.setAttribute('aBase',new BufferAttribute(new Int16Array(n).fill(1),1));
+    for (const [name,array] of Object.entries(fields)) {
+      const a = new BufferAttribute(array,array.length/spec.vertices,name==='normal' || name==='color');
+      a.onUpload(releaseUploadedArray);
+      g.setAttribute(name,a);
+    }
+    g.computeBoundingSphere();
+    rememberGeometryHash(g);
     this.index = new BufferAttribute(new Uint16Array(count),1);
     g.setIndex(this.index);
     this.mesh = new Mesh(g,material);
     this.mesh.name = 'GA 400 corridor';
     this.mesh.raycast = () => {};
     this.write();
+  }
+
+  /** A new graphics context starts empty. Draws nothing until `restore`: an indexed draw without vertices is an error. */
+  lost() { this.mesh.visible = false; }
+
+  restore(data: ArrayBuffer) {
+    const { fields } = read(this.spec,data);
+    for (const [name,array] of Object.entries(fields)) {
+      const a = this.mesh.geometry.attributes[name] as BufferAttribute;
+      a.array = array;
+      a.needsUpdate = true;
+    }
+    this.mesh.visible = true;
   }
 
   // Independent of the detail fetch. At a four-way corner all four road

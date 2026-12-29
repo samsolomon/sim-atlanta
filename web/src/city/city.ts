@@ -2418,6 +2418,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   };
   const gl = renderer.getContext();
   const stopWatchingHouses = watchHouseContext(renderer.domElement, scene);
+  if (__CITY_STRIP__) bridge?.runtime.watchContext(renderer.domElement);
   const onContextLost = () => showGlass(false);
   renderer.domElement.addEventListener('webglcontextlost', onContextLost);
   const tilt = Number(new URLSearchParams(location.search).get('tilt') ?? 0.65);
