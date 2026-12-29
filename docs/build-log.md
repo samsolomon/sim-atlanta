@@ -8174,6 +8174,6 @@ still drew 2,798,745 triangles in 75 calls. The phone has the final say on the p
 
 ### 2026-12-28 · Behind the viewer at 20th Street
 
-[Before and after the turn](handoffs/brookwood-row-cull.md) · [Low corner](log/brookwood-cull/low-after.png)
+[Before and after the turn](handoffs/brookwood-row-cull.md) · [Low corner](log/brookwood-cull/low-after.jpg)
 
 Looking south from 20th Street, the camera still drew the ground north of Brookwood and more than a thousand winter trees behind it. The sphere around the whole row reached the picture. Testing a tighter box saved 362,508 triangles and eight draws on Low. Turn back through the corner and the ground returns between bearings −97° and −93°. At 23 stops on each setting, all 46 pairs of forced shadow passes matched.
