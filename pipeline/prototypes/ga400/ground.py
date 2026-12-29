@@ -20,19 +20,24 @@ ROAD, RAIL, TRACK = 7.125, 8, 5
 # starting near -8297. OpenStreetMap ends the bridge at -8282.
 COMMON = [('set', -8106, -8247), ('cap', -8247, -8297), ('set', -8297, -8659)]
 RED = [('cap', -8659, -9478)]        # Canterbury deck. The walled bank beyond it is a track mesh.
-# From the track owner: west, then east.
-GOLD = [[('cap', -8659, -9922), ('set', -9922, -10054), ('set', -10339, -12000)],
-        [('cap', -8659, -9920), ('set', -9920, -10048), ('set', -10327, -12000)]]
+# From the track owner: west, then east. The 3 m caps just inside the Lenox tunnel's mouths are from the stations
+# owner: the ground there may only come down, so it cannot stand in a portal.
+GOLD = [[('cap', -8659, -9922), ('set', -9922, -10054), ('cap', -10054, -10057), ('cap', -10336, -10339), ('set', -10339, -12000)],
+        [('cap', -8659, -9920), ('set', -9920, -10048), ('cap', -10048, -10051), ('cap', -10324, -10327), ('set', -10327, -12000)]]
 BALLAST, PAIR = 1.6, 4.5             # half width of one track's ballast, and of both from their midline
-# Track in the open or on a deck, where the far ground has to stay below the bed. West, then east.
+# Track in the open, on a deck or in a tunnel's mouth, where the far ground has to stay below the bed. The Gold spans
+# end where the caps inside the Lenox mouths do. West, then east.
 FAR = {'Red': ('RED', [[(-8106, -12000)]]*2),
-       'Gold': ('GOLD', [[(-8659, -10054), (-10339, -12000)], [(-8659, -10048), (-10327, -12000)]])}
+       'Gold': ('GOLD', [[(-8659, -10057), (-10336, -12000)], [(-8659, -10051), (-10324, -12000)]])}
 # Bare steps the cuts leave, as stations. Empty since the road pack draws a wall at each one.
 UNWALLED = []
 OPEN = 1190                          # the median is open track from here to the strip edge
 # The sunken court in front of the Financial Center's lobby: COURT, COURT_DEPTH and COURT_EAST in
 # web/scripts/tiles/roads/afc-facade.ts. The survey puts it at 295.9 to 296.3.
 COURT, COURT_DEPTH, COURT_EAST, COURT_BAYS = 296, 3, 9, 6
+# Over the southwest Lenox tunnel mouth, across the tracks just behind the headwall. The westPortal reservation in
+# tile_reserves.py digs out up to 6 m of hill there. The survey has the ground behind the wall at 283.1 to 283.9.
+LENOX_COVER, LENOX_REACH = [(2915.1, -10055.4, 283.6), (2934.26, -10067.19, 284.0)], 14
 NORTH, EAST, PAST = -11300, 3500, 20  # the strip's edges, and how far a run that meets one carries on
 
 
@@ -121,6 +126,7 @@ def main(path, sha):
         add(f'Red median {side}', 'set', TRACK, [(x, z, min(y, float(np.interp(-z, north, level))))
                                                  for x, z, y in cut(tracks['RED'][i], median[0][1], median[-1][1])])
     add('Financial Center court', 'set', 8.4, court(), 1.8)
+    add('Lenox southwest cover', 'fill', LENOX_REACH, LENOX_COVER, .1)
     add('GA 13 under I-85', 'set', GA13_REACH, kept(GA13_REACH), 7)
     for end, (line, reach) in GA13_ENDS.items():
         add(f'GA 13 {end} end', 'cap', reach, line, 1.6)

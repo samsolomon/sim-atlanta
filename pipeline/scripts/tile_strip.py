@@ -16,7 +16,7 @@ from shapely.geometry import shape
 import downtown_terrain as dt
 import expanded_canopy as ec
 import tile_surface as surface
-from tile_footprints import PLAZA, WINGS, ANNEX, UPTOWN, plaza_box, restore
+from tile_footprints import PLAZA, WINGS, ANNEX, UPTOWN, SPAN_BASE, plaza_box, restore, spans_mouth
 from tile_paving import forecourts, intervals, parking, streets
 from tile_finish import finish, fixtures, unit, spread, linear, STONE, FLAT
 import vignette_trees as vt
@@ -275,6 +275,8 @@ def _bake(archive, index, out):
                 # A clipped centroid can lie in the excavation. Seat the
                 # restored walls at the lowest sampled edge instead.
                 base = min(height(x,z) for x,z in piece.exterior.coords)
+                if spans_mouth(props['id'], piece):
+                    base = round(SPAN_BASE-323.8, 2)
             placed.append((piece, base, level))
         for piece, base, level in stand(g, props['height'] or (props['num_floors'] or 2)*3.2, placed):
             cell = owner(u, v, piece.bounds)
