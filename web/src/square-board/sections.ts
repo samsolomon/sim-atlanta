@@ -1,4 +1,4 @@
-import { cullBrookwood } from './brookwood-cull';
+import { cullRowBatches } from './brookwood-cull';
 import { gardenFinish } from '../city/botanical-garden';
 import { createRegalSign } from '../city/regal-sign';
 import { civicLights, civicStation } from '../city/civic-station';
@@ -553,7 +553,10 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         dayOfYear: budget ? sliceInput.dayOfYear : undefined,
       });
       if (quality === 'low' && (id === 'brookwood-station' || id === 'brookwood-south')) {
-        cullBrookwood(area.board, area.scenery, id);
+        cullRowBatches(area.board, area.scenery, id);
+      } else if (quality === 'low' && (id === 'north-band' || id === 'south-band' ||
+        id === 'midtown-south' || id === 'midtown-central' || id === 'midtown-upper')) {
+        cullRowBatches(area.board, area.scenery, 'band');
       }
       // One mesh and draw for the flags, the tee markers and the Ansley clubhouse's pool, drive, bed and flagpole.
       const clubhouseGrounds = id === 'brookwood-station' && city.buildings.some(b => b.id === ansleyClubhouseId);
