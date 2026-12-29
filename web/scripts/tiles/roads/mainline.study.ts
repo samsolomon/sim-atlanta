@@ -2,6 +2,7 @@ import {expect,it} from 'vitest';
 import {writeFileSync} from 'node:fs';
 import * as T from 'three';
 import {adapt,buildRoadStudy} from './adapter';
+import {columnFaults,type Column} from './columns';
 import fixture from './fixture';
 
 type Run={way:number;run:'sb'|'nb';pts:[number,number][];deckNavd88M:number[];span:boolean};
@@ -49,6 +50,21 @@ it.runIf(patches.supports)('stands every raised stretch on columns clear of the 
     for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,m);boxes.push(Array.from(m.elements,v=>+v.toFixed(3)));}
     // Roads on the ground need none: every box stands under a bridge or the raised road south of it.
     for(const b of boxes)expect(b[14]).toBeGreaterThan(-7990);
+    const decks=roads.filter(r=>r.run).map(r=>({run:r.run,pts:r.pts,deckNavd88M:r.deckNavd88M}));
+    const lanes=city.terrainTransport!.roads.filter(r=>r.kind==='ground');
+    const ground=(x:number,z:number)=>{const y=study.surface.sampleScene(x,z);return y===null?null:y+323.8;};
+    // The box's third axis runs along the deck.
+    const columns:Column[]=boxes.map(b=>{const l=Math.hypot(b[8],b[10]);return {x:b[12],z:b[14],dx:b[8]/l,dz:b[10]/l};});
+    const faults=(some:Column[],below=lanes)=>columnFaults(decks,some,below,ground);
+    expect(lanes.length).toBeGreaterThan(10);
+    expect(faults(columns)).toEqual([]);
+    // And the check itself notices each kind of mistake.
+    expect(faults([columns[0]]).filter(f=>f.startsWith('No column')).length).toBeGreaterThan(3);
+    const missed=columns.filter((_,i)=>!faults(columns.filter((_,j)=>j!==i)).length);
+    // Three stand in stretches the kit could cross in one span. Losing any other one has to show.
+    expect(missed.map(c=>Math.round(c.z)).sort()).toEqual([-7193,-7413,-7898]);
+    const [x,z]=lanes[0].pts[0],[u,v]=lanes[0].pts[1],l=Math.hypot(u-x,v-z);
+    expect(faults([...columns,{x:(x+u)/2,z:(z+v)/2,dx:(u-x)/l,dz:(v-z)/l}])).toHaveLength(1);
     if(process.env.GA400_OUT)writeFileSync(process.env.GA400_OUT+'-piers.json',JSON.stringify(boxes));
   }finally{study.dispose();}
 },60_000);

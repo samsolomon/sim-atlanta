@@ -2,6 +2,7 @@
 import csv
 import gzip
 import json
+import sys
 import unittest
 from pathlib import Path
 
@@ -106,6 +107,15 @@ class Mainline(unittest.TestCase):
         size = sorted(len(c[0]) for c in self.cells.values())
         self.assertLess(size[-1]+size[-2], 4500)
         self.assertLess(sum(size), 10000)
+
+    def test_the_corrected_ground_can_be_read_up_to_its_last_node(self):
+        sys.path.append(str(HERE))
+        from section import Corrected
+        ground = object.__new__(Corrected)
+        ground.leaves, ground.x, ground.z = np.arange(12.).reshape(4, 3), 100, -50
+        self.assertEqual(ground(110, -35), 11)
+        self.assertEqual(ground(110, -42.5), 6.5)
+        self.assertEqual(ground(102.5, -35), 9.5)
 
 
 if __name__ == '__main__':

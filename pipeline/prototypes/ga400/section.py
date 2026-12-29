@@ -67,8 +67,9 @@ class Corrected(Ground):
 
     def __call__(self, x, z):
         u, v = (x-self.x)/5, (z-self.z)/5
-        a, b = int(u), int(v)
-        u, v, g = u-a, v-b, self.leaves
+        g = self.leaves
+        a, b = min(int(u), g.shape[1]-2), min(int(v), g.shape[0]-2)     # the last node belongs to the last cell
+        u, v = u-a, v-b
         return drawn(g, a, b, u, v)
 
 
