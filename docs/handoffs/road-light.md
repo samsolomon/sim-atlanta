@@ -23,12 +23,13 @@ on a pack, not in CI; with the previous lamp list it fails on 24 lamps.
 
 ## Cost
 
-Measured on one world, packed with and without the light:
+Triangles and bytes: one world at main 2de7f0bfd, packed with and without the light. Join peaks:
+before that merge.
 
 | | Without | With |
 |---|---:|---:|
 | Triangles added by splitting, all High squares | 0 | 12,624 |
-| High decoded bytes, all squares | 52,289,328 (main before #1439) | 52,557,216 (with #1439's changes) |
+| High decoded bytes, all squares | 52,333,524 | 52,557,216 (+0.22 MB) |
 | Join peak, High: triangles, draws, programs | 2,424,245, 207, 98 | the same |
 | S1/S2 peak, High, one date: triangles | 1,860,155 | 1,860,870 |
 
