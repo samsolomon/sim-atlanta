@@ -33,6 +33,6 @@ export function lenoxSpec(tier: Tier): StripLandmarkSpec {
     farCost: cost(16 * 1024, 100, 1),
     nearCost: tier === 'low' ? cost(640 * 1024, 3600) : cost(1344 * 1024, 7500),
     build: near => lenoxForm(tier, near),
-    cars: { cost: tier === 'low' ? cost(96 * 1024, 44500, 3) : cost(224 * 1024, 112500, 7), list: () => lenoxCars(tier) },
+    cars: { cost: tier === 'low' ? cost(96 * 1024, 43500, 3) : cost(224 * 1024, 110500, 7), list: () => lenoxCars(tier) },
   };
 }
