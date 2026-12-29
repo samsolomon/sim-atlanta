@@ -12,9 +12,9 @@ Branch `samsolomon/parked-cars`. **Lenox's cars are wired into the Buckhead stri
 | `web/scripts/tiles/park-lenox.mjs`, `pipeline/scripts/tile_stalls.py` | The two steps that write that list |
 | `fadeByTrip` in `web/src/vignette/vehicles.ts` | The fade patch road traffic and parked cars now share |
 
-## Downtown, live
+## Downtown
 
-Branch `samsolomon/parked-cars-catalogue` (step 2, PR 1). The 34 cars on three garage roofs are dealt from every approved car model. Step 1 (#1430) put the first kit cars there.
+Branch `samsolomon/parked-cars-catalogue` (step 2, PR 1). The 34 cars on three garage roofs are dealt from every approved car model. Step 1 (#1430) put the first kit cars there; it is on main but not live yet: visitors still have release 83, without it.
 
 [Close, day](../log/parked-cars/downtown-close-day.jpg) · [Close, night](../log/parked-cars/downtown-close-night.jpg) · [As visitors see it, day](../log/parked-cars/downtown-day.jpg) · [Night](../log/parked-cars/downtown-night.jpg) · [Every parked body beside its road model](../log/parked-cars/light-bodies.jpg)
 
@@ -48,10 +48,11 @@ A draw-by-draw comparison of the last two views found every draw equal to main's
 ### Still to know
 
 - **Atlantic deck, off for visitors:** its six High-only cars are dealt the same way, and [stand clear in their bays](../log/parked-cars/atlantic-deck.jpg). At night they are almost lost in the shade.
-- **Lenox is unchanged** apart from two grilles a few centimetres narrower (below): same places and models on both tiers.
-- **Lamps and grille lie in one plane**, so they may not overlap or they would flicker. Five cars had overlaps, two of them (compact SUV, full-size SUV) live since step 1. All are cut clear, and a test holds it.
+- **Lenox is unchanged** apart from two grilles a few centimetres narrower and the F-150's bed rail (below): same places and models on both tiers.
+- **Lamps and grille lie in one plane**, so they may not overlap or they would flicker. Five cars had overlaps, two of them (compact SUV, full-size SUV) on main since #1430, though not live. The others were the minivan, compact crossover and three-row SUV. All are cut clear, and a test holds it: [each body, before and after](../log/parked-cars/grilles.jpg). Only the light parked bodies changed; moving traffic draws its own road models.
 - **No phone was used.**
-- **Seen, not changed:** from 45 m, closer than visitors can get, a few dark dashes show along the white Tacoma's bed rail. The Landmark's aisles are drawn only 1.7 m wide.
+- **The dashes along the white Tacoma are gone.** The ink pass was tracing a real step: beside the cab, the top panel stood up to 3.4 cm above the body side. The two now meet, on the F-150 too, and a test holds it: [before and after](../log/parked-cars/tacoma-rail.jpg).
+- **Seen, not changed:** The Landmark's aisles are drawn only 1.7 m wide.
 - **Next:** Lenox from the catalogue (PR 2: 3 shapes on Low, up to 10 on High if the join budget and 98 programs allow, neighbouring lots with different sets), then the 266 old sedans on ten decks (#1418).
 - **Deploy:** `pnpm data:bake`, which now runs `pnpm data:cars` first, then a `web/dist` rebuild. No new data download.
 

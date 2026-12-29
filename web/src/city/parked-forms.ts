@@ -135,18 +135,20 @@ export function lightGeometry(o: Outline): BufferGeometry {
   // Tops: hood ahead of the glass, deck behind it. The shelf under the cabin closes the shoulders.
   const across = (i: number): V[] => [shoulder(i, -1), shoulder(i, 1)];
   const lid = (a: V[], b: V[], colour = PAINT, smooth?: string) => quad([a[0], a[1], b[1], b[0]], colour, away, smooth);
+  const beltAt = (at: number) => at <= z[1] ? mix(o.top[0], o.top[1], (at - z[0]) / (z[1] - z[0])) : mix(o.top[1], o.top[2], (at - z[1]) / (z[2] - z[1]));
   if (bed) {
-    const from = z[0] + bed.rail, to = cabin[0] - .16, inner = w - .035 - bed.rail, y = o.top[0], below: V = [0, 3, (from + to) / 2];
-    const rim: V[] = [[-inner, y, from], [inner, y, from], [inner, y, to], [-inner, y, to]], floor = rim.map(([a, , c]): V => [a, bed.floor, c]);
+    // The rails end at the shoulder's own height by the cab: a step there inks as a dashed line along the truck.
+    const from = z[0] + bed.rail, to = cabin[0] - .16, inner = w - .035 - bed.rail, y = o.top[0], end = beltAt(to), below: V = [0, 3, (from + to) / 2];
+    const rim: V[] = [[-inner, y, from], [inner, y, from], [inner, end, to], [-inner, end, to]], floor = rim.map(([a, , c]): V => [a, bed.floor, c]);
     // Inside faces look inwards, so they are turned from a point outside each wall.
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4, m = lerp(rim[i], rim[j], .5);
       quad([rim[i], rim[j], floor[j], floor[i]], SHADE, [m[0] * 3, y, m[2] + 3 * (m[2] - (from + to) / 2)]);
     }
     quad(floor, '#5d6266', [0, 0, below[2]]);
-    for (const s of [-1, 1]) quad([[s * (w - .035), y, z[1]], [s * inner, y, z[1]], [s * inner, y, to], [s * (w - .035), y, to]], BLACK);
+    for (const s of [-1, 1]) quad([[s * (w - .035), y, z[1]], [s * inner, y, z[1]], [s * inner, end, to], [s * (w - .035), end, to]], BLACK);
     quad([shoulder(0, -1), shoulder(0, 1), [w - .035, y, z[1]], [-w + .035, y, z[1]]], PAINT);
-    lid([[-w + .035, y, to], [w - .035, y, to]], across(2));
+    lid([[-w + .035, end, to], [w - .035, end, to]], across(2));
   } else {
     lid(across(0), across(1), PAINT, 'deck');
     lid(across(1), across(2), PAINT, 'deck');
@@ -155,7 +157,6 @@ export function lightGeometry(o: Outline): BufferGeometry {
   lid(across(3), across(4), PAINT, 'hood');
 
   // Cabin: a tapered box between the two glasses. The roof falls a little to each end.
-  const beltAt = (at: number) => at <= z[1] ? mix(o.top[0], o.top[1], (at - z[0]) / (z[1] - z[0])) : mix(o.top[1], o.top[2], (at - z[1]) / (z[2] - z[1]));
   const foot = (at: number, s: number): V => [s * (w - .07), beltAt(at) - .01, at];
   const head = (at: number, s: number): V => [s * o.roofWidth, o.roof - .035, at];
   const crown = mix(cabin[1], cabin[2], .55), roofColour = o.roofColour ?? PAINT, over: V = [0, 1.2, (cabin[1] + cabin[2]) / 2];

@@ -71,6 +71,19 @@ it.each(Object.keys(cars).filter(id => outlineOf(id)?.grille))('keeps the grille
   expect(wide <= ends[1] - .045 - run || lo >= high || hi <= low).toBe(true);
 });
 
+it.each(Object.keys(cars).filter(id => outlineOf(id)?.bed))('leaves no step along the cab of %s', id => {
+  // Every top corner on the shoulder line lies on it, from the bed to the windscreen.
+  const o = outlineOf(id)!, rear = -o.half + o.corner[0], p = lightGeometry(o).getAttribute('position');
+  let seen = 0;
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, at] = [p.getX(i), p.getY(i), p.getZ(i)];
+    if (Math.abs(Math.abs(x) - o.width + .035) > 1e-3 || at < rear || at > o.cabin[3] + 1e-3 || y < 1) continue;
+    expect(y).toBeCloseTo(o.top[1] + (o.top[2] - o.top[1]) * (at - rear) / (o.cabin[3] - rear), 2);
+    seen++;
+  }
+  expect(seen).toBeGreaterThan(4);
+});
+
 it('refuses a body that does not match its road model', () => {
   expect(strays(OUTLINES.sedan, lowBody(cars.minivan)).length).toBeGreaterThan(3);
 });
