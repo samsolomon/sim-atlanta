@@ -51,3 +51,32 @@ it('keeps ink and follows season changes and ground swaps in the row behind 20th
   draw(tree,true);
   expect(ink).toBe(2);
 });
+
+it('skips South behind the camera and brings back every batch immediately on a turn', () => {
+  const batch = () => new Mesh(new BoxGeometry(2800,120,800).translate(400,0,-4500), new MeshLambertMaterial());
+  const board = batch(), buildings = batch(), yard = batch(), other = batch();
+  const skirt = batch();
+  board.add(skirt);
+  skirt.geometry.setDrawRange(3, 24);
+  buildings.userData.building = true;
+  buildings.castShadow = true;
+  const yards = new Group().add(yard);
+  yards.userData.perf = 'landscape';
+  cullBrookwood(board, new Group().add(buildings, yards, other), 'brookwood-south');
+  const camera = new PerspectiveCamera(22,384/692,1,40000);
+  camera.position.set(1000,320,-6000);
+  for (const north of [true,false,true]) {
+    camera.lookAt(1000,0,north ? -6400 : -4500);
+    camera.updateMatrixWorld();
+    for (const mesh of [board,skirt,buildings,yard,other]) {
+      const count = mesh === skirt ? 24 : Infinity;
+      const args = [{} as WebGLRenderer,new Scene(),camera,mesh.geometry,mesh.material,new Group()] as const;
+      mesh.onBeforeRender(...args);
+      expect(mesh.geometry.drawRange.count).toBe(north && mesh !== other ? -1 : count);
+      mesh.onAfterRender(...args);
+      expect(mesh.geometry.drawRange.count).toBe(count);
+      expect(mesh.visible).toBe(true);
+    }
+    expect(buildings.castShadow).toBe(true);
+  }
+});
