@@ -241,6 +241,29 @@ class StripTest(unittest.TestCase):
 
 
 class StreetTest(unittest.TestCase):
+    def test_mall_paving_is_colour_only_and_goes_on_after_the_heights(self):
+        import inspect
+        from PIL import Image
+        from tile_paving import LOT, forecourts
+        left, top = 2350, -11250
+        image = Image.new('RGB', (700, 1300), '#b5bd97')
+        forecourts(image, left, top)
+        at = lambda x, z: '#%02x%02x%02x' % image.getpixel((x-left, z-top))
+        # A lot, a drive and a garage apron at each mall, then lawn outside both sites.
+        for spot in ((2700, -10580), (2540, -10500), (2730, -10350), (2745, -10880), (2850, -11090), (2480, -11020)):
+            self.assertEqual(at(*spot), LOT, spot)
+        for spot in ((2470, -10170), (2400, -11200)):
+            self.assertNotEqual(at(*spot), LOT, spot)
+        malls = json.loads((Path(__file__).with_name('tile_malls.json')).read_text())['malls']
+        self.assertTrue(all(sh.Polygon(p[0], p[1:]).is_valid for m in malls for p in m['rings']))
+        beds = [sh.Polygon(r).representative_point() for m in malls for p in m['rings'] for r in p[1:] if sh.Polygon(r).area > 60]
+        self.assertGreater(len(beds), 10)
+        for bed in beds:
+            self.assertNotEqual(at(int(bed.x), int(bed.y)), LOT, bed)
+        bake = inspect.getsource(__import__('tile_strip')._bake)
+        self.assertLess(bake.index('surface.surface('), bake.index('forecourts('))
+        self.assertLess(bake.index('forecourts('), bake.index('reserve(civil'))
+
     def test_inferred_aisle_extents_avoid_footprints_cuts_and_upper_decks(self):
         from tile_paving import parking
         roads = [dict(cls='service', sub='parking_aisle', raised=high, pts=[(x,-10100),(x,-10000)])

@@ -60,7 +60,8 @@ def main():
         beds = sh.union_all(beds).buffer(-.6).buffer(.6).intersection(site)
         beds = [sh.Polygon(p.exterior, [h for h in p.interiors if sh.Polygon(h).area > HOLE]).simplify(.4)
                 for p in sh.get_parts(beds) if p.area > SMALL]
-        paved = site.difference(sh.union_all(beds))
+        # On the 0.1 m grid the file stores, so rounding cannot make an outline cross itself.
+        paved = sh.set_precision(site.difference(sh.union_all(beds)), .1)
         parts = [p for p in sh.get_parts(paved) if p.area > SMALL]
         rings = [[[[round(x, 1), round(z, 1)] for x, z in r.coords[:-1]] for r in (p.exterior, *p.interiors)] for p in parts]
         out.append(dict(name=name, rings=rings))
