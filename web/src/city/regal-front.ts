@@ -31,14 +31,14 @@ export const frontDims = {
 };
 
 const STUCCO = '#e6dcc6', TRIM = '#f1ebdc', FLANK = '#dcc8a6', ROOF = '#9a968c', GLASS = '#3f5870', MULLION = '#a9bcc8',
-  VAULT = '#8aa6b8', FRAME = '#dfe3e4', BLACK = '#1f2023', SCREEN = '#4631b8', SOFFIT = '#77705f', SHOP = '#38485a';
+  VAULT = '#8aa6b8', FRAME = '#dfe3e4', BLACK = '#1f2023', SCREEN = '#252a38', SOFFIT = '#77705f', SHOP = '#38485a';
 
 /**
  * The theatre front of the Atlantic Station Regal on 19th Street: a blank cream stucco wall with a
  * stepped parapet, the half-round window under a thick arch, the glass barrel vault over the
  * entrance and the curved marquee. It draws the theatre's own parts of the retail shell; their
  * footprints and heights stay mapped, and the shell's id and other parts are unchanged. The
- * marquee's screen is one plain deep blue-violet: no advertisements, lettering or motion, and no
+ * marquee's screen is one plain colour, near-black navy by day and a dim teal when lit: no advertisements, lettering or motion, and no
  * property emblem.
  */
 export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: GroundGrid, quality: 'low' | 'high') {
@@ -262,7 +262,7 @@ export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: 
     built.group.add(mesh);
     return mesh;
   };
-  const glazing = lit(glass, '#ffb366', 'regal glass'), video = lit(screen, SCREEN, 'regal screen');
+  const glazing = lit(glass, '#ffb366', 'regal glass'), video = lit(screen, '#1f5a6e', 'regal screen');
   // Dark at every probe when the row loads after closing time: named runs, or they would merge.
   lamps.userData.nightRun = 'regal lamps';
   lamps.userData.noMass = true;
@@ -275,7 +275,7 @@ export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: 
     setNight: (night: number) => {
       built.setNight(regalNight(night));
       glazing.material.emissiveIntensity = regalNight(night) * 0.16;
-      video.material.emissiveIntensity = regalNight(night) * 0.55;
+      video.material.emissiveIntensity = regalNight(night) * 0.25;
     },
   };
 }
