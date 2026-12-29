@@ -311,6 +311,57 @@ Run `pnpm data:bake`, rebuild, and bake the strip pack again. A pack baked from 
 `street-spots.json` or before this change has its light pools where the old lamps stood: a pool
 with no lamp, and a lamp with no pool. Bake 2 covers it. No test compares a pack with the list.
 
+## The live map, main against this branch (29 December)
+
+The pool terms in `dormancy.ts` and `terrain/model.ts` change the shader of every ground, so both
+now sit behind `if (uSheetPools > .5)`: a live ground runs no `pow()` or luminance test. Strip
+off, main at 9a2a39f4a against 9128f8567, each with its own data bake. Program counts match (82 and
+83 on Low, 96 on High). The cache keys differ, as the shader source does.
+
+[All 24 pairs](../log/buckhead-lamps/live-map-main-vs-head.webp): Piedmont Park, downtown and the
+Botanical Garden beds, July and January, 2 PM and 9:11 PM, Low and High, film grain off. Pixels of
+1280 × 740 that differ, against main and against a second capture of this branch:
+
+| Tier | View | When | Against main | of them over 16 levels | Same build twice |
+|---|---|---|---:|---:|---:|
+| Low | Piedmont | July, 2 PM | 10,446 | 43 | 0 |
+| Low | Downtown | July, 2 PM | 0 | 0 | 0 |
+| Low | Beds | July, 2 PM | 35,590 | 2 | 0 |
+| Low | Piedmont | July, 9:11 PM | 0 | 0 | 0 |
+| Low | Downtown | July, 9:11 PM | 73 | 0 | 0 |
+| Low | Beds | July, 9:11 PM | 1 | 0 | 9,486 |
+| Low | Piedmont | January, 2 PM | 1 | 0 | 0 |
+| Low | Downtown | January, 2 PM | 3,570 | 0 | 3,619 |
+| Low | Beds | January, 2 PM | 3,415 | 0 | 0 |
+| Low | Piedmont | January, 9:11 PM | 0 | 0 | 0 |
+| Low | Downtown | January, 9:11 PM | 0 | 0 | 0 |
+| Low | Beds | January, 9:11 PM | 0 | 0 | 6,907 |
+| High | Piedmont | July, 2 PM | 119,952 | 154 | 121,314 |
+| High | Downtown | July, 2 PM | 149,845 | 244 | 153,617 |
+| High | Beds | July, 2 PM | 33,867 | 25 | 38,130 |
+| High | Piedmont | July, 9:11 PM | 26,027 | 4 | 25,782 |
+| High | Downtown | July, 9:11 PM | 58,669 | 90 | 58,079 |
+| High | Beds | July, 9:11 PM | 8,790 | 0 | 9,851 |
+| High | Piedmont | January, 2 PM | 101,074 | 147 | 101,804 |
+| High | Downtown | January, 2 PM | 120,309 | 62 | 117,433 |
+| High | Beds | January, 2 PM | 30,390 | 3 | 26,651 |
+| High | Piedmont | January, 9:11 PM | 13,669 | 12 | 13,629 |
+| High | Downtown | January, 9:11 PM | 38,017 | 161 | 38,282 |
+| High | Beds | January, 9:11 PM | 5,505 | 0 | 4,976 |
+
+High never draws the same frame twice; its differences from main are the size of its own. Four Low
+views were captured three more times from each build. Each settles into two or three images on
+its own:
+
+| Low view | This branch against main, closest pair | Between captures of one build |
+|---|---:|---:|
+| Beds, July 2 PM | 6 px, none over 16 | up to 35,584 px |
+| Piedmont, July 2 PM | 2 px, none over 16 | up to 6,038 px |
+| Beds, January 2 PM | 2 px, none over 16 | up to 27,382 px |
+| Beds, January 9:11 PM | 0 px | 6,907 px |
+
+So no difference is traced to the change. No phone has run it yet.
+
 ## Build log entry, for the PR body
 
 The coordinator collects these in one docs-only PR.
