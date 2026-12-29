@@ -86,7 +86,7 @@ Perf lock jobs, untimed, EST, end times (queue time included): strip-off build 1
 
 - `/?view=city&clean&cam=2611,-10468,209,72,170`, Low and High, day (`t=2027-01-08T14:04:00-05:00`) and night (`21:11`): the old shell is gone and the patio and entrance meet the ground.
 - `/?view=city&clean&cam=2560,-10420,75,66,150` and `cam=2560,-10438,145,62,150`: the west block and its patio, same tiers and times.
-- `STRIP_WORLD=<fresh world> python -m unittest test_tile_strip`: the building total allows for the skipped shells, and no roof covers a point inside any of the seven. Tried on the old pin (fails), on a copy with the seven removed (passes) and on a copy that swaps one back in for another building (fails).
+- `STRIP_WORLD=<fresh world> python -m unittest discover -s pipeline/scripts -p test_tile_strip.py`: the building total allows for the skipped shells, and no roof covers a point inside any of the seven. Tried on the old pin (fails), on a copy with the seven removed (passes) and on a copy that swaps one back in for another building (fails).
 
 ## Not checked
 
