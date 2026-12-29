@@ -215,6 +215,7 @@ import { createImperialHotel } from './imperial-hotel';
 import { createCandler } from './candler';
 import { createEquitable } from './equitable';
 import { createOlympia } from './olympia-building';
+import { setRegalClock } from './regal-sign';
 import { createGrady } from './grady';
 import { createStateFarmArena } from './state-farm-arena';
 import { createCongressCenter } from './congress-center';
@@ -3311,6 +3312,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (ghostsLive) xrayOthers(xray, states);
     else xraySelf.length = 0;
     const sceneTime = options.clockMs();
+    if (setRegalClock(sceneTime)) nightDirty = true; // applied next frame
     if (__CITY_STRIP__) bridge?.way?.advanceArmour(sceneTime);
     // Only while the downtown freight train is selected or followed (Sam: ghosts only for a selection).
     const picked = options.follow?.vehicle ?? options.selected?.() ?? null;

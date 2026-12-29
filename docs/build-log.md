@@ -8101,6 +8101,26 @@ We could still pair 32 of the 35 occupied squares. Each half keeps its own visib
 The City already had shaped cars. East Portal still drew the old boxes, including the ones in the parking decks. The sedan, hatchback, SUV, pickup and two halves of the semi now come from the same models we built for the streets and the Model Lab. The art map takes its sprites from those models too.
 
 The old scene submitted every reserved instance, even the empty parking stalls. At the daylight camera there were 611 parked cars in 714 stalls, and at night there were just 97. Packing the occupied slots cut Low's daylight frame from 7.75 million submitted triangles to 2.34 million. High uses the details that hold up close, and its daylight figure went from 7.75 million to 8.67 million. The lamps and silhouettes kept the same draw and shader counts, and both held 16.7 ms median frames on the Studio.
+## 2026-12-28 · A name over the cinema door
+
+![REGAL lit on the Atlantic Station front](log/regal-sign/across-night.jpg)
+
+The Atlantic Station cinema now carries its own name: the orange badge and word over the entrance, and a slim upright blade at the west end. It is hand-drawn from polygons, 160 triangles on phones and 319 on desktop, with no texture. It lights at dusk and goes dark at midnight, which is our estimate of the cinema's evening and not a live schedule.
+
+The surprise was the back of the blade. The photo we planned from shows one side only. A December 2025 Street View from the other direction shows the same letters, so both sides have them. The other catch was a parapet. The sign cleared the mapped 10 m roof of the entrance bay, but the drawn roof has a 1.1 m rim on top, which cut off the bottom of the letters until we raised it.
+
+[Photos, estimates and counts](handoffs/regal-sign.md) · Refs #1370
+
+## 2026-12-28 · A front for the cinema
+
+The Regal sign floated across rows of small apartment windows, because the whole 18-part retail
+shell drew with one generic wall. The theatre's five parts now have their own front: blank cream
+stucco, a half-round window under a thick arch, a glass vault and a curved marquee. The other
+parts are untouched. The catch was the rooftop equipment: it comes from one random sequence per
+building, so a replaced part still makes its draws and then emits nothing.
+
+![The theatre front from the angle of the 2023 photo](log/regal-sign/match-day.jpg)
+
 ### 2026-12-28 · The white blocks on the Connector
 
 Sam saw that City's box truck was a blank white block while the vans had door lines. Its detail was too fine to read in the close form, and the Low form had none. The box now has aluminium posts and rails, roof edge rails and a roll-up door in both forms, and the semi's trailer has posts, seams, swing doors and lamps. All of it is flat colour: 42 more triangles on a Low box truck, 64 on High and 114 on a semi, with no new draw or program.

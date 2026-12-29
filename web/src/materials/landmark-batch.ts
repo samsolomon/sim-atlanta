@@ -495,7 +495,9 @@ export interface BatchStats {
   lodMaxStepMs: number;
 }
 
-interface Member { mesh: Mesh; root: Object3D; bake: Color | null; day: string; run: string }
+/** `own` is the mesh's `userData.nightRun`: a name keeping its light apart from every other mesh's,
+ * for a light that can read dark at every probe (a venue that is closed when the area loads). */
+interface Member { mesh: Mesh; root: Object3D; bake: Color | null; day: string; run: string; own: string }
 /** Meshes that look alike at every probe: drawn as one range with one material. */
 /**
  * `source` is the landmark's own material, which its setNight drives; `material` draws, synced from
@@ -611,7 +613,7 @@ export function* buildLandmarkBatches(entries: readonly LandmarkEntry[], contain
       const cell: [number, number] = [Math.floor(center.x / cellM), Math.floor(center.z / cellM)];
       const k = `${cell}#${classKey(mesh, !!bake)}`;
       (classes.get(k) ?? classes.set(k, { cell, members: [] }).get(k)!).members.push(
-        { mesh, root, bake, day: looks[looks.length - 1], run: looks.join(';') });
+        { mesh, root, bake, day: looks[looks.length - 1], run: looks.join(';'), own: String(mesh.userData.nightRun ?? '') });
       stats.candidates++;
     });
     yield 'landmark probe';
@@ -631,7 +633,7 @@ export function* buildLandmarkBatches(entries: readonly LandmarkEntry[], contain
   const ordered = [...classes.values()].sort((a, b) => minId(a) - minId(b));
   for (const { cell, members } of ordered) {
     if (members.length < 2) { skip('alone in its cell', members[0].mesh, members[0].root); continue; }
-    members.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.run < b.run ? -1 : a.run > b.run ? 1 : 0);
+    members.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.run < b.run ? -1 : a.run > b.run ? 1 : a.own < b.own ? -1 : a.own > b.own ? 1 : 0);
     // A big class takes several steps: its parts a few at a time, then the merge.
     const parts: BufferGeometry[] = [];
     let vertices = 0;
@@ -698,7 +700,7 @@ export function* buildLandmarkBatches(entries: readonly LandmarkEntry[], contain
       const spans: { first: Member; start: number; end: number }[] = [];
       for (let i = range.from, start = range.start; i < range.to;) {
         const first = members[i], s0 = start;
-        while (i < range.to && members[i].run === first.run) start += counts[i++];
+        while (i < range.to && members[i].run === first.run && members[i].own === first.own) start += counts[i++];
         spans.push({ first, start: s0, end: start });
       }
       // Every member must match the facade settings, not just the class's first: the class key

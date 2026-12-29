@@ -78,6 +78,8 @@ import { createHanoverHouse, hanoverHouseId } from '../city/hanover-house';
 import { createMarriottSuites, marriottSuitesId } from '../city/marriott-suites';
 import { createMaaMidtown, maaMidtownId } from '../city/maa-midtown';
 import { create271Seventeenth, seventeenth271Id } from '../city/271-seventeenth';
+import { createRegalFront } from '../city/regal-front';
+import { regalParentId } from '../city/regal-sign';
 import { createRegionsPlaza, regionsPlazaId } from '../city/regions-plaza';
 import { createNorfolkSouthern, norfolkSouthernId } from '../city/norfolk-southern';
 import { createVireo, vireoId } from '../city/vireo';
@@ -632,6 +634,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       : site.id === marriottSuitesId ? createMarriottSuites(sceneryCity.buildings, site, grid)
       : site.id === maaMidtownId ? createMaaMidtown(sceneryCity.buildings, site, grid)
       : site.id === seventeenth271Id ? create271Seventeenth(sceneryCity.buildings, site, grid)
+      : site.id === regalParentId ? createRegalFront(sceneryCity.buildings, site, grid, options.quality)
       : site.id === regionsPlazaId ? createRegionsPlaza(sceneryCity.buildings, site, grid)
       : site.id === norfolkSouthernId ? createNorfolkSouthern(sceneryCity.buildings, site, grid)
       : site.id === vireoId ? createVireo(sceneryCity.buildings, site, grid)
