@@ -144,6 +144,8 @@ Triangle prices did not change. The station footbridge over GA 400 near z −106
 
 **Round 2.** In the section view one Lenox rail had a 16 cm gap at the southwest portal, because the bore ended on the station's section and the approach started square to its track. Both now share the same corners at both portals, held by a test. This is Lab context only, so nothing City draws changed.
 
+- Rebased on main `e52403336` after review round 2, no code changes. On main `9059b0c39`, the full web suite passed 3,896 with 3 failures from a busy test port, rail-kit tests, types and the strip-off build (45 outputs, 0 leaks) passed. The three were rerun alone. On this head: City tile and rail-kit tests and types.
+
 ## Not checked
 
 - City stills come from a scratch pack, a review-only hook and stand-in ballast. No ground audit or `test:perf`. Nothing is wired in, and the yields need the shared strip rebake. Draws, programs and heap in City are design figures.
