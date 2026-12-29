@@ -9,10 +9,14 @@ it('rejects deck geometry, probes and worker strings in the visitor build', () =
   ])).toHaveLength(3);
 });
 
-it('rejects the parked-car kit in the visitor build', () => {
+it('lets downtown share the parked-car kit, but not the drawer, near form or list only the strip uses', () => {
   expect(stripLeaks([
     { type: 'chunk', fileName: 'assets/a.js', modules: { '/src/city/parked-cars.ts': { renderedLength: 2 } } },
     { type: 'chunk', fileName: 'assets/b.js', modules: { '/src/city/parked-forms.ts': { renderedLength: 2 } } },
+  ])).toEqual([]);
+  expect(stripLeaks([
+    { type: 'chunk', fileName: 'assets/a.js', modules: { '/src/city/parked-near.ts': { renderedLength: 2 } } },
+    { type: 'chunk', fileName: 'assets/b.js', modules: { '/src/city/tiles/lenox-cars.ts': { renderedLength: 2 } } },
     { type: 'chunk', fileName: 'assets/c.js', modules: {}, code: 'this.name="Parked cars"' },
   ])).toHaveLength(3);
 });
