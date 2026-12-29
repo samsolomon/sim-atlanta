@@ -218,6 +218,6 @@ ${SIDING_GLSL}
     // is black. Other builds drop this, so their shader is untouched.
     if (typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__) sh.fragmentShader = sh.fragmentShader.replace(
       'nightColour * litWin * uNight * litLevel + vGlow;', m => m + `
-        if (vBase < -30000.0) totalEmissiveRadiance += max(diffuseColor.rgb, vec3(0.4)) * pow(vec3(1.0, 0.769, 0.502) * ((vBase + 32000.0) / 1000.0), vec3(2.2)) * uNight * 2.2;`);
+        if (vBase < -30000.0) totalEmissiveRadiance += max(diffuseColor.rgb, vec3(0.4)) * pow(vec3(1.0, 0.769, 0.502) * (max(vBase + 32000.0, 0.0) / 1000.0), vec3(2.2)) * uNight * 2.2;`);
   };
 }
