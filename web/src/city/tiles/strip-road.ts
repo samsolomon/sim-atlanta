@@ -33,8 +33,10 @@ export function roadCost(spec: RoadPacket) {
 
 /** Page memory the road gives back once its five vertex arrays are on the graphics card. */
 export const releasedBytes = (spec: RoadPacket) => 21*spec.vertices;
-/** Page memory a restore needs: the packet, and the two arrays that are not in it. The index lists are still here. */
+/** Page memory a restored road holds until its upload: the packet, and the two arrays that are not in it. The index lists are still here. */
 export const restoreBytes = (spec: RoadPacket) => spec.bytes + 3*spec.vertices;
+/** And while the packet arrives. The server may send it in one piece, which then stands beside the buffer it is copied to. */
+export const restorePeak = (spec: RoadPacket) => restoreBytes(spec) + spec.bytes;
 
 /** The packet's vertices as arrays. They go to the graphics card once and are not read again. */
 function read(spec: RoadPacket, data: ArrayBuffer) {

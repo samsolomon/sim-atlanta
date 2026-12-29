@@ -82,6 +82,8 @@ export class Bridge implements StripHost {
   driver?: Driver;
   private controller?: AbortController;
   private retry?: ReturnType<typeof setTimeout>;
+  /** The last try for these squares failed, and none is under way. */
+  private missed = false;
   private north = false;
   private desired?: { x: number; z: number };
   private opening = true;
@@ -247,6 +249,7 @@ export class Bridge implements StripHost {
   refresh() {}
   private cancel() {
     clearTimeout(this.retry);
+    this.missed = false;
     this.controller?.abort();
     this.controller = undefined;
   }
@@ -257,8 +260,8 @@ export class Bridge implements StripHost {
   }
   watchContext(canvas: EventTarget) {
     this.runtime.watchContext(canvas,{ room: () => this.reclaim(),
-      // As in resumeDetail: a camera that stands still never asks for its squares again.
-      done: () => { if (this.desired && !this.runtime.detail) this.move(this.desired.x,this.desired.z,false); } });
+      // As in resumeDetail: a camera that stands still never asks for its squares again. A load under way is left alone.
+      done: () => { if (this.desired && !this.runtime.detail && (this.missed || !this.controller)) this.move(this.desired.x,this.desired.z,false); } });
   }
   move(x: number, z: number, overview: boolean) {
     this.north = z <= this.mask[3]-20 || (this.north && z < this.mask[3]);
@@ -273,6 +276,7 @@ export class Bridge implements StripHost {
         return;
       }
       const ledger = this.runtime.selection;
+      this.missed = false;
       try {
         if (this.hasTraffic && !reserveStreet(ledger,true)) throw Error('Street budget');
         await this.runtime.select(x,z,false,signal);
@@ -280,6 +284,7 @@ export class Bridge implements StripHost {
       catch (e) {
         if (signal.aborted) return;
         trace?.('detail-miss',attempt);
+        this.missed = true;
         if (attempt === 0) this.runtime.selection.release('children');
         if (ledger.charged('street')) reserveStreet(ledger,false);
         if (attempt < 3) this.retry = setTimeout(() => void run(attempt+1), [250,1000,4000][attempt]);
