@@ -64,14 +64,17 @@ it.each(sitesToTest)('builds both %s forms and seats the ground cuts on the sign
     }
   }
   const yields = branchYields(id);
-  const sections = id === 'buckhead' ? [-124, 0, 176] : sites.lenox.portals;
+  const sections = id === 'buckhead'
+    ? Array.from({ length: 302 }, (_, i) => i - 124.5)
+    : sites.lenox.portals.flatMap(portal => Array.from({ length: 11 }, (_, i) =>
+      portal + Math.sign(portal) * (1.75 - .5 * i)));
   for (const u of sections) {
     const rails = locate(u);
     const floorLimit = Math.min(...rails.map(p => p.bed));
     for (const { x, z } of rails) {
       const covering = yields.filter(patch => pointInRing(x, z, patch.ring.map(([px, pz]) => [px, pz])));
       expect(covering.length).toBeGreaterThan(0);
-      expect(Math.min(...covering.map(patch => patch.floor(x, z)))).toBeLessThan(floorLimit - .07);
+      expect(Math.min(...covering.map(patch => patch.floor(x, z)))).toBeLessThan(floorLimit - (id === 'buckhead' ? .12 : .18));
     }
   }
   if (id === 'lenox') {
@@ -124,7 +127,7 @@ it.skipIf(!staged).each(sitesToTest)('fits six cars at every published %s call',
       for (const s of [centre - length / 2, centre + length / 2]) {
         const pose = northCar(run, s)!;
         expect(pose, pathId).not.toBeNull();
-        expect(Math.abs(frames[id].local(pose.x, pose.z)[0]), pathId).toBeLessThan(sites[id].half);
+        expect(Math.abs(frames[id].local(pose.x, pose.z)[0]), pathId).toBeLessThan(sites[id].half - 2.9);
       }
     }
   }

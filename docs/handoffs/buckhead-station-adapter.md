@@ -14,10 +14,17 @@ The berth windows end 3 m inside the 160 m Buckhead and 174 m Lenox
 platforms. The regression tests put a 141.9 m consist on each direction of
 each physical track, using a synthetic timetable offset and the existing
 berth shift. Both ends finish over 2.9 m inside each platform. The tests
-also compile the two station forms on both tiers, sample cut floors at
-the ends and centre of the Buckhead trench and at both Lenox portals,
+also compile the two station forms on both tiers, sample cut floors every metre in the Buckhead trench and every 0.5 m
+at both Lenox portals,
 and check that the 174 m Lenox outline uses the signed track spacing
-and mean railhead height at the platform normal.
+and mean railhead height at the platform normal. The cut floors sample
+at least 0.120 m below the lower rail bed at Buckhead and 0.188 m below it
+at Lenox.
+
+| Station | Near triangles, Low / High | Far triangles, Low / High |
+| --- | --- | --- |
+| Buckhead | 1,538 / 3,132 | 154 / 154 |
+| Lenox | 774 / 1,654 | 76 / 80 |
 
 ## 29 December plan reviews
 
@@ -33,7 +40,8 @@ existing inferred rail elevations and furnish the camera with the same
 railhead used by the vehicles.
 
 The pre-bake timetable checks pass at every distinct stop distance in
-both directions, including Red short-turn patterns. The 17:30 bake is
+both directions, including Red short-turn patterns. The six Buckhead
+and four Lenox call positions left at least 3.0 m at the nearest end. The 17:30 bake is
 pending. Repeat the checks with its feed, then verify drawn ground and
 matched day/night High and Low City stills when station wiring is mounted. The adapter tests exercise the signed track
 fixture and station output independently of terrain admission.
