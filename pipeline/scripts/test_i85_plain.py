@@ -28,7 +28,7 @@ class PlainDeckTest(unittest.TestCase):
         self.tri = {k: triangles(p, *SQUARES[k]) for k, p in self.plain['squares'].items()}
 
     def test_price(self):
-        self.assertLessEqual(sum(map(len, self.tri.values())), 490)
+        self.assertLessEqual(sum(map(len, self.tri.values())), 470)
 
     def test_runs_from_edge_to_edge_inside_its_squares(self):
         deck = {k: t[t[:, 0, 6] == 23].reshape(-1, 9) for k, t in self.tri.items()}
