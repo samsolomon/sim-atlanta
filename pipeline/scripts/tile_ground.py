@@ -15,6 +15,7 @@ UNDER = 2           # decimetres under a bed or tread, so grid rounding never sh
 CLEAR = 1           # decimetres of daylight kept between any ground and the tread, after rounding
 STEP = .36          # half the diagonal between the samples in a cell, so no sliver of a lane is missed
 SOUTH = -8100        # north edge of the squares whose ground City pins by hash
+OPENED = (3000, 3800, -8100, -7300)  # square 0/42/30, the one south of SOUTH whose ground may change: GA 13 under I-85
 FAR_HALF = 1.6      # metres either side of each track kept clear of the far ground: the ballast
 DIAGONAL = 7.08     # metres across a grid cell
 NORTH, EAST = -11300, 3500  # the strip's outer edges, where a run leaves it
@@ -157,15 +158,21 @@ def far_points(rail):
 
 
 
-def slopes(before, after, top):
+def slopes(before, after, top, left):
     """Slopes for the corrected ground. From SOUTH on they stay as they were: City refuses to open if the
-    Lindbergh squares' ground changes by a byte (checkRailTerrain), and their edge row borders a corrected one."""
+    Lindbergh squares' ground changes by a byte (checkRailTerrain), and their edge row borders a corrected one.
+    OPENED is the exception. City does not pin it, and its own edge stays as it was."""
     new, old = (np.array(np.gradient(np.asarray(g, float)*.1, 5)) for g in (after, before))
     first = (SOUTH-top)//5
     if first < len(after):
-        if (np.asarray(before)[max(first, 0):] != np.asarray(after)[max(first, 0):]).any():
+        x, z = np.meshgrid(left+5*np.arange(new.shape[2]), top+5*np.arange(new.shape[1]))
+        west, east, north, south = OPENED
+        # One node inside its edge, so no slope on the edge or beyond it moves.
+        open_ = (x > west+5) & (x < east-5) & (z > north+5) & (z < south-5)
+        held = (z >= SOUTH) & ~open_
+        if (np.asarray(before) != np.asarray(after))[held].any():
             raise ValueError('The ground changed south of the Lindbergh edge')
-        new[:, max(first, 0):] = old[:, max(first, 0):]
+        new[:, held] = old[:, held]
     return new
 
 

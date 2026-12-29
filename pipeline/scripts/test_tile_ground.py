@@ -75,7 +75,15 @@ class GroundTest(unittest.TestCase):
         fixed = correct(world, left, top, shipped)
         j, i = np.where(fixed != world)
         # Join (-6500), Lindbergh (-7735) and Armour Yard lie south of the first run.
-        self.assertLess(top+5*j.max(), -8100)
+        # Of the squares from there on, only 0/42/30 may change: GA 13 under I-85, clear of the square's edge.
+        x, z = left+5*i, top+5*j
+        west, east, north, south = tile_ground.OPENED
+        low = z >= -8100
+        self.assertTrue(low.any())
+        self.assertTrue(((x > west+5) & (x < east-5) & (z > north+5) & (z < south-5))[low].all())
+        pinned = re.findall(r"\['(0/\d+/\d+)','[0-9a-f]{64}'", (Path(__file__).parents[2]/'web/src/city/tiles/north-track.ts').read_text())
+        self.assertEqual(len(pinned), 2)
+        self.assertNotIn('0/42/30', pinned)         # City pins these squares' ground
         self.assertGreater(left+5*i.min(), 1900)
         # The audit agrees with the bake about which nodes a run seats and which it leaves alone.
         x, z = np.meshgrid(left+5*np.arange(901), top+5*np.arange(961))
@@ -162,13 +170,25 @@ class GroundTest(unittest.TestCase):
         before = np.rint(rng.normal(2700, 20, (41, 30)))
         after = before.copy()
         after[19, 5:9] -= 25                      # z -8105, the last corrected row
-        new, old, plain = slopes(before, after, -8200), *(np.array(np.gradient(g*.1, 5)) for g in (before, after))
+        new, old, plain = slopes(before, after, -8200, 0), *(np.array(np.gradient(g*.1, 5)) for g in (before, after))
         np.testing.assert_array_equal(new[:, 20:], old[:, 20:])
         np.testing.assert_array_equal(new[:, :20], plain[:, :20])
         self.assertTrue((plain[:, 20] != old[:, 20]).any())
         after[20, 5] -= 1
         with self.assertRaises(ValueError):
-            slopes(before, after, -8200)
+            slopes(before, after, -8200, 0)
+
+    def test_only_the_opened_square_may_change_south_of_it(self):
+        before = np.full((40, 40), 2600.)
+        for left, top, allowed in ((3100, -7700, True), (2900, -7700, False), (3100, -7280, False), (3750, -7700, False)):
+            after = before.copy()
+            after[20, 15] -= 50
+            if allowed:
+                new = slopes(before, after, top, left)
+                np.testing.assert_array_equal(new, np.array(np.gradient(after*.1, 5)))
+            else:
+                with self.assertRaises(ValueError):
+                    slopes(before, after, top, left)
 
     def test_a_rebake_drops_an_old_far_mesh(self):
         import tempfile
