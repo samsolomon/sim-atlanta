@@ -18,7 +18,7 @@ import type { TerrainCity } from '../terrain/transport-data';
 const SPAN = { minX: 2680, maxX: 3080 };
 
 /** The builder's loose triangles with shared corners stored once: about half the bytes a far row holds. */
-function welded(drawn: THREE.BufferGeometry) {
+export function welded(drawn: THREE.BufferGeometry) {
   const [position, normal, color] = ['position', 'normal', 'color'].map(name => drawn.getAttribute(name) as THREE.BufferAttribute);
   const seen = new Map<string, number>(), from: number[] = [], index = new Uint32Array(position.count);
   const key = (a: THREE.BufferAttribute, i: number) => `${a.array[3 * i]},${a.array[3 * i + 1]},${a.array[3 * i + 2]};`;

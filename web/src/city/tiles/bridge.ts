@@ -16,6 +16,7 @@ import { northWay } from './north-way';
 import { armourCost, type ArmourOptions } from './armour-draw';
 import { stripLandmarks } from './strip-landmarks';
 import { StripLandmark } from './strip-landmark';
+import { streetHeight } from './street-height';
 import { readRim } from './rim';
 import { trace } from './trace';
 
@@ -146,6 +147,8 @@ export class Bridge implements StripHost {
       const extra=armour && armourCost(armour);
       // Far forms stay with the strip; each near form reserves its own room on approach.
       const landmarks = stripLandmarks(tier);
+      if (typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__
+        && new URLSearchParams(location.search).get('cars') === 'off') for (const spec of landmarks) delete spec.cars;
       const shared = sum([sharedCost(look,tier),extra ? cost(extra.bytes,extra.triangles) : cost(0),
         ...landmarks.map(l => l.farCost)]);
       const paint = cost(Object.values(look.coverage.styles).reduce((n,ref)=>n+8*ref.bytes,0));
@@ -161,7 +164,7 @@ export class Bridge implements StripHost {
         this.wet.register(this.root);
         // Added after the wet register: City's landmarks do not darken in rain either.
         for (const spec of landmarks) {
-          const landmark = new StripLandmark(spec,this.night,runtime.selection,this.clip,undefined,this.windows);
+          const landmark = new StripLandmark(spec,this.night,runtime.selection,this.clip,undefined,this.windows,() => runtime.railAreas);
           this.landmarks.push(landmark);
           this.root.add(landmark);
         }
@@ -185,7 +188,8 @@ export class Bridge implements StripHost {
   constructor(readonly runtime: StripRuntime, readonly root: Group, readonly rows: Row[],
       readonly mask: Box, readonly night: { value: number }, private release: () => void,
       private wet = new WetMaterials(), private clip: Plane[] | null = null,
-      private readonly windows?: Material) {}
+      private readonly windows?: Material) { this.streetHeight = streetHeight(runtime, rows); }
+  readonly streetHeight: ReturnType<typeof streetHeight>;
   rim?: ReturnType<typeof readRim>;
   setWet(factor: number) { this.wet.setWet(factor); }
   driverClass(crossing: Omit<Crossing,'yieldNorth'|'reclaim'|'resumeDetail'>) {
@@ -215,7 +219,23 @@ export class Bridge implements StripHost {
   }
   height(x: number, z: number) {
     const p = this.point(x,z);
-    if (p) return nearest(this.rows,p.x,p.z)[0]?.y;
+    if (!p) return;
+    const rows = nearest(this.rows,p.x,p.z);
+    if (!this.runtime.atlas?.road) return rows[0]?.y;
+    // The pin carries one orbit height per leaf. Blend across a 320 m
+    // band, including the diagonal neighbour, independent of loaded detail.
+    const weight = (inset: number) => {
+      const t = Math.min(1,Math.max(0,.5+inset/320));
+      return t*t*(3-2*t);
+    };
+    let sum = 0, total = 0;
+    for (const {coverage:[l,t,r,b],y} of rows) {
+      if (y===undefined) continue;
+      const w = weight(Math.min(p.x-l,r-p.x))*weight(Math.min(p.z-t,b-p.z));
+      sum += w*y;
+      total += w;
+    }
+    return total ? sum/total : rows[0]?.y;
   }
   selection(x: number, z: number, overview: boolean) {
     return overview ? 'overview' : nearest(this.rows,x,z).slice(0,this.runtime.selection.tier==='low'?2:4).map(r=>r.key).join(',');
