@@ -78,7 +78,7 @@ it('keeps Low gated and refuses footings on the mains', () => {
   expect(a.mesh.geometry.index!.count).toEqual(b.mesh.geometry.index!.count);
   a.dispose();
   b.dispose();
-  const clear = freightClearance({clearFootprint: () => true} as Parameters<typeof freightClearance>[0]);
+  const clear = freightClearance({clearFootprint: () => true});
   const p = mains[0].at(0);
   expect(clear(p.x,p.z,0,-1,1,1)).toBe(false);
   expect(clear(0,-6500,0,-1,1,1)).toBe(true);

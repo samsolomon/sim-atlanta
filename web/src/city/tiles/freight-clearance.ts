@@ -4,7 +4,7 @@ import type { StripRoad } from './strip-road';
 
 // The road releases its vertex arrays on upload. Test each proposed
 // footing during assembly, while the complete near index is available.
-export function freightClearance(road?: StripRoad) {
+export function freightClearance(road?: Pick<StripRoad, 'clearFootprint'>) {
   const paths = [...mains.map(m => m.pts), ...branches.RED, ...branches.GOLD];
   return (x: number, z: number, dx: number, dz: number, across: number, along: number) => {
     const radius = Math.hypot(across, along) + 2.2;
