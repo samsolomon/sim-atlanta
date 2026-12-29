@@ -4,7 +4,7 @@ import { runSync, type Build } from '../../../web/src/core/slice';
 import sections from './sb-sections.json';
 import median from './deering-sections.json';
 import exitSections from './exit-sections.json';
-import { splitConvex } from '../../../web/src/terrain/openings';
+import { ClipScratch, splitConvex } from '../../../web/src/terrain/openings';
 type Point = [number, number, number, number]; // x, z, design Y, blend weight
 type Bounds = {minX:number; maxX:number; minZ:number; maxZ:number};
 type Face = {points:[Point,Point,Point]; bounds:Bounds; det:number; planes:((x:number,y:number,z:number)=>number)[]};
@@ -80,7 +80,7 @@ export function* gradeSouthboundSteps<T extends Mesh>(mesh:T,bounds:Bounds,far?:
   const deering=bounds.minZ===-4900 && bounds.maxZ===-4100;
   if(!east && !deering)return mesh;
   const window=east ? [1080,1540,-6300,-5870] : [-400,-240,-4900,-4575];
-  const {pos,uv,indices}=mesh, next:number[]=[], cache=new Map<string,number>();
+  const {pos,uv,indices}=mesh;
   // The distant quadtree already stitches neighbouring leaves. Sample its
   // shared vertices; a settled level must also stay below its original cap.
   if (deering && far) {
@@ -94,17 +94,34 @@ export function* gradeSouthboundSteps<T extends Mesh>(mesh:T,bounds:Bounds,far?:
     return mesh;
   }
   const stitchBlocks = new Set<number>();
+  // Most triangles pass through unchanged. Reserve their slots once.
+  const next = new Array<number>(indices.length);
+  let written = 0;
+  function triangle(a:number,b:number,c:number) {
+    next[written++]=a; next[written++]=b; next[written++]=c;
+  }
+  // Index the rounded triples without building a string for each cut. Keep
+  // collisions in insertion chains and compare all three full precision keys.
+  const heads = new Int32Array(16384).fill(-1), links:number[]=[];
+  const first = pos.length/3;
   const add=(x:number,y:number,z:number)=>{
-    const key=[x,y,z].map(n=>Math.round(n*1e7)).join(',');
-    const previous=cache.get(key);if(previous!==undefined)return previous;
-    const i=pos.length/3;pos.push(x,y,z);uv.push((x-bounds.minX)/(bounds.maxX-bounds.minX),(bounds.maxZ-z)/(bounds.maxZ-bounds.minZ));cache.set(key,i);return i;
+    const a=Math.round(x*1e7), b=Math.round(y*1e7), c=Math.round(z*1e7);
+    const slot=Math.imul(a ^ Math.imul(b,31) ^ Math.imul(c,997),0x9e3779b1) >>> 18;
+    for(let i=heads[slot];i>=0;i=links[i-first]) {
+      if(Math.round(pos[3*i]*1e7)===a && Math.round(pos[3*i+1]*1e7)===b && Math.round(pos[3*i+2]*1e7)===c) return i;
+    }
+    const i=pos.length/3;
+    links.push(heads[slot]); heads[slot]=i;
+    pos.push(x,y,z);
+    uv.push((x-bounds.minX)/(bounds.maxX-bounds.minX),(bounds.maxZ-z)/(bounds.maxZ-bounds.minZ));
+    return i;
   };
   function planArea(a:number,b:number,c:number){
     return (pos[3*b]-pos[3*a])*(pos[3*c+2]-pos[3*a+2])-(pos[3*b+2]-pos[3*a+2])*(pos[3*c]-pos[3*a]);
   }
   function emit(poly:number[]){
     for(let i=2;i<poly.length;i++){
-      if(Math.abs(planArea(poly[0],poly[i-1],poly[i]))>1e-10)next.push(poly[0],poly[i-1],poly[i]);
+      if(Math.abs(planArea(poly[0],poly[i-1],poly[i]))>1e-10)triangle(poly[0],poly[i-1],poly[i]);
     }
   }
   // starts[] indexes the same original per-block face ranges as GroundSurface.sampleScene.
@@ -123,52 +140,68 @@ export function* gradeSouthboundSteps<T extends Mesh>(mesh:T,bounds:Bounds,far?:
         row.push(add(x,sbTrialHeight(x,z,y),z));
       }
       if(j>0)for(let k=0;k<row.length;k++) {
-        next.push(previous[k],row[k],previous[k+1]);
-        if(k+1<row.length)next.push(row[k],row[k+1],previous[k+1]);
+        triangle(previous[k],row[k],previous[k+1]);
+        if(k+1<row.length)triangle(row[k],row[k+1],previous[k+1]);
       }
       previous=row;
     }
   }
   const starts=mesh.starts,oldStarts=starts?.slice(),blocks=oldStarts?oldStarts.length-1:1;
+  const scratch = new ClipScratch();
+  let pieces: number[][] = [], remain: number[][] = [];
+  const box = {minX:0,maxX:0,minZ:0,maxZ:0};
+  const nearby = new Set<Face>();
+  const collect = (key:string) => {
+    const bin = bins.get(key);
+    if (!bin) return;
+    for (let i=0;i<bin.length;i++) {
+      const b=bin[i].bounds;
+      if(box.maxX>=b.minX && box.minX<=b.maxX && box.maxZ>=b.minZ && box.minZ<=b.maxZ) nearby.add(bin[i]);
+    }
+  };
   let work = 0, splits = 0;
   for(let block=0;block<blocks;block++){
     if(east ? block%128===127 : block%256===255) yield east ? 'ground grade' : 'ground rows';
-    if(starts)starts[block]=next.length;
+    if(starts)starts[block]=written;
     const end=oldStarts?oldStarts[block+1]:indices.length;
     for(let j=oldStarts?oldStarts[block]:0;j<end;j+=3){
       // An unblocked far mesh is one long run.
       if(!oldStarts && j%384===381) yield 'far grade';
       if (east && oldStarts && ++work % 512 === 0) yield 'ground grade';
-      const abc=indices.slice(j,j+3);
-      // Scalars, not arrays: this runs for every triangle of the board.
-      const a=3*abc[0],b=3*abc[1],c=3*abc[2];
-      const box={minX:Math.min(pos[a],pos[b],pos[c]),maxX:Math.max(pos[a],pos[b],pos[c]),
-        minZ:Math.min(pos[a+2],pos[b+2],pos[c+2]),maxZ:Math.max(pos[a+2],pos[b+2],pos[c+2])};
+      const ia=indices[j],ib=indices[j+1],ic=indices[j+2];
+      const a=3*ia,b=3*ib,c=3*ic;
+      box.minX=Math.min(pos[a],pos[b],pos[c]); box.maxX=Math.max(pos[a],pos[b],pos[c]);
+      box.minZ=Math.min(pos[a+2],pos[b+2],pos[c+2]); box.maxZ=Math.max(pos[a+2],pos[b+2],pos[c+2]);
       // Include the ungraded triangle on the other side of a split edge.
       if (deering && starts && box.maxX >= window[0] && box.minX <= window[1] &&
           box.maxZ >= window[2] && box.minZ <= window[3]) stitchBlocks.add(block);
-      if(Math.abs(planArea(abc[0],abc[1],abc[2]))<1e-10||box.maxX<window[0]||box.minX>window[1]||box.maxZ<window[2]||box.minZ>window[3]){next.push(...abc);continue;}
-      const nearby=new Set<Face>();binRange(box,k=>{for(const f of bins.get(k)??[])nearby.add(f);});
-      if(deering && box.minZ > -4820 && [...nearby].some(({bounds:b}) =>
-        b.maxX>=box.minX && b.minX<=box.maxX && b.maxZ>=box.minZ && b.minZ<=box.maxZ)) {
+      if(Math.abs(planArea(ia,ib,ic))<1e-10||box.maxX<window[0]||box.minX>window[1]||box.maxZ<window[2]||box.minZ>window[3]){triangle(ia,ib,ic);continue;}
+      nearby.clear();
+      binRange(box,collect);
+      if(!nearby.size){triangle(ia,ib,ic);continue;}
+      scratch.reset();
+      const abc=scratch.face();
+      abc.push(ia,ib,ic);
+      if(deering && box.minZ > -4820) {
         exitFace(abc);
         continue;
       }
-      let pieces=[abc];
+      pieces.length=1; pieces[0]=abc;
       for(const f of nearby){
-        const b=f.bounds;if(box.maxX<b.minX||box.minX>b.maxX||box.maxZ<b.minZ||box.minZ>b.maxZ)continue;
-        const remain:number[][]=[];
+        while(remain.length)remain.pop();
         for(const p of pieces){
           if (east && ++splits % 128 === 0) yield 'grade cuts';
-          const {inside,outside}=splitConvex(p,f.planes,pos,add);remain.push(...outside);
+          const {inside,outside}=splitConvex(p,f.planes,pos,add,scratch);remain.push(...outside);
           if(inside)emit(inside.map(i=>{const x=pos[3*i],y=pos[3*i+1],z=pos[3*i+2];return add(x,blended(f,x,z,y),z);}));
         }
-        pieces=remain;if(!pieces.length)break;
+        const previous=pieces; pieces=remain; remain=previous;
+        if(!pieces.length)break;
       }
       for(const p of pieces)emit(p);
     }
   }
-  if(starts)starts[blocks]=next.length;
+  next.length=written;
+  if(starts)starts[blocks]=written;
   mesh.indices=next;
   if (starts && stitchBlocks.size) {
     const fitted = {pos, uv, indices: next, starts};

@@ -11,7 +11,7 @@ import type { Tier } from '../model/types';
 import { runSync, type Build } from '../core/slice';
 import { appendWoodruffWall, woodruffLot } from './woodruff-shopfronts';
 import { parkingDeckSteps } from './parking-deck';
-import { Builder, cellRandom, compactAttributes, hashStr, Line, pointInRing, rng, segDist, type P2 } from './geom';
+import { Builder, buildingGeometry, cellRandom, compactAttributes, hashStr, Line, pointInRing, rng, segDist, type P2 } from './geom';
 import { groundLiftedParts } from './parts';
 import { leafState } from './time';
 import { AZALEA_COLOURS, azaleaBloom, BLOOM_COLOURS, BLOOM_SHARE, crownBloom, DEEP_LEAVES, FRESH_LEAF, summerDepth, freshness, MAGNOLIA_TOP, treeKind, winterWood } from '../landscape/season';
@@ -33,6 +33,8 @@ export interface VBuildingPart {
   h: number;
   minH?: number;
   plantedRoof?: boolean;
+  /** A landmark draws this part: the shell emits nothing for it, and every other part stays as it was. */
+  replaced?: boolean;
   /** Height source: a `height` tag is reported, levels are inferred, defaults are illustrative. */
   tier: 'reported' | 'inferred' | 'illustrative';
 }
@@ -904,7 +906,7 @@ export class World {
   *buildingSteps(foundationY?: (building: VBuilding) => number | null, maxRoofUnits = 8, finishFor?: (building: VBuilding) => BuildingFinish | undefined, quality: 'low' | 'high' = 'high',
     /** Also fill farBoxes (city/far-board.ts). Off by default: a near build (house tiles) never draws
      * them, and the oriented-box fit is about a third of its cost. */
-    withFarBoxes = false) {
+    withFarBoxes = false, perHouse = false) {
     const b = new Builder();
     const shopLights = new Builder();
     const warmWash = new Builder();
@@ -951,7 +953,7 @@ export class World {
     for (const bd of this.data.buildings) {
       farBox();
       farRing = undefined;
-      if (++n % 6 === 0) yield 'buildings';
+      if (++n % 6 === 0 || perHouse) yield 'buildings';
       const outer = bd.rings[0];
       if (!outer || outer.length < 3) continue;
       const footing = foundationY ? foundationY(bd) : 0;
@@ -962,8 +964,8 @@ export class World {
       const whole = bd.h ?? (bd.floors ? bd.floors * 3.6 : finish?.fallbackHeight ?? 8);
       // Mapped building:parts replace the whole footprint, each with its own roof and base.
       const masses = bd.parts?.length
-        ? groundLiftedParts(bd.parts).map((part) => ({ rings: part.rings, h: part.h, minH: part.minH ?? 0, plantedRoof: part.plantedRoof }))
-        : [{ rings: bd.rings, h: whole, minH: 0, plantedRoof: bd.plantedRoof }];
+        ? groundLiftedParts(bd.parts).map((part) => ({ rings: part.rings, h: part.h, minH: part.minH ?? 0, plantedRoof: part.plantedRoof, replaced: (part as VBuildingPart).replaced }))
+        : [{ rings: bd.rings, h: whole, minH: 0, plantedRoof: bd.plantedRoof, replaced: false }];
       const h = Math.max(...masses.map((mass) => mass.h));
       const r = rng(hashStr(bd.id));
       // Massing class decides the material: brick low-rise, stone/concrete mid-rise, glass towers.
@@ -999,8 +1001,16 @@ export class World {
       }
       const defaultRoof = finish?.roof ?? flatRoofColour(bd.id, bd.cls, tall, look);
       const shop = bd.parts?.length ? null : woodruffLot(bd);
+      let drop: number[] | null = null;
+      const discard = () => {
+        if (!drop) return;
+        [b.pos.length, b.col.length, style.length, base.length, clutter.length, clutterCol.length] = drop;
+        drop = null;
+      };
       for (const mass of masses) {
+      discard();
       farBox(); // one far box per mass: a podium and its tower are two boxes, not one fat one
+      if (mass.replaced) drop = [b.pos.length, b.col.length, style.length, base.length, clutter.length, clutterCol.length];
       const outer = mass.rings[0];
       farRing = outer?.flat();
       if (!outer || outer.length < 3) continue;
@@ -1118,6 +1128,8 @@ export class World {
         placed++;
       }
       }
+      // Here as well as at the top of the loop: a mass that left early must not keep its triangles.
+      discard();
     }
     farBox();
     // Shop glass emits light; washed surfaces reflect a weaker light scaled by
@@ -1134,10 +1146,8 @@ export class World {
     // The finish is a few passes over every vertex; on a large house tile it was one 50 ms step at
     // 6x CPU, so a sliced build can pause between them.
     yield 'buildings';
-    const g = b.geometry();
-    yield 'building geometry';
-    g.setAttribute('aStyle', new THREE.Float32BufferAttribute(style, 1));
-    g.setAttribute('aBase', new THREE.Float32BufferAttribute(base, 1));
+    const g = yield* buildingGeometry(b, style, base, this.pack && !later.length);
+    style.length = base.length = 0;
     yield 'building attributes';
     if (later.length) {
       // Fitted from the drawn geometry (its vertices keep the Builder's order), so the build
@@ -1151,7 +1161,7 @@ export class World {
         }
       };
       if (this.pack) this.packLater = g;
-    } else if (this.pack) compactAttributes(g);
+    }
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     patchFacades(mat, this.night, { darkBacks: quality === 'low' });
     const mesh = new THREE.Mesh(g, mat);

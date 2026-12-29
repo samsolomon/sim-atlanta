@@ -31,17 +31,64 @@ export function compactAttributes(g: THREE.BufferGeometry) {
   const col = g.getAttribute('color'), sty = g.getAttribute('aStyle');
   if (col?.array instanceof Float32Array) {
     const a = col.array;
-    let inRange = true;
-    for (let i = 0; i < a.length && inRange; i++) if (a[i] < 0 || a[i] > 1) inRange = false;
-    if (inRange) {
-      const out = new Uint8Array(a.length);
-      for (let i = 0; i < a.length; i++) out[i] = Math.round(a[i] * 255);
-      g.setAttribute('color', new THREE.BufferAttribute(out, col.itemSize, true));
-    }
+    const packed = byteColors(a);
+    if (packed) g.setAttribute('color', new THREE.BufferAttribute(packed, col.itemSize, true));
   }
   compactNormals(g);
-  if (sty?.array instanceof Float32Array && (sty.array as Float32Array).every(v => Number.isInteger(v) && v >= -128 && v <= 127))
-    g.setAttribute('aStyle', new THREE.BufferAttribute(Int8Array.from(sty.array as Float32Array), 1));
+  if (sty?.array instanceof Float32Array) {
+    const packed = byteStyles(sty.array);
+    if (packed) g.setAttribute('aStyle', new THREE.BufferAttribute(packed, 1));
+  }
+  return g;
+}
+
+// Match the intermediate Float32 attributes even at rounding boundaries.
+function byteColors(a: number[] | Float32Array) {
+  const out = new Uint8Array(a.length);
+  for (let i = 0; i < a.length; i++) {
+    const v = Math.fround(a[i]);
+    if (v < 0 || v > 1) return null;
+    out[i] = Math.round(v * 255);
+  }
+  return out;
+}
+
+function byteStyles(a: number[] | Float32Array) {
+  const out = new Int8Array(a.length);
+  for (let i = 0; i < a.length; i++) {
+    const v = Math.fround(a[i]);
+    if (!Number.isInteger(v) || v < -128 || v > 127) return null;
+    out[i] = v;
+  }
+  return out;
+}
+
+/** Emit packed attributes directly. Deferred far boxes still need the float layout. */
+export function* buildingGeometry(b: Builder, style: number[], base: number[], pack: boolean) {
+  if (!pack || packOff) {
+    const g = b.geometry();
+    yield 'building geometry';
+    g.setAttribute('aStyle', new THREE.Float32BufferAttribute(style, 1));
+    g.setAttribute('aBase', new THREE.Float32BufferAttribute(base, 1));
+    return g;
+  }
+  const g = new THREE.BufferGeometry();
+  const p = new Float32Array(b.pos);
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  yield 'building geometry';
+  const colors = byteColors(b.col);
+  g.setAttribute('color', colors ? new THREE.BufferAttribute(colors, 3, true) : new THREE.Float32BufferAttribute(b.col, 3));
+  if (!releaseOff) b.release();
+  const normals = new Int8Array(p.length);
+  const chunk = 9 * 2048;
+  for (let i = 0; i < p.length; i += chunk) {
+    yield 'building normals';
+    byteFaceNormals(p.subarray(i, i + chunk), normals.subarray(i, i + chunk));
+  }
+  g.setAttribute('normal', new THREE.BufferAttribute(normals, 3, true));
+  const styles = byteStyles(style);
+  g.setAttribute('aStyle', styles ? new THREE.BufferAttribute(styles, 1) : new THREE.Float32BufferAttribute(style, 1));
+  g.setAttribute('aBase', new THREE.Float32BufferAttribute(base, 1));
   return g;
 }
 
@@ -49,13 +96,13 @@ export function compactAttributes(g: THREE.BufferGeometry) {
  * `?perf&pack=off`). */
 export function setByteFaceNormals(g: THREE.BufferGeometry) {
   if (packOff) g.computeVertexNormals();
-  else g.setAttribute('normal', byteFaceNormals(g.getAttribute('position').array as Float32Array));
+  else g.setAttribute('normal', new THREE.BufferAttribute(byteFaceNormals(g.getAttribute('position').array as Float32Array), 3, true));
 }
 
 /** computeVertexNormals() then compactNormals() for unindexed triangles, in one pass. The froundings
  * repeat the float attribute's, so the bytes are the same. */
-function byteFaceNormals(p: Float32Array) {
-  const out = new Int8Array(p.length), f = Math.fround;
+function byteFaceNormals(p: Float32Array, out = new Int8Array(p.length)) {
+  const f = Math.fround;
   for (let i = 0; i < p.length; i += 9) {
     const cbx = p[i + 6] - p[i + 3], cby = p[i + 7] - p[i + 4], cbz = p[i + 8] - p[i + 5];
     const abx = p[i] - p[i + 3], aby = p[i + 1] - p[i + 4], abz = p[i + 2] - p[i + 5];
@@ -66,7 +113,7 @@ function byteFaceNormals(p: Float32Array) {
     const nz = Math.round(Math.min(1, Math.max(-1, f(z * s))) * 127);
     for (let v = i; v < i + 9; v += 3) { out[v] = nx; out[v + 1] = ny; out[v + 2] = nz; }
   }
-  return new THREE.BufferAttribute(out, 3, true);
+  return out;
 }
 
 /** The normals alone as normalized signed bytes, 9 bytes less per vertex; colours stay float. In
@@ -140,8 +187,8 @@ export function segDist(px: number, pz: number, a: P2, b: P2) {
 export function pointInRing(x: number, z: number, ring: P2[]) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, zi] = ring[i];
-    const [xj, zj] = ring[j];
+    const xi = ring[i][0], zi = ring[i][1];
+    const xj = ring[j][0], zj = ring[j][1];
     if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;
@@ -203,7 +250,7 @@ export class Builder {
 
   tri(a: number[], b: number[], c: number[], color: THREE.ColorRepresentation) {
     this.use(color);
-    this.pos.push(...a, ...b, ...c);
+    this.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
     for (let i = 0; i < 3; i++) this.col.push(this.c.r, this.c.g, this.c.b);
   }
   quad(a: number[], b: number[], c: number[], d: number[], color: THREE.ColorRepresentation) {

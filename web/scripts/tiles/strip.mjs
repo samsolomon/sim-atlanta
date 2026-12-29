@@ -225,7 +225,7 @@ export function study(ledger,release){
   function plan(row,slot,far){
     const [x,z,end]=row.coverage,width=end-x;
     const q=slot<2?tier:'low',sharp=!far&&slot<2;
-    const terrain=far?row.coarse:row.terrain,key=far?'far'+width:width;
+    const terrain=far?row.coarse:row.terrain,key=far?row.far??'far'+width:width;
     const spec=far?{mesh:row.skyline,decoded:terrain.bytes+(row.skyline?.bytes??0),
       triangles:(index.shared[key].layout.idx[2]+(row.skyline?.layout.idx[2]??0))/3}:row[q];
     const size=sharp?spec.width:far?192:512;

@@ -1,7 +1,7 @@
-import { prepareHouse } from './house-vertices';
+import { prepareHouseSteps } from './house-vertices';
 import * as THREE from 'three';
 import { holiday } from './holiday-lights';
-import { emptySliceStats, runBudgeted, runSync, sliceBudget, type BudgetOptions, type Build } from '../core/slice';
+import { breathe, emptySliceStats, runBudgeted, runSync, sliceBudget, type BudgetOptions, type Build } from '../core/slice';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HOUSE_BOX } from '../materials/facade';
 import { landmarkBatchOff } from '../materials/landmark-batch';
@@ -89,9 +89,9 @@ export const houseSliceStats = emptySliceStats();
 if (typeof window !== 'undefined') (window as unknown as { __houseSliceStats?: typeof houseSliceStats }).__houseSliceStats = houseSliceStats;
 
 /** The build, stopped at its next yield once the job is cancelled (null then). */
-function* unlessCancelled<T>(build: Build<T>, job: NearJob): Build<T | null> {
+function* unlessCancelled(build: Build<World | null>, job: NearJob): Build<World | null> {
   for (;;) {
-    if (job.cancelled) return null;
+    if (job.cancelled) { build.return(null); return null; }
     const r = build.next();
     if (r.done) return r.value;
     yield r.value;
@@ -101,11 +101,23 @@ function* unlessCancelled<T>(build: Build<T>, job: NearJob): Build<T | null> {
 let changed = false;
 export function takeHouseLodChange() { const c = changed; changed = false; frame++; return c; }
 
-function build(houses: VBuilding[], o: HouseLodOptions, finish: Finish) {
-  return runSync(buildWorld(houses, o, finish));
+function* buildNear(houses: VBuilding[], o: HouseLodOptions, finish: Finish) {
+  const world = yield* buildWorld(houses, o, finish);
+  let ready = false;
+  try {
+    for (const m of world.group.children) {
+      if (m.userData.building && m instanceof THREE.Mesh && !(m instanceof THREE.InstancedMesh)) {
+        yield 'house prepare';
+        yield* prepareHouseSteps(m.geometry);
+      }
+    }
+    ready = true;
+    return world;
+  } finally {
+    if (!ready) world.dispose();
+  }
 }
 
-/** build() as a build that yields every few houses (core/slice.ts). */
 function* buildWorld(houses: VBuilding[], o: HouseLodOptions, finish: Finish, pack = true) {
   class Houses extends World {
     override ground(x: number, z: number) { return o.ground(x, z) ?? 0; }
@@ -113,7 +125,7 @@ function* buildWorld(houses: VBuilding[], o: HouseLodOptions, finish: Finish, pa
   const world = new Houses({ bounds: o.bounds, buildings: houses, roads: [], rail: [] } as unknown as VData, null,
     { terrain: 'flat', clumps: 3, lightMapMax: 256 } as never);
   world.pack = pack;
-  yield* world.buildingSteps(o.foundation, o.roofUnits, finish);
+  yield* world.buildingSteps(o.foundation, o.roofUnits, finish, 'high', false, true);
   // Drop empty meshes (no lit glass or roof clutter on far houses), so they never cost a draw.
   for (const m of [...world.group.children]) {
     const mesh = m as THREE.Mesh, g = mesh.geometry as THREE.BufferGeometry | undefined;
@@ -216,13 +228,10 @@ export class HouseTile extends THREE.LOD {
     if (this.nearWorld && !this.stale) return;
     this.cancelNear();
     const epoch = holiday.epoch;
-    this.attachNear(build(this.houses, this.o, this.o.nearTile?.() ?? this.o.near), epoch);
+    this.attachNear(runSync(buildNear(this.houses, this.o, this.o.nearTile?.() ?? this.o.near)), epoch);
     changed = true;
   }
   private attachNear(world: World, epoch: number) {
-    for (const m of world.group.children) {
-      if (m.userData.building && m instanceof THREE.Mesh && !(m instanceof THREE.InstancedMesh)) prepareHouse(m.geometry);
-    }
     // A rebuild for the season keeps the old version up until this one is ready.
     if (this.nearWorld) { this.nearWorld.group.removeFromParent(); this.nearWorld.dispose(); changed = true; }
     this.epoch = epoch;
@@ -240,7 +249,9 @@ export class HouseTile extends THREE.LOD {
     const job = nearJob = { tile: this, cancelled: false };
     const epoch = holiday.epoch;
     const finish = this.o.nearTile?.() ?? this.o.near;
-    void runBudgeted(unlessCancelled(buildWorld(this.houses, this.o, finish), job), { stats: houseSliceStats, ...o })
+    void runBudgeted(unlessCancelled(buildNear(this.houses, this.o, finish), job), {
+      stats: houseSliceStats, nextFrame: () => breathe(0), ...o,
+    })
       .then(world => {
         if (job.cancelled) world?.dispose();
         // Begun before the season changed: some houses have the old dressing, so build again.

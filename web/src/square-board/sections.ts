@@ -1,4 +1,5 @@
 import { gardenFinish } from '../city/botanical-garden';
+import { createRegalSign } from '../city/regal-sign';
 import { civicLights, civicStation } from '../city/civic-station';
 import { rowSeamBuildings } from '../city/row-seam-buildings';
 import { hulseyTrackJoins } from '../city/hulsey-track-joins';
@@ -638,9 +639,11 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         yield 'piers and road heights';
         const lights = civic ? civicLights(zero) : undefined;
         if (lights) area.group.add(lights.lamps);
+        const regal = id === 'brookwood-south' ? createRegalSign(city.buildings, zero, quality) : null;
+        if (regal) area.group.add(regal.group);
         added.set(id, {
           ...area, stationWindows: lights?.lamps, northTread, railTracks: rowTracks, orbitGround: id === "east-s9" ? krogRoadFloor : ramp?.originalHeight, deckAt: deckHeight,
-          setNight(factor: number) { area.setNight(factor); decks.setNight?.(factor); tunnel?.setNight(factor); lights?.setNight(factor); },
+          setNight(factor: number) { area.setNight(factor); decks.setNight?.(factor); tunnel?.setNight(factor); lights?.setNight(factor); regal?.setNight(factor); },
           connectorBoard: { city, roadHeight: boulevard ? (x, z, road) =>
             boulevardRoad(road) ? area.terrainAt(x, z) : roadHeight(x, z, road)
             : id !== 'midtown-south' ? roadHeight : (x, z, road) => {
@@ -658,6 +661,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
             }
             yardStock?.dispose();
             hospitalLink?.dispose();
+            regal?.dispose();
             for (const t of transports) t.dispose();
             tunnel?.dispose();
             piers?.mesh.geometry.dispose();

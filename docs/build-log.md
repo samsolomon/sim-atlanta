@@ -8101,6 +8101,26 @@ We could still pair 32 of the 35 occupied squares. Each half keeps its own visib
 The City already had shaped cars. East Portal still drew the old boxes, including the ones in the parking decks. The sedan, hatchback, SUV, pickup and two halves of the semi now come from the same models we built for the streets and the Model Lab. The art map takes its sprites from those models too.
 
 The old scene submitted every reserved instance, even the empty parking stalls. At the daylight camera there were 611 parked cars in 714 stalls, and at night there were just 97. Packing the occupied slots cut Low's daylight frame from 7.75 million submitted triangles to 2.34 million. High uses the details that hold up close, and its daylight figure went from 7.75 million to 8.67 million. The lamps and silhouettes kept the same draw and shader counts, and both held 16.7 ms median frames on the Studio.
+## 2026-12-28 · A name over the cinema door
+
+![REGAL lit on the Atlantic Station front](log/regal-sign/across-night.jpg)
+
+The Atlantic Station cinema now carries its own name: the orange badge and word over the entrance, and a slim upright blade at the west end. It is hand-drawn from polygons, 160 triangles on phones and 319 on desktop, with no texture. It lights at dusk and goes dark at midnight, which is our estimate of the cinema's evening and not a live schedule.
+
+The surprise was the back of the blade. The photo we planned from shows one side only. A December 2025 Street View from the other direction shows the same letters, so both sides have them. The other catch was a parapet. The sign cleared the mapped 10 m roof of the entrance bay, but the drawn roof has a 1.1 m rim on top, which cut off the bottom of the letters until we raised it.
+
+[Photos, estimates and counts](handoffs/regal-sign.md) · Refs #1370
+
+## 2026-12-28 · A front for the cinema
+
+The Regal sign floated across rows of small apartment windows, because the whole 18-part retail
+shell drew with one generic wall. The theatre's five parts now have their own front: blank cream
+stucco, a half-round window under a thick arch, a glass vault and a curved marquee. The other
+parts are untouched. The catch was the rooftop equipment: it comes from one random sequence per
+building, so a replaced part still makes its draws and then emits nothing.
+
+![The theatre front from the angle of the 2023 photo](log/regal-sign/match-day.jpg)
+
 ### 2026-12-28 · The white blocks on the Connector
 
 Sam saw that City's box truck was a blank white block while the vans had door lines. Its detail was too fine to read in the close form, and the Low form had none. The box now has aluminium posts and rails, roof edge rails and a roll-up door in both forms, and the semi's trailer has posts, seams, swing doors and lamps. All of it is flat colour: 42 more triangles on a Low box truck, 64 on High and 114 on a semi, with no new draw or program.
@@ -8120,3 +8140,40 @@ It is the rarest thing we have polished. Low has one R2 among 173 traffic slots 
 Lenox Square replaced its flat generic shells on the switch-off Buckhead strip: 3,267 triangles and one draw up close on Low, 60 triangles past 2.1 km. The surprise was night. A glow colour that looked sensible on paper, [4.2, 2.9, 1.5], rendered as grey under City's blue night light; warm windows needed [20, 9, 2.2]. The strip-off scan also caught a single top-level `lonLatToScene` call that would have shipped 100 characters to visitors. Refs #1228.
 
 ![Lenox Square entrance by day and night](log/lenox-square-city/01-entrance.jpg)
+
+### 2026-12-28 · One more shader at Centennial
+
+At 2 p.m. on April 5, R82 keeps a Streetcar at Centennial between trips. The three sections add 2,112 faces and bring one passenger shader into the first colour frame, raising its cold program count from 41 to 42. The Studio saw an 11.5 ms median increase at reveal where the A16 saw 215 ms, so there is still a device measurement to make.
+
+The Streetcar keeps its material and the same place on the track. One of its sections warms the program on the scratch layer while the white model settles, before City draws the colour frame.
+
+[Held Streetcar at 2 p.m.](log/april-freeze/held-streetcar.png) · [April measurements and R83 gate](handoffs/april-freeze.md)
+
+### 2026-12-28 · An R2 you can find
+
+[Before and after, Low and High](log/opus-cars/r2-share-city.webp) · [Counts](city-traffic-cars.md#the-r2-and-r3-at-midday)
+
+The rebuilt R2 was on the road once on Low and never on High. It now takes 11% of SUV slots instead of 1%, from the Model Y and the compact SUV. At midday, as the page opens, seven to nine are on High's roads at once and two to five on Low's, in downtown, Midtown and the Connector. No view we measured on High gained a draw.
+
+Percentages were a poor guide with this few cars. Our first try put a paint meant for 1 car in 20 on 3 of Low's 10 R2s. Then we checked the page as it opens, with 12 of its 13 areas loaded, and found a different set of cars with no red one at all: loading an area rebuilds the routes. The test now runs on slots recorded from the running map in both states, and checks how many slots are R2s and what colour they are.
+
+Review asked whether each slot we count is a car you can see. On High, not always: it swaps some R2s for a plain SUV to save a draw. Pointing the camera at each one from 150 m to 1 km showed an R2 in 85% to 90% of views, and at 2.5 km in all of them. Our first check said about half were missing. Moving the camera had loaded the last area and rebuilt the traffic, and the check was still watching the old cars.
+
+### 2026-12-28 · 171 Seventeenth was 14 metres short
+
+171 Seventeenth straddles a drop: its west side meets the 17th Street bridge at 276 m, and its east side reaches Fowler Street about 14 m lower. City measured its roofs from the lowest corner, so the whole tower sank by that drop. The lidar had it right all along: the west wing roof is at 365.4 m and the crown at 382.4 m. The roofs are now set as heights above sea level, so the ground under one corner can't move them. The taller tower left a blank slab below the bridge on the Fowler side, so its windows now carry on down to the street.
+
+[Before and after](log/fix-171/1-height-day.jpg) · [At night](log/fix-171/2-height-night.jpg) · [Fowler Street](log/fix-171/3-fowler-day.jpg)
+
+### 2026-12-28 · Where the second north row spent its memory (#1378)
+
+The phone paused in the house builder, but the biggest allocation site on Studio was
+cutting the ground. One South remount allocated an estimated 2,707 MB across the
+page, including 283 MB in the convex clipper alone. Evicting the row took just
+11 MB. The clipper now borrows rings until each triangle is drawn, and the house
+builder writes packed attributes directly and pauses inside a tile's index pass.
+
+Two Studio remounts averaged 1,278 MB of sampled allocations, down 53.5%.
+After a forced collection both versions held about 119 MB. All 233 geometry
+buffers on the rebuilt row matched byte for byte. The [High view](log/gc-r16/high.jpg)
+still drew 2,798,745 triangles in 75 calls. The phone has the final say on the pause.

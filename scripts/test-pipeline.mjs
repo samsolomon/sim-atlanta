@@ -34,6 +34,8 @@ run(['-m', 'unittest', 'test_south_rows']);
 run(['-m', 'unittest', 'test_tile_strip']);
 // Strip shells that modelled landmarks replace (tile_strip_skip.json).
 run(['-m', 'unittest', 'test_tile_skip']);
+// The strip ground seated under GA 400 and the open MARTA track.
+run(['-m', 'unittest', 'test_tile_ground']);
 // The release check: retried transfers, real mismatches and unrouted live buses.
 run(['-m', 'unittest', 'test_verify_production'], './');
 // Every committed OSM board context must match what the extractor produces now.

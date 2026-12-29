@@ -68,3 +68,18 @@ test('the upload frees only shading arrays, preserving exact bounds, normals and
   expect(normal.array.byteLength).toBeGreaterThan(0);
   expect(g.index!.array.byteLength).toBeGreaterThan(0);
 });
+
+test('a suspended near tile keeps its own index cache across a synchronous build', async () => {
+  const { prepareHouseSteps } = await import('./house-vertices');
+  const g = fixture(9000), reference = fixture(9000);
+  indexHouse(reference);
+  const steps = prepareHouseSteps(g);
+  expect(steps.next().value).toBe('house index');
+  expect(g.index).toBeNull();
+  const other = fixture(6000);
+  other.attributes.aBase.array.fill(3);
+  indexHouse(other);
+  expect([...steps]).toContain('house attributes');
+  expect(g.index?.array).toEqual(reference.index?.array);
+  expect(g.attributes.position.array).toEqual(reference.attributes.position.array);
+});

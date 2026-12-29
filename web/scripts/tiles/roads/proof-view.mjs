@@ -45,7 +45,7 @@ async function mount(side,tier,level){
     }
     const far=level==='overview'||level==='cover';
     const spec=far?row.coarse:row.terrain;
-    const idx=strip.shared[(far?'far':'')+width];
+    const idx=strip.shared[far?row.far??'far'+width:width];
     const ground=geometry(spec,await packet(spec),shared(idx,await packet(idx)));
     const size=far?192:level==='local'?512:row[tier].width;
     const png=await packet(row.paint[size]);
