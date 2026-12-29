@@ -16,6 +16,19 @@ import { feedClock } from './feed-clock.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const web = join(root, 'web');
 const budget = JSON.parse(readFileSync(join(web, 'src/core/perf-budget.json'), 'utf8'));
+// This near camera measures the feature build. The normal visitor run
+// must neither claim a pass nor force the deck into its other cameras.
+const deckRow = 'low-atlantic-ne';
+if (process.env.CITY_ATLANTIC_DECK !== '1') {
+  if (process.env.PERF_ONLY?.split(',').includes(deckRow)) {
+    console.error('Run CITY_ATLANTIC_DECK=1 pnpm test:perf for the Atlantic Station deck.');
+    process.exit(1);
+  }
+  delete budget[deckRow];
+} else if (!process.argv.includes('--no-build')) {
+  const bake = spawnSync('pnpm', ['data:bake'], { cwd: root, stdio: 'inherit' });
+  if (bake.status !== 0) process.exit(bake.status ?? 1);
+}
 const tmp = mkdtempSync(join(tmpdir(), 'perf-budget-'));
 const outDir = join(tmp, 'dist');
 const noBuild = process.argv.includes('--no-build');
@@ -85,7 +98,11 @@ try {
       // Retry incidental runner failures (nonce mismatch, nothing drawn, timeout, no result).
       // An unsettled scene or a valid run over a ceiling fails at once.
       if (why) { console.error(`${tier}: retry: ${why}${attempt === 2 ? ' (second failure: giving up)' : ''}`); if (attempt === 1) retries++; }
-      else s = res.summary;
+      else if (tier === deckRow && !res.drawBreakdown?.frame?.top?.some(draw =>
+        draw.pass === 'main' && draw.path === 'Atlantic parking frame' && draw.tri > 0)) {
+        console.error(`${tier}: no parking frame drawn. Check the deck flag and matching bakes.`);
+        break;
+      } else s = res.summary;
     }
     if (!s) { failed = true; continue; }
     // A partial board comes in under every ceiling, so it must fail rather than pass quietly.

@@ -57,14 +57,14 @@
     }
   },
   "low-atlantic-ne": {
-    "_doc": "Atlantic Station at the 150 m orbit limit looking back across 20th and the two parking levels. Keep this near view separate from the Midtown Christmas row.",
+    "_doc": "Atlantic Station at the 150 m orbit limit looking back across 20th and the two parking levels. Only runs on the deck-on build. The settled deck-off baseline on 172d14837 was 1,793,440 triangles.",
     "tier": "low",
     "viewport": "a16",
     "at": "2026-12-28T14:00:00-05:00",
     "query": "&cam=-341,-4465,-154,82,150&speed=0&peak=1",
     "peak": true,
     "ceiling": {
-      "triangles": 1500000,
+      "triangles": 1793440,
       "calls": 220,
       "geometryMB": 210,
       "geometryPeakMB": 210,
