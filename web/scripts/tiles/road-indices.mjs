@@ -13,7 +13,8 @@ for (const {vertices,indices} of parts) {
   const surface = [], solid = [];
   for (let k=0;k<indices.length;k+=3) {
     const red = vertices[indices[k]][6];
-    if (red===202 || red===218) continue;
+    // Lane paint, and the open beams at Lenox Road (148), which nobody can count from 350 m.
+    if (red===202 || red===218 || red===148) continue;
     // Kit piers have vertical sides and narrow footprints. Keep the
     // entire face, as well as asphalt, bank tops and planted beds.
     const corners = indices.slice(k,k+3).map(i=>vertices[i]);

@@ -23,6 +23,8 @@ NEAR = 9             # how far from a deck the small cells reach
 EASE = 28            # metres a lane takes to move over where a road splits or widens
 SIDE = .5            # road beyond the outer lane line
 WALKWAY = 2.4        # a sidewalk's width, estimated
+BASE = 323.8          # City's zero, from which the pack counts
+DROP = .02           # a street's surface lies this far below the kit's tread, but level with the deck where they meet
 SETTLE = 4           # over this many metres a street slopes to meet the deck
 UNDER = .6           # how far a street runs in under a deck's edge
 CLOSE = {'Lenox Road over GA 400': 13, 'Peachtree Road over GA 400': 9}      # ground up to twice this wide between streets is an island
@@ -43,6 +45,7 @@ PAINTED = {'Lenox Road over GA 400': 10}      # its width: WIDTH in tile_surface
 # and the inner end's offset there: counted and measured on the USGS NAIP aerial. Levels are lidar returns.
 ROW, UNDERCUT = 3.5, 6           # metres between the rows of ground.py's cuts, and how far they reach in under a deck
 BEAMS = [('nb', 2573, 2621.7, 22, 7.9, 7.3), ('nb', 2669, 2729.3, 27, 5.4, 5.1), ('sb', 2594.5, 2616.5, 11, -8.0, -8.1), ('sb', 2664, 2697.7, 15, -8.2, -8.3)]
+BEAM = (148, 141, 124)           # the kit's concrete, one step off in red: road-indices.mjs leaves these out of the far road
 THICK, TALL = .45, .95           # a beam's width and depth. The returns lie in two layers 0.9 m apart
 POST, POSTS = .8, 24             # its inner girder's columns, estimated: width, and most metres between two
 
@@ -95,7 +98,7 @@ class Streets:
             self.lanes[k] = p+right(t)*off[:, None]*decks.LANE, right(t), half*decks.LANE, w['lanes'], s
         # Under the deck, the slope beside it, and the rest: each is laid by itself.
         beside = deck.shape.buffer(SETTLE, join_style='mitre')
-        self.bands = [deck.shape, beside-deck.shape, sh.box(*deck.shape.buffer(500).bounds)-beside]
+        self.bands = [deck.shape.buffer(OVER, join_style='mitre'), beside-deck.shape, sh.box(*deck.shape.buffer(500).bounds)-beside]
         self.ends, leaving = {}, []
         for k, (p, n, half, _, s) in self.lanes.items():
             line = LineString(p)
@@ -164,11 +167,20 @@ class Streets:
     def level(self, q):
         return self.settle(np.atleast_2d(q), self.sheet(q))
 
-    def settle(self, q, y):
-        """Levels on the sheet, sloped to the deck beside it. Under the deck a street stays just below it."""
+    def settle(self, q, y, under=False):
+        """Levels on the sheet, sloped to the deck beside it. Under the deck a street lies flat, just below it."""
+        if under:
+            return self.deck.level(*q.T)-.03
         near = np.clip(1-sh.distance(self.deck.shape, sh.points(q))/SETTLE, 0, 1)
-        inside = sh.contains_properly(self.deck.shape.buffer(-.05), sh.points(q))
-        return y+near*(self.deck.level(*q.T)-.04*inside-y)
+        return y+near*(self.deck.level(*q.T)+self.rounding(q)+DROP-y)
+
+    def rounding(self, q):
+        """How far the pack's 2.5 cm steps move the deck's edge beside a point: it rounds the corners only."""
+        ring = self.deck.shape.exterior
+        c = np.array(ring.coords)
+        s = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]
+        y = self.deck.level(*c.T)+decks.LIFT
+        return np.interp(sh.line_locate_point(ring, sh.points(q)), s, np.round((y-BASE)*40)/40+BASE-y)
 
     def sheet(self, q):
         q = np.atleast_2d(q)/LATTICE
@@ -218,7 +230,7 @@ class Streets:
         """Triangles of a flat shape on the sheet, facing up."""
         for t in self.cells(shape):
             # A little over its edges: pieces that only touch leave pinholes, which the ink draws as dots.
-            for part in (p for band in self.bands for p in sh.get_parts(shape & band & t.buffer(OVER, join_style='mitre'))):
+            for under, part in ((not k, p) for k, band in enumerate(self.bands) for p in sh.get_parts(shape & band & t.buffer(OVER, join_style='mitre'))):
                 if part.geom_type != 'Polygon' or part.area < .05:
                     continue
                 for piece in sh.get_parts(sh.constrained_delaunay_triangles(part)):
@@ -226,7 +238,7 @@ class Streets:
                     # Within its own triangle of the sheet, so points on a fold are read from this side.
                     corner = np.array(t.exterior.coords)[:-1]
                     plane = np.linalg.lstsq(np.c_[corner-corner[0], np.ones(len(corner))], self.sheet(corner+(corner.mean(0)-corner)*1e-9), rcond=None)[0]
-                    q = np.c_[ring[:, 0], self.settle(ring, np.c_[ring-corner[0], np.ones(3)]@plane)+lift, ring[:, 1]]
+                    q = np.c_[ring[:, 0], self.settle(ring, np.c_[ring-corner[0], np.ones(3)]@plane, under)+lift, ring[:, 1]]
                     yield q if np.cross(q[1]-q[0], q[2]-q[0])[1] > 0 else q[::-1]
 
     def rim(self, shape, low, high, near=None):
@@ -262,7 +274,7 @@ class Streets:
                 keep.append(k)
         t = np.gradient(q[keep], axis=0)
         n = right(t/np.hypot(*t.T)[:, None])*wide/2
-        h = y[keep]+decks.LIFT-.02+decks.PAINT+FOLD
+        h = y[keep]+decks.LIFT-DROP+decks.PAINT+FOLD
         left, side = q[keep]-n, q[keep]+n
         for a in range(len(keep)-1):
             f = np.array([[*left[a], h[a]], [*side[a], h[a]], [*side[a+1], h[a+1]], [*left[a+1], h[a+1]]])[:, [0, 2, 1]]
@@ -306,7 +318,7 @@ class Streets:
                     yield from self.ribbon(r, wide, colour)
 
     def faces(self):
-        for q in self.lay(self.road, decks.LIFT-.02):
+        for q in self.lay(self.road, decks.LIFT-DROP):
             yield q, decks.ROAD
         yield from self.paint()
         for shape, near in [(p, None) for p in self.islands]+[(p, self.road) for p in self.walks]:
@@ -362,10 +374,10 @@ def beam_faces():
     for road, some in beams():
         for a, b in some:
             for q in bar(a, b, THICK, TALL):
-                yield q, decks.CONCRETE
+                yield q, BEAM
         ends = some[:, 0]
         for q in bar(ends[0], ends[-1], THICK, TALL+.15):
-            yield q, decks.CONCRETE
+            yield q, BEAM
         long = np.hypot(*(ends[-1]-ends[0])[[0, 2]])
         low = min(p[3] for w in ground if w['run'] == road and w['points'][0][0] > 2400 for p in w['points'] if 2560 < p[0] < 2740)
         for t in np.linspace(0, 1, int(math.ceil(long/POSTS))+1):
@@ -373,7 +385,7 @@ def beam_faces():
             ring = [p[[0, 2]]+np.array(o)*POST/2 for o in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
             for m, n in zip(ring, ring[1:]+ring[:1]):
                 q = np.array([[m[0], low-1, m[1]], [m[0], p[1]-.3, m[1]], [n[0], p[1]-.3, n[1]], [n[0], low-1, n[1]]])
-                yield decks.facing(q, (m+n)/2-p[[0, 2]]), decks.CONCRETE
+                yield decks.facing(q, (m+n)/2-p[[0, 2]]), BEAM
 
 
 def faces():

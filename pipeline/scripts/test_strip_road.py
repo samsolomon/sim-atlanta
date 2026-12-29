@@ -55,15 +55,18 @@ class RoadOverlayTest(unittest.TestCase):
         # The street decks over GA 400 are pale concrete, not asphalt.
         parts = [packet(p) for p in json.loads(gzip.decompress((ROOT/'pipeline/prototypes/ga400/mainline.json.gz').read_bytes())).values()]
         far = json.loads(subprocess.run(['node', ROOT/'web/scripts/tiles/road-indices.mjs'], input=json.dumps(parts), text=True, capture_output=True, timeout=45, check=True).stdout)
-        kept = 0
+        kept = beams = 0
         for part, ix in zip(parts, far):
             v = np.array(part['vertices'])
             near, thin = (v[np.array(k).reshape(-1, 3)] for k in (part['indices'], ix))
             decks = lambda t: {tuple(map(tuple, f[:, :3])) for f in t[(t[:, 0, 6] == 108) & (t[:, 0, 4] > 0)]}
             self.assertLessEqual(decks(near), decks(thin))
             kept += len(decks(near))
+            self.assertFalse((thin[:, 0, 6] == 148).any())
+            beams += np.count_nonzero(near[:, 0, 6] == 148)
             # And the ground is checked against them.
             t = near[np.isin(near[:, 0, 6], (23, 108, 92)) & (near[:, 0, 4] > 0), :, :3]
             a, b = t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]
             self.assertEqual(len(surface(part)), np.count_nonzero(a[:, 0]*b[:, 2] != a[:, 2]*b[:, 0]))
+        self.assertGreater(beams, 500)      # the open beams at Lenox Road stay close only
         self.assertGreater(kept, 20)

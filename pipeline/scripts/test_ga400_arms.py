@@ -25,7 +25,7 @@ class Arms(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.streets = arms.load()
-        cls.tri = np.concatenate([c[0] for c in load().values()])
+        cls.tri, cls.colour = (np.concatenate(some) for some in list(zip(*load().values()))[:2])
 
     def test_the_pack_holds_every_street_and_island_without_a_hole(self):
         for s in self.streets:
@@ -41,15 +41,21 @@ class Arms(unittest.TestCase):
             self.assertGreater(seen, 400)
 
     def test_streets_meet_the_decks(self):
+        # In the finished pack, after its rounding: both surfaces at every half metre of the edge.
         for s in self.streets:
-            gap = []
-            ring = s.deck.shape.exterior
-            for v in np.arange(0, ring.length, 1):
-                p = ring.interpolate(v)
-                if s.road.distance(p) < .3:
-                    gap.append(abs(float(s.level([[p.x, p.y]])[0])-float(s.deck.level(p.x, p.y))))
-            self.assertGreater(len(gap), 60)
-            self.assertLess(max(gap), .02)
+            gap, ring = [], s.deck.shape.exterior
+            near = sh.intersects(sh.polygons(self.tri[:, :, [0, 2]]), ring.buffer(.2))
+            tri, colour = self.tri[near], self.colour[near]
+            road, deck = (tri[(colour == c).all(1)] for c in (decks.ROAD, s.deck.tread))
+            for v in np.arange(.25, ring.length, .5):
+                p, q = (np.array(ring.interpolate(v+d).coords[0]) for d in (0, .05))
+                n = np.array([(q-p)[1], -(q-p)[0]])/np.hypot(*(q-p))
+                n = -n if s.deck.shape.contains(sh.Point(p+n*.1)) else n
+                out, back = p+n*.06, p-n*.06
+                if s.road.contains(sh.Point(out).buffer(.03)) and s.deck.shape.contains(sh.Point(back)):
+                    gap.append((abs(heights(road, *out).max()-heights(deck, *back).max()), *p.round(2)))
+            self.assertGreater(len(gap), 100)
+            self.assertLess(max(gap)[0], .02, (s.deck.name, max(gap)))
 
     def test_no_street_shows_through_a_deck(self):
         for s in self.streets:
@@ -164,7 +170,7 @@ class Arms(unittest.TestCase):
         n = sum(len(q)-2 for q, _ in arms.faces())
         beams = sum(len(q)-2 for q, _ in arms.beam_faces())
         self.assertLess(beams, 700)
-        self.assertLess(n, 2650)            # 2,593 as packed, with the 72 the rounded openings add to the deck; 2,900 agreed
+        self.assertLess(n, 2650)            # 2,609 as packed, with the 72 the rounded openings add to the deck; 2,900 agreed
 
     def test_faces_look_up_or_sideways(self):
         for q, _ in (f for s in self.streets for f in s.faces()):
