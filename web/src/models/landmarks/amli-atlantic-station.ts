@@ -1,3 +1,4 @@
+import { atlanticFacade } from './atlantic-facade';
 import { BufferGeometry, Group, Mesh, MeshLambertMaterial, ShapeUtils, Vector2 } from 'three';
 import { localLandmarkShell } from '../../city/landmark-shell';
 import { surfaces } from '../../materials';
@@ -357,29 +358,29 @@ export function createAmliAtlanticStation(low: boolean) {
   };
 }
 
-/** The distant stand-in: the wings, the stepped east side and the podium. */
-export function createAmliAtlanticStationFar() {
-  const b = new Builder();
-  const prism = (ring: P2[], y0: number, y1: number, color: string) => {
-    ring.forEach((a, i) => {
-      const c = ring[(i + 1) % ring.length];
-      b.quad([a[0], y0, a[1]], [a[0], y1, a[1]], [c[0], y1, c[1]], [c[0], y0, c[1]], color);
-    });
+// Fit the kit's punched windows (3.4 m) and Fowler ribbons (3.6 m) to the 3.1 m
+// storeys by interpolating the shader's world-space base above the 4.2 m shop level.
+export function createAmliAtlanticStationFar(night = { value: 0 }, deckY = -47.55) {
+  const { body: b, mark, finish } = atlanticFacade('AMLI Atlantic Station (far)', night);
+  const prism = (ring: P2[], y0: number, y1: number, wing?: Block['name']) => {
+    for (const e of edges(ring)) {
+      const { a, b: c } = e;
+      const wall = (lo: number, hi: number, color: string) =>
+        b.quad([a[0], lo, a[1]], [a[0], hi, a[1]], [c[0], hi, c[1]], [c[0], lo, c[1]], color);
+      if (!wing) { wall(y0, y1, CONCRETE); continue; }
+      const start = b.vertices;
+      const fowler = e.n[0] > .9 && (wing === 'north' || wing === 'terrace');
+      wall(y0, y1 - PARAPET, fowler ? '#b2b7c0' : '#bfc2c7');
+      mark(start, fowler ? 1 : 0, y => deckY + (y - 4.2) * (1 - (fowler ? 3.6 : 3.4) / 3.1));
+      wall(y1 - PARAPET, y1, WHITE);
+    }
     for (const [x, y, z] of ShapeUtils.triangulateShape(ring.map(([u, v]) => new Vector2(u, v)), [])) {
       const p = (i: number) => [ring[i][0], y1, ring[i][1]];
       b.tri(p(x), p(z), p(y), ROOF_DECK);
     }
   };
-  prism(PODIUM, PODIUM_FOOT, 0, CONCRETE);
-  for (const block of BLOCKS.slice(0, 3)) prism(block.ring, 0, floorTop(block.floors) + PARAPET, '#c9ccce');
-  // Three steps for the five terraces.
-  for (const [z0, z1, floors] of [[-34, -16, 9], [-16, 2, 7], [2, 11, 5]]) {
-    prism([[courtX(z0), z0], [eastX(z0), z0], [eastX(z1), z1], [courtX(z1), z1]], 0, floorTop(floors) + PARAPET, '#c9ccce');
-  }
-  const mesh = new Mesh(compactAttributes(b.geometry({ byteNormals: true })), new StaticLandmarkMaterial());
-  mesh.castShadow = mesh.receiveShadow = true;
-  const group = new Group();
-  group.name = 'AMLI Atlantic Station (far)';
-  group.add(mesh);
-  return group;
+  prism(PODIUM, PODIUM_FOOT, 0);
+  for (const block of BLOCKS) prism(block.ring, 0, floorTop(block.floors) + PARAPET, block.name);
+  b.quad([13, .08, 26], [13, .08, 35], [27, .08, 35], [27, .08, 26], '#4fa9bd');
+  return finish();
 }

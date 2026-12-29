@@ -24,7 +24,7 @@ export default defineConfig(({ command }) => {
     publicDir: process.env.CITY_PERF_PUBLIC ?? 'public',
     // Rust still bakes the legacy meshes locally. City and East Portal only consume the
     // profile manifest; don't copy unused binary meshes into the deployed static assets.
-    plugins: [process.env.CHECK_STRIP_OFF === '1' && checkStripOff(), groundBakeCodePlugin(), (() => {
+    plugins: [process.env.CHECK_STRIP_OFF === '1' && checkStripOff(buildFlags.__ATLANTIC_DECK__), groundBakeCodePlugin(), (() => {
       // The resolved output directory: test:perf builds into its own --outDir, not web/dist.
       let outDir = resolve('dist');
       return {
