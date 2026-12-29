@@ -53,7 +53,7 @@ No rail grade reaches 4%. The steepest single piece of track is 3.20%. The track
 - **The bank cannot come from the ground.** It stands up to 5.7 m above the road, with its walls 1 to 3 m from the road edge, and the grid has a node every 5 m. Raising the grid there pushes ground through the road, so the track owner builds the bank as a mesh and the ground stays at road level. They have agreed to own its top, walls, shared barrier and the exposed ballast sides.
 - **The other errors can be corrected.** The corrected ground stays below both roads across their full width.
 - **The ground under the rail is now smooth.** The first version jumped by up to 1.4 m, because grid nodes alternated between bed and road level. In the median the ground now follows the lower road, and changes against the bed by at most 0.23 m in 10 m. Trains follow the bed, never the ground.
-- **The track sides have to reach further down as a result:** up to 2.8 m at station 1200, easing to about 1.8 m by 1340 and staying within that to the Financial Center. North of Buckhead station it is up to 2.4 m. The track owner accepted 2.7 m and 2.3 m, at no change in price. The new figures are about 0.1 m deeper and not yet accepted. It is 1.8 m at the end of the short bridge at station −610.
+- **The track sides have to reach further down as a result:** up to 2.8 m at station 1200, easing to about 1.8 m by 1340 and staying within that to the Financial Center. North of Buckhead station it is up to 2.4 m. The track owner accepted 2.7 m and 2.3 m, at no change in price. They later accepted 2.8 m and 2.4 m, with no change in triangles. It is 1.8 m at the end of the short bridge at station −610.
 
 [![Ground under the rail before and after smoothing](../log/ga400-road/smoothing.png)](../log/ga400-road/smoothing.png)
 
@@ -91,9 +91,11 @@ Checked against the latest archived strip bake (Resurgens). The [change list](#w
 
 ## What the one rebake must change
 
-**Now in code, not baked.** `pipeline/scripts/tile_ground.json` holds the levels and `tile_ground.py` applies them as the last step of `tile_reserves.py`. I applied it in memory to the Resurgens bake and sampled the full-detail surface City draws, two triangles a cell. Ground is now at least 0.07 m below both roads, every track's ballast (1.6 m each side) and the Canterbury and Gold decks. Before, it covered about half of the road samples, by up to 9.6 m. The coarse far ground was not checked. The bake's own `reserve()` step, run in memory from the archived inputs, reproduces the Resurgens ground except at 106 nodes (I left out the trees that shape parking lots), and adds no change in the bake's outer margin. Nothing south of z −8105 changes.
+**Now in code, not baked.** `pipeline/scripts/tile_ground.json` holds the levels and `tile_ground.py` applies them as the last step of `tile_reserves.py`. I applied it in memory to the Resurgens bake and sampled the full-detail surface City draws, two triangles a cell. Ground is now at least 0.07 m below both roads, every track's ballast (1.6 m each side) and the Canterbury and Gold decks. Before, it covered about half of the road samples, by up to 9.6 m. The bake's own `reserve()` step, run in memory from the archived inputs, reproduces the Resurgens ground except at 106 nodes (I left out the trees that shape parking lots), and adds no change in the bake's outer margin. Nothing south of z −8105 changes.
 
-**Not agreed yet.** The code differs from the rules below, which the owners did agree. The lead and the track owner have to accept these first:
+**Coarse ground still covers the lines in places.** City draws it on every strip square except the nearest two (Low) or four (High). It keeps one height every 50 m. Sampled along the centrelines after the correction, it stands above the Red tracks for about 20% of their length, by up to 6.6 m, above the Gold tracks for about 10%, by up to 2.1 m, and above the roads for about half, by up to 7.7 m. So the near road is drawn only on full-detail squares, with paint beyond. A track drawn on a coarse square would be partly buried.
+
+**The track owner accepted every track row below on 28 December 2026. The lead has not answered yet.** The code differs from the rules below, which the owners agreed earlier:
 
 | | Agreed | In the code | Why |
 |---|---|---|---|
