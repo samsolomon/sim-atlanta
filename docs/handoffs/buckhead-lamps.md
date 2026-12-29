@@ -106,6 +106,26 @@ Busiest squares. Trees at the full cap.
 
 Lamps, pools and near trees exist only in the sharp squares: the nearest 2 on Low and 4 on High. Beyond them the ground stays dark, and nothing shows north of the join from R16. Midtown keeps lamp heads glowing far away. Matching that needs the coarse-ground height sampler planned for traffic, and is not in this price.
 
+## Cheapest version of each (lead's request, 29 December)
+
+On hold: nothing gets built until the coordinator decides what is wanted and in which order. The baked side-street and car-park lamps stay until then. Same sources and same estimates as above.
+
+- **Near trees:** only within 300 m of the point the camera looks at. That is how I read "the camera path visitors use", because visitors can move anywhere. Cap 80 on Low and 200 on High, which should cover a 200 m view. Steps 1 to 4 above are still needed.
+- **Lamps:** main streets only, no GA 400 or I-85, no lamp shadow, no ground pools. 1,289 lamps for the strip; 331 in the busiest two squares and 540 in the busiest four. **Without pools the road stays nearly black.** Pools add 1.2 MB on Low or 9 MB on High, and 0 or 1 program.
+- **Signals:** the six busiest crossings, 18 to 24 heads. Picked from road geometry and the traffic plan's daily volumes, so they are candidates until the signal extract confirms them: Peachtree at Roswell and West Paces Ferry, Peachtree at Piedmont, Lenox at Piedmont, Piedmont at Roswell, Peachtree at Lenox, Piedmont at Sidney Marcus. None is in the southern row.
+
+| Cheapest, busiest squares | Low triangles | High triangles | New draws | New bytes, Low / High |
+| --- | ---: | ---: | ---: | --- |
+| Near trees | 16.6k | 57k | 10 (0 at the join) | 0.15 / 0.5 MB |
+| Lamps | 9.3k | 17.3k | 2 | under 0.1 MB |
+| Signals | 0.4k to 0.6k | 0.4k to 0.6k | 2 | under 20 kB |
+| **Total** | **about 27k** | **about 75k** | **14 (4 at the join)** | **about 0.3 / 0.6 MB** |
+
+- **Programs and textures:** 0 expected, not verified.
+- **Join:** main-street lamps are 0.9k on the Peachtree side and 2.0k on the Piedmont side. With the 0.6k of signals that fits the 4,100 left after track.
+- **Draws do not shrink with the cap.** The trees' 10 draws are the same at any cap.
+- **My time:** about 6 hours, plus Studio waits. Pools add 1.
+
 ## Hours
 
 My working time, not counting waits for the Studio lock.
