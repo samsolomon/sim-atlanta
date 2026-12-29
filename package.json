@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "data": "cargo run --release --manifest-path pipeline/Cargo.toml -- all && pnpm data:scene && pnpm data:places && pnpm data:city && pnpm data:bake",
-    "data:bake": "pnpm --filter web exec vitest run --config vite.bake.config.ts",
+    "data:bake": "pnpm data:cars && pnpm --filter web exec vitest run --config vite.bake.config.ts",
+    "data:cars": "pnpm --filter web exec vitest run --config vite.cars.config.ts",
     "data:grade": "pnpm --filter web exec vitest run --config vite.grade.config.ts",
     "dev": "pnpm --filter web dev",
     "dev:worker": "pnpm --filter worker dev",

@@ -581,6 +581,11 @@ function build(paint: string, light: boolean) {
     paint,
   );
 }
+/** The five paints City uses. Hex values are estimates. */
+export const MODEL_Y_PAINTS = {
+  white: { name: 'White', hex: '#f2f3f3' }, black: { name: 'Black', hex: '#24262b' }, grey: { name: 'Grey', hex: '#70777e' },
+  blue: { name: 'Blue', hex: '#254662' }, red: { name: 'Red', hex: '#831a29' },
+};
 export function roadModelYGeometry(paint = '#b6bcc4') {
   return build(paint, false);
 }
