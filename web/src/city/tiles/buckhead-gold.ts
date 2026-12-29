@@ -1,6 +1,6 @@
 import type { Builder, P2 } from '../../vignette/geom';
 import { TRACK_GAUGE } from '../../terrain/track-bed';
-import { orientedBox } from '../midtown-marta-guideway';
+import { girderDepthFor, orientedBox } from '../midtown-marta-guideway';
 import { datum } from './station-kit';
 import { sweepRails } from '../rail-sweep';
 import { branches, railSection } from './buckhead-track';
@@ -9,6 +9,12 @@ export const goldJoinZ = -9372;
 
 // The visible tracks stop behind Lenox's portal faces. The signed route
 // continues under the lid for the station outline, trains and Follow.
+// Paired supports on the approach and a wider crosshead over the centre
+// of the oblique highway crossing. The two adjacent spans are about 48 m.
+const crossheads = [-9804, -9852, -9900];
+const bridgeDepth = (z: number) => 1.45 + (girderDepthFor(48) - 1.45) *
+  Math.max(0, Math.min(1, (-9780 - z) / 24, (z + 9922) / 22));
+
 const limits = [
   { bridge: -9921.648, mouth: -10057, exit: -10336 },
   { bridge: -9919.991, mouth: -10051, exit: -10324 },
@@ -71,41 +77,65 @@ export function drawBuckheadGold(body: Builder, form: 'far' | 'low' | 'high', gr
             }
             return [x, p.bed + lift, z];
           };
-          body.quad(point(a), point(b), point(c), point(d), colour);
+          const [leftNear, leftFar, rightFar, rightNear] = [point(a), point(b), point(c), point(d)];
+          body.quad(leftNear, leftFar, rightFar, rightNear, colour);
+          if (lift !== 0 || form === 'far' || (a[2] + b[2]) / 2 >= limits[side].bridge) return;
+          // Seat the tread at the 0.20 m cut beneath the open approaches.
+          // The girder emits its own webs south of this formation.
+          const foot = ([x, y, z]: number[]) => [x, y - .23, z];
+          body.quad(leftFar, leftNear, foot(leftNear), foot(leftFar), '#756b5a');
+          body.quad(rightNear, rightFar, foot(rightFar), foot(rightNear), '#756b5a');
         },
       }, [run], TRACK_GAUGE, form !== 'high');
     }
 
     // Simple concrete girders below each track. Keep the seam open and
     // step the webs in from the exposed edge of the deck.
-    const depth = 1.45;
+    const rings = [...new Set([...bridge.map(([, z]) => z), -9780, ...crossheads])].sort((a, b) => a - b);
     const ring = (z: number, sign: number, width: number, drop: number) => {
       const p = section(z);
       return [p.x + sign * width / Math.abs(p.dz), p.bed - drop, z];
     };
-    for (let i = 1; i < bridge.length; i++) {
-      const a = bridge[i - 1][1], b = bridge[i][1];
+    for (let i = 1; i < rings.length; i++) {
+      const a = rings[i - 1], b = rings[i];
+      const da = bridgeDepth(a), db = bridgeDepth(b);
       for (const sign of [-1, 1]) {
         const corners = [ring(a, sign, 1.6, 0), ring(b, sign, 1.6, 0),
-          ring(b, sign, 1.12, depth), ring(a, sign, 1.12, depth)];
+          ring(b, sign, 1.12, db), ring(a, sign, 1.12, da)];
         if (sign < 0) corners.reverse();
         body.quad(corners[0], corners[1], corners[2], corners[3], '#a29d91');
       }
-      body.quad(ring(a, -1, 1.12, depth), ring(a, 1, 1.12, depth),
-        ring(b, 1, 1.12, depth), ring(b, -1, 1.12, depth), '#827f77');
+      body.quad(ring(a, -1, 1.12, da), ring(a, 1, 1.12, da),
+        ring(b, 1, 1.12, db), ring(b, -1, 1.12, db), '#827f77');
     }
-    if (form === 'far') continue;
-    // Keep the whole base out of the drawn lanes and rail swept envelope.
-    // The integration caller supplies the obstacles from its mounted geometry.
-    let last = goldJoinZ;
-    for (let z = goldJoinZ - 24; z > limits[side].bridge + 8; z -= 2) {
-      if (last - z < 24) continue;
-      const p = section(z);
-      if (!clearPier(p.x, p.z, p.dx, p.dz, .65, .75)) continue;
-      const bottom = ground(p.x, p.z);
-      if (bottom === null || p.bed - depth - bottom < 1) continue;
-      orientedBox(body, p.x, p.z, p.dx, p.dz, bottom - .4, p.bed - depth + .03, .75, .65, '#a29d91');
-      last = z;
+  }
+
+  if (form === 'far') return;
+  const stations = Array.from({ length: 17 }, (_, i) => goldJoinZ - (i + 1) * 24);
+  for (const z of [...stations, ...crossheads]) {
+    const { left, right } = railSection('GOLD', z);
+    const x = (left.x + right.x) / 2;
+    // Make the crosshead transverse to both tracks, even though the
+    // nominal support station is recorded as a constant-z section.
+    const tangent = Math.hypot(left.dx + right.dx, left.dz + right.dz);
+    const dx = (left.dx + right.dx) / tangent, dz = (left.dz + right.dz) / tangent;
+    const at = (offset: number) => [x - dz * offset, z + dx * offset] as const;
+    const overRoad = z === -9852;
+    const shafts = (overRoad ? [-7.4, 5.4] : [-2.4, 2.4]).map(offset => {
+      const [u, v] = at(offset);
+      const corners = [-.65, .65].flatMap(a => [-.8, .8].map(b => ground(u - dz * a + dx * b, v + dx * a + dz * b)));
+      const bottom = corners.every(h => h !== null) ? Math.min(...corners as number[]) : null;
+      return { offset, u, v, bottom };
+    });
+    const soffit = Math.min(left.bed, right.bed) - bridgeDepth(z);
+    const beamBottom = soffit - (overRoad ? .85 : .55);
+    if (shafts.some(({ u, v, bottom }) => bottom === null || bottom >= beamBottom - .4 || !clearPier(u, v, dx, dz, .65, .8))) continue;
+    for (const { u, v, bottom } of shafts) {
+      orientedBox(body, u, v, dx, dz, bottom! - .4, beamBottom + .04, .8, .65, '#a29d91');
     }
+    const midpoint = (shafts[0].offset + shafts[1].offset) / 2;
+    const half = (shafts[1].offset - shafts[0].offset) / 2 + .85;
+    const [u, v] = at(midpoint);
+    orientedBox(body, u, v, dx, dz, beamBottom, soffit + .17, .94, half, '#aea99e');
   }
 }

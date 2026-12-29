@@ -6,20 +6,21 @@ import { datum } from './station-kit';
 
 // OSM Greenville District bridge ways and the first adjoining chord on
 // each bank. Keep source order in the fixture and use south to north in City.
-const spans: { id: string; pts: P2[]; approaches: [{ id: string; outer: P2 }, { id: string; outer: P2 }] }[] = [
+type Approach = { id: string; outer: P2; navd88: number };
+const spans: { id: string; pts: P2[]; approaches: [Approach, Approach] }[] = [
   {
     id: 'osm:way:38985794',
     pts: [[2797.95, -9770.156], [2803.728, -9792.395], [2809.506, -9811.576],
       [2816.237, -9831.613], [2824.567, -9853.352], [2834.81, -9876.18]],
-    approaches: [{ id: 'osm:way:1391143821', outer: [2793.475, -9748.373] },
-      { id: 'osm:way:197137411', outer: [2846.339, -9899.887] }],
+    approaches: [{ id: 'osm:way:1391143821', outer: [2793.475, -9748.373], navd88: 278.9 },
+      { id: 'osm:way:197137411', outer: [2846.339, -9899.887], navd88: 279.18 }],
   },
   {
     id: 'osm:way:197137408',
     pts: [[2794.15, -9771.134], [2799.947, -9793.462], [2805.762, -9812.766],
       [2812.539, -9832.936], [2820.943, -9854.853], [2831.362, -9877.848]],
-    approaches: [{ id: 'osm:way:1391143822', outer: [2789.666, -9749.04] },
-      { id: 'osm:way:38985919', outer: [2842.955, -9901.677] }],
+    approaches: [{ id: 'osm:way:1391143822', outer: [2789.666, -9749.04], navd88: 278.9 },
+      { id: 'osm:way:38985919', outer: [2842.955, -9901.677], navd88: 279.22 }],
   },
 ];
 
@@ -55,11 +56,10 @@ export function drawBuckheadNs(body: Builder, form: 'far' | 'low' | 'high', grou
     for (const [i, approach] of approaches.entries()) {
       const outer = approach.outer;
       const join = joins[i];
-      const outerGround = ground(...outer);
-      // Spread the transition to the existing formation along the whole
-      // chord. Support new track even when its terrain request fails.
+      // Approach controls were fitted to the available drawn ground
+      // across the full tread. Rail grade is independent of detail loading.
       const length = Math.hypot(outer[0] - join.at[0], outer[1] - join.at[1]);
-      const rise = Math.max(-.025 * length, Math.min(.025 * length, (outerGround ?? bed - TRACK_BALLAST_LIFT) + TRACK_BALLAST_LIFT - bed));
+      const rise = approach.navd88 - datum - bed;
       const formation = (x: number, z: number) =>
         bed + rise * Math.hypot(x - join.at[0], z - join.at[1]) / length - TRACK_BALLAST_LIFT;
       if (form === 'far') {
@@ -68,12 +68,18 @@ export function drawBuckheadNs(body: Builder, form: 'far' | 'low' | 'high', grou
       } else {
         groundTrack(i === 0 ? [outer, join.at] : [join.at, outer], formation,
           form === 'high', undefined, i === 0 ? [undefined, join] : [join, undefined])?.draw(body);
+        const p = line.at(i === 0 ? 0 : line.length);
+        const footing = ground(p.x, p.z);
+        if (footing !== null && footing < bed - .5 &&
+            clearPier(p.x, p.z, p.dx, p.dz, halfTread, .45)) {
+          orientedBox(body, p.x, p.z, p.dx, p.dz, footing - .4, bed - .17, .45, halfTread, '#a09a8e');
+        }
       }
     }
     if (form === 'far') continue;
     // Shift each support within its bay to seat it clear of carriageways,
     // shoulders and the Red Line. The caller supplies drawn obstacles.
-    for (const target of [22, 56, 90]) {
+    for (const target of [22, 56, 105]) {
       for (const offset of [0, -3, 3, -6, 6, -9, 9]) {
         const p = line.at(target + offset);
         if (!clearPier(p.x, p.z, p.dx, p.dz, .72, .88)) continue;
