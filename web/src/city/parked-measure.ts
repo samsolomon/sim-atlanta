@@ -68,8 +68,9 @@ export function measure(g: BufferGeometry): Outline {
 
   const lamp = (which: number, end: number, most: number): [number, number, number] => {
     const lens = corners.filter(q => q.kind === which && q.y < most + .2), [lo, hi] = span(lens, 'y'), [inner, outer] = span(lens, 'x');
-    const high = Math.min(hi, most - .02);
-    return [Math.min(lo, high - .07), high, inner < .15 ? 2 : Math.min(.45, Math.max(.14, outer - inner, end * .16))];
+    // Lenses that meet in the middle are a light bar: a thin one, whatever hangs below it at the corners.
+    const high = Math.min(hi, most - .02), low = inner < .15 ? Math.max(lo, high - .10) : lo;
+    return [Math.min(low, high - .07), high, inner < .15 ? 2 : Math.min(.45, Math.max(.14, outer - inner, end * .16))];
   };
   const dark = (x: number, y: number) => { const hit = see([x, y, 6], [0, 0, -1]); if (!hit || hit.kind !== 4) return false; const q = new Color(hit.colour); return q.r + q.g + q.b < .15; };
   const mouth = steps(.3, tops[4] - .06, .02).filter(y => dark(.12, y)), at = mouth[mouth.length >> 1];
