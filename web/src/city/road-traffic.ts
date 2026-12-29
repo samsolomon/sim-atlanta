@@ -17,6 +17,10 @@ import { POOL, type PoolSink } from './headlight-pools';
 import { legacySignalPositions } from './traffic-signals-legacy';
 import { signalPhase, signalPositions, SIGNAL_MAX_WAIT_S, type CourseSignal } from './traffic-signals';
 
+import { streetFade, streetBounds, lowBodyBeyond, type StreetPlan } from './tiles/street';
+
+declare const __CITY_STRIP__: boolean;
+const allowStreet = __CITY_STRIP__ || import.meta.env.MODE === 'test';
 const LAMP = { red: new THREE.Color('#ff3b30'), amber: new THREE.Color('#ffb020'), green: new THREE.Color('#34d058') };
 const PHASES = ['red', 'amber', 'green'] as const;
 /** Spacing (m) of each lane's cached road-height profile. */
@@ -112,7 +116,7 @@ export function* fleetSteps(name: FleetName, quality: 'low' | 'high'): Build<voi
   }
 }
 /** One instanced draw: a kind, or one shaped body of it. */
-type Batch = StandaloneKind | `${BodyKind}:${BodyId}`;
+type Batch = `low:${BodyId}` | StandaloneKind | `${BodyKind}:${BodyId}`;
 /** Keep the electric variants' existing minimum culling reach even when their fallback body is shorter. */
 const KIND_LENGTH: Record<Kind, number> = {
   sedan: 4.885, hatch: 4.1, suv: 4.9, van: 5.3, box: 8.2, pickup: roadPickupLength('xlt'), semi: SEMI_LENGTH,
@@ -151,6 +155,7 @@ export function passengerKind(passenger: number): { kind: Kind; work?: boolean; 
 }
 type RoadHeight = (x: number, z: number, run: VRoad) => number | null;
 export interface RoadTrafficOptions {
+  street?: StreetPlan;
   /** Which shaped bodies fill the layer's car, van and box truck slots. */
   fleet: FleetName;
   /** City arterial and freeway layers use electric SUVs. Only arterial courses can draw taxis. */
@@ -233,6 +238,7 @@ interface Slot {
   /** Shaped body and catalogue paint for car, van and box slots. */
   look?: Look;
   batch?: Batch;
+  distant?: Batch;
   length?: number;
   /** An electric car's length for the size cull: the longest of its own body, the minimum kind length and the shaped body it may fall back to. */
   cullLength?: number;
@@ -311,12 +317,12 @@ export function dressSlots(slots: Slot[], opts: Pick<RoadTrafficOptions, 'electr
   return { fleet, variantCounts };
 }
 
-export function slotsFor(routes: TrafficCourse[], cap: number, peak: number, seed: number, quality: 'low' | 'high' = 'low') {
+export function slotsFor(routes: TrafficCourse[], cap: number, peak: number, seed: number, quality: 'low' | 'high' = 'low', ratio?: number) {
   const random = rng(seed);
   const demand = routes.map(r => r.dailyFlow * (r.sampleWeight ?? 1) * peak / 3600 * (r.line.length + offstage(r)) / r.speedMps);
   const visible = routes.map(r => r.dailyFlow * (r.sampleWeight ?? 1) * peak / 3600 * visibleLength(r) / r.speedMps);
   const total = visible.reduce((sum, n) => sum + n, 0);
-  const factor = Math.min(1, cap / total);
+  const factor = Math.min(1, allowStreet && ratio !== undefined ? ratio : cap / total);
   let cumulative = 0;
   const slots: Slot[] = [];
   for (const [i, lane] of routes.entries()) {
@@ -381,6 +387,8 @@ export class RoadTraffic {
   private readonly contactAxles = new Map<Batch, ReturnType<typeof outerAxles>>();
   private readonly meshes = new Map<Batch, THREE.InstancedMesh>();
   private readonly slots: Slot[];
+  declare private streetRevision?: number;
+  declare private streetLanes?: Set<TrafficCourse>;
   /** SUV batches a far hatch, van or other SUV body can join, the main body first; and the batches that may join one. */
   private readonly farSuvs: THREE.InstancedMesh[] = [];
   private readonly farFolds: THREE.InstancedMesh[] = [];
@@ -427,14 +435,27 @@ export class RoadTraffic {
     });
     this.slots = this.peak > 0 ? slotsFor(courses, cap, this.peak, seed, opts.quality) : [];
     if (opts.reserveMovement) coverMovement(this.slots, courses, opts.reserveMovement);
+    // Keep the host allocation, movement reservation and paint deal independent
+    // of every strip road. A row rebuild must not change either random stream.
+    const { fleet, variantCounts } = dressSlots(this.slots, opts, new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []));
+    if (allowStreet && opts.street?.courses.length && this.peak > 0) {
+      const { courses: extra, seed, ratio } = opts.street;
+      if (!(ratio > 0 && ratio <= 1)) throw Error('Invalid street ratio');
+      const added = slotsFor(extra, Infinity, this.peak, seed, opts.quality, ratio);
+      // The shaped bodies have a matching lean geometry. Do not let
+      // electric substitutions or the host's paint sequence cross the join.
+      dealLooks(added, fleet, FIRST_PAINT[opts.fleet]);
+      this.streetLanes = new Set(extra);
+      this.slots.push(...added);
+      courses = courses.concat(extra);
+    }
     this.lanes = this.buildLanes(courses);
     if (this.heads) this.headPhases = new Uint8Array(this.heads.signals.length).fill(255);
     this.material.clippingPlanes = opts.clippingPlanes ?? [];
-    const fade = courses.some(course => course.fadeStartM || course.fadeEndM);
+    const fade = (allowStreet && !!this.streetLanes) || courses.some(course => course.fadeStartM || course.fadeEndM);
     if (fade) {
       fadeByTrip(this.material);
     }
-    const { fleet, variantCounts } = dressSlots(this.slots, opts, new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []));
     for (const slot of this.slots) {
       if (slot.kind === 'pickup' || slot.kind === 'semi') {
         slot.batch = slot.kind;
@@ -446,6 +467,19 @@ export class RoadTraffic {
       const { body } = slot.look, kind = fleet.suv?.some(([id]) => id === body) ? 'suv' : slot.kind;
       slot.batch = `${kind}:${body}`;
       slot.length = bodyLength(body);
+    }
+    if (allowStreet && this.streetLanes && opts.quality === 'high') {
+      const counts = new Map<BodyId, number>();
+      for (const slot of this.slots) if (slot.look && this.streetLanes.has(slot.lane)) {
+        const id = slot.look.body;
+        slot.distant = `low:${id}`;
+        counts.set(id,(counts.get(id) ?? 0)+1);
+      }
+      for (const [id,count] of counts) {
+        const mesh = this.carMesh(bodyTemplate(id,'low'),count,fade);
+        mesh.name = 'Distant '+id;
+        this.meshes.set(`low:${id}`,mesh);
+      }
     }
     const work = variantCounts.has('pickupXL');
     for (const kind of models) {
@@ -777,7 +811,7 @@ export class RoadTraffic {
       let h = lane.vertexHeights[corner];
       if (h !== h) {
         const [vx, vz] = lane.course.line.pts[corner];
-        const y = this.sample(vx, vz, roads[Math.min(roads.length - 1, corner)]);
+        const y = this.sample(vx, vz, roads[Math.min(roads.length - 1, corner)],lane);
         h = lane.vertexHeights[corner] = y === null || !Number.isFinite(y) ? NO_ROAD : y;
       }
       if (h === NO_ROAD) return null;
@@ -788,7 +822,7 @@ export class RoadTraffic {
 
   private exactHeight(lane: LaneState, s: number, x: number, z: number) {
     const { line, roads } = lane.course;
-    const y = this.sample(x, z, roads[Math.min(roads.length - 1, Math.floor(line.vertexAt(s)))]);
+    const y = this.sample(x, z, roads[Math.min(roads.length - 1, Math.floor(line.vertexAt(s)))],lane);
     return y === null || !Number.isFinite(y) ? null : y;
   }
 
@@ -801,7 +835,7 @@ export class RoadTraffic {
       const s = Math.min(i * HEIGHT_STEP, line.length);
       const run = Math.min(roads.length - 1, Math.floor(line.vertexAt(s)));
       const p = pointAt(line, s, this.point);
-      const sampled = this.sample(p.x, p.z, roads[run]);
+      const sampled = this.sample(p.x, p.z, roads[run],lane);
       y = h[i] = sampled === null || !Number.isFinite(sampled) ? NO_ROAD : sampled;
       lane.runs[i] = run;
     }
@@ -837,7 +871,14 @@ export class RoadTraffic {
   update(clockMs: number, darkness: number, view?: THREE.Frustum, eye?: THREE.Vector3, pxPerMetre = 0) {
     const started = performance.now();
     this.samples = this.lanesStepped = 0;
-    if (perfOverrides.trafficLegacy) this.stepLegacy(clockMs, darkness);
+    if (allowStreet && this.streetLanes) {
+      const revision = this.opts.street!.revision();
+      if (revision !== this.streetRevision) {
+        this.refreshHeights();
+        this.streetRevision = revision;
+      }
+      this.step(clockMs,darkness,view,eye,pxPerMetre);
+    } else if (perfOverrides.trafficLegacy) this.stepLegacy(clockMs, darkness);
     else this.step(clockMs, darkness, perfOverrides.trafficNoCull ? undefined : view,
       perfOverrides.trafficAllSizes ? undefined : eye, pxPerMetre);
     const ms = performance.now() - started;
@@ -856,8 +897,10 @@ export class RoadTraffic {
   /** Road-surface samples and lanes stepped in the current update, for `?perf` (per-frame means). */
   private samples = 0;
   private lanesStepped = 0;
-  private sample(x: number, z: number, road: VRoad) {
+  private sample(x: number, z: number, road: VRoad, lane?: LaneState) {
     this.samples++;
+    if (allowStreet && lane && this.streetLanes?.has(lane.course))
+      return this.opts.street!.height(x,z,road);
     return this.opts.roadHeight(x, z, road);
   }
 
@@ -890,10 +933,12 @@ export class RoadTraffic {
       }
       if (changed) mesh.instanceColor!.needsUpdate = true;
     }
-    const box = this.opts.city.bounds;
+    const focus = allowStreet && this.streetLanes ? this.opts.street!.target() : undefined;
     let dirty = false;
     for (const lane of this.lanes) {
       const { course, slots, active, trips } = lane;
+      const street = allowStreet && focus && this.streetLanes?.has(course);
+      const box = allowStreet && street ? streetBounds : this.opts.city.bounds;
       const inView = !view || view.intersectsBox(lane.bounds);
       if (!inView && !lane.queue) continue;
       this.lanesStepped++;
@@ -934,6 +979,12 @@ export class RoadTraffic {
         if (timing) this.heightMs += performance.now() - h0;
         if (!seated) continue;
         const { x, y, z } = centre;
+        let alpha = 1, batch = slot.batch!;
+        if (allowStreet && street && focus) {
+          alpha = streetFade(this.opts.quality,Math.hypot(x-focus.x,z-focus.z),isTruck(slot.kind));
+          if (!alpha) continue;
+          if (slot.distant && eye && Math.hypot(x-eye.x,y-eye.y,z-eye.z) > lowBodyBeyond) batch = slot.distant;
+        }
         const dx = front.x - rear.x, dz = front.z - rear.z, horizontal = Math.hypot(dx, dz);
         if (!horizontal) continue;
         const heading = Math.atan2(dx, dz);
@@ -947,7 +998,7 @@ export class RoadTraffic {
         const place = this.visible[this.visibleCars] ??= { x, y, z, half: end, ux, uz };
         place.x = x; place.y = y; place.z = z; place.half = end; place.ux = ux; place.uz = uz; place.lane = course;
         this.visibleCars++;
-        const mesh = this.meshes.get(slot.batch!)!;
+        const mesh = this.meshes.get(batch)!;
         const index = mesh.count++;
         const candidates = this.variantCandidates.get(mesh);
         if (candidates) candidates[index] = slot.variant;
@@ -961,7 +1012,7 @@ export class RoadTraffic {
         const dy = front.y - rear.y, slope = Math.hypot(horizontal, dy);
         const cy = uz, sy = ux, cx = horizontal / slope, sx = -dy / slope;
         const m = mesh.instanceMatrix.array as Float32Array, o = index * 16;
-        const owner = this.opts.fitWheelPlane && !perfOverrides.wheelPlaneOff && course.roads[Math.min(course.roads.length - 1, Math.floor(line.vertexAt(s)))];
+        const owner = !street && this.opts.fitWheelPlane && !perfOverrides.wheelPlaneOff && course.roads[Math.min(course.roads.length - 1, Math.floor(line.vertexAt(s)))];
         const p0 = timing ? performance.now() : 0;
         const plane = owner && this.opts.fitWheelPlane?.(owner, x, z) ? wheelPlane(this.contactAxles.get(slot.batch!)!,
           (at, px, pz) => this.exactHeight(lane, at, px, pz), s, x, z, ux, uz) : undefined;
@@ -983,7 +1034,7 @@ export class RoadTraffic {
         if (opacity) {
           const fromStart = course.fadeStartM ? (s - half) / course.fadeStartM : 1;
           const toEnd = course.fadeEndM ? (line.length - s - half) / course.fadeEndM : 1;
-          const a = Math.min(1, fromStart, toEnd), arr = opacity.array as Float32Array;
+          const a = Math.min(alpha, fromStart, toEnd), arr = opacity.array as Float32Array;
           if (arr[index] !== Math.fround(a)) { arr[index] = a; opacity.needsUpdate = true; }
         }
         const colors = mesh.instanceColor?.array as Float32Array | undefined, c = slot.color;

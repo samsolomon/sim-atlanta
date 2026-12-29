@@ -8311,3 +8311,7 @@ stalls, so lot cars now wait for the detail. And the first wired layout was not 
 one: the parking rule clumps cars by position, and the script used the mall's own axes where
 the mock-up had used the map's. The same rule gave a different lot. Last, a review found 17 cars parked inside the mall: one
 garage deck runs on under a building, and the script only knew about its ramps.
+
+## 29 December 2026 · How far away is a small car?
+
+At 400 metres the blue SUV on the Connector still has bright trim. Switching to its lighter model loses the glints and changes the windows of the white sedan behind it. I could still tell the two apart at 600 metres on a 2560 × 1440 display. I tried seven distances with the same four parked test vehicles in sunshine and at full night. At 1,500 metres the change stopped catching my eye. That puts the estimate for a busy future view of Phipps at 108,530 triangles for traffic, people and parking, up from 66,602. [Compare all 14 pairs at native size](handoffs/buckhead-traffic-pr3.md#stills-gate).
