@@ -11,7 +11,7 @@ manifest matches the fixture's `gridSha256`, and the deployed bundle held the ol
 |---|---|
 | North strip (four beds) | 20 m south. 0 to 2% of the drawn area was really planted |
 | Park lawn | 4 m on average, up to 15 m |
-| South triangle | 11 m north, up to 18 m |
+| South triangle | 11 m north, up to 18 m. Its west end also needs the scan-notch area in the lawn step |
 | South strip | 18 m north, up to 23 m |
 
 Measured with the deck's footprint standing in for the lidar mask (it reproduces the live lawns at 0.86 overlap).
@@ -21,6 +21,8 @@ Pictures: `docs/log/gulch-aerial/measure-overlay.jpg`, `lawns-on-aerial.jpg` (US
 ## Change
 - `pipeline/scripts/aerial.py`: the shared pinned fetch (square pixels in degrees; stops if an edge is over 0.5 m off;
   checked before caching). `test_aerial.py` repeats the over-wide case and runs in `pnpm test`.
+- The lawn step now includes the notch the deck already closes (`lawn_corner`); without it the south triangle lost
+  about 27 m of its west side.
 - `gulch_slab.py` uses it. The four north and two south lawn seeds moved with the true positions.
 - `gulch-slab.json`: only `lawn` changed. `slabs`, `gridSha256` and `sources` are identical.
   The old script, run on the old picture with the same inputs, gave the committed file byte for byte.
@@ -68,13 +70,19 @@ asked box may be off. **None of the geometry drawn from them was checked.** The 
 | `docs/seventeenth-street.md` | 990 x 560 | 370 x 211 m | 374 x 211 m |
 | `docs/handoffs/sonnet-malls-lenox.md` | 1640 x 1575 | 684 x 656 m | 684 x 790 m |
 
+Also off by 0.5 to 1.5 m: `docs/handoffs/hulsey-rail.md` (0.9 m), `docs/landmarks/hulsey-yard.md` (0.9 m), `docs/landmarks/new-realm-brewing.md` (0.63 m), `docs/log/ui/georgia-pacific/README.md` (0.93 m), `docs/log/ui/mangum-ground/README.md` (0.97 m), `docs/log/ui/state-farm-arena/README.md` (0.63 m), `docs/log/ui/trail-planting/path/README.md` (0.82 m).
+
+Unmerged `i85-gap` handoff (commit 91c5b1ffe): asks NAIPPlus for about 555 x 400 m at 1200 x 864 (bboxSR 4326, imageSR 3857). The server answered 504, so the returned extent was not read.
+
 ## Stills
 `docs/log/gulch-aerial/city-before-after.jpg`: City, Low and High, 2026-11-20 13:00, camera (-630, -385), bearing 0,
 tilt 20, 520 m, interface hidden. Another source to compare with:
 [Esri World Imagery of the same ground](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-84.399496,33.755609,-84.397225,33.758307&bboxSR=4326&imageSR=4326&size=1010,1200&format=jpg&f=image)
 (Nearmap, captured 2025-10-23; looked at only, not committed; the server returned the asked extent).
 
-The two southern lawns are mostly below the frame in these stills; `lawns-on-aerial.jpg` shows them.
+The two southern lawns are mostly below the frame; `lawns-on-aerial.jpg` shows them. These stills were rendered at
+`3abfb4622`, before the south triangle's west end was added, so their bottom-left edge is out of date. A wider
+re-shoot (camera (-630, -345), 660 m) waits for the Studio lock.
 
 ## Checks
 - `slab.test.ts` and `gulch-sections.test.ts` (39), `test_aerial.py` (2), and `CHECK_STRIP_OFF=1` `build:app` passed.
