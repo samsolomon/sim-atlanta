@@ -140,7 +140,7 @@ export function drawBuckheadNsFar(body: Draw, surface: Draw = body) {
  * sleeper faces while the full formation and all running rails stay mounted. */
 export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, detail: P2 = [2795, -9825]) {
   for (const [side, route] of nsRoute.entries()) {
-    const points = simplify(route.points, spanEdges, .16, .18);
+    const points = simplify(route.points, spanEdges, .16, .075);
     const { line, sample } = frame(points);
     const at = (s: number) => section(sample(s), s === line.length, s === 0 ? southTangent[side] : undefined);
     const w = nsBallastWidth / 2;
@@ -233,7 +233,7 @@ export function drawBuckheadNsLowDetail(body: Draw, eye: P2, radius = 325) {
     ...p, y: sampleAt(far, p.z)[2] - datum,
   });
   for (const route of nsRoute) {
-    const { line, sample } = frame(simplify(route.points, spanEdges, .16, .18));
+    const { line, sample } = frame(simplify(route.points, spanEdges, .16, .075));
     const at = (s: number) => section(datumAt(sample(s)), s === line.length);
     const close = (p: {x: number; z: number}) => Math.hypot(p.x - eye[0], p.z - eye[1]) < radius;
     for (let i = 1; i < line.cum.length; i++) {
