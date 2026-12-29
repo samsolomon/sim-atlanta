@@ -70,20 +70,23 @@ function pick<T>(options: readonly (readonly [T, number])[], at: number): T {
   return options[options.length - 1][0];
 }
 
+/** Bare ground between any car and a lamp post or tree trunk. */
+export const PARKED_CLEAR_M = 2;
+
 /**
  * Park cars in a lot. The `share` best stalls are taken: near an entrance scores high, then the
  * clumps, then chance. One stall in eleven stays empty even in a full row, and three cars in ten
- * stand nose out. A body longer than its stall is never put there, nor one on an `avoid` circle
- * (x, z, radius: lamp bases and tree trunks). `ground` gives surface heights, so cars tilt with a slope
- * and none stands where it is over `PARKED_STEEPEST`.
+ * stand nose out. A body longer than its stall is never put there, nor one within `PARKED_CLEAR_M`
+ * of an `avoid` circle (x, z, radius: lamp posts and tree trunks). `ground` gives surface heights,
+ * so cars tilt with a slope and none stands where it is over `PARKED_STEEPEST`.
  */
 export function parkCars(stalls: readonly Stall[], { share, entrances = [], avoid = [], ground, seed, tier }: {
   share: number; avoid?: readonly (readonly [number, number, number])[]; ground?: (x: number, z: number) => number | null; entrances?: readonly (readonly [number, number])[]; seed: number; tier: 'low' | 'high';
 }): ParkedCar[] {
   const skip = (i: number) => parkHash(i, seed + 9) < .11;
   const open = (s: Stall) => !avoid.some(([x, z, r]) => {
-    const u = x - s.x, v = z - s.z, long = Math.abs(u * s.dx + v * s.dz) - s.depth / 2 - .45, wide = Math.abs(u * s.dz - v * s.dx) - 1.2;
-    return Math.hypot(Math.max(long, 0), Math.max(wide, 0)) < r;
+    const u = x - s.x, v = z - s.z, long = Math.abs(u * s.dx + v * s.dz) - s.depth / 2 - .45, wide = Math.abs(u * s.dz - v * s.dx) - 1.25;
+    return Math.hypot(Math.max(long, 0), Math.max(wide, 0)) < r + PARKED_CLEAR_M;
   });
   const scored = stalls.map((stall, i) => {
     const d = Math.min(...entrances.map(([x, z]) => Math.hypot(stall.x - x, stall.z - z)));

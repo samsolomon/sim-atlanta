@@ -3,7 +3,7 @@ import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeo
 import { Builder } from '../vignette/geom';
 import { carStats } from '../vignette/car-parts';
 import { vehicleMaterial } from '../vignette/vehicles';
-import { appendLightCar, isRed, nearParkedGeometry, PARKED_MIX, PARKED_REACH_M, parkCars, parkedMatrix, ParkedCars, type Stall } from './parked-cars';
+import { appendLightCar, isRed, nearParkedGeometry, PARKED_MIX, PARKED_REACH_M, parkCars, parkedMatrix, ParkedCars, type ParkedCar, type Stall } from './parked-cars';
 import { lightCarGeometry, OUTLINES, type LightBody } from './parked-forms';
 
 const ids = Object.keys(OUTLINES) as LightBody[];
@@ -144,12 +144,17 @@ describe('a believable lot', () => {
     expect(out).toBeGreaterThan(.15);
     expect(out).toBeLessThan(.45);
   });
-  it('keeps off lamp bases and trunks', () => {
+  it.each(['low', 'high'] as const)('keeps every car 2 m clear of lamps and trees, %s', tier => {
     const posts = Array.from({ length: 40 }, (_, i) => [i * 5.3, (i % 9) * 17 + 1.2, .5] as [number, number, number]);
-    const cars = parkCars(rows, { share: 1, seed: 11, tier: 'high', avoid: posts });
-    const hit = (list: typeof cars) => list.filter(c => posts.some(([x, z, r]) => Math.abs(z - c.z) < OUTLINES[c.body].half + r && Math.abs(x - c.x) < 1 + r)).length;
-    expect(hit(parkCars(rows, { share: 1, seed: 11, tier: 'high' }))).toBeGreaterThan(20);
-    expect(hit(cars)).toBe(0);
+    // From the post's edge to the car's own turned outline.
+    const gap = (c: ParkedCar) => Math.min(...posts.map(([x, z, r]) => {
+      const u = x - c.x, v = z - c.z, [sin, cos] = [Math.sin(c.turn), Math.cos(c.turn)];
+      const long = Math.abs(u * sin + v * cos) - OUTLINES[c.body].half, wide = Math.abs(u * cos - v * sin) - OUTLINES[c.body].width;
+      return Math.hypot(Math.max(long, 0), Math.max(wide, 0)) - r;
+    }));
+    const near = (avoid?: typeof posts) => parkCars(rows, { share: 1, seed: 11, tier, avoid }).filter(c => gap(c) < 2).length;
+    expect(near()).toBeGreaterThan(60);
+    expect(near(posts)).toBe(0);
   });
   it('stands all four wheels on a slope', () => {
     const ground = (x: number, z: number) => 3 + .06 * x - .04 * z;
