@@ -134,6 +134,38 @@ it.each(['low','high'] as const)('allocates every ground corridor on %s',tier=>{
   }
 });
 
+type Profile = { heights:Float64Array; vertexHeights:Float64Array; runs:Int32Array; corner:Int32Array; smooth:Uint8Array };
+function profiles(layer:MidtownArterialTraffic) {
+  const {lanes} = layer as unknown as {lanes:(Profile & {pages?:Map<number,Profile>})[]};
+  let bytes=0;
+  for (const lane of lanes) for (const p of [lane,...(lane.pages?.values() ?? [])]) {
+    bytes+=p.heights.byteLength+p.vertexHeights.byteLength+p.runs.byteLength+p.corner.byteLength+p.smooth.byteLength;
+  }
+  return bytes;
+}
+
+it('prices High paged profiles including both signal batches and a cold replacement',()=>{
+  const weekday=Array(24).fill(.05774);
+  const target={x:1865,z:-9996};
+  const eye=new Vector3(target.x,10,target.z);
+  const street=groundPlan('high',{...source,target:()=>target});
+  const build=()=>new MidtownArterialTraffic({quality:'high',hourly:{weekday,weekend:weekday},street},[]);
+  const resident=build(), next=build();
+  try {
+    expect(profiles(next)).toBe(0);
+    let peak=0;
+    for(let j=0;j<720;j++) {
+      resident.update(Date.UTC(2026,11,29,12)+j*5000,0,undefined,eye,100000);
+      peak=Math.max(peak,profiles(resident));
+    }
+    expect(peak).toBe(55275);
+    const bytes=peak+2*geometryBytes(resident.group,true)+profiles(next)+geometryBytes(next.group,true);
+    expect(Math.ceil(bytes*1.25)).toBe(1876347);
+    resident.refreshHeights();
+    expect(profiles(resident)).toBe(0);
+  } finally {resident.dispose();next.dispose();}
+});
+
 it('prices Low profiles at rush hour including a cold replacement and empty host',()=>{
   const weekday = Array(24).fill(.05774);
   weekday[6]=.05538; weekday[8]=.05325; weekday[9]=.05324;
@@ -142,15 +174,6 @@ it('prices Low profiles at rush hour including a cold replacement and empty host
   const street = groundPlan('low',{...source,target:()=>focus});
   const build = () => new MidtownArterialTraffic({quality:'low',hourly,street},[]);
   const resident=build(), next=build();
-  type Profile = { heights:Float64Array; vertexHeights:Float64Array; runs:Int32Array; corner:Int32Array; smooth:Uint8Array };
-  function profiles(layer:MidtownArterialTraffic) {
-    const {lanes} = layer as unknown as {lanes:(Profile & {pages:Map<number,Profile>})[]};
-    let bytes=0;
-    for (const lane of lanes) for (const p of [lane,...lane.pages.values()]) {
-      bytes+=p.heights.byteLength+p.vertexHeights.byteLength+p.runs.byteLength+p.corner.byteLength+p.smooth.byteLength;
-    }
-    return bytes;
-  }
   try {
     const clock = Date.parse('2026-12-29T11:00:00Z') + 9593 * 1000;
     resident.update(clock,0);
