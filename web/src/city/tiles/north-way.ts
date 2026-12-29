@@ -1,3 +1,4 @@
+import { drawBuckheadNsLine } from './buckhead-ns-line';
 import { drawLindbergh, type Gain } from './lindbergh';
 import { drawCrossings } from './north-crossings';
 import { BufferAttribute, BufferGeometry, Color, Float16BufferAttribute, DoubleSide, Mesh, MeshLambertMaterial, Vector3, type Matrix4 } from 'three';
@@ -12,14 +13,21 @@ import { armourGeometry, type ArmourOptions } from './armour-draw';
 // One indexed draw. The southern suffix is present only while the detailed
 // R16 is absent. Keep its buffers through a reversal, with no second copy
 // of the route graph and no build at the moment of eviction.
-export function northWay(armour?: ArmourOptions, tier = armour?.tier) {
+export const freightTriangles = 9000;
+type Freight = { ground: Parameters<typeof drawBuckheadNsLine>[1]; clear: Parameters<typeof drawBuckheadNsLine>[2] };
+export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: Freight) {
+  const high = tier === 'high' && freight;
+  // Sleepers occupy a variable prefix. The R16 switch owns the suffix.
+  const prefix = high ? 2600 : 0;
   const railAllowance = !armour ? 0 : armour.pilot ? (armour.tier==='high' ? 1782 : 314) : 2450;
-  const limit = wayTriangles + railAllowance;
+  const limit = wayTriangles + railAllowance + (high ? freightTriangles : 0);
   const stock = armour && armourGeometry(armour);
   const positions = new Float32Array(limit*6+(stock?.vertices??0)*3), colours = new Float16BufferAttribute(positions.length,3);
   const lamps:{i:number; r:number; g:number; b:number; gain:Gain; length?:number}[]=[];
   const normals = new Int8Array(positions.length), indices = new Uint16Array(limit*3+(stock?.indices??0));
-  let vertices = 0, count = 0;
+  let vertices = prefix * 2, count = prefix * 3;
+  // Every sleeper uses the same six indices, including after a reversal.
+  for (let i=0; i<vertices; i+=4) indices.set([i,i+1,i+2,i,i+2,i+3], i/4*6);
   const rgb = new Color(), u=new Vector3(), v=new Vector3();
   function quad(a:number[],b:number[],c:number[],d:number[],colour:Parameters<typeof rgb.set>[0],gain:Gain=0) {
     rgb.set(colour);
@@ -28,7 +36,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier) {
     u.fromArray(b).sub(v.fromArray(a));
     v.fromArray(c).sub(new Vector3().fromArray(a));
     u.cross(v).normalize();
-    if (count+6 > indices.length || vertices+4 > positions.length/3) throw Error('North Line triangle allowance');
+    if (count+6 > indices.length || vertices+4 > Math.min(65535,positions.length/3)) throw Error('North Line triangle allowance');
     const i=vertices;
     if(gain) lamps.push({i,r:rgb.r,g:rgb.g,b:rgb.b,gain});
     for (const p of [a,b,c,d]) {
@@ -36,7 +44,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier) {
       colours.setXYZ(vertices,rgb.r,rgb.g,rgb.b);
       normals.set([Math.round(u.x*127),Math.round(u.y*127),Math.round(u.z*127)],3*vertices++);
     }
-    indices.set([i,i+1,i+2,i,i+2,i+3], count);
+    if (count >= prefix*3) indices.set([i,i+1,i+2,i,i+2,i+3], count);
     count+=6;
   }
   function writeAt(source:BufferGeometry,matrix:Matrix4,start:number) {
@@ -169,6 +177,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier) {
     for(const part of stock.structure) append(part.geometry,part.matrix,part.light);
     stock.releaseStatic();
   }
+  const sleepers = high && drawBuckheadNsLine({quad}, high.ground, high.clear, null);
   const northCount=count;
   // Keep actual profile stations at bends. Split a chord if it leaves
   // the surveyed rail by more than 4 cm horizontally or vertically.
@@ -196,6 +205,16 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier) {
   g.setAttribute('position',new BufferAttribute(positions.subarray(0,3*vertices),3));
   g.setAttribute('normal',new BufferAttribute(normals.subarray(0,3*vertices),3,true));
   g.setAttribute('color',colours);
+  // A culled way may wait several frames for upload. Preserve pending
+  // sleeper writes alongside the yard and lamp range without growing a list.
+  function markRange(attr: BufferAttribute, start: number, length: number) {
+    const end = start + length;
+    const pending = attr.updateRanges.find(r => r.start + r.count === end);
+    if (pending) {
+      pending.start = Math.min(pending.start, start);
+      pending.count = end - pending.start;
+    } else attr.addUpdateRange(start,length);
+  }
   const shunt = {moving:false,eastbound:false,metres:NaN};
   function poseArmour(metres?: number) {
     if (!stock) return;
@@ -211,8 +230,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier) {
     }
     for(const name of ['position','normal']) {
       const attr=g.getAttribute(name) as BufferAttribute;
-      attr.clearUpdateRanges();
-      attr.addUpdateRange(stockStart*3,size*6);
+      markRange(attr,stockStart*3,size*6);
       attr.needsUpdate=true;
     }
   }
@@ -238,18 +256,54 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier) {
       }
     }
     const first=lamps[0].i;
-    colours.clearUpdateRanges();
     const last=lamps.at(-1)!;
-    colours.addUpdateRange(first*3,(last.i+(last.length??4)-first)*3);
+    markRange(colours,first*3,(last.i+(last.length??4)-first)*3);
     colours.needsUpdate=true;
   }
   g.setIndex(new BufferAttribute(indices.subarray(0,count),1));
   const mesh=new Mesh(g,new MeshLambertMaterial({vertexColors:true,side:DoubleSide}));
+  let first = prefix * 3, r16 = false, lastX = Infinity, lastZ = Infinity;
+  function submit() {
+    g.setDrawRange(first, (r16 ? northCount : g.index!.count) - first);
+  }
+  if (sleepers) submit();
+  function freightDetail(x: number, z: number, distance: number) {
+    if (!sleepers) return;
+    if (distance > 1200) {
+      first = prefix * 3;
+      lastX = lastZ = Infinity;
+      submit();
+      return;
+    }
+    if (Math.hypot(x-lastX,z-lastZ) < 100) return;
+    lastX = x;
+    lastZ = z;
+    const end = count, size = vertices;
+    first = prefix * 3;
+    sleepers({quad(a,b,c,d,colour) {
+      first -= 6;
+      if (first < 0) throw Error('Freight sleeper allowance');
+      count = first;
+      vertices = first / 3 * 2;
+      quad(a,b,c,d,colour);
+    }}, [x,z]);
+    count = end;
+    vertices = size;
+    if (first < prefix * 3) {
+      for (const name of ['position','normal','color']) {
+        const attr = g.getAttribute(name) as BufferAttribute;
+        markRange(attr,first * 2, (prefix * 3 - first) * 2);
+        attr.needsUpdate = true;
+      }
+
+    }
+    submit();
+  }
   mesh.name='North Line through track';
   mesh.receiveShadow=true;
-  return {mesh, night, poseArmour, advanceArmour, yardSets, tier,
+  return {mesh, night, freightDetail, poseArmour, advanceArmour, yardSets, tier,
     armourMoving: (id:string)=>id===armourShuntId && shunt.moving,
     armourEastbound: (id:string)=>id===armourShuntId && shunt.eastbound,
-    stationBerths, bed, mains, clipZ, shortTurns, roads, NorthBatches, setR16(on:boolean){g.setDrawRange(0,on?northCount:g.index!.count);},
+    stationBerths, bed, mains, clipZ, shortTurns, roads, NorthBatches, setR16(on:boolean){r16=on; submit();},
     dispose(){mesh.removeFromParent();mesh.material.dispose();g.dispose();stock?.dispose();}};
 }

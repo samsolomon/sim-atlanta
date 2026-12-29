@@ -27,7 +27,7 @@ const highwayDeckWidth = 11.8;
 const highwayDeckShift = -1.15;
 const southTangent = [[.4939578948, -.8694858240], [.4983735844, -.8669623812]] as const;
 
-export const nsRoute = source.map(({ points, ways, bridges }) => ({
+export const nsRoute = /* @__PURE__ */ source.map(({ points, ways, bridges }) => ({
   points: points as ProfilePoint[],
   ways,
   bridges: bridges as [id: number, south: number, north: number][],
@@ -67,12 +67,19 @@ function sampleAt(points: ProfilePoint[], z: number): ProfilePoint {
 }
 
 const highway = (z: number) => highwayNorth <= z && z <= highwaySouth;
-const spanEdges = new Set(nsRoute.flatMap(route => route.bridges.flatMap(([, a, b]) => [a, b])));
-const midpoints = [...new Set(nsRoute.flatMap(route => route.points.map(([, z]) => z)))].sort((a,b) => b-a)
-  .map((z): ProfilePoint => {
-    const [a, b] = nsRoute.map(route => sampleAt(route.points, z));
-    return [(a[0] + b[0]) / 2, z, (a[2] + b[2]) / 2];
-  });
+// Avoid evaluating the survey in strip-off builds.
+const spanEdges = /* @__PURE__ */ makeEdges();
+function makeEdges() {
+  return new Set(nsRoute.flatMap(route => route.bridges.flatMap(([, a, b]) => [a, b])));
+}
+const midpoints = /* @__PURE__ */ makeMidpoints();
+function makeMidpoints() {
+  return [...new Set(nsRoute.flatMap(route => route.points.map(([, z]) => z)))].sort((a,b) => b-a)
+    .map((z): ProfilePoint => {
+      const [a, b] = nsRoute.map(route => sampleAt(route.points, z));
+      return [(a[0] + b[0]) / 2, z, (a[2] + b[2]) / 2];
+    });
+}
 
 function frame(points: ProfilePoint[]) {
   const line = new Line(points.map(([x, z]): P2 => [x, z]));
@@ -136,7 +143,8 @@ export function drawBuckheadNsFar(body: Draw, surface: Draw = body) {
 
 /** High uses continuous running edges. The optional detail centre limits
  * sleeper faces while the full formation and all running rails stay mounted. */
-export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, detail: P2 = [2795, -9825]) {
+export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, detail: P2 | null = [2795, -9825]) {
+  const sleepers: ((sink: Draw, centre: P2) => void)[] = [];
   for (const [side, route] of nsRoute.entries()) {
     const points = simplify(route.points, spanEdges, .16, .18);
     const { line, sample } = frame(points);
@@ -196,11 +204,13 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
       const p = ties.sample(s);
       return section({ ...p, y: sampleAt(points, p.z)[2] - datum }, false);
     };
-    for (let s = .36; s + .11 < ties.line.length; s += s < 8 ? .72 : nsTiePitch) {
-      const p = ties.sample(s);
-      if (s > 8 && Math.hypot(p.x - detail[0], p.z - detail[1]) > 600) continue;
-      band(body, tie(s - .11), tie(s + .11), -nsTieLength / 2, nsTieLength / 2, tieLift, sleeper);
-    }
+    sleepers.push((sink, centre) => {
+      for (let s = .36; s + .11 < ties.line.length; s += s < 8 ? .72 : nsTiePitch) {
+        const p = ties.sample(s);
+        if ((detail === null || s > 8) && Math.hypot(p.x - centre[0], p.z - centre[1]) > 600) continue;
+        band(sink, tie(s - .11), tie(s + .11), -nsTieLength / 2, nsTieLength / 2, tieLift, sleeper);
+      }
+    });
   }
 
   // The highway aerial and the class-17 returns show a single wide deck.
@@ -221,6 +231,11 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
     if (y !== null && y < p.y - .25 && clear(x, z, p.dx, p.dz, highwayDeckWidth / 2, 1.1))
       orientedBox(body as Builder, x, z, p.dx, p.dz, y - .3, p.y - .09, 1.1, highwayDeckWidth / 2, deckEdge);
   }
+  const drawSleepers = (sink: Draw, centre: P2) => {
+    for (const draw of sleepers) draw(sink, centre);
+  };
+  if (detail) drawSleepers(body, detail);
+  return drawSleepers;
 }
 
 /** Low's local overlay uses the resident ribbon height. Evicting the

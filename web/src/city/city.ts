@@ -3541,7 +3541,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (__CITY_STRIP__ && bridge?.runtime.atlas) {
       const atlas = bridge.runtime.atlas;
       atlas.skyline.update(camera,atlas.tiles);
-      atlas.road?.update(controls.target.x,controls.target.z,camera.position.distanceTo(controls.target));
+      const distance = camera.position.distanceTo(controls.target);
+      atlas.road?.update(controls.target.x,controls.target.z,distance);
+      bridge.way?.freightDetail(controls.target.x,controls.target.z,distance);
     }
     if (perfOverrides.postOff) renderer.render(scene, camera);
     else if (composed) composer.render();

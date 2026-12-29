@@ -284,10 +284,10 @@ export class StripRuntime {
     this.selection.release(id);
   };
 
-  async base(owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>) {
+  async base(owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, beforeUpload?: (atlas: Atlas)=>void) {
     const { strip } = await this.indices();
     if (this.parents) return;
-    if (this.host.packing) return this.select(0, 0, true, owner, reserve);
+    if (this.host.packing) return this.select(0, 0, true, owner, reserve, false, beforeUpload);
     const resident = sum(strip.rows.map(({ fallback: f }) => cost(bytes(f), f.layout.idx[2]/3, 1)));
     const peak = sum([resident, cost(strip.rows.reduce((n,r) => n + transient(r.fallback), 0))]);
     if (reserve) await reserve(peak);
@@ -316,7 +316,7 @@ export class StripRuntime {
     }, owner);
   }
 
-  async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, compact = false): Promise<void> {
+  async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, compact = false, beforeUpload?: (atlas: Atlas)=>void): Promise<void> {
     const { strip } = await this.indices();
     const plan = overview && this.host.packing ? layout(this.host.packing,!!strip.corners) : undefined;
     const pin = !!plan;
@@ -474,6 +474,7 @@ export class StripRuntime {
           };
           group.add(atlas.road.mesh);
         }
+        if (atlas) beforeUpload?.(atlas);
         await this.host.upload(group, signal);
         const measured = { ...resident, draws: resident.draws-saved };
         return { value: undefined, measured, dispose, attach: () => {

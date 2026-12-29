@@ -12,11 +12,12 @@ import { decodePlaceholder, eastPlaceholderFile, southPlaceholderFile } from '..
 import { packing, paintChild } from './atlas';
 import { checkRailTerrain } from './north-track';
 import { lowRailTriangles, railTriangles } from './north-batches';
-import { northWay } from './north-way';
+import { freightClearance } from './freight-clearance';
+import { northWay, freightTriangles } from './north-way';
 import { armourCost, type ArmourOptions } from './armour-draw';
 import { stripLandmarks } from './strip-landmarks';
 import { StripLandmark } from './strip-landmark';
-import { streetHeight } from './street-height';
+import { StreetHeight, streetHeight } from './street-height';
 import { reserveStreet, streetCost, type StreetPlan } from './street';
 import { readRim } from './rim';
 import { trace } from './trace';
@@ -138,6 +139,7 @@ export class Bridge implements StripHost {
   }
   async prepare() {
     const runtime = this.runtime;
+    let stagedWay: ReturnType<typeof northWay> | undefined;
     try {
       runtime.start();
       const look = await runtime.coverage();
@@ -155,17 +157,28 @@ export class Bridge implements StripHost {
       const landmarks = stripLandmarks(tier);
       if (typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__
         && new URLSearchParams(location.search).get('cars') === 'off') for (const spec of landmarks) delete spec.cars;
-      const shared = sum([sharedCost(look,tier),extra ? cost(extra.bytes,extra.triangles) : cost(0),
+      // Low waits for the painted ribbon. High shares the indexed way draw.
+      const freight = runtime.packed && tier === 'high';
+      const shared = sum([sharedCost(look,tier), freight ? cost(96*freightTriangles,freightTriangles) : cost(0),extra ? cost(extra.bytes,extra.triangles) : cost(0),
         ...landmarks.map(l => l.farCost)]);
       const paint = cost(Object.values(look.coverage.styles).reduce((n,ref)=>n+8*ref.bytes,0));
       await runtime.base(undefined,async peak=>{
         await this.driver?.makeRoom(sum([peak,shared,paint,this.hasTraffic ? streetCost(tier,false) : cost(0)]),this.life.signal);
         this.life.signal.throwIfAborted();
         if (!runtime.selection.charge('shared',shared) || (this.hasTraffic && !reserveStreet(runtime.selection,false))) throw Error('Shared strip budget');
-      });
+      }, freight ? atlas => {
+        // The upload releases the road positions. Seat and test supports
+        // against the staged surfaces before that happens.
+        const height = new StreetHeight({atlas, railAreas: runtime.railAreas}, rows);
+        stagedWay = northWay(armour,tier,{
+          ground: (x,z) => height.at(x,z,'ground'),
+          clear: freightClearance(atlas.road),
+        });
+      } : undefined);
       if (runtime.atlas) {
         this.rim = readRim(runtime.atlas.tiles.values());
-        this.way = northWay(armour,tier);
+        this.way = stagedWay ?? northWay(armour,tier);
+        stagedWay = undefined;
         this.root.add(this.way.mesh);
         this.wet.register(this.root);
         // Added after the wet register: City's landmarks do not darken in rain either.
@@ -184,6 +197,7 @@ export class Bridge implements StripHost {
       // rejects it. Retry must reload it, leaving no partial extension.
       runtime.selection.release('street');
       runtime.selection.release('strip-base');
+      stagedWay?.dispose();
       this.way?.dispose();
       this.way = undefined;
       this.disposeLandmarks();

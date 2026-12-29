@@ -103,6 +103,30 @@ export class StripRoad {
     this.write();
   }
 
+  // Separating axes for a footing and a pavement triangle in plan.
+  clearFootprint(x: number, z: number, dx: number, dz: number, across: number, along: number) {
+    const p = this.mesh.geometry.attributes.position.array;
+    if (!p.byteLength) return false;
+    const radius = Math.hypot(across, along);
+    for (const {near, bounds: [l,t,r,b]} of this.runs) {
+      if (x+radius < l || x-radius > r || z+radius < t || z-radius > b) continue;
+      for (let i = 0; i < near.length; i += 3) {
+        const a = near[i]*3, c = near[i+1]*3, e = near[i+2]*3;
+        const ax = p[a]-x, az = p[a+2]-z, bx = p[c]-x, bz = p[c+2]-z, cx = p[e]-x, cz = p[e+2]-z;
+        if (Math.min(ax,bx,cx) > radius || Math.max(ax,bx,cx) < -radius ||
+            Math.min(az,bz,cz) > radius || Math.max(az,bz,cz) < -radius) continue;
+        const apart = (u: number, v: number) => {
+          const h = along*Math.abs(dx*u+dz*v) + across*Math.abs(dx*v-dz*u);
+          const A = ax*u+az*v, B = bx*u+bz*v, C = cx*u+cz*v;
+          return Math.min(A,B,C) > h || Math.max(A,B,C) < -h;
+        };
+        if (!apart(dx,dz) && !apart(-dz,dx) && !apart(az-bz,bx-ax) &&
+            !apart(bz-cz,cx-bx) && !apart(cz-az,ax-cx)) return false;
+      }
+    }
+    return true;
+  }
+
   private get arrays() { return Object.values(this.mesh.geometry.attributes) as BufferAttribute[]; }
   private release() {
     if (this.arrays.some(a=>a.array.byteLength)) return;

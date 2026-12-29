@@ -76,3 +76,13 @@ describe('resident road',()=>{
     expect(()=>make(data.slice(2))).toThrow();
   });
 });
+
+it('rejects a skewed footing crossing the pavement even with all four corners clear', () => {
+  const raw = data.slice(0);
+  new Float32Array(raw,0,12).set([1590,0,-11000, 1610,0,-11000, 1590,0,-10999, 1610,0,-10999]);
+  const road = make(raw);
+  const u = Math.SQRT1_2;
+  expect(road.clearFootprint(1600,-11000,u,u,1,5)).toBe(false);
+  expect(road.clearFootprint(1600,-11006,u,u,1,5)).toBe(true);
+  road.mesh.geometry.dispose();
+});

@@ -9,3 +9,9 @@ Check the transition from vertical formation sides to inset girder webs against 
 The switch returns add 332 triangles per view with near Canterbury on either tier. The [bores and Canterbury totals](buckhead-bores.md) already include that charge at 4,140 Low and 11,958 High. Far remains 404 on both tiers. The return feet passed the sloped study surface check from z −8640 to −8750. Repeat that check on the integrated bake when available.
 
 Use this Gold head for the 16:00 join check and paired day and night City views on both tiers. It includes the full skewed abutment footprint check and outward winding on both southern abutments.
+
+## High freight candidate
+
+The 16:00 integration adds `d43d08a79` at `c2f1e4cfa`. High draws the two continuous Norfolk Southern tracks in the North Line mesh. The 9,000 triangle reservation costs 864,000 bytes for CPU and GPU buffers together with no added draws, programs or textures. The active sleeper range changes with the target, independently of the R16 suffix. Footings use the staged coarse triangles, full near road indices before upload, and a 2.2 m reserve around each passenger alignment. Recheck on sharp ground and bake 2. Low still waits for the paint recipient. Leave the optional paint switch off for bake 2.
+
+At z −6500, freight east and west have ballast tops at 257.1636 and 257.1476 m NAVD88. The 4.76 m x separation is measured on the fixed z plane. The closest Red/Gold centre is 28.21 m east and its bed is 2.4764 m higher. Each continuation inherits its own R16 section. Freight uses 3.6 m ballast and a 0.20 m rail lift, while the passenger kit uses 3.2 m and 0.07 m. Both use 1.435 m gauge.
