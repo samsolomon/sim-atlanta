@@ -12,7 +12,8 @@ import numpy as np
 HERE = Path(__file__).parent.parent/'prototypes/ga400'
 # Where each drawn road begins in the south.
 START = {'sb': -7180, 'nb': -7180}
-ROAD, WALL, UNDER, PANELS = (23, 24, 28), (149, 141, 124), (99, 91, 79), (92, 92, 90)
+ROAD, WALL, UNDER, PANELS = (23, 24, 28), (149, 141, 124), (99, 91, 79), (27, 27, 26)
+PLANTED, PAVED = (31, 41, 23), (28, 29, 34)     # the tops of the walls
 
 
 def load():
@@ -190,6 +191,13 @@ class Mainline(unittest.TestCase):
             deck = np.r_[heights(self.under, x, z), heights(self.road, x, z)]
             self.assertLess(np.abs(deck-top).min(), 1.6, (x, z))
 
+    def test_the_walls_colours_are_stored_as_linear_light(self):
+        # Screen values written straight in drew the planted tops mint and the dark panels beige.
+        import mainline_pack as pack
+        from tile_finish import linear
+        for colour, screen in ((pack.PLANTED, '627054'), (pack.PAVED, '5d5f66'), (pack.PANELS, '5c5c5a')):
+            self.assertEqual(list(colour), linear(screen))
+
     def test_every_view_stays_lean(self):
         size = {k: len(c[0]) for k, c in self.cells.items()}
         # Two near squares on Low, and they always touch. 0/41/31 is the join's.
@@ -202,13 +210,13 @@ class Mainline(unittest.TestCase):
     def test_a_wall_and_its_top_stand_wherever_the_ground_steps_up_to_the_bank(self):
         tri = np.concatenate([c[0] for c in self.cells.values()])
         colour = np.concatenate([c[1] for c in self.cells.values()])
-        tops = {c: tri[(colour == c).all(1)] for c in ((98, 112, 84), (93, 95, 102))}
+        tops = {c: tri[(colour == c).all(1)] for c in (PLANTED, PAVED)}
         seen = 0
         for w in json.loads((HERE/'walls.json').read_text())['walls']:
             q = np.array(w['points'])
             if 1850 <= q[0, 0] < 2045:                          # the Financial Center model's own walls
                 continue
-            top = tops[(93, 95, 102) if q[0, 0] >= 2480 else (98, 112, 84)]
+            top = tops[PAVED if q[0, 0] >= 2480 else PLANTED]
             for m in (q[1:]+q[:-1])/2:
                 for t in (.1, .5, .9):
                     x, z, y = m[[1, 2, 4]]+(m[[5, 6, 7]]-m[[1, 2, 4]])*t

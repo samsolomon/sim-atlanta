@@ -29,9 +29,10 @@ CONCRETE = (149, 141, 124)
 ROAD = (23, 24, 28)
 LIFT = .03            # packets hold 2.5 cm steps, so the paint needs a second one above the road
 LEVEL, PLAN = .01, .03  # how far a joined row may leave the kit's own surface
-PLANTED = (98, 112, 84)   # evergreen: strip meshes keep one colour all year
-PAVED = (93, 95, 102)     # tile_strip.py's painted road. At Lenox Road the tops meet painted ramps
-PANELS = (92, 92, 90)     # the tall dark wall east of the road, south of the tunnel (docs/plans/ga400-bridges.md)
+# Colours are linear, as the strip's meshes store them.
+PLANTED = (31, 41, 23)    # #627054, evergreen: strip meshes keep one colour all year
+PAVED = (28, 29, 34)      # #5d5f66, tile_strip.py's painted road. At Lenox Road the tops meet painted ramps
+PANELS = (27, 27, 26)     # #5c5c5a, the tall dark wall east of the road, south of the tunnel (docs/plans/ga400-bridges.md)
 FOOTING = .6              # how far a retaining wall goes on below the road
 TUNNEL, LENOX = (1850, 2045), 2480   # the Financial Center model brings its own walls
 # freeway-median.ts section: half widths at the foot and the top, and its height.
