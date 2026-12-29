@@ -66,6 +66,20 @@ it('lays rails up to both closed Lenox portals and none inside the bore', async 
   }
 });
 
+it('joins every Lenox rail and bed at the portals corner to corner', async () => {
+  const at = (await study('lenox&section', true)).meshes[1].geometry.attributes.position;
+  for (const portal of sites.lenox.portals) for (const [height, corners] of [[0, 8], [-.07, 4]]) {
+    // Two rails or one bed on each of two tracks, each with two corners.
+    // A corner drawn once belongs to one side of the joint only.
+    const joint = new Map<string, number>();
+    for (let i = 0; i < at.count; i++) if (Math.abs(at.getZ(i) + portal) < .5 && Math.abs(at.getY(i) - height) < 1e-3) {
+      const key = [at.getX(i), at.getZ(i)].map(n => n.toFixed(3)).join();
+      joint.set(key, (joint.get(key) ?? 0) + 1);
+    }
+    expect([...joint.values()]).toEqual(Array(corners).fill(2));
+  }
+});
+
 it('fits every Red Line doorway at a centred berth in both directions', async () => {
   const routes = JSON.parse(readFileSync('public/data/ga/routes.json', 'utf8')).routes;
   const red = routes.find((r: { id: string }) => r.id === 'marta:route:RED');

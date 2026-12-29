@@ -96,7 +96,8 @@ export const stationStudy = (id: SiteId, reference = false): Fixture => (params,
           const p = rail('GOLD', z)[i ? 'right' : 'left'], [u, v] = frame.local(p.x, p.z), [e, w] = frame.local(p.x + p.dx, p.z + p.dz);
           return { u, v, nu: v - w, nv: e - u, head: p.head };
         };
-        for (let z = start.z, p = point(z), q = point(z + step); Math.abs(q.u) < 320; z += step, p = q, q = point(z + step)) {
+        // Start on the bore's own section, so both sides share their corners.
+        for (let z = start.z, p = { ...point(z), u: portal as number, v: start.v, nu: 0, nv: 1 }, q = point(z + step); Math.abs(q.u) < 320; z += step, p = q, q = point(z + step)) {
           const w = (a: number, b: number, rise: number, tint: string) => k.prism(
             [[p.u + a * p.nu, p.v + a * p.nv], [q.u + a * q.nu, q.v + a * q.nv], [q.u + b * q.nu, q.v + b * q.nv], [p.u + b * p.nu, p.v + b * p.nv]],
             -100, at => (Math.abs(at - p.u) < Math.abs(at - q.u) ? p : q).head + rise, tint, { sides: [] });

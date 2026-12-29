@@ -2,7 +2,7 @@
 
 Branch `samsolomon/buckhead-stations` from `94eece258`. City does not import the builders, so nothing visitors see changes. The track owner calls them when the rails land. No bake, deploy or service change.
 
-**Built, flag off.** Sam chose the survey layouts on 28 December 2026. `drawStation` now draws both whole stations, and the Lab draws them through the same function, so Lab and map cannot differ. It waits for the Codex review, then for the track and the corrected ground before any City still.
+**Built, flag off.** Sam chose the survey layouts on 28 December 2026. `drawStation` now draws both whole stations, and the Lab draws them through the same function, so Lab and map cannot differ. It waits for the track and the corrected ground before any City still.
 
 [Buckhead, day and night](../log/buckhead-stations/buckhead-final.jpg) · [Lenox, day and night](../log/buckhead-stations/lenox-final.jpg) · [Night beside Lindbergh](../log/buckhead-stations/station-night.jpg). These are Lab renders on High. Ground, roads and rails in them are stand-ins.
 
@@ -88,11 +88,11 @@ The orange dashes on the Buckhead trench walls, High only, stand for the station
 
 ## The Lab
 
-`kit=buckhead` and `kit=lenox` use `station-study.ts`. `&form=far`, `&section` (opens Lenox), `&before` (hides the station), `q=low` and `night=1` work. The old geometry, its adjustable road approaches and its forecourt study are gone, with their tests. That retires three files from before this branch, still in git history: `station-forms.ts`, `station-forms.test.ts` and `lenox.test.ts`. The rail-kit suite goes from 162 tests to 143. The older `kit=fit&site=buckhead` and `site=lenox` links open the same study. The doorway test moved to the City geometry. Until the track lands the Lab reads mapped rails from a fixture, level at Lenox, where the real track climbs to both portals.
+`kit=buckhead` and `kit=lenox` use `station-study.ts`. `&form=far`, `&section` (opens Lenox), `&before` (hides the station), `q=low` and `night=1` work. The old geometry, its adjustable road approaches and its forecourt study are gone, with their tests. That retires three files from before this branch, still in git history: `station-forms.ts`, `station-forms.test.ts` and `lenox.test.ts`. The rail-kit suite goes from 162 tests to 144. The older `kit=fit&site=buckhead` and `site=lenox` links open the same study. The doorway test moved to the City geometry. Until the track lands the Lab reads mapped rails from a fixture, level at Lenox, where the real track climbs to both portals.
 
 ## Checks, 28 December 2026
 
-- On the final code: rail-kit tests 143 of 143, City strip, outline and scan tests 157 passed and 8 skipped (they need strip data), both type checks clean, `CHECK_STRIP_OFF=1` build passed with 45 outputs and 0 leaks.
+- On the final code: rail-kit tests 144 of 144, City strip, outline and scan tests 157 passed and 8 skipped (they need strip data), both type checks clean, `CHECK_STRIP_OFF=1` build passed with 45 outputs and 0 leaks.
 - New tests: no part of either station, near or far, enters the train envelope. Both walks clear the highway by at least 4.9 m, about 6.1 m at the measured road. Lab and City geometry match corner by corner.
 - Lock jobs, all untimed: earlier check runs took 27 to 31 s. Render jobs ran under two minutes each.
 
@@ -103,6 +103,8 @@ The orange dashes on the Buckhead trench walls, High only, stand for the station
 - **Closed Lenox.** Both approaches run in the open to their portals and nothing is laid inside the bore, with a test. The southwest track curves too far off the axis for `railLocator` past about u −290, so the Lab follows it by z there.
 
 Triangle prices did not change. The station footbridge over GA 400 near z −10690 is the north hall and its two walks, already in the build and the Buckhead price.
+
+**Round 2.** In the section view one Lenox rail had a 16 cm gap at the southwest portal, because the bore ended on the station's section and the approach started square to its track. Both now share the same corners at both portals, held by a test. This is Lab context only, so nothing City draws changed.
 
 ## Not checked
 
@@ -117,6 +119,6 @@ Triangle prices did not change. The station footbridge over GA 400 near z −106
 
 ## Next
 
-1. Codex review by the lead.
-2. The track owner wires `drawStation`, the berths, the yields and the Lenox outline.
-3. After the rebake: ground audit, then City stills day and night at both stations, then the coordinator's GO. No PR before that.
+1. Draft PR, flag off, on the Lab stills. The coordinator gives the merge go.
+2. The track owner supplies final rail heights before bake 2, then wires `drawStation`, the berths, the yields and the Lenox outline. If the heights differ from the provisional ones, the yields move with them.
+3. After bake 2: ground audit, then City stills day and night at both stations. Those stay the opening gate and are not done.
