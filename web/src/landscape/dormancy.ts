@@ -15,6 +15,14 @@ export const dormancy = { value: 0 };
 /** Day of year of each turn: browning 10 November to 11 December, green-up 1 March to 1 May. */
 const BROWN_FROM = 314, BROWN_BY = 345, GREEN_FROM = 60, GREEN_BY = 121;
 
+/**
+ * Strip sheets have no alpha to mark kept turf, so their winter evergreen crowns (far-crown.ts,
+ * the one kept colour on those sheets) are told by linear luminance: fully kept up to the first
+ * value, not at all from the second. #40593c is .086; the darkest crown that must brown,
+ * #40603a, is .098. dormancy.test.ts holds every crown colour to the band.
+ */
+export const SHEET_KEEP = [.088, .096] as const;
+
 export function dormancyAt(doy: number): number {
   return doy > 200 ? ramp(doy, BROWN_FROM, BROWN_BY) : 1 - ramp(doy, GREEN_FROM, GREEN_BY);
 }
@@ -70,7 +78,7 @@ export function dormantMap(shader: WebGLProgramParametersWithUniforms) {
       ? 1.0 - smoothstep(.5, .79, sampledDiffuseColor.a) : 0.0;
     float sheetA = sampledDiffuseColor.a;
     float keep = clamp((1.0 - sheetA) * 5.0, 0.0, 1.0);
-    keep = mix(keep, 1.0 - smoothstep(.10, .18, dot(diffuseColor.rgb, vec3(.2126, .7152, .0722))), uSheetPools);
+    keep = mix(keep, 1.0 - smoothstep(${SHEET_KEEP[0]}, ${SHEET_KEEP[1]}, dot(diffuseColor.rgb, vec3(.2126, .7152, .0722))), uSheetPools);
     bed *= 1.0 - uSheetPools;
     diffuseColor.rgb = dormantLawn(diffuseColor.rgb, keep * (1.0 - bed), bed);
     diffuseColor.a = opacity;

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { addRoad, bank, indices, focusCost, grid, indexed, pinSouth, scale, side } from './compact.mjs';
+import { addRoad, bank, indices, focusCost, grid, indexed, pinSouth, scale, side,drawnLamps} from './compact.mjs';
 import { decode } from './detail.mjs';
 
 it('keeps the same world chart and position on both sides of a seam', () => {
@@ -114,6 +114,8 @@ it('keeps distinct facade styles, plain roofs and the lamp in a single indexed d
   expect(a.style.filter(v=>v===-1)).toHaveLength(10);
   expect(a.idx).toHaveLength(42);
   expect(a.idx).toBeInstanceOf(Uint16Array);
+  // strip-bake.mjs throws when this falls short of the pooled lamps.
+  expect(drawnLamps({arrays:a})).toBe(1);
 });
 
 it('only prioritises S1 until the first strip material arrives', async () => {

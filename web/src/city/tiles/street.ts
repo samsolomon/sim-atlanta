@@ -23,8 +23,12 @@ export interface StreetSpots {
 }
 
 const all = spots as unknown as StreetSpots;
-/** Low: 2,000 lamp and 800 signal triangles. High: 12,000 and 2,400. */
-export const STREET_CAPS = { low: { lamps: 100, heads: 33 }, high: { lamps: 545, heads: 100 } };
+/**
+ * Low: 5,600 lamp and 800 signal triangles. High: 12,000 and 2,400.
+ * The lamp caps hold every lamp of a tier's sharp squares (two on Low, four on High), because the
+ * ground sheets carry a light pool under each one. street.test.ts holds them to street-spots.json.
+ */
+export const STREET_CAPS = { low: { lamps: 280, heads: 33 }, high: { lamps: 545, heads: 100 } };
 /** Open-ended posts: 4 sides on Low and 5 on High, with a 12-triangle head box. */
 const SIDES = { low: 4, high: 5 };
 const HEAD_TRIANGLES = 24;

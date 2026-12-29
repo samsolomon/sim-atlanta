@@ -94,6 +94,13 @@ export function indexed(mesh, x, z, source={}) {
   return {arrays,errors};
 }
 
+/** Lamps in a detail mesh: each has one warm four-vertex cap. A full 16-bit batch drops them. */
+export function drawnLamps({arrays:{style,c}}) {
+  let caps=0;
+  for(let i=0;i<style.length;i++)if(style[i]===-3&&c[3*i]===201&&c[3*i+1]===155&&c[3*i+2]===86)caps++;
+  return caps/4;
+}
+
 // A road joins its square's own mesh and draw. Rows are x, y, z, normal and colour, already in packet units.
 export function addRoad(mesh, road) {
   if (!road) return mesh;

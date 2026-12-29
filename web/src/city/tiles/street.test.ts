@@ -12,9 +12,21 @@ const source: StreetSpots = {
 const triangles = (s: Street) => s.mesh.geometry.drawRange.count / 3;
 
 describe('strip lamps and signals', () => {
+  it.each([['low', 2], ['high', 4]] as const)('draws the lamp of every pool on %s: no pool without a lamp', (tier, sharp) => {
+    // Pools are baked, so every lamp on the tier's sharp squares must fit its cap. Sharp squares
+    // are 800 m (500 m at the east edge), so the densest `sharp` of them bound any camera.
+    const perSquare = new Map<string, number>();
+    for (const [x, z] of (spots as unknown as StreetSpots).lamps) {
+      const key = Math.floor((x + 1000) / 800) + '/' + Math.floor((z + 11300) / 800);
+      perSquare.set(key, (perSquare.get(key) ?? 0) + 1);
+    }
+    const densest = [...perSquare.values()].sort((a, b) => b - a).slice(0, sharp).reduce((a, b) => a + b, 0);
+    expect(Math.max(0, densest - STREET_CAPS[tier].lamps)).toBe(0);
+  });
+
   it('holds the triangle caps in one draw', () => {
-    // 100 lamps of 20 triangles and 33 heads of 24 on Low; 545 of 22 and 100 of 24 on High.
-    expect(streetCapacity('low').triangles).toBe(2000 + 33 * 24);
+    // 280 lamps of 20 triangles and 33 heads of 24 on Low; 545 of 22 and 100 of 24 on High.
+    expect(streetCapacity('low').triangles).toBe(280 * 20 + 33 * 24);
     expect(streetCapacity('high').triangles).toBe(545 * 22 + 2400);
     expect(545 * 22).toBeLessThanOrEqual(12_000);
     expect(STREET_CAPS.low.heads * 24).toBeLessThanOrEqual(800);
@@ -87,14 +99,14 @@ describe('strip lamps and signals', () => {
   });
 
   it('keeps the nearest lamps when the cap bites', () => {
-    const many: StreetSpots = { lamps: Array.from({ length: 300 }, (_, i) => [i, -7500, 0]), signals: [] };
+    const many: StreetSpots = { lamps: Array.from({ length: 400 }, (_, i) => [i, -7500, 0]), signals: [] };
     const street = new Street('low', new MeshLambertMaterial(), flat, many);
-    street.update(299, -7500, 0);
-    expect(triangles(street)).toBe(2000);
+    street.update(399, -7500, 0);
+    expect(triangles(street)).toBe(280 * 20);
     const p = street.mesh.geometry.attributes.position;
     let min = Infinity;
     for (let i = 0; i < street.mesh.geometry.drawRange.count; i++) min = Math.min(min, p.getX(street.mesh.geometry.index!.getX(i)));
-    expect(min).toBeGreaterThan(198);
+    expect(min).toBeGreaterThan(118);
   });
 
   it('ships one signal head per spot', () => {

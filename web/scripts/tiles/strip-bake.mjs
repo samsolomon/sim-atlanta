@@ -102,8 +102,12 @@ for(const key of world.keys){
   for(const size of [192,512,800,1152])row.paint[size]=put(read(name+'-'+size+'.png'));
   for(const tier of ['low','high']){
     const units=cell.units?.slice(0,tier==='low'?4:16)??[];
-    const lamps=cell.lamps?.slice(0,tier==='low'?12:32)??[];
-    const mesh=file(addRoad(detail({buildings:[...buildings,...units],lamps,roofs,trees:tier==='low'?trees.slice(0,low):trees},x,z),highway[key]));
+    // Both tiers draw every baked lamp: the ground sheets they share have a pool under each.
+    const lamps=cell.lamps??[];
+    const built=detail({buildings:[...buildings,...units],lamps,roofs,trees:tier==='low'?trees.slice(0,low):trees},x,z);
+    const dark=lamps.length-drawnLamps(built);
+    if(dark)throw Error(key+' '+tier+': '+dark+' lamp pools with no drawn lamp');
+    const mesh=file(addRoad(built,highway[key]));
     const decoded=mesh.bytes+terrain.bytes+(own?.bytes??0),triangles=mesh.layout.idx[2]/3+width*64+(own?own.layout.p[2]/9:0);
     row[tier]={mesh,decoded,triangles,draws:own?3:2,...focusCost(tier,decoded)};
     console.log(key,tier,triangles,decoded,row[tier].peak);
