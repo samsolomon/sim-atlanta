@@ -9,6 +9,7 @@ North/east `bcd6ce15c` includes the cinema merge resolution. Combined scene `7ca
 Run `CITY_ATLANTIC_DECK=1 pnpm test:perf` to include the 150 m northeast row. The runner copies the public directory to a temporary directory, dereferencing links. Only that copy receives the flagged bakes and Vite reads the same copy. A failed or interrupted run leaves the visitor placeholders untouched. For an existing archive use the same flag with `--no-build` and a matching prebuilt archive. The runner asks for all main-pass draw owners on this row after sampling, including successful samples, and requires the parking frame to have drawn triangles. A plain visitor run skips this row and an explicit request with the switch off fails.
 
 The 7b03cded9 verification passed on the first attempt. The parking frame ranked 46th, beyond the old short list. The Low frame used 154.1 MiB of geometry and 298 MiB of heap both at peak and after collection. Neither sweep compiled any programs after ready (82 Low, 97 High). The board, east and south placeholder files had identical SHA-256 digests before and after the run. The busiest other processes at startup were textunderstandingd (60%) and mediaanalysisd (56%).
+The near row on `7b03cded9` ran from 23:26:56 to 23:29:31 Eastern and overlapped April loads 14 and 15 on the phone (930 and 938 ms, similar to the other loads). The counts and heap measurements stand. No timing results came from this row.
 
 ### Northeast camera
 
