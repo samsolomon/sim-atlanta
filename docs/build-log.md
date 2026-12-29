@@ -8135,6 +8135,12 @@ The boxy electric SUV was rebuilt on the kit the other shaped cars use, and the 
 
 It is the rarest thing we have polished. Low has one R2 among 173 traffic slots and High has none among 433, so the High picture needed one put there by hand. Taking that picture found a bug before it shipped: a slot just before the start of its road has a negative position, and our new paint picker answered with no colour at all, which draws as plain white.
 
+## 28 December 2026 · Lenox Square stands in the Buckhead strip
+
+Lenox Square replaced its flat generic shells on the switch-off Buckhead strip: 3,267 triangles and one draw up close on Low, 60 triangles past 2.1 km. The surprise was night. A glow colour that looked sensible on paper, [4.2, 2.9, 1.5], rendered as grey under City's blue night light; warm windows needed [20, 9, 2.2]. The strip-off scan also caught a single top-level `lonLatToScene` call that would have shipped 100 characters to visitors. Refs #1228.
+
+![Lenox Square entrance by day and night](log/lenox-square-city/01-entrance.jpg)
+
 ### 2026-12-28 · One more shader at Centennial
 
 At 2 p.m. on April 5, R82 keeps a Streetcar at Centennial between trips. The three sections add 2,112 faces and bring one passenger shader into the first colour frame, raising its cold program count from 41 to 42. The Studio saw an 11.5 ms median increase at reveal where the A16 saw 215 ms, so there is still a device measurement to make.
@@ -8238,3 +8244,8 @@ The first City stills of GA 400 showed two sharp steps at Pine Hills, where the 
 The olive rectangle in the median turned out to be missing paint: the bake skips the ground where the Gold Line crosses, and that cut the Red Line's grey bed in two.
 
 ![Before and after](log/ga400-road/tapers-before-after.jpg)
+### 2026-12-29 · Lenox gets its west block
+
+![The block west of the entrance, day and night](log/lenox-square-city/08-west-block.jpg)
+
+A bare red box sat beside the finished entrance: a restaurant block the map gives no height, so the bake drew it at the default 6.4 m. Dated street panoramas gave it a glazed front, timber walls, a canopy and an open patio, all in the Lenox mesh with no new draw. Near Lenox is now 3,435 triangles on Low and 7,283 on High. The patio's lit back wall turned out to be hidden under its own 10 m roof from every camera we tried. These stills are over the old bake, so a little of the old red box still shows through.
