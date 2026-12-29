@@ -19,21 +19,21 @@ Every slot keeps its place, time and kind. Only the body and paint are new.
 | Slot | High, every layer | Low, downtown | Low, Midtown | Low, Connector |
 | --- | --- | --- | --- | --- |
 | Sedan | midsize sedan 69%, crossover 31% | sedan 35.5%, hatchback 35%, crossover 29.5% | sedan 50.5%, electric crosshatch 30%, crossover 19.5% | sedan 50.5%, minivan 30%, crossover 19.5% |
-| SUV | compact 45%, crossover 23.5%, off-road 12%, three-row 11.5%, full-size 8% | compact 70%, off-road 30% | compact 45%, three-row 36.5%, crossover 18.5% | compact 60%, full-size 21.5%, crossover 18.5% |
+| SUV | compact 40%, crossover 25.5%, off-road 13%, three-row 12.5%, full-size 9% | compact 67%, off-road 33% | compact 40%, three-row 40%, crossover 20% | compact 56.5%, full-size 23.5%, crossover 20% |
 | Hatch | hatchback 71%, electric crosshatch 25%, electric hatch 4% | none | none | none |
 | Van | step van in Midtown, work van elsewhere | none | none | none |
 | Box truck | 16 ft box truck | same | same | same |
 
 - **High** draws the detailed form. **Low** draws the City form, 356 to 389 triangles for the cars; the box truck is 372.
 - **The electric hatch (R3) is very rare** because it is not on sale yet. It is 4% of hatches, 3 of the 433 slots on High.
-- **The R2 is the [rebuilt body](road-electric-suv.md),** close form on High and City form on Low. It is still 1% of SUV slots.
-- **The robotaxi, Model Y and R2 keep their shares.** They take over slots as before. A test on the ordinary layers checks that neither tier loses any, near or far. On a small test board with few SUVs in view, up to 3% may draw as a plain SUV in the distance.
+- **The R2 is the [rebuilt body](road-electric-suv.md),** close form on High and City form on Low. It is 11% of SUV slots, far more than Atlanta has, so that a visitor can find one. That comes from the Model Y, now 3.5% instead of 5%, and the compact SUV. See [where they are at midday](#the-r2-and-r3-at-midday).
+- **The robotaxi, Model Y and R2 hold their shares.** They take over slots as before. A test on the ordinary layers checks that neither tier loses any, near or far. On a small test board with few SUVs in view, up to 3% may draw as a plain SUV in the distance.
 - **Pickups and semis** keep their old bodies and paints. The midsize pickup from the Model Lab is held back while its shape is redone.
 - **The step van is a parcel truck, 8.3 m long.** It takes Midtown's van slots, and the work van takes the rest. One van per layer keeps the draw count down.
 
 ### How many of each
 
-Counted from the running map, trucks included. Peachtree has few slots, so one car there moves a figure by 2 points on High and 6 on Low. The map's one R2 slot on Low is on neither road, and High has none.
+Counted from the running map, trucks included. Peachtree has few slots, so one car there moves a figure by 2 points on High and 6 on Low.
 
 | Per 100 slots | Peachtree, High (42 slots) | Peachtree, Low (17 slots) | Connector, High (120 slots) | Connector, Low (48 slots) |
 | --- | ---: | ---: | ---: | ---: |
@@ -42,20 +42,55 @@ Counted from the running map, trucks included. Peachtree has few slots, so one c
 | Electric crosshatch | 4.8 | 23.5 | 2.5 | 0 |
 | Electric hatch (R3) | 0 | 0 | 0.8 | 0 |
 | Minivan | 0 | 0 | 0 | 16.7 |
-| Compact crossover (new) | 14.3 | 23.5 | 15.0 | 16.7 |
-| Compact SUV | 2.4 | 11.8 | 10.8 | 22.9 |
-| Three-row SUV | 2.4 | 5.9 | 2.5 | 0 |
+| Compact crossover (new) | 14.3 | 17.6 | 15.0 | 16.7 |
+| Compact SUV | 2.4 | 11.8 | 9.2 | 20.8 |
+| Three-row SUV | 0 | 5.9 | 2.5 | 0 |
 | Full-size SUV | 0 | 0 | 1.7 | 8.3 |
 | Off-road SUV | 2.4 | 0 | 3.3 | 0 |
 | Robotaxi | 4.8 | 17.6 | 0 | 0 |
 | Model Y | 0 | 0 | 0.8 | 2.1 |
-| R2 | 0 | 0 | 0 | 0 |
+| R2 | 2.4 | 5.9 | 1.7 | 2.1 |
 | Pickup | 2.4 | 0 | 12.5 | 0 |
 | Work pickup | 7.1 | 0 | 4.2 | 0 |
 | Work van (new) | 0 | 0 | 8.3 | 0 |
 | Step van (new) | 7.1 | 0 | 0 | 0 |
 | Box truck (new) | 2.4 | 0 | 1.7 | 4.2 |
 | Semi | 0 | 0 | 5.8 | 0 |
+
+### The R2 and R3 at midday
+
+Slots given each car whose place is on a drawn road, sampled every 10 minutes from 12:00 to 13:00 on a weekday. These are assigned slots, not drawn cars; the next table has those. The page opens with 12 of its 13 areas loaded, and loading the last one rebuilds the routes, so the cars differ. `midday-slots.test.ts` checks both on slots recorded from the running map.
+
+| | High | Low |
+| --- | --- | --- |
+| R2, as the page opens | 7 to 9, average 8.3 | 2 to 5, average 3.3 |
+| R2, all areas loaded | 3 to 8, average 5.7 | 3 to 6, average 4.3 |
+| R2 in Canyon Red | one, downtown, its place on the road in 2 of 7 samples | one, downtown, in 3 of 7 |
+| R3-like hatch | one in each area; Midtown's is off the road at midday until all areas load | none: Low has no hatches |
+| R3-like hatch in Canyon Red | one, on the Connector the whole hour | none |
+
+Every area has some R2s. With so few cars, a share alone cannot promise a rare paint, so two things are set by hand: where the R2's paint draw starts, and that the Connector's R3-like hatch is red. Both may need setting again when routes change.
+
+![Before and after: the new R2s in each area, and the red R3-like hatch](log/opus-cars/r2-share-city.webp)
+
+*Same camera and minute in each pair, with all areas loaded. The hatch has no night picture because its slot is off the road at 7 pm, when traffic is lighter.*
+
+#### How many of those are drawn
+
+A slot is not always an R2 on screen. High draws an R2 only when it can free another draw to pay for it. Otherwise the slot shows its ordinary SUV. This was measured on the running page at the same seven times, with the camera pointed at each R2 from three sides at each distance.
+
+| | High, as the page opens | High, all areas loaded | Low, both states |
+| --- | ---: | ---: | ---: |
+| R2 slots with a car in full traffic | 7 to 9, average 8.3 | 3 to 8, average 5.4 | 2 to 6 |
+| Drawn as an R2 at 150 m | 142 of 160 views | 103 of 114 | 157 of 157 |
+| at 400 m | 133 of 156 | 98 of 114 | 157 of 157 |
+| at 1 km | 135 of 156 | 97 of 114 | 157 of 157 |
+| at 2.5 km | 155 of 155 | 114 of 114 | 157 of 157 |
+
+- **Every other view showed an ordinary SUV.** No car was missing.
+- **City leaves out a car that would overlap another.** With all areas loaded that dropped one of High's R2s at 12:00 and one at 12:40. The first table counts slots on an empty road, so it includes both.
+- **Canyon Red:** High's red R2 was drawn in 23 of 24 views in each state, and the red R3-like hatch in all 84 as the page opens and 83 of 84 with all areas loaded.
+- These counts ignore buildings, which can hide a car. An R2 and a Model Y share one mesh, so an area showing an R2 draws its Model Y as an ordinary SUV.
 
 ## Paint
 
@@ -67,7 +102,7 @@ Each car uses its maker's catalogue colours. The shares are weighted for the map
 | White, silver, light to mid grey | 54% | 81 | 40 |
 | Black or near-black | 6% | 7 | 6 |
 
-The counts include the vans and trucks, which are mostly white, as working vehicles are: work vans 80%, box trucks 80%, step vans all.
+These counts are from before the R2's share rose and were not taken again. The counts include the vans and trucks, which are mostly white, as working vehicles are: work vans 80%, box trucks 80%, step vans all.
 
 - **Mid grey outweighs white.** City's sun lifts silver to near-white, and an early still had four near-white sedans in one view.
 - **Dark sits at 6%, not 10%,** because pickups bring more black of their own. A test holds the whole High street to 10%.

@@ -71,18 +71,20 @@ type Mix = readonly (readonly [BodyId, number])[];
 export type Fleet = Partial<Record<BodyKind, Mix>>;
 /** The first body of each mix is its main one. Far hatches, vans and other SUV bodies join it, or the next SUV body when it is off screen (drawVariants). */
 export const LOW_FLEETS = {
-  downtown: { sedan: [['sedan', .355], ['hatchback', .35], ['compactCrossover', .295]], suv: [['compactSuv', .70], ['offroadSuv', .30]], box: [['boxTruck', 1]] },
-  midtown: { sedan: [['sedan', .505], ['crosshatch', .30], ['compactCrossover', .195]], suv: [['threeRowSuv', .365], ['compactSuv', .45], ['compactCrossover', .185]], box: [['boxTruck', 1]] },
-  connector: { sedan: [['sedan', .505], ['minivan', .30], ['compactCrossover', .195]], suv: [['compactSuv', .60], ['fullSizeSuv', .215], ['compactCrossover', .185]], box: [['boxTruck', 1]] },
+  downtown: { sedan: [['sedan', .355], ['hatchback', .35], ['compactCrossover', .295]], suv: [['compactSuv', .67], ['offroadSuv', .33]], box: [['boxTruck', 1]] },
+  midtown: { sedan: [['sedan', .505], ['crosshatch', .30], ['compactCrossover', .195]], suv: [['threeRowSuv', .40], ['compactSuv', .40], ['compactCrossover', .20]], box: [['boxTruck', 1]] },
+  connector: { sedan: [['sedan', .505], ['minivan', .30], ['compactCrossover', .195]], suv: [['compactSuv', .565], ['fullSizeSuv', .235], ['compactCrossover', .20]], box: [['boxTruck', 1]] },
 } as const satisfies Record<string, Fleet>;
 export type FleetName = keyof typeof LOW_FLEETS;
 /** The electric hatch is not on sale yet, so it is very rare (Refs #1071). */
 export const HIGH_FLEET: Fleet = {
   sedan: [['sedan', .69], ['compactCrossover', .31]],
   hatch: [['hatchback', .71], ['crosshatch', .25], ['electricHatch', .04]],
-  suv: [['compactSuv', .45], ['compactCrossover', .235], ['threeRowSuv', .115], ['fullSizeSuv', .08], ['offroadSuv', .12]],
+  suv: [['compactSuv', .40], ['compactCrossover', .255], ['threeRowSuv', .125], ['fullSizeSuv', .09], ['offroadSuv', .13]],
   box: [['boxTruck', 1]],
 };
+/** The paint of a layer's first car of a body. Each layer has one electric hatch, too few to deal a rare paint by share: the Connector's is Canyon Red. */
+export const FIRST_PAINT: Partial<Record<FleetName, Partial<Record<BodyId, string>>>> = { connector: { electricHatch: 'red' } };
 /** One van body per layer, so the vans add no draw: parcel vans in Midtown, trade vans elsewhere. */
 const HIGH_VANS = { downtown: 'workVan', midtown: 'stepVan', connector: 'workVan' } as const satisfies Record<FleetName, BodyId>;
 export const fleetFor = (name: FleetName, quality: 'low' | 'high'): Fleet => quality === 'low' ? LOW_FLEETS[name] : { ...HIGH_FLEET, van: [[HIGH_VANS[name], 1]] };
@@ -122,7 +124,8 @@ function dealer<T extends string>(options: readonly (readonly [T, number])[]) {
  * hourly profile brings them on, so the shares hold at any hour, not only at the busiest. The
  * nearest cars dealt before it in its lane, ahead and behind, may not match in both (`alike` bodies count as one). No random draw is used and no slot moves.
  */
-export function dealLooks<Lane>(slots: readonly Dealt<Lane>[], fleet: Fleet) {
+export function dealLooks<Lane>(slots: readonly Dealt<Lane>[], fleet: Fleet, first: Partial<Record<BodyId, string>> = {}) {
+  const firsts = new Map(Object.entries(first));
   const lanes = new Map<Lane, Dealt<Lane>[]>();
   // Slots an electric car takes over keep a look for when it is not drawn, outside the tally.
   const deal = (group: readonly Dealt<Lane>[]) => {
@@ -139,7 +142,8 @@ export function dealLooks<Lane>(slots: readonly Dealt<Lane>[], fleet: Fleet) {
       const { fleet } = cars[id], t = fleet ? 'fleet' : tone()!, key = `${id} ${t}`;
       const next = paint.get(key) ?? paint.set(key, dealer(Object.entries(t === 'fleet' ? fleet! : cars[id].tones[t]))).get(key)!;
       // Working vehicles are mostly one colour, so neighbours may match and the fleet share holds.
-      const choice = (fleet ? undefined : next(free)) ?? next()!;
+      const dealt = (fleet ? undefined : next(free)) ?? next()!, choice = firsts.get(id) ?? dealt;
+      firsts.delete(id);
       slot.look = { body: id, paint: choice, hex: cars[id].paints[choice].hex };
       lane.splice(at, 0, slot);
     }

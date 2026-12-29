@@ -12,7 +12,7 @@ import { PICKUP_PAINTS, roadF150Geometry, roadPickupLength } from '../vignette/r
 import type { TerrainCity } from '../terrain/transport-data';
 import { perf, perfOverrides } from '../core/perf';
 import type { Build } from '../core/slice';
-import { bodyGeometry, bodyLength, dealLooks, fleetFor, LONGEST_BODY, type BodyId, type BodyKind, type FleetName, type Look } from './traffic-bodies';
+import { bodyGeometry, bodyLength, dealLooks, FIRST_PAINT, fleetFor, LONGEST_BODY, type BodyId, type BodyKind, type FleetName, type Look } from './traffic-bodies';
 import { POOL, type PoolSink } from './headlight-pools';
 import { legacySignalPositions } from './traffic-signals-legacy';
 import { signalPhase, signalPositions, SIGNAL_MAX_WAIT_S, type CourseSignal } from './traffic-signals';
@@ -241,12 +241,17 @@ interface Slot {
   variant?: { kind: VariantKind; color?: THREE.Color };
 }
 
+/** Where the R2's paint draw starts. Tuned by hand: City has so few R2s that only some starts give each tier one Canyon Red. */
+const R2_PAINT_START = .1725;
 /** The slot's own paint picks the electric one, except on the R2: its shares need an even draw, unlike the hash that picks R2 slots. */
 export function electricColor(kind: ElectricKind, phase: number, red: number) {
-  const palette = electricPaint[kind], at = kind === 'electricSuv' ? Math.floor(phase * 65536) * .6180339887 : red;
+  const palette = electricPaint[kind], at = kind === 'electricSuv' ? Math.floor(phase * 65536) * .6180339887 + R2_PAINT_START : red;
   return palette[Math.floor((at - Math.floor(at)) * palette.length)];
 }
 
+/** Shares of SUV slots. At 11% about six to eight R2s are on High's roads at midday and three or four on Low's, some
+ * in every layer (midday-slots.test.ts). Illustrative: far more than Atlanta has. */
+export const R2_SHARE = .11, MODEL_Y_SHARE = .035;
 export function electricKind(kind: Kind, phase: number, eligible: boolean): ElectricKind | undefined {
   if (kind !== 'sedan' && kind !== 'suv' && kind !== 'hatch' && kind !== 'van') return;
   // Hash the phase without advancing the lane's random stream or using its density threshold.
@@ -254,12 +259,12 @@ export function electricKind(kind: Kind, phase: number, eligible: boolean): Elec
     const bits = Math.imul(Math.floor(phase * 65536) ^ salt, 0x45d9f3b);
     return ((bits ^ (bits >>> 16)) >>> 0) / 4294967296;
   };
-  const suvShare = .01;
+  const suvShare = R2_SHARE;
   if (kind === 'suv' && sample(0x1a39) < suvShare) return 'electricSuv';
   const taxiShare = .1 / .87 / (kind === 'suv' ? 1 - suvShare : 1);
   if (eligible && sample(0x6e37) < taxiShare) return 'robotaxi';
-  // Reserve 5% of all SUV slots after the existing R2 and in-zone taxi assignments.
-  if (kind === 'suv' && sample(0x2f67) < .05 / ((1 - suvShare) * (eligible ? 1 - taxiShare : 1))) return 'modelY';
+  // Reserve the Model Y's share of all SUV slots after the R2 and in-zone taxi assignments.
+  if (kind === 'suv' && sample(0x2f67) < MODEL_Y_SHARE / ((1 - suvShare) * (eligible ? 1 - taxiShare : 1))) return 'modelY';
 }
 
 // A monotone distance map concentrates existing cars at a bottleneck. Value and
@@ -287,6 +292,23 @@ function hourShare(hourly: TrafficData['hourly'], clockMs: number) {
 function visibleLength(lane: TrafficCourse) {
   const delay = lane.signals?.length && !lane.closed ? lane.signals.length * 13 : 0;
   return lane.line.length + (lane.offstageM ?? 0) + delay * lane.speedMps;
+}
+
+/** Give every slot its car and paint, in place: the electric and work variants, then a body and paint from the fleet.
+ * `eligible` holds the lanes a robotaxi may use. A layer's only paint setup, so tests of recorded slots run it too. */
+export function dressSlots(slots: Slot[], opts: Pick<RoadTrafficOptions, 'electric' | 'fleet' | 'quality'>, eligible: ReadonlySet<TrafficCourse>) {
+  const variantCounts = new Map<VariantKind, number>();
+  // Work pickups are High slots only; the electric cars are drawn on both tiers.
+  for (const slot of slots) {
+    const kind = slot.work ? 'pickupXL' : opts.electric && electricKind(slot.kind, slot.phase, eligible.has(slot.lane));
+    if (!kind) continue;
+    if (kind === 'pickupXL') slot.variant = WORK_PICKUP_VARIANT;
+    else slot.variant = { kind, color: new THREE.Color(electricColor(kind, slot.phase, slot.color.r)) };
+    variantCounts.set(kind, (variantCounts.get(kind) ?? 0) + 1);
+  }
+  const fleet = fleetFor(opts.fleet, opts.quality);
+  dealLooks(slots, fleet, FIRST_PAINT[opts.fleet]);
+  return { fleet, variantCounts };
 }
 
 export function slotsFor(routes: TrafficCourse[], cap: number, peak: number, seed: number, quality: 'low' | 'high' = 'low') {
@@ -423,18 +445,7 @@ export class RoadTraffic {
           .replace('#include <alphahash_fragment>', 'diffuseColor.a *= vTripOpacity;\n#include <alphahash_fragment>');
       };
     }
-    const variantCounts = new Map<VariantKind, number>();
-    // Work pickups are High slots only; the electric cars are drawn on both tiers.
-    const eligible = new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []);
-    for (const slot of this.slots) {
-      const kind = slot.work ? 'pickupXL' : opts.electric && electricKind(slot.kind, slot.phase, eligible.has(slot.lane));
-      if (!kind) continue;
-      if (kind === 'pickupXL') slot.variant = WORK_PICKUP_VARIANT;
-      else slot.variant = { kind, color: new THREE.Color(electricColor(kind, slot.phase, slot.color.r)) };
-      variantCounts.set(kind, (variantCounts.get(kind) ?? 0) + 1);
-    }
-    const fleet = fleetFor(opts.fleet, opts.quality);
-    dealLooks(this.slots, fleet);
+    const { fleet, variantCounts } = dressSlots(this.slots, opts, new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []));
     for (const slot of this.slots) {
       if (slot.kind === 'pickup' || slot.kind === 'semi') {
         slot.batch = slot.kind;

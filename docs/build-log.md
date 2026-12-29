@@ -8114,3 +8114,13 @@ Sam saw that City's box truck was a blank white block while the vans had door li
 The boxy electric SUV was rebuilt on the kit the other shaped cars use, and the old body is gone. The new one is 2,498 triangles up close and 388 in City's lightest form, against 3,020 and 288 before.
 
 It is the rarest thing we have polished. Low has one R2 among 173 traffic slots and High has none among 433, so the High picture needed one put there by hand. Taking that picture found a bug before it shipped: a slot just before the start of its road has a negative position, and our new paint picker answered with no colour at all, which draws as plain white.
+
+### 2026-12-28 · An R2 you can find
+
+[Before and after, Low and High](log/opus-cars/r2-share-city.webp) · [Counts](city-traffic-cars.md#the-r2-and-r3-at-midday)
+
+The rebuilt R2 was on the road once on Low and never on High. It now takes 11% of SUV slots instead of 1%, from the Model Y and the compact SUV. At midday, as the page opens, seven to nine are on High's roads at once and two to five on Low's, in downtown, Midtown and the Connector. No view we measured on High gained a draw.
+
+Percentages were a poor guide with this few cars. Our first try put a paint meant for 1 car in 20 on 3 of Low's 10 R2s. Then we checked the page as it opens, with 12 of its 13 areas loaded, and found a different set of cars with no red one at all: loading an area rebuilds the routes. The test now runs on slots recorded from the running map in both states, and checks how many slots are R2s and what colour they are.
+
+Review asked whether each slot we count is a car you can see. On High, not always: it swaps some R2s for a plain SUV to save a draw. Pointing the camera at each one from 150 m to 1 km showed an R2 in 85% to 90% of views, and at 2.5 km in all of them. Our first check said about half were missing. Moving the camera had loaded the last area and rebuilt the traffic, and the check was still watching the old cars.
