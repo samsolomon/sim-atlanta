@@ -9,11 +9,11 @@ Branch `samsolomon/afc-strip`, on main with the Lenox landmark kit. Strip only, 
 | Form | Low triangles | High triangles | Draws | Bytes, CPU and GPU (Low / High) |
 |---|---:|---:|---:|---:|
 | Near, inside 1,500 m, gone past 1,800 m | 3,193 | 3,743 | 1 | 543 KB / 636 KB |
-| Far | 103 | 103 | 1 | 18 KB |
+| Far | 103 | 103 | 1 | 19 KB |
 
 Only one form draws. An earlier far form was priced at 410 triangles.
 
-**Far form.** It leaves out the East Tower's lower shoulders, so the roof is 6 m too high there, and the lid's ends are straight. It opens for both roads and both Red Line tracks at each end, where each lane meets the straight wall. By night the glass keeps its own colour and adds the light the near form's lit panes give off on Low. [Before and after](../log/financial-center-city/far-form.jpg): the glow alone drew the towers solid black.
+**Far form.** It leaves out the East Tower's lower shoulders, so the roof is 6 m too high there, and the lid's ends are straight. It opens for both roads and both Red Line tracks at each end, where each lane meets the straight wall. The openings, [before and after](../log/financial-center-city/far-form.jpg); that sheet's night towers are now lit, as below.
 
 **Kit change.** `StripForm.glow` gives each lit vertex its own night colour. Models without it keep the shared one, so Lenox Square and Phipps Plaza look the same as before. By day a lit pane has the wall's colour and pattern.
 
@@ -23,6 +23,15 @@ Only one form draws. An earlier far form was priced at 410 triangles.
 
 **Checked in City on bake 1:** [both tunnel mouths, the west side and the court, day and night](../log/financial-center-city/city.jpg), and the swap at 1,400, 1,700 and 2,000 m, both tiers, as stills. Strip-off scan: 0 leaks.
 
-**Open:** at night the towers have far fewer lit windows than their neighbours, and none beyond 1,800 m. That is the approved model.
+**Lit windows (29 December).** The coordinator wanted the towers about as lit as their neighbours. [Before and after, both tiers, near and far](../log/financial-center-city/lit-windows.jpg). After dark both forms draw with the strip buildings' own material, already in use around them. It lights office windows on the glass in the wall's own colour. By day the towers keep their own material. The panes, lobby and tunnel lamps from the model stay on top.
+
+| Bright share of a wall | Before | After | A neighbour |
+|---|---:|---:|---:|
+| Low, 420 m | 2% | 12% | 17% |
+| High, 420 m | 5% | 15% | 17% |
+| Both, 1,900 m from the north | 0% | 12 to 22% | 29% |
+| Both, 1,900 m from the west | 0% | 15 to 16% | 19% |
+
+No new draw, program or triangle. Two small attributes add about 38 KB on Low and 45 KB on High to the near form, and 1 KB far, so the reservations rise by 30 KB near and 1 KB far. The mullion pattern leaves the walls when the lights first come on at dusk. Which windows are lit is illustrative.
 
 **Not checked yet:** the swap in a slow approach, draws and programs in City, and a phone.

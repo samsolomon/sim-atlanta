@@ -1,4 +1,4 @@
-import { DoubleSide, Group, Mesh, MeshLambertMaterial, Plane, Vector3 } from 'three';
+import { DoubleSide, Group, Mesh, MeshLambertMaterial, Plane, Vector3, type Material } from 'three';
 import { patchFacades } from '../../materials/facade';
 import type { StripHost } from '../strip-camera';
 import type { StreamHost } from '../stream/stream-city';
@@ -161,7 +161,7 @@ export class Bridge implements StripHost {
         this.wet.register(this.root);
         // Added after the wet register: City's landmarks do not darken in rain either.
         for (const spec of landmarks) {
-          const landmark = new StripLandmark(spec,this.night,runtime.selection,this.clip);
+          const landmark = new StripLandmark(spec,this.night,runtime.selection,this.clip,undefined,this.masses);
           this.landmarks.push(landmark);
           this.root.add(landmark);
         }
@@ -184,7 +184,8 @@ export class Bridge implements StripHost {
   }
   constructor(readonly runtime: StripRuntime, readonly root: Group, readonly rows: Row[],
       readonly mask: Box, readonly night: { value: number }, private release: () => void,
-      private wet = new WetMaterials(), private clip: Plane[] | null = null) {}
+      private wet = new WetMaterials(), private clip: Plane[] | null = null,
+      private readonly masses?: Material) {}
   rim?: ReturnType<typeof readRim>;
   setWet(factor: number) { this.wet.setWet(factor); }
   driverClass(crossing: Omit<Crossing,'yieldNorth'|'reclaim'|'resumeDetail'>) {
@@ -277,5 +278,5 @@ export function dormant(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal) {
       wet.register(group);
       group.updateMatrixWorld();
     } }, tier, fetch, 8000, owner, true);
-  return new Bridge(runtime,root,[],mask,night,()=>material.dispose(),wet,material.clippingPlanes);
+  return new Bridge(runtime,root,[],mask,night,()=>material.dispose(),wet,material.clippingPlanes,material);
 }

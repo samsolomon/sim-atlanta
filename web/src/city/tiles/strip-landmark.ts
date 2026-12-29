@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, Float16BufferAttribute, InstancedMesh, LOD, Matrix4, Mesh, Vector3,
-  type Camera, type Object3D, type Plane,
+  type Camera, type Material, type Object3D, type Plane,
 } from 'three';
 import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
 import { applySurfaces, surfaceDefaults } from '../../materials';
@@ -21,7 +21,8 @@ export interface StripLandmarkSpec {
   build(near: boolean): StripForm;
 }
 export interface StripForm {
-  /** Float position, byte normal, half-float colour and aSurface, unindexed. */
+  /** Float position, byte normal, half-float colour and aSurface, unindexed. With aStyle and aBase as well, the
+   * form draws with the strip buildings' own material after dark, which lights windows in the walls it marks. */
   geometry: BufferGeometry;
   /** Vertices that light after dark. */
   lit: ArrayLike<number>;
@@ -38,12 +39,13 @@ export class StripLandmark extends LOD {
   private readonly material = new StaticLandmarkMaterial();
   private readonly far: Mesh;
   private near?: Mesh;
-  private readonly forms = new Map<Mesh, { lit: ArrayLike<number>; glow?: ArrayLike<number>; day: Float32Array; level: number }>();
+  private readonly forms = new Map<Mesh, { windows: boolean; lit: ArrayLike<number>; glow?: ArrayLike<number>; day: Float32Array; level: number }>();
   private readonly centre: Vector3;
   private retry = 0;
   private disposed = false;
   constructor(private readonly spec: StripLandmarkSpec, private readonly night: { value: number },
-      private readonly selection: Selection, planes: Plane[] | null, private readonly now = () => performance.now()) {
+      private readonly selection: Selection, planes: Plane[] | null, private readonly now = () => performance.now(),
+      private readonly masses?: Material) {
     super();
     this.name = 'Strip landmark ' + spec.id;
     this.position.fromArray(spec.origin);
@@ -62,7 +64,7 @@ export class StripLandmark extends LOD {
     const colour = geometry.getAttribute('color') as Float16BufferAttribute;
     const day = new Float32Array(3 * lit.length);
     for (let i = 0; i < lit.length; i++) day.set([colour.getX(lit[i]), colour.getY(lit[i]), colour.getZ(lit[i])], 3 * i);
-    this.forms.set(mesh, { lit, glow, day, level: 0 });
+    this.forms.set(mesh, { windows: !!geometry.getAttribute('aStyle'), lit, glow, day, level: 0 });
     return mesh;
   }
   override raycast() {}
@@ -97,8 +99,11 @@ export class StripLandmark extends LOD {
   private light(mesh: Mesh) {
     const form = this.forms.get(mesh)!;
     const level = Math.round(this.night.value * 64) / 64;
-    if (level === form.level || !form.lit.length) return;
+    if (level === form.level) return;
     form.level = level;
+    // Its program is the one the buildings around already use, and the walls keep their own colour in it.
+    if (form.windows && this.masses) mesh.material = level > 0 ? this.masses : this.material;
+    if (!form.lit.length) return;
     const colour = mesh.geometry.getAttribute('color') as BufferAttribute;
     for (let i = 0; i < form.lit.length; i++) {
       const [r, g, b] = [0, 1, 2].map(k => form.day[3 * i + k] * (1 - level) + (form.glow?.[3 * i + k] ?? GLOW[k]) * level);

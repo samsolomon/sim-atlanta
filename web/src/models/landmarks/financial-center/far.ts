@@ -1,18 +1,15 @@
 import * as T from 'three';
+import {FLAT} from '../../../materials';
 import {StaticLandmarkMaterial} from '../../../materials/landmark-batch';
 import {channel,FINANCIAL_CENTER_ZERO} from './index';
 import {blocks,bridges,bridgeRoof,bridgeUnderside,ridge} from './massing';
-import {GLASS,glassTone} from './facade';
+import {GLASS,glassTone,glazing} from './facade';
 import afc from '../../../../../pipeline/prototypes/ga400/afc.json';
-
-/** What the near form's lit panes on Low give off, spread over all of the glass. It is added to the wall's own colour:
- * on its own, City's blue night light would draw it black. */
-export const FAR_GLOW=[.32,.18,.054];
 
 /**
  * The Financial Center from beyond about 1.5 km, in 103 triangles: the three towers and their two bridges, the
- * ridge, and the lid with its raised south half and a dark opening for each road and each Red Line track. `lamps` holds the glass, which glows
- * after dark. The East Tower's shoulders are left out, so its roof is 6 m too high over them.
+ * ridge, and the lid with its raised south half and a dark opening for each road and each Red Line track. The glass carries the near
+ * form's surface, so City can light the same windows in both. The East Tower's shoulders are left out, so its roof is 6 m too high over them.
  */
 export function createFinancialCenterFar(){
   const shell:number[]=[],shellTone:number[]=[],glass:number[]=[],glassTones:number[]=[];
@@ -72,12 +69,12 @@ export function createFinancialCenterFar(){
     const q=[p(-sign,y-1),p(-sign,y+afc.headroom),p(sign,y+afc.headroom),p(sign,y-1)];
     put(false,[q[0],q[1],q[2]],flat(0x070a11));put(false,[q[0],q[2],q[3]],flat(0x070a11));
   }
-  const mesh=(points:number[],tones:number[],material:T.Material)=>{
+  const mesh=(points:number[],tones:number[],surface=FLAT)=>{
     const g=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(points,3)).setAttribute('color',new T.Float32BufferAttribute(tones,3));
     g.computeVertexNormals();
-    return new T.Mesh(g,material);
+    const kind=new T.Float16BufferAttribute(new Uint16Array(points.length/3*4),4);
+    for(let i=0;i<kind.count;i++)kind.setXYZW(i,...surface.data);
+    return new T.Mesh(g.setAttribute('aSurface',kind),new StaticLandmarkMaterial());
   };
-  const lamps=mesh(glass,glassTones,new T.MeshBasicMaterial({vertexColors:true}));
-  lamps.geometry.setAttribute('glow',new T.Float32BufferAttribute(glassTones.map((tone,i)=>tone+FAR_GLOW[i%3]),3));
-  return new T.Group().add(mesh(shell,shellTone,new StaticLandmarkMaterial()),lamps);
+  return new T.Group().add(mesh(shell,shellTone),mesh(glass,glassTones,glazing));
 }

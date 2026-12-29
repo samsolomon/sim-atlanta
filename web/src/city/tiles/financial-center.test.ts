@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
+import { DoubleSide, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Raycaster, Vector3, type BufferGeometry } from 'three';
 import { createFinancialCenter } from '../../models/landmarks/financial-center';
 import { financialCenterForm, financialCenterSpec } from './financial-center';
-import { formCost } from './strip-landmark';
+import { OFFICE_BOX } from '../../materials/facade';
+import { Selection } from './selection';
+import { formCost, StripLandmark } from './strip-landmark';
 import { stripLandmarks } from './strip-landmarks';
 import { channel, FINANCIAL_CENTER_ZERO } from '../../models/landmarks/financial-center';
 import afc from '../../../../pipeline/prototypes/ga400/afc.json';
@@ -67,18 +69,39 @@ describe.each(['low', 'high'] as const)('the Financial Center on the strip, %s',
     }
   });
   it('gives each lit pane its own night colour, and hides it in the wall by day', () => {
-    // City lights these faces blue, so a far wall whose glow lacks its own colour turns black.
-    const day = far.geometry.attributes.color;
-    Array.from(far.lit).forEach((v, i) => [day.getX(v), day.getY(v), day.getZ(v)].forEach((c, k) =>
-      expect(far.glow![3 * i + k]).toBeGreaterThan(c)));
-    for (const form of [near, far]) {
-      expect(form.lit.length).toBeGreaterThan(0);
-      expect(form.glow).toHaveLength(3 * form.lit.length);
-    }
+    expect(near.lit.length).toBeGreaterThan(0);
+    expect(near.glow).toHaveLength(3 * near.lit.length);
     expect(new Set(Array.from(near.glow!, v => v.toFixed(1))).size).toBeGreaterThan(8);
     // By day a pane in the glass has the wall's pattern, so no pane shows as a blank patch.
     const s = near.geometry.attributes.aSurface;
     expect(Array.from(near.lit).filter(i => s.getX(i) > 0).length).toBeGreaterThan(near.lit.length / 2);
+  });
+  it('marks glass walls for office windows after dark, and nothing else', () => {
+    for (const form of [near, far]) {
+      const { aStyle: style, aBase: base, aSurface: surface, normal } = form.geometry.attributes, lamps = new Set(Array.from(form.lit));
+      let glass = 0;
+      for (let i = 0; i < style.count; i++) {
+        if (style.getX(i) === -1) { expect(base.getX(i)).toBe(1); continue; } // base 0 would take snow as a roof
+        glass++;
+        expect([style.getX(i), Math.round(surface.getX(i)), lamps.has(i)]).toEqual([OFFICE_BOX, 6, false]);
+        expect(Math.abs(normal.getY(i))).toBeLessThan(.1);
+      }
+      expect(glass).toBeGreaterThanOrEqual(120);
+    }
+  });
+  it('takes the buildings\' material after dark, near and far, and its own by day', () => {
+    const night = { value: 0 }, masses = new MeshLambertMaterial(), camera = new PerspectiveCamera();
+    const landmark = new StripLandmark(spec, night, new Selection(tier), null, undefined, masses);
+    const drawn = (distance: number, level: number) => {
+      night.value = level;
+      camera.position.fromArray(spec.origin).add(new Vector3(0, distance, 0));
+      landmark.update(camera);
+      return (landmark.children.find(c => c.visible) as Mesh).material;
+    };
+    const own = drawn(3000, 0);
+    expect(own).not.toBe(masses);
+    expect([drawn(3000, .5), drawn(1000, .5), drawn(1000, 0), drawn(3000, 1), drawn(3000, 0)]).toEqual([masses, masses, own, masses, own]);
+    landmark.dispose();
   });
 });
 
