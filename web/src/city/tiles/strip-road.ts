@@ -68,6 +68,7 @@ export class StripRoad {
   readonly mesh: Mesh;
   private runs: { bounds: Box; near: Uint16Array; far: Uint16Array; sharp: boolean; paint?: LanePaint }[];
   private readonly index: BufferAttribute;
+  private readonly targetZ?: {value:number};
   /** Called each time the last of the five arrays has left the page's memory. */
   freed?: () => void;
 
@@ -90,6 +91,10 @@ export class StripRoad {
       return { bounds, near, far, sharp:false,
         paint: paint ? lanePaint(r.key,near,fields.position,fields.color) : undefined };
     });
+    if (paint) {
+      this.targetZ = material.userData.paintTargetZ ??= {value:0};
+      this.tagPaint(fields.aBase);
+    }
     const g = new BufferGeometry();
     for (const [name,array] of Object.entries(fields)) {
       const a = new BufferAttribute(array,array.length/spec.vertices,name==='normal' || name==='color');
@@ -109,6 +114,15 @@ export class StripRoad {
     // Until the upload, draw it wherever the camera looks. Off screen it would keep its arrays, and their budget.
     this.mesh.frustumCulled = false;
     this.write();
+  }
+
+  // Reuse the existing facade base. Every tagged triangle has faded to
+  // asphalt before the index can leave its outward-rounded interval.
+  private tagPaint(base: Int16Array) {
+    for (const {near,paint} of this.runs) if (paint) {
+      for (let j=0;j<near.length;j+=3) if (paint.bands[j+1])
+        base[near[j]]=base[near[j+1]]=base[near[j+2]]=-32768;
+    }
   }
 
   private get arrays() { return Object.values(this.mesh.geometry.attributes) as BufferAttribute[]; }
@@ -135,6 +149,7 @@ export class StripRoad {
 
   restore(data: ArrayBuffer) {
     const fields = read(this.spec,data);
+    if (this.paint) this.tagPaint(fields.aBase);
     this.mesh.frustumCulled = false;
     for (const [name,array] of Object.entries(fields)) {
       const a = this.mesh.geometry.attributes[name] as BufferAttribute;
@@ -147,6 +162,7 @@ export class StripRoad {
   // Independent of the detail fetch. At a four-way corner all four road
   // pieces stay sharp, even if the two available child slots change hands.
   update(x: number, z: number, distance: number) {
+    if (this.targetZ) this.targetZ.value = z;
     let changed = false;
     for (const run of this.runs) {
       const [u,v,r,b] = run.bounds;

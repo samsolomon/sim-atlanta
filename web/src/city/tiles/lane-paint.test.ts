@@ -74,3 +74,20 @@ it('sweeps all four runs together, with adjacent ungrouped runs unchanged',()=>{
   road.update(2900,-9300,400);
   expect(road.mesh.geometry.drawRange.count/3).toBe(7);
 });
+
+it('tags both colours for the same fade after restore and follows the target between index changes',()=>{
+  const {spec,raw,rows,proof} = fixture(['0/41/29']);
+  const material = new MeshLambertMaterial();
+  const road = new StripRoad(spec,raw,rows,material,proof);
+  const g = road.mesh.geometry;
+  const tags = () => Array.from(g.attributes.aBase.array);
+  expect(tags()).toEqual([-32768,-32768,-32768,1,1,1,-32768,-32768,-32768]);
+  const before = tags();
+  road.update(2800,-8500,540);
+  road.update(2800,-8501,540);
+  expect(material.userData.paintTargetZ.value).toBe(-8501);
+  for (const attr of Object.values(g.attributes) as BufferAttribute[]) attr.onUploadCallback();
+  expect(road.lost()).toBe(true);
+  road.restore(raw.slice(0));
+  expect(tags()).toEqual(before);
+});
