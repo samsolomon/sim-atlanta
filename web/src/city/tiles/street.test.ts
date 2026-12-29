@@ -47,6 +47,22 @@ describe('strip lamps and signals', () => {
     street.dispose();
   });
 
+  it('asks for the colour upload again when a phase changes without a refill', () => {
+    const street = new Street('low', new MeshLambertMaterial(), flat, source);
+    const colour = street.mesh.geometry.attributes.color as BufferAttribute;
+    street.update(100, -7500, 0);
+    let seen = colour.version, uploads = 0;
+    for (let t = 1; t < 84; t++) {
+      const before = signalPhase('200,-7500', 0, t - 1) + signalPhase('200,-7500', 1, t - 1);
+      street.update(100, -7500, t);
+      if (before === signalPhase('200,-7500', 0, t) + signalPhase('200,-7500', 1, t)) continue;
+      expect(colour.version).toBeGreaterThan(seen);
+      seen = colour.version;
+      uploads++;
+    }
+    expect(uploads).toBeGreaterThan(2);
+  });
+
   it('uploads the whole colour buffer after a refill and phase changes', () => {
     const street = new Street('low', new MeshLambertMaterial(), flat, source);
     const colour = street.mesh.geometry.attributes.color as BufferAttribute;
@@ -83,7 +99,12 @@ describe('strip lamps and signals', () => {
 
   it('ships one signal head per spot', () => {
     const heads = spots.signals.flatMap(c => c.heads);
-    heads.forEach((a, i) => heads.slice(i + 1).forEach(b => expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThanOrEqual(2)));
+    heads.forEach((a, i) => heads.slice(i + 1).forEach(b => {
+      const apart = Math.hypot(a[0] - b[0], a[1] - b[1]), turn = Math.abs((a[2] - b[2] + 540) % 360 - 180);
+      expect(apart).toBeGreaterThanOrEqual(6);
+      // Close and facing the same way is one approach: it shows one phase.
+      expect(apart < 20 && turn < 45).toBe(false);
+    }));
   });
 
   it('ships spots inside the strip with signals on the main roads', () => {

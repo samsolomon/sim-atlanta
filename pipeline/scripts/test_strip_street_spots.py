@@ -18,15 +18,6 @@ class StreetSpots(unittest.TestCase):
         road = way([(0, -7000), (200, -7000)], off=[(0, 200)])
         self.assertEqual(s.lamps([road], lambda x, z: True), [])
 
-    def test_an_approach_carries_on_past_a_short_piece(self):
-        stub = way([(0, -7000), (5, -7000)])
-        onward = way([(-100, -7000), (0, -7000)])
-        side = way([(0, -7100), (0, -7000)])
-        # Travelling west, toward the junction at x 0, along the 5 m stub and beyond it.
-        road, at, direction = s.approach([stub, onward, side], stub, 0, 1, 14)
-        self.assertIs(road, onward)
-        self.assertEqual((round(at), direction), (86, 1))
-
     def test_signals_skip_roads_that_are_not_the_three(self):
         cross = [way([(-100, -7000), (100, -7000)], name='Roxboro Road'),
                  way([(0, -7100), (0, -6900)], name='Pharr Road')]
@@ -34,6 +25,11 @@ class StreetSpots(unittest.TestCase):
         cross[0]['name'] = 'Lenox Road'
         [controller] = s.signals(cross, lambda x, z: True, [(0, -7000)])
         self.assertEqual(sorted(h[3] for h in controller['heads']), [0, 0, 1, 1])
+        # One head to a corner, and facing drivers on opposite axes means the crossing street's.
+        corners = {(x > 0, z > -7000) for x, z, _, _ in controller['heads']}
+        self.assertEqual(len(corners), 4)
+        for x, z, face, axis in controller['heads']:
+            self.assertEqual(axis, 0 if face in (90, 270) else 1)
 
     def test_no_post_on_a_median_or_beside_another_road(self):
         dual = [way([(0, -7000 - k), (400, -7000 - k)], oneway=1) for k in (0, 15)]
@@ -48,6 +44,9 @@ class StreetSpots(unittest.TestCase):
 
     def test_one_head_per_spot_and_the_nearer_controller_keeps_it(self):
         shared = [10.0, 0.0, 0, 0]
+        same_way = s.one_head_each([dict(key='c', at=(0, 0), heads=[[0.0, 0.0, 282, 0]]),
+                                    dict(key='d', at=(40, 0), heads=[[6.1, 0.0, 291, 0]])])
+        self.assertEqual([c['key'] for c in same_way], ['c'])
         kept = s.one_head_each([dict(key='b', at=(30, 0), heads=[shared]),
                                 dict(key='a', at=(0, 0), heads=[list(shared), [-10.0, 0.0, 0, 0]])])
         self.assertEqual([(c['key'], len(c['heads'])) for c in kept], [('a', 2)])

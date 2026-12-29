@@ -202,7 +202,7 @@ def kerbside(ways):
         return any(not any(hit[(k + i) % 16] for i in range(5)) for k in range(16))
 
     def kerb(x, z, road, margin):
-        mine = onward(road)
+        mine = onward(road) if road else set()
         return not any(math.hypot(x - u, z - v) < r for u, v, r in KEEP_OUT) and open_behind(x, z) and not any(key not in mine and seg_distance(x, z, a, b) - half < margin
                        for a, b, half, key in grid.at(x, z))
     return kerb
@@ -280,87 +280,36 @@ def named(name):
     return next((k for k in VOLUME if name.startswith(k)), None)
 
 
-def approach(streets, road, s, direction, back):
-    """The point `back` metres before chainage s for travel in `direction`, carried onto
-    the straightest connected piece when this one ends first: OSM and Overture split
-    roads at junctions. Returns (road, s, direction), or None at a dead end."""
-    for _ in range(8):
-        target = s - direction * back
-        if 0 <= target <= road['line'].length:
-            return road, target, direction
-        end = 0 if target < 0 else road['line'].length
-        back -= abs(s - end)
-        tip = road['line'].pts[0 if target < 0 else -1]
-        *_, dx, dz = road['line'].at(end)
-        best = None
-        for other in streets:
-            if other is road:
-                continue
-            for index, at in ((0, 0), (-1, other['line'].length)):
-                if math.dist(other['line'].pts[index], tip) > .5:
-                    continue
-                # Travel on the next piece runs toward the shared tip.
-                onward = -1 if index == 0 else 1
-                if other['oneway'] and other['oneway'] != onward:
-                    continue
-                *_, u, v = other['line'].at(at)
-                straight = (u * dx + v * dz) * onward * direction
-                if straight > .5 and (best is None or straight > best[0]):
-                    best = (straight, other, at, onward)
-        if best is None:
-            return None
-        _, road, s, direction = best
-
-
 def signals(ways, clear, points, kerb=lambda *_: True):
-    """One head per approach arm of each mapped controller on the three main roads.
-    Axis 0 is the busiest road and arms within 45 degrees of it; the rest are axis 1."""
+    """One head per corner of each crossing on the three main roads: a junction's controllers
+    are one crossing with one clock. Each head stands on the near right of one approach and
+    faces it. Axis 0 is the busiest road, axis 1 the crossing street, so they alternate."""
     streets = [r for r in ways if r['cls'] in (*LIT, 'tertiary') and not r['link']]
+    sides = [r for r in ways if r['cls'] in CARRIAGEWAYS and not r['link']]
     out = []
-    for cx, cz in cluster(points):
+    for cx, cz in cluster(points, 45):
         if not inside(cx, cz):
             continue
         near = [(r, r['line'].nearest(cx, cz)) for r in streets]
-        near = [(r, s) for r, (d, s) in near if d <= 20]
+        near = [(r, at) for r, (d, at) in near if d <= 35]
         names = {named(r['name']) for r, _ in near} - {None}
         if not names.intersection(MAIN):
             continue
-        arms = []
-        for piece, at in sorted(near, key=lambda e: (-VOLUME.get(named(e[0]['name']), 0), e[0]['name'])):
-            # An arm on either side of the junction; travel is toward the controller.
-            for travel in (1, -1):
-                if piece['oneway'] and piece['oneway'] != travel:
-                    continue
-                stops = []
-                # Further back, or nearer, when the first stop has no kerb to stand on.
-                for setback in (14, 18, 24, 30, 10):
-                    found = approach(streets, piece, at, travel, setback)
-                    if not found:
-                        continue
-                    road, back, direction = found
-                    if any(a <= back <= b for a, b in road['off']):
-                        continue
-                    x, z, dx, dz = road['line'].at(back)
-                    stops.append((x, z, dx * direction, dz * direction, road))
-                if not stops:
-                    continue
-                x, z, dx, dz, _ = stops[0]
-                if any(dx * u + dz * v > .87 and math.hypot(x - ax, z - az) < 8
-                       for (ax, az, u, v, _), *_ in arms):
-                    continue
-                arms.append(stops)
-        if not arms:
-            continue
-        rx, rz = arms[0][0][2], arms[0][0][3]
+        busiest, at = min(near, key=lambda e: (-VOLUME.get(named(e[0]['name']), 0), e[0]['line'].nearest(cx, cz)[0]))
+        *_, mx, mz = busiest['line'].at(at)
         heads = []
-        for stops in arms:
-            # On the approach's right, beyond the kerb, facing the oncoming driver.
-            for x, z, dx, dz, road, extra in ((*stop, extra) for stop in stops for extra in (2.0, 3.0)):
-                offset = road['width'] / 2 + extra
-                px, pz = x - dz * offset, z + dx * offset
-                if clear(px, pz) and kerb(px, pz, road, 2.5):
-                    heads.append([round(px, 1), round(pz, 1), heading(-dx, -dz),
-                                  0 if abs(dx * rx + dz * rz) >= math.cos(math.pi / 4) else 1])
+        for k in range(4):
+            # The arm leaving the crossing, a quarter turn at a time from the busiest road.
+            ax, az = ((mx, mz), (-mz, mx), (-mx, -mz), (mz, -mx))[k]
+            if not any(r['line'].nearest(cx + ax * out_m, cz + az * out_m)[0] <= r['width'] / 2 + 4
+                       for r in sides for out_m in (28, 40)):
+                continue
+            # Traffic arrives along -a, so its right-hand corner lies along (az, -ax).
+            corner = sorted(((back + side, back, side) for back in range(6, 40, 2) for side in range(4, 34, 2)))
+            for _, back, side in corner:
+                px, pz = cx + ax * back + az * side, cz + az * back - ax * side
+                if clear(px, pz) and kerb(px, pz, None, 1.5) and all(math.dist((px, pz), h[:2]) >= 10 for h in heads):
+                    heads.append([round(px, 1), round(pz, 1), heading(ax, az), k % 2])
                     break
         if heads:
             out.append(dict(volume=sum(VOLUME[n] for n in names), key=f'{round(cx)},{round(cz)}',
@@ -370,14 +319,16 @@ def signals(ways, clear, points, kerb=lambda *_: True):
 
 
 def one_head_each(controllers):
-    """Two controllers, or two arms, can reach the same corner. The nearer controller keeps the
-    head (then the key): one post within 6 m, so no spot shows two phases."""
+    """Neighbouring crossings can reach the same stop line. The nearer keeps the head (then the
+    key): no two posts within 6 m, or within 20 m facing the same way, so one approach shows
+    one phase."""
     claims = sorted((math.dist(c['at'], h[:2]), c['key'], n, i) for n, c in enumerate(controllers)
                     for i, h in enumerate(c['heads']))
     kept, won = [], set()
     for _, _, n, i in claims:
-        spot = controllers[n]['heads'][i][:2]
-        if not any(math.dist(spot, other) < 6 for other in kept):
+        spot = controllers[n]['heads'][i]
+        if not any(math.dist(spot[:2], other[:2]) < 6 or (math.dist(spot[:2], other[:2]) < 20
+                   and abs((spot[2] - other[2] + 180) % 360 - 180) < 45) for other in kept):
             kept.append(spot)
             won.add((n, i))
     result = [dict(key=c['key'], heads=[h for i, h in enumerate(c['heads']) if (n, i) in won][:4])

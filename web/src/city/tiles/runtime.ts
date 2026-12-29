@@ -23,6 +23,8 @@ export interface Paint {
 export interface Host {
   root: Object3D;
   masses: Material;
+  /** How dark it is, for the lamp pools in the ground sheets. */
+  night?: { value: number };
   paint: Paint;
   packing?: Packing;
   // Warm the detached batch, including any asynchronous renderer preparation.
@@ -309,7 +311,7 @@ export class StripRuntime {
     if (pin && reserve) await reserve(peak);
     await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async signal => {
       const group = new Group();
-      const atlas = plan && new Atlas(plan);
+      const atlas = plan && new Atlas(plan, this.host.night);
       const areas = new Map<string, RailArea>();
       const groves: Grove[] = [];
       let trees: NearTrees | undefined;

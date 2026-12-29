@@ -16,6 +16,7 @@ from shapely.geometry import shape
 import downtown_terrain as dt
 import expanded_canopy as ec
 import tile_surface as surface
+import strip_pools
 from tile_footprints import PLAZA, WINGS, ANNEX, UPTOWN, plaza_box, restore
 from tile_paving import forecourts, intervals, parking, streets
 from tile_finish import finish, fixtures, unit, spread, linear, STONE, FLAT
@@ -320,6 +321,7 @@ def _bake(archive, index, out):
     manifest = dict(schema=2, mask=STRIP, archive=files, prior=index.name, park=park, keys=list(cells),
                     combined=dict(coverage((x0,z0,x1,BOARD[3]))))
     (out/'world.json').write_bytes(canonical(manifest))
+    strip_pools.apply(out)
     print('Park Avenue', park, 'leaves', len(cells), 'buildings', sum(len(c['buildings']) for c in cells.values()),
           'crowns',sum(len(c['trees']) for c in cells.values()))
 
