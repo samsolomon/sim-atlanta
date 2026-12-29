@@ -1,4 +1,4 @@
-import { MeshLambertMaterial } from 'three';
+import { BufferAttribute, MeshLambertMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { signalPhase } from '../traffic-signals';
 import { Street, STREET_CAPS, streetCapacity, streetCost, type StreetSpots } from './street';
@@ -44,6 +44,16 @@ describe('strip lamps and signals', () => {
     }
     expect([...seen].sort()).toEqual(['amber', 'green', 'red']);
     street.dispose();
+  });
+
+  it('uploads the whole colour buffer after a refill and phase changes', () => {
+    const street = new Street('low', new MeshLambertMaterial(), flat, source);
+    const colour = street.mesh.geometry.attributes.color as BufferAttribute;
+    for (let t = 0; t < 84; t++) {
+      // Alternate the target so most frames refill, with no render in between.
+      street.update(t % 2 ? 100 : 300, -7500, t);
+      expect(colour.updateRanges).toEqual([]);
+    }
   });
 
   it('keeps the nearest lamps when the cap bites', () => {

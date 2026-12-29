@@ -157,10 +157,8 @@ export class Street {
       add(this.t.mast, u, y, w, a);
       return { first: add(this.t.head, u, y, w, a), key, axis: axis as 0 | 1, shown: 'red' };
     });
-    for (const attr of [this.position, this.normal, this.colour, this.style, this.base, this.index]) {
-      attr.clearUpdateRanges();
+    for (const attr of [this.position, this.normal, this.colour, this.style, this.base, this.index])
       attr.needsUpdate = true;
-    }
     this.geometry.setDrawRange(0, i);
     this.mesh.visible = i > 0;
     this.geometry.boundingSphere = this.bounds(v);
@@ -190,7 +188,7 @@ export class Street {
       head.shown = phase;
       const c = PHASE[phase], count = vertices(this.t.head);
       for (let v = head.first; v < head.first + count; v++) this.colour.setXYZ(v, c.r, c.g, c.b);
-      this.colour.addUpdateRange(3 * head.first, 3 * count);
+      // No update ranges: a refill not yet uploaded (or culled) must still go up whole.
       this.colour.needsUpdate = true;
     }
   }
