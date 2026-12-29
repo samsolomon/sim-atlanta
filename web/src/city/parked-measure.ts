@@ -73,7 +73,8 @@ export function measure(g: BufferGeometry): Outline {
     return [Math.min(low, high - .07), high, inner < .15 ? 2 : Math.min(.45, Math.max(.14, outer - inner, end * .16))];
   };
   const dark = (x: number, y: number) => { const hit = see([x, y, 6], [0, 0, -1]); if (!hit || hit.kind !== 4) return false; const q = new Color(hit.colour); return q.r + q.g + q.b < .15; };
-  const mouth = steps(.3, tops[4] - .06, .02).filter(y => dark(.12, y)), at = mouth[mouth.length >> 1];
+  // The tallest single opening in the nose; a truck's skid plate below it is another.
+  const mouth = steps(.3, tops[4] - .06, .02).reduce<number[][]>((runs, y) => (dark(.12, y) ? runs[runs.length - 1].push(y) : runs.push([]), runs), [[]]).reduce((a, b) => b.length > a.length ? b : a), at = mouth[mouth.length >> 1];
   const across = at === undefined ? 0 : steps(.12, ends[1], .04).filter(x => dark(x, at)).length * .04 + .10;
   const lid = above(crown)!, reach = Math.max(...steps(.2, width, .02).filter(x => (above(crown, x)?.point.y ?? 0) > roof - .13));
   const side = steps(cabin[0], cabin[3], .04).filter(z => { const f = (z - cabin[0]) / (cabin[3] - cabin[0]); return f > 0 && f < 1 && see([4, (shelf + roof) / 2, z], [-1, 0, 0])?.kind === 3; });

@@ -20,6 +20,7 @@ import { MIDSIZE_SEDAN, MIDSIZE_SEDAN_PAINTS, roadMidsizeSedanGeometry } from '.
 import { MINIVAN, MINIVAN_PAINTS, roadMinivanGeometry } from './road-minivan';
 import { MODEL_Y_PAINTS, roadModelYTrafficGeometry } from './road-model-y';
 import { OFFROAD_SUV, OFFROAD_SUV_PAINTS, roadOffroadSuvGeometry } from './road-offroad-suv';
+import { roadTacomaGeometry, TACOMA, TACOMA_PAINTS } from './road-tacoma';
 import { THREE_ROW_SUV, THREE_ROW_SUV_PAINTS, roadThreeRowSuvGeometry } from './road-three-row-suv';
 import { BOX_TRUCK, BOX_TRUCK_PAINTS, STEP_VAN, STEP_VAN_PAINTS, roadBoxTruckGeometry, roadStepVanGeometry } from './road-trucks';
 import { WORK_VAN, WORK_VAN_PAINTS, roadWorkVanGeometry } from './road-work-van';
@@ -71,9 +72,9 @@ export const ROAD_CARS = {
   modelY: { kind: 'suv', weight: .6, build: () => roadModelYTrafficGeometry(), size: { length: CROSSOVER_LENGTH }, paints: MODEL_Y_PAINTS },
   pickup: { kind: 'pickup', weight: 1.5, build: ({ near }) => roadF150Geometry({ near, paint: '#ffffff' }), size: { length: roadPickupLength('xlt') },
     paints: Object.fromEntries(Object.entries(PICKUP_PAINTS).map(([key, hex]) => [key, { name: key, hex }])) },
+  tacoma: { kind: 'pickup', build: roadTacomaGeometry, size: TACOMA, paints: TACOMA_PAINTS },
 } satisfies Record<string, RoadCar>;
 export type RoadCarId = keyof typeof ROAD_CARS;
-
 
 /** The tone of a paint nobody has sorted, by eye against the sorted ones: how far its channels spread, then how bright it is. */
 export function paintTone(hex: string): Tone {
