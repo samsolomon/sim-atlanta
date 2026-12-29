@@ -23,7 +23,7 @@ BORDERS = ((0, 2200), (1, -7300), (0, 3000))    # lines between those squares
 # The sharp road's own section, measured on its pack: a lane, the tread beyond the outer lines, its height over the
 # kit's deck line, the barrier.
 LANE, SHOULDER, TREAD, TOP, UNDER, THICK = 3.55, 1.675, .125, 1., -.8, .15
-DASH = dict(nb=0, sb=2.2)   # where the sharp road's dashes start at the seam, metres along from the road's first point
+DASH = dict(nb=1.43, sb=1.38)   # where the sharp road's dashes start at the seam, metres along this line
 SIDE, COLUMN = (149, 141, 124), (99, 91, 79)
 PLAN = .8                   # metres an edge may miss the sharp road's, across
 RISE, DIP = .35, .12        # over it, and under it: on the ground the grass is a hand below the tread
@@ -31,53 +31,65 @@ HIGH_RISE = .4              # either way on a bridge
 RAISED = 1.5                # over the ground: barriers and a visible side from here
 RUN = 40                    # a barrier rises from nothing over this length
 MEDIAN, APART = 110, 5      # past the seam, the inner barriers stay this far, then only where the roads stand apart
-EASE = 30                   # and a change in the number of lanes takes this long
+EASE, SHORT = 30, 1         # a change in the number of lanes takes this long, or this where a ramp takes them over
+PAST = 40
+BEND = 6                    # the road's direction at a point is taken over this far each way
 BENT = 150                  # metres between piers
 
 
 class Line:
-    """The kit's centre line of one road, south end first, and its number of lanes."""
+    """One road by its median lane, south end first, and its number of lanes. Lanes come and go on the outer side."""
     def __init__(self, road):
-        import mainline
         table = json.loads((HERE/'lane-table.json').read_text())
         lanes = {r['id']: r for r in table['lanes']}
         chain = next(c for c in table['through'] if lanes[c[0]]['road'] == 'I-85' and
                      (lanes[c[0]]['points'][0][1] > lanes[c[-1]]['points'][-1][1]) == (road == 'nb'))
-        laid = {str(q['way']): q for q in mainline.laid('i85')[1]}
-        p, n = [], []
-        for i in chain:
-            q = laid[i.split('/')[0]]
-            rows = np.c_[np.array(q['pts'])[:, :2], q['deckNavd88M']]
-            p.append(rows)
-            n += [lanes[i]['lanes']]*len(rows)
-        p, n = np.vstack(p), np.array(n, float)
-        if p[0, 1] < p[-1, 1]:
-            p, n = p[::-1], n[::-1]
-        keep = np.r_[True, np.hypot(*np.diff(p[:, :2], axis=0).T) > .05]
-        self.p, n = p[keep], n[keep]
-        self.s = np.r_[0, np.cumsum(np.hypot(*np.diff(self.p[:, :2], axis=0).T))]
+        ways = [i.split('/')[0] for i in chain]
+        away = lambda r: r['kind'] == 'ramp' or r['road'] != 'I-85'
+        ramps = {n for r in lanes.values() if away(r) for n in r['next']} | {k for k, r in lanes.items() if any(away(lanes[n]) for n in r['next'])}
+        p = [np.array(lanes[w+'/0']['points'], float)-(0, 0, TREAD) for w in ways]
+        for a, b in zip(p, p[1:]):
+            # Where the median lane shifts, half of it on each side of the joint, and gradually.
+            shift = (b[0]-a[-1])/2
+            for q, end, way in ((a, a[-1].copy(), 1), (b, b[0].copy(), -1)):
+                q += way*shift*np.clip(1-np.hypot(*(q-end)[:, :2].T)/EASE, 0, 1)[:, None]
+        n, steps, at = [lanes[i]['lanes'] for i in chain], [], 0
+        long = [float(np.hypot(*np.diff(q[:, :2], axis=0).T).sum()) for q in p]
+        for k in range(len(p)-1):
+            at += long[k]
+            if n[k] != n[k+1]:
+                wide = ways[k] if n[k] > n[k+1] else ways[k+1]
+                steps.append((at, n[k], n[k+1], any(f'{wide}/{j}' in ramps for j in range(max(n[k], n[k+1])))))
+        p = np.vstack(p)
+        if road == 'sb':
+            p, n, steps = p[::-1], n[::-1], [(sum(long)-s, b, a, ramp) for s, a, b, ramp in steps[::-1]]
+        p = p[np.r_[True, np.hypot(*np.diff(p[:, :2], axis=0).T) > .05]]
+        # The lanes stop at the borders. Straight on past both, so each edge crosses them.
+        far = lambda a, b: a+(a-b)*PAST/np.hypot(*(a-b)[:2])
+        p = np.vstack([far(p[0], p[1]), p, far(p[-1], p[-2])])
+        steps = [(s+PAST, *rest) for s, *rest in steps]
+        self.p, self.s = p, np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, :2], axis=0).T))]
         self.steps = []
-        for i in np.flatnonzero(np.diff(n)):
-            a = max(self.s[i]-EASE/2, self.steps[-1][1] if self.steps else 0)
-            self.steps.append((a, a+EASE, n[i], n[i+1]))
+        for s, before, after, ramp in steps:
+            # A ramp's own lanes start or end at the joint, so there the width changes at once.
+            room = SHORT if ramp else EASE
+            a = max(s-room/2, self.steps[-1][1] if self.steps else 0)
+            self.steps.append((a, a+room, before, after))
         self.first = n[0]
         self.median = -1 if road == 'nb' else 1
 
     def lanes(self, s):
-        n = np.full(np.shape(s), self.first)
+        n = np.full(np.shape(s), float(self.first))
         for a, b, before, after in self.steps:
             n = n+(after-before)*np.clip((np.asarray(s)-a)/(b-a), 0, 1)
         return n
 
-    def half(self, s):
-        return self.lanes(s)*LANE/2+SHOULDER
-
     def at(self, s, side=0, more=0, up=TREAD):
-        """x, z, height of a point on the line (side 0) or `more` metres outside an edge (side -1 left, 1 right)."""
+        """x, z, height of a point in the road's middle (side 0) or `more` metres outside an edge (side -1 left, 1 right)."""
         s = np.asarray(s, float)
-        off = side*(self.half(s)+more)
+        off = -self.median*(self.lanes(s)-1)*LANE/2+side*(self.lanes(s)*LANE/2+SHOULDER+more)
         q = np.stack([np.interp(s, self.s, self.p[:, k]) for k in range(3)], -1)
-        d = np.stack([np.interp(s+2, self.s, self.p[:, k])-np.interp(s-2, self.s, self.p[:, k]) for k in range(2)], -1)
+        d = np.stack([np.interp(s+BEND, self.s, self.p[:, k])-np.interp(s-BEND, self.s, self.p[:, k]) for k in range(2)], -1)
         d /= np.linalg.norm(d, axis=-1, keepdims=True)
         q[..., 0] -= off*d[..., 1]
         q[..., 1] += off*d[..., 0]

@@ -59,6 +59,8 @@ if (aBase > 3000.0) { vStyle = -1.0; vFarHoliday = vec2(-1.0); }`;
 const LANES_FRAGMENT = /* glsl */ `
         #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
         if (vBase > 3000.0) {
+          // The asphalt's own blue again, whatever it carried.
+          diffuseColor.b *= 28.0 / (vColor.b * 255.0);
           float lanesHere = 3.0 + (vColor.b * 255.0 - ${LANE_BLUE}.0) * .25, laneSpan = lanesHere * ${LANE_WIDTH};
           float across = (vBase - ${LANE_MIDDLE}.0) * .01 + .5 * laneSpan;
           float wide = max(fwidth(across), .001), longways = max(fwidth(vAlong), .001);
