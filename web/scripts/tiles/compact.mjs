@@ -109,6 +109,11 @@ const RADIUS = 11.5, PEAK = .85, APART = 2, REACH = 4;
 const falloff = d => d >= RADIUS ? 0 : d < .35 * RADIUS ? PEAK * (1 - .45 * d / (.35 * RADIUS))
   : PEAK * .55 * (1 - (d / RADIUS - .35) / .65);
 
+/** The pool lamps as [x, z, height they stand at]: a street lamp on a deck or bank keeps its own, the rest `ground`'s. */
+export function poolLamps(street, baked, ground) {
+  return [...street.map(([u, v, , seat]) => [u, v, seat ?? ground(u, v)]), ...baked.map(([u, , v]) => [u, v, ground(u, v)])];
+}
+
 /** decks.json's slabs in City metres. A straight deck is stored as its mapped axis and width. */
 export function deckSlabs(decks, axes) {
   return decks.map(d => {

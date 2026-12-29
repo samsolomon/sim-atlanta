@@ -1,3 +1,4 @@
+import json
 import math
 import unittest
 
@@ -59,10 +60,13 @@ class StreetSpots(unittest.TestCase):
         arms = s.crossing_arms([*cross, second], 0, -7000, 1, 0)
         self.assertEqual([s.heading(*a) for a in arms], [s.heading(*a) for a in s.crossing_arms(cross, 0, -7000, 1, 0)])
 
-    def test_a_lamp_inside_a_deck_carries_the_deck_top(self):
-        u, v = s.DECKS[0]['origin']
-        self.assertAlmostEqual(s.on_deck([u, v, 90])[3], s.DECKS[0]['plane'][2] - 323.8 + .27, 1)
-        self.assertEqual(s.on_deck([u + 500, v, 90]), [u + 500, v, 90])
+    def test_every_committed_lamp_stands_on_what_is_drawn_under_it(self):
+        drawn = s.surfaces()
+        lamps = json.loads(s.OUT.read_text())['lamps']
+        self.assertEqual([spot for spot in lamps if s.seated(spot, drawn) != spot], [])
+        by_place = {tuple(spot[:2]): spot for spot in lamps}
+        # 0.94 m past the drawn end of the Lenox deck, over the wall bank: not the survey outline's deck height.
+        self.assertEqual(by_place[1984.5, -10939.3][3], -30.59)
 
     def test_no_post_on_a_median_or_beside_another_road(self):
         dual = [way([(0, -7000 - k), (400, -7000 - k)], oneway=1) for k in (0, 15)]

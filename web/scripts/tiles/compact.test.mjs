@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { addRoad, bank, indices, focusCost, grid, indexed, pinSouth, scale, side,drawnLamps,lightRoad,ROAD_BASE} from './compact.mjs';
+import { addRoad, bank, indices, focusCost, grid, indexed, pinSouth, scale, side,drawnLamps,lightRoad,poolLamps,ROAD_BASE} from './compact.mjs';
 import { decode } from './detail.mjs';
 
 it('keeps the same world chart and position on both sides of a seam', () => {
@@ -293,4 +293,13 @@ it('splits a road only where lamps reach, without cracks, and lights one level',
   // A wall beside the lamp stays dark.
   const wall = {v: road.v.map((n, i) => i % 9 === 4 ? 0 : i % 9 === 5 ? 127 : n), idx: road.idx};
   expect(new Set(lightRoad(wall, [[10, -2]], {x: 0, z: 0, step: 5}).base)).toEqual(new Set([ROAD_BASE]));
+});
+
+it('lights the deck under a lamp by the height the lamp stands at, not the terrain far below', () => {
+  const at = (x, z) => [(x + 300) * 40, (6 + 100) * 40, (z + 300) * 40, 0, 127, 0, 23, 24, 28];
+  const deck = {v: [at(0, 0), at(20, 0), at(20, 14)].flat(), idx: [0, 2, 1]};
+  const lamps = poolLamps([[10, -2, 90, 6]], [], () => 0);
+  expect(lamps).toEqual([[10, -2, 6]]);
+  expect(Math.max(...lightRoad(deck, lamps, {x: 0, z: 0, step: 5}).base)).toBeGreaterThan(ROAD_BASE + 300);
+  expect(poolLamps([[1, 2, 0]], [[3, 9, 4]], () => -5)).toEqual([[1, 2, -5], [3, 4, -5]]);
 });
