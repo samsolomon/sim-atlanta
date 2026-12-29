@@ -16,10 +16,29 @@ Step 5 of the [Buckhead build order](https://github.com/samsolomon/sim-atlanta/i
 
 1. **Strip cars get their own slots.** *Approved.* Each layer shares one fixed cap across all its roads. Under the same cap, Buckhead's roads would take about 60% of Midtown's cars and 20% of the Connector's, and move every remaining car. So today's slots stay exactly as they are, and strip slots are added at the same sampling ratio, in the same meshes, with their own random seed and their own paint and body deal. That is about 49 more slots on Low and 122 on High across the whole strip.
 2. **Where people go.** *Approved.* Stations, malls, Buckhead Village, PATH400, and a few on Peachtree between Buckhead Village and Lenox, all near the camera only. None on the sidewalks by the join, because Midtown's sidewalks have no walkers today.
-3. **Distant trucks.** *Sam's rule stays: trucks are drawn at any distance.* The coarse ground is one unbroken mesh across the strip and stays loaded on both tiers, so a far truck on a ground-level road does get a height. On a bridge or in a cut it waits for that deck's height, as cars do. This is from reading the code. The far-car test will show it on screen.
+3. **Distant trucks.** *Sam's rule stays: trucks are drawn at any distance.* The coarse ground is one unbroken mesh across the strip and stays loaded on both tiers, so a far truck on a ground-level road does get a height. On a bridge or in a cut it waits for that deck's height, as cars do. This is from reading the code. The far-car test confirmed the height source for cars on ground-level roads.
 4. **The 50,000-triangle allowance doesn't cover strip cars and people.** See [below](#what-the-strip-ledger-counts). They need their own reservation.
-5. **Cars far from the camera.** *Open.* Sam wants Buckhead to work like the rest of the map, and a line where cars stop would show. A throwaway test on `samsolomon/buckhead-far-cars-test` draws far cars at Midtown's density. The coordinator chooses from its stills. The limits and prices below are for the near-only version.
+5. **Cars far from the camera.** *Open: tested, waiting for the coordinator's choice.* Sam wants Buckhead to work like the rest of the map, and a line where cars stop would show. See [the test](#the-far-car-test). *Recommended:* draw them. They cost little, though they are barely visible. The limits and prices below are for the near-only version.
 6. **Traffic signals.** *Approved.* Signals and turns go in PR 5, with generic timing, listed as illustrative in Key and About. They don't hold up the launch.
+
+### The far-car test
+
+A throwaway build on `samsolomon/buckhead-far-cars-test` put Buckhead's cars on the coarse ground at Midtown's and the Connector's own sampling ratios. Views are 1440 × 900 on the Studio, aimed at Peachtree on the join, tilt 53. Crops at full size: [Low](../log/buckhead-far-cars/crop-low.webp), [High](../log/buckhead-far-cars/crop-high.webp).
+
+Mean cars in frame over 121 moments, 2:00 to 2:20 PM on Friday 20 November. Cars hidden behind buildings are counted.
+
+| Camera distance | Low: Midtown side / Buckhead side | High: Midtown side / Buckhead side | Buckhead triangles in the still, Low / High |
+| --- | ---: | ---: | ---: |
+| 1 km | 0.6 / 0.9 | 1.4 / 3.0 | 356 / 1,068 |
+| 2.5 km | 1.5 / 2.0 | 3.6 / 6.6 | 712 / 2,996 |
+| 4 km | 4.3 / 3.1 | 10.7 / 10.0 | 1,100 / 3,756 |
+| 2.5 km, from Buckhead looking south | 0 / 3.2 | 0 / 7.7 | 1,164 / 3,404 |
+| 8 km, whole strip | 0 / 47.6 | 0 / 116.4 | not captured, about 18,000 / 45,000 |
+
+- **They are hard to see.** At 1 km a car is a small mark on Peachtree. At 2.5 and 4 km it is a few pixels. With and without look almost the same.
+- **They cost little at the join:** at most 2 draws on Low and 4 on High in those stills.
+- **The gap also runs the other way.** When the camera moves into Buckhead, R16 unloads and the cars on its roads go too. With far cars on, Buckhead has traffic and the first 800 m of Midtown has none. That happens with or without this change. Matching the two sides needs far cars on R16's far form as well, which is a separate piece of work.
+- **Limits of the test.** Every road sits on the terrain, GA 400 and bridges included, because the strip still paints them there. There are no signals. High uses Low car bodies. No night view, frame time, memory or phone was tested.
 
 ### What the strip ledger counts
 
