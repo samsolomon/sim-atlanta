@@ -49,6 +49,7 @@ export const sites = {
     route: 'GOLD', name: 'Lenox', half: 87, stops: ['906827', '908717'],
     centre: [3143, -10205] as const, level: y(278), bearing: 58.4, // u northeast, v southeast
     plaza: { u0: -70, u1: 28, v: 19, top: y(289.55) },
+    lamps: [-44, -28, -12, 4, 20], // Low keeps every other one
     lower: y(283.1), // bus level beside the plaza
     street: y(289.4), // East Paces Ferry Road
     roof: { u0: -185, u1: -128, v0: -11, v1: 14, top: y(288.05) },
@@ -192,6 +193,8 @@ function drawBuckhead(face: Face, rail: RailSection, high: boolean) {
   for (const p of s.pyramids) k.pyramid(p.u, 0, p.half, s.covers[p.cover].roof, p.band, p.rise, metal, '#d9cfae');
 }
 
+const lenoxLamps = (high: boolean) => sites.lenox.lamps.filter((_, i) => high || i % 2 === 0);
+
 /** Everything at Lenox above the bore. The underground outline draws the
  * platform. Its street stairs are inside the opaque halls, so they are
  * not modelled. */
@@ -201,7 +204,7 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
   k.box(p.u0, p.u1, -p.v, p.v, base + 5, p.top, pale, { top: false, under: true });
   // Paving between the glazed roofs, with a soft pool under each lamp that
   // fades out by the centre line. Weaker than the platform at Buckhead.
-  const lamps = high ? [-44, -28, -12, 4, 20] : [-44, -12, 20], tile = '#d8d1c2';
+  const lamps = lenoxLamps(high), tile = '#d8d1c2';
   const pool = (u: number) => 1.6 / (1 + (Math.min(...lamps.map(l => Math.abs(u - l))) / 3) ** 2);
   const cuts = [p.u0, ...lamps.flatMap((l, i) => i ? [(l + lamps[i - 1]) / 2, l] : [l]), p.u1];
   k.sheet(p.u0, p.u1, -p.v, -9.6, p.top, tile);
@@ -284,19 +287,30 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
   }
 }
 
-/** Masses only, for cameras past 800 m. */
-export function drawFar(face: Face, id: SiteId, rail: RailSection) {
+/** Masses only, for cameras past 800 m. The faces that glow use the near
+ * form's paint. Glass gains are lower where the pane here is taller. The
+ * platform is nearly as bright as the near pools at their peak, because it
+ * stands for the lamps and the lit vault too. Both were set by matching the
+ * two forms in City at 850 m, so the swap keeps the lights on. */
+export function drawFar(face: Face, id: SiteId, rail: RailSection, high: boolean) {
   const frame = frames[id], k = kit(face, frame);
   if (id === 'lenox') {
     const s = sites.lenox;
     k.box(s.plaza.u0, s.plaza.u1, -s.plaza.v, s.plaza.v, s.lower - .5, s.plaza.top, concrete, { top: '#cfc8ba' });
+    // One face for each near lamp, across its two heads and as dark by day. It
+    // stands for the pool too, so Low's three are wider than High's five.
+    const w = high ? .7 : 1.2;
+    for (const u of lenoxLamps(high)) k.sheet(u - w, u + w, -9, -6, s.plaza.top + 5, '#4b4d4b', high ? 118 : 200);
     k.box(s.roof.u0, s.roof.u1, s.roof.v0, s.roof.v1, s.lower - .5, s.roof.top, concrete, { top: brown });
     for (const [i, c] of s.crowns.entries()) {
       k.box(c.u0, c.u1, c.v0, c.v1, c.base - (i ? .5 : 6.4), c.eave, concrete, { top: false });
       // Long axis across the tracks at the southwest hall, along them at the other.
-      if (i) k.vault('u', c.u0, c.u1, (c.v0 + c.v1) / 2, (c.v1 - c.v0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: glass });
-      else k.vault('v', c.v0, c.v1, (c.u0 + c.u1) / 2, (c.u1 - c.u0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: glass });
+      if (i) k.vault('u', c.u0, c.u1, (c.v0 + c.v1) / 2, (c.v1 - c.v0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: dark, gain: 3 });
+      else k.vault('v', c.v0, c.v1, (c.u0 + c.u1) / 2, (c.u1 - c.u0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: dark, gain: 3 });
     }
+    // The street doors, under the southwest hall.
+    const door = s.crowns[0];
+    k.panel([door.u0 + 1, door.v0 - .05], [door.u1 - 1, door.v0 - .05], s.street, s.street + 2.7, '#d9b98a', 14);
     return;
   }
   const s = sites.buckhead, locate = railLocator('RED', rail, frame);
@@ -305,25 +319,26 @@ export function drawFar(face: Face, id: SiteId, rail: RailSection) {
     const a = at(p), b = at(q);
     return (u: number) => a + (b - a) * (u - p) / (q - p) + rise;
   };
-  k.sheet(-s.half, -9.5, -3.9, 3.9, line(-s.half, -9.5, 1.12), '#c9b0a2');
+  k.sheet(-s.half, -9.5, -3.9, 3.9, line(-s.half, -9.5, 1.12), '#d7c0ad', 1.35);
   const { trench: t, hall: h } = s;
   for (const side of [-1, 1])
     k.prism([[t.u0, side * t.v], [t.u1, side * t.v], [t.u1, side * (t.v + .4)], [t.u0, side * (t.v + .4)]],
       line(t.u0, t.u1, -.3), line(t.u0, t.u1, t.wall), concrete, { sides: [0, 2] });
   // One shed roof, rising south. The open storey below stays clear of the rails.
   const roof = (u: number) => h.roof[0] + (h.roof[1] - h.roof[0]) * (u - h.u0) / (h.u1 - h.u0);
-  k.box(h.u0, h.u1, -h.v, h.v, s.walkDeck - .9, u => roof(u), glass, { top: metal, under: true });
+  k.box(h.u0, h.u1, -h.v, h.v, s.walkDeck - .9, roof, glass, { top: false, gain: 4 });
+  k.box(h.u0, h.u1, -h.v, h.v, s.walkDeck - .9, roof, glass, { top: metal, under: true, sides: [] });
   for (const { a, b, roof: top } of s.walks) {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]), p = -(b[1] - a[1]) / l * 2.3, q = (b[0] - a[0]) / l * 2.3;
-    k.prism([[a[0] + p, a[1] + q], [b[0] + p, b[1] + q], [b[0] - p, b[1] - q], [a[0] - p, a[1] - q]],
-      s.walkDeck - .6, top, glass, { top: metal, under: true, sides: [0, 1, 2] });
+    const ring: [number, number][] = [[a[0] + p, a[1] + q], [b[0] + p, b[1] + q], [b[0] - p, b[1] - q], [a[0] - p, a[1] - q]];
+    k.prism(ring, s.walkDeck - .6, top, glass, { top: false, sides: [0, 1, 2], gain: 3.7 });
+    k.prism(ring, s.walkDeck - .6, top, glass, { top: metal, under: true, sides: [] });
   }
   for (const [i, c] of s.covers.entries()) {
     const base = i ? line(c.u0, c.u1, soffit + .3) : c.roof - .3;
     k.box(c.u0, c.u1, -c.v, c.v, base, c.roof, concrete, { top: brown, sides: i === 0 ? [0, 1, 2, 3] : [0, 2, i === 1 ? 3 : 1], under: i === 0 });
   }
-  // The same tips, on one slope from the roof with no glass band.
-  for (const p of s.pyramids) k.pyramid(p.u, 0, p.half, s.covers[p.cover].roof, 0, p.band + p.rise, metal, glass);
+  for (const p of s.pyramids) k.pyramid(p.u, 0, p.half, s.covers[p.cover].roof, p.band, p.rise, metal, '#d9cfae');
 }
 
 /** Ground to hold below each hard surface. Applying these to the packed
@@ -363,6 +378,6 @@ export function stationYields(id: SiteId, rail: RailSection): GroundYield[] {
 
 /** The entry point for the North Line batch, and for the Lab. */
 export function drawStation(face: Face, id: SiteId, rail: RailSection, form: 'near' | 'far', high: boolean) {
-  if (form === 'far') drawFar(face, id, rail);
+  if (form === 'far') drawFar(face, id, rail, high);
   else (id === 'buckhead' ? drawBuckhead : drawLenox)(face, rail, high);
 }
