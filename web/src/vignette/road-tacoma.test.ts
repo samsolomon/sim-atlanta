@@ -63,4 +63,6 @@ it('keeps the High and Low budgets of the other road cars', () => {
   expect(low.triangles).toBeLessThanOrEqual(700);
   expect(low.bytes).toBeLessThanOrEqual(30_000);
   expect(high.triangles).toBeLessThanOrEqual(4 * low.triangles);
+  // The study caps High at the R2's count.
+  expect(high.triangles).toBeLessThanOrEqual(2_498);
 });
