@@ -100,6 +100,21 @@ describe('Buckhead bores and Canterbury track', () => {
     }
   });
 
+  it('follows a terrain dip between switch formation vertices without moving the ballast', () => {
+    const ground = (_x: number, z: number) => -52 - Math.max(0, 1 - Math.abs(z + 8641.7) / .9);
+    let nearDip = 0;
+    drawCanterbury({ quad(a, b, c, d, colour) {
+      if (colour !== '#968c77' || Math.min(a[2], b[2]) > -8641.7 || Math.max(a[2], b[2]) < -8641.7) return;
+      nearDip++;
+      for (let i = 0; i <= 100; i++) {
+        const t = i / 100, z = d[2] + t * (c[2] - d[2]);
+        const y = d[1] + t * (c[1] - d[1]);
+        expect(y).toBeLessThanOrEqual(ground(0, z));
+      }
+    }}, 'low', ground);
+    expect(nearDip).toBe(4);
+  });
+
   it.each(['low', 'high'] as const)('keeps CQ400 envelopes clear in both directions on %s', detail => {
     const b = new Builder();
     // Physical clearance excludes the inset where the solid mesh changes to an outline.
