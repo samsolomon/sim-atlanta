@@ -23,6 +23,7 @@ NEAR = 9             # how far from a deck the small cells reach
 EASE = 28            # metres a lane takes to move over where a road splits or widens
 SIDE = .5            # road beyond the outer lane line
 WALKWAY = 2.4        # a sidewalk's width, estimated
+SETTLE = 4           # over this many metres a street slopes to meet the deck
 UNDER = .6           # how far a street runs in under a deck's edge
 CLOSE = {'Lenox Road over GA 400': 13, 'Peachtree Road over GA 400': 9}      # ground up to twice this wide between streets is an island
 OVER = .04
@@ -34,6 +35,9 @@ AREAS = {'Lenox Road over GA 400': [(1893, -10960), (1893, -10800), (2010, -1081
          'Peachtree Road over GA 400': [(2150, -10510), (2325, -10510), (2325, -10302), (2150, -10302)]}
 # Drawn as ramps of GA 400 by mainline.py. The streets start where these end; 187141950 changes over at the area's edge.
 RAMPS = {'678209709', '885011445', '963910198', '963910199', '29346974'}
+CHANGES = {'187141950'}
+LEAVE = 30           # over this many metres each street narrows to the blurred paint that carries on from it
+PAINTED = {'Lenox Road over GA 400': 10}      # its width: WIDTH in tile_surface.py less the blur. Peachtree Road's is as wide as the street
 
 # The open beams over GA 400 beside the Lenox Road deck. Stations along median.csv of the first and last beam, how many,
 # and the inner end's offset there: counted and measured on the USGS NAIP aerial. Levels are lidar returns.
@@ -64,7 +68,7 @@ class Streets:
             if k in RAMPS:
                 continue
             line = LineString(w['pts'])
-            s = np.unique(np.r_[np.arange(0, line.length, 8), line.length, [line.project(Point(p)) for p in w['pts']]])
+            s = np.unique(np.r_[np.arange(0, line.length, 8), line.length, *[line.project(Point(g.coords[0])) for g in sh.get_parts(line & self.area.exterior) if not g.is_empty], [line.project(Point(p)) for p in w['pts']]])
             p = np.array([line.interpolate(v).coords[0] for v in s])
             t = np.gradient(p, s, axis=0)
             t /= np.hypot(*t.T)[:, None]
@@ -89,6 +93,21 @@ class Streets:
                 elif len(mine) == 1 and len(other) == 1 and data['ways'][other[0]]['lanes'] < w['lanes']:
                     half -= ease*(w['lanes']-data['ways'][other[0]]['lanes'])/2
             self.lanes[k] = p+right(t)*off[:, None]*decks.LANE, right(t), half*decks.LANE, w['lanes'], s
+        # Under the deck, the slope beside it, and the rest: each is laid by itself.
+        beside = deck.shape.buffer(SETTLE, join_style='mitre')
+        self.bands = [deck.shape, beside-deck.shape, sh.box(*deck.shape.buffer(500).bounds)-beside]
+        self.ends, leaving = {}, []
+        for k, (p, n, half, _, s) in self.lanes.items():
+            line = LineString(p)
+            out = [line.project(Point(g.coords[0])) for g in sh.get_parts(line & self.area.exterior) if not g.is_empty]
+            if not out or name not in PAINTED or k in CHANGES or k == '215904111':
+                continue
+            at = out[0]
+            left = np.abs(s-at)
+            t = np.clip(1-left/LEAVE, 0, 1)
+            self.ends[k] = half+SIDE+(PAINTED[name]/2-half-SIDE)*t*t*(3-2*t)
+            leaving.append(sh.ops.substring(line, max(0, at-LEAVE), min(line.length, at+LEAVE)).buffer(half.max()+4, cap_style='flat'))
+        self.leaving = sh.union_all(leaving)
         room = self.area-deck.shape.buffer(-UNDER)
         self.solid = {k: self.strip(k, SIDE) & room for k in self.lanes}
         self.ramps = sh.union_all([LineString(w['pts']).buffer(w['lanes']*decks.LANE/2+1, cap_style='flat') for k, w in data['ways'].items() if k in RAMPS])
@@ -96,13 +115,14 @@ class Streets:
         every = sh.union_all([road, self.ramps, deck.shape]).buffer(.05)
         closed = every.buffer(CLOSE[name], join_style='mitre').buffer(-CLOSE[name], join_style='mitre')
         cut = decks.load_cut()
-        self.islands = [p.simplify(.4) for q in sh.get_parts(closed-every-cut) for p in sh.get_parts(q.buffer(-.5, join_style='mitre'))
+        self.islands = [p.simplify(.4) for q in sh.get_parts(closed-every-cut-self.leaving) for p in sh.get_parts(q.buffer(-.5, join_style='mitre'))
                         if p.geom_type == 'Polygon' and p.area > SMALL]
         # A narrow gap between two lanes is road.
-        self.road = (sh.union_all([road, *[p for p in sh.get_parts(closed-every-cut) if p.area > .3]]) & room)-self.ramps
+        self.road = (sh.union_all([road, *[p for p in sh.get_parts(closed-every-cut-self.leaving) if p.area > .3]]) & room)-self.ramps
         # Two ways that meet at an angle leave a wedge between their square ends.
         self.road = self.road.buffer(.4, join_style='mitre').buffer(-.38, join_style='mitre').simplify(.55)-(cut-deck.shape)
-        self.road = sh.union_all([p for p in sh.get_parts(self.road) if p.area > 2])
+        # Filler that touches neither the deck nor a street is a loose scrap.
+        self.road = sh.union_all([p for p in sh.get_parts(self.road) if p.area > (2 if p.distance(deck.shape) < .1 else 100)])
         self.walks = [p for line in data['walks'] for p in sh.get_parts((LineString(line).simplify(.4).buffer(WALKWAY/2, cap_style='flat', join_style='mitre') & self.area)-self.road-deck.shape-self.ramps-cut)
                       if p.geom_type == 'Polygon' and p.area > 4 and p.distance(self.road) < 4]
 
@@ -133,7 +153,8 @@ class Streets:
 
     def strip(self, k, more):
         p, n, half, *_ = self.lanes[k]
-        return Polygon(np.r_[p+n*(half+more)[:, None], (p-n*(half+more)[:, None])[::-1]]).buffer(0)
+        wide = self.ends[k]+more-SIDE if k in self.ends else half+more
+        return Polygon(np.r_[p+n*wide[:, None], (p-n*wide[:, None])[::-1]]).buffer(0)
 
     def cover(self):
         """Everything drawn here, from above."""
@@ -141,6 +162,15 @@ class Streets:
 
     # The sheet: square cells, each cut along the same diagonal.
     def level(self, q):
+        return self.settle(np.atleast_2d(q), self.sheet(q))
+
+    def settle(self, q, y):
+        """Levels on the sheet, sloped to the deck beside it. Under the deck a street stays just below it."""
+        near = np.clip(1-sh.distance(self.deck.shape, sh.points(q))/SETTLE, 0, 1)
+        inside = sh.contains_properly(self.deck.shape.buffer(-.05), sh.points(q))
+        return y+near*(self.deck.level(*q.T)-.04*inside-y)
+
+    def sheet(self, q):
         q = np.atleast_2d(q)/LATTICE
         c = np.floor(q).astype(int)
         f = q-c
@@ -188,15 +218,15 @@ class Streets:
         """Triangles of a flat shape on the sheet, facing up."""
         for t in self.cells(shape):
             # A little over its edges: pieces that only touch leave pinholes, which the ink draws as dots.
-            for part in sh.get_parts(shape & t.buffer(OVER, join_style='mitre')):
+            for part in (p for band in self.bands for p in sh.get_parts(shape & band & t.buffer(OVER, join_style='mitre'))):
                 if part.geom_type != 'Polygon' or part.area < .05:
                     continue
                 for piece in sh.get_parts(sh.constrained_delaunay_triangles(part)):
                     ring = np.array(piece.exterior.coords)[:3]
                     # Within its own triangle of the sheet, so points on a fold are read from this side.
                     corner = np.array(t.exterior.coords)[:-1]
-                    plane = np.linalg.lstsq(np.c_[corner-corner[0], np.ones(len(corner))], self.level(corner+(corner.mean(0)-corner)*1e-9), rcond=None)[0]
-                    q = np.c_[ring[:, 0], np.c_[ring-corner[0], np.ones(3)]@plane+lift, ring[:, 1]]
+                    plane = np.linalg.lstsq(np.c_[corner-corner[0], np.ones(len(corner))], self.sheet(corner+(corner.mean(0)-corner)*1e-9), rcond=None)[0]
+                    q = np.c_[ring[:, 0], self.settle(ring, np.c_[ring-corner[0], np.ones(3)]@plane)+lift, ring[:, 1]]
                     yield q if np.cross(q[1]-q[0], q[2]-q[0])[1] > 0 else q[::-1]
 
     def rim(self, shape, low, high, near=None):
@@ -249,7 +279,7 @@ class Streets:
             at = self.lanes[k][4]
             n, half = (np.array([np.interp(s, at, v) for v in n.T]), float(np.interp(s, at, half)))
             stops.append(max(sh.get_parts(LineString([c-n*(half-.2), c+n*(half-.2)]) & self.road-self.deck.shape), key=lambda q: q.length))
-        room = self.road.buffer(.35)-self.deck.shape-sh.union_all([b.buffer(1) for b in stops])
+        room = self.road.buffer(.35)-self.leaving-self.deck.shape-sh.union_all([b.buffer(1) for b in stops])
         for line in stops:
             yield from self.ribbon(line, STOP, decks.WHITE)
         # Left of the through lanes a turn lane has one white line on its right, and they have no yellow there.

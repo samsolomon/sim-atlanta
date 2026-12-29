@@ -35,12 +35,13 @@ class Arms(unittest.TestCase):
                     y = heights(self.tri, p.x, p.y)
                     want = float(s.level([[p.x, p.y]])[0])+decks.LIFT+up
                     self.assertTrue(len(y), (s.deck.name, p.x, p.y))
-                    self.assertLess(np.abs(y-want).min(), .09, (s.deck.name, p.x, p.y))
+                    # The slope down to the deck is drawn in flat pieces, so allow it a little more.
+                    self.assertLess(np.abs(y-want).min(), .15 if p.distance(s.deck.shape) < arms.SETTLE+1 else .09, (s.deck.name, p.x, p.y))
                     seen += 1
             self.assertGreater(seen, 400)
 
     def test_streets_meet_the_decks(self):
-        for s, worst in zip(self.streets, (.26, .02)):
+        for s in self.streets:
             gap = []
             ring = s.deck.shape.exterior
             for v in np.arange(0, ring.length, 1):
@@ -48,9 +49,21 @@ class Arms(unittest.TestCase):
                 if s.road.distance(p) < .3:
                     gap.append(abs(float(s.level([[p.x, p.y]])[0])-float(s.deck.level(p.x, p.y))))
             self.assertGreater(len(gap), 60)
-            # Lenox Road's deck is one flat piece. The real one dips at its two northern tips.
-            self.assertLess(max(gap), worst)
-            self.assertLess(np.percentile(gap, 85), .08)
+            self.assertLess(max(gap), .02)
+
+    def test_no_street_shows_through_a_deck(self):
+        for s in self.streets:
+            inside = s.deck.shape.buffer(-.02)
+            for q, colour in s.faces():
+                if colour != decks.ROAD:
+                    continue
+                for part in sh.get_parts(sh.Polygon(q[:, [0, 2]]) & inside):
+                    if part.geom_type != 'Polygon' or part.area < .01:
+                        continue
+                    p = np.array(part.exterior.coords)
+                    a = np.c_[q[:, [0, 2]]-q[0, [0, 2]], np.ones(len(q))]
+                    y = np.c_[p-q[0, [0, 2]], np.ones(len(p))]@np.linalg.lstsq(a, q[:, 1], rcond=None)[0]
+                    self.assertLess((y-s.deck.level(*p.T)-decks.LIFT).max(), 0, (s.deck.name, p.mean(0)))
 
     def test_streets_meet_the_ramps_where_they_change_over(self):
         s = self.streets[0]
@@ -85,6 +98,18 @@ class Arms(unittest.TestCase):
                             seen += 1
         self.assertGreater(seen, 200)
 
+    def test_lenox_road_narrows_to_the_paint_that_carries_on(self):
+        s = self.streets[0]
+        self.assertEqual(sorted(s.ends), ['678209710', '883734876', '9246897', '946395534'])
+        west, _, east, _ = s.area.bounds
+        for x in (west+.5, east-.5):
+            across = sh.LineString([(x, -10990), (x, -10800)]) & s.road
+            self.assertEqual(len(sh.get_parts(across)), 2)
+            for part in sh.get_parts(across):
+                self.assertLess(part.length, 13)
+        for q, _ in s.paint():
+            self.assertTrue(west+20 < q[:, 0].mean() < east-20)
+
     def test_streets_have_no_slits(self):
         for s in self.streets:
             for part in sh.get_parts(s.road):
@@ -116,11 +141,30 @@ class Arms(unittest.TestCase):
                 count += 1
         self.assertEqual(count, sum(b[3] for b in arms.BEAMS))
 
+    def test_the_pack_holds_every_beam_above_the_road(self):
+        # Walk along each row a metre in from its girder and count what the pack has overhead.
+        found = []
+        for road, some in arms.beams():
+            inward = (some[:, 1]-some[:, 0])[:, [0, 2]]
+            line = sh.LineString(some[:, 0][:, [0, 2]]+inward/np.hypot(*inward.T)[:, None])
+            over = []
+            for v in np.arange(-.6, line.length+.6, .1):
+                p = np.array(line.interpolate(min(max(v, 0), line.length)).coords[0])
+                p += (np.array(line.coords[-1])-line.coords[0])/line.length*(v-min(max(v, 0), line.length))
+                r = min(fine, key=lambda r: math.hypot(r['x']-p[0], r['z']-p[1]))
+                y = heights(self.tri, *p)
+                y = y[(y > r[road+'_y']+3) & (y < some[:, :, 1].max()+.05)]
+                if len(y):
+                    self.assertGreater(y.max()-arms.TALL-r[road+'_y'], TRUCK, (road, p))
+                over.append(len(y) > 0)
+            found.append(sum(b and not a for a, b in zip([False, *over], over)))
+        self.assertEqual(found, [22, 27, 11, 15])
+
     def test_the_price_stays_inside_what_was_agreed(self):
         n = sum(len(q)-2 for q, _ in arms.faces())
         beams = sum(len(q)-2 for q, _ in arms.beam_faces())
         self.assertLess(beams, 700)
-        self.assertLess(n, 2450)            # 2,401 as packed, with the 72 the rounded openings add to the deck
+        self.assertLess(n, 2650)            # 2,593 as packed, with the 72 the rounded openings add to the deck; 2,900 agreed
 
     def test_faces_look_up_or_sideways(self):
         for q, _ in (f for s in self.streets for f in s.faces()):
