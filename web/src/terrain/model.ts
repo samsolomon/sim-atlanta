@@ -227,8 +227,9 @@ export function groundMaterial(map: THREE.Texture, contours: Contours, sceneZero
     // Midtown's lamp light (vignette/world.ts): the warm sRGB colour times the light value,
     // decoded, then 2.2 of it on the ground at night. No new program: uniforms only.
     shader.fragmentShader = 'uniform float uPoolNight;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `#ifdef USE_MAP
-      outgoingLight += diffuseColor.rgb * pow(vec3(1.0, 0.769, 0.502) * ((1.0 - sheetA) * 2.0 * step(.49, sheetA) * uSheetPools),
-        vec3(2.2)) * uPoolNight * 2.2;
+      // Branched, so a ground without pools pays for no pow().
+      if (uSheetPools > .5) outgoingLight += diffuseColor.rgb
+        * pow(vec3(1.0, 0.769, 0.502) * ((1.0 - sheetA) * 2.0 * step(.49, sheetA)), vec3(2.2)) * uPoolNight * 2.2;
       #endif
       #include <opaque_fragment>`);
   };

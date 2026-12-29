@@ -317,7 +317,7 @@ The coordinator collects these in one docs-only PR.
 
 ### 2026-12-29 · Lamps and signals for Buckhead, in one draw
 
-[Before and after at 150 m](../log/buckhead-lamps/piedmont150.webp) · [Beside Midtown](../log/buckhead-lamps/beside-midtown.webp) · [Price and notes](handoffs/buckhead-lamps.md)
+[Before and after at 150 m](../log/buckhead-lamps/piedmont150.webp) · [Beside Midtown](../log/buckhead-lamps/beside-midtown.webp) · [Price and notes](buckhead-lamps.md)
 
 Buckhead's main streets now have 1,197 lamp spots and 120 signal heads from mapped OpenStreetMap signals. They are one mesh on the material the strip's buildings already use, so they add one draw and no shader program. That material already had a warm lamp face and a self-lit tint, which a signal head could borrow.
 
@@ -325,7 +325,7 @@ Two surprises. Half the signal arms were missing at first, because the map split
 
 ### 2026-12-29 · Posts off the road, and a mock-up of light on the ground
 
-[Ground pools beside Midtown](../log/buckhead-lamps/ground-pools-high.webp) · [Poles](../log/buckhead-lamps/poles.webp) · [Notes](handoffs/buckhead-lamps.md)
+[Ground pools beside Midtown](../log/buckhead-lamps/ground-pools-high.webp) · [Poles](../log/buckhead-lamps/poles.webp) · [Notes](buckhead-lamps.md)
 
 The first placement passed an offline "not on road paint" test and still put poles in the road: a 4 m median is painted ground, and at 150 m it reads as asphalt. The rule is now about kerbs: no post where road lies on opposite sides.
 

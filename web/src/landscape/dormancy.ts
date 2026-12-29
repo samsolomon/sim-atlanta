@@ -78,8 +78,10 @@ export function dormantMap(shader: WebGLProgramParametersWithUniforms) {
       ? 1.0 - smoothstep(.5, .79, sampledDiffuseColor.a) : 0.0;
     float sheetA = sampledDiffuseColor.a;
     float keep = clamp((1.0 - sheetA) * 5.0, 0.0, 1.0);
-    keep = mix(keep, 1.0 - smoothstep(${SHEET_KEEP[0]}, ${SHEET_KEEP[1]}, dot(diffuseColor.rgb, vec3(.2126, .7152, .0722))), uSheetPools);
-    bed *= 1.0 - uSheetPools;
+    if (uSheetPools > .5) {
+      keep = 1.0 - smoothstep(${SHEET_KEEP[0]}, ${SHEET_KEEP[1]}, dot(diffuseColor.rgb, vec3(.2126, .7152, .0722)));
+      bed = 0.0;
+    }
     diffuseColor.rgb = dormantLawn(diffuseColor.rgb, keep * (1.0 - bed), bed);
     diffuseColor.a = opacity;
     #endif`);
