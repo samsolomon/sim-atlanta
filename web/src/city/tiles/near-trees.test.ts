@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { BareCrowns, treeShape, VEIL } from '../../trees/winter';
 import { cellRandom } from '../../vignette/geom';
 import { expand } from './expand';
-import { NearTrees, OPEN_CAP, priority, readGrove, treeCap, treeCost } from './near-trees';
+import { NearTrees, priority, readGrove, treeCap, treeCost } from './near-trees';
 import { cost, Selection } from './selection';
 import { circleRecords } from './crowns';
 import { Reader } from './packets';
@@ -184,16 +184,4 @@ it('requires spare triangles to restore a tree and holds a new admission for 500
   expect(batch.detailCount).toBe(1);
   batch.dispose();
   mat.dispose();
-});
-
-it('reaches past the join band only when open, thinning with depth', () => {
-  const camera = new PerspectiveCamera(22, 1.6, 1, 4000);
-  const at = (back: number) => { camera.position.set(0, back, -9000 + back); camera.lookAt(0, 0, -9000); camera.updateMatrixWorld(); };
-  const tree = { x: 0, y: 0, z: -9000, h: 8, r: 6 };
-  at(100);
-  expect(priority(tree, camera)).toBe(0);
-  expect(priority(tree, camera, true)).toBeGreaterThan(0);
-  at(600);
-  expect(priority(tree, camera, true)).toBe(0);
-  expect(treeCost(5000, OPEN_CAP, 'high').triangles).toBeLessThanOrEqual(80_000);
 });

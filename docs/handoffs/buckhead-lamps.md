@@ -9,7 +9,7 @@ Refs #1309 #1228 #1244. Branch `samsolomon/buckhead-lamps`. **Not pushed, no PR.
 - **Light on the ground:** `pipeline/scripts/strip_pools.py` writes each pool into the alpha of the 192, 512, 800 and 1152 ground sheets (alpha 255 is no lamp). The shared ground material adds Midtown's light formula. Radius 11.5 m against Midtown's 17 m.
 - **Evergreen crowns:** the alpha used to mark crowns that stay green. Strip sheets now tell them by their dark colour. Other ground is as before.
 - **Signals:** one crossing, one clock, one head to a corner, crossing streets on opposite phases. No two heads within 20 m face the same way. Now 1,200 lamps, 43 crossings, 133 heads (10 crossings with four, 27 with three, 6 with two).
-- **Near trees on High:** away from the join, at most 278 (under 80,000 triangles), ranked again every 80 m of camera travel. Low is unchanged. The coordinator later asked for no further tree change.
+- **Near trees:** unchanged, as the coordinator's round 2 note asked. A High version (at most 278 trees away from the join) is parked on the local branch `samsolomon/buckhead-near-trees`, without a fade or timing.
 - **Upload test:** now fails if a phase change stops bumping the colour version.
 
 ## Measured (test packs on bake 1's world)
