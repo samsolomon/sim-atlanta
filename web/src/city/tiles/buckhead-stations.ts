@@ -284,19 +284,29 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
   }
 }
 
-/** Masses only, for cameras past 800 m. */
+/** Masses only, for cameras past 800 m. The faces that glow use the near
+ * form's paint. Glass gains are lower where the pane here is taller. The
+ * platform is nearly as bright as the near pools at their peak, because it
+ * stands for the lamps and the lit vault too. Both were set by matching the
+ * two forms in City at 850 m, so the swap keeps the lights on. */
 export function drawFar(face: Face, id: SiteId, rail: RailSection) {
   const frame = frames[id], k = kit(face, frame);
   if (id === 'lenox') {
     const s = sites.lenox;
-    k.box(s.plaza.u0, s.plaza.u1, -s.plaza.v, s.plaza.v, s.lower - .5, s.plaza.top, concrete, { top: '#cfc8ba' });
+    k.box(s.plaza.u0, s.plaza.u1, -s.plaza.v, s.plaza.v, s.lower - .5, s.plaza.top, concrete, { top: false });
+    // One pool along the lamps, fading to the centre line as the near ones do.
+    for (const [v0, v1, light] of [[-s.plaza.v, -9.6, 0], [-9.6, 0, .9], [0, s.plaza.v, 0]])
+      k.sheet(s.plaza.u0, s.plaza.u1, v0, v1, s.plaza.top, '#cfc8ba', light && [light, light, 0, 0]);
     k.box(s.roof.u0, s.roof.u1, s.roof.v0, s.roof.v1, s.lower - .5, s.roof.top, concrete, { top: brown });
     for (const [i, c] of s.crowns.entries()) {
       k.box(c.u0, c.u1, c.v0, c.v1, c.base - (i ? .5 : 6.4), c.eave, concrete, { top: false });
       // Long axis across the tracks at the southwest hall, along them at the other.
-      if (i) k.vault('u', c.u0, c.u1, (c.v0 + c.v1) / 2, (c.v1 - c.v0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: glass });
-      else k.vault('v', c.v0, c.v1, (c.u0 + c.u1) / 2, (c.u1 - c.u0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: glass });
+      if (i) k.vault('u', c.u0, c.u1, (c.v0 + c.v1) / 2, (c.v1 - c.v0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: dark, gain: 3 });
+      else k.vault('v', c.v0, c.v1, (c.u0 + c.u1) / 2, (c.u1 - c.u0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: dark, gain: 3 });
     }
+    // The street doors, under the southwest hall.
+    const door = s.crowns[0];
+    k.panel([door.u0 + 1, door.v0 - .05], [door.u1 - 1, door.v0 - .05], s.street, s.street + 2.7, '#d9b98a', 14);
     return;
   }
   const s = sites.buckhead, locate = railLocator('RED', rail, frame);
@@ -305,25 +315,26 @@ export function drawFar(face: Face, id: SiteId, rail: RailSection) {
     const a = at(p), b = at(q);
     return (u: number) => a + (b - a) * (u - p) / (q - p) + rise;
   };
-  k.sheet(-s.half, -9.5, -3.9, 3.9, line(-s.half, -9.5, 1.12), '#c9b0a2');
+  k.sheet(-s.half, -9.5, -3.9, 3.9, line(-s.half, -9.5, 1.12), '#c9b0a2', 1.8);
   const { trench: t, hall: h } = s;
   for (const side of [-1, 1])
     k.prism([[t.u0, side * t.v], [t.u1, side * t.v], [t.u1, side * (t.v + .4)], [t.u0, side * (t.v + .4)]],
       line(t.u0, t.u1, -.3), line(t.u0, t.u1, t.wall), concrete, { sides: [0, 2] });
   // One shed roof, rising south. The open storey below stays clear of the rails.
   const roof = (u: number) => h.roof[0] + (h.roof[1] - h.roof[0]) * (u - h.u0) / (h.u1 - h.u0);
-  k.box(h.u0, h.u1, -h.v, h.v, s.walkDeck - .9, u => roof(u), glass, { top: metal, under: true });
+  k.box(h.u0, h.u1, -h.v, h.v, s.walkDeck - .9, roof, glass, { top: false, gain: 4 });
+  k.box(h.u0, h.u1, -h.v, h.v, s.walkDeck - .9, roof, glass, { top: metal, under: true, sides: [] });
   for (const { a, b, roof: top } of s.walks) {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]), p = -(b[1] - a[1]) / l * 2.3, q = (b[0] - a[0]) / l * 2.3;
-    k.prism([[a[0] + p, a[1] + q], [b[0] + p, b[1] + q], [b[0] - p, b[1] - q], [a[0] - p, a[1] - q]],
-      s.walkDeck - .6, top, glass, { top: metal, under: true, sides: [0, 1, 2] });
+    const ring: [number, number][] = [[a[0] + p, a[1] + q], [b[0] + p, b[1] + q], [b[0] - p, b[1] - q], [a[0] - p, a[1] - q]];
+    k.prism(ring, s.walkDeck - .6, top, glass, { top: false, sides: [0, 1, 2], gain: 3.7 });
+    k.prism(ring, s.walkDeck - .6, top, glass, { top: metal, under: true, sides: [] });
   }
   for (const [i, c] of s.covers.entries()) {
     const base = i ? line(c.u0, c.u1, soffit + .3) : c.roof - .3;
     k.box(c.u0, c.u1, -c.v, c.v, base, c.roof, concrete, { top: brown, sides: i === 0 ? [0, 1, 2, 3] : [0, 2, i === 1 ? 3 : 1], under: i === 0 });
   }
-  // The same tips, on one slope from the roof with no glass band.
-  for (const p of s.pyramids) k.pyramid(p.u, 0, p.half, s.covers[p.cover].roof, 0, p.band + p.rise, metal, glass);
+  for (const p of s.pyramids) k.pyramid(p.u, 0, p.half, s.covers[p.cover].roof, p.band, p.rise, metal, '#d9cfae');
 }
 
 /** Ground to hold below each hard surface. Applying these to the packed

@@ -19,11 +19,10 @@ it("shows City's own geometry in the Lab, near and far", async () => {
     // The same corners at the same heights, in the Lab's local frame.
     const zero = railLocator(sites[site].route, rails(), frames[site])(0)[0].head, local = meshes[0].geometry.attributes.position;
     for (let i = 0; i < local.count; i++) expect(local.getY(i)).toBeCloseTo(city.position[3 * i + 1] - zero, 3);
-    // Night brightens the lamps, and day returns to the painted colour. The
-    // far masses keep only the glowing ends of the Lenox vaults.
+    // Night brightens the lamps in both forms, and day returns to the painted colour.
     const colour = meshes[0].geometry.attributes.color, day = Float32Array.from(colour.array);
     setNight!(true);
-    expect(colour.array.some((n, i) => n > day[i])).toBe(form === 'near' || site === 'lenox');
+    expect(colour.array.some((n, i) => n > day[i])).toBe(true);
     setNight!(false);
     expect(Float32Array.from(colour.array)).toEqual(day);
   }
