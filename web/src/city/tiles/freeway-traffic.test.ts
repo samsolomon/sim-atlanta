@@ -171,7 +171,11 @@ it('hands off only the passenger share in range and never seats a car on a missi
     for(const kind of ['box','semi']) expect(opacity(stock.find(s=>s.lane===host && s.kind===kind)!)).toBe(1);
     mounted=false;
     expect(opacity(replacement)).toBe(0);
-    expect(street.through!.hostOpacity(x,z)).toBe(1);
+    focus.x=600;focus.z=-5800;
+    expect(opacity(hostCar)).toBe(0);
+    for(const kind of ['box','semi']) expect(opacity(stock.find(s=>s.lane===host && s.kind===kind)!)).toBe(0);
+    expect(street.through!.hostOpacity(1799,z)).toBe(1);
+    focus.x=1850;focus.z=-6380;
     mounted=true;
     expect(opacity(replacement)).toBe(1);
   } finally {layer.dispose();}

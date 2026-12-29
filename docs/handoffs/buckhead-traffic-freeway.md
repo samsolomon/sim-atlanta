@@ -60,3 +60,7 @@ The previous handover suppressed the host even when the target was too far away 
 East S1 can carry through cars on either its mounted section or its visible far viaduct. With neither present, the through sampler returns no surface, even when the ground sampler would return a height. This check is live for each axle and beam. The separate problem on the strip side of z = −6500 still gates publication.
 
 The new deterministic regression isolates a fixed slot from each fleet at the same point on East S1. It checks the review targets (600, −5800) and (1850, −6380), the 1,160 m midpoint, a box truck, a semi and removal and reinstatement of the viaduct without a terrain revision. All 28 freeway, street and viaduct tests passed. The type check and strip-off scan passed with 44 outputs and zero leaks. The High camera build at `1850,-6380,60,47,300` showed a host box truck and a through car at noon. The first attempt at `600,-5800,60,50,1500` was pending at x = 1800 after five seconds. Neither East S1 form was visible then and the through sampler correctly returned no surface. That frame cannot verify a mounted distant handover.
+
+## Unloading East S1
+
+The host fleet can outlive its deck while the next fleet waits for the camera to settle. In the East S1 handover, suppress host cars, box trucks and semis whenever neither viaduct is drawn. This guard also applies at the distant target where a mounted host would otherwise be fully opaque. Keep the host outside the handover unchanged.

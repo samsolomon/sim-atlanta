@@ -33,9 +33,12 @@ export function freewayPlan(source: Pick<StreetPlan,'revision'|'target'|'height'
     through: {
       // Leave a car length beyond the two exterior clipping planes.
       bounds:{...streetBounds,minZ:-11320,maxX:3520,maxZ:-6340},
-      hostOpacity(x,z) {
+      hostOpacity(x,z,truck) {
         // Only the two I-85 carriageways extend onto this part of East S1.
-        if (x <= west || z >= -6340 || z < streetBounds.maxZ || !drawn(x,z)) return 1;
+        if (x < west || z >= -6340 || z < streetBounds.maxZ) return 1;
+        // The old host survives until the quiet-time rebuild. The deck may not.
+        if (!drawn(x,z)) return 0;
+        if (truck) return 1;
         // Hand off only the share that the strip can draw at this distance.
         const focus = source.target();
         const replacement = streetFade('high',Math.hypot(x-focus.x,z-focus.z),false);

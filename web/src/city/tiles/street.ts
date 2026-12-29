@@ -22,7 +22,7 @@ export interface StreetPlan {
   mastAt?(signal: CourseSignal): [number,number] | null;
   through?: {
     bounds: typeof streetBounds;
-    hostOpacity(x:number,z:number): number;
+    hostOpacity(x:number,z:number,truck?:boolean): number;
     tread(course:TrafficCourse,s:number,x:number,z:number): number | null | undefined;
   };
   seed: number;

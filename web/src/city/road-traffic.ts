@@ -1066,8 +1066,8 @@ export class RoadTraffic {
             if (!alpha) continue;
           }
           // The through deal has no trucks to take over from the host.
-          if (allowStreet && !street && through && !isTruck(slot.kind)) {
-            alpha = through.hostOpacity(c.x,c.z);
+          if (allowStreet && !street && through) {
+            alpha = through.hostOpacity(c.x,c.z,isTruck(slot.kind));
             if (!alpha) continue;
           }
           // Road heights are tens of metres, the reach kilometres: measured to y = 0.
