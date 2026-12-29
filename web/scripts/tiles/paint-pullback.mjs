@@ -21,7 +21,7 @@ process.once('SIGTERM',async()=>{ await browser?.close(); await server.close(); 
 function snapshot() {
   const r = stripTest.bridge.runtime;
   const road = r.atlas.road;
-  return {target:stripTest.cityView.target(),road:road.mesh.geometry.drawRange.count/3,
+  return {programs:stripTest.renderer.info.programs.length,target:stripTest.cityView.target(),road:road.mesh.geometry.drawRange.count/3,
     visible:road.mesh.visible, squares:[...r.railAreas.keys()], total:r.selection.total(),
     warning:document.body.innerText.includes('ground colours')};
 }
@@ -48,11 +48,14 @@ try {
     ['ga400',2860,-7475,2940,-7625,180],
     ['lindbergh',3018,-7498,2930,-7348,32],
     ['north',2940,-8380,2920,-8230,180],
+    ['drive',2950,-7570,2895,-8420,0],
   ]) {
-    for (let i=0;i<=30;i++) {
-      const x=x0+(x1-x0)*i/30, z=z0+(z1-z0)*i/30, distanceM=300+i*10;
+    const drive = name==='drive';
+    const steps = drive ? 170 : 62;
+    for (let i=0;i<=steps;i++) {
+      const x=x0+(x1-x0)*i/steps, z=z0+(z1-z0)*i/steps, distanceM=drive ? 540 : 300+i*5;
       await evaluate('stripTest.cityView.lookAt('+x+','+z+','+JSON.stringify({bearing,tilt:68,distanceM})+');true');
-      await sleep(i?250:3000);
+      if (!i) await sleep(3000);
       await evaluate('new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))');
       const state = await evaluate('('+snapshot+')()');
       assert(Math.hypot(x-state.target.x,z-state.target.z)<1);
@@ -60,7 +63,7 @@ try {
       assert(state.total.triangles<=1_497_840,'Low peak grew to '+state.total.triangles);
       states.push({name,x,z,bearing,distanceM,...state});
       const shot = await send('Page.captureScreenshot',{format:'png'});
-      writeFileSync(resolve(dir,name+'-'+distanceM+'.png'),Buffer.from(shot.data,'base64'));
+      writeFileSync(resolve(dir,name+'-'+String(i).padStart(3,'0')+'.png'),Buffer.from(shot.data,'base64'));
       writeFileSync(resolve(dir,'poses.json'),JSON.stringify({pin:expected,proof,states},null,2));
     }
   }
