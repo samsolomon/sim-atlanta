@@ -108,6 +108,13 @@ describe.each(['low', 'high'] as const)('the Financial Center on the strip, %s',
         expect(changed).toEqual(hedges);
       }
       expect(colours(0, 0)).toEqual(summer);
+      // Snow alone repaints them, and a trace too faint to count leaves nothing behind once it clears.
+      const winter = colours(1, 0), snowy = colours(1, 1), at = 3 * near.lawn![0] + 2;
+      expect(snowy[at]).not.toBe(winter[at]);
+      expect(colours(1, 0)).toEqual(winter);
+      colours(1, 1);
+      expect(colours(1, .007)).toEqual(winter);
+      expect(colours(1, 0)).toEqual(winter);
       dormancy.value = 1;
       const [r, g] = dormantColour([.4621, .5089, .3095]);
       expect(r).toBeGreaterThan(g);

@@ -121,10 +121,11 @@ export class StripLandmark extends LOD {
   private turn(mesh: Mesh) {
     const form = this.forms.get(mesh)!;
     if (!form.lawn.length) return;
-    const season = Math.round(dormancy.value * 64) + ' ' + Math.round(dusting.value * 64);
+    // The colour comes from the rounded values too, so one key is always one colour.
+    const [day, snow] = [dormancy, dusting].map(v => Math.round(v.value * 64) / 64), season = day + ' ' + snow;
     if (season === form.season) return;
     form.season = season;
-    const colour = mesh.geometry.getAttribute('color') as BufferAttribute, today = dormantColour(form.paint);
+    const colour = mesh.geometry.getAttribute('color') as BufferAttribute, today = dormantColour(form.paint, day, snow);
     for (let i = 0; i < form.lawn.length; i++) colour.setXYZ(form.lawn[i], ...today);
     colour.needsUpdate = true;
   }
