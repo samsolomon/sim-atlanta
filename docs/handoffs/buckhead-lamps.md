@@ -1,3 +1,54 @@
+# Buckhead street lamps and signals: built · 29 December 2026
+
+Refs #1309 #1228 #1244. Branch `samsolomon/buckhead-lamps`. Built to the coordinator's order: lamps and signals now, near trees later. **Not pushed, no PR.** Behind `__CITY_STRIP__`. It needs a web rebuild only: no bake, repack or new pin. The design and price below are the earlier proposal.
+
+## What is in it
+
+- **Lamps:** main streets and GA 400 (outer shoulders only), in Midtown's shape and colours. 1,066 spots.
+- **Signals:** 50 controllers and 118 heads from 104 mapped OpenStreetMap signals, on Peachtree, Piedmont and Lenox Road only. Nearest the camera first. Timing and posts are illustrative.
+- **One mesh** on the strip's mass material: one draw, no new program, no shadows.
+- **Caps, nearest first:** Low 100 lamps (2,000 triangles) and 33 heads (792). High 545 lamps (11,990) and 100 heads (2,400).
+- **Data:** `pipeline/scripts/strip_street_spots.py` writes `tiles/street-spots.json` (26 kB) from the pinned strip roads and buildings and `strip_signals.json` (fetched from Overpass on 29 December).
+
+## Stills
+
+Bake 1's pack, on a throwaway tree of the bake commit plus this change. Before and after, High and Low, day and night:
+[150 m](../log/buckhead-lamps/piedmont150.webp) · [400 m](../log/buckhead-lamps/piedmont400.webp) · [Peachtree at Lenox](../log/buckhead-lamps/lenoxpeach.webp) · [GA 400](../log/buckhead-lamps/ga400.webp) · [Join](../log/buckhead-lamps/join.webp) · [Beside Midtown](../log/buckhead-lamps/beside-midtown.webp)
+
+- **Streets and GA 400 stay nearly black at night.** Lamp heads glow, but there are no ground pools. Low has none by order. High pools are not built, because I have not shown they add no program.
+- The glow is a little whiter than Midtown's warm head.
+- "Some ground colours couldn't load" shows before and after alike, in this test pack.
+
+## Price, measured (Studio, 1280 x 800, before to after)
+
+| | Low join | High join | Low 150 m | High 150 m |
+| --- | --- | --- | --- | --- |
+| Triangles drawn | +1,120 | +1,220 | +2,304 | +3,752 |
+| Draws | 45 to 46 | 54 to 55 | 17 to 18 | 23 to 24 |
+| Programs | 82 to 82 | 96 to 96 | no increase | 89 to 89 |
+| JS heap after collection | 107 to 108 MB | 112 to 113 MB | 210 to 211 MB | 220 to 221 MB |
+| Array buffers | +0.1 MB | +0.6 MB | +0.2 MB | +1.1 MB |
+
+- **Join:** the camera is 700 m out, north of the line. **150 m:** Peachtree at Piedmont.
+- **Strip ledger charge** (full buffers, both copies): Low +0.24 MB, 2,792 triangles, 1 draw. High +1.2 MB, 14,390 triangles, 1 draw.
+- **Heap is this test build's,** not comparable with the 370 MB ceiling. At 150 m, used plus array buffers is already about 590 MB before this change. `test:perf` was not run.
+
+## Checked
+
+- Four unit tests for the mesh, four for the script, the strip runtime, bridge, residency, rim, release and near-tree tests, and the web type check.
+- The switch-off build scan: 45 outputs, 0 leaks (it failed first on three colour constants, now fixed).
+- Positions against the baked paint: 11 of 1,066 lamps sit on road paint, no signal head does.
+
+## Left
+
+- **Near trees:** not started. Stills at 150, 250 and 400 m come before wiring.
+- **Key and About** do not list the Buckhead signals as illustrative yet.
+- The baked lamps stay, so a few main-street spots have two lamps of different shapes.
+- Lamps and signals exist only on the sharp squares. Raised and tunnel spans have none.
+- No phone, `test:perf`, `pnpm review`, full test suite or reduced-motion check.
+
+---
+
 # Buckhead street lamps, signals and near trees: price and design · 29 December 2026
 
 Refs #1309 #1228 #1244. Branch `samsolomon/buckhead-lamps`, from main `2cf9dee5f`. **Design only. Nothing was built, baked, rendered or timed. Waiting for the lead's go.** Every cost below is an estimate unless it says it was read from code or data.

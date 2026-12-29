@@ -29,7 +29,12 @@ export const STREET_CAPS = { low: { lamps: 100, heads: 33 }, high: { lamps: 545,
 const SIDES = { low: 4, high: 5 };
 const HEAD_TRIANGLES = 24;
 const REFILL_M = 40;
-const PHASE = { red: new Color('#ff3b30'), amber: new Color('#ffb020'), green: new Color('#34d058') };
+// Pure, so the switch-off build can drop the module.
+const PHASE = {
+  red: /* @__PURE__ */ new Color('#ff3b30'),
+  amber: /* @__PURE__ */ new Color('#ffb020'),
+  green: /* @__PURE__ */ new Color('#34d058'),
+};
 
 type Part = { p: Float32Array; n: Float32Array; index: ArrayLike<number>; rgb: number[]; style: number };
 
