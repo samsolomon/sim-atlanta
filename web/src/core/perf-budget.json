@@ -56,6 +56,23 @@
       "instances": 45005
     }
   },
+  "low-atlantic-ne": {
+    "_doc": "Atlantic Station at 150 m, looking across 20th with Brookwood Station behind the camera. The settled count on 172d14837 was 1,793,440 triangles.",
+    "tier": "low",
+    "viewport": "a16",
+    "at": "2026-12-28T14:00:00-05:00",
+    "query": "&cam=-341,-4465,-154,82,150&speed=0&peak=1",
+    "peak": true,
+    "ceiling": {
+      "triangles": 1435000,
+      "calls": 220,
+      "geometryMB": 210,
+      "geometryPeakMB": 210,
+      "heapAfterGcMB": 370,
+      "heapPeakMB": 400
+    },
+    "target": {}
+  },
   "low-ansley": {
     "_doc": "Low on the Ansley Park shot, the opener with the most Low programs (83 at the A16 viewport): the hard program and geometry ceilings, checked on it too.",
     "tier": "low",
