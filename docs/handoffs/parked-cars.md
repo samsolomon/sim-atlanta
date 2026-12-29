@@ -4,7 +4,7 @@ Branch `samsolomon/parked-cars`, from `origin/main` at 980776b42. This is the fi
 
 Code: `web/src/city/parked-forms.ts` (the light bodies), `web/src/city/parked-cars.ts` (paints, lots, drawing).
 
-[Garage roof](../log/parked-cars/lenox-roof.jpg) · [Surface lot](../log/parked-cars/lenox-lot.jpg) · [Whole mall](../log/parked-cars/lenox-wide.jpg) · [High: 862 cars or 1,452](../log/parked-cars/high-862-or-1452.jpg) · [Sheet, Low](../log/parked-cars/sheet-low.jpg) · [Sheet, High](../log/parked-cars/sheet-high.jpg)
+[Garage roof](../log/parked-cars/lenox-roof.jpg) · [Surface lot](../log/parked-cars/lenox-lot.jpg) · [Whole mall](../log/parked-cars/lenox-wide.jpg) · [Near swap](../log/parked-cars/near-swap.jpg) · [Sheet, Low](../log/parked-cars/sheet-low.jpg) · [Sheet, High](../log/parked-cars/sheet-high.jpg)
 
 ## What the sheet shows
 
@@ -13,7 +13,15 @@ Each block has three rows. The back row is the road car as traffic draws it, the
 - At 150 m, as close as a visitor can get, the light form keeps each car's outline, glass, wheels and two-tone paint. At 400 m it is hard to tell from the road car.
 - At 60 m it is plainly simpler: flat sides, no lamp detail. Only a review camera gets that close.
 
-**Recommendation: use the light form alone on both tiers.** The kit can swap in the road model close up (`closer`), but at 150 m that costs up to seven more draws for little gain. The swap has unit tests and has not been run in City.
+**Recommendation: use the light form alone on both tiers.** The kit can also swap in the road model close up (`closer`, in metres from the camera). The [near-swap stills](../log/parked-cars/near-swap.jpg) show it with the switch at 170 m. At 150 m the road models have better wheels, lamps and body lines, and they stay dark at night. The price at the front lot, measured:
+
+| Camera distance | Low: cars swapped, added triangles, draws | High: cars swapped, added triangles, draws |
+| --- | --- | --- |
+| 200 m | 2, +720, +1 | 9, +17,549, +3 |
+| 170 m | 23, +7,522, +3 | 73, +183,006, +7 |
+| 150 m, as close as visitors get | 30, +9,228, +3 | 107, +261,745, +7 |
+
+It adds no program on either tier. `place(eye)` must run as the camera moves, and there is no fade or hysteresis at the switch. Nothing turns the swap on by default.
 
 | Triangles a car | Light | Road car, Low | Road car, High |
 | --- | ---: | ---: | ---: |
@@ -58,23 +66,23 @@ This holds for a material that carries `RoadTraffic`'s own patch function. The k
 
 | | Low | High | High, fuller |
 | --- | ---: | ---: | ---: |
-| Cars, roof + lot | 193 + 151 = 344 | 438 + 424 = 862 | 736 + 716 = 1,452 |
+| Cars, roof + lot | 193 + 150 = 343 | 438 + 425 = 863 | 736 + 716 = 1,452 |
 | Share of stalls asked for | 11%, 9% | 25% | 42% |
-| Added triangles | 43,112 | 109,690 | 184,852 |
+| Added triangles | 42,948 | 109,762 | 184,734 |
 | Added draws | 3 | 7 | 7 |
 | Added programs | 0 | 0 | 0 |
 | Buffers, CPU and GPU copies (computed) | about 90 KB | about 210 KB | about 300 KB |
 
-There are 1,752 roof stalls and 1,864 surface stalls. **The 862-car High is the one proposed.** Stalls on ground over 10% stay empty, which is why the lots hold slightly fewer cars than the share asked for. No textures or shadow draws are added. `ParkedCars` also keeps a matrix, a colour and a record per car in JavaScript, which was not measured.
+There are 1,752 roof stalls and 1,864 surface stalls. **The 863-car High is the one chosen.** Stalls on ground over 10% stay empty, which is why the lots hold slightly fewer cars than the share asked for. No textures or shadow draws are added. `ParkedCars` also keeps a matrix, a colour and a record per car in JavaScript, which was not measured.
 
 ### Each view against its spare
 
 | View | Spare | With the cars |
 | --- | --- | --- |
-| Lenox at 150 m, Low | Strip ledger 787,751 of 1.5M triangles, 102 of 220 draws. The frame drew 170,467 in 26 draws (roof) and 143,052 in 22 (lot) | Ledger 830,863 and 105 if charged. Frame 213,579 in 29, and 186,164 in 25 |
-| Lenox at 900 m, Low | The same ledger. Frame 147,579 in 23 draws | Frame 190,691 in 26 |
-| Lenox at 150 m, High | Ledger 903,786, 106 draws. Frame 261,486 in 34 (roof) and 194,131 in 29 (lot) | Ledger 1,013,476 and 113 if charged. Frame 371,176 in 41, and 303,821 in 36 |
-| Lenox at 900 m, High | Frame 199,242 in 31 draws | Frame 308,932 in 38. The fuller High: 384,094 in 38 |
+| Lenox at 150 m, Low | Strip ledger 787,751 of 1.5M triangles, 102 of 220 draws. The frame drew 170,467 in 26 draws (roof) and 143,052 in 22 (lot) | Ledger 830,699 and 105 if charged. Frame 213,415 in 29, and 186,000 in 25 |
+| Lenox at 900 m, Low | The same ledger. Frame 147,579 in 23 draws | Frame 190,527 in 26 |
+| Lenox at 150 m, High | Ledger 903,786, 106 draws. Frame 261,486 in 34 (roof) and 194,131 in 29 (lot) | Ledger 1,013,548 and 113 if charged. Frame 371,248 in 41, and 303,893 in 36 |
+| Lenox at 900 m, High | Frame 199,242 in 31 draws | Frame 309,004 in 38. The fuller High: 383,976 in 38 |
 | Join camera, about 3.8 km from Lenox | 1,477,901 of 1.5M, 204 of 220 draws on Low (earlier strip measurement) | **0 cars, 0 draws** (measured): all are past the 2 km reach. Without that cut, Lenox alone would break the cap |
 | Phipps | Ledger 724,469 Low, 755,805 High, 100 draws (measured) | No stalls laid out yet: allow 12,500 triangles per 100 cars |
 | Atlantic Station north-east, Low | 1,436,090 of 1,440,000 with the deck on (the deck branch's own timing; the ceiling is in main since #1402) | 3,910 triangles: at most 31 cars, baked. No parked cars there now |
@@ -121,8 +129,8 @@ The eight `parking-deck.ts` decks were not in the issue. The added 9,428 triangl
 
 - **Who parks where.** Four cars in five take the best stalls: near an entrance, then in clumps about 11 m across, then by chance. The fifth ignores the entrances, so a far lot is thin and not bare. One stall in eleven stays empty even in a full row, always singly.
 - **Which way.** Three cars in ten stand nose out.
-- **Paint.** Red is aimed at 1 in 12: 1 in 11 on Low's Lenox, 1 in 15 on High's, counted before the steep stalls were emptied. No two reds are within about 6 m. The rest is mostly white, silver, grey and black.
-- **Obstacles.** No car stands on a lamp base or trunk. The caller passes them as circles; Lenox's come from the strip bake's own lists and the deck's lamp spacing.
+- **Paint.** Red is aimed at 1 in 12: 1 in 11 on Low's Lenox, 1 in 14 on High's. No two reds are within about 6 m. The rest is mostly white, silver, grey and black.
+- **Lamps and trees.** No car stands within 2 m of a lamp post or trunk (`PARKED_CLEAR_M`), measured from the car's outline. The caller passes them as circles; Lenox's come from the strip bake's own lists and the deck's lamp spacing. The nearest at Lenox is 2.5 m. One more stall is kept empty by hand, at x 2632.93, z -10547.89 on the front lot: a car there is 5 m from the pole, but the lamp head covers it from the front camera. Pass a circle there (radius 0.5) when Lenox is wired in.
 - **Slope.** Given the ground, a car rests on its four wheels and tilts along and across. A stall over 10% (`PARKED_STEEPEST`) stays empty: in the first reshoot, 17 of Low's 168 lot cars stood on ground steeper than that, the worst at 86%, either a bank or a step in the surface.
 - **Fit.** No car goes in a stall more than 40 cm too short for it, and a long one stands out into the aisle. Neighbours never match in both shape and paint.
 
@@ -137,7 +145,7 @@ Truth tier: `illustrative`. Key and About need that line when the first place is
 ## Not checked
 
 - Frame rate, load time, heap and the phone. Nothing here was timed.
-- The full test suite. The 38 kit tests and `tsc` pass, and the strip-off scan found 0 leaks in 45 outputs.
+- The full test suite. The 39 kit tests and `tsc` pass, and the strip-off scan found 0 leaks in 45 outputs.
 - Phipps, Atlantic Station and Midtown with cars in them. Those rows are arithmetic.
 - Snow, rain, and dawn or dusk.
 - The R3 and Telluride, named in the issue, have no light body.
@@ -151,5 +159,6 @@ The bake 1 packet (`pin2`) and its source tree 862dfc3db, plus this kit, with th
 | --- | --- |
 | Garage roof | `2804,-10324,195,60,150` and `…,195,56,330` |
 | Surface lot | `2618,-10524,150,60,150` and `…,150,56,330` |
-| Whole mall, and the High comparison (with the two 330 m views) | `2684,-10281,150,52,900` |
+| Whole mall | `2684,-10281,150,52,900` |
+| Near swap | `2618,-10524,150,60,` then 200, 170 and 150 |
 | Sheet | Lenox's empty east roof, bearing 170, 30° above level |

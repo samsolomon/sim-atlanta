@@ -8179,7 +8179,7 @@ still drew 2,798,745 triangles in 75 calls. The phone has the final say on the p
 The parked cars on our garage roofs are one old sedan, repeated 266 times, and 34 plain
 boxes. The new kit cuts seven of the road cars down to 114 to 144 triangles each, between a
 seventh and just over a third of the phone version, and at 150 m they still read as a Tahoe
-or an F-150. In the mock-up, Lenox holds 344 on a phone for 43,112
+or an F-150. In the mock-up, Lenox holds 343 on a phone for 42,948
 triangles in three draws. Nothing is on the map yet.
 
 Turning the lamps off took no shader work: each lamp face is relabelled as plain paint. We
