@@ -96,5 +96,3 @@ From OpenStreetMap on 28 December 2026, z −11300 to −6500. PATH400 crosses o
 | z −7521 and −7612 | I-85, both directions, and two ramps | Under | GA 400 road, both | Bridge in (c), I-85 after the bridges |
 | z −7419 to −7429 | Lindbergh Drive | Under | Bridges: GA 400 road. Street: existing painted street | In (c) |
 | z −7174 to −7209 | Creek Walk path and North Fork Peachtree Creek | Under | Bridges: GA 400 road. Path and creek: ground paint | In (c) |
-
-**Moved onto main, 29 December.** Rebuilt on bake 1's ground, with #1392's gradual lane changes and its rounded bends, which now run over the bridges too. 16,397 triangles (14,669 before); about 1,200 of the extra are #1392's own.

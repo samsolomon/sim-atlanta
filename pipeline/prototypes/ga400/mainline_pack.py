@@ -15,8 +15,11 @@ from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
+import shapely as sh
 from scipy.spatial import cKDTree
 
+import arms
+import decks
 from mainline import mainline
 
 HERE = Path(__file__).parent
@@ -33,8 +36,9 @@ GRASS = (-1, -1, -1)      # not a colour: a wall's top is drawn with the ground'
 # Colours are linear, as the strip's meshes store them.
 PANELS = (27, 27, 26)     # #5c5c5a, the tall dark wall east of the road, south of the tunnel (docs/plans/ga400-bridges.md)
 SINK = .8                 # the kit's columns stop at the ground under their middle, which leaves a gap on a slope
+BESIDE = .25              # how far a wall top rises over the bank where a street deck lands
 FOOTING = .6              # how far a retaining wall goes on below the road
-TUNNEL, LENOX = (1850, 2045), 2480   # the Financial Center model brings its own walls
+TUNNEL = (1850, 2045)     # the Financial Center model brings its own walls
 # freeway-median.ts section: half widths at the foot and the top, and its height.
 FOOT, TOP, TALL = .36, .17, .84
 
@@ -257,15 +261,18 @@ def build(kit, columns):
     lines = {run: np.concatenate([dense(ways[k]['pts']) for k in keys]) for run, keys in order.items()}
     faces += [(q, CONCRETE) for q in bridge_gaps(faces, treads, {r: v[np.r_[True, np.hypot(*np.diff(v, axis=0).T) > 1e-6]] for r, v in lines.items()})]
     faces += [(q, CONCRETE) for box in columns for q in sides(box)]
-    faces += retaining(json.loads((HERE/'walls.json').read_text())['walls'])
+    streets = decks.load()
+    faces += retaining(json.loads((HERE/'walls.json').read_text())['walls'], streets)
+    faces += [(q-(0, DATUM, 0), col) for d in streets for part in (decks.faces, decks.posts) for q, col in part(d)]
+    faces += [(q-(0, DATUM, 0), col) for q, col in arms.faces()]
     return split(faces)
 
 
 def split(faces):
-    """Coloured faces as each square's packet. Ground on the walls goes into its own list."""
-    out, banks = defaultdict(lambda: ({}, [])), defaultdict(list)
+    """Coloured faces as each square's packet. Ground on the walls and in the beds goes into its own lists."""
+    out, banks, beds = defaultdict(lambda: ({}, [])), defaultdict(list), defaultdict(list)
     for q, col in faces:
-        for t in (q[[0, 1, 2]], q[[0, 2, 3]]):
+        for t in ([q] if len(q) == 3 else (q[[0, 1, 2]], q[[0, 2, 3]])):
             n = np.cross(t[1]-t[0], t[2]-t[0])
             if np.linalg.norm(n) < 1e-6:
                 continue
@@ -274,13 +281,14 @@ def split(faces):
                 at = np.rint((part-(x-300, -100, z-300))*40).astype(int)
                 if not np.cross(at[1]-at[0], at[2]-at[0]).any():
                     continue
-                if col == GRASS:
-                    banks[key] += at.ravel().tolist()
+                if col in (GRASS, decks.BED):
+                    (banks if col == GRASS else beds)[key] += at.ravel().tolist()
                     continue
                 seen, idx = out[key]
                 idx += [seen.setdefault((*v, *n, *col), len(seen)) for v in at.tolist()]
-    # bank: triangles of ground, nine numbers each, in the same units.
-    return {key: dict(v=[k for v in seen for k in v], idx=idx, **({'bank': banks[key]} if key in banks else {}))
+    # bank: triangles of ground, nine numbers each, in the same units. bed: the same, all in the paint at lawn.
+    return {key: dict(v=[k for v in seen for k in v], idx=idx, **({'bank': banks[key]} if key in banks else {}),
+                      **({'bed': beds[key], 'lawn': decks.LAWN} if key in beds else {}))
             for key, (seen, idx) in sorted(out.items())}
 
 
@@ -329,15 +337,33 @@ def walls(treads, ways, order):
                     yield q if n@out > 0 else q[::-1]
 
 
-def retaining(some):
+def retaining(some, streets=()):
     """Each wall from walls.py: its face to the road, the top reaching back to the bank, and both ends."""
+    beyond = [(s, s.cover().buffer(4)) for s in arms.load()] if streets else []
     for w in some:
         q = np.array(w['points'])
         if TUNNEL[0] <= q[0, 0] < TUNNEL[1]:
             continue
         face = PANELS if w['run'] == 'nb' and q[0, 0] < TUNNEL[0] else CONCRETE
+        if any(shape.distance(sh.LineString(q[:, 1:3])) < 20 for shape in [d.shape for d in streets]+[cover for _, cover in beyond]):
+            # One metre steps, so the top bends at a deck's edge and not at the next station.
+            at = np.unique(np.r_[np.arange(q[0, 0], q[-1, 0], 1), q[-1, 0]])
+            q = np.stack([np.interp(at, q[:, 0], c) for c in q.T], 1)
         front, back = q[:, [1, 4, 2]], q[:, [5, 7, 6]]
         foot = np.c_[q[:, 1], q[:, 3]-FOOTING, q[:, 2]]
+        # Under a street deck the top stays below its tread, or the bank would come through the street.
+        # Beside it the back rises a little: bank showing through the top keeps the dark shade of the step it is part of.
+        for d in streets:
+            back[:, 1] += BESIDE*np.clip(1-sh.distance(d.shape, sh.points(back[:, 0], back[:, 2]))/12, 0, 1)
+            for edge in (front, back):
+                under = sh.contains_xy(d.shape.buffer(2.5), edge[:, 0], edge[:, 2])
+                edge[under, 1] = np.minimum(edge[under, 1], d.level(edge[under, 0], edge[under, 2])-.1)
+        # The same under the streets on either side of it.
+        for street, cover in beyond:
+            for edge in (front, back):
+                under = sh.contains_xy(cover, edge[:, 0], edge[:, 2])
+                if under.any():
+                    edge[under, 1] = np.minimum(edge[under, 1], street.level(edge[under][:, [0, 2]])-.15)
         front, back, foot = (a-(0, DATUM, 0) for a in (front, back, foot))
         keep = thin(foot, front, back, level=.08, plan=.08)
         way = front-back                                     # towards the road

@@ -9,9 +9,11 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+import shapely as sh
 
 HERE = Path(__file__).parent.parent/'prototypes/ga400'
 sys.path.append(str(HERE))
+import decks  # noqa: E402
 import piers  # noqa: E402
 # Where each drawn road begins in the south.
 START = {'sb': -7180, 'nb': -7180}
@@ -25,9 +27,12 @@ def load():
         i, j = map(int, key.split('/')[1:])
         v = np.array(m['v']).reshape(-1, 9)
         p = v[:, :3]/40+(800*i-30600-300, -100+323.8, 800*j-32100-300)
-        tri, colour = p[np.array(m['idx']).reshape(-1, 3)], v[np.array(m['idx'])[::3], 6:]
-        top = np.array(m.get('bank', []), float).reshape(-1, 3, 3)/40+(800*i-30600-300, -100+323.8, 800*j-32100-300)
-        out[key] = np.concatenate([tri, top]), np.concatenate([colour, np.full((len(top), 3), GRASS)]), v
+        tri, colour = [p[np.array(m['idx']).reshape(-1, 3)]], [v[np.array(m['idx'])[::3], 6:]]
+        for name, mark in (('bank', GRASS), ('bed', decks.BED)):
+            top = np.array(m.get(name, []), float).reshape(-1, 3, 3)/40
+            tri.append(top+(800*i-30600-300, -100+323.8, 800*j-32100-300))
+            colour.append(np.full((len(top), 3), mark))
+        out[key] = np.concatenate(tri), np.concatenate(colour), v
     return out
 
 
@@ -43,12 +48,25 @@ def heights(tri, x, z):
     return (a[:, 1]+v*b[:, 1]+w*c[:, 1])[on]
 
 
+def street(tri):
+    """Faces of the decks over the road: anything over one of them that reaches its underside."""
+    middle, top, out = tri.mean(1), tri[:, :, 1].max(1), np.zeros(len(tri), bool)
+    for d in decks.load():
+        over = sh.contains_xy(d.shape.buffer(.6), middle[:, 0], middle[:, 2])
+        out |= over & (top > d.level(middle[:, 0], middle[:, 2])+decks.LIFT-d.depth-.3)
+    return out
+
+
 class Mainline(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.cells = load()
         tri = np.concatenate([c[0] for c in cls.cells.values()])
         colour = np.concatenate([c[1] for c in cls.cells.values()])
+        cls.walls = tri[((colour == WALL) | (colour == PANELS)).all(1)]
+        # The street decks have their own tests. From here on only GA 400 itself.
+        own = ~street(tri)
+        tri, colour = tri[own], colour[own]
         cls.road = tri[(colour == ROAD).all(1)]
         cls.wall = tri[((colour == WALL) | (colour == PANELS)).all(1)]
         cls.under = tri[(colour == UNDER).all(1)]
@@ -92,7 +110,7 @@ class Mainline(unittest.TestCase):
             out = 0
             for x, z, y in points:
                 level = heights(road.get(f'0/{int((x+30600)//800)}/{int((z+32100)//800)}', none), x, z)
-                out += not (len(level) and np.abs(level-y-.12).max() < .1)
+                out += not (len(level) and np.abs(level-y-.12).min() < .1)       # a street deck may lie above
             return out
         self.assertEqual(holes(self.cells), 0)
         for key in self.cells:
@@ -233,7 +251,7 @@ class Mainline(unittest.TestCase):
     def test_packing_the_walls_again_gives_the_archives_ground_and_no_marker_colours(self):
         import mainline_pack as pack
         archive = json.loads(gzip.decompress((HERE/'mainline.json.gz').read_bytes()))
-        again = pack.split(pack.retaining(json.loads((HERE/'walls.json').read_text())['walls']))
+        again = pack.split(pack.retaining(json.loads((HERE/'walls.json').read_text())['walls'], decks.load()))
         banks = {k: m['bank'] for k, m in again.items() if 'bank' in m}
         self.assertEqual(sorted(banks), ['0/40/26', '0/40/27', '0/41/27'])
         self.assertEqual(banks, {k: m['bank'] for k, m in archive.items() if 'bank' in m})
@@ -255,33 +273,38 @@ class Mainline(unittest.TestCase):
         pair = max(size[a]+size[b] for a in size for b in size
                    if a < b and max(abs(int(p)-int(q)) for p, q in zip(a.split('/'), b.split('/'))) == 1)
         self.assertLess(size['0/41/31'], 2250)
-        self.assertLess(pair, 6500)
-        self.assertLess(sum(size.values()), 16700)     # 16,500 before the walls ran down into the ground
+        self.assertLess(pair, 8400)         # with 2,401 for the streets beside the decks and the open beams
+        self.assertLess(sum(size.values()), 20100)
 
     def test_a_wall_and_its_top_stand_wherever_the_ground_steps_up_to_the_bank(self):
         tri = np.concatenate([c[0] for c in self.cells.values()])
         colour = np.concatenate([c[1] for c in self.cells.values()])
         top = tri[(colour == GRASS).all(1)]
-        seen = 0
+        seen, streets = 0, decks.load()
         for w in json.loads((HERE/'walls.json').read_text())['walls']:
             q = np.array(w['points'])
             if 1850 <= q[0, 0] < 2045:                          # the Financial Center model's own walls
                 continue
             for m in (q[1:]+q[:-1])/2:
+                # Under a street deck the wall and its top stop at the slab.
+                roof = [float(d.level(m[1], m[2]))-.1 for d in streets if d.shape.distance(sh.Point(m[1], m[2])) < 6]
                 for t in (.1, .5, .9):
                     x, z, y = m[[1, 2, 4]]+(m[[5, 6, 7]]-m[[1, 2, 4]])*t
+                    # Beside a deck the panel runs from the slab back up to the bank.
+                    low = min([y, *(float(d.level(x, z))-.1 for d in streets if d.shape.distance(sh.Point(x, z)) < 6)])
                     level = heights(top, x, z)
                     # The panel is two triangles, so its middle bends where the heights change quickly.
-                    self.assertTrue(len(level) and np.abs(level-y).min() < (1.2 if t == .5 else .5), (w['run'], m[0], t))
+                    slack = 1.2 if t == .5 else .5
+                    self.assertTrue(((level > low-slack) & (level < y+slack)).any(), (w['run'], m[0], t))
                 # Its face runs from under the road to that top.
-                n = np.cross(self.wall[:, 1]-self.wall[:, 0], self.wall[:, 2]-self.wall[:, 0])
+                n = np.cross(self.walls[:, 1]-self.walls[:, 0], self.walls[:, 2]-self.walls[:, 0])
                 flat = np.maximum(np.hypot(n[:, 0], n[:, 2]), 1e-9)
-                off = np.abs(((m[[1, 2]]-self.wall[:, 0][:, [0, 2]])*n[:, [0, 2]]).sum(1))/flat
-                near = np.hypot(*(self.wall.mean(1)[:, [0, 2]]-m[[1, 2]]).T) < 45
-                tall = self.wall[near & (off < .15) & (np.abs(n[:, 1]) < .02*flat)]
+                off = np.abs(((m[[1, 2]]-self.walls[:, 0][:, [0, 2]])*n[:, [0, 2]]).sum(1))/flat
+                near = np.hypot(*(self.walls.mean(1)[:, [0, 2]]-m[[1, 2]]).T) < 45
+                tall = self.walls[near & (off < .15) & (np.abs(n[:, 1]) < .02*flat)]
                 self.assertTrue(len(tall), (w['run'], m[0]))
                 self.assertLess(tall[:, :, 1].min(), m[3]-.3)
-                self.assertGreater(tall[:, :, 1].max(), m[4]-.3)
+                self.assertGreater(tall[:, :, 1].max(), min([m[4], *roof])-.3)
                 seen += 1
         self.assertGreater(seen, 110)
 

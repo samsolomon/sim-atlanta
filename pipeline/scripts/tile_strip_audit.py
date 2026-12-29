@@ -14,6 +14,8 @@ from tile_release import digest, LIMIT
 from tile_world import BOARD, coverage
 from tile_strip import STRIP
 
+LAWN = (0xb5, 0xbd, 0x97)     # tile_surface.py's ground
+
 RAIL = Path(__file__).parents[2]/'web/src/city/tiles/north-track.ts'
 
 
@@ -106,8 +108,16 @@ def audit(root, original):
             up = bank['n'].reshape(-1,3)[:,1]
             if len(q)%3 or len(bank['uv']) != 2*len(q) or (bank['p'].reshape(-1,3)[:,[0,2]] > [40*width,40*800]).any() or (up <= 0).any():
                 raise ValueError(('Bad wall top',key))
-            if np.abs(bank['uv'].reshape(-1,2).astype(float)-np.c_[q[:,0]/40+30600,32100-q[:,2]/40]).max() > .51:
-                raise ValueError(('Wall top wears the wrong paint',key))
+            uv = bank['uv'].reshape(-1,3,2).astype(int)
+            off = np.abs(uv-np.stack([q[:,0]/40+30600,32100-q[:,2]/40],1).reshape(-1,3,2)).max((1,2)) > .51
+            # A bed takes one lawn's paint. Everything else takes the paint under it.
+            spots = np.unique(uv[off].reshape(-1,2),axis=0)
+            for size in (512,800,1152) if len(spots) else ():
+                image = np.asarray(Image.open(io.BytesIO(checked(root,row['paint'][str(size)]))).convert('RGB'))
+                for u,v in spots:
+                    at = [int((32100-v-z)*size/800),int((u-30600-x)*size/width)]
+                    if (uv[off] != uv[off][:,:1]).any() or min(at) < 0 or max(at) >= size or tuple(image[tuple(at)]) != LAWN:
+                        raise ValueError(('Wall top wears the wrong paint',key,u-30600,32100-v))
         for tier in ('high','low'):
             spec = row[tier]
             m = arrays(spec['mesh'])

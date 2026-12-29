@@ -253,4 +253,9 @@ it('puts a wall top on its own square, facing up, with the paint under it', () =
   expect(() => bank([...v.slice(0,3),...v.slice(6),...v.slice(3,6)],-1000,-11300)).toThrow('faces down');
   expect(() => bank([...at(-1,280,20),...v.slice(3)],-1000,-11300)).toThrow('outside');
   expect(() => bank(v.slice(1),-1000,-11300)).toThrow('Invalid bank');
+  // A bed over the road takes one lawn's paint.
+  const both = bank(v,-1000,-11300,v,[-700,-11000]);
+  expect([...both.uv]).toEqual([...g.uv, 29900,43100, 29900,43100, 29900,43100]);
+  expect([...both.p]).toEqual([...g.p,...g.p]);
+  expect(() => bank([],-1000,-11300,v)).toThrow('without a lawn');
 });

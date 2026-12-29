@@ -88,7 +88,7 @@ class GroundTest(unittest.TestCase):
         pinned = re.findall(r"\['(0/\d+/\d+)','[0-9a-f]{64}'", (Path(__file__).parents[2]/'web/src/city/tiles/north-track.ts').read_text())
         self.assertEqual(len(pinned), 2)
         self.assertNotIn('0/42/30', pinned)         # City pins these squares' ground
-        self.assertGreater(left+5*i.min(), 1900)
+        self.assertGreater(left+5*i.min(), 1880)     # Lenox Road's west end
         # The audit agrees with the bake about which nodes a run seats and which it leaves alone.
         x, z = np.meshgrid(left+5*np.arange(901), top+5*np.arange(961))
         highest, seated, still = seats(x, z, shipped)

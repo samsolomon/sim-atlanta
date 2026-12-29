@@ -1,11 +1,11 @@
 {
 "about":"What must be drawn before the strip opens. Table and sources: docs/plans/ga400-bridges.md. Set drawn in the change that draws it.",
 "crossings":[
-{"name": "Lenox Road over GA 400", "z": "-10880 to -10950", "owner": "GA 400 road", "drawn": false},
+{"name": "Lenox Road over GA 400", "z": "-10880 to -10950", "owner": "GA 400 road", "drawn": true},
 {"name": "Buckhead station footbridge", "z": "-10690", "owner": "to confirm", "drawn": false},
-{"name": "Peachtree Road over GA 400", "z": "-10415", "owner": "GA 400 road", "drawn": false},
+{"name": "Peachtree Road over GA 400", "z": "-10415", "owner": "GA 400 road", "drawn": true},
 {"name": "Atlanta Financial Center lid", "z": "-10190 to -10350", "owner": "GA 400 road", "drawn": false},
-{"name": "Bynum bridge with PATH400", "z": "-9973", "owner": "GA 400 road", "drawn": false},
+{"name": "Bynum bridge with PATH400", "z": "-9973", "owner": "GA 400 road", "drawn": true},
 {"name": "MARTA Gold Line over GA 400", "z": "-9855", "owner": "Track owner", "drawn": false},
 {"name": "Norfolk Southern over GA 400", "z": "-9829", "owner": "to confirm", "drawn": false},
 {"name": "MARTA Red Line over the southbound road", "z": "-9245 and -9284", "owner": "Track owner", "drawn": false},

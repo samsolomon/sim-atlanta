@@ -72,7 +72,7 @@ for(const key of world.keys){
   const raw=typed(name+'.raw',Int16Array);
   const g=grid(raw.subarray(0,count),raw.subarray(count),x,z,cols);
   shared[width]??=file({idx:indices(cols)});
-  const raised=highway[key]?.bank,own=raised?file(bank(raised,x,z)):null;
+  const {bank:raised=[],bed=[],lawn}=highway[key]??{},own=raised.length+bed.length?file(bank(raised,x,z,bed,lawn)):null;
   const terrain=file(g),far=farMesh(name,g,width),fallback=parent(cell,g,far),ids=far.ids;
   const coarse=file(Object.fromEntries(Object.entries(g).map(([key,a])=>{
     const n=key==='uv'?2:3;
