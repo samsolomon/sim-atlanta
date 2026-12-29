@@ -16,6 +16,8 @@ import join from '../../../../pipeline/prototypes/ga400/i85-join.json';
 
 const OUT='src/terrain/i85-viaduct.json';
 const WEST=1800, NORTH=join.z, PAST=45, DASH_M=12, EASE_M=20, LIFT=.12, ZERO=323.8;
+/** This far into r16's deck, so the ink pass finds no pinholes where the two would only abut. */
+const OVER_M=.15;
 
 /** A way's level points in driving order, carried on PAST metres at both ends. */
 function axis(levels:number[][], run:string, way:number) {
@@ -130,7 +132,7 @@ function draw(tier:'low'|'high'):Way[] {
         const ids=[0,1,2].map(k=>n?n.getX(3*t+k):3*t+k);
         const name=NAMES['#'+color.fromBufferAttribute(c as T.BufferAttribute,ids[0]).getHexString()];
         expect(name,color.getHexString()).toBeDefined();
-        const poly=clip(clip(ids.map(i=>[p.getX(i),p.getY(i),p.getZ(i)]),0,WEST),2,NORTH);
+        const poly=clip(clip(ids.map(i=>[p.getX(i),p.getY(i),p.getZ(i)]),0,WEST-OVER_M),2,NORTH);
         for(let j=1;j+1<poly.length;j++) {
           const [a,b,d]=[poly[0],poly[j],poly[j+1]].map(corner);
           if(a===b||b===d||d===a) continue;
