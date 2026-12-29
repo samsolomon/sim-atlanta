@@ -5,6 +5,7 @@ export const buildFlags = {
   __ATLANTIC_DECK__: process.env.CITY_ATLANTIC_DECK !== '0',
   __CITY_STRIP_TEST__: false,
   __CITY_STRIP_PIN__: 'undefined',
+  __LOW_PAINT_PROOF__: process.env.VITEST ? 'globalThis.__LOW_PAINT_PROOF__' : 'undefined',
   __CITY_STRIP_MASK__: 'undefined',
   __R16_VERIFIED__: false,
   __S1_BOUND__: 'undefined',
