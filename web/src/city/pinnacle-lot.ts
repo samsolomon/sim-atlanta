@@ -8,13 +8,13 @@ export const pinnacleCourts = data.courts;
 
 /** Midtown's parking lots, `landColors.parking`. */
 const ASPHALT = '#76787c';
-const STALL = '#8b8d91';
+const STALL = '#83858a';
 /**
  * Court surround and playing area. Both are teal enough that winter's lawn fade (landscape/dormancy.ts) takes
  * them for paint, not turf.
  */
-export const COURT_SURROUND = '#64908c';
-export const COURT_PLAY = '#4d7fa3';
+export const COURT_SURROUND = '#6b8a85';
+export const COURT_PLAY = '#5f7d93';
 /** North ends of the rows of 5.4 m stalls, between the courts and the south kerb. */
 const STALL_ROWS = [-4517, -4511.6, -4494];
 

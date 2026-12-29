@@ -19,9 +19,10 @@ mall = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mall)
 
 BOX, SCALE, RASTER = (-510, -4625, -215, -4465), 4, 41283
-# Clockwise from the west end, where the lot meets the road. The mound and scrub to the north stay green.
+# Clockwise from the west end, where the lot meets the road. The mound and scrub to the north stay green. The south
+# side runs under the mapped walk, which paints over it: the building's shadow hides the kerb on parts of it.
 LOT = [(102, 465), (180, 432), (300, 337), (400, 260), (500, 175), (600, 112), (660, 60), (705, 55), (710, 115),
-       (1055, 118), (1090, 140), (1090, 180), (1155, 305), (1210, 400), (1245, 478), (1300, 482), (1318, 550), (150, 550)]
+       (1055, 118), (1090, 140), (1090, 180), (1155, 305), (1210, 400), (1245, 478), (1300, 482), (1322, 576), (1275, 576), (851, 572), (394, 568), (149, 560)]
 # Each court's green surround and its playing area, as left, top, right, bottom.
 COURTS = [((482, 245, 580, 392), (505, 271, 557, 364)),
           ((667, 207, 755, 357), (683, 233, 737, 327)),

@@ -8184,6 +8184,6 @@ The paint goes on after the ground is shaped, so no height moves and no triangle
 
 ## 2026-12-29 · The Pinnacle Lot is a lot again (Refs #1403)
 
-The ground north of the Atlantic Station deck had no mapped land cover, so City drew it as an olive field. It is asphalt with three tennis courts. A small painter on the Brookwood south ground map now draws it, about 19,800 m², traced from the 2023 NAIP flight and checked against the 2025 one. The surprise: the mapped service drive already ran round the lot's west, north and east kerbs, which made a check on the outline that does not come from any aerial.
+The ground north of the Atlantic Station deck had no mapped land cover, so City drew it as an olive field. It is asphalt with three tennis courts. A small painter on the Brookwood south ground map now draws it, about 21,000 m², traced from the 2023 NAIP flight and checked against the 2025 one. The surprise: the mapped service drive already ran round the lot's west, north and east kerbs, which made a check on the outline that does not come from any aerial.
 
 ![The outline on two flights](log/pinnacle-lot/outlines.jpg)

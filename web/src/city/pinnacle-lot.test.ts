@@ -30,9 +30,10 @@ describe('Pinnacle Lot', () => {
     expect(paints.lastIndexOf(`stroke ${PAL.asphalt}`)).toBeGreaterThan(paints.lastIndexOf(`fill ${COURT_PLAY}`));
   });
 
-  // Kerbs read off the NAIP picture of 8 October 2023 (pipeline/prototypes/pinnacle-lot/trace.py). Each pair
-  // straddles the kerb by 3 m, so an outline that moves further than that fails.
-  it.each([['north', -333.3, -4595.8, 1], ['south', -343.7, -4487.5, -1]])('keeps its %s end within 3 m of the aerial', (_, x, z, inward) => {
+  // The north kerb is read off the NAIP picture of 8 October 2023 (pipeline/prototypes/pinnacle-lot/trace.py); the
+  // south end is the mapped walk the pavement runs to. Each pair straddles its edge by 3 m, so an outline that
+  // moves further than that fails.
+  it.each([['north', -333.3, -4595.8, 1], ['south', -343.7, -4482, -1]])('keeps its %s end within 3 m of the aerial', (_, x, z, inward) => {
     expect(inside([x, z + 3 * inward])).toBe(true);
     expect(inside([x, z - 3 * inward])).toBe(false);
   });
