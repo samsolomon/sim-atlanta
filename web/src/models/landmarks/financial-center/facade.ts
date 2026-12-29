@@ -1,7 +1,7 @@
 import * as T from 'three';
-import {surfaces,type Surface} from '../../../src/materials';
-import type {GroundYield} from '../../../src/terrain/surface';
-import {blocks,bridges,bridgeRoof,bridgeUnderside,atrium} from './afc-massing';
+import {surfaces,type Surface} from '../../../materials';
+import type {GroundYield} from '../../../terrain/surface';
+import {blocks,bridges,bridgeRoof,bridgeUnderside,atrium} from './massing';
 
 // Facade, base, entrance and opening detail for the AFC lab shell. Everything is a flat
 // colour band or a shallow block in the shell's own batch; night light goes in the
@@ -12,7 +12,8 @@ export type Sheet=(wall:Wall,u0:number,u1:number,lo:number,hi:number,proud:numbe
 export type Light=(wall:Wall,u0:number,u1:number,lo:number,hi:number,proud:number,color:number,day:number|((height:number)=>T.Color))=>void;
 /** A free-standing wall between two points, closed on every side, with a sloping top. */
 export type Rail=(a:T.Vector2,b:T.Vector2,width:number,lo:number,topA:number,topB:number,color:number)=>void;
-export type Finish='grid'|'batch';
+/** `city` is the grid finish with its lit panes in the wall's own colour and pattern by day, for the strip's single mesh. */
+export type Finish='grid'|'batch'|'city';
 type Kit={tier:'high'|'low';finish:Finish;face:Sheet;light:Light;block:Sheet;rail:Rail;paint:(s:Surface,draw:()=>void)=>void;rings:number[][][]};
 
 // Photos show dark mullions on bright glass, the reverse of the library default, so the
@@ -97,7 +98,7 @@ export function towerDetail({tier,finish,face,light,block,rail,paint,rings}:Kit)
   // Lit offices: one glazing row on a 3.7 m floor, because each floor is a window row and a
   // spandrel row. Mostly two to four panes wide, with a few lone ones.
   let seed=0;
-  const cell=finish==='batch'?Math.round(GRID[tier][0]/PANE_W):Infinity,bay=tier==='high'&&finish==='grid'?12:18;
+  const cell=finish==='batch'?Math.round(GRID[tier][0]/PANE_W):Infinity,bay=tier==='high'&&finish!=='batch'?12:18;
   for(const {s,w} of glassy){
     if(s.name.endsWith('penthouse')||w.length<4)continue;
     const parts=Math.ceil(w.length/bay),start=paneStart(w,PANE_W),count=Math.floor((w.length-start-.2)/PANE_W);
