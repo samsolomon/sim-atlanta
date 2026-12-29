@@ -26,7 +26,7 @@ OUT = 28                        # how far the step can reach
 LEAST = 1.2                     # a lower step reads as a bank
 SAME = .15                      # corrected and surveyed ground agree within this
 STEEP = .85                     # rise per metre, about 40 degrees
-COVER = .12                     # the planted top clears the ground by this much
+COVER, REAR = .12, .02          # the grass top clears the ground by this much, and meets the bank at its back
 TAPER, SLOPE, STEP = 12, 2.5, 3  # a free end runs down over 12 m or 2.5 times its height, in 3 m steps
 LID = (1840, 2060)              # the Financial Center meets these ends
 
@@ -90,7 +90,7 @@ def taper(rows, run, end, way, old, new):
         front, rear = (float(np.interp(o, p['off'], p['ground'])) for o in (FACE, wide))
         # The last point lies just under the ground.
         yield [round(float(v), 2) for v in (at, *p['at'](FACE), p['y'], max(p['y']+(top-y)*left, front+COVER*left-.05*(k == n)),
-                                            *p['at'](wide), rear+COVER*left-.05*(k == n))]
+                                            *p['at'](wide), rear+REAR-.05*(k == n))]
 
 
 def main(path):
@@ -120,11 +120,11 @@ def main(path):
                 for p, w, h in zip(some[a:b], wide[a:b], bank[a:b]):
                     inside = (p['off'] > FACE+.2) & (p['off'] < w)
                     t = (p['off'][inside]-FACE)/(w-FACE)
-                    need = (p['ground'][inside]+COVER-(h+COVER)*t)/(1-t)
+                    need = (p['ground'][inside]+REAR+COVER*(1-t)-(h+REAR)*t)/(1-t)
                     low.append(max(p['y']+.75*(h-p['y']), need.max()))
                 low = np.array(low)
                 top = np.array([low[max(0, i-1):i+2].max() for i in range(len(low))])
-                line = [[round(float(v), 2) for v in (p['s'], *p['at'](FACE), p['y'], t, *p['at'](w), h+COVER)]
+                line = [[round(float(v), 2) for v in (p['s'], *p['at'](FACE), p['y'], t, *p['at'](w), h+REAR)]
                         for p, t, w, h in zip(some[a:b], top, wide[a:b], bank[a:b])]
                 own = [r for r in rows if run+'_y' in r and run+'_off' in r]
                 free = lambda q: not LID[0] < q[0] < LID[1]
