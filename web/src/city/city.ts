@@ -3543,6 +3543,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       atlas.skyline.update(camera,atlas.tiles);
       const distance = camera.position.distanceTo(controls.target);
       atlas.road?.update(controls.target.x,controls.target.z,distance);
+      bridge.railDetail(controls.target.x,controls.target.z,distance);
       bridge.way?.freightDetail(controls.target.x,controls.target.z,distance);
     }
     if (perfOverrides.postOff) renderer.render(scene, camera);

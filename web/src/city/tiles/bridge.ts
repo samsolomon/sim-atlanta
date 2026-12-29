@@ -12,6 +12,7 @@ import { decodePlaceholder, eastPlaceholderFile, southPlaceholderFile } from '..
 import { packing, paintChild } from './atlas';
 import { checkRailTerrain } from './north-track';
 import { lowRailTriangles, railTriangles } from './north-batches';
+import { approachMask, farApproachTriangles } from './north-detail';
 import { freightClearance } from './freight-clearance';
 import { northWay, freightTriangles } from './north-way';
 import { armourCost, type ArmourOptions } from './armour-draw';
@@ -159,7 +160,10 @@ export class Bridge implements StripHost {
         && new URLSearchParams(location.search).get('cars') === 'off') for (const spec of landmarks) delete spec.cars;
       // Low waits for the painted ribbon. High shares the indexed way draw.
       const freight = runtime.packed && tier === 'high';
-      const shared = sum([sharedCost(look,tier), freight ? cost(96*freightTriangles,freightTriangles) : cost(0),extra ? cost(extra.bytes,extra.triangles) : cost(0),
+      const shared = sum([sharedCost(look,tier),
+        runtime.packed ? cost(96*farApproachTriangles,farApproachTriangles) : cost(0),
+        freight ? cost(96*freightTriangles,freightTriangles) : cost(0),
+        extra ? cost(extra.bytes,extra.triangles) : cost(0),
         ...landmarks.map(l => l.farCost)]);
       const paint = cost(Object.values(look.coverage.styles).reduce((n,ref)=>n+8*ref.bytes,0));
       await runtime.base(undefined,async peak=>{
@@ -173,11 +177,11 @@ export class Bridge implements StripHost {
         stagedWay = northWay(armour,tier,{
           ground: (x,z) => height.at(x,z,'ground'),
           clear: freightClearance(atlas.road),
-        });
+        },runtime.selection);
       } : undefined);
       if (runtime.atlas) {
         this.rim = readRim(runtime.atlas.tiles.values());
-        this.way = stagedWay ?? northWay(armour,tier);
+        this.way = stagedWay ?? northWay(armour,tier,undefined,runtime.selection);
         stagedWay = undefined;
         this.root.add(this.way.mesh);
         this.wet.register(this.root);
@@ -268,7 +272,12 @@ export class Bridge implements StripHost {
     this.controller?.abort();
     this.controller = undefined;
   }
+  railDetail(x: number, z: number, distance: number) {
+    const mask = approachMask(x,z,distance,this.runtime.railAreas);
+    this.way?.approachDetail(mask,this.streetHeight.revision,(u,v)=>this.streetHeight.at(u,v,'ground'));
+  }
   reclaim() {
+    this.way?.releaseApproach();
     this.cancel();
     this.runtime.selection.release('children');
     if (this.runtime.selection.charged('street')) reserveStreet(this.runtime.selection,false);

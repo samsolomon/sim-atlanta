@@ -21,3 +21,11 @@ The High R16 mesh check caught a 35.89 mm gap at the western cut. The archived t
 [29 December whole-route plan](../log/buckhead-rail-integration/route-20261229.svg) · [Traffic PR 7 crossing levels and road pack hashes](rail-traffic-pr7.md)
 
 The 16:42 verification used `b50f8ada1` with the Low crest fit from `858b3fd04` staged behind the paint gate. All 125 tests across 11 suites passed. TypeScript and the strip-off build passed with Atlantic rollback selected, 36 outputs and zero leaks. The local build lacks release assets and is for verification only. The two afternoon suite tickets reached Vitest after 21 min 15 s and 29 min 34 s. The final Low fit, mounted terrain and City captures remain to check with the matching pins.
+
+## Pinned bore and switch mount · 29 December
+
+Integrated the fitted returns from `5f803a934` and the station adapter from `41e77ca20`. The North Line mesh now draws the bores and Canterbury in the same material. A 404-triangle far form remains on both tiers. Near forms replace those indices when their terrain is published and their reservation fits. The near buffer leaves on reclaim, R16 ownership or overview. The R16 mesh and the moving yard keep their identity. The High near geometry needs 32-bit indices.
+
+The direct geometry test on bake 2 road pin `9972984e`, look `a99724ae`, measured 4,382 Low and 12,200 High triangles with both pieces near. Those totals include the extra 242 fitted return triangles. The far reservation is 38,784 bytes. Allowing every freight support, the replacement buffer costs an additional 1,876,998 bytes Low or 4,786,578 High across CPU and GPU. The geometry uses the existing draw and material. Actual City counters await capture.
+
+The focused run passed the terrain counts, both published berth directions, Canterbury clearance and TypeScript. Its two hood assertions included wall and roof vertices on the same plane. The revised test limits the check to rail and ballast elevations. The phone hold interrupted the queue before its rerun. Repeat the seven suites including `north-detail.test.ts`, then refresh local grade and bake in order and check the strip-off build and mounted City against the pinned packet. The new station adapter is present for the berth checks. Station rendering and the train and Follow extension are still pending.
