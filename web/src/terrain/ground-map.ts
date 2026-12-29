@@ -25,6 +25,7 @@ import { paintSmallDogPark } from '../city/piedmont-dog-park';
 import { paintWoodys } from '../city/woodys';
 import { paintHenderson } from '../city/henderson-stadium';
 import { paintParkTavern } from '../city/park-tavern';
+import { paintPinnacleLot } from '../city/pinnacle-lot';
 import { paintWinnPark } from '../city/winn-park';
 import { paintSkatepark } from '../city/skatepark';
 import { paintEdgeTerrace } from '../city/edge-beltline';
@@ -208,6 +209,7 @@ export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, unde
   paintSkatepark(ctx, data);
   paintSmallDogPark(ctx, data);
   paintParkTavern(ctx, data);
+  paintPinnacleLot(ctx, data, stallLine);
   if (b.minX === 1800 && b.minZ === -3300) {
     paintHenderson(ctx, quality === 'high');
     paintWoodys(ctx);

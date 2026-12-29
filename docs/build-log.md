@@ -8181,3 +8181,9 @@ Both Buckhead malls rose straight out of grass. The bake inferred parking from m
 The outlines were also wrong, and looked fine. Asked for 700 m of ground in a square picture, the image server sent 842 m, because it keeps square pixels in degrees, and said nothing. Everything was right at the middle of the mall and up to 66 m out at its ends. We noticed only when motorway ramps drifted off the same kind of picture. The script now compares the edges it gets with the edges it asked for.
 
 The paint goes on after the ground is shaped, so no height moves and no triangle is added. The images even shrank by 32 KB.
+
+## 2026-12-29 · The Pinnacle Lot is a lot again (Refs #1403)
+
+The ground north of the Atlantic Station deck had no mapped land cover, so City drew it as an olive field. It is asphalt with three tennis courts. A small painter on the Brookwood south ground map now draws it, about 19,800 m², traced from the 2023 NAIP flight and checked against the 2025 one. The surprise: the mapped service drive already ran round the lot's west, north and east kerbs, which made a check on the outline that does not come from any aerial.
+
+![The outline on two flights](log/pinnacle-lot/outlines.jpg)
