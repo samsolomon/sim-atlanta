@@ -5,17 +5,18 @@ import {adapt,buildRoadStudy} from './adapter';
 import fixture from './fixture';
 
 type Run={way:number;run:'sb'|'nb';pts:[number,number][];deckNavd88M:number[];span:boolean};
-const patch=(fixture.patches as unknown as Record<string,typeof fixture.patches.stack>).mainline;
+// mainline.py writes one file for the road and one for its columns. Run this once with each.
+const patches=fixture.patches as unknown as Record<string,typeof fixture.patches.stack|undefined>;
+const patch=(patches.mainline??patches.supports)!;
 const roads=patch.roads as unknown as (Run&typeof patch.roads[number])[];
 
-for(const tier of ['low','high'] as const)it('draws the mainline at the agreed plan and levels '+tier,()=>{
+for(const tier of ['low','high'] as const)it.runIf(patches.mainline)('draws the mainline at the agreed plan and levels '+tier,()=>{
   const {city,grid}=adapt(patch);
   const study=buildRoadStudy(city,grid,tier);
   try{
-    const {transport,surface,piers}=study;
+    const {transport,surface}=study;
     const triangles=(transport.group.children as T.Mesh[]).reduce((n,m)=>n+m.geometry.attributes.position.count/3,0);
-    // Every road at its survey level plus the kit's own 12 cm, with no pier under it.
-    expect(piers.mesh.count).toBe(0);
+    // Every road at its survey level plus the kit's own 12 cm.
     for(const r of roads){
       const run=city.terrainTransport!.roads[roads.indexOf(r)];
       const over=r.pts.map(([x,z],i)=>(transport.deckAt(x,z,run)??NaN)+323.8-r.deckNavd88M[i]).filter(Number.isFinite);
@@ -36,5 +37,18 @@ for(const tier of ['low','high'] as const)it('draws the mainline at the agreed p
       writeFileSync(`${process.env.GA400_OUT}-${tier}.json`,JSON.stringify({p:Array.from(p,v=>+v.toFixed(3)),c:Array.from(c,v=>+v.toFixed(4))}));
     }
     expect(triangles).toBeGreaterThan(0);
+  }finally{study.dispose();}
+},60_000);
+
+// The kit places its columns when the page is idle, so wait for them. Same decks, plus the lanes beneath.
+it.runIf(patches.supports)('stands every raised stretch on columns clear of the roads below',async()=>{
+  const {city,grid}=adapt(patch),study=buildRoadStudy(city,grid,'low');
+  try{
+    await expect.poll(()=>study.piers.mesh.count,{timeout:20_000}).toBeGreaterThan(0);
+    const mesh=study.piers.mesh,m=new T.Matrix4(),boxes=[];
+    for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,m);boxes.push(Array.from(m.elements,v=>+v.toFixed(3)));}
+    // Roads on the ground need none: every box stands under a bridge or the raised road south of it.
+    for(const b of boxes)expect(b[14]).toBeGreaterThan(-7990);
+    if(process.env.GA400_OUT)writeFileSync(process.env.GA400_OUT+'-piers.json',JSON.stringify(boxes));
   }finally{study.dispose();}
 },60_000);

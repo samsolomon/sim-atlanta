@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 from shapely.geometry import LineString, Point
+from shapely.ops import unary_union
 
 from section import Corrected, Ground
 
@@ -25,6 +26,31 @@ def mainline():
     south = lambda k: ways[k]['pts'][-1][1] > ways[k]['pts'][0][1]
     return ways, {'sb': sorted(filter(south, ways), key=north, reverse=True),
                   'nb': sorted((k for k in ways if not south(k)), key=north)}
+
+
+
+# Streets, ramps and I-85 lanes that pass under the bridges. Drawn by others: here only so that no column
+# lands on them.
+UNDER = {'motorway': ('motorway', None), 'motorway_link': ('motorway', 'link'), 'primary': ('primary', None),
+         'secondary': ('secondary', None)}
+
+
+def beneath(roads):
+    axes = json.loads((HERE/'axes.json').read_text())
+    decks = unary_union([LineString(r['pts']).buffer(12) for r in roads if r['pts'][0][1] > -8000 or r['pts'][-1][1] > -8000])
+    ways, out = {}, []
+    for key, v in axes.items():
+        kind = UNDER.get(v['tags'].get('highway'))
+        if not kind or v['tags'].get('ref') == 'GA 400' or v['tags'].get('bridge') or len(v['pts']) < 2:
+            continue
+        if LineString(v['pts']).intersection(decks).length < 5:
+            continue
+        cls, sub = kind
+        pts = [[round(p[0], 3), round(p[1], 3)] for p in v['pts']]
+        if cls == 'motorway':
+            ways[key] = dict(version=1, lanes=int(v['tags'].get('lanes', 1)), link=sub == 'link', road='I-85', kind='ground', hov=False, pts=pts)
+        out.append(dict(way=int(key), cls=cls, kind='ground', name=v['tags'].get('name'), pts=pts, **({'sub': sub} if sub else {})))
+    return ways, out
 
 
 def main(world, out):
@@ -65,7 +91,14 @@ def main(world, out):
     manifest = dict(version=1, bounds=b, vertical=dict(crs='EPSG:5703', sceneZeroNavd88M=323.8),
                     encoding='signed int16 little-endian', scaleM=.01, offsetM=250, noData=-32768,
                     rows=len(zs), cols=len(xs), stepM=5, sha256='ga400-mainline')
-    Path(out).write_text(json.dumps(dict(ways=result, patches=dict(mainline=dict(manifest=manifest, heights=heights, roads=roads, rail=[])))))
+    under, others = beneath(roads)
+    # Two files, because one run has one table of motorways: a ramp in it opens the main road's guard and
+    # moves its edge, and the ramps are not drawn yet.
+    for name, extra, table in (('mainline', [], {}), ('supports', others, under)):
+        patch = dict(manifest=manifest, heights=heights, roads=roads+extra, rail=[])
+        path = Path(out) if name == 'mainline' else Path(out).with_suffix('.supports.json')
+        path.write_text(json.dumps(dict(ways={**result, **table}, patches={name: patch})))
+    print('beneath', [(r['way'], r['cls'], r.get('sub')) for r in others])
     print({r['way']: (r['run'], len(r['pts']), r['span']) for r in roads})
 
 
