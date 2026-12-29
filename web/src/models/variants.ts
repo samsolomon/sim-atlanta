@@ -7,7 +7,7 @@
 
 import type { CarPaint } from '../vignette/car-parts';
 import { COMPACT_SUV_PAINTS } from '../vignette/road-compact-suv';
-import { MIDSIZE_PICKUP_PAINTS } from '../vignette/road-midsize-pickup';
+import { TACOMA_PAINTS } from '../vignette/road-tacoma';
 import { COMPACT_CROSSOVER_PAINTS } from '../vignette/road-compact-crossover';
 import { ELECTRIC_SUV_PAINTS } from '../vignette/road-electric-suv';
 import { ELECTRIC_HATCH_PAINTS } from '../vignette/road-electric-hatch';
@@ -60,7 +60,7 @@ export const VARIANT_FAMILIES: readonly VariantFamily[] = [
   },
   {
     id: 'midsizePickup', label: 'Midsize pickup (Tacoma-like)',
-    controls: [paints(MIDSIZE_PICKUP_PAINTS)],
+    controls: [paints(TACOMA_PAINTS)],
     members: [{ id: 'midsizePickup', state: { paint: 'white' } }],
   },
   {
