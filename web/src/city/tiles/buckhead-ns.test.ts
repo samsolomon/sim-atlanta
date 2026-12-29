@@ -50,3 +50,27 @@ it('keeps the freight rails fixed when the detailed ground is unavailable', () =
   };
   expect(railCorners(() => null)).toEqual(railCorners(() => 275 - 323.8));
 });
+
+it('checks the full skewed abutment footprint and winds every top upward', () => {
+  const body = new Builder();
+  const tops: number[][][] = [];
+  const footprints: number[][] = [];
+  body.quad = (a, b, c, d, colour) => {
+    if (colour === '#a09a8e' && [b, c, d].every(p => p[1] === a[1])) tops.push([a, b, c, d]);
+  };
+  drawBuckheadNs(body, 'low', () => null, (...footprint) => {
+    if (footprint[4] < 1) return false;
+    footprints.push(footprint);
+    return true;
+  });
+  expect(tops).toHaveLength(4);
+  expect(footprints).toHaveLength(4);
+  for (const [i, [a, b, c, d]] of tops.entries()) {
+    expect((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])).toBeGreaterThan(0);
+    const [x, z, dx, dz, halfAcross, halfAlong] = footprints[i];
+    for (const [u, , v] of [a, b, c, d]) {
+      expect(Math.abs((u - x) * dx + (v - z) * dz)).toBeLessThanOrEqual(halfAlong + 1e-9);
+      expect(Math.abs((u - x) * dz - (v - z) * dx)).toBeLessThanOrEqual(halfAcross + 1e-9);
+    }
+  }
+});

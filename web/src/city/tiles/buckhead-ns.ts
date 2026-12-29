@@ -32,6 +32,8 @@ export const nsGirderDepth = 1.15;
 // points (278.88–278.94 m NAVD88). No measured railhead is available.
 const bed = 278.92 - datum;
 const halfTread = TRACK_TREAD_WIDTH / 2;
+const abutmentHalfWidth = 1.78;
+const abutmentDepth = 2.2;
 
 export function buckheadNsTracks() {
   return spans.map(({ id, pts, approaches }) => {
@@ -99,8 +101,12 @@ export function drawBuckheadNs(body: Builder, form: 'far' | 'low' | 'high', grou
         body.quad(c.slice(), b.slice(), toe(b, a), toe(c, d), '#898478');
       }
       const p = line.at(i === 0 ? 0 : line.length);
-      if (clearPier(p.x, p.z, p.dx, p.dz, 1.78, 1.25)) {
-        drawAbutment(body, join, ground, p, i === 0 ? -1 : 1);
+      const back = i === 0 ? -1 : 1;
+      const centre = back * abutmentDepth / 2;
+      // The fixed-z join shifts the corners along the track as well as across it.
+      const halfAlong = abutmentDepth / 2 + abutmentHalfWidth * Math.abs(p.dx / p.dz);
+      if (clearPier(p.x + centre * p.dx, p.z + centre * p.dz, p.dx, p.dz, abutmentHalfWidth, halfAlong)) {
+        drawAbutment(body, join, ground, p, back);
       }
     }
     if (form === 'far') continue;
@@ -131,12 +137,16 @@ function drawAbutment(body: Builder, join: TrackJoin, ground: Ground,
   const material = '#a09a8e';
   const { dx, dz } = tangent;
   const ring = (side: -1 | 1, depth: number) => {
-    const [u, v] = trackJoinPoint(join, side * 1.78, dz);
+    const [u, v] = trackJoinPoint(join, side * abutmentHalfWidth, dz);
     const x = u + back * dx * depth, z = v + back * dz * depth;
     const top = join.bed - .12;
     return { top: [x, top, z], foot: [x, Math.min(top - .25, (ground(x, z) ?? top - 1.2) - .21), z] };
   };
-  const a = ring(-1, 0), b = ring(1, 0), c = ring(1, 2.2), d = ring(-1, 2.2);
-  body.quad(a.top, b.top, c.top, d.top, material);
-  for (const [p, q] of [[a, b], [b, c], [d, a]]) body.quad(p.foot, q.foot, q.top, p.top, material);
+  const a = ring(-1, 0), b = ring(1, 0), c = ring(1, abutmentDepth), d = ring(-1, abutmentDepth);
+  const face = (p: number[], q: number[], r: number[], s: number[]) => {
+    if (back === 1) body.quad(p, q, r, s, material);
+    else body.quad(p, s, r, q, material);
+  };
+  face(a.top, b.top, c.top, d.top);
+  for (const [p, q] of [[a, b], [b, c], [d, a]]) face(p.foot, q.foot, q.top, p.top);
 }
