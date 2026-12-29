@@ -42,6 +42,10 @@ describe.each(forms)('Tacoma %s', (name, detail) => {
       }
     }
   });
+  it('closes the tailgate lip towards the bed, so no dashes show over the far rail', () => {
+    if (name === 'City') return;
+    for (const x of [-.6, 0, .6]) expect(hit([x, 1.381, -1.2], [0, 0, -1])?.z ?? 9, `lip ${x}`).toBeCloseTo(-2.5245, 3);
+  });
   it('shows nothing through the body from the sides', () => {
     for (let z = -half + .35; z < half - .35; z += .093) for (const s of [-1, 1])
       expect(Math.abs(hit([s * 4, .95, z], [-s, 0, 0])?.x ?? 0), `side ${z.toFixed(2)}`).toBeGreaterThan(.80);

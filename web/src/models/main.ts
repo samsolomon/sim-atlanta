@@ -547,7 +547,7 @@ const ROAD_CARS = {
   compactSuv: { build: roadCompactSuvGeometry, paints: COMPACT_SUV_PAINTS, doc: 'road-compact-suv.md',
     text: `A ${COMPACT_SUV.length.toFixed(2)} m compact SUV in the shape of a 2026 CR-V EX-L.` },
   midsizePickup: { build: roadTacomaGeometry, paints: TACOMA_PAINTS, doc: 'road-tacoma.md',
-    text: `A ${TACOMA.length.toFixed(2)} m midsize pickup in the shape of a 2026 Tacoma TRD Off-Road Double Cab. Lamps and grille are simple blocks.` },
+    text: `A ${TACOMA.length.toFixed(2)} m midsize pickup in the shape of a 2026 Tacoma TRD Off-Road Double Cab.` },
   compactCrossover: { build: roadCompactCrossoverGeometry, paints: COMPACT_CROSSOVER_PAINTS, doc: 'road-compact-crossover.md',
     text: `A ${COMPACT_CROSSOVER.length.toFixed(2)} m compact crossover in the shape of a 2026 RAV4 XLE Premium.` },
   threeRowSuv: { build: roadThreeRowSuvGeometry, paints: THREE_ROW_SUV_PAINTS, doc: 'road-three-row-suv.md',

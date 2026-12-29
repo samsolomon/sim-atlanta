@@ -8124,3 +8124,13 @@ The first midsize pickup read as the older truck. Its redo is a shape study of t
 The first silhouette fitted the photos' length, wheels and cab, and still read as a smooth electric truck. Matching outlines is not enough: the Tacoma's character is in what stands out from them, the squared fenders and the drawn-in doors.
 
 Then paint: three colours from Toyota's 2026 range. The coordinator allowed City 422 triangles against the usual 390, for the squared fenders. Two things the tests passed and only a full-size still showed: a lamp's two halves leaving a slit of paint on the rounded corner, and a bumper end you could see the sky through.
+
+### 2026-12-28 · The right shape, and still a toy
+
+[Study](road-tacoma.md) · [Three angles](log/tacoma-opus/sheet.jpg) · [Beside the R3, R2 and Tahoe](log/tacoma-opus/row.jpg)
+
+Sam's verdict on the measured Tacoma: "The Tacoma shape is right, but it looks pretty funny to me." The proportions stayed. The skin was thrown away and built again, because everything that makes a truck look like a truck had been stuck on top: flares standing off the fender, lamps floating over the corners, a grille drawn on a flat plate.
+
+Now those parts are cut into the body. High went from 2,382 triangles to 2,436, Low from 698 to 680, and City's form from 422 to 420. The room came from above the wheels: the upper body no longer repeats every cut the wheel arches need.
+
+One old mystery was solved on the way. A row of small dashes over the far bed rail turned out to be the tailgate's lip, seen edge-on with its front face missing.
