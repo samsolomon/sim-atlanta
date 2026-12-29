@@ -1,0 +1,251 @@
+import { Line, type Builder, type P2 } from '../../vignette/geom';
+import { orientedBox } from '../midtown-marta-guideway';
+import { datum } from './station-kit';
+import source from './buckhead-ns-route.json';
+
+type Draw = Pick<Builder, 'quad'>;
+type Ground = (x: number, z: number) => number | null;
+type Clear = (x: number, z: number, dx: number, dz: number, halfAcross: number, halfAlong: number) => boolean;
+type ProfilePoint = [x: number, z: number, navd88: number];
+
+export const nsRailGauge = 1.435;
+export const nsBallastWidth = 3.6;
+export const nsTieLength = 2.5;
+export const nsTiePitch = 2.4;
+const railWidth = .085;
+const railLift = .20;
+const tieLift = .07;
+const ballast = '#807a70';
+const sleeper = '#665c50';
+const steel = '#b0ae9f';
+const deckEdge = '#89939a';
+const soffit = '#747e85';
+const depth = 1.15;
+const highwaySouth = -9770.1487;
+const highwayNorth = -9877.841;
+const highwayDeckWidth = 11.8;
+const highwayDeckShift = -1.15;
+const southTangent = [[.4939578948, -.8694858240], [.4983735844, -.8669623812]] as const;
+
+export const nsRoute = source.map(({ points, ways, bridges }) => ({
+  points: points as ProfilePoint[],
+  ways,
+  bridges: bridges as [id: number, south: number, north: number][],
+}));
+
+function simplify(points: ProfilePoint[], breaks: ReadonlySet<number>, horizontal: number, vertical: number) {
+  const keep = new Set<number>([0, points.length - 1]);
+  for (const [i, p] of points.entries()) if (breaks.has(p[1])) keep.add(i);
+  const mandatory = [...keep].sort((a, b) => a - b);
+  function pick(first: number, last: number) {
+    const [x, z, y] = points[first], [u, v, h] = points[last];
+    let worst = 1, split = first;
+    for (let i = first + 1; i < last; i++) {
+      const [a, b, c] = points[i], f = (b - z) / (v - z);
+      const error = Math.max(Math.abs(a - (x + f * (u - x))) / horizontal, Math.abs(c - (y + f * (h - y))) / vertical);
+      if (error > worst) { worst = error; split = i; }
+    }
+    if (split === first) return;
+    keep.add(split);
+    pick(first, split);
+    pick(split, last);
+  }
+  for (let i = 1; i < mandatory.length; i++) pick(mandatory[i - 1], mandatory[i]);
+  return [...keep].sort((a, b) => a - b).map(i => points[i]);
+}
+
+function sampleAt(points: ProfilePoint[], z: number): ProfilePoint {
+  let lo = 0, hi = points.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >>> 1;
+    if (points[mid][1] >= z) lo = mid;
+    else hi = mid;
+  }
+  const [x, a, y] = points[lo], [u, b, h] = points[hi];
+  const f = (z - a) / (b - a);
+  return [x + f * (u - x), z, y + f * (h - y)];
+}
+
+const highway = (z: number) => highwayNorth <= z && z <= highwaySouth;
+const spanEdges = new Set(nsRoute.flatMap(route => route.bridges.flatMap(([, a, b]) => [a, b])));
+const midpoints = [...new Set(nsRoute.flatMap(route => route.points.map(([, z]) => z)))].sort((a,b) => b-a)
+  .map((z): ProfilePoint => {
+    const [a, b] = nsRoute.map(route => sampleAt(route.points, z));
+    return [(a[0] + b[0]) / 2, z, (a[2] + b[2]) / 2];
+  });
+
+function frame(points: ProfilePoint[]) {
+  const line = new Line(points.map(([x, z]): P2 => [x, z]));
+  const sample = (s: number) => {
+    const p = line.at(s);
+    const v = line.vertexAt(s);
+    const i = Math.min(Math.floor(v), points.length - 2);
+    const y = points[i][2] + (points[i + 1][2] - points[i][2]) * (v - i) - datum;
+    return { ...p, y };
+  };
+  return { line, sample };
+}
+
+type Ring = (offset: number, rise?: number) => number[];
+function section(p: ReturnType<ReturnType<typeof frame>['sample']>, clipEast: boolean, tangent?: readonly [number, number]): Ring {
+  const [dx, dz] = tangent ?? [p.dx, p.dz];
+  return (offset, rise = 0) => clipEast
+    ? [3500, p.y + rise, p.z + offset / dx]
+    : [p.x - dz * offset, p.y + rise, p.z + dx * offset];
+}
+
+function band(body: Draw, a: Ring, b: Ring, left: number, right: number, lift: number, colour: string) {
+  body.quad(a(left, lift), a(right, lift), b(right, lift), b(left, lift), colour);
+}
+
+function slab(body: Draw, a: Ring, b: Ring, lo: number, hi: number, solid: boolean) {
+  band(body, a, b, lo, hi, 0, ballast);
+  body.quad(a(lo, -depth), a(lo), b(lo), b(lo, -depth), deckEdge);
+  body.quad(b(hi, -depth), b(hi), a(hi), a(hi, -depth), deckEdge);
+  if (solid) band(body, b, a, lo, hi, -depth, soffit);
+}
+
+export function nsFarSections() {
+  return simplify(midpoints, spanEdges, .45, .45);
+}
+
+/** The Low resident form consumes one corridor ribbon. When the bake-3 paint
+ * recipient is ready, it can supply the optional surface callback to map the
+ * existing ground atlas over the top faces, including the elevated spans. */
+export function drawBuckheadNsFar(body: Draw, surface: Draw = body) {
+  const points = nsFarSections();
+  const { line, sample } = frame(points);
+  for (let i = 1; i < points.length; i++) {
+    const p = sample(line.cum[i - 1]), q = sample(line.cum[i]);
+    const a = section(p, false), b = section(q, i === points.length - 1);
+    const taper = (ring: Ring, z: number): Ring => {
+      const fraction = Math.max(0, Math.min(1, (highwaySouth + 12 - z) / 12, (z - highwayNorth + 12) / 12));
+      return (offset, rise) => ring(offset * (1 + fraction * (highwayDeckWidth / 7.6 - 1)) + fraction * highwayDeckShift, rise);
+    };
+    const ar = taper(a, p.z), br = taper(b, q.z);
+    const z = (p.z + q.z) / 2;
+    const bridge = nsRoute.some(route => route.bridges.some(([, south, north]) => north <= z && z <= south));
+    const w = 3.8;
+    band(surface, ar, br, -w, w, 0, ballast);
+    if (bridge) {
+      body.quad(ar(-w, -depth), ar(-w), br(-w), br(-w, -depth), deckEdge);
+      body.quad(br(w, -depth), br(w), ar(w), ar(w, -depth), deckEdge);
+    }
+  }
+}
+
+/** High uses continuous running edges. The optional detail centre limits
+ * sleeper faces while the full formation and all running rails stay mounted. */
+export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, detail: P2 = [2795, -9825]) {
+  for (const [side, route] of nsRoute.entries()) {
+    const points = simplify(route.points, spanEdges, .16, .18);
+    const { line, sample } = frame(points);
+    const at = (s: number) => section(sample(s), s === line.length, s === 0 ? southTangent[side] : undefined);
+    const w = nsBallastWidth / 2;
+    for (let i = 1; i < points.length; i++) {
+      const a = at(line.cum[i - 1]), b = at(line.cum[i]);
+      const z = (points[i - 1][1] + points[i][1]) / 2;
+      const onHighway = route.bridges.some(([id,south,north]) =>
+        (id === 38985794 || id === 197137408) && north <= z && z <= south);
+      if (onHighway) band(body, a, b, -w, w, 0, ballast);
+      else {
+        const bridge = route.bridges.some(([, south, north]) => north <= z && z <= south);
+        if (bridge) slab(body, a, b, -w, w, true);
+        else {
+          band(body, a, b, -w, w, 0, ballast);
+          for (const edge of [-w, w]) {
+            const foot = (p: number[]) => [p[0], Math.min(p[1] - .12, (ground(p[0], p[2]) ?? p[1] - .22) - .04), p[2]];
+            const p = a(edge), q = b(edge);
+            if (edge < 0) body.quad(foot(p), p, q, foot(q), ballast);
+            else body.quad(foot(q), q, p, foot(p), ballast);
+          }
+        }
+      }
+      for (const o of [-nsRailGauge / 2, nsRailGauge / 2])
+        band(body, a, b, o - railWidth / 2, o + railWidth / 2, railLift, steel);
+    }
+    for (const [id, south, north] of route.bridges) {
+      const crossing = route.points.filter(([, z]) => north <= z && z <= south);
+      const span = frame(crossing);
+      const highwaySpan = id === 38985794 || id === 197137408;
+      if (!highwaySpan) for (const [s, back] of [[0, -1], [span.line.length, 1]] as const) {
+        const p = span.sample(s);
+        const x = p.x + p.dx * back * .8, z = p.z + p.dz * back * .8;
+        const level = ground(x, z);
+        if (level !== null && level < p.y - .25 && clear(x, z, p.dx, p.dz, w, .8))
+          orientedBox(body as Builder, x, z, p.dx, p.dz, level - .30, p.y - .06, .8, w, deckEdge);
+      }
+      const stations = highwaySpan ? [22, 56, 105] :
+        Array.from({length: Math.floor(span.line.length / 27)}, (_, i) => (i + 1) * 23);
+      for (const station of stations) for (const shift of [0, -3, 3, -6, 6, -9, 9]) {
+        const s = station + shift;
+        if (s < 5 || s > span.line.length - 5) continue;
+        const p = span.sample(s);
+        const footing = [-.72, .72].flatMap(u => [-.88, .88].map(v =>
+          ground(p.x + p.nx*u + p.dx*v, p.z + p.nz*u + p.dz*v)));
+        if (footing.some(y => y === null) || !clear(p.x, p.z, p.dx, p.dz, .72, .88)) continue;
+        const top = p.y - depth - (highwaySpan ? .12 : 0);
+        if (Math.max(...footing as number[]) > top - 1) continue;
+        orientedBox(body as Builder, p.x, p.z, p.dx, p.dz, Math.min(...footing as number[]) - .35,
+          top + .03, .88, .72, deckEdge);
+        break;
+      }
+    }
+    const ties = frame(route.points);
+    const tie = (s: number) => {
+      const p = ties.sample(s);
+      return section({ ...p, y: sampleAt(points, p.z)[2] - datum }, false);
+    };
+    for (let s = .36; s + .11 < ties.line.length; s += s < 8 ? .72 : nsTiePitch) {
+      const p = ties.sample(s);
+      if (s > 8 && Math.hypot(p.x - detail[0], p.z - detail[1]) > 600) continue;
+      band(body, tie(s - .11), tie(s + .11), -nsTieLength / 2, nsTieLength / 2, tieLift, sleeper);
+    }
+  }
+
+  // The highway aerial and the class-17 returns show a single wide deck.
+  const points = simplify(midpoints.filter(p => highway(p[1])), new Set(), .12, .12);
+  const { line, sample } = frame(points);
+  const lo = -highwayDeckWidth / 2 + highwayDeckShift, hi = highwayDeckWidth / 2 + highwayDeckShift;
+  const deckSection = (s: number) => {
+    const p = sample(s);
+    return section({ ...p, y: p.y - .12 }, false);
+  };
+  for (let i = 1; i < points.length; i++) slab(body, deckSection(line.cum[i - 1]),
+    deckSection(line.cum[i]), lo, hi, true);
+  for (const [s, back] of [[0, -1], [line.length, 1]] as const) {
+    const p = sample(s);
+    const x = p.x - p.dz * highwayDeckShift + p.dx * back * 1.1;
+    const z = p.z + p.dx * highwayDeckShift + p.dz * back * 1.1;
+    const y = ground(x, z);
+    if (y !== null && y < p.y - .25 && clear(x, z, p.dx, p.dz, highwayDeckWidth / 2, 1.1))
+      orientedBox(body as Builder, x, z, p.dx, p.dz, y - .3, p.y - .09, 1.1, highwayDeckWidth / 2, deckEdge);
+  }
+}
+
+/** Low's local overlay uses the resident ribbon height. Evicting the
+ * overlay leaves the same continuous ballast and bridge shape underneath. */
+export function drawBuckheadNsLowDetail(body: Draw, eye: P2, radius = 325) {
+  const far = nsFarSections();
+  const datumAt = (p: ReturnType<ReturnType<typeof frame>['sample']>) => ({
+    ...p, y: sampleAt(far, p.z)[2] - datum,
+  });
+  for (const route of nsRoute) {
+    const { line, sample } = frame(simplify(route.points, spanEdges, .16, .18));
+    const at = (s: number) => section(datumAt(sample(s)), s === line.length);
+    const close = (p: {x: number; z: number}) => Math.hypot(p.x - eye[0], p.z - eye[1]) < radius;
+    for (let i = 1; i < line.cum.length; i++) {
+      const s = line.cum[i - 1], t = line.cum[i];
+      if (!close(sample((s + t) / 2))) continue;
+      const a = at(s), b = at(t);
+      for (const o of [-nsRailGauge / 2, nsRailGauge / 2])
+        band(body, a, b, o - railWidth / 2, o + railWidth / 2, railLift, steel);
+    }
+    const ties = frame(route.points);
+    const tie = (s: number) => section(datumAt(ties.sample(s)), false);
+    for (let s = .36; s + .11 < ties.line.length; s += s < 8 ? .72 : nsTiePitch) {
+      if (close(ties.sample(s)))
+        band(body, tie(s - .11), tie(s + .11), -nsTieLength / 2, nsTieLength / 2, tieLift, sleeper);
+    }
+  }
+}
