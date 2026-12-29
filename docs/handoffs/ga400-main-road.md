@@ -24,8 +24,9 @@ Step (b), on samsolomon/ga400-main-road, on top of the ground in PR #1387. Both 
 
 **How to rebuild it**
 1. `python pipeline/prototypes/ga400/mainline.py WORLD OUT.json` writes the kit's input from the survey levels and a baked strip world.
-2. In `web/`: `GA400_MAINLINE=1 GA400_OUT=KIT ROAD_STUDY=OUT.json pnpm exec vitest run --config scripts/tiles/roads/config.ts` draws it and checks the levels. Run it again with `ROAD_STUDY=OUT.supports.json` to check that the kit's columns stand only under the southern bridges. It also checks that no column stands on a lane below and that no raised stretch goes without one where there was room. They arrive a moment after the road, so this run waits for them. This step packs no columns.
-3. `python pipeline/prototypes/ga400/mainline_pack.py KIT-low.json` writes `mainline.json.gz`, which `strip-bake.mjs` adds to the squares. Rebuild it if the road kit changes; nothing detects that by itself.
+2. In `web/`: `GA400_MAINLINE=1 GA400_OUT=KIT ROAD_STUDY=OUT.json pnpm exec vitest run --config scripts/tiles/roads/config.ts` draws it and checks the levels. Run it again with `ROAD_STUDY=OUT.supports.json` to check that the kit's columns stand only under the southern bridges. It also checks that no column stands on a lane below and that no raised stretch goes without one where there was room. They arrive a moment after the road, so this run waits for them. The supports run writes the columns to `KIT-piers.json`. Give the two runs different `GA400_OUT` names if they run together.
+3. `python pipeline/prototypes/ga400/mainline_pack.py KIT-low.json KIT-piers.json` takes the two outputs of step 2, the columns from its supports run, and writes `mainline.json.gz`, which `strip-bake.mjs` adds to the squares. Rebuild it if the road kit changes; nothing detects that by itself.
+4. `python pipeline/prototypes/ga400/piers.py WORLD` writes the ground levels under the columns, which the tests compare the feet with.
 
 **Checked:** road level within 6 cm of the survey plus the kit's 12 cm, with no holes; paint at least 2 cm above the road; walls at least 1.89 m from both tracks and none on the rail bank; matching points at every square edge; full packed audit on a scratch pack.
 

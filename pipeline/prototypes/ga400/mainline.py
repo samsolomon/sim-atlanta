@@ -44,7 +44,6 @@ def drop_early(ways):
 
 EASE = 3.             # degrees at one mapped point before it is rounded
 REACH = 20.            # metres of road either side that share the turn
-GROUND = -7680         # south of here the roads are on or beside the bridges, which come with their own change
 
 
 def rounded(ways, keys):
@@ -54,7 +53,7 @@ def rounded(ways, keys):
     for i, (p, key) in enumerate(line):
         first = i and line[i-1][1] != key
         curve, middle = [p], 0
-        if 0 < i < len(line)-1 and p[1] < GROUND:
+        if 0 < i < len(line)-1:
             p, a, b = (np.array(q) for q in (p, line[i-1][0], line[i+1][0]))
             back, on = np.hypot(*(a-p)), np.hypot(*(b-p))
             u, v = (a-p)/back, (b-p)/on

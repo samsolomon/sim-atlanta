@@ -167,6 +167,7 @@ function packageGraph(lookRoot, stripRoot, dataRoot, dest) {
       for (const spec of [row.terrain, row.fallback, row.low.mesh, row.high.mesh]) mesh(spec);
       mesh(row.coarse, true);
       if (row.skyline) mesh(row.skyline, true);
+      if (row.bank) mesh(row.bank);
       for (const size of [192, 512, 800, 1152]) stageFile(row.paint[size], true, size === 192);
     }
   // Squares crossed by open track bring their own far index.

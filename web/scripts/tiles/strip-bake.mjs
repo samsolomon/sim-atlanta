@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
-import {addRoad,grid,indexed,indices,focusCost} from './compact.mjs';
+import {addRoad,bank,grid,indexed,indices,focusCost} from './compact.mjs';
 import {decode} from './detail.mjs';
 
 const [source,dest]=process.argv.slice(2);
@@ -72,6 +72,7 @@ for(const key of world.keys){
   const raw=typed(name+'.raw',Int16Array);
   const g=grid(raw.subarray(0,count),raw.subarray(count),x,z,cols);
   shared[width]??=file({idx:indices(cols)});
+  const raised=highway[key]?.bank,own=raised?file(bank(raised,x,z)):null;
   const terrain=file(g),far=farMesh(name,g,width),fallback=parent(cell,g,far),ids=far.ids;
   const coarse=file(Object.fromEntries(Object.entries(g).map(([key,a])=>{
     const n=key==='uv'?2:3;
@@ -97,14 +98,14 @@ for(const key of world.keys){
     records[i*6+5]=i%4;
   }
   circles.push(records);
-  const row={key,crowns:low,coarse,skyline,coverage,bounds,y,terrain,fallback,...far.own?{far:farKey}:{},paint:{},errorM:5};
+  const row={key,crowns:low,coarse,skyline,coverage,bounds,y,terrain,fallback,...far.own?{far:farKey}:{},...own?{bank:own}:{},paint:{},errorM:5};
   for(const size of [192,512,800,1152])row.paint[size]=put(read(name+'-'+size+'.png'));
   for(const tier of ['low','high']){
     const units=cell.units?.slice(0,tier==='low'?4:16)??[];
     const lamps=cell.lamps?.slice(0,tier==='low'?12:32)??[];
     const mesh=file(addRoad(detail({buildings:[...buildings,...units],lamps,roofs,trees:tier==='low'?trees.slice(0,low):trees},x,z),highway[key]));
-    const decoded=mesh.bytes+terrain.bytes,triangles=mesh.layout.idx[2]/3+width*64;
-    row[tier]={mesh,decoded,triangles,draws:2,...focusCost(tier,decoded)};
+    const decoded=mesh.bytes+terrain.bytes+(own?.bytes??0),triangles=mesh.layout.idx[2]/3+width*64+(own?own.layout.p[2]/9:0);
+    row[tier]={mesh,decoded,triangles,draws:own?3:2,...focusCost(tier,decoded)};
     console.log(key,tier,triangles,decoded,row[tier].peak);
   }
   rows.push(row);

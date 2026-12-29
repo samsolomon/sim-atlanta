@@ -2,7 +2,7 @@ import { Bridge, sharedCost } from './bridge';
 import { stripLandmarks } from './strip-landmarks';
 import { encodePlaceholder, placeholderFile, eastPlaceholderFile } from '../placeholder-data';
 import { createHash } from 'node:crypto';
-import { Group, MeshBasicMaterial } from 'three';
+import { Group, MeshBasicMaterial, type Mesh, type Object3D } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Reader, type Pin, type Ref, type MeshPacket } from './packets';
 import { cost, limits, Selection, sum, together } from './selection';
@@ -398,6 +398,45 @@ it.each(['low','high'] as const)('publishes sharp ground across the western join
       await rt.select(x,z,false);
       expect(rt.detail?.children.length).toBeGreaterThan(0);
     }
+  } finally { rt.dispose(); }
+});
+
+it('draws a wall top near only, in its own square\'s ground paint, and charges for it', async () => {
+  const {host,pin,get,files,store,put} = fixture(true);
+  host.paint = () => ({material:new MeshBasicMaterial(),release(){}});
+  vi.stubGlobal('createImageBitmap',async()=>({width:800,height:800,close(){}}));
+  const plain = new StripRuntime(pin,host,'low',get);
+  await plain.base();
+  await plain.select(1800,-7300,false);
+  const before = plain.selection.total();
+  plain.dispose();
+  const data = new Uint8Array(40);
+  new Uint16Array(data.buffer,0,9).set([400,11200,800, 400,11240,1200, 800,11200,800]);
+  new Uint16Array(data.buffer,20,6).set([1,1,1,2,2,1]);
+  new Int8Array(data.buffer,32,8).set([0,127,0,0,127,0,0,127]);
+  const packet = new Uint8Array(41);
+  packet.set(data);
+  const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
+  const row = strip.rows.find((r: {key: string}) => r.key === '0/40/31');
+  row.bank = {...store(packet),layout:{p:['Uint16Array',0,9],uv:['Uint16Array',20,6],n:['Int8Array',32,9]}};
+  pin.strip = put(strip);
+  const rt = new StripRuntime(pin,host,'low',get);
+  try {
+    await rt.base();
+    const base = rt.selection.total();
+    await rt.select(1800,-7300,false);
+    const tops: Mesh[] = [];
+    rt.detail!.traverse((o: Object3D) => { if (o.name.startsWith('bank/')) tops.push(o as Mesh); });
+    expect(tops.map(o => o.name)).toEqual(['bank/'+row.key]);
+    const ground = tops[0].parent!.children.find(o => o !== tops[0] && (o as Mesh).material === tops[0].material);
+    expect(ground).toBeDefined();
+    expect([...tops[0].geometry.index!.array]).toEqual([0,1,2]);
+    const total = rt.selection.total();
+    expect(total.draws).toBe(before.draws+1);
+    expect(total.triangles).toBe(before.triangles+1);
+    expect(total.bytes).toBeGreaterThan(before.bytes);
+    rt.selection.release('children');
+    expect(rt.selection.total()).toEqual(base);
   } finally { rt.dispose(); }
 });
 
