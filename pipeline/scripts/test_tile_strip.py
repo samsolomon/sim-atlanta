@@ -245,14 +245,15 @@ class StreetTest(unittest.TestCase):
         import inspect
         from PIL import Image
         from tile_paving import LOT, forecourts
-        left, top = 2350, -11250
-        image = Image.new('RGB', (700, 1300), '#b5bd97')
+        left, top = 800, -11320
+        image = Image.new('RGB', (2250, 1400), '#b5bd97')
         forecourts(image, left, top)
         at = lambda x, z: '#%02x%02x%02x' % image.getpixel((x-left, z-top))
-        # A lot, a drive and a garage apron at each mall, then lawn outside both sites.
-        for spot in ((2700, -10580), (2540, -10500), (2730, -10350), (2745, -10880), (2850, -11090), (2480, -11020)):
+        # A lot, a drive and a garage apron at each mall, a lot under street trees and the one at 894, -11253. Then lawn.
+        for spot in ((2700, -10580), (2540, -10500), (2730, -10350), (2745, -10880), (2850, -11090), (2480, -11020),
+                     (2775, -10845), (865, -11260)):
             self.assertEqual(at(*spot), LOT, spot)
-        for spot in ((2470, -10170), (2400, -11200)):
+        for spot in ((2470, -10170), (2400, -11200), (820, -11260)):
             self.assertNotEqual(at(*spot), LOT, spot)
         malls = json.loads((Path(__file__).with_name('tile_malls.json')).read_text())['malls']
         self.assertTrue(all(sh.Polygon(p[0], p[1:]).is_valid for m in malls for p in m['rings']))

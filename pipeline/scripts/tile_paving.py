@@ -45,7 +45,7 @@ def parking(roads, land, buildings, reservations, trees):
 
 
 def forecourts(image, left, top):
-    """Pave the two malls' lots, drives and aprons, around their planted beds.
+    """Pave the traced lots, drives and aprons at the two malls and one lot, around their planted beds.
 
     Colour only: call it once the ground heights are cut. These are not `parking` lots, which also grade the
     ground and place lamps. The streets, bays and stations are painted over it.
