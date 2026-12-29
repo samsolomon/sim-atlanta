@@ -4,13 +4,15 @@ The Atlantic deck builder owns integration on `samsolomon/atlantic-deck`. The fi
 
 ## Review and performance
 
-North/east `bcd6ce15c` includes the cinema merge resolution. Combined code `7cafeb196` includes the south side and the camera check. The existing sign mount, clock, light ranges and placeholders now come from main. Only the bottom of the cinema front changes on the deck. The bridge pier, cap and brace work is separate.
+North/east `bcd6ce15c` includes the cinema merge resolution. Combined scene `7cafeb196` includes the south side and the camera check. Performance runner fixes are at `7b03cded9`. The existing sign mount, clock, light ranges and placeholders now come from main. Only the bottom of the cinema front changes on the deck. The bridge pier, cap and brace work is separate.
 
-Run `CITY_ATLANTIC_DECK=1 pnpm test:perf` to include the 150 m northeast row. This bakes and builds with the same flag. For an existing archive use the same flag with `--no-build`. The runner checks for the actual parking frame in the main pass. A plain visitor run skips this row and an explicit request with the switch off fails.
+Run `CITY_ATLANTIC_DECK=1 pnpm test:perf` to include the 150 m northeast row. The runner copies the public directory to a temporary directory, dereferencing links. Only that copy receives the flagged bakes and Vite reads the same copy. A failed or interrupted run leaves the visitor placeholders untouched. For an existing archive use the same flag with `--no-build` and a matching prebuilt archive. The runner asks for all main-pass draw owners on this row after sampling, including successful samples, and requires the parking frame to have drawn triangles. A plain visitor run skips this row and an explicit request with the switch off fails.
+
+The 7b03cded9 verification passed on the first attempt. The parking frame ranked 46th, beyond the old short list. The Low frame used 154.1 MiB of geometry and 298 MiB of heap both at peak and after collection. Neither sweep compiled any programs after ready (82 Low, 97 High). The board, east and south placeholder files had identical SHA-256 digests before and after the run. The busiest other processes at startup were textunderstandingd (60%) and mediaanalysisd (56%).
 
 ### Northeast camera
 
-[Before](../log/atlantic-deck/ne-before.png) · [After](../log/atlantic-deck/ne-after.png) · 384 × 692, 28 December 2026 at 14:00 Eastern, `-341,-4465,-154,82,150`. The camera is at z −4592 looking south. The terrain north of it ends at −4900 and the winter tree batch at −4895. Their broad bounding spheres still touched the frustum. The tighter test skips the colour and ink draws for disjoint boxes while leaving shadow maps, picking and the ink registration intact. It follows the terrain mesh through a geometry swap and uses the instance bounds that the seasonal tree builder invalidates.
+[Before](../log/atlantic-deck/ne-before.webp) · [After](../log/atlantic-deck/ne-after.webp) · 384 × 692, 28 December 2026 at 14:00 Eastern, `-341,-4465,-154,82,150`. The camera is at z −4592 looking south. The terrain north of it ends at −4900 and the winter tree batch at −4895. Their broad bounding spheres still touched the frustum. The tighter test skips the colour and ink draws for disjoint boxes while leaving shadow maps, picking and the ink registration intact. It follows the terrain mesh through a geometry swap and uses the instance bounds that the seasonal tree builder invalidates.
 
 | Settled frame | Triangles | Calls | Programs |
 | --- | ---: | ---: | ---: |
@@ -19,6 +21,8 @@ Run `CITY_ATLANTIC_DECK=1 pnpm test:perf` to include the 150 m northeast row. Th
 | With the bounds check | 1,436,090 | 81 | 82 |
 
 In the same session the only RGB differences were inside the performance overlay, x 42–125 and y 11–59. Terrain saved 166,916 triangles and seven instance draws saved 195,592 more. The ceiling is now 1,440,000. [#1390](https://github.com/samsolomon/sim-atlanta/issues/1390) covers the visitor case. The main frame had no shadow update. A forced refresh added 1,314,722 triangles in 93 calls. Two fully behind-camera house batches contributed 38,702 and 36,534 to the shadow map. An offscreen caster can shade a visible receiver, so those draws remain.
+
+The [standalone #1390 turn and shadow proof](https://github.com/samsolomon/sim-atlanta/blob/samsolomon/brookwood-row-cull/docs/handoffs/brookwood-row-cull.md) covers the same Low bounding-box test without the deck. All 46 settled shadow comparisons matched. The ground returned between −97° and −93° and the pullback kept the near and far terrain visible. When #1390 lands, use its Brookwood Station hook once, remove the deck copy and keep the two shell checks on Midtown Upper and Brookwood South. Keep separate measurements for the visitor and feature builds at this camera.
 
 ### First integrated timing before the northeast cut
 
@@ -144,7 +148,7 @@ Both near frames condense to 36 triangles combined past 1,250 m. The two Lab rep
 
 ## Low Midtown comparison
 
-Proof `058acea87` · [Before](../log/atlantic-deck/christmas-before.png) · [After](../log/atlantic-deck/christmas-after.png) · `640,-3150,250,68,220`, 384 × 692, 28 December 2026 at 14:00 Eastern. In one settled City session with the deck on, freeze the clock and animation timestamp. Disable just the two shell draw callbacks, capture, restore them, and capture again. The performance overlay is left visible so the counts can be read. This is a colour-frame comparison outside the timed gate.
+Proof `058acea87` · [Before](../log/atlantic-deck/christmas-before.webp) · [After](../log/atlantic-deck/christmas-after.webp) · `640,-3150,250,68,220`, 384 × 692, 28 December 2026 at 14:00 Eastern. In one settled City session with the deck on, freeze the clock and animation timestamp. Disable just the two shell draw callbacks, capture, restore them, and capture again. The performance overlay is left visible so the counts can be read. This is a colour-frame comparison outside the timed gate.
 
 | Frame | Triangles | Draws | Programs |
 | --- | ---: | ---: | ---: |
@@ -163,9 +167,9 @@ High City views on `7cafeb196`, 28 December 2026 at 14:00 and 22:00 Eastern, cle
 
 | Camera | Day | Night |
 | --- | --- | --- |
-| Landing `-172,-4146,-95,78,230` | ![Landing day](../log/atlantic-deck/high-14-landing.jpg) | ![Landing night](../log/atlantic-deck/high-22-landing.jpg) |
-| Yards `-219,-4094,-67,68,410` | ![Yards day](../log/atlantic-deck/high-14-yards.jpg) | ![Yards night](../log/atlantic-deck/high-22-yards.jpg) |
-| Market `-327,-4075,8,74,180` | ![Market day](../log/atlantic-deck/high-14-market.jpg) | ![Market night](../log/atlantic-deck/high-22-market.jpg) |
+| Landing `-172,-4146,-95,78,230` | ![Landing day](../log/atlantic-deck/high-14-landing.webp) | ![Landing night](../log/atlantic-deck/high-22-landing.webp) |
+| Yards `-219,-4094,-67,68,410` | ![Yards day](../log/atlantic-deck/high-14-yards.webp) | ![Yards night](../log/atlantic-deck/high-22-yards.webp) |
+| Market `-327,-4075,8,74,180` | ![Market day](../log/atlantic-deck/high-14-market.webp) | ![Market night](../log/atlantic-deck/high-22-market.webp) |
 
 The off build, TypeScript, 60 focused tests, bake and 10 replay tests passed. The full-board audit found zero penetrations on 3,024,404 deck-top samples per tier. Its camera sees the distant garage. Running the same solver after moving to the 150 m corner revealed a lip on the western edge of Fowler. In `81381301a` the roadway cut extends under the apron ramp. All ten deck tests passed again. Each tier cleared the same 3,024,404 deck-top samples and all 132,583 close frame samples. Unrelated full-board findings remain.
 
@@ -195,6 +199,9 @@ The following intervals are from the local execution log. The timed price and th
 | Rebased off build, tests, bake and matched northeast proof | 20:19:38–20:20:56 |
 | Rebased production archive, negative flag check and 90 focused tests | 20:21:54–20:22:14 |
 | Rebased replay, 60 City renders and full and near audits | 20:23:07–20:26:52 |
+| Near verification preflight stopped at CPU listing | 20:51:37–20:51:37 |
+| Flagged archive, near verification and program sweeps | 23:26:56–23:29:31 |
+| Gallery compression for both branches | 23:32:16–23:32:18 |
 
 The north and east snapshot `aee65d910` passed TypeScript and 32 focused tests. The south extension `0b443a984` reproduces the combined tree exactly. On the combined City the 150 m audit found zero intersections at both tiers. Each tier sampled 3,073,904 points on the two slabs, 132,583 on the garage frame and 4,512 on the store platform including its underside. Five Low contacts had remained after the first cut. Carrying it 2 m north to z −4280 aligned it with a terrain grid line. The correction used the same triangle and buffer counts.
 
@@ -233,18 +240,18 @@ The first window ran 15:16–15:32 Eastern. It stopped before the candidate nigh
 
 ## City review
 
-Captured in City with clear weather, 28 December 2026 at 14:00 and 22:00 Eastern, speed zero, 1440 × 900. The gallery shows combined head `7cafeb196` with the apartment `bdbe299de`, store `de2012e40` and cinema `0958a400e`. North and east are at `bcd6ce15c`. The combined view includes the south extension and both sides of 17th Street. The office buildings at the bridge are temporary. For the north prototype without these models see commit `1e63b66dc`.
+Captured in City with clear weather, 28 December 2026 at 14:00 and 22:00 Eastern, speed zero, 1440 × 900. The four review angles are published at 900 px wide, supporting views at 720 px and performance comparisons at their original dimensions. The 42 City images and three planning mockups total 1,745,574 bytes as WebP. The gallery shows combined head `7cafeb196` with the apartment `bdbe299de`, store `de2012e40` and cinema `0958a400e`. North and east are at `bcd6ce15c`. The combined view includes the south extension and both sides of 17th Street. The office buildings at the bridge are temporary. For the north prototype without these models see commit `1e63b66dc`.
 
 | Camera and reference | Low day | Low night | High day | High night |
 | --- | --- | --- | --- | --- |
-| [March 2025 aerial](https://atlanta.urbanize.city/sites/default/files/styles/1140w/public/2025-03/AMLI%20Atlantic%20Station%202.jpg) `-287,-4425,-138,79,700` | ![northeast low-14](../log/atlantic-deck/low-14-northeast.jpg) | ![northeast low-22](../log/atlantic-deck/low-22-northeast.jpg) | ![northeast high-14](../log/atlantic-deck/high-14-northeast.jpg) | ![northeast high-22](../log/atlantic-deck/high-22-northeast.jpg) |
-| [20th, January 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.79400,-84.39560&heading=180&pitch=0&fov=100) `-397,-4438,-175,80,620` | ![north low-14](../log/atlantic-deck/low-14-north.jpg) | ![north low-22](../log/atlantic-deck/low-22-north.jpg) | ![north high-14](../log/atlantic-deck/high-14-north.jpg) | ![north high-22](../log/atlantic-deck/high-22-north.jpg) |
-| [Southeast aerial](https://atlanta.urbanize.city/sites/default/files/styles/1140w/public/2025-03/AMLI%20Atlantic%20Station%204.jpg) `-205,-4297,-84,78,820` | ![connector low-14](../log/atlantic-deck/low-14-connector.jpg) | ![connector low-22](../log/atlantic-deck/low-22-connector.jpg) | ![connector high-14](../log/atlantic-deck/high-14-connector.jpg) | ![connector high-22](../log/atlantic-deck/high-22-connector.jpg) |
-| [Market, January 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7941356,-84.3951046&heading=198&pitch=0&fov=95) `-341,-4465,-154,82,150` | ![corner low-14](../log/atlantic-deck/low-14-corner.jpg) | ![corner low-22](../log/atlantic-deck/low-22-corner.jpg) | ![corner high-14](../log/atlantic-deck/high-14-corner.jpg) | ![corner high-22](../log/atlantic-deck/high-22-corner.jpg) |
-| [Fowler, January 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7930111,-84.3938701&heading=215&pitch=8&fov=90) `-223,-4329,-91,74,190` | ![fowler low 14](../log/atlantic-deck/low-14-fowler.jpg) | ![fowler low 22](../log/atlantic-deck/low-22-fowler.jpg) | ![fowler high 14](../log/atlantic-deck/high-14-fowler.jpg) | ![fowler high 22](../log/atlantic-deck/high-22-fowler.jpg) |
-| [Lower driveway](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7927480,-84.3937983&heading=240&pitch=15&fov=80) `-201,-4283,-80,82,150` | ![drive low 14](../log/atlantic-deck/low-14-drive.jpg) | ![drive low 22](../log/atlantic-deck/low-22-drive.jpg) | ![drive high 14](../log/atlantic-deck/high-14-drive.jpg) | ![drive high 22](../log/atlantic-deck/high-22-drive.jpg) |
-| [Store platform, January 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7922335,-84.3936031&heading=270&pitch=22&fov=100) `-194,-4248,-115,80,185` | ![platform low 14](../log/atlantic-deck/low-14-platform.jpg) | ![platform low 22](../log/atlantic-deck/low-22-platform.jpg) | ![platform high 14](../log/atlantic-deck/high-14-platform.jpg) | ![platform high 22](../log/atlantic-deck/high-22-platform.jpg) |
-| [Cinema in August 2023](https://commons.wikimedia.org/wiki/File:Atlantic_Station_Cinema.jpg) and [at dusk](https://hines-assets.s3.amazonaws.com/documents/Atlantic-Station-Leasing-Deck.pdf#page=5) `-430,-4390,0,70,160` | ![regal low 14](../log/atlantic-deck/low-14-regal.jpg) | ![regal low 22](../log/atlantic-deck/low-22-regal.jpg) | ![regal high 14](../log/atlantic-deck/high-14-regal.jpg) | ![regal high 22](../log/atlantic-deck/high-22-regal.jpg) |
+| [March 2025 aerial](https://atlanta.urbanize.city/sites/default/files/styles/1140w/public/2025-03/AMLI%20Atlantic%20Station%202.jpg) `-287,-4425,-138,79,700` | ![northeast low-14](../log/atlantic-deck/low-14-northeast.webp) | ![northeast low-22](../log/atlantic-deck/low-22-northeast.webp) | ![northeast high-14](../log/atlantic-deck/high-14-northeast.webp) | ![northeast high-22](../log/atlantic-deck/high-22-northeast.webp) |
+| [20th, January 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.79400,-84.39560&heading=180&pitch=0&fov=100) `-397,-4438,-175,80,620` | ![north low-14](../log/atlantic-deck/low-14-north.webp) | ![north low-22](../log/atlantic-deck/low-22-north.webp) | ![north high-14](../log/atlantic-deck/high-14-north.webp) | ![north high-22](../log/atlantic-deck/high-22-north.webp) |
+| [Southeast aerial](https://atlanta.urbanize.city/sites/default/files/styles/1140w/public/2025-03/AMLI%20Atlantic%20Station%204.jpg) `-205,-4297,-84,78,820` | ![connector low-14](../log/atlantic-deck/low-14-connector.webp) | ![connector low-22](../log/atlantic-deck/low-22-connector.webp) | ![connector high-14](../log/atlantic-deck/high-14-connector.webp) | ![connector high-22](../log/atlantic-deck/high-22-connector.webp) |
+| [Market, January 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7941356,-84.3951046&heading=198&pitch=0&fov=95) `-341,-4465,-154,82,150` | ![corner low-14](../log/atlantic-deck/low-14-corner.webp) | ![corner low-22](../log/atlantic-deck/low-22-corner.webp) | ![corner high-14](../log/atlantic-deck/high-14-corner.webp) | ![corner high-22](../log/atlantic-deck/high-22-corner.webp) |
+| [Fowler, January 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7930111,-84.3938701&heading=215&pitch=8&fov=90) `-223,-4329,-91,74,190` | ![fowler low 14](../log/atlantic-deck/low-14-fowler.webp) | ![fowler low 22](../log/atlantic-deck/low-22-fowler.webp) | ![fowler high 14](../log/atlantic-deck/high-14-fowler.webp) | ![fowler high 22](../log/atlantic-deck/high-22-fowler.webp) |
+| [Lower driveway](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7927480,-84.3937983&heading=240&pitch=15&fov=80) `-201,-4283,-80,82,150` | ![drive low 14](../log/atlantic-deck/low-14-drive.webp) | ![drive low 22](../log/atlantic-deck/low-22-drive.webp) | ![drive high 14](../log/atlantic-deck/high-14-drive.webp) | ![drive high 22](../log/atlantic-deck/high-22-drive.webp) |
+| [Store platform, January 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7922335,-84.3936031&heading=270&pitch=22&fov=100) `-194,-4248,-115,80,185` | ![platform low 14](../log/atlantic-deck/low-14-platform.webp) | ![platform low 22](../log/atlantic-deck/low-22-platform.webp) | ![platform high 14](../log/atlantic-deck/high-14-platform.webp) | ![platform high 22](../log/atlantic-deck/high-22-platform.webp) |
+| [Cinema in August 2023](https://commons.wikimedia.org/wiki/File:Atlantic_Station_Cinema.jpg) and [at dusk](https://hines-assets.s3.amazonaws.com/documents/Atlantic-Station-Leasing-Deck.pdf#page=5) `-430,-4390,0,70,160` | ![regal low 14](../log/atlantic-deck/low-14-regal.webp) | ![regal low 22](../log/atlantic-deck/low-22-regal.webp) | ![regal high 14](../log/atlantic-deck/high-14-regal.webp) | ![regal high 22](../log/atlantic-deck/high-22-regal.webp) |
 
 The cinema starts on the same 276.25 m plane as the shops. The arch glass glows faintly after dark. The navy marquee changes to dim teal until midnight. The colour and closing time are estimates. The front shares one light draw across three independent ranges for the lamps, screen and lobby. Its placeholder follows the lower entrance instead of carrying the crest across the marquee.
 

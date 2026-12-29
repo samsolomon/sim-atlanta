@@ -8174,7 +8174,7 @@ still drew 2,798,745 triangles in 75 calls. The phone has the final say on the p
 
 ## 2026-12-28 · A street above 20th Street
 
-[The corner in daylight](log/atlantic-deck/high-14-corner.jpg) · [After dark](log/atlantic-deck/high-22-corner.jpg) · [All four views](handoffs/atlantic-deck.md#city-review)
+[The corner in daylight](log/atlantic-deck/high-14-corner.webp) · [After dark](log/atlantic-deck/high-22-corner.webp) · [All four views](handoffs/atlantic-deck.md#city-review)
 
 Atlantic Station's shops stand about nine metres above 20th Street. Our cinema had two different ideas of where the ground was. Its doors followed a fitted floor near the shops, while the walls ran down to the lowest point around the building. Raising the floor alone left those walls in the parking bays.
 
@@ -8184,7 +8184,7 @@ The unchanged ground file still describes the bank. Cutting the drawn terrain ba
 
 ## 2026-12-28 · Two invisible blocks of Midtown
 
-[Before](log/atlantic-deck/christmas-before.png) · [After](log/atlantic-deck/christmas-after.png) · [Camera and comparison](handoffs/atlantic-deck.md#low-midtown-comparison)
+[Before](log/atlantic-deck/christmas-before.webp) · [After](log/atlantic-deck/christmas-after.webp) · [Camera and comparison](handoffs/atlantic-deck.md#low-midtown-comparison)
 
 The Atlantic Station garage reached the other side of 17th Street. To make room for it we looked back from a Christmas camera in Midtown, almost a kilometre away. Two rows of buildings completely outside that narrow phone view still reached the GPU. Each row is 2.8 km wide. The sphere around it can reach right past the camera.
 
@@ -8192,7 +8192,7 @@ Keeping a second, tighter box around those buildings let Low skip 19,164 triangl
 
 ## 2026-12-28 · The climb from 16th Street
 
-[Market by day](log/atlantic-deck/high-14-market.jpg) · [Market at night](log/atlantic-deck/high-22-market.jpg) · [Office base and bridge](handoffs/atlantic-deck.md#south-draft-checks)
+[Market by day](log/atlantic-deck/high-14-market.webp) · [Market at night](log/atlantic-deck/high-22-market.webp) · [Office base and bridge](handoffs/atlantic-deck.md#south-draft-checks)
 
 From the houses on 16th Street, Market climbs almost seven metres to the shops on 17th. The laser survey counted the pavement as part of the building. Following the ground points alone put the street under its own entrance. The two halves of the model now meet at 274.37 m, and the lane beside the arena slopes into Market.
 
@@ -8200,7 +8200,7 @@ The overhead check cleared more than three million samples of the deck top on ea
 
 ## 2026-12-28 · Two ramps at different heights
 
-[Store platform by day](log/atlantic-deck/high-14-platform.jpg) · [The north apron](log/atlantic-deck/high-14-fowler.jpg) · [Cinema at night](log/atlantic-deck/high-22-regal.jpg)
+[Store platform by day](log/atlantic-deck/high-14-platform.webp) · [The north apron](log/atlantic-deck/high-14-fowler.webp) · [Cinema at night](log/atlantic-deck/high-22-regal.webp)
 
 From the Connector, the concrete in front of the department store looks continuous. The round apron is at 274.50 m. The service lane behind the store leads to a second platform at 271.85 m. Its north end falls another 4.40 m to meet the lower road. Five samples on the underside of the ramp still caught the hillside on Low. Moving the cut two metres to the next grid line cleared all five without adding a triangle.
 
@@ -8208,7 +8208,7 @@ The apartment and the store, including the curved platform, cost 2,701 triangles
 
 ## 2026-12-28 · A hillside behind the camera
 
-[Before](log/atlantic-deck/ne-before.png) · [After](log/atlantic-deck/ne-after.png) · [Measurements and camera](handoffs/atlantic-deck.md#northeast-camera)
+[Before](log/atlantic-deck/ne-before.webp) · [After](log/atlantic-deck/ne-after.webp) · [Measurements and camera](handoffs/atlantic-deck.md#northeast-camera)
 
 At 150 m from the garage the phone frame cost 1,798,598 triangles. The visitor build without the deck already used 1,793,440. One reason was a 2.8 km wide stretch of Brookwood Station behind the viewer. A sphere large enough to contain that much ground reached all the way into the picture.
 
