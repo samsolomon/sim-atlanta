@@ -3315,6 +3315,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const sceneTime = options.clockMs();
     if (setRegalClock(sceneTime)) nightDirty = true; // applied next frame
     if (__CITY_STRIP__) bridge?.way?.advanceArmour(sceneTime);
+    if (__CITY_STRIP__) bridge?.runtime.updateStreet(controls.target.x, controls.target.z, sceneTime);
     // Only while the downtown freight train is selected or followed (Sam: ghosts only for a selection).
     const picked = options.follow?.vehicle ?? options.selected?.() ?? null;
     const freightPicked = picked?.kind === 'freight' && String(picked.id).startsWith(FREIGHT_ID);

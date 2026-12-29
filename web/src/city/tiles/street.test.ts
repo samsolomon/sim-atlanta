@@ -1,0 +1,71 @@
+import { MeshLambertMaterial } from 'three';
+import { describe, expect, it } from 'vitest';
+import { signalPhase } from '../traffic-signals';
+import { Street, STREET_CAPS, streetCapacity, streetCost, type StreetSpots } from './street';
+import spots from './street-spots.json';
+
+const flat = new Map([['a', { groundAt: (x: number, z: number) => x >= 0 && x <= 800 && z >= -8000 && z <= -7200 ? 10 : null }]]);
+const source: StreetSpots = {
+  lamps: [[100, -7500, 0], [400, -7500, 90], [2000, -7500, 0]],
+  signals: [{ key: '200,-7500', heads: [[200, -7500, 0, 0], [210, -7510, 90, 1]] }],
+};
+const triangles = (s: Street) => s.mesh.geometry.drawRange.count / 3;
+
+describe('strip lamps and signals', () => {
+  it('holds the triangle caps in one draw', () => {
+    // 100 lamps of 20 triangles and 33 heads of 24 on Low; 545 of 22 and 100 of 24 on High.
+    expect(streetCapacity('low').triangles).toBe(2000 + 33 * 24);
+    expect(streetCapacity('high').triangles).toBe(545 * 22 + 2400);
+    expect(545 * 22).toBeLessThanOrEqual(12_000);
+    expect(STREET_CAPS.low.heads * 24).toBeLessThanOrEqual(800);
+    for (const tier of ['low', 'high'] as const) {
+      expect(streetCost(tier).draws).toBe(1);
+      expect(streetCapacity(tier).vertices).toBeLessThan(65536);
+    }
+  });
+
+  it('stands spots on loaded ground only and recolours a head with its phase', () => {
+    const street = new Street('low', new MeshLambertMaterial(), flat, source);
+    street.update(100, -7500, 0);
+    // Two lamps are on the loaded square, the third is not.
+    expect(triangles(street)).toBe(2 * 20 + 2 * 24);
+    const p = street.mesh.geometry.attributes.position;
+    expect(p.getY(0)).toBeGreaterThanOrEqual(10);
+    const colour = street.mesh.geometry.attributes.color;
+    const style = street.mesh.geometry.attributes.aStyle;
+    const head = Array.from({ length: style.count }, (_, i) => i).find(i => style.getX(i) === -5)!;
+    const seen = new Set<string>();
+    for (let t = 0; t < 84; t++) {
+      street.update(100, -7500, t);
+      const want = signalPhase('200,-7500', 0, t);
+      const rgb = [colour.getX(head), colour.getY(head), colour.getZ(head)];
+      expect(rgb[1] > rgb[0]).toBe(want === 'green');
+      seen.add(want);
+    }
+    expect([...seen].sort()).toEqual(['amber', 'green', 'red']);
+    street.dispose();
+  });
+
+  it('keeps the nearest lamps when the cap bites', () => {
+    const many: StreetSpots = { lamps: Array.from({ length: 300 }, (_, i) => [i, -7500, 0]), signals: [] };
+    const street = new Street('low', new MeshLambertMaterial(), flat, many);
+    street.update(299, -7500, 0);
+    expect(triangles(street)).toBe(2000);
+    const p = street.mesh.geometry.attributes.position;
+    let min = Infinity;
+    for (let i = 0; i < street.mesh.geometry.drawRange.count; i++) min = Math.min(min, p.getX(street.mesh.geometry.index!.getX(i)));
+    expect(min).toBeGreaterThan(198);
+  });
+
+  it('ships spots inside the strip with signals on the main roads', () => {
+    const inside = ([x, z]: number[]) => x >= -1000 && x < 3500 && z >= -11300 && z < -6500;
+    expect(spots.lamps.length).toBeGreaterThan(800);
+    expect(spots.lamps.every(inside)).toBe(true);
+    expect(spots.signals.length).toBeGreaterThan(20);
+    for (const c of spots.signals) {
+      expect(c.heads.length).toBeGreaterThan(0);
+      expect(c.heads.length).toBeLessThanOrEqual(4);
+      expect(c.heads.every(h => inside(h) && (h[3] === 0 || h[3] === 1))).toBe(true);
+    }
+  });
+});

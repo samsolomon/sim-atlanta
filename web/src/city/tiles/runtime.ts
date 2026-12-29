@@ -7,6 +7,7 @@ import { railCut } from './north-track';
 import { yieldArmourCoarse } from './armour-ground';
 import { NearTrees, readGrove, treeCap, treeCost, type Grove } from './near-trees';
 import { decodeStyles } from './paint';
+import { Street, streetCost } from './street';
 import { RailArea } from './rail-area';
 import { farCrownDay } from '../../landscape/far-crown';
 import { circleRecords, replayBytes, type Reload } from './crowns';
@@ -92,6 +93,11 @@ export class StripRuntime {
     this.day = farCrownDay(day);
     this.atlas?.crowns?.setDay(this.day);
     this.atlas?.skyline.setDay(this.day);
+  }
+  private street?: Street;
+  /** Lamps and signals follow the camera target, and signal heads the scene clock. */
+  updateStreet(x: number, z: number, clockMs: number) {
+    this.street?.update(x,z,(clockMs-Date.UTC(2026,0,1))/1000);
   }
   private current?: Group;
   armourYard = false;
@@ -286,6 +292,9 @@ export class StripRuntime {
     const view = !overview && this.host.packing ? this.treeView : undefined;
     const tier = this.selection.tier;
     let cap = 0;
+    // Taken before the trees, so they give way to it.
+    const lit = !overview && !!this.host.packing;
+    if (lit) Object.assign(resident,sum([resident,streetCost(tier)]));
     if (view) {
       const count = items.reduce((n,item,i)=>n+(tier==='high' && i<2 ? 2304 : item.row.crowns),0);
       if (rows.some(r=>r.coverage[3]===strip.mask[3]))
@@ -304,9 +313,12 @@ export class StripRuntime {
       const areas = new Map<string, RailArea>();
       const groves: Grove[] = [];
       let trees: NearTrees | undefined;
+      let street: Street | undefined;
       const release: (() => void)[] = [];
       const dispose = () => {
         group.removeFromParent();
+        street?.dispose();
+        if (this.street === street) this.street = undefined;
         trees?.dispose();
         if (trees && this.trees===trees) {
           this.trees = undefined;
@@ -414,6 +426,11 @@ export class StripRuntime {
             trees.setSeason(this.nearDay);
             this.trees = trees;
             view.changed();
+          }
+          if (lit) {
+            street = new Street(tier,this.host.masses,areas);
+            group.add(street.mesh);
+            this.street = street;
           }
           this.host.root.add(group);
           this.current = group;
