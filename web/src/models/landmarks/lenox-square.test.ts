@@ -1,6 +1,7 @@
-import { InstancedMesh, Mesh, Raycaster, Vector3 } from 'three';
+import { Box3, InstancedMesh, Mesh, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
+import { createLenoxSquare, lenoxGround } from './lenox-square';
 
 const price = (id: 'lenox-square' | 'lenox-square-far', low: boolean) => {
   const scene = createLandmarkScene(id, low);
@@ -51,5 +52,27 @@ describe('Lenox Square lab model', () => {
     expect(staged).toBeGreaterThan(0);
     expect(scene.triangles).toBe(drawn);
     scene.dispose();
+  });
+});
+
+describe('Lenox Square placed form', () => {
+  const footing = (u: number, v: number) => lenoxGround(u, v) - .8;
+  it('has no stage or instances, and only its walls move down', () => {
+    for (const far of [false, true]) {
+      const lab = createLenoxSquare(true, far).group, placed = createLenoxSquare(true, far, { footing }).group;
+      placed.traverse(object => {
+        expect(object.userData.labOnly).toBeUndefined();
+        expect(object).not.toBeInstanceOf(InstancedMesh);
+      });
+      const range = (group: typeof lab) => {
+        const box = new Box3();
+        group.traverse(object => {
+          if (object instanceof Mesh && !(object instanceof InstancedMesh) && !object.userData.labOnly) box.expandByObject(object);
+        });
+        return box;
+      };
+      expect(range(placed).max.y).toBeCloseTo(range(lab).max.y, 1);
+      if (far) expect(range(placed).min.y).toBeCloseTo(range(lab).min.y - .8, 1);
+    }
   });
 });

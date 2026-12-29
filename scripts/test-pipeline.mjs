@@ -32,6 +32,8 @@ run(['-m', 'unittest', 'test_gate_sites']);
 run(['-m', 'unittest', 'test_south_rows']);
 // The strip's atlas-pool and tile checks (web/scripts/tiles).
 run(['-m', 'unittest', 'test_tile_strip']);
+// Strip shells that modelled landmarks replace (tile_strip_skip.json).
+run(['-m', 'unittest', 'test_tile_skip']);
 run(['-m', 'unittest', 'test_tile_lid']);
 // The strip ground seated under GA 400 and the open MARTA track.
 run(['-m', 'unittest', 'test_tile_ground']);
