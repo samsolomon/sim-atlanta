@@ -25,14 +25,15 @@ ROAD, RAIL, TRACK = 7.125, 8, 5
 COMMON = [('set', -8106, -8247), ('cap', -8247, -8297), ('set', -8297, -8659)]
 RED = [('cap', -8659, -9478)]        # Canterbury deck. The walled bank beyond it is a track mesh.
 # From the track owner: west, then east. The 3 m caps just inside the Lenox tunnel's mouths are from the stations
-# owner: the ground there may only come down, so it cannot stand in a portal.
-GOLD = [[('cap', -8659, -9922), ('set', -9922, -10054), ('cap', -10054, -10057), ('cap', -10336, -10339), ('set', -10339, -12000)],
+# owner: the ground there may only come down, so it cannot stand in a portal. The west one at the southwest mouth is
+# 2.8 m: at 3 m it also pulled down the ground under the drive that crosses behind the headwall.
+GOLD = [[('cap', -8659, -9922), ('set', -9922, -10054), ('cap', -10054, -10056.8), ('cap', -10336, -10339), ('set', -10339, -12000)],
         [('cap', -8659, -9920), ('set', -9920, -10048), ('cap', -10048, -10051), ('cap', -10324, -10327), ('set', -10327, -12000)]]
 BALLAST, PAIR = 1.6, 4.5             # half width of one track's ballast, and of both from their midline
 # Track in the open, on a deck or in a tunnel's mouth, where the far ground has to stay below the bed. The Gold spans
 # end where the caps inside the Lenox mouths do. West, then east.
 FAR = {'Red': ('RED', [[(-8106, -12000)]]*2),
-       'Gold': ('GOLD', [[(-8659, -10057), (-10336, -12000)], [(-8659, -10051), (-10324, -12000)]])}
+       'Gold': ('GOLD', [[(-8659, -10056.8), (-10336, -12000)], [(-8659, -10051), (-10324, -12000)]])}
 # Bare steps the cuts leave, as stations. Empty since the road pack draws a wall at each one.
 UNWALLED = []
 OPEN = 1190                          # the median is open track from here to the strip edge
