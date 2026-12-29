@@ -244,7 +244,7 @@ def reserve(sites, left, top, grid, image):
     # The signed road and track levels go on last. Nodes outside their runs keep the rules above.
     before = np.rint(world)
     grid[:] = np.rint(correct(world,left,top))
-    dz,dx = slopes(before,grid,top)
+    dz,dx = slopes(before,grid,top,left)
     norm = np.stack([-dx,np.ones_like(dx),-dz],axis=-1)
     norm /= np.linalg.norm(norm,axis=-1,keepdims=True)
     return records, np.rint(norm*32767).astype('<i2'), pixels

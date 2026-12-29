@@ -75,7 +75,18 @@ class GroundTest(unittest.TestCase):
         fixed = correct(world, left, top, shipped)
         j, i = np.where(fixed != world)
         # Join (-6500), Lindbergh (-7735) and Armour Yard lie south of the first run.
-        self.assertLess(top+5*j.max(), -8100)
+        # Of the squares from there on only 0/42/30 may change, and only inside the box the table names.
+        x, z = left+5*i, top+5*j
+        opened = shipped['opened']
+        self.assertEqual((opened['square'], opened['bounds']), ('0/42/30', [3100, 3210, -7715, -7610]))
+        self.assertTrue(opened['reason'])
+        west, east, north, south = opened['bounds']
+        low = z >= -8100
+        self.assertTrue(low.any())
+        self.assertTrue(((x >= west) & (x <= east) & (z >= north) & (z <= south))[low].all())
+        pinned = re.findall(r"\['(0/\d+/\d+)','[0-9a-f]{64}'", (Path(__file__).parents[2]/'web/src/city/tiles/north-track.ts').read_text())
+        self.assertEqual(len(pinned), 2)
+        self.assertNotIn('0/42/30', pinned)         # City pins these squares' ground
         self.assertGreater(left+5*i.min(), 1900)
         # The audit agrees with the bake about which nodes a run seats and which it leaves alone.
         x, z = np.meshgrid(left+5*np.arange(901), top+5*np.arange(961))
@@ -162,13 +173,25 @@ class GroundTest(unittest.TestCase):
         before = np.rint(rng.normal(2700, 20, (41, 30)))
         after = before.copy()
         after[19, 5:9] -= 25                      # z -8105, the last corrected row
-        new, old, plain = slopes(before, after, -8200), *(np.array(np.gradient(g*.1, 5)) for g in (before, after))
+        new, old, plain = slopes(before, after, -8200, 0), *(np.array(np.gradient(g*.1, 5)) for g in (before, after))
         np.testing.assert_array_equal(new[:, 20:], old[:, 20:])
         np.testing.assert_array_equal(new[:, :20], plain[:, :20])
         self.assertTrue((plain[:, 20] != old[:, 20]).any())
         after[20, 5] -= 1
         with self.assertRaises(ValueError):
-            slopes(before, after, -8200)
+            slopes(before, after, -8200, 0)
+
+    def test_only_the_opened_square_may_change_south_of_it(self):
+        before = np.full((40, 40), 2600.)
+        for left, top, allowed in ((3100, -7750, True), (3025, -7750, True), (3135, -7750, True), (3020, -7750, False), (3140, -7750, False), (3100, -7820, False), (3100, -7705, False)):
+            after = before.copy()
+            after[20, 15] -= 50
+            if allowed:
+                new = slopes(before, after, top, left)
+                np.testing.assert_array_equal(new, np.array(np.gradient(after*.1, 5)))
+            else:
+                with self.assertRaises(ValueError):
+                    slopes(before, after, top, left)
 
     def test_a_rebake_drops_an_old_far_mesh(self):
         import tempfile
@@ -180,6 +203,100 @@ class GroundTest(unittest.TestCase):
             self.assertEqual(len(list(out.iterdir())), 4)
             far_files(out, '0-41-27', None)
             self.assertEqual([p.name for p in out.iterdir()], ['800.coarse'])
+
+    def test_the_financial_center_court_is_level_at_296_and_moves_nothing_else(self):
+        """The lobby glass of web/scripts/tiles/roads/afc-facade.ts starts at 296.3 m, 0.6 m in to 3 m out from the wall."""
+        full = json.loads(tile_ground.TABLE.read_text())
+        bare = dict(full, runs=[r for r in full['runs'] if r['id'] != 'Financial Center court'])
+        self.assertEqual(len(full['runs'])-len(bare['runs']), 1)
+        afc = json.loads((Path(__file__).parents[1]/'prototypes/ga400/afc.json').read_text())
+        west, east = (np.array(afc['towers'][2]['ring'][k]) for k in (2, 1))
+        long = np.hypot(*(east-west))
+        along = (east-west)/long
+        out = np.array([along[1], -along[0]])
+        left, top = 2100, -10450
+        x, z = np.meshgrid(np.arange(81), np.arange(61))
+        for ground in (2990+x*0, 2940+(x+2*z) % 90):               # flat, and rough from 294 to 303 m
+            before = np.rint(correct(ground.astype(float), left, top, bare))
+            after = np.rint(correct(ground.astype(float), left, top, full))
+            for u in np.linspace(long/6-.9, long-9, 60):
+                for d in np.linspace(-.6, 3, 13):
+                    at = west+along*u+out*d-(left, top)
+                    self.assertAlmostEqual(sample(after, *at)/10, 296, delta=.05)
+            j, i = np.nonzero(after != before)
+            self.assertTrue(len(j))
+            spots = np.c_[left+5*i, top+5*j]-west
+            self.assertTrue((np.abs(spots@along-long/2) < long/2+12).all() and (np.abs(spots@out) < 12).all())
+        # It stays clear of every road and track, so their levels cannot move.
+        run = next(r for r in full['runs'] if r['id'] == 'Financial Center court')
+        court = sh.LineString([p[:2] for p in run['points']]).buffer(run['reach']+tile_ground.DIAGONAL)
+        for r in bare['runs']:
+            self.assertGreater(court.distance(sh.LineString([p[:2] for p in r['points']])), 0, r['id'])
+
+    def test_ga_13_runs_level_under_i_85(self):
+        """Surveyed at 253.2 and 253.6 m on one side and 250.9 and 251.1 m on the other, with a 7 m bank left between."""
+        full = json.loads(tile_ground.TABLE.read_text())
+        run = next(r for r in full['runs'] if r['id'] == 'GA 13 under I-85')
+        bare = dict(full, runs=[r for r in full['runs'] if not r['id'].startswith('GA 13')])
+        ways = json.loads((Path(__file__).parents[1]/'prototypes/ga400/axes.json').read_text())
+        left, top = 3050, -7800
+        x, z = np.meshgrid(np.arange(61), np.arange(61))
+        a, b = (np.array(p) for p in run['points'])
+        way = (b-a)[:2]/np.hypot(*(b-a)[:2])
+        along = (np.stack([left+5*x, top+5*z], -1)-a[:2])@way
+        ground = 2532-25*np.clip(along/118, 0, 1)+70*np.exp(-((along-58)/20)**2)
+        before, after = (np.rint(correct(ground, left, top, t)) for t in (bare, full))
+        for key in ('28686210', '964622427'):
+            line, last, high = sh.LineString(ways[key]['pts']), None, 0
+            for s in np.arange(0, line.length, 2):
+                p = line.interpolate(s)
+                if not 5 < (np.array([p.x, p.y])-a[:2])@way < np.hypot(*(b-a)[:2])-5:
+                    continue
+                level = sample(after, p.x-left, p.y-top)/10
+                high = max(high, sample(before, p.x-left, p.y-top)/10-level)
+                self.assertTrue(250.3 < level < 253.7, (key, s, level))
+                if last is not None:
+                    self.assertLess(abs(level-last), .16, (key, s))        # 8% over 2 m
+                last = level
+            self.assertGreater(high, 5, key)
+        area = sh.LineString([a[:2], b[:2]]).buffer(run['reach']+tile_ground.DIAGONAL)
+        for r in bare['runs']:
+            self.assertGreater(area.distance(sh.LineString([p[:2] for p in r['points']])), 0, r['id'])
+
+    def test_ga_13_meets_the_old_ground_without_a_step(self):
+        """On the real ground, out past both ends of the cut, across the lanes and up the banks."""
+        home = Path(__file__).parents[1]/'prototypes/ga400'
+        bare = json.loads((home/'ga13-bare.json').read_text())
+        ways = json.loads((home/'axes.json').read_text())
+        full, left, top, nodes = json.loads(tile_ground.TABLE.read_text()), bare['left'], bare['top'], np.array(bare['nodes'], float)
+        without = lambda word: dict(full, runs=[r for r in full['runs'] if not (r['id'].startswith('GA 13') and word in r['id'])])
+
+        def steepest(table, sides):
+            """Percent over 2 m along both roads, this far to each side of the middle."""
+            grid, worst, seen = np.rint(correct(nodes, left, top, table)), 0, 0
+            for key in ('28686210', '964622427'):
+                for side in sides:
+                    line = sh.LineString(ways[key]['pts'])
+                    line = line.offset_curve(side) if side else line
+                    level = [sample(grid, p.x-left, p.y-top)/10 for p in (line.interpolate(s) for s in np.arange(0, line.length))
+                             if 3092 < p.x < 3218 and -7728 < p.y < -7597]
+                    seen += len(level)
+                    worst = max(worst, np.abs(np.array(level[2:])-level[:-2]).max()*50)
+            self.assertGreater(seen, 200)
+            return worst
+        self.assertLess(steepest(full, (-6, -4, 0)), 12)
+        self.assertGreater(steepest(without(' end'), (0,)), 14)
+        # The outer lanes, and then the outer edge where the bank begins.
+        self.assertLess(steepest(full, (4,)), 17)
+        self.assertLess(steepest(full, (6,)), 30)
+        self.assertGreater(steepest(without(' shoulder'), (4,)), 20)
+        self.assertGreater(steepest(without(''), (4, 6)), 100)
+
+        def bank(table):
+            grid = correct(nodes, left, top, table)[17:39, 10:33]        # the box
+            return max(np.abs(np.diff(grid, axis=k)).max() for k in (0, 1))/50
+        self.assertLess(bank(full), 1)
+        self.assertGreater(bank(without('bank')), 1.3)
 
     def test_bare_steps_stay_behind_the_strip_switch(self):
         """The cuts leave steps up to 10 m. Their walls (step c) empty the list before the strip can open."""

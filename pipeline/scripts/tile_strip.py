@@ -17,12 +17,13 @@ import downtown_terrain as dt
 import expanded_canopy as ec
 import tile_surface as surface
 from tile_footprints import PLAZA, WINGS, ANNEX, UPTOWN, plaza_box, restore
-from tile_paving import intervals, parking, streets
+from tile_paving import forecourts, intervals, parking, streets
 from tile_finish import finish, fixtures, unit, spread, linear, STONE, FLAT
 import vignette_trees as vt
 from tile_release import canonical, digest, validate
 from tile_world import BOARD, coverage
 from tile_ground import far_ids, far_mesh
+from tile_lid import stand
 from tile_reserves import reserve, sites
 from tile_skip import require_all, skipped
 
@@ -173,6 +174,7 @@ def _bake(archive, index, out):
     grade = np.array(image)
     grade[paved] = (118,120,124)
     grid, normals = surface.surface(Image.fromarray(grade), dem)
+    forecourts(image,l,t)
     reservations, normals, pixels = reserve(civil,l,t,grid,image)
     (out/'reserves.json').write_bytes(canonical(reservations))
     image = Image.fromarray(pixels)
@@ -266,13 +268,16 @@ def _bake(archive, index, out):
             decisions.append(decision)
             print('Civil footprint', json.dumps(decision, sort_keys=True))
         # Keep all pieces under the original owner, including overhangs.
+        placed = []
         for piece, level in pieces:
-            cell = owner(u, v, piece.bounds)
             base = height(u, v)
             if piece is not g or level is not None:
                 # A clipped centroid can lie in the excavation. Seat the
                 # restored walls at the lowest sampled edge instead.
                 base = min(height(x,z) for x,z in piece.exterior.coords)
+            placed.append((piece, base, level))
+        for piece, base, level in stand(g, props['height'] or (props['num_floors'] or 2)*3.2, placed):
+            cell = owner(u, v, piece.bounds)
             emit(cell, props, piece, base, level)
             if props['id'] == PLAZA and level == 379.2:
                 cap = sh.set_precision(plaza_box(-12,-8,18,14),.01)
