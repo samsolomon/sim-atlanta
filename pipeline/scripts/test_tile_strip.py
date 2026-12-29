@@ -193,7 +193,9 @@ class CivilBuildingTest(unittest.TestCase):
         parts = [e for e in entries if e['action']=='over-tunnel']
         self.assertCountEqual([e['id'] for e in parts], [PLAZA,WINGS,WINGS,ANNEX])
         # Six roofs from five ground footprints and one mechanical room.
-        openings = [sh.geometry.shape(r['footprint']) for r in json.loads((world/'reserves.json').read_bytes())
+        # The tower stands over the approach cut's inner end, so only the cut beyond the mouth is open.
+        openings = [sh.geometry.shape(r['footprint']).intersection(beyond_mouth()) if r['part']=='eastPortal'
+                    else sh.geometry.shape(r['footprint']) for r in json.loads((world/'reserves.json').read_bytes())
                     if r['site']=='Lenox' and r['part']!='tunnel']
         levels = {}
         for ring,base,*_ in lenox['buildings']:

@@ -6,3 +6,5 @@ Branch `samsolomon/lenox-bake2-inputs`, on main b6860ca42. It carries the GA 400
 - **Resurgens Plaza reaches the northeast mouth.** The `eastPortal` reservation cut its east wing back 10 m from the mouth, though its mapped outline reaches it. The wing now stops 3 m inside, just behind the dark face at the back of the portal.
 
 The 31 runs already on main are unchanged in `tile_ground.json`, which was regenerated from the same pinned track file (`fb24db5a7`). If the table is regenerated from the track owner's rounded rails (`4a652447a`), keep both changes. They do not depend on the rails.
+
+**Trial bake, 29 December 2026.** One bake of this branch on repin2's inputs. Only squares 0/41/27 and 0/42/27 changed ground. The strip audit and the world tests pass on it. Three of the audit's fixed checkpoints moved by 0.1 to 0.2 m and are updated: one from the hill, two from the caps. Not run: the repeat bake, track clearance and the ground audit in City.
