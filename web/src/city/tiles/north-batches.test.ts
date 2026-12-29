@@ -56,7 +56,15 @@ it('prices three separated luminous panes on each Low side and keeps the car pit
   const g = cq400LowGeometry();
   const {position,aKind} = g.attributes;
   expect(position.count/3).toBe(64);
-  const panes = Array.from({length:position.count/6},(_,i)=>6*i).filter(i=>aKind.getX(i)===3);
+  const faces = Array.from({length:position.count/6},(_,i)=>6*i);
+  const lamps = faces.filter(i=>aKind.getX(i)===8);
+  expect(lamps).toHaveLength(2);
+  expect(position.getX(lamps[0]+1)).toBeLessThan(-1);
+  expect(position.getX(lamps[1])).toBeGreaterThan(1);
+  const glass = faces.filter(i=>aKind.getX(i)===7);
+  expect(glass).toHaveLength(1);
+  expect(position.getZ(glass[0])-position.getZ(glass[0]+2)).toBeGreaterThan(1);
+  const panes = faces.filter(i=>aKind.getX(i)===3);
   expect(panes).toHaveLength(6);
   for (const sign of [-1,1]) {
     const spans = panes.filter(i=>Math.sign(position.getX(i))===sign)

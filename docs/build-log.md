@@ -8329,6 +8329,6 @@ At Buckhead, a one-metre camera step could move half the picture. The road belon
 
 ### 2026-12-29 · Counting trains before simplifying them
 
-A rush-hour view at Lindbergh could contain eight trains. Five belonged to the yard and already had their own models. Across 28,800 seconds of Red and Gold service, the busiest passenger view held three sets. Keeping those three at full detail and drawing every distant car in 64 triangles freed 14,080 triangles in the Low strip budget. Three separated panes per side brought the light in a matched night view within 1% of the full car.
+A rush-hour view at Lindbergh could contain eight trains. Five belonged to the yard and already had their own models. Across 28,800 seconds of Red and Gold service, the busiest passenger view held three sets. Keeping those three at full detail and drawing every distant car in 64 triangles freed 14,080 triangles in the Low strip budget. A side view hid a problem that showed up on approach. The cab went dark at the switch. Angling the windscreen and separating the corner lamps kept the light visible without spending another triangle.
 
 [Watch the train cross 1,000 m](log/buckhead-low-trains/switch.mp4) or [compare both bodies](log/buckhead-low-trains/panes.webp).
