@@ -38,10 +38,10 @@ NORTH, EAST, PAST = -11300, 3500, 20  # the strip's edges, and how far a run tha
 
 # GA 13 under I-85. The survey's bare ground keeps the I-85 embankment across it, 7 m up, though both roadways are
 # measured on either side. Midway between them, [x, z, level], with one reach over both and their shoulders.
-GA13, GA13_REACH = [(3196.5, -7708, 253.2), (3121, -7618, 250.7)], 16
+GA13, GA13_REACH = [(3196.5, -7708, 253.2), (3121, -7618, 251.0)], 16
 BANK = [(2*i, 1.5*i) for i in range(1, 7)]   # beside it the ground climbs 1.5 m every 2 m, up to the old bank
 # The one square south of tile_ground.SOUTH whose ground may change, and where in it.
-OPENED = {'square': '0/42/30', 'bounds': [3115, 3205, -7715, -7610],
+OPENED = {'square': '0/42/30', 'bounds': [3105, 3205, -7715, -7610],
           'reason': 'GA 13 passes under I-85 here, and the bare ground still had a 7 m bank across it.'}
 
 

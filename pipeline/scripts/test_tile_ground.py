@@ -78,7 +78,7 @@ class GroundTest(unittest.TestCase):
         # Of the squares from there on only 0/42/30 may change, and only inside the box the table names.
         x, z = left+5*i, top+5*j
         opened = shipped['opened']
-        self.assertEqual((opened['square'], opened['bounds']), ('0/42/30', [3115, 3205, -7715, -7610]))
+        self.assertEqual((opened['square'], opened['bounds']), ('0/42/30', [3105, 3205, -7715, -7610]))
         self.assertTrue(opened['reason'])
         west, east, north, south = opened['bounds']
         low = z >= -8100
@@ -183,7 +183,7 @@ class GroundTest(unittest.TestCase):
 
     def test_only_the_opened_square_may_change_south_of_it(self):
         before = np.full((40, 40), 2600.)
-        for left, top, allowed in ((3100, -7750, True), (3035, -7750, False), (3135, -7750, False), (3100, -7820, False), (3100, -7705, False)):
+        for left, top, allowed in ((3100, -7750, True), (3025, -7750, False), (3135, -7750, False), (3100, -7820, False), (3100, -7705, False)):
             after = before.copy()
             after[20, 15] -= 50
             if allowed:
