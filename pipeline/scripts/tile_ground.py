@@ -157,15 +157,20 @@ def far_points(rail):
 
 
 
-def slopes(before, after, top):
+def slopes(before, after, top, left, table=None):
     """Slopes for the corrected ground. From SOUTH on they stay as they were: City refuses to open if the
-    Lindbergh squares' ground changes by a byte (checkRailTerrain), and their edge row borders a corrected one."""
+    Lindbergh squares' ground changes by a byte (checkRailTerrain), and their edge row borders a corrected one.
+    The table's `opened` box is the exception. City does not pin that square, and its edge stays as it was."""
     new, old = (np.array(np.gradient(np.asarray(g, float)*.1, 5)) for g in (after, before))
     first = (SOUTH-top)//5
     if first < len(after):
-        if (np.asarray(before)[max(first, 0):] != np.asarray(after)[max(first, 0):]).any():
+        x, z = np.meshgrid(left+5*np.arange(new.shape[2]), top+5*np.arange(new.shape[1]))
+        west, east, north, south = (table or json.loads(TABLE.read_text()))['opened']['bounds']
+        away = np.maximum(np.maximum(west-x, x-east), np.maximum(north-z, z-south))
+        if (np.asarray(before) != np.asarray(after))[(z >= SOUTH) & (away > 0)].any():
             raise ValueError('The ground changed south of the Lindbergh edge')
-        new[:, max(first, 0):] = old[:, max(first, 0):]
+        held = (z >= SOUTH) & (away > 5)           # a slope looks one node to each side
+        new[:, held] = old[:, held]
     return new
 
 
