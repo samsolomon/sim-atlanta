@@ -1,4 +1,6 @@
 """World-space City paint for the optional strip. All distances are metres."""
+import json
+from pathlib import Path
 from math import dist, hypot
 import numpy as np
 import shapely as sh
@@ -11,6 +13,7 @@ from tile_surface import WIDTH
 
 STREETS = {'residential', 'unclassified', 'tertiary', 'secondary', 'primary', 'trunk'}
 PATHS = {'footway', 'pedestrian', 'steps', 'cycleway', 'path'}
+LOT = '#76787c'         # Midtown's parking lots, ground-map.ts
 MALL = sh.box(2180, -10800, 3210, -9630)
 
 
@@ -41,6 +44,18 @@ def parking(roads, land, buildings, reservations, trees):
     return lots.intersection(paved).difference(sh.union_all(avoid))
 
 
+def forecourts(image, left, top):
+    """Pave the two malls' lots, drives and aprons, around their planted beds.
+
+    Colour only: call it once the ground heights are cut. These are not `parking` lots, which also grade the
+    ground and place lamps. The streets, bays and stations are painted over it.
+    """
+    malls = json.loads(Path(__file__).with_name('tile_malls.json').read_text())['malls']
+    areas = [(sh.Polygon(p[0], p[1:]), 1) for m in malls for p in m['rings']]
+    mask = rasterize(areas, out_shape=image.size[::-1], transform=Affine.translation(left-.5, top-.5), dtype='uint8')
+    image.paste(LOT, mask=Image.fromarray(mask*255))
+
+
 def road_width(r):
     return 6.5 if r['cls']=='motorway' and r['sub']=='link' else WIDTH.get(r['cls'],4)
 
@@ -54,7 +69,7 @@ def streets(image, roads, lots, left, top):
            if not r['raised'] and r['cls'] not in PATHS]
     if not lots.is_empty:
         spaces=rasterize([(lots,1)],out_shape=(h,w),transform=tx,dtype='uint8')
-        image.paste('#76787c',mask=Image.fromarray(spaces*255))
+        image.paste(LOT,mask=Image.fromarray(spaces*255))
         paths.append((lots,1))
     grade=rasterize(paths,out_shape=(h,w),transform=tx,dtype='uint8') if paths else np.zeros((h,w),'u1')
     # All casings before treads. Filter the entire street layer before cutting leaves.

@@ -17,7 +17,7 @@ import downtown_terrain as dt
 import expanded_canopy as ec
 import tile_surface as surface
 from tile_footprints import PLAZA, WINGS, ANNEX, UPTOWN, plaza_box, restore
-from tile_paving import intervals, parking, streets
+from tile_paving import forecourts, intervals, parking, streets
 from tile_finish import finish, fixtures, unit, spread, linear, STONE, FLAT
 import vignette_trees as vt
 from tile_release import canonical, digest, validate
@@ -163,6 +163,7 @@ def _bake(archive, index, out):
     grade = np.array(image)
     grade[paved] = (118,120,124)
     grid, normals = surface.surface(Image.fromarray(grade), dem)
+    forecourts(image,l,t)
     reservations, normals, pixels = reserve(civil,l,t,grid,image)
     (out/'reserves.json').write_bytes(canonical(reservations))
     image = Image.fromarray(pixels)
