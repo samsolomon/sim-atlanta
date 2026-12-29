@@ -74,7 +74,8 @@ function pick<T>(options: readonly (readonly [T, number])[], at: number): T {
  * Park cars in a lot. The `share` best stalls are taken: near an entrance scores high, then the
  * clumps, then chance. One stall in eleven stays empty even in a full row, and three cars in ten
  * stand nose out. A body longer than its stall is never put there, nor one on an `avoid` circle
- * (x, z, radius: lamp bases and tree trunks). `ground` gives surface heights, so cars tilt with a slope.
+ * (x, z, radius: lamp bases and tree trunks). `ground` gives surface heights, so cars tilt with a slope
+ * and none stands where it is over `PARKED_STEEPEST`.
  */
 export function parkCars(stalls: readonly Stall[], { share, entrances = [], avoid = [], ground, seed, tier }: {
   share: number; avoid?: readonly (readonly [number, number, number])[]; ground?: (x: number, z: number) => number | null; entrances?: readonly (readonly [number, number])[]; seed: number; tier: 'low' | 'high';
@@ -113,9 +114,10 @@ export function parkCars(stalls: readonly Stall[], { share, entrances = [], avoi
     const out = parkHash(i, seed + 5) < .3 ? -1 : 1, [a, b, c] = [6, 7, 8].map(n => parkHash(i, seed + n) - .5);
     // The far end stays 5 cm inside the line, so a long truck stands out into the aisle, not into the car behind.
     const along = Math.min(b * .3, stall.depth / 2 - OUTLINES[body].half - .05);
-    last = { body, paint, x: stall.x + a * .24 * stall.dz + along * stall.dx, y: stall.y, z: stall.z - a * .24 * stall.dx + along * stall.dz,
+    const car: ParkedCar = { body, paint, x: stall.x + a * .24 * stall.dz + along * stall.dx, y: stall.y, z: stall.z - a * .24 * stall.dx + along * stall.dz,
       turn: Math.atan2(out * stall.dx, out * stall.dz) + c * .05 };
-    if (ground) stand(last, ground);
+    if (ground && !stand(car, ground)) continue;
+    last = car;
     if (isRed(paint)) reds.push(last);
     lastAt = i;
     cars.push(last);
@@ -123,14 +125,17 @@ export function parkCars(stalls: readonly Stall[], { share, entrances = [], avoi
   return cars;
 }
 
-/** Set a car on the ground under its wheels: 1.45 m either way along it, 0.8 m across. */
+/** Steeper than this, a stall is on a bank or across a step in the surface, and stays empty. */
+export const PARKED_STEEPEST = .1;
+/** Set a car on the ground under its wheels: 1.45 m either way along it, 0.8 m across. False where it is too steep. */
 function stand(car: ParkedCar, ground: (x: number, z: number) => number | null) {
   const [sin, cos] = [Math.sin(car.turn), Math.cos(car.turn)];
   const at = (long: number, wide: number) => ground(car.x + sin * long + cos * wide, car.z + cos * long - sin * wide);
   const [a, b, c, d] = [at(1.45, .8), at(1.45, -.8), at(-1.45, .8), at(-1.45, -.8)];
-  if (a === null || b === null || c === null || d === null) return;
+  if (a === null || b === null || c === null || d === null) return true;
   car.y = (a + b + c + d) / 4;
   car.rise = [(a + b - c - d) / 5.8, (a + c - b - d) / 3.2];
+  return Math.max(...car.rise.map(Math.abs)) <= PARKED_STEEPEST;
 }
 /** Where a car stands: turned, then tipped to the slope along it and across it. */
 export function parkedMatrix(car: ParkedCar) {

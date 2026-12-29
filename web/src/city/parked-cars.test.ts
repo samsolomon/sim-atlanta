@@ -162,6 +162,15 @@ describe('a believable lot', () => {
       }
     }
   });
+  it('leaves a stall on a bank empty', () => {
+    const lot = rows.slice(0, 200), mid = lot.map(s => s.x).sort((a, b) => a - b)[100];
+    const flat = parkCars(lot, { share: .9, seed: 11, tier: 'high', ground: () => 3 });
+    const bank = parkCars(lot, { share: .9, seed: 11, tier: 'high', ground: x => 3 + Math.max(0, x - mid) * .6 });
+    const low = (cars: typeof flat) => cars.filter(c => c.x < mid - 2).length;
+    expect(low(flat)).toBeGreaterThan(20);
+    expect(low(bank)).toBe(low(flat));
+    expect(bank.filter(c => c.x > mid + 2)).toEqual([]);
+  });
   it('draws nothing past the reach', () => {
     const group = new ParkedCars(parkCars(rows, { share: .3, seed: 11, tier: 'high' }), vehicleMaterial({ value: 0 }, true));
     group.place(new Vector3(0, PARKED_REACH_M + 10, 0));
