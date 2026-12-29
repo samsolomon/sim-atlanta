@@ -69,3 +69,20 @@ Use **308,505 B** for admission pending the Low owner’s integration. The empty
 | Whole strip | 14 | 5,292 |
 
 Five draws at peak. A deliberately loose 10 m grid of enlarged course bounds permits 26 cars and 9,816 triangles overall. Repeat the sweep when adding trucks, controllers, deck lanes or ramps. The Studio report includes the probe, logs and camera scripts. This branch leaves the admission constants and opening gate with the Low squares owner for the Lenox swap.
+
+## Final review checks at 817b03b79
+
+The corrected lane table at `8417c08ec` reproduces all 15 limits. The GA 400 pack at `2ea104900` uses the original pin for High and the road overlay for Low. Both show the Peachtree deck. Only High draws I-85 and the two outer High cells on this branch still use Low geometry. The supplied pack expects a different placeholder board (6a565ba86 vs 79709186a locally). The ground-colour warning in these stills remains visible. Do not use this mixed build for publication.
+
+Start at `cam=2234,-10404,0,55,421` on 29 December 2026, 17:00 and 21:00 Atlanta time. Move down Peachtree to z = −6500 and check the ramps and deck approaches. The Studio report has all 88 frames. Selected views follow.
+
+| Tier | Peachtree slip at 17:00 and 21:00 | Corridor |
+|---|---|---|
+| Low | [Day](../log/buckhead-traffic-pr4/slip-low-day.webp) · [Night](../log/buckhead-traffic-pr4/slip-low-night.webp) | [Approach](../log/buckhead-traffic-pr4/p8397-low-day.webp) · [Edge](../log/buckhead-traffic-pr4/p6500-low-night.webp) |
+| High | [Day](../log/buckhead-traffic-pr4/slip-high-day.webp) · [Night](../log/buckhead-traffic-pr4/slip-high-night.webp) | [Approach](../log/buckhead-traffic-pr4/p7145-high-day.webp) · [Headlights](../log/buckhead-traffic-pr4/p9896-high-night.webp) |
+
+All 88 frames held the street reservation. Of 122 submitted strip poses, 71 centres projected into the frame before occlusion. The nearest centre to any lane-table centreline was 31.99 m away, and the nearest to the excluded slip point was 168.19 m away. No tread entry appeared in these samples. The sampled centre height differed from the drawn ground by at most 4.27 mm. The actual body origin uses both axle heights plus 3 cm. Its range relative to the ground at the centre was −2.4 to +6.8 cm. No obvious floating or sinking in the inspected stills. This does not certify every wheel. A controlled replay of the Peachtree cut at (2164.52, −10295.33) on both tiers showed opacities 1, .75, .5, .25 and .008 at 12, 9, 6, 3 and .1 m before the cut, then no car beyond it.
+
+**Low release remains unverified.** Starting at z = −6200 after a fresh bake, both control and active builds held the destination pending through −6500 without mounting R16. Both settled at −6550 and peaked at 82 programs. A Low car stayed at (−74, −6541) through this transition. Repeat with the Low owner after the Lenox swap before publication.
+
+The shader test compiles the clipping hook for host, joined and parked materials. Omitting the joined edge argument in a test build failed on −100000000 instead of −6500. Run `node web/scripts/tiles/traffic-clipping.mjs` under the Studio lock for the WebGL test. The committed probe used a single Three.js instance and returned 8132, 0, 8132, 8132 pixels and 3 programs before and after. The tile and traffic suites passed 264 tests, skipping one optional TILE_INDEX check. The web type check and strip-off scan passed with 45 outputs and zero leaks. The local bake passed six checks and skipped the optional tile bake. No phone timings or publication decision.
