@@ -61,7 +61,9 @@ export function cullRowBatches(board: THREE.Mesh, scenery: THREE.Group) {
   const skirt = board.children[0];
   if (skirt instanceof THREE.Mesh) cullRowMesh(skirt);
   for (const child of scenery.children) {
-    if (child instanceof THREE.Mesh && (child.userData.building || child.userData.perf === 'trees')) {
+    // Direct instance batches include tree parts and the lamp posts and
+    // heads. The latter change count at dusk without a matrix write.
+    if (child instanceof THREE.InstancedMesh || (child instanceof THREE.Mesh && child.userData.building)) {
       cullRowMesh(child);
     } else if (child.userData.perf === 'landscape') {
       child.traverse(part => {

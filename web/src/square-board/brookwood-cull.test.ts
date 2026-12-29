@@ -32,7 +32,6 @@ it('keeps ink and follows season changes and ground swaps in the row behind 20th
   const ground = new Mesh(new BoxGeometry(2800,120,800).translate(400,0,-5300), new MeshLambertMaterial());
   const tree = new InstancedMesh(new BoxGeometry(),new MeshLambertMaterial(),1);
   tree.setMatrixAt(0,new Matrix4().makeTranslation(-341,0,-5300));
-  tree.userData.perf = 'trees';
   let ink = 0;
   tree.onBeforeRender = () => { ink++; };
   cullRowBatches(ground,new Group().add(tree));
