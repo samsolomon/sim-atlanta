@@ -64,3 +64,9 @@ The new deterministic regression isolates a fixed slot from each fleet at the sa
 ## Unloading East S1
 
 The host fleet can outlive its deck while the next fleet waits for the camera to settle. In the East S1 handover, suppress host cars, box trucks and semis whenever neither viaduct is drawn. This guard also applies at the distant target where a mounted host would otherwise be fully opaque. Keep the host outside the handover unchanged.
+
+## Distant view check
+
+Keep publication gated for the far form as well as the missing strip deck. At `600,-5800,60,50,1500` the test point (1920, −55, −6410) projects above the frame at normalised y 1.876. At `600,-5800,64,73,1900` it projects inside at 0.819. East S1's distant viaduct is visible, but the rejoined fleet has no host slots on it. At this range the strip cars also fade away. The host opacity fix cannot restore slots absent from the deal. Check for continuous distant traffic before enabling the experiment.
+
+With East S1 mounted, `3100,-5900,-67,73,1850` submitted a host sedan and box truck at full opacity plus one strip sedan at 0.55. These noon camera checks use b602e6817. The separate no-deck guard at eb820d64e passed 22 focused tests and the type check. Both the original and revised Lenox tables reproduce the same four freeway paths.
