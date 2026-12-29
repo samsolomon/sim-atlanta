@@ -263,6 +263,39 @@ class GroundTest(unittest.TestCase):
         for r in bare['runs']:
             self.assertGreater(area.distance(sh.LineString([p[:2] for p in r['points']])), 0, r['id'])
 
+    def test_ga_13_meets_the_old_ground_without_a_step(self):
+        """On the real ground, out past both ends of the cut, across the lanes and up the banks."""
+        home = Path(__file__).parents[1]/'prototypes/ga400'
+        bare = json.loads((home/'ga13-bare.json').read_text())
+        ways = json.loads((home/'axes.json').read_text())
+        full, left, top, nodes = json.loads(tile_ground.TABLE.read_text()), bare['left'], bare['top'], np.array(bare['nodes'], float)
+        without = lambda word: dict(full, runs=[r for r in full['runs'] if not (r['id'].startswith('GA 13') and word in r['id'])])
+
+        def steepest(table, sides):
+            """Percent over 2 m along both roads, this far to each side of the middle."""
+            grid, worst, seen = np.rint(correct(nodes, left, top, table)), 0, 0
+            for key in ('28686210', '964622427'):
+                for side in sides:
+                    line = sh.LineString(ways[key]['pts'])
+                    line = line.offset_curve(side) if side else line
+                    level = [sample(grid, p.x-left, p.y-top)/10 for p in (line.interpolate(s) for s in np.arange(0, line.length))
+                             if 3092 < p.x < 3218 and -7728 < p.y < -7597]
+                    seen += len(level)
+                    worst = max(worst, np.abs(np.array(level[2:])-level[:-2]).max()*50)
+            self.assertGreater(seen, 200)
+            return worst
+        self.assertLess(steepest(full, (-6, -4, 0)), 12)
+        self.assertGreater(steepest(without(' end'), (0,)), 14)
+        # The outer lanes meet old bank just outside OPENED, which was steeper still before.
+        self.assertLess(steepest(full, (4, 6)), 33)
+        self.assertGreater(steepest(without(''), (4, 6)), 100)
+
+        def bank(table):
+            grid = correct(nodes, left, top, table)[17:39, 11:32]        # the box
+            return max(np.abs(np.diff(grid, axis=k)).max() for k in (0, 1))/50
+        self.assertLess(bank(full), 1)
+        self.assertGreater(bank(without('bank')), 1.3)
+
     def test_bare_steps_stay_behind_the_strip_switch(self):
         """The cuts leave steps up to 10 m. Their walls (step c) empty the list before the strip can open."""
         flags = (Path(__file__).parents[2]/'web/build-flags.ts').read_text()
