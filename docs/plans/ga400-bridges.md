@@ -49,6 +49,33 @@ The coordinator gave both to the GA 400 road owner, as one PR right after this s
 
 From train top to deck top there is 6.5 m at Peachtree and 3.0 m at Lenox Road. With an estimated 1.5 m deep Lenox deck, 1.5 m of air is left. The track owner's minimum is 0.90 m.
 
+The Bynum bridge joins the same PR, with a rail and a path surface so walkers can use it later. The opening gate stays shut until all 13 crossings are drawn.
+
+## I-85, priced before building
+
+Both directions for their whole length in the strip, 3.9 km, after the bridges. The unmodified kit drew the mapped lanes, and straight rows were joined. **Heights were provisional**, so this is a price, not a design.
+
+| Square | Road | Columns | Total |
+|---|---:|---:|---:|
+| 0/40/31 | 643 | 0 | 643 |
+| 0/41/30 | 1,095 | 96 | 1,191 |
+| 0/41/31 | 4,076 | 336 | 4,412 |
+| 0/42/30 | 2,680 | 804 | 3,484 |
+| **All** | **8,494** | **1,236** | **9,730** |
+
+| View on Low, nearest two squares | Counted | With 30% added |
+|---|---:|---:|
+| Join, 2000, −6900 | 5,055 | about 6,600 |
+| Lindbergh, 2050, −7400 | 643 | about 850 |
+| Armour Yard side, 1700, −6700 | 643 | about 850 |
+| Worst possible pair, at the interchange | 7,896 | about 10,300 |
+
+The 30% covers the median barrier and what this count leaves out: on GA 400 the same count came to 9,807 against 12,741 for the packed road plus the bridge estimate.
+
+**Not in the price:** the Buford-Spring Connector (GA 13, 3.4 km in the strip) and the I-85 ramps. Neither has an owner beyond GA 400's own ramps in step (d).
+
+**At the Midtown edge:** Midtown already holds the two viaduct ways, 38982156 and 369529892, with the same points. The strip has to continue them from z −6500 without drawing them twice, at Midtown's deck height.
+
 ## Every crossing of GA 400 in the strip
 
 From OpenStreetMap on 28 December 2026, z −11300 to −6500. PATH400 crosses only on the Bynum bridge. Crossings of the MARTA lines away from GA 400 are not listed.
@@ -59,12 +86,12 @@ From OpenStreetMap on 28 December 2026, z −11300 to −6500. PATH400 crosses o
 | 2410, −10690 | Buckhead station footbridge | Over | **To confirm:** the stations handoff cites its photos but does not claim it | Not drawn |
 | 2080–2140, −10415 | Peachtree Road, 7 lanes, both sidewalks and its slip lane | Over | GA 400 road | Own PR after (c) |
 | 1850–2045, −10190 to −10350 | Atlanta Financial Center lid | Over | GA 400 road up to 303.60 m; the buildings above belong to landmark placement | In (c) |
-| 1485, −9973 | Bynum bridge, which also carries PATH400 across | Over | **Nobody** | Not drawn. 2.6 m from train top to deck top |
+| 1485, −9973 | Bynum bridge, which also carries PATH400 across | Over | GA 400 road | With the Peachtree and Lenox Road decks. 2.6 m from train top to deck top |
 | 1290–1330, −9855 | MARTA Gold Line, two tracks | Over | Track owner | Planned with Gold |
-| 1260–1290, −9829 | Norfolk Southern freight, two tracks | Over | **Nobody** | Not drawn. 3.9 m from train top to deck top |
+| 1260–1290, −9829 | Norfolk Southern freight, two tracks | Over | **Not named yet** | Not drawn. 3.9 m from train top to deck top |
 | 660–700, −9245 and −9284 | MARTA Red Line, two tracks, over the southbound road | Over | Track owner | Planned with Red |
 | z −7735 and −7799 | Ramp between GA 400 and I-85, way 274792332 | Over | GA 400 road | In (d) |
 | z −7914 and −7933 | Sidney Marcus Boulevard | Under | Bridges: GA 400 road. Street: existing painted street | In (c) |
-| z −7521 and −7612 | I-85, both directions, and two ramps | Under | Bridge: GA 400 road. **I-85 itself: nobody** | Bridge in (c) |
+| z −7521 and −7612 | I-85, both directions, and two ramps | Under | GA 400 road, both | Bridge in (c), I-85 after the bridges |
 | z −7419 to −7429 | Lindbergh Drive | Under | Bridges: GA 400 road. Street: existing painted street | In (c) |
 | z −7174 to −7209 | Creek Walk path and North Fork Peachtree Creek | Under | Bridges: GA 400 road. Path and creek: ground paint | In (c) |
