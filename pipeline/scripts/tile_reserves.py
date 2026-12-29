@@ -11,7 +11,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 from shapely.ops import substring
 
 import vignette_trees as vt
-from tile_ground import correct
+from tile_ground import correct, slopes
 
 
 def station_footprints(raw, guides):
@@ -242,9 +242,9 @@ def reserve(sites, left, top, grid, image):
         preserve = rasterize([(footprint,1)],out_shape=grid.shape,transform=transform,dtype='uint8').astype(bool)
         world[preserve] = grid[preserve]
     # The signed road and track levels go on last. Nodes outside their runs keep the rules above.
-    world = correct(world,left,top)
-    grid[:] = np.rint(world)
-    dz,dx = np.gradient(grid.astype(float)*.1,5)
+    before = np.rint(world)
+    grid[:] = np.rint(correct(world,left,top))
+    dz,dx = slopes(before,grid,top)
     norm = np.stack([-dx,np.ones_like(dx),-dz],axis=-1)
     norm /= np.linalg.norm(norm,axis=-1,keepdims=True)
     return records, np.rint(norm*32767).astype('<i2'), pixels

@@ -5,6 +5,7 @@ Step (a) of the road code, on samsolomon/ga400-ground. **Not baked.** The Studio
 - **Ground:** `tile_ground.json` (levels, written by `pipeline/prototypes/ga400/ground.py`), `tile_ground.py` (applies them) and one call in `tile_reserves.py`.
 - **Far ground:** seven squares get their own far mesh so it never covers an open track. 2,342 triangles with the whole strip far. The index gains an optional `far` key per row, read by `runtime.ts`.
 - **Post-bake audit:** it required the old median and portal levels, so it would have rejected the new ground. It now checks every seated node against its level, and the far ground along both branches. Three fixed points moved by 0.1 to 0.3 m.
+- **Lindbergh stays byte-identical:** City refuses to open if the ground hashes of squares 0/40/30 and 0/40/31 change. Lowering the row at z −8105 changed the shading of their shared edge, so shading from z −8100 south now stays as it was. The audit checks both hashes.
 - **Walls:** the bare steps at stations 1350 to 1750 and at Lenox Road are listed as `unwalled`. A test fails if the strip is switched on before step (c) empties the list.
 - **Deploy:** needs the strip bake, pack, pin and a `web/dist` rebuild, with this code and the new packs shipped together. Visitors see nothing until the strip is switched on.
 

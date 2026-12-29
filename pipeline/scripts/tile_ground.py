@@ -14,6 +14,7 @@ TABLE = Path(__file__).with_name('tile_ground.json')
 UNDER = 2           # decimetres under a bed or tread, so grid rounding never shows through
 CLEAR = 1           # decimetres of daylight kept between any ground and the tread, after rounding
 STEP = .36          # half the diagonal between the samples in a cell, so no sliver of a lane is missed
+SOUTH = -8100        # north edge of the squares whose ground City pins by hash
 FAR_HALF = 1.6      # metres either side of each track kept clear of the far ground: the ballast
 DIAGONAL = 7.08     # metres across a grid cell
 RAISE = 65          # decimetres. The two rail embankments need 6.1 m. More means a run crosses a gap
@@ -147,6 +148,19 @@ def far_points(rail):
     return np.concatenate([axis+side*o for o in (-FAR_HALF, 0, FAR_HALF)]), np.tile(level-UNDER, 3)
 
 
+
+
+
+def slopes(before, after, top):
+    """Slopes for the corrected ground. From SOUTH on they stay as they were: City refuses to open if the
+    Lindbergh squares' ground changes by a byte (checkRailTerrain), and their edge row borders a corrected one."""
+    new, old = (np.array(np.gradient(np.asarray(g, float)*.1, 5)) for g in (after, before))
+    first = (SOUTH-top)//5
+    if first < len(after):
+        if (np.asarray(before)[max(first, 0):] != np.asarray(after)[max(first, 0):]).any():
+            raise ValueError('The ground changed south of the Lindbergh edge')
+        new[:, max(first, 0):] = old[:, max(first, 0):]
+    return new
 
 
 def far_cover(order, faces, heights, cols, x, z, table=None):

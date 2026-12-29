@@ -9,7 +9,7 @@ import shapely as sh
 from PIL import Image
 
 import tile_ground
-from tile_ground import correct, far_cover, far_ids, far_mesh, seats
+from tile_ground import correct, far_cover, far_ids, far_mesh, seats, slopes
 from tile_reserves import reserve
 
 LEFT, TOP = 0, 0
@@ -131,6 +131,19 @@ class GroundTest(unittest.TestCase):
                 np.testing.assert_array_equal(heights[rim], leaf.ravel()[ids[rim]])
         self.assertGreaterEqual(crossed, 7)
         self.assertGreaterEqual(shared_covers, 7)
+
+    def test_the_lindbergh_edge_keeps_its_shading(self):
+        rng = np.random.default_rng(4)
+        before = np.rint(rng.normal(2700, 20, (41, 30)))
+        after = before.copy()
+        after[19, 5:9] -= 25                      # z -8105, the last corrected row
+        new, old, plain = slopes(before, after, -8200), *(np.array(np.gradient(g*.1, 5)) for g in (before, after))
+        np.testing.assert_array_equal(new[:, 20:], old[:, 20:])
+        np.testing.assert_array_equal(new[:, :20], plain[:, :20])
+        self.assertTrue((plain[:, 20] != old[:, 20]).any())
+        after[20, 5] -= 1
+        with self.assertRaises(ValueError):
+            slopes(before, after, -8200)
 
     def test_bare_steps_stay_behind_the_strip_switch(self):
         """The cuts leave steps up to 10 m. Their walls (step c) empty the list before the strip can open."""

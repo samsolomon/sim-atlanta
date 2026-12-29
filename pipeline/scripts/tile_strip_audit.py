@@ -14,6 +14,8 @@ from tile_release import digest, LIMIT
 from tile_world import BOARD, coverage
 from tile_strip import STRIP
 
+RAIL = Path(__file__).parents[2]/'web/src/city/tiles/north-track.ts'
+
 
 def checked(root, ref):
     name = ref['hash']
@@ -114,6 +116,10 @@ def audit(root, original):
         over = far_cover(q[:,0]//200+cols*(q[:,2]//200),shared[row.get('far','far'+str(width))].reshape(-1,3),q[:,1]/4,cols,x,z)
         if over > .01:
             raise ValueError(('Far ground covers a track',key,over/10))
+        # City refuses to open the strip if these squares' ground changes.
+        held = re.search(r"\['"+key+r"','([0-9a-f]{64})','([0-9a-f]{64})'\]",RAIL.read_text())
+        if held and held.groups() != (row['terrain']['hash'],row['coarse']['hash']):
+            raise ValueError(('Pinned rail ground changed',key))
         for u,v in list(probes):
             if x<=u<r and z<=v<b:
                 if pos[(v-z)//5,(u-x)//5,1] != round(probes.pop((u,v))*40)-12952:
