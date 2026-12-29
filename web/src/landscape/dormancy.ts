@@ -41,6 +41,15 @@ vec3 dormantLawn(vec3 c, float keep) {
   return dormantLawn(c, keep, 0.0);
 }`;
 
+const step = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** DORMANT_GLSL's `dormantLawn(colour, 0)` for vertex colours, linear: the same lawn today, snow included. */
+export function dormantColour([r, g, b]: readonly number[]): [number, number, number] {
+  const top = Math.max(g, 1e-4), veg = step(.02, .07, (g - r) / top) * step(.08, .2, (g - b) / top);
+  const l = (.2126 * r + .7152 * g + .0722 * b) * .92, brown = dormancy.value * veg * .9, snow = .68 * dusting.value * veg;
+  const mix = (c: number, straw: number, white: number) => { const lawn = c + (straw * l - c) * brown; return lawn + (white - lawn) * snow; };
+  return [mix(r, 1.09, .86), mix(g, 1, .91), mix(b, .68, .96)];
+}
+
 /**
  * For a material whose colour comes from a ground map. The map's alpha marks managed turf
  * (0.8) and flowering beds (0.5), with ordinary surfaces at 1. The surface itself stays opaque.
