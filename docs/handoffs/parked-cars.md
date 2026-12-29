@@ -34,7 +34,7 @@ The car now parks in every baked lot it fits. Without step 2 it still parks, as 
 
 ### Cost on Low
 
-Measured against main deab445a4, clock frozen, settled median. No draws or programs added; geometry the same to 0.1 MB, heap within 1 MB, scripts +1.6 KB gzipped.
+Measured against main 78e62486a, clock frozen, settled median. No draws or programs added; geometry the same to 0.1 MB, heap within 1 MB, scripts +1.5 KB gzipped.
 
 | View | Main | This branch | Change | Ceiling |
 | --- | ---: | ---: | ---: | ---: |
