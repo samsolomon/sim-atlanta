@@ -44,7 +44,7 @@ class Arms(unittest.TestCase):
 
     def test_a_street_comes_down_to_its_paint_where_it_ends(self):
         # The lip was 0.30 to 0.48 m. Asphalt has the paint's colour at the edge and its own 20 m in.
-        road = ((self.colour >= decks.ROAD) & (self.colour <= arms.SOFT)).all(1)
+        road = (self.colour == decks.ROAD).all(1) | arms.blend(self.colour)
         for e in arms.ENDS:
             axis, edge, way, along, lip, _ = e
             for o, high in zip(along, lip):
@@ -54,6 +54,14 @@ class Arms(unittest.TestCase):
                 self.assertLess(abs(y-(float(s.level([at(.5)])[0])+decks.LIFT-high)).min(), .13, (edge, o))
             near = [c for t, c in zip(self.tri[road], self.colour[road]) if arms.end_at(t-(0, arms.BASE, 0)) is e and arms.inward(e, t[:1])[0] < .05]
             self.assertTrue(near and all(tuple(c) == arms.SOFT for c in near), edge)
+
+    def test_only_a_street_end_has_the_blended_asphalt(self):
+        # Three tools take that colour for road, so nothing else may have it.
+        soft = arms.blend(self.colour)
+        self.assertGreater(soft.sum(), 50)
+        for t in self.tri[soft]-(0, arms.BASE, 0):
+            e = arms.end_at(t)
+            self.assertTrue(e is not None and arms.inward(e, t).max() <= arms.DOWN+.1, t.mean(0))
 
     def test_streets_meet_the_decks(self):
         # In the finished pack, after its rounding: both surfaces at every half metre of the edge.

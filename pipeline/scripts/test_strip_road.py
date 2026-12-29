@@ -2,6 +2,7 @@
 import gzip
 import json
 import subprocess
+import sys
 import unittest
 from types import SimpleNamespace
 
@@ -9,7 +10,7 @@ import numpy as np
 
 from PIL import Image
 
-from strip_road import ROAD as ROAD_REDS, CORNERS, ROOT, conflicts, corner_skyline, packet, paint_roofs, strip_old, surface
+from strip_road import CORNERS, ROOT, conflicts, corner_skyline, driven, packet, paint_roofs, strip_old, surface
 from tile_finish import FLAT, linear
 
 
@@ -82,6 +83,33 @@ class RoadOverlayTest(unittest.TestCase):
             both += key in old and len(some['i85']['idx']) > len(some['house']['idx'])
         self.assertGreater(both, 0)          # 0/41/30 and its neighbours carry both roads
 
+    def test_the_ground_is_checked_under_the_blended_end_of_a_street(self):
+        # Asphalt turns into the paint's colour over a street's last 20 m, and no other face has those colours.
+        sys.path.insert(0, str(ROOT/'pipeline/prototypes/ga400'))
+        import arms
+        cells = json.loads(gzip.decompress((ROOT/'pipeline/prototypes/ga400/mainline.json.gz').read_bytes()))
+        ends = set()
+        for key, cell in cells.items():
+            i, j = map(int, key.split('/')[1:])
+            corner = np.array([800*i-30600, 0, 800*j-32100])
+            v = np.array(packet(cell)['vertices'])
+            tri = v[np.array(packet(cell)['indices']).reshape(-1, 3)]
+            soft = tri[arms.blend(tri[:, 0, 6:9]) & (tri[:, 0, 4] > 0)]
+            p = soft[:, :, :3]/40
+            p[:, :, [0, 2]] -= 300
+            seats = {tuple(np.round(t.ravel(), 6)) for t in surface(packet(cell))}
+            for t, q in zip(soft, p):
+                e = arms.end_at(q+corner-(0, 100, 0))
+                self.assertTrue(e is not None and arms.inward(e, q+corner).max() <= arms.DOWN+.1, (key, q.mean(0)))
+                s = t[:, :3].astype(float)
+                s[:, [0, 2]] = (s[:, [0, 2]]-12000)/200
+                s[:, 1] += 8952
+                a, b = s[1]-s[0], s[2]-s[0]
+                if a[0]*b[2] != a[2]*b[0]:
+                    self.assertIn(tuple(np.round(s.ravel(), 6)), seats)
+                    ends.add(e[:2])
+        self.assertEqual(ends, {e[:2] for e in arms.ENDS})
+
     def test_pale_decks_are_road_at_both_scales(self):
         # The street decks over GA 400 are pale concrete, not asphalt.
         parts = [packet(p) for p in json.loads(gzip.decompress((ROOT/'pipeline/prototypes/ga400/mainline.json.gz').read_bytes())).values()]
@@ -96,7 +124,7 @@ class RoadOverlayTest(unittest.TestCase):
             self.assertFalse((thin[:, 0, 6] == 148).any())
             beams += np.count_nonzero(near[:, 0, 6] == 148)
             # And the ground is checked against them.
-            t = near[np.isin(near[:, 0, 6], ROAD_REDS) & (near[:, 0, 4] > 0), :, :3]
+            t = near[driven(near[:, 0]) & (near[:, 0, 4] > 0), :, :3]
             a, b = t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]
             self.assertEqual(len(surface(part)), np.count_nonzero(a[:, 0]*b[:, 2] != a[:, 2]*b[:, 0]))
         self.assertGreater(beams, 500)      # the open beams at Lenox Road stay close only

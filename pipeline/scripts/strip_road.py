@@ -23,7 +23,7 @@ TYPES = {'Uint16Array': '<u2', 'Int16Array': '<i2', 'Int8Array': 'i1',
          'Uint8Array': 'u1', 'Uint32Array': '<u4'}
 ROOT = Path(__file__).resolve().parents[2]
 # Red of the surfaces to drive on and the wall tops: asphalt, the pale street decks, wall tops. road-indices.mjs keeps the same.
-ROAD = (*range(23, 29), 108, 92)     # asphalt turns from 23 to the ground paint's 28 where a street ends (arms.py)
+ROAD = (23, 108, 92)
 
 
 def digest(data):
@@ -92,12 +92,18 @@ def road_file(rows, parts, put):
     return dict(**put(data), vertices=len(v), runs=runs)
 
 
+def driven(v):
+    """Which packet vertices are road or wall top, and asphalt on its way to ground paint where a street ends (arms.py)."""
+    r, g, b = (v[:, k].astype(int) for k in (6, 7, 8))
+    return np.isin(r, ROAD) | ((r > 23) & (r <= 28) & (g-r >= 1) & (g-r <= 2) & (b-g >= 4) & (b-g <= 5))
+
+
 def surface(part):
     v = np.array(part['vertices'])
     tri = v[np.array(part['indices']).reshape(-1, 3)]
     # Match the complete retaining-wall top as well as the carriageway
     # and street decks. Exclude slivers vertical after 25 mm rounding.
-    tri = tri[np.isin(tri[:, 0, 6], ROAD) & (tri[:, 0, 4] > 0), :, :3].astype(float)
+    tri = tri[driven(tri[:, 0]) & (tri[:, 0, 4] > 0), :, :3].astype(float)
     a, b = (tri[:, 1:] - tri[:, :1]).transpose(1, 0, 2)
     tri = tri[a[:, 0]*b[:, 2] != a[:, 2]*b[:, 0]]
     tri[:, :, [0, 2]] = (tri[:, :, [0, 2]]-12000)/200
