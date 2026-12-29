@@ -84,18 +84,53 @@ export function subtractSlot(face: number[], planes: Plane[], positions: number[
   return kept;
 }
 
+/** One tessellation owns its scratch across yields. Faces are only borrowed
+ * until the current triangle has been emitted into the index buffer. */
+export class ClipScratch {
+  distances = new Float64Array(32);
+  // Callers consume the split immediately, copying references to the pieces
+  // before splitting the next polygon.
+  readonly result: { inside: number[] | null; outside: number[][] } = { inside: null, outside: [] };
+  private readonly faces: number[][] = [];
+  private used = 0;
+  reset() { this.used = 0; }
+  face() {
+    const face = this.faces[this.used++] ??= [];
+    // Truncating to zero discards the backing store in V8. These are short rings.
+    while (face.length) face.pop();
+    return face;
+  }
+}
+
 /** Split one convex terrain face by a convex region: the part inside every plane
  * (distance >= 0) and the pieces outside, sharing their cut vertices. Split
  * vertices stay on the face's own plane. */
 export function splitConvex(face: number[], planes: Plane[], positions: number[],
-  add: (x: number, y: number, z: number) => number): { inside: number[] | null; outside: number[][] } {
+  add: (x: number, y: number, z: number) => number, scratch = new ClipScratch()): { inside: number[] | null; outside: number[][] } {
   let inside = face;
-  const outside: number[][] = [];
-  for (const plane of planes) {
-    const distances = inside.map(i => plane(positions[3*i], positions[3*i+1], positions[3*i+2]));
-    if (distances.every(d => d <= 0)) return { inside: null, outside: [face] };
-    if (distances.every(d => d >= 0)) continue;
-    const positive: number[] = [], negative: number[] = [];
+  const { outside } = scratch.result;
+  while (outside.length) outside.pop();
+  // A clip can grow the polygon by one corner per plane. Keep the common case
+  // in the caller's scratch, with room for arbitrary polygons on overflow.
+  let distances = scratch.distances;
+  for (let k = 0; k < planes.length; k++) {
+    const plane = planes[k];
+    if (distances.length < inside.length) distances = scratch.distances = new Float64Array(inside.length + planes.length);
+    let negativeOnly = true, positiveOnly = true;
+    for (let j = 0; j < inside.length; j++) {
+      const i = 3 * inside[j];
+      const d = distances[j] = plane(positions[i], positions[i+1], positions[i+2]);
+      negativeOnly &&= d <= 0;
+      positiveOnly &&= d >= 0;
+    }
+    if (negativeOnly) {
+      while (outside.length) outside.pop();
+      outside.push(face);
+      scratch.result.inside = null;
+      return scratch.result;
+    }
+    if (positiveOnly) continue;
+    const positive = scratch.face(), negative = scratch.face();
     for (let i = 0; i < inside.length; i++) {
       const j = (i + 1) % inside.length;
       const a = inside[i], b = inside[j], da = distances[i], db = distances[j];
@@ -103,8 +138,10 @@ export function splitConvex(face: number[], planes: Plane[], positions: number[]
       if (da <= 0) negative.push(a);
       if (da * db < 0) {
         const t = da / (da - db);
-        const mix = (axis: number) => positions[3*a+axis] + t * (positions[3*b+axis] - positions[3*a+axis]);
-        const cut = add(mix(0), mix(1), mix(2));
+        const u = 3*a, v = 3*b;
+        const cut = add(positions[u] + t * (positions[v] - positions[u]),
+          positions[u+1] + t * (positions[v+1] - positions[u+1]),
+          positions[u+2] + t * (positions[v+2] - positions[u+2]));
         positive.push(cut);
         negative.push(cut);
       }
@@ -112,5 +149,6 @@ export function splitConvex(face: number[], planes: Plane[], positions: number[]
     if (negative.length >= 3) outside.push(negative);
     inside = positive;
   }
-  return { inside: inside.length >= 3 ? inside : null, outside };
+  scratch.result.inside = inside.length >= 3 ? inside : null;
+  return scratch.result;
 }

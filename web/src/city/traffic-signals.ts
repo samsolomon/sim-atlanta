@@ -61,16 +61,21 @@ export function clusterSignals(points: readonly P2[], radius = 25): SignalCluste
 export function courseSignals(line: Line, clusters: readonly SignalCluster[], reach = 20, roads?: readonly VRoad[]): (CourseSignal & { dx: number; dz: number })[] {
   const out: (CourseSignal & { dx: number; dz: number })[] = [];
   for (const c of clusters) {
-    let best = { d: Infinity, s: 0, dx: 0, dz: 0 };
+    const best = { d: Infinity, s: 0, dx: 0, dz: 0 };
     for (let i = 1; i < line.pts.length; i++) {
-      const [ax, az] = line.pts[i - 1], [bx, bz] = line.pts[i];
+      const a = line.pts[i - 1], b = line.pts[i];
+      const ax = a[0], az = a[1], bx = b[0], bz = b[1];
+      // Skip distant segments before projecting. Leave a margin at the reach boundary.
+      if (c.x < Math.min(ax, bx) - reach - 1e-6 || c.x > Math.max(ax, bx) + reach + 1e-6 ||
+          c.z < Math.min(az, bz) - reach - 1e-6 || c.z > Math.max(az, bz) + reach + 1e-6) continue;
       const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((c.x - ax) * dx + (c.z - az) * dz) / l2));
       const d = Math.hypot(ax + t * dx - c.x, az + t * dz - c.z);
-      if (d < best.d) best = { d, s: line.cum[i - 1] + t * Math.sqrt(l2), dx, dz };
+      if (d < best.d) { best.d = d; best.s = line.cum[i - 1] + t * Math.sqrt(l2); best.dx = dx; best.dz = dz; }
     }
+    if (best.d > reach) continue;
     const s = junctionStop(line, roads, best.s, [c.x,c.z]) ?? best.s - 8;
-    if (best.d > reach || s < 2 || s > line.length - 4) continue;
+    if (s < 2 || s > line.length - 4) continue;
     const n = Math.hypot(best.dx, best.dz) || 1;
     out.push({ s, key: c.key, axis: Math.abs(best.dz) >= Math.abs(best.dx) ? 0 : 1, dx: best.dx / n, dz: best.dz / n });
   }

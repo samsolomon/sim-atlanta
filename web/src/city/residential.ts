@@ -366,19 +366,22 @@ function roofFor(p: Plan, b: Builder, outer: P2[], eave: number, far = false) {
 
 /** Lowest and highest 3DEP ground over the footprint's ring and a 2.5 m interior grid. */
 function relief(ring: P2[], ground: (x: number, z: number) => number | null) {
-  const points: P2[] = [];
+  let min = Infinity, max = -Infinity;
+  function sample(x: number, z: number) {
+    const y = ground(x, z);
+    if (y !== null) { min = Math.min(min, y); max = Math.max(max, y); }
+  }
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i], c = ring[(i + 1) % ring.length], n = Math.max(1, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1])));
-    for (let k = 0; k < n; k++) points.push([a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n]);
+    for (let k = 0; k < n; k++) sample(a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n);
   }
-  const edge = points.length;
+  const wallMax = max;
   const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]);
-  for (let x = Math.ceil(Math.min(...xs) / 2.5) * 2.5; x < Math.max(...xs); x += 2.5)
-    for (let z = Math.ceil(Math.min(...zs) / 2.5) * 2.5; z < Math.max(...zs); z += 2.5)
-      if (pointInRing(x, z, ring)) points.push([x, z]);
-  const heights = points.map(p => ground(...p)), known = heights.filter((h): h is number => h !== null);
-  // The third value is the highest ground on the wall line itself, the first `edge` points.
-  return known.length ? [Math.min(...known), Math.max(...known), Math.max(...heights.slice(0, edge).map(h => h ?? -Infinity))] : null;
+  const maxX = Math.max(...xs), maxZ = Math.max(...zs), startZ = Math.ceil(Math.min(...zs) / 2.5) * 2.5;
+  for (let x = Math.ceil(Math.min(...xs) / 2.5) * 2.5; x < maxX; x += 2.5)
+    for (let z = startZ; z < maxZ; z += 2.5)
+      if (pointInRing(x, z, ring)) sample(x, z);
+  return min === Infinity ? null : [min, max, wallMax];
 }
 
 /** Frame on a wall edge (the front by default): s along it, o outward. */
@@ -608,7 +611,11 @@ function* yards(plans: Map<string, Plan>, all: VBuilding[], ground: (x: number, 
         if (list) list.push(ring); else cells.set(k, [ring]);
       }
   }
-  const blocked = (x: number, z: number) => (cells.get(`${Math.floor(x / 20)},${Math.floor(z / 20)}`) ?? []).some(ring => pointInRing(x, z, ring));
+  const blocked = (x: number, z: number) => {
+    const rings = cells.get(`${Math.floor(x / 20)},${Math.floor(z / 20)}`);
+    if (rings) for (let i = 0; i < rings.length; i++) if (pointInRing(x, z, rings[i])) return true;
+    return false;
+  };
   // A strip is clear only if its centre and both edges miss every footprint along its length.
   const stripBlocked = (a: P2, c: P2, w: number) => {
     const len = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, ux = (c[0] - a[0]) / len, uz = (c[1] - a[1]) / len;

@@ -21,7 +21,9 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
     const k=key(x,z), bucket=cells.get(k);
     if(bucket) bucket.push(v); else cells.set(k,[v]);
   }
-  const output:number[]=[], oldStarts=starts.slice();
+  // Splits only add indices. Reserve the unchanged mesh up front.
+  const output=new Array<number>(indices.length), oldStarts=starts.slice();
+  let written=0;
   const cuts=new Map<string,number[]>();
   function splitEdge(a:number,b:number) {
     const edgeKey=a+','+b, known=cuts.get(edgeKey);
@@ -58,9 +60,9 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
   yield 'ground rows';
   for(let block=0;block<starts.length-1;block++) {
     if(block%128===127) yield 'ground edges';
-    starts[block]=output.length;
+    starts[block]=written;
     if (!touched.has(block)) {
-      for(let i=oldStarts[block];i<oldStarts[block+1];i++)output.push(indices[i]);
+      for(let i=oldStarts[block];i<oldStarts[block+1];i++)output[written++]=indices[i];
       continue;
     }
     for(let i=oldStarts[block];i<oldStarts[block+1];i+=3) {
@@ -75,9 +77,9 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
           for(const v of original) {
             const x=pos[3*v], y=pos[3*v+1], z=pos[3*v+2];
             const floor=formationFloor(x,z);
-            if(y<=floor) output.push(v);
+            if(y<=floor) output[written++]=v;
             else {
-              output.push(pos.length/3); pos.push(x,floor,z); uv.push(uv[2*v],uv[2*v+1]);
+              output[written++]=pos.length/3; pos.push(x,floor,z); uv.push(uv[2*v],uv[2*v+1]);
             }
           }
           continue;
@@ -92,9 +94,11 @@ export function* conformCutEdgesSteps(mesh: Mesh, touched: ReadonlySet<number>, 
         const edge=[a,...chain,b];
         faces.splice(j,1,...edge.slice(1).map((v,k)=>[edge[k],v,third]));
       }
-      for(const face of faces) output.push(...face);
+      for(const face of faces) {
+        output[written++]=face[0]; output[written++]=face[1]; output[written++]=face[2];
+      }
     }
   }
-  starts[starts.length-1]=output.length;
+  starts[starts.length-1]=written;
   mesh.indices=output;
 }
