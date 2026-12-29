@@ -43,12 +43,15 @@ The "Far" row is a distant camera with East S1 still in its near form; East S1's
 
 The `LOW` and `HIGH` rows above do not draw this deck. Rows that reach the east side, heap after GC / peak in MB against their ceilings: `low-east-walk` 338 / 347, `low-east-seams` 325 / 338, `low-east-far` 350 / 351 (ceilings 370 / 400), `high-east-walk` 428 / 438 (460 / 460). Programs: `high-r16` and `high-visit` 98 of 100. `low-r16` heap after GC is 347 MB against a 340 target (no heap ceiling on that row); no base run was made to compare.
 
-## Tests
-Rebased onto main at b4c1e4ae6. On ea447af8c the full web suite reads 3,802 passed, 20 skipped, 3 failed, none from this diff:
-- `holiday-card` (2): port 5173 was held by another server; both passed when run alone earlier. `christmas-midnight` failed the same way on an earlier run.
-- `house-upload`: `__ATLANTIC_DECK__ is not defined`, a flag main's Atlantic Station deck added. Worth telling its owner; not checked on a clean main.
+## Review
+Codex round 1 on 4830efb67, one P2: in the strip build, `fitRim` took the buffer's tail for East S1's far skirt, but the I-85 deck is appended after it. It moved two deck heights, removed deck triangles and left the north skirt wall. `farMasses` now records where its skirt ends and `fitRim` uses that. `tiles/rim.test.ts` covers the rim ready first and published later; both failed before the change.
 
-`data:bake`, the strip-off build (`CHECK_STRIP_OFF=1`) and `tsc` passed after the 15 cm overlap; only the S1 bound changed after that.
+## Tests
+Rebased onto main at 01130a896 (only `docs/build-log.md` conflicted). On a83e93b58: `data:bake` (S1 bound unchanged at 337,793), the strip-off build (`CHECK_STRIP_OFF=1`), `tsc` for the web and the road scripts, and the pack study pass. Touched tests (`city/tiles`, `city/east-far`, `i85-viaduct`, `piers`, `ground-bake`, `square-board`, `house-upload`, `holiday-card`): 380 passed, 5 skipped, 1 failed. The full suite was not rerun after the rebase.
+
+The failure is `house-upload`, `__ATLANTIC_DECK__ is not defined`. It fails the same way on a clean checkout of 01130a896, although `web/build-flags.ts` there lists the flag, so it is main's.
+
+The stills and `test:perf` predate this rebase and the rim change; the rim change only affects the strip build.
 
 ## Not checked
 - The join was never shot with r16 and East S1 both in their near forms.
@@ -58,7 +61,7 @@ Rebased onto main at b4c1e4ae6. On ea447af8c the full web suite reads 3,802 pass
 - The kit's parapets start at x 1800; r16's deck has none, so they begin at the join. Northbound, a few lane dashes look split there: r16 and the strip time theirs differently.
 - Traffic is checked by height offline and seen in stills, not watched in motion.
 - The strip side of the join is the GA 400 owner's; only this side is tested against the file.
-- No Studio review yet (the lead runs Codex).
+- The rim fix is tested on the meshes, not seen in a strip-build still.
 
 ## Deploy
 `sections.ts` changed, so the staged ground bake is stale: `pnpm data:bake`, then rebuild `web/dist`. No data pipeline change and no worker change.
