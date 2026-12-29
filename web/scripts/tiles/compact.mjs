@@ -109,9 +109,20 @@ const RADIUS = 11.5, PEAK = .85, APART = 2, REACH = 4, JOIN = 1;
 const falloff = d => d >= RADIUS ? 0 : d < .35 * RADIUS ? PEAK * (1 - .45 * d / (.35 * RADIUS))
   : PEAK * .55 * (1 - (d / RADIUS - .35) / .65);
 
-/** The pool lamps as [x, z, height they stand at]: a street lamp on a deck or bank keeps its own, the rest `ground`'s. */
+/** The height City draws the ground at: on the triangles of a square's 5 m heights (decimetres
+ * NAVD88, `cols` to a row, north-west corner at x, z), cut as rail-area.ts groundAt cuts them. */
+export function drawnGround(h, cols, x, z, u, v) {
+  const i = Math.min(Math.floor((u - x) / 5), cols - 2), j = Math.min(Math.floor((v - z) / 5), h.length / cols - 2);
+  const dx = (u - x) / 5 - i, dz = (v - z) / 5 - j, a = j * cols + i, c = a + cols;
+  const y = dx <= dz ? (1 - dz) * h[a] + (dz - dx) * h[c] + dx * h[c + 1]
+    : (1 - dx) * h[a] + (dx - dz) * h[a + 1] + dz * h[c + 1];
+  return y / 10 - 323.8;
+}
+
+/** The pool lamps as [x, z, height they are drawn at]: a baked post at its stored height, a street
+ * lamp on a deck or bank at its seat, any other at `ground`'s. */
 export function poolLamps(street, baked, ground) {
-  return [...street.map(([u, v, , seat]) => [u, v, seat ?? ground(u, v)]), ...baked.map(([u, , v]) => [u, v, ground(u, v)])];
+  return [...street.map(([u, v, , seat]) => [u, v, seat ?? ground(u, v)]), ...baked.map(([u, y, v]) => [u, v, y])];
 }
 
 /** decks.json's slabs in City metres. A straight deck is stored as its mapped axis and width. */

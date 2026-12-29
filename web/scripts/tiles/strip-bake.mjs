@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
-import {addHighways,bank,deckSlabs,drawnLamps,grid,indexed,indices,focusCost,lightRoad,poolLamps} from './compact.mjs';
+import {addHighways,bank,deckSlabs,drawnGround,drawnLamps,grid,indexed,indices,focusCost,lightRoad,poolLamps} from './compact.mjs';
 import {decode} from './detail.mjs';
 
 const [source,dest]=process.argv.slice(2);
@@ -67,7 +67,7 @@ if(world.schema!==2)throw Error('Rebake strip without baked crowns');
 // Every lamp that pools light: each square's baked ones and the runtime street lamps (strip_pools.py).
 const prototype=name=>JSON.parse(readFileSync(new URL('../../../pipeline/prototypes/ga400/'+name,import.meta.url)));
 const decks=deckSlabs(prototype('decks-drawn.json').decks);
-// Each lamp's ground, City metres, from its square's own 5 m heights (decimetres NAVD88).
+// The drawn ground under a lamp, City metres, from its square's own 5 m heights (decimetres NAVD88).
 const grounds=world.keys.map(k=>{
   const name=k.replaceAll('/','-'),[x,z,right,bottom]=JSON.parse(readFileSync(join(source,name+'.json'))).coverage;
   const bytes=readFileSync(join(source,name+'.raw')),cols=1+(right-x)/5;
@@ -75,7 +75,7 @@ const grounds=world.keys.map(k=>{
 });
 const ground=(u,v)=>{
   const g=grounds.find(g=>u>=g.x&&u<=g.right&&v>=g.z&&v<=g.bottom);
-  return g&&g.h[Math.round((v-g.z)/5)*g.cols+Math.round((u-g.x)/5)]/10-323.8;
+  return g&&drawnGround(g.h,g.cols,g.x,g.z,u,v);
 };
 const lampSeats=poolLamps(JSON.parse(readFileSync(new URL('../../src/city/tiles/street-spots.json',import.meta.url))).lamps,
   world.keys.flatMap(k=>JSON.parse(readFileSync(join(source,k.replaceAll('/','-')+'.json'))).lamps??[]),ground);

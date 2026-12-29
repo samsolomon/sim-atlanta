@@ -44,6 +44,8 @@ resident list is the same with and without.
 - On main 859dba34a: `tsc`, `CHECK_STRIP_OFF=1 build:app` (0 leaks), `pnpm test` (web 4,067 passed,
   22 skipped; worker 31), pipeline tests, `tile_strip_audit.py`, and the seam check on GA 400 and
   I-85 (0.000).
+- Each lamp lights from the height it is drawn at: a baked post's stored height, a seat, or else the
+  drawn ground's triangles. The numbers above and the stills predate this; rerun them.
 - A test permutes face order and corner order on the 79 edges two GA 400 or I-85 squares share.
 - [High, 9:11 PM, without and with](../log/road-light/high-night-before-after.webp): Peachtree Park,
   the Lenox bank lamp, the Lenox deck, a square seam, Buckhead Village. Lit pools end in a straight

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { addRoad, bank, indices, focusCost, grid, indexed, pinSouth, scale, side,drawnLamps,lightRoad,poolLamps,ROAD_BASE,deckSlabs} from './compact.mjs';
+import { addRoad, bank, indices, focusCost, grid, indexed, pinSouth, scale, side,drawnGround,drawnLamps,lightRoad,poolLamps,ROAD_BASE,deckSlabs} from './compact.mjs';
 import { decode } from './detail.mjs';
 
 it('keeps the same world chart and position on both sides of a seam', () => {
@@ -303,7 +303,20 @@ it('lights the deck under a lamp by the height the lamp stands at, not the terra
   const lamps = poolLamps([[10, -2, 90, 6]], [], () => 0);
   expect(lamps).toEqual([[10, -2, 6]]);
   expect(Math.max(...lightRoad(deck, lamps, {x: 0, z: 0, step: 5}).base)).toBeGreaterThan(ROAD_BASE + 300);
-  expect(poolLamps([[1, 2, 0]], [[3, 9, 4]], () => -5)).toEqual([[1, 2, -5], [3, 4, -5]]);
+  expect(poolLamps([[1, 2, 0]], [[3, 9, 4]], () => -5)).toEqual([[1, 2, -5], [3, 4, 9]]);
+});
+
+it('lights from the height a lamp is drawn at: a raised post, or the ground between nodes', () => {
+  const road = quad(roadAt(0, 0), 0, 20, 0, 14);
+  // A baked post 5 m above the road is out of reach, though the terrain node under it is level with it.
+  const post = poolLamps([], [[10, 5, -2]], () => 0);
+  expect(Math.max(...lightRoad(road, post, {x: 0, z: 0, step: 5}).base)).toBe(ROAD_BASE);
+  // One 5 m cell, its north-west to south-east diagonal at 0 and the other corners at 6 m and 2 m.
+  const h = Int16Array.of(3238, 3298, 3258, 3238), at = (u, v) => drawnGround(h, 2, 0, 0, u, v);
+  expect(at(2.5, 2.5)).toBeCloseTo(0);
+  expect(at(4, 1)).toBeCloseTo(3.6);
+  expect(at(1, 4)).toBeCloseTo(1.2);
+  expect(at(5, 5)).toBeCloseTo(0);
 });
 
 // Road rows in square packet units: 1/40 m from 300 m outside the square and 100 m below City's zero.
