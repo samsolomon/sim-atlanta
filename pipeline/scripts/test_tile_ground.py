@@ -69,7 +69,8 @@ class GroundTest(unittest.TestCase):
 
     def test_the_shipped_table_leaves_the_approved_views_alone(self):
         shipped = json.loads(tile_ground.TABLE.read_text())
-        self.assertEqual({r['mode'] for r in shipped['runs']}, {'set', 'cap'})
+        self.assertEqual({r['mode'] for r in shipped['runs']}, {'set', 'cap', 'fill'})
+        self.assertEqual([r['id'] for r in shipped['runs'] if r['mode'] == 'fill'], ['Lenox southwest cover'])
         left, top = -1000, -11300
         world = np.full((961, 901), 3300.)      # above every level, so every claim shows
         fixed = correct(world, left, top, shipped)
@@ -168,6 +169,32 @@ class GroundTest(unittest.TestCase):
             for end in (rail['points'][0], rail['points'][-1]):
                 self.assertLess(np.hypot(*(points-end[:2]).T).min(), 1e-6, rail['id'])
 
+    def test_the_far_ground_is_checked_to_the_end_of_every_lenox_cap(self):
+        # The caps run 3 m into each bore. Ground between the coarse mesh's nodes can cross them too.
+        shipped = json.loads(tile_ground.TABLE.read_text())
+        checked = np.concatenate([tile_ground.far_points(r)[0] for r in shipped['rails'] if r['id'].startswith('Gold')])
+        mouths = [r for r in shipped['runs'] if r['mode'] == 'cap' and r['id'].startswith('Gold') and r['points'][0][1] < -10000]
+        self.assertEqual(len(mouths), 4)
+        for run in mouths:
+            deep = run['points'][-1 if run['points'][0][0] < 3143 else 0]
+            self.assertLess(np.hypot(*(checked-deep[:2]).T).min(), 1e-6, run['id'])
+
+    def test_the_far_ground_keeps_the_hill_over_the_lenox_mouth(self):
+        shipped = json.loads(tile_ground.TABLE.read_text())
+        shipped['runs'] = [r for r in shipped['runs'] if r['id'].startswith(('Gold', 'Lenox'))]
+        u, v = -30600+800*41, -32100+800*27
+        x, z = np.meshgrid(u+5*np.arange(161), v+5*np.arange(161))
+        leaf = np.rint(correct(np.full(x.shape, 2790.), u, v, shipped)).astype('<i2')
+        ids, faces, heights = far_mesh(leaf, u, v, shipped)
+        self.assertLessEqual(far_cover(ids, faces, heights, 161, u, v, shipped), .01)
+        # Behind the headwall, over both tunnels: within 1 m of the near ground.
+        for at in ((2930, -10065), (2925, -10065), (2935, -10065)):
+            i, j = (at[0]-u)//5, (at[1]-v)//5
+            node = np.where(ids == j*161+i)[0]
+            self.assertEqual(len(node), 1, at)
+            self.assertGreater(leaf[j, i], 2820, at)
+            self.assertLess(abs(int(heights[node[0]])-int(leaf[j, i])), 10, at)
+
     def test_the_lindbergh_edge_keeps_its_shading(self):
         rng = np.random.default_rng(4)
         before = np.rint(rng.normal(2700, 20, (41, 30)))
@@ -232,6 +259,70 @@ class GroundTest(unittest.TestCase):
         court = sh.LineString([p[:2] for p in run['points']]).buffer(run['reach']+tile_ground.DIAGONAL)
         for r in bare['runs']:
             self.assertGreater(court.distance(sh.LineString([p[:2] for p in r['points']])), 0, r['id'])
+
+    def test_the_lenox_portal_caps_keep_the_ground_out_of_the_four_mouths(self):
+        full = json.loads(tile_ground.TABLE.read_text())
+        ends = {'Gold west -10054': -10054, 'Gold west -10336': -10336, 'Gold east -10048': -10048, 'Gold east -10324': -10324}
+        caps = [r for r in full['runs'] if r['id'] in ends]
+        self.assertEqual({r['id'] for r in caps}, {*ends})
+        for r in caps:
+            self.assertEqual((r['mode'], r['points'][0][1], r['points'][-1][1]), ('cap', ends[r['id']], ends[r['id']]-3))
+        bare = dict(full, runs=[r for r in full['runs'] if r not in caps])
+        left, top = 2850, -10400
+        x, z = np.meshgrid(np.arange(120), np.arange(85))
+        mouths = np.concatenate([np.array(r['points'])[:, :2] for r in caps])
+        for ground, moves in ((2900+x*0, True), (2900+(3*x+z) % 90, True), (2700+x*0, False)):   # above the beds, rough, below
+            before = np.rint(correct(ground.astype(float), left, top, bare)) if moves else ground
+            after = np.rint(correct(ground.astype(float), left, top, full if moves else dict(full, runs=caps)))
+            # A bank node beside a mouth may stand higher than it did, never higher than the ground was.
+            self.assertLessEqual((after-np.maximum(before, ground)).max(), 0)
+            for r in caps:
+                tree = sh.LineString([p[:2] for p in r['points']])
+                level = max(p[2] for p in r['points'])*10
+                under = [after[b, a] for b, a in np.ndindex(x.shape) if tree.distance(sh.Point(left+5*a, top+5*b)) < 2.5]
+                self.assertTrue(all(v <= level for v in under), r['id'])
+            j, i = np.nonzero(after != before)
+            self.assertEqual(bool(len(j)), moves)
+            for a, b in zip(left+5*i, top+5*j):
+                self.assertLess(np.hypot(*(mouths-(a, b)).T).min(), 20)
+
+    def test_the_hill_behind_the_southwest_lenox_mouth_comes_back_but_never_over_a_track(self):
+        full = json.loads(tile_ground.TABLE.read_text())
+        cover, = (r for r in full['runs'] if r['mode'] == 'fill')
+        bare = dict(full, runs=[r for r in full['runs'] if r is not cover])
+        left, top = 2850, -10120
+        x, z = np.meshgrid(left+5*np.arange(40), top+5*np.arange(30))
+        dug, hill = np.full(x.shape, 2774.), np.full(x.shape, 2860.)     # the westPortal grade, and a hill above the cover
+        before, after = (correct(dug, left, top, t) for t in (bare, full))
+        np.testing.assert_array_equal(correct(hill, left, top, full), correct(hill, left, top, bare))     # it only raises
+        # A cell a track crosses shares its cut between its corners, so raising one can lower the next.
+        gold = sh.MultiLineString([[p[:2] for p in r['points']] for r in full['runs'] if r['id'].startswith('Gold')])
+        for j, i in zip(*np.nonzero(after < before)):
+            self.assertLess(gold.distance(sh.Point(x[j, i], z[j, i])), 10)
+        self.assertGreater((after-before).max(), 50)
+        self.assertTrue((after <= seats(x, z, full)[0]+1e-6).all())       # no road or track is buried
+        np.testing.assert_array_equal(seats(x, z, full)[1], seats(x, z, bare)[1])
+        line = sh.LineString([p[:2] for p in cover['points']])
+        away = np.array([[line.distance(sh.Point(a, b)) for a, b in zip(*q)] for q in zip(x, z)])
+        self.assertFalse((after != before)[away > cover['reach']].any())
+        # Under the drive, 15 m behind the headwall and halfway between the tracks' two sides.
+        for u, v in ((-257, 4), (-256, 10), (-255, 16)):
+            a = np.radians(58.4)
+            px, pz = 3143+u*np.sin(a)+v*np.cos(a), -10205-u*np.cos(a)+v*np.sin(a)
+            j, i = round((pz-top)/5), round((px-left)/5)
+            self.assertGreater(after[j, i], 2830, (u, v))
+
+    def test_a_cap_over_the_fill_counts_before_the_raise_limit(self):
+        full = json.loads(tile_ground.TABLE.read_text())
+        left, top = 2850, -10120
+        world = np.full((30, 40), 2774.)
+        j, i = (-10055-top)//5, (2920-left)//5
+        world[j, i] = 2769                       # the fill alone would raise this node by more than RAISE
+        fixed = correct(world, left, top, full)
+        self.assertLess(fixed[j, i], 2777)       # under the west track's cap at 277.6 m
+        # Without a cap the limit still stops the bake.
+        with self.assertRaisesRegex(ValueError, 'Ground raised'):
+            correct(world, left, top, dict(full, runs=[r for r in full['runs'] if r['mode'] == 'fill']))
 
     def test_ga_13_runs_level_under_i_85(self):
         """Surveyed at 253.2 and 253.6 m on one side and 250.9 and 251.1 m on the other, with a 7 m bank left between."""

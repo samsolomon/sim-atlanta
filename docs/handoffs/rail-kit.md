@@ -9,6 +9,8 @@ Astra owns `samsolomon/rail-kit-lindbergh` from main 7c88ccd95. Studio lead owns
 
 # Rail kit · Lenox
 
+**Replaced 28 December 2026.** `kit=lenox` and `kit=buckhead` now draw City's survey layouts. See [the station handoff](buckhead-stations.md). The record below describes the old model.
+
 Astra owns `samsolomon/rail-kit-lenox` from main 7c88ccd95. Studio lead owns integration. Refs #1157, #1228. Code bb8bba753, integrated with 43659e3f8.
 
 * From web run `pnpm exec vite --config scripts/rail-kit/config.ts --host 127.0.0.1 --port 5532 --strictPort`. Open `/?view=models&dev&kit=lenox&whole&clean&q=low`. Try `&section`, `&before` and `&night=1`.
