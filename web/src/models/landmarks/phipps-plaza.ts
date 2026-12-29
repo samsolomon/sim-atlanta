@@ -159,8 +159,8 @@ export function phippsFarForm(ground: Ground = phippsGround, deckEast = -104) {
 function cityFarLights() {
   const body = new Builder();
   // [u0, v0, u1, v1, foot, head] on the far massing's walls, standing 15 cm proud of them.
-  for (const [u0, v0, u1, v1, lo, hi] of [[-112, -76, -50, -32, 22, 27], [-178, -92, -140, -40, 32, 36],
-    [-148, -12, -88, 22, 5, 8]]) {
+  for (const [u0, v0, u1, v1, lo, hi] of [[-112, -76, -50, -32, 17, 27], [-178, -92, -140, -40, 27, 36],
+    [-148, -12, -88, 22, 3, 8.5]]) {
     const ring = rect(u0 - .15, v0 - .15, u1 + .15, v1 + .15);
     for (let i = 0; i < 4; i++) {
       const [a, b] = ring[i], [c, d] = ring[(i + 1) % 4];
@@ -268,7 +268,13 @@ export function createPhippsPlaza(low: boolean, far = false, site?: PhippsSite) 
     body.quad(at(4, -1.6), at(4, 1.6), at(34, 1.6), at(34, -1.6), '#4ea3b8');
   }
   // The low dark restaurant wing beside the hotel, and the curved parking deck to the south-west.
-  prism([[-176, -30], [-160, -32], [-150, -16], [-158, -4], [-172, -12]], base(rect(-176, -32, -150, -4)), 3.5, '#4a4642', '#3f4347');
+  // City's shade turns the Lab's near-black to a blank block, so there it is warmer and glazed.
+  const WING: P2[] = [[-176, -30], [-160, -32], [-150, -16], [-158, -4], [-172, -12]];
+  prism(WING, base(rect(-176, -32, -150, -4)), 3.5, site ? '#8a7a6c' : '#4a4642', site ? '#8b867e' : '#3f4347');
+  if (site) for (const [[a, b], [c, d]] of edges(WING)) {
+    const sill = Math.max(ground(a, b), ground(c, d)) + .4, head = Math.min(sill + 2.6, 3.1);
+    if (head - sill > 1) facade([a, b], [c, d], sill, head, 1, low ? 5 : 3.5, .82, .9, storefront, .75);
+  }
   deck(body, lights, ground, rect(-184, 40, deckEast, 124), 9);
 
   const units = instances(low, deckEast);
