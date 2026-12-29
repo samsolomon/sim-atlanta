@@ -191,6 +191,29 @@ function packedFixture(land = new Uint8Array(13)) {
   return {...f, url, png, drawImage, getImageData};
 }
 
+it("draws a row's own far ground beside rows on the shared one", async () => {
+  const {host,root,pin,get,files,store,put} = packedFixture();
+  const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
+  const own = strip.rows[1];
+  own.far = 'far/'+own.key;
+  strip.shared[own.far] = {...store(new Uint8Array(12)),layout:{idx:['Uint16Array',0,6]}};
+  pin.strip = put(strip);
+  const runtime = new StripRuntime(pin,host,'low',get);
+  const bridge = new Bridge(runtime,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
+  const checkHashes = vi.spyOn(northTrack,'checkRailTerrain').mockImplementation(()=>{});
+  const readRim = vi.spyOn(rim,'readRim').mockReturnValue(()=>undefined);
+  try {
+    await bridge.prepare();
+    const {tiles} = runtime.atlas!;
+    expect(tiles.get(own.key)!.indices).toHaveLength(6);
+    expect(tiles.get(strip.rows[0].key)!.indices).toHaveLength(3);
+  } finally {
+    readRim.mockRestore();
+    checkHashes.mockRestore();
+    bridge.dispose();
+  }
+});
+
 it.each([['', 249.7], ['?armour=off', 251], ['?armour=pilot', 251]])(
   'publishes the correct coarse height in the stock fan for query %j', async (search, height) => {
     const land = new Uint8Array(13);

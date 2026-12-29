@@ -169,7 +169,13 @@ function packageGraph(lookRoot, stripRoot, dataRoot, dest) {
       if (row.skyline) mesh(row.skyline, true);
       for (const size of [192, 512, 800, 1152]) stageFile(row.paint[size], true, size === 192);
     }
-  for (const key of ['500', '800', 'far500', 'far800']) {
+  // Squares crossed by open track bring their own far index.
+  const own = index.rows.filter((row) => row.far !== undefined).map((row) => row.far);
+  // City looks this up as one key, so a list would pass here and fail there.
+  if (own.some((key) => typeof key !== 'string')) throw Error('Invalid far index');
+  if (Object.keys(index.shared).length !== 4 + own.length) throw Error('Unstaged shared index');
+  for (const key of ['500', '800', 'far500', 'far800', ...own]) {
+    if (!index.shared[key]) throw Error('Missing shared index ' + key);
     checkLayout(index.shared[key], false);
     stageFile(index.shared[key]);
   }
