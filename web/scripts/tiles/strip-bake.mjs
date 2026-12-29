@@ -108,6 +108,9 @@ for(const key of world.keys){
     row[tier]={mesh,decoded,triangles,draws:own?3:2,...focusCost(tier,decoded)};
     console.log(key,tier,triangles,decoded,row[tier].peak);
   }
+  // High's third and fourth squares wear Low's mesh. Where I-85 runs they need it too, and an image without its old paint.
+  if(highways.i85[key])row.outer={paint:put(read(name+'-i85-512.png')),
+    mesh:file(addHighways(detail({buildings:[...buildings,...cell.units?.slice(0,4)??[]],lamps:cell.lamps?.slice(0,12)??[],roofs,trees:trees.slice(0,low)},x,z),key,'high',highways))};
   rows.push(row);
 }
 // Board views need the painted surface and skyline of every cell. Ship

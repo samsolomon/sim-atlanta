@@ -48,6 +48,8 @@ class Drawn(unittest.TestCase):
         bake = inspect.getsource(tile_strip._bake)
         self.assertIn('for i85 in (True,False)', bake)
         self.assertIn('((near,(512,800)),(nearest,(1152,)))', bake)
+        # High's third and fourth squares have I-85 as well, so they get their own small image without the paint.
+        self.assertIn("textures(pic, out, name+'-i85', interior, (512,))", bake)
 
     def test_no_road_is_left_out_without_the_real_one_in_its_place(self):
         seen = 0

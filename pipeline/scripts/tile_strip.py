@@ -210,7 +210,10 @@ def _bake(archive, index, out):
         (out / (name+'.raw')).write_bytes(grid[region].tobytes()+normals[region].tobytes())
         for near, unpinned, sizes in charts:
             pic = near.crop((i,j,i+width+1,j+801))
-            textures(pic, out, name, unpinned.crop((i,j,i+width+1,j+801)) if z+800==z1 else None, sizes)
+            interior = unpinned.crop((i,j,i+width+1,j+801)) if z+800==z1 else None
+            textures(pic, out, name, interior, sizes)
+            if sizes == (1152,):      # High's third and fourth squares, which draw I-85 as well
+                textures(pic, out, name+'-i85', interior, (512,))
         # The stand-in mesh shows where the near square, and so the real road, is not loaded.
         (out / (name+'.rgb')).write_bytes(np.asarray(image.crop((i,j,i+width+1,j+801)))[::5,::5].tobytes())
         cells[key] = dict(name=name, coverage=box, bounds=list(box), buildings=[], roofs=[], trees=[],

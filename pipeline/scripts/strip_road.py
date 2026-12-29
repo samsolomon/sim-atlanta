@@ -404,6 +404,9 @@ def bake(root, old, new, world):
             detail['mesh'] = file(data)
             detail['triangles'] -= (mesh['layout']['idx'][2]-data['idx'].size)//3
             detail['decoded'] += detail['mesh']['bytes']-mesh['bytes']
+        if 'outer' in row:
+            mesh = row['outer']['mesh']
+            row['outer']['mesh'] = file(strip_old(arrays(mesh, read(mesh)), old.get(row['key'])))
     buildings = []
     for row in strip['rows']:
         x, z, r, b = row['coverage']

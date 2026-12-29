@@ -124,6 +124,11 @@ def audit(root, original):
             if spec['decoded'] != spec['mesh']['bytes']+row['terrain']['bytes']+(row['bank']['bytes'] if bank else 0) or (
                     spec['triangles']*3 != len(m['idx'])+len(shared[str(width)])+(len(bank['p'])//3 if bank else 0)):
                 raise ValueError('Cost mismatch')
+        if 'outer' in row:
+            # Low's square with I-85 in it.
+            m,plain = arrays(row['outer']['mesh']),arrays(row['low']['mesh'])
+            if len(m['idx']) <= len(plain['idx']) or len(m['style']) <= len(plain['style']):
+                raise ValueError(('No I-85 in the outer square',key))
         pos = g['p'].reshape(*shape,3).astype('i4') + [40*x,-12952,40*z]
         # The road and track levels replace the older median and Lenox portal grades. A node can sit
         # lower than its own level only to clear the road or track beside it.
@@ -153,6 +158,7 @@ def audit(root, original):
         uv = g['uv'].reshape(*shape,2)
         tex = {s:np.asarray(Image.open(io.BytesIO(checked(root,row['paint'][str(s)])))) for s in (512,800,1152)}
         checked(root,row['paint']['192'])
+        outer = np.asarray(Image.open(io.BytesIO(checked(root,row['outer']['paint'])))) if 'outer' in row else tex[512]
         # The first vertices of the merged fallback are its ground, before the skyline.
         p = parent['p'].reshape(-1,3).astype('i4') + [40*(x-300),-4000,40*(z-300)]
         lookup = {tuple(q):i for i,q in enumerate(p[:len(coarse['p'])//3])}
@@ -163,7 +169,7 @@ def audit(root, original):
                 np.testing.assert_array_equal(coarse[attr].reshape(-1,expected.shape[-1])[ids],expected[sl])
             np.testing.assert_array_equal(parent['n'].reshape(-1,3)[ids],normal[sl])
             values = [pos[sl],normal[sl],uv[sl],parent['c'].reshape(-1,3)[ids]]
-            values += [t[sl] for t in tex.values()]
+            values += [t[sl] for t in tex.values()]+[outer[sl]]
             trace = tuple(v.tobytes() for v in values)
             if side in edges:
                 if trace != edges[side]:
