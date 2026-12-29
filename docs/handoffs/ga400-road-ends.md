@@ -14,3 +14,7 @@ Strip only, flag off. For bake 3. One shared rule, `run_out` and `tones` in `pip
 **Estimated.** The 20 and 45 m, and that the paint's colour looks the same as the asphalt's under the lamps.
 
 **Deploy:** needs the strip bake, pack, pin and a `web/dist` rebuild.
+
+**Seen.** Stills before and after, day and night, both tiers: the dark edge is gone at every end but one, and Lenox Road is one surface from end 11 to end 6. End 10, near (2146, −10938), is not judged: a building hides it in both stills.
+
+**Left to do.** Stills of end 10 from above and from the east. Full web tests and the strip-off build (`CHECK_STRIP_OFF=1`). The count at the tight spots together with the plain I-85. The lane table changed with the lowered ends, so this road pack must never ship with an older lane table: a test on the hash and the heights catches it. Say in the PR that the test's ceiling went from 26,100 to 26,300.
