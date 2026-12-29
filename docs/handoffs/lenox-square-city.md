@@ -37,7 +37,9 @@ Buckhead Tower (`7a5756c9`, 29% inside) stays. The Lab's lower east deck reaches
 
 References (Street View, looked at and not copied): [Peachtree side, October 2018](https://www.google.com/maps/@?api=1&map_action=pano&pano=10D7CAuJ3jQ3_SMFA3TX0A&heading=40), [northwest corner, February 2021](https://www.google.com/maps/@?api=1&map_action=pano&pano=J399DIvopj8J3DaKSDofYg&heading=85), [patio, September 2024](https://www.google.com/maps/@?api=1&map_action=pano&pano=Wz_wEAq9c-TNt6cVMkx4Zw&heading=165). The patio's position is from [Google's aerial](https://www.google.com/maps/@33.84766,-84.36385,57m/data=!3m1!1e3) (© 2026 Airbus, Vexcel; capture date not shown).
 
-Estimated: every height (tall front 8.8 m, rear 7 m, glazing 4.4 m, patio roof 4.3 m above a floor at 295.5 m NAVD88), the patio's size, and the lit glass at night. No night exterior photo was found. **No still of this block exists yet.**
+Estimated: every height (tall front 8.8 m, rear 7 m, glazing 4.4 m, patio roof 4.3 m above a floor at 295.5 m NAVD88), the patio's size, and the lit glass at night. No night exterior photo was found.
+
+[The block, day and night, High and Low](../log/lenox-square-city/08-west-block.jpg). These are over the old pin, so the old red shell (`c9c4221b`, in the skip list) still shows as a red patch on the walls until the bake; the distance is City's 150 m limit. At night the two glazed bands light on the Peachtree side. The patio reads dark: its lit back wall sits 10 m under the roof and did not show from any camera tried, so it has not been seen rendering.
 
 ## Datum
 
@@ -77,6 +79,8 @@ A camera-test build over the `strip-next/resurgens` pin, not rebaked, so the gen
 
 Perf lock jobs, untimed, EST, end times (queue time included): strip-off build 18:11 (found one leak, the spec's top-level projection call, since moved) and 18:22; stills 18:35; glow and no-landmark renders 18:56; Phipps before and after 19:00; entrance stills 19:01; final type check, strip-tile and mall tests (152 passed, 5 skipped) and strip-off scan (0 leaks) on the final code.
 
+Checks on `f6a091d99` (2026-12-29, untimed): type check clean; 22 test files, 157 passed and 5 skipped; `test_tile_skip` 2 passed; strip-off scan 45 outputs, 0 leaks.
+
 ## Release steps (also for the PR body)
 
 1. The shared strip bake and new pin, with the skip list. Until then an old pin draws the seven shells through the model.
@@ -94,4 +98,4 @@ Perf lock jobs, untimed, EST, end times (queue time included): strip-off build 1
 - The join budget scripts have not been run. The far form adds one draw and 60 triangles to `shared`.
 - The model casts no shadow (the kit's choice), as the generic shells did not.
 - The shared strip bake with the skip list, and the building-count test against a fresh bake.
-- After the west block and the merge of main: the full type check, the strip and mall tests, the strip-off scan and the block's stills. Before them, the type check passed and only the two triangle reservations failed, since raised.
+- The patio's lit back wall in a render, and the block over a fresh bake.

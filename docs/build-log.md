@@ -8187,3 +8187,9 @@ Both Buckhead malls rose straight out of grass. The bake inferred parking from m
 The outlines were also wrong, and looked fine. Asked for 700 m of ground in a square picture, the image server sent 842 m, because it keeps square pixels in degrees, and said nothing. Everything was right at the middle of the mall and up to 66 m out at its ends. We noticed only when motorway ramps drifted off the same kind of picture. The script now compares the edges it gets with the edges it asked for.
 
 The paint goes on after the ground is shaped, so no height moves and no triangle is added. The images even shrank by 32 KB.
+
+### 2026-12-29 · Lenox gets its west block
+
+![The block west of the entrance, day and night](log/lenox-square-city/08-west-block.jpg)
+
+A bare red box sat beside the finished entrance: a restaurant block the map gives no height, so the bake drew it at the default 6.4 m. Dated street panoramas gave it a glazed front, timber walls, a canopy and an open patio, all in the Lenox mesh with no new draw. Near Lenox is now 3,435 triangles on Low and 7,283 on High. The patio's lit back wall turned out to be hidden under its own 10 m roof from every camera we tried. These stills are over the old bake, so a little of the old red box still shows through.
