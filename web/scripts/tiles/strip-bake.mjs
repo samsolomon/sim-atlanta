@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
-import {addRoad,bank,grid,indexed,indices,focusCost} from './compact.mjs';
+import {addRoad,bank,drawnLamps,grid,indexed,indices,focusCost} from './compact.mjs';
 import {decode} from './detail.mjs';
 
 const [source,dest]=process.argv.slice(2);
