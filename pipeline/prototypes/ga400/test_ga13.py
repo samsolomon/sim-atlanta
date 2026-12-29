@@ -1,0 +1,78 @@
+"""Focused checks for GA 13. Run python -m unittest discover -s pipeline/prototypes/ga400 -p test_ga13.py."""
+import csv
+import json
+import unittest
+
+import numpy as np
+from shapely.geometry import LineString, Polygon
+
+from ga13_plain import BRIDGES, HERE, Crossing, build
+
+
+def triangles(squares):
+    parts = []
+    for key, data in squares.items():
+        _, i, j = map(int, key.split('/'))
+        v = np.array(data['v'], float).reshape(-1, 9)
+        assert np.all((v[:, [0, 2]] >= 12000) & (v[:, [0, 2]] <= 44000)), key
+        v[:, :3] = v[:, :3]/40 + [800*i-30900, 223.8, 800*j-32400]
+        parts.append(v[np.array(data['idx']).reshape(-1, 3)])
+    return np.concatenate(parts)
+
+
+def levels(tri, x, z):
+    """Heights on nonvertical triangles at a plan point."""
+    a, b, c = tri[:, :, :3].transpose(1, 0, 2)
+    u, v = b-a, c-a
+    det = u[:, 0]*v[:, 2]-u[:, 2]*v[:, 0]
+    dx, dz = x-a[:, 0], z-a[:, 2]
+    with np.errstate(divide='ignore', invalid='ignore'):
+        s = (dx*v[:, 2]-dz*v[:, 0])/det
+        t = (dz*u[:, 0]-dx*u[:, 2])/det
+        inside = (s >= -1e-6) & (t >= -1e-6) & (s+t <= 1.000001)
+    return a[inside, 1]+s[inside]*u[inside, 1]+t[inside]*v[inside, 1]
+
+
+class Lindbergh(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pack = build(lambda lanes, median, along: (23, 24, 28))
+        cls.tri = triangles(cls.pack['squares'])
+        cls.top = cls.tri[cls.tri[:, 0, 6] == 23]
+
+    def test_both_climbs_and_bridge_levels(self):
+        self.assertLessEqual(len(self.tri), 250)
+        self.assertTrue((self.top[:, :, 4] > 100).all())
+        for run, width in [('nb', 14.), ('sb', 6.9)]:
+            line = Crossing(run)
+            for s in np.arange(line.lo+1, line.hi-1, 2):
+                x, y, z = line.at(s)
+                hits = levels(self.top, x, z)
+                self.assertTrue(len(hits) and min(abs(hits-y)) < .15, (run, s, hits-y))
+            s = (line.start+line.end)/2
+            for sign in (-1, 1):
+                for delta in (-.25, .25):
+                    x, _, z = line.at(s, sign*(width/2+delta)/(line.width*3.55/2+1.675))
+                    self.assertEqual(bool(len(levels(self.top, x, z))), delta < 0)
+        self.assertEqual(len(self.pack['clean']), 2)
+        self.assertTrue(all(Polygon(p).is_valid for p in self.pack['clean']))
+
+    def test_columns_clear_lindbergh_and_reach_deck(self):
+        axes = json.loads((HERE/'axes.json').read_text())
+        roads = [LineString(axes[k]['pts']) for k in ('543459724', '182630081')]
+        posts = self.tri[self.tri[:, :, 1].min(1) < 248]
+        self.assertEqual(len(posts), 9*8)
+        for t in posts:
+            p = t[:, [0, 2]]
+            self.assertGreater(min(r.distance(LineString(p)) for r in roads), 3.55+.5)
+            x, z = p.mean(0)
+            self.assertLess(abs(levels(self.top, x, z)[0]-t[:, 1].max()-.775), .1)
+
+    def test_for_each_measured_crossing_the_underpass_stays_open(self):
+        with (HERE/'register.csv').open() as f:
+            rows = [r for r in csv.DictReader(f) if r['upper'] in BRIDGES.values()]
+        self.assertEqual(len(rows), 4)
+        for r in rows:
+            hit = levels(self.tri, float(r['x']), float(r['z']))
+            self.assertAlmostEqual(min(hit), float(r['top'])-.8, delta=.1)
+            self.assertGreater(min(hit)-float(r['bottom']), 5.5)

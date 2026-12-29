@@ -126,7 +126,7 @@ def build(mark):
                 face([bottom[i], bottom[j], *rim], [SIDE]*4, top[i]-line.at(corners[i][0]))
         # The approach ends meet ground paint. Its removal polygon follows the same straight panels.
         clean.append(np.round([line.at(row[k], side, 2)[[0, 2]]
-                               for k, side in enumerate((-1, 1)) for row in rows[:: -side]], 2).tolist())
+                               for k, side in enumerate((-1, 1)) for row in rows[::-side]], 2).tolist())
         for x, y, z in line.supports():
             # Both carriageways are at 248.5–248.7 m in the crossing register. Embed the foot below them.
             ring = np.array([[x+u, 247.5, z+v] for u, v in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))])
