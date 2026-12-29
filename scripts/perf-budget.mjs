@@ -40,8 +40,10 @@ if (!noBuild) {
     cpSync(join(web, 'public'), env.CITY_PERF_PUBLIC, {
       recursive: true, dereference: true, mode: constants.COPYFILE_FICLONE,
     });
-    const bake = spawnSync('pnpm', ['data:bake'], { cwd: root, stdio: 'inherit', env });
-    if (bake.status !== 0) { rmSync(tmp, { recursive: true, force: true }); process.exit(bake.status ?? 1); }
+    for (const command of ['data:grade', 'data:bake']) {
+      const step = spawnSync('pnpm', [command], { cwd: root, stdio: 'inherit', env });
+      if (step.status !== 0) { rmSync(tmp, { recursive: true, force: true }); process.exit(step.status ?? 1); }
+    }
   }
   const b = spawnSync('npx', ['vite', 'build', '--outDir', outDir, '--emptyOutDir'], { cwd: web, stdio: 'inherit', env });
   if (b.status !== 0) { rmSync(tmp, { recursive: true, force: true }); process.exit(b.status ?? 1); }
