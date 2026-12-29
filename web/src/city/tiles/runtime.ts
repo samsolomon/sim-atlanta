@@ -1,8 +1,8 @@
 import { BufferAttribute, Group, type Mesh, type Material, type Object3D } from 'three';
-import { Reader, json, verify, type Backing, type Look, type Ref, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
+import { ExpiredRelease, Reader, json, verify, type Backing, type Look, type Ref, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
-import { roadCost, StripRoad } from './strip-road';
+import { releasedBytes, restoreBytes, roadCost, StripRoad } from './strip-road';
 import { railCut } from './north-track';
 import { yieldArmourCoarse } from './armour-ground';
 import { NearTrees, readGrove, treeCap, treeCost, type Grove } from './near-trees';
@@ -137,25 +137,60 @@ export class StripRuntime {
   get detail() { return this.current; }
   async rows() { return structuredClone((await this.indices()).strip.rows); }
   /**
-   * The far road drops its arrays once they are on the graphics card (strip-road.ts). After a lost context it takes
-   * its packet again, most likely from the browser's cache, and stays hidden until it has it.
+   * The far road drops its arrays once they are on the graphics card (strip-road.ts), and only then gives their bytes
+   * back. After a lost context it takes its packet again, most likely from the browser's cache, and stays hidden until
+   * it has it. `room` drops optional detail when the ledger is full, and `done` asks for that detail again.
    */
-  watchContext(canvas: EventTarget, retryMs = 5000) {
-    let turn = 0;
-    canvas.addEventListener('webglcontextlost', () => { void this.reloadRoad(++turn,() => turn,retryMs); }, { signal: this.lifetime.signal });
+  watchContext(canvas: EventTarget, { room, done, retryMs = 5000 }: { room?(): void; done?(): void; retryMs?: number } = {}) {
+    canvas.addEventListener('webglcontextlost', () => {
+      const road = this.atlas?.road;
+      // One reload at a time. A second loss before its arrays arrive changes nothing: they go to whichever context is next.
+      if (road?.lost() && this.reloading !== road) void this.reloadRoad(road,room,done,retryMs);
+    }, { signal: this.lifetime.signal });
   }
-  private async reloadRoad(mine: number, turn: () => number, retryMs: number) {
-    const road = this.atlas?.road, signal = this.lifetime.signal;
-    if (!road) return;
-    road.lost();
-    const { strip } = await this.indices();
-    while (!signal.aborted && mine === turn()) {
-      try {
-        const data = await this.reader.packet(strip.road!,signal);
-        if (mine === turn()) road.restore(data);
-        return;
-      } catch { await new Promise(resolve => setTimeout(resolve,retryMs)); }
-    }
+  private reloading?: StripRoad;
+  private async reloadRoad(road: StripRoad, room: (() => void) | undefined, done: (() => void) | undefined, retryMs: number) {
+    const life = this.lifetime.signal, id = 'road-restore';
+    const live = () => !life.aborted && this.atlas?.road === road;
+    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve,ms));
+    let made = false, failed = false;
+    const finish = () => {
+      this.selection.release(id);
+      if (made && !life.aborted) done?.();
+    };
+    this.reloading = road;
+    try {
+      const spec = (await this.indices()).strip.road!;
+      while (live()) {
+        if (!this.selection.charge(id,cost(restoreBytes(spec)))) {
+          // The detail's own reader may take a moment to drain.
+          made = true;
+          room?.();
+          if (!this.selection.charge(id,cost(restoreBytes(spec)))) { await wait(250); continue; }
+        }
+        const stop = new AbortController(), abort = () => stop.abort();
+        const timer = setTimeout(abort,8000);
+        life.addEventListener('abort',abort,{ once: true });
+        try {
+          // Its own reader: another file's 404 must not keep the road from a packet that may still be in the cache.
+          const get = this.get ?? fetch;
+          const data = await new Reader(failed ? (url,init) => get(url,{ ...init,cache:'reload' }) : this.get).packet(spec,stop.signal);
+          if (!live()) return finish();
+          road.freed = finish;
+          road.restore(data);
+          return;
+        } catch (error) {
+          this.selection.release(id);
+          // This release is gone from the server. The road stays hidden until the page is loaded again.
+          if (error instanceof ExpiredRelease) return finish();
+          failed = true;
+        } finally {
+          clearTimeout(timer);
+          life.removeEventListener('abort',abort);
+        }
+        await wait(retryMs);
+      }
+    } catch { finish(); } finally { if (this.reloading === road) this.reloading = undefined; }
   }
 
   dispose() {
@@ -415,7 +450,11 @@ export class StripRuntime {
         atlas?.publish(group);
         if (atlas && road) {
           const data = await this.reader.packet(road,signal);
-          atlas.road = new StripRoad(road,data,strip.rows,this.host.masses);
+          const drawn = atlas.road = new StripRoad(road,data,strip.rows,this.host.masses);
+          drawn.freed = () => {
+            drawn.freed = undefined;
+            if (this.atlas === atlas) this.selection.lower('strip-base',releasedBytes(road));
+          };
           group.add(atlas.road.mesh);
         }
         await this.host.upload(group, signal);

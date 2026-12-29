@@ -74,6 +74,14 @@ export class Selection {
     return true;
   }
 
+  // A published ticket can give memory back. It never grows this way.
+  lower(id: string, bytes: number) {
+    const held = this.held.get(id);
+    if (!held || !Number.isSafeInteger(bytes) || bytes < 0 || bytes > held.resident.bytes) throw Error('Invalid strip release');
+    held.resident.bytes -= bytes;
+    trace?.('lowered', id, this.total().bytes);
+  }
+
   cancel(id: string) { this.jobs.get(id)?.controller.abort(); }
   release(id: string) {
     this.cancel(id);

@@ -31,21 +31,24 @@ export function roadCost(spec: RoadPacket) {
   return cost(spec.bytes + vertices*24 + 4*near, peak/3, 1);
 }
 
-/** The packet as arrays. Everything but the index lists goes to the graphics card once and is not read again. */
+/** Page memory the road gives back once its five vertex arrays are on the graphics card. */
+export const releasedBytes = (spec: RoadPacket) => 21*spec.vertices;
+/** Page memory a restore needs: the packet, and the two arrays that are not in it. The index lists are still here. */
+export const restoreBytes = (spec: RoadPacket) => spec.bytes + 3*spec.vertices;
+
+/** The packet's vertices as arrays. They go to the graphics card once and are not read again. */
 function read(spec: RoadPacket, data: ArrayBuffer) {
   const n = spec.vertices;
   if (data.byteLength !== spec.bytes) throw Error('Short strip road');
   const position = new Float32Array(data,0,n*3);
-  // A copy: a view would keep the whole packet alive.
-  const source = new Uint16Array(data,n*18).slice();
-  if (!position.every(Number.isFinite) || source.some(i=>i>=n)) throw Error('Invalid strip road geometry');
-  return { source, fields: {
+  if (!position.every(Number.isFinite)) throw Error('Invalid strip road geometry');
+  return {
     position,
     normal: new Int8Array(data,12*n,3*n),
     color: new Uint8Array(data,15*n,3*n),
     aStyle: new Int8Array(n).fill(-1),
     aBase: new Int16Array(n).fill(1),
-  } };
+  };
 }
 
 /**
@@ -57,10 +60,15 @@ export class StripRoad {
   readonly mesh: Mesh;
   private runs: { bounds: Box; near: Uint16Array; far: Uint16Array; sharp: boolean }[];
   private readonly index: BufferAttribute;
+  /** Called each time the last of the five arrays has left the page's memory. */
+  freed?: () => void;
 
   constructor(private readonly spec: RoadPacket, data: ArrayBuffer, rows: Row[], material: Material) {
     roadCost(spec);
-    const { source, fields } = read(spec,data);
+    const fields = read(spec,data);
+    // A copy: a view would keep the whole packet alive.
+    const source = new Uint16Array(data,spec.vertices*18).slice();
+    if (source.some(i=>i>=spec.vertices)) throw Error('Invalid strip road geometry');
     let offset = 0, count = 0;
     this.runs = spec.runs.map(r=>{
       const bounds = rows.find(row=>row.key===r.key)?.coverage;
@@ -75,7 +83,10 @@ export class StripRoad {
     const g = new BufferGeometry();
     for (const [name,array] of Object.entries(fields)) {
       const a = new BufferAttribute(array,array.length/spec.vertices,name==='normal' || name==='color');
-      a.onUpload(releaseUploadedArray);
+      a.onUpload(() => {
+        releaseUploadedArray.call(a);
+        this.release();
+      });
       g.setAttribute(name,a);
     }
     g.computeBoundingSphere();
@@ -85,14 +96,36 @@ export class StripRoad {
     this.mesh = new Mesh(g,material);
     this.mesh.name = 'GA 400 corridor';
     this.mesh.raycast = () => {};
+    // Until the upload, draw it wherever the camera looks. Off screen it would keep its arrays, and their budget.
+    this.mesh.frustumCulled = false;
     this.write();
   }
 
-  /** A new graphics context starts empty. Draws nothing until `restore`: an indexed draw without vertices is an error. */
-  lost() { this.mesh.visible = false; }
+  private get arrays() { return Object.values(this.mesh.geometry.attributes) as BufferAttribute[]; }
+  private release() {
+    if (this.arrays.some(a=>a.array.byteLength)) return;
+    this.mesh.frustumCulled = true;
+    this.freed?.();
+  }
+
+  /**
+   * A new graphics context starts empty. With every array still here, three uploads them again by itself: false.
+   * Otherwise it draws nothing until `restore`, as an indexed draw without vertices is an error: true.
+   */
+  lost() {
+    const arrays = this.arrays;
+    if (arrays.every(a=>a.array.byteLength)) return false;
+    this.mesh.visible = false;
+    if (arrays.some(a=>a.array.byteLength)) {
+      for (const a of arrays) releaseUploadedArray.call(a);
+      this.release();
+    }
+    return true;
+  }
 
   restore(data: ArrayBuffer) {
-    const { fields } = read(this.spec,data);
+    const fields = read(this.spec,data);
+    this.mesh.frustumCulled = false;
     for (const [name,array] of Object.entries(fields)) {
       const a = this.mesh.geometry.attributes[name] as BufferAttribute;
       a.array = array;

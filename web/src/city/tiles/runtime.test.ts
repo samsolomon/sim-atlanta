@@ -574,3 +574,146 @@ it('refuses a crown tail cut short or extending into a neighbouring packet', asy
     await expect(new Reader(get).open({...pin,strip},signal())).rejects.toThrow('Invalid overview crowns');
   }
 });
+
+// Two squares of far road on the packed fixture. Four points, so every array has a known size.
+function roadFixture(tier: 'low' | 'high' = 'low') {
+  const f = packedFixture();
+  const { pin, files, host, put } = f;
+  const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
+  const vertices = 4, runs = ['0/41/27','0/41/28'].map(key => ({ key, near: 6, far: 3 }));
+  const packet = new Uint8Array(18*vertices+2*18);
+  new Uint16Array(packet.buffer,18*vertices).set([0,1,2,1,2,3,0,1,3, 0,1,2,1,2,3,0,1,3]);
+  strip.road = { ...ref(packet), ext: 'bin', vertices, runs };
+  const url = '/strip/v1/'+strip.road.hash+'.bin';
+  files.set(url,packet);
+  pin.strip = put(strip);
+  let answer = () => new Response(files.get(url));
+  const get = vi.fn(async (at: RequestInfo | URL) => String(at) === url ? answer() : new Response(files.get(String(at))));
+  const rt = new StripRuntime(pin,host,tier,get), canvas = new EventTarget();
+  const arrays = () => Object.values(rt.atlas!.road!.mesh.geometry.attributes) as import('three').BufferAttribute[];
+  return { rt, canvas, arrays, lose: () => canvas.dispatchEvent(new Event('webglcontextlost')),
+    answer: (next: () => Response) => { answer = next; }, packet,
+    asked: () => get.mock.calls.filter(([at]) => String(at) === url).length,
+    upload: (n = 5) => { for (const a of arrays().slice(0,n)) a.onUploadCallback(); } };
+}
+const roadKept = 21*4, roadTicket = 18*4+2*18+3*4;
+
+it('keeps the far road\'s whole charge until its fifth array is uploaded, then gives back only those bytes', async () => {
+  const { rt, arrays, upload } = roadFixture();
+  try {
+    await rt.base();
+    const full = rt.selection.total(), road = rt.atlas!.road!;
+    expect(road.mesh.frustumCulled).toBe(false);
+    upload(4);
+    expect(rt.selection.total()).toEqual(full);
+    arrays()[4].onUploadCallback();
+    expect(rt.selection.total()).toEqual({ ...full, bytes: full.bytes-roadKept });
+    expect(road.mesh.frustumCulled).toBe(true);
+    upload();
+    expect(rt.selection.total()).toEqual({ ...full, bytes: full.bytes-roadKept });
+  } finally { rt.dispose(); }
+});
+
+it('asks for nothing when the context is lost before the road was uploaded', async () => {
+  const { rt, canvas, lose, asked, arrays } = roadFixture();
+  try {
+    await rt.base();
+    rt.watchContext(canvas);
+    const full = rt.selection.total();
+    lose();
+    await Promise.resolve();
+    expect(rt.atlas!.road!.mesh.visible).toBe(true);
+    expect(arrays().every(a => a.array.byteLength)).toBe(true);
+    expect(asked()).toBe(1);
+    expect(rt.selection.total()).toEqual(full);
+  } finally { rt.dispose(); }
+});
+
+it('takes the road again under one ticket, held through its upload, however often the context is lost', async () => {
+  const { rt, canvas, lose, asked, answer, upload, packet } = roadFixture();
+  try {
+    await rt.base();
+    rt.watchContext(canvas);
+    upload();
+    const rest = rt.selection.total(), road = rt.atlas!.road!, held = deferred<void>();
+    answer(() => new Response(new ReadableStream({ async pull(c) { await held.promise; c.enqueue(packet.slice()); c.close(); } })));
+    lose();
+    await vi.waitFor(() => expect(asked()).toBe(2));
+    expect(road.mesh.visible).toBe(false);
+    expect(rt.selection.total()).toEqual({ ...rest, bytes: rest.bytes+roadTicket });
+    lose();
+    lose();
+    held.resolve();
+    await vi.waitFor(() => expect(road.mesh.visible).toBe(true));
+    expect(asked()).toBe(2);
+    upload(4);
+    expect(rt.selection.total()).toEqual({ ...rest, bytes: rest.bytes+roadTicket });
+    upload();
+    expect(rt.selection.total()).toEqual(rest);
+    // And once more from the start.
+    answer(() => new Response(packet.slice()));
+    lose();
+    await vi.waitFor(() => expect(road.mesh.visible).toBe(true));
+    expect(asked()).toBe(3);
+    upload();
+    expect(rt.selection.total()).toEqual(rest);
+  } finally { rt.dispose(); }
+});
+
+it('makes room for the road before it asks for the packet, and asks for the dropped detail once it is uploaded', async () => {
+  const { rt, canvas, lose, asked, upload } = roadFixture();
+  const room = vi.fn(), done = vi.fn();
+  try {
+    await rt.base();
+    upload();
+    rt.watchContext(canvas,{ room, done });
+    const rest = rt.selection.total(), road = rt.atlas!.road!;
+    rt.selection.charge('host',cost(limits.low.bytes-rest.bytes-roadTicket+1));
+    lose();
+    await vi.waitFor(() => expect(room.mock.calls.length).toBeGreaterThan(1));
+    expect(asked()).toBe(1);
+    expect(road.mesh.visible).toBe(false);
+    rt.selection.release('host');
+    await vi.waitFor(() => expect(road.mesh.visible).toBe(true));
+    expect(asked()).toBe(2);
+    expect(done).not.toHaveBeenCalled();
+    upload();
+    expect(done).toHaveBeenCalledOnce();
+    expect(rt.selection.total()).toEqual(rest);
+  } finally { rt.dispose(); }
+});
+
+it('tries a failed road packet again past the cache, and stops when its release is gone', async () => {
+  const { rt, canvas, lose, asked, answer, upload, packet } = roadFixture();
+  try {
+    await rt.base();
+    upload();
+    rt.watchContext(canvas);
+    const rest = rt.selection.total(), road = rt.atlas!.road!;
+    vi.useFakeTimers();
+    answer(() => new Response('',{ status: 503 }));
+    lose();
+    await vi.advanceTimersByTimeAsync(4900);
+    expect(asked()).toBe(2);
+    expect(rt.selection.total()).toEqual(rest);        // waiting costs nothing
+    answer(() => new Response(packet.slice()));
+    await vi.advanceTimersByTimeAsync(200);
+    vi.useRealTimers();
+    await vi.waitFor(() => expect(road.mesh.visible).toBe(true));
+    expect(asked()).toBe(3);
+  } finally { vi.useRealTimers(); rt.dispose(); }
+  const gone = roadFixture();
+  try {
+    await gone.rt.base();
+    gone.upload();
+    gone.rt.watchContext(gone.canvas);
+    const rest = gone.rt.selection.total();
+    vi.useFakeTimers();
+    gone.answer(() => new Response('',{ status: 404 }));
+    gone.lose();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(gone.asked()).toBe(2);
+    expect(gone.rt.selection.total()).toEqual(rest);
+    expect(gone.rt.atlas!.road!.mesh.visible).toBe(false);
+  } finally { vi.useRealTimers(); gone.rt.dispose(); }
+});

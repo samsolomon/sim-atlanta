@@ -255,6 +255,11 @@ export class Bridge implements StripHost {
     this.runtime.selection.release('children');
     if (this.runtime.selection.charged('street')) reserveStreet(this.runtime.selection,false);
   }
+  watchContext(canvas: EventTarget) {
+    this.runtime.watchContext(canvas,{ room: () => this.reclaim(),
+      // As in resumeDetail: a camera that stands still never asks for its squares again.
+      done: () => { if (this.desired && !this.runtime.detail) this.move(this.desired.x,this.desired.z,false); } });
+  }
   move(x: number, z: number, overview: boolean) {
     this.north = z <= this.mask[3]-20 || (this.north && z < this.mask[3]);
     this.desired = this.north && !overview ? { x,z } : undefined;
