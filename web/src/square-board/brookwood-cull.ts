@@ -29,9 +29,21 @@ export function cullRowMesh(mesh: THREE.Mesh) {
 
 // Looking south from 20th Street puts Brookwood Station behind the
 // camera. Its terrain and tree batches are wider than the orbit.
-export function cullBrookwood(board: THREE.Mesh, scenery: THREE.Group) {
+export function cullBrookwood(board: THREE.Mesh, scenery: THREE.Group, row: 'brookwood-station' | 'brookwood-south' = 'brookwood-station') {
   cullRowMesh(board);
+  // makeBoard always adds the skirt first. It can swap its geometry and
+  // shorten the active index range as the neighbouring section mounts.
+  const skirt = board.children[0];
+  if (row === 'brookwood-south' && skirt instanceof THREE.Mesh) cullRowMesh(skirt);
   for (const child of scenery.children) {
     if (child instanceof THREE.InstancedMesh) cullRowMesh(child);
+    // Looking north from R16 leaves South behind the camera. Its fixed
+    // buildings and yards still intersect the view by bounding sphere.
+    else if (row === 'brookwood-south') {
+      if (child instanceof THREE.Mesh && child.userData.building) cullRowMesh(child);
+      else if (child.userData.perf === 'landscape') child.traverse(part => {
+        if (part instanceof THREE.Mesh) cullRowMesh(part);
+      });
+    }
   }
 }

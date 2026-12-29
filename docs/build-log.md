@@ -8311,3 +8311,7 @@ stalls, so lot cars now wait for the detail. And the first wired layout was not 
 one: the parking rule clumps cars by position, and the script used the mall's own axes where
 the mock-up had used the map's. The same rule gave a different lot. Last, a review found 17 cars parked inside the mall: one
 garage deck runs on under a building, and the script only knew about its ramps.
+
+### 2026-12-29 · The row behind the camera
+
+Looking north from [the last row of the live board](log/brookwood-south/r16.png), the renderer still drew 384,375 triangles of Brookwood South behind us. A sphere big enough to enclose a 2.8 km row also encloses a good part of the neighbourhood next door. Checking the boxes of the terrain, buildings and trees against the camera cut 12 draws on Low. We kept the shadow pass intact. On a winter afternoon, a tree outside the picture can still put its shadow across the grass in front of us.

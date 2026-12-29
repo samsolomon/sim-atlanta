@@ -552,7 +552,9 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         // Sliced: dress the trees for today now, not in one pass when the section mounts.
         dayOfYear: budget ? sliceInput.dayOfYear : undefined,
       });
-      if (quality === 'low' && id === 'brookwood-station') cullBrookwood(area.board, area.scenery);
+      if (quality === 'low' && (id === 'brookwood-station' || id === 'brookwood-south')) {
+        cullBrookwood(area.board, area.scenery, id);
+      }
       // One mesh and draw for the flags, the tee markers and the Ansley clubhouse's pool, drive, bed and flagpole.
       const clubhouseGrounds = id === 'brookwood-station' && city.buildings.some(b => b.id === ansleyClubhouseId);
       const flags = golfFlags(city.points?.golfFlags, area.terrainAt, b => {
