@@ -2,6 +2,7 @@ import { BufferAttribute, Group, type Mesh, type Material, type Object3D } from 
 import { ExpiredRelease, Reader, json, verify, type Backing, type Look, type Ref, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
+import { paintTrial } from './lane-paint';
 import { releasedBytes, restoreBytes, restorePeak, roadCost, StripRoad } from './strip-road';
 import { railCut } from './north-track';
 import { yieldArmourCoarse } from './armour-ground';
@@ -336,9 +337,10 @@ export class StripRuntime {
     const indices = keys.map(key => strip.shared[key]);
     const image = plan ? 4*plan.width*plan.height : 0;
     const road = plan && strip.road;
+    const paint = road ? paintTrial(this.selection.tier) : null;
     const patches = plan?.patches && strip.corners;
     const resident = plan ? sum([
-      road ? roadCost(road) : cost(0),
+      road ? roadCost(road,paint) : cost(0),
       cost(replayBytes(plan,strip) + image + Math.ceil(image*4/3) + indices.reduce((n,ix)=>n+ix.bytes,0),0,9),
       ...items.map(({terrain,mesh,key})=>cost(bytes(terrain) + (mesh ? bytes(mesh) : 0) + bytes(strip.shared[key]),
         (strip.shared[key].layout.idx[2]+(mesh?.layout.idx[2] ?? 0))/3,mesh ? 1 : 0)),
@@ -467,7 +469,7 @@ export class StripRuntime {
         atlas?.publish(group);
         if (atlas && road) {
           const data = await this.reader.packet(road,signal);
-          const drawn = atlas.road = new StripRoad(road,data,strip.rows,this.host.masses);
+          const drawn = atlas.road = new StripRoad(road,data,strip.rows,this.host.masses,paint);
           drawn.freed = () => {
             drawn.freed = undefined;
             if (this.atlas === atlas) this.selection.lower('strip-base',releasedBytes(road));
