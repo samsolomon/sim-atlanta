@@ -34,14 +34,19 @@ The car now parks in every baked lot it fits. Without step 2 it still parks, as 
 
 ### Cost on Low
 
-Measured against main 78e62486a, clock frozen, settled median. No draws or programs added; geometry the same to 0.1 MB, heap within 1 MB, scripts +1.5 KB gzipped.
+The two garage rows and Atlantic Station are measured against main cafa2cc26, with the Atlantic deck on; the other two against 78e62486a, before the deck, clock frozen, settled median. No draws or programs added; geometry the same to 0.1 MB, heap within 1 MB, scripts +1.5 KB gzipped.
 
 | View | Main | This branch | Change | Ceiling |
 | --- | ---: | ---: | ---: | ---: |
 | International garages, `400,-640,0,55,300` | 1,024,192 | 1,024,116 | -76 | 1,070,000 |
 | The Landmark, `950,-705,0,50,150` | 1,003,973 | 1,003,989 | +16 | 1,050,000 |
+| Atlantic Station, `-341,-4465,-154,82,150` | 1,275,254 | 1,275,254 | 0 | 1,280,000 |
 | Centennial Park opening shot | 1,081,093 | 1,081,011 | -82 | 2,060,000 |
 | Full board | 1,599,757 | 1,599,665 | -92 | 2,060,000 |
+
+On High the same three views change by -76, +16 and -24 triangles, with equal draws and 97 programs.
+
+**Atlantic Station on Low has 4,746 triangles left** under its ceiling, so any car added to that view on Low needs the coordinator first.
 
 A draw-by-draw comparison of the last two views found every draw equal to main's except the two merged building batches that hold these roofs. City traffic's cars, shapes, paints and order are byte-identical to main.
 
