@@ -211,7 +211,10 @@ export type LandmarkKind = keyof typeof LANDMARKS;
 export const isLandmark = (id: string): id is LandmarkKind => Object.hasOwn(LANDMARKS, id);
 
 export function createLandmarkScene(id: LandmarkKind, low: boolean) {
-  const model = LANDMARKS[id].build(low);
+  return measureLandmark(LANDMARKS[id].build(low));
+}
+
+export function measureLandmark(model: ReturnType<LandmarkEntry["build"]>) {
   const meshes: Mesh[] = [];
   const staged: Mesh[] = [];
   model.group.traverse(object => { if (object instanceof Mesh) (object.userData.labOnly ? staged : meshes).push(object); });

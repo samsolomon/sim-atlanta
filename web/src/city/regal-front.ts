@@ -10,6 +10,7 @@ const bayId = 'osm:way:1562299155';
 const marqueeId = 'osm:way:1562299156';
 const flankIds = ['osm:way:1562299160', 'osm:way:1562299161'];
 /** Parts on 19th beside the theatre, from the blade to its east corner: their walls are covered. */
+declare const __ATLANTIC_DECK__: boolean;
 const neighbourIds = ['746812474', '1562299150', '1562299151', '1562299157', '1562299158', '1562299159', '1562299162']
   .map(id => 'osm:way:' + id);
 // The covered frontage in City x, and how far north it reaches: walls behind it keep their windows.
@@ -85,8 +86,9 @@ export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: 
   const zero = grid.manifest.vertical.sceneZeroNavd88M;
   const datum = datumNavd88M - zero, base = regalBaseNavd88M - zero;
   const cx = regalDims.main.x, y = (h: number) => datum + h, street = (h: number) => base + h;
-  // Walls run well below the door, so no gap opens with or without the deck.
-  const foot = Math.min(floor, base, datum) - 10;
+  // On the slab the wall stops at the walking surface. Otherwise keep the existing skirt.
+  const foot = __ATLANTIC_DECK__ && site.structuralBase !== undefined
+    ? site.structuralBase : Math.min(floor, base, datum) - 10;
   const xs = arch.map(p => p[0]), left = Math.min(...xs), right = Math.max(...xs);
   const front = southFaceZ(arch, cx), back = Math.min(...arch.map(p => p[1]));
 

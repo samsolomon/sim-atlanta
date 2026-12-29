@@ -19,6 +19,7 @@ let cpu = 1;
 let viewport = null;
 let ceilings = {};
 const png = args.includes('--png');
+const draws = args.includes('--draws');
 // --silent: sample with ?perf=silent (no overlay on screen) instead of ?perf=run.
 const silentRun = args.includes('--silent');
 const urls = [];
@@ -33,7 +34,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--cpu') cpu = Number(args[++i]) || 1;
   // --viewport 384x692@1: the A16's portrait canvas as measured on the device (CSS px at DPR 1).
   else if (args[i] === '--viewport') { const m = /^(\d+)x(\d+)@([\d.]+)$/.exec(args[++i]); if (m) viewport = { width: +m[1], height: +m[2], deviceScaleFactor: +m[3] }; }
-  else if (args[i] === '--png') { /* read above */ }
+  else if (args[i] === '--png' || args[i] === '--draws') { /* read above */ }
   else if (args[i] === '--silent') { /* read above */ }
   else urls.push(args[i]);
 }
@@ -140,14 +141,15 @@ for (const [n, requested] of urls.entries()) {
     if (r.error) console.log(`#${n + 1} ${r.error} ${url}\n  ${logs.filter(l => !l.startsWith('PERF_RESULT ')).slice(-5).join('\n  ')}`);
     else console.log(`#${n + 1} ${r.fps10s.fps} fps p50 ${r.fps10s.p50} p95 ${r.fps10s.p95} | cpu upd ${r.fps10s.updateP50} rnd ${r.fps10s.renderP50} | calls ${r.renderer.calls} tris ${r.summary.triangles} progs ${r.renderer.programs} | heap ${r.heap?.usedMB} (gc ${r.summary.heapAfterGcMB}) MB | tex ${r.memory.total.textureMB} geo ${r.memory.total.geometryMB} cpu ${r.memory.total.cpuMB} MB | ready ${(r.phases.find(p => p.name === 'ready')?.ms / 1000).toFixed(1)} s | areas ${r.areas.length}`);
     const over = r.summary && Object.entries(ceilings).some(([k, ceil]) => typeof r.summary[k] !== 'number' || r.summary[k] > ceil);
-    if (r.error || over) {
+    if (r.error || over || draws) {
       // Capture after the sample so instrumentation never contributes to its measurements.
       // This is one subsequent frame, while the summary's triangles are a sample median.
       try {
-        const frame = await evaluate('window.__perf?.captureDraws()');
+        // A required owner can land outside the largest 80 draws.
+        const frame = await evaluate(draws ? 'window.__perf?.captureDraws({limit: Infinity})' : 'window.__perf?.captureDraws()');
         const state = await evaluate('(() => { const r = window.__perf?.report(false); return r && { geometries: r.renderer?.geometries, areas: r.areas }; })()');
         r.drawBreakdown = { start: r.summary?.sampleLoad, end: r.summary?.finalLoad, state, frame };
-        console.error(`PERF_DRAWS ${JSON.stringify(r.drawBreakdown)}`);
+        if (r.error || over) console.error(`PERF_DRAWS ${JSON.stringify(r.drawBreakdown)}`);
       } catch (err) {
         console.error(`PERF_DRAWS unavailable: ${err.message}`);
       }
