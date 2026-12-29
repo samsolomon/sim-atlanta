@@ -123,6 +123,18 @@ describe('the plain I-85 deck',()=>{
     road.restore(packet());
     expect(look()).toEqual(first);
   });
+  it('reads one and two lanes, and leaves every other green alone',()=>{
+    const read=(green:number)=>{
+      const data=packet(); new Uint8Array(data,15*8,3).set([23,green,28]);
+      const { color, aBase } = new StripRoad(spec,data,[at('0/40/26'),at('0/41/26')],new MeshLambertMaterial()).mesh.geometry.attributes;
+      return [aBase.array[0]!-LANE_MIDDLE, color.array[2]];
+    };
+    expect(read(33)).toEqual([345,16]);
+    expect(read(128+33)).toEqual([-345,16]);
+    expect(read(37)).toEqual([523,20]);
+    expect(read(1)).toEqual([700,24]);
+    for(const green of [0,18,24,25,32,41]) expect(read(green)).toEqual([1-LANE_MIDDLE,28]);
+  });
   it('rejects a deck longer than its list',()=>{
     expect(()=>roadCost({...spec,runs:[{...spec.runs[0]!,plain:9},spec.runs[1]!]})).toThrow();
     expect(()=>roadCost({...spec,runs:[{...spec.runs[0]!,plain:2},spec.runs[1]!]})).toThrow();

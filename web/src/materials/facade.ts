@@ -66,6 +66,8 @@ const LANES_FRAGMENT = /* glsl */ `
           float wide = max(fwidth(across), .001), longways = max(fwidth(vAlong), .001);
           #define LANE_LINE(c) clamp((min(across + .5 * wide, (c) + .15) - max(across - .5 * wide, (c) - .15)) / wide, 0.0, 1.0)
           float dash = mix(smoothstep(-.5, .5, (1.5 - abs(mod(vAlong + 4.5, 12.0) - 6.0)) / longways), .25, smoothstep(3.0, 9.0, longways));
+          // Not before a second lane is half there.
+          dash *= step(1.5, lanesHere);
           float between = clamp(floor(across / ${LANE_WIDTH} + .5), 1.0, max(1.0, ceil(lanesHere - .5) - 1.0)) * ${LANE_WIDTH};
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.855, .824, .745), max(LANE_LINE(laneSpan - .025), dash * LANE_LINE(between)));
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.792, .525, .067), LANE_LINE(.025));

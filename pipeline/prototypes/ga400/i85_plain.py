@@ -38,6 +38,18 @@ BESIDE = 5                  # an edge to the middle of the next road's lane, whe
 BENT = 150                  # metres between piers
 
 
+def mark(lanes, median, along):
+    """What a corner of the top carries in place of its colour, for strip-road.ts. Red is asphalt. Green is the lanes in
+    quarters: 1 to 17 for three to seven, 33 to 40 for one to under three, plus 128 on the median side. 24 would be
+    ordinary asphalt. Blue is half metres along since a dash began."""
+    quarters = round(4*float(lanes))
+    if not 4 <= quarters <= 28:
+        raise ValueError(f'{lanes} lanes have no mark')
+    if not 0 <= along < 256:
+        raise ValueError('Too long a panel for its dash count')
+    return 23, (quarters-11 if quarters >= 12 else quarters+29)+(128 if median else 0), int(along)
+
+
 class Line:
     """One road by its median lane, south end first, and its number of lanes. Lanes come and go on the outer side."""
     def __init__(self, road):
@@ -231,13 +243,7 @@ def build(world):
             first = 12*np.floor((min(a)-dash)/12)+dash
             corner = []
             for s, side in ((a[0], -1), (b[0], -1), (b[1], 1), (a[1], 1)):
-                # Not a colour: red is asphalt, green the lanes in quarters from 3, plus 128 on the median side, and blue
-                # half metres along since a dash began. strip-road.ts reads it.
-                along = int(round(2*(s-first)))
-                if not 0 <= along < 256:
-                    raise ValueError('Too long a panel for its dash count')
-                wide = int(round(4*(float(line.lanes(s))-3)))
-                corner.append((line.at(s, side), (23, 1+wide+(128 if side == line.median else 0), along)))
+                corner.append((line.at(s, side), mark(line.lanes(s), side == line.median, round(2*(s-first)))))
             quad(*zip(*(corner if normal([c[0] for c in corner])[1] > 0 else corner[::-1])))
             for k, side in ((0, -1), (1, 1)):
                 t0, t1 = closed(a[k], side), closed(b[k], side)

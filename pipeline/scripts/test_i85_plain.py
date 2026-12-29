@@ -9,7 +9,7 @@ import numpy as np
 from strip_road import PLAIN, road_file
 
 sys.path[:0] = [str(PLAIN.parent)]
-from i85_plain import SQUARES  # noqa: E402
+from i85_plain import SQUARES, mark  # noqa: E402
 
 
 def load():
@@ -96,6 +96,14 @@ class PlainDeckTest(unittest.TestCase):
             self.assertFalse((mark == 24).any())                             # ordinary asphalt
             self.assertTrue((top[:, :, 4] > 100).all())                      # it faces up
             self.assertTrue(((top[:, :, 8] >= 0) & (top[:, :, 8] < 256)).all())
+
+    def test_every_number_of_lanes_has_its_own_mark(self):
+        green = [mark(n/4, side, 0)[1] for side in (False, True) for n in range(4, 29)]
+        self.assertEqual(len(set(green)), 50)
+        self.assertFalse({24, 152} & set(green))                             # ordinary asphalt
+        self.assertEqual([mark(n, False, 7) for n in (1, 2, 3, 6)], [(23, 33, 7), (23, 37, 7), (23, 1, 7), (23, 13, 7)])
+        for lanes in (0, .8, 7.3):
+            self.assertRaises(ValueError, mark, lanes, False, 0)
 
     def test_ends_both_lists_of_the_packet(self):
         row = lambda k: dict(key=k, coverage=[*SQUARES[k], SQUARES[k][0]+800, SQUARES[k][1]+800])
