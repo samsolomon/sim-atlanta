@@ -46,6 +46,30 @@ def controls():
             yield float(z.strip()[1:]), float(h)
 
 
+def lenox_approach(points):
+    """Round the southwest mouth's OSM chords on both tracks.
+
+    Use half each adjacent chord at most, so consecutive quadratic
+    arcs share a tangent. Stop before the straight platform approaches.
+    """
+    result = []
+    for i, point in enumerate(points):
+        if not -10055 < point[1] < -9980:
+            result.append(point)
+            continue
+        a, b = points[i-1], points[i+1]
+        reach = min(14, math.dist(a, point)/2, math.dist(b, point)/2)
+        steps = math.ceil(2*reach/3)
+        for j in range(steps+1):
+            t = j/steps
+            u = (1-t)**2 * reach/math.dist(a, point)
+            v = t**2 * reach/math.dist(b, point)
+            p = [x + u*(l-x) + v*(r-x) for l, x, r in zip(a, point, b)]
+            if math.dist(result[-1], p) > .001:
+                result.append(p)
+    return result
+
+
 def build(route, side):
     points = chain(common[side] + (red if route == 'red' else gold)[side])
     axis = [(-z, x) for x, z in points]
@@ -79,14 +103,17 @@ def build(route, side):
             if side and s >= 10026:
                 s = interpolate(normal, .8518*interpolate(west, s) + .524*s)
             levels.append((s, h))
-    stations = {s for s, _ in levels} | {s for s, _ in axis} | {edge}
+    # Retain the signed heights at their original control northings.
+    # Interpolate between them by distance along the rounded track.
+    plan = [(-z, x) for x, z in lenox_approach(points)] if route == 'gold' else axis
+    stations = {s for s, _ in levels} | {s for s, _ in plan} | {edge}
     # Use physical distance for grade through plan bends. Blend out of
     # Canterbury after the crossing, before the shared median begins.
-    chainage = [(axis[0][0], 0)]
-    for a, b in zip(axis, axis[1:]):
+    chainage = [(plan[0][0], 0)]
+    for a, b in zip(plan, plan[1:]):
         chainage.append((b[0], chainage[-1][1] + math.dist(a, b)))
     grade = [(interpolate(chainage, s), h) for s, h in levels]
-    return [[round(interpolate(axis, s), 5), -round(s, 5),
+    return [[round(interpolate(plan, s), 5), -round(s, 5),
              round(interpolate(grade, interpolate(chainage, s)), 5)]
             for s in sorted(stations) if 7761 <= s <= edge]
 

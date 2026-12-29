@@ -36,6 +36,19 @@ it('meets both offsets and the shared bed at every signed median control', () =>
   }
 });
 
+it('spreads the southwest Lenox turns across the approach and portal', () => {
+  for (const path of branches.GOLD) {
+    const bearing = (a:number[],b:number[])=>Math.atan2(b[0]-a[0],a[1]-b[1])*180/Math.PI;
+    const head = path.findIndex(p=>p[1]<=-10010);
+    const end = path.findIndex(p=>p[1]<=-10066);
+    expect(end-head).toBeGreaterThan(15);
+    for (let i=head;i<end;i++) {
+      const turn=bearing(path[i],path[i+1])-bearing(path[i-1],path[i]);
+      expect(Math.abs(turn)).toBeLessThan(1);
+    }
+  }
+});
+
 it('cuts each mapped track at its own first board intersection', () => {
   for (const [i,path] of branches.RED.entries()) {
     const [x,z] = path.at(-1)!;
