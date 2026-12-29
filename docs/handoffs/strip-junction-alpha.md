@@ -25,3 +25,7 @@ The eight-lamp junction on Low at `2200,-10500,60,50,340`, 8 January 2027 at 21:
 | Without the road overlay | With the road overlay |
 |---|---|
 | ![Control](../log/strip-junction-alpha/control.jpg) | ![Overlay](../log/strip-junction-alpha/overlay.jpg) |
+
+The 500 m leaves use a 1.6× crop. At the eastern join `3000,-8900,60,50,340` on the same Low night, the overlay remained visible after reclaiming both sharp squares. The pools under the street lamps look centred and show no straight cut along a patch edge. The unlit highway surface still obscures the parts underneath it.
+
+![Pine Hills at the eastern join](../log/strip-junction-alpha/east.jpg)
