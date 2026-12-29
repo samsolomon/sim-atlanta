@@ -36,7 +36,7 @@ Before is main at b4c1e4ae6, after is this branch; day and night.
 - [High, day](../log/i85-gap/high-day-before-after.jpg): Midtown, from above (beside the NAIP link below), board edge.
 - [Low](../log/i85-gap/low-before-after.jpg): Midtown, board edge, the join, under the deck.
 
-The "Far" row is a distant camera with East S1 still in its near form; East S1's far form is what the r16-side row shows. The near ground shows no road under the deck (it never painted one there); the far map's flat paint still does. The deck casts a shadow on High; the columns cast none.
+The "Far" row is a distant camera with East S1 still in its near form; East S1's far form is what the r16-side row shows. The near ground shows no road under the deck (it never painted one there). These stills predate the far map's change: East S1's far map no longer paints the two ways it decks. The deck casts a shadow on High; the columns cast none.
 
 ## Perf
 `pnpm test:perf` on d5e415bfd (now 07807d657 after rebasing; untimed, Studio lock): passed, 0 retries, no perf ceiling raised. Low 1,243,265 triangles / 166 calls / 82 programs, heap after GC 289 MB; High 2,846,457 / 218 / 97. No new program. Tightest Low triangle row: `low-christmas-midtown`, 1,522,704 of 1,528,000; main at b4c1e4ae6 reads the same, so this change does not move it.
@@ -46,12 +46,12 @@ The `LOW` and `HIGH` rows above do not draw this deck. Rows that reach the east 
 ## Review
 Codex round 1 on 4830efb67, one P2: in the strip build, `fitRim` took the buffer's tail for East S1's far skirt, but the I-85 deck is appended after it. It moved two deck heights, removed deck triangles and left the north skirt wall. `farMasses` now records where its skirt ends and `fitRim` uses that. `tiles/rim.test.ts` covers the rim ready first and published later; both failed before the change.
 
+Codex round 2 (the last) on ee1a382b9: the seam test skipped every height if an r16 carriageway vanished, and the far map painted the two I-85 ways on the ground under the far deck. The test now requires r16 tread beside each sample (checked by removing each carriageway), and `farRoads` leaves out the roads `farI85` decks, through one predicate (`onFarDeck`), with a test that failed before.
+
 ## Tests
-Rebased onto main at 01130a896 (only `docs/build-log.md` conflicted). On a83e93b58: `data:bake` (S1 bound unchanged at 337,793), the strip-off build (`CHECK_STRIP_OFF=1`), `tsc` for the web and the road scripts, and the pack study pass. Touched tests (`city/tiles`, `city/east-far`, `i85-viaduct`, `piers`, `ground-bake`, `square-board`, `house-upload`, `holiday-card`): 380 passed, 5 skipped, 1 failed. The full suite was not rerun after the rebase.
+Rebased onto main at 0766be965, no conflicts. On 90dcf0633: `data:bake` (S1 bound unchanged at 337,793), the strip-off build (`CHECK_STRIP_OFF=1`), `tsc` and the full web suite: 3,839 passed, 20 skipped, 1 failed. The failure is `house-upload`, `__ATLANTIC_DECK__ is not defined`, which also failed on a clean checkout of 01130a896.
 
-The failure is `house-upload`, `__ATLANTIC_DECK__ is not defined`. It fails the same way on a clean checkout of 01130a896, although `web/build-flags.ts` there lists the flag, so it is main's.
-
-The stills and `test:perf` predate this rebase and the rim change; the rim change only affects the strip build.
+The stills and `test:perf` predate both Codex rounds; the far map's paint change has not been seen in a still.
 
 ## Not checked
 - The join was never shot with r16 and East S1 both in their near forms.
