@@ -48,7 +48,7 @@ The coordinator gave both to the GA 400 road owner, as one PR right after this s
 
 From train top to deck top there is 6.5 m at Peachtree and 3.0 m at Lenox Road. With an estimated 1.5 m deep Lenox deck, 1.5 m of air is left. The track owner's minimum is 0.90 m.
 
-The Bynum bridge joins the same PR, with a rail and a path surface so walkers can use it later. The opening gate stays shut until all 13 crossings are drawn.
+The Bynum bridge joins the same PR, with a rail and a path surface so walkers can use it later. The opening gate stays shut until all 13 crossings are drawn. `pipeline/scripts/tile_gate.json` lists them, with the southbound road's open end at 2712, −7166, which waits for I-85. A production strip build and a test both read it.
 
 ## I-85, priced before building
 

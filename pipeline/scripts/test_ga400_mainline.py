@@ -2,6 +2,7 @@
 import csv
 import gzip
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -208,6 +209,19 @@ class Mainline(unittest.TestCase):
         self.assertEqual(ground(110, -35), 11)
         self.assertEqual(ground(110, -42.5), 6.5)
         self.assertEqual(ground(102.5, -35), 9.5)
+
+    def test_the_strip_stays_shut_until_every_crossing_and_road_end_is_drawn(self):
+        gate = json.loads((Path(__file__).parent/'tile_gate.json').read_text())
+        self.assertEqual(len(gate['crossings']), 13)
+        flags = (Path(__file__).parents[2]/'web/build-flags.ts').read_text()
+        left = [c['name'] for c in gate['crossings'] if not c['drawn']]+[e['name'] for e in gate['openEnds']]
+        self.assertFalse(re.search(r'__CITY_STRIP__: true', flags) and left, left)
+        # GA 400 southbound joins I-85 here. The list follows the packed road: an end leaves it only once road goes on.
+        ends = {tuple(e['at']) for e in gate['openEnds']}
+        self.assertTrue(len(heights(self.road, 2712.9, -7173.5)))
+        self.assertEqual((2712, -7166) in ends, not len(heights(self.road, 2700.4, -7137.8)))
+        i85 = next(c for c in gate['crossings'] if c['name'] == 'I-85 under GA 400')
+        self.assertFalse(i85['drawn'] and (2712, -7166) in ends)
 
 
 if __name__ == '__main__':
