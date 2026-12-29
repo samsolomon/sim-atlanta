@@ -8,7 +8,7 @@ Refs #1309 #1228 #1244. Branch `samsolomon/buckhead-lamps`. **Not pushed, no PR.
 - **One signal head per corner:** no two heads within 6 m, so no spot shows two colours.
 - **Warm lamp heads:** Midtown's colour, coming up with night.
 - **About** now says the timing of traffic signals is illustrative or inferred. That line shows to visitors now, and Midtown's signals are covered by it.
-- **Old tan lamps:** `tile_finish.py` no longer bakes a lamp on a primary, secondary or trunk road, or at its corner. They stay in the current pack until bake 2.
+- **Old tan lamps:** `tile_finish.py` no longer bakes a lamp on a primary, secondary or trunk road, or at its corner. They stay in the current pack until bake 2. The rule covers 165 of bake 1's 1,139 baked lamps, including the one in the Piedmont junction. The bake refills each square to 32, so the total may not fall.
 - **Now:** 1,197 lamps, 48 controllers, 120 heads.
 
 ## Light on the ground (not built)
@@ -19,7 +19,8 @@ The strip ground has no night light channel. Midtown paints pools into a light m
 
 - No draw or triangle, and no extra GPU bytes.
 - Pack: the 36 sharp 1152 sheets grow from 13.3 to 15.8 MB, about 70 kB a square.
-- **One more program** in the mock-up (High 96 to 97, Low 82 to 83). The handover run stood at 98 of 100 on High. Putting the light term into the shared ground material might add none. That is untested.
+- **One more program** in the mock-up (High 96 to 97, Low 82 to 83), because the mock-up gave the sharp ground its own shader key. The handover run stood at 98 of 100 on High. Putting the light term into the shared ground material might add none. To settle it, do that and compare the program keys.
+- Not checked: a day still with pools on, and the bytes for the 800 and 512 sheets.
 - Still to solve: the far atlas and its season repaint (the mock-up covers the sharp squares only), and pools under road-kit decks such as GA 400's.
 
 [High](../log/buckhead-lamps/ground-pools-high.webp) · [Low](../log/buckhead-lamps/ground-pools-low.webp): Midtown, the branch, and a throwaway mock-up at 150, 250 and 400 m. The pools are a little brighter and wider than Midtown's and need tuning.
@@ -28,15 +29,15 @@ The strip ground has no night light channel. Midtown paints pools into a light m
 
 The strip already upgrades trees, but only within 300 m of the join (`near-trees.ts`). The mock-up lifts that limit.
 
-- **At Buckhead Village it changes little.** The pack has few mapped trees there. The gap with Midtown is mostly tree count.
-- At 150 m: High +55,650 drawn triangles (cap 80,000), Low +7,224 (cap 12,000). Ledger: High +2.2 MB, 229,744 triangles, 10 draws. Low +0.4 MB, 41,504 triangles, 10 draws.
-- Low at the join was not measured with the limit lifted.
-
-[High](../log/buckhead-lamps/near-trees-high.webp) · [Low](../log/buckhead-lamps/near-trees-low.webp)
+- **Where there are trees, it is a large change.** At the GA 400 stop the simple crowns become Midtown's trees with shadows: [High](../log/buckhead-lamps/near-trees-ga400-high.webp) · [Low](../log/buckhead-lamps/near-trees-ga400-low.webp).
+- At Buckhead Village it changes little, because few trees are mapped there: [High](../log/buckhead-lamps/near-trees-high.webp) · [Low](../log/buckhead-lamps/near-trees-low.webp).
+- **Drawn triangles at GA 400, 150 to 400 m:** High about +55,600 (cap 80,000). Low from less than none to +23,200 at 250 m, over its 12,000 cap.
+- **The reservation is over both caps:** the mock-up kept today's limits of 800 and 200 trees (229,744 and 41,504 triangles). The hard caps allow about 278 and 57 trees, so a built version would upgrade fewer trees than these stills show.
+- **Recommendation: High only.** Low is over its cap, and at the join it has about 19,700 triangles, 13 draws and 2.4 MB left.
 
 ## Stills and limits
 
-- [Poles, after the fixes](../log/buckhead-lamps/poles.webp). The ground and tree sheets were shot before the last pole moves.
+- [Poles, after the fixes](../log/buckhead-lamps/poles.webp). Against bake 1's ground paint, none of the 1,197 lamps or 120 heads sits on road. The ground and tree sheets were shot before the last pole moves.
 - The price table and handover run in the first build section below were measured on 1,051 lamps and 118 heads. The caps are unchanged, so the ledger charge is the same. The handover run was not repeated.
 - The first build's before and after stills are superseded.
 - On the final code: switch-off scan 45 outputs, 0 leaks; city tile and panel tests 198 passed, 8 skipped; web type check clean.
