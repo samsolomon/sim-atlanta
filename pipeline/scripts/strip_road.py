@@ -303,12 +303,13 @@ def paint_roofs(image, buildings, left, top, scale):
         brush.polygon(points, palette[tuple(paint[3:])])
 
 
-def paint_corners(strip, sheet, read, file, buildings):
+def paint_corners(strip, read, file, buildings):
     """Keep 2.5 m/px ground around the five road junctions in Low's atlas.
     Duplicate only vertices shared between charts. The positions, normals
     and triangle order stay identical. Ordinary City chart U starts at 29600.
     Small U values encode patch addresses in sixteenths of a pixel.
     """
+    sheet = Image.new('RGBA', (800, 40))
     slot = 0
     for row in strip['rows']:
         x, z, right, bottom = row['coverage']
@@ -321,15 +322,21 @@ def paint_corners(strip, sheet, read, file, buildings):
         ref = row['coarse']
         data = {k: a.reshape(-1, 2 if k == 'uv' else 3).copy()
                 for k, a in arrays(ref, read(ref)).items()}
-        image = Image.open(BytesIO(read(row['paint']['800']))).convert('RGB')
+        image = Image.open(BytesIO(read(row['paint']['800']))).convert('RGBA')
         for u, v in points:
             left, top = max(0, u-x-100), max(0, v-z-100)
             start = np.array([left, top])
             scale = np.array([800/(right-x), 1])
             pixels = image.crop(tuple(np.rint(np.r_[start*scale, (start+100)*scale]).astype(int)))
+            # Alpha stores night light. Resize it as a scalar field, separately
+            # from the opaque daytime colours, to avoid premultiplied filtering.
+            light = pixels.getchannel('A').resize((40, 40), Image.Resampling.LANCZOS)
+            pixels = pixels.convert('RGB')
             paint_roofs(pixels, buildings, x+left, z+top, scale[0])
             row.setdefault('patches', []).append([x+left, z+top, slot])
-            sheet.paste(pixels.resize((40, 40), Image.Resampling.LANCZOS), (slot*40, 0))
+            patch = pixels.resize((40, 40), Image.Resampling.LANCZOS)
+            patch.putalpha(light)
+            sheet.paste(patch, (slot*40, 0))
             local = data['p'][:, [0, 2]]/40-start
             inside = ((local >= 0) & (local <= 100)).all(1)
             mask = inside[ix].all(1)
@@ -347,6 +354,7 @@ def paint_corners(strip, sheet, read, file, buildings):
         strip['shared'][row['far']] = file({'idx': ix})
     if slot != 20:
         raise ValueError('Incomplete junction ground')
+    return sheet
 
 
 def check_ground(strip, parts, read):
@@ -443,8 +451,7 @@ def bake(root, old, new, world):
         enhanced = corner_skyline(row, source, low, base)
         if enhanced is not base:
             row["skyline"] = file(enhanced)
-    sheet = Image.new('RGB', (800, 40))
-    paint_corners(strip, sheet, read, file, buildings)
+    sheet = paint_corners(strip, read, file, buildings)
     check_ground(strip, dict(zip((r['key'] for r in rows), parts)), read)
     png = BytesIO()
     sheet.save(png, format='PNG')

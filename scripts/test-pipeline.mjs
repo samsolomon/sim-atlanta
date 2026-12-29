@@ -43,7 +43,7 @@ run(['-m', 'unittest', 'test_tile_ground']);
 run(['-m', 'unittest', 'test_ga400_mainline']);
 run(['-m', 'unittest', 'test_ga400_decks']);
 run(['-m', 'unittest', 'test_ga400_arms']);
-run(['-m', 'unittest', 'test_strip_road']);
+run(['-m', 'unittest', 'test_strip_road', 'test_strip_junctions']);
 run(['-m', 'unittest', 'test_ga400_i85']);
 run(['-m', 'unittest', 'test_ga400_ramps']);
 run(['-m', 'unittest', 'test_tile_drawn']);
