@@ -1438,7 +1438,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         roadHeight: roadOnSlab(grid!.manifest, cityRoadHeight(vd, terrain.groundAt, transport?.deckAt, !!cut)) }
     : undefined;
   if (trafficOptions) await inTasks(fleetSteps('connector', quality));
-  let traffic = trafficOptions && new ConnectorTraffic(trafficOptions);
+  let traffic = trafficOptions && new ConnectorTraffic(__CITY_STRIP__ && bridge ? { ...trafficOptions, street: bridge.streets.connector } : trafficOptions);
   /** Set when an area mounts: ground and joins may change, so cached car heights refresh next frame. */
   let trafficHeightsStale = false;
   const trafficRejoin = new LatestBuild();
@@ -1498,7 +1498,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // The boards mounted when the rebuild starts: any mount or unmount after this replaces it.
     const clippingPlanes = edges.map(p => p.clone());
     const neighbors = [east, north, ...(mosaic?.patches.values() ?? [])].flatMap(a => a ? [a.connectorBoard] : []);
-    const options = { ...trafficOptions, neighbors, clippingPlanes };
+    const options = { ...trafficOptions, neighbors, clippingPlanes,
+      ...(__CITY_STRIP__ && bridge ? { street: bridge.streets.connector } : {}) };
     yield* fleetSteps('connector', quality);
     const routes = yield* ConnectorTraffic.routeSteps(options);
     yield 'connector layer';
@@ -1530,7 +1531,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       yield 'arterial layer';
       if (eastController.signal.aborted) return;
       // Share the four-plane shader variants with downtown. The perimeter moves as rows mount.
-      const next = new MidtownArterialTraffic({ ...shared, clippingPlanes: perimeter }, boards, routes);
+      const next = new MidtownArterialTraffic({ ...shared, clippingPlanes: perimeter,
+        ...(__CITY_STRIP__ && bridge ? { street: bridge.streets.midtown } : {}) }, boards, routes);
       midtownArterials?.dispose();
       midtownArterials = next;
       scene.add(next.group);

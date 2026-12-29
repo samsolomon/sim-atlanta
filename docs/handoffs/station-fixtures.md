@@ -1,5 +1,7 @@
 # Station approaches and Armour Yard
 
+**Buckhead and Lenox here are replaced, 28 December 2026.** See [the station handoff](buckhead-stations.md). Lindbergh and Armour still apply.
+
 **Static fixture prices only.** The triangle, draw and geometry totals come from isolated lab meshes. Shader keys and texture counts compare lab renders. The City heap and selection figures below are historical baselines. **Nothing was measured live** in City or on a phone.
 
 [**Buckhead bridge and both walks**](../log/station-fixtures/buckhead-bridge.jpg) · [Peachtree](../log/station-fixtures/buckhead-street.jpg) · [Lenox approach](../log/station-fixtures/lenox-west.jpg) · [second entrance](../log/station-fixtures/lenox-east.jpg) · [Lindbergh cut](../log/station-fixtures/lindbergh-cut.jpg) · [NX throat](../log/station-fixtures/lindbergh-nx.jpg) · [Armour berths](../log/station-fixtures/armour-fleet.jpg) · [switch](../log/station-fixtures/armour-points.jpg) · [ladder](../log/station-fixtures/armour-whole.jpg)

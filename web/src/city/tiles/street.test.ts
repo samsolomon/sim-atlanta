@@ -1,145 +1,154 @@
-import { BufferAttribute, MeshLambertMaterial } from 'three';
-import { describe, expect, it } from 'vitest';
-import { signalPhase } from '../traffic-signals';
-import { Street, STREET_CAPS, streetCapacity, streetCost, type StreetSpots } from './street';
-import spots from './street-spots.json';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { Group, Vector3, type InstancedMesh } from 'three';
+import { expect, it } from 'vitest';
+import { Line } from '../../vignette/geom';
+import type { TerrainCity } from '../../terrain/transport-data';
+import { ConnectorTraffic } from '../connector-traffic';
+import { MidtownArterialTraffic } from '../midtown-arterial-traffic';
+import type { RoadTraffic, slotsFor } from '../road-traffic';
+import { Bridge } from './bridge';
+import type { StripRuntime } from './runtime';
+import { Selection } from './selection';
+import { reserveStreet, streetCost, streetCourse, streetFade, streetPlan, useDistantBody, type StreetPlan } from './street';
 
-const flat = new Map([['a', { groundAt: (x: number, z: number) => x >= 0 && x <= 800 && z >= -8000 && z <= -7200 ? 10 : null }]]);
-const source: StreetSpots = {
-  lamps: [[100, -7500, 0], [400, -7500, 90], [2000, -7500, 0]],
-  signals: [{ key: '200,-7500', heads: [[200, -7500, 0, 0], [210, -7510, 90, 1]] }],
-};
-const triangles = (s: Street) => s.mesh.geometry.drawRange.count / 3;
+const hourly = { weekday: Array(24).fill(.08), weekend: Array(24).fill(.08) };
+const clock = Date.parse('2026-11-20T19:00:00Z');
+const line = new Line([[0,-8000],[1000,-8000]]);
+const road = { cls:'primary', name:'Test', pts:line.pts, bridge:false, tunnel:false, sub:null };
+const course = streetCourse({line,roads:[road],speedMps:10,truckShare:.08},36000,.5);
+const street: StreetPlan = { courses:[course], seed:61924, ratio:.25, revision:()=>0,
+  target:()=>({x:500,z:-8000}), height:()=>4 };
+const read = (path:string): TerrainCity => JSON.parse(readFileSync(
+  new URL('../../../public/data/scene/'+path,import.meta.url),'utf8'));
+const staged = existsSync(new URL('../../../public/data/scene/square-board/r16/context.json',import.meta.url));
+const boards = () => ['midtown-south','midtown-central','midtown-upper','brookwood-south','brookwood-station','r16']
+  .map(row=>({row,city:read('square-board/'+row+'/context.json'),roadHeight:()=>0}));
 
-describe('strip lamps and signals', () => {
-  it.each([['low', 2], ['high', 4]] as const)('draws the lamp of every pool on %s: no pool without a lamp', (tier, sharp) => {
-    // Pools are baked, so every lamp on the tier's sharp squares must fit its cap. Sharp squares
-    // are 800 m (500 m at the east edge), so the densest `sharp` of them bound any camera.
-    const perSquare = new Map<string, number>();
-    for (const [x, z] of (spots as unknown as StreetSpots).lamps) {
-      const key = Math.floor((x + 1000) / 800) + '/' + Math.floor((z + 11300) / 800);
-      perSquare.set(key, (perSquare.get(key) ?? 0) + 1);
+
+function slots(layer: RoadTraffic) {
+  return (layer as unknown as {slots: ReturnType<typeof slotsFor>}).slots;
+}
+function digest(layer: RoadTraffic) {
+  return createHash('sha256').update(JSON.stringify(slots(layer).filter(s=>s.lane!==course)
+    .map(s=>[s.lane.line.pts,s.lane.roads.map(r=>r.name),s.phase,s.kind,s.look,s.color,s.variant]))).digest('hex');
+}
+
+for (const quality of ['low','high'] as const) {
+  for (const fleet of ['midtown','connector'] as const) {
+    it.skipIf(!staged && process.env.PIPELINE_TESTS !== 'strict')('preserves every '+quality+' '+fleet+' slot when adding a separate deal',()=>{
+      const neighbors=boards(), city=read('downtown/vignette.json');
+      const make = (street?: StreetPlan) => fleet==='midtown'
+        ? new MidtownArterialTraffic({quality,hourly,street},neighbors)
+        : new ConnectorTraffic({quality,hourly,city,street,roadHeight:()=>0,neighbors});
+      const host=make(), combined=make(street);
+      try {
+        expect(slots(host).length).toBeGreaterThan(0);
+        expect(slots(combined).length).toBe(slots(host).length+10);
+        expect(digest(combined)).toEqual(digest(host));
+      } finally { host.dispose(); combined.dispose(); }
+    },20000);
+  }
+  it('charges before near detail and returns to the join reservation on '+quality,()=>{
+    const ledger=new Selection(quality);
+    expect(reserveStreet(ledger,false)).toBe(true);
+    expect(reserveStreet(ledger,true)).toBe(true);
+    expect(ledger.total()).toEqual(streetCost(quality,true));
+    expect(reserveStreet(ledger,false)).toBe(true);
+    expect(ledger.total()).toEqual(streetCost(quality,false));
+    ledger.dispose();
+    expect(ledger.charged('street')).toBe(false);
+  });
+}
+
+it('upgrades the street ticket before selecting detail and gives it back before R16',async()=>{
+  const selection = new Selection('low');
+  const seen: number[] = [];
+  const runtime = {selection,select:async()=>{seen.push(selection.total().triangles);},
+    dispose:()=>selection.dispose()} as unknown as StripRuntime;
+  const bridge = new Bridge(runtime,new Group(),[],[-1000,-11300,3500,-6500],{value:0},()=>{});
+  bridge.move(500,-8500,false);
+  await Promise.resolve();
+  expect(selection.charged('street')).toBe(false);
+  expect(seen.splice(0)).toEqual([0]);
+  bridge.streets.midtown = street;
+  bridge.move(500,-8500,false);
+  await Promise.resolve();
+  expect(seen).toEqual([streetCost('low',true).triangles]);
+  bridge.move(500,-6100,false);
+  expect(selection.total()).toEqual(streetCost('low',false));
+  bridge.dispose();
+  expect(selection.charged('street')).toBe(false);
+});
+
+it('draws on an empty host, changes detail without moving cars and forgets retired heights',()=>{
+  let revision=0;
+  const layer = new MidtownArterialTraffic({quality:'high',hourly,
+    street:{...street,revision:()=>revision,height:()=>revision===1?null:4}},[]);
+  const poses = (distance:number) => {
+    layer.update(clock,0,undefined,new Vector3(500,distance,-8000),4000);
+    return (layer.group.children as InstancedMesh[]).flatMap(mesh=>Array.from({length:mesh.count},(_,i)=>
+      ({distant:mesh.name.startsWith('Distant'),xyz:Array.from(mesh.instanceMatrix.array.slice(i*16+12,i*16+15))})));
+  };
+  try {
+    const near=poses(4), far=poses(460);
+    expect(near.length).toBeGreaterThan(2);
+    expect(near.some(p=>!p.distant)).toBe(true);
+    expect(far.some(p=>p.distant)).toBe(true);
+    expect(far.map(p=>p.xyz).sort()).toEqual(near.map(p=>p.xyz).sort());
+    revision++;
+    expect(poses(300)).toHaveLength(0);
+    revision++;
+    expect(poses(4).map(p=>p.xyz).sort()).toEqual(near.map(p=>p.xyz).sort());
+  } finally { layer.dispose(); }
+});
+
+it('assigns stable independent seeds and weights each strip road by its own flow',()=>{
+  const second = streetCourse({...course, line:new Line([[0,-8200],[1000,-8200]])},72000,.5);
+  const plan = streetPlan('midtown','high',{...street,courses:[course,second]});
+  expect(plan.seed).not.toBe(streetPlan('connector','high',street).seed);
+  const layer=new MidtownArterialTraffic({quality:'high',hourly,street:plan},[]);
+  try {
+    expect(slots(layer).filter(s=>s.lane===course)).toHaveLength(3);
+    expect(slots(layer).filter(s=>s.lane===second)).toHaveLength(7);
+  } finally { layer.dispose(); }
+});
+
+it('keeps each High slot on its current body between the two camera distances',()=>{
+  let distant=false;
+  const steps=[400,425,450,450.01,449,451,425,400.01,400,425,450];
+  expect(steps.map(d=>distant=useDistantBody(d,distant))).toEqual(
+    [false,false,false,true,true,true,true,true,false,false,false]);
+});
+
+it('changes the actual sedan batch at the eye thresholds without changing paint or pose',()=>{
+  const layer = new MidtownArterialTraffic({quality:'high',hourly,street:{
+    ...street, seed:1, ratio:1, courses:[{...course,truckShare:0,dailyFlow:450}],
+  }},[]);
+  try {
+    const stock = slots(layer);
+    expect(stock).toHaveLength(1);
+    stock[0].phase = 500;
+    function frame(distance:number) {
+      layer.update(Date.UTC(2026,0,1),0,undefined,new Vector3(500,4+distance,-8000),4000);
+      const active = (layer.group.children as InstancedMesh[]).filter(mesh=>mesh.count);
+      expect(active).toHaveLength(1);
+      const mesh = active[0];
+      return { far:mesh.name.startsWith('Distant'), paint:Array.from(mesh.instanceColor!.array.slice(0,3)),
+        pose:Array.from(mesh.instanceMatrix.array.slice(0,16)) };
     }
-    const densest = [...perSquare.values()].sort((a, b) => b - a).slice(0, sharp).reduce((a, b) => a + b, 0);
-    expect(Math.max(0, densest - STREET_CAPS[tier].lamps)).toBe(0);
-  });
+    const near = frame(450);
+    expect(near.far).toBe(false);
+    for (const distance of [450.1,449,451,401]) expect(frame(distance)).toEqual({...near,far:true});
+    for (const distance of [400,401,449,450]) expect(frame(distance)).toEqual(near);
+  } finally { layer.dispose(); }
+});
 
-  it('holds the triangle caps in one draw', () => {
-    // 280 lamps of 20 triangles and 33 heads of 24 on Low; 545 of 22 and 100 of 24 on High.
-    expect(streetCapacity('low').triangles).toBe(280 * 20 + 33 * 24);
-    expect(streetCapacity('high').triangles).toBe(545 * 22 + 2400);
-    expect(545 * 22).toBeLessThanOrEqual(12_000);
-    expect(STREET_CAPS.low.heads * 24).toBeLessThanOrEqual(800);
-    for (const tier of ['low', 'high'] as const) {
-      expect(streetCost(tier).draws).toBe(1);
-      expect(streetCapacity(tier).vertices).toBeLessThan(65536);
-    }
-  });
-
-  it('stands spots on loaded ground only and recolours a head with its phase', () => {
-    const street = new Street('low', new MeshLambertMaterial(), flat, source);
-    street.update(100, -7500, 0);
-    // Two lamps are on the loaded square, the third is not.
-    expect(triangles(street)).toBe(2 * 20 + 2 * 24);
-    const p = street.mesh.geometry.attributes.position;
-    expect(p.getY(0)).toBeGreaterThanOrEqual(10);
-    const colour = street.mesh.geometry.attributes.color;
-    const style = street.mesh.geometry.attributes.aStyle;
-    // Lamp heads and signal heads are both self-lit; signal heads start full red.
-    const head = Array.from({ length: style.count }, (_, i) => i).find(i => style.getX(i) === -5 && colour.getX(i) === 1)!;
-    const seen = new Set<string>();
-    for (let t = 0; t < 84; t++) {
-      street.update(100, -7500, t);
-      const want = signalPhase('200,-7500', 0, t);
-      const rgb = [colour.getX(head), colour.getY(head), colour.getZ(head)];
-      expect(rgb[1] > rgb[0]).toBe(want === 'green');
-      seen.add(want);
-    }
-    expect([...seen].sort()).toEqual(['amber', 'green', 'red']);
-    street.dispose();
-  });
-
-  it('shows a phase on the face toward its approach and nowhere else', () => {
-    const street = new Street('low', new MeshLambertMaterial(), flat, source);
-    street.update(200, -7500, 0);
-    const { aStyle, normal } = street.mesh.geometry.attributes;
-    // Self-lit: two lamps of a 24-vertex box, then one face of four for each of the two heads.
-    const lit = Array.from({ length: aStyle.count }, (_, i) => i).filter(i => aStyle.getX(i) === -5);
-    expect(lit).toHaveLength(2 * 24 + 2 * 4);
-    // The fixture's heads face 0 and 90 degrees.
-    const faces = lit.slice(-8).map(i => `${Math.round(normal.getX(i))},${Math.round(normal.getZ(i))}`);
-    expect(new Set(faces)).toEqual(new Set(['0,1', '1,0']));
-  });
-
-  it('asks for the colour upload again when a phase changes without a refill', () => {
-    const street = new Street('low', new MeshLambertMaterial(), flat, source);
-    const colour = street.mesh.geometry.attributes.color as BufferAttribute;
-    street.update(100, -7500, 0);
-    let seen = colour.version, uploads = 0;
-    for (let t = 1; t < 84; t++) {
-      const before = signalPhase('200,-7500', 0, t - 1) + signalPhase('200,-7500', 1, t - 1);
-      street.update(100, -7500, t);
-      if (before === signalPhase('200,-7500', 0, t) + signalPhase('200,-7500', 1, t)) continue;
-      expect(colour.version).toBeGreaterThan(seen);
-      seen = colour.version;
-      uploads++;
-    }
-    expect(uploads).toBeGreaterThan(2);
-  });
-
-  it('uploads the whole colour buffer after a refill and phase changes', () => {
-    const street = new Street('low', new MeshLambertMaterial(), flat, source);
-    const colour = street.mesh.geometry.attributes.color as BufferAttribute;
-    for (let t = 0; t < 84; t++) {
-      // Alternate the target so most frames refill, with no render in between.
-      street.update(t % 2 ? 100 : 300, -7500, t);
-      expect(colour.updateRanges).toEqual([]);
-    }
-  });
-
-  it('warms the lamp heads at night, as Midtown does', () => {
-    const street = new Street('low', new MeshLambertMaterial(), flat, source);
-    const colour = street.mesh.geometry.attributes.color, style = street.mesh.geometry.attributes.aStyle;
-    street.update(100, -7500, 0, 0);
-    const lamp = Array.from({ length: style.count }, (_, i) => i).find(i => style.getX(i) === -5)!;
-    const day = colour.getZ(lamp);
-    street.update(100, -7500, 1, 1);
-    expect(colour.getX(lamp)).toBeCloseTo(1, 1);
-    expect(colour.getZ(lamp)).toBeGreaterThan(day);
-    expect(colour.getZ(lamp)).toBeLessThan(colour.getY(lamp));
-    expect(colour.getY(lamp)).toBeLessThan(colour.getX(lamp));
-  });
-
-  it('keeps the nearest lamps when the cap bites', () => {
-    const many: StreetSpots = { lamps: Array.from({ length: 400 }, (_, i) => [i, -7500, 0]), signals: [] };
-    const street = new Street('low', new MeshLambertMaterial(), flat, many);
-    street.update(399, -7500, 0);
-    expect(triangles(street)).toBe(280 * 20);
-    const p = street.mesh.geometry.attributes.position;
-    let min = Infinity;
-    for (let i = 0; i < street.mesh.geometry.drawRange.count; i++) min = Math.min(min, p.getX(street.mesh.geometry.index!.getX(i)));
-    expect(min).toBeGreaterThan(118);
-  });
-
-  it('ships one signal head per spot', () => {
-    const heads = spots.signals.flatMap(c => c.heads);
-    heads.forEach((a, i) => heads.slice(i + 1).forEach(b => {
-      const apart = Math.hypot(a[0] - b[0], a[1] - b[1]), turn = Math.abs((a[2] - b[2] + 540) % 360 - 180);
-      expect(apart).toBeGreaterThanOrEqual(6);
-      // Close and facing the same way is one approach: it shows one phase.
-      expect(apart < 20 && turn < 45).toBe(false);
-    }));
-  });
-
-  it('ships spots inside the strip with signals on the main roads', () => {
-    const inside = ([x, z]: number[]) => x >= -1000 && x < 3500 && z >= -11300 && z < -6500;
-    expect(spots.lamps.length).toBeGreaterThan(800);
-    expect(spots.lamps.every(inside)).toBe(true);
-    expect(spots.signals.length).toBeGreaterThan(20);
-    for (const c of spots.signals) {
-      expect(c.heads.length).toBeGreaterThan(0);
-      expect(c.heads.length).toBeLessThanOrEqual(4);
-      expect(c.heads.every(h => inside(h) && (h[3] === 0 || h[3] === 1))).toBe(true);
-    }
-  });
+it('uses lane flow and fades only passenger cars in the last 80 metres',()=>{
+  expect(course.dailyFlow).toBe(18000);
+  for (const tier of ['low','high'] as const) {
+    const limit=tier==='low'?800:1200;
+    expect([limit-80,limit-40,limit,limit+1].map(d=>streetFade(tier,d,false))).toEqual([1,.5,0,0]);
+    expect(streetFade(tier,10000,true)).toBe(1);
+  }
 });

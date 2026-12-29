@@ -17,6 +17,7 @@ import { armourCost, type ArmourOptions } from './armour-draw';
 import { stripLandmarks } from './strip-landmarks';
 import { StripLandmark } from './strip-landmark';
 import { streetHeight } from './street-height';
+import { reserveStreet, streetCost, type StreetPlan } from './street';
 import { readRim } from './rim';
 import { trace } from './trace';
 
@@ -66,6 +67,8 @@ export class WetMaterials {
 }
 
 export class Bridge implements StripHost {
+  readonly streets: Partial<Record<'midtown' | 'connector', StreetPlan>> = {};
+  private get hasTraffic() { return !!(this.streets.midtown?.courses.length || this.streets.connector?.courses.length); }
   readonly distant = new DistantMasses();
   // Only synchronous, reversible work can use this frame's margin. A job
   // that can outlive a turn must still pass Selection with every row present.
@@ -153,9 +156,9 @@ export class Bridge implements StripHost {
         ...landmarks.map(l => l.farCost)]);
       const paint = cost(Object.values(look.coverage.styles).reduce((n,ref)=>n+8*ref.bytes,0));
       await runtime.base(undefined,async peak=>{
-        await this.driver?.makeRoom(sum([peak,shared,paint]),this.life.signal);
+        await this.driver?.makeRoom(sum([peak,shared,paint,this.hasTraffic ? streetCost(tier,false) : cost(0)]),this.life.signal);
         this.life.signal.throwIfAborted();
-        if (!runtime.selection.charge('shared',shared)) throw Error('Shared strip budget');
+        if (!runtime.selection.charge('shared',shared) || (this.hasTraffic && !reserveStreet(runtime.selection,false))) throw Error('Shared strip budget');
       });
       if (runtime.atlas) {
         this.rim = readRim(runtime.atlas.tiles.values());
@@ -176,6 +179,7 @@ export class Bridge implements StripHost {
     } catch (e) {
       // The pinned group may already have attached when rim validation
       // rejects it. Retry must reload it, leaving no partial extension.
+      runtime.selection.release('street');
       runtime.selection.release('strip-base');
       this.way?.dispose();
       this.way = undefined;
@@ -249,6 +253,7 @@ export class Bridge implements StripHost {
   reclaim() {
     this.cancel();
     this.runtime.selection.release('children');
+    if (this.runtime.selection.charged('street')) reserveStreet(this.runtime.selection,false);
   }
   move(x: number, z: number, overview: boolean) {
     this.north = z <= this.mask[3]-20 || (this.north && z < this.mask[3]);
@@ -262,11 +267,16 @@ export class Bridge implements StripHost {
         this.retry = setTimeout(() => void run(attempt), 150);
         return;
       }
-      try { await this.runtime.select(x,z,false,signal); }
+      const ledger = this.runtime.selection;
+      try {
+        if (this.hasTraffic && !reserveStreet(ledger,true)) throw Error('Street budget');
+        await this.runtime.select(x,z,false,signal);
+      }
       catch (e) {
         if (signal.aborted) return;
         trace?.('detail-miss',attempt);
         if (attempt === 0) this.runtime.selection.release('children');
+        if (ledger.charged('street')) reserveStreet(ledger,false);
         if (attempt < 3) this.retry = setTimeout(() => void run(attempt+1), [250,1000,4000][attempt]);
       }
     };

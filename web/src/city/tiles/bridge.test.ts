@@ -8,6 +8,7 @@ import type { Pin, Row } from './packets';
 import type { StripRuntime } from './runtime';
 import { Driver, type Crossing } from './driver';
 import type { StreamHost } from '../stream/stream-city';
+import { reserveStreet, streetCost } from './street';
 import { cost, limits, Selection } from './selection';
 function scene() {
   const ledger = new Selection('low');
@@ -66,6 +67,34 @@ it('retries the explicit stationary request after the near reservation drains',a
   expect(ledger.total().bytes).toBe(limits.low.bytes);
   d.leave('r16');
   expect(ledger.total()).toEqual(cost(45*2**20));
+});
+
+it.each(['r16','east-s2'])('credits the near street downgrade before retrying %s',async id=>{
+  const {host,crossing}=scene();
+  const ledger=new Selection('high');
+  const peakDraws=id==='r16'?110:52;
+  const target={...host,low:false,needed:(row:string)=>row===id,
+    boards:[...host.boards,{...host.boards[0],id:'east-s2'}]};
+  crossing.reclaim=()=>{ledger.release('children'); reserveStreet(ledger,false);};
+  crossing.resumeDetail=()=>{reserveStreet(ledger,true);};
+  const driver=new Driver(target,crossing,ledger);
+  // Three draws left after reclaim, but S1 temporarily needs another four.
+  ledger.charge('shared',cost(0,0,217-peakDraws-streetCost('high',false).draws));
+  ledger.charge('near/east-s1',cost(0,0,4));
+  expect(reserveStreet(ledger,true)).toBe(true);
+  const build=vi.fn(async()=>true);
+  await expect(driver.section(id,build,'dropped')).rejects.toBe('dropped');
+  if (id==='east-s2') crossing.resumeDetail();
+  driver.tick(0);
+  expect(crossing.retry).not.toHaveBeenCalled();
+  driver.leave('east-s1');
+  expect(ledger.fits(cost(0,0,peakDraws))).toBe(false);
+  driver.tick(300);
+  expect(crossing.retry).toHaveBeenCalledOnce();
+  await driver.section(id,build,'dropped');
+  expect(build).toHaveBeenCalledOnce();
+  expect(ledger.total().draws).toBe(217);
+  ledger.dispose();
 });
 
 it('keeps the last good charge if a second pass would exceed the draw limit',()=>{

@@ -7,7 +7,7 @@ import { railCut } from './north-track';
 import { yieldArmourCoarse } from './armour-ground';
 import { NearTrees, readGrove, treeCap, treeCost, type Grove } from './near-trees';
 import { decodeStyles } from './paint';
-import { Street, streetCost } from './street';
+import { StreetLamps, streetLampCost } from './street-lamps';
 import { RailArea } from './rail-area';
 import { farCrownDay } from '../../landscape/far-crown';
 import { circleRecords, replayBytes, type Reload } from './crowns';
@@ -96,7 +96,7 @@ export class StripRuntime {
     this.atlas?.crowns?.setDay(this.day);
     this.atlas?.skyline.setDay(this.day);
   }
-  private street?: Street;
+  private street?: StreetLamps;
   /** Lamps and signals follow the camera target, and signal heads the scene clock. */
   updateStreet(x: number, z: number, clockMs: number, night = 0) {
     this.street?.update(x,z,(clockMs-Date.UTC(2026,0,1))/1000,night);
@@ -296,7 +296,7 @@ export class StripRuntime {
     let cap = 0;
     // Taken before the trees, so they give way to it.
     const lit = !overview && !!this.host.packing;
-    if (lit) Object.assign(resident,sum([resident,streetCost(tier)]));
+    if (lit) Object.assign(resident,sum([resident,streetLampCost(tier)]));
     if (view) {
       const count = items.reduce((n,item,i)=>n+(tier==='high' && i<2 ? 2304 : item.row.crowns),0);
       if (rows.some(r=>r.coverage[3]===strip.mask[3]))
@@ -315,7 +315,7 @@ export class StripRuntime {
       const areas = new Map<string, RailArea>();
       const groves: Grove[] = [];
       let trees: NearTrees | undefined;
-      let street: Street | undefined;
+      let street: StreetLamps | undefined;
       const release: (() => void)[] = [];
       const dispose = () => {
         group.removeFromParent();
@@ -430,7 +430,7 @@ export class StripRuntime {
             view.changed();
           }
           if (lit) {
-            street = new Street(tier,this.host.masses,areas);
+            street = new StreetLamps(tier,this.host.masses,areas);
             group.add(street.mesh);
             this.street = street;
           }
