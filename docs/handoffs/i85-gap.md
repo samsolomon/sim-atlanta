@@ -19,7 +19,9 @@ r16's I-85 deck ends at x 1800. East S1 maps the last 300 m as two bridge ways w
 
 Measured in City (before and after, same camera): Low +3,911 triangles with no traffic on the deck, up to +4,295 with it. High up to +6,941, which includes the shadow pass. Draws: +0 for the deck itself; +1 (High up to +2) in views where cars now show on it, because before none were drawn there. The far form is the deck's own faces welded, about 100 KB of vertices; near is about 180 KB; the pack adds 103 KB of JSON (31 KB gzipped).
 
-Against the join's 27,732 spare Low triangles: this takes 3,911, and the strip's own I-85 is priced at about 6,600 there (`docs/plans/ga400-bridges.md`), leaving about 17,200.
+East S1's verified Low bound (`scripts/tiles/s1-proof.ts`, strip candidate only) rose from 331,095 to 337,789: its count charges a shadow-casting mesh twice. Without the new number the candidate falls back to 470,000. The bake and `s1-bake`, `bridge`, `residency` and `release` tests pass with it.
+
+Against the join's 27,732 spare Low triangles, taking the conservative charge: 6,694 for the deck in S1's bound plus 564 for columns is 7,258; the strip's own I-85 is priced at about 6,600 there (`docs/plans/ga400-bridges.md`), leaving about 13,900. The 27,732 is from the join's plan and was not measured again.
 
 ## Checked offline, on real East S1 data
 - Tread sides, every painted line and the centreline height at z −6500 match the join file (`src/terrain/i85-viaduct.test.ts`).
@@ -34,6 +36,9 @@ Against the join's 27,732 spare Low triangles: this takes 3,911, and the strip's
 
 ## Perf
 `pnpm test:perf` on 7223c6d07 (untimed, Studio lock): passed, 0 retries, no ceiling raised. Low 1,243,265 triangles / 166 calls / 82 programs, heap after GC 289 MB; High 2,846,457 / 218 / 97; `high-visit` programs 98 of 100, unchanged by this (it adds no program). Lowest Low triangle room: `low-christmas-midtown` 1,522,704 of 1,528,000. `low-r16` heap after GC reads 346 MB against a 340 target (that row has no heap ceiling); no base run was made to compare.
+
+## Tests
+Full web suite: 3,737 passed, 20 skipped, 3 failed. One was the S1 bound above (now updated). `christmas-midnight` also fails on the base commit here (port 5173 was taken by another server). `city-snow` passed when run alone.
 
 ## Not checked
 - No phone run. No CPU or heap trace beyond what `test:perf` reads.

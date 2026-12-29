@@ -6,7 +6,7 @@ export const directory = 'scene/square-board/east-s1/';
 // Vite removes ground-bake files from dist. Only the strip candidate
 // embeds a verified number. A missing or stale bake keeps the host peak.
 export const manifest = directory+'ground-bake-s1-bound.bin';
-export const maxTriangles = 331095;
+export const maxTriangles = 337789;
 
 export function s1Hash(root: URL) {
   const h = createHash('sha256').update(transportBakeCode());
