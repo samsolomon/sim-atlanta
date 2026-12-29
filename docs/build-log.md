@@ -8171,3 +8171,13 @@ Two Studio remounts averaged 1,278 MB of sampled allocations, down 53.5%.
 After a forced collection both versions held about 119 MB. All 233 geometry
 buffers on the rebuilt row matched byte for byte. The [High view](log/gc-r16/high.jpg)
 still drew 2,798,745 triangles in 75 calls. The phone has the final say on the pause.
+
+## 2026-12-28 · A street above 20th Street
+
+[The corner in daylight](log/atlantic-deck/high-14-corner.jpg) · [After dark](log/atlantic-deck/high-22-corner.jpg) · [All four views](handoffs/atlantic-deck.md#city-review)
+
+Atlantic Station's shops stand about nine metres above 20th Street. Our cinema had two different ideas of where the ground was. Its doors followed a fitted floor near the shops, while the walls ran down to the lowest point around the building. Raising the floor alone left those walls in the parking bays.
+
+The first section now ends the walls at 276.25 m and puts the shops and upper street on one slab. The lidar puts the cinema's main roof at 293.9 m and the top of its entrance arch around 302.4 m. Six little cars sit under the slab on High. The first daylight picture caught a piece of lawn showing through the lower parking row, and the first night picture showed that we'd tucked the lamps so far behind the beams that we couldn't see them. The lower row now has its own paving, and the lights sit closer to the edge.
+
+The unchanged ground file still describes the bank. Cutting the drawn terrain back to the parking floor added 539 triangles on Low and 683 on High. The new surface cleared all 255,077 samples on each tier. This is the north prototype, still switched off for visitors.

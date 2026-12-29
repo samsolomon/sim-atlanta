@@ -5,6 +5,8 @@ import type { VBuilding } from '../vignette/world';
 import { Builder, pointInRing, rng, type P2 } from '../vignette/geom';
 import { applySurfaces, FLAT, surfaceDefaults, SurfacePainter, type Surface } from '../materials';
 
+declare const __ATLANTIC_DECK__: boolean;
+
 /** `?perf&lampshadow=off` restores unshadowed lit panes, for A/B runs from one build. */
 export const lampShadowsOff = (() => {
   const p = new URLSearchParams(globalThis.location?.search ?? '');
@@ -26,7 +28,9 @@ export function landmarkShell(
   if (!site || site.rings.length !== 1) return null;
   const grades = site.rings[0].map(([x, z]) => grid.sample(x, z));
   if (!grades.every((y): y is number => y !== null && Number.isFinite(y))) return null;
-  const base = Math.min(...grades) - 0.35;
+  const base = __ATLANTIC_DECK__ && site.structuralBase !== undefined
+    ? site.structuralBase + grid.manifest.vertical.sceneZeroNavd88M
+    : Math.min(...grades) - 0.35;
   return localLandmarkShell(buildings, site, name, origin, axis, probes, base, -grid.manifest.vertical.sceneZeroNavd88M);
 }
 
