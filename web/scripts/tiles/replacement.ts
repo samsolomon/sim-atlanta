@@ -24,7 +24,8 @@ export function replacement(id:string,replace:(a:string,b:string)=>void){
     replace('    if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) perf.shadowUpdate();',`    const deferDepth=tilesEnabled&&!firstFrame&&renderer.shadowMap.enabled&&renderer.shadowMap.needsUpdate;
     if(deferDepth)renderer.shadowMap.needsUpdate=false;
     if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) perf.shadowUpdate();`);
-    replace('    whiteModel?.after();','    if(deferDepth)renderer.shadowMap.needsUpdate=true;\n    whiteModel?.after();');
+    replace('    if (!warmBeforeColour) whiteModel?.after();',
+      '    if(deferDepth)renderer.shadowMap.needsUpdate=true;\n    if (!warmBeforeColour) whiteModel?.after();');
     replace("eastEvicts: ['r16', 'summerhill-north', ...square.eastRows],",
       "eastEvicts: tilesEnabled?undefined:['r16', 'summerhill-north', ...square.eastRows],");
     replace('whiteIn: id => mosaic.whiteStands.has(id as never),',

@@ -1701,6 +1701,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let prewarmer: Prewarmer | undefined;
   let colourShown = !options.whiteModel;
   let prewarmDone = false;
+  let checkedHeldStreetcarProgram = false;
   /** The bare limbs' mask program, one quiet frame after the boot prewarm (FoliageMaskPass.warm). */
   let maskWarm = false;
   let prewarmBatch = 2;
@@ -3485,6 +3486,24 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     grade.uniforms.uAmount.value = 1;
     grade.uniforms.uTime.value = ts / 1000;
+    // A held S70 can be the only car to use its passenger program at this clock. Warm one
+    // visible section on the existing scratch layer while the white frames settle.
+    let warmBeforeColour = false;
+    const whitePhase = whiteModel?.phase;
+    if (prewarmer && !perfOverrides.postOff && !checkedHeldStreetcarProgram && streetcar.group.visible &&
+      ((firstFrame && whitePhase === 'white') || whitePhase === 'colour')) {
+      const section = streetcar.cars().find(car => {
+        if (!states.some(state => state.id === car.userData.trainId && state.turnback === 'matched')) return false;
+        car.updateWorldMatrix(true, false);
+        return trafficView.intersectsObject(car);
+      });
+      if (section) {
+        checkedHeldStreetcarProgram = true;
+        const pending = prewarmer.compileAhead(section, () => null);
+        // If it arrived after the white frames, keep the still for the scratch step.
+        warmBeforeColour = !!pending && whitePhase === 'colour';
+      }
+    }
     renderer.info.reset();
     const renderStart = performance.now();
     const programsBefore = firstFrame ? 0 : renderer.info.programs?.length ?? 0;
@@ -3492,7 +3511,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) perf.shadowUpdate();
     whiteModel?.before();
     // The backings go with the composer's frame: no composer, or no grade, means CSS blurs.
-    const composed = !perfOverrides.postOff && !whiteModel?.holding;
+    const composed = !perfOverrides.postOff && !whiteModel?.holding && !warmBeforeColour;
     // A lost context renders nothing, so the panels need CSS until it is restored.
     const glassRects = glass && composed && canvasGlassAllowed() && grade.enabled && !gl.isContextLost() ? glassSource(renderer.domElement) : null;
     glass?.prepare(glassRects);
@@ -3503,7 +3522,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (perfOverrides.postOff) renderer.render(scene, camera);
     else if (composed) composer.render();
     if (glass) showGlass(!!glassRects && glass.drew());
-    whiteModel?.after();
+    if (!warmBeforeColour) whiteModel?.after();
     // In this task, while the drawing buffer still holds the frame.
     if (seasonFade.pending || seasonFade.active) {
       const p = camera.position, q = camera.quaternion, m = camera.projectionMatrix.elements;
@@ -3518,7 +3537,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     onScreen = composed;
     const renderEnd = performance.now();
     perf.frame(ts, renderStart - frameStart, renderEnd - renderStart, renderer.info.render.triangles);
-    if (!firstFrame) { firstFrame = true; renderer.domElement.style.visibility = ''; perf.firstRender(renderEnd - renderStart, programsBefore, renderer.info.programs?.length ?? 0); perf.phase('city:first-frame'); void (whiteModel?.revealed ?? Promise.resolve()).then(() => setTimeout(startArterials, 0)); }
+    if (!firstFrame && !warmBeforeColour) { firstFrame = true; renderer.domElement.style.visibility = ''; perf.firstRender(renderEnd - renderStart, programsBefore, renderer.info.programs?.length ?? 0); perf.phase('city:first-frame'); void (whiteModel?.revealed ?? Promise.resolve()).then(() => setTimeout(startArterials, 0)); }
     if (import.meta.env.DEV && freezeOn && frames % 120 === 0) {
       const moved = checkFrozen(scene);
       if (moved.length) console.error(`Frozen objects moved without refreeze() (city/freeze.ts): ${moved.length}`, moved.slice(0, 10));
@@ -3536,7 +3555,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         perf.prewarmStep(ms);
         prewarmBatch = ms > 20 ? Math.max(1, prewarmBatch >> 1) : ms < 8 ? Math.min(low ? 6 : 12, prewarmBatch * 2) : prewarmBatch;
       }
-      if (!prewarmer.pending && !prewarmDone) { prewarmDone = true; bloomWarmFrames = 1; maskWarm = inkWanted; perf.phase('city:prewarmed'); }
+      if (colourShown && !prewarmer.pending && !prewarmDone) { prewarmDone = true; bloomWarmFrames = 1; maskWarm = inkWanted; perf.phase('city:prewarmed'); }
     }
     else if (maskWarm && composer.readBuffer.depthTexture) {
       maskWarm = false;

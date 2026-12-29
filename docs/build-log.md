@@ -8130,3 +8130,11 @@ Review asked whether each slot we count is a car you can see. On High, not alway
 171 Seventeenth straddles a drop: its west side meets the 17th Street bridge at 276 m, and its east side reaches Fowler Street about 14 m lower. City measured its roofs from the lowest corner, so the whole tower sank by that drop. The lidar had it right all along: the west wing roof is at 365.4 m and the crown at 382.4 m. The roofs are now set as heights above sea level, so the ground under one corner can't move them. The taller tower left a blank slab below the bridge on the Fowler side, so its windows now carry on down to the street.
 
 [Before and after](log/fix-171/1-height-day.jpg) · [At night](log/fix-171/2-height-night.jpg) · [Fowler Street](log/fix-171/3-fowler-day.jpg)
+
+### 2026-12-28 · One more shader at Centennial
+
+At 2 p.m. on April 5, R82 keeps a Streetcar at Centennial between trips. The three sections add 2,112 faces and bring one passenger shader into the first colour frame, raising its cold program count from 41 to 42. The Studio saw an 11.5 ms median increase at reveal where the A16 saw 215 ms, so there is still a device measurement to make.
+
+The Streetcar keeps its material and the same place on the track. One of its sections warms the program on the scratch layer while the white model settles, before City draws the colour frame.
+
+[Held Streetcar at 2 p.m.](log/april-freeze/held-streetcar.png) · [April measurements and R83 gate](handoffs/april-freeze.md)
