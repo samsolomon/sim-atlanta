@@ -20,3 +20,7 @@ Branch `samsolomon/ga400-joins`, one commit for each change. Strip only, so visi
 **Deploy:** needs the strip bake, pack, pin and a `web/dist` rebuild.
 
 **Open, for bake 3: the ground inside the north tunnel mouths.** The two Buckhead bores open at z −8106.2 and −8106.6. The ground is 0.14 to 0.31 m below the bed at the lip, then climbs inside: 1.1 to 2.1 m above the bed at 3.5 m in, 2.3 to 3.6 m at 5 m and 3.8 to 5.1 m at 7 m. The opening is 5.12 m high. For bake 2 the bores get a dark back wall about 1 m inside each mouth. To open the full 7 m, cut the ground row at z −8100 from x 2135 to 2150, renew the two hashes for square 0/40/30 in `north-track.ts`, and carry the tunnel roof back to z −8095, or a hole shows behind it.
+
+**The drive behind the southwest Lenox mouth.** The cap inside the west track's mouth is 2.8 m, not 3 m. At 3 m it pulled the ground under service drive 83179430 down to 279.8 m, below the planted lid. The drive now lies at 283.6 m, as surveyed. The Gold owner's full-width probe finds at least 0.087 m above the lid near the camera.
+
+**Open, for bake 3: the same drive in the far ground.** Beyond about 2,200 m, or in squares away from the view, 414 of that probe's 2,962 samples are still below the lid, by up to 1.40 m at (2923.5, −10063.5). The far mesh splits that ground cell along the other diagonal.

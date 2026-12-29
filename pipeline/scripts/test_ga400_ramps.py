@@ -140,7 +140,7 @@ class Ramps(unittest.TestCase):
         self.assertGreater(seen, 5000)
 
     def test_the_pavement_eases_past_every_join(self):
-        """No shoulder steps in or out, and no wedge is left open, where a ramp leaves or meets a road."""
+        """Neither edge of the pavement steps in or out, and no wedge is left open, where a ramp leaves or meets a road."""
         faces = np.concatenate([self.face[road][ROAD] for road in self.face])
         for road, keys in JOINS.items():
             ways, order = mainline(road)
@@ -153,7 +153,7 @@ class Ramps(unittest.TestCase):
                 self.assertLess(gap, .1, key)
                 line = LineString((pts if end == 0 else pts[::-1])[:, :2])
                 level = pts[end, 2]+LIFT
-                before = None
+                before, parted = None, 0
                 for s in np.arange(-14, 70, 2.):
                     a, b = (np.array(line.interpolate(max(v, 0)).coords[0]) for v in (max(s, 0), max(s, 0)+4))
                     way = (b-a)/np.hypot(*(b-a))
@@ -167,8 +167,14 @@ class Ramps(unittest.TestCase):
                     mine = min(parts, key=lambda q: abs(q-0).min())
                     edges = mine[0], mine[-1]
                     if before is not None:
-                        self.assertLess(min(abs(edges[0]-before[0]), abs(edges[1]-before[1])), 1.3, (key, s, before, edges))
+                        moved = sorted((abs(edges[k]-before[k]), abs(edges[k])) for k in (0, 1))
+                        # Once, the road beside the ramp drops out of the stretch, and that edge becomes the ramp's own.
+                        if moved[1][0] > 8 and moved[1][1] < 3:
+                            parted += 1
+                            moved.pop()
+                        self.assertLess(moved[-1][0], 1, (key, s, before, edges))
                     before = edges
+                self.assertLessEqual(parted, 1, key)
 
     def test_the_levels_follow_the_survey(self):
         """Except beside its road, where a ramp takes the road's level."""
