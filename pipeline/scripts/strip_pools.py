@@ -74,8 +74,10 @@ def apply(world):
     for key in keys:
         name = key.replace('/', '-')
         box = json.loads((world / (name + '.json')).read_text())['coverage']
-        for size in SIZES:
-            path = world / f'{name}-{size}.png'
+        # Squares I-85 crosses have a second 512 sheet, which High's third and fourth squares wear.
+        outer = world / f'{name}-i85-512.png'
+        sheets = [(size, world / f'{name}-{size}.png') for size in SIZES]
+        for size, path in sheets + [(512, outer)] * outer.exists():
             image = Image.open(path).convert('RGB')
             image.putalpha(Image.fromarray(alpha(box, size, points)))
             image.save(path)
