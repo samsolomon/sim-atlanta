@@ -41,11 +41,13 @@ const MIN_CAR_PX = 1;
 const isTruck = (kind: Kind) => kind === 'box' || kind === 'semi';
 
 /** For each profile step of a line: the single vertex strictly inside it, -1, or -2 for several. */
-function corners(line: Line, steps: number) {
+function corners(line: Line, steps: number, first = 0) {
   const out = new Int32Array(steps).fill(-1);
-  for (let v = 1; v < line.pts.length - 1; v++) {
-    const at = line.cum[v], i = Math.floor(at / HEIGHT_STEP);
-    if (at === i * HEIGHT_STEP || i >= steps) continue; // on a sample: already exact
+  const start = first ? Math.floor(line.vertexAt(first * HEIGHT_STEP)) + 1 : 1;
+  for (let v = start; v < line.pts.length - 1; v++) {
+    const at = line.cum[v], i = Math.floor(at / HEIGHT_STEP) - first;
+    if (i >= steps) break;
+    if (at === (i + first) * HEIGHT_STEP) continue; // on a sample: already exact
     out[i] = out[i] === -1 ? v : -2;
   }
   return out;
@@ -73,6 +75,10 @@ interface LaneState {
   brakes: boolean[];
   trips: { start: number; length: number }[];
   bounds: THREE.Box3;
+  /** Low strip pages are sampled only after the distance and view culls. */
+  pages?: Map<number, LaneState>;
+  first?: number;
+  touched?: boolean;
   /** Road height every HEIGHT_STEP metres (NaN until first sampled), and the source road index there. */
   heights: Float64Array;
   runs: Int32Array;
@@ -774,14 +780,16 @@ export class RoadTraffic {
       for (const [x, z] of course.line.pts) bounds.expandByPoint(new THREE.Vector3(x, 0, z));
       bounds.min.set(bounds.min.x - CULL_MARGIN, CULL_Y[0], bounds.min.z - CULL_MARGIN);
       bounds.max.set(bounds.max.x + CULL_MARGIN, CULL_Y[1], bounds.max.z + CULL_MARGIN);
-      const n = Math.ceil(course.line.length / HEIGHT_STEP) + 2;
+      const lazy = allowStreet && this.opts.quality === 'low' && this.streetLanes?.has(course);
+      const n = lazy ? 0 : Math.ceil(course.line.length / HEIGHT_STEP) + 2;
       return [{
         course, slots, queue, bounds,
         timed: !course.closed && (!!course.signals?.length || !!queue),
         period: course.line.length + offstage(course),
         active: [], brakes: [], trips: slots.map(() => ({ start: 0, length: 0 })),
+        ...(lazy ? {pages:new Map<number,LaneState>()} : {}),
         heights: new Float64Array(n).fill(NaN), runs: new Int32Array(n), corner: corners(course.line, n),
-        vertexHeights: new Float64Array(course.line.pts.length).fill(NaN), smooth: new Uint8Array(n),
+        vertexHeights: new Float64Array(lazy ? 0 : course.line.pts.length).fill(NaN), smooth: new Uint8Array(n),
       }];
     });
   }
@@ -802,14 +810,38 @@ export class RoadTraffic {
 
   /** Forget cached road heights, for when the ground under existing courses changes. */
   refreshHeights() {
-    for (const lane of this.lanes) { lane.heights.fill(NaN); lane.vertexHeights.fill(NaN); lane.smooth.fill(0); }
+    for (const lane of this.lanes) {
+      if (allowStreet && lane.pages) lane.pages.clear();
+      lane.heights.fill(NaN);
+      lane.vertexHeights.fill(NaN);
+      lane.smooth.fill(0);
+    }
+  }
+
+  // One 64 m run plus the shared endpoint. A page borrows the original line
+  // and road indices, so a page seam cannot change the interpolation.
+  private streetPage(lane: LaneState, step: number) {
+    const first = Math.floor(step/32)*32;
+    let page = lane.pages!.get(first);
+    if (!page) {
+      const n = 33;
+      page = { ...lane, pages:undefined, first,
+        heights:new Float64Array(n).fill(NaN), runs:new Int32Array(n),
+        corner:corners(lane.course.line,n,first), smooth:new Uint8Array(n),
+        vertexHeights:new Float64Array(n).fill(NaN) };
+      lane.pages!.set(first,page);
+    }
+    page.touched = true;
+    return page;
   }
 
   /** Road height at `s` on a lane, from its cached profile; null where no road is drawn. */
   private heightAt(lane: LaneState, s: number, x: number, z: number): number | null {
-    const i = Math.floor(s / HEIGHT_STEP), length = lane.course.line.length;
+    const step = Math.floor(s / HEIGHT_STEP), length = lane.course.line.length;
+    if (allowStreet && lane.pages) lane = this.streetPage(lane,step);
+    const i = allowStreet && lane.first ? step - lane.first : step;
     // The last step is shorter: its upper sample sits at the lane's end, not a full step on.
-    const s0 = i * HEIGHT_STEP, span = Math.min(s0 + HEIGHT_STEP, length) - s0;
+    const s0 = step * HEIGHT_STEP, span = Math.min(s0 + HEIGHT_STEP, length) - s0;
     if (!(span > 0) || s <= s0) {
       const a = this.profile(lane, i);
       return a === NO_ROAD ? this.exactHeight(lane, s, x, z) : a;
@@ -838,11 +870,13 @@ export class RoadTraffic {
       // The lane turns inside this step: interpolate to the corner's own height on each side,
       // so a bend never cuts a chord below the road.
       const at = lane.course.line.cum[corner];
-      let h = lane.vertexHeights[corner];
+      // At most one corner per interpolated step. Pages need no full-line vertex array.
+      const index = allowStreet && lane.first !== undefined ? i : corner;
+      let h = lane.vertexHeights[index];
       if (h !== h) {
         const [vx, vz] = lane.course.line.pts[corner];
         const y = this.sample(vx, vz, roads[Math.min(roads.length - 1, corner)],lane);
-        h = lane.vertexHeights[corner] = y === null || !Number.isFinite(y) ? NO_ROAD : y;
+        h = lane.vertexHeights[index] = y === null || !Number.isFinite(y) ? NO_ROAD : y;
       }
       if (h === NO_ROAD) return null;
       return s <= at ? a + (h - a) * ((s - s0) / (at - s0)) : h + (b - h) * ((s - at) / (s0 + span - at));
@@ -862,7 +896,7 @@ export class RoadTraffic {
     let y = h[i];
     if (y !== y) { // NaN: not sampled yet
       const { line, roads } = lane.course;
-      const s = Math.min(i * HEIGHT_STEP, line.length);
+      const s = Math.min((allowStreet && lane.first ? i + lane.first : i) * HEIGHT_STEP, line.length);
       const run = Math.min(roads.length - 1, Math.floor(line.vertexAt(s)));
       const p = pointAt(line, s, this.point);
       const sampled = this.sample(p.x, p.z, roads[run],lane);
@@ -909,6 +943,13 @@ export class RoadTraffic {
         this.streetRevision = revision;
       }
       this.step(clockMs,darkness,view,eye,pxPerMetre);
+      if (this.opts.quality === 'low') for (const lane of this.lanes) {
+        if (!lane.pages) continue;
+        for (const [key,page] of lane.pages) {
+          if (!page.touched) lane.pages.delete(key);
+          else page.touched = false;
+        }
+      }
     } else if (perfOverrides.trafficLegacy) this.stepLegacy(clockMs, darkness);
     else this.step(clockMs, darkness, perfOverrides.trafficNoCull ? undefined : view,
       perfOverrides.trafficAllSizes ? undefined : eye, pxPerMetre);
@@ -995,8 +1036,13 @@ export class RoadTraffic {
         const s = timed ?? rushDistance(free, course, rushHour);
         const length = slot.length ?? KIND_LENGTH[slot.kind], half = length / 2;
         if (!course.closed && (s < half || s > line.length - half)) continue;
-        if (view || eye) {
+        let alpha = 1;
+        if (view || eye || (allowStreet && street)) {
           const c = pointAt(line, course.closed ? THREE.MathUtils.euclideanModulo(s, line.length) : s, this.point);
+          if (allowStreet && street && focus) {
+            alpha = streetFade(this.opts.quality,Math.hypot(c.x-focus.x,c.z-focus.z),isTruck(slot.kind));
+            if (!alpha) continue;
+          }
           // Road heights are tens of metres, the reach kilometres: measured to y = 0.
           if (eye && !isTruck(slot.kind) && (c.x - eye.x) ** 2 + eye.y ** 2 + (c.z - eye.z) ** 2 > ((slot.cullLength ?? length) * reach) ** 2) continue;
           this.frustumBox.min.set(c.x - CULL_MARGIN, CULL_Y[0], c.z - CULL_MARGIN);
@@ -1009,14 +1055,10 @@ export class RoadTraffic {
         if (timing) this.heightMs += performance.now() - h0;
         if (!seated) continue;
         const { x, y, z } = centre;
-        let alpha = 1, batch = slot.batch!;
-        if (allowStreet && street && focus) {
-          alpha = streetFade(this.opts.quality,Math.hypot(x-focus.x,z-focus.z),isTruck(slot.kind));
-          if (!alpha) continue;
-          if (slot.distant && eye) {
-            slot.usingDistant = useDistantBody(Math.hypot(x-eye.x,y-eye.y,z-eye.z),slot.usingDistant);
-            if (slot.usingDistant) batch = slot.distant;
-          }
+        let batch = slot.batch!;
+        if (allowStreet && street && slot.distant && eye) {
+          slot.usingDistant = useDistantBody(Math.hypot(x-eye.x,y-eye.y,z-eye.z),slot.usingDistant);
+          if (slot.usingDistant) batch = slot.distant;
         }
         const dx = front.x - rear.x, dz = front.z - rear.z, horizontal = Math.hypot(dx, dz);
         if (!horizontal) continue;

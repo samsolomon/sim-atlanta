@@ -45,3 +45,27 @@ The Lenox camera is `cam=2611,-10468,209,72,170` at 1920 × 1080 in clear weathe
 | High | [Day](../log/buckhead-traffic-pr4/lenox-high-day.webp) · [Night](../log/buckhead-traffic-pr4/lenox-high-night.webp) | 809 / 156 | 116,374,022 | 1,080,800 | 153 |
 
 These selection totals still include the original reservations. The High night car at (−83, −6569) stayed present [at the edge](../log/buckhead-traffic-pr4/high-edge.webp) and [after R16 released](../log/buckhead-traffic-pr4/high-north.webp). The road height changed by 0.24 m as the terrain changed. The peak was 98 programs with and without traffic, falling to 97 after release. A separate two-head fixture kept three programs with either host heads alone or host and strip heads. The real ground plan has no controllers yet. On Low the reverse trip from the strip left R16 pending at the edge, so that trip cannot verify host release.
+
+## Low profile reading
+
+Keep all 36 Low cars. Cache 32 steps of 2 m and their shared endpoint only after the distance and view tests. A 64 m page uses 825 B across five arrays. Drop untouched pages each update and reset on terrain changes. The host and High retain full profiles. On the pinned coarse and sharp surfaces, paged Float64 agreed exactly with the full profile at 264,887 valid points per pass, sampled every 0.125 m. Both methods returned no height at 22 samples per pass. Float32 saved another 5,016 B at the peak pose but changed some results by up to 5.42 mm. Keep Float64 and the original step.
+
+The morning sweep samples each second from 06:00 to 09:00 Atlanta time on 29 December. Test car positions and intersections of their 800 m reach circles, including horizontal cuts at the join. No frustum or building occlusion. These are sampled maxima, not continuous bounds. Peak profile pose (1111.282, −10272.371) at 08:39:53 used 19 pages. The peak for triangles can occur at another clock.
+
+| Host at that pose | Eager peak B | Resident B | Replacement B | Paged peak B | With 25% B | With Float32 and 25% B |
+|---|---:|---:|---:|---:|---:|---:|
+| Empty | 822,145 | 169,761 | 77,043 | 246,804 | 308,505 | 302,235 |
+| R16 | 600,376 | 21,915 | 3,120 | 25,035 | 31,294 | 25,024 |
+| Brookwood Station and R16 | 613,180 | 30,451 | 7,388 | 37,839 | 47,299 | 41,029 |
+| Six rows | 612,184 | 29,787 | 7,056 | 36,843 | 46,054 | 39,784 |
+
+Use **308,505 B** for admission pending the Low owner’s integration. The empty-host fixture measures 74,019 B of body geometry plus 3,024 B of instance arrays, 84 B per slot, no separate Low copies. Count resident CPU and GPU geometry, CPU profiles and the replacement’s cold CPU geometry before disposal. This counts typed buffers, excluding JS objects, garbage awaiting collection and driver overhead. No 4 m experiment was needed. The fixture test replays the peak with no host.
+
+| Reach test | Most cars | Most triangles |
+|---|---:|---:|
+| z = −6500 | 4 | 1,516 |
+| z = −6900 | 5 | 1,864 |
+| First 800 m | 7 | 2,628 |
+| Whole strip | 14 | 5,292 |
+
+Five draws at peak. A deliberately loose 10 m grid of enlarged course bounds permits 26 cars and 9,816 triangles overall. Repeat the sweep when adding trucks, controllers, deck lanes or ramps. The Studio report includes the probe, logs and camera scripts. This branch leaves the admission constants and opening gate with the Low squares owner for the Lenox swap.

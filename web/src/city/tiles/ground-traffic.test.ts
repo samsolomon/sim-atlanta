@@ -1,3 +1,5 @@
+import { geometryBytes } from '../../core/geometry-bytes';
+import { MidtownArterialTraffic } from '../midtown-arterial-traffic';
 import { expect, it } from 'vitest';
 import { corridors, groundCorridors, groundPlan } from './ground-traffic';
 import archive from './traffic-paths.json';
@@ -64,4 +66,37 @@ it.each(['low','high'] as const)('allocates every ground corridor on %s',tier=>{
     expect(slots.some(s=>s.lane.roads[0].name?.startsWith(name)),name).toBe(true);
   }
   expect(slots.length).toBe(tier==='low'?36:96);
+});
+
+it('prices Low profiles at rush hour including a cold replacement and empty host',()=>{
+  const weekday = Array(24).fill(.05774);
+  weekday[6]=.05538; weekday[8]=.05325; weekday[9]=.05324;
+  const hourly = { weekday, weekend:weekday };
+  const focus = {x:1111.2821929675401,z:-10272.370796601906};
+  const street = groundPlan('low',{...source,target:()=>focus});
+  const build = () => new MidtownArterialTraffic({quality:'low',hourly,street},[]);
+  const resident=build(), next=build();
+  type Profile = { heights:Float64Array; vertexHeights:Float64Array; runs:Int32Array; corner:Int32Array; smooth:Uint8Array };
+  function profiles(layer:MidtownArterialTraffic) {
+    const {lanes} = layer as unknown as {lanes:(Profile & {pages:Map<number,Profile>})[]};
+    let bytes=0;
+    for (const lane of lanes) for (const p of [lane,...lane.pages.values()]) {
+      bytes+=p.heights.byteLength+p.vertexHeights.byteLength+p.runs.byteLength+p.corner.byteLength+p.smooth.byteLength;
+    }
+    return bytes;
+  }
+  try {
+    const clock = Date.parse('2026-12-29T11:00:00Z') + 9593 * 1000;
+    resident.update(clock,0);
+    expect(profiles(resident)).toBe(15675);
+    expect(profiles(next)).toBe(0);
+    // Resident geometry on CPU and GPU, replacement on CPU until the old layer is disposed.
+    const peak=profiles(resident)+2*geometryBytes(resident.group,true)+profiles(next)+geometryBytes(next.group,true);
+    expect(Math.ceil(peak*1.25)).toBe(308505);
+    focus.x = -1000; focus.z = -6500;
+    resident.update(clock,0);
+    expect(profiles(resident)).toBeLessThan(15675);
+    resident.refreshHeights();
+    expect(profiles(resident)).toBe(0);
+  } finally {resident.dispose();next.dispose();}
 });
