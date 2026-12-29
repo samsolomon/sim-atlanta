@@ -1,8 +1,11 @@
 import { cullRowMesh } from '../square-board/brookwood-cull';
 import type { atlanticDeck } from './atlantic-deck';
 declare const __ATLANTIC_DECK__: boolean;
+declare const __CITY_STRIP__: boolean;
+const strip = typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__;
 import { buildingFootprintForFoundation } from '../city/row-seam-buildings';
 
+import { GROUND_ALPHA } from '../vignette/ink';
 import { golfBowlYields, golfTeeGrades } from './golf';
 import { applyRampLandings } from './ramp-landings';
 import { crownKey } from '../trees/rollout';
@@ -231,7 +234,8 @@ export function groundMaterial(map: THREE.Texture, contours: Contours, sceneZero
       if (uSheetPools > .5) outgoingLight += diffuseColor.rgb
         * pow(vec3(1.0, 0.769, 0.502) * ((1.0 - sheetA) * 2.0 * step(.49, sheetA)), vec3(2.2)) * uPoolNight * 2.2;
       #endif
-      #include <opaque_fragment>`);
+      #include <opaque_fragment>${strip ? `
+      if (uSheetPools > .5) gl_FragColor.a = ${GROUND_ALPHA.toFixed(1)};` : ''}`);
   };
   return material;
 }

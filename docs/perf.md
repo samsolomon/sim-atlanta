@@ -239,6 +239,7 @@ only counts checks on distinct rendered frames. After settling, still entries wi
 reject changes to either reading during their sample. The settle wait
 fails after 150 seconds. A settle failure or a ceiling miss prints `PERF_DRAWS` with the sample's
 start and end load state and a subsequent frame's draws and triangles by pass and scene category.
+The triangle ceiling applies to the sample median. Shadow-depth triangles count only on frames that redraw the shadow map and have no separate gate.
 The diagnostic frame can differ from the sample median.
 
 **Programs released, 2026-12-14.** Sam released the High program reserve for the see-through winter crowns: a normal High visit (default view, then Show full board) may hold 98 of 100. The release is for that figure only, and the ceiling stays 100. The `high-board` entries still print `IN RESERVE`.

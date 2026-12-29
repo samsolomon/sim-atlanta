@@ -5,13 +5,13 @@ import type { StreamHost } from '../stream/stream-city';
 import { DistantMasses } from './distant-masses';
 import { Driver, type Crossing } from './driver';
 import { nearest, StripRuntime, type Pin, type Row } from './runtime';
-import { cost, sum, type Tier } from './selection';
+import { cost, sum, type Cost, type Tier } from './selection';
 import { fingerprint, type Backing, type Box, type Look, type Ref } from './packets';
 import { paintCover, type CoverStyle } from './paint';
 import { decodePlaceholder, eastPlaceholderFile, southPlaceholderFile } from '../placeholder-data';
 import { packing, paintChild } from './atlas';
 import { checkRailTerrain } from './north-track';
-import { lowRailTriangles, railTriangles } from './north-batches';
+import { lowRailTriangles, railTriangles, wayTriangles } from './north-batches';
 import { northWay } from './north-way';
 import { armourCost, type ArmourOptions } from './armour-draw';
 import { stripLandmarks } from './strip-landmarks';
@@ -20,6 +20,17 @@ import { streetHeight } from './street-height';
 import { reserveStreet, streetCost, type StreetPlan } from './street';
 import { readRim } from './rim';
 import { trace } from './trace';
+
+// The joined Low way is packed locally after opening admission. Only the
+// index prefix is drawn with R16, but its suffix can return in the same
+// frame. Charge the complete buffer and leave the byte allocation alone.
+export function packedLowWayCost(shared: Cost, way: ReturnType<typeof northWay>) {
+  const full = (way.mesh.geometry.index?.count ?? 0) / 3;
+  const reserved = wayTriangles + armourCost({tier:'low'}).triangles;
+  if (!Number.isSafeInteger(full) || full <= 0 || full > reserved)
+    throw Error('Invalid joined Low rail index');
+  return { ...shared, triangles:shared.triangles - reserved + full };
+}
 
 // Retain at most four east forms plus R16. The old board, agents, shadows
 // and post allowances use the same units as the study's shared reservation.
@@ -166,6 +177,9 @@ export class Bridge implements StripHost {
       if (runtime.atlas) {
         this.rim = readRim(runtime.atlas.tiles.values());
         this.way = northWay(armour,tier);
+        if (tier==='low' && armour && !armour.pilot &&
+            !runtime.selection.charge('shared',packedLowWayCost(shared,this.way)))
+          throw Error('Shared Low rail budget');
         this.root.add(this.way.mesh);
         this.wet.register(this.root);
         // Added after the wet register: City's landmarks do not darken in rain either.

@@ -462,7 +462,7 @@ function frontage(y: number, high: boolean, south: boolean) {
     run(-408,-394,1,'portal');
     run(-394,-330,8,'open');
     run(-330,-311,1,'portal');
-    if (high) appendParkedCars(b,[-459,-446,-389,-372,-355,-343].map(x => ({x,y:y-3.86,z:-4465,dx:0,dz:-1,depth:4.9})),37);
+    if (high) appendParkedCars(b,[-459,-446,-389,-372,-355,-343].map(x => ({x,y:y-3.86,z:-4465,dx:0,dz:-1,depth:4.9,nose:.15})),37);
 
     span([-440,-4210],[-535,-4210],10,'open',-12.5);
     span([-535,-4210],[-535,-4165],5,'wall',-12.5);

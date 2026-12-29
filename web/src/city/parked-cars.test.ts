@@ -3,7 +3,7 @@ import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeo
 import { Builder } from '../vignette/geom';
 import { carStats } from '../vignette/car-parts';
 import { vehicleMaterial } from '../vignette/vehicles';
-import { appendLightCar, carGap, isRed, PARKED_MIX, PARKED_REACH_M, parkCars, parkedMatrix, ParkedCars, type ParkedCar, type Stall } from './parked-cars';
+import { appendLightCar, bodySize, carGap, isRed, PARKED_MIX, PARKED_REACH_M, parkCars, parkedGeometry, parkedMatrix, ParkedCars, type ParkedCar, type Stall } from './parked-cars';
 import { nearParkedGeometry } from './parked-near';
 import { lightCarGeometry, OUTLINES, type LightBody } from './parked-forms';
 
@@ -78,7 +78,7 @@ describe('parking', () => {
     expect(beside / taken.size).toBeGreaterThan(.48);
   });
   it('never parks a car longer than its stall, or matches a neighbour in shape and paint', () => {
-    expect(parkCars(lot.map(s => ({ ...s, depth: 4.7 })), options).every(c => 2 * OUTLINES[c.body].half <= 5.1)).toBe(true);
+    expect(parkCars(lot.map(s => ({ ...s, depth: 4.7 })), options).every(c => 2 * bodySize(c.body).half <= 5.1)).toBe(true);
     for (let i = 1; i < cars.length; i++) if (Math.abs(cars[i].x - cars[i - 1].x) < 3.2) expect(`${cars[i].body}${cars[i].paint}`).not.toBe(`${cars[i - 1].body}${cars[i - 1].paint}`);
     expect(cars.every(c => /^#[0-9a-f]{6}$/i.test(c.paint))).toBe(true);
   });
@@ -97,7 +97,7 @@ describe('parking', () => {
     const batch = new Builder();
     appendLightCar(batch, cars[0]);
     const g = batch.geometry();
-    expect((g.index?.count ?? g.getAttribute('position').count) / 3).toBe(carStats(lightCarGeometry(cars[0].body)).triangles);
+    expect((g.index?.count ?? g.getAttribute('position').count) / 3).toBe(carStats(parkedGeometry(cars[0].body)).triangles);
     g.computeBoundingBox();
     const mid = g.boundingBox!.getCenter(new Vector3());
     expect(Math.hypot(mid.x - cars[0].x, mid.z - cars[0].z)).toBeLessThan(.3);
@@ -112,8 +112,8 @@ describe('a full lot', () => {
     const front = cars.filter(c => c.z < 2.75), back = cars.filter(c => c.z >= 2.75);
     expect(front.length + back.length).toBeGreaterThan(1000);
     // Turning a car by the most the kit allows (0.025 rad) moves a bumper corner by under 3 cm.
-    expect(Math.max(...front.map(c => c.z + OUTLINES[c.body].half))).toBeLessThanOrEqual(2.7 + 1e-6);
-    expect(Math.min(...back.map(c => c.z - OUTLINES[c.body].half))).toBeGreaterThanOrEqual(2.8 - 1e-6);
+    expect(Math.max(...front.map(c => c.z + bodySize(c.body).half))).toBeLessThanOrEqual(2.7 + 1e-6);
+    expect(Math.min(...back.map(c => c.z - bodySize(c.body).half))).toBeGreaterThanOrEqual(2.8 - 1e-6);
   });
   it('leaves a few cars in a lot far from the door', () => {
     const lot = (x0: number): Stall[] => Array.from({ length: 400 }, (_, i) => ({ x: x0 + (i % 20) * 2.7, y: 0, z: Math.floor(i / 20) * 8.5, dx: 0, dz: 1, depth: 5.5 }));
@@ -150,7 +150,7 @@ describe('a believable lot', () => {
     // From the post's edge to the car's own turned outline.
     const gap = (c: ParkedCar) => Math.min(...posts.map(([x, z, r]) => {
       const u = x - c.x, v = z - c.z, [sin, cos] = [Math.sin(c.turn), Math.cos(c.turn)];
-      const long = Math.abs(u * sin + v * cos) - OUTLINES[c.body].half, wide = Math.abs(u * cos - v * sin) - OUTLINES[c.body].width;
+      const long = Math.abs(u * sin + v * cos) - bodySize(c.body).half, wide = Math.abs(u * cos - v * sin) - bodySize(c.body).width;
       return Math.hypot(Math.max(long, 0), Math.max(wide, 0)) - r;
     }));
     const near = (avoid?: typeof posts) => parkCars(rows, { share: 1, seed: 11, tier, avoid }).filter(c => gap(c) < 2).length;
