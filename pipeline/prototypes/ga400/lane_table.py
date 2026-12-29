@@ -3,6 +3,8 @@
 Usage: python3 lane_table.py KIT-LANES.json     (GA400_OUT of mainline.study.ts writes it beside the kit's meshes)
 Writes lane-table.json, which is no part of any page: the traffic layer packs what it needs.
 """
+import gzip
+import hashlib
 import json
 import math
 import sys
@@ -102,6 +104,24 @@ def through(streets):
     return {k: max(w['lanes'], min(up[k], down[k])) if 'deck' in w else w['lanes'] for k, w in ways.items()}
 
 
+def whole(kit):
+    """The kit may lay one mapped way as several strips, end to end. A lane is one line, so put them together again."""
+    out = {}
+    for r in kit:
+        way, had = str(r['way']), out.get(str(r['way']))
+        if not had:
+            out[way] = dict(way=r['way'], lanes=[dict(v) for v in r['lanes']])
+            continue
+        pairs = list(zip(had['lanes'], r['lanes']))
+        meet = lambda a, b: math.dist(a['points'][-1][:2], b['points'][0][:2]) < .1
+        if len(had['lanes']) != len(r['lanes']) or not (all(meet(a, b) for a, b in pairs) or all(meet(b, a) for a, b in pairs)):
+            raise ValueError(f'Strips of way {way} do not meet')
+        for a, b in pairs:
+            first, last = (a, b) if meet(a, b) else (b, a)
+            a.update(points=first['points']+last['points'][1:], next=last['next'])
+    return out.values()
+
+
 def build(kit):
     import mainline
     treads, lanes = Treads(), {}
@@ -122,7 +142,7 @@ def build(kit):
         got = runs(p, treads, near)
         if len(got) > 1:
             lanes[f'{way}/{k}'] = dict(way=int(way), lane=k, lanes=count, **more, raw=got)
-    for r in kit:
+    for r in whole(r for r in kit if str(r['way']) in levels):
         way = str(r['way'])
         if way in levels:
             for k, lane in enumerate(r['lanes']):
@@ -149,7 +169,32 @@ def build(kit):
         p = v.pop('raw')
         del v['kit']
         out.append(dict(id=name, **v, points=thin(p).round(2).tolist()))
-    return dict(tier='inferred', laneWidthM=decks.LANE, levels='NAVD88 metres, the drawn tread', lanes=out)
+    for v in out:
+        # At the end of the drawn area: the heading in driving order, and the climb in metres per metre.
+        for end, (a, b) in dict(starts=(0, 1), stops=(-2, -1)).items():
+            if v.get(end) == 'edge':
+                d = np.subtract(v['points'][b], v['points'][a])
+                v[end+'Heading'] = [round(float(q), 4) for q in d/np.hypot(*d[:2])]
+    packs = {name: (HERE/f'{name}.json.gz').read_bytes() for name in ('mainline', 'i85')}
+    return dict(tier='inferred', laneWidthM=decks.LANE, levels='NAVD88 metres, the drawn tread', cityZeroM=323.8,
+                packs={name: hashlib.sha256(b).hexdigest() for name, b in packs.items()},
+                i85Squares=sorted(json.loads(gzip.decompress(packs['i85']))), through=routes(out), lanes=out)
+
+
+def routes(lanes):
+    """Every way through on the main roads alone, from one end of the drawn area to another."""
+    of, out = {v['id']: v for v in lanes if v['kind'] == 'main'}, []
+    def go(chain):
+        v = of[chain[-1]]
+        if v.get('stops') == 'edge':
+            out.append(chain)
+        for n in v['next']:
+            if n in of and n not in chain:
+                go([*chain, n])
+    for k, v in of.items():
+        if v.get('starts') == 'edge':
+            go([k])
+    return out
 
 
 def join(lanes, edges):

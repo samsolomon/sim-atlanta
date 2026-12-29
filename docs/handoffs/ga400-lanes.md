@@ -1,6 +1,6 @@
 # Lane table for GA 400, I-85, their ramps and the two street decks
 
-For traffic PR 4. `pipeline/prototypes/ga400/lane-table.json`, 349 lanes, 112 KB. It is no part of any page, and nothing was added to the road packets. Tier: inferred.
+For traffic PR 4. `pipeline/prototypes/ga400/lane-table.json`, 349 lanes, 119 KB, of the road on main at 2de7f0bfd. It is no part of any page, and nothing was added to the road packets. Tier: inferred.
 
 Each lane has:
 
@@ -9,6 +9,16 @@ Each lane has:
 - `next`: lanes that carry straight on. Up to half a lane (2.2 m; 3 m at a street corner) may lie between the end of one and the start of the next, where the number of lanes changes. Ease across it.
 - `into` / `from`: a lane that ends, or opens, beside another: that lane's id and `atM`, metres along it.
 - `starts` / `stops`: why there is nothing before or after. `edge` is the end of the drawn area. `paint` means the road goes on only as ground paint: fade cars there. `junction` is a slip lane at Peachtree Road that meets traffic going the other way.
+
+- `startsHeading` / `stopsHeading`, at an `edge`: the lane's direction there in driving order as `[dx, dz, climb]`, a unit vector across and metres up per metre.
+
+For the whole table: `packs` holds the SHA-256 of the two road packs it was made from (a test compares them), `cityZeroM` the 323.8 to take off a height, `i85Squares` the squares that hold I-85's raised road, and `through` every chain of main lanes from one edge to another. High draws I-85 in those squares only while they are among the four nearest the view, and Low never does. Everywhere else I-85 is ground paint: at z -6500 that is 9 to 11 m under these heights.
+
+**Low's mask,** `low-i85-mask.json`, made by `low_paint_lanes.py`. For each main lane of I-85: `groundY`, `[x, z, y]` every 4 m on the near ground where Low has its paint (the far ground is coarser and may differ), and `cuts`, stretches in metres along the lane:
+
+- `crosses`: another road's paint lies across it at the same level (Piedmont Road, Lindbergh Drive, the Buford-Spring Connector, one unnamed ramp). Cars would drive through each other: hide them there.
+- `under`: GA 400 or a ramp passes over. `leastM` is the least clear height; all clear a truck.
+- `joins`: GA 400 runs onto I-85 at the same level.
 
 Lane width is `laneWidthM`, 3.55 m. Where a ramp narrows, its two lanes keep that spacing until they join, so for the last 20 m or so cars run closer to the painted edge.
 
