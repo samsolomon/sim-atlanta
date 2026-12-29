@@ -66,14 +66,14 @@ The strip ground has no night light channel. Midtown paints pools into a light m
 - Not checked: a day still with pools on, and the bytes for the 800 and 512 sheets.
 - Still to solve: the far atlas and its season repaint (the mock-up covers the sharp squares only), and pools under road-kit decks such as GA 400's.
 
-[High](../log/buckhead-lamps/ground-pools-high.webp) · [Low](../log/buckhead-lamps/ground-pools-low.webp): Midtown, the branch, and a throwaway mock-up at 150, 250 and 400 m. The pools are a little brighter and wider than Midtown's and need tuning.
+[High](../log/buckhead-lamps/ground-pools-high.webp) · Low (still dropped to keep the PR under the 2 MB image limit): Midtown, the branch, and a throwaway mock-up at 150, 250 and 400 m. The pools are a little brighter and wider than Midtown's and need tuning.
 
 ## Near trees (stills only)
 
 The strip already upgrades trees, but only within 300 m of the join (`near-trees.ts`). The mock-up lifts that limit.
 
-- **Where there are trees, it is a large change.** At the GA 400 stop the simple crowns become Midtown's trees with shadows: [High](../log/buckhead-lamps/near-trees-ga400-high.webp) · [Low](../log/buckhead-lamps/near-trees-ga400-low.webp).
-- At Buckhead Village it changes little, because few trees are mapped there: [High](../log/buckhead-lamps/near-trees-high.webp) · [Low](../log/buckhead-lamps/near-trees-low.webp).
+- **Where there are trees, it is a large change.** At the GA 400 stop the simple crowns become Midtown's trees with shadows: High (still dropped to keep the PR under the 2 MB image limit) · Low (still dropped to keep the PR under the 2 MB image limit).
+- At Buckhead Village it changes little, because few trees are mapped there: High (still dropped to keep the PR under the 2 MB image limit) · Low (still dropped to keep the PR under the 2 MB image limit).
 - **Drawn triangles at GA 400, 150 to 400 m:** High about +55,600 (cap 80,000). Low from less than none to +23,200 at 250 m, over its 12,000 cap.
 - **The reservation is over both caps:** the mock-up kept today's limits of 800 and 200 trees (229,744 and 41,504 triangles). The hard caps allow about 278 and 57 trees, so a built version would upgrade fewer trees than these stills show.
 - **Recommendation: High only.** Low is over its cap, and at the join it has about 19,700 triangles, 13 draws and 2.4 MB left.
@@ -103,7 +103,7 @@ Refs #1309 #1228 #1244. Branch `samsolomon/buckhead-lamps`. Built to the coordin
 ## Stills
 
 Bake 1's pack, on a throwaway tree of the bake commit plus this change. Before and after, High and Low, day and night:
-[150 m](../log/buckhead-lamps/piedmont150.webp) · [400 m](../log/buckhead-lamps/piedmont400.webp) · [Peachtree at Lenox](../log/buckhead-lamps/lenoxpeach.webp) · [GA 400](../log/buckhead-lamps/ga400.webp) · [Join](../log/buckhead-lamps/join.webp) · [Beside Midtown](../log/buckhead-lamps/beside-midtown.webp)
+[150 m](../log/buckhead-lamps/piedmont150.webp) · 400 m (still dropped to keep the PR under the 2 MB image limit) · Peachtree at Lenox (still dropped to keep the PR under the 2 MB image limit) · GA 400 (still dropped to keep the PR under the 2 MB image limit) · Join (still dropped to keep the PR under the 2 MB image limit) · [Beside Midtown](../log/buckhead-lamps/beside-midtown.webp)
 
 - **Streets and GA 400 stay nearly black at night.** Lamp heads glow, but there are no ground pools. Low has none by order. High pools are not built, because I have not shown they add no program.
 - The glow is a little whiter than Midtown's warm head.
