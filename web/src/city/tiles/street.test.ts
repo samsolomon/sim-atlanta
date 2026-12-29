@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { Group, Vector3, type InstancedMesh } from 'three';
+import { Group, Plane, Vector3, type InstancedMesh } from 'three';
 import { expect, it } from 'vitest';
 import { Line } from '../../vignette/geom';
 import type { TerrainCity } from '../../terrain/transport-data';
@@ -151,4 +151,47 @@ it('uses lane flow and fades only passenger cars in the last 80 metres',()=>{
     expect([limit-80,limit-40,limit,limit+1].map(d=>streetFade(tier,d,false))).toEqual([1,.5,0,0]);
     expect(streetFade(tier,10000,true)).toBe(1);
   }
+});
+
+it('keeps strip lights outside the host and fades them with their active car',()=>{
+  let distance=1160;
+  const clippingPlanes=[new Plane(new Vector3(0,0,1),6500)];
+  const layer = new MidtownArterialTraffic({quality:'high',hourly,clippingPlanes,street:{
+    ...street, seed:1, ratio:1, courses:[{...course,truckShare:0,dailyFlow:450}],
+    target:()=>({x:500,z:-8000-distance}),
+  }},[]);
+  const powers:number[]=[];
+  layer.poolPlanes=clippingPlanes;
+  layer.lights={active:true,inRange:()=>true,add:(_x,_y,_z,_a,_b,_c,_w,power)=>{
+    powers.push(power!); return true;
+  }};
+  try {
+    slots(layer)[0].phase=500;
+    layer.update(Date.UTC(2026,0,1),1);
+    const car=(layer.group.children as InstancedMesh[]).find(m=>m.count)!;
+    expect(car.geometry.getAttribute('tripOpacity').getX(0)).toBe(.5);
+    expect(powers).toEqual([.35]);
+    expect(clippingPlanes[0].distanceToPoint(new Vector3().fromArray(car.instanceMatrix.array,12))).toBeLessThan(0);
+    expect((car.material as import('three').Material).customProgramCacheKey()).toContain('-street-clip');
+    distance=1200;
+    layer.update(Date.UTC(2026,0,1),1);
+    expect(layer.visibleCars).toBe(0);
+    expect(powers).toEqual([.35]);
+  } finally { layer.dispose(); }
+});
+
+it('places an illustrative street signal on strip terrain outside the host planes',()=>{
+  const signals=[{s:450,key:'street-test',axis:0 as const}];
+  const layer=new MidtownArterialTraffic({quality:'low',hourly,
+    clippingPlanes:[new Plane(new Vector3(0,0,1),6500)],
+    street:{...street,courses:[{...course,signals}]},
+  },[]);
+  try {
+    layer.update(clock,1);
+    const heads=layer.group.getObjectByName('Signal heads') as InstancedMesh;
+    expect(heads.count).toBe(1);
+    expect(heads.instanceMatrix.array[13]).toBe(4);
+    expect((heads.material as import('three').Material).clippingPlanes).toEqual([]);
+    expect(heads.instanceColor!.version).toBeGreaterThan(0);
+  } finally { layer.dispose(); }
 });

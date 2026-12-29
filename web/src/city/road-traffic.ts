@@ -17,7 +17,7 @@ import { POOL, type PoolSink } from './headlight-pools';
 import { legacySignalPositions } from './traffic-signals-legacy';
 import { signalPhase, signalPositions, SIGNAL_MAX_WAIT_S, type CourseSignal } from './traffic-signals';
 
-import { streetFade, streetBounds, useDistantBody, type StreetPlan } from './tiles/street';
+import { clipHostCars, streetFade, streetBounds, useDistantBody, type StreetPlan } from './tiles/street';
 
 declare const __CITY_STRIP__: boolean;
 const allowStreet = __CITY_STRIP__ || import.meta.env.MODE === 'test';
@@ -403,7 +403,6 @@ export class RoadTraffic {
   private share = 0;
   private pose = new THREE.Object3D();
   private lanes: LaneState[] = [];
-  private headPhases: Uint8Array = new Uint8Array(0);
   private readonly frustumBox = new THREE.Box3();
   private readonly axles = [{ x: 0, z: 0, y: 0 }, { x: 0, z: 0, y: 0 }, { x: 0, z: 0, y: 0 }];
   private readonly point = { x: 0, z: 0 };
@@ -415,7 +414,7 @@ export class RoadTraffic {
   poolPlanes: readonly THREE.Plane[] | null = null;
   private readonly visible: { x: number; z: number; y: number; half: number; ux: number; uz: number; lane?: TrafficCourse }[] = [];
   /** One mast and head per stop line, coloured from the shared controller every frame. */
-  private heads?: { mesh: THREE.InstancedMesh; masts: THREE.InstancedMesh; signals: CourseSignal[] };
+  private readonly heads: { mesh: THREE.InstancedMesh; masts: THREE.InstancedMesh; signals: CourseSignal[]; last: Uint8Array }[] = [];
 
   constructor(private readonly opts: RoadTrafficOptions, courses: TrafficCourse[], cap: number, seed: number, name: string) {
     this.group.name = name;
@@ -440,7 +439,8 @@ export class RoadTraffic {
     // of every strip road. A row rebuild must not change either random stream.
     const { fleet, variantCounts } = dressSlots(this.slots, opts, new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []));
     if (allowStreet && opts.street?.courses.length && this.peak > 0) {
-      const { courses: extra, seed, ratio } = opts.street;
+      const { seed, ratio } = opts.street;
+      const extra = this.buildHeads(opts.street.courses, opts.street);
       if (!(ratio > 0 && ratio <= 1)) throw Error('Invalid street ratio');
       const added = slotsFor(extra, Infinity, this.peak, seed, opts.quality, ratio);
       // The shaped bodies have a matching lean geometry. Do not let
@@ -451,11 +451,11 @@ export class RoadTraffic {
       courses = courses.concat(extra);
     }
     this.lanes = this.buildLanes(courses);
-    if (this.heads) this.headPhases = new Uint8Array(this.heads.signals.length).fill(255);
     this.material.clippingPlanes = opts.clippingPlanes ?? [];
     const fade = (allowStreet && !!this.streetLanes) || courses.some(course => course.fadeStartM || course.fadeEndM);
     if (fade) {
       fadeByTrip(this.material);
+      if (allowStreet && this.streetLanes && opts.clippingPlanes?.length) clipHostCars(this.material);
     }
     for (const slot of this.slots) {
       if (slot.kind === 'pickup' || slot.kind === 'semi') {
@@ -698,17 +698,17 @@ export class RoadTraffic {
     }
   }
 
-  private buildHeads(courses: TrafficCourse[]): TrafficCourse[] {
+  private buildHeads(courses: TrafficCourse[], street?: StreetPlan): TrafficCourse[] {
     const placed: { m: THREE.Matrix4; sig: CourseSignal; x: number; z: number }[] = [];
     const kept = courses.map(course => {
       if (!course.signals?.length) return course;
       const signals = course.signals.filter(sig => {
         const p = course.line.at(sig.s);
         const run = course.roads[Math.min(course.roads.length - 1, Math.floor(course.line.vertexAt(sig.s)))];
-        const y = this.sample(p.x, p.z, run);
+        const y = street ? street.height(p.x,p.z,run) : this.sample(p.x, p.z, run);
         if (y === null || !Number.isFinite(y)) return false;
         // On the approach's right, just beyond the lane, facing the oncoming driver.
-        const [x, z] = this.opts.mastAt?.(sig.key, p.dx, p.dz) ?? [p.x - p.dz * 5, p.z + p.dx * 5];
+        const [x, z] = (!street ? this.opts.mastAt?.(sig.key, p.dx, p.dz) : undefined) ?? [p.x - p.dz * 5, p.z + p.dx * 5];
         // Turn courses reuse the existing approach head rather than adding a
         // second mast a few metres before the same controller.
         if (!course.turnSignal || !placed.some(h => h.sig.key === sig.key && h.sig.axis === sig.axis && Math.hypot(h.x-x,h.z-z)<12))
@@ -718,15 +718,16 @@ export class RoadTraffic {
       return { ...course, signals };
     });
     if (!placed.length) return kept;
+    const clippingPlanes = street ? [] : this.opts.clippingPlanes ?? [];
     const masts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 5.2, 0.22).translate(0, 2.6, 0),
-      new THREE.MeshLambertMaterial({ color: '#3d4247', clippingPlanes: this.opts.clippingPlanes ?? [] }), placed.length);
+      new THREE.MeshLambertMaterial({ color: '#3d4247', clippingPlanes }), placed.length);
     // Unlit, so the lamp reads at night; illustrative timing at a mapped signal.
     const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 1.2, 0.45).translate(0, 5.6, 0),
-      new THREE.MeshBasicMaterial({ clippingPlanes: this.opts.clippingPlanes ?? [] }), placed.length);
+      new THREE.MeshBasicMaterial({ clippingPlanes }), placed.length);
     placed.forEach(({ m }, i) => { masts.setMatrixAt(i, m); mesh.setMatrixAt(i, m); mesh.setColorAt(i, LAMP.red); });
     masts.name = 'Signal masts'; mesh.name = 'Signal heads';
     this.group.add(masts, mesh);
-    this.heads = { mesh, masts, signals: placed.map(p => p.sig) };
+    this.heads.push({ mesh, masts, signals: placed.map(p => p.sig), last: new Uint8Array(placed.length).fill(255) });
     return kept;
   }
 
@@ -921,8 +922,7 @@ export class RoadTraffic {
     const localTime = local(new Date(clockMs));
     const rushHour = localTime.weekend ? -24 : localTime.hour + (clockMs % 60000) / 3600000;
     const seconds = (clockMs - Date.UTC(2026, 0, 1)) / 1000;
-    if (this.heads) {
-      const { mesh, signals } = this.heads, last = this.headPhases;
+    for (const { mesh, signals, last } of this.heads) {
       let changed = false;
       for (let i = 0; i < signals.length; i++) {
         const phase = signalPhase(signals[i].key, signals[i].axis, seconds);
@@ -1038,7 +1038,8 @@ export class RoadTraffic {
         if (opacity) {
           const fromStart = course.fadeStartM ? (s - half) / course.fadeStartM : 1;
           const toEnd = course.fadeEndM ? (line.length - s - half) / course.fadeEndM : 1;
-          const a = Math.min(alpha, fromStart, toEnd), arr = opacity.array as Float32Array;
+          alpha = Math.min(alpha, fromStart, toEnd);
+          const a = alpha, arr = opacity.array as Float32Array;
           if (arr[index] !== Math.fround(a)) { arr[index] = a; opacity.needsUpdate = true; }
         }
         const colors = mesh.instanceColor?.array as Float32Array | undefined, c = slot.color;
@@ -1057,14 +1058,12 @@ export class RoadTraffic {
           if (at <= line.length) {
             const p = pointAt(line, at, this.lightPoint);
             const inside = p.x > box.minX && p.x < box.maxX && p.z > box.minZ && p.z < box.maxZ &&
-              !this.poolPlanes?.some(({ normal: n, constant: c }) => n.x * p.x + n.z * p.z + c < 0 || n.x * front.x + n.z * front.z + c < 0);
+              (street || !this.poolPlanes?.some(({ normal: n, constant: c }) => n.x * p.x + n.z * p.z + c < 0 || n.x * front.x + n.z * front.z + c < 0));
             const ey = inside ? this.heightAt(lane, at, p.x, p.z) : null;
             if (ey !== null) {
-              const fade = course.fadeStartM || course.fadeEndM
-                ? Math.min(1, course.fadeStartM ? (s - half) / course.fadeStartM : 1, course.fadeEndM ? (line.length - s - half) / course.fadeEndM : 1) : 1;
               // Start half a metre under the bumper, so the light meets the car rather than floating ahead.
               const grade = (front.y - rear.y) / horizontal; // along the car's own pitch, no extra height sample
-              lights.add(front.x - ux * 0.5, front.y - grade * 0.5, front.z - uz * 0.5, p.x, ey, p.z, reach.width, reach.power * Math.max(0, fade));
+              lights.add(front.x - ux * 0.5, front.y - grade * 0.5, front.z - uz * 0.5, p.x, ey, p.z, reach.width, reach.power * Math.max(0, alpha));
             }
           }
         }
@@ -1129,8 +1128,7 @@ export class RoadTraffic {
     const localTime = local(new Date(clockMs));
     const rushHour = localTime.weekend ? -24 : localTime.hour + (clockMs % 60000) / 3600000;
     const seconds = (clockMs - Date.UTC(2026, 0, 1)) / 1000;
-    if (this.heads) {
-      const { mesh, signals } = this.heads;
+    for (const { mesh, signals } of this.heads) {
       signals.forEach((sig, i) => mesh.setColorAt(i, LAMP[signalPhase(sig.key, sig.axis, seconds)]));
       mesh.instanceColor!.needsUpdate = true;
     }
@@ -1223,7 +1221,7 @@ export class RoadTraffic {
 
   dispose() {
     this.group.removeFromParent();
-    for (const m of this.heads ? [this.heads.mesh, this.heads.masts] : []) {
+    for (const head of this.heads) for (const m of [head.mesh, head.masts]) {
       m.geometry.dispose();
       (m.material as THREE.Material).dispose();
       m.dispose();

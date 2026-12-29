@@ -48,3 +48,22 @@ export function streetFade(tier: Tier, distance: number, truck: boolean) {
   const limit = tier === 'low' ? 800 : 1200;
   return truck ? 1 : Math.max(0, Math.min(1, (limit-distance)/80));
 }
+
+// Both fleets share a draw. All three axle samples must be inside their
+// own board, so the instance centre identifies a strip car even at the seam.
+// Keep clipping the host against its moving perimeter as rows unload.
+export function clipHostCars(material: import('three').Material) {
+  const compile = material.onBeforeCompile.bind(material);
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => key + '-street-clip';
+  material.onBeforeCompile = (shader, renderer) => {
+    compile(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vHostCar;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHostCar = step(' +
+        streetBounds.maxZ.toFixed(1) + ', instanceMatrix[3].z);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vHostCar;')
+      .replace('#include <clipping_planes_fragment>', 'if (vHostCar > 0.5) {\n#include <clipping_planes_fragment>\n}');
+  };
+}
