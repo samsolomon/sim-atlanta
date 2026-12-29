@@ -4,6 +4,7 @@ import * as T from 'three';
 import {adapt,buildRoadStudy} from './adapter';
 import {DEEP,columnFaults,type Column} from './columns';
 import fixture from './fixture';
+import {longJoins,type Join} from './joins';
 import {lengthenTapers} from './tapers';
 import {COLUMN_M} from '../../../src/terrain/piers';
 
@@ -14,12 +15,15 @@ const patch=(patches.mainline??patches.supports)!;
 const JOINTS=['No column under nb for 46 m to 2542, -6828','No column under sb for 46 m to 3192, -7692',
   'No column under sb for 46 m to 2708, -7158','No column under sb for 46 m to 2506, -6821',
   'No column under nb for 76 m to 3184, -7660','No column under ramp 38985087 for 56 m to 3186, -7662'];
+// The two inner ramps of I-85 share the gap between its two directions, so the northbound one closes sooner.
+const JOINS:Join[]=[{way:38985087,close:60},{way:637254521,close:110},{way:9273145},
+  ...[963910199,29346974,9236295,975651170,274792331,274792330].map(way=>({way}))];
 const i85=process.env.GA400_MAINLINE==='i85';
 const roads=patch.roads as unknown as (Run&typeof patch.roads[number])[];
 
 // Southbound GA 400 loses a lane at the exit to Sidney Marcus Boulevard and one joins northbound after it. The ramps are
 // drawn, so the kit shapes both joints. I-85 drops a lane twice with no ramp there.
-const tapers=[...lengthenTapers('I-85'),...lengthenTapers('GA 400')];
+const tapers=[...lengthenTapers('I-85'),...lengthenTapers('GA 400')],joins=longJoins(JOINS.filter(j=>fixture.ways[j.way as never]));
 it.runIf(patches.mainline)('leaves lane changes at a ramp to the kit and tapers the rest',()=>{
   expect(tapers).toEqual([{way:959171128,metres:90}]);
 });
@@ -35,7 +39,7 @@ for(const tier of ['low','high'] as const)it.runIf(patches.mainline)('draws the 
       const run=city.terrainTransport!.roads[roads.indexOf(r)];
       const over=r.pts.map(([x,z],i)=>(transport.deckAt(x,z,run)??NaN)+323.8-r.deckNavd88M[i]).filter(Number.isFinite);
       expect(over.length,String(r.way)).toBeGreaterThan(0);
-      for(const v of over)expect(Math.abs(v-.12),String(r.way)).toBeLessThan(.06);
+      for(const [i,v] of over.entries())expect(Math.abs(v-.12),r.way+' '+i+' of '+over.length).toBeLessThan(.06);
       if(r.span||r.run.startsWith('ramp')||r.pts.some(([,z])=>z>-7449))continue;
       // The corrected ground stays under the road and near enough to need no fill.
       for(const [i,[x,z]] of r.pts.entries()){

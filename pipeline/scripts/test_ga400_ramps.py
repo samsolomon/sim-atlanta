@@ -20,6 +20,9 @@ import mainline_pack  # noqa: E402
 from mainline import JOINED, LIFT, RAMPS, ROADS, mainline, ramps  # noqa: E402
 
 ROAD, CONCRETE, UNDER = (23, 24, 28), (149, 141, 124), (99, 91, 79)
+# The ramps that web/scripts/tiles/roads/joins.ts runs alongside their road.
+JOINS = {'i85': ('38985087', '637254521'),
+         'ga400': ('963910199', '29346974', '9236295', '975651170', '274792331', '274792330')}
 FILES = {'ga400': 'mainline.json.gz', 'i85': 'i85.json.gz'}
 
 
@@ -60,7 +63,8 @@ class Ramps(unittest.TestCase):
                     pts = self.ramps[road][key][0]
                     end = min((pts[0], pts[-1]), key=lambda p: np.hypot(p[0]-x, p[1]-z))
                     self.assertLess(np.hypot(end[0]-x, end[1]-z), .1, key)
-                    here = heights(self.face[road][ROAD], x, z)
+                    # A point on a seam between two pieces may fall in the hairline between them.
+                    here = next((h for q in (0, .05, -.05) if len(h := heights(self.face[road][ROAD], x+q, z+q))), [])
                     self.assertTrue(len(here), key)
                     self.assertLess(np.abs(here-end[2]-LIFT).max(), .06, key)
                     seen.append(key)
@@ -95,7 +99,9 @@ class Ramps(unittest.TestCase):
                 for s, p, side, level in walk(pts, 3):
                     if p[0] > 3498:
                         continue
-                    for across in (-1.4, 0, 1.4):
+                    # A ramp that joins.ts reshapes is rounded where the map turns at a point: a car's width there.
+                    wide = .9 if key in JOINS[road] else 1.4
+                    for across in (-wide, 0, wide):
                         x, z = p+side*across
                         # The pack keeps points on a 2.5 cm grid, which can leave a hairline where two pieces meet.
                         y = next((h for q in (0, .025, -.025) if len(h := heights(face[ROAD], *(p+side*(across+q))))), np.array([]))-level-LIFT
@@ -132,6 +138,37 @@ class Ramps(unittest.TestCase):
                             self.assertFalse(((over > .2) & (over < 2.5)).any(), (road, key, x, z))
                             seen += 1
         self.assertGreater(seen, 5000)
+
+    def test_the_pavement_eases_past_every_join(self):
+        """No shoulder steps in or out, and no wedge is left open, where a ramp leaves or meets a road."""
+        faces = np.concatenate([self.face[road][ROAD] for road in self.face])
+        for road, keys in JOINS.items():
+            ways, order = mainline(road)
+            lines = [np.array([p[:2] for p in ways[k]['pts']]) for run in order.values() for k in run if k not in keys]
+            for key in keys:
+                pts = np.array(self.ramps[road][key][0] if key in self.ramps[road] else ways[key]['pts'])
+                # The ramp ends at a point of the road, or where the road passes from one way to the next.
+                ends = [(min(float(np.hypot(*(q-p[:2]).T).min()) for q in lines), i) for i, p in ((0, pts[0]), (-1, pts[-1]))]
+                gap, end = min(ends)
+                self.assertLess(gap, .1, key)
+                line = LineString((pts if end == 0 else pts[::-1])[:, :2])
+                level = pts[end, 2]+LIFT
+                before = None
+                for s in np.arange(-14, 70, 2.):
+                    a, b = (np.array(line.interpolate(max(v, 0)).coords[0]) for v in (max(s, 0), max(s, 0)+4))
+                    way = (b-a)/np.hypot(*(b-a))
+                    if s < 0:
+                        a = a+way*s
+                    side = np.array([-way[1], way[0]])
+                    there = [bool((np.abs(heights(faces, *(a+side*v))-level) < 4).any()) for v in np.arange(-26, 26.1, .2)]
+                    run = np.arange(-26, 26.1, .2)[there]
+                    # The stretch of pavement the ramp lies on.
+                    parts = np.split(run, np.flatnonzero(np.diff(run) > .5)+1)
+                    mine = min(parts, key=lambda q: abs(q-0).min())
+                    edges = mine[0], mine[-1]
+                    if before is not None:
+                        self.assertLess(min(abs(edges[0]-before[0]), abs(edges[1]-before[1])), 1.3, (key, s, before, edges))
+                    before = edges
 
     def test_the_levels_follow_the_survey(self):
         """Except beside its road, where a ramp takes the road's level."""

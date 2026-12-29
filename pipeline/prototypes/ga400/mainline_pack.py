@@ -20,6 +20,7 @@ from pathlib import Path
 import numpy as np
 import shapely as sh
 from scipy.spatial import cKDTree
+from shapely.ops import substring
 
 import arms
 import decks
@@ -30,7 +31,6 @@ OUT = {'ga400': HERE/'mainline.json.gz', 'i85': HERE/'i85.json.gz'}
 DATUM = 323.8
 LOOSE, PAINTED = 30, 6    # metres over which a ramp widens into the painted one that carries on from it, and that one's width
 TAPER, RIM, SLIM = 45, 1.3, .75   # a wide ramp narrows into the next over this far; its edge line and kerb keep their width; no dashes in slimmer lanes
-DENTED = {'963910199', '9236295', '975651170', '274792330'}     # ramps that join GA 400 where it gains their lane
 BANKED = 25           # a ramp takes on the cross slope of the street it meets over this far
 SOUTH = -7449         # where the southbound road leaves the ground
 BANK = (890, 1190)    # the track owner's walled rail bank stands here instead
@@ -328,89 +328,166 @@ def bank_ends(quad, colour, way, links):
     return met
 
 
-def dents(faces, links, lines):
-    """Where a ramp joins, the kit bends its last metres in to the road's centreline before the wider road begins.
-
-    Paves the dent out to the straight line across it. Returns the new faces and the numbers of old lines and kerbs in it.
-    """
-    more, gone, joins = [], set(), []
-    top = [(q, i) for i, (q, col) in enumerate(faces) if tuple(col) == ROAD and abs(np.cross(q[1]-q[0], q[2]-q[0])[1]) > .8*np.linalg.norm(np.cross(q[1]-q[0], q[2]-q[0]))]
-    shapes = [sh.Polygon(q[:, [0, 2]]).buffer(.2, join_style='mitre') for q, _ in top]
-    tree = sh.STRtree(shapes)
-    spots = np.array([q.mean(0) for q, _ in faces])
-    for key in sorted(DENTED & set(links)):
-        pts = links[key][0]
+def gores(faces, links, ways, order, near, runs):
+    """Stripes where a ramp leaves a road, or two roads part: slanted bars from the road's edge line to the other's
+    facing line, up to where their pavements part. Returns the bars and how many each join got."""
+    paint, tread = [], []
+    for q, col in faces:
+        if len(q) == 4 and (tuple(col) in PAINT or tuple(col) == ROAD):
+            n = np.cross(q[1]-q[0], q[2]-q[0])
+            if abs(n[1]) > .8*np.linalg.norm(n):
+                (paint if tuple(col) in PAINT else tread).append(q)
+    trees = [(sh.STRtree([sh.Polygon(q[:, [0, 2]]) for q in some]), some) for some in (paint, tread)]
+    every = [(w[k]['pts'], int(w[k]['tags']['lanes'])) for w, o in ((ways, order), (near, runs)) for keys in o.values() for k in keys]
+    own = [(ways[k]['pts'], int(ways[k]['tags']['lanes'])) for keys in order.values() for k in keys]
+    links = [([p[:2] for p in pts], lanes, pts) for pts, _, lanes in links.values()]
+    node = lambda p: tuple(np.round(p[:2], 1))
+    joins = []
+    for line, lanes, *_ in [*links, *own]:
         for end in (0, -1):
-            p = np.array([q[:3] for q in (pts if end == 0 else pts[::-1])])
-            for run, axis in lines.items():
-                axis = axis[np.r_[True, np.hypot(*np.diff(axis, axis=0).T) > 1e-6]]
-                line = sh.LineString(axis)
-                if line.distance(sh.Point(p[0, :2])) > .5:
+            for host, wide in every:
+                # They part here if both run on the same way from one point, and this one is the narrower.
+                for tip in (0, -1):
+                    if host is line or node(host[tip]) != node(line[end]) or wide < lanes:
+                        continue
+                    a, b = (sh.LineString(p if t == 0 else p[::-1]) for p, t in ((host, tip), (line, end)))
+                    if np.dot(*(np.subtract(g.interpolate(20).coords[0], g.coords[0])/20 for g in (a, b))) > .8:
+                        joins.append((a, wide*decks.LANE/2, b, lanes*decks.LANE/2))
+                # Or it meets the road between two mapped points.
+                on = sh.LineString(host)
+                s = on.project(sh.Point(line[end][:2]))
+                if len(line) and on.distance(sh.Point(line[end][:2])) < .05 and 1 < s < on.length-1 and wide >= lanes:
+                    b = sh.LineString(line if end == 0 else line[::-1])
+                    ahead = on.project(b.interpolate(30)) > s
+                    joins.append((substring(on, s, on.length) if ahead else substring(on, s, 0), wide*decks.LANE/2, b, lanes*decks.LANE/2))
+    out, count, wedges = [], [], []
+    for host, half, line, own_half in joins:
+        bars, level, wedge, slivers = [], None, [], []
+        for t in np.arange(6., min(host.length, line.length, 160), 4.):
+            c, d = (np.array(host.interpolate(v).coords[0][:2]) for v in (t, t+.5))
+            way = (d-c)/np.hypot(*(d-c))
+            n = np.array([-way[1], way[0]])
+            other = np.array(line.interpolate(t).coords[0][:2])
+            n = n if n@(other-c) > 0 else -n
+            found = tread_level(trees[1], c, level)
+            if found is None:
+                continue
+            level = found
+            hits = offsets(trees[0], c, n, level)
+            # The road's own edge line may lie up to 2 m in where its lanes shift. A lane apart, the lines still belong together.
+            pair = [(a, b) for a, b in zip(hits, hits[1:]) if half-2.2 < a < half+1 and b-a > .45 and abs((other-c)@n-own_half-b) < 2]
+            if not pair:
+                continue
+            a, b = pair[0]
+            if b-a > 2.9:
+                if bars:
+                    break
+                continue
+            # The bar runs 45 degrees outward, away from the join.
+            one, two = c+n*(a+.12), c+n*(b-.12)+way*(b-a-.24)
+            ys = [tread_level(trees[1], v, level) for v in (one, (one+two)/2, two)]
+            if not bars and not slivers:      # the kit also leaves one open just before the lines part
+                slivers += [(c-way*k, n, a, a+(b-a)*(1-k/12), level, way) for k in (4, 8)]
+            if None in ys:
+                if b-a < 1.6:       # not yet: the kit leaves a sliver open where the two shoulders begin
+                    slivers.append((c, n, a, b, level, way))
                     continue
-                at, level = line.project(sh.Point(p[0, :2])), p[0, 2]-DATUM
-                own = sh.LineString(p[:, :2])
-                far = np.array(own.interpolate(min(35, own.length)).coords[0])
-                ahead = 1 if line.project(sh.Point(far)) > at else -1
-                base = lambda t: np.array(line.interpolate(at+ahead*t).coords[0])
-                def across(t):
-                    d = base(t+.5)-base(t-.5)
-                    n = np.array([-d[1], d[0]])/np.hypot(*d)
-                    return n if n@(far-base(35)) > 0 else -n
-                def outer(t):
-                    a, n = base(t), across(t)
-                    ray = sh.LineString([a+n*1, a+n*24])
-                    hit = [k for k in tree.query(ray, predicate='intersects') if abs(top[k][0][:, 1].mean()-level) < 1.6]
-                    parts = [g for g in sh.get_parts(sh.union_all([shapes[k] for k in hit]) & ray) if g.distance(sh.Point(a+n*1.5)) < 1.5] if hit else []
-                    return max((np.hypot(*(np.array(c)-a)) for g in parts for c in g.coords), default=np.nan)-.2
-                t = np.arange(-24., 60, 1)
-                edge = np.array([outer(v) for v in t])
-                # Past the join, the road ends where the ramp stands clear of it. A tear at the join itself does not count.
-                stop = next((k for k in range(34, len(t)) if not edge[k] > edge[k-1]-2), len(t))
-                t, edge = t[:stop], edge[:stop]
-                ok = ~np.isnan(edge)
-                t, edge = t[ok], edge[ok]
-                hull = []
-                for q in zip(t, edge):
-                    while len(hull) > 1 and (hull[-1][1]-hull[-2][1])*(q[0]-hull[-2][0]) <= (q[1]-hull[-2][1])*(hull[-1][0]-hull[-2][0]):
-                        hull.pop()
-                    hull.append(q)
-                to = np.interp(t, *zip(*hull))
-                deep = to-edge
-                k = int(deep.argmax())
-                if deep[k] < .5:
-                    continue
-                a, b = k, k
-                while a > 0 and deep[a] > .02:
-                    a -= 1
-                while b < len(t)-1 and deep[b] > .02:
-                    b += 1
-                joins.append((key, run, round(float(deep[k]), 1), round(float(t[b]-t[a]))))
-                rows = []
-                for m in range(a, b+1):
-                    c, n = base(t[m]), across(t[m])
-                    q = c+n*(edge[m]-.5)
-                    near = [i for i in tree.query(sh.Point(q), predicate='intersects') if abs(top[i][0][:, 1].mean()-level) < 1.6]
-                    y = np.nan
-                    if near:
-                        f = top[near[0]][0]
-                        y = float(np.linalg.lstsq(np.c_[f[:, [0, 2]]-q, np.ones(len(f))], f[:, 1], rcond=None)[0][2])
-                    rows.append((c, n, edge[m]-.4, to[m], y))
-                ys = np.array([r[4] for r in rows])
-                ys = np.interp(np.arange(len(ys)), np.flatnonzero(~np.isnan(ys)), ys[~np.isnan(ys)])
-                put = lambda r, d, y: np.array([*(r[0]+r[1]*d), y])[[0, 2, 1]]
-                up = lambda q: q if np.cross(q[1]-q[0], q[2]-q[0])[1] > 0 else q[::-1]
-                line3 = np.array([put(r, r[3], y) for r, y in zip(rows, ys)])
-                keep = thin(line3, line3, level=.02, plan=.06)
-                for i, j in zip(keep, keep[1:]):
-                    r, w, y, v = rows[i], rows[j], ys[i], ys[j]
-                    start = min(q[2] for q in rows[max(i-2, 0):j+3])     # below the ragged edge, all along
-                    more.append((up(np.array([put(r, start, y), put(r, r[3], y), put(w, w[3], v), put(w, start, v)])), ROAD))
-                    more.append((up(np.array([put(r, r[3]-RIM+.1, y+2*LIFT), put(r, r[3]-RIM+.4, y+2*LIFT), put(w, w[3]-RIM+.4, v+2*LIFT), put(w, w[3]-RIM+.1, v+2*LIFT)])), (218, 210, 190)))
-                # The bent line and kerb now stand inside the road.
-                area = sh.Polygon([*(r[0]+r[1]*(r[2]-RIM-.3) for r in rows), *(r[0]+r[1]*(r[3]+.05) for r in rows[::-1])]).buffer(0)
-                inside = sh.contains_xy(area, spots[:, 0], spots[:, 2]) & (np.abs(spots[:, 1]-ys.mean()) < 1.8)
-                gone |= {int(i) for i in np.flatnonzero(inside) if tuple(faces[i][1]) in (CONCRETE, (218, 210, 190)) and np.ptp(faces[i][0][:, [0, 2]], axis=0).max() < 30}
-    return more, gone
+                break       # the pavements have parted
+            wedge.append((c+n*(a+.1), c+n*(b-.1), way, level))
+            wide = way*.22
+            q = np.array([[*(one-wide), ys[0]], [*(two-wide), ys[2]], [*(two+wide), ys[2]], [*(one+wide), ys[0]]])[:, [0, 2, 1]]+(0, 2*LIFT, 0)
+            bars.append(q if np.cross(q[1]-q[0], q[2]-q[0])[1] > 0 else q[::-1])
+        for c, n, a, b, level, way in slivers:
+            y = level-.02
+            q = np.array([[*(c+n*(a-.4)-way*5), y], [*(c+n*(a-.4)+way*5), y], [*(c+n*(b+.4)+way*5), y], [*(c+n*(b+.4)-way*5), y]])[:, [0, 2, 1]]
+            out.append((q if np.cross(q[1]-q[0], q[2]-q[0])[1] > 0 else q[::-1], ROAD))
+        if len(bars) > 1:
+            out += [(q, (218, 210, 190)) for q in bars]
+            wedges.append(wedge)
+            count.append((tuple(np.round(host.coords[0][:2]).astype(int).tolist()), len(bars)))
+    return out, count, wedges
+
+
+def open_wedges(faces, wedges):
+    """Takes the guards out of each striped wedge and stands a crash cushion where they begin, at its wide end."""
+    out = []
+    shapes = [(sh.Polygon([*(a-w*(4 if i == 0 else 0) for i, (a, _, w, _) in enumerate(some)), *(b-w*(4 if i == 0 else 0) for i, (_, b, w, _) in reversed(list(enumerate(some))))]).buffer(.5), some)
+              for some in wedges if len(some) > 1]
+    cut_off = set()
+    for q, col in faces:
+        hit = None
+        if tuple(col) == CONCRETE and len(q) == 4:
+            for k, (shape, some) in enumerate(shapes):
+                if shape.intersects(sh.LineString(q[:, [0, 2]])) and abs(q[:, 1].mean()-min(some, key=lambda r: np.hypot(*(r[0]-q.mean(0)[[0, 2]])))[3]) < 1.6:
+                    hit = k
+                    break
+        if hit is None:
+            out.append((q, col))
+            continue
+        # Along its longer edge, keep the parts outside.
+        r = q if np.hypot(*(q[1]-q[0])[[0, 2]]) >= np.hypot(*(q[2]-q[1])[[0, 2]]) else np.roll(q, -1, 0)
+        at = np.linspace(0, 1, max(3, int(np.linalg.norm(r[1]-r[0])/.25)))
+        low, high = (a+(b-a)*at[:, None] for a, b in ((r[0], r[1]), (r[3], r[2])))
+        middle = (low+high)/2
+        inside = sh.contains_xy(shapes[hit][0], middle[:, 0], middle[:, 2])
+        if not inside.any():
+            out.append((q, col))
+            continue
+        cut_off.add(hit)
+        for a, b in runs(~inside):
+            out.append((np.array([low[a], low[b-1], high[b-1], high[a]]), col))
+    for k in cut_off:
+        a, b, way, y = shapes[k][1][-1]
+        c, across = (a+b)/2+way*1.6, np.array([-way[1], way[0]])
+        foot = lambda s, t: c+way*s+across*t
+        ring = [foot(-1.4, -.35), foot(-1.4, .35), foot(1.4, .6), foot(1.4, -.6)]
+        low, top = ([np.array([p[0], h, p[1]]) for p in ring] for h in (y, y+TALL))
+        box = [np.array(top)]+[np.array([low[i], low[(i+1) % 4], top[(i+1) % 4], top[i]]) for i in range(4)]
+        centre = np.mean(box[0], 0)-(0, TALL/2, 0)
+        out += [(f if np.cross(f[1]-f[0], f[2]-f[0])@(f.mean(0)-centre) > 0 else f[::-1], CONCRETE) for f in box]
+    return out
+
+
+def above(faces):
+    """Leaves out lane paint that lies just under a neighbour's pavement, where two roads overlap by a few centimetres."""
+    # Triangles, as the packer cuts them: a piece of a banked road is not flat.
+    road = [q[list(k)] for q, col in faces if tuple(col) == ROAD for k in ((0, 1, 2), (0, 2, 3))[:len(q)-2]]
+    road = [r for r in road if abs(np.cross(r[1]-r[0], r[2]-r[0])[1]) > 1e-4]
+    tree = sh.STRtree([sh.Polygon(q[:, [0, 2]]) for q in road])
+    out = []
+    for q, col in faces:
+        hidden = False
+        # The packer cuts each quad into two triangles, so go by the middle of each.
+        for p in ((q[[0, 1, 2]].mean(0), q[[0, 2, 3]].mean(0)) if tuple(col) in PAINT and len(q) == 4 else ()):
+            for i in tree.query(sh.Point(p[0], p[2]), predicate='intersects'):
+                r = road[i]
+                y = float(np.linalg.solve(np.c_[r[:, [0, 2]]-p[[0, 2]], np.ones(3)], r[:, 1])[2])
+                hidden |= -.018 < y-p[1] < .15
+        if not hidden:
+            out.append((q, col))
+    return out
+
+
+def tread_level(road, p, level):
+    """Height of the pavement at a point: the one nearest `level`, or the only one there."""
+    tree, some = road
+    ys = []
+    for i in tree.query(sh.Point(p), predicate='intersects'):
+        q = some[i]
+        ys.append(float(np.linalg.lstsq(np.c_[q[:, [0, 2]]-p, np.ones(4)], q[:, 1], rcond=None)[0][2]))
+    if not ys:
+        return None
+    y = min(ys, key=lambda v: abs(v-level)) if level is not None else min(ys)
+    return y if level is None or abs(y-level) < 1.2 else None
+
+
+def offsets(paint, c, n, level):
+    """How far from c, along n, each painted line at this level lies."""
+    tree, some = paint
+    ray = sh.LineString([c, c+n*24])
+    hits = [(np.array(tree.geometries[i].intersection(ray).centroid.coords[0])-c)@n for i in tree.query(ray, predicate='intersects')
+            if abs(some[i][:, 1].mean()-level) < 1.2]
+    return sorted(hits)
 
 
 def abutments(links, treads, low):
@@ -592,8 +669,9 @@ def build(kit, columns, source, road='ga400'):
             d, k = theirs.query((m[0], m[2], m[1]+DATUM))
             if d < 14 and abs(theirs.data[k][2]-m[1]-DATUM) < 1:
                 faces[i] = q+(0, APART, 0), col
-    paved, gone = dents(faces, links, lines) if links else ([], set())
-    return split([f for i, f in enumerate(faces) if i not in gone]+paved)
+    bars, count, wedges = gores(faces, links, ways, order, near, runs)
+    print('gore stripes', count)
+    return split(above(open_wedges(faces, wedges)+bars))
 
 
 def split(faces):
