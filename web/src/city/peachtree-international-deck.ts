@@ -167,7 +167,10 @@ export function createPeachtreeInternationalDeck(buildings: VBuilding[], grid: G
       if (![[x - 1.35, zc - 2.5], [x + 1.35, zc + 2.5]].every(([px, pz]) => pointInRing(px, pz, deck))) continue;
       if (row === 0) flat(x - 1.35, x - 1.21, zc - 2.45, zc + 7.85, stripe);
       if (((seed >>> ((spot + row) % 24)) + spot * 5 + row * 7) % 3 !== 0 || parked.length >= 8) continue;
-      parked.push({ x, y: roof, z: zc, dx: 0, dz: row % 2 ? -1 : 1, depth: 4.9 });
+      const into = row % 2 ? -1 : 1;
+      parked.push({ x, y: roof, z: zc, dx: 0, dz: into, depth: 4.9, nose: .15,
+        // Behind the paint a tail needs .45 m, and the parapet stands .25 m in from the edge.
+        ...([-1.1, 1.1].every(dx => pointInRing(x + dx, zc - 3.16 * into, deck)) ? {} : { tail: 0 }) });
     }
   }
   appendParkedCars(s.body, parked, 36);

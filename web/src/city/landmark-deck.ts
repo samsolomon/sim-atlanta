@@ -157,7 +157,9 @@ export function createLandmarkDeck(buildings: VBuilding[], grid: GroundGrid, nei
       if (((seed >>> ((spot + row) % 24)) + spot * 7 + row * 3) % 5 >= 2 || parked.length >= 16) continue;
       // Rows stand back to back in pairs, so the way in is toward the pair's middle line.
       const [x, z] = at(u, v), into = row % 2 ? -1 : 1;
-      parked.push({ x, y: lot, z, dx: -uz * into, dz: ux * into, depth: 4.9 });
+      parked.push({ x, y: lot, z, dx: -uz * into, dz: ux * into, depth: 4.9, nose: .15,
+        // Behind the paint a tail needs .45 m, and the parapet stands .25 m in from the edge.
+        ...([-1.1, 1.1].every(du => inside(u + du, v - 3.16 * into)) ? {} : { tail: 0 }) });
     }
   }
   appendParkedCars(s.body, parked, 34);

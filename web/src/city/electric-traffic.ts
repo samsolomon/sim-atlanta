@@ -1,4 +1,4 @@
-import { roadModelYTrafficGeometry } from '../vignette/road-model-y';
+import { MODEL_Y_PAINTS, roadModelYTrafficGeometry } from '../vignette/road-model-y';
 import { TAXI_PAINTS, roadRobotaxiGeometry } from '../vignette/road-robotaxi';
 import { ELECTRIC_SUV_PAINTS, roadElectricSuvGeometry } from '../vignette/road-electric-suv';
 import type { TrafficCourse } from './road-traffic';
@@ -24,7 +24,7 @@ const suvPaint = { silver: 3, white: 3, grey: 3, green: 4, blue: 3, forest: 1, b
 export const electricPaint = {
   electricSuv: Object.entries(suvPaint).flatMap(([name, n]) => Array<string>(n).fill(ELECTRIC_SUV_PAINTS[name].hex)),
   robotaxi: Object.values(TAXI_PAINTS),
-  modelY: ['#f2f3f3', '#24262b', '#70777e', '#254662', '#831a29'],
+  modelY: Object.values(MODEL_Y_PAINTS).map(p => p.hex),
 };
 
 // City bodies use the Lab silhouettes and lamps, with the same material attributes. The R2 has a close form for High.
