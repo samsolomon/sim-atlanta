@@ -2,7 +2,7 @@
  * Parked cars for any lot: which stalls are taken, by which car, and the meshes that draw them.
  * Illustrative: nobody counts these cars. Not wired into City yet (Refs #1393).
  */
-import { Color, Group, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
+import { Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
 import type { Builder } from '../vignette/geom';
 import { ELECTRIC_SUV_PAINTS, roadElectricSuvGeometry } from '../vignette/road-electric-suv';
 import { PICKUP_PAINTS, roadF150Geometry } from '../vignette/road-f150';
@@ -114,6 +114,8 @@ export class ParkedCars extends Group {
     for (const body of new Set(cars.map(c => c.body))) {
       const mine = cars.filter(c => c.body === body);
       const mesh = (geometry: BufferGeometry, name: string) => {
+        // The road cars' program fades trips at the board edge; an unset attribute would read 0 and hide the car.
+        geometry.setAttribute('tripOpacity', new InstancedBufferAttribute(new Float32Array(mine.length).fill(1), 1));
         const m = new InstancedMesh(geometry, material, mine.length);
         m.name = `Parked ${body} ${name}`;
         m.receiveShadow = true;
