@@ -66,7 +66,7 @@ function parent(cell,g,far){
 if(world.schema!==2)throw Error('Rebake strip without baked crowns');
 // Every lamp that pools light: each square's baked ones and the runtime street lamps (strip_pools.py).
 const prototype=name=>JSON.parse(readFileSync(new URL('../../../pipeline/prototypes/ga400/'+name,import.meta.url)));
-const decks=deckSlabs(prototype('decks-drawn.json'));
+const decks=deckSlabs(prototype('decks-drawn.json').decks);
 // Each lamp's ground, City metres, from its square's own 5 m heights (decimetres NAVD88).
 const grounds=world.keys.map(k=>{
   const name=k.replaceAll('/','-'),[x,z,right,bottom]=JSON.parse(readFileSync(join(source,name+'.json'))).coverage;
