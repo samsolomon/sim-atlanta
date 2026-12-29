@@ -193,6 +193,8 @@ function drawBuckhead(face: Face, rail: RailSection, high: boolean) {
   for (const p of s.pyramids) k.pyramid(p.u, 0, p.half, s.covers[p.cover].roof, p.band, p.rise, metal, '#d9cfae');
 }
 
+const lenoxLamps = (high: boolean) => sites.lenox.lamps.filter((_, i) => high || i % 2 === 0);
+
 /** Everything at Lenox above the bore. The underground outline draws the
  * platform. Its street stairs are inside the opaque halls, so they are
  * not modelled. */
@@ -202,7 +204,7 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
   k.box(p.u0, p.u1, -p.v, p.v, base + 5, p.top, pale, { top: false, under: true });
   // Paving between the glazed roofs, with a soft pool under each lamp that
   // fades out by the centre line. Weaker than the platform at Buckhead.
-  const lamps = s.lamps.filter((_, i) => high || i % 2 === 0), tile = '#d8d1c2';
+  const lamps = lenoxLamps(high), tile = '#d8d1c2';
   const pool = (u: number) => 1.6 / (1 + (Math.min(...lamps.map(l => Math.abs(u - l))) / 3) ** 2);
   const cuts = [p.u0, ...lamps.flatMap((l, i) => i ? [(l + lamps[i - 1]) / 2, l] : [l]), p.u1];
   k.sheet(p.u0, p.u1, -p.v, -9.6, p.top, tile);
@@ -290,13 +292,15 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
  * platform is nearly as bright as the near pools at their peak, because it
  * stands for the lamps and the lit vault too. Both were set by matching the
  * two forms in City at 850 m, so the swap keeps the lights on. */
-export function drawFar(face: Face, id: SiteId, rail: RailSection) {
+export function drawFar(face: Face, id: SiteId, rail: RailSection, high: boolean) {
   const frame = frames[id], k = kit(face, frame);
   if (id === 'lenox') {
     const s = sites.lenox;
     k.box(s.plaza.u0, s.plaza.u1, -s.plaza.v, s.plaza.v, s.lower - .5, s.plaza.top, concrete, { top: '#cfc8ba' });
-    // One lit face under each lamp, in the plaza's own paint so it hides by day.
-    for (const u of s.lamps) k.sheet(u - .7, u + .7, -9, -6, s.plaza.top + .3, '#cfc8ba', 18);
+    // One face for each near lamp, across its two heads and as dark by day. It
+    // stands for the pool too, so Low's three are wider than High's five.
+    const w = high ? .7 : 1.2;
+    for (const u of lenoxLamps(high)) k.sheet(u - w, u + w, -9, -6, s.plaza.top + 5, '#4b4d4b', high ? 118 : 200);
     k.box(s.roof.u0, s.roof.u1, s.roof.v0, s.roof.v1, s.lower - .5, s.roof.top, concrete, { top: brown });
     for (const [i, c] of s.crowns.entries()) {
       k.box(c.u0, c.u1, c.v0, c.v1, c.base - (i ? .5 : 6.4), c.eave, concrete, { top: false });
@@ -374,6 +378,6 @@ export function stationYields(id: SiteId, rail: RailSection): GroundYield[] {
 
 /** The entry point for the North Line batch, and for the Lab. */
 export function drawStation(face: Face, id: SiteId, rail: RailSection, form: 'near' | 'far', high: boolean) {
-  if (form === 'far') drawFar(face, id, rail);
+  if (form === 'far') drawFar(face, id, rail, high);
   else (id === 'buckhead' ? drawBuckhead : drawLenox)(face, rail, high);
 }

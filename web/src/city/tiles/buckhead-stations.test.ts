@@ -122,25 +122,26 @@ it('prices both forms inside the sheets Sam approved', () => {
   const count = (id: SiteId, form: 'near' | 'far', high: boolean) => collect(f => drawStation(f, id, rails(), form, high));
   // Near on Low and High, then far. Buckhead's far form has the five pyramids
   // on their light bands, and Lenox's has its street doors.
-  const caps = { buckhead: [1570, 3180, 154], lenox: [776, 1662, 80] };
+  const caps = { buckhead: [1570, 3180, 154, 154], lenox: [776, 1662, 76, 80] };
   for (const id of ids) {
-    const far = count(id, 'far', false).triangles;
+    const far = count(id, 'far', false).triangles, farHigh = count(id, 'far', true).triangles;
     const near = [false, true].map(high => count(id, 'near', high));
-    console.log(id, 'far', far, 'near', near.map(n => n.triangles).join(' / '), 'vertices', near.map(n => n.colour.length).join(' / '));
+    console.log(id, 'far', far, '/', farHigh, 'near', near.map(n => n.triangles).join(' / '), 'vertices', near.map(n => n.colour.length).join(' / '));
     expect(far).toBeLessThanOrEqual(caps[id][2]);
+    expect(farHigh).toBeLessThanOrEqual(caps[id][3]);
     near.forEach((n, i) => expect(n.triangles).toBeLessThanOrEqual(caps[id][i]));
   }
 });
 
 it('keeps the lights on past the swap, in paints the near form lights too', () => {
-  for (const id of ids) {
+  for (const id of ids) for (const high of [false, true]) {
     const lit = (form: 'near' | 'far', high: boolean) => {
       const m = collect(f => drawStation(f, id, rails(), form, high));
       return m.lamps.map(l => ({ colour: m.colour[l.first], u: frames[id].local(m.position[12 * l.first / 4], m.position[12 * l.first / 4 + 2])[0] }));
     };
-    const far = lit('far', false), near = new Set([...lit('near', false), ...lit('near', true)].map(l => l.colour));
-    // Two averaged paints: Buckhead's banded paving, warmed toward the lamps, and Lenox's plaza.
-    for (const { colour } of far) expect([...near, '#d7c0ad', '#cfc8ba']).toContain(colour);
+    const far = lit('far', high), near = new Set([...lit('near', false), ...lit('near', true)].map(l => l.colour));
+    // Two of its own: Buckhead's averaged paving, warmed toward the lamps, and Lenox's lamp heads.
+    for (const { colour } of far) expect([...near, '#d7c0ad', '#4b4d4b']).toContain(colour);
     const glow = (colour: string) => far.filter(l => l.colour === colour);
     if (id === 'buckhead') {
       expect(glow('#d9cfae').length).toBe(20);                    // four sides of five pyramids
@@ -148,8 +149,8 @@ it('keeps the lights on past the swap, in paints the near form lights too', () =
       expect(glow('#5d7480').length).toBe(10);                    // the hall and both walks
     } else {
       expect(['#4a5f69', '#33424a', '#d9b98a'].map(c => glow(c).length)).toEqual([8, 8, 1]);
-      // A point of light at each of the five plaza lamps.
-      expect(glow('#cfc8ba').map(l => Math.round(l.u - .7))).toEqual([-44, -28, -12, 4, 20]);
+      // A point of light at each lamp the near form has on this tier.
+      expect(glow('#4b4d4b').map(l => Math.round(l.u - (high ? .7 : 1.2)))).toEqual(high ? [-44, -28, -12, 4, 20] : [-44, -12, 20]);
     }
   }
 });

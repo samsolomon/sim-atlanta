@@ -67,12 +67,12 @@ Checked against `railSection` at `a0ab9aad3`: both stations build and the heads 
 | Near | 1,538 / 3,132 | 774 / 1,654 |
 | Approved near price | 1,570 / 3,180 | 776 / 1,662 |
 
-**Far forms count against the Low handover ledger:** 234 triangles for both stations, 154 at Buckhead and 80 at Lenox. That is 52 more than #1399, for the night light described below. Buckhead was 74 until 29 December 2026, when the coordinator approved its five pyramid roofs in the far form. Half of the added 40 have no area, because a slope is stored as a four-cornered face, but they count. The pyramids stand where the [aerial of 23 October 2025](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/20/419404/278547) shows them. Their glass bands and slope heights are estimated. No draw is added. [Before and after at 1,050 m](../log/buckhead-stations/buckhead-far.webp).
+**Far forms count against the Low handover ledger:** 230 triangles for both stations on Low, 154 at Buckhead and 76 at Lenox (80 on High). That is 48 more than #1399, for the night light described below. Buckhead was 74 until 29 December 2026, when the coordinator approved its five pyramid roofs in the far form. Half of the added 40 have no area, because a slope is stored as a four-cornered face, but they count. The pyramids stand where the [aerial of 23 October 2025](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/20/419404/278547) shows them. Their glass bands and slope heights are estimated. No draw is added. [Before and after at 1,050 m](../log/buckhead-stations/buckhead-far.webp).
 
 | View | Triangles, Low / High |
 | --- | ---: |
-| Join, Lindbergh, strip-wide | 234 / 234 |
-| Buckhead station | 1,618 / 3,212 |
+| Join, Lindbergh, strip-wide | 230 / 234 |
+| Buckhead station | 1,614 / 3,212 |
 | Lenox | 928 / 1,808 |
 | Phipps and GA 400 mid-strip, both near | 2,312 / 4,786 |
 
@@ -122,7 +122,7 @@ The Lab sheets still show the old portals. The closed Lenox Lab views, `form=far
 
 The Lenox plaza has a weaker pool, 1.6, under each of its lamps. All Lenox night light is illustrative. The [comparison with Lindbergh](../log/buckhead-stations/station-night.jpg) uses City's own Lindbergh geometry and night formula, drawn in the Lab.
 
-**Far forms at night.** The far Buckhead form had no light and Lenox almost none, so crossing 800 to 900 m would have switched the stations off. Now the platform, the pyramid light bands, the north hall and both walks glow at Buckhead. At Lenox it is both vaults, the street doors and one small bright face under each of the five plaza lamps, in the plaza's own paint so they do not show by day. Low's near form has three of those lamps, so two more points appear past the swap there. The rest use the near form's paint, except the Buckhead platform, which is one averaged colour warmed toward its lamps. All use the batch's own vertex lamps, so there is no new draw, program or texture. Most of it is existing faces. The new triangles are 40 for the pyramid bands, 10 for the plaza lights and 2 for the doors. In City at 850 m the far form adds 88% (High) and 100% (Low) of the light the near one does at Buckhead, and 178% and 121% in the Lenox plaza view, where a one-pixel point has to be brighter than a pool to be seen. Lindbergh has one form at every distance, always lit, so it needed nothing.
+**Far forms at night.** The far Buckhead form had no light and Lenox almost none, so crossing 800 to 900 m would have switched the stations off. Now the platform, the pyramid light bands, the north hall and both walks glow at Buckhead. At Lenox it is both vaults, the street doors and one small bright face at the heads of each plaza lamp, five on High and three on Low like the near form. They are as dark as the lamps by day. The rest use the near form's paint, except the Buckhead platform, which is one averaged colour warmed toward its lamps. All use the batch's own vertex lamps, so there is no new draw, program or texture. Most of it is existing faces. The new triangles are 40 for the pyramid bands, 6 for the plaza lights on Low (10 on High) and 2 for the doors. In City at 850 m the far form adds 88% (High) and 100% (Low) of the light the near one does at Buckhead, and 108% and 97% in the Lenox plaza view. Lindbergh has one form at every distance, always lit, so it needed nothing.
 
 Night at 850 m: [near beside far, both tiers](../log/buckhead-stations/far-night-pair.webp). With the old far form, and day below: [Buckhead](../log/buckhead-stations/buckhead-far-night.webp), [Lenox](../log/buckhead-stations/lenox-far-night.webp). They come from a review-only hook on a trial bake, with each form forced. The swap itself is not wired yet.
 
