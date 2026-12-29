@@ -8176,9 +8176,10 @@ still drew 2,798,745 triangles in 75 calls. The phone has the final say on the p
 
 [A Lenox garage roof](log/parked-cars/lenox-roof.jpg) · [The surface lot](log/parked-cars/lenox-lot.jpg) · [Beside the road cars](log/parked-cars/sheet-low.jpg) · [Price and handoff](handoffs/parked-cars.md)
 
-The parked cars on our garage roofs were mostly boxes. The new kit cuts seven of the road
-cars down to 114 to 144 triangles each, a third of the phone version or less, and at 150 m
-they still read as a Tahoe or an F-150. In a mock-up, Lenox holds 337 on a phone for 42,108
+The parked cars on our garage roofs are one old sedan, repeated 266 times, and 34 plain
+boxes. The new kit cuts seven of the road cars down to 114 to 144 triangles each, between a
+seventh and just over a third of the phone version, and at 150 m they still read as a Tahoe
+or an F-150. In a mock-up, Lenox holds 337 on a phone for 42,108
 triangles in three draws. Nothing is on the map yet.
 
 Turning the lamps off took no shader work: each lamp face is relabelled as plain paint. We
