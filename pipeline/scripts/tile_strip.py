@@ -18,6 +18,7 @@ import expanded_canopy as ec
 import tile_surface as surface
 from tile_footprints import PLAZA, WINGS, ANNEX, UPTOWN, SPAN_BASE, plaza_box, restore, spans_mouth
 from tile_paving import forecourts, intervals, parking, streets
+from tile_drawn import undrawn
 from tile_finish import finish, fixtures, unit, spread, linear, STONE, FLAT
 import vignette_trees as vt
 from tile_release import canonical, digest, validate
@@ -171,16 +172,23 @@ def _bake(archive, index, out):
     lots = parking(ctx['roads'],ctx['ground'],buildings,exclusion,crowns['strip']['trees'])
     print('Inferred surface parking m²',round(lots.area))
     paved, ink = streets(image,ctx['roads'],lots,l,t)
+    # Near images only: the far one keeps every road, because the real ones are not drawn there.
+    _, close = streets(image.copy(),undrawn(ctx['roads']),lots,l,t)
     grade = np.array(image)
     grade[paved] = (118,120,124)
     grid, normals = surface.surface(Image.fromarray(grade), dem)
     forecourts(image,l,t)
     reservations, normals, pixels = reserve(civil,l,t,grid,image)
     (out/'reserves.json').write_bytes(canonical(reservations))
-    image = Image.fromarray(pixels)
-    image.paste(ink, mask=ink.getchannel('A'))
-    paint_station_floor(image,l,t)
-    unpinned = image
+    near = Image.fromarray(pixels)
+    image = near.copy()
+    for pic, layer in ((image,ink),(near,close)):
+        pic.paste(layer, mask=layer.getchannel('A'))
+        paint_station_floor(pic,l,t)
+    unpinned = near
+    pixels = np.array(near)
+    pin(index, grid.copy(), normals.copy(), pixels)
+    near = Image.fromarray(pixels)
     pixels = np.array(image)
     pin(index, grid, normals, pixels)
     image = Image.fromarray(pixels)
@@ -198,8 +206,10 @@ def _bake(archive, index, out):
         width = right-x
         region = np.s_[j//5:j//5+161, i//5:i//5+width//5+1]
         (out / (name+'.raw')).write_bytes(grid[region].tobytes()+normals[region].tobytes())
-        pic = image.crop((i,j,i+width+1,j+801))
+        pic = near.crop((i,j,i+width+1,j+801))
         textures(pic, out, name, unpinned.crop((i,j,i+width+1,j+801)) if z+800==z1 else None)
+        # The stand-in mesh shows where the near square, and so the real road, is not loaded.
+        (out / (name+'.rgb')).write_bytes(np.asarray(image.crop((i,j,i+width+1,j+801)))[::5,::5].tobytes())
         cells[key] = dict(name=name, coverage=box, bounds=list(box), buildings=[], roofs=[], trees=[],
                           low=0, units=[], lamps=[], y=height(x+width/2,z+400))
 

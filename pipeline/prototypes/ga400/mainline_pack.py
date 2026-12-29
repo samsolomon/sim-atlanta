@@ -1,6 +1,6 @@
 """Turn the road kit's GA 400 mainline into per-square triangles for the strip's mesh packets.
 
-    python mainline_pack.py KIT-low.json KIT-piers.json    # the study's two outputs, writes mainline.json.gz
+    python mainline_pack.py KIT-low.json KIT-piers.json [i85]    # the study's two outputs, writes mainline.json.gz or i85.json.gz
 
 The kit draws the roads (web/scripts/tiles/roads/mainline.study.ts). On the ground this
 adds the kit's barrier along each inside shoulder and drops the buried undersides. The bridges and the raised
@@ -23,7 +23,7 @@ import decks
 from mainline import mainline
 
 HERE = Path(__file__).parent
-OUT = HERE/'mainline.json.gz'
+OUT = {'ga400': HERE/'mainline.json.gz', 'i85': HERE/'i85.json.gz'}
 DATUM = 323.8
 SOUTH = -7449         # where the southbound road leaves the ground
 BANK = (890, 1190)    # the track owner's walled rail bank stands here instead
@@ -31,6 +31,7 @@ PAINT = {(218, 210, 190), (202, 134, 17)}
 CONCRETE = (149, 141, 124)
 ROAD = (23, 24, 28)
 LIFT = .03            # packets hold 2.5 cm steps, so the paint needs a second one above the road
+EDGE = -6500          # the strip's south edge, which is also a square's edge
 LEVEL, PLAN = .01, .03  # how far a joined row may leave the kit's own surface
 GRASS = (-1, -1, -1)      # not a colour: a wall's top is drawn with the ground's own paint, so it follows the season
 # Colours are linear, as the strip's meshes store them.
@@ -44,11 +45,17 @@ FOOT, TOP, TALL = .36, .17, .84
 
 
 def quads(p, c):
-    """The kit writes every face as (a, b, c), (a, c, d)."""
-    a, b = p[::2], p[1::2]
-    if len(p) % 2 or not ((a[:, 0] == b[:, 0]).all() and (a[:, 2] == b[:, 1]).all() and (c[::2] == c[1::2]).all()):
-        raise ValueError('The road kit no longer writes plain quads')
-    return np.concatenate([a, b[:, 2:]], 1), c[::2]
+    """The kit writes faces as (a, b, c), (a, c, d). Where I-85's lane count changes it also writes single triangles."""
+    pair, single, i = [], [], 0
+    while i < len(p):
+        if i+1 < len(p) and (p[i, 0] == p[i+1, 0]).all() and (p[i, 2] == p[i+1, 1]).all() and (c[i] == c[i+1]).all():
+            pair.append(i)
+            i += 2
+        else:
+            single.append(i)
+            i += 1
+    pair = np.array(pair)
+    return np.concatenate([p[pair], p[pair+1, 2:]], 1), c[pair], [(p[i], tuple(c[i].tolist())) for i in single]
 
 
 def rows(quad, colour):
@@ -200,11 +207,14 @@ def squares(tri):
                 yield f'0/{i}/{j}', (x, z), poly[[0, k-1, k]]
 
 
-def build(kit, columns):
+def build(kit, columns, road='ga400'):
+    main = road == 'ga400'
     p = np.array(kit['p']).reshape(-1, 3, 3)
     c = np.rint(np.array(kit['c']).reshape(-1, 3, 3)[:, 0]).astype(int)
-    quad, colour = quads(p, c)
-    ways, order = mainline()
+    quad, colour, single = quads(p, c)
+    if main and single:
+        raise ValueError('The road kit no longer writes plain quads')
+    ways, order = mainline(road)
     # The nearest mapped way decides which road a face belongs to.
     spots, owner = [], []
     for run, keys in order.items():
@@ -215,7 +225,7 @@ def build(kit, columns):
                 spots += (a+(b-a)*np.linspace(0, 1, n)[:, None]).tolist()
                 owner += [(run, key)]*n
     way = [owner[i] for i in cKDTree(spots).query(quad.mean(1)[:, [0, 2]])[1]]
-    ground = np.array([not ways[k]['tags'].get('bridge') for _, k in way]) & (quad.mean(1)[:, 2] < SOUTH)
+    ground = np.array([not ways[k]['tags'].get('bridge') for _, k in way]) & ((quad.mean(1)[:, 2] < SOUTH) | (not main))
     size = np.linalg.norm(np.cross(quad[:, 2]-quad[:, 0], quad[:, 1]-quad[:, 3]), axis=1)
     up = np.array([np.cross(q[1]-q[0], q[2]-q[0])[1]+np.cross(q[2]-q[0], q[3]-q[0])[1] for q in quad])/np.maximum(size, 1e-12)
     use = ground & (size > 1e-6) & (up > -.5)
@@ -223,7 +233,7 @@ def build(kit, columns):
     centre = {run: cKDTree(np.concatenate([dense(ways[k]['pts']) for k in keys])) for run, keys in order.items()}
     middle = quad.mean(1)[:, [0, 2]]
     guard = (colour == CONCRETE).all(1)
-    for run, other in (('sb', 'nb'), ('nb', 'sb')):
+    for run, other in (('sb', 'nb'), ('nb', 'sb')) if main else ():     # I-85 keeps the kit's own
         mine = guard & np.array([w[0] == run for w in way])
         here = centre[run].data[centre[run].query(middle)[1]]
         there = centre[other].data[centre[other].query(here)[1]]
@@ -240,7 +250,8 @@ def build(kit, columns):
                 faces.append((np.array([right[a], left[a], left[b], right[b]]), col))
             if col == ROAD:
                 treads.append((run, left, right))
-    faces += [(q, CONCRETE) for q in walls(treads, ways, order)]
+    if main:
+        faces += [(q, CONCRETE) for q in walls(treads, ways, order)]
     raised = ~ground & (size > 1e-6)
     for run in order:
         mine = raised & np.array([w[0] == run for w in way])
@@ -261,10 +272,12 @@ def build(kit, columns):
     lines = {run: np.concatenate([dense(ways[k]['pts']) for k in keys]) for run, keys in order.items()}
     faces += [(q, CONCRETE) for q in bridge_gaps(faces, treads, {r: v[np.r_[True, np.hypot(*np.diff(v, axis=0).T) > 1e-6]] for r, v in lines.items()})]
     faces += [(q, CONCRETE) for box in columns for q in sides(box)]
-    streets = decks.load()
-    faces += retaining(json.loads((HERE/'walls.json').read_text())['walls'], streets)
-    faces += [(q-(0, DATUM, 0), col) for d in streets for part in (decks.faces, decks.posts) for q, col in part(d)]
-    faces += [(q-(0, DATUM, 0), col) for q, col in arms.faces()]
+    if main:
+        streets = decks.load()
+        faces += retaining(json.loads((HERE/'walls.json').read_text())['walls'], streets)
+        faces += [(q-(0, DATUM, 0), col) for d in streets for part in (decks.faces, decks.posts) for q, col in part(d)]
+        faces += [(q-(0, DATUM, 0), col) for q, col in arms.faces()]
+    faces += [(q+(0, LIFT*(col in PAINT), 0), col) for q, col in single]
     return split(faces)
 
 
@@ -278,6 +291,8 @@ def split(faces):
                 continue
             n = np.rint(n*127/np.linalg.norm(n)).astype(int).tolist()
             for key, (x, z), part in squares(t):
+                if z >= EDGE:           # Midtown's side of the line draws its own
+                    continue
                 at = np.rint((part-(x-300, -100, z-300))*40).astype(int)
                 if not np.cross(at[1]-at[0], at[2]-at[0]).any():
                     continue
@@ -387,7 +402,8 @@ def dense(line):
 
 
 if __name__ == '__main__':
-    result = build(*(json.loads(Path(f).read_text()) for f in sys.argv[1:3]))
-    with OUT.open('wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', mtime=0, filename='') as f:
+    road = (sys.argv[3:] or ['ga400'])[0]
+    result = build(*(json.loads(Path(f).read_text()) for f in sys.argv[1:3]), road)
+    with OUT[road].open('wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', mtime=0, filename='') as f:
         f.write(json.dumps(result, separators=(',', ':')).encode())
-    print({k: (len(v['idx'])//3, len(v['v'])//9) for k, v in result.items()}, sum(len(v['idx'])//3 for v in result.values()), OUT.stat().st_size)
+    print({k: (len(v['idx'])//3, len(v['v'])//9) for k, v in result.items()}, sum(len(v['idx'])//3 for v in result.values()), OUT[road].stat().st_size)

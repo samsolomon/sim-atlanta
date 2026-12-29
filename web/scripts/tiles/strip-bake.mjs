@@ -7,8 +7,8 @@ import {addRoad,bank,grid,indexed,indices,focusCost} from './compact.mjs';
 import {decode} from './detail.mjs';
 
 const [source,dest]=process.argv.slice(2);
-// GA 400, drawn by the road kit offline (pipeline/prototypes/ga400/mainline_pack.py).
-const highway=JSON.parse(gunzipSync(readFileSync(new URL('../../../pipeline/prototypes/ga400/mainline.json.gz',import.meta.url))));
+// GA 400 and I-85, drawn by the road kit offline (pipeline/prototypes/ga400/mainline_pack.py).
+const highways=['mainline','i85'].map(name=>JSON.parse(gunzipSync(readFileSync(new URL(`../../../pipeline/prototypes/ga400/${name}.json.gz`,import.meta.url)))));
 const read=name=>readFileSync(join(source,name));
 const world=JSON.parse(read('world.json'));
 const dir=join(dest,'strip');
@@ -72,7 +72,7 @@ for(const key of world.keys){
   const raw=typed(name+'.raw',Int16Array);
   const g=grid(raw.subarray(0,count),raw.subarray(count),x,z,cols);
   shared[width]??=file({idx:indices(cols)});
-  const {bank:raised=[],bed=[],lawn}=highway[key]??{},own=raised.length+bed.length?file(bank(raised,x,z,bed,lawn)):null;
+  const {bank:raised=[],bed=[],lawn}=highways[0][key]??{},own=raised.length+bed.length?file(bank(raised,x,z,bed,lawn)):null;
   const terrain=file(g),far=farMesh(name,g,width),fallback=parent(cell,g,far),ids=far.ids;
   const coarse=file(Object.fromEntries(Object.entries(g).map(([key,a])=>{
     const n=key==='uv'?2:3;
@@ -103,7 +103,7 @@ for(const key of world.keys){
   for(const tier of ['low','high']){
     const units=cell.units?.slice(0,tier==='low'?4:16)??[];
     const lamps=cell.lamps?.slice(0,tier==='low'?12:32)??[];
-    const mesh=file(addRoad(detail({buildings:[...buildings,...units],lamps,roofs,trees:tier==='low'?trees.slice(0,low):trees},x,z),highway[key]));
+    const mesh=file(highways.reduce((m,road)=>addRoad(m,road[key]),detail({buildings:[...buildings,...units],lamps,roofs,trees:tier==='low'?trees.slice(0,low):trees},x,z)));
     const decoded=mesh.bytes+terrain.bytes+(own?.bytes??0),triangles=mesh.layout.idx[2]/3+width*64+(own?own.layout.p[2]/9:0);
     row[tier]={mesh,decoded,triangles,draws:own?3:2,...focusCost(tier,decoded)};
     console.log(key,tier,triangles,decoded,row[tier].peak);

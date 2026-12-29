@@ -272,9 +272,9 @@ class Mainline(unittest.TestCase):
         # Two near squares on Low, and they always touch. 0/41/31 is the join's.
         pair = max(size[a]+size[b] for a in size for b in size
                    if a < b and max(abs(int(p)-int(q)) for p, q in zip(a.split('/'), b.split('/'))) == 1)
-        self.assertLess(size['0/41/31'], 2250)
-        self.assertLess(pair, 8400)         # with 2,401 for the streets beside the decks and the open beams
-        self.assertLess(sum(size.values()), 20100)
+        self.assertLess(size['0/41/31'], 2300)        # the kit adds 48 triangles of guard where the ground under I-85 came down
+        self.assertLess(pair, 8650)         # with 2,593 for the streets beside the decks and the open beams
+        self.assertLess(sum(size.values()), 20300)
 
     def test_a_wall_and_its_top_stand_wherever_the_ground_steps_up_to_the_bank(self):
         tri = np.concatenate([c[0] for c in self.cells.values()])
