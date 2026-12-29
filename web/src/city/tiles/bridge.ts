@@ -219,7 +219,23 @@ export class Bridge implements StripHost {
   }
   height(x: number, z: number) {
     const p = this.point(x,z);
-    if (p) return nearest(this.rows,p.x,p.z)[0]?.y;
+    if (!p) return;
+    const rows = nearest(this.rows,p.x,p.z);
+    if (!this.runtime.atlas?.road) return rows[0]?.y;
+    // The pin carries one orbit height per leaf. Blend across a 320 m
+    // band, including the diagonal neighbour, independent of loaded detail.
+    const weight = (inset: number) => {
+      const t = Math.min(1,Math.max(0,.5+inset/320));
+      return t*t*(3-2*t);
+    };
+    let sum = 0, total = 0;
+    for (const {coverage:[l,t,r,b],y} of rows) {
+      if (y===undefined) continue;
+      const w = weight(Math.min(p.x-l,r-p.x))*weight(Math.min(p.z-t,b-p.z));
+      sum += w*y;
+      total += w;
+    }
+    return total ? sum/total : rows[0]?.y;
   }
   selection(x: number, z: number, overview: boolean) {
     return overview ? 'overview' : nearest(this.rows,x,z).slice(0,this.runtime.selection.tier==='low'?2:4).map(r=>r.key).join(',');

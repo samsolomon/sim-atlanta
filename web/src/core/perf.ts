@@ -1,3 +1,4 @@
+declare const __CITY_STRIP__: boolean;
 import { geometryHash } from './geometry-hash';
 /**
  * Phone performance instrumentation (A16 workstream). Self-contained: no imports beyond types,
@@ -582,6 +583,12 @@ export const ROUTES: Record<string, { dist: number; bearing: number; tilt: numbe
   // S6 and back, so it mounts, then a 40 s hold with the eye over 5 km from it, where it unmounts.
   // Looking east keeps R16 out of the figure.
   eastvisit: { dist: 900, bearing: 90, tilt: 50, path: [[400, -2100], [2500, -2100]], dists: [6500, 900], sampleMs: 100000, travelMs: 60000 },
+  ...(typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__ ? {
+    ga400: { dist: 240, bearing: 325, tilt: 55,
+      path: [[2730,-7130],[2920,-7460],[2980,-7900],[2890,-8100],[2960,-8900],
+        [2985,-9250],[2860,-9700],[2540,-10000],[2197,-10498],[1985,-11150]] as [number,number][],
+      sampleMs: 60000, travelMs: 54000, oneWay: true },
+  } : {}),
   // The east strip's walk (?east=1), after Show full board: from R16 east into S1, then south through
   // S2 into S3, and a hold there. Only S3 may be resident at the end, and R16 not at all.
   eastwalk: { dist: 700, bearing: 90, tilt: 50, path: [[400, -6100], [2300, -6100], [2300, -4500]], sampleMs: 100000, travelMs: 75000, oneWay: true, fullBoard: true },

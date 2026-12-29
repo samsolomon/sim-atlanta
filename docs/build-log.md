@@ -8315,3 +8315,8 @@ garage deck runs on under a building, and the script only knew about its ramps.
 ### 2026-12-29 · The row behind the camera
 
 Looking north from [the last row of the live board](log/brookwood-south/r16.png), the renderer still drew 384,375 triangles of Brookwood South behind us. A sphere big enough to enclose a 2.8 km row also encloses a good part of the neighbourhood next door. Checking the boxes of the terrain, buildings and trees against the camera cut 12 draws on Low. We kept the shadow pass intact. On a winter afternoon, a tree outside the picture can still put its shadow across the grass in front of us.
+### 2026-12-29 · Keeping GA 400 whole at a four-way corner
+
+At Buckhead, a one-metre camera step could move half the picture. The road belonged to squares that Low could evict, and the orbit target took a different height on either side of the line. Keeping the road in one draw fixed the first problem. Blending the four neighbouring heights fixed the second. The distant road takes 4,844 triangles. In the strip test build the largest average brightness change over 96 Low step pairs fell from 49.5 to 14.7 levels out of 255.
+
+![GA 400 with both detailed squares released, 400 m](log/strip-road/low-day-400-base.jpg)
