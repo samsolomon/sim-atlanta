@@ -21,8 +21,7 @@ const steel = '#b0ae9f';
 const deckEdge = '#89939a';
 const soffit = '#747e85';
 const depth = 1.15;
-const highwaySouth = -9770.1487;
-const highwayNorth = -9877.841;
+const highwayIds = new Set([38985794, 197137408]);
 const highwayDeckWidth = 11.8;
 const highwayDeckShift = -1.15;
 const southTangent = [[.4939578948, -.8694858240], [.4983735844, -.8669623812]] as const;
@@ -66,6 +65,9 @@ function sampleAt(points: ProfilePoint[], z: number): ProfilePoint {
   return [x + f * (u - x), z, y + f * (h - y)];
 }
 
+const highwaySpans = nsRoute.flatMap(route => route.bridges).filter(([id]) => highwayIds.has(id));
+const highwaySouth = Math.max(...highwaySpans.map(([, south]) => south));
+const highwayNorth = Math.min(...highwaySpans.map(([, , north]) => north));
 const highway = (z: number) => highwayNorth <= z && z <= highwaySouth;
 const spanEdges = new Set(nsRoute.flatMap(route => route.bridges.flatMap(([, a, b]) => [a, b])));
 const midpoints = [...new Set(nsRoute.flatMap(route => route.points.map(([, z]) => z)))].sort((a,b) => b-a)
@@ -146,7 +148,7 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
       const a = at(line.cum[i - 1]), b = at(line.cum[i]);
       const z = (points[i - 1][1] + points[i][1]) / 2;
       const onHighway = route.bridges.some(([id,south,north]) =>
-        (id === 38985794 || id === 197137408) && north <= z && z <= south);
+        highwayIds.has(id) && north <= z && z <= south);
       if (onHighway) band(body, a, b, -w, w, 0, ballast);
       else {
         const bridge = route.bridges.some(([, south, north]) => north <= z && z <= south);
@@ -167,7 +169,7 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
     for (const [id, south, north] of route.bridges) {
       const crossing = route.points.filter(([, z]) => north <= z && z <= south);
       const span = frame(crossing);
-      const highwaySpan = id === 38985794 || id === 197137408;
+      const highwaySpan = highwayIds.has(id);
       if (!highwaySpan) for (const [s, back] of [[0, -1], [span.line.length, 1]] as const) {
         const p = span.sample(s);
         const x = p.x + p.dx * back * .8, z = p.z + p.dz * back * .8;
@@ -209,7 +211,7 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
   const lo = -highwayDeckWidth / 2 + highwayDeckShift, hi = highwayDeckWidth / 2 + highwayDeckShift;
   const deckSection = (s: number) => {
     const p = sample(s);
-    return section({ ...p, y: p.y - .12 }, false);
+    return section({ ...p, y: 278.92 - datum - .12 }, false);
   };
   for (let i = 1; i < points.length; i++) slab(body, deckSection(line.cum[i - 1]),
     deckSection(line.cum[i]), lo, hi, true);
