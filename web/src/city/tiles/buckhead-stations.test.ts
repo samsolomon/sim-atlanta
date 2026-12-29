@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { CAR_FLOOR, CAR_WIDTH } from '../../vignette/cq400';
-import { berth, drawFar, drawPlatform, drawStation, frames, lenoxGhost, sites, stationYields, type SiteId } from './buckhead-stations';
+import { berth, drawPlatform, drawStation, frames, lenoxGhost, sites, stationYields, type SiteId } from './buckhead-stations';
 import { collect, datum, lip, railLocator, stationForm } from './station-kit';
 import { rails } from './station-rails.fixture';
 
@@ -48,33 +48,48 @@ it('stops six cars on the island, away from the timetable points', () => {
   expect(() => berth('buckhead', 7)).toThrow(/Short/);
 });
 
-it('leaves the far masses clear of every train', () => {
-  // Six Buckhead cars plus their tail pass under all three covers.
-  const rail = rails(), { position, index } = collect(face => drawFar(face, 'buckhead', rail));
-  const locate = railLocator('RED', rail, frames.buckhead);
-  for (let i = 0; i < index.length; i += 3) {
-    const corners = [0, 1, 2].map(k => {
-      const j = 3 * index[i + k];
-      return [...frames.buckhead.local(position[j], position[j + 2]), position[j + 1]];
-    });
-    // Sample each face densely and look inside the car envelope.
-    for (let a = 0; a <= 12; a++) for (let b = 0; b <= 12 - a; b++) {
-      const w = [a / 12, b / 12, 1 - (a + b) / 12];
-      const [u, v, h] = [0, 1, 2].map(k => corners.reduce((s, c, n) => s + w[n] * c[k], 0));
-      if (u < -115 || u > 177) continue;
-      for (const t of locate(u))
-        expect(Math.abs(v - t.v) < CAR_WIDTH / 2 && h > t.head + .2 && h < t.head + 4.5, [u, v, h - t.head].map(n => n.toFixed(2)).join()).toBe(false);
+it('leaves every form clear of every train at both stations', () => {
+  const rail = rails();
+  for (const id of ids) for (const [form, high] of [['far', false], ['near', false], ['near', true]] as const) {
+    const { position, index } = collect(face => drawStation(face, id, rail, form, high)), locate = railLocator(sites[id].route, rail, frames[id]);
+    const [u0, u1] = id === 'buckhead' ? [-119, 177] : [-277, 247];
+    // The envelope along the station, one metre at a time.
+    const tracks = Array.from({ length: u1 - u0 + 1 }, (_, i) => locate(u0 + i));
+    for (let i = 0; i < index.length; i += 3) {
+      const corners = [0, 1, 2].map(k => {
+        const j = 3 * index[i + k];
+        return [...frames[id].local(position[j], position[j + 2]), position[j + 1]];
+      });
+      const reach = Math.max(...corners.map(c => Math.hypot(...c.map((n, k) => n - corners[0][k]))));
+      const n = Math.max(2, Math.min(60, Math.ceil(reach / 1.2)));
+      for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) {
+        const w = [a / n, b / n, 1 - (a + b) / n];
+        const [u, v, h] = [0, 1, 2].map(k => corners.reduce((s, c, m) => s + w[m] * c[k], 0));
+        for (const t of tracks[Math.round(u) - u0] ?? [])
+          if (Math.abs(v - t.v) < CAR_WIDTH / 2 && h > t.head + .2 && h < t.head + 4.5)
+            throw Error([id, form, high, u, v, h - t.head].map(x => typeof x === 'number' ? x.toFixed(2) : x).join());
+      }
     }
   }
 });
 
-it('prices both forms', () => {
-  const count = (id: SiteId, form: 'near' | 'far', high: boolean) => collect(f => drawStation(f, id, rails(), form, high)).triangles;
-  const prices = ids.map(id => ({ id, far: count(id, 'far', false), nearLow: count(id, 'near', false), nearHigh: count(id, 'near', true) }));
-  console.log(JSON.stringify(prices), 'lenox platform', [false, true].map(h => collect(f => drawPlatform(f, 'lenox', rails(), h)).triangles));
-  for (const p of prices) expect(p.far).toBeLessThanOrEqual(100);
-  expect(prices[0].nearLow).toBeLessThanOrEqual(1750);
-  expect(prices[0].nearHigh).toBeLessThanOrEqual(3900);
+it('carries both walks at least 4.9 m over the highway', () => {
+  // Highest measured GA 400 tread where the walks cross, station 2410 to
+  // 2430 in the road owner's table: 290.06 m southbound.
+  const { walkDeck } = sites.buckhead;
+  expect(walkDeck - .6 - (290.06 - datum)).toBeGreaterThan(4.9);
+});
+
+it('prices both forms inside the sheets Sam approved', () => {
+  const count = (id: SiteId, form: 'near' | 'far', high: boolean) => collect(f => drawStation(f, id, rails(), form, high));
+  const caps = { buckhead: [1570, 3180], lenox: [776, 1662] };
+  for (const id of ids) {
+    const far = count(id, 'far', false).triangles;
+    const near = [false, true].map(high => count(id, 'near', high));
+    console.log(id, 'far', far, 'near', near.map(n => n.triangles).join(' / '), 'vertices', near.map(n => n.colour.length).join(' / '));
+    expect(far).toBeLessThanOrEqual(100);
+    near.forEach((n, i) => expect(n.triangles).toBeLessThanOrEqual(caps[id][i]));
+  }
 });
 
 it('moves with the rails and rejects a missing track', () => {

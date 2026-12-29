@@ -109,7 +109,8 @@ export function kit(face: Face, frame: Frame) {
       }
       if (o.ends) for (const end of [a, b]) {
         const hub = axis === 'u' ? frame.at(end, centre, y) : frame.at(centre, end, y);
-        out(inside, hub, at(end, i), at(end, i + 1), hub, o.ends, 4);
+        // The end is flat, so one face takes two segments of the fan.
+        if (i % 2 === 0) out(inside, hub, at(end, i), at(end, i + 1), at(end, i + 2), o.ends, 4);
       }
     }
   }
@@ -118,12 +119,13 @@ export function kit(face: Face, frame: Frame) {
     const bar = (l: number, w: number, y0: number, y1: number, colour: string, o?: Parameters<typeof prism>[4]) =>
       across ? box(u - w, u + w, v - l, v + l, y0, y1, colour, o) : box(u - l, u + l, v - w, v + w, y0, y1, colour, o);
     box(u - .1, u + .1, v - .1, v + .1, y, y + height, mast, { top: false });
-    bar(1.5, .1, y + height, y + height + .16, mast, { sides: high ? undefined : [0, 2] });
+    bar(1.5, .1, y + height, y + height + .16, mast, { sides: high ? undefined : across ? [1, 3] : [0, 2] });
     for (const s of [-1, 1]) {
       const [cu, cv] = across ? [u, v + s * 1.5] : [u + s * 1.5, v];
       // The rim is lit like the Lindbergh heads. The cap stays dark.
       if (high) box(cu - .32, cu + .32, cv - .32, cv + .32, y + height - .1, y + height + .2, '#fff0cf', { top: false, gain: 40 });
-      sheet(cu - .32, cu + .32, cv - .32, cv + .32, y + height + .2, mast);
+      // Low has no rim, so its cap sits on the arm just above the light.
+      sheet(cu - .32, cu + .32, cv - .32, cv + .32, y + height + (high ? .2 : -.08), mast);
       sheet(cu - .4, cu + .4, cv - .4, cv + .4, y + height - .12, '#fff0cf', 60);
     }
   }
