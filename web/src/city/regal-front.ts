@@ -252,16 +252,19 @@ export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: 
   // landmark batch then draws all three as one, each with its own light after dusk. Nothing here
   // may glow by day, which would cost a draw of its own.
   const lamps = built.group.children[1] as Mesh;
-  const lit = (from: Builder, emissive: string) => {
+  const lit = (from: Builder, emissive: string, nightRun: string) => {
     const mesh = new Mesh(from.geometry(),
       new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive, emissiveIntensity: 0 }));
     mesh.castShadow = lamps.castShadow;
     mesh.receiveShadow = lamps.receiveShadow;
     mesh.userData.noMass = true;
+    mesh.userData.nightRun = nightRun;
     built.group.add(mesh);
     return mesh;
   };
-  const glazing = lit(glass, '#ffb366'), video = lit(screen, SCREEN);
+  const glazing = lit(glass, '#ffb366', 'regal glass'), video = lit(screen, SCREEN, 'regal screen');
+  // Dark at every probe when the row loads after closing time: named runs, or they would merge.
+  lamps.userData.nightRun = 'regal lamps';
   lamps.userData.noMass = true;
   // One mesh still, with one mass for each piece; the covering panels after the last cut stand on
   // shell parts that already have their own.

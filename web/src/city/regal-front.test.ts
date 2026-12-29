@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { Matrix4, Mesh, Raycaster, Vector3, type InstancedMesh, type MeshLambertMaterial } from 'three';
+import { Group, Matrix4, Mesh, Raycaster, Vector3, type InstancedMesh, type MeshLambertMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { GroundGrid } from '../terrain/grid';
 import type { TerrainCity } from '../terrain/transport-data';
 import { pointInRing } from '../vignette/geom';
 import { World, type VBuilding } from '../vignette/world';
 import { midtownFoundations } from './midtown-foundations';
+import { batchLandmarks } from '../materials/landmark-batch';
 import { boxesFromObject } from './far-board';
 import { createRegalFront, frontDims, theatreParts } from './regal-front';
 import { createRegalSign, regalBaseNavd88M, regalParentId, setRegalClock, southFaceZ } from './regal-sign';
@@ -182,4 +183,37 @@ it.each([['off', 0], ['on', 1]] as const)('keeps the sign clear and the roof lin
   // The marquee hangs from the street base either way.
   const lamps = meshes(front).slice(3).flatMap(points);
   expect(Math.min(...lamps.map(p => p[1]))).toBeCloseTo(regalBaseNavd88M - zero + frontDims.marquee.bottom + 0.3, 2);
+});
+
+// The batcher tells lights apart by sampling them when the row loads. After closing time all three
+// read dark, and merged under one material they would light as one for the rest of the session.
+it('lights the lamps, lobby glow and screen apart after a load at 00:30', () => {
+  setRegalClock(Date.parse('2026-12-15T00:30:00-05:00'));
+  const front = createRegalFront(buildings, site, grid, 'high')!;
+  const container = new Group();
+  container.add(front.group);
+  const batches = batchLandmarks([front], container);
+  container.add(batches.group);
+  setRegalClock(Date.parse('2026-12-15T22:00:00-05:00'));
+  front.setNight(1);
+  batches.sync();
+  // What the batch draws emits: its glow ranges, or each material's own light.
+  const emitted = new Set<string>();
+  let ranges = 0;
+  batches.group.traverse(o => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh || !mesh.visible) return;
+    const material = mesh.material as MeshLambertMaterial;
+    const glow = material.userData.facade?.glow;
+    ranges += glow?.count.value ?? 0;
+    const e = material.emissive, k = material.emissiveIntensity;
+    const lights: number[][] = glow?.count.value
+      ? Array.from({ length: glow.count.value }, (_, i) => [0, 1, 2].map(c => glow.rgb.value[i * 3 + c] + [e.r, e.g, e.b][c] * k))
+      : [[e.r * k, e.g * k, e.b * k]];
+    for (const rgb of lights) if (rgb.some(v => v > 1e-4)) emitted.add(rgb.map(v => v.toFixed(3)).join());
+  });
+  expect(emitted.size).toBe(3);
+  // Still the one lit-wall draw, a glow range each.
+  expect(ranges).toBe(3);
+  setRegalClock(Date.parse('2026-12-15T22:00:00-05:00'));
 });
