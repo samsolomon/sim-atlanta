@@ -322,6 +322,8 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
   for (let r = 0; r + 1 < rows; r++) { edge(0, r + 1, 0, r); edge(cols - 1, r, cols - 1, r + 1); }
   const result = geometry(Int16Array);
   result.userData.buildingEnd = buildingEnd;
+  // farRow appends other meshes after the skirt, so fitRim cannot take the tail for it.
+  result.userData.skirt = { vertices: result.getAttribute('position').count, indices: result.index!.count };
   return result;
 }
 
@@ -506,11 +508,12 @@ function fitRim(g: THREE.BufferGeometry, { area, ground }: FarGrid, join: Float3
   if (bases.size) g.userData.windowBases = bases;
   // The skirt ends with alternating west/east panels. Match their
   // north tops, then keep just the south panel of each north/south pair.
-  const side = p.count - 8*(rows-1);
+  const { vertices, indices } = g.userData.skirt;
+  const side = vertices - 8*(rows-1);
   p.setY(side+2,join[0]);
   p.setY(side+7,join[join.length-1]);
   const ix = g.index!.array;
-  const end = ix.length - 12*(rows-1);
+  const end = indices - 12*(rows-1);
   let to = end - 12*(cols-1);
   for (let from=to+6; from<end; from+=12) {
     ix.copyWithin(to,from,from+6);
@@ -544,7 +547,7 @@ export function farRow(data: FarData, colors: Uint8Array, strip: Rect, zero?: nu
     pcm = null;
   }
   let masses = farMasses(data, colors, rail, pcm ? omit : undefined);
-  const buildingEnd = masses.userData.buildingEnd;
+  const { buildingEnd, skirt } = masses.userData;
   const local = masses.getAttribute('position'), { ox, oz } = data.area;
   const world = new Float32Array(local.count * 3);
   for (let i = 0; i < local.count; i++) world.set([ox + local.getX(i) / 10, local.getY(i) / 10, oz + local.getZ(i) / 10], i * 3);
@@ -560,7 +563,7 @@ export function farRow(data: FarData, colors: Uint8Array, strip: Rect, zero?: nu
     masses = mergeRows([masses, wall.geometry(Float32Array)]);
   }
   if (pcm) masses = mergeRows([masses, pcm.body]);
-  masses.userData.buildingEnd = buildingEnd;
+  Object.assign(masses.userData, { buildingEnd, skirt });
   if (data.join) fitRim(masses,data,data.join);
   const glows = pcm?.glows;
   const row = rail && hulseyRow(rail.city), join = row && handoffPieces(row, rail.runs);
