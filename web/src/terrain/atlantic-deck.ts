@@ -649,21 +649,37 @@ function southernEdge(b: Builder,y: number,south: boolean,high: boolean) {
 }
 
 // A row is 2.8 km wide. Its sphere can cover the camera even when the
-// entire row lies behind the view. Compare the actual shell bounds to
+// entire row lies behind the view. Compare the actual mesh bounds to
 // the eight clip corners in mesh space. Only the colour pass can skip
 // the draw. Shadow maps, picking and far-board swaps keep the full mesh.
-export function cullAtlanticShells(mesh: THREE.Mesh) {
-  const geometry = mesh.geometry;
-  geometry.computeBoundingBox();
-  const bounds = geometry.boundingBox!.clone().expandByScalar(1);
+export function cullAtlanticRowMesh(mesh: THREE.Mesh) {
   const local = new THREE.Matrix4(), view = new THREE.Box3();
+  const before = mesh.onBeforeRender, after = mesh.onAfterRender;
   let saved: number;
-  mesh.onBeforeRender = function atlanticShellView(_renderer, _scene, camera) {
+  mesh.onBeforeRender = function atlanticRowView(...args) {
+    before.apply(this, args); // Bare branches register their ink on the first draw.
+    const [, , camera, geometry] = args;
     saved = geometry.drawRange.count;
+    // Tree batches invalidate their own bounds at season changes. The
+    // board can swap geometries, and a new carve drops its old bounds.
+    const source = mesh instanceof THREE.InstancedMesh ? mesh : geometry;
+    if (!source.boundingBox) source.computeBoundingBox();
     local.copy(mesh.matrixWorld).invert().multiply(camera.matrixWorld).multiply(camera.projectionMatrixInverse);
     view.min.set(-1,-1,-1);
     view.max.set(1,1,1);
-    if (!view.applyMatrix4(local).intersectsBox(bounds)) geometry.drawRange.count = -1;
+    if (!view.applyMatrix4(local).expandByScalar(1).intersectsBox(source.boundingBox!)) geometry.drawRange.count = -1;
   };
-  mesh.onAfterRender = () => { geometry.drawRange.count = saved; };
+  mesh.onAfterRender = function (...args) {
+    args[3].drawRange.count = saved;
+    after.apply(this, args);
+  };
+}
+
+// Looking south from 20th Street puts Brookwood Station behind the
+// camera. Its terrain and tree batches are wider than the orbit.
+export function cullBehindAtlantic(board: THREE.Mesh, scenery: THREE.Group) {
+  cullAtlanticRowMesh(board);
+  for (const child of scenery.children) {
+    if (child instanceof THREE.InstancedMesh) cullAtlanticRowMesh(child);
+  }
 }

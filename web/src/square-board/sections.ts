@@ -1,11 +1,12 @@
 import { gardenFinish } from '../city/botanical-garden';
 import { createRegalSign } from '../city/regal-sign';
 import { civicLights, civicStation } from '../city/civic-station';
-import { atlanticDeck } from '../terrain/atlantic-deck';
+import { atlanticDeck, cullBehindAtlantic } from '../terrain/atlantic-deck';
 declare const __ATLANTIC_DECK__: boolean;
 // Rollup preserves calls inside the mount's try block through chunk
 // generation. Select the builder outside it so the off build drops it.
 const buildAtlantic = __ATLANTIC_DECK__ ? atlanticDeck : undefined;
+const cullNorth = __ATLANTIC_DECK__ ? cullBehindAtlantic : undefined;
 import { rowSeamBuildings } from '../city/row-seam-buildings';
 import { hulseyTrackJoins } from '../city/hulsey-track-joins';
 import { BoulevardGround, boulevardFloor, boulevardFormation, boulevardPaint, boulevardRoad, drawBoulevard } from '../city/boulevard-underpass';
@@ -550,6 +551,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         // Sliced: dress the trees for today now, not in one pass when the section mounts.
         dayOfYear: budget ? sliceInput.dayOfYear : undefined,
       });
+      if (quality === 'low' && id === 'brookwood-station') cullNorth?.(area.board, area.scenery);
       // One mesh and draw for the flags, the tee markers and the Ansley clubhouse's pool, drive, bed and flagpole.
       const clubhouseGrounds = id === 'brookwood-station' && city.buildings.some(b => b.id === ansleyClubhouseId);
       const flags = golfFlags(city.points?.golfFlags, area.terrainAt, b => {

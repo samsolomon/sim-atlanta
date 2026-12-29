@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { Box3, BoxGeometry, Group, Mesh, MeshLambertMaterial, PerspectiveCamera, Raycaster, Scene, Vector3, type WebGLRenderer } from 'three';
+import { Box3, BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, PerspectiveCamera, Raycaster, Scene, Vector3, type WebGLRenderer } from 'three';
 import { expect, it } from 'vitest';
 import { createSeventeenthTower } from '../city/171-seventeenth';
 import { create201Seventeenth } from '../city/201-seventeenth';
 import { create271Seventeenth } from '../city/271-seventeenth';
 import { createAtlantic } from '../city/the-atlantic';
 import { createTwelveMidtown } from '../city/twelve-midtown';
-import { atlanticDeck, cullAtlanticShells } from './atlantic-deck';
+import { atlanticDeck, cullAtlanticRowMesh, cullBehindAtlantic } from './atlantic-deck';
 import { GroundGrid } from './grid';
 import { GroundSurface } from './surface';
 import type { TerrainCity } from './transport-data';
@@ -224,7 +224,7 @@ it('culls only an entirely off-camera row and restores its range for picking and
   row.position.set(400, 0, -3700);
   row.updateMatrixWorld();
   row.geometry.setDrawRange(3, 30);
-  cullAtlanticShells(row);
+  cullAtlanticRowMesh(row);
   const camera = new PerspectiveCamera(22, 384 / 692, 20, 40000);
   camera.position.set(830, 70, -3220);
   const draw = (z: number, count: number) => {
@@ -239,4 +239,32 @@ it('culls only an entirely off-camera row and restores its range for picking and
   draw(-3150, -1);
   draw(-3500, 30);
   draw(-3300, 30); // The view clips the front edge.
+});
+
+it('keeps ink and follows season changes and ground swaps in the row behind 20th', () => {
+  const camera = new PerspectiveCamera(22,384/692,1,40000);
+  camera.position.set(-279,4,-4592);
+  camera.lookAt(-341,-47.55,-4465);
+  camera.updateMatrixWorld();
+  const ground = new Mesh(new BoxGeometry(2800,120,800).translate(400,0,-5300), new MeshLambertMaterial());
+  const tree = new InstancedMesh(new BoxGeometry(),new MeshLambertMaterial(),1);
+  tree.setMatrixAt(0,new Matrix4().makeTranslation(-341,0,-5300));
+  let ink = 0;
+  tree.onBeforeRender = () => { ink++; };
+  cullBehindAtlantic(ground,new Group().add(tree));
+  const draw = (mesh: typeof ground | typeof tree, visible: boolean) => {
+    const args = [{} as WebGLRenderer,new Scene(),camera,mesh.geometry,mesh.material,new Group()] as const;
+    mesh.onBeforeRender(...args);
+    expect(mesh.geometry.drawRange.count).toBe(visible ? Infinity : -1);
+    mesh.onAfterRender(...args);
+    expect(mesh.geometry.drawRange.count).toBe(Infinity);
+  };
+  draw(ground,false);
+  draw(tree,false);
+  tree.setMatrixAt(0,new Matrix4().makeTranslation(-341,-47,-4465));
+  tree.boundingBox = null;
+  ground.geometry = new BoxGeometry(2800,120,800).translate(400,0,-4500);
+  draw(ground,true);
+  draw(tree,true);
+  expect(ink).toBe(2);
 });
