@@ -86,6 +86,8 @@ def main(raw):
     tree = sh.STRtree([sh.LineString(line) for line in lines])
     result = dict(release=roads['release'], hpmsYear=2024, osm=signals['osm3s']['timestamp_osm_base'],
                   attribution='© OpenStreetMap contributors (ODbL) via Overture Maps and Overpass',
+                  tiers=dict(geometry="reported", direction="reported", aadt="reported",
+                             directionalFlow="inferred", traffic="illustrative", signalTiming="illustrative"),
                   roads=[], paths=[], signals=[])
     rejected = []
     for f in sorted(roads['features'], key=lambda f: f['properties']['id']):

@@ -20,6 +20,8 @@ it('accounts for all clipped source parts, including every rejection', () => {
 });
 
 it('keeps reported corridor totals, direction and non-ground spans separate', () => {
+  expect(data.tiers).toEqual({ geometry: "reported", direction: "reported", aadt: "reported",
+    directionalFlow: "inferred", traffic: "illustrative", signalTiming: "illustrative" });
   expect(data.hpmsYear).toBe(2024);
   expect(data.roads).toHaveLength(339);
   expect(data.roads.every(r => r.route && Number.isInteger(r.aadt) && r.aadt > 0 &&
