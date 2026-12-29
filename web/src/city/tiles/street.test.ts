@@ -212,7 +212,8 @@ it('restores strip stops and moves their heads and masts when terrain changes',(
         expect(mesh.instanceMatrix.array[13]).toBe(height);
         const planes=(mesh.material as import('three').Material).clippingPlanes!;
         expect(planes).toHaveLength(4);
-        expect(planes.every(p=>p.distanceToPoint(new Vector3(450,height,-8000))>0)).toBe(true);
+        const point=new Vector3(450,height,-8000);
+        expect(planes.every(p=>p.distanceToPoint(point)>0)).toBe(true);
         if(name==='Signal heads') expect(mesh.instanceColor!.version).toBeGreaterThan(0);
       }
     }
