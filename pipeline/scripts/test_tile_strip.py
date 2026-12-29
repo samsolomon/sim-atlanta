@@ -305,10 +305,8 @@ class LandmarkGroundTest(unittest.TestCase):
         x0 = (lon-vt.LON0)*vt.DEG*vt.K
         z0 = -(lat-vt.LAT0)*vt.DEG
         du, dv = np.array([.8746, -.4848])/math.hypot(.8746, -.4848)
-        roofs, lots = {1232, 582, 522, 472}, 0
-        for _, _, u, y, v, *_ in data['low']+data['high']:
-            if y in roofs:
-                continue
+        lots = 0
+        for u, y, v, *_ in (stall for lot in data['low']+data['high'] if lot['row'] for stall in lot['stalls']):
             x, z = x0+(u*du-v*dv)/100, z0+(u*dv+v*du)/100
             top = -11300 if z < -10500 else -10500
             c, r = (x-2200)/5, (z-top)/5

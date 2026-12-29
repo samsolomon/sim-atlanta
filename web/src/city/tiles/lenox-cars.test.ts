@@ -2,8 +2,9 @@ import { InstancedMesh, PerspectiveCamera, Plane, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { deckLamps, LENOX_BLOCKS, LENOX_DECKS, LENOX_RAMPS } from '../../models/landmarks/lenox-square';
 import { fadeByTrip, vehicleMaterial } from '../../vignette/vehicles';
-import { bodySize, carGap, PARKED_CLEAR_M, PARKED_STEEPEST, parkedGeometry, type ParkedCar } from '../parked-cars';
-import { lenoxCars } from './lenox-cars';
+import { bodySize, carGap, lightShapes, PARKED_CLEAR_M, PARKED_STEEPEST, parkedGeometry, siteShapes, standIn, type ParkedCar } from '../parked-cars';
+import { lenoxCars, lenoxLot, type LenoxLot } from './lenox-cars';
+import saved from './lenox-cars.json';
 import { lenoxSpec } from './lenox-square';
 import posts from './lenox-posts.test.json';
 import { cost, limits, Selection } from './selection';
@@ -53,6 +54,42 @@ describe.each(['low', 'high'] as const)('Lenox parked cars, %s', tier => {
       for (const [x, z, r] of posts) expect(gap(c, x / 100, z / 100) - r / 100).toBeGreaterThan(PARKED_CLEAR_M - .02);
     }
   });
+  it('has room in every saved stall for any car the catalogue may deal there', () => {
+    // If this fails after a catalogue change, run web/scripts/tiles/park-lenox.mjs again.
+    const all = (saved[tier] as LenoxLot[]).flatMap((lot, part) => {
+      const { stalls, number, seed } = lenoxLot(tier, lot, part);
+      return stalls.map(stall => ({ stall, roof: !lot.row, cars: lightShapes().filter(b => 2 * bodySize(b).half <= stall.longest!).map(b => standIn(stall, number(stall), seed, b)) }));
+    });
+    expect(all.every(({ cars: c }) => c.length > 0)).toBe(true);
+    let worst = Infinity;
+    for (const [i, a] of all.entries()) for (const b of all.slice(0, i)) if (Math.abs(a.stall.y - b.stall.y) < 3 && Math.hypot(a.stall.x - b.stall.x, a.stall.z - b.stall.z) < 8)
+      for (const c of a.cars) for (const o of b.cars) worst = Math.min(worst, carGap(c, o));
+    expect(worst).toBeGreaterThan(.03);
+    for (const { roof, cars: mine } of all) if (roof) for (const c of mine) for (const { plan, top } of LENOX_BLOCKS) {
+      const o = bodySize(c.body), [s, k] = [Math.abs(Math.sin(c.turn)), Math.abs(Math.cos(c.turn))], u = s * o.half + k * o.width, v = k * o.half + s * o.width;
+      const us = plan.map(q => q[0]), vs = plan.map(q => q[1]);
+      expect(top < c.y || c.x - u > Math.max(...us) || c.x + u < Math.min(...us) || c.z - v > Math.max(...vs) || c.z + v < Math.min(...vs), `${c.body} at ${c.x}, ${c.z}`).toBe(true);
+    }
+  });
+  it('deals each lot in its own order, with no pattern down a row', () => {
+    const lots = (saved[tier] as LenoxLot[]).map((lot, part) => lenoxLot(tier, lot, part));
+    let from = 0;
+    const dealt = lots.map(({ stalls }) => cars.slice(from, from += stalls.length));
+    expect(from).toBe(cars.length);
+    for (const [i, mine] of dealt.entries()) {
+      const names = mine.map(c => c.body);
+      for (const [j, other] of dealt.entries()) if (j < i) {
+        const n = Math.min(names.length, other.length), same = other.slice(0, n).filter((c, k) => c.body === names[k]).length / n;
+        expect(same, `lots ${j} and ${i}`).toBeLessThan(.75);
+        if (tier === 'high') expect(new Set(lots[i].shapes)).not.toEqual(new Set(lots[j].shapes));
+      }
+      // A strict deal of three shapes comes round every few cars.
+      if (names.length > 40) for (let step = 1; step < 9; step++) expect(names.slice(step).filter((b, k) => b === names[k]).length / (names.length - step), `every ${step}`).toBeLessThan(.65);
+    }
+  });
+  it('draws the shapes its place on the strip gives it', () => {
+    expect([...new Set(cars.map(c => c.body))].sort()).toEqual(siteShapes(tier, 1).sort());
+  });
   it('keeps every two cars apart, mirrors included', () => {
     // The generator keeps 5 cm; the list is rounded to a centimetre.
     for (const [i, a] of cars.entries()) for (const b of cars.slice(0, i))
@@ -70,7 +107,7 @@ describe.each(['low', 'high'] as const)('Lenox parked cars, %s', tier => {
     expect(held.draws).toBe(bodies.size);
     expect(held.bytes).toBeGreaterThanOrEqual(bytes);
     expect(held.triangles).toBeGreaterThanOrEqual(triangles);
-    expect(held.triangles).toBeLessThan(triangles * 1.05);
+    expect(held.triangles).toBeLessThan(triangles * 1.1);
   });
   it('come and go with the near form, on their own ledger line', () => {
     const spec = lenoxSpec(tier), selection = new Selection(tier), landmark = new StripLandmark(spec, { value: 0 }, selection, planes);

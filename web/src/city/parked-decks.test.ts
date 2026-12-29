@@ -42,7 +42,7 @@ it.each([
   lots.length = 0;
   expect(build()).not.toBeNull();
   expect(lots).toHaveLength(1);
-  const { stalls, seed, triangles } = lots[0], cars = parkCars(stalls, { share: 1, full: true, seed, tier: 'baked' });
+  const { stalls, seed, triangles } = lots[0], cars = parkCars(stalls, { share: 1, full: true, seed });
   expect(cars).toHaveLength(count);
   // Every one of them reached the building's mesh.
   expect(triangles).toBe(cars.reduce((n, car) => n + parkedGeometry(car.body).index!.count / 3, 0));
