@@ -10,6 +10,12 @@ it.each(['low', 'high'] as const)('joins both NS spans to four tied approaches o
   builder.quad = (a, b, c, d, colour) => { quads.push({ points: [a, b, c, d], colour: String(colour) }); };
   drawBuckheadNs(builder, form, () => 278.5 - 323.8, () => false);
   const ties = quads.filter(q => q.colour === RAISED_TRACK_FINISH.sleeper);
+  for (const { points: [a, b, c, d] } of quads.filter(q => q.colour === RAISED_TRACK_FINISH.ballast)) {
+    // Each northbound cross-section must keep west before east.
+    // Matching vertex sets alone would accept a twisted strip at a seam.
+    expect(b[0]).toBeGreaterThan(a[0]);
+    expect(c[0]).toBeGreaterThan(d[0]);
+  }
   for (const { line, joins, approaches } of buckheadNsTracks()) {
     for (const [i, join] of joins.entries()) {
       const p = line.at(i === 0 ? 0 : line.length);
@@ -30,4 +36,17 @@ it('keeps the fitted deck underside above the crossing controls', () => {
   const soffit = buckheadNsTracks()[0].joins[0].bed + 323.8 - nsGirderDepth;
   expect(soffit - 269.38).toBeGreaterThan(4.9);
   expect(soffit - 274.5).toBeGreaterThan(.9);
+});
+
+it('keeps the freight rails fixed when the detailed ground is unavailable', () => {
+  const railCorners = (ground: () => number | null) => {
+    const body = new Builder();
+    const rails: number[][] = [];
+    body.quad = (a, b, c, d, colour) => {
+      if (colour === RAISED_TRACK_FINISH.rail) rails.push(a, b, c, d);
+    };
+    drawBuckheadNs(body, 'low', ground, () => true);
+    return rails;
+  };
+  expect(railCorners(() => null)).toEqual(railCorners(() => 275 - 323.8));
 });
