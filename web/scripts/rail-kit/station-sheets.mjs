@@ -20,6 +20,11 @@ const sheets = {
     { note: 'Street entrance. Compare: nabobswims, April 2015, Flickr 16595316244', eye: [-68, 14.5, 104], at: [0, 18, 112], before: { eye: [-60, 9, -20], at: [8, 11, -12] }, fov: 48 },
     { note: 'Night, same camera. No reliable night photo of the finished entrance was found', eye: [-68, 14.5, 104], at: [0, 18, 112], before: { eye: [-60, 9, -20], at: [8, 11, -12] }, fov: 48, night: true },
   ] },
+  'buckhead-lindbergh-night': { site: 'buckhead', left: 'lindbergh', title: 'Night light · Lindbergh platform from City (left) and Buckhead survey layout (right)', rows: [
+    { note: 'On the platform, same camera and night light', eye: [3.1, 3, -47], at: [-1, 3.2, 30], fov: 55, night: true },
+    { note: 'Above the open platform', eye: [0, 11, -58], at: [0, 1, -14], fov: 58, night: true },
+    { note: 'From 150 m, the closest City orbit', eye: [75, 95, -110], at: [0, 1, -20], fov: 30, night: true },
+  ] },
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const vite = spawn('node_modules/.bin/vite', ['--config', 'scripts/rail-kit/config.ts', '--host', '127.0.0.1', '--port', '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -59,11 +64,11 @@ try {
     await cdp('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
     if (url) await cdp('Page.navigate', { url });
   }
-  for (const [site, { title, rows }] of Object.entries(sheets)) {
-    if (only && only !== site) continue;
+  for (const [name, { title, rows, site = name, left }] of Object.entries(sheets)) {
+    if (only && !only.split(',').includes(name)) continue;
     const shots = [];
     for (const before of [true, false]) for (const night of [false, true]) {
-      await open(`${base}/?view=models&dev&clean&whole&q=high&kit=stations&site=${site}${before ? '&before' : ''}${night ? '&night=1' : ''}`);
+      await open(`${base}/?view=models&dev&clean&whole&q=${process.env.Q ?? 'high'}&kit=stations&site=${before && left ? left : site}${before && !left ? '&before' : ''}${night ? '&night=1' : ''}`);
       for (let i = 0; ; i++) {
         await sleep(200);
         const names = await run('(window.__lab?.scene?.children ?? []).filter(o => o.isMesh && o.visible).map(o => o.name).join()').catch(e => e.message);
@@ -91,9 +96,9 @@ try {
     const html = `<body style="margin:0;padding:16px;width:1816px;background:#f4f2ec;font:20px system-ui;color:#222"><style>p{margin:12px 0 6px}img{width:900px;margin-right:8px;vertical-align:top}</style><h2 style="margin:0">${title}</h2>${body}</body>`;
     await open();
     await run(`document.documentElement.innerHTML = ${JSON.stringify(html)}; Promise.all([...document.images].map(i => i.decode())).then(() => 1)`);
-    const { data } = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 86, captureBeyondViewport: true, clip: { x: 0, y: 0, width: 1848, height: 60 + 4 * 546, scale: 1 } });
-    writeFileSync(`${out}/${site}-sheet.jpg`, Buffer.from(data, 'base64'));
-    console.log(site, Buffer.byteLength(data, 'base64'));
+    const { data } = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 86, captureBeyondViewport: true, clip: { x: 0, y: 0, width: 1848, height: 60 + rows.length * 546, scale: 1 } });
+    writeFileSync(`${out}/${left ? name : name + '-sheet'}.jpg`, Buffer.from(data, 'base64'));
+    console.log(name, Buffer.byteLength(data, 'base64'));
   }
   ws.close();
 } finally {

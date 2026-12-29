@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { drawFar, drawPlatform, frames, sites } from '../../src/city/tiles/buckhead-stations';
 import { rails } from '../../src/city/tiles/station-rails.fixture';
 import { collect, datum, kit, railLocator } from '../../src/city/tiles/station-kit';
-import type { Face } from '../../src/city/tiles/lindbergh';
+import { drawLindbergh, type Face } from '../../src/city/tiles/lindbergh';
+import { bed, cross, mains, stationZ } from '../../src/city/tiles/north-track';
 import { cq400Geometry, cq400Material, LINE_COLORS } from '../../src/vignette/cq400';
 import buckhead from './buckhead.preview';
 import lenox from './lenox.preview';
@@ -13,10 +14,17 @@ import type { Fixture } from './preview';
 // local frame: rail level at y 0, north toward -z. &form=city shows the
 // agreed near parts and &form=far the distant masses.
 const preview: Fixture = (params, low, night) => {
+  const reference = params.get('site') === 'lindbergh';
   const id = params.get('site') === 'lenox' ? 'lenox' : 'buckhead';
   if (params.has('before')) return { buckhead, lenox }[id](new URLSearchParams(params.has('section') ? 'section' : ''), low, night);
   const rail = rails(), frame = frames[id], locate = railLocator(sites[id].route, rail, frame), zero = locate(0)[0].head;
   function local(x: number, h: number, z: number): [number, number, number] {
+    if (reference) {
+      // City's own Lindbergh platform. Its first open mast sits where
+      // Buckhead's does, 40 m north of the origin.
+      const x0 = mains.reduce((s, m) => s + cross(m.pts, stationZ) / 2, 0), dx = x - x0, dz = z - stationZ;
+      return [.976 * dx + .218 * dz, h - bed(stationZ + 64) - .07, .976 * dz - .218 * dx - 89];
+    }
     const [u, v] = frame.local(x, z);
     return id === 'buckhead' ? [-v, h - zero, u] : [v, h - zero, -u];
   }
@@ -48,6 +56,11 @@ const preview: Fixture = (params, low, night) => {
     return { m, setNight };
   }
   const form = params.get('form');
+  if (reference) {
+    const { m, setNight } = mesh('Lindbergh survey', drawLindbergh);
+    setNight(!!night.value);
+    return { title: 'Lindbergh in City', meshes: [m], setNight };
+  }
   const station = mesh(id === 'buckhead' ? 'Buckhead survey' : 'Lenox survey', face => {
     if (form === 'city') drawPlatform(face, id, rail, !low);
     else if (form === 'far') drawFar(face, id, rail);

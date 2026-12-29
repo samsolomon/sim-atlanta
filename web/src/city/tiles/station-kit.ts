@@ -133,25 +133,38 @@ export type Kit = ReturnType<typeof kit>;
 
 /** The island between two boarding lips. Its edges follow each track. */
 export function island(k: Kit, locate: ReturnType<typeof railLocator>, half: number, cuts: number[],
-  paving: (u: number) => string, lights: number[] = []) {
-  // Peaks at 3.2. Lindbergh reaches 5.15, but on darker tile: these pale
-  // pavers wash out to white there.
-  const light = (u: number) => lights.length
-    ? .8 + 2.4 / (1 + (Math.min(...lights.map(l => Math.abs(u - l))) / 4) ** 2) : 0;
-  const stations = [...new Set([-half, ...cuts.filter(u => Math.abs(u) < half), half])].sort((a, b) => a - b)
-    .map(u => {
-      const [a, b] = locate(u);
-      return { u, a: a.v + lip, b: b.v - lip, bed: (a.bed + b.bed) / 2, top: (a.head + b.head) / 2 + CAR_FLOOR };
-    });
+  paving: (u: number) => string, lights: number[] = [], litEdges = true) {
+  // A pool of 2.1 under each lamp, falling to about .25 halfway between.
+  // Lindbergh peaks at 5.15 on darker tile. These pavers are pale.
+  const light = (u: number) => 2.1 / (1 + (Math.min(...lights.map(l => Math.abs(u - l))) / 1.4) ** 2);
+  const sorted = (n: number[]) => [...new Set([-half, ...n.filter(u => Math.abs(u) < half), half])].sort((a, b) => a - b);
+  const stations = sorted(cuts).map(u => {
+    const [a, b] = locate(u);
+    return { u, a: a.v + lip, b: b.v - lip, bed: (a.bed + b.bed) / 2, top: (a.head + b.head) / 2 + CAR_FLOOR };
+  });
+  // Split the paving under each lamp and halfway to the next, on the same
+  // chords as the sides, so a pool can end without opening a seam.
+  const pools = lights.flatMap((l, i) => i ? [(l + lights[i - 1]) / 2, l] : [l]);
   for (let i = 1; i < stations.length; i++) {
     const s = stations[i - 1], t = stations[i];
-    const y = (p: 'bed' | 'top', rise = 0) => (u: number) => (u === s.u ? s : t)[p] + rise;
-    const ring = (inset: number): [number, number][] => [[s.u, s.a + inset], [t.u, t.a + inset], [t.u, t.b - inset], [s.u, s.b - inset]];
-    const gain: Gain = lights.length ? [light(s.u), light(t.u), light(t.u), light(s.u)] : 0;
-    k.prism(ring(0), y('bed'), y('top'), '#b7b2a5', { top: false, sides: [0, 2, ...i === 1 ? [3] : [], ...i === stations.length - 1 ? [1] : []] });
-    k.prism(ring(.45), y('bed'), y('top'), paving((s.u + t.u) / 2), { sides: [], gain });
-    for (const [p, q, d] of [[s.a, t.a, .45], [s.b, t.b, -.45]] as const)
-      k.prism([[s.u, p], [t.u, q], [t.u, q + d], [s.u, p + d]], y('bed'), y('top'), '#e4e0d2', { sides: [], gain });
+    const mix = (p: 'a' | 'b' | 'bed' | 'top', u: number) => s[p] + (t[p] - s[p]) * (u - s.u) / (t.u - s.u);
+    const y = (p: 'bed' | 'top') => (u: number) => mix(p, u);
+    const ring = (u: number, e: number, from: 'a' | 'b', w0: number, to: 'a' | 'b', w1: number): [number, number][] =>
+      [[u, mix(from, u) + w0], [e, mix(from, e) + w0], [e, mix(to, e) + w1], [u, mix(to, u) + w1]];
+    const lit = (u: number, e: number): Gain => lights.length ? [light(u), light(e), light(e), light(u)] : 0;
+    k.prism(ring(s.u, t.u, 'a', 0, 'b', 0), y('bed'), y('top'), '#b7b2a5', { top: false, sides: [0, 2, ...i === 1 ? [3] : [], ...i === stations.length - 1 ? [1] : []] });
+    const parts = [s.u, ...pools.filter(u => u > s.u + .3 && u < t.u - .3), t.u];
+    const edge = (u: number, e: number, gain: Gain) => {
+      k.prism(ring(u, e, 'a', 0, 'a', .45), y('bed'), y('top'), '#e4e0d2', { sides: [], gain });
+      k.prism(ring(u, e, 'b', 0, 'b', -.45), y('bed'), y('top'), '#e4e0d2', { sides: [], gain });
+    };
+    for (let j = 1; j < parts.length; j++) {
+      const [u, e] = [parts[j - 1], parts[j]];
+      k.prism(ring(u, e, 'a', .45, 'b', -.45), y('bed'), y('top'), paving((s.u + t.u) / 2), { sides: [], gain: lit(u, e) });
+      if (litEdges) edge(u, e, lit(u, e));
+    }
+    // Low keeps its long edge strips at one even level.
+    if (!litEdges) edge(s.u, t.u, lights.length ? .5 : 0);
   }
   return stations;
 }

@@ -85,7 +85,7 @@ export function drawPlatform(face: Face, id: SiteId, rail: RailSection, high: bo
   const paving = (u: number) => id === 'lenox' ? '#ba9b7c' :
     Math.floor((u + half) / (high ? 5 : 10)) % 2 ? '#c99a86' : '#c9c3b6';
   return island(kit(face, frame), railLocator(route, rail, frame), half, cutsEvery(half, high ? 5 : 10), paving,
-    id === 'buckhead' ? [...sites.buckhead.lights] : []);
+    id === 'buckhead' ? [...sites.buckhead.lights] : [], high);
 }
 
 /** Masses only, for cameras past 800 m. */

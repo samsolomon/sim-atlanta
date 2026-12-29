@@ -59,7 +59,7 @@ Checked against `railSection` at `a0ab9aad3`: both stations build and the heads 
 | Form | Buckhead Low / High | Lenox Low / High |
 | --- | ---: | ---: |
 | Far, measured | 74 / 74 | 84 / 84 |
-| Near now, measured | 164 / 324 | 0 / 0, drawn by the underground outline |
+| Near now, measured | 228 / 504 | 0 / 0, drawn by the underground outline |
 | Near after Sam's answer, cap | 1,750 / 3,900 | 1,400 / 3,000 |
 
 | View | Triangles at the caps, Low / High |
@@ -71,20 +71,24 @@ Checked against `railSection` at `a0ab9aad3`: both stations build and the heads 
 
 Lenox far is 84, not the 60 first quoted, and still under the 100 limit. The design adds 0 draws, programs and textures because it joins the North Line batch. That is not measured in City. One indexed copy is about 48 B per triangle. The caps plus both far forms come to about 0.30 MiB Low and 0.65 MiB High with the upload copy.
 
-The review mocks of the full layouts measure 1,570 / 3,180 at Buckhead and 776 / 1,662 at Lenox, inside the caps.
+The review mocks of the full layouts measure 1,634 / 3,360 at Buckhead and 776 / 1,662 at Lenox, inside the caps.
 
 ## Night light
 
-The coordinator asked for a brighter Buckhead platform whichever layout Sam picks. `drawPlatform` now lights the paving from 18 points in `sites.buckhead.lights`, using the existing vertex-colour lamps. The strongest pool is 3.2. Lindbergh's 5.15 was tried first and washed these paler pavers out to near white. The triangle counts are unchanged. The points follow the survey layout, so they move if Sam picks the Lab layout. Canopy undersides, the vault and lamp rims are lit in the review mock only. [Platform-level night views](../log/buckhead-stations/buckhead-night.jpg) show them, Lab model on the left and survey layout on the right, with one day view of the roofed bays at the bottom.
+`drawPlatform` lights the Buckhead paving from 18 points in `sites.buckhead.lights`, using the existing vertex-colour lamps. Each pool peaks at 2.1 under its lamp and falls to about 0.25 halfway across an 8 m gap. The first version was one even strip at up to 3.2, brighter than its surroundings. The paving now splits under each lamp and halfway to the next, as at Lindbergh. Low keeps its edge strips at an even 0.5 to save triangles. The points follow the survey layout, so they move if Sam picks the Lab layout.
+
+[Beside City's Lindbergh platform](../log/buckhead-stations/buckhead-lindbergh-night.jpg), High, same cameras and night light. Both are drawn in the Lab, not in City. Canopy undersides, the vault and lamp rims are lit in the review mock only. The vault was turned down from 5 to 1.2 because it outshone the platform from 150 m.
 
 ## Checks, 28 December 2026
 
+- These ran again after the pooled night light, 28 December 2026.
 - Station tests 10 of 10, rail-kit tests 162 of 162, both type checks clean.
-- `CHECK_STRIP_OFF=1` build passed: 45 outputs, 0 leaks. The last run took 31 s in the lock with the tests, 19:05:36 to 19:06:07 EST, untimed, on the final code. The other lock jobs were one earlier check run (27 s) and four further untimed render jobs, the first of which failed on Lenox. Their durations were not logged.
+- `CHECK_STRIP_OFF=1` build passed: 45 outputs, 0 leaks. The last run took 30 s in the lock with the tests, 19:17:43 to 19:18:13 EST, untimed. Only test tolerances changed after it. The other lock jobs were one earlier check run (27 s) and four further untimed render jobs, the first of which failed on Lenox. Their durations were not logged.
 
 ## Not checked
 
 - No City view, ground audit or `test:perf`: nothing is wired in, and the yields need the shared strip rebake.
+- The ground audit and a City view wait for the track.
 - Lenox was not rendered again after the shared lamp heads gained lit rims.
 - The full test suite was not run. The strip-bundle, ghost-station and North Line tests passed before the night light change.
 - Draws, programs and heap in City are design figures, not measurements.

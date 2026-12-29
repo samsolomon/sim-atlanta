@@ -14,10 +14,12 @@ it('keeps a 130 mm gap to both tracks and sits on the train floor', () => {
     for (let i = 0; i < position.length; i += 3) {
       const [u, v] = frames[id].local(position[i], position[i + 2]), [a, b] = locate(u);
       const top = (a.head + b.head) / 2 + CAR_FLOOR;
-      expect(v - a.v).toBeGreaterThanOrEqual(lip - 1e-3);
-      expect(b.v - v).toBeGreaterThanOrEqual(lip - 1e-3);
-      if (Math.abs(position[i + 1] - top) < 1e-6 && Math.min(v - a.v, b.v - v) < lip + 1e-3) edges++;
-      else expect(position[i + 1]).toBeLessThan(top + 1e-6);
+      // Pool cuts lie on the platform's own chords, so between samples they
+      // show its true sag: up to 4.3 mm sideways and .13 mm in height.
+      expect(v - a.v).toBeGreaterThanOrEqual(lip - 5e-3);
+      expect(b.v - v).toBeGreaterThanOrEqual(lip - 5e-3);
+      if (Math.abs(position[i + 1] - top) < 1e-3 && Math.min(v - a.v, b.v - v) < lip + 5e-3) edges++;
+      else expect(position[i + 1]).toBeLessThan(top + 1e-3);
     }
     expect(edges).toBeGreaterThan(30);
   }
@@ -115,13 +117,18 @@ it('holds a form through small camera moves', () => {
   expect(stationForm(901, 'near')).toBe('far');
 });
 
-it('lights the whole Buckhead platform at night without washing out the paving', () => {
+it('pools light under each Buckhead lamp with darker paving between', () => {
+  const { lights } = sites.buckhead;
   for (const high of [false, true]) {
-    const { lamps } = collect(f => drawPlatform(f, 'buckhead', rails(), high));
-    const gains = lamps.flatMap(l => l.gain as number[]);
-    // The paving and both edge strips, in every bay.
-    expect(lamps).toHaveLength(3 * (high ? 32 : 16));
-    expect(Math.min(...gains)).toBeGreaterThan(1.3);
-    expect(Math.max(...gains)).toBeLessThanOrEqual(3.2);
+    const { lamps, position } = collect(f => drawPlatform(f, 'buckhead', rails(), high));
+    const gains = lamps.flatMap(l => typeof l.gain === 'number' ? Array<number>(4).fill(l.gain) : l.gain);
+    // Match each lit corner to its place along the platform.
+    const at = lamps.flatMap(l => [0, 1, 2, 3].map(k => frames.buckhead.local(position[3 * (l.first + k)], position[3 * (l.first + k) + 2])[0]));
+    const near = (u: number) => Math.max(...gains.filter((_, i) => Math.abs(at[i] - u) < .35));
+    expect(Math.max(...gains)).toBeLessThanOrEqual(2.1);
+    for (const [i, l] of lights.entries()) {
+      expect(near(l)).toBeGreaterThan(1.9);
+      if (i) expect(near((l + lights[i - 1]) / 2)).toBeLessThan(near(l) / 3);
+    }
   }
 });
