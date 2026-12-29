@@ -48,6 +48,10 @@ The spine skylight's thin glazing bars are in the lit set, so it glows faintly: 
 
 [The entrance at 17:55](../log/lenox-square-city/06-entrance-dusk.jpg), both tiers, same camera. Nothing clips to white and the name reads, but the entrance stone and glass merge into one flat, saturated amber, on Low most of all, where only the fewer mullions separate them. The kit sends every lit face to one colour. A per-face strength or keeping each face's own tint would mend it; that is a shared-kit change, not made here.
 
+## Public Models view
+
+The skylight change is in the shared Lab builder, so it also shows in the Models view that visitors can open (`/?view=models&v=lenox-square`, Night on), unlike the rest of this branch. [Both tiers](../log/lenox-square-city/07-models-night.jpg): the bars read as thin dotted lines, dimmer than the entrance. It takes effect with a `web/dist` rebuild and deploy.
+
 ## Street-level joins
 
 [Four sides at 150 to 200 m](../log/lenox-square-city/05-street-joins.jpg), High, day. No wall, deck or the entrance floats over the ground. The entrance glass starts up to about 0.9 m below grade, which does not show. The model has no other doors. The pale ledges at wall foots are the old shells (see below). 150 m is City's closest orbit.
