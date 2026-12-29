@@ -15,7 +15,20 @@ STAND = 2           # metres a building has to rise above the lid to be drawn on
 
 
 def polygons(g):
-    return [q for q in sh.get_parts(sh.set_precision(g, .01)) if q.geom_type == 'Polygon' and q.area >= LEAST]
+    """The parts worth drawing, none with a hole: the bake draws a footprint's outer ring only."""
+    out = []
+    for q in sh.get_parts(sh.set_precision(g, .01)):
+        if q.geom_type != 'Polygon' or q.area < LEAST:
+            continue
+        if not q.interiors:
+            out.append(q)
+            continue
+        # Cut across the first hole. Each side has at least one hole fewer.
+        a, b, c, d = q.bounds
+        x = round(q.interiors[0].centroid.x, 2)
+        for half in (sh.box(a-1, b-1, x, d+1), sh.box(x, b-1, c+1, d+1)):
+            out += polygons(q.intersection(half))
+    return out
 
 
 def stand(footprint, height, placed):

@@ -1,9 +1,11 @@
 """Buildings on the Financial Center lid. No network and no survey archive."""
 import csv
 import inspect
+import json
 import unittest
 from pathlib import Path
 
+import numpy as np
 import shapely as sh
 
 import tile_strip
@@ -64,6 +66,35 @@ class LidTest(unittest.TestCase):
                         self.assertTrue(inside, (r['s'], off))
                         seen += 1
         self.assertGreater(seen, 100)
+
+    def test_every_mouth_and_its_approach_are_clear_from_wall_to_wall(self):
+        afc = json.loads((Path(__file__).parent.parent/'prototypes/ga400/afc.json').read_text())
+        self.assertTrue(LID.contains(sh.Point(2367.019, -10176.737)))      # five metres inside the south mouth
+        seen = 0
+        for c in afc['channels']:
+            axis = np.array(c['axis'])
+            ahead, behind = (2*p-q for p, q in ((axis[0], axis[1]), (axis[-1], axis[-2])))
+            line = sh.LineString([*(c['before'] or [ahead]), *axis, *(c['after'] or [behind])])
+            start = line.project(sh.Point(axis[0]))
+            for mouth in (start, start+sh.LineString(c['axis']).length):
+                for s in np.arange(-10, 10.1, 1):
+                    p, a, b = (np.array(line.interpolate(mouth+s+d).coords[0]) for d in (0, -.5, .5))
+                    v = (b-a)/np.hypot(*(b-a))
+                    for across in np.linspace(-c['width']/2, c['width']/2, 7):
+                        q = p+across*np.array([v[1], -v[0]])
+                        self.assertTrue(LID.contains(sh.Point(q)), (c['id'], s, across))
+                        seen += 1
+        self.assertGreater(seen, 1000)
+
+    def test_a_building_all_round_the_lid_leaves_it_open(self):
+        podium = sh.box(2200, -10380, 2410, -10140)
+        out = stand(podium, 14.8, [(podium, GROUND, None)])
+        # The bake draws outer rings only, so a hole would be roofed over.
+        self.assertFalse(any(len(q.interiors) for q, *_ in out))
+        drawn = [sh.Polygon(q.exterior) for q, *_ in out]
+        self.assertLess(sum(q.intersection(LID).area for q in drawn), .5)
+        self.assertAlmostEqual(sum(q.area for q in drawn), podium.difference(LID).area, delta=5)
+        self.assertEqual({p[1:] for p in out}, {(GROUND, None)})
 
     def test_the_bake_seats_every_building_through_the_rule(self):
         bake = inspect.getsource(tile_strip._bake)
