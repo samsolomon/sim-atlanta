@@ -2,6 +2,8 @@
 import csv
 import gzip
 import json
+import os
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -9,7 +11,12 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).parent.parent/'prototypes/ga400'
-ROAD, WALL = (23, 24, 28), (149, 141, 124)
+sys.path.append(str(HERE))
+import piers  # noqa: E402
+# Where each drawn road begins in the south.
+START = {'sb': -7180, 'nb': -7180}
+ROAD, WALL, UNDER, PANELS = (23, 24, 28), (149, 141, 124), (99, 91, 79), (27, 27, 26)
+GRASS = (-1, -1, -1)     # the tops of the walls, which wear the ground's own paint
 
 
 def load():
@@ -18,7 +25,9 @@ def load():
         i, j = map(int, key.split('/')[1:])
         v = np.array(m['v']).reshape(-1, 9)
         p = v[:, :3]/40+(800*i-30600-300, -100+323.8, 800*j-32100-300)
-        out[key] = p[np.array(m['idx']).reshape(-1, 3)], v[np.array(m['idx'])[::3], 6:], v
+        tri, colour = p[np.array(m['idx']).reshape(-1, 3)], v[np.array(m['idx'])[::3], 6:]
+        top = np.array(m.get('bank', []), float).reshape(-1, 3, 3)/40+(800*i-30600-300, -100+323.8, 800*j-32100-300)
+        out[key] = np.concatenate([tri, top]), np.concatenate([colour, np.full((len(top), 3), GRASS)]), v
     return out
 
 
@@ -41,8 +50,9 @@ class Mainline(unittest.TestCase):
         tri = np.concatenate([c[0] for c in cls.cells.values()])
         colour = np.concatenate([c[1] for c in cls.cells.values()])
         cls.road = tri[(colour == ROAD).all(1)]
-        cls.wall = tri[(colour == WALL).all(1)]
-        paint = ~((colour == ROAD) | (colour == WALL) | (colour == (99, 91, 79))).all(1)
+        cls.wall = tri[((colour == WALL) | (colour == PANELS)).all(1)]
+        cls.under = tri[(colour == UNDER).all(1)]
+        paint = ~((colour == ROAD) | (colour == WALL) | (colour == PANELS) | (colour == UNDER) | (colour == GRASS)).all(1)
         cls.paint = tri[paint]
         with (HERE/'median.csv').open() as f:
             cls.rows = [{k: float(v) for k, v in r.items() if v and not k.endswith('tier')} for r in csv.DictReader(f)]
@@ -62,11 +72,8 @@ class Mainline(unittest.TestCase):
                     seen += 1
             self.assertGreater(seen, 900)
 
-    def test_the_road_is_there_along_its_whole_length_on_the_ground(self):
+    def test_the_road_is_there_along_its_whole_length(self):
         """Walks both mapped roads across every square, so losing any one square leaves a hole."""
-        bridges = [np.array(w['pts']) for w in json.loads((HERE/'axes.json').read_text()).values()
-                   if w['tags'].get('ref') == 'GA 400' and w['tags'].get('bridge')]
-        spans = [a+(b-a)*t for w in bridges for a, b in zip(w, w[1:]) for t in np.linspace(0, 1, 40)]
         with (HERE/'carriageways.csv').open() as f:
             rows = [(r['run'], *(float(r[k]) for k in ('x', 'z', 'tread'))) for r in csv.DictReader(f)]
         points = []
@@ -75,8 +82,7 @@ class Mainline(unittest.TestCase):
             way = np.gradient(line[:, :2], axis=0)
             way /= np.hypot(*way.T)[:, None]
             for (x, z, y), (u, v) in zip(line, way):
-                # The bridges and everything south of them come with their own change.
-                if z < -7455 and np.hypot(*(np.array(spans)-(x, z)).T).min() > 12:
+                if z < START[run]:
                     points += [(x-v*across, z+u*across, y) for across in (-3, 0, 3)]
         self.assertGreater(len(points), 2300)
 
@@ -154,11 +160,144 @@ class Mainline(unittest.TestCase):
                 edge = lambda m, at: {tuple(q) for q in np.delete(m[m[:, axis] == at], axis, 1).tolist()}
                 self.assertEqual(edge(v, 1100*40), edge(w, 300*40), (key, other))
 
-    def test_the_join_square_carries_no_near_road_and_the_rest_stays_lean(self):
-        self.assertNotIn('0/41/31', self.cells)
-        size = sorted(len(c[0]) for c in self.cells.values())
-        self.assertLess(size[-1]+size[-2], 4700)
-        self.assertLess(sum(size), 10600)
+    def test_the_bridges_carry_on_from_the_road_and_keep_their_undersides(self):
+        axes = json.loads((HERE/'axes.json').read_text())
+        seen = 0
+        for v in axes.values():
+            if v['tags'].get('ref') != 'GA 400' or v['tags'].get('highway') != 'motorway' or not v['tags'].get('bridge'):
+                continue
+            for a, b in zip(np.array(v['pts']), np.array(v['pts'])[1:]):
+                x, z = ((a+b)/2)[:2]
+                road, under = heights(self.road, x, z), heights(self.under, x, z)
+                self.assertTrue(len(road), (x, z))
+                self.assertTrue(len(under), (x, z))
+                self.assertGreater(road.max()-under.min(), .5)
+                seen += 1
+        self.assertEqual(seen, 17)
+
+    def detached(self, wall):
+        """Columns whose top is off the deck or whose foot is off the ground, and how many there are."""
+        ground = json.loads((HERE/'piers.json').read_text())['ground']
+        found, bad = piers.columns(wall), []
+        for (x, z), faces in found.items():
+            low, high = faces[:, :, 1].min(), faces[:, :, 1].max()
+            area = np.linalg.norm(np.cross(faces[:, 1]-faces[:, 0], faces[:, 2]-faces[:, 0]), axis=1).sum()/2
+            self.assertAlmostEqual(area/(high-low), 2*(1.2+1.6), delta=.1, msg=(x, z))
+            under = heights(self.under, x, z)
+            # The pack keeps 2.5 cm steps, so a top may stop two of them short of the slab.
+            if not len(under) or not -.06 < high-under.min() < .5:
+                bad.append(('top', x, z))
+            at = min(ground, key=lambda g: np.hypot(g[0]-x, g[1]-z))
+            self.assertLess(np.hypot(at[0]-x, at[1]-z), .5, 'Run piers.py: no ground level for this column')
+            if not low < at[2]:
+                bad.append(('foot', x, z))
+        return bad, len(found)
+
+    def test_every_column_reaches_a_deck_and_the_ground(self):
+        bad, count = self.detached(self.wall)
+        self.assertEqual((bad, count), ([], 18))
+
+    def test_a_column_off_the_deck_or_the_ground_is_caught(self):
+        for (x, z), faces in piers.columns(self.wall).items():
+            foot = min(json.loads((HERE/'piers.json').read_text())['ground'], key=lambda g: np.hypot(g[0]-x, g[1]-z))
+            low, high = faces[:, :, 1].min(), faces[:, :, 1].max()
+            top, raised = faces.copy(), faces.copy()
+            top[:, :, 1][faces[:, :, 1] > high-.05] -= .5
+            raised[:, :, 1][faces[:, :, 1] < low+.05] = foot[2]+.1
+            if high-foot[2]-.1 > 3:
+                self.assertEqual(self.detached(raised)[0], [('foot', *next(iter(piers.columns(raised))))])
+            self.assertEqual(self.detached(top)[0], [('top', *next(iter(piers.columns(top))))])
+
+    @unittest.skipUnless(os.environ.get('STRIP_WORLD'), 'needs a baked strip world')
+    def test_the_ground_under_the_columns_is_the_bakes(self):
+        for x, z, low, high in json.loads((HERE/'piers.json').read_text())['ground']:
+            np.testing.assert_allclose(piers.level(os.environ['STRIP_WORLD'], x, z), (low, high), atol=.15, err_msg=str((x, z)))
+
+    @unittest.skipUnless(os.environ.get('STRIP_WORLD'), 'needs a baked strip world')
+    def test_each_wall_top_meets_the_drawn_ground_at_its_back(self):
+        # It once hung up to 3 m over notches in the 5 m ground between two stations.
+        sys.path.append(str(HERE))
+        from section import Ground
+        ground, seen = Ground(os.environ['STRIP_WORLD']), 0
+        for w in json.loads((HERE/'walls.json').read_text())['walls']:
+            q = np.array(w['points'])
+            if 1850 <= q[0, 0] < 2045:
+                continue
+            for a, b in zip(q, q[1:]):
+                for t in np.arange(0, 1, .2):
+                    x, z, y = (a+(b-a)*t)[5:]
+                    self.assertLess(y-ground(x, z), .7, (w['run'], a[0], t))
+                    seen += 1
+        self.assertGreater(seen, 900)
+
+    def test_packing_the_walls_again_gives_the_archives_ground_and_no_marker_colours(self):
+        import mainline_pack as pack
+        archive = json.loads(gzip.decompress((HERE/'mainline.json.gz').read_bytes()))
+        again = pack.split(pack.retaining(json.loads((HERE/'walls.json').read_text())['walls']))
+        banks = {k: m['bank'] for k, m in again.items() if 'bank' in m}
+        self.assertEqual(sorted(banks), ['0/40/26', '0/40/27', '0/41/27'])
+        self.assertEqual(banks, {k: m['bank'] for k, m in archive.items() if 'bank' in m})
+        for cells in (again, archive):
+            for key, m in cells.items():
+                colour = np.array(m['v']).reshape(-1, 9)[:, 6:]
+                self.assertTrue(((colour >= 0) & (colour == colour.astype(int))).all(), key)
+                self.assertGreater(colour.max(1).min(), 1, key)
+
+    def test_the_walls_colours_are_stored_as_linear_light(self):
+        # Screen values written straight in drew the dark panels beige.
+        import mainline_pack as pack
+        from tile_finish import linear
+        self.assertEqual(list(pack.PANELS), linear('5c5c5a'))
+
+    def test_every_view_stays_lean(self):
+        size = {k: len(c[0]) for k, c in self.cells.items()}
+        # Two near squares on Low, and they always touch. 0/41/31 is the join's.
+        pair = max(size[a]+size[b] for a in size for b in size
+                   if a < b and max(abs(int(p)-int(q)) for p, q in zip(a.split('/'), b.split('/'))) == 1)
+        self.assertLess(size['0/41/31'], 2250)
+        self.assertLess(pair, 6500)
+        self.assertLess(sum(size.values()), 16700)     # 16,500 before the walls ran down into the ground
+
+    def test_a_wall_and_its_top_stand_wherever_the_ground_steps_up_to_the_bank(self):
+        tri = np.concatenate([c[0] for c in self.cells.values()])
+        colour = np.concatenate([c[1] for c in self.cells.values()])
+        top = tri[(colour == GRASS).all(1)]
+        seen = 0
+        for w in json.loads((HERE/'walls.json').read_text())['walls']:
+            q = np.array(w['points'])
+            if 1850 <= q[0, 0] < 2045:                          # the Financial Center model's own walls
+                continue
+            for m in (q[1:]+q[:-1])/2:
+                for t in (.1, .5, .9):
+                    x, z, y = m[[1, 2, 4]]+(m[[5, 6, 7]]-m[[1, 2, 4]])*t
+                    level = heights(top, x, z)
+                    # The panel is two triangles, so its middle bends where the heights change quickly.
+                    self.assertTrue(len(level) and np.abs(level-y).min() < (1.2 if t == .5 else .5), (w['run'], m[0], t))
+                # Its face runs from under the road to that top.
+                n = np.cross(self.wall[:, 1]-self.wall[:, 0], self.wall[:, 2]-self.wall[:, 0])
+                flat = np.maximum(np.hypot(n[:, 0], n[:, 2]), 1e-9)
+                off = np.abs(((m[[1, 2]]-self.wall[:, 0][:, [0, 2]])*n[:, [0, 2]]).sum(1))/flat
+                near = np.hypot(*(self.wall.mean(1)[:, [0, 2]]-m[[1, 2]]).T) < 45
+                tall = self.wall[near & (off < .15) & (np.abs(n[:, 1]) < .02*flat)]
+                self.assertTrue(len(tall), (w['run'], m[0]))
+                self.assertLess(tall[:, :, 1].min(), m[3]-.3)
+                self.assertGreater(tall[:, :, 1].max(), m[4]-.3)
+                seen += 1
+        self.assertGreater(seen, 110)
+
+    def test_walls_end_in_the_ground_or_at_the_financial_center(self):
+        walls = json.loads((HERE/'walls.json').read_text())['walls']
+        self.assertGreater(len(walls), 7)
+        for w in walls:
+            q = np.array(w['points'])
+            for end in (q, q[::-1]):
+                if 1840 < end[0, 0] < 2060:
+                    continue
+                rise, away = end[:, 4]-end[:, 3], np.abs(end[:, 0]-end[0, 0])
+                self.assertLess(rise[0], .15, (w['run'], end[0, 0]))
+                # At most 1 in 2.5, over at least 12 m.
+                near = away <= 12
+                self.assertLess((np.diff(rise[near])/np.diff(away[near])).max(), .45, (w['run'], end[0, 0]))
 
     def test_the_corrected_ground_can_be_read_up_to_its_last_node(self):
         sys.path.append(str(HERE))
@@ -168,6 +307,19 @@ class Mainline(unittest.TestCase):
         self.assertEqual(ground(110, -35), 11)
         self.assertEqual(ground(110, -42.5), 6.5)
         self.assertEqual(ground(102.5, -35), 9.5)
+
+    def test_the_strip_stays_shut_until_every_crossing_and_road_end_is_drawn(self):
+        gate = json.loads((Path(__file__).parent/'tile_gate.json').read_text())
+        self.assertEqual(len(gate['crossings']), 13)
+        flags = (Path(__file__).parents[2]/'web/build-flags.ts').read_text()
+        left = [c['name'] for c in gate['crossings'] if not c['drawn']]+[e['name'] for e in gate['openEnds']]
+        self.assertFalse(re.search(r'__CITY_STRIP__: true', flags) and left, left)
+        # GA 400 southbound joins I-85 here. The list follows the packed road: an end leaves it only once road goes on.
+        ends = {tuple(e['at']) for e in gate['openEnds']}
+        self.assertTrue(len(heights(self.road, 2712.9, -7173.5)))
+        self.assertEqual((2712, -7166) in ends, not len(heights(self.road, 2700.4, -7137.8)))
+        i85 = next(c for c in gate['crossings'] if c['name'] == 'I-85 under GA 400')
+        self.assertFalse(i85['drawn'] and (2712, -7166) in ends)
 
 
 if __name__ == '__main__':

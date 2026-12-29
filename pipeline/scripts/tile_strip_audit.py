@@ -97,11 +97,20 @@ def audit(root, original):
             arrays(row['skyline'])
         if shared[str(width)].max() >= np.prod(shape) or shared[row.get('far','far'+str(width))].max() >= len(coarse['p'])//3:
             raise ValueError('Out of range topology')
+        # Ground on the retaining walls: inside its square, facing up, and never over a road or track.
+        bank = arrays(row['bank']) if 'bank' in row else None
+        if bank is not None:
+            q = bank['p'].reshape(-1,3).astype('i4') + [40*x,-12952,40*z]
+            up = bank['n'].reshape(-1,3)[:,1]
+            if len(q)%3 or len(bank['uv']) != 2*len(q) or (bank['p'].reshape(-1,3)[:,[0,2]] > [40*width,40*800]).any() or (up <= 0).any():
+                raise ValueError(('Bad wall top',key))
+            if np.abs(bank['uv'].reshape(-1,2).astype(float)-np.c_[q[:,0]/40+30600,32100-q[:,2]/40]).max() > .51:
+                raise ValueError(('Wall top wears the wrong paint',key))
         for tier in ('high','low'):
             spec = row[tier]
             m = arrays(spec['mesh'])
-            if spec['decoded'] != spec['mesh']['bytes']+row['terrain']['bytes'] or (
-                    spec['triangles']*3 != len(m['idx'])+len(shared[str(width)])):
+            if spec['decoded'] != spec['mesh']['bytes']+row['terrain']['bytes']+(row['bank']['bytes'] if bank else 0) or (
+                    spec['triangles']*3 != len(m['idx'])+len(shared[str(width)])+(len(bank['p'])//3 if bank else 0)):
                 raise ValueError('Cost mismatch')
         pos = g['p'].reshape(*shape,3).astype('i4') + [40*x,-12952,40*z]
         # The road and track levels replace the older median and Lenox portal grades. A node can sit

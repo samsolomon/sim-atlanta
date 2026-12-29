@@ -27,8 +27,8 @@ BALLAST, PAIR = 1.6, 4.5             # half width of one track's ballast, and of
 # Track in the open or on a deck, where the far ground has to stay below the bed. West, then east.
 FAR = {'Red': ('RED', [[(-8106, -12000)]]*2),
        'Gold': ('GOLD', [[(-8659, -10054), (-10339, -12000)], [(-8659, -10048), (-10327, -12000)]])}
-# Bare steps the cuts leave, as stations. The road owner's walls empty this list.
-UNWALLED = [['Mainline banks', 1350, 1750], ['Lenox Road', 2550, 2750]]
+# Bare steps the cuts leave, as stations. Empty since the road pack draws a wall at each one.
+UNWALLED = []
 OPEN = 1190                          # the median is open track from here to the strip edge
 # The sunken court in front of the Financial Center's lobby: COURT, COURT_DEPTH and COURT_EAST in
 # web/scripts/tiles/roads/afc-facade.ts. The survey puts it at 295.9 to 296.3.

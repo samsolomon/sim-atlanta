@@ -1,4 +1,4 @@
-import { Group, type Mesh, type Material, type Object3D } from 'three';
+import { BufferAttribute, Group, type Mesh, type Material, type Object3D } from 'three';
 import { Reader, json, verify, type Backing, type Look, type Ref, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
@@ -40,19 +40,23 @@ function transient(ref: Packet) {
 }
 function bytes(ref: MeshPacket) { return 2 * ref.bytes; }
 
+// Its three attributes and the plain index the page makes for it.
+function bankBytes(ref: MeshPacket) { return ref.bytes + 2 * ref.layout.p[2] / 3; }
+
 function child(row: Row, slot: number, far: boolean, tier: Tier) {
   const width = row.coverage[2] - row.coverage[0];
   const key = far ? row.far ?? 'far' + width : '' + width;
   const detail = row[slot < 2 ? tier : 'low'];
   const terrain = far ? row.coarse : row.terrain;
   const mesh = far ? row.skyline : detail.mesh;
+  const bank = far ? undefined : row.bank;
   const size = far ? 192 : slot < 2 ? detail.width : 512;
   const paint = row.paint[size];
   const image = 4 * size * size;
-  const resident = cost(bytes(terrain) + (mesh ? bytes(mesh) : 0) + image + Math.ceil(image*4/3),
-    (mesh?.layout.idx[2] ?? 0)/3, mesh ? 2 : 1);
-  const extra = image + paint.bytes + (far ? 0 : transient(terrain) + (mesh ? transient(mesh) : 0));
-  return { row, key, terrain, mesh, paint, size, resident, extra };
+  const resident = cost(bytes(terrain) + (mesh ? bytes(mesh) : 0) + (bank ? 2*bankBytes(bank) : 0) + image + Math.ceil(image*4/3),
+    (mesh?.layout.idx[2] ?? 0)/3 + (bank ? bank.layout.p[2]/9 : 0), (mesh ? 2 : 1) + (bank ? 1 : 0));
+  const extra = image + paint.bytes + (far ? 0 : transient(terrain) + (mesh ? transient(mesh) : 0) + (bank ? transient(bank) : 0));
+  return { row, key, terrain, mesh, bank, paint, size, resident, extra };
 }
 
 type Pair = Awaited<ReturnType<Reader['open']>>;
@@ -325,7 +329,7 @@ export class StripRuntime {
           return verify(ref, bundle.slice(offset, offset+ref.bytes));
         };
         const stage = async (item: ReturnType<typeof child>, slot: number) => {
-          const { row, terrain, mesh, paint, key, size } = item;
+          const { row, terrain, mesh, bank, paint, key, size } = item;
           const [data, png, masses] = await together([read(terrain), read(paint), ...(mesh ? [read(mesh)] : [])]);
           this.reader.active(signal);
           const g = geometry(terrain, data, sharedIndices[keys.indexOf(key)]);
@@ -355,6 +359,13 @@ export class StripRuntime {
             const paintSlot = this.host.paint(structuredClone(row), bitmap, slot, overview);
             release.push(() => paintSlot.release());
             place(group, row, g, paintSlot.material, true);
+            if (bank) {
+              const order = new BufferAttribute(Uint16Array.from({ length: bank.layout.p[2]/3 }, (_, i) => i), 1);
+              const top = geometry(bank, await read(bank), order);
+              release.push(() => top.dispose());
+              this.reader.active(signal);
+              place(group, row, top, paintSlot.material, true).name = 'bank/'+row.key;
+            }
           } finally { bitmap.close(); }
         };
         const concurrency = atlas ? 1 : 4;
