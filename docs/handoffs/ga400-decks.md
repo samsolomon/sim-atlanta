@@ -27,6 +27,8 @@ The streets beyond the two decks and the open beams (below) add 2,521 more, the 
 | A lamp on each corner island at Lenox Road | 2050, −10936 · 2059, −10885 · 1980, −10855 · 1973, −10911 |
 | A signal at each of the four stop lines | 2054, −10918 · 1979, −10875 · 1979, −10925 · 2059, −10855 |
 
+**The Low far road (#1419).** That mesh keeps GA 400 always loaded on Low. It was measured on an older pack at 4,844 far triangles, with 1,785 to spare in its worst case. This pack makes it **5,978**, 1,134 more. The street decks are now pale, and that code knew road surface only as asphalt, so it would have thinned the decks and left them out of the ground check. It now treats both as road, with a test.
+
 **Bynum is a garden bridge.** [Photos from 2013](https://roughdraftatlanta.com/2013/09/14/hidden-gems-buckheads-bynum-bridge/) show raised planted beds with a path winding between them. The survey shows a straight deck about 8.3 m wide. The first version drew only the path, 3.6 m wide, as a zigzag. The beds wear the paint of a lawn beside the bridge, so they turn with the season like it. The bridge's small trees, arched mesh fences and lamps are not drawn.
 
 **Room.** Measured from the slab's underside, with a train 4.25 m above its bed. The inventory lists 5.28 m over the road at Lenox and 7.31 m at Peachtree, so the real girders are deeper than the drawn 0.85 m. With 1.5 m of structure Lenox would leave about 1.3 m over a train.
