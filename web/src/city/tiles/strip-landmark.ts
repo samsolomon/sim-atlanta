@@ -22,7 +22,7 @@ export interface StripLandmarkSpec {
 }
 export interface StripForm {
   /** Float position, byte normal, half-float colour and aSurface, unindexed. With aStyle and aBase as well, the
-   * form draws with the strip buildings' own material after dark, which lights windows in the walls it marks. */
+   * form draws with the strip buildings' shader after dark, which lights windows in the walls it marks. */
   geometry: BufferGeometry;
   /** Vertices that light after dark. */
   lit: ArrayLike<number>;
@@ -45,7 +45,7 @@ export class StripLandmark extends LOD {
   private disposed = false;
   constructor(private readonly spec: StripLandmarkSpec, private readonly night: { value: number },
       private readonly selection: Selection, planes: Plane[] | null, private readonly now = () => performance.now(),
-      private readonly masses?: Material) {
+      private readonly windows?: Material) {
     super();
     this.name = 'Strip landmark ' + spec.id;
     this.position.fromArray(spec.origin);
@@ -102,7 +102,7 @@ export class StripLandmark extends LOD {
     if (level === form.level) return;
     form.level = level;
     // Its program is the one the buildings around already use, and the walls keep their own colour in it.
-    if (form.windows && this.masses) mesh.material = level > 0 ? this.masses : this.material;
+    if (form.windows && this.windows) mesh.material = level > 0 ? this.windows : this.material;
     if (!form.lit.length) return;
     const colour = mesh.geometry.getAttribute('color') as BufferAttribute;
     for (let i = 0; i < form.lit.length; i++) {
