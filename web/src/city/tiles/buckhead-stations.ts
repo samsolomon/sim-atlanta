@@ -49,6 +49,7 @@ export const sites = {
     route: 'GOLD', name: 'Lenox', half: 87, stops: ['906827', '908717'],
     centre: [3143, -10205] as const, level: y(278), bearing: 58.4, // u northeast, v southeast
     plaza: { u0: -70, u1: 28, v: 19, top: y(289.55) },
+    lamps: [-44, -28, -12, 4, 20], // Low keeps every other one
     lower: y(283.1), // bus level beside the plaza
     street: y(289.4), // East Paces Ferry Road
     roof: { u0: -185, u1: -128, v0: -11, v1: 14, top: y(288.05) },
@@ -201,7 +202,7 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
   k.box(p.u0, p.u1, -p.v, p.v, base + 5, p.top, pale, { top: false, under: true });
   // Paving between the glazed roofs, with a soft pool under each lamp that
   // fades out by the centre line. Weaker than the platform at Buckhead.
-  const lamps = high ? [-44, -28, -12, 4, 20] : [-44, -12, 20], tile = '#d8d1c2';
+  const lamps = s.lamps.filter((_, i) => high || i % 2 === 0), tile = '#d8d1c2';
   const pool = (u: number) => 1.6 / (1 + (Math.min(...lamps.map(l => Math.abs(u - l))) / 3) ** 2);
   const cuts = [p.u0, ...lamps.flatMap((l, i) => i ? [(l + lamps[i - 1]) / 2, l] : [l]), p.u1];
   k.sheet(p.u0, p.u1, -p.v, -9.6, p.top, tile);
@@ -293,10 +294,9 @@ export function drawFar(face: Face, id: SiteId, rail: RailSection) {
   const frame = frames[id], k = kit(face, frame);
   if (id === 'lenox') {
     const s = sites.lenox;
-    k.box(s.plaza.u0, s.plaza.u1, -s.plaza.v, s.plaza.v, s.lower - .5, s.plaza.top, concrete, { top: false });
-    // One pool along the lamps, fading to the centre line as the near ones do.
-    for (const [v0, v1, light] of [[-s.plaza.v, -9.6, 0], [-9.6, 0, .9], [0, s.plaza.v, 0]])
-      k.sheet(s.plaza.u0, s.plaza.u1, v0, v1, s.plaza.top, '#cfc8ba', light && [light, light, 0, 0]);
+    k.box(s.plaza.u0, s.plaza.u1, -s.plaza.v, s.plaza.v, s.lower - .5, s.plaza.top, concrete, { top: '#cfc8ba' });
+    // One lit face under each lamp, in the plaza's own paint so it hides by day.
+    for (const u of s.lamps) k.sheet(u - .7, u + .7, -9, -6, s.plaza.top + .3, '#cfc8ba', 18);
     k.box(s.roof.u0, s.roof.u1, s.roof.v0, s.roof.v1, s.lower - .5, s.roof.top, concrete, { top: brown });
     for (const [i, c] of s.crowns.entries()) {
       k.box(c.u0, c.u1, c.v0, c.v1, c.base - (i ? .5 : 6.4), c.eave, concrete, { top: false });
@@ -315,7 +315,7 @@ export function drawFar(face: Face, id: SiteId, rail: RailSection) {
     const a = at(p), b = at(q);
     return (u: number) => a + (b - a) * (u - p) / (q - p) + rise;
   };
-  k.sheet(-s.half, -9.5, -3.9, 3.9, line(-s.half, -9.5, 1.12), '#c9b0a2', 1.8);
+  k.sheet(-s.half, -9.5, -3.9, 3.9, line(-s.half, -9.5, 1.12), '#d7c0ad', 1.35);
   const { trench: t, hall: h } = s;
   for (const side of [-1, 1])
     k.prism([[t.u0, side * t.v], [t.u1, side * t.v], [t.u1, side * (t.v + .4)], [t.u0, side * (t.v + .4)]],

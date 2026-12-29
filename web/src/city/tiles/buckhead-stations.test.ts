@@ -122,7 +122,7 @@ it('prices both forms inside the sheets Sam approved', () => {
   const count = (id: SiteId, form: 'near' | 'far', high: boolean) => collect(f => drawStation(f, id, rails(), form, high));
   // Near on Low and High, then far. Buckhead's far form has the five pyramids
   // on their light bands, and Lenox's has its street doors.
-  const caps = { buckhead: [1570, 3180, 154], lenox: [776, 1662, 74] };
+  const caps = { buckhead: [1570, 3180, 154], lenox: [776, 1662, 80] };
   for (const id of ids) {
     const far = count(id, 'far', false).triangles;
     const near = [false, true].map(high => count(id, 'near', high));
@@ -139,14 +139,18 @@ it('keeps the lights on past the swap, in paints the near form lights too', () =
       return m.lamps.map(l => ({ colour: m.colour[l.first], u: frames[id].local(m.position[12 * l.first / 4], m.position[12 * l.first / 4 + 2])[0] }));
     };
     const far = lit('far', false), near = new Set([...lit('near', false), ...lit('near', true)].map(l => l.colour));
-    // One averaged paint each stands for the banded or tiled paving.
-    for (const { colour } of far) expect([...near, '#c9b0a2', '#cfc8ba']).toContain(colour);
+    // Two averaged paints: Buckhead's banded paving, warmed toward the lamps, and Lenox's plaza.
+    for (const { colour } of far) expect([...near, '#d7c0ad', '#cfc8ba']).toContain(colour);
     const glow = (colour: string) => far.filter(l => l.colour === colour);
     if (id === 'buckhead') {
       expect(glow('#d9cfae').length).toBe(20);                    // four sides of five pyramids
-      expect(glow('#c9b0a2').length).toBe(1);                     // the open platform
+      expect(glow('#d7c0ad').length).toBe(1);                     // the open platform
       expect(glow('#5d7480').length).toBe(10);                    // the hall and both walks
-    } else expect(['#4a5f69', '#33424a', '#d9b98a', '#cfc8ba'].map(c => glow(c).length)).toEqual([8, 8, 1, 1]);
+    } else {
+      expect(['#4a5f69', '#33424a', '#d9b98a'].map(c => glow(c).length)).toEqual([8, 8, 1]);
+      // A point of light at each of the five plaza lamps.
+      expect(glow('#cfc8ba').map(l => Math.round(l.u - .7))).toEqual([-44, -28, -12, 4, 20]);
+    }
   }
 });
 
