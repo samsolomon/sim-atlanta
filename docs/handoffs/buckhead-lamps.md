@@ -4,7 +4,7 @@ Refs #1309 #1228 #1244. Branch `samsolomon/buckhead-lamps`. Built to the coordin
 
 ## What is in it
 
-- **Lamps:** main streets and GA 400 (outer shoulders only), in Midtown's shape and colours. 1,066 spots.
+- **Lamps:** main streets and GA 400 (outer shoulders only), in Midtown's shape and colours. 1,051 spots.
 - **Signals:** 50 controllers and 118 heads from 104 mapped OpenStreetMap signals, on Peachtree, Piedmont and Lenox Road only. Nearest the camera first. Timing and posts are illustrative.
 - **One mesh** on the strip's mass material: one draw, no new program, no shadows.
 - **Caps, nearest first:** Low 100 lamps (2,000 triangles) and 33 heads (792). High 545 lamps (11,990) and 100 heads (2,400).
@@ -18,6 +18,8 @@ Bake 1's pack, on a throwaway tree of the bake commit plus this change. Before a
 - **Streets and GA 400 stay nearly black at night.** Lamp heads glow, but there are no ground pools. Low has none by order. High pools are not built, because I have not shown they add no program.
 - The glow is a little whiter than Midtown's warm head.
 - "Some ground colours couldn't load" shows before and after alike, in this test pack.
+- The stills were taken before the last two fixes (colour upload after a camera move; 15 spots moved off road paint). A later still after three camera moves shows the right colours.
+- No Buckhead lamp or signal shows from the Midtown side: they stand only on the strip's sharp squares.
 
 ## Price, measured (Studio, 1280 x 800, before to after)
 
@@ -29,20 +31,32 @@ Bake 1's pack, on a throwaway tree of the bake commit plus this change. Before a
 | JS heap after collection | 107 to 108 MB | 112 to 113 MB | 210 to 211 MB | 220 to 221 MB |
 | Array buffers | +0.1 MB | +0.6 MB | +0.2 MB | +1.1 MB |
 
-- **Join:** the camera is 700 m out, north of the line. **150 m:** Peachtree at Piedmont.
+- **Join** in this table: the camera is 700 m out, north of the line, with R16 unloaded. **150 m:** Peachtree at Piedmont.
 - **Strip ledger charge** (full buffers, both copies): Low +0.24 MB, 2,792 triangles, 1 draw. High +1.2 MB, 14,390 triangles, 1 draw.
 - **Heap is this test build's,** not comparable with the 370 MB ceiling. At 150 m, used plus array buffers is already about 590 MB before this change. `test:perf` was not run.
 
+## The handover itself
+
+`web/scripts/tiles/join-budget.mjs` passed on the final build, both tiers, both dates, both routes. It has no run without this change, so these are totals, not the change.
+
+| Ledger peak | Low (limit) | High (limit) |
+| --- | --- | --- |
+| Triangles | 1,480,312 (1,500,000) | 2,424,230 (5,500,000) |
+| Draws | 207 (220) | 207 (220) |
+| Bytes | 95.6 MB (98) | 185.8 MB (208) |
+| Programs | 83 | 98 (ceiling 100) |
+| JS heap after collection | up to 341 MB | up to 430 MB |
+
 ## Checked
 
-- Four unit tests for the mesh, four for the script, the strip runtime, bridge, residency, rim, release and near-tree tests, and the web type check.
+- Five unit tests for the mesh, four for the script, the strip runtime, bridge, residency, rim, release and near-tree tests, and the web type check.
 - The switch-off build scan: 45 outputs, 0 leaks (it failed first on three colour constants, now fixed).
-- Positions against the baked paint: 11 of 1,066 lamps sit on road paint, no signal head does.
+- Positions against the baked paint: no lamp or signal head sits on road paint.
 
 ## Left
 
 - **Near trees:** not started. Stills at 150, 250 and 400 m come before wiring.
-- **Key and About** do not list the Buckhead signals as illustrative yet.
+- **About** already calls park lamps, walkers and road traffic illustrative or inferred. It does not mention street lamps or signal timing. I left that line alone, because the visitor build shows it.
 - The baked lamps stay, so a few main-street spots have two lamps of different shapes.
 - Lamps and signals exist only on the sharp squares. Raised and tunnel spans have none.
 - No phone, `test:perf`, `pnpm review`, full test suite or reduced-motion check.
