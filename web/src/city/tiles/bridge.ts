@@ -11,7 +11,7 @@ import { paintCover, type CoverStyle } from './paint';
 import { decodePlaceholder, eastPlaceholderFile, southPlaceholderFile } from '../placeholder-data';
 import { packing, paintChild } from './atlas';
 import { checkRailTerrain } from './north-track';
-import { railTriangles } from './north-batches';
+import { lowRailTriangles, railTriangles } from './north-batches';
 import { northWay } from './north-way';
 import { armourCost, type ArmourOptions } from './armour-draw';
 import { stripLandmarks } from './strip-landmarks';
@@ -39,7 +39,8 @@ export function sharedCost(look: Look, tier: Tier) {
   // Extra 360 KiB for the larger way with half-float colours, plus
   // staging, lamp ranges and berth anchors within a 512 KiB reservation.
   return cost((792+512)*1024 + pending + 901*4 + 4*rim*(32+6) + c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
-    railTriangles + rim + c.triangles! + largest('triangles') + 150024, c.separateDraws! + 2 + 32 + 1 + 3 + 2 + 2);
+    (tier === 'low' ? lowRailTriangles : railTriangles) + rim + c.triangles! + largest('triangles') + 150024,
+    c.separateDraws! + 2 + 32 + 1 + 3 + 2 + 2);
 }
 
 // Host upload sees all three kinds before publication: shared masses, the
@@ -162,7 +163,7 @@ export class Bridge implements StripHost {
       });
       if (runtime.atlas) {
         this.rim = readRim(runtime.atlas.tiles.values());
-        this.way = northWay(armour);
+        this.way = northWay(armour,tier);
         this.root.add(this.way.mesh);
         this.wet.register(this.root);
         // Added after the wet register: City's landmarks do not darken in rain either.
