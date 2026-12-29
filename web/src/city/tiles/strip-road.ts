@@ -3,7 +3,7 @@ import { releaseUploadedArray } from '../../core/geometry-bytes';
 import { rememberGeometryHash } from '../../core/geometry-hash';
 import type { Box, Packet, Row } from './packets';
 import { lanePaint, paintBytes, type LanePaint, type PaintProof } from './lane-paint';
-import { cost } from './selection';
+import { cost, type Tier } from './selection';
 
 export interface RoadPacket extends Packet {
   vertices: number;
@@ -12,7 +12,7 @@ export interface RoadPacket extends Packet {
 
 // One vertex pool and two lists per leaf. A sub-400 m radius intersects at
 // most two columns and two rows. Price each possible two-by-two block.
-export function roadCost(spec: RoadPacket, paint?: PaintProof | null) {
+function roadPlan(spec: RoadPacket, paint: PaintProof | null | undefined, tier: Tier) {
   const { vertices, runs } = spec;
   if (!Number.isSafeInteger(vertices) || vertices < 1 || vertices > 65535 ||
       !runs.length || runs.length > 36 || new Set(runs.map(r=>r.key)).size !== runs.length ||
@@ -27,6 +27,9 @@ export function roadCost(spec: RoadPacket, paint?: PaintProof | null) {
     const active = new Set([`0/${col}/${row}`, `0/${col+1}/${row}`, `0/${col}/${row+1}`, `0/${col+1}/${row+1}`]);
     peak = Math.max(peak,runs.reduce((n,r)=>n+(active.has(r.key) ? r.near : r.far),0));
   }
+  // Keep enough working indices for the entire sharp block even when
+  // paint removes faces. The source retains both lists for every cell.
+  const capacity = tier === 'low' ? peak : near;
   if (paint) {
     if (paint.hash!==spec.hash || paint.bytes!==paintBytes(spec) || !Number.isSafeInteger(paint.peak) ||
         paint.peak%3 || paint.peak<far) throw Error('Invalid lane paint proof');
@@ -34,7 +37,11 @@ export function roadCost(spec: RoadPacket, paint?: PaintProof | null) {
   }
   // Source buffer includes the immutable index lists. CPU and GPU each
   // own a working index and the facade attributes. Only vertices upload.
-  return cost(spec.bytes + (paint?.bytes ?? 0) + vertices*24 + 4*near, peak/3, 1);
+  return {capacity, ticket:cost(spec.bytes + (paint?.bytes ?? 0) + vertices*24 + 4*capacity, peak/3, 1)};
+}
+
+export function roadCost(spec: RoadPacket, paint?: PaintProof | null, tier: Tier = 'high') {
+  return roadPlan(spec,paint,tier).ticket;
 }
 
 /** Page memory the road gives back once its five vertex arrays are on the graphics card. */
@@ -73,13 +80,13 @@ export class StripRoad {
   freed?: () => void;
 
   constructor(readonly spec: RoadPacket, data: ArrayBuffer, rows: Row[], material: Material,
-      private readonly paint?: PaintProof | null) {
-    roadCost(spec,paint);
+      private readonly paint?: PaintProof | null, tier: Tier = 'high') {
+    const {capacity} = roadPlan(spec,paint,tier);
     const fields = read(spec,data);
     // A copy: a view would keep the whole packet alive.
     const source = new Uint16Array(data,spec.vertices*18).slice();
     if (source.some(i=>i>=spec.vertices)) throw Error('Invalid strip road geometry');
-    let offset = 0, count = 0;
+    let offset = 0;
     this.runs = spec.runs.map(r=>{
       const bounds = rows.find(row=>row.key===r.key)?.coverage;
       if (!bounds) throw Error('Unknown strip road cell');
@@ -87,7 +94,6 @@ export class StripRoad {
       offset += r.near;
       const far = source.subarray(offset,offset+r.far);
       offset += r.far;
-      count += r.near;
       return { bounds, near, far, sharp:false,
         paint: paint ? lanePaint(r.key,near,fields.position,fields.color) : undefined };
     });
@@ -106,7 +112,7 @@ export class StripRoad {
     }
     g.computeBoundingSphere();
     rememberGeometryHash(g);
-    this.index = new BufferAttribute(new Uint16Array(count),1);
+    this.index = new BufferAttribute(new Uint16Array(capacity),1);
     g.setIndex(this.index);
     this.mesh = new Mesh(g,material);
     this.mesh.name = 'GA 400 corridor';
@@ -148,6 +154,7 @@ export class StripRoad {
   }
 
   restore(data: ArrayBuffer) {
+    this.checkCapacity();
     const fields = read(this.spec,data);
     if (this.paint) this.tagPaint(fields.aBase);
     this.mesh.frustumCulled = false;
@@ -174,7 +181,17 @@ export class StripRoad {
     if (changed) this.write();
   }
 
+  // Check before touching any index. Out-of-range element writes in
+  // the lane-paint loop would otherwise be silently discarded.
+  private checkCapacity() {
+    let required = 0;
+    for (const run of this.runs) required += run.sharp ? run.near.length : run.far.length;
+    if (required > this.index.array.length)
+      throw Error(`Strip road needs ${required} indices, allocated ${this.index.array.length}`);
+  }
+
   private write() {
+    this.checkCapacity();
     let count = 0;
     for (const r of this.runs) {
       if (r.sharp && r.paint) {

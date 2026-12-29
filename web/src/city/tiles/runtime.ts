@@ -337,10 +337,11 @@ export class StripRuntime {
     const indices = keys.map(key => strip.shared[key]);
     const image = plan ? 4*plan.width*plan.height : 0;
     const road = plan && strip.road;
-    const paint = road ? paintTrial(this.selection.tier) : null;
+    const tier = this.selection.tier;
+    const paint = road ? paintTrial(tier) : null;
     const patches = plan?.patches && strip.corners;
     const resident = plan ? sum([
-      road ? roadCost(road,paint) : cost(0),
+      road ? roadCost(road,paint,tier) : cost(0),
       cost(replayBytes(plan,strip) + image + Math.ceil(image*4/3) + indices.reduce((n,ix)=>n+ix.bytes,0),0,9),
       ...items.map(({terrain,mesh,key})=>cost(bytes(terrain) + (mesh ? bytes(mesh) : 0) + bytes(strip.shared[key]),
         (strip.shared[key].layout.idx[2]+(mesh?.layout.idx[2] ?? 0))/3,mesh ? 1 : 0)),
@@ -354,7 +355,6 @@ export class StripRuntime {
     // until the whole ticket (including staging) fits. Keep the atlas on
     // screen if even the light form cannot be staged.
     const view = !overview && this.host.packing ? this.treeView : undefined;
-    const tier = this.selection.tier;
     let cap = 0;
     // Taken before the trees, so they give way to it.
     const lit = !overview && !!this.host.packing;
@@ -469,7 +469,7 @@ export class StripRuntime {
         atlas?.publish(group);
         if (atlas && road) {
           const data = await this.reader.packet(road,signal);
-          const drawn = atlas.road = new StripRoad(road,data,strip.rows,this.host.masses,paint);
+          const drawn = atlas.road = new StripRoad(road,data,strip.rows,this.host.masses,paint,tier);
           drawn.freed = () => {
             drawn.freed = undefined;
             if (this.atlas === atlas) this.selection.lower('strip-base',releasedBytes(road));
