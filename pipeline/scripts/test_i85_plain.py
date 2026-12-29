@@ -28,7 +28,7 @@ class PlainDeckTest(unittest.TestCase):
         self.tri = {k: triangles(p, *SQUARES[k]) for k, p in self.plain['squares'].items()}
 
     def test_price(self):
-        self.assertLessEqual(sum(map(len, self.tri.values())), 470)
+        self.assertLessEqual(sum(map(len, self.tri.values())), 472)
 
     def test_runs_from_edge_to_edge_inside_its_squares(self):
         deck = {k: t[t[:, 0, 6] == 23].reshape(-1, 9) for k, t in self.tri.items()}
@@ -61,6 +61,32 @@ class PlainDeckTest(unittest.TestCase):
             self.assertLess(d.min(), 12)
             # The nearest points of the sharp deck: the same level to a step of paint.
             self.assertLess(abs(near[d < d.min()+1][:, 1]-y).min(), .15)
+
+    def test_width_changes_at_a_ramp_do_not_slant(self):
+        # The outer edge steps sideways a whole lane or two there. Over a long panel that is a line across the ramp.
+        for tri in self.tri.values():
+            top = tri[tri[:, 0, 6] == 23]
+            lanes = ((top[:, :, 7].astype(int) & 127)-1)/4+3
+            for t, n in zip(top, lanes):
+                if np.ptp(n) > 1.5:
+                    ends = [t[n == v][:, [0, 2]] for v in (n.min(), n.max())]
+                    along = min(np.hypot(*(a-b)) for a in ends[0] for b in ends[1])
+                    self.assertLess(along, 9, t[:, [0, 2]])
+
+    def test_no_barrier_crosses_a_lane(self):
+        lanes = json.loads((PLAIN.parent/'lane-table.json').read_text())['lanes']
+        mid = np.vstack([np.array(r['points'], float) for r in lanes])
+        for tri in self.tri.values():
+            side = tri[tri[:, 0, 6] == 149]
+            for t in side:
+                a, b = t[:, [0, 2]].min(0)-2, t[:, [0, 2]].max(0)+2
+                near = mid[((mid[:, :2] > a) & (mid[:, :2] < b)).all(1)]
+                e = max(((t[i], t[j]) for i in range(3) for j in range(i)), key=lambda q: np.hypot(*(q[0]-q[1])[[0, 2]]))
+                u = (e[1]-e[0])[[0, 2]]
+                for x, z, y in near:
+                    k = np.clip(((x, z)-e[0][[0, 2]])@u/max(u@u, 1e-6), 0, 1)
+                    if abs(e[0][1]+k*(e[1][1]-e[0][1])-y) < 1.2:
+                        self.assertGreater(np.hypot(*(e[0][[0, 2]]+k*u-(x, z))), 1.2, (x, z))
 
     def test_marks(self):
         for tri in self.tri.values():

@@ -34,6 +34,7 @@ MEDIAN, APART = 110, 5      # past the seam, the inner barriers stay this far, t
 EASE, SHORT = 30, 1         # a change in the number of lanes takes this long, or this where a ramp takes them over
 PAST = 40
 BEND = 6                    # the road's direction at a point is taken over this far each way
+BESIDE = 5                  # an edge to the middle of the next road's lane, where the two touch
 BENT = 150                  # metres between piers
 
 
@@ -77,6 +78,18 @@ class Line:
             self.steps.append((a, a+room, before, after))
         self.first = n[0]
         self.median = -1 if road == 'nb' else 1
+        # Where another road's lane runs along an edge at its level, the two are one surface.
+        others = [np.array(r['points'], float) for r in lanes.values() if away(r)]
+        others = np.vstack([np.stack([np.interp(np.arange(0, d[-1], 2), d, q[:, k]) for k in range(3)], -1)
+                            for q in others for d in [np.r_[0, np.cumsum(np.hypot(*np.diff(q[:, :2], axis=0).T))]] if d[-1] > 0])
+        t = np.arange(0, self.s[-1], 2)
+        self.beside, self.ends = {}, set()
+        for side in (-1, 1):
+            gap = self.at(t, side)[:, None]-others[None]
+            on = t[((np.hypot(gap[..., 0], gap[..., 1]) < BESIDE) & (abs(gap[..., 2]) < 1)).any(1)]
+            cut = np.flatnonzero(np.diff(on) > 30)
+            self.beside[side] = [(float(on[i]), float(on[j])) for i, j in zip(np.r_[0, cut+1], np.r_[cut, len(on)-1])] if len(on) else []
+            self.ends |= {q for r in self.beside[side] for q in r}
 
     def lanes(self, s):
         n = np.full(np.shape(s), float(self.first))
@@ -128,11 +141,13 @@ def stations(line, high):
     slanted = [line.crosses(1, SEAM), *(line.crosses(*b) for b in BORDERS), line.crosses(0, EAST)]
     lo, hi = max(slanted[0]), min(slanted[-1])
     # A barrier runs out over the panel that is there, except where the road first comes down.
-    want = {q for a, b, *_ in line.steps for q in (a, b)} | {q for r in high for q in r} | {high[0][1]+RUN}
     rows = sorted(slanted, key=sum)
-    for q in sorted(want):
+    clear = lambda q: lo+12 < q < hi-12 and all(q < min(r)-12 or q > max(r)+12 for r in rows)
+    # Both ends of a change in width, however near each other: without the second the edge slants on to the next row.
+    rows += [(q, q) for a, b, *_ in line.steps if clear(a) and clear(b) for q in (a, b)]
+    for q in sorted({q for r in high for q in r} | {high[0][1]+RUN} | line.ends):
         # A row this near stands in for it. One closer to a slanted row could also cross it.
-        if lo+12 < q < hi-12 and all(q < min(r)-12 or q > max(r)+12 for r in rows):
+        if clear(q):
             rows.append((q, q))
     rows.sort(key=sum)
     out = [rows[0]]
@@ -201,6 +216,11 @@ def build(world):
             """The barrier's height over the tread, 0 on the ground."""
             return max([(TOP-TREAD)*np.clip(1-max(a-s, s-b, 0)/RUN, 0, 1) for a, b in high], default=0)
 
+        def closed(s, side):
+            """The barrier on one side: none between this road and a ramp beside it."""
+            open_ = any(a-3 < s < b+3 for a, b in line.beside[side])
+            return 0 if open_ else (inner if side == line.median else tall)(s)
+
         def inner(s):
             """The same on the median side."""
             apart = np.hypot(*(far-line.at(s, line.median)[:2]).T).min()
@@ -220,7 +240,7 @@ def build(world):
                 corner.append((line.at(s, side), (23, 1+wide+(128 if side == line.median else 0), along)))
             quad(*zip(*(corner if normal([c[0] for c in corner])[1] > 0 else corner[::-1])))
             for k, side in ((0, -1), (1, 1)):
-                t0, t1 = (inner if side == line.median else tall)(a[k]), (inner if side == line.median else tall)(b[k])
+                t0, t1 = closed(a[k], side), closed(b[k], side)
                 if not t0 and not t1:
                     continue
                 under = lambda t: TREAD+(UNDER-TREAD)*t/(TOP-TREAD)
@@ -246,7 +266,7 @@ def build(world):
         s = np.append(np.arange(max(0, min(rows[0])-15), max(rows[-1]), 4), max(rows[-1]))
         clean.append(np.round([*line.at(s, -1, 2)[:, :2], *line.at(s, 1, 2)[::-1, :2]], 2).tolist())
         told[road] = dict(metres=round(float(np.mean(rows[-1])-np.mean(rows[0]))), rows=len(rows), top=2*(len(rows)-1), sides=sides, piers=count()-deck,
-                          raised=[[np.round(line.at(q)[:2]).tolist() for q in r] for r in high], lanes=[(round(a), b, c) for a, _, b, c in line.steps])
+                          raised=[[np.round(line.at(q)[:2]).tolist() for q in r] for r in high], lanes=[(round(a), b, c) for a, _, b, c in line.steps], beside={k: [(round(a), round(b)) for a, b in v] for k, v in line.beside.items()})
         assert deck-before == sides+2*(len(rows)-1)
     return dict(squares=pack, clean=clean), told
 
