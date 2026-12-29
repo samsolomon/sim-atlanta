@@ -7,8 +7,9 @@ longest-edge bisection so no crack opens, only where straight shading between co
 lamp pool by more than 0.1. Each vertex keeps its light in `aBase`; `facade.ts` adds it at night,
 on strip builds only. Only upward faces take light, from lamps within 4 m of their height and on the
 same deck level, or within 1 m of the lamp's height (a deck and the road running onto it).
-Edges on a square's boundary are split from the edge and the lamps alone, so both sides of a seam
-match. Decks are read as drawn (`decks-drawn.json`; rerun `decks.py` after changing a deck). Asphalt is lifted to 0.4, or its pool is black.
+An edge on a square's boundary with a lamp in reach is first cut to 3 m, from the edge and the lamps
+alone, so both sides of a seam match; a test sweeps every edge two GA 400 or I-85 squares share. Decks are read as drawn
+(`decks-drawn.json`; rerun `decks.py` after changing a deck). Asphalt is lifted to 0.4, or its pool is black.
 GA 400 and I-85 go through the same code; I-85 has almost no lamp near it (6 triangles). Low has no
 road light. `strip_road.py` takes a lit GA 400 off again, so with the overlay on, GA 400 is unlit.
 
