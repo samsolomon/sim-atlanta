@@ -114,6 +114,27 @@ export function addRoad(mesh, road) {
     style: joined(mesh.style, Array(count).fill(-1)), base: joined(mesh.base, Array(count).fill(1))};
 }
 
+// Ground on top of a retaining wall. It takes its square's own ground paint, so it follows the season with it.
+// Triangles come in the road's units, from 300 m outside the square and 100 m below City's zero.
+export function bank(v, x, z) {
+  if (!v.length || v.length % 9 || !v.every(Number.isInteger)) throw Error('Invalid bank');
+  const count = v.length / 3, p = new Uint16Array(v.length), uv = new Uint16Array(2 * count), n = new Int8Array(v.length);
+  for (let i = 0; i < v.length; i += 3) {
+    const at = [v[i] - 12000, v[i+1] + 8952, v[i+2] - 12000];
+    if (at.some(k => k < 0 || k > 65535)) throw Error('Bank outside its square');
+    p.set(at, i);
+    uv.set([Math.round(x + at[0] / 40) + 30600, 32100 - Math.round(z + at[2] / 40)], 2 * i / 3);
+  }
+  for (let i = 0; i < v.length; i += 9) {
+    const [a, b, c] = [0, 3, 6].map(k => p.subarray(i + k, i + k + 3));
+    const [d, e, f] = [0, 1, 2].map(k => b[k] - a[k]), [g, h, j] = [0, 1, 2].map(k => c[k] - a[k]);
+    const cross = [e * j - f * h, f * g - d * j, d * h - e * g], size = Math.hypot(...cross);
+    if (!(cross[1] > 0)) throw Error('Bank faces down');
+    for (let k = 0; k < 9; k++) n[i + k] = Math.round(127 * cross[k % 3] / size);
+  }
+  return {p, uv, n};
+}
+
 // The archived board owns the join. Apply its inclusive edge before deriving
 // either topology. The 5 m rim survives simplification, including partial cells.
 export function pinSouth({ heights, normals, paint }, edge) {

@@ -16,7 +16,7 @@ import piers  # noqa: E402
 # Where each drawn road begins in the south.
 START = {'sb': -7180, 'nb': -7180}
 ROAD, WALL, UNDER, PANELS = (23, 24, 28), (149, 141, 124), (99, 91, 79), (27, 27, 26)
-PLANTED, PAVED = (31, 41, 23), (28, 29, 34)     # the tops of the walls
+GRASS = (-1, -1, -1)     # the tops of the walls, which wear the ground's own paint
 
 
 def load():
@@ -25,7 +25,9 @@ def load():
         i, j = map(int, key.split('/')[1:])
         v = np.array(m['v']).reshape(-1, 9)
         p = v[:, :3]/40+(800*i-30600-300, -100+323.8, 800*j-32100-300)
-        out[key] = p[np.array(m['idx']).reshape(-1, 3)], v[np.array(m['idx'])[::3], 6:], v
+        tri, colour = p[np.array(m['idx']).reshape(-1, 3)], v[np.array(m['idx'])[::3], 6:]
+        top = np.array(m.get('bank', []), float).reshape(-1, 3, 3)/40+(800*i-30600-300, -100+323.8, 800*j-32100-300)
+        out[key] = np.concatenate([tri, top]), np.concatenate([colour, np.full((len(top), 3), GRASS)]), v
     return out
 
 
@@ -50,7 +52,7 @@ class Mainline(unittest.TestCase):
         cls.road = tri[(colour == ROAD).all(1)]
         cls.wall = tri[((colour == WALL) | (colour == PANELS)).all(1)]
         cls.under = tri[(colour == UNDER).all(1)]
-        paint = ~((colour == ROAD) | (colour == WALL) | (colour == PANELS) | (colour == UNDER)).all(1)
+        paint = ~((colour == ROAD) | (colour == WALL) | (colour == PANELS) | (colour == UNDER) | (colour == GRASS)).all(1)
         cls.paint = tri[paint]
         with (HERE/'median.csv').open() as f:
             cls.rows = [{k: float(v) for k, v in r.items() if v and not k.endswith('tier')} for r in csv.DictReader(f)]
@@ -212,11 +214,10 @@ class Mainline(unittest.TestCase):
             np.testing.assert_allclose(piers.level(os.environ['STRIP_WORLD'], x, z), (low, high), atol=.15, err_msg=str((x, z)))
 
     def test_the_walls_colours_are_stored_as_linear_light(self):
-        # Screen values written straight in drew the planted tops mint and the dark panels beige.
+        # Screen values written straight in drew the dark panels beige.
         import mainline_pack as pack
         from tile_finish import linear
-        for colour, screen in ((pack.PLANTED, '627054'), (pack.PAVED, '5d5f66'), (pack.PANELS, '5c5c5a')):
-            self.assertEqual(list(colour), linear(screen))
+        self.assertEqual(list(pack.PANELS), linear('5c5c5a'))
 
     def test_every_view_stays_lean(self):
         size = {k: len(c[0]) for k, c in self.cells.items()}
@@ -225,18 +226,17 @@ class Mainline(unittest.TestCase):
                    if a < b and max(abs(int(p)-int(q)) for p, q in zip(a.split('/'), b.split('/'))) == 1)
         self.assertLess(size['0/41/31'], 2250)
         self.assertLess(pair, 6500)
-        self.assertLess(sum(size.values()), 16500)
+        self.assertLess(sum(size.values()), 16700)     # 16,500 before the walls ran down into the ground
 
     def test_a_wall_and_its_top_stand_wherever_the_ground_steps_up_to_the_bank(self):
         tri = np.concatenate([c[0] for c in self.cells.values()])
         colour = np.concatenate([c[1] for c in self.cells.values()])
-        tops = {c: tri[(colour == c).all(1)] for c in (PLANTED, PAVED)}
+        top = tri[(colour == GRASS).all(1)]
         seen = 0
         for w in json.loads((HERE/'walls.json').read_text())['walls']:
             q = np.array(w['points'])
             if 1850 <= q[0, 0] < 2045:                          # the Financial Center model's own walls
                 continue
-            top = tops[PAVED if q[0, 0] >= 2480 else PLANTED]
             for m in (q[1:]+q[:-1])/2:
                 for t in (.1, .5, .9):
                     x, z, y = m[[1, 2, 4]]+(m[[5, 6, 7]]-m[[1, 2, 4]])*t
@@ -254,6 +254,20 @@ class Mainline(unittest.TestCase):
                 self.assertGreater(tall[:, :, 1].max(), m[4]-.3)
                 seen += 1
         self.assertGreater(seen, 110)
+
+    def test_walls_end_in_the_ground_or_at_the_financial_center(self):
+        walls = json.loads((HERE/'walls.json').read_text())['walls']
+        self.assertGreater(len(walls), 7)
+        for w in walls:
+            q = np.array(w['points'])
+            for end in (q, q[::-1]):
+                if 1840 < end[0, 0] < 2060:
+                    continue
+                rise, away = end[:, 4]-end[:, 3], np.abs(end[:, 0]-end[0, 0])
+                self.assertLess(rise[0], .15, (w['run'], end[0, 0]))
+                # At most 1 in 2.5, over at least 12 m.
+                near = away <= 12
+                self.assertLess((np.diff(rise[near])/np.diff(away[near])).max(), .45, (w['run'], end[0, 0]))
 
     def test_the_corrected_ground_can_be_read_up_to_its_last_node(self):
         sys.path.append(str(HERE))

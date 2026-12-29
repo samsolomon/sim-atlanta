@@ -29,9 +29,8 @@ CONCRETE = (149, 141, 124)
 ROAD = (23, 24, 28)
 LIFT = .03            # packets hold 2.5 cm steps, so the paint needs a second one above the road
 LEVEL, PLAN = .01, .03  # how far a joined row may leave the kit's own surface
+TOP = (-1, -1, -1)        # not a colour: a wall's top is drawn with the ground's own paint, so it follows the season
 # Colours are linear, as the strip's meshes store them.
-PLANTED = (31, 41, 23)    # #627054, evergreen: strip meshes keep one colour all year
-PAVED = (28, 29, 34)      # #5d5f66, tile_strip.py's painted road. At Lenox Road the tops meet painted ramps
 PANELS = (27, 27, 26)     # #5c5c5a, the tall dark wall east of the road, south of the tunnel (docs/plans/ga400-bridges.md)
 SINK = .8                 # the kit's columns stop at the ground under their middle, which leaves a gap on a slope
 FOOTING = .6              # how far a retaining wall goes on below the road
@@ -259,7 +258,7 @@ def build(kit, columns):
     faces += [(q, CONCRETE) for q in bridge_gaps(faces, treads, {r: v[np.r_[True, np.hypot(*np.diff(v, axis=0).T) > 1e-6]] for r, v in lines.items()})]
     faces += [(q, CONCRETE) for box in columns for q in sides(box)]
     faces += retaining(json.loads((HERE/'walls.json').read_text())['walls'])
-    out = defaultdict(lambda: ({}, []))
+    out, banks = defaultdict(lambda: ({}, [])), defaultdict(list)
     for q, col in faces:
         for t in (q[[0, 1, 2]], q[[0, 2, 3]]):
             n = np.cross(t[1]-t[0], t[2]-t[0])
@@ -270,9 +269,14 @@ def build(kit, columns):
                 at = np.rint((part-(x-300, -100, z-300))*40).astype(int)
                 if not np.cross(at[1]-at[0], at[2]-at[0]).any():
                     continue
+                if col == TOP:
+                    banks[key] += at.ravel().tolist()
+                    continue
                 seen, idx = out[key]
                 idx += [seen.setdefault((*v, *n, *col), len(seen)) for v in at.tolist()]
-    return {key: dict(v=[k for v in seen for k in v], idx=idx) for key, (seen, idx) in sorted(out.items())}
+    # bank: triangles of ground, nine numbers each, in the same units.
+    return {key: dict(v=[k for v in seen for k in v], idx=idx, **({'bank': banks[key]} if key in banks else {}))
+            for key, (seen, idx) in sorted(out.items())}
 
 
 def sides(box):
@@ -335,7 +339,7 @@ def retaining(some):
         out = lambda f, to: f if np.cross(f[1]-f[0], f[2]-f[0])@to > 0 else f[::-1]
         for a, b in zip(keep, keep[1:]):
             yield out(np.array([foot[a], front[a], front[b], foot[b]]), way[a]*(1, 0, 1)), face
-            yield out(np.array([front[a], back[a], back[b], front[b]]), np.array([0, 1, 0])), PAVED if q[0, 0] >= LENOX else PLANTED
+            yield out(np.array([front[a], back[a], back[b], front[b]]), np.array([0, 1, 0])), TOP
         for i, j in ((0, 1), (-1, -2)):
             under = np.array([back[i, 0], foot[i, 1], back[i, 2]])
             yield out(np.array([foot[i], front[i], back[i], under]), (front[i]-front[j])*(1, 0, 1)), face

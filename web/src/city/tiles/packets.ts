@@ -22,6 +22,8 @@ export type Row = {
   key: string; crowns: number; y?: number; coverage: Box; bounds: Box;
   /** The shared index of this row's own far ground, where open track needs more detail. */
   far?: string;
+  /** Ground on top of the retaining walls, near only. It wears this row's own ground paint. */
+  bank?: MeshPacket;
   terrain: MeshPacket; coarse: MeshPacket; fallback: MeshPacket; skyline?: MeshPacket;
   paint: Record<number, Packet>;
 } & Record<Tier, { mesh: MeshPacket; width: number; decoded: number; triangles: number }>;
