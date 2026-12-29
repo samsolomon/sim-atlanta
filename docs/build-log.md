@@ -8254,3 +8254,6 @@ The olive rectangle in the median turned out to be missing paint: the bake skips
 ![The block west of the entrance, day and night](log/lenox-square-city/08-west-block.jpg)
 
 A bare red box sat beside the finished entrance: a restaurant block the map gives no height, so the bake drew it at the default 6.4 m. Dated street panoramas gave it a glazed front, timber walls, a canopy and an open patio, all in the Lenox mesh with no new draw. Near Lenox is now 3,435 triangles on Low and 7,283 on High. The patio's lit back wall turned out to be hidden under its own 10 m roof from every camera we tried. These stills are over the old bake, so a little of the old red box still shows through.
+### 2026-12-28 · Phipps Plaza stands in the Buckhead strip
+
+The Lab's mall and three new towers now replace seven generic shells, as one mesh: 96 triangles from far off, 2,104 (Low) inside 1.8 km, one draw, switch still off. The surprise was the strip-off scan: a new module that only computed a ground grid and a map position at load time was enough to survive into the visitor build. Lit windows first came out flat grey against City's blue night; a much warmer glow value from the Lenox work, not yet on this branch, fixed the look in the stills. [Day and night stills](log/phipps-city/match.webp).
