@@ -75,12 +75,15 @@ class GroundTest(unittest.TestCase):
         fixed = correct(world, left, top, shipped)
         j, i = np.where(fixed != world)
         # Join (-6500), Lindbergh (-7735) and Armour Yard lie south of the first run.
-        # Of the squares from there on, only 0/42/30 may change: GA 13 under I-85, clear of the square's edge.
+        # Of the squares from there on only 0/42/30 may change, and only inside the box the table names.
         x, z = left+5*i, top+5*j
-        west, east, north, south = tile_ground.OPENED
+        opened = shipped['opened']
+        self.assertEqual((opened['square'], opened['bounds']), ('0/42/30', [3115, 3205, -7715, -7610]))
+        self.assertTrue(opened['reason'])
+        west, east, north, south = opened['bounds']
         low = z >= -8100
         self.assertTrue(low.any())
-        self.assertTrue(((x > west+5) & (x < east-5) & (z > north+5) & (z < south-5))[low].all())
+        self.assertTrue(((x >= west) & (x <= east) & (z >= north) & (z <= south))[low].all())
         pinned = re.findall(r"\['(0/\d+/\d+)','[0-9a-f]{64}'", (Path(__file__).parents[2]/'web/src/city/tiles/north-track.ts').read_text())
         self.assertEqual(len(pinned), 2)
         self.assertNotIn('0/42/30', pinned)         # City pins these squares' ground
@@ -180,7 +183,7 @@ class GroundTest(unittest.TestCase):
 
     def test_only_the_opened_square_may_change_south_of_it(self):
         before = np.full((40, 40), 2600.)
-        for left, top, allowed in ((3100, -7700, True), (2900, -7700, False), (3100, -7280, False), (3750, -7700, False)):
+        for left, top, allowed in ((3100, -7750, True), (3035, -7750, False), (3135, -7750, False), (3100, -7820, False), (3100, -7705, False)):
             after = before.copy()
             after[20, 15] -= 50
             if allowed:
@@ -234,7 +237,7 @@ class GroundTest(unittest.TestCase):
         """Surveyed at 253.2 and 253.6 m on one side and 250.9 and 251.1 m on the other, with a 7 m bank left between."""
         full = json.loads(tile_ground.TABLE.read_text())
         run = next(r for r in full['runs'] if r['id'] == 'GA 13 under I-85')
-        bare = dict(full, runs=[r for r in full['runs'] if r is not run])
+        bare = dict(full, runs=[r for r in full['runs'] if not r['id'].startswith('GA 13')])
         ways = json.loads((Path(__file__).parents[1]/'prototypes/ga400/axes.json').read_text())
         left, top = 3050, -7800
         x, z = np.meshgrid(np.arange(61), np.arange(61))
@@ -247,7 +250,7 @@ class GroundTest(unittest.TestCase):
             line, last, high = sh.LineString(ways[key]['pts']), None, 0
             for s in np.arange(0, line.length, 2):
                 p = line.interpolate(s)
-                if not 5 < (np.array([p.x, p.y])-a[:2])@way < 113:
+                if not 5 < (np.array([p.x, p.y])-a[:2])@way < np.hypot(*(b-a)[:2])-5:
                     continue
                 level = sample(after, p.x-left, p.y-top)/10
                 high = max(high, sample(before, p.x-left, p.y-top)/10-level)
