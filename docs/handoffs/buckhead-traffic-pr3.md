@@ -59,3 +59,18 @@ About 13,800 Low or 205,000 High triangles if the whole fleet were drawn at full
 ## Checks
 
 106 focused tests passed, including hashes of every host slot's road geometry, phase, body, paint and variant with and without strip stock on both tiers. The existing partial-board Peachtree test printed its 19-run drift warning. The ground bake passed six checks and skipped the optional tile bake.
+
+The strip-off build found zero leaks in 45 outputs. The eight combined join checks passed on code at `e21a23ab2`. The tightest draw margin is three on High R16.
+
+| Tier | UTC month | Route | Peak bytes | Triangles | Draws |
+|---|---|---|---:|---:|---:|
+| low | 2027-03 | R16 | 101,289,530 | 1,478,648 | 212 |
+| low | 2027-03 | S1/S2 | 94,535,659 | 1,484,281 | 191 |
+| low | 2026-12 | R16 | 101,289,530 | 1,478,648 | 212 |
+| low | 2026-12 | S1/S2 | 94,512,555 | 1,447,429 | 190 |
+| high | 2027-03 | R16 | 196,948,794 | 2,442,199 | 217 |
+| high | 2027-03 | S1/S2 | 182,236,135 | 1,940,069 | 184 |
+| high | 2026-12 | R16 | 196,948,794 | 2,297,279 | 217 |
+| high | 2026-12 | S1/S2 | 182,174,727 | 1,847,279 | 183 |
+
+Keep at least 145,791,677 bytes for High spring S1/S2 even if the overlap did not recur.
