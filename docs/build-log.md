@@ -8222,3 +8222,19 @@ Both Buckhead malls rose straight out of grass. The bake inferred parking from m
 The outlines were also wrong, and looked fine. Asked for 700 m of ground in a square picture, the image server sent 842 m, because it keeps square pixels in degrees, and said nothing. Everything was right at the middle of the mall and up to 66 m out at its ends. We noticed only when motorway ramps drifted off the same kind of picture. The script now compares the edges it gets with the edges it asked for.
 
 The paint goes on after the ground is shaped, so no height moves and no triangle is added. The images even shrank by 32 KB.
+
+### 2026-12-28 · GA 400 gets real lanes without a single extra draw
+
+[Before and after](log/ga400-road/mainline-before-after.jpg) · [Night and wide](log/ga400-road/mainline-night-wide.jpg) · [Handoff](handoffs/ga400-main-road.md)
+
+Buckhead's GA 400 was a blurred stripe painted on the ground. It is now the same road kit as I-20, with lane lines, a gradual drop from three lanes to two, and a barrier on each side of the MARTA tracks. The kit wanted 39,260 triangles. That was after we stopped feeding it a survey point every 10 m, which alone had cost 6,758 more. Leaving the bridges for later, skipping undersides nobody can see and joining straight rows brought it to 9,127, and each square carries its share inside the mesh it already draws.
+
+Looking at it in City caught what the tests had not. The strip refused to open because four lowered ground points changed the shading, not the height, of a square that is locked by its hash. Then seven new files were missing from the release package. Then the road went in after the trees, and City finds its trees by looking at the end of the mesh. All three had passed every check we had. The first two now have their own.
+
+## 2026-12-29: GA 400 loses its kinks
+
+The first City stills of GA 400 showed two sharp steps at Pine Hills, where the road gains and loses a lane. The road kit widens over 25 m, which is fine on a bridge approach and reads as a kink from the air. Both now taper over 90 m. The surprise was southbound: tapering after the mapped point put the wider road up to 14 cm under the ground, because the ground is only shaped for three lanes down to that point. So the lane now ends before it. Mapped bends over 3 degrees are rounded too, for 1,212 more triangles in all.
+
+The olive rectangle in the median turned out to be missing paint: the bake skips the ground where the Gold Line crosses, and that cut the Red Line's grey bed in two.
+
+![Before and after](log/ga400-road/tapers-before-after.jpg)
