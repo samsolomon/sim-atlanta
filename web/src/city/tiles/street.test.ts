@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { Group, Plane, Vector3, type InstancedMesh } from 'three';
 import { expect, it } from 'vitest';
+import { fadeByTrip, vehicleMaterial } from '../../vignette/vehicles';
 import { Line } from '../../vignette/geom';
 import type { TerrainCity } from '../../terrain/transport-data';
 import { ConnectorTraffic } from '../connector-traffic';
@@ -172,7 +173,10 @@ it('keeps strip lights outside the host and fades them with their active car',()
     expect(car.geometry.getAttribute('tripOpacity').getX(0)).toBe(.5);
     expect(powers).toEqual([.35]);
     expect(clippingPlanes[0].distanceToPoint(new Vector3().fromArray(car.instanceMatrix.array,12))).toBeLessThan(0);
-    expect((car.material as import('three').Material).customProgramCacheKey()).toContain('-street-clip');
+    const parked=vehicleMaterial({value:0},true);
+    fadeByTrip(parked);
+    expect((car.material as import('three').Material).customProgramCacheKey()).toBe(parked.customProgramCacheKey());
+    parked.dispose();
     distance=1200;
     layer.update(Date.UTC(2026,0,1),1);
     expect(layer.visibleCars).toBe(0);
@@ -180,18 +184,37 @@ it('keeps strip lights outside the host and fades them with their active car',()
   } finally { layer.dispose(); }
 });
 
-it('places an illustrative street signal on strip terrain outside the host planes',()=>{
+it('restores strip stops and moves their heads and masts when terrain changes',()=>{
   const signals=[{s:450,key:'street-test',axis:0 as const}];
+  let height:number|null=null,revision=0;
   const layer=new MidtownArterialTraffic({quality:'low',hourly,
     clippingPlanes:[new Plane(new Vector3(0,0,1),6500)],
-    street:{...street,courses:[{...course,signals}]},
+    street:{...street,courses:[{...course,signals}],height:()=>height,revision:()=>revision},
   },[]);
   try {
-    layer.update(clock,1);
-    const heads=layer.group.getObjectByName('Signal heads') as InstancedMesh;
-    expect(heads.count).toBe(1);
-    expect(heads.instanceMatrix.array[13]).toBe(4);
-    expect((heads.material as import('three').Material).clippingPlanes).toEqual([]);
-    expect(heads.instanceColor!.version).toBeGreaterThan(0);
+    const first=slots(layer)[0],phase=first.phase;
+    const lane=(layer as unknown as {lanes:{timed:boolean}[]}).lanes[0];
+    expect(lane.timed).toBe(false);
+    expect(first.lane.signals).toEqual([]);
+    expect(layer.group.getObjectByName('Signal heads')).toBeUndefined();
+    for (height of [4,4.75,null,5]) {
+      revision++;
+      layer.update(clock,1);
+      expect(first.phase).toBe(phase);
+      expect(lane.timed).toBe(height!==null);
+      expect(first.lane.signals).toEqual(height===null?[]:signals);
+      for (const name of ['Signal heads','Signal masts']) {
+        const batch=layer.group.children.filter(m=>m.name===name) as InstancedMesh[];
+        expect(batch.length).toBe(height===null?0:1);
+        if(height===null) continue;
+        const [mesh]=batch;
+        expect(mesh.count).toBe(1);
+        expect(mesh.instanceMatrix.array[13]).toBe(height);
+        const planes=(mesh.material as import('three').Material).clippingPlanes!;
+        expect(planes).toHaveLength(4);
+        expect(planes.every(p=>p.distanceToPoint(new Vector3(450,height,-8000))>0)).toBe(true);
+        if(name==='Signal heads') expect(mesh.instanceColor!.version).toBeGreaterThan(0);
+      }
+    }
   } finally { layer.dispose(); }
 });

@@ -17,7 +17,7 @@ import { POOL, type PoolSink } from './headlight-pools';
 import { legacySignalPositions } from './traffic-signals-legacy';
 import { signalPhase, signalPositions, SIGNAL_MAX_WAIT_S, type CourseSignal } from './traffic-signals';
 
-import { clipHostCars, streetFade, streetBounds, useDistantBody, type StreetPlan } from './tiles/street';
+import { streetFade, streetBounds, useDistantBody, type StreetPlan } from './tiles/street';
 
 declare const __CITY_STRIP__: boolean;
 const allowStreet = __CITY_STRIP__ || import.meta.env.MODE === 'test';
@@ -414,7 +414,7 @@ export class RoadTraffic {
   poolPlanes: readonly THREE.Plane[] | null = null;
   private readonly visible: { x: number; z: number; y: number; half: number; ux: number; uz: number; lane?: TrafficCourse }[] = [];
   /** One mast and head per stop line, coloured from the shared controller every frame. */
-  private readonly heads: { mesh: THREE.InstancedMesh; masts: THREE.InstancedMesh; signals: CourseSignal[]; last: Uint8Array }[] = [];
+  private readonly heads: { mesh: THREE.InstancedMesh; masts: THREE.InstancedMesh; signals: CourseSignal[]; last: Uint8Array; street: boolean }[] = [];
 
   constructor(private readonly opts: RoadTrafficOptions, courses: TrafficCourse[], cap: number, seed: number, name: string) {
     this.group.name = name;
@@ -440,7 +440,9 @@ export class RoadTraffic {
     const { fleet, variantCounts } = dressSlots(this.slots, opts, new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []));
     if (allowStreet && opts.street?.courses.length && this.peak > 0) {
       const { seed, ratio } = opts.street;
-      const extra = this.buildHeads(opts.street.courses, opts.street);
+      // Size the deal and trip periods for every mapped stop, even if
+      // its terrain arrives later. Only the active list is revision-specific.
+      const extra = opts.street.courses.map(c => c.signals?.length ? { ...c } : c);
       if (!(ratio > 0 && ratio <= 1)) throw Error('Invalid street ratio');
       const added = slotsFor(extra, Infinity, this.peak, seed, opts.quality, ratio);
       // The shaped bodies have a matching lean geometry. Do not let
@@ -451,11 +453,14 @@ export class RoadTraffic {
       courses = courses.concat(extra);
     }
     this.lanes = this.buildLanes(courses);
+    if (allowStreet && this.streetLanes && opts.street) {
+      this.streetRevision = opts.street.revision();
+      this.refreshStreetHeads(opts.street);
+    }
     this.material.clippingPlanes = opts.clippingPlanes ?? [];
     const fade = (allowStreet && !!this.streetLanes) || courses.some(course => course.fadeStartM || course.fadeEndM);
     if (fade) {
-      fadeByTrip(this.material);
-      if (allowStreet && this.streetLanes && opts.clippingPlanes?.length) clipHostCars(this.material);
+      fadeByTrip(this.material, allowStreet && this.streetLanes ? streetBounds.maxZ : undefined);
     }
     for (const slot of this.slots) {
       if (slot.kind === 'pickup' || slot.kind === 'semi') {
@@ -698,6 +703,23 @@ export class RoadTraffic {
     }
   }
 
+  private refreshStreetHeads(street: StreetPlan) {
+    if (!street.courses.some(c=>c.signals?.length)) return;
+    const previous = this.heads.findIndex(h=>h.street);
+    if (previous >= 0) {
+      const [old] = this.heads.splice(previous,1);
+      this.disposeHeads(old);
+    }
+    const active = this.buildHeads(street.courses,street);
+    let i=0;
+    for (const course of this.streetLanes!) {
+      const signals = active[i++].signals;
+      if (course.signals) course.signals = signals;
+    }
+    for (const lane of this.lanes) if (this.streetLanes!.has(lane.course))
+      lane.timed = !lane.course.closed && !!lane.course.signals?.length;
+  }
+
   private buildHeads(courses: TrafficCourse[], street?: StreetPlan): TrafficCourse[] {
     const placed: { m: THREE.Matrix4; sig: CourseSignal; x: number; z: number }[] = [];
     const kept = courses.map(course => {
@@ -718,7 +740,13 @@ export class RoadTraffic {
       return { ...course, signals };
     });
     if (!placed.length) return kept;
-    const clippingPlanes = street ? [] : this.opts.clippingPlanes ?? [];
+    // Match the four host planes' shader variant, with independent limits.
+    const clippingPlanes = street ? [
+      new THREE.Plane(new THREE.Vector3(1,0,0),-streetBounds.minX),
+      new THREE.Plane(new THREE.Vector3(-1,0,0),streetBounds.maxX),
+      new THREE.Plane(new THREE.Vector3(0,0,1),-streetBounds.minZ),
+      new THREE.Plane(new THREE.Vector3(0,0,-1),streetBounds.maxZ),
+    ] : this.opts.clippingPlanes ?? [];
     const masts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 5.2, 0.22).translate(0, 2.6, 0),
       new THREE.MeshLambertMaterial({ color: '#3d4247', clippingPlanes }), placed.length);
     // Unlit, so the lamp reads at night; illustrative timing at a mapped signal.
@@ -727,7 +755,7 @@ export class RoadTraffic {
     placed.forEach(({ m }, i) => { masts.setMatrixAt(i, m); mesh.setMatrixAt(i, m); mesh.setColorAt(i, LAMP.red); });
     masts.name = 'Signal masts'; mesh.name = 'Signal heads';
     this.group.add(masts, mesh);
-    this.heads.push({ mesh, masts, signals: placed.map(p => p.sig), last: new Uint8Array(placed.length).fill(255) });
+    this.heads.push({ mesh, masts, signals: placed.map(p => p.sig), last: new Uint8Array(placed.length).fill(255), street: !!street });
     return kept;
   }
 
@@ -877,6 +905,7 @@ export class RoadTraffic {
       const revision = this.opts.street!.revision();
       if (revision !== this.streetRevision) {
         this.refreshHeights();
+        this.refreshStreetHeads(this.opts.street!);
         this.streetRevision = revision;
       }
       this.step(clockMs,darkness,view,eye,pxPerMetre);
@@ -1219,13 +1248,18 @@ export class RoadTraffic {
     }
   }
 
-  dispose() {
-    this.group.removeFromParent();
-    for (const head of this.heads) for (const m of [head.mesh, head.masts]) {
+  private disposeHeads(head: {mesh: THREE.InstancedMesh; masts: THREE.InstancedMesh}) {
+    for (const m of [head.mesh, head.masts]) {
+      m.removeFromParent();
       m.geometry.dispose();
       (m.material as THREE.Material).dispose();
       m.dispose();
     }
+  }
+
+  dispose() {
+    this.group.removeFromParent();
+    for (const head of this.heads) this.disposeHeads(head);
     const meshes = new Set([...this.meshes.values(), ...this.variantMeshes.values()]);
     const geometries = new Set([...this.sharedSuvBodies.values(), ...Array.from(meshes, mesh => mesh.geometry)]);
     for (const geometry of geometries) geometry.dispose();

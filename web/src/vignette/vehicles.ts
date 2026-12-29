@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+declare const __CITY_STRIP__: boolean;
+
 /** Plain van colours for the occasional non-white semi van, indexed from 1 (0 is white). */
 export const VAN_PAINT = ['#2d4f7c', '#8e2a26', '#3f6b4a'];
 /** About one semi van in seven is a plain colour; the choice rides on the slot's own draw. */
@@ -63,7 +65,7 @@ export function vehicleMaterial(night: { value: number }, brakes = false) {
  * The program key holds this patch's source, so road traffic and parked cars (city/parked-cars.ts)
  * must both patch here to share one program.
  */
-export function fadeByTrip(material: THREE.Material) {
+export function fadeByTrip(material: THREE.Material, streetEdge = -1e8) {
   // Alpha hashing retains depth writing and avoids transparent instance sorting.
   material.alphaHash = true;
   const kit = material.onBeforeCompile.bind(material);
@@ -75,6 +77,17 @@ export function fadeByTrip(material: THREE.Material) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vTripOpacity;')
       .replace('#include <alphahash_fragment>', 'diffuseColor.a *= vTripOpacity;\n#include <alphahash_fragment>');
+    // Road and parked batches must share a program. Only an active street
+    // layer overrides the sentinel. Host axle centres cannot cross this edge.
+    if (typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__) {
+      shader.uniforms.uStreetEdge = { value: streetEdge };
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uStreetEdge; varying float vHostCar;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHostCar = step(uStreetEdge, instanceMatrix[3].z);');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vHostCar;')
+        .replace('#include <clipping_planes_fragment>', 'if (vHostCar > 0.5) {\n#include <clipping_planes_fragment>\n}');
+    }
   };
 }
 
