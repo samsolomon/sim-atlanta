@@ -25,9 +25,10 @@ RED = [('cap', -8659, -9478)]        # Canterbury deck. The walled bank beyond i
 GOLD = [[('cap', -8659, -9922), ('set', -9922, -10054), ('cap', -10054, -10057), ('cap', -10336, -10339), ('set', -10339, -12000)],
         [('cap', -8659, -9920), ('set', -9920, -10048), ('cap', -10048, -10051), ('cap', -10324, -10327), ('set', -10327, -12000)]]
 BALLAST, PAIR = 1.6, 4.5             # half width of one track's ballast, and of both from their midline
-# Track in the open or on a deck, where the far ground has to stay below the bed. West, then east.
+# Track in the open, on a deck or in a tunnel's mouth, where the far ground has to stay below the bed. The Gold spans
+# end where the caps inside the Lenox mouths do. West, then east.
 FAR = {'Red': ('RED', [[(-8106, -12000)]]*2),
-       'Gold': ('GOLD', [[(-8659, -10054), (-10339, -12000)], [(-8659, -10048), (-10327, -12000)]])}
+       'Gold': ('GOLD', [[(-8659, -10057), (-10336, -12000)], [(-8659, -10051), (-10324, -12000)]])}
 # Bare steps the cuts leave, as stations. Empty since the road pack draws a wall at each one.
 UNWALLED = []
 OPEN = 1190                          # the median is open track from here to the strip edge

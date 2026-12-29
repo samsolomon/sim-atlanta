@@ -169,6 +169,16 @@ class GroundTest(unittest.TestCase):
             for end in (rail['points'][0], rail['points'][-1]):
                 self.assertLess(np.hypot(*(points-end[:2]).T).min(), 1e-6, rail['id'])
 
+    def test_the_far_ground_is_checked_to_the_end_of_every_lenox_cap(self):
+        # The caps run 3 m into each bore. Ground between the coarse mesh's nodes can cross them too.
+        shipped = json.loads(tile_ground.TABLE.read_text())
+        checked = np.concatenate([tile_ground.far_points(r)[0] for r in shipped['rails'] if r['id'].startswith('Gold')])
+        mouths = [r for r in shipped['runs'] if r['mode'] == 'cap' and r['id'].startswith('Gold') and r['points'][0][1] < -10000]
+        self.assertEqual(len(mouths), 4)
+        for run in mouths:
+            deep = run['points'][-1 if run['points'][0][0] < 3143 else 0]
+            self.assertLess(np.hypot(*(checked-deep[:2]).T).min(), 1e-6, run['id'])
+
     def test_the_lindbergh_edge_keeps_its_shading(self):
         rng = np.random.default_rng(4)
         before = np.rint(rng.normal(2700, 20, (41, 30)))
