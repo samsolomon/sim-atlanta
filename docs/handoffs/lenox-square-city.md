@@ -1,23 +1,23 @@
 # Lenox Square in the City strip
 
-28 December 2026 · Refs #1228, #1309. Branch `samsolomon/lenox-square-city`. Strip only, so visitors see no change. Mounted on the shared strip-landmark kit (`39cd0afd2`): `web/src/city/tiles/lenox-square.ts`, registered in `strip-landmarks.ts`. Near inside 1,800 m, far past 2,100 m.
+28 December 2026 · Refs #1228, #1309. Branch `samsolomon/lenox-square-city`. Strip only, so visitors see no change except the skylight glow in the Models view (below). Mounted on the shared strip-landmark kit (`39cd0afd2`): `web/src/city/tiles/lenox-square.ts`, registered in `strip-landmarks.ts`. Near inside 1,800 m, far past 2,100 m.
 
 ## Price per view
 
 | Form | Low triangles | High triangles | Draws | Bytes, CPU and GPU (Low / High) |
 | --- | ---: | ---: | ---: | ---: |
-| Near | 3,267 | 7,027 | 1 | 568 KB / 1.22 MB |
-| Far | 60 | 60 | 1 | 10 KB |
+| Near | 3,435 | 7,283 | 1 | 598 KB / 1.27 MB |
+| Far | 70 | 70 | 1 | 12 KB |
 
 Only one form draws. The far form stays charged with the strip; the near form is charged on approach. No textures. The program count ends at 82 Low and 95 High both with and without the landmark; program keys were not compared, and counts at one stop varied by up to 5 between runs. Ledger at the 420 m stop: 100 draws and 777,561 triangles Low, 104 and 889,336 High; at 2.6 km: 95 and 656,199, 95 and 676,999.
 
-Since the price was accepted, the near form's bytes rose from about 480 KB to 568 KB on Low and from 1,030 KB to 1.22 MB on High (the merged mesh is unindexed). In the join view Lenox is its far form: +60 triangles and +1 draw now, a net of about 420 triangles less after the bake. The near form is resident within 1.8 km of the model origin: the Lenox views, and by distance probably Phipps and Buckhead station views too.
+The west block below added 168 triangles on Low, 256 on High and 10 at distance, and the reservations rose to 3,600 / 7,500 triangles and 640 / 1,344 KB. The ledger figures and program counts above were measured before it. Since the price was accepted, the mall alone rose from about 480 KB to 568 KB on Low and from 1,030 KB to 1.22 MB on High (the merged mesh is unindexed). In the join view Lenox is its far form: +70 triangles and +1 draw now, a net triangle saving after the bake (not remeasured with the seventh shell). The near form is resident within 1.8 km of the model origin: the Lenox views, and by distance probably Phipps and Buckhead station views too.
 
 ## Where it stands
 
 The building is near scene x 2,500–2,960, z −10,580 to −10,010 (origin 2684.8, −10281.1). The 3,100–3,300 box in the first brief is Resurgens Plaza and Salesforce Tower.
 
-Six generic shells are listed in `pipeline/scripts/tile_strip_skip.json`. All sit in strip leaf 0/41/27. The list takes effect at the next shared bake and pin; an older pin draws the shells through the model.
+Seven generic shells are listed in `pipeline/scripts/tile_strip_skip.json`. All sit in strip leaf 0/41/27. The list takes effect at the next shared bake and pin; an older pin draws the shells through the model. Phipps's entry is not in this list; its PR adds it.
 
 | Shell | Id | Inside the model |
 | --- | --- | ---: |
@@ -27,8 +27,17 @@ Six generic shells are listed in `pipeline/scripts/tile_strip_skip.json`. All si
 | D3A parking | `d60684a8-f327-4ed8-8e03-1fcfb8cb4350` | 100% |
 | D3B parking | `93a4d56c-48f5-4ca6-afe6-2f756f3fa61f` | 96% |
 | South-east block | `58963ae1-7343-4529-aea9-b79d5e0b1466` | 88% |
+| West block (restaurant) | `c9c4221b-aa95-4d50-b3a8-e5391cee5c78` | replaced by its own walls |
 
 Buckhead Tower (`7a5756c9`, 29% inside) stays. The Lab's lower east deck reaches about 20 m into it, hidden inside the tower.
+
+## The block west of the entrance
+
+`web/src/city/tiles/lenox-west-block.ts` replaces the bare 6.4 m red shell (OSM records no height, so the bake used its default). It is merged into the Lenox mesh: no new draw, material or program, and it stays out of the Lab model and the switch-off build. One box stands for it at distance. It has a dark glazed front under a flat canopy and two window bands on the Peachtree side, weathered timber walls, and an open patio with an ochre roof edge, steel posts and a low planter wall north of the footprint. No tenant sign.
+
+References (Street View, looked at and not copied): [Peachtree side, October 2018](https://www.google.com/maps/@?api=1&map_action=pano&pano=10D7CAuJ3jQ3_SMFA3TX0A&heading=40), [northwest corner, February 2021](https://www.google.com/maps/@?api=1&map_action=pano&pano=J399DIvopj8J3DaKSDofYg&heading=85), [patio, September 2024](https://www.google.com/maps/@?api=1&map_action=pano&pano=Wz_wEAq9c-TNt6cVMkx4Zw&heading=165). The patio's position is from [Google's aerial](https://www.google.com/maps/@33.84766,-84.36385,57m/data=!3m1!1e3) (© 2026 Airbus, Vexcel; capture date not shown).
+
+Estimated: every height (tall front 8.8 m, rear 7 m, glazing 4.4 m, patio roof 4.3 m above a floor at 295.5 m NAVD88), the patio's size, and the lit glass at night. No night exterior photo was found. **No still of this block exists yet.**
 
 ## Datum
 
@@ -64,13 +73,25 @@ Night gaps: the photos show parking decks and lots washed in white floodlight; t
 
 ## How the stills were made
 
-A camera-test build over the `strip-next/resurgens` pin, not rebaked, so the six generic shells are still in that packet. Parts of them do show: the pale ledge along the foot of the north wall and the low slab beside the portal fit the generic mall shell, whose top is about 1 m above the ground there. Some slabs may be neighbours that stay (True Food Kitchen stands just west); this was not isolated. **Re-shoot the same cameras after the shared bake.**
+A camera-test build over the `strip-next/resurgens` pin, not rebaked, so the generic shells are still in that packet. Parts of them do show: the pale ledge along the foot of the north wall and the low slab beside the portal fit the generic mall shell, whose top is about 1 m above the ground there. Some slabs may be neighbours that stay (the block west of the entrance then still a generic shell); this was not isolated. **Re-shoot the same cameras after the shared bake.**
 
 Perf lock jobs, untimed, EST, end times (queue time included): strip-off build 18:11 (found one leak, the spec's top-level projection call, since moved) and 18:22; stills 18:35; glow and no-landmark renders 18:56; Phipps before and after 19:00; entrance stills 19:01; final type check, strip-tile and mall tests (152 passed, 5 skipped) and strip-off scan (0 leaks) on the final code.
+
+## Release steps (also for the PR body)
+
+1. The shared strip bake and new pin, with the skip list. Until then an old pin draws the seven shells through the model.
+2. `pnpm data:bake`, then `pnpm build`, then deploy. The downtown transport assets need the rebake: a `web/dist` built over the old ones has a stale fingerprint, and City then rebuilds downtown streets in the browser, even with the strip off.
+
+## To check after the bake (also for the PR body)
+
+- `/?view=city&clean&cam=2611,-10468,209,72,170`, Low and High, day (`t=2027-01-08T14:04:00-05:00`) and night (`21:11`): the old shell is gone and the patio and entrance meet the ground.
+- `/?view=city&clean&cam=2560,-10420,75,66,150` and `cam=2560,-10438,145,62,150`: the west block and its patio, same tiers and times.
+- `STRIP_WORLD=<fresh world> python -m unittest test_tile_strip`: the building total allows for the skipped shells, and no roof covers a point inside any of the seven. Tried on the old pin (fails), on a copy with the seven removed (passes) and on a copy that swaps one back in for another building (fails).
 
 ## Not checked
 
 - No phone or timed run.
 - The join budget scripts have not been run. The far form adds one draw and 60 triangles to `shared`.
 - The model casts no shadow (the kit's choice), as the generic shells did not.
-- The shared strip bake with the skip list. The strip building-count test needs `04b8cf8fd` from the Phipps branch (not in this one); it derives the count from the list, assuming one piece per skipped building, which holds for the six Lenox ids by their single shells in the current bake.
+- The shared strip bake with the skip list, and the building-count test against a fresh bake.
+- After the west block and the merge of main: the full type check, the strip and mall tests, the strip-off scan and the block's stills. Before them, the type check passed and only the two triangle reservations failed, since raised.
