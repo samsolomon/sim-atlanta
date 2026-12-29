@@ -14,7 +14,7 @@ const server = await createServer({ root: web, configFile: false, define: { __CI
   server: { middlewareMode: true, hmr: false }, optimizeDeps: { noDiscovery: true } });
 try {
   const load = path => server.ssrLoadModule('/src/' + path);
-  const { parkCars } = await load('city/parked-cars.ts'), { LENOX_BLOCKS, LENOX_DECKS, LENOX_RAMPS, LENOX_FRAME, deckLamps } = await load('models/landmarks/lenox-square.ts');
+  const { carGap, parkCars } = await load('city/parked-cars.ts'), { LENOX_BLOCKS, LENOX_DECKS, LENOX_RAMPS, LENOX_FRAME, deckLamps } = await load('models/landmarks/lenox-square.ts');
   const { OUTLINES } = await load('city/parked-forms.ts'), { lenoxSpec } = await load('city/tiles/lenox-square.ts');
   // Two 161 x 161 grids of 0.1 m heights (NAVD88), 5 m apart, split on the drawn diagonal.
   const leaves = [[-11300, '0-41-26'], [-10500, '0-41-27']].map(([top, key]) => {
@@ -59,12 +59,8 @@ try {
   // The mall's doors, by eye from the plan.
   const roofDoors = [[96, -40], [96, 10], [96, 60], [97, 90], [-44, 40], [-44, 100], [0, 168]];
   const lotDoors = [[27, -206], [-22, -170], [84, -150], [120, -198], [161, -120], [-160, -50], [-100, -96]];
-  // Whether any of six points round one car lies inside the other.
-  const touch = (a, b) => [-.95, 0, .95].some(s => [-.9, .9].some(w => {
-    const p = OUTLINES[a.body], q = OUTLINES[b.body], [A, B, C, D] = [Math.sin(a.turn), Math.cos(a.turn), Math.sin(b.turn), Math.cos(b.turn)];
-    const u = a.x + s * p.half * A + w * p.width * B - b.x, v = a.z + s * p.half * B - w * p.width * A - b.z;
-    return Math.abs(u * C + v * D) < q.half && Math.abs(u * D - v * C) < q.width;
-  }));
+  // Some aisles run too close for two full bays, so a few cars would stand in each other: the first one stays.
+  const apart = cars => cars.reduce((kept, c) => kept.some(o => Math.abs(o.y - c.y) < 3 && carGap(c, o) < .05) ? kept : [...kept, c], []);
   // The west decks run on under the mall's blocks, whose walls rise through them: no car within .3 m of a block.
   const walled = (c, { plan }) => {
     const p = local(c.x, c.z), o = OUTLINES[c.body], turn = c.turn - spec.turn, [s, k] = [Math.abs(Math.sin(turn)), Math.abs(Math.cos(turn))];
@@ -74,11 +70,9 @@ try {
   const bodies = [], paints = [], index = (list, v) => { if (!list.includes(v)) list.push(v); return list.indexOf(v); };
   const out = {};
   for (const [tier, roofShare, lotShare] of [['low', .11, .09], ['high', .25, .25]]) {
-    const roofs = parkCars(roof, { share: roofShare, entrances: at(roofDoors), avoid: LENOX_DECKS.flatMap(d => at(deckLamps(d)).map(p => [...p, .35])), seed: 11, tier })
-      .filter(c => !LENOX_BLOCKS.some(b => b.top > c.y && walled(c, b)));
-    // Some aisles run too close for two full bays, so a few cars would stand in each other: the first one stays.
-    const lots = parkCars(lot, { share: lotShare, entrances: at(lotDoors), avoid: posts, ground, seed: 12, tier })
-      .filter((c, i, all) => !all.slice(0, i).some(o => touch(c, o) || touch(o, c)));
+    const roofs = apart(parkCars(roof, { share: roofShare, entrances: at(roofDoors), avoid: LENOX_DECKS.flatMap(d => at(deckLamps(d)).map(p => [...p, .35])), seed: 11, tier })
+      .filter(c => !LENOX_BLOCKS.some(b => b.top > c.y && walled(c, b))));
+    const lots = apart(parkCars(lot, { share: lotShare, entrances: at(lotDoors), avoid: posts, ground, seed: 12, tier }));
     out[tier] = [...roofs, ...lots].map(c => [index(bodies, c.body), index(paints, c.paint), ...[local(c.x, c.z).x, c.y, local(c.x, c.z).z].map(v => Math.round(100 * v)),
       Math.round(1000 * (c.turn - spec.turn)), ...(c.rise ?? [0, 0]).map(v => Math.round(1000 * v)), c.rise ? c.z < -10500 ? 1 : 2 : 0]);
     console.log(tier, roofs.length, 'on the roofs of', roof.length, 'stalls,', lots.length, 'in the lots of', lot.length);

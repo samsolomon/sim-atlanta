@@ -3,7 +3,7 @@ import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeo
 import { Builder } from '../vignette/geom';
 import { carStats } from '../vignette/car-parts';
 import { vehicleMaterial } from '../vignette/vehicles';
-import { appendLightCar, isRed, PARKED_MIX, PARKED_REACH_M, parkCars, parkedMatrix, ParkedCars, type ParkedCar, type Stall } from './parked-cars';
+import { appendLightCar, carGap, isRed, PARKED_MIX, PARKED_REACH_M, parkCars, parkedMatrix, ParkedCars, type ParkedCar, type Stall } from './parked-cars';
 import { nearParkedGeometry } from './parked-near';
 import { lightCarGeometry, OUTLINES, type LightBody } from './parked-forms';
 
@@ -176,6 +176,18 @@ describe('a believable lot', () => {
     expect(low(flat)).toBeGreaterThan(20);
     expect(low(bank)).toBe(low(flat));
     expect(bank.filter(c => c.x > mid + 2)).toEqual([]);
+  });
+  it('measures the gap between whole cars, at any angle', () => {
+    const car = (x: number, z: number, turn = 0): ParkedCar => ({ body: 'sedan', paint: '#ffffff', x, y: 0, z, turn });
+    const box = new Vector3(), g = lightCarGeometry('sedan');
+    g.computeBoundingBox();
+    g.boundingBox!.getSize(box);
+    expect(carGap(car(0, 0), car(box.x + .2, 0))).toBeCloseTo(.2, 2);
+    expect(carGap(car(0, 0), car(0, box.z + .2, Math.PI))).toBeCloseTo(.2, 2);
+    // Noses crossing in an X: no corner of either lies in the other.
+    expect(carGap(car(0, 0, Math.PI / 4), car(0, .1, -Math.PI / 4))).toBeLessThan(-1);
+    // A corner just inside a neighbour's side.
+    expect(carGap(car(0, 0), car(box.x / 2 + box.z / 2 - .05, 0, Math.PI / 2))).toBeCloseTo(-.05, 2);
   });
   it('draws nothing past the reach', () => {
     const group = new ParkedCars(parkCars(rows, { share: .3, seed: 11, tier: 'high' }), vehicleMaterial({ value: 0 }, true));

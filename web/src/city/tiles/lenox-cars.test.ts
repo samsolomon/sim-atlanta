@@ -2,7 +2,7 @@ import { InstancedMesh, PerspectiveCamera, Plane, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { deckLamps, LENOX_BLOCKS, LENOX_DECKS, LENOX_RAMPS } from '../../models/landmarks/lenox-square';
 import { fadeByTrip, vehicleMaterial } from '../../vignette/vehicles';
-import { PARKED_CLEAR_M, PARKED_STEEPEST, type ParkedCar } from '../parked-cars';
+import { carGap, PARKED_CLEAR_M, PARKED_STEEPEST, type ParkedCar } from '../parked-cars';
 import { lightCarGeometry, OUTLINES } from '../parked-forms';
 import { lenoxCars } from './lenox-cars';
 import { lenoxSpec } from './lenox-square';
@@ -54,12 +54,10 @@ describe.each(['low', 'high'] as const)('Lenox parked cars, %s', tier => {
       for (const [x, z, r] of posts) expect(gap(c, x / 100, z / 100) - r / 100).toBeGreaterThan(PARKED_CLEAR_M - .02);
     }
   });
-  it('puts no car into another', () => {
-    for (const [i, a] of cars.entries()) for (const b of cars.slice(0, i)) if (Math.hypot(a.x - b.x, a.z - b.z) < 6)
-      for (const [p, q] of [[a, b], [b, a]]) for (const s of [-.95, 0, .95]) for (const w of [-.9, .9]) {
-        const long = s * OUTLINES[p.body].half, wide = w * OUTLINES[p.body].width;
-        expect(gap(q, p.x + long * Math.sin(p.turn) + wide * Math.cos(p.turn), p.z + long * Math.cos(p.turn) - wide * Math.sin(p.turn))).toBeGreaterThan(0);
-      }
+  it('keeps every two cars apart, mirrors included', () => {
+    // The generator keeps 5 cm; the list is rounded to a centimetre.
+    for (const [i, a] of cars.entries()) for (const b of cars.slice(0, i))
+      if (Math.abs(a.y - b.y) < 3 && Math.hypot(a.x - b.x, a.z - b.z) < 7) expect(carGap(a, b), `${a.x}, ${a.z} and ${b.x}, ${b.z}`).toBeGreaterThan(.03);
   });
   it('reserves what the cars hold', () => {
     const bodies = new Set(cars.map(c => c.body)), held = lenoxSpec(tier).cars!.cost;

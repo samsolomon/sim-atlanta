@@ -8287,8 +8287,8 @@ stalls cross a bank or a step in the ground. A stall steeper than 10% now stays 
 
 [Off and on](log/parked-cars/strip-on-off.jpg) · [Handoff](handoffs/parked-cars.md)
 
-The mall in the Buckhead strip now has 325 parked cars on a phone and 812 on High, on its
-garage roofs and in its lots. They cost 40,678 triangles and three draws on Low, 103,252 and
+The mall in the Buckhead strip now has 323 parked cars on a phone and 809 on High, on its
+garage roofs and in its lots. They cost 40,390 triangles and three draws on Low, 102,864 and
 seven on High. Over 40 timed page loads, with a few more cars than that, they added no shader program and nothing we could measure in
 load time. Heap grew by 0.3 and 0.6 MB. They leave with the mall's detailed form, so the
 crowded Atlantic Station view draws none.

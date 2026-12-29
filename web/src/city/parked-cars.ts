@@ -70,6 +70,31 @@ function pick<T>(options: readonly (readonly [T, number])[], at: number): T {
   return options[options.length - 1][0];
 }
 
+const footprints = new Map<LightBody, { x: number; z: number }>();
+/** Half the size of a body's whole mesh, mirrors and wheel arches included. `OUTLINES` holds the sheet metal alone. */
+function footprint(body: LightBody) {
+  let size = footprints.get(body);
+  if (!size) {
+    const p = lightCarGeometry(body).getAttribute('position');
+    size = { x: 0, z: 0 };
+    for (let i = 0; i < p.count; i++) size = { x: Math.max(size.x, Math.abs(p.getX(i))), z: Math.max(size.z, Math.abs(p.getZ(i))) };
+    footprints.set(body, size);
+  }
+  return size;
+}
+/** Metres between two cars' whole footprints seen from above, or below 0 where they overlap (separating axes: at a
+ * corner it reads a little under the true gap). */
+export function carGap(a: ParkedCar, b: ParkedCar) {
+  const reach = (c: ParkedCar, x: number, z: number) => {
+    const { x: wide, z: long } = footprint(c.body), sin = Math.sin(c.turn), cos = Math.cos(c.turn);
+    return long * Math.abs(sin * x + cos * z) + wide * Math.abs(cos * x - sin * z);
+  };
+  return Math.max(...[a.turn, a.turn + Math.PI / 2, b.turn, b.turn + Math.PI / 2].map(t => {
+    const x = Math.sin(t), z = Math.cos(t);
+    return Math.abs((a.x - b.x) * x + (a.z - b.z) * z) - reach(a, x, z) - reach(b, x, z);
+  }));
+}
+
 /** Bare ground between any car and a lamp post or tree trunk. */
 export const PARKED_CLEAR_M = 2;
 
