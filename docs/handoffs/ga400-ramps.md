@@ -8,7 +8,7 @@ Branch `samsolomon/ga400-ramps`, on top of `samsolomon/i85-road`. Strip only, so
 
 **The ground.** The steps and bites in the road edges were bare ground standing above the outer lanes. The ground table now has a run for every ramp on the ground, for I-85 and for GA 400 south of z −8885. They only cut.
 
-**The joins.** The kit now shapes both roads together and each pack keeps its own faces. The notch at (2712, −7166) and the crossed edge lines are gone on High, so `tile_gate.json` has no open end left. It also marks the ramp and I-85 under GA 400 as drawn, and the Financial Center lid, which came with that model. Four crossings are left: two for the track owner, and the station footbridge and Norfolk Southern bridge, whose owners are still to confirm.
+**The joins.** The kit now shapes both roads together and each pack keeps its own faces. The notch at (2712, −7166) and the crossed edge lines are gone on High, so that end is off High's list. `tile_gate.json` keeps it for Low, where I-85 is paint, and the strip can't open until Low draws I-85 there. The gate also marks the ramp and I-85 under GA 400 as drawn, and the Financial Center lid, which came with that model. Four crossings are left: two for the track owner, and the station footbridge and Norfolk Southern bridge, whose owners are still to confirm.
 
 **At Lenox Road** the ramps now run into the streets of the deck (`arms.py`), which draw the six turn lanes. 215904111 and the first 23 m of 187141950 are drawn there and no longer here. A test holds the levels within 12 cm where they change over.
 
@@ -31,7 +31,7 @@ Branch `samsolomon/ga400-ramps`, on top of `samsolomon/i85-road`. Strip only, so
 **Pack size.** The extra mesh and image for the four squares add 2,290,485 bytes, 1,056,254 gzipped, to a pack of 105 MB. Low never fetches them.
 
 **Known open**
-- On Low, GA 400 southbound ends square on I-85's paint at (2712, −7166), because I-85 itself is not drawn there.
+- On Low, GA 400 southbound ends square on I-85's paint at (2712, −7166), because I-85 itself is not drawn there. The gate holds the opening for it.
 - On Low, Lenox Road's crossing is absent when its squares unload. That is the swap to the small form (`samsolomon/ga400-small-form`), which waits for the change in `strip-road.ts`.
 
 **Not done**

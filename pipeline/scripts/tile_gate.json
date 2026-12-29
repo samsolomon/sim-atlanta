@@ -15,5 +15,7 @@
 {"name": "GA 400 over Lindbergh Drive", "z": "-7419 to -7429", "owner": "GA 400 road", "drawn": true},
 {"name": "GA 400 over Creek Walk and the creek", "z": "-7174 to -7209", "owner": "GA 400 road", "drawn": true}
 ],
-"openEnds":[]
+"openEnds":[
+{"name":"GA 400 southbound ends square on I-85's paint, on Low","tier":"low","at":[2712,-7166],"next":[2700.4,-7137.8],"note":"I-85 is High only. This goes once Low draws I-85 there, in its own form or through the swap to the small form."}
+]
 }

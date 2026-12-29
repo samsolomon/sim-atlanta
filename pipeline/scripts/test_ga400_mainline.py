@@ -4,6 +4,7 @@ import gzip
 import json
 import os
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -336,12 +337,19 @@ class Mainline(unittest.TestCase):
         flags = (Path(__file__).parents[2]/'web/build-flags.ts').read_text()
         left = [c['name'] for c in gate['crossings'] if not c['drawn']]+[e['name'] for e in gate['openEnds']]
         self.assertFalse(re.search(r'__CITY_STRIP__: true', flags) and left, left)
-        # GA 400 southbound joins I-85 here. The list follows the packed road: an end leaves it only once road goes on.
-        ends = {tuple(e['at']) for e in gate['openEnds']}
-        self.assertTrue(len(heights(self.road, 2712.9, -7173.5)))
-        self.assertEqual((2712, -7166) in ends, not len(heights(self.road, 2700.4, -7137.8)))
-        i85 = next(c for c in gate['crossings'] if c['name'] == 'I-85 under GA 400')
-        self.assertFalse(i85['drawn'] and (2712, -7166) in ends)
+        # GA 400 southbound joins I-85 here. The list follows what the bake draws on each tier: an end leaves it only
+        # once road goes on. One tier's road says nothing about the other's.
+        script = '''import {readFileSync} from 'node:fs';import {gunzipSync} from 'node:zlib';import {addHighways} from './web/scripts/tiles/compact.mjs';
+        const roads=Object.fromEntries(['mainline','i85'].map(n=>[n,JSON.parse(gunzipSync(readFileSync(`pipeline/prototypes/ga400/${n}.json.gz`)))]));
+        const none=()=>({p:new Uint16Array(9),n:new Int8Array(9),c:new Uint8Array(9),style:new Int8Array(3),base:new Int16Array(3),idx:Uint16Array.of(0,1,2)});
+        process.stdout.write(JSON.stringify(Object.fromEntries(['low','high'].map(t=>{const m=addHighways(none(),'0/41/31',t,roads);return [t,[Array.from(m.p),Array.from(m.idx)]]}))));'''
+        run = subprocess.run(['node', '--input-type=module', '-e', script], cwd=Path(__file__).parents[2], text=True, capture_output=True, timeout=60)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        for tier, (p, ix) in json.loads(run.stdout).items():
+            tri = (np.reshape(p, (-1, 3))/40+[41*800-30600-300, -100, 31*800-32100-300])[np.reshape(ix, (-1, 3))]
+            self.assertTrue(len(heights(tri, 2714, -7180)), tier)
+            listed = any(e['at'] == [2712, -7166] and e['tier'] == tier for e in gate['openEnds'])
+            self.assertEqual(listed, not len(heights(tri, 2700.4, -7137.8)), tier)
 
 
 if __name__ == '__main__':
