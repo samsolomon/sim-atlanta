@@ -10,14 +10,17 @@ import { datum, island, kit, railLocator, soffit, stationFrame, strip, type Rail
 // always come from the track. The rest are USGS lidar medians (B2 for
 // Buckhead, B3 2018 for Lenox) unless marked estimated.
 const y = (navd88: number) => navd88 - datum;
-const concrete = '#b7b2a5', pale = '#d3cdbf', metal = '#6f7d8b', brown = '#7d6f62', glass = '#5d7480', dark = '#33424a', cream = '#ece8da', planting = '#76805a';
+const concrete = '#b7b2a5', pale = '#d3cdbf', metal = '#6f7d8b', brown = '#7d6f62', glass = '#5d7480', dark = '#33424a', cream = '#ece8da';
 /** The back of a tunnel mouth. The one face a train passes through. */
 export const mouthDark = '#14181b';
+/** The strip's lawn paint, on the planted bed over the southwest Lenox mouth.
+ * `stationLawn` finds it by this colour and turns it with the season. */
+export const planting = '#b5bd97';
 
 export const sites = {
   buckhead: {
     route: 'RED', name: 'Buckhead', half: 80, stops: ['908639', '908718'],
-    centre: [2138.2, -10586.4] as const, bearing: 154.5, // u south, v west
+    centre: [2138.2, -10586.4] as const, level: y(292), bearing: 154.5, // u south, v west
     // Walls each side of the tracks. Top estimated from photographs.
     trench: { u0: -93, u1: 155, v: 9.2, wall: 4.3 },
     hall: { u0: -115, u1: -91, v: 10.8, roof: [y(301.6), y(304.6)] as const },
@@ -38,7 +41,7 @@ export const sites = {
   },
   lenox: {
     route: 'GOLD', name: 'Lenox', half: 87, stops: ['906827', '908717'],
-    centre: [3143, -10205] as const, bearing: 58.4, // u northeast, v southeast
+    centre: [3143, -10205] as const, level: y(278), bearing: 58.4, // u northeast, v southeast
     plaza: { u0: -70, u1: 28, v: 19, top: y(289.55) },
     lower: y(283.1), // bus level beside the plaza
     street: y(289.4), // East Paces Ferry Road
@@ -262,6 +265,7 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
       k.panel([u, near[0]], [end, p0], foot, front, concrete);
       // The headwall runs on to the higher ground beside the west track.
       k.box(u - .5, u + .5, v, v0, foot, t + 6.4, pale, { sides: [3] });
+      // The hedge is evergreen, so it keeps its colour.
       if (high) k.prism([[-271.4, v + .5], [-269.8, v + .5], [-269.8, v1], [-271.4, v1]], front - .2, front + 1.5, '#4c5c38');
     } else {
       const top = t + 6.3;

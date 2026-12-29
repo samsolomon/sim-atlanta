@@ -50,7 +50,7 @@ I first read Buckhead as a trench with its rails near 287.5. That was a wrong re
 
 - `drawStation(face, id, railSection, form, high)` in `web/src/city/tiles/buckhead-stations.ts` writes through the same face callback as `drawLindbergh`. Platform edges and heights come only from `railSection`.
 - `berth(id)` gives the island centre, stops and six-car half length. The GTFS stop points are far from the island centres, so map stop distances onto the berth as `stationBerths` does.
-- `stationForm(distance, previous)` switches at 800 m going in and 900 m going out. Swapping forms inside the batch still has to be written.
+- `stationForm(distance, previous)` switches at 800 m going in and 900 m going out. `station-swap.ts` does the swap. See [Near and far, and the season](#near-and-far-and-the-season).
 - `stationYields(id, railSection)` follows the bed at Buckhead. At Lenox it holds ground under the plaza to the bus level (283.1), under the flat roof, the street hall and portico, the covered walk and the northeast vault. None of these reaches the bore. Two more open the ground at the portals, below. Applying them to the packed leaves needs the one shared strip rebake. The ground audit and City stills follow it.
 - **Batch allowance.** Vertices, Low / High: Buckhead 3,076 / 6,264 and Lenox 1,548 / 3,308. The North Line batch throws past `wayTriangles`, so raise it by the near triangles in the price table.
 - **Generic shells to leave out.** Lenox 276210dc, Buckhead 0290f672 and 4fb86057, as listed in the [Resurgens handoff](resurgens.md). I did not check the ids against the current strip.
@@ -83,24 +83,34 @@ The design adds 0 draws, programs and textures because it joins the North Line b
 The first City stills showed the ground rising through both openings, so each portal looked like a free-standing frame. Each now has a ground cut, a dark face 2.5 m in, wing walls that slope to the ground and a lid over the cut. Sizes are estimated. I have no photograph of either portal.
 
 - **What stands over them**, from [Esri World Imagery at the southwest mouth](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/20/419411/278584) and the [northeast mouth](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/20/419419/278571) (Nearmap, 23 October 2025), and Street View [beside the drive](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.844440,-84.360309&heading=125&pitch=-8&fov=60) and [by the tower](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.847094,-84.355161&heading=215&pitch=0&fov=80) (no capture date shown). All viewed 29 December 2026. Neither place has an exposed roof.
-- **Southwest: planted.** A thin headwall, an evergreen hedge bed, then a concrete drive at street level. The lid now carries a planted bed level with the ground, with a hedge on High only. It ends before the painted drive. The headwall runs on 3 m past the wing wall to meet higher ground on the west.
+- **Southwest: planted.** A thin headwall, an evergreen hedge bed, then a concrete drive at street level. The lid now carries a planted bed level with the ground, with a hedge on High only. The bed wears the strip's lawn paint and turns with the lawns and snow. The hedge is evergreen, as in the winter Street View picture. The bed ends before the painted drive. The headwall runs on 3 m past the wing wall to meet higher ground on the west.
 - **Northeast: under a tower.** Resurgens Plaza stands over the tracks right up to the mouth, so the lid stays concrete and runs into it.
 - **Lamp strip removed.** No photograph shows a light on either portal.
 - **Ground cut.** `stationYields('lenox', rail)` now holds the ground 0.2 m under the bed from 2 m outside each mouth to 3.5 m inside. These are `GroundYield` records for `GroundSurface.carve`, not a lift.
 - **The strip bake does not read them.** It needs the changes below.
-- **The bend at the southwest mouth is in the track data** (`fb24db5a7`, unchanged since). The west track turns 5.3° and the east track 3.6° within 0.6 m of the mouth. East turns another 5.1° about 20 m outside. These are the joints of OSM's straight segments. My stand-in ballast was not mitred there, which made the bend look sharper. In the aerial the rails show no such corner. The track owner could spread each turn over a curve.
+- **The bend at the southwest mouth** came from the joints of OSM's straight segments. The track owner has rounded it in `4a652447a`. On those rails the tracks move at most 0.27 m at the mouth, and every train still clears both stations.
 
 ### What bake 2 must carry
 
-1. **Four `cap` runs** inside the mouths. The GA 400 owner has them on `samsolomon/lenox-portal-caps`, `642d5ae9c`.
-2. **One `set` run that puts the real ground back** behind the southwest mouth. The bake's own `westPortal` rule scoops out up to 6 m of hill there, and the lidar ground is at 283.4 right behind the headwall. In `main()` of `pipeline/prototypes/ga400/ground.py`:
-   `add('Lenox southwest cover', 'set', 14, [(2915.1, -10055.4, 283.6), (2934.26, -10067.19, 284.0)], .1)`
-   Without it, a hollow up to about 4.5 m deep opens beside and behind the planted bed.
-3. **Trim Resurgens Plaza at the mouth, not 10 m behind it.** The bake cuts the `eastPortal` reservation out of buildings `bd4d183d` and `1afb2077`, whose mapped outline reaches the mouth. Cut them only northeast of the line x, z (3331.1, -10357.2) to (3351.1, -10324.7), which is 3 m inside the mouth. That leaves the tower 3 m behind the lintel, so its wall stays behind the dark face.
+All three are on the local branch `samsolomon/lenox-bake2-inputs`, with tests:
 
-I ran runs 1 and 2 through the bake's own `correct` on the archived ground. The bed hides none of the painted drive, and its west and rear edges tuck under the ground. At the rear east corner about 2 m of the edge stands up to 0.24 m clear.
+1. **Four `cap` runs** inside the mouths, the GA 400 owner's commit from `samsolomon/lenox-portal-caps`.
+2. **One `fill` run that puts the real ground back** behind the southwest mouth. The bake's `westPortal` rule digs out up to 6 m of hill there. `fill` is a new kind of run: it only raises ground, and every road and track wins over it. A `set` run would have failed the audit where the tracks cut through it.
+3. **Resurgens Plaza trimmed 3 m inside the northeast mouth, not 10 m.** Its wall then stands half a metre behind the dark face.
+
+Run through the bake's own `correct` on the archived ground, the bed hides none of the painted drive, and its west and rear edges tuck under the ground. At the rear east corner about 2 m of the edge stands up to 0.24 m clear.
 
 [Before and after, City, High and Low, day and night](../log/buckhead-stations/portals.webp), taken at `0cdf2c389`, before the bed. The Lab sheets still show the old portals. The closed Lenox Lab views, `form=far` and `before`, draw their own dark faces again, with a test. Full checks ran at `0cdf2c389`: rail-kit 144 of 144, City tiles and strip 159 passed and 8 skipped, strip-off app build clean. On the bed, both station test files (20 tests) and the rail-kit type check pass. The train test caught my first lid, which was straight and cut through the curved track.
+
+## Near and far, and the season
+
+`station-swap.ts`, agreed with the track owner on 29 December 2026. They wire it into `north-way.ts`.
+
+- The far form stays in the North Line batch. The near form is a mesh of its own that loads with the detail squares.
+- Each frame, `stationSwap(id, index, first, count).update(camera, ready)` returns the form to aim for: near inside 800 m, far past 900 m. Attach the near form, then call `commit()` in the same frame. That hides the far form by collapsing its triangles in place, so the R16 draw range does not change.
+- `update` brings the far form back at once when the near one is evicted, fails to load, or the camera leaves. Take the near form off the scene after that call, not before.
+- `stationLawn(colours)` finds the planted bed by its paint and returns a function to call each frame. Call it after `night()`, which clears waiting colour uploads.
+- It has tests on index and colour arrays only. Nobody has seen the swap in City.
 
 ## Night light
 
@@ -134,7 +144,9 @@ Triangle prices did not change. The station footbridge over GA 400 near z −106
 
 - City stills come from a scratch pack, a review-only hook and stand-in ballast. No ground audit or `test:perf`. Nothing is wired in, and the yields need the shared strip rebake. Draws, programs and heap in City are design figures.
 - The full test suite was not run. CI runs it on the PR.
-- The near and far swap inside the batch is not written.
+- The near and far swap is written but not wired in or seen.
+- Rain, fog and storm at both stations, and the far forms at night.
+- The measured cost with stations, trains and roads all on. It has to wait for bake 2 and the wiring.
 - Lenox rail height is estimated. Its street stairs are inside opaque halls and are not modelled.
 - The Lenox plaza paving is now several flat sheets meeting edge to edge. Look for rows of ink dots along the joins in the City stills.
 - Low leaves out the columns under the Buckhead pyramid roofs, which shows only from platform level.
