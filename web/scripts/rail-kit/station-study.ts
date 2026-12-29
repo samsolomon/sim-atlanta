@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { drawPlatform, drawStation, frames, sites, type SiteId } from '../../src/city/tiles/buckhead-stations';
 import { rails } from '../../src/city/tiles/station-rails.fixture';
-import { collect, datum, kit, railLocator } from '../../src/city/tiles/station-kit';
+import { batchNormals, collect, datum, kit, railLocator } from '../../src/city/tiles/station-kit';
 import { drawLindbergh, type Face } from '../../src/city/tiles/lindbergh';
 import { bed, cross, mains, stationZ } from '../../src/city/tiles/north-track';
 import { cq400Geometry, cq400Material, LINE_COLORS } from '../../src/vignette/cq400';
@@ -33,8 +33,8 @@ export const stationStudy = (id: SiteId, reference = false): Fixture => (params,
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(day.slice(), 3));
     g.setIndex(index);
-    // Flat normals on four private corners, as in the North Line batch.
-    g.computeVertexNormals();
+    // The batch's own rule, so a face City would shade wrongly shows here.
+    g.setAttribute('normal', new THREE.BufferAttribute(batchNormals(pos), 3));
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     m.name = name;
     m.castShadow = m.receiveShadow = true;
@@ -64,10 +64,10 @@ export const stationStudy = (id: SiteId, reference = false): Fixture => (params,
   // Stand-in ground at lidar levels, and simple rails. City has its own.
   const context = mesh('Stand-in ground', face => {
     const k = kit(face, frame), y = (n: number) => n - datum;
-    const [u0, u1] = id === 'buckhead' ? [-200, 178] : [-273, 280];
-    for (let u = u0; u < u1; u += 21) {
+    const [u0, u1] = id === 'buckhead' ? [-200, 178] : sites.lenox.portals;
+    // The Lenox bore stays closed, so its rails show only in the section.
+    if (id === 'buckhead' || params.has('section')) for (let u = u0; u < u1; u += 21) {
       const e = Math.min(u1, u + 21), p = locate(u), q = locate(e);
-      if (id === 'lenox' && !params.has('section') && u > -273 && u < 243) continue;
       for (const i of [0, 1]) {
         const w = (a: number, b: number, rise: number, tint: string) => k.prism(
           [[u, p[i].v + a], [e, q[i].v + a], [e, q[i].v + b], [u, p[i].v + b]], -100, at => (at === u ? p : q)[i].head + rise, tint, { sides: [] });
@@ -87,11 +87,39 @@ export const stationStudy = (id: SiteId, reference = false): Fixture => (params,
         }
       }
       k.box(178, 206, -90, 90, y(301.4), y(302.5), '#77777a', { top: '#77777a', under: true });
-    } else if (!params.has('section')) {
-      k.box(-320, 320, 11, 90, y(272), y(282.75), '#8a9a72', { top: '#a09a8c' });
-      k.box(-320, 320, -27, 11, y(281), y(282.75), '#a09a8c');
-      k.box(-320, 40, -60, -24, y(279), y(289.3), '#9b968a', { top: '#77777a' });
-      k.box(40, 320, -60, -14, y(279), y(285.6), '#9b968a', { top: '#77777a' });
+    } else {
+      // Open approaches outside both portals. The southwest one curves too
+      // far off the axis for station sections, so follow each track by z.
+      for (const portal of sites.lenox.portals) for (const [i, start] of locate(portal).entries()) {
+        const step = -6 * Math.sign(portal);
+        const point = (z: number) => {
+          const p = rail('GOLD', z)[i ? 'right' : 'left'], [u, v] = frame.local(p.x, p.z), [e, w] = frame.local(p.x + p.dx, p.z + p.dz);
+          return { u, v, nu: v - w, nv: e - u, head: p.head };
+        };
+        for (let z = start.z, p = point(z), q = point(z + step); Math.abs(q.u) < 320; z += step, p = q, q = point(z + step)) {
+          const w = (a: number, b: number, rise: number, tint: string) => k.prism(
+            [[p.u + a * p.nu, p.v + a * p.nv], [q.u + a * q.nu, q.v + a * q.nv], [q.u + b * q.nu, q.v + b * q.nv], [p.u + b * p.nu, p.v + b * p.nv]],
+            -100, at => (Math.abs(at - p.u) < Math.abs(at - q.u) ? p : q).head + rise, tint, { sides: [] });
+          w(-1.6, 1.6, -.07, '#6f675d');
+          for (const s of [-.7175, .7175]) w(s - .05, s + .05, 0, '#c0b7a9');
+        }
+      }
+    }
+    if (id === 'lenox' && !params.has('section')) {
+      const [sw, ne] = sites.lenox.portals;
+      k.box(sw, ne, -27, 40, y(272), y(282.75), '#a09a8c');
+      k.box(sw, ne, 40, 90, y(272), y(282.75), '#8a9a72', { top: '#a09a8c' });
+      k.box(-320, sw, 45, 90, y(272), y(282.75), '#8a9a72', { top: '#a09a8c' });
+      k.box(ne, 320, 11, 90, y(272), y(282.75), '#8a9a72', { top: '#a09a8c' });
+      k.sheet(-320, sw, -24, 45, y(276.9), '#8d8576');
+      k.sheet(ne, 320, -14, 11, y(276.9), '#8d8576');
+      // A dark mouth in each closed end.
+      for (const u of [sw, ne]) {
+        const [a, b] = locate(u), at = u + .1 * Math.sign(u);
+        k.panel([at, a.v - 2.8], [at, b.v + 2.8], a.head - .3, a.head + 5, '#14181b');
+      }
+      k.box(-320, 40, -60, -24, y(272), y(289.3), '#9b968a', { top: '#77777a' });
+      k.box(40, 320, -60, -14, y(272), y(285.6), '#9b968a', { top: '#77777a' });
       k.box(-96, -73, -60, 60, y(287.6), y(288.9), '#77777a', { top: '#77777a', under: true });
     }
   });

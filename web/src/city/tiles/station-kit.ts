@@ -57,12 +57,26 @@ export function railLocator(route: 'RED' | 'GOLD', rail: RailSection, frame: Fra
 
 export function kit(face: Face, frame: Frame) {
   const h = (y: Level, u: number) => typeof y === 'number' ? y : y(u);
-  /** Wind every face away from a point inside its solid. */
+  /** Wind every face away from a point inside its solid. Then start it at
+   * a corner whose first three points span an area, because those are all
+   * the batch reads for a normal. A pyramid slope repeats its tip, and a
+   * ramp's side its foot. */
   function out(inside: V3, a: V3, b: V3, c: V3, d: V3, colour: string, gain: Gain = 0) {
-    const p = b.map((n, i) => n - a[i]), q = c.map((n, i) => n - a[i]);
-    const n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
-    if (n.reduce((s, k, i) => s + k * (a[i] - inside[i]), 0) >= 0) face(a, b, c, d, colour, gain);
-    else face(d, c, b, a, colour, typeof gain === 'number' ? gain : [gain[3], gain[2], gain[1], gain[0]]);
+    const area = (o: V3, p: V3, q: V3, r: V3) => {
+      const [m, n] = [[p, o], [r, q]].map(([s, t]) => s.map((k, i) => k - t[i]));
+      return [m[1] * n[2] - m[2] * n[1], m[2] * n[0] - m[0] * n[2], m[0] * n[1] - m[1] * n[0]];
+    };
+    let order = [0, 1, 2, 3];
+    const at = [a, b, c, d];
+    // The diagonals give a direction even when two corners meet.
+    if (area(a, c, b, d).reduce((s, k, i) => s + k * (a[i] - inside[i]), 0) < 0) order = [1, 0, 3, 2];
+    for (let i = 0; i < 4; i++) {
+      const [p, q, r] = order.map(k => at[k]);
+      if (Math.hypot(...area(p, q, p, r)) > 1e-6) break;
+      order = [...order.slice(1), order[0]];
+    }
+    const [p, q, r, t] = order.map(k => at[k]);
+    face(p, q, r, t, colour, typeof gain === 'number' ? gain : order.map(k => gain[k]) as typeof gain);
   }
   /** Sides, top and optional soffit of a prism on any four plan corners. */
   function prism(ring: [number, number][], y0: Level, y1: Level, colour: string,
@@ -179,6 +193,18 @@ export function strip(frame: Frame, u0: number, u1: number, v0: number, v1: numb
     return [x, z] as [number, number];
   });
   return { ring, floor: (x, z) => floor(Math.max(u0, Math.min(u1, frame.local(x, z)[0]))) };
+}
+
+/** One normal per face from its first three corners, as the North Line
+ * batch computes it. A repeated corner among those three leaves none. */
+export function batchNormals(position: ArrayLike<number>) {
+  const normal = new Float32Array(position.length);
+  for (let i = 0; i < position.length; i += 12) {
+    const p = [0, 1, 2].map(k => position[i + 3 + k] - position[i + k]), q = [0, 1, 2].map(k => position[i + 6 + k] - position[i + k]);
+    const n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], l = Math.hypot(...n) || 1;
+    for (let k = 0; k < 12; k++) normal[i + k] = n[k % 3] / l;
+  }
+  return normal;
 }
 
 /** One indexed copy, as the North Line batch stores it. */

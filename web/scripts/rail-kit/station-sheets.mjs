@@ -21,6 +21,7 @@ const sheets = {
     { note: 'Street hall and portico from East Paces Ferry Road', eye: [-68, 14.5, 104], at: [0, 18, 112], fov: 48 },
     { note: 'Plaza from 150 m', eye: [85, 85, 110], at: [0, 12, 20], fov: 36 },
     { note: 'Covered walk and northeast vault', eye: [70, 55, -190], at: [-2, 14, -85], fov: 36 },
+    { note: 'Southwest portal and its approach', eye: [45, 48, 375], at: [12, 2, 285], fov: 40 },
   ] },
   'station-night': { title: 'Night light from 150 m · Lindbergh in City (left) and each new station (right)', pair: [{ kit: 'lindbergh-city', night: true }, { night: true }], rows: [
     { note: 'Buckhead, north hall and vault', kit: 'buckhead', eye: [70, 75, -185], at: [0, 5, -85], fov: 34, left: { eye: [75, 95, -110], at: [0, 1, -20] } },

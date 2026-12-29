@@ -88,13 +88,21 @@ The orange dashes on the Buckhead trench walls, High only, stand for the station
 
 ## The Lab
 
-`kit=buckhead` and `kit=lenox` use `station-study.ts`. `&form=far`, `&section` (opens Lenox), `&before` (hides the station), `q=low` and `night=1` work. The old geometry, its adjustable road approaches and its forecourt study are gone, with their tests. That retires three files from before this branch, still in git history: `station-forms.ts`, `station-forms.test.ts` and `lenox.test.ts`. The rail-kit suite goes from 162 tests to 141. The doorway test moved to the City geometry. Until the track lands the Lab reads mapped rails from a fixture, level at Lenox, where the real track climbs to both portals.
+`kit=buckhead` and `kit=lenox` use `station-study.ts`. `&form=far`, `&section` (opens Lenox), `&before` (hides the station), `q=low` and `night=1` work. The old geometry, its adjustable road approaches and its forecourt study are gone, with their tests. That retires three files from before this branch, still in git history: `station-forms.ts`, `station-forms.test.ts` and `lenox.test.ts`. The rail-kit suite goes from 162 tests to 143. The older `kit=fit&site=buckhead` and `site=lenox` links open the same study. The doorway test moved to the City geometry. Until the track lands the Lab reads mapped rails from a fixture, level at Lenox, where the real track climbs to both portals.
 
 ## Checks, 28 December 2026
 
-- On the final code: rail-kit tests 141 of 141, City strip, outline and scan tests 156 passed and 8 skipped (they need strip data), both type checks clean, `CHECK_STRIP_OFF=1` build passed with 45 outputs and 0 leaks.
+- On the final code: rail-kit tests 143 of 143, City strip, outline and scan tests 157 passed and 8 skipped (they need strip data), both type checks clean, `CHECK_STRIP_OFF=1` build passed with 45 outputs and 0 leaks.
 - New tests: no part of either station, near or far, enters the train envelope. Both walks clear the highway by at least 4.9 m, about 6.1 m at the measured road. Lab and City geometry match corner by corner.
 - Lock jobs, all untimed: earlier check runs took 27 to 31 s. Render jobs ran under two minutes each.
+
+## Codex review, round 1
+
+- **Batched normals.** The North Line batch reads a normal from a face's first three corners. Pyramid slopes repeat their tip, so the pyramids at both stations had none. `out` now starts each face at a corner that spans an area. The new test also caught both sides of Buckhead's Low north stair. It failed on the reviewed head with 21 faces on Buckhead Low, before any change to the winding. The Lab now uses the batch's rule, so it can no longer hide this.
+- **Fit links** for both stations work again, with a test.
+- **Closed Lenox.** Both approaches run in the open to their portals and nothing is laid inside the bore, with a test. The southwest track curves too far off the axis for `railLocator` past about u −290, so the Lab follows it by z there.
+
+Triangle prices did not change. The station footbridge over GA 400 near z −10690 is the north hall and its two walks, already in the build and the Buckhead price.
 
 ## Not checked
 

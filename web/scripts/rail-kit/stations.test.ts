@@ -36,6 +36,36 @@ it('hides the station in the control and opens Lenox on request', async () => {
   expect(open.meshes[0].userData.triangles).toBeGreaterThan(shut.meshes[0].userData.triangles);
 });
 
+it('opens both stations from the fit links too', async () => {
+  for (const site of ['buckhead', 'lenox'] as const) for (const low of [true, false]) {
+    const [a, b] = [await study('fit&site=' + site, low), await study(site, low)];
+    expect(a.title).toBe(b.title);
+    expect(a.meshes[0].userData.triangles).toBe(b.meshes[0].userData.triangles);
+  }
+  await expect(study('fit&site=nowhere', true)).rejects.toThrow(/Unknown station/);
+});
+
+it('lays rails up to both closed Lenox portals and none inside the bore', async () => {
+  const ground = (await study('lenox', true)).meshes[1], rail = rails(), locate = railLocator('GOLD', rail, frames.lenox);
+  ground.updateMatrixWorld();
+  // Every surface under a point on a rail head, from the top down.
+  const under = (z: number, side: 'left' | 'right') => {
+    const p = rail('GOLD', z)[side];
+    // The mapped line bends between the Lab's 6 m chords, so look 15 cm either way.
+    return [-.15, -.1, -.05, 0, .05, .1, .15].flatMap(e => {
+      const w = .7175 + e, [u, v] = frames.lenox.local(p.x - w * p.dz, p.z + w * p.dx);
+      return new Raycaster(new Vector3(v, 40, -u), new Vector3(0, -1, 0)).intersectObject(ground).map(h => h.point.y);
+    }).sort((a, b) => b - a);
+  };
+  for (const portal of sites.lenox.portals) for (const [i, p] of locate(portal).entries()) for (const d of [1, 4, 10, 16]) {
+    const side = i ? 'right' : 'left', away = -Math.sign(portal);
+    expect(under(p.z + away * d, side)[0]).toBeCloseTo(0, 1);
+    const inside = under(p.z - away * d, side);
+    expect(inside[0]).toBeGreaterThan(5);
+    expect(inside.some(h => Math.abs(h) < .2)).toBe(false);
+  }
+});
+
 it('fits every Red Line doorway at a centred berth in both directions', async () => {
   const routes = JSON.parse(readFileSync('public/data/ga/routes.json', 'utf8')).routes;
   const red = routes.find((r: { id: string }) => r.id === 'marta:route:RED');

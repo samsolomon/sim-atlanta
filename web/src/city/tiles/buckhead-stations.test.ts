@@ -1,7 +1,8 @@
+import { Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { CAR_FLOOR, CAR_WIDTH } from '../../vignette/cq400';
 import { berth, drawPlatform, drawStation, frames, lenoxGhost, sites, stationYields, type SiteId } from './buckhead-stations';
-import { collect, datum, lip, railLocator, stationForm } from './station-kit';
+import { batchNormals, collect, datum, lip, railLocator, stationForm } from './station-kit';
 import { rails } from './station-rails.fixture';
 
 const ids: SiteId[] = ['buckhead', 'lenox'];
@@ -70,6 +71,21 @@ it('leaves every form clear of every train at both stations', () => {
             throw Error([id, form, high, u, v, h - t.head].map(x => typeof x === 'number' ? x.toFixed(2) : x).join());
       }
     }
+  }
+});
+
+it('gives every face of both stations a batched normal square to its triangles', () => {
+  for (const id of ids) for (const [form, high] of [['far', false], ['near', false], ['near', true]] as const) {
+    const { position, index } = collect(face => drawStation(face, id, rails(), form, high)), normal = batchNormals(position);
+    let bad = 0;
+    for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map(k => new Vector3().fromArray(position, 3 * index[i + k]));
+      const n = b.sub(a).cross(c.sub(a));
+      // The second half of a pyramid slope has no area.
+      if (n.length() < 1e-6) continue;
+      if (n.normalize().dot(new Vector3().fromArray(normal, 3 * index[i])) < .99) bad++;
+    }
+    expect([id, form, high, bad]).toEqual([id, form, high, 0]);
   }
 });
 
