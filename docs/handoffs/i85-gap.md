@@ -1,6 +1,6 @@
 # I-85 viaduct gap at the Midtown edge · Refs #1394
 
-Branch `samsolomon/i85-gap`. Status: **built and checked offline; stills, build, bake and perf wait for R83.**
+Branch `samsolomon/i85-gap`. Status: **built; stills, bake, strip-off build and `test:perf` done.**
 
 ## What was wrong
 r16's I-85 deck ends at x 1800. East S1 maps the last 300 m as two bridge ways with no heights, so the kit left them undrawn (a way cut at both ends with no profile is skipped) and traffic got no height there: no cars were drawn.
@@ -13,14 +13,13 @@ r16's I-85 deck ends at x 1800. East S1 maps the last 300 m as two bridge ways w
 ## Price
 | | Low | High |
 |---|---:|---:|
-| Deck triangles (East S1 near) | +3,347 | +3,347 |
-| Columns and caps (47 boxes, instanced) | +564 | +564 |
-| Far form, instead of near | +1,994 | +1,994 |
-| Draws, programs, textures | +0 | +0 |
+| Deck triangles (East S1 near or far: same faces) | +3,347 | +3,347 |
+| Columns and caps (47 boxes, one instanced mesh) | +564 | +564 |
+| New programs, textures | +0 | +0 |
 
-Memory: about 180 KB of vertices near, 60 KB far; the pack adds 103 KB of JSON (31 KB gzipped). Counted offline from the built meshes, not from a running City. High's shadow pass draws the deck again.
+Measured in City (before and after, same camera): Low +3,911 triangles with no traffic on the deck, up to +4,295 with it. High up to +6,941, which includes the shadow pass. Draws: +0 for the deck itself; +1 (High up to +2) in views where cars now show on it, because before none were drawn there. The far form is the deck's own faces welded, about 100 KB of vertices; near is about 180 KB; the pack adds 103 KB of JSON (31 KB gzipped).
 
-Against the join's 27,732 spare Low triangles: this takes 3,911 if East S1 is charged in that view, and the strip's own I-85 is priced at about 6,600 there (`docs/plans/ga400-bridges.md`), leaving about 17,200.
+Against the join's 27,732 spare Low triangles: this takes 3,911, and the strip's own I-85 is priced at about 6,600 there (`docs/plans/ga400-bridges.md`), leaving about 17,200.
 
 ## Checked offline, on real East S1 data
 - Tread sides, every painted line and the centreline height at z −6500 match the join file (`src/terrain/i85-viaduct.test.ts`).
@@ -29,6 +28,20 @@ Against the join's 27,732 spare Low triangles: this takes 3,911 if East S1 is ch
 - Columns: nearest mapped road centreline is 5.0 m (a motorway link); Armour Drive 7.9 m; a footway 6.5 m.
 - Piedmont Road and ways 9236868, 483808688 and 814526893 lie east of x 2200, under the strip's part, not this one.
 - East S1 maps no water, so no column was tested against a creek.
+
+## Stills
+[High](../log/i85-gap/high-before-after.jpg) and [Low](../log/i85-gap/low-before-after.jpg), before and after, day and night: from Midtown, the board-edge end, the x 1800 join, the side, and far.
+
+## Perf
+`pnpm test:perf` on 7223c6d07 (untimed, Studio lock): passed, 0 retries, no ceiling raised. Low 1,243,265 triangles / 166 calls / 82 programs, heap after GC 289 MB; High 2,846,457 / 218 / 97; `high-visit` programs 98 of 100, unchanged by this (it adds no program). Lowest Low triangle room: `low-christmas-midtown` 1,522,704 of 1,528,000. `low-r16` heap after GC reads 346 MB against a 340 target (that row has no heap ceiling); no base run was made to compare.
+
+## Not checked
+- No phone run. No CPU or heap trace beyond what `test:perf` reads.
+- No lamps were added; r16's end has none in these views, and the deck is as dark as r16 at night.
+- The kit's parapets start at x 1800; r16's deck has none, so they begin at the join.
+- Traffic is checked by height offline and seen in stills, not watched in motion.
+- The strip side of the join is the GA 400 owner's; only this side is tested against the file.
+- No Studio review yet (the lead runs Codex).
 
 ## Deploy
 `sections.ts` changed, so the staged ground bake is stale: `pnpm data:bake`, then rebuild `web/dist`. No data pipeline change and no worker change.
