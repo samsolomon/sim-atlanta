@@ -100,7 +100,9 @@ All three are on the local branch `samsolomon/lenox-bake2-inputs`, with tests:
 
 Run through the bake's own `correct` on the archived ground, the bed hides none of the painted drive, and its west and rear edges tuck under the ground. At the rear east corner about 2 m of the edge stands up to 0.24 m clear.
 
-[Before and after, City, High and Low, day and night](../log/buckhead-stations/portals.webp), taken at `0cdf2c389`, before the bed. The Lab sheets still show the old portals. The closed Lenox Lab views, `form=far` and `before`, draw their own dark faces again, with a test. Full checks ran at `0cdf2c389`: rail-kit 144 of 144, City tiles and strip 159 passed and 8 skipped, strip-off app build clean. On the bed, both station test files (20 tests) and the rail-kit type check pass. The train test caught my first lid, which was straight and cut through the curved track.
+[Before and after, City, High and Low, January, July and night](../log/buckhead-stations/portals.webp). Before is the strip ground on main now. After is a trial bake with all three changes, on which the strip audit and its tests pass. Both use a review-only hook, the track owner's rounded rails and stand-in ballast, and neither is the packet that will ship.
+
+The Lab sheets still show the old portals. The closed Lenox Lab views, `form=far` and `before`, draw their own dark faces again, with a test. Full checks ran at `0cdf2c389`: rail-kit 144 of 144, City tiles and strip 159 passed and 8 skipped, strip-off app build clean. On the bed, both station test files (20 tests) and the rail-kit type check pass. The train test caught my first lid, which was straight and cut through the curved track.
 
 ## Near and far, and the season
 
