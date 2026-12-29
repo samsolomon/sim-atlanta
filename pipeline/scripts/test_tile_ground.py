@@ -145,6 +145,17 @@ class GroundTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             slopes(before, after, -8200)
 
+    def test_a_rebake_drops_an_old_far_mesh(self):
+        import tempfile
+        from tile_strip import far_files
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            (out/'800.coarse').write_bytes(b'shared')
+            far_files(out, '0-41-27', [np.arange(3, dtype='<u2')]*3)
+            self.assertEqual(len(list(out.iterdir())), 4)
+            far_files(out, '0-41-27', None)
+            self.assertEqual([p.name for p in out.iterdir()], ['800.coarse'])
+
     def test_bare_steps_stay_behind_the_strip_switch(self):
         """The cuts leave steps up to 10 m. Their walls (step c) empty the list before the strip can open."""
         flags = (Path(__file__).parents[2]/'web/build-flags.ts').read_text()

@@ -53,6 +53,15 @@ def paint_station_floor(image, left, top):
     ImageDraw.Draw(image).polygon(corners, (169,164,149))
 
 
+def far_files(out, name, own):
+    """A leaf's own far mesh, replacing whatever an earlier bake left in the same folder."""
+    for suffix, values in zip(('ids','coarse','far'), own or (None,)*3):
+        path = out / f'{name}.{suffix}'
+        path.unlink(missing_ok=True)
+        if values is not None:
+            values.tofile(path)
+
+
 def pin(index, grid, normals, pixels):
     validate(index.parent, index.name)
     original = json.loads(index.read_bytes())['nodes']
@@ -283,10 +292,7 @@ def _bake(archive, index, out):
         topology(out, width)
     for cell in cells.values():
         x,z,right,_ = cell['coverage']
-        own = far_mesh(grid[(z-t)//5:(z-t)//5+161, (x-l)//5:(right-l)//5+1], x, z)
-        if own is not None:
-            for suffix, values in zip(('ids','coarse','far'), own):
-                values.tofile(out / f"{cell['name']}.{suffix}")
+        far_files(out, cell['name'], far_mesh(grid[(z-t)//5:(z-t)//5+161, (x-l)//5:(right-l)//5+1], x, z))
     # Distant colour is baked as one world too, so overhangs cross cuts.
     far = image.copy()
     brush = ImageDraw.Draw(far)

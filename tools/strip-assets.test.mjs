@@ -329,3 +329,17 @@ test('reject a forged extension before dispatch', async () => {
     /Invalid strip format/
   );
 });
+
+test('stage every square\'s own far index, and refuse one that is missing or unused', async (t) => {
+  const { out, build, get, index } = fixture(t);
+  const own = structuredClone(index.shared.far800);
+  index.rows[3].far = 'far/' + index.rows[3].key;
+  assert.throws(() => build(), /Unstaged shared index/);
+  index.shared[index.rows[3].far] = own;
+  const { strip } = await openStrip(build(), get);
+  const spec = strip.shared[strip.rows[3].far];
+  assert.ok(existsSync(join(out, 'strip/v1', spec.base64.hash + '.json')));
+  assert.equal((await packet(spec, get)).byteLength, own.bytes);
+  delete index.rows[3].far;
+  assert.throws(() => build(out + '-2'), /Unstaged shared index/);
+});
