@@ -3,6 +3,8 @@ import { DoubleSide, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCa
 import { createFinancialCenter } from '../../models/landmarks/financial-center';
 import { financialCenterForm, financialCenterSpec } from './financial-center';
 import { OFFICE_BOX } from '../../materials/facade';
+import { dormancy, dormantColour } from '../../landscape/dormancy';
+import { dusting } from '../../materials/dusting';
 import { Selection } from './selection';
 import { formCost, StripLandmark } from './strip-landmark';
 import { stripLandmarks } from './strip-landmarks';
@@ -88,6 +90,35 @@ describe.each(['low', 'high'] as const)('the Financial Center on the strip, %s',
       }
       expect(glass).toBeGreaterThanOrEqual(120);
     }
+  });
+  it('turns the hedges over the north mouths with the lawns, and nothing else', () => {
+    expect(near.lawn!.length).toBe(4 * 36);         // a box for each of the four channels
+    const camera = new PerspectiveCamera(), landmark = new StripLandmark(spec, { value: 0 }, new Selection(tier), null);
+    const colours = (day: number, snow: number) => {
+      dormancy.value = day; dusting.value = snow;
+      camera.position.fromArray(spec.origin).add(new Vector3(0, 1000, 0));
+      landmark.update(camera);
+      return Float32Array.from((landmark.children.find(c => c.visible) as Mesh).geometry.attributes.color.array);
+    };
+    try {
+      const summer = colours(0, 0), hedges = new Set(Array.from(near.lawn!));
+      for (const [day, snow] of [[1, 0], [1, 1]]) {
+        const now = colours(day, snow), changed = new Set<number>();
+        now.forEach((v, i) => { if (v !== summer[i]) changed.add(Math.floor(i / 3)); });
+        expect(changed).toEqual(hedges);
+      }
+      expect(colours(0, 0)).toEqual(summer);
+      // Snow alone repaints them, and a trace too faint to count leaves nothing behind once it clears.
+      const winter = colours(1, 0), snowy = colours(1, 1), at = 3 * near.lawn![0] + 2;
+      expect(snowy[at]).not.toBe(winter[at]);
+      expect(colours(1, 0)).toEqual(winter);
+      colours(1, 1);
+      expect(colours(1, .007)).toEqual(winter);
+      expect(colours(1, 0)).toEqual(winter);
+      dormancy.value = 1;
+      const [r, g] = dormantColour([.4621, .5089, .3095]);
+      expect(r).toBeGreaterThan(g);
+    } finally { dormancy.value = dusting.value = 0; landmark.dispose(); }
   });
   it('takes the buildings\' material after dark, near and far, and its own by day', () => {
     const night = { value: 0 }, masses = new MeshLambertMaterial(), camera = new PerspectiveCamera();

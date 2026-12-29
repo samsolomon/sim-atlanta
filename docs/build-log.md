@@ -8276,3 +8276,38 @@ to save triangles, and from the square next door the markings stopped dead at
 x 1800, which read like a second break in the road. The lines went back in.
 
 ![High day, before and after](log/i85-gap/high-day-before-after.jpg)
+### 2026-12-28 · Parked cars with their lights off (#1393)
+
+[A Lenox garage roof](log/parked-cars/lenox-roof.jpg) · [The surface lot](log/parked-cars/lenox-lot.jpg) · [Beside the road cars](log/parked-cars/sheet-low.jpg) · [Price and handoff](handoffs/parked-cars.md)
+
+The parked cars on our garage roofs are one old sedan, repeated 266 times, and 34 plain
+boxes. The new kit cuts seven of the road cars down to 114 to 144 triangles each, between a
+seventh and just over a third of the phone version, and at 150 m they still read as a Tahoe
+or an F-150. In the mock-up, Lenox holds 343 on a phone for 42,948
+triangles in three draws.
+
+Turning the lamps off took no shader work: each lamp face is relabelled as plain paint. We
+expected that to cost no new shader program, and the first run said otherwise, with one extra
+on each tier. Road cars fade out at the edge of the board, and that fade makes theirs a
+different program. Parked cars now join it with their fade fixed at fully visible, and the
+list of programs is identical before and after.
+
+The first mock-up had too many reds, cars parked on lamp bases and cars standing level on a
+hill. Once they followed the ground, one of them tilted at 41 degrees, because some painted
+stalls cross a bank or a step in the ground. A stall steeper than 10% now stays empty.
+
+### 2026-12-29 · Lenox gets its parked cars, switch still off (#1393)
+
+[Off and on](log/parked-cars/strip-on-off.jpg) · [Handoff](handoffs/parked-cars.md)
+
+The mall in the Buckhead strip now has 323 parked cars on a phone and 809 on High, on its
+garage roofs and in its lots. They cost 40,390 triangles and three draws on Low, 102,864 and
+seven on High. Over 40 timed page loads, with a few more cars than that, they added no shader program and nothing we could measure in
+load time. Heap grew by 0.3 and 0.6 MB. They leave with the mall's detailed form, so the
+crowded Atlantic Station view draws none.
+
+Three surprises. The far version of the ground is up to 8.8 m off the detailed one under the
+stalls, so lot cars now wait for the detail. And the first wired layout was not the approved
+one: the parking rule clumps cars by position, and the script used the mall's own axes where
+the mock-up had used the map's. The same rule gave a different lot. Last, a review found 17 cars parked inside the mall: one
+garage deck runs on under a building, and the script only knew about its ramps.

@@ -53,7 +53,7 @@ export const LENOX_DECKS = [
   { plan: rect(-100, 167, 14, 250), top: 4.7 },
 ];
 // Open ramp slots seen in the aerial, cut into the deck tops as dark strips.
-const ramps = [rect(112, 4, 152, 17), rect(174, 4, 214, 17), rect(-150, 66, -100, 79), rect(-150, 118, -100, 132), rect(-24, 184, -6, 234)];
+export const LENOX_RAMPS = [rect(112, 4, 152, 17), rect(174, 4, 214, 17), rect(-150, 66, -100, 79), rect(-150, 118, -100, 132), rect(-24, 184, -6, 234)];
 
 /** Two roof slopes and the two gable ends of the glazed spine, split into the aerial's four runs. */
 function spine(body: Builder, lights: Builder, low: boolean) {
@@ -143,8 +143,16 @@ export function lenoxFarForm(footing: Ground = lenoxGround, extra: MassingBox[] 
   ], stucco);
 }
 
-/** Roof plant, deck light poles and (High only) a few illustrative parked cars: one instanced box. */
-function instances(low: boolean) {
+/** Where a deck's light poles stand. */
+export function deckLamps({ plan }: { plan: P2[] }) {
+  const [u0, v0] = plan[0], [u1, v1] = plan[2], out: P2[] = [];
+  for (let u = u0 + 16; u < u1 - 8; u += 34) for (let v = v0 + 14; v < v1 - 8; v += 34) out.push([u, v]);
+  return out;
+}
+
+/** Roof plant, deck light poles and, in the High Lab model, a few illustrative parked cars: one instanced box.
+ * City parks real bodies instead (city/tiles/lenox-cars.json). */
+function instances(low: boolean, cars: boolean) {
   const random = rng(3393);
   const list: Placed[] = [];
   for (const { plan, top, kind } of LENOX_BLOCKS) {
@@ -158,14 +166,12 @@ function instances(low: boolean) {
     }
   }
   const carColours = ['#e7e8e6', '#262a2e', '#8d949a', '#a4453d', '#3d5f86', '#c9c7bf'];
-  for (const { plan, top } of LENOX_DECKS) {
-    const [u0, v0] = plan[0], [u1, v1] = plan[2];
-    for (let u = u0 + 16; u < u1 - 8; u += 34) for (let v = v0 + 14; v < v1 - 8; v += 34) {
-      list.push({ u, y: top + 3.5, v, size: [.3, 7, .3], colour: '#55595c' });
-    }
-    if (low) continue;
+  for (const deck of LENOX_DECKS) {
+    const { plan, top } = deck, [u0, v0] = plan[0], [u1, v1] = plan[2];
+    for (const [u, v] of deckLamps(deck)) list.push({ u, y: top + 3.5, v, size: [.3, 7, .3], colour: '#55595c' });
+    if (!cars) continue;
     for (let v = v0 + 6; v < v1 - 6; v += 17) for (let u = u0 + 5; u < u1 - 5; u += 2.9) {
-      if (random() > .2 || ramps.some(r => u > r[0][0] - 2 && u < r[2][0] + 2 && v > r[0][1] - 3 && v < r[2][1] + 3)) continue;
+      if (random() > .2 || LENOX_RAMPS.some(r => u > r[0][0] - 2 && u < r[2][0] + 2 && v > r[0][1] - 3 && v < r[2][1] + 3)) continue;
       list.push({ u, y: top + .75, v, size: [1.9, 1.3, 4.5], colour: carColours[Math.floor(random() * carColours.length)] });
     }
   }
@@ -228,7 +234,7 @@ export function createLenoxSquare(low: boolean, far = false, placed?: LenoxPlace
   }
   for (const { plan, top } of LENOX_DECKS) deck(body, lights, lenoxGround, plan, top);
   placed?.near?.({ body, lights });
-  for (const ramp of ramps) {
+  for (const ramp of LENOX_RAMPS) {
     const top = LENOX_DECKS.find(({ plan }) => ramp[0][0] > plan[0][0] && ramp[2][0] < plan[2][0]
       && ramp[0][1] > plan[0][1] && ramp[2][1] < plan[2][1])!.top;
     const [u0, v0] = ramp[0], [u1, v1] = ramp[2];
@@ -246,7 +252,7 @@ export function createLenoxSquare(low: boolean, far = false, placed?: LenoxPlace
   body.box(150, .5, 4, 128, 9.2, 176, '#d2a83c');
   for (let u = 58; u <= 200; u += 14) body.box(.5, 14, .5, u, 2.2, 176, '#d8d2c0');
 
-  const units = instances(low);
+  const units = instances(low, !low && !placed);
   for (const { u, y, v } of units.lamps) {
     const top = y + 3.5;
     lights.quad([u - 1.3, top, v - 1.3], [u - 1.3, top, v + 1.3], [u + 1.3, top, v + 1.3], [u + 1.3, top, v - 1.3], '#d9dcd6');

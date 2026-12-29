@@ -100,6 +100,34 @@ describe('recovering detail after a failed return', () => {
   });
 });
 
+// The strip's near squares carry GA 400's bridges beside the join, so they may never be up with the old R16 board.
+it('never holds the near squares and R16 together, in either direction', async () => {
+  vi.useFakeTimers();
+  try {
+    const {host,ledger,crossing} = scene();
+    const near = cost(4*2**20,30_000), seen: string[] = [];
+    const watch = () => seen.push(`${ledger.charged('near/r16')?'r16':''}+${ledger.total().triangles % 100_000 === 30_000?'near':''}`);
+    const select = vi.fn(async () => ledger.replace('children',near,near,
+      async () => { watch(); return { value:undefined, attach: watch, dispose(){} }; }));
+    const runtime = {selection:ledger,select,dispose:()=>ledger.dispose()} as unknown as StripRuntime;
+    const bridge = new Bridge(runtime,new Group(),[],[-1000,-11300,3500,-6500],{value:0},vi.fn());
+    const driver = new (bridge.driverClass(crossing))(host);
+    // North: R16 is still up when the camera reaches the join.
+    await driver.section('r16',async()=>watch(),'dropped');
+    bridge.move(2000,-6900,false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(select).not.toHaveBeenCalled();
+    driver.leave('r16');
+    await vi.advanceTimersByTimeAsync(200);
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(ledger.total()).toEqual(near);
+    // South: the near squares go before R16 is charged.
+    await driver.section('r16',async()=>watch(),'dropped');
+    expect(seen).toEqual(['r16+','+near','+near','r16+']);
+    bridge.dispose();
+  } finally { vi.useRealTimers(); }
+});
+
 it('does not turn recovered detail into a new R16 request while capacity is unchanged', async () => {
   const {host,ledger,crossing} = scene();
   const select = vi.fn(async () => ledger.replace('children',cost(4*2**20),cost(2*2**20),

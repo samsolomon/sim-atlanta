@@ -54,7 +54,7 @@ The lab lid is drawn at the assumed 303.6 floor, so the visible gap in the study
 | Copings | Thin dark metal edge on every roof | Dark sides, pale roof, on the existing coping block | 0.55 m height |
 | East and North bases | Pale concrete with two rows of recessed windows. The panel below the ridge is blank | Library `precast`, 303.4 to 310.5 | Top, scaled from the dusk photo. Bay counts and window sizes |
 | Courtyard entrance | Tall lobby glass between concrete piers, a concrete beam, a glazed band, then the slope | Six bays on the South Tower's north side | Bay count, 1.8 m piers, canopy height. Courtyard ground is 295.9 to 296.3 in the survey |
-| North mouths | Pale lintel, deeper beam above, planter hedge on the edge | Beam face and hedges. The lintel is unchanged | Beam and hedge heights |
+| North mouths | Pale lintel, deeper beam above, planter hedge on the edge | Beam face and hedges. The hedges wear the lawn paint and turn with the season and snow in City. The lintel is unchanged | Beam and hedge heights |
 | South mouths | Open garage decks that turn the corner | Dark deck bands continued along both sides, High only | Deck spacing, from the first massing |
 | Tunnel light | Amber lamp line on one wall | Lamp line and a fading amber glow inside the clipped recess, night only | Position and brightness |
 

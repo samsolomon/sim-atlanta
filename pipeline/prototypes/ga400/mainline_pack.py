@@ -1,10 +1,11 @@
 """Turn the road kit's GA 400 mainline into per-square triangles for the strip's mesh packets.
 
-    python mainline_pack.py KIT.json      # the study's output, writes mainline.json.gz
+    python mainline_pack.py KIT-low.json KIT-piers.json    # the study's two outputs, writes mainline.json.gz
 
-The kit draws the roads (web/scripts/tiles/roads/mainline.study.ts). This only keeps the roads on the
-ground, adds the kit's barrier along each inside shoulder, drops the buried undersides, joins straight
-rows and cuts the result at the 800 m squares. strip-bake.mjs adds it to each square's mesh, so it costs no draw.
+The kit draws the roads (web/scripts/tiles/roads/mainline.study.ts). On the ground this
+adds the kit's barrier along each inside shoulder and drops the buried undersides. The bridges and the raised
+road between them keep their undersides and both guards, and stand on the kit's own columns. Straight rows are
+joined and the result is cut at the 800 m squares. strip-bake.mjs adds it to each square's mesh, so it costs no draw.
 """
 import csv
 import gzip
@@ -21,13 +22,19 @@ from mainline import mainline
 HERE = Path(__file__).parent
 OUT = HERE/'mainline.json.gz'
 DATUM = 323.8
-SOUTH = -7449         # where the southbound road leaves the ground; the rest is step (c), with the bridges
+SOUTH = -7449         # where the southbound road leaves the ground
 BANK = (890, 1190)    # the track owner's walled rail bank stands here instead
 PAINT = {(218, 210, 190), (202, 134, 17)}
 CONCRETE = (149, 141, 124)
 ROAD = (23, 24, 28)
 LIFT = .03            # packets hold 2.5 cm steps, so the paint needs a second one above the road
 LEVEL, PLAN = .01, .03  # how far a joined row may leave the kit's own surface
+GRASS = (-1, -1, -1)      # not a colour: a wall's top is drawn with the ground's own paint, so it follows the season
+# Colours are linear, as the strip's meshes store them.
+PANELS = (27, 27, 26)     # #5c5c5a, the tall dark wall east of the road, south of the tunnel (docs/plans/ga400-bridges.md)
+SINK = .8                 # the kit's columns stop at the ground under their middle, which leaves a gap on a slope
+FOOTING = .6              # how far a retaining wall goes on below the road
+TUNNEL, LENOX = (1850, 2045), 2480   # the Financial Center model brings its own walls
 # freeway-median.ts section: half widths at the foot and the top, and its height.
 FOOT, TOP, TALL = .36, .17, .84
 
@@ -79,16 +86,74 @@ def rows(quad, colour):
         yield np.array(left), np.array(right), colour[i]
 
 
-def thin(*rails, level=LEVEL, plan=PLAN):
+def thin(*rails, level=LEVEL, plan=PLAN, stops=()):
     """Row numbers to keep so that every rail stays within the limits of the kit's own points."""
     keep, start, count = [0], 0, len(rails[0])
     while start < count-1:
         end = start+1
-        while end+1 < count and all(near(r[start:end+2], level, plan) for r in rails):
+        while end+1 < count and end not in stops and all(near(r[start:end+2], level, plan) for r in rails):
             end += 1
         keep.append(end)
         start = end
     return keep
+
+
+def together(chains):
+    """Thin chains that share edges at the same rows, or light shows through where one skips a point the other keeps."""
+    grid = lambda q: tuple(np.rint(q*1000).astype(int).tolist())
+    names = [[(grid(a), grid(b)) for a, b in zip(left, right)] for left, right, _ in chains]
+    held, keeps = set(), [None]*len(chains)
+    while True:
+        before = len(held)
+        for i in sorted(range(len(chains)), key=lambda i: -len(names[i])):
+            stops = {k for k, pair in enumerate(names[i]) if pair[0] in held or pair[1] in held}
+            keeps[i] = thin(*chains[i][:2], stops=stops)
+            held |= {q for k in keeps[i] for q in names[i][k]}
+        if len(held) == before:
+            return keeps
+
+
+def bridge_gaps(faces, treads, lines):
+    """Short pieces of guard where the kit leaves 3 to 8 m bare between a deck's guard and the next one."""
+    for run, line in lines.items():
+        axis = np.array(line)
+        tree = cKDTree(axis)
+        along = np.r_[0, np.cumsum(np.hypot(*np.diff(axis, axis=0).T))]
+        rows = np.concatenate([(a+b)/2 for w, a, b in treads if w == run])
+        level = cKDTree(rows[:, [0, 2]])
+        found = {1: [], -1: []}
+        for q, col in faces:
+            if col != CONCRETE:
+                continue
+            d, k = tree.query(q[:, [0, 2]])
+            if d.max() > 9 or q[:, 1].max() < rows[level.query(q[:, [0, 2]].mean(0))[1], 1]+.5:
+                continue
+            k = np.clip(k, 1, len(axis)-2)
+            way = axis[k+1]-axis[k-1]
+            way /= np.hypot(*way.T)[:, None]
+            off = q[:, [0, 2]]-axis[k]
+            s = along[k]+(off*way).sum(1)
+            side = 1 if (way[:, 0]*off[:, 1]-way[:, 1]*off[:, 0]).mean() > 0 else -1
+            found[side].append((s.min(), s.max(), q[s.argmin()], q[s.argmax()], q, s))
+        for items in found.values():
+            items.sort(key=lambda v: v[0])
+            reach = -np.inf
+            for n, item in enumerate(items):
+                if .2 < item[0]-reach < 10:
+                    ends = []
+                    for at, some in ((reach, items[:n]), (item[0], items[n:])):
+                        v = np.concatenate([q[np.abs(s-at) < .3] for *_, q, s in some if (np.abs(s-at) < .3).any()])
+                        top = v[v[:, 1] > v[:, 1].max()-.1]
+                        ends.append(top.mean(0))
+                    a, b = ends
+                    wide = np.array([-(b-a)[2], 0, (b-a)[0]])
+                    wide *= TOP/np.linalg.norm(wide)
+                    down = np.array([0, TALL, 0])
+                    for q in ([a+wide-down, a+wide, b+wide, b+wide-down], [a+wide, a-wide, b-wide, b+wide], [a-wide-down, a-wide, b-wide, b-wide-down]):
+                        q = np.array(q)
+                        n_ = np.cross(q[1]-q[0], q[2]-q[0])
+                        yield q if n_@(q.mean(0)-(a+b)/2+down*.6) > 0 else q[::-1]
+                reach = max(reach, item[1])
 
 
 def near(p, level, plan):
@@ -131,7 +196,7 @@ def squares(tri):
                 yield f'0/{i}/{j}', (x, z), poly[[0, k-1, k]]
 
 
-def build(kit):
+def build(kit, columns):
     p = np.array(kit['p']).reshape(-1, 3, 3)
     c = np.rint(np.array(kit['c']).reshape(-1, 3, 3)[:, 0]).astype(int)
     quad, colour = quads(p, c)
@@ -172,7 +237,33 @@ def build(kit):
             if col == ROAD:
                 treads.append((run, left, right))
     faces += [(q, CONCRETE) for q in walls(treads, ways, order)]
-    out = defaultdict(lambda: ({}, []))
+    raised = ~ground & (size > 1e-6)
+    for run in order:
+        mine = raised & np.array([w[0] == run for w in way])
+        chains = list(rows(quad[mine], colour[mine]))
+        # Paint lies on the road and shares no edge that shows light.
+        solid = [c for c in chains if tuple(c[2].tolist()) not in PAINT]
+        for (left, right, col), keep in zip(solid, together(solid)):
+            col = tuple(col.tolist())
+            faces += [(np.array([right[a], left[a], left[b], right[b]]), col) for a, b in zip(keep, keep[1:])]
+            if col == ROAD:
+                treads.append((run, left, right))
+        for left, right, col in chains:
+            col = tuple(col.tolist())
+            if col in PAINT:
+                left, right = left+(0, LIFT, 0), right+(0, LIFT, 0)
+                keep = thin(left, right)
+                faces += [(np.array([right[a], left[a], left[b], right[b]]), col) for a, b in zip(keep, keep[1:])]
+    lines = {run: np.concatenate([dense(ways[k]['pts']) for k in keys]) for run, keys in order.items()}
+    faces += [(q, CONCRETE) for q in bridge_gaps(faces, treads, {r: v[np.r_[True, np.hypot(*np.diff(v, axis=0).T) > 1e-6]] for r, v in lines.items()})]
+    faces += [(q, CONCRETE) for box in columns for q in sides(box)]
+    faces += retaining(json.loads((HERE/'walls.json').read_text())['walls'])
+    return split(faces)
+
+
+def split(faces):
+    """Coloured faces as each square's packet. Ground on the walls goes into its own list."""
+    out, banks = defaultdict(lambda: ({}, [])), defaultdict(list)
     for q, col in faces:
         for t in (q[[0, 1, 2]], q[[0, 2, 3]]):
             n = np.cross(t[1]-t[0], t[2]-t[0])
@@ -183,9 +274,27 @@ def build(kit):
                 at = np.rint((part-(x-300, -100, z-300))*40).astype(int)
                 if not np.cross(at[1]-at[0], at[2]-at[0]).any():
                     continue
+                if col == GRASS:
+                    banks[key] += at.ravel().tolist()
+                    continue
                 seen, idx = out[key]
                 idx += [seen.setdefault((*v, *n, *col), len(seen)) for v in at.tolist()]
-    return {key: dict(v=[k for v in seen for k in v], idx=idx) for key, (seen, idx) in sorted(out.items())}
+    # bank: triangles of ground, nine numbers each, in the same units.
+    return {key: dict(v=[k for v in seen for k in v], idx=idx, **({'bank': banks[key]} if key in banks else {}))
+            for key, (seen, idx) in sorted(out.items())}
+
+
+def sides(box):
+    """The four upright faces of one column. Its top is inside the deck and its foot in the ground."""
+    m = np.array(box).reshape(4, 4)
+    corner = lambda x, y, z: (np.array([x, y, z, 1])@m)[:3]
+    ring = [(-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)]
+    for (a, b), (c, d) in zip(ring, ring[1:]+ring[:1]):
+        q = np.array([corner(a, -.5, b), corner(a, .5, b), corner(c, .5, d), corner(c, -.5, d)])
+        n = np.cross(q[1]-q[0], q[2]-q[0])
+        out = n@(q.mean(0)-m[3, :3]) > 0
+        q[[0, 3], 1] -= SINK
+        yield q if out else q[::-1]
 
 
 def walls(treads, ways, order):
@@ -220,6 +329,27 @@ def walls(treads, ways, order):
                     yield q if n@out > 0 else q[::-1]
 
 
+def retaining(some):
+    """Each wall from walls.py: its face to the road, the top reaching back to the bank, and both ends."""
+    for w in some:
+        q = np.array(w['points'])
+        if TUNNEL[0] <= q[0, 0] < TUNNEL[1]:
+            continue
+        face = PANELS if w['run'] == 'nb' and q[0, 0] < TUNNEL[0] else CONCRETE
+        front, back = q[:, [1, 4, 2]], q[:, [5, 7, 6]]
+        foot = np.c_[q[:, 1], q[:, 3]-FOOTING, q[:, 2]]
+        front, back, foot = (a-(0, DATUM, 0) for a in (front, back, foot))
+        keep = thin(foot, front, back, level=.08, plan=.08)
+        way = front-back                                     # towards the road
+        out = lambda f, to: f if np.cross(f[1]-f[0], f[2]-f[0])@to > 0 else f[::-1]
+        for a, b in zip(keep, keep[1:]):
+            yield out(np.array([foot[a], front[a], front[b], foot[b]]), way[a]*(1, 0, 1)), face
+            yield out(np.array([front[a], back[a], back[b], front[b]]), np.array([0, 1, 0])), GRASS
+        for i, j in ((0, 1), (-1, -2)):
+            under = np.array([back[i, 0], foot[i, 1], back[i, 2]])
+            yield out(np.array([foot[i], front[i], back[i], under]), (front[i]-front[j])*(1, 0, 1)), face
+
+
 def runs(on):
     edge = np.flatnonzero(np.diff(np.r_[0, on.astype(int), 0]))
     return [(a, b) for a, b in zip(edge[::2], edge[1::2]) if b-a > 1]
@@ -231,7 +361,7 @@ def dense(line):
 
 
 if __name__ == '__main__':
-    result = build(json.loads(Path(sys.argv[1]).read_text()))
+    result = build(*(json.loads(Path(f).read_text()) for f in sys.argv[1:3]))
     with OUT.open('wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', mtime=0, filename='') as f:
         f.write(json.dumps(result, separators=(',', ':')).encode())
     print({k: (len(v['idx'])//3, len(v['v'])//9) for k, v in result.items()}, sum(len(v['idx'])//3 for v in result.values()), OUT.stat().st_size)

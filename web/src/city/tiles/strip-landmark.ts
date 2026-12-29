@@ -4,6 +4,10 @@ import {
 } from 'three';
 import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
 import { applySurfaces, surfaceDefaults } from '../../materials';
+import { fadeByTrip, vehicleMaterial } from '../../vignette/vehicles';
+import { ParkedCars, type ParkedCar } from '../parked-cars';
+import { dormancy, dormantColour } from '../../landscape/dormancy';
+import { dusting } from '../../materials/dusting';
 import { cost, type Cost, type Selection } from './selection';
 
 /** One landmark standing on the strip: a single mesh, near or far by camera distance. */
@@ -19,6 +23,8 @@ export interface StripLandmarkSpec {
   farCost: Cost;
   nearCost: Cost;
   build(near: boolean): StripForm;
+  /** Parked cars in the model's frame, with the near form and only while the ledger has room for them. */
+  cars?: { cost: Cost; list(): ParkedCar[] };
 }
 export interface StripForm {
   /** Float position, byte normal, half-float colour and aSurface, unindexed. With aStyle and aBase as well, the
@@ -28,6 +34,8 @@ export interface StripForm {
   lit: ArrayLike<number>;
   /** Night colour of each lit vertex, linear, when a model has more than one. */
   glow?: ArrayLike<number>;
+  /** Planted vertices, all in one lawn paint. They turn with City's lawns and hold snow. */
+  lawn?: ArrayLike<number>;
 }
 
 /** Lit panes' night colour, linear. It stands in for the Lab's emissive lamp mesh in one draw. */
@@ -39,13 +47,16 @@ export class StripLandmark extends LOD {
   private readonly material = new StaticLandmarkMaterial();
   private readonly far: Mesh;
   private near?: Mesh;
-  private readonly forms = new Map<Mesh, { windows: boolean; lit: ArrayLike<number>; glow?: ArrayLike<number>; day: Float32Array; level: number }>();
+  private cars?: ParkedCars;
+  private paint?: Material;
+  private standing?: string;
+  private readonly forms = new Map<Mesh, { windows: boolean; lit: ArrayLike<number>; glow?: ArrayLike<number>; day: Float32Array; level: number; lawn: ArrayLike<number>; paint: number[]; season: string }>();
   private readonly centre: Vector3;
   private retry = 0;
   private disposed = false;
   constructor(private readonly spec: StripLandmarkSpec, private readonly night: { value: number },
-      private readonly selection: Selection, planes: Plane[] | null, private readonly now = () => performance.now(),
-      private readonly windows?: Material) {
+      private readonly selection: Selection, private readonly planes: Plane[] | null, private readonly now = () => performance.now(),
+      private readonly windows?: Material, private readonly ground?: () => ReadonlyMap<string, unknown>) {
     super();
     this.name = 'Strip landmark ' + spec.id;
     this.position.fromArray(spec.origin);
@@ -56,7 +67,7 @@ export class StripLandmark extends LOD {
     this.far = this.mesh(spec.build(false));
     this.add(this.far);
   }
-  private mesh({ geometry, lit, glow }: StripForm) {
+  private mesh({ geometry, lit, glow, lawn = [] }: StripForm) {
     const mesh = new Mesh(geometry, this.material);
     mesh.name = this.name;
     mesh.receiveShadow = true;
@@ -64,7 +75,8 @@ export class StripLandmark extends LOD {
     const colour = geometry.getAttribute('color') as Float16BufferAttribute;
     const day = new Float32Array(3 * lit.length);
     for (let i = 0; i < lit.length; i++) day.set([colour.getX(lit[i]), colour.getY(lit[i]), colour.getZ(lit[i])], 3 * i);
-    this.forms.set(mesh, { windows: !!geometry.getAttribute('aStyle'), lit, glow, day, level: 0 });
+    this.forms.set(mesh, { windows: !!geometry.getAttribute('aStyle'), lit, glow, day, level: 0, lawn, season: '',
+      paint: lawn.length ? [colour.getX(lawn[0]), colour.getY(lawn[0]), colour.getZ(lawn[0])] : [] });
     return mesh;
   }
   override raycast() {}
@@ -73,7 +85,10 @@ export class StripLandmark extends LOD {
     const d = camera.position.distanceTo(this.centre);
     if (!this.near && d < this.spec.enter) this.load();
     else if (this.near && d > this.spec.leave) this.unload();
+    if (this.near && !this.cars) this.park();
+    this.settle();
     this.light(this.near ?? this.far);
+    this.turn(this.near ?? this.far);
   }
   private key() { return 'landmark/' + this.spec.id; }
   private load() {
@@ -87,7 +102,36 @@ export class StripLandmark extends LOD {
     this.near.updateWorldMatrix(true, false);
     this.far.visible = false;
   }
+  /** The road cars' own program: the same fade patch and brake lamps, and four planes. */
+  private park() {
+    const { cars } = this.spec;
+    if (!cars || this.now() < this.retry) return;
+    if (!this.selection.charge(this.key() + '/cars', cars.cost)) {
+      this.retry = this.now() + RETRY_MS;
+      return;
+    }
+    if (!this.paint) {
+      fadeByTrip(this.paint = vehicleMaterial(this.night, true));
+      this.paint.clippingPlanes = this.planes;
+    }
+    this.cars = new ParkedCars(cars.list(), this.paint);
+    this.add(this.cars);
+    this.cars.updateMatrixWorld(true);
+  }
+  /** Lot cars show only over the detailed ground: the coarse ground is up to 9 m off it. */
+  private settle() {
+    if (!this.cars || !this.ground) return;
+    const rows = this.ground(), standing = [...rows.keys()].sort().join();
+    if (standing === this.standing) return;
+    this.standing = standing;
+    this.cars.place(null, car => !car.row || rows.has(car.row));
+  }
   private unload() {
+    if (this.cars) {
+      this.cars.dispose();
+      this.cars = this.standing = undefined;
+      this.selection.release(this.key() + '/cars');
+    }
     const near = this.near!;
     this.near = undefined;
     this.forms.delete(near);
@@ -111,11 +155,24 @@ export class StripLandmark extends LOD {
     }
     colour.needsUpdate = true;
   }
+  /** Planting on the building follows the ground's lawns through the year and under snow. */
+  private turn(mesh: Mesh) {
+    const form = this.forms.get(mesh)!;
+    if (!form.lawn.length) return;
+    // The colour comes from the rounded values too, so one key is always one colour.
+    const [day, snow] = [dormancy, dusting].map(v => Math.round(v.value * 64) / 64), season = day + ' ' + snow;
+    if (season === form.season) return;
+    form.season = season;
+    const colour = mesh.geometry.getAttribute('color') as BufferAttribute, today = dormantColour(form.paint, day, snow);
+    for (let i = 0; i < form.lawn.length; i++) colour.setXYZ(form.lawn[i], ...today);
+    colour.needsUpdate = true;
+  }
   dispose() {
     if (this.near) this.unload();
     this.disposed = true;
     this.far.geometry.dispose();
     this.material.dispose();
+    this.paint?.dispose();
     this.removeFromParent();
   }
 }

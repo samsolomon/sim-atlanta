@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { doyOf } from '../trees/species';
-import { dormancyAt } from './dormancy';
+import { dusting } from '../materials/dusting';
+import { dormancy, dormancyAt, dormantColour } from './dormancy';
 import { azaleaBloom, crownBloom, freshness, hazeSky, parseSeason, SEASON_DAYS, sceneryDay, seasonChoice, summerDepth, summerHaze, winterLight, winterWood } from './season';
 
 const CURVES = { winterLight, winterWood, dormancyAt };
@@ -13,6 +14,23 @@ describe('season curves', () => {
 
   it('holds winter from mid December to mid February', () => {
     for (const f of Object.values(CURVES)) for (const [m, d] of [[12, 14], [1, 15], [2, 14]]) expect(f(doyOf(m, d))).toBe(1);
+  });
+
+  it('turns a lawn in vertex colours as the ground shader does, and leaves paving alone', () => {
+    const lawn = [.4621, .5089, .3095], paving = [.4, .4, .4], l = (.2126 * lawn[0] + .7152 * lawn[1] + .0722 * lawn[2]) * .92;
+    try {
+      dormancy.value = 0;
+      expect(dormantColour(lawn)).toEqual(lawn);
+      dormancy.value = 1;
+      const [r, g, b] = dormantColour(lawn);
+      expect(r).toBeCloseTo(.1 * lawn[0] + .9 * 1.09 * l, 3);
+      expect(g).toBeCloseTo(.1 * lawn[1] + .9 * l, 3);
+      expect(b).toBeCloseTo(.1 * lawn[2] + .9 * .68 * l, 3);
+      expect(r).toBeGreaterThan(g);
+      dusting.value = 1;
+      expect(dormantColour(lawn)[2]).toBeCloseTo(b + .68 * (.96 - b), 3);
+      expect(dormantColour(paving)).toEqual(paving);
+    } finally { dormancy.value = dusting.value = 0; }
   });
 
   it('never jumps between two days, New Year included', () => {

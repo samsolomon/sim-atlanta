@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { addRoad, indices, focusCost, grid, indexed, pinSouth, scale, side } from './compact.mjs';
+import { addRoad, bank, indices, focusCost, grid, indexed, pinSouth, scale, side } from './compact.mjs';
 import { decode } from './detail.mjs';
 
 it('keeps the same world chart and position on both sides of a seam', () => {
@@ -239,4 +239,18 @@ it('adds a road to its own square without a draw, a bigger index or a change to 
   expect(addRoad(square,undefined)).toBe(square);
   expect(() => addRoad(square,{...road,idx:[0,1,3]})).toThrow('Invalid road');
   expect(() => addRoad({...square,style:new Int8Array(65534)},road)).toThrow('overflows');
+});
+
+it('puts a wall top on its own square, facing up, with the paint under it', () => {
+  // The square at -1000,-11300. Units are the road's: 300 m out and 100 m down.
+  const at = (x,y,z) => [(x+300)*40,(y-323.8+100)*40,(z+300)*40].map(Math.round);
+  const v = [...at(10,280,20),...at(10,281,30),...at(20,280,20)];
+  const g = bank(v,-1000,-11300);
+  expect([...g.p]).toEqual([400,11200,800, 400,11240,1200, 800,11200,800]);
+  expect([...g.uv]).toEqual([29610,43380, 29610,43370, 29620,43380]);
+  expect(g.n[1]).toBeGreaterThan(120);
+  expect(g.n[2]).toBeLessThan(0);
+  expect(() => bank([...v.slice(0,3),...v.slice(6),...v.slice(3,6)],-1000,-11300)).toThrow('faces down');
+  expect(() => bank([...at(-1,280,20),...v.slice(3)],-1000,-11300)).toThrow('outside');
+  expect(() => bank(v.slice(1),-1000,-11300)).toThrow('Invalid bank');
 });

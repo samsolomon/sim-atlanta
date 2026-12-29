@@ -10,7 +10,7 @@ type Output = { fileName: string } & (
 
 // Rollup can keep top-level work from otherwise unused modules. Vite can
 // also emit a standalone worker asset before Rollup drops the caller.
-const stripModule = /(?:^|\/)src\/(?:city\/(?:tiles\/|strip-camera\.ts$)|models\/landmarks\/(?:amli-atlantic-station|dillards)\.ts$|terrain\/atlantic-deck\.ts$)/;
+const stripModule = /(?:^|\/)src\/(?:city\/(?:tiles\/|strip-camera\.ts$|parked-(?:cars|forms|near)\.ts$)|models\/landmarks\/(?:amli-atlantic-station|dillards)\.ts$|terrain\/atlantic-deck\.ts$)/;
 // Include the host's strip-only probes and messages. Shared words such as
 // "bridge" and "selection" are checked by module path, never as literals.
 const names = [
@@ -18,7 +18,7 @@ const names = [
   '__CITY_STRIP', 'StripCamera', 'StripOpening', 'StripRuntime', 'stripTest', 'stripTrace', 'strip-base',
   'acceptsStrip', 'stripDestination', 'strip:opening', 'strip:committed', '__studyCity', 'simulatedFix', 'study-train', 'readRim',
   'Inconsistent strip rim', 'Incomplete strip rim', 'Buckhead couldn', 'Invalid strip cost',
-  'Unlisted strip layer', 'Disposed strip', 'Invalid strip target', '/strip/v1/', 'strip winter veils',
+  'Unlisted strip layer', 'Disposed strip', 'Invalid strip target', '/strip/v1/', 'strip winter veils', 'Parked cars',
   'Buckhead candidate paint', 'Invalid tile mesh', 'Invalid upper mesh',
   TURNBACK_ID_MARKER, LINDBERGH.arrival.stop, LINDBERGH.departure!.stop, ...Object.values(TURNBACK_COPY),
 ];
