@@ -22,10 +22,10 @@ Lenox distances are from the island centre, positive to the northeast.
 
 ## Sources
 
-- Esri World Imagery, viewed 28 December 2026: [Buckhead](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-84.36997,33.84738,-84.36672,33.85035&bboxSR=4326&imageSR=3857&size=1260,1386&format=jpg&f=image) and [Lenox](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-84.35958,33.84419,-84.35591,33.84689&bboxSR=4326&imageSR=3857&size=1428,1260&format=jpg&f=image). The service gave no capture date for these requests.
+- Esri World Imagery, captured 23 October 2025 (Nearmap, from the service's identify data at both stations), viewed 28 December 2026: [Buckhead](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-84.36997,33.84738,-84.36672,33.85035&bboxSR=4326&imageSR=3857&size=1260,1386&format=jpg&f=image) and [Lenox](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-84.35958,33.84419,-84.35591,33.84689&bboxSR=4326&imageSR=3857&size=1428,1260&format=jpg&f=image).
 - Buckhead by day: [platform looking south](https://www.flickr.com/photos/198398620@N04/53027174812/) and [under the vault](https://www.flickr.com/photos/198398620@N04/53027763021/), MARTA, summer 2018. [Bridge from the air](https://www.buckheadcid.com/projects/marta-bridge/), Buckhead CID, May 2014.
 - Buckhead by night: [Steven Steinman](https://www.stevesteinmanfineart.com/buckhead-marta-station), an undated long exposure that shows older trains. Lamp strength and colour cannot be read from it.
-- Lenox by day: [street entrance](https://www.flickr.com/photos/nabobswims/16595316244), April 2015, and [twin lamps](https://commons.wikimedia.org/wiki/File:Marta_lenox.jpg), date not checked.
+- Lenox by day: [street entrance](https://www.flickr.com/photos/nabobswims/16595316244), April 2015, and [twin lamps](https://commons.wikimedia.org/wiki/File:Marta_lenox.jpg), uploaded 12 March 2007; the day it was taken is not given.
 - Lenox by night: no reliable photograph of the finished entrances found. All night lighting there is illustrative.
 
 No photograph or aerial is in git.
@@ -75,17 +75,16 @@ The review mocks of the full layouts measure 1,570 / 3,180 at Buckhead and 776 /
 
 ## Night light
 
-The coordinator asked for a brighter Buckhead platform whichever layout Sam picks. `drawPlatform` now lights the paving from 18 points in `sites.buckhead.lights`, using the existing vertex-colour lamps. The strongest pool is 3.2. Lindbergh's 5.15 was tried first and washed these paler pavers out to near white. The triangle counts are unchanged. The points follow the survey layout, so they move if Sam picks the Lab layout. Canopy undersides, the vault and lamp rims are lit in the review mock only.
+The coordinator asked for a brighter Buckhead platform whichever layout Sam picks. `drawPlatform` now lights the paving from 18 points in `sites.buckhead.lights`, using the existing vertex-colour lamps. The strongest pool is 3.2. Lindbergh's 5.15 was tried first and washed these paler pavers out to near white. The triangle counts are unchanged. The points follow the survey layout, so they move if Sam picks the Lab layout. Canopy undersides, the vault and lamp rims are lit in the review mock only. [Platform-level night views](../log/buckhead-stations/buckhead-night.jpg) show them, Lab model on the left and survey layout on the right, with one day view of the roofed bays at the bottom.
 
 ## Checks, 28 December 2026
 
 - Station tests 10 of 10, rail-kit tests 162 of 162, both type checks clean.
-- `CHECK_STRIP_OFF=1` build passed: 45 outputs, 0 leaks. The last run took 31 s in the lock with the tests, 19:05:36 to 19:06:07 EST, untimed, on the final code.
+- `CHECK_STRIP_OFF=1` build passed: 45 outputs, 0 leaks. The last run took 31 s in the lock with the tests, 19:05:36 to 19:06:07 EST, untimed, on the final code. The other lock jobs were one earlier check run (27 s) and four further untimed render jobs, the first of which failed on Lenox. Their durations were not logged.
 
 ## Not checked
 
 - No City view, ground audit or `test:perf`: nothing is wired in, and the yields need the shared strip rebake.
-- The lit canopy undersides have not been seen at night: no camera on the sheet looks up at them.
 - Lenox was not rendered again after the shared lamp heads gained lit rims.
 - The full test suite was not run. The strip-bundle, ghost-station and North Line tests passed before the night light change.
 - Draws, programs and heap in City are design figures, not measurements.
