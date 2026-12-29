@@ -1,10 +1,10 @@
-# One parked-car kit · 28 December 2026 · Refs #1393
+# One parked-car kit · 29 December 2026 · Refs #1393
 
 Branch `samsolomon/parked-cars`, from `origin/main` at 980776b42. This is the first deliverable: the kit, a sheet, two mock-ups and the price. **Nothing is wired in, so no visitor sees a change.**
 
 Code: `web/src/city/parked-forms.ts` (the light bodies), `web/src/city/parked-cars.ts` (paints, lots, drawing).
 
-[Garage roof](../log/parked-cars/lenox-roof.jpg) · [Surface lot](../log/parked-cars/lenox-lot.jpg) · [Whole mall](../log/parked-cars/lenox-wide.jpg) · [Sheet, Low](../log/parked-cars/sheet-low.jpg) · [Sheet, High](../log/parked-cars/sheet-high.jpg)
+[Garage roof](../log/parked-cars/lenox-roof.jpg) · [Surface lot](../log/parked-cars/lenox-lot.jpg) · [Whole mall](../log/parked-cars/lenox-wide.jpg) · [High: 862 cars or 1,452](../log/parked-cars/high-862-or-1452.jpg) · [Sheet, Low](../log/parked-cars/sheet-low.jpg) · [Sheet, High](../log/parked-cars/sheet-high.jpg)
 
 ## What the sheet shows
 
@@ -54,33 +54,35 @@ This holds for a material that carries `RoadTraffic`'s own patch function. The k
 
 *Measured* means read from the renderer in the mock-up. *Computed* means counted from the kit.
 
-### Lenox, roofs and surface lots together (computed)
+### Lenox, roofs and surface lots together (measured)
 
 | | Low | High | High, fuller |
 | --- | ---: | ---: | ---: |
-| Cars, roof + lot | 193 + 168 = 361 | 438 + 466 = 904 | 736 + 783 = 1,519 |
-| Share of stalls | 11%, 9% | 25% | 42% |
-| Added triangles | 45,206 | 114,938 | 193,250 |
+| Cars, roof + lot | 193 + 151 = 344 | 438 + 424 = 862 | 736 + 716 = 1,452 |
+| Share of stalls asked for | 11%, 9% | 25% | 42% |
+| Added triangles | 43,112 | 109,690 | 184,852 |
 | Added draws | 3 | 7 | 7 |
-| Added programs, textures, shadow draws | 0 | 0 | 0 |
-| Buffers, CPU and GPU copies | about 90 KB | about 220 KB | about 315 KB |
+| Added programs | 0 | 0 | 0 |
+| Buffers, CPU and GPU copies (computed) | about 90 KB | about 210 KB | about 300 KB |
 
-There are 1,752 roof stalls and 1,864 surface stalls. **The 904-car High is the one proposed.** The first shoot *measured* 337 cars, 42,108 triangles and 3 draws on Low, and 1,308 cars, 166,150 triangles and 7 draws on High: the same 125 to 127 triangles a car as here. The new counts wait for the reshoot. `ParkedCars` also keeps a matrix, a colour and a record per car in JavaScript, which was not measured.
+There are 1,752 roof stalls and 1,864 surface stalls. **The 862-car High is the one proposed.** Stalls on ground over 10% stay empty, which is why the lots hold slightly fewer cars than the share asked for. No textures or shadow draws are added. `ParkedCars` also keeps a matrix, a colour and a record per car in JavaScript, which was not measured.
 
 ### Each view against its spare
 
 | View | Spare | With the cars |
 | --- | --- | --- |
-| Lenox at 150 m, Low | Strip ledger 776,905 of 1.5M triangles, 100 of 220 draws (measured at 420 m and 900 m; 150 m waits for the reshoot) | 822,111 and 103 (computed) |
-| Lenox at 900 m, Low | The same ledger. The frame itself drew 139,673 triangles in 22 draws (measured) | 184,879 in 25 (computed) |
-| Lenox at 150 m, High | Ledger 888,780, 104 draws (measured at 420 m and 900 m) | 1,003,718 and 111 (computed) |
-| Lenox at 900 m, High | Frame 190,826 in 30 draws (measured) | 305,764 in 37 (computed) |
-| Join camera, about 3.8 km from Lenox | 1,477,901 of 1.5M, 204 of 220 draws on Low (earlier strip measurement) | **0 cars, 0 draws**: all are past the 2 km reach. Without that cut, Lenox alone would break the cap |
-| Phipps | Ledger 716,099 Low, 743,235 High, 98 draws (measured) | No stalls laid out yet: allow 12,500 triangles per 100 cars |
-| Atlantic Station north-east, Low | 1,436,090 of 1,440,000. Both come from the unmerged Atlantic deck branch; this branch's budget file has no such row | 3,910 triangles: at most 31 cars, baked. No parked cars there now |
+| Lenox at 150 m, Low | Strip ledger 787,751 of 1.5M triangles, 102 of 220 draws. The frame drew 170,467 in 26 draws (roof) and 143,052 in 22 (lot) | Ledger 830,863 and 105 if charged. Frame 213,579 in 29, and 186,164 in 25 |
+| Lenox at 900 m, Low | The same ledger. Frame 147,579 in 23 draws | Frame 190,691 in 26 |
+| Lenox at 150 m, High | Ledger 903,786, 106 draws. Frame 261,486 in 34 (roof) and 194,131 in 29 (lot) | Ledger 1,013,476 and 113 if charged. Frame 371,176 in 41, and 303,821 in 36 |
+| Lenox at 900 m, High | Frame 199,242 in 31 draws | Frame 308,932 in 38. The fuller High: 384,094 in 38 |
+| Join camera, about 3.8 km from Lenox | 1,477,901 of 1.5M, 204 of 220 draws on Low (earlier strip measurement) | **0 cars, 0 draws** (measured): all are past the 2 km reach. Without that cut, Lenox alone would break the cap |
+| Phipps | Ledger 724,469 Low, 755,805 High, 100 draws (measured) | No stalls laid out yet: allow 12,500 triangles per 100 cars |
+| Atlantic Station north-east, Low | 1,436,090 of 1,440,000 with the deck on (the deck branch's own timing; the ceiling is in main since #1402) | 3,910 triangles: at most 31 cars, baked. No parked cars there now |
 | Midtown Christmas, Low | 1,527,253 of 1,528,000, about 190 of 192 calls (budget file) | 747 triangles: at most 5 cars, baked. No parked cars there now, so **leave it empty** |
 | Full board, High night | 495 of 495 calls, in the Atlantic deck branch's first timing, taken before its later cut | 0 draws, past the reach |
 | Programs | Low 82 of 86. High 96 of 100, already inside the reserve that starts at 90 (measured) | None added, so the shared material above is required |
+
+The Lenox and Phipps rows were measured on the bake tree 862dfc3db, with Lenox, Phipps and the Financial Center all in the strip.
 
 One mall is one set of draws, so every car within reach is submitted at 150 m as well as at 900 m.
 
@@ -119,34 +121,35 @@ The eight `parking-deck.ts` decks were not in the issue. The added 9,428 triangl
 
 - **Who parks where.** Four cars in five take the best stalls: near an entrance, then in clumps about 11 m across, then by chance. The fifth ignores the entrances, so a far lot is thin and not bare. One stall in eleven stays empty even in a full row, always singly.
 - **Which way.** Three cars in ten stand nose out.
-- **Paint.** Red is aimed at 1 in 12: 1 in 11 on Low's Lenox, 1 in 15 on High's. No two reds are within about 6 m. The rest is mostly white, silver, grey and black.
+- **Paint.** Red is aimed at 1 in 12: 1 in 11 on Low's Lenox, 1 in 15 on High's, counted before the steep stalls were emptied. No two reds are within about 6 m. The rest is mostly white, silver, grey and black.
 - **Obstacles.** No car stands on a lamp base or trunk. The caller passes them as circles; Lenox's come from the strip bake's own lists and the deck's lamp spacing.
-- **Slope.** Given the ground, a car rests on its four wheels and tilts along and across.
+- **Slope.** Given the ground, a car rests on its four wheels and tilts along and across. A stall over 10% (`PARKED_STEEPEST`) stays empty: in the first reshoot, 17 of Low's 168 lot cars stood on ground steeper than that, the worst at 86%, either a bank or a step in the surface.
 - **Fit.** No car goes in a stall more than 40 cm too short for it, and a long one stands out into the aisle. Neighbours never match in both shape and paint.
 
 The caller must not pass stalls that cross each other, as painted aisles do at their corners.
 
-**The committed mock-ups are the first shoot.** They still show too many reds, some back-to-back cars up to 60 cm into each other, cars on lamps, level cars on slopes and empty front lots. They also use the old mall paving (`626b6c584`), not the corrected one merged in #1391. All of that is changed in the kit or the layout and waits for a reshoot.
+**The mock-ups use the corrected mall paving (#1391).** The olive patches on the drive lanes in the first shoot are gone. The ones left look like planted islands and verges.
+
+**The Atlantic deck and this ground packet cannot be on together yet.** A deck-on `data:bake` changes `placeholder/board.bin.gz`, and the packet's paint is matched to the deck-off file, so City says "Some ground colours couldn't load". The packet's look index has to be made from a deck-on bake first. The stills here have the deck off and no such notice.
 
 Truth tier: `illustrative`. Key and About need that line when the first place is wired in. There is no on-screen label.
 
 ## Not checked
 
 - Frame rate, load time, heap and the phone. Nothing here was timed.
-- The strip-off scan and the full test suite. Both wait for the Studio lock.
+- The full test suite. The 38 kit tests and `tsc` pass, and the strip-off scan found 0 leaks in 45 outputs.
 - Phipps, Atlantic Station and Midtown with cars in them. Those rows are arithmetic.
 - Snow, rain, and dawn or dusk.
 - The R3 and Telluride, named in the issue, have no light body.
-- The new layout has been checked in plan and by tests, not on screen.
 - Entrances and surface-lot stalls are estimates laid over the painted lot, not surveyed.
 
 ## How the stills were made
 
-A throwaway merge of `samsolomon/lenox-square-city`, `samsolomon/mall-paving` and this branch, with the strip on and Lenox's own box cars hidden. It was not pushed. Clock: Friday 8 January 2027, 14:04 and 21:11, clear. 1280 × 800.
+The bake 1 packet (`pin2`) and its source tree 862dfc3db, plus this kit, with the strip on, the Atlantic deck off and Lenox's own box cars hidden. It was not pushed. Clock: Friday 8 January 2027, 14:04 and 21:11, clear. 1280 × 800.
 
 | Still | `cam` |
 | --- | --- |
 | Garage roof | `2804,-10324,195,60,150` and `…,195,56,330` |
 | Surface lot | `2618,-10524,150,60,150` and `…,150,56,330` |
-| Whole mall | `2684,-10281,150,52,900` |
+| Whole mall, and the High comparison (with the two 330 m views) | `2684,-10281,150,52,900` |
 | Sheet | Lenox's empty east roof, bearing 170, 30° above level |
