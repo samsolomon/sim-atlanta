@@ -59,7 +59,7 @@ class Corrected(Ground):
     """The same grid after the bake's own correction, pipeline/scripts/tile_ground.py."""
     def __init__(self, ground):
         super().__init__(ground.folder)
-        x, z, n = 1800, -11300, (731, 341)      # nodes covering every run, clear of the grid edge
+        x, z, n = 1800, -11300, (901, 341)      # nodes covering every run, clear of the grid edge
         nodes = np.array([[ground(x+5*i, z+5*j) for i in range(n[1])] for j in range(n[0])])*10
         held = np.isnan(nodes)
         fixed = np.rint(correct(np.where(held, 0, nodes), x, z))/10
