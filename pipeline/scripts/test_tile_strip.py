@@ -20,6 +20,14 @@ from tile_reserves import crossed_bed, reserve, street_returns
 from tile_world import BOARD, coverage
 from tile_strip import STRIP, paint_station_floor, textures
 from tile_strip_audit import audit, checked
+from tile_skip import skipped
+
+# A point inside each shell City draws as part of Lenox Square, scene x, z.
+LENOX_SHELLS = {
+    'cc35c42c': (2657.4,-10317.0), 'bec4ab76': (2831.7,-10351.5), 'f7d37e9d': (2875.5,-10222.6),
+    'd60684a8': (2604.2,-10168.9), '93a4d56c': (2759.4,-10080.5), '58963ae1': (2909.6,-10175.4),
+    'c9c4221b': (2568.7,-10421.0),
+}
 
 
 class CivilBuildingTest(unittest.TestCase):
@@ -149,7 +157,13 @@ class CivilBuildingTest(unittest.TestCase):
         cells = [json.loads(p.read_bytes()) for p in world.glob('0-*-*.json')]
         self.assertEqual(len(cells), 36)
         self.assertEqual(sum(len(c['buildings']) for c in cells),
-                         8267 + 1 + sum(e['pieces'] for e in entries))
+                         8267 + 1 + sum(e['pieces'] for e in entries) - len(skipped()))
+        # A total can hide a listed shell behind another loss, so look where each one stood.
+        roofs = [sh.Polygon([(x,z) for x,y,z in ring]) for c in cells for ring,*_ in c['buildings']]
+        lenox_ids = [i for i, name in skipped().items() if name == 'Lenox Square']
+        self.assertCountEqual([i[:8] for i in lenox_ids], LENOX_SHELLS)
+        for i, point in LENOX_SHELLS.items():
+            self.assertFalse(any(r.covers(sh.Point(point)) for r in roofs), i)
         tower = next(e for e in entries if e['id']==UPTOWN)
         self.assertEqual(tower['owner'], '0/40/30')
         cell = json.loads((world/'0-40-30.json').read_bytes())

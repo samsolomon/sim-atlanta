@@ -14,6 +14,8 @@ import { checkRailTerrain } from './north-track';
 import { railTriangles } from './north-batches';
 import { northWay } from './north-way';
 import { armourCost, type ArmourOptions } from './armour-draw';
+import { stripLandmarks } from './strip-landmarks';
+import { StripLandmark } from './strip-landmark';
 import { readRim } from './rim';
 import { trace } from './trace';
 
@@ -123,6 +125,10 @@ export class Bridge implements StripHost {
     if (id !== 'downtown' && !this.styles.has(id)) this.repaint.set(id,apply);
   }
   way?: ReturnType<typeof northWay>;
+  private landmarks: StripLandmark[] = [];
+  private disposeLandmarks() {
+    for (const landmark of this.landmarks.splice(0)) landmark.dispose();
+  }
   async prepare() {
     const runtime = this.runtime;
     try {
@@ -138,7 +144,10 @@ export class Bridge implements StripHost {
       const armour:ArmourOptions|undefined = runtime.packed && study!=='off' ? {tier,pilot:study==='pilot'} : undefined;
       runtime.armourYard = !!armour && !armour.pilot;
       const extra=armour && armourCost(armour);
-      const shared = sum([sharedCost(look,tier),extra ? cost(extra.bytes,extra.triangles) : cost(0)]);
+      // Far forms stay with the strip; each near form reserves its own room on approach.
+      const landmarks = stripLandmarks(tier);
+      const shared = sum([sharedCost(look,tier),extra ? cost(extra.bytes,extra.triangles) : cost(0),
+        ...landmarks.map(l => l.farCost)]);
       const paint = cost(Object.values(look.coverage.styles).reduce((n,ref)=>n+8*ref.bytes,0));
       await runtime.base(undefined,async peak=>{
         await this.driver?.makeRoom(sum([peak,shared,paint]),this.life.signal);
@@ -150,6 +159,12 @@ export class Bridge implements StripHost {
         this.way = northWay(armour);
         this.root.add(this.way.mesh);
         this.wet.register(this.root);
+        // Added after the wet register: City's landmarks do not darken in rain either.
+        for (const spec of landmarks) {
+          const landmark = new StripLandmark(spec,this.night,runtime.selection,this.clip);
+          this.landmarks.push(landmark);
+          this.root.add(landmark);
+        }
       }
       this.look = look;
       this.rows.push(...rows);
@@ -161,6 +176,7 @@ export class Bridge implements StripHost {
       runtime.selection.release('strip-base');
       this.way?.dispose();
       this.way = undefined;
+      this.disposeLandmarks();
       this.rim = undefined;
       runtime.resetOpening();
       throw e;
@@ -168,7 +184,7 @@ export class Bridge implements StripHost {
   }
   constructor(readonly runtime: StripRuntime, readonly root: Group, readonly rows: Row[],
       readonly mask: Box, readonly night: { value: number }, private release: () => void,
-      private wet = new WetMaterials()) {}
+      private wet = new WetMaterials(), private clip: Plane[] | null = null) {}
   rim?: ReturnType<typeof readRim>;
   setWet(factor: number) { this.wet.setWet(factor); }
   driverClass(crossing: Omit<Crossing,'yieldNorth'|'reclaim'|'resumeDetail'>) {
@@ -240,6 +256,7 @@ export class Bridge implements StripHost {
     this.life.abort();
     this.cancel();
     this.way?.dispose();
+    this.disposeLandmarks();
     this.runtime.dispose();
     this.root.removeFromParent();
     this.release();
@@ -260,5 +277,5 @@ export function dormant(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal) {
       wet.register(group);
       group.updateMatrixWorld();
     } }, tier, fetch, 8000, owner, true);
-  return new Bridge(runtime,root,[],mask,night,()=>material.dispose(),wet);
+  return new Bridge(runtime,root,[],mask,night,()=>material.dispose(),wet,material.clippingPlanes);
 }
