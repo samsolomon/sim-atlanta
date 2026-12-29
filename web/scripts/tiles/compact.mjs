@@ -121,16 +121,26 @@ export function addRoad(mesh, road) {
     style: joined(mesh.style, Array(count).fill(-1)), base: joined(mesh.base, Array(count).fill(1))};
 }
 
+// The highways of one square. GA 400 goes in last: strip_road.py takes it off again for the overlay on Low, and
+// looks for its points at the end and its triangles at the start. I-85 is drawn on High only.
+export function addHighways(mesh, key, tier, {mainline, i85}) {
+  return addRoad(tier === 'high' ? addRoad(mesh, i85[key]) : mesh, mainline[key]);
+}
+
 // Ground on top of a retaining wall. It takes its square's own ground paint, so it follows the season with it.
 // Triangles come in the road's units, from 300 m outside the square and 100 m below City's zero.
-export function bank(v, x, z) {
+// Planting beds stand over a road, so they all take the paint of one lawn instead.
+export function bank(tops, x, z, bed = [], lawn) {
+  const v = [...tops, ...bed];
+  if (bed.length && !lawn) throw Error('Bed without a lawn');
   if (!v.length || v.length % 9 || !v.every(Number.isInteger)) throw Error('Invalid bank');
   const count = v.length / 3, p = new Uint16Array(v.length), uv = new Uint16Array(2 * count), n = new Int8Array(v.length);
   for (let i = 0; i < v.length; i += 3) {
     const at = [v[i] - 12000, v[i+1] + 8952, v[i+2] - 12000];
     if (at.some(k => k < 0 || k > 65535)) throw Error('Bank outside its square');
     p.set(at, i);
-    uv.set([Math.round(x + at[0] / 40) + 30600, 32100 - Math.round(z + at[2] / 40)], 2 * i / 3);
+    const [u, w] = i < tops.length ? [x + at[0] / 40, z + at[2] / 40] : lawn;
+    uv.set([Math.round(u) + 30600, 32100 - Math.round(w)], 2 * i / 3);
   }
   for (let i = 0; i < v.length; i += 9) {
     const [a, b, c] = [0, 3, 6].map(k => p.subarray(i + k, i + k + 3));

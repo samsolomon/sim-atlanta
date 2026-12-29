@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
+import { localServer } from './local-server';
 
 // SKIP_BROWSER_TESTS=1: a machine whose Chrome has no GPU (CI) is too slow to draw City.
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN,
@@ -15,7 +16,7 @@ it.skipIf(!chrome || !staged)('puts the Regal sign out when City\'s clock runs f
   process.env.CHROME = chrome;
   const helper = new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href;
   const { launchChrome } = await import(/* @vite-ignore */ helper) as { launchChrome: Launch };
-  const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false } });
+  const server = await createServer({ logLevel: 'error', server: await localServer() });
   let browser: Awaited<ReturnType<Launch>> | undefined;
   let socket: WebSocket | undefined;
   try {

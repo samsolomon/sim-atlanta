@@ -7,6 +7,24 @@
     "_doc": "test:perf also sweeps the clock (dusk, night, late night, dawn) and weather on low and high after City is ready, and fails if any shader program compiles then: each late compile is a frame that stalls (100+ ms on the Studio). core/prewarm.ts compiles everything City has built but not drawn. These are the known exceptions, each matched against the late program's owners and cache key, with who is fixing it. Remove an entry when its fix lands.",
     "allow": []
   },
+  "low-r16-north": {
+    "_doc": "North from R16 with Brookwood South behind the camera. Cached colour and ink measured 658,239 after #1422.",
+    "tier": "low",
+    "viewport": "a16",
+    "at": "2027-03-30T18:02:22Z",
+    "query": "&cam=1000,-6400,0,53,540&speed=0&weather=clear&peak=1&east=1",
+    "peak": true,
+    "areas": 13,
+    "ceiling": {
+      "triangles": 660000,
+      "calls": 220,
+      "geometryMB": 210,
+      "geometryPeakMB": 210,
+      "heapAfterGcMB": 370,
+      "heapPeakMB": 400
+    },
+    "target": {}
+  },
   "low": {
     "viewport": "phone",
     "ceiling": {
@@ -55,6 +73,57 @@
       "calls": 77,
       "instances": 45005
     }
+  },
+  "low-brookwood-southeast": {
+    "_doc": "Winter afternoon looking southeast across Brookwood, the largest Low submission in the board sweep.",
+    "tier": "low",
+    "viewport": "a16",
+    "at": "2027-01-08T14:00:00-05:00",
+    "query": "&cam=400,-5700,135,70,540&speed=0&weather=clear&peak=1",
+    "peak": true,
+    "ceiling": {
+      "triangles": 2010000,
+      "calls": 220,
+      "geometryMB": 210,
+      "geometryPeakMB": 210,
+      "heapAfterGcMB": 370,
+      "heapPeakMB": 400
+    },
+    "target": {}
+  },
+  "low-international-garages": {
+    "_doc": "North from the International garages with trains running.",
+    "tier": "low",
+    "viewport": "a16",
+    "at": "2026-12-28T14:00:00-05:00",
+    "query": "&cam=400,-640,0,55,300&speed=0&weather=clear&peak=1",
+    "peak": true,
+    "ceiling": {
+      "triangles": 1070000,
+      "calls": 220,
+      "geometryMB": 210,
+      "geometryPeakMB": 210,
+      "heapAfterGcMB": 370,
+      "heapPeakMB": 400
+    },
+    "target": {}
+  },
+  "low-the-landmark": {
+    "_doc": "The Landmark, looking north from the shortest visitor orbit with trains running.",
+    "tier": "low",
+    "viewport": "a16",
+    "at": "2026-12-28T14:00:00-05:00",
+    "query": "&cam=950,-705,0,50,150&speed=0&weather=clear&peak=1",
+    "peak": true,
+    "ceiling": {
+      "triangles": 1050000,
+      "calls": 220,
+      "geometryMB": 210,
+      "geometryPeakMB": 210,
+      "heapAfterGcMB": 370,
+      "heapPeakMB": 400
+    },
+    "target": {}
   },
   "low-atlantic-ne": {
     "_doc": "Atlantic Station at 150 m, looking across 20th with Brookwood Station behind the camera. The settled count on 172d14837 was 1,793,440 triangles.",

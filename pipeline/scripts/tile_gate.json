@@ -1,21 +1,21 @@
 {
 "about":"What must be drawn before the strip opens. Table and sources: docs/plans/ga400-bridges.md. Set drawn in the change that draws it.",
 "crossings":[
-{"name": "Lenox Road over GA 400", "z": "-10880 to -10950", "owner": "GA 400 road", "drawn": false},
+{"name": "Lenox Road over GA 400", "z": "-10880 to -10950", "owner": "GA 400 road", "drawn": true},
 {"name": "Buckhead station footbridge", "z": "-10690", "owner": "to confirm", "drawn": false},
-{"name": "Peachtree Road over GA 400", "z": "-10415", "owner": "GA 400 road", "drawn": false},
-{"name": "Atlanta Financial Center lid", "z": "-10190 to -10350", "owner": "GA 400 road", "drawn": false},
-{"name": "Bynum bridge with PATH400", "z": "-9973", "owner": "GA 400 road", "drawn": false},
+{"name": "Peachtree Road over GA 400", "z": "-10415", "owner": "GA 400 road", "drawn": true},
+{"name": "Atlanta Financial Center lid", "z": "-10190 to -10350", "owner": "GA 400 road", "drawn": true},
+{"name": "Bynum bridge with PATH400", "z": "-9973", "owner": "GA 400 road", "drawn": true},
 {"name": "MARTA Gold Line over GA 400", "z": "-9855", "owner": "Track owner", "drawn": false},
 {"name": "Norfolk Southern over GA 400", "z": "-9829", "owner": "to confirm", "drawn": false},
 {"name": "MARTA Red Line over the southbound road", "z": "-9245 and -9284", "owner": "Track owner", "drawn": false},
-{"name": "Ramp between GA 400 and I-85", "z": "-7735 and -7799", "owner": "GA 400 road", "drawn": false},
+{"name": "Ramp between GA 400 and I-85", "z": "-7735 and -7799", "owner": "GA 400 road", "drawn": true},
 {"name": "GA 400 over Sidney Marcus Boulevard", "z": "-7914 and -7933", "owner": "GA 400 road", "drawn": true},
-{"name": "I-85 under GA 400", "z": "-7521 and -7612", "owner": "GA 400 road", "drawn": false},
+{"name": "I-85 under GA 400", "z": "-7521 and -7612", "owner": "GA 400 road", "drawn": true},
 {"name": "GA 400 over Lindbergh Drive", "z": "-7419 to -7429", "owner": "GA 400 road", "drawn": true},
 {"name": "GA 400 over Creek Walk and the creek", "z": "-7174 to -7209", "owner": "GA 400 road", "drawn": true}
 ],
 "openEnds":[
-{"name":"GA 400 southbound stops in mid-air where it joins I-85","at":[2712,-7166],"next":[2700.4,-7137.8]}
+{"name":"GA 400 southbound ends square on I-85's paint, on Low","tier":"low","at":[2712,-7166],"next":[2700.4,-7137.8],"note":"I-85 is High only. This goes once Low draws I-85 there, in its own form or through the swap to the small form."}
 ]
 }

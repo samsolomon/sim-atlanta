@@ -35,7 +35,8 @@ it('replaces the mapped 38.9 m box with a six-level deck at the lidar top, and a
   expect(top(320, -677)).toBeLessThan(336);
   for (const g of model.group.children.map(c => (c as Mesh).geometry).filter(Boolean)) {
     g.computeBoundingBox();
-    expect(g.boundingBox!.max.y).toBeLessThanOrEqual(357);
+    // The roof is 355.4; its tallest parked car is 1.9 m.
+    expect(g.boundingBox!.max.y).toBeLessThanOrEqual(357.3);
   }
   expect(createPeachtreeInternationalDeck([other], grid)).toBeNull();
 });
@@ -47,7 +48,8 @@ it('stays inside the routine triangle budget and its own outline, with nothing l
     const g = (o as Mesh).geometry;
     if (g) tris += (g.index ? g.index.count : g.getAttribute('position').count) / 3;
   });
-  expect(tris).toBeLessThanOrEqual(600);
+  // The building's 600, less the 8 boxes it held (12 each), plus 8 kit cars (up to 144 each).
+  expect(tris).toBeLessThanOrEqual(600 + 8 * (144 - 12));
   const rings = site.rings.slice(0, 1);
   const r = footprintReport(model.group, rings, { bottom: 326.5 - 323.8 - 8 });
   expect(r.worst).toBeLessThanOrEqual(0.3);

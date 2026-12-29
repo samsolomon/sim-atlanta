@@ -41,7 +41,8 @@ it('stays inside the routine triangle budget and its own outline, with nothing l
     const g = (o as Mesh).geometry;
     if (g) tris += (g.index ? g.index.count : g.getAttribute('position').count) / 3;
   });
-  expect(tris).toBeLessThanOrEqual(600);
+  // The building's 600, less the 10 boxes it held (12 each), plus 10 kit cars (up to 144 each).
+  expect(tris).toBeLessThanOrEqual(600 + 10 * (144 - 12));
   const rings = site.rings.slice(0, 1);
   const r = footprintReport(model.group, rings, { bottom: 319.1 - 323.8 - 8 });
   expect(r.worst).toBeLessThanOrEqual(0.3);

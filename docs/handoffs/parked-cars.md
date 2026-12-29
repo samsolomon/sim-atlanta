@@ -1,6 +1,6 @@
 # One parked-car kit · 29 December 2026 · Refs #1393
 
-Branch `samsolomon/parked-cars`. **Lenox's cars are wired into the Buckhead strip, which is off for visitors, so no visitor sees a change.** They use the light form alone on both tiers (coordinator's decision). Nowhere else is wired.
+Branch `samsolomon/parked-cars`. **Lenox's cars are wired into the Buckhead strip, which is off for visitors, so no visitor sees a change there.** They use the light form alone on both tiers (coordinator's decision). **Three downtown garage roofs carry kit cars that visitors do see:** next section.
 
 [Strip, cars off and on](../log/parked-cars/strip-on-off.jpg) · [While the ground loads](../log/parked-cars/strip-ground-load.jpg)
 
@@ -11,6 +11,28 @@ Branch `samsolomon/parked-cars`. **Lenox's cars are wired into the Buckhead stri
 | `web/src/city/tiles/lenox-cars.json`, `lenox-cars.ts` | Lenox's 323 Low and 809 High cars, laid out ahead of time |
 | `web/scripts/tiles/park-lenox.mjs`, `pipeline/scripts/tile_stalls.py` | The two steps that write that list |
 | `fadeByTrip` in `web/src/vignette/vehicles.ts` | The fade patch road traffic and parked cars now share |
+
+## Downtown, live
+
+Branch `samsolomon/parked-cars-downtown`. The 34 plain boxes on three roofs are now kit cars, in the same stalls. [Day](../log/parked-cars/downtown-day.jpg) · [Night](../log/parked-cars/downtown-night.jpg)
+
+- **How.** Each roof lists its taken stalls and calls `appendParkedCars`, which writes the cars into the building's own mesh. Both tiers get the same cars, from High's shapes. No pickup appears: the painted stalls are 4.9 m long and the F-150 is 5.9 m.
+- **Low cost, measured** against main 455481577, clock frozen, settled median. No draws or programs added, geometry +0.1 or 0.2 MB, heap within 1 MB. The scripts grow by 3.7 KB gzipped.
+
+| Low view | Main | With the cars | Added | Ceiling |
+| --- | ---: | ---: | ---: | ---: |
+| International garages, `400,-640,0,55,300` | 1,021,474 | 1,025,278 | +3,804 | 1,070,000 |
+| The Landmark, `950,-705,0,50,150` | 1,002,201 | 1,003,973 | +1,772 | 1,050,000 |
+| Centennial Park opening shot | 1,077,838 | 1,081,655 | +3,817 | 2,060,000 |
+| Full board | 1,595,904 | 1,599,757 | +3,853 | 2,060,000 |
+
+- **The first two views were over 2.06M on main** until #1424 culled the rows off screen. It also added both to `test:perf`.
+- **The Atlantic deck,** off for visitors, has its six High-only sedans swapped too. [Before and after](../log/parked-cars/atlantic-deck.jpg). Dark cars are hard to see in its shade.
+- **The strip-off scan** now lets `parked-cars.ts` and `parked-forms.ts` into the visitor build. It still rejects the instanced drawer, the near form and Lenox's list.
+- **The other 266** downtown cars are old sedans and wait for the Low culls (#1418).
+- **Deploy:** `pnpm data:bake`, then a `web/dist` rebuild.
+
+Cameras: International Garage `482,-624,270,35,150`, Peachtree International `333,-674,0,30,150`, The Landmark `952,-722,210,40,150`, Atlantic deck `-370,-4465,165,70,150`.
 
 ## On the strip
 
@@ -145,9 +167,9 @@ Counted by building each deck offline. The 266 sedans match the count from the r
 
 | Place | Centre (x, z) | Cars now | Triangles now | After | How |
 | --- | --- | ---: | ---: | ---: | --- |
-| `landmark-deck.ts`, The Landmark's deck | in file | 16 boxes | 192 | 2,000 | Baked |
-| `international-garage.ts` | 471, -614 | 10 boxes | 120 | 1,250 | Baked |
-| `peachtree-international-deck.ts` | 333, -667 | 8 boxes | 96 | 1,000 | Baked |
+| **Done:** `landmark-deck.ts`, The Landmark's deck | 950, -705 | 16 boxes | 192 | 2,000 | Baked |
+| **Done:** `international-garage.ts` | 471, -614 | 10 boxes | 120 | 1,250 | Baked |
+| **Done:** `peachtree-international-deck.ts` | 333, -667 | 8 boxes | 96 | 1,000 | Baked |
 | `peachtree-260-parking.ts` | 270, -875 | 7 sedans | 728 | 875 | Baked |
 | `marchon-parking.ts` | 1464, 516 | 7 sedans | 728 | 875 | Baked |
 | `parking-deck.ts`: deck `10389dea` | 470, -533 | 30 sedans | 3,120 | 3,750 | Baked |
@@ -162,9 +184,10 @@ Counted by building each deck offline. The 266 sedans match the count from the r
 | Lenox roofs | Buckhead | Boxes, High only | not counted | see the price | Instanced |
 | Phipps roofs | Buckhead | Boxes, High only | not counted | not laid out | Instanced |
 | East Portal lots | | Road models since #1352 | | | Already done |
-| `kroger-725.ts`, Atlantic deck, Dillard's | | None found | | | Nothing to replace |
+| **Done:** Atlantic deck, off for visitors | -400, -4465 | 6 sedans, High only | 624 | about 750 | Baked |
+| `kroger-725.ts`, Dillard's | | None found | | | Nothing to replace |
 
-The eight `parking-deck.ts` decks were not in the issue. The added 9,428 triangles have not been split by view.
+The eight `parking-deck.ts` decks were not in the issue. An earlier version of this table said the Atlantic deck had no cars; it had six.
 
 ## Lots
 

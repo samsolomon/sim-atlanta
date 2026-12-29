@@ -14,6 +14,11 @@ from tile_release import digest, LIMIT
 from tile_world import BOARD, coverage
 from tile_strip import STRIP
 
+LAWN = (0xb5, 0xbd, 0x97)     # tile_surface.py's ground
+
+# The squares with I-85. High draws it there in its third and fourth square too, from a mesh of their own.
+I_85 = {'0/40/31', '0/41/30', '0/41/31', '0/42/30'}
+
 RAIL = Path(__file__).parents[2]/'web/src/city/tiles/north-track.ts'
 
 
@@ -35,6 +40,10 @@ def audit(root, original):
     mask = {k:list(v) for k,v in coverage(STRIP) if k.startswith('0/')}
     if sorted(mask) != sorted(r['key'] for r in index['rows']):
         raise ValueError('Missing or duplicate strip cell')
+    # Without it City quietly shows Low's square, with I-85 as paint.
+    outer = {r['key'] for r in index['rows'] if r.get('outer')}
+    if outer != I_85:
+        raise ValueError(('Wrong squares with I-85 of their own',sorted(outer ^ I_85)))
 
     records = json.loads(checked(root,index['reservations']))
     sites = {'Buckhead','Lenox','Lindbergh Center'}
@@ -106,14 +115,27 @@ def audit(root, original):
             up = bank['n'].reshape(-1,3)[:,1]
             if len(q)%3 or len(bank['uv']) != 2*len(q) or (bank['p'].reshape(-1,3)[:,[0,2]] > [40*width,40*800]).any() or (up <= 0).any():
                 raise ValueError(('Bad wall top',key))
-            if np.abs(bank['uv'].reshape(-1,2).astype(float)-np.c_[q[:,0]/40+30600,32100-q[:,2]/40]).max() > .51:
-                raise ValueError(('Wall top wears the wrong paint',key))
+            uv = bank['uv'].reshape(-1,3,2).astype(int)
+            off = np.abs(uv-np.stack([q[:,0]/40+30600,32100-q[:,2]/40],1).reshape(-1,3,2)).max((1,2)) > .51
+            # A bed takes one lawn's paint. Everything else takes the paint under it.
+            spots = np.unique(uv[off].reshape(-1,2),axis=0)
+            for size in (512,800,1152) if len(spots) else ():
+                image = np.asarray(Image.open(io.BytesIO(checked(root,row['paint'][str(size)]))).convert('RGB'))
+                for u,v in spots:
+                    at = [int((32100-v-z)*size/800),int((u-30600-x)*size/width)]
+                    if (uv[off] != uv[off][:,:1]).any() or min(at) < 0 or max(at) >= size or tuple(image[tuple(at)]) != LAWN:
+                        raise ValueError(('Wall top wears the wrong paint',key,u-30600,32100-v))
         for tier in ('high','low'):
             spec = row[tier]
             m = arrays(spec['mesh'])
             if spec['decoded'] != spec['mesh']['bytes']+row['terrain']['bytes']+(row['bank']['bytes'] if bank else 0) or (
                     spec['triangles']*3 != len(m['idx'])+len(shared[str(width)])+(len(bank['p'])//3 if bank else 0)):
                 raise ValueError('Cost mismatch')
+        if 'outer' in row:
+            # Low's square with I-85 in it.
+            m,plain = arrays(row['outer']['mesh']),arrays(row['low']['mesh'])
+            if len(m['idx']) <= len(plain['idx']) or len(m['style']) <= len(plain['style']):
+                raise ValueError(('No I-85 in the outer square',key))
         pos = g['p'].reshape(*shape,3).astype('i4') + [40*x,-12952,40*z]
         # The road and track levels replace the older median and Lenox portal grades. A node can sit
         # lower than its own level only to clear the road or track beside it.
@@ -143,6 +165,7 @@ def audit(root, original):
         uv = g['uv'].reshape(*shape,2)
         tex = {s:np.asarray(Image.open(io.BytesIO(checked(root,row['paint'][str(s)])))) for s in (512,800,1152)}
         checked(root,row['paint']['192'])
+        own = np.asarray(Image.open(io.BytesIO(checked(root,row['outer']['paint'])))) if 'outer' in row else tex[512]
         # The first vertices of the merged fallback are its ground, before the skyline.
         p = parent['p'].reshape(-1,3).astype('i4') + [40*(x-300),-4000,40*(z-300)]
         lookup = {tuple(q):i for i,q in enumerate(p[:len(coarse['p'])//3])}
@@ -153,7 +176,7 @@ def audit(root, original):
                 np.testing.assert_array_equal(coarse[attr].reshape(-1,expected.shape[-1])[ids],expected[sl])
             np.testing.assert_array_equal(parent['n'].reshape(-1,3)[ids],normal[sl])
             values = [pos[sl],normal[sl],uv[sl],parent['c'].reshape(-1,3)[ids]]
-            values += [t[sl] for t in tex.values()]
+            values += [t[sl] for t in tex.values()]+[own[sl]]
             trace = tuple(v.tobytes() for v in values)
             if side in edges:
                 if trace != edges[side]:

@@ -1,16 +1,17 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { Group, Vector3, type InstancedMesh } from 'three';
-import { expect, it } from 'vitest';
+import { Group, Plane, Vector3, type InstancedMesh } from 'three';
+import { expect, it, vi } from 'vitest';
+import { fadeByTrip, vehicleMaterial } from '../../vignette/vehicles';
 import { Line } from '../../vignette/geom';
 import type { TerrainCity } from '../../terrain/transport-data';
 import { ConnectorTraffic } from '../connector-traffic';
 import { MidtownArterialTraffic } from '../midtown-arterial-traffic';
-import type { RoadTraffic, slotsFor } from '../road-traffic';
+import { RoadTraffic, type slotsFor } from '../road-traffic';
 import { Bridge } from './bridge';
 import type { StripRuntime } from './runtime';
 import { Selection } from './selection';
-import { reserveStreet, streetCost, streetCourse, streetFade, streetPlan, useDistantBody, type StreetPlan } from './street';
+import { reserveStreet, streetBounds, streetCost, streetCourse, streetFade, streetPlan, useDistantBody, type StreetPlan } from './street';
 
 const hourly = { weekday: Array(24).fill(.08), weekend: Array(24).fill(.08) };
 const clock = Date.parse('2026-11-20T19:00:00Z');
@@ -150,5 +151,116 @@ it('uses lane flow and fades only passenger cars in the last 80 metres',()=>{
     const limit=tier==='low'?800:1200;
     expect([limit-80,limit-40,limit,limit+1].map(d=>streetFade(tier,d,false))).toEqual([1,.5,0,0]);
     expect(streetFade(tier,10000,true)).toBe(1);
+  }
+});
+
+it('keeps strip lights outside the host and fades them with their active car',()=>{
+  let distance=1160;
+  const clippingPlanes=[new Plane(new Vector3(0,0,1),6500)];
+  const layer = new MidtownArterialTraffic({quality:'high',hourly,clippingPlanes,street:{
+    ...street, seed:1, ratio:1, courses:[{...course,truckShare:0,dailyFlow:450}],
+    target:()=>({x:500,z:-8000-distance}),
+  }},[]);
+  const powers:number[]=[];
+  layer.poolPlanes=clippingPlanes;
+  layer.lights={active:true,inRange:()=>true,add:(_x,_y,_z,_a,_b,_c,_w,power)=>{
+    powers.push(power!); return true;
+  }};
+  try {
+    slots(layer)[0].phase=500;
+    layer.update(Date.UTC(2026,0,1),1);
+    const car=(layer.group.children as InstancedMesh[]).find(m=>m.count)!;
+    expect(car.geometry.getAttribute('tripOpacity').getX(0)).toBe(.5);
+    expect(powers).toEqual([.35]);
+    expect(clippingPlanes[0].distanceToPoint(new Vector3().fromArray(car.instanceMatrix.array,12))).toBeLessThan(0);
+    const parked=vehicleMaterial({value:0},true);
+    fadeByTrip(parked);
+    expect((car.material as import('three').Material).customProgramCacheKey()).toBe(parked.customProgramCacheKey());
+    parked.dispose();
+    distance=1200;
+    layer.update(Date.UTC(2026,0,1),1);
+    expect(layer.visibleCars).toBe(0);
+    expect(powers).toEqual([.35]);
+  } finally { layer.dispose(); }
+});
+
+it('restores strip stops and moves their heads and masts when terrain changes',()=>{
+  const signals=[{s:450,key:'street-test',axis:0 as const}];
+  let height:number|null=null,revision=0;
+  const layer=new MidtownArterialTraffic({quality:'low',hourly,
+    clippingPlanes:[new Plane(new Vector3(0,0,1),6500)],
+    street:{...street,courses:[{...course,signals}],height:()=>height,revision:()=>revision},
+  },[]);
+  try {
+    const first=slots(layer)[0],phase=first.phase;
+    const lane=(layer as unknown as {lanes:{timed:boolean}[]}).lanes[0];
+    expect(lane.timed).toBe(false);
+    expect(first.lane.signals).toEqual([]);
+    expect(layer.group.getObjectByName('Signal heads')).toBeUndefined();
+    for (height of [4,4.75,null,5]) {
+      revision++;
+      layer.update(clock,1);
+      expect(first.phase).toBe(phase);
+      expect(lane.timed).toBe(height!==null);
+      expect(first.lane.signals).toEqual(height===null?[]:signals);
+      for (const name of ['Signal heads','Signal masts']) {
+        const batch=layer.group.children.filter(m=>m.name===name) as InstancedMesh[];
+        expect(batch.length).toBe(height===null?0:1);
+        if(height===null) continue;
+        const [mesh]=batch;
+        expect(mesh.count).toBe(1);
+        expect(mesh.instanceMatrix.array[13]).toBe(height);
+        const planes=(mesh.material as import('three').Material).clippingPlanes!;
+        expect(planes).toHaveLength(4);
+        const point=new Vector3(450,height,-8000);
+        expect(planes.every(p=>p.distanceToPoint(point)>0)).toBe(true);
+        if(name==='Signal heads') expect(mesh.instanceColor!.version).toBeGreaterThan(0);
+      }
+    }
+  } finally { layer.dispose(); }
+});
+
+it('samples both sides of a Low profile page boundary and refreshes on terrain changes',()=>{
+  let revision = 0;
+  const plan = {...street, revision:()=>revision, height:(x:number)=>revision+x/10};
+  const layer = new MidtownArterialTraffic({quality:'low',hourly,street:plan},[]);
+  const probe = layer as unknown as {
+    lanes:unknown[];
+    heightAt(lane:unknown,s:number,x:number,z:number):number|null;
+  };
+  try {
+    for (revision=0;revision<2;revision++) {
+      layer.update(clock,0);
+      for (const x of [63.75,64,64.25,127.75,128.25,999.75]) {
+        expect(probe.heightAt(probe.lanes[0],x,x,-8000)).toBeCloseTo(revision+x/10,8);
+      }
+    }
+  } finally {layer.dispose();}
+});
+
+it('compiles the host clip around host and parked cars only',()=>{
+  vi.stubGlobal('__CITY_STRIP__',true);
+  const opts = { quality:'low' as const, fleet:'midtown' as const, hourly, roadHeight:()=>4,
+    city:{bounds:{minX:-1000,maxX:3500,minZ:-6500,maxZ:800}} as TerrainCity };
+  const host = {...course,fadeEndM:12,line:new Line([[0,-6000],[1000,-6000]])};
+  const road = new RoadTraffic(opts,[host],10,1,'host');
+  const joined = new RoadTraffic({...opts,street},[host],10,1,'joined');
+  const parked = vehicleMaterial({value:0},true);
+  fadeByTrip(parked);
+  function check(material:import('three').Material,edge:number) {
+    const shader = {uniforms:{},vertexShader:'#include <common>\n#include <begin_vertex>',
+      fragmentShader:'#include <common>\n#include <clipping_planes_fragment>'} as Parameters<typeof material.onBeforeCompile>[0];
+    material.onBeforeCompile(shader,{} as import('three').WebGLRenderer);
+    expect(shader.uniforms.uStreetEdge?.value).toBe(edge);
+    expect(shader.vertexShader).toContain('vHostCar = step(uStreetEdge, instanceMatrix[3].z)');
+    expect(shader.fragmentShader).toMatch(/if \(vHostCar > 0\.5\) \{\s*#include <clipping_planes_fragment>\s*\}/);
+  }
+  try {
+    check((joined.group.children[0] as InstancedMesh).material as import('three').Material,streetBounds.maxZ);
+    check((road.group.children[0] as InstancedMesh).material as import('three').Material,-1e8);
+    check(parked,-1e8);
+  } finally {
+    vi.unstubAllGlobals();
+    parked.dispose(); road.dispose(); joined.dispose();
   }
 });

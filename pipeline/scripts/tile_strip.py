@@ -19,11 +19,12 @@ import tile_surface as surface
 import strip_pools
 from tile_footprints import PLAZA, WINGS, ANNEX, UPTOWN, SPAN_BASE, plaza_box, restore, spans_mouth
 from tile_paving import forecourts, intervals, parking, streets
+from tile_drawn import undrawn
 from tile_finish import finish, fixtures, unit, spread, linear, STONE, FLAT
 import vignette_trees as vt
 from tile_release import canonical, digest, validate
 from tile_world import BOARD, coverage
-from tile_ground import far_ids, far_mesh
+from tile_ground import far_ids, far_mesh, planted
 from tile_lid import stand
 from tile_reserves import reserve, sites
 from tile_skip import require_all, skipped
@@ -81,7 +82,7 @@ def pin(index, grid, normals, pixels):
         pixels[row, start:start+r-x+1] = np.frombuffer(data, 'u1', 3*(r-x+1), 8*count).reshape(-1, 3)
 
 
-def textures(pic, out, name, interior=None):
+def textures(pic, out, name, interior=None, sizes=(512,800,1152)):
     # Preserve the original 1 m paint at the rim. Sampling it on the
     # 5 m height lattice erases stripes in a line across every road.
     w,h = pic.size
@@ -90,7 +91,7 @@ def textures(pic, out, name, interior=None):
     # Keep the archived outer sample out of the interior filter footprint.
     source = interior if interior is not None else pic
     soft = source.resize((512,512), Image.Resampling.BILINEAR)
-    for size in (512,800,1152):
+    for size in sizes:
         tex = np.array(source.resize((size,size),Image.Resampling.BILINEAR))
         # Use the same filter at all four sides. Transition to the sharp
         # interior over 32 m, even when four leaves share only two slots.
@@ -172,16 +173,25 @@ def _bake(archive, index, out):
     lots = parking(ctx['roads'],ctx['ground'],buildings,exclusion,crowns['strip']['trees'])
     print('Inferred surface parking m²',round(lots.area))
     paved, ink = streets(image,ctx['roads'],lots,l,t)
+    # Near images only: the far one keeps every road, because the real ones are not drawn there.
+    # I-85 is real only in the mesh that wears the largest image, so the two smaller ones keep its paint.
+    closest, close = (streets(image.copy(),undrawn(ctx['roads'],i85),lots,l,t)[1] for i85 in (True,False))
     grade = np.array(image)
     grade[paved] = (118,120,124)
     grid, normals = surface.surface(Image.fromarray(grade), dem)
     forecourts(image,l,t)
     reservations, normals, pixels = reserve(civil,l,t,grid,image)
     (out/'reserves.json').write_bytes(canonical(reservations))
-    image = Image.fromarray(pixels)
-    image.paste(ink, mask=ink.getchannel('A'))
-    paint_station_floor(image,l,t)
-    unpinned = image
+    near = Image.fromarray(pixels)
+    image, nearest = near.copy(), near.copy()
+    for pic, layer in ((image,ink),(near,close),(nearest,closest)):
+        pic.paste(layer, mask=layer.getchannel('A'))
+        paint_station_floor(pic,l,t)
+    charts = []
+    for pic, sizes in ((near,(512,800)),(nearest,(1152,))):
+        pixels = np.array(pic)
+        pin(index, grid.copy(), normals.copy(), pixels)
+        charts.append((Image.fromarray(pixels),pic,sizes))
     pixels = np.array(image)
     pin(index, grid, normals, pixels)
     image = Image.fromarray(pixels)
@@ -199,8 +209,14 @@ def _bake(archive, index, out):
         width = right-x
         region = np.s_[j//5:j//5+161, i//5:i//5+width//5+1]
         (out / (name+'.raw')).write_bytes(grid[region].tobytes()+normals[region].tobytes())
-        pic = image.crop((i,j,i+width+1,j+801))
-        textures(pic, out, name, unpinned.crop((i,j,i+width+1,j+801)) if z+800==z1 else None)
+        for near, unpinned, sizes in charts:
+            pic = near.crop((i,j,i+width+1,j+801))
+            interior = unpinned.crop((i,j,i+width+1,j+801)) if z+800==z1 else None
+            textures(pic, out, name, interior, sizes)
+            if sizes == (1152,):      # High's third and fourth squares, which draw I-85 as well
+                textures(pic, out, name+'-i85', interior, (512,))
+        # The stand-in mesh shows where the near square, and so the real road, is not loaded.
+        (out / (name+'.rgb')).write_bytes(np.asarray(image.crop((i,j,i+width+1,j+801)))[::5,::5].tobytes())
         cells[key] = dict(name=name, coverage=box, bounds=list(box), buildings=[], roofs=[], trees=[],
                           low=0, units=[], lamps=[], y=height(x+width/2,z+400))
 
@@ -297,6 +313,12 @@ def _bake(archive, index, out):
         if cell is not None:
             cell['trees'].append([u,height(u,v),v,h,rad,abs(math.floor(u*17+v*3))%5])
             cell['low'] += int(k < crowns['strip']['lowCount'])
+    for u,v,h,rad in planted():                # street trees the canopy survey does not list
+        cell = owner(u,v,(u-rad,v-rad,u+rad,v+rad))
+        if cell is not None:
+            # Low draws a leaf's first `low` trees, so these go in just behind them.
+            cell['trees'].insert(cell['low'],[u,height(u,v),v,h,rad,abs(math.floor(u*17+v*3))%5])
+            cell['low'] += 1
     for u,v,lot in fixtures(ctx['roads'],lots,exclusion,buildings,crowns['strip']['trees']):
         cell=owner(u,v,(u-1,v-1,u+1,v+1))
         if cell is not None:

@@ -21,6 +21,11 @@ NORTH, EAST = -11300, 3500  # the strip's outer edges, where a run leaves it
 RAISE = 65          # decimetres. The two rail embankments need 6.1 m. More means a run crosses a gap
 
 
+def planted():
+    """Street trees from arms.py: x, z, height, radius."""
+    return json.loads(TABLE.read_text()).get('trees', [])
+
+
 def dense(points):
     """A run every 0.1 m: positions, and levels in decimetres."""
     p = np.array(points, float)
@@ -167,13 +172,15 @@ def far_points(rail):
 def slopes(before, after, top, left, table=None):
     """Slopes for the corrected ground. From SOUTH on they stay as they were: City refuses to open if the
     Lindbergh squares' ground changes by a byte (checkRailTerrain), and their edge row borders a corrected one.
-    The table's `opened` box is the exception. City does not pin that square, and its edge stays as it was."""
+    The table's `opened` boxes are the exception. City does not pin those squares."""
     new, old = (np.array(np.gradient(np.asarray(g, float)*.1, 5)) for g in (after, before))
     first = (SOUTH-top)//5
     if first < len(after):
         x, z = np.meshgrid(left+5*np.arange(new.shape[2]), top+5*np.arange(new.shape[1]))
-        west, east, north, south = (table or json.loads(TABLE.read_text()))['opened']['bounds']
-        away = np.maximum(np.maximum(west-x, x-east), np.maximum(north-z, z-south))
+        away = np.full(x.shape, np.inf)
+        for box in (table or json.loads(TABLE.read_text()))['opened']:
+            west, east, north, south = box['bounds']
+            away = np.minimum(away, np.maximum(np.maximum(west-x, x-east), np.maximum(north-z, z-south)))
         if (np.asarray(before) != np.asarray(after))[(z >= SOUTH) & (away > 0)].any():
             raise ValueError('The ground changed south of the Lindbergh edge')
         held = (z >= SOUTH) & (away > 5)           # a slope looks one node to each side

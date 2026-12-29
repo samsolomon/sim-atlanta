@@ -6,6 +6,8 @@ import math
 import os
 import struct
 import tempfile
+import gzip
+import hashlib
 import unittest
 import urllib.parse
 import unittest.mock
@@ -20,7 +22,7 @@ from tile_reserves import crossed_bed, reserve, street_returns
 
 from tile_world import BOARD, coverage
 from tile_strip import STRIP, paint_station_floor, textures
-from tile_strip_audit import audit, checked
+from tile_strip_audit import I_85, audit, checked
 from tile_skip import skipped
 import vignette_trees as vt
 
@@ -36,6 +38,38 @@ FINANCIAL_CENTER_SHELLS = {
     'f1fa50c0': (2279.9,-10315.2), '2cd79e0a': (2219.1,-10281.7), '84861c9b': (2291.4,-10392.2),
     '313705e2': (2300.9,-10356.4), 'b5dc8d34': (2261.3,-10283.7),
 }
+
+
+class OuterSquareTest(unittest.TestCase):
+    """High's third and fourth squares take I-85 from a mesh of their own. City shows it as paint if that is missing."""
+    def run_audit(self, outer):
+        # The start of a real pack: past this check the audit asks for the civil reservations, which are not there.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/'strip').mkdir()
+            def put(value):
+                body = json.dumps(value).encode()
+                name = hashlib.sha256(body).hexdigest()
+                (root/'strip'/name).write_bytes(body)
+                return dict(hash=name, bytes=len(body))
+            original = root/'original'
+            original.write_text(json.dumps(dict(nodes={})))
+            rows = [dict(key=k, **({'outer': dict(mesh=1)} if k in outer else {})) for k, _ in coverage(STRIP) if k.startswith('0/')]
+            index = dict(schema=2, prior='original', mask=list(STRIP), rows=rows, reservations=put([]))
+            (root/'strip.json').write_text(json.dumps(put(index)))
+            audit(root, original)
+
+    def test_the_audit_refuses_a_pack_without_i_85_in_its_outer_squares(self):
+        with self.assertRaisesRegex(ValueError, 'Incomplete civil reservation'):
+            self.run_audit(I_85)
+        for wrong in (set(), *(I_85-{k} for k in I_85), I_85 | {'0/40/30'}):
+            with self.assertRaisesRegex(ValueError, 'Wrong squares with I-85'):
+                self.run_audit(wrong)
+
+    def test_the_list_is_where_i_85_is_packed(self):
+        packed = json.loads(gzip.decompress((Path(__file__).parents[1]/'prototypes/ga400/i85.json.gz').read_bytes()))
+        self.assertEqual(I_85, set(packed))
+        self.assertEqual(len(I_85), 4)
 
 
 class CivilBuildingTest(unittest.TestCase):

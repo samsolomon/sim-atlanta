@@ -76,19 +76,20 @@ class GroundTest(unittest.TestCase):
         fixed = correct(world, left, top, shipped)
         j, i = np.where(fixed != world)
         # Join (-6500), Lindbergh (-7735) and Armour Yard lie south of the first run.
-        # Of the squares from there on only 0/42/30 may change, and only inside the box the table names.
+        # Of the squares from there on only those under GA 13, I-85, GA 400 and the ramps may change, and only inside the boxes the table names.
         x, z = left+5*i, top+5*j
         opened = shipped['opened']
-        self.assertEqual((opened['square'], opened['bounds']), ('0/42/30', [3100, 3210, -7715, -7610]))
-        self.assertTrue(opened['reason'])
-        west, east, north, south = opened['bounds']
+        self.assertEqual([(o['squares'], o['bounds']) for o in opened], [
+            (['0/42/30'], [3100, 3210, -7715, -7610]), (['0/41/30', '0/41/31', '0/42/30'], [2555, 3410, -8100, -6845])])
+        self.assertTrue(all(o['reason'] for o in opened))
         low = z >= -8100
         self.assertTrue(low.any())
-        self.assertTrue(((x >= west) & (x <= east) & (z >= north) & (z <= south))[low].all())
+        inside = [(x >= west) & (x <= east) & (z >= north) & (z <= south) for west, east, north, south in (o['bounds'] for o in opened)]
+        self.assertTrue(np.any(inside, 0)[low].all())
         pinned = re.findall(r"\['(0/\d+/\d+)','[0-9a-f]{64}'", (Path(__file__).parents[2]/'web/src/city/tiles/north-track.ts').read_text())
         self.assertEqual(len(pinned), 2)
-        self.assertNotIn('0/42/30', pinned)         # City pins these squares' ground
-        self.assertGreater(left+5*i.min(), 1900)
+        self.assertFalse(set(pinned) & {q for o in opened for q in o['squares']})         # City pins these squares' ground
+        self.assertGreater(left+5*i.min(), 1880)     # Lenox Road's west end
         # The audit agrees with the bake about which nodes a run seats and which it leaves alone.
         x, z = np.meshgrid(left+5*np.arange(901), top+5*np.arange(961))
         highest, seated, still = seats(x, z, shipped)
@@ -208,9 +209,9 @@ class GroundTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             slopes(before, after, -8200, 0)
 
-    def test_only_the_opened_square_may_change_south_of_it(self):
+    def test_only_the_opened_boxes_may_change_south_of_it(self):
         before = np.full((40, 40), 2600.)
-        for left, top, allowed in ((3100, -7750, True), (3025, -7750, True), (3135, -7750, True), (3020, -7750, False), (3140, -7750, False), (3100, -7820, False), (3100, -7705, False)):
+        for left, top, allowed in ((3100, -7750, True), (3025, -7750, True), (3135, -7750, True), (2800, -7400, True), (2470, -7000, False), (3140, -7750, True), (3340, -7750, False), (3100, -6900, False)):
             after = before.copy()
             after[20, 15] -= 50
             if allowed:
@@ -352,6 +353,9 @@ class GroundTest(unittest.TestCase):
             self.assertGreater(high, 5, key)
         area = sh.LineString([a[:2], b[:2]]).buffer(run['reach']+tile_ground.DIAGONAL)
         for r in bare['runs']:
+            if r['id'].startswith('I-85 '):        # only cuts, and passes over GA 13 on its bridges
+                self.assertEqual(r['mode'], 'cap')
+                continue
             self.assertGreater(area.distance(sh.LineString([p[:2] for p in r['points']])), 0, r['id'])
 
     def test_ga_13_meets_the_old_ground_without_a_step(self):

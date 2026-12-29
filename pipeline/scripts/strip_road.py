@@ -22,6 +22,8 @@ from tile_ground import far_points, TABLE
 TYPES = {'Uint16Array': '<u2', 'Int16Array': '<i2', 'Int8Array': 'i1',
          'Uint8Array': 'u1', 'Uint32Array': '<u4'}
 ROOT = Path(__file__).resolve().parents[2]
+# Red of the surfaces to drive on and the wall tops: asphalt, the pale street decks, wall tops. road-indices.mjs keeps the same.
+ROAD = (23, 108, 92)
 
 
 def digest(data):
@@ -95,7 +97,7 @@ def surface(part):
     tri = v[np.array(part['indices']).reshape(-1, 3)]
     # Match the complete retaining-wall top as well as the carriageway
     # and street decks. Exclude slivers vertical after 25 mm rounding.
-    tri = tri[np.isin(tri[:, 0, 6], (23, 92)) & (tri[:, 0, 4] > 0), :, :3].astype(float)
+    tri = tri[np.isin(tri[:, 0, 6], ROAD) & (tri[:, 0, 4] > 0), :, :3].astype(float)
     a, b = (tri[:, 1:] - tri[:, :1]).transpose(1, 0, 2)
     tri = tri[a[:, 0]*b[:, 2] != a[:, 2]*b[:, 0]]
     tri[:, :, [0, 2]] = (tri[:, :, [0, 2]]-12000)/200
@@ -402,6 +404,9 @@ def bake(root, old, new, world):
             detail['mesh'] = file(data)
             detail['triangles'] -= (mesh['layout']['idx'][2]-data['idx'].size)//3
             detail['decoded'] += detail['mesh']['bytes']-mesh['bytes']
+        if 'outer' in row:
+            mesh = row['outer']['mesh']
+            row['outer']['mesh'] = file(strip_old(arrays(mesh, read(mesh)), old.get(row['key'])))
     buildings = []
     for row in strip['rows']:
         x, z, r, b = row['coverage']

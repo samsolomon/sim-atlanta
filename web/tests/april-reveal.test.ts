@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
+import { localServer } from './local-server';
 
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [
   process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -56,7 +57,7 @@ it.skipIf(!chrome || !staged)('links the same colour reveal programs with or wit
   process.env.CHROME = chrome;
   const { launchChrome } = await import('../../scripts/chrome-cdp.mjs');
   const { connectAuditCdp } = await import('../../scripts/ground-audit-cdp.mjs');
-  const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false } });
+  const server = await createServer({ logLevel: 'error', server: await localServer() });
   try {
     await server.listen();
     async function run(hideHeld: boolean): Promise<Probe> {

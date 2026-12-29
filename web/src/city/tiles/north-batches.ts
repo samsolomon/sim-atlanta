@@ -1,11 +1,31 @@
 import { Sphere, type Frustum, type Camera, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, type BufferGeometry, type Plane } from 'three';
-import { CAR_WIDTH, cq400DistantGeometry, cq400Material, cq400RunningGear } from '../../vignette/cq400';
+import { CAR_WIDTH, cq400DistantGeometry, cq400LowGeometry, cq400Material, cq400RunningGear } from '../../vignette/cq400';
 
 type Form = 'full' | 'distant' | 'box';
 type Car = { car: Mesh; role: number; line: string };
 
 export const wayTriangles = 9216;
 export const railTriangles = wayTriangles + 3*14024 + 17*1664 + 32*6*24 + 14024 + 52*2;
+// Rush-hour maximum including the hysteresis band (north-rush.test.ts).
+export const lowFullSets = 3;
+export const lowRailTriangles = wayTriangles + lowFullSets*14024 + (52-lowFullSets)*6*64 + 14024 + 52*2;
+
+export function lowTrainForms(distances: ReadonlyMap<string, number>, previous: ReadonlyMap<string, Form>) {
+  // An incumbent keeps its slot until a challenger is over 50 m closer.
+  // The outer distance limit always uses the true nearest-car distance.
+  const held = (id: string) => Number(previous.get(id) === 'full');
+  const order = [...distances].sort(([a,x],[b,y]) =>
+    x-y + 50*(held(b)-held(a)) || held(b)-held(a) || a.localeCompare(b));
+  const forms = new Map<string, Form>();
+  let slots = lowFullSets;
+  for (const [id,d] of order) {
+    const near = d <= 900 || (d < 1000 && previous.get(id) === 'full');
+    const full = near && slots > 0;
+    if (full) slots--;
+    forms.set(id, full ? 'full' : 'distant');
+  }
+  return forms;
+}
 
 // Width is the largest on-screen nominal car width of the consist. Keep
 // an existing large owner through a close pass. A selection is the one
@@ -30,10 +50,16 @@ export class NorthBatches {
   private readonly cars = new Map<string, Car[]>();
   private readonly bounds = new Sphere(undefined, 12);
   private readonly gear = cq400RunningGear();
-  private readonly simple = { distant: cq400DistantGeometry('distant','batch'), box: cq400DistantGeometry('box') };
+  private readonly distant: BufferGeometry;
+  private readonly box?: BufferGeometry;
+  private readonly fullSets: number;
   private forms = new Map<string, Form>();
   private overflow = false;
-  constructor(private root:Mesh,private night:{value:number},private planes:Plane[]) {}
+  constructor(private root:Mesh,private night:{value:number},private planes:Plane[],private low=false) {
+    this.distant = low ? cq400LowGeometry() : cq400DistantGeometry('distant','batch');
+    if (!low) this.box = cq400DistantGeometry('box');
+    this.fullSets = low ? lowFullSets : 3;
+  }
   begin() {
     this.cars.clear();
     for (const {geometry} of this.parts.values()) geometry.instanceCount=0;
@@ -79,15 +105,16 @@ export class NorthBatches {
     };
     car.updateMatrix();
     if (form !== 'full') {
-      submit(this.batch(form, this.simple[form], form === 'distant' ? 120 : 192), car.matrix);
+      submit(form === 'box' ? this.batch(form, this.box!, 192) :
+        this.batch(form, this.distant, this.low ? 52*6 : 120), car.matrix);
       return;
     }
-    submit(this.batch(role?'cab':'middle',car.geometry,role?6:12),car.matrix);
+    submit(this.batch(role?'cab':'middle',car.geometry,this.fullSets*(role?2:4)),car.matrix);
     // articulate installs two pivots followed by the four axles in
     // end-to-end order. Store the first two basis vectors and translation
     // of each rigid axle. Their cross product recovers the third axis.
     for (let i = 0; i < 2 && car.children.length; i++) {
-      const g = this.batch('gear', this.gear, 36);
+      const g = this.batch('gear', this.gear, this.fullSets*12);
       const bogie = car.children[i];
       bogie.updateMatrix();
       for (let j=0; j<2; j++) {
@@ -102,21 +129,23 @@ export class NorthBatches {
     }
   }
   finish(camera: Camera, view: Frustum, focalPixels: number, selected?: string) {
-    const widths = new Map<string, number>();
+    const sizes = new Map<string, number>();
     for (const [id,cars] of this.cars) {
-      let width = 0;
+      let size = this.low ? Infinity : 0;
       for (const {car} of cars) {
         const p = car.getWorldPosition(this.bounds.center);
-        if (view.intersectsSphere(this.bounds)) {
+        if (this.low) {
+          size = Math.min(size, p.distanceTo(camera.position));
+        } else if (view.intersectsSphere(this.bounds)) {
           const depth = -p.applyMatrix4(camera.matrixWorldInverse).z;
-          width = Math.max(width, CAR_WIDTH * focalPixels / Math.max(1, depth));
+          size = Math.max(size, CAR_WIDTH * focalPixels / Math.max(1, depth));
         }
       }
-      widths.set(id, width);
+      sizes.set(id, size);
     }
-    if (!this.overflow && widths.size > 52) console.warn('North Line exceeds physical envelope', widths.size);
-    this.overflow = widths.size > 52;
-    this.forms = trainForms(widths, this.forms, selected);
+    if (!this.overflow && sizes.size > 52) console.warn('North Line exceeds physical envelope', sizes.size);
+    this.overflow = sizes.size > 52;
+    this.forms = this.low ? lowTrainForms(sizes, this.forms) : trainForms(sizes, this.forms, selected);
     for (const [id,cars] of this.cars) for (const car of cars) this.draw(car, this.forms.get(id)!);
     for (const m of this.parts.values()) {
       m.visible=m.geometry.instanceCount>0;
@@ -132,8 +161,8 @@ export class NorthBatches {
     }
     this.parts.clear();
     this.gear.dispose();
-    this.simple.distant.dispose();
-    this.simple.box.dispose();
+    this.distant.dispose();
+    this.box?.dispose();
     this.cars.clear();
   }
 }

@@ -11,7 +11,7 @@ import { paintCover, type CoverStyle } from './paint';
 import { decodePlaceholder, eastPlaceholderFile, southPlaceholderFile } from '../placeholder-data';
 import { packing, paintChild } from './atlas';
 import { checkRailTerrain } from './north-track';
-import { railTriangles } from './north-batches';
+import { lowRailTriangles, railTriangles } from './north-batches';
 import { northWay } from './north-way';
 import { armourCost, type ArmourOptions } from './armour-draw';
 import { stripLandmarks } from './strip-landmarks';
@@ -39,7 +39,8 @@ export function sharedCost(look: Look, tier: Tier) {
   // Extra 360 KiB for the larger way with half-float colours, plus
   // staging, lamp ranges and berth anchors within a 512 KiB reservation.
   return cost((792+512)*1024 + pending + 901*4 + 4*rim*(32+6) + c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
-    railTriangles + rim + c.triangles! + largest('triangles') + 150024, c.separateDraws! + 2 + 32 + 1 + 3 + 2 + 2);
+    (tier === 'low' ? lowRailTriangles : railTriangles) + rim + c.triangles! + largest('triangles') + 150024,
+    c.separateDraws! + 2 + 32 + 1 + 3 + 2 + 2);
 }
 
 // Host upload sees all three kinds before publication: shared masses, the
@@ -82,6 +83,8 @@ export class Bridge implements StripHost {
   driver?: Driver;
   private controller?: AbortController;
   private retry?: ReturnType<typeof setTimeout>;
+  /** The last try for these squares failed, and none is under way. */
+  private missed = false;
   private north = false;
   private desired?: { x: number; z: number };
   private opening = true;
@@ -162,7 +165,7 @@ export class Bridge implements StripHost {
       });
       if (runtime.atlas) {
         this.rim = readRim(runtime.atlas.tiles.values());
-        this.way = northWay(armour);
+        this.way = northWay(armour,tier);
         this.root.add(this.way.mesh);
         this.wet.register(this.root);
         // Added after the wet register: City's landmarks do not darken in rain either.
@@ -247,6 +250,7 @@ export class Bridge implements StripHost {
   refresh() {}
   private cancel() {
     clearTimeout(this.retry);
+    this.missed = false;
     this.controller?.abort();
     this.controller = undefined;
   }
@@ -254,6 +258,11 @@ export class Bridge implements StripHost {
     this.cancel();
     this.runtime.selection.release('children');
     if (this.runtime.selection.charged('street')) reserveStreet(this.runtime.selection,false);
+  }
+  watchContext(canvas: EventTarget) {
+    this.runtime.watchContext(canvas,{ room: () => this.reclaim(),
+      // As in resumeDetail: a camera that stands still never asks for its squares again. A load under way is left alone.
+      done: () => { if (this.desired && !this.runtime.detail && (this.missed || !this.controller)) this.move(this.desired.x,this.desired.z,false); } });
   }
   move(x: number, z: number, overview: boolean) {
     this.north = z <= this.mask[3]-20 || (this.north && z < this.mask[3]);
@@ -268,6 +277,7 @@ export class Bridge implements StripHost {
         return;
       }
       const ledger = this.runtime.selection;
+      this.missed = false;
       try {
         if (this.hasTraffic && !reserveStreet(ledger,true)) throw Error('Street budget');
         await this.runtime.select(x,z,false,signal);
@@ -275,6 +285,7 @@ export class Bridge implements StripHost {
       catch (e) {
         if (signal.aborted) return;
         trace?.('detail-miss',attempt);
+        this.missed = true;
         if (attempt === 0) this.runtime.selection.release('children');
         if (ledger.charged('street')) reserveStreet(ledger,false);
         if (attempt < 3) this.retry = setTimeout(() => void run(attempt+1), [250,1000,4000][attempt]);

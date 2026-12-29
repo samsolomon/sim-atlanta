@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildFlags } from '../build-flags';
 import { carStats } from '../src/vignette/car-parts';
 import { roadMinivanGeometry } from '../src/vignette/road-minivan';
+import { localServer } from './local-server';
 
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find(path => path && existsSync(path));
@@ -62,7 +63,7 @@ describe.skipIf(!chrome || !staged)('Model Lab links', () => {
     process.env.CHROME = chrome;
     const helper = new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href;
     const { launchChrome } = await import(/* @vite-ignore */ helper) as { launchChrome: Launch };
-    server = await createServer({ configFile: false, define: buildFlags, cacheDir: join(dir, 'vite'), logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false } });
+    server = await createServer({ configFile: false, define: buildFlags, cacheDir: join(dir, 'vite'), logLevel: 'error', server: await localServer() });
     await server.listen();
     browser = await launchChrome('model-lab-', ['--headless=new', '--window-size=1200,900']);
     ws = new WebSocket(browser.wsUrl);
