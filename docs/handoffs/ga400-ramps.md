@@ -32,7 +32,7 @@ Branch `samsolomon/ga400-ramps`, on top of `samsolomon/i85-road`. Strip only, so
 
 **Pictures:** [day](../log/ga400-ramps/day.jpg) and [night](../log/ga400-ramps/night.jpg).
 
-**Pack size.** The extra mesh and image for the four squares add 2,290,485 bytes, 1,056,254 gzipped, to a pack of 105 MB. Low never fetches them.
+**Pack size.** The extra mesh and image for the four squares add 2,260,562 bytes, 1,026,274 gzipped, to a pack of 105 MB. Low never fetches them.
 
 **Known open**
 - On Low, GA 400 southbound ends square on I-85's paint at (2712, −7166), because I-85 itself is not drawn there. The gate holds the opening for it.
