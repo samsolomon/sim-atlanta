@@ -48,6 +48,8 @@ def light(box, size, points):
     n = size * 2
     u = x0 + (np.arange(n) + .5) * (x1 - x0 + 1) / n - .5
     v = z0 + (np.arange(n) + .5) * (z1 - z0 + 1) / n - .5
+    # Edge texels are lit on the boundary itself, so neighbours hold the same bytes.
+    u[:2], u[-2:], v[:2], v[-2:] = x0, x1, z0, z1
     total = np.zeros((n, n), 'f4')
     for x, z in points:
         if not (x0 - RADIUS < x < x1 + RADIUS and z0 - RADIUS < z < z1 + RADIUS):

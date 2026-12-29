@@ -23,6 +23,9 @@ class StripPools(unittest.TestCase):
         west = s.light((0, 0, 800, 800), 800, lamp)[400, -1]
         east = s.light((800, 0, 1600, 800), 800, lamp)[400, 0]
         self.assertAlmostEqual(float(west), float(east), delta=.02)
+        for n in (192, 1152):
+            np.testing.assert_array_equal(s.alpha((0, 0, 800, 800), n, lamp)[:, -1],
+                                          s.alpha((800, 0, 1600, 800), n, lamp)[:, 0])
 
     def test_two_lamps_add_but_never_past_full(self):
         one, two = (s.light(BOX, 800, [(400, 400)] * n) for n in (1, 2))

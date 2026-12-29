@@ -1,4 +1,42 @@
-# Buckhead street lamps and signals: round 2 · 29 December 2026
+# Buckhead lamps, pools and signals: round 3 · 29 December 2026
+
+Refs #1309 #1228 #1244. Branch `samsolomon/buckhead-lamps`. **Not pushed, no PR.** Behind `__CITY_STRIP__`.
+
+**Deploy:** needs a web rebuild and a new strip pack (bake 2). The pools are in the ground sheets, so without bake 2 nothing lights and nothing breaks. `street-spots.json` must be generated before the bake, because the bake reads it.
+
+## What changed
+
+- **Light on the ground:** `pipeline/scripts/strip_pools.py` writes each pool into the alpha of the 192, 512, 800 and 1152 ground sheets (alpha 255 is no lamp). The shared ground material adds Midtown's light formula. Radius 11.5 m against Midtown's 17 m.
+- **Evergreen crowns:** the alpha used to mark crowns that stay green. Strip sheets now tell them by their dark colour. Other ground is as before.
+- **Signals:** one crossing, one clock, one head to a corner, crossing streets on opposite phases. No two heads within 20 m face the same way. Now 1,200 lamps, 43 crossings, 133 heads (10 crossings with four, 27 with three, 6 with two).
+- **Near trees on High:** away from the join, at most 278 (under 80,000 triangles), ranked again every 80 m of camera travel. Low is unchanged. The coordinator later asked for no further tree change.
+- **Upload test:** now fails if a phase change stops bumping the colour version.
+
+## Measured (test packs on bake 1's world)
+
+- **Programs:** the same count before and after, day and night (96 High, 82 Low in these views). Six key strings differ only because the ground closure is part of the key.
+- **Midtown:** before against after differs about as much as one build rendered twice.
+- **Draws and triangles:** pools add none.
+- **One visit's strip download:** High 4.34 to 4.63 MB at the join, 6.65 to 7.17 MB at Buckhead Village. Low 3.76 to 4.00, then 4.81 to 5.17 MB. The default opening fetches no strip file.
+- **Whole pack on disk:** 97.7 to 102.5 MiB.
+- **All 36 sheets by size:** 192: 1.60 to 1.77 MB. 512: 4.23 to 4.92. 800: 7.36 to 8.82. 1152: 13.56 to 16.14.
+
+## Stills
+
+[Pools beside Midtown](../log/buckhead-lamps/pools-beside-midtown.webp) · [Low](../log/buckhead-lamps/pools-beside-midtown-low.webp) · [Three crossings](../log/buckhead-lamps/signals-three-crossings.webp) · [Far and winter](../log/buckhead-lamps/pools-far-winter.webp) · [Day](../log/buckhead-lamps/pools-day.webp) · [GA 400 and near trees](../log/buckhead-lamps/pools-ga400-trees.webp)
+
+## Tests
+
+- Web 3,821 pass, 3 fail, none from this work: `house-upload` fails the same way on the merge base (`__ATLANTIC_DECK__`, from main), and both `holiday-card` cases found port 5173 taken by another worktree. Rust passed in the same run; worker 31 pass.
+- Pipeline tests with numpy and PIL: 34 pass, 3 skipped. `tile_strip_audit.py` passes on the pooled pack.
+- Handover budgets: unchanged. Low 95.6 of 98 MB, 206 of 220 draws, 83 programs. High 98 of 100 programs.
+
+## Limits
+
+- **The GA 400 road surface takes no light.** It is part of the strip's building mesh, not the ground sheet. Pools show on the verges beside it. Lighting it would need its own per-vertex light on finer road triangles.
+- The test packs swap today's City board placeholder into bake 1's pinned input, which the main merge made stale. Bake 2 regenerates it.
+
+# Round 2 (superseded where the two differ)
 
 Refs #1309 #1228 #1244. Branch `samsolomon/buckhead-lamps`. **Not pushed, no PR.** Behind `__CITY_STRIP__`. The lamps and signals need a web rebuild only. Removing the old tan lamps from main streets needs bake 2. The design and price below this section are the first proposal.
 
