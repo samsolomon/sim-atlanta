@@ -64,7 +64,7 @@ class SmallForm(unittest.TestCase):
         return tops(np.concatenate([t for t, _ in some]), np.concatenate([c for _, c in some]))
 
     def test_price(self):
-        self.assertLess(len(self.far['lenox'][0]), 720)
+        self.assertLess(len(self.far['lenox'][0]), 730)
         self.assertLess(len(self.far['interchange'][0]), 1300)
         self.assertLess(sum(len(t) for t, _ in self.road.values()), 16300)
 

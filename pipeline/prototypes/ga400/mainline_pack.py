@@ -23,12 +23,15 @@ from scipy.spatial import cKDTree
 
 import arms
 import decks
-from mainline import OTHER, PARTLY, ROADS, mainline, ramps
+from mainline import OTHER, ROADS, mainline, ramps
 
 HERE = Path(__file__).parent
 OUT = {'ga400': HERE/'mainline.json.gz', 'i85': HERE/'i85.json.gz'}
 DATUM = 323.8
 LOOSE, PAINTED = 30, 6    # metres over which a ramp widens into the painted one that carries on from it, and that one's width
+TAPER, RIM, SLIM = 45, 1.3, .75   # a wide ramp narrows into the next over this far; its edge line and kerb keep their width; no dashes in slimmer lanes
+DENTED = {'963910199', '9236295', '975651170', '274792330'}     # ramps that join GA 400 where it gains their lane
+BANKED = 25           # a ramp takes on the cross slope of the street it meets over this far
 SOUTH = -7449         # where the southbound road leaves the ground
 BANK = (890, 1190)    # the track owner's walled rail bank stands here instead
 PAINT = {(218, 210, 190), (202, 134, 17)}
@@ -248,32 +251,166 @@ def footed(face, colour, low):
     return out, CONCRETE if ends[:, 1].min()-foot > .8 else EARTH
 
 
-def loosen(quad, colour, way, links, node_ends=()):
-    """Widens a ramp that carries on as ground paint to the paint's width over its last metres, and lets its kerbs run out."""
+def loose_ends():
+    """(ramp, end) of each ramp that carries on as ground paint."""
+    return {('543459736', 0), ('9234700', 0), ('96024372', -1), ('678209709', 0), ('1016564628', -1), ('975651169', 0), ('637254521', -1)}
+
+
+def narrow(quad, colour, way, links):
+    """Brings a ramp's edges to the width of what it meets over its last metres: a ramp of fewer lanes, or ground paint."""
     node = lambda p: tuple(np.round(p[:2], 1))
-    for key in PARTLY & set(links):
-        p = np.array([q[:3] for q in links[key][0]])
-        others = {node(q) for k, (pts, *_) in links.items() if k != key for q in (pts[0], pts[-1])} | {node(q) for q in node_ends}
-        loose = [e for e in (0, -1) if node(p[e]) not in others]
-        if len(loose) != 1:
-            raise ValueError(f'Ramp {key} has {len(loose)} loose ends')
-        if loose[0] == -1:
-            p = p[::-1]
-        line = sh.LineString(p[:, :2])
-        along = np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, :2], axis=0).T))]
-        mine = np.flatnonzero([w[0] == 'ramp '+key for w in way])
-        q = quad[mine].reshape(-1, 3)
-        s = sh.line_locate_point(line, sh.points(q[:, [0, 2]]))
-        foot = np.array([line.interpolate(v).coords[0] for v in s])
-        off = q[:, [0, 2]]-foot
-        tread = np.repeat((colour[mine] == ROAD).all(1), 4) & (s < 1)
-        half = np.hypot(*off[tread].T).max()
-        t = np.clip(1-s/LOOSE, 0, 1)
-        t = t*t*(3-2*t)
-        q[:, [0, 2]] = foot+off*(1+(PAINTED/2/half-1)*t)[:, None]
-        top = np.interp(s, along, p[:, 2])-DATUM+LIFT+.12
-        q[:, 1] = np.where(q[:, 1] > top, top+(q[:, 1]-top)*(1-t), q[:, 1])
-        quad[mine] = q.reshape(-1, 4, 3)
+    joints = []
+    for key, (pts, _, lanes) in links.items():
+        for end in (0, -1):
+            loose = (key, end) in loose_ends()
+            met = [n for k, (q, _, n) in links.items() if k != key for e in (0, -1) if node(q[e]) == node(pts[end])]
+            if not loose and (len(met) != 1 or met[0] >= lanes):
+                continue
+            joints.append((key, end))
+            p = np.array([q[:3] for q in (pts if end == 0 else pts[::-1])])
+            line = sh.LineString(p[:, :2])
+            mine = np.flatnonzero([w[0] == 'ramp '+key for w in way])
+            q = quad[mine].reshape(-1, 3)
+            s = sh.line_locate_point(line, sh.points(q[:, [0, 2]]))
+            foot = np.array([line.interpolate(v).coords[0] for v in s])
+            off = q[:, [0, 2]]-foot
+            wide = np.hypot(*off.T)
+            tread = np.repeat((colour[mine] == ROAD).all(1), 4)
+            half = wide[tread & (s < 1)].max()
+            change = half-PAINTED/2 if loose else (lanes-met[0])*decks.LANE/2
+            t = np.clip(1-s/min(TAPER if lanes > 1 else LOOSE, .6*line.length if not loose else line.length), 0, 1)
+            t = t*t*(3-2*t)
+            # The rim moves as it is, and what lies between the rims closes up.
+            room = half-RIM
+            to = np.where(wide > room, wide-change*t, wide*(room-change*t)/room)
+            q[:, [0, 2]] = foot+off*(to/np.maximum(wide, 1e-9))[:, None]
+            if loose and key != '637254521':      # and its kerbs run out; that one is drawn above its mapped level here
+                along = np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, :2], axis=0).T))]
+                top = np.interp(s, along, p[:, 2])-DATUM+LIFT+.12
+                q[:, 1] = np.where(q[:, 1] > top, top+(q[:, 1]-top)*(1-t), q[:, 1])
+            quad[mine] = q.reshape(-1, 4, 3)
+            slim = ((half-change*t)/half < SLIM).reshape(-1, 4).any(1)
+            dash = np.array([tuple(c) in PAINT for c in colour[mine].tolist()]) & (wide.reshape(-1, 4).max(1) < room)
+            quad[mine[dash & slim]] = quad[mine[dash & slim]][:, :1]
+    return joints
+
+
+def bank_ends(quad, colour, way, links):
+    """Tilts a ramp's last metres to the banked street that carries on from it: the kit draws ramps flat across."""
+    met = []
+    for street in arms.load():
+        for key, (pts, _, _) in links.items():
+            for end in (0, -1):
+                p = np.array([q[:3] for q in (pts if end == 0 else pts[::-1])])
+                if street.road.distance(sh.Point(p[0, :2])) > .3 or key in ('963910199', '29346974') or street.deck.shape.distance(sh.Point(p[0, :2])) < .5:
+                    continue
+                line = sh.LineString(p[:, :2])
+                mine = np.flatnonzero([w[0] == 'ramp '+key for w in way])
+                q = quad[mine].reshape(-1, 3)
+                s = sh.line_locate_point(line, sh.points(q[:, [0, 2]]))
+                foot = np.array([line.interpolate(v).coords[0] for v in s])
+                d = p[1, :2]-p[0, :2]
+                n = np.array([-d[1], d[0]])/np.hypot(*d)
+                here = np.array([line.interpolate(min(v+.5, line.length)).coords[0] for v in s])-np.array([line.interpolate(max(v-.5, 0)).coords[0] for v in s])
+                across = ((q[:, [0, 2]]-foot)*np.c_[-here[:, 1], here[:, 0]]).sum(1)/np.maximum(np.hypot(*here.T), 1e-9)
+                road = np.repeat((colour[mine] == ROAD).all(1), 4) & (s < .2)
+                reach = np.abs(across[road]).max()
+                at = np.linspace(-reach, reach, 9)
+                spots = p[0, :2]+n*at[:, None]
+                want = street.level(spots)+decks.LIFT-arms.DROP-DATUM
+                have = np.interp(at, *zip(*sorted(zip(across[road], q[road, 1]))))
+                # One slope from edge to edge, so that the paint stays on the road.
+                slope, middle = np.polyfit(at[1:-1], (want-have)[1:-1], 1)
+                t = np.clip(1-s/BANKED, 0, 1)
+                q[:, 1] += (middle+slope*across)*t*t*(3-2*t)
+                quad[mine] = q.reshape(-1, 4, 3)
+                met.append((key, end, np.round(want-have, 2)[[0, 4, 8]].tolist()))
+    return met
+
+
+def dents(faces, links, lines):
+    """Where a ramp joins, the kit bends its last metres in to the road's centreline before the wider road begins.
+
+    Paves the dent out to the straight line across it. Returns the new faces and the numbers of old lines and kerbs in it.
+    """
+    more, gone, joins = [], set(), []
+    top = [(q, i) for i, (q, col) in enumerate(faces) if tuple(col) == ROAD and abs(np.cross(q[1]-q[0], q[2]-q[0])[1]) > .8*np.linalg.norm(np.cross(q[1]-q[0], q[2]-q[0]))]
+    shapes = [sh.Polygon(q[:, [0, 2]]).buffer(.2, join_style='mitre') for q, _ in top]
+    tree = sh.STRtree(shapes)
+    spots = np.array([q.mean(0) for q, _ in faces])
+    for key in sorted(DENTED & set(links)):
+        pts = links[key][0]
+        for end in (0, -1):
+            p = np.array([q[:3] for q in (pts if end == 0 else pts[::-1])])
+            for run, axis in lines.items():
+                axis = axis[np.r_[True, np.hypot(*np.diff(axis, axis=0).T) > 1e-6]]
+                line = sh.LineString(axis)
+                if line.distance(sh.Point(p[0, :2])) > .5:
+                    continue
+                at, level = line.project(sh.Point(p[0, :2])), p[0, 2]-DATUM
+                own = sh.LineString(p[:, :2])
+                far = np.array(own.interpolate(min(35, own.length)).coords[0])
+                ahead = 1 if line.project(sh.Point(far)) > at else -1
+                base = lambda t: np.array(line.interpolate(at+ahead*t).coords[0])
+                def across(t):
+                    d = base(t+.5)-base(t-.5)
+                    n = np.array([-d[1], d[0]])/np.hypot(*d)
+                    return n if n@(far-base(35)) > 0 else -n
+                def outer(t):
+                    a, n = base(t), across(t)
+                    ray = sh.LineString([a+n*1, a+n*24])
+                    hit = [k for k in tree.query(ray, predicate='intersects') if abs(top[k][0][:, 1].mean()-level) < 1.6]
+                    parts = [g for g in sh.get_parts(sh.union_all([shapes[k] for k in hit]) & ray) if g.distance(sh.Point(a+n*1.5)) < 1.5] if hit else []
+                    return max((np.hypot(*(np.array(c)-a)) for g in parts for c in g.coords), default=np.nan)-.2
+                t = np.arange(-24., 60, 1)
+                edge = np.array([outer(v) for v in t])
+                # Past the join, the road ends where the ramp stands clear of it. A tear at the join itself does not count.
+                stop = next((k for k in range(34, len(t)) if not edge[k] > edge[k-1]-2), len(t))
+                t, edge = t[:stop], edge[:stop]
+                ok = ~np.isnan(edge)
+                t, edge = t[ok], edge[ok]
+                hull = []
+                for q in zip(t, edge):
+                    while len(hull) > 1 and (hull[-1][1]-hull[-2][1])*(q[0]-hull[-2][0]) <= (q[1]-hull[-2][1])*(hull[-1][0]-hull[-2][0]):
+                        hull.pop()
+                    hull.append(q)
+                to = np.interp(t, *zip(*hull))
+                deep = to-edge
+                k = int(deep.argmax())
+                if deep[k] < .5:
+                    continue
+                a, b = k, k
+                while a > 0 and deep[a] > .02:
+                    a -= 1
+                while b < len(t)-1 and deep[b] > .02:
+                    b += 1
+                joins.append((key, run, round(float(deep[k]), 1), round(float(t[b]-t[a]))))
+                rows = []
+                for m in range(a, b+1):
+                    c, n = base(t[m]), across(t[m])
+                    q = c+n*(edge[m]-.5)
+                    near = [i for i in tree.query(sh.Point(q), predicate='intersects') if abs(top[i][0][:, 1].mean()-level) < 1.6]
+                    y = np.nan
+                    if near:
+                        f = top[near[0]][0]
+                        y = float(np.linalg.lstsq(np.c_[f[:, [0, 2]]-q, np.ones(len(f))], f[:, 1], rcond=None)[0][2])
+                    rows.append((c, n, edge[m]-.4, to[m], y))
+                ys = np.array([r[4] for r in rows])
+                ys = np.interp(np.arange(len(ys)), np.flatnonzero(~np.isnan(ys)), ys[~np.isnan(ys)])
+                put = lambda r, d, y: np.array([*(r[0]+r[1]*d), y])[[0, 2, 1]]
+                up = lambda q: q if np.cross(q[1]-q[0], q[2]-q[0])[1] > 0 else q[::-1]
+                line3 = np.array([put(r, r[3], y) for r, y in zip(rows, ys)])
+                keep = thin(line3, line3, level=.02, plan=.06)
+                for i, j in zip(keep, keep[1:]):
+                    r, w, y, v = rows[i], rows[j], ys[i], ys[j]
+                    start = min(q[2] for q in rows[max(i-2, 0):j+3])     # below the ragged edge, all along
+                    more.append((up(np.array([put(r, start, y), put(r, r[3], y), put(w, w[3], v), put(w, start, v)])), ROAD))
+                    more.append((up(np.array([put(r, r[3]-RIM+.1, y+2*LIFT), put(r, r[3]-RIM+.4, y+2*LIFT), put(w, w[3]-RIM+.4, v+2*LIFT), put(w, w[3]-RIM+.1, v+2*LIFT)])), (218, 210, 190)))
+                # The bent line and kerb now stand inside the road.
+                area = sh.Polygon([*(r[0]+r[1]*(r[2]-RIM-.3) for r in rows), *(r[0]+r[1]*(r[3]+.05) for r in rows[::-1])]).buffer(0)
+                inside = sh.contains_xy(area, spots[:, 0], spots[:, 2]) & (np.abs(spots[:, 1]-ys.mean()) < 1.8)
+                gone |= {int(i) for i in np.flatnonzero(inside) if tuple(faces[i][1]) in (CONCRETE, (218, 210, 190)) and np.ptp(faces[i][0][:, [0, 2]], axis=0).max() < 30}
+    return more, gone
 
 
 def abutments(links, treads, low):
@@ -371,7 +508,9 @@ def build(kit, columns, source, road='ga400'):
         deep = np.where(ramp, .3, 1.2)
         gone = trim[(d < inner[k, 2]-deep) & same & (ramp | guard | (skew > .1))]
         quad[gone] = quad[gone][:, :1]
-    loosen(quad, colour, way, links, node_ends=[p for pts, *_ in beyond.values() for p in (pts[0], pts[-1])])
+    narrow(quad, colour, way, links)
+    if main:
+        bank_ends(quad, colour, way, links)
     flat = np.array([run in climbs or (run in order and not ways[k]['tags'].get('bridge') and (z < SOUTH or not main))
                      for (run, k), z in zip(way, quad.mean(1)[:, 2])])
     size = np.linalg.norm(np.cross(quad[:, 2]-quad[:, 0], quad[:, 1]-quad[:, 3]), axis=1)
@@ -469,11 +608,14 @@ def build(kit, columns, source, road='ga400'):
             d, k = theirs.query((m[0], m[2], m[1]+DATUM))
             if d < 14 and abs(theirs.data[k][2]-m[1]-DATUM) < 1:
                 faces[i] = q+(0, APART, 0), col
+    paved, gone = dents(faces, links, lines) if links else ([], set())
+    extra |= set(range(len(faces), len(faces)+len(paved)))
+    faces += paved
     if main and links:
         import far_form
-        far_form.write(treads, faces, [np.array(b).reshape(4, 4) for b in columns], branch, trunk, climbs, low)
+        far_form.write(treads, faces, [q for q, col in paved if col == ROAD], [np.array(b).reshape(4, 4) for b in columns], branch, trunk, climbs, low)
     # The road itself comes first in each square, so that Low can load the rest one whole crossing at a time.
-    return split([f for i, f in enumerate(faces) if i not in extra], [faces[i] for i in sorted(extra)])
+    return split([f for i, f in enumerate(faces) if i not in extra and i not in gone], [faces[i] for i in sorted(extra-gone)])
 
 
 def split(faces, extra=()):

@@ -171,11 +171,14 @@ def lenox(mesh):
     return said
 
 
-def write(treads, faces, columns, branch, trunk, climbs, low):
+def write(treads, faces, paved, columns, branch, trunk, climbs, low):
     out = {}
     for name, here in (('lenox', lambda z: z < NORTH), ('interchange', lambda z: z >= NORTH)):
         mesh = Mesh()
         said = lenox(mesh) if name == 'lenox' else {}
+        for q in paved:
+            if here(q[:, 2].mean()):
+                mesh.add(q, ROAD, [UP]*len(q))
         said |= ramps(mesh, here, treads, faces, columns, branch, trunk, climbs, low)
         out[name] = dict(v=[k for v in mesh.seen for k in v], idx=mesh.idx)
         print(name, len(mesh.idx)//3, 'triangles', len(mesh.seen), 'points', said)

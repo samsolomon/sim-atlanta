@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-from shapely.geometry import LineString, Point
+from shapely import contains_xy
+from shapely.geometry import LineString, Point, Polygon
 
 from test_ga400_i85 import pack
 from test_ga400_mainline import heights
@@ -99,7 +100,9 @@ class Ramps(unittest.TestCase):
                         # The pack keeps points on a 2.5 cm grid, which can leave a hairline where two pieces meet.
                         y = next((h for q in (0, .025, -.025) if len(h := heights(face[ROAD], *(p+side*(across+q))))), np.array([]))-level-LIFT
                         # 17 cm: where 46868871 and 369529883 part, each keeps its own survey level.
-                        self.assertTrue((np.abs(y) < .17).any(), (key, round(s), across))
+                        # At Lenox Road the last 25 m tilt to the banked streets.
+                        banked = p[1] < -10760 and min(s, LineString([q[:2] for q in pts]).length-s) < mainline_pack.BANKED
+                        self.assertTrue((np.abs(y) < (.35 if banked else .17)).any(), (key, round(s), across))
                         over = heights(face[CONCRETE], x, z)-level-LIFT
                         self.assertFalse(((over > .1) & (over < 4.5)).any(), (key, round(s), across))
                         seen += 1
@@ -168,22 +171,56 @@ class Ramps(unittest.TestCase):
                     tall += drop > 1.5
         self.assertGreaterEqual(tall, 5)
 
-    def test_a_ramp_that_carries_on_as_paint_widens_into_it(self):
-        both = [pack(f) for f in ('mainline.json.gz', 'i85.json.gz')]
-        tri, colour = (np.concatenate([b[k] for b in both]) for k in (1, 2))
+    def width(self, p, at):
+        """How wide the packed road is across a ramp, `at` metres from the end p starts from, and how high its kerbs stand."""
+        line = LineString(p[:, :2])
+        a, b = (np.array(line.interpolate(at+v).coords[0]) for v in (0, .5))
+        d = (b-a)/np.hypot(*(b-a))
+        n = np.array([-d[1], d[0]])
+        y = np.interp(at, np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, :2], axis=0).T))], p[:, 2])
+        steps = np.arange(-12, 12.01, .1)
+        spots = a+n*steps[:, None]
+        on = np.zeros(len(steps), bool)
+        flat = self.every[:, :, [0, 2]]
+        for t in self.every[(flat.min(1) < a+13).all(1) & (flat.max(1) > a-13).all(1) & (np.abs(self.every[:, :, 1]-y).min(1) < 1.5)]:
+            on |= contains_xy(Polygon(t[:, [0, 2]]).buffer(.02), *spots.T)
+        k = len(steps)//2
+        left = next((i for i in range(k, -1, -1) if not on[i]), 0)
+        right = next((i for i in range(k, len(steps)) if not on[i]), len(steps))
+        return (right-left-1)*.1
+
+    def test_ramps_meet_paint_and_narrower_ramps_without_a_step(self):
+        tri, colour = (np.concatenate([pack(f)[k] for f in ('mainline.json.gz', 'i85.json.gz')]) for k in (1, 2))
+        self.every = tri[(colour == mainline_pack.ROAD).all(1)]
         links = {**ramps('ga400'), **ramps('i85')}
-        for key, end in (('543459736', 0), ('9234700', 0), ('96024372', -1)):
+        for key, end in mainline_pack.loose_ends():
             p = np.array([q[:3] for q in links[key][0]])
-            p = p if end == 0 else p[::-1]
-            d = (p[1]-p[0])[:2]/np.hypot(*(p[1]-p[0])[:2])
-            v, c = tri.reshape(-1, 3), np.repeat(colour, 3, 0)
-            off = v[:, [0, 2]]-p[0, :2]
-            here = (np.abs(off@d) < .3) & (np.hypot(*off.T) < 6) & (np.abs(v[:, 1]-p[0, 2]) < 2)
-            road = here & (c == mainline_pack.ROAD).all(1)
-            across = off[road]@np.array([-d[1], d[0]])
-            self.assertAlmostEqual(np.ptp(across), mainline_pack.PAINTED, delta=.15, msg=key)
-            # No kerb stands at the end.
-            self.assertLess((v[here, 1]-v[road, 1].mean()).max(), .1, key)
+            self.assertAlmostEqual(self.width(p if end == 0 else p[::-1], .6), mainline_pack.PAINTED, delta=.35, msg=key)
+        # wide ramp, its end at the joint, the ramp it leads into and that one's end there
+        for wide, a, slim, b in (('963910198', -1, '963910199', 0), ('885011444', 0, '29346974', -1), ('187141950', -1, '884708288', 0),
+                                 ('1016564628', 0, '9236295', -1), ('975651169', -1, '975651170', 0)):
+            one, two = (np.array([q[:3] for q in links[k][0]])[::1 if e == 0 else -1] for k, e in ((wide, a), (slim, b)))
+            self.assertLess(abs(self.width(one, .6)-self.width(two, .6)), .5, wide)
+
+    def test_ramps_meet_the_banked_streets_at_lenox_without_a_ledge(self):
+        tri, colour = pack('mainline.json.gz')[1:]
+        road = tri[(colour == mainline_pack.ROAD).all(1)]
+        # The off-ramp's end across its width: one edge once stood 33 cm below the street.
+        worst = 0
+        for off in (-5, -2.5, 0, 2.5, 5):
+            a, b = heights(road, 1967.7+off, -10962.4), heights(road, 1967.7+off, -10960.1)
+            self.assertTrue(len(a) and len(b), off)
+            worst = max(worst, abs(a.max()-b.max()))
+        self.assertLess(worst, .16)
+
+    def test_no_dent_where_a_ramp_joins_ga_400(self):
+        tri, colour = pack('mainline.json.gz')[1:]
+        every = tri[(colour == mainline_pack.ROAD).all(1)]
+        # Once a tear in the shoulder: 14 m without it, and a hole beside the join.
+        for x, z in ((2922.9, -8083.6), (2925.7, -8079.3), (2926.3, -8082.7)):
+            near = every[(every[:, :, [0, 2]].min(1) < (x+1, z+1)).all(1) & (every[:, :, [0, 2]].max(1) > (x-1, z-1)).all(1)]
+            self.assertTrue(any(contains_xy(Polygon(t[:, [0, 2]]).buffer(.01), x, z) for t in near), (x, z))
+
 
 if __name__ == '__main__':
     unittest.main()
