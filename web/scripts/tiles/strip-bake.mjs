@@ -66,7 +66,7 @@ function parent(cell,g,far){
 if(world.schema!==2)throw Error('Rebake strip without baked crowns');
 // Every lamp that pools light: each square's baked ones and the runtime street lamps (strip_pools.py).
 const prototype=name=>JSON.parse(readFileSync(new URL('../../../pipeline/prototypes/ga400/'+name,import.meta.url)));
-const decks=deckSlabs(prototype('decks.json').decks,prototype('axes.json'));
+const decks=deckSlabs(prototype('decks-drawn.json'));
 // Each lamp's ground, City metres, from its square's own 5 m heights (decimetres NAVD88).
 const grounds=world.keys.map(k=>{
   const name=k.replaceAll('/','-'),[x,z,right,bottom]=JSON.parse(readFileSync(join(source,name+'.json'))).coverage;
@@ -80,9 +80,9 @@ const ground=(u,v)=>{
 const lampSeats=poolLamps(JSON.parse(readFileSync(new URL('../../src/city/tiles/street-spots.json',import.meta.url))).lamps,
   world.keys.flatMap(k=>JSON.parse(readFileSync(join(source,k.replaceAll('/','-')+'.json'))).lamps??[]),ground);
 // High's highways carry their lamps' light (compact.mjs lightRoad). Low has none: no room in its download yet.
-function litHighways(key,x,z){
+function litHighways(key,x,z,size){
   return Object.fromEntries(Object.entries(highways).map(([name,roads])=>{
-    const road=roads[key],lit=lightRoad(road,lampSeats,{x,z,decks,error:.1});
+    const road=roads[key],lit=lightRoad(road,lampSeats,{x,z,size,decks,error:.1});
     if(road)console.log('road light',key,name,'+'+(lit.idx.length-road.idx.length)/3,'triangles');
     return [name,{[key]:lit}];
   }));
@@ -129,7 +129,7 @@ for(const key of world.keys){
     if(dark)throw Error(name+': '+dark+' lamp pools with no drawn lamp');
     return built;
   };
-  const roads=litHighways(key,x,z);
+  const roads=litHighways(key,x,z,[width,800]);
   for(const tier of ['low','high']){
     const units=cell.units?.slice(0,tier==='low'?4:16)??[];
     const mesh=file(addHighways(lit({buildings:[...buildings,...units],roofs,trees:tier==='low'?trees.slice(0,low):trees},key+' '+tier),key,tier,tier==='high'?roads:highways));

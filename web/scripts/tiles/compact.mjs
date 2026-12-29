@@ -105,7 +105,7 @@ export function drawnLamps({style,c}) {
 // (strip_pools.py); a road covers that ground, so its vertices carry the same light in aBase,
 // as ROAD_BASE + 1000 * light. facade.ts reads it on strip builds only.
 export const ROAD_BASE = -32000;
-const RADIUS = 11.5, PEAK = .85, APART = 2, REACH = 4;
+const RADIUS = 11.5, PEAK = .85, APART = 2, REACH = 4, JOIN = 1;
 const falloff = d => d >= RADIUS ? 0 : d < .35 * RADIUS ? PEAK * (1 - .45 * d / (.35 * RADIUS))
   : PEAK * .55 * (1 - (d / RADIUS - .35) / .65);
 
@@ -156,13 +156,13 @@ function within(x, z, ring) {
  * crack opens. `x`, `z` are the square's north-west corner; `lamps` are world [x, z, height of the ground they stand on]. `decks`
  * are decks.json's slabs, with `plane` in City metres: a lamp lights only its own level.
  */
-export function lightRoad(road, lamps, {x, z, step = 3, error = .15, decks = []}) {
+export function lightRoad(road, lamps, {x, z, size = [800, 800], step = 3, error = .15, decks = []}) {
   if (!road) return road;
   const near = lamps.filter(([u, v]) => u > x - 340 && u < x + 1140 && v > z - 340 && v < z + 1140);
   const level = (u, v, y) => decks.findIndex(({outline, origin: [a, b], plane: [sx, sz, at]}) =>
     within(u, v, outline) && y > at + sx * (u - a) + sz * (v - b) - APART);
-  // A lamp inside a deck's outline stands on the deck.
-  const lit = near.map(([u, v, y]) => ({u, v, y, level: level(u, v, Infinity)}));
+  // A lamp inside a deck's outline, at its height, stands on the deck.
+  const lit = near.map(([u, v, y]) => ({u, v, y, level: level(u, v, y ?? Infinity)}));
   const verts = [], dict = new Map();
   for (let i = 0; i < road.v.length; i += 9) verts.push(road.v.slice(i, i + 9));
   const world = i => [x - 300 + verts[i][0] / 40, z - 300 + verts[i][2] / 40];
@@ -173,8 +173,10 @@ export function lightRoad(road, lamps, {x, z, step = 3, error = .15, decks = []}
   const lightAt = (u, w, y) => {
     const at = level(u, w, y);
     let best = 0;
-    // A street lamp lights neither the road in the cut below it nor a deck above it.
-    for (const l of lit) if (l.level === at && !(Math.abs(y - l.y) > REACH)) best = Math.max(best, falloff(Math.hypot(u - l.u, w - l.v)));
+    // A street lamp lights neither the road in the cut below it nor a deck above it. A deck and
+    // the road running onto it, at the lamp's height, are one surface.
+    for (const l of lit) if ((l.level === at || Math.abs(y - l.y) <= JOIN) && !(Math.abs(y - l.y) > REACH))
+      best = Math.max(best, falloff(Math.hypot(u - l.u, w - l.v)));
     return best;
   };
   const known = [];
@@ -215,8 +217,12 @@ export function lightRoad(road, lamps, {x, z, step = 3, error = .15, decks = []}
   // the triangles on the other side, so it ends and leaves no sliver it did not start with.
   const length = (i, j) => Math.hypot(...[0, 1, 2].map(k => verts[i][k] - verts[j][k]));
   const sides = t => [0, 1, 2].map(k => [t[k], t[(k + 1) % 3], t[(k + 2) % 3]]);
-  const longest = t => sides(t).map(([a, b, c]) => ({a, b, c, size: length(a, b), key: edge(a, b)}))
-    .reduce((best, e) => e.size > best.size || e.size === best.size && e.key > best.key ? e : best);
+  // An edge along the square's boundary is shared with the next square, which lights its own
+  // road: both sides must cut it alike, so only the edge and the lamps decide, and the splitting
+  // inside a square never cuts it.
+  const rim = (i, j) => [0, 2].some((k, n) => [12000, 12000 + 40 * size[n]].some(at => verts[i][k] === at && verts[j][k] === at));
+  const longest = t => sides(t).filter(([a, b]) => !rim(a, b)).map(([a, b, c]) => ({a, b, c, size: length(a, b), key: edge(a, b)}))
+    .reduce((best, e) => !best || e.size > best.size || e.size === best.size && e.key > best.key ? e : best, null);
   const around = new Map(), queue = [];
   const add = t => {
     const id = tris.push(t) - 1;
@@ -248,14 +254,32 @@ export function lightRoad(road, lamps, {x, z, step = 3, error = .15, decks = []}
       add([m, b, c]);
     }
   };
-  const wanted = id => tris[id] && longest(tris[id]).size > step * 40 && reached(tris[id]) && poor(tris[id]);
+  /** Whether straight shading along a rim edge misses the pool, from the edge and the lamps alone. */
+  const misses = (i, j) => {
+    if (length(i, j) <= step * 40 || verts[i][4] <= 90 || verts[j][4] <= 90) return false;
+    const a = world(i), b = world(j), dx = b[0] - a[0], dz = b[1] - a[1], y = verts[i][1] / 40 - 100, dy = verts[j][1] / 40 - 100 - y;
+    const near = lit.map(l => Math.max(0, Math.min(1, ((l.u - a[0]) * dx + (l.v - a[1]) * dz) / (dx * dx + dz * dz || 1))))
+      .filter((s, n) => Math.hypot(lit[n].u - a[0] - s * dx, lit[n].v - a[1] - s * dz) < RADIUS);
+    return !!near.length && [.25, .5, .75, ...near].some(s =>
+      Math.abs(lightAt(a[0] + s * dx, a[1] + s * dz, y + s * dy) - (1 - s) * own(i) - s * own(j)) > error);
+  };
+  // The rim first: the loop also visits the halves it adds.
+  for (const [key, ids] of around) {
+    if (!ids.size) continue;
+    const [a, b] = sides(tris[ids.values().next().value]).find(([a, b]) => edge(a, b) === key);
+    if (rim(a, b) && misses(a, b)) bisect(key);
+  }
+  const wanted = id => {
+    const e = tris[id] && longest(tris[id]);
+    return !!e && e.size > step * 40 && reached(tris[id]) && poor(tris[id]);
+  };
   while (queue.length) {
     const id = queue.pop();
     while (wanted(id)) {
       // Walk to the longest edge in reach: every triangle on it has it as its longest.
       let e = longest(tris[id]);
       for (;;) {
-        const over = [...around.get(e.key)].map(n => longest(tris[n])).find(f => f.key !== e.key);
+        const over = [...around.get(e.key)].map(n => longest(tris[n])).find(f => f && f.key !== e.key);
         if (!over) break;
         e = over;
       }

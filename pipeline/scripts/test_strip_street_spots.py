@@ -68,6 +68,11 @@ class StreetSpots(unittest.TestCase):
         # 0.94 m past the drawn end of the Lenox deck, over the wall bank: not the survey outline's deck height.
         self.assertEqual(by_place[1984.5, -10939.3][3], -30.59)
 
+    def test_the_light_bake_has_the_decks_as_drawn(self):
+        s.surfaces()                                # puts decks.py on the path
+        import decks
+        self.assertEqual(json.loads((decks.HERE / 'decks-drawn.json').read_text()), json.loads(json.dumps(decks.drawn())))
+
     def test_no_post_on_a_median_or_beside_another_road(self):
         dual = [way([(0, -7000 - k), (400, -7000 - k)], oneway=1) for k in (0, 15)]
         kerb = s.kerbside(dual)

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { addRoad, bank, indices, focusCost, grid, indexed, pinSouth, scale, side,drawnLamps,lightRoad,poolLamps,ROAD_BASE} from './compact.mjs';
+import { readFileSync } from 'node:fs';
+import { addRoad, bank, indices, focusCost, grid, indexed, pinSouth, scale, side,drawnLamps,lightRoad,poolLamps,ROAD_BASE,deckSlabs} from './compact.mjs';
 import { decode } from './detail.mjs';
 
 it('keeps the same world chart and position on both sides of a seam', () => {
@@ -302,4 +303,34 @@ it('lights the deck under a lamp by the height the lamp stands at, not the terra
   expect(lamps).toEqual([[10, -2, 6]]);
   expect(Math.max(...lightRoad(deck, lamps, {x: 0, z: 0, step: 5}).base)).toBeGreaterThan(ROAD_BASE + 300);
   expect(poolLamps([[1, 2, 0]], [[3, 9, 4]], () => -5)).toEqual([[1, 2, -5], [3, 4, -5]]);
+});
+
+// Road rows in square packet units: 1/40 m from 300 m outside the square and 100 m below City's zero.
+const roadAt = (sx, sz) => (x, y, z) => [(x - sx + 300) * 40, (y + 100) * 40, (z - sz + 300) * 40, 0, 127, 0, 23, 24, 28].map(Math.round);
+const quad = (at, x0, x1, z0, z1, y0 = 0, y1 = y0) =>
+  ({v: [at(x0, y0, z0), at(x1, y1, z0), at(x1, y1, z1), at(x0, y0, z1)].flat(), idx: [0, 2, 1, 0, 3, 2]});
+
+it('cuts an edge two squares share the same way on both sides', () => {
+  // A lamp on a 20 m edge of the square seam: flat road west of it, a steep slope east of it.
+  const lamps = [[800, 10, 0]];
+  const seam = (road, sx) => {
+    const out = lightRoad(road, lamps, {x: sx, z: 0, step: 3, error: .1});
+    const points = [];
+    for (let i = 0; i < out.base.length; i++)
+      if (out.v[9 * i] / 40 - 300 + sx === 800) points.push([out.v[9 * i + 2] / 40 - 300, out.base[i]].join());
+    return [...new Set(points)].sort();
+  };
+  const west = seam(quad(roadAt(0, 0), 780, 800, 0, 20), 0);
+  const east = seam(quad(roadAt(800, 0), 800, 812, 0, 20, 0, 15), 800);
+  expect(west.length).toBeGreaterThan(2);
+  expect(east).toEqual(west);
+});
+
+it('lights the road beside the bank lamp past the Lenox deck, by the decks as drawn', () => {
+  const drawn = JSON.parse(readFileSync(new URL('../../../pipeline/prototypes/ga400/decks-drawn.json', import.meta.url))).decks;
+  // Inside the survey outline, 0.94 m past the drawn deck, on the wall bank.
+  const lamp = [1984.5, -10939.3, -30.59], at = roadAt(1400, -11300);
+  const road = quad(at, 1985.5, 1986.5, -10940.3, -10939.3, -30.59);
+  const out = lightRoad(road, [lamp], {x: 1400, z: -11300, step: 1, decks: deckSlabs(drawn)});
+  expect(Math.max(...out.base)).toBeGreaterThan(ROAD_BASE + 500);
 });
