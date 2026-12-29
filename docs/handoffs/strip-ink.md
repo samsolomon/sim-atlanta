@@ -12,7 +12,7 @@ Branch `samsolomon/strip-ink-banks`. Strip only: without the flag the ink shader
 
 **Tried first and dropped.** Telling a bend from an edge by the slope on each side. The dashes stayed and tree outlines broke up.
 
-**Pixel ratios.** Ink reads the mark from the one pixel its depth comes from. A filtered read mixed neighbours at ratios like 1.25, and a one-pixel rail over ground could lose its outline.
+**Pixel ratios.** Ink reads the mark from the one pixel its depth comes from. A filtered read mixed neighbours at ratios like 1.25, and a one-pixel rail over ground could lose its outline. The read is held inside the picture: on the last column and row a tap lands one pixel outside, where a fetch gives 0, and ground there was inked.
 
 **Snow.** 40 frames of falling snow over the bank by GA 13 (Low): a first version with a mark of 2 let a dash flash through in 26 of them, this one in none.
 

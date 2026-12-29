@@ -39,9 +39,18 @@ it('reads the mark from the single pixel the depth comes from', async () => {
   // a quarter of the mark, far over the least, and the rail lost its outline.
   const on = await shaders(true), read = on.ink.match(/bool ground\(vec2 uv\) \{(.*)\}/)![1];
   expect(0.25 * on.GROUND_ALPHA + 0.75).toBeGreaterThan(on.GROUND_LEAST);
-  expect(read).toMatch(/texelFetch\(tDiffuse, ivec2\(uv \* vec2\(textureSize\(tDiffuse, 0\)\)\), 0\)\.a > 32\.0/);
+  expect(read).toMatch(/texelFetch\(tDiffuse, .*ivec2\(uv \* vec2\(size\)\).*, 0\)\.a > 32\.0/);
   // No other read of the mark, filtered or not.
   expect(on.ink.match(/> 32\.0/g)).toHaveLength(1);
+});
+
+it('reads the mark inside the picture for a tap past its edge, as the depth read does', async () => {
+  // On the last column and row a tap lands one pixel outside. A fetch there gives 0 and inked the ground at the edge.
+  const read = (await shaders(true)).ink.match(/bool ground\(vec2 uv\) \{(.*)\}/)![1];
+  const at = read.match(/ivec2 size = textureSize\(tDiffuse, 0\);.*texelFetch\(tDiffuse, clamp\(ivec2\(uv \* vec2\(size\)\), ivec2\((\d+)\), size - (\d+)\), 0\)/);
+  expect(at).not.toBeNull();
+  const size = 1600, pixel = (uv: number) => Math.min(Math.max(Math.trunc(uv * size), +at![1]), size - +at![2]);
+  expect([pixel(-1.25 / size), pixel(0.5 / size), pixel((size - 0.5) / size), pixel((size + 0.75) / size)]).toEqual([0, 0, size - 1, size - 1]);
 });
 
 it('still reads ground through snow and glows, and never reads a glow as ground', async () => {

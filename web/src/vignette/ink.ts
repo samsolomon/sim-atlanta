@@ -136,8 +136,9 @@ export function inkShader() {
       }
       float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 ${strip ? /* glsl */ `      // The one pixel the depth at uv comes from. A filtered read would mix in its neighbours' mark at a
-      // fractional pixel ratio, and a one-pixel rail over ground would pass for ground.
-      bool ground(vec2 uv) { return texelFetch(tDiffuse, ivec2(uv * vec2(textureSize(tDiffuse, 0))), 0).a > ${GROUND_LEAST.toFixed(1)}; }
+      // fractional pixel ratio, and a one-pixel rail over ground would pass for ground. Held inside the picture,
+      // as the depth's own read is: past the edge a fetch gives 0, and ground there would be inked.
+      bool ground(vec2 uv) { ivec2 size = textureSize(tDiffuse, 0); return texelFetch(tDiffuse, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).a > ${GROUND_LEAST.toFixed(1)}; }
 ` : ''}      void main() {
         vec4 col = texture2D(tDiffuse, vUv);
         if (uStrength < 0.01) { gl_FragColor = vec4(col.rgb, 1.0); return; }
