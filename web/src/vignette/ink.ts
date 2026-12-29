@@ -135,7 +135,10 @@ export function inkShader() {
         return perspectiveDepthToViewZ(z, uNear, uFar) * -1.0;
       }
       float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-      void main() {
+${strip ? /* glsl */ `      // The one pixel the depth at uv comes from. A filtered read would mix in its neighbours' mark at a
+      // fractional pixel ratio, and a one-pixel rail over ground would pass for ground.
+      bool ground(vec2 uv) { return texelFetch(tDiffuse, ivec2(uv * vec2(textureSize(tDiffuse, 0))), 0).a > ${GROUND_LEAST.toFixed(1)}; }
+` : ''}      void main() {
         vec4 col = texture2D(tDiffuse, vUv);
         if (uStrength < 0.01) { gl_FragColor = vec4(col.rgb, 1.0); return; }
         vec2 o = uTexel * uWidth;
@@ -194,7 +197,7 @@ export function inkShader() {
 ${strip ? /* glsl */ `        // The strip's ground has a node every 5 m, so a steep bank that crosses that grid at an angle is a
         // row of small ridges, and each one drew a dark dash. Ground against ground takes a line only
         // where a whole hill stands in front of what lies behind it.
-        if (min(col.a, min(min(sl.a, sr.a), min(sd.a, su.a))) > ${GROUND_LEAST.toFixed(1)}) edgeD *= smoothstep(0.08, 0.2, jump);
+        if (ground(vUv) && ground(vUv - vec2(o.x, 0.0)) && ground(vUv + vec2(o.x, 0.0)) && ground(vUv - vec2(0.0, o.y)) && ground(vUv + vec2(0.0, o.y))) edgeD *= smoothstep(0.08, 0.2, jump);
 ` : ''}        float edgeC = smoothstep(0.035, 0.11, max(abs(cl - cr), abs(cu - cd)));
         // Fade lines out with distance so the far side doesn't fill with noise.
         float fade = 1.0 - smoothstep(1400.0, 4200.0, d);

@@ -25,13 +25,23 @@ afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
 
 it('marks the strip ground and keeps ink off it, only with the strip on', async () => {
   const off = await shaders(false), on = await shaders(true);
-  const mark = /if \(uSheetPools > \.5\) gl_FragColor\.a = 4096\.0;/, rule = /if \(min\(col\.a, .*\) > 32\.0\) edgeD \*= smoothstep\(0\.08, 0\.2, jump\);/;
+  const mark = /if \(uSheetPools > \.5\) gl_FragColor\.a = 4096\.0;/, rule = /if \(ground\(vUv\)( && ground\(vUv [-+] vec2\([^)]*\)\)){4}\) edgeD \*= smoothstep\(0\.08, 0\.2, jump\);/;
   expect(on.ground).toMatch(mark);
   // After three writes the colour, or it would be overwritten.
   expect(on.ground.search(mark)).toBeGreaterThan(on.ground.indexOf('#include <opaque_fragment>'));
   expect(on.ink).toMatch(rule);
   expect(off.ground).not.toMatch(/gl_FragColor\.a/);
   expect(off.ink).not.toMatch(/32\.0/);
+});
+
+it('reads the mark from the single pixel the depth comes from', async () => {
+  // At a pixel ratio of 1.25 a tap falls between pixels: a filtered read of a one-pixel rail beside ground is about
+  // a quarter of the mark, far over the least, and the rail lost its outline.
+  const on = await shaders(true), read = on.ink.match(/bool ground\(vec2 uv\) \{(.*)\}/)![1];
+  expect(0.25 * on.GROUND_ALPHA + 0.75).toBeGreaterThan(on.GROUND_LEAST);
+  expect(read).toMatch(/texelFetch\(tDiffuse, ivec2\(uv \* vec2\(textureSize\(tDiffuse, 0\)\)\), 0\)\.a > 32\.0/);
+  // No other read of the mark, filtered or not.
+  expect(on.ink.match(/> 32\.0/g)).toHaveLength(1);
 });
 
 it('still reads ground through snow and glows, and never reads a glow as ground', async () => {

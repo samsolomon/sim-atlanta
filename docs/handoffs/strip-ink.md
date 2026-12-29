@@ -12,6 +12,8 @@ Branch `samsolomon/strip-ink-banks`. Strip only: without the flag the ink shader
 
 **Tried first and dropped.** Telling a bend from an edge by the slope on each side. The dashes stayed and tree outlines broke up.
 
+**Pixel ratios.** Ink reads the mark from the one pixel its depth comes from. A filtered read mixed neighbours at ratios like 1.25, and a one-pixel rail over ground could lose its outline.
+
 **Snow.** 40 frames of falling snow over the bank by GA 13 (Low): a first version with a mark of 2 let a dash flash through in 26 of them, this one in none.
 
 **Not checked.** A phone, a moving camera, a followed train at night, and a ghost under the strip's own ground (its tunnels are not wired up yet). A new material that leaves less than 1 in the scene's alpha would show as a ghost while the strip is on.
