@@ -79,6 +79,27 @@ describe('Buckhead bores and Canterbury track', () => {
     expect(colours).toEqual(new Set(['#898375', '#d4cebf', '#65594f']));
   });
 
+  it.each(['low', 'high'] as const)('seats every exposed switch ballast edge on %s', detail => {
+    const terrain = (x: number, z: number) => -52 + (x - 2600) * .01 + (z + 8640) * .008;
+    const ballast: number[][][] = [], returns = new Map<string, number[][]>();
+    const key = (a: number[], b: number[]) => JSON.stringify([a, b].sort((p, q) => p[2] - q[2]));
+    drawCanterbury({ quad(a, b, c, d, colour) {
+      if ([a, b, c, d].some(p => p[2] > -8640 || p[2] < -8750)) return;
+      if (colour === '#786d5e' || colour === '#898375') ballast.push([a, b, c, d]);
+      if (colour === '#968c77') returns.set(key(a, b), [d, c]);
+    }}, detail, terrain);
+    expect(ballast.length).toBeGreaterThan(0);
+    expect(returns.size).toBe(2 * ballast.length);
+    for (const [a, b, c, d] of ballast) for (const [start, end] of [[a, b], [c, d]]) {
+      const feet = returns.get(key(start, end));
+      expect(feet).toBeDefined();
+      for (const [x, y, z] of feet!) expect(y).toBeCloseTo(terrain(x, z) - .08);
+    }
+    for (const seam of [-8640, -8750]) {
+      expect(ballast.some(quad => quad.some(p => p[2] === seam))).toBe(true);
+    }
+  });
+
   it.each(['low', 'high'] as const)('keeps CQ400 envelopes clear in both directions on %s', detail => {
     const b = new Builder();
     // Physical clearance excludes the inset where the solid mesh changes to an outline.

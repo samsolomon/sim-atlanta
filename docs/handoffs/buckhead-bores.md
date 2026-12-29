@@ -16,18 +16,20 @@ Refs #1309. Branch `samsolomon/buckhead-bores` from `78e62486a`. Sol owns the ge
 
 ## Checks and cost
 
-The focused tests check the revised grade, all four real seam rings and the absence of end caps. The CQ400 padded-envelope sweep covers both tracks in both directions at the north mouths and all four Canterbury tracks on Low and High. The closest over-roof clearances on the model mesh are 1.104 m at the north mouths and 1.143 m at Canterbury. Focused run passed 27 tests. Another 16 staged City checks skipped because the branch lacks the City and feed bakes. TypeScript passed. The locked strip-off build passed with 36 outputs and zero leaks. The local build lacks the art map and downtown transport bakes and should stay private.
+The focused tests check the revised grade, all four real seam rings and the absence of end caps. The CQ400 padded-envelope sweep covers both tracks in both directions at the north mouths and all four Canterbury tracks on Low and High. The closest over-roof clearances on the model mesh are 1.104 m at the north mouths and 1.143 m at Canterbury. Focused run passed 29 tests. Another 16 staged City checks skipped because the branch lacks the City and feed bakes. TypeScript passed. The locked strip-off build passed with 36 outputs and zero leaks. The local build lacks the art map and downtown transport bakes and should stay private.
 
 | Geometry | Low triangles | Low bytes | High triangles | High bytes |
 | --- | ---: | ---: | ---: | ---: |
 | Portal and common approach | 672 | 54,432 | 2,818 | 228,258 |
-| Canterbury | 3,136 | 254,016 | 8,808 | 713,448 |
-| Combined near | 3,808 | 308,448 | 11,626 | 941,706 |
+| Canterbury | 3,468 | 280,908 | 9,140 | 740,340 |
+| Combined near | 4,140 | 335,340 | 11,958 | 968,598 |
 | Combined far | 404 | 32,724 | 404 | 32,724 |
 
-These geometry measurements use the nonindexed Builder with byte normals, one copy, and a flat ground callback that emits all supports. Two near buffer copies would require 616,896 bytes Low and 1,883,412 bytes High. In the browser, charge the existing batch material and a single near submission with no added program, subject to the combined measurement. No textures are introduced.
+These geometry measurements use the nonindexed Builder with byte normals, one copy, and a flat ground callback that emits all supports. Two near buffer copies would require 670,680 bytes Low and 1,937,196 bytes High. In the browser, charge the existing batch material and a single near submission with no added program, subject to the combined measurement. No textures are introduced.
 
 The matched 1440 × 900 browser studies on Low and High added one draw to each control and reused its track material. The wooded portal study went from three to four draws and stayed at two programs. The Canterbury study went from one to two draws and stayed at one program. Those measurements isolate the static rail geometry. The six-car studies use the City outline shader at the north mouths. The tree models in the gallery approximate the wooded setting for the study. The City north cut depends on the existing landscape pack, and needs a matching foliage check in the integration worktree. The lead has the gallery with the aerial references, day and night pairs and the unchanged south hood evidence.
+
+Review round 1 added returns from the exposed ballast edges to the terrain through both switches, z −8640 to −8750. The returns add 332 triangles on either near tier and leave the far form unchanged. The tests check each edge against sloped ground, and the gallery includes the matching Low and High side views.
 
 ## Bake and acceptance
 
