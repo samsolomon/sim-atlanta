@@ -7,8 +7,8 @@ The lot north of the Atlantic Station deck showed as a bare olive field. It is p
 ![The outline on the aerial it was traced on, and on a second flight](../log/pinnacle-lot/outlines.jpg)
 
 **What it paints**
-- Asphalt over the paved extent, about 21,000 m², in Midtown's lot colour (`#76787c`).
-- Faint stall lines (`#83858a`) in three rows between the courts and the south kerb. The aerial shows no stall marks here: the rows are illustrative.
+- Old, pale pavement (`#8d8e8d`) over the paved extent, about 21,000 m².
+- No stalls and no parked cars: the aerial shows bare pavement. Two or three trailers at the east edge could come later.
 - Three plain courts, each a surround and a playing area, with no lines or lettering. The colours are teal enough that the winter lawn fade leaves them alone.
 - The mound and scrub north of the lot and the grass strip to the north-west are left as they were. The mapped drive, walks and steps still draw over the asphalt.
 - The blue patch beside the middle court in the aerial is not painted.
@@ -39,7 +39,7 @@ In the stills the mapped drive and walks stay on top of the asphalt and the thre
 
 In a 29 December frame (not committed) the courts keep their colour. Programs there were Low 82 and High 97, at the ceilings; there is no before frame for that date.
 
-The court colours and stall lines were toned down after the first stills, where the courts read like pools. The share picture for Atlantic Station looks south and does not show the lot.
+The court colours were toned down after the first stills, where the courts read like pools. The stalls and the darker surface were then removed: the before-and-after sheets above still show them, and the still beside the aerial shows the current paint. The share picture for Atlantic Station looks south and does not show the lot.
 
 **Checked**
 - `pinnacle-lot.test.ts`: the north and south kerbs are each straddled by a pair of points 3 m either side, so a move of more than 3 m fails. Also the mapped drive (not from the aerial) lies just inside the outline, the courts, the winter colours and the board guard.
@@ -48,4 +48,4 @@ The court colours and stall lines were toned down after the first stills, where 
 
 **Cameras:** `/?view=city&cam=-365,-4545,0,40,150` and `…,0,40,330`; straight down `…,0,0,330`. Day `t=2026-11-20T14:00:00-05:00`, night `T22:00:00`.
 
-**Not done:** parked cars (the #1393 kit), trailers, a phone, `test:perf`, the full `pnpm test`, weather renders and a full winter check, a baked build.
+**Not done:** trailers, a phone, `test:perf`, the full `pnpm test`, weather renders and a full winter check, a baked build.

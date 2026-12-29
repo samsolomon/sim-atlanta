@@ -209,7 +209,7 @@ export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, unde
   paintSkatepark(ctx, data);
   paintSmallDogPark(ctx, data);
   paintParkTavern(ctx, data);
-  paintPinnacleLot(ctx, data, stallLine);
+  paintPinnacleLot(ctx, data);
   if (b.minX === 1800 && b.minZ === -3300) {
     paintHenderson(ctx, quality === 'high');
     paintWoodys(ctx);
