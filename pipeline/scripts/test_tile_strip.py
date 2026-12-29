@@ -1,5 +1,6 @@
 """No network. Run the packet checks with the explicitly staged strip directory."""
 import json
+import math
 import os
 import struct
 import tempfile
@@ -17,6 +18,7 @@ from tile_world import BOARD, coverage
 from tile_strip import STRIP, paint_station_floor, textures
 from tile_strip_audit import audit, checked
 from tile_skip import skipped
+import vignette_trees as vt
 
 
 class CivilBuildingTest(unittest.TestCase):
@@ -146,6 +148,30 @@ class CivilBuildingTest(unittest.TestCase):
         self.assertTrue(levels[379.2][0].contains(levels[385][0]))
         bases = [p for h,(p,_) in levels.items() if h!=385]
         self.assertAlmostEqual(sum(p.area for p in bases),sh.union_all(bases).area,places=2)
+
+
+class LandmarkGroundTest(unittest.TestCase):
+    def test_phipps_ground_samples_match_the_baked_terrain(self):
+        """City seats Phipps's shopfronts on these samples, not on the drawn mesh."""
+        here = Path(__file__).resolve().parents[2]
+        data = json.loads((here/'web/src/city/tiles/phipps-ground.json').read_bytes())
+        raw = (Path(os.environ['STRIP_WORLD'])/'0-41-26.raw').read_bytes()
+        grid = np.frombuffer(raw, '<i2', 161*161).reshape(161, 161)*.1
+        # The model's frame (PHIPPS_FRAME) in City metres, and its datum.
+        lon, lat, datum = -84.3625, 33.853, 294
+        x0 = (lon-vt.LON0)*vt.DEG*vt.K
+        z0 = -(lat-vt.LAT0)*vt.DEG
+        du, dv = np.array([.8241, .5664])/math.hypot(.8241, .5664)
+        for j, row in enumerate(data['rows']):
+            for i, want in enumerate(row):
+                u, v = data['u0']+i*data['step'], data['v0']+j*data['step']
+                x, z = x0+u*du-v*dv, z0+u*dv+v*du
+                c, r = (x-2200)/5, (z+11300)/5
+                m, n = int(c), int(r)
+                a, b = c-m, r-n
+                got = (grid[n, m]*(1-max(a, b))+grid[n+1, m+1]*min(a, b)
+                       + grid[n, m+1]*max(a-b, 0)+grid[n+1, m]*max(b-a, 0))
+                self.assertAlmostEqual(got-datum, want, delta=.3, msg=f'u {u} v {v}')
 
 
 class StripTest(unittest.TestCase):

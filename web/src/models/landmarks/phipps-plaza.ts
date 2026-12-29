@@ -1,4 +1,4 @@
-import { Group, Mesh } from 'three';
+import { Group, Mesh, MeshLambertMaterial } from 'three';
 import { localLandmarkShell } from '../../city/landmark-shell';
 import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
 import { surfaces } from '../../materials';
@@ -154,6 +154,23 @@ export function phippsFarForm(ground: Ground = phippsGround, deckEast = -104) {
   ], stone);
 }
 
+/** City only: one lit band on each face of the three towers and a warm patch over the rotunda, so
+ * the far form stays lit where the near form is. Its own mesh, which City lights after dark. */
+function cityFarLights() {
+  const body = new Builder();
+  // [u0, v0, u1, v1, foot, head] on the far massing's walls, standing 15 cm proud of them.
+  for (const [u0, v0, u1, v1, lo, hi] of [[-112, -76, -50, -32, 22, 27], [-178, -92, -140, -40, 32, 36],
+    [-148, -12, -88, 22, 5, 8]]) {
+    const ring = rect(u0 - .15, v0 - .15, u1 + .15, v1 + .15);
+    for (let i = 0; i < 4; i++) {
+      const [a, b] = ring[i], [c, d] = ring[(i + 1) % 4];
+      body.quad([a, lo, b], [a, hi, b], [c, hi, d], [c, lo, d], '#5d8496');
+    }
+  }
+  body.quad([-19, 27.3, 6], [-19, 27.3, 22], [5, 27.3, 22], [5, 27.3, 6], '#7593a8');
+  return new Mesh(compactAttributes(body.geometry()), new MeshLambertMaterial());
+}
+
 export function createPhippsPlaza(low: boolean, far = false, site?: PhippsSite) {
   const ground = site?.ground ?? phippsGround, deckEast = site?.deckEast ?? -104;
   const lot: VBuilding = { id: 'lab:phipps-plaza', rings: [rect(-190, -130, 135, 126)], h: null, floors: null };
@@ -165,7 +182,8 @@ export function createPhippsPlaza(low: boolean, far = false, site?: PhippsSite) 
     group.name = 'Phipps Plaza far form';
     group.rotation.y = -angle;
     group.add(new Mesh(compactAttributes(phippsFarForm(ground, deckEast).geometry()), new StaticLandmarkMaterial()));
-    if (!site) group.add(labStage(phippsGround, 240, 180));
+    if (site) group.add(cityFarLights());
+    else group.add(labStage(phippsGround, 240, 180));
     return { group, setNight() {} };
   }
   const base = (plan: P2[]) => site?.floor ?? lowestGround(ground, plan);
@@ -250,8 +268,7 @@ export function createPhippsPlaza(low: boolean, far = false, site?: PhippsSite) 
     body.quad(at(4, -1.6), at(4, 1.6), at(34, 1.6), at(34, -1.6), '#4ea3b8');
   }
   // The low dark restaurant wing beside the hotel, and the curved parking deck to the south-west.
-  // In City a mapped parking block stands where the wing would, so the wing is left out.
-  if (!site) prism([[-176, -30], [-160, -32], [-150, -16], [-158, -4], [-172, -12]], base(rect(-176, -32, -150, -4)), 3.5, '#4a4642', '#3f4347');
+  prism([[-176, -30], [-160, -32], [-150, -16], [-158, -4], [-172, -12]], base(rect(-176, -32, -150, -4)), 3.5, '#4a4642', '#3f4347');
   deck(body, lights, ground, rect(-184, 40, deckEast, 124), 9);
 
   const units = instances(low, deckEast);

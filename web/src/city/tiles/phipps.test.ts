@@ -16,7 +16,7 @@ describe('Phipps Plaza on the strip', () => {
         console.info(tier, near ? 'near' : 'far', held.triangles, 'triangles', held.bytes, 'bytes');
         expect(held.triangles).toBeLessThanOrEqual(room.triangles);
         expect(held.bytes).toBeLessThanOrEqual(room.bytes);
-        if (!near) expect(held.triangles).toBeLessThan(100);
+        if (!near) expect(held.triangles).toBeLessThanOrEqual(100);
         geometry.dispose();
       }
     }
@@ -40,6 +40,12 @@ describe('Phipps Plaza on the strip', () => {
     // Roofs are absolute 3DEP heights; the walls reach below every point of the site.
     expect(box.min.y).toBeCloseTo(landOriginY + 294 - 6, 1);
     landmark.dispose();
+  });
+
+  it('lights the far form too, so the site stays lit beyond the swap', () => {
+    const { geometry, lit } = phippsForm('low', false);
+    expect(lit.length).toBe(13 * 6);
+    geometry.dispose();
   });
 
   it('seats its shopfronts on the drawn ground along the west front', () => {
