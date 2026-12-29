@@ -2,15 +2,17 @@
 
 Branch `samsolomon/buckhead-stations` from `94eece258`. City does not import the builders, so nothing visitors see changes. The track owner calls them when the rails land. No bake, deploy or service change.
 
-**Waiting on Sam.** The approved Lab layouts disagree with the aerial and lidar. Until Sam has seen the comparison, `drawStation` provides only what both agree on. The proposed layout is a review mock in `web/scripts/rail-kit/station-proposal.ts`, and City cannot reach it.
+**Built, flag off.** Sam chose the survey layouts on 28 December 2026. `drawStation` now draws both whole stations, and the Lab draws them through the same function, so Lab and map cannot differ. It waits for the Codex review, then for the track and the corrected ground before any City still.
 
-[Buckhead sheet](../log/buckhead-stations/buckhead-sheet.jpg) · [Lenox sheet](../log/buckhead-stations/lenox-sheet.jpg). Lab model on the left, proposed layout on the right. Each pair uses one camera, except the two Lenox entrance rows: the entrances stand in different places, so each model has its own. Ground, roads and grass beside the proposed layout are stand-ins.
+[Buckhead, day and night](../log/buckhead-stations/buckhead-final.jpg) · [Lenox, day and night](../log/buckhead-stations/lenox-final.jpg) · [Night beside Lindbergh](../log/buckhead-stations/station-night.jpg). These are Lab renders on High. Ground, roads and rails in them are stand-ins.
 
-## Where the Lab and the real place differ
+The choice was made from these sheets, old Lab model on the left and survey layout on the right: [Buckhead](../log/buckhead-stations/buckhead-sheet.jpg), [Lenox](../log/buckhead-stations/lenox-sheet.jpg).
 
-| Station | Approved Lab model | Aerial, OSM and lidar |
+## Where the old Lab models and the real place differed
+
+| Station | Old Lab model | Aerial, OSM and lidar |
 | --- | --- | --- |
-| Buckhead platform | One 90 m shelter in the middle | Short white vault at the north stairs, 50 m of open platform, then four pyramid roofs over the southern 80 m |
+| Buckhead platform | One 90 m shelter in the middle, yellow edge stripe | Short white vault at the north stairs, 50 m of open platform, then four pyramid roofs over the southern 80 m. Pale edges and pink and grey bands in the 2018 photos |
 | Buckhead walks | Two equal 27 m arms | 33 m west arm and a skewed 52 m east arm ending in a landing hall by the garage |
 | Buckhead to Peachtree | Two small street halls on a deck 6.1 m above the rails | Flat-roofed concourse about 83 m long, then one pavilion with a pyramid roof on Peachtree |
 | Lenox entrances | Two matching vaults at 12 m and −149 m along the platform axis | Street hall with a vault across the tracks at −116 m, and a glass vault along them at +102 m |
@@ -49,53 +51,60 @@ I first read Buckhead as a trench with its rails near 287.5. That was a wrong re
 - `drawStation(face, id, railSection, form, high)` in `web/src/city/tiles/buckhead-stations.ts` writes through the same face callback as `drawLindbergh`. Platform edges and heights come only from `railSection`.
 - `berth(id)` gives the island centre, stops and six-car half length. The GTFS stop points are far from the island centres, so map stop distances onto the berth as `stationBerths` does.
 - `stationForm(distance, previous)` switches at 800 m going in and 900 m going out. Swapping forms inside the batch still has to be written.
-- `stationYields(id, railSection)` follows the bed at Buckhead and the roof undersides at Lenox. Applying these to the packed leaves needs the one shared strip rebake, planned for after the skip list is final. The ground audit and City stills follow it.
+- `stationYields(id, railSection)` follows the bed at Buckhead. At Lenox it holds ground under the plaza to the bus level (283.1), under the flat roof, the street hall and portico, the covered walk and the northeast vault. None of these reaches the bore. Applying them to the packed leaves needs the one shared strip rebake. The ground audit and City stills follow it.
+- **Batch allowance.** Vertices, Low / High: Buckhead 3,076 / 6,264 and Lenox 1,532 / 3,272. The North Line batch throws past `wayTriangles`, so raise it by the near triangles in the price table.
+- **Generic shells to leave out.** Lenox 276210dc, Buckhead 0290f672 and 4fb86057, as listed in the [Resurgens handoff](resurgens.md). I did not check the ids against the current strip.
+- Stations own their trench walls and lids. The Lenox portals sit on the agreed mouths, z −10054 / −10048 and −10339 / −10327.
 - `lenoxGhost(railSection, referenceY)` is a record for City's existing underground outline. It is not registered yet.
 
 Checked against `railSection` at `a0ab9aad3`: both stations build and the heads match the table.
 
 ## Price
 
-| Form | Buckhead Low / High | Lenox Low / High |
+| Form, measured | Buckhead Low / High | Lenox Low / High |
 | --- | ---: | ---: |
-| Far, measured | 74 / 74 | 84 / 84 |
-| Near now, measured | 228 / 504 | 0 / 0, drawn by the underground outline |
-| Near after Sam's answer, cap | 1,750 / 3,900 | 1,400 / 3,000 |
+| Far | 74 / 74 | 68 / 68 |
+| Near | 1,538 / 3,132 | 766 / 1,636 |
+| Approved near price | 1,570 / 3,180 | 776 / 1,662 |
 
-| View | Triangles at the caps, Low / High |
+| View | Triangles, Low / High |
 | --- | ---: |
-| Join, Lindbergh, strip-wide | 158 / 158 |
-| Buckhead station | 1,834 / 3,984 |
-| Lenox | 1,474 / 3,074 |
-| Phipps and GA 400 mid-strip, both near | 3,150 / 6,900 |
+| Join, Lindbergh, strip-wide | 142 / 142 |
+| Buckhead station | 1,606 / 3,200 |
+| Lenox | 840 / 1,710 |
+| Phipps and GA 400 mid-strip, both near | 2,304 / 4,768 |
 
-Lenox far is 84, not the 60 first quoted, and still under the 100 limit. The design adds 0 draws, programs and textures because it joins the North Line batch. That is not measured in City. One indexed copy is about 48 B per triangle. The caps plus both far forms come to about 0.30 MiB Low and 0.65 MiB High with the upload copy.
+A test holds both stations to the approved price. The pooled light had taken Buckhead 64 / 180 over it. The saving came from mullion faces pressed against opaque glass and doubled triangles on flat vault ends, so nothing visible was removed.
 
-The review mocks of the full layouts measure 1,634 / 3,360 at Buckhead and 776 / 1,662 at Lenox, inside the caps.
+The design adds 0 draws, programs and textures because it joins the North Line batch. That is not measured in City. One indexed copy is about 48 B per triangle. Both near forms together come to about 0.11 MiB Low and 0.22 MiB High, twice that with the upload copy.
 
 ## Night light
 
-`drawPlatform` lights the Buckhead paving from 18 points in `sites.buckhead.lights`, using the existing vertex-colour lamps. Each pool peaks at 2.1 under its lamp and falls to about 0.25 halfway across an 8 m gap. The first version was one even strip at up to 3.2, brighter than its surroundings. The paving now splits under each lamp and halfway to the next, as at Lindbergh. Low keeps its edge strips at an even 0.5 to save triangles. The points follow the survey layout, so they move if Sam picks the Lab layout.
+`drawPlatform` lights the Buckhead paving from 18 points in `sites.buckhead.lights`, using the existing vertex-colour lamps. Each pool peaks at 2.1 under its lamp and falls to about 0.25 halfway across an 8 m gap. The first version was one even strip at up to 3.2, brighter than its surroundings. The paving now splits under each lamp and halfway to the next, as at Lindbergh. Low keeps its edge strips at an even 0.5 to save triangles. The Buckhead vault glows at 1.2, because at 5 it outshone the platform from 150 m.
 
-[Beside City's Lindbergh platform](../log/buckhead-stations/buckhead-lindbergh-night.jpg), High, same cameras and night light. Both are drawn in the Lab, not in City. Canopy undersides, the vault and lamp rims are lit in the review mock only. The vault was turned down from 5 to 1.2 because it outshone the platform from 150 m.
+The Lenox plaza has a weaker pool, 1.6, under each of its lamps. All Lenox night light is illustrative. The [comparison with Lindbergh](../log/buckhead-stations/station-night.jpg) uses City's own Lindbergh geometry and night formula, drawn in the Lab.
+
+## The Lab
+
+`kit=buckhead` and `kit=lenox` use `station-study.ts`. `&form=far`, `&section` (opens Lenox), `&before` (hides the station), `q=low` and `night=1` work. The old geometry, its adjustable road approaches and its forecourt study are gone, with their tests. The doorway test moved to the City geometry. Until the track lands the Lab reads mapped rails from a fixture, level at Lenox, where the real track climbs to both portals.
 
 ## Checks, 28 December 2026
 
-- These ran again after the pooled night light, 28 December 2026.
-- Station tests 10 of 10, rail-kit tests 162 of 162, both type checks clean.
-- `CHECK_STRIP_OFF=1` build passed: 45 outputs, 0 leaks. The last run took 30 s in the lock with the tests, 19:17:43 to 19:18:13 EST, untimed. Only test tolerances changed after it. The other lock jobs were one earlier check run (27 s) and four further untimed render jobs, the first of which failed on Lenox. Their durations were not logged.
+- On the final code: rail-kit tests 141 of 141, City strip, outline and scan tests 156 passed and 8 skipped (they need strip data), both type checks clean, `CHECK_STRIP_OFF=1` build passed with 45 outputs and 0 leaks.
+- New tests: no part of either station, near or far, enters the train envelope. Both walks clear the highway by at least 4.9 m, about 6.1 m at the measured road. Lab and City geometry match corner by corner.
+- Lock jobs, all untimed: earlier check runs took 27 to 31 s. Render jobs ran under two minutes each.
 
 ## Not checked
 
-- No City view, ground audit or `test:perf`: nothing is wired in, and the yields need the shared strip rebake.
-- The ground audit and a City view wait for the track.
-- Lenox was not rendered again after the shared lamp heads gained lit rims.
-- The full test suite was not run. The strip-bundle, ghost-station and North Line tests passed before the night light change.
-- Draws, programs and heap in City are design figures, not measurements.
-- Lenox rail height is estimated. The near and far swap inside the batch is not written.
+- No City view, ground audit or `test:perf`. Nothing is wired in, and the yields need the shared strip rebake. Draws, programs and heap in City are design figures.
+- The full test suite was not run. CI runs it on the PR.
+- The near and far swap inside the batch is not written.
+- Lenox rail height is estimated. Its street stairs are inside opaque halls and are not modelled.
+- Thin ribs on the Lenox vaults break into dots at some distances. Raising them made a worse outline at the front.
+- Far forms show almost no light at night, so check the swap at 800 m in City.
 
 ## Next
 
-1. Sam picks a layout for each station.
-2. Build the canopies, halls, walks, stairs, vaults, portals and lamps in City form, then correct the Lab models to match.
-3. The track owner wires `drawStation`, the berths, the yields and the Lenox outline.
+1. Codex review by the lead.
+2. The track owner wires `drawStation`, the berths, the yields and the Lenox outline.
+3. After the rebake: ground audit, then City stills day and night at both stations, then the coordinator's GO. No PR before that.

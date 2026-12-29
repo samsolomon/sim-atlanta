@@ -1,19 +1,62 @@
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { Box3, type Mesh } from 'three';
-import preview from './stations.preview';
+import { Box3, Raycaster, Vector3 } from 'three';
+import { CAR_FLOOR, CAR_GAP, CAR_LENGTH, CAR_WIDTH, CQ400_DOORS } from '../../src/vignette/cq400';
+import { drawStation, frames, sites } from '../../src/city/tiles/buckhead-stations';
+import { collect, railLocator } from '../../src/city/tiles/station-kit';
+import { rails } from '../../src/city/tiles/station-rails.fixture';
+import { loadFixture } from './preview';
 
-it('builds every comparison view within the agreed near caps', () => {
-  const caps = { buckhead: [1750, 3900], lenox: [1400, 3000] };
-  for (const site of ['buckhead', 'lenox'] as const) for (const low of [true, false]) {
-    for (const form of ['&before', '&form=far', '&form=city', '&section', '']) {
-      const study = preview(new URLSearchParams(`site=${site}${form}`), low, { value: 1 });
-      study.setNight?.(true);
-      for (const mesh of study.meshes) expect(new Box3().setFromObject(mesh as Mesh).isEmpty()).toBe(false);
-      if (!form) {
-        const { triangles } = study.meshes[0].userData;
-        console.log(site, low ? 'low' : 'high', triangles);
-        expect(triangles).toBeLessThanOrEqual(caps[site][low ? 0 : 1]);
-      }
+const study = async (query: string, low: boolean, night = 0) =>
+  (await loadFixture(new URLSearchParams('view=models&dev&kit=' + query)))!(new URLSearchParams(query.replace(/^[^&]*/, '')), low, { value: night });
+
+it("shows City's own geometry in the Lab, near and far", async () => {
+  for (const site of ['buckhead', 'lenox'] as const) for (const low of [true, false]) for (const form of ['near', 'far'] as const) {
+    const { meshes, setNight } = await study(site + (form === 'far' ? '&form=far' : ''), low);
+    const city = collect(f => drawStation(f, site, rails(), form, !low));
+    expect(meshes[0].name).toBe(sites[site].name);
+    expect(meshes[0].userData.triangles).toBe(city.triangles);
+    // The same corners at the same heights, in the Lab's local frame.
+    const zero = railLocator(sites[site].route, rails(), frames[site])(0)[0].head, local = meshes[0].geometry.attributes.position;
+    for (let i = 0; i < local.count; i++) expect(local.getY(i)).toBeCloseTo(city.position[3 * i + 1] - zero, 3);
+    // Night brightens the lamps, and day returns to the painted colour. The
+    // far masses keep only the glowing ends of the Lenox vaults.
+    const colour = meshes[0].geometry.attributes.color, day = Float32Array.from(colour.array);
+    setNight!(true);
+    expect(colour.array.some((n, i) => n > day[i])).toBe(form === 'near' || site === 'lenox');
+    setNight!(false);
+    expect(Float32Array.from(colour.array)).toEqual(day);
+  }
+});
+
+it('hides the station in the control and opens Lenox on request', async () => {
+  expect((await study('lenox&before', true)).meshes[0].visible).toBe(false);
+  const shut = await study('lenox', true), open = await study('lenox&section', true);
+  expect(new Box3().setFromObject(shut.meshes[0]).min.y).toBeGreaterThan(-1);
+  expect(open.meshes[0].userData.triangles).toBeGreaterThan(shut.meshes[0].userData.triangles);
+});
+
+it('fits every Red Line doorway at a centred berth in both directions', async () => {
+  const routes = JSON.parse(readFileSync('public/data/ga/routes.json', 'utf8')).routes;
+  const red = routes.find((r: { id: string }) => r.id === 'marta:route:RED');
+  const type = JSON.parse(readFileSync('public/data/ga/vehicle-types.json', 'utf8')).find((v: { id: string }) => v.id === red.vehicleType);
+  const count = Math.round(type.lengthM * type.typicalUnits / CAR_LENGTH), pitch = CAR_LENGTH + CAR_GAP;
+  expect(count).toBe(6);
+  const { meshes: [station] } = await study('buckhead', true);
+  station.updateMatrixWorld();
+  const locate = railLocator('RED', rails(), frames.buckhead), zero = locate(0)[0].head;
+  let edges = 0;
+  for (const dir of [-1, 1]) for (const track of [0, 1]) for (let i = 0; i < count; i++) {
+    const centre = ((count - 1) / 2 - i) * pitch;
+    const doors = i === 0 || i === count - 1 ? CQ400_DOORS.cab : CQ400_DOORS.middle;
+    for (const door of doors) for (const side of [-1, 1]) {
+      const u = dir * (centre + (i < count / 2 ? door : -door) + side * CQ400_DOORS.width / 2), t = locate(u)[track];
+      // Half a metre onto the island. Local x is -v and local z is u.
+      const v = t.v - Math.sign(t.v) * (CAR_WIDTH / 2 + .13 + .5);
+      const floor = new Raycaster(new Vector3(-v, t.head - zero + 2, u), new Vector3(0, -1, 0)).intersectObject(station)[0]?.point.y;
+      expect(floor).toBeCloseTo(t.head - zero + CAR_FLOOR, 1);
+      edges++;
     }
   }
+  expect(edges).toBe(4 * 36);
 });

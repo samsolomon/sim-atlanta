@@ -8311,3 +8311,13 @@ stalls, so lot cars now wait for the detail. And the first wired layout was not 
 one: the parking rule clumps cars by position, and the script used the mall's own axes where
 the mock-up had used the map's. The same rule gave a different lot. Last, a review found 17 cars parked inside the mall: one
 garage deck runs on under a building, and the script only knew about its ramps.
+
+### 2026-12-28 · Two stations we had modelled wrong
+
+[Buckhead by day and night](log/buckhead-stations/buckhead-final.jpg) · [Lenox](log/buckhead-stations/lenox-final.jpg) · [What we had before](log/buckhead-stations/buckhead-sheet.jpg)
+
+Our approved Buckhead model had one long shelter and two equal footbridges. The aerial and lidar show something odder: a short white vault, 50 m open to the sky, then four little pyramids, with one bridge skewed off to a parking garage. Lenox was further out. We had two matching glass halls on a plain lid. It is really a street plaza standing over a bus level, with one vault across the tracks and another along them.
+
+I also misread a photo and put Buckhead's rails 3.6 m too low. The survey put them at 291.07 m, barely a metre below the highway.
+
+Both are rebuilt, at 1,538 triangles for Buckhead and 766 for Lenox in the lighter form. The model viewer now draws the map's own code, so the two can no longer drift apart. The night light took three goes. The first platform had none, the second was one glowing strip, and the third finally pools under the lamps. Neither station is on the map yet. They are waiting for their track.

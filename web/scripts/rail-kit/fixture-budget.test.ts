@@ -23,7 +23,7 @@ function price(meshes: Mesh[]) {
 for (const low of [true,false]) {
   it('prices allocated geometry and full study submissions, low='+low,()=>{
     let permanent = 0;
-    for (const site of ['buckhead','lenox','lindbergh','armour']) {
+    for (const site of ['lindbergh','armour']) {
       const fixture = site==='armour' ? armour : fit;
       const rows = [true,false].map(before=>{
         const study = fixture(new URLSearchParams('site='+site+(before?'&before':'')),low,{value:0});
@@ -40,7 +40,7 @@ for (const low of [true,false]) {
           expect(detail[1]).toBeLessThanOrEqual(5000);
           expect(price(stock)).toEqual([672000,28048,12]);
         }
-        const context = price(meshes.filter(m=>['Temporary section','Study cover','Study cut'].includes(m.name)));
+        const context = price(meshes.filter(m=>['Study cut'].includes(m.name)));
         return {day,night,detail,context};
       });
       console.log(site,JSON.stringify(rows));
@@ -49,6 +49,6 @@ for (const low of [true,false]) {
       // in the replaceable road and ground meshes in the lab.
       permanent += rows[1].detail[1]+rows[1].context[1]-rows[0].context[1];
     }
-    if (low) expect(permanent).toBeLessThanOrEqual(3*1800+5000);
+    if (low) expect(permanent).toBeLessThanOrEqual(1800+5000);
   });
 }

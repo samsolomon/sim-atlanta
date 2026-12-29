@@ -1,22 +1,16 @@
 import * as THREE from 'three';
-import { drawFar, drawPlatform, frames, sites } from '../../src/city/tiles/buckhead-stations';
+import { drawPlatform, drawStation, frames, sites, type SiteId } from '../../src/city/tiles/buckhead-stations';
 import { rails } from '../../src/city/tiles/station-rails.fixture';
 import { collect, datum, kit, railLocator } from '../../src/city/tiles/station-kit';
 import { drawLindbergh, type Face } from '../../src/city/tiles/lindbergh';
 import { bed, cross, mains, stationZ } from '../../src/city/tiles/north-track';
 import { cq400Geometry, cq400Material, LINE_COLORS } from '../../src/vignette/cq400';
-import buckhead from './buckhead.preview';
-import lenox from './lenox.preview';
-import { proposeBuckhead, proposeLenox } from './station-proposal';
 import type { Fixture } from './preview';
 
-// Compare the approved model (&before) with the surveyed layout in one
-// local frame: rail level at y 0, north toward -z. &form=city shows the
-// agreed near parts and &form=far the distant masses.
-const preview: Fixture = (params, low, night) => {
-  const reference = params.get('site') === 'lindbergh';
-  const id = params.get('site') === 'lenox' ? 'lenox' : 'buckhead';
-  if (params.has('before')) return { buckhead, lenox }[id](new URLSearchParams(params.has('section') ? 'section' : ''), low, night);
+// The Lab draws City's own station builder, so the two cannot disagree.
+// Local frame: rail level at y 0, up the platform toward -z. &form=far
+// shows the distant masses, &section opens Lenox, &before hides the station.
+export const stationStudy = (id: SiteId, reference = false): Fixture => (params, low, night) => {
   const rail = rails(), frame = frames[id], locate = railLocator(sites[id].route, rail, frame), zero = locate(0)[0].head;
   function local(x: number, h: number, z: number): [number, number, number] {
     if (reference) {
@@ -57,16 +51,17 @@ const preview: Fixture = (params, low, night) => {
   }
   const form = params.get('form');
   if (reference) {
-    const { m, setNight } = mesh('Lindbergh survey', drawLindbergh);
+    const { m, setNight } = mesh('Lindbergh', drawLindbergh);
     setNight(!!night.value);
     return { title: 'Lindbergh in City', meshes: [m], setNight };
   }
-  const station = mesh(id === 'buckhead' ? 'Buckhead survey' : 'Lenox survey', face => {
-    if (form === 'city') drawPlatform(face, id, rail, !low);
-    else if (form === 'far') drawFar(face, id, rail);
-    else (id === 'buckhead' ? proposeBuckhead : proposeLenox)(face, rail, !low);
+  const station = mesh(sites[id].name, face => {
+    drawStation(face, id, rail, form === 'far' ? 'far' : 'near', !low);
+    // City outlines the Lenox platform through its cover.
+    if (id === 'lenox' && params.has('section')) drawPlatform(face, id, rail, !low);
   });
-  // Stand-in ground at lidar levels, and simple rails. Not deliverables.
+  station.m.visible = !params.has('before');
+  // Stand-in ground at lidar levels, and simple rails. City has its own.
   const context = mesh('Stand-in ground', face => {
     const k = kit(face, frame), y = (n: number) => n - datum;
     const [u0, u1] = id === 'buckhead' ? [-200, 178] : [-273, 280];
@@ -92,7 +87,7 @@ const preview: Fixture = (params, low, night) => {
         }
       }
       k.box(178, 206, -90, 90, y(301.4), y(302.5), '#77777a', { top: '#77777a', under: true });
-    } else {
+    } else if (!params.has('section')) {
       k.box(-320, 320, 11, 90, y(272), y(282.75), '#8a9a72', { top: '#a09a8c' });
       k.box(-320, 320, -27, 11, y(281), y(282.75), '#a09a8c');
       k.box(-320, 40, -60, -24, y(279), y(289.3), '#9b968a', { top: '#77777a' });
@@ -110,6 +105,5 @@ const preview: Fixture = (params, low, night) => {
   const setNight = (on: boolean) => { station.setNight(on); context.setNight(on); };
   setNight(!!night.value);
   // Resizing frames the first mesh, so the station leads.
-  return { title: id === 'buckhead' ? 'Buckhead · survey layout' : 'Lenox · survey layout', meshes: [station.m, context.m, car], setNight };
+  return { title: sites[id].name, meshes: [station.m, context.m, car], setNight };
 };
-export default preview;
