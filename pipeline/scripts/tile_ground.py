@@ -207,11 +207,21 @@ def far_ids(cols):
             or (i % cols % 10 == 0 and i//cols % 10 == 0)]
 
 
+def filled(cols, x, z, table):
+    """A leaf's inner nodes under a `fill` run. City covers a tunnel with that ground, so the far mesh keeps it too."""
+    i, j = (a.ravel() for a in np.meshgrid(np.arange(1, cols-1), np.arange(1, 160)))
+    kept = np.zeros(len(i), bool)
+    for run in table['runs']:
+        if run['mode'] == 'fill':
+            kept |= covers(cKDTree(dense(run['points'])[0]), np.c_[x+5.*i, z+5.*j], run['reach'])[0]
+    return set((j[kept]*cols+i[kept]).tolist())
+
+
 def far_mesh(leaf, x, z, table=None):
     """A leaf's own far mesh where the shared one would cover an open track, or None.
 
     The shared mesh keeps one inner height every 50 m, so it can stand metres above a cutting. This
-    adds the ground nodes around each covered stretch, then lowers inner nodes by the little that is
+    adds the ground nodes around each covered stretch and on any hill put back over a tunnel, then lowers inner nodes by the little that is
     left. The rim is shared with the next leaf at every detail and never moves. Decimetres.
     """
     table = table or json.loads(TABLE.read_text())
@@ -224,6 +234,7 @@ def far_mesh(leaf, x, z, table=None):
         return None
     ids, flat = set(far_ids(cols)), leaf.ravel()
     start = len(ids)
+    ids |= filled(cols, x, z, table)
     while True:
         order = np.array(sorted(ids))
         mesh = Delaunay(np.c_[order % cols, order//cols])

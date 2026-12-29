@@ -179,6 +179,22 @@ class GroundTest(unittest.TestCase):
             deep = run['points'][-1 if run['points'][0][0] < 3143 else 0]
             self.assertLess(np.hypot(*(checked-deep[:2]).T).min(), 1e-6, run['id'])
 
+    def test_the_far_ground_keeps_the_hill_over_the_lenox_mouth(self):
+        shipped = json.loads(tile_ground.TABLE.read_text())
+        shipped['runs'] = [r for r in shipped['runs'] if r['id'].startswith(('Gold', 'Lenox'))]
+        u, v = -30600+800*41, -32100+800*27
+        x, z = np.meshgrid(u+5*np.arange(161), v+5*np.arange(161))
+        leaf = np.rint(correct(np.full(x.shape, 2790.), u, v, shipped)).astype('<i2')
+        ids, faces, heights = far_mesh(leaf, u, v, shipped)
+        self.assertLessEqual(far_cover(ids, faces, heights, 161, u, v, shipped), .01)
+        # Behind the headwall, over both tunnels: within 1 m of the near ground.
+        for at in ((2930, -10065), (2925, -10065), (2935, -10065)):
+            i, j = (at[0]-u)//5, (at[1]-v)//5
+            node = np.where(ids == j*161+i)[0]
+            self.assertEqual(len(node), 1, at)
+            self.assertGreater(leaf[j, i], 2820, at)
+            self.assertLess(abs(int(heights[node[0]])-int(leaf[j, i])), 10, at)
+
     def test_the_lindbergh_edge_keeps_its_shading(self):
         rng = np.random.default_rng(4)
         before = np.rint(rng.normal(2700, 20, (41, 30)))
