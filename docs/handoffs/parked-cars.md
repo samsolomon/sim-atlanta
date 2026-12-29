@@ -75,6 +75,21 @@ Branch `samsolomon/parked-cars-lenox`, from main f50aefe86, laid out on bake 2 (
 - **Shapes by site.** Each shape is a draw. Low draws 3 and High 10. Number the sites along the strip: Lenox is 1, the next is 2, and neighbours always differ (`siteShapes`). At Lenox, Low has the hatchback, compact crossover and F-150. A car without a light body stays out.
 - **Lots inside Lenox.** The five roofs and two front lots each deal in their own order. On High each also leaves out two of the ten, a different two every time, and always keeps the commonest car of each kind. On Low they share the three shapes, so chance breaks up the order: a test fails if a row repeats or two lots line up.
 
+[Close, day](../log/parked-cars/lenox-dealt-close-day.jpg) · [Close, night](../log/parked-cars/lenox-dealt-close-night.jpg) · [Front lot at 330 m and the whole mall](../log/parked-cars/lenox-dealt-wide.jpg)
+
+Counts from camera-test builds of main f50aefe86 and this branch at 2e8a0a96b, both on bake 2 with the road, 1280 x 800, day:
+
+| | Low, main | Low, branch | High, main | High, branch |
+| --- | ---: | ---: | ---: | ---: |
+| Cars | 323 | 322 | 809 | 798 |
+| Car triangles (computed) | 40,390 | 37,998 | 102,864 | 98,688 |
+| Frame at 900 m, triangles | 207,166 | 204,774 | 324,462 | 320,286 |
+| Frame at 900 m, draws | 29 | 29 | 41 | 44 |
+| Programs, settled | 82 | 82 | 95 | 95 |
+| Strip ledger, draws of 220 | 107 | 107 | 115 | 118 |
+
+Cameras: front lot `2618,-10524,150,60,150`, garage roof `2804,-10324,195,60,150`, front lot from further off `2618,-10524,150,56,330`, whole mall `2684,-10281,150,52,900`.
+
 The measurements below this section are from the first Lenox list (#1410).
 
 ### The first list
