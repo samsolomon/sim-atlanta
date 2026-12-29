@@ -157,5 +157,12 @@ export function phippsRoofPools(body: Builder, roof: number) {
   flat(5, 33, -8.5, .5, roof + .24, '#3f9fbd');
   flat(5, 33, 6, 14, roof + .24, '#4cb0c4');
   block(9, 29, 1.6, 4.8, roof + 2.6, roof + 3.2, '#4a4540'); // the shade roof between them
+  for (const s of [9.3, 28.1]) for (const t of [1.9, 3.9]) { // on four posts
+    const ring: P2[] = [[s, t], [s + .6, t], [s + .6, t + .6], [s, t + .6]];
+    ring.forEach(([a, b], i) => {
+      const [c, d] = ring[(i + 1) % 4];
+      body.quad(at(a, b, roof), at(a, b, roof + 2.6), at(c, d, roof + 2.6), at(c, d, roof), '#4a4540');
+    });
+  }
   block(40, 54, -7, 11, roof, roof + 4.5, '#9a6a52');
 }

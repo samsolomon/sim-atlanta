@@ -22,7 +22,7 @@ export function phippsSpec(tier: Tier): StripLandmarkSpec {
     turn: -Math.atan2(PHIPPS_FRAME.axis[1], PHIPPS_FRAME.axis[0]),
     enter: 1800, leave: 2100,
     // Reservations; the test holds the built forms under them.
-    farCost: cost(24 * 1024, 100, 1),
+    farCost: cost(24 * 1024, 110, 1),
     nearCost: tier === 'low' ? cost(512 * 1024, 2600) : cost(1280 * 1024, 6200),
     build: near => phippsForm(tier, near),
   };

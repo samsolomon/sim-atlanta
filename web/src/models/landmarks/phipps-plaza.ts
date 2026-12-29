@@ -147,12 +147,14 @@ function instances(low: boolean, deckEast: number, pools: boolean) {
   return { mesh: boxInstances('Phipps roof plant and deck fittings', list), lamps };
 }
 
-/** A six-storey-style massing per building for distance, under 100 triangles. */
-export function phippsFarForm(ground: Ground = phippsGround, deckEast = -104) {
+/** A six-storey-style massing per building for distance, about 100 triangles. City's also has the
+ * restaurant wing, whose baked shell it replaces at every range. */
+export function phippsFarForm(ground: Ground = phippsGround, deckEast = -104, wing = false) {
   return massing(ground, [
     [-78, -15, 28, 68, 27.1, roofWhite], [28, -124, 132, 69, 20, roofWhite], [43, 69, 115, 123, 20, roofWhite],
     [-112, -76, -50, -32, TOWER_TOPS.onePhipps, '#7f9aa8'], [-178, -92, -140, -40, TOWER_TOPS.nobu, '#3b3d40'],
     [-148, -12, -88, 22, TOWER_TOPS.fitness, '#8a8580'], [-184, 40, deckEast, 124, 9, deckTop],
+    ...(wing ? [[-176, -32, -150, -4, 3.5, '#8b867e'] as [number, number, number, number, number, string]] : []),
   ], stone);
 }
 
@@ -183,7 +185,7 @@ export function createPhippsPlaza(low: boolean, far = false, site?: PhippsSite) 
     const group = new Group();
     group.name = 'Phipps Plaza far form';
     group.rotation.y = -angle;
-    group.add(new Mesh(compactAttributes(phippsFarForm(ground, deckEast).geometry()), new StaticLandmarkMaterial()));
+    group.add(new Mesh(compactAttributes(phippsFarForm(ground, deckEast, !!site).geometry()), new StaticLandmarkMaterial()));
     if (site) group.add(cityFarLights());
     else group.add(labStage(phippsGround, 240, 180));
     return { group, setNight() {} };

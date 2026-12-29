@@ -10,19 +10,19 @@ The form depends only on the camera's distance from the site centre: near inside
 
 | View | Phipps form | Triangles Low / High | Draws | Geometry, two copies |
 |---|---|---:|---:|---:|
-| Join (4.5 km), Lindbergh (3.4 km), strip-wide | far | 96 / 96 (cap 100) | +1 | 0.02 MiB |
-| Phipps, Lenox Square, Buckhead station, Lenox station | near | 2,552 / 4,412 | +1 | 0.42 / 0.73 MiB |
+| Join (4.5 km), Lindbergh (3.4 km), strip-wide | far | 106 / 106 (cap 110) | +1 | 0.02 MiB |
+| Phipps, Lenox Square, Buckhead station, Lenox station | near | 2,584 / 4,444 | +1 | 0.43 / 0.74 MiB |
 | GA 400 mid-strip | by distance | either | +1 | either |
 
 No new programs or textures. The 1,800 / 2,100 m radii are my estimate (a 2 m rooflight is about 3 pixels at 1.5 km), not a measurement. Whether to shrink them is the lead's call.
 
-Join baseline goes from 1,477,901 Low / 204 draws to about 1,477,997 / 205. No credit is claimed for the removed generic shells until a bake diff measures it.
+Join baseline goes from 1,477,901 Low / 204 draws to about 1,478,007 / 205. No credit is claimed for the removed generic shells until a bake diff measures it.
 
 One mesh is visible at a time (`strip-landmark.ts`): far beyond 2.1 km, near inside 1.8 km. The near form is built on approach, charged to the strip ledger, and disposed on leaving; if the ledger refuses, the far form stays. It keeps the Lab's stucco and brick surfaces on City's surfaced static-landmark material. The lead wants them dropped only if a matched still at 150 m cannot tell. Night windows and the dome are a vertex-colour boost standing in for the Lab's lamp mesh. It takes shadows and casts none, like the strip's other buildings, and does not darken in rain.
 
 ## Measured in City (scratch bake, headless Studio, clock pinned to 8 January 2027)
 
-- Each view adds one draw; the near form holds 2,552 Low / 4,412 High triangles and the far form 96. Phipps's material reuses programs that other materials already use; total programs in these views (and the street-level ones) were 82 at most on Low and 96 on High (one view; ceiling 100).
+- Each view adds one draw; the near form holds 2,584 Low / 4,444 High triangles and the far form 106. Phipps's material reuses programs that other materials already use; total programs in these views (and the street-level ones) were 82 at most on Low and 96 on High (one view; ceiling 100).
 - The near form's ledger reservation loaded in near views and was released in far views.
 - There were three scratch bakes (the second for the seventh shell, the third for the street level). The third is kept for the review round and deleted after it. **The integration bake and pin are the lead's and are open.**
 
@@ -43,7 +43,7 @@ The night stills use `d567d19eb`'s warmer shared glow, applied for the render on
 ## Coordinator answers, applied
 
 - `2b2ea352` (Life Time Parking) is a seventh skipped shell and the Lab's restaurant wing is back. In City only it has warmer walls and a lit glass band, because the Lab's near-black read as a blank block.
-- The far form has one lit band per tower face and a lit rotunda patch (96 triangles). It no longer goes dark at the swap, but it is visibly dimmer than the near form, which has many windows; matching it needs more than the 100-triangle cap.
+- The far form has one lit band per tower face and a lit rotunda patch (now 106 triangles with the restaurant wing). It no longer goes dark at the swap, but it is visibly dimmer than the near form, which has many windows; matching it needs far more triangles than the far form holds.
 
 ## Seen and not changed
 
@@ -97,4 +97,8 @@ Roofs are 3DEP absolute heights (294 m NAVD88 frame), so they are not hung from 
 
 ## Low night panes
 
-On City's Low the office tower drew 6 floors by 12 m bays and the hotel tower 3 rows, so each lit pane read as a large orange block. They now draw 13 floors by 9 m bays with narrow panes, and 6 rows. Near form 1,992 to 2,552 Low triangles (reservation 2,600); High, the far form, draws and programs are unchanged, and the Lab model is untouched. Stills beside the neighbours, 21:11: [Low](../log/phipps-city/night-low.webp), [High](../log/phipps-city/night-high.webp), camera `2700,-11000,122,68,750`. They are built from the integration `bake1/input2` data, and show the "ground colours couldn't load" notice; the bake tree's bake script is newer than this branch, which is my guess at the cause. The earlier composites above predate this change.
+On City's Low the office tower drew 6 floors by 12 m bays and the hotel tower 3 rows, so each lit pane read as a large orange block. They now draw 13 floors by 9 m bays with narrow panes, and 6 rows. That change took the near form from 1,992 to 2,552 Low triangles (reservation 2,600) with High, the far form, draws and programs unchanged, and the Lab model is untouched. Stills beside the neighbours, 21:11: [Low](../log/phipps-city/night-low.webp), [High](../log/phipps-city/night-high.webp), camera `2700,-11000,122,68,750`, cropped on the left to leave out the title card and the notice. They are built from the integration `bake1/input2` data, and the "ground colours couldn't load" notice there is a pin mismatch (lead). The earlier composites above predate this change.
+
+## Codex round 2
+
+City's far form now draws the restaurant wing, whose baked shell is skipped at every range: far 96 to 106 triangles, so the reservation is 110. The club's shade roof stands on four posts: near +32 triangles on both tiers (2,584 Low of 2,600). [Club by day, Low and High](../log/phipps-city/club-day.webp), 150 m. No new draw or program; the Lab model is unchanged.

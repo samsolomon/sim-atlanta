@@ -15,7 +15,7 @@ const inside = (x: number, y: number, ring: number[][]) => ring.reduce((odd, a, 
 }, false);
 
 describe('Phipps Plaza on the strip', () => {
-  it('holds its forms inside their reservations, the far one under 100 triangles', () => {
+  it('holds its forms inside their reservations, the far one under 110 triangles', () => {
     for (const tier of tiers) {
       const spec = phippsSpec(tier);
       for (const [near, room] of [[true, spec.nearCost], [false, spec.farCost]] as const) {
@@ -23,7 +23,7 @@ describe('Phipps Plaza on the strip', () => {
         console.info(tier, near ? 'near' : 'far', held.triangles, 'triangles', held.bytes, 'bytes');
         expect(held.triangles).toBeLessThanOrEqual(room.triangles);
         expect(held.bytes).toBeLessThanOrEqual(room.bytes);
-        if (!near) expect(held.triangles).toBeLessThanOrEqual(100);
+        if (!near) expect(held.triangles).toBeLessThanOrEqual(110);
         geometry.dispose();
       }
     }
@@ -52,6 +52,18 @@ describe('Phipps Plaza on the strip', () => {
   it('lights the far form too, so the site stays lit beyond the swap', () => {
     const { geometry, lit } = phippsForm('low', false);
     expect(lit.length).toBe(13 * 6);
+    geometry.dispose();
+  });
+
+  // Its baked shell is skipped, so the far form must draw something there too.
+  it('keeps the restaurant wing in the far form', () => {
+    const { geometry } = phippsForm('low', false), p = geometry.attributes.position, v = new Vector3();
+    let corners = 0;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      if (Math.abs(v.x + 163) <= 13.1 && Math.abs(v.z + 18) <= 14.1 && Math.abs(v.y - 3.5) < .1) corners++;
+    }
+    expect(corners).toBeGreaterThan(0);
     geometry.dispose();
   });
 
