@@ -1,6 +1,6 @@
 # Midsize pickup (Tacoma class) study
 
-Open `/?view=models&model=midsizePickup` or `/models.html?v=midsizePickup`. City traffic does not use it yet. No badges or lettering.
+The Model Lab's `midsizePickup` entry now opens the [2026 shape study](road-tacoma.md); East Portal and the art-map atlas still draw this older truck. City traffic does not use it. No badges or lettering.
 
 ![High, Low and night views](log/opus-cars/midsize-pickup-views.webp)
 

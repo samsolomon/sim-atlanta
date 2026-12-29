@@ -24,16 +24,29 @@ describe.each(forms)('Tacoma %s', (name, detail) => {
     const p = g.getAttribute('position');
     for (let i = 0; i < p.count; i++) if (p.getY(i) < .9) wide = Math.max(wide, Math.abs(p.getX(i)));
     expect(Math.abs(wide * 2 - TACOMA.width)).toBeLessThan(.05);
+    // The published width takes in the flares.
+    for (let i = 0; i < p.count; i++) if (p.getY(i) < 1.2) wide = Math.max(wide, Math.abs(p.getX(i)) * (Math.abs(p.getZ(i) - TACOMA_AXLES[0]) < .8 ? 1 : 0));
+    expect(wide * 2).toBeLessThan(TACOMA.width + .015);
+    console.log(name, 'box', (max.x - min.x).toFixed(3), max.y.toFixed(3), (max.z - min.z).toFixed(3), 'over flares', (wide * 2).toFixed(3));
   });
-  it('has a bed about as deep as the published 0.539 m, with a housing over each rear wheel', () => {
-    for (const x of [-.4, 0, .4]) expect(hit([x, 3, -1.6], [0, -1, 0])!.y).toBeCloseTo(.800, 2);
-    for (const s of [-1, 1]) expect(hit([s * .70, 3, TACOMA_AXLES[0]], [0, -1, 0])!.y).toBeGreaterThan(.93);
+  it('has a real-depth bed in High, and a shallow one in Low and City to pay for the fenders', () => {
+    for (const x of [-.4, 0, .4]) expect(hit([x, 3, -1.6], [0, -1, 0])!.y).toBeCloseTo(name === 'High' ? .800 : .985, 2);
+    if (name === 'High') for (const s of [-1, 1]) expect(hit([s * .70, 3, TACOMA_AXLES[0]], [0, -1, 0])!.y).toBeGreaterThan(.93);
+  });
+  it('stands its fenders out from the doors, under flat-topped openings', () => {
+    for (const s of [-1, 1]) {
+      const door = Math.abs(hit([s * 4, .75, 0], [-s, 0, 0])!.x);
+      for (const axle of TACOMA_AXLES) {
+        expect(Math.abs(hit([s * 4, 1.08, axle], [-s, 0, 0])!.x) - door).toBeGreaterThan(.06);
+        for (const dz of [-.3, 0, .3]) expect(Math.abs(hit([s * 4, .925, axle + dz], [-s, 0, 0])!.x), `open ${dz}`).toBeLessThan(.90);
+      }
+    }
   });
   it('shows nothing through the body from the sides', () => {
     for (let z = -half + .35; z < half - .35; z += .093) for (const s of [-1, 1])
       expect(Math.abs(hit([s * 4, .95, z], [-s, 0, 0])?.x ?? 0), `side ${z.toFixed(2)}`).toBeGreaterThan(.80);
     // Through the gap between tyre and arch, at the height of the bed floor and above it.
-    for (const axle of TACOMA_AXLES) for (const y of [.79, .84, .88]) for (const dz of [-.2, 0, .2]) for (const s of [-1, 1])
+    for (const axle of TACOMA_AXLES) for (const y of [.84, .90, .93]) for (const dz of [-.2, 0, .2]) for (const s of [-1, 1])
       expect(Math.abs(hit([s * 4, y, axle + dz], [-s, 0, 0])?.x ?? 0), `${name} arch ${axle.toFixed(2)} ${y} ${dz}`).toBeGreaterThan(.70);
   });
 });
@@ -41,6 +54,8 @@ describe.each(forms)('Tacoma %s', (name, detail) => {
 it('keeps the High and Low budgets of the other road cars', () => {
   const [high, low, city] = forms.map(([, d]) => carStats(roadTacomaGeometry(d)));
   console.log('tacoma', { high, low, city });
+  // The squared, proud fenders do not fit the other cars' 390; this is the number asked for.
+  expect(city.triangles).toBeLessThanOrEqual(422);
   expect(low.triangles).toBeLessThanOrEqual(700);
   expect(low.bytes).toBeLessThanOrEqual(30_000);
   expect(high.triangles).toBeLessThanOrEqual(4 * low.triangles);

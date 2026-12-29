@@ -1,71 +1,127 @@
-// Midsize pickup in the shape of the 2026 Toyota Tacoma TRD Sport, Double Cab, 5 ft bed, 4x4.
-// Silhouette stage: one paint, glass, wheels, flares and the bed. No lamps, grille, badges or lettering yet.
+// Midsize pickup in the shape of the 2026 Toyota Tacoma TRD Off-Road (black flares), Double Cab, 5 ft bed, 4x4.
+// Shape stage: one paint, with lamps and grille as plain blocks. No badges or lettering.
 // Sources, measurements and estimates: docs/road-tacoma.md.
-import { BLACK, GLASS, PAINT, TRIM, carKit, line, mirror, packCar, strip, wheel, type P2 } from './car-parts';
-import { archTrim, carShell, type Shell } from './car-body';
+import type { V } from './face-kit';
+import { BLACK, GLASS, HEAD, PAINT, SHADE, TAIL, TRIM, carKit, line, mirror, packCar, pair, strip, wheel, type P2 } from './car-parts';
+import { carShell, squareOpening, type Shell } from './car-body';
 
 export const TACOMA = { length: 5.411, width: 1.980, height: 1.895, wheelbase: 3.350 };
 const half = TACOMA.length / 2;
 export const TACOMA_AXLES = [half - .945 - TACOMA.wheelbase, half - .945] as const;
 const [REAR, FRONT] = TACOMA_AXLES;
+/** The rear bumper stands this far behind the tailgate. */
+const STEP = .115;
 
 const shell: Shell = {
-  axles: TACOMA_AXLES, tyre: .401, arch: .500, rocker: .460, tub: .850, crown: 4, sill: TRIM,
-  // z, hood, shoulder y and x, crease y and x, door bottom y and x
+  axles: TACOMA_AXLES, tyre: .401, arch: .540, squareArch: { top: .945, flat: .330 }, rocker: .460, tub: .850, crown: 4, sill: TRIM,
+  // z, hood, shoulder y and x, crease y and x, door bottom y and x. The fenders stand out; the doors are drawn in.
   body: [
-    [-half, 1.355, 1.355, .890, .950, .915, .62, .885],
-    [-2.40, 1.355, 1.355, .912, .950, .955, .60, .930],
-    [REAR, 1.345, 1.345, .920, .950, .968, .58, .945],
-    [-1.00, 1.330, 1.330, .910, .935, .945, .55, .920],
-    [-.88, 1.328, 1.320, .912, .940, .942, .53, .915],
-    [0, 1.322, 1.315, .912, .940, .942, .52, .915],
-    [.90, 1.335, 1.312, .912, .940, .942, .52, .915],
-    [1.15, 1.385, 1.318, .908, .935, .945, .53, .920],
-    [FRONT, 1.355, 1.270, .892, .930, .968, .56, .945],
-    [2.30, 1.300, 1.212, .850, .900, .935, .57, .910],
-    [half, 1.230, 1.155, .750, .870, .825, .58, .800],
+    [-half, 1.375, 1.375, .880, 1.000, .905, .66, .878],
+    [REAR - .540, 1.375, 1.375, .920, 1.000, .950, .60, .937],
+    [REAR, 1.375, 1.375, .925, 1.000, .955, .58, .943],
+    // The fender ends sit on the arches' corners, so the side and the hood cut the edge at one place.
+    [REAR + .540, 1.375, 1.375, .920, 1.000, .947, .55, .935],
+    [-.82, 1.280, 1.262, .856, .975, .892, .53, .849],
+    [0, 1.275, 1.258, .856, .975, .892, .52, .849],
+    [.96, 1.295, 1.262, .856, .975, .892, .52, .849],
+    [FRONT - .540, 1.330, 1.260, .920, .990, .947, .53, .933],
+    [FRONT, 1.325, 1.230, .928, .990, .955, .56, .943],
+    [2.30, 1.295, 1.205, .910, .980, .938, .57, .922],
+    [half, 1.255, 1.180, .855, .950, .890, .58, .875],
   ],
-  // An upright, blunt nose.
-  nose: { face: [[.46, 2.580], [.56, 2.670], [.70, half], [.86, half - .012], [1.01, 2.665], [1.13, 2.630], [1.24, 2.540]], depth: .31, round: 2.4, trim: .60, rows: [.60, .72, .88, 1.06] },
-  tail: { face: [[.46, -2.550], [.60, -2.695], [.72, -half], [.86, -2.695], [.90, -2.645], [1.10, -2.640], [1.36, -2.630]], depth: .17, round: 4.5, trim: .60, rows: [.60, .86, .90] },
+  // An upright grille face, turning sharply into the hood and the fender corners.
+  nose: { face: [[.46, 2.555], [.58, 2.665], [.66, half - .012], [1.00, half], [1.16, half - .018], [1.22, half - .060]], depth: .22, round: 4.5, trim: .60, rows: [.60, .68, 1.00, 1.14] },
+  // An upright tailgate; the bumper is a part of its own.
+  tail: { face: [[.46, -2.520], [.60, -2.575], [.76, STEP - half], [1.38, STEP - half]], depth: .15, round: 5, trim: .60, rows: [.60, .76] },
   cabin: {
-    screen: [[1.30, 1.37], [1.44, 1.16], [1.60, .93], [1.72, .75], [1.80, .60]],
-    back: [[1.32, -.975], [1.60, -.950], [1.82, -.925]],
-    screenDepth: .20, backDepth: .05, round: 3.2,
-    roof: [[-.88, 1.815, 1.768, .672], [-.50, 1.842, 1.786, .680], [0, 1.848, 1.782, .678], [.32, 1.828, 1.752, .650], [.57, 1.778, 1.690, .590]],
-    inset: .025, screenWidth: .91, backWidth: .77, backGlass: [.16, .86],
+    screen: [[1.29, 1.36], [1.44, 1.17], [1.62, .95], [1.75, .78], [1.84, .62]],
+    back: [[1.30, -.975], [1.60, -.958], [1.84, -.940]],
+    screenDepth: .17, backDepth: .03, round: 4,
+    roof: [[-.90, 1.846, 1.816, .722], [-.40, 1.862, 1.826, .730], [.30, 1.858, 1.818, .718], [.58, 1.826, 1.770, .668]],
+    inset: .012, screenWidth: .91, backWidth: .80, backGlass: [.20, .86],
   },
-  bed: { rail: .085, floor: .800, wall: -1.015, gate: -2.555, housing: .568 },
+  bed: { rail: .085, floor: .800, wall: -.985, gate: STEP - half + .065, housing: .568 },
   cut: true,
-  low: { body: [-.88, 1.15], roof: [0], rows: [.86], lean: { body: [1.15], roof: [0] } },
+  low: { body: [REAR + .540, -.82, .96, FRONT - .540], roof: [-.40], rows: [1.00], lean: { body: [REAR + .540, -.82, .96, FRONT - .540], roof: [-.40] } },
 };
+/** Low and City give up the deep bed and its housings for the fenders: their floor sits over the wheels. */
+const shallow: Shell = { ...shell, bed: { rail: .085, floor: .985, wall: -.985, gate: STEP - half + .065 } };
 
 export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = {}) {
-  const kit = carKit(detail.near ?? true, detail.lean), shape = carShell(kit, shell);
-  const { near, lean } = kit;
-  // TRD Sport wears its flares in body colour.
-  if (!lean) archTrim(kit, shell, shape, near ? .135 : .110, PAINT);
+  const near = detail.near ?? true, kit = carKit(near, detail.lean), lines = near ? shell : shallow;
+  const shape = carShell(kit, lines), { lean } = kit;
+
+  // Black flares: a squared band standing proud of the fender, with a ledge back to the body.
+  if (!lean) {
+    const open = squareOpening(lines, near);
+    const grow = ([d, y]: P2): P2 => y > .8 && d < .4 ? [d + .060, y + .120] : y > .6 ? [d + .115, y + .075] : [d + .110, y];
+    const mirrored = (points: P2[]): P2[] => [...points.slice(1).reverse().map(([d, y]): P2 => [-d, y]), ...points.slice(1)];
+    const inner = mirrored(open), outer = mirrored(open.map(grow));
+    for (const s of [-1, 1]) for (const axle of TACOMA_AXLES) {
+      const side = shape.side(s), at = ([d, y]: P2, lift: number): V => side(axle + d, y, lift);
+      for (let i = 1; i < inner.length; i++) {
+        kit.panel([at(inner[i - 1], .040), at(inner[i], .040), at(outer[i], .040), at(outer[i - 1], .040)], TRIM, [0, .6, axle]);
+        kit.panel([at(outer[i - 1], .040), at(outer[i], .040), at(outer[i], 0), at(outer[i - 1], 0)], TRIM, [0, .3, axle]);
+      }
+    }
+  }
+  // Low takes the City wheel, to pay for the fenders.
+  const rims = near ? kit : { ...kit, lean: true };
   for (const z of TACOMA_AXLES) for (const s of [-1, 1])
-    wheel(kit, s * .839, z, { low: true, r: .401, w: .265, rim: .245, spokes: 6, hub: .040, tip: .046, far: '#6d7176' });
+    wheel(rims, s * .839, z, { low: true, open: near, r: .401, w: .265, rim: .222, spokes: 6, hub: .040, tip: .046, far: '#6d7176' });
 
   for (const s of [-1, 1]) {
     const side = shape.side(s), away = [0, 1.3, 0];
-    const top: P2[] = [[-.76, 1.708], [0, 1.728], [.42, 1.692], [.62, 1.610], [1.02, 1.385]];
-    const low: P2[] = [[-.76, 1.385], [0, 1.352], [.42, 1.350], [.62, 1.350], [1.02, 1.348]];
-    const keep = (points: P2[]) => lean ? points.filter((_, i) => i !== 1 && i !== 3) : points;
+    // The belt kicks up behind the rear door and runs on into the bed rail.
+    const top: P2[] = [[-.77, 1.748], [-.45, 1.764], [0, 1.766], [.45, 1.750], [.66, 1.662], [1.02, 1.370]];
+    const low: P2[] = [[-.80, 1.445], [-.45, 1.300], [0, 1.292], [.45, 1.292], [.66, 1.296], [1.02, 1.305]];
+    const keep = (points: P2[]) => lean ? points.filter((_, i) => i === 0 || i === 1 || i === 3 || i === 5) : points;
     strip(kit, side, keep(top), keep(low), near ? BLACK : GLASS, 2, away);
     if (near) {
-      strip(kit, side, [[-.735, 1.688], [-.065, 1.706]], [[-.735, 1.405], [-.040, 1.374]], GLASS, 3, away);
-      strip(kit, side, [[.055, 1.706], [.405, 1.672], [.600, 1.588], [.945, 1.395]], [[.080, 1.374], [.405, 1.372], [.600, 1.372], [.945, 1.370]], GLASS, 3, away);
-    } else line(kit, side, [[.010, 1.362], [-.005, 1.715]], .11, BLACK, 3, away);
-    mirror(kit, s * .910, 1.405, .88, { w: .170, h: .190, l: .16, cap: BLACK });
-    // The gap between cab and bed.
-    line(kit, side, [[-.990, 1.335], [-.985, .93], [-.975, .560]], near ? .024 : .034, BLACK, 3, [0, .6, -.98]);
+      strip(kit, side, [[-.745, 1.728], [-.45, 1.740], [-.065, 1.742]], [[-.762, 1.455], [-.45, 1.324], [-.040, 1.316]], GLASS, 3, away);
+      strip(kit, side, [[.055, 1.742], [.430, 1.726], [.640, 1.640], [.950, 1.386]], [[.080, 1.314], [.430, 1.314], [.640, 1.318], [.950, 1.326]], GLASS, 3, away);
+    } else line(kit, side, [[.010, 1.300], [-.005, 1.755]], .11, BLACK, 3, away);
+    if (near) {
+      // The lamps turn each corner.
+      strip(kit, side, [[half - .300, 1.165], [half - .100, 1.176]], [[half - .255, 1.085], [half - .100, 1.068]], HEAD, 3, [0, .9, 1.8]);
+    }
+    if (!lean) {
+      strip(kit, side, [[STEP - half + .010, 1.335], [STEP - half + .085, 1.330]], [[STEP - half + .010, .975], [STEP - half + .070, .985]], TAIL, near ? 2 : 4, [0, 1, -1.8]);
+    }
+    mirror(kit, s * .900, 1.390, .90, { w: .185, h: .200, l: .16, cap: BLACK });
+    if (!lean) {
+      // One crease along the doors.
+      line(kit, side, [[-.90, .985], [0, .975], [1.04, .985]], .016, SHADE, 1, [0, .6, 0]);
+      line(kit, side, [[-.990, 1.335], [-.985, .97], [-.975, .560]], near ? .024 : .034, BLACK, 3, [0, .6, -.98]);
+    }
   }
-  // The air dam hangs below the bumper.
-  // Its corners draw back with the bumper's.
-  if (!lean) kit.skin([[2.20, .850], [2.56, .560]].map(([z, w]) => [[-w, .335, z], [w, .335, z], [w, .490, z], [-w, .490, z]]), BLACK);
+
+  const front = [0, .9, 1.6], back = [0, 1.0, -1.7];
+  // Grille, wide at the top, over a low intake. High hints at its hex mesh with three rows of openings.
+  if (near) for (const [y, half] of [[1.075, .50], [.990, .48], [.905, .45]])
+    for (let x = -half + .05; x < half; x += .115) strip(kit, shape.nose, [[x - .034, y + .026], [x + .034, y + .026]], [[x - .034, y - .026], [x + .034, y - .026]], TRIM, 4, front);
+  strip(kit, shape.nose, [[-.545, 1.135], [0, 1.140], [.545, 1.135]], [[-.420, .849], [0, .845], [.420, .849]], BLACK, 2, front);
+  if (!lean) strip(kit, shape.nose, [[-.46, .765], [0, .765], [.46, .765]], [[-.66, .610], [0, .610], [.66, .610]], BLACK, 2, front);
+  // Slim lamps high in the fender corners, each over a slotted vent.
+  pair(kit, shape.nose, [[.600, 1.176], [.840, 1.168]], [[.600, 1.072], [.840, 1.064]], HEAD, near ? 3 : 4, front);
+  if (!lean) pair(kit, shape.nose, [[.660, 1.030], [.830, 1.030]], [[.700, .830], [.815, .830]], BLACK, 2, front);
+  // Upright lamps at the tail's corners.
+  pair(kit, shape.tail, [[.775, 1.335], [.908, 1.335]], [[.775, .975], [.908, .975]], TAIL, near ? 2 : 4, back);
+
+  // The step bumper stands out behind the tailgate, which carries a lip along its top.
+  kit.box(0, .645, STEP / 2 - half + .008, 1.90, .205, STEP + .016, PAINT);
+  if (!lean) {
+    kit.box(0, .752, STEP / 2 - half + .008, 1.10, .022, STEP + .016, BLACK);
+    kit.box(0, 1.384, STEP - half, 1.62, .030, .060, BLACK);
+    // The air dam. Its corners draw back with the bumper's.
+    kit.skin([[2.20, .860], [2.58, .640]].map(([z, w]) => [[-w, .335, z], [w, .335, z], [w, .490, z], [-w, .490, z]]), BLACK);
+    // The hood's raised centre.
+    kit.skin([[1.36, .430, .020], [1.95, .420, .052], [2.58, .360, .040]].map(([z, w, up]) => {
+      const foot = shape.hood(w, z, -.012)[1], crest = shape.hood(0, z, up)[1];
+      return [[-w, foot, z], [w, foot, z], [w * .72, crest, z], [-w * .72, crest, z]];
+    }), PAINT);
+  }
   // The roof's aerial fin, which takes the truck to its published height.
-  if (near) kit.skin([[-.74, .018, .032], [-.56, .005, .006]].map(([z, w, h]) => [[-w, 1.818, z], [w, 1.818, z], [w * .4, 1.852 + h, z], [-w * .4, 1.852 + h, z]]), BLACK);
+  if (near) kit.skin([[-.74, .018, .020], [-.56, .005, .004]].map(([z, w, h]) => [[-w, 1.846, z], [w, 1.846, z], [w * .4, 1.874 + h, z], [-w * .4, 1.874 + h, z]]), BLACK);
   return packCar(kit);
 }

@@ -13,8 +13,11 @@ import { FULL_SIZE_SUV, FULL_SIZE_SUV_PAINTS, roadFullSizeSuvGeometry } from './
 import { OFFROAD_SUV, OFFROAD_SUV_PAINTS, roadOffroadSuvGeometry } from './road-offroad-suv';
 import { ELECTRIC_CROSSHATCH, ELECTRIC_CROSSHATCH_PAINTS, roadElectricCrosshatchGeometry } from './road-electric-crosshatch';
 import { HATCHBACK, HATCHBACK_PAINTS, roadHatchbackGeometry } from './road-hatchback';
+import { TACOMA, roadTacomaGeometry } from './road-tacoma';
 
 const cars = [
+  // Its real-depth bed lies below the front tub's top, so behind the cab the floor is the limit.
+  { name: 'Tacoma', build: roadTacomaGeometry, size: TACOMA, paints: MIDSIZE_PICKUP_PAINTS, tub: .98, under: (z: number) => z > -.985 ? .98 : .797, roof: 1.87, cityMost: 422 },
   { name: 'compact SUV', build: roadCompactSuvGeometry, size: COMPACT_SUV, paints: COMPACT_SUV_PAINTS, tub: 0.836 },
   { name: 'midsize pickup', build: roadMidsizePickupGeometry, size: MIDSIZE_PICKUP, paints: MIDSIZE_PICKUP_PAINTS, tub: 0.95 },
   { name: 'compact crossover', build: roadCompactCrossoverGeometry, size: COMPACT_CROSSOVER, paints: COMPACT_CROSSOVER_PAINTS, tub: 0.84 },
@@ -31,7 +34,7 @@ const cars = [
   { name: 'electric crosshatch', build: roadElectricCrosshatchGeometry, size: ELECTRIC_CROSSHATCH, paints: ELECTRIC_CROSSHATCH_PAINTS, tub: 0.81 },
 ];
 
-describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width / 2 - .24, body: car.size.width, hood: car.size.length / 2 - .36, detailed: 0, most: 0, colours: 8, ...car })))('$name', ({ build, size, paints, tub, roof, chassis, body, hood, detailed, most, colours }) => {
+describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width / 2 - .24, body: car.size.width, hood: car.size.length / 2 - .36, detailed: 0, most: 0, colours: 8, under: (_: number) => car.tub, ...car })))('$name', ({ build, size, paints, tub, under, roof, chassis, body, hood, detailed, most, colours }) => {
   const low = build({ near: false }), high = build();
   it('keeps its Low and High budgets', () => {
     const l = carStats(low), h = carStats(high);
@@ -100,8 +103,8 @@ describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width 
         }
         // At the rounded corners the lamps wrap round and stand a little proud, so only the middle counts.
         let outer = Math.abs(z) > half - .6 ? 300 : 499;
-        while (outer && (outer * .002 > body / 2 - .06 || top[outer] < tub + .03)) outer--;
-        for (let n = 0; n < outer; n++) expect(top[n], `seam ${n * .002} ${z}`).toBeGreaterThan(tub + .002);
+        while (outer && (outer * .002 > body / 2 - .06 || top[outer] < under(z) + .03)) outer--;
+        for (let n = 0; n < outer; n++) expect(top[n], `seam ${n * .002} ${z}`).toBeGreaterThan(under(z) + .002);
       }
       for (let x = -.6; x <= .6; x += .11) for (const e of [-1, 1])
         expect(e * (hit([x, .7, e * 6], [0, 0, -e])?.z ?? 0), `end ${x}`).toBeGreaterThan(half - .35);
@@ -141,7 +144,7 @@ describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width 
   });
 });
 
-it.each([...cars.map(c => ({ name: c.name, g: c.build({ near: false, lean: true }), size: c.size, most: 390 })),
+it.each([...cars.map(c => ({ name: c.name, g: c.build({ near: false, lean: true }), size: c.size, most: 'cityMost' in c ? c.cityMost! : 390 })),
   { name: 'sedan for Low', g: roadMidsizeSedanGeometry({ near: false }), size: MIDSIZE_SEDAN, most: 450 }])('$name: keeps its traffic budget and size', ({ g, size, most }) => {
   // The boxy SUV these replace is 392 triangles.
   expect(carStats(g).triangles).toBeLessThanOrEqual(most);

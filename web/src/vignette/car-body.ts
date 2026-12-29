@@ -24,6 +24,8 @@ export interface Shell {
   tyre: number;
   arch: number;
   rocker: number;
+  /** Squared wheel openings: `arch` is then half the width at the rocker, under a flat top at `top` reaching `flat` each side of the axle. */
+  squareArch?: { top: number; flat: number };
   /** Half width of the dark tub inside the wheels. */
   tub?: number;
   /**
@@ -203,6 +205,12 @@ export function carShape(shell: Shell, near: boolean, flat = false): CarShape {
   };
 }
 
+/** A squared opening from its middle outwards, as [distance from the axle, height]. Only High cuts the corner. */
+export function squareOpening({ arch, rocker, squareArch }: Shell, near: boolean): P2[] {
+  const { top, flat } = squareArch!;
+  return [[0, top], [flat, top], ...(near ? [[arch - .06, top - .14] as P2] : []), [arch, rocker]];
+}
+
 /** Draw the shell. Returns the surfaces its details are laid on. */
 export function carShell(kit: CarKit, shell: Shell): CarShape {
   const { near, lean = false } = kit, kept = lean && shell.low.lean || shell.low;
@@ -227,8 +235,13 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
     }
   };
 
+  const square = shell.squareArch && squareOpening(shell, near);
   const opening = (z: number) => Math.max(rocker, ...axles.map(axle => {
     const d = Math.abs(z - axle);
+    if (square) {
+      const i = square.findIndex(([at]) => at >= d);
+      return i < 0 ? rocker : i === 0 ? square[0][1] : mix(square[i - 1][1], square[i][1], (d - square[i - 1][0]) / (square[i][0] - square[i - 1][0]));
+    }
     return d >= arch - 1e-6 ? rocker : tyre + Math.sqrt(arch * arch - d * d);
   }));
   const rows: ((z: number) => number)[] = [
@@ -244,7 +257,8 @@ export function carShell(kit: CarKit, shell: Shell): CarShape {
   });
   const lo = Math.max(...ends.map(e => e[0])) + .02, hi = Math.min(...ends.map(e => e[1])) - .02;
   const steps = near ? 8 : lean ? 3 : 4;
-  const arches = axles.flatMap(axle => Array.from({ length: steps + 1 }, (_, i) => axle - arch * Math.cos(i * Math.PI / steps)));
+  const arches = square ? axles.flatMap(axle => square.flatMap(([d]) => d ? [axle - d, axle + d] : [])).sort((a, b) => a - b)
+    : axles.flatMap(axle => Array.from({ length: steps + 1 }, (_, i) => axle - arch * Math.cos(i * Math.PI / steps)));
   const tableZ = near ? shell.body.map(r => r[0]) : kept.body;
   const stations = [...arches, ...tableZ.filter(z => arches.every(a => Math.abs(a - z) > .06))]
     .filter(z => z > lo && z < hi).sort((a, b) => a - b);
