@@ -70,7 +70,8 @@ Branch `samsolomon/parked-cars-lenox`, from main f50aefe86, laid out on bake 2 (
 
 - **Places are saved, cars are dealt at load.** The list holds each stall's place, direction, slope and longest car: 326 on Low (176 roof, 150 lot), 811 on High (391 and 420). A new catalogue car needs no second list.
 - **Every light body is tried in every saved stall**, against the mall's walls and against every body the stalls around may hold. 11 Low and 28 High stalls take shorter cars only; 18 and 53 were too tight for some car even so and stay empty. A test repeats this. If a wider car joins the catalogue and it fails, run `park-lenox.mjs` again.
-- **Shapes by site.** Each shape is a draw. Low draws 3 and High 10. Number the sites along the strip: Lenox is 1, the next is 2, and neighbours always differ (`siteShapes`). At Lenox, Low has the hatchback, compact crossover and Tacoma. A car without a light body stays out.
+- **Wheels on the ground.** The layout also checks each lot car's four wheels after its own small shift and turn, and refuses more than 8 cm. The worst at Lenox is 4.1 cm.
+- **Shapes by site.** Each shape is a draw. Low draws 3 and High 10. Number the sites along the strip: Lenox is 1, the next is 2, and neighbours always differ (`siteShapes`). At Lenox, Low has the hatchback, compact crossover and F-150. A car without a light body stays out.
 - **Lots inside Lenox.** The five roofs and two front lots each deal in their own order. On High each also leaves out two of the ten, a different two every time, and always keeps the commonest car of each kind. On Low they share the three shapes, so chance breaks up the order: a test fails if a row repeats or two lots line up.
 
 The measurements below this section are from the first Lenox list (#1410).

@@ -14,7 +14,7 @@ const server = await createServer({ root: web, configFile: false, define: { __CI
   server: { middlewareMode: true, hmr: false }, optimizeDeps: { noDiscovery: true } });
 try {
   const load = path => server.ssrLoadModule('/src/' + path);
-  const { bodySize, carGap, lightShapes, settle, standIn, takeStalls } = await load('city/parked-cars.ts'), { LENOX_BLOCKS, LENOX_DECKS, LENOX_RAMPS, LENOX_FRAME, deckLamps } = await load('models/landmarks/lenox-square.ts');
+  const { bodySize, carGap, lightShapes, parkedMatrix, settle, standIn, takeStalls } = await load('city/parked-cars.ts'), { LENOX_BLOCKS, LENOX_DECKS, LENOX_RAMPS, LENOX_FRAME, deckLamps } = await load('models/landmarks/lenox-square.ts');
   const { lenoxSpec } = await load('city/tiles/lenox-square.ts'), { lenoxLot } = await load('city/tiles/lenox-cars.ts');
   // Two 161 x 161 grids of 0.1 m heights (NAVD88), 5 m apart, split on the drawn diagonal.
   const leaves = [[-11300, '0-41-26'], [-10500, '0-41-27']].map(([top, key]) => {
@@ -65,6 +65,15 @@ try {
     const u = s * o.half + k * o.width + .3, v = k * o.half + s * o.width + .3, us = plan.map(q => q[0]), vs = plan.map(q => q[1]);
     return c.x + u > Math.min(...us) && c.x - u < Math.max(...us) && c.z + v > Math.min(...vs) && c.z - v < Math.max(...vs);
   };
+  // How far any wheel stands off the ground once the car has its own slip and turn: a stall can be flat at its middle and meet a bank at its end.
+  const off = c => {
+    const stands = parkedMatrix(c);
+    return Math.max(...[[.8, 1.45], [.8, -1.45], [-.8, 1.45], [-.8, -1.45]].map(([wide, along]) => {
+      const p = new Vector3(wide, 0, along).applyMatrix4(stands), q = map(p.x, p.z);
+      return Math.abs(p.y - ground(q.x, q.z));
+    }));
+  };
+  const WHEEL_OFF_M = .08;
   const bodies = lightShapes(), long = body => Math.ceil(200 * bodySize(body).half), out = {};
   const lengths = [...new Set(bodies.map(long))].sort((a, b) => b - a);
   for (const [tier, roofShare, lotShare] of [['low', .11, .09], ['high', .25, .25]]) {
@@ -79,13 +88,14 @@ try {
     // Any car in the catalogue may be dealt to a stall, now or later. So every one is stood in every stall, off the walls and beside every
     // car the stalls around may hold. A stall that is too tight takes shorter cars, or stays empty.
     const kept = [];
-    let dropped = 0, short = 0;
+    let dropped = 0, short = 0, worst = 0;
     lots.forEach((mine, p) => {
       mine.stalls = mine.stalls.filter(row => {
         const { stalls: [stall], number, seed } = lenoxLot(tier, { row: mine.row, stalls: [row] }, p);
         const all = bodies.map(body => ({ ...standIn(stall, number(stall), seed, body), long: long(body) }));
         const beside = kept.filter(k => Math.abs(k.stall.y - stall.y) < 3 && Math.hypot(k.stall.x - stall.x, k.stall.z - stall.z) < 8).flatMap(k => k.cars);
-        const fits = c => !(mine.row === 0 && LENOX_BLOCKS.some(b => b.top > c.y && walled(c, b))) && beside.every(o => carGap(c, o) >= .05);
+        const fits = c => !(mine.row === 0 && LENOX_BLOCKS.some(b => b.top > c.y && walled(c, b))) && (mine.row === 0 || off(c) <= WHEEL_OFF_M) && beside.every(o => carGap(c, o) >= .05);
+        if (mine.row) worst = Math.max(worst, ...all.map(off));
         const longest = lengths.find(l => all.every(c => c.long > l || fits(c)));
         if (!longest) return void dropped++;
         if (longest < lengths[0]) short++;
@@ -95,7 +105,7 @@ try {
       });
     });
     out[tier] = lots;
-    console.log(tier, lots.map(l => l.stalls.length).join(' '), 'stalls;', dropped, 'too tight for any car,', short, 'for shorter ones, of', roof.length, 'roof and', lot.length, 'lot stalls');
+    console.log(tier, lots.map(l => l.stalls.length).join(' '), 'stalls;', dropped, 'too tight for any car,', short, 'for shorter ones, of', roof.length, 'roof and', lot.length, 'lot stalls; worst wheel before the check', worst.toFixed(3), 'm');
   }
   // The posts go in the test's own file, so visitors to the strip never download them.
   writeFileSync(join(web, 'src/city/tiles/lenox-posts.test.json'), JSON.stringify(clear.map(([x, z, r]) => { const p = local(x, z); return [p.x, p.z, r].map(v => Math.round(100 * v)); })) + '\n');

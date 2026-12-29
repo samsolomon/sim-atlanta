@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
 import { Builder } from '../vignette/geom';
 import { carStats } from '../vignette/car-parts';
+import { ROAD_CARS, type RoadCar } from '../vignette/road-catalogue';
 import { vehicleMaterial } from '../vignette/vehicles';
 import { appendLightCar, bodySize, carGap, isRed, lightShapes, settle, siteShapes, PARKED_REACH_M, parkCars, parkedGeometry, parkedMatrix, ParkedCars, type ParkedCar, type Stall } from './parked-cars';
 import { nearParkedGeometry } from './parked-near';
@@ -221,5 +222,7 @@ describe('the shapes a site draws', () => {
   it('gives every car with a light body a turn somewhere', () => {
     const shown = new Set(Array.from({ length: 12 }, (_, i) => siteShapes('high', i)).flat());
     expect(lightShapes().filter(id => !shown.has(id))).toEqual([]);
+    const low = new Set(Array.from({ length: 12 }, (_, i) => siteShapes('low', i)).flat()), cars: Record<string, RoadCar> = ROAD_CARS;
+    expect(lightShapes().filter(id => (cars[id].weight ?? 1) > .5 && !low.has(id))).toEqual([]);
   });
 });

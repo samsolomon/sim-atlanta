@@ -69,7 +69,9 @@ export function siteShapes(tier: 'low' | 'high', site: number): RoadCarId[] {
   return Object.entries(SHAPES[tier](site)).flatMap(([kind, count]) => {
     const weight = (id: RoadCarId) => catalogue[id].weight ?? 1;
     const mine = lightShapes().filter(id => catalogue[id].kind === kind).sort((a, b) => weight(b) - weight(a));
-    const turns = (list: RoadCarId[], n: number) => Array.from({ length: Math.min(n, list.length) }, (_, i) => list[(site + i) % list.length]);
+    // Low's third kind comes every other site, so it takes its turn by pairs of sites.
+    const turn = tier === 'low' && kind !== 'car' && kind !== 'suv' ? Math.floor(site / 2) : site;
+    const turns = (list: RoadCarId[], n: number) => Array.from({ length: Math.min(n, list.length) }, (_, i) => list[(turn + i) % list.length]);
     return count === 1 ? turns(mine.filter(id => weight(id) > .5), 1) : [mine[0], ...turns(mine.slice(1), count - 1)];
   });
 }
