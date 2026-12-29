@@ -28,7 +28,7 @@ The Brookwood and downtown culls save **zero** against admission. Shared host st
 
 - Keep every train. With three full sets, replacing the 17 distant sets at 1,664 and 32 box sets at 144 by 49 six-car sets at 64 per car would free **14,080** (98,312 → 84,232). The 8 January sample found two full morning sets and three afternoon. Only the three nearest within 900 m qualify, with 50 m hysteresis and no reserved slot for a selection. Hold the old ticket until the new renderer and tests land together.
 - Keep the permanent road, including both small crossings. The tapered packet reserves 11,099 triangles. Loading all 4,441 sharp Lenox triangles only after the second host releases keeps those 4,441 out of the handover. Releasing vertex arrays is a separate byte question.
-- The 36-car fixture provisionally puts 5,696 triangles and 495,429 bytes on traffic. Reprice with joined lanes. Stopping submissions before the second host can remove those triangles there, but the profiles remain charged. No saving from zero alpha alone.
+- The joined 36-slot fixture reached 15 visible cars, 5,744 triangles and six calls. The padded Float32 peak is 920,532 bytes with no host and 656,805 with Brookwood Station and R16. Use the larger value unless the shared bodies are guaranteed. Stopping submissions before the second host can remove those triangles there, but the profiles remain charged. No saving from zero alpha alone.
 - Keep Armour, landmark masses and the junction fallback. Omitting them would lose visible objects. No proposed reductions are banked here.
 
 ## The original 44 at W-down
