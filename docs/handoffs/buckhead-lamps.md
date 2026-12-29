@@ -322,45 +322,47 @@ off, main at 9a2a39f4a against 9128f8567, each with its own data bake. Program c
 Botanical Garden beds, July and January, 2 PM and 9:11 PM, Low and High, film grain off. Pixels of
 1280 × 740 that differ, against main and against a second capture of this branch:
 
-| Tier | View | When | Against main | of them over 16 levels | Same build twice |
-|---|---|---|---:|---:|---:|
-| Low | Piedmont | July, 2 PM | 10,446 | 43 | 0 |
-| Low | Downtown | July, 2 PM | 0 | 0 | 0 |
-| Low | Beds | July, 2 PM | 35,590 | 2 | 0 |
-| Low | Piedmont | July, 9:11 PM | 0 | 0 | 0 |
-| Low | Downtown | July, 9:11 PM | 73 | 0 | 0 |
-| Low | Beds | July, 9:11 PM | 1 | 0 | 9,486 |
-| Low | Piedmont | January, 2 PM | 1 | 0 | 0 |
-| Low | Downtown | January, 2 PM | 3,570 | 0 | 3,619 |
-| Low | Beds | January, 2 PM | 3,415 | 0 | 0 |
-| Low | Piedmont | January, 9:11 PM | 0 | 0 | 0 |
-| Low | Downtown | January, 9:11 PM | 0 | 0 | 0 |
-| Low | Beds | January, 9:11 PM | 0 | 0 | 6,907 |
-| High | Piedmont | July, 2 PM | 119,952 | 154 | 121,314 |
-| High | Downtown | July, 2 PM | 149,845 | 244 | 153,617 |
-| High | Beds | July, 2 PM | 33,867 | 25 | 38,130 |
-| High | Piedmont | July, 9:11 PM | 26,027 | 4 | 25,782 |
-| High | Downtown | July, 9:11 PM | 58,669 | 90 | 58,079 |
-| High | Beds | July, 9:11 PM | 8,790 | 0 | 9,851 |
-| High | Piedmont | January, 2 PM | 101,074 | 147 | 101,804 |
-| High | Downtown | January, 2 PM | 120,309 | 62 | 117,433 |
-| High | Beds | January, 2 PM | 30,390 | 3 | 26,651 |
-| High | Piedmont | January, 9:11 PM | 13,669 | 12 | 13,629 |
-| High | Downtown | January, 9:11 PM | 38,017 | 161 | 38,282 |
-| High | Beds | January, 9:11 PM | 5,505 | 0 | 4,976 |
+| Tier | View | When | Against main | over 16 levels | Same build twice | over 16 levels |
+|---|---|---|---:|---:|---:|---:|
+| Low | Piedmont | July, 2 PM | 10,446 | 43 | 0 | 0 |
+| Low | Downtown | July, 2 PM | 0 | 0 | 0 | 0 |
+| Low | Beds | July, 2 PM | 35,590 | 2 | 0 | 0 |
+| Low | Piedmont | July, 9:11 PM | 0 | 0 | 0 | 0 |
+| Low | Downtown | July, 9:11 PM | 73 | 0 | 0 | 0 |
+| Low | Beds | July, 9:11 PM | 1 | 0 | 9,486 | 0 |
+| Low | Piedmont | January, 2 PM | 1 | 0 | 0 | 0 |
+| Low | Downtown | January, 2 PM | 3,570 | 0 | 3,619 | 0 |
+| Low | Beds | January, 2 PM | 3,415 | 0 | 0 | 0 |
+| Low | Piedmont | January, 9:11 PM | 0 | 0 | 0 | 0 |
+| Low | Downtown | January, 9:11 PM | 0 | 0 | 0 | 0 |
+| Low | Beds | January, 9:11 PM | 0 | 0 | 6,907 | 0 |
+| High | Piedmont | July, 2 PM | 119,952 | 154 | 121,314 | 161 |
+| High | Downtown | July, 2 PM | 149,845 | 244 | 153,617 | 280 |
+| High | Beds | July, 2 PM | 33,867 | 25 | 38,130 | 29 |
+| High | Piedmont | July, 9:11 PM | 26,027 | 4 | 25,782 | 2 |
+| High | Downtown | July, 9:11 PM | 58,669 | 90 | 58,079 | 73 |
+| High | Beds | July, 9:11 PM | 8,790 | 0 | 9,851 | 0 |
+| High | Piedmont | January, 2 PM | 101,074 | 147 | 101,804 | 157 |
+| High | Downtown | January, 2 PM | 120,309 | 62 | 117,433 | 61 |
+| High | Beds | January, 2 PM | 30,390 | 3 | 26,651 | 2 |
+| High | Piedmont | January, 9:11 PM | 13,669 | 12 | 13,629 | 14 |
+| High | Downtown | January, 9:11 PM | 38,017 | 161 | 38,282 | 159 |
+| High | Beds | January, 9:11 PM | 5,505 | 0 | 4,976 | 0 |
 
-High never draws the same frame twice; its differences from main are the size of its own. Four Low
-views were captured three more times from each build. Each settles into two or three images on
-its own:
+The counts above are not all zero, because a build does not always draw a view the same way. High
+never draws the same frame twice; its differences from main are about the size of its own, over 16
+levels too. Parity is all High can show.
 
-| Low view | This branch against main, closest pair | Between captures of one build |
-|---|---:|---:|
-| Beds, July 2 PM | 6 px, none over 16 | up to 35,584 px |
-| Piedmont, July 2 PM | 2 px, none over 16 | up to 6,038 px |
-| Beds, January 2 PM | 2 px, none over 16 | up to 27,382 px |
-| Beds, January 9:11 PM | 0 px | 6,907 px |
+On Low the two July views were captured three more times from each build, alternating, 55 s after
+loading instead of 17 s:
 
-So no difference is traced to the change. No phone has run it yet.
+- Botanical Garden beds: main drew three different images, this branch two (up to 35,590 px apart).
+  Each of this branch's matches one of main's to 6 px, each off by one level of 255.
+- Piedmont Park: each build drew one image, and they are 2 px apart, by one level.
+
+So on Low the large differences are load timing. What stays between builds is a few scattered pixels
+off by one level in daylight (2 to 6 px in three views), and none in the January night beds view.
+The strip-on stills above were not rendered again after the branch. No phone has run it yet.
 
 ## Build log entry, for the PR body
 
