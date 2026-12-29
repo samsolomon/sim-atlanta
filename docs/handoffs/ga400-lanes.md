@@ -26,6 +26,8 @@ Lane width is `laneWidthM`, 3.55 m. Where a ramp narrows, its two lanes keep tha
 
 Five lanes, no new or lost ids. The two lanes of the ramp beside Lenox Road, 187141950, now start at the deck, 23 m earlier, so 265005028 leads into them: cars no longer stop on the ramp. Ramp 215904111, which led into the old start, now merges into 187141950/1 at 22.9 m.
 
+Then, with the road ends (ga400-road-ends.md): the 32 lanes of Lenox Road and Peachtree Road that start or stop at an `edge` come down by up to 0.42 m over their last 20 m. Heights and edge headings only; no lane moved sideways.
+
 ## Checked
 
 `pipeline/scripts/test_ga400_lanes.py`, against the packed road: every lane lies on the drawn surface within 15 cm (most within 5), over 90 % of the lane dashes stand half a lane from a lane's middle, joined lanes meet within 30 cm in height, and no end is unexplained.

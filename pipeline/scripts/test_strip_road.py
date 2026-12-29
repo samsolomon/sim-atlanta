@@ -9,7 +9,7 @@ import numpy as np
 
 from PIL import Image
 
-from strip_road import CORNERS, ROOT, conflicts, corner_skyline, packet, paint_roofs, strip_old, surface
+from strip_road import ROAD as ROAD_REDS, CORNERS, ROOT, conflicts, corner_skyline, packet, paint_roofs, strip_old, surface
 from tile_finish import FLAT, linear
 
 
@@ -96,7 +96,7 @@ class RoadOverlayTest(unittest.TestCase):
             self.assertFalse((thin[:, 0, 6] == 148).any())
             beams += np.count_nonzero(near[:, 0, 6] == 148)
             # And the ground is checked against them.
-            t = near[np.isin(near[:, 0, 6], (23, 108, 92)) & (near[:, 0, 4] > 0), :, :3]
+            t = near[np.isin(near[:, 0, 6], ROAD_REDS) & (near[:, 0, 4] > 0), :, :3]
             a, b = t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]
             self.assertEqual(len(surface(part)), np.count_nonzero(a[:, 0]*b[:, 2] != a[:, 2]*b[:, 0]))
         self.assertGreater(beams, 500)      # the open beams at Lenox Road stay close only

@@ -18,7 +18,6 @@ import arms  # noqa: E402
 import decks  # noqa: E402
 
 NORTH, EAST, SOUTH = -11300, 3500, -6500        # where the strip's roads end
-TREADS = (decks.ROAD, decks.PALE)
 FLAT = .03          # a lane's points thin out to this, across and up
 REACH = 2.4         # a lane leads into another whose start lies this near its end: half a lane where the count changes
 REACH_STREET = 3     # the same where a street lane turns at a corner
@@ -29,6 +28,11 @@ TURN = math.cos(math.radians(50))
 MAIN = {'ga400': 'GA 400', 'i85': 'I-85'}
 
 
+def tread(colour):
+    """Which faces are road: asphalt, also on its way to ground paint where a street ends, and the pale decks."""
+    return ((colour >= decks.ROAD) & (colour <= arms.SOFT)).all(1) | (colour == decks.PALE).all(1)
+
+
 class Treads:
     """The packed road surfaces, to read a height at a point."""
     def __init__(self):
@@ -36,7 +40,7 @@ class Treads:
         some = []
         for name in ('mainline.json.gz', 'i85.json.gz'):
             _, tri, colour = pack(name)
-            some.append(tri[(colour[:, None] == np.array(TREADS)[None]).all(2).any(1)])
+            some.append(tri[tread(colour)])
         tri = np.concatenate(some)
         n = np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0])
         self.tri = tri[np.abs(n[:, 1]) > .8*np.linalg.norm(n, axis=1)]
