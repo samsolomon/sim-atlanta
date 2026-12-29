@@ -151,6 +151,7 @@ class CivilBuildingTest(unittest.TestCase):
 
 
 class LandmarkGroundTest(unittest.TestCase):
+    @unittest.skipUnless(os.getenv('STRIP_WORLD'), 'Needs the local strip bake terrain')
     def test_phipps_ground_samples_match_the_baked_terrain(self):
         """City seats Phipps's shopfronts on these samples, not on the drawn mesh."""
         here = Path(__file__).resolve().parents[2]
