@@ -1,3 +1,4 @@
+import math
 import unittest
 
 import strip_street_spots as s
@@ -38,6 +39,12 @@ class StreetSpots(unittest.TestCase):
             [controller] = s.signals([way(points, oneway=oneway), cross], lambda x, z: True, [(0, -7000)])
             self.assertEqual(len(controller['heads']), 3)
             self.assertNotIn(90, [h[2] for h in controller['heads']])
+
+    def test_a_two_way_street_leaving_at_a_skew_keeps_its_head(self):
+        # A road 45 degrees off the arm, crossing the probe point 28 m out.
+        skew = [way([(8, -7020), (48, -6980)])]
+        self.assertTrue(s.inbound(skew, 0, -7000, 1, 0))
+        self.assertFalse(s.inbound([way([(28, -7040), (28, -6960)])], 0, -7000, 1, 0))
 
     def test_no_post_on_a_median_or_beside_another_road(self):
         dual = [way([(0, -7000 - k), (400, -7000 - k)], oneway=1) for k in (0, 15)]

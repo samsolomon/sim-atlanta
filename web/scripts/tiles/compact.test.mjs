@@ -115,7 +115,7 @@ it('keeps distinct facade styles, plain roofs and the lamp in a single indexed d
   expect(a.idx).toHaveLength(42);
   expect(a.idx).toBeInstanceOf(Uint16Array);
   // strip-bake.mjs throws when this falls short of the pooled lamps.
-  expect(drawnLamps({arrays:a})).toBe(1);
+  expect(drawnLamps(a)).toBe(1);
 });
 
 it('only prioritises S1 until the first strip material arrives', async () => {

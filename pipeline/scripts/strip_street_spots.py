@@ -292,7 +292,7 @@ def inbound(ways, cx, cz, ax, az):
                 continue
             _, _, dx, dz = r['line'].at(at)
             along = dx * ax + dz * az
-            if abs(along) > .8 and (not r['oneway'] or r['oneway'] * along < 0):
+            if abs(along) > .6 and (not r['oneway'] or r['oneway'] * along < 0):
                 return True
     return False
 
