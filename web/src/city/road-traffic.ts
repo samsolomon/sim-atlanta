@@ -6,7 +6,7 @@ import { rng, type Line } from '../vignette/geom';
 import type { VRoad } from '../vignette/world';
 import { local } from '../vignette/time';
 import type { TrafficData } from '../vignette/traffic';
-import { PAINT, vanPaintIndex, vehicleMaterial } from '../vignette/vehicles';
+import { fadeByTrip, PAINT, vanPaintIndex, vehicleMaterial } from '../vignette/vehicles';
 import { roadSemiGeometry, SEMI_LENGTH } from '../vignette/road-semi';
 import { PICKUP_PAINTS, roadF150Geometry, roadPickupLength } from '../vignette/road-f150';
 import type { TerrainCity } from '../terrain/transport-data';
@@ -432,18 +432,7 @@ export class RoadTraffic {
     this.material.clippingPlanes = opts.clippingPlanes ?? [];
     const fade = courses.some(course => course.fadeStartM || course.fadeEndM);
     if (fade) {
-      // Alpha hashing retains depth writing and avoids transparent instance sorting.
-      this.material.alphaHash = true;
-      const kit = this.material.onBeforeCompile.bind(this.material);
-      this.material.onBeforeCompile = (shader, renderer) => {
-        kit(shader, renderer);
-        shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nattribute float tripOpacity; varying float vTripOpacity;')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTripOpacity = tripOpacity;');
-        shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying float vTripOpacity;')
-          .replace('#include <alphahash_fragment>', 'diffuseColor.a *= vTripOpacity;\n#include <alphahash_fragment>');
-      };
+      fadeByTrip(this.material);
     }
     const { fleet, variantCounts } = dressSlots(this.slots, opts, new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []));
     for (const slot of this.slots) {

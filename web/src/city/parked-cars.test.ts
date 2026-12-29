@@ -3,7 +3,8 @@ import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeo
 import { Builder } from '../vignette/geom';
 import { carStats } from '../vignette/car-parts';
 import { vehicleMaterial } from '../vignette/vehicles';
-import { appendLightCar, isRed, nearParkedGeometry, PARKED_MIX, PARKED_REACH_M, parkCars, parkedMatrix, ParkedCars, type ParkedCar, type Stall } from './parked-cars';
+import { appendLightCar, isRed, PARKED_MIX, PARKED_REACH_M, parkCars, parkedMatrix, ParkedCars, type ParkedCar, type Stall } from './parked-cars';
+import { nearParkedGeometry } from './parked-near';
 import { lightCarGeometry, OUTLINES, type LightBody } from './parked-forms';
 
 const ids = Object.keys(OUTLINES) as LightBody[];
@@ -83,7 +84,7 @@ describe('parking', () => {
   });
   it('draws each car once, in one mesh a shape, and swaps the close ones', () => {
     for (const tier of ['low', 'high'] as const) {
-      const mine = parkCars(lot, { ...options, tier }), group = new ParkedCars(mine, vehicleMaterial({ value: 0 }, true), 60, tier);
+      const mine = parkCars(lot, { ...options, tier }), group = new ParkedCars(mine, vehicleMaterial({ value: 0 }, true), { closer: 60, geometry: body => nearParkedGeometry(body, tier) });
       const shown = () => group.children.filter(m => m.visible) as unknown as { count: number; name: string }[];
       expect(shown().length).toBeLessThanOrEqual(PARKED_MIX[tier].length);
       group.place(new Vector3(0, 20, 50));

@@ -1,13 +1,13 @@
 /**
  * Parked cars for any lot: which stalls are taken, by which car, and the meshes that draw them.
- * Illustrative: nobody counts these cars. Not wired into City yet (Refs #1393).
+ * Illustrative: nobody counts these cars. On the strip at Lenox (tiles/lenox-cars.ts), so not yet for visitors (Refs #1393).
  */
 import { Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3, type BufferGeometry, type Material } from 'three';
 import type { Builder } from '../vignette/geom';
-import { ELECTRIC_SUV_PAINTS, roadElectricSuvGeometry } from '../vignette/road-electric-suv';
-import { PICKUP_PAINTS, roadF150Geometry } from '../vignette/road-f150';
-import { lampsOff, lightCarGeometry, OUTLINES, type LightBody } from './parked-forms';
-import { BODIES, TONES, bodyGeometry, type Tone } from './traffic-bodies';
+import { ELECTRIC_SUV_PAINTS } from '../vignette/road-electric-suv';
+import { PICKUP_PAINTS } from '../vignette/road-f150';
+import { BODIES, TONES, type Tone } from './traffic-bodies';
+import { lightCarGeometry, OUTLINES, type LightBody } from './parked-forms';
 
 export interface Stall {
   /** Middle of the stall, on its surface. */
@@ -20,8 +20,8 @@ export interface Stall {
   /** Length of the painted stall. */
   depth: number;
 }
-/** `rise` is the slope under the car, metres up per metre along it and across it. */
-export interface ParkedCar { body: LightBody; paint: string; x: number; y: number; z: number; turn: number; rise?: [number, number] }
+/** `row` names the strip ground a lot car stands on. `rise` is the slope under the car, metres up per metre along it and across it. */
+export interface ParkedCar { body: LightBody; paint: string; x: number; y: number; z: number; turn: number; rise?: [number, number]; row?: string }
 
 /** Shares of a lot. Low draws three shapes, High seven. A tier's shapes are its draws in a view. */
 export const PARKED_MIX: Record<'low' | 'high', readonly (readonly [LightBody, number])[]> = {
@@ -147,20 +147,12 @@ export function parkedMatrix(car: ParkedCar) {
   return new Matrix4().makeBasis(x.crossVectors(y, z), y, z).setPosition(car.x, car.y, car.z);
 }
 
-/** A road model with its lamps off, for the closest cars. */
-export function nearParkedGeometry(body: LightBody, quality: 'low' | 'high'): BufferGeometry {
-  const near = quality === 'high';
-  if (body === 'pickup') return lampsOff(roadF150Geometry({ near, paint: '#ffffff' }));
-  if (body === 'electricSuv') return lampsOff(roadElectricSuvGeometry(near ? { near } : { near, lean: true }));
-  return lampsOff(bodyGeometry(body, quality));
-}
-
 /** One lot's cars: an instanced draw per shape in view, and one more per shape while a car is close. */
 export class ParkedCars extends Group {
   private readonly shapes: { cars: ParkedCar[]; matrices: Matrix4[]; colours: Color[]; light: InstancedMesh; near?: InstancedMesh }[] = [];
   private readonly at = new Vector3();
   /** `material` must compile to the road cars' program: alpha hash, the same fade patch, four planes (docs/handoffs/parked-cars.md). */
-  constructor(cars: readonly ParkedCar[], material: Material, private readonly closer = 0, quality: 'low' | 'high' = 'low') {
+  constructor(cars: readonly ParkedCar[], material: Material, private readonly near?: { closer: number; geometry(body: LightBody): BufferGeometry }) {
     super();
     this.name = 'Parked cars';
     for (const body of new Set(cars.map(c => c.body))) {
@@ -171,6 +163,7 @@ export class ParkedCars extends Group {
         const m = new InstancedMesh(geometry, material, mine.length);
         m.name = `Parked ${body} ${name}`;
         m.receiveShadow = true;
+        m.raycast = () => {};
         m.setColorAt(0, new Color());
         this.add(m);
         return m;
@@ -179,19 +172,20 @@ export class ParkedCars extends Group {
         cars: mine,
         matrices: mine.map(parkedMatrix),
         colours: mine.map(c => new Color(c.paint)),
-        light: mesh(lightCarGeometry(body), 'light'), near: closer > 0 ? mesh(nearParkedGeometry(body, quality), 'near') : undefined,
+        light: mesh(lightCarGeometry(body), 'light'), near: near && mesh(near.geometry(body), 'near'),
       });
     }
     this.place(null);
   }
-  /** Share the cars between the two forms and leave out those past `PARKED_REACH_M`. `eye` is the camera, in the lot's own frame. */
-  place(eye: Vector3 | null) {
+  /** Share the cars between the two forms and leave out those past `PARKED_REACH_M` or not `shown`. `eye` is the camera, in
+   * the lot's own frame. Every call uploads the instances again, so make one only when something changed. */
+  place(eye: Vector3 | null, shown?: (car: ParkedCar) => boolean) {
     for (const { cars, matrices, colours, light, near } of this.shapes) {
       let l = 0, n = 0;
       cars.forEach((c, i) => {
         const away = eye ? eye.distanceTo(this.at.set(c.x, c.y, c.z)) : 0;
-        if (away > PARKED_REACH_M) return;
-        const close = near && eye && away < this.closer, mesh = close ? near : light, k = close ? n++ : l++;
+        if (away > PARKED_REACH_M || (shown && !shown(c))) return;
+        const close = near && eye && away < this.near!.closer, mesh = close ? near : light, k = close ? n++ : l++;
         mesh.setMatrixAt(k, matrices[i]);
         mesh.setColorAt(k, colours[i]);
       });

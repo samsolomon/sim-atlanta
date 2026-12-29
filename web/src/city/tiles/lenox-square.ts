@@ -4,6 +4,7 @@ import { WEST_BLOCKS, westBlock } from './lenox-west-block';
 import { cost, type Tier } from './selection';
 import { mergeForm, type StripForm, type StripLandmarkSpec } from './strip-landmark';
 import { landOriginY } from './upload';
+import { lenoxCars } from './lenox-cars';
 
 /** The baked strip ground runs up to 0.65 m under the model's 60 m grid along some walls. */
 export const lenoxFooting = (u: number, v: number) => lenoxGround(u, v) - .8;
@@ -32,5 +33,6 @@ export function lenoxSpec(tier: Tier): StripLandmarkSpec {
     farCost: cost(16 * 1024, 100, 1),
     nearCost: tier === 'low' ? cost(640 * 1024, 3600) : cost(1344 * 1024, 7500),
     build: near => lenoxForm(tier, near),
+    cars: { cost: tier === 'low' ? cost(96 * 1024, 44500, 3) : cost(224 * 1024, 112500, 7), list: () => lenoxCars(tier) },
   };
 }

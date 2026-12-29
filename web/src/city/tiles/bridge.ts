@@ -146,6 +146,8 @@ export class Bridge implements StripHost {
       const extra=armour && armourCost(armour);
       // Far forms stay with the strip; each near form reserves its own room on approach.
       const landmarks = stripLandmarks(tier);
+      if (typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__
+        && new URLSearchParams(location.search).get('cars') === 'off') for (const spec of landmarks) delete spec.cars;
       const shared = sum([sharedCost(look,tier),extra ? cost(extra.bytes,extra.triangles) : cost(0),
         ...landmarks.map(l => l.farCost)]);
       const paint = cost(Object.values(look.coverage.styles).reduce((n,ref)=>n+8*ref.bytes,0));
@@ -161,7 +163,7 @@ export class Bridge implements StripHost {
         this.wet.register(this.root);
         // Added after the wet register: City's landmarks do not darken in rain either.
         for (const spec of landmarks) {
-          const landmark = new StripLandmark(spec,this.night,runtime.selection,this.clip);
+          const landmark = new StripLandmark(spec,this.night,runtime.selection,this.clip,undefined,() => runtime.railAreas);
           this.landmarks.push(landmark);
           this.root.add(landmark);
         }

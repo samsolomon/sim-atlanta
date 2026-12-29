@@ -58,5 +58,25 @@ export function vehicleMaterial(night: { value: number }, brakes = false) {
   return m;
 }
 
+/**
+ * Let each instance fade by its `tripOpacity` attribute (an unset one reads 0 and hides the car).
+ * The program key holds this patch's source, so road traffic and parked cars (city/parked-cars.ts)
+ * must both patch here to share one program.
+ */
+export function fadeByTrip(material: THREE.Material) {
+  // Alpha hashing retains depth writing and avoids transparent instance sorting.
+  material.alphaHash = true;
+  const kit = material.onBeforeCompile.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    kit(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float tripOpacity; varying float vTripOpacity;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTripOpacity = tripOpacity;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vTripOpacity;')
+      .replace('#include <alphahash_fragment>', 'diffuseColor.a *= vTripOpacity;\n#include <alphahash_fragment>');
+  };
+}
+
 export const PAINT = ['#f4f2ee', '#f4f2ee', '#e9e9e7', '#2b2d31', '#1c1d20', '#8a9097', '#b8bcc0', '#a3322b', '#2d4f7c', '#5b7fa6', '#d9c9a3', '#3f6b4a', '#7a2f35'];
 export const FLEET = ['#f4f2ee', '#d8dde2', '#b03a2e', '#2f5b8c', '#e2b23c', '#3d6b47'];

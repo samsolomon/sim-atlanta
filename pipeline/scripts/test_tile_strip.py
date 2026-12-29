@@ -215,6 +215,33 @@ class LandmarkGroundTest(unittest.TestCase):
                        + grid[n, m+1]*max(a-b, 0)+grid[n+1, m]*max(b-a, 0))
                 self.assertAlmostEqual(got-datum, want, delta=.3, msg=f'u {u} v {v}')
 
+    @unittest.skipUnless(os.getenv('STRIP_WORLD'), 'Needs the local strip bake terrain')
+    def test_lenox_parked_cars_stand_on_the_baked_terrain(self):
+        """A bake that moves the lots needs web/scripts/tiles/park-lenox.mjs again."""
+        here = Path(__file__).resolve().parents[2]
+        data = json.loads((here/'web/src/city/tiles/lenox-cars.json').read_bytes())
+        grids = {top: np.frombuffer((Path(os.environ['STRIP_WORLD'])/f'0-41-{leaf}.raw').read_bytes(), '<i2', 161*161).reshape(161, 161)*.1
+                 for top, leaf in ((-11300, 26), (-10500, 27))}
+        # The model's frame (LENOX_FRAME) in City metres, and its datum.
+        lon, lat, datum = -84.36256, 33.84636, 289.5
+        x0 = (lon-vt.LON0)*vt.DEG*vt.K
+        z0 = -(lat-vt.LAT0)*vt.DEG
+        du, dv = np.array([.8746, -.4848])/math.hypot(.8746, -.4848)
+        roofs, lots = {1232, 582, 522, 472}, 0
+        for _, _, u, y, v, *_ in data['low']+data['high']:
+            if y in roofs:
+                continue
+            x, z = x0+(u*du-v*dv)/100, z0+(u*dv+v*du)/100
+            top = -11300 if z < -10500 else -10500
+            c, r = (x-2200)/5, (z-top)/5
+            m, n = int(c), int(r)
+            a, b, grid = c-m, r-n, grids[top]
+            got = (grid[n, m]*(1-max(a, b))+grid[n+1, m+1]*min(a, b)
+                   + grid[n, m+1]*max(a-b, 0)+grid[n+1, m]*max(b-a, 0))
+            self.assertAlmostEqual(got-datum, y/100, delta=.3, msg=f'u {u} v {v}')
+            lots += 1
+        self.assertGreater(lots, 400)
+
 
 class StripTest(unittest.TestCase):
     def test_combined_lattice(self):
