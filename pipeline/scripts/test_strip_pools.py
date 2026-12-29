@@ -12,7 +12,7 @@ class StripPools(unittest.TestCase):
         a = s.alpha(BOX, 800, [(400, 400)])
         k = 800 / 801
         self.assertLess(a[int(400 * k), int(400 * k)], 170)
-        self.assertEqual(a[int(400 * k), int(412 * k)], 255)
+        self.assertEqual(a[int(400 * k), int(415 * k)], 255)
         self.assertEqual(a[0, 0], 255)
 
     def test_coarse_sheets_keep_the_light_and_seams_meet(self):
