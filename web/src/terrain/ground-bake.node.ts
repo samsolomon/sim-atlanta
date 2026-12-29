@@ -4,6 +4,7 @@
  * Not imported by the site.
  */
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import groundBakeCode from './bake-code';
 import { brookwoodGrid } from '../city/brookwood';
@@ -13,7 +14,9 @@ import { createDowntownTerrain } from './model';
 import type { TerrainQuality } from './surface';
 import { BakeRecorder, encodeBake, type BakedGround } from './ground-bake';
 
-export const dataRoot = new URL('../../public/data/', import.meta.url);
+export const dataRoot = process.env.CITY_PERF_PUBLIC
+  ? pathToFileURL(process.env.CITY_PERF_PUBLIC + '/data/')
+  : new URL('../../public/data/', import.meta.url);
 const bytes = (u: URL) => Uint8Array.from(readFileSync(u)).buffer;
 
 /**

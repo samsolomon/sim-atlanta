@@ -9,7 +9,7 @@ export default defineConfig(() => {
   const fixture = parity ? {ways:{}} : JSON.parse(readFileSync(file,'utf8'));
   return {
     define: buildFlags,
-    test: {include: [process.env.GA400_PROOF?'scripts/tiles/roads/proof.study.ts':parity?'scripts/tiles/roads/legacy.study.ts':process.env.GA400_PACKET?'scripts/tiles/roads/overlap.study.ts':'scripts/tiles/roads/roads.study.ts'], testTimeout: 60000},
+    test: {include: [process.env.GA400_MAINLINE?'scripts/tiles/roads/mainline.study.ts':process.env.GA400_PROOF?'scripts/tiles/roads/proof.study.ts':parity?'scripts/tiles/roads/legacy.study.ts':process.env.GA400_PACKET?'scripts/tiles/roads/overlap.study.ts':'scripts/tiles/roads/roads.study.ts'], testTimeout: 60000},
     server: {host:'127.0.0.1', port:5487, strictPort:true},
     plugins: [groundBakeCodePlugin(), {
       name:'strip-road-study', enforce:'pre' as const,
