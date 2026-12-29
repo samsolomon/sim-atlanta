@@ -40,7 +40,7 @@ class Ramps(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.axes = json.loads((HERE/'axes.json').read_text())
-        cls.ramps = {road: ramps(road) for road in RAMPS}
+        cls.ramps = {road: ramps(road) for road in RAMPS if RAMPS[road]}
         cls.face = {}
         for road, name in FILES.items():
             _, tri, colour = pack(name)
