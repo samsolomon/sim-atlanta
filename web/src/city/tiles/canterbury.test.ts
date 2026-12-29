@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { sweep } from '../../../scripts/rail-kit/canterbury-clearance';
+import { Builder } from '../../vignette/geom';
+import { drawBuckheadBores, GOLD_JOIN, NORTH_GRADE_TIE, NORTH_PORTALS, NORTH_PORTAL_BACKS, NORTH_PORTAL_BACKDROP, RED_JOIN, SOUTH_HOOD_BACK, trackRing, trackRings } from './buckhead-bores';
+import { railSection, type Branch } from './buckhead-track';
+import { drawCanterbury } from './canterbury';
+
+const groundAt = () => -64;
+
+function railLine(branch: Branch, side: 0 | 1, south: number, north: number) {
+  const points = trackRings(branch, side, south, north).map(({x, z, head}): [number, number, number] => [x, head, z]);
+  const length = points.slice(1).reduce((sum, p, i) => sum + Math.hypot(...p.map((v, k) => v - points[i][k])), 0);
+  return { points, length };
+}
+
+describe('Buckhead bores and Canterbury track', () => {
+  it('keeps the revised bore grade on both tracks and at the existing south hood backs', () => {
+    for (const side of [0, 1] as const) {
+      expect(trackRing('GOLD', side, -8040).bed + 323.8).toBeCloseTo(262.59, 8);
+      expect(trackRing('GOLD', side, SOUTH_HOOD_BACK).bed + 323.8).toBeCloseTo(259.867, 8);
+      expect(trackRing('GOLD', side, NORTH_GRADE_TIE).bed + 323.8).toBeCloseTo(264.69, 8);
+    }
+  });
+
+  for (const detail of ['far', 'low', 'high'] as const) {
+    it(`uses the shared ${detail} rings at all four ends without closing the cut`, () => {
+      const b = new Builder();
+      drawCanterbury(b, detail, groundAt);
+      const at = (point: number[]) => {
+        for (let i = 0; i < b.pos.length; i += 3) {
+          if (Math.abs(b.pos[i] - point[0]) < 1e-8 && Math.abs(b.pos[i+1] - point[1]) < 1e-8 && b.pos[i+2] === point[2]) return true;
+        }
+        return false;
+      };
+      for (const branch of ['GOLD', 'RED'] as const) {
+        const join = branch === 'GOLD' ? GOLD_JOIN : RED_JOIN;
+        const { left, right } = railSection(branch, join);
+        for (const p of [left, right]) {
+          const edges = [[-1.6, 0], [1.6, 0]];
+          if (detail !== 'far') for (const offset of [-.7625, -.6725, .6725, .7625]) edges.push([offset, .07]);
+          for (const [u, y] of edges) expect(at([p.x + u / Math.abs(p.dz), p.bed + y, join])).toBe(true);
+          if (branch === 'RED' && detail !== 'far') {
+            const limits = p === left ? [-3, 2.85] : [-2.85, 3];
+            for (const u of limits) expect(at([p.x + u / Math.abs(p.dz), p.bed - 1.45, join])).toBe(true);
+          }
+        }
+      }
+      for (let i = 0; i < b.pos.length; i += 9)
+        expect([2, 5, 8].every(k => b.pos[i+k] === GOLD_JOIN)).toBe(false);
+    });
+  }
+
+  it('places only the two visual tunnel backs on the solid-to-outline planes', () => {
+    const screens: number[][][] = [];
+    drawBuckheadBores({ quad(a, b, c, d, colour) {
+      if (colour === NORTH_PORTAL_BACKDROP) screens.push([a, b, c, d]);
+    }}, 'low');
+    expect(screens).toHaveLength(2);
+    for (const side of [0, 1] as const) {
+      expect(NORTH_PORTAL_BACKS[side]).toBe(NORTH_PORTALS[side] + 1);
+      expect(screens[side].every(p => p[2] === NORTH_PORTAL_BACKS[side])).toBe(true);
+    }
+  });
+
+  it('uses the shared ballast colours and one-metre High sleepers across the open approach', () => {
+    const sleepers = new Set<number>();
+    const colours = new Set<unknown>();
+    drawBuckheadBores({ quad(a, b, c, d, colour) {
+      const zs = [a, b, c, d].map(p => p[2]);
+      const lo = Math.min(...zs), hi = Math.max(...zs);
+      if (lo > -8130 || hi < -8138) return;
+      colours.add(colour);
+      if (colour === '#65594f' && lo >= -8138 && hi <= -8130) {
+        expect(hi - lo).toBeCloseTo(.22);
+        sleepers.add(Math.floor(lo));
+      }
+    }}, 'high');
+    expect([...sleepers].sort((a, b) => a - b)).toEqual([-8138, -8137, -8136, -8135, -8134, -8133, -8132, -8131]);
+    expect(colours).toEqual(new Set(['#898375', '#d4cebf', '#65594f']));
+  });
+
+  it.each(['low', 'high'] as const)('keeps CQ400 envelopes clear in both directions on %s', detail => {
+    const b = new Builder();
+    // Physical clearance excludes the inset where the solid mesh changes to an outline.
+    drawBuckheadBores({ quad(a, c, d, e, colour) {
+      if (colour !== NORTH_PORTAL_BACKDROP) b.quad(a, c, d, e, colour);
+    }}, detail, groundAt);
+    drawCanterbury(b, detail, groundAt);
+    const geometry = b.geometry();
+    try {
+      for (const branch of ['GOLD', 'RED'] as const) for (const side of [0, 1] as const) {
+        for (const [south, north] of [[-8050, -8160], [-8870, -9220]]) {
+          const { points, length } = railLine(branch, side, south, north);
+          for (const direction of [-1, 1] as const) {
+            const result = sweep(points, length, direction, geometry, 1);
+            expect(result.hits.slice(0, 3), `${branch}/${side}/${south}/${direction}`).toEqual([]);
+            expect(result.above).toBeGreaterThanOrEqual(.9);
+          }
+        }
+      }
+    } finally {
+      geometry.dispose();
+    }
+  });
+});

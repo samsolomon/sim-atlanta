@@ -1,0 +1,38 @@
+# Buckhead bores and Canterbury · 29 December 2026
+
+Refs #1309. Branch `samsolomon/buckhead-bores` from `78e62486a`. Sol owns the geometry. The Buckhead track owner owns City integration, train clipping and Follow. The road owner owns the ground table and bake. Strip stays off for release.
+
+## Track and structure
+
+- The west and east beds continue behind the existing Lindbergh hoods at z −7761, pass the 262.59 m NAVD88 control at −8040 and rise to the mapped north mouths at −8106.221 and −8106.633. The bores stay covered. Preserve the City outline-ghost path with independent north and south cut intervals for each track. Reuse the staggered south concrete hoods and test the existing inset backs when wiring the six-car transition. The model adds two north openings, a shared centre pier, outer wing walls and the mapped short approach spans. Opaque dark inset planes one metre inside the mouths hide the rise of the baked terrain. They are the solid-to-outline render boundary, while the tracks and train poses continue through the cover.
+- The Canterbury turnout and every running strip use the same rail sweep and palette as Gold and Armour. High uses the kit’s one-metre sleeper interval. Low uses the ballast and running rail form shared with Gold and Armour. The heights come from the signed Red and Gold profiles. The Gold tracks follow the grade below both Red decks. The bridge carries 1.45 m girders and the two surveyed cross-beam locations with inferred support placement. Render the approach and two deck ends as continuous geometry. The two Red and two Gold ends share the exact [z −9372 rail section](buckhead-track.md) at every ballast and rail edge, with the Red girders continuing at the join. The inner deck edges taper to 2.85 m half-width, keeping them apart as the Red tracks converge. The outer edges stay at 3.00 m.
+- Call `drawBuckheadBores(batch, detail, groundAt)` then `drawCanterbury(batch, detail, groundAt)`. Use one existing track quad batch and the same material. Clip the solid cars and begin their outline pass at the matching `NORTH_PORTAL_BACKS` planes, one metre behind each lip. Invoke the far form in the shared distant batch and let the detail residency choose which form draws per view. The two near forms use `groundAt(x, z)` from the drawn terrain to seat supports and returns. `NORTH_PORTALS` exposes the individual mapped north mouth positions for the separate movement integration. Interiors retain rail geometry through cover and depend on the existing color and depth passes for the above-ground to outline transition.
+
+## Exterior reference
+
+- The south roof gap and staggered hoods are visible from above, between buildings. The existing reconstruction and its matched day and night evidence are in the south portals handoff. [South aerial](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/209746/139272) · [Existing south portal and camera handoff](p0-portals.md)
+- At the north ends, trees cover much of the mouth in the overhead photograph. The exit corridor opens into a wooded cut. The ordinary Lindbergh station exterior at night shows cool white edge lighting. Reliable close exterior night photography of the north mouths was unavailable. The north units use scene and train lighting. Opening width and height, centre pier, tapered wings, roof depth and concrete tones are model estimates. [North aerial](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/209740/139273) · [Lindbergh night exterior](https://commons.wikimedia.org/wiki/File:Lindbergh_Center_at_night.jpg)
+- At Canterbury, the aerial shows the central pair and raised side decks, with girders and wall heights informed by the approved lidar study. The train-side view gives another angle on the approach corridor. Girder, beam, leg dimensions, beam-to-leg connections and parapet thickness are inferred. [Crossing aerial](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/209724/139285) · [Train-side daylight video](https://www.youtube.com/watch?v=PVV2-SLpVCA&t=1850s) · [Approved survey and estimates](canterbury-heights.md)
+
+## Checks and cost
+
+The focused tests check the revised grade, all four real seam rings and the absence of end caps. The CQ400 padded-envelope sweep covers both tracks in both directions at the north mouths and all four Canterbury tracks on Low and High. The closest over-roof clearances on the model mesh are 1.104 m at the north mouths and 1.143 m at Canterbury. Focused run passed 27 tests. Another 16 staged City checks skipped because the branch lacks the City and feed bakes. TypeScript passed. The locked strip-off build passed with 36 outputs and zero leaks. The local build lacks the art map and downtown transport bakes and should stay private.
+
+| Geometry | Low triangles | Low bytes | High triangles | High bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Portal and common approach | 672 | 54,432 | 2,818 | 228,258 |
+| Canterbury | 3,136 | 254,016 | 8,808 | 713,448 |
+| Combined near | 3,808 | 308,448 | 11,626 | 941,706 |
+| Combined far | 404 | 32,724 | 404 | 32,724 |
+
+These geometry measurements use the nonindexed Builder with byte normals, one copy, and a flat ground callback that emits all supports. Two near buffer copies would require 616,896 bytes Low and 1,883,412 bytes High. In the browser, charge the existing batch material and a single near submission with no added program, subject to the combined measurement. No textures are introduced.
+
+The matched 1440 × 900 browser studies on Low and High added one draw to each control and reused its track material. The wooded portal study went from three to four draws and stayed at two programs. The Canterbury study went from one to two draws and stayed at one program. Those measurements isolate the static rail geometry. The six-car studies use the City outline shader at the north mouths. The tree models in the gallery approximate the wooded setting for the study. The City north cut depends on the existing landscape pack, and needs a matching foliage check in the integration worktree. The lead has the gallery with the aerial references, day and night pairs and the unchanged south hood evidence.
+
+## Bake and acceptance
+
+Integrate with both north-of-cut owners and the road owner's bake 2. Use the merged `buckhead-track.json` from the through-track handoff as the ground input. The road owner measured the ground 1.8–2.1 m above the bed 3.5 m into the north recesses. The bake 2 decision retains the terrain and the 7 m roofs and hides the slope with the 1 m inset. Any extension of the interior ground carve belongs to the next bake. Check the drawn terrain at both north lips and spanning the short bridge, then the Gold embankment and Red supports at Canterbury. Rebuild the release bundle with fresh downtown transport assets. Check the four `railSection` edges against both mounted branch meshes, six-car passes both directions through both mouths and through the Gold cut, the Red train crossing and the road clearances. Use track-oriented City cameras `cam=2144,-8106,180,65,150` and `cam=2928,-9124,205,52,220`. Qualification still needs the matched City stills on bake 2 and combined draws, bytes, triangles and programs on both tiers.
+
+## Build log
+
+The narrower north opening put a centre jamb inside the CQ400's swept path on the curve. Sweeping both directions caught it. A common pier between the two mouths cleared the model by 1.10 m overhead. At Canterbury the 1.45 m girders and the shallower cross-beams kept 1.14 m above the closest Gold roof. The shared z cut gives four join rings with the same gauge and bed on both sides of each future City seam.
