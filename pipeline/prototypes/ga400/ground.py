@@ -36,6 +36,11 @@ COURT, COURT_DEPTH, COURT_EAST, COURT_BAYS = 296, 3, 9, 6
 NORTH, EAST, PAST = -11300, 3500, 20  # the strip's edges, and how far a run that meets one carries on
 
 
+# GA 13 under I-85. The survey's bare ground keeps the I-85 embankment across it, 7 m up, though both roadways are
+# measured on either side. Midway between them, [x, z, level], with one reach over both and their shoulders.
+GA13, GA13_REACH = [(3196.5, -7708, 253.2), (3121, -7618, 250.7)], 16
+
+
 def cut(track, start, stop):
     """The part of a northbound [x, z, y] axis between two northings."""
     t = np.array(track)
@@ -97,6 +102,7 @@ def main(path, sha):
         add(f'Red median {side}', 'set', TRACK, [(x, z, min(y, float(np.interp(-z, north, level))))
                                                  for x, z, y in cut(tracks['RED'][i], median[0][1], median[-1][1])])
     add('Financial Center court', 'set', 8.4, court(), 1.8)
+    add('GA 13 under I-85', 'set', GA13_REACH, GA13, 7)
     rails = [dict(id=f'{name} {side} {a}', points=[[round(v, 2) for v in p] for p in cut(tracks[key][i], a, b)])
              for name, (key, spans) in FAR.items() for i, side in enumerate(('west', 'east')) for a, b in spans[i]]
     source = {'track': {'commit': sha, 'sha256': hashlib.sha256(raw).hexdigest()},

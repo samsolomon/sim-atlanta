@@ -205,9 +205,40 @@ class GroundTest(unittest.TestCase):
             spots = np.c_[left+5*i, top+5*j]-west
             self.assertTrue((np.abs(spots@along-long/2) < long/2+12).all() and (np.abs(spots@out) < 12).all())
         # It stays clear of every road and track, so their levels cannot move.
-        court = sh.LineString([p[:2] for p in full['runs'][-1]['points']]).buffer(full['runs'][-1]['reach']+tile_ground.DIAGONAL)
+        run = next(r for r in full['runs'] if r['id'] == 'Financial Center court')
+        court = sh.LineString([p[:2] for p in run['points']]).buffer(run['reach']+tile_ground.DIAGONAL)
         for r in bare['runs']:
             self.assertGreater(court.distance(sh.LineString([p[:2] for p in r['points']])), 0, r['id'])
+
+    def test_ga_13_runs_level_under_i_85(self):
+        """Surveyed at 253.2 and 253.6 m on one side and 250.9 and 251.1 m on the other, with a 7 m bank left between."""
+        full = json.loads(tile_ground.TABLE.read_text())
+        run = next(r for r in full['runs'] if r['id'] == 'GA 13 under I-85')
+        bare = dict(full, runs=[r for r in full['runs'] if r is not run])
+        ways = json.loads((Path(__file__).parents[1]/'prototypes/ga400/axes.json').read_text())
+        left, top = 3050, -7800
+        x, z = np.meshgrid(np.arange(61), np.arange(61))
+        a, b = (np.array(p) for p in run['points'])
+        way = (b-a)[:2]/np.hypot(*(b-a)[:2])
+        along = (np.stack([left+5*x, top+5*z], -1)-a[:2])@way
+        ground = 2532-25*np.clip(along/118, 0, 1)+70*np.exp(-((along-58)/20)**2)
+        before, after = (np.rint(correct(ground, left, top, t)) for t in (bare, full))
+        for key in ('28686210', '964622427'):
+            line, last, high = sh.LineString(ways[key]['pts']), None, 0
+            for s in np.arange(0, line.length, 2):
+                p = line.interpolate(s)
+                if not 5 < (np.array([p.x, p.y])-a[:2])@way < 113:
+                    continue
+                level = sample(after, p.x-left, p.y-top)/10
+                high = max(high, sample(before, p.x-left, p.y-top)/10-level)
+                self.assertTrue(250.3 < level < 253.7, (key, s, level))
+                if last is not None:
+                    self.assertLess(abs(level-last), .16, (key, s))        # 8% over 2 m
+                last = level
+            self.assertGreater(high, 5, key)
+        area = sh.LineString([a[:2], b[:2]]).buffer(run['reach']+tile_ground.DIAGONAL)
+        for r in bare['runs']:
+            self.assertGreater(area.distance(sh.LineString([p[:2] for p in r['points']])), 0, r['id'])
 
     def test_bare_steps_stay_behind_the_strip_switch(self):
         """The cuts leave steps up to 10 m. Their walls (step c) empty the list before the strip can open."""
