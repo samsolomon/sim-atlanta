@@ -11,7 +11,7 @@ vi.mock('../vignette/road-catalogue', async original => {
 import { ROAD_CARS } from '../vignette/road-catalogue';
 import { bodySize, KIND_SHARES, parkCars, parkedGeometry, type Stall } from './parked-cars';
 import { lightGeometry, OUTLINES, outlineOf } from './parked-forms';
-import { lowBody, strays } from './parked-measure';
+import { lowBody, measure, strays } from './parked-measure';
 import { outlinesFile, outlinesPath } from './parked-outlines';
 
 const cars: Record<string, RoadCar> = ROAD_CARS;
@@ -103,11 +103,22 @@ describe('a car the measuring cannot read', () => {
   it('says so when the door is what is missing', () => {
     expect(strays(OUTLINES.sedan, lowBody(sedan).clone().scale(1, .5, 1))).toContain('no door at 0.85 m');
   });
+  const box = (width: number, x: number) => () => {
+    const g = new BoxGeometry(width, 1.5, 4.6).translate(x, .8, 0), n = g.getAttribute('position').count;
+    return g.setAttribute('aKind', new Float32BufferAttribute(new Float32Array(n), 1)).setAttribute('color', new Float32BufferAttribute(new Float32Array(3 * n).fill(1), 3));
+  };
   it('keeps its road body when it has no wheels', () => {
-    const box = () => { const g = new BoxGeometry(1.8, 1.5, 4.6).translate(0, .8, 0), n = g.getAttribute('position').count;
-      return g.setAttribute('aKind', new Float32BufferAttribute(new Float32Array(n), 1)).setAttribute('color', new Float32BufferAttribute(new Float32Array(3 * n).fill(1), 3)); };
-    const { box: result } = JSON.parse(outlinesFile({ box: { ...sedan, build: box } }).text);
-    expect(result.outline).toBeUndefined();
-    expect(result.why.length).toBeGreaterThan(0);
+    const { bare } = JSON.parse(outlinesFile({ bare: { ...sedan, build: box(1.8, 0) } }).text);
+    expect(bare.outline).toBeUndefined();
+    expect(bare.why.length).toBeGreaterThan(0);
+  });
+  it('keeps its road body when the measuring throws, and the bake carries on', () => {
+    // Nothing on the centre line, so there is no roof to read.
+    const split: RoadCar = { ...sedan, build: box(.4, .9) };
+    expect(() => measure(lowBody(split))).toThrow();
+    const { text, notes } = outlinesFile({ split, hatchback: cars.hatchback }), saved = JSON.parse(text);
+    expect(saved.split).toEqual({ why: [expect.stringMatching(/^cannot be measured: ./)] });
+    expect(notes[0]).toMatch(/^split: keeps its road body, cannot be measured/);
+    expect(saved.hatchback.outline).toBeDefined();
   });
 });
