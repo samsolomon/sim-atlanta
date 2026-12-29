@@ -1,0 +1,39 @@
+# Night light on the strip's roads, High · 29 December 2026 · Refs #1309
+
+Branch `samsolomon/road-light-pr`, from `main`. Strip only.
+
+**What it does.** `lightRoad` (`compact.mjs`) splits High's road triangles at strip bake, by
+longest-edge bisection so no crack opens, only where straight shading between corners misses the
+lamp pool by more than 0.1. Each vertex keeps its light in `aBase`; `facade.ts` adds it at night,
+on strip builds only. Only upward faces take light, from lamps within 4 m of their height and on the
+same deck level. Asphalt is lifted to 0.4, or its pool is black. A lamp inside a deck stands on it.
+GA 400 and I-85 go through the same code; I-85 has almost no lamp near it (6 triangles). Low has no
+road light. `strip_road.py` takes a lit GA 400 off again, so with the overlay on, GA 400 is unlit.
+
+## Cost
+
+Measured on one world, packed with and without the light:
+
+| | Without | With |
+|---|---:|---:|
+| Triangles added by splitting, all High squares | 0 | 14,467 |
+| High decoded bytes, all squares | 52,289,328 | 52,542,462 (+0.25 MB) |
+| Join peak, High: triangles, draws, programs | 2,424,245, 207, 98 | the same |
+| S1/S2 peak, High, one date: triangles | 1,860,155 | 1,860,870 |
+
+Low's join numbers are unchanged. No new program, draw or texture.
+
+## Checks
+
+- `pnpm test`: web 4,009 passed, 22 skipped; worker 31.
+- `tsc` and `CHECK_STRIP_OFF=1 build:app`: 44 outputs, 0 leaks.
+- Fresh world and pack: `tile_strip_audit.py` and `test_tile_strip.py` pass, the join budget passes,
+  and `strip_road.py` builds the overlay from the lit pack.
+- [High, 9:11 PM, without and with](../log/road-light/high-night-before-after.webp): GA 400 at
+  Peachtree Park, the Lenox deck, the Peachtree deck, Buckhead Village and a Midtown street.
+- No phone has run it.
+
+## Deploy
+
+`pnpm data:bake`, a web rebuild and a new strip pack. An older pack still works and shows no road
+light.
