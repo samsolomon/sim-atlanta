@@ -37,7 +37,8 @@ import rows from './fixtures/midtown-rail.json';
 import { northWay } from './tiles/north-way';
 import { LINDBERGH } from '../sched/lindbergh-terminal';
 import { mains, shortTurns } from './tiles/north-track';
-import { branchLine } from './tiles/buckhead-track';
+import { CAR_GAP, CAR_LENGTH } from '../vignette/cq400';
+import { branchLine, railSection } from './tiles/buckhead-track';
 import axes from './fixtures/north-axes-study.json';
 import fixes from './fixtures/bus-seams.json';
 
@@ -127,6 +128,35 @@ describe.skipIf(!staged)('City route sweep with staged board and feed', () => {
       expect(route==='RED'?edge.z:edge.x).toBeCloseTo(route==='RED'?-11300:3500,3);
       expect(northCar(run,end.s+run.dir*10)).not.toBeNull();
       expect(northCar(run,end.s+run.dir*12)).toBeNull();
+    }
+  });
+
+  it('takes every car of a six-car Gold train across Canterbury in both directions', () => {
+    const lines = brookwood.map((line, i) => branchLine(new Line([...line.pts,
+      ...r16[i].pts.slice(1), ...mains[i].pts.slice(1)]), 'GOLD', i));
+    const paths = rf.paths.filter(p => p.routeId === 'marta:route:GOLD');
+    const runs = northLinePaths({ paths }, origin, lines);
+    expect(new Set([...runs.values()].map(run => run.dir))).toEqual(new Set([-1, 1]));
+    for (const run of runs.values()) {
+      let lo = run.points[0].s, hi = run.points.at(-1)!.s;
+      for (let i = 0; i < 40; i++) {
+        const mid = (lo + hi) / 2;
+        if ((northCar(run, mid)!.z + 9372) * run.dir > 0) lo = mid;
+        else hi = mid;
+      }
+      const crossed = new Set<number>();
+      let error = 0;
+      for (let step = -80; step <= 80; step++) {
+        for (let car = 0; car < 6; car++) {
+          const pose = northCar(run, lo + step + (2.5 - car) * (CAR_LENGTH + CAR_GAP))!;
+          const track = railSection('GOLD', pose.z)[run.dir > 0 ? 'right' : 'left'];
+          error = Math.max(error, Math.abs(pose.x - track.x));
+          if ((pose.z + 9372) * run.dir < 0) crossed.add(car);
+        }
+        if (step === -80) expect(crossed.size).toBe(0);
+      }
+      expect([...crossed]).toEqual([0, 1, 2, 3, 4, 5]);
+      expect(error).toBeLessThan(.001);
     }
   });
 
