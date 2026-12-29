@@ -1,3 +1,4 @@
+import { cullRowBatches } from '../square-board/brookwood-cull';
 import { dormant } from './tiles/bridge';
 import { StripOpening } from './tiles/opening';
 import { StripCamera, type StripHost } from './strip-camera';
@@ -1300,6 +1301,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   for (const child of clipped) clipScenery(child, edges);
   // Keep the downtown trees rooted on their own board, but let their crowns overhang the
   // southern edge once it becomes an interior join. Leave the clip on transport and buildings.
+  if (low && mosaic && terrain) cullRowBatches(terrain.board, terrain.scenery);
   const downtownTreeEdges = mosaic && terrain ? edges.map(plane => plane.clone()) : undefined;
   if (terrain && downtownTreeEdges) for (const tree of terrain.scenery.children) {
     if (tree.userData.perf === 'trees') clipScenery(tree, downtownTreeEdges);

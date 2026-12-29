@@ -45,11 +45,15 @@ it('keeps ink and follows season changes and ground swaps in the row behind 20th
   draw(ground,false);
   draw(tree,false);
   tree.setMatrixAt(0,new Matrix4().makeTranslation(-341,-47,-4465));
-  tree.boundingBox = null;
+  tree.instanceMatrix.needsUpdate = true;
   ground.geometry = new BoxGeometry(2800,120,800).translate(400,0,-4500);
   draw(ground,true);
   draw(tree,true);
-  expect(ink).toBe(2);
+  tree.count = 0;
+  draw(tree,false);
+  tree.count = 1;
+  draw(tree,true);
+  expect(ink).toBe(4);
 });
 
 it('skips South behind the camera and brings back every batch immediately on a turn', () => {
@@ -62,7 +66,7 @@ it('skips South behind the camera and brings back every batch immediately on a t
   buildings.castShadow = true;
   const yards = new Group().add(yard);
   yards.userData.perf = 'landscape';
-  cullRowBatches(board, new Group().add(buildings, yards, other), 'brookwood-south');
+  cullRowBatches(board, new Group().add(buildings, yards, other));
   const camera = new PerspectiveCamera(22,384/692,1,40000);
   camera.position.set(1000,320,-6000);
   for (const north of [true,false,true]) {
@@ -86,7 +90,7 @@ it('rejects the northern band above the top edge and restores it when the camera
   const camera = new PerspectiveCamera(22,384/692,1,40000);
   const scene = new Scene();
   board.geometry.setDrawRange(6,24);
-  cullRowBatches(board, new Group(), 'band');
+  cullRowBatches(board, new Group());
   const args = [{} as WebGLRenderer, scene, camera, board.geometry, board.material, new Group()] as const;
   for (const [tilt,count] of [[55,-1],[80,24],[55,-1]]) {
     const a = tilt*Math.PI/180;
@@ -105,7 +109,7 @@ it('keeps the first building hook when the Atlantic deck has already installed i
   mesh.userData.building = true;
   cullRowMesh(mesh);
   const before = mesh.onBeforeRender, after = mesh.onAfterRender;
-  cullRowBatches(new Mesh(),new Group().add(mesh),'band');
+  cullRowBatches(new Mesh(),new Group().add(mesh));
   expect(mesh.onBeforeRender).toBe(before);
   expect(mesh.onAfterRender).toBe(after);
 });
