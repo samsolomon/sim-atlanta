@@ -8114,3 +8114,7 @@ Sam saw that City's box truck was a blank white block while the vans had door li
 The boxy electric SUV was rebuilt on the kit the other shaped cars use, and the old body is gone. The new one is 2,498 triangles up close and 388 in City's lightest form, against 3,020 and 288 before.
 
 It is the rarest thing we have polished. Low has one R2 among 173 traffic slots and High has none among 433, so the High picture needed one put there by hand. Taking that picture found a bug before it shipped: a slot just before the start of its road has a negative position, and our new paint picker answered with no colour at all, which draws as plain white.
+
+### 2026-12-28 · Phipps Plaza stands in the Buckhead strip
+
+The Lab's mall and three new towers now replace six generic shells, as one mesh: 70 triangles from far off, 2,057 (Low) inside 1.8 km, one draw, switch still off. The surprise was the strip-off scan: a new module that only computed a ground grid and a map position at load time was enough to survive into the visitor build. Lit windows first came out flat grey against City's blue night; a much warmer glow value from the Lenox work fixed the look. [Dusk and night stills](log/phipps-city/match.webp).

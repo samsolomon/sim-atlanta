@@ -1,19 +1,39 @@
 # Phipps Plaza in the City strip (flag off)
 
-28 December 2026 · Refs #1309 and #1228. Branch `samsolomon/phipps-city`. **Code, focused tests and the strip-off scan. No strip bake or City render yet.**
+28 December 2026 · Refs #1309 and #1228. Branch `samsolomon/phipps-city`. **Rendered from a scratch strip bake. The shared integration bake and pin are still the lead's, and these numbers are not from it.**
 
 ## Price, per view
 
-Triangles and bytes are counted from the built geometry in `phipps.test.ts`. Draws and programs are estimates until a measured run. The Lab model is in [sonnet-malls-phipps](sonnet-malls-phipps.md).
+Triangles and bytes are counted from the built geometry in `phipps.test.ts`. Draws and programs were measured in the scratch build, in views of Phipps and not at the join. The Lab model is in [sonnet-malls-phipps](sonnet-malls-phipps.md).
 
 | View | Form | Triangles Low / High | Draws | New programs / textures | Geometry, two copies |
 |---|---|---:|---:|---|---:|
-| Join, and any view beyond the near radius | far | 70 / 70 (cap 100) | +1 | 0 / 0 (estimate) | 0.01 MiB |
-| Phipps, inside the near radius | near | 2,057 / 4,863 | +1 | 0 / 0 (estimate) | 0.34 / 0.81 MiB |
+| Join, and any view beyond the near radius | far | 70 / 70 (cap 100) | +1 | 0 / 0 | 0.01 MiB |
+| Phipps, inside the near radius | near | 2,057 / 4,863 | +1 | 0 / 0 | 0.34 / 0.81 MiB |
 
 Join baseline goes from 1,477,901 Low / 204 draws to about 1,477,971 / 205. No credit is claimed for the removed generic shells until a bake diff measures it.
 
 One mesh is visible at a time (`strip-landmark.ts`): far beyond 2.1 km, near inside 1.8 km. The near form is built on approach, charged to the strip ledger, and disposed on leaving; if the ledger refuses, the far form stays. It keeps the Lab's stucco and brick surfaces on City's surfaced static-landmark material. The lead wants them dropped only if a matched still at 150 m cannot tell. Night windows and the dome are a vertex-colour boost standing in for the Lab's lamp mesh. It takes shadows and casts none, like the strip's other buildings, and does not darken in rain.
+
+## Measured in City (scratch bake, headless Studio, 8 January 2027)
+
+- Each view adds one draw; the near form adds 2,057 Low / 4,863 High triangles and the far form 70. A few frame-to-frame differences were noise from moving things.
+- Phipps's material reuses programs that 9 or more other materials also use. Total programs in these views were 82 at most on Low and 95 on High.
+- The near form's ledger reservation loaded in every near view and was released in the far view.
+
+## Stills
+
+- [Matched to the dusk photo](../log/phipps-city/match.webp), camera `2600,-11070,122,72,300`, at 14:04, 17:52 and 21:11. Compare the Beck Group [dusk photo](https://www.beckgroup.com/?p=181096) (`PhippsPlaza_MixedUse_01`), seen 28 December 2026: the pool deck, brick piers, pale panel, dark hotel and glass office line up.
+- [Around the site](../log/phipps-city/around.webp) and [the far form](../log/phipps-city/far.webp).
+- No full-night photo of the group was found, so window occupancy and the glowing dome are estimates.
+
+The dusk and night stills use the Lenox branch's warmer shared glow (`d567d19eb`, applied for the render only). This branch still has the old constant; lit panes read flat grey with it.
+
+## Seen and not changed
+
+- The far form has no lit windows, so at night it is darker than the towers around it.
+- In the matched view a pale block stands in front of the Life Time building, most likely the kept mapped "Life Time Parking" (2b2ea352). The photo shows low dark restaurant buildings there.
+- The mall's own entrance pavilion in the [2025 front photo](https://www.flickr.com/photos/arbron/54692728836/) is not in the Lab model.
 
 ## Datum
 
@@ -36,5 +56,5 @@ Roofs are 3DEP absolute heights (294 m NAVD88 frame), so they are not hung from 
 ## Open
 
 - The six ids are in `pipeline/scripts/tile_strip_skip.json`. The lead runs one shared strip bake and pin at integration. **Deploy note:** this needs that bake, repack, pin and `web/dist` rebuild; on the old pin the model draws over the generic shells.
-- Not checked: any City render (day, night, near/far switch, z-fighting, the wing and tower neighbours), the night glow strength, program and draw counts, the join budget run, stills beside photos.
-- Heavy runs on 28 December: two `CHECK_STRIP_OFF=1` app builds under the lock, seconds each. The first found `phipps.ts` running code at module load (one leak); the second passed with 0 leaks in 45 outputs.
+- Not checked: the join budget run, heap, a phone, the near/far switch in motion, a ground audit, and the build on the integration pin.
+- Heavy runs, all under the lock, finish times on 28 December: strip-off app builds (18:15; the first found `phipps.ts` running code at module load, then 0 leaks in 45 outputs), scratch bake (18:27, stopped at the staged building count, now allowed for; 20 tests passed when resumed, 18:43), stills and counts (18:58), glow rebuild and stills (19:03). The scratch bake is deleted.
