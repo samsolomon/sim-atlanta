@@ -741,7 +741,7 @@ export class RoadTraffic {
     });
     if (!placed.length) return kept;
     // Match the four host planes' shader variant, with independent limits.
-    const clippingPlanes = street ? [
+    const clippingPlanes = allowStreet && street ? [
       new THREE.Plane(new THREE.Vector3(1,0,0),-streetBounds.minX),
       new THREE.Plane(new THREE.Vector3(-1,0,0),streetBounds.maxX),
       new THREE.Plane(new THREE.Vector3(0,0,1),-streetBounds.minZ),

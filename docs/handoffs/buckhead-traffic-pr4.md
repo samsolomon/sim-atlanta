@@ -29,6 +29,19 @@ Midtown South through R16, six rows × two directions, 29 December 2026. At each
 
 Run `python3 pipeline/scripts/traffic_limits.py --check` with the lane table in place. Before its merge, use `--lanes` with the file from the lane branch. Regenerate without `--check` if the packed road changes. The small table records excluded chainage on 15 source parts. It covers the street decks, slip lane 925043141/0, and unresolved overlaps with the freeway and ramps. For each part, leave a lane width around the inferred treads, omit short islands between them, and back off three metres at the ends. No car uses the deck height yet. Keep only mutually unique forward connections on the same named corridor. The shared route builder drops isolated paths shorter than 20 m.
 
-The 37 directed courses span 38.826 km. The 3% Low and 8% High allocations give 36 and 96 slots at the 0.05774 weekday peak. Every corridor receives stock, but 17 short courses receive no individual Low slot. This is no claim of complete movement coverage. In the camera-test build only, use `&east=1&groundTraffic=1` on a City URL. Normal builds stay off. This needs a rebuild, with no new strip pin, feed or per-visitor calls.
+The 37 directed courses span 38.826 km. The 3% Low and 8% High allocations give 36 and 96 slots at the 0.05774 weekday peak. Every corridor receives stock, but 18 courses receive no individual Low slot. This is no claim of complete movement coverage. In the camera-test build only, use `&east=1&groundTraffic=1` on a City URL. Normal builds stay off. This needs a rebuild, with no new strip pin, feed or per-visitor calls.
 
 Stage 1 at `d0c97562b` passed 32 tests, the type check and the strip-off scan (45 outputs). An active WebGL test drew 8,132 car pixels at z = −8000 on either side of a host-plane change. At z = −6000 the same car went from 8,132 pixels to zero when clipped. The isolated fixture imported two copies of Three.js. Four route tests check HPMS shares, direction, the slip exclusion and tier allocation.
+
+## Camera build at c7ca8c5e8
+
+The archive order missed nine of 72 whole-row reference floors. Six geographic or demand orderings were compared with the same seed and totals. Grouping by midpoint row and direction before cumulative rounding passed 72 of 72 on flat ground. These are calibration windows. They establish neither held-out accuracy nor coverage of unoccluded 300 m views. The new Low deal serves 19 courses over 33.113 km.
+
+The Lenox camera is `cam=2611,-10468,209,72,170` at 1920 × 1080 in clear weather on 29 December, noon and 21:00 Atlanta time. Both tiers admitted the near landmark, parking and street reservations. The close camera looks into the frontage lot. No moving arterial centre projected inside it at either clock. A [wider daytime view](../log/buckhead-traffic-pr4/peachtree-high-day.webp) at `1700,-9890,35,44,550` had two projected traffic centres on each tier. Projection does not test occlusion.
+
+| Tier | Lenox stills | Parked submitted / projected | Selection bytes | Triangles | Draws |
+|---|---|---:|---:|---:|---:|
+| Low | [Day](../log/buckhead-traffic-pr4/lenox-low-day.webp) · [Night](../log/buckhead-traffic-pr4/lenox-low-night.webp) | 323 / 61 | 66,323,478 | 844,265 | 117 |
+| High | [Day](../log/buckhead-traffic-pr4/lenox-high-day.webp) · [Night](../log/buckhead-traffic-pr4/lenox-high-night.webp) | 809 / 156 | 116,374,022 | 1,080,800 | 153 |
+
+These selection totals still include the original reservations. The High night car at (−83, −6569) stayed present [at the edge](../log/buckhead-traffic-pr4/high-edge.webp) and [after R16 released](../log/buckhead-traffic-pr4/high-north.webp). The road height changed by 0.24 m as the terrain changed. The peak was 98 programs with and without traffic, falling to 97 after release. A separate two-head fixture kept three programs with either host heads alone or host and strip heads. The real ground plan has no controllers yet. On Low the reverse trip from the strip left R16 pending at the edge, so that trip cannot verify host release.
