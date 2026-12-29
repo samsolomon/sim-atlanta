@@ -1,7 +1,8 @@
 """The lanes of GA 400, I-85, their ramps and the streets on the two decks, as drawn, for the traffic layer.
 
-Usage: python3 lane_table.py KIT-LANES.json     (GA400_OUT of mainline.study.ts writes it beside the kit's meshes)
-Writes lane-table.json, which is no part of any page: the traffic layer packs what it needs.
+Usage: python3 lane_table.py KIT-LANES.json [BEFORE.json]     (GA400_OUT of mainline.study.ts writes it beside the kit's meshes)
+Writes lane-table.json, which is no part of any page: the traffic layer packs what it needs. With the table in use
+BEFORE, `since` names it and the lanes that are new, changed or gone.
 """
 import gzip
 import hashlib
@@ -22,6 +23,7 @@ FLAT = .03          # a lane's points thin out to this, across and up
 REACH = 2.4         # a lane leads into another whose start lies this near its end: half a lane where the count changes
 REACH_STREET = 3     # the same where a street lane turns at a corner
 BESIDE = 7.2        # a lane that stops beside another gives way into it from this near
+ONTO = 1            # a lane that ends this near the middle of another runs onto it, at the edge of a deck's area too
 SLIT = 6            # a break in the drawn road this short, at a joint, does not end a lane
 TURN = math.cos(math.radians(50))
 MAIN = {'ga400': 'GA 400', 'i85': 'I-85'}
@@ -86,6 +88,16 @@ def runs(p, treads, near):
     a = 0 if s[a] < SLIT else a
     b = len(p)-1 if s[-1]-s[b] < SLIT else b
     return np.c_[p, y][a:b+1]
+
+
+def lead(lane, p):
+    """Puts what the street deck draws of a ramp before the part the ramp's own strip has."""
+    first, on = lane['raw'][0], (lane['raw'][1]-lane['raw'][0])[:2]
+    before = p[(p[:, :2]-first[:2])@on/np.hypot(*on) < -.5]
+    if len(before):
+        if np.hypot(*(before[-1]-first)[:2]) > SLIT or abs(before[-1][2]-first[2]) > .3:
+            raise ValueError(f"The two parts of way {lane['way']} do not meet")
+        lane['raw'] = np.r_[before, lane['raw']]
 
 
 def through(streets):
@@ -154,15 +166,17 @@ def build(kit):
         edges.append(s.area.exterior)
         for way, (mid, n, half, _, _) in s.lanes.items():
             count = count_of[way]
-            if way in levels:           # 187141950: drawn as a ramp from the deck's end on
-                continue
+            drawn = way in levels       # 187141950: a ramp, but its first metres are drawn with the deck
             for k in range(count):
                 p = dense(mid+n*((k+.5-count/2)*decks.LANE))
                 on = sh.contains_xy(s.deck.shape, p[:, 0], p[:, 1])
                 p = p[on | sh.contains_xy(s.area, p[:, 0], p[:, 1])]
                 if len(p) > 1:
                     near = np.where(sh.contains_xy(s.deck.shape, p[:, 0], p[:, 1]), s.deck.level(*p.T), s.level(p))+decks.LIFT
-                    add(way, k, count, p, near, road=s.deck.name.split(' over')[0], kind='street', kit=[])
+                    if drawn:
+                        lead(lanes[f'{way}/{k}'], runs(p, treads, near))
+                    else:
+                        add(way, k, count, p, near, road=s.deck.name.split(' over')[0], kind='street', kit=[])
     join(lanes, edges)
     out = []
     for name, v in lanes.items():
@@ -225,16 +239,18 @@ def join(lanes, edges):
             i = min(max(int(np.searchsorted(s, at))-1, 0), len(s)-2)
             if off < BESIDE and abs(np.interp(at, s, raw[:, 2])-p[2]) < .8 and ways(raw, i)@d > math.cos(math.radians(25)) and (best is None or off < best[0]):
                 best = off, n, round(at, 1)
-        return best and dict(lane=best[1], atM=best[2])
+        return best and dict(lane=best[1], atM=best[2], off=best[0])
     def open_end(v, p):
         # Lenox Road's outer lanes run out where the street narrows into the painted one.
         return min(e.distance(sh.Point(p[:2])) for e in edges) < (arms.LEAVE+2 if v['kind'] == 'street' and 'Lenox' in v['road'] else 6)
     for k, v in lanes.items():
         p = v['raw']
         for free, q, d, lead, end in ((not v['next'], p[-1], ways(p, len(p)-2), 'into', 'stops'), (k not in fed, p[0], ways(p, 0), 'from', 'starts')):
-            if free and open_end(v, q):
+            b = beside(k, q, d) if free else None
+            on = b and b.pop('off') < ONTO
+            if free and open_end(v, q) and not on:
                 v[end] = 'edge'
-            elif free and (b := beside(k, q, d)):
+            elif b:
                 v[lead] = b
             elif free:
                 # At a junction with a street of another direction, or where the road carries on as ground paint.
@@ -243,8 +259,17 @@ def join(lanes, edges):
                 v[end] = 'junction' if level else 'paint'
 
 
+def since(before, table):
+    """What differs from an earlier table, for those who checked their work against it."""
+    a, b = ({v['id']: v for v in t['lanes']} for t in (json.loads(before), table))
+    return dict(sha256=hashlib.sha256(before).hexdigest(), added=sorted(b.keys()-a.keys()), removed=sorted(a.keys()-b.keys()),
+                changed=sorted(k for k in a.keys() & b.keys() if a[k] != b[k]))
+
+
 if __name__ == '__main__':
     table = build(json.loads(Path(sys.argv[1]).read_text()))
+    if len(sys.argv) > 2:
+        table['since'] = since(Path(sys.argv[2]).read_bytes(), table)
     rows = ',\n'.join(json.dumps(v, separators=(',', ':')) for v in table.pop('lanes'))
     (HERE/'lane-table.json').write_text(json.dumps(table)[:-1]+', "lanes": [\n'+rows+'\n]}\n')
     print(rows.count('\n')+1, 'lanes', (HERE/'lane-table.json').stat().st_size//1024, 'KB')
