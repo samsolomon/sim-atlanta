@@ -93,6 +93,16 @@ class Lanes(unittest.TestCase):
         self.assertTrue(under and all(c['clear'] for c in under))       # every flyover clears a truck on the paint
         self.assertTrue({'Piedmont Road Northeast', 'Lindbergh Drive Northeast', 'Buford-Spring Connector'} <= {c['road'] for v in mask.values() for c in v['cuts'] if c['kind'] == 'crosses'})
 
+    def test_the_ramp_beside_lenox_road_carries_on_from_the_deck(self):
+        lanes = self.lanes
+        for k in '01':
+            street, ramp = lanes['265005028/'+k], lanes['187141950/'+k]
+            self.assertEqual(street['next'], [ramp['id']])
+            self.assertNotIn('stops', street)
+            self.assertNotIn('starts', ramp)
+            self.assertLess(np.linalg.norm(np.subtract(street['points'][-1], ramp['points'][0])), .3)
+        self.assertEqual(lanes['215904111/0']['into']['lane'], '187141950/1')
+
     def test_no_end_is_unexplained(self):
         fed = {n for v in self.lanes.values() for n in v['next']}
         for k, v in self.lanes.items():
