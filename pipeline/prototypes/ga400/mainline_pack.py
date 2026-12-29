@@ -703,7 +703,7 @@ def build(kit, columns, source, road='ga400'):
                 faces[i] = q+(0, APART, 0), col
     bars, count, wedges = gores(faces, links, ways, order, near, runs)
     print('gore stripes', count)
-    return split(faded(above(open_wedges(faces, wedges)+bars), links))
+    return split(arms.run_out(faded(above(open_wedges(faces, wedges)+bars), links)))
 
 
 def split(faces):
@@ -725,7 +725,7 @@ def split(faces):
                     (banks if col == GRASS else beds)[key] += at.ravel().tolist()
                     continue
                 seen, idx = out[key]
-                idx += [seen.setdefault((*v, *n, *col), len(seen)) for v in at.tolist()]
+                idx += [seen.setdefault((*v, *n, *c), len(seen)) for v, c in zip(at.tolist(), arms.tones(part, col, n[1] > 100).tolist())]
     # bank: triangles of ground, nine numbers each, in the same units. bed: the same, all in the paint at lawn.
     return {key: dict(v=[k for v in seen for k in v], idx=idx, **({'bank': banks[key]} if key in banks else {}),
                       **({'bed': beds[key], 'lawn': decks.LAWN} if key in beds else {}))

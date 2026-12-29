@@ -1,4 +1,4 @@
-// Offline. Never decimate the road surface or collapse cut vertices.
+// Offline. Asphalt is 23, up to 28 where a street turns into ground paint. Never decimate the road surface or collapse cut vertices.
 // Adjoining packets can be at different levels. Markings stay close only.
 import {MeshoptSimplifier as simplify} from 'meshoptimizer';
 import {readFileSync} from 'node:fs';
@@ -23,7 +23,7 @@ for (const {vertices,indices} of parts) {
       return Math.max(...values)-Math.min(...values);
     };
     const pier = red===149 && span(1)>68 && Math.max(span(0),span(2))<=280;
-    const list = red===23 || (red===108 && top(corners)) || red===92 || red===45 || pier ? surface : solid;
+    const list = red>=23 && red<=28 || (red===108 && top(corners)) || red===92 || red===45 || pier ? surface : solid;
     list.push(indices[k],indices[k+1],indices[k+2]);
   }
   const [ix] = simplify.simplifyWithAttributes(Uint32Array.from(solid),p,3,

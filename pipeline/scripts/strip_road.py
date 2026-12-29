@@ -23,7 +23,7 @@ TYPES = {'Uint16Array': '<u2', 'Int16Array': '<i2', 'Int8Array': 'i1',
          'Uint8Array': 'u1', 'Uint32Array': '<u4'}
 ROOT = Path(__file__).resolve().parents[2]
 # Red of the surfaces to drive on and the wall tops: asphalt, the pale street decks, wall tops. road-indices.mjs keeps the same.
-ROAD = (23, 108, 92)
+ROAD = (*range(23, 29), 108, 92)     # asphalt turns from 23 to the ground paint's 28 where a street ends (arms.py)
 
 
 def digest(data):
