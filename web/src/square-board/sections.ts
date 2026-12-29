@@ -35,6 +35,7 @@ import { parkTavernBuildings, parkTavernFinish, parkTavernId, parkTavernPools } 
 import { capitolTunnel, capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { eastLandingYields } from '../../../pipeline/prototypes/highway-four-ground/landing';
 import { eastHighwayApproaches, eastLandingTriangles } from '../../../pipeline/prototypes/highway-four/east';
+import { i85Viaduct } from '../terrain/i85-viaduct';
 import { addTeeMarkers, golfFlags } from '../terrain/golf';
 import { northeastTrailStudy } from '../city/northeast-trail-study';
 import { eastPortalBank } from '../../../pipeline/prototypes/i85-openings/rear-bank';
@@ -455,7 +456,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         id === 'south-band' ? southConnectorTransport(context) :
         id === 'brookwood-south' || id === 'midtown-upper' ? seventeenthAccess(auburnTransport(context)) : auburnTransport(context);
       const freeway = id in rowBounds ? northFreeway(midtownConnectorDecks(contextWithDecks)) : contextWithDecks;
-      const mapped = id === "r16" ? eastHighwayApproaches(freeway) : freeway;
+      const mapped = id === "r16" ? eastHighwayApproaches(freeway) : id === "east-s1" ? i85Viaduct(freeway) : freeway;
       // A row standing free of its parent has no mounted half to match: its buildings keep their own floors against the parent's white.
       // Every board it joins that is in: S7 matches the north band and Midtown south.
       const joined = (isWhiteRow(id) ? neighbors[id] : []).reduce((own, other) => {

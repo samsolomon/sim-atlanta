@@ -16,6 +16,8 @@ export interface TransportRun {
   deckNavd88M?: number[];
   /** Another structure carries the span, so omit generic road piers. */
   ownSupports?: boolean;
+  /** Where a deck is cut at a board edge: no bent's cap reaches past this z. */
+  pierMinZ?: number;
   /** One measured surface for every run on the same physical viaduct, in NAVD88
    * metres at a plan position. Both slab edges sample it, so neighbouring ways
    * meet at the same height and the deck keeps its measured crossfall. Null
