@@ -1,8 +1,10 @@
 import { geometryBytes } from '../../core/geometry-bytes';
+import { Line, type P2 } from '../../vignette/geom';
 import { MidtownArterialTraffic } from '../midtown-arterial-traffic';
 import { expect, it } from 'vitest';
 import { corridors, groundCorridors, groundPlan } from './ground-traffic';
 import archive from './traffic-paths.json';
+import limits from './traffic-limits.json';
 import { slotsFor } from '../road-traffic';
 
 const source = { target:()=>({x:2000,z:-10000}), revision:()=>0, height:()=>0 };
@@ -35,7 +37,37 @@ it('splits each reported HPMS total once, including separated carriageways',()=>
   }
 });
 
-it('keeps the Peachtree slip and decks out of the six ground approaches',()=>{
+it('keeps the GA 400 and I-85 tread intervals out of the joined ground courses',()=>{
+  // Independent chainages in metres on the original forward centrelines.
+  // Peachtree loses opposite ends. Both Piedmont directions split in two.
+  const cuts = [
+    ['161e3331-7062-49e9-a553-75ba27f9b3cf:0',27,114],
+    ['a6ec41f0-522e-4591-be8c-4a0923ecf1b1:1',0,106],
+    ['9acecab2-2e8e-405d-8334-af18188332cf:0',59,122],
+    ['cc463838-dc74-487f-81e9-1a3c2043d731:0',42,105],
+  ] as const;
+  const {courses}=groundPlan('low',source);
+  for (const [id,start,end] of cuts) {
+    const line = new Line(input.get(id)!.points as P2[]);
+    const kept = courses.flatMap(c => [...new Set(c.roads)].filter(r => r.id === id).map(r =>
+      c.line.pts.slice(c.roads.indexOf(r),c.roads.lastIndexOf(r)+2)));
+    // Check each continuous span, so a segment bridging the cut also fails.
+    const spans = [[0,start],[end,line.length]].filter(([a,b])=>b>a);
+    expect(kept,id).toHaveLength(spans.length);
+    for (const [a,b] of spans) {
+      const from = line.at(a), to = line.at(b);
+      const piece = kept.find(([[x,z]]) => Math.hypot(x-from.x,z-from.z)<1e-6);
+      expect(piece,id).toBeDefined();
+      const [x,z] = piece!.at(-1)!;
+      expect(Math.hypot(x-to.x,z-to.z),id).toBeLessThan(1e-6);
+      expect(new Line(piece!).length,id).toBeCloseTo(b-a,6);
+    }
+  }
+  expect(Object.keys(limits)).toHaveLength(15);
+  for (const id of Object.keys(limits)) expect(input.has(id),id).toBe(true);
+});
+
+it('keeps the Peachtree slip out of the six ground approaches',()=>{
   const {courses}=groundPlan('low',source);
   // 925043141/0 ends at an opposing movement. No ground or turning route through it.
   const slip=[2233.78,-10404.24];
