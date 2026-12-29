@@ -221,14 +221,13 @@ export function lightRoad(road, lamps, {x, z, size = [800, 800], step = 3, error
   // road: both sides must cut it alike, so only the edge and the lamps decide, and the splitting
   // inside a square never cuts it.
   const rim = (i, j) => [0, 2].some((k, n) => [12000, 12000 + 40 * size[n]].some(at => verts[i][k] === at && verts[j][k] === at));
-  const stuck = new Set();
   /** Whether halving an edge would round its midpoint onto a corner of a triangle on it. */
   const flat = key => [...around.get(key)].some(id => {
     const [a, b] = sides(tris[id]).find(([a, b]) => edge(a, b) === key);
     const mid = verts[a].slice(0, 3).map((v, k) => Math.floor((v + verts[b][k]) / 2)).join();
     return tris[id].some(i => spot(i) === mid);
   });
-  const longest = t => sides(t).filter(([a, b]) => !rim(a, b) && !stuck.has(edge(a, b))).map(([a, b, c]) => ({a, b, c, size: length(a, b), key: edge(a, b)}))
+  const longest = t => sides(t).filter(([a, b]) => !rim(a, b)).map(([a, b, c]) => ({a, b, c, size: length(a, b), key: edge(a, b)}))
     .reduce((best, e) => !best || e.size > best.size || e.size === best.size && e.key > best.key ? e : best, null);
   const around = new Map(), queue = [];
   const add = t => {
@@ -292,7 +291,8 @@ export function lightRoad(road, lamps, {x, z, size = [800, 800], step = 3, error
         if (!over) break;
         e = over;
       }
-      if (flat(e.key)) { stuck.add(e.key); continue; }
+      // Too short for its thinness to halve: leave this triangle as it is.
+      if (flat(e.key)) break;
       bisect(e.key);
       if (verts.length > 65535) throw Error('Road split overflows');
     }
