@@ -8287,13 +8287,14 @@ stalls cross a bank or a step in the ground. A stall steeper than 10% now stays 
 
 [Off and on](log/parked-cars/strip-on-off.jpg) · [Handoff](handoffs/parked-cars.md)
 
-The mall in the Buckhead strip now has 342 parked cars on a phone and 859 on High, on its
-garage roofs and in its lots. Over 40 timed page loads they cost 42,834 triangles and three
-draws on Low, 109,258 and seven on High, no shader program, and nothing we could measure in
+The mall in the Buckhead strip now has 325 parked cars on a phone and 812 on High, on its
+garage roofs and in its lots. They cost 40,678 triangles and three draws on Low, 103,252 and
+seven on High. Over 40 timed page loads, with a few more cars than that, they added no shader program and nothing we could measure in
 load time. Heap grew by 0.3 and 0.6 MB. They leave with the mall's detailed form, so the
 crowded Atlantic Station view draws none.
 
-Two surprises. The far version of the ground is up to 6.6 m off the detailed one under the
+Three surprises. The far version of the ground is up to 8.8 m off the detailed one under the
 stalls, so lot cars now wait for the detail. And the first wired layout was not the approved
 one: the parking rule clumps cars by position, and the script used the mall's own axes where
-the mock-up had used the map's. The same rule gave a different lot.
+the mock-up had used the map's. The same rule gave a different lot. Last, a review found 17 cars parked inside the mall: one
+garage deck runs on under a building, and the script only knew about its ramps.

@@ -112,7 +112,7 @@ export class StripLandmark extends LOD {
     this.add(this.cars);
     this.cars.updateMatrixWorld(true);
   }
-  /** Lot cars show only over the detailed ground: the coarse ground is up to 6 m off it. */
+  /** Lot cars show only over the detailed ground: the coarse ground is up to 9 m off it. */
   private settle() {
     if (!this.cars || !this.ground) return;
     const rows = this.ground(), standing = [...rows.keys()].sort().join();
