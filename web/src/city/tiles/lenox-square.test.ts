@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { formCost } from './strip-landmark';
-import { lenoxForm, lenoxSpec } from './lenox-square';
+import { lenoxFooting, lenoxForm, lenoxSpec } from './lenox-square';
+import { LENOX_BLOCKS } from '../../models/landmarks/lenox-square';
+import { lowestGround } from '../../models/landmarks/mall-kit';
 import { stripLandmarks } from './strip-landmarks';
 
 describe.each(['low', 'high'] as const)('Lenox Square on the strip, %s', tier => {
@@ -17,6 +19,25 @@ describe.each(['low', 'high'] as const)('Lenox Square on the strip, %s', tier =>
     }
     expect(near.lit.length).toBeGreaterThan(0);
     expect(far.lit.length).toBe(0);
+  });
+  it('runs every block wall of the near form down to the City footing, under unmoved roofs', () => {
+    const position = lenoxForm(tier, true).geometry.attributes.position;
+    const heights = (u: number, v: number) => {
+      const out: number[] = [];
+      for (let i = 0; i < position.count; i++) {
+        if (Math.abs(position.getX(i) - u) < .01 && Math.abs(position.getZ(i) - v) < .01) out.push(position.getY(i));
+      }
+      return out;
+    };
+    for (const { plan, top } of LENOX_BLOCKS) {
+      const base = lowestGround(lenoxFooting, plan);
+      for (const [u, v] of plan) {
+        const y = heights(u, v);
+        // Blocks share some corners, so a neighbour may reach lower or higher there.
+        expect(y.some(h => Math.abs(h - base) < .01)).toBe(true);
+        expect(y.some(h => Math.abs(h - top) < .01)).toBe(true);
+      }
+    }
   });
   it('stands at the model frame origin', () => {
     expect(spec.origin[0]).toBeCloseTo(2684.8, 0);

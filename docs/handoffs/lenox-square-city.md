@@ -44,6 +44,10 @@ Under City's blue night light the kit's first glow colour, `[4.2, 2.9, 1.5]`, dr
 
 The spine skylight's thin glazing bars are in the lit set, so it glows faintly: [night from 900 and 450 m](../log/lenox-square-city/04-skylight-night.jpg), sparser on Low. No extra triangles or draws. The 2008 aerial shows the skylight dark, so this glow is illustrative (the coordinator's call).
 
+## Dusk
+
+[The entrance at 17:55](../log/lenox-square-city/06-entrance-dusk.jpg), both tiers, same camera. Nothing clips to white and the name reads, but the entrance stone and glass merge into one flat, saturated amber, on Low most of all, where only the fewer mullions separate them. The kit sends every lit face to one colour. A per-face strength or keeping each face's own tint would mend it; that is a shared-kit change, not made here.
+
 ## Street-level joins
 
 [Four sides at 150 to 200 m](../log/lenox-square-city/05-street-joins.jpg), High, day. No wall, deck or the entrance floats over the ground. The entrance glass starts up to about 0.9 m below grade, which does not show. The model has no other doors. The pale ledges at wall foots are the old shells (see below). 150 m is City's closest orbit.
@@ -62,7 +66,6 @@ Perf lock jobs, untimed, EST, end times (queue time included): strip-off build 1
 
 ## Not checked
 
-- Dusk. The kit blends lit faces towards the glow colour by night level, so at half level `[20, 9, 2.2]` sits under much brighter light; only 21:11 was rendered.
 - No phone or timed run.
 - The join budget scripts have not been run. The far form adds one draw and 60 triangles to `shared`.
 - The model casts no shadow (the kit's choice), as the generic shells did not.
