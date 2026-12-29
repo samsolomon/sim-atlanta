@@ -31,6 +31,12 @@ LENOX_SHELLS = {
     'c9c4221b': (2568.7,-10421.0),
 }
 
+# And as part of the Atlanta Financial Center.
+FINANCIAL_CENTER_SHELLS = {
+    'f1fa50c0': (2279.9,-10315.2), '2cd79e0a': (2219.1,-10281.7), '84861c9b': (2291.4,-10392.2),
+    '313705e2': (2300.9,-10356.4), 'b5dc8d34': (2261.3,-10283.7),
+}
+
 
 class CivilBuildingTest(unittest.TestCase):
     def decide(self, g, masks, towers=()):
@@ -143,11 +149,19 @@ class CivilBuildingTest(unittest.TestCase):
         # higher than the deck and its paved apron.
         self.assertLessEqual(world[(-7650+7810)//5,(2060-1950)//5], 2657)
 
+    def test_every_modelled_landmark_lists_its_shells(self):
+        # Written out here, so taking an id off the list fails even without a bake.
+        for name, shells in (('Lenox Square',LENOX_SHELLS), ('Atlanta Financial Center',FINANCIAL_CENTER_SHELLS)):
+            self.assertCountEqual([i[:8] for i, n in skipped().items() if n == name], shells)
+
     @unittest.skipUnless(os.getenv('STRIP_WORLD'), 'Needs the local strip bake log')
     def test_baked_footprint_decisions(self):
         world = Path(os.environ['STRIP_WORLD'])
         entries = json.loads((world/'civil-buildings.json').read_bytes())
-        self.assertEqual(len(entries), 37)
+        # The Financial Center's East Tower shell stood over the track, so it had a decision of its own and was never
+        # one of the 8,267 untouched buildings. When the modelled tower replaces it, its decision goes too.
+        tower_replaced = 'f1fa50c0-8d3d-4212-b7aa-cbaa597f654a' in skipped()
+        self.assertEqual(len(entries), 37 - tower_replaced)
         self.assertEqual(sum(e['action']=='drop' for e in entries), 20)
         for e in entries:
             self.assertTrue(e['masks'])
@@ -159,12 +173,10 @@ class CivilBuildingTest(unittest.TestCase):
         cells = [json.loads(p.read_bytes()) for p in world.glob('0-*-*.json')]
         self.assertEqual(len(cells), 36)
         self.assertEqual(sum(len(c['buildings']) for c in cells),
-                         8267 + 1 + sum(e['pieces'] for e in entries) - len(skipped()))
+                         8267 + 1 + sum(e['pieces'] for e in entries) - (len(skipped()) - tower_replaced))
         # A total can hide a listed shell behind another loss, so look where each one stood.
         roofs = [sh.Polygon([(x,z) for x,y,z in ring]) for c in cells for ring,*_ in c['buildings']]
-        lenox_ids = [i for i, name in skipped().items() if name == 'Lenox Square']
-        self.assertCountEqual([i[:8] for i in lenox_ids], LENOX_SHELLS)
-        for i, point in LENOX_SHELLS.items():
+        for i, point in (LENOX_SHELLS | FINANCIAL_CENTER_SHELLS).items():
             self.assertFalse(any(r.covers(sh.Point(point)) for r in roofs), i)
         tower = next(e for e in entries if e['id']==UPTOWN)
         self.assertEqual(tower['owner'], '0/40/30')

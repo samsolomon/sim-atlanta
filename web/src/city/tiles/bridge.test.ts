@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Group, Mesh, MeshLambertMaterial, PerspectiveCamera } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial, PerspectiveCamera } from 'three';
 import { r16Peak } from '../../../scripts/tiles/r16-proof';
 import { maxTriangles as s1Triangles } from '../../../scripts/tiles/s1-proof';
-import { Bridge, WetMaterials } from './bridge';
+import { Bridge, buildingMaterials, dormant, WetMaterials } from './bridge';
+import { StripLandmark, type StripLandmarkSpec } from './strip-landmark';
+import type { Pin } from './packets';
 import type { StripRuntime } from './runtime';
 import { Driver, type Crossing } from './driver';
 import type { StreamHost } from '../stream/stream-city';
@@ -247,4 +249,36 @@ it.each([
       expect(ledger.total()).toEqual(cost(mib*2**20,mib===50 ? r16Peak.triangles : 800000,110));
     },'dropped');
   } finally { vi.unstubAllGlobals(); }
+});
+
+it('keeps rain off a landmark that lights with the buildings\' shader', () => {
+  const night = { value: 0 }, wet = new WetMaterials(), [masses, windows] = buildingMaterials(night);
+  wet.register(new Group().add(new Mesh(undefined, masses)));
+  const spec: StripLandmarkSpec = { id: 'test', origin: [0,0,0], turn: 0, enter: 1, leave: 2, farCost: cost(0), nearCost: cost(0),
+    build: () => ({ lit: [], geometry: new BufferGeometry()
+      .setAttribute('position', new BufferAttribute(new Float32Array(9), 3)).setAttribute('color', new BufferAttribute(new Float32Array(9), 3))
+      .setAttribute('aStyle', new BufferAttribute(new Int8Array(3), 1)).setAttribute('aBase', new BufferAttribute(new Int8Array(3), 1)) }) };
+  const landmark = new StripLandmark(spec, night, new Selection('low'), null, undefined, windows);
+  const camera = new PerspectiveCamera(), drawn = () => {
+    camera.position.set(0, 100, 0);
+    landmark.update(camera);
+    return (landmark.children[0] as Mesh).material as MeshLambertMaterial;
+  };
+  wet.setWet(1);
+  const day = drawn();
+  night.value = 1 / 64; // the first step after dusk
+  expect(drawn()).toBe(windows);
+  expect([masses, day, windows].map(m => m.color.r)).toEqual([.7, 1, 1]);
+  // One program for both: the same hook and the same settings.
+  expect(windows.customProgramCacheKey()).toBe(masses.customProgramCacheKey());
+  expect([windows.side, windows.vertexColors, windows.clippingPlanes]).toEqual([masses.side, masses.vertexColors, masses.clippingPlanes]);
+  landmark.dispose();
+  // And City hands landmarks the dry copy, not the one it gives the buildings.
+  vi.stubGlobal('__CITY_STRIP_TEST__', false);
+  const bridge = dormant({ schema: 2, look: {}, strip: {} } as Pin, [-1000,-11300,3500,-6500], 'low');
+  vi.unstubAllGlobals();
+  const held = bridge as unknown as { windows: MeshLambertMaterial; runtime: { host: { masses: MeshLambertMaterial } } };
+  expect(held.windows).toBeInstanceOf(MeshLambertMaterial);
+  expect(held.windows).not.toBe(held.runtime.host.masses);
+  bridge.dispose();
 });

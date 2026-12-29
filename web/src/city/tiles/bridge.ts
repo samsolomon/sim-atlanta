@@ -1,4 +1,4 @@
-import { DoubleSide, Group, Mesh, MeshLambertMaterial, Plane, Vector3 } from 'three';
+import { DoubleSide, Group, Mesh, MeshLambertMaterial, Plane, Vector3, type Material } from 'three';
 import { patchFacades } from '../../materials/facade';
 import type { StripHost } from '../strip-camera';
 import type { StreamHost } from '../stream/stream-city';
@@ -161,7 +161,7 @@ export class Bridge implements StripHost {
         this.wet.register(this.root);
         // Added after the wet register: City's landmarks do not darken in rain either.
         for (const spec of landmarks) {
-          const landmark = new StripLandmark(spec,this.night,runtime.selection,this.clip);
+          const landmark = new StripLandmark(spec,this.night,runtime.selection,this.clip,undefined,this.windows);
           this.landmarks.push(landmark);
           this.root.add(landmark);
         }
@@ -184,7 +184,8 @@ export class Bridge implements StripHost {
   }
   constructor(readonly runtime: StripRuntime, readonly root: Group, readonly rows: Row[],
       readonly mask: Box, readonly night: { value: number }, private release: () => void,
-      private wet = new WetMaterials(), private clip: Plane[] | null = null) {}
+      private wet = new WetMaterials(), private clip: Plane[] | null = null,
+      private readonly windows?: Material) {}
   rim?: ReturnType<typeof readRim>;
   setWet(factor: number) { this.wet.setWet(factor); }
   driverClass(crossing: Omit<Crossing,'yieldNorth'|'reclaim'|'resumeDetail'>) {
@@ -264,11 +265,20 @@ export class Bridge implements StripHost {
 }
 
 declare const __CITY_STRIP_TEST__: boolean;
+/** The strip buildings' material, and a second copy for landmarks after dark: rain darkens the first, and City's
+ * landmarks stay dry. Both share one program. */
+export function buildingMaterials(night: { value: number }) {
+  const clippingPlanes = [[1,0],[-1,0],[0,1],[0,-1]].map(([x,z])=>new Plane(new Vector3(x,0,z),50000));
+  return [0,1].map(() => {
+    const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+    patchFacades(material,night,{ darkBacks: true });
+    material.clippingPlanes = clippingPlanes;
+    return material;
+  });
+}
 export function dormant(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal) {
   const root = new Group(), night = { value: 0 };
-  const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
-  patchFacades(material,night,{ darkBacks: true });
-  material.clippingPlanes = [[1,0],[-1,0],[0,1],[0,-1]].map(([x,z])=>new Plane(new Vector3(x,0,z),50000));
+  const [material, windows] = buildingMaterials(night);
   const uniform = __CITY_STRIP_TEST__ && new URLSearchParams(location.search).get('packing') === 'uniform';
   const wet = new WetMaterials();
   const runtime = new StripRuntime(pin, { root, masses: material, paint: paintChild, packing: packing(tier,uniform),
@@ -277,5 +287,5 @@ export function dormant(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal) {
       wet.register(group);
       group.updateMatrixWorld();
     } }, tier, fetch, 8000, owner, true);
-  return new Bridge(runtime,root,[],mask,night,()=>material.dispose(),wet,material.clippingPlanes);
+  return new Bridge(runtime,root,[],mask,night,()=>{ material.dispose(); windows.dispose(); },wet,material.clippingPlanes,windows);
 }

@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, Float16BufferAttribute, InstancedMesh, LOD, Matrix4, Mesh, Vector3,
-  type Camera, type Object3D, type Plane,
+  type Camera, type Material, type Object3D, type Plane,
 } from 'three';
 import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
 import { applySurfaces, surfaceDefaults } from '../../materials';
@@ -21,10 +21,13 @@ export interface StripLandmarkSpec {
   build(near: boolean): StripForm;
 }
 export interface StripForm {
-  /** Float position, byte normal, half-float colour and aSurface, unindexed. */
+  /** Float position, byte normal, half-float colour and aSurface, unindexed. With aStyle and aBase as well, the
+   * form draws with the strip buildings' shader after dark, which lights windows in the walls it marks. */
   geometry: BufferGeometry;
   /** Vertices that light after dark. */
   lit: ArrayLike<number>;
+  /** Night colour of each lit vertex, linear, when a model has more than one. */
+  glow?: ArrayLike<number>;
 }
 
 /** Lit panes' night colour, linear. It stands in for the Lab's emissive lamp mesh in one draw. */
@@ -36,12 +39,13 @@ export class StripLandmark extends LOD {
   private readonly material = new StaticLandmarkMaterial();
   private readonly far: Mesh;
   private near?: Mesh;
-  private readonly forms = new Map<Mesh, { lit: ArrayLike<number>; day: Float32Array; level: number }>();
+  private readonly forms = new Map<Mesh, { windows: boolean; lit: ArrayLike<number>; glow?: ArrayLike<number>; day: Float32Array; level: number }>();
   private readonly centre: Vector3;
   private retry = 0;
   private disposed = false;
   constructor(private readonly spec: StripLandmarkSpec, private readonly night: { value: number },
-      private readonly selection: Selection, planes: Plane[] | null, private readonly now = () => performance.now()) {
+      private readonly selection: Selection, planes: Plane[] | null, private readonly now = () => performance.now(),
+      private readonly windows?: Material) {
     super();
     this.name = 'Strip landmark ' + spec.id;
     this.position.fromArray(spec.origin);
@@ -52,7 +56,7 @@ export class StripLandmark extends LOD {
     this.far = this.mesh(spec.build(false));
     this.add(this.far);
   }
-  private mesh({ geometry, lit }: StripForm) {
+  private mesh({ geometry, lit, glow }: StripForm) {
     const mesh = new Mesh(geometry, this.material);
     mesh.name = this.name;
     mesh.receiveShadow = true;
@@ -60,7 +64,7 @@ export class StripLandmark extends LOD {
     const colour = geometry.getAttribute('color') as Float16BufferAttribute;
     const day = new Float32Array(3 * lit.length);
     for (let i = 0; i < lit.length; i++) day.set([colour.getX(lit[i]), colour.getY(lit[i]), colour.getZ(lit[i])], 3 * i);
-    this.forms.set(mesh, { lit, day, level: 0 });
+    this.forms.set(mesh, { windows: !!geometry.getAttribute('aStyle'), lit, glow, day, level: 0 });
     return mesh;
   }
   override raycast() {}
@@ -95,11 +99,14 @@ export class StripLandmark extends LOD {
   private light(mesh: Mesh) {
     const form = this.forms.get(mesh)!;
     const level = Math.round(this.night.value * 64) / 64;
-    if (level === form.level || !form.lit.length) return;
+    if (level === form.level) return;
     form.level = level;
+    // Its program is the one the buildings around already use, and the walls keep their own colour in it.
+    if (form.windows && this.windows) mesh.material = level > 0 ? this.windows : this.material;
+    if (!form.lit.length) return;
     const colour = mesh.geometry.getAttribute('color') as BufferAttribute;
     for (let i = 0; i < form.lit.length; i++) {
-      const [r, g, b] = [0, 1, 2].map(k => form.day[3 * i + k] * (1 - level) + GLOW[k] * level);
+      const [r, g, b] = [0, 1, 2].map(k => form.day[3 * i + k] * (1 - level) + (form.glow?.[3 * i + k] ?? GLOW[k]) * level);
       colour.setXYZ(form.lit[i], r, g, b);
     }
     colour.needsUpdate = true;
@@ -135,11 +142,12 @@ export function mergeForm(group: Object3D): StripForm {
   const count = parts.reduce((n, p) => n + p.geometry.attributes.position.count, 0);
   const position = new Float32Array(3 * count), normal = new Int8Array(3 * count), surface = new Uint16Array(4 * count);
   const colour = new Float16BufferAttribute(new Uint16Array(3 * count), 3);
-  const lit: number[] = [], v = new Vector3();
+  const lit: number[] = [], glow: number[] = [], v = new Vector3();
   let at = 0;
   for (const part of parts) {
     const p = part.geometry.attributes.position, n = part.geometry.attributes.normal;
     const c = part.geometry.attributes.color, s = part.geometry.attributes.aSurface;
+    const g = part.lit && part.geometry.attributes.glow;
     if (s) surface.set(s.array as Uint16Array, 4 * at); // half-float bits
     for (let i = 0; i < p.count; i++, at++) {
       v.fromBufferAttribute(p, i).applyMatrix4(part.matrix).toArray(position, 3 * at);
@@ -147,6 +155,7 @@ export function mergeForm(group: Object3D): StripForm {
       if (part.colour) colour.setXYZ(at, ...part.colour);
       else colour.setXYZ(at, c.getX(i), c.getY(i), c.getZ(i));
       if (part.lit) lit.push(at);
+      if (g) glow.push(g.getX(i), g.getY(i), g.getZ(i));
     }
   }
   for (const mesh of meshes) {
@@ -159,7 +168,8 @@ export function mergeForm(group: Object3D): StripForm {
   geometry.setAttribute('color', colour);
   geometry.setAttribute('aSurface', new Float16BufferAttribute(surface, 4));
   geometry.computeBoundingSphere();
-  return { geometry, lit };
+  if (glow.length && glow.length !== 3 * lit.length) throw Error('Every lamp needs a night colour, or none');
+  return { geometry, lit, ...(glow.length ? { glow } : {}) };
 }
 
 /** Both copies of every buffer, as the ledger counts them. */
