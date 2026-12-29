@@ -1,0 +1,37 @@
+# Buckhead graded cars and board edges
+
+29 December 2026 · Refs #1309
+
+`tiles/buckhead-car.ts` exports `branchPose` and `branchVisibility`.
+Supply the branch's signed clock line and side. Sample each bogie and the
+Follow target with the same pose function. Its tangent is northward and
+its heights are already in City metres. The caller owns travel direction.
+Use the existing approach grade south of the signed branch. The endpoint
+extension seats a bogie outside the drawn edge while its car is partly visible.
+
+Visibility takes one chord in rear-to-front order. The ranges give the
+car fractions to emit, including a tail alone on board. An empty result
+puts the car off board. The covered stretches start at the Lindbergh hood
+back and the two Lenox dark faces. The Lindbergh bore ends at the individual
+north hood backs, 0.412 m apart in z. The same ranges work on return after
+reversing the endpoints. Red clips at z −11300 and Gold at x 3500. The
+rail owner applies the result to rendering, pick and Follow, and publishes
+the explicit board-edge state once the consist has no visible cars.
+
+The suite checks both bogies and the centre of each of six cars across
+Canterbury in each travel direction, on all four tracks, at 5 m sweep
+increments. Railhead height agrees within numerical precision and x
+within 0.5 mm on the clock line. Board edge tests include a fully visible
+car, partial cars facing either way and a fully off-board car. It also
+tests the staggered hood transition and both oblique Lenox dark faces.
+
+Gold's current rail mesh coverage ends 1.9–3.5 m before the Lenox dark
+faces, in station-frame u. Visibility follows the faces. Check the last
+visible wheelsets there during the mounted sweep. The lead owns wiring,
+combined budget checks and the mounted day/night High and Low views.
+The module creates no geometry, materials or shader programs itself.
+
+The two [station proof sheets](buckhead-station-adapter.md) use the graded
+head and bogie pitch for the scale cars. The Lenox cutaway shows the
+southwest covered grade. The 40 targeted rail tests and web type check
+passed on the integration base `b50f8ada1`.
