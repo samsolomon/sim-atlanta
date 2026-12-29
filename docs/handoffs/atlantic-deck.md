@@ -37,7 +37,7 @@ Timed `2ae456581`, 20:03:36–20:14:58 Eastern, with the three approved models. 
 | low-east-walk | 1,291,487 | 67 | 82 | 186.9 | 187.2 | 338 | 344 |
 | high-east-walk | 3,150,467 | 85 | 97 | 283 | 285.3 | 429 | 435 |
 
-The full audit on this build cleared 3,073,904 slab samples per tier. The 150 m audit cleared 3,210,999 slab, frame and platform samples per tier. Existing ground audit hits elsewhere remain. The gallery below shows this build.
+The full audit on this build cleared 3,073,904 slab samples per tier. The 150 m audit cleared 3,210,999 slab, frame and platform samples per tier. Existing ground audit hits elsewhere remain. The rebased build `7cafeb196` repeated both results and passed all ten replay checks. The gallery below shows the rebased scene.
 
 ## Complete footprint and Lab integration
 
@@ -130,7 +130,7 @@ The upper four lines use 371,748 / 534,632 additional buffer bytes. The last lin
 
 ### Geometry at the first south proof
 
-These figures and the gallery precede the latest Lab revisions and the arena exit. The revised apartment alone now costs 1,471 Low triangles in two draws, down 1,528, and 9,795 High in three. Its packed Low near geometry fell from 161,946 to 79,434 bytes.
+These figures precede the latest Lab revisions and the arena exit. The revised apartment alone now costs 1,471 Low triangles in two draws, down 1,528, and 9,795 High in three. Its packed Low near geometry fell from 161,946 to 79,434 bytes.
 
 | New geometry at near range | Low triangles | High triangles |
 | --- | ---: | ---: |
@@ -159,7 +159,7 @@ The only 2,681 changed RGB pixels lie in the performance overlay (x 42–350, y 
 
 [At the bridge, March 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7911702,-84.3927724&heading=244&pitch=2&fov=100) · [Looking toward the office base from Fowler](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7908171,-84.3932333&heading=270&pitch=2&fov=100) · [Market at the houses](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7901786,-84.3951478&heading=40&pitch=2&fov=100). See the [south survey](atlantic-deck-south.md) for the other angles.
 
-High City views on `2ae456581`, 28 December 2026 at 14:00 and 22:00 Eastern, clear, 1440 × 900. The Yards and 171 models are temporary. Bridge shafts, caps and braces are separate work.
+High City views on `7cafeb196`, 28 December 2026 at 14:00 and 22:00 Eastern, clear, 1440 × 900. The Yards and 171 models are temporary. Bridge shafts, caps and braces are separate work.
 
 | Camera | Day | Night |
 | --- | --- | --- |
@@ -194,6 +194,7 @@ The following intervals are from the local execution log. The timed price and th
 | Owner probes, first during load and then settled | 20:17:52–20:18:02, 20:18:05–20:18:44 |
 | Rebased off build, tests, bake and matched northeast proof | 20:19:38–20:20:56 |
 | Rebased production archive, negative flag check and 90 focused tests | 20:21:54–20:22:14 |
+| Rebased replay, 60 City renders and full and near audits | 20:23:07–20:26:52 |
 
 The north and east snapshot `aee65d910` passed TypeScript and 32 focused tests. The south extension `0b443a984` reproduces the combined tree exactly. On the combined City the 150 m audit found zero intersections at both tiers. Each tier sampled 3,073,904 points on the two slabs, 132,583 on the garage frame and 4,512 on the store platform including its underside. Five Low contacts had remained after the first cut. Carrying it 2 m north to z −4280 aligned it with a terrain grid line. The correction used the same triangle and buffer counts.
 
@@ -232,7 +233,7 @@ The first window ran 15:16–15:32 Eastern. It stopped before the candidate nigh
 
 ## City review
 
-Captured in City with clear weather, 28 December 2026 at 14:00 and 22:00 Eastern, speed zero, 1440 × 900. The gallery shows combined head `2ae456581` with the apartment `bdbe299de`, store `de2012e40` and cinema `0958a400e`. North and east are at `aa02e33e1`. The combined view includes the south extension and both sides of 17th Street. The office buildings at the bridge are temporary. For the north prototype without these models see commit `1e63b66dc`.
+Captured in City with clear weather, 28 December 2026 at 14:00 and 22:00 Eastern, speed zero, 1440 × 900. The gallery shows combined head `7cafeb196` with the apartment `bdbe299de`, store `de2012e40` and cinema `0958a400e`. North and east are at `bcd6ce15c`. The combined view includes the south extension and both sides of 17th Street. The office buildings at the bridge are temporary. For the north prototype without these models see commit `1e63b66dc`.
 
 | Camera and reference | Low day | Low night | High day | High night |
 | --- | --- | --- | --- | --- |
