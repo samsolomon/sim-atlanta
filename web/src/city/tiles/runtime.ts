@@ -5,7 +5,7 @@ import { geometry, place, shared, unpack } from './upload';
 import { roadCost, StripRoad } from './strip-road';
 import { railCut } from './north-track';
 import { yieldArmourCoarse } from './armour-ground';
-import { NearTrees, readGrove, treeCap, treeCost, type Grove } from './near-trees';
+import { NearTrees, OPEN_CAP, readGrove, treeCap, treeCost, type Grove } from './near-trees';
 import { decodeStyles } from './paint';
 import { Street, streetCost } from './street';
 import { RailArea } from './rail-area';
@@ -293,14 +293,16 @@ export class StripRuntime {
     // screen if even the light form cannot be staged.
     const view = !overview && this.host.packing ? this.treeView : undefined;
     const tier = this.selection.tier;
-    let cap = 0;
+    let cap = 0, open = false;
     // Taken before the trees, so they give way to it.
     const lit = !overview && !!this.host.packing;
     if (lit) Object.assign(resident,sum([resident,streetCost(tier)]));
     if (view) {
       const count = items.reduce((n,item,i)=>n+(tier==='high' && i<2 ? 2304 : item.row.crowns),0);
-      if (rows.some(r=>r.coverage[3]===strip.mask[3]))
-        cap = treeCap(this.selection,sum([resident,cost(extra)]),count);
+      // The join band as before. Away from it, High alone upgrades the nearest trees.
+      open = tier==='high' && !rows.some(r=>r.coverage[3]===strip.mask[3]);
+      if (open || rows.some(r=>r.coverage[3]===strip.mask[3]))
+        cap = Math.min(open ? OPEN_CAP : Infinity, treeCap(this.selection,sum([resident,cost(extra)]),count));
       Object.assign(resident,sum([resident,treeCost(count,cap,tier)]));
     }
     const peak = sum([resident, cost(extra)]);
@@ -424,7 +426,7 @@ export class StripRuntime {
           }
           if (!this.parents) throw Error('Strip backing lost');
           if (view) {
-            trees = new NearTrees(groves,group,this.host.masses,view.camera,tier,cap,areas);
+            trees = new NearTrees(groves,group,this.host.masses,view.camera,tier,cap,areas,undefined,open);
             trees.setSeason(this.nearDay);
             this.trees = trees;
             view.changed();

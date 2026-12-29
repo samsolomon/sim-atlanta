@@ -77,26 +77,34 @@ export function treeCap(selection: Selection, stage: Cost, count: number) {
   return cap;
 }
 
+/** High, away from the join: the nearest trees of the sharp squares take City's tree, at most
+ * this many, which is 80,000 triangles (+287 each). Low keeps the join band only. */
+export const OPEN_CAP = 278;
+/** They thin out between these depths from the camera, as the join band thins out northward. */
+const OPEN_FAR = 700, OPEN_FADE = 250;
+/** Rank again once the camera has moved this far inside the same squares. */
+const RERANK_M = 80;
+
 const point = /* @__PURE__ */ new Vector3();
-export function priority(t: Pick<Tree,'x'|'y'|'z'|'h'|'r'>, camera: PerspectiveCamera) {
+export function priority(t: Pick<Tree,'x'|'y'|'z'|'h'|'r'>, camera: PerspectiveCamera, open = false) {
   const north = -6500-t.z;
-  if (north<0 || north>=300) return 0;
+  if (north<0 || (!open && north>=300)) return 0;
   point.set(t.x,t.y+.65*t.h,t.z).applyMatrix4(camera.matrixWorldInverse);
   // At a given view, projected radius is proportional to r/depth.
   // Prefer visible crowns without a hard screen edge. Stagger the falloff
   // so the last upgrades are scattered through the smaller crowns.
   const depth = Math.max(20,-point.z);
   const off = Math.hypot(point.x,point.y,Math.max(0,point.z));
-  const taper = smooth((300-north)/170);
+  const taper = open ? smooth((OPEN_FAR-depth)/OPEN_FADE) : smooth((300-north)/170);
   // Even a sparse leaf with room for every tree should fade out gradually.
   if (taper * t.r < 2 * cellRandom(t.x,t.z+51)) return 0;
   return t.r / (depth+2*off) * taper * (.75+.5*cellRandom(t.x+92,t.z));
 }
 
-function hostTrees(picked: Tree[], tier: Tier, areas: Map<string,RailArea>) {
+function hostTrees(picked: Tree[], tier: Tier, areas: Map<string,RailArea>, open: boolean) {
   // One small, flat tree-only World. Placement already has surveyed canopy
   // heights, so no heightfield covering the entire strip is needed.
-  const bounds = {minX:-1002,maxX:3502,minZ:-6802,maxZ:-6498};
+  const bounds = {minX:-1002,maxX:3502,minZ:open ? -11302 : -6802,maxZ:-6498};
   class StripWorld extends World {
     // Reuse the full buffers. Recompute even on the same day, including
     // trunks that were last drawn in a different season.
@@ -128,33 +136,55 @@ function hostTrees(picked: Tree[], tier: Tier, areas: Map<string,RailArea>) {
 }
 
 export class NearTrees {
-  private readonly world?: ReturnType<typeof hostTrees>;
-  private readonly ranked: Tree[];
+  private world?: ReturnType<typeof hostTrees>;
+  private ranked: Tree[] = [];
   private holdUntil: number;
+  private eye = new Vector3();
   private readonly veil;
   private readonly group: Group;
   private day = -1;
-  constructor(private groves: Grove[], group: Group, material: Material, camera: PerspectiveCamera,
-      private tier: Tier, private cap: number, areas: Map<string,RailArea>, now = performance.now()) {
+  constructor(private groves: Grove[], group: Group, private material: Material, private camera: PerspectiveCamera,
+      private tier: Tier, private cap: number, private areas: Map<string,RailArea>, now = performance.now(),
+      private open = false) {
     this.holdUntil = now + 500;
-    const trees = groves.flatMap(g=>g.trees);
-    for (const t of trees) t.score = priority(t,camera);
-    const picked = this.ranked = trees.filter(t=>t.score>0).sort((a,b)=>b.score-a.score || a.x-b.x || a.z-b.z).slice(0,cap);
-    for (const t of picked) t.detailed = true;
     this.group = group;
-    this.veil = winterVeil(trees.length, 5);
+    this.veil = winterVeil(groves.reduce((n,g)=>n+g.trees.length,0), 5);
     this.veil.name = 'strip winter veils';
     this.veil.count = 0;
-    if (picked.length) {
-      this.world = hostTrees(picked,tier,areas);
-      this.world.group.name = 'strip detailed trees';
-      group.add(this.world.group);
-    }
     group.add(this.veil);
-    // Match City's clipping variant, including the shadow pass.
-    const clip = (m: Material) => { m.clippingPlanes = material.clippingPlanes; m.clipShadows = true; };
-    clip(this.veil.material);
-    this.world?.group.traverse(o=>{ if ((o as Mesh).isMesh) clip((o as Mesh).material as Material); });
+    this.clip(this.veil.material);
+    this.pick();
+  }
+
+  // Match City's clipping variant, including the shadow pass.
+  private clip(m: Material) {
+    m.clippingPlanes = this.material.clippingPlanes;
+    m.clipShadows = true;
+  }
+
+  private pick() {
+    this.eye.copy(this.camera.position);
+    const trees = this.groves.flatMap(g=>g.trees);
+    for (const t of trees) { t.score = priority(t,this.camera,this.open); t.detailed = false; }
+    const picked = this.ranked = trees.filter(t=>t.score>0)
+      .sort((a,b)=>b.score-a.score || a.x-b.x || a.z-b.z).slice(0,this.cap);
+    for (const t of picked) t.detailed = true;
+    this.world?.group.removeFromParent();
+    this.world?.dispose();
+    this.world = picked.length ? hostTrees(picked,this.tier,this.areas,this.open) : undefined;
+    if (!this.world) return;
+    this.world.group.name = 'strip detailed trees';
+    this.group.add(this.world.group);
+    this.world.group.traverse(o=>{ if ((o as Mesh).isMesh) this.clip((o as Mesh).material as Material); });
+  }
+
+  /** Away from the join the pick follows the camera. */
+  private follow() {
+    if (!this.open || this.camera.position.distanceTo(this.eye) < RERANK_M) return;
+    this.pick();
+    const day = this.day;
+    this.day = -1;
+    if (day >= 0) this.setSeason(day);
   }
 
   get detailCount() { return this.world?.trees.length ?? 0; }
@@ -164,6 +194,7 @@ export class NearTrees {
   // stay on their own tickets. A refused claim keeps its cheap model until
   // the next attempt. No callback or polling is needed on today's board.
   share(visibleTriangles: () => number, now: number) {
+    this.follow();
     const claim = visibleTriangles(), unit = upgrade[this.tier];
     if (!Number.isSafeInteger(claim) || claim < 0) throw Error('Invalid visible model cost');
     const room = ringTriangles(this.cap,this.tier) - claim;
