@@ -144,6 +144,13 @@ export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: 
     quad(body, [x1, y(win.sill), proud], [x1, y(win.spring), proud], [x1, y(win.spring), front], [x1, y(win.sill), front], [side, 0, 0], TRIM);
   }
 
+  // Where each piece of the body ends. The white placeholder and the far board give a mesh one mass
+  // unless told otherwise; one for the arch wall, vault, marquee and flanks together would stand at
+  // crest height over the whole frontage.
+  const cuts: number[] = [];
+  const cut = () => cuts.push(body.pos.length / 3);
+  cut();
+
   // The barrel vault over the entrance bay, its glazed end facing the street.
   const bx0 = Math.min(...bay.map(p => p[0])), bx1 = Math.max(...bay.map(p => p[0]));
   const bz = Math.max(...bay.map(p => p[1]));
@@ -168,6 +175,8 @@ export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: 
     quad(body, [vx + nx, spring + ny, bz + 0.06], [x + nx, v + ny, bz + 0.06],
       [x - nx, v - ny, bz + 0.06], [vx - nx, spring - ny, bz + 0.06], [0, 0, 1], FRAME);
   }
+
+  cut();
 
   // The curved marquee: the mapped front of its part, hung clear of the entrance. That is the ring
   // from its west end to its east end by the street side; the notched back is the other way round.
@@ -229,9 +238,11 @@ export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: 
   };
   // The flanks are the theatre's own, so they are drawn whole, roofs included.
   for (const [i, id] of flankIds.entries()) {
+    cut();
     walls(id, FLANK, 0, () => true);
     flat(body, flanks[i]!, floor + site.parts!.find(p => p.id === id)!.h, ROOF);
   }
+  cut();
   // The rest of the frontage keeps its shell geometry; blank stucco covers its small windows.
   const inFront = ([x, z]: P2) => x >= frontage.west && x <= frontage.east && z >= frontage.north;
   for (const id of neighbourIds) walls(id, STUCCO, 0.08, (a, b) => inFront(a) && inFront(b));
@@ -246,10 +257,15 @@ export function createRegalFront(buildings: VBuilding[], site: VBuilding, grid: 
       new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive, emissiveIntensity: 0 }));
     mesh.castShadow = lamps.castShadow;
     mesh.receiveShadow = lamps.receiveShadow;
+    mesh.userData.noMass = true;
     built.group.add(mesh);
     return mesh;
   };
   const glazing = lit(glass, '#ffb366'), video = lit(screen, SCREEN);
+  lamps.userData.noMass = true;
+  // One mesh still, with one mass for each piece; the covering panels after the last cut stand on
+  // shell parts that already have their own.
+  built.group.children[0].userData.massSpans = cuts.map((to, i) => [i ? cuts[i - 1] : 0, to]);
   return {
     group: built.group,
     buildings: buildings.map(b => b === site ? { ...b, parts: b.parts!.map((p): VBuildingPart => theatreParts.has(p.id) ? { ...p, replaced: true } : p) } : b),

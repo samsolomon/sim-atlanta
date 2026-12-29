@@ -6,6 +6,7 @@ import type { TerrainCity } from '../terrain/transport-data';
 import { pointInRing } from '../vignette/geom';
 import { World, type VBuilding } from '../vignette/world';
 import { midtownFoundations } from './midtown-foundations';
+import { boxesFromObject } from './far-board';
 import { createRegalFront, frontDims, theatreParts } from './regal-front';
 import { createRegalSign, regalBaseNavd88M, regalParentId, setRegalClock, southFaceZ } from './regal-sign';
 
@@ -71,6 +72,21 @@ describe.each([['low', 500], ['high', 1500]] as const)('Regal theatre front, %s'
     expect(after.parts!.map(p => p.id)).toEqual(site.parts!.map(p => p.id));
     expect(after.parts!.filter(p => p.replaced).map(p => p.id).sort()).toEqual([...theatreParts].sort());
     expect(front.buildings.filter(b => b.id !== regalParentId)).toEqual(buildings.filter(b => b !== site));
+  });
+
+  // The white placeholder shows these masses until the row mounts, so a tall one out over the low
+  // frontage would visibly shrink (it did: one mass at crest height from flank to flank).
+  it('gives the placeholder masses that stay as low as what mounts', () => {
+    const masses = boxesFromObject(front.group, front.group, 3, true);
+    const south = (b: (typeof masses)[number]) => b.cz + Math.abs(b.ux) * b.hz + Math.abs(b.uz) * b.hx;
+    const crest = frontDims.datumNavd88M - zero + frontDims.parapet.crest;
+    expect(Math.max(...masses.map(b => b.y1))).toBeCloseTo(crest, 1);
+    for (const b of masses) {
+      // Only the arch wall, well back from the street, stands above the vault.
+      if (b.y1 > regalBaseNavd88M - zero + frontDims.marquee.top + frontDims.vault.rise + 0.1) expect(south(b)).toBeLessThan(-4413);
+      // Out at the marquee's lip nothing stands above the marquee.
+      if (south(b) > -4402) expect(b.y1).toBeLessThanOrEqual(regalBaseNavd88M - zero + frontDims.marquee.top + 0.1);
+    }
   });
 
   it('puts its lights out with the cinema', () => {

@@ -61,6 +61,17 @@ The front draws 417 triangles on Low and 549 on High (caps 500 and 1,500). In he
 
 This is the priced +1 draw. The arch glass and the screen keep the same shadow flags as the lamps, so the landmark batch draws all three as one with a light of their own each. `pnpm test:perf` was not run.
 
+### White stand-in
+
+Before the row mounts, City shows white masses, one for each landmark mesh. The front's one wall mesh made a single block at crest height (301.6 m) from flank to flank, out to the marquee's lip, which then shrank on mounting. The mesh now lists `massSpans` (`far-board.ts` reads them; meshes without the list behave as before), so the arch wall, vault, marquee and each flank get their own mass, and the panels and lamps add none. It is still one mesh, so draws are unchanged. The arch wall's mass is still a plain block to the crest, above the stepped shoulders.
+
+Low, `?view=city&q=low&open=board&clean` with the East oblique camera below, after the placeholder bake; the white stills add `&placeholderfade=brookwood-south:0`:
+
+| Stand-in | Mounted |
+| --- | --- |
+| ![](../log/regal-sign/stand-in-white-day.jpg) | ![](../log/regal-sign/stand-in-row-day.jpg) |
+| ![](../log/regal-sign/stand-in-white-night.jpg) | ![](../log/regal-sign/stand-in-row-night.jpg) |
+
 ## Matched cameras
 
 High, 1280 × 800 (the matched views are 1280 × 963), `?view=city&q=high&speed=0&clean&weather=clear&dev&mindist=20&t=<time>`, times 14:00, 17:40, 22:00 on 2026-12-14 and 00:30 on 2026-12-15 (all −05:00). Then in the console, `__setView(...)` and `camera.setViewOffset` to centre the aim point:
@@ -122,8 +133,8 @@ After dark the arch glass has a faint warm glow. The screen is a sunlit colour b
 
 ## Checks
 
-`regal-front.test.ts` holds the triangle caps, the arch height, the clear space in front of the sign, the marquee on the mapped front edge (the old trace fails it by 5.4 m at x −427), no generic window wall seen from 19th between the blade and the east corner, the lamps' hours, the shared flags that keep the lit meshes in one draw, both deck cases, and that the shell's walls and rooftop units outside the replaced parts are where they were (a mutation that skips the replaced parts' random draws fails it). `web/tests/regal-midnight.test.ts` runs a real City across midnight and fails if `setRegalClock` is removed from `city.ts`. With `regal-sign`, `building-parts` and `skin-footprint`, 38 tests pass, and `tsc --noEmit` passes. No timed run was made.
+`regal-front.test.ts` holds the triangle caps, the arch height, the clear space in front of the sign, the marquee on the mapped front edge (the old trace fails it by 5.4 m at x −427), no generic window wall seen from 19th between the blade and the east corner, the lamps' hours, stand-in masses no taller over the street side than what mounts, the shared flags that keep the lit meshes in one draw, both deck cases, and that the shell's walls and rooftop units outside the replaced parts are where they were (a mutation that skips the replaced parts' random draws fails it). `web/tests/regal-midnight.test.ts` runs a real City across midnight and fails if `setRegalClock` is removed from `city.ts`. With `regal-sign`, `building-parts` and `skin-footprint`, 39 tests pass, and `tsc --noEmit` passes. No timed run was made.
 
 ## Review
 
-The coordinator's Codex round on c48632daa found two faults, both fixed: the marquee band traced through the footprint's rear corners, and a browser test that could hang on a closed debug socket. Round 2 on f360be24a found that the rooftop test ignored instance placement and that the front was 4 draws over its price; both are fixed in the commit that adds this sentence, which no review has seen. Earlier, on the sign: `pnpm review` (Codex, gpt-6.2-sol), two rounds, both with one confirmed finding, both fixed. Round 1 on 14b02a718: the sign could stay lit past a simulated midnight (fixed in da6d14b69). Round 2 on da6d14b69: the deploy note omitted the bake (fixed in the commit that adds this section, which changes only this file and was not reviewed again).
+The coordinator's Codex round on c48632daa found two faults, both fixed: the marquee band traced through the footprint's rear corners, and a browser test that could hang on a closed debug socket. Round 2 on f360be24a found that the rooftop test ignored instance placement and that the front was 4 draws over its price; both are fixed in 7c03c87ca. Codex checked 7c03c87ca and raised one plausible point, the white stand-in's height; it was real and is fixed above, which no review has seen. Earlier, on the sign: `pnpm review` (Codex, gpt-6.2-sol), two rounds, both with one confirmed finding, both fixed. Round 1 on 14b02a718: the sign could stay lit past a simulated midnight (fixed in da6d14b69). Round 2 on da6d14b69: the deploy note omitted the bake (fixed in the commit that adds this section, which changes only this file and was not reviewed again).

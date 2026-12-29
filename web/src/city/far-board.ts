@@ -228,12 +228,15 @@ export function boxesFromObject(root: Object3D, container: Object3D, minHeight =
     if (!p || p.count < 3) return;
     const color = (mat as { color?: { r: number; g: number; b: number } }).color;
     const nrm = m.geometry.getAttribute('normal');
+    // One mesh, one mass, unless it lists `massSpans`: vertex ranges that each take their own, and
+    // anything outside them none.
+    const massOf = ([from, to]: [number, number]) => {
     const xs: number[] = [], zs: number[] = [], ys: number[] = [];
     let y0 = Infinity, y1 = -Infinity;
     const wall = [0, 0, 0, 0], roof = [0, 0, 0, 0];
     const nv = new Vector3();
-    const step = Math.max(1, Math.floor(p.count / 600));
-    for (let i = 0; i < p.count; i += step) {
+    const step = Math.max(1, Math.floor((to - from) / 600));
+    for (let i = from; i < to; i += step) {
       v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
       xs.push(v.x); zs.push(v.z); ys.push(v.y);
       if (v.y < y0) y0 = v.y; if (v.y > y1) y1 = v.y;
@@ -298,6 +301,8 @@ export function boxesFromObject(root: Object3D, container: Object3D, minHeight =
       out.push(k === 0 ? withRing(box, whole.hull) : box);
       below = box.y1;
     }
+    };
+    ((m.userData.massSpans as [number, number][] | undefined) ?? [[0, p.count]]).forEach(massOf);
   });
   return out;
 }
