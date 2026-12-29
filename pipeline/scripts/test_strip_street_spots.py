@@ -35,6 +35,23 @@ class StreetSpots(unittest.TestCase):
         [controller] = s.signals(cross, lambda x, z: True, [(0, -7000)])
         self.assertEqual(sorted(h[3] for h in controller['heads']), [0, 0, 1, 1])
 
+    def test_no_post_on_a_median_or_beside_another_road(self):
+        dual = [way([(0, -7000 - k), (400, -7000 - k)], oneway=1) for k in (0, 15)]
+        kerb = s.kerbside(dual)
+        spots = s.lamps(dual, lambda x, z: True, kerb)
+        self.assertTrue(spots)
+        self.assertTrue(all(z > -7000 or z < -7015 for _, z, _ in spots))
+        self.assertFalse(kerb(100, -7007.3, dual[0], 4))
+        # The next piece of the same street is not another road.
+        ends = [way([(0, -7000), (100, -7000)]), way([(100, -7000), (200, -7000)])]
+        self.assertTrue(s.kerbside(ends)(100, -6993.3, ends[0], 4))
+
+    def test_one_head_per_spot_and_the_nearer_controller_keeps_it(self):
+        shared = [10.0, 0.0, 0, 0]
+        kept = s.one_head_each([dict(key='b', at=(30, 0), heads=[shared]),
+                                dict(key='a', at=(0, 0), heads=[list(shared), [-10.0, 0.0, 0, 0]])])
+        self.assertEqual([(c['key'], len(c['heads'])) for c in kept], [('a', 2)])
+
 
 if __name__ == '__main__':
     unittest.main()

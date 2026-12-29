@@ -145,6 +145,63 @@ def blockers(ways, rings):
     return clear
 
 
+# Roads a post keeps well back from unless it stands on their own kerb: junction corners,
+# splitter islands and medians are too narrow to read as anything but road.
+CARRIAGEWAYS = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified')
+
+
+def kerbside(ways):
+    """kerb(x, z, road, margin): no carriageway edge within margin metres, bar the road the
+    post stands beside and the straight pieces it runs on into."""
+    carriageways = [r for r in ways if r['cls'] in CARRIAGEWAYS]
+    grid, ends, own = Grid(), {}, {}
+    for road in carriageways:
+        reach = road['width'] / 2 + 5
+        for a, b in zip(road['line'].pts, road['line'].pts[1:]):
+            grid.add((a, b, road['width'] / 2, id(road)), min(a[0], b[0]) - reach, min(a[1], b[1]) - reach,
+                     max(a[0], b[0]) + reach, max(a[1], b[1]) + reach)
+        for at in (0, -1):
+            u, v = road['line'].pts[at]
+            ends.setdefault((round(u), round(v)), []).append((road, at))
+
+    def onward(road):
+        """Pieces that carry straight on from either end, three deep."""
+        if id(road) not in own:
+            found, edge = {id(road)}, [road]
+            for _ in range(3):
+                nexts = []
+                for piece in edge:
+                    for at, sign in ((0, -1), (-1, 1)):
+                        u, v = piece['line'].pts[at]
+                        *_, dx, dz = piece['line'].at(0 if at == 0 else piece['line'].length)
+                        for other, end in ends.get((round(u), round(v)), ()):
+                            if id(other) in found:
+                                continue
+                            *_, p, q = other['line'].at(0 if end == 0 else other['line'].length)
+                            if (p * dx + q * dz) * sign * (1 if end == 0 else -1) > .87:
+                                found.add(id(other))
+                                nexts.append(other)
+                edge = nexts
+            own[id(road)] = found
+        return own[id(road)]
+
+    def open_behind(x, z):
+        """A splitter island or a median has road on opposite sides: a kerb leaves at least
+        a third of the compass clear for 6 m."""
+        hit = []
+        for k in range(16):
+            u, v = math.cos(k * math.tau / 16), math.sin(k * math.tau / 16)
+            hit.append(any(seg_distance(x + u * r, z + v * r, a, b) < half
+                           for r in (2, 4, 6) for a, b, half, _ in grid.at(x + u * r, z + v * r)))
+        return any(not any(hit[(k + i) % 16] for i in range(5)) for k in range(16))
+
+    def kerb(x, z, road, margin):
+        mine = onward(road)
+        return open_behind(x, z) and not any(key not in mine and seg_distance(x, z, a, b) - half < margin
+                       for a, b, half, key in grid.at(x, z))
+    return kerb
+
+
 def heading(dx, dz):
     """Rotation about +y that turns local +z along (dx, dz), in whole degrees."""
     return round(math.degrees(math.atan2(dx, dz))) % 360
@@ -159,7 +216,7 @@ def other_treads(features):
             yield dict(line=Line([xz(*c) for c in g['coordinates']]), width=4)
 
 
-def lamps(ways, clear):
+def lamps(ways, clear, kerb=lambda *_: True):
     """Midtown's rule: streets every 28 m on alternating sides. GA 400 every 50 m on the
     outer shoulder of each carriageway, because MARTA runs in its median."""
     ga = [r for r in ways if r['cls'] == 'motorway' and r['name'] == GA400 and not r['link']]
@@ -177,7 +234,8 @@ def lamps(ways, clear):
             x, z, dx, dz = road['line'].at(s)
             on_ground = not any(a <= s <= b for a, b in road['off'])
             s += 50 if highway else 28
-            sides = (side,)
+            # The far kerb when this side is a median or a corner.
+            sides = (side, -side)
             side = -side
             if not on_ground:
                 continue
@@ -190,10 +248,11 @@ def lamps(ways, clear):
                 sides = (max((1, -1), key=median),)
             for k in sides:
                 px, pz = x - dz * offset * k, z + dx * offset * k
-                if not clear(px, pz) or not free(px, pz):
+                if not clear(px, pz) or not kerb(px, pz, road, 4) or not free(px, pz):
                     continue
                 taken.add((px, pz), px - 14, pz - 14, px + 14, pz + 14)
                 spots.append([round(px, 1), round(pz, 1), heading(dz * k, -dx * k)])
+                break
     return spots
 
 
@@ -247,7 +306,7 @@ def approach(streets, road, s, direction, back):
         _, road, s, direction = best
 
 
-def signals(ways, clear, points):
+def signals(ways, clear, points, kerb=lambda *_: True):
     """One head per approach arm of each mapped controller on the three main roads.
     Axis 0 is the busiest road and arms within 45 degrees of it; the rest are axis 1."""
     streets = [r for r in ways if r['cls'] in (*LIT, 'tertiary') and not r['link']]
@@ -266,43 +325,68 @@ def signals(ways, clear, points):
             for travel in (1, -1):
                 if piece['oneway'] and piece['oneway'] != travel:
                     continue
-                found = approach(streets, piece, at, travel, 14)
-                if not found:
+                stops = []
+                # Further back, or nearer, when the first stop has no kerb to stand on.
+                for setback in (14, 18, 24, 30, 10):
+                    found = approach(streets, piece, at, travel, setback)
+                    if not found:
+                        continue
+                    road, back, direction = found
+                    if any(a <= back <= b for a, b in road['off']):
+                        continue
+                    x, z, dx, dz = road['line'].at(back)
+                    stops.append((x, z, dx * direction, dz * direction, road))
+                if not stops:
                     continue
-                road, back, direction = found
-                if any(a <= back <= b for a, b in road['off']):
+                x, z, dx, dz, _ = stops[0]
+                if any(dx * u + dz * v > .87 and math.hypot(x - ax, z - az) < 8
+                       for (ax, az, u, v, _), *_ in arms):
                     continue
-                x, z, dx, dz = road['line'].at(back)
-                dx, dz = dx * direction, dz * direction
-                if any(dx * u + dz * v > .87 and math.hypot(x - ax, z - az) < 8 for ax, az, u, v, *_ in arms):
-                    continue
-                arms.append((x, z, dx, dz, road['width']))
+                arms.append(stops)
         if not arms:
             continue
-        rx, rz = arms[0][2], arms[0][3]
+        rx, rz = arms[0][0][2], arms[0][0][3]
         heads = []
-        for x, z, dx, dz, width in arms:
+        for stops in arms:
             # On the approach's right, beyond the kerb, facing the oncoming driver.
-            for extra in (1.0, 3.0, 5.0):
-                px, pz = x - dz * (width / 2 + extra), z + dx * (width / 2 + extra)
-                if clear(px, pz):
+            for x, z, dx, dz, road, extra in ((*stop, extra) for stop in stops for extra in (2.0, 3.0, 1.0)):
+                offset = road['width'] / 2 + extra
+                px, pz = x - dz * offset, z + dx * offset
+                if clear(px, pz) and kerb(px, pz, road, 2.5):
                     heads.append([round(px, 1), round(pz, 1), heading(-dx, -dz),
                                   0 if abs(dx * rx + dz * rz) >= math.cos(math.pi / 4) else 1])
                     break
         if heads:
             out.append(dict(volume=sum(VOLUME[n] for n in names), key=f'{round(cx)},{round(cz)}',
-                            heads=heads[:4]))
+                            at=(cx, cz), heads=heads))
     out.sort(key=lambda c: (-c['volume'], c['key']))
-    return [dict(key=c['key'], heads=c['heads']) for c in out]
+    return one_head_each(out)
+
+
+def one_head_each(controllers):
+    """Two controllers can reach the same stop line. The nearer keeps the head (then the key),
+    so no spot shows two phases."""
+    claims = sorted((math.dist(c['at'], h[:2]), c['key'], n, i) for n, c in enumerate(controllers)
+                    for i, h in enumerate(c['heads']))
+    kept, won = [], set()
+    for _, _, n, i in claims:
+        spot = controllers[n]['heads'][i][:2]
+        if not any(math.dist(spot, other) < 2 for other in kept):
+            kept.append(spot)
+            won.add((n, i))
+    result = [dict(key=c['key'], heads=[h for i, h in enumerate(c['heads']) if (n, i) in won][:4])
+              for n, c in enumerate(controllers)]
+    return [c for c in result if c['heads']]
 
 
 def build(features, rings, points, lid):
     ways = list(roads(features))
     clear = blockers([*ways, *other_treads(features)], [*rings, lid])
+    kerb = kerbside(ways)
     return dict(about='Buckhead street lamp and signal spots: [x, z, heading degrees(, signal axis)]. '
                       'Generated by pipeline/scripts/strip_street_spots.py. Lamps illustrative; signal '
                       'places from OpenStreetMap (ODbL), posts and timing illustrative.',
-                lamps=lamps(ways, clear), signals=signals(ways, clear, points))
+                lamps=lamps(ways, clear, kerb), signals=signals(ways, clear, points, kerb))
 
 
 def main(raw):

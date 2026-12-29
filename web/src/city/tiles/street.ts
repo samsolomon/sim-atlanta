@@ -30,6 +30,7 @@ const SIDES = { low: 4, high: 5 };
 const HEAD_TRIANGLES = 24;
 const REFILL_M = 40;
 // Pure, so the switch-off build can drop the module.
+const DAY_LAMP = /* @__PURE__ */ new Color('#8a8f94'), WARM_LAMP = /* @__PURE__ */ new Color('#ffe2a8');
 const PHASE = {
   red: /* @__PURE__ */ new Color('#ff3b30'),
   amber: /* @__PURE__ */ new Color('#ffb020'),
@@ -49,7 +50,7 @@ function part(g: BufferGeometry, colour: string, style: number): Part {
 function templates(tier: Tier) {
   return {
     post: part(new CylinderGeometry(0.12, 0.16, 7, SIDES[tier], 1, true).translate(0, 3.5, 0), '#4a4f55', -1),
-    lamp: part(new BoxGeometry(0.5, 0.25, 1.4).translate(0, 7, 0), '#8a8f94', -4),
+    lamp: part(new BoxGeometry(0.5, 0.25, 1.4).translate(0, 7, 0), '#8a8f94', -5),
     mast: part(new BoxGeometry(0.22, 5.2, 0.22).translate(0, 2.6, 0), '#3d4247', -1),
     head: part(new BoxGeometry(0.5, 1.2, 0.45).translate(0, 5.6, 0), '#ff3b30', -5),
   };
@@ -83,6 +84,8 @@ export class Street {
   private readonly base;
   private readonly index;
   private heads: { first: number; key: string; axis: 0 | 1; shown: string }[] = [];
+  private lit: number[] = [];
+  private night = 0;
   private at?: [number, number];
 
   constructor(private readonly tier: Tier, material: Material,
@@ -147,9 +150,10 @@ export class Street {
       for (let k = 0; k < p.index.length; k++) this.index.array[i++] = first + p.index[k];
       return first;
     };
+    this.lit = [];
     for (const { item: [u, w, a], y } of this.nearest(this.source.lamps, l => [l[0], l[1]], x, z, cap.lamps)) {
       add(this.t.post, u, y, w, a);
-      add(this.t.lamp, u, y, w, a);
+      this.lit.push(add(this.t.lamp, u, y, w, a));
     }
     const heads = this.source.signals.flatMap(c => c.heads.map(head => ({ head, key: c.key })));
     this.heads = this.nearest(heads, h => [h.head[0], h.head[1]], x, z, cap.heads).map(({ item: { head, key }, y }) => {
@@ -176,12 +180,26 @@ export class Street {
     return sphere;
   }
 
-  /** Call each frame with the camera target and the scene clock in seconds. */
-  update(x: number, z: number, seconds: number) {
+  /** The lamp heads take Midtown's warm colour as night falls (the heads emit their own tint). */
+  private warm() {
+    const c = DAY_LAMP.clone().lerp(WARM_LAMP, this.night), count = vertices(this.t.lamp);
+    for (const first of this.lit)
+      for (let v = first; v < first + count; v++) this.colour.setXYZ(v, c.r, c.g, c.b);
+    this.colour.needsUpdate = true;
+  }
+
+  /** Call each frame with the camera target, the scene clock in seconds and how dark it is (0 to 1). */
+  update(x: number, z: number, seconds: number, night = 0) {
+    // In eighths, so dusk uploads a handful of times.
+    const dark = Math.round(night * 8) / 8;
+    let repaint = dark !== this.night;
+    this.night = dark;
     if (!this.at || Math.hypot(x - this.at[0], z - this.at[1]) > REFILL_M) {
       this.at = [x, z];
       this.fill(x, z);
+      repaint = true;
     }
+    if (repaint) this.warm();
     for (const head of this.heads) {
       const phase = signalPhase(head.key, head.axis, seconds);
       if (phase === head.shown) continue;

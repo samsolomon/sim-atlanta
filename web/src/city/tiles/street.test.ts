@@ -33,7 +33,8 @@ describe('strip lamps and signals', () => {
     expect(p.getY(0)).toBeGreaterThanOrEqual(10);
     const colour = street.mesh.geometry.attributes.color;
     const style = street.mesh.geometry.attributes.aStyle;
-    const head = Array.from({ length: style.count }, (_, i) => i).find(i => style.getX(i) === -5)!;
+    // Lamp heads and signal heads are both self-lit; signal heads start full red.
+    const head = Array.from({ length: style.count }, (_, i) => i).find(i => style.getX(i) === -5 && colour.getX(i) === 1)!;
     const seen = new Set<string>();
     for (let t = 0; t < 84; t++) {
       street.update(100, -7500, t);
@@ -56,6 +57,19 @@ describe('strip lamps and signals', () => {
     }
   });
 
+  it('warms the lamp heads at night, as Midtown does', () => {
+    const street = new Street('low', new MeshLambertMaterial(), flat, source);
+    const colour = street.mesh.geometry.attributes.color, style = street.mesh.geometry.attributes.aStyle;
+    street.update(100, -7500, 0, 0);
+    const lamp = Array.from({ length: style.count }, (_, i) => i).find(i => style.getX(i) === -5)!;
+    const day = colour.getZ(lamp);
+    street.update(100, -7500, 1, 1);
+    expect(colour.getX(lamp)).toBeCloseTo(1, 1);
+    expect(colour.getZ(lamp)).toBeGreaterThan(day);
+    expect(colour.getZ(lamp)).toBeLessThan(colour.getY(lamp));
+    expect(colour.getY(lamp)).toBeLessThan(colour.getX(lamp));
+  });
+
   it('keeps the nearest lamps when the cap bites', () => {
     const many: StreetSpots = { lamps: Array.from({ length: 300 }, (_, i) => [i, -7500, 0]), signals: [] };
     const street = new Street('low', new MeshLambertMaterial(), flat, many);
@@ -65,6 +79,11 @@ describe('strip lamps and signals', () => {
     let min = Infinity;
     for (let i = 0; i < street.mesh.geometry.drawRange.count; i++) min = Math.min(min, p.getX(street.mesh.geometry.index!.getX(i)));
     expect(min).toBeGreaterThan(198);
+  });
+
+  it('ships one signal head per spot', () => {
+    const heads = spots.signals.flatMap(c => c.heads);
+    heads.forEach((a, i) => heads.slice(i + 1).forEach(b => expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThanOrEqual(2)));
   });
 
   it('ships spots inside the strip with signals on the main roads', () => {

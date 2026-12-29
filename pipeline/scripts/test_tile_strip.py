@@ -493,11 +493,15 @@ class StreetTest(unittest.TestCase):
     def test_bay_ticks_and_cross_street_lamp_exclusion(self):
         from tile_finish import fixtures
         from tile_paving import streets
-        road=dict(cls='primary',sub=None,raised=False,pts=[(0,20),(40,20)])
+        road=dict(cls='residential',sub=None,raised=False,pts=[(0,20),(40,20)])
         cross=dict(road,pts=[(16,0),(16,40)])
         far=sh.box(300,300,310,310)
         self.assertEqual(len(list(fixtures([road],far,far,[],[]))),1)
         self.assertFalse(any(x==16 for x,_,_ in fixtures([road,cross],far,far,[],[])))
+        # A main street has its own runtime lamps: nothing baked along it or at its corner.
+        main=dict(road,cls='primary')
+        self.assertEqual(list(fixtures([main],far,far,[],[])),[])
+        self.assertEqual(list(fixtures([road,main],far,far,[],[])),[])
         lot=sh.box(0,0,40,40)
         aisle=dict(road,cls='service',sub='parking_aisle')
         _,ink=streets(Image.new('RGB',(41,41)),[aisle],lot,0,0)

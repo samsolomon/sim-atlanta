@@ -96,8 +96,8 @@ export class StripRuntime {
   }
   private street?: Street;
   /** Lamps and signals follow the camera target, and signal heads the scene clock. */
-  updateStreet(x: number, z: number, clockMs: number) {
-    this.street?.update(x,z,(clockMs-Date.UTC(2026,0,1))/1000);
+  updateStreet(x: number, z: number, clockMs: number, night = 0) {
+    this.street?.update(x,z,(clockMs-Date.UTC(2026,0,1))/1000,night);
   }
   private current?: Group;
   armourYard = false;

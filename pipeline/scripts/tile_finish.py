@@ -56,10 +56,15 @@ def fixtures(roads, lots, exclusion, buildings, trees):
     obstacles=sh.STRtree([g for _,g in buildings]+[sh.Point(x,z).buffer(rad) for x,z,_,rad in trees])
     treads=sh.STRtree([sh.LineString(r['pts']).buffer(road_width(r)/2+.25)
                       for r in roads if not r['raised']])
+    # Main streets have their own lamps at runtime (strip_street_spots.py): bake none
+    # along them, nor at their corners.
+    mains=('primary','secondary','trunk')
+    lit=sh.STRtree([sh.LineString(r['pts']).buffer(road_width(r)/2+8)
+                    for r in roads if not r['raised'] and r['cls'] in mains])
     occupied=set()
     for road in roads:
         aisle=road['sub']=='parking_aisle'
-        if road['raised'] or not (aisle or road['cls'] in ('primary','secondary','tertiary','trunk','residential')):
+        if road['raised'] or not (aisle or road['cls'] in ('tertiary','residential')):
             continue
         line=sh.LineString(road['pts'])
         for i,along in enumerate(range(16,int(line.length)-3,38 if aisle else 53)):
@@ -73,6 +78,8 @@ def fixtures(roads, lots, exclusion, buildings, trees):
             key=(int(x//24),int(z//24))
             p=sh.Point(x,z)
             if key in occupied or (aisle and not lots.contains(p)) or exclusion.distance(p)<2:
+                continue
+            if len(lit.query(p,predicate='intersects')):
                 continue
             if len(treads.query(p,predicate='intersects')):
                 continue
