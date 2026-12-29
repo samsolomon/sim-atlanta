@@ -8262,3 +8262,16 @@ A bare red box sat beside the finished entrance: a restaurant block the map give
 ### 2026-12-28 · Phipps Plaza stands in the Buckhead strip
 
 The Lab's mall and three new towers now replace seven generic shells, as one mesh: 96 triangles from far off, 2,104 (Low) inside 1.8 km, one draw, switch still off. The surprise was the strip-off scan: a new module that only computed a ground grid and a map position at load time was enough to survive into the visitor build. Lit windows first came out flat grey against City's blue night; a much warmer glow value from the Lenox work, not yet on this branch, fixed the look in the stills. [Day and night stills](log/phipps-city/match.webp).
+
+## 2026-12-28 · A highway that stopped in the air (#1394)
+
+Midtown's I-85 deck ended at x 1800, the edge of one map square. The next 300 m
+had bridge ways with no heights, so the road kit skipped them and their traffic
+was never drawn. The new stretch is drawn whole by the kit at the levels both
+neighbours share, then cut at the strip edge: 3,347 triangles and no new draws.
+
+What surprised me was the far form. Its first version dropped the painted lines
+to save triangles, and from the square next door the markings stopped dead at
+x 1800, which read like a second break in the road. The lines went back in.
+
+![High, before and after](log/i85-gap/high-before-after.jpg)

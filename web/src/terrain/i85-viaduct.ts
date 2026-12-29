@@ -16,16 +16,14 @@ type Way = (typeof pack.ways)[number];
 /** Where r16's deck ends and these begin. */
 const WEST = 1800;
 const colours = pack.colours.map(name => PAL[name as keyof typeof PAL] as string);
-const LINES = new Set([pack.colours.indexOf('lineWhite'), pack.colours.indexOf('lineYellow')]);
 const ASPHALT = pack.colours.indexOf('asphaltHwy');
 
 /** Draws one way's faces and returns the first vertex of each tread triangle. */
-function add(builder: Builder, way: Way, zero: number, lines: boolean): number[] {
+function add(builder: Builder, way: Way, zero: number): number[] {
   const top: number[] = [];
   const at = (i: number) => [way.verts[3 * i] / 100, way.verts[3 * i + 1] / 100 + pack.zeroM - zero, way.verts[3 * i + 2] / 100];
   for (let f = 0; f < way.colour.length; f++) {
     const colour = Number(way.colour[f]);
-    if (!lines && LINES.has(colour)) continue;
     const [a, b, c] = [0, 1, 2].map(k => at(way.faces[3 * f + k]));
     // The tread is the asphalt that faces up or down; the deck's sides are concrete.
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -48,18 +46,18 @@ export function i85Viaduct(city: TerrainCity): TerrainCity {
   const transport = city.terrainTransport!;
   const roads = transport.roads.map((run): TransportRun => {
     const way = run.kind === 'bridge' ? wayOf(run) : undefined;
-    return way ? { ...run, sourceAxis: run.pts as P2[], drawTread: (builder, zero) => add(builder, way, zero, true) } : run;
+    return way ? { ...run, sourceAxis: run.pts as P2[], drawTread: (builder, zero) => add(builder, way, zero) } : run;
   });
   return { ...city, terrainTransport: { ...transport, roads } };
 }
 
-/** The same decks for East S1's far form, without their painted lines. Null for a row that does not
+/** The same decks, lines and all, for East S1's far form: from r16 it is in sight just past x 1800. Null for a row that does not
  * map them (r16 holds their other ends, and its far road is flat paint). */
 export function farI85(city: Pick<TerrainCity, 'bounds' | 'roads'>, zero: number): THREE.BufferGeometry | null {
   const ways = [...new Set(city.roads.flatMap(road => road.bridge && city.bounds.minX >= WEST ? wayOf(road) ?? [] : []))];
   if (!ways.length) return null;
   const builder = new Builder();
-  for (const way of ways) add(builder, way, zero, false);
+  for (const way of ways) add(builder, way, zero);
   const drawn = builder.geometry({ byteNormals: true });
   builder.release();
   const geometry = welded(drawn);

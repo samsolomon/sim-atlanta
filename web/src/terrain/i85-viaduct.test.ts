@@ -85,13 +85,12 @@ describe('I-85 from x 1800 to the strip edge', () => {
     }
   });
 
-  it('keeps a far form without painted lines, for the row that maps the two ways', () => {
+  it('keeps a far form with its painted lines, for the row that maps the two ways', () => {
     const bounds = { minX: 1800, maxX: 3500, minZ: -6500, maxZ: -5700 };
     expect(farI85({ bounds, roads: [] }, ZERO)).toBeNull();
     const roads = ways.map(id => ({ cls: 'motorway', bridge: true, pts: join.ways[id].levels.filter(p => p[0] > 1800 && p[1] > join.z).map(p => [p[0], p[1]] as P2) }));
     const far = farI85({ bounds, roads } as unknown as TerrainCity, ZERO)!;
-    expect(far.index!.count / 3).toBeGreaterThan(500);
-    expect(far.index!.count / 3).toBeLessThan(2500);
+    expect(far.index!.count / 3).toBe(ways.reduce((n, id) => n + drawn(id).builder.pos.length / 9, 0));
     far.dispose();
   });
 });
