@@ -183,6 +183,20 @@ it.each([['off', 0], ['on', 1]] as const)('keeps the sign clear and the roof lin
   // The marquee hangs from the street base either way.
   const lamps = meshes(front).slice(3).flatMap(points);
   expect(Math.min(...lamps.map(p => p[1]))).toBeCloseTo(regalBaseNavd88M - zero + frontDims.marquee.bottom + 0.3, 2);
+  // The flanks stand on the fitted floor, so the deck lifts their roofs and parapets by 1.25 m.
+  const floor = frontDims.datumNavd88M - zero + deck * 1.25;
+  const [shellMesh] = meshes(front);
+  const body = points(shellMesh);
+  const spans = (shellMesh.userData.massSpans as [number, number][]).slice(-2);
+  for (const [i, id] of ['osm:way:1562299160', 'osm:way:1562299161'].entries()) {
+    const { h } = site.parts!.find(p => p.id === id)!;
+    const flank = body.slice(...spans[i]);
+    // Its walls are upright, so its only level triangles are the roof.
+    const roof = flank.filter((_, k) => new Set(flank.slice(k - k % 3, k - k % 3 + 3).map(p => p[1])).size === 1);
+    expect(roof.length, id).toBeGreaterThan(0);
+    for (const p of roof) expect(p[1], id).toBeCloseTo(floor + h, 2);
+    expect(Math.max(...flank.map(p => p[1])), id).toBeCloseTo(floor + h + (h > 6 ? 1.1 : 0), 2);
+  }
 });
 
 // The batcher tells lights apart by sampling them when the row loads. After closing time all three
