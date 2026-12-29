@@ -1,0 +1,112 @@
+"""The packed GA 400 roads against the survey levels, the tracks and the square edges."""
+import csv
+import gzip
+import json
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).parent.parent/'prototypes/ga400'
+ROAD, WALL = (23, 24, 28), (149, 141, 124)
+
+
+def load():
+    out = {}
+    for key, m in json.loads(gzip.decompress((HERE/'mainline.json.gz').read_bytes())).items():
+        i, j = map(int, key.split('/')[1:])
+        v = np.array(m['v']).reshape(-1, 9)
+        p = v[:, :3]/40+(800*i-30600-300, -100+323.8, 800*j-32100-300)
+        out[key] = p[np.array(m['idx']).reshape(-1, 3)], v[np.array(m['idx'])[::3], 6:], v
+    return out
+
+
+def heights(tri, x, z):
+    """Every level at which these triangles cover a point."""
+    a, b, c = tri[:, 0], tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0]
+    area = b[:, 0]*c[:, 2]-b[:, 2]*c[:, 0]
+    flat = np.abs(area) > 1e-6
+    a, b, c, area = a[flat], b[flat], c[flat], area[flat]
+    v = ((x-a[:, 0])*c[:, 2]-(z-a[:, 2])*c[:, 0])/area
+    w = (b[:, 0]*(z-a[:, 2])-b[:, 2]*(x-a[:, 0]))/area
+    on = np.minimum(np.minimum(v, w), 1-v-w) > -1e-6
+    return (a[:, 1]+v*b[:, 1]+w*c[:, 1])[on]
+
+
+class Mainline(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cells = load()
+        tri = np.concatenate([c[0] for c in cls.cells.values()])
+        colour = np.concatenate([c[1] for c in cls.cells.values()])
+        cls.road = tri[(colour == ROAD).all(1)]
+        cls.wall = tri[(colour == WALL).all(1)]
+        paint = ~((colour == ROAD) | (colour == WALL) | (colour == (99, 91, 79))).all(1)
+        cls.paint = tri[paint]
+        with (HERE/'median.csv').open() as f:
+            cls.rows = [{k: float(v) for k, v in r.items() if v and not k.endswith('tier')} for r in csv.DictReader(f)]
+
+    def test_both_roads_stand_at_the_survey_levels_with_no_holes(self):
+        for run in ('sb', 'nb'):
+            seen = 0
+            for r in self.rows:
+                # Beyond station 3050 the northbound chain is still on the ground, to z -7449.
+                if run+'_off' not in r or r['z'] > -7990:
+                    continue
+                for across in (-6, -2, 2, 6):
+                    at = r[run+'_off']+across
+                    level = heights(self.road, r['x']-r['tz']*at, r['z']+r['tx']*at)
+                    self.assertTrue(len(level), (run, r['s'], across))
+                    self.assertLess(np.abs(level-r[run+'_y']-.12).max(), .06, (run, r['s'], across))
+                    seen += 1
+            self.assertGreater(seen, 900)
+
+    def test_lane_paint_stays_above_the_road(self):
+        gaps = []
+        for t in self.paint:
+            x, y, z = t.mean(0)
+            road = heights(self.road, x, z)
+            if len(road) and np.cross(t[1]-t[0], t[2]-t[0])[1] > 0:
+                gaps.append(y-road.max())
+        self.assertGreater(len(gaps), 1500)
+        self.assertGreater(min(gaps), .02)
+
+    def test_the_walls_leave_the_tracks_and_the_bank_alone(self):
+        s = np.array([[r['s'], r['x'], r['z'], r['tx'], r['tz']] for r in self.rows])
+        middle = self.wall.mean(1)
+        near = np.hypot(middle[:, None, 0]-s[:, 1], middle[:, None, 2]-s[:, 2])
+        k = near.argmin(1)
+        station = s[k, 0]
+        close = near.min(1) < 40
+        across = -(self.wall[:, :, 0]-s[k, 1][:, None])*s[k, 4][:, None]+(self.wall[:, :, 2]-s[k, 2][:, None])*s[k, 3][:, None]
+        # Outer guards stand past 20 m on both sides; the tracks' bank fills the middle.
+        self.assertFalse(((station > 895) & (station < 1185) & close & (np.abs(across).min(1) < 20)).any())
+        checked = 0
+        for r in self.rows:
+            for rail in ('w_off', 'e_off'):
+                if rail in r and r['s'] > 780:
+                    here = close & (np.abs(station-r['s']) < 6)
+                    if here.any():
+                        self.assertGreater(np.abs(across[here]-r[rail]).min(), 1.89, r['s'])
+                        checked += 1
+        self.assertGreater(checked, 300)
+
+    def test_neighbouring_squares_share_every_edge_point(self):
+        for key, (_, _, v) in self.cells.items():
+            i, j = map(int, key.split('/')[1:])
+            for other, axis in ((f'0/{i+1}/{j}', 0), (f'0/{i}/{j+1}', 2)):
+                if other not in self.cells:
+                    continue
+                w = self.cells[other][2]
+                edge = lambda m, at: {tuple(q) for q in np.delete(m[m[:, axis] == at], axis, 1).tolist()}
+                self.assertEqual(edge(v, 1100*40), edge(w, 300*40), (key, other))
+
+    def test_the_join_square_carries_no_near_road_and_the_rest_stays_lean(self):
+        self.assertNotIn('0/41/31', self.cells)
+        size = sorted(len(c[0]) for c in self.cells.values())
+        self.assertLess(size[-1]+size[-2], 4500)
+        self.assertLess(sum(size), 10000)
+
+
+if __name__ == '__main__':
+    unittest.main()

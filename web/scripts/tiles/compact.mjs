@@ -94,6 +94,25 @@ export function indexed(mesh, x, z, source={}) {
   return {arrays,errors};
 }
 
+// A road joins its square's own mesh and draw. Rows are x, y, z, normal and colour, already in packet units.
+export function addRoad(mesh, road) {
+  if (!road) return mesh;
+  const first = mesh.style.length, count = road.v.length / 9, total = first + count;
+  if (!Number.isInteger(count) || road.idx.some(i => i >= count)) throw Error('Invalid road');
+  // A 16-bit batch stays 16-bit: twice the index bytes would cost more than the road.
+  if (mesh.idx instanceof Uint16Array && total > 65535) throw Error('Road overflows its square');
+  const joined = (a, extra) => {
+    const out = new a.constructor(a.length + extra.length);
+    out.set(a);
+    out.set(extra, a.length);
+    return out;
+  };
+  const take = from => road.v.filter((_, i) => i % 9 >= from && i % 9 < from + 3);
+  return {p: joined(mesh.p, take(0)), n: joined(mesh.n, take(3)), c: joined(mesh.c, take(6)),
+    idx: joined(mesh.idx, road.idx.map(i => i + first)),
+    style: joined(mesh.style, Array(count).fill(-1)), base: joined(mesh.base, Array(count).fill(1))};
+}
+
 // The archived board owns the join. Apply its inclusive edge before deriving
 // either topology. The 5 m rim survives simplification, including partial cells.
 export function pinSouth({ heights, normals, paint }, edge) {

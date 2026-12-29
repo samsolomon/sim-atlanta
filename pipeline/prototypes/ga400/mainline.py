@@ -41,12 +41,19 @@ def main(world, out):
             if last and ways[last]['pts'][-1] != w['pts'][0]:
                 raise ValueError(f'Gap in the mainline before {key}')
             bridge = bool(tags.get('bridge'))
-            # Keep the mapped line and take only levels from the survey rows, every 10 m.
+            # Keep the mapped line. Add a level point only where a straight grade would miss the survey
+            # profile by more than 2 cm: every extra point is another row of road triangles.
             shape = LineString(w['pts'])
-            at = sorted({0, shape.length, *(shape.project(Point(q)) for q in w['pts'][1:-1]), *np.arange(10, shape.length-5, 10)})
-            at = [at[0], *(s for r, s in zip(at, at[1:]) if s-r > 1 or s == shape.length)]
-            plan = [shape.interpolate(s).coords[0] for s in at]
-            pts = [[x, z, float(np.interp(axis.project(Point(x, z)), along, line[:, 2]))] for x, z in plan]
+            at = sorted({0., shape.length, *(shape.project(Point(q)) for q in w['pts'][1:-1])})
+            level = lambda s: float(np.interp(axis.project(shape.interpolate(s)), along, line[:, 2]))
+            fine = np.arange(0, shape.length, 2.)
+            true = np.array([level(s) for s in fine])
+            while True:
+                miss = np.abs(np.interp(fine, at, [level(s) for s in at])-true)
+                if miss.max() <= .02:
+                    break
+                at = sorted({*at, float(fine[miss.argmax()])})
+            pts = [[*shape.interpolate(s).coords[0], level(s)] for s in at]
             result[key] = dict(version=1, lanes=int(tags['lanes']), link=False, road='GA 400', kind='bridge' if bridge else 'ground',
                                hov=False, pts=[[round(v, 3) for v in p[:2]] for p in pts])
             roads.append(dict(way=int(key), cls='motorway', kind='bridge', name=tags.get('name'), rampApproach=not bridge,
