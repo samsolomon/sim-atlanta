@@ -29,6 +29,7 @@ from mainline import OTHER, ROADS, mainline, ramps
 HERE = Path(__file__).parent
 OUT = {'ga400': HERE/'mainline.json.gz', 'i85': HERE/'i85.json.gz'}
 DATUM = 323.8
+FADE = 5       # metres of one shade where a ramp's lines come up out of ground paint
 LOOSE, PAINTED = 30, 6    # metres over which a ramp widens into the painted one that carries on from it, and that one's width
 TAPER, RIM, SLIM = 45, 1.3, .75   # a wide ramp narrows into the next over this far; its edge line and kerb keep their width; no dashes in slimmer lanes
 BANKED = 25           # a ramp takes on the cross slope of the street it meets over this far
@@ -468,6 +469,37 @@ def above(faces):
     return out
 
 
+def faded(faces, links):
+    """Lets the lines and kerbs of a ramp come up slowly where it carries on from soft ground paint."""
+    ends = []
+    for key, end in loose_ends():
+        if key in links:
+            p = np.array([q[:3] for q in (links[key][0] if end == 0 else links[key][0][::-1])], float)
+            ends.append((sh.LineString(p[:, :2]), links[key][2]*decks.LANE/2+1.5, p[0, 2]-DATUM))
+    out = []
+    for q, col in faces:
+        near = None
+        if len(q) == 4 and (tuple(col) in PAINT or tuple(col) == CONCRETE):
+            x, y, z = q.mean(0)
+            near = next((e for e in ends if e[0].distance(sh.Point(x, z)) < e[1] and abs(y-e[2]) < 2.5
+                         and min(e[0].project(sh.Point(*c[[0, 2]])) for c in q) < LOOSE), None)
+        if near is None:
+            out.append((q, col))
+            continue
+        # Cut along its longer edge, one shade every few metres.
+        r = q if np.linalg.norm(q[1]-q[0]) >= np.linalg.norm(q[2]-q[1]) else np.roll(q, -1, 0)
+        at = np.linspace(0, 1, max(1, int(np.ceil(np.linalg.norm(r[1]-r[0])/FADE)))+1)
+        for a, b in zip(at, at[1:]):
+            piece = np.array([r[0]+(r[1]-r[0])*a, r[0]+(r[1]-r[0])*b, r[3]+(r[2]-r[3])*b, r[3]+(r[2]-r[3])*a])
+            t = min(1, near[0].project(sh.Point(*piece.mean(0)[[0, 2]]))/LOOSE)
+            t = t*t*(3-2*t)
+            if tuple(col) in PAINT and t < .06:
+                continue
+            # Even steps to the eye, so mixed as screen values.
+            out.append((piece, tuple(int(round(((1-t)*(u/255)**(1/2.2)+t*(v/255)**(1/2.2))**2.2*255)) for u, v in zip(ROAD, col))))
+    return out
+
+
 def tread_level(road, p, level):
     """Height of the pavement at a point: the one nearest `level`, or the only one there."""
     tree, some = road
@@ -671,7 +703,7 @@ def build(kit, columns, source, road='ga400'):
                 faces[i] = q+(0, APART, 0), col
     bars, count, wedges = gores(faces, links, ways, order, near, runs)
     print('gore stripes', count)
-    return split(above(open_wedges(faces, wedges)+bars))
+    return split(faded(above(open_wedges(faces, wedges)+bars), links))
 
 
 def split(faces):

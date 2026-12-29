@@ -13,10 +13,11 @@ from shapely.ops import substring
 
 import decks
 from mainline import mainline, ramps
-from mainline_pack import EDGE
+from mainline_pack import EDGE, loose_ends
 
 HERE = Path(__file__).parent
 UNDER_END = 5
+SOFT = 20           # and under the end of a ramp whose lines come up out of the paint
 MEET = 25           # metres. The two packs share the last stretch before GA 400 joins I-85, and Low draws only GA 400's
 
 
@@ -46,11 +47,11 @@ def raised(road):
     some = ramps(road)
     bridges = {node(p) for pts, bridge, _ in some.values() if bridge for p in (pts[0], pts[-1])}
     ends = [node(p) for pts, *_ in some.values() for p in (pts[0], pts[-1])]
-    for pts, bridge, _ in some.values():
+    for key, (pts, bridge, _) in some.items():
         if bridge or {node(pts[0]), node(pts[-1])} & bridges:
             # Where no other ramp carries on, the paint runs a little way in under the end.
             line = LineString([p[:2] for p in pts])
-            a, b = (UNDER_END*(ends.count(node(pts[k])) == 1) for k in (0, -1))
+            a, b = (min(SOFT, .6*line.length) if (key, k) in loose_ends() else UNDER_END*(ends.count(node(pts[k])) == 1) for k in (0, -1))
             line = substring(line, a, line.length-b)
             if line.length > 1:      # a short lane can be all end
                 out.append([[round(v, 2) for v in p] for p in line.coords])
