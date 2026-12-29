@@ -20,6 +20,7 @@ What to build and what it should look like, from photos checked on 28 December 2
 1. **Bridges:** GA 400 over Sidney Marcus, I-85, Lindbergh Drive and Creek Walk, plus the raised road between them. The kit already draws them with `mainline.py`. They need its piers and undersides, and the undersides stay because people can see them from the side.
 2. **Tunnel, stations 1850 to 2045:** both roads and both tracks under one lid, top at 303.60 m. A flat beam across each mouth, walls down to the road, a dark interior, and a line of lights on one wall of each road.
 3. **Retaining walls:** concrete at the Peachtree cut (2065 to 2155) and Lenox Road (2550 to 2750), and dark panelled walls at 1350 to 1750. Each stands behind the shoulder barrier, from the road to the uncut ground. Course lines are too fine to model at the 150 m camera limit.
+   For step (d): the kit opens the outer guard at a ramp by itself once it is given the ramp's lane. Seen near z −8100 when the ramps were added to the main road's run by mistake.
 4. **Then** empty the `unwalled` list in `tile_ground.json`, which lets a production strip build run again.
 
 **Estimated:** wall lines, wall tops between survey nodes, the opening heights and the 303.60 m lid.
