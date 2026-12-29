@@ -364,6 +364,14 @@ So on Low the large differences are load timing. What stays between builds is a 
 off by one level in daylight (2 to 6 px in three views), and none in the January night beds view.
 The strip-on stills above were not rendered again after the branch. No phone has run it yet.
 
+## Merged with the ramps and I-85 (29 December)
+
+After main's #1433, every strip mesh, including High's new "outer" one, draws all its lamps and
+passes the dark-pool check. The strip audit then failed on a seam: the new `-i85-512` sheet had no
+pools. `strip_pools.py` now paints it, and a test covers it. With a fresh world bake and pack the
+audit passes (60 pairs, 6 joins) and the join budget passes: High peaks at 2,424,245 triangles and
+98 programs, Low at 1,472,945 triangles. No stills were rendered of the outer squares.
+
 ## Build log entry, for the PR body
 
 The coordinator collects these in one docs-only PR.
