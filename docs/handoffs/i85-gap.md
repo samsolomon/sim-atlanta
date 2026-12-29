@@ -36,12 +36,23 @@ Before is main at b4c1e4ae6, after is this branch; day and night.
 - [High, day](../log/i85-gap/high-day-before-after.jpg): Midtown, from above (beside the NAIP link below), board edge.
 - [Low](../log/i85-gap/low-before-after.jpg): Midtown, board edge, the join, under the deck.
 
-The "Far" row is a distant camera with East S1 still in its near form; East S1's far form is what the r16-side row shows. The near ground shows no road under the deck (it never painted one there). These stills predate the far map's change: East S1's far map no longer paints the two ways it decks. The deck casts a shadow on High; the columns cast none.
+The "Far" row is a distant camera with East S1 still in its near form; East S1's far form is what the r16-side row shows. The near ground shows no road under the deck (it never painted one there). The composites above predate the far map's change (East S1's far map no longer paints the two ways it decks). Taken on 0362c6d5c, after it, from r16 with East S1 in its far form (day): [High](../log/i85-gap/far-r16-side-high.jpg), [Low](../log/i85-gap/far-r16-side-low.jpg). The paint change does not show from that angle (the deck covers it); it does in this [Low crop, before and after](../log/i85-gap/far-paint-low.jpg), from the join camera. A faint dark fringe remains at the deck edge there, not traced. The deck casts a shadow on High; the columns cast none.
 
 ## Perf
-`pnpm test:perf` on d5e415bfd (now 07807d657 after rebasing; untimed, Studio lock): passed, 0 retries, no perf ceiling raised. Low 1,243,265 triangles / 166 calls / 82 programs, heap after GC 289 MB; High 2,846,457 / 218 / 97. No new program. Tightest Low triangle row: `low-christmas-midtown`, 1,522,704 of 1,528,000; main at b4c1e4ae6 reads the same, so this change does not move it.
+`pnpm test:perf` on 0362c6d5c, after both review rounds (timed, Studio lock): passed, 0 retries, nothing over a ceiling, no ceiling raised. Commits after it change only docs and stills.
 
-The `LOW` and `HIGH` rows above do not draw this deck. Rows that reach the east side, heap after GC / peak in MB against their ceilings: `low-east-walk` 338 / 347, `low-east-seams` 325 / 338, `low-east-far` 350 / 351 (ceilings 370 / 400), `high-east-walk` 428 / 438 (460 / 460). Programs: `high-r16` and `high-visit` 98 of 100. `low-r16` heap after GC is 347 MB against a 340 target (no heap ceiling on that row); no base run was made to compare.
+| Row (MB as measured / ceiling) | geometry | geometry peak | heap after GC | heap peak |
+|---|---:|---:|---:|---:|
+| `low-east-walk` | 186.6 / 210 | 187 / 210 | 338 / 370 | 344 / 400 |
+| `low-east-seams` | 169.1 / 210 | 198.5 / 210 | 325 / 370 | 339 / 400 |
+| `low-east-far` | 139.6 / 210 | 139.6 / 210 | 351 / 370 | 351 / 400 |
+| `high-east-walk` | 281.8 / 300 | 284.1 / 300 | 428 / 460 | 447 / 460 |
+
+- `low-christmas-midtown`: 1,522,704 of 1,528,000 triangles, 77 of 192 calls. Main at b4c1e4ae6 read the same triangles.
+- Programs: Low 82 of 86 (`low-r16` reads 83, a row with a target of 86 and no ceiling); High 97 of 100; `high-r16` and `high-visit` 98. `high-visit` and the three `high-board` rows (94 to 95) are inside the reserve of 10. The price table measured no new program from this change.
+- Sweeps: 82 programs (Low) and 97 (High) at ready, none compiled after.
+- `LOW` 1,243,265 triangles / 166 calls / 82 programs, heap after GC 289 MB; `HIGH` 2,846,457 / 218 / 97, 358 MB. Neither draws this deck.
+- Over target but with no ceiling on the row: `low-r16` heap after GC 347 MB against 340. No base run was made to compare.
 
 ## Review
 Codex round 1 on 4830efb67, one P2: in the strip build, `fitRim` took the buffer's tail for East S1's far skirt, but the I-85 deck is appended after it. It moved two deck heights, removed deck triangles and left the north skirt wall. `farMasses` now records where its skirt ends and `fitRim` uses that. `tiles/rim.test.ts` covers the rim ready first and published later; both failed before the change.
@@ -51,12 +62,12 @@ Codex round 2 (the last) on ee1a382b9: the seam test skipped every height if an 
 ## Tests
 Rebased onto main at 0766be965, no conflicts. On 90dcf0633: `data:bake` (S1 bound unchanged at 337,793), the strip-off build (`CHECK_STRIP_OFF=1`), `tsc` and the full web suite: 3,839 passed, 20 skipped, 1 failed. The failure is `house-upload`, `__ATLANTIC_DECK__ is not defined`, which also failed on a clean checkout of 01130a896.
 
-The stills and `test:perf` predate both Codex rounds; the far map's paint change has not been seen in a still.
+The before and after composites predate both Codex rounds; the far-form stills and the last `test:perf` come after them.
 
 ## Not checked
 - The join was never shot with r16 and East S1 both in their near forms.
 - No phone run. No CPU or heap trace beyond what `test:perf` reads.
-- `test:perf` was not repeated after the 15 cm overlap (2 triangles), and only the two join views were re-shot after it.
+- The composites were not all re-shot after the 15 cm overlap (2 triangles); only the two join views were.
 - No lamps were added; r16's end has none in these views, and the deck is as dark as r16 at night.
 - The kit's parapets start at x 1800; r16's deck has none, so they begin at the join. Northbound, a few lane dashes look split there: r16 and the strip time theirs differently.
 - Traffic is checked by height offline and seen in stills, not watched in motion.
