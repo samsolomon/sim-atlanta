@@ -29,14 +29,41 @@ What to build and what it should look like, from photos checked on 28 December 2
 | Part | Triangles, both tiers | Basis |
 |---|---:|---|
 | Bridges and raised road, with undersides | 3,614 | Counted from the kit's output after joining straight rows |
-| Piers | about 1,500 | Guess: some 25 supports at 60 each. The mainline study draws none yet, so this has to be solved first |
+| Piers | about 200 | 18 single columns, counted from the kit at 12 triangles each |
 | Walls and lid | about 600 | Outline count from the corridor plan |
-| **All** | **about 5,700** | |
+| **All** | **about 4,400** | |
 
 By square: 1,833 in 0/41/30, 1,599 in 0/41/31 and 182 in 0/42/30 before piers. No draws or programs, because it joins each square's own mesh like the main road.
 
 **At the join:** 0/41/31 is one of the two near squares there, so this is the first road work that costs anything in that view: about 1,600 triangles plus its piers, against about 25,400 spare on Low. City already waits for the old R16 board to leave before it loads near squares (`bridge.ts` move), so the two should never be charged together. A test has to show that.
 
-## Open question
+## Peachtree Road and Lenox Road decks
 
-The Peachtree Road and Lenox Road decks cross over GA 400. The corridor plan leaves the Peachtree slab out of the road's price (about 1,900 triangles) and names no owner for the Lenox Road deck. Until someone does, both cuts have walls with no bridge on top.
+The coordinator gave both to the GA 400 road owner, as one PR right after this step. They use the I-20 bridge kit: piers in the median clear of the rails, parapets, sidewalks on Peachtree, traffic able to cross, and heights from lidar. **Both must be in before Buckhead opens.** When this step empties the `unwalled` list, it has to list the two missing decks in its place.
+
+| Deck | Triangles | Basis |
+|---|---:|---|
+| Peachtree Road | about 1,900 | Earlier study of the seven-lane slab |
+| Lenox Road | about 2,500 | Guess. It is a junction on a deck about 80 m across with ten short ramp pieces, and nothing has been built yet |
+
+From train top to deck top there is 6.5 m at Peachtree and 3.0 m at Lenox Road. With an estimated 1.5 m deep Lenox deck, 1.5 m of air is left. The track owner's minimum is 0.90 m.
+
+## Every crossing of GA 400 in the strip
+
+From OpenStreetMap on 28 December 2026, z −11300 to −6500. PATH400 crosses only on the Bynum bridge. Crossings of the MARTA lines away from GA 400 are not listed.
+
+| Station, z | Crossing | Over or under GA 400 | Owner | Status |
+|---|---|---|---|---|
+| 2620–2670, −10880 to −10950 | Lenox Road, with its ramp junction on the same deck | Over | GA 400 road | Own PR after (c) |
+| 2410, −10690 | Buckhead station footbridge | Over | **To confirm:** the stations handoff cites its photos but does not claim it | Not drawn |
+| 2080–2140, −10415 | Peachtree Road, 7 lanes, both sidewalks and its slip lane | Over | GA 400 road | Own PR after (c) |
+| 1850–2045, −10190 to −10350 | Atlanta Financial Center lid | Over | GA 400 road up to 303.60 m; the buildings above belong to landmark placement | In (c) |
+| 1485, −9973 | Bynum bridge, which also carries PATH400 across | Over | **Nobody** | Not drawn. 2.6 m from train top to deck top |
+| 1290–1330, −9855 | MARTA Gold Line, two tracks | Over | Track owner | Planned with Gold |
+| 1260–1290, −9829 | Norfolk Southern freight, two tracks | Over | **Nobody** | Not drawn. 3.9 m from train top to deck top |
+| 660–700, −9245 and −9284 | MARTA Red Line, two tracks, over the southbound road | Over | Track owner | Planned with Red |
+| z −7735 and −7799 | Ramp between GA 400 and I-85, way 274792332 | Over | GA 400 road | In (d) |
+| z −7914 and −7933 | Sidney Marcus Boulevard | Under | Bridges: GA 400 road. Street: existing painted street | In (c) |
+| z −7521 and −7612 | I-85, both directions, and two ramps | Under | Bridge: GA 400 road. **I-85 itself: nobody** | Bridge in (c) |
+| z −7419 to −7429 | Lindbergh Drive | Under | Bridges: GA 400 road. Street: existing painted street | In (c) |
+| z −7174 to −7209 | Creek Walk path and North Fork Peachtree Creek | Under | Bridges: GA 400 road. Path and creek: ground paint | In (c) |
