@@ -21,7 +21,7 @@ The ground around Lenox Square and Phipps Plaza was painted as lawn up to the wa
 
 **Checked**
 - The bake's paint steps, run in memory without the paving, repeat the archived Resurgens images exactly in those five squares. With it, the ground heights are identical. Rerun after the correction.
-- 22 strip tests (2 skipped, they need a bake), including two for this.
+- 23 strip tests (2 skipped, they need a bake), including three for this. One has a point of asphalt near the north and south end of each mall, and fails on the old outlines.
 - **Not checked since the correction:** any City render.
 
 **Edge fix, after the coordinator's review:** the first trace followed every tree crown, so the paving beside Phipps looked ragged. The outline is smoother now, small islands are gone, and Phipps's south lot is paved under its street trees. The lot at 894, −11253 is paved too: the aerial shows asphalt, and only the box had left it out.

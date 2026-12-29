@@ -266,6 +266,14 @@ class StreetTest(unittest.TestCase):
         self.assertLess(bake.index('surface.surface('), bake.index('forecourts('))
         self.assertLess(bake.index('forecourts('), bake.index('reserve(civil'))
 
+    def test_mall_paving_reaches_both_ends_of_each_mall(self):
+        # Asphalt in the aerial near the north and south ends, where outlines from a stretched picture fall short.
+        malls = {m['name']: sh.union_all([sh.Polygon(p[0], p[1:]) for p in m['rings']])
+                 for m in json.loads((Path(__file__).with_name('tile_malls.json')).read_text())['malls']}
+        for name, points in {'Lenox Square': [(2745, -10680), (2790, -9965)], 'Phipps Plaza': [(2812, -11145), (2745, -10797)]}.items():
+            for p in points:
+                self.assertTrue(malls[name].contains(sh.Point(p)), (name, p))
+
     def test_an_aerial_over_other_ground_is_refused(self):
         spec = importlib.util.spec_from_file_location('mall_trace', Path(__file__).parents[1]/'prototypes/mall-paving/trace.py')
         trace = importlib.util.module_from_spec(spec)
