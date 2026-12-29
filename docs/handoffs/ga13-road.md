@@ -1,6 +1,6 @@
 # GA 13 roadway and bridges · 29 December 2026 · Refs #1244, #1309
 
-Survey checkpoint on `samsolomon/ga13-road-helper` at survey base `ecb940d73`. GA 13 helper owns both packs. GA 400 owner integrates and owns the ground, ramp joins, paint, bake and runtime counts. Next step is to rebase on the owner's corrected lane colours and third-road support.
+Survey checkpoint on `samsolomon/ga13-road-helper` at survey base `ecb940d73`. GA 13 helper owns both packs. GA 400 owner integrates and owns the ground, ramp joins, paint, bake and runtime counts. Rebased on `09aeb1844` for shared lane colours and third-road support. High kit run and renders await the phone gate.
 
 ## Survey check
 
@@ -30,13 +30,16 @@ At Lindbergh the four class 17 crossings agree with the fit within 0.03 m. NB tr
 
 [Looking east, July 2024](https://www.google.com/maps/@?api=1&map_action=pano&pano=Vnpc3XrKu2eVtmoPSXkjKw&heading=92&pitch=4&fov=80) shows rectangular concrete columns at the verge and protected median, transverse caps, dark girder bays and daylight between decks. [Looking west, November 2024](https://www.google.com/maps/@?api=1&map_action=pano&pano=EnweE12x9BHX9yO-OpZD3g&heading=270&pitch=4&fov=80) shows pale weathered fascia, sloping abutments and the taller flyover behind. [From GA 13, February 2026](https://www.google.com/maps/@?api=1&map_action=pano&pano=QSDimisiPvsSo2m0vHJ7Wg&heading=100&pitch=4&fov=80) shows a solid concrete divider and curved lamp arms. All are daylight views. No reliable site-specific night photograph found. Lamp output, colour and operating hours are unknown. Use existing scene lighting.
 
-## Estimate before pack generation
+## Low packet
+
+Run `python pipeline/prototypes/ga400/ga13_plain.py` and `python -m unittest discover -s pipeline/prototypes/ga400 -p test_ga13.py` with NumPy and Shapely. The packet is 2,413 bytes gzip, 128 triangles in 0/41/30 and 16 in 0/42/30. Merge its `squares` with the plain I-85 runs and apply both `clean` polygons to ground paint. The 55 m approaches are estimates. Median and verge posts are 1 m square. The nearest post face is about 0.65 m from the mapped Lindbergh lane edge. Check terrain contact, approach ends and ramp paint in the combined bake. Shader marks use the shared one-to-seven-lane encoding. Draw count and rendered appearance await integration.
+
+## High estimate
 
 - High, 2–3 hours including support checks. Target 5,200 triangles over 3.426 km combined, with 600 for tops, 1,600 for markings, 1,500 for barriers, 900 for sides and undersides, 600 for supports and none for walls under I-85. About 2,000 of those triangles cover 806 m of bridges including supports. At I-85's compression ratio, allow roughly 72 KB gzip. Check point headroom in 0/41/31 before integration.
 - The original 10,000–12,000 extrapolation included the cost of wider roads and ramps on I-85. Its current High pack has 12,303 triangles including ramps over 3.957 mainline km. The 2,283 figure in the [ramp ledger](../plans/ga400-bridges.md) belongs to 0/41/29, outside that pack.
 - Holding mapped way ends, the survey centreline needs 145 ground and 43 bridge intervals at 3 cm horizontal and 1 cm vertical tolerance. At 12 cm and 4 cm those fall to 78 and 22. Check the actual edges and terrain before removing samples, keep joins and lane changes, merge straight barrier faces and retain visible bridge undersides.
-- Low and distance, 1–2 hours. Target 220–248 triangles for both Lindbergh decks and climbs including simplified supports, with 250 as the hard limit. Lane lines use the owner's shader colours. Budget charge up to 330.
-- Allow another hour for tests and matched daylight and night stills. Both packs target zero added draws, programs and textures. All prices remain estimates.
+- Allow another hour for tests and matched daylight and night stills. Both packs target zero added draws, programs and textures. High prices remain estimates.
 
 **Architect review · 29 December.** The study hardcodes I-85 and GA 400 taper and missing-column expectations. Check GA 13 separately before trusting exported meshes. Leave shared files with the owner.
 

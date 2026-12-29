@@ -1,5 +1,6 @@
 """GA 13 over Lindbergh Drive. Surveyed axes in driving order, heights in metres NAVD88."""
 import csv
+import gzip
 import json
 from pathlib import Path
 
@@ -7,7 +8,7 @@ import numpy as np
 from shapely.geometry import LineString
 
 from i85 import chains
-from i85_plain import LANE, SHOULDER, TREAD, UNDER, TOP, SIDE, COLUMN, SQUARES, square
+from i85_plain import LANE, SHOULDER, TREAD, UNDER, TOP, SIDE, COLUMN, SQUARES, mark, square
 
 HERE = Path(__file__).resolve().parent
 BRIDGES = {'nb': '96027122', 'sb': '96024371'}
@@ -85,8 +86,8 @@ class Crossing:
                 yield x, y, z
 
 
-def build(mark):
-    """Build the plain packet. The caller supplies the shared lane colour for a panel corner."""
+def build():
+    """Build the plain packet. Each panel starts at the preceding 12 m dash cycle."""
     squares, clean = {}, []
 
     def face(points, colours, outward):
@@ -134,3 +135,13 @@ def build(mark):
                 lift = [0, y+.15-a[1], 0]
                 face([a, b, b+lift, a+lift], [COLUMN]*4, (a+b)/2-[x, a[1], z])
     return dict(squares=squares, clean=clean)
+
+
+if __name__ == '__main__':
+    packet = build()
+    count = sum(len(p['idx'])//3 for p in packet['squares'].values())
+    if count > 250:
+        raise ValueError(f'{count} triangles exceeds the 250 triangle allowance')
+    encoded = gzip.compress(json.dumps(packet, separators=(',', ':')).encode(), mtime=0)
+    (HERE/'ga13-plain.json.gz').write_bytes(encoded)
+    print(count, 'triangles,', len(encoded), 'gzip bytes')

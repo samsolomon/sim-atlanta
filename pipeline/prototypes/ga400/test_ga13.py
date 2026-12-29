@@ -1,5 +1,6 @@
 """Focused checks for GA 13. Run python -m unittest discover -s pipeline/prototypes/ga400 -p test_ga13.py."""
 import csv
+import gzip
 import json
 import unittest
 
@@ -36,9 +37,12 @@ def levels(tri, x, z):
 class Lindbergh(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.pack = build(lambda lanes, median, along: (23, 24, 28))
+        cls.pack = json.loads(gzip.decompress((HERE/'ga13-plain.json.gz').read_bytes()))
         cls.tri = triangles(cls.pack['squares'])
         cls.top = cls.tri[cls.tri[:, 0, 6] == 23]
+
+    def test_pack_matches_source(self):
+        self.assertEqual(self.pack, build())
 
     def test_both_climbs_and_bridge_levels(self):
         self.assertLessEqual(len(self.tri), 250)
@@ -56,6 +60,20 @@ class Lindbergh(unittest.TestCase):
                     self.assertEqual(bool(len(levels(self.top, x, z))), delta < 0)
         self.assertEqual(len(self.pack['clean']), 2)
         self.assertTrue(all(Polygon(p).is_valid for p in self.pack['clean']))
+
+    def test_lane_codes_survive_the_square_cut(self):
+        vertices = self.top.reshape(-1, 9)
+        marks = vertices[:, 7].astype(int)
+        self.assertTrue(np.isin(marks & 127, [1, *range(33, 41)]).all())
+        for mark in (33, 37, 1):
+            self.assertIn(mark, marks)
+            self.assertIn(mark+128, marks)
+        self.assertTrue(((vertices[:, 8] >= 0) & (vertices[:, 8] <= 255)).all())
+        seam = vertices[vertices[:, 0] == 3000]
+        # Resetting a panel's dash clock may only change the phase by whole 12 m periods.
+        phases = np.column_stack([seam[:, 1:3], seam[:, 7], seam[:, 8] % 24])
+        self.assertEqual(len(np.unique(phases, axis=0)), 4)
+        self.assertEqual(set((self.top[:, :, 7] >= 128).sum(1)), {1, 2})
 
     def test_columns_clear_lindbergh_and_reach_deck(self):
         axes = json.loads((HERE/'axes.json').read_text())
