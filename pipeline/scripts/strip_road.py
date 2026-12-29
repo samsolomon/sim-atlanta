@@ -49,12 +49,34 @@ def strip_old(mesh, old):
     v = np.array(old['v']).reshape(-1, 9)
     start = len(mesh['style']) - len(v)
     idx = mesh['idx']
+    if 'base' in mesh and (mesh['base'][-1:] <= -30000).any():
+        return strip_lit(mesh, v)
     tail = idx[len(old['idx']):]
     if (start < 0 or not np.array_equal(idx[:len(old['idx'])], np.array(old['idx'])+start)
             or tail.max() >= start or any(not np.array_equal(mesh[k][3*start:], a.ravel())
                                          for k, a in zip('pnc', np.hsplit(v, 3)))):
         raise ValueError('Wrong near road source')
     return {k: tail if k == 'idx' else a[:start*(3 if k in 'pnc' else 1)] for k, a in mesh.items()}
+
+
+def strip_lit(mesh, v):
+    """High's GA 400 carries lamp light (compact.mjs lightRoad): the road kit's points in order,
+    then the ones splitting added, and more triangles. Find the points, then take every triangle on
+    them or after."""
+    p, want = mesh['p'].reshape(-1, 3), v[:, :3]
+    starts = [s for s in np.flatnonzero((p == want[0]).all(1))
+              if s+len(v) <= len(p) and all(np.array_equal(mesh[k].reshape(-1, 3)[s:s+len(v)], a)
+                                           for k, a in zip('pnc', np.hsplit(v, 3)))]
+    if len(starts) != 1:
+        raise ValueError('Wrong near road source')
+    start = starts[0]
+    tris = mesh['idx'].reshape(-1, 3)
+    road = (tris >= start).all(1)
+    count = int(road.sum())
+    if (not road[:count].all() or (tris[count:] >= start).any()
+            or (mesh['base'][start:] > -30000).any()):
+        raise ValueError('Wrong near road source')
+    return {k: tris[count:].ravel() if k == 'idx' else a[:start*(3 if k in 'pnc' else 1)] for k, a in mesh.items()}
 
 
 def packet(road):

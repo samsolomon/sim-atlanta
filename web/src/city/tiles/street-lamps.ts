@@ -15,7 +15,8 @@ import spots from './street-spots.json';
  * sharp ground, nearest the camera target first, up to the tier's cap.
  * Lamps are illustrative. Signal places are mapped (OSM); their timing is illustrative.
  */
-type Lamp = readonly [number, number, number];
+/** x, z, heading and, for a lamp standing on a street deck, the deck's top. */
+type Lamp = readonly [number, number, number, number?];
 type Head = readonly [number, number, number, number];
 export interface StreetSpots {
   lamps: Lamp[];
@@ -167,7 +168,8 @@ export class StreetLamps {
       return first;
     };
     this.lit = [];
-    for (const { item: [u, w, a], y } of this.nearest(this.source.lamps, l => [l[0], l[1]], x, z, cap.lamps)) {
+    for (const { item: [u, w, a, deck], y: ground } of this.nearest(this.source.lamps, l => [l[0], l[1]], x, z, cap.lamps)) {
+      const y = deck ?? ground;
       add(this.t.post, u, y, w, a);
       this.lit.push(add(this.t.lamp, u, y, w, a));
     }

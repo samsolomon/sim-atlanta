@@ -33,6 +33,20 @@ class RoadOverlayTest(unittest.TestCase):
         sky = corner_skyline(dict(key='0/1/2'), source, low, {k: a[:0] for k, a in low.items()})
         self.assertEqual(len(sky['idx']), count)
 
+    def test_a_lit_road_comes_off_with_the_points_its_split_added(self):
+        road = dict(v=[5, 0, 0, 0, 127, 0, 23, 24, 28,  9, 0, 0, 0, 127, 0, 23, 24, 28,
+                       9, 0, 4, 0, 127, 0, 23, 24, 28], idx=[0, 2, 1])
+        # Two house points, another lit road's point, then GA 400 split once: a fourth point.
+        p = np.array([0, 0, 0, 1, 0, 0, 2, 0, 0, 5, 0, 0, 9, 0, 0, 9, 0, 4, 7, 0, 2])
+        c = np.r_[np.zeros(9), np.tile([23, 24, 28], 4)]
+        mesh = dict(p=p, n=np.tile([0, 127, 0], 7), c=c, style=np.full(7, -1),
+                    base=np.r_[1, 1, -32000, [-31500]*4], idx=np.array([3, 5, 6, 6, 5, 4, 0, 1, 2]))
+        data = strip_old(mesh, road)
+        self.assertEqual(data['idx'].tolist(), [0, 1, 2])
+        self.assertEqual((len(data['style']), len(data['p'])), (3, 9))
+        with self.assertRaisesRegex(ValueError, 'Wrong near road source'):
+            strip_old(dict(mesh, p=np.where(p == 4, 5, p)), road)
+
     def test_interior_hump(self):
         # All three asphalt vertices clear the ground. A terrain vertex
         # inside the inclined road still breaches the required 5 cm gap.

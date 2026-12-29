@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { addRoad, bank, indices, focusCost, grid, indexed, pinSouth, scale, side,drawnLamps} from './compact.mjs';
+import { addRoad, bank, indices, focusCost, grid, indexed, pinSouth, scale, side,drawnLamps,lightRoad,ROAD_BASE} from './compact.mjs';
 import { decode } from './detail.mjs';
 
 it('keeps the same world chart and position on both sides of a seam', () => {
@@ -260,4 +260,37 @@ it('puts a wall top on its own square, facing up, with the paint under it', () =
   expect([...both.uv]).toEqual([...g.uv, 29900,43100, 29900,43100, 29900,43100]);
   expect([...both.p]).toEqual([...g.p,...g.p]);
   expect(() => bank([],-1000,-11300,v)).toThrow('without a lawn');
+});
+
+it('splits a road only where lamps reach, without cracks, and lights one level', () => {
+  const at = (x, y, z) => [(x + 300) * 40, (y + 100) * 40, (z + 300) * 40, 0, 127, 0, 23, 24, 28];
+  // Two triangles of a 40 by 14 m carriageway, then a third far from any lamp.
+  const road = {v: [at(0, 0, 0), at(40, 0, 0), at(40, 0, 14), at(0, 0, 14), at(300, 0, 0), at(340, 0, 0), at(340, 0, 14)].flat(),
+    idx: [0, 2, 1, 0, 3, 2, 4, 6, 5]};
+  const out = lightRoad(road, [[10, -2]], {x: 0, z: 0, step: 5});
+  const spot = i => out.v.slice(9 * i, 9 * i + 3).map(n => n / 40 - 0).map((n, k) => n - [300, 100, 300][k]);
+  const edges = new Map();
+  for (let i = 0; i < out.idx.length; i += 3) for (let k = 0; k < 3; k++) {
+    const key = [out.idx[i + k], out.idx[i + (k + 1) % 3]].map(j => String(spot(j))).sort().join('|');
+    edges.set(key, (edges.get(key) ?? 0) + 1);
+  }
+  // An edge used once must lie on the rectangle's rim: an inner one would be a crack.
+  for (const [key, uses] of edges) if (uses === 1) {
+    const [a, b] = key.split('|').map(p => p.split(',').map(Number));
+    expect([0, 40, 300, 340].some(x => a[0] === x && b[0] === x) || [0, 14].some(z => a[2] === z && b[2] === z)
+      || (a[0] >= 300 && b[0] >= 300), key).toBe(true);
+  }
+  expect(out.idx.length).toBeGreaterThan(road.idx.length);
+  expect(out.idx.filter(i => spot(i)[0] >= 300)).toHaveLength(3);
+  expect(Math.max(...out.base)).toBeGreaterThan(ROAD_BASE + 300);
+  // The same lamp on a deck over this road lights none of it.
+  const deck = {outline: [[0, -5], [20, -5], [20, 5], [0, 5]], origin: [0, 0], plane: [0, 0, 6]};
+  const under = lightRoad(road, [[10, -2]], {x: 0, z: 0, step: 5, decks: [deck]});
+  expect(new Set(under.base)).toEqual(new Set([ROAD_BASE]));
+  // Nor does a lamp standing 6 m above it, as on the rim of a cut.
+  expect(new Set(lightRoad(road, [[10, -2, 6]], {x: 0, z: 0, step: 5}).base)).toEqual(new Set([ROAD_BASE]));
+  expect(Math.max(...lightRoad(road, [[10, -2, 1]], {x: 0, z: 0, step: 5}).base)).toBeGreaterThan(ROAD_BASE + 300);
+  // A wall beside the lamp stays dark.
+  const wall = {v: road.v.map((n, i) => i % 9 === 4 ? 0 : i % 9 === 5 ? 127 : n), idx: road.idx};
+  expect(new Set(lightRoad(wall, [[10, -2]], {x: 0, z: 0, step: 5}).base)).toEqual(new Set([ROAD_BASE]));
 });

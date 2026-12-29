@@ -59,6 +59,11 @@ class StreetSpots(unittest.TestCase):
         arms = s.crossing_arms([*cross, second], 0, -7000, 1, 0)
         self.assertEqual([s.heading(*a) for a in arms], [s.heading(*a) for a in s.crossing_arms(cross, 0, -7000, 1, 0)])
 
+    def test_a_lamp_inside_a_deck_carries_the_deck_top(self):
+        u, v = s.DECKS[0]['origin']
+        self.assertAlmostEqual(s.on_deck([u, v, 90])[3], s.DECKS[0]['plane'][2] - 323.8 + .27, 1)
+        self.assertEqual(s.on_deck([u + 500, v, 90]), [u + 500, v, 90])
+
     def test_no_post_on_a_median_or_beside_another_road(self):
         dual = [way([(0, -7000 - k), (400, -7000 - k)], oneway=1) for k in (0, 15)]
         kerb = s.kerbside(dual)
