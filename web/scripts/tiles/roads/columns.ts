@@ -3,6 +3,7 @@ import {DECK_LIFT,roadWidth,type TransportRun} from '../../../src/terrain/transp
 import {Line,type P2} from '../../../src/vignette/geom';
 
 export type Deck={run:string;pts:P2[];deckNavd88M:number[]};
+export type Lane=TransportRun&{halfM?:number};
 export type Column={x:number;z:number;dx:number;dz:number};
 /** Survey level to the deck's underside: the kit draws the road DECK_LIFT higher and makes the deck 0.95 m deep
  * (depthM in transport.ts). The study checks this against the kit's own column tops. */
@@ -11,9 +12,9 @@ export const DEEP=.95-DECK_LIFT;
 const FREE=3,STEP=2;
 
 /** Does a column's footprint, grown by `room`, reach a lane? */
-export function onLane(c:Column,lanes:TransportRun[],room=0){
+export function onLane(c:Column,lanes:Lane[],room=0){
   for(const lane of lanes){
-    const line=new Line(lane.pts),half=roadWidth(lane)/2;
+    const line=new Line(lane.pts),half=lane.halfM??roadWidth(lane)/2;
     for(const a of [-.5,0,.5])for(const b of [-.5,0,.5]){
       const x=c.x+c.dx*COLUMN_M.along*a-c.dz*COLUMN_M.across*b,z=c.z+c.dz*COLUMN_M.along*a+c.dx*COLUMN_M.across*b;
       if(apart(line,x,z)<half+room)return lane;
@@ -30,9 +31,10 @@ function apart(line:Line,x:number,z:number){
   return best;
 }
 
-/** Everything wrong with these columns: one on a lane, or a raised stretch longer than the kit's span with
+/** `caps` are the middles of two-column supports, which hold the deck without a column on its centreline.
+ * Everything wrong with these columns: one on a lane, or a raised stretch longer than the kit's span with
  * no column where there was room for one. Independent of the kit's own placement. */
-export function columnFaults(decks:Deck[],columns:Column[],lanes:TransportRun[],ground:(x:number,z:number)=>number|null){
+export function columnFaults(decks:Deck[],columns:Column[],lanes:Lane[],ground:(x:number,z:number)=>number|null,caps:Column[]=[]){
   const out:string[]=[];
   for(const c of columns){
     const lane=onLane(c,lanes);
@@ -47,7 +49,7 @@ export function columnFaults(decks:Deck[],columns:Column[],lanes:TransportRun[],
     }
     const line=new Line(pts),at=[0];
     for(let i=1;i<pts.length;i++)at.push(at[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
-    const mine=columns.filter(c=>apart(line,c.x,c.z)<1);
+    const mine=[...columns,...caps].filter(c=>apart(line,c.x,c.z)<1);
     let bare=0,room=false;
     for(let s=0,k=1;s<=line.length;s+=STEP){
       while(k<at.length-1&&at[k]<s)k++;
