@@ -25,3 +25,11 @@ The standalone geometry counts at the GA 400 camera before placing footings are 
 Mount `drawBuckheadNsLine` on High and retain `drawBuckheadNsFar` on Low behind the paint gate. Use `drawBuckheadNsLowDetail` only when the local ticket fits. The original isolated bridge renderer remains available for older studies. Supply live road, Red and Gold footprint exclusions for structural supports and actual terrain for pier toes. Use the City's existing rail material and keep the preview fixtures outside the shipping bundle.
 
 At the east edge the render crosses the vertical x = 3500 plane with its gauge intact. The south seam borrows the actual R16 board, so a standalone study of the new strip can show the endpoints of its local geometry. Caption those boundary views accordingly.
+
+## Bake 3 Low surface correction
+
+Six existing Low chord breaks move to the packed terrain crests. Seven local height corrections raise selected rings by at most 7.33 cm. The bridge banks and deck levels keep their fixed controls. The south cross-section sits in the R16 join plane and the east cross-section centres between the two mapped departures at x = 3500. The Low renderer still emits exactly 290 triangles.
+
+The repeated dry probe covers 2,358 at-grade samples on the archived joins pin. Before the refit, 51 exceeded 5 cm of interference and the worst rose 17.77 cm above the ribbon. After the refit, none exceeded 5 cm. A second probe used the emitted top triangles and found a top face for all 2,358 samples with no ground above it. The smallest sampled clearance was 4.69 mm. The estimates were two hours of hands-on work plus the renderer queue. Recheck the fitted surface against the final packed terrain and atlas.
+
+The strip bake now forwards `--ns-freight-paint` into the internal bake. Bake 3 must opt in and use its painted atlas in the mounted Low scene.

@@ -109,8 +109,22 @@ function slab(body: Draw, a: Ring, b: Ring, lo: number, hi: number, solid: boole
   if (solid) band(body, b, a, lo, hi, -depth, soffit);
 }
 
-export function nsFarSections() {
-  return simplify(midpoints, spanEdges, .45, .45);
+// Move six chord breaks to packed-ground crests. The small height
+// corrections fit the new chords without adding rings or moving a bridge bank.
+const lowRemoved = [-8115.3505, -8050.8574, -9724.499, -10194.3427, -10374.2564, -7213.1581];
+const lowAdded = [-7384.9427, -8227.5353, -8316.8262, -6639.6616, -6575.5767, -8269.6194];
+const lowCrest: Readonly<Record<number, number>> = {
+  [-6546.6993]: .06, [-6639.6616]: .022, [-6757.7031]: .039, [-7189.974]: .0242,
+  [-7384.9427]: .0733, [-9046.7872]: .0174, [-9076.443]: .0733,
+};
+
+export function nsFarSections(): ProfilePoint[] {
+  const retained = simplify(midpoints, spanEdges, .45, .45).filter(([, z]) => !lowRemoved.includes(z));
+  const end = nsRoute.map(route => route.points.at(-1)!);
+  retained[retained.length - 1] = [3500, (end[0][1] + end[1][1]) / 2, (end[0][2] + end[1][2]) / 2];
+  return retained.concat(lowAdded.map(z => sampleAt(midpoints, z)))
+    .sort((a, b) => b[1] - a[1])
+    .map(([x, z, y]) => [x, z, y + (lowCrest[z] ?? 0)]);
 }
 
 /** The Low resident form consumes one corridor ribbon. When the bake-3 paint
@@ -121,7 +135,10 @@ export function drawBuckheadNsFar(body: Draw, surface: Draw = body) {
   const { line, sample } = frame(points);
   for (let i = 1; i < points.length; i++) {
     const p = sample(line.cum[i - 1]), q = sample(line.cum[i]);
-    const a = section(p, false), b = section(q, i === points.length - 1);
+    const a = i === 1
+      ? (offset: number, rise = 0) => [p.x - offset / p.dz, p.y + rise, p.z]
+      : section(p, false);
+    const b = section(q, i === points.length - 1);
     const taper = (ring: Ring, z: number): Ring => {
       const fraction = Math.max(0, Math.min(1, (highwaySouth + 12 - z) / 12, (z - highwayNorth + 12) / 12));
       return (offset, rise) => ring(offset * (1 + fraction * (highwayDeckWidth / 7.6 - 1)) + fraction * highwayDeckShift, rise);

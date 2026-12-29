@@ -127,12 +127,12 @@ def bake(archive, index, out, *, ns_freight_paint=False):
     surface.LEFT, surface.TOP, surface.RIGHT, surface.BOTTOM = (
         STRIP[0]-HALO, STRIP[1]-HALO, STRIP[2]+HALO, STRIP[3]+HALO)
     try:
-        _bake(archive, index, out)
+        _bake(archive, index, out, ns_freight_paint=ns_freight_paint)
     finally:
         surface.LEFT, surface.TOP, surface.RIGHT, surface.BOTTOM, vt.CACHE = previous
 
 
-def _bake(archive, index, out):
+def _bake(archive, index, out, *, ns_freight_paint=False):
     raw = archive / 'raw'
     files = {}
     for line in (archive / 'SHA256SUMS').read_text().splitlines():
