@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 import { expect, it, vi } from 'vitest';
 import type { probe } from './road-upload';
 import { buildFlags } from '../build-flags';
+import { localServer } from './local-server';
 
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find(path => path && existsSync(path));
@@ -16,7 +17,7 @@ it.skipIf(!chrome)('draws the far road after its arrays are gone, and again afte
   const { connectAuditCdp } = await import(/* @vite-ignore */ new URL('../../scripts/ground-audit-cdp.mjs', import.meta.url).href);
   const dir = mkdtempSync(join(tmpdir(), 'road-upload-'));
   const server = await createServer({
-    configFile: false, define: buildFlags, cacheDir: dir, logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false },
+    configFile: false, define: buildFlags, cacheDir: dir, logLevel: 'error', server: await localServer(),
     plugins: [{ name: 'road-probe', configureServer(dev) {
       dev.middlewares.use('/road-probe', async (_req, res) => {
         res.setHeader('Content-Type', 'text/html');

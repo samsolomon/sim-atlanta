@@ -4,6 +4,7 @@
 import { existsSync } from 'node:fs';
 import { preview } from 'vite';
 import { expect, it, vi } from 'vitest';
+import { localServer } from './local-server';
 
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find(path => path && existsSync(path));
@@ -13,7 +14,8 @@ it.skipIf(!chrome || !app)('draws the far road again in City after a lost contex
   process.env.CHROME = chrome;
   const { launchChrome } = await import(/* @vite-ignore */ new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href);
   const { connectAuditCdp } = await import(/* @vite-ignore */ new URL('../../scripts/ground-audit-cdp.mjs', import.meta.url).href);
-  const server = await preview({ configFile: false, build: { outDir: app }, logLevel: 'error', preview: { host: '127.0.0.1', port: 0, open: false } });
+  const { host, port } = await localServer();
+  const server = await preview({ configFile: false, build: { outDir: app }, logLevel: 'error', preview: { host, port, open: false } });
   let browser, page: Awaited<ReturnType<typeof connectAuditCdp>>;
   try {
     browser = await launchChrome('road-context-', ['--headless=new', '--window-size=1100,800']);
