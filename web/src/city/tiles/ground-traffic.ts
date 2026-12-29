@@ -3,7 +3,7 @@ import type { TrafficCourse } from '../road-traffic';
 import { SIGNAL_MAX_WAIT_S, withSignals, type CourseSignal } from '../traffic-signals';
 import { distToLine } from '../line-distance';
 import { arterialTrafficRoutes, type ArterialCorridor } from '../arterial-traffic-routes';
-import { streetBounds, streetPlan, type StreetPlan } from './street';
+import { streetBounds, streetFade, streetPlan, type StreetPlan } from './street';
 import type { Tier } from './selection';
 import archive from './traffic-paths.json';
 import limits from './traffic-limits.json';
@@ -34,7 +34,32 @@ function approaches(part: Part): P2[][] {
   return ends;
 }
 
-export function groundCorridors(): ArterialCorridor[] {
+// Contiguous ground runs in square-board/{r16,east-s1}/context.json.
+// Follow the source points to the bridge abutment or the divided road's
+// fork. Direction and inferred volume continue from the matching strip part.
+const approachesSouth: Record<string,P2[]> = {
+  '-64.18,-6500': [
+    [-61.34,-6429.91],[-60.68,-6440.29],[-60.32,-6445.77],[-59.8,-6454.14],[-59.9,-6478.93],
+    [-59.9,-6479.55],[-61.77,-6490.63],[-64.18,-6500],
+  ],
+  '2303.01,-6500': [
+    [2381.91,-6167.1],[2384.39,-6182.11],[2373.86,-6213.47],[2368.51,-6229.4],[2366.26,-6233.34],
+    [2356.75,-6249.98],[2356.22,-6250.89],[2346.71,-6267.31],[2333.36,-6287.86],[2324.3,-6304.53],
+    [2317.44,-6321.4],[2315.14,-6326.82],[2310.81,-6340.07],[2307.46,-6351.82],[2305.87,-6358.68],
+    [2302.61,-6375.05],[2301.62,-6382.71],[2300.89,-6386.01],[2300.57,-6387.45],[2298.87,-6396.94],
+    [2299.46,-6426.05],[2299.4,-6430.79],[2299.83,-6438.64],[2300.6,-6460.21],[2300.5,-6468.25],
+    [2301.03,-6475.01],[2302.43,-6492.64],[2303.01,-6500],
+  ],
+  '2292.83,-6500': [
+    [2292.83,-6500],[2291.96,-6474.38],[2292.06,-6467.08],[2290.54,-6438.58],[2290.38,-6433.75],
+    [2290.25,-6426.24],[2290.24,-6419.74],[2290.15,-6395.36],[2292.16,-6385.06],[2294.69,-6371.12],
+    [2297.4,-6357.23],[2298.96,-6349.65],[2302.27,-6338.73],[2306.67,-6325.12],[2308.84,-6319.82],
+    [2319.49,-6294.51],[2323.96,-6286.29],[2332.96,-6271.07],[2354.36,-6236.22],[2359.32,-6226.56],
+    [2364.27,-6213.01],[2369.33,-6196.28],[2374.04,-6180.23],[2381.91,-6167.1],
+  ],
+};
+
+export function groundCorridors(join = false): ArterialCorridor[] {
   return corridors.map(id => {
     const runs: ArterialCorridor['runs'][number][] = [];
     for (const part of archive.roads) {
@@ -47,13 +72,41 @@ export function groundCorridors(): ArterialCorridor[] {
       if (part.facility !== 2 || !(part.aadt > 0)) throw Error('Recheck HPMS share for '+part.id);
       const half = part.aadt / 2;
       const aadt = { forward: allow === 'reverse' ? 0 : half, reverse: allow === 'forward' ? 0 : half };
+      const add = (id:string, pts:P2[]) => runs.push({
+        road:{id,cls:part.kind,name:part.name,pts,bridge:false,tunnel:false},
+        from:pts[0].join(','),to:pts.at(-1)!.join(','),allow,aadt,lanes:{},speedMph:null,truckShare:.03,
+      });
       for (const pts of approaches(part)) {
-        runs.push({ road:{id:part.id,cls:part.kind,name:part.name,pts,bridge:false,tunnel:false},
-          from:pts[0].join(','),to:pts.at(-1)!.join(','),allow,aadt,lanes:{},speedMph:null,truckShare:.03 });
+        if (join) {
+          const south = approachesSouth[pts[0].join(',')] ?? approachesSouth[pts.at(-1)!.join(',')];
+          if (south) add('edge/'+part.id,south);
+        }
+        add(part.id,pts);
       }
     }
     return {id,runs};
   });
+}
+
+type Floor = { groundAt(x:number,z:number):number | null };
+
+// Each axle and light samples its own side, even on an offset lane whose
+// road ownership changes a few centimetres away from the drawn seam.
+export function edgeHeights(strip: Pick<import('./street-height').StreetHeight,'revision'|'at'>,
+    surface: (row:'r16'|'east-s1') => Floor | undefined) {
+  let west: Floor | undefined, east: Floor | undefined, generation = 0;
+  return {
+    revision() {
+      // A host or far replacement can leave the strip cells unchanged.
+      const a = surface('r16'), b = surface('east-s1');
+      if (west !== a || east !== b) { west = a; east = b; generation++; }
+      return generation + strip.revision;
+    },
+    height(x:number,z:number) {
+      if (z <= streetBounds.maxZ) return strip.at(x,z,'ground');
+      return surface(x < 1800 ? 'r16' : 'east-s1')?.groundAt(x,z) ?? null;
+    },
+  };
 }
 
 // Mapped arms of one crossing on opposite carriageways. Keep the original
@@ -127,9 +180,11 @@ function separateApproaches(courses: TrafficCourse[], roads: ArterialCorridor[])
   }
 }
 
-export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'target'|'height'>) {
-  const roads = groundCorridors();
-  const courses = arterialTrafficRoutes(roads,streetBounds);
+export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'target'|'height'>, crossBoard = false) {
+  const join = tier === 'high' && crossBoard;
+  const bounds = join ? {...streetBounds,maxZ:-5700} : undefined;
+  const roads = groundCorridors(join);
+  const courses = arterialTrafficRoutes(roads,bounds ?? streetBounds);
   if (tier === 'high') separateApproaches(courses,roads);
   // Cumulative slot rounding should carry between nearby movements,
   // not between arbitrary archive IDs. Deal by 800 m row and direction.
@@ -206,8 +261,21 @@ export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'targe
       break search;
     }
   }
-  return streetPlan('midtown',tier,{...source,courses:movements,compactFleet:tier === 'high',
-    mastAt:sig=>masts.get(sig) ?? null});
+  return streetPlan('midtown',tier,{...source,bounds,courses:movements,compactFleet:tier === 'high',
+    mastAt:sig=>masts.get(sig) ?? null,
+    // Keep the original host trips and their timing. Hand over at the
+    // bridge, before collision checks, even on a trip with a turn.
+    hostFade: join ? (road,x,z,half) => {
+      if (road.name !== 'Peachtree Road Northeast') return 1;
+      const host = Math.max(0, Math.min(1,(z + 6429.91 - half)/12));
+      if (host === 1) return 1;
+      // R16 can remain visible after strip passengers have faded out.
+      // Transfer only the fraction the replacement fleet can still draw.
+      const focus = source.target();
+      const replacement = streetFade('high',Math.hypot(x-focus.x,z-focus.z),false);
+      return 1 - replacement * (1-host);
+    } : undefined,
+  });
 }
 
 // The scenery generator clusters a few wide junctions at different centres.

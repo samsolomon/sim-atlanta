@@ -633,7 +633,13 @@ export function farWindows(draw: THREE.BufferGeometry, parts: readonly THREE.Buf
   draw.setAttribute('aBase', new THREE.BufferAttribute(bases, 1));
 }
 
-type Held = FarRow & { paint?: Paint; pendingRim?: FarGrid; railGround?: Pick<PlaceholderAreaData, 'area' | 'ground'>; shown: boolean; joined?: boolean; lamps?: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; peak: number }[] };
+// Keep the copied grid and shared rim only. Holding the decoded packet
+// would also pin its masses, windows and colours for the life of the row.
+function streetFloor(grid: FarGrid) {
+  return { groundAt: (x:number,z:number) => farGroundAt(grid,x,z) };
+}
+
+type Held = FarRow & { paint?: Paint; pendingRim?: FarGrid; streetGrid?: ReturnType<typeof streetFloor>; railGround?: Pick<PlaceholderAreaData, 'area' | 'ground'>; shown: boolean; joined?: boolean; lamps?: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; peak: number }[] };
 
 declare const __CITY_STRIP__: boolean;
 export function createEastFar(o: {
@@ -777,6 +783,9 @@ export function createEastFar(o: {
   // Before publication the north wall is still exterior. Keep only a
   // copy of the small height grid, never the whole decoded far packet.
   function awaitRim(row: string, data: FarData) {
+    if (__CITY_STRIP__ && o.bridge && data.join && o.bridge.streets.midtown?.bounds) {
+      held.get(row)!.streetGrid = streetFloor({area:data.area,ground:data.ground.slice(),join:data.join});
+    }
     if (__CITY_STRIP__ && o.bridge && !data.join && (row === 'r16' || row === 'east-s1')) {
       held.get(row)!.pendingRim = { area:data.area, ground:data.ground.slice() };
       // Publication may have overtaken an asynchronous load.
@@ -790,6 +799,7 @@ export function createEastFar(o: {
       if (!grid || !join) continue;
       const west = grid.area.id === 'r16';
       installFarRim(entry,grid,join,west ? grid.area.bounds : o.strip,o.sceneZeroM);
+      if (o.bridge?.streets.midtown?.bounds) entry.streetGrid = streetFloor({...grid,join});
       entry.pendingRim = undefined;
       if (west && r16) r16.land.geometry = entry.land;
       else if (entry.shown) dirty = true;
@@ -1012,7 +1022,11 @@ export function createEastFar(o: {
       if (entry) show(row, entry, false);
       if (dirty) rebuild();
     },
-    /** Whether the far form is what stands on the row now. */
+    /** Visible backing only. The subarray in join shares the bridge rim. */
+    streetGrid(row: string) {
+      const entry = held.get(row);
+      return entry?.shown ? entry.streetGrid : undefined;
+    },
     railGround(row: string, x: number, z: number) {
       const entry = held.get(row);
       return entry?.shown && entry.railGround ? placeholderGroundAt(entry.railGround, x, z) : null;

@@ -773,7 +773,7 @@ export class RoadTraffic {
       new THREE.Plane(new THREE.Vector3(1,0,0),-streetBounds.minX),
       new THREE.Plane(new THREE.Vector3(-1,0,0),streetBounds.maxX),
       new THREE.Plane(new THREE.Vector3(0,0,1),-streetBounds.minZ),
-      new THREE.Plane(new THREE.Vector3(0,0,-1),streetBounds.maxZ),
+      new THREE.Plane(new THREE.Vector3(0,0,-1),street.bounds?.maxZ ?? streetBounds.maxZ),
     ] : this.opts.clippingPlanes ?? [];
     const masts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 5.2, 0.22).translate(0, 2.6, 0),
       new THREE.MeshLambertMaterial({ color: '#3d4247', clippingPlanes }), placed.length);
@@ -1039,7 +1039,7 @@ export class RoadTraffic {
       const { course, slots, active, trips } = lane;
       const street = allowStreet && focus && this.streetLanes?.has(course);
       const through = allowStreet ? (street ? lane.through : this.opts.street?.through) : undefined;
-      const box = allowStreet && street ? through?.bounds ?? streetBounds : this.opts.city.bounds;
+      const box = allowStreet && street ? through?.bounds ?? this.opts.street!.bounds ?? streetBounds : this.opts.city.bounds;
       const inView = !view || view.intersectsBox(lane.bounds);
       if (!inView && !lane.queue) continue;
       this.lanesStepped++;
@@ -1096,6 +1096,11 @@ export class RoadTraffic {
             (Math.abs(front.y-y) > half*.15 || Math.abs(rear.y-y) > half*.15)) {
           front.y = rear.y = y;
         }
+        if (allowStreet && !street && this.opts.street?.hostFade) {
+          const road = course.roads[Math.min(course.roads.length-1,Math.floor(line.vertexAt(s)))];
+          alpha = this.opts.street.hostFade(road,x,z,half);
+          if (!alpha) continue;
+        }
         let batch = slot.batch!;
         if (allowStreet && street && slot.distant && eye) {
           slot.usingDistant = useDistantBody(Math.hypot(x-eye.x,y-eye.y,z-eye.z),slot.usingDistant);
@@ -1151,7 +1156,10 @@ export class RoadTraffic {
           const fromStart = course.fadeStartM ? (s - half) / course.fadeStartM : 1;
           const toEnd = course.fadeEndM ? (line.length - s - half) / course.fadeEndM : 1;
           alpha = Math.min(alpha, fromStart, toEnd);
-          const a = alpha, arr = opacity.array as Float32Array;
+          // Mark the south extensions as strip-owned without another GPU
+          // attribute. The shader reads the magnitude for alpha hashing.
+          const a = allowStreet && street && !through && z >= streetBounds.maxZ ? -alpha : alpha;
+          const arr = opacity.array as Float32Array;
           if (arr[index] !== Math.fround(a)) { arr[index] = a; opacity.needsUpdate = true; }
         }
         const colors = mesh.instanceColor?.array as Float32Array | undefined, c = slot.color;

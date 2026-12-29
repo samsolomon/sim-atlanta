@@ -78,13 +78,14 @@ export function fadeByTrip(material: THREE.Material, streetEdge = -1e8) {
       .replace('#include <common>', '#include <common>\nvarying float vTripOpacity;')
       .replace('#include <alphahash_fragment>', 'diffuseColor.a *= vTripOpacity;\n#include <alphahash_fragment>');
     // Road and parked batches must share a program. Only an active street
-    // layer overrides the sentinel. Host axle centres cannot cross this edge.
+    // layer overrides the sentinel. Negative opacity marks a joined strip car south of the seam.
     if (typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__) {
       shader.uniforms.uStreetEdge = { value: streetEdge };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nuniform float uStreetEdge; varying float vHostCar; varying vec2 vStreetXZ;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHostCar = step(uStreetEdge, instanceMatrix[3].z);\n' +
+        .replace('vTripOpacity = tripOpacity;', 'vTripOpacity = abs(tripOpacity);\nvHostCar = step(uStreetEdge, instanceMatrix[3].z);\n' +
           'if (instanceMatrix[3].x < 1800.0 && instanceMatrix[3].z >= -6500.0) vHostCar = 1.0;\n' +
+          'vHostCar *= step(0.0, tripOpacity);\n' +
           'vStreetXZ = (instanceMatrix * vec4(transformed, 1.0)).xz;');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vHostCar; varying vec2 vStreetXZ;')

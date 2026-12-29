@@ -255,6 +255,8 @@ it('compiles the host clip around host and parked cars only',()=>{
     material.onBeforeCompile(shader,{} as import('three').WebGLRenderer);
     expect(shader.uniforms.uStreetEdge?.value).toBe(edge);
     expect(shader.vertexShader).toContain('vHostCar = step(uStreetEdge, instanceMatrix[3].z)');
+    expect(shader.vertexShader).toContain('vTripOpacity = abs(tripOpacity);');
+    expect(shader.vertexShader).not.toContain('vTripOpacity = tripOpacity;');
     expect(shader.fragmentShader).toMatch(/if \(vHostCar > 0\.5\) \{\s*#include <clipping_planes_fragment>\s*\}/);
   }
   try {
