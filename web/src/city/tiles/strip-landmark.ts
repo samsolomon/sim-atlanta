@@ -4,6 +4,8 @@ import {
 } from 'three';
 import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
 import { applySurfaces, surfaceDefaults } from '../../materials';
+import { fadeByTrip, vehicleMaterial } from '../../vignette/vehicles';
+import { ParkedCars, type ParkedCar } from '../parked-cars';
 import { dormancy, dormantColour } from '../../landscape/dormancy';
 import { dusting } from '../../materials/dusting';
 import { cost, type Cost, type Selection } from './selection';
@@ -21,6 +23,8 @@ export interface StripLandmarkSpec {
   farCost: Cost;
   nearCost: Cost;
   build(near: boolean): StripForm;
+  /** Parked cars in the model's frame, with the near form and only while the ledger has room for them. */
+  cars?: { cost: Cost; list(): ParkedCar[] };
 }
 export interface StripForm {
   /** Float position, byte normal, half-float colour and aSurface, unindexed. With aStyle and aBase as well, the
@@ -43,13 +47,16 @@ export class StripLandmark extends LOD {
   private readonly material = new StaticLandmarkMaterial();
   private readonly far: Mesh;
   private near?: Mesh;
+  private cars?: ParkedCars;
+  private paint?: Material;
+  private standing?: string;
   private readonly forms = new Map<Mesh, { windows: boolean; lit: ArrayLike<number>; glow?: ArrayLike<number>; day: Float32Array; level: number; lawn: ArrayLike<number>; paint: number[]; season: string }>();
   private readonly centre: Vector3;
   private retry = 0;
   private disposed = false;
   constructor(private readonly spec: StripLandmarkSpec, private readonly night: { value: number },
-      private readonly selection: Selection, planes: Plane[] | null, private readonly now = () => performance.now(),
-      private readonly windows?: Material) {
+      private readonly selection: Selection, private readonly planes: Plane[] | null, private readonly now = () => performance.now(),
+      private readonly windows?: Material, private readonly ground?: () => ReadonlyMap<string, unknown>) {
     super();
     this.name = 'Strip landmark ' + spec.id;
     this.position.fromArray(spec.origin);
@@ -78,6 +85,8 @@ export class StripLandmark extends LOD {
     const d = camera.position.distanceTo(this.centre);
     if (!this.near && d < this.spec.enter) this.load();
     else if (this.near && d > this.spec.leave) this.unload();
+    if (this.near && !this.cars) this.park();
+    this.settle();
     this.light(this.near ?? this.far);
     this.turn(this.near ?? this.far);
   }
@@ -93,7 +102,36 @@ export class StripLandmark extends LOD {
     this.near.updateWorldMatrix(true, false);
     this.far.visible = false;
   }
+  /** The road cars' own program: the same fade patch and brake lamps, and four planes. */
+  private park() {
+    const { cars } = this.spec;
+    if (!cars || this.now() < this.retry) return;
+    if (!this.selection.charge(this.key() + '/cars', cars.cost)) {
+      this.retry = this.now() + RETRY_MS;
+      return;
+    }
+    if (!this.paint) {
+      fadeByTrip(this.paint = vehicleMaterial(this.night, true));
+      this.paint.clippingPlanes = this.planes;
+    }
+    this.cars = new ParkedCars(cars.list(), this.paint);
+    this.add(this.cars);
+    this.cars.updateMatrixWorld(true);
+  }
+  /** Lot cars show only over the detailed ground: the coarse ground is up to 9 m off it. */
+  private settle() {
+    if (!this.cars || !this.ground) return;
+    const rows = this.ground(), standing = [...rows.keys()].sort().join();
+    if (standing === this.standing) return;
+    this.standing = standing;
+    this.cars.place(null, car => !car.row || rows.has(car.row));
+  }
   private unload() {
+    if (this.cars) {
+      this.cars.dispose();
+      this.cars = this.standing = undefined;
+      this.selection.release(this.key() + '/cars');
+    }
     const near = this.near!;
     this.near = undefined;
     this.forms.delete(near);
@@ -134,6 +172,7 @@ export class StripLandmark extends LOD {
     this.disposed = true;
     this.far.geometry.dispose();
     this.material.dispose();
+    this.paint?.dispose();
     this.removeFromParent();
   }
 }
