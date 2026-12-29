@@ -43,7 +43,9 @@ so merging both cannot move the tower twice.
   to the ground. Without them the lowest 14 m read as a blank slab. That face has not been
   surveyed; the window pattern there is illustrative.
 - Price on the staged data: 204 more triangles (3,726 + 408 lit, to 3,904 + 434 lit), the same two
-  meshes, no textures.
+  meshes, no textures. The builder takes no tier, so both tiers pay it, against an expected zero.
+- The lower rows stop at the wall foot, so a building fitted onto a deck, whose walls start at
+  the landing, gets none.
 - Deploy: rebuild `web/dist` and redeploy. `web/src` is in the downtown transport bake
   fingerprint, so run `pnpm data:bake` in the release; without it, streets build in the browser.
   The ground bake's sources are unchanged.
@@ -65,4 +67,12 @@ windows.
 | Review camera, Low | [day](../log/fix-171/9-review-low-day.jpg) | [night](../log/fix-171/10-review-low-night.jpg) | same |
 
 Heavy runs, through the perf lock, 2026-12-28 Eastern: stills 18:15-18:22, after retake
-18:37-18:41.
+18:37-18:41, full-height pair 18:56-18:58, Lab compatibility test 19:01, last tests, count and
+`tsc` 19:08. A few short vitest runs around 18:25 were outside the lock.
+
+## Not checked
+
+`/?view=models&v=171-seventeenth` on `samsolomon/lab-yards`. Lab High passes a floor at the
+landing over its own stand-in ground; with this builder it may gain window rows below the landing
+while Low stays blank, which would also change its 4,128 triangle figure and the "drawn blank"
+note in the lab-yards handoff. Its tests pass; it was not rendered or counted.

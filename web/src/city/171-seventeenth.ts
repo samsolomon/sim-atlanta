@@ -65,8 +65,9 @@ export function createSeventeenthTower(buildings: VBuilding[], site: VBuilding, 
   // Where the ground falls away below the landing (Fowler Street), the windows and the central
   // glazing carry on down to it, in the same row heights as the storeys above.
   faces(perimeter, false, (a, b) => {
-    const ground = Math.min(...[0, 0.5, 1].map(t =>
-      grid.sample(origin[0] + a[0] + t * (b[0] - a[0]), origin[1] + a[1] + t * (b[1] - a[1])) ?? floor));
+    // Never below the wall foot: a building fitted onto a deck has its walls start up there.
+    const ground = Math.max(shell.base + 0.35, Math.min(...[0, 0.5, 1].map(t =>
+      grid.sample(origin[0] + a[0] + t * (b[0] - a[0]), origin[1] + a[1] + t * (b[1] - a[1])) ?? floor)));
     const central = [a, b].every(([x, z]) => spine.some(([sx, sz]) => x === sx && z === sz));
     const pitch = central ? (crownBase - floor - 0.5) / 22 : (podium - floor - 0.8) / 4;
     const rows = Math.floor((floor - ground) / pitch);
