@@ -1,4 +1,5 @@
-import { cullAtlanticRowMesh, type atlanticDeck } from './atlantic-deck';
+import { cullRowMesh } from '../square-board/brookwood-cull';
+import type { atlanticDeck } from './atlantic-deck';
 declare const __ATLANTIC_DECK__: boolean;
 import { buildingFootprintForFoundation } from '../city/row-seam-buildings';
 
@@ -891,7 +892,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   let farMesh: { day: THREE.Mesh; night: THREE.Mesh | null } | null = null, farOn = false, farNight = false;
   // The far boxes draw with the generic buildings' material (city/far-board.ts styledBoxMesh).
   const buildingMesh = scenery.group.children.find((o): o is THREE.Mesh => o.userData.building && (o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh);
-  if (__ATLANTIC_DECK__ && atlantic && options.quality === 'low' && buildingMesh) cullAtlanticRowMesh(buildingMesh);
+  if (__ATLANTIC_DECK__ && atlantic && options.quality === 'low' && buildingMesh) cullRowMesh(buildingMesh);
   const buildingMaterial = buildingMesh?.material as THREE.Material | undefined;
   const garden = buildingMaterial
     ? gardenLights(scenery.group, scenery.trees, buildingMaterial, options.quality === 'low', city.bounds, sceneryGround) : null;
