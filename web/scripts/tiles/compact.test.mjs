@@ -233,7 +233,7 @@ it('adds a road to its own square without a draw, a bigger index or a change to 
   expect([...out.p]).toEqual([1,2,3,10,11,12,20,21,22,30,31,32]);
   expect([...out.n]).toEqual([0,127,0,0,127,0,0,-127,0,127,0,0]);
   expect([...out.c]).toEqual([9,9,9,23,24,28,99,91,79,149,141,124]);
-  expect(out.idx).toEqual(Uint16Array.of(0,0,0,1,2,3));
+  expect(out.idx).toEqual(Uint16Array.of(1,2,3,0,0,0));
   expect([...out.style]).toEqual([17,-1,-1,-1]);
   expect([...out.base]).toEqual([5,1,1,1]);
   expect(addRoad(square,undefined)).toBe(square);

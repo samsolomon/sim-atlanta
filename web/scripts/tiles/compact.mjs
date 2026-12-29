@@ -109,7 +109,8 @@ export function addRoad(mesh, road) {
   };
   const take = from => road.v.filter((_, i) => i % 9 >= from && i % 9 < from + 3);
   return {p: joined(mesh.p, take(0)), n: joined(mesh.n, take(3)), c: joined(mesh.c, take(6)),
-    idx: joined(mesh.idx, road.idx.map(i => i + first)),
+    // First in the draw order: City finds the trees and lamps at the end of it (trees.ts readGrove).
+    idx: mesh.idx.constructor.from([...road.idx.map(i => i + first), ...mesh.idx]),
     style: joined(mesh.style, Array(count).fill(-1)), base: joined(mesh.base, Array(count).fill(1))};
 }
 
