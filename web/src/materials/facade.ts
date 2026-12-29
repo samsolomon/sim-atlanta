@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { SIDING_GLSL } from './siding';
 import { GENERIC_V2_GLSL } from '../vignette/generic-v2-glsl';
 
+declare const __CITY_STRIP__: boolean;
+
 /**
  * The shared facade program: every wall that opts in draws with one shader, so night windows cost
  * no extra draws, programs or textures. Design note: docs/facade-night.md.
@@ -42,6 +44,31 @@ export const HOUSE_BOX = 17, OFFICE_BOX = 19;
 /** The far-house points share this season flag across all facade draws. */
 export const farHolidayLights = { value: 0 };
 
+/**
+ * The Buckhead strip's plain I-85 deck (city/tiles/strip-road.ts) draws its lanes in this program. Such a vertex has a base
+ * near this: how far it is across the lanes, in cm, the median side below. Its style is half metres along since a dash
+ * began, less 128, and the blue of its asphalt, 28 down to 24, how strong the lines are. No wall stands this high.
+ */
+export const LANE_MIDDLE = 5000;
+const LANES = typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__;
+const LANES_VERTEX = `
+vAlong = aStyle * .5 + 64.0;
+if (aBase > 3000.0) { vStyle = -1.0; vFarHoliday = vec2(-1.0); }`;
+// Five lanes: yellow by the median, white outside, 3 m dashes every 12 m between. A line covers its share of a pixel, so
+// far lines pale instead of shimmering.
+const LANES_FRAGMENT = /* glsl */ `
+        #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
+        if (vBase > 3000.0) {
+          float across = (vBase - ${LANE_MIDDLE}.0) * .01, wide = max(fwidth(across), .001), longways = max(fwidth(vAlong), .001);
+          #define LANE_LINE(c) clamp((min(across + .5 * wide, (c) + .15) - max(across - .5 * wide, (c) - .15)) / wide, 0.0, 1.0)
+          float dash = mix(smoothstep(-.5, .5, (1.5 - abs(mod(vAlong + 4.5, 12.0) - 6.0)) / longways), .25, smoothstep(3.0, 9.0, longways));
+          float strong = clamp((vColor.b * 255.0 - 24.0) * .25, 0.0, 1.0);
+          float white = max(LANE_LINE(8.85), dash * max(max(LANE_LINE(-5.35), LANE_LINE(-1.75)), max(LANE_LINE(1.75), LANE_LINE(5.35))));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.855, .824, .745), strong * white);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.792, .525, .067), strong * LANE_LINE(-8.85));
+        }
+        #endif`;
+
 const NO_GLOW = facadeGlow();
 const DAY = { value: 0 };
 
@@ -78,16 +105,16 @@ export function patchFacades(mat: THREE.Material, night: { value: number } = DAY
     sh.uniforms.uGlowRange = glow.range;
     sh.uniforms.uGlowRgb = glow.rgb;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute float aStyle;\nattribute float aBase;\nuniform float uFacadePlain;\nuniform int uGlowCount;\nuniform ivec2 uGlowRange[${FACADE_GLOW_RUNS}];\nuniform vec3 uGlowRgb[${FACADE_GLOW_RUNS}];\nvarying float vStyle;\nvarying float vBase;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nvarying vec3 vGlow;\nvarying vec2 vFarHoliday;`)
-      .replace('#include <project_vertex>', '#include <project_vertex>\nbool markedRoof = aStyle < -6.5;\nvStyle = uFacadePlain > 0.5 ? -1.0 : aStyle;\nif (markedRoof) vStyle = -1.0;\nvBase = aBase;\nvFarHoliday = markedRoof ? vec2(aStyle == -8.0, aStyle == -9.0) : vec2(-1.0);\nvGlow = vec3(0.0);\nfor (int i = 0; i < ' + FACADE_GLOW_RUNS + '; i++) { if (i >= uGlowCount) break; if (gl_VertexID >= uGlowRange[i].x && gl_VertexID < uGlowRange[i].y) { vGlow = uGlowRgb[i]; break; } }\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
+      .replace('#include <common>', `#include <common>\nattribute float aStyle;\nattribute float aBase;\nuniform float uFacadePlain;\nuniform int uGlowCount;\nuniform ivec2 uGlowRange[${FACADE_GLOW_RUNS}];\nuniform vec3 uGlowRgb[${FACADE_GLOW_RUNS}];\nvarying float vStyle;\nvarying float vBase;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nvarying vec3 vGlow;\nvarying vec2 vFarHoliday;${LANES ? '\nvarying float vAlong;' : ''}`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\nbool markedRoof = aStyle < -6.5;\nvStyle = uFacadePlain > 0.5 ? -1.0 : aStyle;\nif (markedRoof) vStyle = -1.0;\nvBase = aBase;\nvFarHoliday = markedRoof ? vec2(aStyle == -8.0, aStyle == -9.0) : vec2(-1.0);' + (LANES ? LANES_VERTEX : '') + '\nvGlow = vec3(0.0);\nfor (int i = 0; i < ' + FACADE_GLOW_RUNS + '; i++) { if (i >= uGlowCount) break; if (gl_VertexID >= uGlowRange[i].x && gl_VertexID < uGlowRange[i].y) { vGlow = uGlowRgb[i]; break; } }\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = DUSTING_GLSL + '\n' + sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uFarHoliday;\nvarying vec2 vFarHoliday;\nuniform float uDarkBacks;\nvarying vec3 vGlow;\nvarying float vStyle;\nvarying float vBase;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nfloat hh(vec2 p){vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z);}')
+      .replace('#include <common>', '#include <common>\n' + (LANES ? 'varying float vAlong;\n' : '') + 'uniform float uNight;\nuniform float uFarHoliday;\nvarying vec2 vFarHoliday;\nuniform float uDarkBacks;\nvarying vec3 vGlow;\nvarying float vStyle;\nvarying float vBase;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nfloat hh(vec2 p){vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z);}')
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
         // Near and far roofs use style -1 and base 0. Sheltered deck ledges have base 1.
         if (abs(vStyle + 1.0) < .1 && vBase == 0.0 && (gl_FrontFacing ? vWN.y : -vWN.y) > .6)
-          diffuseColor.rgb = dusted(diffuseColor.rgb, 1.0);
+          diffuseColor.rgb = dusted(diffuseColor.rgb, 1.0);${LANES ? LANES_FRAGMENT : ''}
         float litWin = vStyle < -1.5 ? 1.0 : 0.0;
         // Authored night colours range from softly lit wood to bright ivory letters.
         float litLevel = 0.46;

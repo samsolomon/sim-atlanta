@@ -24,6 +24,7 @@ TYPES = {'Uint16Array': '<u2', 'Int16Array': '<i2', 'Int8Array': 'i1',
 ROOT = Path(__file__).resolve().parents[2]
 # Red of the surfaces to drive on and the wall tops: asphalt, the pale street decks, wall tops. road-indices.mjs keeps the same.
 ROAD = (23, 108, 92)
+PLAIN = ROOT/'pipeline/prototypes/ga400/i85-plain.json.gz'
 
 
 def digest(data):
@@ -68,22 +69,66 @@ def packet(road):
     return dict(vertices=v.astype(int).tolist(), indices=ix)
 
 
-def road_file(rows, parts, put):
+def plain_paint(strip, plain, read, put):
+    """Take I-85's paint off the ground under the plain deck, and widen it where the deck comes down on it. Alpha is
+    the lamps' light: it stays."""
+    grow = 4                                       # drawn this much larger, for soft edges
+    for row in strip['rows']:
+        if row['key'] not in plain['squares']:
+            continue
+        x, z, right, bottom = row['coverage']
+        bare = Image.open(BytesIO(read(row['outer']['paint']))).convert('RGB')
+        for size, ref in row['paint'].items():
+            if size == str(row['high']['width']):
+                continue                                 # drawn with the sharp I-85 on it, so it has no paint
+            image = Image.open(BytesIO(read(ref)))
+            light = image.getchannel('A') if image.mode == 'RGBA' else None
+            w, h = image.size
+            scale = np.array([w/(right-x), h/(bottom-z)])*grow
+
+            def mask(rings):
+                m = Image.new('L', (w*grow, h*grow))
+                for ring in rings:
+                    ImageDraw.Draw(m).polygon([tuple(q) for q in (np.array(ring)-(x, z))*scale], 255)
+                return m.resize((w, h), Image.Resampling.BOX)
+            out = image.convert('RGB')
+            out.paste(bare.resize((w, h), Image.Resampling.LANCZOS), mask=mask(plain['clean']))
+            out.paste(Image.new('RGB', (w, h), tuple(plain['tint'])), mask=mask(plain['asphalt']))
+            if light:
+                out.putalpha(light)
+            png = BytesIO()
+            out.save(png, format='PNG')
+            row['paint'][size] = put(png.getvalue(), 'png')
+
+
+def road_file(rows, parts, put, plain={}, bare=()):
     result = subprocess.run(['node', ROOT/'web/scripts/tiles/road-indices.mjs'],
                             input=json.dumps(parts), text=True, capture_output=True, timeout=45)
     if result.returncode:
         raise ValueError(result.stderr)
     vertices, runs, indices = [], [], []
-    for row, part, far in zip(rows, parts, json.loads(result.stdout), strict=True):
-        v = np.array(part['vertices'], float)
+    # `bare` are squares with the plain deck and no other road.
+    reduced = [*zip(rows, parts, json.loads(result.stdout), strict=True), *((r, None, []) for r in bare)]
+    for row, part, far in reduced:
+        v = np.array(part['vertices'] if part else [], float).reshape(-1, 9)
         x, z = row['coverage'][:2]
         v[:, :3] = v[:, :3]/40 + [x-300, -100, z-300]
-        near = part['indices']
-        if not far or len(far) > len(near):
+        near = part['indices'] if part else []
+        if part and (not far or len(far) > len(near)):
             raise ValueError('Invalid reduction')
+        run = dict(key=row['key'], near=len(near), far=len(far))
+        if row['key'] in plain:
+            # The same at every distance, so it goes past the reducer and ends both lists.
+            deck = plain[row['key']]
+            p = np.array(deck['v'], float).reshape(-1, 9)
+            p[:, :3] = p[:, :3]/40 + [x-300, -100, z-300]
+            tail = [i+len(v) for i in deck['idx']]
+            v = np.vstack([v, p])
+            near, far = near+tail, far+tail
+            run.update(near=len(near), far=len(far), plain=len(tail))
         indices.extend(i+len(vertices) for i in near+far)
         vertices.extend(v)
-        runs.append(dict(key=row['key'], near=len(near), far=len(far)))
+        runs.append(run)
     if len(vertices) >= 65536:
         raise ValueError('Road vertex overflow')
     v = np.array(vertices)
@@ -360,7 +405,7 @@ def check_ground(strip, parts, read):
                 raise ValueError('Unseated road ' + name + ' ' + row['key'])
 
 
-def bake(root, old, new, world):
+def bake(root, old, new, world, plain=None):
     folder = root/'strip/v1'
     pin = json.loads((root/'pin.json').read_bytes())
 
@@ -393,7 +438,13 @@ def bake(root, old, new, world):
     if len(rows) != len(new) or not old.keys() <= new.keys():
         raise ValueError('Road outside strip')
     parts = [packet(new[r['key']]) for r in rows]
-    strip['road'] = road_file(rows, parts, put)
+    deck = plain['squares'] if plain else {}
+    bare = [r for r in strip['rows'] if r['key'] in deck and r['key'] not in new]
+    strip['road'] = road_file(rows, parts, put, deck, bare)
+    if sum('plain' in r for r in strip['road']['runs']) != len(deck):
+        raise ValueError('Plain deck outside strip')
+    if plain:
+        plain_paint(strip, plain, read, put)
     print('road', strip['road'])
     seat_sharp(rows, parts, read, file)
     rails = tuple(np.concatenate(group) for group in zip(*(far_points(r) for r in json.loads(TABLE.read_text())['rails'])))
@@ -447,4 +498,5 @@ def bake(root, old, new, world):
 
 
 if __name__ == '__main__':
-    bake(Path(sys.argv[1]), *(json.loads(gzip.decompress(Path(p).read_bytes())) for p in sys.argv[2:4]), Path(sys.argv[4]))
+    bake(Path(sys.argv[1]), *(json.loads(gzip.decompress(Path(p).read_bytes())) for p in sys.argv[2:4]), Path(sys.argv[4]),
+         json.loads(gzip.decompress(PLAIN.read_bytes())))
