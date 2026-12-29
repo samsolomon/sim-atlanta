@@ -25,14 +25,15 @@ ROAD, RAIL, TRACK = 7.125, 8, 5
 COMMON = [('set', -8106, -8247), ('cap', -8247, -8297), ('set', -8297, -8659)]
 RED = [('cap', -8659, -9478)]        # Canterbury deck. The walled bank beyond it is a track mesh.
 # From the track owner: west, then east. The 3 m caps just inside the Lenox tunnel's mouths are from the stations
-# owner: the ground there may only come down, so it cannot stand in a portal.
-GOLD = [[('cap', -8659, -9922), ('set', -9922, -10054), ('cap', -10054, -10057), ('cap', -10336, -10339), ('set', -10339, -12000)],
+# owner: the ground there may only come down, so it cannot stand in a portal. The west one at the southwest mouth is
+# 2.8 m: at 3 m it also pulled down the ground under the drive that crosses behind the headwall.
+GOLD = [[('cap', -8659, -9922), ('set', -9922, -10054), ('cap', -10054, -10056.8), ('cap', -10336, -10339), ('set', -10339, -12000)],
         [('cap', -8659, -9920), ('set', -9920, -10048), ('cap', -10048, -10051), ('cap', -10324, -10327), ('set', -10327, -12000)]]
 BALLAST, PAIR = 1.6, 4.5             # half width of one track's ballast, and of both from their midline
 # Track in the open, on a deck or in a tunnel's mouth, where the far ground has to stay below the bed. The Gold spans
 # end where the caps inside the Lenox mouths do. West, then east.
 FAR = {'Red': ('RED', [[(-8106, -12000)]]*2),
-       'Gold': ('GOLD', [[(-8659, -10057), (-10336, -12000)], [(-8659, -10051), (-10324, -12000)]])}
+       'Gold': ('GOLD', [[(-8659, -10056.8), (-10336, -12000)], [(-8659, -10051), (-10324, -12000)]])}
 # Bare steps the cuts leave, as stations. Empty since the road pack draws a wall at each one.
 UNWALLED = []
 OPEN = 1190                          # the median is open track from here to the strip edge
@@ -48,13 +49,16 @@ NORTH, EAST, PAST = -11300, 3500, 20  # the strip's edges, and how far a run tha
 # GA 13 under I-85. The survey's bare ground keeps the I-85 embankment across it, 7 m up, though both roadways are
 # measured on either side. Midway between them, [x, z, level], with one reach over both and their shoulders.
 GA13, GA13_REACH = [(3196.5, -7708, 253.2), (3121, -7618, 251.0)], 18
-BANK = [(2*i, 1.5*i) for i in range(1, 7)]   # beside it the ground climbs 1.5 m every 2 m, up to the old bank
+# Beside it the ground climbs to the old bank: how far out it stands on the west and on the east, and how high. The
+# west side is short because I-85's bridges end there. As steep on the east, the ink drew each step of the ground.
+BANK = [(2*i, 3.6*i, 1.5*i) for i in range(1, 7)]
 # Each road leaves the level ground near a corner of it. These carry both on to the old ground, inside OPENED.
 GA13_ENDS = {
     'south': ([(3123, -7628, 251.05), (3111, -7613.5, 251.1)], 8), 'south shoulder': ([(3118, -7634, 251.1), (3102, -7614, 251.2)], 7),
     'north': ([(3189, -7690, 252.8), (3202, -7705, 253.5)], 8), 'north shoulder': ([(3190, -7680, 252.8), (3208, -7702, 253.5)], 7)}
-# Where the ground may change south of tile_ground.SOUTH.
-OPENED = {'squares': ['0/42/30'], 'bounds': [3100, 3210, -7715, -7610],
+# The level ground stays inside LEVEL. OPENED is where the ground may change south of tile_ground.SOUTH.
+LEVEL = [3100, 3210, -7715, -7610]
+OPENED = {'squares': ['0/42/30'], 'bounds': [3100, 3250, -7725, -7595],
           'reason': 'GA 13 passes under I-85 here, and the bare ground still had a 7 m bank across it.'}
 
 # The other roads where they lie on the ground. The survey's bare ground there is smoothed over 5 m, so it stood up to 0.9 m over
@@ -101,14 +105,14 @@ def roads():
             yield f'Ramp {key}', lanes*3.55/2+NARROW, p
 
 
-def kept(reach):
-    """The part of the GA 13 line whose whole width stays inside OPENED."""
+def kept(reach, east=0, box=LEVEL):
+    """The part of the GA 13 line, moved `east` metres to its side, whose whole width stays inside a box."""
     a, b = np.array(GA13)
-    west, east, north, south = OPENED['bounds']
-    way = (b-a)[:2]/np.hypot(*(b-a)[:2])
-    wide = np.abs(way[::-1])*reach
-    at = [t for t in np.linspace(0, 1, 1001) if (a+(b-a)*t)[0]-wide[0] >= west and (a+(b-a)*t)[0]+wide[0] <= east
-          and (a+(b-a)*t)[1]-wide[1] >= north and (a+(b-a)*t)[1]+wide[1] <= south]
+    ahead = (b-a)[:2]/np.hypot(*(b-a)[:2])
+    a, b = (p+(ahead[1]*east, -ahead[0]*east, 0) for p in (a, b))
+    wide = np.abs(ahead[::-1])*reach
+    at = [t for t in np.linspace(0, 1, 1001) if (a+(b-a)*t)[0]-wide[0] >= box[0] and (a+(b-a)*t)[0]+wide[0] <= box[1]
+          and (a+(b-a)*t)[1]-wide[1] >= box[2] and (a+(b-a)*t)[1]+wide[1] <= box[3]]
     return [tuple(a+(b-a)*t) for t in (at[0], at[-1])]
 
 
@@ -177,8 +181,9 @@ def main(path, sha):
     add('GA 13 under I-85', 'set', GA13_REACH, kept(GA13_REACH), 7)
     for end, (line, reach) in GA13_ENDS.items():
         add(f'GA 13 {end} end', 'cap', reach, line, 1.6)
-    for out, up in BANK:
-        add(f'GA 13 bank {out} m', 'cap', GA13_REACH+out, [(x, z, y+up) for x, z, y in kept(GA13_REACH+out)])
+    for west, east, up in BANK:
+        reach = GA13_REACH+(west+east)/2
+        add(f'GA 13 bank {west} m', 'cap', reach, [(x, z, y+up) for x, z, y in kept(reach, (east-west)/2, OPENED['bounds'])])
     for name, reach, line in arms.cuts():
         add(name, 'cap', reach, line, reach)
     for name, half, points in roads():

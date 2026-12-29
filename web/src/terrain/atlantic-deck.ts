@@ -332,7 +332,8 @@ export function atlanticDeck(city: TerrainCity, manifest: GroundManifest) {
       }
     }
     if (!residential) model.group.add(createDillardsPlatform(low).group);
-    const far = residential ? createAmliAtlanticStationFar() : createDillardsFar();
+    const night = { value: 0 };
+    const far = residential ? createAmliAtlanticStationFar(night, y) : createDillardsFar(night);
     const [x,z] = residential ? [-275.8,-4409] : DILLARDS_FRAME.origin;
     const lod = new THREE.LOD();
     lod.position.set(x,y,z);
@@ -342,7 +343,14 @@ export function atlanticDeck(city: TerrainCity, manifest: GroundManifest) {
     const group = new THREE.Group();
     group.name = model.group.name;
     group.add(lod);
-    return { group, buildings: all.filter(b => b !== site), setNight: model.setNight };
+    return {
+      group, buildings: all.filter(b => b !== site),
+      setNight(value: number) {
+        // The kit lights about a third of the bays. Match the sparser near apartments.
+        night.value = residential ? value * .35 : value;
+        model.setNight(value);
+      },
+    };
   }
   return { city: { ...city, buildings }, cuts, at, mount, labSite, lab };
 }

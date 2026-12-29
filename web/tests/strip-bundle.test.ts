@@ -1,12 +1,26 @@
 import { expect, it } from 'vitest';
 import { stripLeaks } from '../strip-bundle';
 
-it('rejects deck geometry, probes and worker strings in the visitor build', () => {
+it('rejects deck geometry, probes and worker strings in the rollback build', () => {
   expect(stripLeaks([
     { type: 'chunk', fileName: 'assets/a.js', modules: { '/src/terrain/atlantic-deck.ts': { renderedLength: 2 } } },
+    { type: 'chunk', fileName: 'assets/d.js', modules: { '/src/models/landmarks/atlantic-facade.ts': { renderedLength: 2 } } },
     { type: 'asset', fileName: 'assets/b.js', source: 'Atlantic parking surface' },
     { type: 'chunk', fileName: 'assets/c.js', modules: {}, code: 'b.structuralBase' },
-  ])).toHaveLength(3);
+  ])).toHaveLength(4);
+});
+
+it('allows the deck in City while still rejecting strip modules, worker strings and unresolved flags', () => {
+  expect(stripLeaks([
+    { type: 'chunk', fileName: 'city.js', modules: {
+      '/src/terrain/atlantic-deck.ts': { renderedLength: 2 },
+      '/src/models/landmarks/amli-atlantic-station.ts': { renderedLength: 2 },
+      '/src/models/landmarks/dillards.ts': { renderedLength: 2 },
+    }, code: 'Atlantic parking frame, Atlantic parking surface, structuralBase' },
+    { type: 'chunk', fileName: 'bad.js', modules: { '/src/city/tiles/paint.ts': { renderedLength: 1 } } },
+    { type: 'asset', fileName: 'worker.js', source: 'Atlantic parking surface, StripRuntime' },
+    { type: 'chunk', fileName: 'flag.js', modules: {}, code: '__ATLANTIC_DECK__' },
+  ], true).map(leak => leak.split(' ')[0])).toEqual(['bad.js', 'worker.js', 'flag.js']);
 });
 
 it('lets downtown share the parked-car kit, but not the drawer, near form or list only the strip uses', () => {

@@ -2,7 +2,7 @@
  * Vite server share these: City stops with a ReferenceError when one is missing. */
 export const buildFlags = {
   __CITY_STRIP__: false,
-  __ATLANTIC_DECK__: process.env.CITY_ATLANTIC_DECK === '1',
+  __ATLANTIC_DECK__: process.env.CITY_ATLANTIC_DECK !== '0',
   __CITY_STRIP_TEST__: false,
   __CITY_STRIP_PIN__: 'undefined',
   __CITY_STRIP_MASK__: 'undefined',

@@ -14,6 +14,8 @@ import { createDowntownTerrain } from './model';
 import type { TerrainQuality } from './surface';
 import { BakeRecorder, encodeBake, type BakedGround } from './ground-bake';
 
+declare const __ATLANTIC_DECK__: boolean;
+
 export const dataRoot = process.env.CITY_PERF_PUBLIC
   ? pathToFileURL(process.env.CITY_PERF_PUBLIC + '/data/')
   : new URL('../../public/data/', import.meta.url);
@@ -64,6 +66,15 @@ export async function bakeRow(quality: TerrainQuality, row: MidtownRow, tapes: '
   const recorder = new BakeRecorder();
   const mounted = await mountRows(quality, row, new Map([[row, recorder]]));
   try {
+    // A new, internally consistent grid can pass the checksum yet miss the
+    // surveyed deck. The Brookwood South bake mounts both halves in City order.
+    if (__ATLANTIC_DECK__ && row === 'brookwood-south') {
+      for (const id of ['midtown-upper', 'brookwood-south'] as const) {
+        const board = mounted.get(id)?.board;
+        if (!board?.getObjectByName('Atlantic parking surface') || !board.getObjectByName('Atlantic parking frame'))
+          throw Error(`Missing Atlantic Station deck in ${id} (${quality}). Check the staged ground.json SHA-256 and building IDs against atlantic-deck.ts before baking.`);
+      }
+    }
     const manifest = JSON.parse(readFileSync(new URL(`scene/square-board/${row}/ground.json`, dataRoot), 'utf8'));
     const baked = recorder.bake({ id: row, quality, gridSha256: manifest.sha256, code: groundBakeCode }, tapes);
     return { baked, file: gzipSync(encodeBake(baked), { level: 9 }) };
