@@ -3,7 +3,7 @@ import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeo
 import { Builder } from '../vignette/geom';
 import { carStats } from '../vignette/car-parts';
 import { vehicleMaterial } from '../vignette/vehicles';
-import { appendLightCar, nearParkedGeometry, PARKED_MIX, parkCars, ParkedCars, type Stall } from './parked-cars';
+import { appendLightCar, isRed, nearParkedGeometry, PARKED_MIX, PARKED_REACH_M, parkCars, parkedMatrix, ParkedCars, type Stall } from './parked-cars';
 import { lightCarGeometry, OUTLINES, type LightBody } from './parked-forms';
 
 const ids = Object.keys(OUTLINES) as LightBody[];
@@ -109,7 +109,7 @@ describe('a full lot', () => {
     for (let i = 0; i < 600; i++) for (const s of [0, 1]) stalls.push({ x: i * 2.7, y: 0, z: s * 5.5, dx: 0, dz: s ? -1 : 1, depth: 5.5 });
     const cars = parkCars(stalls, { share: 1, seed: 11, tier });
     const front = cars.filter(c => c.z < 2.75), back = cars.filter(c => c.z >= 2.75);
-    expect(front.length + back.length).toBe(1200);
+    expect(front.length + back.length).toBeGreaterThan(1000);
     // Turning a car by the most the kit allows (0.025 rad) moves a bumper corner by under 3 cm.
     expect(Math.max(...front.map(c => c.z + OUTLINES[c.body].half))).toBeLessThanOrEqual(2.7 + 1e-6);
     expect(Math.min(...back.map(c => c.z - OUTLINES[c.body].half))).toBeGreaterThanOrEqual(2.8 - 1e-6);
@@ -120,5 +120,54 @@ describe('a full lot', () => {
     const far = cars.filter(c => c.x > 300).length;
     expect(far).toBeGreaterThan(5);
     expect(far).toBeLessThan(cars.length / 3);
+  });
+});
+
+describe('a believable lot', () => {
+  // Fifty rows of 80 stalls, back to back in pairs across 6 m aisles.
+  const rows: Stall[] = [];
+  for (let r = 0; r < 50; r++) for (let i = 0; i < 80; i++) rows.push({ x: i * 2.7, y: 0, z: Math.floor(r / 2) * 17 + (r % 2 ? 5.5 : 0), dx: 0, dz: r % 2 ? -1 : 1, depth: 5.5 });
+  it.each(['low', 'high'] as const)('paints about one car in twelve red, and never two close together, %s', tier => {
+    const cars = parkCars(rows, { share: .8, seed: 11, tier }), reds = cars.filter(c => isRed(c.paint));
+    expect(reds.length / cars.length).toBeGreaterThan(1 / 18);
+    expect(reds.length / cars.length).toBeLessThan(1 / 11);
+    // The rule measures from stall centres; a car stands at most about half a metre off its own.
+    for (const a of reds) for (const b of reds) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(6);
+  });
+  it('leaves single gaps in a full row and stands some cars nose out', () => {
+    const cars = parkCars(rows, { share: 1, seed: 11, tier: 'high' }), row = new Set(cars.filter(c => c.z < 2.75).map(c => Math.round(c.x / 2.7)));
+    const gaps = Array.from({ length: 80 }, (_, i) => i).filter(i => !row.has(i));
+    expect(gaps.length).toBeGreaterThan(2);
+    expect(gaps.length).toBeLessThan(16);
+    expect(gaps.some(i => gaps.includes(i + 1))).toBe(false);
+    const out = cars.filter(c => Math.floor((c.z + 3) / 5.5) % 2 === 0 && c.z < 2.75 && Math.cos(c.turn) < 0).length / cars.filter(c => c.z < 2.75).length;
+    expect(out).toBeGreaterThan(.15);
+    expect(out).toBeLessThan(.45);
+  });
+  it('keeps off lamp bases and trunks', () => {
+    const posts = Array.from({ length: 40 }, (_, i) => [i * 5.3, (i % 9) * 17 + 1.2, .5] as [number, number, number]);
+    const cars = parkCars(rows, { share: 1, seed: 11, tier: 'high', avoid: posts });
+    const hit = (list: typeof cars) => list.filter(c => posts.some(([x, z, r]) => Math.abs(z - c.z) < OUTLINES[c.body].half + r && Math.abs(x - c.x) < 1 + r)).length;
+    expect(hit(parkCars(rows, { share: 1, seed: 11, tier: 'high' }))).toBeGreaterThan(20);
+    expect(hit(cars)).toBe(0);
+  });
+  it('stands all four wheels on a slope', () => {
+    const ground = (x: number, z: number) => 3 + .06 * x - .04 * z;
+    for (const car of parkCars(rows.slice(0, 200), { share: .9, seed: 11, tier: 'high', ground })) {
+      const m = parkedMatrix(car);
+      expect(m.determinant()).toBeCloseTo(1, 6);
+      for (const long of [-1.45, 1.45]) for (const wide of [-.8, .8]) {
+        const wheel = new Vector3(wide, 0, long).applyMatrix4(m);
+        expect(Math.abs(wheel.y - ground(wheel.x, wheel.z))).toBeLessThan(.01);
+      }
+    }
+  });
+  it('draws nothing past the reach', () => {
+    const group = new ParkedCars(parkCars(rows, { share: .3, seed: 11, tier: 'high' }), vehicleMaterial({ value: 0 }, true));
+    group.place(new Vector3(0, PARKED_REACH_M + 10, 0));
+    expect(group.children.some(m => m.visible)).toBe(false);
+    group.place(new Vector3(0, 900, 0));
+    expect(group.children.every(m => m.visible)).toBe(true);
+    group.dispose();
   });
 });

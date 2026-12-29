@@ -2,7 +2,7 @@
  * Parked cars for any lot: which stalls are taken, by which car, and the meshes that draw them.
  * Illustrative: nobody counts these cars. Not wired into City yet (Refs #1393).
  */
-import { Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
+import { Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3, type BufferGeometry, type Material } from 'three';
 import type { Builder } from '../vignette/geom';
 import { ELECTRIC_SUV_PAINTS, roadElectricSuvGeometry } from '../vignette/road-electric-suv';
 import { PICKUP_PAINTS, roadF150Geometry } from '../vignette/road-f150';
@@ -20,7 +20,8 @@ export interface Stall {
   /** Length of the painted stall. */
   depth: number;
 }
-export interface ParkedCar { body: LightBody; paint: string; x: number; y: number; z: number; turn: number }
+/** `rise` is the slope under the car, metres up per metre along it and across it. */
+export interface ParkedCar { body: LightBody; paint: string; x: number; y: number; z: number; turn: number; rise?: [number, number] }
 
 /** Shares of a lot. Low draws three shapes, High seven. A tier's shapes are its draws in a view. */
 export const PARKED_MIX: Record<'low' | 'high', readonly (readonly [LightBody, number])[]> = {
@@ -39,7 +40,16 @@ const tonesOf = (body: LightBody): Record<Tone, readonly string[]> => {
   return Object.fromEntries((Object.keys(TONES) as Tone[]).map(t => [t, Object.keys(car.tones[t]).map(k => paints[k].hex)])) as unknown as Record<Tone, string[]>;
 };
 /** A lot holds more white, silver and black than City's roads, where black cars vanish. */
-const LOT_TONES: readonly (readonly [Tone, number])[] = [['colour', .26], ['light', .56], ['dark', .18]];
+const LOT_TONES: readonly (readonly [Tone, number])[] = [['colour', .19], ['light', .58], ['dark', .23]];
+/** A strong red, by eye: City's sun makes these the loudest thing in a lot. */
+export function isRed(paint: string) {
+  const { h, s } = new Color(paint).getHSL({ h: 0, s: 0, l: 0 });
+  return s > .35 && (h < .04 || h > .94);
+}
+/** No two reds this close, in metres: beside, behind or across an aisle's end. */
+const RED_APART = 7;
+/** Beyond this a car is under 2 px wide in an 800 px high view, so it is not drawn. */
+export const PARKED_REACH_M = 2000;
 
 /** 0 to 1 from two whole numbers, the same on every machine (no trigonometry). */
 export function parkHash(a: number, b: number) {
@@ -62,32 +72,42 @@ function pick<T>(options: readonly (readonly [T, number])[], at: number): T {
 
 /**
  * Park cars in a lot. The `share` best stalls are taken: near an entrance scores high, then the
- * clumps, then chance. Three in ten back in. A body longer than its stall is never put there.
+ * clumps, then chance. One stall in eleven stays empty even in a full row, and three cars in ten
+ * stand nose out. A body longer than its stall is never put there, nor one on an `avoid` circle
+ * (x, z, radius: lamp bases and tree trunks). `ground` gives surface heights, so cars tilt with a slope.
  */
-export function parkCars(stalls: readonly Stall[], { share, entrances = [], seed, tier }: {
-  share: number; entrances?: readonly (readonly [number, number])[]; seed: number; tier: 'low' | 'high';
+export function parkCars(stalls: readonly Stall[], { share, entrances = [], avoid = [], ground, seed, tier }: {
+  share: number; avoid?: readonly (readonly [number, number, number])[]; ground?: (x: number, z: number) => number | null; entrances?: readonly (readonly [number, number])[]; seed: number; tier: 'low' | 'high';
 }): ParkedCar[] {
+  const skip = (i: number) => parkHash(i, seed + 9) < .11;
+  const open = (s: Stall) => !avoid.some(([x, z, r]) => {
+    const u = x - s.x, v = z - s.z, long = Math.abs(u * s.dx + v * s.dz) - s.depth / 2 - .45, wide = Math.abs(u * s.dz - v * s.dx) - 1.2;
+    return Math.hypot(Math.max(long, 0), Math.max(wide, 0)) < r;
+  });
   const scored = stalls.map((stall, i) => {
     const d = Math.min(...entrances.map(([x, z]) => Math.hypot(stall.x - x, stall.z - z)));
     const near = Number.isFinite(d) ? 1 / (1 + (d / 70) ** 2) : .5;
     const loose = .75 * clump(stall.x, stall.z, seed) + .45 * parkHash(i, seed + 1);
     return { stall, i, loose, score: .9 * near + loose };
-  });
+  }).filter(({ stall, i }) => (!skip(i) || skip(i - 1)) && open(stall));
   // One car in five ignores the entrances, so a lot far from a door is thin and not bare.
   const want = Math.round(share * stalls.length), best = scored.sort((a, b) => b.score - a.score || a.i - b.i), close = Math.round(want * .8);
   const taken = [...best.slice(0, close), ...best.slice(close).sort((a, b) => b.loose - a.loose || a.i - b.i).slice(0, want - close)].sort((a, b) => a.i - b.i);
   const cars: ParkedCar[] = [];
+  const reds: ParkedCar[] = [];
   let last: ParkedCar | undefined, lastAt = -2;
   for (const { stall, i } of taken) {
     // A bumper may stand 20 cm over the line, as they do.
     const fits = PARKED_MIX[tier].filter(([body]) => 2 * OUTLINES[body].half <= stall.depth + .4);
     if (!fits.length) continue;
     let body = fits[0][0], paint = '';
-    // Neighbours do not match in both shape and paint.
-    for (let go = 0; go < 6; go++) {
+    const redNear = reds.some(c => Math.hypot(c.x - stall.x, c.z - stall.z) < RED_APART);
+    // Neighbours do not match in both shape and paint, and reds stand apart.
+    for (let go = 0; go < 8; go++) {
       const h = (n: number) => parkHash(i * 8 + go, seed + n), tones = tonesOf(body = pick(fits, h(2)));
-      const offered = tones[pick(LOT_TONES.filter(([t]) => tones[t].length), h(3))];
+      const all = tones[pick(LOT_TONES.filter(([t]) => tones[t].length), h(3))], offered = redNear && all.some(p => !isRed(p)) ? all.filter(p => !isRed(p)) : all;
       paint = offered[Math.floor(h(4) * offered.length)];
+      if (redNear && isRed(paint)) continue;
       if (lastAt !== i - 1 || last!.body !== body || last!.paint !== paint) break;
     }
     const out = parkHash(i, seed + 5) < .3 ? -1 : 1, [a, b, c] = [6, 7, 8].map(n => parkHash(i, seed + n) - .5);
@@ -95,10 +115,28 @@ export function parkCars(stalls: readonly Stall[], { share, entrances = [], seed
     const along = Math.min(b * .3, stall.depth / 2 - OUTLINES[body].half - .05);
     last = { body, paint, x: stall.x + a * .24 * stall.dz + along * stall.dx, y: stall.y, z: stall.z - a * .24 * stall.dx + along * stall.dz,
       turn: Math.atan2(out * stall.dx, out * stall.dz) + c * .05 };
+    if (ground) stand(last, ground);
+    if (isRed(paint)) reds.push(last);
     lastAt = i;
     cars.push(last);
   }
   return cars;
+}
+
+/** Set a car on the ground under its wheels: 1.45 m either way along it, 0.8 m across. */
+function stand(car: ParkedCar, ground: (x: number, z: number) => number | null) {
+  const [sin, cos] = [Math.sin(car.turn), Math.cos(car.turn)];
+  const at = (long: number, wide: number) => ground(car.x + sin * long + cos * wide, car.z + cos * long - sin * wide);
+  const [a, b, c, d] = [at(1.45, .8), at(1.45, -.8), at(-1.45, .8), at(-1.45, -.8)];
+  if (a === null || b === null || c === null || d === null) return;
+  car.y = (a + b + c + d) / 4;
+  car.rise = [(a + b - c - d) / 5.8, (a + c - b - d) / 3.2];
+}
+/** Where a car stands: turned, then tipped to the slope along it and across it. */
+export function parkedMatrix(car: ParkedCar) {
+  const [sin, cos] = [Math.sin(car.turn), Math.cos(car.turn)], [long, wide] = car.rise ?? [0, 0];
+  const z = new Vector3(sin, long, cos).normalize(), x = new Vector3(cos, wide, -sin), y = new Vector3().crossVectors(z, x).normalize();
+  return new Matrix4().makeBasis(x.crossVectors(y, z), y, z).setPosition(car.x, car.y, car.z);
 }
 
 /** A road model with its lamps off, for the closest cars. */
@@ -125,32 +163,34 @@ export class ParkedCars extends Group {
         const m = new InstancedMesh(geometry, material, mine.length);
         m.name = `Parked ${body} ${name}`;
         m.receiveShadow = true;
-        m.frustumCulled = false;
         m.setColorAt(0, new Color());
         this.add(m);
         return m;
       };
       this.shapes.push({
         cars: mine,
-        matrices: mine.map(c => new Matrix4().compose(new Vector3(c.x, c.y, c.z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), c.turn), new Vector3(1, 1, 1))),
+        matrices: mine.map(parkedMatrix),
         colours: mine.map(c => new Color(c.paint)),
         light: mesh(lightCarGeometry(body), 'light'), near: closer > 0 ? mesh(nearParkedGeometry(body, quality), 'near') : undefined,
       });
     }
     this.place(null);
   }
-  /** Share the cars between the two forms. `eye` is the camera, in the lot's own frame. */
+  /** Share the cars between the two forms and leave out those past `PARKED_REACH_M`. `eye` is the camera, in the lot's own frame. */
   place(eye: Vector3 | null) {
     for (const { cars, matrices, colours, light, near } of this.shapes) {
       let l = 0, n = 0;
       cars.forEach((c, i) => {
-        const close = near && eye && eye.distanceTo(this.at.set(c.x, c.y, c.z)) < this.closer, mesh = close ? near : light, k = close ? n++ : l++;
+        const away = eye ? eye.distanceTo(this.at.set(c.x, c.y, c.z)) : 0;
+        if (away > PARKED_REACH_M) return;
+        const close = near && eye && away < this.closer, mesh = close ? near : light, k = close ? n++ : l++;
         mesh.setMatrixAt(k, matrices[i]);
         mesh.setColorAt(k, colours[i]);
       });
       for (const [mesh, count] of [[light, l], [near, n]] as const) if (mesh) {
         mesh.count = count;
         mesh.visible = count > 0;
+        mesh.boundingSphere = null; // three.js measures the cars drawn, so a lot out of view costs no draw
         mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true;
       }
     }
@@ -167,8 +207,8 @@ export class ParkedCars extends Group {
  */
 export function appendLightCar(batch: Builder, car: ParkedCar) {
   const g = lightCarGeometry(car.body), p = g.getAttribute('position'), c = g.getAttribute('color'), kind = g.getAttribute('aKind'), index = g.index!;
-  const [cos, sin] = [Math.cos(car.turn), Math.sin(car.turn)], paint = new Color(car.paint), tint = new Color();
-  const at = (i: number) => [car.x + p.getX(i) * cos + p.getZ(i) * sin, car.y + p.getY(i), car.z - p.getX(i) * sin + p.getZ(i) * cos];
+  const paint = new Color(car.paint), tint = new Color(), stands = parkedMatrix(car), v = new Vector3();
+  const at = (i: number) => v.fromBufferAttribute(p, i).applyMatrix4(stands).toArray();
   for (let i = 0; i < index.count; i += 3) {
     const [a, b, d] = [0, 1, 2].map(k => index.getX(i + k));
     tint.setRGB(c.getX(a), c.getY(a), c.getZ(a));
