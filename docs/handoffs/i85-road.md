@@ -4,7 +4,9 @@ Branch `samsolomon/i85-road`, on top of `samsolomon/ga400-decks`. Strip only, so
 
 **What it is.** Both directions of I-85 through the strip, 3.9 km, from the same road kit as GA 400. Levels come from the lidar archive (`i85.py`, `i85.csv`): 401 of the 415 rows in the strip are measured, the rest interpolated. The packed road is within 5 cm of them.
 
-**Price.** 11,707 triangles on both tiers, no draws. Approved on a count of 9,730, or about 12,650 with 30% added.
+**High only.** Low keeps I-85 as paint. See `ga400-ramps.md`, "Which tier draws what".
+
+**Price.** 11,707 triangles on High, no draws. Approved on a count of 9,730, or about 12,650 with 30% added.
 
 | Square | Triangles |
 |---|---:|
@@ -32,13 +34,13 @@ The worst pair of squares has 9,504, against about 10,300 approved.
 
 **Lane changes.** Both lane drops (369529903 and 959171128) ease out over 90 m, like GA 400's.
 
-**Pictures.** [Day](../log/i85-road/day.jpg) and [night](../log/i85-road/night.jpg), Low and High, on a scratch bake with the Financial Center branch.
+**Pictures.** with the ramps: [day](../log/ga400-ramps/day.jpg) and [night](../log/ga400-ramps/night.jpg).
 
 **Not done**
 - Black lines on the ground beside the road are ink on folds in the 5 m ground. They need the ground smoothed there.
-- GA 13 and the ramps are still paint. Two painted ramps do not meet I-85 cleanly: 637254521 at (3220, -7698) and 38985087 at (3189, -7662). The ramps branch draws both.
+- GA 13 is still paint.
 - No comparison with photos. A phone, a moving approach and draw counts in City are not checked.
 
-**Old paint.** `tile_drawn.py` leaves the painted GA 400, I-85 and street decks out of the 512 px and larger ground images, only where the raised road is really drawn. The 192 px image and the stand-in mesh keep them. Over the archived world the changed images are 175 KB smaller together. It takes effect at the shared rebake. The swap from far to near has not been seen in City yet. If a road moves, run `python pipeline/prototypes/ga400/drawn.py`.
+**Old paint.** `tile_drawn.py` leaves the painted GA 400 and street decks out of the 512 px and larger ground images, and I-85 out of the images High wears, only where the raised road is really drawn. The 192 px image and the stand-in mesh keep them. Over the archived world the changed images are 175 KB smaller together. It takes effect at the shared rebake. The swap from far to near has not been seen in City yet. If a road moves, run `python pipeline/prototypes/ga400/drawn.py`.
 
 **Deploy:** needs a new strip bake (the ground changed), pack, pin and a `web/dist` rebuild.

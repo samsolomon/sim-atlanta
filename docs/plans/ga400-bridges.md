@@ -105,15 +105,15 @@ From OpenStreetMap on 28 December 2026, z −11300 to −6500. PATH400 crosses o
 
 | Square | Before | With step (d) | Added |
 |---|---:|---:|---:|
-| 0/42/30 | 4,026 | 6,950 | 2,924 |
-| 0/40/26 and 0/40/27 | 5,003 | 5,900 | 897 |
-| 0/41/30 | 5,524 | 6,409 | 885 |
-| 0/41/29 | 2,084 | 2,206 | 122 |
-| 0/41/26 and 0/41/27 | 4,042 | 4,149 | 107 |
+| 0/42/30 | 4,026 | 7,011 | 2,985 |
+| 0/40/26 and 0/40/27 | 4,828 | 5,810 | 982 |
+| 0/41/30 | 5,524 | 6,501 | 977 |
+| 0/41/29 | 2,084 | 2,283 | 199 |
+| 0/41/26 and 0/41/27 | 3,729 | 3,844 | 115 |
 | 0/41/31 | 8,224 | 8,047 | −177 |
-| **Both roads, all squares** | **31,802** | **36,560** | **4,758** |
+| **Both roads, all squares** | **31,314** | **36,395** | **5,081** |
 
-Low and High use the same mesh. No draws. The estimate was about 6,650 with the long bridges. The heaviest two neighbouring squares go from 13,748 to 14,997. 0/41/28 and 0/40/31 stay the same.
+These are High's numbers. Low has GA 400 and its ramps only: 24,658, before the overlay takes them over. No draws. The estimate was about 6,650 with the long bridges. The heaviest two neighbouring squares now have 15,058. 0/41/28 and 0/40/31 stay the same. Later tapers, paving, banked ends and parapet caps are included.
 
 **Clearance under each bridge**, from the lidar deck level less the kit's 0.95 m of depth, to the road drawn beneath or the corrected ground:
 

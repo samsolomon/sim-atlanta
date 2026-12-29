@@ -4,19 +4,35 @@ Branch `samsolomon/ga400-ramps`, on top of `samsolomon/i85-road`. Strip only, so
 
 **What it is.** The ramps of GA 400 and I-85, drawn with their road by the same kit: 30 mapped ways, 5.8 km. The list is `RAMPS` in `pipeline/prototypes/ga400/mainline.py`. Levels are in `ramps.csv` and `i85-ramps.csv`.
 
-**Price, clearances and what stays painted:** `docs/plans/ga400-bridges.md`, "(d) Ramps, as built". In short, 4,758 triangles on Low and High, no draws, and 177 fewer in 0/41/31.
+**Price, clearances and what stays painted:** `docs/plans/ga400-bridges.md`, "(d) Ramps, as built". In short, 5,081 triangles for the ramps and no draws.
 
 **The ground.** The steps and bites in the road edges were bare ground standing above the outer lanes. The ground table now has a run for every ramp on the ground, for I-85 and for GA 400 south of z −8885. They only cut.
 
-**The joins.** The kit now shapes both roads together and each pack keeps its own faces. The notch at (2712, −7166) and the crossed edge lines are gone, so `tile_gate.json` has no open end left. It also marks the ramp and I-85 under GA 400 as drawn, and the Financial Center lid, which came with that model. Four crossings are left: two for the track owner, and the station footbridge and Norfolk Southern bridge, whose owners are still to confirm.
+**The joins.** The kit now shapes both roads together and each pack keeps its own faces. The notch at (2712, −7166) and the crossed edge lines are gone on High, so `tile_gate.json` has no open end left. It also marks the ramp and I-85 under GA 400 as drawn, and the Financial Center lid, which came with that model. Four crossings are left: two for the track owner, and the station footbridge and Norfolk Southern bridge, whose owners are still to confirm.
 
 **At Lenox Road** the ramps now run into the streets of the deck (`arms.py`), which draw the six turn lanes. 215904111 and the first 23 m of 187141950 are drawn there and no longer here. A test holds the levels within 12 cm where they change over.
+
+**Joints.** All 36 ramp joints were looked at from above.
+- Five ramps changed lane count in one square step, and seven ends sat wider than the ground paint that carries on from them. All taper now, over 30 to 45 m.
+- Four ramps left a dent in GA 400's shoulder where they join, one with a hole through it at (2923, −8084). They are paved, with the edge line moved out.
+- The ramps at Lenox Road were flat where the streets are banked, a step of up to 37 cm. Their last 25 m tilt into the street. 15 cm is left at the worst point.
+- The open ends of the deck parapets are closed: 12 ends, 24 triangles.
+
+**Which tier draws what.** GA 400, its ramps and the street decks are in every near mesh. I-85 and its three ramps are drawn on High only. Low keeps their old paint in the 512 and 800 px images. High's third and fourth squares wear Low's mesh, so the four I-85 squares carry one more mesh and image for them (`outer` in the strip index, `child()` in `runtime.ts`). That is a commit of its own and can be dropped; I-85 then turns to paint in those two squares.
+
+**The bake order matters.** GA 400 goes in last, because `strip_road.py` takes it off again for Low. A test runs the bake's own function and then that check.
 
 **What the packer adds to the kit.** Side and end walls where a ramp climbs to a bridge. It takes out guards and lines that would cross another road's lanes, on the main road and on the ramps.
 
 **Rebuild.** As in `docs/handoffs/i85-road.md`, once for each road, then `piers.py` and `drawn.py` in `pipeline/prototypes/ga400/`.
 
 **Pictures:** [day](../log/ga400-ramps/day.jpg) and [night](../log/ga400-ramps/night.jpg).
+
+**Pack size.** The extra mesh and image for the four squares add 2,290,485 bytes, 1,056,254 gzipped, to a pack of 105 MB. Low never fetches them.
+
+**Known open**
+- On Low, GA 400 southbound ends square on I-85's paint at (2712, −7166), because I-85 itself is not drawn there.
+- On Low, Lenox Road's crossing is absent when its squares unload. That is the swap to the small form (`samsolomon/ga400-small-form`), which waits for the change in `strip-road.ts`.
 
 **Not done**
 - Where 637254521 joins I-85 its guard turns in with a sharp kink, as the mapped line does.
