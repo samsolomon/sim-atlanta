@@ -10,7 +10,7 @@ Refs #1309. The two mains continue from the existing R16 Norcross seam to the x 
 
 ## Geometry and paint
 
-High always draws the full two-track route and its formation and structures. Sleepers use nearby detail. Low carries one continuous coarse ribbon with plain slab sides. Its detailed rail and tie overlay reads the same Low ribbon heights, so eviction preserves a continuous bed, and it should stay out of the dual-east reservation. The integration owner shares the existing batch and can supply its own atlas surface sink for the Low top faces.
+High always draws the full two-track route and its formation and structures. Sleepers use nearby detail. Low carries one continuous coarse ribbon with plain slab sides. Its detailed rail and tie overlay follows the higher of the fitted grade and the Low ribbon height. The bake 3 paint carries the tread through terrain crests above the coarse ribbon when the local overlay is absent. Keep that overlay out of the dual-east reservation. The integration owner shares the existing batch and can supply its own atlas surface sink for the Low top faces.
 
 With `--ns-freight-paint`, the bake stamps the two ground treads into the existing sheets at their signed widths and colours. Its supersampled tie and rail strokes follow the same cadence and gauge as the geometry. It leaves the lower roads clear below raised bridges. The Low top ribbon needs its paint integration before enabling it in the opening candidate. Bake 2 uses the default. The paint switch is for bake 3.
 

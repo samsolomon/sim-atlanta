@@ -225,12 +225,12 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
   }
 }
 
-/** Low's local overlay uses the resident ribbon height. Evicting the
- * overlay leaves the same continuous ballast and bridge shape underneath. */
+/** Low's local overlay clears the resident ribbon and follows the fitted
+ * ground grade through crests the coarse ribbon leaves to the atlas. */
 export function drawBuckheadNsLowDetail(body: Draw, eye: P2, radius = 325) {
   const far = nsFarSections();
   const datumAt = (p: ReturnType<ReturnType<typeof frame>['sample']>) => ({
-    ...p, y: sampleAt(far, p.z)[2] - datum,
+    ...p, y: Math.max(p.y, sampleAt(far, p.z)[2] - datum),
   });
   for (const route of nsRoute) {
     const { line, sample } = frame(simplify(route.points, spanEdges, .16, .075));
