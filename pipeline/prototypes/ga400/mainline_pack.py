@@ -80,16 +80,74 @@ def rows(quad, colour):
         yield np.array(left), np.array(right), colour[i]
 
 
-def thin(*rails, level=LEVEL, plan=PLAN):
+def thin(*rails, level=LEVEL, plan=PLAN, stops=()):
     """Row numbers to keep so that every rail stays within the limits of the kit's own points."""
     keep, start, count = [0], 0, len(rails[0])
     while start < count-1:
         end = start+1
-        while end+1 < count and all(near(r[start:end+2], level, plan) for r in rails):
+        while end+1 < count and end not in stops and all(near(r[start:end+2], level, plan) for r in rails):
             end += 1
         keep.append(end)
         start = end
     return keep
+
+
+def together(chains):
+    """Thin chains that share edges at the same rows, or light shows through where one skips a point the other keeps."""
+    grid = lambda q: tuple(np.rint(q*1000).astype(int).tolist())
+    names = [[(grid(a), grid(b)) for a, b in zip(left, right)] for left, right, _ in chains]
+    held, keeps = set(), [None]*len(chains)
+    while True:
+        before = len(held)
+        for i in sorted(range(len(chains)), key=lambda i: -len(names[i])):
+            stops = {k for k, pair in enumerate(names[i]) if pair[0] in held or pair[1] in held}
+            keeps[i] = thin(*chains[i][:2], stops=stops)
+            held |= {q for k in keeps[i] for q in names[i][k]}
+        if len(held) == before:
+            return keeps
+
+
+def bridge_gaps(faces, treads, lines):
+    """Short pieces of guard where the kit leaves 3 to 8 m bare between a deck's guard and the next one."""
+    for run, line in lines.items():
+        axis = np.array(line)
+        tree = cKDTree(axis)
+        along = np.r_[0, np.cumsum(np.hypot(*np.diff(axis, axis=0).T))]
+        rows = np.concatenate([(a+b)/2 for w, a, b in treads if w == run])
+        level = cKDTree(rows[:, [0, 2]])
+        found = {1: [], -1: []}
+        for q, col in faces:
+            if col != CONCRETE:
+                continue
+            d, k = tree.query(q[:, [0, 2]])
+            if d.max() > 9 or q[:, 1].max() < rows[level.query(q[:, [0, 2]].mean(0))[1], 1]+.5:
+                continue
+            k = np.clip(k, 1, len(axis)-2)
+            way = axis[k+1]-axis[k-1]
+            way /= np.hypot(*way.T)[:, None]
+            off = q[:, [0, 2]]-axis[k]
+            s = along[k]+(off*way).sum(1)
+            side = 1 if (way[:, 0]*off[:, 1]-way[:, 1]*off[:, 0]).mean() > 0 else -1
+            found[side].append((s.min(), s.max(), q[s.argmin()], q[s.argmax()], q, s))
+        for items in found.values():
+            items.sort(key=lambda v: v[0])
+            reach = -np.inf
+            for n, item in enumerate(items):
+                if .2 < item[0]-reach < 10:
+                    ends = []
+                    for at, some in ((reach, items[:n]), (item[0], items[n:])):
+                        v = np.concatenate([q[np.abs(s-at) < .3] for *_, q, s in some if (np.abs(s-at) < .3).any()])
+                        top = v[v[:, 1] > v[:, 1].max()-.1]
+                        ends.append(top.mean(0))
+                    a, b = ends
+                    wide = np.array([-(b-a)[2], 0, (b-a)[0]])
+                    wide *= TOP/np.linalg.norm(wide)
+                    down = np.array([0, TALL, 0])
+                    for q in ([a+wide-down, a+wide, b+wide, b+wide-down], [a+wide, a-wide, b-wide, b+wide], [a-wide-down, a-wide, b-wide, b-wide-down]):
+                        q = np.array(q)
+                        n_ = np.cross(q[1]-q[0], q[2]-q[0])
+                        yield q if n_@(q.mean(0)-(a+b)/2+down*.6) > 0 else q[::-1]
+                reach = max(reach, item[1])
 
 
 def near(p, level, plan):
@@ -176,12 +234,22 @@ def build(kit, columns):
     raised = ~ground & (size > 1e-6)
     for run in order:
         mine = raised & np.array([w[0] == run for w in way])
-        for left, right, col in rows(quad[mine], colour[mine]):
-            keep = thin(left, right)
+        chains = list(rows(quad[mine], colour[mine]))
+        # Paint lies on the road and shares no edge that shows light.
+        solid = [c for c in chains if tuple(c[2].tolist()) not in PAINT]
+        for (left, right, col), keep in zip(solid, together(solid)):
+            col = tuple(col.tolist())
+            faces += [(np.array([right[a], left[a], left[b], right[b]]), col) for a, b in zip(keep, keep[1:])]
+            if col == ROAD:
+                treads.append((run, left, right))
+        for left, right, col in chains:
             col = tuple(col.tolist())
             if col in PAINT:
                 left, right = left+(0, LIFT, 0), right+(0, LIFT, 0)
-            faces += [(np.array([right[a], left[a], left[b], right[b]]), col) for a, b in zip(keep, keep[1:])]
+                keep = thin(left, right)
+                faces += [(np.array([right[a], left[a], left[b], right[b]]), col) for a, b in zip(keep, keep[1:])]
+    lines = {run: np.concatenate([dense(ways[k]['pts']) for k in keys]) for run, keys in order.items()}
+    faces += [(q, CONCRETE) for q in bridge_gaps(faces, treads, {r: v[np.r_[True, np.hypot(*np.diff(v, axis=0).T) > 1e-6]] for r, v in lines.items()})]
     faces += [(q, CONCRETE) for box in columns for q in sides(box)]
     out = defaultdict(lambda: ({}, []))
     for q, col in faces:

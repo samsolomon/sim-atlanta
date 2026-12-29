@@ -29,14 +29,13 @@ What to build and what it should look like, from photos checked on 28 December 2
 
 | Part | Triangles, both tiers | Basis |
 |---|---:|---|
-| Bridges and raised road, with undersides | 3,614 | Counted from the kit's output after joining straight rows |
-| Piers | about 200 | 18 single columns, counted from the kit at 12 triangles each |
+| Bridges, raised road, undersides and 18 columns | 4,874 | Counted in the pack |
 | Walls and lid | about 600 | Outline count from the corridor plan |
-| **All** | **about 4,400** | |
+| **All** | **about 5,500** | |
 
-By square: 1,833 in 0/41/30, 1,599 in 0/41/31 and 182 in 0/42/30 before piers. No draws or programs, because it joins each square's own mesh like the main road.
+By square: 2,563 in 0/41/30, 2,049 in 0/41/31 and 262 in 0/42/30. No draws or programs, because it joins each square's own mesh like the main road. The estimate before building was about 3,800. Neighbouring faces have to keep the same rows, or light shows through the deck edge as a line of dots (+856, with the short guard pieces the kit leaves out where a bridge meets the ground).
 
-**At the join:** 0/41/31 is one of the two near squares there, so this is the first road work that costs anything in that view: about 1,600 triangles plus its piers, against about 25,400 spare on Low. City already waits for the old R16 board to leave before it loads near squares (`bridge.ts` move), so the two should never be charged together. A test has to show that.
+**At the join:** 0/41/31 is one of the two near squares there, so this is the first road work that costs anything in that view: 2,049 triangles, against about 25,400 spare on Low. City already waits for the old R16 board to leave before it loads near squares (`bridge.ts` move), so the two should never be charged together. A test in `bridge.test.ts` shows that, in both directions.
 
 ## Peachtree Road and Lenox Road decks
 

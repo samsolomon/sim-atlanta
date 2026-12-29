@@ -196,9 +196,9 @@ class Mainline(unittest.TestCase):
         # Two near squares on Low, and they always touch. 0/41/31 is the join's.
         pair = max(size[a]+size[b] for a in size for b in size
                    if a < b and max(abs(int(p)-int(q)) for p, q in zip(a.split('/'), b.split('/'))) == 1)
-        self.assertLess(size['0/41/31'], 1800)
-        self.assertLess(pair, 5000)
-        self.assertLess(sum(size.values()), 13500)
+        self.assertLess(size['0/41/31'], 2150)
+        self.assertLess(pair, 5700)
+        self.assertLess(sum(size.values()), 14500)
 
     def test_the_corrected_ground_can_be_read_up_to_its_last_node(self):
         sys.path.append(str(HERE))
