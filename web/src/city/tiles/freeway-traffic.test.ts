@@ -1,0 +1,137 @@
+import { expect, it } from 'vitest';
+import { RoadTraffic, slotsFor } from '../road-traffic';
+import { freewayPlan } from './freeway-traffic';
+import paths from './freeway-paths.json';
+import { streetBounds, streetCost } from './street';
+import { groundPlan } from './ground-traffic';
+import { Vector3 } from 'three';
+import type { TerrainCity } from '../../terrain/transport-data';
+import type { InstancedMesh } from 'three';
+
+const source = { target:()=>({x:2100,z:-6500}), revision:()=>0, height:()=>-100 };
+const plan = freewayPlan(source,()=>true);
+
+it('carries the two directions through each mainline with the branch share split once',()=>{
+  expect(paths.map(p=>[p.lanes[0],p.lanes.at(-1)])).toEqual([
+    ['369529892/4','90113474/1'],['678209707/1','38982156/4'],
+    ['369529892/1','1416316128/1'],['119686441/1','38982156/1'],
+  ]);
+  for(const i of [0,1]) {
+    expect(plan.courses[i].dailyFlow).toBe(84100/2);
+    expect(plan.courses[i].dailyFlow+plan.courses[i+2].dailyFlow).toBe(204000/2);
+  }
+  const slots=slotsFor(plan.courses,Infinity,.05774,plan.seed,'high',plan.ratio);
+  expect(slots).toHaveLength(27);
+  for (const c of plan.courses) expect(slots.some(s=>s.lane===c)).toBe(true);
+});
+
+it('follows the drawn grade on both sides of the seam and continues past the outer clip',()=>{
+  for (const [i,c] of plan.courses.entries()) {
+    const { points }=paths[i];
+    const outward=i%2===0;
+    const outside=outward ? points.at(-1)! : points[0];
+    expect(i<2 ? outside[1]<streetBounds.minZ-8 : outside[0]>streetBounds.maxX+8).toBe(true);
+    expect(outward ? c.fadeEndM : c.fadeStartM).toBe(0);
+    expect(points.some(([x,z])=>x<1850 && z>-6500)).toBe(true);
+    for (const [j,[x,z,y]] of points.entries()) {
+      expect(plan.through!.tread(c,c.line.cum[j],x,z)).toBeCloseTo(y,5);
+      if (!j) continue;
+      const [a,b,h]=points[j-1];
+      expect(Math.abs(y-h)).toBeLessThan(.08*Math.hypot(x-a,z-b));
+    }
+  }
+  expect(plan.through!.hostOpacity(2100,-6490)).toBe(0);
+  expect(plan.through!.hostOpacity(1790,-6390)).toBe(1);
+});
+
+it('keeps the same car and headlight pool crossing z −6500, then follows a changed surface',()=>{
+  let sharp=true;
+  const street=freewayPlan({...source,revision:()=>Number(sharp)},()=>sharp);
+  const hourly={weekday:Array(24).fill(.05774),weekend:Array(24).fill(.05774)};
+  const layer=new RoadTraffic({quality:'high',fleet:'connector',hourly,street,roadHeight:()=>0,
+    city:{bounds:streetBounds} as TerrainCity},[],0,1,'fixture');
+  const stock=(layer as unknown as {slots:ReturnType<typeof slotsFor>}).slots;
+  let pools=0;
+  layer.lights={active:true,inRange:()=>true,add:()=>{pools++;return true;}};
+  try {
+    for(const s of stock) s.threshold=1;
+    for(const course of street.courses) {
+      const car=stock.find(s=>s.lane===course)!;
+      car.threshold=0;
+      const {line}=course;
+      const k=line.pts.findIndex(([x,z],i)=>i>0 && (z< -6500)!==(line.pts[i-1][1]< -6500));
+      expect(k).toBeGreaterThan(0);
+      const t=(-6500-line.pts[k-1][1])/(line.pts[k][1]-line.pts[k-1][1]);
+      const seam=line.cum[k-1]+t*(line.cum[k]-line.cum[k-1]);
+      const frame=(offset:number,expectedPools=1)=>{
+        car.phase=seam+offset;
+        pools=0;
+        layer.update(Date.UTC(2026,0,1),1);
+        expect(layer.visibleCars).toBe(1);
+        expect(pools).toBe(expectedPools);
+        const mesh=(layer.group.children as InstancedMesh[]).find(m=>m.count)!;
+        expect(mesh.geometry.attributes.tripOpacity.getX(0)).toBe(1);
+        return mesh;
+      };
+      sharp=true;
+      const before=frame(-8);
+      expect(frame(8)).toBe(before);
+      const inStrip=line.pts[0][1]>-6500 ? 25 : -25;
+      expect(frame(inStrip).instanceMatrix.array[13]).toBeGreaterThan(-75);
+      sharp=false;
+      expect(frame(inStrip).instanceMatrix.array[13]).toBeCloseTo(-99.97,3);
+      const crossing=frame(-1,0);
+      expect(crossing.instanceMatrix.array[9]).toBeCloseTo(0);
+      car.threshold=1;
+    }
+  } finally {layer.dispose();}
+});
+
+it('runs more traffic in the morning rush than overnight',()=>{
+  const weekday=Array(24).fill(.00915);
+  weekday[7]=.05774;
+  const street=freewayPlan({...source,target:()=>({x:2770,z:-7310})},()=>true);
+  const layer=new RoadTraffic({quality:'high',fleet:'connector',hourly:{weekday,weekend:weekday},
+    street,roadHeight:()=>0,city:{bounds:streetBounds} as TerrainCity},[],0,1,'fixture');
+  function count(hour:number) {
+    let n=0;
+    for(let i=0;i<60;i++){
+      layer.update(Date.UTC(2026,11,29,hour+5,0,i),0);
+      n+=layer.visibleCars;
+    }
+    return n;
+  }
+  try {expect(count(7)).toBeGreaterThan(count(2));} finally {layer.dispose();}
+});
+
+it('fits the joint High handover with all body batches and both distances',()=>{
+  const weekday=Array(24).fill(.05774);
+  const opts={quality:'high' as const,hourly:{weekday,weekend:weekday},roadHeight:()=>0,
+    city:{bounds:streetBounds} as TerrainCity};
+  const focus={x:2000,z:-6500};
+  const inputs={...source,target:()=>focus};
+  const freeway=freewayPlan(inputs,()=>true);
+  const ground={...groundPlan('high',inputs),compactFleet:true};
+  const layers=[
+    new RoadTraffic({...opts,street:freeway,fleet:'connector'},[],0,1,'mainlines'),
+    new RoadTraffic({...opts,street:ground,fleet:'midtown'},[],0,1,'arterials'),
+  ];
+  const budget=streetCost('high',false);
+  try {
+    expect(layers.reduce((n,l)=>n+l.group.children.length,0)).toBeLessThanOrEqual(budget.draws);
+    for(const [x,z] of [[2000,-6500],[2000,-6900],[2800,-7350],[2611,-10468]]) {
+      focus.x=x;focus.z=z;
+      const eye=new Vector3(x,10,z);
+      for(let j=0;j<60;j++) {
+        let triangles=0;
+        for(const layer of layers){
+          layer.update(Date.UTC(2026,11,29,12,j),0,undefined,eye,100000);
+          for(const m of layer.group.children as InstancedMesh[]) {
+            triangles+=m.count*(m.geometry.index??m.geometry.attributes.position).count/3;
+          }
+        }
+        expect(triangles).toBeLessThanOrEqual(budget.triangles);
+      }
+    }
+  } finally {for(const layer of layers) layer.dispose();}
+});

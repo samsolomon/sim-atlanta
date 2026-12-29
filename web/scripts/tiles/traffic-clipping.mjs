@@ -45,14 +45,15 @@ try{
     const camera=new T.PerspectiveCamera(38,400/240,.1,80);
     const mesh=layer.group.children.find(m=>m.count);
     // Move the same body across the edge, then move the host clipping plane past it.
-    const snap=(z,edge)=>{
-       plane.constant=edge;mesh.instanceMatrix.array[14]=z;mesh.instanceMatrix.needsUpdate=true;
-       camera.position.set(503,7,z+9);camera.lookAt(500,4.8,z);
+    const snap=(z,edge,x=500)=>{
+       plane.constant=edge;mesh.instanceMatrix.array[12]=x;mesh.instanceMatrix.array[14]=z;mesh.instanceMatrix.needsUpdate=true;
+       camera.position.set(x+3,7,z+9);camera.lookAt(x,4.8,z);
        renderer.render(scene,camera);
        const gl=renderer.getContext(),pixels=new Uint8Array(400*240*4);gl.readPixels(0,0,400,240,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
        let n=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]||pixels[i+1]||pixels[i+2])n++;return n;
     };
-    const pixels=[snap(-6000,6500),snap(-6000,5000),snap(-8000,9000),snap(-8000,6500)];
+    const pixels=[snap(-6000,6500),snap(-6000,5000),snap(-8000,9000),snap(-8000,6500),
+      snap(-11300,6500),snap(-11306,6500),snap(-8000,6500,3500),snap(-8000,6500,3506)];
     const {RoadTraffic}=await import('/src/city/road-traffic.ts');
     const signals=[{key:'probe',axis:0,s:500}];
     const opts={quality:'high',hourly,clippingPlanes,roadHeight:()=>4,city:{bounds:{minX:-1000,maxX:3500,minZ:-6500,maxZ:800}},fleet:'midtown'};
@@ -68,7 +69,8 @@ try{
   };
   const result=await browser.evaluate('('+probe.toString()+')()');
   console.log(result,browser.logs.slice(-6));
-  const [host,clipped,street,kept,before,after,heads] = result;
+  const [host,clipped,street,kept,north,outN,east,outE,before,after,heads] = result;
+  if (outN || outE || ![north,east].every(n=>n>0 && n<kept)) throw Error('Wrong freeway edge clipping');
   if (before !== after || heads !== 2) throw Error('Signal shader variants changed');
   if (host < 100 || clipped !== 0 || street !== kept || kept < 100) throw Error('Wrong host clipping');
 

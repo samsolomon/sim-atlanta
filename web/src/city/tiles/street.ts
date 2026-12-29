@@ -3,12 +3,12 @@ import type { TrafficCourse } from '../road-traffic';
 import type { VRoad } from '../../vignette/world';
 import { cost, type Selection, type Tier } from './selection';
 
-// A return can keep R16 charged while a full High intersection is in view.
+// Hold both moving fleets and a cold replacement through R16.
 // Upgrade before sharp terrain competes for the remaining tree budget.
 export function streetCost(tier: Tier, near: boolean) {
   return tier === 'low'
     ? cost(1024 ** 2, near ? 15_000 : 4_000, near ? 12 : 5)
-    : cost(2 * 1024 ** 2, 72_000, near ? 40 : 10);
+    : cost(3 * 1024 ** 2, 72_000, near ? 40 : 13);
 }
 
 export function reserveStreet(ledger: Selection, near: boolean) {
@@ -20,6 +20,11 @@ export interface StreetPlan {
   compactFleet?: boolean;
   headsChanged?(active: readonly TrafficCourse[]): void;
   mastAt?(signal: CourseSignal): [number,number] | null;
+  through?: {
+    bounds: typeof streetBounds;
+    hostOpacity(x:number,z:number): number;
+    tread(course:TrafficCourse,s:number,x:number,z:number): number | undefined;
+  };
   seed: number;
   ratio: number;
   target(): { x: number; z: number };

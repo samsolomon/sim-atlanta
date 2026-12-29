@@ -1,0 +1,54 @@
+# High freeway traffic · 29 December 2026
+
+Refs #1309, #1244. Traffic owns `samsolomon/traffic-freeway`. High mainlines only, before controllers, turns, cross-board arterial paths and street decks. Keep Low and public builds off. Do not hold bake 3.
+
+**Architect review, 29 December.** Build four fixed routes from directed mainline successors. Take the west ends across the strip boundary onto the existing East S1 viaduct, shared by near and far forms. Keep the host deal stable and hand traffic over on that viaduct. Carry the other ends beyond the north and east limits and clip the bodies at the board. When the road is ground paint, use its published height. Check combined admission before enabling the candidate. No per-visitor calls or private data.
+
+**Design review, 29 December.** Keep moving cars illustrative and clock-driven. Reuse existing lamps and headlight pools. Check silhouettes and tail lights in both directions, especially at the interchange, road cuts, cell changes and edges. Price Low separately. The painted Low I-85 needs a crossing mask before it can carry traffic.
+
+## Candidate and sources
+
+Use the High camera-test build with `?view=city&east=1&groundTraffic=1&freewayTraffic=1&q=high&clean&cam=2800,-7350,12,47,500`. The two switches are independent. A web rebuild suffices on the #1439 High base pack. No release pin change, feed change or service call. Low has no freeway switch.
+
+Check with `python3 pipeline/scripts/freeway_paths.py --check`. Until the lane table lands, pass `--lanes` with `pipeline/prototypes/ga400/lane-table.json` from `98d03d4b7`. The exporter walks directed mainline successors and checks each join, including the west extension sampled on East S1 asphalt. It carries each outside end 16 m past the perimeter so the body crosses a clipping plane before the trip repeats. East S1 blends into the host over 95 m at the west end. There is no trip endpoint at z = −6500. No ramps, turns, trucks or new lamp materials.
+
+The 204,000 and 84,100 vehicles per day are reported HPMS counts. Subtract the GA 400 branch from the common trunk once, halve for direction and carry the shares through the junction. This split, speed of 18 m/s and lane choice are inferred. The actual cars are illustrative. The High 4% deal gives 27 slots across four routes at the weekday peak.
+
+## Publication gate
+
+The High #1439 base index `b1f31bfdb` shows the detailed I-85 deck against coarse ground paint while the host still holds its rows. At z = −6500, subtracting the coarse edge from the through treads gives 8.91, 10.07, 9.62 and 10.71 m. A moving car keeps its slot but changes level there. Hold publication for a continuous distant viaduct and repeat the transition. The guard keeps the body level when its two axles straddle a steep step and suppresses beams crossing that gap. It cannot supply the missing tread. Recheck coarse versus sharp boundaries throughout the final pack.
+
+## High checks on cafa2cc26 plus this branch
+
+The four routes match four of the road owner's twelve through chains. The generator checks the declared successors and extends each route along the supplied edge heading. The High pin includes the two outer I-85 squares. The final Low mask measures near ground only. Low freeway cars remain off.
+
+The first full body mix reached 19 combined draws on the eastern approach with no frustum culling. With the freeway switch on, both strip fleets use the host sedan, compact SUV and pickup, retaining arterial trucks. No change to host deals. Two passenger shapes at two distances and a pickup per layer, plus two box truck forms and a semi, allow 13 draws in all. The High street reservation holds 3 MiB, 72,000 triangles and 13 draws through handover, rising to 40 draws with detail. No tier ceiling changed.
+
+| High ledger peak | Bytes | Triangles | Draws | Programs |
+|---|---:|---:|---:|---:|
+| Spring R16 | 198,009,812 | 2,496,200 | 220 | 98 |
+| Winter R16 | 198,009,812 | 2,351,280 | 220 | 98 |
+| Spring S1/S2 | 187,141,217 | 1,932,360 | 185 | 97 |
+| Winter S1/S2 | 187,079,809 | 1,901,280 | 184 | 97 |
+| Limit | 218,103,808 | 5,500,000 | 220 | 98 |
+
+The ledger includes the reservation. R16 has no spare draws or programs. These are independent maxima on the High join-budget routes at 1440 × 900, with both switches on, before the distant deck. Repeat on its final pack. No phone or frame timing claim.
+
+| Rush-hour fixture | Mainline triangles | Both fleets, triangles | Both fleets, draws |
+|---|---:|---:|---:|
+| Midtown join | 0 | 10,912 | 6 |
+| East join at x 2000 | 19,392 | 27,300 | 10 |
+| Interchange | 27,098 | 33,232 | 9 |
+| Lindbergh | 8,162 | 26,652 | 9 |
+| Buckhead | 11,098 | 34,670 | 11 |
+| Lenox | 10,152 | 40,668 | 11 |
+| Phipps | 3,796 | 28,048 | 9 |
+| GA 400 mid-strip | 11,450 | 30,388 | 11 |
+
+Flat ground, no frustum, eye 10 m over target, 16 targets, peak demand held for an hour from 07:00 Atlanta time, every five seconds. Up to 19 mainline cars and five mainline draws. These samples exclude parking and people. The added Connector geometry and instance arrays measured 35,954 B across zero, one, two and six neighbour rows. A maximum of 18,975 B of on-demand profiles brings resident CPU and GPU plus cold replacement CPU to 126,837 B. The empty arterial host adds 346,830 B of geometry per copy and 332,863 B of profiles per layer. Combined peak estimate 1,833,053 B including both arterial profile copies. These figures count typed arrays, excluding JS objects and driver overhead. Studio report `traffic-mainline` has the harness and readings.
+
+The five route tests cover flow, grade, seam movement and light pools, hourly demand and combined draw and triangle admission. The tile and traffic run passed 298 tests with seven skipped. Type checking and strip-off passed with 44 outputs and zero leaks. The WebGL probe returned 8,132 pixels inside, 7,675 at the north edge, 3,685 at the east edge and zero beyond either edge. Three programs before and after. The isolated probe tests clipping, not road continuity.
+
+[Interchange at noon](../log/buckhead-traffic-freeway/junction-high-day.webp) · [GA 400 at night](../log/buckhead-traffic-freeway/ga-tail-high-night.webp) · [I-85 east edge at night](../log/buckhead-traffic-freeway/east-high-night.webp) · [Seam by day](../log/buckhead-traffic-freeway/seam-high-day.webp) · [Seam at night](../log/buckhead-traffic-freeway/seam-high-night.webp)
+
+High at 1920 × 1080 in clear weather, 29 December 2026 at noon and 21:00 Atlanta time. Cameras in order are `2800,-7350,12,47,500`, `2880,-8473,-160,63,150`, `3430,-7720,85,48,350` and `2110,-6500,42,50,430`. Headlight pools and tail lamps are visible on both roads. No pool overflow in 22 sampled frames. The ramps hide some cars even when their centres project into the frame.
