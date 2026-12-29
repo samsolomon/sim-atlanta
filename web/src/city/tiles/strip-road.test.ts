@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MeshLambertMaterial } from 'three';
+import { MeshLambertMaterial, type BufferAttribute } from 'three';
 import { roadCost, StripRoad, type RoadPacket } from './strip-road';
 import type { Row } from './packets';
 
@@ -42,6 +42,30 @@ describe('resident road',()=>{
       road.update(2200,z,240);
       expect(road.mesh.geometry.drawRange.count/3).toBeLessThanOrEqual(cap.triangles);
     }
+  });
+  it('drops its arrays after their upload, still changes its index, and takes the packet again after a lost context',()=>{
+    const raw=data.slice(0);
+    new Uint8Array(raw,0,18*4).fill(3);
+    const road=make(raw), g=road.mesh.geometry, fields=()=>Object.values(g.attributes) as BufferAttribute[];
+    const full=fields().map(a=>a.array.slice()), sphere=g.boundingSphere!.clone();
+    expect(g.index!.array.buffer).not.toBe(raw);
+    for(const a of fields()) a.onUploadCallback();
+    expect(fields().map(a=>a.array.byteLength)).toEqual([0,0,0,0,0]);
+    // Nothing the road holds on to may keep the packet alive.
+    for(const run of (road as unknown as { runs: { near: Uint16Array; far: Uint16Array }[] }).runs)
+      for(const list of [run.near,run.far]) expect(list.buffer).not.toBe(raw);
+    road.update(2197,-10498,240);
+    expect(g.drawRange.count).toBe(27);
+    expect(Array.from(g.index!.array.slice(0,6))).toEqual([0,1,2,1,2,3]);
+    expect(g.boundingSphere).toEqual(sphere);
+    road.lost();
+    expect(road.mesh.visible).toBe(false);
+    road.update(2200,-10500,1500);       // the view may move meanwhile
+    road.restore(raw.slice(0));
+    expect(road.mesh.visible).toBe(true);
+    expect(fields().map(a=>a.array)).toEqual(full);
+    expect(g.drawRange.count).toBe(15);
+    expect(()=>road.restore(raw.slice(2))).toThrow();
   });
   it('rejects over-budget declarations, duplicate cells and out-of-bounds vertices',()=>{
     expect(()=>roadCost({...spec,bytes:spec.bytes-2})).toThrow();

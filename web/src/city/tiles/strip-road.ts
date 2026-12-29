@@ -1,4 +1,6 @@
 import { BufferAttribute, BufferGeometry, Mesh, type Material } from 'three';
+import { releaseUploadedArray } from '../../core/geometry-bytes';
+import { rememberGeometryHash } from '../../core/geometry-hash';
 import type { Box, Packet, Row } from './packets';
 import { cost } from './selection';
 
@@ -29,18 +31,46 @@ export function roadCost(spec: RoadPacket) {
   return cost(spec.bytes + vertices*24 + 4*near, peak/3, 1);
 }
 
+/** Page memory the road gives back once its five vertex arrays are on the graphics card. */
+export const releasedBytes = (spec: RoadPacket) => 21*spec.vertices;
+/** Page memory a restored road holds until its upload: the packet, and the two arrays that are not in it. The index lists are still here. */
+export const restoreBytes = (spec: RoadPacket) => spec.bytes + 3*spec.vertices;
+/** And while the packet arrives. The server may send it in one piece, which then stands beside the buffer it is copied to. */
+export const restorePeak = (spec: RoadPacket) => restoreBytes(spec) + spec.bytes;
+
+/** The packet's vertices as arrays. They go to the graphics card once and are not read again. */
+function read(spec: RoadPacket, data: ArrayBuffer) {
+  const n = spec.vertices;
+  if (data.byteLength !== spec.bytes) throw Error('Short strip road');
+  const position = new Float32Array(data,0,n*3);
+  if (!position.every(Number.isFinite)) throw Error('Invalid strip road geometry');
+  return {
+    position,
+    normal: new Int8Array(data,12*n,3*n),
+    color: new Uint8Array(data,15*n,3*n),
+    aStyle: new Int8Array(n).fill(-1),
+    aBase: new Int16Array(n).fill(1),
+  };
+}
+
+/**
+ * The vertex arrays leave the page's memory after their upload. Only the two index lists stay, for `update`.
+ * Nothing else reads the vertices: the mesh takes no raycast, and its bounds are worked out here.
+ * A lost graphics context needs them again, so `restore` takes the same packet a second time.
+ */
 export class StripRoad {
   readonly mesh: Mesh;
   private runs: { bounds: Box; near: Uint16Array; far: Uint16Array; sharp: boolean }[];
   private readonly index: BufferAttribute;
+  /** Called each time the last of the five arrays has left the page's memory. */
+  freed?: () => void;
 
-  constructor(spec: RoadPacket, data: ArrayBuffer, rows: Row[], material: Material) {
+  constructor(readonly spec: RoadPacket, data: ArrayBuffer, rows: Row[], material: Material) {
     roadCost(spec);
-    const n = spec.vertices;
-    if (data.byteLength !== spec.bytes) throw Error('Short strip road');
-    const positions = new Float32Array(data,0,n*3);
-    const source = new Uint16Array(data,n*18);
-    if (!positions.every(Number.isFinite) || source.some(i=>i>=n)) throw Error('Invalid strip road geometry');
+    const fields = read(spec,data);
+    // A copy: a view would keep the whole packet alive.
+    const source = new Uint16Array(data,spec.vertices*18).slice();
+    if (source.some(i=>i>=spec.vertices)) throw Error('Invalid strip road geometry');
     let offset = 0, count = 0;
     this.runs = spec.runs.map(r=>{
       const bounds = rows.find(row=>row.key===r.key)?.coverage;
@@ -53,17 +83,57 @@ export class StripRoad {
       return { bounds, near, far, sharp:false };
     });
     const g = new BufferGeometry();
-    g.setAttribute('position',new BufferAttribute(positions,3));
-    g.setAttribute('normal',new BufferAttribute(new Int8Array(data,12*n,3*n),3,true));
-    g.setAttribute('color',new BufferAttribute(new Uint8Array(data,15*n,3*n),3,true));
-    g.setAttribute('aStyle',new BufferAttribute(new Int8Array(n).fill(-1),1));
-    g.setAttribute('aBase',new BufferAttribute(new Int16Array(n).fill(1),1));
+    for (const [name,array] of Object.entries(fields)) {
+      const a = new BufferAttribute(array,array.length/spec.vertices,name==='normal' || name==='color');
+      a.onUpload(() => {
+        releaseUploadedArray.call(a);
+        this.release();
+      });
+      g.setAttribute(name,a);
+    }
+    g.computeBoundingSphere();
+    rememberGeometryHash(g);
     this.index = new BufferAttribute(new Uint16Array(count),1);
     g.setIndex(this.index);
     this.mesh = new Mesh(g,material);
     this.mesh.name = 'GA 400 corridor';
     this.mesh.raycast = () => {};
+    // Until the upload, draw it wherever the camera looks. Off screen it would keep its arrays, and their budget.
+    this.mesh.frustumCulled = false;
     this.write();
+  }
+
+  private get arrays() { return Object.values(this.mesh.geometry.attributes) as BufferAttribute[]; }
+  private release() {
+    if (this.arrays.some(a=>a.array.byteLength)) return;
+    this.mesh.frustumCulled = true;
+    this.freed?.();
+  }
+
+  /**
+   * A new graphics context starts empty. With every array still here, three uploads them again by itself: false.
+   * Otherwise it draws nothing until `restore`, as an indexed draw without vertices is an error: true.
+   */
+  lost() {
+    const arrays = this.arrays;
+    if (arrays.every(a=>a.array.byteLength)) return false;
+    this.mesh.visible = false;
+    if (arrays.some(a=>a.array.byteLength)) {
+      for (const a of arrays) releaseUploadedArray.call(a);
+      this.release();
+    }
+    return true;
+  }
+
+  restore(data: ArrayBuffer) {
+    const fields = read(this.spec,data);
+    this.mesh.frustumCulled = false;
+    for (const [name,array] of Object.entries(fields)) {
+      const a = this.mesh.geometry.attributes[name] as BufferAttribute;
+      a.array = array;
+      a.needsUpdate = true;
+    }
+    this.mesh.visible = true;
   }
 
   // Independent of the detail fetch. At a four-way corner all four road
