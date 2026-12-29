@@ -40,6 +40,7 @@ run(['-m', 'unittest', 'test_tile_lid']);
 // The strip ground seated under GA 400 and the open MARTA track.
 run(['-m', 'unittest', 'test_tile_ground']);
 run(['-m', 'unittest', 'test_ga400_mainline']);
+run(['-m', 'unittest', 'test_strip_road']);
 // The release check: retried transfers, real mismatches and unrouted live buses.
 run(['-m', 'unittest', 'test_verify_production'], './');
 // Every committed OSM board context must match what the extractor produces now.

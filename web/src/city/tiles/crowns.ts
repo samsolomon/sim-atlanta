@@ -7,7 +7,11 @@ import { ExpiredRelease, type Row, type Strip } from './packets';
 
 type Plan = ReturnType<typeof layout>;
 export type Reload = (row: Row, draw: (bitmap: ImageBitmap) => void, signal: AbortSignal, retry: boolean) => Promise<void>;
-type Leaf = { row: Row; indices: Uint16Array; base: Uint8Array; day: number };
+// Low reloads ordinary leaves from PNG. Junctions share a single PNG,
+// so retain only the RGB touched by crowns there, in the same readback scratch.
+const patchLimit = 20*1024;
+type Patch = [left:number, top:number, slot:number];
+type Leaf = { row: Row; patch?: Patch; indices: Uint16Array; base: Uint8Array; day: number };
 
 // Hold only the opaque RGB under the marks. Budget one ImageData readback,
 // never a second atlas. The two-byte indices include overhangs at leaf cuts.
@@ -16,7 +20,7 @@ function baseLimit(plan: Plan) { return (plan.height === 1152 ? 1024 : 512) * 10
 export function replayBytes(plan: Plan, strip: Strip) {
   // Low retains records and indices. Its scratch holds one decoded PNG
   // instead of an ImageData readback. Encoded bytes have a separate ticket.
-  return (plan.height===1152 ? baseLimit(plan) : 0) + 4*192*192 + 2*18000 + strip.overview.bytes - strip.overview.crownOffset;
+  return (plan.patches ? patchLimit : 0) + (plan.height===1152 ? baseLimit(plan) : 0) + 4*192*192 + 2*18000 + strip.overview.bytes - strip.overview.crownOffset;
 }
 
 export function circleRecords(strip: Strip, bundle: ArrayBuffer) {
@@ -40,6 +44,7 @@ export class CrownReplay {
   private leaves: Leaf[] = [];
   private bytes = 0;
   private count = 0;
+  private patchBytes = 0;
   private running = false;
   private life = new AbortController();
   private retry?: ReturnType<typeof setTimeout>;
@@ -47,8 +52,9 @@ export class CrownReplay {
     private target: number, private publish: () => void,
     private restore?: (row: Row, signal: AbortSignal, retry: boolean) => Promise<void>) {}
 
-  add(row: Row) {
-    const [x,z,right,bottom] = row.coverage, indices = [];
+  add(row: Row, patch?: Patch) {
+    const [x,z,right,bottom] = patch ? [patch[0],patch[1],patch[0]+100,patch[1]+100] : row.coverage;
+    const indices = [];
     for (let p=0; p<this.data.byteLength; p+=6) {
       const u = this.data.getUint16(p,true)/10-1000, v = this.data.getUint16(p+2,true)/10-11300;
       const r = this.data.getUint8(p+4)/10;
@@ -56,17 +62,19 @@ export class CrownReplay {
     }
     this.count += indices.length;
     if (indices.length>2048 || this.count>18000) throw Error('Strip crown budget');
-    const leaf = { row, indices: Uint16Array.from(indices), base: new Uint8Array(0), day: this.target };
+    const leaf = { row, patch, indices: Uint16Array.from(indices), base: new Uint8Array(0), day: this.target };
     this.paint(leaf,true);
     this.leaves.push(leaf);
   }
 
   private paint(leaf: Leaf, first: boolean) {
     const { ctx, data } = this;
-    const { x,y,size } = this.plan.cell(leaf.row);
-    const [left,top,right] = leaf.row.coverage;
-    const sx = size/(right-left), sz = size/800;
-    const pixels = this.restore ? undefined : ctx.getImageData(x,y,size,size);
+    const { patch } = leaf;
+    const { x,y,size } = patch ? {x:patch[2]*40,y:this.plan.height-40,size:40} : this.plan.cell(leaf.row);
+    const [left,top] = patch ?? leaf.row.coverage;
+    const sx = patch ? .39 : size/(leaf.row.coverage[2]-left), sz = patch ? .39 : size/800;
+    const offset = patch ? .5 : 0;
+    const pixels = this.restore && !patch ? undefined : ctx.getImageData(x,y,size,size);
     const groups = new Map<string,{ style: ReturnType<typeof farCrown>; indices: number[] }>();
     const boxes = [];
     let bytes = 0;
@@ -81,15 +89,16 @@ export class CrownReplay {
       group.indices.push(p);
       if (!pixels) continue;
       // Round outwards with a subpixel guard for rasterizer rounding.
-      const a = Math.max(0,Math.floor((u-r-left)*sx-.1)), b = Math.min(size,Math.ceil((u+r-left)*sx+.1));
-      const c = Math.max(0,Math.floor((v-r-top)*sz-.1)), d = Math.min(size,Math.ceil((v+r-top)*sz+.1));
+      const a = Math.max(0,Math.floor((u-r-left)*sx+offset-.1)), b = Math.min(size,Math.ceil((u+r-left)*sx+offset+.1));
+      const c = Math.max(0,Math.floor((v-r-top)*sz+offset-.1)), d = Math.min(size,Math.ceil((v+r-top)*sz+offset+.1));
       boxes.push({a,b,c,d});
       bytes += (b-a)*(d-c)*3;
     }
     if (pixels) {
       if (first) {
-        this.bytes += bytes;
-        if (this.bytes>baseLimit(this.plan)) throw Error('Strip base budget');
+        if (patch) this.patchBytes += bytes;
+        else this.bytes += bytes;
+        if (this.patchBytes>patchLimit || this.bytes>baseLimit(this.plan)) throw Error('Strip base budget');
         leaf.base = new Uint8Array(bytes);
       }
       let n = 0;
@@ -107,7 +116,7 @@ export class CrownReplay {
     ctx.save();
     try {
       ctx.beginPath(); ctx.rect(x,y,size,size); ctx.clip();
-      ctx.setTransform(sx,0,0,sz,x-left*sx,y-top*sz);
+      ctx.setTransform(sx,0,0,sz,x+offset-left*sx,y+offset-top*sz);
       // One wash for the union of bare crowns, solid evergreen paths last.
       for (const {style,indices} of [...groups.values()].sort((a,b)=>a.style.opacity-b.style.opacity)) {
         ctx.beginPath();
@@ -145,7 +154,7 @@ export class CrownReplay {
         do {
           const leaf = this.leaves.find(l=>l.day!==this.target);
           if (!leaf) { this.publish(); return; }
-          if (this.restore) {
+          if (this.restore && !leaf.patch) {
             await this.restore(leaf.row,signal,delay>0);
             if (signal.aborted) return;
             delay = 0;

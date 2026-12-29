@@ -8321,3 +8321,8 @@ Our approved Buckhead model had one long shelter and two equal footbridges. The 
 I also misread a photo and put Buckhead's rails 3.6 m too low. The survey put them at 291.07 m, barely a metre below the highway.
 
 Both are rebuilt, at 1,538 triangles for Buckhead and 766 for Lenox in the lighter form. The model viewer now draws the map's own code, so the two can no longer drift apart. The night light took three goes. The first platform had none, the second was one glowing strip, and the third finally pools under the lamps. Neither station is on the map yet. They are waiting for their track.
+### 2026-12-29 · Keeping GA 400 whole at a four-way corner
+
+At Buckhead, a one-metre camera step could move half the picture. The road belonged to squares that Low could evict, and the orbit target took a different height on either side of the line. Keeping the road in one draw fixed the first problem. Blending the four neighbouring heights fixed the second. The distant road takes 4,844 triangles. In the strip test build the largest average brightness change over 96 Low step pairs fell from 49.5 to 14.7 levels out of 255.
+
+![GA 400 with both detailed squares released, 400 m](log/strip-road/low-day-400-base.jpg)

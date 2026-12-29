@@ -16,7 +16,11 @@ export default defineConfig(env => {
   requireWalls(env.mode);
   const config = base(env);
   const root = process.env.CITY_STRIP_ROOT!;
-  const pin = JSON.parse(readFileSync(join(root,'pin.json'),'utf8'));
+  const source = JSON.parse(readFileSync(join(root,'pin.json'),'utf8'));
+  const overlay = process.env.CITY_STRIP_ROAD === '1';
+  const pin = overlay ? JSON.parse(readFileSync(join(root,'road-pin.json'),'utf8')) : source;
+  if (overlay && (pin.baseStrip !== source.strip.hash || JSON.stringify(pin.look) !== JSON.stringify(source.look)))
+    throw Error('Wrong strip road overlay');
   if (pin.schema !== 2 || !/^[a-f0-9]{64}$/.test(pin.strip.hash)) throw Error('Invalid strip pin');
   const index = readFileSync(join(root,'strip/v1',pin.strip.hash+'.json'));
   if (createHash('sha256').update(index).digest('hex') !== pin.strip.hash) throw Error('Wrong camera index');
