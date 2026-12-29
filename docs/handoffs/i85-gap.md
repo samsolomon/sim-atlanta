@@ -39,7 +39,7 @@ Before is main at b4c1e4ae6, after is this branch; day and night.
 The "Far" row is a distant camera with East S1 still in its near form; East S1's far form is what the r16-side row shows. The near ground shows no road under the deck (it never painted one there); the far map's flat paint still does. The deck casts a shadow on High; the columns cast none.
 
 ## Perf
-`pnpm test:perf` on d5e415bfd (untimed, Studio lock): passed, 0 retries, no perf ceiling raised. Low 1,243,265 triangles / 166 calls / 82 programs, heap after GC 289 MB; High 2,846,457 / 218 / 97. No new program. Tightest Low triangle row: `low-christmas-midtown`, 1,522,704 of 1,528,000; main at b4c1e4ae6 reads the same, so this change does not move it.
+`pnpm test:perf` on d5e415bfd (now 07807d657 after rebasing; untimed, Studio lock): passed, 0 retries, no perf ceiling raised. Low 1,243,265 triangles / 166 calls / 82 programs, heap after GC 289 MB; High 2,846,457 / 218 / 97. No new program. Tightest Low triangle row: `low-christmas-midtown`, 1,522,704 of 1,528,000; main at b4c1e4ae6 reads the same, so this change does not move it.
 
 The `LOW` and `HIGH` rows above do not draw this deck. Rows that reach the east side, heap after GC / peak in MB against their ceilings: `low-east-walk` 338 / 347, `low-east-seams` 325 / 338, `low-east-far` 350 / 351 (ceilings 370 / 400), `high-east-walk` 428 / 438 (460 / 460). Programs: `high-r16` and `high-visit` 98 of 100. `low-r16` heap after GC is 347 MB against a 340 target (no heap ceiling on that row); no base run was made to compare.
 
