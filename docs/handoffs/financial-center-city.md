@@ -2,7 +2,7 @@
 
 Branch `samsolomon/afc-strip`, on main with the Lenox landmark kit. Strip only, so visitors see no change.
 
-**What it is.** The approved model on the strip: three towers, two bridges, the lid over GA 400 and the Red Line, and its four openings. The building moved from the road lab to `web/src/models/landmarks/financial-center/`. The lab still uses it, with its own rails and test train. City draws the real track.
+**What it is.** The approved model on the strip: three towers, two bridges, the lid over GA 400 and the Red Line, and its four openings. The building moved from the road lab to `web/src/models/landmarks/financial-center/`. The lab still uses it, with its own rails and test train. City leaves both out, and its North Line track ends at z −8,040 for now, so no rails run through the openings (z about −10,320) yet.
 
 **Price per view**
 
