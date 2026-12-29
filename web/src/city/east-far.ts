@@ -24,6 +24,7 @@ import { bakeBytes } from '../terrain/ground-bake';
 import { decodeEastFar, eastFarFile } from './east-far-data';
 import { deckCorners, placeholderGroundAt } from './placeholder';
 import { farParkway } from './east-far-parkway';
+import { farI85 } from '../terrain/i85-viaduct';
 import { pcmFarCovers, pcmFarForm, type PcmFar } from './ponce-city-market-far';
 import { drawEastFarDecks, drawHandoffGuideway, drawHandoffTracks, farRailRuns, handoffPieces, paintFarRail } from './east-far-rail';
 import { hulseyRow } from './hulsey-yard';
@@ -828,7 +829,7 @@ export function createEastFar(o: {
     }
     // Spread over frames, as a row's own build is.
     const parkway = farParkway(city, (x, z) => farGroundAt(far.area, x, z), o.sceneZeroM), budget = sliceBudget();
-    const bridge = budget ? await runBudgeted(parkway, { budgetMs: budget }) : runSync(parkway);
+    const bridge = (budget ? await runBudgeted(parkway, { budgetMs: budget }) : runSync(parkway)) ?? farI85(city, o.sceneZeroM);
     if (disposed || o.signal?.aborted || !wanted.includes(row)) { bridge?.dispose(); return; }
     strip ??= makeStrip();
     const rail = farRailRuns(city);
