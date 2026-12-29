@@ -1,8 +1,47 @@
 # One parked-car kit · 29 December 2026 · Refs #1393
 
-Branch `samsolomon/parked-cars`, from `origin/main` at 980776b42. This is the first deliverable: the kit, a sheet, two mock-ups and the price. **Nothing is wired in, so no visitor sees a change.**
+Branch `samsolomon/parked-cars`. **Lenox's cars are wired into the Buckhead strip, which is off for visitors, so no visitor sees a change.** They use the light form alone on both tiers (coordinator's decision). Nowhere else is wired.
 
-Code: `web/src/city/parked-forms.ts` (the light bodies), `web/src/city/parked-cars.ts` (paints, lots, drawing).
+[Strip, cars off and on](../log/parked-cars/strip-on-off.jpg)
+
+| File | What it holds |
+| --- | --- |
+| `web/src/city/parked-forms.ts`, `parked-cars.ts` | The light bodies, paints, lots and drawing |
+| `web/src/city/parked-near.ts` | The road models with lamps off. The strip does not import it; it stays for the Lab and reviews, though no Lab view shows it yet |
+| `web/src/city/tiles/lenox-cars.json`, `lenox-cars.ts` | Lenox's 342 Low and 859 High cars, laid out ahead of time |
+| `web/scripts/tiles/park-lenox.mjs`, `pipeline/scripts/tile_stalls.py` | The two steps that write that list |
+| `fadeByTrip` in `web/src/vignette/vehicles.ts` | The fade patch road traffic and parked cars now share |
+
+## On the strip
+
+One timed run, 40 fresh page loads with the machine to itself, 29 December 2026. Low used the budget's phone-sized window (384 × 692), High 1280 × 800. Clear, 14:04. Figures are off → on; readiness and heap are medians.
+
+| | Low, Lenox at 900 m | High, Lenox at 900 m | Low, Atlantic north-east | High, Atlantic north-east |
+| --- | ---: | ---: | ---: | ---: |
+| Cars drawn | 0 → 342 | 0 → 859 | 0 → 0 | 0 → 0 |
+| Triangles in the frame | 144,078 → 186,912 | 199,242 → 308,500 | 1,784,040, same | 4,739,310, same |
+| Draws in the frame | 21 → 24 | 31 → 38 | 84, same | 136, same |
+| Programs | 82, same | 95, same | 82, same | 96 or 97, same |
+| Strip ledger, triangles | 787,751 → 831,251 | 903,786 → 1,014,286 | 658,465, same | 679,265, same |
+| Strip ledger, draws of 220 | 102 → 105 | 106 → 113 | 97, same | 97, same |
+| Ready, page opened there | 1,639 → 1,640 ms | 1,945 → 1,951 ms | 1,289 → 1,285 ms | 1,510 → 1,509 ms |
+| Heap after GC | 303.3 → 303.6 MB | 375.6 → 376.2 MB | 309.4 → 309.4 MB | 384.2 → 384.2 MB |
+
+- Readiness differs by less than the spread between repeats (up to 77 ms). The cars arrive about 0.1 s after ready, in the same step as the mall.
+- Flying from the Atlantic view to Lenox, no main-thread task reached 50 ms, with or without cars. That is this Mac, not a phone.
+- At night (untimed) the cars add the same triangles and draws, and the program keys are identical, on both tiers.
+- **The Atlantic deck was off**, because this ground packet cannot be used with it. The Low Atlantic row is therefore over the 1,440,000 ceiling, which is for deck-on builds. The cars add nothing there.
+- The build was the bake 1 source tree with this branch's code on top, so that code and ground match.
+
+- **When they show.** The cars load with Lenox's near form (inside 1,800 m) and go with it (past 2,100 m). They have their own line in the strip ledger. If it has no room, the mall stands with empty lots and asks again a second later.
+- **Lot cars wait for the detailed ground.** The coarse ground is up to 6.6 m off it at the stalls, so over coarse ground only the roof cars show.
+- **Lenox's old box cars are gone from City.** The High Lab model keeps them. Phipps keeps its own box cars.
+- **"Off" above** is this branch with `&cars=off`, so it has no box cars either.
+- **Off switch for tests.** `&cars=off` works only in a `camera-test` build.
+- **After a strip bake that moves Lenox's lots**, run `tile_stalls.py`, then `park-lenox.mjs`. A pipeline test compares the list with the bake when `STRIP_WORLD` is set. CI does not set it.
+- **Owed before visitors see it:** the `illustrative` line in Key and About.
+
+The mock-up sections below are the first deliverable's record. The strip has 1 Low and 4 High cars fewer than the mock-up: those stood partly inside a neighbour, where two aisles run too close together.
 
 [Garage roof](../log/parked-cars/lenox-roof.jpg) · [Surface lot](../log/parked-cars/lenox-lot.jpg) · [Whole mall](../log/parked-cars/lenox-wide.jpg) · [Near swap](../log/parked-cars/near-swap.jpg) · [Sheet, Low](../log/parked-cars/sheet-low.jpg) · [Sheet, High](../log/parked-cars/sheet-high.jpg)
 
@@ -13,7 +52,7 @@ Each block has three rows. The back row is the road car as traffic draws it, the
 - At 150 m, as close as a visitor can get, the light form keeps each car's outline, glass, wheels and two-tone paint. At 400 m it is hard to tell from the road car.
 - At 60 m it is plainly simpler: flat sides, no lamp detail. Only a review camera gets that close.
 
-**Recommendation: use the light form alone on both tiers.** The kit can also swap in the road model close up (`closer`, in metres from the camera). The [near-swap stills](../log/parked-cars/near-swap.jpg) show it with the switch at 170 m. At 150 m the road models have better wheels, lamps and body lines, and they stay dark at night. The price at the front lot, measured:
+**The strip uses the light form alone on both tiers.** The kit can still swap in the road model close up, for a Lab or review view: pass `ParkedCars` the distance and `nearParkedGeometry`. The [near-swap stills](../log/parked-cars/near-swap.jpg) show it with the switch at 170 m. At 150 m the road models have better wheels, lamps and body lines, and they stay dark at night. The price at the front lot, measured:
 
 | Camera distance | Low: cars swapped, added triangles, draws | High: cars swapped, added triangles, draws |
 | --- | --- | --- |
@@ -49,14 +88,11 @@ The vehicle shader reads a number on each vertex, `aKind`. Lamps are 1 (head), 2
 | High, day | 96 | 96 | 0 | 0 |
 | High, night | 95 | 95 | 0 | 0 |
 
-This holds for a material that carries `RoadTraffic`'s own patch function. The key includes that function's source, so a retyped copy would not match. The kit does not provide that material yet.
+The key includes the source of the function that patches the shader, so road traffic and parked cars must both call `fadeByTrip`.
 
-**A plain material costs a program.** The first version used a plain `vehicleMaterial` and added one program on each tier. Every road-traffic layer in the test turns on `alphaHash` and adds a `tripOpacity` fade for cars leaving the board, which makes a different program. A control run with the plain material still adds exactly one, and the key differs in the `alphaHash` bit and the fade patch. To wire a place in:
+**A plain material costs a program.** The first version used a plain `vehicleMaterial` and added one program on each tier. Every road-traffic layer in the test turns on `alphaHash` and adds a `tripOpacity` fade for cars leaving the board, which makes a different program. A control run with the plain material still adds exactly one, and the key differs in the `alphaHash` bit and the fade patch. To wire another place in, give its `StripLandmarkSpec` a `cars` list and cost. `StripLandmark` then builds the shared material: `vehicleMaterial(night, true)`, `fadeByTrip`, the strip's night value and its four clipping planes. The number of planes is part of the key. `ParkedCars` sets `tripOpacity` to 1 on every car; without it the cars vanish.
 
-1. Build a `vehicleMaterial(night, true)`, set `alphaHash`, and give it the *same* `onBeforeCompile` function as `RoadTraffic`. That patch needs a small shared export, which is **not written**; the mock-up borrowed it from the live material.
-2. Share the traffic `night` uniform.
-3. Give it four clipping planes. The count is part of the key. Traffic's own planes stop at the old board and would cut the malls' cars away.
-4. `ParkedCars` sets `tripOpacity` to 1 on every car. Without it the cars vanish.
+**Visitors' road traffic is unchanged.** Visitor builds before and after moving the patch hold the same number of programs: 82 on Low and 97 on High, day and night. On Low by day, the two keys that differ do so only in the minifier's variable names.
 
 ## Price
 
@@ -94,8 +130,7 @@ The Lenox and Phipps rows were measured on the bake tree 862dfc3db, with Lenox, 
 
 One mall is one set of draws, so every car within reach is submitted at 150 m as well as at 900 m.
 
-- **Charge a lot to the strip ledger** when it is wired in. Otherwise its cars sit outside the 1.5M and 220 caps. The mock-up did not charge it.
-- **Call `place(eye)` as the camera moves.** It drops cars more than 2 km away. There a car is under 2 px wide in a view 800 px high. A lot out of view costs no draw.
+- **Do not call `place()` every frame.** Each call uploads the instances again. The strip calls it only when the detailed ground changes.
 - **Bake cars into the building downtown.** `appendLightCar` writes a car into the building's own mesh: no draw, but about 22 KB a car over CPU and GPU (computed). Instancing suits the malls, where one draw covers hundreds.
 
 ## Places to replace, box by box
@@ -130,7 +165,7 @@ The eight `parking-deck.ts` decks were not in the issue. The added 9,428 triangl
 - **Who parks where.** Four cars in five take the best stalls: near an entrance, then in clumps about 11 m across, then by chance. The fifth ignores the entrances, so a far lot is thin and not bare. One stall in eleven stays empty even in a full row, always singly.
 - **Which way.** Three cars in ten stand nose out.
 - **Paint.** Red is aimed at 1 in 12: 1 in 11 on Low's Lenox, 1 in 14 on High's. No two reds are within about 6 m. The rest is mostly white, silver, grey and black.
-- **Lamps and trees.** No car stands within 2 m of a lamp post or trunk (`PARKED_CLEAR_M`), measured from the car's outline. The caller passes them as circles; Lenox's come from the strip bake's own lists and the deck's lamp spacing. The nearest at Lenox is 2.5 m. One more stall is kept empty by hand, at x 2632.93, z -10547.89 on the front lot: a car there is 5 m from the pole, but the lamp head covers it from the front camera. Pass a circle there (radius 0.5) when Lenox is wired in.
+- **Lamps and trees.** No car stands within 2 m of a lamp post or trunk (`PARKED_CLEAR_M`), measured from the car's outline. The caller passes them as circles; Lenox's come from the strip bake's own lists and the deck's lamp spacing. The nearest at Lenox is 2.5 m. One more stall is kept empty by hand, at x 2632.93, z -10547.89 on the front lot: a car there is 5 m from the pole, but the lamp head covers it from the front camera. `park-lenox.mjs` passes that circle.
 - **Slope.** Given the ground, a car rests on its four wheels and tilts along and across. A stall over 10% (`PARKED_STEEPEST`) stays empty: in the first reshoot, 17 of Low's 168 lot cars stood on ground steeper than that, the worst at 86%, either a bank or a step in the surface.
 - **Fit.** No car goes in a stall more than 40 cm too short for it, and a long one stands out into the aisle. Neighbours never match in both shape and paint.
 
@@ -140,12 +175,13 @@ The caller must not pass stalls that cross each other, as painted aisles do at t
 
 **The Atlantic deck and this ground packet cannot be on together yet.** A deck-on `data:bake` changes `placeholder/board.bin.gz`, and the packet's paint is matched to the deck-off file, so City says "Some ground colours couldn't load". The packet's look index has to be made from a deck-on bake first. The stills here have the deck off and no such notice.
 
-Truth tier: `illustrative`. Key and About need that line when the first place is wired in. There is no on-screen label.
+Truth tier: `illustrative`. There is no on-screen label.
 
 ## Not checked
 
-- Frame rate, load time, heap and the phone. Nothing here was timed.
-- The full test suite. The 39 kit tests and `tsc` pass, and the strip-off scan found 0 leaks in 45 outputs.
+- The phone, and frame rate anywhere. The timed run covers load, heap and counts on the Studio only.
+- Atlantic north-east with the deck on.
+- One web test fails here and on `main` at aedf66212: `tests/house-upload.test.ts`, "`__ATLANTIC_DECK__` is not defined". It is not from this branch and is not touched here.
 - Phipps, Atlantic Station and Midtown with cars in them. Those rows are arithmetic.
 - Snow, rain, and dawn or dusk.
 - The R3 and Telluride, named in the issue, have no light body.
