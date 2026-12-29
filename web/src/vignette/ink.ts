@@ -20,6 +20,12 @@ import * as THREE from 'three';
 import { Pass } from 'three/examples/jsm/postprocessing/Pass.js';
 import { neverClip } from '../core/clip-planes';
 
+declare const __CITY_STRIP__: boolean;
+const strip = typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__;
+/** What the Buckhead strip's ground writes into the scene's alpha (terrain/model.ts). Everything else
+ * opaque writes 1 and a ghost less, so ink can tell ground from the rest. */
+export const GROUND_ALPHA = 2;
+
 /** The most areas the ink pass tests for the placeholder's cream night lines. */
 export const MARK_RECTS = 16;
 /** Points on the x-rayed vehicle's centreline (city/ghosts.ts): its own surface is never ghosted. */
@@ -181,7 +187,11 @@ export function inkShader() {
             }
           }
         }
-        float edgeC = smoothstep(0.035, 0.11, max(abs(cl - cr), abs(cu - cd)));
+${strip ? /* glsl */ `        // The strip's ground has a node every 5 m, so a steep bank that crosses that grid at an angle is a
+        // row of small ridges, and each one drew a dark dash. Ground against ground takes a line only
+        // where a whole hill stands in front of what lies behind it.
+        if (min(col.a, min(min(sl.a, sr.a), min(sd.a, su.a))) > 1.7) edgeD *= smoothstep(0.08, 0.2, jump);
+` : ''}        float edgeC = smoothstep(0.035, 0.11, max(abs(cl - cr), abs(cu - cd)));
         // Fade lines out with distance so the far side doesn't fill with noise.
         float fade = 1.0 - smoothstep(1400.0, 4200.0, d);
         // Mostly silhouettes (depth); colour creases only faintly, so shapes stay clean inside.
