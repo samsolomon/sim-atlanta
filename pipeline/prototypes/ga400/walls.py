@@ -20,11 +20,12 @@ import downtown_terrain as dt  # noqa: E402
 from tile_ground import TABLE, correct  # noqa: E402
 
 LEFT, TOP = -1120, -11420       # the strip's halo grid
-SPANS = [(1290, 1850), (1850, 2045), (2045, 2200), (2480, 2800)]  # banks, tunnel, Peachtree, Lenox Road
+SPANS = [(1290, 1850), (1850, 2045), (2045, 2200), (2480, 2850)]  # banks, tunnel, Peachtree, Lenox Road
 FACE = 7.6                      # metres from the road's centre. The kit's guard ends at 7.2
-OUT = 20                        # how far the step can reach
+OUT = 28                        # how far the step can reach
 LEAST = 1.2                     # a lower step reads as a bank
 SAME = .15                      # corrected and surveyed ground agree within this
+STEEP = .85                     # rise per metre, about 40 degrees
 COVER = .12                     # the planted top clears the ground by this much
 
 
@@ -54,8 +55,11 @@ def profile(r, run, old, new):
     off = np.arange(FACE, OUT+.1, .25)
     at = lambda o: (r['x']-r['tz']*(r[run+'_off']+sign*o), r['z']+r['tx']*(r[run+'_off']+sign*o))
     a, b = sample(old, *at(off)), sample(new, *at(off))
-    cut = np.flatnonzero(np.abs(a-b) > SAME)
-    far = off[cut[-1]+1] if len(cut) and cut[-1]+1 < len(off) else FACE
+    # Our cut, and any bank the survey itself shows steeper than STEEP. Between two walls it needs one too.
+    cut = np.flatnonzero((np.abs(a-b) > SAME) | (np.gradient(b, off) > STEEP))
+    if len(cut):                    # not a separate bank further out
+        cut = cut[:np.flatnonzero(np.r_[np.diff(off[cut]) > 2, True])[0]+1]
+    far = off[min(cut[-1]+1, len(off)-1)] if len(cut) else FACE
     return dict(s=r['s'], y=r[run+'_y'], reach=float(far), off=off, ground=b, at=at)
 
 

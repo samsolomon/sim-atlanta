@@ -10,6 +10,8 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).parent.parent/'prototypes/ga400'
+# Where each drawn road begins in the south.
+START = {'sb': -7180, 'nb': -7180}
 ROAD, WALL, UNDER = (23, 24, 28), (149, 141, 124), (99, 91, 79)
 
 
@@ -64,11 +66,8 @@ class Mainline(unittest.TestCase):
                     seen += 1
             self.assertGreater(seen, 900)
 
-    def test_the_road_is_there_along_its_whole_length_on_the_ground(self):
+    def test_the_road_is_there_along_its_whole_length(self):
         """Walks both mapped roads across every square, so losing any one square leaves a hole."""
-        bridges = [np.array(w['pts']) for w in json.loads((HERE/'axes.json').read_text()).values()
-                   if w['tags'].get('ref') == 'GA 400' and w['tags'].get('bridge')]
-        spans = [a+(b-a)*t for w in bridges for a, b in zip(w, w[1:]) for t in np.linspace(0, 1, 40)]
         with (HERE/'carriageways.csv').open() as f:
             rows = [(r['run'], *(float(r[k]) for k in ('x', 'z', 'tread'))) for r in csv.DictReader(f)]
         points = []
@@ -77,8 +76,7 @@ class Mainline(unittest.TestCase):
             way = np.gradient(line[:, :2], axis=0)
             way /= np.hypot(*way.T)[:, None]
             for (x, z, y), (u, v) in zip(line, way):
-                # The bridges and everything south of them come with their own change.
-                if z < -7455 and np.hypot(*(np.array(spans)-(x, z)).T).min() > 12:
+                if z < START[run]:
                     points += [(x-v*across, z+u*across, y) for across in (-3, 0, 3)]
         self.assertGreater(len(points), 2300)
 
@@ -199,7 +197,35 @@ class Mainline(unittest.TestCase):
                    if a < b and max(abs(int(p)-int(q)) for p, q in zip(a.split('/'), b.split('/'))) == 1)
         self.assertLess(size['0/41/31'], 2150)
         self.assertLess(pair, 5700)
-        self.assertLess(sum(size.values()), 14500)
+        self.assertLess(sum(size.values()), 14900)
+
+    def test_a_wall_and_its_top_stand_wherever_the_ground_steps_up_to_the_bank(self):
+        tri = np.concatenate([c[0] for c in self.cells.values()])
+        colour = np.concatenate([c[1] for c in self.cells.values()])
+        tops = {c: tri[(colour == c).all(1)] for c in ((98, 112, 84), (93, 95, 102))}
+        seen = 0
+        for w in json.loads((HERE/'walls.json').read_text())['walls']:
+            q = np.array(w['points'])
+            if 1850 <= q[0, 0] < 2045:                          # the Financial Center model's own walls
+                continue
+            top = tops[(93, 95, 102) if q[0, 0] >= 2480 else (98, 112, 84)]
+            for m in (q[1:]+q[:-1])/2:
+                for t in (.1, .5, .9):
+                    x, z, y = m[[1, 2, 4]]+(m[[5, 6, 7]]-m[[1, 2, 4]])*t
+                    level = heights(top, x, z)
+                    # The panel is two triangles, so its middle bends where the heights change quickly.
+                    self.assertTrue(len(level) and np.abs(level-y).min() < (1.2 if t == .5 else .5), (w['run'], m[0], t))
+                # Its face runs from under the road to that top.
+                n = np.cross(self.wall[:, 1]-self.wall[:, 0], self.wall[:, 2]-self.wall[:, 0])
+                flat = np.maximum(np.hypot(n[:, 0], n[:, 2]), 1e-9)
+                off = np.abs(((m[[1, 2]]-self.wall[:, 0][:, [0, 2]])*n[:, [0, 2]]).sum(1))/flat
+                near = np.hypot(*(self.wall.mean(1)[:, [0, 2]]-m[[1, 2]]).T) < 45
+                tall = self.wall[near & (off < .15) & (np.abs(n[:, 1]) < .02*flat)]
+                self.assertTrue(len(tall), (w['run'], m[0]))
+                self.assertLess(tall[:, :, 1].min(), m[3]-.3)
+                self.assertGreater(tall[:, :, 1].max(), m[4]-.3)
+                seen += 1
+        self.assertGreater(seen, 110)
 
     def test_the_corrected_ground_can_be_read_up_to_its_last_node(self):
         sys.path.append(str(HERE))
