@@ -2,7 +2,7 @@
 
 Refs #1309 #1228 #1244. Branch `samsolomon/buckhead-lamps`. **Not pushed, no PR.** Behind `__CITY_STRIP__`.
 
-**Deploy:** needs a web rebuild and a new strip pack (bake 2). The pools are in the ground sheets, so without bake 2 nothing lights and nothing breaks. `street-spots.json` must be generated before the bake, because the bake reads it.
+**Deploy:** needs `pnpm data:bake` (a `web/src/terrain` change), a web rebuild and a new strip pack (bake 2). The pools are in the ground sheets, so without bake 2 nothing lights and nothing breaks. `street-spots.json` must be generated before the bake, because the bake reads it.
 
 ## What changed
 
@@ -15,7 +15,9 @@ Refs #1309 #1228 #1244. Branch `samsolomon/buckhead-lamps`. **Not pushed, no PR.
 ## Measured (test packs on bake 1's world)
 
 - **Programs:** the same count before and after, day and night (96 High, 82 Low in these views). Six key strings differ only because the ground closure is part of the key.
-- **Midtown:** before against after differs about as much as one build rendered twice.
+- **Midtown:** apart from a toolbar icon, before against after differs about as much as one build rendered twice.
+- **Winter:** old against new, the ground is the same; the differences are the moved heads and posts.
+- **Season change in one session:** May to January and back (and January to May and back) matches to the pixel on both tiers, and the pools stay.
 - **Draws and triangles:** pools add none.
 - **One visit's strip download:** High 4.34 to 4.63 MB at the join, 6.65 to 7.17 MB at Buckhead Village. Low 3.76 to 4.00, then 4.81 to 5.17 MB. The default opening fetches no strip file.
 - **Whole pack on disk:** 97.7 to 102.5 MiB.
@@ -23,13 +25,14 @@ Refs #1309 #1228 #1244. Branch `samsolomon/buckhead-lamps`. **Not pushed, no PR.
 
 ## Stills
 
-[Pools beside Midtown](../log/buckhead-lamps/pools-beside-midtown.webp) · [Low](../log/buckhead-lamps/pools-beside-midtown-low.webp) · [Three crossings](../log/buckhead-lamps/signals-three-crossings.webp) · [Far and winter](../log/buckhead-lamps/pools-far-winter.webp) · [Day](../log/buckhead-lamps/pools-day.webp) · [GA 400 and near trees](../log/buckhead-lamps/pools-ga400-trees.webp)
+[Pools beside Midtown](../log/buckhead-lamps/pools-beside-midtown.webp) · [Low](../log/buckhead-lamps/pools-beside-midtown-low.webp) · [Three crossings](../log/buckhead-lamps/signals-three-crossings.webp) · [Far and winter](../log/buckhead-lamps/pools-far-winter.webp) · [Day](../log/buckhead-lamps/pools-day.webp) · [GA 400](../log/buckhead-lamps/pools-ga400.webp)
 
 ## Tests
 
-- Web 3,821 pass, 3 fail, none from this work: `house-upload` fails the same way on the merge base (`__ATLANTIC_DECK__`, from main), and both `holiday-card` cases found port 5173 taken by another worktree. Rust passed in the same run; worker 31 pass.
+- Full run before the last two edits (near trees reverted, shader guard): web 3,821 pass, 3 fail, none from this work: `house-upload` fails the same way on the merge base (`__ATLANTIC_DECK__`, from main), and both `holiday-card` cases found port 5173 taken by another worktree. Rust passed in the same run; worker 31 pass.
 - Pipeline tests with numpy and PIL: 34 pass, 3 skipped. `tile_strip_audit.py` passes on the pooled pack.
-- Handover budgets: unchanged. Low 95.6 of 98 MB, 206 of 220 draws, 83 programs. High 98 of 100 programs.
+- A terrain edit without a fresh `pnpm data:bake` left R16 never mounting in a test build. Re-baking fixed it.
+- Handover budgets on the final build: unchanged. Low 95.6 of 98 MB, 206 of 220 draws, 83 programs. High 98 of 100 programs.
 
 ## Limits
 
