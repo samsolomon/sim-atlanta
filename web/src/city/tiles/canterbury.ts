@@ -15,7 +15,7 @@ const concrete = '#aaa498';
 
 export function drawCanterbury(body: RailDraw, detail: 'far' | 'low' | 'high', groundAt?: GroundAt) {
   for (const side of [0, 1] as const) {
-    drawSwitch(body, side, detail);
+    drawSwitch(body, side, detail, groundAt);
     for (const branch of ['RED', 'GOLD'] as const) {
       const end = branch === 'RED' ? RED_JOIN : GOLD_JOIN;
       const deckStart = branch === 'RED' ? DECK_START[side] : undefined;
@@ -30,7 +30,7 @@ export function drawCanterbury(body: RailDraw, detail: 'far' | 'low' | 'high', g
   if (detail !== 'far') drawCrossFrames(body, groundAt);
 }
 
-function drawSwitch(body: RailDraw, side: 0 | 1, detail: 'far' | 'low' | 'high') {
+function drawSwitch(body: RailDraw, side: 0 | 1, detail: 'far' | 'low' | 'high', groundAt?: GroundAt) {
   const gold = trackRings('GOLD', side, CANTERBURY_START, SWITCH_END);
   const red = trackRings('RED', side, CANTERBURY_START, SWITCH_END);
   const common = new Map(gold.map(p => [p.z, [p.x, p.z] as const]));
@@ -54,8 +54,19 @@ function drawSwitch(body: RailDraw, side: 0 | 1, detail: 'far' | 'low' | 'high')
       const scale = z === CANTERBURY_START ? startScale : z === SWITCH_END ? endScales[onGold ? 0 : 1] : undefined;
       return scale === undefined ? [x, ring.head + y, z] : ringPoint(ring, (x - ring.x) / scale, RAIL_LIFT + y);
     };
-    body.quad(point(a), point(b), point(c), point(d), colour);
+    const [left, nextLeft, nextRight, right] = [a, b, c, d].map(point);
+    body.quad(left, nextLeft, nextRight, right, colour);
+    // Follow only the exposed edges of the swept ballast union through each fork.
+    if (groundAt && detail !== 'far' && a[1] === -RAIL_LIFT) {
+      formationReturn(body, left, nextLeft, groundAt);
+      formationReturn(body, nextRight, right, groundAt);
+    }
   }}, lines, TRACK_GAUGE, detail !== 'high');
+}
+
+function formationReturn(body: RailDraw, a: number[], b: number[], groundAt: GroundAt) {
+  const foot = ([x, y, z]: number[]) => [x, Math.min(y - .12, groundAt(x, z) ?? y - .12) - .08, z];
+  body.quad(a, b, foot(b), foot(a), trackColours.formation);
 }
 
 function drawFormation(body: RailDraw, rings: TrackRing[], branch: Branch, side: 0 | 1, groundAt?: GroundAt) {
@@ -90,9 +101,7 @@ function drawFormation(body: RailDraw, rings: TrackRing[], branch: Branch, side:
       // Follow the bake on the abutment approaches and on the low Gold bank.
       for (const sign of [-1, 1]) {
         const offset = sign * BALLAST_HALF;
-        const foot = ([x, y, z]: number[]) => [x, Math.min(y - .12, groundAt(x, z) ?? y - .12) - .08, z];
-        const top = a(offset, 0), end = b(offset, 0);
-        body.quad(top, end, foot(end), foot(top), trackColours.formation);
+        formationReturn(body, a(offset, 0), b(offset, 0), groundAt);
       }
     }
   }
