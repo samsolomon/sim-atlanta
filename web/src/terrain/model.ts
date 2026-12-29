@@ -1,3 +1,5 @@
+import type { atlanticDeck } from './atlantic-deck';
+declare const __ATLANTIC_DECK__: boolean;
 import { buildingFootprintForFoundation } from '../city/row-seam-buildings';
 
 import { golfBowlYields, golfTeeGrades } from './golf';
@@ -145,6 +147,7 @@ import { buildRolloutRow, rolloutPlantings, rolloutSpecies, treeMode } from '../
 type Tree = [number, number, number, number];
 type Contours = { value: number };
 export interface DowntownTerrainOptions {
+  atlantic?: ReturnType<typeof atlanticDeck>;
   quality: TerrainQuality;
   /** Low: leave the far-board buildings out of this build; the caller builds them with buildFar.
    * For a board built before the page is ready. */
@@ -503,6 +506,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   checkBounds(grid, city);
   applyRampLandings(city);
   city = midtownFoundations(city, grid.manifest.vertical.sceneZeroNavd88M);
+  const atlantic = __ATLANTIC_DECK__ ? options.atlantic : null;
   const zero = grid.manifest.vertical.sceneZeroNavd88M;
   const openings = terrainOpenings(grid, options);
   const mesh = yield* GroundSurface.steps(grid, options.quality, openings, options.join, options.surface, options.bake);
@@ -543,7 +547,11 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     board.add(top, new THREE.Mesh(approaches.walls, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
   }
   yield 'bridge approaches';
-  const groundAt = groundSampler(mesh, options.quality, bare, approaches);
+  const terrainAt = groundSampler(mesh, options.quality, bare, approaches);
+  const groundAt = __ATLANTIC_DECK__ && atlantic
+    ? Object.assign((...args: Parameters<typeof terrainAt>) => atlantic.at(...args) ?? terrainAt(...args), terrainAt)
+    : terrainAt;
+  const garageLights = __ATLANTIC_DECK__ && atlantic ? atlantic.mount(board, options.quality === 'high') : undefined;
   const candidate = options.separateBuilding && city.buildings.find(b => b.id === options.separateBuilding);
   const hasShepherdMain = city.buildings.some(b => b.id === shepherdMainId);
   let sceneryCity = city;
@@ -635,6 +643,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
       : site.id === maaMidtownId ? createMaaMidtown(sceneryCity.buildings, site, grid)
       : site.id === seventeenth271Id ? create271Seventeenth(sceneryCity.buildings, site, grid)
       : site.id === regalParentId ? createRegalFront(sceneryCity.buildings, site, grid, options.quality)
+      : __ATLANTIC_DECK__ && atlantic && atlantic.labSite(site.id) ? atlantic.lab(sceneryCity.buildings, site, options.quality === 'low')
       : site.id === regionsPlazaId ? createRegionsPlaza(sceneryCity.buildings, site, grid)
       : site.id === norfolkSouthernId ? createNorfolkSouthern(sceneryCity.buildings, site, grid)
       : site.id === vireoId ? createVireo(sceneryCity.buildings, site, grid)
@@ -671,6 +680,7 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     !sceneryCity.buildings.some(b => b.id === piedmontHospitalId);
   const piedmont = hasPiedmont ? piedmontGarden(Object.assign((x: number, z: number) => groundAt(x, z), { triangles: mesh }), options.quality) : null;
   const yields = [...(options.yields ?? []), ...golfBowlYields(city), ...golfTeeGrades(city, bare), ...landmarks.flatMap(l => (l as { yields?: GroundYield[] }).yields ?? []), ...(winn?.yields ?? []), ...(piedmont?.yields ?? [])];
+  if (__ATLANTIC_DECK__ && atlantic) yields.push(...atlantic.cuts);
   if (yields.length) yield* mesh.carveSteps(yields, options.patch ?? undefined);
   yield 'carve';
   // Low tier: a far mesh (2 m error, cells up to 160 m) drawn instead of the board's own
@@ -856,6 +866,11 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
   const grounded = (list: FarBox[]) => {
     let k = 0;
     for (const b of list) {
+      if (__ATLANTIC_DECK__ && atlantic && atlantic.at(b.cx, b.cz) !== null) {
+        b.carried = true;
+        list[k++] = b;
+        continue;
+      }
       let lo = Infinity, hi = -Infinity;
       const at = (x: number, z: number) => { const y = bare(x, z); if (y !== null) { lo = Math.min(lo, y); hi = Math.max(hi, y); } };
       for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) at(b.cx + su * b.hx * b.ux - sv * b.hz * b.uz, b.cz + su * b.hx * b.uz + sv * b.hz * b.ux);
@@ -1202,7 +1217,9 @@ export function* buildDowntownTerrain(grid: GroundGrid, city: TerrainCity, trees
     setSeason(dayOfYear: number) { plaza?.sync(); festive.release(); houses.dropStale(); scenery.setSeason(dayOfYear); species?.setSeason(dayOfYear); rolled?.setSeason(dayOfYear); },
     /** Streaming rings choose a landmark cell's level ('x,z' in 500 m cells); null restores the distance rule. */
     setLandmarkDetail(cell: string, level: 'full' | 'lod' | null) { batches?.setCellDetail(cell, level); },
-    setNight(factor: number) { const nightNow = farNight ? factor > FAR_NIGHT_OFF : factor > FAR_NIGHT_ON; if (farNight !== nightNow) { farNight = nightNow; showFar(farOn); } trench?.setNight(factor); lighting?.setNight(factor); scenery.setNight(factor); fragment?.setNight(factor); landmarks.forEach(l => l.setNight(factor)); batches?.sync(); park?.setNight(factor); houses.setNight(factor); },
+    setNight(factor: number) {
+      if (__ATLANTIC_DECK__) garageLights?.(factor);
+      const nightNow = farNight ? factor > FAR_NIGHT_OFF : factor > FAR_NIGHT_ON; if (farNight !== nightNow) { farNight = nightNow; showFar(farOn); } trench?.setNight(factor); lighting?.setNight(factor); scenery.setNight(factor); fragment?.setNight(factor); landmarks.forEach(l => l.setNight(factor)); batches?.sync(); park?.setNight(factor); houses.setNight(factor); },
     setWet(factor: number) {
       trench?.setWet(factor);
       board.material.color.setScalar(1 - 0.3 * factor);

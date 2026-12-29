@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { createAmliAtlanticStation, createAmliAtlanticStationFar } from '../models/landmarks/amli-atlantic-station';
 import { createDillards, createDillardsFar, createDillardsPlatform, DILLARDS_FRAME, PLATFORM } from '../models/landmarks/dillards';
-import { createRegalSign } from '../city/regal-sign';
 import type { VBuilding } from '../vignette/world';
 import { Builder, compactAttributes, pointInRing, type P2 } from '../vignette/geom';
 import { appendParkedSedan } from '../vignette/parked-sedan';
@@ -211,7 +210,6 @@ export function atlanticDeck(city: TerrainCity, manifest: GroundManifest) {
     return plots.some(p => pointInRing(x,z,p)) ? y + towerTread(x,z) : null;
   }
   function mount(board: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>, high: boolean) {
-    const sign = createRegalSign(buildings, manifest.vertical.sceneZeroNavd88M, high ? 'high' : 'low');
     const top = new THREE.Mesh(flatTop(plots, y, city.bounds), board.material);
     top.name = 'Atlantic parking surface';
     top.receiveShadow = true;
@@ -224,9 +222,7 @@ export function atlanticDeck(city: TerrainCity, manifest: GroundManifest) {
     const lamps = new THREE.Mesh(lights, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     lamps.visible = false;
     board.add(lamps);
-    if (sign) board.add(sign.group);
     return (night: number) => {
-      sign?.setNight(night);
       lamps.visible = night > .12;
       lamps.material.color.setScalar(night);
     };
