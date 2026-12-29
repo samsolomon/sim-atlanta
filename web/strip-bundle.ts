@@ -10,7 +10,8 @@ type Output = { fileName: string } & (
 
 // Rollup can keep top-level work from otherwise unused modules. Vite can
 // also emit a standalone worker asset before Rollup drops the caller.
-const stripModule = /(?:^|\/)src\/(?:city\/(?:tiles\/|strip-camera\.ts$|parked-(?:cars|forms|near)\.ts$)|models\/landmarks\/(?:amli-atlantic-station|dillards)\.ts$|terrain\/atlantic-deck\.ts$)/;
+// Downtown roofs share the parked-car kit. Its instanced drawer, named 'Parked cars' below, is the strip's alone.
+const stripModule = /(?:^|\/)src\/(?:city\/(?:tiles\/|strip-camera\.ts$|parked-near\.ts$)|models\/landmarks\/(?:amli-atlantic-station|dillards)\.ts$|terrain\/atlantic-deck\.ts$)/;
 // Include the host's strip-only probes and messages. Shared words such as
 // "bridge" and "selection" are checked by module path, never as literals.
 const names = [
