@@ -1,9 +1,13 @@
 """No network. Run the packet checks with the explicitly staged strip directory."""
+import importlib.util
+import io
 import json
 import os
 import struct
 import tempfile
 import unittest
+import urllib.parse
+import unittest.mock
 from pathlib import Path
 
 from PIL import Image
@@ -213,7 +217,7 @@ class StripTest(unittest.TestCase):
         records = json.loads(checked(folder,index['reservations']))
         by_part = {(r['site'],r['part']):r for r in records}
         for name,part,owner,grade in [
-                ('Buckhead','platform','0/40/26',290.8),
+                ('Buckhead','platform','0/40/26',291.0),
                 ('Lenox','platform','0/42/27',None),
                 ('Lenox','westPortal','0/41/27',277.4),
                 ('Lenox','eastPortal','0/42/27',280.8),
@@ -241,6 +245,68 @@ class StripTest(unittest.TestCase):
 
 
 class StreetTest(unittest.TestCase):
+    def test_mall_paving_is_colour_only_and_goes_on_after_the_heights(self):
+        import inspect
+        from PIL import Image
+        from tile_paving import LOT, forecourts
+        left, top = 800, -11320
+        image = Image.new('RGB', (2250, 1400), '#b5bd97')
+        forecourts(image, left, top)
+        at = lambda x, z: '#%02x%02x%02x' % image.getpixel((x-left, z-top))
+        # A lot, a drive and a garage apron at each mall, a lot under street trees and the one at 894, -11253. Then lawn.
+        for spot in ((2700, -10580), (2540, -10500), (2730, -10350), (2745, -10880), (2850, -11090), (2480, -11020),
+                     (2775, -10845), (865, -11260)):
+            self.assertEqual(at(*spot), LOT, spot)
+        for spot in ((2470, -10170), (2400, -11200), (820, -11260)):
+            self.assertNotEqual(at(*spot), LOT, spot)
+        malls = json.loads((Path(__file__).with_name('tile_malls.json')).read_text())['malls']
+        self.assertTrue(all(sh.Polygon(p[0], p[1:]).is_valid for m in malls for p in m['rings']))
+        beds = [sh.Polygon(r).representative_point() for m in malls for p in m['rings'] for r in p[1:] if sh.Polygon(r).area > 60]
+        self.assertGreater(len(beds), 10)
+        for bed in beds:
+            self.assertNotEqual(at(int(bed.x), int(bed.y)), LOT, bed)
+        bake = inspect.getsource(__import__('tile_strip')._bake)
+        self.assertLess(bake.index('surface.surface('), bake.index('forecourts('))
+        self.assertLess(bake.index('forecourts('), bake.index('reserve(civil'))
+
+    def test_mall_paving_reaches_both_ends_of_each_mall(self):
+        # Asphalt in the aerial near the north and south ends, where outlines from a stretched picture fall short.
+        malls = {m['name']: sh.union_all([sh.Polygon(p[0], p[1:]) for p in m['rings']])
+                 for m in json.loads((Path(__file__).with_name('tile_malls.json')).read_text())['malls']}
+        for name, points in {'Lenox Square': [(2745, -10680), (2790, -9965)], 'Phipps Plaza': [(2812, -11145), (2745, -10797)]}.items():
+            for p in points:
+                self.assertTrue(malls[name].contains(sh.Point(p)), (name, p))
+
+    def test_an_aerial_over_other_ground_is_refused(self):
+        spec = importlib.util.spec_from_file_location('mall_trace', Path(__file__).parents[1]/'prototypes/mall-paving/trace.py')
+        trace = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(trace)
+        box, asked = (2380, -10680, 3080, -9980), []
+
+        def server(grow):
+            """Answers like the image server, over ground `grow` times as tall as asked."""
+            def answer(request, timeout):
+                q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(request.full_url).query).items()}
+                asked.append(q)
+                if q['f'] == 'json':
+                    a, b, c, d = map(float, q['bbox'].split(','))
+                    more = (d-b)*(grow-1)/2
+                    return io.BytesIO(json.dumps({'extent': dict(xmin=a, ymin=b-more, xmax=c, ymax=d+more)}).encode())
+                out = io.BytesIO()
+                Image.new('RGB', tuple(map(int, q['size'].split(',')))).save(out, 'PNG')
+                return io.BytesIO(out.getvalue())
+            return unittest.mock.patch.object(trace.urllib.request, 'urlopen', answer)
+        with server(1):
+            picture, (wide, high) = trace.aerial(box, '3,0,1')
+        self.assertEqual(picture.shape[:2], (round(700*high), round(700*wide)))
+        # Square pixels in degrees, or the server sends other ground.
+        a, b, c, d = map(float, asked[0]['bbox'].split(','))
+        w, h = map(int, asked[0]['size'].split(','))
+        self.assertAlmostEqual((c-a)/w/((d-b)/h), 1, 3)
+        # As it first happened: 700 m asked for, 842 m sent.
+        with server(842/700), self.assertRaisesRegex(ValueError, 'other ground'):
+            trace.aerial(box, '3,0,1')
+
     def test_inferred_aisle_extents_avoid_footprints_cuts_and_upper_decks(self):
         from tile_paving import parking
         roads = [dict(cls='service', sub='parking_aisle', raised=high, pts=[(x,-10100),(x,-10000)])

@@ -8213,3 +8213,12 @@ The apartment and the store, including the curved platform, cost 2,701 triangles
 At 150 m from the garage the phone frame cost 1,798,598 triangles. The visitor build without the deck already used 1,793,440. One reason was a 2.8 km wide stretch of Brookwood Station behind the viewer. A sphere large enough to contain that much ground reached all the way into the picture.
 
 Testing the actual boxes of the ground and tree batches saved 362,508 triangles in eight draws. The same shot now takes 1,436,090. Comparing the two frames pixel by pixel, only the counter in the corner changed. We kept the shadows because a tree behind the camera can still throw its shadow into view.
+### 2026-12-28 · The malls stood on a lawn
+
+![The paving outlines before and after the correction](log/mall-paving/outlines.jpg)
+
+Both Buckhead malls rose straight out of grass. The bake inferred parking from mapped aisles, inside a box that ended just south of Phipps Plaza, so Phipps had about 800 m² of lot paint and 67,000 m² of lawn, some of it under the buildings. We traced the two sites on a public aerial and let its near infrared band find the planting. The first try followed every tree crown and left the paving with a moth-eaten edge, so rows of street trees are now one bed that runs to the kerb.
+
+The outlines were also wrong, and looked fine. Asked for 700 m of ground in a square picture, the image server sent 842 m, because it keeps square pixels in degrees, and said nothing. Everything was right at the middle of the mall and up to 66 m out at its ends. We noticed only when motorway ramps drifted off the same kind of picture. The script now compares the edges it gets with the edges it asked for.
+
+The paint goes on after the ground is shaped, so no height moves and no triangle is added. The images even shrank by 32 KB.

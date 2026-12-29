@@ -81,7 +81,7 @@ export function visibleGround(camera,index,parents,includeHidden=false,membershi
     mesh.updateWorldMatrix(true,false);
     matrix.multiplyMatrices(vp,mesh.matrixWorld);
     const pos=mesh.geometry.attributes.position,idx=mesh.geometry.index.array;
-    const count=boxes.get(mesh)?.prefix??index.shared[row.key]?.layout.idx[2]??index.shared['far'+(row.coverage[2]-row.coverage[0])].layout.idx[2];
+    const count=boxes.get(mesh)?.prefix??index.shared[row.key]?.layout.idx[2]??index.shared[row.far??'far'+(row.coverage[2]-row.coverage[0])].layout.idx[2];
     if(!frustum.intersectsBox(worldBox.copy(bounds(mesh,pos,idx,count)).applyMatrix4(mesh.matrixWorld)))continue;
     const raw=pos.array,scale=pos.normalized&&raw instanceof Uint16Array?65535:1;
     codes.fill(-1,0,pos.count);

@@ -42,7 +42,7 @@ function bytes(ref: MeshPacket) { return 2 * ref.bytes; }
 
 function child(row: Row, slot: number, far: boolean, tier: Tier) {
   const width = row.coverage[2] - row.coverage[0];
-  const key = (far ? 'far' : '') + width;
+  const key = far ? row.far ?? 'far' + width : '' + width;
   const detail = row[slot < 2 ? tier : 'low'];
   const terrain = far ? row.coarse : row.terrain;
   const mesh = far ? row.skyline : detail.mesh;

@@ -33,16 +33,23 @@ function file(arrays){
 const linear=Uint8Array.from({length:256},(_,i)=>Math.round(255*(i<=10?i/3294.6:((i/255+.055)/1.055)**2.4)));
 const typed=(name,Type)=>new Type(Uint8Array.from(read(name)).buffer);
 const detail=(source,x,z)=>indexed(decode({schema:1,mode:'compact',source}),x,z,source).arrays;
-function parent(cell,g,width){
+// A leaf crossed by open track carries its own far mesh, with extra nodes and lowered heights.
+function farMesh(name,g,width){
+  const own=existsSync(join(source,name+'.far')),base=own?name:width;
+  const ids=typed(base+'.ids',Uint16Array),idx=typed(base+'.coarse',Uint16Array),y=ids.map(i=>g.p[3*i+1]);
+  if(own)for(const [i,h] of typed(name+'.far',Int16Array).entries())y[i]=4*h;
+  return {own,ids,idx,y};
+}
+function parent(cell,g,far){
   const [x,z]=cell.coverage;
-  const ids=typed(width+'.ids',Uint16Array),idx=typed(width+'.coarse',Uint16Array);
+  const {ids,idx,y}=far;
   const rgb=read(cell.name+'.rgb');
   const m=detail({buildings:cell.buildings.filter(([ring,y])=>ring[0][1]-y>=45),roofs:[],trees:[]},x,z);
   const count=ids.length+m.style.length;
   const p=new Uint16Array(3*count),n=new Int8Array(3*count),c=new Uint8Array(3*count);
   const style=new Int8Array(count).fill(-1),base=new Int16Array(count).fill(1);
   for(const [j,k] of ids.entries()){
-    p.set([g.p[k*3]+12000,g.p[k*3+1]-8952,g.p[k*3+2]+12000],3*j);
+    p.set([g.p[k*3]+12000,y[j]-8952,g.p[k*3+2]+12000],3*j);
     n.set(g.n.subarray(3*k,3*k+3),3*j);
     for(let i=0;i<3;i++)c[3*j+i]=linear[rgb[3*k+i]];
   }
@@ -62,13 +69,15 @@ for(const key of world.keys){
   const raw=typed(name+'.raw',Int16Array);
   const g=grid(raw.subarray(0,count),raw.subarray(count),x,z,cols);
   shared[width]??=file({idx:indices(cols)});
-  const terrain=file(g),fallback=parent(cell,g,width);
-  const ids=typed(width+'.ids',Uint16Array);
+  const terrain=file(g),far=farMesh(name,g,width),fallback=parent(cell,g,far),ids=far.ids;
   const coarse=file(Object.fromEntries(Object.entries(g).map(([key,a])=>{
     const n=key==='uv'?2:3;
-    return [key,a.constructor.from(Array.from(ids).flatMap(i=>Array.from(a.subarray(n*i,n*i+n))))];
+    const values=a.constructor.from(Array.from(ids).flatMap(i=>Array.from(a.subarray(n*i,n*i+n))));
+    if(key==='p')for(const [i,h] of far.y.entries())values[3*i+1]=h;
+    return [key,values];
   })));
-  shared['far'+width]??=file({idx:typed(width+'.coarse',Uint16Array)});
+  const farKey='far'+(far.own?'/'+key:width);
+  shared[farKey]??=file({idx:far.idx});
   const tall=buildings.filter(([ring,y])=>ring[0][1]-y>=12);
   const skyline=tall.length?file(detail({buildings:tall,roofs:[],trees:[]},x,z)):null;
   // Six bytes per dominant tree. Decimetres preserve the mapped half-metre
@@ -85,7 +94,7 @@ for(const key of world.keys){
     records[i*6+5]=i%4;
   }
   circles.push(records);
-  const row={key,crowns:low,coarse,skyline,coverage,bounds,y,terrain,fallback,paint:{},errorM:5};
+  const row={key,crowns:low,coarse,skyline,coverage,bounds,y,terrain,fallback,...far.own?{far:farKey}:{},paint:{},errorM:5};
   for(const size of [192,512,800,1152])row.paint[size]=put(read(name+'-'+size+'.png'));
   for(const tier of ['low','high']){
     const units=cell.units?.slice(0,tier==='low'?4:16)??[];

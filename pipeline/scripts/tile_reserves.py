@@ -11,6 +11,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 from shapely.ops import substring
 
 import vignette_trees as vt
+from tile_ground import correct, slopes
 
 
 def station_footprints(raw, guides):
@@ -46,7 +47,7 @@ def station_footprints(raw, guides):
 
 # Inferred formation levels in the DEM datum. Negative mapped levels say
 # which way a crossing goes, not its depth. Keep the cover over Lenox intact.
-FLOOR = {'Lenox':None, 'Lindbergh Center':259.7, 'Buckhead':290.8}
+FLOOR = {'Lenox':None, 'Lindbergh Center':259.7, 'Buckhead':291.0}
 MEDIAN = [(-10693,289.7),(-10586,290.8),(-10555,291.1),(-10490,292.4),(-10365,292.4),
           (-10320,291.8),(-10188,286.3)]
 
@@ -231,7 +232,7 @@ def reserve(sites, left, top, grid, image):
             owner = f'0/{math.floor((point.x+30600)/800)}/{math.floor((point.y+32100)/800)}'
             records.append(dict(site=name,part=part,owner=owner,bounds=shape.bounds,
                                 footprint=sh.geometry.mapping(sh.set_precision(shape,.01)),
-                                gradeM=grade,profile=MEDIAN if part=='median' else None,
+                                gradeM=grade,profile='tile_ground.json' if part=='median' else None,
                                 graded=level is not None, samples=int(inside.sum()),tier='inferred'))
     # Keep the junction and continuing North Line neutral, including the
     # outer edge of the transition from ground guideway to bridge approach.
@@ -240,8 +241,10 @@ def reserve(sites, left, top, grid, image):
         transform = Affine.translation(left-2.5,top-2.5)*Affine.scale(5)
         preserve = rasterize([(footprint,1)],out_shape=grid.shape,transform=transform,dtype='uint8').astype(bool)
         world[preserve] = grid[preserve]
-    grid[:] = np.rint(world)
-    dz,dx = np.gradient(grid.astype(float)*.1,5)
+    # The signed road and track levels go on last. Nodes outside their runs keep the rules above.
+    before = np.rint(world)
+    grid[:] = np.rint(correct(world,left,top))
+    dz,dx = slopes(before,grid,top,left)
     norm = np.stack([-dx,np.ones_like(dx),-dz],axis=-1)
     norm /= np.linalg.norm(norm,axis=-1,keepdims=True)
     return records, np.rint(norm*32767).astype('<i2'), pixels
