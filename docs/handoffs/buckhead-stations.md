@@ -84,9 +84,11 @@ The design adds 0 draws, programs and textures because it joins the North Line b
 
 The Lenox plaza has a weaker pool, 1.6, under each of its lamps. All Lenox night light is illustrative. The [comparison with Lindbergh](../log/buckhead-stations/station-night.jpg) uses City's own Lindbergh geometry and night formula, drawn in the Lab.
 
+The orange dashes on the Buckhead trench walls, High only, stand for the station name strips in the 2018 photos. They carry no lettering, and their spacing is estimated.
+
 ## The Lab
 
-`kit=buckhead` and `kit=lenox` use `station-study.ts`. `&form=far`, `&section` (opens Lenox), `&before` (hides the station), `q=low` and `night=1` work. The old geometry, its adjustable road approaches and its forecourt study are gone, with their tests. The doorway test moved to the City geometry. Until the track lands the Lab reads mapped rails from a fixture, level at Lenox, where the real track climbs to both portals.
+`kit=buckhead` and `kit=lenox` use `station-study.ts`. `&form=far`, `&section` (opens Lenox), `&before` (hides the station), `q=low` and `night=1` work. The old geometry, its adjustable road approaches and its forecourt study are gone, with their tests. That retires three files from before this branch, still in git history: `station-forms.ts`, `station-forms.test.ts` and `lenox.test.ts`. The rail-kit suite goes from 162 tests to 141. The doorway test moved to the City geometry. Until the track lands the Lab reads mapped rails from a fixture, level at Lenox, where the real track climbs to both portals.
 
 ## Checks, 28 December 2026
 
@@ -100,6 +102,8 @@ The Lenox plaza has a weaker pool, 1.6, under each of its lamps. All Lenox night
 - The full test suite was not run. CI runs it on the PR.
 - The near and far swap inside the batch is not written.
 - Lenox rail height is estimated. Its street stairs are inside opaque halls and are not modelled.
+- The Lenox plaza paving is now several flat sheets meeting edge to edge. Look for rows of ink dots along the joins in the City stills.
+- Low leaves out the columns under the Buckhead pyramid roofs, which shows only from platform level.
 - Thin ribs on the Lenox vaults break into dots at some distances. Raising them made a worse outline at the front.
 - Far forms show almost no light at night, so check the swap at 800 m in City.
 
