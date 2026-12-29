@@ -1,7 +1,83 @@
 import { expect, it, vi } from 'vitest';
 import { Frustum, Matrix4, Mesh, PerspectiveCamera } from 'three';
-import { NorthBatches, railTriangles, trainForms } from './north-batches';
-import { CAR_GAP, CAR_LENGTH, cq400DistantGeometry } from '../../vignette/cq400';
+import { lowFullSets, lowRailTriangles, lowTrainForms, NorthBatches, railTriangles, trainForms } from './north-batches';
+import { CAR_GAP, CAR_LENGTH, cq400DistantGeometry, cq400LowGeometry } from '../../vignette/cq400';
+
+it('holds the Low form between 900 and 1000 m', () => {
+  let forms = lowTrainForms(new Map(), new Map());
+  const at = (d: number) => {
+    forms = lowTrainForms(new Map([['red',d]]), forms);
+    return forms.get('red');
+  };
+  expect([at(900),at(999),at(1000),at(901),at(900)]).toEqual(['full','full','distant','distant','full']);
+  expect(at(3500)).toBe('distant');
+});
+
+it('requires a 50 m advantage to displace a nearby incumbent on Low', () => {
+  const distances = new Map([['a',400],['b',200],['c',300],['d',100]]);
+  let forms = lowTrainForms(distances,new Map());
+  expect(forms.get('a')).toBe('distant');
+  for (const d of [300,280,250,249]) {
+    distances.set('a',d);
+    forms = lowTrainForms(distances,forms);
+    expect(forms.get('a')).toBe(d < 250 ? 'full' : 'distant');
+    expect([...forms.values()].filter(f=>f==='full')).toHaveLength(lowFullSets);
+  }
+  expect(forms.get('c')).toBe('distant');
+  distances.set('a',301);
+  expect(lowTrainForms(distances,forms).get('a')).toBe('full');
+});
+
+it('draws a whole Low set from its nearest car and keeps the overflow in a single lit batch', () => {
+  const root = new Mesh(), camera = new PerspectiveCamera();
+  const batches = new NorthBatches(root,{value:1},[],true);
+  camera.position.z = 500;
+  batches.begin();
+  for (let i=0;i<52;i++) for (let j=0;j<6;j++) {
+    const car = new Mesh();
+    car.userData.trainId = String(i);
+    car.position.z = -200-i*100-j*(CAR_LENGTH+CAR_GAP);
+    batches.add(car,j===0 ? 1 : j===5 ? -1 : 0,'#123456');
+  }
+  const count = (key: string) => (root.getObjectByName('North Line '+key) as
+    Mesh<import('three').InstancedBufferGeometry>).geometry.instanceCount;
+  try {
+    batches.finish(camera,new Frustum(),1,'51');
+    expect(count('cab')+count('middle')).toBe(18);
+    expect(count('distant')).toBe(49*6);
+    const cab = (root.getObjectByName('North Line cab') as Mesh).geometry.attributes.railFrame;
+    expect(Array.from(cab.array).filter((_,i)=>i%16===14)).toContain(-400);
+    expect(root.getObjectByName('North Line box')).toBeUndefined();
+    expect(root.getObjectByName('North Line distant+')).toBeUndefined();
+  } finally { batches.dispose(); }
+});
+
+it('prices three separated luminous panes on each Low side and keeps the car pitch', () => {
+  const g = cq400LowGeometry();
+  const {position,aKind} = g.attributes;
+  expect(position.count/3).toBe(64);
+  const faces = Array.from({length:position.count/6},(_,i)=>6*i);
+  const lamps = faces.filter(i=>aKind.getX(i)===8);
+  expect(lamps).toHaveLength(2);
+  expect(position.getX(lamps[0]+1)).toBeLessThan(-1);
+  expect(position.getX(lamps[1])).toBeGreaterThan(1);
+  const glass = faces.filter(i=>aKind.getX(i)===7);
+  expect(glass).toHaveLength(1);
+  expect(position.getZ(glass[0])-position.getZ(glass[0]+2)).toBeGreaterThan(1);
+  const panes = faces.filter(i=>aKind.getX(i)===3);
+  expect(panes).toHaveLength(6);
+  for (const sign of [-1,1]) {
+    const spans = panes.filter(i=>Math.sign(position.getX(i))===sign)
+      .map(i=>[sign*position.getZ(i),sign*position.getZ(i+2)]);
+    expect(spans).toHaveLength(3);
+    expect(spans[1][0]-spans[0][1]).toBeGreaterThan(2);
+    expect(spans[2][0]-spans[1][1]).toBeGreaterThan(2);
+  }
+  g.computeBoundingBox();
+  expect(g.boundingBox!.max.z-g.boundingBox!.min.z).toBeLessThan(CAR_LENGTH+CAR_GAP);
+  expect(lowRailTriangles).toBe(84232);
+  g.dispose();
+});
 
 it('protects only the current selection and keeps large cars through a close pass', () => {
   const sizes = new Map([['a',10],['b',9],['c',8],['d',7],['e',0]]);

@@ -1,3 +1,4 @@
+import { cullRowBatches } from '../square-board/brookwood-cull';
 import { dormant } from './tiles/bridge';
 import { StripOpening } from './tiles/opening';
 import { StripCamera, type StripHost } from './strip-camera';
@@ -215,6 +216,7 @@ import { createImperialHotel } from './imperial-hotel';
 import { createCandler } from './candler';
 import { createEquitable } from './equitable';
 import { createOlympia } from './olympia-building';
+import { setRegalClock } from './regal-sign';
 import { createGrady } from './grady';
 import { createStateFarmArena } from './state-farm-arena';
 import { createCongressCenter } from './congress-center';
@@ -586,6 +588,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const openingStrip = __CITY_STRIP__ && bridge ? new StripOpening(bridge,
     note => areaResult('strip',note), () => {
       eastFar?.installRim?.();
+      if (bridge.streets.midtown) void extendMidtownArterials([],true);
       if (bridge.way) northLine?.connect(bridge.way,!!mosaic?.areas.has('r16'),options.stopDistances);
       updatePlinth(mosaicBase());
       renderer.shadowMap.needsUpdate = true;
@@ -1299,6 +1302,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   for (const child of clipped) clipScenery(child, edges);
   // Keep the downtown trees rooted on their own board, but let their crowns overhang the
   // southern edge once it becomes an interior join. Leave the clip on transport and buildings.
+  if (low && mosaic && terrain) cullRowBatches(terrain.board, terrain.scenery);
   const downtownTreeEdges = mosaic && terrain ? edges.map(plane => plane.clone()) : undefined;
   if (terrain && downtownTreeEdges) for (const tree of terrain.scenery.children) {
     if (tree.userData.perf === 'trees') clipScenery(tree, downtownTreeEdges);
@@ -1437,7 +1441,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         roadHeight: roadOnSlab(grid!.manifest, cityRoadHeight(vd, terrain.groundAt, transport?.deckAt, !!cut)) }
     : undefined;
   if (trafficOptions) await inTasks(fleetSteps('connector', quality));
-  let traffic = trafficOptions && new ConnectorTraffic(trafficOptions);
+  let traffic = trafficOptions && new ConnectorTraffic(__CITY_STRIP__ && bridge ? { ...trafficOptions, street: bridge.streets.connector } : trafficOptions);
   /** Set when an area mounts: ground and joins may change, so cached car heights refresh next frame. */
   let trafficHeightsStale = false;
   const trafficRejoin = new LatestBuild();
@@ -1497,7 +1501,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // The boards mounted when the rebuild starts: any mount or unmount after this replaces it.
     const clippingPlanes = edges.map(p => p.clone());
     const neighbors = [east, north, ...(mosaic?.patches.values() ?? [])].flatMap(a => a ? [a.connectorBoard] : []);
-    const options = { ...trafficOptions, neighbors, clippingPlanes };
+    const options = { ...trafficOptions, neighbors, clippingPlanes,
+      ...(__CITY_STRIP__ && bridge ? { street: bridge.streets.connector } : {}) };
     yield* fleetSteps('connector', quality);
     const routes = yield* ConnectorTraffic.routeSteps(options);
     yield 'connector layer';
@@ -1514,8 +1519,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let midtownBuild = 0;
   const midtownRejoin = new LatestBuild();
   function trafficRow(id: string) { return id === 'r16' || Object.hasOwn(midtownRowBounds, id); }
-  async function extendMidtownArterials(added: Iterable<string>) {
-    if (!trafficOptions || !mosaic || ![...added].some(trafficRow)) return;
+  async function extendMidtownArterials(added: Iterable<string>, opening = false) {
+    if (!trafficOptions || !mosaic) return;
+    // A direct strip landing may have no Midtown rows at all. Do not
+    // allocate a street layer before the base ticket has been admitted.
+    const street = __CITY_STRIP__ && bridge?.ready ? bridge.streets.midtown : undefined;
+    if (!opening && ![...added].some(trafficRow)) return;
     const build = ++midtownBuild;
     const { MidtownArterialTraffic } = await import('./midtown-arterial-traffic');
     if (build !== midtownBuild || eastController.signal.aborted) return;
@@ -1529,7 +1538,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       yield 'arterial layer';
       if (eastController.signal.aborted) return;
       // Share the four-plane shader variants with downtown. The perimeter moves as rows mount.
-      const next = new MidtownArterialTraffic({ ...shared, clippingPlanes: perimeter }, boards, routes);
+      const next = new MidtownArterialTraffic({ ...shared, clippingPlanes: perimeter,
+        ...(__CITY_STRIP__ && street ? { street } : {}) }, boards, routes);
       midtownArterials?.dispose();
       midtownArterials = next;
       scene.add(next.group);
@@ -1631,6 +1641,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     camera, changed: () => { renderer.shadowMap.needsUpdate = true; },
   };
   const controls = new OrbitControls(camera, renderer.domElement);
+  // Keep the experiment opt-in until the Low handover and Lenox swap land.
+  if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ &&
+      bridge && query.get('groundTraffic') === '1') {
+    const { groundPlan } = await import('./tiles/ground-traffic');
+    bridge.streets.midtown = groundPlan(quality, {
+      target: () => controls.target,
+      revision: () => bridge.streetHeight.revision,
+      height: (x,z) => bridge.streetHeight.at(x,z,'ground'),
+    });
+  }
   controls.enableDamping = true;
   controls.dampingFactor = DAMPING_PER_60HZ_FRAME;
   // `?camera=legacy` keeps the per-frame (frame-rate dependent) smoothing, for one release.
@@ -1701,6 +1721,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let prewarmer: Prewarmer | undefined;
   let colourShown = !options.whiteModel;
   let prewarmDone = false;
+  let checkedHeldStreetcarProgram = false;
   /** The bare limbs' mask program, one quiet frame after the boot prewarm (FoliageMaskPass.warm). */
   let maskWarm = false;
   let prewarmBatch = 2;
@@ -2414,6 +2435,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   };
   const gl = renderer.getContext();
   const stopWatchingHouses = watchHouseContext(renderer.domElement, scene);
+  if (__CITY_STRIP__) bridge?.watchContext(renderer.domElement);
   const onContextLost = () => showGlass(false);
   renderer.domElement.addEventListener('webglcontextlost', onContextLost);
   const tilt = Number(new URLSearchParams(location.search).get('tilt') ?? 0.65);
@@ -3311,6 +3333,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (ghostsLive) xrayOthers(xray, states);
     else xraySelf.length = 0;
     const sceneTime = options.clockMs();
+    if (setRegalClock(sceneTime)) nightDirty = true; // applied next frame
     if (__CITY_STRIP__) bridge?.way?.advanceArmour(sceneTime);
     // Only while the downtown freight train is selected or followed (Sam: ghosts only for a selection).
     const picked = options.follow?.vehicle ?? options.selected?.() ?? null;
@@ -3485,6 +3508,24 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     grade.uniforms.uAmount.value = 1;
     grade.uniforms.uTime.value = ts / 1000;
+    // A held S70 can be the only car to use its passenger program at this clock. Warm one
+    // visible section on the existing scratch layer while the white frames settle.
+    let warmBeforeColour = false;
+    const whitePhase = whiteModel?.phase;
+    if (prewarmer && !perfOverrides.postOff && !checkedHeldStreetcarProgram && streetcar.group.visible &&
+      ((firstFrame && whitePhase === 'white') || whitePhase === 'colour')) {
+      const section = streetcar.cars().find(car => {
+        if (!states.some(state => state.id === car.userData.trainId && state.turnback === 'matched')) return false;
+        car.updateWorldMatrix(true, false);
+        return trafficView.intersectsObject(car);
+      });
+      if (section) {
+        checkedHeldStreetcarProgram = true;
+        const pending = prewarmer.compileAhead(section, () => null);
+        // If it arrived after the white frames, keep the still for the scratch step.
+        warmBeforeColour = !!pending && whitePhase === 'colour';
+      }
+    }
     renderer.info.reset();
     const renderStart = performance.now();
     const programsBefore = firstFrame ? 0 : renderer.info.programs?.length ?? 0;
@@ -3492,18 +3533,19 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) perf.shadowUpdate();
     whiteModel?.before();
     // The backings go with the composer's frame: no composer, or no grade, means CSS blurs.
-    const composed = !perfOverrides.postOff && !whiteModel?.holding;
+    const composed = !perfOverrides.postOff && !whiteModel?.holding && !warmBeforeColour;
     // A lost context renders nothing, so the panels need CSS until it is restored.
     const glassRects = glass && composed && canvasGlassAllowed() && grade.enabled && !gl.isContextLost() ? glassSource(renderer.domElement) : null;
     glass?.prepare(glassRects);
     if (__CITY_STRIP__ && bridge?.runtime.atlas) {
       const atlas = bridge.runtime.atlas;
       atlas.skyline.update(camera,atlas.tiles);
+      atlas.road?.update(controls.target.x,controls.target.z,camera.position.distanceTo(controls.target));
     }
     if (perfOverrides.postOff) renderer.render(scene, camera);
     else if (composed) composer.render();
     if (glass) showGlass(!!glassRects && glass.drew());
-    whiteModel?.after();
+    if (!warmBeforeColour) whiteModel?.after();
     // In this task, while the drawing buffer still holds the frame.
     if (seasonFade.pending || seasonFade.active) {
       const p = camera.position, q = camera.quaternion, m = camera.projectionMatrix.elements;
@@ -3518,7 +3560,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     onScreen = composed;
     const renderEnd = performance.now();
     perf.frame(ts, renderStart - frameStart, renderEnd - renderStart, renderer.info.render.triangles);
-    if (!firstFrame) { firstFrame = true; renderer.domElement.style.visibility = ''; perf.firstRender(renderEnd - renderStart, programsBefore, renderer.info.programs?.length ?? 0); perf.phase('city:first-frame'); void (whiteModel?.revealed ?? Promise.resolve()).then(() => setTimeout(startArterials, 0)); }
+    if (!firstFrame && !warmBeforeColour) { firstFrame = true; renderer.domElement.style.visibility = ''; perf.firstRender(renderEnd - renderStart, programsBefore, renderer.info.programs?.length ?? 0); perf.phase('city:first-frame'); void (whiteModel?.revealed ?? Promise.resolve()).then(() => setTimeout(startArterials, 0)); }
     if (import.meta.env.DEV && freezeOn && frames % 120 === 0) {
       const moved = checkFrozen(scene);
       if (moved.length) console.error(`Frozen objects moved without refreeze() (city/freeze.ts): ${moved.length}`, moved.slice(0, 10));
@@ -3536,7 +3578,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         perf.prewarmStep(ms);
         prewarmBatch = ms > 20 ? Math.max(1, prewarmBatch >> 1) : ms < 8 ? Math.min(low ? 6 : 12, prewarmBatch * 2) : prewarmBatch;
       }
-      if (!prewarmer.pending && !prewarmDone) { prewarmDone = true; bloomWarmFrames = 1; maskWarm = inkWanted; perf.phase('city:prewarmed'); }
+      if (colourShown && !prewarmer.pending && !prewarmDone) { prewarmDone = true; bloomWarmFrames = 1; maskWarm = inkWanted; perf.phase('city:prewarmed'); }
     }
     else if (maskWarm && composer.readBuffer.depthTexture) {
       maskWarm = false;
@@ -4050,7 +4092,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     },
   };
   if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__)
-    Object.assign(window, { stripTest: { bridge, cityView, camera, controls, renderer, mosaic, eastFar, placeholder, northCars: () => northLine?.cars(), follow: options.follow } });
+    Object.assign(window, { stripTest: { get arterialTraffic() { return midtownArterials; }, bridge, cityView, camera, controls, renderer, mosaic, eastFar, placeholder, northCars: () => northLine?.cars(), follow: options.follow } });
   return cityView;
 }
 

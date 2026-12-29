@@ -344,7 +344,7 @@ function lowerBound(trips: [number, number, number, string][], start: number) {
 /** Nearest point on a path to (lon, lat): metres along the path and metres away from it. */
 export function nearestOnPath(g: PathGeom, lon: number, lat: number): { s: number; off: number } {
   const k = Math.cos((lat * Math.PI) / 180);
-  let best = { s: 0, off: Infinity };
+  const best = { s: 0, off: Infinity };
   const n = g.cum.length;
   for (let i = 0; i < n - 1; i++) {
     const ax = (g.coords[2 * i] - lon) * k;
@@ -354,7 +354,10 @@ export function nearestOnPath(g: PathGeom, lon: number, lat: number): { s: numbe
     const len2 = dx * dx + dy * dy;
     const t = len2 > 0 ? Math.min(1, Math.max(0, -(ax * dx + ay * dy) / len2)) : 0;
     const off = Math.hypot(ax + t * dx, ay + t * dy) * 111_195;
-    if (off < best.off) best = { s: g.cum[i] + t * (g.cum[i + 1] - g.cum[i]), off };
+    if (off < best.off) {
+      best.s = g.cum[i] + t * (g.cum[i + 1] - g.cum[i]);
+      best.off = off;
+    }
   }
   return best;
 }

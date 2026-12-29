@@ -2,10 +2,13 @@
 import {createHash} from 'node:crypto';
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {grid,indexed,indices,focusCost} from './compact.mjs';
+import {gunzipSync} from 'node:zlib';
+import {addHighways,bank,grid,indexed,indices,focusCost} from './compact.mjs';
 import {decode} from './detail.mjs';
 
 const [source,dest]=process.argv.slice(2);
+// GA 400 and I-85, drawn by the road kit offline (pipeline/prototypes/ga400/mainline_pack.py).
+const highways=Object.fromEntries(['mainline','i85'].map(name=>[name,JSON.parse(gunzipSync(readFileSync(new URL(`../../../pipeline/prototypes/ga400/${name}.json.gz`,import.meta.url))))]));
 const read=name=>readFileSync(join(source,name));
 const world=JSON.parse(read('world.json'));
 const dir=join(dest,'strip');
@@ -33,16 +36,23 @@ function file(arrays){
 const linear=Uint8Array.from({length:256},(_,i)=>Math.round(255*(i<=10?i/3294.6:((i/255+.055)/1.055)**2.4)));
 const typed=(name,Type)=>new Type(Uint8Array.from(read(name)).buffer);
 const detail=(source,x,z)=>indexed(decode({schema:1,mode:'compact',source}),x,z,source).arrays;
-function parent(cell,g,width){
+// A leaf crossed by open track carries its own far mesh, with extra nodes and lowered heights.
+function farMesh(name,g,width){
+  const own=existsSync(join(source,name+'.far')),base=own?name:width;
+  const ids=typed(base+'.ids',Uint16Array),idx=typed(base+'.coarse',Uint16Array),y=ids.map(i=>g.p[3*i+1]);
+  if(own)for(const [i,h] of typed(name+'.far',Int16Array).entries())y[i]=4*h;
+  return {own,ids,idx,y};
+}
+function parent(cell,g,far){
   const [x,z]=cell.coverage;
-  const ids=typed(width+'.ids',Uint16Array),idx=typed(width+'.coarse',Uint16Array);
+  const {ids,idx,y}=far;
   const rgb=read(cell.name+'.rgb');
   const m=detail({buildings:cell.buildings.filter(([ring,y])=>ring[0][1]-y>=45),roofs:[],trees:[]},x,z);
   const count=ids.length+m.style.length;
   const p=new Uint16Array(3*count),n=new Int8Array(3*count),c=new Uint8Array(3*count);
   const style=new Int8Array(count).fill(-1),base=new Int16Array(count).fill(1);
   for(const [j,k] of ids.entries()){
-    p.set([g.p[k*3]+12000,g.p[k*3+1]-8952,g.p[k*3+2]+12000],3*j);
+    p.set([g.p[k*3]+12000,y[j]-8952,g.p[k*3+2]+12000],3*j);
     n.set(g.n.subarray(3*k,3*k+3),3*j);
     for(let i=0;i<3;i++)c[3*j+i]=linear[rgb[3*k+i]];
   }
@@ -62,13 +72,16 @@ for(const key of world.keys){
   const raw=typed(name+'.raw',Int16Array);
   const g=grid(raw.subarray(0,count),raw.subarray(count),x,z,cols);
   shared[width]??=file({idx:indices(cols)});
-  const terrain=file(g),fallback=parent(cell,g,width);
-  const ids=typed(width+'.ids',Uint16Array);
+  const {bank:raised=[],bed=[],lawn}=highways.mainline[key]??{},own=raised.length+bed.length?file(bank(raised,x,z,bed,lawn)):null;
+  const terrain=file(g),far=farMesh(name,g,width),fallback=parent(cell,g,far),ids=far.ids;
   const coarse=file(Object.fromEntries(Object.entries(g).map(([key,a])=>{
     const n=key==='uv'?2:3;
-    return [key,a.constructor.from(Array.from(ids).flatMap(i=>Array.from(a.subarray(n*i,n*i+n))))];
+    const values=a.constructor.from(Array.from(ids).flatMap(i=>Array.from(a.subarray(n*i,n*i+n))));
+    if(key==='p')for(const [i,h] of far.y.entries())values[3*i+1]=h;
+    return [key,values];
   })));
-  shared['far'+width]??=file({idx:typed(width+'.coarse',Uint16Array)});
+  const farKey='far'+(far.own?'/'+key:width);
+  shared[farKey]??=file({idx:far.idx});
   const tall=buildings.filter(([ring,y])=>ring[0][1]-y>=12);
   const skyline=tall.length?file(detail({buildings:tall,roofs:[],trees:[]},x,z)):null;
   // Six bytes per dominant tree. Decimetres preserve the mapped half-metre
@@ -85,16 +98,19 @@ for(const key of world.keys){
     records[i*6+5]=i%4;
   }
   circles.push(records);
-  const row={key,crowns:low,coarse,skyline,coverage,bounds,y,terrain,fallback,paint:{},errorM:5};
+  const row={key,crowns:low,coarse,skyline,coverage,bounds,y,terrain,fallback,...far.own?{far:farKey}:{},...own?{bank:own}:{},paint:{},errorM:5};
   for(const size of [192,512,800,1152])row.paint[size]=put(read(name+'-'+size+'.png'));
   for(const tier of ['low','high']){
     const units=cell.units?.slice(0,tier==='low'?4:16)??[];
     const lamps=cell.lamps?.slice(0,tier==='low'?12:32)??[];
-    const mesh=file(detail({buildings:[...buildings,...units],lamps,roofs,trees:tier==='low'?trees.slice(0,low):trees},x,z));
-    const decoded=mesh.bytes+terrain.bytes,triangles=mesh.layout.idx[2]/3+width*64;
-    row[tier]={mesh,decoded,triangles,draws:2,...focusCost(tier,decoded)};
+    const mesh=file(addHighways(detail({buildings:[...buildings,...units],lamps,roofs,trees:tier==='low'?trees.slice(0,low):trees},x,z),key,tier,highways));
+    const decoded=mesh.bytes+terrain.bytes+(own?.bytes??0),triangles=mesh.layout.idx[2]/3+width*64+(own?own.layout.p[2]/9:0);
+    row[tier]={mesh,decoded,triangles,draws:own?3:2,...focusCost(tier,decoded)};
     console.log(key,tier,triangles,decoded,row[tier].peak);
   }
+  // High's third and fourth squares wear Low's mesh. Where I-85 runs they need it too, and an image without its old paint.
+  if(highways.i85[key])row.outer={paint:put(read(name+'-i85-512.png')),
+    mesh:file(addHighways(detail({buildings:[...buildings,...cell.units?.slice(0,4)??[]],lamps:cell.lamps?.slice(0,12)??[],roofs,trees:trees.slice(0,low)},x,z),key,'high',highways))};
   rows.push(row);
 }
 // Board views need the painted surface and skyline of every cell. Ship

@@ -16,13 +16,17 @@ from shapely.geometry import shape
 import downtown_terrain as dt
 import expanded_canopy as ec
 import tile_surface as surface
-from tile_footprints import PLAZA, WINGS, ANNEX, UPTOWN, plaza_box, restore
-from tile_paving import intervals, parking, streets
+from tile_footprints import PLAZA, WINGS, ANNEX, UPTOWN, SPAN_BASE, plaza_box, restore, spans_mouth
+from tile_paving import forecourts, intervals, parking, streets
+from tile_drawn import undrawn
 from tile_finish import finish, fixtures, unit, spread, linear, STONE, FLAT
 import vignette_trees as vt
 from tile_release import canonical, digest, validate
 from tile_world import BOARD, coverage
+from tile_ground import far_ids, far_mesh, planted
+from tile_lid import stand
 from tile_reserves import reserve, sites
+from tile_skip import require_all, skipped
 
 STRIP = (-1000, -11300, 3500, BOARD[1])
 HALO = 120
@@ -52,6 +56,15 @@ def paint_station_floor(image, left, top):
     ImageDraw.Draw(image).polygon(corners, (169,164,149))
 
 
+def far_files(out, name, own):
+    """A leaf's own far mesh, replacing whatever an earlier bake left in the same folder."""
+    for suffix, values in zip(('ids','coarse','far'), own or (None,)*3):
+        path = out / f'{name}.{suffix}'
+        path.unlink(missing_ok=True)
+        if values is not None:
+            values.tofile(path)
+
+
 def pin(index, grid, normals, pixels):
     validate(index.parent, index.name)
     original = json.loads(index.read_bytes())['nodes']
@@ -68,7 +81,7 @@ def pin(index, grid, normals, pixels):
         pixels[row, start:start+r-x+1] = np.frombuffer(data, 'u1', 3*(r-x+1), 8*count).reshape(-1, 3)
 
 
-def textures(pic, out, name, interior=None):
+def textures(pic, out, name, interior=None, sizes=(512,800,1152)):
     # Preserve the original 1 m paint at the rim. Sampling it on the
     # 5 m height lattice erases stripes in a line across every road.
     w,h = pic.size
@@ -77,7 +90,7 @@ def textures(pic, out, name, interior=None):
     # Keep the archived outer sample out of the interior filter footprint.
     source = interior if interior is not None else pic
     soft = source.resize((512,512), Image.Resampling.BILINEAR)
-    for size in (512,800,1152):
+    for size in sizes:
         tex = np.array(source.resize((size,size),Image.Resampling.BILINEAR))
         # Use the same filter at all four sides. Transition to the sharp
         # interior over 32 m, even when four leaves share only two slots.
@@ -99,8 +112,7 @@ def textures(pic, out, name, interior=None):
 def topology(out, width):
     cols = width//5 + 1
     # Retain every full-resolution edge vertex when simplifying interiors.
-    ids = np.array([i for i in range(161*cols) if i % cols in (0, cols-1)
-                    or i//cols in (0, 160) or (i % cols % 10 == 0 and i//cols % 10 == 0)], '<u2')
+    ids = np.array(far_ids(cols), '<u2')
     ix = Delaunay(np.column_stack([ids % cols, ids//cols])).simplices[:, ::-1].astype('<u2')
     if len(set(ix.ravel())) != len(ids):
         raise ValueError('Incomplete rim')
@@ -160,15 +172,25 @@ def _bake(archive, index, out):
     lots = parking(ctx['roads'],ctx['ground'],buildings,exclusion,crowns['strip']['trees'])
     print('Inferred surface parking m²',round(lots.area))
     paved, ink = streets(image,ctx['roads'],lots,l,t)
+    # Near images only: the far one keeps every road, because the real ones are not drawn there.
+    # I-85 is real only in the mesh that wears the largest image, so the two smaller ones keep its paint.
+    closest, close = (streets(image.copy(),undrawn(ctx['roads'],i85),lots,l,t)[1] for i85 in (True,False))
     grade = np.array(image)
     grade[paved] = (118,120,124)
     grid, normals = surface.surface(Image.fromarray(grade), dem)
+    forecourts(image,l,t)
     reservations, normals, pixels = reserve(civil,l,t,grid,image)
     (out/'reserves.json').write_bytes(canonical(reservations))
-    image = Image.fromarray(pixels)
-    image.paste(ink, mask=ink.getchannel('A'))
-    paint_station_floor(image,l,t)
-    unpinned = image
+    near = Image.fromarray(pixels)
+    image, nearest = near.copy(), near.copy()
+    for pic, layer in ((image,ink),(near,close),(nearest,closest)):
+        pic.paste(layer, mask=layer.getchannel('A'))
+        paint_station_floor(pic,l,t)
+    charts = []
+    for pic, sizes in ((near,(512,800)),(nearest,(1152,))):
+        pixels = np.array(pic)
+        pin(index, grid.copy(), normals.copy(), pixels)
+        charts.append((Image.fromarray(pixels),pic,sizes))
     pixels = np.array(image)
     pin(index, grid, normals, pixels)
     image = Image.fromarray(pixels)
@@ -186,8 +208,14 @@ def _bake(archive, index, out):
         width = right-x
         region = np.s_[j//5:j//5+161, i//5:i//5+width//5+1]
         (out / (name+'.raw')).write_bytes(grid[region].tobytes()+normals[region].tobytes())
-        pic = image.crop((i,j,i+width+1,j+801))
-        textures(pic, out, name, unpinned.crop((i,j,i+width+1,j+801)) if z+800==z1 else None)
+        for near, unpinned, sizes in charts:
+            pic = near.crop((i,j,i+width+1,j+801))
+            interior = unpinned.crop((i,j,i+width+1,j+801)) if z+800==z1 else None
+            textures(pic, out, name, interior, sizes)
+            if sizes == (1152,):      # High's third and fourth squares, which draw I-85 as well
+                textures(pic, out, name+'-i85', interior, (512,))
+        # The stand-in mesh shows where the near square, and so the real road, is not loaded.
+        (out / (name+'.rgb')).write_bytes(np.asarray(image.crop((i,j,i+width+1,j+801)))[::5,::5].tobytes())
         cells[key] = dict(name=name, coverage=box, bounds=list(box), buildings=[], roofs=[], trees=[],
                           low=0, units=[], lamps=[], y=height(x+width/2,z+400))
 
@@ -206,6 +234,7 @@ def _bake(archive, index, out):
     if len(towers) != 2:
         raise ValueError('Uptown tower parts changed')
     decisions = []
+    replaced, met = skipped(), set()
 
     def emit(cell, props, g, base, level=None):
         h = round(props['height'] or (props['num_floors'] or 2)*3.2, 2)
@@ -243,6 +272,11 @@ def _bake(archive, index, out):
         u,v = (a+e)/2,(c+f)/2
         if not (x0 <= u < x1 and z0 <= v < z1):
             continue
+        # A modelled landmark stands here. Trees, parking and lamps still see the footprint.
+        if props['id'] in replaced:
+            met.add(props['id'])
+            print('Replaced footprint', props['id'], replaced[props['id']])
+            continue
         pieces = [(g, None)]
         if exclusion.intersects(g):
             pieces, decision = restore(props, g, exclusion, inset, towers, reasons)
@@ -250,19 +284,25 @@ def _bake(archive, index, out):
             decisions.append(decision)
             print('Civil footprint', json.dumps(decision, sort_keys=True))
         # Keep all pieces under the original owner, including overhangs.
+        placed = []
         for piece, level in pieces:
-            cell = owner(u, v, piece.bounds)
             base = height(u, v)
             if piece is not g or level is not None:
                 # A clipped centroid can lie in the excavation. Seat the
                 # restored walls at the lowest sampled edge instead.
                 base = min(height(x,z) for x,z in piece.exterior.coords)
+                if spans_mouth(props['id'], piece):
+                    base = round(SPAN_BASE-323.8, 2)
+            placed.append((piece, base, level))
+        for piece, base, level in stand(g, props['height'] or (props['num_floors'] or 2)*3.2, placed):
+            cell = owner(u, v, piece.bounds)
             emit(cell, props, piece, base, level)
             if props['id'] == PLAZA and level == 379.2:
                 cap = sh.set_precision(plaza_box(-12,-8,18,14),.01)
                 if not piece.contains(cap):
                     raise ValueError('Resurgens roof setback changed')
                 emit(cell, props, cap, round(level-323.8,2), 385)
+    require_all(replaced, met)
     (out/'civil-buildings.json').write_bytes(canonical(decisions))
     if park != [['0-41-26',-11300.63,13]]:
         raise ValueError(park)
@@ -272,6 +312,12 @@ def _bake(archive, index, out):
         if cell is not None:
             cell['trees'].append([u,height(u,v),v,h,rad,abs(math.floor(u*17+v*3))%5])
             cell['low'] += int(k < crowns['strip']['lowCount'])
+    for u,v,h,rad in planted():                # street trees the canopy survey does not list
+        cell = owner(u,v,(u-rad,v-rad,u+rad,v+rad))
+        if cell is not None:
+            # Low draws a leaf's first `low` trees, so these go in just behind them.
+            cell['trees'].insert(cell['low'],[u,height(u,v),v,h,rad,abs(math.floor(u*17+v*3))%5])
+            cell['low'] += 1
     for u,v,lot in fixtures(ctx['roads'],lots,exclusion,buildings,crowns['strip']['trees']):
         cell=owner(u,v,(u-1,v-1,u+1,v+1))
         if cell is not None:
@@ -281,6 +327,9 @@ def _bake(archive, index, out):
         cell['lamps']=spread(cell['lamps'])
     for width in {c['coverage'][2]-c['coverage'][0] for c in cells.values()}:
         topology(out, width)
+    for cell in cells.values():
+        x,z,right,_ = cell['coverage']
+        far_files(out, cell['name'], far_mesh(grid[(z-t)//5:(z-t)//5+161, (x-l)//5:(right-l)//5+1], x, z))
     # Distant colour is baked as one world too, so overhangs cross cuts.
     far = image.copy()
     brush = ImageDraw.Draw(far)

@@ -1,6 +1,26 @@
 import { expect, it } from 'vitest';
 import { stripLeaks } from '../strip-bundle';
 
+it('rejects deck geometry, probes and worker strings in the visitor build', () => {
+  expect(stripLeaks([
+    { type: 'chunk', fileName: 'assets/a.js', modules: { '/src/terrain/atlantic-deck.ts': { renderedLength: 2 } } },
+    { type: 'asset', fileName: 'assets/b.js', source: 'Atlantic parking surface' },
+    { type: 'chunk', fileName: 'assets/c.js', modules: {}, code: 'b.structuralBase' },
+  ])).toHaveLength(3);
+});
+
+it('lets downtown share the parked-car kit, but not the drawer, near form or list only the strip uses', () => {
+  expect(stripLeaks([
+    { type: 'chunk', fileName: 'assets/a.js', modules: { '/src/city/parked-cars.ts': { renderedLength: 2 } } },
+    { type: 'chunk', fileName: 'assets/b.js', modules: { '/src/city/parked-forms.ts': { renderedLength: 2 } } },
+  ])).toEqual([]);
+  expect(stripLeaks([
+    { type: 'chunk', fileName: 'assets/a.js', modules: { '/src/city/parked-near.ts': { renderedLength: 2 } } },
+    { type: 'chunk', fileName: 'assets/b.js', modules: { '/src/city/tiles/lenox-cars.ts': { renderedLength: 2 } } },
+    { type: 'chunk', fileName: 'assets/c.js', modules: {}, code: 'this.name="Parked cars"' },
+  ])).toHaveLength(3);
+});
+
 it('reports rendered strip modules even if minification removes all names', () => {
   const leaks = stripLeaks([{
     type: 'chunk', fileName: 'assets/city.js', code: 'a.map(b)',

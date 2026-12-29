@@ -8101,6 +8101,26 @@ We could still pair 32 of the 35 occupied squares. Each half keeps its own visib
 The City already had shaped cars. East Portal still drew the old boxes, including the ones in the parking decks. The sedan, hatchback, SUV, pickup and two halves of the semi now come from the same models we built for the streets and the Model Lab. The art map takes its sprites from those models too.
 
 The old scene submitted every reserved instance, even the empty parking stalls. At the daylight camera there were 611 parked cars in 714 stalls, and at night there were just 97. Packing the occupied slots cut Low's daylight frame from 7.75 million submitted triangles to 2.34 million. High uses the details that hold up close, and its daylight figure went from 7.75 million to 8.67 million. The lamps and silhouettes kept the same draw and shader counts, and both held 16.7 ms median frames on the Studio.
+## 2026-12-28 · A name over the cinema door
+
+![REGAL lit on the Atlantic Station front](log/regal-sign/across-night.jpg)
+
+The Atlantic Station cinema now carries its own name: the orange badge and word over the entrance, and a slim upright blade at the west end. It is hand-drawn from polygons, 160 triangles on phones and 319 on desktop, with no texture. It lights at dusk and goes dark at midnight, which is our estimate of the cinema's evening and not a live schedule.
+
+The surprise was the back of the blade. The photo we planned from shows one side only. A December 2025 Street View from the other direction shows the same letters, so both sides have them. The other catch was a parapet. The sign cleared the mapped 10 m roof of the entrance bay, but the drawn roof has a 1.1 m rim on top, which cut off the bottom of the letters until we raised it.
+
+[Photos, estimates and counts](handoffs/regal-sign.md) · Refs #1370
+
+## 2026-12-28 · A front for the cinema
+
+The Regal sign floated across rows of small apartment windows, because the whole 18-part retail
+shell drew with one generic wall. The theatre's five parts now have their own front: blank cream
+stucco, a half-round window under a thick arch, a glass vault and a curved marquee. The other
+parts are untouched. The catch was the rooftop equipment: it comes from one random sequence per
+building, so a replaced part still makes its draws and then emits nothing.
+
+![The theatre front from the angle of the 2023 photo](log/regal-sign/match-day.jpg)
+
 ### 2026-12-28 · The white blocks on the Connector
 
 Sam saw that City's box truck was a blank white block while the vans had door lines. Its detail was too fine to read in the close form, and the Low form had none. The box now has aluminium posts and rails, roof edge rails and a roll-up door in both forms, and the semi's trailer has posts, seams, swing doors and lamps. All of it is flat colour: 42 more triangles on a Low box truck, 64 on High and 114 on a semi, with no new draw or program.
@@ -8115,22 +8135,194 @@ The boxy electric SUV was rebuilt on the kit the other shaped cars use, and the 
 
 It is the rarest thing we have polished. Low has one R2 among 173 traffic slots and High has none among 433, so the High picture needed one put there by hand. Taking that picture found a bug before it shipped: a slot just before the start of its road has a negative position, and our new paint picker answered with no colour at all, which draws as plain white.
 
-### 2026-12-28 · A Tacoma measured from seven photos at once
+## 28 December 2026 · Lenox Square stands in the Buckhead strip
 
-[Study and stills](road-tacoma.md)
+Lenox Square replaced its flat generic shells on the switch-off Buckhead strip: 3,267 triangles and one draw up close on Low, 60 triangles past 2.1 km. The surprise was night. A glow colour that looked sensible on paper, [4.2, 2.9, 1.5], rendered as grey under City's blue night light; warm windows needed [20, 9, 2.2]. The strip-off scan also caught a single top-level `lonLatToScene` call that would have shipped 100 characters to visitors. Refs #1228.
 
-The first midsize pickup read as the older truck. Its redo is a shape study of the 2026 TRD Off-Road Double Cab. Seven photo cameras were solved together with shared body points, to 5.4 to 8.9 pixels, so roof corners, glass and bed rail are measured rather than guessed. A small software overlay checked the outline against each photo before any Lab render. High's bed is now near its real depth (0.58 m against 0.539): the dark tub under the body had to stop below the floor, with a housing over each rear wheel.
+![Lenox Square entrance by day and night](log/lenox-square-city/01-entrance.jpg)
 
-The first silhouette fitted the photos' length, wheels and cab, and still read as a smooth electric truck. Matching outlines is not enough: the Tacoma's character is in what stands out from them, the squared fenders and the drawn-in doors.
+### 2026-12-28 · One more shader at Centennial
 
-Then paint: three colours from Toyota's 2026 range. The coordinator allowed City 422 triangles against the usual 390, for the squared fenders. Two things the tests passed and only a full-size still showed: a lamp's two halves leaving a slit of paint on the rounded corner, and a bumper end you could see the sky through.
+At 2 p.m. on April 5, R82 keeps a Streetcar at Centennial between trips. The three sections add 2,112 faces and bring one passenger shader into the first colour frame, raising its cold program count from 41 to 42. The Studio saw an 11.5 ms median increase at reveal where the A16 saw 215 ms, so there is still a device measurement to make.
 
-### 2026-12-28 · The right shape, and still a toy
+The Streetcar keeps its material and the same place on the track. One of its sections warms the program on the scratch layer while the white model settles, before City draws the colour frame.
 
-[Study](road-tacoma.md) · [Three angles](log/tacoma-opus/sheet.jpg) · [Beside the R3, R2 and Tahoe](log/tacoma-opus/row.jpg)
+[Held Streetcar at 2 p.m.](log/april-freeze/held-streetcar.png) · [April measurements and R83 gate](handoffs/april-freeze.md)
 
-Sam's verdict on the measured Tacoma: "The Tacoma shape is right, but it looks pretty funny to me." The proportions stayed. The skin was thrown away and built again, because everything that makes a truck look like a truck had been stuck on top: flares standing off the fender, lamps floating over the corners, a grille drawn on a flat plate.
+### 2026-12-28 · An R2 you can find
 
-Now those parts are cut into the body. High went from 2,382 triangles to 2,428, Low from 698 to 680, and City's form stayed at 422. The room came from above the wheels: the upper body no longer repeats every cut the wheel arches need.
+[Before and after, Low and High](log/opus-cars/r2-share-city.webp) · [Counts](city-traffic-cars.md#the-r2-and-r3-at-midday)
 
-One old mystery was solved on the way. A row of small dashes over the far bed rail turned out to be the tailgate's lip, seen edge-on with its front face missing.
+The rebuilt R2 was on the road once on Low and never on High. It now takes 11% of SUV slots instead of 1%, from the Model Y and the compact SUV. At midday, as the page opens, seven to nine are on High's roads at once and two to five on Low's, in downtown, Midtown and the Connector. No view we measured on High gained a draw.
+
+Percentages were a poor guide with this few cars. Our first try put a paint meant for 1 car in 20 on 3 of Low's 10 R2s. Then we checked the page as it opens, with 12 of its 13 areas loaded, and found a different set of cars with no red one at all: loading an area rebuilds the routes. The test now runs on slots recorded from the running map in both states, and checks how many slots are R2s and what colour they are.
+
+Review asked whether each slot we count is a car you can see. On High, not always: it swaps some R2s for a plain SUV to save a draw. Pointing the camera at each one from 150 m to 1 km showed an R2 in 85% to 90% of views, and at 2.5 km in all of them. Our first check said about half were missing. Moving the camera had loaded the last area and rebuilt the traffic, and the check was still watching the old cars.
+
+### 2026-12-28 · 171 Seventeenth was 14 metres short
+
+171 Seventeenth straddles a drop: its west side meets the 17th Street bridge at 276 m, and its east side reaches Fowler Street about 14 m lower. City measured its roofs from the lowest corner, so the whole tower sank by that drop. The lidar had it right all along: the west wing roof is at 365.4 m and the crown at 382.4 m. The roofs are now set as heights above sea level, so the ground under one corner can't move them. The taller tower left a blank slab below the bridge on the Fowler side, so its windows now carry on down to the street.
+
+[Before and after](log/fix-171/1-height-day.jpg) · [At night](log/fix-171/2-height-night.jpg) · [Fowler Street](log/fix-171/3-fowler-day.jpg)
+
+### 2026-12-28 · Where the second north row spent its memory (#1378)
+
+The phone paused in the house builder, but the biggest allocation site on Studio was
+cutting the ground. One South remount allocated an estimated 2,707 MB across the
+page, including 283 MB in the convex clipper alone. Evicting the row took just
+11 MB. The clipper now borrows rings until each triangle is drawn, and the house
+builder writes packed attributes directly and pauses inside a tile's index pass.
+
+Two Studio remounts averaged 1,278 MB of sampled allocations, down 53.5%.
+After a forced collection both versions held about 119 MB. All 233 geometry
+buffers on the rebuilt row matched byte for byte. The [High view](log/gc-r16/high.jpg)
+still drew 2,798,745 triangles in 75 calls. The phone has the final say on the pause.
+
+## 2026-12-28 · A street above 20th Street
+
+[The corner in daylight](log/atlantic-deck/high-14-corner.webp) · [After dark](log/atlantic-deck/high-22-corner.webp) · [All four views](handoffs/atlantic-deck.md#city-review)
+
+Atlantic Station's shops stand about nine metres above 20th Street. Our cinema had two different ideas of where the ground was. Its doors followed a fitted floor near the shops, while the walls ran down to the lowest point around the building. Raising the floor alone left those walls in the parking bays.
+
+The first section now ends the walls at 276.25 m and puts the shops and upper street on one slab. The lidar puts the cinema's main roof at 293.9 m and the top of its entrance arch around 302.4 m. Six little cars sit under the slab on High. The first daylight picture caught a piece of lawn showing through the lower parking row, and the first night picture showed that we'd tucked the lamps so far behind the beams that we couldn't see them. The lower row now has its own paving, and the lights sit closer to the edge.
+
+The unchanged ground file still describes the bank. Cutting the drawn terrain back to the parking floor added 539 triangles on Low and 683 on High. The new surface cleared all 255,077 samples on each tier. This is the north prototype, still switched off for visitors.
+
+## 2026-12-28 · Two invisible blocks of Midtown
+
+[Before](log/atlantic-deck/christmas-before.webp) · [After](log/atlantic-deck/christmas-after.webp) · [Camera and comparison](handoffs/atlantic-deck.md#low-midtown-comparison)
+
+The Atlantic Station garage reached the other side of 17th Street. To make room for it we looked back from a Christmas camera in Midtown, almost a kilometre away. Two rows of buildings completely outside that narrow phone view still reached the GPU. Each row is 2.8 km wide. The sphere around it can reach right past the camera.
+
+Keeping a second, tighter box around those buildings let Low skip 19,164 triangles in Midtown Upper and 13,303 in Brookwood South. In the two City frames the triangle counter drops from 1,524,992 to 1,492,525. Every pixel below the counter matches. The buildings still cast shadows, and turning toward them brings them back into the draw.
+
+## 2026-12-28 · The climb from 16th Street
+
+[Market by day](log/atlantic-deck/high-14-market.webp) · [Market at night](log/atlantic-deck/high-22-market.webp) · [Office base and bridge](handoffs/atlantic-deck.md#south-draft-checks)
+
+From the houses on 16th Street, Market climbs almost seven metres to the shops on 17th. The laser survey counted the pavement as part of the building. Following the ground points alone put the street under its own entrance. The two halves of the model now meet at 274.37 m, and the lane beside the arena slopes into Market.
+
+The overhead check cleared more than three million samples of the deck top on each setting. Moving the camera in to 150 m brought the ramp into the check too. A strip of hillside poked through at the kerb. Carrying the cut under the ramp cleared the last ten contacts on Fowler, with both original terrain files intact.
+
+## 2026-12-28 · Two ramps at different heights
+
+[Store platform by day](log/atlantic-deck/high-14-platform.webp) · [The north apron](log/atlantic-deck/high-14-fowler.webp) · [Cinema at night](log/atlantic-deck/high-22-regal.webp)
+
+From the Connector, the concrete in front of the department store looks continuous. The round apron is at 274.50 m. The service lane behind the store leads to a second platform at 271.85 m. Its north end falls another 4.40 m to meet the lower road. Five samples on the underside of the ramp still caught the hillside on Low. Moving the cut two metres to the next grid line cleared all five without adding a triangle.
+
+The apartment and the store, including the curved platform, cost 2,701 triangles on Low and 13,027 on High. From 1,150 m away their two simpler shapes use 134 between them. The cinema marquee goes from navy to dim teal after sunset. Its lights have to remember their separate colours even if the city first opens at half past midnight, when every lamp in the cinema is off.
+
+## 2026-12-28 · A hillside behind the camera
+
+[Before](log/atlantic-deck/ne-before.webp) · [After](log/atlantic-deck/ne-after.webp) · [Measurements and camera](handoffs/atlantic-deck.md#northeast-camera)
+
+At 150 m from the garage the phone frame cost 1,798,598 triangles. The visitor build without the deck already used 1,793,440. One reason was a 2.8 km wide stretch of Brookwood Station behind the viewer. A sphere large enough to contain that much ground reached all the way into the picture.
+
+Testing the actual boxes of the ground and tree batches saved 362,508 triangles in eight draws. The same shot now takes 1,436,090. Comparing the two frames pixel by pixel, only the counter in the corner changed. We kept the shadows because a tree behind the camera can still throw its shadow into view.
+### 2026-12-28 · The malls stood on a lawn
+
+![The paving outlines before and after the correction](log/mall-paving/outlines.jpg)
+
+Both Buckhead malls rose straight out of grass. The bake inferred parking from mapped aisles, inside a box that ended just south of Phipps Plaza, so Phipps had about 800 m² of lot paint and 67,000 m² of lawn, some of it under the buildings. We traced the two sites on a public aerial and let its near infrared band find the planting. The first try followed every tree crown and left the paving with a moth-eaten edge, so rows of street trees are now one bed that runs to the kerb.
+
+The outlines were also wrong, and looked fine. Asked for 700 m of ground in a square picture, the image server sent 842 m, because it keeps square pixels in degrees, and said nothing. Everything was right at the middle of the mall and up to 66 m out at its ends. We noticed only when motorway ramps drifted off the same kind of picture. The script now compares the edges it gets with the edges it asked for.
+
+The paint goes on after the ground is shaped, so no height moves and no triangle is added. The images even shrank by 32 KB.
+
+### 2026-12-28 · Behind the viewer at 20th Street
+
+[Before and after the turn](handoffs/brookwood-row-cull.md) · [Low corner](log/brookwood-cull/low-after.jpg)
+
+Looking south from 20th Street, the camera still drew the ground north of Brookwood and more than a thousand winter trees behind it. The sphere around the whole row reached the picture. Testing a tighter box saved 362,508 triangles and eight draws on Low. Turn back through the corner and the ground returns between bearings −97° and −93°. At 23 stops on each setting, all 46 pairs of forced shadow passes matched.
+## 2026-12-29 · The Pinnacle Lot is a lot again (Refs #1403)
+
+The ground north of the Atlantic Station deck had no mapped land cover, so City drew it as an olive field. It is asphalt with three tennis courts. A small painter on the Brookwood south ground map now draws it, about 21,000 m², traced from the 2023 NAIP flight and checked against the 2025 one. The surprise: the mapped service drive already ran round the lot's west, north and east kerbs, which made a check on the outline that does not come from any aerial.
+
+![The outline on two flights](log/pinnacle-lot/outlines.jpg)
+### 2026-12-28 · GA 400 gets real lanes without a single extra draw
+
+[Before and after](log/ga400-road/mainline-before-after.jpg) · [Night and wide](log/ga400-road/mainline-night-wide.jpg) · [Handoff](handoffs/ga400-main-road.md)
+
+Buckhead's GA 400 was a blurred stripe painted on the ground. It is now the same road kit as I-20, with lane lines, a gradual drop from three lanes to two, and a barrier on each side of the MARTA tracks. The kit wanted 39,260 triangles. That was after we stopped feeding it a survey point every 10 m, which alone had cost 6,758 more. Leaving the bridges for later, skipping undersides nobody can see and joining straight rows brought it to 9,127, and each square carries its share inside the mesh it already draws.
+
+Looking at it in City caught what the tests had not. The strip refused to open because four lowered ground points changed the shading, not the height, of a square that is locked by its hash. Then seven new files were missing from the release package. Then the road went in after the trees, and City finds its trees by looking at the end of the mesh. All three had passed every check we had. The first two now have their own.
+
+## 2026-12-29: GA 400 loses its kinks
+
+The first City stills of GA 400 showed two sharp steps at Pine Hills, where the road gains and loses a lane. The road kit widens over 25 m, which is fine on a bridge approach and reads as a kink from the air. Both now taper over 90 m. The surprise was southbound: tapering after the mapped point put the wider road up to 14 cm under the ground, because the ground is only shaped for three lanes down to that point. So the lane now ends before it. Mapped bends over 3 degrees are rounded too, for 1,212 more triangles in all.
+
+The olive rectangle in the median turned out to be missing paint: the bake skips the ground where the Gold Line crosses, and that cut the Red Line's grey bed in two.
+
+![Before and after](log/ga400-road/tapers-before-after.jpg)
+### 2026-12-29 · Lenox gets its west block
+
+![The block west of the entrance, day and night](log/lenox-square-city/08-west-block.jpg)
+
+A bare red box sat beside the finished entrance: a restaurant block the map gives no height, so the bake drew it at the default 6.4 m. Dated street panoramas gave it a glazed front, timber walls, a canopy and an open patio, all in the Lenox mesh with no new draw. Near Lenox is now 3,435 triangles on Low and 7,283 on High. The patio's lit back wall turned out to be hidden under its own 10 m roof from every camera we tried. These stills are over the old bake, so a little of the old red box still shows through.
+### 2026-12-28 · Phipps Plaza stands in the Buckhead strip
+
+The Lab's mall and three new towers now replace seven generic shells, as one mesh: 96 triangles from far off, 2,104 (Low) inside 1.8 km, one draw, switch still off. The surprise was the strip-off scan: a new module that only computed a ground grid and a map position at load time was enough to survive into the visitor build. Lit windows first came out flat grey against City's blue night; a much warmer glow value from the Lenox work, not yet on this branch, fixed the look in the stills. [Day and night stills](log/phipps-city/match.webp).
+
+## 2026-12-28 · A highway that stopped in the air (#1394)
+
+Midtown's I-85 deck ended at x 1800, the edge of one map square. The next 300 m
+had bridge ways with no heights, so the road kit skipped them and their traffic
+was never drawn. The new stretch is drawn whole by the kit at the levels both
+neighbours share, then cut at the strip edge: 3,349 triangles and no new draws
+for the deck itself. A bent cap first hung 20 m wide past the board edge.
+
+What surprised me was the far form. Its first version dropped the painted lines
+to save triangles, and from the square next door the markings stopped dead at
+x 1800, which read like a second break in the road. The lines went back in.
+
+![High day, before and after](log/i85-gap/high-day-before-after.jpg)
+### 2026-12-28 · Parked cars with their lights off (#1393)
+
+[A Lenox garage roof](log/parked-cars/lenox-roof.jpg) · [The surface lot](log/parked-cars/lenox-lot.jpg) · [Beside the road cars](log/parked-cars/sheet-low.jpg) · [Price and handoff](handoffs/parked-cars.md)
+
+The parked cars on our garage roofs are one old sedan, repeated 266 times, and 34 plain
+boxes. The new kit cuts seven of the road cars down to 114 to 144 triangles each, between a
+seventh and just over a third of the phone version, and at 150 m they still read as a Tahoe
+or an F-150. In the mock-up, Lenox holds 343 on a phone for 42,948
+triangles in three draws.
+
+Turning the lamps off took no shader work: each lamp face is relabelled as plain paint. We
+expected that to cost no new shader program, and the first run said otherwise, with one extra
+on each tier. Road cars fade out at the edge of the board, and that fade makes theirs a
+different program. Parked cars now join it with their fade fixed at fully visible, and the
+list of programs is identical before and after.
+
+The first mock-up had too many reds, cars parked on lamp bases and cars standing level on a
+hill. Once they followed the ground, one of them tilted at 41 degrees, because some painted
+stalls cross a bank or a step in the ground. A stall steeper than 10% now stays empty.
+
+### 2026-12-29 · Lenox gets its parked cars, switch still off (#1393)
+
+[Off and on](log/parked-cars/strip-on-off.jpg) · [Handoff](handoffs/parked-cars.md)
+
+The mall in the Buckhead strip now has 323 parked cars on a phone and 809 on High, on its
+garage roofs and in its lots. They cost 40,390 triangles and three draws on Low, 102,864 and
+seven on High. Over 40 timed page loads, with a few more cars than that, they added no shader program and nothing we could measure in
+load time. Heap grew by 0.3 and 0.6 MB. They leave with the mall's detailed form, so the
+crowded Atlantic Station view draws none.
+
+Three surprises. The far version of the ground is up to 8.8 m off the detailed one under the
+stalls, so lot cars now wait for the detail. And the first wired layout was not the approved
+one: the parking rule clumps cars by position, and the script used the mall's own axes where
+the mock-up had used the map's. The same rule gave a different lot. Last, a review found 17 cars parked inside the mall: one
+garage deck runs on under a building, and the script only knew about its ramps.
+
+### 2026-12-28 · Two stations we had modelled wrong
+
+[Buckhead by day and night](log/buckhead-stations/buckhead-final.jpg) · [Lenox](log/buckhead-stations/lenox-final.jpg) · [What we had before](log/buckhead-stations/buckhead-sheet.jpg)
+
+Our approved Buckhead model had one long shelter and two equal footbridges. The aerial and lidar show something odder: a short white vault, 50 m open to the sky, then four little pyramids, with one bridge skewed off to a parking garage. Lenox was further out. We had two matching glass halls on a plain lid. It is really a street plaza standing over a bus level, with one vault across the tracks and another along them.
+
+I also misread a photo and put Buckhead's rails 3.6 m too low. The survey put them at 291.07 m, barely a metre below the highway.
+
+Both are rebuilt, at 1,538 triangles for Buckhead and 766 for Lenox in the lighter form. The model viewer now draws the map's own code, so the two can no longer drift apart. The night light took three goes. The first platform had none, the second was one glowing strip, and the third finally pools under the lamps. Neither station is on the map yet. They are waiting for their track.
+### 2026-12-29 · Keeping GA 400 whole at a four-way corner
+
+At Buckhead, a one-metre camera step could move half the picture. The road belonged to squares that Low could evict, and the orbit target took a different height on either side of the line. Keeping the road in one draw fixed the first problem. Blending the four neighbouring heights fixed the second. The distant road takes 4,844 triangles. In the strip test build the largest average brightness change over 96 Low step pairs fell from 49.5 to 14.7 levels out of 255.
+
+![GA 400 with both detailed squares released, 400 m](log/strip-road/low-day-400-base.jpg)

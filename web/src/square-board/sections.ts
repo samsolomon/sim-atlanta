@@ -1,5 +1,12 @@
+import { cullRowBatches } from './brookwood-cull';
 import { gardenFinish } from '../city/botanical-garden';
+import { createRegalSign } from '../city/regal-sign';
 import { civicLights, civicStation } from '../city/civic-station';
+import { atlanticDeck } from '../terrain/atlantic-deck';
+declare const __ATLANTIC_DECK__: boolean;
+// Rollup preserves calls inside the mount's try block through chunk
+// generation. Select the builder outside it so the off build drops it.
+const buildAtlantic = __ATLANTIC_DECK__ ? atlanticDeck : undefined;
 import { rowSeamBuildings } from '../city/row-seam-buildings';
 import { hulseyTrackJoins } from '../city/hulsey-track-joins';
 import { BoulevardGround, boulevardFloor, boulevardFormation, boulevardPaint, boulevardRoad, drawBoulevard } from '../city/boulevard-underpass';
@@ -28,6 +35,7 @@ import { parkTavernBuildings, parkTavernFinish, parkTavernId, parkTavernPools } 
 import { capitolTunnel, capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { eastLandingYields } from '../../../pipeline/prototypes/highway-four-ground/landing';
 import { eastHighwayApproaches, eastLandingTriangles } from '../../../pipeline/prototypes/highway-four/east';
+import { i85Viaduct } from '../terrain/i85-viaduct';
 import { addTeeMarkers, golfFlags } from '../terrain/golf';
 import { northeastTrailStudy } from '../city/northeast-trail-study';
 import { eastPortalBank } from '../../../pipeline/prototypes/i85-openings/rear-bank';
@@ -448,13 +456,17 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         id === 'south-band' ? southConnectorTransport(context) :
         id === 'brookwood-south' || id === 'midtown-upper' ? seventeenthAccess(auburnTransport(context)) : auburnTransport(context);
       const freeway = id in rowBounds ? northFreeway(midtownConnectorDecks(contextWithDecks)) : contextWithDecks;
-      const mapped = id === "r16" ? eastHighwayApproaches(freeway) : freeway;
+      const mapped = id === "r16" ? eastHighwayApproaches(freeway) : id === "east-s1" ? i85Viaduct(freeway) : freeway;
       // A row standing free of its parent has no mounted half to match: its buildings keep their own floors against the parent's white.
       // Every board it joins that is in: S7 matches the north band and Midtown south.
-      const city = (isWhiteRow(id) ? neighbors[id] : []).reduce((own, other) => {
+      const joined = (isWhiteRow(id) ? neighbors[id] : []).reduce((own, other) => {
         const host = mounted.get(other) as TrafficArea | undefined;
         return host ? seamBuildings(own, host) : own;
       }, mapped);
+      // Fit before separating the scenery. Accessories and movers also
+      // read the row outside the terrain builder.
+      const atlantic = buildAtlantic?.(joined, grid.manifest);
+      const city = __ATLANTIC_DECK__ && atlantic ? { ...joined, buildings: atlantic.city.buildings } : joined;
       const canopy = id in rowBounds ? withoutLandBridgeTrees(context) : context;
       const edgeRow = (id === 'r16' || id === 'brookwood-station') ? id : undefined;
       const rowSeams = options?.rowSeams !== false;
@@ -494,6 +506,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
       const southPaint = downtownPaint && southSeamPaint(city, downtownPaint);
       const boardRoads = southPaint?.roads ?? (edgeRow ? joinedPaint(edgeRow, city) : boulevard ? boulevardPaint(city.roads) : undefined);
       const area = yield* buildDowntownTerrain(grid, scenery, patio ? [...crowns,...patio.trees] : crowns, {
+        ...(__ATLANTIC_DECK__ && atlantic ? { atlantic } : {}),
         finishesOnGround: id === "east-s6" && quality === "high" ? drawn =>
           fordFactoryFinishes((x,z) => terrainY(x,z) ?? 0, patio, drawn) : undefined,
         finishFor: id === 'midtown-upper' ? gardenFinish(quality === 'high')
@@ -539,6 +552,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         // Sliced: dress the trees for today now, not in one pass when the section mounts.
         dayOfYear: budget ? sliceInput.dayOfYear : undefined,
       });
+      if (quality === 'low') cullRowBatches(area.board, area.scenery);
       // One mesh and draw for the flags, the tee markers and the Ansley clubhouse's pool, drive, bed and flagpole.
       const clubhouseGrounds = id === 'brookwood-station' && city.buildings.some(b => b.id === ansleyClubhouseId);
       const flags = golfFlags(city.points?.golfFlags, area.terrainAt, b => {
@@ -638,9 +652,11 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         yield 'piers and road heights';
         const lights = civic ? civicLights(zero) : undefined;
         if (lights) area.group.add(lights.lamps);
+        const regal = id === 'brookwood-south' ? createRegalSign(city.buildings, zero, quality) : null;
+        if (regal) area.group.add(regal.group);
         added.set(id, {
           ...area, stationWindows: lights?.lamps, northTread, railTracks: rowTracks, orbitGround: id === "east-s9" ? krogRoadFloor : ramp?.originalHeight, deckAt: deckHeight,
-          setNight(factor: number) { area.setNight(factor); decks.setNight?.(factor); tunnel?.setNight(factor); lights?.setNight(factor); },
+          setNight(factor: number) { area.setNight(factor); decks.setNight?.(factor); tunnel?.setNight(factor); lights?.setNight(factor); regal?.setNight(factor); },
           connectorBoard: { city, roadHeight: boulevard ? (x, z, road) =>
             boulevardRoad(road) ? area.terrainAt(x, z) : roadHeight(x, z, road)
             : id !== 'midtown-south' ? roadHeight : (x, z, road) => {
@@ -658,6 +674,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
             }
             yardStock?.dispose();
             hospitalLink?.dispose();
+            regal?.dispose();
             for (const t of transports) t.dispose();
             tunnel?.dispose();
             piers?.mesh.geometry.dispose();

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { indices, focusCost, grid, indexed, pinSouth, scale, side } from './compact.mjs';
+import { addRoad, bank, indices, focusCost, grid, indexed, pinSouth, scale, side } from './compact.mjs';
 import { decode } from './detail.mjs';
 
 it('keeps the same world chart and position on both sides of a seam', () => {
@@ -223,4 +223,39 @@ it.each([false,true])('keeps stale errors but never stamps a replacement overvie
     expect(s.ledger.pending.size).toBe(0);
     expect(s.failures).toEqual(corrupt?['Error: Strip packet length']:[]);
   }finally{vi.unstubAllGlobals();}
+});
+
+it('adds a road to its own square without a draw, a bigger index or a change to what is there', () => {
+  const square = {p:Uint16Array.of(1,2,3),n:Int8Array.of(0,127,0),c:Uint8Array.of(9,9,9),
+    idx:Uint16Array.of(0,0,0),style:Int8Array.of(17),base:Int16Array.of(5)};
+  const road = {v:[10,11,12,0,127,0,23,24,28, 20,21,22,0,-127,0,99,91,79, 30,31,32,127,0,0,149,141,124],idx:[0,1,2]};
+  const out = addRoad(square,road);
+  expect([...out.p]).toEqual([1,2,3,10,11,12,20,21,22,30,31,32]);
+  expect([...out.n]).toEqual([0,127,0,0,127,0,0,-127,0,127,0,0]);
+  expect([...out.c]).toEqual([9,9,9,23,24,28,99,91,79,149,141,124]);
+  expect(out.idx).toEqual(Uint16Array.of(1,2,3,0,0,0));
+  expect([...out.style]).toEqual([17,-1,-1,-1]);
+  expect([...out.base]).toEqual([5,1,1,1]);
+  expect(addRoad(square,undefined)).toBe(square);
+  expect(() => addRoad(square,{...road,idx:[0,1,3]})).toThrow('Invalid road');
+  expect(() => addRoad({...square,style:new Int8Array(65534)},road)).toThrow('overflows');
+});
+
+it('puts a wall top on its own square, facing up, with the paint under it', () => {
+  // The square at -1000,-11300. Units are the road's: 300 m out and 100 m down.
+  const at = (x,y,z) => [(x+300)*40,(y-323.8+100)*40,(z+300)*40].map(Math.round);
+  const v = [...at(10,280,20),...at(10,281,30),...at(20,280,20)];
+  const g = bank(v,-1000,-11300);
+  expect([...g.p]).toEqual([400,11200,800, 400,11240,1200, 800,11200,800]);
+  expect([...g.uv]).toEqual([29610,43380, 29610,43370, 29620,43380]);
+  expect(g.n[1]).toBeGreaterThan(120);
+  expect(g.n[2]).toBeLessThan(0);
+  expect(() => bank([...v.slice(0,3),...v.slice(6),...v.slice(3,6)],-1000,-11300)).toThrow('faces down');
+  expect(() => bank([...at(-1,280,20),...v.slice(3)],-1000,-11300)).toThrow('outside');
+  expect(() => bank(v.slice(1),-1000,-11300)).toThrow('Invalid bank');
+  // A bed over the road takes one lawn's paint.
+  const both = bank(v,-1000,-11300,v,[-700,-11000]);
+  expect([...both.uv]).toEqual([...g.uv, 29900,43100, 29900,43100, 29900,43100]);
+  expect([...both.p]).toEqual([...g.p,...g.p]);
+  expect(() => bank([],-1000,-11300,v)).toThrow('without a lawn');
 });

@@ -350,7 +350,7 @@ export function* createNorthLineSteps(
       return { line: run.line, dir: run.dir, along: place.along, berthOffsets };
     }, origin);
     through=way;
-    batches=new way.NorthBatches(way.mesh,darkness,planes.get(lines[0])!);
+    batches=new way.NorthBatches(way.mesh,darkness,planes.get(lines[0])!,way.tier==='low');
     way.setR16(mounted);
     joined.forEach((line,i)=>{
       const clip=planes.get(lines[i])!;

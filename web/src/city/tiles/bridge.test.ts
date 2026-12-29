@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Group, Mesh, MeshLambertMaterial, PerspectiveCamera } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial, PerspectiveCamera } from 'three';
 import { r16Peak } from '../../../scripts/tiles/r16-proof';
 import { maxTriangles as s1Triangles } from '../../../scripts/tiles/s1-proof';
-import { Bridge, WetMaterials } from './bridge';
+import { Bridge, buildingMaterials, dormant, WetMaterials } from './bridge';
+import { StripLandmark, type StripLandmarkSpec } from './strip-landmark';
+import type { Pin, Row } from './packets';
 import type { StripRuntime } from './runtime';
 import { Driver, type Crossing } from './driver';
 import type { StreamHost } from '../stream/stream-city';
+import { reserveStreet, streetCost } from './street';
 import { cost, limits, Selection } from './selection';
 function scene() {
   const ledger = new Selection('low');
@@ -66,6 +69,34 @@ it('retries the explicit stationary request after the near reservation drains',a
   expect(ledger.total()).toEqual(cost(45*2**20));
 });
 
+it.each(['r16','east-s2'])('credits the near street downgrade before retrying %s',async id=>{
+  const {host,crossing}=scene();
+  const ledger=new Selection('high');
+  const peakDraws=id==='r16'?110:52;
+  const target={...host,low:false,needed:(row:string)=>row===id,
+    boards:[...host.boards,{...host.boards[0],id:'east-s2'}]};
+  crossing.reclaim=()=>{ledger.release('children'); reserveStreet(ledger,false);};
+  crossing.resumeDetail=()=>{reserveStreet(ledger,true);};
+  const driver=new Driver(target,crossing,ledger);
+  // Three draws left after reclaim, but S1 temporarily needs another four.
+  ledger.charge('shared',cost(0,0,217-peakDraws-streetCost('high',false).draws));
+  ledger.charge('near/east-s1',cost(0,0,4));
+  expect(reserveStreet(ledger,true)).toBe(true);
+  const build=vi.fn(async()=>true);
+  await expect(driver.section(id,build,'dropped')).rejects.toBe('dropped');
+  if (id==='east-s2') crossing.resumeDetail();
+  driver.tick(0);
+  expect(crossing.retry).not.toHaveBeenCalled();
+  driver.leave('east-s1');
+  expect(ledger.fits(cost(0,0,peakDraws))).toBe(false);
+  driver.tick(300);
+  expect(crossing.retry).toHaveBeenCalledOnce();
+  await driver.section(id,build,'dropped');
+  expect(build).toHaveBeenCalledOnce();
+  expect(ledger.total().draws).toBe(217);
+  ledger.dispose();
+});
+
 it('keeps the last good charge if a second pass would exceed the draw limit',()=>{
   const {ledger}=scene();
   expect(ledger.charge('near/r16',cost(1,2,110))).toBe(true);
@@ -96,6 +127,34 @@ describe('recovering detail after a failed return', () => {
     if (state==='failure') expect(select).toHaveBeenLastCalledWith(200,-9300,false,expect.any(AbortSignal));
     bridge.dispose();
   });
+});
+
+// The strip's near squares carry GA 400's bridges beside the join, so they may never be up with the old R16 board.
+it('never holds the near squares and R16 together, in either direction', async () => {
+  vi.useFakeTimers();
+  try {
+    const {host,ledger,crossing} = scene();
+    const near = cost(4*2**20,30_000), seen: string[] = [];
+    const watch = () => seen.push(`${ledger.charged('near/r16')?'r16':''}+${ledger.total().triangles % 100_000 === 30_000?'near':''}`);
+    const select = vi.fn(async () => ledger.replace('children',near,near,
+      async () => { watch(); return { value:undefined, attach: watch, dispose(){} }; }));
+    const runtime = {selection:ledger,select,dispose:()=>ledger.dispose()} as unknown as StripRuntime;
+    const bridge = new Bridge(runtime,new Group(),[],[-1000,-11300,3500,-6500],{value:0},vi.fn());
+    const driver = new (bridge.driverClass(crossing))(host);
+    // North: R16 is still up when the camera reaches the join.
+    await driver.section('r16',async()=>watch(),'dropped');
+    bridge.move(2000,-6900,false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(select).not.toHaveBeenCalled();
+    driver.leave('r16');
+    await vi.advanceTimersByTimeAsync(200);
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(ledger.total()).toEqual(near);
+    // South: the near squares go before R16 is charged.
+    await driver.section('r16',async()=>watch(),'dropped');
+    expect(seen).toEqual(['r16+','+near','+near','r16+']);
+    bridge.dispose();
+  } finally { vi.useRealTimers(); }
 });
 
 it('does not turn recovered detail into a new R16 request while capacity is unchanged', async () => {
@@ -247,4 +306,51 @@ it.each([
       expect(ledger.total()).toEqual(cost(mib*2**20,mib===50 ? r16Peak.triangles : 800000,110));
     },'dropped');
   } finally { vi.unstubAllGlobals(); }
+});
+
+it('keeps rain off a landmark that lights with the buildings\' shader', () => {
+  const night = { value: 0 }, wet = new WetMaterials(), [masses, windows] = buildingMaterials(night);
+  wet.register(new Group().add(new Mesh(undefined, masses)));
+  const spec: StripLandmarkSpec = { id: 'test', origin: [0,0,0], turn: 0, enter: 1, leave: 2, farCost: cost(0), nearCost: cost(0),
+    build: () => ({ lit: [], geometry: new BufferGeometry()
+      .setAttribute('position', new BufferAttribute(new Float32Array(9), 3)).setAttribute('color', new BufferAttribute(new Float32Array(9), 3))
+      .setAttribute('aStyle', new BufferAttribute(new Int8Array(3), 1)).setAttribute('aBase', new BufferAttribute(new Int8Array(3), 1)) }) };
+  const landmark = new StripLandmark(spec, night, new Selection('low'), null, undefined, windows);
+  const camera = new PerspectiveCamera(), drawn = () => {
+    camera.position.set(0, 100, 0);
+    landmark.update(camera);
+    return (landmark.children[0] as Mesh).material as MeshLambertMaterial;
+  };
+  wet.setWet(1);
+  const day = drawn();
+  night.value = 1 / 64; // the first step after dusk
+  expect(drawn()).toBe(windows);
+  expect([masses, day, windows].map(m => m.color.r)).toEqual([.7, 1, 1]);
+  // One program for both: the same hook and the same settings.
+  expect(windows.customProgramCacheKey()).toBe(masses.customProgramCacheKey());
+  expect([windows.side, windows.vertexColors, windows.clippingPlanes]).toEqual([masses.side, masses.vertexColors, masses.clippingPlanes]);
+  landmark.dispose();
+  // And City hands landmarks the dry copy, not the one it gives the buildings.
+  vi.stubGlobal('__CITY_STRIP_TEST__', false);
+  const bridge = dormant({ schema: 2, look: {}, strip: {} } as Pin, [-1000,-11300,3500,-6500], 'low');
+  vi.unstubAllGlobals();
+  const held = bridge as unknown as { windows: MeshLambertMaterial; runtime: { host: { masses: MeshLambertMaterial } } };
+  expect(held.windows).toBeInstanceOf(MeshLambertMaterial);
+  expect(held.windows).not.toBe(held.runtime.host.masses);
+  bridge.dispose();
+});
+
+
+it('blends orbit height at four-way road seams independently of the two chosen children',()=>{
+  const rows = [0,1,2,3].map(i=>{
+    const x=i%2*800, z=Math.floor(i/2)*800;
+    return {key:String(i),coverage:[x,z,x+800,z+800],y:i*10} as Row;
+  });
+  const runtime = {atlas:{road:{}},selection:{tier:'low'}} as unknown as StripRuntime;
+  const bridge = new Bridge(runtime,new Group(),rows,[0,0,1600,1600],{value:0},()=>{});
+  expect(bridge.height(800,800)).toBeCloseTo(15);
+  expect(Math.abs(bridge.height(801,801)!-bridge.height(799,799)!)).toBeLessThan(.3);
+  expect(bridge.height(400,400)).toBe(0);
+  expect(bridge.height(1200,1200)).toBe(30);
+  expect(bridge.height(400,1600)).toBeUndefined();
 });

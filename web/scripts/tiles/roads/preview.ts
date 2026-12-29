@@ -1,5 +1,5 @@
 import {financialCenter} from './afc';
-import {baseGround} from './afc-facade';
+import {baseGround} from '../../../src/models/landmarks/financial-center/facade';
 import afcSite from '../../../../pipeline/prototypes/ga400/afc.json';
 import * as THREE from 'three';
 import {firstPlacement,packRoad,approachCuts} from './placement';

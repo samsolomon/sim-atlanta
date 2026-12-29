@@ -327,8 +327,9 @@ describe('City traffic bodies', () => {
 
   it('folds into an SUV body the electric cars leave behind', () => {
     const ms = Date.parse('2026-12-14T17:00:00-05:00'), board = { bounds: { minX: 880, maxX: 1120, minZ: -300, maxZ: 10 } } as never;
-    // Boards where R2 takes every car of the main SUV body while another body is still drawn.
-    for (const [cap, seed, k, cars] of [[30, 93, 4, 2], [50, 22, 1, 3], [50, 60, 0, 3], [80, 42, 0, 1], [80, 46, 3, 2]]) {
+    // Boards where the electric cars take every car of the main SUV body while another body is still drawn. They depend
+    // on the electric shares: pick new ones, by breaking the fold in drawVariants, if those change.
+    for (const [cap, seed, k, cars] of [[30, 93, 4, 2], [50, 22, 1, 3], [50, 6, 1, 2], [80, 42, 0, 1], [80, 46, 3, 2]]) {
       const t = layer('high', 'midtown', cap, seed, board);
       t.update(ms + k * 37_000, 0, undefined, new Vector3(1000, 1500, 0), 2315);
       expect(count(t), `${cap} ${seed}`).toBe(cars);

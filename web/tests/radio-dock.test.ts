@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
 import { buildFlags } from '../build-flags';
+import { localServer } from './local-server';
 
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome', '/usr/bin/chromium'].find(path => path && existsSync(path));
@@ -24,7 +25,7 @@ async function withPage(run: (p: {
   const helper = new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href;
   const { launchChrome } = await import(/* @vite-ignore */ helper) as { launchChrome: Launch };
   const dir = mkdtempSync(join(tmpdir(), 'radio-dock-'));
-  const server = await createServer({ configFile: false, define: buildFlags, cacheDir: join(dir, 'vite'), logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false } });
+  const server = await createServer({ configFile: false, define: buildFlags, cacheDir: join(dir, 'vite'), logLevel: 'error', server: await localServer() });
   let browser: Awaited<ReturnType<Launch>> | undefined;
   let ws: WebSocket | undefined;
   try {

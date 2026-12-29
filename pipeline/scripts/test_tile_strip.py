@@ -1,21 +1,75 @@
 """No network. Run the packet checks with the explicitly staged strip directory."""
+import importlib.util
+import io
 import json
+import math
 import os
 import struct
 import tempfile
+import gzip
+import hashlib
 import unittest
+import urllib.parse
+import unittest.mock
 from pathlib import Path
 
 from PIL import Image
 import shapely as sh
 import numpy as np
 
-from tile_footprints import restore, UPTOWN, PLAZA, WINGS, ANNEX, plaza_box
-from tile_reserves import street_returns
+from tile_footprints import beyond_mouth, spans_mouth, SPAN_BASE, restore, UPTOWN, PLAZA, WINGS, ANNEX, plaza_box
+from tile_reserves import crossed_bed, reserve, street_returns
 
 from tile_world import BOARD, coverage
 from tile_strip import STRIP, paint_station_floor, textures
-from tile_strip_audit import audit, checked
+from tile_strip_audit import I_85, audit, checked
+from tile_skip import skipped
+import vignette_trees as vt
+
+# A point inside each shell City draws as part of Lenox Square, scene x, z.
+LENOX_SHELLS = {
+    'cc35c42c': (2657.4,-10317.0), 'bec4ab76': (2831.7,-10351.5), 'f7d37e9d': (2875.5,-10222.6),
+    'd60684a8': (2604.2,-10168.9), '93a4d56c': (2759.4,-10080.5), '58963ae1': (2909.6,-10175.4),
+    'c9c4221b': (2568.7,-10421.0),
+}
+
+# And as part of the Atlanta Financial Center.
+FINANCIAL_CENTER_SHELLS = {
+    'f1fa50c0': (2279.9,-10315.2), '2cd79e0a': (2219.1,-10281.7), '84861c9b': (2291.4,-10392.2),
+    '313705e2': (2300.9,-10356.4), 'b5dc8d34': (2261.3,-10283.7),
+}
+
+
+class OuterSquareTest(unittest.TestCase):
+    """High's third and fourth squares take I-85 from a mesh of their own. City shows it as paint if that is missing."""
+    def run_audit(self, outer):
+        # The start of a real pack: past this check the audit asks for the civil reservations, which are not there.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/'strip').mkdir()
+            def put(value):
+                body = json.dumps(value).encode()
+                name = hashlib.sha256(body).hexdigest()
+                (root/'strip'/name).write_bytes(body)
+                return dict(hash=name, bytes=len(body))
+            original = root/'original'
+            original.write_text(json.dumps(dict(nodes={})))
+            rows = [dict(key=k, **({'outer': dict(mesh=1)} if k in outer else {})) for k, _ in coverage(STRIP) if k.startswith('0/')]
+            index = dict(schema=2, prior='original', mask=list(STRIP), rows=rows, reservations=put([]))
+            (root/'strip.json').write_text(json.dumps(put(index)))
+            audit(root, original)
+
+    def test_the_audit_refuses_a_pack_without_i_85_in_its_outer_squares(self):
+        with self.assertRaisesRegex(ValueError, 'Incomplete civil reservation'):
+            self.run_audit(I_85)
+        for wrong in (set(), *(I_85-{k} for k in I_85), I_85 | {'0/40/30'}):
+            with self.assertRaisesRegex(ValueError, 'Wrong squares with I-85'):
+                self.run_audit(wrong)
+
+    def test_the_list_is_where_i_85_is_packed(self):
+        packed = json.loads(gzip.decompress((Path(__file__).parents[1]/'prototypes/ga400/i85.json.gz').read_bytes()))
+        self.assertEqual(I_85, set(packed))
+        self.assertEqual(len(I_85), 4)
 
 
 class CivilBuildingTest(unittest.TestCase):
@@ -69,19 +123,42 @@ class CivilBuildingTest(unittest.TestCase):
             pieces, log = restore({'id':key}, g, mask, mask.buffer(-2), [], masks)
             self.assertEqual(log['action'], 'over-tunnel')
             for poly,_ in pieces:
-                self.assertFalse(poly.intersects(portal.union(platform)))
+                self.assertLess(poly.intersection(portal.intersection(beyond_mouth()).union(platform)).area, .01)
             return pieces
         core, = roofs(PLAZA, plaza_box(-52,-21,52,21))
         self.assertAlmostEqual(core[0].area, 2416.18, places=2)
         self.assertEqual(core[1], 379.2)
         self.assertTrue(core[0].contains(plaza_box(-12,-8,18,14)))
         west, = roofs(WINGS, plaza_box(-51,-19,-33,19))
-        east, = roofs(WINGS, plaza_box(32,-19,51,19))
-        self.assertEqual((west[1],east[1]),(324.2,323.8))
+        wing = roofs(WINGS, plaza_box(32,-19,51,19))
+        self.assertEqual((west[1],*{h for _,h in wing}),(324.2,323.8))
+        east = [sh.union_all([q for q,_ in wing])]
+        # The wing carries on over the covered approach, to 3 m inside the mouth and no farther.
+        inside = plaza_box(41,-14,47,14)
+        self.assertTrue(portal.contains(inside))
+        self.assertTrue(east[0].contains(inside))
+        for x,z in ((3346.2,-10343.1),(3353.1,-10331.7)):
+            self.assertGreater(east[0].distance(sh.Point(x,z)), 2.5)
         annex = roofs(ANNEX, plaza_box(-97,-10,-52,30))
         self.assertEqual(sorted(h for _,h in annex), [291,295.6])
         self.assertEqual(annex[0][0].intersection(annex[1][0]).area,0)
         self.assertEqual(restore({'id':'other'},tunnel,mask,mask.buffer(-2),[],masks)[0],[])
+
+    def test_the_lenox_wing_bridges_both_track_openings(self):
+        # The real outlines around the northeast mouth, to 0.1 m.
+        wing = sh.Polygon([(3336.67,-10315.28),(3353.57,-10326.28),(3332.81,-10358.28),(3315.98,-10347.39)])
+        masks = {
+            'Lenox tunnel': sh.Polygon([(3336.9,-10305.0),(3358.7,-10318.9),(3340.8,-10347.2),(3305.0,-10325.0),(3305.0,-10305.0)]),
+            'Lenox eastPortal': sh.Polygon([(3342.1,-10346.8),(3339.2,-10344.5),(3337.8,-10342.3),(3337.1,-10339.7),(3337.2,-10337.1),(3338.4,-10333.8),(3346.7,-10321.1),(3348.8,-10319.5),(3350.4,-10318.8),(3353.0,-10318.3),(3354.8,-10318.5),(3357.3,-10319.3),(3365.0,-10324.1),(3365.0,-10361.2)])}
+        mask = sh.union_all(list(masks.values()))
+        pieces, _ = restore({'id':WINGS}, wing, mask, mask.buffer(-2), [], masks)
+        bridge, = (q for q,_ in pieces if spans_mouth(WINGS, q))
+        stands = sh.union_all([q for q,_ in pieces if not spans_mouth(WINGS, q)])
+        # Both tracks, 1.6 m either side, for the first 11 m inside the mouth. Only the bridge crosses them.
+        for out, back in (((3346.1,-10338.7),(3336.3,-10332.7)), ((3353.1,-10327.2),(3343.3,-10321.2))):
+            track = sh.LineString([out,back]).buffer(1.6, cap_style='flat')
+            self.assertGreater(track.intersection(bridge).area, 20)
+            self.assertLess(track.intersection(stands).area, .01)
 
     def test_street_paint_stops_at_the_track_bed(self):
         image = Image.new('RGB',(180,350),(93,95,102))
@@ -90,6 +167,30 @@ class CivilBuildingTest(unittest.TestCase):
             for w in (-25,-12,0,12,25):
                 point = (round(80.88+.976*w-.218*u),round(195+.218*w+.976*u))
                 self.assertEqual(image.getpixel(point), (169,164,149) if abs(w)<=12 else (93,95,102))
+
+    def test_the_red_line_bed_runs_on_where_the_gold_line_crosses_it(self):
+        red = sh.LineString([(2700,-9950),(2880,-9770)]).buffer(6)
+        gold = sh.LineString([(2790,-9950),(2790,-9770)]).buffer(9)
+        bed = crossed_bed({'Guideway':{'corridor':red.difference(gold)}, 'Canterbury Junction':{'northAllowance':gold}})
+        missing = red.intersection(gold)
+        self.assertGreater(missing.area, 200)
+        self.assertLess(bed.symmetric_difference(missing).area, 2)
+
+    def test_the_bake_paints_the_red_line_bed_where_the_gold_line_crosses_it(self):
+        left, top = 2700, -9950
+        red = sh.LineString([(2700,-9950),(2880,-9770)]).buffer(6)
+        gold = sh.LineString([(2790,-9950),(2790,-9770)]).buffer(9)
+        sites = {'Guideway':{'corridor':red.difference(gold)},
+                 'Canterbury Junction':{'northAllowance':gold,'split':gold,'redBridge':gold}}
+        grid = np.full((37,37),3000,dtype='i2')
+        _, _, pixels = reserve(sites,left,top,grid,Image.new('RGB',(181,181),(124,132,92)))
+        # Along the Red Line through the crossing, and out to 4 m either side of it.
+        for t in range(75,106):
+            for side in (-3,0,3):
+                self.assertEqual(tuple(pixels[t-side,t+side]), (154,151,138), (t,side))
+        # The Gold Line's own ground beside the crossing keeps its colour.
+        for z in (40,60,120,140):
+            self.assertEqual(tuple(pixels[z,90]), (124,132,92), z)
 
     def test_lindbergh_street_returns_blend_into_the_unchanged_rim(self):
         world = np.full((71,37),2597,dtype='f4')
@@ -105,11 +206,19 @@ class CivilBuildingTest(unittest.TestCase):
         # higher than the deck and its paved apron.
         self.assertLessEqual(world[(-7650+7810)//5,(2060-1950)//5], 2657)
 
+    def test_every_modelled_landmark_lists_its_shells(self):
+        # Written out here, so taking an id off the list fails even without a bake.
+        for name, shells in (('Lenox Square',LENOX_SHELLS), ('Atlanta Financial Center',FINANCIAL_CENTER_SHELLS)):
+            self.assertCountEqual([i[:8] for i, n in skipped().items() if n == name], shells)
+
     @unittest.skipUnless(os.getenv('STRIP_WORLD'), 'Needs the local strip bake log')
     def test_baked_footprint_decisions(self):
         world = Path(os.environ['STRIP_WORLD'])
         entries = json.loads((world/'civil-buildings.json').read_bytes())
-        self.assertEqual(len(entries), 37)
+        # The Financial Center's East Tower shell stood over the track, so it had a decision of its own and was never
+        # one of the 8,267 untouched buildings. When the modelled tower replaces it, its decision goes too.
+        tower_replaced = 'f1fa50c0-8d3d-4212-b7aa-cbaa597f654a' in skipped()
+        self.assertEqual(len(entries), 37 - tower_replaced)
         self.assertEqual(sum(e['action']=='drop' for e in entries), 20)
         for e in entries:
             self.assertTrue(e['masks'])
@@ -121,7 +230,11 @@ class CivilBuildingTest(unittest.TestCase):
         cells = [json.loads(p.read_bytes()) for p in world.glob('0-*-*.json')]
         self.assertEqual(len(cells), 36)
         self.assertEqual(sum(len(c['buildings']) for c in cells),
-                         8267 + 1 + sum(e['pieces'] for e in entries))
+                         8267 + 1 + sum(e['pieces'] for e in entries) - (len(skipped()) - tower_replaced))
+        # A total can hide a listed shell behind another loss, so look where each one stood.
+        roofs = [sh.Polygon([(x,z) for x,y,z in ring]) for c in cells for ring,*_ in c['buildings']]
+        for i, point in (LENOX_SHELLS | FINANCIAL_CENTER_SHELLS).items():
+            self.assertFalse(any(r.covers(sh.Point(point)) for r in roofs), i)
         tower = next(e for e in entries if e['id']==UPTOWN)
         self.assertEqual(tower['owner'], '0/40/30')
         cell = json.loads((world/'0-40-30.json').read_bytes())
@@ -131,20 +244,91 @@ class CivilBuildingTest(unittest.TestCase):
         parts = [e for e in entries if e['action']=='over-tunnel']
         self.assertCountEqual([e['id'] for e in parts], [PLAZA,WINGS,WINGS,ANNEX])
         # Six roofs from five ground footprints and one mechanical room.
-        openings = [sh.geometry.shape(r['footprint']) for r in json.loads((world/'reserves.json').read_bytes())
+        # The tower stands over the approach cut's inner end, so only the cut beyond the mouth is open.
+        openings = [sh.geometry.shape(r['footprint']).intersection(beyond_mouth()) if r['part']=='eastPortal'
+                    else sh.geometry.shape(r['footprint']) for r in json.loads((world/'reserves.json').read_bytes())
                     if r['site']=='Lenox' and r['part']!='tunnel']
-        levels = {}
+        levels, bridges = {}, []
         for ring,base,*_ in lenox['buildings']:
             poly = sh.Polygon([(x,z) for x,y,z in ring])
             if not plaza_box(-75,-21,53,32).covers(poly.centroid):
                 continue
-            self.assertFalse(poly.intersects(sh.union_all(openings)))
+            self.assertLess(poly.intersection(sh.union_all(openings)).area, .1)
+            if spans_mouth(WINGS, poly):
+                # Baked clear of the trains: over 6 m above both rails at the mouth, 280.96 m.
+                self.assertEqual(base, round(SPAN_BASE-323.8,2))
+                self.assertGreater(base+323.8-280.96, 6)
+                bridges.append(poly)
+                continue
             levels[round(ring[0][1]+323.8,1)] = (poly,base)
         self.assertEqual(sorted(levels),[291,295.6,323.8,324.2,379.2,385])
+        self.assertEqual(len(bridges),1)
         self.assertEqual(levels[385][1],55.4)
         self.assertTrue(levels[379.2][0].contains(levels[385][0]))
         bases = [p for h,(p,_) in levels.items() if h!=385]
         self.assertAlmostEqual(sum(p.area for p in bases),sh.union_all(bases).area,places=2)
+
+
+class LandmarkGroundTest(unittest.TestCase):
+    @unittest.skipUnless(os.getenv('STRIP_WORLD'), 'Needs the local strip bake terrain')
+    def test_phipps_ground_samples_match_the_baked_terrain(self):
+        """City seats Phipps's shopfronts on these samples, not on the drawn mesh."""
+        here = Path(__file__).resolve().parents[2]
+        data = json.loads((here/'web/src/city/tiles/phipps-ground.json').read_bytes())
+        raw = (Path(os.environ['STRIP_WORLD'])/'0-41-26.raw').read_bytes()
+        grid = np.frombuffer(raw, '<i2', 161*161).reshape(161, 161)*.1
+        # The model's frame (PHIPPS_FRAME) in City metres, and its datum.
+        lon, lat, datum = -84.3625, 33.853, 294
+        x0 = (lon-vt.LON0)*vt.DEG*vt.K
+        z0 = -(lat-vt.LAT0)*vt.DEG
+        du, dv = np.array([.8241, .5664])/math.hypot(.8241, .5664)
+        for j, row in enumerate(data['rows']):
+            for i, want in enumerate(row):
+                u, v = data['u0']+i*data['step'], data['v0']+j*data['step']
+                x, z = x0+u*du-v*dv, z0+u*dv+v*du
+                c, r = (x-2200)/5, (z+11300)/5
+                m, n = int(c), int(r)
+                a, b = c-m, r-n
+                got = (grid[n, m]*(1-max(a, b))+grid[n+1, m+1]*min(a, b)
+                       + grid[n, m+1]*max(a-b, 0)+grid[n+1, m]*max(b-a, 0))
+                self.assertAlmostEqual(got-datum, want, delta=.3, msg=f'u {u} v {v}')
+
+    @unittest.skipUnless(os.getenv('STRIP_WORLD'), 'Needs the local strip bake terrain')
+    def test_lenox_parked_cars_stand_on_the_baked_terrain(self):
+        """A bake that moves the lots needs web/scripts/tiles/park-lenox.mjs again."""
+        here = Path(__file__).resolve().parents[2]
+        data = json.loads((here/'web/src/city/tiles/lenox-cars.json').read_bytes())
+        grids = {top: np.frombuffer((Path(os.environ['STRIP_WORLD'])/f'0-41-{leaf}.raw').read_bytes(), '<i2', 161*161).reshape(161, 161)*.1
+                 for top, leaf in ((-11300, 26), (-10500, 27))}
+        # The model's frame (LENOX_FRAME) in City metres, and its datum.
+        lon, lat, datum = -84.36256, 33.84636, 289.5
+        x0 = (lon-vt.LON0)*vt.DEG*vt.K
+        z0 = -(lat-vt.LAT0)*vt.DEG
+        du, dv = np.array([.8746, -.4848])/math.hypot(.8746, -.4848)
+        roofs, lots = {1232, 582, 522, 472}, 0
+        for _, _, u, y, v, *_ in data['low']+data['high']:
+            if y in roofs:
+                continue
+            x, z = x0+(u*du-v*dv)/100, z0+(u*dv+v*du)/100
+            top = -11300 if z < -10500 else -10500
+            c, r = (x-2200)/5, (z-top)/5
+            m, n = int(c), int(r)
+            a, b, grid = c-m, r-n, grids[top]
+            got = (grid[n, m]*(1-max(a, b))+grid[n+1, m+1]*min(a, b)
+                   + grid[n, m+1]*max(a-b, 0)+grid[n+1, m]*max(b-a, 0))
+            self.assertAlmostEqual(got-datum, y/100, delta=.3, msg=f'u {u} v {v}')
+            lots += 1
+        self.assertGreater(lots, 400)
+
+    def test_an_aisle_that_doubles_back_still_yields_its_stalls(self):
+        """At the turn the samples 1 m before and after are the same point, so it has no direction."""
+        from tile_stalls import stalls
+        z, east = -10300, 2606
+        aisle = dict(cls='service', sub='parking_aisle', raised=False, pts=[(2580, z), (east, z), (2580, z)])
+        found = stalls([aisle], sh.box(2560, z-20, 2620, z+20))
+        self.assertGreater(len(found), 8)
+        for _, _, dx, dz in found:
+            self.assertAlmostEqual(math.hypot(dx, dz), 1, places=2)
 
 
 class StripTest(unittest.TestCase):
@@ -213,7 +397,7 @@ class StripTest(unittest.TestCase):
         records = json.loads(checked(folder,index['reservations']))
         by_part = {(r['site'],r['part']):r for r in records}
         for name,part,owner,grade in [
-                ('Buckhead','platform','0/40/26',290.8),
+                ('Buckhead','platform','0/40/26',291.0),
                 ('Lenox','platform','0/42/27',None),
                 ('Lenox','westPortal','0/41/27',277.4),
                 ('Lenox','eastPortal','0/42/27',280.8),
@@ -241,6 +425,68 @@ class StripTest(unittest.TestCase):
 
 
 class StreetTest(unittest.TestCase):
+    def test_mall_paving_is_colour_only_and_goes_on_after_the_heights(self):
+        import inspect
+        from PIL import Image
+        from tile_paving import LOT, forecourts
+        left, top = 800, -11320
+        image = Image.new('RGB', (2250, 1400), '#b5bd97')
+        forecourts(image, left, top)
+        at = lambda x, z: '#%02x%02x%02x' % image.getpixel((x-left, z-top))
+        # A lot, a drive and a garage apron at each mall, a lot under street trees and the one at 894, -11253. Then lawn.
+        for spot in ((2700, -10580), (2540, -10500), (2730, -10350), (2745, -10880), (2850, -11090), (2480, -11020),
+                     (2775, -10845), (865, -11260)):
+            self.assertEqual(at(*spot), LOT, spot)
+        for spot in ((2470, -10170), (2400, -11200), (820, -11260)):
+            self.assertNotEqual(at(*spot), LOT, spot)
+        malls = json.loads((Path(__file__).with_name('tile_malls.json')).read_text())['malls']
+        self.assertTrue(all(sh.Polygon(p[0], p[1:]).is_valid for m in malls for p in m['rings']))
+        beds = [sh.Polygon(r).representative_point() for m in malls for p in m['rings'] for r in p[1:] if sh.Polygon(r).area > 60]
+        self.assertGreater(len(beds), 10)
+        for bed in beds:
+            self.assertNotEqual(at(int(bed.x), int(bed.y)), LOT, bed)
+        bake = inspect.getsource(__import__('tile_strip')._bake)
+        self.assertLess(bake.index('surface.surface('), bake.index('forecourts('))
+        self.assertLess(bake.index('forecourts('), bake.index('reserve(civil'))
+
+    def test_mall_paving_reaches_both_ends_of_each_mall(self):
+        # Asphalt in the aerial near the north and south ends, where outlines from a stretched picture fall short.
+        malls = {m['name']: sh.union_all([sh.Polygon(p[0], p[1:]) for p in m['rings']])
+                 for m in json.loads((Path(__file__).with_name('tile_malls.json')).read_text())['malls']}
+        for name, points in {'Lenox Square': [(2745, -10680), (2790, -9965)], 'Phipps Plaza': [(2812, -11145), (2745, -10797)]}.items():
+            for p in points:
+                self.assertTrue(malls[name].contains(sh.Point(p)), (name, p))
+
+    def test_an_aerial_over_other_ground_is_refused(self):
+        spec = importlib.util.spec_from_file_location('mall_trace', Path(__file__).parents[1]/'prototypes/mall-paving/trace.py')
+        trace = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(trace)
+        box, asked = (2380, -10680, 3080, -9980), []
+
+        def server(grow):
+            """Answers like the image server, over ground `grow` times as tall as asked."""
+            def answer(request, timeout):
+                q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(request.full_url).query).items()}
+                asked.append(q)
+                if q['f'] == 'json':
+                    a, b, c, d = map(float, q['bbox'].split(','))
+                    more = (d-b)*(grow-1)/2
+                    return io.BytesIO(json.dumps({'extent': dict(xmin=a, ymin=b-more, xmax=c, ymax=d+more)}).encode())
+                out = io.BytesIO()
+                Image.new('RGB', tuple(map(int, q['size'].split(',')))).save(out, 'PNG')
+                return io.BytesIO(out.getvalue())
+            return unittest.mock.patch.object(trace.urllib.request, 'urlopen', answer)
+        with server(1):
+            picture, (wide, high) = trace.aerial(box, '3,0,1')
+        self.assertEqual(picture.shape[:2], (round(700*high), round(700*wide)))
+        # Square pixels in degrees, or the server sends other ground.
+        a, b, c, d = map(float, asked[0]['bbox'].split(','))
+        w, h = map(int, asked[0]['size'].split(','))
+        self.assertAlmostEqual((c-a)/w/((d-b)/h), 1, 3)
+        # As it first happened: 700 m asked for, 842 m sent.
+        with server(842/700), self.assertRaisesRegex(ValueError, 'other ground'):
+            trace.aerial(box, '3,0,1')
+
     def test_inferred_aisle_extents_avoid_footprints_cuts_and_upper_decks(self):
         from tile_paving import parking
         roads = [dict(cls='service', sub='parking_aisle', raised=high, pts=[(x,-10100),(x,-10000)])

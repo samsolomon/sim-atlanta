@@ -7,7 +7,7 @@ import { roadSemiGeometry, SEMI_LENGTH } from '../vignette/road-semi';
 import { PICKUP_PAINTS, roadPickupLength } from '../vignette/road-f150';
 import { ELECTRIC_SUV_PAINTS } from '../vignette/road-electric-suv';
 import { electricPaint, electricTrafficGeometry, robotaxiCourse } from './electric-traffic';
-import { electricColor, electricKind, passengerKind, RoadTraffic, slotsFor, WORK_PICKUP_SHARE, type TrafficCourse } from './road-traffic';
+import { electricColor, electricKind, MODEL_Y_SHARE, passengerKind, R2_SHARE, RoadTraffic, slotsFor, WORK_PICKUP_SHARE, type TrafficCourse } from './road-traffic';
 
 const course = (speedMps: number, truckShare: number, semiShare?: number): TrafficCourse => ({
   line: new Line([[0, 0], [2000, 0]]), roads: [], speedMps, dailyFlow: 60000, truckShare, semiShare,
@@ -158,10 +158,10 @@ describe('electric traffic', () => {
       const phase = (i: number) => i * .019163;
       const variants = Array.from({ length: 20000 }, (_, i) => electricKind(band, phase(i), true));
       expect(variants.filter(v => v === 'robotaxi').length / variants.length).toBeCloseTo(.10 / .87, 2);
-      expect(variants.filter(v => v === 'electricSuv').length / variants.length).toBeCloseTo(band === 'suv' ? .01 : 0, 2);
-      expect(variants.filter(v => v === 'modelY').length / variants.length).toBeCloseTo(band === 'suv' ? .05 : 0, 2);
+      expect(variants.filter(v => v === 'electricSuv').length / variants.length).toBeCloseTo(band === 'suv' ? R2_SHARE : 0, 2);
+      expect(variants.filter(v => v === 'modelY').length / variants.length).toBeCloseTo(band === 'suv' ? MODEL_Y_SHARE : 0, 2);
       const outside = Array.from({ length: 20000 }, (_, i) => electricKind(band, phase(i), false));
-      expect(outside.filter(v => v === 'modelY').length / outside.length).toBeCloseTo(band === 'suv' ? .05 : 0, 2);
+      expect(outside.filter(v => v === 'modelY').length / outside.length).toBeCloseTo(band === 'suv' ? MODEL_Y_SHARE : 0, 2);
       expect(Array.from({ length: 1000 }, (_, i) => electricKind(band, phase(i), false))).not.toContain('robotaxi');
     }
     for (const kind of ['pickup', 'box', 'semi'] as const) expect(electricKind(kind, 0, true)).toBeUndefined();

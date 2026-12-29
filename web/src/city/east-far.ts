@@ -24,6 +24,7 @@ import { bakeBytes } from '../terrain/ground-bake';
 import { decodeEastFar, eastFarFile } from './east-far-data';
 import { deckCorners, placeholderGroundAt } from './placeholder';
 import { farParkway } from './east-far-parkway';
+import { farI85, onFarDeck } from '../terrain/i85-viaduct';
 import { pcmFarCovers, pcmFarForm, type PcmFar } from './ponce-city-market-far';
 import { drawEastFarDecks, drawHandoffGuideway, drawHandoffTracks, farRailRuns, handoffPieces, paintFarRail } from './east-far-rail';
 import { hulseyRow } from './hulsey-yard';
@@ -321,18 +322,21 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
   for (let r = 0; r + 1 < rows; r++) { edge(0, r + 1, 0, r); edge(cols - 1, r, cols - 1, r + 1); }
   const result = geometry(Int16Array);
   result.userData.buildingEnd = buildingEnd;
+  // farRow appends other meshes after the skirt, so fitRim cannot take the tail for it.
+  result.userData.skirt = { vertices: result.getAttribute('position').count, indices: result.index!.count };
   return result;
 }
 
 /**
  * What the far map paints. The ground painter leaves bridges to their decks, and most east rows'
  * white has none, so here a bridge's road is painted on the ground and stays connected from above.
+ * I-85 past x 1800 has its own far deck, so it is not painted under it.
  */
 export const farRoads = (city: TerrainCity): TerrainCity => {
   const { minX, minZ, maxZ } = city.bounds;
   const roads = minX === 1800 && (minZ === boulevardRim.z || maxZ === boulevardRim.z) ?
     boulevardPaint(city.roads) : city.roads;
-  return { ...city, roads: roads.map(r => r.bridge ? { ...r, bridge: false } : r) };
+  return { ...city, roads: roads.filter(r => !onFarDeck(city.bounds, r)).map(r => r.bridge ? { ...r, bridge: false } : r) };
 };
 
 /** A far file and a map of different row layouts would stretch the map over the row. */
@@ -505,11 +509,12 @@ function fitRim(g: THREE.BufferGeometry, { area, ground }: FarGrid, join: Float3
   if (bases.size) g.userData.windowBases = bases;
   // The skirt ends with alternating west/east panels. Match their
   // north tops, then keep just the south panel of each north/south pair.
-  const side = p.count - 8*(rows-1);
+  const { vertices, indices } = g.userData.skirt;
+  const side = vertices - 8*(rows-1);
   p.setY(side+2,join[0]);
   p.setY(side+7,join[join.length-1]);
   const ix = g.index!.array;
-  const end = ix.length - 12*(rows-1);
+  const end = indices - 12*(rows-1);
   let to = end - 12*(cols-1);
   for (let from=to+6; from<end; from+=12) {
     ix.copyWithin(to,from,from+6);
@@ -543,7 +548,7 @@ export function farRow(data: FarData, colors: Uint8Array, strip: Rect, zero?: nu
     pcm = null;
   }
   let masses = farMasses(data, colors, rail, pcm ? omit : undefined);
-  const buildingEnd = masses.userData.buildingEnd;
+  const { buildingEnd, skirt } = masses.userData;
   const local = masses.getAttribute('position'), { ox, oz } = data.area;
   const world = new Float32Array(local.count * 3);
   for (let i = 0; i < local.count; i++) world.set([ox + local.getX(i) / 10, local.getY(i) / 10, oz + local.getZ(i) / 10], i * 3);
@@ -559,7 +564,7 @@ export function farRow(data: FarData, colors: Uint8Array, strip: Rect, zero?: nu
     masses = mergeRows([masses, wall.geometry(Float32Array)]);
   }
   if (pcm) masses = mergeRows([masses, pcm.body]);
-  masses.userData.buildingEnd = buildingEnd;
+  Object.assign(masses.userData, { buildingEnd, skirt });
   if (data.join) fitRim(masses,data,data.join);
   const glows = pcm?.glows;
   const row = rail && hulseyRow(rail.city), join = row && handoffPieces(row, rail.runs);
@@ -828,7 +833,7 @@ export function createEastFar(o: {
     }
     // Spread over frames, as a row's own build is.
     const parkway = farParkway(city, (x, z) => farGroundAt(far.area, x, z), o.sceneZeroM), budget = sliceBudget();
-    const bridge = budget ? await runBudgeted(parkway, { budgetMs: budget }) : runSync(parkway);
+    const bridge = (budget ? await runBudgeted(parkway, { budgetMs: budget }) : runSync(parkway)) ?? farI85(city, o.sceneZeroM);
     if (disposed || o.signal?.aborted || !wanted.includes(row)) { bridge?.dispose(); return; }
     strip ??= makeStrip();
     const rail = farRailRuns(city);

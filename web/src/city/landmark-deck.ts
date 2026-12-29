@@ -5,6 +5,7 @@ import { pointInRing, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 import { landmarkShell } from './landmark-shell';
 import { seedOf } from './skin-kit';
+import { appendParkedCars, type Stall } from './parked-cars';
 
 /**
  * The Landmark's parking deck at 215 Piedmont Avenue: one covered level of
@@ -144,19 +145,7 @@ export function createLandmarkDeck(buildings: VBuilding[], grid: GroundGrid, nei
     const p = (u: number, v: number) => { const [x, z] = at(u, v); return [x, lot + 0.03, z]; };
     s.body.quad(p(u0, v0), p(u0, v1), p(u1, v1), p(u1, v0), stripe);
   };
-  // A parked car as a 14-triangle block (sides, roof, a dark cabin panel): at City's
-  // 150 m minimum orbit a modelled sedan reads the same and costs four times as much.
-  const carBlock = (u: number, v: number, paint: string) => {
-    const p = (du: number, dv: number, y: number) => { const [x, z] = at(u + du, v + dv); return [x, lot + y, z]; };
-    const hw = 0.9, hl = 2.25, h = 1.25;
-    const c = [p(-hw, -hl, 0.05), p(hw, -hl, 0.05), p(hw, hl, 0.05), p(-hw, hl, 0.05)];
-    const t = [p(-hw, -hl, h), p(hw, -hl, h), p(hw, hl, h), p(-hw, hl, h)];
-    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; s.body.quad(c[i], t[i], t[j], c[j], paint); }
-    s.body.quad(t[0], t[3], t[2], t[1], paint);
-    s.body.quad(p(-0.8, -0.9, h + 0.02), p(-0.8, 1.1, h + 0.02), p(0.8, 1.1, h + 0.02), p(0.8, -0.9, h + 0.02), '#2c3236');
-  };
-  const paints = ['#8e9898', '#cbc5b6', '#2f3438', '#8a5a4e', '#5f7280'];
-  let car = 0;
+  const parked: Stall[] = [];
   for (const [row, v] of [3.2, 8.6, 15.2, 20.6, 27.2, 32.6].entries()) {
     for (let spot = 0, u = -30; u < east.len + 30; u += 2.7, spot++) {
       if (![[-1.35, -2.5], [1.35, -2.5], [1.35, 2.5], [-1.35, 2.5]].every(([du, dv]) => inside(u + du, v + dv))) continue;
@@ -165,11 +154,13 @@ export function createLandmarkDeck(buildings: VBuilding[], grid: GroundGrid, nei
       if (row % 2 === 0) flat(u - 1.35, u - 1.21, v - 2.45, inside(u, v + 5.4) && inside(u - 1.35, v + 7.85) && inside(u - 1.21, v + 7.85) ? v + 7.85 : v + 2.45);
       else if (!inside(u, v - 5.4)) flat(u - 1.35, u - 1.21, v - 2.45, v + 2.45);
       // About two in five stalls taken, spread over every row (illustrative occupancy).
-      if (((seed >>> ((spot + row) % 24)) + spot * 7 + row * 3) % 5 >= 2 || car >= 16) continue;
-      car++;
-      carBlock(u, v, paints[(spot + row) % paints.length]);
+      if (((seed >>> ((spot + row) % 24)) + spot * 7 + row * 3) % 5 >= 2 || parked.length >= 16) continue;
+      // Rows stand back to back in pairs, so the way in is toward the pair's middle line.
+      const [x, z] = at(u, v), into = row % 2 ? -1 : 1;
+      parked.push({ x, y: lot, z, dx: -uz * into, dz: ux * into, depth: 4.9 });
     }
   }
+  appendParkedCars(s.body, parked, 34);
   // The drawn ground rose through the asphalt, so it is cut below the lot under the whole outline,
   // one convex triangle at a time. City carves these as it builds the ground, before streets are
   // draped: 30 cm down, so a street ribbon running into the outline ends under the asphalt.

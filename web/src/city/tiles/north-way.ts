@@ -12,7 +12,7 @@ import { armourGeometry, type ArmourOptions } from './armour-draw';
 // One indexed draw. The southern suffix is present only while the detailed
 // R16 is absent. Keep its buffers through a reversal, with no second copy
 // of the route graph and no build at the moment of eviction.
-export function northWay(armour?: ArmourOptions) {
+export function northWay(armour?: ArmourOptions, tier = armour?.tier) {
   const railAllowance = !armour ? 0 : armour.pilot ? (armour.tier==='high' ? 1782 : 314) : 2450;
   const limit = wayTriangles + railAllowance;
   const stock = armour && armourGeometry(armour);
@@ -247,7 +247,7 @@ export function northWay(armour?: ArmourOptions) {
   const mesh=new Mesh(g,new MeshLambertMaterial({vertexColors:true,side:DoubleSide}));
   mesh.name='North Line through track';
   mesh.receiveShadow=true;
-  return {mesh, night, poseArmour, advanceArmour, yardSets,
+  return {mesh, night, poseArmour, advanceArmour, yardSets, tier,
     armourMoving: (id:string)=>id===armourShuntId && shunt.moving,
     armourEastbound: (id:string)=>id===armourShuntId && shunt.eastbound,
     stationBerths, bed, mains, clipZ, shortTurns, roads, NorthBatches, setR16(on:boolean){g.setDrawRange(0,on?northCount:g.index!.count);},

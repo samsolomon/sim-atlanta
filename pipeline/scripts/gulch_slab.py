@@ -4,26 +4,25 @@ writes the deck's footprint, its level, the street ramps and the lawns to web/sr
 Footprint and heights: the 2018 USGS lidar surface per ground node (lost_deck.py scan) where it
 stands over MIN_LIFT_M above the bare earth, below the roof bound, inside the hand boundary, minus
 large buildings. Lawn: USDA NAIP aerial imagery (public domain, 2023-10-08, 0.6 m, four bands;
-USGS service in NAIP_URL), vegetation index over NDVI_LAWN, paths bridged and only the patches in LAWNS kept. The image is downloaded to
+USGS service, fetched by aerial.py), vegetation index over NDVI_LAWN, paths bridged and only the patches in LAWNS kept. The image is downloaded to
 data/raw/gulch-slab and never committed. Lawn is an inference from that index.
 
 usage: python3 pipeline/scripts/gulch_slab.py   (needs data/raw/lost-deck/surface.npz)"""
-import io, json, math, urllib.parse, urllib.request
+import json, math
 from pathlib import Path
 import numpy as np
 from scipy import ndimage
 import contourpy
 from matplotlib.path import Path as MP
-from PIL import Image
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
+from aerial import NAIP_URL, aerial
 
 ROOT = Path(__file__).resolve().parents[2]
 B = ROOT / 'web/public/data/scene/downtown'
 RAW = ROOT / 'data/raw/gulch-slab'
 OUT = ROOT / 'web/src/city/fixtures/gulch-slab.json'
-NAIP_URL = 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer'
-NAIP_ID, NAIP_DATE, NDVI_LAWN = 41283, '2023-10-08', 0.07
+NAIP_ID, NAIP_DATE, NDVI_LAWN, NAIP_M_PER_PX = 41283, '2023-10-08', 0.07, 0.5
 # Metres over the bare earth that make a deck, and the roof bound on the scene datum.
 MIN_LIFT_M, DECK_TOP_M, BIG_BUILDING_M2 = 4.0, 8.0, 600
 # The Congress Center's two south entrances (x0, x1, z0, z1): paving at the forecourt's level right
@@ -39,7 +38,7 @@ JUNCTION, JUNCTION_RADIUS_M = (-593.5, -175.4), 120
 X0, X1, Z0_, Z1 = -860, -200, -600, -90
 # Lawns kept of the index's patches, one point in each, checked against the aerial. The other
 # patches are tree crowns over paving, parking planters and banks.
-LAWNS = ((-667, -446), (-636, -445), (-592, -444), (-560, -443), (-660, -390), (-645, -280), (-610, -260))
+LAWNS = ((-667, -466), (-636, -465), (-592, -464), (-560, -463), (-660, -390), (-645, -267), (-610, -243))
 # The deck's level: the State Farm Arena plinth, the base of its ATLANTA sign
 # (web/src/city/state-farm-arena.ts: the ground at (-515, -323) plus 10.5). Sam, 2026-12-03.
 DECK_Y = -1.6
@@ -151,16 +150,8 @@ def lonlat(x, z, m):
 
 def naip(m):
     """(red, near infrared) on the 1 m raster, rows z, columns x."""
-    path = RAW / 'naip2023.tif'
     (w, n), (e, s) = lonlat(X0, Z0_, m), lonlat(X1, Z1, m)
-    if not path.exists():
-        RAW.mkdir(parents=True, exist_ok=True)
-        q = urllib.parse.urlencode({'bbox': f'{w:.7f},{s:.7f},{e:.7f},{n:.7f}', 'bboxSR': 4326, 'imageSR': 4326, 'size': '1100,850',
-                                    'format': 'tiff', 'pixelType': 'U8', 'bandIds': '0,1,2,3', 'f': 'image',
-                                    'mosaicRule': json.dumps({'mosaicMethod': 'esriMosaicLockRaster', 'lockRasterIds': [NAIP_ID]})})
-        req = urllib.request.Request(f'{NAIP_URL}/exportImage?{q}', headers={'User-Agent': 'sim-atlanta-data/1.0'})
-        path.write_bytes(urllib.request.urlopen(req, timeout=120).read())
-    a = np.asarray(Image.open(path), float)
+    a = aerial((w, s, e, n), NAIP_M_PER_PX, [0, 1, 2, 3], cache=RAW, lock=[NAIP_ID])
     xs, zs = np.arange(X0, X1) + .5, np.arange(Z0_, Z1) + .5
     X, Z = np.meshgrid(xs, zs)
     col = (X - X0) / (X1 - X0) * a.shape[1] - .5; row = (Z - Z0_) / (Z1 - Z0_) * a.shape[0] - .5
@@ -283,12 +274,14 @@ def main():
         slabs.append({'y': ys[0], 'ys': ys, 'street': True, **({'road': True} if road else {}), 'rings': [[list(p) for p in ring]]})
     state_farm_ramp(slabs)
     red, nir = naip(m)
-    veg = ((nir - red) / (nir + red + 1) > NDVI_LAWN) & mask
+    # The deck closes a notch in the scan's footprint (lawn_corner above); the lawn there is planted too.
+    planted = mask | MP(np.array(lawn_corner.exterior.coords)).contains_points(P).reshape(X.shape)
+    veg = ((nir - red) / (nir + red + 1) > NDVI_LAWN) & planted
     # Bridge the paths (they are painted over the lawn again), fill holes under 50 m2.
     veg = ndimage.binary_closing(veg, iterations=3)
     holes, n = ndimage.label(ndimage.binary_fill_holes(veg) & ~veg)
     veg |= np.isin(holes, [i for i in range(1, n + 1) if (holes == i).sum() < 50])
-    veg = ndimage.binary_opening(veg, iterations=2) & mask
+    veg = ndimage.binary_opening(veg, iterations=2) & planted
     patches, _ = ndimage.label(veg)
     seeds = [int(patches[int(z - Z0_), int(x - X0)]) for x, z in LAWNS]
     assert all(seeds), ('a lawn seed is off its patch', seeds)

@@ -50,10 +50,14 @@ export class Selection {
 
   // Retry only when reclaiming already-published detail is enough.
   // A live or draining reader still owns its peak until it finishes.
-  fitsAfterRelease(id: string, peak: Cost) {
+  fitsAfterRelease(id: string, peak: Cost, replace?: { id: string; cost: Cost }) {
     const total = sum([this.total(), peak]);
     const held = this.held.get(id)?.resident ?? cost(0);
-    return fields.every(k => total[k] - held[k] <= limits[this.tier][k]);
+    // Reclaim can synchronously shrink an external reservation too.
+    // Never credit pending jobs or mutate the ledger in a retry probe.
+    const prior = replace && this.external.get(replace.id);
+    return fields.every(k => total[k] - held[k] +
+      (prior && replace ? replace.cost[k] - prior[k] : 0) <= limits[this.tier][k]);
   }
 
   // City owns the section build and its cancellation. Keep it charged until
@@ -68,6 +72,14 @@ export class Selection {
     this.external.set(id,{ ...value });
     trace?.('reserved', id, total.bytes);
     return true;
+  }
+
+  // A published ticket can give memory back. It never grows this way.
+  lower(id: string, bytes: number) {
+    const held = this.held.get(id);
+    if (!held || !Number.isSafeInteger(bytes) || bytes < 0 || bytes > held.resident.bytes) throw Error('Invalid strip release');
+    held.resident.bytes -= bytes;
+    trace?.('lowered', id, this.total().bytes);
   }
 
   cancel(id: string) { this.jobs.get(id)?.controller.abort(); }

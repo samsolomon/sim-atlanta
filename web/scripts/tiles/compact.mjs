@@ -94,6 +94,57 @@ export function indexed(mesh, x, z, source={}) {
   return {arrays,errors};
 }
 
+// A road joins its square's own mesh and draw. Rows are x, y, z, normal and colour, already in packet units.
+export function addRoad(mesh, road) {
+  if (!road) return mesh;
+  const first = mesh.style.length, count = road.v.length / 9, total = first + count;
+  if (!Number.isInteger(count) || road.idx.some(i => i >= count)) throw Error('Invalid road');
+  // A 16-bit batch stays 16-bit: twice the index bytes would cost more than the road.
+  if (mesh.idx instanceof Uint16Array && total > 65535) throw Error('Road overflows its square');
+  const joined = (a, extra) => {
+    const out = new a.constructor(a.length + extra.length);
+    out.set(a);
+    out.set(extra, a.length);
+    return out;
+  };
+  const take = from => road.v.filter((_, i) => i % 9 >= from && i % 9 < from + 3);
+  return {p: joined(mesh.p, take(0)), n: joined(mesh.n, take(3)), c: joined(mesh.c, take(6)),
+    // First in the draw order: City finds the trees and lamps at the end of it (trees.ts readGrove).
+    idx: mesh.idx.constructor.from([...road.idx.map(i => i + first), ...mesh.idx]),
+    style: joined(mesh.style, Array(count).fill(-1)), base: joined(mesh.base, Array(count).fill(1))};
+}
+
+// The highways of one square. GA 400 goes in last: strip_road.py takes it off again for the overlay on Low, and
+// looks for its points at the end and its triangles at the start. I-85 is drawn on High only.
+export function addHighways(mesh, key, tier, {mainline, i85}) {
+  return addRoad(tier === 'high' ? addRoad(mesh, i85[key]) : mesh, mainline[key]);
+}
+
+// Ground on top of a retaining wall. It takes its square's own ground paint, so it follows the season with it.
+// Triangles come in the road's units, from 300 m outside the square and 100 m below City's zero.
+// Planting beds stand over a road, so they all take the paint of one lawn instead.
+export function bank(tops, x, z, bed = [], lawn) {
+  const v = [...tops, ...bed];
+  if (bed.length && !lawn) throw Error('Bed without a lawn');
+  if (!v.length || v.length % 9 || !v.every(Number.isInteger)) throw Error('Invalid bank');
+  const count = v.length / 3, p = new Uint16Array(v.length), uv = new Uint16Array(2 * count), n = new Int8Array(v.length);
+  for (let i = 0; i < v.length; i += 3) {
+    const at = [v[i] - 12000, v[i+1] + 8952, v[i+2] - 12000];
+    if (at.some(k => k < 0 || k > 65535)) throw Error('Bank outside its square');
+    p.set(at, i);
+    const [u, w] = i < tops.length ? [x + at[0] / 40, z + at[2] / 40] : lawn;
+    uv.set([Math.round(u) + 30600, 32100 - Math.round(w)], 2 * i / 3);
+  }
+  for (let i = 0; i < v.length; i += 9) {
+    const [a, b, c] = [0, 3, 6].map(k => p.subarray(i + k, i + k + 3));
+    const [d, e, f] = [0, 1, 2].map(k => b[k] - a[k]), [g, h, j] = [0, 1, 2].map(k => c[k] - a[k]);
+    const cross = [e * j - f * h, f * g - d * j, d * h - e * g], size = Math.hypot(...cross);
+    if (!(cross[1] > 0)) throw Error('Bank faces down');
+    for (let k = 0; k < 9; k++) n[i + k] = Math.round(127 * cross[k % 3] / size);
+  }
+  return {p, uv, n};
+}
+
 // The archived board owns the join. Apply its inclusive edge before deriving
 // either topology. The 5 m rim survives simplification, including partial cells.
 export function pinSouth({ heights, normals, paint }, edge) {

@@ -9,9 +9,17 @@ import shapely as sh
 from PIL import Image
 
 from tile_audit import unpack
+from tile_ground import TABLE, far_cover, seats
 from tile_release import digest, LIMIT
 from tile_world import BOARD, coverage
 from tile_strip import STRIP
+
+LAWN = (0xb5, 0xbd, 0x97)     # tile_surface.py's ground
+
+# The squares with I-85. High draws it there in its third and fourth square too, from a mesh of their own.
+I_85 = {'0/40/31', '0/41/30', '0/41/31', '0/42/30'}
+
+RAIL = Path(__file__).parents[2]/'web/src/city/tiles/north-track.ts'
 
 
 def checked(root, ref):
@@ -32,6 +40,10 @@ def audit(root, original):
     mask = {k:list(v) for k,v in coverage(STRIP) if k.startswith('0/')}
     if sorted(mask) != sorted(r['key'] for r in index['rows']):
         raise ValueError('Missing or duplicate strip cell')
+    # Without it City quietly shows Low's square, with I-85 as paint.
+    outer = {r['key'] for r in index['rows'] if r.get('outer')}
+    if outer != I_85:
+        raise ValueError(('Wrong squares with I-85 of their own',sorted(outer ^ I_85)))
 
     records = json.loads(checked(root,index['reservations']))
     sites = {'Buckhead','Lenox','Lindbergh Center'}
@@ -52,9 +64,9 @@ def audit(root, original):
         if rec['site']=='Canterbury Junction' and rec['graded']:
             raise ValueError('Unexpected junction terrain change')
         if rec['part']=='median':
-            median = footprint.buffer(-.1)
-            profile = rec['profile']
-        if rec['part'] in ('yard','westPortal','eastPortal','cut'):
+            if rec['profile'] != TABLE.name:
+                raise ValueError('Wrong ground table')
+        if rec['part'] in ('yard','cut'):
             pads.append((footprint.buffer(-.1),round(rec['gradeM']*40)-12952))
 
     def arrays(spec):
@@ -76,9 +88,11 @@ def audit(root, original):
     shared = {k:arrays(spec)['idx'] for k,spec in index['shared'].items()}
     # Pinned DEM checkpoints on the 5 m grid. The North Line and
     # surface above Lenox must not collapse onto an assumed rail bed.
-    probes = {(2655,-8660):276.5, (2670,-8675):276.8, (3145,-10205):283.5,
-              (2920,-10050):277.4, (2915,-10055):277.4, (3355,-10325):280.8,
-              (3345,-10340):280.8, (2030,-7615):259.7, (2140,-10585):290.8}
+    # The hill put back over the southwest mouth lifts (2920,-10050) by .1. The caps in the
+    # northeast mouth lower the two nodes there by .1 and .2.
+    probes = {(2655,-8660):276.3, (2670,-8675):276.5, (3145,-10205):283.5,
+              (2920,-10050):277.5, (2915,-10055):277.4, (3355,-10325):280.6,
+              (3345,-10340):280.6, (2030,-7615):259.7, (2140,-10585):290.8}
     pairs = joins = 0
     edges = {}
     for row in index['rows']:
@@ -92,23 +106,57 @@ def audit(root, original):
         g,parent,coarse = (arrays(row[k]) for k in ('terrain','fallback','coarse'))
         if row['skyline'] is not None:
             arrays(row['skyline'])
-        if shared[str(width)].max() >= np.prod(shape) or shared['far'+str(width)].max() >= len(coarse['p'])//3:
+        if shared[str(width)].max() >= np.prod(shape) or shared[row.get('far','far'+str(width))].max() >= len(coarse['p'])//3:
             raise ValueError('Out of range topology')
+        # Ground on the retaining walls: inside its square, facing up, and never over a road or track.
+        bank = arrays(row['bank']) if 'bank' in row else None
+        if bank is not None:
+            q = bank['p'].reshape(-1,3).astype('i4') + [40*x,-12952,40*z]
+            up = bank['n'].reshape(-1,3)[:,1]
+            if len(q)%3 or len(bank['uv']) != 2*len(q) or (bank['p'].reshape(-1,3)[:,[0,2]] > [40*width,40*800]).any() or (up <= 0).any():
+                raise ValueError(('Bad wall top',key))
+            uv = bank['uv'].reshape(-1,3,2).astype(int)
+            off = np.abs(uv-np.stack([q[:,0]/40+30600,32100-q[:,2]/40],1).reshape(-1,3,2)).max((1,2)) > .51
+            # A bed takes one lawn's paint. Everything else takes the paint under it.
+            spots = np.unique(uv[off].reshape(-1,2),axis=0)
+            for size in (512,800,1152) if len(spots) else ():
+                image = np.asarray(Image.open(io.BytesIO(checked(root,row['paint'][str(size)]))).convert('RGB'))
+                for u,v in spots:
+                    at = [int((32100-v-z)*size/800),int((u-30600-x)*size/width)]
+                    if (uv[off] != uv[off][:,:1]).any() or min(at) < 0 or max(at) >= size or tuple(image[tuple(at)]) != LAWN:
+                        raise ValueError(('Wall top wears the wrong paint',key,u-30600,32100-v))
         for tier in ('high','low'):
             spec = row[tier]
             m = arrays(spec['mesh'])
-            if spec['decoded'] != spec['mesh']['bytes']+row['terrain']['bytes'] or (
-                    spec['triangles']*3 != len(m['idx'])+len(shared[str(width)])):
+            if spec['decoded'] != spec['mesh']['bytes']+row['terrain']['bytes']+(row['bank']['bytes'] if bank else 0) or (
+                    spec['triangles']*3 != len(m['idx'])+len(shared[str(width)])+(len(bank['p'])//3 if bank else 0)):
                 raise ValueError('Cost mismatch')
+        if 'outer' in row:
+            # Low's square with I-85 in it.
+            m,plain = arrays(row['outer']['mesh']),arrays(row['low']['mesh'])
+            if len(m['idx']) <= len(plain['idx']) or len(m['style']) <= len(plain['style']):
+                raise ValueError(('No I-85 in the outer square',key))
         pos = g['p'].reshape(*shape,3).astype('i4') + [40*x,-12952,40*z]
+        # The road and track levels replace the older median and Lenox portal grades. A node can sit
+        # lower than its own level only to clear the road or track beside it.
+        ceiling,seated,_ = seats(pos[:,:,0]/40,pos[:,:,2]/40)
+        if (pos[:,:,1] > ceiling*4-12952+2.001).any():
+            raise ValueError(('Ground above a road or track',key))
+        if (pos[:,:,1] < ceiling*4-12952-40)[seated].any():
+            raise ValueError(('Ground more than 1 m below its road or track',key))
+        q = coarse['p'].reshape(-1,3).astype('i4')
+        cols = shape[1]
+        over = far_cover(q[:,0]//200+cols*(q[:,2]//200),shared[row.get('far','far'+str(width))].reshape(-1,3),q[:,1]/4,cols,x,z)
+        if over > .01:
+            raise ValueError(('Far ground covers a track',key,over/10))
+        # City refuses to open the strip if these squares' ground changes.
+        held = re.search(r"\['"+key+r"','([0-9a-f]{64})','([0-9a-f]{64})'\]",RAIL.read_text())
+        if held and held.groups() != (row['terrain']['hash'],row['coarse']['hash']):
+            raise ValueError(('Pinned rail ground changed',key))
         for u,v in list(probes):
             if x<=u<r and z<=v<b:
                 if pos[(v-z)//5,(u-x)//5,1] != round(probes.pop((u,v))*40)-12952:
                     raise ValueError(('Civil profile mismatch',u,v))
-        if median.intersects(sh.box(x,z,r,b)):
-            inside = sh.contains_xy(median,pos[:,:,0]/40,pos[:,:,2]/40)
-            grades = np.interp(pos[:,:,2][inside]/40,*zip(*profile))
-            np.testing.assert_allclose(pos[:,:,1][inside],grades*40-12952,atol=2.001)
         for pad,height in pads:
             if pad.intersects(sh.box(x,z,r,b)):
                 inside = sh.contains_xy(pad,pos[:,:,0]/40,pos[:,:,2]/40)
@@ -117,6 +165,7 @@ def audit(root, original):
         uv = g['uv'].reshape(*shape,2)
         tex = {s:np.asarray(Image.open(io.BytesIO(checked(root,row['paint'][str(s)])))) for s in (512,800,1152)}
         checked(root,row['paint']['192'])
+        own = np.asarray(Image.open(io.BytesIO(checked(root,row['outer']['paint'])))) if 'outer' in row else tex[512]
         # The first vertices of the merged fallback are its ground, before the skyline.
         p = parent['p'].reshape(-1,3).astype('i4') + [40*(x-300),-4000,40*(z-300)]
         lookup = {tuple(q):i for i,q in enumerate(p[:len(coarse['p'])//3])}
@@ -127,7 +176,7 @@ def audit(root, original):
                 np.testing.assert_array_equal(coarse[attr].reshape(-1,expected.shape[-1])[ids],expected[sl])
             np.testing.assert_array_equal(parent['n'].reshape(-1,3)[ids],normal[sl])
             values = [pos[sl],normal[sl],uv[sl],parent['c'].reshape(-1,3)[ids]]
-            values += [t[sl] for t in tex.values()]
+            values += [t[sl] for t in tex.values()]+[own[sl]]
             trace = tuple(v.tobytes() for v in values)
             if side in edges:
                 if trace != edges[side]:

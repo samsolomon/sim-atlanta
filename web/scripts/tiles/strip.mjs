@@ -22,6 +22,13 @@ async function packet({hash,bytes},signal){
     return raw;
   }catch(e){if(n||signal?.aborted)throw e;}
 }
+// The mesh and paint of a near square, as City picks them (child() in runtime.ts). High's third and fourth squares
+// wear Low's mesh, but where I-85 runs they have one of their own, with an image that leaves its old paint out.
+export function near(row,slot,tier){
+  const spec=row[slot<2?tier:'low'],outer=tier==='high'&&slot>1&&row.outer;
+  return outer?{...spec,mesh:outer.mesh,paint:outer.paint,decoded:spec.decoded+outer.mesh.bytes-spec.mesh.bytes,
+    triangles:spec.triangles+(outer.mesh.layout.idx[2]-spec.mesh.layout.idx[2])/3}:spec;
+}
 // Do not release reservations or start another generation until even the
 // slower siblings of a failed download have finished using their buffers.
 export async function joined(tasks){
@@ -224,16 +231,16 @@ export function study(ledger,release){
   }
   function plan(row,slot,far){
     const [x,z,end]=row.coverage,width=end-x;
-    const q=slot<2?tier:'low',sharp=!far&&slot<2;
-    const terrain=far?row.coarse:row.terrain,key=far?'far'+width:width;
+    const sharp=!far&&slot<2;
+    const terrain=far?row.coarse:row.terrain,key=far?row.far??'far'+width:width;
     const spec=far?{mesh:row.skyline,decoded:terrain.bytes+(row.skyline?.bytes??0),
-      triangles:(index.shared[key].layout.idx[2]+(row.skyline?.layout.idx[2]??0))/3}:row[q];
-    const size=sharp?spec.width:far?192:512;
+      triangles:(index.shared[key].layout.idx[2]+(row.skyline?.layout.idx[2]??0))/3}:near(row,slot,tier);
+    const size=sharp?spec.width:far?192:512,paint=spec.paint??row.paint[size];
     const bytes=2*spec.decoded+(sharp?0:rgbBytes(size));
     const resident=cost(bytes,spec.triangles,2);
     const request={id:'strip/'+row.key,pinned:true,resident,
-      cost:cost(bytes+4*size*size+row.paint[size].bytes,spec.triangles,2)};
-    return {row,slot,far,x,z,width,key,sharp,terrain,spec,size,request};
+      cost:cost(bytes+4*size*size+paint.bytes,spec.triangles,2)};
+    return {row,slot,far,x,z,width,key,sharp,terrain,spec,size,paint,request};
   }
   function draw({sharp,size,slot,far,row,width,x,z},g,m,bitmap){
     const map=sharp?atlas.clone():canvas(size,size);
@@ -354,7 +361,7 @@ export function study(ledger,release){
           geometry(item.terrain,null,read).then(value=>{g=value;}),
           geometry(ix,null,read).then(value=>{item.index=value.index;}),
           item.spec.mesh&&geometry(item.spec.mesh,null,read).then(value=>{m=value;}),
-          read(row.paint[item.size]).then(data=>createImageBitmap(new Blob([data],{type:'image/png'})))
+          read(item.paint).then(data=>createImageBitmap(new Blob([data],{type:'image/png'})))
             .then(value=>{bitmap=value;})
         ]);
         if(ticket.signal.aborted)continue;
@@ -417,7 +424,7 @@ export function study(ledger,release){
         geometry(terrain,null,read).then(value=>{g=value;}),
         pendingIndex,
         spec.mesh&&geometry(spec.mesh,null,read).then(value=>{m=value;}),
-        read(row.paint[size]).then(data=>createImageBitmap(new Blob([data],{type:'image/png'})))
+        read(item.paint).then(data=>createImageBitmap(new Blob([data],{type:'image/png'})))
           .then(value=>{bitmap=value;}),
       ]);
       if(stamp!==version)return false;

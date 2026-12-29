@@ -1,7 +1,8 @@
-import { Group, type Mesh, type Material, type Object3D } from 'three';
-import { Reader, json, verify, type Backing, type Look, type Ref, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
+import { BufferAttribute, Group, type Mesh, type Material, type Object3D } from 'three';
+import { ExpiredRelease, Reader, json, verify, type Backing, type Look, type Ref, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
+import { releasedBytes, restoreBytes, restorePeak, roadCost, StripRoad } from './strip-road';
 import { railCut } from './north-track';
 import { yieldArmourCoarse } from './armour-ground';
 import { NearTrees, readGrove, treeCap, treeCost, type Grove } from './near-trees';
@@ -40,19 +41,24 @@ function transient(ref: Packet) {
 }
 function bytes(ref: MeshPacket) { return 2 * ref.bytes; }
 
-function child(row: Row, slot: number, far: boolean, tier: Tier) {
+// Its three attributes and the plain index the page makes for it.
+function bankBytes(ref: MeshPacket) { return ref.bytes + 2 * ref.layout.p[2] / 3; }
+
+export function child(row: Row, slot: number, far: boolean, tier: Tier) {
   const width = row.coverage[2] - row.coverage[0];
-  const key = (far ? 'far' : '') + width;
+  const key = far ? row.far ?? 'far' + width : '' + width;
   const detail = row[slot < 2 ? tier : 'low'];
+  const outer = !far && slot > 1 && tier === 'high' ? row.outer : undefined;    // with I-85, which Low does not draw
   const terrain = far ? row.coarse : row.terrain;
-  const mesh = far ? row.skyline : detail.mesh;
+  const mesh = far ? row.skyline : outer?.mesh ?? detail.mesh;
+  const bank = far ? undefined : row.bank;
   const size = far ? 192 : slot < 2 ? detail.width : 512;
-  const paint = row.paint[size];
+  const paint = outer?.paint ?? row.paint[size];
   const image = 4 * size * size;
-  const resident = cost(bytes(terrain) + (mesh ? bytes(mesh) : 0) + image + Math.ceil(image*4/3),
-    (mesh?.layout.idx[2] ?? 0)/3, mesh ? 2 : 1);
-  const extra = image + paint.bytes + (far ? 0 : transient(terrain) + (mesh ? transient(mesh) : 0));
-  return { row, key, terrain, mesh, paint, size, resident, extra };
+  const resident = cost(bytes(terrain) + (mesh ? bytes(mesh) : 0) + (bank ? 2*bankBytes(bank) : 0) + image + Math.ceil(image*4/3),
+    (mesh?.layout.idx[2] ?? 0)/3 + (bank ? bank.layout.p[2]/9 : 0), (mesh ? 2 : 1) + (bank ? 1 : 0));
+  const extra = image + paint.bytes + (far ? 0 : transient(terrain) + (mesh ? transient(mesh) : 0) + (bank ? transient(bank) : 0));
+  return { row, key, terrain, mesh, bank, paint, size, resident, extra };
 }
 
 type Pair = Awaited<ReturnType<Reader['open']>>;
@@ -86,6 +92,7 @@ export class StripRuntime {
     this.trees?.setSeason(day);
     this.day = farCrownDay(day);
     this.atlas?.crowns?.setDay(this.day);
+    this.atlas?.skyline.setDay(this.day);
   }
   private current?: Group;
   armourYard = false;
@@ -130,6 +137,65 @@ export class StripRuntime {
   get backing() { return this.parents; }
   get detail() { return this.current; }
   async rows() { return structuredClone((await this.indices()).strip.rows); }
+  /**
+   * The far road drops its arrays once they are on the graphics card (strip-road.ts), and only then gives their bytes
+   * back. After a lost context it takes its packet again, most likely from the browser's cache, and stays hidden until
+   * it has it. `room` drops optional detail when the ledger is full. `done` asks for detail again, each time the road gives its room back.
+   */
+  watchContext(canvas: EventTarget, { room, done, retryMs = 5000 }: { room?(): void; done?(): void; retryMs?: number } = {}) {
+    canvas.addEventListener('webglcontextlost', () => {
+      const road = this.atlas?.road;
+      // One reload at a time. A second loss before its arrays arrive changes nothing: they go to whichever context is next.
+      if (road?.lost() && this.reloading !== road) void this.reloadRoad(road,room,done,retryMs);
+    }, { signal: this.lifetime.signal });
+  }
+  private reloading?: StripRoad;
+  private async reloadRoad(road: StripRoad, room: (() => void) | undefined, done: (() => void) | undefined, retryMs: number) {
+    const life = this.lifetime.signal, id = 'road-restore';
+    const live = () => !life.aborted && this.atlas?.road === road;
+    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve,ms));
+    let failed = 0;
+    // Detail may have been dropped for this ticket, or refused while it was held. Either way, ask again when it goes.
+    const finish = () => {
+      this.selection.release(id);
+      if (!life.aborted) done?.();
+    };
+    this.reloading = road;
+    try {
+      // The packet it was built from. The index may hold another road for the other tier.
+      const { spec } = road;
+      while (live()) {
+        if (!this.selection.charge(id,cost(restorePeak(spec)))) {
+          // The detail's own reader may take a moment to drain.
+          room?.();
+          if (!this.selection.charge(id,cost(restorePeak(spec)))) { await wait(250); continue; }
+        }
+        const stop = new AbortController(), abort = () => stop.abort();
+        const timer = setTimeout(abort,8000);
+        life.addEventListener('abort',abort,{ once: true });
+        try {
+          // Its own reader: another file's 404 must not keep the road from a packet that may still be in the cache.
+          const get = this.get ?? fetch;
+          const data = await new Reader(failed ? (url,init) => get(url,{ ...init,cache:'reload' }) : this.get).packet(spec,stop.signal);
+          if (!live()) return finish();
+          this.selection.charge(id,cost(restoreBytes(spec)));
+          road.freed = finish;
+          road.restore(data);
+          return;
+        } catch (error) {
+          finish();
+          // This release is gone from the server. The road stays hidden until the page is loaded again.
+          if (error instanceof ExpiredRelease) return;
+        } finally {
+          clearTimeout(timer);
+          life.removeEventListener('abort',abort);
+        }
+        // The next try may drop the detail again, so a server that stays down is asked less and less often.
+        await wait(Math.min(retryMs*2**failed++,60_000));
+      }
+    } catch { finish(); } finally { if (this.reloading === road) this.reloading = undefined; }
+  }
+
   dispose() {
     this.pair = undefined;
     this.lifetime.abort();
@@ -242,9 +308,9 @@ export class StripRuntime {
     }, owner);
   }
 
-  async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>) {
+  async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, compact = false): Promise<void> {
     const { strip } = await this.indices();
-    const plan = overview && this.host.packing ? layout(this.host.packing) : undefined;
+    const plan = overview && this.host.packing ? layout(this.host.packing,!!strip.corners) : undefined;
     const pin = !!plan;
     if (!pin && !this.parents) throw Error('Strip backing unavailable');
     owner?.throwIfAborted();
@@ -257,17 +323,20 @@ export class StripRuntime {
     const rows = overview ? strip.rows : z > strip.mask[3] + 200 ? [] :
       nearest(strip.rows, x, z).slice(0, this.host.packing && this.selection.tier === 'low' ? 2 : 4);
     if (!rows.length) { this.selection.release('children'); return; }
-    const items = rows.map((row,i) => child(row,i,overview,this.selection.tier));
+    const items = rows.map((row,i) => child(row,compact ? i+2 : i,overview,this.selection.tier));
     const keys = [...new Set(items.map(i => i.key))];
     const indices = keys.map(key => strip.shared[key]);
     const image = plan ? 4*plan.width*plan.height : 0;
+    const road = plan && strip.road;
+    const patches = plan?.patches && strip.corners;
     const resident = plan ? sum([
+      road ? roadCost(road) : cost(0),
       cost(replayBytes(plan,strip) + image + Math.ceil(image*4/3) + indices.reduce((n,ix)=>n+ix.bytes,0),0,9),
       ...items.map(({terrain,mesh,key})=>cost(bytes(terrain) + (mesh ? bytes(mesh) : 0) + bytes(strip.shared[key]),
         (strip.shared[key].layout.idx[2]+(mesh?.layout.idx[2] ?? 0))/3,mesh ? 1 : 0)),
     ]) : sum([...items.map(i => i.resident), ...indices.map(ix => cost(bytes(ix))),
       ...items.map(i => cost(0, strip.shared[i.key].layout.idx[2]/3))]);
-    const extra = image + items.reduce((n,i) => n + i.extra + (pin ? i.terrain.bytes + (i.mesh?.bytes ?? 0) : 0), 0) +
+    const extra = (patches ? transient(patches)+800*40*4 : 0) + (road ? transient(road) : 0) + image + items.reduce((n,i) => n + i.extra + (pin ? i.terrain.bytes + (i.mesh?.bytes ?? 0) : 0), 0) +
       indices.reduce((n,i) => n + transient(i), 0) +
       (overview ? strip.overview.bytes + transient(strip.overview) : 0);
     // The R16 handover releases children before charging the host. While
@@ -284,6 +353,10 @@ export class StripRuntime {
       Object.assign(resident,sum([resident,treeCost(count,cap,tier)]));
     }
     const peak = sum([resident, cost(extra)]);
+    // Prefer staging a pair with 512 px paint over a blank frame. Keep
+    // the normal geometry, including the complete tree and lamp suffix.
+    if (!overview && !compact && strip.road && tier==='low' && this.current && !this.selection.fits(peak))
+      return this.select(x,z,false,owner,reserve,true);
     if (pin && reserve) await reserve(peak);
     await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async signal => {
       const group = new Group();
@@ -325,7 +398,7 @@ export class StripRuntime {
           return verify(ref, bundle.slice(offset, offset+ref.bytes));
         };
         const stage = async (item: ReturnType<typeof child>, slot: number) => {
-          const { row, terrain, mesh, paint, key, size } = item;
+          const { row, terrain, mesh, bank, paint, key, size } = item;
           const [data, png, masses] = await together([read(terrain), read(paint), ...(mesh ? [read(mesh)] : [])]);
           this.reader.active(signal);
           const g = geometry(terrain, data, sharedIndices[keys.indexOf(key)]);
@@ -355,6 +428,13 @@ export class StripRuntime {
             const paintSlot = this.host.paint(structuredClone(row), bitmap, slot, overview);
             release.push(() => paintSlot.release());
             place(group, row, g, paintSlot.material, true);
+            if (bank) {
+              const order = new BufferAttribute(Uint16Array.from({ length: bank.layout.p[2]/3 }, (_, i) => i), 1);
+              const top = geometry(bank, await read(bank), order);
+              release.push(() => top.dispose());
+              this.reader.active(signal);
+              place(group, row, top, paintSlot.material, true).name = 'bank/'+row.key;
+            }
           } finally { bitmap.close(); }
         };
         const concurrency = atlas ? 1 : 4;
@@ -363,9 +443,23 @@ export class StripRuntime {
         this.reader.active(signal);
         // Peak already includes the original packets plus a CPU and GPU
         // copy. Release only draws actually combined after validation.
-        const saved = atlas?.skyline.pack(group) ?? 0;
+        const saved = atlas?.skyline.pack(group,rows) ?? 0;
         if (atlas) for (const mesh of group.children as Mesh[]) release.push(() => mesh.geometry.dispose());
+        if (atlas && patches) {
+          const data = await this.reader.packet(patches,signal);
+          const image = await createImageBitmap(new Blob([data],{type:'image/png'}));
+          try { atlas.paintCorners(image,strip.rows); } finally { image.close(); }
+        }
         atlas?.publish(group);
+        if (atlas && road) {
+          const data = await this.reader.packet(road,signal);
+          const drawn = atlas.road = new StripRoad(road,data,strip.rows,this.host.masses);
+          drawn.freed = () => {
+            drawn.freed = undefined;
+            if (this.atlas === atlas) this.selection.lower('strip-base',releasedBytes(road));
+          };
+          group.add(atlas.road.mesh);
+        }
         await this.host.upload(group, signal);
         const measured = { ...resident, draws: resident.draws-saved };
         return { value: undefined, measured, dispose, attach: () => {
@@ -373,6 +467,7 @@ export class StripRuntime {
           if (pin) {
             this.atlas = atlas;
             atlas?.crowns?.setDay(this.day);
+            atlas?.skyline.setDay(this.day);
             this.host.root.add(group);
             this.parents = group;
             return;

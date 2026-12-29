@@ -54,7 +54,7 @@ The lab lid is drawn at the assumed 303.6 floor, so the visible gap in the study
 | Copings | Thin dark metal edge on every roof | Dark sides, pale roof, on the existing coping block | 0.55 m height |
 | East and North bases | Pale concrete with two rows of recessed windows. The panel below the ridge is blank | Library `precast`, 303.4 to 310.5 | Top, scaled from the dusk photo. Bay counts and window sizes |
 | Courtyard entrance | Tall lobby glass between concrete piers, a concrete beam, a glazed band, then the slope | Six bays on the South Tower's north side | Bay count, 1.8 m piers, canopy height. Courtyard ground is 295.9 to 296.3 in the survey |
-| North mouths | Pale lintel, deeper beam above, planter hedge on the edge | Beam face and hedges. The lintel is unchanged | Beam and hedge heights |
+| North mouths | Pale lintel, deeper beam above, planter hedge on the edge | Beam face and hedges. The hedges wear the lawn paint and turn with the season and snow in City. The lintel is unchanged | Beam and hedge heights |
 | South mouths | Open garage decks that turn the corner | Dark deck bands continued along both sides, High only | Deck spacing, from the first massing |
 | Tunnel light | Amber lamp line on one wall | Lamp line and a fading amber glow inside the clipped recess, night only | Position and brightness |
 
@@ -106,6 +106,8 @@ I found no reliable full-night photo of the towers or a close night view of eith
 **The atrium glass.** It has no floor of its own. Its three outer walls stand on the tower base, which runs down past the drawn ground. A test follows all three walls from the ground to the glass on both terrain tiers.
 
 ## Night panes
+
+**In City (29 December 2026)** the glass also carries the strip buildings' office windows after dark. See [the City handoff](../../handoffs/financial-center-city.md). The lab is unchanged.
 
 Each lit group is one glazing row on a 3.7 m floor: 1.55 m of light in a 1.85 m row. The earlier panes were 3.34 m tall. That was one floor, but it filled two rows of the grid, so it read as two. Treating one row as window and one as spandrel is estimated.
 

@@ -9,7 +9,7 @@ import { runSync, type Build } from '../core/slice';
  */
 import underpassFloors from '../../../pipeline/prototypes/connector-footprint/underpass-floors.json';
 import { conformCutEdgesSteps } from './conform-cut-edges';
-import { slotPlanes, splitConvex, subtractSlot, type OpenSlot } from './openings';
+import { slotPlanes, ClipScratch, splitConvex, subtractSlot, type OpenSlot } from './openings';
 
 export type JoiningEdge = { x: number; minZ: number; maxZ: number } | { z: number; minX: number; maxX: number };
 export type TerrainJoins = JoiningEdge | JoiningEdge[];
@@ -89,7 +89,8 @@ type Footprint = ReturnType<typeof yieldPlanes>;
 export function footprintContains(y: Footprint, x: number, z: number, eps: number) {
   const margin = y.reach === Infinity ? Infinity : y.reach * eps + 1e-6;
   if (x < y.minX - margin || x > y.maxX + margin || z < y.minZ - margin || z > y.maxZ + margin) return false;
-  return y.planes.every(plane => plane(x, 0, z) >= -eps);
+  for (let i = 0; i < y.planes.length; i++) if (!(y.planes[i](x, 0, z) >= -eps)) return false;
+  return true;
 }
 
 /** Whether a face lies wholly outside a footprint's box, so the footprint cannot split it. Asking
@@ -232,12 +233,19 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     // A local carve starts from the previous mesh: its vertices stay (untouched blocks keep using
     // them), and the touched blocks' faces are rebuilt onto them, new vertices appended.
     const plain = (a: ArrayLike<number>) => { const out = new Array<number>(a.length); for (let i = 0; i < a.length; i++) out[i] = a[i]; return out; };
-    const pos: number[] = local ? plain(local.prev.pos) : [], uv: number[] = local ? plain(local.prev.uv) : [], indices: number[] = [];
+    // A dense R16 carve already needs about a grid of vertices. Reserve it
+    // once instead of growing and copying both arrays throughout the pass.
+    const reserve = fine ? heights.length : 0;
+    const pos = local ? plain(local.prev.pos) : new Array<number>(reserve * 3);
+    const uv = local ? plain(local.prev.uv) : new Array<number>(reserve * 2);
+    const indices = new Array<number>(reserve * 6);
+    let vertices = local ? pos.length / 3 : 0, written = 0;
     const remap = local ? local.prev.remap.slice() : new Int32Array(heights.length).fill(-1);
     const add = (x: number, y: number, z: number) => {
-      const i = pos.length / 3;
-      pos.push(x, y, z);
-      uv.push((x - bounds.minX) / (bounds.maxX - bounds.minX), (bounds.maxZ - z) / (bounds.maxZ - bounds.minZ));
+      const i = vertices++;
+      pos[3*i] = x; pos[3*i+1] = y; pos[3*i+2] = z;
+      uv[2*i] = (x - bounds.minX) / (bounds.maxX - bounds.minX);
+      uv[2*i+1] = (bounds.maxZ - z) / (bounds.maxZ - bounds.minZ);
       return i;
     };
     // Restrict polygon clipping to blocks touched by an explicitly supplied opening.
@@ -321,7 +329,11 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
       if (j === undefined) lowered.set(i, j = add(x, f, z));
       return j;
     };
-    const emit = (f: number[]) => { for (let j = 1; j + 1 < f.length; j++) indices.push(f[0], f[j], f[j + 1]); };
+    const emit = (f: number[]) => {
+      for (let j = 1; j + 1 < f.length; j++) {
+        indices[written++] = f[0]; indices[written++] = f[j]; indices[written++] = f[j + 1];
+      }
+    };
     // Face-against-footprint tests since the last yield: a dense block costs far more than a plain row.
     let work = 0;
     let blockSlots: ReturnType<typeof slotPlanes>[] | undefined;
@@ -329,17 +341,23 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
     // One triangle can meet hundreds of footprints; past this many in its block, clipping it is a
     // build of its own that pauses between them. Fewer are clipped at once, at no generator's cost.
     const CROWDED = 64;
+    const scratch = new ClipScratch();
+    const firstFaces: number[][] = [];
     const tri = (a: number, b: number, c: number) => {
       const ia = vertex(a), ib = vertex(b), ic = vertex(c);
       if (!blockSlots && !blockYields) {
-        indices.push(ia, ib, ic);
+        indices[written++] = ia; indices[written++] = ib; indices[written++] = ic;
         return undefined;
       }
-      let faces = [[ia, ib, ic]];
-      for (const slot of blockSlots ?? []) faces = faces.flatMap(f => subtractSlot(f, slot.planes, pos, add));
+      scratch.reset();
+      const triangle = scratch.face();
+      triangle.push(ia, ib, ic);
+      firstFaces[0] = triangle;
+      let faces = firstFaces;
+      if (blockSlots) for (const slot of blockSlots) faces = faces.flatMap(f => subtractSlot(f, slot.planes, pos, add));
       if (blockYields && blockYields.length > CROWDED) return clipCrowded(faces, blockYields, ia, ib, ic);
-      for (const y of blockYields ?? []) faces = clipBy(faces, y, ia, ib, ic);
-      for (const f of faces) emit(f);
+      if (blockYields) for (let i = 0; i < blockYields.length; i++) faces = clipBy(faces, blockYields[i], ia, ib, ic);
+      for (let i = 0; i < faces.length; i++) emit(faces[i]);
       return undefined;
     };
     function* clipCrowded(faces: number[][], footprints: ReturnType<typeof yieldPlanes>[], ia: number, ib: number, ic: number): Build<void> {
@@ -355,15 +373,27 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
       // splitConvex can allocate temporary intersections before rejecting a face.
       // Keep a tee's extended clip lines off the neighbouring board rim.
       if (y.grade && (
-        [ia,ib,ic].every(i => pos[3*i] < y.minX) || [ia,ib,ic].every(i => pos[3*i] > y.maxX) ||
-        [ia,ib,ic].every(i => pos[3*i+2] < y.minZ) || [ia,ib,ic].every(i => pos[3*i+2] > y.maxZ)
+        Math.max(pos[3*ia], pos[3*ib], pos[3*ic]) < y.minX || Math.min(pos[3*ia], pos[3*ib], pos[3*ic]) > y.maxX ||
+        Math.max(pos[3*ia+2], pos[3*ib+2], pos[3*ic+2]) < y.minZ || Math.min(pos[3*ia+2], pos[3*ib+2], pos[3*ic+2]) > y.maxZ
       )) return faces;
-      return faces.flatMap(f => {
-        if (apartFromFootprint(y, pos, f)) return [f];
-        const { inside, outside } = splitConvex(f, y.planes, pos, add);
-        if (!inside) return outside;
-        const low = inside.map(lower);
-        if (low.every((j, k) => j === inside[k])) return [...outside, inside];
+      // Most footprints miss. Keep the original list until a face actually changes.
+      let result: number[][] | undefined;
+      for (let i = 0; i < faces.length; i++) {
+        const f = faces[i];
+        if (apartFromFootprint(y, pos, f)) { result?.push(f); continue; }
+        const { inside, outside } = splitConvex(f, y.planes, pos, add, scratch);
+        if (!inside && outside.length === 1 && outside[0] === f) { result?.push(f); continue; }
+        result ??= faces.slice(0, i);
+        result.push(...outside);
+        if (!inside) continue;
+        const low = scratch.face();
+        let changed = false;
+        for (let k = 0; k < inside.length; k++) {
+          const v = lower(inside[k]);
+          low.push(v);
+          if (v !== inside[k]) changed = true;
+        }
+        if (!changed) { result.push(inside); continue; }
         emit(low);
         // Skirt each footprint edge where the inside dropped, seen from either side.
         for (let k = 0; k < inside.length; k++) {
@@ -385,15 +415,15 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
             emit(y.crisp ? face.map(v => add(pos[3*v], pos[3*v+1], pos[3*v+2])) : face);
           }
         }
-        return outside;
-      });
+      }
+      return result ?? faces;
     }
     const batch = fine ? 128 : 2 * blockCols;
     for (let k = 0; k < detail.length; k++) {
       if (k % batch === batch - 1 || work > workPerStep) { yield 'ground rows'; work = 0; }
-      starts[k] = indices.length;
+      starts[k] = written;
       if (local && !local.blocks.has(k)) {
-        for (let t = local.prev.starts[k]; t < local.prev.starts[k + 1]; t++) indices.push(local.prev.indices[t]);
+        for (let t = local.prev.starts[k]; t < local.prev.starts[k + 1]; t++) indices[written++] = local.prev.indices[t];
         continue;
       }
       // A patched block: its faces as the pipeline clipped them, where nothing but the patch's own
@@ -414,7 +444,7 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
           }
           return v;
         };
-        for (let t = 0; t < taken.faces.length; t++) indices.push(corner(taken.faces[t]));
+        for (let t = 0; t < taken.faces.length; t++) indices[written++] = corner(taken.faces[t]);
         patchStats.adopted++;
         continue;
       }
@@ -459,7 +489,9 @@ export function* tessellateSteps(spec: SurfaceSpec, heights: Float32Array, quali
         }
       }
     }
-    starts[detail.length] = indices.length;
+    pos.length = vertices * 3;
+    uv.length = vertices * 2;
+    indices.length = starts[detail.length] = written;
     if (patch?.capture) {
       const nodeOf = new Map<number, number>(), loweredOf = new Map<number, number>();
       for (let n = 0; n < remap.length; n++) if (remap[n] >= 0) nodeOf.set(remap[n], n);
@@ -726,7 +758,9 @@ export function vertexNormals(pos: ArrayLike<number>, indices: ArrayLike<number>
     const cx = pos[c], cy = pos[c + 1], cz = pos[c + 2];
     const ux = cx - bx, uy = cy - by, uz = cz - bz, vx = ax - bx, vy = ay - by, vz = az - bz;
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    for (const k of [a, b, c]) { n[k] += nx; n[k + 1] += ny; n[k + 2] += nz; }
+    n[a] += nx; n[a + 1] += ny; n[a + 2] += nz;
+    n[b] += nx; n[b + 1] += ny; n[b + 2] += nz;
+    n[c] += nx; n[c + 1] += ny; n[c + 2] += nz;
   }
   for (let k = 0; k < n.length; k += 3) unitNormal(n, k);
   return n;
@@ -754,7 +788,9 @@ export function* vertexNormalsSteps(pos: ArrayLike<number>, indices: ArrayLike<n
     const cx = pos[c], cy = pos[c + 1], cz = pos[c + 2];
     const ux = cx - bx, uy = cy - by, uz = cz - bz, vx = ax - bx, vy = ay - by, vz = az - bz;
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    for (const k of [a, b, c]) { n[k] += nx; n[k + 1] += ny; n[k + 2] += nz; }
+    n[a] += nx; n[a + 1] += ny; n[a + 2] += nz;
+    n[b] += nx; n[b + 1] += ny; n[b + 2] += nz;
+    n[c] += nx; n[c + 1] += ny; n[c + 2] += nz;
   }
   yield label;
   for (let k = 0; k < n.length; k += 3) {

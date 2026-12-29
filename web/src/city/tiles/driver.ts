@@ -4,6 +4,7 @@ import { eastRowSeen } from '../stream/east-view';
 import { eastRowUnder, eastSeamPair } from '../stream/residency';
 import { StreamCity, type StreamHost } from '../stream/stream-city';
 import { cost, type Selection } from './selection';
+import { streetCost } from './street';
 import { trace } from './trace';
 
 type Point = { x: number; z: number };
@@ -182,9 +183,11 @@ export class Driver {
   private blocked(id: string) {
     const prior = this.refused.get(id);
     if (prior === undefined) return false;
-    if (id === 'east-s2' && (this.host.standsOn!(id,this.crossing.pending() ?? this.host.target!()) || this.host.needed(id)))
-      return !this.ledger.fitsAfterRelease('children',this.peak(id));
-    return id === 'r16' ? !this.ledger.fitsAfterRelease('children',this.peak(id)) : prior === this.state();
+    if (id === 'r16' || (id === 'east-s2' &&
+        (this.host.standsOn!(id,this.crossing.pending() ?? this.host.target!()) || this.host.needed(id))))
+      return !this.ledger.fitsAfterRelease('children',this.peak(id),
+        {id:'street',cost:streetCost(this.ledger.tier,false)});
+    return prior === this.state();
   }
   tick(t: number) {
     if (this.opening || t - this.last < 200) return;

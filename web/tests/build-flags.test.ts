@@ -8,13 +8,20 @@ const root = new URL('../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
 const count = (code: string, pattern: RegExp) => code.match(pattern)?.length ?? 0;
 
+const servers = readdirSync(new URL('tests/', root)).filter(f => f.endsWith('.test.ts') && f !== 'build-flags.test.ts')
+  .map(f => ({ f, code: read('tests/' + f) })).filter(({ code }) => /\bcreateServer\(/.test(code));
+
 it('gives every browser test server the shared build flags', () => {
-  const servers = readdirSync(new URL('tests/', root)).filter(f => f.endsWith('.test.ts') && f !== 'build-flags.test.ts')
-    .map(f => ({ f, code: read('tests/' + f) })).filter(({ code }) => /\bcreateServer\(/.test(code));
   expect(servers.length).toBeGreaterThan(10);
   // A server that reads vite.config.ts gets the flags from there.
   const missing = servers.filter(({ code }) => count(code, /configFile:\s*false/g) !== count(code, /define:\s*buildFlags\b/g));
   expect(missing.map(({ f }) => f), 'start Vite with configFile: false but without define: buildFlags').toEqual([]);
+});
+
+it('starts every browser test server on a free port', () => {
+  // port: 0 is not free either: Vite reads it as unset and starts from 5173.
+  const fixed = servers.filter(({ code }) => count(code, /\bcreateServer\(/g) !== count(code, /server: await localServer\(/g));
+  expect(fixed.map(({ f }) => f), 'use server: await localServer()').toEqual([]);
 });
 
 it('lists every flag the app declares, and vite.config.ts uses the list', () => {

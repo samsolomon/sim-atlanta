@@ -29,6 +29,7 @@ function files(path: string): string[] {
 /** sha256 over the sources' repo paths and contents, in path order (first 16 hex digits). */
 export function groundBakeCode(roots = ROOTS, base = repo) {
   const h = createHash('sha256');
+  if (process.env.CITY_ATLANTIC_DECK === '1') h.update('atlantic-deck-on');
   const list = roots.flatMap(r => files(relative(repo, join(base, r)))).sort();
   for (const f of list) { h.update(relative(base, f)); h.update('\0'); h.update(readFileSync(f)); h.update('\0'); }
   return h.digest('hex').slice(0, 16);

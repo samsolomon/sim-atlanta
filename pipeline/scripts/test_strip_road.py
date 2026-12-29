@@ -1,0 +1,93 @@
+"""Small fixtures for the optional Buckhead corridor overlay."""
+import gzip
+import json
+import subprocess
+import unittest
+from types import SimpleNamespace
+
+import numpy as np
+
+from PIL import Image
+
+from strip_road import ROOT, conflicts, packet, paint_roofs, strip_old, surface
+from tile_finish import FLAT, linear
+
+
+class RoadOverlayTest(unittest.TestCase):
+    def test_roof_crosses_chart_boundary(self):
+        ring = [[u, 7, v] for u, v in [(95, 5), (110, 5), (110, 18), (95, 18)]]
+        roofs = [[ring, 0, [0]*3+linear(FLAT[0]), [], 0]]
+        for left, scale, x in [(0, 1, 99), (100, 1.6, 0)]:
+            image = Image.new('RGB', (int(100*scale), 100))
+            paint_roofs(image, roofs, left, 0, scale)
+            self.assertEqual(image.getpixel((x, 7)), tuple(bytes.fromhex(FLAT[0])))
+            self.assertEqual(image.getpixel((x, 20)), (0, 0, 0))
+
+    def test_interior_hump(self):
+        # All three asphalt vertices clear the ground. A terrain vertex
+        # inside the inclined road still breaches the required 5 cm gap.
+        mesh = SimpleNamespace(points=np.array([[0., 0], [4., 0], [0., 4], [1., 1]]),
+                               simplices=np.array([[0, 1, 3], [1, 2, 3], [2, 0, 3]]))
+        tread = np.array([[[0., 10, 0], [4., 14, 0], [0., 10, 4]]])
+        y = np.array([8., 12, 8, 10])
+        points, _, _, over = conflicts(mesh, y, tread, None)
+        self.assertTrue(len(points))
+        np.testing.assert_allclose(points, 1)
+        np.testing.assert_allclose(over, 1)
+        y[3] -= 1
+        self.assertFalse(len(conflicts(mesh, y, tread, None)[0]))
+
+    def test_exact_road_prefix_only(self):
+        old = {'v': list(range(27)), 'idx': [0, 1, 2]}
+        mesh = {'idx': np.array([3, 4, 5, 0, 1, 2]), 'style': np.zeros(6)}
+        for key, values in zip('pnc', np.hsplit(np.arange(27).reshape(3, 9), 3)):
+            mesh[key] = np.r_[np.zeros(9), values.ravel()]
+        result = strip_old(mesh, old)
+        np.testing.assert_equal(result['idx'], [0, 1, 2])
+        np.testing.assert_equal(result['c'], np.zeros(9))
+        for field, index in [('p', -1), ('idx', 0), ('idx', -1)]:
+            with self.subTest(field=field, index=index), self.assertRaises(ValueError):
+                wrong = {k: a.copy() for k, a in mesh.items()}
+                wrong[field][index] += 1
+                strip_old(wrong, old)
+
+    def test_the_bake_leaves_ga_400_where_the_overlay_looks_for_it(self):
+        # The bake's own order, on the packed roads, over a square that already holds a building.
+        script = '''import {readFileSync} from 'node:fs';import {gunzipSync} from 'node:zlib';import {addHighways,addRoad} from './web/scripts/tiles/compact.mjs';
+        const roads=Object.fromEntries(['mainline','i85'].map(n=>[n,JSON.parse(gunzipSync(readFileSync(`pipeline/prototypes/ga400/${n}.json.gz`)))]));
+        const house=()=>({p:Uint16Array.from({length:18},(_,i)=>i+1),n:new Int8Array(18).fill(5),c:new Uint8Array(18).fill(9),style:new Int8Array(6).fill(3),base:new Int16Array(6).fill(4),idx:Uint16Array.of(0,1,2,3,4,5)});
+        const plain=m=>Object.fromEntries(Object.entries(m).map(([k,a])=>[k,Array.from(a)]));
+        const out={};for(const key of new Set([...Object.keys(roads.mainline),...Object.keys(roads.i85)]))
+          out[key]={low:plain(addHighways(house(),key,'low',roads)),high:plain(addHighways(house(),key,'high',roads)),house:plain(house()),i85:plain(addRoad(house(),roads.i85[key]))};
+        process.stdout.write(JSON.stringify(out));'''
+        run = subprocess.run(['node', '--input-type=module', '-e', script], cwd=ROOT, text=True, capture_output=True, timeout=60)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        old = json.loads(gzip.decompress((ROOT/'pipeline/prototypes/ga400/mainline.json.gz').read_bytes()))
+        both = 0
+        for key, some in json.loads(run.stdout).items():
+            for tier, left in (('low', 'house'), ('high', 'i85')):
+                got = strip_old({k: np.array(a) for k, a in some[tier].items()}, old.get(key))
+                for k, a in some[left].items():
+                    np.testing.assert_array_equal(got[k], a, f'{key} {tier} {k}')
+            both += key in old and len(some['i85']['idx']) > len(some['house']['idx'])
+        self.assertGreater(both, 0)          # 0/41/30 and its neighbours carry both roads
+
+    def test_pale_decks_are_road_at_both_scales(self):
+        # The street decks over GA 400 are pale concrete, not asphalt.
+        parts = [packet(p) for p in json.loads(gzip.decompress((ROOT/'pipeline/prototypes/ga400/mainline.json.gz').read_bytes())).values()]
+        far = json.loads(subprocess.run(['node', ROOT/'web/scripts/tiles/road-indices.mjs'], input=json.dumps(parts), text=True, capture_output=True, timeout=45, check=True).stdout)
+        kept = beams = 0
+        for part, ix in zip(parts, far):
+            v = np.array(part['vertices'])
+            near, thin = (v[np.array(k).reshape(-1, 3)] for k in (part['indices'], ix))
+            decks = lambda t: {tuple(map(tuple, f[:, :3])) for f in t[(t[:, 0, 6] == 108) & (t[:, 0, 4] > 0)]}
+            self.assertLessEqual(decks(near), decks(thin))
+            kept += len(decks(near))
+            self.assertFalse((thin[:, 0, 6] == 148).any())
+            beams += np.count_nonzero(near[:, 0, 6] == 148)
+            # And the ground is checked against them.
+            t = near[np.isin(near[:, 0, 6], (23, 108, 92)) & (near[:, 0, 4] > 0), :, :3]
+            a, b = t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]
+            self.assertEqual(len(surface(part)), np.count_nonzero(a[:, 0]*b[:, 2] != a[:, 2]*b[:, 0]))
+        self.assertGreater(beams, 500)      # the open beams at Lenox Road stay close only
+        self.assertGreater(kept, 20)

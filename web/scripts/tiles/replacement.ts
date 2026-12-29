@@ -24,7 +24,8 @@ export function replacement(id:string,replace:(a:string,b:string)=>void){
     replace('    if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) perf.shadowUpdate();',`    const deferDepth=tilesEnabled&&!firstFrame&&renderer.shadowMap.enabled&&renderer.shadowMap.needsUpdate;
     if(deferDepth)renderer.shadowMap.needsUpdate=false;
     if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) perf.shadowUpdate();`);
-    replace('    whiteModel?.after();','    if(deferDepth)renderer.shadowMap.needsUpdate=true;\n    whiteModel?.after();');
+    replace('    if (!warmBeforeColour) whiteModel?.after();',
+      '    if(deferDepth)renderer.shadowMap.needsUpdate=true;\n    if (!warmBeforeColour) whiteModel?.after();');
     replace("eastEvicts: ['r16', 'summerhill-north', ...square.eastRows],",
       "eastEvicts: tilesEnabled?undefined:['r16', 'summerhill-north', ...square.eastRows],");
     replace('whiteIn: id => mosaic.whiteStands.has(id as never),',
@@ -72,7 +73,7 @@ export function replacement(id:string,replace:(a:string,b:string)=>void){
     replace('if (!square && !standsFree(direction) && !mounted.has',`if (!square && !(independent(direction)||(tilesEnabled&&direction==='brookwood-station')) && !standsFree(direction) && !mounted.has`);
     replace('if (dependant) throw Error(', 'if (dependant && !independent(dependant)) throw Error(');
     replace('const host = mounted.get(other) as TrafficArea | undefined;', 'const host = neighbor(id,other,mounted.get(other)) as TrafficArea | undefined;');
-    replace('const city = (isWhiteRow(id)', 'const city = ownerFloors(id,(isWhiteRow(id)');
+    replace('const joined = (isWhiteRow(id)', 'const joined = ownerFloors(id,(isWhiteRow(id)');
     replace('}, mapped);', '}, mapped));');
     return "import {independent,neighbor,ownerFloors} from '../../scripts/tiles/selection';";
   }

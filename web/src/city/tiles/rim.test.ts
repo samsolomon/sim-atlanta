@@ -3,6 +3,10 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
 import { expect, it } from 'vitest';
+import join85 from '../../../../pipeline/prototypes/ga400/i85-join.json';
+import { farI85 } from '../../terrain/i85-viaduct';
+import type { P2 } from '../../vignette/geom';
+import type { TerrainCity } from '../../terrain/transport-data';
 import { farGroundAt, farRow, farWindows, installFarRim } from '../east-far';
 import { decodeEastFar } from '../east-far-data';
 import type { PlaceholderAreaData } from '../placeholder-data';
@@ -98,6 +102,36 @@ it.each([['r16',-1000,1800],['east-s1',1800,3500]] as const)('meets all of %s wi
   heights[0] = -1.2;
   heights[heights.length-1] = 2.3;
   edge(data,new Uint8Array(),heights);
+});
+// East S1's far form carries the I-85 viaduct after its skirt: fitting the rim must leave it whole.
+it.each(['ready first', 'published later'])('fits the rim round a mesh appended after the skirt, rim %s', order => {
+  const bounds = { minX: 1800, maxX: 3500, minZ: -6500, maxZ: -6460 }, cols = 44;
+  const data: PlaceholderAreaData = {
+    area:{id:'east-s1',ox:bounds.minX,oz:bounds.minZ,bottomY:-150,bounds,ground:{step:40,cols,rows:2}, buildings:0,ringVerts:0,roofTris:0},
+    ground:new Int16Array(cols*2),ringN:new Uint8Array(),y:new Int16Array(),xz:new Int16Array(),roof:new Uint8Array(),
+  };
+  const heights = Float32Array.from({length:341},(_,i)=>Math.sin(i));
+  const roads = Object.values(join85.ways).map(way => ({ cls:'motorway', bridge:true,
+    pts: way.levels.filter(p => p[0] > 1800 && p[1] > join85.z).map(p => [p[0], p[1]] as P2) }));
+  const bridge = farI85({ bounds, roads } as unknown as TerrainCity, 323.8)!;
+  const form = (join?: Float32Array, extra?: BufferGeometry) =>
+    farRow({ ...data, join }, new Uint8Array(), bounds, undefined, undefined, extra).masses;
+  const alone = form(heights);
+  let merged: BufferGeometry;
+  if (order === 'ready first') merged = form(heights, bridge);
+  else {
+    const early = farRow(data, new Uint8Array(), bounds, undefined, undefined, bridge);
+    installFarRim(early, data, heights, bounds);
+    merged = early.masses;
+  }
+  const n = alone.attributes.position.count, m = alone.index!.count;
+  for (const key of Object.keys(alone.attributes)) {
+    expect(merged.attributes[key].array.subarray(0, alone.attributes[key].array.length)).toEqual(alone.attributes[key].array);
+    expect(merged.attributes[key].array.subarray(alone.attributes[key].array.length)).toEqual(bridge.attributes[key].array);
+  }
+  expect(merged.index!.count).toBe(m + bridge.index!.count);
+  expect(Array.from(merged.index!.array.subarray(0, m))).toEqual(Array.from(alone.index!.array));
+  expect(Array.from(merged.index!.array.subarray(m))).toEqual(Array.from(bridge.index!.array, i => i + n));
 });
 it('rejects missing and inconsistent cover samples',()=>{
   const a = tile(-1000,new Uint16Array([0,10000,32000]));

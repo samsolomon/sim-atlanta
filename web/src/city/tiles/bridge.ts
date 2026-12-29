@@ -1,4 +1,4 @@
-import { DoubleSide, Group, Mesh, MeshLambertMaterial, Plane, Vector3 } from 'three';
+import { DoubleSide, Group, Mesh, MeshLambertMaterial, Plane, Vector3, type Material } from 'three';
 import { patchFacades } from '../../materials/facade';
 import type { StripHost } from '../strip-camera';
 import type { StreamHost } from '../stream/stream-city';
@@ -11,9 +11,13 @@ import { paintCover, type CoverStyle } from './paint';
 import { decodePlaceholder, eastPlaceholderFile, southPlaceholderFile } from '../placeholder-data';
 import { packing, paintChild } from './atlas';
 import { checkRailTerrain } from './north-track';
-import { railTriangles } from './north-batches';
+import { lowRailTriangles, railTriangles } from './north-batches';
 import { northWay } from './north-way';
 import { armourCost, type ArmourOptions } from './armour-draw';
+import { stripLandmarks } from './strip-landmarks';
+import { StripLandmark } from './strip-landmark';
+import { streetHeight } from './street-height';
+import { reserveStreet, streetCost, type StreetPlan } from './street';
 import { readRim } from './rim';
 import { trace } from './trace';
 
@@ -35,7 +39,8 @@ export function sharedCost(look: Look, tier: Tier) {
   // Extra 360 KiB for the larger way with half-float colours, plus
   // staging, lamp ranges and berth anchors within a 512 KiB reservation.
   return cost((792+512)*1024 + pending + 901*4 + 4*rim*(32+6) + c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
-    railTriangles + rim + c.triangles! + largest('triangles') + 150024, c.separateDraws! + 2 + 32 + 1 + 3 + 2 + 2);
+    (tier === 'low' ? lowRailTriangles : railTriangles) + rim + c.triangles! + largest('triangles') + 150024,
+    c.separateDraws! + 2 + 32 + 1 + 3 + 2 + 2);
 }
 
 // Host upload sees all three kinds before publication: shared masses, the
@@ -63,6 +68,8 @@ export class WetMaterials {
 }
 
 export class Bridge implements StripHost {
+  readonly streets: Partial<Record<'midtown' | 'connector', StreetPlan>> = {};
+  private get hasTraffic() { return !!(this.streets.midtown?.courses.length || this.streets.connector?.courses.length); }
   readonly distant = new DistantMasses();
   // Only synchronous, reversible work can use this frame's margin. A job
   // that can outlive a turn must still pass Selection with every row present.
@@ -76,6 +83,8 @@ export class Bridge implements StripHost {
   driver?: Driver;
   private controller?: AbortController;
   private retry?: ReturnType<typeof setTimeout>;
+  /** The last try for these squares failed, and none is under way. */
+  private missed = false;
   private north = false;
   private desired?: { x: number; z: number };
   private opening = true;
@@ -123,6 +132,10 @@ export class Bridge implements StripHost {
     if (id !== 'downtown' && !this.styles.has(id)) this.repaint.set(id,apply);
   }
   way?: ReturnType<typeof northWay>;
+  private landmarks: StripLandmark[] = [];
+  private disposeLandmarks() {
+    for (const landmark of this.landmarks.splice(0)) landmark.dispose();
+  }
   async prepare() {
     const runtime = this.runtime;
     try {
@@ -138,18 +151,29 @@ export class Bridge implements StripHost {
       const armour:ArmourOptions|undefined = runtime.packed && study!=='off' ? {tier,pilot:study==='pilot'} : undefined;
       runtime.armourYard = !!armour && !armour.pilot;
       const extra=armour && armourCost(armour);
-      const shared = sum([sharedCost(look,tier),extra ? cost(extra.bytes,extra.triangles) : cost(0)]);
+      // Far forms stay with the strip; each near form reserves its own room on approach.
+      const landmarks = stripLandmarks(tier);
+      if (typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__
+        && new URLSearchParams(location.search).get('cars') === 'off') for (const spec of landmarks) delete spec.cars;
+      const shared = sum([sharedCost(look,tier),extra ? cost(extra.bytes,extra.triangles) : cost(0),
+        ...landmarks.map(l => l.farCost)]);
       const paint = cost(Object.values(look.coverage.styles).reduce((n,ref)=>n+8*ref.bytes,0));
       await runtime.base(undefined,async peak=>{
-        await this.driver?.makeRoom(sum([peak,shared,paint]),this.life.signal);
+        await this.driver?.makeRoom(sum([peak,shared,paint,this.hasTraffic ? streetCost(tier,false) : cost(0)]),this.life.signal);
         this.life.signal.throwIfAborted();
-        if (!runtime.selection.charge('shared',shared)) throw Error('Shared strip budget');
+        if (!runtime.selection.charge('shared',shared) || (this.hasTraffic && !reserveStreet(runtime.selection,false))) throw Error('Shared strip budget');
       });
       if (runtime.atlas) {
         this.rim = readRim(runtime.atlas.tiles.values());
-        this.way = northWay(armour);
+        this.way = northWay(armour,tier);
         this.root.add(this.way.mesh);
         this.wet.register(this.root);
+        // Added after the wet register: City's landmarks do not darken in rain either.
+        for (const spec of landmarks) {
+          const landmark = new StripLandmark(spec,this.night,runtime.selection,this.clip,undefined,this.windows,() => runtime.railAreas);
+          this.landmarks.push(landmark);
+          this.root.add(landmark);
+        }
       }
       this.look = look;
       this.rows.push(...rows);
@@ -158,9 +182,11 @@ export class Bridge implements StripHost {
     } catch (e) {
       // The pinned group may already have attached when rim validation
       // rejects it. Retry must reload it, leaving no partial extension.
+      runtime.selection.release('street');
       runtime.selection.release('strip-base');
       this.way?.dispose();
       this.way = undefined;
+      this.disposeLandmarks();
       this.rim = undefined;
       runtime.resetOpening();
       throw e;
@@ -168,7 +194,9 @@ export class Bridge implements StripHost {
   }
   constructor(readonly runtime: StripRuntime, readonly root: Group, readonly rows: Row[],
       readonly mask: Box, readonly night: { value: number }, private release: () => void,
-      private wet = new WetMaterials()) {}
+      private wet = new WetMaterials(), private clip: Plane[] | null = null,
+      private readonly windows?: Material) { this.streetHeight = streetHeight(runtime, rows); }
+  readonly streetHeight: ReturnType<typeof streetHeight>;
   rim?: ReturnType<typeof readRim>;
   setWet(factor: number) { this.wet.setWet(factor); }
   driverClass(crossing: Omit<Crossing,'yieldNorth'|'reclaim'|'resumeDetail'>) {
@@ -198,7 +226,23 @@ export class Bridge implements StripHost {
   }
   height(x: number, z: number) {
     const p = this.point(x,z);
-    if (p) return nearest(this.rows,p.x,p.z)[0]?.y;
+    if (!p) return;
+    const rows = nearest(this.rows,p.x,p.z);
+    if (!this.runtime.atlas?.road) return rows[0]?.y;
+    // The pin carries one orbit height per leaf. Blend across a 320 m
+    // band, including the diagonal neighbour, independent of loaded detail.
+    const weight = (inset: number) => {
+      const t = Math.min(1,Math.max(0,.5+inset/320));
+      return t*t*(3-2*t);
+    };
+    let sum = 0, total = 0;
+    for (const {coverage:[l,t,r,b],y} of rows) {
+      if (y===undefined) continue;
+      const w = weight(Math.min(p.x-l,r-p.x))*weight(Math.min(p.z-t,b-p.z));
+      sum += w*y;
+      total += w;
+    }
+    return total ? sum/total : rows[0]?.y;
   }
   selection(x: number, z: number, overview: boolean) {
     return overview ? 'overview' : nearest(this.rows,x,z).slice(0,this.runtime.selection.tier==='low'?2:4).map(r=>r.key).join(',');
@@ -206,12 +250,19 @@ export class Bridge implements StripHost {
   refresh() {}
   private cancel() {
     clearTimeout(this.retry);
+    this.missed = false;
     this.controller?.abort();
     this.controller = undefined;
   }
   reclaim() {
     this.cancel();
     this.runtime.selection.release('children');
+    if (this.runtime.selection.charged('street')) reserveStreet(this.runtime.selection,false);
+  }
+  watchContext(canvas: EventTarget) {
+    this.runtime.watchContext(canvas,{ room: () => this.reclaim(),
+      // As in resumeDetail: a camera that stands still never asks for its squares again. A load under way is left alone.
+      done: () => { if (this.desired && !this.runtime.detail && (this.missed || !this.controller)) this.move(this.desired.x,this.desired.z,false); } });
   }
   move(x: number, z: number, overview: boolean) {
     this.north = z <= this.mask[3]-20 || (this.north && z < this.mask[3]);
@@ -225,11 +276,18 @@ export class Bridge implements StripHost {
         this.retry = setTimeout(() => void run(attempt), 150);
         return;
       }
-      try { await this.runtime.select(x,z,false,signal); }
+      const ledger = this.runtime.selection;
+      this.missed = false;
+      try {
+        if (this.hasTraffic && !reserveStreet(ledger,true)) throw Error('Street budget');
+        await this.runtime.select(x,z,false,signal);
+      }
       catch (e) {
         if (signal.aborted) return;
         trace?.('detail-miss',attempt);
+        this.missed = true;
         if (attempt === 0) this.runtime.selection.release('children');
+        if (ledger.charged('street')) reserveStreet(ledger,false);
         if (attempt < 3) this.retry = setTimeout(() => void run(attempt+1), [250,1000,4000][attempt]);
       }
     };
@@ -240,6 +298,7 @@ export class Bridge implements StripHost {
     this.life.abort();
     this.cancel();
     this.way?.dispose();
+    this.disposeLandmarks();
     this.runtime.dispose();
     this.root.removeFromParent();
     this.release();
@@ -247,11 +306,20 @@ export class Bridge implements StripHost {
 }
 
 declare const __CITY_STRIP_TEST__: boolean;
+/** The strip buildings' material, and a second copy for landmarks after dark: rain darkens the first, and City's
+ * landmarks stay dry. Both share one program. */
+export function buildingMaterials(night: { value: number }) {
+  const clippingPlanes = [[1,0],[-1,0],[0,1],[0,-1]].map(([x,z])=>new Plane(new Vector3(x,0,z),50000));
+  return [0,1].map(() => {
+    const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+    patchFacades(material,night,{ darkBacks: true });
+    material.clippingPlanes = clippingPlanes;
+    return material;
+  });
+}
 export function dormant(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal) {
   const root = new Group(), night = { value: 0 };
-  const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
-  patchFacades(material,night,{ darkBacks: true });
-  material.clippingPlanes = [[1,0],[-1,0],[0,1],[0,-1]].map(([x,z])=>new Plane(new Vector3(x,0,z),50000));
+  const [material, windows] = buildingMaterials(night);
   const uniform = __CITY_STRIP_TEST__ && new URLSearchParams(location.search).get('packing') === 'uniform';
   const wet = new WetMaterials();
   const runtime = new StripRuntime(pin, { root, masses: material, paint: paintChild, packing: packing(tier,uniform),
@@ -260,5 +328,5 @@ export function dormant(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal) {
       wet.register(group);
       group.updateMatrixWorld();
     } }, tier, fetch, 8000, owner, true);
-  return new Bridge(runtime,root,[],mask,night,()=>material.dispose(),wet);
+  return new Bridge(runtime,root,[],mask,night,()=>{ material.dispose(); windows.dispose(); },wet,material.clippingPlanes,windows);
 }

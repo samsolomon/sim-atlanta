@@ -1,0 +1,443 @@
+"""Overlay GA 400 on a private copy of a v2 strip. The input pin stays intact.
+
+Run with the City Python environment and the two road kit packet files (the
+one embedded in the old pin and the replacement including decks). The output
+is a second immutable index and road-pin.json, used only by opt-in builds.
+"""
+import base64
+import gzip
+import hashlib
+import json
+from io import BytesIO
+from PIL import Image, ImageDraw
+from pathlib import Path
+import subprocess
+import sys
+
+import numpy as np
+import shapely as sh
+from scipy.spatial import Delaunay
+from tile_ground import far_points, TABLE
+
+TYPES = {'Uint16Array': '<u2', 'Int16Array': '<i2', 'Int8Array': 'i1',
+         'Uint8Array': 'u1', 'Uint32Array': '<u4'}
+ROOT = Path(__file__).resolve().parents[2]
+# Red of the surfaces to drive on and the wall tops: asphalt, the pale street decks, wall tops. road-indices.mjs keeps the same.
+ROAD = (23, 108, 92)
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def checked(data, ref):
+    if len(data) != ref['bytes'] or digest(data) != ref['hash']:
+        raise ValueError('Mismatched input ' + ref['hash'])
+    return data
+
+
+def arrays(ref, raw):
+    return {name: np.frombuffer(raw, TYPES[t], size, offset)
+            for name, (t, offset, size) in ref['layout'].items()}
+
+
+def strip_old(mesh, old):
+    if old is None:
+        return mesh
+    # addRoad appends vertices but prepends triangles. Check both, because
+    # assuming the wrong pack here would silently delete buildings or trees.
+    v = np.array(old['v']).reshape(-1, 9)
+    start = len(mesh['style']) - len(v)
+    idx = mesh['idx']
+    tail = idx[len(old['idx']):]
+    if (start < 0 or not np.array_equal(idx[:len(old['idx'])], np.array(old['idx'])+start)
+            or tail.max() >= start or any(not np.array_equal(mesh[k][3*start:], a.ravel())
+                                         for k, a in zip('pnc', np.hsplit(v, 3)))):
+        raise ValueError('Wrong near road source')
+    return {k: tail if k == 'idx' else a[:start*(3 if k in 'pnc' else 1)] for k, a in mesh.items()}
+
+
+def packet(road):
+    v = np.array(road['v']).reshape(-1, 9)
+    ix = list(road['idx'])
+    # The bank and planted deck tops share the one solid draw at both scales.
+    for key, colour in [('bank', [92, 89, 72]), ('bed', [45, 65, 33])]:
+        p = np.array(road.get(key, [])).reshape(-1, 3)
+        ix.extend(range(len(v), len(v)+len(p)))
+        v = np.vstack([v, np.c_[p, np.tile([0, 127, 0, *colour], (len(p), 1))]])
+    return dict(vertices=v.astype(int).tolist(), indices=ix)
+
+
+def road_file(rows, parts, put):
+    result = subprocess.run(['node', ROOT/'web/scripts/tiles/road-indices.mjs'],
+                            input=json.dumps(parts), text=True, capture_output=True, timeout=45)
+    if result.returncode:
+        raise ValueError(result.stderr)
+    vertices, runs, indices = [], [], []
+    for row, part, far in zip(rows, parts, json.loads(result.stdout), strict=True):
+        v = np.array(part['vertices'], float)
+        x, z = row['coverage'][:2]
+        v[:, :3] = v[:, :3]/40 + [x-300, -100, z-300]
+        near = part['indices']
+        if not far or len(far) > len(near):
+            raise ValueError('Invalid reduction')
+        indices.extend(i+len(vertices) for i in near+far)
+        vertices.extend(v)
+        runs.append(dict(key=row['key'], near=len(near), far=len(far)))
+    if len(vertices) >= 65536:
+        raise ValueError('Road vertex overflow')
+    v = np.array(vertices)
+    data = b''.join(a.tobytes() for a in [v[:, :3].astype('<f4'), v[:, 3:6].astype('i1'),
+                                         v[:, 6:].astype('u1'), np.array(indices, '<u2')])
+    return dict(**put(data), vertices=len(v), runs=runs)
+
+
+def surface(part):
+    v = np.array(part['vertices'])
+    tri = v[np.array(part['indices']).reshape(-1, 3)]
+    # Match the complete retaining-wall top as well as the carriageway
+    # and street decks. Exclude slivers vertical after 25 mm rounding.
+    tri = tri[np.isin(tri[:, 0, 6], ROAD) & (tri[:, 0, 4] > 0), :, :3].astype(float)
+    a, b = (tri[:, 1:] - tri[:, :1]).transpose(1, 0, 2)
+    tri = tri[a[:, 0]*b[:, 2] != a[:, 2]*b[:, 0]]
+    tri[:, :, [0, 2]] = (tri[:, :, [0, 2]]-12000)/200
+    tri[:, :, 1] += 8952
+    return tri
+
+
+def plane(tri):
+    return np.linalg.solve(np.stack([tri[:, :, 0], tri[:, :, 2],
+                                     np.ones(tri.shape[:2])], axis=2), tri[:, :, 1, None])[:, :, 0]
+
+
+def conflicts(mesh, heights, tread, rails):
+    """Extrema of two planar triangles occur at vertices of their intersection."""
+    faces = mesh.simplices
+    terrain = mesh.points[faces]
+    ground = sh.polygons(terrain)
+    lanes = sh.polygons(tread[:, :, [0, 2]])
+    a, b = sh.STRtree(ground).query(lanes, predicate='intersects')
+    q, owner = sh.get_coordinates(sh.intersection(lanes[a], ground[b]), return_index=True)
+    limit = (plane(tread)[a[owner]] * np.c_[q, np.ones(len(q))]).sum(1) - 2
+    if rails is None:
+        corners = faces[b[owner]]
+        orig = mesh.points[corners]
+        delta = orig[:, :2]-orig[:, 2:]
+        w = np.linalg.solve(delta.transpose(0, 2, 1), (q-orig[:, 2])[:, :, None])[:, :, 0]
+        weights = np.c_[w, 1-w.sum(1)]
+        over = (heights[corners]*weights).sum(1)-limit
+        bad = over > 1e-5
+        return q[bad], corners[bad], weights[bad], over[bad]
+    points = np.vstack([q, rails[0]])
+    target = np.r_[limit, rails[1]]
+    face = np.r_[b[owner], mesh.find_simplex(rails[0])]
+    if (face < 0).any():
+        raise ValueError('Rail outside leaf')
+    t = mesh.transform[face]
+    w = np.einsum('ijk,ik->ij', t[:, :2], points-t[:, 2])
+    weights = np.c_[w, 1-w.sum(1)]
+    corners = faces[face]
+    over = (heights[corners]*weights).sum(1)-target
+    bad = over > 1e-5
+    return points[bad], corners[bad], weights[bad], over[bad]
+
+
+def seat_sharp(rows, parts, read, file):
+    # A deck revision can change a few cm even at an internal join. Compute
+    # one height per world node before writing either incident sharp leaf.
+    from types import SimpleNamespace
+    cuts = {}
+    for row, part in zip(rows, parts):
+        x, z, right, _ = row['coverage']
+        cols = 1+(right-x)//5
+        ref = row['terrain']
+        y = arrays(ref, read(ref))['p'][1::3].astype(float)
+        ids = np.arange(len(y))
+        points = np.c_[ids % cols, ids // cols].astype(float)
+        a = ids[(ids % cols < cols-1) & (ids // cols < 160)]
+        faces = np.vstack([np.c_[a, a+cols, a+cols+1], np.c_[a, a+cols+1, a+1]])
+        mesh = SimpleNamespace(points=points, simplices=faces)
+        _, corners, weights, over = conflicts(mesh, y, surface(part), None)
+        for tri, w, excess in zip(corners, weights, over):
+            for i in tri[w > 1e-7]:
+                key = tuple(points[i]*5 + [x, z])
+                cuts[key] = min(cuts.get(key, np.inf), y[i]-np.ceil(excess))
+    print('Sharp nodes lowered', len(cuts))
+    for row in rows:
+        x, z, right, bottom = row['coverage']
+        ref = row['terrain']
+        data = arrays(ref, bytearray(read(ref)))
+        for (u, v), h in cuts.items():
+            if x <= u <= right and z <= v <= bottom:
+                i = int((v-z)/5*(1+(right-x)//5)+(u-x)/5)
+                if v == -6500 or h < 0:
+                    raise ValueError('Road conflicts with the southern join')
+                data['p'][3*i+1] = h
+        row['terrain'] = file(data)
+
+
+def cut(row, sharp, coarse, part, rails):
+    x, z, right, _ = row['coverage']
+    cols = 1+(right-x)//5
+    pts, levels = rails
+    local = (pts-(x, z))/5
+    valid = ((local >= 0) & (local <= (cols-1, 160))).all(1)
+    rails = local[valid], levels[valid]*4
+    tread = surface(part)
+    p = coarse['p'].reshape(-1, 3).astype(int)
+    ids = set((p[:, 0]//200 + cols*(p[:, 2]//200)).tolist())
+    y = sharp['p'][1::3].astype(float)
+    # Retain the original railway cuts and every 5 m boundary sample.
+    np.minimum.at(y, p[:, 0]//200 + cols*(p[:, 2]//200), p[:, 1])
+    while True:
+        order = np.array(sorted(ids))
+        mesh = Delaunay(np.c_[order % cols, order // cols])
+        h = y[order]
+        q, corners, w, over = conflicts(mesh, h, tread, rails)
+        if not len(q):
+            break
+        cell = np.clip(np.floor(q).astype(int), 0, (cols-2, 159))
+        more = set(((cell[:, 0]+cols*cell[:, 1])[:, None]+[0, 1, cols, cols+1]).ravel()) - ids
+        if not more:
+            # Only lower interior nodes. Never open a seam at a shared edge.
+            free = ((order % cols > 0) & (order % cols < cols-1) &
+                    (order // cols > 0) & (order // cols < 160))
+            weight = w*free[corners]
+            if (weight.sum(1) < 1e-6).any():
+                raise ValueError((row['key'], q[weight.sum(1)<1e-6][:6],over[weight.sum(1)<1e-6][:6]))
+            drop = np.zeros(len(h))
+            np.maximum.at(drop, corners, np.where(weight > 0, np.ceil(over/weight.sum(1))[:, None], 0))
+            h -= drop
+            if len(conflicts(mesh, h, tread, rails)[0]) or h.min() < 0:
+                raise ValueError('Incomplete cut')
+            break
+        ids.update(more)
+    data = {k: a.reshape(-1, 2 if k == 'uv' else 3)[order].copy() for k, a in sharp.items()}
+    data['p'][:, 1] = h
+    print(row['key'], 'extra vertices', len(h)-len(p), 'deepest cut m', (y[order]-h).max()/40)
+    return data, mesh.simplices[:, ::-1].astype('<u2')
+
+# The five interior junctions within a camera width of the mainline.
+CORNERS = ((2200, -10500), (3000, -9700), (3000, -8900), (3000, -8100), (3000, -7300))
+
+
+def corner_skyline(row, source, low, sky):
+    """Copy complete sharp objects into the existing skyline draw. Never
+    cut a ring or a tree. The sharp index order is expand.ts then lamps."""
+    def close(x, z):
+        return any((x-u)**2 + (z-v)**2 <= 120**2 for u, v in CORNERS)
+
+    selected = []
+    cursor = 0
+
+    def take(n, keep):
+        nonlocal cursor
+        if keep:
+            selected.extend(low['idx'][cursor:cursor+n])
+        cursor += n
+
+    units = source['units'][:4]
+    for j, (ring, y, colour, roof, *rest) in enumerate(source['buildings'] + units):
+        sides = sum((a[0], a[2]) != (b[0], b[2]) for a, b in zip(ring, ring[1:]+ring[:1]))
+        take(6*sides+len(roof), (ring[0][1]-y < 12 or j >= len(source['buildings']))
+             and any(close(x, z) for x, h, z in ring))
+    for ring, *_ in source['roofs']:
+        take(12, any(close(x, z) for x, h, z in ring))
+    # Keep the crown run last so a season change can touch just these colours.
+    trees = []
+    for slot, (x, y, z, *_) in enumerate(source['trees'][:source['low']]):
+        if close(x, z):
+            trees.append((cursor, x, z, slot % 4))
+        take(39, False)
+    for x, y, z, *_ in source['lamps'][:12]:
+        take(12, close(x, z))
+    if cursor != len(low['idx']):
+        raise ValueError('Wrong detail order '+row['key'])
+    for i, x, z, slot in trees:
+        selected.extend(low['idx'][i:i+39])
+    if not selected:
+        return sky
+    if trees:
+        row['cornerTrees'] = [[x, z, slot] for i, x, z, slot in trees]
+    used, remap = np.unique(selected, return_inverse=True)
+    count = len(sky['style'])
+    if count+len(used) >= 65535:
+        raise ValueError('Oversized corner skyline')
+    out = {'idx': np.r_[sky['idx'], (remap+count).astype('<u2')]}
+    for k in ['p', 'n', 'c', 'base', 'style']:
+        out[k] = np.r_[sky[k], low[k].reshape(-1, 3 if k in 'pnc' else 1)[used].ravel()]
+    print(row['key'], 'corner triangles', len(selected)//3, 'trees', len(trees))
+    return out
+
+
+def paint_roofs(image, buildings, left, top, scale):
+    # Match tile_strip's overview palette. Include buildings owned by
+    # neighbouring leaves so roofs do not end at the chart boundary.
+    from tile_finish import FLAT, PITCH, linear
+    palette = {tuple(linear(c)): '#'+c for c in FLAT+PITCH}
+    brush = ImageDraw.Draw(image)
+    for ring, _, paint, _, _ in buildings:
+        points = [((u-left)*scale, v-top) for u, _, v in ring]
+        brush.polygon(points, palette[tuple(paint[3:])])
+
+
+def paint_corners(strip, sheet, read, file, buildings):
+    """Keep 2.5 m/px ground around the five road junctions in Low's atlas.
+    Duplicate only vertices shared between charts. The positions, normals
+    and triangle order stay identical. Ordinary City chart U starts at 29600.
+    Small U values encode patch addresses in sixteenths of a pixel.
+    """
+    slot = 0
+    for row in strip['rows']:
+        x, z, right, bottom = row['coverage']
+        points = [(u, v) for u, v in CORNERS if x <= u <= right and z <= v <= bottom]
+        if not points:
+            continue
+        key = row.get('far', 'far'+str(right-x))
+        ref = strip['shared'][key]
+        ix = arrays(ref, read(ref))['idx'].copy().reshape(-1, 3)
+        ref = row['coarse']
+        data = {k: a.reshape(-1, 2 if k == 'uv' else 3).copy()
+                for k, a in arrays(ref, read(ref)).items()}
+        image = Image.open(BytesIO(read(row['paint']['800']))).convert('RGB')
+        for u, v in points:
+            left, top = max(0, u-x-100), max(0, v-z-100)
+            start = np.array([left, top])
+            scale = np.array([800/(right-x), 1])
+            pixels = image.crop(tuple(np.rint(np.r_[start*scale, (start+100)*scale]).astype(int)))
+            paint_roofs(pixels, buildings, x+left, z+top, scale[0])
+            row.setdefault('patches', []).append([x+left, z+top, slot])
+            sheet.paste(pixels.resize((40, 40), Image.Resampling.LANCZOS), (slot*40, 0))
+            local = data['p'][:, [0, 2]]/40-start
+            inside = ((local >= 0) & (local <= 100)).all(1)
+            mask = inside[ix].all(1)
+            picked = np.unique(ix[mask])
+            shared = np.intersect1d(picked, np.unique(ix[~mask]))
+            remap = np.arange(len(local))
+            remap[shared] = np.arange(len(shared))+len(local)
+            for k, a in data.items():
+                data[k] = np.vstack([a, a[shared]])
+            ix[mask] = remap[ix[mask]]
+            data['uv'][remap[picked]] = np.rint(16*(local[picked]*.39+.5+(slot*40, 0)))
+            slot += 1
+        row['coarse'] = file(data)
+        row['far'] = 'far/'+row['key']
+        strip['shared'][row['far']] = file({'idx': ix})
+    if slot != 20:
+        raise ValueError('Incomplete junction ground')
+
+
+def check_ground(strip, parts, read):
+    """Validate the emitted arrays, including duplicate map-chart vertices."""
+    from types import SimpleNamespace
+    heights = {}
+    for row in strip['rows']:
+        x, z, u, v = row['coverage']
+        for name in ('terrain', 'coarse'):
+            ref = row[name]
+            xyz = arrays(ref, read(ref))['p'].reshape(-1, 3).astype(int)
+            edge = ((xyz[:, 0] == 0) | (xyz[:, 0] == 40*(u-x)) |
+                    (xyz[:, 2] == 0) | (xyz[:, 2] == 40*(v-z)))
+            for dx, h, dz in xyz[edge]:
+                key = x*40+dx, z*40+dz
+                if heights.setdefault(key, h) != h:
+                    raise ValueError('Inconsistent strip rim ' + row['key'])
+            if row['key'] not in parts:
+                continue
+            key = row['far'] if name == 'coarse' else str(u-x)
+            ref = strip['shared'][key]
+            ix = arrays(ref, read(ref))['idx'].reshape(-1, 3)
+            mesh = SimpleNamespace(points=xyz[:, [0, 2]]/200, simplices=ix)
+            if len(conflicts(mesh, xyz[:, 1], surface(parts[row['key']]), None)[0]):
+                raise ValueError('Unseated road ' + name + ' ' + row['key'])
+
+
+def bake(root, old, new, world):
+    folder = root/'strip/v1'
+    pin = json.loads((root/'pin.json').read_bytes())
+
+    def read(ref):
+        body = ref.get('base64', ref)
+        data = checked((folder/(body['hash']+'.'+ref.get('ext', 'json'))).read_bytes(), body)
+        return checked(base64.b64decode(json.loads(data)), ref) if 'base64' in ref else data
+
+    def put(data, ext='bin'):
+        ref = dict(hash=digest(data), bytes=len(data))
+        if ext != 'json':
+            ref['ext'] = ext
+        (folder/(ref['hash']+'.'+ext)).write_bytes(data)
+        return ref
+
+    def file(fields):
+        raw = bytearray()
+        layout = {}
+        for k, a in fields.items():
+            raw.extend(bytes(-len(raw) % 4))
+            name = next(t for t, dt in TYPES.items() if a.dtype == np.dtype(dt))
+            layout[k] = [name, len(raw), a.size]
+            raw.extend(a.tobytes())
+        return dict(**put(raw), layout=layout)
+
+    strip = json.loads(read(pin['strip']))
+    overview = strip['overview']
+    bundle = read(overview)
+    rows = [r for r in strip['rows'] if r['key'] in new]
+    if len(rows) != len(new) or not old.keys() <= new.keys():
+        raise ValueError('Road outside strip')
+    parts = [packet(new[r['key']]) for r in rows]
+    strip['road'] = road_file(rows, parts, put)
+    print('road', strip['road'])
+    seat_sharp(rows, parts, read, file)
+    rails = tuple(np.concatenate(group) for group in zip(*(far_points(r) for r in json.loads(TABLE.read_text())['rails'])))
+    for row, part in zip(rows, parts):
+        # Later base packs may already carry the kit's detached bank.
+        # Its replacement lives in the corridor at both scales.
+        row.pop('bank', None)
+        data, idx = cut(row, *(arrays(row[k], read(row[k])) for k in ('terrain', 'coarse')), part, rails)
+        row['far'] = 'far/'+row['key']
+        strip['shared'][row['far']] = file({'idx': idx})
+        row['coarse'] = file(data)
+        for tier in ('low', 'high'):
+            detail = row[tier]
+            mesh = detail['mesh']
+            data = strip_old(arrays(mesh, read(mesh)), old.get(row['key']))
+            detail['mesh'] = file(data)
+            detail['triangles'] -= (mesh['layout']['idx'][2]-data['idx'].size)//3
+            detail['decoded'] += detail['mesh']['bytes']-mesh['bytes']
+        if 'outer' in row:
+            mesh = row['outer']['mesh']
+            row['outer']['mesh'] = file(strip_old(arrays(mesh, read(mesh)), old.get(row['key'])))
+    buildings = []
+    for row in strip['rows']:
+        x, z, r, b = row['coverage']
+        if not any(x <= u <= r and z <= v <= b for u, v in CORNERS):
+            continue
+        source = json.loads((world/(row['key'].replace('/', '-')+'.json')).read_bytes())
+        buildings.extend(source['buildings'])
+        near = row['low']['mesh']
+        sky = row['skyline']
+        low = arrays(near, read(near))
+        base = arrays(sky, read(sky)) if sky else {k: a[:0] for k, a in low.items()}
+        enhanced = corner_skyline(row, source, low, base)
+        if enhanced is not base:
+            row["skyline"] = file(enhanced)
+    sheet = Image.new('RGB', (800, 40))
+    paint_corners(strip, sheet, read, file, buildings)
+    check_ground(strip, dict(zip((r['key'] for r in rows), parts)), read)
+    png = BytesIO()
+    sheet.save(png, format='PNG')
+    strip['corners'] = put(png.getvalue(), 'png')
+    raw, offsets = bytearray(), {}
+    for row in strip['rows']:
+        for ref in [row['coarse'], row.get('skyline'), row['paint']['192']]:
+            if ref and ref['hash'] not in offsets:
+                offsets[ref['hash']] = len(raw)
+                raw.extend(read(ref))
+    strip['overview'] = dict(**put(raw+bundle[overview['crownOffset']:]), offsets=offsets, crownOffset=len(raw))
+    pin['baseStrip'] = pin['strip']['hash']
+    pin['strip'] = put(json.dumps(strip, separators=(',', ':')).encode(), 'json')
+    (root/'road-pin.json').write_text(json.dumps(pin))
+
+
+if __name__ == '__main__':
+    bake(Path(sys.argv[1]), *(json.loads(gzip.decompress(Path(p).read_bytes())) for p in sys.argv[2:4]), Path(sys.argv[4]))

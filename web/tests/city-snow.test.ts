@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
 import { buildFlags } from '../build-flags';
+import { localServer } from './local-server';
 
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN,
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome',
@@ -16,7 +17,7 @@ it.skipIf(!chrome || !staged)('clears City snow on pause and disposal and restor
   const helper = new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href;
   const { launchChrome } = await import(/* @vite-ignore */ helper) as { launchChrome: Launch };
   const server = await createServer({ configFile: false, define: buildFlags, logLevel: 'error',
-    server: { host: '127.0.0.1', port: Number(process.env.CITY_SNOW_PORT ?? 0), strictPort: true, hmr: false } });
+    server: await localServer(process.env.CITY_SNOW_PORT) });
   let browser: Awaited<ReturnType<Launch>> | undefined;
   let socket: WebSocket | undefined;
   try {

@@ -38,7 +38,7 @@ export function eastLandingYields(triangles: readonly LandingTriangle[]): Ground
 // footprint when its coordinates are uploaded as floats. Its unlowered boundary
 // vertices then reappear above the tread. Seat those vertices on the same plane.
 export function* seatLandingEdges(pos: number[], footprints: readonly GroundYield[]): Build<void> {
-  const buckets = new Map<string, { face: GroundYield; minX: number; maxX: number; minZ: number; maxZ: number }[]>();
+  const buckets = new Map<string, { face: GroundYield; tolerances: number[]; minX: number; maxX: number; minZ: number; maxZ: number }[]>();
   const cell = (v: number) => Math.floor(v / 5);
   for (const face of footprints) {
     if (!landingFloors.has(face)) continue;
@@ -50,7 +50,11 @@ export function* seatLandingEdges(pos: number[], footprints: readonly GroundYiel
     const around = face.ring.reduce((sum, p, i) => sum + Math.hypot(face.ring[(i+1)%3][0]-p[0], face.ring[(i+1)%3][1]-p[1]), 0);
     const reach = Math.abs(cross)/around > .002 ? cornerReach(face.ring, Math.sign(cross)) : Infinity;
     const margin = reach*.001+1e-6;
-    const boxed = { face, minX: Math.min(...xs)-margin, maxX: Math.max(...xs)+margin, minZ: Math.min(...zs)-margin, maxZ: Math.max(...zs)+margin };
+    const tolerances = face.ring.map((a,j) => {
+      const b = face.ring[(j+1)%face.ring.length];
+      return .001*Math.hypot(b[0]-a[0], b[1]-a[1]);
+    });
+    const boxed = { face, tolerances, minX: Math.min(...xs)-margin, maxX: Math.max(...xs)+margin, minZ: Math.min(...zs)-margin, maxZ: Math.max(...zs)+margin };
     for (let i = cell(Math.min(...xs)-.001); i <= cell(Math.max(...xs)+.001); i++) {
       for (let j = cell(Math.min(...zs)-.001); j <= cell(Math.max(...zs)+.001); j++) {
         const key = i+','+j;
@@ -65,7 +69,7 @@ export function* seatLandingEdges(pos: number[], footprints: readonly GroundYiel
     if (i % 12288 === 12285) yield 'ground rows';
     const x = Math.fround(pos[i]), z = Math.fround(pos[i+2]);
     if (x < 1470 || x > 1545 || z < -6300 || z > -6190) continue;
-    for (const { face, minX, maxX, minZ, maxZ } of buckets.get(cell(x)+','+cell(z)) ?? []) {
+    for (const { face, tolerances, minX, maxX, minZ, maxZ } of buckets.get(cell(x)+','+cell(z)) ?? []) {
       if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
       let positive = false, negative = false;
       const ring = face.ring;
@@ -73,7 +77,7 @@ export function* seatLandingEdges(pos: number[], footprints: readonly GroundYiel
         const a=ring[j], b=ring[(j+1)%ring.length];
         const dx=b[0]-a[0], dz=b[1]-a[1];
         const side=dx*(z-a[1])-dz*(x-a[0]);
-        const tolerance=.001*Math.hypot(dx,dz);
+        const tolerance=tolerances[j];
         if (side>tolerance) positive=true;
         if (side< -tolerance) negative=true;
       }
