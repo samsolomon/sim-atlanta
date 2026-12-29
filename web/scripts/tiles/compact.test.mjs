@@ -328,9 +328,22 @@ it('cuts an edge two squares share the same way on both sides', () => {
 
 it('lights the road beside the bank lamp past the Lenox deck, by the decks as drawn', () => {
   const drawn = JSON.parse(readFileSync(new URL('../../../pipeline/prototypes/ga400/decks-drawn.json', import.meta.url))).decks;
-  // Inside the survey outline, 0.94 m past the drawn deck, on the wall bank.
+  // Inside the survey outline, 0.94 m past the drawn deck, on the wall bank. The road beside it lies
+  // 1.5 m lower: by the survey outline the lamp would be on the deck, a level above this road.
   const lamp = [1984.5, -10939.3, -30.59], at = roadAt(1400, -11300);
-  const road = quad(at, 1985.5, 1986.5, -10940.3, -10939.3, -30.59);
+  const road = quad(at, 1985.5, 1986.5, -10940.3, -10939.3, -32.1);
   const out = lightRoad(road, [lamp], {x: 1400, z: -11300, step: 1, decks: deckSlabs(drawn)});
+  expect(Math.max(...out.base)).toBeGreaterThan(ROAD_BASE + 500);
+});
+
+it('cuts a rim edge the same whichever face on it is listed first, and never onto a corner', () => {
+  // The lamp at the middle of a 20 m seam: a steep face listed before the road that shares the edge.
+  const at = roadAt(0, 0), wall = (x, y, z) => [...at(x, y, z).slice(0, 3), 127, 0, 0, 23, 24, 28];
+  const road = {v: [wall(800, 0, 0), wall(800, 0, 20), wall(800, -4, 20),
+    at(780, 0, 0), at(800, 0, 0), at(800, 0, 20)].flat(), idx: [0, 1, 2, 3, 5, 4]};
+  const out = lightRoad(road, [[800, 10, 0]], {x: 0, z: 0, step: 3, error: .1});
+  const at3 = i => out.v.slice(9 * i, 9 * i + 3).join();
+  for (let i = 0; i < out.idx.length; i += 3)
+    expect(new Set([at3(out.idx[i]), at3(out.idx[i + 1]), at3(out.idx[i + 2])]).size).toBe(3);
   expect(Math.max(...out.base)).toBeGreaterThan(ROAD_BASE + 500);
 });

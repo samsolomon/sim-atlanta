@@ -22,7 +22,7 @@ from tile_reserves import crossed_bed, reserve, street_returns
 
 from tile_world import BOARD, coverage
 from tile_strip import STRIP, paint_station_floor, textures
-from tile_strip_audit import I_85, audit, checked, lamp_bases, stray_lamps
+from tile_strip_audit import I_85, audit, checked, bank_surfaces, lamp_bases, stray_lamps
 from tile_skip import skipped
 import vignette_trees as vt
 
@@ -613,6 +613,12 @@ class Lamps(unittest.TestCase):
         # Buried in the cut under the bank, as 24 GA 400 lamps were, and floating over open ground.
         self.assertEqual([lamp[:3] for lamp in stray_lamps([(5, 1, 5), (50, 3, 5)], ground, drawn)],
                          [(5.0, 5.0, 1.0), (50.0, 5.0, 3.0)])
+
+    def test_a_pack_without_its_bank_fails_the_lamp_on_it(self):
+        ground = lambda x, z: 1.0
+        bank = [(0, 9, 0), (10, 9, 0), (0, 9, 10)]
+        self.assertEqual(stray_lamps([(2, 9, 2)], ground, bank_surfaces(bank)), [])
+        self.assertEqual(len(stray_lamps([(2, 9, 2)], ground, bank_surfaces([]))), 1)
 
     def test_a_baked_post_is_read_back_from_its_mesh(self):
         # Six post corners, two of them .2 m into the ground, then the warm cap, in square (100, 200).

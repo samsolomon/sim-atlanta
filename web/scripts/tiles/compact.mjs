@@ -221,7 +221,14 @@ export function lightRoad(road, lamps, {x, z, size = [800, 800], step = 3, error
   // road: both sides must cut it alike, so only the edge and the lamps decide, and the splitting
   // inside a square never cuts it.
   const rim = (i, j) => [0, 2].some((k, n) => [12000, 12000 + 40 * size[n]].some(at => verts[i][k] === at && verts[j][k] === at));
-  const longest = t => sides(t).filter(([a, b]) => !rim(a, b)).map(([a, b, c]) => ({a, b, c, size: length(a, b), key: edge(a, b)}))
+  const stuck = new Set();
+  /** Whether halving an edge would round its midpoint onto a corner of a triangle on it. */
+  const flat = key => [...around.get(key)].some(id => {
+    const [a, b] = sides(tris[id]).find(([a, b]) => edge(a, b) === key);
+    const mid = verts[a].slice(0, 3).map((v, k) => Math.floor((v + verts[b][k]) / 2)).join();
+    return tris[id].some(i => spot(i) === mid);
+  });
+  const longest = t => sides(t).filter(([a, b]) => !rim(a, b) && !stuck.has(edge(a, b))).map(([a, b, c]) => ({a, b, c, size: length(a, b), key: edge(a, b)}))
     .reduce((best, e) => !best || e.size > best.size || e.size === best.size && e.key > best.key ? e : best, null);
   const around = new Map(), queue = [];
   const add = t => {
@@ -254,20 +261,22 @@ export function lightRoad(road, lamps, {x, z, size = [800, 800], step = 3, error
       add([m, b, c]);
     }
   };
-  /** Whether straight shading along a rim edge misses the pool, from the edge and the lamps alone. */
+  /** Whether straight shading along a rim edge misses the pool, from the edge and the lamps alone:
+   * not from the faces on it, which differ between the two squares and by which is listed first. */
   const misses = (i, j) => {
-    if (length(i, j) <= step * 40 || verts[i][4] <= 90 || verts[j][4] <= 90) return false;
+    if (length(i, j) <= step * 40) return false;
+    const lightOf = i => lightAt(...world(i), verts[i][1] / 40 - 100);
     const a = world(i), b = world(j), dx = b[0] - a[0], dz = b[1] - a[1], y = verts[i][1] / 40 - 100, dy = verts[j][1] / 40 - 100 - y;
     const near = lit.map(l => Math.max(0, Math.min(1, ((l.u - a[0]) * dx + (l.v - a[1]) * dz) / (dx * dx + dz * dz || 1))))
       .filter((s, n) => Math.hypot(lit[n].u - a[0] - s * dx, lit[n].v - a[1] - s * dz) < RADIUS);
     return !!near.length && [.25, .5, .75, ...near].some(s =>
-      Math.abs(lightAt(a[0] + s * dx, a[1] + s * dz, y + s * dy) - (1 - s) * own(i) - s * own(j)) > error);
+      Math.abs(lightAt(a[0] + s * dx, a[1] + s * dz, y + s * dy) - (1 - s) * lightOf(i) - s * lightOf(j)) > error);
   };
   // The rim first: the loop also visits the halves it adds.
   for (const [key, ids] of around) {
     if (!ids.size) continue;
     const [a, b] = sides(tris[ids.values().next().value]).find(([a, b]) => edge(a, b) === key);
-    if (rim(a, b) && misses(a, b)) bisect(key);
+    if (rim(a, b) && misses(a, b) && !flat(key)) bisect(key);
   }
   const wanted = id => {
     const e = tris[id] && longest(tris[id]);
@@ -283,6 +292,7 @@ export function lightRoad(road, lamps, {x, z, size = [800, 800], step = 3, error
         if (!over) break;
         e = over;
       }
+      if (flat(e.key)) { stuck.add(e.key); continue; }
       bisect(e.key);
       if (verts.length > 65535) throw Error('Road split overflows');
     }

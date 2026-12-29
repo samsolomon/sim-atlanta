@@ -32,9 +32,24 @@ def lamp_bases(mesh, x, z):
     return [(x+(u+v)/80-300, y/40-100+.2, z+(w+t)/80-300) for (u,y,w),(v,_,t) in zip(a,b)]
 
 
+def bank_surfaces(points):
+    """A pack's own wall tops and beds as surfaces for stray_lamps: triangles of (x, y, z), City metres."""
+    out = []
+    for (ax,ay,az),(bx,by,bz),(cx,cy,cz) in np.asarray(points,float).reshape(-1,3,3):
+        area = (bx-ax)*(cz-az)-(cx-ax)*(bz-az)
+        if not area:
+            continue
+        def level(x, z, a=(ax,ay,az), e=(bx-ax,by-ay,bz-az), f=(cx-ax,cy-ay,cz-az), area=area):
+            u = ((x-a[0])*f[2]-f[0]*(z-a[2]))/area
+            w = (e[0]*(z-a[2])-(x-a[0])*e[2])/area
+            return a[1]+u*e[1]+w*f[1]
+        out.append((sh.Polygon([(ax,az),(bx,bz),(cx,cz)]), level, False))
+    return out
+
+
 def stray_lamps(bases, ground, drawn):
     """The lamps that do not stand on what is drawn under them: the terrain or a wall bank over it,
-    whichever is higher, or a deck. `drawn` is strip_street_spots.surfaces()."""
+    whichever is higher, or a deck. `drawn` holds (shape, level, is deck), as strip_street_spots.surfaces()."""
     out = []
     for x, y, z in bases:
         point = sh.Point(x, z)
@@ -138,7 +153,12 @@ def audit(root, original):
     pairs = joins = 0
     edges = {}
     # Every lamp the strip draws: the posts in each square's meshes, and City's street lamps.
-    drawn, street, stray = surfaces(), json.loads(SPOTS.read_text())['lamps'], []
+    # Decks from their source; wall banks only as this pack carries them.
+    drawn, street, stray = [s for s in surfaces() if s[2]], json.loads(SPOTS.read_text())['lamps'], []
+    for row in index['rows']:
+        if 'bank' in row:
+            x,z = mask[row['key']][:2]
+            drawn += bank_surfaces((arrays(row['bank'])['p'].reshape(-1,3).astype('i4') + [40*x,-12952,40*z])/40)
     standing = set()
     for row in index['rows']:
         key = row['key']
