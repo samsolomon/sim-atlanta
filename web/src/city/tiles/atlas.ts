@@ -11,10 +11,11 @@ export type Packing = 'mixed' | 'uniform' | 'high';
 export function packing(tier: Tier, uniform = false): Packing {
   return tier === 'high' ? 'high' : uniform ? 'uniform' : 'mixed';
 }
-export function layout(setting: Packing) {
+export function layout(setting: Packing, corners = false) {
   const width = setting === 'mixed' ? 864 : setting === 'uniform' ? 768 : 1152;
   const height = setting === 'mixed' ? 576 : width;
-  return { width, height, cell(row: Row) {
+  const patches = corners && setting==='mixed';
+  return { width, height:height+(patches ? 40 : 0), patches, cell(row: Row) {
     const col = (row.coverage[0]+1000)/800, line = (row.coverage[1]+11300)/800;
     if (setting === 'mixed') {
       // A nine-by-six grid. Six double-size join cells fill the upper left.
@@ -72,6 +73,7 @@ export type Tile = {
 // outgoing index ranges synchronously so no frame sees two ground surfaces.
 export class Atlas {
   readonly skyline = new Skyline();
+  road?: import('./strip-road').StripRoad;
   readonly tiles = new Map<string,Tile>();
   private blocks = new Map<string,Cell[]>();
   private sheet;
@@ -82,6 +84,12 @@ export class Atlas {
   season(data: DataView, day: number, reload?: Reload) {
     this.crowns = new CrownReplay(this.plan,this.sheet.ctx,data,day,()=>{ this.sheet.map.needsUpdate = true; },
       reload && ((row,signal,retry)=>reload(row,bitmap=>this.drawBase(row,bitmap),signal,retry)));
+  }
+  paintCorners(image: ImageBitmap, rows: Row[]) {
+    if (!this.plan.patches || image.width!==800 || image.height!==40) throw Error('Invalid junction sheet');
+    this.sheet.ctx.drawImage(image,0,this.plan.height-40);
+    for (const row of rows) for (const patch of row.patches ?? []) this.crowns?.add(row,patch);
+    this.sheet.map.needsUpdate = true;
   }
   private drawBase(row: Row, bitmap: ImageBitmap) {
     const {x,y,size} = this.plan.cell(row);
@@ -126,6 +134,12 @@ export class Atlas {
           positions[k*3] = u+(a-left)*40;
           positions[k*3+1] = p[i*3+1];
           positions[k*3+2] = v+(b-top)*40;
+          const chart = land.attributes.uv.array;
+          if (this.plan.patches && chart[i*2]<12800) {
+            uv[k*2] = Math.round(65535*chart[i*2]/(16*this.plan.width));
+            uv[k*2+1] = Math.round(65535*(40-chart[i*2+1]/16)/this.plan.height);
+            continue;
+          }
           uv[k*2] = Math.round(65535*(x+.5+u*(size-1)/((right-a)*40))/this.plan.width);
           uv[k*2+1] = Math.round(65535*(1-(y+.5+v*(size-1)/32000)/this.plan.height));
         }
@@ -153,6 +167,7 @@ export class Atlas {
   }
   dispose() {
     for (const mesh of new Set([...this.tiles.values()].map(t=>t.mesh))) mesh.geometry.dispose();
+    this.road?.mesh.geometry.dispose();
     this.tiles.clear();
     this.blocks.clear();
     this.crowns?.dispose();

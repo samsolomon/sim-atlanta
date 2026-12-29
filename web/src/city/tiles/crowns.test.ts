@@ -112,3 +112,23 @@ it.each([404,410])('freezes the published season when the pinned paint returns %
     expect(publish).not.toHaveBeenCalled();
   } finally { replay.dispose(); }
 });
+
+it('restores only marked pixels on both junction charts when Low changes season', async () => {
+  const noop = () => {};
+  const arc = vi.fn(), putImageData = vi.fn(), publish = vi.fn(), reload = vi.fn(), rect = vi.fn();
+  const ctx = {save:noop,restore:noop,beginPath:noop,rect,clip:noop,setTransform:noop,
+    moveTo:noop,arc,fill:noop,getImageData:()=>({data:new Uint8ClampedArray(40*40*4)}),putImageData};
+  const plan = layout('mixed',true);
+  const replay = new CrownReplay(plan,ctx as unknown as CanvasRenderingContext2D,
+    circleRecords(strip,bundle()),farCrownDay(195),publish,reload);
+  replay.add(west,[-300,-10900,0]);
+  replay.add(east,[-200,-10900,1]);
+  expect(rect.mock.calls).toEqual([[0,576,40,40],[40,576,40,40]]);
+  expect(arc).toHaveBeenCalledTimes(2);
+  replay.setDay(farCrownDay(8));
+  await vi.waitFor(()=>expect(publish).toHaveBeenCalledOnce());
+  expect(putImageData).toHaveBeenCalledTimes(2);
+  expect(arc).toHaveBeenCalledTimes(4);
+  expect(reload).not.toHaveBeenCalled();
+  replay.dispose();
+});

@@ -8311,3 +8311,9 @@ stalls, so lot cars now wait for the detail. And the first wired layout was not 
 one: the parking rule clumps cars by position, and the script used the mall's own axes where
 the mock-up had used the map's. The same rule gave a different lot. Last, a review found 17 cars parked inside the mall: one
 garage deck runs on under a building, and the script only knew about its ramps.
+
+### 2026-12-29 · Keeping GA 400 whole at a four-way corner
+
+At Buckhead, a one-metre camera step could move half the picture. The road belonged to squares that Low could evict, and the orbit target took a different height on either side of the line. Keeping the road in one draw fixed the first problem. Blending the four neighbouring heights fixed the second. The distant road takes 4,844 triangles. In the strip test build the largest average brightness change over 96 Low step pairs fell from 49.5 to 14.7 levels out of 255.
+
+![GA 400 with both detailed squares released, 400 m](log/strip-road/low-day-400-base.jpg)
