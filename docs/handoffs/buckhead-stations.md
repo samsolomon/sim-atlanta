@@ -75,16 +75,18 @@ The review mocks of the full layouts measure 1,570 / 3,180 at Buckhead and 776 /
 
 ## Night light
 
-The coordinator asked for a brighter Buckhead platform whichever layout Sam picks. `drawPlatform` now lights the paving from 18 points in `sites.buckhead.lights`, using the existing vertex-colour lamps. The strongest pool is 5.15, the same as Lindbergh, and the triangle counts are unchanged. The points follow the survey layout, so they move if Sam picks the Lab layout. Canopy undersides, the vault and lamp rims are lit in the review mock only.
+The coordinator asked for a brighter Buckhead platform whichever layout Sam picks. `drawPlatform` now lights the paving from 18 points in `sites.buckhead.lights`, using the existing vertex-colour lamps. The strongest pool is 3.2. Lindbergh's 5.15 was tried first and washed these paler pavers out to near white. The triangle counts are unchanged. The points follow the survey layout, so they move if Sam picks the Lab layout. Canopy undersides, the vault and lamp rims are lit in the review mock only.
 
 ## Checks, 28 December 2026
 
 - Station tests 10 of 10, rail-kit tests 162 of 162, both type checks clean.
-- `CHECK_STRIP_OFF=1` build passed: 45 outputs, 0 leaks. It took 27 s in the lock with the tests, 18:55:45 to 18:56:12 EST, untimed.
+- `CHECK_STRIP_OFF=1` build passed: 45 outputs, 0 leaks. The last run took 31 s in the lock with the tests, 19:05:36 to 19:06:07 EST, untimed, on the final code.
 
 ## Not checked
 
 - No City view, ground audit or `test:perf`: nothing is wired in, and the yields need the shared strip rebake.
+- The lit canopy undersides have not been seen at night: no camera on the sheet looks up at them.
+- Lenox was not rendered again after the shared lamp heads gained lit rims.
 - The full test suite was not run. The strip-bundle, ghost-station and North Line tests passed before the night light change.
 - Draws, programs and heap in City are design figures, not measurements.
 - Lenox rail height is estimated. The near and far swap inside the batch is not written.

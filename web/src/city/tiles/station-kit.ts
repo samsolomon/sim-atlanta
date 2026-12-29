@@ -134,9 +134,10 @@ export type Kit = ReturnType<typeof kit>;
 /** The island between two boarding lips. Its edges follow each track. */
 export function island(k: Kit, locate: ReturnType<typeof railLocator>, half: number, cuts: number[],
   paving: (u: number) => string, lights: number[] = []) {
-  // Peaks at 5.15, the strongest pool on the Lindbergh platforms.
+  // Peaks at 3.2. Lindbergh reaches 5.15, but on darker tile: these pale
+  // pavers wash out to white there.
   const light = (u: number) => lights.length
-    ? 1.2 + 3.95 / (1 + (Math.min(...lights.map(l => Math.abs(u - l))) / 4) ** 2) : 0;
+    ? .8 + 2.4 / (1 + (Math.min(...lights.map(l => Math.abs(u - l))) / 4) ** 2) : 0;
   const stations = [...new Set([-half, ...cuts.filter(u => Math.abs(u) < half), half])].sort((a, b) => a - b)
     .map(u => {
       const [a, b] = locate(u);
