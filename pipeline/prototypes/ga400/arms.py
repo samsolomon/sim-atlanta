@@ -60,6 +60,21 @@ FADE = {0: (26, 55), 1: (0, 45)}     # lines and kerbs come up between these. Le
 SOFT = (28, 29, 34)                   # #5d5f66, the painted streets in tile_paving.py, as the packs hold a colour
 
 
+def blend(c):
+    """Whether a colour is asphalt on its way to SOFT. Used within DOWN of an edge and nowhere else; strip_road.py and
+    road-indices.mjs keep the same."""
+    c = np.asarray(c)
+    r, g, b = (c[..., k].astype(int) for k in range(3))
+    return (c != decks.ROAD).any(-1) & (r >= 23) & (r <= SOFT[0]) & (g-r >= 1) & (g-r <= 2) & (b-g >= 4) & (b-g <= 5)
+
+
+def grey(c):
+    """A line's colour, one step greyer where it would pass for that asphalt."""
+    c = np.array(c)
+    c[..., 2] = np.where(blend(c), c[..., 1]+3, c[..., 2])
+    return c
+
+
 def end_at(q):
     """The street end a face lies near, in City's heights, or None."""
     m = q.mean(0)
@@ -135,7 +150,7 @@ def tones(p, col, up):
         return road
     a, b = FADE[e[0]]
     t = np.clip((d-a)/(b-a), 0, 1)
-    return eye(road, plain, t*t*(3-2*t))
+    return grey(eye(road, plain, t*t*(3-2*t)))
 
 
 def right(way):

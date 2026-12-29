@@ -496,7 +496,8 @@ def faded(faces, links):
             if tuple(col) in PAINT and t < .06:
                 continue
             # Even steps to the eye, so mixed as screen values.
-            out.append((piece, tuple(int(round(((1-t)*(u/255)**(1/2.2)+t*(v/255)**(1/2.2))**2.2*255)) for u, v in zip(ROAD, col))))
+            tone = tuple(int(round(((1-t)*(u/255)**(1/2.2)+t*(v/255)**(1/2.2))**2.2*255)) for u, v in zip(ROAD, col))
+            out.append((piece, tuple(arms.grey(tone).tolist())))
     return out
 
 

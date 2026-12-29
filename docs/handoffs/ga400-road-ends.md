@@ -9,7 +9,7 @@ Strip only, flag off. For bake 3. One shared rule, `run_out` and `tones` in `pip
 
 **Price.** 220 triangles, near and far, 0 draws, no new program.
 
-**Also changed.** Asphalt is no longer one exact colour, so the tools that find road by it take the short range from 23 to 28 in red: `strip_road.py`, `road-indices.mjs` and `lane_table.py`. The whole pack's ceiling in `test_ga400_mainline.py` went from 26,100 to 26,300; the one for a pair of near squares did not change.
+**Also changed.** Asphalt is no longer one exact colour, so the tools that find road by it also take the blend's own colours, and nothing outside those 20 m has one (a test): `strip_road.py`, `road-indices.mjs` and `lane_table.py`. The whole pack's ceiling in `test_ga400_mainline.py` went from 26,100 to 26,300; the one for a pair of near squares did not change.
 
 **Estimated.** The 20 and 45 m, and that the paint's colour looks the same as the asphalt's under the lamps.
 

@@ -30,7 +30,7 @@ MAIN = {'ga400': 'GA 400', 'i85': 'I-85'}
 
 def tread(colour):
     """Which faces are road: asphalt, also on its way to ground paint where a street ends, and the pale decks."""
-    return ((colour >= decks.ROAD) & (colour <= arms.SOFT)).all(1) | (colour == decks.PALE).all(1)
+    return (colour == decks.ROAD).all(1) | (colour == decks.PALE).all(1) | arms.blend(colour)
 
 
 class Treads:
