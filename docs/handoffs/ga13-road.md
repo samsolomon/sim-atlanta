@@ -32,7 +32,9 @@ At Lindbergh the four class 17 crossings agree with the fit within 0.03 m. NB tr
 
 ## Estimate before pack generation
 
-- High, 2–3 hours including support checks. Approximately 10,000–12,000 triangles and 145–175 KB gzip by scaling I-85's 11,707 triangles and 169,014 bytes. Check point headroom in 0/41/31 before integration.
+- High, 2–3 hours including support checks. Target 5,200 triangles over 3.426 km combined, with 600 for tops, 1,600 for markings, 1,500 for barriers, 900 for sides and undersides, 600 for supports and none for walls under I-85. About 2,000 of those triangles cover 806 m of bridges including supports. At I-85's compression ratio, allow roughly 72 KB gzip. Check point headroom in 0/41/31 before integration.
+- The original 10,000–12,000 extrapolation included the cost of wider roads and ramps on I-85. Its current High pack has 12,303 triangles including ramps over 3.957 mainline km. The 2,283 figure in the [ramp ledger](../plans/ga400-bridges.md) belongs to 0/41/29, outside that pack.
+- Holding mapped way ends, the survey centreline needs 145 ground and 43 bridge intervals at 3 cm horizontal and 1 cm vertical tolerance. At 12 cm and 4 cm those fall to 78 and 22. Check the actual edges and terrain before removing samples, keep joins and lane changes, merge straight barrier faces and retain visible bridge undersides.
 - Low and distance, 1–2 hours. Target 220–248 triangles for both Lindbergh decks and climbs including simplified supports, with 250 as the hard limit. Lane lines use the owner's shader colours. Budget charge up to 330.
 - Allow another hour for tests and matched daylight and night stills. Both packs target zero added draws, programs and textures. All prices remain estimates.
 
