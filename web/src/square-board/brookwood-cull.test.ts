@@ -1,0 +1,53 @@
+import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, PerspectiveCamera, Scene, type WebGLRenderer } from "three";
+import { expect, it } from "vitest";
+import { cullBrookwood } from "./brookwood-cull";
+
+it('culls only an entirely off-camera row and restores its range for picking and shadows', () => {
+  const row = new Mesh(new BoxGeometry(2800, 120, 800), new MeshLambertMaterial());
+  row.position.set(400, 0, -3700);
+  row.updateMatrixWorld();
+  row.geometry.setDrawRange(3, 30);
+  cullBrookwood(row,new Group());
+  const camera = new PerspectiveCamera(22, 384 / 692, 20, 40000);
+  camera.position.set(830, 70, -3220);
+  const draw = (z: number, count: number) => {
+    camera.lookAt(640, 0, z);
+    camera.updateMatrixWorld();
+    const args = [{} as WebGLRenderer, new Scene(), camera, row.geometry, row.material, new Group()] as const;
+    row.onBeforeRender(...args);
+    expect(row.geometry.drawRange).toEqual({ start: 3, count });
+    row.onAfterRender(...args);
+    expect(row.geometry.drawRange).toEqual({ start: 3, count: 30 });
+  };
+  draw(-3150, -1);
+  draw(-3500, 30);
+  draw(-3300, 30); // The view clips the front edge.
+});
+
+it('keeps ink and follows season changes and ground swaps in the row behind 20th', () => {
+  const camera = new PerspectiveCamera(22,384/692,1,40000);
+  camera.position.set(-279,4,-4592);
+  camera.lookAt(-341,-47.55,-4465);
+  camera.updateMatrixWorld();
+  const ground = new Mesh(new BoxGeometry(2800,120,800).translate(400,0,-5300), new MeshLambertMaterial());
+  const tree = new InstancedMesh(new BoxGeometry(),new MeshLambertMaterial(),1);
+  tree.setMatrixAt(0,new Matrix4().makeTranslation(-341,0,-5300));
+  let ink = 0;
+  tree.onBeforeRender = () => { ink++; };
+  cullBrookwood(ground,new Group().add(tree));
+  const draw = (mesh: typeof ground | typeof tree, visible: boolean) => {
+    const args = [{} as WebGLRenderer,new Scene(),camera,mesh.geometry,mesh.material,new Group()] as const;
+    mesh.onBeforeRender(...args);
+    expect(mesh.geometry.drawRange.count).toBe(visible ? Infinity : -1);
+    mesh.onAfterRender(...args);
+    expect(mesh.geometry.drawRange.count).toBe(Infinity);
+  };
+  draw(ground,false);
+  draw(tree,false);
+  tree.setMatrixAt(0,new Matrix4().makeTranslation(-341,-47,-4465));
+  tree.boundingBox = null;
+  ground.geometry = new BoxGeometry(2800,120,800).translate(400,0,-4500);
+  draw(ground,true);
+  draw(tree,true);
+  expect(ink).toBe(2);
+});

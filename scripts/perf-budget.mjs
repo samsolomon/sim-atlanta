@@ -16,16 +16,17 @@ import { feedClock } from './feed-clock.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const web = join(root, 'web');
 const budget = JSON.parse(readFileSync(join(web, 'src/core/perf-budget.json'), 'utf8'));
-// This near camera measures the feature build. The normal visitor run
-// must neither claim a pass nor force the deck into its other cameras.
-const deckRow = 'low-atlantic-ne';
-if (process.env.CITY_ATLANTIC_DECK !== '1') {
-  if (process.env.PERF_ONLY?.split(',').includes(deckRow)) {
-    console.error('Run CITY_ATLANTIC_DECK=1 pnpm test:perf for the Atlantic Station deck.');
-    process.exit(1);
-  }
-  delete budget[deckRow];
+// Compare each build with its own ceiling at the same camera. Only the
+// deck build should request all draw owners and require the garage frame.
+const visitorRow = 'low-atlantic-ne';
+const deckRow = 'low-atlantic-ne-deck';
+const deckOn = process.env.CITY_ATLANTIC_DECK === '1';
+const excluded = deckOn ? visitorRow : deckRow;
+if (process.env.PERF_ONLY?.split(',').includes(excluded)) {
+  console.error(`Run CITY_ATLANTIC_DECK=${deckOn ? 0 : 1} PERF_ONLY=${excluded} pnpm test:perf for this camera.`);
+  process.exit(1);
 }
+delete budget[excluded];
 const tmp = mkdtempSync(join(tmpdir(), 'perf-budget-'));
 const outDir = join(tmp, 'dist');
 const noBuild = process.argv.includes('--no-build');
