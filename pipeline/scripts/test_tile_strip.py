@@ -1,4 +1,5 @@
 """No network. Run the packet checks with the explicitly staged strip directory."""
+import importlib.util
 import json
 import os
 import struct
@@ -264,6 +265,18 @@ class StreetTest(unittest.TestCase):
         bake = inspect.getsource(__import__('tile_strip')._bake)
         self.assertLess(bake.index('surface.surface('), bake.index('forecourts('))
         self.assertLess(bake.index('forecourts('), bake.index('reserve(civil'))
+
+    def test_an_aerial_over_other_ground_is_refused(self):
+        spec = importlib.util.spec_from_file_location('mall_trace', Path(__file__).parents[1]/'prototypes/mall-paving/trace.py')
+        trace = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(trace)
+        # Lenox Square as first asked for: 700 m each way, and 842 m north to south came back.
+        lat = lambda z: trace.vt.LAT0-z/trace.vt.DEG
+        want = [-84.36, lat(-9980), -84.35, lat(-10680)]
+        trace.check(want, want)
+        trace.check(want, [want[0], lat(-9980.3), want[2], lat(-10680.3)])
+        with self.assertRaisesRegex(ValueError, 'other ground'):
+            trace.check(want, [want[0], lat(-9909), want[2], lat(-10751)])
 
     def test_inferred_aisle_extents_avoid_footprints_cuts_and_upper_decks(self):
         from tile_paving import parking
