@@ -6,7 +6,7 @@ import {it,expect} from 'vitest';
 import {adapt,buildRoadStudy} from './adapter';
 import {approachCuts,firstPlacement,packRoad} from './placement';
 import {financialCenter} from './afc';
-import {baseGround} from './afc-facade';
+import {baseGround} from '../../../src/models/landmarks/financial-center/facade';
 import afc from '../../../../pipeline/prototypes/ga400/afc.json';
 
 for(const tier of ['low','high'] as const)it('exports '+tier+' first-placement batches',async()=>{

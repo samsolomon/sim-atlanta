@@ -107,6 +107,8 @@ I found no reliable full-night photo of the towers or a close night view of eith
 
 ## Night panes
 
+**In City (29 December 2026)** the glass also carries the strip buildings' office windows after dark. See [the City handoff](../../handoffs/financial-center-city.md). The lab is unchanged.
+
 Each lit group is one glazing row on a 3.7 m floor: 1.55 m of light in a 1.85 m row. The earlier panes were 3.34 m tall. That was one floor, but it filled two rows of the grid, so it read as two. Treating one row as window and one as spandrel is estimated.
 
 | Panes wide | High grid | High batch | Low batch |

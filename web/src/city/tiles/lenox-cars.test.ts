@@ -81,7 +81,7 @@ describe.each(['low', 'high'] as const)('Lenox parked cars, %s', tier => {
     landmark.dispose();
   });
   it('shows lot cars only over the detailed ground', () => {
-    const rows = new Map<string, unknown>(), landmark = new StripLandmark(lenoxSpec(tier), { value: 0 }, new Selection(tier), planes, undefined, () => rows);
+    const rows = new Map<string, unknown>(), landmark = new StripLandmark(lenoxSpec(tier), { value: 0 }, new Selection(tier), planes, undefined, undefined, () => rows);
     const drawn = () => { let n = 0; landmark.traverse(o => { if (o instanceof InstancedMesh) n += o.count; }); return n; };
     landmark.update(eye(1000, tier));
     expect(drawn()).toBe(roofs.length);
