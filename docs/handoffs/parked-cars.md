@@ -31,7 +31,9 @@ One timed run, 40 fresh page loads with the machine to itself, 29 December 2026.
 - Flying from the Atlantic view to Lenox, no main-thread task reached 50 ms, with or without cars. That is this Mac, not a phone.
 - At night (untimed) the cars add the same triangles and draws, and the program keys are identical, on both tiers.
 - **The Atlantic deck was off**, because this ground packet cannot be used with it. The Low Atlantic row is therefore over the 1,440,000 ceiling, which is for deck-on builds. The cars add nothing there.
-- The build was the bake 1 source tree with this branch's code on top, so that code and ground match.
+- The build was the bake 1 source tree 862dfc3db with this branch's code at 65b2b81b9 on top, so that code and ground match. The later merge of #1407 is tested but was not rendered.
+- That build's baked downtown streets were stale, so both sides built them in the page. The comparison holds; do not read the ready times as a release's.
+- Both sides also download the kit and the car list (49 KB, 14 KB gzipped), because one build serves both. The ready and heap differences leave that out.
 
 - **When they show.** The cars load with Lenox's near form (inside 1,800 m) and go with it (past 2,100 m). They have their own line in the strip ledger. If it has no room, the mall stands with empty lots and asks again a second later.
 - **Lot cars wait for the detailed ground.** The coarse ground is up to 6.6 m off it at the stalls, so over coarse ground only the roof cars show.
@@ -39,6 +41,7 @@ One timed run, 40 fresh page loads with the machine to itself, 29 December 2026.
 - **"Off" above** is this branch with `&cars=off`, so it has no box cars either.
 - **Off switch for tests.** `&cars=off` works only in a `camera-test` build.
 - **After a strip bake that moves Lenox's lots**, run `tile_stalls.py`, then `park-lenox.mjs`. A pipeline test compares the list with the bake when `STRIP_WORLD` is set. CI does not set it.
+- **Deploy:** run `pnpm data:bake`, then rebuild. The baked downtown streets are keyed to all of `web/src`, so any change there makes them stale and the page builds them itself, which is slower.
 - **Owed before visitors see it:** the `illustrative` line in Key and About.
 
 The mock-up sections below are the first deliverable's record. The strip has 1 Low and 4 High cars fewer than the mock-up: those stood partly inside a neighbour, where two aisles run too close together.
@@ -181,7 +184,8 @@ Truth tier: `illustrative`. There is no on-screen label.
 
 - The phone, and frame rate anywhere. The timed run covers load, heap and counts on the Studio only.
 - Atlantic north-east with the deck on.
-- One web test fails here and on `main` at aedf66212: `tests/house-upload.test.ts`, "`__ATLANTIC_DECK__` is not defined". It is not from this branch and is not touched here.
+- The approach between 900 m and 2,100 m by picture. Roof cars may show a moment before lot cars there.
+- One web test fails here, and on `main` when last checked at aedf66212: `tests/house-upload.test.ts`, "`__ATLANTIC_DECK__` is not defined". It is not from this branch and is not touched here.
 - Phipps, Atlantic Station and Midtown with cars in them. Those rows are arithmetic.
 - Snow, rain, and dawn or dusk.
 - The R3 and Telluride, named in the issue, have no light body.
