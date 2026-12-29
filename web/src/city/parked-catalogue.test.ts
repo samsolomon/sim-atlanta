@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { BoxGeometry, Float32BufferAttribute } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import type { RoadCar } from '../vignette/road-catalogue';
 
@@ -86,4 +87,27 @@ it.each(Object.keys(cars).filter(id => outlineOf(id)?.bed))('leaves no step alon
 
 it('refuses a body that does not match its road model', () => {
   expect(strays(OUTLINES.sedan, lowBody(cars.minivan)).length).toBeGreaterThan(3);
+});
+
+describe('a car the measuring cannot read', () => {
+  const { sedan } = cars;
+  it('keeps its road body when it is too low for the door check', () => {
+    const low: RoadCar = { ...sedan, build: detail => sedan.build(detail).clone().scale(1, .5, 1) };
+    const { text, notes } = outlinesFile({ low, hatchback: cars.hatchback });
+    expect(JSON.parse(text).low.why.length).toBeGreaterThan(0);
+    expect(JSON.parse(text).low.outline).toBeUndefined();
+    expect(notes[0]).toMatch(/^low: keeps its road body/);
+    // The cars after it are still measured.
+    expect(JSON.parse(text).hatchback.outline).toBeDefined();
+  });
+  it('says so when the door is what is missing', () => {
+    expect(strays(OUTLINES.sedan, lowBody(sedan).clone().scale(1, .5, 1))).toContain('no door at 0.85 m');
+  });
+  it('keeps its road body when it has no wheels', () => {
+    const box = () => { const g = new BoxGeometry(1.8, 1.5, 4.6).translate(0, .8, 0), n = g.getAttribute('position').count;
+      return g.setAttribute('aKind', new Float32BufferAttribute(new Float32Array(n), 1)).setAttribute('color', new Float32BufferAttribute(new Float32Array(3 * n).fill(1), 3)); };
+    const { box: result } = JSON.parse(outlinesFile({ box: { ...sedan, build: box } }).text);
+    expect(result.outline).toBeUndefined();
+    expect(result.why.length).toBeGreaterThan(0);
+  });
 });

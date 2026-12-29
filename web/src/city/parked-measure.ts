@@ -112,7 +112,9 @@ export function strays(o: Outline, road: BufferGeometry): string[] {
   for (const g of [light, road]) g.computeBoundingBox();
   say('nose', light.boundingBox!.max.z - road.boundingBox!.max.z, .10);
   say('tail', light.boundingBox!.min.z - road.boundingBox!.min.z, .10);
-  say('door', a([4, .85, .1], [-1, 0, 0])!.point.x - b([4, .85, .1], [-1, 0, 0])!.point.x, .06);
+  // A low car may not reach door height at all.
+  const [ours, theirs] = [a, b].map(see => see([4, .85, .1], [-1, 0, 0])?.point.x);
+  if (ours === undefined || theirs === undefined) off.push('no door at 0.85 m'); else say('door', ours - theirs, .06);
   const y = (o.top[2] + o.roof) / 2, mid = (o.cabin[1] + o.cabin[2]) / 2 + .3;
   if (a([0, y, 6], [0, 0, -1])?.kind !== 3) off.push('no windscreen');
   if (a([0, y, -6], [0, 0, 1])?.kind !== 3) off.push('no rear glass');
