@@ -1,10 +1,14 @@
 # GA 400 ground inputs · 28 December 2026 · Refs #1244
 
-Step (a) of the road code, on samsolomon/ga400-ground, stacked on PR #1382. **Not baked.** The Studio lead runs the one shared bake.
+Step (a) of the road code, on samsolomon/ga400-ground. **Not baked, and waiting for two answers.** The Studio lead runs the one shared bake.
 
-- **What changed:** `pipeline/scripts/tile_ground.json` (levels), `tile_ground.py` (applies them), one call in `tile_reserves.py`, and `test_tile_ground.py` in the pipeline test list. `pipeline/prototypes/ga400/ground.py` writes the levels.
+- **What changed:** `pipeline/scripts/tile_ground.json` (levels), `tile_ground.py` (applies them), one call in `tile_reserves.py`, new rules in `tile_strip_audit.py`, and `test_tile_ground.py` in the pipeline test list. `pipeline/prototypes/ga400/ground.py` writes the levels.
+- **Post-bake audit:** it required the old median and Lenox portal levels, so it would have rejected the new ground. It now requires every seated node to be no higher than its level and at most 1 m below. Three of its fixed points moved by 0.1 to 0.3 m.
 - **Deploy:** needs the strip bake, pack, pin and a `web/dist` rebuild. Visitors see nothing until the strip is switched on.
-- **Result in memory, on the Resurgens bake:** [the agreement](../plans/ga400-centreline.md#what-the-one-rebake-must-change) lists the numbers and five differences from the agreed rules.
+
+**Needs an answer before the bake**
+- Lead and track owner: the [seven differences from the agreed rules](../plans/ga400-centreline.md#what-the-one-rebake-must-change).
+- Lead: who draws walls or slopes at Lenox Road (up to 10 m) and at stations 1350 to 1750 (up to 9 m).
 
 **For the bake to prove**
 - Ground matches [section.csv](../log/ga400-road/section.csv), and `pnpm audit:ground` passes.
@@ -12,4 +16,4 @@ Step (a) of the road code, on samsolomon/ga400-ground, stacked on PR #1382. **No
 - `test_baked_footprint_decisions` has fixed building counts. The mall skip list will change them.
 - Join, Lindbergh and Armour Yard stills match today's.
 
-**Not run:** the bake, the full pipeline tests, a build, the strip-off scan, or any render. **Needs an answer:** the track owner on the 5 m reach and the short bridge end, and the road step (c) for walls at Lenox Road.
+**Not run:** the bake, the packed audit itself, the full pipeline tests, a build, the strip-off scan, or any render.

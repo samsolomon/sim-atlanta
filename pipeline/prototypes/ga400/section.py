@@ -20,6 +20,11 @@ from tile_ground import correct  # noqa: E402
 MOUTH, SPAN, DECK, BANK = -8106, (-8247, -8297), -8659, (-9478, -9758)   # bore mouth, two bridges, walled bank
 
 
+def drawn(g, a, b, u, v):
+    """City's surface inside a cell: two triangles, split from northwest to southeast."""
+    return float(g[b, a]*(1-max(u, v))+g[b+1, a+1]*min(u, v)+g[b, a+1]*max(u-v, 0)+g[b+1, a]*max(v-u, 0))
+
+
 class Ground:
     """The packed 5 m strip grid: 800 m leaves, decimetres NAVD88."""
     def __init__(self, folder):
@@ -39,7 +44,7 @@ class Ground:
         u, v = (x+30600-800*i)/5, (z+32100-800*j)/5
         a, b = min(int(u), g.shape[1]-2), min(int(v), 159)
         u, v = u-a, v-b
-        return float((g[b, a]*(1-u)+g[b, a+1]*u)*(1-v)+(g[b+1, a]*(1-u)+g[b+1, a+1]*u)*v)
+        return drawn(g, a, b, u, v)
 
 
 def kind(z):
@@ -64,7 +69,7 @@ class Corrected(Ground):
         u, v = (x-self.x)/5, (z-self.z)/5
         a, b = int(u), int(v)
         u, v, g = u-a, v-b, self.leaves
-        return float((g[b, a]*(1-u)+g[b, a+1]*u)*(1-v)+(g[b+1, a]*(1-u)+g[b+1, a+1]*u)*v)
+        return drawn(g, a, b, u, v)
 
 
 def main(world, track, out):

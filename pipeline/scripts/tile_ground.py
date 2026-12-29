@@ -61,6 +61,28 @@ def correct(world, left, top, table=None):
     return fixed
 
 
+def seats(x, z, table=None):
+    """For the audit: the highest level each node may have, in decimetres, which nodes should sit
+    at that level (not the ones under a deck), and which nodes no run moves."""
+    table = table or json.loads(TABLE.read_text())
+    nodes = np.c_[np.ravel(x), np.ravel(z)].astype(float)
+    top, still = np.full(len(nodes), np.inf), np.ones(len(nodes), bool)
+    seat, deck = np.zeros((2, len(nodes)), bool)
+    for run in table['runs']:
+        axis, level = dense(run['points'])
+        # Clearing reaches every corner of a cell the lane crosses.
+        reach = max(run['reach'], run['clear']+STEP+DIAGONAL)
+        near = np.where(((nodes >= axis.min(0)-reach) & (nodes <= axis.max(0)+reach)).all(1))[0]
+        if not len(near):
+            continue
+        tree = cKDTree(axis)
+        inside, target = claim(tree, level-UNDER, nodes[near], run['reach'])
+        top[near[inside]] = np.minimum(top[near[inside]], target)
+        (deck if run['mode'] == 'cap' else seat)[near[inside]] = True
+        still[near[tree.query(nodes[near])[0] <= reach]] = False
+    return tuple(a.reshape(np.shape(x)) for a in (top, seat & ~deck, still))
+
+
 def claim(tree, level, points, reach, past=1e-6):
     """Which points a square-ended run covers, allowing `past` metres beyond its ends, and the level it gives each of them."""
     axis = tree.data
@@ -76,7 +98,9 @@ def claim(tree, level, points, reach, past=1e-6):
 def clear(grid, left, top, tree, tread, reach, lo, hi):
     """Lower the high nodes of each cell a lane crosses until the cell stays under the tread."""
     u, v = (a.ravel() for a in np.meshgrid(np.linspace(0, 1, 11), np.linspace(0, 1, 11)))
-    weight = np.stack([(1-u)*(1-v), u*(1-v), (1-u)*v, u*v])
+    # City draws two triangles a cell, split from northwest to southeast. Blending all four corners
+    # would hide a high one on that diagonal.
+    weight = np.stack([1-np.maximum(u, v), np.maximum(u-v, 0), np.maximum(v-u, 0), np.minimum(u, v)])
     limit = {}
     last = np.minimum(hi, (grid.shape[1]-1, grid.shape[0]-1))
     i, j = (a.ravel() for a in np.meshgrid(np.arange(lo[0], last[0]), np.arange(lo[1], last[1])))

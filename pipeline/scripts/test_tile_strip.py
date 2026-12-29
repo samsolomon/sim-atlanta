@@ -213,7 +213,7 @@ class StripTest(unittest.TestCase):
         records = json.loads(checked(folder,index['reservations']))
         by_part = {(r['site'],r['part']):r for r in records}
         for name,part,owner,grade in [
-                ('Buckhead','platform','0/40/26',290.8),
+                ('Buckhead','platform','0/40/26',291.0),
                 ('Lenox','platform','0/42/27',None),
                 ('Lenox','westPortal','0/41/27',277.4),
                 ('Lenox','eastPortal','0/42/27',280.8),

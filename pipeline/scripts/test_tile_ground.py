@@ -3,9 +3,12 @@ import json
 import unittest
 
 import numpy as np
+import shapely as sh
+from PIL import Image
 
 import tile_ground
-from tile_ground import correct
+from tile_ground import correct, seats
+from tile_reserves import reserve
 
 LEFT, TOP = 0, 0
 
@@ -15,9 +18,11 @@ def table(mode, points, reach=8, clear=0):
 
 
 def sample(grid, x, z):
+    """The drawn surface: two triangles a cell, split from northwest to southeast."""
     i, j = int(x//5), int(z//5)
     u, v = x/5-i, z/5-j
-    return (grid[j, i]*(1-u)+grid[j, i+1]*u)*(1-v)+(grid[j+1, i]*(1-u)+grid[j+1, i+1]*u)*v
+    return (grid[j, i]*(1-max(u, v))+grid[j+1, i+1]*min(u, v)
+            + grid[j, i+1]*max(u-v, 0)+grid[j+1, i]*max(v-u, 0))
 
 
 class GroundTest(unittest.TestCase):
@@ -70,9 +75,28 @@ class GroundTest(unittest.TestCase):
         # Join (-6500), Lindbergh (-7735) and Armour Yard lie south of the first run.
         self.assertLess(top+5*j.max(), -8100)
         self.assertGreater(left+5*i.min(), 1900)
+        # The audit agrees with the bake about which nodes a run seats and which it leaves alone.
+        x, z = np.meshgrid(left+5*np.arange(901), top+5*np.arange(961))
+        highest, seated, still = seats(x, z, shipped)
+        self.assertTrue((fixed <= highest+1e-6).all())
+        np.testing.assert_array_equal(fixed[still], world[still])
+        self.assertGreater(seated.sum(), 3000)
+        self.assertGreater((fixed-highest)[seated].min(), -10)
         # The walled bank is a track mesh: no run may seat its middle at bed level.
         bank = fixed[(-9600-top)//5, (2935-left)//5-6:(2935-left)//5+3]
         self.assertFalse(((bank > 2738) & (bank < 2765)).any())
+
+    def test_the_bake_applies_the_shipped_table(self):
+        # Flat ground at bed height beside a kept junction, at the halo origin the bake uses.
+        left, top = 2500, -8700
+        grid = np.full((61, 61), 2900, '<i2')
+        box = sh.box(2600, -8690, 2620, -8670)
+        junction = {part: box for part in ('northAllowance', 'split', 'redBridge')}
+        before = grid.copy()
+        reserve({'Canterbury Junction': junction}, left, top, grid, Image.new('RGB', (301, 301)))
+        expected = np.rint(correct(before.astype('f4'), left, top))
+        self.assertTrue((expected != before).any())
+        np.testing.assert_array_equal(grid, expected)
 
 
 if __name__ == '__main__':

@@ -9,6 +9,7 @@ import shapely as sh
 from PIL import Image
 
 from tile_audit import unpack
+from tile_ground import TABLE, seats
 from tile_release import digest, LIMIT
 from tile_world import BOARD, coverage
 from tile_strip import STRIP
@@ -52,9 +53,9 @@ def audit(root, original):
         if rec['site']=='Canterbury Junction' and rec['graded']:
             raise ValueError('Unexpected junction terrain change')
         if rec['part']=='median':
-            median = footprint.buffer(-.1)
-            profile = rec['profile']
-        if rec['part'] in ('yard','westPortal','eastPortal','cut'):
+            if rec['profile'] != TABLE.name:
+                raise ValueError('Wrong ground table')
+        if rec['part'] in ('yard','cut'):
             pads.append((footprint.buffer(-.1),round(rec['gradeM']*40)-12952))
 
     def arrays(spec):
@@ -76,8 +77,8 @@ def audit(root, original):
     shared = {k:arrays(spec)['idx'] for k,spec in index['shared'].items()}
     # Pinned DEM checkpoints on the 5 m grid. The North Line and
     # surface above Lenox must not collapse onto an assumed rail bed.
-    probes = {(2655,-8660):276.5, (2670,-8675):276.8, (3145,-10205):283.5,
-              (2920,-10050):277.4, (2915,-10055):277.4, (3355,-10325):280.8,
+    probes = {(2655,-8660):276.3, (2670,-8675):276.5, (3145,-10205):283.5,
+              (2920,-10050):277.4, (2915,-10055):277.4, (3355,-10325):280.7,
               (3345,-10340):280.8, (2030,-7615):259.7, (2140,-10585):290.8}
     pairs = joins = 0
     edges = {}
@@ -101,14 +102,17 @@ def audit(root, original):
                     spec['triangles']*3 != len(m['idx'])+len(shared[str(width)])):
                 raise ValueError('Cost mismatch')
         pos = g['p'].reshape(*shape,3).astype('i4') + [40*x,-12952,40*z]
+        # The road and track levels replace the older median and Lenox portal grades. A node can sit
+        # lower than its own level only to clear the road or track beside it.
+        ceiling,seated,_ = seats(pos[:,:,0]/40,pos[:,:,2]/40)
+        if (pos[:,:,1] > ceiling*4-12952+2.001).any():
+            raise ValueError(('Ground above a road or track',key))
+        if (pos[:,:,1] < ceiling*4-12952-40)[seated].any():
+            raise ValueError(('Ground more than 1 m below its road or track',key))
         for u,v in list(probes):
             if x<=u<r and z<=v<b:
                 if pos[(v-z)//5,(u-x)//5,1] != round(probes.pop((u,v))*40)-12952:
                     raise ValueError(('Civil profile mismatch',u,v))
-        if median.intersects(sh.box(x,z,r,b)):
-            inside = sh.contains_xy(median,pos[:,:,0]/40,pos[:,:,2]/40)
-            grades = np.interp(pos[:,:,2][inside]/40,*zip(*profile))
-            np.testing.assert_allclose(pos[:,:,1][inside],grades*40-12952,atol=2.001)
         for pad,height in pads:
             if pad.intersects(sh.box(x,z,r,b)):
                 inside = sh.contains_xy(pad,pos[:,:,0]/40,pos[:,:,2]/40)
