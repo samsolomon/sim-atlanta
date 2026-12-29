@@ -4,6 +4,7 @@ import join from '../../../pipeline/prototypes/ga400/i85-join.json';
 import { Builder, type P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
 import { farI85, i85Viaduct } from './i85-viaduct';
+import { placePiers } from './piers';
 import type { TerrainCity, TransportRun } from './transport-data';
 
 const ZERO = 323.8, ways = Object.keys(join.ways) as (keyof typeof join.ways)[];
@@ -20,7 +21,7 @@ function drawn(id: keyof typeof join.ways) {
   const builder = new Builder();
   const top = city.terrainTransport!.roads[0].drawTread!(builder, ZERO, () => null);
   const vertex = (i: number) => [builder.pos[3 * i], builder.pos[3 * i + 1], builder.pos[3 * i + 2]];
-  return { builder, tread: top.map(i => [vertex(i), vertex(i + 1), vertex(i + 2)]) };
+  return { run: city.terrainTransport!.roads[0], builder, tread: top.map(i => [vertex(i), vertex(i + 1), vertex(i + 2)]) };
 }
 
 /** Where the triangles cross a plane p[axis] = at: the other coordinate and the height there. */
@@ -83,6 +84,15 @@ describe('I-85 from x 1800 to the strip edge', () => {
         if (near.length) expect(Math.min(...near.map(c => Math.abs(y - (c[2] + (z - c[0]) / (c[1] - c[0] || 1) * (c[3] - c[2]))))), `${id} z ${z}`).toBeLessThan(.08);
       }
     }
+  });
+
+  it.each(ways)('keeps every bent cap this side of the edge on way %s', id => {
+    const { run } = drawn(id);
+    const caps = placePiers({ decks: [{ run, deckAt: () => 268 - ZERO, depthM: .95, widthM: 5 * 3.55 + 3.6, span: 40 }],
+      ground: () => 255 - ZERO, clear: () => true });
+    expect(caps.length).toBeGreaterThan(3);
+    for (const cap of caps) for (const across of [-1, 1]) for (const along of [-1, 1])
+      expect(cap.z - across * Math.sin(cap.heading) * cap.capWidth / 2 + along * Math.cos(cap.heading) * 1.1).toBeGreaterThanOrEqual(join.z - 1e-6);
   });
 
   it('keeps a far form with its painted lines, for the row that maps the two ways', () => {

@@ -46,7 +46,7 @@ export function i85Viaduct(city: TerrainCity): TerrainCity {
   const transport = city.terrainTransport!;
   const roads = transport.roads.map((run): TransportRun => {
     const way = run.kind === 'bridge' ? wayOf(run) : undefined;
-    return way ? { ...run, sourceAxis: run.pts as P2[], drawTread: (builder, zero) => add(builder, way, zero) } : run;
+    return way ? { ...run, sourceAxis: run.pts as P2[], pierMinZ: city.bounds.minZ, drawTread: (builder, zero) => add(builder, way, zero) } : run;
   });
   return { ...city, terrainTransport: { ...transport, roads } };
 }

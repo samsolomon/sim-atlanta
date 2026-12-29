@@ -131,7 +131,10 @@ export function* placePierSteps({ decks, ground, clear }: PierInputs): Build<Sup
         if (ok) feet.push({ x, z, y: g! });
       }
       if (deck.anyFoot && feet.length < 2) return null;
-      return { x: p.x, z: p.z, heading: Math.atan2(p.dx, p.dz), top, feet, capWidth: offsets.length > 1 ? deck.widthM - 1 : 0 };
+      const capWidth = offsets.length > 1 ? deck.widthM - 1 : 0;
+      // A deck cut at a board edge: the whole cap stays this side of it.
+      if (run.pierMinZ !== undefined && p.z - Math.abs(p.dx) * capWidth / 2 - Math.abs(p.dz) * (COLUMN_M.along + 0.6) / 2 < run.pierMinZ) return null;
+      return { x: p.x, z: p.z, heading: Math.atan2(p.dx, p.dz), top, feet, capWidth };
     };
     // A carve can change the terrain between probes. Keep the accepted
     // footprint instead of sampling it again after a later yield.
