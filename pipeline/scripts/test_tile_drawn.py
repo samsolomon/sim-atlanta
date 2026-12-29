@@ -14,6 +14,7 @@ from tile_drawn import undrawn
 from test_ga400_i85 import pack
 from test_ga400_mainline import heights
 
+MEET = (2711.7, -7165.6), (2597.6, -6889.9)
 ROAD, WALK, PALE = (23, 24, 28), (170, 163, 148), (108, 103, 91)
 
 
@@ -30,8 +31,8 @@ class Drawn(unittest.TestCase):
             _, t, c = pack(name)
             tri.append(t)
             colour.append(c)
-        tri, colour = np.concatenate(tri), np.concatenate(colour)
-        cls.top = tri[((colour == ROAD).all(1) | (colour == WALK).all(1) | (colour == PALE).all(1))]
+        top = [t[(c == ROAD).all(1) | (c == WALK).all(1) | (c == PALE).all(1)] for t, c in zip(tri, colour)]
+        cls.top, cls.low = np.concatenate(top), top[0]
 
     def all(self, kind):
         return self.table['ga400'][kind]+self.table['i85'][kind]
@@ -53,14 +54,16 @@ class Drawn(unittest.TestCase):
 
     def test_no_road_is_left_out_without_the_real_one_in_its_place(self):
         seen = 0
-        for pts in self.all('lines')+self.all('ramps'):
-            line = sh.LineString(pts)
-            for s in np.arange(1, line.length-1, 10):
-                p = line.interpolate(s)
-                if -6502 < p.y or p.x > 3498:
-                    continue
-                self.assertTrue(len(heights(self.top, p.x, p.y)), (p.x, p.y))
-                seen += 1
+        # Low draws GA 400 alone, so its paint may only go where that mesh is.
+        for name, top in (('ga400', self.low), ('i85', self.top)):
+            for pts in self.table[name]['lines']+self.table[name]['ramps']:
+                line = sh.LineString(pts)
+                for s in (*np.arange(1, line.length-1, 10), max(line.length-1, 0)):
+                    p = line.interpolate(s)
+                    if -6502 < p.y or p.x > 3498:
+                        continue
+                    self.assertTrue(len(heights(top, p.x, p.y)), (name, p.x, p.y))
+                    seen += 1
         for ring in self.table['decks']:
             p = sh.Polygon(ring).representative_point()
             self.assertTrue(len(heights(self.top, p.x, p.y)), (p.x, p.y))
@@ -74,9 +77,25 @@ class Drawn(unittest.TestCase):
             self.assertEqual(self.table[road], dict(lines=drawn.lines(road), ramps=drawn.raised(road)))
         self.assertEqual(self.table['decks'], [d.ring.round(2).tolist() for d in decks.load()])
 
+    def test_a_two_lane_carriageway_on_the_ground_leaves_no_paint_beside_it(self):
+        # 12 m of road over 14 m of paint. It showed on both sides just north of the bridge at (3002, -7663).
+        sys.path.append(str(Path(__file__).parent.parent/'prototypes/ga400'))
+        from mainline import mainline
+        ways, order = mainline('ga400')
+        seen = 0
+        for k in (k for keys in order.values() for k in keys if not ways[k]['tags'].get('bridge')):
+            pts = [p[:2] for p in ways[k]['pts']]
+            inside = sh.LineString(pts).intersection(sh.box(-1000, -11290, 3500, -6510))
+            left = sum(sh.LineString(r['pts']).intersection(inside).length for i85 in (True, False) for r in undrawn([road(pts)], i85))
+            # But for the last 25 m before it joins I-85, which Low does not draw.
+            self.assertLess(left, 60 if min(sh.Point(p).distance(sh.Point(q)) for p in (pts[0], pts[-1]) for q in MEET) < 25 else 12, k)
+            seen += inside.length
+        self.assertGreater(seen, 5000)
+
     def test_a_drawn_bridge_goes_and_its_ends_stay(self):
         pts = np.array(max(self.all('lines'), key=lambda q: sh.LineString(q).length))
-        a, b = (2*p-q for p, q in ((pts[0], pts[1]), (pts[-1], pts[-2])))
+        # Off to the side at both ends, away from the drawn road that carries on.
+        a, b = (p+60*np.array([q[1]-p[1], p[0]-q[0]])/np.hypot(*(q-p)) for p, q in ((pts[0], pts[1]), (pts[-1], pts[-2])))
         out = undrawn([road([a, *pts, b])])
         self.assertTrue(out)
         self.assertLess(sum(sh.LineString(r['pts']).intersection(sh.LineString(pts)).length for r in out), 10)

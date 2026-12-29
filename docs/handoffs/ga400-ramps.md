@@ -20,6 +20,10 @@ Branch `samsolomon/ga400-ramps`, on top of `samsolomon/i85-road`. Strip only, so
 
 **Which tier draws what.** GA 400, its ramps and the street decks are in every near mesh. I-85 and its three ramps are drawn on High only. Low keeps their old paint in the 512 and 800 px images. High's third and fourth squares wear Low's mesh, so the four I-85 squares carry one more mesh and image for them (`outer` in the strip index, `child()` in `runtime.ts`). That is a commit of its own and can be dropped; I-85 then turns to paint in those two squares.
 
+**Old paint.** The near images now leave it out under every drawn stretch of the two main roads, on the ground too. The paint is 14 m wide and GA 400's two-lane stretches 12, so a dark strip showed on both sides between z −7450 and −8200. GA 13 keeps its paint. So do GA 400's last 25 m at both joins with I-85, where Low has no drawn road; High covers it.
+
+**Pulling back on High.** The drawn roads give way to the painted overview between 2,200 and 3,000 m. Nothing is missing or doubled on either side, out and back, day and night: [stills](../log/ga400-ramps/pull-back.jpg).
+
 **The bake order matters.** GA 400 goes in last, because `strip_road.py` takes it off again for Low. A test runs the bake's own function and then that check.
 
 **What the packer adds to the kit.** Side and end walls where a ramp climbs to a bridge. It takes out guards and lines that would cross another road's lanes, on the main road and on the ramps.

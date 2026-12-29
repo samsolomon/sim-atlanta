@@ -1,5 +1,6 @@
-"""Write pipeline/scripts/tile_drawn.json: the raised roads the strip really draws, so the near ground images can
-leave their old paint out. For each road, `lines` are its centrelines and `ramps` those of its raised ramps. `decks` are
+"""Write pipeline/scripts/tile_drawn.json: the roads the strip really draws, so the near ground images can leave their
+old paint out. For each road, `lines` are its centrelines and `ramps` those of its raised ramps. The paint of a main
+road is 14 m wide and a two-lane carriageway 12, so it would show on both sides, on the ground as well. `decks` are
 outlines of the street decks.
 
     python drawn.py
@@ -7,26 +8,33 @@ outlines of the street decks.
 import json
 from pathlib import Path
 
-from shapely.geometry import LineString, box
+from shapely.geometry import LineString, MultiPoint, box
 from shapely.ops import substring
 
 import decks
 from mainline import mainline, ramps
-from mainline_pack import EDGE, SOUTH
+from mainline_pack import EDGE
 
 HERE = Path(__file__).parent
 UNDER_END = 5
+MEET = 25           # metres. The two packs share the last stretch before GA 400 joins I-85, and Low draws only GA 400's
 
 
 def lines(road):
     out, (ways, order) = [], mainline(road)
+    ends = [tuple(round(v, 1) for v in ways[k]['pts'][n][:2]) for keys in order.values() for k in keys for n in (0, -1)]
+    shared = MultiPoint()
+    if road == 'ga400':
+        other = {tuple(round(v, 1) for v in w['pts'][n][:2]) for w in mainline('i85')[0].values() for n in (0, -1)}
+        shared = MultiPoint([p for p in ends if p in other]).buffer(MEET)
     for keys in order.values():
         for k in keys:
-            line = LineString([p[:2] for p in ways[k]['pts']])
-            if not ways[k]['tags'].get('bridge'):
-                # GA 400 stands on fill and piers between its bridges south of here. Elsewhere the road lies on the ground.
-                line = line.intersection(box(-1000, SOUTH, 3500, EDGE)) if road == 'ga400' else LineString()
-            line = line.intersection(box(-1000, -11300, 3500, EDGE))
+            pts = ways[k]['pts']
+            line = LineString([p[:2] for p in pts])
+            # Where the drawn road stops, the paint runs a little way in under its end.
+            a, b = (UNDER_END*(ends.count(tuple(round(v, 1) for v in pts[n][:2])) == 1) for n in (0, -1))
+            line = substring(line, a, line.length-b)
+            line = line.intersection(box(-1000, -11300, 3500, EDGE)).difference(shared)
             if line.length > 1:
                 out.append([[round(v, 2) for v in p] for p in line.coords])
     return out

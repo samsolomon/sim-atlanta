@@ -1,4 +1,4 @@
-"""Leave the old paint of roads the strip really draws, and that stand clear of the ground, out of its near images."""
+"""Leave the old paint of roads the strip really draws out of its near images."""
 import json
 from pathlib import Path
 
@@ -15,7 +15,7 @@ def _near(*names):
 # Low has no raised I-85, and High's third and fourth squares use Low's mesh.
 DRAWN = {True: _near('ga400', 'i85'), False: _near('ga400')}
 DECKS = sh.union_all([sh.Polygon(p) for p in _table['decks']])
-ALONG = 25          # metres. A road that only crosses under one keeps its paint, GA 13 at its shallow angle too
+ALONG = 25          # metres, or a whole shorter way. A road that only crosses under one keeps its paint, GA 13 at its shallow angle too
 
 
 def undrawn(roads, i85=True):
@@ -27,7 +27,7 @@ def undrawn(roads, i85=True):
     for r in roads:
         line, hide = sh.LineString(r['pts']), None
         if r['cls'] == 'motorway':
-            along = [g for g in sh.get_parts(line.intersection(ramps if r['sub'] == 'link' else lines)) if g.length > ALONG]
+            along = [g for g in sh.get_parts(line.intersection(ramps if r['sub'] == 'link' else lines)) if g.length > min(ALONG, .9*line.length)]
             if r['sub'] == 'link' and not r['raised']:
                 along = [q for g in along for q in sh.get_parts(g if g.intersection(flyovers).length <= ALONG else g.difference(flyovers))]
             hide = sh.union_all(along).buffer(.05) if along else None
