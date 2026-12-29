@@ -32,7 +32,7 @@ Buckhead Tower (`7a5756c9`, 29% inside) stays. The Lab's lower east deck reaches
 
 ## Datum
 
-The datum is the surveyed 289.5 m NAVD88, not a height sampled from terrain at run time: this is my reading of the shared datum rule, checked against the source and baked ground, and the lead can overrule it. Roofs and decks stay at their surveyed NAVD88 heights (`LENOX_FRAME.datumNavd88`, 289.5 m). Block walls run 0.8 m below the Lab ground, which covers the baked 5 m strip ground, sharp and coarse, where it sat up to 0.65 m under the Lab's 60 m grid. At the north entrance the source terrain is within 0.35 m of the Lab ground.
+The datum is the surveyed 289.5 m NAVD88, not a height sampled from terrain at run time: this is my reading of the shared datum rule, checked against the source lidar ground in front of the entrance (295.4–295.6 m over a 3 × 3 patch, 1 m 3DEP; the model meets it at 295.4–295.5 m) and the baked ground, and the lead can overrule it. Roofs and decks stay at their surveyed NAVD88 heights (`LENOX_FRAME.datumNavd88`, 289.5 m). Block walls run 0.8 m below the Lab ground, which covers the baked 5 m strip ground, sharp and coarse, where it sat up to 0.65 m under the Lab's 60 m grid. At the north entrance the source terrain is within 0.35 m of the Lab ground.
 
 ## Found on the way
 
@@ -42,11 +42,17 @@ The datum is the surveyed 289.5 m NAVD88, not a height sampled from terrain at r
 
 Under City's blue night light the kit's first glow colour, `[4.2, 2.9, 1.5]`, drew lit panes flat grey. The shared `GLOW` is now `[20, 9, 2.2]` (own commit, `d567d19eb`), which changes every strip landmark. [Phipps before and after](../log/lenox-square-city/03-phipps-glow.jpg), same camera, built from `04b8cf8fd`: panes that were grey are warm, nothing washes out. Its rotunda stripes now glow amber; the Phipps owner should judge that.
 
+The spine skylight's thin glazing bars are in the lit set, so it glows faintly: [night from 900 and 450 m](../log/lenox-square-city/04-skylight-night.jpg), sparser on Low. No extra triangles or draws. The 2008 aerial shows the skylight dark, so this glow is illustrative (the coordinator's call).
+
+## Street-level joins
+
+[Four sides at 150 to 200 m](../log/lenox-square-city/05-street-joins.jpg), High, day. No wall, deck or the entrance floats over the ground. The entrance glass starts up to about 0.9 m below grade, which does not show. The model has no other doors. The pale ledges at wall foots are the old shells (see below). 150 m is City's closest orbit.
+
 ## Stills and references
 
 [Entrance, day and night](../log/lenox-square-city/01-entrance.jpg), beside [the Commons entrance photo](https://commons.wikimedia.org/wiki/File:Lenox_Square_entrance.jpg) and [the 2019 night entrance](https://www.flickr.com/photos/charlespickens/49266937848/). Camera `2611,-10468,209,72,170`. [Whole site and far form](../log/lenox-square-city/02-site.jpg), beside [the elevated view](https://commons.wikimedia.org/wiki/File:Lenox_Square.jpg) and [the night view from above, 2008](https://www.flickr.com/photos/spydaweb/2365995286/). Clock 14:04 and 21:11 EST, 8 January 2027.
 
-Night gaps: the photos show parking decks and lots washed in white floodlight; the model lights only panes, the entrance and lamp heads, so it reads much darker. No wide night photo of the current entrance was found. The roof skylight stays dark. The entrance stone reads amber where the photos show pale stone.
+Night gaps: the photos show parking decks and lots washed in white floodlight; the model lights only panes, the entrance and lamp heads, so it reads much darker. No wide night photo of the current entrance was found. The entrance stone reads amber where the photos show pale stone.
 
 ## How the stills were made
 

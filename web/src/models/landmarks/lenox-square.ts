@@ -55,7 +55,7 @@ export const LENOX_DECKS = [
 const ramps = [rect(112, 4, 152, 17), rect(174, 4, 214, 17), rect(-150, 66, -100, 79), rect(-150, 118, -100, 132), rect(-24, 184, -6, 234)];
 
 /** Two roof slopes and the two gable ends of the glazed spine, split into the aerial's four runs. */
-function spine(body: Builder, low: boolean) {
+function spine(body: Builder, lights: Builder, low: boolean) {
   const centre = 27, half = 9, eave = 19.3, ridge = 23.2;
   const runs: [number, number, string][] = [
     [-198, -147, '#91a99c'], [-147, -80, '#48655f'], [-80, 32, '#6f8c7f'], [32, 88, '#48665f'],
@@ -74,7 +74,8 @@ function spine(body: Builder, low: boolean) {
       for (let v = a + step / 2; v < b - 1; v += step) {
         const [r0, r1] = slope(v), [s0, s1] = slope(v + .55);
         const up = (p: number[]) => [p[0], p[1] + .07, p[2]];
-        body.quad(up(r0), up(r1), up(s1), up(s0), '#b9c4ba');
+        // The thin glazing bars alone light after dark, so the skylight glows faintly.
+        lights.quad(up(r0), up(r1), up(s1), up(s0), '#b9c4ba');
       }
     }
     for (const v of [a, b]) body.tri([centre - half, eave, v], [centre + half, eave, v], [centre, ridge, v], '#c6c4b4');
@@ -227,7 +228,7 @@ export function createLenoxSquare(low: boolean, far = false, placed?: LenoxPlace
     const [u0, v0] = ramp[0], [u1, v1] = ramp[2];
     body.quad([u0, top + .06, v0], [u0, top + .06, v1], [u1, top + .06, v1], [u1, top + .06, v0], '#45484a');
   }
-  spine(body, low);
+  spine(body, lights, low);
   portal(body, lights, low);
   octagonCrown(body, lights);
   // Roof skylights and the yellow canopy along the south-east walk.
