@@ -44,7 +44,8 @@ export function wall(body: RailDraw, a: Point, b: Point, offset: number, low: nu
 }
 
 export function drawTrack(body: RailDraw, rings: readonly TrackRing[], detail: 'far' | 'low' | 'high') {
-  if (detail === 'far') rings = simplifyRings(rings, .22, .12, 50);
+  // Only the open ribbon can take longer chords. The switch keeps every cut.
+  if (detail === 'far') rings = simplifyRings(rings, .22, .12, 70);
   const sections = rings.map((ring, i) => {
     const a = rings[Math.max(0, i - 1)], b = rings[Math.min(rings.length - 1, i + 1)];
     return { ring, scale: Math.hypot(1, (a.x - b.x) / (a.z - b.z)) };

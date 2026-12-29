@@ -2,7 +2,7 @@ import { drawBuckheadBores, type GroundAt, type RailDraw } from './buckhead-bore
 import { drawCanterbury } from './canterbury';
 import type { Tier } from './selection';
 
-export const farApproachTriangles = 404;
+export const farApproachTriangles = 58 + 332;
 export const approachTicket = 'near/buckhead-track';
 
 // Bits select the two sections independently. Only a published terrain

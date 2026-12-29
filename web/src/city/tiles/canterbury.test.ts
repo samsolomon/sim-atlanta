@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sweep } from '../../../scripts/rail-kit/canterbury-clearance';
 import { Builder } from '../../vignette/geom';
-import { drawBuckheadBores, GOLD_JOIN, NORTH_GRADE_TIE, NORTH_PORTALS, NORTH_PORTAL_BACKS, NORTH_PORTAL_BACKDROP, RED_JOIN, SOUTH_HOOD_BACK, trackRing, trackRings } from './buckhead-bores';
+import { CANTERBURY_START, drawBuckheadBores, GOLD_JOIN, NORTH_GRADE_TIE, NORTH_PORTALS, NORTH_PORTAL_BACKS, NORTH_PORTAL_BACKDROP, RED_JOIN, SOUTH_HOOD_BACK, trackRing, trackRings } from './buckhead-bores';
 import { railSection, type Branch } from './buckhead-track';
 import { drawCanterbury } from './canterbury';
 
@@ -49,6 +49,33 @@ describe('Buckhead bores and Canterbury track', () => {
         expect([2, 5, 8].every(k => b.pos[i+k] === GOLD_JOIN)).toBe(false);
     });
   }
+
+  it('keeps both far ribbons on the surveyed bed from each mouth to the switch', () => {
+    const spans: number[][][] = [];
+    drawBuckheadBores({ quad(a, b, c, d) { spans.push([a, b, c, d]); } }, 'far');
+    expect(spans.length * 2).toBe(58);
+    for (const side of [0, 1] as const) {
+      let z: number = NORTH_PORTALS[side];
+      while (z > CANTERBURY_START) {
+        // sweepRails orders each face north to south, with the west edge first.
+        const centre = trackRing('GOLD', side, z).x;
+        const [a, b, c, d] = spans.find(face => face[1][2] === z && Math.abs((face[1][0] + face[2][0]) / 2 - centre) < .001)!;
+        expect(a[2]).toBeLessThan(z);
+        // Original survey spans can already exceed 70 m. Only merged chords are capped.
+        const rings = trackRings('GOLD', side, z, a[2]);
+        if (rings.length > 2) expect(z - a[2]).toBeLessThanOrEqual(70);
+        for (const ring of rings) {
+          const t = (ring.z - z) / (a[2] - z);
+          const half = 1.6 / Math.abs(ring.dz);
+          expect(Math.abs(b[0] + t * (a[0] - b[0]) - (ring.x - half))).toBeLessThanOrEqual(.22);
+          expect(Math.abs(c[0] + t * (d[0] - c[0]) - (ring.x + half))).toBeLessThanOrEqual(.22);
+          expect(Math.abs(b[1] + t * (a[1] - b[1]) - ring.bed)).toBeLessThanOrEqual(.12);
+        }
+        z = a[2];
+      }
+      expect(z).toBe(CANTERBURY_START);
+    }
+  });
 
   it('places only the two visual tunnel backs on the solid-to-outline planes', () => {
     const screens: number[][][] = [];
