@@ -37,6 +37,7 @@ import rows from './fixtures/midtown-rail.json';
 import { northWay } from './tiles/north-way';
 import { LINDBERGH } from '../sched/lindbergh-terminal';
 import { mains, shortTurns } from './tiles/north-track';
+import { branchLine } from './tiles/buckhead-track';
 import axes from './fixtures/north-axes-study.json';
 import fixes from './fixtures/bus-seams.json';
 
@@ -110,6 +111,24 @@ describe.skipIf(!staged)('City route sweep with staged board and feed', () => {
   const r16 = northLineTracks(axes.map(a => ({ name: a.name, pts: a.pts as P2[] })), -6500);
   const drawnNorthPaths = () => northLinePaths(rf, origin,
     brookwood.map((line, i) => new Line([...line.pts, ...r16[i].pts.slice(1)])));
+
+  it.each(['RED','GOLD'] as const)('projects every published %s pattern through Canterbury to its own edge', route=>{
+    const lines=brookwood.map((line,i)=>branchLine(new Line([...line.pts,...r16[i].pts.slice(1),
+      ...mains[i].pts.slice(1)]),route,i));
+    const paths=rf.paths.filter(p=>p.routeId==='marta:route:'+route);
+    const runs=northLinePaths({paths},origin,lines);
+    for (const [id,run] of shortTurns({paths},origin,lines)) runs.set(id,run);
+    expect([...new Set([...runs.values()].map(r=>r.dir))].sort()).toEqual([-1,1]);
+    for (const path of paths) {
+      const run=runs.get(path.id)!;
+      expect(run,path.id).toBeDefined();
+      const end=run.dir>0?run.points.at(-1)!:run.points[0];
+      const edge=northCar(run,end.s)!;
+      expect(route==='RED'?edge.z:edge.x).toBeCloseTo(route==='RED'?-11300:3500,3);
+      expect(northCar(run,end.s+run.dir*10)).not.toBeNull();
+      expect(northCar(run,end.s+run.dir*12)).toBeNull();
+    }
+  });
 
   it('reaches the actual tunnel north of Lindbergh on both through tracks',()=>{
     const routes=northLinePaths(rf, origin,brookwood.map((line,i)=>
