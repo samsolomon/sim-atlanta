@@ -2,6 +2,7 @@ import { BufferAttribute, Group, type Mesh, type Material, type Object3D } from 
 import { Reader, json, verify, type Backing, type Look, type Ref, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
+import { roadCost, StripRoad } from './strip-road';
 import { railCut } from './north-track';
 import { yieldArmourCoarse } from './armour-ground';
 import { NearTrees, readGrove, treeCap, treeCost, type Grove } from './near-trees';
@@ -90,6 +91,7 @@ export class StripRuntime {
     this.trees?.setSeason(day);
     this.day = farCrownDay(day);
     this.atlas?.crowns?.setDay(this.day);
+    this.atlas?.skyline.setDay(this.day);
   }
   private current?: Group;
   armourYard = false;
@@ -246,9 +248,9 @@ export class StripRuntime {
     }, owner);
   }
 
-  async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>) {
+  async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, compact = false): Promise<void> {
     const { strip } = await this.indices();
-    const plan = overview && this.host.packing ? layout(this.host.packing) : undefined;
+    const plan = overview && this.host.packing ? layout(this.host.packing,!!strip.corners) : undefined;
     const pin = !!plan;
     if (!pin && !this.parents) throw Error('Strip backing unavailable');
     owner?.throwIfAborted();
@@ -261,17 +263,20 @@ export class StripRuntime {
     const rows = overview ? strip.rows : z > strip.mask[3] + 200 ? [] :
       nearest(strip.rows, x, z).slice(0, this.host.packing && this.selection.tier === 'low' ? 2 : 4);
     if (!rows.length) { this.selection.release('children'); return; }
-    const items = rows.map((row,i) => child(row,i,overview,this.selection.tier));
+    const items = rows.map((row,i) => child(row,compact ? i+2 : i,overview,this.selection.tier));
     const keys = [...new Set(items.map(i => i.key))];
     const indices = keys.map(key => strip.shared[key]);
     const image = plan ? 4*plan.width*plan.height : 0;
+    const road = plan && strip.road;
+    const patches = plan?.patches && strip.corners;
     const resident = plan ? sum([
+      road ? roadCost(road) : cost(0),
       cost(replayBytes(plan,strip) + image + Math.ceil(image*4/3) + indices.reduce((n,ix)=>n+ix.bytes,0),0,9),
       ...items.map(({terrain,mesh,key})=>cost(bytes(terrain) + (mesh ? bytes(mesh) : 0) + bytes(strip.shared[key]),
         (strip.shared[key].layout.idx[2]+(mesh?.layout.idx[2] ?? 0))/3,mesh ? 1 : 0)),
     ]) : sum([...items.map(i => i.resident), ...indices.map(ix => cost(bytes(ix))),
       ...items.map(i => cost(0, strip.shared[i.key].layout.idx[2]/3))]);
-    const extra = image + items.reduce((n,i) => n + i.extra + (pin ? i.terrain.bytes + (i.mesh?.bytes ?? 0) : 0), 0) +
+    const extra = (patches ? transient(patches)+800*40*4 : 0) + (road ? transient(road) : 0) + image + items.reduce((n,i) => n + i.extra + (pin ? i.terrain.bytes + (i.mesh?.bytes ?? 0) : 0), 0) +
       indices.reduce((n,i) => n + transient(i), 0) +
       (overview ? strip.overview.bytes + transient(strip.overview) : 0);
     // The R16 handover releases children before charging the host. While
@@ -288,6 +293,10 @@ export class StripRuntime {
       Object.assign(resident,sum([resident,treeCost(count,cap,tier)]));
     }
     const peak = sum([resident, cost(extra)]);
+    // Prefer staging a pair with 512 px paint over a blank frame. Keep
+    // the normal geometry, including the complete tree and lamp suffix.
+    if (!overview && !compact && strip.road && tier==='low' && this.current && !this.selection.fits(peak))
+      return this.select(x,z,false,owner,reserve,true);
     if (pin && reserve) await reserve(peak);
     await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async signal => {
       const group = new Group();
@@ -374,9 +383,19 @@ export class StripRuntime {
         this.reader.active(signal);
         // Peak already includes the original packets plus a CPU and GPU
         // copy. Release only draws actually combined after validation.
-        const saved = atlas?.skyline.pack(group) ?? 0;
+        const saved = atlas?.skyline.pack(group,rows) ?? 0;
         if (atlas) for (const mesh of group.children as Mesh[]) release.push(() => mesh.geometry.dispose());
+        if (atlas && patches) {
+          const data = await this.reader.packet(patches,signal);
+          const image = await createImageBitmap(new Blob([data],{type:'image/png'}));
+          try { atlas.paintCorners(image,strip.rows); } finally { image.close(); }
+        }
         atlas?.publish(group);
+        if (atlas && road) {
+          const data = await this.reader.packet(road,signal);
+          atlas.road = new StripRoad(road,data,strip.rows,this.host.masses);
+          group.add(atlas.road.mesh);
+        }
         await this.host.upload(group, signal);
         const measured = { ...resident, draws: resident.draws-saved };
         return { value: undefined, measured, dispose, attach: () => {
@@ -384,6 +403,7 @@ export class StripRuntime {
           if (pin) {
             this.atlas = atlas;
             atlas?.crowns?.setDay(this.day);
+            atlas?.skyline.setDay(this.day);
             this.host.root.add(group);
             this.parents = group;
             return;

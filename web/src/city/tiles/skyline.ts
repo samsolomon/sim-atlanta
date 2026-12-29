@@ -1,3 +1,7 @@
+import { Color } from 'three';
+import { cellRandom } from '../../vignette/geom';
+import { farCrown } from '../../landscape/far-crown';
+import type { Row } from './packets';
 import { BufferAttribute, BufferGeometry, Frustum, Matrix4, Mesh, type Camera, type Group, type TypedArrayConstructor } from 'three';
 import { unitsPerMetre } from './upload';
 
@@ -60,7 +64,7 @@ export class Skyline {
 
   // Called before land meshes join the detached group. Unpaired leaves
   // keep Three's normal culling and the runtime's name-based replacement.
-  pack(group: Group) {
+  pack(group: Group, rows: Row[] = []) {
     const leaves = group.children.slice() as Mesh[];
     leaves.sort((a,b)=>a.position.z-b.position.z || a.position.x-b.position.x);
     for (let i=0;i+1<leaves.length;i++) {
@@ -72,7 +76,47 @@ export class Skyline {
         i++;
       }
     }
+    const bind = (mesh: Mesh, key: string, end: number) => {
+      const trees = rows.find(r=>r.key===key)?.cornerTrees;
+      if (!trees?.length) return;
+      const start = end - 39*trees.length;
+      if (start < 0) throw Error('Invalid skyline tree range');
+      this.corners.push({mesh, trees, start});
+    };
+    for (const obj of group.children) {
+      const mesh = obj as Mesh;
+      const pair = this.pairs.find(p=>p.mesh===mesh);
+      if (pair) bind(mesh,pair.first.key,pair.first.count);
+      bind(mesh,pair?.second.key ?? mesh.name,mesh.geometry.index!.count);
+    }
     return this.pairs.length;
+  }
+
+  private corners: { mesh: Mesh; trees: NonNullable<Row['cornerTrees']>; start: number }[] = [];
+  private day = -1;
+
+  // Match NearTrees' shade slots. In winter the overview supplies the
+  // translucent ground circles, so shade bare crowns towards the ground.
+  setDay(day: number) {
+    if (this.day===day) return;
+    this.day = day;
+    const colour = new Color();
+    for (const {mesh, trees, start} of this.corners) {
+      const rgb = mesh.geometry.attributes.color;
+      const ix = mesh.geometry.index!.array;
+      trees.forEach(([x,z,slot],i)=>{
+        const style = farCrown(cellRandom(x,z),day,slot);
+        colour.set(style.colour);
+        if (style.opacity<1) colour.lerp(new Color(0xaaa496),1-style.opacity);
+        for (let j=0;j<30;j++) {
+          const v = 3*ix[start+39*i+j], shade = 255*(j%6<3 ? .95 : .55);
+          rgb.array[v] = Math.round(colour.r*shade);
+          rgb.array[v+1] = Math.round(colour.g*shade);
+          rgb.array[v+2] = Math.round(colour.b*shade);
+        }
+      });
+      rgb.needsUpdate = true;
+    }
   }
 
   // Skyline meshes never cast into the sun map. Test the two original

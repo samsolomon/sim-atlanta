@@ -8315,3 +8315,8 @@ garage deck runs on under a building, and the script only knew about its ramps.
 ## 29 December 2026 · How far away is a small car?
 
 At 400 metres the blue SUV on the Connector still has bright trim. Switching to its lighter model loses the glints and changes the windows of the white sedan behind it. I could still tell the two apart at 600 metres on a 2560 × 1440 display. I tried seven distances with the same four parked test vehicles in sunshine and at full night. At 1,500 metres the change stopped catching my eye. That would cost an estimated 108,530 triangles for traffic, people and parking at Phipps. Switching at 450 metres and returning at 400 brings that down to 71,843, just 157 under budget. Compare the rear lamp and glass edge in the 2× frames [before](log/buckhead-traffic-pr3/2x-450-before.webp) and [after](log/buckhead-traffic-pr3/2x-450-after.webp). [Compare all 14 pairs at native size](handoffs/buckhead-traffic-pr3.md#stills-gate).
+### 2026-12-29 · Keeping GA 400 whole at a four-way corner
+
+At Buckhead, a one-metre camera step could move half the picture. The road belonged to squares that Low could evict, and the orbit target took a different height on either side of the line. Keeping the road in one draw fixed the first problem. Blending the four neighbouring heights fixed the second. The distant road takes 4,844 triangles. In the strip test build the largest average brightness change over 96 Low step pairs fell from 49.5 to 14.7 levels out of 255.
+
+![GA 400 with both detailed squares released, 400 m](log/strip-road/low-day-400-base.jpg)

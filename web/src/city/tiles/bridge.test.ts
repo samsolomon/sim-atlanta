@@ -4,7 +4,7 @@ import { r16Peak } from '../../../scripts/tiles/r16-proof';
 import { maxTriangles as s1Triangles } from '../../../scripts/tiles/s1-proof';
 import { Bridge, buildingMaterials, dormant, WetMaterials } from './bridge';
 import { StripLandmark, type StripLandmarkSpec } from './strip-landmark';
-import type { Pin } from './packets';
+import type { Pin, Row } from './packets';
 import type { StripRuntime } from './runtime';
 import { Driver, type Crossing } from './driver';
 import type { StreamHost } from '../stream/stream-city';
@@ -338,4 +338,19 @@ it('keeps rain off a landmark that lights with the buildings\' shader', () => {
   expect(held.windows).toBeInstanceOf(MeshLambertMaterial);
   expect(held.windows).not.toBe(held.runtime.host.masses);
   bridge.dispose();
+});
+
+
+it('blends orbit height at four-way road seams independently of the two chosen children',()=>{
+  const rows = [0,1,2,3].map(i=>{
+    const x=i%2*800, z=Math.floor(i/2)*800;
+    return {key:String(i),coverage:[x,z,x+800,z+800],y:i*10} as Row;
+  });
+  const runtime = {atlas:{road:{}},selection:{tier:'low'}} as unknown as StripRuntime;
+  const bridge = new Bridge(runtime,new Group(),rows,[0,0,1600,1600],{value:0},()=>{});
+  expect(bridge.height(800,800)).toBeCloseTo(15);
+  expect(Math.abs(bridge.height(801,801)!-bridge.height(799,799)!)).toBeLessThan(.3);
+  expect(bridge.height(400,400)).toBe(0);
+  expect(bridge.height(1200,1200)).toBe(30);
+  expect(bridge.height(400,1600)).toBeUndefined();
 });
