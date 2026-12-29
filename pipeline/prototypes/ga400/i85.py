@@ -1,4 +1,5 @@
-"""Levels along both directions of I-85 inside the strip, from the survey archive. Writes i85.csv.
+"""Levels along both directions of I-85 inside the strip, from the survey archive. Writes i85.csv, and i85-ramps.csv
+for the bridges between it and GA 13's ramps.
 
     python i85.py ARCHIVE
 
@@ -21,6 +22,13 @@ HERE = Path(__file__).parent
 STEP, SIGMA = 10, 14
 # Class 2 continues across this mapped span (register.py).
 GROUND_CLASS = {'38985105'}
+# One-lane bridges between I-85 and painted ramps: which end is on I-85.
+SHORT = {'38985087': -1, '637254521': 0}
+# Longer ones over I-85 and GA 13. Neither touches I-85 inside the strip.
+LONG = ('38985094', '96024373')
+# Mapped on the ground, but these last metres still climb to the bridge: way, the bridge it meets, and how much is drawn.
+# The rest is painted.
+LANDING = (('543459736', '38985087', 45), ('96024372', '38985094', 30), ('9234700', '96024373', 26))
 
 
 def chains(axes):
@@ -87,6 +95,57 @@ def main(folder):
         w = csv.writer(f, lineterminator='\n')
         w.writerow('run s x z tread tier'.split())
         w.writerows(rows)
+
+    short(axes, seen, rows)
+
+
+def short(axes, seen, rows):
+    """Levels of the short bridges, in ramps.csv's columns. The end on I-85 takes I-85's own level there."""
+    out = []
+    for key, end in SHORT.items():
+        line = LineString(axes[key]['pts'])
+        path = track(seen[key], 17)
+        known = {s: q[2] for s, q in path.items()}
+        at = [0., line.length][end]
+        joint = Point(line.coords[end])
+        road = min((LineString([(r[2], r[3]) for r in rows if r[0] == run]) for run in ('nb', 'sb')), key=joint.distance)
+        own = [r for r in rows if LineString(road.coords).distance(Point(r[2], r[3])) < .01]
+        level = float(np.interp(road.project(joint), [road.project(Point(r[2], r[3])) for r in own], [r[4] for r in own]))
+        measured = float(np.interp(at, sorted(known), [known[s] for s in sorted(known)]))
+        print(key, len(path), 'of', len(seen[key]), 'stations, on I-85', round(level, 2), 'measured on the ramp', round(measured, 2), 'off the line', round(road.distance(joint), 2))
+        # Ease into it over the last 25 m.
+        fix = lambda s: (level-measured)*max(0., 1-abs(s-at)/25)
+        ks = sorted(known)
+        for s in [*np.arange(0, line.length, 5), line.length]:
+            p = line.interpolate(s)
+            y = float(np.interp(s, ks, [known[k] for k in ks]))+fix(s)
+            out.append([key, 'I-85', 1, 1, round(float(s), 1), round(p.x, 2), round(p.y, 2), round(y, 2), 'm' if min(abs(s-k) for k in ks) < 5 else 'i'])
+    for key in LONG:
+        line = LineString(axes[key]['pts'])
+        path = track(seen[key], 17)
+        ks = sorted(path)
+        print(key, len(path), 'of', len(seen[key]), 'stations', path[ks[0]][2], 'to', path[ks[-1]][2])
+        for s in [*np.arange(0, line.length, 5), line.length]:
+            p = line.interpolate(s)
+            near = min(abs(s-k) for k in ks)
+            out.append([key, 'I-85', axes[key]['tags']['lanes'], 1, round(float(s), 1), round(p.x, 2), round(p.y, 2),
+                        round(float(np.interp(s, ks, [path[k][2] for k in ks])), 2), 'm' if near < 5 else 'i'])
+    for key, bridge, reach in LANDING:
+        line = LineString(axes[key]['pts'])
+        first = tuple(line.coords[0]) in (tuple(axes[bridge]['pts'][0]), tuple(axes[bridge]['pts'][-1]))
+        joint = next(r for r in (out if first else out[::-1]) if r[0] == bridge and np.hypot(r[5]-line.coords[0 if first else -1][0], r[6]-line.coords[0 if first else -1][1]) < .02)
+        path = track(seen[key], 2)
+        levels = {s: q[2] for s, q in path.items() if min(s, line.length-s) > 1} | {0. if first else line.length: joint[7]}
+        ks = sorted(levels)
+        from_, to = (0., float(reach)) if first else (line.length-reach, line.length)
+        for s in [*np.arange(from_, to, 5), to]:
+            p = line.interpolate(s)
+            out.append([key, 'I-85', 1, 0, round(float(s-from_), 1), round(p.x, 2), round(p.y, 2),
+                        round(float(np.interp(s, ks, [levels[k] for k in ks])), 2), 'm' if min(abs(s-k) for k in ks) < 5 else 'i'])
+    with (HERE/'i85-ramps.csv').open('w') as f:
+        w = csv.writer(f, lineterminator='\n')
+        w.writerow('way group lanes bridge s x z tread tier'.split())
+        w.writerows(out)
 
 
 if __name__ == '__main__':

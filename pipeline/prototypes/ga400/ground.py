@@ -14,7 +14,7 @@ import numpy as np
 from shapely.geometry import LineString, Point
 
 import arms
-from mainline import mainline
+from mainline import ROADS, mainline, ramps
 
 HERE = Path(__file__).parent
 # Half a three-lane road with shoulders, the ballast pair plus slack from its midline, and the same
@@ -57,29 +57,48 @@ GA13_ENDS = {
 OPENED = {'squares': ['0/42/30'], 'bounds': [3100, 3210, -7715, -7610],
           'reason': 'GA 13 passes under I-85 here, and the bare ground still had a 7 m bank across it.'}
 
-# I-85 where it lies on the ground. The survey's bare ground there is smoothed over 5 m, so it stood up to 0.9 m over
-# the outer lanes. These runs only cut. Half the lanes, the kit's 1.8 m shoulder, and the guard on its edge.
-SHOULDER, PAST_END = 2.1, 20
-I85_OPENED = {'squares': ['0/41/30', '0/41/31', '0/42/30'], 'bounds': [2555, 3160, -7710, -6845],
-              'reason': 'I-85 lies on the ground here, and the bare ground covered its outer lanes.'}
+# The other roads where they lie on the ground. The survey's bare ground there is smoothed over 5 m, so it stood up to 0.9 m over
+# I-85's outer lanes. These runs only cut. Past half the lanes: the kit's 1.8 m shoulder, or 0.7 m on a ramp, and
+# the guard on its edge.
+SHOULDER, NARROW, PAST_END = 2.1, 1.0, 20
+MEDIAN = -8885          # median.csv seats GA 400 from here north
+ROADS_OPENED = {'squares': ['0/41/30', '0/41/31', '0/42/30'], 'bounds': [2555, 3410, -8100, -6845],
+              'reason': 'I-85, GA 400 and their ramps lie on the ground here, and the bare ground covered their edges.'}
 
 
-def i85():
-    """Each mapped piece of I-85 on the ground, from 20 m before it to 20 m after: way, half width, [x, z, level]."""
-    ways, order = mainline('i85')
-    with (HERE/'i85.csv').open() as f:
-        rows = list(csv.DictReader(f))
-    for run, keys in order.items():
-        level = np.array([[float(r[k]) for k in ('x', 'z', 'tread')] for r in rows if r['run'] == run])
-        line = LineString(level[:, :2])
-        for key in keys:
-            tags = ways[key]['tags']
-            if tags.get('bridge'):
-                continue
-            a, b = (line.project(Point(ways[key]['pts'][k])) for k in (0, -1))
-            at = np.unique(np.r_[a-PAST_END, np.arange(a, b, 5), b, b+PAST_END])
+def roads():
+    """Every other drawn road where it lies on the ground: name, half width, [x, z, level]. I-85, GA 400 south of the
+    median survey, and the ramps. A run carries on 20 m under the bridge it leads to, and stops at a street."""
+    for road, name in (('i85', 'I-85'), ('ga400', 'GA 400')):
+        ways, order = mainline(road)
+        with (HERE/ROADS[road][1]).open() as f:
+            rows = list(csv.DictReader(f))
+        for run, keys in order.items():
+            level = np.array([[float(r[k]) for k in ('x', 'z', 'tread')] for r in rows if r['run'] == run])
+            line = LineString(level[:, :2])
             along = [line.project(Point(p)) for p in level[:, :2]]
-            yield key, int(tags['lanes'])*3.55/2+SHOULDER, [(*line.interpolate(s).coords[0], np.interp(s, along, level[:, 2])) for s in at]
+            for key in keys:
+                tags = ways[key]['tags']
+                if tags.get('bridge'):
+                    continue
+                a, b = (line.project(Point(ways[key]['pts'][k])) for k in (0, -1))
+                at = np.unique(np.r_[a-PAST_END, np.arange(a, b, 5), b, b+PAST_END])
+                points = [(*line.interpolate(s).coords[0], np.interp(s, along, level[:, 2])) for s in at]
+                points = [p for p in points if road == 'i85' or p[1] > MEDIAN]
+                if len(points) > 1:
+                    yield f'{name} {key}', int(tags['lanes'])*3.55/2+SHOULDER, points
+        links = ramps(road)
+        node = lambda p: tuple(np.round(p[:2], 1))
+        bridges = {node(p) for pts, bridge, _ in links.values() if bridge for p in (pts[0], pts[-1])}
+        for key, (pts, bridge, lanes) in links.items():
+            if bridge:
+                continue
+            p = [np.array(q, float) for q in pts]
+            for end, inner in ((0, 1), (-1, -2)):
+                if node(p[end]) in bridges:
+                    out = p[end]-p[inner]
+                    p.insert(0 if end == 0 else len(p), p[end]+out/np.hypot(*out[:2])*PAST_END)
+            yield f'Ramp {key}', lanes*3.55/2+NARROW, p
 
 
 def kept(reach):
@@ -162,14 +181,14 @@ def main(path, sha):
         add(f'GA 13 bank {out} m', 'cap', GA13_REACH+out, [(x, z, y+up) for x, z, y in kept(GA13_REACH+out)])
     for name, reach, line in arms.cuts():
         add(name, 'cap', reach, line, reach)
-    for key, half, points in i85():
-        add(f'I-85 {key}', 'cap', half, points, half)
+    for name, half, points in roads():
+        add(name, 'cap', half, points, half)
     rails = [dict(id=f'{name} {side} {a}', points=[[round(v, 2) for v in p] for p in cut(tracks[key][i], a, b)])
              for name, (key, spans) in FAR.items() for i, side in enumerate(('west', 'east')) for a, b in spans[i]]
     source = {'track': {'commit': sha, 'sha256': hashlib.sha256(raw).hexdigest()},
               'median': {'sha256': hashlib.sha256((HERE/'median.csv').read_bytes()).hexdigest()}}
     table = {'about': 'Metres from Five Points and NAVD88. Generated by pipeline/prototypes/ga400/ground.py. Tier: inferred.',
-             'source': source, 'runs': runs, 'unwalled': UNWALLED, 'opened': [OPENED, I85_OPENED], 'rails': rails}
+             'source': source, 'runs': runs, 'unwalled': UNWALLED, 'opened': [OPENED, ROADS_OPENED], 'rails': rails}
     table['trees'] = arms.trees()          # tile_strip.py plants these
     (HERE.parents[1]/'scripts/tile_ground.json').write_text(json.dumps(table, separators=(',', ':'))+'\n')
     print(len(runs), 'runs', sum(len(r['points']) for r in runs), 'points')

@@ -1,11 +1,14 @@
 """Turn the road kit's GA 400 mainline into per-square triangles for the strip's mesh packets.
 
-    python mainline_pack.py KIT-low.json KIT-piers.json [i85]    # the study's two outputs, writes mainline.json.gz or i85.json.gz
+    python mainline_pack.py KIT-low.json KIT-piers.json IN.json [i85]
+
+The first two are the study's outputs and IN.json is mainline.py's, for its ground. Writes mainline.json.gz or i85.json.gz.
 
 The kit draws the roads (web/scripts/tiles/roads/mainline.study.ts). On the ground this
 adds the kit's barrier along each inside shoulder and drops the buried undersides. The bridges and the raised
 road between them keep their undersides and both guards, and stand on the kit's own columns. Straight rows are
-joined and the result is cut at the 800 m squares. strip-bake.mjs adds it to each square's mesh, so it costs no draw.
+joined and the result is cut at the 800 m squares. Ramps come with the road they leave (RAMPS in mainline.py). Where one
+climbs to a bridge its sides go down to the ground. strip-bake.mjs adds it to each square's mesh, so it costs no draw.
 """
 import csv
 import gzip
@@ -20,20 +23,24 @@ from scipy.spatial import cKDTree
 
 import arms
 import decks
-from mainline import mainline
+from mainline import OTHER, PARTLY, ROADS, mainline, ramps
 
 HERE = Path(__file__).parent
 OUT = {'ga400': HERE/'mainline.json.gz', 'i85': HERE/'i85.json.gz'}
 DATUM = 323.8
+LOOSE, PAINTED = 30, 6    # metres over which a ramp widens into the painted one that carries on from it, and that one's width
 SOUTH = -7449         # where the southbound road leaves the ground
 BANK = (890, 1190)    # the track owner's walled rail bank stands here instead
 PAINT = {(218, 210, 190), (202, 134, 17)}
 CONCRETE = (149, 141, 124)
+EARTH = (99, 91, 79)      # the kit's deck sides and undersides
 ROAD = (23, 24, 28)
 LIFT = .03            # packets hold 2.5 cm steps, so the paint needs a second one above the road
+APART = .04           # and a little more beside the other road
 EDGE = -6500          # the strip's south edge, which is also a square's edge
 LEVEL, PLAN = .01, .03  # how far a joined row may leave the kit's own surface
 GRASS = (-1, -1, -1)      # not a colour: a wall's top is drawn with the ground's own paint, so it follows the season
+FREE = .04, .12         # the same on a ramp's bridge, which stands clear of other roads
 # Colours are linear, as the strip's meshes store them.
 PANELS = (27, 27, 26)     # #5c5c5a, the tall dark wall east of the road, south of the tunnel (docs/plans/ga400-bridges.md)
 SINK = .8                 # the kit's columns stop at the ground under their middle, which leaves a gap on a slope
@@ -58,15 +65,18 @@ def quads(p, c):
     return np.concatenate([p[pair], p[pair+1, 2:]], 1), c[pair], [(p[i], tuple(c[i].tolist())) for i in single]
 
 
-def rows(quad, colour):
-    """Chains of faces joined end to end, each as two rails of points, with the face winding kept."""
+def rows(quad, colour, way=None):
+    """Chains of faces joined end to end, each as two rails of points, with the face winding kept.
+    With `way`, each face's direction of travel, only edges across it join: a deck's side and underside share a
+    colour and an edge, and would otherwise chain around the deck.
+    """
     grid = lambda q: tuple(np.rint(q*1000).astype(int).tolist())
     length = np.linalg.norm(quad-np.roll(quad, -1, 1), axis=2)
     # Dashes are 3 m long and rows up to 8 m, so the across edge is the shared one, not always the short one.
     ends = defaultdict(list)
     for i, q in enumerate(quad):
         for k in range(4):
-            if length[i, k] > 1e-3:
+            if length[i, k] > 1e-3 and (way is None or abs((q[(k+1) % 4]-q[k])[[0, 2]]@way[i]) < .7*length[i, k]):
                 ends[tuple(colour[i]), frozenset((grid(q[k]), grid(q[(k+1) % 4])))].append((i, k))
     link = {}
     for pair in ends.values():
@@ -77,6 +87,8 @@ def rows(quad, colour):
         if done[i]:
             continue
         axis = 0 if (i, 0) in link or (i, 2) in link else 1
+        if way is not None and (i, 0) not in link and (i, 2) not in link and (i, 1) not in link and (i, 3) not in link:
+            axis = int(abs((quad[i][1]-quad[i][0])[[0, 2]]@way[i]) > abs((quad[i][2]-quad[i][1])[[0, 2]]@way[i]))
         k, j = axis, i                                    # walk back to the start of the chain
         seen = {i}
         while (j, k) in link:
@@ -109,7 +121,7 @@ def thin(*rails, level=LEVEL, plan=PLAN, stops=()):
     return keep
 
 
-def together(chains):
+def together(chains, level=LEVEL, plan=PLAN):
     """Thin chains that share edges at the same rows, or light shows through where one skips a point the other keeps."""
     grid = lambda q: tuple(np.rint(q*1000).astype(int).tolist())
     names = [[(grid(a), grid(b)) for a, b in zip(left, right)] for left, right, _ in chains]
@@ -118,7 +130,7 @@ def together(chains):
         before = len(held)
         for i in sorted(range(len(chains)), key=lambda i: -len(names[i])):
             stops = {k for k, pair in enumerate(names[i]) if pair[0] in held or pair[1] in held}
-            keeps[i] = thin(*chains[i][:2], stops=stops)
+            keeps[i] = thin(*chains[i][:2], level=level, plan=plan, stops=stops)
             held |= {q for k in keeps[i] for q in names[i][k]}
         if len(held) == before:
             return keeps
@@ -207,28 +219,177 @@ def squares(tri):
                 yield f'0/{i}/{j}', (x, z), poly[[0, k-1, k]]
 
 
-def build(kit, columns, road='ga400'):
+def ground(source):
+    """Lowest ground around a point, in scene height, from the kit's own input."""
+    patch = source['patches']['mainline']
+    m = patch['manifest']
+    grid = np.array(patch['heights']).reshape(m['rows'], m['cols'])*m['scaleM']+m['offsetM']-DATUM
+
+    def low(x, z):
+        i = np.clip(int((x-m['bounds']['minX'])/m['stepM']), 0, m['cols']-2)
+        j = np.clip(int((z-m['bounds']['minZ'])/m['stepM']), 0, m['rows']-2)
+        return grid[j:j+2, i:i+2].min()
+    return low
+
+
+def footed(face, colour, low):
+    """A ramp's side, carried down into the ground where the ramp stands above it."""
+    up = np.cross(face[1]-face[0], face[2]-face[0])+np.cross(face[2]-face[0], face[3]-face[0])
+    if colour != EARTH or abs(up[1]) > .3*np.linalg.norm(up):
+        return face, colour
+    under = np.zeros(4, bool)
+    under[np.argsort(face[:, 1])[:2]] = True
+    ends = face[under]
+    foot = min(low(*(ends[0]+(ends[1]-ends[0])*t)[[0, 2]]) for t in (0, .25, .5, .75, 1))-.3
+    if foot > ends[:, 1].min():
+        return face, colour
+    out = face.copy()
+    out[under, 1] = foot
+    return out, CONCRETE if ends[:, 1].min()-foot > .8 else EARTH
+
+
+def loosen(quad, colour, way, links, node_ends=()):
+    """Widens a ramp that carries on as ground paint to the paint's width over its last metres, and lets its kerbs run out."""
+    node = lambda p: tuple(np.round(p[:2], 1))
+    for key in PARTLY & set(links):
+        p = np.array([q[:3] for q in links[key][0]])
+        others = {node(q) for k, (pts, *_) in links.items() if k != key for q in (pts[0], pts[-1])} | {node(q) for q in node_ends}
+        loose = [e for e in (0, -1) if node(p[e]) not in others]
+        if len(loose) != 1:
+            raise ValueError(f'Ramp {key} has {len(loose)} loose ends')
+        if loose[0] == -1:
+            p = p[::-1]
+        line = sh.LineString(p[:, :2])
+        along = np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, :2], axis=0).T))]
+        mine = np.flatnonzero([w[0] == 'ramp '+key for w in way])
+        q = quad[mine].reshape(-1, 3)
+        s = sh.line_locate_point(line, sh.points(q[:, [0, 2]]))
+        foot = np.array([line.interpolate(v).coords[0] for v in s])
+        off = q[:, [0, 2]]-foot
+        tread = np.repeat((colour[mine] == ROAD).all(1), 4) & (s < 1)
+        half = np.hypot(*off[tread].T).max()
+        t = np.clip(1-s/LOOSE, 0, 1)
+        t = t*t*(3-2*t)
+        q[:, [0, 2]] = foot+off*(1+(PAINTED/2/half-1)*t)[:, None]
+        top = np.interp(s, along, p[:, 2])-DATUM+LIFT+.12
+        q[:, 1] = np.where(q[:, 1] > top, top+(q[:, 1]-top)*(1-t), q[:, 1])
+        quad[mine] = q.reshape(-1, 4, 3)
+
+
+def abutments(links, treads, low):
+    """The wall under a ramp where its climb meets a bridge."""
+    node = lambda p: tuple(np.round(p[:2], 1))
+    bridges = {node(p) for pts, bridge, _ in links.values() if bridge for p in (pts[0], pts[-1])}
+    # Two climbs can start from one bridge end, and the kit draws the shared part once.
+    climbs = {'ramp '+k for k, (_, bridge, _) in links.items() if not bridge}
+    q = np.array([p for run, left, right in treads if run in climbs for p in (*left, *right)])
+    done = set()
+    for key, (pts, bridge, _) in links.items():
+        for a, b in ((pts[0], pts[1]), (pts[-1], pts[-2])):
+            if bridge or node(a) not in bridges or node(a) in done:
+                continue
+            done.add(node(a))
+            into = np.array(b[:2])-a[:2]
+            into /= np.hypot(*into)
+            off = q[:, [0, 2]]-a[:2]
+            near = (np.abs(off@into) < 1.5) & (np.hypot(*off.T) < 8)
+            if near.sum() < 2:
+                raise ValueError(f'No road at the end of ramp {key}')
+            across = off[near]@np.array([-into[1], into[0]])
+            one, two = q[near][across.argmin()], q[near][across.argmax()]
+            foot = min(low(*(one+(two-one)*t)[[0, 2]]) for t in (0, .5, 1))-.3
+            if foot > min(one[1], two[1])-1:
+                continue
+            face = np.array([one-(0, .2, 0), two-(0, .2, 0), [two[0], foot, two[2]], [one[0], foot, one[2]]])
+            n = np.cross(face[1]-face[0], face[2]-face[0])
+            yield (face if n[[0, 2]]@into < 0 else face[::-1]), CONCRETE
+
+
+def build(kit, columns, source, road='ga400'):
     main = road == 'ga400'
     p = np.array(kit['p']).reshape(-1, 3, 3)
     c = np.rint(np.array(kit['c']).reshape(-1, 3, 3)[:, 0]).astype(int)
     quad, colour, single = quads(p, c)
-    if main and single:
-        raise ValueError('The road kit no longer writes plain quads')
     ways, order = mainline(road)
-    # The nearest mapped way decides which road a face belongs to.
+    links, low = ramps(road), ground(source)
+    # The kit drew the other road too, so that the two meet. Its faces are in its own pack.
+    (near, runs), beyond = mainline(OTHER[road]), ramps(OTHER[road])
+    climbs = {'ramp '+k for k, (_, bridge, _) in links.items() if not bridge}
+    # The nearest mapped way decides which road a face belongs to, in height too: a flyover is not the road beneath it.
+    survey = []
+    for r in (road, OTHER[road]):
+        with (HERE/ROADS[r][1]).open() as f:
+            survey += [{**row, 'run': (r, row['run'])} for row in csv.DictReader(f)]
     spots, owner = [], []
-    for run, keys in order.items():
+    for (whose, run), keys in {**{(road, k): v for k, v in order.items()}, **{(OTHER[road], k): v for k, v in runs.items()}}.items():
+        level = np.array([[float(r[k]) for k in ('x', 'z', 'tread')] for r in survey if r['run'] == (whose, run)])
+        beside = cKDTree(level[:, :2])
         for key in keys:
-            line = np.array(ways[key]['pts'])
+            line = np.array((ways if whose == road else near)[key]['pts'])
             for a, b in zip(line, line[1:]):
                 n = max(2, int(np.hypot(*(b-a))/2))
-                spots += (a+(b-a)*np.linspace(0, 1, n)[:, None]).tolist()
-                owner += [(run, key)]*n
-    way = [owner[i] for i in cKDTree(spots).query(quad.mean(1)[:, [0, 2]])[1]]
-    ground = np.array([not ways[k]['tags'].get('bridge') for _, k in way]) & ((quad.mean(1)[:, 2] < SOUTH) | (not main))
+                q = a+(b-a)*np.linspace(0, 1, n)[:, None]
+                spots += np.c_[q, level[beside.query(q)[1], 2]].tolist()
+                owner += [(run if whose == road else 'other', key)]*n
+    for key, (pts, *_) in {**links, **beyond}.items():
+        for a, b in zip(np.array(pts), np.array(pts)[1:]):
+            n = max(2, int(np.hypot(*(b-a)[:2])/2))
+            spots += (a+(b-a)*np.linspace(0, 1, n)[:, None]).tolist()
+            owner += [('ramp '+key if key in links else 'other', key)]*n
+    nearest = cKDTree(spots)
+    whose = lambda middle: [owner[i] for i in nearest.query(middle[:, [0, 2, 1]]+(0, 0, DATUM))[1]]
+    way = whose(quad.mean(1))
+    # Lone triangles fill the gores where two roads part.
+    single = [t for t, (run, _) in zip(single, whose(np.array([q.mean(0) for q, _ in single]))) if run != 'other'] if single else []
+    # The kit runs the main road's guard on across a ramp's lane where the mapped ramp cuts the corner. Not here.
+    middle = np.concatenate([a+(b-a)*np.linspace(0, 1, max(2, int(np.hypot(*(b-a)[:2])/.5)))[:, None]
+                             for pts, *_ in [*links.values(), *beyond.values()] for a, b in zip(np.array(pts), np.array(pts)[1:])])
+    guards = np.flatnonzero((colour == CONCRETE).all(1))
+    q = quad[guards]
+    edges = np.roll(q, -1, 1)-q
+    longest = np.linalg.norm(edges, axis=2).argmax(1)
+    row = np.arange(len(q))
+    on = q[row, longest][:, None]+edges[row, longest][:, None]*np.linspace(0, 1, 9)[None, :, None]
+    d, k = cKDTree(middle[:, :2]).query(on[:, :, [0, 2]].reshape(-1, 2))
+    across = (d < 1.6) & (np.abs(on[:, :, 1].ravel()+DATUM-.12-middle[k, 2]) < 1.5)
+    gone = guards[across.reshape(-1, 9).sum(1) > 1]
+    quad[gone] = quad[gone][:, :1]
+    # And the other way round: a ramp's guards and lines start only where it leaves the main road's lanes. A piece near
+    # the middle of those lanes counts as the main road's own, so go by depth inside them, and by direction for lines.
+    lanes = [(np.array(w[k]['pts'], float), int(w[k]['tags']['lanes'])*3.55/2) for w, o in ((ways, order), (near, runs)) for keys in o.values() for k in keys]
+    inner = np.array([(*q, half, *(b-a)[:2]/np.hypot(*(b-a)[:2])) for line, half in lanes for a, b in zip(line, line[1:]) for q in a[:2]+(b-a)[:2]*np.linspace(0, 1, max(2, int(np.hypot(*(b-a)[:2]))))[:, None]])
+    level = np.array([(float(r['x']), float(r['z']), float(r['tread'])) for r in survey])
+    trim = np.flatnonzero([tuple(c) in PAINT or tuple(c) == CONCRETE for c in colour.tolist()])
+    if len(trim):
+        m = quad[trim].mean(1)
+        d, k = cKDTree(inner[:, :2]).query(m[:, [0, 2]])
+        same = np.abs(level[cKDTree(level[:, :2]).query(m[:, [0, 2]])[1], 2]-DATUM-m[:, 1]) < 2.5      # a guard top on a ramp that starts 1 m high
+        ramp, guard = np.array([way[i][0].startswith('ramp ') for i in trim]), (colour[trim] == CONCRETE).all(1)
+        edges = (np.roll(quad[trim], -1, 1)-quad[trim])[:, :, [0, 2]]
+        long = edges[np.arange(len(trim)), np.hypot(*edges.transpose(2, 0, 1)).argmax(1)]
+        skew = np.abs(long[:, 0]*inner[k, 4]-long[:, 1]*inner[k, 3])/np.maximum(np.hypot(*long.T), 1e-9)
+        deep = np.where(ramp, .3, 1.2)
+        gone = trim[(d < inner[k, 2]-deep) & same & (ramp | guard | (skew > .1))]
+        quad[gone] = quad[gone][:, :1]
+    loosen(quad, colour, way, links, node_ends=[p for pts, *_ in beyond.values() for p in (pts[0], pts[-1])])
+    flat = np.array([run in climbs or (run in order and not ways[k]['tags'].get('bridge') and (z < SOUTH or not main))
+                     for (run, k), z in zip(way, quad.mean(1)[:, 2])])
     size = np.linalg.norm(np.cross(quad[:, 2]-quad[:, 0], quad[:, 1]-quad[:, 3]), axis=1)
     up = np.array([np.cross(q[1]-q[0], q[2]-q[0])[1]+np.cross(q[2]-q[0], q[3]-q[0])[1] for q in quad])/np.maximum(size, 1e-12)
-    use = ground & (size > 1e-6) & (up > -.5)
+    use = flat & (size > 1e-6) & (up > -.5)
+    # Which way each face's road runs, for the ramps.
+    course = {}
+    for key, (pts, *_) in links.items():
+        line = np.array([p[:2] for p in pts])
+        step = np.diff(line, axis=0)
+        fine = np.concatenate([a+(b-a)*np.linspace(0, 1, 20)[:, None] for a, b in zip(line, line[1:])])
+        course['ramp '+key] = cKDTree(fine), np.repeat(step/np.hypot(*step.T)[:, None], 20, 0)
+
+    def heading(run, mine):
+        if run not in course:
+            return None
+        tree, step = course[run]
+        return step[tree.query(quad[mine].mean(1)[:, [0, 2]])[1]]
     # Guards the kit put on an inside edge: the median barrier below stands there instead.
     centre = {run: cKDTree(np.concatenate([dense(ways[k]['pts']) for k in keys])) for run, keys in order.items()}
     middle = quad.mean(1)[:, [0, 2]]
@@ -239,26 +400,29 @@ def build(kit, columns, road='ga400'):
         there = centre[other].data[centre[other].query(here)[1]]
         use &= ~(mine & (((middle-here)*(there-here)).sum(1) > 0))
     faces, treads = [], []
-    for run in order:
+    everyone = [*order, *('ramp '+k for k in links)]
+    for run in everyone:
         mine = use & np.array([w[0] == run for w in way])
-        for left, right, col in rows(quad[mine], colour[mine]):
+        for left, right, col in rows(quad[mine], colour[mine], heading(run, mine)):
             keep = thin(left, right)
             col = tuple(col.tolist())
             if col in PAINT:
                 left, right = left+(0, LIFT, 0), right+(0, LIFT, 0)
             for a, b in zip(keep, keep[1:]):
-                faces.append((np.array([right[a], left[a], left[b], right[b]]), col))
+                face = np.array([right[a], left[a], left[b], right[b]])
+                faces.append(footed(face, col, low) if run in climbs else (face, col))
             if col == ROAD:
                 treads.append((run, left, right))
     if main:
-        faces += [(q, CONCRETE) for q in walls(treads, ways, order)]
-    raised = ~ground & (size > 1e-6)
-    for run in order:
+        faces += [(q, CONCRETE) for q in walls([w for w in treads if w[0] in order], ways, order)]
+    raised = ~flat & (size > 1e-6)
+    for run in everyone:
         mine = raised & np.array([w[0] == run for w in way])
-        chains = list(rows(quad[mine], colour[mine]))
+        chains = list(rows(quad[mine], colour[mine], heading(run, mine)))
         # Paint lies on the road and shares no edge that shows light.
+        slack = (LEVEL, PLAN) if run in order else FREE
         solid = [c for c in chains if tuple(c[2].tolist()) not in PAINT]
-        for (left, right, col), keep in zip(solid, together(solid)):
+        for (left, right, col), keep in zip(solid, together(solid, *slack)):
             col = tuple(col.tolist())
             faces += [(np.array([right[a], left[a], left[b], right[b]]), col) for a, b in zip(keep, keep[1:])]
             if col == ROAD:
@@ -267,17 +431,28 @@ def build(kit, columns, road='ga400'):
             col = tuple(col.tolist())
             if col in PAINT:
                 left, right = left+(0, LIFT, 0), right+(0, LIFT, 0)
-                keep = thin(left, right)
+                keep = thin(left, right, level=slack[0], plan=slack[1])
                 faces += [(np.array([right[a], left[a], left[b], right[b]]), col) for a, b in zip(keep, keep[1:])]
     lines = {run: np.concatenate([dense(ways[k]['pts']) for k in keys]) for run, keys in order.items()}
-    faces += [(q, CONCRETE) for q in bridge_gaps(faces, treads, {r: v[np.r_[True, np.hypot(*np.diff(v, axis=0).T) > 1e-6]] for r, v in lines.items()})]
+    mouths = cKDTree(np.concatenate([dense([p[:2] for p in pts]) for pts, *_ in [*links.values(), *beyond.values()]]))
+    faces += [(q, CONCRETE) for q in bridge_gaps(faces, [w for w in treads if w[0] in order], {r: v[np.r_[True, np.hypot(*np.diff(v, axis=0).T) > 1e-6]] for r, v in lines.items()})
+              if mouths.query(q.mean(0)[[0, 2]])[0] > 3]        # a ramp's mouth stays open
+    faces += abutments(links, treads, low)
     faces += [(q, CONCRETE) for box in columns for q in sides(box)]
     if main:
         streets = decks.load()
-        faces += retaining(json.loads((HERE/'walls.json').read_text())['walls'], streets)
+        faces += retaining(json.loads((HERE/'walls.json').read_text())['walls'], streets, links.values())
         faces += [(q-(0, DATUM, 0), col) for d in streets for part in (decks.faces, decks.posts) for q, col in part(d)]
         faces += [(q-(0, DATUM, 0), col) for q, col in arms.faces()]
     faces += [(q+(0, LIFT*(col in PAINT), 0), col) for q, col in single]
+    # Beside the other road its pavement may lie a little higher: each pack drops its own surplus rows.
+    theirs = cKDTree([p for p, (run, _) in zip(spots, owner) if run == 'other'])
+    for i, (q, col) in enumerate(faces):
+        if col in PAINT:
+            m = q.mean(0)
+            d, k = theirs.query((m[0], m[2], m[1]+DATUM))
+            if d < 14 and abs(theirs.data[k][2]-m[1]-DATUM) < 1:
+                faces[i] = q+(0, APART, 0), col
     return split(faces)
 
 
@@ -352,7 +527,7 @@ def walls(treads, ways, order):
                     yield q if n@out > 0 else q[::-1]
 
 
-def retaining(some, streets=()):
+def retaining(some, streets=(), links=()):
     """Each wall from walls.py: its face to the road, the top reaching back to the bank, and both ends."""
     beyond = [(s, s.cover().buffer(4)) for s in arms.load()] if streets else []
     for w in some:
@@ -379,6 +554,13 @@ def retaining(some, streets=()):
                 under = sh.contains_xy(cover, edge[:, 0], edge[:, 2])
                 if under.any():
                     edge[under, 1] = np.minimum(edge[under, 1], street.level(edge[under][:, [0, 2]])-.15)
+        # The same under a ramp, which runs along the top of some walls.
+        for pts, _, lanes in links:
+            line = np.concatenate([a+(b-a)*np.linspace(0, 1, 20)[:, None] for a, b in zip(np.array(pts), np.array(pts)[1:])])
+            for edge in (front, back):
+                d, k = cKDTree(line[:, :2]).query(edge[:, [0, 2]])
+                under = (d < lanes*3.55/2+6) & (np.abs(edge[:, 1]-line[k, 2]) < 2)
+                edge[under, 1] = np.minimum(edge[under, 1], line[k[under], 2]-.1)
         front, back, foot = (a-(0, DATUM, 0) for a in (front, back, foot))
         keep = thin(foot, front, back, level=.08, plan=.08)
         way = front-back                                     # towards the road
@@ -402,8 +584,8 @@ def dense(line):
 
 
 if __name__ == '__main__':
-    road = (sys.argv[3:] or ['ga400'])[0]
-    result = build(*(json.loads(Path(f).read_text()) for f in sys.argv[1:3]), road)
+    road = (sys.argv[4:] or ['ga400'])[0]
+    result = build(*(json.loads(Path(f).read_text()) for f in sys.argv[1:4]), road)
     with OUT[road].open('wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', mtime=0, filename='') as f:
         f.write(json.dumps(result, separators=(',', ':')).encode())
     print({k: (len(v['idx'])//3, len(v['v'])//9) for k, v in result.items()}, sum(len(v['idx'])//3 for v in result.values()), OUT[road].stat().st_size)

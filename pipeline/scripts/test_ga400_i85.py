@@ -79,7 +79,7 @@ class I85(unittest.TestCase):
 
     def test_its_price(self):
         size = {k: len(c['idx'])//3 for k, c in self.cells.items()}
-        self.assertLess(sum(size.values()), 12000)
+        self.assertLess(sum(size.values()), 12500)       # 11,651 for the road, the rest for its short bridges
         two = sorted(size.values())[-2:]
         self.assertLess(sum(two), 10300)         # the approved worst pair of squares
 

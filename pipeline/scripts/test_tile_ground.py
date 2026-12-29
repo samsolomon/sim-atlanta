@@ -76,11 +76,11 @@ class GroundTest(unittest.TestCase):
         fixed = correct(world, left, top, shipped)
         j, i = np.where(fixed != world)
         # Join (-6500), Lindbergh (-7735) and Armour Yard lie south of the first run.
-        # Of the squares from there on only those under GA 13 and I-85 may change, and only inside the boxes the table names.
+        # Of the squares from there on only those under GA 13, I-85, GA 400 and the ramps may change, and only inside the boxes the table names.
         x, z = left+5*i, top+5*j
         opened = shipped['opened']
         self.assertEqual([(o['squares'], o['bounds']) for o in opened], [
-            (['0/42/30'], [3100, 3210, -7715, -7610]), (['0/41/30', '0/41/31', '0/42/30'], [2555, 3160, -7710, -6845])])
+            (['0/42/30'], [3100, 3210, -7715, -7610]), (['0/41/30', '0/41/31', '0/42/30'], [2555, 3410, -8100, -6845])])
         self.assertTrue(all(o['reason'] for o in opened))
         low = z >= -8100
         self.assertTrue(low.any())
@@ -211,7 +211,7 @@ class GroundTest(unittest.TestCase):
 
     def test_only_the_opened_boxes_may_change_south_of_it(self):
         before = np.full((40, 40), 2600.)
-        for left, top, allowed in ((3100, -7750, True), (3025, -7750, True), (3135, -7750, True), (2800, -7400, True), (2470, -7000, False), (3140, -7750, False), (3100, -7820, False), (3100, -7705, False)):
+        for left, top, allowed in ((3100, -7750, True), (3025, -7750, True), (3135, -7750, True), (2800, -7400, True), (2470, -7000, False), (3140, -7750, True), (3340, -7750, False), (3100, -6900, False)):
             after = before.copy()
             after[20, 15] -= 50
             if allowed:

@@ -96,3 +96,43 @@ From OpenStreetMap on 28 December 2026, z −11300 to −6500. PATH400 crosses o
 | z −7521 and −7612 | I-85, both directions, and two ramps | Under | GA 400 road, both | Bridge in (c), I-85 after the bridges |
 | z −7419 to −7429 | Lindbergh Drive | Under | Bridges: GA 400 road. Street: existing painted street | In (c) |
 | z −7174 to −7209 | Creek Walk path and North Fork Peachtree Creek | Under | Bridges: GA 400 road. Path and creek: ground paint | In (c) |
+
+## (d) Ramps, as built
+
+**Imagery check, 28 December:** the mapped ramps follow the real ones on the USGS NAIP aerial at Lenox Road, Sidney Marcus and the I-85 flyovers. Raised decks lean a few metres in the picture, as they should.
+
+**What is drawn:** 30 ramp ways, 5.8 km. They are the Lenox Road and Sidney Marcus ramps, the flyovers to I-85, the short bridges 38985087 and 637254521, and the two long bridges 38985094 and 96024373 with their approaches. Every mapped ramp that meets GA 400 or I-85 in the strip is one of these, and a test checks it meets the road level.
+
+| Square | Before | With step (d) | Added |
+|---|---:|---:|---:|
+| 0/42/30 | 4,026 | 6,950 | 2,924 |
+| 0/40/26 and 0/40/27 | 5,003 | 5,900 | 897 |
+| 0/41/30 | 5,524 | 6,409 | 885 |
+| 0/41/29 | 2,084 | 2,206 | 122 |
+| 0/41/26 and 0/41/27 | 4,042 | 4,149 | 107 |
+| 0/41/31 | 8,224 | 8,047 | −177 |
+| **Both roads, all squares** | **31,802** | **36,560** | **4,758** |
+
+Low and High use the same mesh. No draws. The estimate was about 6,650 with the long bridges. The heaviest two neighbouring squares go from 13,748 to 14,997. 0/41/28 and 0/40/31 stay the same.
+
+**Clearance under each bridge**, from the lidar deck level less the kit's 0.95 m of depth, to the road drawn beneath or the corrected ground:
+
+| Bridge | Over I-85 | Over GA 13 | Lowest over any other street or road |
+|---|---:|---:|---:|
+| 38985094 | 9.4 m | 10.8 m | 9.0 m, Lindbergh Drive |
+| 96024373 | not in the strip | not in the strip | 16.8 m, over the creek |
+| 274792332, flyover | 10.4 m | 23.4 m | 10.0 m, GA 400. 4.2 m over the edge of Sidney Marcus, by its abutment |
+| 274792329 | none | 7.7 m | none |
+| 493157850 | none | none | 7.9 m, Sidney Marcus |
+| 38985087 | joins it | 7.9 m | none |
+| 637254521 | joins it | 7.4 m | none |
+
+**Columns** stand clear of every mapped lane, I-85 and its ramps included. The tracks do not pass under these bridges.
+
+**Where the drawing departs from the survey:** beside its road a ramp takes the road's level, because the kit draws both flat across. That moves it by up to 14 cm, and 637254521 by up to 1 m over the first 60 m. Ways 1016564628 and 957066458 are drawn as one with three lanes; the map has two and then four. Where 46868871 and 369529883 part, one stands up to 16 cm above the other. No cars use either, so easing them together waits until some do.
+
+**Cut** at the strip's edge, x 3500. **No cars** on any of them at launch.
+
+**Where GA 400 and I-85 join,** the kit sees both roads at once, so each opens for the other. The road there takes the higher level, up to 12 cm above GA 400's own survey for about 40 m. GA 400 southbound no longer ends in the air at (2712, −7166).
+
+**Stay painted:** the other short turn lanes at Lenox Road and Sidney Marcus, and GA 13's other ramps. Six of the lanes at Lenox Road were tried and taken out: the kit left holes 5 to 8 m long where they fork. Turn lane 215904111 is drawn, because its ramp stands 1.4 m above our ground where they meet.
