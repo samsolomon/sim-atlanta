@@ -40,7 +40,7 @@ Also used to solve the cameras and shared body points: [front right](https://com
 **Known differences:**
 
 - The grille is a grid of square openings in High and a flat panel in Low, not a hex mesh.
-- Lamps are flat blocks. There is no handle, tailgate recess, recovery hook or step detail.
+- The headlamps are slim dark units with a light line along the top; City has the line alone. Lamps are flat. There is no handle, tailgate recess, recovery hook or step detail.
 - The bumper's dark centre is one flat panel, with no tow hitch. It is 1.81 m wide, narrower than the body, and its squared ends show past the rounded rear corners.
 - From some front angles a row of small dashes shows above the far bed rail, and the tail lamps stand a few centimetres proud of the corner.
 - The mirrors are black; the real truck's caps are painted.
@@ -50,8 +50,8 @@ Also used to solve the cameras and shared body points: [front right](https://com
 
 | Form | Triangles | Cap | Packed geometry | Draws |
 | --- | ---: | ---: | ---: | ---: |
-| High | 2,326 | 4 × Low (2,776) | 88.0 KB | 1 |
-| Low | 694 | 700 | 28.3 KB | 1 |
+| High | 2,382 | 4 × Low (2,792) | 91.5 KB | 1 |
+| Low | 698 | 700 | 28.5 KB | 1 |
 | City (for a later swap) | 422 | 422, allowed for this truck; the others have 390 | 15.1 KB | 1 |
 
 No textures or programs are added. City's cost is zero in every view: nothing places this truck.

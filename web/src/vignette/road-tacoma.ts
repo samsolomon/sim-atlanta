@@ -97,7 +97,10 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
       const at = (y: number): P2[] => [.07, .03, 0, -.05].map(d => [seam + out * d, y]);
       strip(kit, side, at(high), at(low), colour, layer, [0, .9, seam - out * .7]);
     };
-    if (near) turned(half - shell.nose.depth, 1, 1.172, 1.070, HEAD, 3);
+    if (near) {
+      turned(half - shell.nose.depth, 1, 1.176, 1.120, BLACK, 3);
+      turned(half - shell.nose.depth, 1, 1.170, 1.154, HEAD, 4);
+    }
     if (!lean) turned(STEP - half + shell.tail.depth, -1, 1.335, .975, TAIL, near ? 2 : 4);
     mirror(kit, s * .900, 1.390, .90, { w: .185, h: .200, l: .16, cap: BLACK });
     if (!lean) {
@@ -114,7 +117,6 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
   const mouth = (points: P2[]) => lean ? [points[0], points[2]] : points;
   strip(kit, shape.nose, mouth([[-.545, 1.135], [0, 1.140], [.545, 1.135]]), mouth([[-.420, .849], [0, .845], [.420, .849]]), BLACK, 2, front);
   if (!lean) strip(kit, shape.nose, [[-.46, .765], [0, .765], [.46, .765]], [[-.66, .610], [0, .610], [.66, .610]], BLACK, 2, front);
-  // Slim lamps high in the fender corners, each over a slotted vent.
   // Lamps and tail lamps reach the corners, with a point where the coarse forms break the curve.
   // The body narrows as it rises, so each edge takes its own corner width.
   const corner = (z: number) => {
@@ -125,7 +127,10 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
     return (from: number, high: number, low: number) => [edge(from, high), edge(from, low)] as const;
   };
   const headSeam = half - shell.nose.depth, tailSeam = STEP - half + shell.tail.depth;
-  pair(kit, shape.nose, ...corner(headSeam)(.600, 1.172, 1.070), HEAD, near ? 3 : 4, front);
+  // Slim dark units high in the fender corners, a thin light line along the top, over slotted vents. City has room for the line alone.
+  if (near) pair(kit, shape.nose, ...corner(headSeam)(.600, 1.176, 1.120), BLACK, 3, front);
+  else if (!lean) pair(kit, shape.nose, [[.600, 1.156], [.855, 1.156]], [[.600, 1.120], [.855, 1.120]], BLACK, 3, front);
+  pair(kit, shape.nose, ...corner(headSeam)(.600, near ? 1.170 : 1.172, 1.154), HEAD, 4, front);
   if (!lean) pair(kit, shape.nose, [[.660, 1.030], [.830, 1.030]], [[.700, .830], [.815, .830]], BLACK, 2, front);
   // Upright lamps at the tail's corners.
   pair(kit, shape.tail, ...corner(tailSeam)(.775, 1.335, .975), TAIL, near ? 2 : 4, back);
