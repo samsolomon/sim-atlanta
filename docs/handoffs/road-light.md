@@ -48,18 +48,12 @@ Low's join numbers are unchanged. No new program, draw or texture.
 - The stills predate the seam and drawn-deck changes.
 - No phone has run it.
 
-## Open (bake 3 proposed)
+## Open (bake 3)
 
-- **Visit order.** `lightRoad`'s boundary pass walks the edge keys once, so a half edge it has
-  already visited is skipped when a later split gives it a new triangle. With a face that has a
-  corner at that midpoint, two squares can then shade a seam differently. Planned change: a worklist
-  that every new triangle feeds, run until no lit boundary edge longer than 3 m is left.
-- **Permutation test, to write with it.** For each of the 158 edges two GA 400 or I-85 squares share:
-  a lamp on the edge, a thin wall on one side with its third corner at the midpoint, the half
-  point and the quarter points (so a visited key can gain a triangle later). Bake both squares with
-  the faces shuffled (seeded) and each triangle's indices rotated, over several seeds. Require the
-  same boundary points and light from every order and from both sides, and no lit boundary edge
-  longer than 3 m. It must fail on the one-pass loop.
+- **Visit order (fixed).** Boundary cuts now come from a worklist: each road face's boundary edge
+  is cut to 3 m where a lamp reaches it, and every face on a cut edge is cut with it, whenever it
+  arrives. A test permutes face order and corners on the 79 edges two GA 400 or I-85 squares share.
+  A cap on splits fails the bake.
 - **Thin faces.** A half that rounds to no area is dropped: a wall sliver about 1 cm thick.
 - **Join peak.** High S1/S2 on 2027-03-30 peaked higher with the light in one run; see the PR.
 - Stills of the current head, with lamp ends and gaps captioned, and a phone run.

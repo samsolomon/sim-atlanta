@@ -373,7 +373,45 @@ it('cuts a shared edge alike when a thin face has its corner at the midpoint', (
   expect(slivers(west)).toEqual([]);
 });
 
-it('lights every edge two GA 400 or I-85 squares share alike, whatever thin face sits on one side', () => {
+/** `faces` (each three rows) in a seeded order with each one's corners rotated. */
+const permuted = (faces, seed) => {
+  const random = n => (seed = seed * 48271 % 2147483647) % n;
+  const order = faces.map(f => f);
+  for (let i = order.length - 1; i > 0; i--) { const j = random(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+  const rows = order.flatMap(f => { const k = random(3); return [0, 1, 2].map(n => f[(n + k) % 3]); });
+  return {v: rows.flat(), idx: rows.map((_, i) => i)};
+};
+/** A wall face's three rows, its normal level. */
+const wallRows = points => points.map(p => [...p.slice(0, 3), 127, 0, 0, 23, 24, 28]);
+const halfway = (a, b) => a.map((n, k) => Math.floor((n + b[k]) / 2));
+/** The road's points on the edge p to q (world packet units) as [share of the way, light], in order. */
+const along = (out, sx, sz, p, q) => {
+  const d = [q[0] - p[0], q[2] - p[2]], points = out.base.flatMap((light, i) => {
+    const u = out.v[9 * i] + sx * 40 - p[0], w = out.v[9 * i + 2] + sz * 40 - p[2];
+    const s = (u * d[0] + w * d[1]) / (d[0] ** 2 + d[1] ** 2);
+    return out.v[9 * i + 4] > 90 && s >= 0 && s <= 1 && Math.hypot(u - s * d[0], w - s * d[1]) < 2 ? [[s, light]] : [];
+  });
+  return [...new Map(points.map(n => [n.join(), n])).values()].sort((m, n) => m[0] - n[0] || m[1] - n[1]);
+};
+
+it('cuts a seam alike for every order of its faces and corners', () => {
+  // Thin walls with corners at the edge's midpoint and quarter point, which rounding puts on it.
+  const west = roadAt(0, 0), a = west(800, 0, 0), b = west(800, .025, 20), mid = halfway(a, b);
+  const faces = [wallRows([a, b, mid]), wallRows([a, mid, halfway(a, mid)]), [west(780, 0, 0), b, a]];
+  const lamp = [[800, 10, 0]], options = {x: 0, z: 0, step: 3, error: .1};
+  const seen = new Set();
+  for (let seed = 1; seed <= 200; seed++) seen.add(JSON.stringify(along(lightRoad(permuted(faces, seed), lamp, options), 0, 0, a, b)));
+  expect(seen.size).toBe(1);
+  const points = JSON.parse([...seen][0]);
+  for (let i = 1; i < points.length; i++) expect((points[i][0] - points[i - 1][0]) * 20).toBeLessThanOrEqual(3);
+});
+
+it('fails the bake rather than splitting past its cap', () => {
+  const at = roadAt(0, 0);
+  expect(() => lightRoad(quad(at, 780, 800, 0, 20), [[800, 10, 0]], {x: 0, z: 0, cap: 3})).toThrow('Road split overflows');
+});
+
+it('lights every edge two GA 400 or I-85 squares share alike, in every order of the faces', () => {
   let swept = 0;
   const differ = [];
   for (const name of ['mainline', 'i85']) {
@@ -382,47 +420,46 @@ it('lights every edge two GA 400 or I-85 squares share alike, whatever thin face
     const edges = new Map();
     for (const [key, {v, idx}] of Object.entries(roads)) {
       const [, c, r] = key.split('/').map(Number), sx = 2200 + (c - 41) * 800, sz = -8100 + (r - 30) * 800;
-      const rims = [[0, 12000], [0, 12000 + 40 * (c === 42 ? 500 : 800)], [2, 12000], [2, 12000 + 40 * 800]];
+      const width = c === 42 ? 500 : 800;
+      const rims = [[0, 12000], [0, 12000 + 40 * width], [2, 12000], [2, 12000 + 40 * 800]];
       const corner = i => v.slice(9 * i, 9 * i + 9);
       for (let t = 0; t < (idx?.length ?? 0); t += 3) for (let k = 0; k < 3; k++) {
-        const tri = [0, 1, 2].map(n => corner(idx[t + (k + n) % 3])), [a, b] = tri;
+        const face = [0, 1, 2].map(n => corner(idx[t + (k + n) % 3])), [a, b] = face;
         if (!(a[4] > 90 && b[4] > 90) || !rims.some(([axis, at]) => a[axis] === at && b[axis] === at)) continue;
         const world = p => [p[0] + sx * 40, p[1], p[2] + sz * 40].join();
         const at = [world(a), world(b)].sort().join('|');
         if (!edges.has(at)) edges.set(at, new Map());
-        if (!edges.get(at).has(key)) edges.get(at).set(key, {sx, sz, c, a, b, faces: []});
-        edges.get(at).get(key).faces.push(tri);
+        if (!edges.get(at).has(key)) edges.get(at).set(key, {sx, sz, width, a, b, faces: []});
+        edges.get(at).get(key).faces.push(face);
       }
     }
     for (const [at, sides] of edges) {
       if (sides.size !== 2) continue;
       const [p, q] = at.split('|').map(s => s.split(',').map(Number));
       if (Math.hypot(...p.map((n, k) => n - q[k])) <= 120) continue;
+      swept++;
       // A lamp on the middle of the edge.
       const lamp = [(p[0] + q[0]) / 80 - 300, (p[2] + q[2]) / 80 - 300, (p[1] + q[1]) / 80 - 100];
-      const d = [q[0] - p[0], q[2] - p[2]];
+      // Thin walls on one side, then the other, their corners where the edge's halves round to.
       for (const thin of [0, 1]) {
-        const [one, other] = [...sides.values()].map(({sx, sz, c, a, b, faces}, side) => {
-          const rows = faces.flat();
-          // A wall face with its third corner where the edge's midpoint rounds to.
-          if (side === thin) rows.push(...[a, b, a.map((n, k) => Math.floor((n + b[k]) / 2))].map(n => [...n.slice(0, 3), 127, 0, 0, 23, 24, 28]));
-          const out = lightRoad({v: rows.flat(), idx: rows.map((_, i) => i)}, [lamp], {x: sx, z: sz, size: [c === 42 ? 500 : 800, 800], error: .1});
-          return out.base.flatMap((light, i) => {
-            const u = out.v[9 * i] + sx * 40 - p[0], w = out.v[9 * i + 2] + sz * 40 - p[2];
-            const s = (u * d[0] + w * d[1]) / (d[0] ** 2 + d[1] ** 2);
-            return out.v[9 * i + 4] > 90 && s >= 0 && s <= 1 && Math.hypot(u - s * d[0], w - s * d[1]) < 2 ? [[s, light]] : [];
-          }).sort((m, n) => m[0] - n[0]);
+        const lines = [...sides.values()].map(({sx, sz, width, a, b, faces}, side) => {
+          const mid = halfway(a, b);
+          const walls = side === thin ? [wallRows([a, b, mid]), wallRows([a, mid, halfway(a, mid)])] : [];
+          const orders = [1, 2, 3, 4, 5, 6].map(seed => along(lightRoad(permuted([...walls, ...faces], seed), [lamp],
+            {x: sx, z: sz, size: [width, 800], error: .1}), sx, sz, p, q));
+          if (new Set(orders.map(o => JSON.stringify(o))).size > 1) differ.push([name, at, thin, 'order']);
+          return orders[0];
         });
-        swept++;
-        // What shows is the light along the edge, straight between each side's vertices.
+        // What shows is the light along the edge, straight between each side's points.
         const shade = (line, s) => {
           const i = Math.max(1, line.findIndex(n => n[0] >= s)), [[a, m], [b, n]] = [line[i - 1], line[i]];
           return b > a ? m + (n - m) * (s - a) / (b - a) : n;
         };
-        if ([...one, ...other].some(([s]) => Math.abs(shade(one, s) - shade(other, s)) > 5)) differ.push([name, at, thin]);
+        const [one, other] = lines;
+        if ([...one, ...other].some(([s]) => Math.abs(shade(one, s) - shade(other, s)) > 5)) differ.push([name, at, thin, 'side']);
       }
     }
   }
-  expect(swept).toBeGreaterThan(100);
+  expect(swept).toBe(79);
   expect(differ).toEqual([]);
-});
+}, 60000);

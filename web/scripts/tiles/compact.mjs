@@ -156,7 +156,7 @@ function within(x, z, ring) {
  * crack opens. `x`, `z` are the square's north-west corner; `lamps` are world [x, z, height of the ground they stand on]. `decks`
  * are decks.json's slabs, with `plane` in City metres: a lamp lights only its own level.
  */
-export function lightRoad(road, lamps, {x, z, size = [800, 800], step = 3, error = .15, decks = []}) {
+export function lightRoad(road, lamps, {x, z, size = [800, 800], step = 3, error = .15, decks = [], cap = 100000}) {
   if (!road) return road;
   const near = lamps.filter(([u, v]) => u > x - 340 && u < x + 1140 && v > z - 340 && v < z + 1140);
   const level = (u, v, y) => decks.findIndex(({outline, origin: [a, b], plane: [sx, sz, at]}) =>
@@ -218,18 +218,23 @@ export function lightRoad(road, lamps, {x, z, size = [800, 800], step = 3, error
   const length = (i, j) => Math.hypot(...[0, 1, 2].map(k => verts[i][k] - verts[j][k]));
   const sides = t => [0, 1, 2].map(k => [t[k], t[(k + 1) % 3], t[(k + 2) % 3]]);
   // An edge along the square's boundary is shared with the next square, which lights its own
-  // road: both sides must cut it alike. So it is cut first, to `step` wherever a lamp reaches it,
-  // and the splitting inside a square never cuts it.
-  const rim = (i, j) => [0, 2].some((k, n) => [12000, 12000 + 40 * size[n]].some(at => verts[i][k] === at && verts[j][k] === at));
+  // road: both sides must cut it alike. So it is cut to `step` wherever a lamp reaches it, and the
+  // splitting inside a square never cuts it.
+  const lines = [0, 2].flatMap((k, n) => [[k, 12000], [k, 12000 + 40 * size[n]]]);
+  const rim = (i, j) => lines.find(([k, at]) => verts[i][k] === at && verts[j][k] === at);
   const longest = t => sides(t).filter(([a, b]) => !rim(a, b)).map(([a, b, c]) => ({a, b, c, size: length(a, b), key: edge(a, b)}))
     .reduce((best, e) => !best || e.size > best.size || e.size === best.size && e.key > best.key ? e : best, null);
-  const around = new Map(), queue = [];
+  const around = new Map(), queue = [], pending = [], chosen = new Set();
+  let cuts = 0;
   const add = t => {
     const id = tris.push(t) - 1;
-    for (const [a, b] of sides(t)) {
-      const key = edge(a, b);
+    for (const [a, b, c] of sides(t)) {
+      const key = edge(a, b), line = rim(a, b);
       if (!around.has(key)) around.set(key, new Set());
       around.get(key).add(id);
+      // A road face asks for its boundary edge to be looked at; walls take no light. Any face on
+      // an edge already cut is cut with it.
+      if (line && (chosen.has(key) || verts[a][4] > 90 && verts[b][4] > 90 && verts[c][line[0]] !== line[1])) pending.push([key, a, b]);
     }
     queue.push(id);
   };
@@ -245,6 +250,8 @@ export function lightRoad(road, lamps, {x, z, size = [800, 800], step = 3, error
     return dict.get(key);
   };
   const bisect = key => {
+    // A split that never ends can reuse its midpoints, so count the splits, not only the vertices.
+    if (++cuts > cap) throw Error('Road split overflows');
     for (const id of [...around.get(key)]) {
       const t = tris[id], [a, b, c] = sides(t).find(([a, b]) => edge(a, b) === key);
       tris[id] = null;
@@ -264,12 +271,17 @@ export function lightRoad(road, lamps, {x, z, size = [800, 800], step = 3, error
       return Math.hypot(u - ax - s * dx, v - az - s * dz) < RADIUS;
     });
   };
-  // The rim first: the loop also visits the halves it adds.
-  for (const [key, ids] of around) {
-    if (!ids.size) continue;
-    const [a, b] = sides(tris[ids.values().next().value]).find(([a, b]) => edge(a, b) === key);
-    if (rim(a, b) && long(a, b)) bisect(key);
-  }
+  // Every boundary edge of every road face ever added is looked at, so what is cut cannot depend
+  // on the order of the faces or their corners.
+  const settle = () => {
+    while (pending.length) {
+      const [key, a, b] = pending.pop();
+      if (!around.get(key).size || !chosen.has(key) && !long(a, b)) continue;
+      chosen.add(key);
+      bisect(key);
+    }
+  };
+  settle();
   const wanted = id => {
     const e = tris[id] && longest(tris[id]);
     return !!e && e.size > step * 40 && reached(tris[id]) && poor(tris[id]);
@@ -285,6 +297,7 @@ export function lightRoad(road, lamps, {x, z, size = [800, 800], step = 3, error
         e = over;
       }
       bisect(e.key);
+      settle();
       if (verts.length > 65535) throw Error('Road split overflows');
     }
   }
