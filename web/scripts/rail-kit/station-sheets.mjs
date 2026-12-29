@@ -70,6 +70,7 @@ try {
         for (let n = 0; ; n++) {
           await sleep(200);
           const names = await run('(window.__lab?.scene?.children ?? []).filter(o => o.isMesh && o.visible).map(o => o.name).join()').catch(e => e.message);
+          if (client.lost) throw client.lost;
           if (/Buckhead|Lenox|Lindbergh/.test(names)) break;
           if (n > 100) throw Error('Fixture did not load: ' + names);
         }

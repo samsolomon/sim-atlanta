@@ -33,6 +33,8 @@ export async function connect(ws, onEvent, timeout = 30000) {
       const id = ++n;
       return settle(id, method, () => ws.send(JSON.stringify({ id, method, params, sessionId })));
     },
+    /** Why the connection ended, once it has. */
+    get lost() { return lost; },
     close: () => ws.close(),
   };
 }

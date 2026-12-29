@@ -26,7 +26,9 @@ it('answers each command, and passes on events and errors', async () => {
 
 it('fails a waiting screenshot, and every later command, when Chrome goes away', async () => {
   const { ws, client } = await open(60000), shot = client.send('Page.captureScreenshot');
+  expect(client.lost).toBeUndefined();
   ws.close();
+  expect(client.lost).toBeInstanceOf(Error);
   await expect(shot).rejects.toThrow('closed the DevTools connection');
   await expect(client.send('Page.enable')).rejects.toThrow('closed the DevTools connection');
 });
