@@ -65,9 +65,11 @@ function sampleAt(points: ProfilePoint[], z: number): ProfilePoint {
   return [x + f * (u - x), z, y + f * (h - y)];
 }
 
-const highwaySpans = nsRoute.flatMap(route => route.bridges).filter(([id]) => highwayIds.has(id));
-const highwaySouth = Math.max(...highwaySpans.map(([, south]) => south));
-const highwayNorth = Math.min(...highwaySpans.map(([, , north]) => north));
+const [highwaySouth, highwayNorth] = /* @__PURE__ */ highwayBounds();
+function highwayBounds() {
+  const spans = nsRoute.flatMap(route => route.bridges).filter(([id]) => highwayIds.has(id));
+  return [Math.max(...spans.map(([, south]) => south)), Math.min(...spans.map(([, , north]) => north))];
+}
 const highway = (z: number) => highwayNorth <= z && z <= highwaySouth;
 const spanEdges = new Set(nsRoute.flatMap(route => route.bridges.flatMap(([, a, b]) => [a, b])));
 const midpoints = [...new Set(nsRoute.flatMap(route => route.points.map(([, z]) => z)))].sort((a,b) => b-a)
