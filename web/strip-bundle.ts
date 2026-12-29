@@ -11,11 +11,13 @@ type Output = { fileName: string } & (
 // Rollup can keep top-level work from otherwise unused modules. Vite can
 // also emit a standalone worker asset before Rollup drops the caller.
 // Downtown roofs share the parked-car kit. Its instanced drawer, named 'Parked cars' below, is the strip's alone.
-const stripModule = /(?:^|\/)src\/(?:city\/(?:tiles\/|strip-camera\.ts$|parked-near\.ts$)|models\/landmarks\/(?:amli-atlantic-station|dillards)\.ts$|terrain\/atlantic-deck\.ts$)/;
+const stripModule = /(?:^|\/)src\/city\/(?:tiles\/|strip-camera\.ts$|parked-near\.ts$)/;
+const deckModule = /(?:^|\/)src\/(?:models\/landmarks\/(?:amli-atlantic-station|dillards)\.ts$|terrain\/atlantic-deck\.ts$)/;
 // Include the host's strip-only probes and messages. Shared words such as
 // "bridge" and "selection" are checked by module path, never as literals.
+const deckNames = ['Atlantic parking surface', 'Atlantic parking frame', 'structuralBase', 'AMLI Atlantic Station (far)'];
 const names = [
-  '__ATLANTIC_DECK__', 'Atlantic parking surface', 'Atlantic parking frame', 'structuralBase', 'AMLI Atlantic Station (far)',
+  '__ATLANTIC_DECK__',
   '__CITY_STRIP', 'StripCamera', 'StripOpening', 'StripRuntime', 'stripTest', 'stripTrace', 'strip-base',
   'acceptsStrip', 'stripDestination', 'strip:opening', 'strip:committed', '__studyCity', 'simulatedFix', 'study-train', 'readRim',
   'Inconsistent strip rim', 'Incomplete strip rim', 'Buckhead couldn', 'Invalid strip cost',
@@ -25,26 +27,26 @@ const names = [
 ];
 const markers = new RegExp(names.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
 
-export function stripLeaks(outputs: Output[]) {
+export function stripLeaks(outputs: Output[], deckOn = false) {
   const leaks: string[] = [];
   for (const out of outputs) {
     if (out.type === 'chunk') {
       for (const [id, mod] of Object.entries(out.modules)) {
         const path = id.replaceAll('\\', '/');
-        if (mod.renderedLength && stripModule.test(path))
+        if (mod.renderedLength && (stripModule.test(path) || (!deckOn && deckModule.test(path))))
           leaks.push(`${out.fileName} renders ${path.slice(path.lastIndexOf('src/'))} (${mod.renderedLength} chars)`);
       }
     }
     if (!/\.m?js$/.test(out.fileName)) continue;
     const js = out.type === 'chunk' ? out.code ?? '' :
       typeof out.source === 'string' ? out.source : new TextDecoder().decode(out.source);
-    const marker = js.match(markers)?.[0];
+    const marker = js.match(markers)?.[0] ?? (!deckOn && deckNames.find(name => js.includes(name)));
     if (marker) leaks.push(`${out.fileName} contains "${marker}" (${Buffer.byteLength(js)} bytes)`);
   }
   return leaks;
 }
 
-export function checkStripOff(): Plugin {
+export function checkStripOff(deckOn: boolean): Plugin {
   const workers: Output[] = [];
   return {
     name: 'check-strip-off',
@@ -61,12 +63,15 @@ export function checkStripOff(): Plugin {
       }] } };
     },
     configResolved(config) {
-      if (config.define?.__CITY_STRIP__ !== false || config.define?.__ATLANTIC_DECK__ !== false) throw Error('Expected a switch-off build');
+      if (config.define?.__CITY_STRIP__ !== false || config.define?.__ATLANTIC_DECK__ !== deckOn) throw Error('Expected the strip off and matching Atlantic deck flags');
     },
     writeBundle(_, bundle) {
       const start = performance.now();
       const outputs = Object.values(bundle);
-      const leaks = stripLeaks([...outputs, ...workers]);
+      const leaks = stripLeaks([...outputs, ...workers], deckOn);
+      if (deckOn && !outputs.some(out => out.type === 'chunk' &&
+          out.code.includes('Atlantic parking surface') && out.code.includes('Atlantic parking frame')))
+        this.error('Expected the Atlantic Station parking surface and frame in the City build');
       const ms = (performance.now() - start).toFixed(1);
       console.log(`[strip-off] ${outputs.length} outputs, ${leaks.length} leaks in ${ms} ms`);
       if (leaks.length) this.error(leaks.join('\n'));

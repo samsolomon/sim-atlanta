@@ -18,10 +18,9 @@ const web = join(root, 'web');
 const budget = JSON.parse(readFileSync(join(web, 'src/core/perf-budget.json'), 'utf8'));
 // Compare each build with its own ceiling at the same camera. Only the
 // deck build should request all draw owners and require the garage frame.
-const visitorRow = 'low-atlantic-ne';
-const deckRow = 'low-atlantic-ne-deck';
-const deckOn = process.env.CITY_ATLANTIC_DECK === '1';
-const excluded = deckOn ? visitorRow : deckRow;
+const deckRow = 'low-atlantic-ne';
+const deckOn = process.env.CITY_ATLANTIC_DECK !== '0';
+const excluded = deckOn ? 'low-atlantic-ne-off' : deckRow;
 if (process.env.PERF_ONLY?.split(',').includes(excluded)) {
   console.error(`Run CITY_ATLANTIC_DECK=${deckOn ? 0 : 1} PERF_ONLY=${excluded} pnpm test:perf for this camera.`);
   process.exit(1);
@@ -34,9 +33,9 @@ const dist = noBuild ? join(web, 'dist') : outDir;
 
 if (!noBuild) {
   // The white placeholder includes fitted buildings. Even an interrupted
-  // feature run must leave the next visitor build's staged files untouched.
+  // rollback run must leave the next visitor build's staged files untouched.
   const env = { ...process.env };
-  if (env.CITY_ATLANTIC_DECK === '1') {
+  if (!deckOn) {
     env.CITY_PERF_PUBLIC = join(tmp, 'public');
     cpSync(join(web, 'public'), env.CITY_PERF_PUBLIC, {
       recursive: true, dereference: true, mode: constants.COPYFILE_FICLONE,

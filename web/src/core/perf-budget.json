@@ -125,7 +125,7 @@
     },
     "target": {}
   },
-  "low-atlantic-ne": {
+  "low-atlantic-ne-off": {
     "_doc": "Atlantic Station at 150 m, looking across 20th with Brookwood Station behind the camera. The settled count on 172d14837 was 1,793,440 triangles.",
     "tier": "low",
     "viewport": "a16",
@@ -142,8 +142,8 @@
     },
     "target": {}
   },
-  "low-atlantic-ne-deck": {
-    "_doc": "Atlantic Station at the 150 m orbit limit looking back across 20th and the two parking levels. Only runs on the deck-on build. The settled deck-off baseline on 172d14837 was 1,793,440 triangles.",
+  "low-atlantic-ne": {
+    "_doc": "Atlantic Station at the 150 m orbit limit looking back across 20th and the two parking levels. The standard run requires the parking frame to draw. The settled deck-off baseline on 172d14837 was 1,793,440 triangles.",
     "tier": "low",
     "viewport": "a16",
     "at": "2026-12-28T14:00:00-05:00",
