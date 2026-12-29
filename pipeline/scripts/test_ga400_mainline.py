@@ -213,6 +213,36 @@ class Mainline(unittest.TestCase):
         for x, z, low, high in json.loads((HERE/'piers.json').read_text())['ground']:
             np.testing.assert_allclose(piers.level(os.environ['STRIP_WORLD'], x, z), (low, high), atol=.15, err_msg=str((x, z)))
 
+    @unittest.skipUnless(os.environ.get('STRIP_WORLD'), 'needs a baked strip world')
+    def test_each_wall_top_meets_the_drawn_ground_at_its_back(self):
+        # It once hung up to 3 m over notches in the 5 m ground between two stations.
+        sys.path.append(str(HERE))
+        from section import Ground
+        ground, seen = Ground(os.environ['STRIP_WORLD']), 0
+        for w in json.loads((HERE/'walls.json').read_text())['walls']:
+            q = np.array(w['points'])
+            if 1850 <= q[0, 0] < 2045:
+                continue
+            for a, b in zip(q, q[1:]):
+                for t in np.arange(0, 1, .2):
+                    x, z, y = (a+(b-a)*t)[5:]
+                    self.assertLess(y-ground(x, z), .7, (w['run'], a[0], t))
+                    seen += 1
+        self.assertGreater(seen, 900)
+
+    def test_packing_the_walls_again_gives_the_archives_ground_and_no_marker_colours(self):
+        import mainline_pack as pack
+        archive = json.loads(gzip.decompress((HERE/'mainline.json.gz').read_bytes()))
+        again = pack.split(pack.retaining(json.loads((HERE/'walls.json').read_text())['walls']))
+        banks = {k: m['bank'] for k, m in again.items() if 'bank' in m}
+        self.assertEqual(sorted(banks), ['0/40/26', '0/40/27', '0/41/27'])
+        self.assertEqual(banks, {k: m['bank'] for k, m in archive.items() if 'bank' in m})
+        for cells in (again, archive):
+            for key, m in cells.items():
+                colour = np.array(m['v']).reshape(-1, 9)[:, 6:]
+                self.assertTrue(((colour >= 0) & (colour == colour.astype(int))).all(), key)
+                self.assertGreater(colour.max(1).min(), 1, key)
+
     def test_the_walls_colours_are_stored_as_linear_light(self):
         # Screen values written straight in drew the dark panels beige.
         import mainline_pack as pack

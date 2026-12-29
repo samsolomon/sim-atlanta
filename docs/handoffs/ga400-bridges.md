@@ -4,9 +4,9 @@ Branch `samsolomon/ga400-bridges`. Strip only, so visitors see no change.
 
 **What it is.** GA 400 on its bridges over Sidney Marcus Boulevard, I-85, Lindbergh Drive and Creek Walk, with undersides and columns, and the raised road between them. A retaining wall stands wherever the ground steps up beside the road, at stations 1350 to 1750, at Peachtree Road and at Lenox Road. The road's bends are rounded. The Financial Center tunnel comes with its own branch, `samsolomon/afc-strip`.
 
-**The wall tops are ground.** They wear their square's own ground paint, so they turn with the season and take snow like the lawn beside them. They load with the near squares only. Free wall ends run down into the bank over at least 12 m, at no more than about 1 in 2.5.
+**The wall tops are ground.** Their backs meet the ground the bake draws to within 0.7 m, which a test holds. They wear their square's own ground paint, so they turn with the season and take snow like the lawn beside them. They load with the near squares only. Free wall ends run down into the bank over at least 12 m, at no more than about 1 in 2.5.
 
-**Price.** The whole GA 400 road is 16,645 triangles on both tiers, up from 14,669. The heaviest touching pair of squares carries 6,469. No programs or textures. The wall tops cost one draw in each near square that has them: squares 0/40/26, 0/40/27 and 0/41/27, so at most two on Low and three on High. Their files are 6, 1 and 10 KB. Everything else joins each square's mesh.
+**Price.** The whole GA 400 road is 16,669 triangles on both tiers, up from 14,669. The heaviest touching pair of squares carries 6,469. No programs or textures. The wall tops cost one draw in each near square that has them: squares 0/40/26, 0/40/27 and 0/41/27, so at most two on Low and three on High. Their files are 6, 1 and 10 KB. Everything else joins each square's mesh.
 
 **The gate.** Every bare step now has a wall, so the `unwalled` list is empty. `tile_gate.json` still stops a production strip build until every crossing is drawn.
 

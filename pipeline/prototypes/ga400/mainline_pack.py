@@ -29,7 +29,7 @@ CONCRETE = (149, 141, 124)
 ROAD = (23, 24, 28)
 LIFT = .03            # packets hold 2.5 cm steps, so the paint needs a second one above the road
 LEVEL, PLAN = .01, .03  # how far a joined row may leave the kit's own surface
-TOP = (-1, -1, -1)        # not a colour: a wall's top is drawn with the ground's own paint, so it follows the season
+GRASS = (-1, -1, -1)      # not a colour: a wall's top is drawn with the ground's own paint, so it follows the season
 # Colours are linear, as the strip's meshes store them.
 PANELS = (27, 27, 26)     # #5c5c5a, the tall dark wall east of the road, south of the tunnel (docs/plans/ga400-bridges.md)
 SINK = .8                 # the kit's columns stop at the ground under their middle, which leaves a gap on a slope
@@ -258,6 +258,11 @@ def build(kit, columns):
     faces += [(q, CONCRETE) for q in bridge_gaps(faces, treads, {r: v[np.r_[True, np.hypot(*np.diff(v, axis=0).T) > 1e-6]] for r, v in lines.items()})]
     faces += [(q, CONCRETE) for box in columns for q in sides(box)]
     faces += retaining(json.loads((HERE/'walls.json').read_text())['walls'])
+    return split(faces)
+
+
+def split(faces):
+    """Coloured faces as each square's packet. Ground on the walls goes into its own list."""
     out, banks = defaultdict(lambda: ({}, [])), defaultdict(list)
     for q, col in faces:
         for t in (q[[0, 1, 2]], q[[0, 2, 3]]):
@@ -269,7 +274,7 @@ def build(kit, columns):
                 at = np.rint((part-(x-300, -100, z-300))*40).astype(int)
                 if not np.cross(at[1]-at[0], at[2]-at[0]).any():
                     continue
-                if col == TOP:
+                if col == GRASS:
                     banks[key] += at.ravel().tolist()
                     continue
                 seen, idx = out[key]
@@ -339,7 +344,7 @@ def retaining(some):
         out = lambda f, to: f if np.cross(f[1]-f[0], f[2]-f[0])@to > 0 else f[::-1]
         for a, b in zip(keep, keep[1:]):
             yield out(np.array([foot[a], front[a], front[b], foot[b]]), way[a]*(1, 0, 1)), face
-            yield out(np.array([front[a], back[a], back[b], front[b]]), np.array([0, 1, 0])), TOP
+            yield out(np.array([front[a], back[a], back[b], front[b]]), np.array([0, 1, 0])), GRASS
         for i, j in ((0, 1), (-1, -2)):
             under = np.array([back[i, 0], foot[i, 1], back[i, 2]])
             yield out(np.array([foot[i], front[i], back[i], under]), (front[i]-front[j])*(1, 0, 1)), face
