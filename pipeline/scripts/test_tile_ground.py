@@ -78,7 +78,7 @@ class GroundTest(unittest.TestCase):
         # Of the squares from there on only 0/42/30 may change, and only inside the box the table names.
         x, z = left+5*i, top+5*j
         opened = shipped['opened']
-        self.assertEqual((opened['square'], opened['bounds']), ('0/42/30', [3105, 3205, -7715, -7610]))
+        self.assertEqual((opened['square'], opened['bounds']), ('0/42/30', [3100, 3210, -7715, -7610]))
         self.assertTrue(opened['reason'])
         west, east, north, south = opened['bounds']
         low = z >= -8100
@@ -183,7 +183,7 @@ class GroundTest(unittest.TestCase):
 
     def test_only_the_opened_square_may_change_south_of_it(self):
         before = np.full((40, 40), 2600.)
-        for left, top, allowed in ((3100, -7750, True), (3025, -7750, False), (3135, -7750, False), (3100, -7820, False), (3100, -7705, False)):
+        for left, top, allowed in ((3100, -7750, True), (3025, -7750, True), (3135, -7750, True), (3020, -7750, False), (3140, -7750, False), (3100, -7820, False), (3100, -7705, False)):
             after = before.copy()
             after[20, 15] -= 50
             if allowed:
@@ -286,12 +286,14 @@ class GroundTest(unittest.TestCase):
             return worst
         self.assertLess(steepest(full, (-6, -4, 0)), 12)
         self.assertGreater(steepest(without(' end'), (0,)), 14)
-        # The outer lanes meet old bank just outside OPENED, which was steeper still before.
-        self.assertLess(steepest(full, (4, 6)), 33)
+        # The outer lanes, and then the outer edge where the bank begins.
+        self.assertLess(steepest(full, (4,)), 17)
+        self.assertLess(steepest(full, (6,)), 30)
+        self.assertGreater(steepest(without(' shoulder'), (4,)), 20)
         self.assertGreater(steepest(without(''), (4, 6)), 100)
 
         def bank(table):
-            grid = correct(nodes, left, top, table)[17:39, 11:32]        # the box
+            grid = correct(nodes, left, top, table)[17:39, 10:33]        # the box
             return max(np.abs(np.diff(grid, axis=k)).max() for k in (0, 1))/50
         self.assertLess(bank(full), 1)
         self.assertGreater(bank(without('bank')), 1.3)

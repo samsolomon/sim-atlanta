@@ -42,10 +42,10 @@ GA13, GA13_REACH = [(3196.5, -7708, 253.2), (3121, -7618, 251.0)], 18
 BANK = [(2*i, 1.5*i) for i in range(1, 7)]   # beside it the ground climbs 1.5 m every 2 m, up to the old bank
 # Each road leaves the level ground near a corner of it. These carry both on to the old ground, inside OPENED.
 GA13_ENDS = {
-    'south': ([(3123, -7628, 251.05), (3111, -7613.5, 251.1)], 8), 'south shoulder': ([(3118, -7634, 251.1), (3108.5, -7622, 251.2)], 5),
-    'north': ([(3189, -7690, 252.8), (3202, -7705, 253.5)], 8), 'north shoulder': ([(3190, -7680, 252.8), (3201.5, -7694, 253.2)], 5)}
+    'south': ([(3123, -7628, 251.05), (3111, -7613.5, 251.1)], 8), 'south shoulder': ([(3118, -7634, 251.1), (3102, -7614, 251.2)], 7),
+    'north': ([(3189, -7690, 252.8), (3202, -7705, 253.5)], 8), 'north shoulder': ([(3190, -7680, 252.8), (3208, -7702, 253.5)], 7)}
 # The one square south of tile_ground.SOUTH whose ground may change, and where in it.
-OPENED = {'square': '0/42/30', 'bounds': [3105, 3205, -7715, -7610],
+OPENED = {'square': '0/42/30', 'bounds': [3100, 3210, -7715, -7610],
           'reason': 'GA 13 passes under I-85 here, and the bare ground still had a 7 m bank across it.'}
 
 
