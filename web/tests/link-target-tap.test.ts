@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
 import { buildFlags } from '../build-flags';
+import { localServer } from './local-server';
 
 // SKIP_BROWSER_TESTS=1: a machine whose Chrome has no GPU (CI) is too slow to draw City.
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -38,7 +39,7 @@ async function linkThrough(query: string, whileHeld: (page: Page) => Promise<voi
   let released = false;
   const server = await createServer({
     configFile: false, define: buildFlags, cacheDir: join(dir, 'vite'), logLevel: 'error',
-    server: { host: '127.0.0.1', port: 0, hmr: false },
+    server: await localServer(),
     plugins: [{
       name: 'link-target-test',
       configureServer(dev) {

@@ -8,6 +8,7 @@ import { buildFlags } from '../build-flags';
 import { FAR, farPixels } from '../src/city/east-far';
 import { farRailRuns } from '../src/city/east-far-rail';
 import { bounds, eastRows } from '../src/square-board/sections';
+import { localServer } from './local-server';
 
 // If farMap declines a snapshot, the row keeps its first season forever.
 // Check the actual staged prefix and the same ground runs the painter retains.
@@ -47,7 +48,7 @@ it.skipIf(!staged || !chrome)('retains staged road snapshots and repaints both t
   const dir = mkdtempSync(join(tmpdir(), 'far-retention-'));
   const server = await createServer({
     configFile: false, define: buildFlags, cacheDir: dir, logLevel: 'error',
-    server: { host: '127.0.0.1', port: 0, hmr: false },
+    server: await localServer(),
     plugins: [{
       name: 'far-retention',
       configureServer(dev) {
