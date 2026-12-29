@@ -1,5 +1,8 @@
 // Exercise the real composer and WebGL program cache at the April release-gate clock.
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { createServer } from 'vite';
 import { expect, it } from 'vitest';
@@ -57,7 +60,8 @@ it.skipIf(!chrome || !staged)('links the same colour reveal programs with or wit
   process.env.CHROME = chrome;
   const { launchChrome } = await import('../../scripts/chrome-cdp.mjs');
   const { connectAuditCdp } = await import('../../scripts/ground-audit-cdp.mjs');
-  const server = await createServer({ logLevel: 'error', server: await localServer() });
+  const dir = mkdtempSync(join(tmpdir(), 'april-reveal-'));
+  const server = await createServer({ cacheDir: join(dir, 'vite'), logLevel: 'error', server: await localServer() });
   try {
     await server.listen();
     async function run(hideHeld: boolean): Promise<Probe> {
@@ -91,5 +95,6 @@ it.skipIf(!chrome || !staged)('links the same colour reveal programs with or wit
     expect(fingerprints(withHeld.linked)).toEqual(fingerprints(without.linked));
   } finally {
     await server.close();
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   }
 }, 150000);
