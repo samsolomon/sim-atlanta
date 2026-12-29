@@ -1,6 +1,6 @@
 # Atlantic Station deck · #1370 · 2026-12-28
 
-The Atlantic deck builder owns integration on `samsolomon/atlantic-deck`. The first price used prototype `b9be090d9` on `61dccba22`. The working branch now builds from `94eece258`. Visitors get the off build. Set `CITY_ATLANTIC_DECK=1` for both `pnpm data:bake` and the dev server or build. Rebuild matching bakes when switching. CI's `CHECK_STRIP_OFF=1` checks the deck too.
+The Atlantic deck builder owns integration on `samsolomon/atlantic-deck`. The first price used prototype `b9be090d9` on `61dccba22`. The working branch now builds from `ea623a812`, including the independent 171 correction. Visitors get the off build. Set `CITY_ATLANTIC_DECK=1` for both `pnpm data:bake` and the dev server or build. Rebuild matching bakes when switching. CI's `CHECK_STRIP_OFF=1` checks the deck too.
 
 ## Complete footprint and Lab integration
 
@@ -47,7 +47,7 @@ Base means the lowest wall of the occupied shell, excluding garage supports, and
 
 The last two samples sit on structure. The model interpolates the run and assumes a level bend. No reliable night image was available for the store. The warm entrances and lit windows are estimates.
 
-### Live tower check before the flag
+### Live tower check before the 171 correction
 
 For each tier the offline City mount used `mountRows` and the deck-off `area.groundAt` on the drawn triangles, including the bridge approaches. The source snapshot was `61dccba22`. Its City and terrain code and data are identical to `94eece258` (the intervening change was a Lab model in another area). The high edge is the maximum around the clipped footprint, sampled every 10 cm or closer. Coordinates identify the side sampled, not a surveyed door centre. All heights are metres NAVD88. A single reading holds on both tiers to the precision shown.
 
@@ -61,7 +61,7 @@ For each tier the offline City mount used `mountRows` and the deck-off `area.gro
 | The Atlantic podium | 264.47 | east drive −515, −4076 | 272.36 | 276.37 | 276.25 |
 | 201 | 275.90 | −284, −4166 | 276.28 / 276.32 | 276.40 | 276.25 |
 
-The live [landmark shell](../../web/src/city/landmark-shell.ts) starts 35 cm below the lowest footprint vertex. For [171](../../web/src/city/171-seventeenth.ts) the live floor is 262.38, and the lightwell reaches 368.38 from a mapped 106 m rise. The branch fits the floor and wall to 276.25 and the lightwell to 382.4. Within the mapped crown, only 21 class 6 points clear 380 m. Including the other classes gives 525 points above 380 m, with a 99th percentile of 382.42 m across the upper returns above 350 m. The class 6 filter hid most of the upper glass. The earlier 370.3 and 374.8 estimates mixed in lower roof decks. The corrected 365.4 / 374.4 / 382.4 m levels match the [9 m and 8 m steps in the November study](../log/ui/171-seventeenth/README.md) and the mapped rises to within 15 cm. At 201, 271, Twelve and The Atlantic the principal roof elevations already come from absolute targets. A buried wall at the uphill side need not mean the crown is low. The Atlantic’s east canopy follows its own drive on main.
+On the measured version the [landmark shell](../../web/src/city/landmark-shell.ts) starts 35 cm below the lowest footprint vertex. For [171](../../web/src/city/171-seventeenth.ts) the live floor is 262.38, and the lightwell reaches 368.38 from a mapped 106 m rise. The [main fix](fix-171-height.md) puts the occupied floor at 276.25 and the lightwell at 382.4. It keeps glazing down the lower Fowler side. With the deck on, the shell stops at 276.25 and the separate structure carries it. Within the mapped crown, only 21 class 6 points clear 380 m. Including the other classes gives 525 points above 380 m, with a 99th percentile of 382.42 m across the upper returns above 350 m. The class 6 filter hid most of the upper glass. The earlier 370.3 and 374.8 estimates mixed in lower roof decks. The corrected 365.4 / 374.4 / 382.4 m levels match the [9 m and 8 m steps in the November study](../log/ui/171-seventeenth/README.md) and the mapped rises to within 15 cm. At 201, 271, Twelve and The Atlantic the principal roof elevations already come from absolute targets. A buried wall at the uphill side need not mean the crown is low. The Atlantic’s east canopy follows its own drive on main.
 
 The generic sites use [foundation](../../web/src/terrain/model.ts) and [World](../../web/src/vignette/world.ts). The wall starts half a metre below the rounded-down scene footing. The fitted floor can differ substantially. The following High figures are for the old generic shells. The geographic context and the survey predate several of these buildings.
 
@@ -149,6 +149,7 @@ The following intervals are from the local execution log. The timed price and th
 | North soffit tests | 18:24:31–18:24:36 |
 | North and east review snapshot | 18:37:30–18:37:31 |
 | Combined close audit after the soffit correction | 18:54:45–18:55:45 |
+| After the 171 merge, 14 tests per flag state | 19:56:40–19:56:45 |
 
 The north and east snapshot `aee65d910` passed TypeScript and 32 focused tests. The south extension `0b443a984` reproduces the combined tree exactly. On the combined City the 150 m audit found zero intersections at both tiers. Each tier sampled 3,073,904 points on the two slabs, 132,583 on the garage frame and 4,512 on the store platform including its underside. Five Low contacts had remained after the first cut. Carrying it 2 m north to z −4280 aligned it with a terrain grid line. The correction used the same triangle and buffer counts.
 

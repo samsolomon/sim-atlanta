@@ -46,8 +46,6 @@ it('checks the drawn 17th Street tower shells against their own footprints', () 
     [269542125,createSeventeenthTower], [269542287,create201Seventeenth],
     [269542282,create271Seventeenth], [269542078,createAtlantic], [247997228,() => createTwelveMidtown(buildings,grid,'high')],
   ] as const) {
-    // The independent 171 change owns its visitor datum. Only pin the deck fit here.
-    if (id === 269542125 && !__ATLANTIC_DECK__) continue;
     const site = buildings.find(b => b.id === 'osm:way:' + id)!;
     const model = make(buildings,site,grid);
     const bounds = new Box3().setFromObject(model!.group);
