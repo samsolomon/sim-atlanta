@@ -66,8 +66,12 @@ export const stationStudy = (id: SiteId, reference = false): Fixture => (params,
     const k = kit(face, frame), y = (n: number) => n - datum;
     const [u0, u1] = id === 'buckhead' ? [-200, 178] : sites.lenox.portals;
     // The Lenox bore stays closed, so its rails show only in the section.
-    if (id === 'buckhead' || params.has('section')) for (let u = u0; u < u1; u += 21) {
-      const e = Math.min(u1, u + 21), p = locate(u), q = locate(e);
+    // Shut, they run from each portal to its dark face.
+    const spans: [number, number][] = [], inset = sites.lenox.mouth;
+    if (id === 'buckhead' || params.has('section')) for (let u = u0; u < u1; u += 21) spans.push([u, Math.min(u1, u + 21)]);
+    else spans.push([u0, u0 + inset], [u1 - inset, u1]);
+    for (const [u, e] of spans) {
+      const p = locate(u), q = locate(e);
       for (const i of [0, 1]) {
         const w = (a: number, b: number, rise: number, tint: string) => k.prism(
           [[u, p[i].v + a], [e, q[i].v + a], [e, q[i].v + b], [u, p[i].v + b]], -100, at => (at === u ? p : q)[i].head + rise, tint, { sides: [] });
@@ -108,17 +112,14 @@ export const stationStudy = (id: SiteId, reference = false): Fixture => (params,
     }
     if (id === 'lenox' && !params.has('section')) {
       const [sw, ne] = sites.lenox.portals;
-      k.box(sw, ne, -27, 40, y(272), y(282.75), '#a09a8c');
+      // The ground starts a metre behind each dark face.
+      const cut = sites.lenox.mouth + 1;
+      k.box(sw + cut, ne - cut, -27, 40, y(272), y(282.75), '#a09a8c');
       k.box(sw, ne, 40, 90, y(272), y(282.75), '#8a9a72', { top: '#a09a8c' });
       k.box(-320, sw, 45, 90, y(272), y(282.75), '#8a9a72', { top: '#a09a8c' });
       k.box(ne, 320, 11, 90, y(272), y(282.75), '#8a9a72', { top: '#a09a8c' });
-      k.sheet(-320, sw, -24, 45, y(276.9), '#8d8576');
-      k.sheet(ne, 320, -14, 11, y(276.9), '#8d8576');
-      // A dark mouth in each closed end.
-      for (const u of [sw, ne]) {
-        const [a, b] = locate(u), at = u + .1 * Math.sign(u);
-        k.panel([at, a.v - 2.8], [at, b.v + 2.8], a.head - .3, a.head + 5, '#14181b');
-      }
+      k.sheet(-320, sw + cut, -24, 45, y(276.9), '#8d8576');
+      k.sheet(ne - cut, 320, -14, 11, y(276.9), '#8d8576');
       k.box(-320, 40, -60, -24, y(272), y(289.3), '#9b968a', { top: '#77777a' });
       k.box(40, 320, -60, -14, y(272), y(285.6), '#9b968a', { top: '#77777a' });
       k.box(-96, -73, -60, 60, y(287.6), y(288.9), '#77777a', { top: '#77777a', under: true });

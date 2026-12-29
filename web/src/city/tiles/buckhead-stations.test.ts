@@ -1,7 +1,8 @@
+import { yieldPlanes } from '../../terrain/surface-build';
 import { Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { CAR_FLOOR, CAR_WIDTH } from '../../vignette/cq400';
-import { berth, drawPlatform, drawStation, frames, lenoxGhost, sites, stationYields, type SiteId } from './buckhead-stations';
+import { berth, drawPlatform, drawStation, frames, lenoxGhost, mouthDark, sites, stationYields, type SiteId } from './buckhead-stations';
 import { batchNormals, collect, datum, lip, railLocator, stationForm } from './station-kit';
 import { rails } from './station-rails.fixture';
 
@@ -52,7 +53,8 @@ it('stops six cars on the island, away from the timetable points', () => {
 it('leaves every form clear of every train at both stations', () => {
   const rail = rails();
   for (const id of ids) for (const [form, high] of [['far', false], ['near', false], ['near', true]] as const) {
-    const { position, index } = collect(face => drawStation(face, id, rail, form, high)), locate = railLocator(sites[id].route, rail, frames[id]);
+    // Trains run through the dark at the back of a tunnel mouth, and nothing else.
+    const { position, index } = collect(face => drawStation((...f) => { if (f[4] !== mouthDark) face(...f); }, id, rail, form, high)), locate = railLocator(sites[id].route, rail, frames[id]);
     const [u0, u1] = id === 'buckhead' ? [-119, 177] : [-277, 247];
     // The envelope along the station, one metre at a time.
     const tracks = Array.from({ length: u1 - u0 + 1 }, (_, i) => locate(u0 + i));
@@ -115,7 +117,7 @@ it('moves with the rails and rejects a missing track', () => {
   expect(() => drawPlatform(() => {}, 'buckhead', () => { throw Error('Outside track'); }, false)).toThrow(/Outside/);
 });
 
-it('cuts ground to the bed at Buckhead and never opens the Lenox bore', () => {
+it('cuts ground to the bed at Buckhead and opens Lenox only at its mouths', () => {
   const rail = rails(), locate = railLocator('RED', rail, frames.buckhead);
   const cuts = stationYields('buckhead', rail);
   for (let u = -124; u < 177; u += 7) for (const v of [-9, 0, 9]) {
@@ -127,10 +129,46 @@ it('cuts ground to the bed at Buckhead and never opens the Lenox bore', () => {
     expect(under.length).toBeGreaterThan(0);
     for (const c of under) expect(bed - c.floor(x, z)).toBeCloseTo(.13, 1);
   }
-  for (const c of stationYields('lenox', rail)) {
-    const [x, z] = c.ring[0];
+  const lenox = stationYields('lenox', rail), gold = railLocator('GOLD', rail, frames.lenox), [sw, ne] = sites.lenox.portals;
+  for (const c of lenox) {
+    const [x, z] = c.ring[0], us = c.ring.map(p => frames.lenox.local(...p)[0]);
+    if (Math.max(...us) < sw + 4 || Math.min(...us) > ne - 4) continue;
     // Remains above the roof of the tunnel envelope.
     expect(c.floor(x, z)).toBeGreaterThan(277.2 - datum + 4.9 + .6);
+  }
+  // Under both ballast edges the ground stays .2 below the bed until past the dark.
+  for (const portal of sites.lenox.portals) for (const d of [-1.5, 0, sites.lenox.mouth, sites.lenox.mouth + .9]) {
+    const u = portal - Math.sign(portal) * d, bed = Math.min(...gold(u).map(p => p.bed));
+    for (const t of gold(u)) for (const w of [-1.6, 1.6]) {
+      const [x, , z] = frames.lenox.at(u, t.v + w, 0), cut = lenox.filter(c => yieldPlanes(c).planes.every(p => p(x, 0, z) >= 0));
+      expect(cut.length).toBe(1);
+      expect(bed - cut[0].floor(x, z)).toBeCloseTo(.2, 2);
+    }
+  }
+});
+
+it('ends each Lenox track in the dark, between walls that reach the ground', () => {
+  const rail = rails(), gold = railLocator('GOLD', rail, frames.lenox);
+  for (const high of [false, true]) {
+    const dark: number[][][] = [], lit: number[] = [];
+    drawStation((a, b, c, d, tint, gain) => {
+      const at = [a, b, c, d].map(p => [...frames.lenox.local(p[0], p[2]), p[1]]);
+      if (tint === mouthDark) dark.push(at);
+      if (gain) lit.push(...at.map(p => p[0]));
+    }, 'lenox', rail, 'near', high);
+    expect(dark.length).toBe(2);
+    for (const [i, portal] of sites.lenox.portals.entries()) {
+      const at = dark[i], u = portal - Math.sign(portal) * sites.lenox.mouth;
+      for (const p of at) expect(p[0]).toBeCloseTo(u, 6);
+      for (const t of gold(u)) {
+        expect(Math.min(...at.map(p => p[1]))).toBeLessThan(t.v - CAR_WIDTH / 2);
+        expect(Math.max(...at.map(p => p[1]))).toBeGreaterThan(t.v + CAR_WIDTH / 2);
+        expect(Math.min(...at.map(p => p[2]))).toBeLessThan(t.bed - .2);
+        expect(Math.max(...at.map(p => p[2]))).toBeGreaterThan(t.head + 5);
+      }
+      // No photo shows a light on either portal.
+      expect(lit.some(n => Math.abs(n - portal) < 10)).toBe(false);
+    }
   }
 });
 

@@ -51,8 +51,8 @@ I first read Buckhead as a trench with its rails near 287.5. That was a wrong re
 - `drawStation(face, id, railSection, form, high)` in `web/src/city/tiles/buckhead-stations.ts` writes through the same face callback as `drawLindbergh`. Platform edges and heights come only from `railSection`.
 - `berth(id)` gives the island centre, stops and six-car half length. The GTFS stop points are far from the island centres, so map stop distances onto the berth as `stationBerths` does.
 - `stationForm(distance, previous)` switches at 800 m going in and 900 m going out. Swapping forms inside the batch still has to be written.
-- `stationYields(id, railSection)` follows the bed at Buckhead. At Lenox it holds ground under the plaza to the bus level (283.1), under the flat roof, the street hall and portico, the covered walk and the northeast vault. None of these reaches the bore. Applying them to the packed leaves needs the one shared strip rebake. The ground audit and City stills follow it.
-- **Batch allowance.** Vertices, Low / High: Buckhead 3,076 / 6,264 and Lenox 1,532 / 3,272. The North Line batch throws past `wayTriangles`, so raise it by the near triangles in the price table.
+- `stationYields(id, railSection)` follows the bed at Buckhead. At Lenox it holds ground under the plaza to the bus level (283.1), under the flat roof, the street hall and portico, the covered walk and the northeast vault. None of these reaches the bore. Two more open the ground at the portals, below. Applying them to the packed leaves needs the one shared strip rebake. The ground audit and City stills follow it.
+- **Batch allowance.** Vertices, Low / High: Buckhead 3,076 / 6,264 and Lenox 1,544 / 3,284. The North Line batch throws past `wayTriangles`, so raise it by the near triangles in the price table.
 - **Generic shells to leave out.** Lenox 276210dc, Buckhead 0290f672 and 4fb86057, as listed in the [Resurgens handoff](resurgens.md). I did not check the ids against the current strip.
 - Stations own their trench walls and lids. The Lenox portals sit on the agreed mouths, z −10054 / −10048 and −10339 / −10327.
 - `lenoxGhost(railSection, referenceY)` is a record for City's existing underground outline. It is not registered yet.
@@ -64,19 +64,34 @@ Checked against `railSection` at `a0ab9aad3`: both stations build and the heads 
 | Form, measured | Buckhead Low / High | Lenox Low / High |
 | --- | ---: | ---: |
 | Far | 74 / 74 | 68 / 68 |
-| Near | 1,538 / 3,132 | 766 / 1,636 |
+| Near | 1,538 / 3,132 | 772 / 1,642 |
 | Approved near price | 1,570 / 3,180 | 776 / 1,662 |
 
 | View | Triangles, Low / High |
 | --- | ---: |
 | Join, Lindbergh, strip-wide | 142 / 142 |
 | Buckhead station | 1,606 / 3,200 |
-| Lenox | 840 / 1,710 |
-| Phipps and GA 400 mid-strip, both near | 2,304 / 4,768 |
+| Lenox | 846 / 1,716 |
+| Phipps and GA 400 mid-strip, both near | 2,310 / 4,774 |
 
 A test holds both stations to the approved price. The pooled light had taken Buckhead 64 / 180 over it. The saving came from mullion faces pressed against opaque glass and doubled triangles on flat vault ends, so nothing visible was removed.
 
 The design adds 0 draws, programs and textures because it joins the North Line batch. That is not measured in City. One indexed copy is about 48 B per triangle. Both near forms together come to about 0.11 MiB Low and 0.22 MiB High, twice that with the upload copy.
+
+## Lenox portals, 29 December 2026
+
+The first City stills showed the ground rising through both openings, so each portal looked like a free-standing frame. Each now has a ground cut, a dark face 2.5 m in, wing walls that slope to the ground and a lid over the cut. Sizes are estimated. I have no photograph of either portal.
+
+- **Lids.** The southwest lid runs back 19 m to where the ground covers it. The northeast one runs 11 m into the office tower that stands over the track. Both follow the curve of the tracks.
+- **Lamp strip removed.** No photograph shows a light on either portal.
+- **Ground cut.** `stationYields('lenox', rail)` now holds the ground 0.2 m under the bed from 2 m outside each mouth to 3.5 m inside. These are `GroundYield` records for `GroundSurface.carve`, not a lift.
+- **The strip bake does not read them.** Its ground comes from `pipeline/scripts/tile_ground.json`, whose Gold runs stop at the portals. The bake needs four short `cap` runs, which can only lower ground. In `pipeline/prototypes/ga400/ground.py`, add to `GOLD`: west `('cap', -10054, -10057)` and `('cap', -10336, -10339)`, east `('cap', -10048, -10051)` and `('cap', -10324, -10327)`. Then regenerate the table. That file belongs to the GA 400 owner, so it is not changed here.
+- **Checked with the bake's own code.** I ran `tile_ground.correct` with those four runs on the scratch ground. From 8 m outside to 5 m inside, the ground stays 0.18 to 0.46 m below the bed under the full width of the ballast.
+- **The bend at the southwest mouth is in the track data** (`fb24db5a7`, unchanged since). The west track turns 5.3° and the east track 3.6° within 0.6 m of the mouth. East turns another 5.1° about 20 m outside. These are the joints of OSM's straight segments. My stand-in ballast was not mitred there, which made the bend look sharper. The track owner could spread each turn over a curve.
+
+- **Look at the drive.** A mapped drive is painted across the ground above the southwest mouth, and the lid now interrupts it.
+
+[Before and after, City, High and Low, day and night](../log/buckhead-stations/portals.webp). The Lab sheets still show the old portals. Checks on this code: rail-kit 144 of 144, City tiles and strip 159 passed and 8 skipped, rail-kit type check and strip-off app build clean, 0 leaks. The train test caught my first lid, which was straight and cut through the curved track.
 
 ## Night light
 
@@ -108,7 +123,7 @@ Triangle prices did not change. The station footbridge over GA 400 near z −106
 
 ## Not checked
 
-- No City view, ground audit or `test:perf`. Nothing is wired in, and the yields need the shared strip rebake. Draws, programs and heap in City are design figures.
+- City stills come from a scratch pack, a review-only hook and stand-in ballast. No ground audit or `test:perf`. Nothing is wired in, and the yields need the shared strip rebake. Draws, programs and heap in City are design figures.
 - The full test suite was not run. CI runs it on the PR.
 - The near and far swap inside the batch is not written.
 - Lenox rail height is estimated. Its street stairs are inside opaque halls and are not modelled.

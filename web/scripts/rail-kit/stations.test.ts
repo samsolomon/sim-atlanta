@@ -45,7 +45,7 @@ it('opens both stations from the fit links too', async () => {
   await expect(study('fit&site=nowhere', true)).rejects.toThrow(/Unknown station/);
 });
 
-it('lays rails up to both closed Lenox portals and none inside the bore', async () => {
+it('lays rails into both Lenox mouths and none past the dark', async () => {
   const ground = (await study('lenox', true)).meshes[1], rail = rails(), locate = railLocator('GOLD', rail, frames.lenox);
   ground.updateMatrixWorld();
   // Every surface under a point on a rail head, from the top down.
@@ -60,7 +60,9 @@ it('lays rails up to both closed Lenox portals and none inside the bore', async 
   for (const portal of sites.lenox.portals) for (const [i, p] of locate(portal).entries()) for (const d of [1, 4, 10, 16]) {
     const side = i ? 'right' : 'left', away = -Math.sign(portal);
     expect(under(p.z + away * d, side)[0]).toBeCloseTo(0, 1);
+    // Rails carry on a few steps under the lid, as far as the dark face.
     const inside = under(p.z - away * d, side);
+    if (d === 1) { expect(inside.some(h => Math.abs(h) < .2)).toBe(true); continue; }
     expect(inside[0]).toBeGreaterThan(5);
     expect(inside.some(h => Math.abs(h) < .2)).toBe(false);
   }

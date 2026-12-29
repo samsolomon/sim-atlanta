@@ -11,6 +11,8 @@ import { datum, island, kit, railLocator, soffit, stationFrame, strip, type Rail
 // Buckhead, B3 2018 for Lenox) unless marked estimated.
 const y = (navd88: number) => navd88 - datum;
 const concrete = '#b7b2a5', pale = '#d3cdbf', metal = '#6f7d8b', brown = '#7d6f62', glass = '#5d7480', dark = '#33424a', cream = '#ece8da';
+/** The back of a tunnel mouth. The one face a train passes through. */
+export const mouthDark = '#14181b';
 
 export const sites = {
   buckhead: {
@@ -45,7 +47,12 @@ export const sites = {
       { u0: -123, u1: -110, v0: -20, v1: 11, base: y(289), eave: y(295), top: y(301.7) },
       { u0: 92, u1: 112, v0: -4, v1: 9, base: y(284.8), eave: y(290), top: y(297.9) },
     ],
+    // Each mouth and where its lid ends. The southwest lid runs back until the
+    // ground covers it, the northeast one into the office tower over the track.
     portals: [-273, 243] as const,
+    lids: [-254, 232] as const,
+    // Estimated. The track runs this far in, then meets the dark.
+    mouth: 2.5,
   },
 } as const;
 export type SiteId = keyof typeof sites;
@@ -233,13 +240,25 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
   k.box(ne.u0, ne.u1, ne.v0, ne.v1, y(284.4), ne.eave, concrete, { top: false });
   k.vault('u', ne.u0, ne.u1, (ne.v0 + ne.v1) / 2, (ne.v1 - ne.v0) / 2, ne.top - ne.eave, ne.eave, seg, '#4a5f69', { ends: dark, ribs: high ? 7 : 3, rib: '#2f3c42', gain: 3 });
   k.box(ne.u1, ne.u1 + 9, -8.4, ne.v1, y(284.4), y(298), pale);
-  // Lit portals, square to each pair of tracks.
-  for (const u of s.portals) {
-    const [a, b] = railLocator('GOLD', rail, frame)(u), v0 = a.v - 3.2, v1 = b.v + 3.2, t = (a.head + b.head) / 2;
-    const s0 = Math.sign(u);
-    k.box(u - .5, u + .5, v0, v1, t + 5, t + 6.4, pale, { under: true });
-    for (const v of [v0, v1]) k.box(u - 4, u + 4, v - .4, v + .4, t - .3, t + 6.4, concrete);
-    k.panel([u + s0 * .55, v0 + 1], [u + s0 * .55, v1 - 1], t + 5.05, t + 5.5, '#ffe2b0', 24);
+  // Portals, square to each pair of tracks. Sizes are estimated.
+  for (const [i, u] of s.portals.entries()) {
+    const locate = railLocator('GOLD', rail, frame), [a, b] = locate(u), v0 = a.v - 3.2, v1 = b.v + 3.2, t = (a.head + b.head) / 2;
+    const s0 = Math.sign(u), back = u - s0 * .5, foot = t - .9;
+    // The lintel's ends and back stand against the wing walls and the lid.
+    k.box(u - .5, u + .5, v0, v1, t + 5, t + 6.4, pale, { under: true, sides: [s0 > 0 ? 1 : 3] });
+    // Wing walls flare out and slope down to the ground beside the track.
+    for (const [v, side] of [[v0, -1], [v1, 1]]) k.prism([[back, v - .4], [u + s0 * 8, v + side * 2.5 - .4], [u + s0 * 8, v + side * 2.5 + .4], [back, v + .4]],
+      foot, at => at === back ? t + 7.2 : t + .5, concrete);
+    // The lid over the ground cut follows the tracks back from under the
+    // lintel, open at the mouth with the dark behind it.
+    const lid = s.lids[i], [c, d] = locate(lid), end = u - s0 * s.mouth, f = (end - u) / (lid - u), top = t + 6.3;
+    const near = [v0 - .4, v1 + .4], far = [c.v - 3.6, d.v + 3.6], [p0, p1] = near.map((v, k) => v + (far[k] - v) * f);
+    k.prism([[u, near[0]], [lid, far[0]], [lid, far[1]], [u, near[1]]], foot, top, concrete, { sides: [0, 2] });
+    // Its far end closes above the trains. The ground or the tower hides the
+    // rest, but for a strip beside the tower.
+    k.panel([lid, far[0]], [lid, far[1]], t + 4.9, top, concrete);
+    if (s0 > 0) k.panel([lid, d.v + 1.8], [lid, far[1]], foot, t + 4.9, concrete);
+    k.panel([end, p0], [end, p1], foot, top - .15, mouthDark);
   }
 }
 
@@ -297,7 +316,7 @@ export function stationYields(id: SiteId, rail: RailSection): GroundYield[] {
   if (id === 'buckhead') beds(-125, 177, sites.buckhead.trench.v + .4);
   else {
     const s = sites.lenox;
-    // Only the surface structures. The bored section keeps its cover.
+    // Surface structures, then the two mouths. The bore between keeps its cover.
     const hold = (u0: number, u1: number, v0: number, v1: number, floor: number) => out.push(strip(frame, u0, u1, v0, v1, () => floor));
     // The plaza stands on columns over the open bus level.
     hold(s.plaza.u0, s.plaza.u1, -s.plaza.v, s.plaza.v, s.lower);
@@ -307,6 +326,13 @@ export function stationYields(id: SiteId, rail: RailSection): GroundYield[] {
     hold(-132, -97, -23, 13, s.street - .02);
     hold(s.plaza.u1, 112, -8.7, -4.5, s.plaza.top - 1.1);
     hold(92, 121, -8.4, 9, s.crowns[1].eave - .3);
+    // At each mouth the ground follows the bed to a metre past the dark face,
+    // .2 below it like the open track outside (UNDER in tile_ground.py).
+    for (const u of s.portals) {
+      const s0 = Math.sign(u), p = u - s0 * (s.mouth + 1), q = u + s0 * 2, tracks = locate(u);
+      const bed = (at: number) => Math.min(...locate(at).map(r => r.bed)), a = bed(p), b = bed(q);
+      out.push(strip(frame, Math.min(p, q), Math.max(p, q), tracks[0].v - 3.2, tracks[1].v + 3.2, at => a + (b - a) * (at - p) / (q - p) - .2));
+    }
   }
   return out;
 }
