@@ -3,6 +3,7 @@ import { pointInRing, type P2 } from '../vignette/geom';
 import type { VBuilding } from '../vignette/world';
 import { landmarkShell } from './landmark-shell';
 import { litHash, seedOf } from './skin-kit';
+import { appendParkedCars, type Stall } from './parked-cars';
 
 /**
  * The parking deck at the north-west corner of Peachtree Street and Andrew Young International
@@ -160,24 +161,15 @@ export function createPeachtreeInternationalDeck(buildings: VBuilding[], grid: G
   // The roof: two back-to-back pairs of stall rows running east-west.
   const flat = (x0: number, x1: number, z0: number, z1: number, c: string) =>
     s.body.quad([x0, roof + 0.03, z0], [x0, roof + 0.03, z1], [x1, roof + 0.03, z1], [x1, roof + 0.03, z0], c);
-  const car = (x: number, z: number, paint: string) => {
-    const hw = 0.9, hl = 2.25, h = 1.25;
-    const c = [[x - hw, roof + 0.05, z - hl], [x + hw, roof + 0.05, z - hl], [x + hw, roof + 0.05, z + hl], [x - hw, roof + 0.05, z + hl]];
-    const t = c.map(([px, , pz]) => [px, roof + h, pz]);
-    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; s.body.quad(c[i], t[i], t[j], c[j], paint); }
-    s.body.quad(t[0], t[3], t[2], t[1], paint);
-    s.body.quad([x - 0.8, roof + h + 0.02, z - 0.9], [x - 0.8, roof + h + 0.02, z + 1.1], [x + 0.8, roof + h + 0.02, z + 1.1], [x + 0.8, roof + h + 0.02, z - 0.9], '#2c3236');
-  };
-  const paints = ['#8e9898', '#cbc5b6', '#2f3438', '#8a5a4e', '#5f7280'];
-  let cars = 0;
+  const parked: Stall[] = [];
   for (const [row, zc] of [-3.4, 2.0].entries()) {
     for (let x = -22, spot = 0; x <= 23; x += 2.7, spot++) {
       if (![[x - 1.35, zc - 2.5], [x + 1.35, zc + 2.5]].every(([px, pz]) => pointInRing(px, pz, deck))) continue;
       if (row === 0) flat(x - 1.35, x - 1.21, zc - 2.45, zc + 7.85, stripe);
-      if (((seed >>> ((spot + row) % 24)) + spot * 5 + row * 7) % 3 !== 0 || cars >= 8) continue;
-      cars++;
-      car(x, zc, paints[(spot + row) % paints.length]);
+      if (((seed >>> ((spot + row) % 24)) + spot * 5 + row * 7) % 3 !== 0 || parked.length >= 8) continue;
+      parked.push({ x, y: roof, z: zc, dx: 0, dz: row % 2 ? -1 : 1, depth: 4.9 });
     }
   }
+  appendParkedCars(s.body, parked, 36);
   return s.finish('#f2ecd8', 0.6);
 }

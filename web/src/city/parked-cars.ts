@@ -1,6 +1,6 @@
 /**
  * Parked cars for any lot: which stalls are taken, by which car, and the meshes that draw them.
- * Illustrative: nobody counts these cars. On the strip at Lenox (tiles/lenox-cars.ts), so not yet for visitors (Refs #1393).
+ * Illustrative: nobody counts these cars. Three downtown garage roofs carry them, and Lenox on the strip (tiles/lenox-cars.ts), which is off for visitors (Refs #1393).
  */
 import { Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3, type BufferGeometry, type Material } from 'three';
 import type { Builder } from '../vignette/geom';
@@ -103,10 +103,11 @@ export const PARKED_CLEAR_M = 2;
  * clumps, then chance. One stall in eleven stays empty even in a full row, and three cars in ten
  * stand nose out. A body longer than its stall is never put there, nor one within `PARKED_CLEAR_M`
  * of an `avoid` circle (x, z, radius: lamp posts and tree trunks). `ground` gives surface heights,
- * so cars tilt with a slope and none stands where it is over `PARKED_STEEPEST`.
+ * so cars tilt with a slope and none stands where it is over `PARKED_STEEPEST`. `full` puts a car in
+ * every stall given, for a caller that has already chosen them.
  */
-export function parkCars(stalls: readonly Stall[], { share, entrances = [], avoid = [], ground, seed, tier }: {
-  share: number; avoid?: readonly (readonly [number, number, number])[]; ground?: (x: number, z: number) => number | null; entrances?: readonly (readonly [number, number])[]; seed: number; tier: 'low' | 'high';
+export function parkCars(stalls: readonly Stall[], { share, entrances = [], avoid = [], ground, seed, tier, full }: {
+  share: number; full?: boolean; avoid?: readonly (readonly [number, number, number])[]; ground?: (x: number, z: number) => number | null; entrances?: readonly (readonly [number, number])[]; seed: number; tier: 'low' | 'high';
 }): ParkedCar[] {
   const skip = (i: number) => parkHash(i, seed + 9) < .11;
   const open = (s: Stall) => !avoid.some(([x, z, r]) => {
@@ -121,7 +122,7 @@ export function parkCars(stalls: readonly Stall[], { share, entrances = [], avoi
   }).filter(({ stall, i }) => (!skip(i) || skip(i - 1)) && open(stall));
   // One car in five ignores the entrances, so a lot far from a door is thin and not bare.
   const want = Math.round(share * stalls.length), best = scored.sort((a, b) => b.score - a.score || a.i - b.i), close = Math.round(want * .8);
-  const taken = [...best.slice(0, close), ...best.slice(close).sort((a, b) => b.loose - a.loose || a.i - b.i).slice(0, want - close)].sort((a, b) => a.i - b.i);
+  const taken = full ? stalls.map((stall, i) => ({ stall, i })) : [...best.slice(0, close), ...best.slice(close).sort((a, b) => b.loose - a.loose || a.i - b.i).slice(0, want - close)].sort((a, b) => a.i - b.i);
   const cars: ParkedCar[] = [];
   const reds: ParkedCar[] = [];
   let last: ParkedCar | undefined, lastAt = -2;
@@ -243,4 +244,9 @@ export function appendLightCar(batch: Builder, car: ParkedCar) {
     batch.tri(at(a), at(b), at(d), '#' + tint.getHexString());
   }
   g.dispose();
+}
+
+/** Fill these stalls with light cars written into a building's own mesh. Both tiers get High's shapes: baked, a shape costs no draw. */
+export function appendParkedCars(batch: Builder, stalls: readonly Stall[], seed: number) {
+  for (const car of parkCars(stalls, { share: 1, full: true, seed, tier: 'high' })) appendLightCar(batch, car);
 }
