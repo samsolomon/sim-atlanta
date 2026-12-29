@@ -8114,3 +8114,9 @@ Sam saw that City's box truck was a blank white block while the vans had door li
 The boxy electric SUV was rebuilt on the kit the other shaped cars use, and the old body is gone. The new one is 2,498 triangles up close and 388 in City's lightest form, against 3,020 and 288 before.
 
 It is the rarest thing we have polished. Low has one R2 among 173 traffic slots and High has none among 433, so the High picture needed one put there by hand. Taking that picture found a bug before it shipped: a slot just before the start of its road has a negative position, and our new paint picker answered with no colour at all, which draws as plain white.
+
+## 28 December 2026 · Lenox Square stands in the Buckhead strip
+
+Lenox Square replaced its flat generic shells on the switch-off Buckhead strip: 3,267 triangles and one draw up close on Low, 60 triangles past 2.1 km. The surprise was night. A glow colour that looked sensible on paper, [4.2, 2.9, 1.5], rendered as grey under City's blue night light; warm windows needed [20, 9, 2.2]. The strip-off scan also caught a single top-level `lonLatToScene` call that would have shipped 100 characters to visitors. Refs #1228.
+
+![Lenox Square entrance by day and night](log/lenox-square-city/01-entrance.jpg)
