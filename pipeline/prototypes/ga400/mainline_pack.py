@@ -399,10 +399,10 @@ def build(kit, columns, source, road='ga400'):
         here = centre[run].data[centre[run].query(middle)[1]]
         there = centre[other].data[centre[other].query(here)[1]]
         use &= ~(mine & (((middle-here)*(there-here)).sum(1) > 0))
-    faces, treads = [], []
+    faces, treads, extra = [], [], set()       # extra: the faces of ramps, street decks and streets, by number
     everyone = [*order, *('ramp '+k for k in links)]
     for run in everyone:
-        mine = use & np.array([w[0] == run for w in way])
+        start, mine = len(faces), use & np.array([w[0] == run for w in way])
         for left, right, col in rows(quad[mine], colour[mine], heading(run, mine)):
             keep = thin(left, right)
             col = tuple(col.tolist())
@@ -413,11 +413,13 @@ def build(kit, columns, source, road='ga400'):
                 faces.append(footed(face, col, low) if run in climbs else (face, col))
             if col == ROAD:
                 treads.append((run, left, right))
+        if run not in order:
+            extra |= set(range(start, len(faces)))
     if main:
         faces += [(q, CONCRETE) for q in walls([w for w in treads if w[0] in order], ways, order)]
     raised = ~flat & (size > 1e-6)
     for run in everyone:
-        mine = raised & np.array([w[0] == run for w in way])
+        start, mine = len(faces), raised & np.array([w[0] == run for w in way])
         chains = list(rows(quad[mine], colour[mine], heading(run, mine)))
         # Paint lies on the road and shares no edge that shows light.
         slack = (LEVEL, PLAN) if run in order else FREE
@@ -433,17 +435,31 @@ def build(kit, columns, source, road='ga400'):
                 left, right = left+(0, LIFT, 0), right+(0, LIFT, 0)
                 keep = thin(left, right, level=slack[0], plan=slack[1])
                 faces += [(np.array([right[a], left[a], left[b], right[b]]), col) for a, b in zip(keep, keep[1:])]
+        if run not in order:
+            extra |= set(range(start, len(faces)))
     lines = {run: np.concatenate([dense(ways[k]['pts']) for k in keys]) for run, keys in order.items()}
     mouths = cKDTree(np.concatenate([dense([p[:2] for p in pts]) for pts, *_ in [*links.values(), *beyond.values()]]))
     faces += [(q, CONCRETE) for q in bridge_gaps(faces, [w for w in treads if w[0] in order], {r: v[np.r_[True, np.hypot(*np.diff(v, axis=0).T) > 1e-6]] for r, v in lines.items()})
               if mouths.query(q.mean(0)[[0, 2]])[0] > 3]        # a ramp's mouth stays open
+    start = len(faces)
     faces += abutments(links, treads, low)
-    faces += [(q, CONCRETE) for box in columns for q in sides(box)]
+    extra |= set(range(start, len(faces)))
+    trunk = cKDTree(np.concatenate(list(lines.values())))
+    branch = cKDTree(np.concatenate([dense([p[:2] for p in pts]) for pts, *_ in links.values()])) if links else None
+    for box in columns:
+        at = np.array(box).reshape(4, 4)[3, [0, 2]]
+        if branch and branch.query(at)[0] < trunk.query(at)[0]:
+            extra |= set(range(len(faces), len(faces)+4))
+        faces += [(q, CONCRETE) for q in sides(box)]
     if main:
         streets = decks.load()
         faces += retaining(json.loads((HERE/'walls.json').read_text())['walls'], streets, links.values())
-        faces += [(q-(0, DATUM, 0), col) for d in streets for part in (decks.faces, decks.posts) for q, col in part(d)]
+        named = {s.deck.name for s in arms.load()}
+        faces += [(q-(0, DATUM, 0), col) for d in streets if d.name not in named for part in (decks.faces, decks.posts) for q, col in part(d)]
+        start = len(faces)
+        faces += [(q-(0, DATUM, 0), col) for d in streets if d.name in named for part in (decks.faces, decks.posts) for q, col in part(d)]
         faces += [(q-(0, DATUM, 0), col) for q, col in arms.faces()]
+        extra |= set(range(start, len(faces)))
     faces += [(q+(0, LIFT*(col in PAINT), 0), col) for q, col in single]
     # Beside the other road its pavement may lie a little higher: each pack drops its own surplus rows.
     theirs = cKDTree([p for p, (run, _) in zip(spots, owner) if run == 'other'])
@@ -453,13 +469,20 @@ def build(kit, columns, source, road='ga400'):
             d, k = theirs.query((m[0], m[2], m[1]+DATUM))
             if d < 14 and abs(theirs.data[k][2]-m[1]-DATUM) < 1:
                 faces[i] = q+(0, APART, 0), col
-    return split(faces)
+    if main and links:
+        import far_form
+        far_form.write(treads, faces, [np.array(b).reshape(4, 4) for b in columns], branch, trunk, climbs, low)
+    # The road itself comes first in each square, so that Low can load the rest one whole crossing at a time.
+    return split([f for i, f in enumerate(faces) if i not in extra], [faces[i] for i in sorted(extra)])
 
 
-def split(faces):
+def split(faces, extra=()):
     """Coloured faces as each square's packet. Ground on the walls and in the beds goes into its own lists."""
-    out, banks, beds = defaultdict(lambda: ({}, [])), defaultdict(list), defaultdict(list)
-    for q, col in faces:
+    faces = list(faces)
+    out, banks, beds, first = defaultdict(lambda: ({}, [])), defaultdict(list), defaultdict(list), {}
+    for i, (q, col) in enumerate([*faces, *extra]):
+        if i == len(faces):
+            first = {key: len(idx) for key, (_, idx) in out.items()}
         for t in ([q] if len(q) == 3 else (q[[0, 1, 2]], q[[0, 2, 3]])):
             n = np.cross(t[1]-t[0], t[2]-t[0])
             if np.linalg.norm(n) < 1e-6:
@@ -477,7 +500,8 @@ def split(faces):
                 seen, idx = out[key]
                 idx += [seen.setdefault((*v, *n, *col), len(seen)) for v in at.tolist()]
     # bank: triangles of ground, nine numbers each, in the same units. bed: the same, all in the paint at lawn.
-    return {key: dict(v=[k for v in seen for k in v], idx=idx, **({'bank': banks[key]} if key in banks else {}),
+    # road: how many of the indices are the road's own.
+    return {key: dict(v=[k for v in seen for k in v], idx=idx, **({'road': first.get(key, 0)} if extra else {}), **({'bank': banks[key]} if key in banks else {}),
                       **({'bed': beds[key], 'lawn': decks.LAWN} if key in beds else {}))
             for key, (seen, idx) in sorted(out.items())}
 
