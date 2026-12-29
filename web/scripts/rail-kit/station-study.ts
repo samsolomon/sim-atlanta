@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { drawPlatform, drawStation, frames, sites, type SiteId } from '../../src/city/tiles/buckhead-stations';
+import { drawPlatform, drawStation, frames, mouthDark, sites, type SiteId } from '../../src/city/tiles/buckhead-stations';
 import { rails } from '../../src/city/tiles/station-rails.fixture';
 import { batchNormals, collect, datum, kit, railLocator } from '../../src/city/tiles/station-kit';
 import { drawLindbergh, type Face } from '../../src/city/tiles/lindbergh';
@@ -120,6 +120,11 @@ export const stationStudy = (id: SiteId, reference = false): Fixture => (params,
       k.box(ne, 320, 11, 90, y(272), y(282.75), '#8a9a72', { top: '#a09a8c' });
       k.sheet(-320, sw + cut, -24, 45, y(276.9), '#8d8576');
       k.sheet(ne - cut, 320, -14, 11, y(276.9), '#8d8576');
+      // The near station brings its own dark faces. Without it, stand them here.
+      if (form === 'far' || params.has('before')) for (const u of [sw + cut - 1, ne - cut + 1]) {
+        const [a, b] = locate(u);
+        k.panel([u, a.v - 3.6], [u, b.v + 3.6], a.head - .9, a.head + 5.8, mouthDark);
+      }
       k.box(-320, 40, -60, -24, y(272), y(289.3), '#9b968a', { top: '#77777a' });
       k.box(40, 320, -60, -14, y(272), y(285.6), '#9b968a', { top: '#77777a' });
       k.box(-96, -73, -60, 60, y(287.6), y(288.9), '#77777a', { top: '#77777a', under: true });

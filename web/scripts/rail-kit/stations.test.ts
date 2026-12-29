@@ -68,6 +68,22 @@ it('lays rails into both Lenox mouths and none past the dark', async () => {
   }
 });
 
+it('closes both Lenox mouths once in every view, with or without the near station', async () => {
+  const rail = rails(), locate = railLocator('GOLD', rail, frames.lenox);
+  for (const view of ['lenox', 'lenox&form=far', 'lenox&before']) for (const low of [true, false]) {
+    const shown = (await study(view, low)).meshes.filter(m => m.visible);
+    shown.forEach(m => m.updateMatrixWorld());
+    for (const portal of sites.lenox.portals) for (const track of locate(portal)) {
+      const s = Math.sign(portal);
+      // Look in along the track from 1 m outside, 2 m above the rail.
+      const eye = new Vector3(track.v, 2, -(portal + s));
+      const hits = new Raycaster(eye, new Vector3(0, 0, s), 0, 6).intersectObjects(shown);
+      expect(hits[0]?.distance, view).toBeCloseTo(1 + sites.lenox.mouth, 1);
+      expect(hits.filter(h => Math.abs(h.distance - hits[0].distance) < .01).length, view).toBe(1);
+    }
+  }
+});
+
 it('joins every Lenox rail and bed at the portals corner to corner', async () => {
   const at = (await study('lenox&section', true)).meshes[1].geometry.attributes.position;
   for (const portal of sites.lenox.portals) for (const [height, corners] of [[0, 8], [-.07, 4]]) {

@@ -10,7 +10,7 @@ import { datum, island, kit, railLocator, soffit, stationFrame, strip, type Rail
 // always come from the track. The rest are USGS lidar medians (B2 for
 // Buckhead, B3 2018 for Lenox) unless marked estimated.
 const y = (navd88: number) => navd88 - datum;
-const concrete = '#b7b2a5', pale = '#d3cdbf', metal = '#6f7d8b', brown = '#7d6f62', glass = '#5d7480', dark = '#33424a', cream = '#ece8da';
+const concrete = '#b7b2a5', pale = '#d3cdbf', metal = '#6f7d8b', brown = '#7d6f62', glass = '#5d7480', dark = '#33424a', cream = '#ece8da', planting = '#76805a';
 /** The back of a tunnel mouth. The one face a train passes through. */
 export const mouthDark = '#14181b';
 
@@ -47,10 +47,13 @@ export const sites = {
       { u0: -123, u1: -110, v0: -20, v1: 11, base: y(289), eave: y(295), top: y(301.7) },
       { u0: 92, u1: 112, v0: -4, v1: 9, base: y(284.8), eave: y(290), top: y(297.9) },
     ],
-    // Each mouth and where its lid ends. The southwest lid runs back until the
-    // ground covers it, the northeast one into the office tower over the track.
+    // Each mouth and where its lid ends. An office tower stands over the
+    // northeast one. The southwest one lies under planting, then a drive.
     portals: [-273, 243] as const,
-    lids: [-254, 232] as const,
+    lids: [-259.5, 232] as const,
+    // The bed over the southwest lid, level with the lidar ground behind it.
+    // Its west edge and both ends tuck under the ground (see the handoff).
+    bed: { v: -3, front: y(283.35), back: y(283.5) },
     // Estimated. The track runs this far in, then meets the dark.
     mouth: 2.5,
   },
@@ -251,14 +254,24 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
       foot, at => at === back ? t + 7.2 : t + .5, concrete);
     // The lid over the ground cut follows the tracks back from under the
     // lintel, open at the mouth with the dark behind it.
-    const lid = s.lids[i], [c, d] = locate(lid), end = u - s0 * s.mouth, f = (end - u) / (lid - u), top = t + 6.3;
+    const lid = s.lids[i], [c, d] = locate(lid), end = u - s0 * s.mouth, f = (end - u) / (lid - u);
     const near = [v0 - .4, v1 + .4], far = [c.v - 3.6, d.v + 3.6], [p0, p1] = near.map((v, k) => v + (far[k] - v) * f);
-    k.prism([[u, near[0]], [lid, far[0]], [lid, far[1]], [u, near[1]]], foot, top, concrete, { sides: [0, 2] });
-    // Its far end closes above the trains. The ground or the tower hides the
-    // rest, but for a strip beside the tower.
-    k.panel([lid, far[0]], [lid, far[1]], t + 4.9, top, concrete);
-    if (s0 > 0) k.panel([lid, d.v + 1.8], [lid, far[1]], foot, t + 4.9, concrete);
-    k.panel([end, p0], [end, p1], foot, top - .15, mouthDark);
+    if (s0 < 0) {
+      const { v, front, back: rear } = s.bed;
+      k.prism([[u, v], [lid, v], [lid, far[1]], [u, near[1]]], foot, at => at === u ? front : rear, concrete, { top: planting, sides: [2] });
+      k.panel([u, near[0]], [end, p0], foot, front, concrete);
+      // The headwall runs on to the higher ground beside the west track.
+      k.box(u - .5, u + .5, v, v0, foot, t + 6.4, pale, { sides: [3] });
+      if (high) k.prism([[-271.4, v + .5], [-269.8, v + .5], [-269.8, v1], [-271.4, v1]], front - .2, front + 1.5, '#4c5c38');
+    } else {
+      const top = t + 6.3;
+      k.prism([[u, near[0]], [lid, far[0]], [lid, far[1]], [u, near[1]]], foot, top, concrete, { sides: [0, 2] });
+      // Its far end closes above the trains. The tower hides the rest, but
+      // for a strip beside it.
+      k.panel([lid, far[0]], [lid, far[1]], t + 4.9, top, concrete);
+      k.panel([lid, d.v + 1.8], [lid, far[1]], foot, t + 4.9, concrete);
+    }
+    k.panel([end, p0], [end, p1], foot, (s0 < 0 ? s.bed.front : t + 6.3) - .15, mouthDark);
   }
 }
 
