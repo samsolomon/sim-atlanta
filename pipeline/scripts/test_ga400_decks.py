@@ -114,6 +114,21 @@ class Decks(unittest.TestCase):
                 if (i+1) % len(d.ring) == j:
                     self.assertEqual(len(a & b), 2, (d.name, j))
 
+    def test_guards_are_solid_at_their_open_ends(self):
+        for d in self.decks:
+            count = len(d.ring)
+            walls = [q for q, col in decks.faces(d) if col == decks.CONCRETE and len(q) == 4]
+            for k in range(count):
+                for corner, other in ((k, k-1), ((k+1) % count, k+1)):
+                    if k in d.open or other % count not in d.open:
+                        continue
+                    p = d.ring[corner]
+                    away = p-d.ring[(k+1) % count if corner == k else k]
+                    ends = [q for q in walls if np.hypot(*(q[:, [0, 2]]-p).T).max() < 1.2]
+                    self.assertEqual(len(ends), 1, (d.name, k))
+                    n = np.cross(ends[0][1]-ends[0][0], ends[0][2]-ends[0][0])
+                    self.assertGreater(n[0]*away[0]+n[2]*away[1], 0, (d.name, k))
+
     def test_faces_point_outwards(self):
         for d in self.decks:
             volume = 0

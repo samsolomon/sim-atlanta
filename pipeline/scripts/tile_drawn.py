@@ -6,17 +6,23 @@ import shapely as sh
 
 _table = json.loads(Path(__file__).with_name('tile_drawn.json').read_text())
 LINES = sh.union_all([sh.LineString(p) for p in _table['lines']]).buffer(4)     # within a lane of the mapped centreline
+RAMPS = sh.union_all([sh.LineString(p) for p in _table['ramps']]).buffer(2)
 DECKS = sh.union_all([sh.Polygon(p) for p in _table['decks']])
-ALONG = 20          # metres. A road that only crosses under one keeps its paint
+ALONG = 25          # metres. A road that only crosses under one keeps its paint, GA 13 at its shallow angle too
 
 
 def undrawn(roads):
     """The mapped roads without the parts drawn as raised roads. Order and every other road stay the same."""
     out = []
+    # A ramp on the ground that follows a flyover is another road, and keeps its paint.
+    flyovers = sh.union_all([sh.LineString(r['pts']).intersection(RAMPS).buffer(4, cap_style='flat')
+                             for r in roads if r['cls'] == 'motorway' and r['sub'] == 'link' and r['raised']])
     for r in roads:
         line, hide = sh.LineString(r['pts']), None
-        if r['cls'] == 'motorway' and r['sub'] != 'link':
-            along = [g for g in sh.get_parts(line.intersection(LINES)) if g.length > ALONG]
+        if r['cls'] == 'motorway':
+            along = [g for g in sh.get_parts(line.intersection(RAMPS if r['sub'] == 'link' else LINES)) if g.length > ALONG]
+            if r['sub'] == 'link' and not r['raised']:
+                along = [q for g in along for q in sh.get_parts(g if g.intersection(flyovers).length <= ALONG else g.difference(flyovers))]
             hide = sh.union_all(along).buffer(.05) if along else None
         elif r['raised'] and line.intersects(DECKS):
             hide = DECKS

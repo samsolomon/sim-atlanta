@@ -1,4 +1,4 @@
-"""Add a support at I-85's bridge joints that the kit leaves in a gap of more than one span.
+"""Add a support where the kit leaves a gap of more than one span with room for one: at bridge joints, and where a ramp joins.
 
     python i85_bents.py IN.supports.json KIT-piers.json     # rewrites KIT-piers.json
 
@@ -13,7 +13,8 @@ import numpy as np
 from shapely.geometry import LineString, Point
 
 # Where mainline.study.ts finds the gaps (JOINTS there): road, and the spot to start looking from.
-JOINTS = (('nb', 2527, -6811), ('sb', 3205, -7695), ('sb', 2714, -7170), ('sb', 2519, -6836))
+# The last one, by the merge, also carries the short bridge 38985087.
+JOINTS = (('nb', 2527, -6811), ('sb', 3205, -7695), ('sb', 2714, -7170), ('sb', 2519, -6836), ('nb', 3186, -7661))
 SEARCH, ROOM, TALL = 15, 1.0, 2.5     # metres along the road, beside a lane below, and least column height
 
 

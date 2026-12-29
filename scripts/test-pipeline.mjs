@@ -44,6 +44,7 @@ run(['-m', 'unittest', 'test_ga400_decks']);
 run(['-m', 'unittest', 'test_ga400_arms']);
 run(['-m', 'unittest', 'test_strip_road']);
 run(['-m', 'unittest', 'test_ga400_i85']);
+run(['-m', 'unittest', 'test_ga400_ramps']);
 run(['-m', 'unittest', 'test_tile_drawn']);
 // The release check: retried transfers, real mismatches and unrouted live buses.
 run(['-m', 'unittest', 'test_verify_production'], './');

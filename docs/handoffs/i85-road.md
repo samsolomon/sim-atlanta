@@ -26,7 +26,7 @@ The worst pair of squares has 9,504, against about 10,300 approved.
 2. `python pipeline/prototypes/ga400/mainline.py WORLD OUT.json i85`
 3. In `web/`, twice, with `ROAD_STUDY=OUT.json` and then `OUT.supports.json`: `GA400_MAINLINE=i85 GA400_OUT=KIT pnpm exec vitest run --config scripts/tiles/roads/config.ts`
 4. `python pipeline/prototypes/ga400/i85_bents.py OUT.supports.json KIT-piers.json`, once per KIT-piers.json.
-5. `python pipeline/prototypes/ga400/mainline_pack.py KIT-low.json KIT-piers.json i85`
+5. `python pipeline/prototypes/ga400/mainline_pack.py KIT-low.json KIT-piers.json OUT.json i85`
 
 **Ground.** The strip bake never lowered the ground under I-85. It stood up to 0.9 m over the outer lanes and cut bites and steps into the road's edge. `ground.py` now adds nine runs to `tile_ground.json`, one for each mapped piece on the ground. They only cut. Of 179,000 points sampled on the road, the ground covers 5, by at most 2 cm; it covered 7,022. Three squares change: 0/41/30, 0/41/31 and 0/42/30. City pins the ground of 0/40/30 and 0/40/31, which stay the same byte for byte.
 
@@ -35,7 +35,6 @@ The worst pair of squares has 9,504, against about 10,300 approved.
 **Pictures.** [Day](../log/i85-road/day.jpg) and [night](../log/i85-road/night.jpg), Low and High, on a scratch bake with the Financial Center branch.
 
 **Not done**
-- The northern join with GA 400, at (2712, -7166): GA 400's two lanes meet I-85's six in a square end with a notch, and their edge lines cross. The southern join, at (2598, -6890), has the same crossed lines and no notch. The two roads are drawn separately, so the kit does not see them meet.
 - Black lines on the ground beside the road are ink on folds in the 5 m ground. They need the ground smoothed there.
 - GA 13 and the ramps are still paint. Two painted ramps do not meet I-85 cleanly: 637254521 at (3220, -7698) and 38985087 at (3189, -7662). The ramps branch draws both.
 - No comparison with photos. A phone, a moving approach and draw counts in City are not checked.
