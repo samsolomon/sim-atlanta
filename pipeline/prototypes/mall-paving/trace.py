@@ -7,6 +7,7 @@ the street paint goes on top. Planted beds and islands are where the same aerial
 """
 import io
 import json
+import urllib.parse
 import urllib.request
 from pathlib import Path
 import sys
@@ -48,25 +49,32 @@ KERB = 6                              # how far a bed beside the street reaches 
 SCALE = 2                             # pixels a metre, north to south
 
 
-def aerial(box, bands):
+def aerial(box, bands, scale=SCALE, lock=None):
     """The aerial over exactly this box, and its pixels a metre along x and z.
 
     The server keeps square pixels in degrees. Given any other picture shape it silently returns more ground than
-    asked, so the size is worked out in degrees and the extent it reports is checked.
+    asked, so the size is worked out in degrees and the extent it reports is checked. `lock` pins a raster id,
+    and so the flight date.
     """
     lon = lambda x: vt.LON0+x/(vt.DEG*vt.K)
     lat = lambda z: vt.LAT0-z/vt.DEG
     a, b, c, d = box
     want = lon(a), lat(d), lon(c), lat(b)
-    w, h = round((c-a)*SCALE/vt.K), (d-b)*SCALE
+    w, h = round((c-a)*scale/vt.K), round((d-b)*scale)
     query = (f'?bbox={",".join(map(str, want))}&bboxSR=4326&imageSR=4326&size={w},{h}'
-             f'&bandIds={bands}&format=png&f=')
+             f'&bandIds={bands}&format=png')
+    if lock:
+        query += '&mosaicRule='+urllib.parse.quote(json.dumps({'mosaicMethod': 'esriMosaicLockRaster', 'lockRasterIds': [lock]}))
+    query += '&f='
 
     def ask(form):
         return urllib.request.urlopen(urllib.request.Request(URL+query+form, headers={'User-Agent': 'survey-client'}), timeout=60).read()
     got = json.loads(ask('json'))['extent']
     check(want, [got[k] for k in ('xmin', 'ymin', 'xmax', 'ymax')])
-    return np.asarray(Image.open(io.BytesIO(ask('image'))).convert('RGB')).astype(float), (w/(c-a), h/(d-b))
+    picture = np.asarray(Image.open(io.BytesIO(ask('image'))).convert('RGB')).astype(float)
+    if picture.shape[:2] != (h, w):
+        raise ValueError(f'The aerial is {picture.shape[1]} x {picture.shape[0]}, not the {w} x {h} asked for')
+    return picture, (w/(c-a), h/(d-b))
 
 
 def check(want, got):
