@@ -26,7 +26,11 @@ def columns(wall):
     for ks in found.values():
         a, b = low[ks].min(0)-.05, high[ks].max(0)+.05
         x, _, z = (a+b)/2
-        out[float(x), float(z)] = wall[upright & (low >= a).all(1) & (high <= b).all(1)]
+        mine = upright & (low >= a).all(1) & (high <= b).all(1)
+        faces, way = wall[mine], n[mine]/np.linalg.norm(n[mine], axis=1)[:, None]
+        # A column's faces look different ways. A short piece of wall has one side.
+        if len(faces) > 2 and (way@way.T).min() < .5:
+            out[float(x), float(z)] = faces
     return out
 
 
