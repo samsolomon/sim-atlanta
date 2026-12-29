@@ -192,7 +192,27 @@ describe.skipIf(!staged)('City route sweep with staged board and feed', () => {
     const day=ordinaryDay(tf.timetables.find(t=>t.feed==='marta')!.services);
     const line=createNorthLine({group:new Group(),groundAt:()=>-67},rf,origin,new Group())!;
     const way=northWay();
-    line.connect(way,true);
+    const beforeMount = { ...line.bounds };
+    const setR16 = vi.spyOn(way, 'setR16');
+    const build = line.prepareConnection(way);
+    let projections = 0;
+    let step = build.next();
+    while (!step.done) {
+      if (step.value === 'north line paths') projections++;
+      step = build.next();
+    }
+    expect(projections).toBeGreaterThan(1);
+    expect(line.bounds).toEqual(beforeMount);
+    expect(line.getBatches()).toBeUndefined();
+    expect(setR16).not.toHaveBeenCalled();
+    const attach = step.value!;
+    attach(true);
+    expect(setR16).toHaveBeenCalledWith(true);
+    expect(line.getBatches()).toBeDefined();
+    expect(line.bounds!.minZ).toBeLessThan(-6500);
+    attach(false);
+    expect(setR16).toHaveBeenCalledTimes(1);
+    setR16.mockRestore();
     const observed=new Set<number>();
     for (const clock of ['14:00','21:00']) {
       const seen=new Set<number>();
