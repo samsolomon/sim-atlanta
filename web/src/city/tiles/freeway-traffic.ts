@@ -58,3 +58,18 @@ export function freewayPlan(source: Pick<StreetPlan,'revision'|'target'|'height'
     },
   });
 }
+
+// The Connector still controls its original trips at the handover. Only
+// the four new courses move to the layer that already draws these bodies.
+export function shareMainlines(ground: StreetPlan, freeway: StreetPlan, ready = () => true) {
+  const through = freeway.through!;
+  return {
+    midtown: { ...ground, mainline: freeway },
+    // Each layer can finish its asynchronous rebuild first. Until the
+    // new owner mounts, apply only the no-deck guard to host passengers.
+    connector: { ...freeway, courses: [], through: {
+      ...through,
+      hostOpacity: (x:number,z:number,truck?:boolean) => through.hostOpacity(x,z,truck || !ready()),
+    } },
+  };
+}

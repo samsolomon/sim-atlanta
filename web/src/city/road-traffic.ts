@@ -77,6 +77,7 @@ interface LaneState {
   bounds: THREE.Box3;
   /** Strip pages are sampled only after the distance and view culls. */
   pages?: Map<number, LaneState>;
+  through?: StreetPlan['through'];
   first?: number;
   touched?: boolean;
   /** Road height every HEIGHT_STEP metres (NaN until first sampled), and the source road index there. */
@@ -396,6 +397,9 @@ export class RoadTraffic {
   private readonly slots: Slot[];
   declare private streetRevision?: number;
   declare private streetLanes?: Set<TrafficCourse>;
+  drawsMainlines(plan: StreetPlan) {
+    return this.opts.street?.mainline === plan && !!this.streetLanes;
+  }
   /** SUV batches a far hatch, van or other SUV body can join, the main body first; and the batches that may join one. */
   private readonly farSuvs: THREE.InstancedMesh[] = [];
   private readonly farFolds: THREE.InstancedMesh[] = [];
@@ -444,28 +448,29 @@ export class RoadTraffic {
     // Keep the host allocation, movement reservation and paint deal independent
     // of every strip road. A row rebuild must not change either random stream.
     const { fleet, variantCounts } = dressSlots(this.slots, opts, new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []));
-    if (allowStreet && opts.street?.courses.length && this.peak > 0) {
-      const { seed, ratio } = opts.street;
-      // Size the deal and trip periods for every mapped stop, even if
-      // its terrain arrives later. Only the active list is revision-specific.
-      const extra = opts.street.courses.map(c => c.signals?.length ? { ...c } : c);
-      if (!(ratio > 0 && ratio <= 1)) throw Error('Invalid street ratio');
-      const added = slotsFor(extra, Infinity, this.peak, seed, opts.quality, ratio);
-      // The shaped bodies have a matching lean geometry. Do not let
-      // electric substitutions or the host's paint sequence cross the join.
-      // Both High fleets must fit beside R16 even with every batch in view.
-      // Each gets two shapes at two distances and pickups. Arterials can
-      // also use a box truck at two distances and a semi (13 draws total).
-      if (opts.street.compactFleet && opts.quality === 'high') {
-        for (const slot of added) {
-          if (slot.kind === 'hatch') slot.kind = 'sedan';
-          if (slot.kind === 'van') slot.kind = 'suv';
-        }
-        dealLooks(added,{sedan:[['sedan',1]],suv:[['compactSuv',1]],box:fleet.box});
-      } else dealLooks(added, fleet, FIRST_PAINT[opts.fleet]);
-      this.streetLanes = new Set(extra);
-      this.slots.push(...added);
-      courses = courses.concat(extra);
+    if (allowStreet && opts.street && (opts.street.courses.length || opts.street.through) && this.peak > 0) {
+      // A host-only Connector still needs the East S1 handover and clipping.
+      this.streetLanes = new Set();
+      const plans = opts.street.mainline ? [opts.street,opts.street.mainline] : [opts.street];
+      for (const plan of plans) {
+        const { seed, ratio } = plan;
+        // Size trips for every mapped stop, even if its cell arrives later.
+        const extra = plan.courses.map(c => c.signals?.length ? { ...c } : c);
+        if (!(ratio > 0 && ratio <= 1)) throw Error('Invalid street ratio');
+        const added = slotsFor(extra, Infinity, this.peak, seed, opts.quality, ratio);
+        // Deal before combining so neither stream changes paint, phase or
+        // model. The mainline keeps its pickups and the arterials their trucks.
+        if (plan.compactFleet && opts.quality === 'high') {
+          for (const slot of added) {
+            if (slot.kind === 'hatch') slot.kind = 'sedan';
+            if (slot.kind === 'van' || (!plan.through && slot.kind === 'pickup')) slot.kind = 'suv';
+          }
+          dealLooks(added,{sedan:[['sedan',1]],suv:[['compactSuv',1]],box:fleet.box});
+        } else dealLooks(added, fleet, FIRST_PAINT[opts.fleet]);
+        for (const course of extra) this.streetLanes.add(course);
+        this.slots.push(...added);
+        courses = courses.concat(extra);
+      }
     }
     this.lanes = this.buildLanes(courses);
     if (allowStreet && this.streetLanes && opts.street) {
@@ -475,7 +480,7 @@ export class RoadTraffic {
     this.material.clippingPlanes = opts.clippingPlanes ?? [];
     const fade = (allowStreet && !!this.streetLanes) || courses.some(course => course.fadeStartM || course.fadeEndM);
     if (fade) {
-      fadeByTrip(this.material, allowStreet && this.streetLanes ? opts.street?.through?.bounds.maxZ ?? streetBounds.maxZ : undefined);
+      fadeByTrip(this.material, allowStreet && this.streetLanes ? (opts.street?.mainline ?? opts.street)?.through?.bounds.maxZ ?? streetBounds.maxZ : undefined);
     }
     for (const slot of this.slots) {
       if (slot.kind === 'pickup' || slot.kind === 'semi') {
@@ -730,6 +735,7 @@ export class RoadTraffic {
     if (allowStreet) street.headsChanged?.(active);
     let i=0;
     for (const course of this.streetLanes!) {
+      if (i === active.length) break; // appended mainlines have no signals
       const signals = active[i++].signals;
       if (course.signals) course.signals = signals;
     }
@@ -803,7 +809,9 @@ export class RoadTraffic {
         timed: !course.closed && (!!course.signals?.length || !!queue),
         period: course.line.length + offstage(course),
         active: [], brakes: [], trips: slots.map(() => ({ start: 0, length: 0 })),
-        ...(lazy ? {pages:new Map<number,LaneState>()} : {}),
+        ...(lazy ? {pages:new Map<number,LaneState>(),
+          through:this.opts.street?.through ?? (this.opts.street?.mainline?.courses.includes(course)
+            ? this.opts.street.mainline.through : undefined)} : {}),
         heights: new Float64Array(n).fill(NaN), runs: new Int32Array(n), corner: corners(course.line, n),
         vertexHeights: new Float64Array(lazy ? 0 : course.line.pts.length).fill(NaN), smooth: new Uint8Array(n),
       }];
@@ -853,8 +861,8 @@ export class RoadTraffic {
 
   /** Road height at `s` on a lane, from its cached profile; null where no road is drawn. */
   private heightAt(lane: LaneState, s: number, x: number, z: number): number | null {
-    if (allowStreet && lane.pages && this.opts.street?.through) {
-      const tread = this.opts.street.through.tread(lane.course,s,x,z);
+    if (allowStreet && lane.through) {
+      const tread = lane.through.tread(lane.course,s,x,z);
       if (tread !== undefined) return tread;
     }
     const step = Math.floor(s / HEIGHT_STEP), length = lane.course.line.length;
@@ -1030,7 +1038,7 @@ export class RoadTraffic {
     for (const lane of this.lanes) {
       const { course, slots, active, trips } = lane;
       const street = allowStreet && focus && this.streetLanes?.has(course);
-      const through = allowStreet ? this.opts.street?.through : undefined;
+      const through = allowStreet ? (street ? lane.through : this.opts.street?.through) : undefined;
       const box = allowStreet && street ? through?.bounds ?? streetBounds : this.opts.city.bounds;
       const inView = !view || view.intersectsBox(lane.bounds);
       if (!inView && !lane.queue) continue;

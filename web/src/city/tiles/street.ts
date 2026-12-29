@@ -8,7 +8,7 @@ import { cost, type Selection, type Tier } from './selection';
 export function streetCost(tier: Tier, near: boolean) {
   return tier === 'low'
     ? cost(1024 ** 2, near ? 15_000 : 4_000, near ? 12 : 5)
-    : cost(3 * 1024 ** 2, 72_000, near ? 40 : 13);
+    : cost(3 * 1024 ** 2, 72_000, near ? 40 : 10);
 }
 
 export function reserveStreet(ledger: Selection, near: boolean) {
@@ -20,6 +20,8 @@ export interface StreetPlan {
   compactFleet?: boolean;
   headsChanged?(active: readonly TrafficCourse[]): void;
   mastAt?(signal: CourseSignal): [number,number] | null;
+  /** Independently dealt through courses drawn in this layer's passenger batches. */
+  mainline?: StreetPlan;
   through?: {
     bounds: typeof streetBounds;
     hostOpacity(x:number,z:number,truck?:boolean): number;

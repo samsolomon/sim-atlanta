@@ -1665,9 +1665,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ &&
       bridge && quality === 'high' && query.get('freewayTraffic') === '1') {
-    const { freewayPlan } = await import('./tiles/freeway-traffic');
-    if (bridge.streets.midtown) bridge.streets.midtown.compactFleet = true;
-    bridge.streets.connector = freewayPlan({
+    const { freewayPlan, shareMainlines } = await import('./tiles/freeway-traffic');
+    const freeway = freewayPlan({
       target: () => controls.target,
       revision: () => bridge.streetHeight.revision,
       height: (x,z) => bridge.streetHeight.at(x,z,'ground'),
@@ -1677,6 +1676,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         if (x>=b.minX && x<=b.maxX && z>=b.minZ && z<=b.maxZ) return true;
       return false;
     });
+    if (bridge.streets.midtown) Object.assign(bridge.streets,shareMainlines(bridge.streets.midtown,freeway,
+      () => !!midtownArterials?.drawsMainlines(freeway)));
+    else bridge.streets.connector = freeway;
   }
   controls.enableDamping = true;
   controls.dampingFactor = DAMPING_PER_60HZ_FRAME;

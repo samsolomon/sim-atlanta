@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { RoadTraffic, slotsFor } from '../road-traffic';
-import { freewayPlan } from './freeway-traffic';
+import { freewayPlan, shareMainlines } from './freeway-traffic';
 import paths from './freeway-paths.json';
 import { streetBounds, streetCost } from './street';
 import { groundPlan } from './ground-traffic';
@@ -111,14 +111,24 @@ it('fits the joint High handover with all body batches and both distances',()=>{
   const focus={x:2000,z:-6500};
   const inputs={...source,target:()=>focus};
   const freeway=freewayPlan(inputs,()=>true);
-  const ground={...groundPlan('high',inputs),compactFleet:true};
+  const ground=groundPlan('high',inputs);
+  const shared=shareMainlines(ground,freeway);
   const layers=[
-    new RoadTraffic({...opts,street:freeway,fleet:'connector'},[],0,1,'mainlines'),
-    new RoadTraffic({...opts,street:ground,fleet:'midtown'},[],0,1,'arterials'),
+    new RoadTraffic({...opts,street:shared.connector,fleet:'connector'},[],0,1,'mainlines'),
+    new RoadTraffic({...opts,street:shared.midtown,fleet:'midtown'},[],0,1,'arterials'),
   ];
   const budget=streetCost('high',false);
   try {
-    expect(layers.reduce((n,l)=>n+l.group.children.length,0)).toBeLessThanOrEqual(budget.draws);
+    expect(budget.draws).toBe(10);
+    expect(layers.reduce((n,l)=>n+l.group.children.length,0)).toBe(10);
+    expect(layers[0].group.children).toHaveLength(0);
+    const stock=(layer:RoadTraffic)=>(layer as unknown as {slots:ReturnType<typeof slotsFor>}).slots
+      .map(s=>[s.lane.line.pts[0],s.phase,s.kind,s.batch,s.color.getHex(),s.distant]);
+    const arterial=new RoadTraffic({...opts,street:ground,fleet:'midtown'},[],0,1,'ground');
+    const freewayOnly=new RoadTraffic({...opts,street:freeway,fleet:'connector'},[],0,1,'freeway');
+    try {
+      expect(stock(layers[1])).toEqual([...stock(arterial),...stock(freewayOnly)]);
+    } finally {arterial.dispose();freewayOnly.dispose();}
     for(const [x,z] of [[2000,-6500],[2000,-6900],[2800,-7350],[2611,-10468]]) {
       focus.x=x;focus.z=z;
       const eye=new Vector3(x,10,z);
@@ -136,7 +146,8 @@ it('fits the joint High handover with all body batches and both distances',()=>{
   } finally {for(const layer of layers) layer.dispose();}
 });
 
-it('hands off only the passenger share in range and never seats a car on a missing East S1 deck',()=>{
+it.each([false,true])('hands off only the passenger share on a drawn East S1 deck (shared %s)',shared=>{
+  let ready=true;
   let mounted=true;
   const focus={x:600,z:-5800};
   const street=freewayPlan({...source,target:()=>focus},(_,z)=>z<streetBounds.maxZ || mounted);
@@ -146,17 +157,21 @@ it('hands off only the passenger share in range and never seats a car on a missi
   expect(z).toBeGreaterThan(-6500);
   const hourly={weekday:Array(24).fill(.05774),weekend:Array(24).fill(.05774)};
   const host={...lane,dailyFlow:200000,truckShare:.5,semiShare:.5,fadeStartM:0};
-  const layer=new RoadTraffic({quality:'high',fleet:'connector',hourly,street,roadHeight:()=>0,
-    city:{bounds:{...streetBounds,maxZ:-5700}} as TerrainCity},[host],48,1,'East S1');
-  const stock=(layer as unknown as {slots:ReturnType<typeof slotsFor>}).slots;
+  const plans=shareMainlines(groundPlan('high',{...source,target:()=>focus}),street,()=>ready);
+  const opts={quality:'high' as const,hourly,roadHeight:()=>0,city:{bounds:{...streetBounds,maxZ:-5700}} as TerrainCity};
+  const layer=new RoadTraffic({...opts,fleet:'connector',street:shared?plans.connector:street},[host],48,1,'East S1');
+  const other=shared ? new RoadTraffic({...opts,fleet:'midtown',street:plans.midtown},[],0,1,'shared') : undefined;
+  const layers=other?[layer,other]:[layer];
+  const stock=layers.flatMap(l=>(l as unknown as {slots:ReturnType<typeof slotsFor>}).slots);
   const hostCar=stock.find(s=>s.lane===host && s.kind==='sedan')!;
   const replacement=stock.find(s=>s.lane===lane)!;
   function opacity(car:typeof hostCar) {
     for(const s of stock) s.threshold=1;
     car.threshold=0;
     car.phase=line.cum[i];
-    layer.update(Date.UTC(2026,0,1),1);
-    const mesh=(layer.group.children as InstancedMesh[]).find(m=>m.count);
+    for (const l of layers) l.update(Date.UTC(2026,0,1),1);
+    const mesh=layers.flatMap(l=>l.group.children as InstancedMesh[]).find(m=>m.count && !m.name.startsWith('Signal'));
+    if (mesh && car===replacement) expect(mesh.instanceMatrix.array[13]).toBeGreaterThan(-75);
     return mesh?.geometry.attributes.tripOpacity.getX(0) ?? 0;
   }
   try {
@@ -166,6 +181,11 @@ it('hands off only the passenger share in range and never seats a car on a missi
     expect(opacity(hostCar)).toBeCloseTo(.5);
     expect(opacity(replacement)).toBeCloseTo(.5);
     focus.x=1850;focus.z=-6380;
+    if (shared) {
+      ready=false;
+      expect(opacity(hostCar)).toBe(1);
+      ready=true;
+    }
     expect(opacity(hostCar)).toBe(0);
     expect(opacity(replacement)).toBe(1);
     for(const kind of ['box','semi']) expect(opacity(stock.find(s=>s.lane===host && s.kind===kind)!)).toBe(1);
@@ -178,5 +198,5 @@ it('hands off only the passenger share in range and never seats a car on a missi
     focus.x=1850;focus.z=-6380;
     mounted=true;
     expect(opacity(replacement)).toBe(1);
-  } finally {layer.dispose();}
+  } finally {layer.dispose();other?.dispose();}
 });
