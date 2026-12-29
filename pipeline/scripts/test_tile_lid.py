@@ -1,0 +1,75 @@
+"""Buildings on the Financial Center lid. No network and no survey archive."""
+import csv
+import inspect
+import unittest
+from pathlib import Path
+
+import shapely as sh
+
+import tile_strip
+from tile_lid import DATUM, LID, TOP, stand
+
+X, Z = (round(v) for v in LID.centroid.coords[0])
+GROUND = 288-DATUM
+ON = round(TOP-DATUM, 2)
+# From well inside the lid to far outside it.
+WIDE = sh.box(X, Z-10, X+120, Z+10)
+
+
+class LidTest(unittest.TestCase):
+    def test_a_building_that_rises_above_the_lid_starts_at_it_with_the_same_roof(self):
+        out = stand(WIDE, 80, [(WIDE, GROUND, None)])
+        on = [p for p in out if p[1] == ON]
+        self.assertEqual(len(on), 1)
+        self.assertAlmostEqual(on[0][2], 288+80)
+        self.assertAlmostEqual(on[0][0].area, WIDE.intersection(LID).area, delta=1)
+        self.assertAlmostEqual(sum(p[0].area for p in out), WIDE.area, delta=1)
+
+    def test_a_building_that_ends_below_the_lid_is_left_out_over_the_tunnel(self):
+        out = stand(WIDE, 14.8, [(WIDE, GROUND, None)])
+        self.assertTrue(out)
+        self.assertLess(sum(p[0].intersection(LID).area for p in out), .5)
+
+    def test_beside_the_lid_base_and_roof_stay(self):
+        for height in (14.8, 80):
+            for level in (None, 370.0):
+                beside = [p for p in stand(WIDE, height, [(WIDE, GROUND, level)]) if p[1] != ON]
+                self.assertEqual([p[1:] for p in beside], [(GROUND, level)])
+                self.assertAlmostEqual(beside[0][0].area, WIDE.difference(LID).area, delta=1)
+
+    def test_a_building_clear_of_the_lid_is_not_touched(self):
+        far = sh.box(X+200, Z, X+220, Z+20)
+        placed = [(far, GROUND, None), (far, GROUND, 340.0)]
+        self.assertIs(stand(far, 80, placed), placed)
+
+    def test_a_tower_cut_for_the_tracks_is_whole_again_on_the_lid(self):
+        halves = [(sh.box(X, Z-10, X+8, Z+10), GROUND, None), (sh.box(X+14, Z-10, X+120, Z+10), GROUND+1, None)]
+        on = [p for p in stand(WIDE, 80, halves) if p[1] == ON]
+        self.assertAlmostEqual(on[0][0].area, WIDE.intersection(LID).area, delta=1)
+        self.assertAlmostEqual(on[0][2], 289+80)
+
+    def test_the_outline_holds_both_roads_and_both_tracks_from_mouth_to_mouth(self):
+        path = Path(__file__).parent.parent/'prototypes/ga400/median.csv'
+        with path.open() as f:
+            rows = [{k: float(v) for k, v in r.items() if v and not k.endswith('tier')} for r in csv.DictReader(f)]
+        seen = 0
+        for r in rows:
+            for off, half in (('sb_off', 7.2), ('nb_off', 7.2), ('w_off', 1.6), ('e_off', 1.6)):
+                for edge in (-half, half):
+                    if off not in r or not 1840 <= r['s'] <= 2055:
+                        continue
+                    a = r[off]+edge
+                    inside = LID.contains(sh.Point(r['x']-r['tz']*a, r['z']+r['tx']*a))
+                    if 1855 <= r['s'] <= 2035:
+                        self.assertTrue(inside, (r['s'], off))
+                        seen += 1
+        self.assertGreater(seen, 100)
+
+    def test_the_bake_seats_every_building_through_the_rule(self):
+        bake = inspect.getsource(tile_strip._bake)
+        self.assertEqual(bake.count('in stand(g,'), 1)
+        self.assertLess(bake.index('placed.append('), bake.index('in stand(g,'))
+
+
+if __name__ == '__main__':
+    unittest.main()
