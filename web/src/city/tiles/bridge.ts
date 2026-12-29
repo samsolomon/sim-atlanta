@@ -16,6 +16,7 @@ import { northWay } from './north-way';
 import { armourCost, type ArmourOptions } from './armour-draw';
 import { stripLandmarks } from './strip-landmarks';
 import { StripLandmark } from './strip-landmark';
+import { streetHeight } from './street-height';
 import { readRim } from './rim';
 import { trace } from './trace';
 
@@ -187,7 +188,8 @@ export class Bridge implements StripHost {
   constructor(readonly runtime: StripRuntime, readonly root: Group, readonly rows: Row[],
       readonly mask: Box, readonly night: { value: number }, private release: () => void,
       private wet = new WetMaterials(), private clip: Plane[] | null = null,
-      private readonly windows?: Material) {}
+      private readonly windows?: Material) { this.streetHeight = streetHeight(runtime, rows); }
+  readonly streetHeight: ReturnType<typeof streetHeight>;
   rim?: ReturnType<typeof readRim>;
   setWet(factor: number) { this.wet.setWet(factor); }
   driverClass(crossing: Omit<Crossing,'yieldNorth'|'reclaim'|'resumeDetail'>) {
