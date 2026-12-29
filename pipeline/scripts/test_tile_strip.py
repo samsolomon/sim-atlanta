@@ -1,10 +1,13 @@
 """No network. Run the packet checks with the explicitly staged strip directory."""
 import importlib.util
+import io
 import json
 import os
 import struct
 import tempfile
 import unittest
+import urllib.parse
+import unittest.mock
 from pathlib import Path
 
 from PIL import Image
@@ -278,13 +281,31 @@ class StreetTest(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('mall_trace', Path(__file__).parents[1]/'prototypes/mall-paving/trace.py')
         trace = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(trace)
-        # Lenox Square as first asked for: 700 m each way, and 842 m north to south came back.
-        lat = lambda z: trace.vt.LAT0-z/trace.vt.DEG
-        want = [-84.36, lat(-9980), -84.35, lat(-10680)]
-        trace.check(want, want)
-        trace.check(want, [want[0], lat(-9980.3), want[2], lat(-10680.3)])
-        with self.assertRaisesRegex(ValueError, 'other ground'):
-            trace.check(want, [want[0], lat(-9909), want[2], lat(-10751)])
+        box, asked = (2380, -10680, 3080, -9980), []
+
+        def server(grow):
+            """Answers like the image server, over ground `grow` times as tall as asked."""
+            def answer(request, timeout):
+                q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(request.full_url).query).items()}
+                asked.append(q)
+                if q['f'] == 'json':
+                    a, b, c, d = map(float, q['bbox'].split(','))
+                    more = (d-b)*(grow-1)/2
+                    return io.BytesIO(json.dumps({'extent': dict(xmin=a, ymin=b-more, xmax=c, ymax=d+more)}).encode())
+                out = io.BytesIO()
+                Image.new('RGB', tuple(map(int, q['size'].split(',')))).save(out, 'PNG')
+                return io.BytesIO(out.getvalue())
+            return unittest.mock.patch.object(trace.urllib.request, 'urlopen', answer)
+        with server(1):
+            picture, (wide, high) = trace.aerial(box, '3,0,1')
+        self.assertEqual(picture.shape[:2], (round(700*high), round(700*wide)))
+        # Square pixels in degrees, or the server sends other ground.
+        a, b, c, d = map(float, asked[0]['bbox'].split(','))
+        w, h = map(int, asked[0]['size'].split(','))
+        self.assertAlmostEqual((c-a)/w/((d-b)/h), 1, 3)
+        # As it first happened: 700 m asked for, 842 m sent.
+        with server(842/700), self.assertRaisesRegex(ValueError, 'other ground'):
+            trace.aerial(box, '3,0,1')
 
     def test_inferred_aisle_extents_avoid_footprints_cuts_and_upper_decks(self):
         from tile_paving import parking

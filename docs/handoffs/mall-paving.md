@@ -7,7 +7,7 @@ The ground around Lenox Square and Phipps Plaza was painted as lawn up to the wa
 ![The outlines before and after the correction, on the aerial](../log/mall-paving/outlines.jpg)
 
 **Correction, 28 December.** In every head up to 626b6c584 the outlines and beds sit too close to the middle of each mall, north to south: up to about 66 m off at the ends of Lenox and 39 m at Phipps. East to west was right. The aerial server keeps square pixels in degrees. Asked for a picture of any other shape, it returns more ground without saying so, and I read 842 m as 700 m.
-- `trace.py` now asks for the size in degrees, and stops if the server's reported edges are more than 0.5 m from the box. A test covers it.
+- `trace.py` now asks for the size in degrees, and stops if the server's reported edges are more than 0.5 m from the box. A test sends a stretched answer through the request and expects it to stop.
 - The hand-traced points were moved by the known stretch, then checked by eye. Phipps's south lot and the lot at 894, −11253 were adjusted on the corrected picture.
 - Against mapped buildings, which do not come from the aerial, the picture fits within 1 m north to south and 1.5 m east to west at six of seven. The seventh, a deck with little contrast, gave no usable answer.
 - The five other lots listed below come from mapped aisles, so they stand.
