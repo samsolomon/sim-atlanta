@@ -27,8 +27,8 @@ Measured on one world, packed with and without the light:
 
 | | Without | With |
 |---|---:|---:|
-| Triangles added by splitting, all High squares | 0 | 13,180 |
-| High decoded bytes, all squares | 52,289,328 | 52,521,796 (+0.23 MB) |
+| Triangles added by splitting, all High squares | 0 | 12,624 |
+| High decoded bytes, all squares | 52,289,328 (main before #1439) | 52,557,216 (with #1439's changes) |
 | Join peak, High: triangles, draws, programs | 2,424,245, 207, 98 | the same |
 | S1/S2 peak, High, one date: triangles | 1,860,155 | 1,860,870 |
 
@@ -36,7 +36,7 @@ Low's join numbers are unchanged. No new program, draw or texture.
 
 ## Checks
 
-- `pnpm test`: web 4,021 passed, 22 skipped; worker 31.
+- `pnpm test`: web 4,022 passed, 22 skipped; worker 31.
 - `tsc` and `CHECK_STRIP_OFF=1 build:app`: 44 outputs, 0 leaks.
 - Fresh world and pack: `tile_strip_audit.py` and `test_tile_strip.py` pass, the join budget passes,
   and `strip_road.py` builds the overlay from the lit pack.
