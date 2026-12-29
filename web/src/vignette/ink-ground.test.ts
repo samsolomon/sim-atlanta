@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 async function shaders(on: boolean) {
   vi.resetModules();
   vi.stubGlobal('__CITY_STRIP__', on);
-  const { inkShader, GROUND_ALPHA } = await import('./ink');
+  const { inkShader, GROUND_ALPHA, GROUND_LEAST } = await import('./ink');
   const { groundMaterial } = await import('../terrain/model');
   const { CityGhosts, GHOST } = await import('../city/ghosts');
   const shader = { ...THREE.ShaderLib.lambert, uniforms: {} as Record<string, unknown> };
@@ -19,21 +19,32 @@ async function shaders(on: boolean) {
   const gl = new Proxy({} as Record<string, unknown>, { get: (_, k) => k === 'clear' ? clear : () => 0 });
   ghosts.draw({ getContext: () => gl, state: { setBlending() {}, buffers: { color: { setMask() {}, setClear() {} } } }, renderBufferDirect() {} } as never,
     new THREE.Scene(), new THREE.PerspectiveCamera());
-  return { ink: inkShader().fragmentShader, ground: shader.fragmentShader, cleared: clear.mock.calls.length, GROUND_ALPHA };
+  return { ink: inkShader().fragmentShader, ground: shader.fragmentShader, cleared: clear.mock.calls.length, GROUND_ALPHA, GROUND_LEAST };
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
 
 it('marks the strip ground and keeps ink off it, only with the strip on', async () => {
   const off = await shaders(false), on = await shaders(true);
-  const mark = /if \(uSheetPools > \.5\) gl_FragColor\.a = 2\.0;/, rule = /if \(min\(col\.a, .*\) > 1\.7\) edgeD \*= smoothstep\(0\.08, 0\.2, jump\);/;
+  const mark = /if \(uSheetPools > \.5\) gl_FragColor\.a = 4096\.0;/, rule = /if \(min\(col\.a, .*\) > 32\.0\) edgeD \*= smoothstep\(0\.08, 0\.2, jump\);/;
   expect(on.ground).toMatch(mark);
   // After three writes the colour, or it would be overwritten.
   expect(on.ground.search(mark)).toBeGreaterThan(on.ground.indexOf('#include <opaque_fragment>'));
   expect(on.ink).toMatch(rule);
   expect(off.ground).not.toMatch(/gl_FragColor\.a/);
-  expect(off.ink).not.toMatch(/1\.7/);
-  // Ghost codes are k / 64 with k up to 63: the mark is above them all.
-  expect(on.GROUND_ALPHA).toBeGreaterThan(1.7);
+  expect(off.ink).not.toMatch(/32\.0/);
+});
+
+it('still reads ground through snow and glows, and never reads a glow as ground', async () => {
+  const { GROUND_ALPHA, GROUND_LEAST } = await shaders(true);
+  // What the GPU does to the stored alpha (three's NormalBlending and AdditiveBlending).
+  const over = (a: number, under: number) => a + under * (1 - a), glow = (a: number, under: number) => a + under;
+  for (const a of [0.1, 0.5, 0.8]) expect(over(a, over(a, over(a, GROUND_ALPHA)))).toBeGreaterThan(GROUND_LEAST);
+  expect(glow(1, GROUND_ALPHA)).toBeLessThan(65504);
+  let wall = 1;
+  for (let i = 0; i < 20; i++) wall = glow(1, wall);
+  expect(wall).toBeLessThan(GROUND_LEAST);
+  // A solid thing in front takes the mark away.
+  expect(over(1, GROUND_ALPHA)).toBeLessThan(GROUND_LEAST);
 });
 
 it('clears the alpha for ghosts, except with the strip on, where the mark has to live on', async () => {

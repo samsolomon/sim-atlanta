@@ -23,8 +23,12 @@ import { neverClip } from '../core/clip-planes';
 declare const __CITY_STRIP__: boolean;
 const strip = typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__;
 /** What the Buckhead strip's ground writes into the scene's alpha (terrain/model.ts). Everything else
- * opaque writes 1 and a ghost less, so ink can tell ground from the rest. */
-export const GROUND_ALPHA = 2;
+ * opaque writes 1 and a ghost less, so ink can tell ground from the rest. Snow, rain and glows blend
+ * over it (alpha a leaves 1 - a of what was there, a glow adds its own), so the mark is far too large for
+ * them to bring under GROUND_LEAST, and too large for glows to add up to. Half floats hold 65,504. */
+export const GROUND_ALPHA = 4096;
+/** The least alpha ink still reads as ground: three flakes of 0.8 (snow.ts), one over another, leave 33. */
+export const GROUND_LEAST = 32;
 
 /** The most areas the ink pass tests for the placeholder's cream night lines. */
 export const MARK_RECTS = 16;
@@ -190,7 +194,7 @@ export function inkShader() {
 ${strip ? /* glsl */ `        // The strip's ground has a node every 5 m, so a steep bank that crosses that grid at an angle is a
         // row of small ridges, and each one drew a dark dash. Ground against ground takes a line only
         // where a whole hill stands in front of what lies behind it.
-        if (min(col.a, min(min(sl.a, sr.a), min(sd.a, su.a))) > 1.7) edgeD *= smoothstep(0.08, 0.2, jump);
+        if (min(col.a, min(min(sl.a, sr.a), min(sd.a, su.a))) > ${GROUND_LEAST.toFixed(1)}) edgeD *= smoothstep(0.08, 0.2, jump);
 ` : ''}        float edgeC = smoothstep(0.035, 0.11, max(abs(cl - cr), abs(cu - cd)));
         // Fade lines out with distance so the far side doesn't fill with noise.
         float fade = 1.0 - smoothstep(1400.0, 4200.0, d);
