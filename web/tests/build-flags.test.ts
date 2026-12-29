@@ -26,8 +26,9 @@ it('starts every browser test server on a free port', () => {
 
 it('gives every browser test server a cache folder of its own', () => {
   // In the default one, two tests that start with it empty rebuild it over each other, and a page then never loads.
-  const shared = servers.filter(({ code }) => count(code, /\bcreateServer\(/g) !== count(code, /\bcacheDir:/g));
-  expect(shared.map(({ f }) => f), 'add cacheDir: a temporary folder').toEqual([]);
+  const shared = servers.filter(({ code }) => count(code, /\bcreateServer\(/g) !== count(code, /\bcacheDir: (dir|join\(dir, 'vite'\)),/g)
+    || !/\bconst dir = mkdtempSync\(/.test(code));
+  expect(shared.map(({ f }) => f), "use cacheDir: join(dir, 'vite') with const dir = mkdtempSync(...)").toEqual([]);
 });
 
 it('lists every flag the app declares, and vite.config.ts uses the list', () => {

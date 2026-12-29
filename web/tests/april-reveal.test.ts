@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { createServer } from 'vite';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { localServer } from './local-server';
 
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [
@@ -61,6 +61,7 @@ it.skipIf(!chrome || !staged)('links the same colour reveal programs with or wit
   const { launchChrome } = await import('../../scripts/chrome-cdp.mjs');
   const { connectAuditCdp } = await import('../../scripts/ground-audit-cdp.mjs');
   const dir = mkdtempSync(join(tmpdir(), 'april-reveal-'));
+  onTestFinished(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }));
   const server = await createServer({ cacheDir: join(dir, 'vite'), logLevel: 'error', server: await localServer() });
   try {
     await server.listen();
@@ -95,6 +96,5 @@ it.skipIf(!chrome || !staged)('links the same colour reveal programs with or wit
     expect(fingerprints(withHeld.linked)).toEqual(fingerprints(without.linked));
   } finally {
     await server.close();
-    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   }
 }, 150000);

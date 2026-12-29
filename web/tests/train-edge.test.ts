@@ -5,7 +5,7 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { atlanta, ordinaryDay, stagedServices } from '../src/testing/feed-days';
 import { railBrowserInputs } from '../src/testing/rail-inputs';
 import { buildFlags } from '../build-flags';
@@ -22,6 +22,7 @@ it.skipIf(!chrome || !staged)('keeps MARTA and freight on the drawn tracks acros
   const helper = new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href;
   const { launchChrome } = await import(/* @vite-ignore */ helper) as { launchChrome: Launch };
   const dir = mkdtempSync(join(tmpdir(), 'train-edge-'));
+  onTestFinished(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }));
   const server = await createServer({ configFile: false, define: buildFlags, cacheDir: join(dir, 'vite'), logLevel: 'error',
     server: await localServer(process.env.CITY_TRAIN_EDGE_PORT) });
   let browser: Awaited<ReturnType<Launch>> | undefined;
@@ -86,6 +87,5 @@ it.skipIf(!chrome || !staged)('keeps MARTA and freight on the drawn tracks acros
     socket?.close();
     await browser?.close();
     await server.close();
-    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   }
 }, 180_000);
