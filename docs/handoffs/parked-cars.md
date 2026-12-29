@@ -65,7 +65,7 @@ This holds for a material that carries `RoadTraffic`'s own patch function. The k
 | Added programs, textures, shadow draws | 0 | 0 | 0 |
 | Buffers, CPU and GPU copies | about 90 KB | about 220 KB | about 315 KB |
 
-There are 1,752 roof stalls and 1,864 surface stalls. **The 904-car High is the one proposed.** The first shoot *measured* 337 cars, 42,108 triangles and 3 draws on Low, and 1,308 cars, 166,150 triangles and 7 draws on High, exactly what the kit computes, so these figures should hold when reshot. `ParkedCars` also keeps a matrix, a colour and a record per car in JavaScript, which was not measured.
+There are 1,752 roof stalls and 1,864 surface stalls. **The 904-car High is the one proposed.** The first shoot *measured* 337 cars, 42,108 triangles and 3 draws on Low, and 1,308 cars, 166,150 triangles and 7 draws on High: the same 125 to 127 triangles a car as here. The new counts wait for the reshoot. `ParkedCars` also keeps a matrix, a colour and a record per car in JavaScript, which was not measured.
 
 ### Each view against its spare
 
