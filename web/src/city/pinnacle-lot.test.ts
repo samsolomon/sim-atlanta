@@ -1,12 +1,35 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { pointInRing, segDist, type P2 } from '../vignette/geom';
+import { PAL } from '../vignette/world';
+import { groundMap } from '../terrain/ground-map';
 import { COURT_PLAY, COURT_SURROUND, paintPinnacleLot, pinnacleCourts, pinnacleLot } from './pinnacle-lot';
 
 const edge = (p: P2) => Math.min(...pinnacleLot.map((a, i) => segDist(p[0], p[1], a, pinnacleLot[(i + 1) % pinnacleLot.length])));
 const inside = ([x, z]: P2) => pointInRing(x, z, pinnacleLot);
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe('Pinnacle Lot', () => {
+  it('is on the ground map, over mapped grass and under the mapped drive', () => {
+    const paints: string[] = [];
+    const ctx: Record<string, unknown> = new Proxy({ fillStyle: '', strokeStyle: '' } as Record<string, unknown>, {
+      get: (state, name: string) => name in state ? state[name] : () => {
+        if (name === 'fill' || name === 'fillRect') paints.push(`fill ${state.fillStyle}`);
+        if (name === 'stroke') paints.push(`stroke ${state.strokeStyle}`);
+      },
+    });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+    groundMap({ bounds: { minX: -1000, maxX: 1800, minZ: -4900, maxZ: -4100 }, rail: [], buildings: [], points: {},
+      ground: [{ kind: 'grass', name: null, sub: null, rings: [[[-329, -4790], [-208, -4790], [-208, -4573], [-329, -4573]]] }],
+      roads: [{ cls: 'service', name: null, bridge: false, tunnel: false, pts: [[-390, -4585], [-295, -4590]] }] }, 'low').dispose();
+    const grass = paints.indexOf('fill #b7c298'), asphalt = paints.indexOf('fill #76787c');
+    expect(grass).toBeGreaterThanOrEqual(0);
+    expect(asphalt).toBeGreaterThan(grass);
+    expect(paints.filter(p => p === `fill ${COURT_PLAY}`)).toHaveLength(3);
+    expect(paints.lastIndexOf(`stroke ${PAL.asphalt}`)).toBeGreaterThan(paints.lastIndexOf(`fill ${COURT_PLAY}`));
+  });
+
   // Kerbs read off the NAIP picture of 8 October 2023 (pipeline/prototypes/pinnacle-lot/trace.py). Each pair
   // straddles the kerb by 3 m, so an outline that moves further than that fails.
   it.each([['north', -333.3, -4595.8, 1], ['south', -343.7, -4487.5, -1]])('keeps its %s end within 3 m of the aerial', (_, x, z, inward) => {
