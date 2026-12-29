@@ -20,9 +20,10 @@ ROAD, RAIL, TRACK = 7.125, 8, 5
 # starting near -8297. OpenStreetMap ends the bridge at -8282.
 COMMON = [('set', -8106, -8247), ('cap', -8247, -8297), ('set', -8297, -8659)]
 RED = [('cap', -8659, -9478)]        # Canterbury deck. The walled bank beyond it is a track mesh.
-# From the track owner: west, then east.
-GOLD = [[('cap', -8659, -9922), ('set', -9922, -10054), ('set', -10339, -12000)],
-        [('cap', -8659, -9920), ('set', -9920, -10048), ('set', -10327, -12000)]]
+# From the track owner: west, then east. The 3 m caps just inside the Lenox tunnel's mouths are from the stations
+# owner: the ground there may only come down, so it cannot stand in a portal.
+GOLD = [[('cap', -8659, -9922), ('set', -9922, -10054), ('cap', -10054, -10057), ('cap', -10336, -10339), ('set', -10339, -12000)],
+        [('cap', -8659, -9920), ('set', -9920, -10048), ('cap', -10048, -10051), ('cap', -10324, -10327), ('set', -10327, -12000)]]
 BALLAST, PAIR = 1.6, 4.5             # half width of one track's ballast, and of both from their midline
 # Track in the open or on a deck, where the far ground has to stay below the bed. West, then east.
 FAR = {'Red': ('RED', [[(-8106, -12000)]]*2),

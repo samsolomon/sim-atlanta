@@ -233,6 +233,32 @@ class GroundTest(unittest.TestCase):
         for r in bare['runs']:
             self.assertGreater(court.distance(sh.LineString([p[:2] for p in r['points']])), 0, r['id'])
 
+    def test_the_lenox_portal_caps_keep_the_ground_out_of_the_four_mouths(self):
+        full = json.loads(tile_ground.TABLE.read_text())
+        ends = {'Gold west -10054': -10054, 'Gold west -10336': -10336, 'Gold east -10048': -10048, 'Gold east -10324': -10324}
+        caps = [r for r in full['runs'] if r['id'] in ends]
+        self.assertEqual({r['id'] for r in caps}, {*ends})
+        for r in caps:
+            self.assertEqual((r['mode'], r['points'][0][1], r['points'][-1][1]), ('cap', ends[r['id']], ends[r['id']]-3))
+        bare = dict(full, runs=[r for r in full['runs'] if r not in caps])
+        left, top = 2850, -10400
+        x, z = np.meshgrid(np.arange(120), np.arange(85))
+        mouths = np.concatenate([np.array(r['points'])[:, :2] for r in caps])
+        for ground, moves in ((2900+x*0, True), (2900+(3*x+z) % 90, True), (2700+x*0, False)):   # above the beds, rough, below
+            before = np.rint(correct(ground.astype(float), left, top, bare)) if moves else ground
+            after = np.rint(correct(ground.astype(float), left, top, full if moves else dict(full, runs=caps)))
+            # A bank node beside a mouth may stand higher than it did, never higher than the ground was.
+            self.assertLessEqual((after-np.maximum(before, ground)).max(), 0)
+            for r in caps:
+                tree = sh.LineString([p[:2] for p in r['points']])
+                level = max(p[2] for p in r['points'])*10
+                under = [after[b, a] for b, a in np.ndindex(x.shape) if tree.distance(sh.Point(left+5*a, top+5*b)) < 2.5]
+                self.assertTrue(all(v <= level for v in under), r['id'])
+            j, i = np.nonzero(after != before)
+            self.assertEqual(bool(len(j)), moves)
+            for a, b in zip(left+5*i, top+5*j):
+                self.assertLess(np.hypot(*(mouths-(a, b)).T).min(), 20)
+
     def test_ga_13_runs_level_under_i_85(self):
         """Surveyed at 253.2 and 253.6 m on one side and 250.9 and 251.1 m on the other, with a 7 m bank left between."""
         full = json.loads(tile_ground.TABLE.read_text())
