@@ -46,7 +46,6 @@ One timed run, 40 fresh page loads with the machine to itself, 29 December 2026.
 - **Off switch for tests.** `&cars=off` works only in a `camera-test` build.
 - **After a strip bake that moves Lenox's lots**, run `tile_stalls.py`, then `park-lenox.mjs`. A pipeline test compares the list with the bake when `STRIP_WORLD` is set. CI does not set it.
 - **Deploy:** run `pnpm data:bake`, then rebuild. The baked downtown streets are keyed to all of `web/src`, so any change there makes them stale and the page builds them itself, which is slower.
-- **Key and About** now say parked cars are drawn to look right, not measured. Visitors see that wording at the next release, before the strip is on. It is true today too: downtown's garage roofs already have illustrative cars.
 
 The mock-up sections below are the first deliverable's record. Besides the cars above, the strip leaves out 1 Low and 4 High mock-up cars that stood partly inside a neighbour, where two aisles run too close together.
 
@@ -182,7 +181,17 @@ The caller must not pass stalls that cross each other, as painted aisles do at t
 
 **The Atlantic deck and this ground packet cannot be on together yet.** A deck-on `data:bake` changes `placeholder/board.bin.gz`, and the packet's paint is matched to the deck-off file, so City says "Some ground colours couldn't load". The packet's look index has to be made from a deck-on bake first. The stills here have the deck off and no such notice.
 
-Truth tier: `illustrative`, said in Key and About. There is no on-screen label.
+Truth tier: `illustrative`. There is no on-screen label. Key and About do not mention parked cars yet: see Before opening.
+
+## Before opening
+
+Key and About must say parked cars are illustrative when Buckhead opens, not before (coordinator's decision). Change these three phrases:
+
+| File | Now | At opening |
+| --- | --- | --- |
+| `web/src/ui/next/panel.ts`, Key | "crowds and road traffic are drawn to look right" | "crowds, road traffic and parked cars are drawn to look right" |
+| `web/src/ui/next/panel.ts`, About | "walkers and road traffic are illustrative or inferred" | "walkers, road traffic and parked cars are illustrative or inferred" |
+| `web/about.html`, illustrative | "car traffic, sidewalk walkers" | "car traffic, parked cars, sidewalk walkers" |
 
 ## Not checked
 
