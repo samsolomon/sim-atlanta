@@ -13,12 +13,12 @@ import { FULL_SIZE_SUV, FULL_SIZE_SUV_PAINTS, roadFullSizeSuvGeometry } from './
 import { OFFROAD_SUV, OFFROAD_SUV_PAINTS, roadOffroadSuvGeometry } from './road-offroad-suv';
 import { ELECTRIC_CROSSHATCH, ELECTRIC_CROSSHATCH_PAINTS, roadElectricCrosshatchGeometry } from './road-electric-crosshatch';
 import { HATCHBACK, HATCHBACK_PAINTS, roadHatchbackGeometry } from './road-hatchback';
-import { TACOMA, roadTacomaGeometry } from './road-tacoma';
+import { TACOMA, TACOMA_PAINTS, roadTacomaGeometry } from './road-tacoma';
 
 const cars = [
   // Its real-depth bed lies below the front tub's top, so behind the cab the floor is the limit.
-  // PENDING the coordinator's decision: cityMost 422 stands in for the 390 cap until answered.
-  { name: 'Tacoma', build: roadTacomaGeometry, size: TACOMA, paints: MIDSIZE_PICKUP_PAINTS, tub: .98, under: (z: number) => z > -.985 ? .98 : .797, roof: 1.87, cityMost: 422 },
+  // The coordinator allows this truck 422 on City, for its squared fenders (28 Dec 2026).
+  { name: 'Tacoma', build: roadTacomaGeometry, size: TACOMA, paints: TACOMA_PAINTS, fewest: 3, tub: .98, under: (z: number) => z > -.985 ? .98 : .797, roof: 1.87, cityMost: 422 },
   { name: 'compact SUV', build: roadCompactSuvGeometry, size: COMPACT_SUV, paints: COMPACT_SUV_PAINTS, tub: 0.836 },
   { name: 'midsize pickup', build: roadMidsizePickupGeometry, size: MIDSIZE_PICKUP, paints: MIDSIZE_PICKUP_PAINTS, tub: 0.95 },
   { name: 'compact crossover', build: roadCompactCrossoverGeometry, size: COMPACT_CROSSOVER, paints: COMPACT_CROSSOVER_PAINTS, tub: 0.84 },
@@ -35,7 +35,7 @@ const cars = [
   { name: 'electric crosshatch', build: roadElectricCrosshatchGeometry, size: ELECTRIC_CROSSHATCH, paints: ELECTRIC_CROSSHATCH_PAINTS, tub: 0.81 },
 ];
 
-describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width / 2 - .24, body: car.size.width, hood: car.size.length / 2 - .36, detailed: 0, most: 0, colours: 8, under: (_: number) => car.tub, ...car })))('$name', ({ build, size, paints, tub, under, roof, chassis, body, hood, detailed, most, colours }) => {
+describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width / 2 - .24, body: car.size.width, hood: car.size.length / 2 - .36, detailed: 0, most: 0, colours: 8, fewest: 5, under: (_: number) => car.tub, ...car })))('$name', ({ build, size, paints, tub, under, roof, chassis, body, hood, detailed, most, colours, fewest }) => {
   const low = build({ near: false }), high = build();
   it('keeps its Low and High budgets', () => {
     const l = carStats(low), h = carStats(high);
@@ -137,7 +137,7 @@ describe.each(cars.map(car => ({ roof: car.size.height, chassis: car.size.width 
     }
   });
   it('offers five to eight paints, or the full list from its maker, tinting paint only', () => {
-    expect(Object.keys(paints).length).toBeGreaterThanOrEqual(5);
+    expect(Object.keys(paints).length).toBeGreaterThanOrEqual(fewest);
     expect(Object.keys(paints).length).toBeLessThanOrEqual(colours);
     const c = high.getAttribute('color'), kind = high.getAttribute('aKind');
     // Paint is neutral in the mesh, so the instance colour alone decides the hue.

@@ -2,13 +2,23 @@
 // Shape stage: one paint, with lamps and grille as plain blocks. No badges or lettering.
 // Sources, measurements and estimates: docs/road-tacoma.md.
 import type { V } from './face-kit';
-import { BLACK, GLASS, HEAD, PAINT, SHADE, TAIL, TRIM, carKit, line, mirror, packCar, pair, strip, wheel, type P2 } from './car-parts';
+import { BLACK, GLASS, HEAD, PAINT, SHADE, TAIL, TRIM, carKit, line, mirror, packCar, pair, strip, wheel, type CarPaint, type P2 } from './car-parts';
 import { carShell, squareOpening, type Shell } from './car-body';
 
 export const TACOMA = { length: 5.411, width: 1.980, height: 1.895, wheelbase: 3.350 };
 const half = TACOMA.length / 2;
 export const TACOMA_AXLES = [half - .945 - TACOMA.wheelbase, half - .945] as const;
 const [REAR, FRONT] = TACOMA_AXLES;
+
+/**
+ * Three of the 2026 colours in Toyota's release of 13 November 2025 (pressroom.toyota.com,
+ * "The 2026 Toyota Tacoma: Adventure Awaits"). The names are Toyota's; the hex values are estimates.
+ */
+export const TACOMA_PAINTS: Record<string, CarPaint> = {
+  white: { name: 'Ice Cap', hex: '#e0e1df' },
+  grey: { name: 'Underground', hex: '#54585b' },
+  red: { name: 'Supersonic Red', hex: '#a3242b' },
+};
 /** The rear bumper stands this far behind the tailgate. */
 const STEP = .115;
 
@@ -21,7 +31,7 @@ const shell: Shell = {
     [REAR, 1.375, 1.375, .925, 1.000, .955, .58, .943],
     // The fender ends sit on the arches' corners, so the side and the hood cut the edge at one place.
     [REAR + .540, 1.375, 1.375, .920, 1.000, .947, .55, .935],
-    [-.82, 1.280, 1.262, .856, .975, .892, .53, .849],
+    [-.82, 1.322, 1.310, .856, .975, .892, .53, .849],
     [0, 1.275, 1.258, .856, .975, .892, .52, .849],
     [.96, 1.295, 1.262, .856, .975, .892, .52, .849],
     [FRONT - .540, 1.330, 1.260, .920, .990, .947, .53, .933],
@@ -81,13 +91,14 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
       strip(kit, side, [[-.745, 1.728], [-.45, 1.740], [-.065, 1.742]], [[-.762, 1.455], [-.45, 1.324], [-.040, 1.316]], GLASS, 3, away);
       strip(kit, side, [[.055, 1.742], [.430, 1.726], [.640, 1.640], [.950, 1.386]], [[.080, 1.314], [.430, 1.314], [.640, 1.318], [.950, 1.326]], GLASS, 3, away);
     } else line(kit, side, [[.010, 1.300], [-.005, 1.755]], .11, BLACK, 3, away);
-    if (near) {
-      // The lamps turn each corner.
-      strip(kit, side, [[half - .300, 1.165], [half - .100, 1.176]], [[half - .255, 1.085], [half - .100, 1.068]], HEAD, 3, [0, .9, 1.8]);
-    }
-    if (!lean) {
-      strip(kit, side, [[STEP - half + .010, 1.335], [STEP - half + .085, 1.330]], [[STEP - half + .010, .975], [STEP - half + .070, .985]], TAIL, near ? 2 : 4, [0, 1, -1.8]);
-    }
+    // Each lamp turns its corner onto the side, square above and below. It laps back round the corner,
+    // where the end's half stops a hair short and would leave paint showing between them.
+    const turned = (seam: number, out: number, high: number, low: number, colour: string, layer: number) => {
+      const at = (y: number): P2[] => [.07, .03, 0, -.05].map(d => [seam + out * d, y]);
+      strip(kit, side, at(high), at(low), colour, layer, [0, .9, seam - out * .7]);
+    };
+    if (near) turned(half - shell.nose.depth, 1, 1.172, 1.070, HEAD, 3);
+    if (!lean) turned(STEP - half + shell.tail.depth, -1, 1.335, .975, TAIL, near ? 2 : 4);
     mirror(kit, s * .900, 1.390, .90, { w: .185, h: .200, l: .16, cap: BLACK });
     if (!lean) {
       // One crease along the doors.
@@ -100,19 +111,42 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
   // Grille, wide at the top, over a low intake. High hints at its hex mesh with three rows of openings.
   if (near) for (const [y, half] of [[1.075, .50], [.990, .48], [.905, .45]])
     for (let x = -half + .05; x < half; x += .115) strip(kit, shape.nose, [[x - .034, y + .026], [x + .034, y + .026]], [[x - .034, y - .026], [x + .034, y - .026]], TRIM, 4, front);
-  strip(kit, shape.nose, [[-.545, 1.135], [0, 1.140], [.545, 1.135]], [[-.420, .849], [0, .845], [.420, .849]], BLACK, 2, front);
+  const mouth = (points: P2[]) => lean ? [points[0], points[2]] : points;
+  strip(kit, shape.nose, mouth([[-.545, 1.135], [0, 1.140], [.545, 1.135]]), mouth([[-.420, .849], [0, .845], [.420, .849]]), BLACK, 2, front);
   if (!lean) strip(kit, shape.nose, [[-.46, .765], [0, .765], [.46, .765]], [[-.66, .610], [0, .610], [.66, .610]], BLACK, 2, front);
   // Slim lamps high in the fender corners, each over a slotted vent.
-  pair(kit, shape.nose, [[.600, 1.176], [.840, 1.168]], [[.600, 1.072], [.840, 1.064]], HEAD, near ? 3 : 4, front);
+  // Lamps and tail lamps reach the corners, with a point where the coarse forms break the curve.
+  // The body narrows as it rises, so each edge takes its own corner width.
+  const corner = (z: number) => {
+    const edge = (from: number, y: number): P2[] => {
+      const wide = shape.width(z, y), bend = wide * (lean ? .80 : .93);
+      return [[from, y], ...(near || lean && z < 0 ? [] : [[bend, y] as P2]), [wide, y]];
+    };
+    return (from: number, high: number, low: number) => [edge(from, high), edge(from, low)] as const;
+  };
+  const headSeam = half - shell.nose.depth, tailSeam = STEP - half + shell.tail.depth;
+  pair(kit, shape.nose, ...corner(headSeam)(.600, 1.172, 1.070), HEAD, near ? 3 : 4, front);
   if (!lean) pair(kit, shape.nose, [[.660, 1.030], [.830, 1.030]], [[.700, .830], [.815, .830]], BLACK, 2, front);
   // Upright lamps at the tail's corners.
-  pair(kit, shape.tail, [[.775, 1.335], [.908, 1.335]], [[.775, .975], [.908, .975]], TAIL, near ? 2 : 4, back);
+  pair(kit, shape.tail, ...corner(tailSeam)(.775, 1.335, .975), TAIL, near ? 2 : 4, back);
 
-  // The step bumper stands out behind the tailgate, which carries a lip along its top.
-  kit.box(0, .645, STEP / 2 - half + .008, 1.90, .205, STEP + .016, PAINT);
+  // The step bumper stands out behind the tailgate, with a dark centre. Its front face is inside the body.
+  const [rear, lip, under, over] = [-half, STEP - half + .016, .5425, .7475];
+  const box = (w: number, y: number, z: number): V => [w, y, z];
+  const inside: V = [0, .645, rear + .06];
+  kit.panel([box(-.95, under, rear), box(.95, under, rear), box(.95, over, rear), box(-.95, over, rear)], PAINT, inside);
+  kit.panel([box(-.95, over, rear), box(.95, over, rear), box(.95, over, lip), box(-.95, over, lip)], PAINT, inside);
+  for (const s of [-1, 1]) kit.panel([box(s * .95, under, rear), box(s * .95, under, lip), box(s * .95, over, lip), box(s * .95, over, rear)], PAINT, inside);
+  if (!lean) kit.panel([box(-.95, under, rear), box(.95, under, rear), box(.95, under, lip), box(-.95, under, lip)], PAINT, inside);
+  kit.panel([box(-.55, under + .02, rear - .004), box(.55, under + .02, rear - .004), box(.55, over - .02, rear - .004), box(-.55, over - .02, rear - .004)], BLACK, inside);
   if (!lean) {
-    kit.box(0, .752, STEP / 2 - half + .008, 1.10, .022, STEP + .016, BLACK);
-    kit.box(0, 1.384, STEP - half, 1.62, .030, .060, BLACK);
+    // The dark cap along the tailgate's top: its top and rear faces.
+    const [a, b] = [STEP - half - .030, STEP - half + .030];
+    kit.panel([box(-.81, 1.399, a), box(.81, 1.399, a), box(.81, 1.399, b), box(-.81, 1.399, b)], BLACK, [0, 1.36, STEP - half]);
+    kit.panel([box(-.81, 1.369, a), box(.81, 1.369, a), box(.81, 1.399, a), box(-.81, 1.399, a)], BLACK, [0, 1.36, STEP - half]);
+  }
+  if (near) kit.panel([box(-.55, over + .004, rear), box(.55, over + .004, rear), box(.55, over + .004, lip), box(-.55, over + .004, lip)], BLACK, inside);
+  if (!lean) {
     // The air dam. Its corners draw back with the bumper's.
     kit.skin([[2.20, .860], [2.58, .640]].map(([z, w]) => [[-w, .335, z], [w, .335, z], [w, .490, z], [-w, .490, z]]), BLACK);
     // The hood's raised centre.

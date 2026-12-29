@@ -54,7 +54,7 @@ describe.each(forms)('Tacoma %s', (name, detail) => {
 it('keeps the High and Low budgets of the other road cars', () => {
   const [high, low, city] = forms.map(([, d]) => carStats(roadTacomaGeometry(d)));
   console.log('tacoma', { high, low, city });
-  // PENDING the coordinator's decision: the cap is 390. The squared, proud fenders take 422, held here until answered.
+  // The coordinator allows this truck 422 on City, for its squared fenders (28 Dec 2026).
   expect(city.triangles).toBeLessThanOrEqual(422);
   expect(low.triangles).toBeLessThanOrEqual(700);
   expect(low.bytes).toBeLessThanOrEqual(30_000);

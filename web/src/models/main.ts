@@ -30,8 +30,7 @@ import { FULL_SIZE_SUV, FULL_SIZE_SUV_PAINTS, roadFullSizeSuvGeometry } from '..
 import { OFFROAD_SUV, OFFROAD_SUV_PAINTS, roadOffroadSuvGeometry } from '../vignette/road-offroad-suv';
 import { ELECTRIC_CROSSHATCH, ELECTRIC_CROSSHATCH_PAINTS, roadElectricCrosshatchGeometry } from '../vignette/road-electric-crosshatch';
 import { COMPACT_SUV, COMPACT_SUV_PAINTS, roadCompactSuvGeometry } from '../vignette/road-compact-suv';
-import { MIDSIZE_PICKUP_PAINTS } from '../vignette/road-midsize-pickup';
-import { TACOMA, roadTacomaGeometry } from '../vignette/road-tacoma';
+import { TACOMA, roadTacomaGeometry, TACOMA_PAINTS } from '../vignette/road-tacoma';
 import { COMPACT_CROSSOVER, COMPACT_CROSSOVER_PAINTS, roadCompactCrossoverGeometry } from '../vignette/road-compact-crossover';
 import { roadModelYGeometry } from '../vignette/road-model-y';
 import { CROSSOVER_LENGTH, CROSSOVER_PAINTS, roadElectricCrossoverGeometry } from '../vignette/road-electric-crossover';
@@ -547,8 +546,8 @@ document.getElementById('joint-reset')!.onclick = () => { jointSlider.value = '0
 const ROAD_CARS = {
   compactSuv: { build: roadCompactSuvGeometry, paints: COMPACT_SUV_PAINTS, doc: 'road-compact-suv.md',
     text: `A ${COMPACT_SUV.length.toFixed(2)} m compact SUV in the shape of a 2026 CR-V EX-L.` },
-  midsizePickup: { build: roadTacomaGeometry, paints: MIDSIZE_PICKUP_PAINTS, doc: 'road-tacoma.md',
-    text: `A ${TACOMA.length.toFixed(2)} m midsize pickup in the shape of a 2026 Tacoma TRD Off-Road Double Cab. Shape study: lamps and grille are plain blocks.` },
+  midsizePickup: { build: roadTacomaGeometry, paints: TACOMA_PAINTS, doc: 'road-tacoma.md',
+    text: `A ${TACOMA.length.toFixed(2)} m midsize pickup in the shape of a 2026 Tacoma TRD Off-Road Double Cab. Lamps and grille are simple blocks.` },
   compactCrossover: { build: roadCompactCrossoverGeometry, paints: COMPACT_CROSSOVER_PAINTS, doc: 'road-compact-crossover.md',
     text: `A ${COMPACT_CROSSOVER.length.toFixed(2)} m compact crossover in the shape of a 2026 RAV4 XLE Premium.` },
   threeRowSuv: { build: roadThreeRowSuvGeometry, paints: THREE_ROW_SUV_PAINTS, doc: 'road-three-row-suv.md',

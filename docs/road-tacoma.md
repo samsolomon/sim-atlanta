@@ -1,6 +1,8 @@
-# Midsize pickup: 2026 Toyota Tacoma shape study
+# Midsize pickup: 2026 Toyota Tacoma study
 
-**2026 Toyota Tacoma TRD Off-Road, Double Cab, 5 ft bed, 4x4.** Open `/?view=models&v=midsizePickup&paint=silver`. This is the shape stage: one neutral paint, black flares, glass, wheels, the bed, and lamps and grille as plain blocks. No lettering, badges or livery colours. City does not draw it. East Portal and the art-map atlas still use the [older SR5 study](road-midsize-pickup.md), unchanged.
+**2026 Toyota Tacoma TRD Off-Road, Double Cab, 5 ft bed, 4x4.** Open `/?view=models&v=midsizePickup&paint=red`. It has black flares, glass, wheels, the bed, simple lamps, a grille and three paints. No lettering or badges. City does not draw it. East Portal and the art-map atlas still use the [older SR5 study](road-midsize-pickup.md), unchanged.
+
+**Paints:** Ice Cap (`white`), Underground (`grey`) and Supersonic Red (`red`, a premium colour), from the 2026 range in [Toyota USA's release of 13 November 2025](https://pressroom.toyota.com/the-2026-toyota-tacoma-adventure-awaits/). The release lists the range for the whole line, not by trim. The hex values are estimates.
 
 ## Dimensions
 
@@ -19,9 +21,9 @@
 
 ## Stills beside the photos
 
-[All three angles on one sheet](log/tacoma-2026/sheet-2.jpg), renders only.
+[All three angles on one sheet](log/tacoma-2026/sheet-3.jpg), renders only.
 
-Open each photo next to its row. The photos are linked, never copied. The stills use `paint=silver`; the entry still offers the older study's eight paints, unreviewed for this truck.
+Open each photo next to its row. The photos are linked, never copied. Front left is Supersonic Red, right side Underground, rear left Ice Cap.
 
 | Photo (angle, date, licence, author) | High | Low |
 | --- | --- | --- |
@@ -39,19 +41,17 @@ Also used to solve the cameras and shared body points: [front right](https://com
 
 - The grille is a grid of square openings in High and a flat panel in Low, not a hex mesh.
 - Lamps are flat blocks. There is no handle, tailgate recess, recovery hook or step detail.
-- The bumper is one painted box, without the real one's black centre and tow hitch.
+- The bumper's dark centre is one flat panel, with no tow hitch. Its squared ends show past the body's rounded rear corners.
 - The mirrors are black; the real truck's caps are painted.
 - Low's wheels are City's eight-sided ones, and its bed is shallow.
-- A small light sliver shows where the belt kicks up behind the rear door, and the top of each tail lamp is ragged.
-- The headlamps do not turn into the fender corners cleanly: High's corner piece stands apart from the face block by a strip of paint, and Low and City stop short of the corner.
 
 ## Cost
 
 | Form | Triangles | Cap | Packed geometry | Draws |
 | --- | ---: | ---: | ---: | ---: |
-| High | 2,288 | 4 × Low (2,792) | 85.2 KB | 1 |
-| Low | 698 | 700 | 28.2 KB | 1 |
-| City (for a later swap) | 422 | 390, **over by 32** | 15.1 KB | 1 |
+| High | 2,326 | 4 × Low (2,776) | 88.0 KB | 1 |
+| Low | 694 | 700 | 28.3 KB | 1 |
+| City (for a later swap) | 422 | 422, allowed for this truck; the others have 390 | 15.1 KB | 1 |
 
 No textures or programs are added. City's cost is zero in every view: nothing places this truck.
 
@@ -59,6 +59,4 @@ No textures or programs are added. City's cost is zero in every view: nothing pl
 
 `carShell` takes two opt-in shapes that no other car sets, so theirs are built as before. `squareArch` cuts a flat-topped wheel opening. `bed.housing` stops the dark tub under the bed floor and stands a housing over each rear wheel.
 
-The shared shell checks in `road-cars.test.ts` run on this truck too, with two exceptions: behind the cab its real-depth bed may be seen down to the floor, and its City cap is 422.
-
-Measured on City: without the headlamp, tail lamp, grille and bumper pieces altogether it is 398, so no plainer set of those reaches 390. Without the mirrors as well it is 382.
+The shared shell checks in `road-cars.test.ts` run on this truck too, with three exceptions: behind the cab its real-depth bed may be seen down to the floor, its City cap is 422 (allowed by the coordinator on 28 December 2026), and it needs three paints rather than five.
