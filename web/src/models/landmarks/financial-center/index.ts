@@ -12,6 +12,8 @@ import {ATRIUM_GLASS,GLASS,OFFICE,glazing,panels,glassTone,towerDetail,walls,typ
 import afc from '../../../../../pipeline/prototypes/ga400/afc.json';
 
 export const FINANCIAL_CENTER_ZERO=323.8;
+/** The hedges over the north mouths wear the strip's lawn paint, so City can turn them with its lawns. */
+export const LAWN=0xb5bd97;
 /** How much brighter than its own colour a lit pane is at night, against the City's dark walls. */
 const NIGHT=22;
 const zero=FINANCIAL_CENTER_ZERO;
@@ -235,7 +237,7 @@ export function createFinancialCenter({tier='high',finish='grid',approaches=fals
         // Deep upper beam behind the pale lintel, as at the north mouth.
         if(road)face(mouth,0,mouth.length,y+.82,y+1.9,.2,0xc4bcae);
         // Hedge along the planter over the north mouths.
-        if(sign===1)prism(offset(s+1.1,-w-.6),offset(s+1.1,w+.6),1.7,floor,floor+(road?1.1:.8),0x4c6138);
+        if(sign===1)prism(offset(s+1.1,-w-.6),offset(s+1.1,w+.6),1.7,floor,floor+(road?1.1:.8),LAWN);
         if(road){
           // Amber lamp line on one wall and its spill at the back of the clipped recess.
           const wall=[offset(s+sign*.4,-w+.03),offset(s+sign*3.8,-w+.03)];
