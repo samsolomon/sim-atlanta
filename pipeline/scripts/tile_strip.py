@@ -81,7 +81,7 @@ def pin(index, grid, normals, pixels):
         pixels[row, start:start+r-x+1] = np.frombuffer(data, 'u1', 3*(r-x+1), 8*count).reshape(-1, 3)
 
 
-def textures(pic, out, name, interior=None):
+def textures(pic, out, name, interior=None, sizes=(512,800,1152)):
     # Preserve the original 1 m paint at the rim. Sampling it on the
     # 5 m height lattice erases stripes in a line across every road.
     w,h = pic.size
@@ -90,7 +90,7 @@ def textures(pic, out, name, interior=None):
     # Keep the archived outer sample out of the interior filter footprint.
     source = interior if interior is not None else pic
     soft = source.resize((512,512), Image.Resampling.BILINEAR)
-    for size in (512,800,1152):
+    for size in sizes:
         tex = np.array(source.resize((size,size),Image.Resampling.BILINEAR))
         # Use the same filter at all four sides. Transition to the sharp
         # interior over 32 m, even when four leaves share only two slots.
@@ -173,7 +173,8 @@ def _bake(archive, index, out):
     print('Inferred surface parking m²',round(lots.area))
     paved, ink = streets(image,ctx['roads'],lots,l,t)
     # Near images only: the far one keeps every road, because the real ones are not drawn there.
-    _, close = streets(image.copy(),undrawn(ctx['roads']),lots,l,t)
+    # I-85 is real only in the mesh that wears the largest image, so the two smaller ones keep its paint.
+    closest, close = (streets(image.copy(),undrawn(ctx['roads'],i85),lots,l,t)[1] for i85 in (True,False))
     grade = np.array(image)
     grade[paved] = (118,120,124)
     grid, normals = surface.surface(Image.fromarray(grade), dem)
@@ -181,14 +182,15 @@ def _bake(archive, index, out):
     reservations, normals, pixels = reserve(civil,l,t,grid,image)
     (out/'reserves.json').write_bytes(canonical(reservations))
     near = Image.fromarray(pixels)
-    image = near.copy()
-    for pic, layer in ((image,ink),(near,close)):
+    image, nearest = near.copy(), near.copy()
+    for pic, layer in ((image,ink),(near,close),(nearest,closest)):
         pic.paste(layer, mask=layer.getchannel('A'))
         paint_station_floor(pic,l,t)
-    unpinned = near
-    pixels = np.array(near)
-    pin(index, grid.copy(), normals.copy(), pixels)
-    near = Image.fromarray(pixels)
+    charts = []
+    for pic, sizes in ((near,(512,800)),(nearest,(1152,))):
+        pixels = np.array(pic)
+        pin(index, grid.copy(), normals.copy(), pixels)
+        charts.append((Image.fromarray(pixels),pic,sizes))
     pixels = np.array(image)
     pin(index, grid, normals, pixels)
     image = Image.fromarray(pixels)
@@ -206,8 +208,9 @@ def _bake(archive, index, out):
         width = right-x
         region = np.s_[j//5:j//5+161, i//5:i//5+width//5+1]
         (out / (name+'.raw')).write_bytes(grid[region].tobytes()+normals[region].tobytes())
-        pic = near.crop((i,j,i+width+1,j+801))
-        textures(pic, out, name, unpinned.crop((i,j,i+width+1,j+801)) if z+800==z1 else None)
+        for near, unpinned, sizes in charts:
+            pic = near.crop((i,j,i+width+1,j+801))
+            textures(pic, out, name, unpinned.crop((i,j,i+width+1,j+801)) if z+800==z1 else None, sizes)
         # The stand-in mesh shows where the near square, and so the real road, is not loaded.
         (out / (name+'.rgb')).write_bytes(np.asarray(image.crop((i,j,i+width+1,j+801)))[::5,::5].tobytes())
         cells[key] = dict(name=name, coverage=box, bounds=list(box), buildings=[], roofs=[], trees=[],

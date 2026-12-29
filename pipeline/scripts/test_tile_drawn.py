@@ -33,9 +33,25 @@ class Drawn(unittest.TestCase):
         tri, colour = np.concatenate(tri), np.concatenate(colour)
         cls.top = tri[((colour == ROAD).all(1) | (colour == WALK).all(1) | (colour == PALE).all(1))]
 
+    def all(self, kind):
+        return self.table['ga400'][kind]+self.table['i85'][kind]
+
+    def test_i_85_keeps_its_paint_where_the_mesh_does_not_draw_it(self):
+        length = lambda roads: sum(sh.LineString(r['pts']).length for r in roads)
+        for kind, sub, raised in (('lines', None, False), ('ramps', 'link', True)):
+            i85, ga400 = ([road(p, sub=sub, raised=raised) for p in self.table[k][kind] if sh.LineString(p).length > 60] for k in ('i85', 'ga400'))
+            self.assertTrue(i85 and ga400)
+            self.assertLess(length(undrawn(i85)), .1*length(i85))
+            self.assertGreater(length(undrawn(i85, False)), .9*length(i85))
+            self.assertLess(length(undrawn(ga400, False)), .1*length(ga400))
+        # The bake puts it back in the two images that go with the Low mesh.
+        bake = inspect.getsource(tile_strip._bake)
+        self.assertIn('for i85 in (True,False)', bake)
+        self.assertIn('((near,(512,800)),(nearest,(1152,)))', bake)
+
     def test_no_road_is_left_out_without_the_real_one_in_its_place(self):
         seen = 0
-        for pts in self.table['lines']+self.table['ramps']:
+        for pts in self.all('lines')+self.all('ramps'):
             line = sh.LineString(pts)
             for s in np.arange(1, line.length-1, 10):
                 p = line.interpolate(s)
@@ -52,19 +68,19 @@ class Drawn(unittest.TestCase):
         sys.path.append(str(Path(__file__).parent.parent/'prototypes/ga400'))
         import decks
         import drawn
-        self.assertEqual(self.table['lines'], drawn.lines())
-        self.assertEqual(self.table['ramps'], drawn.raised())
+        for road in ('ga400', 'i85'):
+            self.assertEqual(self.table[road], dict(lines=drawn.lines(road), ramps=drawn.raised(road)))
         self.assertEqual(self.table['decks'], [d.ring.round(2).tolist() for d in decks.load()])
 
     def test_a_drawn_bridge_goes_and_its_ends_stay(self):
-        pts = np.array(max(self.table['lines'], key=lambda q: sh.LineString(q).length))
+        pts = np.array(max(self.all('lines'), key=lambda q: sh.LineString(q).length))
         a, b = (2*p-q for p, q in ((pts[0], pts[1]), (pts[-1], pts[-2])))
         out = undrawn([road([a, *pts, b])])
         self.assertTrue(out)
         self.assertLess(sum(sh.LineString(r['pts']).intersection(sh.LineString(pts)).length for r in out), 10)
 
     def test_a_raised_ramp_goes_and_the_road_beneath_it_stays(self):
-        pts = max(self.table['ramps'], key=lambda q: sh.LineString(q).length)
+        pts = max(self.all('ramps'), key=lambda q: sh.LineString(q).length)
         self.assertEqual(undrawn([road(pts, sub='link')]), [])
         self.assertEqual(undrawn([road(pts)]), [road(pts)])
         # The road beneath may be a ramp too, on the same line in either order.
@@ -79,7 +95,7 @@ class Drawn(unittest.TestCase):
         self.assertEqual(undrawn(roads), roads)
 
     def test_everything_else_stays_as_it_was(self):
-        pts = np.array(max(self.table['lines'], key=lambda q: sh.LineString(q).length))
+        pts = np.array(max(self.all('lines'), key=lambda q: sh.LineString(q).length))
         m = pts[len(pts)//2]
         across = road([m-(60, 60), m+(60, 60)]) if np.abs(np.diff(pts[len(pts)//2-1:len(pts)//2+1], axis=0)@[1, 1]).max() < 20 else road([m-(60, -60), m+(60, -60)])
         others = [road(pts, 'secondary'), road(pts, sub='link'), across, road([(0, 0), (90, 0)]), road([(0, 0), (90, 0)], 'primary', raised=True)]
@@ -97,7 +113,7 @@ class Drawn(unittest.TestCase):
     def test_the_far_image_and_the_stand_in_mesh_keep_every_road(self):
         bake = inspect.getsource(tile_strip._bake)
         self.assertIn("(name+'.rgb')).write_bytes(np.asarray(image.crop(", bake)
-        self.assertIn('far = image.copy()', bake)
+        self.assertIn('image, nearest = near.copy(), near.copy()', bake)
         self.assertIn('pic = near.crop(', bake)
 
 

@@ -5,22 +5,29 @@ from pathlib import Path
 import shapely as sh
 
 _table = json.loads(Path(__file__).with_name('tile_drawn.json').read_text())
-LINES = sh.union_all([sh.LineString(p) for p in _table['lines']]).buffer(4)     # within a lane of the mapped centreline
-RAMPS = sh.union_all([sh.LineString(p) for p in _table['ramps']]).buffer(2)
+
+
+def _near(*names):
+    """The drawn main roads, within a lane of the mapped centreline, and the drawn ramps."""
+    return tuple(sh.union_all([sh.LineString(p) for name in names for p in _table[name][kind]]).buffer(wide) for kind, wide in (('lines', 4), ('ramps', 2)))
+
+
+# Low has no raised I-85, and High's third and fourth squares use Low's mesh.
+DRAWN = {True: _near('ga400', 'i85'), False: _near('ga400')}
 DECKS = sh.union_all([sh.Polygon(p) for p in _table['decks']])
 ALONG = 25          # metres. A road that only crosses under one keeps its paint, GA 13 at its shallow angle too
 
 
-def undrawn(roads):
+def undrawn(roads, i85=True):
     """The mapped roads without the parts drawn as raised roads. Order and every other road stay the same."""
-    out = []
+    out, (lines, ramps) = [], DRAWN[i85]
     # A ramp on the ground that follows a flyover is another road, and keeps its paint.
-    flyovers = sh.union_all([sh.LineString(r['pts']).intersection(RAMPS).buffer(4, cap_style='flat')
+    flyovers = sh.union_all([sh.LineString(r['pts']).intersection(ramps).buffer(4, cap_style='flat')
                              for r in roads if r['cls'] == 'motorway' and r['sub'] == 'link' and r['raised']])
     for r in roads:
         line, hide = sh.LineString(r['pts']), None
         if r['cls'] == 'motorway':
-            along = [g for g in sh.get_parts(line.intersection(RAMPS if r['sub'] == 'link' else LINES)) if g.length > ALONG]
+            along = [g for g in sh.get_parts(line.intersection(ramps if r['sub'] == 'link' else lines)) if g.length > ALONG]
             if r['sub'] == 'link' and not r['raised']:
                 along = [q for g in along for q in sh.get_parts(g if g.intersection(flyovers).length <= ALONG else g.difference(flyovers))]
             hide = sh.union_all(along).buffer(.05) if along else None
