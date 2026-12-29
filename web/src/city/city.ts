@@ -1672,6 +1672,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       revision: () => bridge.streetHeight.revision,
       height: (x,z) => bridge.streetHeight.at(x,z,'ground'),
     }, (x,z) => {
+      if (z >= bridge.mask[3]) return !!(mosaic?.areas.has('east-s1') || eastFar?.shows('east-s1'));
       for (const {bounds:b} of bridge.runtime.railAreas.values())
         if (x>=b.minX && x<=b.maxX && z>=b.minZ && z<=b.maxZ) return true;
       return false;

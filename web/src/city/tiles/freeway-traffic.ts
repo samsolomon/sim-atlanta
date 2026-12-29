@@ -1,6 +1,6 @@
 import { Line, type P2 } from '../../vignette/geom';
 import type { TrafficCourse } from '../road-traffic';
-import { streetPlan, streetBounds, type StreetPlan } from './street';
+import { streetFade, streetPlan, streetBounds, type StreetPlan } from './street';
 import paths from './freeway-paths.json';
 
 // The shared I-85 trunk reports 204,000 vehicles/day. Allocate the 84,100
@@ -35,11 +35,17 @@ export function freewayPlan(source: Pick<StreetPlan,'revision'|'target'|'height'
       bounds:{...streetBounds,minZ:-11320,maxX:3520,maxZ:-6340},
       hostOpacity(x,z) {
         // Only the two I-85 carriageways extend onto this part of East S1.
-        return z < -6340 ? Math.min(1,Math.max(0,(west+90-x)/90)) : 1;
+        if (x <= west || z >= -6340 || z < streetBounds.maxZ || !drawn(x,z)) return 1;
+        // Hand off only the share that the strip can draw at this distance.
+        const focus = source.target();
+        const replacement = streetFade('high',Math.hypot(x-focus.x,z-focus.z),false);
+        return 1 - replacement*Math.min(1,(x-west)/90);
       },
       tread(course,s,x,z) {
         // Both East S1 forms use the same viaduct. Elsewhere use the lane
         // only on the published road mesh. Coarse cells carry ground paint.
+        // null means no viaduct. Only undefined may fall back to paint.
+        if (z >= streetBounds.maxZ && !drawn(x,z)) return null;
         if (z < streetBounds.maxZ && z >= streetBounds.minZ &&
             x <= streetBounds.maxX && !drawn(x,z)) return undefined;
         const y = levels.get(course)!;

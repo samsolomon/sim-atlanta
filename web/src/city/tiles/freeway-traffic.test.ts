@@ -46,7 +46,7 @@ it('follows the drawn grade on both sides of the seam and continues past the out
 
 it('keeps the same car and headlight pool crossing z −6500, then follows a changed surface',()=>{
   let sharp=true;
-  const street=freewayPlan({...source,revision:()=>Number(sharp)},()=>sharp);
+  const street=freewayPlan({...source,revision:()=>Number(sharp)},(_,z)=>z>=streetBounds.maxZ || sharp);
   const hourly={weekday:Array(24).fill(.05774),weekend:Array(24).fill(.05774)};
   const layer=new RoadTraffic({quality:'high',fleet:'connector',hourly,street,roadHeight:()=>0,
     city:{bounds:streetBounds} as TerrainCity},[],0,1,'fixture');
@@ -134,4 +134,45 @@ it('fits the joint High handover with all body batches and both distances',()=>{
       }
     }
   } finally {for(const layer of layers) layer.dispose();}
+});
+
+it('hands off only the passenger share in range and never seats a car on a missing East S1 deck',()=>{
+  let mounted=true;
+  const focus={x:600,z:-5800};
+  const street=freewayPlan({...source,target:()=>focus},(_,z)=>z<streetBounds.maxZ || mounted);
+  const lane=street.courses[0], {line}=lane;
+  const i=line.pts.findIndex(([x])=>x>1910);
+  const [x,z]=line.pts[i];
+  expect(z).toBeGreaterThan(-6500);
+  const hourly={weekday:Array(24).fill(.05774),weekend:Array(24).fill(.05774)};
+  const host={...lane,dailyFlow:200000,truckShare:.5,semiShare:.5,fadeStartM:0};
+  const layer=new RoadTraffic({quality:'high',fleet:'connector',hourly,street,roadHeight:()=>0,
+    city:{bounds:{...streetBounds,maxZ:-5700}} as TerrainCity},[host],48,1,'East S1');
+  const stock=(layer as unknown as {slots:ReturnType<typeof slotsFor>}).slots;
+  const hostCar=stock.find(s=>s.lane===host && s.kind==='sedan')!;
+  const replacement=stock.find(s=>s.lane===lane)!;
+  function opacity(car:typeof hostCar) {
+    for(const s of stock) s.threshold=1;
+    car.threshold=0;
+    car.phase=line.cum[i];
+    layer.update(Date.UTC(2026,0,1),1);
+    const mesh=(layer.group.children as InstancedMesh[]).find(m=>m.count);
+    return mesh?.geometry.attributes.tripOpacity.getX(0) ?? 0;
+  }
+  try {
+    expect(opacity(hostCar)).toBe(1);
+    expect(opacity(replacement)).toBe(0);
+    focus.x=x-1160;focus.z=z;
+    expect(opacity(hostCar)).toBeCloseTo(.5);
+    expect(opacity(replacement)).toBeCloseTo(.5);
+    focus.x=1850;focus.z=-6380;
+    expect(opacity(hostCar)).toBe(0);
+    expect(opacity(replacement)).toBe(1);
+    for(const kind of ['box','semi']) expect(opacity(stock.find(s=>s.lane===host && s.kind===kind)!)).toBe(1);
+    mounted=false;
+    expect(opacity(replacement)).toBe(0);
+    expect(street.through!.hostOpacity(x,z)).toBe(1);
+    mounted=true;
+    expect(opacity(replacement)).toBe(1);
+  } finally {layer.dispose();}
 });

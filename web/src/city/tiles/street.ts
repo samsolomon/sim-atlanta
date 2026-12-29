@@ -23,7 +23,7 @@ export interface StreetPlan {
   through?: {
     bounds: typeof streetBounds;
     hostOpacity(x:number,z:number): number;
-    tread(course:TrafficCourse,s:number,x:number,z:number): number | undefined;
+    tread(course:TrafficCourse,s:number,x:number,z:number): number | null | undefined;
   };
   seed: number;
   ratio: number;

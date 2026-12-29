@@ -1065,7 +1065,8 @@ export class RoadTraffic {
             alpha = streetFade(this.opts.quality,Math.hypot(c.x-focus.x,c.z-focus.z),isTruck(slot.kind));
             if (!alpha) continue;
           }
-          if (allowStreet && !street && through) {
+          // The through deal has no trucks to take over from the host.
+          if (allowStreet && !street && through && !isTruck(slot.kind)) {
             alpha = through.hostOpacity(c.x,c.z);
             if (!alpha) continue;
           }
