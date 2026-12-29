@@ -181,6 +181,34 @@ class GroundTest(unittest.TestCase):
             far_files(out, '0-41-27', None)
             self.assertEqual([p.name for p in out.iterdir()], ['800.coarse'])
 
+    def test_the_financial_center_court_is_level_at_296_and_moves_nothing_else(self):
+        """The lobby glass of web/scripts/tiles/roads/afc-facade.ts starts at 296.3 m, 0.6 m in to 3 m out from the wall."""
+        full = json.loads(tile_ground.TABLE.read_text())
+        bare = dict(full, runs=[r for r in full['runs'] if r['id'] != 'Financial Center court'])
+        self.assertEqual(len(full['runs'])-len(bare['runs']), 1)
+        afc = json.loads((Path(__file__).parents[1]/'prototypes/ga400/afc.json').read_text())
+        west, east = (np.array(afc['towers'][2]['ring'][k]) for k in (2, 1))
+        long = np.hypot(*(east-west))
+        along = (east-west)/long
+        out = np.array([along[1], -along[0]])
+        left, top = 2100, -10450
+        x, z = np.meshgrid(np.arange(81), np.arange(61))
+        for ground in (2990+x*0, 2940+(x+2*z) % 90):               # flat, and rough from 294 to 303 m
+            before = np.rint(correct(ground.astype(float), left, top, bare))
+            after = np.rint(correct(ground.astype(float), left, top, full))
+            for u in np.linspace(long/6-.9, long-9, 60):
+                for d in np.linspace(-.6, 3, 13):
+                    at = west+along*u+out*d-(left, top)
+                    self.assertAlmostEqual(sample(after, *at)/10, 296, delta=.05)
+            j, i = np.nonzero(after != before)
+            self.assertTrue(len(j))
+            spots = np.c_[left+5*i, top+5*j]-west
+            self.assertTrue((np.abs(spots@along-long/2) < long/2+12).all() and (np.abs(spots@out) < 12).all())
+        # It stays clear of every road and track, so their levels cannot move.
+        court = sh.LineString([p[:2] for p in full['runs'][-1]['points']]).buffer(full['runs'][-1]['reach']+tile_ground.DIAGONAL)
+        for r in bare['runs']:
+            self.assertGreater(court.distance(sh.LineString([p[:2] for p in r['points']])), 0, r['id'])
+
     def test_bare_steps_stay_behind_the_strip_switch(self):
         """The cuts leave steps up to 10 m. Their walls (step c) empty the list before the strip can open."""
         flags = (Path(__file__).parents[2]/'web/build-flags.ts').read_text()

@@ -30,6 +30,9 @@ FAR = {'Red': ('RED', [[(-8106, -12000)]]*2),
 # Bare steps the cuts leave, as stations. The road owner's walls empty this list.
 UNWALLED = [['Mainline banks', 1350, 1750], ['Lenox Road', 2550, 2750]]
 OPEN = 1190                          # the median is open track from here to the strip edge
+# The sunken court in front of the Financial Center's lobby: COURT, COURT_DEPTH and COURT_EAST in
+# web/scripts/tiles/roads/afc-facade.ts. The survey puts it at 295.9 to 296.3.
+COURT, COURT_DEPTH, COURT_EAST, COURT_BAYS = 296, 3, 9, 6
 NORTH, EAST, PAST = -11300, 3500, 20  # the strip's edges, and how far a run that meets one carries on
 
 
@@ -53,6 +56,17 @@ def onward(points):
         return points
     a = p[:-1][np.hypot(*(p[:-1]-b)[:, :2].T) >= 5][-1]
     return [*points, b+(b-a)/np.hypot(*(b-a)[:2])*PAST]
+
+
+def court():
+    """The middle of the level court, west to east along the South Tower's north wall, 0.2 m high for UNDER."""
+    ring = json.loads((HERE/'afc.json').read_text())['towers'][2]['ring']
+    west, east = np.array(ring[2]), np.array(ring[1])
+    long = np.hypot(*(east-west))
+    along = (east-west)/long
+    out = np.array([along[1], -along[0]])
+    # Ends are square, so carry on 4 m to seat the nodes of the cells that cross each end.
+    return [(*(west+along*u+out*(COURT_DEPTH-.2)/2), COURT+.2) for u in (long/COURT_BAYS-.9-4, long-COURT_EAST+4)]
 
 
 def main(path, sha):
@@ -82,6 +96,7 @@ def main(path, sha):
     for i, side in enumerate(('west', 'east')):
         add(f'Red median {side}', 'set', TRACK, [(x, z, min(y, float(np.interp(-z, north, level))))
                                                  for x, z, y in cut(tracks['RED'][i], median[0][1], median[-1][1])])
+    add('Financial Center court', 'set', 8.4, court(), 1.8)
     rails = [dict(id=f'{name} {side} {a}', points=[[round(v, 2) for v in p] for p in cut(tracks[key][i], a, b)])
              for name, (key, spans) in FAR.items() for i, side in enumerate(('west', 'east')) for a, b in spans[i]]
     source = {'track': {'commit': sha, 'sha256': hashlib.sha256(raw).hexdigest()},
