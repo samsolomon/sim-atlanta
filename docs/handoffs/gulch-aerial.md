@@ -68,5 +68,18 @@ asked box may be off. **None of the geometry drawn from them was checked.** The 
 | `docs/seventeenth-street.md` | 990 x 560 | 370 x 211 m | 374 x 211 m |
 | `docs/handoffs/sonnet-malls-lenox.md` | 1640 x 1575 | 684 x 656 m | 684 x 790 m |
 
-## Not checked yet
-- City stills (day, Low and High), `CHECK_STRIP_OFF=1` build and `pnpm review` wait for the Studio to come free.
+## Stills
+`docs/log/gulch-aerial/city-before-after.jpg`: City, Low and High, 2026-11-20 13:00, camera (-630, -385), bearing 0,
+tilt 20, 520 m, interface hidden. Another source to compare with:
+[Esri World Imagery of the same ground](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-84.399496,33.755609,-84.397225,33.758307&bboxSR=4326&imageSR=4326&size=1010,1200&format=jpg&f=image)
+(Nearmap, captured 2025-10-23; looked at only, not committed; the server returned the asked extent).
+
+The two southern lawns are mostly below the frame in these stills; `lawns-on-aerial.jpg` shows them.
+
+## Checks
+- `slab.test.ts` and `gulch-sections.test.ts` (39), `test_aerial.py` (2), and `CHECK_STRIP_OFF=1` `build:app` passed.
+
+## Not checked
+- Night stills (the change is flat ground paint), the full `pnpm test`, `pnpm test:perf`, and a phone.
+- Whether anything drawn from the over-wide doc links is misplaced.
+- The review is the lead's to run.
