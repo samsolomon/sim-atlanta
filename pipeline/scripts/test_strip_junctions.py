@@ -15,7 +15,7 @@ class JunctionPoolsTest(unittest.TestCase):
         # Build the 800 and 500 m leaves around the actual junctions. Only a single
         # triangle is needed per leaf to exercise the chart rewrite.
         lamps = json.loads(SPOTS.read_text())['lamps']
-        lights = [(x, z) for x, z, _ in lamps if any(
+        lights = [(x, z) for x, z, *_ in lamps if any(
             abs(x-u) < 100 and abs(z-v) < 100 for u, v in CORNERS)]
         self.assertEqual(len(lights), 22)
         origins = sorted({(x-dx, z-dz) for x, z in CORNERS
