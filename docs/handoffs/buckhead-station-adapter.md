@@ -16,7 +16,7 @@ each physical track, using a synthetic timetable offset and the existing
 berth shift. Both ends finish over 2.9 m inside each platform. The tests
 also compile the two station forms on both tiers, sample cut floors at
 the ends and centre of the Buckhead trench and at both Lenox portals,
-and check that the 174 m Lenox outline uses the measured track spacing
+and check that the 174 m Lenox outline uses the signed track spacing
 and mean railhead height at the platform normal.
 
 ## 29 December plan reviews
@@ -32,7 +32,8 @@ empty result after the last visible part clears the board. Keep the
 existing inferred rail elevations and furnish the camera with the same
 railhead used by the vehicles.
 
-The 17:30 bake is pending. Recheck published GTFS stop distances, drawn
-ground and the matched day/night High and Low stills once it and mounted
-station wiring are available. The adapter tests exercise the signed track
+The pre-bake timetable checks pass at every distinct stop distance in
+both directions, including Red short-turn patterns. The 17:30 bake is
+pending. Repeat the checks with its feed, then verify drawn ground and
+matched day/night High and Low City stills when station wiring is mounted. The adapter tests exercise the signed track
 fixture and station output independently of terrain admission.

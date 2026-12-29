@@ -1,11 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
+import type { RoutesFile } from '../../model/types';
+import { Schedule } from '../../sched/engine';
+import { railInputs } from '../../testing/rail-inputs';
+import type { TransportRun } from '../../terrain/transport-data';
 import { CAR_GAP, CAR_LENGTH } from '../../vignette/cq400';
-import { Line, pointInRing } from '../../vignette/geom';
-import { northCar } from '../midtown-marta-rail';
+import { Line, pointInRing, type P2 } from '../../vignette/geom';
+import axes from '../fixtures/north-axes-study.json';
+import rows from '../fixtures/midtown-rail.json';
+import { northCar, northLinePaths, northLineTracks } from '../midtown-marta-rail';
 import { berthShift } from '../trains';
 import { branchBerths, branchGhost, branchYields, drawBranchStation } from './buckhead-station-adapter';
 import { frames, sites } from './buckhead-stations';
 import { branchLine, branches, railSection } from './buckhead-track';
+import { mains, shortTurns } from './north-track';
 import { collect, railLocator } from './station-kit';
 
 const sitesToTest = [
@@ -81,4 +90,43 @@ it('places the Lenox outline at the mean railhead and uses its true normal spaci
     expect(outline.lengthM).toBe(174);
     expect(outline.stops).toEqual(['marta:stop:906827', 'marta:stop:908717']);
   }
+});
+
+const data = resolve(__dirname, '../../../public/data');
+const staged = railInputs(data, ['ga/routes.json', 'ga/timetable.json', 'ga/vehicle-types.json']);
+
+it.skipIf(!staged).each(sitesToTest)('fits six cars at every published %s call', (id, branch, stops) => {
+  const read = (name: string) => JSON.parse(readFileSync(resolve(data, 'ga', name + '.json'), 'utf8'));
+  const rf: RoutesFile = read('routes');
+  const schedule = new Schedule(rf, read('timetable'), read('vehicle-types'));
+  const origin = { lon: -84.3916, lat: 33.7539 };
+  const brookwood = northLineTracks(rows['brookwood-station'] as TransportRun[], -5700);
+  const r16 = northLineTracks(axes.map(a => ({ name: a.name, pts: a.pts as P2[] })), -6500);
+  const lines = brookwood.map((line, i) => branchLine(new Line([...line.pts, ...r16[i].pts.slice(1),
+    ...mains[i].pts.slice(1)]), branch, i));
+  const paths = rf.paths.filter(p => p.routeId === 'marta:route:' + branch);
+  const runs = northLinePaths({ paths }, origin, lines);
+  for (const [pathId, run] of shortTurns({ paths }, origin, lines)) runs.set(pathId, run);
+  const directions = new Set<number>();
+
+  for (const { id: pathId } of paths) {
+    const calls = stops.flatMap(stop => schedule.stopDistances(pathId, 'marta:stop:' + stop));
+    if (!calls.length) continue;
+    const run = runs.get(pathId)!;
+    expect(run, pathId).toBeDefined();
+    directions.add(run.dir);
+    const berths = branchBerths(pathId, run, (path, stop) => schedule.stopDistances(path, stop));
+    expect(berths.map(b => b.stopS), pathId).toEqual(calls);
+
+    const length = 6 * CAR_LENGTH + 5 * CAR_GAP;
+    for (const stop of calls) {
+      const centre = stop + berthShift(stop, length, berths);
+      for (const s of [centre - length / 2, centre + length / 2]) {
+        const pose = northCar(run, s)!;
+        expect(pose, pathId).not.toBeNull();
+        expect(Math.abs(frames[id].local(pose.x, pose.z)[0]), pathId).toBeLessThan(sites[id].half);
+      }
+    }
+  }
+  expect(directions).toEqual(new Set([-1, 1]));
 });
