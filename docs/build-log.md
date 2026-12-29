@@ -8205,3 +8205,11 @@ The overhead check cleared more than three million samples of the deck top on ea
 From the Connector, the concrete in front of the department store looks continuous. The round apron is at 274.50 m. The service lane behind the store leads to a second platform at 271.85 m. Its north end falls another 4.40 m to meet the lower road. Five samples on the underside of the ramp still caught the hillside on Low. Moving the cut two metres to the next grid line cleared all five without adding a triangle.
 
 The apartment and the store, including the curved platform, cost 2,701 triangles on Low and 13,027 on High. From 1,150 m away their two simpler shapes use 134 between them. The cinema marquee goes from navy to dim teal after sunset. Its lights have to remember their separate colours even if the city first opens at half past midnight, when every lamp in the cinema is off.
+
+## 2026-12-28 · A hillside behind the camera
+
+[Before](log/atlantic-deck/ne-before.png) · [After](log/atlantic-deck/ne-after.png) · [Measurements and camera](handoffs/atlantic-deck.md#northeast-camera)
+
+At 150 m from the garage the phone frame cost 1,798,598 triangles. The visitor build without the deck already used 1,793,440. One reason was a 2.8 km wide stretch of Brookwood Station behind the viewer. A sphere large enough to contain that much ground reached all the way into the picture.
+
+Testing the actual boxes of the ground and tree batches saved 362,508 triangles in eight draws. The same shot now takes 1,436,090. Comparing the two frames pixel by pixel, only the counter in the corner changed. We kept the shadows because a tree behind the camera can still throw its shadow into view.

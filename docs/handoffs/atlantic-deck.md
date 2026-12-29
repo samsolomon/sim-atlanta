@@ -1,6 +1,43 @@
 # Atlantic Station deck · #1370 · 2026-12-28
 
-The Atlantic deck builder owns integration on `samsolomon/atlantic-deck`. The first price used prototype `b9be090d9` on `61dccba22`. The working branch now builds from `ea623a812`, including the independent 171 correction. Visitors get the off build. Set `CITY_ATLANTIC_DECK=1` for both `pnpm data:bake` and the dev server or build. Rebuild matching bakes when switching. CI's `CHECK_STRIP_OFF=1` checks the deck too.
+The Atlantic deck builder owns integration on `samsolomon/atlantic-deck`. The first price used prototype `b9be090d9` on `61dccba22`. The working branch now builds from `172d14837`, including the independent 171 correction and the cinema in #1388. Visitors get the off build. Set `CITY_ATLANTIC_DECK=1` for both `pnpm data:bake` and the dev server or build. Rebuild matching bakes when switching. CI's `CHECK_STRIP_OFF=1` checks the deck too.
+
+## Review and performance
+
+North/east `bcd6ce15c` includes the cinema merge resolution. Combined code `7cafeb196` includes the south side and the camera check. The existing sign mount, clock, light ranges and placeholders now come from main. Only the bottom of the cinema front changes on the deck. The bridge pier, cap and brace work is separate.
+
+Run `CITY_ATLANTIC_DECK=1 pnpm test:perf` to include the 150 m northeast row. This bakes and builds with the same flag. For an existing archive use the same flag with `--no-build`. The runner checks for the actual parking frame in the main pass. A plain visitor run skips this row and an explicit request with the switch off fails.
+
+### Northeast camera
+
+[Before](../log/atlantic-deck/ne-before.png) · [After](../log/atlantic-deck/ne-after.png) · 384 × 692, 28 December 2026 at 14:00 Eastern, `-341,-4465,-154,82,150`. The camera is at z −4592 looking south. The terrain north of it ends at −4900 and the winter tree batch at −4895. Their broad bounding spheres still touched the frustum. The tighter test skips the colour and ink draws for disjoint boxes while leaving shadow maps, picking and the ink registration intact. It follows the terrain mesh through a geometry swap and uses the instance bounds that the seasonal tree builder invalidates.
+
+| Settled frame | Triangles | Calls | Programs |
+| --- | ---: | ---: | ---: |
+| Main `172d14837`, deck off | 1,793,440 | 83 | 82 |
+| Integrated, before checking the row behind the camera | 1,798,598 | 89 | 82 |
+| With the bounds check | 1,436,090 | 81 | 82 |
+
+In the same session the only RGB differences were inside the performance overlay, x 42–125 and y 11–59. Terrain saved 166,916 triangles and seven instance draws saved 195,592 more. The ceiling is now 1,440,000. [#1390](https://github.com/samsolomon/sim-atlanta/issues/1390) covers the visitor case. The main frame had no shadow update. A forced refresh added 1,314,722 triangles in 93 calls. Two fully behind-camera house batches contributed 38,702 and 36,534 to the shadow map. An offscreen caster can shade a visible receiver, so those draws remain.
+
+### First integrated timing before the northeast cut
+
+Timed `2ae456581`, 20:03:36–20:14:58 Eastern, with the three approved models. Both program sweeps held at their ready counts of 82 and 97 with zero late compiles. Only the northeast triangle count missed its limit. Memory columns are MiB. A dash means the run did not sample that peak.
+
+| Camera | Triangles | Calls | Programs | Geometry | Geometry peak | Heap after GC | Heap peak |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| low-christmas-midtown | 1,492,519 | 75 | 82 | 163.3 | — | 298 | — |
+| low-atlantic-ne | 1,798,598 | 89 | 82 | 154.1 | 154.1 | 298 | 298 |
+| low-board | 1,546,049 | 358 | 81 | 118.7 | — | 288 | — |
+| high-visit | 6,271,056 | 511 | 98 | 248.3 | — | 409 | — |
+| high-board-april | 6,250,866 | 445 | 94 | 215.3 | — | 355 | — |
+| high-night-board | 5,817,155 | 495 | 95 | 215.4 | — | 356 | — |
+| low-north | 1,505,230 | 104 | 82 | 153.4 | — | 323 | — |
+| low-zoomout | 1,567,133 | 104 | 82 | 122 | — | 290 | — |
+| low-east-walk | 1,291,487 | 67 | 82 | 186.9 | 187.2 | 338 | 344 |
+| high-east-walk | 3,150,467 | 85 | 97 | 283 | 285.3 | 429 | 435 |
+
+The full audit on this build cleared 3,073,904 slab samples per tier. The 150 m audit cleared 3,210,999 slab, frame and platform samples per tier. Existing ground audit hits elsewhere remain. The gallery below shows this build.
 
 ## Complete footprint and Lab integration
 
@@ -150,6 +187,13 @@ The following intervals are from the local execution log. The timed price and th
 | North and east review snapshot | 18:37:30–18:37:31 |
 | Combined close audit after the soffit correction | 18:54:45–18:55:45 |
 | After the 171 merge, 14 tests per flag state | 19:56:40–19:56:45 |
+| Cinema integration and rerun after the two shared fixes | 19:58:11–19:58:49, 19:59:01–20:03:33 |
+| First integrated timing, including archive staging | 20:03:36–20:14:58 |
+| Initial bounds experiment, stopped before capture | 20:15:01–20:15:40 |
+| Main loading frame and settled repeat | 20:15:45–20:16:18, 20:16:32–20:17:12 |
+| Owner probes, first during load and then settled | 20:17:52–20:18:02, 20:18:05–20:18:44 |
+| Rebased off build, tests, bake and matched northeast proof | 20:19:38–20:20:56 |
+| Rebased production archive, negative flag check and 90 focused tests | 20:21:54–20:22:14 |
 
 The north and east snapshot `aee65d910` passed TypeScript and 32 focused tests. The south extension `0b443a984` reproduces the combined tree exactly. On the combined City the 150 m audit found zero intersections at both tiers. Each tier sampled 3,073,904 points on the two slabs, 132,583 on the garage frame and 4,512 on the store platform including its underside. Five Low contacts had remained after the first cut. Carrying it 2 m north to z −4280 aligned it with a terrain grid line. The correction used the same triangle and buffer counts.
 
