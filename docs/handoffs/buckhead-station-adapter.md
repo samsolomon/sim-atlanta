@@ -5,7 +5,7 @@
 The rail integration owner can call `drawBranchStation`, `branchYields`,
 `branchGhost` and `branchBerths` from `tiles/buckhead-station-adapter.ts`.
 All three geometry consumers share the signed `railSection` in integration
-base `db388e242`. Pass the local alignment reference height to `branchGhost`.
+base `b50f8ada1`. Pass the local alignment reference height to `branchGhost`.
 Append `branchBerths` to the Lindbergh berths after projecting each pattern
 onto its own running track. The adapter keeps the input path and timetable
 metres intact.
@@ -14,9 +14,8 @@ The berth windows end 3 m inside the 160 m Buckhead and 174 m Lenox
 platforms. The regression tests put a 141.9 m consist on each direction of
 each physical track, using a synthetic timetable offset and the existing
 berth shift. Both ends finish over 2.9 m inside each platform. The tests
-also compile the two station forms on both tiers, sample cut floors every metre in the Buckhead trench and every 0.5 m
-at both Lenox portals,
-and check that the 174 m Lenox outline uses the signed track spacing
+also compile the two station forms on both tiers, sample cut floors every
+metre in the Buckhead trench and every 0.5 m at both Lenox portals, and check that the 174 m Lenox outline uses the signed track spacing
 and mean railhead height at the platform normal. The cut floors sample
 at least 0.120 m below the lower rail bed at Buckhead and 0.188 m below it
 at Lenox.
@@ -41,7 +40,16 @@ railhead used by the vehicles.
 
 The pre-bake timetable checks pass at every distinct stop distance in
 both directions, including Red short-turn patterns. The six Buckhead
-and four Lenox call positions left at least 3.0 m at the nearest end. The 17:30 bake is
-pending. Repeat the checks with its feed, then verify drawn ground and
-matched day/night High and Low City stills when station wiring is mounted. The adapter tests exercise the signed track
-fixture and station output independently of terrain admission.
+and four Lenox call positions left at least 3.0 m at the nearest end.
+The adapter tests exercise the signed track fixture and station output
+independently of terrain admission. Repeating the berth check on the
+17:30 packet remains pending.
+
+The proof sheets show High day and night, then Low day and night.
+The isolated renderer uses the existing station study scenery and lamps,
+with the signed grade, adapter and a CQ400 posed from the graded-car module.
+It ran in a private Chrome under the Studio lock in under 45 seconds.
+Mounted City ground, lighting and residency checks belong to the combined
+rail sweep.
+
+[Buckhead proof](../log/buckhead-rail-adapter/buckhead-signed-proof.jpg) · [Lenox proof](../log/buckhead-rail-adapter/lenox-signed-proof.jpg)
