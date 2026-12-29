@@ -1,0 +1,75 @@
+// Standalone browser check. Run node web/scripts/tiles/traffic-clipping.mjs under the Studio lock.
+import {createServer} from 'vite';
+import {open,sleep} from './cdp.mjs';
+import {fileURLToPath} from 'node:url';
+let browser,server;
+process.once('SIGTERM',async()=>{await browser?.close();await server?.close();process.exit(124)});
+try{
+  server = await createServer({
+    root: fileURLToPath(new URL('../../',import.meta.url)),
+    configFile: false,
+    define: { __CITY_STRIP__: 'true' },
+    server: { host:'127.0.0.1', port:0, open:false },
+    plugins: [{
+      name: 'clip-probe',
+      configureServer(s) {
+        s.middlewares.use((req,res,next)=>{
+          if (req.url !== '/clip') return next();
+          res.setHeader('Content-Type','text/html');
+          res.end('<body style="margin:0"></body>');
+        });
+      },
+      resolveId(id) { if (id === '/clip-three.js') return fileURLToPath(new URL('clip-three.js',import.meta.url)); },
+      load(id) { if (id.endsWith('/clip-three.js')) return "export * from 'three'"; },
+    }],
+  });
+  await server.listen();
+  browser=await open();
+  await browser.send('Page.navigate',{url:server.resolvedUrls.local[0]+'clip'});await sleep(550);
+  const probe = async () => {
+    window.__CITY_STRIP__=true;window.__CITY_STRIP_TEST__=true;
+    const {MidtownArterialTraffic}=await import('/src/city/midtown-arterial-traffic.ts');
+    const {Line}=await import('/src/vignette/geom.ts');
+    const T=await import('/clip-three.js');
+    const line=new Line([[0,-8000],[1000,-8000]]);
+    const course={line,roads:[{cls:'primary',pts:line.pts,name:'fixture'}],speedMps:10,truckShare:0,dailyFlow:450};
+    const hourly={weekday:Array(24).fill(.08),weekend:Array(24).fill(.08)};
+    const plane=new T.Plane(new T.Vector3(0,0,1),6500);
+    const street={seed:1,ratio:1,courses:[course],revision:()=>0,height:()=>4,target:()=>({x:500,z:-8000})};
+    const clippingPlanes=[plane,...[1,2,3].map(()=>new T.Plane(new T.Vector3(1,0,0),5000))];
+    const layer=new MidtownArterialTraffic({quality:'high',hourly,street,clippingPlanes},[]);
+    layer.slots[0].phase=500;layer.update(Date.UTC(2026,0,1),0);
+    const scene=new T.Scene(),renderer=new T.WebGLRenderer({preserveDrawingBuffer:true});
+    renderer.setSize(400,240);renderer.localClippingEnabled=true;document.body.append(renderer.domElement);
+    scene.add(layer.group,new T.HemisphereLight(0xffffff,0xeeeeee,2));
+    const camera=new T.PerspectiveCamera(38,400/240,.1,80);
+    const mesh=layer.group.children.find(m=>m.count);
+    // Move the same body across the edge, then move the host clipping plane past it.
+    const snap=(z,edge)=>{
+       plane.constant=edge;mesh.instanceMatrix.array[14]=z;mesh.instanceMatrix.needsUpdate=true;
+       camera.position.set(503,7,z+9);camera.lookAt(500,4.8,z);
+       renderer.render(scene,camera);
+       const gl=renderer.getContext(),pixels=new Uint8Array(400*240*4);gl.readPixels(0,0,400,240,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+       let n=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]||pixels[i+1]||pixels[i+2])n++;return n;
+    };
+    const pixels=[snap(-6000,6500),snap(-6000,5000),snap(-8000,9000),snap(-8000,6500)];
+    const {RoadTraffic}=await import('/src/city/road-traffic.ts');
+    const signals=[{key:'probe',axis:0,s:500}];
+    const opts={quality:'high',hourly,clippingPlanes,roadHeight:()=>4,city:{bounds:{minX:-1000,maxX:3500,minZ:-6500,maxZ:800}},fleet:'midtown'};
+    const hostCourse={...course,line:new Line([[0,-6000],[1000,-6000]]),signals,fadeEndM:12};
+    const host=new RoadTraffic(opts,[hostCourse],12,1,'host');
+    scene.add(host.group);host.update(Date.UTC(2026,0,1),1);
+    renderer.compile(scene,camera);
+    const before=renderer.info.programs.length;
+    const pair=new RoadTraffic({...opts,street:{...street,courses:[{...course,signals}]}},[hostCourse],12,1,'pair');
+    scene.add(pair.group);pair.update(Date.UTC(2026,0,1),1);
+    renderer.compile(scene,camera);
+    return [...pixels,before,renderer.info.programs.length,pair.heads.length];
+  };
+  const result=await browser.evaluate('('+probe.toString()+')()');
+  console.log(result,browser.logs.slice(-6));
+  const [host,clipped,street,kept,before,after,heads] = result;
+  if (before !== after || heads !== 2) throw Error('Signal shader variants changed');
+  if (host < 100 || clipped !== 0 || street !== kept || kept < 100) throw Error('Wrong host clipping');
+
+}finally{await browser?.close();await server?.close()}
