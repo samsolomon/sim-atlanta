@@ -87,6 +87,10 @@ describe.each(['low', 'high'] as const)('Lenox parked cars, %s', tier => {
       if (names.length > 40) for (let step = 1; step < 9; step++) expect(names.slice(step).filter((b, k) => b === names[k]).length / (names.length - step), `every ${step}`).toBeLessThan(.65);
     }
   });
+  it('keeps rare cars rare', () => {
+    // In a lot without the common SUV, the Wrangler once took that whole share: 17% of the mall.
+    for (const body of ['offroadSuv', 'electricHatch', 'electricSuv']) expect(cars.filter(c => c.body === body).length / cars.length, body).toBeLessThan(.12);
+  });
   it('draws the shapes its place on the strip gives it', () => {
     expect([...new Set(cars.map(c => c.body))].sort()).toEqual(siteShapes(tier, 1).sort());
   });
