@@ -8174,8 +8174,10 @@ still drew 2,798,745 triangles in 75 calls. The phone has the final say on the p
 
 ### 2026-12-28 · The malls stood on a lawn
 
-![Lenox Square before and after](log/mall-paving/lenox.jpg)
+![The paving outlines before and after the correction](log/mall-paving/outlines.jpg)
 
-Both Buckhead malls rose straight out of grass. The bake inferred parking from mapped aisles, inside a box that ended just south of Phipps Plaza, so Phipps had about 800 m² of lot paint and 67,000 m² of lawn, some of it under the buildings. We traced the two sites on a public aerial and let its near infrared band find the planting. The first try followed every tree crown and left the paving with a moth-eaten edge, so rows of street trees are now one bed that runs to the kerb: 61 beds instead of 166.
+Both Buckhead malls rose straight out of grass. The bake inferred parking from mapped aisles, inside a box that ended just south of Phipps Plaza, so Phipps had about 800 m² of lot paint and 67,000 m² of lawn, some of it under the buildings. We traced the two sites on a public aerial and let its near infrared band find the planting. The first try followed every tree crown and left the paving with a moth-eaten edge, so rows of street trees are now one bed that runs to the kerb.
 
-The paint goes on after the ground is shaped, so no height moves and no triangle is added. The images even shrank by 17 KB.
+The outlines were also wrong, and looked fine. Asked for 700 m of ground in a square picture, the image server sent 842 m, because it keeps square pixels in degrees, and said nothing. Everything was right at the middle of the mall and up to 66 m out at its ends. We noticed only when motorway ramps drifted off the same kind of picture. The script now compares the edges it gets with the edges it asked for.
+
+The paint goes on after the ground is shaped, so no height moves and no triangle is added. The images even shrank by 32 KB.
