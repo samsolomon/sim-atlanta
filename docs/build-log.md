@@ -8234,6 +8234,11 @@ The paint goes on after the ground is shaped, so no height moves and no triangle
 [Before and after the turn](handoffs/brookwood-row-cull.md) · [Low corner](log/brookwood-cull/low-after.jpg)
 
 Looking south from 20th Street, the camera still drew the ground north of Brookwood and more than a thousand winter trees behind it. The sphere around the whole row reached the picture. Testing a tighter box saved 362,508 triangles and eight draws on Low. Turn back through the corner and the ground returns between bearings −97° and −93°. At 23 stops on each setting, all 46 pairs of forced shadow passes matched.
+## 2026-12-29 · The Pinnacle Lot is a lot again (Refs #1403)
+
+The ground north of the Atlantic Station deck had no mapped land cover, so City drew it as an olive field. It is asphalt with three tennis courts. A small painter on the Brookwood south ground map now draws it, about 21,000 m², traced from the 2023 NAIP flight and checked against the 2025 one. The surprise: the mapped service drive already ran round the lot's west, north and east kerbs, which made a check on the outline that does not come from any aerial.
+
+![The outline on two flights](log/pinnacle-lot/outlines.jpg)
 ### 2026-12-28 · GA 400 gets real lanes without a single extra draw
 
 [Before and after](log/ga400-road/mainline-before-after.jpg) · [Night and wide](log/ga400-road/mainline-night-wide.jpg) · [Handoff](handoffs/ga400-main-road.md)
