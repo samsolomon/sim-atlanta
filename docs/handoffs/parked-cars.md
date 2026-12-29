@@ -14,25 +14,43 @@ Branch `samsolomon/parked-cars`. **Lenox's cars are wired into the Buckhead stri
 
 ## Downtown, live
 
-Branch `samsolomon/parked-cars-downtown`. The 34 plain boxes on three roofs are now kit cars, in the same stalls. [Day](../log/parked-cars/downtown-day.jpg) · [Night](../log/parked-cars/downtown-night.jpg)
+Branch `samsolomon/parked-cars-catalogue` (step 2, PR 1). The 34 cars on three garage roofs are dealt from every approved car model. Step 1 (#1430) put the first kit cars there.
 
-- **How.** Each roof lists its taken stalls and calls `appendParkedCars`, which writes the cars into the building's own mesh. Both tiers get the same cars, from High's shapes. No pickup appears: the painted stalls are 4.9 m long and the F-150 is 5.9 m.
-- **Low cost, measured** against main 455481577, clock frozen, settled median. No draws or programs added, geometry +0.1 or 0.2 MB, heap within 1 MB. The scripts grow by 3.7 KB gzipped.
+[Close, day](../log/parked-cars/downtown-close-day.jpg) · [Close, night](../log/parked-cars/downtown-close-night.jpg) · [As visitors see it, day](../log/parked-cars/downtown-day.jpg) · [Night](../log/parked-cars/downtown-night.jpg) · [Every parked body beside its road model](../log/parked-cars/light-bodies.jpg)
 
-| Low view | Main | With the cars | Added | Ceiling |
+### Adding a car
+
+1. Add one entry to `web/src/vignette/road-catalogue.ts`: how it is built, its size, its paints and its kind (car, SUV, large, pickup, van or truck). Give a rare car a `weight` under 1.
+2. Run `pnpm data:cars` and commit `web/src/city/parked-outlines.json`. `pnpm data:bake` runs it too. A test fails if the file is stale.
+
+The car now parks in every baked lot it fits. Without step 2 it still parks, as its Low road body. City traffic keeps its own shares in `traffic-bodies.ts`, so a new entry does not join traffic. Every new entry reshuffles which car is in which stall.
+
+### How it works
+
+- **The deal.** Cars 35%, SUVs 38%, large 13%, pickups 12%, vans 2%, and the models of a kind share its part. Each stall gets the car furthest behind its share. The Landmark has 11 models among 16 cars, International Garage 9 among 10, Peachtree International 8 among 8. Four of the 34 are Tacomas.
+- **Light bodies.** `parked-measure.ts` reads an outline off the Low road model: length, width, axles, roof, glass, lamps, grille and bed. It then checks the light body against the model: height within 10 cm along the car (a step may stand 15 cm off), ends within 10 cm, sides within 6 cm, glass all round, no holes, 150 triangles at most. Seven outlines drawn by hand are kept. Seven are measured. The work van fails the check, so it would park as its road body, but it is too long for every current lot.
+- **Longer cars.** A car fits if it is no longer than the paint plus `nose` (0.15 m of the bare deck between paired rows) plus `tail` (0.45 m into the aisle, or none where a parapet is close). On 4.9 m stalls that lets in the Tacoma and the Tahoe and leaves out the F-150. Tests check that no two cars touch and no bumper corner reaches a parapet.
+- **Triangles a car.** Measured bodies are 108 to 144, hand-drawn ones 114 to 144. A road body is 364 to 454, or 994 for the F-150.
+
+### Cost on Low
+
+Measured against main deab445a4, clock frozen, settled median. No draws or programs added; geometry the same to 0.1 MB, heap within 1 MB, scripts +1.6 KB gzipped.
+
+| View | Main | This branch | Change | Ceiling |
 | --- | ---: | ---: | ---: | ---: |
-| International garages, `400,-640,0,55,300` | 1,021,474 | 1,025,278 | +3,804 | 1,070,000 |
-| The Landmark, `950,-705,0,50,150` | 1,002,201 | 1,003,973 | +1,772 | 1,050,000 |
-| Centennial Park opening shot | 1,077,838 | 1,081,655 | +3,817 | 2,060,000 |
-| Full board | 1,595,904 | 1,599,757 | +3,853 | 2,060,000 |
+| International garages, `400,-640,0,55,300` | 1,024,192 | 1,024,116 | -76 | 1,070,000 |
+| The Landmark, `950,-705,0,50,150` | 1,003,973 | 1,003,989 | +16 | 1,050,000 |
+| Centennial Park opening shot | 1,081,093 | 1,081,011 | -82 | 2,060,000 |
+| Full board | 1,599,757 | 1,599,665 | -92 | 2,060,000 |
 
-- **The first two views were over 2.06M on main** until #1424 culled the rows off screen. It also added both to `test:perf`.
-- **The Atlantic deck,** off for visitors, has its six High-only sedans swapped too. [Before and after](../log/parked-cars/atlantic-deck.jpg). Dark cars are hard to see in its shade.
-- **The strip-off scan** now lets `parked-cars.ts` and `parked-forms.ts` into the visitor build. It still rejects the instanced drawer, the near form and Lenox's list.
-- **The other 266** downtown cars are old sedans and wait for the Low culls (#1418).
-- **Deploy:** `pnpm data:bake`, then a `web/dist` rebuild.
+### Still to know
 
-Cameras: International Garage `482,-624,270,35,150`, Peachtree International `333,-674,0,30,150`, The Landmark `952,-722,210,40,150`, Atlantic deck `-370,-4465,165,70,150`.
+- **Not looked at:** the Atlantic deck, off for visitors, has its six High-only cars dealt the same way. Its tests pass, but [its picture](../log/parked-cars/atlantic-deck.jpg) shows step 1's cars. No phone was used.
+- **Seen, not changed:** from 45 m, closer than visitors can get, a few dark dashes show along the white Tacoma's bed rail. The Landmark's aisles are drawn only 1.7 m wide.
+- **Next:** Lenox from the catalogue (PR 2: 3 shapes on Low, up to 10 on High if the join budget and 98 programs allow, neighbouring lots with different sets), then the 266 old sedans on ten decks (#1418).
+- **Deploy:** `pnpm data:bake`, which now runs `pnpm data:cars` first, then a `web/dist` rebuild. No new data download.
+
+Cameras: International Garage `482,-624,270,35,150`, Peachtree International `333,-674,0,30,150`, The Landmark `952,-722,210,40,150`. Close, on a dev server with `&dev&mindist=20`: `451.4,-628,270,50,75`, `318,-700,0,45,87`, `960,-731,210,50,45`.
 
 ## On the strip
 
