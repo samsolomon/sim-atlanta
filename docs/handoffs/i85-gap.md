@@ -32,3 +32,6 @@ Against the join's 27,732 spare Low triangles: this takes 3,911 if East S1 is ch
 
 ## Deploy
 `sections.ts` changed, so the staged ground bake is stale: `pnpm data:bake`, then rebuild `web/dist`. No data pipeline change and no worker change.
+
+## Aerial reference
+[USGS NAIP, flown 7–8 October 2023](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?bbox=-84.3735,33.8094,-84.3675,33.8130&bboxSR=4326&imageSR=3857&size=1200,864&format=jpg&f=image) (public domain; linked, not committed). It shows both directions on one wide viaduct over this stretch, and no creek under it that I could see.
