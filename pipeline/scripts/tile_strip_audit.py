@@ -79,9 +79,11 @@ def audit(root, original):
     shared = {k:arrays(spec)['idx'] for k,spec in index['shared'].items()}
     # Pinned DEM checkpoints on the 5 m grid. The North Line and
     # surface above Lenox must not collapse onto an assumed rail bed.
+    # The hill put back over the southwest mouth lifts (2920,-10050) by .1. The caps in the
+    # northeast mouth lower the two nodes there by .1 and .2.
     probes = {(2655,-8660):276.3, (2670,-8675):276.5, (3145,-10205):283.5,
-              (2920,-10050):277.4, (2915,-10055):277.4, (3355,-10325):280.7,
-              (3345,-10340):280.8, (2030,-7615):259.7, (2140,-10585):290.8}
+              (2920,-10050):277.5, (2915,-10055):277.4, (3355,-10325):280.6,
+              (3345,-10340):280.6, (2030,-7615):259.7, (2140,-10585):290.8}
     pairs = joins = 0
     edges = {}
     for row in index['rows']:

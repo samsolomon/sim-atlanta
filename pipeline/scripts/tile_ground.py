@@ -34,12 +34,14 @@ def correct(world, left, top, table=None):
     """Return a corrected copy of a decimetre grid with 5 m nodes from (left, top).
 
     `set` runs seat the ground and the lowest claim wins. `cap` runs only cut ground that would
-    show through a deck. Within `clear` metres of any run, the bank beside it comes down only as
+    show through a deck. `fill` runs put ground back that a civil reservation dug out: they only
+    raise, and every road and track wins over them. Within `clear` metres of any run, the bank beside it comes down only as
     far as it takes to keep every cell off the tread or bed, so a cutting keeps its slope.
     Ends are square, so a run never reaches into the span or bank beyond it.
     """
     table = table or json.loads(TABLE.read_text())
     seat, cap = (np.full(world.shape, np.inf) for _ in range(2))
+    fill = np.full(world.shape, -np.inf)
     lanes = []
     for run in table['runs']:
         axis, level = dense(run['points'])
@@ -53,13 +55,16 @@ def correct(world, left, top, table=None):
         tree = cKDTree(axis)
         inside, target = claim(tree, level-UNDER, np.c_[left+5*i.ravel(), top+5*j.ravel()], run['reach'])
         where = j.ravel()[inside], i.ravel()[inside]
+        if run['mode'] == 'fill':
+            np.maximum.at(fill, where, target)
+            continue
         np.minimum.at(cap if run['mode'] == 'cap' else seat, where, target)
         lanes.append((tree, level, run['clear']+STEP, lo, hi))
-    fixed = np.where(np.isfinite(seat), seat, world)
+    # Caps first: ground that a cap brings back down was never raised.
+    fixed = np.minimum(np.where(np.isfinite(seat), seat, np.maximum(world, fill)), cap)
     if (fixed-world).max() > RAISE:
         j, i = np.unravel_index(np.argmax(fixed-world), world.shape)
         raise ValueError(f'Ground raised {(fixed-world).max()/10:.1f} m at {left+5*i}, {top+5*j}')
-    fixed = np.minimum(fixed, cap)
     for lane in lanes:
         clear(fixed, left, top, *lane)
     return fixed
@@ -81,8 +86,10 @@ def seats(x, z, table=None):
             continue
         tree = cKDTree(axis)
         inside, target = claim(tree, level-UNDER, nodes[near], run['reach'])
-        top[near[inside]] = np.minimum(top[near[inside]], target)
-        (deck if run['mode'] == 'cap' else seat)[near[inside]] = True
+        # Ground that is put back carries nothing, so it has no level to hold.
+        if run['mode'] != 'fill':
+            top[near[inside]] = np.minimum(top[near[inside]], target)
+            (deck if run['mode'] == 'cap' else seat)[near[inside]] = True
         still[near[tree.query(nodes[near], distance_upper_bound=reach*1.001)[0] <= reach]] = False
     return tuple(a.reshape(np.shape(x)) for a in (top, seat & ~deck, still))
 
@@ -200,11 +207,21 @@ def far_ids(cols):
             or (i % cols % 10 == 0 and i//cols % 10 == 0)]
 
 
+def filled(cols, x, z, table):
+    """A leaf's inner nodes under a `fill` run. City covers a tunnel with that ground, so the far mesh keeps it too."""
+    i, j = (a.ravel() for a in np.meshgrid(np.arange(1, cols-1), np.arange(1, 160)))
+    kept = np.zeros(len(i), bool)
+    for run in table['runs']:
+        if run['mode'] == 'fill':
+            kept |= covers(cKDTree(dense(run['points'])[0]), np.c_[x+5.*i, z+5.*j], run['reach'])[0]
+    return set((j[kept]*cols+i[kept]).tolist())
+
+
 def far_mesh(leaf, x, z, table=None):
     """A leaf's own far mesh where the shared one would cover an open track, or None.
 
     The shared mesh keeps one inner height every 50 m, so it can stand metres above a cutting. This
-    adds the ground nodes around each covered stretch, then lowers inner nodes by the little that is
+    adds the ground nodes around each covered stretch and on any hill put back over a tunnel, then lowers inner nodes by the little that is
     left. The rim is shared with the next leaf at every detail and never moves. Decimetres.
     """
     table = table or json.loads(TABLE.read_text())
@@ -217,6 +234,7 @@ def far_mesh(leaf, x, z, table=None):
         return None
     ids, flat = set(far_ids(cols)), leaf.ravel()
     start = len(ids)
+    ids |= filled(cols, x, z, table)
     while True:
         order = np.array(sorted(ids))
         mesh = Delaunay(np.c_[order % cols, order//cols])
