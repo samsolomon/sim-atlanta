@@ -21,8 +21,7 @@ const steel = '#b0ae9f';
 const deckEdge = '#89939a';
 const soffit = '#747e85';
 const depth = 1.15;
-const highwaySouth = -9770.1487;
-const highwayNorth = -9877.841;
+const highwayIds = new Set([38985794, 197137408]);
 const highwayDeckWidth = 11.8;
 const highwayDeckShift = -1.15;
 // Retain the unrounded R16 crest plus 0.12 m at the cut. The four-decimal
@@ -70,6 +69,11 @@ function sampleAt(points: ProfilePoint[], z: number): ProfilePoint {
   return [x + f * (u - x), z, y + f * (h - y)];
 }
 
+const [highwaySouth, highwayNorth] = /* @__PURE__ */ highwayBounds();
+function highwayBounds() {
+  const spans = nsRoute.flatMap(route => route.bridges).filter(([id]) => highwayIds.has(id));
+  return [Math.max(...spans.map(([, south]) => south)), Math.min(...spans.map(([, , north]) => north))];
+}
 const highway = (z: number) => highwayNorth <= z && z <= highwaySouth;
 // Avoid evaluating the survey in strip-off builds.
 const spanEdges = /* @__PURE__ */ makeEdges();
@@ -150,7 +154,7 @@ export function drawBuckheadNsFar(body: Draw, surface: Draw = body) {
 export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, detail: P2 | null = [2795, -9825]) {
   const sleepers: ((sink: Draw, centre: P2) => void)[] = [];
   for (const [side, route] of nsRoute.entries()) {
-    const points = simplify(route.points, spanEdges, .16, .18);
+    const points = simplify(route.points, spanEdges, .16, .075);
     const { line, sample } = frame(points);
     const at = (s: number) => s === 0
       ? section({ ...sample(0), y: southBed[side] - datum }, false, southTangent[side])
@@ -160,7 +164,7 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
       const a = at(line.cum[i - 1]), b = at(line.cum[i]);
       const z = (points[i - 1][1] + points[i][1]) / 2;
       const onHighway = route.bridges.some(([id,south,north]) =>
-        (id === 38985794 || id === 197137408) && north <= z && z <= south);
+        highwayIds.has(id) && north <= z && z <= south);
       if (onHighway) band(body, a, b, -w, w, 0, ballast);
       else {
         const bridge = route.bridges.some(([, south, north]) => north <= z && z <= south);
@@ -181,7 +185,7 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
     for (const [id, south, north] of route.bridges) {
       const crossing = route.points.filter(([, z]) => north <= z && z <= south);
       const span = frame(crossing);
-      const highwaySpan = id === 38985794 || id === 197137408;
+      const highwaySpan = highwayIds.has(id);
       if (!highwaySpan) for (const [s, back] of [[0, -1], [span.line.length, 1]] as const) {
         const p = span.sample(s);
         const x = p.x + p.dx * back * .8, z = p.z + p.dz * back * .8;
@@ -225,7 +229,7 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
   const lo = -highwayDeckWidth / 2 + highwayDeckShift, hi = highwayDeckWidth / 2 + highwayDeckShift;
   const deckSection = (s: number) => {
     const p = sample(s);
-    return section({ ...p, y: p.y - .12 }, false);
+    return section({ ...p, y: 278.92 - datum - .12 }, false);
   };
   for (let i = 1; i < points.length; i++) slab(body, deckSection(line.cum[i - 1]),
     deckSection(line.cum[i]), lo, hi, true);
@@ -244,15 +248,15 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
   return drawSleepers;
 }
 
-/** Low's local overlay uses the resident ribbon height. Evicting the
- * overlay leaves the same continuous ballast and bridge shape underneath. */
+/** Low's local overlay clears the resident ribbon and follows the fitted
+ * ground grade through crests the coarse ribbon leaves to the atlas. */
 export function drawBuckheadNsLowDetail(body: Draw, eye: P2, radius = 325) {
   const far = nsFarSections();
   const datumAt = (p: ReturnType<ReturnType<typeof frame>['sample']>) => ({
-    ...p, y: sampleAt(far, p.z)[2] - datum,
+    ...p, y: Math.max(p.y, sampleAt(far, p.z)[2] - datum),
   });
   for (const route of nsRoute) {
-    const { line, sample } = frame(simplify(route.points, spanEdges, .16, .18));
+    const { line, sample } = frame(simplify(route.points, spanEdges, .16, .075));
     const at = (s: number) => section(datumAt(sample(s)), s === line.length);
     const close = (p: {x: number; z: number}) => Math.hypot(p.x - eye[0], p.z - eye[1]) < radius;
     for (let i = 1; i < line.cum.length; i++) {
