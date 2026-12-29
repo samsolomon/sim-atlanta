@@ -56,6 +56,40 @@
       "instances": 45005
     }
   },
+  "low-international-garages": {
+    "_doc": "North from the International garages with trains running.",
+    "tier": "low",
+    "viewport": "a16",
+    "at": "2026-12-28T14:00:00-05:00",
+    "query": "&cam=400,-640,0,55,300&speed=0&weather=clear&peak=1",
+    "peak": true,
+    "ceiling": {
+      "triangles": 1070000,
+      "calls": 220,
+      "geometryMB": 210,
+      "geometryPeakMB": 210,
+      "heapAfterGcMB": 370,
+      "heapPeakMB": 400
+    },
+    "target": {}
+  },
+  "low-the-landmark": {
+    "_doc": "The Landmark, looking north from the shortest visitor orbit with trains running.",
+    "tier": "low",
+    "viewport": "a16",
+    "at": "2026-12-28T14:00:00-05:00",
+    "query": "&cam=950,-705,0,50,150&speed=0&weather=clear&peak=1",
+    "peak": true,
+    "ceiling": {
+      "triangles": 1050000,
+      "calls": 220,
+      "geometryMB": 210,
+      "geometryPeakMB": 210,
+      "heapAfterGcMB": 370,
+      "heapPeakMB": 400
+    },
+    "target": {}
+  },
   "low-atlantic-ne": {
     "_doc": "Atlantic Station at 150 m, looking across 20th with Brookwood Station behind the camera. The settled count on 172d14837 was 1,793,440 triangles.",
     "tier": "low",
