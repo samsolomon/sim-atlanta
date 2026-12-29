@@ -63,15 +63,17 @@ Checked against `railSection` at `a0ab9aad3`: both stations build and the heads 
 
 | Form, measured | Buckhead Low / High | Lenox Low / High |
 | --- | ---: | ---: |
-| Far | 74 / 74 | 68 / 68 |
+| Far | 114 / 114 | 68 / 68 |
 | Near | 1,538 / 3,132 | 774 / 1,654 |
 | Approved near price | 1,570 / 3,180 | 776 / 1,662 |
 
+**Far forms count against the Low handover ledger:** 182 triangles for both stations, 114 at Buckhead and 68 at Lenox. Buckhead was 74 until 29 December 2026, when the coordinator approved its five pyramid roofs in the far form. Half of the added 40 have no area, because a slope is stored as a four-cornered face, but they count. The pyramids stand where the [aerial of 23 October 2025](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/20/419404/278547) shows them. Their glass bands and slope heights are estimated. No draw is added.
+
 | View | Triangles, Low / High |
 | --- | ---: |
-| Join, Lindbergh, strip-wide | 142 / 142 |
+| Join, Lindbergh, strip-wide | 182 / 182 |
 | Buckhead station | 1,606 / 3,200 |
-| Lenox | 848 / 1,728 |
+| Lenox | 888 / 1,768 |
 | Phipps and GA 400 mid-strip, both near | 2,312 / 4,786 |
 
 A test holds both stations to the approved price. The pooled light had taken Buckhead 64 / 180 over it. The saving came from mullion faces pressed against opaque glass and doubled triangles on flat vault ends, so nothing visible was removed.
@@ -102,7 +104,7 @@ Run through the bake's own `correct` on the archived ground, the bed hides none 
 
 [Before and after, City, High and Low, January, July and night](../log/buckhead-stations/portals.webp). Before is the strip ground on main now. After is a trial bake with all three changes, on which the strip audit and its tests pass. Both use a review-only hook, the track owner's rounded rails and stand-in ballast, and neither is the packet that will ship.
 
-The Lab sheets still show the old portals. The closed Lenox Lab views, `form=far` and `before`, draw their own dark faces again, with a test. Full checks ran at `0cdf2c389`: rail-kit 144 of 144, City tiles and strip 159 passed and 8 skipped, strip-off app build clean. On the bed, both station test files (20 tests) and the rail-kit type check pass. The train test caught my first lid, which was straight and cut through the curved track.
+The Lab sheets still show the old portals. The closed Lenox Lab views, `form=far` and `before`, draw their own dark faces again, with a test. CHECKS_HERE The train test caught my first lid, which was straight and cut through the curved track.
 
 ## Near and far, and the season
 

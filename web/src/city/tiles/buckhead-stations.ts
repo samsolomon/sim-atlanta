@@ -38,6 +38,12 @@ export const sites = {
       { u0: 72, u1: 155, v: 9.3, roof: y(303.3) },
       { u0: 155, u1: 177, v: 9.3, roof: y(307.2) },
     ],
+    // Pyramid roofs from the aerial, four over the platform and one on the
+    // Peachtree pavilion. Glass band and slope heights are estimated.
+    pyramids: [
+      ...[3.8, 20.7, 39.2, 59.2].map(u => ({ u, half: 5.8, cover: 0, band: 1.3, rise: 2.7 })),
+      { u: 166, half: 5.2, cover: 2, band: 1.1, rise: 1.7 },
+    ],
   },
   lenox: {
     route: 'GOLD', name: 'Lenox', half: 87, stops: ['906827', '908717'],
@@ -166,7 +172,6 @@ function drawBuckhead(face: Face, rail: RailSection, high: boolean) {
     for (const v of high ? [-3, 3] : []) k.box(u - .3, u + .3, v - .3, v + .3, floor(u), under, concrete, { top: false });
     k.sheet(u + 1.5, u + 2.8, -2.4, 2.4, under - .03, '#fff0cf', 40);
   }
-  for (const u of [3.8, 20.7, 39.2, 59.2]) k.pyramid(u, 0, 5.8, bays.roof, 1.3, 2.7, metal, '#d9cfae');
   // Flat-roofed concourse to Peachtree and the pavilion on the street.
   for (const [a, b] of [[72, 95], [95, 136], [136, 155]]) {
     k.box(a, b, -box.v, box.v, u => head(u) + 5.2, box.roof - .5, '#a9a294', { top: false, sides: [0, 2] });
@@ -184,7 +189,7 @@ function drawBuckhead(face: Face, rail: RailSection, high: boolean) {
   k.box(155, 177, -9.6, 9.6, street.roof - 1.8, street.roof, pale, { top: brown, under: true });
   for (const u of [156, 166, 176]) for (const v of [-8.8, 8.8]) k.box(u - .4, u + .4, v - .4, v + .4, walk, street.roof - 1.8, concrete, { top: false });
   for (const u of [157.5, 174.5]) for (const v of [-6, 0, 6]) k.sheet(u - .5, u + .5, v - .5, v + .5, street.roof - 1.83, '#fff0cf', 50);
-  k.pyramid(166, 0, 5.2, street.roof, 1.1, 1.7, metal, '#d9cfae');
+  for (const p of s.pyramids) k.pyramid(p.u, 0, p.half, s.covers[p.cover].roof, p.band, p.rise, metal, '#d9cfae');
 }
 
 /** Everything at Lenox above the bore. The underground outline draws the
@@ -315,8 +320,10 @@ export function drawFar(face: Face, id: SiteId, rail: RailSection) {
   }
   for (const [i, c] of s.covers.entries()) {
     const base = i ? line(c.u0, c.u1, soffit + .3) : c.roof - .3;
-    k.box(c.u0, c.u1, -c.v, c.v, base, c.roof, concrete, { top: i === 2 ? metal : brown, sides: i === 0 ? [0, 1, 2, 3] : [0, 2, i === 1 ? 3 : 1], under: i === 0 });
+    k.box(c.u0, c.u1, -c.v, c.v, base, c.roof, concrete, { top: brown, sides: i === 0 ? [0, 1, 2, 3] : [0, 2, i === 1 ? 3 : 1], under: i === 0 });
   }
+  // The same tips, on one slope from the roof with no glass band.
+  for (const p of s.pyramids) k.pyramid(p.u, 0, p.half, s.covers[p.cover].roof, 0, p.band + p.rise, metal, glass);
 }
 
 /** Ground to hold below each hard surface. Applying these to the packed

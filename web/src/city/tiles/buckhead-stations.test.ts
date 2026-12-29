@@ -100,14 +100,30 @@ it('carries both walks at least 4.9 m over the highway', () => {
 
 it('prices both forms inside the sheets Sam approved', () => {
   const count = (id: SiteId, form: 'near' | 'far', high: boolean) => collect(f => drawStation(f, id, rails(), form, high));
-  const caps = { buckhead: [1570, 3180], lenox: [776, 1662] };
+  // Near on Low and High, then far. Buckhead's far form has the five pyramids.
+  const caps = { buckhead: [1570, 3180, 114], lenox: [776, 1662, 100] };
   for (const id of ids) {
     const far = count(id, 'far', false).triangles;
     const near = [false, true].map(high => count(id, 'near', high));
     console.log(id, 'far', far, 'near', near.map(n => n.triangles).join(' / '), 'vertices', near.map(n => n.colour.length).join(' / '));
-    expect(far).toBeLessThanOrEqual(100);
+    expect(far).toBeLessThanOrEqual(caps[id][2]);
     near.forEach((n, i) => expect(n.triangles).toBeLessThanOrEqual(caps[id][i]));
   }
+});
+
+it('keeps all five Buckhead pyramids, at one height, near and far', () => {
+  const tips = (form: 'near' | 'far', high: boolean) => {
+    const out = new Set<string>();
+    drawStation((...f) => {
+      const p = f.slice(0, 4) as [number, number, number][];
+      // A slope repeats its tip.
+      for (let i = 0; i < 4; i++) if (p[i][1] > 300.4 - datum && p[i].every((v, k) => v === p[(i + 1) % 4][k])) out.add(p[i].map(v => v.toFixed(2)).join());
+    }, 'buckhead', rails(), form, high);
+    return [...out].sort();
+  };
+  expect(tips('near', true).length).toBe(5);
+  expect(tips('near', false)).toEqual(tips('near', true));
+  expect(tips('far', false)).toEqual(tips('near', true));
 });
 
 it('moves with the rails and rejects a missing track', () => {
