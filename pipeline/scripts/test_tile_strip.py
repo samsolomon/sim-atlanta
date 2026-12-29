@@ -15,7 +15,7 @@ from PIL import Image
 import shapely as sh
 import numpy as np
 
-from tile_footprints import beyond_mouth, restore, UPTOWN, PLAZA, WINGS, ANNEX, plaza_box
+from tile_footprints import beyond_mouth, spans_mouth, SPAN_BASE, restore, UPTOWN, PLAZA, WINGS, ANNEX, plaza_box
 from tile_reserves import crossed_bed, reserve, street_returns
 
 from tile_world import BOARD, coverage
@@ -89,15 +89,16 @@ class CivilBuildingTest(unittest.TestCase):
             pieces, log = restore({'id':key}, g, mask, mask.buffer(-2), [], masks)
             self.assertEqual(log['action'], 'over-tunnel')
             for poly,_ in pieces:
-                self.assertFalse(poly.intersects(portal.intersection(beyond_mouth()).union(platform)))
+                self.assertLess(poly.intersection(portal.intersection(beyond_mouth()).union(platform)).area, .01)
             return pieces
         core, = roofs(PLAZA, plaza_box(-52,-21,52,21))
         self.assertAlmostEqual(core[0].area, 2416.18, places=2)
         self.assertEqual(core[1], 379.2)
         self.assertTrue(core[0].contains(plaza_box(-12,-8,18,14)))
         west, = roofs(WINGS, plaza_box(-51,-19,-33,19))
-        east, = roofs(WINGS, plaza_box(32,-19,51,19))
-        self.assertEqual((west[1],east[1]),(324.2,323.8))
+        wing = roofs(WINGS, plaza_box(32,-19,51,19))
+        self.assertEqual((west[1],*{h for _,h in wing}),(324.2,323.8))
+        east = [sh.union_all([q for q,_ in wing])]
         # The wing carries on over the covered approach, to 3 m inside the mouth and no farther.
         inside = plaza_box(41,-14,47,14)
         self.assertTrue(portal.contains(inside))
@@ -108,6 +109,22 @@ class CivilBuildingTest(unittest.TestCase):
         self.assertEqual(sorted(h for _,h in annex), [291,295.6])
         self.assertEqual(annex[0][0].intersection(annex[1][0]).area,0)
         self.assertEqual(restore({'id':'other'},tunnel,mask,mask.buffer(-2),[],masks)[0],[])
+
+    def test_the_lenox_wing_bridges_both_track_openings(self):
+        # The real outlines around the northeast mouth, to 0.1 m.
+        wing = sh.Polygon([(3336.67,-10315.28),(3353.57,-10326.28),(3332.81,-10358.28),(3315.98,-10347.39)])
+        masks = {
+            'Lenox tunnel': sh.Polygon([(3336.9,-10305.0),(3358.7,-10318.9),(3340.8,-10347.2),(3305.0,-10325.0),(3305.0,-10305.0)]),
+            'Lenox eastPortal': sh.Polygon([(3342.1,-10346.8),(3339.2,-10344.5),(3337.8,-10342.3),(3337.1,-10339.7),(3337.2,-10337.1),(3338.4,-10333.8),(3346.7,-10321.1),(3348.8,-10319.5),(3350.4,-10318.8),(3353.0,-10318.3),(3354.8,-10318.5),(3357.3,-10319.3),(3365.0,-10324.1),(3365.0,-10361.2)])}
+        mask = sh.union_all(list(masks.values()))
+        pieces, _ = restore({'id':WINGS}, wing, mask, mask.buffer(-2), [], masks)
+        bridge, = (q for q,_ in pieces if spans_mouth(WINGS, q))
+        stands = sh.union_all([q for q,_ in pieces if not spans_mouth(WINGS, q)])
+        # Both tracks, 1.6 m either side, for the first 11 m inside the mouth. Only the bridge crosses them.
+        for out, back in (((3346.1,-10338.7),(3336.3,-10332.7)), ((3353.1,-10327.2),(3343.3,-10321.2))):
+            track = sh.LineString([out,back]).buffer(1.6, cap_style='flat')
+            self.assertGreater(track.intersection(bridge).area, 20)
+            self.assertLess(track.intersection(stands).area, .01)
 
     def test_street_paint_stops_at_the_track_bed(self):
         image = Image.new('RGB',(180,350),(93,95,102))
@@ -197,14 +214,21 @@ class CivilBuildingTest(unittest.TestCase):
         openings = [sh.geometry.shape(r['footprint']).intersection(beyond_mouth()) if r['part']=='eastPortal'
                     else sh.geometry.shape(r['footprint']) for r in json.loads((world/'reserves.json').read_bytes())
                     if r['site']=='Lenox' and r['part']!='tunnel']
-        levels = {}
+        levels, bridges = {}, []
         for ring,base,*_ in lenox['buildings']:
             poly = sh.Polygon([(x,z) for x,y,z in ring])
             if not plaza_box(-75,-21,53,32).covers(poly.centroid):
                 continue
-            self.assertFalse(poly.intersects(sh.union_all(openings)))
+            self.assertLess(poly.intersection(sh.union_all(openings)).area, .1)
+            if spans_mouth(WINGS, poly):
+                # Baked clear of the trains: over 6 m above both rails at the mouth, 280.96 m.
+                self.assertEqual(base, round(SPAN_BASE-323.8,2))
+                self.assertGreater(base+323.8-280.96, 6)
+                bridges.append(poly)
+                continue
             levels[round(ring[0][1]+323.8,1)] = (poly,base)
         self.assertEqual(sorted(levels),[291,295.6,323.8,324.2,379.2,385])
+        self.assertEqual(len(bridges),1)
         self.assertEqual(levels[385][1],55.4)
         self.assertTrue(levels[379.2][0].contains(levels[385][0]))
         bases = [p for h,(p,_) in levels.items() if h!=385]

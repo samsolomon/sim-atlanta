@@ -286,6 +286,18 @@ class GroundTest(unittest.TestCase):
             j, i = round((pz-top)/5), round((px-left)/5)
             self.assertGreater(after[j, i], 2830, (u, v))
 
+    def test_a_cap_over_the_fill_counts_before_the_raise_limit(self):
+        full = json.loads(tile_ground.TABLE.read_text())
+        left, top = 2850, -10120
+        world = np.full((30, 40), 2774.)
+        j, i = (-10055-top)//5, (2920-left)//5
+        world[j, i] = 2769                       # the fill alone would raise this node by more than RAISE
+        fixed = correct(world, left, top, full)
+        self.assertLess(fixed[j, i], 2777)       # under the west track's cap at 277.6 m
+        # Without a cap the limit still stops the bake.
+        with self.assertRaisesRegex(ValueError, 'Ground raised'):
+            correct(world, left, top, dict(full, runs=[r for r in full['runs'] if r['mode'] == 'fill']))
+
     def test_ga_13_runs_level_under_i_85(self):
         """Surveyed at 253.2 and 253.6 m on one side and 250.9 and 251.1 m on the other, with a 7 m bank left between."""
         full = json.loads(tile_ground.TABLE.read_text())

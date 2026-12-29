@@ -72,6 +72,17 @@ def beyond_mouth(length=60):
     return sh.Polygon([(a-(c-a),b-(d-b)),(c+(c-a),d+(d-b)),(c+(c-a)+(d-b)*n,d+(d-b)-(c-a)*n),(a-(c-a)+(d-b)*n,b-(d-b)-(c-a)*n)])
 
 
+# Between the lid's side walls, from 13 m inside the mouth, the tower spans both openings instead of standing in them.
+# Its underside is 6.1 m over the rails, just below the top of the portal's lid.
+SPAN = [(3333.21,-10334.76),(3343.85,-10317.47),(3353.22,-10323.23),(3342.58,-10340.52)]
+SPAN_BASE = 287.1
+
+
+def spans_mouth(key, piece):
+    """Whether a piece is the part of the east wing that bridges the two openings."""
+    return key == WINGS and sh.Polygon(SPAN).buffer(.1).covers(piece)
+
+
 def plaza_box(a, b, c, d):
     """Metres along and across the long facade from the centre of the office."""
     return sh.Polygon([(3300+.84*u+.542*v, -10315-.542*u+.84*v)
@@ -95,7 +106,10 @@ def lenox_roofs(key, g, reasons):
         yield core, 379.2
     elif key == WINGS:
         # The two detached ends share a single feature id.
-        yield clear, 324.2 if g.centroid.x < 3300 else 323.8
+        level = 324.2 if g.centroid.x < 3300 else 323.8
+        for part in (clear.difference(sh.Polygon(SPAN)), clear.intersection(sh.Polygon(SPAN))):
+            for q in polygons(part):
+                yield q, level
     else:
         # Only the two flat planes beside the west wing. The narrow
         # continuation over the platform is not a solid building.

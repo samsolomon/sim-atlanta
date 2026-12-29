@@ -60,11 +60,11 @@ def correct(world, left, top, table=None):
             continue
         np.minimum.at(cap if run['mode'] == 'cap' else seat, where, target)
         lanes.append((tree, level, run['clear']+STEP, lo, hi))
-    fixed = np.where(np.isfinite(seat), seat, np.maximum(world, fill))
+    # Caps first: ground that a cap brings back down was never raised.
+    fixed = np.minimum(np.where(np.isfinite(seat), seat, np.maximum(world, fill)), cap)
     if (fixed-world).max() > RAISE:
         j, i = np.unravel_index(np.argmax(fixed-world), world.shape)
         raise ValueError(f'Ground raised {(fixed-world).max()/10:.1f} m at {left+5*i}, {top+5*j}')
-    fixed = np.minimum(fixed, cap)
     for lane in lanes:
         clear(fixed, left, top, *lane)
     return fixed
