@@ -122,7 +122,7 @@ The only 2,681 changed RGB pixels lie in the performance overlay (x 42–350, y 
 
 [At the bridge, March 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7911702,-84.3927724&heading=244&pitch=2&fov=100) · [Looking toward the office base from Fowler](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7908171,-84.3932333&heading=270&pitch=2&fov=100) · [Market at the houses](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7901786,-84.3951478&heading=40&pitch=2&fov=100). See the [south survey](atlantic-deck-south.md) for the other angles.
 
-High City views on `a7e67d648`, 28 December 2026 at 14:00 and 22:00 Eastern, clear, 1440 × 900. The Yards and 171 models are temporary. Bridge shafts, caps and braces are separate work.
+High City views on `2ae456581`, 28 December 2026 at 14:00 and 22:00 Eastern, clear, 1440 × 900. The Yards and 171 models are temporary. Bridge shafts, caps and braces are separate work.
 
 | Camera | Day | Night |
 | --- | --- | --- |
@@ -188,7 +188,7 @@ The first window ran 15:16–15:32 Eastern. It stopped before the candidate nigh
 
 ## City review
 
-Captured in City with clear weather, 28 December 2026 at 14:00 and 22:00 Eastern, speed zero, 1440 × 900. The gallery now shows both sides of 17th with the two Lab replacements and the cinema. The office buildings at the bridge are temporary. For the north prototype without these models see commit `1e63b66dc`.
+Captured in City with clear weather, 28 December 2026 at 14:00 and 22:00 Eastern, speed zero, 1440 × 900. The gallery shows combined head `2ae456581` with the apartment `bdbe299de`, store `de2012e40` and cinema `0958a400e`. North and east are at `aa02e33e1`. The combined view includes the south extension and both sides of 17th Street. The office buildings at the bridge are temporary. For the north prototype without these models see commit `1e63b66dc`.
 
 | Camera and reference | Low day | Low night | High day | High night |
 | --- | --- | --- | --- | --- |
@@ -196,5 +196,11 @@ Captured in City with clear weather, 28 December 2026 at 14:00 and 22:00 Eastern
 | [20th, January 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.79400,-84.39560&heading=180&pitch=0&fov=100) `-397,-4438,-175,80,620` | ![north low-14](../log/atlantic-deck/low-14-north.jpg) | ![north low-22](../log/atlantic-deck/low-22-north.jpg) | ![north high-14](../log/atlantic-deck/high-14-north.jpg) | ![north high-22](../log/atlantic-deck/high-22-north.jpg) |
 | [Southeast aerial](https://atlanta.urbanize.city/sites/default/files/styles/1140w/public/2025-03/AMLI%20Atlantic%20Station%204.jpg) `-205,-4297,-84,78,820` | ![connector low-14](../log/atlantic-deck/low-14-connector.jpg) | ![connector low-22](../log/atlantic-deck/low-22-connector.jpg) | ![connector high-14](../log/atlantic-deck/high-14-connector.jpg) | ![connector high-22](../log/atlantic-deck/high-22-connector.jpg) |
 | [Market, January 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7941356,-84.3951046&heading=198&pitch=0&fov=95) `-341,-4465,-154,82,150` | ![corner low-14](../log/atlantic-deck/low-14-corner.jpg) | ![corner low-22](../log/atlantic-deck/low-22-corner.jpg) | ![corner high-14](../log/atlantic-deck/high-14-corner.jpg) | ![corner high-22](../log/atlantic-deck/high-22-corner.jpg) |
+| [Fowler, January 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7930111,-84.3938701&heading=215&pitch=8&fov=90) `-223,-4329,-91,74,190` | ![fowler low 14](../log/atlantic-deck/low-14-fowler.jpg) | ![fowler low 22](../log/atlantic-deck/low-22-fowler.jpg) | ![fowler high 14](../log/atlantic-deck/high-14-fowler.jpg) | ![fowler high 22](../log/atlantic-deck/high-22-fowler.jpg) |
+| [Lower driveway](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7927480,-84.3937983&heading=240&pitch=15&fov=80) `-201,-4283,-80,82,150` | ![drive low 14](../log/atlantic-deck/low-14-drive.jpg) | ![drive low 22](../log/atlantic-deck/low-22-drive.jpg) | ![drive high 14](../log/atlantic-deck/high-14-drive.jpg) | ![drive high 22](../log/atlantic-deck/high-22-drive.jpg) |
+| [Store platform, January 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7922335,-84.3936031&heading=270&pitch=22&fov=100) `-194,-4248,-115,80,185` | ![platform low 14](../log/atlantic-deck/low-14-platform.jpg) | ![platform low 22](../log/atlantic-deck/low-22-platform.jpg) | ![platform high 14](../log/atlantic-deck/high-14-platform.jpg) | ![platform high 22](../log/atlantic-deck/high-22-platform.jpg) |
+| [Cinema in August 2023](https://commons.wikimedia.org/wiki/File:Atlantic_Station_Cinema.jpg) and [at dusk](https://hines-assets.s3.amazonaws.com/documents/Atlantic-Station-Leasing-Deck.pdf#page=5) `-430,-4390,0,70,160` | ![regal low 14](../log/atlantic-deck/low-14-regal.jpg) | ![regal low 22](../log/atlantic-deck/low-22-regal.jpg) | ![regal high 14](../log/atlantic-deck/high-14-regal.jpg) | ![regal high 22](../log/atlantic-deck/high-22-regal.jpg) |
+
+The cinema starts on the same 276.25 m plane as the shops. The arch glass glows faintly after dark. The navy marquee changes to dim teal until midnight. The colour and closing time are estimates. The front shares one light draw across three independent ranges for the lamps, screen and lobby. Its placeholder follows the lower entrance instead of carrying the crest across the marquee.
 
 On the earlier north prototype the ground audit recorded 255,077 samples on the new top per tier with zero penetrations. The full board still has unrelated hits. Ten focused checks and ten bake and replay tests passed, along with the web type check. The Brookwood South bake grew from 1,813 to 1,827 KiB Low and 3,860 to 3,901 KiB High. The baked triangle deltas agree with the isolated cuts.
