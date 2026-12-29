@@ -13,6 +13,10 @@ Branch `samsolomon/ga400-joins`, one commit for each change. Strip only, so visi
 
 **Estimated:** stripes, crash cushions, taper lengths and the bank's slope.
 
-**Not checked:** a phone, a moving approach, street-level photos of the gores, and draw counts in City.
+**Not checked:** a phone, a moving approach, and street-level photos of the gores.
+
+**Low, measured in City with the road on.** At the tightest place, where the strip meets the east squares, 1,497,251 triangles become 1,497,840 (589 more, 2,160 under the cap). Draws stay at 208 of 220 and memory peaks at 97.8 of 100 MiB. Nothing was refused.
 
 **Deploy:** needs the strip bake, pack, pin and a `web/dist` rebuild.
+
+**Open, for bake 3: the ground inside the north tunnel mouths.** The two Buckhead bores open at z −8106.2 and −8106.6. The ground is 0.14 to 0.31 m below the bed at the lip, then climbs inside: 1.1 to 2.1 m above the bed at 3.5 m in, 2.3 to 3.6 m at 5 m and 3.8 to 5.1 m at 7 m. The opening is 5.12 m high. For bake 2 the bores get a dark back wall about 1 m inside each mouth. To open the full 7 m, cut the ground row at z −8100 from x 2135 to 2150, renew the two hashes for square 0/40/30 in `north-track.ts`, and carry the tunnel roof back to z −8095, or a hole shows behind it.
