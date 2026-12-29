@@ -27,6 +27,7 @@ const cream = '#cdc7b5', creamAlt = '#c5bfae', weathered = '#aeaa9f', gravel = '
 const stucco = '#c9bea6', travertine = '#d6ceba', tan = '#c4b196', deckTop = '#9b9890';
 const storefront = ['#45606c', '#52707c', '#3d5560'];
 
+type MassingBox = Parameters<typeof massing>[1][number];
 type Block = { plan: P2[]; top: number; wall: string; roof: string; kind?: 'glazed' | 'blank' | 'band' };
 /** Roof heights are 3DEP return medians. The octagon and the chamfer follow the aerial. */
 export const LENOX_BLOCKS: Block[] = [
@@ -134,8 +135,9 @@ function octagonCrown(body: Builder, lights: Builder) {
 }
 
 /** A six-box massing for distance, under 100 triangles. */
-export function lenoxFarForm(footing: Ground = lenoxGround) {
+export function lenoxFarForm(footing: Ground = lenoxGround, extra: MassingBox[] = []) {
   return massing(footing, [
+    ...extra,
     [-22, -202, 83, 101, 19, cream], [83, -197, 160, -79, 21.5, weathered], [-158, -94, -22, 0, 18.8, creamAlt],
     [-88, 70, 105, 206, 12, white], [94, -66, 232, 170, 10, deckTop], [-166, 3, -42, 250, 5, deckTop],
   ], stucco);
@@ -173,6 +175,9 @@ function instances(low: boolean) {
 export type LenoxPlacement = {
   /** The ground the block walls run down to. Roofs and decks never move with it. */
   footing: Ground;
+  /** Neighbours City draws into the same mesh, near and far. The Lab never has them. */
+  near?: (shell: { body: Builder; lights: Builder }) => void;
+  far?: MassingBox[];
 };
 
 /** A five-sided box drawn into the shell. */
@@ -193,7 +198,7 @@ export function createLenoxSquare(low: boolean, far = false, placed?: LenoxPlace
   const shell = localLandmarkShell([site], site, 'Lenox Square', [0, 0], LENOX_FRAME.axis, [], 0, 0)!;
   const { body, lights, prism, facade, paint } = shell;
   if (far) {
-    const distant = lenoxFarForm(footing);
+    const distant = lenoxFarForm(footing, placed?.far);
     const mesh = new Mesh(compactAttributes(distant.geometry()), new StaticLandmarkMaterial());
     const group = new Group();
     group.name = 'Lenox Square far form';
@@ -222,6 +227,7 @@ export function createLenoxSquare(low: boolean, far = false, placed?: LenoxPlace
     }
   }
   for (const { plan, top } of LENOX_DECKS) deck(body, lights, lenoxGround, plan, top);
+  placed?.near?.({ body, lights });
   for (const ramp of ramps) {
     const top = LENOX_DECKS.find(({ plan }) => ramp[0][0] > plan[0][0] && ramp[2][0] < plan[2][0]
       && ramp[0][1] > plan[0][1] && ramp[2][1] < plan[2][1])!.top;

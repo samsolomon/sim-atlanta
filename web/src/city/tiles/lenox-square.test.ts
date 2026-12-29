@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { formCost } from './strip-landmark';
 import { lenoxFooting, lenoxForm, lenoxSpec } from './lenox-square';
 import { LENOX_BLOCKS } from '../../models/landmarks/lenox-square';
+import { WEST_BLOCKS } from './lenox-west-block';
 import { lowestGround } from '../../models/landmarks/mall-kit';
 import { pointInRing } from '../../vignette/geom';
 import { stripLandmarks } from './strip-landmarks';
@@ -30,7 +31,7 @@ describe.each(['low', 'high'] as const)('Lenox Square on the strip, %s', tier =>
       }
       return out;
     };
-    for (const { plan } of LENOX_BLOCKS) {
+    for (const { plan } of [...LENOX_BLOCKS, ...WEST_BLOCKS]) {
       const base = lowestGround(lenoxFooting, plan);
       for (const [u, v] of plan) {
         const y = heights(u, v);
@@ -41,7 +42,7 @@ describe.each(['low', 'high'] as const)('Lenox Square on the strip, %s', tier =>
   });
   it('keeps every block roof at its surveyed height', () => {
     const position = lenoxForm(tier, true).geometry.attributes.position;
-    for (const { plan, top } of LENOX_BLOCKS) {
+    for (const { plan, top } of [...LENOX_BLOCKS, ...WEST_BLOCKS]) {
       // Flat triangles only: the parapet and walls also reach this height.
       let covered = 0;
       for (let i = 0; i < position.count; i += 3) {
