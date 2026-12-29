@@ -18,7 +18,7 @@ the cut terrain under the bank, up to 16 m down. [Previous head and now](../log/
 Signal heads still stand on the terrain, so those on the Lenox deck and banks are still low.
 
 `tile_strip_audit.py` now holds every lamp the pack draws to its surface: each post read from the
-strip meshes and each street lamp must stand on the terrain or a bank over it, or on a deck. It runs
+strip meshes and each street lamp must stand on the terrain, on a bank the pack itself carries, or on a deck. It runs
 on a pack, not in CI; with the previous lamp list it fails on 24 lamps.
 
 ## Cost
@@ -39,8 +39,9 @@ Low's join numbers are unchanged. No new program, draw or texture.
 
 - `pnpm test`: web 4,022 passed, 22 skipped; worker 31.
 - `tsc` and `CHECK_STRIP_OFF=1 build:app`: 44 outputs, 0 leaks.
-- Fresh world and pack: `tile_strip_audit.py` and `test_tile_strip.py` pass, the join budget passes,
-  and `strip_road.py` builds the overlay from the lit pack.
+- Fresh world and pack: `tile_strip_audit.py` and `test_tile_strip.py` pass, and `strip_road.py` builds the
+  overlay from the lit pack (unstaged, with a stand-in `pin.json`).
+- The join budget last ran and passed at 5a8b3db91, before the rim fix and the #1439 merge.
 - [High, 9:11 PM, without and with](../log/road-light/high-night-before-after.webp): GA 400 at
   Peachtree Park, two bank lamps, the Lenox deck and Buckhead Village.
 - The stills predate the seam and drawn-deck changes.
