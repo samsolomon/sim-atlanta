@@ -30,7 +30,7 @@ The car now parks in every baked lot it fits. Without step 2 it still parks, as 
 - **The deal.** Cars 35%, SUVs 38%, large 13%, pickups 12%, vans 2%, and the models of a kind share its part. Each stall gets the car furthest behind its share. The Landmark has 11 models among 16 cars, International Garage 9 among 10, Peachtree International 8 among 8. Four of the 34 are Tacomas.
 - **Light bodies.** `parked-measure.ts` reads an outline off the Low road model: length, width, axles, roof, glass, lamps, grille and bed. It then checks the light body against the model: height within 10 cm along the car (a step may stand 15 cm off), ends within 10 cm, sides within 6 cm, glass all round, no holes, 150 triangles at most. Seven outlines drawn by hand are kept. Seven are measured. The work van fails the check, so it would park as its road body, but it is too long for every current lot.
 - **Longer cars.** A car fits if it is no longer than the paint plus `nose` (0.15 m of the bare deck between paired rows) plus `tail` (0.45 m into the aisle, or none where a parapet is close). On 4.9 m stalls that lets in the Tacoma and the Tahoe and leaves out the F-150. Tests check that no two cars touch and no bumper corner reaches a parapet.
-- **Triangles a car.** Measured bodies are 108 to 144, hand-drawn ones 114 to 144. A road body is 364 to 454, or 994 for the F-150.
+- **Triangles a car.** Measured bodies are 108 to 144, hand-drawn ones 114 to 144. A road body is 356 to 454, or 994 for the F-150.
 
 ### Cost on Low
 
