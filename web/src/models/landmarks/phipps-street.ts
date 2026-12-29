@@ -22,7 +22,7 @@ export const ENTRANCES = {
   north: { name: 'north atrium', u: -4, v: -16, out: [0, -1] },
   office: { name: 'office tower', u: -102, v: -40, out: [-.25, .97] },
   club: { name: 'fitness club', u: -146, v: -10, out: [-.88, -.47] },
-  hotel: { name: 'hotel', u: -164, v: -42, out: [-.87, -.49] },
+  hotel: { name: 'hotel', u: -164, v: -42, out: [.87, .49] },
 } satisfies Record<string, { name: string; u: number; v: number; out: P2 }>;
 
 const charcoal = '#47484c', black = '#2c2d30', paleStone = '#d9d3c5', white = '#e8e6e0', brick = '#8f4a36';
@@ -133,7 +133,7 @@ export function phippsStreet(body: Builder, lights: Builder, ground: Ground) {
   }
   { // Hotel: a deep porte-cochere on two piers.
     const w = on(ENTRANCES.hotel), sill = w.foot(0, 3) + .15;
-    w.pane(-4, 4, sill, sill + 3.6, .2);
+    w.pane(-4, 4, sill, sill + 3.6, 1); // the wall bends here: clear of it and its windows
     w.slab(-6, 6, 0, 7, sill + 4.4, sill + 5.6, black, true);
     for (const s of [-5.6, 4.8]) w.slab(s, s + .8, 6, 6.8, w.foot(s, 6.4) - .3, sill + 4.4, black);
   }

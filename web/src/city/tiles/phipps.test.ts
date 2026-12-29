@@ -1,6 +1,7 @@
 import { Box3, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { ENTRANCES } from '../../models/landmarks/phipps-street';
+import { FITNESS, MALL, NOBU, ONE_PHIPPS } from '../../models/landmarks/phipps-plaza';
 import { phippsCityGround, phippsForm, phippsSpec } from './phipps';
 import { formCost, StripLandmark } from './strip-landmark';
 import { Selection } from './selection';
@@ -65,6 +66,18 @@ describe('Phipps Plaza on the strip', () => {
         expect(sill - ground, `${tier} ${name}`).toBeLessThan(1.5);
       }
       geometry.dispose();
+    }
+  });
+
+  it('faces every entrance out of its building', () => {
+    const rings = [...MALL.map((m) => m.plan), ONE_PHIPPS, NOBU, FITNESS];
+    const inside = (x: number, y: number) => rings.some((ring) => ring.reduce((odd, a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      return (a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0] ? !odd : odd;
+    }, false));
+    for (const { name, u, v, out } of Object.values(ENTRANCES)) {
+      const l = Math.hypot(out[0], out[1]);
+      expect(inside(u + out[0] / l * 3, v + out[1] / l * 3), name).toBe(false);
     }
   });
 });
