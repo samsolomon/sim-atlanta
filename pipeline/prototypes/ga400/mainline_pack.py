@@ -33,6 +33,7 @@ LEVEL, PLAN = .01, .03  # how far a joined row may leave the kit's own surface
 PLANTED = (31, 41, 23)    # #627054, evergreen: strip meshes keep one colour all year
 PAVED = (28, 29, 34)      # #5d5f66, tile_strip.py's painted road. At Lenox Road the tops meet painted ramps
 PANELS = (27, 27, 26)     # #5c5c5a, the tall dark wall east of the road, south of the tunnel (docs/plans/ga400-bridges.md)
+SINK = .8                 # the kit's columns stop at the ground under their middle, which leaves a gap on a slope
 FOOTING = .6              # how far a retaining wall goes on below the road
 TUNNEL, LENOX = (1850, 2045), 2480   # the Financial Center model brings its own walls
 # freeway-median.ts section: half widths at the foot and the top, and its height.
@@ -282,7 +283,9 @@ def sides(box):
     for (a, b), (c, d) in zip(ring, ring[1:]+ring[:1]):
         q = np.array([corner(a, -.5, b), corner(a, .5, b), corner(c, .5, d), corner(c, -.5, d)])
         n = np.cross(q[1]-q[0], q[2]-q[0])
-        yield q if n@(q.mean(0)-m[3, :3]) > 0 else q[::-1]
+        out = n@(q.mean(0)-m[3, :3]) > 0
+        q[[0, 3], 1] -= SINK
+        yield q if out else q[::-1]
 
 
 def walls(treads, ways, order):

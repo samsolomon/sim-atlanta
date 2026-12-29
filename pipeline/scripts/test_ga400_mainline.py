@@ -2,6 +2,7 @@
 import csv
 import gzip
 import json
+import os
 import re
 import sys
 import unittest
@@ -10,6 +11,8 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).parent.parent/'prototypes/ga400'
+sys.path.append(str(HERE))
+import piers  # noqa: E402
 # Where each drawn road begins in the south.
 START = {'sb': -7180, 'nb': -7180}
 ROAD, WALL, UNDER, PANELS = (23, 24, 28), (149, 141, 124), (99, 91, 79), (27, 27, 26)
@@ -170,26 +173,43 @@ class Mainline(unittest.TestCase):
                 seen += 1
         self.assertEqual(seen, 17)
 
-    def test_every_column_reaches_a_deck_and_the_ground(self):
-        # A column is four upright faces, 1.2 by 1.6 m. No other concrete is that narrow and tall.
-        n = np.cross(self.wall[:, 1]-self.wall[:, 0], self.wall[:, 2]-self.wall[:, 0])
-        low, high = self.wall.min(1), self.wall.max(1)
-        upright = (np.abs(n[:, 1]) < 1e-3*np.linalg.norm(n, axis=1)) & (np.hypot(*(high-low)[:, [0, 2]].T) < 1.7)
-        found = {}
-        for k in np.flatnonzero(upright & ((high-low)[:, 1] > 3)):
-            x, _, z = (low[k]+high[k])/2
-            found.setdefault(next((q for q in found if np.hypot(q[0]-x, q[1]-z) < 2.5), (x, z)), []).append(k)
-        # Then every face around each, with the offcuts of one that stands across a square edge.
-        for at, ks in found.items():
-            a, b = low[ks].min(0)-.05, high[ks].max(0)+.05
-            found[at] = self.wall[upright & (low >= a).all(1) & (high <= b).all(1)]
-        self.assertEqual(len(found), 18)
+    def detached(self, wall):
+        """Columns whose top is off the deck or whose foot is off the ground, and how many there are."""
+        ground = json.loads((HERE/'piers.json').read_text())['ground']
+        found, bad = piers.columns(wall), []
         for (x, z), faces in found.items():
+            low, high = faces[:, :, 1].min(), faces[:, :, 1].max()
             area = np.linalg.norm(np.cross(faces[:, 1]-faces[:, 0], faces[:, 2]-faces[:, 0]), axis=1).sum()/2
-            top = faces[:, :, 1].max()
-            self.assertAlmostEqual(area/(top-faces[:, :, 1].min()), 2*(1.2+1.6), delta=.1, msg=(x, z))
-            deck = np.r_[heights(self.under, x, z), heights(self.road, x, z)]
-            self.assertLess(np.abs(deck-top).min(), 1.6, (x, z))
+            self.assertAlmostEqual(area/(high-low), 2*(1.2+1.6), delta=.1, msg=(x, z))
+            under = heights(self.under, x, z)
+            # The pack keeps 2.5 cm steps, so a top may stop two of them short of the slab.
+            if not len(under) or not -.06 < high-under.min() < .5:
+                bad.append(('top', x, z))
+            at = min(ground, key=lambda g: np.hypot(g[0]-x, g[1]-z))
+            self.assertLess(np.hypot(at[0]-x, at[1]-z), .5, 'Run piers.py: no ground level for this column')
+            if not low < at[2]:
+                bad.append(('foot', x, z))
+        return bad, len(found)
+
+    def test_every_column_reaches_a_deck_and_the_ground(self):
+        bad, count = self.detached(self.wall)
+        self.assertEqual((bad, count), ([], 18))
+
+    def test_a_column_off_the_deck_or_the_ground_is_caught(self):
+        for (x, z), faces in piers.columns(self.wall).items():
+            foot = min(json.loads((HERE/'piers.json').read_text())['ground'], key=lambda g: np.hypot(g[0]-x, g[1]-z))
+            low, high = faces[:, :, 1].min(), faces[:, :, 1].max()
+            top, raised = faces.copy(), faces.copy()
+            top[:, :, 1][faces[:, :, 1] > high-.05] -= .5
+            raised[:, :, 1][faces[:, :, 1] < low+.05] = foot[2]+.1
+            if high-foot[2]-.1 > 3:
+                self.assertEqual(self.detached(raised)[0], [('foot', *next(iter(piers.columns(raised))))])
+            self.assertEqual(self.detached(top)[0], [('top', *next(iter(piers.columns(top))))])
+
+    @unittest.skipUnless(os.environ.get('STRIP_WORLD'), 'needs a baked strip world')
+    def test_the_ground_under_the_columns_is_the_bakes(self):
+        for x, z, low, high in json.loads((HERE/'piers.json').read_text())['ground']:
+            np.testing.assert_allclose(piers.level(os.environ['STRIP_WORLD'], x, z), (low, high), atol=.15, err_msg=str((x, z)))
 
     def test_the_walls_colours_are_stored_as_linear_light(self):
         # Screen values written straight in drew the planted tops mint and the dark panels beige.
