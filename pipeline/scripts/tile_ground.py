@@ -17,6 +17,7 @@ STEP = .36          # half the diagonal between the samples in a cell, so no sli
 SOUTH = -8100        # north edge of the squares whose ground City pins by hash
 FAR_HALF = 1.6      # metres either side of each track kept clear of the far ground: the ballast
 DIAGONAL = 7.08     # metres across a grid cell
+NORTH, EAST = -11300, 3500  # the strip's outer edges, where a run leaves it
 RAISE = 65          # decimetres. The two rail embankments need 6.1 m. More means a run crosses a gap
 
 
@@ -142,10 +143,15 @@ def clear(grid, left, top, tree, tread, reach, lo, hi):
 def far_points(rail):
     """Both ballast edges and the centre of a track every 2 m, with the highest far ground allowed, in decimetres."""
     axis, level = dense(rail['points'])
-    axis, level = axis[::20], level[::20]
+    # The last sample too: the ballast at a portal mouth ends there.
+    every = np.unique(np.r_[0:len(axis):20, len(axis)-1])
+    axis, level = axis[every], level[every]
     along = np.gradient(axis, axis=0)
     side = np.c_[-along[:, 1], along[:, 0]]/np.hypot(*along.T)[:, None]
-    return np.concatenate([axis+side*o for o in (-FAR_HALF, 0, FAR_HALF)]), np.tile(level-UNDER, 3)
+    points = np.concatenate([axis+side*o for o in (-FAR_HALF, 0, FAR_HALF)])
+    # Nothing can lower the ground on the strip's own edge after rounding, so it keeps the near ground's margin.
+    edge = (points[:, 0] >= EAST) | (points[:, 1] <= NORTH)
+    return points, np.tile(level, 3)-np.where(edge, CLEAR, UNDER)
 
 
 

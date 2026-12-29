@@ -132,6 +132,31 @@ class GroundTest(unittest.TestCase):
         self.assertGreaterEqual(crossed, 7)
         self.assertGreaterEqual(shared_covers, 7)
 
+    def test_the_correction_and_the_audit_reach_the_strip_edge(self):
+        shipped = json.loads(tile_ground.TABLE.read_text())
+        x, z = np.meshgrid(1900+5*np.arange(61), -11300+5*np.arange(20))
+        fixed = correct(np.full(x.shape, 3300.), 1900, -11300, shipped)
+        highest, seated, _ = seats(x, z, shipped)
+        # West road, median and east road, square to the line: every edge node under them sits at its level.
+        for lo, hi, level in ((2003, 2017, 280.53), (2018, 2033, 280.49), (2035, 2048, 280.49)):
+            under = (x[0] >= lo) & (x[0] <= hi)
+            self.assertTrue(seated[0, under].all(), (lo, hi))
+            self.assertTrue((highest[0, under] <= level*10-1.9).all(), (lo, hi))
+            self.assertTrue((fixed[0, under] <= highest[0, under]+1e-6).all(), (lo, hi))
+        self.assertTrue(seated[0, x[0] == 2025].all())
+        # Gold leaves through the east edge at a skew. Every node its ballast touches there is seated.
+        z = -11300+5*np.arange(961)
+        _, seated, _ = seats(np.full(z.shape, 3500), z, shipped)
+        for rail in shipped['rails']:
+            if rail['points'][-1][0] == 3500:
+                self.assertTrue(seated[np.abs(z-rail['points'][-1][1]) < 5].all(), rail['id'])
+
+    def test_far_samples_include_both_ends_of_every_track(self):
+        for rail in json.loads(tile_ground.TABLE.read_text())['rails']:
+            points = tile_ground.far_points(rail)[0]
+            for end in (rail['points'][0], rail['points'][-1]):
+                self.assertLess(np.hypot(*(points-end[:2]).T).min(), 1e-6, rail['id'])
+
     def test_the_lindbergh_edge_keeps_its_shading(self):
         rng = np.random.default_rng(4)
         before = np.rint(rng.normal(2700, 20, (41, 30)))

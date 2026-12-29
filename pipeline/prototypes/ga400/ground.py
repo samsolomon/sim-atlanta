@@ -30,6 +30,7 @@ FAR = {'Red': ('RED', [[(-8106, -12000)]]*2),
 # Bare steps the cuts leave, as stations. The road owner's walls empty this list.
 UNWALLED = [['Mainline banks', 1350, 1750], ['Lenox Road', 2550, 2750]]
 OPEN = 1190                          # the median is open track from here to the strip edge
+NORTH, EAST, PAST = -11300, 3500, 20  # the strip's edges, and how far a run that meets one carries on
 
 
 def cut(track, start, stop):
@@ -40,12 +41,26 @@ def cut(track, start, stop):
     return [ends[0], *t[(t[:, 1] < start) & (t[:, 1] > stop)].tolist(), ends[1]]
 
 
+def onward(points):
+    """Carry a run that meets the strip's north or east edge past it, straight on at its own grade.
+
+    The survey table ends 8 m short of the north edge. Ends are square, so even a run that stops on an edge
+    misses the nodes on one side of a skewed line.
+    """
+    p = np.array(points, float)
+    b = p[-1]
+    if b[1] > NORTH+PAST/2 and b[0] < EAST-1:
+        return points
+    a = p[:-1][np.hypot(*(p[:-1]-b)[:, :2].T) >= 5][-1]
+    return [*points, b+(b-a)/np.hypot(*(b-a)[:2])*PAST]
+
+
 def main(path, sha):
     raw = Path(path).read_bytes()
     tracks, runs = json.loads(raw), []
 
     def add(name, mode, reach, points, clear=BALLAST):
-        runs.append(dict(id=name, mode=mode, reach=reach, clear=clear, points=[[round(v, 2) for v in p] for p in points]))
+        runs.append(dict(id=name, mode=mode, reach=reach, clear=clear, points=[[round(v, 2) for v in p] for p in onward(points)]))
 
     with (HERE/'median.csv').open() as f:
         rows = [{k: float(v) if v else math.nan for k, v in r.items() if not k.endswith('tier')} for r in csv.DictReader(f)]
