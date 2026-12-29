@@ -3,7 +3,7 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { probe } from './house-upload';
 import { buildFlags } from '../build-flags';
 
@@ -18,9 +18,10 @@ it.skipIf(!chrome)('picks through a clipped uploaded house and rebuilds its buff
   const server = await createServer({
     configFile: false, define: buildFlags, cacheDir: dir, logLevel: 'error', server: { host: '127.0.0.1', port: 5488, strictPort: true, hmr: false },
     plugins: [{ name: 'house-probe', configureServer(dev) {
-      dev.middlewares.use('/house-probe', (_req, res) => {
+      dev.middlewares.use('/house-probe', async (_req, res) => {
         res.setHeader('Content-Type', 'text/html');
-        res.end('<!doctype html><title>House probe</title>');
+        // Vite injects the client that installs buildFlags during the HTML transform.
+        res.end(await dev.transformIndexHtml('/house-probe', '<!doctype html><html><head><title>House probe</title></head></html>'));
       });
     } }],
   });
@@ -31,10 +32,12 @@ it.skipIf(!chrome)('picks through a clipped uploaded house and rebuilds its buff
     browser = await launchChrome('house-upload-', ['--headless=new', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']);
     page = await connectAuditCdp(browser.wsUrl);
     await page.send('Page.navigate', { url: server.resolvedUrls!.local[0] + 'house-probe?perf=1' });
-    for (let i = 0; i < 100; i++) {
-      if ((await page.send('Runtime.evaluate', { expression: 'document.title' })).result.value === 'House probe') break;
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
+    await vi.waitFor(async () => {
+      const ready = await page.send('Runtime.evaluate', {
+        expression: "document.title === 'House probe' && document.readyState === 'complete'",
+      });
+      expect(ready.result.value).toBe(true);
+    }, { timeout: 5000 });
     const response = await page.send('Runtime.evaluate', {
       expression: "import('/tests/house-upload.ts').then(m => m.probe())", awaitPromise: true, returnByValue: true,
     }, 45000);
