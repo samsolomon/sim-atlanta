@@ -1,4 +1,5 @@
 """The lane table for the traffic layer against the road as packed."""
+import hashlib
 import json
 import sys
 import unittest
@@ -62,6 +63,36 @@ class Lanes(unittest.TestCase):
                 self.assertLess(np.hypot(*(a-b)[:2]), lane_table.REACH_STREET, (k, n))
                 self.assertLess(abs(a[2]-b[2]), .3, (k, n))
 
+    def test_the_table_is_of_the_packed_road(self):
+        table = json.loads((HERE/'lane-table.json').read_text())
+        for name, sha in table['packs'].items():
+            self.assertEqual(hashlib.sha256((HERE/f'{name}.json.gz').read_bytes()).hexdigest(), sha, name)
+        self.assertEqual({(self.lanes[c[0]]['road'], self.lanes[c[-1]]['road']) for c in table['through']},
+                         {('GA 400', 'I-85'), ('I-85', 'GA 400'), ('I-85', 'I-85')})
+        ends = {(c[0], c[-1]) for c in table['through']}
+        # The four the freeway cars take.
+        self.assertLessEqual({('369529892/4', '90113474/1'), ('678209707/1', '38982156/4'), ('369529892/1', '1416316128/1'), ('119686441/1', '38982156/1')}, ends)
+        for chain in table['through']:
+            for a, b in zip(chain, chain[1:]):
+                self.assertIn(b, self.lanes[a]['next'])
+        for v in table['lanes']:
+            for end in ('starts', 'stops'):
+                self.assertEqual(v.get(end) == 'edge', end+'Heading' in v, v['id'])
+
+    def test_low_mask(self):
+        mask = {v['id']: v for v in json.loads((HERE/'low-i85-mask.json').read_text())['lanes']}
+        self.assertEqual(set(mask), {k for k, v in self.lanes.items() if v['road'] == 'I-85' and v['kind'] == 'main'})
+        for k, v in mask.items():
+            line = sh.LineString(self.points[k][:, :2])
+            for x, z, y in v['groundY']:
+                self.assertIsNotNone(y, k)
+                self.assertLess(line.distance(sh.Point(x, z)), .05, k)
+            for cut in v['cuts']:
+                self.assertTrue(0 <= cut['fromM'] <= cut['toM'] <= line.length+.1, k)
+        under = [c for v in mask.values() for c in v['cuts'] if c['kind'] == 'under']
+        self.assertTrue(under and all(c['clear'] for c in under))       # every flyover clears a truck on the paint
+        self.assertTrue({'Piedmont Road Northeast', 'Lindbergh Drive Northeast', 'Buford-Spring Connector'} <= {c['road'] for v in mask.values() for c in v['cuts'] if c['kind'] == 'crosses'})
+
     def test_no_end_is_unexplained(self):
         fed = {n for v in self.lanes.values() for n in v['next']}
         for k, v in self.lanes.items():
@@ -72,7 +103,7 @@ class Lanes(unittest.TestCase):
                     self.assertIn(v[end]['lane'], self.lanes)
         # Where the drawn road goes on as ground paint.
         self.assertEqual({v['way'] for v in self.lanes.values() if 'paint' in (v.get('stops'), v.get('starts'))},
-                         {9234700, 29346974, 96024372, 543459736, 637254521, 678209709, 975651169, 1016564628})
+                         {9234700, 96024372, 543459736, 637254521, 678209709, 975651169, 1016564628})
 
 
 if __name__ == '__main__':
