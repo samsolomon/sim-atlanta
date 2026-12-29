@@ -42,12 +42,11 @@ The far form and the far ground paint are different things: the near ground no l
 `pnpm test:perf` on d5e415bfd (untimed, Studio lock): passed, 0 retries, no perf ceiling raised. Low 1,243,265 triangles / 166 calls / 82 programs, heap after GC 289 MB; High 2,846,457 / 218 / 97. No new program. Tightest Low triangle row: `low-christmas-midtown`, 1,522,704 of 1,528,000; main at b4c1e4ae6 reads the same, so this change does not move it.
 
 ## Tests
-Rebased onto main at b4c1e4ae6. On e4d577134: `data:bake`, the strip-off build (`CHECK_STRIP_OFF=1`) and `tsc` pass. Full web suite: 3,799 passed, 20 skipped, 4 failed, none from this diff:
-- `christmas-midnight`: port 5173 was taken by another server.
-- `holiday-card` (2): passed when run alone.
+Rebased onto main at b4c1e4ae6. On ea447af8c the full web suite reads 3,802 passed, 20 skipped, 3 failed, none from this diff:
+- `holiday-card` (2): port 5173 was held by another server; both passed when run alone earlier. `christmas-midnight` failed the same way on an earlier run.
 - `house-upload`: `__ATLANTIC_DECK__ is not defined`, a flag main's Atlantic Station deck added. Worth telling its owner; not checked on a clean main.
 
-The stills and `test:perf` were run before that rebase and not repeated after it.
+`data:bake`, the strip-off build (`CHECK_STRIP_OFF=1`) and `tsc` passed after the 15 cm overlap; only the S1 bound changed after that.
 
 ## Not checked
 - No phone run. No CPU or heap trace beyond what `test:perf` reads.
