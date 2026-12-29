@@ -1,4 +1,5 @@
 import { Line, type P2 } from '../../vignette/geom';
+import { arterialTurns } from '../arterial-turns';
 import { arterialTrafficRoutes, type ArterialCorridor } from '../arterial-traffic-routes';
 import { streetBounds, streetPlan, type StreetPlan } from './street';
 import type { Tier } from './selection';
@@ -54,7 +55,8 @@ export function groundCorridors(): ArterialCorridor[] {
 }
 
 export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'target'|'height'>) {
-  const courses = arterialTrafficRoutes(groundCorridors(),streetBounds);
+  const roads = groundCorridors();
+  const courses = arterialTrafficRoutes(roads,streetBounds);
   // Cumulative slot rounding should carry between nearby movements,
   // not between arbitrary archive IDs. Deal by 800 m row and direction.
   const ordered = courses.map(course => {
@@ -67,5 +69,10 @@ export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'targe
   // The Midtown join is a later pass. Until then dissolve at the board
   // edge too, since the host clipping planes do not own these cars.
   for (const c of courses) if (!c.closed) c.fadeStartM = c.fadeEndM = Math.min(12,c.line.length/4);
-  return streetPlan('midtown',tier,{...source,courses:ordered.map(c => c.course)});
+  // Turns resolve the same directed road objects as the straight approaches.
+  const through = ordered.map(c => c.course);
+  const movements = tier === 'high'
+    ? arterialTurns(through, roads, archive.signals.map(([,x,z]) => [x,z]))
+    : through;
+  return streetPlan('midtown',tier,{...source,courses:movements,compactFleet:tier === 'high'});
 }
