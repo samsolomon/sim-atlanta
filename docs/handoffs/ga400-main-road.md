@@ -14,7 +14,13 @@ Step (b), on samsolomon/ga400-main-road, on top of the ground in PR #1387. Both 
 | Straight, 2985, −9250 | +1,970 | +3,807 | none |
 | Join, 2000, −6900 | 0 | 0 | none |
 
-9,127 triangles in all, at most 2,298 in one square. The kit's own output was 39,260 with the bridges. Leaving those out, dropping buried undersides and joining straight rows made the difference.
+10,339 triangles in all, at most 2,572 in one square (9,127 and 2,298 when the table was measured, before the tapers and rounded bends below). The kit's own output was 39,260 with the bridges. Leaving those out, dropping buried undersides and joining straight rows made the difference.
+
+**Lane changes and bends:** the lane dropped southbound before Sidney Marcus Boulevard and the lane added northbound after it each taper over 90 m, where the kit takes 25. Southbound the taper ends at the mapped point, not after it, because the ground is shaped for three lanes only down to there. Mapped bends over 3 degrees are rounded. Measured over 6 m either side, no road edge on the ground north of z −7680 turns more than 3 degrees. South of there, two northbound bends of 5 to 7 degrees (z −7575 and −7509) and one of 14 (z −7186, southbound) and 12 (z −6912, northbound) come with the bridges.
+
+![Pine Hills and the median, before and after](../log/ga400-road/tapers-before-after.jpg)
+
+**Median:** the grey bed had an unpainted gap where the Gold Line crosses the Red (x 2793, z −9855). `tile_reserves.py` now paints it. It needs the bake. The median walls stop between stations 890 and 1190 because the track owner's walled bank stands there.
 
 **How to rebuild it**
 1. `python pipeline/prototypes/ga400/mainline.py WORLD OUT.json` writes the kit's input from the survey levels and a baked strip world.

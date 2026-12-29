@@ -92,6 +92,28 @@ class Mainline(unittest.TestCase):
         for key in self.cells:
             self.assertGreater(holes({k: v for k, v in self.cells.items() if k != key}), 0, key)
 
+    def test_both_lane_changes_taper_gradually(self):
+        """The width of each road through the lane changes near Sidney Marcus, every 5 m."""
+        axes = json.loads((HERE/'axes.json').read_text())
+        for way, first in (('123355333', -105), ('493157849', 3)):
+            # Southbound narrows before its mapped point, northbound widens up to it.
+            line = np.array(axes[way]['pts'])
+            step = np.hypot(*np.diff(line, axis=0).T)
+            at = np.r_[0, np.cumsum(step)]
+            edges = []
+            for s in np.arange(first % at[-1], at[-1]-1, 5):
+                i = np.searchsorted(at, s)-1
+                along = (line[i+1]-line[i])/step[i]
+                x, z = line[i]+along*(s-at[i])
+                on = [bool(len(heights(self.road, x-along[1]*w, z+along[0]*w))) for w in np.arange(-9, 9.01, .1)]
+                edges.append(np.flatnonzero(on)[[0, -1]]*.1-9)
+            edges = np.array(edges)
+            wide = np.ptp(edges, axis=1)
+            self.assertGreater(np.ptp(wide), 2.5, way)
+            # A straight 25 m taper moves an edge 0.7 m or more in 5 m.
+            self.assertLess(np.abs(np.diff(edges, axis=0)).max(), .45, way)
+            self.assertGreater(((wide > wide.min()+.15) & (wide < wide.max()-.15)).sum()*5, 55, way)
+
     def test_lane_paint_stays_above_the_road(self):
         gaps = []
         for t in self.paint:
@@ -135,8 +157,8 @@ class Mainline(unittest.TestCase):
     def test_the_join_square_carries_no_near_road_and_the_rest_stays_lean(self):
         self.assertNotIn('0/41/31', self.cells)
         size = sorted(len(c[0]) for c in self.cells.values())
-        self.assertLess(size[-1]+size[-2], 4500)
-        self.assertLess(sum(size), 10000)
+        self.assertLess(size[-1]+size[-2], 4700)
+        self.assertLess(sum(size), 10600)
 
     def test_the_corrected_ground_can_be_read_up_to_its_last_node(self):
         sys.path.append(str(HERE))

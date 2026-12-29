@@ -180,6 +180,13 @@ def street_returns(world, left, top):
     patch += blend*(10*np.minimum(street,limit)-patch)
 
 
+def crossed_bed(sites):
+    """The Red Line's bed where the Gold Line crosses it in the GA 400 median. The ground there keeps its own levels,
+    so the loop below paints nothing, but the bed is one strip of ballast."""
+    beside = sites['Guideway']['corridor'].intersection(sh.box(2740,-9900,2840,-9810))
+    return beside.buffer(20,join_style='mitre').buffer(-20,join_style='mitre').intersection(sites['Canterbury Junction']['northAllowance'])
+
+
 def reserve(sites, left, top, grid, image):
     """Apply the civil profile to the existing 5 m grid without new meshes."""
     records = []
@@ -234,6 +241,10 @@ def reserve(sites, left, top, grid, image):
                                 footprint=sh.geometry.mapping(sh.set_precision(shape,.01)),
                                 gradeM=grade,profile='tile_ground.json' if part=='median' else None,
                                 graded=level is not None, samples=int(inside.sum()),tier='inferred'))
+    if 'Guideway' in sites:
+        transform = Affine.translation(left-.5,top-.5)
+        paint = rasterize([(crossed_bed(sites),1)],out_shape=pixels.shape[:2],transform=transform,dtype='uint8').astype(bool)
+        pixels[paint & ~np.isin(pixels[:,:,0],[118,214,216])] = (154,151,138)
     # Keep the junction and continuing North Line neutral, including the
     # outer edge of the transition from ground guideway to bridge approach.
     for part in ('northAllowance','split','redBridge'):

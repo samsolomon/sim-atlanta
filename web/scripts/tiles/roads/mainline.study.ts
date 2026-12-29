@@ -4,12 +4,20 @@ import * as T from 'three';
 import {adapt,buildRoadStudy} from './adapter';
 import {DEEP,columnFaults,type Column} from './columns';
 import fixture from './fixture';
+import {lengthenTapers} from './tapers';
 
 type Run={way:number;run:'sb'|'nb';pts:[number,number][];deckNavd88M:number[];span:boolean};
 // mainline.py writes one file for the road and one for its columns. Run this once with each.
 const patches=fixture.patches as unknown as Record<string,typeof fixture.patches.stack|undefined>;
 const patch=(patches.mainline??patches.supports)!;
 const roads=patch.roads as unknown as (Run&typeof patch.roads[number])[];
+
+// One lane leaves southbound before Sidney Marcus Boulevard and one joins northbound after it. The columns' run has
+// the ramps there, so the kit shapes those joints itself.
+const tapers=lengthenTapers('GA 400');
+it.runIf(patches.mainline)('tapers both lane changes gradually',()=>{
+  expect(tapers).toEqual([{way:484029154,metres:90},{way:493157849,metres:90}]);
+});
 
 for(const tier of ['low','high'] as const)it.runIf(patches.mainline)('draws the mainline at the agreed plan and levels '+tier,()=>{
   const {city,grid}=adapt(patch);

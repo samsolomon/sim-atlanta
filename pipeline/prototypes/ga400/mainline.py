@@ -28,6 +28,50 @@ def mainline():
                   'nb': sorted((k for k in ways if not south(k)), key=north)}
 
 
+# Southbound loses its outside lane where the exit to Sidney Marcus Boulevard leaves. The ground is shaped for three
+# lanes only down to there, so the drop is drawn over the metres before it: way with three lanes, way with two.
+DROP = ('123355333', '484029154', 90)
+
+
+def drop_early(ways):
+    wide, narrow, metres = DROP
+    line = LineString(ways[wide]['pts'])
+    at = line.length-metres
+    joint = list(line.interpolate(at).coords[0])
+    before = [p for p in ways[wide]['pts'] if line.project(Point(p)) < at-1]
+    after = [p for p in ways[wide]['pts'] if line.project(Point(p)) > at+1]
+    return {**ways, wide: {**ways[wide], 'pts': [*before, joint]}, narrow: {**ways[narrow], 'pts': [joint, *after, *ways[narrow]['pts'][1:]]}}
+
+EASE = 3.             # degrees at one mapped point before it is rounded
+REACH = 20.            # metres of road either side that share the turn
+GROUND = -7680         # south of here the roads are on or beside the bridges, which come with their own change
+
+
+def rounded(ways, keys):
+    """The mapped points are 20 to 60 m apart, so a curve shows a corner at some of them. Round those."""
+    line = [(tuple(p), k) for k in keys for p in ways[k]['pts'][:-1]]+[(tuple(ways[keys[-1]]['pts'][-1]), keys[-1])]
+    out = {k: [] for k in keys}
+    for i, (p, key) in enumerate(line):
+        first = i and line[i-1][1] != key
+        curve, middle = [p], 0
+        if 0 < i < len(line)-1 and p[1] < GROUND:
+            p, a, b = (np.array(q) for q in (p, line[i-1][0], line[i+1][0]))
+            back, on = np.hypot(*(a-p)), np.hypot(*(b-p))
+            u, v = (a-p)/back, (b-p)/on
+            # A bend shows more where the edges are closing in, so the lane drop takes all of its own.
+            if np.degrees(np.arccos(np.clip(-u@v, -1, 1))) > (2. if key in DROP else EASE):
+                near = min(REACH, .45*back, .45*on)
+                t = np.linspace(0, 1, 5)[:, None]
+                curve = [tuple(q) for q in (1-t)**2*(p+u*near)+2*t*(1-t)*p+t**2*(p+v*near)]
+                middle = 2
+        if first:
+            # The curve passes through the joint: each way takes its half.
+            out[line[i-1][1]] += curve[:middle+1]
+            out[key] += curve[middle:]
+        else:
+            out[key] += curve
+    return {**ways, **{k: {**ways[k], 'pts': [list(map(float, q)) for q in v]} for k, v in out.items()}}
+
 
 # Streets, ramps and I-85 lanes that pass under the bridges. Drawn by others: here only so that no column
 # lands on them.
@@ -55,6 +99,9 @@ def beneath(roads):
 
 def main(world, out):
     ways, order = mainline()
+    ways = drop_early(ways)
+    for keys in order.values():
+        ways = rounded(ways, keys)
     with (HERE/'carriageways.csv').open() as f:
         rows = list(csv.DictReader(f))
     result, roads = {}, []
