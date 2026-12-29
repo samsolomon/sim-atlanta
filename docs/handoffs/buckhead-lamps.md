@@ -14,12 +14,13 @@ Refs #1309 #1228 #1244. Branch `samsolomon/buckhead-lamps`. **Not pushed, no PR.
 
 ## Measured (test packs on bake 1's world)
 
-- **Programs:** the same count before and after, day and night (96 High, 82 Low in these views). Six key strings differ only because the ground closure is part of the key.
+- **Programs:** the same count before and after, day and night (96 High, 82 Low in these views). Three keys are replaced in each: two are the ground material, whose source is part of its key, and one differs only in minified names.
+- **Brightness:** brightest pool pixels, luminance of 255: Midtown 189 to 198, Buckhead 186 to 196.
 - **Midtown:** apart from a toolbar icon, before against after differs about as much as one build rendered twice.
 - **Winter:** old against new, the ground is the same; the differences are the moved heads and posts.
 - **Season change in one session:** May to January and back (and January to May and back) matches to the pixel on both tiers, and the pools stay.
 - **Draws and triangles:** pools add none.
-- **One visit's strip download:** High 4.34 to 4.63 MB at the join, 6.65 to 7.17 MB at Buckhead Village. Low 3.76 to 4.00, then 4.81 to 5.17 MB. The default opening fetches no strip file.
+- **One visit's strip download** (default view, then the join, then Buckhead Village at 400 and 150 m): High 4.34 to 4.63 MB at the join, 6.65 to 7.17 MB at Buckhead Village. Low 3.76 to 4.00, then 4.81 to 5.17 MB. The default opening fetches no strip file.
 - **Whole pack on disk:** 97.7 to 102.5 MiB.
 - **All 36 sheets by size:** 192: 1.60 to 1.77 MB. 512: 4.23 to 4.92. 800: 7.36 to 8.82. 1152: 13.56 to 16.14.
 
@@ -36,7 +37,8 @@ Refs #1309 #1228 #1244. Branch `samsolomon/buckhead-lamps`. **Not pushed, no PR.
 
 ## Limits
 
-- **The GA 400 road surface takes no light.** It is part of the strip's building mesh, not the ground sheet. Pools show on the verges beside it. Lighting it would need its own per-vertex light on finer road triangles.
+- The pool in the middle of the Piedmont junction in the stills belongs to a bake 1 lamp. Bake 2 removes it.
+- **The GA 400 road surface takes no light.** It is part of the strip's building mesh, not the ground sheet. Pools show as half circles on the verges beside it. Lighting it would need its own per-vertex light on finer road triangles.
 - The test packs swap today's City board placeholder into bake 1's pinned input, which the main merge made stale. Bake 2 regenerates it.
 
 # Round 2 (superseded where the two differ)
