@@ -1,4 +1,6 @@
 """Retain street frontage outside the strip's inferred civil reservations."""
+import math
+
 import shapely as sh
 from shapely.ops import split
 
@@ -58,6 +60,29 @@ WINGS = 'bd4d183d-2dd7-4943-a84e-a2341aeba29f'
 ANNEX = '43f85062-d142-4fdf-950b-c3a52444965c'
 
 
+# Resurgens Plaza stands over the tracks right up to the northeast Lenox mouth. This line crosses them 3 m inside it,
+# half a metre behind the dark face at the back of the portal. Only the ground beyond it is open.
+MOUTH = [(3331.1,-10357.2),(3351.1,-10324.7)]
+
+
+def beyond_mouth(length=60):
+    """The ground northeast of MOUTH, well past the reach of the approach cut."""
+    (a,b),(c,d) = MOUTH
+    n = length/math.hypot(c-a,d-b)
+    return sh.Polygon([(a-(c-a),b-(d-b)),(c+(c-a),d+(d-b)),(c+(c-a)+(d-b)*n,d+(d-b)-(c-a)*n),(a-(c-a)+(d-b)*n,b-(d-b)-(c-a)*n)])
+
+
+# Between the lid's side walls, from 13 m inside the mouth, the tower spans both openings instead of standing in them.
+# Its underside is 6.1 m over the rails, just below the top of the portal's lid.
+SPAN = [(3333.21,-10334.76),(3343.85,-10317.47),(3353.22,-10323.23),(3342.58,-10340.52)]
+SPAN_BASE = 287.1
+
+
+def spans_mouth(key, piece):
+    """Whether a piece is the part of the east wing that bridges the two openings."""
+    return key == WINGS and sh.Polygon(SPAN).buffer(.1).covers(piece)
+
+
 def plaza_box(a, b, c, d):
     """Metres along and across the long facade from the centre of the office."""
     return sh.Polygon([(3300+.84*u+.542*v, -10315-.542*u+.84*v)
@@ -67,9 +92,11 @@ def plaza_box(a, b, c, d):
 def lenox_roofs(key, g, reasons):
     """Georgia 3DEP B3 main roof planes, NAVD88 m. Only these surveyed
     parts may straddle the covered line. Leave a metre for rounding and
-    simplification beside the actual openings."""
-    clear = g.difference(sh.union_all([m for name,m in reasons.items()
-                                       if name != 'Lenox tunnel' and m.intersects(g)]).buffer(1))
+    simplification beside the actual openings. The northeast approach
+    cut overlaps the tower by 10 m, so only its open part counts."""
+    open_cut = lambda name, m: m.buffer(1).intersection(beyond_mouth()) if name == 'Lenox eastPortal' else m.buffer(1)
+    clear = g.difference(sh.union_all([open_cut(name,m) for name,m in reasons.items()
+                                       if name != 'Lenox tunnel' and m.intersects(g)]))
     if key == PLAZA:
         # Inner edges of the two Overture wings. The parent covers both.
         core = sh.Polygon([(3262.86,-10313.27),(3283.63,-10281.04),
@@ -79,7 +106,10 @@ def lenox_roofs(key, g, reasons):
         yield core, 379.2
     elif key == WINGS:
         # The two detached ends share a single feature id.
-        yield clear, 324.2 if g.centroid.x < 3300 else 323.8
+        level = 324.2 if g.centroid.x < 3300 else 323.8
+        for part in (clear.difference(sh.Polygon(SPAN)), clear.intersection(sh.Polygon(SPAN))):
+            for q in polygons(part):
+                yield q, level
     else:
         # Only the two flat planes beside the west wing. The narrow
         # continuation over the platform is not a solid building.

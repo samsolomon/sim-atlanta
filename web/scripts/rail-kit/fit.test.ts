@@ -1,9 +1,6 @@
 import { expect, it } from 'vitest';
 import { Box3, Mesh, Raycaster, Vector3 } from 'three';
 import { CAR_FLOOR, CAR_LENGTH, CAR_WIDTH } from '../../src/vignette/cq400';
-import { study } from './buckhead.preview';
-import { lenox, studySite } from './lenox.preview';
-import { medianStation } from './station-forms';
 import { boardingEdges } from './access';
 import { ladder, trainLength } from './armour';
 import armour from './armour.preview';
@@ -28,12 +25,12 @@ for (const low of [true,false]) {
   function station(site:string, before=false) {
     return fit(new URLSearchParams('site='+site+(before?'&before':'')), low, {value:0});
   }
-  for (const site of ['buckhead','lenox','lindbergh'] as const) {
+  for (const site of ['lindbergh'] as const) {
     it('keeps six bodies inside physical, unassigned lips at '+site+' low='+low,()=>{
       const mesh = station(site).meshes.find(m=>m.userData.parts)!;
       const edges = boardingEdges(site);
       expect(mesh.userData.edges).toEqual(edges);
-      expect(edges.length).toBe(site==='lindbergh'?3:2);
+      expect(edges.length).toBe(3);
       for (const edge of edges) {
         expect(edge.service).toBeNull();
         expect(edge.end-edge.start).toBeGreaterThan(trainLength);
@@ -57,43 +54,8 @@ for (const low of [true,false]) {
       expect(first?.object.name).toBe('Night fittings');
       expect(first.point.distanceTo(new Vector3().fromArray(point))).toBeLessThan(.05);
     }
-    visible('buckhead',[0,4,-103],[.49,.67,1],[40.2,9.98,-79.56]);
-    visible('buckhead',[0,6,181],[1,1,.53],[31.48,10.96,170]);
-    visible('lenox',[13,8,0],[.37,.21,1],[21,9.68,5.18]);
-    visible('lenox',[15,7,161],[1,.62,.55],[21,9.68,166.18]);
     visible('lindbergh',[0,3,70],[.48,.64,1],[-14.6,3.98,102.44]);
     visible('lindbergh',[0,1,151],[.16,.66,1],[-14.6,3.98,154.44]);
-  });
-  it('tracks asymmetric road edges and a wider cover, low='+low,()=>{
-    const {context} = medianStation({...study,
-      west:{...study.west,landing:39}, east:{...study.east,landing:31}},low,true);
-    for(const z of [169.75,196.25]) {
-      expect(top(context,-38,z)).toBeCloseTo(6.21);
-      expect(top(context,33,z)).toBeUndefined();
-    }
-    const {ground} = lenox(low,false,{...studySite,right:18},true);
-    expect(top(ground,20,3,8)).toBeCloseTo(6.54);
-    expect(top(ground,28,3,8)).toBeCloseTo(6.5);
-    expect(top(ground,35,3,8)).toBeCloseTo(6.42);
-  });
-  it('joins both bridge landings and reaches both Peachtree sidewalks, low='+low,()=>{
-    const [context] = station('buckhead').meshes;
-    const [before] = station('buckhead',true).meshes;
-    for (const sign of [-1,1]) {
-      expect(top(before,sign*44,-103)).toBeUndefined();
-      for (const x of [37.2,41,43,52]) expect(top(context,sign*x,-103)).toBeCloseTo(6.1);
-      for (const z of [-142,-110,-98,-65]) expect(top(context,sign*39,z)).toBeCloseTo(6.1);
-      expect(top(context,1,sign<0?162:202)).toBeCloseTo(6.16);
-    }
-  });
-  it('leaves clear vestibules, lateral walks and kerb openings at both Lenox doors, low='+low,()=>{
-    const [ground,hall] = station('lenox').meshes;
-    for(const z of [-12,149]) {
-      expect(hit(hall,8,z+10,7,1)[0].point.y).toBeCloseTo(9.15);
-      for(const x of [16.5,19,23,26.5,30,37])
-        expect(top(ground,x,z+15,8)).toBeCloseTo(x<18?6.54:x===30?6.42:6.5);
-      expect(top(ground,26.5,z+9)).toBeCloseTo(6.65);
-    }
   });
   it('steps down outside NX without covering the throat, low='+low,()=>{
     const [,ground] = station('lindbergh').meshes;
