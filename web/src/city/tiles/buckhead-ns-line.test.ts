@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Builder } from '../../vignette/geom';
-import { drawBuckheadNsFar, drawBuckheadNsLine, nsRoute } from './buckhead-ns-line';
+import { drawBuckheadNsFar, drawBuckheadNsLine, nsFarSections, nsRoute } from './buckhead-ns-line';
 
 it('carries the two mapped mains from R16 to the east plane at a steady grade', () => {
   expect(nsRoute.map(route => route.points[0].slice(0, 2))).toEqual([[1395.94, -6500], [1391.18, -6500]]);
@@ -17,8 +17,9 @@ it('carries the two mapped mains from R16 to the east plane at a steady grade', 
 it('fits the approved Low corridor charge and leaves both board seams open', () => {
   const body = new Builder();
   drawBuckheadNsFar(body);
-  expect(body.pos.length / 9).toBeLessThanOrEqual(294);
+  expect(body.pos.length / 9).toBe(290);
   expect(body.pos.filter((_, i) => i % 3 === 0)).toContain(3500);
+  expect(nsFarSections().at(-1)![1]).toBeCloseTo(-10396.814, 4);
 });
 
 it('submits the High route inside the geometry allowance', () => {
