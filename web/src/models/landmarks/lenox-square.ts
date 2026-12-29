@@ -4,7 +4,7 @@ import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
 import { surfaces } from '../../materials';
 import { Builder, compactAttributes, rng, type P2 } from '../../vignette/geom';
 import type { VBuilding } from '../../vignette/world';
-import { boxInstances, deck, groundFrom, labStage, lettering, lowestGround, massing, rect, type Placed } from './mall-kit';
+import { boxInstances, deck, groundFrom, labStage, lettering, lowestGround, massing, rect, type Ground, type Placed } from './mall-kit';
 
 /**
  * Lenox Square, 3393 Peachtree Road. Local +u runs east-northeast, +v south-southeast along the
@@ -27,6 +27,7 @@ const cream = '#cdc7b5', creamAlt = '#c5bfae', weathered = '#aeaa9f', gravel = '
 const stucco = '#c9bea6', travertine = '#d6ceba', tan = '#c4b196', deckTop = '#9b9890';
 const storefront = ['#45606c', '#52707c', '#3d5560'];
 
+type MassingBox = Parameters<typeof massing>[1][number];
 type Block = { plan: P2[]; top: number; wall: string; roof: string; kind?: 'glazed' | 'blank' | 'band' };
 /** Roof heights are 3DEP return medians. The octagon and the chamfer follow the aerial. */
 export const LENOX_BLOCKS: Block[] = [
@@ -55,7 +56,7 @@ export const LENOX_DECKS = [
 const ramps = [rect(112, 4, 152, 17), rect(174, 4, 214, 17), rect(-150, 66, -100, 79), rect(-150, 118, -100, 132), rect(-24, 184, -6, 234)];
 
 /** Two roof slopes and the two gable ends of the glazed spine, split into the aerial's four runs. */
-function spine(body: Builder, low: boolean) {
+function spine(body: Builder, lights: Builder, low: boolean) {
   const centre = 27, half = 9, eave = 19.3, ridge = 23.2;
   const runs: [number, number, string][] = [
     [-198, -147, '#91a99c'], [-147, -80, '#48655f'], [-80, 32, '#6f8c7f'], [32, 88, '#48665f'],
@@ -74,7 +75,8 @@ function spine(body: Builder, low: boolean) {
       for (let v = a + step / 2; v < b - 1; v += step) {
         const [r0, r1] = slope(v), [s0, s1] = slope(v + .55);
         const up = (p: number[]) => [p[0], p[1] + .07, p[2]];
-        body.quad(up(r0), up(r1), up(s1), up(s0), '#b9c4ba');
+        // The thin glazing bars alone light after dark, so the skylight glows faintly.
+        lights.quad(up(r0), up(r1), up(s1), up(s0), '#b9c4ba');
       }
     }
     for (const v of [a, b]) body.tri([centre - half, eave, v], [centre + half, eave, v], [centre, ridge, v], '#c6c4b4');
@@ -133,8 +135,9 @@ function octagonCrown(body: Builder, lights: Builder) {
 }
 
 /** A six-box massing for distance, under 100 triangles. */
-export function lenoxFarForm() {
-  return massing(lenoxGround, [
+export function lenoxFarForm(footing: Ground = lenoxGround, extra: MassingBox[] = []) {
+  return massing(footing, [
+    ...extra,
     [-22, -202, 83, 101, 19, cream], [83, -197, 160, -79, 21.5, weathered], [-158, -94, -22, 0, 18.8, creamAlt],
     [-88, 70, 105, 206, 12, white], [94, -66, 232, 170, 10, deckTop], [-166, 3, -42, 250, 5, deckTop],
   ], stucco);
@@ -166,27 +169,48 @@ function instances(low: boolean) {
       list.push({ u, y: top + .75, v, size: [1.9, 1.3, 4.5], colour: carColours[Math.floor(random() * carColours.length)] });
     }
   }
-  const mesh = boxInstances('Lenox roof plant and deck fittings', list);
-  return { mesh, lamps: list.filter(p => p.size[1] === 7) };
+  return { list, lamps: list.filter(p => p.size[1] === 7) };
 }
 
-export function createLenoxSquare(low: boolean, far = false) {
+export type LenoxPlacement = {
+  /** The ground the block walls run down to. Roofs and decks never move with it. */
+  footing: Ground;
+  /** Neighbours City draws into the same mesh, near and far. The Lab never has them. */
+  near?: (shell: { body: Builder; lights: Builder }) => void;
+  far?: MassingBox[];
+};
+
+/** A five-sided box drawn into the shell. */
+function fitting(body: Builder, { u, y, v, size: [w, h, d], colour }: Placed) {
+  const x0 = u - w / 2, x1 = u + w / 2, y0 = y - h / 2, y1 = y + h / 2, z0 = v - d / 2, z1 = v + d / 2;
+  body.quad([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], colour);
+  body.quad([x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0], colour);
+  body.quad([x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1], colour);
+  body.quad([x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0], colour);
+  body.quad([x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], colour);
+}
+
+/** Without a placement this is the Lab model: its own ground, sloping stage and instanced fittings.
+ * Placed, the walls run down to `footing`, the fittings join the shell and there is no stage. */
+export function createLenoxSquare(low: boolean, far = false, placed?: LenoxPlacement) {
+  const footing = placed?.footing ?? lenoxGround;
   const site: VBuilding = { id: 'lab:lenox-square', rings: [rect(-166, -206, 232, 250)], h: null, floors: null };
   const shell = localLandmarkShell([site], site, 'Lenox Square', [0, 0], LENOX_FRAME.axis, [], 0, 0)!;
   const { body, lights, prism, facade, paint } = shell;
   if (far) {
-    const distant = lenoxFarForm();
+    const distant = lenoxFarForm(footing, placed?.far);
     const mesh = new Mesh(compactAttributes(distant.geometry()), new StaticLandmarkMaterial());
     const group = new Group();
     group.name = 'Lenox Square far form';
     group.rotation.y = -Math.atan2(LENOX_FRAME.axis[1], LENOX_FRAME.axis[0]);
-    group.add(mesh, labStage(lenoxGround, 240, 270));
+    group.add(mesh);
+    if (!placed) group.add(labStage(lenoxGround, 240, 270));
     return { group, setNight() {} };
   }
 
   const wall = surfaces.stucco({ strength: .8 });
   for (const { plan, top, wall: colour, roof, kind } of LENOX_BLOCKS) {
-    const base = lowestGround(lenoxGround, plan);
+    const base = lowestGround(footing, plan);
     prism(plan, base, top, colour, roof, { wall });
     // A pale parapet lip separates neighbouring roofs of nearly the same height.
     for (let i = 0; i < plan.length; i++) {
@@ -203,13 +227,14 @@ export function createLenoxSquare(low: boolean, far = false) {
     }
   }
   for (const { plan, top } of LENOX_DECKS) deck(body, lights, lenoxGround, plan, top);
+  placed?.near?.({ body, lights });
   for (const ramp of ramps) {
     const top = LENOX_DECKS.find(({ plan }) => ramp[0][0] > plan[0][0] && ramp[2][0] < plan[2][0]
       && ramp[0][1] > plan[0][1] && ramp[2][1] < plan[2][1])!.top;
     const [u0, v0] = ramp[0], [u1, v1] = ramp[2];
     body.quad([u0, top + .06, v0], [u0, top + .06, v1], [u1, top + .06, v1], [u1, top + .06, v0], '#45484a');
   }
-  spine(body, low);
+  spine(body, lights, low);
   portal(body, lights, low);
   octagonCrown(body, lights);
   // Roof skylights and the yellow canopy along the south-east walk.
@@ -226,8 +251,11 @@ export function createLenoxSquare(low: boolean, far = false) {
     const top = y + 3.5;
     lights.quad([u - 1.3, top, v - 1.3], [u - 1.3, top, v + 1.3], [u + 1.3, top, v + 1.3], [u + 1.3, top, v - 1.3], '#d9dcd6');
   }
+  // One draw less and no instanced program in City.
+  if (placed) for (const unit of units.list) fitting(body, unit);
   const result = shell.finish('#f4efe0', .55);
   result.group.traverse(object => { if (object instanceof Mesh) compactAttributes(object.geometry); });
-  result.group.add(units.mesh, labStage(lenoxGround, 240, 270));
+  if (!placed) result.group.add(boxInstances('Lenox roof plant and deck fittings', units.list),
+    labStage(lenoxGround, 240, 270));
   return { group: result.group, setNight: result.setNight };
 }

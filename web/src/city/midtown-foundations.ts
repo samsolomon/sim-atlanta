@@ -1,6 +1,7 @@
 import grades from '../../../pipeline/prototypes/midtown-foundations/grades.json';
 import type { TerrainCity } from '../terrain/transport-data';
 
+declare const __ATLANTIC_DECK__: boolean;
 const sites: Record<string, number[]> = grades;
 
 /**
@@ -9,6 +10,8 @@ const sites: Record<string, number[]> = grades;
  */
 export function midtownFoundations<T extends TerrainCity>(city: T, sceneZero: number): T {
   return { ...city, buildings: city.buildings.map(building => {
+    // The cinema front also fits its parent independently of the row.
+    if (__ATLANTIC_DECK__ && building.structuralBase !== undefined) return building;
     const grade = sites[building.id.split('/')[0]];
     if (!grade) return building;
     const [low, high] = grade;

@@ -38,7 +38,10 @@ export interface VBuildingPart {
   /** Height source: a `height` tag is reported, levels are inferred, defaults are illustrative. */
   tier: 'reported' | 'inferred' | 'illustrative';
 }
+declare const __ATLANTIC_DECK__: boolean;
 export interface VBuilding {
+  /** A shell on a built slab ends exactly at its finished floor. */
+  structuralBase?: number;
   name?: string | null;
   /** Inferred finished floor in scene metres on a sloped site. */
   floorY?: number;
@@ -991,7 +994,7 @@ export class World {
       }
       let foot = footing;
       if (!foundationY) for (const p of outer) foot = Math.min(foot, this.ground(p[0], p[1]));
-      const y0 = foot - 0.5;
+      const y0 = __ATLANTIC_DECK__ && bd.structuralBase !== undefined ? bd.structuralBase : foot - 0.5;
       const before = b.pos.length / 3;
       if (!bd.parts?.length && (yield* parkingDeckSteps(b, bd, y0, originY, originY + h, shelteredQuad))) {
         const end = b.pos.length / 3;

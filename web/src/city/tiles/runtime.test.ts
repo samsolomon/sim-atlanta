@@ -1,10 +1,11 @@
 import { Bridge, sharedCost } from './bridge';
+import { stripLandmarks } from './strip-landmarks';
 import { encodePlaceholder, placeholderFile, eastPlaceholderFile } from '../placeholder-data';
 import { createHash } from 'node:crypto';
 import { Group, MeshBasicMaterial } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Reader, type Pin, type Ref, type MeshPacket } from './packets';
-import { cost, limits, Selection, together } from './selection';
+import { cost, limits, Selection, sum, together } from './selection';
 import { railGrid } from './rail-grid.fixture';
 import * as northTrack from './north-track';
 import * as rim from './rim';
@@ -489,9 +490,10 @@ it('charges pending paint before reopening row admission and retries refused lat
   rt.atlas = undefined;
   await bridge.prepare();
   const base = 36 * 26 * 2;
-  const held = sharedCost(look,'low').bytes + base + (pin.look.bytes+pin.strip.bytes)*4;
-  expect(room).toHaveBeenCalledWith(cost(sharedCost(look,'low').bytes+base+36*26+3*8*paint.bytes,
-    150024+787+98312+36,42+36),expect.any(AbortSignal));
+  const far = sum(stripLandmarks('low').map(l => l.farCost));
+  const held = sharedCost(look,'low').bytes + far.bytes + base + (pin.look.bytes+pin.strip.bytes)*4;
+  expect(room).toHaveBeenCalledWith(cost(sharedCost(look,'low').bytes+far.bytes+base+36*26+3*8*paint.bytes,
+    150024+787+98312+36+far.triangles,42+36+far.draws),expect.any(AbortSignal));
   expect(atResume).toBe(held + paint.bytes*8);
   await vi.waitFor(()=>expect(rt.selection.total().bytes).toBe(held+paint.bytes));
   expect(rt.selection.charge('near',cost(limits.low.bytes-rt.selection.total().bytes))).toBe(true);

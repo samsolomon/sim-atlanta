@@ -10,10 +10,11 @@ type Output = { fileName: string } & (
 
 // Rollup can keep top-level work from otherwise unused modules. Vite can
 // also emit a standalone worker asset before Rollup drops the caller.
-const stripModule = /(?:^|\/)src\/city\/(?:tiles\/|strip-camera\.ts$)/;
+const stripModule = /(?:^|\/)src\/(?:city\/(?:tiles\/|strip-camera\.ts$)|models\/landmarks\/(?:amli-atlantic-station|dillards)\.ts$|terrain\/atlantic-deck\.ts$)/;
 // Include the host's strip-only probes and messages. Shared words such as
 // "bridge" and "selection" are checked by module path, never as literals.
 const names = [
+  '__ATLANTIC_DECK__', 'Atlantic parking surface', 'Atlantic parking frame', 'structuralBase', 'AMLI Atlantic Station (far)',
   '__CITY_STRIP', 'StripCamera', 'StripOpening', 'StripRuntime', 'stripTest', 'stripTrace', 'strip-base',
   'acceptsStrip', 'stripDestination', 'strip:opening', 'strip:committed', '__studyCity', 'simulatedFix', 'study-train', 'readRim',
   'Inconsistent strip rim', 'Incomplete strip rim', 'Buckhead couldn', 'Invalid strip cost',
@@ -30,7 +31,7 @@ export function stripLeaks(outputs: Output[]) {
       for (const [id, mod] of Object.entries(out.modules)) {
         const path = id.replaceAll('\\', '/');
         if (mod.renderedLength && stripModule.test(path))
-          leaks.push(`${out.fileName} renders ${path.slice(path.lastIndexOf('src/city/'))} (${mod.renderedLength} chars)`);
+          leaks.push(`${out.fileName} renders ${path.slice(path.lastIndexOf('src/'))} (${mod.renderedLength} chars)`);
       }
     }
     if (!/\.m?js$/.test(out.fileName)) continue;
@@ -59,7 +60,7 @@ export function checkStripOff(): Plugin {
       }] } };
     },
     configResolved(config) {
-      if (config.define?.__CITY_STRIP__ !== false) throw Error('Expected a switch-off build');
+      if (config.define?.__CITY_STRIP__ !== false || config.define?.__ATLANTIC_DECK__ !== false) throw Error('Expected a switch-off build');
     },
     writeBundle(_, bundle) {
       const start = performance.now();

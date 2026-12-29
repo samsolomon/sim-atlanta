@@ -8,11 +8,11 @@ import { Builder, compactAttributes, type P2 } from '../../vignette/geom';
 export const rect = (u0: number, v0: number, u1: number, v1: number): P2[] => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
 export type Ground = (u: number, v: number) => number;
 
-/** Bilinear ground from a grid of heights 60 m apart, starting at (u0, v0). */
-export function groundFrom(grid: number[][], u0: number, v0: number): Ground {
+/** Bilinear ground from a grid of heights `step` metres apart, starting at (u0, v0). */
+export function groundFrom(grid: number[][], u0: number, v0: number, step = 60): Ground {
   const rows = grid.length, columns = grid[0].length;
   return (u, v) => {
-    const x = Math.min(columns - 1.001, Math.max(0, (u - u0) / 60)), z = Math.min(rows - 1.001, Math.max(0, (v - v0) / 60));
+    const x = Math.min(columns - 1.001, Math.max(0, (u - u0) / step)), z = Math.min(rows - 1.001, Math.max(0, (v - v0) / step));
     const i = Math.floor(x), j = Math.floor(z), a = x - i, b = z - j;
     return (grid[j][i] * (1 - a) + grid[j][i + 1] * a) * (1 - b) + (grid[j + 1][i] * (1 - a) + grid[j + 1][i + 1] * a) * b;
   };
