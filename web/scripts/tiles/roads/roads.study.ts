@@ -5,9 +5,10 @@ import {adapt,buildRoadStudy} from './adapter';
 import {roadLint} from '../../../src/terrain/road-lint';
 import {ribbons} from '../../../src/terrain/connector-corridor';
 import * as T from 'three';
-import {channel,financialCenter} from './afc';
-import {baseGround,FLOOR_H,PANE_W,ROW_H} from './afc-facade';
-import {atrium} from './afc-massing';
+import {financialCenter} from './afc';
+import {channel} from '../../../src/models/landmarks/financial-center';
+import {baseGround,FLOOR_H,PANE_W,ROW_H} from '../../../src/models/landmarks/financial-center/facade';
+import {atrium} from '../../../src/models/landmarks/financial-center/massing';
 import {batchLandmarks,StaticLandmarkMaterial} from '../../../src/materials/landmark-batch';
 import afc from '../../../../pipeline/prototypes/ga400/afc.json';
 

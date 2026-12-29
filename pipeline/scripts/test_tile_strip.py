@@ -147,7 +147,10 @@ class CivilBuildingTest(unittest.TestCase):
     def test_baked_footprint_decisions(self):
         world = Path(os.environ['STRIP_WORLD'])
         entries = json.loads((world/'civil-buildings.json').read_bytes())
-        self.assertEqual(len(entries), 37)
+        # The Financial Center's East Tower shell stood over the track, so it had a decision of its own and was never
+        # one of the 8,267 untouched buildings. When the modelled tower replaces it, its decision goes too.
+        tower_replaced = 'f1fa50c0-8d3d-4212-b7aa-cbaa597f654a' in skipped()
+        self.assertEqual(len(entries), 37 - tower_replaced)
         self.assertEqual(sum(e['action']=='drop' for e in entries), 20)
         for e in entries:
             self.assertTrue(e['masks'])
@@ -159,7 +162,7 @@ class CivilBuildingTest(unittest.TestCase):
         cells = [json.loads(p.read_bytes()) for p in world.glob('0-*-*.json')]
         self.assertEqual(len(cells), 36)
         self.assertEqual(sum(len(c['buildings']) for c in cells),
-                         8267 + 1 + sum(e['pieces'] for e in entries) - len(skipped()))
+                         8267 + 1 + sum(e['pieces'] for e in entries) - (len(skipped()) - tower_replaced))
         # A total can hide a listed shell behind another loss, so look where each one stood.
         roofs = [sh.Polygon([(x,z) for x,y,z in ring]) for c in cells for ring,*_ in c['buildings']]
         lenox_ids = [i for i, name in skipped().items() if name == 'Lenox Square']
