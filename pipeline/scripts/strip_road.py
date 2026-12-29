@@ -70,8 +70,7 @@ def packet(road):
 
 
 def plain_paint(strip, plain, read, put):
-    """Take I-85's paint off the ground under the plain deck, and widen it where the deck comes down on it. Alpha is
-    the lamps' light: it stays."""
+    """Take I-85's paint off the ground under the plain road. Alpha is the lamps' light: it stays."""
     grow = 4                                       # drawn this much larger, for soft edges
     for row in strip['rows']:
         if row['key'] not in plain['squares']:
@@ -93,7 +92,6 @@ def plain_paint(strip, plain, read, put):
                 return m.resize((w, h), Image.Resampling.BOX)
             out = image.convert('RGB')
             out.paste(bare.resize((w, h), Image.Resampling.LANCZOS), mask=mask(plain['clean']))
-            out.paste(Image.new('RGB', (w, h), tuple(plain['tint'])), mask=mask(plain['asphalt']))
             if light:
                 out.putalpha(light)
             png = BytesIO()
@@ -221,7 +219,8 @@ def seat_sharp(rows, parts, read, file):
         row['terrain'] = file(data)
 
 
-def cut(row, sharp, coarse, part, rails):
+def cut(row, sharp, coarse, part, rails, also=None):
+    """`also` is a road the far ground only sinks under, on the nodes it has: it adds one only where none is free."""
     x, z, right, _ = row['coverage']
     cols = 1+(right-x)//5
     pts, levels = rails
@@ -234,16 +233,21 @@ def cut(row, sharp, coarse, part, rails):
     y = sharp['p'][1::3].astype(float)
     # Retain the original railway cuts and every 5 m boundary sample.
     np.minimum.at(y, p[:, 0]//200 + cols*(p[:, 2]//200), p[:, 1])
+    sink = False
     while True:
         order = np.array(sorted(ids))
         mesh = Delaunay(np.c_[order % cols, order // cols])
         h = y[order]
         q, corners, w, over = conflicts(mesh, h, tread, rails)
         if not len(q):
-            break
+            if also is None:
+                break
+            tread, also, sink = np.concatenate([tread, surface(also)]), None, True
+            continue
         cell = np.clip(np.floor(q).astype(int), 0, (cols-2, 159))
         more = set(((cell[:, 0]+cols*cell[:, 1])[:, None]+[0, 1, cols, cols+1]).ravel()) - ids
-        if not more:
+        inside = ((order % cols > 0) & (order % cols < cols-1) & (order // cols > 0) & (order // cols < 160))
+        if not more or sink and ((w*inside[corners]).sum(1) > .2).all():
             # Only lower interior nodes. Never open a seam at a shared edge.
             free = ((order % cols > 0) & (order % cols < cols-1) &
                     (order // cols > 0) & (order // cols < 160))
@@ -255,7 +259,11 @@ def cut(row, sharp, coarse, part, rails):
             h -= drop
             if len(conflicts(mesh, h, tread, rails)[0]) or h.min() < 0:
                 raise ValueError('Incomplete cut')
-            break
+            if also is None:
+                break
+            y[order] = h
+            tread, also, sink = np.concatenate([tread, surface(also)]), None, True
+            continue
         ids.update(more)
     data = {k: a.reshape(-1, 2 if k == 'uv' else 3)[order].copy() for k, a in sharp.items()}
     data['p'][:, 1] = h
@@ -445,14 +453,19 @@ def bake(root, old, new, world, plain=None):
         raise ValueError('Plain deck outside strip')
     if plain:
         plain_paint(strip, plain, read, put)
+    # The ground gives way to the plain road as it does to GA 400.
+    seats = [part if key not in deck else dict(
+        vertices=part['vertices']+np.reshape(deck[key]['v'], (-1, 9)).tolist(),
+        indices=part['indices']+[i+len(part['vertices']) for i in deck[key]['idx']])
+        for key, part in zip((r['key'] for r in rows), parts)]
     print('road', strip['road'])
-    seat_sharp(rows, parts, read, file)
+    seat_sharp(rows, seats, read, file)
     rails = tuple(np.concatenate(group) for group in zip(*(far_points(r) for r in json.loads(TABLE.read_text())['rails'])))
-    for row, part in zip(rows, parts):
+    for i, (row, part) in enumerate(zip(rows, parts)):
         # Later base packs may already carry the kit's detached bank.
         # Its replacement lives in the corridor at both scales.
         row.pop('bank', None)
-        data, idx = cut(row, *(arrays(row[k], read(row[k])) for k in ('terrain', 'coarse')), part, rails)
+        data, idx = cut(row, *(arrays(row[k], read(row[k])) for k in ('terrain', 'coarse')), part, rails, seats[i] if row['key'] in deck else None)
         row['far'] = 'far/'+row['key']
         strip['shared'][row['far']] = file({'idx': idx})
         row['coarse'] = file(data)
@@ -481,7 +494,7 @@ def bake(root, old, new, world, plain=None):
         if enhanced is not base:
             row["skyline"] = file(enhanced)
     sheet = paint_corners(strip, read, file, buildings)
-    check_ground(strip, dict(zip((r['key'] for r in rows), parts)), read)
+    check_ground(strip, dict(zip((r['key'] for r in rows), seats)), read)
     png = BytesIO()
     sheet.save(png, format='PNG')
     strip['corners'] = put(png.getvalue(), 'png')

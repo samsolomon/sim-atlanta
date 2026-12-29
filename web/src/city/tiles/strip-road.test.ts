@@ -85,8 +85,8 @@ describe('the plain I-85 deck',()=>{
     runs:[{key:'0/40/26',near:9,far:6,plain:3},{key:'0/41/26',near:3,far:3,plain:3}]};
   const packet=()=>{
     const data=new ArrayBuffer(spec.bytes);
-    // Vertices 4 to 7: median side, outer side, the same faded out. Vertex 0 is ordinary asphalt.
-    new Uint8Array(data,15*8,24).set([23,24,28, 1,1,1, 1,1,1, 1,1,1, 23,1,6, 23,2,255, 23,3,0, 23,4,24]);
+    // Vertices 4 to 7: five lanes, median and outer side, then four and six. Vertex 0 is ordinary asphalt.
+    new Uint8Array(data,15*8,24).set([23,24,28, 1,1,1, 1,1,1, 1,1,1, 23,128+9,6, 23,9,255, 23,128+5,0, 23,13,24]);
     new Uint16Array(data,18*8).set([0,1,2,1,2,3,4,5,6, 0,1,2,4,5,6, 5,6,7, 5,6,7]);
     return data;
   };
@@ -114,9 +114,9 @@ describe('the plain I-85 deck',()=>{
       return { base:Array.from(aBase.array), style:Array.from(aStyle.array), color:Array.from(color.array) };
     };
     const first=look();
-    expect(first.base).toEqual([1,1,1,1,LANE_MIDDLE-1055,LANE_MIDDLE+1055,LANE_MIDDLE-1055,LANE_MIDDLE+1055]);
+    expect(first.base).toEqual([1,1,1,1,LANE_MIDDLE-1055,LANE_MIDDLE+1055,LANE_MIDDLE-877,LANE_MIDDLE+1233]);
     expect(first.style).toEqual([-1,-1,-1,-1,-122,127,-128,-104]);
-    expect(first.color.slice(12)).toEqual([23,24,28, 23,24,28, 23,24,24, 23,24,24]);
+    expect(first.color.slice(12)).toEqual([23,24,32, 23,24,32, 23,24,28, 23,24,36]);
     expect(first.color.slice(0,3)).toEqual([23,24,28]);
     for(const a of Object.values(road.mesh.geometry.attributes) as BufferAttribute[]) a.onUploadCallback();
     expect(road.lost()).toBe(true);

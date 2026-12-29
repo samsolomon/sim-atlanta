@@ -45,27 +45,28 @@ export const HOUSE_BOX = 17, OFFICE_BOX = 19;
 export const farHolidayLights = { value: 0 };
 
 /**
- * The Buckhead strip's plain I-85 deck (city/tiles/strip-road.ts) draws its lanes in this program. Such a vertex has a base
- * near this: how far it is across the lanes, in cm, the median side below. Its style is half metres along since a dash
- * began, less 128, and the blue of its asphalt, 28 down to 24, how strong the lines are. No wall stands this high.
+ * The Buckhead strip's plain I-85 (city/tiles/strip-road.ts) draws its lanes in this program. Such a vertex has a base
+ * near this: how far it is across the road, in cm, the median side below. Its style is half metres along since a dash
+ * began, less 128, and the blue of its asphalt the lanes in quarters from 3, over LANE_BLUE. No wall stands this high.
  */
-export const LANE_MIDDLE = 5000;
+export const LANE_MIDDLE = 5000, LANE_WIDTH = 3.55, LANE_SHOULDER = 1.675, LANE_BLUE = 24;
 const LANES = typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__;
 const LANES_VERTEX = `
 vAlong = aStyle * .5 + 64.0;
 if (aBase > 3000.0) { vStyle = -1.0; vFarHoliday = vec2(-1.0); }`;
-// Five lanes: yellow by the median, white outside, 3 m dashes every 12 m between. A line covers its share of a pixel, so
-// far lines pale instead of shimmering.
+// Yellow by the median, white outside, 3 m dashes every 12 m between lanes. A line covers its share of a pixel, so far
+// lines pale instead of shimmering.
 const LANES_FRAGMENT = /* glsl */ `
         #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
         if (vBase > 3000.0) {
-          float across = (vBase - ${LANE_MIDDLE}.0) * .01, wide = max(fwidth(across), .001), longways = max(fwidth(vAlong), .001);
+          float lanesHere = 3.0 + (vColor.b * 255.0 - ${LANE_BLUE}.0) * .25, laneSpan = lanesHere * ${LANE_WIDTH};
+          float across = (vBase - ${LANE_MIDDLE}.0) * .01 + .5 * laneSpan;
+          float wide = max(fwidth(across), .001), longways = max(fwidth(vAlong), .001);
           #define LANE_LINE(c) clamp((min(across + .5 * wide, (c) + .15) - max(across - .5 * wide, (c) - .15)) / wide, 0.0, 1.0)
           float dash = mix(smoothstep(-.5, .5, (1.5 - abs(mod(vAlong + 4.5, 12.0) - 6.0)) / longways), .25, smoothstep(3.0, 9.0, longways));
-          float strong = clamp((vColor.b * 255.0 - 24.0) * .25, 0.0, 1.0);
-          float white = max(LANE_LINE(8.85), dash * max(max(LANE_LINE(-5.35), LANE_LINE(-1.75)), max(LANE_LINE(1.75), LANE_LINE(5.35))));
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.855, .824, .745), strong * white);
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.792, .525, .067), strong * LANE_LINE(-8.85));
+          float between = clamp(floor(across / ${LANE_WIDTH} + .5), 1.0, max(1.0, ceil(lanesHere - .5) - 1.0)) * ${LANE_WIDTH};
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.855, .824, .745), max(LANE_LINE(laneSpan - .025), dash * LANE_LINE(between)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.792, .525, .067), LANE_LINE(.025));
         }
         #endif`;
 

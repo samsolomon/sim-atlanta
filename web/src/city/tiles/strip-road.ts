@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Mesh, type Material } from 'three';
 import { releaseUploadedArray } from '../../core/geometry-bytes';
 import { rememberGeometryHash } from '../../core/geometry-hash';
 import type { Box, Packet, Row } from './packets';
-import { LANE_MIDDLE } from '../../materials/facade';
+import { LANE_BLUE, LANE_MIDDLE, LANE_SHOULDER, LANE_WIDTH } from '../../materials/facade';
 import { cost } from './selection';
 
 export interface RoadPacket extends Packet {
@@ -11,17 +11,17 @@ export interface RoadPacket extends Packet {
   runs: { key: string; near: number; far: number; plain?: number }[];
 }
 
-/** The plain deck's top carries lane positions in place of its colour: red 23, green the edge (1 the median side, 2 the
- * outer, 3 and 4 the same with the lines faded out), blue half metres along since a dash began. Asphalt has green 24.
- * The shared shader draws the lines from them (materials/facade.ts, LANE_MIDDLE), for no triangles. */
-const LANE_HALF = 1055;
+/** The plain deck's top carries lane positions in place of its colour: red 23; green 1 plus the lanes in quarters from 3,
+ * plus 128 on the median side; blue half metres along since a dash began. No road colour has red 23 with such a green:
+ * asphalt has 24. The shared shader draws the lines from them (materials/facade.ts, LANE_MIDDLE), for no triangles. */
 function lanes(color: Uint8Array, style: Int8Array, base: Int16Array) {
   for (let i=0; i<style.length; i++) {
-    const [red,edge,along] = [color[3*i],color[3*i+1],color[3*i+2]];
-    if (red!==23 || edge<1 || edge>4) continue;
-    base[i] = LANE_MIDDLE+(edge%2 ? -LANE_HALF : LANE_HALF);
+    const [red,mark,along] = [color[3*i],color[3*i+1],color[3*i+2]];
+    if (red!==23 || (mark&127)<1 || (mark&127)>17) continue;
+    const quarters = (mark&127)-1, half = 100*((3+quarters/4)*LANE_WIDTH/2+LANE_SHOULDER);
+    base[i] = LANE_MIDDLE+Math.round(mark&128 ? -half : half);
     style[i] = along-128;
-    color.set([23,24,edge<3 ? 28 : 24],3*i);
+    color.set([23,24,LANE_BLUE+quarters],3*i);
   }
 }
 
