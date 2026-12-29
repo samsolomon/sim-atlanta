@@ -1,6 +1,9 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'vite';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { localServer } from './local-server';
 
 const chrome = process.env.SKIP_BROWSER_TESTS === '1' ? undefined : [process.env.CHROME_BIN,
@@ -13,7 +16,9 @@ it.skipIf(!chrome || !staged)('takes down the downtown Christmas tree when a row
   process.env.CHROME = chrome;
   const helper = new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href;
   const { launchChrome } = await import(/* @vite-ignore */ helper) as { launchChrome: Launch };
-  const server = await createServer({ logLevel: 'error',
+  const dir = mkdtempSync(join(tmpdir(), 'christmas-midnight-'));
+  onTestFinished(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }));
+  const server = await createServer({ cacheDir: join(dir, 'vite'), logLevel: 'error',
     server: await localServer(process.env.CITY_CHRISTMAS_PORT) });
   let browser: Awaited<ReturnType<Launch>> | undefined;
   let socket: WebSocket | undefined;

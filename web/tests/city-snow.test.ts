@@ -1,8 +1,11 @@
 // City and Models share the same surface shaders in one page. Exercise both ways
 // of leaving City and check the actual uniform that the lab's materials read.
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'vite';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { buildFlags } from '../build-flags';
 import { localServer } from './local-server';
 
@@ -16,7 +19,9 @@ it.skipIf(!chrome || !staged)('clears City snow on pause and disposal and restor
   process.env.CHROME = chrome;
   const helper = new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href;
   const { launchChrome } = await import(/* @vite-ignore */ helper) as { launchChrome: Launch };
-  const server = await createServer({ configFile: false, define: buildFlags, logLevel: 'error',
+  const dir = mkdtempSync(join(tmpdir(), 'city-snow-'));
+  onTestFinished(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }));
+  const server = await createServer({ configFile: false, define: buildFlags, cacheDir: join(dir, 'vite'), logLevel: 'error',
     server: await localServer(process.env.CITY_SNOW_PORT) });
   let browser: Awaited<ReturnType<Launch>> | undefined;
   let socket: WebSocket | undefined;

@@ -1,6 +1,9 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'vite';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { localServer } from './local-server';
 
 // SKIP_BROWSER_TESTS=1: a machine whose Chrome has no GPU (CI) is too slow to draw City.
@@ -16,7 +19,9 @@ it.skipIf(!chrome || !staged)('puts the Regal sign out when City\'s clock runs f
   process.env.CHROME = chrome;
   const helper = new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href;
   const { launchChrome } = await import(/* @vite-ignore */ helper) as { launchChrome: Launch };
-  const server = await createServer({ logLevel: 'error', server: await localServer() });
+  const dir = mkdtempSync(join(tmpdir(), 'regal-midnight-'));
+  onTestFinished(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }));
+  const server = await createServer({ cacheDir: join(dir, 'vite'), logLevel: 'error', server: await localServer() });
   let browser: Awaited<ReturnType<Launch>> | undefined;
   let socket: WebSocket | undefined;
   try {

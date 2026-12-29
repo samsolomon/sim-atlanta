@@ -1,8 +1,11 @@
 // Exercise the real City attachEastRail path, including its material clipping planes.
 // A unit test that supplies its own bounds cannot catch a return to the old x 1800 edge.
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'vite';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { atlanta, ordinaryDay, stagedServices } from '../src/testing/feed-days';
 import { railBrowserInputs } from '../src/testing/rail-inputs';
 import { buildFlags } from '../build-flags';
@@ -18,7 +21,9 @@ it.skipIf(!chrome || !staged)('keeps MARTA and freight on the drawn tracks acros
   process.env.CHROME = chrome;
   const helper = new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href;
   const { launchChrome } = await import(/* @vite-ignore */ helper) as { launchChrome: Launch };
-  const server = await createServer({ configFile: false, define: buildFlags, logLevel: 'error',
+  const dir = mkdtempSync(join(tmpdir(), 'train-edge-'));
+  onTestFinished(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }));
+  const server = await createServer({ configFile: false, define: buildFlags, cacheDir: join(dir, 'vite'), logLevel: 'error',
     server: await localServer(process.env.CITY_TRAIN_EDGE_PORT) });
   let browser: Awaited<ReturnType<Launch>> | undefined;
   let socket: WebSocket | undefined;
