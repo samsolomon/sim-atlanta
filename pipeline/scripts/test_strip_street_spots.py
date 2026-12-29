@@ -46,6 +46,13 @@ class StreetSpots(unittest.TestCase):
         self.assertTrue(s.inbound(skew, 0, -7000, 1, 0))
         self.assertFalse(s.inbound([way([(28, -7040), (28, -6960)])], 0, -7000, 1, 0))
 
+    def test_a_skewed_crossing_keeps_heads_on_both_streets(self):
+        d = 100 / math.sqrt(2)
+        cross = [way([(-100, -7000), (100, -7000)]), way([(-d, -7000 - d), (d, -7000 + d)], name='Pharr Road')]
+        [controller] = s.signals(cross, lambda x, z: True, [(0, -7000)])
+        self.assertEqual(sorted(h[3] for h in controller['heads']), [0, 0, 1, 1])
+        self.assertEqual(sorted(h[2] for h in controller['heads'] if h[3] == 1), [45, 225])
+
     def test_no_post_on_a_median_or_beside_another_road(self):
         dual = [way([(0, -7000 - k), (400, -7000 - k)], oneway=1) for k in (0, 15)]
         kerb = s.kerbside(dual)

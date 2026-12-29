@@ -59,6 +59,18 @@ describe('strip lamps and signals', () => {
     street.dispose();
   });
 
+  it('shows a phase on the face toward its approach and nowhere else', () => {
+    const street = new Street('low', new MeshLambertMaterial(), flat, source);
+    street.update(200, -7500, 0);
+    const { aStyle, normal } = street.mesh.geometry.attributes;
+    // Self-lit: two lamps of a 24-vertex box, then one face of four for each of the two heads.
+    const lit = Array.from({ length: aStyle.count }, (_, i) => i).filter(i => aStyle.getX(i) === -5);
+    expect(lit).toHaveLength(2 * 24 + 2 * 4);
+    // The fixture's heads face 0 and 90 degrees.
+    const faces = lit.slice(-8).map(i => `${Math.round(normal.getX(i))},${Math.round(normal.getZ(i))}`);
+    expect(new Set(faces)).toEqual(new Set(['0,1', '1,0']));
+  });
+
   it('asks for the colour upload again when a phase changes without a refill', () => {
     const street = new Street('low', new MeshLambertMaterial(), flat, source);
     const colour = street.mesh.geometry.attributes.color as BufferAttribute;

@@ -51,12 +51,24 @@ function part(g: BufferGeometry, colour: string, style: number): Part {
   return result;
 }
 
+/** A head box split into its +z face (BoxGeometry's vertices 16 to 19) and the housing. */
+function lantern(box: Part): { head: Part; housing: Part } {
+  const take = (from: number, to: number) => {
+    const keep = Array.from({ length: vertices(box) }, (_, i) => i).filter(i => (i >= 16 && i < 20) === (from === 16));
+    const pick = (a: Float32Array) => Float32Array.from(keep.flatMap(i => [...a.subarray(3 * i, 3 * i + 3)]));
+    return { ...box, p: pick(box.p), n: pick(box.n), index: Array.from(box.index).filter(i => keep.includes(i)).map(i => keep.indexOf(i)) };
+  };
+  const dark = new Color('#24272b');
+  return { head: take(16, 20), housing: { ...take(0, 16), style: -1, rgb: [dark.r, dark.g, dark.b].map(v => Math.round(255 * v)) } };
+}
+
 function templates(tier: Tier) {
   return {
     post: part(new CylinderGeometry(0.12, 0.16, 7, SIDES[tier], 1, true).translate(0, 3.5, 0), '#4a4f55', -1),
     lamp: part(new BoxGeometry(0.5, 0.25, 1.4).translate(0, 7, 0), '#8a8f94', -5),
     mast: part(new BoxGeometry(0.22, 5.2, 0.22).translate(0, 2.6, 0), '#3d4247', -1),
-    head: part(new BoxGeometry(0.5, 1.2, 0.45).translate(0, 5.6, 0), '#ff3b30', -5),
+    // Only the face toward its approach (+z) shows the phase; the rest of the box is dark housing.
+    ...lantern(part(new BoxGeometry(0.5, 1.2, 0.45).translate(0, 5.6, 0), '#ff3b30', -5)),
   };
 }
 
@@ -64,7 +76,7 @@ const vertices = (p: Part) => p.p.length / 3;
 
 export function streetCapacity(tier: Tier) {
   const t = templates(tier), cap = STREET_CAPS[tier];
-  const v = cap.lamps * (vertices(t.post) + vertices(t.lamp)) + cap.heads * (vertices(t.mast) + vertices(t.head));
+  const v = cap.lamps * (vertices(t.post) + vertices(t.lamp)) + cap.heads * (vertices(t.mast) + vertices(t.housing) + vertices(t.head));
   const triangles = cap.lamps * (t.post.index.length + t.lamp.index.length) / 3 + cap.heads * HEAD_TRIANGLES;
   const indices = 3 * triangles;
   return { vertices: v, indices, triangles };
@@ -163,6 +175,7 @@ export class Street {
     this.heads = this.nearest(heads, h => [h.head[0], h.head[1]], x, z, cap.heads).map(({ item: { head, key }, y }) => {
       const [u, w, a, axis] = head;
       add(this.t.mast, u, y, w, a);
+      add(this.t.housing, u, y, w, a);
       return { first: add(this.t.head, u, y, w, a), key, axis: axis as 0 | 1, shown: 'red' };
     });
     for (const attr of [this.position, this.normal, this.colour, this.style, this.base, this.index])

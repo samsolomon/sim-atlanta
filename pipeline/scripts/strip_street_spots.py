@@ -297,6 +297,30 @@ def inbound(ways, cx, cz, ax, az):
     return False
 
 
+def crossing_arms(ways, cx, cz, mx, mz):
+    """The two arms of the crossing street, a quarter turn on from the busiest road (mx, mz) and
+    back again. Neither need be square to it, nor in line with the other: each is where the biggest
+    road on that side stands 30 m from the crossing, 37 degrees or more off (mx, mz).
+    A side with no road keeps the square direction."""
+    found = {1: [], -1: []}
+    # A street is mapped in short pieces: take every piece of the names that reach the crossing.
+    names = {r['name'] for r in ways if r['line'].nearest(cx, cz)[0] <= 35}
+    for r in ways:
+        if r['name'] not in names:
+            continue
+        for metres in range(0, int(r['line'].cum[-1]) + 1, 2):
+            x, z, *_ = r['line'].at(metres)
+            far = math.hypot(x - cx, z - cz)
+            if not 28 <= far <= 32:
+                continue
+            dx, dz = (x - cx) / far, (z - cz) / far
+            along = dx * mx + dz * mz
+            if abs(along) < .8:
+                side = 1 if -mz * dx + mx * dz > 0 else -1
+                found[side].append((-VOLUME.get(named(r['name']), 0), abs(far - 30), abs(along), dx, dz))
+    return [min(found[side])[3:] if found[side] else (-side * mz, side * mx) for side in (1, -1)]
+
+
 def signals(ways, clear, points, kerb=lambda *_: True):
     """One head per corner of each crossing on the three main roads: a junction's controllers
     are one crossing with one clock. Each head stands on the near right of one approach and
@@ -314,10 +338,10 @@ def signals(ways, clear, points, kerb=lambda *_: True):
             continue
         busiest, at = min(near, key=lambda e: (-VOLUME.get(named(e[0]['name']), 0), e[0]['line'].nearest(cx, cz)[0]))
         *_, mx, mz = busiest['line'].at(at)
+        left, right = crossing_arms(sides, cx, cz, mx, mz)
         heads = []
-        for k in range(4):
-            # The arm leaving the crossing, a quarter turn at a time from the busiest road.
-            ax, az = ((mx, mz), (-mz, mx), (-mx, -mz), (mz, -mx))[k]
+        # The arms leaving the crossing in turn: the busiest road and the crossing one alternate.
+        for k, (ax, az) in enumerate(((mx, mz), left, (-mx, -mz), right)):
             if not inbound(sides, cx, cz, ax, az):
                 continue
             # Traffic arrives along -a, so its right-hand corner lies along (az, -ax).
