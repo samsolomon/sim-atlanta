@@ -24,6 +24,8 @@ run(['-m', 'unittest', 'test_terrain_transport']);
 run(['-m', 'unittest', 'test_tile_world']);
 // The weekly feed watcher (.github/workflows/feeds.yml).
 run(['-m', 'unittest', 'test_feed_watch']);
+// The pinned aerial fetch (aerial.py).
+run(['-m', 'unittest', 'test_aerial']);
 // Retried downloads (fetch_retry.py). The Rust copy of the rule has its own tests.
 run(['-m', 'unittest', 'test_fetch_retry']);
 // The Capitol Gateway lid re-baselines only the gate's Capitol site (docs/connector-interchanges.md).
