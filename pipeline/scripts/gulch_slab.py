@@ -274,12 +274,14 @@ def main():
         slabs.append({'y': ys[0], 'ys': ys, 'street': True, **({'road': True} if road else {}), 'rings': [[list(p) for p in ring]]})
     state_farm_ramp(slabs)
     red, nir = naip(m)
-    veg = ((nir - red) / (nir + red + 1) > NDVI_LAWN) & mask
+    # The deck closes a notch in the scan's footprint (lawn_corner above); the lawn there is planted too.
+    planted = mask | MP(np.array(lawn_corner.exterior.coords)).contains_points(P).reshape(X.shape)
+    veg = ((nir - red) / (nir + red + 1) > NDVI_LAWN) & planted
     # Bridge the paths (they are painted over the lawn again), fill holes under 50 m2.
     veg = ndimage.binary_closing(veg, iterations=3)
     holes, n = ndimage.label(ndimage.binary_fill_holes(veg) & ~veg)
     veg |= np.isin(holes, [i for i in range(1, n + 1) if (holes == i).sum() < 50])
-    veg = ndimage.binary_opening(veg, iterations=2) & mask
+    veg = ndimage.binary_opening(veg, iterations=2) & planted
     patches, _ = ndimage.label(veg)
     seeds = [int(patches[int(z - Z0_), int(x - X0)]) for x, z in LAWNS]
     assert all(seeds), ('a lawn seed is off its patch', seeds)
