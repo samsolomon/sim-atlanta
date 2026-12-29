@@ -41,7 +41,7 @@ Estimated: every height (tall front 8.8 m, rear 7 m, glazing 4.4 m, patio roof 4
 
 [The block, day and night, High and Low](../log/lenox-square-city/08-west-block.jpg). These are over the old pin, so the old red shell (`c9c4221b`, in the skip list) still shows as a red patch on the walls until the bake; the distance is City's 150 m limit. At night the two glazed bands light on the Peachtree side. The patio reads dark: its lit back wall sits 10 m under the roof and did not show from any camera tried, so it has not been seen rendering.
 
-After those stills, patio lamps were added: warm pendants at the roof's front edge and table lamps 3 m behind it (7 lamps on Low, 9 on High), in the lit set of the same mesh. No added draw or program; +84 triangles and 15 KB on Low, +156 and 27 KB on High. No night photo, so they are illustrative. **Not yet seen in a render**; shoot the `08` cameras after bake 1.
+After those stills, patio lamps were added: warm pendants at the roof's front edge and table lamps 3 m behind it (7 lamps on Low, 9 on High), in the lit set of the same mesh. No added draw or program; +84 triangles and 15 KB on Low, +156 and 27 KB on High. No night photo, so they are illustrative. Over bake 1's second pin (`repin2`) they show as small warm points under the roof, not a wash; the patio stays much dimmer than the mall front. [High](../log/lenox-square-city/09-after-bake-high.jpg), [Low](../log/lenox-square-city/10-after-bake-low.jpg), day and night. These are check stills: the final look waits for the parked cars (#1410) and the stations (#1399).
 
 ## Datum
 
@@ -94,10 +94,15 @@ Checks on `f6a091d99` (2026-12-29, untimed): type check clean; 22 test files, 15
 - `/?view=city&clean&cam=2560,-10420,75,66,150` and `cam=2560,-10438,145,62,150`: the west block and its patio, same tiers and times.
 - `STRIP_WORLD=<fresh world> python -m unittest discover -s pipeline/scripts -p test_tile_strip.py`: the building total allows for the skipped shells, and no roof covers a point inside any of the seven. Tried on the old pin (fails), on a copy with the seven removed (passes) and on a copy that swaps one back in for another building (fails).
 
+## After the bake (2026-12-29, `repin2` pin, main `b6860ca42` plus the lamps)
+
+- At the entrance, west and patio cameras, Low and High, day and night: the old shells and the red patch are gone, no ground-colour notice showed, and I saw no gap under the patio or the entrance at 150 to 170 m.
+- `test_tile_strip.py` on the fresh world: 27 passed, 1 skipped (run it with a Python that has PIL).
+- `join-budget.mjs`: all eight rows passed. Highest Low peak 100,240,954 B of 102,760,448 (R16), High 194,851,642 B. Its routes are south of the mall, so it does not load the Lenox near form.
+- Type check clean; 35 test files, 337 passed and 5 skipped; strip-off scan 45 outputs, 0 leaks.
+
 ## Not checked
 
 - No phone or timed run.
-- The join budget scripts have not been run. The far form adds one draw and 60 triangles to `shared`.
 - The model casts no shadow (the kit's choice), as the generic shells did not.
-- The shared strip bake with the skip list, and the building-count test against a fresh bake.
-- The patio's lit back wall in a render, and the block over a fresh bake.
+- The patio's lit back wall in a render.
