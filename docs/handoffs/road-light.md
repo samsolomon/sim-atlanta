@@ -24,39 +24,38 @@ on a pack, not in CI; with the previous lamp list it fails on 24 lamps.
 
 ## Cost
 
-Triangles and bytes: one world at main 2de7f0bfd, packed with and without the light. Join peaks:
-before that merge.
+One world on main 859dba34a, packed with and without the light. Join peaks: two runs of each arm.
 
 | | Without | With |
 |---|---:|---:|
-| Triangles added by splitting, all High squares | 0 | 12,624 |
-| High decoded bytes, all squares | 52,333,524 | 52,557,216 (+0.22 MB) |
-| Join peak, High: triangles, draws, programs | 2,424,245, 207, 98 | the same |
-| S1/S2 peak, High, one date: triangles | 1,860,155 | 1,860,870 |
+| Triangles added by splitting, all High squares | 0 | 12,762 |
+| High decoded bytes, all squares | 52,333,524 | 52,560,046 (+0.23 MB) |
+| Join peak, High, R16: triangles, draws, programs | 2,424,245, 207, 98 | the same |
+| Join peak, High, S1/S2, 2027-03-30: triangles, draws | 1,860,405, 149 | 1,860,978, 149 |
+| Join peak, High, S1/S2, 2026-12-25: triangles, draws | 1,829,325, 149 | the same |
 
-Low's join numbers are unchanged. No new program, draw or texture.
+No new program, draw or texture. One earlier run peaked at 2,215,481 triangles and 165 draws. That is
+City's `children` detail job (386,156 triangles, 16 draws) still staging while both east squares are
+resident: 1,829,325 + 386,156. It is timing, not the light: it did not recur in eight runs, and the
+resident list is the same with and without.
 
 ## Checks
 
-- `pnpm test`: web 4,022 passed, 22 skipped; worker 31.
-- `tsc` and `CHECK_STRIP_OFF=1 build:app`: 44 outputs, 0 leaks.
-- Fresh world and pack: `tile_strip_audit.py` and `test_tile_strip.py` pass, and `strip_road.py` builds the
-  overlay from the lit pack (unstaged, with a stand-in `pin.json`).
-- The join budget last ran and passed at 5a8b3db91, before the rim fix and the #1439 merge.
-- [High, 9:11 PM, without and with](../log/road-light/high-night-before-after.webp): GA 400 at
-  Peachtree Park, two bank lamps, the Lenox deck and Buckhead Village.
-- The stills predate the seam and drawn-deck changes.
+- On main 859dba34a: `tsc`, `CHECK_STRIP_OFF=1 build:app` (0 leaks), `pnpm test` (web 4,067 passed,
+  22 skipped; worker 31), pipeline tests, `tile_strip_audit.py`, and the seam check on GA 400 and
+  I-85 (0.000).
+- A test permutes face order and corner order on the 79 edges two GA 400 or I-85 squares share.
+- [High, 9:11 PM, without and with](../log/road-light/high-night-before-after.webp): Peachtree Park,
+  the Lenox bank lamp, the Lenox deck, a square seam, Buckhead Village. Lit pools end in a straight
+  edge where the lit road surface stops (Lenox deck and bank). Deck tops with no lamp stay dark.
+  Buckhead Village's streets are not road-kit roads and look unchanged.
 - No phone has run it.
 
-## Open (bake 3)
+## Fixed on the way, and known
 
-- **Visit order (fixed).** Boundary cuts now come from a worklist: each road face's boundary edge
-  is cut to 3 m where a lamp reaches it, and every face on a cut edge is cut with it, whenever it
-  arrives. A test permutes face order and corners on the 79 edges two GA 400 or I-85 squares share.
-  A cap on splits fails the bake.
-- **Thin faces.** A half that rounds to no area is dropped: a wall sliver about 1 cm thick.
-- **Join peak.** High S1/S2 on 2027-03-30 peaked higher with the light in one run; see the PR.
-- Stills of the current head, with lamp ends and gaps captioned, and a phone run.
+- A negative road light raised to a power was NaN in the facade shader: a black 7 by 7 pixel block
+  on GA 400, day or night. It is clamped.
+- Known: a face that halves to no area is dropped, a wall sliver about 1 cm thick.
 
 ## Deploy
 
