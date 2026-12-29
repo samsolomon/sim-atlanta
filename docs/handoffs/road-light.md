@@ -6,7 +6,9 @@ Branch `samsolomon/road-light-pr`, from `main`. Strip only.
 longest-edge bisection so no crack opens, only where straight shading between corners misses the
 lamp pool by more than 0.1. Each vertex keeps its light in `aBase`; `facade.ts` adds it at night,
 on strip builds only. Only upward faces take light, from lamps within 4 m of their height and on the
-same deck level. Asphalt is lifted to 0.4, or its pool is black.
+same deck level, or within 1 m of the lamp's height (a deck and the road running onto it).
+Edges on a square's boundary are split from the edge and the lamps alone, so both sides of a seam
+match. Decks are read as drawn (`decks-drawn.json`; rerun `decks.py` after changing a deck). Asphalt is lifted to 0.4, or its pool is black.
 GA 400 and I-85 go through the same code; I-85 has almost no lamp near it (6 triangles). Low has no
 road light. `strip_road.py` takes a lit GA 400 off again, so with the overlay on, GA 400 is unlit.
 
@@ -25,8 +27,8 @@ Measured on one world, packed with and without the light:
 
 | | Without | With |
 |---|---:|---:|
-| Triangles added by splitting, all High squares | 0 | 13,305 |
-| High decoded bytes, all squares | 52,289,328 | 52,523,646 (+0.23 MB) |
+| Triangles added by splitting, all High squares | 0 | 13,180 |
+| High decoded bytes, all squares | 52,289,328 | 52,521,796 (+0.23 MB) |
 | Join peak, High: triangles, draws, programs | 2,424,245, 207, 98 | the same |
 | S1/S2 peak, High, one date: triangles | 1,860,155 | 1,860,870 |
 
@@ -34,12 +36,13 @@ Low's join numbers are unchanged. No new program, draw or texture.
 
 ## Checks
 
-- `pnpm test`: web 4,019 passed, 22 skipped; worker 31.
+- `pnpm test`: web 4,021 passed, 22 skipped; worker 31.
 - `tsc` and `CHECK_STRIP_OFF=1 build:app`: 44 outputs, 0 leaks.
 - Fresh world and pack: `tile_strip_audit.py` and `test_tile_strip.py` pass, the join budget passes,
   and `strip_road.py` builds the overlay from the lit pack.
 - [High, 9:11 PM, without and with](../log/road-light/high-night-before-after.webp): GA 400 at
   Peachtree Park, two bank lamps, the Lenox deck and Buckhead Village.
+- The stills predate the seam and drawn-deck changes.
 - No phone has run it.
 
 ## Deploy
