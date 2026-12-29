@@ -8171,3 +8171,18 @@ Two Studio remounts averaged 1,278 MB of sampled allocations, down 53.5%.
 After a forced collection both versions held about 119 MB. All 233 geometry
 buffers on the rebuilt row matched byte for byte. The [High view](log/gc-r16/high.jpg)
 still drew 2,798,745 triangles in 75 calls. The phone has the final say on the pause.
+
+### 2026-12-28 · Parked cars with their lights off (#1393)
+
+[A Lenox garage roof](log/parked-cars/lenox-roof.jpg) · [The surface lot](log/parked-cars/lenox-lot.jpg) · [Beside the road cars](log/parked-cars/sheet-low.jpg) · [Price and handoff](handoffs/parked-cars.md)
+
+The parked cars on our garage roofs were mostly boxes. The new kit cuts seven of the road
+cars down to 114 to 144 triangles each, a third of the phone version or less, and at 150 m
+they still read as a Tahoe or an F-150. In a mock-up, Lenox holds 337 on a phone for 42,108
+triangles in three draws. Nothing is on the map yet.
+
+Turning the lamps off took no shader work: each lamp face is relabelled as plain paint. We
+expected that to cost no new shader program, and the first run said otherwise, with one extra
+on each tier. Road cars fade out at the edge of the board, and that fade makes theirs a
+different program. Parked cars now join it with their fade fixed at fully visible, and the
+list of programs is identical before and after.

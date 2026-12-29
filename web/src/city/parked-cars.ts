@@ -107,7 +107,7 @@ export function nearParkedGeometry(body: LightBody, quality: 'low' | 'high'): Bu
 export class ParkedCars extends Group {
   private readonly shapes: { cars: ParkedCar[]; matrices: Matrix4[]; colours: Color[]; light: InstancedMesh; near?: InstancedMesh }[] = [];
   private readonly at = new Vector3();
-  /** `material` is the road cars' own, so the program and the clipping planes are theirs too. */
+  /** `material` must compile to the road cars' program: alpha hash, the same fade patch, four planes (docs/handoffs/parked-cars.md). */
   constructor(cars: readonly ParkedCar[], material: Material, private readonly closer = 0, quality: 'low' | 'high' = 'low') {
     super();
     this.name = 'Parked cars';
