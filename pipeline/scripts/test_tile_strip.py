@@ -22,7 +22,7 @@ from tile_reserves import crossed_bed, reserve, street_returns
 
 from tile_world import BOARD, coverage
 from tile_strip import STRIP, paint_station_floor, textures
-from tile_strip_audit import I_85, audit, checked
+from tile_strip_audit import I_85, audit, checked, lamp_bases, stray_lamps
 from tile_skip import skipped
 import vignette_trees as vt
 
@@ -602,3 +602,22 @@ class StreetTest(unittest.TestCase):
         self.assertEqual(len(result),32)
         self.assertEqual({p[2] for p in result[:2]},{0,600})
         self.assertTrue(result[0][3])
+
+
+class Lamps(unittest.TestCase):
+    def test_a_lamp_under_a_bank_or_above_its_ground_is_stray(self):
+        drawn = [(sh.box(0, 0, 10, 10), lambda x, z: 9.0, False), (sh.box(20, 0, 30, 10), lambda x, z: 9.0, True)]
+        ground = lambda x, z: 1.0
+        # On the bank, on open ground, on a deck, and on the ground under that deck.
+        self.assertEqual(stray_lamps([(5, 9, 5), (50, 1, 5), (25, 9, 5), (25, 1, 5)], ground, drawn), [])
+        # Buried in the cut under the bank, as 24 GA 400 lamps were, and floating over open ground.
+        self.assertEqual([lamp[:3] for lamp in stray_lamps([(5, 1, 5), (50, 3, 5)], ground, drawn)],
+                         [(5.0, 5.0, 1.0), (50.0, 5.0, 3.0)])
+
+    def test_a_baked_post_is_read_back_from_its_mesh(self):
+        # Six post corners, two of them .2 m into the ground, then the warm cap, in square (100, 200).
+        p = np.array([[u, 3992, 2000] for u in (11994, 12006)] + [[12000, 4300, 2000]]*8)
+        c = np.array([[32, 35, 37]]*6 + [[201, 155, 86]]*4)
+        mesh = dict(p=p.ravel(), c=c.ravel(), style=np.array([-1]*6 + [-3]*4))
+        [(x, y, z)] = lamp_bases(mesh, 100, 200)
+        self.assertEqual((round(x, 2), round(y, 2), round(z, 2)), (100, 0, -50))

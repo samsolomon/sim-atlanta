@@ -288,7 +288,7 @@ def surfaces():
     sys.path.insert(0, str(HERE.parent / 'prototypes/ga400'))
     import decks
     import shapely as sh
-    out = [(d.shape, lambda x, z, d=d: float(d.level(x, z)) - DATUM + TREAD) for d in decks.load()]
+    out = [(d.shape, lambda x, z, d=d: float(d.level(x, z)) - DATUM + TREAD, True) for d in decks.load()]
     for key, part in json.loads(gzip.decompress((HERE.parent / 'prototypes/ga400/mainline.json.gz').read_bytes())).items():
         col, row = map(int, key.split('/')[1:])
         # The pack's units: 1/40 m from 300 m outside the square and 100 m below City's zero.
@@ -303,7 +303,7 @@ def surfaces():
                 u = ((x - a[0]) * f[2] - f[0] * (z - a[2])) / area
                 w = (e[0] * (z - a[2]) - (x - a[0]) * e[2]) / area
                 return a[1] + u * e[1] + w * f[1]
-            out.append((sh.Polygon([(ax, az), (bx, bz), (cx, cz)]), level))
+            out.append((sh.Polygon([(ax, az), (bx, bz), (cx, cz)]), level, False))
     return out
 
 
@@ -313,7 +313,7 @@ def seated(spot, drawn):
     import shapely as sh
     x, z = spot[:2]
     point = sh.Point(x, z)
-    tops = [level(x, z) for shape, level in drawn if shape.distance(point) < 1e-6]
+    tops = [level(x, z) for shape, level, _ in drawn if shape.distance(point) < 1e-6]
     return [*spot[:3], round(max(tops), 2)] if tops else spot[:3]
 
 

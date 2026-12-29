@@ -15,6 +15,10 @@ surface's height in `street-spots.json`. 24 lamps do, all on banks; until now th
 the cut terrain under the bank, up to 16 m down. [Previous head and now](../log/road-light/lamps-seated.webp).
 Signal heads still stand on the terrain, so those on the Lenox deck and banks are still low.
 
+`tile_strip_audit.py` now holds every lamp the pack draws to its surface: each post read from the
+strip meshes and each street lamp must stand on the terrain or a bank over it, or on a deck. It runs
+on a pack, not in CI; with the previous lamp list it fails on 24 lamps.
+
 ## Cost
 
 Measured on one world, packed with and without the light:
