@@ -8,7 +8,7 @@
 | --- | --- |
 | `web/src/city/parked-forms.ts`, `parked-cars.ts` | The light bodies, paints, lots and drawing |
 | `web/src/city/parked-near.ts` | The road models with lamps off. The strip does not import it; it stays for the Lab and reviews, though no Lab view shows it yet |
-| `web/src/city/tiles/lenox-cars.json`, `lenox-cars.ts` | Lenox's 326 Low and 811 High places, laid out ahead of time, and the code that deals cars to them at load |
+| `web/src/city/tiles/lenox-cars.json`, `lenox-cars.ts` | Lenox's 322 Low and 798 High places, laid out ahead of time, and the code that deals cars to them at load |
 | `web/scripts/tiles/park-lenox.mjs`, `pipeline/scripts/tile_stalls.py` | The two steps that write that list |
 | `fadeByTrip` in `web/src/vignette/vehicles.ts` | The fade patch road traffic and parked cars now share |
 
@@ -68,9 +68,10 @@ Cameras: International Garage `482,-624,270,35,150`, Peachtree International `33
 
 Branch `samsolomon/parked-cars-lenox`, from main f50aefe86, laid out on bake 2 (strip 9972984e). Buckhead is still off for visitors.
 
-- **Places are saved, cars are dealt at load.** The list holds each stall's place, direction, slope and longest car: 326 on Low (176 roof, 150 lot), 811 on High (391 and 420). A new catalogue car needs no second list.
-- **Every light body is tried in every saved stall**, against the mall's walls and against every body the stalls around may hold. 11 Low and 28 High stalls take shorter cars only; 18 and 53 were too tight for some car even so and stay empty. A test repeats this. If a wider car joins the catalogue and it fails, run `park-lenox.mjs` again.
-- **Wheels on the ground.** The layout also checks each lot car's four wheels after its own small shift and turn, and refuses more than 8 cm. The worst at Lenox is 4.1 cm.
+- **Places are saved, cars are dealt at load.** The list holds each stall's place, direction, slope and longest car: 322 on Low (176 roof, 146 lot), 798 on High (391 and 407). A new catalogue car needs no second list.
+- **Every light body is tried in every saved stall**, against the mall's walls and against every body the stalls around may hold. 11 Low and 30 High stalls take shorter cars only; 18 and 55 were too tight for some car even so and stay empty. A test repeats this. If a wider car joins the catalogue and it fails, run `park-lenox.mjs` again.
+- **Wheels on the ground.** The layout also checks each lot car's four tyres, at its own axles, after its small shift and turn, and refuses more than 8 cm. The worst at Lenox is 6.5 cm.
+- **One ground tile a car.** Lot cars wait for the detailed ground under them. Stalls within 3.5 m of the line between the two tiles (z -10500) stay empty, so no car can show with half its wheels over coarse ground.
 - **Shapes by site.** Each shape is a draw. Low draws 3 and High 10. Number the sites along the strip: Lenox is 1, the next is 2, and neighbours always differ (`siteShapes`). At Lenox, Low has the hatchback, compact crossover and F-150. A car without a light body stays out.
 - **Lots inside Lenox.** The five roofs and two front lots each deal in their own order. On High each also leaves out two of the ten, a different two every time, and always keeps the commonest car of each kind. On Low they share the three shapes, so chance breaks up the order: a test fails if a row repeats or two lots line up.
 

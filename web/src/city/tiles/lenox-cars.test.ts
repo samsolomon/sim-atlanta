@@ -50,6 +50,10 @@ describe.each(['low', 'high'] as const)('Lenox parked cars, %s', tier => {
     for (const c of lots) {
       expect(LENOX_BLOCKS.some(({ plan: [[a, b], , [d, e]] }) => c.x > a && c.x < d && c.z > b && c.z < e)).toBe(false);
       expect(Math.max(...c.rise!.map(Math.abs))).toBeLessThanOrEqual(PARKED_STEEPEST);
+      // City z of every corner: the car waits for the one ground tile it stands on.
+      const { origin, turn } = lenoxSpec(tier), half = Math.hypot(bodySize(c.body).half, bodySize(c.body).width);
+      const z = origin[2] - Math.sin(turn) * c.x + Math.cos(turn) * c.z;
+      expect(c.row === '0/41/26' ? z + half : -z + half, `${c.body} at ${c.x}, ${c.z}`).toBeLessThan(c.row === '0/41/26' ? -10500 : 10500);
       // The list is rounded to a centimetre.
       for (const [x, z, r] of posts) expect(gap(c, x / 100, z / 100) - r / 100).toBeGreaterThan(PARKED_CLEAR_M - .02);
     }

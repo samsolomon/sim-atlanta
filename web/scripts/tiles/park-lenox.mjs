@@ -15,7 +15,7 @@ const server = await createServer({ root: web, configFile: false, define: { __CI
 try {
   const load = path => server.ssrLoadModule('/src/' + path);
   const { bodySize, carGap, lightShapes, parkedMatrix, settle, standIn, takeStalls } = await load('city/parked-cars.ts'), { LENOX_BLOCKS, LENOX_DECKS, LENOX_RAMPS, LENOX_FRAME, deckLamps } = await load('models/landmarks/lenox-square.ts');
-  const { lenoxSpec } = await load('city/tiles/lenox-square.ts'), { lenoxLot } = await load('city/tiles/lenox-cars.ts');
+  const { lenoxSpec } = await load('city/tiles/lenox-square.ts'), { lenoxLot } = await load('city/tiles/lenox-cars.ts'), { outlineOf } = await load('city/parked-forms.ts');
   // Two 161 x 161 grids of 0.1 m heights (NAVD88), 5 m apart, split on the drawn diagonal.
   const leaves = [[-11300, '0-41-26'], [-10500, '0-41-27']].map(([top, key]) => {
     const file = readFileSync(join(world, key + '.raw'));
@@ -39,6 +39,8 @@ try {
     if ([...LENOX_BLOCKS, ...LENOX_DECKS].some(inside(p.x, p.z, 3.5))) continue;
     // Painted aisles cross at their corners: the first stall there wins.
     if (lot.some(o => Math.abs(o.dx * dx + o.dz * dz) < .9 && Math.hypot(o.x - x, o.z - z) < 4.6)) continue;
+    // A lot car waits for the one ground tile it is listed with, so none stands across two.
+    if (Math.abs(z + 10500) < 3.5) continue;
     lot.push({ x, y: 0, z, dx, dz, depth: 5.5 });
   }
   const roof = LENOX_DECKS.flatMap(({ plan: [[u0, v0], , [u1, v1]], top }, deck) => {
@@ -67,8 +69,8 @@ try {
   };
   // How far any wheel stands off the ground once the car has its own slip and turn: a stall can be flat at its middle and meet a bank at its end.
   const off = c => {
-    const stands = parkedMatrix(c);
-    return Math.max(...[[.8, 1.45], [.8, -1.45], [-.8, 1.45], [-.8, -1.45]].map(([wide, along]) => {
+    const stands = parkedMatrix(c), { wheel } = outlineOf(c.body), ends = [wheel.front, wheel.rear].map(z => Math.sign(z) * (Math.abs(z) + wheel.r / 2));
+    return Math.max(...ends.flatMap(z => [[wheel.x, z], [-wheel.x, z]]).map(([wide, along]) => {
       const p = new Vector3(wide, 0, along).applyMatrix4(stands), q = map(p.x, p.z);
       return Math.abs(p.y - ground(q.x, q.z));
     }));
