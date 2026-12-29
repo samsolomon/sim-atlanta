@@ -31,6 +31,7 @@ LIFT = .03            # packets hold 2.5 cm steps, so the paint needs a second o
 LEVEL, PLAN = .01, .03  # how far a joined row may leave the kit's own surface
 PLANTED = (98, 112, 84)   # evergreen: strip meshes keep one colour all year
 PAVED = (93, 95, 102)     # tile_strip.py's painted road. At Lenox Road the tops meet painted ramps
+PANELS = (92, 92, 90)     # the tall dark wall east of the road, south of the tunnel (docs/plans/ga400-bridges.md)
 FOOTING = .6              # how far a retaining wall goes on below the road
 TUNNEL, LENOX = (1850, 2045), 2480   # the Financial Center model brings its own walls
 # freeway-median.ts section: half widths at the foot and the top, and its height.
@@ -321,6 +322,7 @@ def retaining(some):
         q = np.array(w['points'])
         if TUNNEL[0] <= q[0, 0] < TUNNEL[1]:
             continue
+        face = PANELS if w['run'] == 'nb' and q[0, 0] < TUNNEL[0] else CONCRETE
         front, back = q[:, [1, 4, 2]], q[:, [5, 7, 6]]
         foot = np.c_[q[:, 1], q[:, 3]-FOOTING, q[:, 2]]
         front, back, foot = (a-(0, DATUM, 0) for a in (front, back, foot))
@@ -328,11 +330,11 @@ def retaining(some):
         way = front-back                                     # towards the road
         out = lambda f, to: f if np.cross(f[1]-f[0], f[2]-f[0])@to > 0 else f[::-1]
         for a, b in zip(keep, keep[1:]):
-            yield out(np.array([foot[a], front[a], front[b], foot[b]]), way[a]*(1, 0, 1)), CONCRETE
+            yield out(np.array([foot[a], front[a], front[b], foot[b]]), way[a]*(1, 0, 1)), face
             yield out(np.array([front[a], back[a], back[b], front[b]]), np.array([0, 1, 0])), PAVED if q[0, 0] >= LENOX else PLANTED
         for i, j in ((0, 1), (-1, -2)):
             under = np.array([back[i, 0], foot[i, 1], back[i, 2]])
-            yield out(np.array([foot[i], front[i], back[i], under]), (front[i]-front[j])*(1, 0, 1)), CONCRETE
+            yield out(np.array([foot[i], front[i], back[i], under]), (front[i]-front[j])*(1, 0, 1)), face
 
 
 def runs(on):

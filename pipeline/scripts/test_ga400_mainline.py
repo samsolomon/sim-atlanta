@@ -12,7 +12,7 @@ import numpy as np
 HERE = Path(__file__).parent.parent/'prototypes/ga400'
 # Where each drawn road begins in the south.
 START = {'sb': -7180, 'nb': -7180}
-ROAD, WALL, UNDER = (23, 24, 28), (149, 141, 124), (99, 91, 79)
+ROAD, WALL, UNDER, PANELS = (23, 24, 28), (149, 141, 124), (99, 91, 79), (92, 92, 90)
 
 
 def load():
@@ -44,9 +44,9 @@ class Mainline(unittest.TestCase):
         tri = np.concatenate([c[0] for c in cls.cells.values()])
         colour = np.concatenate([c[1] for c in cls.cells.values()])
         cls.road = tri[(colour == ROAD).all(1)]
-        cls.wall = tri[(colour == WALL).all(1)]
+        cls.wall = tri[((colour == WALL) | (colour == PANELS)).all(1)]
         cls.under = tri[(colour == UNDER).all(1)]
-        paint = ~((colour == ROAD) | (colour == WALL) | (colour == UNDER)).all(1)
+        paint = ~((colour == ROAD) | (colour == WALL) | (colour == PANELS) | (colour == UNDER)).all(1)
         cls.paint = tri[paint]
         with (HERE/'median.csv').open() as f:
             cls.rows = [{k: float(v) for k, v in r.items() if v and not k.endswith('tier')} for r in csv.DictReader(f)]
