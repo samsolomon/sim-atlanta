@@ -59,6 +59,33 @@ resident list is the same with and without.
   on GA 400, day or night. It is clamped.
 - Known: a face that halves to no area is dropped, a wall sliver about 1 cm thick.
 
+## State for whoever picks this up (bake 3, no GO yet)
+
+**Code head:** `851f9f088`; only this handoff changed after it. It is local: the coordinator pushes, and
+PR #1442 is still at `bdd445d4d`. Main is merged up to `859dba34a`.
+
+**Done:** the code and unit tests; `tsc` and the two affected test files at `851f9f088` (38 pass); a Codex
+review of that last commit (no confirmed finding).
+
+**Left, in order** (heavy runs go through the Studio performance lock, `docs/perf.md`):
+
+1. Rerun on the final head: `pnpm data:bake`; one strip world (`tile_strip.py`) packed with and without
+   the light (`strip-bake.mjs`, this branch's and `origin/main`'s); `tsc`; `CHECK_STRIP_OFF=1 pnpm
+   --dir web build:app` (0 leaks); `tile_strip_audit.py <pack> <tile index>`; the seam check; join peaks,
+   two runs of each arm on both dates, with the resident list; `pnpm test`; pipeline tests
+   `test_tile_strip`, `test_strip_street_spots`, `test_strip_road` with `STRIP_WORLD` set.
+2. Stills with and without, High, day and night: Peachtree Park, the bank lamp, the Lenox bank and
+   deck, Buckhead 250 m, a square seam, Buckhead Village. Open and caption each.
+3. Night, High and Low, of the unseated lamp at (2281.5, -10450.6), which is within 1 m of a GA 400 road
+   vertex, so the drawn height could move its pool across the 4 m cut:
+   `/?view=city&q=high&clean&speed=0&t=2026-12-29T21:11:00-05:00&cam=2281.5,-10450.6,0,65,150`. If it looks
+   right, list it in the PR body as plausible.
+4. Update the cost table, checks and the before/after image here; report the head to the coordinator.
+5. One full Codex review of the whole lighting function, not of a delta, before any GO.
+
+**For the PR body:** the thin-face sliver under "Fixed on the way, and known", and the build-log entry
+under a "Build log" heading (never edit `docs/build-log.md`).
+
 ## Deploy
 
 `pnpm data:bake`, a web rebuild and a new strip pack. An older pack still works and shows no road
