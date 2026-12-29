@@ -1,4 +1,49 @@
-# Buckhead street lamps and signals: built · 29 December 2026
+# Buckhead street lamps and signals: round 2 · 29 December 2026
+
+Refs #1309 #1228 #1244. Branch `samsolomon/buckhead-lamps`. **Not pushed, no PR.** Behind `__CITY_STRIP__`. The lamps and signals need a web rebuild only. Removing the old tan lamps from main streets needs bake 2. The design and price below this section are the first proposal.
+
+## What changed
+
+- **Posts off the road:** lamps stand 2.6 m beyond the kerb. None goes on a median, a small splitter island or a junction corner. The one island that passes the rules is named in `KEEP_OUT`.
+- **One signal head per corner:** no two heads within 6 m, so no spot shows two colours.
+- **Warm lamp heads:** Midtown's colour, coming up with night.
+- **About** now says the timing of traffic signals is illustrative or inferred. That line shows to visitors now, and Midtown's signals are covered by it.
+- **Old tan lamps:** `tile_finish.py` no longer bakes a lamp on a primary, secondary or trunk road, or at its corner. They stay in the current pack until bake 2.
+- **Now:** 1,197 lamps, 48 controllers, 120 heads.
+
+## Light on the ground (not built)
+
+The strip ground has no night light channel. Midtown paints pools into a light map when a board loads (`World.buildLights`), and its ground adds that light at night.
+
+**Bake 2 can carry the pools** in the alpha channel of the ground sheets. The ground is opaque, so alpha is unused today.
+
+- No draw or triangle, and no extra GPU bytes.
+- Pack: the 36 sharp 1152 sheets grow from 13.3 to 15.8 MB, about 70 kB a square.
+- **One more program** in the mock-up (High 96 to 97, Low 82 to 83). The handover run stood at 98 of 100 on High. Putting the light term into the shared ground material might add none. That is untested.
+- Still to solve: the far atlas and its season repaint (the mock-up covers the sharp squares only), and pools under road-kit decks such as GA 400's.
+
+[High](../log/buckhead-lamps/ground-pools-high.webp) · [Low](../log/buckhead-lamps/ground-pools-low.webp): Midtown, the branch, and a throwaway mock-up at 150, 250 and 400 m. The pools are a little brighter and wider than Midtown's and need tuning.
+
+## Near trees (stills only)
+
+The strip already upgrades trees, but only within 300 m of the join (`near-trees.ts`). The mock-up lifts that limit.
+
+- **At Buckhead Village it changes little.** The pack has few mapped trees there. The gap with Midtown is mostly tree count.
+- At 150 m: High +55,650 drawn triangles (cap 80,000), Low +7,224 (cap 12,000). Ledger: High +2.2 MB, 229,744 triangles, 10 draws. Low +0.4 MB, 41,504 triangles, 10 draws.
+- Low at the join was not measured with the limit lifted.
+
+[High](../log/buckhead-lamps/near-trees-high.webp) · [Low](../log/buckhead-lamps/near-trees-low.webp)
+
+## Stills and limits
+
+- [Poles, after the fixes](../log/buckhead-lamps/poles.webp). The ground and tree sheets were shot before the last pole moves.
+- The price table and handover run in the first build section below were measured on 1,051 lamps and 118 heads. The caps are unchanged, so the ledger charge is the same. The handover run was not repeated.
+- The first build's before and after stills are superseded.
+- Not run: `test:perf`, `pnpm review`, the full suite, the switch-off scan since the warm-head change, a phone.
+
+---
+
+# First build (superseded where the section above differs)
 
 Refs #1309 #1228 #1244. Branch `samsolomon/buckhead-lamps`. Built to the coordinator's order: lamps and signals now, near trees later. **Not pushed, no PR.** Behind `__CITY_STRIP__`. It needs a web rebuild only: no bake, repack or new pin. The design and price below are the earlier proposal.
 
