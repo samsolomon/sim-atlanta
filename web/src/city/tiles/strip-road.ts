@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Mesh, type Material } from 'three';
 import { releaseUploadedArray } from '../../core/geometry-bytes';
 import { rememberGeometryHash } from '../../core/geometry-hash';
 import type { Box, Packet, Row } from './packets';
+import { lanePaint, paintBytes, type LanePaint, type PaintProof } from './lane-paint';
 import { cost } from './selection';
 
 export interface RoadPacket extends Packet {
@@ -11,7 +12,7 @@ export interface RoadPacket extends Packet {
 
 // One vertex pool and two lists per leaf. A sub-400 m radius intersects at
 // most two columns and two rows. Price each possible two-by-two block.
-export function roadCost(spec: RoadPacket) {
+export function roadCost(spec: RoadPacket, paint?: PaintProof | null) {
   const { vertices, runs } = spec;
   if (!Number.isSafeInteger(vertices) || vertices < 1 || vertices > 65535 ||
       !runs.length || runs.length > 36 || new Set(runs.map(r=>r.key)).size !== runs.length ||
@@ -26,9 +27,14 @@ export function roadCost(spec: RoadPacket) {
     const active = new Set([`0/${col}/${row}`, `0/${col+1}/${row}`, `0/${col}/${row+1}`, `0/${col+1}/${row+1}`]);
     peak = Math.max(peak,runs.reduce((n,r)=>n+(active.has(r.key) ? r.near : r.far),0));
   }
+  if (paint) {
+    if (paint.hash!==spec.hash || paint.bytes!==paintBytes(spec) || !Number.isSafeInteger(paint.peak) ||
+        paint.peak%3 || paint.peak<far) throw Error('Invalid lane paint proof');
+    peak = Math.min(peak,paint.peak);
+  }
   // Source buffer includes the immutable index lists. CPU and GPU each
   // own a working index and the facade attributes. Only vertices upload.
-  return cost(spec.bytes + vertices*24 + 4*near, peak/3, 1);
+  return cost(spec.bytes + (paint?.bytes ?? 0) + vertices*24 + 4*near, peak/3, 1);
 }
 
 /** Page memory the road gives back once its five vertex arrays are on the graphics card. */
@@ -60,13 +66,14 @@ function read(spec: RoadPacket, data: ArrayBuffer) {
  */
 export class StripRoad {
   readonly mesh: Mesh;
-  private runs: { bounds: Box; near: Uint16Array; far: Uint16Array; sharp: boolean }[];
+  private runs: { bounds: Box; near: Uint16Array; far: Uint16Array; sharp: boolean; paint?: LanePaint }[];
   private readonly index: BufferAttribute;
   /** Called each time the last of the five arrays has left the page's memory. */
   freed?: () => void;
 
-  constructor(readonly spec: RoadPacket, data: ArrayBuffer, rows: Row[], material: Material) {
-    roadCost(spec);
+  constructor(readonly spec: RoadPacket, data: ArrayBuffer, rows: Row[], material: Material,
+      private readonly paint?: PaintProof | null) {
+    roadCost(spec,paint);
     const fields = read(spec,data);
     // A copy: a view would keep the whole packet alive.
     const source = new Uint16Array(data,spec.vertices*18).slice();
@@ -80,7 +87,8 @@ export class StripRoad {
       const far = source.subarray(offset,offset+r.far);
       offset += r.far;
       count += r.near;
-      return { bounds, near, far, sharp:false };
+      return { bounds, near, far, sharp:false,
+        paint: paint ? lanePaint(r.key,near,fields.position,fields.color) : undefined };
     });
     const g = new BufferGeometry();
     for (const [name,array] of Object.entries(fields)) {
@@ -144,6 +152,7 @@ export class StripRoad {
       const [u,v,r,b] = run.bounds;
       const d = Math.hypot(Math.max(u-x,0,x-r),Math.max(v-z,0,z-b));
       const sharp = run.sharp ? d<399 && distance<1350 : d<350 && distance<1200;
+      if (run.paint?.update(z,sharp)) changed = true;
       if (sharp !== run.sharp) { run.sharp = sharp; changed = true; }
     }
     if (changed) this.write();
@@ -152,10 +161,15 @@ export class StripRoad {
   private write() {
     let count = 0;
     for (const r of this.runs) {
+      if (r.sharp && r.paint) {
+        count = r.paint.write(this.index.array as Uint16Array,count,r.near);
+        continue;
+      }
       const ix = r.sharp ? r.near : r.far;
       this.index.array.set(ix,count);
       count += ix.length;
     }
+    if (this.paint && count>this.paint.peak) throw Error('Lane paint exceeds reservation');
     this.mesh.geometry.setDrawRange(0,count);
     this.index.needsUpdate = true;
   }

@@ -1,3 +1,4 @@
+import { paintProof } from '../../src/city/tiles/lane-paint';
 import { defineConfig } from 'vite';
 import base from '../../vite.config';
 import { verifiedR16 } from './r16-proof';
@@ -24,12 +25,22 @@ export default defineConfig(env => {
   if (pin.schema !== 2 || !/^[a-f0-9]{64}$/.test(pin.strip.hash)) throw Error('Invalid strip pin');
   const index = readFileSync(join(root,'strip/v1',pin.strip.hash+'.json'));
   if (createHash('sha256').update(index).digest('hex') !== pin.strip.hash) throw Error('Wrong camera index');
-  const { mask, schema } = JSON.parse(index.toString());
+  const { mask, schema, road, lowRoad } = JSON.parse(index.toString());
   if (schema !== pin.schema || index.length !== pin.strip.bytes) throw Error('Wrong strip contract');
+  let paint = null;
+  if (process.env.CITY_STRIP_LANE_PAINT === '1') {
+    const spec = lowRoad ?? road;
+    if (!overlay || env.mode!=='camera-test' || !spec || spec.ext!=='bin' || !/^[a-f0-9]{64}$/.test(spec.hash))
+      throw Error('Lane paint needs a camera-test road packet');
+    const raw = readFileSync(join(root,'strip/v1',spec.hash+'.bin'));
+    if (raw.length!==spec.bytes || createHash('sha256').update(raw).digest('hex')!==spec.hash)
+      throw Error('Wrong lane paint packet');
+    paint = paintProof(spec,Uint8Array.from(raw).buffer);
+  }
   const rollup = config.build!.rollupOptions!;
   return {
     ...config,
-    define: { ...config.define, __R16_VERIFIED__: verifiedR16(new URL('../../public/data/', import.meta.url)),
+    define: { ...config.define, __LOW_PAINT_PROOF__: JSON.stringify(paint), __R16_VERIFIED__: verifiedR16(new URL('../../public/data/', import.meta.url)),
       __S1_BOUND__: verifiedBound(new URL('../../public/data/', import.meta.url)), __CITY_STRIP__: true, __CITY_STRIP_PIN__: JSON.stringify(pin), __CITY_STRIP_MASK__: JSON.stringify(mask), __CITY_STRIP_TEST__: env.mode === 'camera-test' },
     plugins: [...config.plugins!, stripTiming()],
     // A separate runtime entry splits City's normal startup chunks. Only the
