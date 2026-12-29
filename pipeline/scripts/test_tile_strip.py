@@ -15,7 +15,7 @@ import shapely as sh
 import numpy as np
 
 from tile_footprints import restore, UPTOWN, PLAZA, WINGS, ANNEX, plaza_box
-from tile_reserves import street_returns
+from tile_reserves import crossed_bed, reserve, street_returns
 
 from tile_world import BOARD, coverage
 from tile_strip import STRIP, paint_station_floor, textures
@@ -102,6 +102,30 @@ class CivilBuildingTest(unittest.TestCase):
             for w in (-25,-12,0,12,25):
                 point = (round(80.88+.976*w-.218*u),round(195+.218*w+.976*u))
                 self.assertEqual(image.getpixel(point), (169,164,149) if abs(w)<=12 else (93,95,102))
+
+    def test_the_red_line_bed_runs_on_where_the_gold_line_crosses_it(self):
+        red = sh.LineString([(2700,-9950),(2880,-9770)]).buffer(6)
+        gold = sh.LineString([(2790,-9950),(2790,-9770)]).buffer(9)
+        bed = crossed_bed({'Guideway':{'corridor':red.difference(gold)}, 'Canterbury Junction':{'northAllowance':gold}})
+        missing = red.intersection(gold)
+        self.assertGreater(missing.area, 200)
+        self.assertLess(bed.symmetric_difference(missing).area, 2)
+
+    def test_the_bake_paints_the_red_line_bed_where_the_gold_line_crosses_it(self):
+        left, top = 2700, -9950
+        red = sh.LineString([(2700,-9950),(2880,-9770)]).buffer(6)
+        gold = sh.LineString([(2790,-9950),(2790,-9770)]).buffer(9)
+        sites = {'Guideway':{'corridor':red.difference(gold)},
+                 'Canterbury Junction':{'northAllowance':gold,'split':gold,'redBridge':gold}}
+        grid = np.full((37,37),3000,dtype='i2')
+        _, _, pixels = reserve(sites,left,top,grid,Image.new('RGB',(181,181),(124,132,92)))
+        # Along the Red Line through the crossing, and out to 4 m either side of it.
+        for t in range(75,106):
+            for side in (-3,0,3):
+                self.assertEqual(tuple(pixels[t-side,t+side]), (154,151,138), (t,side))
+        # The Gold Line's own ground beside the crossing keeps its colour.
+        for z in (40,60,120,140):
+            self.assertEqual(tuple(pixels[z,90]), (124,132,92), z)
 
     def test_lindbergh_street_returns_blend_into_the_unchanged_rim(self):
         world = np.full((71,37),2597,dtype='f4')
