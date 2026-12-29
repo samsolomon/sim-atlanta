@@ -309,13 +309,14 @@ def crossing_arms(ways, cx, cz, mx, mz):
         if r['name'] not in names:
             continue
         for metres in range(0, int(r['line'].cum[-1]) + 1, 2):
-            x, z, *_ = r['line'].at(metres)
+            x, z, rx, rz = r['line'].at(metres)
             far = math.hypot(x - cx, z - cz)
             if not 28 <= far <= 32:
                 continue
             dx, dz = (x - cx) / far, (z - cz) / far
             along = dx * mx + dz * mz
-            if abs(along) < .8:
+            # An arm runs away from the crossing: a parallel carriageway passing it does not.
+            if abs(along) < .8 and abs(rx * dx + rz * dz) >= .8:
                 side = 1 if -mz * dx + mx * dz > 0 else -1
                 found[side].append((-VOLUME.get(named(r['name']), 0), abs(far - 30), abs(along), dx, dz))
     return [min(found[side])[3:] if found[side] else (-side * mz, side * mx) for side in (1, -1)]

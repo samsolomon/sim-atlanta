@@ -305,6 +305,12 @@ My working time, not counting waits for the Studio lock.
 
 Any render or timing, the phone, heap, programs, draws, the signal count, lamp positions against buildings and tracks, and which squares the stills were taken in.
 
+## Deploy
+
+Run `pnpm data:bake`, rebuild, and bake the strip pack again. A pack baked from an older
+`street-spots.json` or before this change has its light pools where the old lamps stood: a pool
+with no lamp, and a lamp with no pool. Bake 2 covers it. No test compares a pack with the list.
+
 ## Build log entry, for the PR body
 
 The coordinator collects these in one docs-only PR.

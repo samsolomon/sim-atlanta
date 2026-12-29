@@ -53,6 +53,12 @@ class StreetSpots(unittest.TestCase):
         self.assertEqual(sorted(h[3] for h in controller['heads']), [0, 0, 1, 1])
         self.assertEqual(sorted(h[2] for h in controller['heads'] if h[3] == 1), [45, 225])
 
+    def test_a_parallel_carriageway_is_not_a_crossing_arm(self):
+        cross = [way([(-100, -7000), (100, -7000)], name='Peachtree Road'), way([(0, -7100), (0, -6900)], name='Pharr Road')]
+        second = way([(-100, -7020), (100, -7020)], name='Peachtree Road')
+        arms = s.crossing_arms([*cross, second], 0, -7000, 1, 0)
+        self.assertEqual([s.heading(*a) for a in arms], [s.heading(*a) for a in s.crossing_arms(cross, 0, -7000, 1, 0)])
+
     def test_no_post_on_a_median_or_beside_another_road(self):
         dual = [way([(0, -7000 - k), (400, -7000 - k)], oneway=1) for k in (0, 15)]
         kerb = s.kerbside(dual)
