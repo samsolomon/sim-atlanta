@@ -744,7 +744,9 @@ export class RoadTraffic {
         const y = street ? street.height(p.x,p.z,run) : this.sample(p.x, p.z, run);
         if (y === null || !Number.isFinite(y)) return false;
         // On the approach's right, just beyond the lane, facing the oncoming driver.
-        const [x, z] = (!street ? this.opts.mastAt?.(sig.key, p.dx, p.dz) : undefined) ?? [p.x - p.dz * 5, p.z + p.dx * 5];
+        const mast = street ? street.mastAt?.(sig) : this.opts.mastAt?.(sig.key, p.dx, p.dz);
+        if (mast === null) return false;
+        const [x, z] = mast ?? [p.x - p.dz * 5, p.z + p.dx * 5];
         // A mast can sit across a cell edge or uphill of the stop line.
         const foot = street ? street.height(x,z,run) : y;
         if (foot === null || !Number.isFinite(foot)) return false;

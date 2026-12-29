@@ -1,3 +1,4 @@
+import type { CourseSignal } from '../traffic-signals';
 import type { TrafficCourse } from '../road-traffic';
 import type { VRoad } from '../../vignette/world';
 import { cost, type Selection, type Tier } from './selection';
@@ -17,6 +18,7 @@ export function reserveStreet(ledger: Selection, near: boolean) {
 export interface StreetPlan {
   courses: TrafficCourse[];
   compactFleet?: boolean;
+  mastAt?(signal: CourseSignal): [number,number] | null;
   seed: number;
   ratio: number;
   target(): { x: number; z: number };

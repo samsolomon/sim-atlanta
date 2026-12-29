@@ -1,4 +1,6 @@
 import { Line, type P2 } from '../../vignette/geom';
+import type { CourseSignal } from '../traffic-signals';
+import { distToLine } from '../line-distance';
 import { arterialTurns } from '../arterial-turns';
 import { arterialTrafficRoutes, type ArterialCorridor } from '../arterial-traffic-routes';
 import { streetBounds, streetPlan, type StreetPlan } from './street';
@@ -74,5 +76,18 @@ export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'targe
   const movements = tier === 'high'
     ? arterialTurns(through, roads, archive.signals.map(([,x,z]) => [x,z]))
     : through;
-  return streetPlan('midtown',tier,{...source,courses:movements,compactFleet:tier === 'high'});
+  // On divided roads a fixed five-metre offset can put a post directly
+  // in a crossing lane. Fit once, before any cell publishes its heights.
+  const masts = new Map<CourseSignal,P2>();
+  for (const course of movements) for (const signal of course.signals ?? []) {
+    const p = course.line.at(signal.s);
+    search: for (const back of [0,3,6,9,12]) for (const side of [6,8,10,12]) {
+      const x = p.x - p.dz*side - p.dx*back, z = p.z + p.dx*side - p.dz*back;
+      if (movements.some(c => distToLine(c.line,x,z,4) < 4)) continue;
+      masts.set(signal,[x,z]);
+      break search;
+    }
+  }
+  return streetPlan('midtown',tier,{...source,courses:movements,compactFleet:tier === 'high',
+    mastAt:sig=>masts.get(sig) ?? null});
 }

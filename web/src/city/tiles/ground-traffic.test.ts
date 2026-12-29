@@ -7,6 +7,7 @@ import { expect, it } from 'vitest';
 import { corridors, groundCorridors, groundPlan } from './ground-traffic';
 import archive from './traffic-paths.json';
 import limits from './traffic-limits.json';
+import { distToLine } from '../line-distance';
 import { clusterSignals } from '../traffic-signals';
 import { slotsFor } from '../road-traffic';
 
@@ -175,8 +176,13 @@ it('fits High traffic and both signal batches during the return',()=>{
   try {
     const batches=layer.group.children as InstancedMesh[];
     expect(batches.length).toBeLessThanOrEqual(budget.draws);
-    for (const name of ['Signal heads','Signal masts'])
-      expect(batches.find(m=>m.name===name)?.count).toBe(113);
+    const posts=batches.find(m=>m.name==='Signal masts')!;
+    expect(posts.count).toBeGreaterThan(100);
+    expect(batches.find(m=>m.name==='Signal heads')?.count).toBe(posts.count);
+    for(let i=0;i<posts.count;i++) {
+      const {x,z}=new Vector3().fromArray(posts.instanceMatrix.array,i*16+12);
+      expect(street.courses.some(c=>distToLine(c.line,x,z,3.99)<3.99)).toBe(false);
+    }
     for (const [x,z] of [[2000,-6900],[1865,-9996]]) {
       Object.assign(target,{x,z});
       const eye=new Vector3(x,10,z);
