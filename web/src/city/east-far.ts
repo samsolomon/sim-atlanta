@@ -24,7 +24,7 @@ import { bakeBytes } from '../terrain/ground-bake';
 import { decodeEastFar, eastFarFile } from './east-far-data';
 import { deckCorners, placeholderGroundAt } from './placeholder';
 import { farParkway } from './east-far-parkway';
-import { farI85 } from '../terrain/i85-viaduct';
+import { farI85, onFarDeck } from '../terrain/i85-viaduct';
 import { pcmFarCovers, pcmFarForm, type PcmFar } from './ponce-city-market-far';
 import { drawEastFarDecks, drawHandoffGuideway, drawHandoffTracks, farRailRuns, handoffPieces, paintFarRail } from './east-far-rail';
 import { hulseyRow } from './hulsey-yard';
@@ -330,12 +330,13 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
 /**
  * What the far map paints. The ground painter leaves bridges to their decks, and most east rows'
  * white has none, so here a bridge's road is painted on the ground and stays connected from above.
+ * I-85 past x 1800 has its own far deck, so it is not painted under it.
  */
 export const farRoads = (city: TerrainCity): TerrainCity => {
   const { minX, minZ, maxZ } = city.bounds;
   const roads = minX === 1800 && (minZ === boulevardRim.z || maxZ === boulevardRim.z) ?
     boulevardPaint(city.roads) : city.roads;
-  return { ...city, roads: roads.map(r => r.bridge ? { ...r, bridge: false } : r) };
+  return { ...city, roads: roads.filter(r => !onFarDeck(city.bounds, r)).map(r => r.bridge ? { ...r, bridge: false } : r) };
 };
 
 /** A far file and a map of different row layouts would stretch the map over the row. */

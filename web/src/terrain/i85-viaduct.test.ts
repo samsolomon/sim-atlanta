@@ -81,7 +81,8 @@ describe('I-85 from x 1800 to the strip edge', () => {
       expect(after.length).toBeGreaterThan(0);
       for (const [z0, z1, y0, y1] of after) for (const [z, y] of [[z0, y0], [z1, y1]]) {
         const near = before.filter(c => z >= c[0] - .5 && z <= c[1] + .5);
-        if (near.length) expect(Math.min(...near.map(c => Math.abs(y - (c[2] + (z - c[0]) / (c[1] - c[0] || 1) * (c[3] - c[2]))))), `${id} z ${z}`).toBeLessThan(.08);
+        expect(near.length, `no r16 tread beside ${id} z ${z}`).toBeGreaterThan(0);
+        expect(Math.min(...near.map(c => Math.abs(y - (c[2] + (z - c[0]) / (c[1] - c[0] || 1) * (c[3] - c[2]))))), `${id} z ${z}`).toBeLessThan(.08);
       }
     }
   });

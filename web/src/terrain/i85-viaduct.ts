@@ -51,10 +51,15 @@ export function i85Viaduct(city: TerrainCity): TerrainCity {
   return { ...city, terrainTransport: { ...transport, roads } };
 }
 
+/** Whether East S1's far form decks this road, so its far map must not paint it on the ground too. */
+export function onFarDeck(bounds: TerrainCity['bounds'], road: TerrainCity['roads'][number]) {
+  return !!road.bridge && bounds.minX >= WEST && !!wayOf(road);
+}
+
 /** The same decks, lines and all, for East S1's far form: from r16 it is in sight just past x 1800. Null for a row that does not
  * map them (r16 holds their other ends, and its far road is flat paint). */
 export function farI85(city: Pick<TerrainCity, 'bounds' | 'roads'>, zero: number): THREE.BufferGeometry | null {
-  const ways = [...new Set(city.roads.flatMap(road => road.bridge && city.bounds.minX >= WEST ? wayOf(road) ?? [] : []))];
+  const ways = [...new Set(city.roads.flatMap(road => onFarDeck(city.bounds, road) ? wayOf(road)! : []))];
   if (!ways.length) return null;
   const builder = new Builder();
   for (const way of ways) add(builder, way, zero);
