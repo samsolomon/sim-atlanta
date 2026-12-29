@@ -2,8 +2,8 @@
 
 python section.py WORLD TRACK OUT
 WORLD is a strip bake's `world` folder, TRACK the track owner's buckhead-track.json, OUT a folder.
-Reads only. "Corrected" applies the rule in `corrected` to the 5 m grid nodes in memory and samples
-the result between them, so it shows what the grid can hold. It is not a bake.
+Reads only. "Corrected" runs the bake's own correction, tile_ground.correct, on that baked grid in memory.
+It shows what the grid can hold. It is not a bake.
 """
 import csv
 import json
@@ -12,12 +12,12 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from scipy.spatial import cKDTree
 
 HERE = Path(__file__).parent
-UNDER = .2          # ground sits this far under a bed or tread, so grid rounding never shows through
-MOUTH, SPAN, DECK, BANK = -8106, (-8247, -8282), -8659, (-9478, -9758)   # bore mouth, two bridges, walled bank
-ROAD, RAIL = 14.2, 8   # reach of each claim: half a 14.25 m road plus one grid diagonal, and the ballast pair plus slack
+sys.path.append(str(HERE.parents[1]/'scripts'))
+from tile_ground import correct  # noqa: E402
+
+MOUTH, SPAN, DECK, BANK = -8106, (-8247, -8297), -8659, (-9478, -9758)   # bore mouth, two bridges, walled bank
 
 
 class Ground:
@@ -50,48 +50,21 @@ def kind(z):
     return 'bank' if BANK[1] < z <= BANK[0] else 'open'
 
 
-def corrected(ground, rows, smooth=True):
-    """Ground after the rule, sampled like the real grid. The lowest claim on a node wins.
+class Corrected(Ground):
+    """The same grid after the bake's own correction, pipeline/scripts/tile_ground.py."""
+    def __init__(self, ground):
+        super().__init__(ground.folder)
+        x, z, n = 1800, -11300, (731, 341)      # nodes covering every run, clear of the grid edge
+        nodes = np.array([[ground(x+5*i, z+5*j) for i in range(n[1])] for j in range(n[0])])*10
+        held = np.isnan(nodes)
+        fixed = np.rint(correct(np.where(held, 0, nodes), x, z))/10
+        self.leaves, self.x, self.z = np.where(held, np.nan, fixed), x, z
 
-    A road claims every node of every cell it touches. The walled bank claims nothing: its walls
-    stand 1 to 3 m from the road, which a 5 m grid cannot hold, so the bank is built as a mesh.
-    Smooth: on open track beside the road, the rail never claims more than the lower road. Otherwise nodes alternate
-    between bed and road level and the median ripples.
-    """
-    def dense(points, level):
-        p, y = np.array(points), np.array(level)
-        n, i = np.arange(0, len(p)-1, .1), np.arange(len(p))
-        return cKDTree(np.c_[np.interp(n, i, p[:, 0]), np.interp(n, i, p[:, 1])]), np.interp(n, i, y)
-    claims = []
-    for k in ('sb', 'nb'):
-        on = [r for r in rows if not math.isnan(r.get(k, math.nan))]
-        claims.append(dense([(r['x']-r['tz']*r[k+'_off'], r['z']+r['tx']*r[k+'_off']) for r in on], [r[k] for r in on]))
-    rail, bed = dense([(r['x'], r['z']) for r in rows], [np.nanmin([r['bed'], *(r.get(k, math.nan) for k in ('sb', 'nb') if smooth and kind(r['z']) == 'open')]) for r in rows])
-    nodes = {}
-
-    def node(a, b):
-        if (a, b) not in nodes:
-            x, z = a*5., b*5.
-            y, want = ground(x, z), []
-            for tree, level in claims:
-                d, i = tree.query((x, z))
-                if d <= ROAD:
-                    want.append(level[i]-UNDER)
-            d, i = rail.query((x, z))
-            what = kind(rail.data[i][1])
-            if d <= RAIL and what == 'open':
-                want.append(bed[i]-UNDER)
-            elif d <= RAIL and what == 'deck' and not want:
-                want.append(min(y, bed[i]-UNDER))
-            nodes[a, b] = round(min(want), 1) if want else y
-        return nodes[a, b]
-
-    def at(x, z):
-        u, v = x/5, z/5
-        a, b = math.floor(u), math.floor(v)
-        u, v = u-a, v-b
-        return (node(a, b)*(1-u)+node(a+1, b)*u)*(1-v)+(node(a, b+1)*(1-u)+node(a+1, b+1)*u)*v
-    return at
+    def __call__(self, x, z):
+        u, v = (x-self.x)/5, (z-self.z)/5
+        a, b = int(u), int(v)
+        u, v, g = u-a, v-b, self.leaves
+        return float((g[b, a]*(1-u)+g[b, a+1]*u)*(1-v)+(g[b+1, a]*(1-u)+g[b+1, a+1]*u)*v)
 
 
 def main(world, track, out):
@@ -114,11 +87,11 @@ def main(world, track, out):
             bed = np.nanmean([r['w_bed'], r['e_bed']])
         rows.append(dict(s=int(r['s']), x=r['x'], z=r['z'], bed=bed, tx=r['tx'], tz=r['tz'],
                          sb=r['sb_y'], sb_off=r['sb_off'], nb=r['nb_y'], nb_off=r['nb_off']))
-    after, rough = corrected(ground, rows), corrected(ground, rows, smooth=False)
+    after = Corrected(ground)
     for r in rows:
         r['kind'] = kind(r['z'])
         r['now'] = ground(r['x'], r['z'])
-        r['new'], r['rough'] = after(r['x'], r['z']), rough(r['x'], r['z'])
+        r['new'] = after(r['x'], r['z'])
         for k in ('sb', 'nb'):
             if not math.isnan(r.get(k, math.nan)):
                 off = r[k+'_off']
@@ -136,7 +109,6 @@ def main(world, track, out):
             cells = [r.get(k, '') for k in names]
             w.writerow([f'{v:.2f}' if isinstance(v, float) and not math.isnan(v) else '' if isinstance(v, float) else v for v in cells])
     draw(rows, out)
-    ripple(rows, out)
 
 
 def draw(rows, out):
@@ -223,28 +195,6 @@ def draw(rows, out):
              'bore levels and stretches under buildings and bridges are inferred.\nRoads are drawn only where they run beside the Red Line (from station 330 west, 410 east). '
              'Map lines © OpenStreetMap contributors.', fontsize=12, va='top')
     fig.savefig(out/'section.png', dpi=100, bbox_inches='tight', facecolor='white')
-
-
-def ripple(rows, out):
-    """The two stretches where the grid rippled, before and after the smoothing rule."""
-    import matplotlib.pyplot as plt
-    get = lambda k: np.array([r.get(k, math.nan) for r in rows], float)
-    s = get('s')
-    fig, ax = plt.subplots(2, 1, figsize=(16, 11), layout='constrained')
-    for a, (lo, hi) in zip(ax, ((1190, 1500), (2550, 3040))):
-        m = (s >= lo) & (s <= hi)
-        a.plot(s[m], get('bed')[m], color='#1f4e9e', lw=2.6, label='Red Line bed (what trains follow)')
-        a.plot(s[m], get('rough')[m], color='#b0552b', lw=2, label='corrected ground before smoothing')
-        a.plot(s[m], get('new')[m], color='#2f7d4f', lw=2.4, label='corrected ground, smoothed')
-        a.plot(s[m], np.fmin(get('sb'), get('nb'))[m], color='#777777', lw=1.4, label='lower of the two roads')
-        a.set_title(f'Stations {lo} to {hi}', loc='left', weight='bold')
-        a.set_ylabel('metres, NAVD88')
-        a.grid(axis='y', alpha=.25)
-        a.margins(x=0)
-    ax[0].legend(loc='upper left', frameon=False)
-    ax[1].set_xlabel('metres along the Red Line from the Canterbury split')
-    fig.suptitle('Ground under the rail, before and after smoothing', x=.01, ha='left', fontsize=18, weight='bold')
-    fig.savefig(out/'smoothing.png', dpi=100, facecolor='white')
 
 
 if __name__ == '__main__':

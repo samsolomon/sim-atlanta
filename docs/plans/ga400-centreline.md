@@ -53,11 +53,11 @@ No rail grade reaches 4%. The steepest single piece of track is 3.20%. The track
 - **The bank cannot come from the ground.** It stands up to 5.7 m above the road, with its walls 1 to 3 m from the road edge, and the grid has a node every 5 m. Raising the grid there pushes ground through the road, so the track owner builds the bank as a mesh and the ground stays at road level. They have agreed to own its top, walls, shared barrier and the exposed ballast sides.
 - **The other errors can be corrected.** The corrected ground stays below both roads across their full width.
 - **The ground under the rail is now smooth.** The first version jumped by up to 1.4 m, because grid nodes alternated between bed and road level. In the median the ground now follows the lower road, and changes against the bed by at most 0.23 m in 10 m. Trains follow the bed, never the ground.
-- **The track sides have to reach further down as a result:** up to 2.7 m at station 1200, easing to 1.8 m by 1330 and staying within that to the Financial Center. North of Buckhead station it is up to 2.3 m, deepest at 2570. The track owner has accepted this, at no change in price. It is 1.8 m at the end of the short bridge at station −610.
+- **The track sides have to reach further down as a result:** up to 2.8 m at station 1200, easing to about 1.8 m by 1340 and staying within that to the Financial Center. North of Buckhead station it is up to 2.4 m. The track owner has accepted this, at no change in price. It is 1.8 m at the end of the short bridge at station −610.
 
 [![Ground under the rail before and after smoothing](../log/ga400-road/smoothing.png)](../log/ga400-road/smoothing.png)
 
-*Corrected ground before and after smoothing, in the two stretches the coordinator picked out.*
+*Corrected ground before and after smoothing, in the two stretches the coordinator picked out. Drawn from the first version of the rule. The section above uses the bake's own code.*
 
 Rebuild with `python pipeline/prototypes/ga400/section.py WORLD TRACK OUT`.
 
@@ -91,6 +91,16 @@ Checked against the latest archived strip bake (Resurgens). The [change list](#w
 
 ## What the one rebake must change
 
+**Now in code, not baked.** `pipeline/scripts/tile_ground.json` holds the levels and `tile_ground.py` applies them as the last step of `tile_reserves.py`. Applied to the Resurgens bake in memory, no sampled point of either road, any track's ballast (1.6 m each side) or the Canterbury and Gold decks has ground less than 0.09 m below it. Before, ground covered about half of the road samples, by up to 9.7 m. Nothing south of z −8105 changes, so the join, Lindbergh and Armour Yard keep today's ground.
+
+The code differs from the agreed rules below in five places:
+
+- **Rule 1 reaches 7.1 m, not 14.2 m.** Beyond the road edge, a node comes down only as far as needed to keep its cell off the road. The wider reach flattened the banks beside the road.
+- **Rule 2 follows each track with a 5 m reach**, and also the midline with 8 m in the median. The tracks spread to 13.5 m apart at the Buckhead platforms. Gold also uses 5 m instead of 8 m.
+- **Rule 4, short bridge:** it ends at z −8297, not −8282. The survey shows the embankment starting there, and filling from −8282 would have raised ground under the span.
+- **Rule 5:** the old corridor and `MEDIAN` rules still run first, and the new levels go on top. Removing them would have changed Lindbergh and the yard lead. The Buckhead floor is now 291.0 m, was 290.8.
+- **Most added ground:** 6.1 m, on the Gold embankment at z −9925, where the survey also shows ground at bed level. The bake stops if any node would rise more than 6.5 m.
+
 The lead runs it once, at integration. **Agreement:** the track, Phipps and Lenox owners agreed on 28 December 2026, with the track owner's corrections included below.
 
 1. **Ground under both roads**, stations 330 to 3040: every node within 14.2 m of a carriageway centre goes to the road level minus 0.2 m. That is half the road plus one grid diagonal, so no cell under the road keeps an old height.
@@ -116,7 +126,7 @@ The lead runs it once, at integration. **Agreement:** the track, Phipps and Leno
     - check the join seam at z −6500
     - compare Lindbergh and Armour Yard stills with today's approved views
 
-The mainline south of station 330 and the ramps need no ground change. They are off by more than 0.7 m only on bridges and at bridge ends, where the deck has to start earlier than OpenStreetMap says.
+The mainline south of station 330 needs no ground change. The mainline cut also lowers the ground under seven ramps where they meet or cross it, by up to 6.6 m near z −10850 and −10920. Those ramp ends need a deck or a wall, to settle in the ramp step. They are off by more than 0.7 m only on bridges and at bridge ends, where the deck has to start earlier than OpenStreetMap says.
 
 ## Walls and the tunnel lid
 
@@ -126,6 +136,7 @@ The corrected ground cuts up to 6.4 m under the Financial Center and 4.0 m under
 |---|---|---|
 | Financial Center | about 1850 to 2045 | Tunnel walls, ceiling, both mouths and the lid, over both roads and both tracks |
 | Peachtree | about 2065 to 2155 | Retaining walls beside both roads, up to the street deck |
+| Lenox Road | about 2550 to 2750 | Walls or abutments beside both roads. **New:** the corrected ground drops up to 10 m there, about 30 m either side of the midline, and the survey shows no such step |
 
 - **Handover to landmark placement: the top of the lid, a flat plane at 303.60 m NAVD88.** Everything above it, the three towers, garage and plaza, belongs to landmark placement and stands over the road. Nothing from the building may reach below that plane inside the tunnel outline.
 - **Openings:** 6.6 m above the ground at each mouth, so 292.8 to 293.4 at the south end and 298.0 to 298.4 at the north. The outline comes from [afc.json](../../pipeline/prototypes/ga400/afc.json).
