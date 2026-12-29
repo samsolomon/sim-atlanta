@@ -62,6 +62,36 @@ class Mainline(unittest.TestCase):
                     seen += 1
             self.assertGreater(seen, 900)
 
+    def test_the_road_is_there_along_its_whole_length_on_the_ground(self):
+        """Walks both mapped roads across every square, so losing any one square leaves a hole."""
+        bridges = [np.array(w['pts']) for w in json.loads((HERE/'axes.json').read_text()).values()
+                   if w['tags'].get('ref') == 'GA 400' and w['tags'].get('bridge')]
+        spans = [a+(b-a)*t for w in bridges for a, b in zip(w, w[1:]) for t in np.linspace(0, 1, 40)]
+        with (HERE/'carriageways.csv').open() as f:
+            rows = [(r['run'], *(float(r[k]) for k in ('x', 'z', 'tread'))) for r in csv.DictReader(f)]
+        points = []
+        for run in ('sb', 'nb'):
+            line = np.array([r[1:] for r in rows if r[0] == run])
+            way = np.gradient(line[:, :2], axis=0)
+            way /= np.hypot(*way.T)[:, None]
+            for (x, z, y), (u, v) in zip(line, way):
+                # The bridges and everything south of them come with their own change.
+                if z < -7455 and np.hypot(*(np.array(spans)-(x, z)).T).min() > 12:
+                    points += [(x-v*across, z+u*across, y) for across in (-3, 0, 3)]
+        self.assertGreater(len(points), 2300)
+
+        def holes(cells):
+            road = {k: tri[(colour == ROAD).all(1)] for k, (tri, colour, _) in cells.items()}
+            none = np.zeros((0, 3, 3))
+            out = 0
+            for x, z, y in points:
+                level = heights(road.get(f'0/{int((x+30600)//800)}/{int((z+32100)//800)}', none), x, z)
+                out += not (len(level) and np.abs(level-y-.12).max() < .1)
+            return out
+        self.assertEqual(holes(self.cells), 0)
+        for key in self.cells:
+            self.assertGreater(holes({k: v for k, v in self.cells.items() if k != key}), 0, key)
+
     def test_lane_paint_stays_above_the_road(self):
         gaps = []
         for t in self.paint:

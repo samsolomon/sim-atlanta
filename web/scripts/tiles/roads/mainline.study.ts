@@ -2,7 +2,7 @@ import {expect,it} from 'vitest';
 import {writeFileSync} from 'node:fs';
 import * as T from 'three';
 import {adapt,buildRoadStudy} from './adapter';
-import {columnFaults,type Column} from './columns';
+import {DEEP,columnFaults,type Column} from './columns';
 import fixture from './fixture';
 
 type Run={way:number;run:'sb'|'nb';pts:[number,number][];deckNavd88M:number[];span:boolean};
@@ -56,6 +56,13 @@ it.runIf(patches.supports)('stands every raised stretch on columns clear of the 
     // The box's third axis runs along the deck.
     const columns:Column[]=boxes.map(b=>{const l=Math.hypot(b[8],b[10]);return {x:b[12],z:b[14],dx:b[8]/l,dz:b[10]/l};});
     const faults=(some:Column[],below=lanes)=>columnFaults(decks,some,below,ground);
+    // Each column's top is the underside of its deck, so the check and the kit agree on how much room there is.
+    const level=roads.filter(r=>r.run).flatMap(r=>r.pts.slice(1).flatMap((p,i)=>Array.from({length:101},(_,k)=>{
+      const t=k/100,q=r.pts[i],u=r.deckNavd88M;return [q[0]+(p[0]-q[0])*t,q[1]+(p[1]-q[1])*t,u[i]+(u[i+1]-u[i])*t];})));
+    for(const b of boxes){
+      const near=level.reduce((a,p)=>Math.hypot(p[0]-b[12],p[1]-b[14])<Math.hypot(a[0]-b[12],a[1]-b[14])?p:a);
+      expect(Math.abs(b[13]+Math.abs(b[5])/2+323.8-(near[2]-DEEP)),`${b[12]}, ${b[14]}`).toBeLessThan(.05);
+    }
     expect(lanes.length).toBeGreaterThan(10);
     expect(faults(columns)).toEqual([]);
     // And the check itself notices each kind of mistake.

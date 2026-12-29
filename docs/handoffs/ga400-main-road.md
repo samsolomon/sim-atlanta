@@ -30,4 +30,8 @@ Step (b), on samsolomon/ga400-main-road, on top of the ground in PR #1387. Both 
 
 **Deploy:** needs its own strip pack and pin after the ground bake, and a `web/dist` rebuild. Visitors see nothing until the strip is switched on.
 
+**After the shared bake**
+- Rebuild the road once from the baked ground and check the result.
+- Check that the road meets the ground across the Pine Hills seam, both shoulders, Low and High: `/?view=city&clean&cam=2910,-8100,0,65,180`.
+
 **Not run:** the real bake, a phone, frame times, memory after collection, the ground audit, or a comparison with road photos.

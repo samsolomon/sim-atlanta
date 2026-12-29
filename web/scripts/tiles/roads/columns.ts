@@ -1,11 +1,14 @@
 import {COLUMN_M,MIN_PIER_HEIGHT_M,PIER_SPAN_M} from '../../../src/terrain/piers';
-import {roadWidth,type TransportRun} from '../../../src/terrain/transport-data';
+import {DECK_LIFT,roadWidth,type TransportRun} from '../../../src/terrain/transport-data';
 import {Line,type P2} from '../../../src/vignette/geom';
 
 export type Deck={run:string;pts:P2[];deckNavd88M:number[]};
 export type Column={x:number;z:number;dx:number;dz:number};
-/** Deck top to its underside, and how far a free spot has to be from any lane before we say the kit missed it. */
-const DEEP=1.4,FREE=3,STEP=2;
+/** Survey level to the deck's underside: the kit draws the road DECK_LIFT higher and makes the deck 0.95 m deep
+ * (depthM in transport.ts). The study checks this against the kit's own column tops. */
+export const DEEP=.95-DECK_LIFT;
+/** How far a free spot has to be from any lane before we say the kit missed it. */
+const FREE=3,STEP=2;
 
 /** Does a column's footprint, grown by `room`, reach a lane? */
 export function onLane(c:Column,lanes:TransportRun[],room=0){
