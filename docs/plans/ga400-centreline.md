@@ -93,9 +93,14 @@ Checked against the latest archived strip bake (Resurgens). The [change list](#w
 
 **Now in code, not baked.** `pipeline/scripts/tile_ground.json` holds the levels and `tile_ground.py` applies them as the last step of `tile_reserves.py`. I applied it in memory to the Resurgens bake and sampled the full-detail surface City draws, two triangles a cell. Ground is now at least 0.07 m below both roads, every track's ballast (1.6 m each side) and the Canterbury and Gold decks. Before, it covered about half of the road samples, by up to 9.6 m. The bake's own `reserve()` step, run in memory from the archived inputs, reproduces the Resurgens ground except at 106 nodes (I left out the trees that shape parking lots), and adds no change in the bake's outer margin. Nothing south of z −8105 changes.
 
-**Coarse ground still covers the lines in places.** City draws it on every strip square except the nearest two (Low) or four (High). It keeps one height every 50 m. Sampled along the centrelines after the correction, it stands above the Red tracks for about 20% of their length, by up to 6.6 m, above the Gold tracks for about 10%, by up to 2.1 m, and above the roads for about half, by up to 7.7 m. So the near road is drawn only on full-detail squares, with paint beyond. A track drawn on a coarse square would be partly buried.
+**The far ground clears the tracks too.** City draws a coarse ground on every strip square except the nearest two (Low) or four (High), with one height every 50 m. It stood over the Red tracks for about 20% of their length and the Gold for about 10%, by up to 6.6 m. Seven squares now carry their own far mesh, with extra ground nodes where the shared one covered a track. The remainder is lowered, by at most 2.9 m. Every open metre of both branches, with 1.6 m of ballast each side, is now at least 0.2 m above it.
 
-**The track owner accepted every track row below on 28 December 2026. The lead has not answered yet.** The code differs from the rules below, which the owners agreed earlier:
+- **Price:** 2,342 triangles with the whole strip far, on both tiers, and seven small index files. No draws or programs. At the join that leaves about 25,400 of the 27,732 Low triangles.
+- **The far road is not fixed.** The far ground still stands up to 7.7 m above the GA 400 levels. The far road is paint on that ground, so nothing is hidden. The near road must be drawn only on full-detail squares.
+
+**The walls come with the opening.** The cuts leave bare steps of up to 9 m at stations 1350 to 1750 and up to 10 m at Lenox Road. The road owner draws walls there in step (c). `tile_ground.json` lists both places as `unwalled`, and a test fails if the strip is switched on while that list has entries.
+
+**Accepted by the track owner and the coordinator on 28 December 2026.** The code differs from the rules below, which the owners agreed earlier:
 
 | | Agreed | In the code | Why |
 |---|---|---|---|
@@ -122,7 +127,7 @@ The lead runs it once, at integration. **Agreement:** the track, Phipps and Leno
    - Then cut to the fitted bed as far as the southwest portals at z −10054 / −10048. Leave the Lenox lid alone. Resume at z −10339 / −10327 and continue to x 3500.
    - Use the fitted bed in place of the old fixed portal grades.
    - Leave Lindbergh, the yard, its lead and the original south approach unchanged.
-6. **Buildings to skip**: six ids for Phipps Plaza and six for Lenox Square, in `pipeline/scripts/tile_strip_skip.json`. The copy on samsolomon/lenox-square-city holds both sets. The loader is on samsolomon/phipps-city. Both sets are final, and neither mall needs a ground change. Lenox stills are still queued and could reopen that.
+6. **Buildings to skip**: seven ids for Phipps Plaza and six for Lenox Square, in `pipeline/scripts/tile_strip_skip.json`. The loader and the current Phipps ids are on samsolomon/phipps-city. The copy on samsolomon/lenox-square-city has the Lenox ids but only six for Phipps. Both sets are final, and neither mall needs a ground change. Lenox stills are still queued and could reopen that.
 7. **Track data**: the bed heights in rule 2 come from this table and the track owner's `buckhead-track.json`. The track owner confirms that nothing else from the track has to be baked.
 8. **Keep the painted road.** It is the free far view of GA 400, including where the real road is on a bridge. Paint left under a bridge may show up close. Decide that from a still, not in this bake.
 9. **Order:** one rebake for all four owners (road, track, Phipps, Lenox), once the skip list is final.
@@ -142,8 +147,8 @@ The corrected ground cuts up to 6.0 m under the Financial Center and 4.0 m under
 |---|---|---|
 | Financial Center | about 1850 to 2045 | Tunnel walls, ceiling, both mouths and the lid, over both roads and both tracks |
 | Peachtree | about 2065 to 2155 | Retaining walls beside both roads, up to the street deck |
-| Lenox Road | about 2550 to 2750 | **New, not agreed.** Walls or abutments beside both roads, up to 10 m |
-| Other banks | about 1350 to 1750 | **New, not agreed.** Steps of up to 9 m beside the east road and 7 m beside the west that the survey does not show. Each needs a wall or a gentler slope |
+| Lenox Road | about 2550 to 2750 | Walls or abutments beside both roads, up to 10 m. Agreed for step (c) |
+| Other banks | about 1350 to 1750 | Steps of up to 9 m beside the east road and 7 m beside the west that the survey does not show. Walls, agreed for step (c) |
 
 - **Handover to landmark placement: the top of the lid, a flat plane at 303.60 m NAVD88.** Everything above it, the three towers, garage and plaza, belongs to landmark placement and stands over the road. Nothing from the building may reach below that plane inside the tunnel outline.
 - **Openings:** 6.6 m above the ground at each mouth, so 292.8 to 293.4 at the south end and 298.0 to 298.4 at the north. The outline comes from [afc.json](../../pipeline/prototypes/ga400/afc.json).

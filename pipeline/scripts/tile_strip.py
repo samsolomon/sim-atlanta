@@ -22,6 +22,7 @@ from tile_finish import finish, fixtures, unit, spread, linear, STONE, FLAT
 import vignette_trees as vt
 from tile_release import canonical, digest, validate
 from tile_world import BOARD, coverage
+from tile_ground import far_ids, far_mesh
 from tile_reserves import reserve, sites
 
 STRIP = (-1000, -11300, 3500, BOARD[1])
@@ -99,8 +100,7 @@ def textures(pic, out, name, interior=None):
 def topology(out, width):
     cols = width//5 + 1
     # Retain every full-resolution edge vertex when simplifying interiors.
-    ids = np.array([i for i in range(161*cols) if i % cols in (0, cols-1)
-                    or i//cols in (0, 160) or (i % cols % 10 == 0 and i//cols % 10 == 0)], '<u2')
+    ids = np.array(far_ids(cols), '<u2')
     ix = Delaunay(np.column_stack([ids % cols, ids//cols])).simplices[:, ::-1].astype('<u2')
     if len(set(ix.ravel())) != len(ids):
         raise ValueError('Incomplete rim')
@@ -281,6 +281,12 @@ def _bake(archive, index, out):
         cell['lamps']=spread(cell['lamps'])
     for width in {c['coverage'][2]-c['coverage'][0] for c in cells.values()}:
         topology(out, width)
+    for cell in cells.values():
+        x,z,right,_ = cell['coverage']
+        own = far_mesh(grid[(z-t)//5:(z-t)//5+161, (x-l)//5:(right-l)//5+1], x, z)
+        if own is not None:
+            for suffix, values in zip(('ids','coarse','far'), own):
+                values.tofile(out / f"{cell['name']}.{suffix}")
     # Distant colour is baked as one world too, so overhangs cross cuts.
     far = image.copy()
     brush = ImageDraw.Draw(far)

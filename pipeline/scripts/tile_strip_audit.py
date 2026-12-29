@@ -9,7 +9,7 @@ import shapely as sh
 from PIL import Image
 
 from tile_audit import unpack
-from tile_ground import TABLE, seats
+from tile_ground import TABLE, far_cover, seats
 from tile_release import digest, LIMIT
 from tile_world import BOARD, coverage
 from tile_strip import STRIP
@@ -93,7 +93,7 @@ def audit(root, original):
         g,parent,coarse = (arrays(row[k]) for k in ('terrain','fallback','coarse'))
         if row['skyline'] is not None:
             arrays(row['skyline'])
-        if shared[str(width)].max() >= np.prod(shape) or shared['far'+str(width)].max() >= len(coarse['p'])//3:
+        if shared[str(width)].max() >= np.prod(shape) or shared[row.get('far','far'+str(width))].max() >= len(coarse['p'])//3:
             raise ValueError('Out of range topology')
         for tier in ('high','low'):
             spec = row[tier]
@@ -109,6 +109,11 @@ def audit(root, original):
             raise ValueError(('Ground above a road or track',key))
         if (pos[:,:,1] < ceiling*4-12952-40)[seated].any():
             raise ValueError(('Ground more than 1 m below its road or track',key))
+        q = coarse['p'].reshape(-1,3).astype('i4')
+        cols = shape[1]
+        over = far_cover(q[:,0]//200+cols*(q[:,2]//200),shared[row.get('far','far'+str(width))].reshape(-1,3),q[:,1]/4,cols,x,z)
+        if over > .01:
+            raise ValueError(('Far ground covers a track',key,over/10))
         for u,v in list(probes):
             if x<=u<r and z<=v<b:
                 if pos[(v-z)//5,(u-x)//5,1] != round(probes.pop((u,v))*40)-12952:

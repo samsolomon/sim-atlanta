@@ -1,21 +1,18 @@
 # GA 400 ground inputs · 28 December 2026 · Refs #1244
 
-Step (a) of the road code, on samsolomon/ga400-ground. **Not baked, and waiting for the lead's answers.** The Studio lead runs the one shared bake.
+Step (a) of the road code, on samsolomon/ga400-ground. **Not baked.** The Studio lead runs the one shared bake. The track owner and the coordinator accepted the [seven differences from the first rules](../plans/ga400-centreline.md#what-the-one-rebake-must-change).
 
-- **What changed:** `pipeline/scripts/tile_ground.json` (levels), `tile_ground.py` (applies them), one call in `tile_reserves.py`, new rules in `tile_strip_audit.py`, and `test_tile_ground.py` in the pipeline test list. `pipeline/prototypes/ga400/ground.py` writes the levels.
-- **Post-bake audit:** it required the old median and Lenox portal levels, so it would have rejected the new ground. It now requires every seated node to be no higher than its level and at most 1 m below. Three of its fixed points moved by 0.1 to 0.3 m.
-- **Deploy:** needs the strip bake, pack, pin and a `web/dist` rebuild. Visitors see nothing until the strip is switched on.
+- **Ground:** `tile_ground.json` (levels, written by `pipeline/prototypes/ga400/ground.py`), `tile_ground.py` (applies them) and one call in `tile_reserves.py`.
+- **Far ground:** seven squares get their own far mesh so it never covers an open track. 2,342 triangles with the whole strip far. The index gains an optional `far` key per row, read by `runtime.ts`.
+- **Post-bake audit:** it required the old median and portal levels, so it would have rejected the new ground. It now checks every seated node against its level, and the far ground along both branches. Three fixed points moved by 0.1 to 0.3 m.
+- **Walls:** the bare steps at stations 1350 to 1750 and at Lenox Road are listed as `unwalled`. A test fails if the strip is switched on before step (c) empties the list.
+- **Deploy:** needs the strip bake, pack, pin and a `web/dist` rebuild, with this code and the new packs shipped together. Visitors see nothing until the strip is switched on.
 
-**Needs an answer before the bake**
-- Lead: the [seven differences from the agreed rules](../plans/ga400-centreline.md#what-the-one-rebake-must-change). The track owner has accepted the track ones.
-- Lead: who draws walls or slopes at Lenox Road (up to 10 m) and at stations 1350 to 1750 (up to 9 m).
-
-**Coarse ground:** it still covers parts of the tracks and roads, by up to 7.7 m. The near road must be drawn only on full-detail squares.
+**Checked on a scratch pack** (the Resurgens bake with the new heights written in, not a bake): the packer, the full audit and all 20 strip tests pass. The audit rejects the old ground, and the new ground without the far meshes.
 
 **For the bake to prove**
-- Ground matches [section.csv](../log/ga400-road/section.csv), and `pnpm audit:ground` passes.
-- Buildings, trees and lamps beside the cuts still sit on the ground. Their bases are read from it.
+- Buildings, trees and lamps beside the cuts still sit on the ground. Their bases are read from it, and the scratch pack kept the old ones.
 - `test_baked_footprint_decisions` has fixed building counts. The mall skip list will change them.
-- Join, Lindbergh and Armour Yard stills match today's.
+- `pnpm audit:ground`, and before and after stills of the join, Lindbergh and Armour Yard.
 
-**Not run:** the bake, the packed audit itself, the full pipeline tests, a build, the strip-off scan, or any render.
+**Not fixed:** the far ground still stands up to 7.7 m above the GA 400 levels. The far road is paint on it. **Not run:** the bake, any render, a phone, the full release suite (CI runs it).

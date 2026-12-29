@@ -7,12 +7,14 @@ import json
 from pathlib import Path
 
 import numpy as np
-from scipy.spatial import cKDTree
+from scipy.optimize import linprog
+from scipy.spatial import Delaunay, cKDTree
 
 TABLE = Path(__file__).with_name('tile_ground.json')
 UNDER = 2           # decimetres under a bed or tread, so grid rounding never shows through
 CLEAR = 1           # decimetres of daylight kept between any ground and the tread, after rounding
 STEP = .36          # half the diagonal between the samples in a cell, so no sliver of a lane is missed
+FAR_HALF = 1.6      # metres either side of each track kept clear of the far ground: the ballast
 DIAGONAL = 7.08     # metres across a grid cell
 RAISE = 65          # decimetres. The two rail embankments need 6.1 m. More means a run crosses a gap
 
@@ -79,19 +81,27 @@ def seats(x, z, table=None):
         inside, target = claim(tree, level-UNDER, nodes[near], run['reach'])
         top[near[inside]] = np.minimum(top[near[inside]], target)
         (deck if run['mode'] == 'cap' else seat)[near[inside]] = True
-        still[near[tree.query(nodes[near])[0] <= reach]] = False
+        still[near[tree.query(nodes[near], distance_upper_bound=reach*1.001)[0] <= reach]] = False
     return tuple(a.reshape(np.shape(x)) for a in (top, seat & ~deck, still))
 
 
-def claim(tree, level, points, reach, past=1e-6):
-    """Which points a square-ended run covers, allowing `past` metres beyond its ends, and the level it gives each of them."""
+def covers(tree, points, reach, past=1e-6):
+    """Which points a square-ended run covers, allowing `past` metres beyond its ends, and its nearest station."""
     axis = tree.data
-    distance, near = tree.query(points)
+    # Nothing past the reach matters, and stopping there makes the search far quicker.
+    distance, near = tree.query(points, distance_upper_bound=reach*1.001)
+    near = np.minimum(near, len(axis)-1)
     inside = distance <= reach
     for end, inner in ((0, 1), (len(axis)-1, len(axis)-2)):
         out = axis[end]-axis[inner]
         beyond = ((points-axis[end])*out).sum(1) > past*np.hypot(*out)
         inside &= ~((near == end) & beyond)
+    return inside, near
+
+
+def claim(tree, level, points, reach):
+    """Which points a run covers, and the level it gives each of them."""
+    inside, near = covers(tree, points, reach)
     return inside, level[near[inside]]
 
 
@@ -104,12 +114,15 @@ def clear(grid, left, top, tree, tread, reach, lo, hi):
     limit = {}
     last = np.minimum(hi, (grid.shape[1]-1, grid.shape[0]-1))
     i, j = (a.ravel() for a in np.meshgrid(np.arange(lo[0], last[0]), np.arange(lo[1], last[1])))
-    crossed = tree.query(np.c_[left+5*i+2.5, top+5*j+2.5])[0] <= reach+DIAGONAL/2
-    for j, i in zip(j[crossed].tolist(), i[crossed].tolist()):
-        corners = [(j, i), (j, i+1), (j+1, i), (j+1, i+1)]
-        inside, level = claim(tree, tread, np.c_[left+5*(i+u), top+5*(j+v)], reach, STEP)
+    crossed = tree.query(np.c_[left+5*i+2.5, top+5*j+2.5], distance_upper_bound=reach+DIAGONAL)[0] <= reach+DIAGONAL/2
+    j, i = j[crossed], i[crossed]
+    cells = np.c_[(left+5*(i[:, None]+u)).ravel(), (top+5*(j[:, None]+v)).ravel()]
+    on, at = covers(tree, cells, reach, STEP)
+    for j, i, inside, near in zip(j.tolist(), i.tolist(), on.reshape(-1, len(u)), at.reshape(-1, len(u))):
         if not inside.any():
             continue
+        level = tread[near[inside]]
+        corners = [(j, i), (j, i+1), (j+1, i), (j+1, i+1)]
         now = np.array([grid[c] for c in corners])
         floor = level.min()-UNDER
         excess = np.maximum(now-floor, 0)
@@ -123,3 +136,88 @@ def clear(grid, left, top, tree, tread, reach, lo, hi):
                     limit[c] = min(limit.get(c, np.inf), np.floor(floor+keep*e))
     for c, h in limit.items():
         grid[c] = min(grid[c], h)
+
+
+def far_points(rail):
+    """Both ballast edges and the centre of a track every 2 m, with the highest far ground allowed, in decimetres."""
+    axis, level = dense(rail['points'])
+    axis, level = axis[::20], level[::20]
+    along = np.gradient(axis, axis=0)
+    side = np.c_[-along[:, 1], along[:, 0]]/np.hypot(*along.T)[:, None]
+    return np.concatenate([axis+side*o for o in (-FAR_HALF, 0, FAR_HALF)]), np.tile(level-UNDER, 3)
+
+
+
+
+def far_cover(order, faces, heights, cols, x, z, table=None):
+    """How far a leaf's far ground stands above the highest it may be under any open track, in decimetres."""
+    table = table or json.loads(TABLE.read_text())
+    worst = -np.inf
+    corner = np.c_[np.asarray(order) % cols, np.asarray(order)//cols]*5.+(x, z)
+    a, b, c = (corner[faces[:, k]] for k in range(3))
+    b, c = b-a, c-a
+    area = b[:, 0]*c[:, 1]-b[:, 1]*c[:, 0]
+    tall = np.asarray(heights, float)[faces]
+    for rail in table['rails']:
+        points, limit = far_points(rail)
+        here = ((points >= (x, z)) & (points <= (x+5*(cols-1), z+800))).all(1)
+        for p, h in zip(points[here], limit[here]):
+            d = p-a
+            v, w = (d[:, 0]*c[:, 1]-d[:, 1]*c[:, 0])/area, (b[:, 0]*d[:, 1]-b[:, 1]*d[:, 0])/area
+            k = np.minimum(np.minimum(v, w), 1-v-w).argmax()
+            worst = max(worst, tall[k] @ (1-v[k]-w[k], v[k], w[k])-h)
+    return worst
+
+
+def far_ids(cols):
+    """The far mesh's nodes: the whole rim, and one inner node every 50 m."""
+    return [i for i in range(161*cols) if i % cols in (0, cols-1) or i//cols in (0, 160)
+            or (i % cols % 10 == 0 and i//cols % 10 == 0)]
+
+
+def far_mesh(leaf, x, z, table=None):
+    """A leaf's own far mesh where the shared one would cover an open track, or None.
+
+    The shared mesh keeps one inner height every 50 m, so it can stand metres above a cutting. This
+    adds the ground nodes around each covered stretch, then lowers inner nodes by the little that is
+    left. The rim is shared with the next leaf at every detail and never moves. Decimetres.
+    """
+    table = table or json.loads(TABLE.read_text())
+    cols = leaf.shape[1]
+    points, limit = (np.concatenate(a) for a in zip(*(far_points(r) for r in table['rails'])))
+    points = (points-(x, z))/5
+    here = ((points >= 0) & (points <= (cols-1, 160))).all(1)
+    points, limit = points[here], limit[here]
+    if not len(points):
+        return None
+    ids, flat = set(far_ids(cols)), leaf.ravel()
+    start = len(ids)
+    while True:
+        order = np.array(sorted(ids))
+        mesh = Delaunay(np.c_[order % cols, order//cols])
+        face = mesh.find_simplex(points)
+        turn = mesh.transform[face]
+        part = np.einsum('nij,nj->ni', turn[:, :2], points-turn[:, 2])
+        part = np.c_[part, 1-part.sum(1)]
+        corner = mesh.simplices[face]
+        over = (flat[order][corner]*part).sum(1)-limit
+        high = over > 0
+        cell = np.minimum(points[high], (cols-2, 159)).astype(int)
+        more = {int((v+b)*cols+u+a) for u, v in cell for a in (0, 1) for b in (0, 1)}-ids
+        if not more:
+            break
+        ids |= more
+    if len(ids) == start and not high.any():
+        return None
+    heights = flat[order].astype(float)
+    if high.any():
+        rim = np.isin(order % cols, (0, cols-1)) | np.isin(order//cols, (0, 160))
+        # Every sample stays in, so lowering one node cannot be undone by the rounding of another.
+        weight = np.zeros((high.sum(), len(order)))
+        np.add.at(weight, (np.arange(high.sum())[:, None], corner[high]), part[high])
+        free = np.where(~rim & (weight > 0).any(0))[0]
+        solved = linprog(np.ones(len(free)), A_ub=-weight[:, free], b_ub=-over[high], bounds=(0, None), method='highs')
+        if not solved.success:
+            raise ValueError(f'Far ground cannot clear the track in the leaf at {x}, {z}')
+        heights[free] -= solved.x
+    return order.astype('<u2'), mesh.simplices[:, ::-1].astype('<u2'), np.floor(heights+1e-6).astype('<i2')

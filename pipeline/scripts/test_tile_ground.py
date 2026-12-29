@@ -1,13 +1,15 @@
 """No network and no survey archive. The shipped table runs on made-up ground."""
 import json
+import re
 import unittest
+from pathlib import Path
 
 import numpy as np
 import shapely as sh
 from PIL import Image
 
 import tile_ground
-from tile_ground import correct, seats
+from tile_ground import correct, far_cover, far_ids, far_mesh, seats
 from tile_reserves import reserve
 
 LEFT, TOP = 0, 0
@@ -98,6 +100,43 @@ class GroundTest(unittest.TestCase):
         expected = np.rint(correct(before.astype('f4'), left, top))
         self.assertTrue((expected != before).any())
         np.testing.assert_array_equal(grid, expected)
+
+    def test_the_far_ground_clears_both_branches(self):
+        # Hills on every side: 4 m above the highest bed nearby, falling away with the line.
+        shipped = json.loads(tile_ground.TABLE.read_text())
+        left, top = -1000, -11300
+        x, z = np.meshgrid(left+5*np.arange(901), top+5*np.arange(961))
+        bed = np.concatenate([np.array(r['points']) for r in shipped['rails']])
+        order = np.argsort(bed[:, 1])
+        hills = np.interp(z, bed[order, 1], np.maximum.accumulate(bed[order, 2][::-1])[::-1])*10+40
+        ground = np.rint(correct(hills, left, top, shipped)).astype('<i2')
+        crossed = shared_covers = 0
+        for i in range(37, 43):
+            for j in range(26, 32):
+                u, v = -30600+800*i, -32100+800*j
+                leaf = ground[(v-top)//5:(v-top)//5+161, (u-left)//5:(min(u+800, 3500)-left)//5+1]
+                own = far_mesh(leaf, u, v, shipped)
+                if own is None:
+                    continue
+                crossed += 1
+                cols = leaf.shape[1]
+                ids, faces, heights = own
+                self.assertLessEqual(far_cover(ids, faces, heights, cols, u, v, shipped), .01)
+                base = np.array(far_ids(cols))
+                plain = tile_ground.Delaunay(np.c_[base % cols, base//cols]).simplices
+                shared_covers += far_cover(base, plain, leaf.ravel()[base], cols, u, v, shipped) > 0
+                # The rim joins the next leaf at any detail, so its nodes and heights stay.
+                self.assertTrue(set(base) <= set(ids.tolist()))
+                rim = np.isin(ids % cols, (0, cols-1)) | np.isin(ids//cols, (0, 160))
+                np.testing.assert_array_equal(heights[rim], leaf.ravel()[ids[rim]])
+        self.assertGreaterEqual(crossed, 7)
+        self.assertGreaterEqual(shared_covers, 7)
+
+    def test_bare_steps_stay_behind_the_strip_switch(self):
+        """The cuts leave steps up to 10 m. Their walls (step c) empty the list before the strip can open."""
+        flags = (Path(__file__).parents[2]/'web/build-flags.ts').read_text()
+        on = re.search(r'__CITY_STRIP__: (true|false)', flags)[1] == 'true'
+        self.assertFalse(on and json.loads(tile_ground.TABLE.read_text())['unwalled'])
 
 
 if __name__ == '__main__':
