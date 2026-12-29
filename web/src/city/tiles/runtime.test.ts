@@ -11,7 +11,10 @@ import { railGrid } from './rail-grid.fixture';
 import * as northTrack from './north-track';
 import * as rim from './rim';
 import { geometry } from './upload';
-import { StripRuntime, type Host } from './runtime';
+// @ts-expect-error a plain script
+import { near } from '../../../scripts/tiles/strip.mjs';
+import { child, StripRuntime, type Host } from './runtime';
+import type { Row } from './packets';
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 function deferred<T>() {
@@ -113,6 +116,28 @@ it('expires the scene on a missing immutable sibling, with no retry or repin', a
   const r = new Reader(get);
   for (let i = 0; i < 2; i++) await expect(r.packet(ref(text('x')), signal())).rejects.toThrow('Expired');
   expect(get).toHaveBeenCalledOnce();
+});
+
+it("draws I-85 in all four of High's squares and in none of Low's",()=>{
+  const mesh=(hash: string)=>({hash,bytes:1,layout:{idx:['Uint16Array',0,3],p:['Uint16Array',0,9]}}), paint=(hash: string)=>({hash,bytes:1});
+  const row={key:'0/41/31',coverage:[2200,-7300,3000,-6500],terrain:mesh('ground'),coarse:mesh('coarse'),skyline:mesh('sky'),
+    low:{width:800,mesh:mesh('low'),triangles:5,decoded:20},high:{width:1152,mesh:mesh('high'),triangles:5,decoded:20},
+    outer:{mesh:{...mesh('outer'),bytes:11,layout:{idx:['Uint16Array',0,12]}},paint:paint('outer')},
+    paint:{192:paint('192'),512:paint('512'),800:paint('800'),1152:paint('1152')}} as unknown as Row;
+  const seen=(tier: 'low' | 'high',far=false,from=row)=>[0,1,2,3].map(slot=>{const c=child(from,slot,far,tier);return c.mesh!.hash+' '+c.paint.hash;});
+  expect(seen('high')).toEqual(['high 1152','high 1152','outer outer','outer outer']);
+  // Low's smaller form (slots 2 and 3) too: its squares have no I-85, so they keep its paint.
+  expect(seen('low')).toEqual(['low 800','low 800','low 512','low 512']);
+  for(const tier of ['low','high'] as const) expect(seen(tier,true)).toEqual(Array(4).fill('sky 192'));
+  // The strip study picks and counts the same squares.
+  for(const tier of ['low','high'] as const) for(const slot of [0,1,2,3]) {
+    const spec=near(row,slot,tier), size=slot<2 ? spec.width : 512;
+    expect(spec.mesh.hash+' '+(spec.paint ?? row.paint[size]).hash).toBe(seen(tier)[slot]);
+    expect([spec.triangles,spec.decoded]).toEqual(tier==='high' && slot>1 ? [8,30] : [5,20]);
+  }
+  const { outer, ...plain }=row;
+  expect(outer).toBeDefined();
+  expect(seen('high',false,plain as Row)).toEqual(['high 1152','high 1152','low 512','low 512']);
 });
 
 it('rejects unknown attribute encodings and out-of-range indices before upload', () => {

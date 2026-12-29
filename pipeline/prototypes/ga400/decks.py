@@ -144,6 +144,9 @@ def faces(deck):
         foot, top, back, inner = (deck.at([a+u*d, b+v*d], LIFT+h) for d, h in ((0, 0), (FOOT-TOP, TALL), (FOOT+TOP, TALL), (2*FOOT, 0)))
         yield facing(np.array([foot[0], top[0], top[1], foot[1]]), out), CONCRETE
         yield facing(np.array([inner[0], back[0], back[1], inner[1]]), -out), CONCRETE
+        for e, other in ((0, k-1), (1, k+1)):
+            if other % count in deck.open:                     # nothing meets this end: close it
+                yield facing(np.array([foot[e], top[e], back[e], inner[e]]), way*(2*e-1)), CONCRETE
         cap = np.array([top[0], back[0], back[1], top[1]])
         yield (cap if np.cross(cap[1]-cap[0], cap[2]-cap[0])[1] > 0 else cap[::-1]), CONCRETE
     for shape, colour in stripes(deck):

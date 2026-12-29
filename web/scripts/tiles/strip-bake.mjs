@@ -3,12 +3,12 @@ import {createHash} from 'node:crypto';
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
-import {addRoad,bank,grid,indexed,indices,focusCost} from './compact.mjs';
+import {addHighways,bank,grid,indexed,indices,focusCost} from './compact.mjs';
 import {decode} from './detail.mjs';
 
 const [source,dest]=process.argv.slice(2);
-// GA 400, drawn by the road kit offline (pipeline/prototypes/ga400/mainline_pack.py).
-const highway=JSON.parse(gunzipSync(readFileSync(new URL('../../../pipeline/prototypes/ga400/mainline.json.gz',import.meta.url))));
+// GA 400 and I-85, drawn by the road kit offline (pipeline/prototypes/ga400/mainline_pack.py).
+const highways=Object.fromEntries(['mainline','i85'].map(name=>[name,JSON.parse(gunzipSync(readFileSync(new URL(`../../../pipeline/prototypes/ga400/${name}.json.gz`,import.meta.url))))]));
 const read=name=>readFileSync(join(source,name));
 const world=JSON.parse(read('world.json'));
 const dir=join(dest,'strip');
@@ -72,7 +72,7 @@ for(const key of world.keys){
   const raw=typed(name+'.raw',Int16Array);
   const g=grid(raw.subarray(0,count),raw.subarray(count),x,z,cols);
   shared[width]??=file({idx:indices(cols)});
-  const {bank:raised=[],bed=[],lawn}=highway[key]??{},own=raised.length+bed.length?file(bank(raised,x,z,bed,lawn)):null;
+  const {bank:raised=[],bed=[],lawn}=highways.mainline[key]??{},own=raised.length+bed.length?file(bank(raised,x,z,bed,lawn)):null;
   const terrain=file(g),far=farMesh(name,g,width),fallback=parent(cell,g,far),ids=far.ids;
   const coarse=file(Object.fromEntries(Object.entries(g).map(([key,a])=>{
     const n=key==='uv'?2:3;
@@ -103,11 +103,14 @@ for(const key of world.keys){
   for(const tier of ['low','high']){
     const units=cell.units?.slice(0,tier==='low'?4:16)??[];
     const lamps=cell.lamps?.slice(0,tier==='low'?12:32)??[];
-    const mesh=file(addRoad(detail({buildings:[...buildings,...units],lamps,roofs,trees:tier==='low'?trees.slice(0,low):trees},x,z),highway[key]));
+    const mesh=file(addHighways(detail({buildings:[...buildings,...units],lamps,roofs,trees:tier==='low'?trees.slice(0,low):trees},x,z),key,tier,highways));
     const decoded=mesh.bytes+terrain.bytes+(own?.bytes??0),triangles=mesh.layout.idx[2]/3+width*64+(own?own.layout.p[2]/9:0);
     row[tier]={mesh,decoded,triangles,draws:own?3:2,...focusCost(tier,decoded)};
     console.log(key,tier,triangles,decoded,row[tier].peak);
   }
+  // High's third and fourth squares wear Low's mesh. Where I-85 runs they need it too, and an image without its old paint.
+  if(highways.i85[key])row.outer={paint:put(read(name+'-i85-512.png')),
+    mesh:file(addHighways(detail({buildings:[...buildings,...cell.units?.slice(0,4)??[]],lamps:cell.lamps?.slice(0,12)??[],roofs,trees:trees.slice(0,low)},x,z),key,'high',highways))};
   rows.push(row);
 }
 // Board views need the painted surface and skyline of every cell. Ship

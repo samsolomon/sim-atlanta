@@ -51,6 +51,27 @@ class RoadOverlayTest(unittest.TestCase):
                 wrong[field][index] += 1
                 strip_old(wrong, old)
 
+    def test_the_bake_leaves_ga_400_where_the_overlay_looks_for_it(self):
+        # The bake's own order, on the packed roads, over a square that already holds a building.
+        script = '''import {readFileSync} from 'node:fs';import {gunzipSync} from 'node:zlib';import {addHighways,addRoad} from './web/scripts/tiles/compact.mjs';
+        const roads=Object.fromEntries(['mainline','i85'].map(n=>[n,JSON.parse(gunzipSync(readFileSync(`pipeline/prototypes/ga400/${n}.json.gz`)))]));
+        const house=()=>({p:Uint16Array.from({length:18},(_,i)=>i+1),n:new Int8Array(18).fill(5),c:new Uint8Array(18).fill(9),style:new Int8Array(6).fill(3),base:new Int16Array(6).fill(4),idx:Uint16Array.of(0,1,2,3,4,5)});
+        const plain=m=>Object.fromEntries(Object.entries(m).map(([k,a])=>[k,Array.from(a)]));
+        const out={};for(const key of new Set([...Object.keys(roads.mainline),...Object.keys(roads.i85)]))
+          out[key]={low:plain(addHighways(house(),key,'low',roads)),high:plain(addHighways(house(),key,'high',roads)),house:plain(house()),i85:plain(addRoad(house(),roads.i85[key]))};
+        process.stdout.write(JSON.stringify(out));'''
+        run = subprocess.run(['node', '--input-type=module', '-e', script], cwd=ROOT, text=True, capture_output=True, timeout=60)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        old = json.loads(gzip.decompress((ROOT/'pipeline/prototypes/ga400/mainline.json.gz').read_bytes()))
+        both = 0
+        for key, some in json.loads(run.stdout).items():
+            for tier, left in (('low', 'house'), ('high', 'i85')):
+                got = strip_old({k: np.array(a) for k, a in some[tier].items()}, old.get(key))
+                for k, a in some[left].items():
+                    np.testing.assert_array_equal(got[k], a, f'{key} {tier} {k}')
+            both += key in old and len(some['i85']['idx']) > len(some['house']['idx'])
+        self.assertGreater(both, 0)          # 0/41/30 and its neighbours carry both roads
+
     def test_pale_decks_are_road_at_both_scales(self):
         # The street decks over GA 400 are pale concrete, not asphalt.
         parts = [packet(p) for p in json.loads(gzip.decompress((ROOT/'pipeline/prototypes/ga400/mainline.json.gz').read_bytes())).values()]

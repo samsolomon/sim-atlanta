@@ -44,15 +44,16 @@ function bytes(ref: MeshPacket) { return 2 * ref.bytes; }
 // Its three attributes and the plain index the page makes for it.
 function bankBytes(ref: MeshPacket) { return ref.bytes + 2 * ref.layout.p[2] / 3; }
 
-function child(row: Row, slot: number, far: boolean, tier: Tier) {
+export function child(row: Row, slot: number, far: boolean, tier: Tier) {
   const width = row.coverage[2] - row.coverage[0];
   const key = far ? row.far ?? 'far' + width : '' + width;
   const detail = row[slot < 2 ? tier : 'low'];
+  const outer = !far && slot > 1 && tier === 'high' ? row.outer : undefined;    // with I-85, which Low does not draw
   const terrain = far ? row.coarse : row.terrain;
-  const mesh = far ? row.skyline : detail.mesh;
+  const mesh = far ? row.skyline : outer?.mesh ?? detail.mesh;
   const bank = far ? undefined : row.bank;
   const size = far ? 192 : slot < 2 ? detail.width : 512;
-  const paint = row.paint[size];
+  const paint = outer?.paint ?? row.paint[size];
   const image = 4 * size * size;
   const resident = cost(bytes(terrain) + (mesh ? bytes(mesh) : 0) + (bank ? 2*bankBytes(bank) : 0) + image + Math.ceil(image*4/3),
     (mesh?.layout.idx[2] ?? 0)/3 + (bank ? bank.layout.p[2]/9 : 0), (mesh ? 2 : 1) + (bank ? 1 : 0));

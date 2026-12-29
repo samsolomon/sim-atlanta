@@ -114,6 +114,12 @@ export function addRoad(mesh, road) {
     style: joined(mesh.style, Array(count).fill(-1)), base: joined(mesh.base, Array(count).fill(1))};
 }
 
+// The highways of one square. GA 400 goes in last: strip_road.py takes it off again for the overlay on Low, and
+// looks for its points at the end and its triangles at the start. I-85 is drawn on High only.
+export function addHighways(mesh, key, tier, {mainline, i85}) {
+  return addRoad(tier === 'high' ? addRoad(mesh, i85[key]) : mesh, mainline[key]);
+}
+
 // Ground on top of a retaining wall. It takes its square's own ground paint, so it follows the season with it.
 // Triangles come in the road's units, from 300 m outside the square and 100 m below City's zero.
 // Planting beds stand over a road, so they all take the paint of one lawn instead.
