@@ -7,7 +7,7 @@ Strip only, flag off. For bake 3. One shared rule, `run_out` and `tones` in `pip
 - The asphalt turns into the painted street's colour over the last 20 m. Colours are per point, so this takes no triangles.
 - Sidewalks keep their colour, which the painted ones share.
 
-**Price.** 220 triangles, near and far, 0 draws, no new program.
+**Price.** Near: 220 triangles. Far: 115 of road and 64 of ground. 0 draws, no new program: 82 on Low and 97 on High at most, before and after.
 
 **Also changed.** Asphalt is no longer one exact colour, so the tools that find road by it also take the blend's own colours, and nothing outside those 20 m has one (a test): `strip_road.py`, `road-indices.mjs` and `lane_table.py`. The whole pack's ceiling in `test_ga400_mainline.py` went from 26,100 to 26,300; the one for a pair of near squares did not change.
 
