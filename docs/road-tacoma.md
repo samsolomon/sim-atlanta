@@ -55,7 +55,7 @@ Also used to solve the cameras and shared body points: [front right](https://com
 | --- | ---: | ---: | ---: | ---: |
 | High | 2,436 | 2,498 (the R2's count) | 87.7 KB | 1 |
 | Low | 680 | 700 | 25.1 KB | 1 |
-| City (for a later swap) | 420 | 422, allowed for this truck; the others have 390 | 14.7 KB | 1 |
+| City (for a later swap) | 422 | 422, allowed for this truck; the others have 390 | 14.7 KB | 1 |
 
 No textures or programs are added. City's cost is zero in every view: nothing places this truck.
 

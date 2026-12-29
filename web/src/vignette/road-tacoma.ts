@@ -204,10 +204,12 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
 
   // ---- The dark tub closes the arches and the sills. Behind the cab it stops under the bed.
   const floor = near ? .800 : .985, tub = .830;
-  if (lean) for (const s of [-1, 1]) kit.panel([[s * tub, .42, -2.580], [s * tub, .42, 2.42], [s * tub, 1.03, 2.42], [s * tub, 1.03, -2.580]], BLACK, [0, .7, 0]);
+  // Its rear end leans forward: as long as the bumper needs below, but clear of the coarse corners beside the lamps.
+  const tubEnd = (y: number) => -2.580 + (y - .41) * .5;
+  if (lean) for (const s of [-1, 1]) kit.panel([[s * tub, .42, tubEnd(.42)], [s * tub, .42, 2.42], [s * tub, 1.03, 2.42], [s * tub, 1.03, tubEnd(1.03)]], BLACK, [0, .7, 0]);
   else if (!near) {
     for (const s of [-1, 1]) {
-      kit.panel([[s * tub, .41, -2.580], [s * tub, .41, 2.42], [s * tub, .975, 2.42], [s * tub, .975, -2.580]], BLACK, [0, .7, 0]);
+      kit.panel([[s * tub, .41, tubEnd(.41)], [s * tub, .41, 2.42], [s * tub, .975, 2.42], [s * tub, .975, tubEnd(.975)]], BLACK, [0, .7, 0]);
     }
   } else {
     kit.box(0, .71, (WALL + 2.42) / 2, 2 * tub, .60, 2.42 - WALL, BLACK);
@@ -224,7 +226,7 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
     }
   }
 
-  if (!near) kit.panel([[-tub, .42, -2.580], [tub, .42, -2.580], [tub, .42, 2.42], [-tub, .42, 2.42]], BLACK, [0, 1, 0]);
+  if (!near) kit.panel([[-tub, .42, tubEnd(.42)], [tub, .42, tubEnd(.42)], [tub, .42, 2.42], [-tub, .42, 2.42]], BLACK, [0, 1, 0]);
   // ---- The side as a surface for its details: (z, y), body and cabin.
   const EAVE = near ? [[-.910, 1.812, .722], [-.400, 1.826, .730], [.300, 1.816, .717], [.450, 1.794, .690]] : lean ? [[-.910, 1.812, .722], [.440, 1.806, .700]] : [[-.910, 1.812, .722], [.300, 1.820, .722], [.450, 1.794, .690]];
   const eaveAt = (z: number): V => {
@@ -313,7 +315,7 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
   const laid = (a: P2[], b: P2[], colour: string, layer: number, on = onNose, away = ahead) => strip(kit, on, a, b, colour, layer, away);
   const pairs = (a: P2[], b: P2[], colour: string, layer: number, on = onNose, away = ahead) => { for (const s of [-1, 1]) laid(a.map(([x, y]): P2 => [s * x, y]), b.map(([x, y]): P2 => [s * x, y]), colour, layer, on, away); };
   if (near) {
-    // A dark frame, the opening set back inside it, a solid upper bar, and the hex mesh behind.
+    // A dark frame, the opening set back inside it, a dark slot along the top, and the hex mesh behind.
     const lip = mouth(-.030, .012), rim = mouth(-.036, -.045), n = frame.length;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
@@ -329,7 +331,7 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
       const x = c * .071, y = .914 + r * .073 + (c % 2 ? .0365 : 0), limit = mix(.425, .497, (y - .858) / .227) - .048;
       if (Math.abs(x) <= limit && y < 1.075) cell(x, y);
     }
-    laid([[-.486, 1.126], [.486, 1.126]], [[-.492, 1.088], [.492, 1.088]], FLARE, 1, (x, y, l) => onNose(x, y, l - .012));
+    laid([[-.494, 1.124], [.494, 1.124]], [[-.490, 1.098], [.490, 1.098]], BLACK, 1, (x, y, l) => onNose(x, y, l - .040));
   } else {
     kit.panel(frame, FLARE, ahead);
     const inner = mouth(-.034, .010);
@@ -440,7 +442,8 @@ export function roadTacomaGeometry(detail: { near?: boolean; lean?: boolean } = 
     if (!lean) for (const s of [-1, 1]) kit.panel([[s * .440, hi, -half], [s * .440, y, z], [s * .440, y, GATE], [s * .440, hi, GATE]], PAINT, [s * .8, .7, -2.65]);
     if (near) for (const s of [-1, 1]) kit.panel([[s * .440, hi, -half], [s * .440, lo, -half + .018], [s * .440, lo, z + .018], [s * .440, y, z]], PAINT, [s * .8, .7, -2.65]);
     // Dark valance under the corners.
-    if (!lean) kit.panel([[-.860, lo, -half + .030], [.860, lo, -half + .030], [.740, .430, -2.560], [-.740, .430, -2.560]], BLACK, behind);
+    if (near) kit.panel([[-.860, lo, -half + .030], [.860, lo, -half + .030], [.740, .430, -2.560], [-.740, .430, -2.560]], BLACK, behind);
+    else kit.panel([[-tub, lo + .010, tubEnd(lo + .010)], [tub, lo + .010, tubEnd(lo + .010)], [tub, .410, tubEnd(.410)], [-tub, .410, tubEnd(.410)]], BLACK, behind);
     if (near) {
       kit.panel([[-.155, y - .012, z - .004], [.155, y - .012, z - .004], [.155, lo + .020, z + .006], [-.155, lo + .020, z + .006]], '#d5d6d2', behind);
       kit.box(0, .470, -2.650, .090, .085, .100, BLACK);
