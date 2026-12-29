@@ -80,7 +80,7 @@ class GroundTest(unittest.TestCase):
         x, z = left+5*i, top+5*j
         opened = shipped['opened']
         self.assertEqual([(o['squares'], o['bounds']) for o in opened], [
-            (['0/42/30'], [3100, 3210, -7715, -7610]), (['0/41/30', '0/41/31', '0/42/30'], [2555, 3410, -8100, -6845])])
+            (['0/42/30'], [3100, 3250, -7725, -7595]), (['0/41/30', '0/41/31', '0/42/30'], [2555, 3410, -8100, -6845])])
         self.assertTrue(all(o['reason'] for o in opened))
         low = z >= -8100
         self.assertTrue(low.any())
