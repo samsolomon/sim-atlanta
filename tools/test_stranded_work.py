@@ -29,12 +29,15 @@ class StrandedWorkTest(unittest.TestCase):
         env = patch.dict(os.environ, {
             "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_CONFIG_NOSYSTEM": "1",
+            "SIM_ATLANTA_STRANDED_BASELINE": str(self.directory / "baseline.json"),
             "SIM_ATLANTA_STRANDED_ORCA": str(self.directory / "missing-orca"),
         })
         env.start()
         self.addCleanup(env.stop)
         self.repo = self.directory / "checkout"
         self.remote = self.directory / "remote.git"
+        self.baseline = self.directory / "baseline.json"
+        self.no_baseline = "0 older items in the baseline dated none · 0 resolved\n"
         self.log = self.directory / "audit.log"
         self.allowlist = self.directory / "allowlist.json"
         self.allowlist.write_text("{}\n")
@@ -84,9 +87,102 @@ class StrandedWorkTest(unittest.TestCase):
         return json.loads(self.log.read_text().splitlines()[-1])
 
     def test_clean(self):
-        self.assertEqual(self.run_audit(), (0, "", ""))
+        self.assertEqual(self.run_audit(), (0, self.no_baseline, ""))
         self.assertEqual(self.last_run()["exit_code"], 0)
         self.assertEqual(self.last_run()["report"], "")
+
+    def test_baseline_hides_all_four_categories_and_shows_in_status(self):
+        remote_head = self.remote_branch()
+        local_head = self.commit("local.txt", "unpushed")
+        detached = self.directory / "detached"
+        self.git("worktree", "add", "--detach", detached, "origin/main")
+        detached_head = self.commit("detached.txt", "unpushed", path=detached)
+        stale = self.repo / "stale.txt"
+        stale.write_text("private contents")
+        timestamp = NOW - 25 * audit.HOUR
+        os.utime(stale, (timestamp, timestamp))
+
+        code, out, err = self.run_audit("--seed-baseline")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("1 local branches, 1 remote branches, 1 detached heads, 1 stale files", out)
+        saved = self.baseline.read_text()
+        for head in (remote_head, local_head, detached_head):
+            self.assertIn(head, saved)
+        self.assertNotIn(str(self.directory), saved)
+        self.assertNotIn("private contents", saved)
+        self.assertEqual(self.baseline.stat().st_mode & 0o777, 0o600)
+
+        summary = "4 older items in the baseline dated 2026-12-30 · 0 resolved"
+        self.assertEqual(self.run_audit(), (0, summary + "\n", ""))
+        self.assertEqual(self.last_run()["baseline"], summary)
+        self.assertIn(summary, self.run_audit("--status")[1])
+        self.assertEqual(self.last_run()["findings"], 0)
+
+    def test_moved_branch_and_file_report_with_another_item_resolved(self):
+        self.git("switch", "-c", "finished")
+        finished_head = self.commit("finished.txt", "done")
+        self.git("switch", "main")
+        self.commit("local.txt", "old commit")
+        stale = self.repo / "stale.txt"
+        stale.touch()
+        timestamp = NOW - 25 * audit.HOUR
+        os.utime(stale, (timestamp, timestamp))
+        self.assertEqual(self.run_audit("--seed-baseline")[0], 0)
+
+        self.git("push", "origin", "finished")
+        self.responses["pr", "open"] = [{"headRefName": "finished", "headRefOid": finished_head,
+                                         "isCrossRepository": False}]
+        head = self.commit("local.txt", "new commit")
+        os.utime(stale, (timestamp - 1, timestamp - 1))
+        code, out, err = self.run_audit()
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn(f"main {head[:9]}", out)
+        self.assertIn("    stale.txt\n", out)
+        self.assertNotIn("finished", out)
+        self.assertIn("0 older items in the baseline dated 2026-12-30 · 1 resolved", out)
+        self.assertEqual(self.last_run()["findings"], 2)
+
+    def test_seed_excludes_globs_and_requires_force_to_replace(self):
+        self.remote_branch()
+        self.git("switch", "-c", "active/local")
+        self.commit("local.txt", "unpushed")
+        override = self.directory / "override.json"
+        args = ("--baseline", str(override))
+        self.assertEqual(self.run_audit(*args, "--seed-baseline",
+                                       "--exclude-branch", "active/*", "--exclude-branch", "quiet/*")[0], 1)
+        saved = override.read_bytes()
+        self.assertFalse(self.baseline.exists())
+        code, out, err = self.run_audit(*args)
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn("active/local", out)
+        self.assertIn("origin/quiet/topic", out)
+        code, _, err = self.run_audit(*args, "--seed-baseline")
+        self.assertEqual(code, 2)
+        self.assertIn("baseline already exists", err)
+        self.assertEqual(override.read_bytes(), saved)
+        self.assertEqual(self.run_audit(*args, "--seed-baseline", "--force-seed")[0], 0)
+        self.assertEqual(self.run_audit(*args)[0], 0)
+
+    def test_seed_rejects_repository_paths_including_symlink_aliases(self):
+        other = self.directory / "other"
+        self.git("worktree", "add", "--detach", other, "main")
+        alias = self.directory / "alias"
+        alias.symlink_to(other, target_is_directory=True)
+        for directory in (self.repo, other, alias):
+            with self.subTest(directory=directory.name):
+                target = directory / "baseline.json"
+                code, _, err = self.run_audit("--baseline", str(target), "--seed-baseline")
+                self.assertEqual(code, 2)
+                self.assertIn("outside the repository", err)
+                self.assertFalse(target.exists())
+
+    def test_missing_baseline_reports_the_original_findings(self):
+        head = self.commit("local.txt", "unpushed")
+        code, out, err = self.run_audit()
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn(f"main {head[:9]}", out)
+        self.assertIn(self.no_baseline, out)
+        self.assertEqual(self.last_run()["findings"], 1)
 
     def test_unpushed_local_branch_and_detached_worktree(self):
         head = self.commit("local.txt", "unpushed")
@@ -144,11 +240,11 @@ class StrandedWorkTest(unittest.TestCase):
         ]}]
         self.assertEqual(self.run_audit()[0], 1)
         self.responses["issue", "open"][0]["comments"][0]["body"] = "Continued on quiet/topic."
-        self.assertEqual(self.run_audit(), (0, "", ""))
+        self.assertEqual(self.run_audit(), (0, self.no_baseline, ""))
         self.responses.clear()
         self.responses["pr", "open"] = [{"headRefName": "quiet/topic", "headRefOid": head,
                                          "isCrossRepository": False}]
-        self.assertEqual(self.run_audit(), (0, "", ""))
+        self.assertEqual(self.run_audit(), (0, self.no_baseline, ""))
 
     def test_single_word_branch_needs_explicit_issue_reference(self):
         self.remote_branch("ramps")
@@ -159,7 +255,7 @@ class StrandedWorkTest(unittest.TestCase):
                           f"https://github.com/{audit.REPO}/tree/ramps"):
             with self.subTest(reference=reference):
                 issue["comments"] = [{"body": f"Tracked in {reference}."}]
-                self.assertEqual(self.run_audit(), (0, "", ""))
+                self.assertEqual(self.run_audit(), (0, self.no_baseline, ""))
 
     def test_squash_merge_uses_exact_pr_head(self):
         head = self.remote_branch(two_commits=True)
@@ -168,7 +264,7 @@ class StrandedWorkTest(unittest.TestCase):
         self.git("push", "origin", "main")
         self.assertEqual(self.run_audit()[0], 1)  # Two patches combined into one.
         self.responses["pr", "merged"] = [{"headRefName": "quiet/topic", "headRefOid": head}]
-        self.assertEqual(self.run_audit(), (0, "", ""))
+        self.assertEqual(self.run_audit(), (0, self.no_baseline, ""))
         self.git("switch", "quiet/topic")
         self.commit("follow-up.txt", "new work")
         self.git("push", "origin", "quiet/topic")
@@ -179,15 +275,15 @@ class StrandedWorkTest(unittest.TestCase):
         self.commit("on-main.txt", "main only")
         self.git("cherry-pick", topic)
         self.git("push", "origin", "main")
-        self.assertEqual(self.run_audit(), (0, "", ""))
+        self.assertEqual(self.run_audit(), (0, self.no_baseline, ""))
 
     def test_closed_parked_issue_appears_once_in_footer(self):
         self.remote_branch()
         self.allowlist.write_text(json.dumps({"quiet/topic": {"issue": 123, "reason": "Parked WIP"}}))
-        self.assertEqual(self.run_audit(), (0, "", ""))
+        self.assertEqual(self.run_audit(), (0, self.no_baseline, ""))
         self.assertEqual(self.last_run()["report"], "")
         self.responses["issue", "closed"] = [{"number": 123}]
-        self.assertEqual(self.run_audit(), (0, "", ""))
+        self.assertEqual(self.run_audit(), (0, self.no_baseline, ""))
         self.assertIn("Parked\n  quiet/topic (#123)", self.last_run()["report"])
         self.assertEqual(self.last_run()["findings"], 0)
         self.commit("local.txt", "local")
@@ -198,13 +294,13 @@ class StrandedWorkTest(unittest.TestCase):
             raise subprocess.CalledProcessError(1, args, stderr="private diagnostics")
 
         code, out, err = self.run_audit(gh=offline_gh)
-        self.assertEqual((code, out), (2, ""))
+        self.assertEqual((code, out), (2, "0 older items in the baseline dated none\n"))
         self.assertIn("gh pr list (open) failed", err)
         self.assertEqual(self.last_run()["exit_code"], 2)
         self.assertNotIn("private diagnostics", err + self.log.read_text())
         self.remote.rename(self.directory / "offline")
         code, out, err = self.run_audit()
-        self.assertEqual((code, out), (2, ""))
+        self.assertEqual((code, out), (2, "0 older items in the baseline dated none\n"))
         self.assertIn("git fetch failed", err)
         self.assertEqual(self.last_run()["exit_code"], 2)
 
@@ -249,12 +345,12 @@ class StrandedWorkTest(unittest.TestCase):
             raise subprocess.TimeoutExpired(args, 1)
 
         code, out, err = self.run_audit(gh=timed_out)
-        self.assertEqual((code, out), (2, ""))
+        self.assertEqual((code, out), (2, "0 older items in the baseline dated none\n"))
         self.assertIn("gh pr list (open) timed out", err)
         with patch.object(audit.time, "monotonic", side_effect=[0, audit.CHECK_TIMEOUT]):
             code, out, err = self.run_audit()
-        self.assertEqual((code, out), (2, ""))
-        self.assertIn("git fetch timed out (check deadline)", err)
+        self.assertEqual((code, out), (2, "0 older items in the baseline dated none\n"))
+        self.assertIn("git worktree timed out (check deadline)", err)
 
     def test_configured_prune_does_not_delete_remote_tracking_refs(self):
         self.remote_branch()
@@ -277,7 +373,8 @@ class StrandedWorkTest(unittest.TestCase):
     def test_status_fresh_failure_shows_exit_code_without_findings(self):
         self.remote.rename(self.directory / "offline")
         self.assertEqual(self.run_audit()[0], 2)
-        self.assertEqual(self.run_audit("--status"), (0, "2026-12-30T13:00:00+00:00 · exit 2\n", ""))
+        self.assertEqual(self.run_audit("--status"), (0, "2026-12-30T13:00:00+00:00 · exit 2\n"
+                          "0 older items in the baseline dated none\n", ""))
         self.assertEqual(self.run_audit("--status", now=NOW + 27 * audit.HOUR)[0], 2)
 
     def test_log_keeps_last_30_runs(self):
