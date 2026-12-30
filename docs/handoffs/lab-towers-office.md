@@ -155,7 +155,7 @@ show. City renders were not made, because nothing is placed.
 ## Build log
 
 Four more Buckhead towers moved from plain boxes to Lab models, and the laser survey did the hard part. The
-2018 roof returns put Atlanta Plaza's roof at 125.5 m and showed its south end falling in steps about 4 m at a
+2018 roof returns put Atlanta Plaza's roof at 126 m and showed its south end falling in steps about 4 m at a
 time, a stair that the map outline draws as one diagonal. They also showed that the map way actually named
 "Atlanta Plaza" is only about 8 m tall; the 32-floor tower is filed under its tenant's name. Tower Place 100
 had the other surprise: by day it is an eight-sided glass prism, but night photos show green lines running up
@@ -169,7 +169,7 @@ it. All four cost 592 to 1,094 triangles on Low and 1,338 to 2,660 on High.
 - **OSM:** [way 536676279](https://www.openstreetmap.org/way/536676279), tagged `name=Salesforce Tower`,
   `wikipedia=en:Atlanta Plaza`, `height=130`, 32 levels. Both Lab branches use this way.
 - **Footprint:** about 77 × 39 m along its own axes (long side bearing about 147°), 2,610 m².
-- **Height:** the 2018 USGS 3DEP survey, main roof median 125.5 m (modelled 126, plant to 130). OSM's 130 agrees.
+- **Height:** the 2018 USGS 3DEP survey, main roof median 126.2 m (modelled 126, plant to 130). OSM's 130 agrees.
 - **Photos matched** (viewed only): [LoopNet aerial](https://images1.loopnet.com/i2/19_Igo9c1sWQOkK999sO-Xho9OvVIgEHpIZU79n-yPE/116/950-E-Paces-Ferry-Rd-NE-Atlanta-GA-Primary-Photo-1-LargeHighDefinition.jpg),
   which shows the Salesforce sign on the tower, and [LoopNet street view](https://images1.loopnet.com/i2/BA-cm5lrU80uoe05gJ8Ea-xKLjZ4eV76owdomF_c0cM/116/950-E-Paces-Ferry-Rd-NE-Atlanta-GA-Building-Photo-27-LargeHighDefinition.jpg),
   which shows the stepped end bays beside Resurgens Plaza.
