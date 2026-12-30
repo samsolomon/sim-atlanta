@@ -33,8 +33,13 @@ What Low gave up to get there (Monarch was 84,990 bytes, Resurgens 96,672):
 colour and no shader hook. A test runs `batchLandmarks` on the tower at both tiers: body, warm lamps and
 strips merge into one lit-wall draw, by day and by night, with nothing skipped, and the strips' glow range stays
 green after the night switch and `sync()`. The Lab does not batch, so it
-shows **three draws** for this tower. Not tried in City itself: the strips take one of the 24 glow runs that a
-cell's lit-wall group allows (`FACADE_GLOW_RUNS`), so a crowded cell could overflow into extra draws.
+shows **three draws** for this tower.
+
+**Only the unit test covers this.** The Lab has no hook that runs City's batch (its only callers are
+`city/city.ts` and `terrain/model.ts`, and nothing here is placed). The test calls the real `batchLandmarks`
+but renders nothing. City uses the sliced `buildLandmarkBatches` with distance levels of detail, then board
+clipping; none of that was tried. The strips also take one of the 24 glow runs that a cell's lit-wall group
+allows (`FACADE_GLOW_RUNS`), so a crowded cell could overflow into extra draws.
 
 **Before any placement:** check the program count for the stucco paint, and that run limit.
 
@@ -142,7 +147,7 @@ it. All four cost 592 to 1,101 triangles on Low and 1,338 to 3,061 on High.
 
 ## Left undone
 
-- Nothing is placed in City, so the Tower Place strips have only been batched in a test, not seen in City.
+- Tower Place's strips have been batched only in a unit test, never rendered through City's batch.
 - The stills of Atlanta Plaza, Resurgens High and Tower Place by day are from before this round; those renders
   did not change.
 
