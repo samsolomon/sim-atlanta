@@ -54,6 +54,7 @@ it.skipIf(!staged).each(['RED','GOLD'] as const)('runs %s through both hood cuts
       for (const car of call) {
         expect(Math.abs(frames[site].local(car.position.x,car.position.z)[0])).toBeLessThan(sites[site].half - 11);
         expect(!!drawnCar(car)).toBe(route==='RED');
+        expect(car.userData.lenox).toBe(route==='GOLD');
       }
       expect(tap(call[2].position)?.id).toBe(route==='RED' ? id : undefined);
       const scheduled = call[0].position.clone();
@@ -96,6 +97,8 @@ it.skipIf(!staged).each(['RED','GOLD'] as const)('runs %s through both hood cuts
         });
         if (!seam && set.some(c=>Math.abs(c.position.z+9372)<2)) {
           expect(drawn).toHaveLength(6);
+          expect(set.some(c=>c.userData.lenox)).toBe(false);
+          for (const car of set) expect(Array.isArray(car.material) || car.material.visible).toBe(false);
           expect(tap(set[2].position)?.id).toBe(id);
           const before = set.map(c=>c.position.clone());
           line.extend(way.mesh);

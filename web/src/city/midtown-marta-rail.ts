@@ -568,13 +568,15 @@ export function* createNorthLineSteps(
           // One pick material per portal, sharing the two body geometries.
           if (hood && !proxies.has(hood)) {
             const proxy = new THREE.MeshBasicMaterial();
+            proxy.visible = false; // Picking only reads the planes. Skip shader prewarm.
             proxy.clippingPlanes = [...board, hood];
             proxies.set(hood, proxy);
           }
           car.material = hood ? proxies.get(hood)! : pool.material;
           car.userData.northBoard = board;
           car.userData.northHood = hood;
-          car.userData.lenox = hood && cuts!.atLenox(hood);
+          // The nearest plane can still be hundreds of metres away in open air.
+          car.userData.lenox = !!hood && cuts!.atLenox(hood) && hood.distanceToPoint(car.position) <= CAR_LENGTH / 2;
         }
         batches?.add(car,role,color,hood);
         car.userData.consistIndex = i;
