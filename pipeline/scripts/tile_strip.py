@@ -173,14 +173,16 @@ def _bake(archive, index, out, *, ns_freight_paint=False, ramp_links=False):
     image = surface.paint(ctx['ground'], [])
     lots = parking(ctx['roads'],ctx['ground'],buildings,exclusion,crowns['strip']['trees'])
     print('Inferred surface parking m²',round(lots.area))
-    fallback = ctx['roads']
+    sharp = fallback = ctx['roads']
     if ramp_links:
-        pack = Path(__file__).parents[1]/'prototypes/ga400/ramp-links.json.gz'
-        fallback = without_links(fallback, json.loads(gzip.decompress(pack.read_bytes()))['cleanByWay'])
+        folder = Path(__file__).parents[1]/'prototypes/ga400'
+        def masks(name):
+            return json.loads(gzip.decompress((folder/name).read_bytes()))['cleanByWay']
+        # GA 13 has a deck at every distance. The sharp highway already has its own ramp cuts.
+        sharp = without_links(sharp, masks('ga13-plain.json.gz'))
+        fallback = without_links(sharp, masks('ramp-links.json.gz'))
     paved, ink = streets(image,fallback,lots,l,t)
-    # Near images only: the far one keeps every road, because the real ones are not drawn there.
-    # I-85 is real only in the mesh that wears the largest image, so the two smaller ones keep its paint.
-    closest, close = (streets(image.copy(),undrawn(ctx['roads'] if i85 else fallback,i85),lots,l,t)[1] for i85 in (True,False))
+    closest, close = (streets(image.copy(),undrawn(sharp if i85 else fallback,i85),lots,l,t)[1] for i85 in (True,False))
     grade = np.array(image)
     grade[paved] = (118,120,124)
     grid, normals = surface.surface(Image.fromarray(grade), dem)
@@ -365,6 +367,6 @@ if __name__ == '__main__':
     p.add_argument('--ns-freight-paint', action='store_true',
                    help='paint the Buckhead freight ground approaches in the existing charts')
     p.add_argument('--ramp-links', action='store_true',
-                   help='omit approach paint under the two plain I-85 ramp links on the road overlay')
+                   help='omit paint under GA 13 and the two plain I-85 ramp links on the road overlay')
     args = p.parse_args()
     bake(args.archive,args.index,args.out,ns_freight_paint=args.ns_freight_paint,ramp_links=args.ramp_links)

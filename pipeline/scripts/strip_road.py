@@ -543,7 +543,6 @@ def plain_roads():
         offset = len(cell['v']) // 9
         cell['idx'].extend(i + offset for i in part['idx'])
         cell['v'].extend(part['v'])
-    plain['clean'].extend(ga13['clean'])
     return plain
 
 
