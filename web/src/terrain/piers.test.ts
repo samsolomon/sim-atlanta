@@ -18,6 +18,19 @@ describe('piers and bents (road kit, primitive 2)', () => {
     for (const s of pierStations(60, 25, blocked)) expect(blocked(s)).toBe(true);
     expect(pierStations(25, 25, () => true)).toEqual([]);
   });
+  it('requires both clear straddle feet, extends the cap and keeps the ordinary slide', () => {
+    const r = run([[0, 0], [0, -140]], 'motorway');
+    r.pierLayout = { straddles: [[80, -11, 9]] };
+    const supports = (limit: number) => placePiers({
+      decks: [deck(r, 15, 21)], ground: () => 0,
+      clear: (x, z) => z >= -40 || z <= -105 || (Math.abs(x) > 5 && x < limit),
+    });
+    expect(supports(9).map(p => p.z)).toEqual([-40, -105]);
+    const placed = supports(10);
+    expect(placed.map(p => p.z)).toEqual([-40, -105, -80]);
+    expect(placed[2].feet.map(f => f.x)).toEqual([-11, 9]);
+    expect(placed[2].capWidth).toBeCloseTo(23.2);
+  });
   it('yields inside a blocked span and resumes at the same footprint', () => {
     const decks = [deck(run([[0, 0], [0, -300]]))];
     let probes = 0;

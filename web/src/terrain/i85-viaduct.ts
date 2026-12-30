@@ -46,7 +46,15 @@ export function i85Viaduct(city: TerrainCity): TerrainCity {
   const transport = city.terrainTransport!;
   const roads = transport.roads.map((run): TransportRun => {
     const way = run.kind === 'bridge' ? wayOf(run) : undefined;
-    return way ? { ...run, sourceAxis: run.pts as P2[], pierMinZ: city.bounds.minZ, drawTread: (builder, zero) => add(builder, way, zero) } : run;
+    if (!way) return run;
+    // At Armour Drive the ramp passes under the northbound axis. Reach just
+    // beyond the inner shoulder at 80 m. Both ordinary outer feet fit at 120 m.
+    // Six southbound bents can span between their outer columns alone.
+    const pierLayout: TransportRun['pierLayout'] = way.way === 369529892
+      ? { straddles: [[80, -11, 9.175], [120, -9.175, 9.175]] }
+      : { outerPair: true };
+    return { ...run, sourceAxis: run.pts as P2[], pierMinZ: city.bounds.minZ, pierLayout,
+      drawTread: (builder, zero) => add(builder, way, zero) };
   });
   return { ...city, terrainTransport: { ...transport, roads } };
 }

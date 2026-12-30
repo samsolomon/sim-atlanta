@@ -18,6 +18,9 @@ export interface TransportRun {
   ownSupports?: boolean;
   /** Where a deck is cut at a board edge: no bent's cap reaches past this z. */
   pierMinZ?: number;
+  /** Surveyed viaduct support plan. Run the ordinary station slide first, then
+   * fill long gaps at the listed distances with two off-axis feet. */
+  pierLayout?: { outerPair?: boolean; straddles?: readonly [station: number, left: number, right: number][] };
   /** One measured surface for every run on the same physical viaduct, in NAVD88
    * metres at a plan position. Both slab edges sample it, so neighbouring ways
    * meet at the same height and the deck keeps its measured crossfall. Null
