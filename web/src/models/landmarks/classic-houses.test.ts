@@ -1,7 +1,7 @@
 import { Box3, Mesh, type MeshLambertMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
-import { COLUMNS, createGovernorsMansionFar, PARAPET } from './governors-mansion';
+import { COLUMNS, createGovernorsMansionFar, ROOF_TOP } from './governors-mansion';
 import { createHistoryCenterFar, DRUM } from './history-center';
 import { createSwanHouseFar, GABLE_TOP } from './swan-house';
 
@@ -46,7 +46,7 @@ describe('classical details', () => {
 
   it.each([
     ['swan-house', GABLE_TOP, 1],
-    ['governors-mansion', PARAPET + 3.45, .1],
+    ['governors-mansion', ROOF_TOP + .7, .1],
     ['history-center', DRUM.height + 2, .1],
   ] as const)('%s reaches its expected height and stands on the ground', (id, top, slack) => {
     const model = createLandmarkScene(id, false);

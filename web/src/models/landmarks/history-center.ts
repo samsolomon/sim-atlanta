@@ -25,8 +25,8 @@ const HALL = at([[13, -21], [11, -5], [42, -6], [40, 14], [28, 13], [27, 25], [6
 /** The curved glass entrance on the north side: points along its arc, east to west so it faces out. */
 function arc(count: number, out: number): P2[] {
   return Array.from({ length: count + 1 }, (_, i) => {
-    const s = i / count, x = -22 + 50 * s;
-    return [x + SHIFT, -66 + 30 * s - 7 * Math.sin(s * Math.PI) - out] as P2;
+    const s = i / count, x = -8 + 52 * s;
+    return [x + SHIFT, -62 + 36 * s - 6 * Math.sin(s * Math.PI) - out] as P2;
   });
 }
 
@@ -80,8 +80,8 @@ function drum(t: Tower, low: boolean) {
 
 export function createHistoryCenter(low: boolean) {
   const t = towerShell('lab:history-center', 'Atlanta History Center', rectangle(-100, -60, 140, 60), 1926);
-  for (const [plan, height, step] of [[low ? MUSEUM_LOW : MUSEUM, WALL, 4.5], [HALL, 7.5, 4]] as const) {
-    const draw = () => t.prism(plan, 0, height, STONE, ROOF);
+  for (const [plan, height, step, roof] of [[low ? MUSEUM_LOW : MUSEUM, WALL, 4.5, ROOF], [HALL, 7.5, 4, '#e4e4df']] as const) {
+    const draw = () => t.prism(plan, 0, height, STONE, roof);
     if (low) draw(); else t.paint(surfaces.limestone(), draw);
     for (const face of edges(plan)) {
       patch(t, face, 0, 1, height - .5, height + .25, .1, TRIM);
@@ -96,17 +96,20 @@ export function createHistoryCenter(low: boolean) {
     for (const [x, z, w, d] of [[-60, -30, 12, 8], [-30, -36, 18, 9], [20, -12, 14, 14], [40, 8, 10, 8]]) t.body.box(w, 1.4, d, x + SHIFT, WALL + .7, z, '#989c9c');
     for (let k = 0; k < 4; k++) t.body.box(16, .5, 1.6, -12 + SHIFT, WALL + .25, -22 + k * 4, '#8fa6b4');
   }
+  // The round brick forecourt north of the entrance.
+  const court = (k: number) => [22 + SHIFT + 13 * Math.cos(k / 16 * Math.PI * 2), .08, -66 + 13 * Math.sin(k / 16 * Math.PI * 2)];
+  for (let k = 0; k < 16; k++) t.body.tri([22 + SHIFT, .08, -66], court(k + 1), court(k), '#9a6252');
   entrance(t, low);
   drum(t, low);
   // Forecourt, drive and simple garden planes, flat.
   flat(t, -150, 150, -90, 75, .02, LAWN);
-  flat(t, -28 + SHIFT, 36 + SHIFT, -84, -48, .05, PAVE);
+  flat(t, -12 + SHIFT, 44 + SHIFT, -84, -48, .05, PAVE);
   flat(t, -100 + SHIFT, 60 + SHIFT, -84, -76, .06, '#77787a');
   flat(t, -90, -30, 24, 54, .05, HEDGE);
   flat(t, -84, -36, 28, 50, .07, LAWN);
   if (!low) {
     flat(t, -63, -57, 34, 44, .09, WATER);
-    for (let x = -18; x <= 30; x += 8) t.body.box(1.6, 1, 1.6, x + SHIFT, .5, -72, HEDGE);
+    for (let x = -30; x <= 2; x += 8) t.body.box(1.6, 1, 1.6, x + SHIFT, .5, -71, HEDGE);
   }
   return finishTower(t, '#ffdcae', .7);
 }
