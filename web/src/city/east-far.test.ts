@@ -149,6 +149,11 @@ describe('the far map', () => {
     const city = { bounds, roads: [...i85, other], buildings: [], rail: [] } as unknown as Parameters<typeof farRoads>[0];
     const deck = farI85(city, 323.8)!;
     expect(deck.index!.count).toBeGreaterThan(0);
+    const supported = farI85(city, 323.8, () => -75)!;
+    expect(supported.index!.count - deck.index!.count).toBe(15 * 6 * 3);
+    expect(supported.userData.portalFeet).toHaveLength(60);
+    for (const i of supported.userData.portalFeet) expect(supported.attributes.position.getY(i)).toBe(-75);
+    supported.dispose();
     deck.dispose();
     expect(farRoads(city, onFarDeck).roads.map(r => r.pts)).toEqual([other.pts]);
     // A row west of x 1800 gets no deck, so its highway stays flat paint.
