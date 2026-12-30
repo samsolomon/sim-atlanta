@@ -289,9 +289,8 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
 
 /** Masses only, for cameras past 800 m. The faces that glow use the near
  * form's paint. Glass gains are lower where the pane here is taller. The
- * platform is nearly as bright as the near pools at their peak, because it
- * stands for the lamps and the lit vault too. Both were set by matching the
- * two forms in City at 850 m, so the swap keeps the lights on. */
+ * Buckhead sheet represents the whole lit platform. Its gain falls between
+ * the blended paving and the peak directly below a lamp. */
 export function drawFar(face: Face, id: SiteId, rail: RailSection, high: boolean) {
   const frame = frames[id], k = kit(face, frame);
   if (id === 'lenox') {
@@ -319,7 +318,7 @@ export function drawFar(face: Face, id: SiteId, rail: RailSection, high: boolean
     const a = at(p), b = at(q);
     return (u: number) => a + (b - a) * (u - p) / (q - p) + rise;
   };
-  k.sheet(-s.half, -9.5, -3.9, 3.9, line(-s.half, -9.5, 1.12), '#d7c0ad', 1.35);
+  k.sheet(-s.half, -9.5, -3.9, 3.9, line(-s.half, -9.5, 1.12), '#d7c0ad', .72);
   const { trench: t, hall: h } = s;
   for (const side of [-1, 1])
     k.prism([[t.u0, side * t.v], [t.u1, side * t.v], [t.u1, side * (t.v + .4)], [t.u0, side * (t.v + .4)]],
