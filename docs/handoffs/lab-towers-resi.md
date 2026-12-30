@@ -83,7 +83,7 @@ committed. No Street View was used.
 | Model | Height used | Source of height | Estimated |
 |---|---|---|---|
 | Park Place | 128 m to the fin tips | OSM 128 m, 40 levels | Roof 121.5 m, penthouse, fin width (60 % of the 19 m wing end), flared head from 108 m, balcony depth, porte-cochère |
-| Elora | 128 m to the blade tip | Published figure from the task brief; not independently confirmed | Slab 44 × 19 m turned 30°, podium 14 m, roof 116 m, both blades |
+| Elora | 128 m to the blade tip | CTBUH: 128 m to tip, 35 floors (<https://www.skyscrapercenter.com/building/icon-buckhead/30370>, listed as Icon Buckhead, read 2026-12-30) | Slab 44 × 19 m turned 30°, podium 14 m, roof 116 m, both blades |
 | 2828 Peachtree | 128 m to the spire tip | Published 127.9 m, 33 floors | Tower 30 × 32 m, podium 20 m, roof 114 m, pyramids, bowed balconies, stair bay |
 | Realm | 114 m | CTBUH 113.7 m, 29 floors | Slab 50 × 22 m and its place on the outline, podium 30 m, bow, pylons, atrium |
 
@@ -95,7 +95,6 @@ committed. No Street View was used.
   read grey from the opening view, where they are in shade; the photo is brighter.
 - Realm's atrium bows a few metres past the outline's long face.
 - 2828's OSM way is tagged `building=house`, so check how the bake classes it.
-- Elora's published floor count varies (32 tower floors on a podium, or 35).
 - `landmark-scene.ts` gained four entries and a small `wideViews` helper (Realm's podium is wider
   than it is tall), so expect a merge conflict with other Lab branches.
 

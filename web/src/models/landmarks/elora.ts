@@ -4,9 +4,9 @@ import {
 } from './tower-kit';
 
 // Elora at Buckhead (2019, formerly Icon Buckhead). Metres east and south of the centre of the
-// OpenStreetMap outline (way 887984158), which carries no height; 128 m and 35 floors are the
-// published figures and 128 m is taken as the tip of the white blade. The slab's plan and the
-// podium height are estimated from the outline and the photographs.
+// OpenStreetMap outline (way 887984158), which carries no height. 128 m to the tip and 35 floors are
+// CTBUH's figures (skyscrapercenter.com/building/icon-buckhead/30370); the white blade is that tip.
+// The slab's plan, the roof and the podium height are estimated from the outline and the photographs.
 export const ELORA_HEIGHT = 128;
 const ROOF = 116, PODIUM = 14, FLOOR = 3.15, TURN = -30;
 const white = '#f4f3ee', shade = '#c6c7c2', glass = '#8fb3c6', dark = '#41545f';
