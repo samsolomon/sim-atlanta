@@ -14,6 +14,7 @@ import { createStRegis } from './landmarks/st-regis';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
 import { towerViews } from './landmarks/tower-views';
+import { createTwoAlliance, TWO_ALLIANCE_HEIGHT } from './landmarks/two-alliance';
 import { createWaldorf, WALDORF_HEIGHT } from './landmarks/waldorf';
 
 type LandmarkView = { pos: [number, number, number]; target: [number, number, number]; fov: number; minAspect?: number };
@@ -204,6 +205,12 @@ export const LANDMARKS = {
     description: 'The glass slab with a bowed end, a sloped roof and a white steel frame at 3338 Peachtree.',
     views: towerViews(BUCKHEAD_GRAND_HEIGHT, { bearing: 355, tilt: .55, range: 2.6 }),
     build: createBuckheadGrand,
+  },
+  'two-alliance': {
+    name: 'Two Alliance Center',
+    description: 'Twin glass slabs and a curved blade at 3560 Lenox Road.',
+    views: towerViews(TWO_ALLIANCE_HEIGHT, { bearing: 355, tilt: .2, range: 2.4 }),
+    build: createTwoAlliance,
   },
 } satisfies Record<string, LandmarkEntry>;
 
