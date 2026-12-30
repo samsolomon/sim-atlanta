@@ -57,6 +57,23 @@ it('uploads only on a change, and keeps the other station and its pending upload
   expect([...index.array.slice(36)]).toEqual(whole.slice(36));
 });
 
+it('keeps the station hidden across a rail index handover and restores both index buffers', () => {
+  const base = batch(), original = [...base.array];
+  const swap = stationSwap('buckhead', base, 12, 24);
+  swap.update(from('buckhead', 600), true);
+  swap.commit();
+  const collapsed = [...base.array];
+  const detail = new BufferAttribute(Uint32Array.from(base.array), 1);
+  swap.rebind(detail);
+  expect([...base.array]).toEqual(original);
+  expect([...detail.array]).toEqual(collapsed);
+  swap.rebind(base);
+  expect([...detail.array]).toEqual(original);
+  expect([...base.array]).toEqual(collapsed);
+  swap.update(from('buckhead', 850), false);
+  expect([...base.array]).toEqual(original);
+});
+
 it('turns the bed over the Lenox mouth with the lawns and snow, and nothing else', () => {
   expect(planting).toBe('#' + LAWN.toString(16));
   for (const high of [false, true]) {

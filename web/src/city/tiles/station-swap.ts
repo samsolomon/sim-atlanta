@@ -18,17 +18,30 @@ import { stationForm } from './station-kit';
 export function stationSwap(id: SiteId, index: BufferAttribute, first: number, count: number) {
   const far = index.array.slice(first, first + count);
   const [x, y, z] = frames[id].at(0, 0, sites[id].level);
+  let target = index;
   let form: 'near' | 'far' = 'far', near = false, available = false;
+  function write(to: BufferAttribute, hidden: boolean) {
+    if (hidden) to.array.fill(far[0], first, first + count);
+    else to.array.set(far, first);
+    // The other station may have a range waiting, so add to the list.
+    if (!to.updateRanges.some(r => r.start <= first && r.start + r.count >= first + count))
+      to.addUpdateRange(first, count);
+    to.needsUpdate = true;
+  }
   function show(next: boolean) {
     if (next === near) return;
     near = next;
-    if (near) index.array.fill(far[0], first, first + count); else index.array.set(far, first);
-    // The other station may have a range waiting, so add to the list.
-    if (!index.updateRanges.some(r => r.start <= first && r.start + r.count >= first + count))
-      index.addUpdateRange(first, count);
-    index.needsUpdate = true;
+    write(target, near);
   }
   return {
+    /** The shared rail batch replaced its index. Its resident prefix may
+     * have copied the collapsed range from the previous geometry. */
+    rebind(next: BufferAttribute) {
+      if (target === next) return;
+      if (near) write(target, false);
+      target = next;
+      write(target, near);
+    },
     update(camera: { x: number; y: number; z: number }, ready: boolean) {
       form = stationForm(Math.hypot(camera.x - x, camera.y - y, camera.z - z), form);
       available = ready;

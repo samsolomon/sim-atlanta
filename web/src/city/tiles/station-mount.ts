@@ -98,6 +98,7 @@ export function stationMount(id: SiteId, root: Object3D, index: BufferAttribute,
     ledger.release(ticket);
   }
   return {
+    rebind: swap.rebind,
     update(camera: { x: number; y: number; z: number }, ready: boolean, night: number, wet = 0) {
       if (swap.update(camera, ready) === 'far' || !ready) {
         detach();
