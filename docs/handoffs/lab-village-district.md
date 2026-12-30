@@ -32,15 +32,32 @@ Footprint is the OSM outline area. Only one has a height tag, so heights are est
 | --- | --- | --- | --- | --- | --- | --- |
 | `village-north` | 887935681, 887935682 | OSM outlines, simplified by hand | Podium and bars: estimate by eye. Wing: OSM 8 levels, taken as 28 m | 986 / 2,808 / 58 | 2, 1 | Aerial, plus dusk photos of the west corner |
 | `village-south` | 567588633, 567588634 | OSM outlines, simplified by hand | Estimate by eye; no source | 295 / 1,409 / 55 | 2, 1 | **Aerial only** |
-| `village-peachtree` | 268013539, 1314721516 | OSM outlines, simplified by hand | Estimate by eye; no source | 110 / 190 / 26 | 2, 1 | **Aerial only for shape**; one rendering for the white wall and glazed corner |
+| `village-peachtree` | 268013539, 1314721516 | OSM outlines, simplified by hand | Estimate by eye from Street View proportions | 174 / 478 / 26 | 2, 1 | **Street-level photos** (Street View, Dec 2022 and Feb 2026) and aerial |
 
-**The south block and the Peachtree shops rest on aerial imagery.** Nothing identified shows either
-one from the ground. The south block's storeys, windows and terrace umbrellas are invented to match
-the District (the terrace photo they follow has no identified position). The Peachtree store
-picture is a rendering, not a photo, and which wedge it shows is assumed.
+**The south block rests on aerial imagery alone.** Nothing identified shows it from the ground; its
+storeys, windows and terrace umbrellas are invented to match the District.
+
+## Peachtree shops, face by face
+
+From Street View. Every size, height and spacing is estimated by eye; no photo was measured.
+
+| Face | What the photos show | Modelled |
+| --- | --- | --- |
+| South wedge, Peachtree Road | South to north: cream stone with wide glazed bays; a black-painted run with narrow windows, a door and sconces; a tan run with three bays and a canopy. A tall green blade at the south corner | As listed |
+| South wedge, Buckhead Avenue end | Pale stone with tall paired windows | 6 bays |
+| South wedge, Bolling Way | Two levels of windows, piers, a cornice, red awnings by the paseo | 7 bays, 2 awnings |
+| North wedge, Peachtree Road | A large glazed store at the south end, then tall windows (then covered in landlord graphics) | 1 store, 6 windows |
+| North wedge, Bolling Way | White stone, tall recessed windows under a deep blank top | 5 windows |
+| North wedge, paseo side | A patterned white screen, one wide display window | Screen as a plain tone, window, door |
+
+Parapets are plain with a thin coping. **No signage is drawn**: the photos show tenant lettering on
+walls and awnings and no blank sign band, and tenant names stay off. The landlord graphics are left
+out. The paseo screen is from the December 2022 tenant; the store moved in during August 2026 and no
+photo of its current front was found, so that face may have changed. Sconce and canopy positions
+are estimates. Night lighting (lit glass and sconces) is assumed; Street View is daytime only.
 
 Lab counter bytes, Low / High: north 53,244 / 202,128; south 15,930 / 100,734; Peachtree
-5,940 / 13,332. No new material or texture: High walls use the precast surface from the library.
+9,396 / 34,740. No new material or texture: High walls use the precast surface from the library.
 
 ## Merged with the cathedrals
 
@@ -61,16 +78,18 @@ In `docs/log/lab-village-district/`. Start the dev server and open `/models.html
 | --- | --- | --- |
 | `north-day.webp`, `north-night.webp` | `village-north` | position (-150, 45, 92), target (-35, 9, 20), field of view 40 |
 | `south-day.webp`, `south-night.webp` | `village-south` | the '¾ front' preset |
-| `peachtree-day.webp`, `peachtree-night.webp` | `village-peachtree` | position (-86, 15, 72), target (-18, 2, 24), field of view 36: low three-quarter from the southwest |
+| `peachtree-day.webp`, `peachtree-night.webp` | `village-peachtree` | position (-112, 24, -22), target (-25, 1, 21), field of view 42: the Peachtree Road face |
+| `peachtree-bolling-day.webp`, `peachtree-bolling-night.webp` | `village-peachtree` | position (76, 20, 62), target (6, 3, 8), field of view 40: the Bolling Way faces |
 
 ## Build log
 
 2026-12-30. Three blocks of Buckhead Village District are in the Model Lab: the north block with its
 round glass-lantern corner, the two-storey south block, and the wedge of shops on Peachtree Road.
-Together they cost 1,391 triangles on Low and 4,407 on High, two draws each. The surprise was how
+Together they cost 1,455 triangles on Low and 4,695 on High, two draws each. The surprise was how
 little public photography shows these shops in daylight from the street: the corner came from two
-dusk photos by the lighting designer, and the other roofs from federal aerial imagery. One picture
-of a 2026 store then showed the Peachtree wedge is plain white, not cream like its neighbours.
+dusk photos by the lighting designer, and the other roofs from federal aerial imagery. The
+first Peachtree wedge was a blank white box drawn from one rendering; street photos showed three
+differently finished runs of shopfront on Peachtree Road alone.
 
 ## Sources (viewed 30 December 2026; none committed)
 
@@ -83,28 +102,28 @@ of a 2026 store then showed the Peachtree wedge is plain white, not cream like i
   [photo 4](https://www.fmsp.com/wp-content/uploads/2020/07/4-5.jpg).
 - Overhead, daytime: USGS NAIP Plus imagery (public domain),
   [this extent](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?bbox=-84.3815,33.8372,-84.3781,33.8406&bboxSR=4326&imageSR=3857&size=1000,1200&format=jpg&f=image).
-- The Peachtree wedge: the
-  [district site's picture of the store that opened there in 2026](https://buckheadvillagedistrict.com/wp-content/uploads/2026/03/ExteriorPaseo_250917-copy-1.webp)
-  (a rendering, not a photo: white stone box, glazed corner),
-  [the store's move into the former Dior space](https://www.atlantamagazine.com/style/jeffrey-returns-to-atlanta-august-2-at-buckhead-village-district/) and
-  [a filing that puts that space in the wedge between Peachtree Road and Bolling Way](https://atlanta.urbanize.city/post/buckhead-village-mixed-use-proposal-village-design-within-reach).
-  Which of the two wedge outlines it fills is assumed. Both are drawn white.
+- Peachtree shops, Google Street View (look only, none saved to the repo):
+  Peachtree Road [south end](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.838427,-84.380746&heading=125&pitch=8&fov=70), [middle](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.838851,-84.3804&heading=125&pitch=8&fov=70),
+  [north wedge](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.839112,-84.380184&heading=125&pitch=8&fov=70) (all captured February 2026);
+  Bolling Way [north wedge](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.838725,-84.379503&heading=305&pitch=8&fov=70) and [paseo](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.83865,-84.37983&heading=300&pitch=8&fov=70)
+  (December 2022); [south wedge](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.83838,-84.38004&heading=290&pitch=8&fov=70) and
+  [Buckhead Avenue end](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.838094,-84.380357&heading=0&pitch=8&fov=70) (capture date not noted).
+- The store now in the north wedge:
+  [move into the former Dior space](https://www.atlantamagazine.com/style/jeffrey-returns-to-atlanta-august-2-at-buckhead-village-district/).
 - Outlines and street names: OpenStreetMap.
 - [District article](https://en.wikipedia.org/wiki/Buckhead_Village_District) for bounds and dates.
 
-**Gaps.** No daytime street-level photograph of these exteriors was found. Tried: Wikimedia Commons
-search (one 2010 file), Street View at nine points (no panorama), Flickr's public tag feeds (towers
-and interiors), the district site, and the architect's and landscape designer's pages (the
-architect's page HTML listed no Buckhead exterior picture). Colours and storey heights come from the
-dusk photos, which warm the stone. **The south block and the Peachtree shops rest on aerial imagery
-and, for Peachtree, the one rendering; neither has an identified ground-level photo, and there is no
-night photo of the Peachtree shops.** Before placing, take day photos of each from two sides.
+**Gaps.** Street View loads in an Orca browser tab; the earlier "no panorama" result came from a
+headless browser and was wrong. It was used for the Peachtree shops only. The north and south blocks
+still have no daytime street photo checked against them, and the south block none at all. There is no
+night photo of the Peachtree shops.
 
 ## Estimated
 
 - Every height, storey height, bay spacing and window size.
-- Colours: cream precast (white on the Peachtree shops), dark frames, blue-grey glass.
-- Peachtree glazing: corners and every third bay, after the rendering's mostly blank walls.
+- Colours: cream precast (white on the north wedge; black and tan runs on Peachtree Road), dark
+  frames, blue-grey glass.
+- Peachtree bay counts and widths, read by eye from the Street View pictures.
 - The corner: a 6.2 m radius, 18 m drum with a glass lantern and cone topping out at 24 m. Shape
   from the dusk photos, size by eye.
 - South block terrace umbrellas, after the terrace photo, whose position is not identified.
