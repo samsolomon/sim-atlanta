@@ -146,3 +146,29 @@ it.skipIf(!roadPin)('walks Low road-cell corners while station indices change fo
   expect([...index.array]).toEqual([0, 1, 2, 3, 4, 5]);
   expect(ledger.total()).toEqual(cost(0));
 });
+
+it.each(['low', 'high'] as const)('lights the %s platforms and entrances without boosting the lamp heads', tier => {
+  for (const id of stationIds) for (const form of ['near', 'far'] as const) {
+    const { geometry, lamps } = stationGeometry(id, form, tier);
+    try {
+      const gains = (paint: string) => {
+        const tint = new Color(paint);
+        const values: number[] = [];
+        for (let i = 0; i < lamps.length; i += 5)
+          if (Math.hypot(lamps[i + 1] - tint.r, lamps[i + 2] - tint.g, lamps[i + 3] - tint.b) < .001) values.push(lamps[i + 4]);
+        return values;
+      };
+      const glazing = id === 'buckhead' ? '#5d7480' : '#4a5f69';
+      expect(Math.min(...gains(glazing))).toBeGreaterThan(10);
+      expect(gains(glazing).length).toBeGreaterThan(0);
+      if (form === 'near') {
+        const paving = gains(id === 'buckhead' ? '#c9c3b6' : '#d8d1c2');
+        expect(Math.max(...paving)).toBeGreaterThan(7);
+        expect(Math.min(...paving)).toBeLessThan(2);
+        expect(Math.max(...gains('#fff0cf'))).toBe(60);
+      }
+    } finally {
+      geometry.dispose();
+    }
+  }
+});

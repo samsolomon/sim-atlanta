@@ -48,7 +48,13 @@ export function stationGeometry(id: SiteId, form: 'near' | 'far', tier: Tier) {
     positions.set(p, vertices * 3);
     normal.set(n, vertices * 3);
     colours.setXYZ(vertices, tint.r, tint.g, tint.b);
-    if (gains[i]) light.push(vertices, tint.r, tint.g, tint.b, gains[i]);
+    if (gains[i]) {
+      // City’s blue night grade swallows the softer platform pools and
+      // glazed entrances. Preserve their falloff and leave fixture heads alone.
+      const gain = gains[i];
+      const extra = Math.min(4 * gain, 24) * Math.max(0, 1 - gain / 40);
+      light.push(vertices, tint.r, tint.g, tint.b, gain + extra);
+    }
     vertices++;
   });
   let count = 0;
