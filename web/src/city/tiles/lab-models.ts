@@ -1,5 +1,5 @@
 // @lab-models
-import { BufferAttribute, Vector3, type BufferGeometry, type Group, type Mesh, type MeshLambertMaterial } from 'three';
+import { BufferAttribute, Color, Vector3, type BufferGeometry, type Group, type Mesh, type MeshLambertMaterial } from 'three';
 import { createSalesforceTower, salesforceTowerFar } from '../../models/landmarks/salesforce-tower';
 import { createTwoAlliance, twoAllianceFar } from '../../models/landmarks/two-alliance';
 import { createThreeAlliance, threeAllianceFar } from '../../models/landmarks/three-alliance';
@@ -10,6 +10,9 @@ import { createRealm, realmFar } from '../../models/landmarks/realm';
 import { createMonarchTower, monarchTowerFar, createTowerPlace, towerPlaceFar } from '../../models/landmarks/buckhead-offices';
 import { createVillageNorth, createVillageNorthFar, createVillagePeachtree, createVillagePeachtreeFar,
   createVillageSouth, createVillageSouthFar } from '../../models/landmarks/village-district';
+import { OFFICE_BOX } from '../../materials/facade';
+import { SURFACE_KINDS } from '../../materials/glsl';
+import { litHash, seedOf } from '../skin-kit';
 import { landOriginY, unitsPerMetre } from './upload';
 import { mergeForm, StripLandmark } from './strip-landmark';
 import { cost, type Selection } from './selection';
@@ -170,22 +173,63 @@ function farVertices(s: Site, floor: number) {
   return {vertices,order};
 }
 
+// Like the Financial Center, let City's facade material supply the room grid,
+// one-third occupancy, amber colour and per-room brightness on the glass alone.
+// The residential and stone models draw their glass as patches in these paints.
+const glassPaint: Record<string,string> = {
+  elora:'#b4cfdc', '2828-peachtree':'#4f7ea6', 'park-place-peachtree':'#5d6c6f',
+  realm:'#6fa9bd', 'tower-place-100':'#6d909f', 'monarch-tower':'#566a7e',
+};
+
+function towerWindows(s: Site, geometry: BufferGeometry, lamps: ArrayLike<number>, green: number) {
+  const {position,normal,color,aSurface} = geometry.attributes, n = position.count;
+  // Normalized RGB plus the two facade bytes take five bytes instead of six.
+  const rgb = new BufferAttribute(new Uint8Array(3*n),3,true);
+  const style = new Int8Array(n).fill(-1), base = new Int8Array(n).fill(Math.round(s.y));
+  const glass = glassPaint[s.id] ? new Color(glassPaint[s.id]) : undefined;
+  const curtain = SURFACE_KINDS.indexOf('curtain-glass');
+  for (let i=0; i<n; i++) {
+    const r=color.getX(i), g=color.getY(i), b=color.getZ(i);
+    rgb.setXYZ(i,r,g,b);
+    if (Math.abs(normal.getY(i))<.1 && (Math.round(aSurface.getX(i))===curtain ||
+        (glass && Math.max(Math.abs(glass.r-r),Math.abs(glass.g-g),Math.abs(glass.b-b))<.001)))
+      style[i]=OFFICE_BOX;
+  }
+  // Authored panes are whole quads. Keep more warm suites in the apartments.
+  const home = ['elora','2828-peachtree','park-place-peachtree','realm'].includes(s.id);
+  const seed = seedOf(s.id);
+  for (let i=0; i<lamps.length-green; i+=6) {
+    const v=lamps[i];
+    const accent = (s.id==='two-alliance' && color.getX(v)>.8) ||
+      (s.id==='three-alliance' && position.getY(v)<7);
+    const kind = accent || litHash(seed,0,i/6,0)<(home ? .08 : .32) ? -4 : -2;
+    for (let j=i; j<Math.min(i+6,lamps.length-green); j++) style[lamps[j]]=kind;
+  }
+  // Only Tower Place's green verticals need a colour swap at dusk.
+  style.fill(-5,n-green);
+  geometry.setAttribute('color',rgb);
+  geometry.setAttribute('aStyle',new BufferAttribute(style,1));
+  geometry.setAttribute('aBase',new BufferAttribute(base,1));
+}
+
 export function nearForm(s: Site, low: boolean, floor: number) {
   const model = s.near(low);
-  // Keep each lamp run's tint, including Tower Place's green strips. The strip's
-  // lit-vertex shader substitute uses linear colour in the static building draw.
+  const village = s.id.startsWith('village-');
   model.setNight(1);
   const glow: number[] = [];
-  for (const child of model.group.children.slice(1)) {
+  for (const child of model.group.children.slice(village ? 1 : 2)) {
     const lamp = child as Mesh<BufferGeometry,MeshLambertMaterial>;
-    const rgb = lamp.material.emissive.clone().multiplyScalar(32*lamp.material.emissiveIntensity);
+    const rgb = lamp.material.emissive.clone().multiplyScalar(village ? 32*lamp.material.emissiveIntensity : 1);
     for (let i=0; i<lamp.geometry.attributes.position.count; i++) glow.push(rgb.r,rgb.g,rgb.b);
   }
   const form = mergeForm(model.group);
   const p = form.geometry.attributes.position;
   for (let i=0; i<p.count; i++) if (p.getY(i)<=0) p.setY(i,Math.min(p.getY(i),floor-s.y));
   form.geometry.computeBoundingSphere();
-  return { ...form, glow:Float32Array.from(glow), lit:Uint16Array.from(form.lit) };
+  if (!village) towerWindows(s,form.geometry,form.lit,glow.length/3);
+  const lit = new Uint16Array(glow.length/3);
+  for (let i=0; i<lit.length; i++) lit[i]=form.lit[form.lit.length-lit.length+i];
+  return { ...form, glow:Float32Array.from(glow), lit };
 }
 
 export function placeLabModels(group: Group, mesh: Mesh, ranges: ReturnType<typeof replaceLabShells>,
@@ -193,6 +237,7 @@ export function placeLabModels(group: Group, mesh: Mesh, ranges: ReturnType<type
   // The LOD must switch the index before Three uploads the row on this frame.
   group.remove(mesh);
   const low = selection.tier==='low';
+  const windows = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
   for (const {site:s,start,end,floor} of ranges) {
     const index = mesh.geometry.index!, box = index.array.slice(start,end);
     const triangles = low ? s.low : s.high;
@@ -209,7 +254,7 @@ export function placeLabModels(group: Group, mesh: Mesh, ranges: ReturnType<type
           index.needsUpdate = true;
         },
       },
-    },night,selection,[mesh.material].flat()[0].clippingPlanes);
+    },night,selection,windows.clippingPlanes,undefined,windows);
     group.add(landmark);
     release.push(()=>landmark.dispose());
   }

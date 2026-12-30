@@ -65,7 +65,14 @@ it('keeps the Lab triangle counts, one colour per lamp vertex and a grounded bas
     const triangles = low ? s.low : s.high;
     expect(formCost(geometry).triangles,s.id).toBe(triangles);
     expect(glow.length,s.id).toBe(lit.length*3);
-    expect(lit.length).toBeGreaterThan(0);
+    if (s.id.startsWith('village-')) expect(lit.length).toBeGreaterThan(0);
+    else {
+      const styles = geometry.attributes.aStyle.array;
+      expect(styles,s.id).toContain(19);
+      expect(styles,s.id).toContain(-2);
+      expect(formCost(geometry).bytes,s.id).toBeLessThanOrEqual(3*triangles*58);
+      expect(lit.length>0).toBe(s.id==='tower-place-100');
+    }
     geometry.computeBoundingBox();
     expect(geometry.boundingBox!.min.y,s.id).toBeLessThanOrEqual(-3);
     geometry.dispose();
@@ -112,8 +119,12 @@ it.skipIf(process.env.CITY_LAB_MODELS!=='1')('keeps the packed form on refusal a
   next.update(camera);
   expect(selection.total().draws).toBe(1);
   expect(mesh.geometry.index!.array).toEqual(original.slice().fill(3,3,39));
-  const c = (next.children[0] as Mesh).geometry.attributes.color;
-  expect(Array.from({length:c.count},(_,i)=>c.getY(i)).some(v=>v>10)).toBe(true);
+  const tower = next.children[0] as Mesh;
+  expect(tower.material).toBe(mesh.material);
+  const {color:c,aStyle} = tower.geometry.attributes;
+  const green = aStyle.array.indexOf(-5);
+  expect(green).toBeGreaterThan(0);
+  expect(c.getY(green)).toBeCloseTo(.895,2);
   camera.position.y += 650;
   next.update(camera);
   expect(mesh.geometry.index!.array).toEqual(original);
