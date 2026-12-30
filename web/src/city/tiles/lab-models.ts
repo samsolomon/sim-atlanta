@@ -8,6 +8,8 @@ import { createParkPlacePeachtree, parkPlacePeachtreeFar } from '../../models/la
 import { createPeachtree2828, peachtree2828Far } from '../../models/landmarks/peachtree-2828';
 import { createRealm, realmFar } from '../../models/landmarks/realm';
 import { createMonarchTower, monarchTowerFar, createTowerPlace, towerPlaceFar } from '../../models/landmarks/buckhead-offices';
+import { createVillageNorth, createVillageNorthFar, createVillagePeachtree, createVillagePeachtreeFar,
+  createVillageSouth, createVillageSouthFar } from '../../models/landmarks/village-district';
 import { landOriginY, unitsPerMetre } from './upload';
 import { mergeForm, StripLandmark } from './strip-landmark';
 import { cost, type Selection } from './selection';
@@ -15,10 +17,11 @@ import type { Row } from './packets';
 
 // First mapped corner and ring length identify a whole extrusion in expand() order.
 // Coordinates use the Five Points frame. The base is the strip shell's street level.
+interface Ring { firstX: number; firstZ: number; y: number; sides: number; sharpOnly?: boolean }
 function site(id: string, row: string, x: number, y: number, z: number, firstX: number, firstZ: number,
     sides: number, far: () => Group, near: (low: boolean) => {group: Group; setNight(level: number): void},
-    low: number, high: number) {
-  return { id, row, x, y, z, firstX, firstZ, sides, far, near, low, high };
+    low: number, high: number, extra: Ring[] = [], sharpOnly = false) {
+  return { id, row, x, y, z, rings:[{ firstX, firstZ, sides, y, sharpOnly }, ...extra], far, near, low, high };
 }
 export const sites = [
   site('park-place-peachtree','0/38/29',317.85,-44,-8179.94,287.84,-8196.5,16,parkPlacePeachtreeFar,createParkPlacePeachtree,1478,5088),
@@ -28,12 +31,19 @@ export const sites = [
   site('monarch-tower','0/41/26',2510.70,-29.24,-10884.91,2495.32,-10919.81,26,monarchTowerFar,createMonarchTower,1094,2660),
   site('two-alliance','0/41/26',2308.74,-33.48,-10810.11,2332.66,-10842.41,8,twoAllianceFar,createTwoAlliance,258,798),
   site('three-alliance','0/41/26',2230.55,-35.49,-10914.54,2280.86,-10919.06,7,threeAllianceFar,createThreeAlliance,482,1768),
-  site('elora','0/41/26',2275.50,-22.26,-10538.5,2240.76,-10536.12,8,eloraFar,createElora,514,1584),
+  site('elora','0/41/26',2275.50,-22.26,-10538.5,2240.76,-10536.12,8,eloraFar,createElora,514,1584,[],true),
   site('salesforce-tower','0/42/27',3188.53,-36.59,-10326.50,3146.19,-10349.07,7,salesforceTowerFar,createSalesforceTower,372,762),
+  // Village plans are relative to the projected 33.8395, -84.380 origin plus VILLAGE_ORIGINS.
+  site('village-north','0/39/28',1171.43,-16.33,-9428.30,1172.86,-9456.57,20,createVillageNorthFar,createVillageNorth,996,3132,
+    [{firstX:1172.86,firstZ:-9456.57,y:-15.90,sides:18}]),
+  site('village-south','0/39/28',1035.43,-17.70,-9313.30,974.70,-9292.35,22,createVillageSouthFar,createVillageSouth,493,1945,
+    [{firstX:979.60,firstZ:-9307.38,y:-19.03,sides:5}]),
+  site('village-peachtree','0/39/28',1063.43,-18.18,-9428.30,1086.05,-9422.32,5,createVillagePeachtreeFar,createVillagePeachtree,174,474,
+    [{firstX:1080.64,firstZ:-9477,y:-17.29,sides:5,sharpOnly:true}],true),
 ];
 type Site = typeof sites[number];
 
-function shell(row: Row, g: BufferGeometry, s: Site) {
+function shell(row: Row, g: BufferGeometry, s: Ring) {
   const p = g.attributes.position.array, ix = g.index!.array;
   const [left, top] = row.coverage;
   const x = (s.firstX-left+300)*unitsPerMetre, z = (s.firstZ-top+300)*unitsPerMetre;
@@ -76,8 +86,8 @@ export function replaceLabShells(row: Row, g: BufferGeometry, overview: boolean,
   const models = sites.filter(s=>s.row===row.key);
   if (!models.length) return [];
   const ranges = [];
-  for (const s of models) {
-    if (overview && s.id==='elora') continue;
+  for (const model of models) for (const s of model.rings) {
+    if (overview && s.sharpOnly) continue;
     const range = shell(row,g,s);
     if (!range) return [];
     ranges.push(range);
@@ -92,7 +102,13 @@ export function replaceLabShells(row: Row, g: BufferGeometry, overview: boolean,
   }
   while (cursor<ix.length) free.delete(ix[cursor++]);
   const removed = ranges.reduce((n,r)=>n+r.end-r.start,0);
-  if (free.size<24*models.length || removed<36*models.length) return [];
+  const forms = models.map(s=>{
+    const radius = s.id.startsWith('village-') ? 90 : s.id==='realm' ? 72 : 45;
+    const floor = foundation(row,land,s,radius);
+    return { site:s, floor, ...farVertices(s,floor) };
+  });
+  const count = forms.reduce((n,f)=>n+f.order.length,0);
+  if (free.size<forms.reduce((n,f)=>n+f.vertices.length,0) || removed<count) return [];
   // Compact towards the end, leaving the new boxes at the beginning.
   let to = ix.length;
   for (const {start,end} of ranges.reverse()) {
@@ -101,44 +117,57 @@ export function replaceLabShells(row: Row, g: BufferGeometry, overview: boolean,
     cursor = start;
   }
   ix.copyWithin(removed,0,cursor);
-  const first = removed-36*models.length;
-  const index = new BufferAttribute(ix.subarray(first),1);
+  const index = new BufferAttribute(ix.subarray(removed-count),1);
   g.setIndex(index);
   const slots = free.values();
-  return models.map((s,i)=>{
-    const floor = foundation(row,land,s,s.id==='realm' ? 72 : 45);
-    const group = s.far();
-    group.updateMatrixWorld();
-    const mesh = group.children[0] as Mesh<BufferGeometry,MeshLambertMaterial>;
-    const {position,normal} = mesh.geometry.attributes;
-    const {position:p, normal:n, color, aBase, aStyle} = g.attributes;
-    const point = new Vector3(), axis = new Vector3(), paint = mesh.material.color;
-    const vertices = new Map<number,number>();
-    for (let j=0; j<36; j++) {
-      point.fromBufferAttribute(position,j);
-      axis.fromBufferAttribute(normal,j);
-      // A unit box has four distinct corners per face.
-      const key = Math.floor(j/6)*8 + Number(point.x>0)*4 + Number(point.y>0)*2 + Number(point.z>0);
-      if (!vertices.has(key)) {
-        const v = slots.next().value!;
-        vertices.set(key,v);
-        const foot = point.y===0;
-        point.applyMatrix4(mesh.matrixWorld);
-        axis.transformDirection(mesh.matrixWorld);
-        const u = s.x+point.x, w = s.z+point.z;
-        p.array[3*v] = Math.round((u-row.coverage[0]+300)*unitsPerMetre);
-        p.array[3*v+1] = Math.round((100+(foot ? floor : s.y+point.y))*unitsPerMetre);
-        p.array[3*v+2] = Math.round((w-row.coverage[1]+300)*unitsPerMetre);
-        n.setXYZ(v,axis.x,axis.y,axis.z);
-        color.setXYZ(v,paint.r,paint.g,paint.b);
-        aStyle.setX(v,Math.abs(axis.y)<.1 ? 19 : -1);
-        aBase.setX(v,Math.round(s.y));
-      }
-      index.setX(i*36+j,vertices.get(key)!);
-    }
-    mesh.material.dispose();
-    return { site:s, floor, start:i*36 };
+  let at = 0;
+  const {position:p, normal:n, color, aBase, aStyle} = g.attributes;
+  return forms.map(({site,floor,vertices,order})=>{
+    const start = at;
+    const ids = vertices.map(({point,axis,paint})=>{
+      const v = slots.next().value!;
+      p.array[3*v] = Math.round((point.x-row.coverage[0]+300)*unitsPerMetre);
+      p.array[3*v+1] = Math.round((100+point.y)*unitsPerMetre);
+      p.array[3*v+2] = Math.round((point.z-row.coverage[1]+300)*unitsPerMetre);
+      n.setXYZ(v,axis.x,axis.y,axis.z);
+      color.setXYZ(v,paint.x,paint.y,paint.z);
+      aStyle.setX(v,Math.abs(axis.y)<.1 ? 19 : -1);
+      aBase.setX(v,Math.round(site.y));
+      return v;
+    });
+    for (const i of order) index.setX(at++,ids[i]);
+    return { site, floor, start, end:at };
   });
+}
+
+// The Lab boxes carry colour and scale on the mesh. Village's multi-part forms
+// carry colour per vertex. Weld only identical corners, preserving hard normals.
+function farVertices(s: Site, floor: number) {
+  const group = s.far();
+  group.updateMatrixWorld();
+  const mesh = group.children[0] as Mesh<BufferGeometry,MeshLambertMaterial>;
+  const {position,normal,color} = mesh.geometry.attributes;
+  const vertices: {point:Vector3; axis:Vector3; paint:Vector3}[] = [];
+  const order: number[] = [], seen = new Map<string,number>();
+  const tint = new Vector3().fromArray(mesh.material.color.toArray());
+  for (let i=0; i<position.count; i++) {
+    const point = new Vector3().fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
+    point.x += s.x;
+    point.z += s.z;
+    point.y = point.y===0 ? floor : s.y+point.y;
+    const axis = new Vector3().fromBufferAttribute(normal,i).transformDirection(mesh.matrixWorld);
+    const paint = new Vector3().fromBufferAttribute(color,i).multiply(tint);
+    const key = [...point,...axis,...paint].join(',');
+    if (!seen.has(key)) {
+      seen.set(key,vertices.length);
+      vertices.push({point,axis,paint});
+    }
+    order.push(seen.get(key)!);
+  }
+  mesh.material.dispose();
+  // farTower owns a shared unit box. Village builds its own geometry.
+  if (s.id.startsWith('village-')) mesh.geometry.dispose();
+  return {vertices,order};
 }
 
 export function nearForm(s: Site, low: boolean, floor: number) {
@@ -164,8 +193,8 @@ export function placeLabModels(group: Group, mesh: Mesh, ranges: ReturnType<type
   // The LOD must switch the index before Three uploads the row on this frame.
   group.remove(mesh);
   const low = selection.tier==='low';
-  for (const {site:s,start,floor} of ranges) {
-    const index = mesh.geometry.index!, box = index.array.slice(start,start+36);
+  for (const {site:s,start,end,floor} of ranges) {
+    const index = mesh.geometry.index!, box = index.array.slice(start,end);
     const triangles = low ? s.low : s.high;
     // Two copies of 29 bytes per vertex plus lit indices and day/night RGB.
     const landmark = new StripLandmark({
@@ -176,7 +205,7 @@ export function placeLabModels(group: Group, mesh: Mesh, ranges: ReturnType<type
         mesh,
         show(visible) {
           if (visible) index.array.set(box,start);
-          else index.array.fill(box[0],start,start+36);
+          else index.array.fill(box[0],start,end);
           index.needsUpdate = true;
         },
       },

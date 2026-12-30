@@ -1,15 +1,12 @@
 // #region lab-models
+import { createVillageNorth, createVillagePeachtree, createVillageSouth } from './landmarks/village-district';
 import { createSalesforceTower, salesforceTowerFar, SALESFORCE_TOWER_HEIGHT } from './landmarks/salesforce-tower';
 import { createThreeAlliance, threeAllianceFar, THREE_ALLIANCE_HEIGHT } from './landmarks/three-alliance';
 import { createTwoAlliance, twoAllianceFar, TWO_ALLIANCE_HEIGHT } from './landmarks/two-alliance';
-// #endregion lab-models
-// #region lab-models
 import { createElora, ELORA_HEIGHT } from './landmarks/elora';
 import { createParkPlacePeachtree, PARK_PLACE_HEIGHT } from './landmarks/park-place-peachtree';
 import { createPeachtree2828, PEACHTREE_2828_HEIGHT } from './landmarks/peachtree-2828';
 import { createRealm, REALM_HEIGHT } from './landmarks/realm';
-// #endregion lab-models
-// #region lab-models
 import { createMonarchTower, createResurgensPlaza, createTowerPlace,
   MONARCH_HEIGHT, RESURGENS_HEIGHT, TOWER_PLACE_HEIGHT } from './landmarks/buckhead-offices';
 // #endregion lab-models
@@ -54,14 +51,10 @@ const TWO_ALLIANCE_VIEWS = heldViews(towerViews(TWO_ALLIANCE_HEIGHT, { bearing: 
 const THREE_ALLIANCE_VIEWS = heldViews(towerViews(THREE_ALLIANCE_HEIGHT, { bearing: 300, tilt: .2, range: 2.4 }));
 const SALESFORCE_TOWER_VIEWS = heldViews(towerViews(SALESFORCE_TOWER_HEIGHT, { bearing: 210, tilt: .4, range: 2.4 }));
 
-// #endregion lab-models
-// #region lab-models
 /** A tower on a podium wider than it is tall keeps its width on a narrow stage. */
 const wideViews = <T extends Record<string, LandmarkView>>(views: T) =>
   Object.fromEntries(Object.entries(views).map(([name, view]) => [name, { ...view, minAspect: 1.45 }])) as T;
 
-// #endregion lab-models
-// #region lab-models
 /** Tower views for plans too wide to shrink with a narrow stage. */
 function officeViews(height: number, photo: Parameters<typeof towerViews>[1]) {
   return Object.fromEntries(Object.entries(towerViews(height, photo)).map(([name, view]) => [name, { ...view, minAspect: 1.45 }]));
@@ -70,6 +63,42 @@ function officeViews(height: number, photo: Parameters<typeof towerViews>[1]) {
 // #endregion lab-models
 export const LANDMARKS = {
 // #region lab-models
+  'village-north': {
+    name: 'Buckhead Village · north block',
+    description: 'The shops with the rounded glass-lantern corner, and the homes above.',
+    views: {
+      '¾ front': { pos: [-170, 128, 170], target: [0, 10, 0], fov: 36, minAspect: 1.3 },
+      Front: { pos: [0, 85, 286], target: [0, 10, 0], fov: 32, minAspect: 1.3 },
+      Side: { pos: [-286, 85, 0], target: [0, 10, 0], fov: 32, minAspect: 1.3 },
+      Rear: { pos: [170, 128, -170], target: [0, 10, 0], fov: 36, minAspect: 1.3 },
+      Top: { pos: [0, 442, .01], target: [0, 0, 0], fov: 36, minAspect: 1 },
+    },
+    build: createVillageNorth,
+  },
+  'village-south': {
+    name: 'Buckhead Village · south block',
+    description: 'The brick and stone range on Pharr Road and the shops on Buckhead Avenue.',
+    views: {
+      '¾ front': { pos: [-135, 101, 135], target: [0, 5, 0], fov: 36, minAspect: 1.3 },
+      Front: { pos: [0, 68, 227], target: [0, 5, 0], fov: 32, minAspect: 1.3 },
+      Side: { pos: [-227, 68, 0], target: [0, 5, 0], fov: 32, minAspect: 1.3 },
+      Rear: { pos: [135, 101, -135], target: [0, 5, 0], fov: 36, minAspect: 1.3 },
+      Top: { pos: [0, 351, .01], target: [0, 0, 0], fov: 36, minAspect: 1 },
+    },
+    build: createVillageSouth,
+  },
+  'village-peachtree': {
+    name: 'Buckhead Village · Peachtree shops',
+    description: 'The low wedge-shaped shops between Peachtree Road and Bolling Way.',
+    views: {
+      '¾ front': { pos: [-115, 86, 115], target: [0, 4, 0], fov: 36, minAspect: 1.3 },
+      Front: { pos: [0, 58, 193], target: [0, 4, 0], fov: 32, minAspect: 1.3 },
+      Side: { pos: [-193, 58, 0], target: [0, 4, 0], fov: 32, minAspect: 1.3 },
+      Rear: { pos: [115, 86, -115], target: [0, 4, 0], fov: 36, minAspect: 1.3 },
+      Top: { pos: [0, 299, .01], target: [0, 0, 0], fov: 36, minAspect: 1 },
+    },
+    build: createVillagePeachtree,
+  },
   'two-alliance': {
     name: 'Two Alliance Center',
     description: 'Twin glass slabs and a curved blade at 3560 Lenox Road.',
@@ -106,8 +135,6 @@ export const LANDMARKS = {
     views: SALESFORCE_TOWER_VIEWS,
     build: () => farForm(salesforceTowerFar),
   },
-// #endregion lab-models
-// #region lab-models
   'park-place-peachtree': {
     name: 'Park Place on Peachtree',
     description: 'Four concrete fins and banded balconies at 2660 Peachtree Road.',
@@ -132,8 +159,6 @@ export const LANDMARKS = {
     views: wideViews(towerViews(REALM_HEIGHT, { bearing: 242, tilt: .2, range: 2.7 })),
     build: createRealm,
   },
-// #endregion lab-models
-// #region lab-models
   'tower-place-100': {
     name: 'Tower Place 100',
     description: 'The eight-sided glass tower with saw-toothed faces at 3340 Peachtree.',

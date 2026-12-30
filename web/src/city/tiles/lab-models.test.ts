@@ -8,10 +8,11 @@ import { resurgensPlazaFar } from '../../models/landmarks/buckhead-offices';
 import type { Mesh } from 'three';
 
 it('prices every batch one Lab far form including the held tunnel site', () => {
-  for (const far of [...sites.map(s=>s.far),resurgensPlazaFar]) {
+  for (const {far,id} of [...sites,{far:resurgensPlazaFar,id:"resurgens"}]) {
     const group = far();
     expect(group.children).toHaveLength(1);
-    expect((group.children[0] as Mesh).geometry.attributes.position.count/3).toBe(12);
+    expect((group.children[0] as Mesh).geometry.attributes.position.count/3).toBe(
+      id==='village-north' ? 58 : id==='village-south' ? 43 : id==='village-peachtree' ? 26 : 12);
   }
 });
 
