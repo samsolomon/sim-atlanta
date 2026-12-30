@@ -39,3 +39,7 @@ The images show the train layer on resident ballast with the detailed stations a
 91 focused tests passed. The full run passed 32 Rust, 4,198 web and 31 worker tests with 28 web skips. The Python runner initially skipped for lack of an environment. The separate strict run completed 222 tests with 7 skips and found no changed building bakes. The transport bake, type check, camera build and default app build passed. The visitor scan found zero strip leaks in 46 outputs. No live API or phone run.
 
 The replay assertions now require just the sixth car at both exits. The eight saved samples meet that stronger check. The parent PR is still in draft. Rebase this patch from 5c24f6e2b onto main once #1492 lands.
+
+## Train card follow-up after #1495
+
+On `samsolomon/opening-train-card`, the Drawn track row says “Estimated alignment” for both Midtown and the branches. The inferred track chip stays separate from Position. Gold and Red card tests cover the wording and keep the row hidden outside City or without an inferred track.
