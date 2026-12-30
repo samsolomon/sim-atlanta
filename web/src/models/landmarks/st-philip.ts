@@ -18,10 +18,10 @@ const STONE = '#c9b187', STONE_DEEP = '#b69d74', TRIM = '#d8d2c2', ROOF = '#777a
 const GLASS = '#626b72', LOUVRE = '#6e685c', DOOR = '#7a5a3a';
 
 /** Nave centre and aisles, transept arm, crossing and apse, all in metres. */
-const NAVE = 6.5, AISLE = 9.6, NAVE_END = -52, HALF_TOWER = 6.5, ARM = 17.8;
+const NAVE = 6.5, AISLE = 9.6, NAVE_END = -47, HALF_TOWER = 6.5, ARM = 17.8;
 const AISLE_EAVE = 9, AISLE_TOP = 12.6, EAVE = 17.5;
-const APSE: P2[] = [[7, HALF_TOWER], [7, 15], [3.6, 21], [-3.6, 21], [-7, 15], [-7, HALF_TOWER]];
-const AMBULATORY: P2[] = [[10.6, HALF_TOWER], [10.6, 16.5], [5.4, 24], [-5.4, 24], [-10.6, 16.5], [-10.6, HALF_TOWER]];
+const APSE: P2[] = [[7, HALF_TOWER], [7, 12.5], [3.6, 18], [-3.6, 18], [-7, 12.5], [-7, HALF_TOWER]];
+const AMBULATORY: P2[] = [[10.6, HALF_TOWER], [10.6, 14], [5.4, 21], [-5.4, 21], [-10.6, 14], [-10.6, HALF_TOWER]];
 
 /** Walls of a rectangle, leaving out the sides buried in a neighbour. */
 function walls(t: Tower, x0: number, x1: number, z0: number, z1: number, lo: number, hi: number, color: string, sides = 'nsew') {
@@ -88,7 +88,7 @@ function nave(t: Tower, low: boolean) {
 }
 
 /** The gabled east door near the north end of the nave. */
-export const PORCH_Z = -41;
+export const PORCH_Z = -37;
 function porch(t: Tower, low: boolean) {
   const paint = painter(t, low), front = 13.6, half = 4.2, eave = 6.8, ridge = 11.6;
   const face = facing(front, PORCH_Z, half * 2, 'e');
@@ -139,7 +139,7 @@ function transepts(t: Tower, low: boolean) {
 
 function apse(t: Tower, low: boolean) {
   const paint = painter(t, low), stone = surfaces.graniteAshlar({ band: .45 });
-  const ridge = 22, crown: P2 = [0, 14];
+  const ridge = 22, crown: P2 = [0, 12];
   const faces = edges(APSE).slice(0, -1), outer = edges(AMBULATORY).slice(0, -1);
   paint(stone, () => {
     for (const face of faces) patch(t, face, 0, 1, 0, EAVE, 0, STONE);
@@ -211,7 +211,7 @@ function tower(t: Tower, low: boolean) {
 }
 
 export function createStPhilip(low: boolean) {
-  const t = towerShell('lab:st-philip', 'Cathedral of St. Philip', rectangle(-ARM, NAVE_END, ARM, 24), 2744);
+  const t = towerShell('lab:st-philip', 'Cathedral of St. Philip', rectangle(-ARM, NAVE_END, ARM, 21), 2744);
   tower(t, low);
   nave(t, low);
   porch(t, low);
@@ -225,7 +225,7 @@ export function createStPhilipFar() {
   return farChurch('Cathedral of St. Philip', [
     { x0: -AISLE, x1: AISLE, z0: NAVE_END, z1: -HALF_TOWER, eave: 13, ridge: NAVE_RIDGE, along: 'z' },
     { x0: -ARM, x1: ARM, z0: -6, z1: 6, eave: EAVE, ridge: 23, along: 'x' },
-    { x0: -7, x1: 7, z0: 6, z1: 21, eave: EAVE, ridge: 22, along: 'z' },
+    { x0: -7, x1: 7, z0: 6, z1: 18, eave: EAVE, ridge: 22, along: 'z' },
     { x0: -HALF_TOWER, x1: HALF_TOWER, z0: -HALF_TOWER, z1: HALF_TOWER, eave: TOWER_PARAPET, ridge: TOWER_PARAPET, along: 'z' },
   ], STONE, ROOF);
 }

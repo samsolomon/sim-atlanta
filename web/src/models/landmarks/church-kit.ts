@@ -90,7 +90,8 @@ export function buttress(t: Tower, face: Face, mid: number, width: number, depth
 export function pinnacle(t: Tower, x: number, z: number, half: number, lo: number, shaft: number, tip: number, stone: string, cap: string) {
   const ring = (h: number): P2[] => [[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]];
   taper(t, ring(half), ring(half), lo, shaft, stone);
-  const base = ring(half * 1.15);
+  // Flush with the shaft: an overhanging cap has an open underside that inks as specks.
+  const base = ring(half);
   base.forEach((p, i) => {
     const q = base[(i + 1) % 4];
     t.body.tri([p[0], shaft, p[1]], [x, tip, z], [q[0], shaft, q[1]], cap);

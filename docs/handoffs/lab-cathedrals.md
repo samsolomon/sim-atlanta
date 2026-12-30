@@ -7,8 +7,9 @@ Model Lab only. No City placement, no bake, no City code. No PR opened.
 - Shared parts: `.../church-kit.ts` (pointed and round windows, gables, roofs, buttresses, pinnacles),
   on top of `tower-kit.ts`.
 
-`/?view=models&v=<id>` showed "Atlanta couldn't load" in this worktree, for the existing `st-regis`
-model too. Probably missing scene data (only `public/data/ga` is present). All checks and stills used
+`/?view=models&v=<id>` showed "Atlanta couldn't load" here, for the existing `st-regis` model too.
+The `codex-lead` data directory named in the setup held only an empty `ga/ga` folder (no `scene/`)
+when checked, so this worktree has no scene data; that is the likely cause. All checks and stills used
 `/models.html`.
 
 Both churches are finished at both tiers. **Not done: night reference photos (none found).**
@@ -20,6 +21,9 @@ Both churches are finished at both tiers. **Not done: night reference photos (no
 | St. Philip | High | 2,858 | 2 | 214,188 |
 | Christ the King | Low | 605 | 2 | 32,670 |
 | Christ the King | High | 2,545 | 2 | 189,702 |
+
+St. Philip High is 6.6 times its Low, above the 2 to 5 times guidance (mostly buttresses, window
+surrounds and crenellations); Christ the King is 4.2 times.
 
 Each file also exports a one-draw far form (52 and 48 triangles), not shown in the lab.
 Low is unpainted. High uses `graniteAshlar` (St. Philip), `limestone` (Christ the King) and `slate`.
@@ -56,18 +60,22 @@ Plan and history: OSM ways 267773373 and 267773212; USGS NAIP Plus aerials
 (1937 to 1939, French Gothic, Indiana limestone). No Street View was used.
 
 ## Lighting
-- **Gap:** no night exterior of either building turned up in web searches, Wikimedia Commons,
-  Openverse or Flickr tag feeds. This was a short search, not proof none exists.
+- **Gap:** no night exterior of either building was found: web searches (including Christmas Eve and
+  Easter Vigil queries) and Flickr's text search for "... atlanta night" showed interiors and unrelated
+  pictures. Flickr tag feeds showed none either. This was a short search, not proof none exists. Social
+  media and review-site galleries were not searched.
 - By day the photos show lanterns beside St. Philip's east door, and lamp posts and door lanterns at
   Christ the King. Whether or how they are lit at night was not seen.
-- So the night render is **estimated**: a dim warm glow in part of the windows and in those lanterns.
+- So the night render is **estimated**: a warm amber glow in part of the windows and in those lanterns.
   No floodlighting of stone or tower is modelled. Please treat night as unverified.
 
-## Dimensions (all estimated from photo proportions, checked loosely against OSM and aerials)
+## Dimensions (heights from photo proportions; plan checked against an OSM and aerial overlay; all estimates)
 St. Philip:
 - Tower 13 × 13 m, parapet 40 m, pinnacles 44 m. No published height was found.
 - Nave ridge 24 m, clerestory eave 17.5 m, aisle eave 9 m, nave and aisles 19 m wide.
-- Transepts 35.6 m end to end; the church runs 52 m north and 24 m south of the tower centre.
+- Transepts 35.6 m end to end; the church runs 47 m north and 21 m south of the tower centre.
+- The overlay supports the nave end, transept width and apse end to within a few metres. The tower's
+  own position inside the crossing could not be confirmed from the aerial (roofs and relief lean).
 
 Christ the King:
 - Nave 15 m wide, 48 m long, ridge 23 m, eave 17.5 m.
@@ -104,7 +112,8 @@ Preset views are the lab's view buttons; night is the lab's Night button (same c
 
 ## Checks
 `vitest run src/models src/materials`: 264 passed. `tsc --noEmit`: clean (both on the code committed
-here). No perf or timed runs.
+here). The last render, test and type-check run was under the perf lock (untimed); earlier short runs
+were not. No perf or timed runs.
 
 ## Build log
 Buckhead's two cathedrals now stand in the Model Lab. St. Philip is a tan stone cross with a 44 m
