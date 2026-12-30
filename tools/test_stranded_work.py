@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -118,6 +119,20 @@ class StrandedWorkTest(unittest.TestCase):
             self.assertNotIn(hidden, out + self.log.read_text())
         self.assertEqual(self.last_run()["findings"], 2)
 
+    def test_tracked_directory_replaced_by_file(self):
+        parent = self.repo / "deck"
+        (parent / "support").mkdir(parents=True)
+        self.commit("deck/support/base.txt", "original")
+        self.git("push", "origin", "main")
+        shutil.rmtree(parent)
+        parent.write_text("replacement contents")
+        timestamp = NOW - 25 * audit.HOUR
+        os.utime(parent, (timestamp, timestamp))
+        code, out, err = self.run_audit()
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn("    deck/support/base.txt\n", out)
+        self.assertNotIn("replacement contents", out)
+
     def test_stale_remote_branch(self):
         head = self.remote_branch()
         code, out, err = self.run_audit()
@@ -134,6 +149,17 @@ class StrandedWorkTest(unittest.TestCase):
         self.responses["pr", "open"] = [{"headRefName": "quiet/topic", "headRefOid": head,
                                          "isCrossRepository": False}]
         self.assertEqual(self.run_audit(), (0, "", ""))
+
+    def test_single_word_branch_needs_explicit_issue_reference(self):
+        self.remote_branch("ramps")
+        issue = {"title": "Check ramps before release", "body": "Use ramps-east as a baseline.", "comments": []}
+        self.responses["issue", "open"] = [issue]
+        self.assertEqual(self.run_audit()[0], 1)
+        for reference in ("origin/ramps", "samsolomon/ramps", "#ramps", "`ramps`",
+                          f"https://github.com/{audit.REPO}/tree/ramps"):
+            with self.subTest(reference=reference):
+                issue["comments"] = [{"body": f"Tracked in {reference}."}]
+                self.assertEqual(self.run_audit(), (0, "", ""))
 
     def test_squash_merge_uses_exact_pr_head(self):
         head = self.remote_branch(two_commits=True)
@@ -173,7 +199,7 @@ class StrandedWorkTest(unittest.TestCase):
 
         code, out, err = self.run_audit(gh=offline_gh)
         self.assertEqual((code, out), (2, ""))
-        self.assertIn("gh pr list failed", err)
+        self.assertIn("gh pr list (open) failed", err)
         self.assertEqual(self.last_run()["exit_code"], 2)
         self.assertNotIn("private diagnostics", err + self.log.read_text())
         self.remote.rename(self.directory / "offline")
@@ -182,13 +208,39 @@ class StrandedWorkTest(unittest.TestCase):
         self.assertIn("git fetch failed", err)
         self.assertEqual(self.last_run()["exit_code"], 2)
 
-    def test_missing_worktree_fails_closed(self):
+    def test_missing_worktree_is_a_finding_and_audit_continues(self):
         other = self.directory / "disappeared"
-        self.git("worktree", "add", "--detach", other, "main")
+        self.git("worktree", "add", "-b", "missing", other, "main")
+        head = self.git("rev-parse", "main")
         other.rename(self.directory / "moved")
+        self.remote_branch()
         code, out, err = self.run_audit()
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn("Missing or prunable worktrees", out)
+        self.assertIn(f"missing {head[:9]} · worktree disappeared", out)
+        self.assertIn("Stale remote branches", out)
+        self.assertEqual(self.last_run()["findings"], 2)
+
+    def test_prunable_worktree_with_existing_directory_is_a_finding(self):
+        other = self.directory / "leftover"
+        self.git("worktree", "add", "--detach", other, "main")
+        (other / ".git").unlink()
+        code, out, err = self.run_audit()
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn("Missing or prunable worktrees", out)
+        self.assertIn("worktree leftover", out)
+
+    def test_timeout_names_the_step(self):
+        def timed_out(args):
+            raise subprocess.TimeoutExpired(args, 1)
+
+        code, out, err = self.run_audit(gh=timed_out)
         self.assertEqual((code, out), (2, ""))
-        self.assertIn("disappeared", err)
+        self.assertIn("gh pr list (open) timed out", err)
+        with patch.object(audit.time, "monotonic", side_effect=[0, audit.CHECK_TIMEOUT]):
+            code, out, err = self.run_audit()
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("git fetch timed out (check deadline)", err)
 
     def test_configured_prune_does_not_delete_remote_tracking_refs(self):
         self.remote_branch()
@@ -207,6 +259,12 @@ class StrandedWorkTest(unittest.TestCase):
         self.assertEqual(self.run_audit("--status", now=NOW + 26 * audit.HOUR + 1)[0], 2)
         self.log.write_text("broken\n")
         self.assertEqual(self.run_audit("--status")[0], 2)
+
+    def test_status_fresh_failure_shows_exit_code_without_findings(self):
+        self.remote.rename(self.directory / "offline")
+        self.assertEqual(self.run_audit()[0], 2)
+        self.assertEqual(self.run_audit("--status"), (0, "2026-12-30T13:00:00+00:00 · exit 2\n", ""))
+        self.assertEqual(self.run_audit("--status", now=NOW + 27 * audit.HOUR)[0], 2)
 
     def test_log_keeps_last_30_runs(self):
         for number in range(32):

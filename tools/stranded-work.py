@@ -27,6 +27,8 @@ REPO = "samsolomon/sim-atlanta"
 MAIN = "refs/remotes/origin/main"
 HOUR = 3600
 LIST_LIMIT = 5000
+CHECK_TIMEOUT = 75  # About 3x the measured 24-second audit on the shared checkout.
+CALL_TIMEOUT = 40
 ROOT = Path(__file__).resolve().parent.parent
 ALLOWLIST = Path(__file__).with_suffix(".allowlist.json")
 
@@ -65,32 +67,38 @@ class Repository:
         if not self.git_path or (gh is None and not self.gh_path):
             raise CheckError("git or gh executable is missing")
         self.gh_runner = gh
-        self.deadline = time.monotonic() + 55
+        self.deadline = time.monotonic() + CHECK_TIMEOUT
 
-    def timeout(self):
+    def timeout(self, step):
         remaining = self.deadline - time.monotonic()
         if remaining <= 0:
-            raise CheckError("check timed out")
-        return min(remaining, 20)
+            raise CheckError(f"{step} timed out (check deadline)")
+        return min(remaining, CALL_TIMEOUT)
 
     def git(self, *args, path=None, stdin=None):
+        location = f" in {label(Path(path).name)}" if path else ""
+        step = f"git {args[0]}{location}"
         try:
             return os.fsdecode(command(
                 [self.git_path, "-C", path or self.root, "-c", "core.fsmonitor=false", *args],
-                timeout=self.timeout(), stdin=stdin,
+                timeout=self.timeout(step), stdin=stdin,
             ))
+        except subprocess.TimeoutExpired as error:
+            raise CheckError(f"{step} timed out") from error
         except (OSError, subprocess.SubprocessError) as error:
-            location = f" in {label(Path(path).name)}" if path else ""
-            raise CheckError(f"git {args[0]} failed{location}") from error
+            raise CheckError(f"{step} failed") from error
 
     def github(self, kind, state, fields, *extra):
         args = [kind, "list", "--repo", REPO, "--state", state, "--limit", str(LIST_LIMIT),
                 "--json", fields, *extra]
+        step = f"gh {kind} list ({state})"
         try:
             rows = (self.gh_runner(args) if self.gh_runner else
-                    json.loads(command([self.gh_path, *args], timeout=self.timeout())))
+                    json.loads(command([self.gh_path, *args], timeout=self.timeout(step))))
+        except subprocess.TimeoutExpired as error:
+            raise CheckError(f"{step} timed out") from error
         except (OSError, ValueError, subprocess.SubprocessError) as error:
-            raise CheckError(f"gh {kind} list failed; check network and gh authentication") from error
+            raise CheckError(f"{step} failed; check network and gh authentication") from error
         if not isinstance(rows, list) or len(rows) >= LIST_LIMIT:
             raise CheckError(f"gh {kind} list did not return a complete list")
         return rows
@@ -106,7 +114,8 @@ def age(seconds):
     return f"{days}d {hours}h" if days else f"{hours}h"
 
 
-def worktrees(repo):
+def worktrees(repo, describe):
+    present, missing = [], []
     for item in repo.git("worktree", "list", "--porcelain", "-z").split("\0\0"):
         if not item:
             continue
@@ -114,11 +123,16 @@ def worktrees(repo):
         if "bare" in fields:
             continue
         path = Path(fields["worktree"])
+        branch = fields.get("branch", "(detached)").removeprefix("refs/heads/")
+        head = fields["HEAD"]
+        if "prunable" in fields or not path.is_dir():
+            missing.append(describe(branch, head, path=path))
+            continue
         top = repo.git("rev-parse", "--show-toplevel", path=path).removesuffix("\n")
         if Path(top).resolve() != path.resolve():
             raise CheckError(f"unreadable worktree {label(path.name)}")
-        head = fields["HEAD"]
-        yield path, fields.get("branch", "(detached)").removeprefix("refs/heads/"), head
+        present.append((path, branch, head))
+    return present, missing
 
 
 def orca_parent(orca, path):
@@ -165,14 +179,14 @@ def unpushed(repo, trees, now, describe):
 def file_mtime(path, deleted, root):
     try:
         return path.lstat().st_mtime
-    except FileNotFoundError:
+    except (FileNotFoundError, NotADirectoryError):
         if not deleted:
             return None  # The file disappeared after status ran.
-    # A deletion has no file mtime. Use the nearest surviving directory.
+    # Use the nearest surviving ancestor, which may be a replacement file.
     for parent in path.parents:
         try:
-            return parent.stat().st_mtime
-        except FileNotFoundError:
+            return parent.lstat().st_mtime
+        except (FileNotFoundError, NotADirectoryError):
             if parent == root:
                 raise
     raise CheckError("cannot date a deleted file")
@@ -194,6 +208,15 @@ def stale_files(repo, trees, now, describe):
             names = "\n".join(f"    {label(name)}" for name, _ in sorted(stale))
             found.append(f"{header}\n{names}")
     return found
+
+
+def mentioned_in_issue(branch, remote, text):
+    name = re.escape(branch)
+    owner = REPO.partition("/")[0]
+    prefixes = rf"{re.escape(remote)}/|{re.escape(owner)}/|https://github\.com/{re.escape(REPO)}/tree/|#"
+    # Namespaced branches stand on their own. Single names need an explicit reference.
+    prefix = rf"(?:{prefixes})" + ("?" if "/" in branch else "")
+    return re.search(rf"(?<![\w./#-]){prefix}{name}(?![\w/-]|\.[\w.-])|`{name}`", text)
 
 
 def remote_work(repo, now, describe, allowlist):
@@ -228,9 +251,7 @@ def remote_work(repo, now, describe, allowlist):
             continue
         if remote == "origin" and branch in open_branches:
             continue
-        # Match the whole branch name, allowing punctuation after it in prose.
-        prefix = rf"(?:{re.escape(remote)}/|https://github\.com/{re.escape(REPO)}/tree/)?"
-        if re.search(rf"(?<![\w./-]){prefix}{re.escape(branch)}(?![\w/-]|\.[\w.-])", mentions):
+        if mentioned_in_issue(branch, remote, mentions):
             continue
         candidates.append((remote, branch, head, timestamp))
 
@@ -253,7 +274,6 @@ def check(root, allowlist_path, now, gh):
     # Override pruning and maintenance even if enabled in the local Git config.
     repo.git("fetch", "--no-prune", "--no-prune-tags", "--no-auto-maintenance",
              "--no-recurse-submodules", "--no-write-fetch-head", "origin")
-    trees = list(worktrees(repo))
     allowlist = json.loads(allowlist_path.read_text())
     for entry in allowlist.values():
         if type(entry["issue"]) is not int or entry["issue"] < 1 or not isinstance(entry["reason"], str):
@@ -262,8 +282,10 @@ def check(root, allowlist_path, now, gh):
     parents = {}
     orca = executable("orca")
 
-    def describe(branch, head, seconds, path=None):
-        summary = f"{label(branch)} {head[:9] if head.strip('0') else '(unborn)'} · {age(seconds)}"
+    def describe(branch, head, seconds=None, path=None):
+        summary = f"{label(branch)} {head[:9] if head.strip('0') else '(unborn)'}"
+        if seconds is not None:
+            summary += f" · {age(seconds)}"
         if path:
             if path not in parents:
                 parents[path] = orca_parent(orca, path)
@@ -272,14 +294,16 @@ def check(root, allowlist_path, now, gh):
                 summary += f" · Orca parent {parents[path]}"
         return summary
 
+    trees, missing = worktrees(repo, describe)
     commits = unpushed(repo, trees, now, describe)
     files = stale_files(repo, trees, now, describe)
     branches, parked = remote_work(repo, now, describe, allowlist)
-    groups = [("Unpushed commits", commits), ("Stale files", files),
+    groups = [("Missing or prunable worktrees", missing), ("Unpushed commits", commits), ("Stale files", files),
               ("Stale remote branches", branches), ("Parked", parked)]
     report = "\n\n".join(title + "\n" + "\n".join(f"  {item}" for item in items)
                          for title, items in groups if items)
-    return len(commits) + sum(item.count("\n") for item in files) + len(branches), report
+    repo.timeout("report assembly")
+    return len(missing) + len(commits) + sum(item.count("\n") for item in files) + len(branches), report
 
 
 def record_run(path, record):
@@ -309,7 +333,10 @@ def status(path, now):
     except (OSError, ValueError, KeyError, IndexError, TypeError):
         print("stranded work: no readable last run", file=sys.stderr)
         return 2
-    print(f"{timestamp.isoformat()} · exit {record['exit_code']} · {record['findings']} findings")
+    summary = f"{timestamp.isoformat()} · exit {record['exit_code']}"
+    if record["exit_code"] != 2:
+        summary += f" · {record['findings']} findings"
+    print(summary)
     return 2 if now - timestamp.timestamp() > 26 * HOUR else 0
 
 
