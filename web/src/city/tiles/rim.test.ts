@@ -79,12 +79,16 @@ function edge(data: PlaceholderAreaData, colors: Uint8Array, heights: Float32Arr
   }
   expect(unsupported).toBeLessThanOrEqual(.05);
   const bottom = Math.fround(Math.round(data.area.bottomY*10)/10);
+  // The side walls end the skirt. R16's painted I-85 deck follows it.
+  const skirtEnd: number = masses.userData.skirt.vertices;
   for (const col of [0,ground.cols-1]) {
     const tops = [];
-    for (let j=m.count-8*(ground.rows-1); j<m.count; j+=4) {
+    for (let j=skirtEnd-8*(ground.rows-1); j<skirtEnd; j+=4) {
       if (m.getY(j)!==bottom || m.getY(j+1)!==bottom) continue;
-      for (const k of [j+2,j+3]) if (m.getX(k)===p.getX(col) && m.getZ(k)===bounds.minZ)
+      for (const k of [j+2,j+3]) if (m.getX(k)===p.getX(col) && m.getZ(k)===bounds.minZ) {
+        expect(masses.index!.array.includes(k)).toBe(true);
         tops.push(m.getY(k));
+      }
     }
     expect(tops).toEqual([p.getY(col)]);
   }
