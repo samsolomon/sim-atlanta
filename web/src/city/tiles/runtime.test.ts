@@ -915,6 +915,14 @@ it('restores Lenox through denial, a replacement way index and a Low reclaim', a
     bridge.stationDetail(camera);
     expect(ledger.charged('near/buckhead-track')).toBe(true);
     expect(new Set(indices()).size).toBe(1);
+    // Drop station readiness without replacing the active track index.
+    // A stale swap target would restore the hidden base buffer only.
+    bridge.stationDetail();
+    expect(ledger.charged('near/buckhead-track')).toBe(true);
+    expect(indices()).toEqual(initial);
+    expect(root.getObjectByName('Station lenox')).toBeUndefined();
+    bridge.stationDetail(camera);
+    expect(new Set(indices()).size).toBe(1);
     bridge.reclaim();
     expect(indices()).toEqual(initial);
     expect(ledger.charged('station:lenox')).toBe(false);
