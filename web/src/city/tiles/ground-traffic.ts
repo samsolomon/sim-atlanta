@@ -120,6 +120,22 @@ export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'targe
       if (course.turnSignal?.key === signal.key) course.turnSignal.s = signal.s;
     }
   }
+  for (const course of movements) for (const signal of course.signals ?? []) {
+    if (signal.key !== '1082,-9509') continue;
+    // A common 84 s clock, four seconds of amber and five of all-red.
+    // Each incoming arm gets a protected release. The two southbound
+    // streams converge even when neither car turns.
+    const p=course.line.at(signal.s);
+    // Anchor the original Roswell queue departure, then rotate through
+    // West Paces, northbound Peachtree and southbound Peachtree.
+    const arm = signal.axis===1 ? 1 : course.roads[0].name==='Roswell Road' ? 0 : p.dz<0 ? 2 : 3;
+    const start = 52 + 21*arm;
+    const local=(t:number)=>((t-start)%84+84)%84;
+    signal.clock={
+      phase(t) { const u=local(t); return u<12?'green':u<16?'amber':'red'; },
+      next(t) { const u=local(t); return u<12?t:t+84-u; },
+    };
+  }
   // On divided roads a fixed five-metre offset can put a post directly
   // in a crossing lane. Fit once, before any cell publishes its heights.
   const masts = new Map<CourseSignal,P2>();
