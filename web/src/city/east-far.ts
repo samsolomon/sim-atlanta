@@ -25,7 +25,7 @@ import { decodeEastFar, eastFarFile } from './east-far-data';
 import { deckCorners, placeholderGroundAt } from './placeholder';
 import { farParkway } from './east-far-parkway';
 import type { onFarDeck } from '../terrain/i85-viaduct';
-import { appendWestDeck, westDeckRoad } from './tiles/i85-west';
+import { appendWestDeck, westDeckRoad } from './i85-west';
 import { pcmFarCovers, pcmFarForm, type PcmFar } from './ponce-city-market-far';
 import { drawEastFarDecks, drawHandoffGuideway, drawHandoffTracks, farRailRuns, handoffPieces, paintFarRail } from './east-far-rail';
 import { hulseyRow } from './hulsey-yard';
@@ -321,7 +321,7 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
     else if (!(area.id === 'east-s9' && b.maxZ === boulevardRim.z && bore)) edge(c + 1, rows - 1, c, rows - 1);
   }
   for (let r = 0; r + 1 < rows; r++) { edge(0, r + 1, 0, r); edge(cols - 1, r, cols - 1, r + 1); }
-  if (__CITY_STRIP__ && data.westZero !== undefined) {
+  if (data.westZero !== undefined) {
     // Keep the deck behind the skirt so fitRim preserves it. Use floating
     // decimetres for centimetre accuracy without widening the row index.
     const end = { vertices: pos.length / 3, indices: index.length };
@@ -347,7 +347,7 @@ export const farRoads = (city: TerrainCity, deck?: typeof onFarDeck): TerrainCit
   const { minX, minZ, maxZ } = city.bounds;
   const roads = minX === 1800 && (minZ === boulevardRim.z || maxZ === boulevardRim.z) ?
     boulevardPaint(city.roads) : city.roads;
-  if (__CITY_STRIP__ && city.bounds.maxX === 1800 && minZ === -6500)
+  if (city.bounds.maxX === 1800 && minZ === -6500)
     return { ...city, roads: roads.filter(r => !westDeckRoad(r)).map(r => r.bridge ? { ...r, bridge:false } : r) };
   return { ...city, roads: roads.filter(r => !deck?.(city.bounds, r)).map(r => r.bridge ? { ...r, bridge: false } : r) };
 };
@@ -568,11 +568,11 @@ export function farRow(data: FarData, colors: Uint8Array, strip: Rect, zero?: nu
     for (const g of [pcm.body, ...pcm.glows.map(x => x.geometry)]) g.dispose();
     pcm = null;
   }
-  if (__CITY_STRIP__ && data.area.id === 'r16') data = { ...data, westZero: zero ?? 323.8 };
+  if (data.area.id === 'r16') data = { ...data, westZero: zero ?? 323.8 };
   let masses = farMasses(data, colors, rail, pcm ? omit : undefined);
   const { buildingEnd, skirt } = masses.userData;
   const local = masses.getAttribute('position'), { ox, oz } = data.area;
-  const world = __CITY_STRIP__ && local.array instanceof Float32Array ? local.array : new Float32Array(local.count * 3);
+  const world = local.array instanceof Float32Array ? local.array : new Float32Array(local.count * 3);
   for (let i = 0; i < local.count; i++) world.set([ox + local.getX(i) / 10, local.getY(i) / 10, oz + local.getZ(i) / 10], i * 3);
   masses.setAttribute('position', new THREE.BufferAttribute(world, 3));
   if (bridge) {
@@ -846,7 +846,7 @@ export function createEastFar(o: {
     state.city ??= get(`scene/square-board/${row}/context.json`, r => r.json() as Promise<TerrainCity>)
       .catch(error => { if (error instanceof Transient) state.city = undefined; throw error; });
     const [far, city, viaduct] = await Promise.all([
-      __CITY_STRIP__ && o.bridge && row === 'east-s1'
+      row === 'east-s1' && ((__CITY_STRIP__ && o.bridge) || (wanted.includes('r16') && !o.mounted('r16')))
         ? Promise.all([state.far, ensureWest()]).then(([far]) => far)
         : state.far,
       state.city,
@@ -961,7 +961,8 @@ export function createEastFar(o: {
 
   return {
     group,
-    ...(__CITY_STRIP__ && o.bridge ? { installRim, ensureWest, unavailable(id: string) {
+    ensureWest,
+    ...(__CITY_STRIP__ && o.bridge ? { installRim, unavailable(id: string) {
       const state = inputs.get(id);
       return failed.has(id) ? !state || state.retries >= 1 : (state?.retries ?? 0) >= 2;
     }} : {}),

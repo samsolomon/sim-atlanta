@@ -5,7 +5,7 @@ import { areaPaint } from './placeholder.node';
 import { decodeEastFar, encodeEastFar } from './east-far-data';
 import { createEastFar, farGround, farMasses, farRoads, farRow, farRows, farWindows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
-import { westDeckBytes, westDeckTriangles } from './tiles/i85-west';
+import { westDeckBytes, westDeckTriangles } from './i85-west';
 import join from '../../../pipeline/prototypes/ga400/i85-join.json';
 import { farI85, onFarDeck } from '../terrain/i85-viaduct';
 
@@ -607,25 +607,28 @@ it('repaints visible east and hidden R16, and paints a pending row with the late
 
 describe('strip I-85 west backing', () => {
   const r16 = { ...area, area: { ...area.area, id: 'r16' } };
-  it('keeps the visitor row and adds only the reserved deck after the skirt on the strip', () => {
+  it('adds the same reserved deck after the skirt for visitors and the strip', () => {
     const roads = [
       [[1800,-6387.04],[1529.01,-6269.26]], [[1512.77,-6232.2],[1717.61,-6327.17]],
       [[1717.61,-6327.17],[1800,-6362.07]], [[982.48,-5830.41],[1512.77,-6232.2]],
       [[1529.01,-6269.26],[805.58,-5704.19]], [[1500,-6100],[1800,-6362.07]],
     ].map((pts,i) => ({ pts, bridge:i !== 3 && i !== 4, cls:'motorway' }));
     const city = { roads, bounds:{minX:-1000,maxX:1800,minZ:-6500,maxZ:-5700} } as unknown as Parameters<typeof farRoads>[0];
-    const make = () => {
-      const { masses } = farRow(r16, colors, r16.area.bounds);
+    const make = (row = r16) => {
+      const { masses } = farRow(row, colors, row.area.bounds);
       farWindows(masses, [masses]);
       return masses;
     };
     try {
       vi.stubGlobal('__CITY_STRIP__', false);
-      const off = make();
-      expect(farRoads(city).roads).toHaveLength(6);
+      const off = make({ ...r16, area: { ...r16.area, id: 'east-s2' } });
+      const visitor = make();
+      expect(farRoads(city).roads.map(r => r.pts)).toEqual(roads.slice(3).map(r => r.pts));
       expect(off.index!.count).toBe(18*3);
       vi.stubGlobal('__CITY_STRIP__', true);
       const on = make();
+      expect(visitor.index!.array).toEqual(on.index!.array);
+      expect(visitor.attributes.position.array).toEqual(on.attributes.position.array);
       expect(farRoads(city).roads.map(r => r.pts)).toEqual(roads.slice(3).map(r => r.pts));
       expect(on.index!.array).toBeInstanceOf(Uint16Array);
       expect(on.index!.count-off.index!.count).toBe(westDeckTriangles*3);
