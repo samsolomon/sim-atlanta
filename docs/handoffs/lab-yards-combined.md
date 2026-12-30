@@ -64,6 +64,17 @@ Uzun+Case photograph shows the tower flush over Fowler.
    garage at the seam instead would make near cost +8 draws, not +6.
 7. These are terrain edits: run `pnpm data:bake` and rebuild.
 
+## Stills: together, and today's insets
+
+| Still | What it shows |
+| --- | --- |
+| [together, day](../log/lab-yards-combined/together-day.webp) · [night](../log/lab-yards-combined/together-night.webp) | Garage and both offices, High, one camera, at their mapped positions on the model's walls (x -162, z -4056). 6,899 triangles, 6 draws before shadows |
+| [City today, insets](../log/lab-yards-combined/city-today-insets.webp) | Top-down, deck on, with drawn lines: the deck wall (yellow), the OSM south footprint (cyan), the Lab garage wall (white dashes, not placed) and the insets of 2.0 to 2.3 m, 2.9 m and 4.2 m |
+
+The together view was a temporary Lab entry, removed after capture: the three High models in the
+garage frame (north office at -31.5, -15.6; south at 16.7, 22.9), raised 15.6 m, camera
+`(235, 135, -195) → (-12, 4, -6)`, field of view 34°. Night lights are estimated, as in each model.
+
 ## City cost, on paper
 
 Triangles are one main-pass submission each (each deck frame was asked to draw once a frame). The
