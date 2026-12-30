@@ -1,14 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
+import { MeshLambertMaterial } from 'three';
+import { medianPiers } from './buckhead-red';
 import { Builder } from '../../vignette/geom';
 import { RED_JOIN, ringPoint, trackRing, SOUTH_HOOD_BACK } from './buckhead-bores';
 import { approachMask, approachTicket, drawApproach, farApproachTriangles } from './north-detail';
 import { northWay } from './north-way';
-import type { MeshPacket, Strip } from './packets';
+import type { Packet, Strip } from './packets';
 import { RailArea } from './rail-area';
 import { cost, limits, Selection } from './selection';
-import { roadCost } from './strip-road';
+import { roadCost, StripRoad } from './strip-road';
 import { geometry, shared } from './upload';
 
 const freight = { ground: () => -90, clear: () => true };
@@ -122,10 +124,22 @@ it.skipIf(!root).each(['low','high'] as const)('seats the %s batch on the road p
     expect(saved).toBeGreaterThanOrEqual(96 * farApproachTriangles);
     console.log('Low road bytes saved', saved, 'net after far rail', saved - 96 * farApproachTriangles);
   }
-  const bytes = (p: MeshPacket) => Uint8Array.from(p.base64
+  const bytes = (p: Packet) => Uint8Array.from(p.base64
     ? Buffer.from(JSON.parse(readFileSync(resolve(path,p.base64.hash+'.json'),'utf8')),'base64')
     : readFileSync(resolve(path,p.hash+'.bin'))).buffer;
-  const areas = strip.rows.filter(r=>['0/40/30','0/40/29','0/41/29','0/41/28','0/40/28'].includes(r.key)).map(row=>{
+  const spec = strip.road!;
+  const material = new MeshLambertMaterial();
+  const road = new StripRoad(spec,bytes(spec),strip.rows,material,null,tier);
+  try {
+    for (const z of medianPiers) for (const side of [0,1] as const) {
+      const p = trackRing('RED',side,z);
+      expect(road.clearFootprint(p.x,z,p.dx,p.dz,1,.75)).toBe(true);
+    }
+  } finally {
+    road.mesh.geometry.dispose();
+    material.dispose();
+  }
+  const areas = strip.rows.filter(r=>['0/40/30','0/40/29','0/41/29','0/41/28','0/40/28','0/41/27','0/40/27','0/41/26','0/40/26'].includes(r.key)).map(row=>{
     const index=strip.shared['800'];
     return new RailArea(row,geometry(row.terrain,bytes(row.terrain),shared(index,bytes(index))));
   });
@@ -147,6 +161,12 @@ it.skipIf(!root).each(['low','high'] as const)('seats the %s batch on the road p
     const count = ledger.total().triangles + farApproachTriangles;
     console.log(tier, pin.strip.hash.slice(0,8), 'approach triangles',count,'near bytes',ledger.total().bytes);
     expect(count).toBeGreaterThan(tier==='low'?4140:11958);
+    expect(ground(2025,-11200)).not.toBeNull();
+    way.approachDetail(7,2,ground);
+    expect(way.mesh.geometry).not.toBe(far);
+    const extra = ledger.total().triangles + farApproachTriangles - count;
+    expect(extra).toBeGreaterThan(tier==='low'?5000:12900);
+    console.log(tier,'Red replaces 218 with',extra+218,'triangles, batch bytes',ledger.total().bytes);
     way.releaseApproach();
     expect(way.mesh.geometry).toBe(far);
     expect(ledger.total()).toEqual(cost(0));

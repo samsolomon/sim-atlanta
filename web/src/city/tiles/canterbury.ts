@@ -64,7 +64,7 @@ function drawSwitch(body: RailDraw, side: 0 | 1, detail: 'far' | 'low' | 'high',
   }}, lines, TRACK_GAUGE, detail !== 'high');
 }
 
-function formationReturn(body: RailDraw, a: number[], b: number[], groundAt: GroundAt, fit = false) {
+export function formationReturn(body: RailDraw, a: number[], b: number[], groundAt: GroundAt, fit = false) {
   const foot = ([x, y, z]: number[]) => [x, Math.min(y - .12, groundAt(x, z) ?? y - .12) - .08, z];
   const mix = (u: number[], v: number[], t: number) => u.map((p, k) => p + t * (v[k] - p));
   const draw = (start: number[], end: number[], bottom: number[], nextBottom: number[]) => {
@@ -92,27 +92,7 @@ function drawFormation(body: RailDraw, rings: TrackRing[], branch: Branch, side:
     const a = (u: number, y: number) => ringPoint(p, u, y);
     const b = (u: number, y: number) => ringPoint(q, u, y);
     if (branch === 'RED' && p.z <= partition) {
-      const section = (ring: TrackRing, sign: number) => {
-        const outside = side === 0 ? sign < 0 : sign > 0;
-        const parapet = outside ? 1.5 : side === 0 ? .6 : .5;
-        const taper = Math.max(0, Math.min(1, (-9290 - ring.z) / 50));
-        const edge = DECK_HALF - (outside ? 0 : taper * (DECK_HALF - JOIN_INSIDE_HALF));
-        return {
-          top: ringPoint(ring, sign * edge, parapet),
-          cap: ringPoint(ring, sign * (edge - PARAPET_THICKNESS), parapet),
-          walk: ringPoint(ring, sign * (edge - PARAPET_THICKNESS), 0),
-          underside: ringPoint(ring, sign * edge, -GIRDER),
-        };
-      };
-      const left = section(p, -1), right = section(p, 1);
-      const nextLeft = section(q, -1), nextRight = section(q, 1);
-      body.quad(nextLeft.underside, nextRight.underside, right.underside, left.underside, trackColours.soffit);
-      for (const [sign, start, end] of [[-1, left, nextLeft], [1, right, nextRight]] as const) {
-        body.quad(a(sign * BALLAST_HALF, 0), start.walk, end.walk, b(sign * BALLAST_HALF, 0), concrete);
-        body.quad(start.top, end.top, end.cap, start.cap, '#d8d2bf');
-        body.quad(start.top, end.top, end.underside, start.underside, concrete);
-        body.quad(end.cap, start.cap, start.walk, end.walk, '#908b82');
-      }
+      drawRedSpan(body, p, q, side);
     } else if (groundAt) {
       // Follow the bake on the abutment approaches and on the low Gold bank.
       for (const sign of [-1, 1]) {
@@ -134,6 +114,10 @@ function drawPiers(body: RailDraw, side: 0 | 1, groundAt: GroundAt) {
   // here. Their support locations require a road-clearance check on the bake.
   const stations = side === 0 ? [-8800, -8825, -8850, -8875, -8900, -8925, -8950, -8975]
     : [-8880, -8910, -8940, -8970, -9000, -9030, -9060, -9090];
+  drawRedPiers(body, side, groundAt, stations);
+}
+
+export function drawRedPiers(body: RailDraw, side: 0 | 1, groundAt: GroundAt, stations: number[]) {
   for (const z of stations) {
     const ring = trackRing('RED', side, z), top = ring.bed - GIRDER;
     const corners = [[-1, -.75], [1, -.75], [1, .75], [-1, .75]].map(([u, v]) => [
@@ -177,5 +161,34 @@ function box(body: RailDraw, left: number, right: number, z: number, depth: numb
   for (let i = 0; i < 4; i++) {
     const k = (i + 1) % 4;
     body.quad(a[k], a[i], b[i], b[k], concrete);
+  }
+}
+
+// The northern extension continues the inside taper as the tracks converge.
+export function drawRedSpan(body: RailDraw, p: TrackRing, q: TrackRing, side: 0 | 1) {
+  const a = (u: number, y: number) => ringPoint(p, u, y);
+  const b = (u: number, y: number) => ringPoint(q, u, y);
+  const section = (ring: TrackRing, sign: number) => {
+    const outside = side === 0 ? sign < 0 : sign > 0;
+    const parapet = outside ? 1.5 : side === 0 ? .6 : .5;
+    const taper = Math.max(0, Math.min(1, (-9290 - ring.z) / 50));
+    const inside = ring.z >= RED_JOIN ? DECK_HALF - taper * (DECK_HALF - JOIN_INSIDE_HALF)
+      : JOIN_INSIDE_HALF - .2 * Math.min(1, (RED_JOIN - ring.z) / 50);
+    const edge = outside ? DECK_HALF : inside;
+    return {
+      top: ringPoint(ring, sign * edge, parapet),
+      cap: ringPoint(ring, sign * (edge - PARAPET_THICKNESS), parapet),
+      walk: ringPoint(ring, sign * (edge - PARAPET_THICKNESS), 0),
+      underside: ringPoint(ring, sign * edge, -GIRDER),
+    };
+  };
+  const left = section(p, -1), right = section(p, 1);
+  const nextLeft = section(q, -1), nextRight = section(q, 1);
+  body.quad(nextLeft.underside, nextRight.underside, right.underside, left.underside, trackColours.soffit);
+  for (const [sign, start, end] of [[-1, left, nextLeft], [1, right, nextRight]] as const) {
+    body.quad(a(sign * BALLAST_HALF, 0), start.walk, end.walk, b(sign * BALLAST_HALF, 0), concrete);
+    body.quad(start.top, end.top, end.cap, start.cap, '#d8d2bf');
+    body.quad(start.top, end.top, end.underside, start.underside, concrete);
+    body.quad(end.cap, start.cap, start.walk, end.walk, '#908b82');
   }
 }
