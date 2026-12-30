@@ -1,3 +1,4 @@
+import { FollowHold } from '../follow-hold';
 import { VehicleFollow } from '../vehicle-follow';
 import { expect, it, vi } from 'vitest';
 import { StripOpening } from './opening';
@@ -126,4 +127,57 @@ it('does not report a failed opening after the incoming City load is cancelled',
   expect(note).not.toHaveBeenCalled();
   expect(publish).not.toHaveBeenCalled();
   expect(land).not.toHaveBeenCalled();
+});
+
+it.each([
+  [-6492, -6670], [-6509, -6327],
+])('waits at z %i and eases toward z %i with the shared Follow clock', async (z, end) => {
+  const { gate, host, finish } = fixture();
+  const hold = new FollowHold(), follow = new VehicleFollow();
+  const south = z < -6500;
+  host.ready = south;
+  const west = vi.fn(async () => {});
+  const camera = { x:1425, z }, goal = { x:1425, z:end };
+  const train = { kind:'train', id:'gold', pathId:'north', tier:'scheduled' } as const;
+  follow.start(train);
+  const sample = (t: number, point: typeof camera, westReady: boolean) => {
+    if (gate.holdTrain(point, camera, westReady, west, hold, t, t)) return;
+    const fix = { ...train, ...point, cars:[point], hidden:null };
+    const preset = follow.framingRequested;
+    const aim = follow.frame(fix, p => p.z < -6500 ? host.ready : westReady, t, false, camera);
+    if (aim) return hold.frame(camera, aim, t, t, false, preset, follow);
+  };
+  expect(sample(0, camera, !south)).toEqual(camera);
+  expect(sample(100, goal, !south)).toBeUndefined();
+  expect(sample(5000, goal, !south)).toBeUndefined();
+  expect(follow.active).toBe(true);
+  expect(west).toHaveBeenCalledTimes(south ? 1 : 0);
+  if (!south) {
+    finish();
+    await gate.start();
+  }
+  const next = sample(5100, goal, true)!;
+  expect(next.z - z).toBeCloseTo(Math.sign(end - z) * .0456, 4);
+  expect(follow.phase).toBe('drawn');
+});
+
+it('releases a failed strip at the mounted edge without a late camera move', async () => {
+  const { gate, host } = fixture();
+  const hold = new FollowHold();
+  const camera = { x:1400, z:-6492 };
+  host.prepare.mockRejectedValueOnce(Error('failed'));
+  expect(gate.holdTrain(north, camera, true, undefined, hold, 0, 0)).toBe(true);
+  expect(await gate.start()).toBe(false);
+  expect(gate.holdTrain(north, camera, true, undefined, hold, 100, 100)).toBe(false);
+  expect(camera.z).toBe(-6492);
+});
+
+it('requests the backing as soon as the southbound cab crosses, before the centre', () => {
+  const { gate, host } = fixture();
+  host.ready = true;
+  const camera = { x:1400, z:-6509 };
+  const train = { x:1400, z:-6550, aim:[{ x:1400, z:-6491 }] };
+  const west = vi.fn(async () => {});
+  expect(gate.holdTrain(train, camera, false, west, new FollowHold(), 0, 0)).toBe(true);
+  expect(west).toHaveBeenCalledOnce();
 });

@@ -1,3 +1,4 @@
+import type { FollowHold } from '../follow-hold';
 import type { Box } from './packets';
 
 export const stripApproachM = 3000;
@@ -29,6 +30,28 @@ export class StripOpening {
     this.cancel();
     if (this.failed) return false;
     void this.start();
+    return true;
+  }
+  private returning?: Promise<void>;
+  private retryAfter = 0;
+  // The camera can still be in Buckhead, where the strip owns the detail
+  // ticket. Request the backing directly rather than waiting for a pan to
+  // release that ticket. Keep seeking the train even across a whole row.
+  holdTrain(point: Point & { aim?: readonly Point[] }, camera: Point, westReady: boolean, ensureWest: (() => Promise<void>) | undefined,
+      hold: FollowHold, now: number, sim: number) {
+    const seam = this.host.mask[3];
+    // A six-car train's lead enters R16 about 60 m before its centre.
+    const lead = point.aim?.[0] ?? point;
+    const south = this.host.ready && !this.disposed && camera.z < seam && lead.z >= seam && !westReady;
+    if (westReady) this.retryAfter = 0;
+    if (!this.holdFollow(point) && !south) return false;
+    if (south && ensureWest && !this.returning && now >= this.retryAfter) {
+      // A failed backing has its own retry policy. Avoid a promise per
+      // frame while it is unavailable, but recover if a loaded row drops.
+      this.retryAfter = now + 1000;
+      this.returning = ensureWest().finally(() => { this.returning = undefined; });
+    }
+    hold.hold(now, sim);
     return true;
   }
   private showFailure() {
