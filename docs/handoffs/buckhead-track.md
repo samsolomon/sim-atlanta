@@ -60,7 +60,7 @@ On `7aa98a5b1` the isolated ground run took 0.564 s for 245 runs and 4,401 point
 ## File boundaries after merge
 
 - New Gold owner on `samsolomon/buckhead-gold` from merged main owns `web/src/city/tiles/buckhead-gold*` and `web/src/city/tiles/buckhead-ns*`, including their tests, the Gold crossing, Lenox approach and east exit, both Norfolk Southern spans and freight approach ties. Keep the existing station kit separate. Use `branches.GOLD` and `railSection` without editing the fixture.
-- Track integration on `samsolomon/buckhead-bores` owns both bores, the common line and Canterbury up to the Gold bridge start. The join is the shared section at z −9372, x 2875.15896 west and 2880.26540 east, bed 284.99 m NAVD88 on both. Gold draws north of it and the track owner draws south of it. Share the same end vertices without an end cap.
+- The separate bores owner on `samsolomon/buckhead-bores` owns both bores, the common line and Canterbury up to the [shared Red and Gold join](buckhead-rail-join.md) at z −9372. Red and Gold draw north of the join.
 - Track integration retains `buckhead-track.*`, `track.py`, Red on `samsolomon/buckhead-red`, the shared rail kit, `north-way.ts`, `north-track.ts`, `midtown-marta-rail.ts`, `bridge.ts`, City, Follow, clipping and shared tests. Integration wires both branch modules and coordinates shared gate edits with the road owner. Neither rail branch writes the ground table.
 
 ## Checks
