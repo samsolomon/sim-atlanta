@@ -28,18 +28,24 @@ function walk() {
     }
     const bounds = road.runs.map(r=>r.bounds);
     const far = road.runs.flatMap(r=>Array.from(r.far));
-    let failure;
+    // Let the normal City frame hit the guard. Require an actual render
+    // of the fallback, not just a non-empty CPU index buffer.
+    let rendered = false;
+    const original = road.mesh.onAfterRender;
+    road.mesh.onAfterRender = function (...args) {
+      if (g.drawRange.count===far.length) rendered = true;
+      original.apply(this,args);
+    };
     try {
-      for (const run of road.runs) run.bounds = [2000,-9000,2400,-8000];
-      road.update(2200,-8500,300);
-    } catch (e) {
-      failure = e.message;
+      for (const run of road.runs) run.bounds = [-2000,-11300,3500,-6500];
+      for (let i=0;i<12 && !rendered;i++) await new Promise(requestAnimationFrame);
     } finally {
+      road.mesh.onAfterRender = original;
       road.runs.forEach((run,i)=>run.bounds=bounds[i]);
     }
     const fallback = road.mesh.visible && g.drawRange.count===far.length &&
       far.every((value,i)=>g.index.array[i]===value);
-    return {blocks:[...blocks],peak,capacity:g.index.count,four,failure,fallback,far:far.length};
+    return {blocks:[...blocks],peak,capacity:g.index.count,four,rendered,fallback,far:far.length};
   };
 }
 
@@ -61,13 +67,6 @@ try {
         '&speed=0.001&q='+tier+'&t=2026-12-29T'+hour+':00:00-05:00&cam=2200,-7900,0,53,300';
       await send('Page.navigate',{url});
       await until('window.stripTest?.bridge?.ready && stripTest.bridge.runtime.detail && !stripTest.cityView.pendingTarget()');
-      if (tier==='low' && hour===14) {
-        const result = await evaluate('('+walk.toString()+')()()');
-        console.log(result);
-        assert(result.blocks.length>1 && result.four>0 && result.peak<=result.capacity);
-        assert.match(result.failure,/Strip road needs/);
-        assert(result.fallback);
-      }
       for (const [name,x,z,d] of [['bores',2270,-8250,300],['split',2840,-9000,300],['seam',2930,-9372,400],
           ['crossing',2800,-9825,300],['north',2025,-11200,350],['east',3400,-10425,350],['r16',1400,-6500,250]]) {
         await evaluate('void stripTest.cityView.lookAt('+x+','+z+',{bearing:0,tilt:55,distanceM:'+d+'})');
@@ -77,6 +76,14 @@ try {
         console.log(tier,hour,name,target);
         const shot = await send('Page.captureScreenshot',{format:'jpeg',quality:86});
         writeFileSync(resolve(report,tier+'-'+hour+'-'+name+'.jpg'),Buffer.from(shot.data,'base64'));
+      }
+      if (tier==='low' && hour===14) {
+        const result = await evaluate('('+walk.toString()+')()()');
+        console.log(result);
+        assert(result.blocks.length>1 && result.four>0 && result.peak<=result.capacity);
+        assert(result.rendered);
+        assert.equal(logs.filter(l=>l.includes('Strip road needs')).length,1);
+        assert(result.fallback);
       }
       assert.deepEqual(logs.filter(l=>l.startsWith('EXCEPTION')),[]);
     } finally { await browser.close(); }

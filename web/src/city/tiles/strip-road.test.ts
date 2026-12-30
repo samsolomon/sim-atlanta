@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MeshLambertMaterial, type BufferAttribute } from 'three';
 import { roadCost, StripRoad, type RoadPacket } from './strip-road';
 import type { Row } from './packets';
@@ -54,6 +54,23 @@ describe('resident road',()=>{
     low.restore(data.slice(0));
     expect(low.mesh.visible).toBe(true);
     expect(g.index!.array.slice(0,g.drawRange.count)).toEqual(before);
+  });
+
+  it('lets City render far after a bad block without retrying or hiding unrelated failures',()=>{
+    const broken = rows.map(r=>({...r,coverage:rows[0].coverage}));
+    const low = new StripRoad(spec,data.slice(0),broken,new MeshLambertMaterial(),null,'low');
+    const warn = vi.spyOn(console,'warn').mockImplementation(()=>{});
+    try {
+      vi.spyOn(low,'update').mockImplementationOnce(()=>{ throw Error('unexpected'); });
+      expect(()=>low.updateFrame(1500,-11000,240)).toThrow('unexpected');
+      for (let frame=0; frame<3; frame++) low.updateFrame(1500,-11000,240);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith('Strip road needs 30 indices, allocated 27');
+      expect(low.mesh.geometry.drawRange.count).toBe(15);
+      expect(low.mesh.visible).toBe(true);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('keeps both sides sharp through the four-way corner independently of child publication',()=>{

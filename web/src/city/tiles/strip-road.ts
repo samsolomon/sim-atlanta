@@ -66,6 +66,8 @@ function read(spec: RoadPacket, data: ArrayBuffer) {
   };
 }
 
+class RoadCapacityError extends Error {}
+
 /**
  * The vertex arrays leave the page's memory after their upload. Only the two index lists stay, for `update`.
  * Nothing else reads the vertices: the mesh takes no raycast, and its bounds are worked out here.
@@ -190,6 +192,20 @@ export class StripRoad {
     this.mesh.visible = true;
   }
 
+  // A malformed cell must not interrupt the composer before it draws
+  // the restored far range. Keep the failing packet on far until replaced.
+  private farOnly = false;
+  updateFrame(x: number, z: number, distance: number) {
+    if (this.farOnly) return;
+    try {
+      this.update(x,z,distance);
+    } catch (error) {
+      if (!(error instanceof RoadCapacityError)) throw error;
+      this.farOnly = true;
+      console.warn(error.message);
+    }
+  }
+
   // Independent of the detail fetch. At a four-way corner all four road
   // pieces stay sharp, even if the two available child slots change hands.
   update(x: number, z: number, distance: number) {
@@ -218,7 +234,7 @@ export class StripRoad {
       run.paint?.update(0, false);
     }
     this.writeIndices();
-    throw Error(`Strip road needs ${required} indices, allocated ${this.index.array.length}`);
+    throw new RoadCapacityError(`Strip road needs ${required} indices, allocated ${this.index.array.length}`);
   }
 
   private write() {
