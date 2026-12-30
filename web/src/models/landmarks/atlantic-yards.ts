@@ -13,8 +13,8 @@ import { atlanticFacade } from './atlantic-facade';
  */
 export const YARDS_NORTH_FRAME = { way: 943416885, lat: 33.790859, lon: -84.39451, axis: [1, 0] as P2, deckNavd88: 276.25 };
 
-const BRICK = '#995040', STONE = '#cbbfae', GLASS = '#3a4650', FRAME = '#27252a', METAL = '#4d4a47';
-const ROOF = '#cfd0cc', SEDUM = '#8d7656', TERRACE = '#b4aa98', COLUMN = '#d8d4cc', RAIL = '#2f2e2c';
+const BRICK = '#bf735c', STONE = '#ddd2c0', GLASS = '#7d858c', FRAME = '#4b4744', METAL = '#85807a';
+const ROOF = '#cfd0cc', SEDUM = '#8d7656', TERRACE = '#b4aa98', COLUMN = '#e4e0d8', RAIL = '#4a4744';
 const LIT_COLOR = '#ffd59a';
 
 // ---- shared plan helpers ----------------------------------------------------------------------
@@ -130,7 +130,7 @@ function northBuilding(shell: Shell, low: boolean) {
   const north = walls(ring).find(e => e.n[1] < -.9 && e.length > 60)!;
   const along = (x: number) => Math.abs(x - north.a[0]);
   const [s0, s1] = [along(17), along(22.5)].sort((a, b) => a - b);
-  panel(north, s0, s1, NORTH_RIBBONS[1][0], NORTH_RIBBONS[3][1], .1, '#1d1c1f');
+  panel(north, s0, s1, NORTH_RIBBONS[1][0], NORTH_RIBBONS[3][1], .1, '#3a3a42');
   for (const [sill, head] of NORTH_RIBBONS.slice(1)) {
     ledge(north, s0, s1, sill, .1, .55, STONE);
     panel(north, s0, s1, sill, sill + 1.05, .55, RAIL);
