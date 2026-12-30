@@ -84,6 +84,12 @@ TypeScript passed. With staged packets the focused runtime, skyline, landmark, p
 
 The [tile plan](../plans/i285-tile-tree.md) assigns 100 MiB to Low selection. The current ledger enforces 98 MiB. Peak selected bytes equal 97.81 MiB. **If 100 MiB is a whole-page JavaScript heap requirement, this does not pass.** Chrome’s separate after-GC heap reached 346.0 MiB Low and 436.8 MiB High on the join route. The earlier baseline also exceeds 100 MiB of page heap.
 
+### Production cameras
+
+[Production suite output](../log/lab-placement/perf.txt) on the same rendering code with the Lab switch enabled. This harness runs the ordinary host without the packed strip. The peak and join checks above exercise the actual placements. To yield to opening work, a local launcher gave each synchronous build, camera and sweep its own timed ticket within a single invocation of the unchanged budget runner.
+
+The first 24 rows passed their ceilings. High night board held at **495/495 calls** with 5,821,035 triangles. High visit reached 98/100 programs, and the three High daytime boards used 95, 94 and 94. All four program counts enter review reserve. Low Atlantic NE retained 4,746 triangles of spare. Low R16 visit freed 13.8 MiB geometry and 39 MiB heap against the stay camera. Streaming routes and sweeps are still running.
+
 ## Reproduce
 
 Use the road overlay above with its strip directory under `CITY_STRIP_ROOT` and matching public data. Run heavy commands through the Studio perf lock. Give opening jobs priority and use separate timed tickets for the last three commands.

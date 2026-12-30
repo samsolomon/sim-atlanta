@@ -1,0 +1,205 @@
+Clock: 2026-12-28T19:00:00.000Z, 25 MARTA trains.
+#1 59 fps p50 16.7 p95 16.8 | cpu upd 0.8 rnd 1.2 | calls 36 tris 636993 progs 83 | heap 341 (gc 340) MB | tex 112.6 geo 169.4 cpu 237.7 MB | ready 1.1 s | areas 13
+
+LOW-R16-NORTH            measured     ceiling      target
+  triangles          636993      660000              at target
+  calls                  36         220              at target
+  geometryMB          169.4         210              at target
+  geometryPeakMB      169.4         210              at target
+  heapAfterGcMB         340         370              at target
+  heapPeakMB            341         400              at target
+#1 60 fps p50 16.7 p95 16.7 | cpu upd 0.9 rnd 1.7 | calls 158 tris 1057344 progs 82 | heap 364 (gc 290) MB | tex 113.6 geo 142.4 cpu 211.4 MB | ready 1.4 s | areas 12
+
+LOW            measured     ceiling      target
+  triangles         1057344     2060000     2000000  at target
+  calls                 158         435         500  at target
+  programs               82          86          80  2% over target
+  textureMB           113.6         125         100  14% over target
+  geometryMB          142.4         190         200  at target
+  heapAfterGcMB         290         340         400  at target
+  trafficMean         0.337           1         0.6  at target
+  trafficSamples          9         160              at target
+  connectorMs         0.098         0.4              at target
+  connectorSamplesPerCar       1.53           3              at target
+  readyMs              1446           -        2500  at target
+#1 60 fps p50 16.7 p95 16.8 | cpu upd 1 rnd 1.8 | calls 48 tris 839007 progs 82 | heap 386 (gc 299) MB | tex 105.5 geo 163.5 cpu 224.7 MB | ready 1.1 s | areas 12
+
+LOW-CHRISTMAS-MIDTOWN            measured     ceiling      target
+  triangles          839007     1528000     1527253  at target
+  calls                  48         192          77  at target
+  instances           43919       45010       45005  at target
+#1 58.8 fps p50 16.7 p95 16.8 | cpu upd 0.7 rnd 1.2 | calls 85 tris 2003406 progs 83 | heap 337 (gc 337) MB | tex 112.6 geo 167.5 cpu 235.1 MB | ready 1.1 s | areas 13
+
+LOW-BROOKWOOD-SOUTHEAST            measured     ceiling      target
+  triangles         2003406     2010000              at target
+  calls                  85         220              at target
+  geometryMB          167.5         210              at target
+  geometryPeakMB      167.5         210              at target
+  heapAfterGcMB         337         370              at target
+  heapPeakMB            337         400              at target
+#1 59 fps p50 16.7 p95 16.8 | cpu upd 0.7 rnd 1.4 | calls 62 tris 1024116 progs 82 | heap 288 (gc 287) MB | tex 105.5 geo 138.6 cpu 204.3 MB | ready 1.2 s | areas 12
+
+LOW-INTERNATIONAL-GARAGES            measured     ceiling      target
+  triangles         1024116     1070000              at target
+  calls                  62         220              at target
+  geometryMB          138.6         210              at target
+  geometryPeakMB      138.6         210              at target
+  heapAfterGcMB         287         370              at target
+  heapPeakMB            288         400              at target
+#1 58.9 fps p50 16.7 p95 16.8 | cpu upd 0.7 rnd 1.3 | calls 61 tris 1003989 progs 82 | heap 288 (gc 288) MB | tex 105.5 geo 139.4 cpu 204.9 MB | ready 1.2 s | areas 12
+
+LOW-THE-LANDMARK            measured     ceiling      target
+  triangles         1003989     1050000              at target
+  calls                  61         220              at target
+  geometryMB          139.4         210              at target
+  geometryPeakMB      139.4         210              at target
+  heapAfterGcMB         288         370              at target
+  heapPeakMB            289         400              at target
+#1 59 fps p50 16.7 p95 16.8 | cpu upd 0.6 rnd 1.2 | calls 70 tris 1275254 progs 82 | heap 299 (gc 299) MB | tex 105.5 geo 154.3 cpu 215.9 MB | ready 1.2 s | areas 12
+
+LOW-ATLANTIC-NE            measured     ceiling      target
+  triangles         1275254     1280000              at target
+  calls                  70         220              at target
+  geometryMB          154.3         210              at target
+  geometryPeakMB      154.3         210              at target
+  heapAfterGcMB         299         370              at target
+  heapPeakMB            299         400              at target
+#1 60 fps p50 16.7 p95 16.7 | cpu upd 0.8 rnd 1.4 | calls 130 tris 1357644 progs 82 | heap 676 (gc 289) MB | tex 113.6 geo 130.3 cpu 199.3 MB | ready 1.1 s | areas 12
+
+LOW-ANSLEY            measured     ceiling      target
+  programs               82          86              at target
+  geometryMB          130.3         190              at target
+  heapAfterGcMB         289         340              at target
+  calls                 130         435              at target
+  triangles         1357644     2060000              at target
+#1 60 fps p50 16.7 p95 16.7 | cpu upd 0.6 rnd 2.2 | calls 358 tris 1549962 progs 81 | heap 351 (gc 289) MB | tex 109.3 geo 118.9 cpu 184.6 MB | ready 1.3 s | areas 12
+
+LOW-BOARD            measured     ceiling      target
+  triangles         1549962     2060000     2000000  at target
+  calls                 358         435         500  at target
+  programs               81          86          80  1% over target
+  textureMB           109.3         125         100  9% over target
+  geometryMB          118.9         190         200  at target
+  heapAfterGcMB         289         340         400  at target
+  trafficMean         0.171           1         0.6  at target
+  trafficSamples        2.9         160              at target
+  connectorMs         0.069         0.4              at target
+  connectorSamplesPerCar       1.48           3              at target
+  readyMs              1250           -        2500  at target
+#1 60 fps p50 16.7 p95 16.7 | cpu upd 1.2 rnd 1.6 | calls 218 tris 2850185 progs 97 | heap 697 (gc 361) MB | tex 794.7 geo 216.6 cpu 565.4 MB | ready 1.4 s | areas 12
+
+HIGH            measured     ceiling      target
+  triangles         2850185     6850000     6500000  at target
+  calls                 218         475         550  at target
+  programs               97         100         140  at target
+  textureMB           794.7         890         500  59% over target
+  geometryMB          216.6         300         250  at target
+  heapAfterGcMB         361         460         500  at target
+  readyMs              1389           -        3000  at target
+#1 60 fps p50 16.7 p95 16.7 | cpu upd 1.1 rnd 1.6 | calls 170 tris 4497162 progs 97 | heap 414 (gc 364) MB | tex 777.4 geo 221 cpu 555.3 MB | ready 1.3 s | areas 12
+
+HIGH-BOFA            measured     ceiling      target
+  geometryMB            221         300              at target
+  programs               97         100              at target
+  heapAfterGcMB         364         460              at target
+#1 60 fps p50 16.7 p95 16.7 | cpu upd 1.1 rnd 1.7 | calls 200 tris 5372327 progs 97 | heap 402 (gc 381) MB | tex 777.4 geo 243.5 cpu 571.6 MB | ready 1.3 s | areas 12
+
+HIGH-ANSLEY            measured     ceiling      target
+  geometryMB          243.5         300              at target
+  programs               97         100              at target
+  heapAfterGcMB         381         460              at target
+#1 60 fps p50 16.7 p95 16.8 | cpu upd 0.6 rnd 2.7 | calls 509 tris 6274969 progs 98 | heap 699 (gc 409) MB | tex 826.1 geo 248 cpu 620.4 MB | ready 1.4 s | areas 13
+
+HIGH-VISIT            measured     ceiling      target
+  programs               98         100         140  IN RESERVE
+#1 60 fps p50 16.7 p95 16.8 | cpu upd 0.8 rnd 2.4 | calls 444 tris 5387869 progs 95 | heap 407 (gc 357) MB | tex 777.4 geo 215.6 cpu 551.5 MB | ready 1.4 s | areas 12
+
+HIGH-BOARD            measured     ceiling      target
+  triangles         5387869     6500000     6500000  at target
+  calls                 444         475         550  at target
+  programs               95         100         140  IN RESERVE
+  textureMB           777.4         890         500  55% over target
+  geometryMB          215.6         300         250  at target
+  heapAfterGcMB         357         460         500  at target
+  readyMs              1424           -        3000  at target
+#1 60 fps p50 16.7 p95 16.7 | cpu upd 0.6 rnd 2.5 | calls 445 tris 6253127 progs 94 | heap 468 (gc 356) MB | tex 777.4 geo 215.5 cpu 551.4 MB | ready 1.4 s | areas 12
+
+HIGH-BOARD-APRIL            measured     ceiling      target
+  triangles         6253127     6500000     6500000  at target
+  calls                 445         475         550  at target
+  programs               94         100         140  IN RESERVE
+  textureMB           777.4         890         500  55% over target
+  geometryMB          215.5         300         250  at target
+  heapAfterGcMB         356         460         500  at target
+  readyMs              1418           -        3000  at target
+#1 60 fps p50 16.7 p95 16.8 | cpu upd 0.7 rnd 2.4 | calls 409 tris 5481243 progs 94 | heap 422 (gc 356) MB | tex 777.4 geo 215.7 cpu 551.6 MB | ready 1.4 s | areas 12
+
+HIGH-BOARD-JULY            measured     ceiling      target
+  triangles         5481243     6500000     6500000  at target
+  calls                 409         475         550  at target
+  programs               94         100         140  IN RESERVE
+  textureMB           777.4         890         500  55% over target
+  geometryMB          215.7         300         250  at target
+  heapAfterGcMB         356         460         500  at target
+  readyMs              1382           -        3000  at target
+#1 60 fps p50 16.7 p95 16.7 | cpu upd 0.8 rnd 1.7 | calls 242 tris 2848113 progs 97 | heap 430 (gc 361) MB | tex 794.7 geo 216.6 cpu 565.4 MB | ready 1.4 s | areas 12
+
+HIGH-NIGHT            measured     ceiling      target
+  triangles         2848113     7500000              at target
+  calls                 242         535         480  at target
+  programs               97         100              at target
+  heapAfterGcMB         361         460              at target
+#1 60 fps p50 16.7 p95 16.8 | cpu upd 0.7 rnd 2.7 | calls 495 tris 5821035 progs 95 | heap 533 (gc 357) MB | tex 777.4 geo 215.6 cpu 551.5 MB | ready 1.5 s | areas 12
+
+HIGH-NIGHT-BOARD            measured     ceiling      target
+  triangles         5821035     7500000              at target
+  calls                 495         495         480  3% over target
+  programs               95         100              at target
+  heapAfterGcMB         357         460              at target
+#1 58.2 fps p50 16.7 p95 16.8 | cpu upd 2.9 rnd 5 | calls 60 tris 796757 progs 82 | heap 496 (gc 325) MB | tex 105.5 geo 153.6 cpu 215.4 MB | ready 6.2 s | areas 12
+
+LOW-NORTH            measured     ceiling      target
+  longestTaskMs          72         650         150  at target
+  loadLongestTaskMs        119         300         150  at target
+  lastAreaMs          29702           -       30000  at target
+#1 59.6 fps p50 16.7 p95 16.7 | cpu upd 1.6 rnd 3.3 | calls 53 tris 615778 progs 83 | heap 387 (gc 348) MB | tex 112.6 geo 186.7 cpu 251.7 MB | ready 6.0 s | areas 13
+
+LOW-R16            measured     ceiling      target
+  longestTaskMs         100         500         150  at target
+  triangles          615778           -     2060000  at target
+  calls                  53           -         435  at target
+  programs               83           -          86  at target
+  textureMB           112.6           -         125  at target
+  geometryMB          186.7           -         190  at target
+  heapAfterGcMB         348           -         340  2% over target
+#1 60 fps p50 16.7 p95 16.8 | cpu upd 0.7 rnd 1.2 | calls 126 tris 3171344 progs 98 | heap 478 (gc 446) MB | tex 828.9 geo 288.8 cpu 652.5 MB | ready 1.3 s | areas 13
+
+HIGH-R16            measured     ceiling      target
+  longestTaskMs           0         500         150  at target
+  triangles         3171344           -     6850000  at target
+  calls                 126           -         475  at target
+  programs               98           -         100  at target
+  textureMB           828.9           -         890  at target
+  geometryMB          288.8           -         300  at target
+  heapAfterGcMB         446           -         460  at target
+#1 52.8 fps p50 16.7 p95 33.4 | cpu upd 4.4 rnd 12.1 | calls 79 tris 1562622 progs 82 | heap 354 (gc 291) MB | tex 105.5 geo 122.2 cpu 187.9 MB | ready 5.9 s | areas 12
+
+LOW-ZOOMOUT            measured     ceiling      target
+  longestTaskMs           0         500         150  at target
+#1 60 fps p50 16.7 p95 16.7 | cpu upd 0.7 rnd 1 | calls 70 tris 1009987 progs 83 | heap 348 (gc 334) MB | tex 112.6 geo 152.8 cpu 223.8 MB | ready 1.2 s | areas 13
+
+LOW-R16-STAY            measured     ceiling      target
+  geometryMB          152.8           -         190  at target
+  heapAfterGcMB         334           -         340  at target
+#1 60 fps p50 16.7 p95 16.8 | cpu upd 0.7 rnd 1.2 | calls 68 tris 1008908 progs 82 | heap 386 (gc 295) MB | tex 106.3 geo 139 cpu 205.3 MB | ready 1.3 s | areas 12
+low-r16-visit: geometryMB 139 vs low-r16-stay 152.8: freed 13.8 (needs 12)
+low-r16-visit: heapAfterGcMB 295 vs low-r16-stay 334: freed 39.0 (needs 8)
+
+LOW-R16-VISIT            measured     ceiling      target
+  geometryMB            139         190         165  at target
+  heapAfterGcMB         295           -         340  at target
+#1 60 fps p50 16.7 p95 16.7 | cpu upd 0.8 rnd 1.2 | calls 49 tris 824578 progs 82 | heap 320 (gc 315) MB | tex 108.9 geo 166.7 cpu 229.7 MB | ready 1.2 s | areas 13
+
+LOW-ROW1-STAY            measured     ceiling      target
+  geometryMB          166.7           -         190  at target
+  heapAfterGcMB         315           -         340  at target
