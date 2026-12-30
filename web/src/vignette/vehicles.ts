@@ -82,11 +82,14 @@ export function fadeByTrip(material: THREE.Material, streetEdge = -1e8) {
     if (typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__) {
       shader.uniforms.uStreetEdge = { value: streetEdge };
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uStreetEdge; varying float vHostCar;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHostCar = step(uStreetEdge, instanceMatrix[3].z);');
+        .replace('#include <common>', '#include <common>\nuniform float uStreetEdge; varying float vHostCar; varying vec2 vStreetXZ;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHostCar = step(uStreetEdge, instanceMatrix[3].z);\n' +
+          'if (instanceMatrix[3].x < 1800.0 && instanceMatrix[3].z >= -6500.0) vHostCar = 1.0;\n' +
+          'vStreetXZ = (instanceMatrix * vec4(transformed, 1.0)).xz;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vHostCar;')
-        .replace('#include <clipping_planes_fragment>', 'if (vHostCar > 0.5) {\n#include <clipping_planes_fragment>\n}');
+        .replace('#include <common>', '#include <common>\nvarying float vHostCar; varying vec2 vStreetXZ;')
+        .replace('#include <clipping_planes_fragment>', 'if (vHostCar > 0.5) {\n#include <clipping_planes_fragment>\n}' +
+          ' else if (vStreetXZ.x > 3500.0 || vStreetXZ.y < -11300.0) discard;');
     }
   };
 }

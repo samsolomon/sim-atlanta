@@ -598,6 +598,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     note => areaResult('strip',note), () => {
       eastFar?.installRim?.();
       if (bridge.streets.midtown) void extendMidtownArterials([],true);
+      if (bridge.streets.connector) extendConnectorTraffic();
       if (bridge.way) northLine?.connect(bridge.way,!!mosaic?.areas.has('r16'),options.stopDistances);
       updatePlinth(mosaicBase());
       renderer.shadowMap.needsUpdate = true;
@@ -1511,7 +1512,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const clippingPlanes = edges.map(p => p.clone());
     const neighbors = [east, north, ...(mosaic?.patches.values() ?? [])].flatMap(a => a ? [a.connectorBoard] : []);
     const options = { ...trafficOptions, neighbors, clippingPlanes,
-      ...(__CITY_STRIP__ && bridge ? { street: bridge.streets.connector } : {}) };
+      ...(__CITY_STRIP__ && bridge?.ready ? { street: bridge.streets.connector } : {}) };
     yield* fleetSteps('connector', quality);
     const routes = yield* ConnectorTraffic.routeSteps(options);
     yield 'connector layer';
@@ -1661,6 +1662,23 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       height: (x,z) => bridge.streetHeight.at(x,z,'ground'),
     });
     bridge.streets.midtown.headsChanged = courses => bridge.runtime.excludeTrafficHeads(controlledSpots(courses));
+  }
+  if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ &&
+      bridge && quality === 'high' && query.get('freewayTraffic') === '1') {
+    const { freewayPlan, shareMainlines } = await import('./tiles/freeway-traffic');
+    const freeway = freewayPlan({
+      target: () => controls.target,
+      revision: () => bridge.streetHeight.revision,
+      height: (x,z) => bridge.streetHeight.at(x,z,'ground'),
+    }, (x,z) => {
+      if (z >= bridge.mask[3]) return !!(mosaic?.areas.has('east-s1') || eastFar?.shows('east-s1'));
+      for (const {bounds:b} of bridge.runtime.railAreas.values())
+        if (x>=b.minX && x<=b.maxX && z>=b.minZ && z<=b.maxZ) return true;
+      return false;
+    });
+    if (bridge.streets.midtown) Object.assign(bridge.streets,shareMainlines(bridge.streets.midtown,freeway,
+      () => !!midtownArterials?.drawsMainlines(freeway)));
+    else bridge.streets.connector = freeway;
   }
   controls.enableDamping = true;
   controls.dampingFactor = DAMPING_PER_60HZ_FRAME;
@@ -4110,7 +4128,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     },
   };
   if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__)
-    Object.assign(window, { stripTest: { get arterialTraffic() { return midtownArterials; }, bridge, cityView, camera, controls, renderer, mosaic, eastFar, placeholder, northCars: () => northLine?.cars(), follow: options.follow } });
+    Object.assign(window, { stripTest: { get freewayTraffic() { return traffic; }, get arterialTraffic() { return midtownArterials; }, bridge, cityView, camera, controls, renderer, mosaic, eastFar, placeholder, northCars: () => northLine?.cars(), follow: options.follow } });
   return cityView;
 }
 

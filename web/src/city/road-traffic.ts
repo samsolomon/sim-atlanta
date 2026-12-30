@@ -77,6 +77,7 @@ interface LaneState {
   bounds: THREE.Box3;
   /** Strip pages are sampled only after the distance and view culls. */
   pages?: Map<number, LaneState>;
+  through?: StreetPlan['through'];
   first?: number;
   touched?: boolean;
   /** Road height every HEIGHT_STEP metres (NaN until first sampled), and the source road index there. */
@@ -396,6 +397,9 @@ export class RoadTraffic {
   private readonly slots: Slot[];
   declare private streetRevision?: number;
   declare private streetLanes?: Set<TrafficCourse>;
+  drawsMainlines(plan: StreetPlan) {
+    return this.opts.street?.mainline === plan && !!this.streetLanes;
+  }
   /** SUV batches a far hatch, van or other SUV body can join, the main body first; and the batches that may join one. */
   private readonly farSuvs: THREE.InstancedMesh[] = [];
   private readonly farFolds: THREE.InstancedMesh[] = [];
@@ -444,27 +448,29 @@ export class RoadTraffic {
     // Keep the host allocation, movement reservation and paint deal independent
     // of every strip road. A row rebuild must not change either random stream.
     const { fleet, variantCounts } = dressSlots(this.slots, opts, new Set(opts.electric === 'arterial' ? courses.filter(robotaxiCourse) : []));
-    if (allowStreet && opts.street?.courses.length && this.peak > 0) {
-      const { seed, ratio } = opts.street;
-      // Size the deal and trip periods for every mapped stop, even if
-      // its terrain arrives later. Only the active list is revision-specific.
-      const extra = opts.street.courses.map(c => c.signals?.length ? { ...c } : c);
-      if (!(ratio > 0 && ratio <= 1)) throw Error('Invalid street ratio');
-      const added = slotsFor(extra, Infinity, this.peak, seed, opts.quality, ratio);
-      // The shaped bodies have a matching lean geometry. Do not let
-      // electric substitutions or the host's paint sequence cross the join.
-      // Two passenger shapes at both distances leave room for the two
-      // signal batches while the host and the strip share the draw budget.
-      if (opts.street.compactFleet && opts.quality === 'high') {
-        for (const slot of added) {
-          if (slot.kind === 'hatch') slot.kind = 'sedan';
-          if (slot.kind === 'van' || slot.kind === 'pickup') slot.kind = 'suv';
-        }
-        dealLooks(added,{sedan:[['sedan',1]],suv:[['compactSuv',1]],box:fleet.box});
-      } else dealLooks(added, fleet, FIRST_PAINT[opts.fleet]);
-      this.streetLanes = new Set(extra);
-      this.slots.push(...added);
-      courses = courses.concat(extra);
+    if (allowStreet && opts.street && (opts.street.courses.length || opts.street.through) && this.peak > 0) {
+      // A host-only Connector still needs the East S1 handover and clipping.
+      this.streetLanes = new Set();
+      const plans = opts.street.mainline ? [opts.street,opts.street.mainline] : [opts.street];
+      for (const plan of plans) {
+        const { seed, ratio } = plan;
+        // Size trips for every mapped stop, even if its cell arrives later.
+        const extra = plan.courses.map(c => c.signals?.length ? { ...c } : c);
+        if (!(ratio > 0 && ratio <= 1)) throw Error('Invalid street ratio');
+        const added = slotsFor(extra, Infinity, this.peak, seed, opts.quality, ratio);
+        // Deal before combining so neither stream changes paint, phase or
+        // model. The mainline keeps its pickups and the arterials their trucks.
+        if (plan.compactFleet && opts.quality === 'high') {
+          for (const slot of added) {
+            if (slot.kind === 'hatch') slot.kind = 'sedan';
+            if (slot.kind === 'van' || (!plan.through && slot.kind === 'pickup')) slot.kind = 'suv';
+          }
+          dealLooks(added,{sedan:[['sedan',1]],suv:[['compactSuv',1]],box:fleet.box});
+        } else dealLooks(added, fleet, FIRST_PAINT[opts.fleet]);
+        for (const course of extra) this.streetLanes.add(course);
+        this.slots.push(...added);
+        courses = courses.concat(extra);
+      }
     }
     this.lanes = this.buildLanes(courses);
     if (allowStreet && this.streetLanes && opts.street) {
@@ -474,7 +480,7 @@ export class RoadTraffic {
     this.material.clippingPlanes = opts.clippingPlanes ?? [];
     const fade = (allowStreet && !!this.streetLanes) || courses.some(course => course.fadeStartM || course.fadeEndM);
     if (fade) {
-      fadeByTrip(this.material, allowStreet && this.streetLanes ? streetBounds.maxZ : undefined);
+      fadeByTrip(this.material, allowStreet && this.streetLanes ? (opts.street?.mainline ?? opts.street)?.through?.bounds.maxZ ?? streetBounds.maxZ : undefined);
     }
     for (const slot of this.slots) {
       if (slot.kind === 'pickup' || slot.kind === 'semi') {
@@ -729,6 +735,7 @@ export class RoadTraffic {
     if (allowStreet) street.headsChanged?.(active);
     let i=0;
     for (const course of this.streetLanes!) {
+      if (i === active.length) break; // appended mainlines have no signals
       const signals = active[i++].signals;
       if (course.signals) course.signals = signals;
     }
@@ -802,7 +809,9 @@ export class RoadTraffic {
         timed: !course.closed && (!!course.signals?.length || !!queue),
         period: course.line.length + offstage(course),
         active: [], brakes: [], trips: slots.map(() => ({ start: 0, length: 0 })),
-        ...(lazy ? {pages:new Map<number,LaneState>()} : {}),
+        ...(lazy ? {pages:new Map<number,LaneState>(),
+          through:this.opts.street?.through ?? (this.opts.street?.mainline?.courses.includes(course)
+            ? this.opts.street.mainline.through : undefined)} : {}),
         heights: new Float64Array(n).fill(NaN), runs: new Int32Array(n), corner: corners(course.line, n),
         vertexHeights: new Float64Array(lazy ? 0 : course.line.pts.length).fill(NaN), smooth: new Uint8Array(n),
       }];
@@ -852,6 +861,10 @@ export class RoadTraffic {
 
   /** Road height at `s` on a lane, from its cached profile; null where no road is drawn. */
   private heightAt(lane: LaneState, s: number, x: number, z: number): number | null {
+    if (allowStreet && lane.through) {
+      const tread = lane.through.tread(lane.course,s,x,z);
+      if (tread !== undefined) return tread;
+    }
     const step = Math.floor(s / HEIGHT_STEP), length = lane.course.line.length;
     if (allowStreet && lane.pages) lane = this.streetPage(lane,step);
     const i = allowStreet && lane.first ? step - lane.first : step;
@@ -1025,7 +1038,8 @@ export class RoadTraffic {
     for (const lane of this.lanes) {
       const { course, slots, active, trips } = lane;
       const street = allowStreet && focus && this.streetLanes?.has(course);
-      const box = allowStreet && street ? streetBounds : this.opts.city.bounds;
+      const through = allowStreet ? (street ? lane.through : this.opts.street?.through) : undefined;
+      const box = allowStreet && street ? through?.bounds ?? streetBounds : this.opts.city.bounds;
       const inView = !view || view.intersectsBox(lane.bounds);
       if (!inView && !lane.queue) continue;
       this.lanesStepped++;
@@ -1053,10 +1067,15 @@ export class RoadTraffic {
         const length = slot.length ?? KIND_LENGTH[slot.kind], half = length / 2;
         if (!course.closed && (s < half || s > line.length - half)) continue;
         let alpha = 1;
-        if (view || eye || (allowStreet && street)) {
+        if (view || eye || (allowStreet && (street || through))) {
           const c = pointAt(line, course.closed ? THREE.MathUtils.euclideanModulo(s, line.length) : s, this.point);
           if (allowStreet && street && focus) {
             alpha = streetFade(this.opts.quality,Math.hypot(c.x-focus.x,c.z-focus.z),isTruck(slot.kind));
+            if (!alpha) continue;
+          }
+          // The through deal has no trucks to take over from the host.
+          if (allowStreet && !street && through) {
+            alpha = through.hostOpacity(c.x,c.z,isTruck(slot.kind));
             if (!alpha) continue;
           }
           // Road heights are tens of metres, the reach kilometres: measured to y = 0.
@@ -1071,6 +1090,12 @@ export class RoadTraffic {
         if (timing) this.heightMs += performance.now() - h0;
         if (!seated) continue;
         const { x, y, z } = centre;
+        // A sharp viaduct can end against lower coarse paint. Keep the car on
+        // its centre surface while the axles straddle that discontinuity.
+        if (allowStreet && street && through &&
+            (Math.abs(front.y-y) > half*.15 || Math.abs(rear.y-y) > half*.15)) {
+          front.y = rear.y = y;
+        }
         let batch = slot.batch!;
         if (allowStreet && street && slot.distant && eye) {
           slot.usingDistant = useDistantBody(Math.hypot(x-eye.x,y-eye.y,z-eye.z),slot.usingDistant);
@@ -1146,8 +1171,17 @@ export class RoadTraffic {
             const p = pointAt(line, at, this.lightPoint);
             const inside = p.x > box.minX && p.x < box.maxX && p.z > box.minZ && p.z < box.maxZ &&
               (street || !this.poolPlanes?.some(({ normal: n, constant: c }) => n.x * p.x + n.z * p.z + c < 0 || n.x * front.x + n.z * front.z + c < 0));
+            // Freeway axles may run beyond the cut to let the body shader
+            // clip the last car. The shared pool quad has no such shader.
+            // Keep its full width inside both cuts, including at the bumper.
+            if (allowStreet && street && through) {
+              const margin = reach.width / 2;
+              if (x > streetBounds.maxX || z < streetBounds.minZ ||
+                  Math.max(front.x - ux * .5, p.x) + margin > streetBounds.maxX ||
+                  Math.min(front.z - uz * .5, p.z) - margin < streetBounds.minZ) continue;
+            }
             const ey = inside ? this.heightAt(lane, at, p.x, p.z) : null;
-            if (ey !== null) {
+            if (ey !== null && !(allowStreet && street && through && Math.abs(ey-front.y) > reach.length*.15)) {
               // Start half a metre under the bumper, so the light meets the car rather than floating ahead.
               const grade = (front.y - rear.y) / horizontal; // along the car's own pitch, no extra height sample
               lights.add(front.x - ux * 0.5, front.y - grade * 0.5, front.z - uz * 0.5, p.x, ey, p.z, reach.width, reach.power * Math.max(0, alpha));
