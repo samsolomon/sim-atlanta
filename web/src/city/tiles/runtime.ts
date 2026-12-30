@@ -432,6 +432,7 @@ export class StripRuntime {
           this.current = undefined;
           this.repaintCorners = undefined;
           this.atlas?.show(new Set());
+          this.atlas?.road?.cover(new Set());
           this.parents?.children.forEach(parent => parent.visible = true);
         }
       };
@@ -567,6 +568,8 @@ export class StripRuntime {
           this.published = areas;
           const hidden = new Set(rows.map(r => r.key));
           this.atlas?.show(hidden,paints);
+          // High's near squares draw the sharp I-85 (`outer` marks who has it), so the plain deck goes in this same frame.
+          if (tier === 'high') this.atlas?.road?.cover(new Set(rows.filter(r => r.outer).map(r => r.key)));
           for (const parent of this.parents.children) parent.visible = !hidden.has(parent.name);
         }};
       } catch (error) { dispose(); throw error; }

@@ -320,6 +320,10 @@ export function* createNorthLineSteps(
   // which form of R16 is drawn. Never reset the car clock on a handoff.
   let batches: import('./tiles/north-batches').NorthBatches | undefined;
   let through: ReturnType<typeof northWay> | undefined;
+  type Graded = typeof import('./tiles/buckhead-car').gradedCars;
+  const branches = new Map<Line, ReturnType<Graded['branchTracks']>[number]>();
+  let cuts: ReturnType<Graded['branchCuts']> | undefined;
+  let board: THREE.Plane[] | undefined;
   let turnback: ReturnType<typeof northTurnback> | undefined;
   // The strip can also open after Brookwood has mounted.
   function connect(way: ReturnType<typeof northWay>, mounted: boolean, distances?: (path:string,stop:string)=>number[]) {
@@ -333,15 +337,30 @@ export function* createNorthLineSteps(
     // profile contains repeated nearest-shape projections on tight bends.
     const r16 = northLineTracks(axes.map(run => ({ name: run.name, pts: run.pts as P2[] })), -6500);
     const joined=lines.map((line,i)=>new Line([...line.pts,...r16[i].pts.slice(1),...way.mains[i].pts.slice(1)]));
-    const runs = yield* northLinePathsSteps(rf, origin, joined);
-    yield 'north through paths';
-    for (const route of service) for (const dir of [-1,1]) {
-      if (![...runs.values()].some(r=>r.route===route && r.dir===dir)) throw Error('No North Line through path');
+    const graded = way.NorthBatches.graded;
+    const nextCuts = graded.branchCuts();
+    const tracks = (['RED','GOLD'] as const).map(route => graded.branchTracks(joined, route));
+    const runs = new Map<string, Run>();
+    for (const pair of tracks) {
+      const route = 'marta:route:' + pair[0].route;
+      const paths = rf.paths.filter(p => p.routeId === route);
+      const lines = pair.map(track => track.line);
+      const projected = yield* northLinePathsSteps({paths}, origin, lines);
+      for (const dir of [-1,1]) {
+        if (![...projected.values()].some(r => r.dir === dir)) throw Error('No North Line through path');
+      }
+      for (const [id,run] of way.shortTurns({paths},origin,lines)) projected.set(id,run);
+      for (const [id,run] of projected) {
+        if (distances) run.berths = [...way.stationBerths(id,run,distances), ...graded.branchBerths(id,run,distances)];
+        runs.set(id,run);
+      }
+      yield 'north through paths';
     }
-    for (const [id,run] of way.shortTurns(rf,origin,joined)) runs.set(id,run);
-    if (distances) for (const [id,run] of runs) run.berths=way.stationBerths(id,run,distances);
+    // Only Red shuttles reverse at Lindbergh. Retain their exact line
+    // identities for the pocket's terminal movement checks.
+    const red = tracks[0].map(track => track.line);
     for (const [id,run] of stationPaths) if (!runs.has(id)) runs.set(id,run);
-    const nextTurnback = distances && northTurnback(way.roads, joined, way.clipZ, (call, count) => {
+    const nextTurnback = distances && northTurnback(way.roads, red, way.clipZ, (call, count) => {
       const run = runs.get(call.pathId);
       if (!run?.berths?.some(b => b.stopS === call.s)) return;
       const pitch = CAR_LENGTH + CAR_GAP;
@@ -360,21 +379,25 @@ export function* createNorthLineSteps(
       if (through) return;
       turnback = nextTurnback;
       through=way;
-      batches=new way.NorthBatches(way.mesh,darkness,planes.get(lines[0])!,way.tier==='low');
+      cuts = nextCuts;
+      board = [planes.get(lines[0])![0], ...cuts.edges, new THREE.Plane(new THREE.Vector3(0,1,0),1e6)];
+      batches=new way.NorthBatches(way.mesh,darkness,board,way.tier==='low');
       way.setR16(mounted);
-      joined.forEach((line,i)=>{
-        const clip=planes.get(lines[i])!;
-        clip[1].constant=-way.clipZ;
-        planes.set(line,clip);
+      for (const track of tracks.flat()) {
+        const { line } = track;
+        branches.set(line, track);
+        planes.set(line, board);
         for (const [x,z] of line.pts) {
           bounds.maxX=Math.max(bounds.maxX,x+60);
           bounds.minZ=Math.min(bounds.minZ,z);
         }
-      });
+      }
       paths=runs;
-      current=joined;
+      current=red;
       height=(line,s)=>{
-        const i=joined.indexOf(line);
+        const track = branches.get(line);
+        if (track && line.at(s).z <= way.clipZ) return track.bed(s);
+        const i=track?.side ?? -1;
         if(i<0) return stationHeight(line,s);
         if(s<=lines[i].length) return stationHeight(lines[i],s);
         const along=s-lines[i].length;
@@ -468,6 +491,7 @@ export function* createNorthLineSteps(
     area.group.add(prewarm);
   }
   const colors = new Map(rf.routes.map((r) => [r.id, r.color]));
+  const proxies = new Map<THREE.Plane, THREE.Material>();
   const pools = new Map<
     string,
     { geometry: THREE.BufferGeometry; material: THREE.Material; meshes: THREE.Mesh[]; count: number }
@@ -495,6 +519,7 @@ export function* createNorthLineSteps(
       const n = Math.max(1, Math.round(t.lengthM.value / CAR_LENGTH));
       const reach = n * (CAR_LENGTH + CAR_GAP) / 2;
       if (run && (t.s.value < run.points[0].s - reach || t.s.value > run.points.at(-1)!.s + reach)) continue;
+      const branch = branches.get(line);
       const bedAt = turning?.pocket ? (s: number) => through!.bed(line.at(s).z) : (s: number) => height(line, s);
       const centre = t.s.value + (run?.berths && t.s.tier !== 'live'
         ? berthShift(t.s.value, n * (CAR_LENGTH + CAR_GAP) - CAR_GAP, run.berths) : 0);
@@ -508,6 +533,7 @@ export function* createNorthLineSteps(
         const { x, z, along, dx, dz } = place;
         const ahead = line.at(clamp(along + dir * 2)), back = line.at(clamp(along - dir * 2));
         const y = bedAt(clamp(along)), front = bedAt(clamp(along + dir * 2)), rear = bedAt(clamp(along - dir * 2));
+        const hood = branch && cuts?.hood(branch.route, branch.side, x, z);
         const role = i === 0 ? 1 : i === n - 1 ? -1 : 0,
           key = batches ? (role ? 'cab' : 'middle') : [t.routeId, dir, role, !!tops].join('/');
         let pool = pools.get(key);
@@ -536,9 +562,23 @@ export function* createNorthLineSteps(
           'YXZ',
         );
         if (i >= n / 2) car.rotateY(Math.PI);
-        if (tops) articulate(car, line, along, dir * (i >= n / 2 ? -1 : 1), tops, bedAt);
+        if (tops) articulate(car, branch && along > line.length - 10 ? branch.gear : line, along, dir * (i >= n / 2 ? -1 : 1), tops, bedAt);
         car.userData.trainId = t.id;
-        batches?.add(car,role,color);
+        if (board) {
+          // One pick material per portal, sharing the two body geometries.
+          if (hood && !proxies.has(hood)) {
+            const proxy = new THREE.MeshBasicMaterial();
+            proxy.visible = false; // Picking only reads the planes. Skip shader prewarm.
+            proxy.clippingPlanes = [...board, hood];
+            proxies.set(hood, proxy);
+          }
+          car.material = hood ? proxies.get(hood)! : pool.material;
+          car.userData.northBoard = board;
+          car.userData.northHood = hood;
+          // The nearest plane can still be hundreds of metres away in open air.
+          car.userData.lenox = !!hood && cuts!.atLenox(hood) && hood.distanceToPoint(car.position) <= CAR_LENGTH / 2;
+        }
+        batches?.add(car,role,color,hood);
         car.userData.consistIndex = i;
         car.userData.inferredTrack = true;
         car.visible = true;
@@ -551,7 +591,7 @@ export function* createNorthLineSteps(
           if (a0 > 0.05 && a1 > 0.05 && a0 < line.length - 2 && a1 < line.length - 2) {
             const p0 = line.at(a0), p1 = line.at(a1);
             // An additive pool beyond the buried end would shine on open land.
-            if (through && Math.min(p0.z, p1.z) < through.clipZ) continue;
+            if (branch ? !branch.open(p0,p1) : through && Math.min(p0.z, p1.z) < through.clipZ) continue;
             cars.updateWorldMatrix(true, false); // the cars' group is the pool's frame of reference
             const n = new THREE.Vector3(p0.x, bedAt(a0) - 0.05, p0.z).applyMatrix4(cars.matrixWorld);
             const f = new THREE.Vector3(p1.x, bedAt(a1) - 0.05, p1.z).applyMatrix4(cars.matrixWorld);
@@ -576,6 +616,8 @@ export function* createNorthLineSteps(
       });
     }
     batches?.dispose();
+    for (const proxy of proxies.values()) proxy.dispose();
+    proxies.clear();
     prewarm.removeFromParent();
     prewarm.geometry.dispose();
     prewarm.material.dispose();
@@ -592,7 +634,7 @@ export function* createNorthLineSteps(
   // `height` takes the current lines (joined once the row north extends them): map the originals.
   let current: Line[] = lines;
   const mouth = { lines, y: (line: Line, s: number) => height(current[lines.indexOf(line)] ?? line, s) };
-  const api = Object.assign(update, { getBatches: () => batches, turnbacks: (days: TurnbackDay[]) => turnback?.sample(days), connect,
+  const api = Object.assign(update, { branchCuts: () => cuts, getBatches: () => batches, turnbacks: (days: TurnbackDay[]) => turnback?.sample(days), connect,
     ...(__CITY_STRIP__ || import.meta.env.MODE === 'test' ? { prepareConnection } : {}),
     extend, prepareExtension, retract, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
   return api;

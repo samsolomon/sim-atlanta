@@ -17,13 +17,14 @@ import sys
 import numpy as np
 import shapely as sh
 from scipy.spatial import Delaunay
-from tile_ground import far_points, TABLE
+from tile_ground import far_points, ga13_terminal, TABLE
 
 TYPES = {'Uint16Array': '<u2', 'Int16Array': '<i2', 'Int8Array': 'i1',
          'Uint8Array': 'u1', 'Uint32Array': '<u4'}
 ROOT = Path(__file__).resolve().parents[2]
 # Red of the surfaces to drive on and the wall tops: asphalt, the pale street decks, wall tops. road-indices.mjs keeps the same.
 ROAD = (23, 108, 92)
+PLAIN = ROOT/'pipeline/prototypes/ga400/i85-plain.json.gz'
 
 
 def digest(data):
@@ -68,22 +69,64 @@ def packet(road):
     return dict(vertices=v.astype(int).tolist(), indices=ix)
 
 
-def road_file(rows, parts, put):
+def plain_paint(strip, plain, read, put):
+    """Take I-85's paint off the ground under the plain road. Alpha is the lamps' light: it stays."""
+    grow = 4                                       # drawn this much larger, for soft edges
+    for row in strip['rows']:
+        if row['key'] not in plain['squares']:
+            continue
+        x, z, right, bottom = row['coverage']
+        bare = Image.open(BytesIO(read(row['outer']['paint']))).convert('RGB')
+        for size, ref in row['paint'].items():
+            if size == str(row['high']['width']):
+                continue                                 # drawn with the sharp I-85 on it, so it has no paint
+            image = Image.open(BytesIO(read(ref)))
+            light = image.getchannel('A') if image.mode == 'RGBA' else None
+            w, h = image.size
+            scale = np.array([w/(right-x), h/(bottom-z)])*grow
+
+            def mask(rings):
+                m = Image.new('L', (w*grow, h*grow))
+                for ring in rings:
+                    ImageDraw.Draw(m).polygon([tuple(q) for q in (np.array(ring)-(x, z))*scale], 255)
+                return m.resize((w, h), Image.Resampling.BOX)
+            out = image.convert('RGB')
+            out.paste(bare.resize((w, h), Image.Resampling.LANCZOS), mask=mask(plain['clean']))
+            if light:
+                out.putalpha(light)
+            png = BytesIO()
+            out.save(png, format='PNG')
+            row['paint'][size] = put(png.getvalue(), 'png')
+
+
+def road_file(rows, parts, put, plain={}, bare=()):
     result = subprocess.run(['node', ROOT/'web/scripts/tiles/road-indices.mjs'],
                             input=json.dumps(parts), text=True, capture_output=True, timeout=45)
     if result.returncode:
         raise ValueError(result.stderr)
     vertices, runs, indices = [], [], []
-    for row, part, far in zip(rows, parts, json.loads(result.stdout), strict=True):
-        v = np.array(part['vertices'], float)
+    # `bare` are squares with the plain deck and no other road.
+    reduced = [*zip(rows, parts, json.loads(result.stdout), strict=True), *((r, None, []) for r in bare)]
+    for row, part, far in reduced:
+        v = np.array(part['vertices'] if part else [], float).reshape(-1, 9)
         x, z = row['coverage'][:2]
         v[:, :3] = v[:, :3]/40 + [x-300, -100, z-300]
-        near = part['indices']
-        if not far or len(far) > len(near):
+        near = part['indices'] if part else []
+        if part and (not far or len(far) > len(near)):
             raise ValueError('Invalid reduction')
+        run = dict(key=row['key'], near=len(near), far=len(far))
+        if row['key'] in plain:
+            # The same at every distance, so it goes past the reducer and ends both lists.
+            deck = plain[row['key']]
+            p = np.array(deck['v'], float).reshape(-1, 9)
+            p[:, :3] = p[:, :3]/40 + [x-300, -100, z-300]
+            tail = [i+len(v) for i in deck['idx']]
+            v = np.vstack([v, p])
+            near, far = near+tail, far+tail
+            run.update(near=len(near), far=len(far), plain=len(tail))
         indices.extend(i+len(vertices) for i in near+far)
         vertices.extend(v)
-        runs.append(dict(key=row['key'], near=len(near), far=len(far)))
+        runs.append(run)
     if len(vertices) >= 65536:
         raise ValueError('Road vertex overflow')
     v = np.array(vertices)
@@ -92,12 +135,18 @@ def road_file(rows, parts, put):
     return dict(**put(data), vertices=len(v), runs=runs)
 
 
+def driven(v):
+    """Which packet vertices are road or wall top, and asphalt on its way to ground paint where a street ends (arms.py)."""
+    r, g, b = (v[:, k].astype(int) for k in (6, 7, 8))
+    return np.isin(r, ROAD) | ((r > 23) & (r <= 28) & (g-r >= 1) & (g-r <= 2) & (b-g >= 4) & (b-g <= 5))
+
+
 def surface(part):
     v = np.array(part['vertices'])
     tri = v[np.array(part['indices']).reshape(-1, 3)]
     # Match the complete retaining-wall top as well as the carriageway
     # and street decks. Exclude slivers vertical after 25 mm rounding.
-    tri = tri[np.isin(tri[:, 0, 6], ROAD) & (tri[:, 0, 4] > 0), :, :3].astype(float)
+    tri = tri[driven(tri[:, 0]) & (tri[:, 0, 4] > 0), :, :3].astype(float)
     a, b = (tri[:, 1:] - tri[:, :1]).transpose(1, 0, 2)
     tri = tri[a[:, 0]*b[:, 2] != a[:, 2]*b[:, 0]]
     tri[:, :, [0, 2]] = (tri[:, :, [0, 2]]-12000)/200
@@ -176,33 +225,41 @@ def seat_sharp(rows, parts, read, file):
         row['terrain'] = file(data)
 
 
-def cut(row, sharp, coarse, part, rails):
+def cut(row, sharp, coarse, part, rails, also=None):
+    """`also` is a road the far ground only sinks under, on the nodes it has: it adds one only where none is free."""
     x, z, right, _ = row['coverage']
     cols = 1+(right-x)//5
     pts, levels = rails
     local = (pts-(x, z))/5
     valid = ((local >= 0) & (local <= (cols-1, 160))).all(1)
     rails = local[valid], levels[valid]*4
-    tread = surface(part)
+    tread = surface(part) if part else np.empty((0, 3, 3))
     p = coarse['p'].reshape(-1, 3).astype(int)
     ids = set((p[:, 0]//200 + cols*(p[:, 2]//200)).tolist())
     y = sharp['p'][1::3].astype(float)
     # Retain the original railway cuts and every 5 m boundary sample.
     np.minimum.at(y, p[:, 0]//200 + cols*(p[:, 2]//200), p[:, 1])
+    sink = False
     while True:
         order = np.array(sorted(ids))
         mesh = Delaunay(np.c_[order % cols, order // cols])
         h = y[order]
         q, corners, w, over = conflicts(mesh, h, tread, rails)
         if not len(q):
-            break
-        cell = np.clip(np.floor(q).astype(int), 0, (cols-2, 159))
+            if also is None:
+                break
+            ids.update(ga13_terminal(x, z, cols))
+            tread, also, sink = np.concatenate([tread, surface(also)]), None, True
+            continue
+        inside = ((order % cols > 0) & (order % cols < cols-1) & (order // cols > 0) & (order // cols < 160))
+        weight = w*inside[corners]
+        # A rim conflict must not refine every interior cell along a second road.
+        # Keep all points in the final height solve, even when only one needs more nodes.
+        refine = q[weight.sum(1) <= .2] if sink else q
+        cell = np.clip(np.floor(refine).astype(int), 0, (cols-2, 159))
         more = set(((cell[:, 0]+cols*cell[:, 1])[:, None]+[0, 1, cols, cols+1]).ravel()) - ids
         if not more:
             # Only lower interior nodes. Never open a seam at a shared edge.
-            free = ((order % cols > 0) & (order % cols < cols-1) &
-                    (order // cols > 0) & (order // cols < 160))
-            weight = w*free[corners]
             if (weight.sum(1) < 1e-6).any():
                 raise ValueError((row['key'], q[weight.sum(1)<1e-6][:6],over[weight.sum(1)<1e-6][:6]))
             drop = np.zeros(len(h))
@@ -210,7 +267,12 @@ def cut(row, sharp, coarse, part, rails):
             h -= drop
             if len(conflicts(mesh, h, tread, rails)[0]) or h.min() < 0:
                 raise ValueError('Incomplete cut')
-            break
+            if also is None:
+                break
+            y[order] = h
+            ids.update(ga13_terminal(x, z, cols))
+            tread, also, sink = np.concatenate([tread, surface(also)]), None, True
+            continue
         ids.update(more)
     data = {k: a.reshape(-1, 2 if k == 'uv' else 3)[order].copy() for k, a in sharp.items()}
     data['p'][:, 1] = h
@@ -360,7 +422,17 @@ def check_ground(strip, parts, read):
                 raise ValueError('Unseated road ' + name + ' ' + row['key'])
 
 
-def bake(root, old, new, world):
+def seat_packet(*layers):
+    """Combine the surfaces a cell must clear, irrespective of which detail layer is visible."""
+    vertices, indices = [], []
+    for layer in layers:
+        if layer:
+            indices.extend(i+len(vertices) for i in layer['indices'])
+            vertices.extend(layer['vertices'])
+    return dict(vertices=vertices, indices=indices)
+
+
+def bake(root, old, new, world, plain=None, sharp_roads=None):
     folder = root/'strip/v1'
     pin = json.loads((root/'pin.json').read_bytes())
 
@@ -393,18 +465,35 @@ def bake(root, old, new, world):
     if len(rows) != len(new) or not old.keys() <= new.keys():
         raise ValueError('Road outside strip')
     parts = [packet(new[r['key']]) for r in rows]
-    strip['road'] = road_file(rows, parts, put)
+    deck = plain['squares'] if plain else {}
+    bare = [r for r in strip['rows'] if r['key'] in deck and r['key'] not in new]
+    strip['road'] = road_file(rows, parts, put, deck, bare)
+    if sum('plain' in r for r in strip['road']['runs']) != len(deck):
+        raise ValueError('Plain deck outside strip')
+    if plain:
+        plain_paint(strip, plain, read, put)
+    # Some squares carry only the plain deck. They need the same sharp and far
+    # clearance checks, but have no GA 400 prefix to strip from the old packet.
+    rows += bare
+    parts += [None]*len(bare)
+    sharp_roads = sharp_roads or {}
+    seats = [seat_packet(part, packet(deck[k]) if k in deck else None,
+                         packet(sharp_roads[k]) if k in sharp_roads else None)
+             for k, part in zip((r['key'] for r in rows), parts)]
     print('road', strip['road'])
-    seat_sharp(rows, parts, read, file)
+    seat_sharp(rows, seats, read, file)
     rails = tuple(np.concatenate(group) for group in zip(*(far_points(r) for r in json.loads(TABLE.read_text())['rails'])))
-    for row, part in zip(rows, parts):
+    for i, (row, part) in enumerate(zip(rows, parts)):
         # Later base packs may already carry the kit's detached bank.
         # Its replacement lives in the corridor at both scales.
-        row.pop('bank', None)
-        data, idx = cut(row, *(arrays(row[k], read(row[k])) for k in ('terrain', 'coarse')), part, rails)
+        if part is not None:
+            row.pop('bank', None)
+        data, idx = cut(row, *(arrays(row[k], read(row[k])) for k in ('terrain', 'coarse')), part, rails, seats[i] if row['key'] in deck or row['key'] in sharp_roads else None)
         row['far'] = 'far/'+row['key']
         strip['shared'][row['far']] = file({'idx': idx})
         row['coarse'] = file(data)
+        if part is None:
+            continue
         for tier in ('low', 'high'):
             detail = row[tier]
             mesh = detail['mesh']
@@ -430,7 +519,7 @@ def bake(root, old, new, world):
         if enhanced is not base:
             row["skyline"] = file(enhanced)
     sheet = paint_corners(strip, read, file, buildings)
-    check_ground(strip, dict(zip((r['key'] for r in rows), parts)), read)
+    check_ground(strip, dict(zip((r['key'] for r in rows), seats)), read)
     png = BytesIO()
     sheet.save(png, format='PNG')
     strip['corners'] = put(png.getvalue(), 'png')
@@ -446,5 +535,19 @@ def bake(root, old, new, world):
     (root/'road-pin.json').write_text(json.dumps(pin))
 
 
+def plain_roads():
+    """Append GA 13 to the I-85 squares so both leave together when sharp roads mount."""
+    plain = json.loads(gzip.decompress(PLAIN.read_bytes()))
+    ga13 = json.loads(gzip.decompress(PLAIN.with_name('ga13-plain.json.gz').read_bytes()))
+    ramps = json.loads(gzip.decompress(PLAIN.with_name('ramp-links.json.gz').read_bytes()))
+    for key, part in [*ga13['squares'].items(), *ramps['squares'].items()]:
+        cell = plain['squares'][key]
+        offset = len(cell['v']) // 9
+        cell['idx'].extend(i + offset for i in part['idx'])
+        cell['v'].extend(part['v'])
+    return plain
+
+
 if __name__ == '__main__':
-    bake(Path(sys.argv[1]), *(json.loads(gzip.decompress(Path(p).read_bytes())) for p in sys.argv[2:4]), Path(sys.argv[4]))
+    bake(Path(sys.argv[1]), *(json.loads(gzip.decompress(Path(p).read_bytes())) for p in sys.argv[2:4]), Path(sys.argv[4]),
+         plain_roads(), json.loads(gzip.decompress(PLAIN.with_name('ga13.json.gz').read_bytes())))

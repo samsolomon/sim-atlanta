@@ -1,11 +1,22 @@
+import { nsRoute } from './buckhead-ns-line';
+import { goldSupportMask } from './buckhead-gold';
 import { branches } from './buckhead-track';
 import { mains } from './north-track';
 import type { StripRoad } from './strip-road';
 
 // The road releases its vertex arrays on upload. Test each proposed
 // footing during assembly, while the complete near index is available.
-export function freightClearance(road?: Pick<StripRoad, 'clearFootprint'>) {
-  const paths = [...mains.map(m => m.pts), ...branches.RED, ...branches.GOLD];
+type Pavement = Pick<StripRoad, 'clearFootprint'>;
+
+export function freightClearance(road?: Pavement) {
+  return clearance([...mains.map(m => m.pts), ...branches.RED, ...branches.GOLD],road);
+}
+
+export function goldClearance(road?: Pavement) {
+  return goldSupportMask(clearance([...branches.RED,...nsRoute.map(r=>r.points)],road));
+}
+
+function clearance(paths: readonly (readonly (readonly number[])[])[], road?: Pavement) {
   return (x: number, z: number, dx: number, dz: number, across: number, along: number) => {
     const radius = Math.hypot(across, along) + 2.2;
     for (const path of paths) for (let i = 1; i < path.length; i++) {

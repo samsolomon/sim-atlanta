@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
-import { Frustum, Matrix4, Mesh, PerspectiveCamera } from 'three';
+import { BoxGeometry, Frustum, Matrix4, Mesh, PerspectiveCamera, Plane, Vector3 } from 'three';
 import { lowFullSets, lowRailTriangles, lowTrainForms, NorthBatches, railTriangles, trainForms } from './north-batches';
-import { CAR_GAP, CAR_LENGTH, cq400DistantGeometry, cq400LowGeometry } from '../../vignette/cq400';
+import { CAR_GAP, CAR_LENGTH, cq400Geometry, cq400RunningGear, cq400DistantGeometry, cq400LowGeometry } from '../../vignette/cq400';
 
 it('holds the Low form between 900 and 1000 m', () => {
   let forms = lowTrainForms(new Map(), new Map());
@@ -165,5 +165,50 @@ it('preserves independent bogie and axle poses in the single gear submission',()
       const expected=car.children[i].matrixWorld.elements.filter((_,k)=>i<2||k%4!==3 && (k<8||k>=12));
       expect(Array.from(a.array.slice(j*a.itemSize,(j+1)*a.itemSize))).toEqual(expected.map(Math.fround));
     }
+  } finally { batches.dispose(); }
+});
+
+it('fits the selected Lenox island and six body outlines in the existing ghost reservation', () => {
+  const cab = cq400Geometry({cab:true,u0:0,u1:1},'#888888',true);
+  const middle = cq400Geometry({cab:false,u0:0,u1:1},'#888888',true);
+  const gear = cq400RunningGear(), island = new BoxGeometry();
+  try {
+    const bodies = (2*cab.attributes.position.count + 4*middle.attributes.position.count)/3;
+    const trucks = 12*gear.attributes.position.count/3;
+    expect(bodies + trucks).toBeLessThanOrEqual(14024);
+    expect(bodies + island.index!.count/3).toBeLessThanOrEqual(14024);
+    console.info('North Line triangles', {bodies,trucks,island:island.index!.count/3});
+  } finally {
+    for (const g of [cab,middle,gear,island]) g.dispose();
+  }
+});
+
+it.each([true,false])('submits each car once across a hood and clears the cut on reuse, Low=%s', low => {
+  const root = new Mesh(), camera = new PerspectiveCamera();
+  const plane = new Plane(new Vector3(0,0,1), 200);
+  const batches = new NorthBatches(root,{value:0},[],low);
+  const cars = [-170,-195,-220].map(z=>{
+    const car = new Mesh();
+    car.userData.trainId = 'trip';
+    car.position.z = z;
+    return car;
+  });
+  const draw = (view = new Frustum()) => {
+    batches.begin();
+    for (const car of cars) batches.add(car,0,'#123456',plane);
+    batches.finish(camera,view,1000,'trip');
+    return root.children.filter(m=>m.visible).map(m=>{
+      const mesh = m as Mesh<import('three').InstancedBufferGeometry,import('three').Material>;
+      return [mesh.geometry.instanceCount,mesh.material.clippingPlanes!.includes(plane)];
+    });
+  };
+  try {
+    expect(draw()).toEqual([[1,false],[1,true]]);
+    const away = new Frustum();
+    away.planes[0].set(new Vector3(0,0,1), 175);
+    expect(draw(away)).toEqual([[1,false]]);
+    expect(draw()).toEqual([[1,false],[1,true]]);
+    for (const car of cars) car.position.z += 90;
+    expect(draw()).toEqual([[3,false]]);
   } finally { batches.dispose(); }
 });

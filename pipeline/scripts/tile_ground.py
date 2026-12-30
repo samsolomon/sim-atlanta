@@ -214,6 +214,20 @@ def far_ids(cols):
             or (i % cols % 10 == 0 and i//cols % 10 == 0)]
 
 
+def ga13_terminal(x, z, cols):
+    """Retain two staggered rows of 5 m samples at the Sidney Marcus stop line.
+
+    Add these when the distant road is seated, after the mainline refinement.
+    Otherwise a 50 m triangle under the approach also pulls the intersection
+    down by four metres. Keep the sharp heights and the existing rim.
+    """
+    if (x, z, cols) != (3000, -8100, 101):
+        return set()
+    rows = ((53, 59), (54, 60), (55, 60), (56, 61), (57, 62),
+            (53, 60), (54, 61), (55, 61), (56, 62))
+    return {j*cols+i for i, j in rows}
+
+
 def filled(cols, x, z, table):
     """A leaf's inner nodes under a `fill` run. City covers a tunnel with that ground, so the far mesh keeps it too."""
     i, j = (a.ravel() for a in np.meshgrid(np.arange(1, cols-1), np.arange(1, 160)))

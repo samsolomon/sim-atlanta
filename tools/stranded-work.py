@@ -8,10 +8,16 @@ Load it with launchctl bootstrap gui/$UID ~/Library/LaunchAgents/com.simatlanta.
 Run it once with launchctl kickstart gui/$UID/com.simatlanta.stranded-work.
 Read ~/Library/Logs/sim-atlanta-stranded-work.log or run this script with --status.
 Remove it with launchctl bootout gui/$UID/com.simatlanta.stranded-work and remove the installed plist.
+Seed known findings with --seed-baseline [--exclude-branch GLOB ...] using cached remote refs.
+The default baseline is ~/Library/Application Support/sim-atlanta/stranded-work-baseline.json.
+Override it with --baseline PATH or SIM_ATLANTA_STRANDED_BASELINE. Keep it outside all
+repository worktrees. Use --force-seed to replace it or remove the file to report everything.
 """
 
 import argparse
 from datetime import datetime, timezone
+from fnmatch import fnmatchcase
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -26,11 +32,14 @@ import time
 REPO = "samsolomon/sim-atlanta"
 MAIN = "refs/remotes/origin/main"
 HOUR = 3600
+NANOSECONDS = 1_000_000_000
 LIST_LIMIT = 5000
 CHECK_TIMEOUT = 75  # About 3x the measured 24-second audit on the shared checkout.
 CALL_TIMEOUT = 40
 ROOT = Path(__file__).resolve().parent.parent
 ALLOWLIST = Path(__file__).with_suffix(".allowlist.json")
+BASELINE_PATH = "~/Library/Application Support/sim-atlanta/stranded-work-baseline.json"
+BASELINE_KEYS = {"local_branches": 1, "remote_branches": 1, "detached_heads": 1, "stale_files": 2}
 
 
 class CheckError(Exception):
@@ -108,6 +117,11 @@ def label(name):
     return name if name.isprintable() else json.dumps(name, ensure_ascii=True)
 
 
+def worktree_label(path):
+    # Different worktrees can have the same directory name.
+    return f"{path.name}:{sha256(os.fsencode(path)).hexdigest()}"
+
+
 def age(seconds):
     hours = max(0, int(seconds // HOUR))
     days, hours = divmod(hours, 24)
@@ -151,7 +165,7 @@ def orca_parent(orca, path):
     return None
 
 
-def unpushed(repo, trees, now, describe):
+def unpushed(repo, trees, now, describe, visible):
     checkouts = {(head, branch): path for path, branch, head in trees}
     local = []
     for row in repo.git("for-each-ref", "--format=%(objectname) %(refname)", "refs/heads").splitlines():
@@ -170,41 +184,48 @@ def unpushed(repo, trees, now, describe):
     for head, branch, path in local:
         if head not in commits:
             continue
+        category, name = (("detached_heads", worktree_label(path)) if branch == "(detached)"
+                          else ("local_branches", branch))
+        if not visible(category, (name,), head, branch if category == "local_branches" else None):
+            continue
         unique = repo.git("rev-list", head, "--stdin", stdin=excluded).splitlines()
         detail = ", ".join(f"{oid[:9]} ({age(now - commits[oid])})" for oid in unique)
         found.append(f"{describe(branch, head, now - commits[head], path)} — {detail}")
     return found
 
 
-def file_mtime(path, deleted, root):
+def file_mtime_ns(path, deleted, root):
     try:
-        return path.lstat().st_mtime
+        return path.lstat().st_mtime_ns
     except (FileNotFoundError, NotADirectoryError):
         if not deleted:
             return None  # The file disappeared after status ran.
     # Use the nearest surviving ancestor, which may be a replacement file.
     for parent in path.parents:
         try:
-            return parent.lstat().st_mtime
+            return parent.lstat().st_mtime_ns
         except (FileNotFoundError, NotADirectoryError):
             if parent == root:
                 raise
     raise CheckError("cannot date a deleted file")
 
 
-def stale_files(repo, trees, now, describe):
+def stale_files(repo, trees, now, describe, visible):
     found = []
     for path, branch, head in trees:
+        tree = worktree_label(path)
+        owner_branch = branch if branch != "(detached)" else None
         status = repo.git("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", path=path)
         stale = []
         for entry in filter(None, status.split("\0")):
             name = entry[3:]
-            mtime = file_mtime(path / name, "D" in entry[:2], path)
-            if mtime is not None and now - mtime > 24 * HOUR:
+            mtime = file_mtime_ns(path / name, "D" in entry[:2], path)
+            if (mtime is not None and now - mtime / NANOSECONDS > 24 * HOUR
+                    and visible("stale_files", (tree, name), mtime, owner_branch)):
                 stale.append((name, mtime))
         if stale:
             oldest = min(mtime for _, mtime in stale)
-            header = describe(branch, head, now - oldest, path)
+            header = describe(branch, head, now - oldest / NANOSECONDS, path)
             names = "\n".join(f"    {label(name)}" for name, _ in sorted(stale))
             found.append(f"{header}\n{names}")
     return found
@@ -219,7 +240,7 @@ def mentioned_in_issue(branch, remote, text):
     return re.search(rf"(?<![\w./#-]){prefix}{name}(?![\w/-]|\.[\w.-])|`{name}`", text)
 
 
-def remote_work(repo, now, describe, allowlist):
+def remote_work(repo, now, describe, allowlist, visible):
     refs = repo.git("for-each-ref", "--no-merged=" + MAIN,
                     "--format=%(symref)%09%(refname)%09%(objectname)%09%(committerdate:unix)", "refs/remotes")
     fields = "headRefName,headRefOid,isCrossRepository"
@@ -265,15 +286,21 @@ def remote_work(repo, now, describe, allowlist):
         if (branch, head) in merged:
             continue
         if any(line.startswith("+") for line in repo.git("cherry", MAIN, head).splitlines()):
-            found.append(describe(f"{remote}/{branch}", head, now - timestamp))
+            name = f"{remote}/{branch}"
+            if visible("remote_branches", (name,), head, branch):
+                found.append(describe(name, head, now - timestamp))
     return found, list(parked.values())
 
 
-def check(root, allowlist_path, now, gh):
+def check(root, allowlist_path, now, gh, baseline, seed):
     repo = Repository(root, gh)
-    # Override pruning and maintenance even if enabled in the local Git config.
-    repo.git("fetch", "--no-prune", "--no-prune-tags", "--no-auto-maintenance",
-             "--no-recurse-submodules", "--no-write-fetch-head", "origin")
+    trees, missing_trees = worktrees(repo)
+    common_dir = repo.git("rev-parse", "--path-format=absolute", "--git-common-dir").removesuffix("\n")
+    baseline.load([root, Path(common_dir), *(path for path, _, _ in trees + missing_trees)])
+    if not seed:
+        # Override pruning and maintenance even if enabled in the local Git config.
+        repo.git("fetch", "--no-prune", "--no-prune-tags", "--no-auto-maintenance",
+                 "--no-recurse-submodules", "--no-write-fetch-head", "origin")
     allowlist = json.loads(allowlist_path.read_text())
     for entry in allowlist.values():
         if type(entry["issue"]) is not int or entry["issue"] < 1 or not isinstance(entry["reason"], str):
@@ -294,11 +321,10 @@ def check(root, allowlist_path, now, gh):
                 summary += f" · Orca parent {parents[path]}"
         return summary
 
-    trees, missing_trees = worktrees(repo)
     missing = [describe(branch, head, path=path) for path, branch, head in missing_trees]
-    commits = unpushed(repo, trees + missing_trees, now, describe)
-    files = stale_files(repo, trees, now, describe)
-    branches, parked = remote_work(repo, now, describe, allowlist)
+    commits = unpushed(repo, trees + missing_trees, now, describe, baseline.visible)
+    files = stale_files(repo, trees, now, describe, baseline.visible)
+    branches, parked = remote_work(repo, now, describe, allowlist, baseline.visible)
     groups = [("Missing or prunable worktrees", missing), ("Unpushed commits", commits), ("Stale files", files),
               ("Stale remote branches", branches), ("Parked", parked)]
     report = "\n\n".join(title + "\n" + "\n".join(f"  {item}" for item in items)
@@ -313,15 +339,112 @@ def record_run(path, record):
         previous = path.read_text().splitlines()[-29:]
     except FileNotFoundError:
         previous = []
+    atomic_write(path, "\n".join([*previous, json.dumps(record)]) + "\n", replace=True)
+
+
+def atomic_write(path, contents, *, replace):
+    path.parent.mkdir(parents=True, exist_ok=True)
     # Replace atomically so a reader cannot see a partial run record.
     with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as handle:
         temporary = Path(handle.name)
         try:
-            handle.write("\n".join([*previous, json.dumps(record)]) + "\n")
+            os.fchmod(handle.fileno(), 0o600)
+            handle.write(contents)
             handle.close()
-            temporary.replace(path)
+            if replace:
+                temporary.replace(path)
+            else:
+                os.link(temporary, path)
         finally:
             temporary.unlink(missing_ok=True)
+
+
+class Baseline:
+    def __init__(self, path, *, seed=False, force=False, exclusions=()):
+        self.path = path
+        self.seed = seed
+        self.force = force
+        self.exclusions = exclusions
+        self.date = None
+        self.known = {category: {} for category in BASELINE_KEYS}
+        self.seen = {category: set() for category in BASELINE_KEYS}
+        self.matched = 0
+
+    def load(self, repository_paths):
+        if any(self.path.is_relative_to(path.resolve()) for path in repository_paths):
+            raise CheckError("baseline must be outside the repository and its worktrees")
+        if self.seed:
+            if self.path.exists() and not self.force:
+                raise CheckError("baseline already exists; use --force-seed to replace it")
+            return
+        try:
+            with self.path.open() as handle:
+                data = json.load(handle)
+            if type(data["version"]) is not int or data["version"] != 1:
+                raise ValueError
+            date = datetime.strptime(data["created"], "%Y-%m-%d").date().isoformat()
+            known = {}
+            for category, key_length in BASELINE_KEYS.items():
+                records = {}
+                for row in data[category]:
+                    if not isinstance(row, list) or len(row) != key_length + 1:
+                        raise ValueError
+                    key, value = tuple(row[:-1]), row[-1]
+                    if any(not isinstance(part, str) or not part for part in key) or key in records:
+                        raise ValueError
+                    if category == "stale_files":
+                        if type(value) is not int:
+                            raise ValueError
+                    elif not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", value):
+                        raise ValueError
+                    records[key] = value
+                known[category] = records
+            self.date, self.known = date, known
+        except FileNotFoundError:
+            self.date = "none"
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise CheckError("unreadable or invalid baseline") from error
+
+    def visible(self, category, key, value, branch=None):
+        self.seen[category].add(key)
+        if self.seed:
+            if branch is not None and any(
+                fnmatchcase(branch, pattern) or (category == "remote_branches" and fnmatchcase(key[0], pattern))
+                for pattern in self.exclusions
+            ):
+                return True
+            self.known[category][key] = value
+            return False
+        if self.known[category].get(key) == value:
+            self.matched += 1
+            return False
+        return True
+
+    def write(self, now):
+        date = datetime.fromtimestamp(now).date().isoformat()
+        data = {"version": 1, "created": date}
+        for category, items in self.known.items():
+            data[category] = [[*key, value] for key, value in sorted(items.items())]
+        try:
+            atomic_write(self.path, json.dumps(data, indent=2) + "\n", replace=self.force)
+        except FileExistsError as error:
+            raise CheckError("baseline already exists; use --force-seed to replace it") from error
+        except OSError as error:
+            raise CheckError("could not write the baseline") from error
+        self.date = date
+        self.matched = sum(len(items) for items in self.known.values())
+        print("Seeded baseline with " + ", ".join(
+            f"{len(items)} {category.replace('_', ' ')}" for category, items in self.known.items()
+        ))
+
+    def summary(self, completed):
+        if self.date is None:
+            return "baseline not read"
+        line = f"{self.matched} older items in the baseline dated {self.date}"
+        if completed:
+            resolved = sum(len(items.keys() - self.seen[category]) for category, items in self.known.items())
+            line += f" · {resolved} resolved"
+        return line
 
 
 def status(path, now):
@@ -338,6 +461,8 @@ def status(path, now):
     if record["exit_code"] != 2:
         summary += f" · {record['findings']} findings"
     print(summary)
+    if isinstance(record.get("baseline"), str):
+        print(record["baseline"])
     return 2 if now - timestamp.timestamp() > 26 * HOUR else 0
 
 
@@ -347,23 +472,43 @@ def main(argv=None, *, root=ROOT, allowlist=ALLOWLIST, now=None, gh=None):
         "SIM_ATLANTA_STRANDED_LOG", "~/Library/Logs/sim-atlanta-stranded-work.log",
     ), help="path to the run log")
     parser.add_argument("--status", action="store_true", help="show the last run and check its freshness")
+    parser.add_argument("--baseline", type=Path, default=os.environ.get(
+        "SIM_ATLANTA_STRANDED_BASELINE", BASELINE_PATH,
+    ), help="baseline file outside the repository")
+    parser.add_argument("--seed-baseline", action="store_true", help="save current findings as the baseline")
+    parser.add_argument("--force-seed", action="store_true", help="replace an existing baseline when seeding")
+    parser.add_argument("--exclude-branch", action="append", default=[], metavar="GLOB",
+                        help="leave matching branches and their stale files out of the seed (repeatable)")
     args = parser.parse_args(argv)
+    if (args.exclude_branch or args.force_seed) and not args.seed_baseline:
+        parser.error("--exclude-branch and --force-seed require --seed-baseline")
+    if args.status and args.seed_baseline:
+        parser.error("--status cannot be combined with --seed-baseline")
     path = args.log.expanduser()
     now = time.time() if now is None else now
     if args.status:
         return status(path, now)
 
     count, report, error = 0, "", None
+    baseline = Baseline(args.baseline.expanduser().resolve(), seed=args.seed_baseline,
+                        force=args.force_seed, exclusions=args.exclude_branch)
+    if baseline.path == path.resolve():
+        print("stranded work: baseline and run log must use different paths", file=sys.stderr)
+        return 2
     try:
-        count, report = check(root, allowlist, now, gh)
+        count, report = check(root, allowlist, now, gh, baseline, args.seed_baseline)
+        if args.seed_baseline:
+            baseline.write(now)
         code = int(count > 0)
     except CheckError as failure:
         code, error = 2, str(failure)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         code, error = 2, "unreadable repository, allowlist, or GitHub response"
+    summary = baseline.summary(code != 2)
     try:
         record_run(path, {"time": datetime.fromtimestamp(now, timezone.utc).isoformat(),
-                          "exit_code": code, "findings": count, "report": report, "error": error})
+                          "exit_code": code, "findings": count, "report": report, "error": error,
+                          "baseline": summary})
     except (OSError, ValueError):
         print("stranded work: could not write the run log", file=sys.stderr)
         code = 2
@@ -371,6 +516,7 @@ def main(argv=None, *, root=ROOT, allowlist=ALLOWLIST, now=None, gh=None):
         print(f"stranded work: {error}", file=sys.stderr)
     if code == 1 and report:
         print(report)
+    print(summary)
     return code
 
 

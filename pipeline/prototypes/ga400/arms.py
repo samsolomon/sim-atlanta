@@ -50,6 +50,115 @@ THICK, TALL = .45, .95           # a beam's width and depth. The returns lie in 
 POST, POSTS = .8, 24             # its inner girder's columns, estimated: width, and most metres between two
 
 
+# Where a street leaves the drawn area it comes down to the ground and takes on the look of the ground paint that carries
+# on from it. Each end: the axis its edge lies across (0 is x, 1 is z), the edge, the way in, where along the edge its two
+# roadways lie, how far each tread stands above the ground just outside (measured), and the level there.
+ENDS = [(0, 1893, 1, (-10862, -10839), (.37, .48), 294.3), (0, 2150, -1, (-10950, -10927), (.31, .33), 291.8),
+        (1, -10302, -1, (2151, 2167), (.30, .31), 304.3), (1, -10510, 1, (2300, 2319), (.31, .34), 301.6)]
+DOWN, CLEAR, ASIDE, INTO = 20, .06, 40, 60      # over this many metres its height, lines and asphalt all change, to this far above
+# the ground. This far beside the roadways and into the area a face is still the end's. At the eastern Lenox approach carry lines along the narrowing road.
+SOFT = (28, 29, 34)                   # #5d5f66, the painted streets in tile_paving.py, as the packs hold a colour
+
+
+def blend(c):
+    """Whether a colour is asphalt on its way to SOFT. Used within DOWN of an edge and nowhere else; strip_road.py and
+    road-indices.mjs keep the same."""
+    c = np.asarray(c)
+    r, g, b = (c[..., k].astype(int) for k in range(3))
+    return (c != decks.ROAD).any(-1) & (r >= 23) & (r <= SOFT[0]) & (g-r >= 1) & (g-r <= 2) & (b-g >= 4) & (b-g <= 5)
+
+
+def grey(c):
+    """A line's colour, one step greyer where it would pass for that asphalt."""
+    c = np.array(c)
+    c[..., 2] = np.where(blend(c), c[..., 1]+3, c[..., 2])
+    return c
+
+
+def end_at(q):
+    """The street end a face lies near, in City's heights, or None."""
+    m = q.mean(0)
+    for e in ENDS:
+        axis, edge, way, along, _, level = e
+        d, o = (m[[0, 2]][axis]-edge)*way, m[[2, 0]][axis]
+        if -2 < d < INTO and along[0]-ASIDE < o < along[1]+ASIDE and abs(m[1]+BASE-level) < 2.5:
+            return e
+
+
+def inward(e, p):
+    """Metres into the drawn area from its edge."""
+    return np.maximum((p[:, [0, 2]][:, e[0]]-e[1])*e[2], 0)
+
+
+def slit(t, s):
+    """A triangle or convex ribbon cut where s is 0."""
+    s = np.where(abs(s) < .05, 0, s)        # a corner beside the cut is on it, or a neighbour that is not cut leaves a hair of a gap
+    if (s > -.05).all() or (s < .05).all():
+        return [t]
+    out = []
+    for side in (1, -1):
+        ring = []
+        for i in range(len(t)):
+            j = (i+1) % len(t)
+            if s[i]*side >= 0:
+                ring.append(t[i])
+            if s[i]*s[j] < 0:
+                a, b = (i, j) if s[i] < s[j] else (j, i)        # the same way round for both sides
+                ring.append(t[a]+(t[b]-t[a])*s[a]/(s[a]-s[b]))
+        out += [np.array([ring[0], ring[k], ring[k+1]]) for k in range(1, len(ring)-1)]
+    return out
+
+
+def lowered(e, x, z, over=0):
+    """How far down a point comes near an edge, `over` metres more for what stands on the road."""
+    p = np.array([[x, 0, z]])
+    return float((np.clip(1-inward(e, p)/DOWN, 0, 1)*(np.interp((z, x)[e[0]], e[3], e[4])-CLEAR+over))[0])
+
+
+def run_out(faces):
+    """Brings each street down to the ground before the edge. Heights go by place alone, so no gap opens."""
+    out = []
+    for q, col in faces:
+        e = end_at(q)
+        if e is None:
+            out.append((q, col))
+            continue
+        flat = lambda t: abs(np.cross(t[1]-t[0], t[2]-t[0])[1]) > .8*np.linalg.norm(np.cross(t[1]-t[0], t[2]-t[0]))
+        # Cut a narrow paint ribbon before triangulating it. Cutting the diagonal too
+        # adds two triangles to the same stripe and consumes the near-square budget.
+        ribbon = tuple(col) in (decks.WHITE, decks.YELLOW) or tuple(col) == decks.CONCRETE and flat(q)
+        some = [q] if len(q) == 3 or ribbon else [q[[0, 1, 2]], q[[0, 2, 3]]]
+        # A short dash can follow the fold in one piece when the largest possible
+        # interpolation error at the break is below a single 2.5 cm packet step.
+        d = inward(e, q)-DOWN
+        a, b = max(0, -d.min()), max(0, d.max())
+        if not ribbon or a*b*(max(e[4])-CLEAR) > .025*DOWN*(a+b):
+            some = [p for t in some for p in slit(t, inward(e, t)-DOWN)]
+        for t in some:
+            t = t.copy()
+            near = np.clip(1-inward(e, t)/DOWN, 0, 1)
+            lip = np.interp(t[:, [2, 0]][:, e[0]], e[3], e[4])
+            # A sidewalk and the top of its kerb come down on the road as well.
+            over = np.ones(len(t)) if tuple(col) == decks.WALK else (t[:, 1] > t[:, 1].mean()) if tuple(col) == decks.CONCRETE and not flat(t) else np.zeros(len(t))
+            t[:, 1] -= near*(lip-CLEAR+over*decks.KERB)
+            out.append((t, col))
+    return out
+
+
+def tones(p, col, up):
+    """Colours of a face's corners: near an edge the road turns into its paint, and its lines and kerbs into the road."""
+    plain = np.tile(col, (len(p), 1))
+    if not up or tuple(col) not in (decks.ROAD, decks.WHITE, decks.YELLOW, decks.CONCRETE) or (e := end_at(p)) is None:
+        return plain
+    eye = lambda a, b, t: np.rint(((1-t)*(np.array(a)/255)**(1/2.2)+t*(np.array(b)/255)**(1/2.2))**2.2*255).astype(int)
+    d = inward(e, p)[:, None]
+    road = eye(SOFT, decks.ROAD, np.clip(d/DOWN, 0, 1))
+    if tuple(col) == decks.ROAD:
+        return road
+    t = np.clip(d/DOWN, 0, 1)
+    return grey(eye(road, plain, t*t*(3-2*t)))
+
+
 def right(way):
     return np.c_[-way[:, 1], way[:, 0]]
 
@@ -291,18 +400,24 @@ class Streets:
             at = self.lanes[k][4]
             n, half = (np.array([np.interp(s, at, v) for v in n.T]), float(np.interp(s, at, half)))
             stops.append(max(sh.get_parts(LineString([c-n*(half-.2), c+n*(half-.2)]) & self.road-self.deck.shape), key=lambda q: q.length))
-        room = self.road.buffer(.35)-self.leaving-self.deck.shape-sh.union_all([b.buffer(1) for b in stops])
+        room = self.road.buffer(.35)-self.deck.shape-sh.union_all([b.buffer(1) for b in stops])
         for line in stops:
             yield from self.ribbon(line, STOP, decks.WHITE)
         # Left of the through lanes a turn lane has one white line on its right, and they have no yellow there.
         split = {k: LineString(p+n*half[:, None]) for k, (p, n, half, *_) in self.lanes.items() if k in self.turns}
         kerb = self.road.boundary.buffer(1)
         for k, (p, n, half, count, s) in self.lanes.items():
-            free = room-sh.union_all([self.strip(o, -.25) for o in self.lanes if o != k]+[self.ramps])
+            # The eastern Lenox ends narrow over 30 m. Clipping all paint to self.leaving
+            # removed the last dashed line before it reached the 20 m colour fade.
+            opening = half.min() < half.max()-.01
+            east = k in self.ends and p[:, 0].max() >= ENDS[1][1]
+            if east:
+                half = self.ends[k]-SIDE
+            free = (room if east else room-self.leaving)-sh.union_all([self.strip(o, -.25) for o in self.lanes if o != k]+[self.ramps])
             for i in range(count+1):
                 line = LineString(p+n*(half*(2*i/count-1)+(SIDE-RIM/2)*(i == count))[:, None])
                 if 0 < i < count:
-                    if half.min() < half.max()-.01 and i == 1:
+                    if opening and i == 1:
                         continue                               # the lane that is still opening
                     runs = [sh.ops.substring(line, a, a+decks.DASH) for a in np.arange(decks.PITCH/2, line.length-decks.DASH, decks.PITCH)]
                     runs = [LineString([r.coords[0], r.coords[-1]]) for r in runs if free.contains(r) and self.road.contains(r)]

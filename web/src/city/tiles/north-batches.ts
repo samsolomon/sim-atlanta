@@ -1,8 +1,11 @@
+import { gradedCars } from './buckhead-car';
 import { Sphere, type Frustum, type Camera, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, type BufferGeometry, type Plane } from 'three';
 import { CAR_WIDTH, cq400DistantGeometry, cq400LowGeometry, cq400Material, cq400RunningGear } from '../../vignette/cq400';
 
+// Includes the roof, end bellows and the radial reach of either truck.
+const hoodRadius = 14;
 type Form = 'full' | 'distant' | 'box';
-type Car = { car: Mesh; role: number; line: string };
+type Car = { car: Mesh; role: number; line: string; hood?: Plane };
 
 export const wayTriangles = 9216;
 export const railTriangles = wayTriangles + 3*14024 + 17*1664 + 32*6*24 + 14024 + 52*2;
@@ -44,11 +47,14 @@ export function trainForms(widths: ReadonlyMap<string, number>, previous: Readon
 // compiled CQ400 program. Bodies remain the authoritative pick/follow
 // poses. Their bogies and axles each keep their own articulated matrix.
 export class NorthBatches {
+  static readonly graded = gradedCars;
+  private readonly planesForHood: Plane[] = [];
   private readonly parts = new Map<string,Mesh<InstancedBufferGeometry>>();
   private readonly colour = new Color();
   private readonly local = new Matrix4();
   private readonly cars = new Map<string, Car[]>();
   private readonly bounds = new Sphere(undefined, 12);
+  private readonly crossing = new Sphere(undefined, hoodRadius);
   private readonly gear = cq400RunningGear();
   private readonly distant: BufferGeometry;
   private readonly box?: BufferGeometry;
@@ -64,14 +70,14 @@ export class NorthBatches {
     this.cars.clear();
     for (const {geometry} of this.parts.values()) geometry.instanceCount=0;
   }
-  private batch(key:string,source:BufferGeometry,count:number): InstancedBufferGeometry {
+  private batch(key:string,source:BufferGeometry,count:number,hood?:Plane): InstancedBufferGeometry {
     const found=this.parts.get(key);
     if (found) {
       const g = found.geometry;
       if (g.instanceCount < g.attributes.railFrame.count) return g;
       // A malformed feed can exceed even the physical envelope. Keep
       // drawing into another block without touching an uploaded buffer.
-      return this.batch(key + '+', source, count);
+      return this.batch(key + '+', source, count, hood);
     }
     const g=new InstancedBufferGeometry();
     for(const [name,attr] of Object.entries(source.attributes)) g.setAttribute(name,attr);
@@ -80,7 +86,7 @@ export class NorthBatches {
     if (source === this.gear) for (const name of ['axleA','axleB'])
       g.setAttribute(name,new InstancedBufferAttribute(new Float32Array(count*9),9).setUsage(DynamicDrawUsage));
     g.instanceCount=0;
-    const m=new Mesh(g,cq400Material('#ffffff',{value:0},this.night,this.planes,true));
+    const m=new Mesh(g,cq400Material('#ffffff',{value:0},this.night,hood ? [...this.planes,hood] : this.planes,true));
     m.name='North Line '+key;
     m.frustumCulled=false;
     m.receiveShadow=true;
@@ -89,14 +95,25 @@ export class NorthBatches {
     this.parts.set(key,m);
     return g;
   }
-  add(car:Mesh,role:number,line:string) {
+  add(car:Mesh,role:number,line:string,hood?:Plane) {
     car.layers.disableAll();
     for (const part of car.children) part.layers.disableAll();
+    // Only a car within its bounding radius of a mouth needs a split
+    // batch. Keep the pose for Follow and the selected x-ray under cover.
+    if (hood) {
+      const distance = hood.distanceToPoint(car.position);
+      if (distance < -hoodRadius) return;
+      if (distance > hoodRadius) hood = undefined;
+      else if (!this.planesForHood.includes(hood)) this.planesForHood.push(hood);
+    }
     const id = car.userData.trainId;
     if (!this.cars.has(id)) this.cars.set(id, []);
-    this.cars.get(id)!.push({ car, role, line });
+    this.cars.get(id)!.push({ car, role, line, hood });
   }
-  private draw({car,role,line}: Car, form: Form) {
+  private draw({car,role,line,hood}: Car, form: Form) {
+    const batch = (key: string, source: BufferGeometry, count: number) => hood
+      ? this.batch(key + '/' + this.planesForHood.indexOf(hood), source, key === 'gear' ? 8 : 4, hood)
+      : this.batch(key, source, count);
     const colour=this.colour.set(line);
     const submit=(g:InstancedBufferGeometry,matrix:Matrix4)=>{
       const i=g.instanceCount++;
@@ -105,16 +122,16 @@ export class NorthBatches {
     };
     car.updateMatrix();
     if (form !== 'full') {
-      submit(form === 'box' ? this.batch(form, this.box!, 192) :
-        this.batch(form, this.distant, this.low ? 52*6 : 120), car.matrix);
+      submit(form === 'box' ? batch(form, this.box!, 192) :
+        batch(form, this.distant, this.low ? 52*6 : 120), car.matrix);
       return;
     }
-    submit(this.batch(role?'cab':'middle',car.geometry,this.fullSets*(role?2:4)),car.matrix);
+    submit(batch(role?'cab':'middle',car.geometry,this.fullSets*(role?2:4)),car.matrix);
     // articulate installs two pivots followed by the four axles in
     // end-to-end order. Store the first two basis vectors and translation
     // of each rigid axle. Their cross product recovers the third axis.
     for (let i = 0; i < 2 && car.children.length; i++) {
-      const g = this.batch('gear', this.gear, this.fullSets*12);
+      const g = batch('gear', this.gear, this.fullSets*12);
       const bogie = car.children[i];
       bogie.updateMatrix();
       for (let j=0; j<2; j++) {
@@ -146,7 +163,15 @@ export class NorthBatches {
     if (!this.overflow && sizes.size > 52) console.warn('North Line exceeds physical envelope', sizes.size);
     this.overflow = sizes.size > 52;
     this.forms = this.low ? lowTrainForms(sizes, this.forms) : trainForms(sizes, this.forms, selected);
-    for (const [id,cars] of this.cars) for (const car of cars) this.draw(car, this.forms.get(id)!);
+    for (const [id,cars] of this.cars) for (const entry of cars) {
+      // The Low east return must not pay a draw for a train entering
+      // a distant tunnel. These batches receive shadows but cast none.
+      if (entry.hood) {
+        entry.car.getWorldPosition(this.crossing.center);
+        if (!view.intersectsSphere(this.crossing)) continue;
+      }
+      this.draw(entry, this.forms.get(id)!);
+    }
     for (const m of this.parts.values()) {
       m.visible=m.geometry.instanceCount>0;
       for (const a of Object.values(m.geometry.attributes))
