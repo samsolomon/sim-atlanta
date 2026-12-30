@@ -15,6 +15,7 @@ import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
 import { createAtlanticArenaFar, createAtlanticArenaLab } from './landmarks/atlantic-arena';
 import { createAtlanticHotelFar, createAtlanticHotelLab } from './landmarks/atlantic-hotel';
+import { createAtlanticLoftsFar, createAtlanticLoftsLab } from './landmarks/atlantic-lofts';
 import { towerViews } from './landmarks/tower-views';
 import { createWaldorf, WALDORF_HEIGHT } from './landmarks/waldorf';
 
@@ -263,6 +264,93 @@ export const LANDMARKS = {
     build: () => {
       const night = { value: 0 };
       return { group: createAtlanticHotelFar(night), setNight(n: number) { night.value = n; } };
+    },
+  },
+  'atlantic-17th-lofts': {
+    name: '17th Street Lofts',
+    description: 'The seven-storey brick lofts on 17th Street.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-100, 55.00000000000001, 105.0], target: [0, 11, 0], fov: 34, minAspect: 1.45 },
+      Front: { pos: [0, 30.0, 160.0], target: [0, 11, 0], fov: 34, minAspect: 1.45 },
+      Side: { pos: [-160.0, 30.0, 0], target: [0, 11, 0], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [100, 60.0, -105.0], target: [0, 11, 0], fov: 34, minAspect: 1.45 },
+      Top: { pos: [0, 220.00000000000003, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
+    },
+    build: low => createAtlanticLoftsLab('lofts17', low),
+  },
+  'atlantic-17th-lofts-far': {
+    name: '17th Street Lofts · far form',
+    description: 'The distant massing.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-100, 55.00000000000001, 105.0], target: [0, 11, 0], fov: 34, minAspect: 1.45 },
+      Front: { pos: [0, 30.0, 160.0], target: [0, 11, 0], fov: 34, minAspect: 1.45 },
+      Side: { pos: [-160.0, 30.0, 0], target: [0, 11, 0], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [100, 60.0, -105.0], target: [0, 11, 0], fov: 34, minAspect: 1.45 },
+      Top: { pos: [0, 220.00000000000003, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
+    },
+    build: () => {
+      const night = { value: 0 };
+      return { group: createAtlanticLoftsFar('lofts17', night), setNight(n: number) { night.value = n; } };
+    },
+  },
+  'atlantic-district-lofts': {
+    name: 'District Lofts',
+    description: 'The brick lofts west of the 17th Street Lofts.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-120, 66.0, 126.0], target: [0, 8, 0], fov: 34, minAspect: 1.45 },
+      Front: { pos: [0, 36.0, 192.0], target: [0, 8, 0], fov: 34, minAspect: 1.45 },
+      Side: { pos: [-192.0, 36.0, 0], target: [0, 8, 0], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [120, 72.0, -126.0], target: [0, 8, 0], fov: 34, minAspect: 1.45 },
+      Top: { pos: [0, 264.0, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
+    },
+    build: low => createAtlanticLoftsLab('district', low),
+  },
+  'atlantic-district-lofts-far': {
+    name: 'District Lofts · far form',
+    description: 'The distant massing.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-120, 66.0, 126.0], target: [0, 8, 0], fov: 34, minAspect: 1.45 },
+      Front: { pos: [0, 36.0, 192.0], target: [0, 8, 0], fov: 34, minAspect: 1.45 },
+      Side: { pos: [-192.0, 36.0, 0], target: [0, 8, 0], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [120, 72.0, -126.0], target: [0, 8, 0], fov: 34, minAspect: 1.45 },
+      Top: { pos: [0, 264.0, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
+    },
+    build: () => {
+      const night = { value: 0 };
+      return { group: createAtlanticLoftsFar('district', night), setNight(n: number) { night.value = n; } };
+    },
+  },
+  'atlantic-market-blocks': {
+    name: 'Market Street blocks',
+    description: 'The two brick blocks over the shops on Market Street.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-125, 68.75, 131.25], target: [0, 10, 0], fov: 34, minAspect: 1.45 },
+      Front: { pos: [0, 37.5, 200.0], target: [0, 10, 0], fov: 34, minAspect: 1.45 },
+      Side: { pos: [-200.0, 37.5, 0], target: [0, 10, 0], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [125, 75.0, -131.25], target: [0, 10, 0], fov: 34, minAspect: 1.45 },
+      Top: { pos: [0, 275.0, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
+    },
+    build: low => createAtlanticLoftsLab('market', low),
+  },
+  'atlantic-market-blocks-far': {
+    name: 'Market Street blocks · far form',
+    description: 'The distant massing.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-125, 68.75, 131.25], target: [0, 10, 0], fov: 34, minAspect: 1.45 },
+      Front: { pos: [0, 37.5, 200.0], target: [0, 10, 0], fov: 34, minAspect: 1.45 },
+      Side: { pos: [-200.0, 37.5, 0], target: [0, 10, 0], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [125, 75.0, -131.25], target: [0, 10, 0], fov: 34, minAspect: 1.45 },
+      Top: { pos: [0, 275.0, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
+    },
+    build: () => {
+      const night = { value: 0 };
+      return { group: createAtlanticLoftsFar('market', night), setNight(n: number) { night.value = n; } };
     },
   },
 } satisfies Record<string, LandmarkEntry>;

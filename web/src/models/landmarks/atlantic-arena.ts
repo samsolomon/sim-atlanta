@@ -15,8 +15,8 @@ export const ARENA_FRAME = { origin: [-444.2, -4100] as P2, axis: [1, 0] as P2 }
 export const HALF_LENGTH = 46.6, HALF_WIDTH = 26;
 /** Where the straight side walls end, and the top of the vault. */
 export const SPRING = 7.5, CREST = 17;
-export const METAL = '#dcdedc', ROOF = '#c3c8cc', RIB = '#a9aeb2', BASE = '#55565a';
-const CANOPY = '#2f3033', DOOR = '#3f4549', LAMP = '#ffe2b0';
+export const METAL = '#dcdedc', ROOF = '#c3c8cc', RIB = '#a9aeb2', BASE = '#6c6d70';
+const CANOPY = '#85888c', DOOR = '#76838c', LAMP = '#ffe2b0';
 
 /** The vault's section: height at `u`, from -1 at the north wall to 1 at the south. */
 export const vaultAt = (u: number) => SPRING + (CREST - SPRING) * Math.max(0, 1 - Math.abs(u) ** 2.4) ** .62;
@@ -50,11 +50,21 @@ function building(shell: Shell, low: boolean) {
     else quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], color, batch);
   };
 
+  // Standing ribs are flush strips of a darker colour: raised ones ink into speckles.
+  const spacing = low ? 7.75 : 3.1, rib = low ? .3 : .18;
+  const cuts = [-L];
+  for (let x = -L + spacing; x < L - 1; x += spacing) cuts.push(x - rib / 2, x + rib / 2);
+  cuts.push(L);
+  const strips = cuts.slice(1).map((x1, i) => [cuts[i], x1, i % 2 === 1] as const);
+
   metal(() => {
-    for (const s of [-1, 1] as const) side(s, -L, L, 0, SPRING, 0, METAL);
+    for (const s of [-1, 1] as const) {
+      if (low) side(s, -L, L, 0, SPRING, 0, METAL);
+      else for (const [x0, x1, dark] of strips) side(s, x0, x1, 0, SPRING, 0, dark ? RIB : METAL);
+    }
     for (let i = 1; i < points.length; i++) {
       const [z0, y0] = points[i - 1], [z1, y1] = points[i];
-      quad([-L, y0, z0], [-L, y1, z1], [L, y1, z1], [L, y0, z0], ROOF);
+      for (const [x0, x1, dark] of strips) quad([x0, y0, z0], [x0, y1, z1], [x1, y1, z1], [x1, y0, z0], dark ? RIB : ROOF);
     }
     // End walls, sliced under the vault.
     for (const s of [-1, 1] as const) {
@@ -67,15 +77,6 @@ function building(shell: Shell, low: boolean) {
     }
   });
 
-  // Standing ribs: over the vault at both tiers, down the walls at High.
-  const spacing = low ? 7.75 : 3.1, half = low ? .14 : .09;
-  for (let x = -L + spacing; x < L - 1; x += spacing) {
-    for (let i = 1; i < points.length; i++) {
-      const [z0, y0] = points[i - 1], [z1, y1] = points[i];
-      quad([x - half, y0 + .06, z0], [x - half, y1 + .06, z1], [x + half, y1 + .06, z1], [x + half, y0 + .06, z0], RIB);
-    }
-    if (!low) for (const s of [-1, 1] as const) side(s, x - half, x + half, 0, SPRING, .05, RIB);
-  }
   if (!low) for (const s of [-1, 1] as const) {
     for (let z = -W + 3.25; z < W - 1; z += 3.25) end(s, z - .06, z + .06, 4.5, vaultAt(z / W) - .15, .05, RIB);
   }
@@ -85,17 +86,21 @@ function building(shell: Shell, low: boolean) {
   end(1, -12, -10.4, 0, 2.6, .12, DOOR);
   // Entrances on 17th Street: a flat dark canopy over glazed doors. Night lighting is estimated.
   for (const x of [8, 31]) {
-    for (let k = 0; k < 3; k++) side(-1, x - 3.3 + k * 2.3, x - 1.4 + k * 2.3, 0, 3, .08, DOOR, k === 1 ? lights : body);
+    for (let k = 0; k < 3; k++) side(-1, x - 3.3 + k * 2.3, x - 1.4 + k * 2.3, 0, 3, .08, DOOR, lights);
+    lights.quad([x - 3.6, 3.36, -W - 2.1], [x + 3.6, 3.36, -W - 2.1], [x + 3.6, 3.36, -W - .3], [x - 3.6, 3.36, -W - .3], LAMP);
     shell.prism([[x - 5, -W - 2.6], [x + 5, -W - 2.6], [x + 5, -W], [x - 5, -W]], 3.4, 3.85, CANOPY, CANOPY);
     if (!low) for (const post of [x - 4.7, x + 4.5]) shell.prism([[post, -W - 2.5], [post + .25, -W - 2.5], [post + .25, -W - 2.25], [post, -W - 2.25]], 0, 3.4, CANOPY, CANOPY);
   }
   // Wall lamps along both long sides and the east end.
-  for (let x = -L + 7; x < L - 4; x += low ? 19 : 9.5) {
-    for (const s of [-1, 1] as const) side(s, x - .25, x + .25, 4.1, 4.5, .12, LAMP, lights);
+  for (let x = -L + 7; x < L - 4; x += low ? 15.5 : 9.3) {
+    for (const s of [-1, 1] as const) side(s, x - .45, x + .45, 4.1, 4.75, .12, LAMP, lights);
   }
-  for (const z of [-18, 0, 18]) end(1, z - .25, z + .25, 4.7, 5.1, .14, LAMP, lights);
+  for (const z of [-18, 0, 18]) end(1, z - .45, z + .45, 4.7, 5.4, .14, LAMP, lights);
   // The round plate the team badge hangs on, left blank.
-  end(1, -2.4, 2.4, 10.4, 15, .1, BASE);
+  for (let i = 0; i < 8; i++) {
+    const at = (k: number) => [L + .1, 12.6 + 2.4 * Math.sin(k * Math.PI / 4), 2.4 * Math.cos(k * Math.PI / 4)];
+    body.tri([L + .1, 12.6, 0], at(i), at(i + 1), '#8f9296');
+  }
 }
 
 export function createAtlanticArena(low: boolean) {

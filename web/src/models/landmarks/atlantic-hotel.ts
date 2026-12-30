@@ -12,8 +12,8 @@ import type { VBuilding } from '../../vignette/world';
  */
 export const HOTEL_FRAME = { origin: [-629.5, -4092.8] as P2, axis: [1, 0] as P2 };
 export const GROUND = 5.6, PITCH = 3.4, FLOORS = 5, ROOF = GROUND + PITCH * FLOORS + .2, PARAPET = 24, WING = 6;
-export const BRICK = '#777a80', TAN = '#c8bda6', PALE = '#d9d6cd', GLASS = '#647688', BLUE = '#4f7fbd';
-const FRAME = '#e6e3da', DARK = '#35383d', ROOFING = '#9c9a94', LAMP = '#ffdca6';
+export const BRICK = '#a3a4a4', TAN = '#d8cfba', PALE = '#d9d6cd', GLASS = '#8598a8', BLUE = '#6f9bd0';
+const FRAME = '#e6e3da', DARK = '#5a5d62', ROOFING = '#9c9a94', LAMP = '#ffdca6';
 
 const local = ([x, z]: P2): P2 => [x - HOTEL_FRAME.origin[0], z - HOTEL_FRAME.origin[1]];
 /** The six-storey outline from the two OSM parts, without the low wing in the middle of the east side. */

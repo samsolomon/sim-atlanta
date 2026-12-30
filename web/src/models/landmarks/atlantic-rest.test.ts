@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { createLandmarkScene, type LandmarkKind } from '../landmark-scene';
 import { createAtlanticArena, CREST, HALF_LENGTH, HALF_WIDTH, SPRING, vaultAt } from './atlantic-arena';
 import { createAtlanticHotel, PARAPET, WING } from './atlantic-hotel';
+import { createAtlanticLofts, loftParts, type LoftsId } from './atlantic-lofts';
 
-const BUDGETS: [LandmarkKind, number, number][] = [['atlantic-arena', 900, 4_500], ['atlantic-hotel', 1_500, 7_500]];
+const BUDGETS: [LandmarkKind, number, number][] = [['atlantic-arena', 900, 4_500], ['atlantic-hotel', 1_500, 7_500],
+  ['atlantic-17th-lofts', 1_800, 9_000], ['atlantic-district-lofts', 1_500, 7_500], ['atlantic-market-blocks', 2_500, 12_000]];
 
 describe.each(BUDGETS)('%s in the Model Lab', (id, lowMax, highMax) => {
   it('stays inside its budgets, in two draws, with a one-draw far form', () => {
@@ -15,7 +17,7 @@ describe.each(BUDGETS)('%s in the Model Lab', (id, lowMax, highMax) => {
     expect(high.triangles).toBeLessThanOrEqual(Math.min(highMax, low.triangles * 5));
     const far = createLandmarkScene(`${id}-far` as LandmarkKind, true);
     expect(far.draws).toBe(1);
-    expect(far.triangles).toBeLessThan(150);
+    expect(far.triangles).toBeLessThan(400);
     for (const model of [low, high, far]) model.dispose();
   });
 
@@ -62,5 +64,20 @@ describe('the hotel', () => {
     // City (-620, -4095) is in the wing, (-640, -4095) in the main block.
     expect(roofAt(group, 9.5, -2.2)).toBeCloseTo(WING, 2);
     expect(roofAt(group, -10.5, -2.2)!).toBeGreaterThan(PARAPET - 2);
+  });
+});
+
+describe.each(['lofts17', 'district', 'market'] as LoftsId[])('%s roofs', id => {
+  it('stands each part at its surveyed height', () => {
+    const { group } = createAtlanticLofts(id, true);
+    const parts = loftParts(id);
+    const tallest = Math.max(...parts.map(p => p.h));
+    const box = new Box3().setFromObject(group);
+    expect(box.min.y).toBeCloseTo(0, 2);
+    expect(box.max.y).toBeCloseTo(tallest, 2);
+    for (const p of parts) {
+      const x = p.ring.reduce((a, q) => a + q[0], 0) / p.ring.length, z = p.ring.reduce((a, q) => a + q[1], 0) / p.ring.length;
+      expect(roofAt(group, x, z)!).toBeGreaterThan(p.h - .7);
+    }
   });
 });
