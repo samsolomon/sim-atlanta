@@ -110,9 +110,19 @@ export interface PhippsSite {
   floor: number;
   /** East edge of the parking deck, clear of the mapped tower inside the lab's rectangle. */
   deckEast: number;
+  /** Writes the garage roof's parked cars into the near form, in place of the Lab's boxes. */
+  roofCars(body: Builder): void;
+}
+/** The parking deck: its south-west corner, its far row and its roof. The east edge is the caller's. */
+export const PHIPPS_DECK = { west: -184, near: 40, far: 124, top: 9 };
+/** Deck light poles, as [u, v]. */
+export function phippsDeckLamps(deckEast: number) {
+  const at: P2[] = [];
+  for (let u = -172; u < deckEast - 4; u += 30) for (let v = 52; v < 116; v += 30) at.push([u, v]);
+  return at;
 }
 
-function instances(low: boolean, deckEast: number, pools: boolean) {
+function instances(low: boolean, deckEast: number, city: boolean) {
   const random = rng(3500);
   const list: Placed[] = [];
   // Roof plant on the mall, away from the rooflights.
@@ -129,15 +139,15 @@ function instances(low: boolean, deckEast: number, pools: boolean) {
   }
   // Plant and terrace furniture on the new roofs.
   for (const [u, v, w, h, d] of [[-92, -62, 16, 2.6, 8], [-70, -46, 10, 3.4, 9], [-152, -80, 9, 2.4, 10], [-116, -4, 9, 3, 7]]) {
-    if (pools && u === -116) continue;
+    if (city && u === -116) continue;
     const top = u > -105 && v < -30 ? TOWER_TOPS.onePhipps - 4 : u < -140 ? TOWER_TOPS.nobu : TOWER_TOPS.fitness;
     list.push({ u, y: top + h / 2, v, size: [w, h, d], colour: '#a9aaa4' });
   }
   // Deck light poles.
-  const lamps: Placed[] = [];
-  for (let u = -172; u < deckEast - 4; u += 30) for (let v = 52; v < 116; v += 30) lamps.push({ u, y: 12.5, v, size: [.3, 7, .3], colour: '#55595c' });
+  const lamps = phippsDeckLamps(deckEast).map(([u, v]): Placed => ({ u, y: 12.5, v, size: [.3, 7, .3], colour: '#55595c' }));
   list.push(...lamps);
-  if (!low) {
+  // City parks real cars here instead.
+  if (!low && !city) {
     const cars = ['#e7e8e6', '#262a2e', '#8d949a', '#a4453d', '#3d5f86', '#c9c7bf'];
     for (let v = 48; v < 118; v += 17) for (let u = -176; u < deckEast - 6; u += 2.9) {
       if (random() > .22) continue;
@@ -286,8 +296,11 @@ export function createPhippsPlaza(low: boolean, far = false, site?: PhippsSite) 
     const sill = Math.max(ground(a, b), ground(c, d)) + .4, head = Math.min(sill + 2.6, 3.1);
     if (head - sill > 1) facade([a, b], [c, d], sill, head, 1, low ? 5 : 3.5, .82, .9, storefront, .75);
   }
-  deck(body, lights, ground, rect(-184, 40, deckEast, 124), 9);
-  if (site) phippsStreet(body, lights, ground);
+  deck(body, lights, ground, rect(PHIPPS_DECK.west, PHIPPS_DECK.near, deckEast, PHIPPS_DECK.far), PHIPPS_DECK.top);
+  if (site) {
+    phippsStreet(body, lights, ground);
+    site.roofCars(body);
+  }
 
   const units = instances(low, deckEast, !!site);
   for (const { u, v } of units.lamps) {
