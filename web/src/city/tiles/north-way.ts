@@ -342,7 +342,8 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   function submit() {
     g.setDrawRange(first, (r16 ? northCount : g.index!.count) - first);
   }
-  if (sleepers) submit();
+  // Keep a finite baseline on Low as well as High before the first detail swap.
+  submit();
   function freightDetail(x: number, z: number, distance: number) {
     if (!sleepers) return;
     if (distance > 1200) {
