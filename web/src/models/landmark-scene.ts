@@ -1,4 +1,6 @@
 import { Group, InstancedMesh, Mesh } from 'three';
+import { ATLANTA_PLAZA_HEIGHT, createAtlantaPlaza, createMonarchTower, createResurgensPlaza, createTowerPlace,
+  MONARCH_HEIGHT, RESURGENS_HEIGHT, TOWER_PLACE_HEIGHT } from './landmarks/buckhead-offices';
 import { createArmourShop } from './landmarks/armour-shop';
 import { BUCKHEAD_GRAND_HEIGHT, createBuckheadGrand } from './landmarks/buckhead-grand';
 import { createParamount, PARAMOUNT_HEIGHT } from './landmarks/paramount';
@@ -24,6 +26,11 @@ interface LandmarkEntry {
   /** A site too big for the default lab light: fit the camera depth and shadows to its bounds. */
   wide?: boolean;
   build(low: boolean): { group: Group; setNight(night: number): void };
+}
+
+/** Tower views for plans too wide to shrink with a narrow stage. */
+function wideViews(height: number, photo: Parameters<typeof towerViews>[1]) {
+  return Object.fromEntries(Object.entries(towerViews(height, photo)).map(([name, view]) => [name, { ...view, minAspect: 1.45 }]));
 }
 
 export const LANDMARKS = {
@@ -204,6 +211,30 @@ export const LANDMARKS = {
     description: 'The glass slab with a bowed end, a sloped roof and a white steel frame at 3338 Peachtree.',
     views: towerViews(BUCKHEAD_GRAND_HEIGHT, { bearing: 355, tilt: .55, range: 2.6 }),
     build: createBuckheadGrand,
+  },
+  'atlanta-plaza': {
+    name: 'Atlanta Plaza',
+    description: 'The dark glass slab with a stepped end at 950 East Paces Ferry Road.',
+    views: wideViews(ATLANTA_PLAZA_HEIGHT, { bearing: 115, tilt: .45, range: 2.5 }),
+    build: createAtlantaPlaza,
+  },
+  'tower-place-100': {
+    name: 'Tower Place 100',
+    description: 'The eight-sided glass tower with saw-toothed faces at 3340 Peachtree.',
+    views: wideViews(TOWER_PLACE_HEIGHT, { bearing: 200, tilt: .5, range: 2.4 }),
+    build: createTowerPlace,
+  },
+  'monarch-tower': {
+    name: 'Monarch Tower',
+    description: 'The granite office tower with a colonnade crown at 3424 Peachtree.',
+    views: wideViews(MONARCH_HEIGHT, { bearing: 75, tilt: .55, range: 2.6 }),
+    build: createMonarchTower,
+  },
+  'resurgens-plaza': {
+    name: 'Resurgens Plaza',
+    description: 'The pale stone tower on its parking podium at 945 East Paces Ferry Road.',
+    views: wideViews(RESURGENS_HEIGHT, { bearing: 165, tilt: .6, range: 2.8 }),
+    build: createResurgensPlaza,
   },
 } satisfies Record<string, LandmarkEntry>;
 
