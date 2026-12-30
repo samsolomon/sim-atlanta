@@ -54,7 +54,10 @@ class PlainDeckTest(unittest.TestCase):
         tops = [t for t in self.tri.values()]
         rim = np.concatenate(tops).reshape(-1, 9)
         rim = rim[(rim[:, 6] == 23) & (abs(rim[:, 2]+6500) < .03)]
-        self.assertGreaterEqual(len(np.unique(rim[:, 0])), 4)
+        join = json.loads((PLAIN.parent/'i85-join.json').read_text())
+        expected = sorted(x for way in join['ways'].values() for x in way['edge']['tread'])
+        np.testing.assert_allclose(np.unique(rim[:, 0]), expected, atol=.013, rtol=0)
+        np.testing.assert_allclose(rim[:, 2], join['z'], atol=.013, rtol=0)
         for x, y, z in np.unique(rim[:, :3], axis=0):
             near = road.reshape(-1, 3)
             d = np.hypot(near[:, 0]-x, near[:, 2]-z)

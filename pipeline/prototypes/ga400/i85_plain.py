@@ -214,6 +214,8 @@ def build(world):
                          *(round(float(127*q)) for q in n), *c]
         out['idx'] += [at, at+1, at+2, at, at+2, at+3]
 
+    join = json.loads((HERE/'i85-join.json').read_text())
+    rims = {w['run']: w['edge']['tread'] for w in join['ways'].values()}
     both = {road: Line(road) for road in DASH}
     for road, dash in DASH.items():
         line = both[road]
@@ -223,6 +225,15 @@ def build(world):
         high = raised(line, ground, max(ends[0]), min(ends[1]))
         rows = stations(line, high)
         before = count()
+
+        def edge(s, side, more=0, up=TREAD):
+            # The sharp kit clips a curved road. Its section differs from our
+            # straight panel, especially the west shoulder on the southbound.
+            q = line.at(s, side, more, up)
+            k = 0 if side < 0 else 1
+            if s == rows[0][k]:
+                q[:2] += np.array([rims[road][k], SEAM])-line.at(s, side)[:2]
+            return q
 
         def tall(s):
             """The barrier's height over the tread, 0 on the ground."""
@@ -243,15 +254,15 @@ def build(world):
             first = 12*np.floor((min(a)-dash)/12)+dash
             corner = []
             for s, side in ((a[0], -1), (b[0], -1), (b[1], 1), (a[1], 1)):
-                corner.append((line.at(s, side), mark(line.lanes(s), side == line.median, round(2*(s-first)))))
+                corner.append((edge(s, side), mark(line.lanes(s), side == line.median, round(2*(s-first)))))
             quad(*zip(*(corner if normal([c[0] for c in corner])[1] > 0 else corner[::-1])))
             for k, side in ((0, -1), (1, 1)):
                 t0, t1 = closed(a[k], side), closed(b[k], side)
                 if not t0 and not t1:
                     continue
                 under = lambda t: TREAD+(UNDER-TREAD)*t/(TOP-TREAD)
-                face = [line.at(a[k], side, THICK, under(t0)), line.at(b[k], side, THICK, under(t1)),
-                        line.at(b[k], side, -THICK, TREAD+t1), line.at(a[k], side, -THICK, TREAD+t0)]
+                face = [edge(a[k], side, THICK, under(t0)), edge(b[k], side, THICK, under(t1)),
+                        edge(b[k], side, -THICK, TREAD+t1), edge(a[k], side, -THICK, TREAD+t0)]
                 away = (line.at(a[k], side)-line.at(a[k]))[[0, 2, 1]]
                 quad(face if normal(face)@away > 0 else face[::-1], [SIDE]*4)
                 sides += 2
