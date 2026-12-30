@@ -42,7 +42,8 @@ export function createRealm(low: boolean) {
   }
   bands(t, REALM_PODIUM, PODIUM - 1.2, PODIUM, 2, 1.2, white, .35);
   // The curved glass atrium in front, with its mullion fins and entry canopy.
-  const atrium = at([[-17, DEEP + 2], [17, DEEP + 2], [17, 26], [8, 29.5], [0, 30.5], [-8, 29.5], [-17, 26]]);
+  // It bows a few metres past the outline's long face, as the glass front does in the photographs.
+  const atrium = at([[-17, DEEP + 1], [17, DEEP + 1], [17, 15], [8, 17.6], [0, 18.4], [-8, 17.6], [-17, 15]]);
   prism(atrium, -.5, 21, '#7fb4c4', '#8d989a');
   edges(atrium).forEach((face, i) => {
     if (i === 0) return;
@@ -51,7 +52,7 @@ export function createRealm(low: boolean) {
     lit(t, face, 0, 21, cols, low ? 3 : 6, .86, '#7fb4c4', .35);
   });
   bands(t, atrium, 6.5, 21, 7.2, .35, white, .14);
-  prism(at(rectangle(-6, 29, 6, 35)), 6, 6.5, '#9fb4bc', '#9fb4bc');
+  prism(at(rectangle(-6, 17, 6, 22)), 6, 6.5, '#9fb4bc', '#9fb4bc');
 
   prism(SHAFT, PODIUM, ROOF, glass, shade);
   const faces = edges(SHAFT);
@@ -71,8 +72,7 @@ export function createRealm(low: boolean) {
     const pylon = at(rectangle(side * HALF - 2.4, -DEEP - 1.2, side * HALF + 2.4, DEEP + .6));
     prism(pylon, -.5, REALM_HEIGHT - 4, white, shade);
     for (const face of edges(pylon)) {
-      if (span(face) < 8) continue;
-      patch(t, face, .42, .56, PODIUM, REALM_HEIGHT - 8, .08, glass);
+      patch(t, face, .42, .56, PODIUM, REALM_HEIGHT - 8, .05, glass);
       lit(t, [[faceAt(face, .42, 0)[0], faceAt(face, .42, 0)[2]], [faceAt(face, .56, 0)[0], faceAt(face, .56, 0)[2]]],
         PODIUM, top, 1, low ? Math.ceil(rows / 2) : rows, .8, glass, .2);
     }

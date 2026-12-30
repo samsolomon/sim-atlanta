@@ -1,4 +1,4 @@
-import { Box3, Mesh, MeshLambertMaterial } from 'three';
+import { Box3, Mesh, MeshLambertMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene, LANDMARKS, type LandmarkKind } from '../landmark-scene';
 import { ELORA_HEIGHT, eloraFar } from './elora';
@@ -44,5 +44,27 @@ describe('the far forms', () => {
     const forms = [parkPlacePeachtreeFar, eloraFar, peachtree2828Far, realmFar].map(far => far().children[0] as Mesh);
     for (const mesh of forms) expect(mesh.geometry).toBe(forms[0].geometry);
     expect(forms[0].geometry.getAttribute('position').count / 3).toBe(12);
+  });
+});
+
+describe.each(TOWERS)('%s lit panes', id => {
+  it.each([true, false])('are not buried behind their own glass (low: %s)', low => {
+    const model = createLandmarkScene(id, low);
+    model.group.updateMatrixWorld(true);
+    const panes = (model.group.children[1] as Mesh).geometry.getAttribute('position');
+    const ray = new Raycaster();
+    let seen = 0, all = 0;
+    for (let i = 0; i < panes.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map(k => new Vector3().fromBufferAttribute(panes, i + k));
+      const normal = new Vector3().subVectors(b, a).cross(new Vector3().subVectors(c, a)).normalize();
+      const centre = a.clone().add(b).add(c).divideScalar(3);
+      ray.set(centre.addScaledVector(normal, .5), normal.clone().negate());
+      const [hit] = ray.intersectObjects(model.group.children);
+      all++;
+      if (hit && hit.object === model.group.children[1]) seen++;
+    }
+    // Balcony slabs may hide a few.
+    expect(seen / all).toBeGreaterThan(.8);
+    model.dispose();
   });
 });

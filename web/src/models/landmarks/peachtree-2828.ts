@@ -46,7 +46,8 @@ export function createPeachtree2828(low: boolean) {
   faces.forEach((face, i) => {
     // A broad blue curtain wall between two white piers that each carry a column of balconies.
     patch(t, face, .18, .82, PODIUM + .4, ROOF - 2, .1, glass);
-    const middle: [P2, P2] = [[faceAt(face, .18, 0)[0], faceAt(face, .18, 0)[2]], [faceAt(face, .82, 0)[0], faceAt(face, .82, 0)[2]]];
+    // The panes stand just in front of the curtain wall, or it would hide them.
+    const middle: [P2, P2] = [[faceAt(face, .18, 0, .09)[0], faceAt(face, .18, 0, .09)[2]], [faceAt(face, .82, 0, .09)[0], faceAt(face, .82, 0, .09)[2]]];
     lit(t, middle, PODIUM, top, low ? 3 : 7, low ? Math.ceil(rows / 2) : rows, .8, glass, low ? .1 : .13);
     for (let y = PODIUM + FLOOR; y < ROOF - 2; y += FLOOR * (low ? 3 : 1)) patch(t, face, .18, .82, y, y + .18, .13, '#8fa9bb');
     if (!low) for (let k = 1; k < 7; k++) patch(t, face, .18 + .64 * k / 7 - .002, .18 + .64 * k / 7 + .002, PODIUM + .4, ROOF - 2, .13, '#8fa9bb');
