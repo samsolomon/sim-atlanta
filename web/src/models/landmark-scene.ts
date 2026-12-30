@@ -10,7 +10,7 @@ import { createBigFish } from './landmarks/big-fish';
 import { createBuckheadLibrary } from './landmarks/buckhead-library';
 import { createBuckheadTheatre } from './landmarks/buckhead-theatre';
 import {
-  CONCORDE_HEIGHT, createConcorde, createOaks, createPhippsTower, createPinnacle, OAKS_HEIGHT, PHIPPS_TOWER_HEIGHT, PINNACLE_HEIGHT,
+  CONCORDE_HEIGHT, createConcorde, createGallery, createGrandview, createHuntley, createOaks, GALLERY_HEIGHT, GRANDVIEW_HEIGHT, HUNTLEY_HEIGHT, createPhippsTower, createPinnacle, OAKS_HEIGHT, PHIPPS_TOWER_HEIGHT, PINNACLE_HEIGHT,
 } from './landmarks/buckhead-more';
 import { createSovereign } from './landmarks/sovereign';
 import { createStRegis } from './landmarks/st-regis';
@@ -225,6 +225,28 @@ export const LANDMARKS = {
     description: 'The saw-toothed condominium tower with a steep metal roof on Pharr Court.',
     views: towerViews(CONCORDE_HEIGHT, { bearing: 220, tilt: 0.8, range: 2.4 }),
     build: createConcorde,
+  },
+  'gallery': {
+    name: 'Gallery',
+    description: 'The stone and blue glass condominium tower at 2795 Peachtree.',
+    views: towerViews(GALLERY_HEIGHT, { bearing: 220, tilt: .75, range: 2.4 }),
+    build: createGallery,
+  },
+  'huntley': {
+    name: 'The Huntley Buckhead',
+    description: 'The bent apartment tower at 1000 Park Avenue.',
+    views: {
+      ...towerViews(HUNTLEY_HEIGHT, { bearing: 130, tilt: .75, range: 2.4 }),
+      // Higher than the shared Top: this plan is wide for its height.
+      Top: { pos: [HUNTLEY_HEIGHT * .02, HUNTLEY_HEIGHT * 3.1, HUNTLEY_HEIGHT * .001], target: [0, HUNTLEY_HEIGHT * .3, 0], fov: 32 },
+    },
+    build: createHuntley,
+  },
+  'grandview': {
+    name: 'The Grandview',
+    description: 'The tan condominium tower with a twin gabled crown on Lakeside Drive.',
+    views: towerViews(GRANDVIEW_HEIGHT, { bearing: 200, tilt: .75, range: 2.4 }),
+    build: createGrandview,
   },
   'buckhead-grand': {
     name: 'Buckhead Grand',

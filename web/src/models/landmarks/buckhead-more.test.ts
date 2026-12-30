@@ -2,7 +2,7 @@ import { Box3, Mesh, MeshLambertMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene, type LandmarkKind } from '../landmark-scene';
 import {
-  CONCORDE_HEIGHT, concordeFar, OAKS_HEIGHT, oaksFar, PHIPPS_TOWER_HEIGHT, phippsTowerFar, PINNACLE_HEIGHT, pinnacleFar,
+  CONCORDE_HEIGHT, concordeFar, OAKS_HEIGHT, oaksFar, PHIPPS_TOWER_HEIGHT, phippsTowerFar, PINNACLE_HEIGHT, pinnacleFar, GALLERY_HEIGHT, galleryFar, GRANDVIEW_HEIGHT, grandviewFar, HUNTLEY_HEIGHT, huntleyFar,
 } from './buckhead-more';
 
 const TOWERS: [LandmarkKind, number, typeof concordeFar][] = [
@@ -10,6 +10,9 @@ const TOWERS: [LandmarkKind, number, typeof concordeFar][] = [
   ['pinnacle', PINNACLE_HEIGHT, pinnacleFar],
   ['oaks-buckhead', OAKS_HEIGHT, oaksFar],
   ['concorde', CONCORDE_HEIGHT, concordeFar],
+  ['gallery', GALLERY_HEIGHT, galleryFar],
+  ['huntley', HUNTLEY_HEIGHT, huntleyFar],
+  ['grandview', GRANDVIEW_HEIGHT, grandviewFar],
 ];
 
 describe.each(TOWERS)('%s in the Model Lab', (id, height, far) => {

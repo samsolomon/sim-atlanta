@@ -1,9 +1,9 @@
 import { surfaces } from '../../materials';
 import type { P2 } from '../../vignette/geom';
-import { bands, edges, farTower, finishTower, lit, patch, rectangle, span, strips, taper, towerShell, turned, type Tower } from './tower-kit';
+import { balconies, bands, edges, farTower, finishTower, lit, patch, rectangle, span, strips, taper, towerShell, turned, type Tower } from './tower-kit';
 
 /**
- * Four Buckhead towers: Phipps Tower, The Pinnacle, The Oaks and The Concorde. Metres east and south of
+ * Seven Buckhead towers: Phipps Tower, The Pinnacle, The Oaks, The Concorde, Gallery, The Huntley and The Grandview. Metres east and south of
  * each tower's centre. Sources, published heights and what is estimated: docs/handoffs/lab-towers-more.md.
  */
 export const PHIPPS_TOWER_HEIGHT = 96;
@@ -187,3 +187,115 @@ export const phippsTowerFar = () => farTower('Phipps Tower', '#46596a', 46, 28, 
 export const pinnacleFar = () => farTower('The Pinnacle', '#7f9d99', 34, 44, 99);
 export const oaksFar = () => farTower('The Oaks at Buckhead', '#cbbda2', 29, 32, 96);
 export const concordeFar = () => farTower('The Concorde', '#aab2b0', 31, 31, 88);
+
+export const GALLERY_HEIGHT = 101.9;
+export const HUNTLEY_HEIGHT = 92;
+export const GRANDVIEW_HEIGHT = 102;
+
+/** Makes a plan run clockwise seen from above, as `edges` expects. */
+function clockwise(plan: P2[]): P2[] {
+  const area = plan.reduce((sum, [x, z], i) => sum + x * plan[(i + 1) % plan.length][1] - plan[(i + 1) % plan.length][0] * z, 0);
+  return area < 0 ? [...plan].reverse() : plan;
+}
+
+/** A masonry frame with windows: piers in the wall colour, glass strips, floor slabs and lit panes. */
+function framed(t: Tower, low: boolean, plan: P2[], lo: number, hi: number, o: { wall: string; glass: string; floor: number; bay: number; fill: number; occupancy: number; slab?: string; stucco?: boolean }) {
+  const roof = '#8d8b85';
+  if (low || !o.stucco) t.prism(plan, lo, hi, o.wall, roof);
+  else t.prism(plan, lo, hi, o.wall, roof, { wall: surfaces.precast({ colour: 'warm' }) });
+  const rows = Math.floor((hi - lo) / o.floor);
+  for (const face of edges(plan)) {
+    if (span(face) < 2.5) continue;
+    const cols = Math.max(1, Math.round(span(face) / (low ? o.bay * 2 : o.bay)));
+    strips(t, face, lo + .3, lo + rows * o.floor - .2, cols, o.fill, o.glass);
+    lit(t, face, lo, lo + rows * o.floor, cols, low ? Math.ceil(rows / 3) : rows, o.fill - .02, o.glass, low ? .1 : o.occupancy);
+  }
+  bands(t, plan, lo, lo + rows * o.floor, o.floor * (low ? 3 : 1), o.floor * .24, o.slab ?? o.wall, .1);
+}
+
+export function createGallery(low: boolean) {
+  const at = (x0: number, z0: number, x1: number, z1: number) => turned(rectangle(x0, z0, x1, z1), 8);
+  const octagon = (cx: number, w: number, d: number, c: number): P2[] => turned([
+    [cx - w / 2 + c, -d / 2], [cx + w / 2 - c, -d / 2], [cx + w / 2, -d / 2 + c], [cx + w / 2, d / 2 - c],
+    [cx + w / 2 - c, d / 2], [cx - w / 2 + c, d / 2], [cx - w / 2, d / 2 - c], [cx - w / 2, -d / 2 + c],
+  ], 8);
+  const main = octagon(-8, 28, 27, 6), wing = at(6, -11, 26, 11);
+  const t = towerShell('lab:gallery', 'Gallery', main, 2795);
+  const stone = '#d8d0c0', glass = '#4f7596', trim = '#ece6d9';
+  const base = at(-28, -15, 28, 15);
+  t.prism(base, -.5, 10, stone, '#8d8b85');
+  for (const face of edges(base)) strips(t, face, .8, 8.4, Math.max(2, Math.round(span(face) / (low ? 8 : 4))), .55, glass);
+  bands(t, base, 8.8, 10, 2, 1.1, trim, .35);
+  const opts = { wall: stone, glass, floor: 3.2, bay: 3.4, fill: .74, occupancy: .2, slab: trim };
+  framed(t, low, main, 10, 87, opts);
+  framed(t, low, wing, 10, 82, opts);
+  bands(t, wing, 82, 83.2, 2, 1.1, trim, .4);
+  // The stone crown steps in twice and carries slim finials.
+  bands(t, main, 86, 87.4, 2, 1.3, trim, .6);
+  framed(t, low, octagon(-8, 22, 21, 5), 87, 94, { ...opts, fill: .5 });
+  const cap = octagon(-8, 16, 15, 4);
+  t.prism(cap, 94, 97.5, stone, '#8d8b85');
+  bands(t, cap, 96.8, 97.8, 2, .9, trim, .4);
+  for (const [i, [x, z]] of cap.entries()) {
+    if (low && i % 2) continue;
+    t.body.box(.9, GALLERY_HEIGHT - 97.5, .9, x, (GALLERY_HEIGHT + 97.5) / 2, z, trim);
+  }
+  // A stack of balconies up the front.
+  balconies(t, edges(main)[4], .2, .8, 13, 84, low ? 9.6 : 3.2, 1.1, trim);
+  return finishTower(t, '#f8dca8', .7);
+}
+
+/** OSM way 887985369: the bent plan. */
+const HUNTLEY: P2[] = [[-26.5, 23.3], [-7.1, 28.4], [-3.1, 26.2], [.7, 11.6], [9.1, -1.3], [25.1, -8.7], [27.1, -12.3], [18.5, -29.5],
+  [15.1, -31.1], [-9.3, -20.2], [-21.7, -5.7], [-28, 19.5]];
+
+export function createHuntley(low: boolean) {
+  const plan = clockwise(HUNTLEY);
+  const inner = plan.map(([x, z]): P2 => [x * .86, z * .86]);
+  const t = towerShell('lab:huntley', 'The Huntley Buckhead', plan, 1000);
+  const stone = '#d5cdbb', glass = '#557b8c', trim = '#e9e4d8';
+  t.prism(plan, -.5, 9, '#c3b9a4', '#8d8b85');
+  for (const face of edges(plan)) if (span(face) > 3) strips(t, face, .6, 7.4, Math.max(1, Math.round(span(face) / (low ? 9 : 4))), .7, glass);
+  bands(t, plan, 8, 9.2, 2, 1.1, trim, .5);
+  framed(t, low, plan, 9, 82, { wall: stone, glass, floor: 3.1, bay: 3.6, fill: .72, occupancy: .2, slab: trim, stucco: true });
+  bands(t, plan, 81.4, 82.6, 2, 1, trim, .5);
+  // Balcony stacks on the long faces.
+  for (const face of edges(plan)) if (span(face) > 18) balconies(t, face, .38, .62, 12, 80, low ? 9.3 : 3.1, 1.1, trim);
+  framed(t, low, inner, 82, 88.4, { wall: stone, glass, floor: 3.1, bay: 3.6, fill: .8, occupancy: .3, slab: trim });
+  bands(t, inner, 87.8, 88.8, 2, .8, trim, 1.2);
+  t.prism(clockwise([[-12, -8], [8, -16], [14, -6], [-6, 6]]), 88.4, HUNTLEY_HEIGHT, stone, '#8d8b85');
+  return finishTower(t, '#f6dcae', .7);
+}
+
+/** OSM way 268515257, its shallow notches kept at High. */
+const GRANDVIEW: P2[] = [[25.7, -6.9], [27.3, -3], [27.3, 2.1], [25.3, 2.1], [25.3, 9], [12.6, 10.9], [12.6, 9.2], [9.5, 9.2], [9.5, 11.4],
+  [-7.3, 11.3], [-7.3, 8.8], [-10.6, 8.8], [-10.6, 10.7], [-22.9, 9], [-23.7, 1.5], [-24.9, -4.2], [-23.1, -7.7], [-14.7, -9.5], [-14.7, -7.6],
+  [-11.6, -7.6], [-11.6, -9.3], [-3, -9.2], [-3, -6.5], [5.6, -6.4], [5.7, -8.7], [13.5, -8.7], [13.5, -6.9], [20.8, -8.7], [20.8, -6.9]];
+
+export function createGrandview(low: boolean) {
+  const plan = clockwise(low ? rectangle(-24.5, -8, 26, 10) : GRANDVIEW);
+  const t = towerShell('lab:grandview', 'The Grandview', plan, 3481);
+  const stone = '#c9ad8f', glass = '#3f4a52', trim = '#e6dccb', slab = '#8d6a55';
+  const opts = { wall: stone, glass, floor: low ? 2.8 : 3.2, bay: low ? 3 : 6, fill: .66, occupancy: .2, slab };
+  t.prism(rectangle(-28, -12, 30, 14), -.5, 7, trim, '#8d8b85');
+  for (const face of edges(rectangle(-28, -12, 30, 14))) strips(t, face, .8, 5.8, Math.max(2, Math.round(span(face) / (low ? 9 : 4.5))), .6, glass);
+  framed(t, low, plan, 7, 84, opts);
+  bands(t, plan, 83, 84.4, 2, 1.3, trim, .4);
+  // The stepped crown: shoulders, then a pair of gabled towers.
+  framed(t, low, rectangle(-17, -7, 19, 8), 84, 90, opts);
+  for (const [x0, x1] of [[-10, 0], [3, 13]]) {
+    framed(t, low, rectangle(x0, -6, x1, 7), 90, 97, { ...opts, wall: trim, slab: trim });
+    const mid = (x0 + x1) / 2;
+    for (const [z, dir] of [[7, 1], [-6, -1]]) {
+      const [l, r] = dir > 0 ? [x0, x1] : [x1, x0];
+      t.body.tri([l, 97, z], [r, 97, z], [mid, GRANDVIEW_HEIGHT, z], trim);
+    }
+    t.body.quad([x0, 97, 7], [mid, GRANDVIEW_HEIGHT, 7], [mid, GRANDVIEW_HEIGHT, -6], [x0, 97, -6], '#9a9a94');
+    t.body.quad([mid, GRANDVIEW_HEIGHT, 7], [x1, 97, 7], [x1, 97, -6], [mid, GRANDVIEW_HEIGHT, -6], '#9a9a94');
+  }
+  return finishTower(t, '#f6d7a0', .7);
+}
+
+export const galleryFar = () => farTower('Gallery', '#b9c0c4', 46, 27, 90);
+export const huntleyFar = () => farTower('The Huntley Buckhead', '#c6c3b6', 46, 40, 88);
+export const grandviewFar = () => farTower('The Grandview', '#c9ad8f', 50, 19, 92);
