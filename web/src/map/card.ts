@@ -59,15 +59,14 @@ export const destination = (headsign: string, lastStopName?: string) => {
   return `${dir ? `${dir.charAt(0).toUpperCase()}${dir.slice(1).toLowerCase()} to` : 'To'} ${name}`;
 };
 
-/** Where City drew the tapped car: on the North Line open cut, whose alignment is inferred,
- * or on the Brookwood model, whose berth is inferred. Tier words live on cards, never as
- * ambient scene notes (#231). */
+/** City can infer the tapped car's track alignment or its berth at Brookwood.
+ * Tier words live on cards, never as ambient scene notes (#231). */
 export interface DrawnAt { inferredTrack?: boolean; inferredBerth?: boolean }
 // These rows sit under Position and describe City's drawing, not where the train was reported or
 // timetabled to be, so their inferred chips don't contradict a Scheduled Position.
 const drawnRows = (city: boolean, drawn: DrawnAt, row: (k: string, v: string) => string) =>
   (city && drawn.inferredBerth ? row('Drawn berth', `Brookwood Main 1 beside the island; the timetable names no track ${chip('inferred', 'inferred berth')}`) : '') +
-  (city && drawn.inferredTrack ? row('Drawn track', `North Line open cut, on an estimated alignment ${chip('inferred', 'inferred track')}`) : '');
+  (city && drawn.inferredTrack ? row('Drawn track', `Estimated alignment ${chip('inferred', 'inferred track')}`) : '');
 
 /** The chip for a crossing, freight or bus fact, worded as on train cards.
  * No tier in the data, no chip: the view never guesses one. */
