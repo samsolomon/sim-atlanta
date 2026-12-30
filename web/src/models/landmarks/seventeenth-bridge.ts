@@ -16,11 +16,16 @@ const rows = survey.rows;
 export const BRIDGE_ZERO = heights.sceneZero;
 /** City x, z and NAVD88 height that sit at the Lab origin. */
 export const BRIDGE_ORIGIN = { x: -28, z: -4184, navd88: 263 };
-export const PIER_STATIONS = [-135, -75, -22, 26, 62];
+/**
+ * The pier rows the photos show, by City x, with their shaft counts. City's loop also has rows at
+ * x −22 and 62; Street View shows open span at both (see the handoff). −75 and 26 keep City's x.
+ */
+export const PIERS = [{ x: -135, shafts: 7 }, { x: -75, shafts: 6 }, { x: 26, shafts: 6 }];
 /** City's pier loop: five bents of four columns and four flares, then a cap beam, 10 triangles each. */
 export const CITY_PIER_TRIANGLES = 5 * (4 * 2 + 1) * 10;
-/** One shaft under each of the six girders; the outer two are pulled in so their heads stay under the deck. */
-const SHAFTS = [.04, .19, .39, .6, .81, .96];
+/** Shafts across the deck; the outer two are pulled in so their heads stay under it. */
+const spread = (n: number) => n === 6 ? [.04, .19, .39, .6, .81, .96]
+  : Array.from({ length: n }, (_, i) => .04 + .92 * i / (n - 1));
 const CONCRETE = '#bcaf94', HEAD = '#c6baa0', STEEL = '#c39a34';
 
 /** Scene height of the bare earth (5 m DEM resampled every 6 m; inferred). */
@@ -50,6 +55,17 @@ function station(x: number) {
   return i - 1 + (x - previous[0]) / (next[0] - previous[0]);
 }
 
+/** A point in a bent's plane: `f` across the deck, `h` below the tread, `ds` rows along it. */
+function bentSeat(x: number) {
+  const s = station(x);
+  // The western carriageways cross the rows at a skew.
+  return (f: number, h: number, ds = 0) => deckPoint(s + (x === -75 ? .68 * (f - .5) : 0) + ds, f, h);
+}
+
+/** Centre of every proposed shaft, at tread height. */
+export const pierFeet = () => PIERS.flatMap(({ x, shafts }) => spread(shafts).map((f) => ({ x, point: bentSeat(x)(f, 0) })));
+export const SHAFT_FOOT_RADIUS = 1.15;
+
 /**
  * The proposed piers: round (octagonal; six-sided on Low) shafts, flared heads, arched caps and,
  * on High, yellow cross frames between the girders. Heights are metres below the tread.
@@ -57,11 +73,9 @@ function station(x: number) {
  */
 export function drawBridgePiers(mesh: Builder, ground: (x: number, z: number) => number | null, low: boolean) {
   const sides = low ? 6 : 8;
-  const BASE = 1.15, NECK = 1, HEAD_R = 1.5, SPRING = -4.2, CAP = -2.35, BEAM = -2.75, CROWN = -3.05;
-  for (const x of PIER_STATIONS) {
-    const s = station(x);
-    // The western carriageways cross the rows at a skew.
-    const seat = (f: number, h: number, ds = 0) => deckPoint(s + (x === -75 ? .68 * (f - .5) : 0) + ds, f, h);
+  const BASE = SHAFT_FOOT_RADIUS, NECK = 1, HEAD_R = 1.5, SPRING = -4.2, CAP = -2.35, BEAM = -2.75, CROWN = -3.05;
+  for (const { x, shafts } of PIERS) {
+    const s = station(x), seat = bentSeat(x), SHAFTS = spread(shafts), LAST = SHAFTS.length - 1;
     const ring = (c: Point, r: number): Point[] => Array.from({ length: sides }, (_, k) => {
       const t = (k + .5) / sides * Math.PI * 2;
       return [c[0] + Math.cos(t) * r, c[1], c[2] + Math.sin(t) * r];
@@ -81,10 +95,10 @@ export function drawBridgePiers(mesh: Builder, ground: (x: number, z: number) =>
     // Straight cap under the girders.
     const thick = .8, along = Math.abs(deckPoint(s + .5, .5, 0)[0] - deckPoint(s - .5, .5, 0)[0]);
     const face = (f: number, h: number, side: number) => seat(f, h, side * thick / along);
-    for (const side of [-1, 1]) mesh.quad(face(SHAFTS[0], BEAM, side), face(SHAFTS[5], BEAM, side), face(SHAFTS[5], CAP, side), face(SHAFTS[0], CAP, side), HEAD);
+    for (const side of [-1, 1]) mesh.quad(face(SHAFTS[0], BEAM, side), face(SHAFTS[LAST], BEAM, side), face(SHAFTS[LAST], CAP, side), face(SHAFTS[0], CAP, side), HEAD);
     // High's arch soffits close the underside; Low needs the flat one.
-    if (low) mesh.quad(face(SHAFTS[0], BEAM, -1), face(SHAFTS[5], BEAM, -1), face(SHAFTS[5], BEAM, 1), face(SHAFTS[0], BEAM, 1), CONCRETE);
-    for (const f of [SHAFTS[0], SHAFTS[5]]) mesh.quad(face(f, BEAM, -1), face(f, BEAM, 1), face(f, CAP, 1), face(f, CAP, -1), CONCRETE);
+    if (low) mesh.quad(face(SHAFTS[0], BEAM, -1), face(SHAFTS[LAST], BEAM, -1), face(SHAFTS[LAST], BEAM, 1), face(SHAFTS[0], BEAM, 1), CONCRETE);
+    for (const f of [SHAFTS[0], SHAFTS[LAST]]) mesh.quad(face(f, BEAM, -1), face(f, BEAM, 1), face(f, CAP, 1), face(f, CAP, -1), CONCRETE);
     for (let k = 1; k < SHAFTS.length; k++) {
       const width = Math.hypot(...[0, 2].map((i) => seat(SHAFTS[k], 0)[i] - seat(SHAFTS[k - 1], 0)[i]));
       const inset = (SHAFTS[k] - SHAFTS[k - 1]) * NECK * .6 / width;
