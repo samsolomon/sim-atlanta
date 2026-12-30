@@ -141,14 +141,22 @@ function lenoxFaces(draw: Draw, hood: boolean) {
     [5.4,-.1,[top,top,top,top]],
     [16,-1.45,[282.95,283.05,283.4,284.05]],
   ] as const;
-  const rows=rings.map(([along,centre,heights])=>
-    [-13.5,centre-4.5,centre+4.5,12].map((u,i)=>point(u,along,heights[i])));
+  // Inlay the 40 cm centre stripe rather than drawing coplanar faces.
+  // Match tile_paving's tertiary road, centre line and footway palette.
+  const palette=['#d9d3c7','#5d5f66','#d8bd79','#5d5f66','#d9d3c7'];
+  const rows=rings.map(([along,centre,h])=>{
+    const lane=(offset:number)=>point(centre+offset,along,h[1]+(h[2]-h[1])*(offset+4.5)/9);
+    // Ease the outer corners into the banks without narrowing the walks.
+    const inset=Math.abs(along)===16 ? .08 : 0;
+    return [point(-13.5+inset,along,h[0]),lane(-4.5),lane(-.2),lane(.2),
+      lane(4.5),point(12-inset,along,h[3])];
+  });
   for (let i=1;i<rows.length;i++) {
     const a=rows[i-1], b=rows[i];
-    for (let k=0;k<3;k++)
-      draw.quad(a[k],b[k],b[k+1],a[k+1],k===1 ? '#5d5f66' : '#b8b3a8');
+    for (const [k,colour] of palette.entries())
+      draw.quad(a[k],b[k],b[k+1],a[k+1],colour);
     if (i===2) continue;
-    for (const k of [0,3]) {
+    for (const k of [0,5]) {
       const foot=([x,,z]:number[])=>[x,278.8-datum,z];
       draw.quad(a[k],b[k],foot(b[k]),foot(a[k]),'#87827b');
     }
