@@ -1,7 +1,9 @@
-import type { Line, P2 } from '../../vignette/geom';
+import { Matrix4, Plane, Vector3 } from 'three';
+import { Line, type P2 } from '../../vignette/geom';
 import { NORTH_PORTAL_BACKS, RAIL_LIFT, SOUTH_HOOD_BACK } from './buckhead-bores';
 import { frames, sites } from './buckhead-stations';
-import { branches, railSection, type Branch } from './buckhead-track';
+import { branchBerths, branchGhost } from './buckhead-station-adapter';
+import { branchLine, branches, railSection, type Branch } from './buckhead-track';
 import { datum } from './station-kit';
 
 type Side = 0 | 1;
@@ -75,3 +77,57 @@ export function branchVisibility(route: Branch, side: Side, rear: P2, front: P2)
   }
   return parts;
 }
+
+/** A car is short enough to meet only one hood. The nearest back plane
+ * clips its body, both trucks and its pick segment. The board is separate
+ * so the selected outline and the camera can travel through the bore. */
+export function branchCuts() {
+  const south = new Plane(new Vector3(0, 0, 1), -SOUTH_HOOD_BACK);
+  const north = NORTH_PORTAL_BACKS.map(z => new Plane(new Vector3(0, 0, -1), z));
+  const { portals, mouth, centre, bearing, lower } = sites.lenox;
+  const angle = bearing * Math.PI / 180;
+  const axis = new Vector3(Math.sin(angle), 0, -Math.cos(angle));
+  const origin = axis.x * centre[0] + axis.z * centre[1];
+  const sw = new Plane(axis.clone().negate(), origin + portals[0] + mouth);
+  const ne = new Plane(axis, -origin - portals[1] + mouth);
+  const edges = [new Plane(new Vector3(0, 0, 1), -branches.RED[0].at(-1)![1]),
+    new Plane(new Vector3(-1, 0, 0), branches.GOLD[0].at(-1)![0])];
+
+  function hood(route: Branch, side: Side, x: number, z: number) {
+    if (z > (SOUTH_HOOD_BACK + NORTH_PORTAL_BACKS[side]) / 2) return south;
+    if (route === 'RED') return north[side];
+    const u = frames.lenox.local(x, z)[0];
+    const lenox = u < (portals[0] + portals[1]) / 2 ? sw : ne;
+    // Between the two bores use whichever cut leaves less daylight.
+    const distance = lenox.normal.x * x + lenox.normal.z * z + lenox.constant;
+    return distance < NORTH_PORTAL_BACKS[side] - z ? lenox : north[side];
+  }
+
+  // One box for the straight island. Use the same spacing and height
+  // convention as CityTrains. The plaza's bus deck is the local reference.
+  const station = branchGhost(lower);
+  const island = new Matrix4().makeRotationY(Math.atan2(axis.x, axis.z))
+    .scale(new Vector3(station.trackSpacingM! - 3.4, 1, station.lengthM))
+    .setPosition(centre[0], lower - station.depthM! + .6, centre[1]);
+  return { edges, hood, island, depth: station.depthM! };
+}
+
+/** Project on the surveyed line only. Give articulated wheelsets another
+ * car length beyond the board so a trailing bogie never piles up at its end. */
+export function branchTracks(trunk: Line[], route: Branch) {
+  return trunk.map((prefix, i) => {
+    const side = i as Side;
+    const line = branchLine(prefix, route, side);
+    const end = branchPose(route, side, line, line.length + 30);
+    const gear = new Line([...line.pts, [end.x, end.z]]);
+    return { route, side, line, gear,
+      bed: (s: number) => branchPose(route, side, line, s).bed,
+      open: (a: { x: number; z: number }, b: { x: number; z: number }) => {
+        const parts = branchVisibility(route, side, [a.x, a.z], [b.x, b.z]);
+        return parts.length === 1 && parts[0].kind === 'solid' && parts[0].from === 0 && parts[0].to === 1;
+      },
+    };
+  });
+}
+
+export const gradedCars = { branchTracks, branchCuts, branchBerths };
