@@ -86,7 +86,7 @@ export function drawBridgePiers(mesh: Builder, ground: (x: number, z: number) =>
     for (const f of [SHAFTS[0], SHAFTS[5]]) mesh.quad(face(f, BEAM, -1), face(f, BEAM, 1), face(f, CAP, 1), face(f, CAP, -1), CONCRETE);
     for (let k = 1; k < SHAFTS.length; k++) {
       const width = Math.hypot(...[0, 2].map((i) => seat(SHAFTS[k], 0)[i] - seat(SHAFTS[k - 1], 0)[i]));
-      const inset = (SHAFTS[k] - SHAFTS[k - 1]) * NECK * .8 / width;
+      const inset = (SHAFTS[k] - SHAFTS[k - 1]) * NECK * .6 / width;
       const a = SHAFTS[k - 1] + inset, b = SHAFTS[k] - inset;
       const f = (t: number) => a + (b - a) * t;
       if (low) {

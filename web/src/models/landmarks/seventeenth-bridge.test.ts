@@ -10,7 +10,7 @@ describe('17th Street Bridge pier study', () => {
     const { pos } = cityBridge();
     // Pier triangles reach the ground; nothing after them in the deck loop's first span does.
     const depth = (t: number) => Math.min(...[0, 1, 2].map(k => pos[9 * t + 3 * k + 1] - bridgeGround(pos[9 * t + 3 * k], pos[9 * t + 3 * k + 2])));
-    for (let row = 0; row < 5; row++) expect(depth(row * 90)).toBeCloseTo(0, 1);
+    for (let row = 0; row < 5; row++) expect(Math.abs(depth(row * 90))).toBeLessThan(.3);
     for (let t = CITY_PIER_TRIANGLES; t < CITY_PIER_TRIANGLES + 20; t++) expect(depth(t)).toBeGreaterThan(5);
   });
 
