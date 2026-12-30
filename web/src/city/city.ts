@@ -2311,6 +2311,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const adapter: StripHost | undefined = __CITY_STRIP__ ? bridge ?? (window as Window & { strip?: StripHost }).strip : undefined;
   const stripCamera = __CITY_STRIP__ && adapter && (!adapter.scene || adapter.scene === scene) ? new StripCamera(adapter) : undefined;
   const followHold = new FollowHold();
+  let followedWithoutR16 = false;
   const inR16 = (p: { x: number; z: number }) => {
     const r = square?.boardBounds.r16;
     return !!r && p.z >= r.minZ && p.z <= r.maxZ && p.x >= r.minX && p.x <= r.maxX;
@@ -3430,14 +3431,23 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     const frameFromPreset = options.follow?.framingRequested;
     let focus = waitForStrip ? undefined : options.follow?.frame(fix, followBounds, ts, !!motionPreference?.matches, controls.target);
+    const r16Mounted = mosaic?.areas.has('r16');
     if (!options.follow?.active) followHold.reset();
     else if (focus && mosaic) {
       // A pending car is a valid Follow fix, but its ground may still be
       // missing. Never pass that aim to the nearest-edge orbit clamp.
       const point = inR16(focus) ? pointOnBoard(focus.x, focus.z) : focus;
       const waiting = point.x !== focus.x || point.z !== focus.z;
+      // Detail can arrive while the last car still provides a valid aim
+      // south of the seam. Pace the change to the newly visible lead car
+      // even if the orbit clamp never had to hold a missing ground point.
+      if (followedWithoutR16 && r16Mounted && inR16(focus) && !frameFromPreset &&
+          Math.hypot(focus.x - controls.target.x, focus.z - controls.target.z) > 8) {
+        followHold.hold(followWall, sceneTime);
+      }
       focus = followHold.frame(controls.target, focus, followWall, sceneTime, waiting, !!frameFromPreset, options.follow, options.clockSpeed?.());
     }
+    followedWithoutR16 = !!options.follow?.active && followed?.kind === 'train' && !r16Mounted;
     if (focus) {
       glideTo = null;
       // An area that finishes loading must not pull the camera back to a remembered point.
