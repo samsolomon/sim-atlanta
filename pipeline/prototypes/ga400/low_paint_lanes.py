@@ -45,7 +45,7 @@ def build(world, raw):
     _, tri, colour = pack('mainline.json.gz')
     up = np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0])
     flat = np.abs(up[:, 1]) > .8*np.linalg.norm(up, axis=1)
-    deck = tri[flat & (colour[:, None] == np.array(lane_table.TREADS)[None]).all(2).any(1)]
+    deck = tri[flat & lane_table.tread(colour)]
     tree = sh.STRtree(sh.polygons(deck[:, :, [0, 2]]))
     mapped = [{**r, 'name': p['name']} for p, g in features(Path(raw), 'roads') if g.geom_type == 'LineString' for r in intervals(p, g)]
     near = undrawn(mapped, False)

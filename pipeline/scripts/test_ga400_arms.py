@@ -34,11 +34,34 @@ class Arms(unittest.TestCase):
                 for p in samples(sh.union_all(shapes).buffer(-.3), 2.3):
                     y = heights(self.tri, p.x, p.y)
                     want = float(s.level([[p.x, p.y]])[0])+decks.LIFT+up
+                    end = arms.end_at(np.array([[p.x, want-arms.BASE, p.y]]))
+                    want -= arms.lowered(end, p.x, p.y, up) if end else 0
                     self.assertTrue(len(y), (s.deck.name, p.x, p.y))
                     # The slope down to the deck is drawn in flat pieces, so allow it a little more.
                     self.assertLess(np.abs(y-want).min(), .15 if p.distance(s.deck.shape) < arms.SETTLE+1 else .09, (s.deck.name, p.x, p.y))
                     seen += 1
             self.assertGreater(seen, 400)
+
+    def test_a_street_comes_down_to_its_paint_where_it_ends(self):
+        # The lip was 0.30 to 0.48 m. Asphalt has the paint's colour at the edge and its own 20 m in.
+        road = (self.colour == decks.ROAD).all(1) | arms.blend(self.colour)
+        for e in arms.ENDS:
+            axis, edge, way, along, lip, _ = e
+            for o, high in zip(along, lip):
+                at = lambda d: ((edge+way*d, o) if axis == 0 else (o, edge+way*d))
+                s = min(self.streets, key=lambda s: s.area.distance(sh.Point(at(1))))
+                y = heights(self.tri[road], *at(.5))
+                self.assertLess(abs(y-(float(s.level([at(.5)])[0])+decks.LIFT-high)).min(), .13, (edge, o))
+            near = [c for t, c in zip(self.tri[road], self.colour[road]) if arms.end_at(t-(0, arms.BASE, 0)) is e and arms.inward(e, t[:1])[0] < .05]
+            self.assertTrue(near and all(tuple(c) == arms.SOFT for c in near), edge)
+
+    def test_only_a_street_end_has_the_blended_asphalt(self):
+        # Three tools take that colour for road, so nothing else may have it.
+        soft = arms.blend(self.colour)
+        self.assertGreater(soft.sum(), 50)
+        for t in self.tri[soft]-(0, arms.BASE, 0):
+            e = arms.end_at(t)
+            self.assertTrue(e is not None and arms.inward(e, t).max() <= arms.DOWN+.1, t.mean(0))
 
     def test_streets_meet_the_decks(self):
         # In the finished pack, after its rounding: both surfaces at every half metre of the edge.
