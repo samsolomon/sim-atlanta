@@ -185,3 +185,11 @@ it.skipIf(!root).each(['low','high'] as const)('seats the %s batch on the road p
     ledger.dispose();
   }
 });
+
+it('requests the Gold deck only at local distance with a published Gold leaf', () => {
+  const areas = new Map([['0/42/27',{}]]);
+  expect(approachMask(3089,-10127,250,areas)).toBe(8);
+  expect(approachMask(3089,-10127,1201,areas)).toBe(0);
+  expect(approachMask(3089,-10127,250,new Map([['0/40/30',{}]]))).toBe(0);
+  expect(approachMask(1400,-6500,250,areas)).toBe(0);
+});
