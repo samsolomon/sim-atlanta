@@ -205,7 +205,13 @@ export const LANDMARKS = {
   'phipps-tower': {
     name: 'Phipps Tower',
     description: 'The dark glass office tower with a folded crown at 3438 Peachtree.',
-    views: towerViews(PHIPPS_TOWER_HEIGHT, { bearing: 185, tilt: 0.75, range: 2.5 }),
+    views: {
+      ...towerViews(PHIPPS_TOWER_HEIGHT, { bearing: 185, tilt: 0.75, range: 2.85 }),
+      // The wide floor plate needs more room end-on on a narrow stage.
+      Side: { pos: [PHIPPS_TOWER_HEIGHT * .13, PHIPPS_TOWER_HEIGHT * .55, PHIPPS_TOWER_HEIGHT * 3], target: [0, PHIPPS_TOWER_HEIGHT * .48, 0], fov: 30 },
+      Top: { pos: [PHIPPS_TOWER_HEIGHT * .02, PHIPPS_TOWER_HEIGHT * 3, PHIPPS_TOWER_HEIGHT * .001], target: [0, PHIPPS_TOWER_HEIGHT * .3, 0], fov: 32 },
+      Front: { pos: [PHIPPS_TOWER_HEIGHT * -2.65, PHIPPS_TOWER_HEIGHT * .5, PHIPPS_TOWER_HEIGHT * .14], target: [0, PHIPPS_TOWER_HEIGHT * .48, 0], fov: 30 },
+    },
     build: createPhippsTower,
   },
   'pinnacle': {

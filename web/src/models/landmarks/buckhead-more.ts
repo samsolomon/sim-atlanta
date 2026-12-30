@@ -26,34 +26,35 @@ function glassTower(t: Tower, low: boolean, plan: P2[], lo: number, hi: number, 
   bands(t, plan, lo, hi, floor * (low ? 3 : 1), floor * .12, line, .12);
 }
 
+/** OSM way 887985370, square to its own axes: a centre block with a shorter bay at each end. */
 export function createPhippsTower(low: boolean) {
-  const at = (x0: number, z0: number, x1: number, z1: number) => turned(rectangle(x0, z0, x1, z1), -30);
-  const main = at(-12, -13, 22, 13), wing = at(-27, -10, -12, 12), bay = at(-4, 13, 14, 15.5);
+  const turn = -24.6;
+  const at = (x0: number, z0: number, x1: number, z1: number) => turned(rectangle(x0, z0, x1, z1), turn);
+  const main = at(-27, -21, 27, 21.4), west = at(-34.5, -18, -27, 17.3), east = at(27, -16, 35.5, 16.3);
   const t = towerShell('lab:phipps-tower', 'Phipps Tower', main, 3438);
   const glass = '#3f5566', dark = '#31434f', line = '#8da0ab';
   // The stone-framed base and its colonnade.
-  t.prism(at(-28, -14, 23, 16), -.5, 9, '#b9b6ae', '#8f8d88');
-  for (const face of edges(at(-28, -14, 23, 16))) strips(t, face, .5, 7.8, Math.max(2, Math.round(span(face) / (low ? 9 : 4.5))), .65, dark);
+  const base = at(-36, -23, 37, 23);
+  t.prism(base, -.5, 9, '#b9b6ae', '#8f8d88');
+  for (const face of edges(base)) strips(t, face, .5, 7.8, Math.max(2, Math.round(span(face) / (low ? 9 : 4.5))), .65, dark);
   glassTower(t, low, main, 9, 86, glass, 4, line, .2);
-  glassTower(t, low, wing, 9, 80, '#475d6d', 4, line, .2);
-  glassTower(t, low, bay, 9, 86, dark, 4, line, .2);
+  glassTower(t, low, west, 9, 80, '#475d6d', 4, line, .2);
+  glassTower(t, low, east, 9, 83, dark, 4, line, .2);
   // The folded glass crown: two raised points on the front and back, dipping between.
-  for (const [s0, z, out] of [[1, 15.5, 1], [-1, -13, -1]] as const) {
-    const [x0, x1] = s0 > 0 ? [-4, 14] : [-12, 22];
+  const p = (x: number, y: number, z: number) => { const [q] = turned([[x, z]], turn); return [q[0], y, q[1]]; };
+  for (const [x0, x1, z, out] of [[-6, 22, 21.4, 1], [-27, 27, -21, -1]] as const) {
     const mid = (x0 + x1) / 2;
-    const p = (x: number, y: number) => { const [q] = turned([[x, z]], -30); return [q[0], y, q[1]]; };
-    for (const [a, b, c] of [[p(x0, 86), p(x0, PHIPPS_TOWER_HEIGHT), p(mid, 90)], [p(x0, 86), p(mid, 90), p(x1, 86)], [p(x1, 86), p(mid, 90), p(x1, PHIPPS_TOWER_HEIGHT - 1.5)]]) {
+    for (const [a, b, c] of [[p(x0, 86, z), p(x0, PHIPPS_TOWER_HEIGHT, z), p(mid, 90, z)], [p(x0, 86, z), p(mid, 90, z), p(x1, 86, z)],
+      [p(x1, 86, z), p(mid, 90, z), p(x1, PHIPPS_TOWER_HEIGHT - 1.5, z)]]) {
       if (out > 0) t.body.tri(a, c, b, glass); else t.body.tri(a, b, c, glass);
     }
   }
-  for (const x of [-12, 22]) {
-    const [a, b] = turned([[x, -13], [x, 13]], -30);
-    const top = x < 0 ? 93 : 92;
-    // A raking fin seen from both sides.
-    t.body.tri([a[0], 86, a[1]], [a[0], top, a[1]], [b[0], 86, b[1]], glass);
-    t.body.tri([b[0], 86, b[1]], [a[0], top, a[1]], [a[0], 86, a[1]], glass);
+  // Raking fins on the ends, seen from both sides.
+  for (const [x, top] of [[-27, 93], [27, 92]] as const) {
+    t.body.tri(p(x, 86, -21), p(x, top, -21), p(x, 86, 21.4), glass);
+    t.body.tri(p(x, 86, 21.4), p(x, top, -21), p(x, 86, -21), glass);
   }
-  t.prism(at(-6, -7, 14, 5), 86, 90, '#8c9498', '#777d80');
+  t.prism(at(-12, -11, 16, 9), 86, 90, '#8c9498', '#777d80');
   return finishTower(t, '#e9e2c8', .7);
 }
 
@@ -188,7 +189,7 @@ export function createConcorde(low: boolean) {
   return finishTower(t, '#f4dcae', .7);
 }
 
-export const phippsTowerFar = () => farTower('Phipps Tower', '#46596a', 46, 28, 90);
+export const phippsTowerFar = () => farTower('Phipps Tower', '#46596a', 72, 43, 90);
 export const pinnacleFar = () => farTower('The Pinnacle', '#7f9d99', 34, 44, 99);
 export const oaksFar = () => farTower('The Oaks at Buckhead', '#cbbda2', 29, 32, 96);
 export const concordeFar = () => farTower('The Concorde', '#aab2b0', 31, 31, 88);

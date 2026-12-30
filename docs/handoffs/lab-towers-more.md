@@ -25,24 +25,25 @@ body and lit-pane meshes.
 09:59), found none of them. All eight still stand as distinct buildings in 2025 photos or aerials. Atlanta Plaza, Tower Place 100, Monarch,
 Resurgens, Park Place, Elora, 2828 Peachtree, Realm and Two and Three Alliance were left to their owners.
 
-## Triangles (the lab's counter, before shadows)
+## Model table
 
-| Model id | High | Low | Draws | Far form |
-| --- | --- | --- | --- | --- |
-| `phipps-tower` | 1,170 | 316 | 2 | 12 |
-| `pinnacle` | 1,236 | 418 | 2 | 12 |
-| `oaks-buckhead` | 1,758 | 534 | 2 | 12 |
-| `concorde` | 1,708 | 350 | 2 | 12 |
-| `grandview` | 2,282 | 586 | 2 | 12 |
-| `huntley` | 1,978 | 714 | 2 | 12 |
-| `one-alliance` | 1,312 | 408 | 2 | 12 |
-| `gallery` | 1,606 | 572 | 2 | 12 |
+High and Low are the lab's triangles before shadows. Each model is 2 draws at both tiers. Far forms
+(`…Far()`, not listed in the lab) are one 12-triangle box.
+
+| Model | OSM way | Footprint | Height | Height source | Low | High | Draws |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `phipps-tower` | [887985370](https://www.openstreetmap.org/way/887985370) | OSM, squared to a centre block and two end bays | 96 m | #1228 table (no linked source) | 364 | 1,484 | 2 |
+| `pinnacle` | [536892782](https://www.openstreetmap.org/way/536892782) | OSM, squared | 115 m | [Wikipedia](https://en.wikipedia.org/wiki/The_Pinnacle_(Atlanta)), weak: see below | 418 | 1,236 | 2 |
+| `oaks-buckhead` | [268512097](https://www.openstreetmap.org/way/268512097) (whole complex) | **estimated** 30 × 34 m, bowed end | 104 m | #1228 table (no linked source) | 534 | 1,758 | 2 |
+| `concorde` | [536721622](https://www.openstreetmap.org/way/536721622) | OSM, every bay at High | 93.5 m | [CTBUH](https://www.skyscrapercenter.com/building/the-concorde/38884) | 350 | 1,708 | 2 |
+| `grandview` | [268515257](https://www.openstreetmap.org/way/268515257) | OSM, squared to a rectangle | 102 m | [CTBUH](https://www.skyscrapercenter.com/building/the-grandview/20647) | 586 | 2,282 | 2 |
+| `huntley` | [887985369](https://www.openstreetmap.org/way/887985369) | OSM | 92 m | [CTBUH](https://www.skyscrapercenter.com/building/the-huntley-buckhead/35591), itself estimated from floors | 714 | 1,978 | 2 |
+| `one-alliance` | [536707789](https://www.openstreetmap.org/way/536707789) | OSM | 94 m | #1228 table (no linked source) | 408 | 1,312 | 2 |
+| `gallery` | [267772795](https://www.openstreetmap.org/way/267772795) | OSM, simplified to two volumes | 101.9 m | the OSM way's `height` | 572 | 1,606 | 2 |
 
 High is 2.8 to 4.9 times Low for every model, inside the 2-5x guide, and the test holds it there.
 The Concorde was 5.9x until its Low got a floor line every third floor instead of every fourth
 (290 to 350 triangles; High unchanged).
-
-The far forms (`…Far()` in the same file) are one tinted box each and are not listed in the lab.
 
 ## Heights and footprints
 
@@ -60,16 +61,12 @@ Treat 115 m as weak. The [Cousins sheet](https://web.archive.org/web/20120518145
 that Wikipedia cites gives 22 storeys and **no height**. The 2025 drone photo shows those 22 storeys,
 and reading it at 4 m a floor allows anything from about 100 to 115 m, so it does not rule out 103 m.
 
-| Tower | Built | Other figures | Footprint used |
-| --- | --- | --- | --- |
-| Phipps Tower | 96 m (the brief) | 486 ft on one weak source; 20 floors, 2010 | about 75 × 30 m turned 30°, **estimated** from aerial imagery (no OSM outline) |
-| The Pinnacle | 115 m (Wikipedia, to the crown) | OSM 90.1 m / 23 levels; 103 m discarded | OSM way 536892782, about 65 × 34 m |
-| The Oaks | 104 m (the brief) | 30 floors, 1991/92 | 30 × 34 m with a bowed end, **estimated**: OSM 268512097 outlines the whole complex |
-| The Grandview | 102 m (CTBUH) | OSM 141.1 m / 36 levels | OSM way 268515257 squared off to 51 × 20 m |
-| The Concorde | 93.5 m (CTBUH) | OSM 121 m / 31 levels | OSM way 536721622, all its saw-tooth bays at High |
-| The Huntley | 92 m (CTBUH, itself estimated) | 27 floors | OSM way 887985369 |
-| One Alliance Center | 94 m (the brief) | OSM 116 m / 30 levels; SkyscraperPage 22 floors; architect says 20 storeys | OSM way 536707789 |
-| Gallery | 101.9 m (OSM) | 26 levels, 2007 | OSM way 267772795, simplified to two volumes |
+Other published figures, not used: OSM gives The Grandview 141.1 m, The Concorde 121 m and One
+Alliance 116 m (SkyscraperPage gives One Alliance 22 floors, its architect 20 storeys).
+
+An earlier version of this handoff said Phipps Tower had no OSM outline. It does (way 887985370,
+20 levels). The first model was about 51 × 30 m from aerial imagery; it is now about 72 × 43 m on
+that outline, with new stills.
 
 Every crown, podium height, floor height, bay width, balcony depth and roof piece is **estimated** by
 eye from the photos. Podiums are simple blocks and parking decks are left out.
@@ -122,7 +119,7 @@ as ground distance, both in multiples of the model's height; target at 0.48 of t
 
 | Model id | Bearing | Tilt | Range |
 | --- | --- | --- | --- |
-| `phipps-tower` | 185° | 0.75 | 2.5 |
+| `phipps-tower` | 185° | 0.75 | 2.85 |
 | `pinnacle` | 235° | 0.75 | 2.4 |
 | `oaks-buckhead` | 335° | 0.8 | 2.4 |
 | `concorde` | 220° | 0.8 | 2.4 |
@@ -133,12 +130,13 @@ as ground distance, both in multiples of the model's height; target at 0.48 of t
 
 ## Build log
 
-2026-12-30. Eight more Buckhead towers joined the Models lab, 1,170 to 2,282 triangles each at High and
-316 to 714 at Low, two draws apiece. The surprise was The Grandview: listing photos and the architect's
+2026-12-30. Eight more Buckhead towers joined the Models lab, 1,236 to 2,282 triangles each at High and
+350 to 714 at Low, two draws apiece. The surprise was The Grandview: listing photos and the architect's
 rendering show a tan tower, and a drone photo from November 2025 shows it white with charcoal stripes.
 The first model was built tan and had to be redone, and two more drone photos then recoloured The
 Huntley and Gallery. Published heights were no steadier: OSM gives The
-Grandview 141 m and The Concorde 121 m where CTBUH gives 102 m and 93.5 m. The one night photo found,
+Grandview 141 m and The Concorde 121 m where CTBUH gives 102 m and 93.5 m. Phipps Tower grew by about 40% each way when its
+OpenStreetMap outline turned up after the first version. The one night photo found,
 of The Pinnacle, turned an open steel frame into a glowing glass sail.
 
 ## Checks
