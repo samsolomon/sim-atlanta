@@ -74,6 +74,15 @@ and reading it at 4 m a floor allows anything from about 100 to 115 m, so it doe
 Every crown, podium height, floor height, bay width, balcony depth and roof piece is **estimated** by
 eye from the photos. Podiums are simple blocks and parking decks are left out.
 
+## The Grandview: which era
+
+The model is the **current, white and charcoal** building. The newest photo used is
+[ATheGrandviewBH2511-0746](https://commons.wikimedia.org/wiki/File:ATheGrandviewBH2511-0746.jpg),
+taken **2 November 2025**. The tan colouring is the earlier state: the
+[listing photo](https://www.allatlantacondos.com/grandview-buckhead-atlanta-condos/) showing it was
+uploaded in October 2017 (from its file path), and the architect's drawing is undated. When it was
+repainted was not found.
+
 ## Photos and sources
 
 Nothing third-party is committed. Aerial outlines were checked against
