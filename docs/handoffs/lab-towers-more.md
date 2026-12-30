@@ -48,10 +48,22 @@ The far forms (`…Far()` in the same file) are one tinted box each and are not 
 
 Published heights disagree. **Estimated** marks a number no source gives.
 
+### The Pinnacle: 115 m to the crown (103 m discarded)
+
+Settled on **115 m**, the roof and spire figure in
+[Wikipedia](https://en.wikipedia.org/wiki/The_Pinnacle_(Atlanta)), the only linked source found that
+gives a height to the top. **Discarded: 103 m** from the #1228 table, which names no source.
+[OSM way 536892782](https://www.openstreetmap.org/way/536892782) says 90.1 m for 23 levels, read
+here as the top occupied floor without the sail.
+
+Treat 115 m as weak. The [Cousins sheet](https://web.archive.org/web/20120518145116/http://cousinsproperties.com/sites/default/files/The%20Pinnacle.pdf)
+that Wikipedia cites gives 22 storeys and **no height**. The 2025 drone photo shows those 22 storeys,
+and reading it at 4 m a floor allows anything from about 100 to 115 m, so it does not rule out 103 m.
+
 | Tower | Built | Other figures | Footprint used |
 | --- | --- | --- | --- |
 | Phipps Tower | 96 m (the brief) | 486 ft on one weak source; 20 floors, 2010 | about 75 × 30 m turned 30°, **estimated** from aerial imagery (no OSM outline) |
-| The Pinnacle | 115 m (Wikipedia, to the crown) | OSM 90.1 m / 23 levels; brief 103 m | OSM way 536892782, about 65 × 34 m |
+| The Pinnacle | 115 m (Wikipedia, to the crown) | OSM 90.1 m / 23 levels; 103 m discarded | OSM way 536892782, about 65 × 34 m |
 | The Oaks | 104 m (the brief) | 30 floors, 1991/92 | 30 × 34 m with a bowed end, **estimated**: OSM 268512097 outlines the whole complex |
 | The Grandview | 102 m (CTBUH) | OSM 141.1 m / 36 levels | OSM way 268515257 squared off to 51 × 20 m |
 | The Concorde | 93.5 m (CTBUH) | OSM 121 m / 31 levels | OSM way 536721622, all its saw-tooth bays at High |
