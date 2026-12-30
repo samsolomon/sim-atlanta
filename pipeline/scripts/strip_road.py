@@ -533,6 +533,19 @@ def bake(root, old, new, world, plain=None, sharp_roads=None):
     (root/'road-pin.json').write_text(json.dumps(pin))
 
 
+def plain_roads():
+    """Append GA 13 to the I-85 squares so both leave together when sharp roads mount."""
+    plain = json.loads(gzip.decompress(PLAIN.read_bytes()))
+    ga13 = json.loads(gzip.decompress(PLAIN.with_name('ga13-plain.json.gz').read_bytes()))
+    for key, part in ga13['squares'].items():
+        cell = plain['squares'][key]
+        offset = len(cell['v']) // 9
+        cell['idx'].extend(i + offset for i in part['idx'])
+        cell['v'].extend(part['v'])
+    plain['clean'].extend(ga13['clean'])
+    return plain
+
+
 if __name__ == '__main__':
     bake(Path(sys.argv[1]), *(json.loads(gzip.decompress(Path(p).read_bytes())) for p in sys.argv[2:4]), Path(sys.argv[4]),
-         json.loads(gzip.decompress(PLAIN.read_bytes())))
+         plain_roads(), json.loads(gzip.decompress(PLAIN.with_name('ga13.json.gz').read_bytes())))
