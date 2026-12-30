@@ -57,7 +57,7 @@ Piedmont north to south, from 40 m before to 40 m after the closest point on the
 
 The path-only search could put a mast in another street or inside the lane paint. Check every position against the pinned Overture road lines using the painted widths, including side roads. The two Lenox-light posts were 1 m inside. Their new positions clear the edge by 1.01 m and 0.88 m. The tightest of all post candidates clears the nominal tread by 0.81 m. The check uses continuous road geometry and excludes footpaths. Run the archive test with the PR 1 input at `data/raw/traffic/roads.geojson`.
 
-The camera build drew decorative heads as well as the traffic heads. Dark surfaces on the former were their housings. Only the approach face lights. With High ground traffic active, omit those scenery heads at controlled junctions, including six differently clustered keys. This keeps one display per approach and leaves the lamp list alone. The ground module loads only on High with the strip enabled.
+The camera build drew decorative heads as well as the traffic heads. Dark surfaces on the former were their housings. Only the approach face lights. With High ground traffic active, replace only scenery heads facing the same approach as a seated traffic head, including six differently clustered keys. The lamp list stays unchanged. The ground module loads only on High with the strip enabled.
 
 ## Opposing approaches
 
@@ -108,3 +108,16 @@ The camera build used Bake 2, High at 1920 × 1080, clear weather, East on and t
 | Piedmont at Peachtree `1869,-9988,32,52,215` | [Day](../log/buckhead-through/piedmont-day.webp) | [Night](../log/buckhead-through/piedmont-night.webp) | [Rush](../log/buckhead-through/piedmont-rush.webp) |
 | West Paces `1082,-9509,30,50,220` | [Day](../log/buckhead-through/west-paces-day.webp) | [Night](../log/buckhead-through/west-paces-night.webp) | [Rush](../log/buckhead-through/west-paces-rush.webp) |
 | Roswell `1100,-9547,205,60,210` | [Day](../log/buckhead-through/roswell-day.webp) | [Night](../log/buckhead-through/roswell-night.webp) | [Rush](../log/buckhead-through/roswell-rush.webp) |
+
+## Round 1 review, East Paces Ferry
+
+The original exclusion dropped whole signal clusters. On High at `2085,-9451,32,52,205`, Piedmont had two green heads and East Paces Ferry had none. A failed traffic feed also left every head at this junction hidden. The fleet now requires usable traffic options. Each time the floor changes, the fleet reports only approaches with a seated stop and mast. An approach within 45° of a replacement yields its scenery head. Other approaches keep their heads in the same lamp batch and share the controller phase reference.
+
+I opened these matched 1920 × 1080 captures at full size. The new red head is just left of the lamp near the lower centre, facing East Paces Ferry. The fixed camera retained 88 programs, 33 day draws and 44 night draws. Blocking `traffic.json` restored three scenery heads with no fleet or street charge. The previous build showed zero heads and still charged the ledger. Run `node web/scripts/tiles/traffic-heads.mjs PATH_TO_CAMERA_BUILD` against a staged camera build to repeat all three checks.
+
+| High, December 29 Atlanta time | Before | After |
+| --- | --- | --- |
+| 12:09:05 | [Day](../log/buckhead-through/east-paces-before-day.webp) | [Day](../log/buckhead-through/east-paces-after-day.webp) |
+| 21:00:00 | [Night](../log/buckhead-through/east-paces-before-night.webp) | [Night](../log/buckhead-through/east-paces-after-night.webp) |
+
+TypeScript and 112 focused tests passed. Both production signal tables and the sampled outputs still matched main byte for byte. The strip-off scan found zero leaks in 44 outputs.
