@@ -3,7 +3,7 @@ import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeo
 import { Builder } from '../vignette/geom';
 import { carStats } from '../vignette/car-parts';
 import { vehicleMaterial } from '../vignette/vehicles';
-import { appendLightCar, bodySize, carGap, isRed, PARKED_MIX, PARKED_REACH_M, parkCars, parkedGeometry, parkedMatrix, ParkedCars, type ParkedCar, type Stall } from './parked-cars';
+import { appendLightCar, parks, bodySize, carGap, isRed, PARKED_MIX, PARKED_REACH_M, parkCars, parkedGeometry, parkedMatrix, ParkedCars, type ParkedCar, type Stall } from './parked-cars';
 import { nearParkedGeometry } from './parked-near';
 import { lightCarGeometry, OUTLINES, type LightBody } from './parked-forms';
 
@@ -206,4 +206,13 @@ it('fills every stall it is given, except one by a post', () => {
   const cars = full([[stalls[20].x, 0, .2]]);
   expect(cars.some(c => Math.abs(c.x - stalls[20].x) < 1)).toBe(false);
   expect(cars.length).toBeGreaterThanOrEqual(37);
+});
+
+it('round-trips every baked rooftop body without changing a vertex, colour, kind or index', async () => {
+  const { roofBody, encodeRoofBody, decodeRoofBody } = await import('./roof-body');
+  for (const id of parks) {
+    const mesh = parkedGeometry(id);
+    expect(decodeRoofBody(encodeRoofBody(mesh))).toEqual(roofBody(mesh));
+    mesh.dispose();
+  }
 });

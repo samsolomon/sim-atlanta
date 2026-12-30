@@ -24,7 +24,7 @@ import { bakeBytes } from '../terrain/ground-bake';
 import { decodeEastFar, eastFarFile } from './east-far-data';
 import { deckCorners, placeholderGroundAt } from './placeholder';
 import { farParkway } from './east-far-parkway';
-import { farI85, onFarDeck } from '../terrain/i85-viaduct';
+import type { onFarDeck } from '../terrain/i85-viaduct';
 import { pcmFarCovers, pcmFarForm, type PcmFar } from './ponce-city-market-far';
 import { drawEastFarDecks, drawHandoffGuideway, drawHandoffTracks, farRailRuns, handoffPieces, paintFarRail } from './east-far-rail';
 import { hulseyRow } from './hulsey-yard';
@@ -332,11 +332,11 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
  * white has none, so here a bridge's road is painted on the ground and stays connected from above.
  * I-85 past x 1800 has its own far deck, so it is not painted under it.
  */
-export const farRoads = (city: TerrainCity): TerrainCity => {
+export const farRoads = (city: TerrainCity, deck?: typeof onFarDeck): TerrainCity => {
   const { minX, minZ, maxZ } = city.bounds;
   const roads = minX === 1800 && (minZ === boulevardRim.z || maxZ === boulevardRim.z) ?
     boulevardPaint(city.roads) : city.roads;
-  return { ...city, roads: roads.filter(r => !onFarDeck(city.bounds, r)).map(r => r.bridge ? { ...r, bridge: false } : r) };
+  return { ...city, roads: roads.filter(r => !deck?.(city.bounds, r)).map(r => r.bridge ? { ...r, bridge: false } : r) };
 };
 
 /** A far file and a map of different row layouts would stretch the map over the row. */
@@ -425,8 +425,8 @@ function repaintRow(ctx: CanvasRenderingContext2D, row: string, paint: Paint, bi
 
 /** Snapshot before painting. The first frame never waits for PNG encoding. */
 function farMap(city: CrownCity, quality: TerrainQuality, row: string, rail: readonly RowRailRun[], day: number,
-  pixels = farPixels(city.bounds, city.bounds, FAR.pxPerM[quality])) {
-  const texture = groundMap(farRoads(city), quality, undefined, pixels);
+  pixels = farPixels(city.bounds, city.bounds, FAR.pxPerM[quality]), deck?: typeof onFarDeck) {
+  const texture = groundMap(farRoads(city, deck), quality, undefined, pixels);
   const canvas = texture.image as HTMLCanvasElement, ctx = canvas.getContext('2d')!, b = city.bounds;
   rowTransform(ctx, b, canvas.width, canvas.height);
   const trees = city.trees ?? [], count = Math.min(trees.length, city.treeLowCount ?? trees.length);
@@ -634,13 +634,12 @@ export function createEastFar(o: {
   mounted: (row: string) => boolean;
   /** Show or hide the row's white. */
   white: (row: string, on: boolean) => void;
-}) {
+}, loadViaduct = () => import('../terrain/i85-viaduct')) {
   const group = new THREE.Group();
   group.name = 'east far form';
   const held = new Map<string, Held>();
   const failed = new Set<string>();
-  // Keep a successful half only until its sibling succeeds or we give up.
-  // Each round requests only missing inputs (at most six extra requests).
+  // Keep successful data downloads while retrying missing inputs.
   type Inputs = {
     controller: AbortController; retries: number; due: number;
     far?: Promise<ReturnType<typeof decodeEastFar>>; city?: Promise<TerrainCity>;
@@ -810,7 +809,14 @@ export function createEastFar(o: {
       .catch(error => { if (error instanceof Transient) state.far = undefined; throw error; });
     state.city ??= get(`scene/square-board/${row}/context.json`, r => r.json() as Promise<TerrainCity>)
       .catch(error => { if (error instanceof Transient) state.city = undefined; throw error; });
-    const [far, city] = await Promise.all([state.far, state.city]);
+    const [far, city, viaduct] = await Promise.all([
+      state.far, state.city,
+      row === 'east-s1' ? loadViaduct().catch(error => {
+        // Browsers can cache a failed module URL. On the last attempt draw the row without the deck.
+        if (state.retries < delays.length) throw new Transient(String(error));
+        return undefined;
+      }) : undefined,
+    ]);
     if (disposed || o.signal?.aborted || !wanted.includes(row)) return;
     if (!sameRow(far.area.area.bounds, city.bounds)) throw Error(`${row}: its far file and context.json are from different row layouts`);
     const data: FarData = far.area;
@@ -833,12 +839,12 @@ export function createEastFar(o: {
     }
     // Spread over frames, as a row's own build is.
     const parkway = farParkway(city, (x, z) => farGroundAt(far.area, x, z), o.sceneZeroM), budget = sliceBudget();
-    const bridge = (budget ? await runBudgeted(parkway, { budgetMs: budget }) : runSync(parkway)) ?? farI85(city, o.sceneZeroM);
+    const bridge = (budget ? await runBudgeted(parkway, { budgetMs: budget }) : runSync(parkway)) ?? viaduct?.farI85(city, o.sceneZeroM) ?? null;
     if (disposed || o.signal?.aborted || !wanted.includes(row)) { bridge?.dispose(); return; }
     strip ??= makeStrip();
     const rail = farRailRuns(city);
     const pixels = farPixels(city.bounds, o.strip, FAR.pxPerM[o.quality]);
-    const { texture: map, paint } = farMap(city, o.quality, row, rail, day, pixels);
+    const { texture: map, paint } = farMap(city, o.quality, row, rail, day, pixels, viaduct?.onFarDeck);
     const ctx = strip.canvas.getContext('2d')!;
     // Clear first so the row's managed-turf alpha lands as painted.
     ctx.clearRect(pixels.x, pixels.y, pixels.width, pixels.height);

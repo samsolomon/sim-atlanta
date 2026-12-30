@@ -80,3 +80,25 @@ it('detects Lindbergh IDs and waiting copy while allowing public terminal cards'
   expect(stripLeaks(outputs).map(leak => leak.split(' contains')[0]))
     .toEqual(['assets/0.js', 'assets/1.js', 'assets/2.js']);
 });
+
+it('allows the East S1 builder and mesh only in a lazy chunk with no static import', () => {
+  const deck = { type: 'chunk' as const, fileName: 'i85.js', isDynamicEntry: true, modules: {
+    '/src/terrain/i85-viaduct.ts': { renderedLength: 100 },
+    '/src/terrain/i85-viaduct.json': { renderedLength: 105766 },
+  } };
+  expect(stripLeaks([deck], true)).toEqual([]);
+  expect(stripLeaks([{ ...deck, fileName: 'sections.js', isDynamicEntry: false }], true)).toHaveLength(2);
+  expect(stripLeaks([deck, { type: 'chunk', fileName: 'sections.js', imports: ['i85.js'], modules: {} }])).toHaveLength(2);
+});
+
+it('keeps Buckhead lab models out of City’s static imports even in shared chunks', () => {
+  const lab = { type: 'chunk' as const, fileName: 'shared.js', modules: {
+    '/src/models/landmarks/lenox-square.ts': { renderedLength: 42 },
+  } };
+  const city = { type: 'chunk' as const, fileName: 'city.js', modules: {
+    '/src/city/city.ts': { renderedLength: 42 },
+  } };
+  expect(stripLeaks([city, lab])).toEqual([]);
+  expect(stripLeaks([{ ...city, imports: ['common.js'] }, lab,
+    { type: 'chunk', fileName: 'common.js', modules: {}, imports: ['shared.js'] }])).toHaveLength(1);
+});

@@ -1,5 +1,4 @@
 import { cullRowBatches } from '../square-board/brookwood-cull';
-import { dormant } from './tiles/bridge';
 import { StripOpening } from './tiles/opening';
 import { StripCamera, type StripHost } from './strip-camera';
 declare const __CITY_STRIP__: boolean;
@@ -503,7 +502,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const streamEast = eastRowsOn(query);
   const mosaic = square && new square.SquareMosaic(DATA, midtown, midtown ? brookwoodGrid : undefined, beginRow, streamSouth, streamEast);
   const bridge = __CITY_STRIP__ && typeof __CITY_STRIP_PIN__ !== 'undefined' && mosaic && streamEast
-    ? dormant(__CITY_STRIP_PIN__, __CITY_STRIP_MASK__, quality, options.signal)
+    ? (await import('./tiles/bridge')).dormant(__CITY_STRIP_PIN__, __CITY_STRIP_MASK__, quality, options.signal)
     : undefined;
   if (__CITY_STRIP__ && bridge && mosaic) mosaic.bridge = bridge;
   // Every area not loaded yet draws as the white study model (city/placeholder.ts). Its file loads
