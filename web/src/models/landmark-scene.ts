@@ -13,6 +13,7 @@ import { createSovereign } from './landmarks/sovereign';
 import { createStRegis } from './landmarks/st-regis';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
+import { createYardsGarageLab } from './landmarks/yards-garage';
 import { towerViews } from './landmarks/tower-views';
 import { createWaldorf, WALDORF_HEIGHT } from './landmarks/waldorf';
 
@@ -204,6 +205,20 @@ export const LANDMARKS = {
     description: 'The glass slab with a bowed end, a sloped roof and a white steel frame at 3338 Peachtree.',
     views: towerViews(BUCKHEAD_GRAND_HEIGHT, { bearing: 355, tilt: .55, range: 2.6 }),
     build: createBuckheadGrand,
+  },
+  'yards-garage': {
+    name: 'Atlantic Yards garage base',
+    description: 'The brick garage under the two offices at Atlantic Station, and the open decks under 17th Street.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [262, 92, 118], target: [20, -10, -10], fov: 36, minAspect: 1.45 },
+      Front: { pos: [278, 8, 0], target: [78, -8, -6], fov: 34, minAspect: 1.45 },
+      Side: { pos: [-230, 70, 190], target: [-10, -9, 0], fov: 40, minAspect: 1.45 },
+      Rear: { pos: [-260, 75, -110], target: [-20, -9, -15], fov: 36, minAspect: 1.45 },
+      Under: { pos: [262, -2, -175], target: [68, -8, -45], fov: 40, minAspect: 1.45 },
+      Top: { pos: [0, 330, .01], target: [0, -10, -16], fov: 36, minAspect: 1.45 },
+    },
+    build: createYardsGarageLab,
   },
 } satisfies Record<string, LandmarkEntry>;
 
