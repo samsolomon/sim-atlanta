@@ -18,3 +18,20 @@ Before release run the two kit passes on final ground, check all pier feet again
 ## Second change, stacked on the core
 
 The road integrator owns samsolomon/opening-road-joins. It takes the GA 13 packets from #1498 and will take the links from #1499. Sharp GA 13 mounts with I-85 and the two distant packets share that swap. A scratch overlay measured +248 road triangles and +8 coarse ground on Low east. The paint intervals now cost 42,741 bytes. Hold for the shoulder correction, approach paint masks, ground checks, both end views and the shared bake. Keep the opening switch off.
+
+## Joined preview and shared bake instructions
+
+Road owner, #1494 at 4778861f4 and #1500 at 521de85c6. The matching preview after seating is 6160d73b. The camera comparison at 2702,−7170,22,45,180 used 59c66609 with the paint trial and 8c1dd3f3b before. Low now joins I-85 on both clocks. High already joined. The Low white edge line still kinks at the width change. At 2200,−6500,22,47,480 the GA 13 deck still meets a grass notch in the S1 paint. Track that opening blocker under #1309 and #1500.
+
+The Low east ledger reserves 1,309 triangles for roads. Ends +152, plain I-85 +472, median −154, GA 13 +256 and compact links +29 total +755 with full paint. On the trial alone it is +227. Nine extra terrain samples under Sidney Marcus add 18 triangles and 227 bytes including alignment. Full paint therefore adds 773 and leaves 536 at 1,499,464. Keep all dashes and leave the lane paint trial off. The raw High mesh in 0/41/31 used 64,909 vertices before removing the GA 400 prefix, leaving 626. Recheck it on every combined pack.
+
+For the road overlay, add `--ramp-links` to the `tile_strip.py ARCHIVE INDEX WORLD` step in strip-mask.md. This removes the seven mapped GA 13 features and the two fallback ramp features before compositing. Preserve the original grading mask and compare both terrain hashes in both North Line squares. Keep any other shared bake flags.
+
+After the kit, lane table and plain I-85 have been regenerated on that world, run these commands from pipeline/prototypes/ga400 with WORLD pointing to the absolute world directory.
+
+```sh
+python3 ramp_links.py i85-plain.json.gz "$WORLD" ramp-links.json.gz --compact
+RAMP_LINKS_PLAIN="$PWD/i85-plain.json.gz" RAMP_LINKS_WORLD="$WORLD" python3 -m unittest test_ramp_links test_ga13
+```
+
+If cleanByWay changed, rerun the world paint pass. Build strip-bake.mjs, strip-assets.mjs and strip_road.py in order. Re-seat I-85 feet against the installed overlay and repeat packing when bottoms change. Refresh the lane table pack digests and check freeway paths. Run ramp_edge_audit.py with --strip-root pointing at the overlay and --ga13 ga13.json.gz. The 6160d73b preview passed 110 sharp and 14 plain feet. All four North Line hashes matched. Traffic owns the final lane check. The shared bake, pin, rebuild and release gates remain with Studio.
