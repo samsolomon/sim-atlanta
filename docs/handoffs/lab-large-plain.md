@@ -5,14 +5,14 @@ Model Lab only, 30 December 2026. Nothing is placed in City, the strip or any ba
 
 ## Survey
 
-Ranked from the Buckhead building archive the strip bakes from (Overture), by footprint × height, and named
-from OpenStreetMap. Lenox Square, Phipps Plaza, the Financial Center, Terminus and the condo towers are
+Ranked from the Buckhead building archive the strip bakes from (Overture) by footprint × height, a stand-in
+for the brief's "footprint and visibility", and named from OpenStreetMap. Lenox Square, Phipps Plaza, the Financial Center, Terminus and the condo towers are
 already modelled. Visibility was judged from mapped positions and aerials, then checked in City.
 
 ![City today: the Alliance towers, the InterContinental and Salesforce Tower as plain boxes](../log/lab-large-plain/city-before.webp)
 
-City as it is today, High, from a local copy of the 28 December strip build (`strip-next/bake1`, not rebuilt
-from this branch; it shows "Some ground colours couldn't load"). Top to bottom, as `cam=x,z,bearing,tilt,dist`:
+City, High, from a local copy of the existing strip build `strip-next/bake1` (not rebuilt from this branch,
+and not necessarily the newest strip; it shows "Some ground colours couldn't load"). Top to bottom, as `cam=x,z,bearing,tilt,dist`:
 `2400,-10800,300,55,800` (Alliance), `2250,-10200,60,55,700` (InterContinental), `3100,-10340,300,58,700`
 (Salesforce Tower, the middle tower). The Whitley was not framed on its own, and the MARTA-line and GA 400
 corridors were not driven.
@@ -25,8 +25,15 @@ corridors were not driven.
 | d901cfba | The Whitley, 3434 Peachtree | 5,627 | 85 | Second largest, on Peachtree at Lenox Road |
 | 37815827 | Salesforce Tower, 950 East Paces Ferry | 2,608 | 130 | Tallest remaining, by GA 400 and the MARTA line |
 
-Passed over: a 30,198 m² block east of Phipps (b390e763, 13 m, low) and One Alliance Center (010e6a28,
-2,853 m², 116 m), which is next in line.
+Passed over, although their footprints are larger than some chosen above, because they are low: b390e763
+(30,198 m², 13 m, east of Phipps), bec4ab76 (23,648 m², 7 m, parking), 07a59737 (18,404 m², 13 m, parking),
+689ef54c (13,136 m², 11 m), 88168254 (12,737 m², 16 m, retail), 89ad9ba9 (11,092 m², 13 m, flats) and
+b95efc49 (11,038 m², 15 m, parking). The two malls in the ranking are already modelled. One Alliance Center
+(010e6a28, 2,853 m², 116 m) is the next tower in line.
+
+**Probable data error to check.** Overture 522d096e is classed `parking` with a height of 108.6 m and adjoins
+Three Alliance on the south. The aerial shows a low parking deck there. It may also be where the brief's
+"107 m" came from. It is not modelled.
 
 **Heights differ from the brief.** The brief gave 125 m and 107 m for Two and Three Alliance. OpenStreetMap
 gives 117.6 m and 122 m, which are used. Two's curved blade tops out at 125 m.
@@ -69,12 +76,16 @@ Publication dates were not recorded unless one is given.
 | Building | Day | Night or dusk | Lighting seen |
 | --- | --- | --- | --- |
 | Two Alliance | [Smallwood](https://smallwood-us.com/projects/two-alliance-center/): street, crown from below, lobby | The dusk image on the same page, **which looks like a rendering**. Photo thumbnails seen in an image search, source pages not opened: [LoopNet](https://www.loopnet.com/Listing/3560-Lenox-Rd-NE-Atlanta-GA/26534798/), [Beck](https://www.beckgroup.com/projects/two-alliance-center/) | White line up the blade, scattered office windows, bright lobby |
-| Three Alliance | [Turner](https://www.turnerconstruction.com/projects/three-alliance-center) (one angle, plus the aerial) | **None found** | Night look is illustrative |
+| Three Alliance | [Turner](https://www.turnerconstruction.com/projects/three-alliance-center) gallery: two facade angles, entrance and lobby | **No night view of the tower found**; the same gallery shows the lobby lit at dusk | Warm white lobby. The tower's lit windows are illustrative |
 | InterContinental | [Kintetsu](https://kintetsu.com/hotel/intercontinental-buckhead-atlanta/) (arrival court, 2023) | [IHG](https://www.ihg.com/intercontinental/hotels/us/en/atlanta/atlbh/hoteldetail/directions), [Fairflight](https://www.fairflight.de/hotels/intercontinental-buckhead-atlanta-hotel) | Lit copings, upright lamps on the middle crown, lit ledges up the end bays, warm shop fronts |
 | The Whitley | No day photo found; shape from the dusk photo and the aerial | [Marriott](https://www.marriott.com/en-us/hotels/atllu-the-whitley-a-luxury-collection-hotel-atlanta-buckhead/photos) (dusk, from about the west) | Amber rooms, a full column of lit windows in each pier, curved glass wing |
 | Salesforce | [Wikimedia, July 2018](https://commons.wikimedia.org/wiki/File:Atlanta_Plaza,_July_2018.jpg), [leasing site](https://salesforcetoweratl.com/) | [Salesforce media](https://www.salesforce.com/news/media-collection/real-estate/) (dusk) | Short runs of lit floors, a row of lamps under the crown |
 
-Fresh night photographs from two angles were not available for any of the five. Street View was not used.
+Gaps: night photographs from two angles were not found for any of the five. **The Whitley has no day
+photograph**, against the landmark rule: Bing image searches returned unrelated pictures, the Marriott page
+offered one exterior, hotelmanagement.net and LoopNet refused scripted requests, the Marriott newsroom page
+had no usable image and the Whatnow articles showed interiors or unrelated pictures. Its day colours are
+judged from a dusk photograph, so check them first. Street View was not used.
 
 ## Estimated, and left out
 
