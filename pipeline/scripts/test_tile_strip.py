@@ -396,7 +396,8 @@ class StripTest(unittest.TestCase):
                 self.assertEqual(shade,i%4)
                 cursor += 6
         self.assertEqual(cursor,len(bundle))
-        self.assertEqual(sum(row['crowns'] for row in index['rows']),14196)
+        # The canopy survey omits the five Lenox Road median trees added in #1426.
+        self.assertEqual(sum(row['crowns'] for row in index['rows']),14196 + 5)
         records = json.loads(checked(folder,index['reservations']))
         by_part = {(r['site'],r['part']):r for r in records}
         for name,part,owner,grade in [
