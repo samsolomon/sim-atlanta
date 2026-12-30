@@ -158,9 +158,9 @@ it('prices High paged profiles including both signal batches and a cold replacem
       resident.update(Date.UTC(2026,11,29,12)+j*5000,0,undefined,eye,100000);
       peak=Math.max(peak,profiles(resident));
     }
-    expect(peak).toBe(55275);
+    expect(peak).toBe(56100);
     const bytes=peak+2*geometryBytes(resident.group,true)+profiles(next)+geometryBytes(next.group,true);
-    expect(Math.ceil(bytes*1.25)).toBe(1876347);
+    expect(Math.ceil(bytes*1.25)).toBe(1876853);
     resident.refreshHeights();
     expect(profiles(resident)).toBe(0);
   } finally {resident.dispose();next.dispose();}
@@ -216,4 +216,35 @@ it('fits High traffic and both signal batches during the return',()=>{
       }
     }
   } finally {layer.dispose();}
+});
+
+it('runs opposite Lenox approaches on one clock across divided Peachtree',()=>{
+  const stops=groundPlan('high',source).courses.flatMap(c=>(c.signals??[]).map(s=>({
+    ...s, ...c.line.at(s.s),
+  })));
+  for(const [x,z,axis] of [[2754,-10726,0],[2710,-10755,0],[2728,-10720,1],[2763,-10789,1]]) {
+    const matches=stops.filter(p=>Math.hypot(p.x-x,p.z-z)<1);
+    expect(matches.length).toBeGreaterThan(0);
+    for(const p of matches) expect([p.key,p.axis]).toEqual(['2737,-10723',axis]);
+  }
+});
+
+it('shares the other divided crossings but keeps staggered junctions independent',()=>{
+  const courses=groundPlan('high',source).courses;
+  const stops=courses.flatMap(c=>(c.signals??[]).map(s=>({...c.line.at(s.s),key:s.key})));
+  expect(new Set(stops.map(p=>p.key)).size).toBe(53);
+  for(const [x,z,key] of [
+    [2104,-9435,'2077,-9456'], [2080,-9466,'2077,-9456'],
+    [2165,-9288,'2143,-9315'], [2139,-9323,'2143,-9315'],
+    [2448,-10989,'2424,-10978'], [2415,-10972,'2424,-10978'],
+    [2173,-8608,'2179,-8600'], [2186,-8627,'2180,-8635'],
+    [1711,-10678,'1720,-10659'], [1738,-10679,'1728,-10698'],
+    [2072,-9510,'2069,-9518'], [2168,-9246,'2174,-9240'],
+  ] as const) {
+    expect(stops.some(p=>Math.hypot(p.x-x,p.z-z)<1 && p.key===key),key).toBe(true);
+  }
+  for (const c of courses) {
+    const keys=c.signals?.map(s=>s.key)??[];
+    expect(new Set(keys).size).toBe(keys.length);
+  }
 });

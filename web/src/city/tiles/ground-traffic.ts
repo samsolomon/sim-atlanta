@@ -1,5 +1,6 @@
 import { Line, type P2 } from '../../vignette/geom';
-import type { CourseSignal } from '../traffic-signals';
+import type { TrafficCourse } from '../road-traffic';
+import { SIGNAL_MAX_WAIT_S, type CourseSignal } from '../traffic-signals';
 import { distToLine } from '../line-distance';
 import { arterialTurns } from '../arterial-turns';
 import { arterialTrafficRoutes, type ArterialCorridor } from '../arterial-traffic-routes';
@@ -56,6 +57,38 @@ export function groundCorridors(): ArterialCorridor[] {
   });
 }
 
+// Mapped arms of one crossing on opposite carriageways. Keep the original
+// stop geometry, including turns, and share only the clock. Nearby staggered
+// side streets (e.g. Darlington and East Wesley) remain independent.
+function dividedJunctions(courses: TrafficCourse[]) {
+  const clocks = new Map([
+    ['2101,-9442','2077,-9456'],     // Piedmont at East Paces Ferry
+    ['2168,-9298','2143,-9315'],     // Piedmont at Peachtree Drive
+    ['2440,-10991','2424,-10978'],   // Lenox at Phipps Boulevard
+    ['2716,-10749','2737,-10723'],   // Lenox across divided Peachtree
+    ['2748,-10767','2737,-10723'],   // Peachtree across divided Lenox
+  ]);
+  for (const course of courses) {
+    const turn = course.turnSignal;
+    if (turn) turn.key = clocks.get(turn.key) ?? turn.key;
+    // A through movement may meet both signal clusters. Stop only on
+    // entry, never twice in the same intersection.
+    const seen = new Set<string>();
+    course.signals = course.signals?.filter(signal => {
+      if (signal.key === '2748,-10767') signal.axis = 1;
+      signal.key = clocks.get(signal.key) ?? signal.key;
+      if (seen.has(signal.key)) {
+        // Keep the original repeat period and seeded deal. A duplicate
+        // stop's queue allowance now passes entirely offstage.
+        course.offstageM = (course.offstageM ?? 0) + course.speedMps * (SIGNAL_MAX_WAIT_S + 30);
+        return false;
+      }
+      seen.add(signal.key);
+      return true;
+    });
+  }
+}
+
 export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'target'|'height'>) {
   const roads = groundCorridors();
   const courses = arterialTrafficRoutes(roads,streetBounds);
@@ -76,6 +109,7 @@ export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'targe
   const movements = tier === 'high'
     ? arterialTurns(through, roads, archive.signals.map(([,x,z]) => [x,z]))
     : through;
+  if (tier === 'high') dividedJunctions(movements);
   // On divided roads a fixed five-metre offset can put a post directly
   // in a crossing lane. Fit once, before any cell publishes its heights.
   const masts = new Map<CourseSignal,P2>();
