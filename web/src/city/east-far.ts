@@ -110,7 +110,7 @@ export function farGroundAt(data: Pick<FarData, 'area' | 'ground' | 'join'>, x: 
   return placeholderGroundAt(data, x, z);
 }
 
-type FarData = PlaceholderAreaData & { join?: Float32Array };
+type FarData = PlaceholderAreaData & { join?: Float32Array; westZero?: number };
 
 /** The white's ground grid with texture coordinates over the row. */
 export function farGround({ area, ground, join }: FarGrid, zero = 323.8): THREE.BufferGeometry {
@@ -249,10 +249,9 @@ export function claimed({ area, ringN, xz }: Pick<PlaceholderAreaData, 'area' | 
 
 /** The masses in their colours, the row's skirt and the white's decks. Decimetres from the area's origin, like the white. */
 export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: TerrainCity; runs: RowRailRun[]; zero: number },
-  omit?: ReadonlySet<number>, westZero?: number): THREE.BufferGeometry {
+  omit?: ReadonlySet<number>): THREE.BufferGeometry {
   const { area, ground, ringN, y, xz, roof, deckN, deckWD, deckP } = data;
-  const out = farBuffers();
-  const { pos, index, vertex, quads, geometry } = out;
+  const { pos, index, vertex, quads, geometry } = farBuffers();
   const wall = (ax: number, az: number, bx: number, bz: number, a0: number, b0: number, a1: number, b1: number, rgb: ArrayLike<number>) => {
     const length = Math.hypot(bx - ax, bz - az);
     if (!length) return;
@@ -322,14 +321,20 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
     else if (!(area.id === 'east-s9' && b.maxZ === boulevardRim.z && bore)) edge(c + 1, rows - 1, c, rows - 1);
   }
   for (let r = 0; r + 1 < rows; r++) { edge(0, r + 1, 0, r); edge(cols - 1, r, cols - 1, r + 1); }
-  const skirtEnd = { vertices: pos.length / 3, indices: index.length };
-  // Keep the deck behind the skirt so fitRim preserves it. Use floating
-  // decimetres for centimetre accuracy without widening the row index.
-  if (__CITY_STRIP__ && westZero !== undefined) appendWestDeck(out, area.ox, area.oz, westZero);
-  const result = geometry(__CITY_STRIP__ && westZero !== undefined ? Float32Array : Int16Array);
+  if (__CITY_STRIP__ && data.westZero !== undefined) {
+    // Keep the deck behind the skirt so fitRim preserves it. Use floating
+    // decimetres for centimetre accuracy without widening the row index.
+    const end = { vertices: pos.length / 3, indices: index.length };
+    appendWestDeck({pos,index,vertex}, area.ox, area.oz, data.westZero);
+    const west = geometry(Float32Array);
+    west.userData.buildingEnd = buildingEnd;
+    west.userData.skirt = end;
+    return west;
+  }
+  const result = geometry(Int16Array);
   result.userData.buildingEnd = buildingEnd;
   // farRow appends other meshes after the skirt, so fitRim cannot take the tail for it.
-  result.userData.skirt = skirtEnd;
+  result.userData.skirt = { vertices: result.getAttribute('position').count, indices: result.index!.count };
   return result;
 }
 
@@ -338,11 +343,13 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
  * white has none, so here a bridge's road is painted on the ground and stays connected from above.
  * I-85 past x 1800 has its own far deck, so it is not painted under it.
  */
-export const farRoads = (city: TerrainCity, deck?: typeof onFarDeck, west = false): TerrainCity => {
+export const farRoads = (city: TerrainCity, deck?: typeof onFarDeck): TerrainCity => {
   const { minX, minZ, maxZ } = city.bounds;
   const roads = minX === 1800 && (minZ === boulevardRim.z || maxZ === boulevardRim.z) ?
     boulevardPaint(city.roads) : city.roads;
-  return { ...city, roads: roads.filter(r => !deck?.(city.bounds, r) && !(__CITY_STRIP__ && west && westDeckRoad(r))).map(r => r.bridge ? { ...r, bridge: false } : r) };
+  if (__CITY_STRIP__ && city.bounds.maxX === 1800 && minZ === -6500)
+    return { ...city, roads: roads.filter(r => !westDeckRoad(r)).map(r => r.bridge ? { ...r, bridge:false } : r) };
+  return { ...city, roads: roads.filter(r => !deck?.(city.bounds, r)).map(r => r.bridge ? { ...r, bridge: false } : r) };
 };
 
 /** A far file and a map of different row layouts would stretch the map over the row. */
@@ -432,7 +439,7 @@ function repaintRow(ctx: CanvasRenderingContext2D, row: string, paint: Paint, bi
 /** Snapshot before painting. The first frame never waits for PNG encoding. */
 function farMap(city: CrownCity, quality: TerrainQuality, row: string, rail: readonly RowRailRun[], day: number,
   pixels = farPixels(city.bounds, city.bounds, FAR.pxPerM[quality]), deck?: typeof onFarDeck) {
-  const texture = groundMap(farRoads(city, deck, __CITY_STRIP__ && row === 'r16'), quality, undefined, pixels);
+  const texture = groundMap(farRoads(city, deck), quality, undefined, pixels);
   const canvas = texture.image as HTMLCanvasElement, ctx = canvas.getContext('2d')!, b = city.bounds;
   rowTransform(ctx, b, canvas.width, canvas.height);
   const trees = city.trees ?? [], count = Math.min(trees.length, city.treeLowCount ?? trees.length);
@@ -561,11 +568,11 @@ export function farRow(data: FarData, colors: Uint8Array, strip: Rect, zero?: nu
     for (const g of [pcm.body, ...pcm.glows.map(x => x.geometry)]) g.dispose();
     pcm = null;
   }
-  const westZero = __CITY_STRIP__ && data.area.id === 'r16' ? zero ?? 323.8 : undefined;
-  let masses = farMasses(data, colors, rail, pcm ? omit : undefined, westZero);
+  if (__CITY_STRIP__ && data.area.id === 'r16') data = { ...data, westZero: zero ?? 323.8 };
+  let masses = farMasses(data, colors, rail, pcm ? omit : undefined);
   const { buildingEnd, skirt } = masses.userData;
   const local = masses.getAttribute('position'), { ox, oz } = data.area;
-  const world = local.array instanceof Float32Array ? local.array : new Float32Array(local.count * 3);
+  const world = __CITY_STRIP__ && local.array instanceof Float32Array ? local.array : new Float32Array(local.count * 3);
   for (let i = 0; i < local.count; i++) world.set([ox + local.getX(i) / 10, local.getY(i) / 10, oz + local.getZ(i) / 10], i * 3);
   masses.setAttribute('position', new THREE.BufferAttribute(world, 3));
   if (bridge) {
@@ -838,15 +845,16 @@ export function createEastFar(o: {
       .catch(error => { if (error instanceof Transient) state.far = undefined; throw error; });
     state.city ??= get(`scene/square-board/${row}/context.json`, r => r.json() as Promise<TerrainCity>)
       .catch(error => { if (error instanceof Transient) state.city = undefined; throw error; });
-    const west = __CITY_STRIP__ && o.bridge && row === 'east-s1' ? ensureWest() : undefined;
     const [far, city, viaduct] = await Promise.all([
-      state.far, state.city,
+      __CITY_STRIP__ && o.bridge && row === 'east-s1'
+        ? Promise.all([state.far, ensureWest()]).then(([far]) => far)
+        : state.far,
+      state.city,
       row === 'east-s1' ? loadViaduct().catch(error => {
         // Browsers can cache a failed module URL. On the last attempt draw the row without the deck.
         if (state.retries < delays.length) throw new Transient(String(error));
         return undefined;
       }) : undefined,
-      west,
     ]);
     if (disposed || o.signal?.aborted || !wanted.includes(row)) return;
     if (!sameRow(far.area.area.bounds, city.bounds)) throw Error(`${row}: its far file and context.json are from different row layouts`);
@@ -1021,12 +1029,11 @@ export function createEastFar(o: {
     /** A quick crossing can beat the preload. Keep the built board until
      * the colour arrives or the request fails, then recheck permission. */
     prepareR16(resume: () => void) {
-      if (disposed || held.has('r16')) return false;
-      if (__CITY_STRIP__ && o.bridge) {
+      if (__CITY_STRIP__ && o.bridge && !disposed && !held.has('r16')) {
         void ensureWest().then(() => { if (!disposed && !o.signal?.aborted) resume(); });
         return true;
       }
-      if (failed.has('r16')) return false;
+      if (disposed || held.has('r16') || failed.has('r16')) return false;
       if (!preparing) {
         wanted.push('r16');
         // Keep the built ground visible during an in-flight retry. Resume

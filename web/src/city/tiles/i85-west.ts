@@ -20,7 +20,7 @@ export function westDeckRoad(r: TerrainCity['roads'][number]) {
 // Inferred from highway-four/east-sections.json. Scene metres above
 // 323.8 m NAVD88. Run down to the coarse ground over 84 m NB and 30 m SB.
 // Keep the diagonals paired with the white lines on the twisted panels.
-export function appendWestDeck(out: ReturnType<typeof farBuffers>, ox: number, oz: number, zero: number) {
+export function appendWestDeck(out: Pick<ReturnType<typeof farBuffers>, 'pos' | 'index' | 'vertex'>, ox: number, oz: number, zero: number) {
   const finish = (hex: string) => new Color(hex).toArray().map(x => Math.round(255*x));
   const road = finish(PAL.asphaltHwy), side = finish('#898780'), white = finish(PAL.lineWhite);
   const vertices: [number,number,number,number,number,number,number[]][] = [

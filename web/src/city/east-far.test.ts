@@ -612,7 +612,7 @@ describe('strip I-85 west backing', () => {
       [[1717.61,-6327.17],[1800,-6362.07]], [[982.48,-5830.41],[1512.77,-6232.2]],
       [[1529.01,-6269.26],[805.58,-5704.19]], [[1500,-6100],[1800,-6362.07]],
     ].map((pts,i) => ({ pts, bridge:i !== 3 && i !== 4, cls:'motorway' }));
-    const city = { roads, bounds:r16.area.bounds } as unknown as Parameters<typeof farRoads>[0];
+    const city = { roads, bounds:{minX:-1000,maxX:1800,minZ:-6500,maxZ:-5700} } as unknown as Parameters<typeof farRoads>[0];
     const make = () => {
       const { masses } = farRow(r16, colors, r16.area.bounds);
       farWindows(masses, [masses]);
@@ -621,11 +621,11 @@ describe('strip I-85 west backing', () => {
     try {
       vi.stubGlobal('__CITY_STRIP__', false);
       const off = make();
-      expect(farRoads(city,true).roads).toHaveLength(6);
+      expect(farRoads(city).roads).toHaveLength(6);
       expect(off.index!.count).toBe(18*3);
       vi.stubGlobal('__CITY_STRIP__', true);
       const on = make();
-      expect(farRoads(city,true).roads.map(r => r.pts)).toEqual(roads.slice(3).map(r => r.pts));
+      expect(farRoads(city).roads.map(r => r.pts)).toEqual(roads.slice(3).map(r => r.pts));
       expect(on.index!.array).toBeInstanceOf(Uint16Array);
       expect(on.index!.count-off.index!.count).toBe(150);
       const base = off.attributes.position.count;
