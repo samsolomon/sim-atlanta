@@ -1,6 +1,6 @@
 import { surfaces } from '../../materials';
 import type { P2 } from '../../vignette/geom';
-import { buttress, facing, farChurch, gableEnd, glazing, lancet, painter, pinnacle, pitched, SLATE_SURFACE, upQuad, cross, type Face } from './church-kit';
+import { buttress, facing, farChurch, gableEnd, glazing, lancet, oculus, painter, pinnacle, pitched, SLATE_SURFACE, upQuad, cross, type Face } from './church-kit';
 import { edges, finishTower, patch, rectangle, span, taper, towerShell, type Tower } from './tower-kit';
 
 /**
@@ -73,13 +73,15 @@ function nave(t: Tower, low: boolean) {
       const mid = (i + .5) * pitch, z = side > 0 ? from + mid : to - mid;
       const porch = side > 0 && Math.abs(z - PORCH_Z) < pitch * .6;
       if (!porch) window_(t, low, aisle, mid, 1.45, 2.6, 5.4, 1.9, i % 3 !== 1);
-      if (!low || i % 2 === 0) rose(t, low, clere, mid, 15, 1.3, i % 2 === 0);
+      // High has no stone surround here (it does not read at this size), but stays eight-sided.
+      if (!low) oculus(i % 2 === 0 ? t.lights : t.body, clere, mid, 15, 1.3, .11, GLASS, 8);
+      else if (i % 2 === 0) rose(t, low, clere, mid, 15, 1.3, true);
     }
     if (low) continue;
     for (let i = 0; i <= bays; i++) {
       const mid = Math.min(Math.max(i * pitch, .45), to - from - .45);
       buttress(t, aisle, mid, .9, 1.3, AISLE_EAVE + .6, STONE_DEEP, TRIM);
-      pinnacle(t, side * (AISLE + .35), side > 0 ? from + mid : to - mid, .35, AISLE_EAVE, AISLE_EAVE + 1, AISLE_EAVE + 2.2, TRIM, TRIM);
+      if ([0, 2, 5, bays].includes(i)) pinnacle(t, side * (AISLE + .35), side > 0 ? from + mid : to - mid, .35, AISLE_EAVE, AISLE_EAVE + 1, AISLE_EAVE + 2.2, TRIM, TRIM);
       patch(t, clere, (mid - .35) / (to - from), (mid + .35) / (to - from), AISLE_TOP, EAVE, .3, STONE_DEEP);
     }
     patch(t, aisle, 0, 1, AISLE_EAVE - .45, AISLE_EAVE, .1, TRIM);
@@ -169,11 +171,9 @@ function apse(t: Tower, low: boolean) {
     const length = span(face), count = Math.max(1, Math.round(length / 4.5));
     for (let i = 0; i < count; i++) {
       const s = (i + .5) / count;
-      patch(t, face, s - .9 / length, s + .9 / length, 2.2, 4.5, .06, TRIM);
       patch(t, face, s - .7 / length, s + .7 / length, 2.4, 4.3, .1, GLASS, i % 2 === 0);
     }
     patch(t, face, 0, 1, 6.6, 7.3, 0, TRIM);
-    buttress(t, face, .4, .7, .8, 5.4, STONE_DEEP, TRIM);
   }
 }
 
@@ -191,8 +191,6 @@ function tower(t: Tower, low: boolean) {
       if (low) continue;
       for (let y = 27; y < 34.5; y += 2.4) patch(t, face, (mid - 1.5) / length, (mid + 1.5) / length, y, y + .28, .14, TRIM);
       patch(t, face, (mid - .09) / length, (mid + .09) / length, 26, 35.8, .17, TRIM);
-      // A plain slit below each opening; a full surround does not read from the street.
-      lancet(t.body, face, mid, .45, 20.6, 22.4, .8, .08, GLASS, 2);
     }
     if (low) continue;
     patch(t, face, 0, 1, 24.2, 24.8, .14, TRIM);

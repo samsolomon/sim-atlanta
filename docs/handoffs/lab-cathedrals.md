@@ -18,12 +18,14 @@ Both churches are finished at both tiers. **Not done: night reference photos (no
 | Model | Tier | Triangles | Draws | Geometry bytes (packed) |
 |---|---|---|---|---|
 | St. Philip | Low | 430 | 2 | 23,220 |
-| St. Philip | High | 2,470 | 2 | 185,796 |
+| St. Philip | High | 2,106 | 2 | 157,404 |
 | Christ the King | Low | 605 | 2 | 32,670 |
 | Christ the King | High | 2,233 | 2 | 167,238 |
 
-St. Philip High is 5.7 times its Low, still above the 2 to 5 times guidance (mostly buttresses, window
-surrounds and crenellations) after coarser arches and round windows; Christ the King is 3.7 times.
+St. Philip High is 4.9 times its Low, inside the 2 to 5 times guidance; Christ the King is 3.7 times.
+The last trim took out every other aisle pinnacle, the stone surrounds of the clerestory and
+ambulatory windows, the small ambulatory buttresses and the slits under the belfry openings.
+The silhouette of tower, roofs, gables and apse is unchanged.
 
 Each file also exports a one-draw far form (52 and 48 triangles), not shown in the lab.
 Low is unpainted. High uses `graniteAshlar` (St. Philip), `limestone` (Christ the King) and `slate`.
@@ -117,7 +119,7 @@ were not. No perf or timed runs.
 
 ## Build log
 Buckhead's two cathedrals now stand in the Model Lab. St. Philip is a tan stone cross with a 44 m
-crossing tower, 430 triangles from far and 2,470 up close; Christ the King, about 300 m south, is pale
+crossing tower, 430 triangles from far and 2,106 up close; Christ the King, about 300 m south, is pale
 limestone with twin 34 m turrets, a rose and a double stair, at 605 and 2,233. Each is two draws. The
 surprise was the arches: the first curve flattened at the crown and quietly turned both Gothic churches
 Romanesque. Neither building had a night photograph we could find, so their lit windows are an estimate.

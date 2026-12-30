@@ -62,9 +62,8 @@ Lab counter bytes, Low / High: north 53,244 / 202,128; south 15,930 / 100,734; P
 ## Merged with the cathedrals
 
 `samsolomon/lab-cathedrals` (head `76f53dfa1`) is merged into this branch. The registrations in
-`landmark-scene.ts` merged without conflict and both sets are kept. On the merged branch **St.
-Philip High is 2,470 triangles**, not 2,858 (that was before the trim). It is 5.7 times its Low of
-430, so it is **still over the 5 times limit**; 2,150 or fewer would meet it. Christ the King is
+`landmark-scene.ts` merged without conflict and both sets are kept. On the merged branch St.
+Philip is 430 Low / 2,106 High (4.9 times), trimmed from 2,470 after the merge. Christ the King is
 605 / 2,233 (3.7 times).
 
 Checks on the merged branch: `vitest run src/models src/materials` 29 files, 275 tests passed;
