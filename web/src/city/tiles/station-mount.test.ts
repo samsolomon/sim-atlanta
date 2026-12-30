@@ -178,3 +178,26 @@ it.each(['low', 'high'] as const)('lights the %s platforms and entrances without
     }
   }
 });
+
+it.each(['low', 'high'] as const)('warms the %s Buckhead paving and restores the daylight colour', tier => {
+  const root = new Group(), ledger = new Selection(tier);
+  const index = new BufferAttribute(new Uint16Array([0, 1, 2]), 1);
+  const mount = stationMount('buckhead', root, index, 0, 3, ledger);
+  const [x, y, z] = frames.buckhead.at(0, 0, sites.buckhead.level);
+  const base = stationGeometry('buckhead', 'near', tier);
+  try {
+    mount.update({ x, y, z }, true, 1);
+    const colour = (root.children[0] as Mesh<BufferGeometry>).geometry.getAttribute('color');
+    const i = base.lamps.findIndex((v, k) => k % 5 === 4 && Math.abs(v - 5.06) < .001);
+    expect(i).toBeGreaterThan(0);
+    const [j, , g, b, gain] = base.lamps.slice(i - 4, i + 1);
+    expect(colour.getY(j)).toBeCloseTo(g * (1 + 1.4 * gain), 2);
+    expect(colour.getZ(j)).toBeCloseTo(b * (1 + .48 * gain), 2);
+    mount.update({ x, y, z }, true, 0);
+    expect(colour.getY(j)).toBeCloseTo(g, 3);
+    expect(colour.getZ(j)).toBeCloseTo(b, 3);
+  } finally {
+    base.geometry.dispose();
+    mount.dispose();
+  }
+});
