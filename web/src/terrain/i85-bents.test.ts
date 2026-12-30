@@ -84,7 +84,8 @@ for (const tier of ['high', 'low'] as const)
           1812, 1837, 1849, 1874, 1881, 1911, 1918, 1955, 1956, 1992, 1992, 2029, 2029, 2065, 2091,
         ]);
         expect(posts).toEqual(expect.arrayContaining([1870, 1877, 1907, 1915]));
-        expect(Math.max(gap, buried)).toBeLessThan(0.3);
+        expect(gap).toBeLessThan(0.1);
+        expect(buried).toBeLessThan(0.3);
         expect(clearance).toBeGreaterThan(6);
         expect(added).toBeGreaterThan(10);
 
@@ -93,5 +94,5 @@ for (const tier of ['high', 'low'] as const)
         study.dispose();
       }
     },
-    15000,
+    Number(process.env.VITEST_TEST_TIMEOUT ?? 15000),
   );

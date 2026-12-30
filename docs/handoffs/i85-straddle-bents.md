@@ -30,7 +30,7 @@ Both tiers now have eight of eight NB bents and seven of seven SB bents. No stat
 
 ## Geometry and price
 
-For each tier, the regression rebuilds the near row and checks all 32 column rectangles against roads, lanes and ground rail. It samples nine points per base on the carved City surface with 0.08 m centre embed. Largest exposed corner 0.092 m, deepest corner 0.252 m, rounded outwards. The cap test samples 97 points in each of three rows across every beam against the higher of terrain plus 0.12 m and any lower tread. Minimum sampled vertical space under the two new caps is 10.94 m on both tiers. Across all 15 caps it is 6.342 m High and 6.351 m Low. These measurements concern East S1 only.
+For each tier, the regression rebuilds the near row and checks all 32 column rectangles against roads, lanes and ground rail. It samples nine points per base on the carved City surface with 0.08 m centre embed. Largest exposed corner 0.092 m, deepest corner 0.252 m, rounded outwards. The 0.08 m embed applies to all 32 posts on these 15 bents. On the same sloping bases a uniform 0.30 m embed would bury the deepest corner by about 0.47 m. Keep the shallower embed and check exposure below 0.10 m separately from burial below 0.30 m. The test honours the CI timeout override and defaults to 15 seconds locally. The cap test samples 97 points in each of three rows across every beam against the higher of terrain plus 0.12 m and any lower tread. Minimum sampled vertical space under the two new caps is 10.94 m on both tiers. Across all 15 caps it is 6.342 m High and 6.351 m Low. These measurements concern East S1 only.
 
 | Both tiers, each | Before | After | Difference |
 |---|---:|---:|---:|
