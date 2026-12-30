@@ -1,3 +1,5 @@
+import { Vector3, type InstancedMesh } from 'three';
+import { streetCost } from './street';
 import { geometryBytes } from '../../core/geometry-bytes';
 import { Line, type P2 } from '../../vignette/geom';
 import { MidtownArterialTraffic } from '../midtown-arterial-traffic';
@@ -5,6 +7,8 @@ import { expect, it } from 'vitest';
 import { corridors, groundCorridors, groundPlan } from './ground-traffic';
 import archive from './traffic-paths.json';
 import limits from './traffic-limits.json';
+import { distToLine } from '../line-distance';
+import { clusterSignals } from '../traffic-signals';
 import { slotsFor } from '../road-traffic';
 
 const source = { target:()=>({x:2000,z:-10000}), revision:()=>0, height:()=>0 };
@@ -91,13 +95,75 @@ it('keeps the Peachtree slip out of the six ground approaches',()=>{
   expect(courses.some(c=>new Set(c.roads).size>1)).toBe(true);
 });
 
+it('splits the High approach flow across mapped turns with the same controller',()=>{
+  const low=groundPlan('low',source).courses;
+  const high=groundPlan('high',source).courses;
+  const straight=high.filter(c=>!c.turnSignal);
+  const turns=high.filter(c=>c.turnSignal);
+  expect(low.every(c=>!c.turnSignal && !c.signals?.length)).toBe(true);
+  expect(straight.length).toBe(low.length);
+  expect(turns.length).toBeGreaterThan(0);
+  const mapped=new Set(clusterSignals(archive.signals.map(([,x,z])=>[x,z])).map(c=>c.key));
+  for(const c of high) for(const signal of c.signals ?? []) expect(mapped.has(signal.key)).toBe(true);
+  for(const [i,c] of straight.entries()) {
+    const departures=turns.filter(t=>t.roads[0]===c.roads[0] &&
+      t.line.pts[0][0]===c.line.pts[0][0] && t.line.pts[0][1]===c.line.pts[0][1]);
+    expect(c.dailyFlow).toBeCloseTo(low[i].dailyFlow*(departures.length ? .85 : 1),6);
+    expect(departures.reduce((sum,t)=>sum+t.dailyFlow,c.dailyFlow)).toBeCloseTo(low[i].dailyFlow,6);
+    for(const t of departures) {
+      const key=t.turnSignal!.key;
+      const stop=c.signals?.find(s=>s.key===key);
+      expect(stop).toBeDefined();
+      expect(t.signals).toContainEqual({key,axis:stop!.axis,s:t.turnSignal!.s});
+      expect(t.semiShare).toBe(0);
+    }
+  }
+});
+
 it.each(['low','high'] as const)('allocates every ground corridor on %s',tier=>{
   const plan=groundPlan(tier,source);
   const slots=slotsFor(plan.courses,Infinity,.05774,plan.seed,tier,plan.ratio);
   for(const name of corridors){
     expect(slots.some(s=>s.lane.roads[0].name?.startsWith(name)),name).toBe(true);
   }
-  expect(slots.length).toBe(tier==='low'?36:96);
+  expect(slots.length).toBe(tier==='low'?36:302);
+  if(tier==='high') {
+    const turns=plan.courses.filter(c=>c.turnSignal);
+    expect(turns).toHaveLength(18);
+    for (const turn of turns) expect(slots.some(s=>s.lane===turn)).toBe(true);
+  }
+});
+
+type Profile = { heights:Float64Array; vertexHeights:Float64Array; runs:Int32Array; corner:Int32Array; smooth:Uint8Array };
+function profiles(layer:MidtownArterialTraffic) {
+  const {lanes} = layer as unknown as {lanes:(Profile & {pages?:Map<number,Profile>})[]};
+  let bytes=0;
+  for (const lane of lanes) for (const p of [lane,...(lane.pages?.values() ?? [])]) {
+    bytes+=p.heights.byteLength+p.vertexHeights.byteLength+p.runs.byteLength+p.corner.byteLength+p.smooth.byteLength;
+  }
+  return bytes;
+}
+
+it('prices High paged profiles including both signal batches and a cold replacement',()=>{
+  const weekday=Array(24).fill(.05774);
+  const target={x:1865,z:-9996};
+  const eye=new Vector3(target.x,10,target.z);
+  const street=groundPlan('high',{...source,target:()=>target});
+  const build=()=>new MidtownArterialTraffic({quality:'high',hourly:{weekday,weekend:weekday},street},[]);
+  const resident=build(), next=build();
+  try {
+    expect(profiles(next)).toBe(0);
+    let peak=0;
+    for(let j=0;j<720;j++) {
+      resident.update(Date.UTC(2026,11,29,12)+j*5000,0,undefined,eye,100000);
+      peak=Math.max(peak,profiles(resident));
+    }
+    expect(peak).toBe(55275);
+    const bytes=peak+2*geometryBytes(resident.group,true)+profiles(next)+geometryBytes(next.group,true);
+    expect(Math.ceil(bytes*1.25)).toBe(1876347);
+    resident.refreshHeights();
+    expect(profiles(resident)).toBe(0);
+  } finally {resident.dispose();next.dispose();}
 });
 
 it('prices Low profiles at rush hour including a cold replacement and empty host',()=>{
@@ -108,15 +174,6 @@ it('prices Low profiles at rush hour including a cold replacement and empty host
   const street = groundPlan('low',{...source,target:()=>focus});
   const build = () => new MidtownArterialTraffic({quality:'low',hourly,street},[]);
   const resident=build(), next=build();
-  type Profile = { heights:Float64Array; vertexHeights:Float64Array; runs:Int32Array; corner:Int32Array; smooth:Uint8Array };
-  function profiles(layer:MidtownArterialTraffic) {
-    const {lanes} = layer as unknown as {lanes:(Profile & {pages:Map<number,Profile>})[]};
-    let bytes=0;
-    for (const lane of lanes) for (const p of [lane,...lane.pages.values()]) {
-      bytes+=p.heights.byteLength+p.vertexHeights.byteLength+p.runs.byteLength+p.corner.byteLength+p.smooth.byteLength;
-    }
-    return bytes;
-  }
   try {
     const clock = Date.parse('2026-12-29T11:00:00Z') + 9593 * 1000;
     resident.update(clock,0);
@@ -131,4 +188,32 @@ it('prices Low profiles at rush hour including a cold replacement and empty host
     resident.refreshHeights();
     expect(profiles(resident)).toBe(0);
   } finally {resident.dispose();next.dispose();}
+});
+
+it('fits High traffic and both signal batches during the return',()=>{
+  const hourly={weekday:Array(24).fill(.05774),weekend:Array(24).fill(.05774)};
+  const target={x:2000,z:-6900};
+  const street=groundPlan('high',{...source,target:()=>target});
+  const layer=new MidtownArterialTraffic({quality:'high',hourly,street},[]);
+  const budget=streetCost('high',false);
+  try {
+    const batches=layer.group.children as InstancedMesh[];
+    expect(batches.length).toBeLessThanOrEqual(budget.draws);
+    const posts=batches.find(m=>m.name==='Signal masts')!;
+    expect(posts.count).toBeGreaterThan(100);
+    expect(batches.find(m=>m.name==='Signal heads')?.count).toBe(posts.count);
+    for(let i=0;i<posts.count;i++) {
+      const {x,z}=new Vector3().fromArray(posts.instanceMatrix.array,i*16+12);
+      expect(street.courses.some(c=>distToLine(c.line,x,z,3.99)<3.99)).toBe(false);
+    }
+    for (const [x,z] of [[2000,-6900],[1865,-9996]]) {
+      Object.assign(target,{x,z});
+      const eye=new Vector3(x,10,z);
+      for(let j=0;j<60;j++) {
+        layer.update(Date.UTC(2026,11,29,12,j),0,undefined,eye,100000);
+        const triangles=batches.reduce((n,m)=>n+m.count*(m.geometry.index??m.geometry.attributes.position).count/3,0);
+        expect(triangles).toBeLessThanOrEqual(budget.triangles);
+      }
+    }
+  } finally {layer.dispose();}
 });

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { Box3, BoxGeometry, Group, Mesh, MeshLambertMaterial, PerspectiveCamera, Raycaster, Scene, Vector3, type WebGLRenderer } from 'three';
+import { Box3, BoxGeometry, Group, Mesh, MeshLambertMaterial, PerspectiveCamera, Raycaster, Scene, ShaderLib, Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { expect, it } from 'vitest';
 import { createSeventeenthTower } from '../city/171-seventeenth';
 import { create201Seventeenth } from '../city/201-seventeenth';
@@ -109,6 +109,30 @@ it('meets the curved parking platform along the service drive behind the store',
   expect(platform).toBeTruthy();
   const [hit] = new Raycaster(new Vector3(-187,0,-4226.2),new Vector3(0,-1,0)).intersectObject(platform,true);
   expect(hit.point.y).toBeCloseTo(deck.at(-187,-4225.9,lanes[0])!,3);
+});
+
+it('keeps the distant apartments and store lit in their single facade draw', () => {
+  for (const [id, name, style] of [
+    ['1469757369', 'AMLI Atlantic Station (far)', 0],
+    ['269542267', 'Atlantic Station department store (far)', -2],
+  ] as const) {
+    const site = deck.city.buildings.find(b => b.id === 'osm:way:' + id)!;
+    const model = deck.lab(deck.city.buildings, site, true);
+    const far = model.group.getObjectByName(name)!;
+    expect(far.children).toHaveLength(1);
+    const mesh = far.children[0] as Mesh;
+    const styles = mesh.geometry.getAttribute('aStyle');
+    expect(styles.array).toContain(style);
+    if (style === 0) expect(styles.array).toContain(1);
+    expect(styles.array).toContain(-1);
+    expect(mesh.geometry.getAttribute('aBase').count).toBe(mesh.geometry.getAttribute('position').count);
+    const shader = { ...ShaderLib.lambert, uniforms: {} } as unknown as WebGLProgramParametersWithUniforms;
+    (mesh.material as MeshLambertMaterial).onBeforeCompile(shader, {} as WebGLRenderer);
+    for (const night of [1, 0]) {
+      model.setNight(night);
+      expect(shader.uniforms.uNight.value).toBe(style === 0 ? .35 * night : night);
+    }
+  }
 });
 
 it('distinguishes the apron from Fowler, the lower ramp and the upper retail walk', () => {

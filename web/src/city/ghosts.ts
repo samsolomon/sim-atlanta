@@ -27,6 +27,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GHOST_SELF_POINTS } from '../vignette/ink';
+
+declare const __CITY_STRIP__: boolean;
 import { busMaterial } from '../vignette/xcelsior';
 
 /**
@@ -319,7 +321,8 @@ export class CityGhosts {
     state.buffers.color.setClear(0, 0, 0, 1, false);
     gl.colorMask(false, false, false, true);
     // Alpha starts clean (1, no ghost) wherever the scene left it, then each ghost keeps the lowest code.
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    // With the strip on, its ground's mark (GROUND_ALPHA) has to live on, and nothing City draws leaves less than 1.
+    if (!(typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__)) gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
     gl.blendEquationSeparate(gl.FUNC_ADD, gl.MIN);
     this.group.updateMatrixWorld();

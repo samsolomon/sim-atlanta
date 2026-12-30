@@ -1,5 +1,6 @@
 import { Bridge, sharedCost } from './bridge';
-import { lowRailTriangles } from './north-batches';
+import { lowRailTriangles, wayTriangles } from './north-batches';
+import { armourCost } from './armour-draw';
 import { stripLandmarks } from './strip-landmarks';
 import { encodePlaceholder, placeholderFile, eastPlaceholderFile } from '../placeholder-data';
 import { createHash } from 'node:crypto';
@@ -235,6 +236,39 @@ it("draws a row's own far ground beside rows on the shared one", async () => {
     expect(tiles.get(own.key)!.indices).toHaveLength(6);
     expect(tiles.get(strip.rows[0].key)!.indices).toHaveLength(3);
   } finally {
+    readRim.mockRestore();
+    checkHashes.mockRestore();
+    bridge.dispose();
+  }
+});
+
+it.each([false,true])('charges the full packed Low way across R16 reversals, host first = %s', async first => {
+  const {host,root,pin,get} = packedFixture();
+  const runtime = new StripRuntime(pin,host,'low',get);
+  const bridge = new Bridge(runtime,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
+  const checkHashes = vi.spyOn(northTrack,'checkRailTerrain').mockImplementation(()=>{});
+  const readRim = vi.spyOn(rim,'readRim').mockReturnValue(()=>undefined);
+  const ledger = runtime.selection;
+  const charge = vi.spyOn(ledger,'charge');
+  const hostCost = cost(100,200,1);
+  try {
+    if (first) expect(ledger.charge('near/r16',hostCost)).toBe(true);
+    await bridge.prepare();
+    const way = bridge.way!;
+    const full = way.mesh.geometry.index!.count/3;
+    const reserved = wayTriangles + armourCost({tier:'low'}).triangles;
+    const calls = charge.mock.calls.filter(([id])=>id==='shared').map(([,value])=>value);
+    expect(calls).toEqual([calls[0],{...calls[0],triangles:calls[0].triangles-reserved+full}]);
+    const before = ledger.total();
+    for (const on of [first,!first,first]) {
+      if (on) expect(ledger.charge('near/r16',hostCost)).toBe(true);
+      else ledger.release('near/r16');
+      way.setR16(on);
+      expect(way.mesh.geometry.drawRange.count/3).toBeLessThanOrEqual(full);
+      expect(ledger.total().triangles).toBe(before.triangles+(Number(on)-Number(first))*hostCost.triangles);
+    }
+  } finally {
+    charge.mockRestore();
     readRim.mockRestore();
     checkHashes.mockRestore();
     bridge.dispose();

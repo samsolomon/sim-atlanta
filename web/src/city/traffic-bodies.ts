@@ -4,64 +4,16 @@
  * illustrative. Low draws five bodies in each layer, a different set per layer. High draws each body.
  */
 import type { BufferGeometry } from 'three';
-import type { CarPaint } from '../vignette/car-parts';
-import { COMPACT_CROSSOVER, COMPACT_CROSSOVER_PAINTS, roadCompactCrossoverGeometry } from '../vignette/road-compact-crossover';
-import { COMPACT_SUV, COMPACT_SUV_PAINTS, roadCompactSuvGeometry } from '../vignette/road-compact-suv';
-import { ELECTRIC_CROSSHATCH, ELECTRIC_CROSSHATCH_PAINTS, roadElectricCrosshatchGeometry } from '../vignette/road-electric-crosshatch';
-import { ELECTRIC_HATCH, ELECTRIC_HATCH_PAINTS, roadElectricHatchGeometry } from '../vignette/road-electric-hatch';
-import { FULL_SIZE_SUV, FULL_SIZE_SUV_PAINTS, roadFullSizeSuvGeometry } from '../vignette/road-full-size-suv';
-import { HATCHBACK, HATCHBACK_PAINTS, roadHatchbackGeometry } from '../vignette/road-hatchback';
-import { MIDSIZE_SEDAN, MIDSIZE_SEDAN_PAINTS, roadMidsizeSedanGeometry } from '../vignette/road-midsize-sedan';
-import { MINIVAN, MINIVAN_PAINTS, roadMinivanGeometry } from '../vignette/road-minivan';
-import { OFFROAD_SUV, OFFROAD_SUV_PAINTS, roadOffroadSuvGeometry } from '../vignette/road-offroad-suv';
-import { THREE_ROW_SUV, THREE_ROW_SUV_PAINTS, roadThreeRowSuvGeometry } from '../vignette/road-three-row-suv';
-import { BOX_TRUCK, BOX_TRUCK_PAINTS, STEP_VAN, STEP_VAN_PAINTS, roadBoxTruckGeometry, roadStepVanGeometry } from '../vignette/road-trucks';
-import { WORK_VAN, WORK_VAN_PAINTS, roadWorkVanGeometry } from '../vignette/road-work-van';
+import { ROAD_CARS, type RoadCar, type Tone } from '../vignette/road-catalogue';
 
-/** How a paint reads on City's dark navy roads: a clear colour, white to mid grey, or near-black. */
-export type Tone = 'colour' | 'light' | 'dark';
+export type { Tone } from '../vignette/road-catalogue';
 /** Shares for the shaped cars. Pickups keep their own palette, with more black, so dark
  * sits below the 10% the whole street may have. Vans and box trucks are mostly white (`fleet`). */
 export const TONES: Record<Tone, number> = { colour: .40, light: .54, dark: .06 };
 
-interface Car {
-  build(detail: { near?: boolean; lean?: boolean }): BufferGeometry;
-  size: { length: number };
-  paints: Record<string, CarPaint>;
-  /** Catalogue paints by tone, with their weights within it. City's sun lifts silver to near-white,
-   * so mid greys carry the most weight among the light paints. */
-  tones: Record<Tone, Record<string, number>>;
-  /** Working vehicles skip the street's tones: most are fleet white. */
-  fleet?: Record<string, number>;
-}
-export const BODIES = {
-  sedan: { build: roadMidsizeSedanGeometry, size: MIDSIZE_SEDAN, paints: MIDSIZE_SEDAN_PAINTS, tones: {
-    colour: { blue: 5, red: 4 }, light: { white: 2, pearl: 1, silver: 2, metal: 4 }, dark: { black: 2, underground: 1 } } },
-  hatchback: { build: roadHatchbackGeometry, size: HATCHBACK, paints: HATCHBACK_PAINTS, tones: {
-    colour: { sand: 5, red: 4 }, light: { white: 2, silver: 2, urban: 2, sonic: 2, meteorite: 1 }, dark: { black: 1 } } },
-  crosshatch: { build: roadElectricCrosshatchGeometry, size: ELECTRIC_CROSSHATCH, paints: ELECTRIC_CROSSHATCH_PAINTS, tones: {
-    colour: { blue: 5, red: 4 }, light: { white: 3, sage: 3, grey: 2 }, dark: { black: 1 } } },
-  electricHatch: { build: roadElectricHatchGeometry, size: ELECTRIC_HATCH, paints: ELECTRIC_HATCH_PAINTS, tones: {
-    colour: { green: 3, red: 1 }, light: { sage: 3, white: 2, grey: 1 }, dark: { black: 1 } } },
-  minivan: { build: roadMinivanGeometry, size: MINIVAN, paints: MINIVAN_PAINTS, tones: {
-    colour: { blue: 5, red: 4 }, light: { white: 2, silver: 2, sonic: 3, steel: 1 }, dark: { black: 1 } } },
-  compactSuv: { build: roadCompactSuvGeometry, size: COMPACT_SUV, paints: COMPACT_SUV_PAINTS, tones: {
-    colour: { blue: 4, green: 3, red: 3 }, light: { white: 2, silver: 2, urban: 3, meteorite: 1 }, dark: { black: 1 } } },
-  compactCrossover: { build: roadCompactCrossoverGeometry, size: COMPACT_CROSSOVER, paints: COMPACT_CROSSOVER_PAINTS, tones: {
-    colour: { red: 4, green: 3, brown: 2 }, light: { white: 2, pearl: 1, meteor: 4, storm: 1 }, dark: { black: 1 } } },
-  threeRowSuv: { build: roadThreeRowSuvGeometry, size: THREE_ROW_SUV, paints: THREE_ROW_SUV_PAINTS, tones: {
-    colour: { blue: 4, green: 3, brown: 2 }, light: { white: 2, silver: 2, grey: 3, panthera: 1 }, dark: { black: 1 } } },
-  fullSizeSuv: { build: roadFullSizeSuvGeometry, size: FULL_SIZE_SUV, paints: FULL_SIZE_SUV_PAINTS, tones: {
-    colour: { blue: 5, red: 4 }, light: { white: 2, pearl: 1, silver: 4, cypress: 1 }, dark: { black: 2, ash: 1 } } },
-  offroadSuv: { build: roadOffroadSuvGeometry, size: OFFROAD_SUV, paints: OFFROAD_SUV_PAINTS, tones: {
-    colour: { olive: 4, red: 5 }, light: { white: 4, anvil: 1 }, dark: { black: 1, granite: 1, blue: 1 } } },
-  workVan: { build: roadWorkVanGeometry, size: WORK_VAN, paints: WORK_VAN_PAINTS, tones: {
-    colour: { blue: 1, red: 1 }, light: { white: 1, silver: 1 }, dark: { grey: 1, black: 1 } }, fleet: { white: 80, silver: 8, blue: 5, grey: 4, red: 3 } },
-  boxTruck: { build: roadBoxTruckGeometry, size: BOX_TRUCK, paints: BOX_TRUCK_PAINTS, tones: {
-    colour: { red: 1 }, light: { white: 1, silver: 1 }, dark: { black: 1 } }, fleet: { white: 80, silver: 10, red: 10 } },
-  stepVan: { build: roadStepVanGeometry, size: STEP_VAN, paints: STEP_VAN_PAINTS, tones: {
-    colour: {}, light: { white: 1 }, dark: {} }, fleet: { white: 1 } },
-} satisfies Record<string, Car>;
+type Car = RoadCar & Required<Pick<RoadCar, 'tones'>>;
+const { sedan, hatchback, crosshatch, electricHatch, minivan, compactSuv, compactCrossover, threeRowSuv, fullSizeSuv, offroadSuv, workVan, boxTruck, stepVan } = ROAD_CARS;
+export const BODIES = { sedan, hatchback, crosshatch, electricHatch, minivan, compactSuv, compactCrossover, threeRowSuv, fullSizeSuv, offroadSuv, workVan, boxTruck, stepVan } satisfies Record<string, Car>;
 export type BodyId = keyof typeof BODIES;
 const cars: Record<BodyId, Car> = BODIES;
 

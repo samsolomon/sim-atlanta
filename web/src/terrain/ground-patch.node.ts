@@ -6,6 +6,7 @@
  * join it has and this has not) fails its fingerprint there and is clipped instead.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { GroundGrid, type GroundManifest } from './grid';
 import { GroundSurface } from './surface';
@@ -14,7 +15,9 @@ import { encodePatch, patchFile } from './ground-patch';
 import type { TerrainCity } from './transport-data';
 import { auburnTransport } from '../city/sweet-auburn-transport';
 
-const data = new URL('../../public/data/scene/', import.meta.url);
+const data = process.env.CITY_PERF_PUBLIC
+  ? pathToFileURL(process.env.CITY_PERF_PUBLIC + '/data/scene/')
+  : new URL('../../public/data/scene/', import.meta.url);
 export const patchDir = (area: string) => new URL(area === 'downtown' || area === 'sweet-auburn' ? `${area}/` : `square-board/${area}/`, data);
 
 /** The area's city as its build sees it, for deck landings. */
