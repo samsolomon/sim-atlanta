@@ -27,9 +27,9 @@ export const UNDER = { x: -169.3 - YARDS_FRAME.origin[0], north: -4165 - YARDS_F
 const MARKET: P2[] = [[-4127, -.1], [-4100, -1.9], [-4085, -3.4], [-4065, -5.3], [-4053, -6.2]];
 export const BAYS = 6, BAY = (SOUTH - NORTH) / BAYS;
 
-export const BRICK = '#8f4f40', SCREEN_METAL = '#666562', VOID = '#232427', SIDING = '#504b47';
-export const GLASS = '#4c5358', CONCRETE = '#c2bbab';
-const STEEL = '#2e3034', JAMB = '#d9d6cc', DOOR = '#7d7f80', BOLLARD = '#d7b13f', PAVING = '#a9a59a';
+export const BRICK = '#b4735e', SCREEN_METAL = '#a29f97', VOID = '#46474b', SIDING = '#7b726a';
+export const GLASS = '#738089', CONCRETE = '#c2bbab';
+const STEEL = '#55585e', JAMB = '#d9d6cc', DOOR = '#a4a6a6', BOLLARD = '#d7b13f', PAVING = '#a9a59a';
 const RAIL = '#3f4244', SOFFIT = '#77736a', LAMP = '#e9e2cc';
 
 type Shell = NonNullable<ReturnType<typeof localLandmarkShell>>;
@@ -67,9 +67,9 @@ function building(shell: Shell, low: boolean) {
   /** The parapet's coping and the dark rail above it. */
   const crown = (f: Face) => {
     stone(() => rect(f, 0, f.length, -.25, .1, CONCRETE, .12));
-    rect(f, 0, f.length, 1.02, 1.12, RAIL);
-    const step = low ? 8 : 2.2;
-    for (let t = .2; t < f.length; t += step) rect(f, t, t + .09, .1, 1.02, RAIL);
+    rect(f, 0, f.length, .9, 1.12, RAIL);
+    // Few, heavy posts: the ink pass turns thinner ones into dots.
+    if (!low) for (let t = .2; t < f.length - .3; t += 4.4) rect(f, t, t + .24, .1, .9, RAIL);
   };
 
   /** Three parking levels behind horizontal metal slats, with lamps inside. */
@@ -82,13 +82,13 @@ function building(shell: Shell, low: boolean) {
       const slats = low ? 3 : 7;
       for (let k = 0; k < slats; k++) {
         const y = floor + (k + .5) * LEVEL / slats;
-        rect(f, t0, t1, y, y + (low ? .34 : .17), SCREEN_METAL);
+        rect(f, t0, t1, y, y + (low ? .46 : .21), SCREEN_METAL);
       }
       // Estimated fittings: no night photograph shows the garage.
       const lamps = low ? 1 : 3;
       for (let k = 0; k < lamps; k++) {
         const t = t0 + (k + .5) * (t1 - t0) / lamps;
-        rect(f, t - (low ? 2.2 : .9), t + (low ? 2.2 : .9), floor + LEVEL - .55, floor + LEVEL - .2, LAMP, -.6, lights);
+        rect(f, t - (low ? 3.8 : 1.4), t + (low ? 3.8 : 1.4), floor + LEVEL - .85, floor + LEVEL - .3, LAMP, -.4, lights);
       }
     }
     if (!low) for (let t = t0 + 1.5; t < t1 - .5; t += 1.5) rect(f, t, t + .07, SCREEN, PARAPET, STEEL, .03);
@@ -164,6 +164,12 @@ function building(shell: Shell, low: boolean) {
     rect(east, t0, t1, BEAM, SCREEN, STEEL, .08);
   }
   door(east, 2 * BAY + 1.9);
+  // Blank plates where the steel beam carries its street signs, and, estimated, a lamp on each pier.
+  for (let i = 0; i <= BAYS; i++) {
+    const t = Math.min(east.length - .25, Math.max(.25, i * BAY));
+    rect(east, t - .18, t + .18, BEAM - 1.5, BEAM - .9, LAMP, .34, lights);
+  }
+  if (!low) for (const i of [1, 4]) rect(east, i * BAY + 2.5, i * BAY + 6.5, BEAM + .15, BEAM + .55, VOID, .11);
   brick(() => rect(east, 0, east.length, PARAPET, 0, BRICK, .25));
   shelf(east, 0, east.length, PARAPET, -.7, .25, SOFFIT);
   for (let i = 0; i <= BAYS; i++) pier(east, i * BAY, 1.3);
@@ -197,7 +203,7 @@ function building(shell: Shell, low: boolean) {
   crown(west);
 
   // The north end is earth and deck beneath 17th Street.
-  rect(north, 0, north.length, STREET, 0, SOFFIT);
+  rect(north, 0, north.length, STREET, 0, CONCRETE);
 
   // Under the bridge: pale open decks, and the slab that carries 17th Street over the lower drive.
   const n = 3, step = under.length / n;
@@ -209,7 +215,7 @@ function building(shell: Shell, low: boolean) {
     rect(under, 0, under.length, floor, floor + 1.05, CONCRETE, -.15);
     for (let k = 0; k < n; k++) {
       const t = (k + .5) * step;
-      rect(under, t - (low ? 1.8 : .9), t + (low ? 1.8 : .9), floor + 2.45, floor + 2.7, LAMP, -1.7, lights);
+      rect(under, t - (low ? 4.5 : 2.4), t + (low ? 4.5 : 2.4), floor + 2.2, floor + 2.75, LAMP, -1.7, lights);
       if (!low) for (const u of [t - step / 4, t + step / 4]) rect(under, u - .05, u + .05, floor + 1.05, floor + 1.5, RAIL, -.1);
     }
     if (!low) rect(under, 0, under.length, floor + 1.45, floor + 1.55, RAIL, -.1);
@@ -235,7 +241,7 @@ function building(shell: Shell, low: boolean) {
   // The top the offices stand on.
   for (const [a, b, c] of ShapeUtils.triangulateShape(TOP.map(([x, z]) => new Vector2(x, z)), [])) {
     const p = (i: number) => [TOP[i][0], 0, TOP[i][1]];
-    body.tri(p(a), p(b), p(c), PAVING);
+    body.tri(p(a), p(c), p(b), PAVING);
   }
 }
 
@@ -257,7 +263,7 @@ export function createYardsGarage(low: boolean) {
   const site: VBuilding = { id: 'lab:yards-garage', h: null, floors: null, rings: [TOP] };
   const shell = localLandmarkShell([site], site, 'Atlantic Yards garage base', [0, 0], [1, 0], [], 0, 0)!;
   building(shell, low);
-  const model = shell.finish('#ffd9a0', .7);
+  const model = shell.finish('#ffd9a0', 1.1);
   model.group.traverse(o => { if (o instanceof Mesh) compactAttributes(o.geometry); });
   return model;
 }
@@ -274,7 +280,7 @@ export function createYardsGarageFar() {
   const { east, south, west, north, under } = faces();
   const rect = (f: Face, t0: number, t1: number, y0: number, y1: number, color: string, out = 0) =>
     b.quad(f.p(t0, y0, out), f.p(t0, y1, out), f.p(t1, y1, out), f.p(t1, y0, out), color);
-  for (const f of [east, south, west, north]) rect(f, 0, f.length, STREET, 0, f === north ? SOFFIT : BRICK);
+  for (const f of [east, south, west, north]) rect(f, 0, f.length, STREET, 0, f === north ? CONCRETE : BRICK);
   rect(east, .6, east.length - .6, STREET, PARAPET, '#45464a', .05);
   for (let i = 1; i < BAYS; i++) rect(east, i * BAY - .65, i * BAY + .65, STREET, PARAPET, BRICK, .1);
   rect(under, 0, under.length, STREET, 0, CONCRETE);
