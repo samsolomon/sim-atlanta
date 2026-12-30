@@ -10,7 +10,7 @@ generic shell: the arena is a metal vault and the other four have strong brick o
 
 | Model (`/models.html?v=`) | OSM way | Footprint source | Height source | Low | High | Far | Draws |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `atlantic-arena` | 1078514010 | OSM, both rows | **Estimated** (photos) | 942 | 3,272 | 44 | 2 (far 1) |
+| `atlantic-arena` | 1078514010 | OSM, both rows | **Estimated** (photos) | 326 | 652 | 44 | 2 (far 1) |
 | `atlantic-hotel` | 884897813 | OSM, both rows | **Estimated** (photos) | 940 | 2,984 | 238 | 2 (far 1) |
 | `atlantic-17th-lofts` | 269542145 | OSM, `brookwood-south` | Surveyed roof | 1,272 | 3,634 | 250 | 2 (far 1) |
 | `atlantic-district-lofts` | 269542149 | OSM parts, `brookwood-south` | Surveyed roofs | 1,029 | 2,787 | 187 | 2 (far 1) |
@@ -93,6 +93,26 @@ Stills: `arena-east-day.webp`, `arena-east-night.webp` (the `Side` view), `arena
 `arena-height.webp`. The `Side` and `Rear` views of both arena entries now frame the two ends.
 The east end is away from the Lab sun and renders much darker than in the photos.
 
+## Long-side shimmer at grazing angles (fixed)
+
+`arena-shimmer-before-after.webp`: same camera and crop, BEFORE (head 3b4262ce9) on the left, AFTER
+on the right, High above and Low below.
+
+- **Cause:** the rib strips were about a pixel wide or less on a surface seen edge-on, with no
+  distance fade, so each rasterised as broken dashes. Removing the rib colour removed the pattern;
+  turning shadows off did not. Widening the strips did not fix it.
+- **Fix:** all rib geometry is gone. `surfaces.metal({ seam })` draws an upright 0.3 m seam every
+  `seam` metres (2.6 m here) with the library's `sfJoint`, which antialiases and fades it out as a
+  cell drops under about 7 px. Low takes the seams with the sun highlight off.
+- **Shared shader change:** `materials/glsl.ts` and `materials/library.ts` (and a line in
+  `docs/materials.md`). `seam` defaults to 0, which leaves the packed surface data and output as
+  before, so the other `surfaces.metal()` users (`atlantic-yards.ts`, `tech-village.ts`) do not change.
+- **Triangles:** Low 942 to 326, High 3,272 to 652, far 44 unchanged; two draws. High's vault went
+  from 20 to 40 steps to stay above 1.8 times Low.
+- The end walls now take the metal highlight too, so the lit west end is a warmer cream.
+- **Checked:** five camera positions at each tier plus two with an end wall edge-on, in the Model Lab
+  (`Rear` view, then small horizontal drags). No City or phone check: the arena is not placed.
+
 ## Photos
 
 Street View was looked at only; nothing from it is committed. Each link is
@@ -160,7 +180,7 @@ there is one `createYardsGarage`. The Yards models are described in their own ha
 ## Checks
 
 - After the merge and the arena ends, `vitest run src/models`: 277 passed in 23 files. The test's
-  own Low ceiling for the arena went from 900 to 1,100 (it is 942, inside the 1,500 guide).
+  own Low ceiling for the arena is now 1,000 (it is 326).
 - On this branch's two Atlantic test files before the merge: 59 passed.
   The closed-walls test was run against the earlier gap (walls under 5 m dropped from the far
   forms) and failed 3 cases, as it should.
@@ -170,8 +190,9 @@ there is one `createYardsGarage`. The Yards models are described in their own ha
 ## Before placing any of these
 
 - They are not matched to City light; the Lab leaves shaded faces darker than the photos.
-- The arena's ribs are flush stripes. The roof and long sides can shimmer into wavy dashes at a
-  grazing angle.
+- The arena's side lamps are small enough that some ink dark at a grazing angle. They are unchanged
+  from before the seam fix.
+- `arena-height.webp` predates the seam fix: same outline and heights, drawn with the old rib strips.
 - The hotel has no base below the deck (see above).
 - The loggia and window rhythm is regular, not surveyed bay by bay.
 - The hotel straddles the row seam at z −4100.
@@ -185,5 +206,7 @@ It also showed why the other two had no roof, because it saw only bare ground wh
 the hotel now stand. The arena looked far shorter than its mapped 26 m from the pavement, about
 17. Both were right: the street is a deck, and the east end of the building runs 9 m further down.
 The arena is a metal vault, and its standing ribs turned into ink speckles
-until they became flush stripes of a darker grey. Five models cost 6,330 triangles at Low and
-19,092 at High, two draws each, with distant forms of 44 to 348.
+until they became flush stripes of a darker grey. Those stripes still
+shimmered at a grazing angle, so they are now seams in the metal material that fade out by pixel
+footprint. Five models cost 5,714 triangles at Low and
+16,472 at High, two draws each, with distant forms of 44 to 348.

@@ -108,10 +108,11 @@ export const surfaces = {
   /**
    * Matte architectural metal panel: no pattern, and a highlight that follows the sun.
    * `sharpness` is the falloff's exponent (low is broad); `strength` is how much the sunlit
-   * colour can gain at the peak.
+   * colour can gain at the peak. `seam` (m) adds ribbed cladding's upright seams, which fade out
+   * before they can alias; 0, the default, leaves the panel plain. Strength does not scale them.
    */
-  metal(o: { colour?: Of<'metal'>; sharpness?: number; strength?: number } = {}) {
-    return surface(`metal:${o.colour ?? 'silver'}`, 'metal', PALETTE.metal[o.colour ?? 'silver'], o.sharpness ?? 3, o.strength ?? 2.4);
+  metal(o: { colour?: Of<'metal'>; sharpness?: number; strength?: number; seam?: number } = {}) {
+    return surface(`metal:${o.colour ?? 'silver'}`, 'metal', PALETTE.metal[o.colour ?? 'silver'], o.sharpness ?? 3, o.strength ?? 2.4, o.seam ?? 0);
   },
 } as const;
 

@@ -23,6 +23,8 @@ export const BOTTOM = CREST - 26;
 export const METAL = '#dcdedc', ROOF = '#c3c8cc', RIB = '#a9aeb2', BASE = '#6c6d70';
 const CANOPY = '#85888c', DOOR = '#76838c', LAMP = '#ffe2b0';
 const BASE_RIB = '#56575a', SIGN = '#cfcfca', TRIM = '#45474b', STONE = '#c9c3b4', SHRUB = '#5f6e4c', UMBRELLA = '#a8866a';
+/** The spacing of the cladding's seams. */
+const SEAM = 2.6;
 /** The top of the east end's dark lower wall, 6.7 m above its foot. */
 const BASE_TOP = BOTTOM + 6.7;
 
@@ -42,24 +44,15 @@ type End = (s: -1 | 1, z0: number, z1: number, y0: number, y1: number, out: numb
 
 /**
  * Both end walls, in upright strips under the vault. The strips follow the section's own points so
- * the wall meets the roof. Ribs are flush colour (High only); the east end is dark below.
+ * the wall meets the roof. The east end is dark below.
  */
-function endWalls(body: Builder, points: readonly (readonly [number, number])[], low: boolean) {
-  const L = HALF_LENGTH, W = HALF_WIDTH;
-  const roof = (z: number) => {
-    const i = Math.max(1, points.findIndex(p => p[0] >= z - 1e-6));
+function endWalls(body: Builder, points: readonly (readonly [number, number])[]) {
+  const L = HALF_LENGTH;
+  for (let i = 1; i < points.length; i++) {
     const [z0, y0] = points[i - 1], [z1, y1] = points[i];
-    return y0 + (y1 - y0) * (z - z0) / (z1 - z0);
-  };
-  const ribs: [number, number][] = [];
-  if (!low) for (let z = -W + 2.6; z < W - 1; z += 2.6) ribs.push([z - .2, z + .2]);
-  const cuts = [...new Set([...points.map(p => p[0]), ...ribs.flat()])].sort((a, b) => a - b);
-  for (let i = 1; i < cuts.length; i++) {
-    const z0 = cuts[i - 1], z1 = cuts[i], y0 = roof(z0), y1 = roof(z1), mid = (z0 + z1) / 2;
-    const rib = ribs.some(([a, b]) => mid > a && mid < b);
-    body.quad([-L, BOTTOM, z0], [-L, BOTTOM, z1], [-L, y1, z1], [-L, y0, z0], rib ? RIB : METAL);
-    body.quad([L, BASE_TOP, z1], [L, BASE_TOP, z0], [L, y0, z0], [L, y1, z1], rib ? RIB : METAL);
-    body.quad([L, BOTTOM, z1], [L, BOTTOM, z0], [L, BASE_TOP, z0], [L, BASE_TOP, z1], rib ? BASE_RIB : BASE);
+    body.quad([-L, BOTTOM, z0], [-L, BOTTOM, z1], [-L, y1, z1], [-L, y0, z0], METAL);
+    body.quad([L, BASE_TOP, z1], [L, BASE_TOP, z0], [L, y0, z0], [L, y1, z1], METAL);
+    body.quad([L, BOTTOM, z1], [L, BOTTOM, z0], [L, BASE_TOP, z0], [L, BASE_TOP, z1], BASE);
   }
 }
 
@@ -119,9 +112,8 @@ function eastEnd(shell: Shell, end: End, low: boolean) {
 
 function building(shell: Shell, low: boolean) {
   const { body, lights, paint } = shell;
-  const metal = (draw: () => void) => low ? draw() : paint(surfaces.metal(), draw);
   const L = HALF_LENGTH, W = HALF_WIDTH;
-  const points = section(low ? 14 : 20);
+  const points = section(low ? 14 : 40);
   const quad = (a: number[], b: number[], c: number[], d: number[], color: string, batch: Builder = body) => batch.quad(a, b, c, d, color);
   /** A panel on a side wall (z = ±W), `out` metres proud. */
   const side = (s: -1 | 1, x0: number, x1: number, y0: number, y1: number, out: number, color: string, batch: Builder = body) => {
@@ -136,25 +128,17 @@ function building(shell: Shell, low: boolean) {
     else quad([x, y0, z0], [x, y0, z1], [x, y1, z1], [x, y1, z0], color, batch);
   };
 
-  // Standing ribs are flush strips of a darker colour: raised ones ink into speckles.
-  const spacing = low ? 7.75 : 3.1, rib = .34;
-  const cuts = [-L];
-  for (let x = -L + spacing; x < L - 1; x += spacing) cuts.push(x - rib / 2, x + rib / 2);
-  cuts.push(L);
-  const strips = cuts.slice(1).map((x1, i) => [cuts[i], x1, i % 2 === 1] as const);
-
-  metal(() => {
-    for (const s of [-1, 1] as const) {
-      if (low) side(s, -L, L, BOTTOM, SPRING, 0, METAL);
-      else for (const [x0, x1, dark] of strips) side(s, x0, x1, BOTTOM, SPRING, 0, dark ? RIB : METAL);
-    }
+  // Ribs are the material's seams, which fade with distance; drawn as strips they shimmered. Low
+  // takes the same seams without the sun highlight.
+  paint(surfaces.metal({ seam: SEAM, strength: low ? 0 : undefined }), () => {
+    for (const s of [-1, 1] as const) side(s, -L, L, BOTTOM, SPRING, 0, METAL);
     for (let i = 1; i < points.length; i++) {
       const [z0, y0] = points[i - 1], [z1, y1] = points[i];
-      for (const [x0, x1, dark] of strips) quad([x0, y0, z0], [x0, y1, z1], [x1, y1, z1], [x1, y0, z0], dark ? RIB : ROOF);
+      quad([-L, y0, z0], [-L, y1, z1], [L, y1, z1], [L, y0, z0], ROOF);
     }
+    endWalls(body, points);
   });
 
-  endWalls(body, points, low);
   eastEnd(shell, end, low);
   // The west end is plain down to the ground: two louvres (seen), nothing else.
   for (const [z, y] of [[-17, 6.4], [18, 5.6]]) louvre(end, -1, z, y, low);

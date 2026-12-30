@@ -194,8 +194,12 @@ vec3 surfaceColour(vec4 s, vec3 p, vec3 n, vec3 base) {
     if (px < .02) { float g = sfH(floor(uv * 45.) + stone);
       m += .16 * sfSee(.022, px) * (step(.9, g) - step(g, .1)) + .03 * sfSee(.022, px) * (g - .5); }
 #endif
+  } else if (kind > 14.5 && s.w > 0.) {
+    // Ribbed metal: a 0.3 m darker seam every p2 m, up the wall and over the roof. s.z, the highlight's
+    // gain for this kind, must not scale it.
+    return base * (1. - .22 * sfJoint(uv.x / s.w, .15 / s.w, fw.x / s.w));
   }
-  // Metal (kind 15) has no pattern: its highlight needs the lights, so it comes after them.
+  // Metal (kind 15) has no other pattern: its highlight needs the lights, so it comes after them.
   return base * hue * (1. + a * m);
 }
 `;

@@ -68,7 +68,7 @@ of every material. The defaults are tuned for that.
 | Wall shingle | `shingle` | | tone only | ~100 far, ~140 near / ~50 |
 | Concrete | `concrete` | `lift` (m) | lift lines, tone | ~120 / ~70 |
 | Asphalt roofing | `asphaltRoof` | | tone only | ~100 far, ~120 near / ~50 |
-| Metal panel, matte: silver | `metal` | `sharpness`, `strength` | a broad highlight that follows the sun | ~30 / ~30 |
+| Metal panel, matte: silver | `metal` | `sharpness`, `strength`, `seam` (m; 0 = plain) | a broad highlight that follows the sun; optional upright seams | ~30 / ~30 |
 
 The costs are static estimates. Measured frame times are in the proof section below. All
 materials share one program per tier, `…|surfaces-high` or `…|surfaces-low`.
