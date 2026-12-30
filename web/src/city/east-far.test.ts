@@ -5,6 +5,7 @@ import { areaPaint } from './placeholder.node';
 import { decodeEastFar, encodeEastFar } from './east-far-data';
 import { createEastFar, farGround, farMasses, farRoads, farRow, farRows, farWindows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
+import { westDeckBytes, westDeckTriangles } from './tiles/i85-west';
 import join from '../../../pipeline/prototypes/ga400/i85-join.json';
 import { farI85, onFarDeck } from '../terrain/i85-viaduct';
 
@@ -627,21 +628,51 @@ describe('strip I-85 west backing', () => {
       const on = make();
       expect(farRoads(city).roads.map(r => r.pts)).toEqual(roads.slice(3).map(r => r.pts));
       expect(on.index!.array).toBeInstanceOf(Uint16Array);
-      expect(on.index!.count-off.index!.count).toBe(150);
+      expect(on.index!.count-off.index!.count).toBe(westDeckTriangles*3);
       const base = off.attributes.position.count;
-      expect(on.attributes.position.count-base).toBe(62);
+      expect(on.attributes.position.count-base).toBe(1006);
       expect(on.userData.skirt).toEqual(off.userData.skirt);
       for (const [name, a] of Object.entries(off.attributes))
         expect(on.attributes[name].array.slice(0,a.array.length)).toEqual(a.array);
       const size = (g: THREE.BufferGeometry) => g.index!.array.byteLength +
         Object.values(g.attributes).reduce((n,a)=>n+a.array.byteLength,0);
-      expect(2*(size(on)-size(off))).toBe(3204);
+      expect(2*(size(on)-size(off))).toBe(westDeckBytes);
       const p = on.attributes.position;
       for (const [i,y,z] of [[10,-54.96,-6362.07],[41,-54.95,-6387.04]]) {
         expect(p.getX(base+i)).toBeCloseTo(1800,1);
         expect(p.getY(base+i)).toBeCloseTo(y,2);
         expect(p.getZ(base+i)).toBeCloseTo(z,2);
       }
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('continues the four lane dividers and median on each side of the oblique cut', () => {
+    vi.stubGlobal('__CITY_STRIP__',true);
+    try {
+      const { masses } = farRow(r16, colors, r16.area.bounds);
+      const p = masses.attributes.position;
+      // Project back into the eastern road kit’s frame. The near packet
+      // ends at station 0 NB and -2.14 SB, measured towards the west.
+      for (const [z, slope, last, median] of [
+        [-6362.07,41.88/101.44,0,-8.875], [-6387.04,8.21/19.36,-2.14,8.875],
+      ]) {
+        const points = [];
+        for (let i=p.count-1006+62; i<p.count; i++) {
+          const x=p.getX(i)-1800, dz=p.getZ(i)-z, scale=Math.hypot(1,slope);
+          points.push({ s:(dz*slope-x)/scale, offset:(dz+x*slope)/scale });
+        }
+        for (const lane of [-1.5,-.5,.5,1.5]) {
+          const line = points.filter(v=>Math.abs(v.offset-lane*3.55)<.2 && v.s>5 && v.s<15);
+          expect(line).toHaveLength(4);
+          const ends = line.map(v=>v.s).sort((a,b)=>a-b);
+          expect(ends[0]).toBeCloseTo(last+9,1);
+          expect(ends[3]).toBeCloseTo(last+12,1);
+          const across = line.map(v=>v.offset);
+          expect(Math.max(...across)-Math.min(...across)).toBeCloseTo(.28,1);
+        }
+        expect(points.filter(v=>Math.abs(v.offset-median)<.18 && Math.abs(v.s-median*slope)<.1)).toHaveLength(2);
+      }
+      masses.dispose();
     } finally { vi.unstubAllGlobals(); }
   });
 

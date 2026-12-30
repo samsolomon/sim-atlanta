@@ -4,8 +4,11 @@ import type { TerrainCity } from '../../terrain/transport-data';
 import type { farBuffers } from '../east-far';
 
 // Both directions share this allowance. CPU + GPU, including farWindows.
-export const westDeckBytes = 2 * (62 * 21 + 150 * 2);
-export const westDeckTriangles = 50;
+// The two yellow lines share vertices at the eight panel edges.
+// 227 white dashes include partial marks where the seam crosses a lane.
+const dashes = 227;
+export const westDeckTriangles = 50 + 2*8*2 + dashes*2;
+export const westDeckBytes = 2 * ((62 + 2*9*2 + dashes*4)*21 + westDeckTriangles*3*2);
 
 // R16's context has no way IDs. Only remove the bridge portions of
 // 38982156, 38983378 and 369529892. Keep the paint under both landings.
@@ -99,6 +102,69 @@ export function appendWestDeck(out: Pick<ReturnType<typeof farBuffers>, 'pos' | 
     48,51,49, 48,50,51, 52,53,55, 52,55,54, 54,55,57,
     54,57,56, 56,57,59, 56,59,58, 58,59,61, 58,61,60,
   ];
+  // Match the kit's 3.55 m lanes and 28 cm paint. Trace each stripe across
+  // the actual tread diagonals, including the centre fan at the east cut.
+  const yellow = finish(PAL.lineYellow);
+  type Point = [number, number, number];
+  const mix = (a: Point, b: Point, t: number): Point =>
+    [a[0]+t*(b[0]-a[0]), a[1]+t*(b[1]-a[1]), a[2]+t*(b[2]-a[2])];
+  const length = (a: Point, b: Point) => Math.hypot(a[0]-b[0], a[2]-b[2]);
+  for (const start of [0,31]) {
+    const north = start === 0;
+    const at = (i: number) => vertices[start+i].slice(0,3) as Point;
+    const path = (offset: number) => {
+      const t = .5 + offset/21.35;
+      // From the oblique cut towards the landing. A constant lateral
+      // fraction on each triangle meets its neighbour on the shared edge.
+      const points = t < .5
+        ? [mix(at(8),at(10),2*t), mix(at(6),at(10),2*t)]
+        : [mix(at(10),at(9),2*t-1), mix(at(10),at(7),2*t-1)];
+      points.push(mix(at(6),at(7),t));
+      for (let i=4; i>=0; i-=2)
+        points.push(mix(at(i+2),at(i+1),t), mix(at(i),at(i+1),t));
+      return points;
+    };
+    // Distance west of the centreline cut, measured along the lane.
+    // The cut crosses the different lanes at different stations.
+    const slope = north ? 41.88/101.44 : 8.21/19.36;
+    const edge = (offset: number) => {
+      const points = path(offset);
+      const distances = [offset*slope];
+      for (let i=1; i<points.length; i++)
+        distances.push(distances[i-1] + length(points[i-1],points[i]));
+      const sample = (s: number) => {
+        if (s <= distances[0]) return points[0];
+        const i = distances.findIndex(d => d >= s);
+        if (i < 0) return points[points.length-1];
+        return mix(points[i-1],points[i],(s-distances[i-1])/(distances[i]-distances[i-1]));
+      };
+      return { points, distances, sample };
+    };
+    const stripe = (offset: number, solid: boolean) => {
+      const left = edge(offset-.14), right = edge(offset+.14);
+      const vertex = (p: Point) => vertices.push([p[0],p[1]+.03,p[2],0,1,0,solid ? yellow : white]);
+      const quad = (k: number) => faces.push(k,k+2,k+1, k+1,k+2,k+3);
+      if (solid) {
+        for (let i=0; i<left.points.length; i++) {
+          vertex(left.points[i]); vertex(right.points[i]);
+          if (i) quad(vertices.length-4);
+        }
+        return;
+      }
+      // Projecting the eastern packet onto each axis gives the last
+      // dash at [-3,0] northbound and [-5.14,-2.14] southbound. Sample
+      // the edges separately so a long panel diagonal cannot skew a dash.
+      const end = Math.min(left.distances.at(-1)!,right.distances.at(-1)!);
+      for (let s=north ? -3 : -5.14; s<end; s+=12) {
+        if (s+3 <= right.distances[0]) continue;
+        vertex(left.sample(s)); vertex(right.sample(s));
+        vertex(left.sample(s+3)); vertex(right.sample(s+3));
+        quad(vertices.length-4);
+      }
+    };
+    stripe(north ? -8.875 : 8.875,true);
+    for (const lane of [-1.5,-.5,.5,1.5]) stripe(lane*3.55,false);
+  }
   const base = out.pos.length/3;
   if (base + vertices.length > 65535) throw Error('R16 far deck needs a wider index');
   for (const [x,y,z,nx,ny,nz,rgb] of vertices)
