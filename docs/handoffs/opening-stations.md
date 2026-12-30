@@ -18,7 +18,13 @@ The track owner wires the hooks after both branches are ready. The branch starts
 
 Bytes cover standalone CPU and GPU attributes and indices plus the CPU lamp stream. The shared far batch also retains 1,260 Low or 1,284 High bytes of original indices for swaps, bringing the packed increment to 25,760 Low or 26,328 High bytes. Appending far consumes no new draw. Each attached near station consumes one draw and uses the existing vertex-coloured Lambert shader. No textures.
 
-Use 230 Low and 234 High triangles for the far budget. Packing omits the second triangle on each of Buckhead's 20 triangular roof slopes and shares vertices only with equal packed position, lighting normal, paint and gain. Actual Low far draws use 210 triangles, 181 more than the projected 29 available. Reserving the full 230 takes 201 triangles of headroom. High's two packed far stations need 438 vertices, taking the 65,321-vertex baseline to 65,759. Returning 224 vertices elsewhere would bring the batch to 65,535. Both are integration gates. On the all-supports High fixture, the first 4,300 vertices after the sleeper allocation include 1,738 repeated position/normal/colour records that were identical by day and full night. Matching the complete attributes on the static, unlit track faces gives the track owner room to recover the 224 vertices in the existing indexed draw.
+Use 230 Low and 234 High triangles for the far budget. Packing omits the second triangle on each of Buckhead's 20 triangular roof slopes and shares vertices only with equal packed position, lighting normal, paint and gain. Actual Low far draws use 210 triangles. The Low east ledger at `reports/strip-low-squares/i85-west/east/ledger.md` already reserves all 230 (154 Buckhead and 76 Lenox). Its must-have total is 1,499,458, leaving 542 triangles. Use the full far forms.
+
+### High track-owner hook
+
+In `northWay`, apply a vertex lookup only while emitting static, unlit track quads in the initial rail sweep. Start after the 5,200 sleeper vertices. Clear the lookup when the sweep ends, before unrelated geometry enters the batch. Keep the current quad normal and colour calculations. For each corner, key the lookup by Float32-rounded XYZ, the three packed Int8 normal components and the three raw Float16 colour words. On a hit, use that existing vertex index. On a miss, write the vertex and advance the vertex cursor. Emit the six indices using those four resolved IDs and leave the index count and winding intact. Keep lit quads, sleeper rewrites, stock and approach replacement out of this lookup.
+
+The two packed far stations add 438 vertices to the 65,321-vertex all-supports baseline. The first 4,300 vertices after the sleeper allocation contained 1,738 matching position, normal and colour records in the day and night probe. Reclaim at least 224 vertices before appending the stations, then verify the packed vertex count is at most 65,535 on the all-supports fixture and that the expanded position, normal and colour streams match the original sweep. Preserve the station index offsets in the resident prefix across approach replacement.
 
 Station references, fitted and estimated levels, and the Lenox night-photo gap are in [the station survey](buckhead-stations.md). The final ground audit and admission check need the track owner’s combined branch and corrected bake.
 
@@ -28,23 +34,19 @@ The Low corner test loads the actual bake 2 road-ends overlay (strip `60cc0f31`)
 
 Lindbergh’s two folded roofs and open south platforms are visible in the station survey. The platform length in the existing model is 184.4 m in the z direction, with its street plaza 6.4 m above the rail bed. The night exterior shows warm interior light behind the glass and pools on the paved approach. This pass retains the existing model’s estimated lighting and levels. [Day, Gold Line platform](https://commons.wikimedia.org/wiki/File:Northbound_MARTA_Gold_Rail_Line_Train_Arrives_at_Lindbergh_Center_Transit_Station.jpg) · [Night, west-side exterior](https://commons.wikimedia.org/wiki/File:Lindbergh_Center_at_night.jpg)
 
-## Low far options
-
-- Keep the approved far forms and recover 201 triangles in the Low east reservation. They retain both glass walks, all five Buckhead pyramids and the night accents. [Buckhead at 850 m](../log/opening-stations/buckhead-850-day.jpg) · [Lenox at 850 m](../log/opening-stations/lenox-850-day.jpg)
-- Use the 28-triangle roof study within the projected 29 triangles. Buckhead uses 16 triangles for its crosswalk roofs, hall, concourse and Peachtree pyramid. Lenox uses 12 for its plaza, flat roof and the two folded crowns. This loses the other four pyramids, the station walls and the existing night lighting. The study is an approval option, outside the draft code. [Buckhead at 850 m](../log/opening-stations/buckhead-850-compact.jpg) · [Lenox at 850 m](../log/opening-stations/lenox-850-compact.jpg)
-
 ## City review captures
 
 These use the bake 2 City camera-test app with a temporary station hook and independent station ledger. The road and detail lifecycles are City’s own. The separate ledger lets the swap run while the combined production admission is still open. The installed preview uses separate far meshes to show the geometry while the track owner works on High indexing.
 
-| Station | Camera x, z, bearing, tilt, distance | Low day and night | High day and night |
-| --- | --- | --- | --- |
-| Buckhead | 2138, −10586, 50, 55, 430 | [14:00](../log/opening-stations/buckhead-430-day.jpg) · [22:00](../log/opening-stations/buckhead-430-night.jpg) | [14:00](../log/opening-stations/high-buckhead-430-day.jpg) · [22:00](../log/opening-stations/high-buckhead-430-night.jpg) |
-| Lenox | 3105, −10237, 45, 55, 430 | [14:00](../log/opening-stations/lenox-430-day.jpg) · [22:00](../log/opening-stations/lenox-430-night.jpg) | [14:00](../log/opening-stations/high-lenox-430-day.jpg) · [22:00](../log/opening-stations/high-lenox-430-night.jpg) |
-| Lindbergh Center | 2031, −7615, 45, 55, 430 | [14:00](../log/opening-stations/lindbergh-430-day.jpg) · [22:00](../log/opening-stations/lindbergh-430-night.jpg) | [14:00](../log/opening-stations/high-lindbergh-430-day.jpg) · [22:00](../log/opening-stations/high-lindbergh-430-night.jpg) |
+The contact sheets show Buckhead, Lenox and Lindbergh Center from left to right, at 430 m. The day and night cameras match.
 
-The 850 m views keep the same target and angles. Low at night [Buckhead](../log/opening-stations/buckhead-850-night.jpg) · [Lenox](../log/opening-stations/lenox-850-night.jpg). High [Buckhead day](../log/opening-stations/high-buckhead-850-day.jpg) · [Buckhead night](../log/opening-stations/high-buckhead-850-night.jpg) · [Lenox day](../log/opening-stations/high-lenox-850-day.jpg) · [Lenox night](../log/opening-stations/high-lenox-850-night.jpg).
+| Tier | Day | Night |
+| --- | --- | --- |
+| Low | [14:00](../log/opening-stations/low-day-sheet.jpg) | [22:00](../log/opening-stations/low-night-sheet.jpg) |
+| High | [14:00](../log/opening-stations/high-day-sheet.jpg) | [22:00](../log/opening-stations/high-night-sheet.jpg) |
 
-The Low browser walk hit four sharp road cells in eight samples, with three station entries and three returns. Index use stayed at or below 46,830 of 48,429, with no capacity fallback. It published five different detail pairs and an empty set. [Browser walk result](../log/opening-stations/low-walk.json)
+The original stills, camera positions and browser walk trace are in Studio reports under `opening-stations-stills/INDEX.md`.
+
+The Low browser walk hit four sharp road cells in eight samples, with three station entries and three returns. Index use stayed at or below 46,830 of 48,429, with no capacity fallback. It published five different detail pairs and an empty set.
 
 The staged timetable, road, station and swap suites passed all 38 checks. Type checking passed. The swap regression covers both directions of a shared rail index replacement, with a Uint16 base and Uint32 detail index. Unit coverage includes snow, wet shade and full night on the first near frame. Weather changes on the final combined build still need a City pass.
