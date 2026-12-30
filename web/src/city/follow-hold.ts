@@ -27,7 +27,14 @@ export class FollowHold {
     // Allow a paused clock to settle. Limit the effect of a long frame
     // or scrub while preserving the documented 30× clock.
     const elapsed = Math.max(0, now - this.wall);
-    const scale = Math.min(30, Math.max(1, Math.abs(sim - this.sim) / Math.max(1, elapsed)));
+    const delta = Math.abs(sim - this.sim);
+    // A time seek or faster-than-30× playback changes the requested scene.
+    // Hand it back to ordinary Follow rather than chasing a stale view.
+    if (delta > Math.max(1000, 31 * elapsed)) {
+      this.reset();
+      return aim;
+    }
+    const scale = Math.min(30, Math.max(1, delta / Math.max(1, elapsed)));
     const step = .048 * Math.min(100, elapsed) * scale;
     this.wall = now;
     this.sim = sim;

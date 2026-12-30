@@ -3414,8 +3414,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // Per mounted area, so a failed row counts as off the board. A row still on its way to the
       // vehicle keeps the trip, as the east board does.
       const rects = Array.from(mosaic.areas.values(), a => a.bounds);
-      followBounds = p => rects.some(r => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ) || mosaic.pending(p) ||
-        (!!options.follow?.framingRequested && inR16(p) && !mosaic.rowFailed('r16'));
+      followBounds = p => rects.some(r => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ) ||
+        mosaic.pending(p, options.follow?.framingRequested);
       if (__CITY_STRIP__ && stripCamera) {
         const mounted = followBounds;
         followBounds = p => mounted(p) || stripCamera.contains(p) || !!onFarR16(p.x, p.z);

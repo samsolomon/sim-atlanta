@@ -43,3 +43,11 @@ it('holds while pending, ends on an unavailable row and never issues a catch-up 
   follow.frame({ ...train, ...aim, cars:[], hidden:null }, () => false, 30001, false);
   expect(follow.phase).toBe('outside');
 });
+
+it('hands a time seek back to normal Follow during catch-up', () => {
+  const gate = new FollowHold(), follow = new VehicleFollow();
+  gate.frame(camera, aim, 0, 0, true, false, follow);
+  expect(gate.frame(camera, aim, 16, 16, false, false, follow)).not.toBe(aim);
+  const sought = { x: 500, z: -400 };
+  expect(gate.frame(camera, sought, 32, 180000, false, false, follow)).toBe(sought);
+});
