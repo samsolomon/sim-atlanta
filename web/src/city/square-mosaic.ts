@@ -426,15 +426,18 @@ export class SquareMosaic {
         if ((direction === 'r16' || direction === 'summerhill-north') && this.rowLeaving?.()) return this.rowGone(signal);
       }));
       // Capture synchronously at request time, but route a capture error through the same cleanup.
-      const start = async () => addSection(direction, this.areas, quality, signal, {
-        northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot,
-        ...this.beginRow?.(direction), ready: __CITY_STRIP__ && this.bridge ? async built => {
-          this.bridge?.driver?.validate(built,dropped);
-          await this.beforeMount?.(built);
-          this.bridge?.driver?.validate(built,dropped);
-        } : built => this.beforeMount?.(built),
-        southRows: this.south, eastRows: this.east, turn,
-      });
+      const start = async () => {
+        const west = __CITY_STRIP__ && direction === 'east-s1' ? this.bridge?.ensureWest?.() : undefined;
+        return addSection(direction, this.areas, quality, signal, {
+          northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot,
+          ...this.beginRow?.(direction), ready: __CITY_STRIP__ && this.bridge ? async built => {
+            this.bridge?.driver?.validate(built,dropped);
+            await Promise.all([this.beforeMount?.(built), west]);
+            this.bridge?.driver?.validate(built,dropped);
+          } : built => this.beforeMount?.(built),
+          southRows: this.south, eastRows: this.east, turn,
+        });
+      };
       const load: Promise<void> = (__CITY_STRIP__ && this.bridge?.driver
         ? this.bridge.driver.section(direction,start,dropped) : start()).then(added => {
         if (signal.aborted) { for (const area of added.values()) area.dispose(); return; }

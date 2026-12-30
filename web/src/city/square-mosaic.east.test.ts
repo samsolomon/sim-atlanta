@@ -13,15 +13,17 @@ vi.mock('../square-board/sections', async importOriginal => {
   const actual = await importOriginal<typeof import('../square-board/sections')>();
   return {
     ...actual,
-    addSection: async (section: Section, mounted: Map<Board, Area>, _q: unknown, _s: unknown, options?: { turn?: () => Promise<unknown> }) => {
+    addSection: async (section: Section, mounted: Map<Board, Area>, _q: unknown, _s: unknown, options?: { turn?: () => Promise<unknown>; ready?: (built: Map<Board,Area>) => unknown }) => {
       await options?.turn?.();
       asked.push(section);
       const ids: Board[] = section === 'north' || section === 'south' ? [`${section}-band`, `${section}-corner`] : [section];
-      return new Map(ids.map(id => {
+      const built = new Map<Board,Area>(ids.map(id => {
         const area = { bounds: actual.bounds[id], dispose() { } } as unknown as Area;
-        mounted.set(id, area);
         return [id, area];
       }));
+      await options?.ready?.(built);
+      for (const [id,area] of built) mounted.set(id,area);
+      return built;
     },
   };
 });
@@ -194,4 +196,24 @@ it('holds R16\'s build until the second east row has left', async () => {
   leaving = false;
   await wait();
   expect(asked).toContain('r16');
+});
+
+it('builds S1 while the west deck loads but waits for it before the near mount', async () => {
+  vi.stubGlobal('__CITY_STRIP__',true);
+  const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+  let release!: () => void;
+  const west = new Promise<void>(resolve => { release = resolve; });
+  const ensureWest = vi.fn(() => west);
+  mosaic.bridge = { ensureWest } as unknown as NonNullable<SquareMosaic['bridge']>;
+  asked.length = 0;
+  try {
+    mosaic.remember(2500,-6100);
+    mosaic.approach(2500,-6100,'low',new AbortController().signal,()=>{},()=>{});
+    await vi.waitFor(()=>expect(asked).toContain('east-s1'));
+    expect(ensureWest).toHaveBeenCalledOnce();
+    expect(mosaic.areas.has('east-s1')).toBe(false);
+    release();
+    await vi.waitFor(()=>expect(mosaic.areas.has('east-s1')).toBe(true));
+    expect(asked).not.toContain('r16');
+  } finally { release(); vi.unstubAllGlobals(); }
 });

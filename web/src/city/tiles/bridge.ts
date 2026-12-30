@@ -18,6 +18,7 @@ import { stripLandmarks } from './strip-landmarks';
 import { StripLandmark } from './strip-landmark';
 import { streetHeight } from './street-height';
 import { reserveStreet, streetCost, type StreetPlan } from './street';
+import { westDeckBytes, westDeckTriangles } from './i85-west';
 import { readRim } from './rim';
 import { trace } from './trace';
 
@@ -49,8 +50,8 @@ export function sharedCost(look: Look, tier: Tier) {
   // and instance records. The full models already belong to the host.
   // Extra 360 KiB for the larger way with half-float colours, plus
   // staging, lamp ranges and berth anchors within a 512 KiB reservation.
-  return cost((792+512)*1024 + pending + 901*4 + 4*rim*(32+6) + c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
-    (tier === 'low' ? lowRailTriangles : railTriangles) + rim + c.triangles! + largest('triangles') + 150024,
+  return cost(westDeckBytes + (792+512)*1024 + pending + 901*4 + 4*rim*(32+6) + c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
+    (tier === 'low' ? lowRailTriangles : railTriangles) + rim + c.triangles! + largest('triangles') + 150024 + westDeckTriangles,
     c.separateDraws! + 2 + 32 + 1 + 3 + 2 + 2);
 }
 
@@ -212,6 +213,7 @@ export class Bridge implements StripHost {
       private readonly windows?: Material) { this.streetHeight = streetHeight(runtime, rows); }
   readonly streetHeight: ReturnType<typeof streetHeight>;
   rim?: ReturnType<typeof readRim>;
+  ensureWest?: () => Promise<void>;
   setWet(factor: number) { this.wet.setWet(factor); }
   driverClass(crossing: Omit<Crossing,'yieldNorth'|'reclaim'|'resumeDetail'>) {
     const scene = this;
