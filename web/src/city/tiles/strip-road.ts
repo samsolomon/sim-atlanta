@@ -2,12 +2,30 @@ import { BufferAttribute, BufferGeometry, Mesh, type Material } from 'three';
 import { releaseUploadedArray } from '../../core/geometry-bytes';
 import { rememberGeometryHash } from '../../core/geometry-hash';
 import type { Box, Packet, Row } from './packets';
+import { LANE_BLUE, LANE_MIDDLE, LANE_SHOULDER, LANE_WIDTH } from '../../materials/facade';
 import { lanePaint, paintBytes, type LanePaint, type PaintProof } from './lane-paint';
 import { cost, type Tier } from './selection';
 
 export interface RoadPacket extends Packet {
   vertices: number;
-  runs: { key: string; near: number; far: number }[];
+  /** `plain` counts the indices at the end of both lists that are I-85's plain deck (pipeline/prototypes/ga400/i85_plain.py). */
+  runs: { key: string; near: number; far: number; plain?: number }[];
+}
+
+/** The plain deck's top carries lane positions in place of its colour: red 23; green the lanes in quarters, 1 to 17 for
+ * three to seven and 33 to 40 for one to under three, plus 128 on the median side; blue half metres along since a dash began. No road colour has red 23 with such a green:
+ * asphalt has 24. The shared shader draws the lines from them (materials/facade.ts, LANE_MIDDLE), for no triangles. */
+function lanes(color: Uint8Array, style: Int8Array, base: Int16Array) {
+  for (let i=0; i<style.length; i++) {
+    const [red,mark,along] = [color[3*i],color[3*i+1],color[3*i+2]];
+    const code = mark&127, few = code>=33 && code<=40;
+    if (red!==23 || !few && (code<1 || code>17)) continue;
+    // From three lanes: less than none for one and two.
+    const quarters = code-(few ? 41 : 1), half = 100*((3+quarters/4)*LANE_WIDTH/2+LANE_SHOULDER);
+    base[i] = LANE_MIDDLE+Math.round(mark&128 ? -half : half);
+    style[i] = along-128;
+    color.set([23,24,LANE_BLUE+quarters],3*i);
+  }
 }
 
 // One vertex pool and two lists per leaf. A sub-400 m radius intersects at
@@ -16,7 +34,8 @@ function roadPlan(spec: RoadPacket, paint: PaintProof | null | undefined, tier: 
   const { vertices, runs } = spec;
   if (!Number.isSafeInteger(vertices) || vertices < 1 || vertices > 65535 ||
       !runs.length || runs.length > 36 || new Set(runs.map(r=>r.key)).size !== runs.length ||
-      runs.some(({near,far})=> ![near,far].every(n=>Number.isSafeInteger(n) && n>0 && n%3===0) || far>near))
+      runs.some(({near,far,plain=0})=> ![near,far].every(n=>Number.isSafeInteger(n) && n>0 && n%3===0) || far>near ||
+        !Number.isSafeInteger(plain) || plain<0 || plain%3!==0 || plain>far))
     throw Error('Invalid strip road runs');
   const near = runs.reduce((n,r)=>n+r.near,0);
   const far = runs.reduce((n,r)=>n+r.far,0);
@@ -57,12 +76,15 @@ function read(spec: RoadPacket, data: ArrayBuffer) {
   if (data.byteLength !== spec.bytes) throw Error('Short strip road');
   const position = new Float32Array(data,0,n*3);
   if (!position.every(Number.isFinite)) throw Error('Invalid strip road geometry');
+  // A copy of the colours: the same packet may be read again.
+  const color = new Uint8Array(data,15*n,3*n).slice(), aStyle = new Int8Array(n).fill(-1), aBase = new Int16Array(n).fill(1);
+  lanes(color,aStyle,aBase);
   return {
     position,
     normal: new Int8Array(data,12*n,3*n),
-    color: new Uint8Array(data,15*n,3*n),
-    aStyle: new Int8Array(n).fill(-1),
-    aBase: new Int16Array(n).fill(1),
+    color,
+    aStyle,
+    aBase,
   };
 }
 
@@ -75,7 +97,7 @@ class RoadCapacityError extends Error {}
  */
 export class StripRoad {
   readonly mesh: Mesh;
-  private runs: { bounds: Box; near: Uint16Array; far: Uint16Array; sharp: boolean; paint?: LanePaint }[];
+  private runs: { key: string; bounds: Box; near: Uint16Array; far: Uint16Array; plain: number; sharp: boolean; covered: boolean; paint?: LanePaint }[];
   private readonly index: BufferAttribute;
   private readonly targetZ?: {value:number};
   /** Called each time the last of the five arrays has left the page's memory. */
@@ -96,7 +118,7 @@ export class StripRoad {
       offset += r.near;
       const far = source.subarray(offset,offset+r.far);
       offset += r.far;
-      return { bounds, near, far, sharp:false,
+      return { key: r.key, bounds, near, far, plain: r.plain ?? 0, sharp:false, covered:false,
         paint: paint ? lanePaint(r.key,near,fields.position,fields.color) : undefined };
     });
     if (paint) {
@@ -236,6 +258,15 @@ export class StripRoad {
     this.writeIndices();
     throw new RoadCapacityError(`Strip road needs ${required} indices, allocated ${this.index.array.length}`);
   }
+  /** The squares that draw City's own sharp I-85 from this frame on: their plain deck goes, so there is never both. */
+  cover(keys: ReadonlySet<string>) {
+    let changed = false;
+    for (const run of this.runs) {
+      const covered = run.plain>0 && keys.has(run.key);
+      if (covered !== run.covered) { run.covered = covered; changed = true; }
+    }
+    if (changed) this.write();
+  }
 
   private write() {
     this.checkCapacity();
@@ -245,11 +276,11 @@ export class StripRoad {
   private writeIndices() {
     let count = 0;
     for (const r of this.runs) {
+      const list = r.sharp ? r.near : r.far, ix = r.covered ? list.subarray(0,list.length-r.plain) : list;
       if (r.sharp && r.paint) {
-        count = r.paint.write(this.index.array as Uint16Array,count,r.near);
+        count = r.paint.write(this.index.array as Uint16Array,count,ix);
         continue;
       }
-      const ix = r.sharp ? r.near : r.far;
       this.index.array.set(ix,count);
       count += ix.length;
     }
