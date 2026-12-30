@@ -16,16 +16,18 @@ Counts from `createLandmarkScene` (`measureLandmark`). Each tower is two draws: 
 |---|---:|---:|---:|---:|---:|
 | Atlanta Plaza | 1,078 | 2,636 | 2 | 58,212 | 142,344 |
 | Tower Place 100 | 592 | 1,338 | 2 | 31,968 | 72,252 |
-| Monarch Tower | 1,161 | 3,061 | 2 | 84,990 | 223,398 |
-| Resurgens Plaza | 1,328 | 2,628 | 2 | 96,672 | 190,104 |
+| Monarch Tower | 1,101 | 3,061 | 2 | 59,454 | 223,398 |
+| Resurgens Plaza | 824 | 2,628 | 2 | 44,496 | 190,104 |
 
 Far forms are the shared 12-triangle box (one draw). The box is not turned to the tower's axis, and has no Lab view.
-No new textures. Monarch and Resurgens stone uses the library's `surfaces.stucco()`. Both are **over the
-60,000-byte Low ceiling** that `towers.test.ts` sets for the condominium towers (84,990 and 96,672 bytes),
-and this test file does not check bytes. They carry about 24 bytes a vertex against 18 for the glass towers
-(the paint attribute), and their window grids have more triangles.
+No new textures. All four Low forms are now under the 60,000-byte ceiling the condominium towers keep, and
+the test checks it. High Monarch and Resurgens stone uses the library's `surfaces.stucco()`.
 
-Resurgens High is 1.98 times Low, a little under the 2-5x guide.
+What Low gave up to get there (Monarch was 84,990 bytes, Resurgens 96,672):
+- Both: the stucco grain (about 25 KB on Monarch and 24 KB on Resurgens). It is too fine to see at Low distances,
+  and the wall colour is the same.
+- Resurgens, about a further 28 KB: each parking level is one long opening instead of bay-by-bay openings.
+- Monarch, about 1 KB: the crown colonnade has its four corner piers, not ten.
 
 **Before any placement:** Tower Place's green strips use a small shader hook on its lamp material, so that
 material would be left out of City's static batch. Price that, and the program count for the stucco paint.
@@ -128,7 +130,7 @@ Four more Buckhead towers moved from plain boxes to Lab models, and the laser su
 time, a stair that the map outline draws as one diagonal. They also showed that the map way actually named
 "Atlanta Plaza" is only about 8 m tall; the 32-floor tower is filed under its tenant's name. Tower Place 100
 had the other surprise: by day it is an eight-sided glass prism, but night photos show green lines running up
-it. All four cost 592 to 1,328 triangles on Low and 1,338 to 3,061 on High, two draws each.
+it. All four cost 592 to 1,101 triangles on Low and 1,338 to 3,061 on High, two draws each.
 
 ## Checks
 

@@ -165,9 +165,11 @@ const MT_UPPER: P2[] = [[-36, -12], [-25, -15], [24, -17], [24, 15], [-25, 17], 
 export function createMonarchTower(low: boolean) {
   const { turn, stone, trim, glass, cap } = MT;
   const t = towerShell('lab:monarch-tower', 'Monarch Tower', turned(MONARCH_PLAN, turn), 3424);
+  // Low leaves the stucco paint off: its grain is too fine to see there and costs 6 bytes a vertex.
+  const stoneWall = low ? {} : { wall: surfaces.stucco() };
   const mass = (plan: P2[], lo: number, hi: number) => {
     const world = turned(plan, turn);
-    t.prism(world, lo, hi, stone, cap, { wall: surfaces.stucco() });
+    t.prism(world, lo, hi, stone, cap, stoneWall);
     for (const face of edges(world)) if (span(face) > 5) punched(t, face, Math.max(lo, 9), hi - 1, 3.8, 3.2, low, stone, glass, .17, .45);
     bands(t, world, hi - .8, hi, 2, .8, trim, .3);
   };
@@ -190,8 +192,11 @@ export function createMonarchTower(low: boolean) {
   }
   // Open colonnade crown at the northwest end: piers, a lintel and the mast.
   const crown = rectangle(-38, -9, -22, 9);
-  t.prism(turned(rectangle(-35, -6, -25, 6), turn), 109.6, 113, stone, cap, { wall: surfaces.stucco() });
-  for (const [x, z] of [[-38, -9], [-32.7, -9], [-27.3, -9], [-22, -9], [-38, 0], [-22, 0], [-38, 9], [-32.7, 9], [-27.3, 9], [-22, 9]]) {
+  t.prism(turned(rectangle(-35, -6, -25, 6), turn), 109.6, 113, stone, cap, stoneWall);
+  // Low keeps the four corner piers of the colonnade.
+  const piers = low ? [[-38, -9], [-22, -9], [-38, 9], [-22, 9]]
+    : [[-38, -9], [-32.7, -9], [-27.3, -9], [-22, -9], [-38, 0], [-22, 0], [-38, 9], [-32.7, 9], [-27.3, 9], [-22, 9]];
+  for (const [x, z] of piers) {
     t.prism(turned(rectangle(x - .7, z - .7, x + .7, z + .7), turn), 101.7, 114, trim, trim);
   }
   t.prism(turned(crown, turn), 113.8, 115.4, trim, cap);
@@ -210,13 +215,17 @@ export const RESURGENS_SLAB = rectangle(-19, -19.5, 44, 18.8);
 export function createResurgensPlaza(low: boolean) {
   const { turn, stone, trim, glass, cap, deck } = RP;
   const t = towerShell('lab:resurgens-plaza', 'Resurgens Plaza', turned(RESURGENS_BASE, turn), 945);
-  const stoneWall = { wall: surfaces.stucco() };
+  const stoneWall = low ? {} : { wall: surfaces.stucco() };
   // Podium: open parking levels under the two wings, their roofs at 42 m.
   const base = turned(RESURGENS_BASE, turn);
   t.prism(base, 0, 42, stone, cap, stoneWall);
   for (const face of edges(base)) {
     const cols = Math.round(span(face) / 6);
-    for (let y = 6; y < 25; y += 3.4) strips(t, face, y, y + 1.7, cols, .84, deck);
+    // Low draws each parking level as one long opening rather than bay by bay.
+    for (let y = 6; y < 25; y += 3.4) {
+      if (low) patch(t, face, .02, .98, y, y + 1.7, .05, deck);
+      else strips(t, face, y, y + 1.7, cols, .84, deck);
+    }
     punched(t, face, 27, 40.5, 3.4, 4.2, low, stone, glass, .12);
     // High only: the piers that carry across the open parking levels.
     if (!low) strips(t, face, 5, 25.4, cols, .14, stone, .14);

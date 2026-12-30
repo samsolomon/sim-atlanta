@@ -18,6 +18,8 @@ describe.each(TOWERS)('%s in the Model Lab', (id, height) => {
       expect(model.draws).toBe(2);
     }
     expect(low.triangles).toBeLessThanOrEqual(1_500);
+    // The ceiling the condominium towers keep (towers.test.ts).
+    expect(low.bytes).toBeLessThanOrEqual(60_000);
     expect(high.triangles).toBeGreaterThanOrEqual(low.triangles * 1.9);
     expect(high.triangles).toBeLessThanOrEqual(low.triangles * 5);
     low.dispose();
