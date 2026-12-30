@@ -26,15 +26,32 @@ Footprint is the OSM outline area. Only one has a height tag, so heights are est
 | 268013526 | "325 Pace", east of N Fulton Dr | 4,406 m² | 2 levels (OSM) | none | not modelled; outside the bounds |
 | 267772928 | Buckhead Library | 1,807 m² | | Lab | unchanged |
 
-## Cost (Lab counter)
+## The models
 
-| Model | Low triangles | High triangles | Draws | Low / High bytes | Far form |
-| --- | --- | --- | --- | --- | --- |
-| `village-north` | 986 | 2,808 | 2 | 53,244 / 202,128 | 58 triangles, 1 draw |
-| `village-south` | 295 | 1,409 | 2 | 15,930 / 100,734 | 55 triangles, 1 draw |
-| `village-peachtree` | 110 | 222 | 2 | 5,940 / 15,828 | 26 triangles, 1 draw |
+| Model | OSM ways | Footprint source | Height source | Low / High / far triangles | Draws (near, far) | Evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| `village-north` | 887935681, 887935682 | OSM outlines, simplified by hand | Podium and bars: estimate by eye. Wing: OSM 8 levels, taken as 28 m | 986 / 2,808 / 58 | 2, 1 | Aerial, plus dusk photos of the west corner |
+| `village-south` | 567588633, 567588634 | OSM outlines, simplified by hand | Estimate by eye; no source | 295 / 1,409 / 55 | 2, 1 | **Aerial only** |
+| `village-peachtree` | 268013539, 1314721516 | OSM outlines, simplified by hand | Estimate by eye; no source | 110 / 190 / 26 | 2, 1 | **Aerial only for shape**; one rendering for the white wall and glazed corner |
 
-No new material or texture: High walls use the precast surface from the library.
+**The south block and the Peachtree shops rest on aerial imagery.** Nothing identified shows either
+one from the ground. The south block's storeys, windows and terrace umbrellas are invented to match
+the District (the terrace photo they follow has no identified position). The Peachtree store
+picture is a rendering, not a photo, and which wedge it shows is assumed.
+
+Lab counter bytes, Low / High: north 53,244 / 202,128; south 15,930 / 100,734; Peachtree
+5,940 / 13,332. No new material or texture: High walls use the precast surface from the library.
+
+## Merged with the cathedrals
+
+`samsolomon/lab-cathedrals` (head `76f53dfa1`) is merged into this branch. The registrations in
+`landmark-scene.ts` merged without conflict and both sets are kept. On the merged branch **St.
+Philip High is 2,470 triangles**, not 2,858 (that was before the trim). It is 5.7 times its Low of
+430, so it is **still over the 5 times limit**; 2,150 or fewer would meet it. Christ the King is
+605 / 2,233 (3.7 times).
+
+Checks on the merged branch: `vitest run src/models src/materials` 29 files, 275 tests passed;
+`tsc --noEmit` clean.
 
 ## Stills
 
@@ -44,13 +61,13 @@ In `docs/log/lab-village-district/`. Start the dev server and open `/models.html
 | --- | --- | --- |
 | `north-day.webp`, `north-night.webp` | `village-north` | position (-150, 45, 92), target (-35, 9, 20), field of view 40 |
 | `south-day.webp`, `south-night.webp` | `village-south` | the '¾ front' preset |
-| `peachtree-day.webp`, `peachtree-night.webp` | `village-peachtree` | the '¾ front' preset |
+| `peachtree-day.webp`, `peachtree-night.webp` | `village-peachtree` | position (-86, 15, 72), target (-18, 2, 24), field of view 36: low three-quarter from the southwest |
 
 ## Build log
 
 2026-12-30. Three blocks of Buckhead Village District are in the Model Lab: the north block with its
 round glass-lantern corner, the two-storey south block, and the wedge of shops on Peachtree Road.
-Together they cost 1,391 triangles on Low and 4,439 on High, two draws each. The surprise was how
+Together they cost 1,391 triangles on Low and 4,407 on High, two draws each. The surprise was how
 little public photography shows these shops in daylight from the street: the corner came from two
 dusk photos by the lighting designer, and the other roofs from federal aerial imagery. One picture
 of a 2026 store then showed the Peachtree wedge is plain white, not cream like its neighbours.
@@ -92,7 +109,8 @@ night photo of the Peachtree shops.** Before placing, take day photos of each fr
   from the dusk photos, size by eye.
 - South block terrace umbrellas, after the terrace photo, whose position is not identified.
 - The north block's homes as two bars on the podium and one wing from the ground, and its pool deck, from the overhead image.
-- The roof grid on the Peachtree shops, seen from above; spacing by eye.
+- The square grid on the Peachtree roofs, visible from the air, is left out: at street angles the
+  outline pass broke it into dots.
 
 ## Lighting
 
