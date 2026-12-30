@@ -55,7 +55,7 @@ function drawSwitch(body: RailDraw, side: 0 | 1, detail: 'far' | 'low' | 'high',
       return scale === undefined ? [x, ring.head + y, z] : ringPoint(ring, (x - ring.x) / scale, RAIL_LIFT + y);
     };
     const [left, nextLeft, nextRight, right] = [a, b, c, d].map(point);
-    body.quad(left, nextLeft, nextRight, right, colour);
+    body.quad(left, nextLeft, nextRight, right, detail === 'far' ? trackColours.farBed : colour);
     // Follow only the exposed edges of the swept ballast union through each fork.
     if (groundAt && detail !== 'far' && a[1] === -RAIL_LIFT) {
       formationReturn(body, left, nextLeft, groundAt, true);

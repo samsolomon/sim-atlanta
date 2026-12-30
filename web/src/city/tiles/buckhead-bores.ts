@@ -11,7 +11,7 @@ export const TRACK_GAUGE = 1.435;
 export const BALLAST_HALF = 1.6;
 export const RAIL_LIFT = .07;
 export const trackColours = {
-  formation: '#968c77', concrete: '#aaa498', soffit: '#716e68',
+  farBed: '#98958c', formation: '#968c77', concrete: '#aaa498', soffit: '#716e68',
 };
 
 export type RailDraw = Pick<Builder, 'quad'>;
@@ -71,7 +71,7 @@ export function drawTrack(body: RailDraw, rings: readonly TrackRing[], detail: '
   const axis = rings.map(p => [p.x, p.z] as const).reverse();
   sweepRails({ quad(a, b, c, d, colour) {
     if (detail === 'far' && a[1] !== -RAIL_LIFT) return;
-    body.quad(point(a), point(b), point(c), point(d), colour);
+    body.quad(point(a), point(b), point(c), point(d), detail === 'far' ? trackColours.farBed : colour);
   }}, [axis], TRACK_GAUGE, detail !== 'high');
 }
 

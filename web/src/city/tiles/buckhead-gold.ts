@@ -1,4 +1,4 @@
-import { simplifyRings, type RailDraw } from './buckhead-bores';
+import { trackColours, simplifyRings, type RailDraw } from './buckhead-bores';
 import type { P2 } from '../../vignette/geom';
 import { TRACK_GAUGE } from '../../terrain/track-bed';
 import { girderDepthFor, orientedBox } from '../midtown-marta-guideway';
@@ -139,7 +139,7 @@ function drawGoldTread(body: RailDraw, form: 'far' | 'low' | 'high',
           return [p.x + offset / Math.abs(p.dz), p.bed + lift, z];
         };
         const [leftNear, leftFar, rightFar, rightNear] = [point(a), point(b), point(c), point(d)];
-        body.quad(leftNear, leftFar, rightFar, rightNear, colour);
+        body.quad(leftNear, leftFar, rightFar, rightNear, form === 'far' ? trackColours.farBed : colour);
         if (lift !== 0 || form === 'far' || (a[2] + b[2]) / 2 >= limits[side].bridge) return;
         // Seat the tread at the 0.20 m cut beneath the open approaches.
         // The girder emits its own webs south of this formation.

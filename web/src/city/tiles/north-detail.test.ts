@@ -214,3 +214,11 @@ it('requests the Gold deck only at local distance with a published Gold leaf', (
   expect(approachMask(3089,-10127,250,new Map([['0/40/30',{}]]))).toBe(0);
   expect(approachMask(1400,-6500,250,areas)).toBe(0);
 });
+
+it('holds the grey across the bore, switch and both branch ribbons without adding faces', () => {
+  const colours = new Set();
+  let count=0;
+  drawApproach({quad(_a,_b,_c,_d,colour){ colours.add(colour); count+=2; }},'high',0);
+  expect(colours).toEqual(new Set(['#98958c']));
+  expect(count).toBe(728);
+});

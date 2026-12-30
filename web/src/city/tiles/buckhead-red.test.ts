@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Builder } from '../../vignette/geom';
-import { RED_JOIN, ringPoint, trackRing } from './buckhead-bores';
+import { RED_JOIN, ringPoint, trackRing, trackColours } from './buckhead-bores';
 import { drawNorthernRed } from './buckhead-red';
 import { drawCanterbury } from './canterbury';
 import { approachMask, approachTicket } from './north-detail';
@@ -86,7 +86,7 @@ it('bounds the displacement of both ballast edges at every near-to-far handover'
   const collect = (form:'far'|'low') => {
     const panels: number[][][] = [];
     drawNorthernRed({quad(a,b,c,d,colour){
-      if (colour==='#786d5e') panels.push([a,b,c,d]);
+      if (colour===(form==='far'?trackColours.farBed:'#786d5e')) panels.push([a,b,c,d]);
     }},form,()=>-65);
     return panels;
   };
