@@ -40,7 +40,6 @@ function nave(t: Tower, low: boolean) {
   });
   paint(SLATE_SURFACE, () => pitched(t, -HALF, HALF, BACK, FRONT - .8, EAVE, RIDGE, 'z', ROOF));
   window_(t, low, north, HALF, 2.4, FLOOR + 4, FLOOR + 9, 3, true);
-  cross(t, north, HALF, RIDGE + .3, 1.8, .1, TRIM);
   if (!low) coping(t, north, EAVE, RIDGE);
 
   // Four bays south of the transept on each side, one north of it.
