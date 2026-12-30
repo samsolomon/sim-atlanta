@@ -31,6 +31,11 @@ interface LandmarkEntry {
   build(low: boolean): { group: Group; setNight(night: number): void };
 }
 
+/** The same presets, holding their desktop width of view on a narrower stage. */
+function heldViews(views: ReturnType<typeof towerViews>) {
+  return Object.fromEntries(Object.entries(views).map(([name, view]) => [name, { ...view, minAspect: 1.45 }])) as LandmarkEntry['views'];
+}
+
 export const LANDMARKS = {
   'armour-shop': {
     name: 'Armour Yard repair shop',
@@ -213,31 +218,35 @@ export const LANDMARKS = {
   'two-alliance': {
     name: 'Two Alliance Center',
     description: 'Twin glass slabs and a curved blade at 3560 Lenox Road.',
-    views: towerViews(TWO_ALLIANCE_HEIGHT, { bearing: 355, tilt: .2, range: 2.4 }),
+    views: heldViews(towerViews(TWO_ALLIANCE_HEIGHT, { bearing: 355, tilt: .2, range: 2.4 })),
     build: createTwoAlliance,
   },
   'three-alliance': {
     name: 'Three Alliance Center',
     description: 'The glass tower with tilted panels at 3550 Lenox Road.',
-    views: towerViews(THREE_ALLIANCE_HEIGHT, { bearing: 300, tilt: .2, range: 2.4 }),
+    views: heldViews(towerViews(THREE_ALLIANCE_HEIGHT, { bearing: 300, tilt: .2, range: 2.4 })),
     build: createThreeAlliance,
   },
   'intercontinental': {
     name: 'InterContinental Buckhead',
     description: 'The cream hotel tower and curved ballroom wings at 3315 Peachtree.',
-    views: towerViews(INTERCONTINENTAL_HEIGHT, { bearing: 245, tilt: .7, range: 3.4 }),
+    views: {
+      ...heldViews(towerViews(INTERCONTINENTAL_HEIGHT, { bearing: 245, tilt: .7, range: 3.4 })),
+      // The ballroom wings spread well south of the tower, so Front stands further back.
+      Front: { pos: [-240, 45, 20], target: [0, 36, 8], fov: 30, minAspect: 1.45 },
+    },
     build: createInterContinental,
   },
   'whitley': {
     name: 'The Whitley',
     description: 'The saw-toothed brown hotel slab at 3434 Peachtree, once the Ritz-Carlton.',
-    views: towerViews(WHITLEY_HEIGHT, { bearing: 265, tilt: .45, range: 3.1 }),
+    views: heldViews(towerViews(WHITLEY_HEIGHT, { bearing: 265, tilt: .45, range: 3.1 })),
     build: createWhitley,
   },
   'salesforce-tower': {
     name: 'Salesforce Tower',
     description: 'The dark banded wedge with a sloped crown at 950 East Paces Ferry.',
-    views: towerViews(SALESFORCE_TOWER_HEIGHT, { bearing: 210, tilt: .4, range: 2.4 }),
+    views: heldViews(towerViews(SALESFORCE_TOWER_HEIGHT, { bearing: 210, tilt: .4, range: 2.4 })),
     build: createSalesforceTower,
   },
 } satisfies Record<string, LandmarkEntry>;
