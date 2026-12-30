@@ -11,7 +11,7 @@ import { WHITLEY_HEIGHT, whitleyFar } from './whitley';
 const BUILDINGS: [LandmarkKind, number, number, number][] = [
   ['two-alliance', TWO_ALLIANCE_HEIGHT, 258, 798],
   ['three-alliance', THREE_ALLIANCE_HEIGHT, 274, 2_424],
-  ['intercontinental', INTERCONTINENTAL_HEIGHT, 750, 2_470],
+  ['intercontinental', INTERCONTINENTAL_HEIGHT, 760, 2_480],
   ['whitley', WHITLEY_HEIGHT, 925, 2_665],
   ['salesforce-tower', SALESFORCE_TOWER_HEIGHT, 307, 609],
 ];

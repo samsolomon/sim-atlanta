@@ -235,6 +235,8 @@ export const LANDMARKS = {
       // The ballroom wings spread well south of the tower, so Front stands further back.
       Front: { pos: [-240, 45, 20], target: [0, 36, 8], fov: 30, minAspect: 1.45 },
       Side: { pos: [20, 60, 260], target: [6, 34, 8], fov: 30, minAspect: 1.45 },
+      Rear: { pos: [280, 105, -120], target: [12, 34, 10], fov: 30, minAspect: 1.45 },
+      Top: { pos: [4, 320, 10.01], target: [4, 0, 10], fov: 36, minAspect: 1.45 },
     },
     build: createInterContinental,
   },

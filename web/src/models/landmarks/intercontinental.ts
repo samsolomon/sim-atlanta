@@ -62,7 +62,7 @@ export function createInterContinental(low: boolean) {
   const arc = (r0: number, r1: number, a0: number, a1: number, steps: number): P2[][] => Array.from({ length: steps }, (_, i) => {
     const p = (r: number, k: number): P2 => {
       const a = (a0 + (a1 - a0) * k / steps) * Math.PI / 180;
-      return [-34 + r * Math.cos(a), 36 + r * Math.sin(a)];
+      return [-27 + r * Math.cos(a), 54 + r * Math.sin(a)];
     };
     return [p(r0, i), p(r1, i), p(r1, i + 1), p(r0, i + 1)];
   });
@@ -71,11 +71,12 @@ export function createInterContinental(low: boolean) {
     windows(t, [piece[3], piece[0]], .6, 8, low ? 1 : 2, 1, .8, .85, glass, .85, .1);
   }
   for (const piece of arc(5, 19, -50, 50, low ? 2 : 4)) t.prism(piece, 6.4, 7.2, '#3d3a37', '#57534d');
-  prism(placed(-2, 57, 32, 22, 30), -.5, 13, drum, '#d6d0c4');
+  prism(placed(5, 75, 32, 22, 30), -.5, 13, drum, '#d6d0c4');
   // East: the large ballroom block and the pool deck between it and the tower.
-  prism(placed(56, -10, 34, 50, -28), -.5, 14, drum, '#d6d0c4');
-  prism([[10, -40], [32, -34], [20, 12], [4, 8]], -.5, 6, drum, '#c9a98a');
-  t.body.quad([17, 6.1, -26], [13, 6.1, -5], [18, 6.1, -4], [22, 6.1, -25], '#55b7c4');
+  prism(placed(63, 8, 34, 50, -28), -.5, 14, drum, '#d6d0c4');
+  prism([[17, -26], [35, -21], [27, 6], [12, 4]], -.5, 6, drum, '#c9a98a');
+  prism([[34, -22], [50, -18], [46, 14], [27, 6]], -.5, 5, drum);
+  t.body.quad([24, 6.4, -21], [19, 6.4, -1], [24, 6.4, 0], [29, 6.4, -20], '#55b7c4');
   return finishTower(t, '#ffd28c', .85);
 }
 

@@ -61,11 +61,11 @@ export function createWhitley(low: boolean) {
     }
   }
   prism(turned([[-5, 8], [5, 8], [5, 24], [-5, 24]], TURN), WHITLEY_HEIGHT - 1, WHITLEY_HEIGHT, dark);
-  // The curved blue-glass ballroom front at the south-west corner, and the porte-cochère on the drive.
+  // The curved blue-glass ballroom front at the south end, and the porte-cochère on the drive.
   const steps = low ? 4 : 10;
   const curve = Array.from({ length: steps + 1 }, (_, i): P2 => {
-    const a = (60 + 100 * i / steps) * Math.PI / 180;
-    return [-24 + 30 * Math.cos(a), 14 + 30 * Math.sin(a)];
+    const a = (60 + 70 * i / steps) * Math.PI / 180;
+    return [-10 + 31 * Math.cos(a), 14 + 31 * Math.sin(a)];
   });
   for (let i = 0; i < steps; i++) {
     const face: [P2, P2] = [curve[i], curve[i + 1]];
