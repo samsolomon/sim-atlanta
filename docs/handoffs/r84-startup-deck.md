@@ -1,6 +1,6 @@
 # R84 City startup, 29 December 2026
 
-The startup builder owns local branch `samsolomon/r84-startup-deck`, code `d2cca3daf` on `cafa2cc26`. The coordinator owns cross-review, PR and A16 confirmation. Rebuild downtown street bakes for both tiers before the web build and deployment. Every site source participates in the bake fingerprint. The aligned street mesh payloads matched the candidate on both tiers.
+The startup builder owns local branch `samsolomon/r84-startup`, code `d2cca3daf` on `cafa2cc26`. The coordinator owns cross-review, PR and A16 confirmation. Rebuild downtown street bakes for both tiers before the web build and deployment. Every site source participates in the bake fingerprint. The aligned street mesh payloads matched the candidate on both tiers.
 
 ## Attribution
 
