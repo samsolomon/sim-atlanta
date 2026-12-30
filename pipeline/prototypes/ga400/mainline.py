@@ -30,6 +30,7 @@ AREA = dict(minX=1780, maxX=3500, minZ=-11300, maxZ=-6300)
 ROADS = {
     'ga400': ('GA 400', 'carriageways.csv', AREA),
     'i85': ('I 85', 'i85.csv', AREA),
+    'ga13': ('GA 13', 'ga13.csv', AREA),
 }
 
 
@@ -42,6 +43,7 @@ RAMPS = {
               '274792331', '274792332', '274792333', '274792330', '493157850', '493157851', '274792329', '369529883', '274792328',  # I-85
               '46868871', '38985094', '96024372', '9234700', '96024373'),                                                  # I-85 to GA 13
     'i85': ('38985087', '543459736', '637254521'),
+    'ga13': (),
 }
 PARTLY = {'543459736', '96024372', '9234700'}      # only the climb to the bridge is drawn
 # Two mapped ways drawn as one, with this many lanes: the map says 2 for 56 m and then 4, and the kit pinches the road
@@ -49,7 +51,7 @@ PARTLY = {'543459736', '96024372', '9234700'}      # only the climb to the bridg
 JOINED = {'1016564628': ('957066458', 3)}
 # These two part from one road of two lanes, each in its own lane. The map starts both in the middle of it.
 ABREAST, LANE = {'369529883': -1, '46868871': 1}, 3.55
-OTHER = {'ga400': 'i85', 'i85': 'ga400'}
+OTHER = {'ga400': 'i85', 'i85': 'ga400', 'ga13': 'i85'}
 SLACK = .05         # metres a ramp's straight grades may miss its survey levels
 
 
@@ -150,8 +152,8 @@ def inside(pts):
 def mainline(road='ga400'):
     """Both carriageways' mapped ways in driving order."""
     axes = json.loads((HERE/'axes.json').read_text())
-    if road == 'i85':
-        order = {run: [k for k in keys if inside(axes[k]['pts'])] for run, keys in chains(axes).items()}
+    if road != 'ga400':
+        order = {run: [k for k in keys if inside(axes[k]['pts'])] for run, keys in chains(axes, ROADS[road][0]).items()}
         return {k: {**axes[k], 'pts': inside(axes[k]['pts'])} for keys in order.values() for k in keys}, order
     ways = {k: v for k, v in axes.items() if v['tags'].get('highway') == 'motorway' and v['tags'].get('ref') == 'GA 400'}
     north = lambda k: -ways[k]['pts'][0][1]

@@ -31,9 +31,9 @@ LONG = ('38985094', '96024373')
 LANDING = (('543459736', '38985087', 45), ('96024372', '38985094', 30), ('9234700', '96024373', 26))
 
 
-def chains(axes):
+def chains(axes, ref='I 85'):
     """Both directions, each in driving order."""
-    ways = {k: v for k, v in axes.items() if v['tags'].get('ref') == 'I 85'}
+    ways = {k: v for k, v in axes.items() if v['tags'].get('ref') == ref}
     start = {tuple(v['pts'][0]): k for k, v in ways.items()}
     ends = {tuple(v['pts'][-1]) for v in ways.values()}
     out = []
@@ -43,7 +43,7 @@ def chains(axes):
             run.append(start[tuple(ways[run[-1]]['pts'][-1])])
         out.append(run)
     if len(out) != 2 or sum(map(len, out)) != len(ways):
-        raise ValueError(f'I-85 no longer joins into two lines: {out}')
+        raise ValueError(f'{ref} no longer joins into two lines: {out}')
     # Northbound leaves Midtown, so it starts further west.
     return dict(zip(('nb', 'sb'), sorted(out, key=lambda r: ways[r[0]]['pts'][0][0])))
 

@@ -368,6 +368,21 @@ class GroundTest(unittest.TestCase):
                 continue
             self.assertGreater(area.distance(sh.LineString([p[:2] for p in r['points']])), 0, r['id'])
 
+    def test_ga_13_terminal_keeps_ground_under_both_ends(self):
+        cols = 101
+        ids = tile_ground.ga13_terminal(3000, -8100, cols)
+        self.assertEqual(len(ids - set(far_ids(cols))), 9)
+        points = np.array([(3000 + 5*(i % cols), -8100 + 5*(i // cols)) for i in ids])
+        # Keep a sample on each side of the two axes near the pavement end.
+        for x, z in [(3281.56, -7795.66), (3268.32, -7803.47)]:
+            near = points[np.hypot(*(points-[x, z]).T) < 7]
+            across = (near-[x, z]) @ [0.75, 0.66]
+            self.assertLess(across.min(), 0)
+            self.assertGreater(across.max(), 0)
+            self.assertGreaterEqual(len(near), 3)
+        for other in ((2200, -8100, 161), (3000, -7300, cols), (3000, -8900, cols)):
+            self.assertFalse(tile_ground.ga13_terminal(*other))
+
     def test_ga_13_meets_the_old_ground_without_a_step(self):
         """On the real ground, out past both ends of the cut, across the lanes and up the banks."""
         home = Path(__file__).parents[1]/'prototypes/ga400'

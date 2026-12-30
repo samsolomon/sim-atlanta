@@ -530,6 +530,16 @@ class StreetTest(unittest.TestCase):
         self.assertTrue(draw(parts)[1].getpixel((40,40))[0] > 150)
         self.assertTrue(grade[40,40])
 
+    def test_hiding_a_road_does_not_change_the_surveyed_grade(self):
+        from tile_paving import streets
+        roads = [dict(cls='primary', sub=None, pts=[(0, 20), (40, 20)], raised=False)]
+        image = Image.new('RGB', (41, 41))
+        grade, ink = streets(image.copy(), roads, sh.Polygon(), 0, 0)
+        kept, hidden = streets(image.copy(), [], sh.Polygon(), 0, 0, grade_roads=roads)
+        self.assertTrue(grade.any())
+        np.testing.assert_array_equal(kept, grade)
+        self.assertNotEqual(ink.tobytes(), hidden.tobytes())
+
     def test_partial_ramp_and_crosswalk_order(self):
         from tile_paving import intervals, streets
         props = dict(level_rules=[dict(value=1,between=[.25,.75])],subclass=None)

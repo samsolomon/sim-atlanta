@@ -17,7 +17,7 @@ import sys
 import numpy as np
 import shapely as sh
 from scipy.spatial import Delaunay
-from tile_ground import far_points, TABLE
+from tile_ground import far_points, ga13_terminal, TABLE
 
 TYPES = {'Uint16Array': '<u2', 'Int16Array': '<i2', 'Int8Array': 'i1',
          'Uint8Array': 'u1', 'Uint32Array': '<u4'}
@@ -248,6 +248,7 @@ def cut(row, sharp, coarse, part, rails, also=None):
         if not len(q):
             if also is None:
                 break
+            ids.update(ga13_terminal(x, z, cols))
             tread, also, sink = np.concatenate([tread, surface(also)]), None, True
             continue
         inside = ((order % cols > 0) & (order % cols < cols-1) & (order // cols > 0) & (order // cols < 160))
@@ -269,6 +270,7 @@ def cut(row, sharp, coarse, part, rails, also=None):
             if also is None:
                 break
             y[order] = h
+            ids.update(ga13_terminal(x, z, cols))
             tread, also, sink = np.concatenate([tread, surface(also)]), None, True
             continue
         ids.update(more)
@@ -533,6 +535,19 @@ def bake(root, old, new, world, plain=None, sharp_roads=None):
     (root/'road-pin.json').write_text(json.dumps(pin))
 
 
+def plain_roads():
+    """Append GA 13 to the I-85 squares so both leave together when sharp roads mount."""
+    plain = json.loads(gzip.decompress(PLAIN.read_bytes()))
+    ga13 = json.loads(gzip.decompress(PLAIN.with_name('ga13-plain.json.gz').read_bytes()))
+    ramps = json.loads(gzip.decompress(PLAIN.with_name('ramp-links.json.gz').read_bytes()))
+    for key, part in [*ga13['squares'].items(), *ramps['squares'].items()]:
+        cell = plain['squares'][key]
+        offset = len(cell['v']) // 9
+        cell['idx'].extend(i + offset for i in part['idx'])
+        cell['v'].extend(part['v'])
+    return plain
+
+
 if __name__ == '__main__':
     bake(Path(sys.argv[1]), *(json.loads(gzip.decompress(Path(p).read_bytes())) for p in sys.argv[2:4]), Path(sys.argv[4]),
-         json.loads(gzip.decompress(PLAIN.read_bytes())))
+         plain_roads(), json.loads(gzip.decompress(PLAIN.with_name('ga13.json.gz').read_bytes())))

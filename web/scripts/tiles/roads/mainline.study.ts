@@ -20,14 +20,15 @@ const JOINTS=['No column under nb for 46 m to 2534, -6819','No column under sb f
 // The two inner ramps of I-85 share the gap between its two directions, so the northbound one closes sooner.
 const JOINS:Join[]=[{way:38985087,close:60},{way:637254521,close:110},{way:9273145},
   ...[963910199,29346974,9236295,975651170,274792331,274792330].map(way=>({way}))];
-const i85=process.env.GA400_MAINLINE==='i85';
+const i85=process.env.GA400_MAINLINE==='i85',ga13=process.env.GA400_MAINLINE==='ga13';
 const roads=patch.roads as unknown as (Run&typeof patch.roads[number])[];
 
 // Southbound GA 400 loses a lane at the exit to Sidney Marcus Boulevard and one joins northbound after it. The ramps are
 // drawn, so the kit shapes both joints. I-85 drops a lane twice with no ramp there.
 const tapers=[...lengthenTapers('I-85'),...lengthenTapers('GA 400')],joins=longJoins(JOINS.filter(j=>fixture.ways[j.way as never]));
 it.runIf(patches.mainline)('leaves lane changes at a ramp to the kit and tapers the rest',()=>{
-  expect(tapers).toEqual([{way:959171128,metres:90}]);
+  expect(tapers.map(t=>t.way).sort((a,b)=>a-b)).toEqual(ga13?[369529903,959171128]:[959171128]);
+  for(const t of tapers)expect(t.metres).toBe(90);
 });
 
 for(const tier of ['low','high'] as const)it.runIf(patches.mainline)('draws the mainline at the agreed plan and levels '+tier,()=>{
@@ -78,7 +79,7 @@ it.runIf(patches.supports)('stands every raised stretch on columns clear of the 
     const mesh=study.piers.mesh,m=new T.Matrix4(),boxes=[];
     for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,m);boxes.push(Array.from(m.elements,v=>+v.toFixed(3)));}
     const exportPiers=()=>{if(process.env.GA400_OUT)writeFileSync(process.env.GA400_OUT+'-piers.json',JSON.stringify(boxes));};
-    if(!i85)exportPiers();
+
     // Roads on the ground need none: every box stands under a bridge or the raised road south of it.
     if(!i85)for(const b of boxes)expect(b[14]).toBeGreaterThan(-7990);
     const decks=roads.filter(r=>r.run).map(r=>({run:r.run,pts:r.pts,deckNavd88M:r.deckNavd88M}));
@@ -117,8 +118,9 @@ it.runIf(patches.supports)('stands every raised stretch on columns clear of the 
     expect(faults([columns[0]]).filter(f=>f.startsWith('No column')).length).toBeGreaterThan(3);
     const missed=columns.filter((_,i)=>!faults(columns.filter((_,j)=>j!==i)).length);
     // These stand in stretches the kit could cross in one span, most on the ramps' shorter ones. Losing any other has to show.
-    expect(missed.map(c=>Math.round(c.z)).sort((a,b)=>a-b)).toEqual([-7898,-7756,-7752,-7738,-7705,-7683,-7668,-7642,-7601,-7413,-7409]);
+    expect(missed.map(c=>Math.round(c.z)).sort((a,b)=>a-b)).toEqual(ga13?[-7410,-7221,-7218,-7199,-7196,-7194,-6577,-6572]:[-7898,-7756,-7752,-7738,-7705,-7683,-7668,-7642,-7601,-7413,-7409]);
     const [x,z]=lanes[0].pts[0],[u,v]=lanes[0].pts[1],l=Math.hypot(u-x,v-z);
     expect(faults([...columns,{x:(x+u)/2,z:(z+v)/2,dx:(u-x)/l,dz:(v-z)/l}])).toHaveLength(1);
+    exportPiers();
   }finally{study.dispose();}
 },60_000);

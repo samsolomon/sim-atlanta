@@ -62,6 +62,61 @@ export const STREET_LINE = '#d8bd79';
 const streets = new Set(['residential', 'unclassified', 'tertiary', 'secondary', 'primary', 'trunk']);
 type PaintRoad = { name?: string | null; cls: string; sub?: string | null; pts: P2[] };
 
+// East S1 clips both Buford-Spring carriageways on the centreline. A butt cap
+// there leaves half the oblique cross-section unpainted. Continue the asphalt
+// outside the canvas so the viewport clips it at the same z as the deck.
+// Leave the mapped paths (and hence grading, traffic and dash phase) alone.
+export function ga13Rim(road: PaintRoad, bounds: TerrainCity['bounds']): P2[] {
+  const { pts } = road;
+  if (bounds.minX !== 1800 || bounds.minZ !== -6500 || road.cls !== 'motorway' ||
+      road.name !== 'Buford-Spring Connector' || pts.length < 2) return pts;
+  const first = pts[0][1] === bounds.minZ;
+  const [x,z] = first ? pts[0] : pts[pts.length-1];
+  if (z !== bounds.minZ || x < 2160 || x > 2214) return pts;
+  const [u,v] = first ? pts[1] : pts[pts.length-2];
+  if (v <= z) return pts;
+  const width = roadWidth(road);
+  const extra: P2 = [x + (x-u)*width/(v-z), z-width];
+  return first ? [extra,...pts] : [...pts,extra];
+}
+
+// Continue the three-lane deck markings over the first 32 m of S1 paint.
+// Positions are the clipped GA 13 sections from ga13-plain.json.gz. The next
+// mapped segment resumes the normal single dashed motorway symbol.
+function ga13Lines(ctx: CanvasRenderingContext2D, rim: P2[]) {
+  const first = rim[0][1] < -6500;
+  const [x,z] = first ? rim[1] : rim[rim.length-2];
+  const [u,v] = first ? rim[2] : rim[rim.length-3];
+  const length = Math.hypot(u-x,v-z);
+  const dx = (u-x)/length, dz = (v-z)/length;
+  const end = Math.min(length,32);
+  const positions = first ? [2164.25,2171.35,2178.45,2185.5] : [2209.8,2202.8,2195.8,2189];
+  ctx.save();
+  for (const [i,start] of positions.entries()) {
+    const color = i === 3 ? PAL.lineYellow : PAL.lineWhite;
+    const fade = ctx.createLinearGradient(start,z,start+dx*end,z+dz*end);
+    fade.addColorStop(0,color);
+    fade.addColorStop(1,color+'00');
+    ctx.strokeStyle = fade;
+    ctx.lineWidth = .3;
+    ctx.setLineDash(i === 1 || i === 2 ? [3,9] : []);
+    ctx.beginPath();
+    ctx.moveTo(start,z);
+    ctx.lineTo(start+dx*end,z+dz*end);
+    ctx.stroke();
+  }
+  const symbol = ctx.createLinearGradient(x,z,x+dx*end,z+dz*end);
+  symbol.addColorStop(0,PAL.lineWhite+'00');
+  symbol.addColorStop(1,PAL.lineWhite);
+  ctx.strokeStyle = symbol;
+  ctx.lineWidth = .55;
+  ctx.setLineDash([4,8]);
+  ctx.beginPath();
+  trace(ctx,first ? rim.slice(1) : rim.slice(0,-1));
+  ctx.stroke();
+  ctx.restore();
+}
+
 function trace(ctx: CanvasRenderingContext2D, pts: P2[]) {
   pts.forEach(([x, z], i) => i === 0 ? ctx.moveTo(x, z) : ctx.lineTo(x, z));
 }
@@ -424,7 +479,7 @@ export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, unde
       continue;
     }
     const w = roadWidth(r);
-    stroke(r, w, r.sub === 'sidewalk' && ansleyStreet(r) ? pavers : paths.has(r.cls) ? PAL.sidewalk : r.cls === 'motorway' ? PAL.asphaltHwy : PAL.asphalt);
+    stroke(r, w, r.sub === 'sidewalk' && ansleyStreet(r) ? pavers : paths.has(r.cls) ? PAL.sidewalk : r.cls === 'motorway' ? PAL.asphaltHwy : PAL.asphalt, ga13Rim(r, b));
   }
   for (const r of roads) {
     const profile = streetProfile(r);
@@ -439,6 +494,8 @@ export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, unde
       }
       ctx.setLineDash([]);
     } else if (r.cls === 'motorway' && r.sub !== 'link') {
+      const rim = ga13Rim(r,b);
+      if (rim !== r.pts) { ga13Lines(ctx,rim); continue; }
       ctx.setLineDash([4, 8]); stroke(r, .55, PAL.lineWhite); ctx.setLineDash([]);
     } else if (dividedIvanAllen(r)) {
       ctx.setLineDash([3, 6]); mark(r, .24, PAL.lineWhite); ctx.setLineDash([]);

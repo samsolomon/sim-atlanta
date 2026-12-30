@@ -14,3 +14,24 @@ I reran the overlay from the same bake 2 input, pin 9972984e. The worst road blo
 The mainline source with beds and bank had 26,233 triangles. Using 4 cm vertical and 8 cm horizontal tolerances on the independent median barrier brings it to 25,905. Both tread edges retain their original accuracy. The table still has the same 349 lane records as the tested 90f6eefd set. Its pack hashes follow the new geometry.
 
 Before release run the two kit passes on final ground, check all pier feet again, regenerate lanes and verify the four freeway paths, run the strip bake, repin and rebuild web/dist. The current Low lane paint flag is a camera experiment. The combined release requires a separate admission check and approval.
+
+## Second change, stacked on the core
+
+The road integrator owns samsolomon/opening-road-joins. It takes the GA 13 packets from #1498 and will take the links from #1499. Sharp GA 13 mounts with I-85 and the two distant packets share that swap. A scratch overlay measured +248 road triangles and +8 coarse ground on Low east. The paint intervals now cost 42,741 bytes. Hold for the shoulder correction, approach paint masks, ground checks, both end views and the shared bake. Keep the opening switch off.
+
+## Joined preview and shared bake instructions
+
+Road owner, #1494 at 0f074f8d0 and #1500 stacked on it. Preview 3233bf49 supersedes 6160d73b. East S1 now carries GA 13 asphalt across the diagonal rim with a 32 m marking fade. The change from mesh to soft paint remains visible at 2200,−6500,22,47,480. At 2702,−7170,22,45,180 the plain shoulder overlaps the incoming GA 400 stripe by 0.9 m. A tiny paint fleck is visible under magnification. No new faces. Look for fixed-* captures in the opening-road-core report. Recheck on bake 3 with fresh downtown streets. The Lenox western off-ramp continues as ground paint beyond way 678209709 (#1309).
+
+The Low east ledger reserves 1,309 triangles for roads. Ends +152, plain I-85 +472, median −154, GA 13 +256 and compact links +29 total +755 with full paint. On the trial alone it is +227. Nine extra terrain samples under Sidney Marcus add 18 triangles and 227 bytes including alignment. Full paint therefore adds 773 and leaves 536 at 1,499,464. The wedge (+28) and Lenox hood (+30) leave 478. Keep 59 of 227 white dashes on Low R16 within 84 m of x 1800, saving 336 triangles and 32,256 bytes. High keeps all 227. Projected Low east is 1,499,186 with 814 spare. Restore the other 168 if the frozen table leaves at least 500 without the cut. Leave the camera paint trial off. The raw High mesh in 0/41/31 used 64,909 vertices before removing the GA 400 prefix, leaving 626. Recheck it on every combined pack.
+
+For the road overlay, add `--ramp-links` to the `tile_strip.py ARCHIVE INDEX WORLD` step in strip-mask.md. This removes the seven mapped GA 13 features and the two fallback ramp features before compositing. Preserve the original grading mask and compare both terrain hashes in both North Line squares. Keep any other shared bake flags.
+
+After the kit, lane table and plain I-85 have been regenerated on that world, run these commands from pipeline/prototypes/ga400 with WORLD pointing to the absolute world directory.
+
+```sh
+python3 ramp_links.py i85-plain.json.gz "$WORLD" ramp-links.json.gz --compact
+RAMP_LINKS_PLAIN="$PWD/i85-plain.json.gz" RAMP_LINKS_WORLD="$WORLD" python3 -m unittest test_ramp_links test_ga13
+```
+
+If cleanByWay changed, rerun the world paint pass. Build strip-bake.mjs, strip-assets.mjs and strip_road.py in order. Re-seat I-85 feet against the installed overlay and repeat packing when bottoms change. Refresh the lane table pack digests and check freeway paths. Run ramp_edge_audit.py with --strip-root pointing at the overlay and --ga13 ga13.json.gz. The 6160d73b preview passed 110 sharp and 14 plain feet. All four North Line hashes matched. Traffic owns the final lane check. The shared bake, pin, rebuild and release gates remain with Studio.

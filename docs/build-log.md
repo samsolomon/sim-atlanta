@@ -8326,3 +8326,11 @@ Both are rebuilt, at 1,538 triangles for Buckhead and 766 for Lenox in the light
 At Buckhead, a one-metre camera step could move half the picture. The road belonged to squares that Low could evict, and the orbit target took a different height on either side of the line. Keeping the road in one draw fixed the first problem. Blending the four neighbouring heights fixed the second. The distant road takes 4,844 triangles. In the strip test build the largest average brightness change over 96 Low step pairs fell from 49.5 to 14.7 levels out of 255.
 
 ![GA 400 with both detailed squares released, 400 m](log/strip-road/low-day-400-base.jpg)
+
+### 2026-12-30 · Where GA 400 lands on I-85
+
+A square end hung over the trees at the southbound merge. High had a receiving deck. Low had the same road painted on the ground several metres below it. Adding a 472-triangle I-85 deck to the distant road packet put the two surfaces together. At the other end we measured the shoulders on the exact Midtown cut. A sample just 75 mm north of that diagonal can put the west shoulder 15 cm too far east.
+
+One surprise came from hiding the old paint. The ground builder used those same road lines to decide which slopes to smooth. Erasing the lines changed the ground under the North Line. Keeping the original lines for grading and filtering only the paint restored all four surveyed terrain hashes.
+
+![Southbound GA 400 meeting I-85 on Low in the opening preview](log/opening-road-core/merge.png)

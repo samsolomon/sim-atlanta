@@ -225,6 +225,9 @@ def build(world):
         high = raised(line, ground, max(ends[0]), min(ends[1]))
         rows = stations(line, high)
         before = count()
+        # GA 400 way 366337500 delivers the two outside lanes. The ramp's
+        # last barrier section in the kit is 2700.175..2700.45 at the toe.
+        merge = next(a for a, _, n, m in line.steps if (n, m) == (6, 4)) if road == 'sb' else None
 
         def edge(s, side, more=0, up=TREAD):
             # The sharp kit clips a curved road. Its section differs from our
@@ -233,6 +236,10 @@ def build(world):
             k = 0 if side < 0 else 1
             if s == rows[0][k]:
                 q[:2] += np.array([rims[road][k], SEAM])-line.at(s, side)[:2]
+            if side == -1 and s == merge:
+                # Match the ramp stripe at the toe of the barrier.
+                # Tuck the lane change 0.9 m under the ramp, one quantisation step above its tread.
+                q += np.array([2700.65, -7171.125, 252.65])-line.at(s, side)
             return q
 
         def tall(s):
@@ -258,6 +265,9 @@ def build(world):
             quad(*zip(*(corner if normal([c[0] for c in corner])[1] > 0 else corner[::-1])))
             for k, side in ((0, -1), (1, 1)):
                 t0, t1 = closed(a[k], side), closed(b[k], side)
+                if side == -1 and b[k] == merge:
+                    # The next panel crosses the merging lanes and stays open.
+                    t1 = TOP-TREAD
                 if not t0 and not t1:
                     continue
                 under = lambda t: TREAD+(UNDER-TREAD)*t/(TOP-TREAD)
