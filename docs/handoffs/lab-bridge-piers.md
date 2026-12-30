@@ -29,9 +29,10 @@ Branch `samsolomon/lab-bridge-piers`. Lab only: **not placed**. City, the strip 
 | −75 | Confirmed, near −72 | 6 | [Sep 2026](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7912600,-84.3922000&heading=290&pitch=10&fov=100) (−55, −4154); freeway views from the south and north |
 | −22 | **No pier** | none | [GA-403 Dec 2025, looking east](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7914815,-84.3920363&heading=90&fov=90) (−40, −4178): a row 18 m ahead would fill the frame. [From the south](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7906072,-84.3919787&heading=0&fov=75): one smooth arch from −72 to 28 |
 | 26 | Confirmed, near 28 | 6 | [Nov 2026, from the east](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7916067,-84.3910866&heading=270&fov=90) (47, −4193) |
-| 62 | **No pier** | none | [Nov 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7920309,-84.3907548&heading=240&fov=90) (78, −4240) and [Nov 2026](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7912899,-84.3907181&heading=300&fov=90) (82, −4157): open where its shafts would stand |
+| 62 | **No pier** | none | [Nov 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7920309,-84.3907548&heading=240&fov=90) (78, −4240) and [Nov 2026](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7912899,-84.3907181&heading=300&fov=90) (82, −4157): both show the +26 row where it should be and open span where +62 shafts would stand |
 | west of −135 | **No sixth row** | none | The square columns and beams behind the −135 row are the Atlantic Station parking structure. My first handoff mistook the camera for x −169; it was at −108. |
 
+- The rows rest on the photos alone: the lane data leaves room for a shaft at all five of City's old rows.
 - Positions are read by eye, about ±5 m, so −75 and 26 keep City's x. I did not measure the skew.
 - **Shaft counts:** seven at −135 comes from one panorama at three headings. Six at −72 and 28 each come from close views.
 - **Girder lines:** six over the freeway. At the west end seven show, one per shaft. City draws six throughout (not changed), so the Lab's seventh shaft has no girder of its own.
@@ -49,7 +50,7 @@ Distance from each shaft's foot (2.3 m across) to the nearest travel lane City d
 | −75 | 3.7 m | 8.9 m | 1-lane link; 3-lane carriageway |
 | 26 | 7.5 m | 10.2 m | 1-lane link; 5-lane carriageways |
 
-**No shaft stands in a lane, so no moves are proposed.** No mapped ground-level footway runs under the span (the sidewalks start west of x −169 and east of 100), and no lower road there is named 17th. Ribbon distances do not include shoulders or barriers, which this check does not see. The −135 row used six shafts for this table; its seven are covered by the Lab test (all over 3 m).
+**No shaft stands in a lane, so no moves are proposed.** One mapped footway runs between x −158 and −171, more than 20 m west of the −135 row; I found no other under the span, and no lower road there named 17th. Distances do not include shoulders or barriers. The committed tests measure to each ribbon's cross-section lines, not to the filled lane, and leave out Fowler Street. The −135 row used six shafts for this table; its seven are covered by the Lab test (all over 3 m).
 
 ## Stills (BEFORE | AFTER)
 
@@ -91,10 +92,11 @@ Shaft 2.3 m across at the foot and 2.0 m at the neck; head 3.0 m across; cap bot
 | High without arch soffits | +164 | +438 |
 | High without frames | +164 | +470 |
 | High without both | +164 | +374 |
-| Four shafts per row (12 in all) | about −55 | about +170 |
-| City's five rows, six shafts each (not what the photos show) | about +520 | +1,100 |
+| Four shafts per row (12 in all) | −60 | +156 |
+| Four rows (the three plus 62), six or seven shafts | +358 | +844 |
+| City's five rows, six shafts each (not what the photos show) | +520 | +1,100 |
 
-**Recommendation: drop nothing.** The overshoot came from two rows that are not there; High is now 366 under the 900 estimate. Keep soffits and frames, and do not use four shafts, which the photos contradict. The patch threads the tier so Low gets the Low form (+164). The four-shaft line is my estimate; the other lines are counted from the geometry.
+**Recommendation: drop nothing.** The overshoot came from two rows that are not there; High is now 366 under the 900 estimate. Keep soffits and frames, and do not use four shafts, which the photos contradict. The patch threads the tier so Low gets the Low form (+164). If you keep City's five rows instead, drop both soffits and frames on High (+850; soffits alone give +950, frames alone +1,000). The row totals are counted from the geometry.
 
 ## City patch
 
