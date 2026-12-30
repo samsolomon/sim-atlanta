@@ -6,13 +6,15 @@ import {DEEP,columnFaults,type Column} from './columns';
 import fixture from './fixture';
 import {longJoins,type Join} from './joins';
 import {lengthenTapers} from './tapers';
+import {laneKey,ribbons,stripePoint,successors} from '../../../src/terrain/connector-corridor';
+import {midtownThroughLane,trafficLaneFraction} from '../../../src/terrain/midtown-connector-lanes';
 import {COLUMN_M} from '../../../src/terrain/piers';
 
 type Run={way:number;run:string;pts:[number,number][];deckNavd88M:number[];span:boolean};
 // mainline.py writes one file for the road and one for its columns. Run this once with each.
 const patches=fixture.patches as unknown as Record<string,typeof fixture.patches.stack|undefined>;
 const patch=(patches.mainline??patches.supports)!;
-const JOINTS=['No column under nb for 46 m to 2542, -6828','No column under sb for 46 m to 3192, -7692',
+const JOINTS=['No column under nb for 46 m to 2534, -6819','No column under sb for 46 m to 3192, -7692',
   'No column under sb for 46 m to 2708, -7158','No column under sb for 46 m to 2506, -6821',
   'No column under nb for 76 m to 3184, -7660','No column under ramp 38985087 for 56 m to 3186, -7662'];
 // The two inner ramps of I-85 share the gap between its two directions, so the northbound one closes sooner.
@@ -54,6 +56,16 @@ for(const tier of ['low','high'] as const)it.runIf(patches.mainline)('draws the 
       const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry,p=g.attributes.position.array,c=g.attributes.color.array;
       writeFileSync(`${process.env.GA400_OUT}-${tier}.json`,JSON.stringify({p:Array.from(p,v=>+v.toFixed(3)),c:Array.from(c,v=>+v.toFixed(4))}));
     }
+    // lane_table.py: every lane as the kit drew it, its height on the finished road, and the lanes it leads to.
+    if(process.env.GA400_OUT&&tier==='low')writeFileSync(process.env.GA400_OUT+'-lanes.json',JSON.stringify(ribbons.map(r=>{
+      const run=city.terrainTransport!.roads.find(o=>(o as {way?:number}).way===r.id)??city.terrainTransport!.roads[roads.findIndex(o=>o.way===r.id)];
+      return {way:r.id,key:r.key,link:r.link,lanes:Array.from({length:r.lanes},(_,lane)=>({
+        points:r.rows.map(row=>{
+          const [x,z]=stripePoint(row.lanes?{...row,...row.lanes}:row,trafficLaneFraction(lane,midtownThroughLane(r,lane),r.lanes,row.s));
+          return [x,z,run?transport.deckAt(x,z,run)??null:null,row.s];
+        }),
+        next:(successors.get(laneKey({ribbon:r,lane}))??[]).map(n=>[n.ribbon.id,n.lane])}))};
+    })));
     expect(triangles).toBeGreaterThan(0);
   }finally{study.dispose();}
 },60_000);
@@ -65,7 +77,8 @@ it.runIf(patches.supports)('stands every raised stretch on columns clear of the 
     await expect.poll(()=>study.piers.mesh.count,{timeout:20_000}).toBeGreaterThan(0);
     const mesh=study.piers.mesh,m=new T.Matrix4(),boxes=[];
     for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,m);boxes.push(Array.from(m.elements,v=>+v.toFixed(3)));}
-    if(process.env.GA400_OUT)writeFileSync(process.env.GA400_OUT+'-piers.json',JSON.stringify(boxes));
+    const exportPiers=()=>{if(process.env.GA400_OUT)writeFileSync(process.env.GA400_OUT+'-piers.json',JSON.stringify(boxes));};
+    if(!i85)exportPiers();
     // Roads on the ground need none: every box stands under a bridge or the raised road south of it.
     if(!i85)for(const b of boxes)expect(b[14]).toBeGreaterThan(-7990);
     const decks=roads.filter(r=>r.run).map(r=>({run:r.run,pts:r.pts,deckNavd88M:r.deckNavd88M}));
@@ -97,6 +110,7 @@ it.runIf(patches.supports)('stands every raised stretch on columns clear of the 
       // The kit starts each mapped piece afresh, so a joint between two bridge pieces can fall in a longer gap.
       // i85_bents.py adds a support at these joints, and one by the merge that carries the short bridge too.
       expect([...faults(columns)].sort()).toEqual([...JOINTS].sort());
+      exportPiers();
       return;
     }
     expect(faults(columns)).toEqual([]);
