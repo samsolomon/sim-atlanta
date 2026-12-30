@@ -41,7 +41,7 @@ it('culls either half independently through a reversal, sharp publication and ev
   const camera = new OrthographicCamera(-500,500,10,-10,1,100);
   function view(x: number) {
     camera.position.x=x;
-    sky.update(camera,tiles);
+    sky.update(camera,tiles,camera.position.z);
     const {start,count} = a.geometry.drawRange;
     return a.visible ? [...a.geometry.index!.array.slice(start,start+count)] : [];
   }
@@ -89,8 +89,8 @@ it('bounds Low tree runs while retaining both buildings across a pair and a lone
   sky.setDay(180);
   const camera = new OrthographicCamera(-2000,2000,2000,-2000,-20000,20000);
   const view = (z: number) => {
-    camera.position.z=z;
-    sky.update(camera,tiles);
+    camera.position.z=-5465;
+    sky.update(camera,tiles,z);
     return group.children.map(obj=>{
       const {index,drawRange:{start,count}} = (obj as Mesh).geometry;
       return Array.from(index!.array.slice(start,start+count));

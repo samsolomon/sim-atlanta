@@ -159,7 +159,7 @@ export class Skyline {
 
   // Skyline meshes never cast into the sun map. Test the two original
   // spheres against the main camera independently on every rendered frame.
-  update(camera: Camera, tiles: ReadonlyMap<string,{shown:boolean}>) {
+  update(camera: Camera, tiles: ReadonlyMap<string,{shown:boolean}>, targetZ: number) {
     camera.updateMatrixWorld();
     this.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.projection,camera.coordinateSystem,camera.reversedDepth);
@@ -169,6 +169,6 @@ export class Skyline {
       mesh.visible = a || b;
       mesh.geometry.setDrawRange(a ? 0 : first.count,(a ? first.count : 0)+(b ? second.count : 0));
     }
-    this.trim(camera.matrixWorld.elements[14]);
+    this.trim(targetZ);
   }
 }
