@@ -126,7 +126,7 @@ def ground_audit(packet, ground):
     return dict(samples=samples, worst_ground_over_tread_m=worst[0], at=worst[1])
 
 
-def packed_ground(root):
+def packed_ground(root, pin_name=None):
     """Read the actual coarse mesh and its shared index from an installed pin."""
     from ramp_links import SQUARE, STEP
     from strip_road import arrays, checked
@@ -140,9 +140,10 @@ def packed_ground(root):
             data = base64.b64decode(json.loads(encoded.read_text()), validate=True)
         return checked(data, ref)
 
-    # An overlay leaves the original pin in place. Audit the terrain City will draw.
-    overlay = root/'road-pin.json'
-    pin = json.loads((overlay if overlay.exists() else root/'pin.json').read_text())
+    source = root/(pin_name or 'road-pin.json')
+    if pin_name is None and not source.is_file():
+        source = root/'pin.json'
+    pin = json.loads(source.read_text())
     strip = json.loads(read(pin['strip']))
     row = next(r for r in strip['rows'] if r['key'] == SQUARE)
     x, z, right, _ = row['coverage']
@@ -150,7 +151,7 @@ def packed_ground(root):
     points = arrays(ref, read(ref))['p'].reshape(-1, 3)/STEP + [x, 0., z]
     ref = strip['shared'][row.get('far', f'far{right-x}')]
     faces = arrays(ref, read(ref))['idx'].reshape(-1, 3)
-    return Surface(points[faces])
+    return Surface(points[faces]), pin['strip']['hash']
 
 
 def main():
@@ -161,6 +162,7 @@ def main():
     for name in ('plain', 'world', 'links'):
         parser.add_argument(name)
     parser.add_argument('--strip-root', type=Path, help='Optional installed strip pin for coarse terrain')
+    parser.add_argument('--pin', help='Pin filename inside --strip-root, default road-pin.json if present')
     parser.add_argument('--ga13', help='Optional source High GA 13 gzip packet')
     args = parser.parse_args()
     with gzip.open(args.plain, 'rt') as file:
@@ -172,8 +174,9 @@ def main():
     report = dict(boundaries=[*boundary_audit(plain), north_boundary(ga400)],
                   **ground_audit(links['squares'][SQUARE], Ground(args.world)))
     if args.strip_root:
-        coarse = packed_ground(args.strip_root)
-        report['coarse'] = ground_audit(links['squares'][SQUARE], lambda x, z: coarse.level((x, z)))
+        coarse, digest = packed_ground(args.strip_root, args.pin)
+        report['coarse'] = dict(strip_hash=digest,
+                                **ground_audit(links['squares'][SQUARE], lambda x, z: coarse.level((x, z))))
     if args.ga13:
         with gzip.open(args.ga13, 'rt') as file:
             ga13 = json.load(file)
