@@ -7,9 +7,16 @@ export const TYRE_OFF_M = .08;
 type Ground = (x: number, z: number) => number;
 /** Lot cars are placed this far above the drawn ground, in metres. It counts towards how far a tyre floats. */
 const LOT_LIFT_M = .02;
-export const lifted = (drawn: Ground): Ground => (x, z) => drawn(x, z) + LOT_LIFT_M;
-/** Whether every tyre is within `TYRE_OFF_M` of the ground as it is drawn, without the lift. */
-export const tyresStand = (car: Omit<ParkedCar, 'paint'>, drawn: Ground) => Math.abs(tyreOff(car, drawn).off) <= TYRE_OFF_M;
+/**
+ * A lot's two grounds, from the drawn one: cars are placed on `placed`, a little above it, and their tyres are checked against the drawn
+ * ground itself. The layout script takes both from here, so the choice is tested. `map` takes a point from the cars' frame to the ground's.
+ */
+export function lotGround(drawn: Ground, map = (x: number, z: number) => ({ x, z })) {
+  const placed: Ground = (x, z) => drawn(x, z) + LOT_LIFT_M;
+  const under: Ground = (x, z) => { const p = map(x, z); return drawn(p.x, p.z); };
+  const off = (car: Omit<ParkedCar, 'paint'>) => Math.abs(tyreOff(car, under).off);
+  return { placed, off, stands: (car: Omit<ParkedCar, 'paint'>) => off(car) <= TYRE_OFF_M };
+}
 /** Shares of a tyre's half width and half length that are probed. The ground bends anywhere under a tyre, not only at its middle. */
 const ACROSS = [-1, -.5, 0, .5, 1], ALONG = [-1, -.5, 0, .5, 1];
 /**

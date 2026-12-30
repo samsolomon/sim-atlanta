@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { outlineOf } from './parked-forms';
 import { lightShapes, parkedMatrix, settle, standIn } from './parked-cars';
-import { lifted, TYRE_OFF_M, tyreOff, tyresStand } from './parked-tyres';
+import { lotGround, TYRE_OFF_M, tyreOff } from './parked-tyres';
 
 type Ground = (x: number, z: number) => number;
 /** Flat ground that falls away past a line: `away` degrees round from the car's right, `from` metres out, `fall` metres down per metre. */
@@ -50,12 +50,13 @@ describe('tyres on the ground', () => {
       expect(tyreOff({ ...car, y: car.y - .1 }, slope).off).toBeCloseTo(-.1, 2);
     }
   });
-  it('counts the lift a car is placed with: 9 cm above the drawn ground is refused, 7 cm is not', () => {
-    const drawn: Ground = () => 0, car = stood(lifted(drawn)), at = (float: number) => ({ ...car, y: car.y - .02 + float });
-    expect(tyreOff(car, drawn).off).toBeCloseTo(.02, 5);
-    expect(tyresStand(at(.09), drawn)).toBe(false);
-    expect(tyresStand(at(.07), drawn)).toBe(true);
-    // Measured from the lifted ground, as before, the same 9 cm would pass.
-    expect(tyresStand(at(.09), lifted(drawn))).toBe(true);
+  it('refuses a car 9 cm above the drawn ground, on the ground the layout script checks with', () => {
+    // The ground's frame stands 100 m east of the cars', as the mall's stands apart from City's.
+    const drawn: Ground = x => .02 * (x - 100), { placed, off, stands } = lotGround(drawn, (x, z) => ({ x: x + 100, z }));
+    const stall = settle({ x: 100, y: 0, z: 0, dx: 0, dz: 1, depth: 5.5 }, placed)!, car = standIn({ ...stall, x: 0 }, 3, 1000, 'pickup');
+    // Placed, it already floats by the 2 cm lift. Another 7 makes 9, which read from the placed ground would pass as 7.
+    expect(stands({ ...car, y: car.y + .07 })).toBe(false);
+    expect(stands({ ...car, y: car.y + .05 })).toBe(true);
+    expect(off(car)).toBeCloseTo(.02, 2);
   });
 });

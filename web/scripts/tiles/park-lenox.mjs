@@ -15,7 +15,7 @@ const server = await createServer({ root: web, configFile: false, define: { __CI
 try {
   const load = path => server.ssrLoadModule('/src/' + path);
   const { bodySize, carGap, lightShapes, settle, standIn, takeStalls } = await load('city/parked-cars.ts'), { LENOX_BLOCKS, LENOX_DECKS, LENOX_RAMPS, LENOX_FRAME, deckLamps } = await load('models/landmarks/lenox-square.ts');
-  const { lenoxSpec } = await load('city/tiles/lenox-square.ts'), { lenoxLot } = await load('city/tiles/lenox-cars.ts'), { lifted, tyreOff, tyresStand } = await load('city/parked-tyres.ts');
+  const { lenoxSpec } = await load('city/tiles/lenox-square.ts'), { lenoxLot } = await load('city/tiles/lenox-cars.ts'), { lotGround } = await load('city/parked-tyres.ts');
   // Two 161 x 161 grids of 0.1 m heights (NAVD88), 5 m apart, split on the drawn diagonal.
   const leaves = [[-11300, '0-41-26'], [-10500, '0-41-27']].map(([top, key]) => {
     const file = readFileSync(join(world, key + '.raw'));
@@ -29,8 +29,8 @@ try {
   const spec = lenoxSpec('low'), mall = new Object3D();
   mall.position.fromArray(spec.origin); mall.rotation.y = spec.turn; mall.updateMatrixWorld(true);
   const local = (x, z) => mall.worldToLocal(new Vector3(x, mall.position.y, z)), map = (u, v) => mall.localToWorld(new Vector3(u, 0, v));
-  // Cars are placed a little above the drawn ground, and their tyres are checked against the drawn ground itself.
-  const drawn = (x, z) => height(x, z) - LENOX_FRAME.datumNavd88, ground = lifted(drawn);
+  // Tyres are checked once a car has its own slip and turn, under the whole of each: a stall can be flat at its middle and meet a bank at its end or side.
+  const { placed, off, stands } = lotGround((x, z) => height(x, z) - LENOX_FRAME.datumNavd88, map);
   const inside = (u, v, gap) => ({ plan }) => u > plan[0][0] - gap && u < plan[2][0] + gap && v > plan[0][1] - gap && v < plan[2][1] + gap;
 
   // Everything parks in City metres, because the clumps in parkCars() depend on the frame.
@@ -68,14 +68,12 @@ try {
     const u = s * o.half + k * o.width + .3, v = k * o.half + s * o.width + .3, us = plan.map(q => q[0]), vs = plan.map(q => q[1]);
     return c.x + u > Math.min(...us) && c.x - u < Math.max(...us) && c.z + v > Math.min(...vs) && c.z - v < Math.max(...vs);
   };
-  // Checked once the car has its own slip and turn, under the whole of every tyre: a stall can be flat at its middle and meet a bank at its end or side.
-  const under = (x, z) => { const q = map(x, z); return drawn(q.x, q.z); }, off = c => Math.abs(tyreOff(c, under).off);
   const bodies = lightShapes(), long = body => Math.ceil(200 * bodySize(body).half), out = {};
   const lengths = [...new Set(bodies.map(long))].sort((a, b) => b - a);
   for (const [tier, roofShare, lotShare] of [['low', .11, .09], ['high', .25, .25]]) {
     const lamps = LENOX_DECKS.flatMap(d => at(deckLamps(d)).map(p => [...p, .35]));
     const taken = [...takeStalls(roof, { share: roofShare, entrances: at(roofDoors), avoid: lamps, seed: 11 }).map(i => roof[i]),
-      ...takeStalls(lot, { share: lotShare, entrances: at(lotDoors), avoid: posts, seed: 12 }).flatMap(i => settle(lot[i], ground) ?? [])];
+      ...takeStalls(lot, { share: lotShare, entrances: at(lotDoors), avoid: posts, seed: 12 }).flatMap(i => settle(lot[i], placed) ?? [])];
     const part = s => s.deck ?? LENOX_DECKS.length + (s.z < -10500 ? 0 : 1);
     const lots = Array.from({ length: LENOX_DECKS.length + 2 }, (_, p) => ({ row: Math.max(0, p - LENOX_DECKS.length + 1), stalls: taken.filter(s => part(s) === p).map(s => {
       const { x, z } = local(s.x, s.z), turn = Math.atan2(s.dx, s.dz) - spec.turn;
@@ -90,7 +88,7 @@ try {
         const { stalls: [stall], number, seed } = lenoxLot(tier, { row: mine.row, stalls: [row] }, p);
         const all = bodies.map(body => ({ ...standIn(stall, number(stall), seed, body), long: long(body) }));
         const beside = kept.filter(k => Math.abs(k.stall.y - stall.y) < 3 && Math.hypot(k.stall.x - stall.x, k.stall.z - stall.z) < 8).flatMap(k => k.cars);
-        const fits = c => !(mine.row === 0 && LENOX_BLOCKS.some(b => b.top > c.y && walled(c, b))) && (mine.row === 0 || tyresStand(c, under)) && beside.every(o => carGap(c, o) >= .05);
+        const fits = c => !(mine.row === 0 && LENOX_BLOCKS.some(b => b.top > c.y && walled(c, b))) && (mine.row === 0 || stands(c)) && beside.every(o => carGap(c, o) >= .05);
         if (mine.row) worst = Math.max(worst, ...all.map(off));
         const longest = lengths.find(l => all.every(c => c.long > l || fits(c)));
         if (!longest) return void dropped++;
