@@ -3,10 +3,11 @@
  * Illustrative: nobody counts these cars. Three downtown garage roofs carry them, and Lenox on the strip (tiles/lenox-cars.ts), which is off for visitors (Refs #1393).
  */
 import { Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3, type BufferGeometry, type Material } from 'three';
-import type { Builder } from '../vignette/geom';
+import { packOff, type Builder } from '../vignette/geom';
 import { ELECTRIC_SUV_PAINTS } from '../vignette/road-electric-suv';
 import { PICKUP_PAINTS } from '../vignette/road-f150';
 import { BODIES, TONES, type Tone } from './traffic-bodies';
+import { decodeRoofBody, roofBody, type encodeRoofBody } from './roof-body';
 import { lightCarGeometry, OUTLINES, type LightBody } from './parked-forms';
 
 export interface Stall {
@@ -72,11 +73,13 @@ function pick<T>(options: readonly (readonly [T, number])[], at: number): T {
 
 // The roof builder and footprint scan only read CPU attributes. Share one
 // template per body (seven at most). Instanced lots own their GPU meshes.
-const templates = new Map<LightBody, BufferGeometry>();
+declare const __ROOF_BODIES__: Record<LightBody, ReturnType<typeof encodeRoofBody>> | undefined;
+const baked = typeof __ROOF_BODIES__ === 'undefined' ? undefined : __ROOF_BODIES__;
+const templates = new Map<LightBody, ReturnType<typeof roofBody>>();
 function roofTemplate(body: LightBody) {
   let geometry = templates.get(body);
   if (!geometry) {
-    geometry = lightCarGeometry(body);
+    geometry = baked && !packOff ? decodeRoofBody(baked[body]) : roofBody(lightCarGeometry(body));
     templates.set(body, geometry);
   }
   return geometry;
@@ -87,9 +90,9 @@ const footprints = new Map<LightBody, { x: number; z: number }>();
 function footprint(body: LightBody) {
   let size = footprints.get(body);
   if (!size) {
-    const p = roofTemplate(body).getAttribute('position');
+    const p = roofTemplate(body).position;
     size = { x: 0, z: 0 };
-    for (let i = 0; i < p.count; i++) size = { x: Math.max(size.x, Math.abs(p.getX(i))), z: Math.max(size.z, Math.abs(p.getZ(i))) };
+    for (let i = 0; i < p.length; i += 3) size = { x: Math.max(size.x, Math.abs(p[i])), z: Math.max(size.z, Math.abs(p[i + 2])) };
     footprints.set(body, size);
   }
   return size;
@@ -246,13 +249,14 @@ export class ParkedCars extends Group {
  * no draw and no program, but every car carries its own vertices.
  */
 export function appendLightCar(batch: Builder, car: ParkedCar) {
-  const g = roofTemplate(car.body), p = g.getAttribute('position'), c = g.getAttribute('color'), kind = g.getAttribute('aKind'), index = g.index!;
+  const { position, color, kind, index } = roofTemplate(car.body);
+  const scale = color instanceof Uint8Array ? 255 : 1;
   const paint = new Color(car.paint), tint = new Color(), stands = parkedMatrix(car), v = new Vector3();
-  const at = (i: number) => v.fromBufferAttribute(p, i).applyMatrix4(stands).toArray();
-  for (let i = 0; i < index.count; i += 3) {
-    const a = index.getX(i), b = index.getX(i + 1), d = index.getX(i + 2);
-    tint.setRGB(c.getX(a), c.getY(a), c.getZ(a));
-    if (kind.getX(a) === 0) tint.multiply(paint);
+  const at = (i: number) => v.fromArray(position, 3 * i).applyMatrix4(stands).toArray();
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i], b = index[i + 1], d = index[i + 2];
+    tint.setRGB(color[3 * a] / scale, color[3 * a + 1] / scale, color[3 * a + 2] / scale);
+    if (kind[a] === 0) tint.multiply(paint);
     batch.tri(at(a), at(b), at(d), tint.getHex());
   }
 }

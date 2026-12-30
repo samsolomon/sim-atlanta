@@ -207,3 +207,12 @@ it('fills every stall it is given, except one by a post', () => {
   expect(cars.some(c => Math.abs(c.x - stalls[20].x) < 1)).toBe(false);
   expect(cars.length).toBeGreaterThanOrEqual(37);
 });
+
+it('round-trips every baked rooftop body without changing a vertex, colour, kind or index', async () => {
+  const { roofBody, encodeRoofBody, decodeRoofBody } = await import('./roof-body');
+  for (const id of ids) {
+    const mesh = lightCarGeometry(id);
+    expect(decodeRoofBody(encodeRoofBody(mesh))).toEqual(roofBody(mesh));
+    mesh.dispose();
+  }
+});
