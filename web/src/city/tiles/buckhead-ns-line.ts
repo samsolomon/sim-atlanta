@@ -116,18 +116,42 @@ function lenoxAcross(p: number[]) {
   return .933*(p[0]-3088) - .36*(p[2]+10128);
 }
 
-// The atlas carries the street surface. Two shaded fascia faces meet
-// the ballast at its cuts. Keep even the top lip outside the walks.
-function lenoxFaces(draw: Draw) {
+// Scenic cover over the clipped tracks, fitted to the two banks of the
+// 6160d73b control. Neither the height nor the opening is surveyed clearance.
+function lenoxFaces(draw: Draw, hood: boolean) {
+  const point=(across:number,along:number,y:number) => {
+    const normal=.933**2+.36**2, v=along-.105*across;
+    return [3088+(.933*across+.36*v)/normal,y-datum,
+      -10128+(-.36*across+.933*v)/normal];
+  };
+  const top=hood ? 284.05 : 281.35;
   for (const edge of [-13.5,12]) {
-    const normal=.933**2+.36**2;
-    const point=(along:number,height:number) => {
-      const across=edge + (height<0 ? .48*Math.sign(edge) : 0);
-      const v=along-.105*edge;
-      return [3088+(.933*across+.36*v)/normal,280.3-datum+height,
-        -10128+(-.36*across+.933*v)/normal];
-    };
-    draw.quad(point(-5.4,-1.5),point(5.4,-1.5),point(5.4,1.05),point(-5.4,1.05),'#575854');
+    const toe=edge+.48*Math.sign(edge);
+    const a=point(edge,-5.4,top), b=point(edge,5.4,top);
+    draw.quad(point(toe,-5.4,278.8),point(toe,5.4,278.8),b,a,hood ? '#363945' : '#575854');
+    // Double-sided parapets stop at the ends of the central slab.
+    if (hood) draw.quad(a,b,point(edge,5.4,top+.85),point(edge,-5.4,top+.85),'#aca99e');
+  }
+  if (!hood) return;
+  // The mapped 9 m roadway bends slightly on the positive approach.
+  // Bury the outer rings just inside the sloping banks. Keep the walks.
+  const rings=[
+    [-16,-.1,[282.73,282.77,282.8,282.85]],
+    [-5.4,-.1,[top,top,top,top]],
+    [5.4,-.1,[top,top,top,top]],
+    [16,-1.45,[282.95,283.05,283.4,284.05]],
+  ] as const;
+  const rows=rings.map(([along,centre,heights])=>
+    [-13.5,centre-4.5,centre+4.5,12].map((u,i)=>point(u,along,heights[i])));
+  for (let i=1;i<rows.length;i++) {
+    const a=rows[i-1], b=rows[i];
+    for (let k=0;k<3;k++)
+      draw.quad(a[k],b[k],b[k+1],a[k+1],k===1 ? '#5d5f66' : '#b8b3a8');
+    if (i===2) continue;
+    for (const k of [0,3]) {
+      const foot=([x,,z]:number[])=>[x,278.8-datum,z];
+      draw.quad(a[k],b[k],foot(b[k]),foot(a[k]),'#87827b');
+    }
   }
 }
 
@@ -188,8 +212,8 @@ export function nsFarSections(): ProfilePoint[] {
  * recipient is ready, it can supply the optional surface callback to map the
  * ground atlas onto the approaches. Raised spans keep solid ballast because
  * their atlas pixels belong to the road or ground underneath. */
-export function drawBuckheadNsFar(body: Draw, surface: Draw = body) {
-  lenoxFaces(body);
+export function drawBuckheadNsFar(body: Draw, surface: Draw = body, hood = false) {
+  lenoxFaces(body,hood);
   surface = belowLenox(surface);
   const points = nsFarSections();
   const { line, sample } = frame(points);
@@ -217,8 +241,8 @@ export function drawBuckheadNsFar(body: Draw, surface: Draw = body) {
 
 /** High uses continuous running edges. The optional detail centre limits
  * sleeper faces while the full formation and all running rails stay mounted. */
-export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, detail: P2 | null = [2795, -9825]) {
-  lenoxFaces(body);
+export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, detail: P2 | null = [2795, -9825], hood = false) {
+  lenoxFaces(body,hood);
   body = belowLenox(body);
   const sleepers: ((sink: Draw, centre: P2) => void)[] = [];
   for (const [side, route] of nsRoute.entries()) {

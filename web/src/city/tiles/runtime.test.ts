@@ -962,12 +962,13 @@ it('passes Low pier approvals from the packed atlas callback into the Gold deck'
   }
 });
 
-it('charges a Low ribbon only with the protected NS bake marker', async () => {
+it.each(['low','high'] as const)('gates the %s Lenox hood on the protected NS bake marker', async tier => {
+  let base=0;
   for (const nsFreight of [undefined,'lenox-v1']) {
     const {host,root,pin,get,files,put}=packedFixture();
     const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
     pin.strip = put({...strip,nsFreight});
-    const runtime = new StripRuntime(pin,host,'low',get);
+    const runtime = new StripRuntime(pin,host,tier,get);
     const bridge = new Bridge(runtime,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
     const hashes = vi.spyOn(northTrack,'checkRailTerrain').mockImplementation(()=>{});
     const rimRead = vi.spyOn(rim,'readRim').mockReturnValue(()=>undefined);
@@ -975,10 +976,14 @@ it('charges a Low ribbon only with the protected NS bake marker', async () => {
     try {
       await bridge.prepare();
       const way=bridge.way!;
-      expect(way.ribbon).toBe(!!nsFreight);
+      expect(way.ribbon).toBe(tier==='low' && !!nsFreight);
+      const triangles=way.mesh.geometry.index!.count/3;
+      if (!nsFreight) base=triangles;
+      else expect(triangles-base).toBe(tier==='low' ? 324 : 30);
+      if (tier==='high') continue;
       const calls=charge.mock.calls.filter(([id])=>id==='shared').map(([,value])=>value);
       const reserved=wayTriangles+farApproachTriangles+stationFarAllowance.low+
-        armourCost({tier:'low'}).triangles+(nsFreight?294:0);
+        armourCost({tier:'low'}).triangles+(nsFreight?324:0);
       expect(calls[1].triangles).toBe(calls[0].triangles-reserved+way.mesh.geometry.index!.count/3);
     } finally {
       charge.mockRestore();

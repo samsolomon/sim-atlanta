@@ -173,7 +173,8 @@ export class Bridge implements StripHost {
       if (typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__
         && new URLSearchParams(location.search).get('cars') === 'off') for (const spec of landmarks) delete spec.cars;
       // Low waits for the painted ribbon. High shares the indexed way draw.
-      const ribbon = runtime.packed && tier === 'low' && await runtime.hasFreightPaint();
+      const protectedNs = runtime.packed && await runtime.hasFreightPaint();
+      const ribbon = tier === 'low' && protectedNs;
       const freight = runtime.packed && tier === 'high';
       const shared = sum([sharedCost(look,tier),
         // Full quad allocations, lamp stream and retained far index copies.
@@ -196,7 +197,7 @@ export class Bridge implements StripHost {
         stagedWay = northWay(armour,tier,freight ? {
           ground: (x,z) => height.at(x,z,'ground'),
           clear: freightClearance(atlas.road),
-        } : undefined,runtime.selection,goldClearance(atlas.road),ribbon);
+        } : undefined,runtime.selection,goldClearance(atlas.road),protectedNs);
       } : undefined);
       if (runtime.atlas) {
         this.rim = readRim(runtime.atlas.tiles.values());
