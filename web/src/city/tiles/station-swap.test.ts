@@ -24,6 +24,7 @@ it('hides the far form only once the near one is attached, and brings it back wh
   expect([...index.array]).toEqual(whole);
   expect(index.version).toBe(0);
   expect(swap.update(at(799), false)).toBe('near');    // wanted, not built yet
+  swap.commit();                                       // no detail was published
   expect([...index.array]).toEqual(whole);
   expect(swap.update(at(799), true)).toBe('near');     // built, not attached yet
   expect([...index.array]).toEqual(whole);

@@ -98,7 +98,7 @@ export function stationMount(id: SiteId, root: Object3D, index: BufferAttribute,
     ledger.release(ticket);
   }
   return {
-    update(camera: { x: number; y: number; z: number }, ready: boolean, night: number) {
+    update(camera: { x: number; y: number; z: number }, ready: boolean, night: number, wet = 0) {
       if (swap.update(camera, ready) === 'far' || !ready) {
         detach();
         return;
@@ -115,6 +115,7 @@ export function stationMount(id: SiteId, root: Object3D, index: BufferAttribute,
           const mesh = new Mesh(built.geometry, new MeshLambertMaterial({ side: DoubleSide, vertexColors: true }));
           mesh.name = 'Station ' + id;
           mesh.receiveShadow = true;
+          mesh.raycast = () => {};
           const colour = built.geometry.getAttribute('color') as BufferAttribute;
           const lawn = stationLawn(colour);
           let previous = 0;
@@ -141,6 +142,7 @@ export function stationMount(id: SiteId, root: Object3D, index: BufferAttribute,
           throw error;
         }
       }
+      near.mesh.material.color.setScalar(1 - .3 * wet);
       near.update(night);
       swap.commit();
     },
