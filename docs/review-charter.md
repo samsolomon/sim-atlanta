@@ -40,6 +40,13 @@ automatically. Edit them there.
 - The Studio is for timed performance and GPU work. Ask its integrator for the window before a
   timed run.
 
+Run `python3 tools/stranded-work.py` from the checkout to check for unpushed commits, files
+unchanged for over 24 hours, and remote work unclaimed for over 48 hours. The check refreshes
+`origin` without pruning and uses authenticated `gh` for PRs and issues. It exits 0 for a clear
+check, 1 for findings, and 2 if the check cannot complete. `--status` reports the latest recorded
+run and checks that it is at most 26 hours old. The script header describes the 08:00 local
+launchd template, and `tools/stranded-work.allowlist.json` records parked branches by issue and reason.
+
 ## Budget reserves
 
 Sam adopted these on 2026-11-26 (`docs/scaling-plan.md` §4). Each is headroom kept under a
