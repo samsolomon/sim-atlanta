@@ -189,7 +189,9 @@ it('restores strip stops and moves their heads and masts when terrain changes',(
   let height:number|null=null,revision=0;
   const layer=new MidtownArterialTraffic({quality:'low',hourly,
     clippingPlanes:[new Plane(new Vector3(0,0,1),6500)],
-    street:{...street,courses:[{...course,signals}],height:()=>height,revision:()=>revision},
+    street:{...street,courses:[{...course,signals}],
+      // The stop remains loaded at y=3 while the mast cell comes and goes.
+      height:(_x,z)=>z===-8000 ? 3 : height,revision:()=>revision},
   },[]);
   try {
     const first=slots(layer)[0],phase=first.phase;
