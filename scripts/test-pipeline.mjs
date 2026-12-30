@@ -43,7 +43,7 @@ run(['-m', 'unittest', 'test_tile_ground']);
 run(['-m', 'unittest', 'test_ga400_mainline']);
 run(['-m', 'unittest', 'test_ga400_decks']);
 run(['-m', 'unittest', 'test_ga400_arms']);
-run(['-m', 'unittest', 'test_strip_road', 'test_strip_junctions']);
+run(['-m', 'unittest', 'test_strip_road', 'test_strip_junctions', 'test_lenox_west']);
 run(['-m', 'unittest', 'test_ga400_i85', 'test_i85_feet', 'test_i85_plain']);
 run(['-m', 'unittest', 'test_ga400_ramps']);
 run(['-m', 'unittest', 'test_ga13', 'test_ramp_links'], '../pipeline/prototypes/ga400/');
