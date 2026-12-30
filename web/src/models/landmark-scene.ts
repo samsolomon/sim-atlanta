@@ -9,7 +9,9 @@ import { createPhippsPlaza } from './landmarks/phipps-plaza';
 import { createBigFish } from './landmarks/big-fish';
 import { createBuckheadLibrary } from './landmarks/buckhead-library';
 import { createBuckheadTheatre } from './landmarks/buckhead-theatre';
+import { createChristTheKing } from './landmarks/christ-the-king';
 import { createSovereign } from './landmarks/sovereign';
+import { createStPhilip } from './landmarks/st-philip';
 import { createStRegis } from './landmarks/st-regis';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
@@ -139,6 +141,30 @@ export const LANDMARKS = {
       Top: { pos: [4, 373, .01], target: [4, 45, 0], fov: 39 },
     },
     build: createSovereign,
+  },
+  'christ-the-king': {
+    name: 'Cathedral of Christ the King',
+    description: 'The 1930s limestone French Gothic cathedral on Peachtree Road, with its twin turrets.',
+    views: {
+      '¾ front': { pos: [-62, 34, 82], target: [0, 14, 4], fov: 36, minAspect: 1.3 },
+      Front: { pos: [0, 18, 100], target: [0, 16, 0], fov: 30, minAspect: 1.1 },
+      Side: { pos: [-105, 26, 2], target: [0, 14, 2], fov: 36, minAspect: 1.45 },
+      Rear: { pos: [55, 40, -85], target: [0, 13, -2], fov: 36, minAspect: 1.1 },
+      Top: { pos: [0, 140, 2.01], target: [0, 0, 2], fov: 34, minAspect: 0.9 },
+    },
+    build: createChristTheKing,
+  },
+  'st-philip': {
+    name: 'Cathedral of St. Philip',
+    description: 'The stone Gothic cathedral and its crossing tower above Peachtree Road.',
+    views: {
+      '¾ front': { pos: [-78, 40, 92], target: [0, 16, -10], fov: 36, minAspect: 1.3 },
+      Front: { pos: [0, 24, 120], target: [0, 19, 0], fov: 30, minAspect: 1.1 },
+      Side: { pos: [135, 34, -15], target: [0, 16, -15], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [60, 48, -130], target: [0, 15, -20], fov: 34, minAspect: 1.1 },
+      Top: { pos: [0, 175, -13.99], target: [0, 0, -14], fov: 34, minAspect: 0.9 },
+    },
+    build: createStPhilip,
   },
   'st-regis': {
     name: 'The St. Regis Atlanta',
