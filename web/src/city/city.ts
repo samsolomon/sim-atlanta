@@ -474,7 +474,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   /** Where a page builds in steps, wait a frame between two pieces of main-thread work. */
   const nextFrame = () => sliceBudget() ? frameOrTimeout() : Promise.resolve();
   // The North Line is built with its row, aside, and joins the row's group when City mounts it.
-  const northLines = new WeakMap<object, { holder: THREE.Group; line: ReturnType<typeof createNorthLine> }>();
+  const northLines = new WeakMap<object, {
+    holder: THREE.Group;
+    line: ReturnType<typeof createNorthLine>;
+    way?: NonNullable<typeof bridge>['way'];
+    attach?: (mounted: boolean) => void;
+  }>();
   const extensions = new WeakMap<SeamArea, () => void>();
   const beginExtension = northExtensionRequests(() => northLine);
   function beginRow(direction: string) {
@@ -491,7 +496,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   function prepareStation(id: string, area: SeamArea): Build<void> | undefined {
     if (id !== 'brookwood-station') return;
     return (function* () {
-      northLines.set(area, yield* prepareNorthLine(area, rf, manifest.origin, trains.group, line => { if (northLine === line) northLine = undefined; }));
+      const prepared = yield* prepareNorthLine(area, rf, manifest.origin, trains.group, line => { if (northLine === line) northLine = undefined; });
+      const way = __CITY_STRIP__ && bridge?.way;
+      if (way && prepared.line?.prepareConnection) {
+        const attach = yield* prepared.line.prepareConnection(way, options.stopDistances);
+        northLines.set(area, { ...prepared, way, attach });
+      } else northLines.set(area, prepared);
     })();
   }
   // Streaming (on unless ?stream=0, city/stream/mode.ts) also loads the south band's rows (row 1,
@@ -1640,15 +1650,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     camera, changed: () => { renderer.shadowMap.needsUpdate = true; },
   };
   const controls = new OrbitControls(camera, renderer.domElement);
-  // Keep the experiment opt-in until the Low handover and Lenox swap land.
-  if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ &&
-      bridge && query.get('groundTraffic') === '1') {
-    const { groundPlan } = await import('./tiles/ground-traffic');
+  // Buckhead High opens with through traffic. Camera comparisons can
+  // still disable the fleet. Low awaits separate admission.
+  if (__CITY_STRIP__ && bridge && trafficOptions && quality === 'high' &&
+      !(typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && query.get('groundTraffic') === '0')) {
+    const { groundPlan, controlledSpots } = await import('./tiles/ground-traffic');
     bridge.streets.midtown = groundPlan(quality, {
       target: () => controls.target,
       revision: () => bridge.streetHeight.revision,
       height: (x,z) => bridge.streetHeight.at(x,z,'ground'),
     });
+    bridge.streets.midtown.headsChanged = courses => bridge.runtime.excludeTrafficHeads(controlledSpots(courses));
   }
   controls.enableDamping = true;
   controls.dampingFactor = DAMPING_PER_60HZ_FRAME;
@@ -1919,9 +1931,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const dispose = atl.dispose.bind(atl);
         atl.dispose = () => { disposeFragments(); dispose(); };
         const prepared = northLines.get(atl);
+        northLines.delete(atl);
         if (prepared?.holder.children.length) atl.group.add(...prepared.holder.children);
         northLine = prepared?.line;
-        if (__CITY_STRIP__ && bridge?.way) northLine?.connect(bridge.way,mosaic!.areas.has('r16'),options.stopDistances);
+        if (__CITY_STRIP__ && bridge?.way) {
+          const mounted = mosaic!.areas.has('r16');
+          // The strip might have opened or retried while the row waited.
+          if (prepared?.way === bridge.way && prepared.attach) prepared.attach(mounted);
+          else northLine?.connect(bridge.way, mounted, options.stopDistances);
+        }
         mountNorthGhost();
       }
       const railArea = atl ?? added.get('brookwood-south');
