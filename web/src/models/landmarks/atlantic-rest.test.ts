@@ -1,9 +1,10 @@
 import { Box3, Mesh, MeshLambertMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { pointInRing } from '../../vignette/geom';
 import { createLandmarkScene, type LandmarkKind } from '../landmark-scene';
 import { createAtlanticArena, CREST, HALF_LENGTH, HALF_WIDTH, SPRING, vaultAt } from './atlantic-arena';
 import { createAtlanticHotel, PARAPET, WING } from './atlantic-hotel';
-import { createAtlanticLofts, loftParts, type LoftsId } from './atlantic-lofts';
+import { createAtlanticLofts, createAtlanticLoftsFar, loftParts, type LoftsId } from './atlantic-lofts';
 
 const BUDGETS: [LandmarkKind, number, number][] = [['atlantic-arena', 900, 4_500], ['atlantic-hotel', 1_500, 7_500],
   ['atlantic-17th-lofts', 1_800, 9_000], ['atlantic-district-lofts', 1_500, 7_500], ['atlantic-market-blocks', 2_500, 12_000]];
@@ -17,7 +18,7 @@ describe.each(BUDGETS)('%s in the Model Lab', (id, lowMax, highMax) => {
     expect(high.triangles).toBeLessThanOrEqual(Math.min(highMax, low.triangles * 5));
     const far = createLandmarkScene(`${id}-far` as LandmarkKind, true);
     expect(far.draws).toBe(1);
-    expect(far.triangles).toBeLessThan(400);
+    expect(far.triangles).toBeLessThan(700);
     for (const model of [low, high, far]) model.dispose();
   });
 
@@ -79,5 +80,24 @@ describe.each(['lofts17', 'district', 'market'] as LoftsId[])('%s roofs', id => 
       const x = p.ring.reduce((a, q) => a + q[0], 0) / p.ring.length, z = p.ring.reduce((a, q) => a + q[1], 0) / p.ring.length;
       expect(roofAt(group, x, z)!).toBeGreaterThan(p.h - .7);
     }
+  });
+});
+
+describe.each(['lofts17', 'district', 'market'] as LoftsId[])('%s walls', id => {
+  it.each([['near', () => createAtlanticLofts(id, true).group], ['far', () => createAtlanticLoftsFar(id)]] as const)('leaves no gap in the %s form', (_, build) => {
+    const group = build();
+    group.updateMatrixWorld(true);
+    // The low porches are left out of the distant form.
+    const parts = loftParts(id).filter(p => p.h > 6);
+    for (const p of parts) p.ring.forEach((a, i) => {
+      const b = p.ring[(i + 1) % p.ring.length], length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      let n = [(b[1] - a[1]) / length, -(b[0] - a[0]) / length];
+      if (pointInRing(mid[0] + n[0] * .05, mid[1] + n[1] * .05, p.ring)) n = [-n[0], -n[1]];
+      // A wall against a part at least as tall is hidden, and may be left out.
+      if (parts.some(q => q !== p && q.h >= p.h && pointInRing(mid[0] + n[0] * .6, mid[1] + n[1] * .6, q.ring))) return;
+      const ray = new Raycaster(new Vector3(mid[0] + n[0] * 1.5, p.h - 1, mid[1] + n[1] * 1.5), new Vector3(-n[0], 0, -n[1]));
+      expect(ray.intersectObject(group, true)[0]?.distance, `wall ${i} of the part ${p.h.toFixed(1)} m high`).toBeLessThan(1.6);
+    });
   });
 });

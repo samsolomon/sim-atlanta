@@ -155,10 +155,16 @@ export function createAtlanticHotelFar(night = { value: 0 }) {
   walls(ring).forEach((w, i) => {
     const quad = (y0: number, y1: number, color: string, out: number) => b.quad(w.p(0, y0, out), w.p(0, y1, out), w.p(w.length, y1, out), w.p(w.length, y0, out), color);
     quad(0, PARAPET, dress(w) === 'pale' ? PALE : BRICK, 0);
+    // Short runs of glass, so that only some of them light.
+    const runs = Math.max(1, Math.round(w.length / 14)), run = w.length / runs;
     for (let f = -1; f < FLOORS; f++) {
-      const y = f < 0 ? 1.4 : GROUND + 1.2 + f * PITCH, start = b.vertices;
-      quad(y, y + (f < 0 ? 3.1 : 1.8), GLASS, .15);
-      if ((i + f) % 3 === 0) mark(start, -2);
+      const y = f < 0 ? 1.4 : GROUND + 1.2 + f * PITCH, top = y + (f < 0 ? 3.1 : 1.8);
+      for (let r = 0; r < runs; r++) {
+        const t0 = r * run + .6, t1 = (r + 1) * run - .6, start = b.vertices;
+        if (t1 <= t0) continue;
+        b.quad(w.p(t0, y, .15), w.p(t0, top, .15), w.p(t1, top, .15), w.p(t1, y, .15), GLASS);
+        if ((i + f * 2 + r * 3 + 5) % 5 === 0) mark(start, -2);
+      }
     }
   });
   for (const [x, y, z] of ShapeUtils.triangulateShape(ring.map(([u, v]) => new Vector2(u, v)), [])) {

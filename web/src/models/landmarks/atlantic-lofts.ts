@@ -169,15 +169,20 @@ export function createAtlanticLoftsFar(id: LoftsId, night = { value: 0 }) {
   for (const s of parts) {
     walls(s.ring).forEach((w, i) => {
       const cover = hidden(parts, s, w, w.length / 2);
-      if (cover >= s.h || w.length < 5) return;
+      if (cover >= s.h) return;
       const quad = (y0: number, y1: number, color: string, out: number) => b.quad(w.p(0, y0, out), w.p(0, y1, out), w.p(w.length, y1, out), w.p(w.length, y0, out), color);
       quad(cover, s.h, s.wall, 0);
       if (s.base !== s.wall && cover < s.ground) quad(cover, s.ground, s.base, .1);
+      if (w.length < 5) return;
+      // Short runs of glass, so that only some of them light.
+      const runs = Math.max(1, Math.round(w.length / 14)), run = w.length / runs;
       for (let f = 0, y = s.ground + 1; y + 2 < s.h; f++, y += 3.4) {
         if (y < cover) continue;
-        const start = b.vertices;
-        quad(y, y + 1.7, GLASS, .15);
-        if ((i + f) % 3 === 0) mark(start, -2);
+        for (let r = 0; r < runs; r++) {
+          const a = r * run + .6, c = (r + 1) * run - .6, start = b.vertices;
+          b.quad(w.p(a, y, .15), w.p(a, y + 1.7, .15), w.p(c, y + 1.7, .15), w.p(c, y, .15), GLASS);
+          if ((i + f * 2 + r * 3) % 5 === 0) mark(start, -2);
+        }
       }
     });
     for (const [x, y, z] of ShapeUtils.triangulateShape(s.ring.map(([u, v]) => new Vector2(u, v)), [])) {
