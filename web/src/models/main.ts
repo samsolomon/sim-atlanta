@@ -638,12 +638,12 @@ function build() {
     track.visible = longTrack.visible = false;
     ground.material = floorMaterial;
     ground.scale.setScalar(4.3);
-    const item: (typeof LANDMARKS)[LandmarkKind] & { sun?: [number, number, number] } = LANDMARKS[model];
     if (model === 'armour-shop') sun.position.set(240, 172, 110);
-    else sun.position.set(...item.sun ?? [-170, 280, 205]);
+    else sun.position.set(-170, 280, 205);
     sun.shadow.normalBias = .16;
     Object.assign(sun.shadow.camera, { left: -160, right: 160, top: 160, bottom: -160, far: 730 });
     sun.shadow.camera.updateProjectionMatrix();
+    const item = LANDMARKS[model];
     document.getElementById('title')!.textContent = item.name;
     document.title = item.name + ' · Model Lab · Sim Atlanta';
     document.getElementById('blurb')!.textContent = item.description;

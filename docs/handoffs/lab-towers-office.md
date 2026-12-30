@@ -95,6 +95,14 @@ Capture dates of the photographs are not stated unless noted.
   [Skyscraper Center](https://www.skyscrapercenter.com/building/monarch-tower/5368).
 - Night: **gap**, none found. The night look is an estimate.
 
+A second pass for a view of Monarch's other face (2026-12-30) used the Highwoods gallery, the Skyscraper Center
+thumbnail and Google Street View (looked at only). Every usable photo shows the same long glazed face.
+
+**Known mismatch on Monarch, not corrected:** in the [Highwoods](https://www.highwoods.com/find-your-space/detail/monarch-tower)
+gallery that long face is ribbon glazing across nearly its whole width, its crown colonnade runs the length of
+the face, and an open stone frame stands at one end. The model has only a central glazed bay, punched stone
+windows either side of it, and a colonnade at the northwest end only.
+
 **Resurgens Plaza**
 - Day aerial: [Zeller](https://zeller.us/portfolios/resurgensplaza/).
 - Dusk, two views: [investment summary, page 2](https://platform.reverecre.com/api/project-file/26a12c2d-f4ac-47ec-b8ed-383c06dc8351/Investment%20Summary_Resurgens%20Plaza.pdf#page=2).
@@ -120,10 +128,14 @@ arched entrance and lettered sign, and all tenant names and logos.
 ## Stills
 
 In `docs/log/lab-towers-office/`, High by day and night plus a Low day/night pair for each:
-`<id>-day.webp`, `<id>-night.webp`, `<id>-low.webp`. Monarch's opening view is the photo-matched one, on the
-glazed northeast face. The Lab's default sun leaves that face in shade, so Monarch sets its own (`sun` in
-`landmark-scene.ts`, from the east-northeast, a morning angle). Its southwest "Side" view is now the shaded one.
-This lighting is a Lab choice, not taken from a photograph's time of day. Rendered from the opening view at 1200 × 900, cropped to
+`<id>-day.webp`, `<id>-night.webp`, `<id>-low.webp`, and `monarch-tower-side.webp`. All four towers use the
+Lab's one shared sun. **Monarch has two day stills:**
+- `monarch-tower-side.webp`, the **Side** view: the southwest face, in sun. **Lit, but not photo-matched:** I
+  found no photograph of this face, so what is drawn on it is assumed.
+- `monarch-tower-day.webp`, the opening view: matched by eye to the photographs, on the northeast face, and **in
+  shade**. The shared sun sits south-southwest, so moving the camera cannot light that face.
+
+Rendered at 1200 × 900, cropped to
 the stage. URL `/models.html?v=<id>`, adding `&night=1` and `&q=low`.
 
 | id | Camera: bearing, tilt, range (× height) |
@@ -147,6 +159,8 @@ it. All four cost 592 to 1,101 triangles on Low and 1,338 to 3,061 on High.
 
 ## Left undone
 
+- Monarch's glazed face and crown do not match the photographs (see Photographs). Redraw them before placement.
+- Monarch's southwest face has no photo reference.
 - Tower Place's strips have been batched only in a unit test, never rendered through City's batch.
 - The stills of Atlanta Plaza, Resurgens High and Tower Place by day are from before this round; those renders
   did not change.

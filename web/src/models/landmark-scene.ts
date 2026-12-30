@@ -25,8 +25,6 @@ interface LandmarkEntry {
   views: Record<string, LandmarkView>;
   /** A site too big for the default lab light: fit the camera depth and shadows to its bounds. */
   wide?: boolean;
-  /** The Lab's sun for this landmark, where the default (south-southwest) leaves the photographed face in shade. */
-  sun?: [number, number, number];
   build(low: boolean): { group: Group; setNight(night: number): void };
 }
 
@@ -228,8 +226,6 @@ export const LANDMARKS = {
   },
   'monarch-tower': {
     name: 'Monarch Tower',
-    // Morning light from the east-northeast, on the glazed face the photographs show.
-    sun: [280, 250, -90],
     description: 'The granite office tower with a colonnade crown at 3424 Peachtree.',
     views: wideViews(MONARCH_HEIGHT, { bearing: 100, tilt: .55, range: 2.6 }),
     build: createMonarchTower,
