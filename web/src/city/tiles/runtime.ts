@@ -150,6 +150,7 @@ export class StripRuntime {
     if (!this.pair) throw Error('Disposed strip');
     return this.pair;
   }
+  async hasFreightPaint() { return (await this.indices()).strip.nsFreight === 'lenox-v1'; }
   async bounds() { return [...(await this.indices()).strip.mask]; }
   async coverage() { return (await this.indices()).look; }
   get backing() { return this.parents; }

@@ -16,7 +16,7 @@ import { checkRailTerrain } from './north-track';
 import { lowRailTriangles, railTriangles, wayTriangles } from './north-batches';
 import { approachMask, farApproachTriangles } from './north-detail';
 import { freightClearance, goldClearance } from './freight-clearance';
-import { northWay, freightTriangles } from './north-way';
+import { northWay, freightTriangles, lowFreightTriangles } from './north-way';
 import { armourCost, type ArmourOptions } from './armour-draw';
 import { stripLandmarks } from './strip-landmarks';
 import { StripLandmark } from './strip-landmark';
@@ -32,7 +32,7 @@ import { trace } from './trace';
 // frame. Charge the complete buffer and leave the byte allocation alone.
 export function packedLowWayCost(shared: Cost, way: ReturnType<typeof northWay>) {
   const full = (way.mesh.geometry.index?.count ?? 0) / 3;
-  const reserved = wayTriangles + farApproachTriangles + stationFarAllowance.low + armourCost({tier:'low'}).triangles;
+  const reserved = wayTriangles + farApproachTriangles + stationFarAllowance.low + (way.ribbon ? lowFreightTriangles : 0) + armourCost({tier:'low'}).triangles;
   if (!Number.isSafeInteger(full) || full <= 0 || full > reserved)
     throw Error('Invalid joined Low rail index');
   return { ...shared, triangles:shared.triangles - reserved + full };
@@ -174,12 +174,14 @@ export class Bridge implements StripHost {
       if (typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__
         && new URLSearchParams(location.search).get('cars') === 'off') for (const spec of landmarks) delete spec.cars;
       // Low waits for the painted ribbon. High shares the indexed way draw.
+      const ribbon = runtime.packed && tier === 'low' && await runtime.hasFreightPaint();
       const freight = runtime.packed && tier === 'high';
       const shared = sum([sharedCost(look,tier),
         // Full quad allocations, lamp stream and retained far index copies.
         runtime.packed ? cost(96*(farApproachTriangles + stationFarAllowance[tier]) +
           (tier==='low'?3920+1260:4080+1284),
           farApproachTriangles + stationFarAllowance[tier]) : cost(0),
+        ribbon ? cost(96*lowFreightTriangles,lowFreightTriangles) : cost(0),
         freight ? cost(96*freightTriangles,freightTriangles) : cost(0),
         extra ? cost(extra.bytes,extra.triangles) : cost(0),
         ...landmarks.map(l => l.farCost)]);
@@ -195,7 +197,7 @@ export class Bridge implements StripHost {
         stagedWay = northWay(armour,tier,freight ? {
           ground: (x,z) => height.at(x,z,'ground'),
           clear: freightClearance(atlas.road),
-        } : undefined,runtime.selection,goldClearance(atlas.road));
+        } : undefined,runtime.selection,goldClearance(atlas.road),ribbon);
       } : undefined);
       if (runtime.atlas) {
         this.rim = readRim(runtime.atlas.tiles.values());
@@ -315,7 +317,8 @@ export class Bridge implements StripHost {
   }
   railDetail(x: number, z: number, distance: number) {
     const mask = approachMask(x,z,distance,this.runtime.railAreas);
-    this.way?.approachDetail(mask,this.streetHeight.revision,(u,v)=>this.streetHeight.at(u,v,'ground'));
+    this.way?.approachDetail(mask,this.streetHeight.revision,(u,v)=>this.streetHeight.at(u,v,'ground'),
+      distance<=1200 && this.runtime.railAreas.size ? [x,z] : undefined);
   }
   reclaim() {
     this.way?.releaseApproach();

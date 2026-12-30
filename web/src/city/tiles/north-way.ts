@@ -2,7 +2,7 @@ import { stationFarAllowance, stationGeometry, stationIds } from './station-moun
 import { approachTicket, drawApproach, farApproachTriangles } from './north-detail';
 import { cost, type Selection } from './selection';
 import { ringPoint, trackRing, type GroundAt } from './buckhead-bores';
-import { drawBuckheadNsLine } from './buckhead-ns-line';
+import { drawBuckheadNsLine, drawBuckheadNsFar, drawBuckheadNsLowDetail, nsRoute } from './buckhead-ns-line';
 import { drawLindbergh, type Gain } from './lindbergh';
 import { drawCrossings } from './north-crossings';
 import { BufferAttribute, BufferGeometry, Color, Float16BufferAttribute, DoubleSide, Mesh, MeshLambertMaterial, Vector3, type Matrix4 } from 'three';
@@ -17,14 +17,15 @@ import { armourGeometry, type ArmourOptions } from './armour-draw';
 // One indexed draw. The southern suffix is present only while the detailed
 // R16 is absent. Keep its buffers through a reversal, with no second copy
 // of the route graph and no build at the moment of eviction.
-export const freightTriangles = 9000;
+export const freightTriangles = 9000, lowFreightTriangles = 294;
 type Freight = { ground: Parameters<typeof drawBuckheadNsLine>[1]; clear: Parameters<typeof drawBuckheadNsLine>[2] };
-export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: Freight, ledger?: Selection, goldMask = 0) {
+export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: Freight, ledger?: Selection, goldMask = 0, painted = false) {
+  const ribbon = painted && tier === 'low';
   const high = tier === 'high' && freight;
   // Sleepers occupy a variable prefix. The R16 switch owns the suffix.
   const prefix = high ? 2600 : 0;
   const railAllowance = !armour ? 0 : armour.pilot ? (armour.tier==='high' ? 1782 : 314) : 2450;
-  const limit = wayTriangles + railAllowance + (high ? freightTriangles : 0) + (ledger ? farApproachTriangles + stationFarAllowance[ledger.tier] : 0);
+  const limit = wayTriangles + railAllowance + (high ? freightTriangles : ribbon ? lowFreightTriangles : 0) + (ledger ? farApproachTriangles + stationFarAllowance[ledger.tier] : 0);
   const stock = armour && armourGeometry(armour);
   let positions = new Float32Array(limit*6+(stock?.vertices??0)*3), colours = new Float16BufferAttribute(positions.length,3);
   const lamps:{i:number; r:number; g:number; b:number; gain:Gain; length?:number}[]=[];
@@ -212,6 +213,11 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
       for (let k=count-6;k<count;k++) if (indices[k]===i) indices[k]=j;
     }
   }}, high.ground, high.clear, null);
+  if (ribbon) {
+    const start=count;
+    drawBuckheadNsFar({quad});
+    if (count-start > 3*lowFreightTriangles) throw Error('Low freight allowance');
+  }
   const stations = ledger ? stationIds.map(id => {
     const {geometry,lamps: light} = stationGeometry(id,'far',ledger.tier);
     const first=count, n=geometry.attributes.position.count;
@@ -355,8 +361,23 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     form = 0;
     submit();
   }
-  function approachDetail(mask: number, generation: number, ground: GroundAt) {
+  let freightCell = 0, freightCentre: [number,number] | undefined;
+  function approachDetail(mask: number, generation: number, ground: GroundAt, eye?: [number,number]) {
     if (!ledger || r16) return;
+    // Hold a 100 m cell until the next move. The detail extends beyond
+    // the cell, while the full line remains in the resident prefix.
+    let centre: [number,number] | undefined;
+    if (ribbon && eye && eye[0]>=1000 && eye[0]<=3500 && eye[1]>=-10800 && eye[1]<=-6500) {
+      const x=Math.round(eye[0]/100), z=Math.round(eye[1]/100);
+      const cell=x-64*z;
+      if (freightCell!==cell) {
+        freightCell=cell;
+        freightCentre=nsRoute[0].points.some(([u,v])=>Math.abs(v-100*z)<340 && Math.hypot(u-100*x,v-100*z)<340)
+          ? [100*x,100*z] : undefined;
+      }
+      centre=freightCentre;
+      if (centre) mask |= cell<<4;
+    }
     if (!mask) { releaseApproach(); return; }
     if (mask === form && revision === generation) return;
     releaseApproach();
@@ -364,7 +385,9 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     // ribbon ready for a failed admission, reversal or child eviction.
     if (measured?.mask !== mask || measured.generation !== generation) {
       let triangles = 0;
-      drawApproach({quad(){ triangles += 2; }},ledger.tier,mask,ground,goldMask);
+      const counter={quad(){ triangles += 2; }};
+      drawApproach(counter,ledger.tier,mask,ground,goldMask);
+      if (centre) drawBuckheadNsLowDetail(counter,centre);
       measured = {mask,generation,triangles};
     }
     const { triangles } = measured;
@@ -383,6 +406,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     indices.set(far.indices.subarray(0,approachStart));
     count = approachStart;
     drawApproach({quad},ledger.tier,mask,ground,goldMask);
+    if (centre) drawBuckheadNsLowDetail({quad},centre);
     indices.set(far.indices.subarray(northCount,far.count),count);
     count = length;
     g = new BufferGeometry();
@@ -434,7 +458,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   }
   mesh.name='North Line through track';
   mesh.receiveShadow=true;
-  return {mesh, stations, night, approachDetail, releaseApproach, freightDetail, poseArmour, advanceArmour, yardSets, tier,
+  return {mesh, stations, ribbon, night, approachDetail, releaseApproach, freightDetail, poseArmour, advanceArmour, yardSets, tier,
     armourMoving: (id:string)=>id===armourShuntId && shunt.moving,
     armourEastbound: (id:string)=>id===armourShuntId && shunt.eastbound,
     stationBerths, bed, mains, clipZ, shortTurns, roads, NorthBatches, setR16(on:boolean){if(on) releaseApproach(); r16=on; submit();},

@@ -23,3 +23,18 @@ class FreightPaintTest(unittest.TestCase):
                                for k in range(124, 133)]
                     centre = sum(k * w for k, w in enumerate(weights, 124)) / sum(weights)
                     self.assertAlmostEqual(centre, 128, delta=.1)
+
+    def test_lenox_deck_and_both_walks_keep_their_pixels(self):
+        from PIL import Image
+        from tile_ns_paint import protect_lenox
+        roads = [dict(cls=kind, sub=None, raised=True, pts=[(x, -10175), (x, -10070)])
+                 for x, kind in [(3078, 'footway'), (3088, 'tertiary'), (3098, 'footway')]]
+        # A fully opaque stand-in also tests the spaces between the three lines.
+        paint = Image.new('RGBA', (100, 120), 'white')
+        protect_lenox(paint, 3040, -10180, roads)
+        for x in range(3077, 3100):
+            for z in range(-10170, -10075):
+                self.assertEqual(paint.getpixel((x - 3040, z + 10180))[3], 0)
+        self.assertEqual(paint.getpixel((20, 50))[3], 255)
+        with self.assertRaisesRegex(ValueError, 'Recheck'):
+            protect_lenox(paint, 3040, -10180, roads[:-1])

@@ -31,6 +31,7 @@ export type Row = {
   paint: Record<number, Packet>;
 } & Record<Tier, { mesh: MeshPacket; width: number; decoded: number; triangles: number }>;
 export interface Strip {
+  nsFreight?: 'lenox-v1';
   corners?: Packet;
   road?: import('./strip-road').RoadPacket;
   schema: 2; prior: string; rows: Row[]; mask: Box;
