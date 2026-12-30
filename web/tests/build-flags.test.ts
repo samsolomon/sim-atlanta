@@ -24,10 +24,14 @@ it('starts every browser test server on a free port', () => {
   expect(fixed.map(({ f }) => f), 'use server: await localServer()').toEqual([]);
 });
 
-it('lists every flag the app declares, and vite.config.ts uses the list', () => {
+it('lists every flag the app declares, and vite.config.ts uses the list', async () => {
   const files = readdirSync(new URL('src/', root), { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.ts'));
   const declared = files.flatMap(f => [...read('src/' + f).matchAll(/^declare const (__\w+__)/gm)].map(m => m[1]));
   expect(declared.length).toBeGreaterThan(0);
   expect([...new Set(declared)].filter(name => !(name in buildFlags))).toEqual([]);
-  expect(read('vite.config.ts')).toMatch(/define: buildFlags\b/);
+  const config = (await import('../vite.config')).default;
+  expect(config({ command: 'serve', mode: 'development' }).define).toEqual(buildFlags);
+  const production = config({ command: 'build', mode: 'production' }).define;
+  expect(production).toEqual({ ...buildFlags, __ROOF_BODIES__: expect.any(String) });
+  expect(Object.keys(JSON.parse(production!.__ROOF_BODIES__)).length).toBeGreaterThan(0);
 });
