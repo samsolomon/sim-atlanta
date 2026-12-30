@@ -1,7 +1,7 @@
-import { Box3, Mesh, type MeshLambertMaterial } from 'three';
+import { Mesh, type MeshLambertMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
-import { createVillageNorthFar, createVillagePeachtreeFar, createVillageSouthFar, DOME_TOP } from './village-district';
+import { createVillageNorthFar, createVillagePeachtreeFar, createVillageSouthFar, DOME_TOP, VILLAGE_ORIGINS } from './village-district';
 
 const BLOCKS = ['village-north', 'village-south', 'village-peachtree'] as const;
 
@@ -19,8 +19,15 @@ describe('Buckhead Village District in the Model Lab', () => {
 
   it('crowns the north corner with its lantern cone', () => {
     const model = createLandmarkScene('village-north', true);
-    const box = new Box3().setFromObject(model.group);
-    expect(box.max.y).toBeGreaterThan(DOME_TOP);
+    const corner = [20 - VILLAGE_ORIGINS.north[0], 129.8 - VILLAGE_ORIGINS.north[1]];
+    let top = 0;
+    for (const child of model.group.children) {
+      const at = (child as Mesh).geometry.getAttribute('position');
+      for (let i = 0; i < at.count; i++) {
+        if (Math.hypot(at.getX(i) - corner[0], at.getZ(i) - corner[1]) < 7) top = Math.max(top, at.getY(i));
+      }
+    }
+    expect(top).toBeCloseTo(DOME_TOP, 1);
     model.dispose();
   });
 

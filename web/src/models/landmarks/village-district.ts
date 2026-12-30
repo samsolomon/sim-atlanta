@@ -13,7 +13,7 @@ export const VILLAGE_ORIGINS = { north: [99, 90] as P2, south: [-37, 205] as P2,
 export const DOME_TOP = 24;
 
 const CREAM = '#ddd4c1', CREAM_DEEP = '#cbc1ad', TRIM = '#eae3d3', ROOF = '#bfbcb4', ROOF_LIGHT = '#d6d4cd';
-const GLASS = '#4f6878', FRAME = '#343a3d', DOME = '#52788c', POOL = '#5fa3b5';
+const GLASS = '#4f6878', WHITE = '#e9e7e2', FRAME = '#343a3d', DOME = '#52788c', POOL = '#5fa3b5';
 
 /** Wound clockwise seen from above, as the tower kit's faces expect. */
 function wound(plan: P2[]): P2[] {
@@ -32,9 +32,11 @@ interface Style {
   /** Share of upper windows lit at night. */
   lit: number;
   wall?: string;
+  /** Smooth wall with glazing at the corners and in every third bay: no pilasters. */
+  plain?: boolean;
 }
 
-/** A cream precast block: shop glazing at the foot, punched windows above, cornices and a parapet. */
+/** A cream precast (or plain white) block: shop glazing at the foot, punched windows above, cornices and a parapet. */
 function block(t: Tower, low: boolean, outline: P2[], s: Style) {
   const plan = wound(outline), wall = s.wall ?? CREAM;
   t.prism(plan, s.lo, s.hi, wall, s.roof, low ? {} : { wall: surfaces.precast() });
@@ -59,6 +61,7 @@ function block(t: Tower, low: boolean, outline: P2[], s: Style) {
       continue;
     }
     for (let i = 0; i < bays; i++) {
+      if (s.plain && i % 3 && i !== bays - 1) continue;
       if (s.shop) {
         patch(t, face, (i + .1) * pitch, (i + .9) * pitch, s.lo + .2, upper - 1.1, .05, FRAME);
         pane(i, .72, s.lo + .4, upper - 1.3, true);
@@ -66,11 +69,11 @@ function block(t: Tower, low: boolean, outline: P2[], s: Style) {
       for (let f = 0; f < floors; f++) pane(i, .52, upper + f * s.storey + .7, upper + (f + 1) * s.storey - .6, t.random() < s.lit);
     }
     // Pilasters between the bays, and cornices over the shops and under the parapet.
-    for (let i = 0; i <= bays; i++) {
+    for (let i = 0; !s.plain && i <= bays; i++) {
       const c = Math.min(Math.max(i * pitch, .3 / length), 1 - .3 / length);
       patch(t, face, c - .28 / length, c + .28 / length, s.lo, s.hi - 1, .18, TRIM);
     }
-    if (s.shop) patch(t, face, 0, 1, upper - .9, upper - .3, .3, TRIM);
+    if (s.shop && !s.plain) patch(t, face, 0, 1, upper - .9, upper - .3, .3, TRIM);
     patch(t, face, 0, 1, s.hi - 1, s.hi - .55, .3, TRIM);
     // The parapet stands a little above the roof.
     patch(t, face, 0, 1, s.hi, s.hi + .7, 0, wall);
@@ -107,7 +110,7 @@ const local = (name: Origin) => (plan: P2[]): P2[] => plan.map(([x, z]) => [x - 
 const NORTH = {
   podium: [[20, 123.5], [34, 101], [101, 95], [101, 46], [184.7, 45], [184.7, 131], [113, 132.7], [20, 136]] as P2[],
   bars: [rectangle(104, 48, 170, 71), rectangle(104, 106, 174, 129)],
-  wing: [[59, 66], [78, 66], [78, 60], [99, 60], [99, 94], [61, 94]] as P2[],
+  wing: [[59, 66], [78, 66], [78, 60], [102, 60], [102, 99], [61, 99]] as P2[],
 };
 const SOUTH = {
   base: [[-105, 253], [-98, 226], [-13, 225.5], [2, 157], [37.5, 155], [22, 215], [30.6, 219], [19, 254]] as P2[],
@@ -163,7 +166,7 @@ export function createVillagePeachtree(low: boolean) {
   const t = shell('village-peachtree', 'Buckhead Village · Peachtree shops', at(PEACHTREE[0]), 3039);
   for (const [i, plan] of PEACHTREE.entries()) {
     const local_ = at(plan), hi = i ? 8 : 9;
-    block(t, low, local_, { lo: 0, hi, shop: hi - .8, storey: 4, bay: low ? 9 : 5.5, roof: ROOF_LIGHT, lit: 0 });
+    block(t, low, local_, { lo: 0, hi, shop: hi - .8, storey: 4, bay: low ? 9 : 5.5, roof: ROOF_LIGHT, lit: 0, wall: WHITE, plain: true });
   }
   if (!low) {
     // The square grid seen on both roofs from the air.
@@ -192,9 +195,10 @@ function inside([x, z]: P2, plan: P2[]) {
 /** Distant stand-ins: the plain extruded outlines, one draw each. */
 function far(name: string, origin: Origin, parts: [P2[], number, number][]) {
   const b = new Builder(), at = local(origin);
+  const wall = name.includes('Peachtree') ? WHITE : CREAM;
   for (const [outline, lo, hi] of parts) {
     const plan = wound(at(outline));
-    for (const face of edges(plan)) b.quad(faceAt(face, 0, lo), faceAt(face, 0, hi), faceAt(face, 1, hi), faceAt(face, 1, lo), CREAM);
+    for (const face of edges(plan)) b.quad(faceAt(face, 0, lo), faceAt(face, 0, hi), faceAt(face, 1, hi), faceAt(face, 1, lo), wall);
     for (const [i, j, k] of ShapeUtils.triangulateShape(plan.map(([x, z]) => new Vector2(x, z)), [])) {
       b.tri([plan[i][0], hi, plan[i][1]], [plan[k][0], hi, plan[k][1]], [plan[j][0], hi, plan[j][1]], ROOF_LIGHT);
     }

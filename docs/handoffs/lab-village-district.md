@@ -5,33 +5,34 @@ Refs #1228. Lab only; nothing is placed in City, the strip or a bake. Branch `sa
 ## What was already covered
 
 The Lab had the Buckhead Theatre (with Charlie Loudermilk Park), Buckhead Library, St. Regis, Tech
-Village and the Big Fish. None of the District's shop blocks was there. No code in `web/src` or
-`pipeline` names the OSM ids below, so they draw as generic shells. **The City dev view was not
-opened**: no scene data for the strip was on hand, so "current form" rests on that source search.
+Village and the Big Fish. None of the District's shop blocks was there, and no code in `web/src` or
+`pipeline` names the OSM ids below. **What City draws for them was not verified**: the dev view of
+the Buckhead strip was not opened, and City names its shells by its own ids, not OSM's. "Lab before"
+below is Lab coverage only.
 
 ## Village blocks
 
 Footprint is the OSM outline area. Only one has a height tag, so heights are estimates.
 
-| OSM way | Where | Footprint | Height | Before | Lab now |
+| OSM way | Where | Footprint | Height | Lab before | Lab now |
 | --- | --- | --- | --- | --- | --- |
-| 887935681 | North of Buckhead Ave, Bolling Way to N Fulton Dr | 10,181 m² | podium 13 m, homes to 30 m (est.) | generic | **north block** |
-| 887935682 | Wing inside the north block | 909 m² | 8 levels (OSM); 28 m (est.) | generic | north block |
-| 567588633 | South of Buckhead Ave, to Pharr Rd | 5,983 m² | 7 m base, 13 m upper (est.) | generic | **south block** |
-| 567588634 | West of the south block, on Peachtree Rd | 1,462 m² | 9 m (est.) | generic | south block |
-| 268013539 | Wedge between Peachtree Rd and Bolling Way | 2,425 m² | 9 m (est.) | generic | **Peachtree shops** |
-| 1314721516 | Next wedge north | 1,309 m² | 8 m (est.) | generic | Peachtree shops |
-| 887935673 | Between Roswell Rd and Early St | 4,214 m² | 3 levels (OSM) | generic | not modelled; outside the District bounds |
-| 268013526 | "325 Pace", east of N Fulton Dr | 4,406 m² | 2 levels (OSM) | generic | not modelled; outside the bounds |
+| 887935681 | North of Buckhead Ave, Bolling Way to N Fulton Dr | 10,181 m² | podium 13 m, homes to 30 m (est.) | none | **north block** |
+| 887935682 | Wing inside the north block | 909 m² | 8 levels (OSM); 28 m (est.) | none | north block |
+| 567588633 | South of Buckhead Ave, to Pharr Rd | 5,983 m² | 7 m base, 13 m upper (est.) | none | **south block** |
+| 567588634 | West of the south block, on Peachtree Rd | 1,462 m² | 9 m (est.) | none | south block |
+| 268013539 | Wedge between Peachtree Rd and Bolling Way | 2,425 m² | 9 m (est.) | none | **Peachtree shops** |
+| 1314721516 | Next wedge north | 1,309 m² | 8 m (est.) | none | Peachtree shops |
+| 887935673 | Between Roswell Rd and Early St | 4,214 m² | 3 levels (OSM) | none | not modelled; outside the District bounds |
+| 268013526 | "325 Pace", east of N Fulton Dr | 4,406 m² | 2 levels (OSM) | none | not modelled; outside the bounds |
 | 267772928 | Buckhead Library | 1,807 m² | | Lab | unchanged |
 
 ## Cost (Lab counter)
 
 | Model | Low triangles | High triangles | Draws | Low / High bytes | Far form |
 | --- | --- | --- | --- | --- | --- |
-| `village-north` | 852 | 2,444 | 2 | 46,008 / 176,472 | 58 triangles, 1 draw |
+| `village-north` | 986 | 2,808 | 2 | 53,244 / 202,128 | 58 triangles, 1 draw |
 | `village-south` | 295 | 1,409 | 2 | 15,930 / 100,734 | 55 triangles, 1 draw |
-| `village-peachtree` | 110 | 552 | 2 | 5,940 / 39,744 | 26 triangles, 1 draw |
+| `village-peachtree` | 110 | 222 | 2 | 5,940 / 15,828 | 26 triangles, 1 draw |
 
 No new material or texture: High walls use the precast surface from the library.
 
@@ -49,9 +50,10 @@ In `docs/log/lab-village-district/`. Start the dev server and open `/models.html
 
 2026-12-30. Three blocks of Buckhead Village District are in the Model Lab: the north block with its
 round glass-lantern corner, the two-storey south block, and the wedge of shops on Peachtree Road.
-Together they cost 1,257 triangles on Low and 4,405 on High, two draws each. The surprise was how
+Together they cost 1,391 triangles on Low and 4,439 on High, two draws each. The surprise was how
 little public photography shows these shops in daylight from the street: the corner came from two
-dusk photos by the lighting designer, and the other roofs from federal aerial imagery.
+dusk photos by the lighting designer, and the other roofs from federal aerial imagery. One picture
+of a 2026 store then showed the Peachtree wedge is plain white, not cream like its neighbours.
 
 ## Sources (viewed 30 December 2026; none committed)
 
@@ -64,19 +66,28 @@ dusk photos by the lighting designer, and the other roofs from federal aerial im
   [photo 4](https://www.fmsp.com/wp-content/uploads/2020/07/4-5.jpg).
 - Overhead, daytime: USGS NAIP Plus imagery (public domain),
   [this extent](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?bbox=-84.3815,33.8372,-84.3781,33.8406&bboxSR=4326&imageSR=3857&size=1000,1200&format=jpg&f=image).
+- The Peachtree wedge: the
+  [district site's picture of the store that opened there in 2026](https://buckheadvillagedistrict.com/wp-content/uploads/2026/03/ExteriorPaseo_250917-copy-1.webp)
+  (a rendering, not a photo: white stone box, glazed corner),
+  [the store's move into the former Dior space](https://www.atlantamagazine.com/style/jeffrey-returns-to-atlanta-august-2-at-buckhead-village-district/) and
+  [a filing that puts that space in the wedge between Peachtree Road and Bolling Way](https://atlanta.urbanize.city/post/buckhead-village-mixed-use-proposal-village-design-within-reach).
+  Which of the two wedge outlines it fills is assumed. Both are drawn white.
 - Outlines and street names: OpenStreetMap.
 - [District article](https://en.wikipedia.org/wiki/Buckhead_Village_District) for bounds and dates.
 
-**Gaps.** No usable daytime ground-level photograph was found: Street View returned no panorama at
-the points tried, and Flickr showed towers and interiors. Colours and storey heights come from the
-dusk photos, which warm the stone. The south block and the Peachtree shops have no identified
-ground-level photo at all; only their roofs and outlines are observed. Before placing, take day
-photos of each from two sides.
+**Gaps.** No daytime street-level photograph of these exteriors was found. Tried: Wikimedia Commons
+search (one 2010 file), Street View at nine points (no panorama), Flickr's public tag feeds (towers
+and interiors), the district site, and the architect's and landscape designer's pages (the
+architect's page HTML listed no Buckhead exterior picture). Colours and storey heights come from the
+dusk photos, which warm the stone. **The south block and the Peachtree shops rest on aerial imagery
+and, for Peachtree, the one rendering; neither has an identified ground-level photo, and there is no
+night photo of the Peachtree shops.** Before placing, take day photos of each from two sides.
 
 ## Estimated
 
 - Every height, storey height, bay spacing and window size.
-- Colours: cream precast, dark frames, blue-grey glass.
+- Colours: cream precast (white on the Peachtree shops), dark frames, blue-grey glass.
+- Peachtree glazing: corners and every third bay, after the rendering's mostly blank walls.
 - The corner: a 6.2 m radius, 18 m drum with a glass lantern and cone topping out at 24 m. Shape
   from the dusk photos, size by eye.
 - South block terrace umbrellas, after the terrace photo, whose position is not identified.
