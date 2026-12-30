@@ -1,0 +1,74 @@
+{
+  "street": {
+    "layer": "streets:asphalt",
+    "board": "north-corner",
+    "x": 1157.632373766477,
+    "y": -24.775501994935887,
+    "z": -699.9730758007425,
+    "depth": 2.2378255191195713,
+    "path": "Surface transport / Decks and embedded rails"
+  },
+  "bridge": {
+    "layer": "bridge approaches",
+    "board": "downtown",
+    "x": 687.4428390944712,
+    "y": -12.299937170253617,
+    "z": 634.9778494911947,
+    "depth": 0.15880382684899708,
+    "path": "bridge approaches"
+  },
+  "mulch": {
+    "layer": "landscape primitives:mulch",
+    "board": "brookwood-south",
+    "x": 1529.264330410662,
+    "y": -68.1424781300997,
+    "z": -4899.972242053245,
+    "depth": 1.348429319058198,
+    "path": "yards / landscape"
+  },
+  "land": {
+    "layer": "landscape primitives",
+    "board": "brookwood-south",
+    "x": 1135.123352349552,
+    "y": -32.53044353008413,
+    "z": -4610.138283752529,
+    "depth": 0.21683646571007387,
+    "path": "yards / landscape"
+  },
+  "ballast": {
+    "layer": "rail ballast",
+    "board": "downtown",
+    "x": -560.3103993930566,
+    "y": -15.1768212858863,
+    "z": -775.008079157635,
+    "depth": 0.14840837020119935,
+    "path": "Surface transport / Freight track"
+  },
+  "king": {
+    "layer": "rail ballast",
+    "board": "king",
+    "x": 1585.0402061571915,
+    "y": -10.052402583451155,
+    "z": 414.96348599446816,
+    "depth": 0.04802090122305458,
+    "path": "Surface transport / Freight track"
+  },
+  "cover": {
+    "layer": "ground cover",
+    "board": "midtown-upper",
+    "x": 595.9273584540111,
+    "y": -32.90238654434193,
+    "z": -4010.918357139157,
+    "depth": 0.03077666040395144,
+    "path": "High Museum of Art / ground-cover"
+  },
+  "curated": {
+    "layer": "curated landscape",
+    "board": "downtown",
+    "x": -856.4979116025509,
+    "y": -18.548788920373763,
+    "z": -1043.502088397449,
+    "depth": 0.218831336980589,
+    "path": "curated:bceafee8-656d-43a5-a274-67e51dd030f8"
+  }
+}

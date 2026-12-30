@@ -20,6 +20,10 @@ export interface StripLandmarkSpec {
   enter: number;
   leave: number;
   /** What each form holds while resident, both copies of its buffers. */
+// #region lab-models
+  /** A sharp row already owns this tower's box. Only its index range changes. */
+  packedFar?: { mesh: Mesh; show(visible: boolean): void };
+// #endregion lab-models
   farCost: Cost;
   nearCost: Cost;
   build(near: boolean): StripForm;
@@ -64,6 +68,12 @@ export class StripLandmark extends LOD {
     this.rotation.y = spec.turn;
     this.material.clippingPlanes = planes;
     if (surfaceDefaults.enabled) applySurfaces(this.material);
+// #region lab-models
+    if (spec.packedFar) {
+      this.far = spec.packedFar.mesh;
+      return;
+    }
+// #endregion lab-models
     this.far = this.mesh(spec.build(false));
     this.add(this.far);
   }
@@ -87,6 +97,9 @@ export class StripLandmark extends LOD {
     else if (this.near && d > this.spec.leave) this.unload();
     if (this.near && !this.cars) this.park();
     this.settle();
+// #region lab-models
+    if (this.spec.packedFar && !this.near) return;
+// #endregion lab-models
     this.light(this.near ?? this.far);
     this.turn(this.near ?? this.far);
   }
@@ -100,6 +113,9 @@ export class StripLandmark extends LOD {
     this.near = this.mesh(this.spec.build(true));
     this.add(this.near);
     this.near.updateWorldMatrix(true, false);
+// #region lab-models
+    if (this.spec.packedFar) return this.spec.packedFar.show(false);
+// #endregion lab-models
     this.far.visible = false;
   }
   /** The road cars' own program: the same fade patch and brake lamps, and four planes. */
@@ -138,6 +154,9 @@ export class StripLandmark extends LOD {
     near.removeFromParent();
     near.geometry.dispose();
     this.selection.release(this.key());
+// #region lab-models
+    if (this.spec.packedFar) return this.spec.packedFar.show(true);
+// #endregion lab-models
     this.far.visible = true;
   }
   private light(mesh: Mesh) {
@@ -170,6 +189,9 @@ export class StripLandmark extends LOD {
   dispose() {
     if (this.near) this.unload();
     this.disposed = true;
+// #region lab-models
+    if (!this.spec.packedFar)
+// #endregion lab-models
     this.far.geometry.dispose();
     this.material.dispose();
     this.paint?.dispose();

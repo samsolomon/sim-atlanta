@@ -9,6 +9,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { Plugin } from 'vite';
 
+import { buildFlags } from './build-flags';
+
+// Keep the opening's transport fingerprint and entry graph intact until the trial ships.
+function openingSource(path: string) {
+  if (buildFlags.__CITY_LAB_MODELS__ || !/\/src\/(models\/landmark-scene|city\/tiles\/(runtime|strip-landmark))\.ts$/.test(path)) return;
+  return readFileSync(path, 'utf8').replace(/^ *\/\/ #region lab-models\n[\s\S]*?^ *\/\/ #endregion lab-models\n/gm, '');
+}
+
 const repo = join(import.meta.dirname, '..');
 /** Sources on the bake path: the whole terrain module (surface, tessellation, yields, normals,
  * the bake itself), the grading and landing it imports from the pipeline, the underpass floor
@@ -31,7 +39,11 @@ export function groundBakeCode(roots = ROOTS, base = repo) {
   const h = createHash('sha256');
   if (process.env.CITY_ATLANTIC_DECK !== '0') h.update('atlantic-deck-on');
   const list = roots.flatMap(r => files(relative(repo, join(base, r)))).sort();
-  for (const f of list) { h.update(relative(base, f)); h.update('\0'); h.update(readFileSync(f)); h.update('\0'); }
+  for (const f of list) {
+    const source = openingSource(f) ?? readFileSync(f);
+    if (!buildFlags.__CITY_LAB_MODELS__ && typeof source !== 'string' && source.subarray(0, 14).toString() === '// @lab-models') continue;
+    h.update(relative(base, f)); h.update('\0'); h.update(source); h.update('\0');
+  }
   return h.digest('hex').slice(0, 16);
 }
 
@@ -54,7 +66,7 @@ export function groundBakeCodePlugin(): Plugin {
       const path = id.replace(/\\/g, '/');
       if (path.endsWith('/src/terrain/bake-code.ts')) return `export default ${JSON.stringify(groundBakeCode())};`;
       if (path.endsWith('/src/city/downtown-bake-code.ts')) return `export default ${JSON.stringify(transportBakeCode())};`;
-      return undefined;
+      return openingSource(path);
     },
     // The dev server loads each fingerprint once: a source edit must drop them, or a bake made before
     // the edit would still match and replay what the edit changed.
