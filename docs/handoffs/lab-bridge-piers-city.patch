@@ -26,10 +26,10 @@ index e79760c76..a05836a0a 100644
          // enough forward to draw them through slab faces (rows of dots). The constant offset stays.
 diff --git a/web/src/city/seventeenth-piers.ts b/web/src/city/seventeenth-piers.ts
 new file mode 100644
-index 000000000..9a4a7d74d
+index 000000000..8d29289f7
 --- /dev/null
 +++ b/web/src/city/seventeenth-piers.ts
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,92 @@
 +import { drapeTriangle, type TriangleSource } from '../terrain/drape';
 +import type { Builder } from '../vignette/geom';
 +
@@ -102,6 +102,11 @@ index 000000000..9a4a7d74d
 +        // A haunch at each springing suggests the arch.
 +        for (const side of [-1, 1]) for (const [from, to] of [[0, .4], [1, .6]])
 +          mesh.tri(face(f(from), SPRING, side), face(f(to), BEAM, side), face(f(from), BEAM, side), CONCRETE);
++        // A soffit across the cap joins each pair; the two haunches slope opposite ways.
++        for (const [from, to] of [[0, .4], [.6, 1]]) {
++          const [p, q] = from === 0 ? [SPRING, BEAM] : [BEAM, SPRING];
++          mesh.quad(face(f(from), p, -1), face(f(to), q, -1), face(f(to), q, 1), face(f(from), p, 1), SOFFIT);
++        }
 +        continue;
 +      }
 +      const curve = [0, .25, .75, 1], rise = [SPRING, CROWN - .15, CROWN - .15, SPRING];
@@ -118,7 +123,7 @@ index 000000000..9a4a7d74d
 +  }
 +}
 diff --git a/web/src/city/seventeenth-street.test.ts b/web/src/city/seventeenth-street.test.ts
-index 57f8a66a2..2936e8a05 100644
+index 57f8a66a2..21fe418d3 100644
 --- a/web/src/city/seventeenth-street.test.ts
 +++ b/web/src/city/seventeenth-street.test.ts
 @@ -2,6 +2,9 @@ import { bridgeApproaches } from '../terrain/bridge-approaches';
@@ -161,7 +166,7 @@ index 57f8a66a2..2936e8a05 100644
 +      expect(gap, `foot ${mesh.pos[i]}, ${mesh.pos[i + 2]}`).toBeGreaterThan(3);
 +    }
 +    expect(feet).toBeGreaterThan(19 * 6);
-+    expect(mesh.pos.length / 9).toBeLessThanOrEqual(low ? 600 : 1_000);
++    expect(mesh.pos.length / 9).toBeLessThanOrEqual(low ? 650 : 1_000);
 +  }
 +  expect(SHAFT_FOOT_RADIUS).toBeLessThan(1.5);
 +});

@@ -8,7 +8,7 @@ Branch `samsolomon/lab-bridge-piers`. Lab only: **not placed**. City, the strip 
 
 - `/models.html?v=seventeenth-bridge-before` is City's own `drawSeventeenthStreet` output.
 - `/models.html?v=seventeenth-bridge` is the same buffers with City's 450 pier triangles replaced. A test holds every vertex position after them equal to City's. The end rows stay at 276.25 m east and 276.30 / 276.33 m west (Atlantic Station).
-- Add `&tier=low` for Low. High has octagons, arched caps and crossed yellow frames. Low has hexagons, a straight cap and a haunch at each springing.
+- Add `&tier=low` for Low. High has octagons, arched caps and crossed yellow frames. Low has hexagons, a straight cap and a solid haunch at each springing.
 - **Still City's in the Lab:** the girders still deepen at −22 and 62, and the night fill still has a light pool there. The patch changes both.
 - Ground is the Brookwood south bare-earth grid resampled every 6 m (inferred). The asphalt strips are illustrative and not counted.
 
@@ -16,7 +16,7 @@ Branch `samsolomon/lab-bridge-piers`. Lab only: **not placed**. City, the strip 
 
 | Tier | Before | After | Pier triangles | Draws |
 | --- | ---: | ---: | ---: | ---: |
-| Low | 10,080 | 10,180 | 450 → 550 (+100) | 1 → 1 |
+| Low | 10,080 | 10,244 | 450 → 614 (+164) | 1 → 1 |
 | High | 10,080 | 10,614 | 450 → 984 (+534) | 1 → 1 |
 
 "450 before" leaves out City's footing drape, so the placed difference will not be quite the same.
@@ -79,10 +79,6 @@ Street View, viewed 2026-12-30:
 
 **Night gap:** I found no night photo taken from under the finished bridge and no recent one. The Lab copies City's existing night fill for this batch unchanged; its aim and strength remain estimates.
 
-## Known defect, not fixed
-
-On Low each haunch is two triangles on the two cap faces with nothing between them, so in the `under-low` stills they read as thin loose fins. A sloped soffit quad per haunch would close them for 64 triangles (Low +164 instead of +100), in both the Lab model and the patch. I left it because new stills need the Studio lock, which was held.
-
 ## Estimates
 
 Shaft 2.3 m across at the foot and 2.0 m at the neck; head 3.0 m across; cap bottom 2.75 m and arch crown about 3.2 m below the tread; cap 1.6 m wide; frames 1.75 m tall in one plane. All read by eye. The outer shafts sit at 4% and 96% of deck width.
@@ -91,14 +87,14 @@ Shaft 2.3 m across at the foot and 2.0 m at the neck; head 3.0 m across; cap bot
 
 | Option (pier triangles added) | Low | High |
 | --- | ---: | ---: |
-| As built: three rows | +100 | +534 |
-| High without arch soffits | +100 | +438 |
-| High without frames | +100 | +470 |
-| High without both | +100 | +374 |
-| Four shafts per row (12 in all) | about −90 | about +170 |
-| City's five rows, six shafts each (not what the photos show) | +420 | +1,100 |
+| As built: three rows | +164 | +534 |
+| High without arch soffits | +164 | +438 |
+| High without frames | +164 | +470 |
+| High without both | +164 | +374 |
+| Four shafts per row (12 in all) | about −55 | about +170 |
+| City's five rows, six shafts each (not what the photos show) | about +520 | +1,100 |
 
-**Recommendation: drop nothing.** The overshoot came from two rows that are not there; High is now 366 under the 900 estimate. Keep soffits and frames, and do not use four shafts, which the photos contradict. The patch threads the tier so Low gets the Low form (+100). The four-shaft line is my estimate; the other lines are counted from the geometry.
+**Recommendation: drop nothing.** The overshoot came from two rows that are not there; High is now 366 under the 900 estimate. Keep soffits and frames, and do not use four shafts, which the photos contradict. The patch threads the tier so Low gets the Low form (+164). The four-shaft line is my estimate; the other lines are counted from the geometry.
 
 ## City patch
 
@@ -110,7 +106,7 @@ Shaft 2.3 m across at the foot and 2.0 m at the neck; head 3.0 m across; cap bot
 - `square-board/sections.ts` and `city/city.ts`: pass the tier.
 - `seventeenth-street.test.ts`: new test for lane clearance and triangle budget on both tiers. The existing roof ray at x 12.3 is unchanged and passes.
 - `docs/seventeenth-street.md`: the pier sentence.
-- With it applied, `seventeenth-street.test.ts` (4 tests) and `tsc` pass.
+- With it applied, `seventeenth-street.test.ts` (4 tests) and `tsc` pass, as did the other bridge and transport test files (25 passed, 2 skipped, 1 file skipped; run before the Low haunch soffit was added). The Lab splice test fails, as expected.
 - **The same PR must remove the Lab study** (`seventeenth-bridge*.ts`, its ground JSON, both entries in `landmark-scene.ts` and the two ids in its test): it splices City's old 450-triangle loop and its test fails once that changes.
 - Deploy needs **data:bake + rebuild**.
 
@@ -126,4 +122,4 @@ Shaft 2.3 m across at the foot and 2.0 m at the neck; head 3.0 m across; cap bot
 
 ## Build log
 
-The 17th Street Bridge stood on the wrong legs, and on too many of them. City drew five rows of four square columns. Street View shows three rows of round shafts over the same stretch, seven at the west end and six in the other two, joined by arched caps. Two of the old rows stood where the real girders cross open freeway. The new piers cost 100 more triangles on Low and 534 on High than the old ones in the Lab, with no extra draw, and the nearest shaft is 3.7 m from a drawn lane.
+The 17th Street Bridge stood on the wrong legs, and on too many of them. City drew five rows of four square columns. Street View shows three rows of round shafts over the same stretch, seven at the west end and six in the other two, joined by arched caps. Two of the old rows stood where the real girders cross open freeway. The new piers cost 164 more triangles on Low and 534 on High than the old ones in the Lab, with no extra draw, and the nearest shaft is 3.7 m from a drawn lane.

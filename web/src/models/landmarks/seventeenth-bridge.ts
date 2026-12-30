@@ -26,7 +26,7 @@ export const CITY_PIER_TRIANGLES = 5 * (4 * 2 + 1) * 10;
 /** Shafts across the deck; the outer two are pulled in so their heads stay under it. */
 const spread = (n: number) => n === 6 ? [.04, .19, .39, .6, .81, .96]
   : Array.from({ length: n }, (_, i) => .04 + .92 * i / (n - 1));
-const CONCRETE = '#bcaf94', HEAD = '#c6baa0', STEEL = '#c39a34';
+const CONCRETE = '#bcaf94', HEAD = '#c6baa0', SOFFIT = '#a99d84', STEEL = '#c39a34';
 
 /** Scene height of the bare earth (5 m DEM resampled every 6 m; inferred). */
 export function bridgeGround(x: number, z: number): number {
@@ -108,13 +108,18 @@ export function drawBridgePiers(mesh: Builder, ground: (x: number, z: number) =>
         // A haunch at each springing suggests the arch.
         for (const side of [-1, 1]) for (const [from, to] of [[0, .4], [1, .6]])
           mesh.tri(face(f(from), SPRING, side), face(f(to), BEAM, side), face(f(from), BEAM, side), CONCRETE);
+        // A soffit across the cap joins each pair; the two haunches slope opposite ways.
+        for (const [from, to] of [[0, .4], [.6, 1]]) {
+          const [p, q] = from === 0 ? [SPRING, BEAM] : [BEAM, SPRING];
+          mesh.quad(face(f(from), p, -1), face(f(to), q, -1), face(f(to), q, 1), face(f(from), p, 1), SOFFIT);
+        }
         continue;
       }
       const curve = [0, .25, .75, 1], rise = [SPRING, CROWN - .15, CROWN - .15, SPRING];
       for (let n = 1; n < curve.length; n++) {
         const t = curve[n - 1], u = curve[n], p = rise[n - 1], q = rise[n];
         for (const side of [-1, 1]) mesh.quad(face(f(t), p, side), face(f(u), q, side), face(f(u), BEAM, side), face(f(t), BEAM, side), CONCRETE);
-        mesh.quad(face(f(t), p, -1), face(f(u), q, -1), face(f(u), q, 1), face(f(t), p, 1), '#a99d84');
+        mesh.quad(face(f(t), p, -1), face(f(u), q, -1), face(f(u), q, 1), face(f(t), p, 1), SOFFIT);
       }
       // Two crossed flat members in the bay above the cap, one plane on the bent's centre line.
       for (const [p, q] of [[-2.2, -.75], [-.75, -2.2]]) {
