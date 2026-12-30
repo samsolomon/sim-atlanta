@@ -26,14 +26,15 @@ export function createParkPlacePeachtree(low: boolean) {
   const { prism } = t;
   prism(PARK_PLACE_PLAN, -.5, ROOF, glass, shade);
   const faces = edges(PARK_PLACE_PLAN);
-  const rows = Math.floor((ROOF - BASE) / FLOOR), top = BASE + rows * FLOOR;
+  // An even count, so each Low pane spans exactly two floors and no balcony edge crosses it.
+  const rows = Math.floor((ROOF - BASE) / FLOOR / 2) * 2, top = BASE + rows * FLOOR;
   const step = low ? FLOOR * 4 : FLOOR;
   // White-edged balcony floors wrap the faces and the wing sides.
   faces.forEach((face, i) => {
     if (ENDS.includes(i)) return;
     const main = FACES.includes(i);
     const cols = Math.max(1, Math.round(span(face) / (low ? 7.5 : 3.6)));
-    lit(t, face, BASE, top, cols, low ? Math.ceil(rows / 2) : rows, .8, glass, low ? .1 : .13);
+    lit(t, face, BASE, top, cols, low ? rows / 2 : rows, .8, glass, low ? .1 : .13);
     strips(t, face, BASE, top, cols, .08, slab, .12);
     if (main) {
       // The middle bay steps out, with its ends cut back.
@@ -55,7 +56,7 @@ export function createParkPlacePeachtree(low: boolean) {
     taper(t, blade(.2, .8), blade(0, 1), HEAD, HEAD + 5, concrete);
     prism(blade(0, 1), HEAD + 5, PARK_PLACE_HEIGHT, concrete, shade, { wall });
     for (const [s0, s1] of [[0, .2], [.8, 1]]) {
-      lit(t, [at(s0, 0), at(s1, 0)], BASE, BASE + FLOOR * 34, 1, low ? 12 : 34, .8, glass, .12);
+      lit(t, [at(s0, 0), at(s1, 0)], BASE, BASE + FLOOR * 34, 1, low ? 17 : 34, .8, glass, .12);
       balconies(t, [at(s0, 0), at(s1, 0)], 0, 1, BASE, HEAD, step, .8, slab, low ? 1.1 : .75);
     }
   }
