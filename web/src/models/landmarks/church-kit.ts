@@ -110,8 +110,8 @@ export function glazing(trim: string, glass: string) {
   return {
     /** A traceried window: pale stone surround, dark glass and, if lit, a pane that glows at night. */
     window_(t: Tower, low: boolean, face: Face, mid: number, half: number, sill: number, spring: number, rise: number, lit: boolean) {
-      if (!low) lancet(t.body, face, mid, half + .28, sill - .28, spring, rise + .4, .06, trim, 4);
-      lancet(lit ? t.lights : t.body, face, mid, half, sill, spring, rise, .11, glass, low ? 1 : 4);
+      if (!low) lancet(t.body, face, mid, half + .28, sill - .28, spring, rise + .4, .06, trim, 3);
+      lancet(lit ? t.lights : t.body, face, mid, half, sill, spring, rise, .11, glass, low ? 1 : 3);
       if (!low && half > .8) {
         // Mullions, proud of the pane.
         const length = span(face);
@@ -119,8 +119,8 @@ export function glazing(trim: string, glass: string) {
       }
     },
     rose(t: Tower, low: boolean, face: Face, mid: number, y: number, r: number, lit: boolean) {
-      if (!low) oculus(t.body, face, mid, y, r + .28, .06, trim, 12);
-      oculus(lit ? t.lights : t.body, face, mid, y, r, .11, glass, low ? 6 : 12);
+      if (!low) oculus(t.body, face, mid, y, r + .28, .06, trim, 8);
+      oculus(lit ? t.lights : t.body, face, mid, y, r, .11, glass, low ? 6 : 8);
     },
     /** A sloped coping up each side of a gable. */
     coping(t: Tower, face: Face, eave: number, ridge: number) {

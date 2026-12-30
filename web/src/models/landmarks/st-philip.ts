@@ -189,9 +189,10 @@ function tower(t: Tower, low: boolean) {
       lancet(t.body, face, mid, 1.95, 25.6, 34.4, 3.3, .06, TRIM, low ? 1 : 4);
       lancet(t.body, face, mid, 1.5, 26, 34.4, 2.7, .11, LOUVRE, low ? 1 : 4);
       if (low) continue;
-      for (let y = 27; y < 34.5; y += 1.25) patch(t, face, (mid - 1.5) / length, (mid + 1.5) / length, y, y + .28, .14, TRIM);
+      for (let y = 27; y < 34.5; y += 2.4) patch(t, face, (mid - 1.5) / length, (mid + 1.5) / length, y, y + .28, .14, TRIM);
       patch(t, face, (mid - .09) / length, (mid + .09) / length, 26, 35.8, .17, TRIM);
-      window_(t, low, face, mid, .45, 20.6, 22.4, .8, false);
+      // A plain slit below each opening; a full surround does not read from the street.
+      lancet(t.body, face, mid, .45, 20.6, 22.4, .8, .08, GLASS, 2);
     }
     if (low) continue;
     patch(t, face, 0, 1, 24.2, 24.8, .14, TRIM);
