@@ -9,6 +9,9 @@ import { createPhippsPlaza } from './landmarks/phipps-plaza';
 import { createBigFish } from './landmarks/big-fish';
 import { createBuckheadLibrary } from './landmarks/buckhead-library';
 import { createBuckheadTheatre } from './landmarks/buckhead-theatre';
+import { createGovernorsMansion } from './landmarks/governors-mansion';
+import { createHistoryCenter } from './landmarks/history-center';
+import { createSwanHouse } from './landmarks/swan-house';
 import { createSovereign } from './landmarks/sovereign';
 import { createStRegis } from './landmarks/st-regis';
 import { createTechVillage } from './landmarks/tech-village';
@@ -150,6 +153,42 @@ export const LANDMARKS = {
       Top: { pos: [0, 300, -3.99], target: [0, 0, -4], fov: 36, minAspect: 0.9 },
     },
     build: createStRegis,
+  },
+  'swan-house': {
+    name: 'Swan House',
+    description: 'The 1928 Inman house at the Atlanta History Center, with its Doric portico, garden gable and cascade.',
+    views: {
+      '¾ front': { pos: [-52, 34, 78], target: [0, 7, 10], fov: 36, minAspect: 1.3 },
+      Front: { pos: [0, 16, 100], target: [0, 9, 0], fov: 32, minAspect: 1.2 },
+      Side: { pos: [105, 36, 14], target: [0, 7, 6], fov: 36, minAspect: 1.3 },
+      Rear: { pos: [30, 24, -72], target: [0, 11, -6], fov: 36, minAspect: 1.2 },
+      Top: { pos: [0, 160, 5.01], target: [0, 0, 5], fov: 34, minAspect: 0.9 },
+    },
+    build: createSwanHouse,
+  },
+  'governors-mansion': {
+    name: "Georgia Governor's Mansion",
+    description: 'The 1967 brick Greek Revival house on West Paces Ferry Road, ringed by thirty Doric columns.',
+    views: {
+      '¾ front': { pos: [-46, 24, 62], target: [0, 4, 4], fov: 36, minAspect: 1.3 },
+      Front: { pos: [0, 10, 86], target: [0, 5, 0], fov: 32, minAspect: 1.2 },
+      Side: { pos: [86, 18, 8], target: [0, 4, 0], fov: 34, minAspect: 1.3 },
+      Rear: { pos: [40, 30, -70], target: [0, 4, -4], fov: 36, minAspect: 1.2 },
+      Top: { pos: [0, 150, 4.01], target: [0, 0, 4], fov: 34, minAspect: 0.9 },
+    },
+    build: createGovernorsMansion,
+  },
+  'history-center': {
+    name: 'Atlanta History Center',
+    description: 'The museum, its round Cyclorama building and McElreath Hall on West Paces Ferry Road.',
+    views: {
+      '¾ front': { pos: [-90, 130, -270], target: [8, 0, -5], fov: 36, minAspect: 1.45 },
+      Front: { pos: [46, 45, -250], target: [46, 8, -20], fov: 34, minAspect: 1.45 },
+      Side: { pos: [330, 120, -40], target: [40, 0, 0], fov: 34, minAspect: 1.3 },
+      Rear: { pos: [140, 140, 250], target: [10, 0, 0], fov: 38, minAspect: 1.3 },
+      Top: { pos: [0, 430, .01], target: [0, 0, 0], fov: 38, minAspect: 1.45 },
+    },
+    build: createHistoryCenter,
   },
   'tech-village': {
     name: 'Atlanta Tech Village',
