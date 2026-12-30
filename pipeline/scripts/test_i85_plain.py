@@ -65,6 +65,14 @@ class PlainDeckTest(unittest.TestCase):
             # The nearest points of the sharp deck: the same level to a step of paint.
             self.assertLess(abs(near[d < d.min()+1][:, 1]-y).min(), .15)
 
+    def test_southbound_barrier_and_paint_reach_the_ga400_toe(self):
+        # Way 366337500 ends at the shoulder. Hide the short 6→4 change
+        # under its tread, with the wall raised right up to the join.
+        v = self.tri['0/41/31'].reshape(-1, 9)
+        toe = v[np.hypot(v[:, 0]-2700.65, v[:, 2]+7171.125) < .2]
+        self.assertTrue(np.any((toe[:, 6] == 23) & (toe[:, 7] == 13)))
+        self.assertTrue(np.any((toe[:, 6] == 149) & (toe[:, 1] > 253.4)))
+
     def test_width_changes_at_a_ramp_do_not_slant(self):
         # The outer edge steps sideways a whole lane or two there. Over a long panel that is a line across the ramp.
         for tri in self.tri.values():
