@@ -192,8 +192,8 @@ function fixture(detail = false) {
   return { host, root, pin, get, files, store, put };
 }
 
-function packedFixture(land = new Uint8Array(13)) {
-  const f = fixture();
+function packedFixture(land = new Uint8Array(13), detail = false) {
+  const f = fixture(detail);
   const {host,pin,files,store,put} = f;
   host.packing = 'mixed';
   const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
@@ -204,8 +204,8 @@ function packedFixture(land = new Uint8Array(13)) {
   const paint = {...ref(png),ext:'png'};
   const url = '/strip/v1/'+paint.hash+'.png';
   files.set(url,png);
-  strip.shared = {far800:index,far500:index};
-  for (const row of strip.rows) Object.assign(row,{coarse,paint:{192:paint}});
+  strip.shared = {...strip.shared,far800:index,far500:index};
+  for (const row of strip.rows) Object.assign(row,{coarse,paint:{...row.paint,192:paint,512:paint}});
   strip.rows[0].crowns = 1;
   strip.overview = {...store(new Uint8Array([...land,...png,100,0,100,0,30,0])),
     crownOffset:land.length+png.length,offsets:{[coarse.hash]:0,[paint.hash]:land.length}};
@@ -241,6 +241,46 @@ it("draws a row's own far ground beside rows on the shared one", async () => {
     checkHashes.mockRestore();
     bridge.dispose();
   }
+});
+
+it('keeps two sharp surfaces and paints the other two in place until the next selection publishes', async () => {
+  const {host,pin,get} = packedFixture(undefined,true);
+  const release = vi.fn();
+  host.paint = vi.fn(()=>({material:host.masses,release}));
+  const rt = new StripRuntime(pin,host,'low',get);
+  try {
+    await rt.base();
+    const {tiles} = rt.atlas!;
+    const meshes = [...new Set([...tiles.values()].map(t=>t.mesh))];
+    const charts = meshes.map(m=>m.geometry.attributes.uv.array.slice());
+    const counts = meshes.map(m=>m.geometry.index!.count);
+    vi.stubGlobal('createImageBitmap',async()=>({width:512,height:512,close(){}}));
+    await rt.select(519,-8845,false);
+    const held = rt.selection.total();
+    expect(host.paint).toHaveBeenCalledTimes(4);
+    expect(rt.railAreas.size).toBe(2);
+    const corners = [...tiles.values()].filter(t=>t.savedUV);
+    expect(corners).toHaveLength(2);
+    for (const t of corners) {
+      expect(t.shown).toBe(true);
+      expect(t.mesh.geometry.groups).toContainEqual(expect.objectContaining({start:t.start,count:t.indices.length}));
+    }
+    expect(meshes.map(m=>m.geometry.index!.count)).toEqual(counts);
+    const upload = deferred<void>(), entered = deferred<void>();
+    host.upload = async () => { entered.resolve(); await upload.promise; };
+    const next = rt.select(200,-8900,false,undefined,undefined,true);
+    await entered.promise;
+    expect(corners.every(t=>t.savedUV)).toBe(true);
+    expect(release).not.toHaveBeenCalled();
+    upload.resolve();
+    await next;
+    expect(release).toHaveBeenCalledTimes(4);
+    expect(rt.selection.total()).toEqual(cost(held.bytes-2*(512*512*4+Math.ceil(512*512*16/3)+4),held.triangles,held.draws-2));
+    meshes.forEach((m,i)=>{
+      expect(m.geometry.attributes.uv.array).toEqual(charts[i]);
+      expect(m.geometry.groups).toHaveLength(0);
+    });
+  } finally { rt.dispose(); }
 });
 
 it.each([false,true])('charges the full packed Low way across R16 reversals, host first = %s', async first => {

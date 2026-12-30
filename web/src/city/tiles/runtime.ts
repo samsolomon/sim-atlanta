@@ -342,7 +342,7 @@ export class StripRuntime {
       nearest(strip.rows, x, z);
     const low = !overview && this.host.packing && this.selection.tier === 'low';
     const rows = low ? candidates.slice(0,2) : candidates;
-    const corners = low && !compact ? candidates.slice(2) : [];
+    const corners = low ? candidates.slice(2) : [];
     if (!rows.length) { this.selection.release('children'); return; }
     const items = rows.map((row,i) => child(row,compact || corners.length ? i+2 : i,overview,this.selection.tier));
     const keys = [...new Set(items.map(i => i.key))];
@@ -385,7 +385,7 @@ export class StripRuntime {
     const peak = sum([resident, cost(extra)]);
     // Prefer staging a pair with 512 px paint over a blank frame. Keep
     // the normal geometry, including the complete tree and lamp suffix.
-    if (!overview && !compact && strip.road && tier==='low' && this.current && !this.selection.fits(peak))
+    if (!corners.length && !overview && !compact && strip.road && tier==='low' && this.current && !this.selection.fits(peak))
       return this.select(x,z,false,owner,reserve,true);
     if (pin && reserve) await reserve(peak);
     await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async signal => {
@@ -478,17 +478,17 @@ export class StripRuntime {
             }
           } finally { bitmap.close(); }
         };
-        for (const row of corners) {
+        await together(corners.map(async (row,i) => {
           const png = await read(row.paint[512]);
           const bitmap = await createImageBitmap(new Blob([png], {type:'image/png'}));
           try {
             this.reader.active(signal);
             if (bitmap.width!==512 || bitmap.height!==512) throw Error('Wrong strip paint');
-            const slot = this.host.paint(row,bitmap,2+paints.size,false);
+            const slot = this.host.paint(structuredClone(row),bitmap,2+i,false);
             release.push(() => slot.release());
             paints.set(row.key,slot.material);
           } finally { bitmap.close(); }
-        }
+        }));
         const concurrency = atlas ? 1 : 4;
         for (let i = 0; i < items.length; i += concurrency)
           await together(items.slice(i,i+concurrency).map((item,j) => stage(item, i+j)));

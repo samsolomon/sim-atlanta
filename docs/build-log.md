@@ -8326,3 +8326,9 @@ Both are rebuilt, at 1,538 triangles for Buckhead and 766 for Lenox in the light
 At Buckhead, a one-metre camera step could move half the picture. The road belonged to squares that Low could evict, and the orbit target took a different height on either side of the line. Keeping the road in one draw fixed the first problem. Blending the four neighbouring heights fixed the second. The distant road takes 4,844 triangles. In the strip test build the largest average brightness change over 96 Low step pairs fell from 49.5 to 14.7 levels out of 255.
 
 ![GA 400 with both detailed squares released, 400 m](log/strip-road/low-day-400-base.jpg)
+
+### 30 December 2026 · Four corners on Low
+
+At every one of 25 street corners the road went soft where a third square entered the phone screen. We kept the two detailed squares and gave their neighbours a new coat of paint on the ground already there. Four 512 px images use fewer pixels than two 800 px images. Even after saving the old texture coordinates, Low gave back at least 2,151,380 bytes at each corner. The price was two draws, with the same triangles and shaders.
+
+[Four matched phone views](log/low-corner-paint/phone.jpg)

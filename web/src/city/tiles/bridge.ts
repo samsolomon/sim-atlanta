@@ -63,15 +63,15 @@ export class WetMaterials {
   private live = new Set<MeshLambertMaterial>();
   private shade = 1;
   register(group: Group) {
-    for (const mesh of group.children) {
-      if (!(mesh instanceof Mesh)) continue;
-      const m = mesh.material;
-      if (!(m instanceof MeshLambertMaterial) || this.live.has(m)) continue;
-      this.live.add(m);
-      m.color.setScalar(this.shade);
-      const drop = () => { this.live.delete(m); m.removeEventListener('dispose', drop); };
-      m.addEventListener('dispose', drop);
-    }
+    for (const mesh of group.children)
+      if (mesh instanceof Mesh) this.registerMaterial(mesh.material);
+  }
+  registerMaterial(m: unknown) {
+    if (!(m instanceof MeshLambertMaterial) || this.live.has(m)) return;
+    this.live.add(m);
+    m.color.setScalar(this.shade);
+    const drop = () => { this.live.delete(m); m.removeEventListener('dispose', drop); };
+    m.addEventListener('dispose', drop);
   }
   setWet(factor: number) {
     const shade = 1 - .3 * factor;
@@ -360,7 +360,13 @@ export function dormant(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal) {
   const [material, windows] = buildingMaterials(night);
   const uniform = __CITY_STRIP_TEST__ && new URLSearchParams(location.search).get('packing') === 'uniform';
   const wet = new WetMaterials();
-  const runtime = new StripRuntime(pin, { root, masses: material, paint: (row,bitmap) => paintChild(row,bitmap,night), night, packing: packing(tier,uniform),
+  const runtime = new StripRuntime(pin, { root, masses: material, night, packing: packing(tier,uniform),
+    paint(row,bitmap) {
+      const slot = paintChild(row,bitmap,night);
+      // Corner paint rides an existing atlas mesh outside the upload group.
+      wet.registerMaterial(slot.material);
+      return slot;
+    },
     async upload(group, signal) {
       signal.throwIfAborted();
       wet.register(group);
