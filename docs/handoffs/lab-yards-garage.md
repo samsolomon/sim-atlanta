@@ -27,10 +27,22 @@ No textures. Library brick and precast on High only. The far form has not been d
 
 ## Interface for the offices and for placement
 
-`YARDS_FRAME` is origin City (−237.5, −4094), no rotation. y 0 is the deck top, 276.25 m NAVD88. `TOP` covers
-City x −315 to −160, z −4127 to −4053; a test checks y 0 at points inside both office footprints (OSM ways
-943416885 and 1078513137). The `lab-yards-offices` branch had no commits when last read, so nothing was matched
-against the office models.
+`YARDS_FRAME` is origin City (−237.5, −4094), no rotation. y 0 is the deck top, 276.25 m NAVD88, the same
+datum as the office models. `TOP` covers City x −315 to −160, z −4127 to −4053; a test checks y 0 at points
+inside both office footprints (OSM ways 943416885 and 1078513137).
+
+Checked against `lab-yards-offices` at `60e6c56f5` by reading it, without rendering the two together. Their
+frames are centred on each office. Fitted from their plan extents to the OSM rings, the origins are about:
+
+| Office | City x, z | Position in this model's frame | Fit on the top |
+| --- | --- | --- | --- |
+| North, `createYardsNorth` | −269.2, −4109.9 | −31.7, −15.9 | x −313.4 to −216.5, inside by 1.3 m or more |
+| South, `createYardsSouth` | −220.8, −4071.3 | 16.7, 22.7 | x −288.6 to −162.0, z to −4056.1, inside by 2 m or more |
+
+**Overlap to resolve:** that branch also has `createYardsGarage` in `atlantic-yards.ts`, a parking base under the
+south office's Fowler and 16th faces (foot at −15.4 m), shown in its Lab view only. This model covers those
+faces and the rest of the base, so placement should use one of the two, not both. The two share the export name
+`createYardsGarage`, and both branches add entries to `landmark-scene.ts`, so expect a small merge conflict there.
 
 Placement still has to:
 - remove the crude brick garage that `southernEdge` in `web/src/terrain/atlantic-deck.ts` draws on these faces,
