@@ -1,7 +1,8 @@
 import { ShapeUtils, Vector2 } from 'three';
 import { surfaces } from '../../materials/library';
 import type { P2 } from '../../vignette/geom';
-import { edges, faceAt, farTower, finishTower, patch, span, towerShell, underSlope, type Tower } from './tower-kit';
+import { farBlock } from './glass-kit';
+import { edges, faceAt, finishTower, patch, span, towerShell, underSlope, type Tower } from './tower-kit';
 
 // Salesforce Tower Atlanta (built 1986 as Atlanta Plaza), 950 East Paces Ferry Road. A dark banded
 // glass wedge whose flat roof slopes down to its south point. Metres east and south of the centre of
@@ -9,7 +10,7 @@ import { edges, faceAt, farTower, finishTower, patch, span, towerShell, underSlo
 // the top of the roof plant. No company sign is drawn.
 export const SALESFORCE_TOWER_HEIGHT = 130;
 const ROOF = 127, TIP = 105, SPRING = 0;
-const stone = '#5c595a', band = '#6d8199', silver = '#93acc4', frame = '#dfe5e8', roof = '#b9bdbe', glow = '#cfd9e2';
+const stone = '#5c595a', band = '#6d8199', silver = '#93acc4', frame = '#dfe5e8', roof = '#b9bdbe';
 
 // The Overture outline, wound clockwise seen from above.
 const PLAN: P2[] = ([[-9, -42.8], [-42.4, -22.5], [-1.4, 41.7], [9.2, 35.7], [18, 1.5], [15, -3.2], [10.5, -10.4]] as P2[]).reverse();
@@ -54,9 +55,9 @@ export function createSalesforceTower(low: boolean) {
     for (let y = 22; y < Math.min(top0, top1) - 6; y += step) {
       if (t.random() > (low ? .25 : .33)) continue;
       const start = Math.floor(t.random() * cols), run = 1 + Math.floor(t.random() * 3);
-      for (let i = start; i < Math.min(cols, start + run); i++) patch(t, face, (i + .15) / cols, (i + .85) / cols, y + .3, y + 1.4, .12, glow, true);
+      for (let i = start; i < Math.min(cols, start + run); i++) patch(t, face, (i + .15) / cols, (i + .85) / cols, y + .3, y + 1.4, .12, colour, true);
     }
-    if (bright) for (let i = 0; i < cols; i += 1) patch(t, face, (i + .4) / cols, (i + .6) / cols, Math.min(top0, top1) - 4, Math.min(top0, top1) - 3.3, .14, '#f4e3bb', true);
+    if (bright) for (let i = 0; i < cols; i += 1) patch(t, face, (i + .4) / cols, (i + .6) / cols, Math.min(top0, top1) - 4, Math.min(top0, top1) - 3.3, .14, silver, true);
   }
   cap(t, half(false), roof);
   cap(t, half(true), '#7f97ad');
@@ -71,8 +72,8 @@ export function createSalesforceTower(low: boolean) {
   // The white entrance wall at the foot of the south end.
   const entry = faces.find(([a, b]) => a[1] + b[1] > 60) ?? faces[0];
   patch(t, entry, 0, 1, -.3, 9, .5, '#e8e6e0');
-  patch(t, entry, .15, .85, .2, 6, .6, '#e9d9b4', true);
+  patch(t, entry, .15, .85, .2, 6, .6, '#8b98a3', true);
   return finishTower(t, '#e9e6d8', .72);
 }
 
-export const salesforceTowerFar = () => farTower('Salesforce Tower', '#545861', 40, 66, 124);
+export const salesforceTowerFar = () => farBlock('Salesforce Tower', '#545861', 34, 72, 120, -33, -10, -3);

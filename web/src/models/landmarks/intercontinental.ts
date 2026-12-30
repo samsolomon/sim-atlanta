@@ -1,7 +1,7 @@
 import { surfaces } from '../../materials/library';
 import type { P2 } from '../../vignette/geom';
-import { block, placed, windows } from './glass-kit';
-import { edges, faceAt, farTower, finishTower, patch, rectangle, span, towerShell, turned, type Tower } from './tower-kit';
+import { block, farBlock, placed, windows } from './glass-kit';
+import { edges, faceAt, finishTower, patch, rectangle, span, towerShell, turned, type Tower } from './tower-kit';
 
 // InterContinental Buckhead, 3315 Peachtree Road (2004). The guest tower runs north-north-east beside
 // Peachtree with the low ballroom wings south and east of it. Metres east and south of the tower's
@@ -20,7 +20,7 @@ export function createInterContinental(low: boolean) {
   const centre = block(TURN, -9, -19, 9, 19), north = block(TURN, -10.5, -33, 10.5, -19), south = block(TURN, -10.5, 19, 10.5, 33);
   const t = towerShell('lab:intercontinental', 'InterContinental Buckhead', block(TURN, -11, -33, 11, 33), 3315);
   const prism = (plan: P2[], lo: number, hi: number, colour = stone, top = roof) =>
-    t.paint(wall(), () => t.prism(plan, lo, hi, colour, top));
+    t.prism(plan, lo, hi, colour, top, { wall: wall() });
   // Three-storey base, then two projecting end bays either side of a slightly lower-set middle.
   prism(block(TURN, -13, -34, 11, 34), -.5, BASE, trim);
   prism(north, BASE, ENDS);
@@ -80,4 +80,4 @@ export function createInterContinental(low: boolean) {
   return finishTower(t, '#ffd28c', .85);
 }
 
-export const intercontinentalFar = () => farTower('InterContinental Buckhead', stone, 40, 66, INTERCONTINENTAL_HEIGHT - 3);
+export const intercontinentalFar = () => farBlock('InterContinental Buckhead', stone, 22, 66, INTERCONTINENTAL_HEIGHT - 3, TURN);

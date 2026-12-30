@@ -10,9 +10,9 @@ import { WHITLEY_HEIGHT, whitleyFar } from './whitley';
 // [id, tallest point, Low triangles, High triangles]: the figures in docs/handoffs/lab-large-plain.md.
 const BUILDINGS: [LandmarkKind, number, number, number][] = [
   ['two-alliance', TWO_ALLIANCE_HEIGHT, 258, 798],
-  ['three-alliance', THREE_ALLIANCE_HEIGHT, 274, 2_424],
-  ['intercontinental', INTERCONTINENTAL_HEIGHT, 760, 2_480],
-  ['whitley', WHITLEY_HEIGHT, 925, 2_665],
+  ['three-alliance', THREE_ALLIANCE_HEIGHT, 482, 1768],
+  ['intercontinental', INTERCONTINENTAL_HEIGHT, 760, 2480],
+  ['whitley', WHITLEY_HEIGHT, 925, 2665],
   ['salesforce-tower', SALESFORCE_TOWER_HEIGHT, 307, 609],
 ];
 
@@ -25,6 +25,7 @@ describe.each(BUILDINGS)('%s in the Model Lab', (id, height, lowTriangles, highT
       expect(Math.abs(new Box3().setFromObject(model.group).max.y - height)).toBeLessThan(1);
       expect(model.draws).toBe(2);
     }
+    expect(high.triangles).toBeLessThanOrEqual(low.triangles * 8);
     expect(low.triangles).toBe(lowTriangles);
     expect(high.triangles).toBe(highTriangles);
     low.dispose();

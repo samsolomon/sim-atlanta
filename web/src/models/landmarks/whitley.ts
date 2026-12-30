@@ -1,7 +1,7 @@
 import { surfaces } from '../../materials/library';
 import type { P2 } from '../../vignette/geom';
-import { placed } from './glass-kit';
-import { edges, faceAt, farTower, finishTower, patch, span, towerShell, turned, type Tower } from './tower-kit';
+import { farBlock, placed } from './glass-kit';
+import { edges, faceAt, finishTower, patch, span, towerShell, turned, type Tower } from './tower-kit';
 
 // The Whitley (built 1984 as the Ritz-Carlton Buckhead), 3434 Peachtree Road. A brown precast slab
 // with saw-tooth bay windows, turned 26 degrees, over a low podium. Metres east and south of the
@@ -38,7 +38,7 @@ function bays(t: Tower, face: [P2, P2], top: number, rows: number) {
 export function createWhitley(low: boolean) {
   const t = towerShell('lab:whitley', 'The Whitley', turned([[-9.6, -40], [9.6, -40], [9.6, 40], [-9.6, 40]], TURN), 3434);
   const prism = (plan: P2[], lo: number, hi: number, colour = stone, top = roof) =>
-    t.paint(wall(), () => t.prism(plan, lo, hi, colour, top));
+    t.prism(plan, lo, hi, colour, top, { wall: wall() });
   prism(PODIUM, -.5, BASE, dark);
   const rows = (top: number) => Math.round((top - 3 - BASE) / (low ? 6.6 : 3.3));
   // The lower north wing and the taller southern bay, both saw-toothed.
@@ -76,8 +76,8 @@ export function createWhitley(low: boolean) {
   // A lit entrance under it.
   const entry = [faceAt(edges(turned([[-9.6, -12], [9.6, -12], [9.6, 8], [-9.6, 8]], TURN))[1], 0, 0, .2),
     faceAt(edges(turned([[-9.6, -12], [9.6, -12], [9.6, 8], [-9.6, 8]], TURN))[1], 1, 0, .2)];
-  patch(t, [[entry[0][0], entry[0][2]], [entry[1][0], entry[1][2]]], .1, .9, .3, 5, .2, '#d8c39b', true);
+  patch(t, [[entry[0][0], entry[0][2]], [entry[1][0], entry[1][2]]], .1, .9, .3, 5, .2, glass, true);
   return finishTower(t, '#ffc978', .8);
 }
 
-export const whitleyFar = () => farTower('The Whitley', stone, 36, 76, 80);
+export const whitleyFar = () => farBlock('The Whitley', stone, 19, 80, 80, TURN);

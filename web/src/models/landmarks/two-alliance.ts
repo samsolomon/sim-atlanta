@@ -1,6 +1,6 @@
 import type { P2 } from '../../vignette/geom';
-import { block, glassPrism } from './glass-kit';
-import { edges, faceAt, farTower, finishTower, lit, patch, span, towerShell, type Tower } from './tower-kit';
+import { block, farBlock, glassPrism } from './glass-kit';
+import { edges, faceAt, finishTower, lit, patch, span, towerShell, type Tower } from './tower-kit';
 
 // Two Alliance Center, 3560 Lenox Road (2009). Metres east and south of the centre of the Overture
 // footprint (57fb2d5a), turned 24 degrees like its long side. Two glass slabs of different heights
@@ -8,7 +8,7 @@ import { edges, faceAt, farTower, finishTower, lit, patch, span, towerShell, typ
 // 30 floors, taken as the taller roof; 125 m is taken as the blade tip. The rest is estimated.
 export const TWO_ALLIANCE_HEIGHT = 125;
 const TURN = -23.8, TALL = 117.6, SHORT = 107, FRONT = -18;
-const SKY = '#88a9cf', roof = '#8d9599', dark = '#2c4359', blade = '#9dbbe0', rim = '#eef3f8', glow = '#b9d0ea';
+const SKY = '#88a9cf', roof = '#8d9599', dark = '#2c4359', blade = '#9dbbe0', rim = '#eef3f8', glow = SKY;
 
 /** The blade's centre line: along the slabs (east positive) at height y, a parabola through three points. */
 const BLADE: [number, number][] = [[0, 3], [62, -9], [TWO_ALLIANCE_HEIGHT, 9]];
@@ -50,7 +50,7 @@ export function createTwoAlliance(low: boolean) {
   }
   // A two-storey lit lobby along the front and a thin canopy over it.
   const front = edges(east)[0];
-  patch(t, front, 0, 1, .2, 9, .12, '#e8dcc0', true);
+  patch(t, front, 0, 1, .2, 9, .12, '#66809c', true);
   t.prism(block(TURN, -8, FRONT - 7, 24, FRONT), 9.2, 9.8, '#c9d0d4', '#aab3b8');
   // Fine vertical fins on the front, High only: the reading that sets this tower apart close up.
   if (!low) for (const [face, top] of [[edges(west)[0], TALL], [front, SHORT]] as [[P2, P2], number][]) {
@@ -64,4 +64,4 @@ export function createTwoAlliance(low: boolean) {
   return finishTower(t, '#f1ead9', .75);
 }
 
-export const twoAllianceFar = () => farTower('Two Alliance Center', '#5f7f9f', 58, 36, TALL);
+export const twoAllianceFar = () => farBlock('Two Alliance Center', '#5f7f9f', 65, 37, TALL, TURN);
