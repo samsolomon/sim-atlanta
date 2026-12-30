@@ -210,7 +210,7 @@ export const LANDMARKS = {
   },
   'pinnacle': {
     name: 'The Pinnacle',
-    description: 'The green glass office tower with a curved white sail at 3455 Peachtree.',
+    description: 'The green glass office tower with a curved glass sail at 3455 Peachtree.',
     views: towerViews(PINNACLE_HEIGHT, { bearing: 235, tilt: 0.75, range: 2.4 }),
     build: createPinnacle,
   },
@@ -244,7 +244,7 @@ export const LANDMARKS = {
   },
   'grandview': {
     name: 'The Grandview',
-    description: 'The tan condominium tower with a twin gabled crown on Lakeside Drive.',
+    description: 'The white and charcoal condominium tower with a stepped central crown on Lakeside Drive.',
     views: towerViews(GRANDVIEW_HEIGHT, { bearing: 200, tilt: .75, range: 2.4 }),
     build: createGrandview,
   },

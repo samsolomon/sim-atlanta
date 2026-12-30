@@ -1,6 +1,6 @@
 import { surfaces } from '../../materials';
 import type { P2 } from '../../vignette/geom';
-import { balconies, bands, edges, farTower, finishTower, lit, patch, rectangle, span, strips, taper, towerShell, turned, type Tower } from './tower-kit';
+import { balconies, bands, edges, faceAt, farTower, finishTower, lit, patch, rectangle, span, strips, taper, towerShell, turned, type Tower } from './tower-kit';
 
 /**
  * Eight Buckhead towers: Phipps Tower, The Pinnacle, The Oaks, The Concorde, Gallery, The Huntley, The Grandview
@@ -59,40 +59,52 @@ export function createPhippsTower(low: boolean) {
 
 export function createPinnacle(low: boolean) {
   const at = (x0: number, z0: number, x1: number, z1: number) => turned(rectangle(x0, z0, x1, z1), -29);
-  const shaft = at(-15, -22, 15, 22), upper = at(-13, -20, 11, 12);
+  const shaft = at(-15, -22, 15, 22), upper = at(-13, -22, 11, 8);
   const t = towerShell('lab:pinnacle', 'The Pinnacle', shaft, 3455);
-  const glass = '#7b9c97', white = '#e8ece8';
+  const glass = '#7b9c97', white = '#e8ece8', canopy = '#eef7f5';
   const podium = at(-17, -33, 17, 33);
   t.prism(podium, -.5, 11, '#aeb6b4', '#83888a');
   for (const face of edges(podium)) strips(t, face, 1, 9.5, Math.max(2, Math.round(span(face) / (low ? 8 : 3.6))), .7, '#4f6a6c');
   bands(t, podium, 5, 11, 3, .6, white);
-  glassTower(t, low, shaft, 11, 79, glass, 4, white, .22);
+  // The tall lobby is bright after dark.
+  for (const face of edges(shaft)) lit(t, face, 0, 22, Math.max(1, Math.round(span(face) / (low ? 12 : 6))), 1, .8, '#6f8c8a', .5);
+  glassTower(t, low, shaft, 11, 84, glass, 4, white, .34);
   // The roof terrace rail, then the set-back upper floors.
-  bands(t, shaft, 80, 81.2, 2, .35, white);
-  glassTower(t, low, upper, 79, 99, '#87a7a3', 4, white, .15);
-  // The white sail: it rises off one face, curves over and cantilevers past the other.
-  const profile = [[-22, 86], [-21, 98], [-17, 107], [-10, 112.5], [0, 114.5], [10, 114.6], [21, PINNACLE_HEIGHT - .4]];
+  bands(t, shaft, 85, 86.2, 2, .35, white);
+  glassTower(t, low, upper, 84, 104, '#87a7a3', 4, white, .25);
+  // The glazed sail: low at one end, it curves up over the upper floors and cantilevers past the other.
+  const profile = [[-23, 99], [-21, 104], [-17, 108.5], [-10, 112.8], [-1, PINNACLE_HEIGHT - .4], [10, 114], [22, 112.6]];
   const p = (z: number, x: number, y: number) => { const [q] = turned([[x, z]], -29); return [q[0], y, q[1]]; };
-  const bars = low ? [-13, 11] : [-13, -7, -1, 5, 11];
+  const [left, right] = [-13.5, 11.5];
   for (let i = 0; i + 1 < profile.length; i++) {
     const [[za, ya], [zb, yb]] = [profile[i], profile[i + 1]];
-    for (const x of bars) {
-      t.body.quad(p(za, x - .35, ya), p(zb, x - .35, yb), p(zb, x + .35, yb), p(za, x + .35, ya), white);
-      t.body.quad(p(za, x + .35, ya + .4), p(zb, x + .35, yb + .4), p(zb, x - .35, yb + .4), p(za, x - .35, ya + .4), white);
+    // Glass panels, seen from above and below, floodlit at night.
+    t.lights.quad(p(za, left, ya), p(zb, left, yb), p(zb, right, yb), p(za, right, ya), canopy);
+    t.lights.quad(p(za, right, ya - .15), p(zb, right, yb - .15), p(zb, left, yb - .15), p(za, left, ya - .15), canopy);
+    // Steel ribs over the panels.
+    for (const x of low ? [left, right] : [left, -7.25, -1, 5.25, right]) {
+      t.body.quad(p(za, x - .25, ya + .12), p(zb, x - .25, yb + .12), p(zb, x + .25, yb + .12), p(za, x + .25, ya + .12), white);
     }
-    // Cross slats make the curve read as a canopy.
-    for (let k = 0; k < (low ? 1 : 3); k++) {
-      const s = k / (low ? 1 : 3), z = za + (zb - za) * s, y = ya + (yb - ya) * s + .2;
-      t.body.quad(p(z, -13.5, y), p(z + .8, -13.5, y), p(z + .8, 11.5, y), p(z, 11.5, y), white);
-      t.body.quad(p(z, 11.5, y - .1), p(z + .8, 11.5, y - .1), p(z + .8, -13.5, y - .1), p(z, -13.5, y - .1), white);
+    // The end of the upper floors follows the curve on the low side.
+    if (zb <= -10) for (const x of [-13.05, 11.05]) {
+      const inner = x < 0 ? 1 : -1;
+      t.body.tri(p(za, x, ya - .3), p(zb, x, yb - .3), p(zb, x, 99), glass);
+      t.body.tri(p(zb, x, 99), p(zb, x, yb - .3), p(za, x, ya - .3), glass);
+      t.body.tri(p(za, x + inner * .01, ya - .3), p(zb, x, 99), p(za, x, 99), glass);
+      t.body.tri(p(za, x, 99), p(zb, x, 99), p(za, x + inner * .01, ya - .3), glass);
     }
   }
   for (const x of [-12.5, 10.5]) {
-    for (const [z, y] of [[-10, 112.5], [0, 114.5], [10, 114.6]]) t.body.box(.55, y - 99, .55, p(z, x, 0)[0], (y + 99) / 2, p(z, x, 0)[2], white);
-    // Raking struts hold the overhang.
-    for (const side of [-.4, .4]) t.body.quad(p(11.5, x + side, 96), p(20, x + side, 114), p(21, x + side, 114), p(12.5, x + side, 96), white);
+    // White columns in front of the upper floors, and raking struts under the overhang.
+    for (const [z, y] of [[-10, 112.6], [-1, 114.4], [9, 113.9]]) t.body.box(.55, y - 85, .55, p(z, x, 0)[0], (y + 85) / 2, p(z, x, 0)[2], white);
+    for (const z of low ? [9] : [-1, 9]) {
+      for (const side of [-.35, .35]) {
+        t.body.quad(p(z, x + side, 100), p(z + 8, x + side, 113), p(z + 9, x + side, 113), p(z + 1, x + side, 100), white);
+        t.body.quad(p(z + 1, x + side, 100), p(z + 9, x + side, 113), p(z + 8, x + side, 113), p(z, x + side, 100), white);
+      }
+    }
   }
-  return finishTower(t, '#d9ecd9', .65);
+  return finishTower(t, '#e4f2ff', .75);
 }
 
 /** A rectangle with a bowed north end, clockwise like `rectangle`. */
@@ -268,38 +280,57 @@ export function createHuntley(low: boolean) {
   return finishTower(t, '#f6dcae', .7);
 }
 
-/** OSM way 268515257, its shallow notches kept at High. */
-const GRANDVIEW: P2[] = [[25.7, -6.9], [27.3, -3], [27.3, 2.1], [25.3, 2.1], [25.3, 9], [12.6, 10.9], [12.6, 9.2], [9.5, 9.2], [9.5, 11.4],
-  [-7.3, 11.3], [-7.3, 8.8], [-10.6, 8.8], [-10.6, 10.7], [-22.9, 9], [-23.7, 1.5], [-24.9, -4.2], [-23.1, -7.7], [-14.7, -9.5], [-14.7, -7.6],
-  [-11.6, -7.6], [-11.6, -9.3], [-3, -9.2], [-3, -6.5], [5.6, -6.4], [5.7, -8.7], [13.5, -8.7], [13.5, -6.9], [20.8, -8.7], [20.8, -6.9]];
+/** OSM way 268515257 squared off: the shallow notches are painted as bays. */
+const GRANDVIEW = rectangle(-25, -9.5, 26, 10.5);
 
 export function createGrandview(low: boolean) {
-  const plan = clockwise(low ? rectangle(-24.5, -8, 26, 10) : GRANDVIEW);
-  const t = towerShell('lab:grandview', 'The Grandview', plan, 3481);
-  const stone = '#c9ad8f', glass = '#3f4a52', trim = '#e6dccb', slab = '#8d6a55';
-  const opts = { wall: stone, glass, floor: low ? 2.8 : 3.2, bay: low ? 3 : 6, fill: .66, occupancy: .2, slab };
-  t.prism(rectangle(-28, -12, 30, 14), -.5, 7, trim, '#8d8b85');
-  for (const face of edges(rectangle(-28, -12, 30, 14))) strips(t, face, .8, 5.8, Math.max(2, Math.round(span(face) / (low ? 9 : 4.5))), .6, glass);
-  framed(t, low, plan, 7, 84, opts);
-  bands(t, plan, 83, 84.4, 2, 1.3, trim, .4);
-  // The stepped crown: shoulders, then a pair of gabled towers.
-  framed(t, low, rectangle(-17, -7, 19, 8), 84, 90, opts);
-  for (const [x0, x1] of [[-10, 0], [3, 13]]) {
-    framed(t, low, rectangle(x0, -6, x1, 7), 90, 97, { ...opts, wall: trim, slab: trim });
-    const mid = (x0 + x1) / 2;
-    for (const [z, dir] of [[7, 1], [-6, -1]]) {
-      const [l, r] = dir > 0 ? [x0, x1] : [x1, x0];
-      t.body.tri([l, 97, z], [r, 97, z], [mid, GRANDVIEW_HEIGHT, z], trim);
+  const t = towerShell('lab:grandview', 'The Grandview', GRANDVIEW, 3481);
+  const white = '#dfe0dc', charcoal = '#6d737b', glass = '#596875', roof = '#8d8b85';
+  const floor = 2.8, top = 91, rows = Math.floor((top - 7) / floor);
+  t.prism(rectangle(-27, -11, 28, 12), -.5, 7, charcoal, roof);
+  if (low) t.prism(GRANDVIEW, 7, top, white, roof);
+  else t.prism(GRANDVIEW, 7, top, white, roof, { wall: surfaces.stucco() });
+  // Across a long face: white piers, balcony stacks, dark glazed strips and a recessed middle.
+  const long: ['w' | 'b' | 'd' | 'm', number, number][] = [['w', 0, .09], ['b', .09, .19], ['d', .19, .25], ['w', .25, .36],
+    ['m', .36, .64], ['w', .64, .75], ['d', .75, .81], ['b', .81, .91], ['w', .91, 1]];
+  for (const face of edges(GRANDVIEW)) {
+    const bays: typeof long = span(face) > 30 ? long : [['w', 0, .3], ['b', .3, .7], ['w', .7, 1]];
+    for (const [kind, s0, s1] of bays) {
+      if (kind === 'w') {
+        const mid = (s0 + s1) / 2, half = .45 / span(face);
+        for (let row = 0; row < rows; row += low ? 3 : 1) patch(t, face, mid - half, mid + half, 8 + row * floor, 9.3 + row * floor, .06, glass);
+        continue;
+      }
+      patch(t, face, s0, s1, 7, kind === 'm' ? 80 : top, .05, kind === 'm' ? '#c6c8c5' : kind === 'd' ? charcoal : '#b4b8b7');
+      // A column of windows down each dark strip and behind each balcony stack.
+      if (kind !== 'm') for (let row = 0; row < rows; row += low ? 3 : 1) patch(t, face, s0 + (s1 - s0) * .18, s0 + (s1 - s0) * .82, 7.9 + row * floor, 9.3 + row * floor, .07, glass);
+      const cols = kind === 'm' ? 3 : 1;
+      for (let col = 0; col < cols; col++) {
+        const c0 = s0 + (s1 - s0) * (col + .1) / cols, c1 = s0 + (s1 - s0) * (col + .9) / cols;
+        for (let row = 0; row < rows - (kind === 'm' ? 4 : 0); row++) {
+          if (t.random() < (low ? .08 : .24)) patch(t, face, c0, c1, 7.9 + row * floor, 9.3 + row * floor, .09, glass, true);
+          // Thin dark balcony rails.
+          if (!low && kind !== 'd') patch(t, face, c0, c1, 7 + row * floor, 7.55 + row * floor, kind === 'm' ? .25 : .9, charcoal);
+        }
+      }
+      if (kind === 'm') for (const s of [s0 + (s1 - s0) / 3, s0 + (s1 - s0) * 2 / 3]) patch(t, face, s - .004, s + .004, 7, 80, .35, white);
+      // The dark strips end in little points above the roof line.
+      if (kind === 'd') t.body.tri(faceAt(face, s0, top, .05), faceAt(face, (s0 + s1) / 2, top + 3, .05), faceAt(face, s1, top, .05), charcoal);
     }
-    t.body.quad([x0, 97, 7], [mid, GRANDVIEW_HEIGHT, 7], [mid, GRANDVIEW_HEIGHT, -6], [x0, 97, -6], '#9a9a94');
-    t.body.quad([mid, GRANDVIEW_HEIGHT, 7], [x1, 97, 7], [x1, 97, -6], [mid, GRANDVIEW_HEIGHT, -6], '#9a9a94');
   }
+  // The central crown: a charcoal shaft rising from the recess, with its white cap.
+  t.prism(rectangle(-7, -10.2, 8, 11.2), 80, 97, charcoal, roof);
+  for (const face of edges(rectangle(-7, -10.2, 8, 11.2))) {
+    patch(t, face, .42, .58, 81, 95, .08, glass);
+    lit(t, face, 81, 95, 1, 5, .16, glass, .3);
+  }
+  t.prism(rectangle(-3, -6, 4, 7), 97, GRANDVIEW_HEIGHT, white, roof);
   return finishTower(t, '#f6d7a0', .7);
 }
 
 export const galleryFar = () => farTower('Gallery', '#b9c0c4', 46, 27, 90);
 export const huntleyFar = () => farTower('The Huntley Buckhead', '#c6c3b6', 46, 40, 88);
-export const grandviewFar = () => farTower('The Grandview', '#c9ad8f', 50, 19, 92);
+export const grandviewFar = () => farTower('The Grandview', '#c9cbc8', 51, 20, 92);
 
 export const ONE_ALLIANCE_HEIGHT = 94;
 

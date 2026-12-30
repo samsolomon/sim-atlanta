@@ -1,0 +1,106 @@
+# Lab: eight more Buckhead towers (Refs #1228)
+
+Branch `samsolomon/lab-towers-more`, cut from `main`. **Models lab only.** Nothing is placed in City,
+the strip or any bake, and no PR is open. "Lab approved" would not mean "placed".
+
+Code: `web/src/models/landmarks/buckhead-more.ts` (with its test) and eight entries in
+`web/src/models/landmark-scene.ts`. No new material, texture or draw: each model is the lab's usual
+body and lit-pane meshes.
+
+## Status of every target
+
+| Tower | State | Note |
+| --- | --- | --- |
+| Phipps Tower | modelled | `phipps-plaza.ts` covers One Phipps Plaza, Nobu and the fitness block, not this tower |
+| The Pinnacle | modelled | |
+| The Oaks at Buckhead | modelled | weakest footprint: see below |
+| The Grandview | modelled | repainted white and charcoal; older photos show tan |
+| The Concorde | modelled | |
+| The Huntley Buckhead | modelled | |
+| One Alliance Center | modelled | `lab-large-plain` lists it as not done (read only) |
+| Gallery | modelled | |
+
+None of the eight has stopped being a box worth modelling. Atlanta Plaza, Tower Place 100, Monarch,
+Resurgens, Park Place, Elora, 2828 Peachtree, Realm and Two and Three Alliance were left to their owners.
+
+## Triangles (the lab's counter, before shadows)
+
+| Model id | High | Low | Draws | Far form |
+| --- | --- | --- | --- | --- |
+| `phipps-tower` | 1,170 | 316 | 2 | 12 |
+| `pinnacle` | 1,184 | 404 | 2 | 12 |
+| `oaks-buckhead` | 1,761 | 538 | 2 | 12 |
+| `concorde` | 1,708 | 290 | 2 | 12 |
+| `grandview` | 2,282 | 586 | 2 | 12 |
+| `huntley` | 1,970 | 758 | 2 | 12 |
+| `one-alliance` | 1,312 | 408 | 2 | 12 |
+| `gallery` | 1,606 | 572 | 2 | 12 |
+
+The far forms (`…Far()` in the same file) are one tinted box each and are not listed in the lab.
+
+## Heights and footprints
+
+Published heights disagree. **Estimated** marks a number no source gives.
+
+| Tower | Built | Other figures | Footprint used |
+| --- | --- | --- | --- |
+| Phipps Tower | 96 m (the brief) | 486 ft on one weak source; 20 floors, 2010 | about 75 × 30 m turned 30°, **estimated** from aerial imagery (no OSM outline) |
+| The Pinnacle | 115 m (Wikipedia, to the crown) | OSM 90.1 m / 23 levels; brief 103 m | OSM way 536892782, about 65 × 34 m |
+| The Oaks | 104 m (the brief) | 30 floors, 1991/92 | 30 × 34 m with a bowed end, **estimated**: OSM 268512097 outlines the whole complex |
+| The Grandview | 102 m (CTBUH) | OSM 141.1 m / 36 levels | OSM way 268515257 squared off to 51 × 20 m |
+| The Concorde | 93.5 m (CTBUH) | OSM 121 m / 31 levels | OSM way 536721622, all its saw-tooth bays at High |
+| The Huntley | 92 m (CTBUH, itself estimated) | 27 floors | OSM way 887985369 |
+| One Alliance Center | 94 m (the brief) | OSM 116 m / 30 levels; SkyscraperPage 22 floors; architect says 20 storeys | OSM way 536707789 |
+| Gallery | 101.9 m (OSM) | 26 levels, 2007 | OSM way 267772795, simplified to two volumes |
+
+Every crown, podium height, floor height, bay width, balcony depth and roof piece is **estimated** by
+eye from the photos. Podiums are simple blocks and parking decks are left out.
+
+## Photos and sources
+
+Nothing third-party is committed. Aerial outlines were checked against
+[Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) (look only).
+
+| Tower | Day photos | Night photos |
+| --- | --- | --- |
+| Phipps Tower | [drone, 2025-10-25](https://commons.wikimedia.org/wiki/File:APhippsTowerBH2510-0375.jpg); aerial (top down); [Wikipedia](https://en.wikipedia.org/wiki/Phipps_Tower) | **none found** |
+| The Pinnacle | [drone, 2025-11-02](https://commons.wikimedia.org/wiki/File:AThePinnacleBH2511-0713.jpg); [Wikipedia](https://en.wikipedia.org/wiki/The_Pinnacle_(Atlanta)) | [2008-03-07](https://commons.wikimedia.org/wiki/File:The_Pinnacle_night,_Atlanta,_GA.jpg) |
+| The Oaks | [drone, 2025-11-02](https://commons.wikimedia.org/wiki/File:AOaksAtBH2511-0744.jpg); aerial (top down) | **none found** |
+| The Grandview | [drone, 2025-11-02](https://commons.wikimedia.org/wiki/File:ATheGrandviewBH2511-0746.jpg); older tan colours: [listing](https://www.allatlantacondos.com/grandview-buckhead-atlanta-condos/), [architect](https://sites.google.com/diap.com/diap-old/diap-projects/residential/high-density/the-grandview) | **none found** |
+| The Concorde | [drone, 2025-10-25](https://commons.wikimedia.org/wiki/File:ATheConcordeBH2510-0410.jpg); aerial (top down) | **none found** |
+| The Huntley | [listing, undated](https://www.aptamigo.com/GA/Atlanta/Apartment/the-huntley) (two exterior angles); aerial; [CTBUH](https://www.skyscrapercenter.com/building/the-huntley-buckhead/35591) | **none found** |
+| One Alliance | [drone, 2025-10-25](https://commons.wikimedia.org/wiki/File:AOneAllianceCentrBH2510-0380.jpg); aerial (top down) | **none found** |
+| Gallery | [architect, undated](https://smallwood-us.com/projects/gallery/); aerial (top down) | **none found** |
+
+Gaps against the landmark rule: only The Pinnacle has a night photo. Phipps Tower, The Oaks, The
+Concorde, One Alliance and Gallery have one street-level or drone angle each plus a top-down view.
+
+### Lighting notes
+
+- **Seen:** The Pinnacle's glazed sail and its struts are floodlit a cool white, the lobby is a tall
+  bright band, and many office floors are lit. The photo is from 2008.
+- **Estimated:** every other night render. Offices get cool or neutral panes and homes warm ones, at
+  10–35% of windows. No crown lighting was invented for the other seven.
+
+The Phipps Tower photo shows a tenant's name sign at the top. It is not the building's name, so it is
+not lettered.
+
+## Stills
+
+Lab preset `¾ front`, High, one by day and one at full night from the same camera, in
+`docs/log/lab-towers-more/<id>-d.webp` and `<id>-n.webp`. URL:
+`/models.html?v=<id>&night=0&q=high` (or `night=1`), then press `¾ front`.
+
+## Build log
+
+2026-12-30. Eight more Buckhead towers joined the Models lab, 950 to 2,300 triangles each at High and
+290 to 760 at Low, two draws apiece. The surprise was The Grandview: listing photos and the architect's
+rendering show a tan tower, and a drone photo from November 2025 shows it white with charcoal stripes.
+The first model was built tan and had to be redone. Published heights were no steadier: OSM gives The
+Grandview 141 m and The Concorde 121 m where CTBUH gives 102 m and 93.5 m. The one night photo found,
+of The Pinnacle, turned an open steel frame into a glowing glass sail.
+
+## Checks
+
+`npx vitest run src/models/` (233 tests) and `npx tsc --noEmit -p .` pass on the code head. No
+`test:perf` or timed run. City was not opened: these models are not placed there.
