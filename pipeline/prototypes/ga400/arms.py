@@ -50,6 +50,109 @@ THICK, TALL = .45, .95           # a beam's width and depth. The returns lie in 
 POST, POSTS = .8, 24             # its inner girder's columns, estimated: width, and most metres between two
 
 
+# Where a street leaves the drawn area it comes down to the ground and takes on the look of the ground paint that carries
+# on from it. Each end: the axis its edge lies across (0 is x, 1 is z), the edge, the way in, where along the edge its two
+# roadways lie, how far each tread stands above the ground just outside (measured), and the level there.
+ENDS = [(0, 1893, 1, (-10862, -10839), (.37, .48), 294.3), (0, 2150, -1, (-10950, -10927), (.31, .33), 291.8),
+        (1, -10302, -1, (2151, 2167), (.30, .31), 304.3), (1, -10510, 1, (2300, 2319), (.31, .34), 301.6)]
+DOWN, CLEAR, ASIDE = 20, .06, 40      # over this many metres, to this far above the ground, this far beside the roadways
+FADE = {0: (26, 55), 1: (0, 45)}     # lines and kerbs come up between these. Lenox Road's lines stop at the first, where it narrows
+SOFT = (28, 29, 34)                   # #5d5f66, the painted streets in tile_paving.py, as the packs hold a colour
+
+
+def blend(c):
+    """Whether a colour is asphalt on its way to SOFT. Used within DOWN of an edge and nowhere else; strip_road.py and
+    road-indices.mjs keep the same."""
+    c = np.asarray(c)
+    r, g, b = (c[..., k].astype(int) for k in range(3))
+    return (c != decks.ROAD).any(-1) & (r >= 23) & (r <= SOFT[0]) & (g-r >= 1) & (g-r <= 2) & (b-g >= 4) & (b-g <= 5)
+
+
+def grey(c):
+    """A line's colour, one step greyer where it would pass for that asphalt."""
+    c = np.array(c)
+    c[..., 2] = np.where(blend(c), c[..., 1]+3, c[..., 2])
+    return c
+
+
+def end_at(q):
+    """The street end a face lies near, in City's heights, or None."""
+    m = q.mean(0)
+    for e in ENDS:
+        axis, edge, way, along, _, level = e
+        d, o = (m[[0, 2]][axis]-edge)*way, m[[2, 0]][axis]
+        if -2 < d < FADE[axis][1]+30 and along[0]-ASIDE < o < along[1]+ASIDE and abs(m[1]+BASE-level) < 2.5:
+            return e
+
+
+def inward(e, p):
+    """Metres into the drawn area from its edge."""
+    return np.maximum((p[:, [0, 2]][:, e[0]]-e[1])*e[2], 0)
+
+
+def slit(t, s):
+    """A triangle cut where s is 0."""
+    if (s > -.05).all() or (s < .05).all():
+        return [t]
+    out = []
+    for side in (1, -1):
+        ring = []
+        for i in range(3):
+            j = (i+1) % 3
+            if s[i]*side >= 0:
+                ring.append(t[i])
+            if s[i]*s[j] < 0:
+                a, b = (i, j) if s[i] < s[j] else (j, i)        # the same way round for both sides
+                ring.append(t[a]+(t[b]-t[a])*s[a]/(s[a]-s[b]))
+        out += [np.array([ring[0], ring[k], ring[k+1]]) for k in range(1, len(ring)-1)]
+    return out
+
+
+def lowered(e, x, z, over=0):
+    """How far down a point comes near an edge, `over` metres more for what stands on the road."""
+    p = np.array([[x, 0, z]])
+    return float((np.clip(1-inward(e, p)/DOWN, 0, 1)*(np.interp((z, x)[e[0]], e[3], e[4])-CLEAR+over))[0])
+
+
+def run_out(faces):
+    """Brings each street down to the ground before the edge. Heights go by place alone, so no gap opens."""
+    out = []
+    for q, col in faces:
+        e = end_at(q)
+        if e is None:
+            out.append((q, col))
+            continue
+        flat = lambda t: abs(np.cross(t[1]-t[0], t[2]-t[0])[1]) > .8*np.linalg.norm(np.cross(t[1]-t[0], t[2]-t[0]))
+        lined = tuple(col) in (decks.WHITE, decks.YELLOW) or tuple(col) == decks.CONCRETE and flat(q)
+        some = [q] if len(q) == 3 else [q[[0, 1, 2]], q[[0, 2, 3]]]
+        for at in (DOWN, FADE[e[0]][1]) if lined else (DOWN,):
+            some = [p for t in some for p in slit(t, inward(e, t)-at)]
+        for t in some:
+            t = t.copy()
+            near = np.clip(1-inward(e, t)/DOWN, 0, 1)
+            lip = np.interp(t[:, [2, 0]][:, e[0]], e[3], e[4])
+            # A sidewalk and the top of its kerb come down on the road as well.
+            over = np.ones(3) if tuple(col) == decks.WALK else (t[:, 1] > t[:, 1].mean()) if tuple(col) == decks.CONCRETE and not flat(t) else np.zeros(3)
+            t[:, 1] -= near*(lip-CLEAR+over*decks.KERB)
+            out.append((t, col))
+    return out
+
+
+def tones(p, col, up):
+    """Colours of a face's corners: near an edge the road turns into its paint, and its lines and kerbs into the road."""
+    plain = np.tile(col, (len(p), 1))
+    if not up or tuple(col) not in (decks.ROAD, decks.WHITE, decks.YELLOW, decks.CONCRETE) or (e := end_at(p)) is None:
+        return plain
+    eye = lambda a, b, t: np.rint(((1-t)*(np.array(a)/255)**(1/2.2)+t*(np.array(b)/255)**(1/2.2))**2.2*255).astype(int)
+    d = inward(e, p)[:, None]
+    road = eye(SOFT, decks.ROAD, np.clip(d/DOWN, 0, 1))
+    if tuple(col) == decks.ROAD:
+        return road
+    a, b = FADE[e[0]]
+    t = np.clip((d-a)/(b-a), 0, 1)
+    return grey(eye(road, plain, t*t*(3-2*t)))
+
+
 def right(way):
     return np.c_[-way[:, 1], way[:, 0]]
 
