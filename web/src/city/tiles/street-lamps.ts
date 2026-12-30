@@ -17,6 +17,7 @@ import spots from './street-spots.json';
  */
 type Lamp = readonly [number, number, number];
 type Head = readonly [number, number, number, number];
+export type TrafficHeads = ReadonlyMap<string,readonly {heading:number; key:string; axis:0|1; protected?:boolean}[]>;
 export interface StreetSpots {
   lamps: Lamp[];
   signals: { key: string; heads: Head[] }[];
@@ -99,6 +100,12 @@ export class StreetLamps {
   private readonly style;
   private readonly base;
   private readonly index;
+  private controlled?: TrafficHeads;
+  excludeTrafficHeads(keys: TrafficHeads) {
+    this.controlled = keys;
+    this.at = undefined;
+  }
+
   private heads: { first: number; key: string; axis: 0 | 1; shown: string }[] = [];
   private lit: number[] = [];
   private night = 0;
@@ -171,9 +178,23 @@ export class StreetLamps {
       add(this.t.post, u, y, w, a);
       this.lit.push(add(this.t.lamp, u, y, w, a));
     }
-    const heads = this.source.signals.flatMap(c => c.heads.map(head => ({ head, key: c.key })));
-    this.heads = this.nearest(heads, h => [h.head[0], h.head[1]], x, z, cap.heads).map(({ item: { head, key }, y }) => {
-      const [u, w, a, axis] = head;
+    const heads = this.source.signals.flatMap(c => {
+      const group = this.controlled?.get(c.key);
+      return c.heads.flatMap(head => {
+        if (!group?.length) return [{head, key:c.key, axis:head[3]}];
+        // Same 45 degree approach tolerance as the scenery generator.
+        // A crossing street without a traffic lane keeps its own lantern.
+        const angle = (a:number) => Math.abs((a-head[2]+540)%360-180);
+        // A protected clock assigns every green to a specific arm. No spare
+        // scenery face can safely run on the generic two-axis cycle.
+        if (group.some(h => h.protected || angle(h.heading)<45)) return [];
+        const ref = group[0];
+        const axis = angle(ref.heading)>135 ? ref.axis : 1-ref.axis;
+        return [{head, key:ref.key, axis}];
+      });
+    });
+    this.heads = this.nearest(heads, h => [h.head[0], h.head[1]], x, z, cap.heads).map(({ item: { head, key, axis }, y }) => {
+      const [u, w, a] = head;
       add(this.t.mast, u, y, w, a);
       add(this.t.housing, u, y, w, a);
       return { first: add(this.t.head, u, y, w, a), key, axis: axis as 0 | 1, shown: 'red' };

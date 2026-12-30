@@ -18,6 +18,7 @@ export function reserveStreet(ledger: Selection, near: boolean) {
 export interface StreetPlan {
   courses: TrafficCourse[];
   compactFleet?: boolean;
+  headsChanged?(active: readonly TrafficCourse[]): void;
   mastAt?(signal: CourseSignal): [number,number] | null;
   seed: number;
   ratio: number;

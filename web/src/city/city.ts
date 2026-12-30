@@ -1650,15 +1650,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     camera, changed: () => { renderer.shadowMap.needsUpdate = true; },
   };
   const controls = new OrbitControls(camera, renderer.domElement);
-  // Keep the experiment opt-in until the Low handover and Lenox swap land.
-  if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ &&
-      bridge && query.get('groundTraffic') === '1') {
-    const { groundPlan } = await import('./tiles/ground-traffic');
+  // Buckhead High opens with through traffic. Camera comparisons can
+  // still disable the fleet. Low awaits separate admission.
+  if (__CITY_STRIP__ && bridge && trafficOptions && quality === 'high' &&
+      !(typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && query.get('groundTraffic') === '0')) {
+    const { groundPlan, controlledSpots } = await import('./tiles/ground-traffic');
     bridge.streets.midtown = groundPlan(quality, {
       target: () => controls.target,
       revision: () => bridge.streetHeight.revision,
       height: (x,z) => bridge.streetHeight.at(x,z,'ground'),
     });
+    bridge.streets.midtown.headsChanged = courses => bridge.runtime.excludeTrafficHeads(controlledSpots(courses));
   }
   controls.enableDamping = true;
   controls.dampingFactor = DAMPING_PER_60HZ_FRAME;

@@ -8,7 +8,7 @@ import { railCut } from './north-track';
 import { yieldArmourCoarse } from './armour-ground';
 import { NearTrees, readGrove, treeCap, treeCost, type Grove } from './near-trees';
 import { decodeStyles } from './paint';
-import { StreetLamps, streetLampCost } from './street-lamps';
+import { StreetLamps, streetLampCost, type TrafficHeads } from './street-lamps';
 import { RailArea } from './rail-area';
 import { farCrownDay } from '../../landscape/far-crown';
 import { circleRecords, replayBytes, type Reload } from './crowns';
@@ -99,6 +99,11 @@ export class StripRuntime {
     this.atlas?.skyline.setDay(this.day);
   }
   private street?: StreetLamps;
+  private trafficHeads?: TrafficHeads;
+  excludeTrafficHeads(keys: TrafficHeads) {
+    this.trafficHeads = keys;
+    this.street?.excludeTrafficHeads(keys);
+  }
   /** Lamps and signals follow the camera target, and signal heads the scene clock. */
   updateStreet(x: number, z: number, clockMs: number, night = 0) {
     this.street?.update(x,z,(clockMs-Date.UTC(2026,0,1))/1000,night);
@@ -497,6 +502,7 @@ export class StripRuntime {
           }
           if (lit) {
             street = new StreetLamps(tier,this.host.masses,areas);
+            if (this.trafficHeads) street.excludeTrafficHeads(this.trafficHeads);
             group.add(street.mesh);
             this.street = street;
           }

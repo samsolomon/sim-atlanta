@@ -725,6 +725,8 @@ export class RoadTraffic {
       this.disposeHeads(old);
     }
     const active = this.buildHeads(street.courses,street);
+    // Only replace scenery on approaches whose stop and mast both seated.
+    if (allowStreet) street.headsChanged?.(active);
     let i=0;
     for (const course of this.streetLanes!) {
       const signals = active[i++].signals;
@@ -1008,7 +1010,8 @@ export class RoadTraffic {
     for (const { mesh, signals, last } of this.heads) {
       let changed = false;
       for (let i = 0; i < signals.length; i++) {
-        const phase = signalPhase(signals[i].key, signals[i].axis, seconds);
+        const phase = allowStreet && signals[i].clock ? signals[i].clock!.phase(seconds)
+          : signalPhase(signals[i].key, signals[i].axis, seconds);
         const k = phase === 'red' ? 0 : phase === 'amber' ? 1 : 2;
         if (last[i] === k) continue;
         last[i] = k;
@@ -1213,7 +1216,7 @@ export class RoadTraffic {
     const rushHour = localTime.weekend ? -24 : localTime.hour + (clockMs % 60000) / 3600000;
     const seconds = (clockMs - Date.UTC(2026, 0, 1)) / 1000;
     for (const { mesh, signals } of this.heads) {
-      signals.forEach((sig, i) => mesh.setColorAt(i, LAMP[signalPhase(sig.key, sig.axis, seconds)]));
+      signals.forEach((sig, i) => mesh.setColorAt(i, LAMP[allowStreet && sig.clock ? sig.clock.phase(seconds) : signalPhase(sig.key, sig.axis, seconds)]));
       mesh.instanceColor!.needsUpdate = true;
     }
     const box = this.opts.city.bounds;

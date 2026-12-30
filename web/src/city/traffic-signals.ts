@@ -3,6 +3,8 @@ import { junctionStop } from '../terrain/junction-markings';
 import type { VRoad } from '../vignette/world';
 import { hashStr, type Line, type P2 } from '../vignette/geom';
 
+declare const __CITY_STRIP__: boolean;
+
 /** Signal timing shared by every City traffic layer, matching the vignette's: an 84 s cycle,
  * 38 s green and 4 s amber per axis, the two axes half a cycle apart. Locations are mapped
  * (OSM highway=traffic_signals); cycle, split and offsets are illustrative. */
@@ -16,7 +18,10 @@ const QUEUE_GAP_M = 2;
 
 export type SignalPhase = 'green' | 'amber' | 'red';
 /** A stop line on one traffic course: its chainage, controller and phase group. */
-export interface CourseSignal { s: number; key: string; axis: 0 | 1 }
+export interface CourseSignal {
+  s: number; key: string; axis: 0 | 1;
+  clock?: { phase(t:number): SignalPhase; next(t:number): number };
+}
 export interface SignalCluster { key: string; x: number; z: number }
 
 const offsets = new Map<string, number>();
@@ -188,7 +193,8 @@ function signalPass(signals: readonly CourseSignal[], length: number, speed: num
     let back = 0, lastLeave = -Infinity, lastClear = -Infinity, lastStop = 0, leaderHalf = 0;
     for (let q = 0; q < n; q++) {
       const i = order[q];
-      const green = nextGreen(sig.key, sig.axis, arrive[i]);
+      const green = (__CITY_STRIP__ || import.meta.env.MODE === 'test') && sig.clock
+        ? sig.clock.next(arrive[i]) : nextGreen(sig.key, sig.axis, arrive[i]);
       const half = trips[i].length / 2;
       // Times are for car centres at the line, so a follower may cross only once the leader's
       // centre has passed it by both half lengths and the gap.
@@ -201,7 +207,9 @@ function signalPass(signals: readonly CourseSignal[], length: number, speed: num
         if (red || held > arrive[i]) {
           // A queue at the light: front bumper to the line, then 2 m behind each car ahead.
           stopAt = sig.s - half - back;
-          leave = nextGreen(sig.key, sig.axis, Math.max(green, held, lastLeave + HEADWAY_S));
+          leave = (__CITY_STRIP__ || import.meta.env.MODE === 'test') && sig.clock
+            ? sig.clock.next(Math.max(green, held, lastLeave + HEADWAY_S))
+            : nextGreen(sig.key, sig.axis, Math.max(green, held, lastLeave + HEADWAY_S));
         } else {
           // Green, but the car ahead is still pulling away: wait right behind it.
           const ahead = lastStop + Math.max(0, arrive[i] - lastLeave) * speed;
