@@ -1,8 +1,7 @@
 import { Line, type P2 } from '../../vignette/geom';
 import type { TrafficCourse } from '../road-traffic';
-import { SIGNAL_MAX_WAIT_S, type CourseSignal } from '../traffic-signals';
+import { SIGNAL_MAX_WAIT_S, withSignals, type CourseSignal } from '../traffic-signals';
 import { distToLine } from '../line-distance';
-import { arterialTurns } from '../arterial-turns';
 import { arterialTrafficRoutes, type ArterialCorridor } from '../arterial-traffic-routes';
 import { streetBounds, streetPlan, type StreetPlan } from './street';
 import type { Tier } from './selection';
@@ -58,7 +57,7 @@ export function groundCorridors(): ArterialCorridor[] {
 }
 
 // Mapped arms of one crossing on opposite carriageways. Keep the original
-// stop geometry, including turns, and share only the clock. Nearby staggered
+// stop geometry and share only the clock. Nearby staggered
 // side streets (e.g. Darlington and East Wesley) remain independent.
 function dividedJunctions(courses: TrafficCourse[]) {
   const clocks = new Map([
@@ -69,8 +68,6 @@ function dividedJunctions(courses: TrafficCourse[]) {
     ['2748,-10767','2737,-10723'],   // Peachtree across divided Lenox
   ]);
   for (const course of courses) {
-    const turn = course.turnSignal;
-    if (turn) turn.key = clocks.get(turn.key) ?? turn.key;
     // A through movement may meet both signal clusters. Stop only on
     // entry, never twice in the same intersection.
     const seen = new Set<string>();
@@ -146,20 +143,33 @@ export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'targe
   // The Midtown join is a later pass. Until then dissolve at the board
   // edge too, since the host clipping planes do not own these cars.
   for (const c of courses) if (!c.closed) c.fadeStartM = c.fadeEndM = Math.min(12,c.line.length/4);
-  // Turns resolve the same directed road objects as the straight approaches.
+  // Keep the opening deal identical to the tested through fleet. These
+  // directed approaches previously assigned 15% of demand to turns. Keep
+  // that share offstage without building turn paths or independent queues.
   const through = ordered.map(c => c.course);
   const movements = tier === 'high'
-    ? arterialTurns(through, roads, archive.signals.map(([,x,z]) => [x,z]))
+    ? withSignals(through, archive.signals.map(([,x,z]) => [x,z]))
     : through;
-  if (tier === 'high') dividedJunctions(movements);
-  // The southbound Roswell and Peachtree arms share a green and converge
-  // near West Paces. Queue Roswell farther up its own approach so the
-  // Peachtree queue clears the fork before Roswell reaches it.
+  if (tier === 'high') {
+    // Rounded lane starts distinguish opposite directions on the same road.
+    const splitStarts = new Set([
+      '2880,-7953', // Sidney Marcus
+      '237,-7107','1865,-9996','1611,-9784','2324,-10516', // Peachtree
+      '2285,-7074','825,-11164', // Piedmont
+      '3060,-10185','1887,-10859','2603,-10852', // Lenox
+      '-1000,-10179','823,-11184', // West Paces and Roswell
+    ]);
+    for (const c of movements) {
+      const [x,z]=c.line.pts[0];
+      if (splitStarts.has(Math.round(x)+','+Math.round(z))) c.dailyFlow *= .85;
+    }
+    dividedJunctions(movements);
+  }
+  // Queue Roswell farther up its own approach, clear of Peachtree.
   for (const course of movements) {
     if (course.roads[0].name !== 'Roswell Road') continue;
     for (const signal of course.signals ?? []) if (signal.key === '1082,-9509') {
       signal.s -= 14;
-      if (course.turnSignal?.key === signal.key) course.turnSignal.s = signal.s;
     }
   }
   for (const course of movements) for (const signal of course.signals ?? []) {
