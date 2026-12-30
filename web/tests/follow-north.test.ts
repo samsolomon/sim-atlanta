@@ -23,7 +23,7 @@ const staged = railBrowserInputs('r16', chrome);
 const friday = staged ? ordinaryDay(stagedServices()) : 0;
 const at = (seconds: number) => (staged ? atlanta(friday, `13:49:${seconds}`).toISOString() : '');
 
-const page = `
+const page = (second: number) => `
   const until = async (what, test, ms) => {
     for (const end = Date.now() + ms; Date.now() < end; await new Promise(r => setTimeout(r, 100)))
       if (await test()) return;
@@ -48,22 +48,39 @@ const page = `
       jump('${at(33)}');
       await until('R16 to be asked for', held, 20000);
       seen.askedShortOfTheRow = !r16() && status() === 'following';
-      jump('${at(55)}');
+      await frames(30);
+      const target = window.__cityDev.controls.target;
+      const before = target.clone();
+      jump('${at(second)}');
       // Frames for the follow to judge the new position, and time for the card to say so.
       await frames(30);
       await new Promise(r => setTimeout(r, 1500));
       seen.insideWhileLoading = { mounted: r16(), status: status() };
+      // At :53 the last car still supplies an aim. At :55 it is gone.
+      seen.held = target.distanceTo(before) < 1;
+      const last = target.clone();
+      const previous = last.clone();
+      let largest = 0;
+      let recording = true;
+      function measure() {
+        largest = Math.max(largest, previous.distanceTo(target));
+        previous.copy(target);
+        if (recording) requestAnimationFrame(measure);
+      }
+      measure();
       await fetch('/__release');
       await until('R16 to mount', r16, 40000);
       await frames(30);
       seen.afterMount = status();
+      recording = false;
+      seen.paced = target.z < last.z && largest < 6;
     } catch (e) { seen.error = String(e); }
     await fetch('/__follow-result', { method: 'POST', body: JSON.stringify(seen) });
   }
   check();
 `;
 
-it.skipIf(!chrome || !staged)('keeps following a train that crosses into R16 while the row loads', async () => {
+it.skipIf(!chrome || !staged).each([53, 55])('paces Follow when R16 arrives at 13:49:%i', async second => {
   const dir = mkdtempSync(join(tmpdir(), 'follow-north-'));
   let report: (value: string) => void;
   const result = new Promise<string>(resolve => { report = resolve; });
@@ -75,7 +92,7 @@ it.skipIf(!chrome || !staged)('keeps following a train that crosses into R16 whi
     plugins: [{
       name: 'follow-north-test',
       transformIndexHtml() {
-        return [{ tag: 'script', attrs: { type: 'module' }, children: page }];
+        return [{ tag: 'script', attrs: { type: 'module' }, children: page(second) }];
       },
       configureServer(dev) {
         dev.middlewares.use((req, res: ServerResponse, next) => {
@@ -112,6 +129,7 @@ it.skipIf(!chrome || !staged)('keeps following a train that crosses into R16 whi
       movingWhileFollowing: true,
       askedShortOfTheRow: true,
       insideWhileLoading: { mounted: false, status: 'following' },
+      held: second === 55, paced: true,
       afterMount: 'following',
     });
   } finally {

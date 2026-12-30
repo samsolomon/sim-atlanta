@@ -1,3 +1,4 @@
+import { FollowHold } from './follow-hold';
 import { cullRowBatches } from '../square-board/brookwood-cull';
 import { StripOpening } from './tiles/opening';
 import { StripCamera, type StripHost } from './strip-camera';
@@ -342,6 +343,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   clockMs: () => number;
   /** The clock is stopped, so the view is a still: no lightning. */
   clockPaused?: () => boolean;
+  clockSpeed?: () => number;
   /** The clock is the real present (live vehicles may show). */
   clockLive?: () => boolean;
   /** The storm came from a live reading that has since aged out: no lightning from it. */
@@ -2308,6 +2310,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   const adapter: StripHost | undefined = __CITY_STRIP__ ? bridge ?? (window as Window & { strip?: StripHost }).strip : undefined;
   const stripCamera = __CITY_STRIP__ && adapter && (!adapter.scene || adapter.scene === scene) ? new StripCamera(adapter) : undefined;
+  const followHold = new FollowHold();
+  let followedWithoutR16 = false;
+  const inR16 = (p: { x: number; z: number }) => {
+    const r = square?.boardBounds.r16;
+    return !!r && p.z >= r.minZ && p.z <= r.maxZ && p.x >= r.minX && p.x <= r.maxX;
+  };
   const onFarR16 = (x: number, z: number) => {
     const r = square?.boardBounds.r16;
     return stripCamera && r && z >= r.minZ && z <= r.maxZ && x >= r.minX && x <= r.maxX && eastFar?.shows('r16');
@@ -3379,6 +3387,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     if (ghostsLive) xrayOthers(xray, states);
     else xraySelf.length = 0;
+    // Pair wall time with the simulation sample. The RAF timestamp predates
+    // row work, which can otherwise look like a time seek at 30×.
+    const followWall = options.follow?.active ? performance.now() : ts;
     const sceneTime = options.clockMs();
     if (setRegalClock(sceneTime)) nightDirty = true; // applied next frame
     if (__CITY_STRIP__) bridge?.way?.advanceArmour(sceneTime);
@@ -3408,7 +3419,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // Per mounted area, so a failed row counts as off the board. A row still on its way to the
       // vehicle keeps the trip, as the east board does.
       const rects = Array.from(mosaic.areas.values(), a => a.bounds);
-      followBounds = p => rects.some(r => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ) || mosaic.pending(p);
+      followBounds = p => rects.some(r => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ) ||
+        mosaic.pending(p, options.follow?.framingRequested);
       if (__CITY_STRIP__ && stripCamera) {
         const mounted = followBounds;
         followBounds = p => mounted(p) || stripCamera.contains(p) || !!onFarR16(p.x, p.z);
@@ -3418,7 +3430,24 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (!eastFailed && !eastRailFailed && !eastRail && (eastLoading || east)) followBounds = { ...b, maxX: eastBounds.maxX };
     }
     const frameFromPreset = options.follow?.framingRequested;
-    const focus = waitForStrip ? undefined : options.follow?.frame(fix, followBounds, ts, !!motionPreference?.matches, controls.target);
+    let focus = waitForStrip ? undefined : options.follow?.frame(fix, followBounds, ts, !!motionPreference?.matches, controls.target);
+    const r16Mounted = mosaic?.areas.has('r16');
+    if (!options.follow?.active) followHold.reset();
+    else if (focus && mosaic) {
+      // A pending car is a valid Follow fix, but its ground may still be
+      // missing. Never pass that aim to the nearest-edge orbit clamp.
+      const point = inR16(focus) ? pointOnBoard(focus.x, focus.z) : focus;
+      const waiting = point.x !== focus.x || point.z !== focus.z;
+      // Detail can arrive while the last car still provides a valid aim
+      // south of the seam. Pace the change to the newly visible lead car
+      // even if the orbit clamp never had to hold a missing ground point.
+      if (followedWithoutR16 && r16Mounted && inR16(focus) && !frameFromPreset &&
+          Math.hypot(focus.x - controls.target.x, focus.z - controls.target.z) > 8) {
+        followHold.hold(followWall, sceneTime);
+      }
+      focus = followHold.frame(controls.target, focus, followWall, sceneTime, waiting, !!frameFromPreset, options.follow, options.clockSpeed?.());
+    }
+    followedWithoutR16 = !!options.follow?.active && followed?.kind === 'train' && !r16Mounted;
     if (focus) {
       glideTo = null;
       // An area that finishes loading must not pull the camera back to a remembered point.
