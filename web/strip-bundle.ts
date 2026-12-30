@@ -4,7 +4,7 @@ import { LINDBERGH } from './src/sched/lindbergh-terminal';
 import { TURNBACK_ID_MARKER } from './src/sched/turnback';
 
 type Output = { fileName: string } & (
-  | { type: 'chunk'; modules: Record<string, { renderedLength: number }>; code?: string }
+  | { type: 'chunk'; isDynamicEntry?: boolean; imports?: string[]; modules: Record<string, { renderedLength: number }>; code?: string }
   | { type: 'asset'; source: string | Uint8Array }
 );
 
@@ -29,10 +29,26 @@ const markers = new RegExp(names.map(name => name.replace(/[.*+?^${}()|[\]\\]/g,
 
 export function stripLeaks(outputs: Output[], deckOn = false) {
   const leaks: string[] = [];
+  // Models may still use the Buckhead landmarks. Follow static dependencies
+  // from City, including shared chunks Rollup extracted for the lab.
+  const chunks = new Map(outputs.flatMap(out => out.type === 'chunk' ? [[out.fileName, out] as const] : []));
+  const city = new Set<string>();
+  for (const [file, chunk] of chunks)
+    if (Object.keys(chunk.modules).some(id => id.replaceAll('\\', '/').endsWith('/src/city/city.ts'))) city.add(file);
+  for (const file of city) for (const dep of chunks.get(file)?.imports ?? []) city.add(dep);
+  // East S1 is visible without the strip. Only its lazy entry may carry
+  // the viaduct builder and packed mesh, never sections or a shared import.
+  const eager = new Set(outputs.flatMap(out => out.type === 'chunk' ? out.imports ?? [] : []));
   for (const out of outputs) {
     if (out.type === 'chunk') {
       for (const [id, mod] of Object.entries(out.modules)) {
         const path = id.replaceAll('\\', '/');
+        if (mod.renderedLength && city.has(out.fileName) &&
+            /\/src\/models\/landmarks\/(?:armour-.*|lenox-square|phipps-plaza|mall-kit|buckhead-.*)\.ts$/.test(path))
+          leaks.push(`${out.fileName} loads ${path.slice(path.lastIndexOf('src/'))} with City`);
+        if (mod.renderedLength && /\/src\/terrain\/i85-viaduct\.(ts|json)$/.test(path) &&
+            (!out.isDynamicEntry || eager.has(out.fileName)))
+          leaks.push(`${out.fileName} eagerly renders ${path.slice(path.lastIndexOf('src/'))}`);
         if (mod.renderedLength && (stripModule.test(path) || (!deckOn && deckModule.test(path))))
           leaks.push(`${out.fileName} renders ${path.slice(path.lastIndexOf('src/'))} (${mod.renderedLength} chars)`);
       }

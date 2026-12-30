@@ -81,6 +81,26 @@ it('drops a prefetch the camera stopped heading for before its turn, quietly', a
   expect(failures).toEqual([]);
 });
 
+it('retries East S1 after a module download TypeError when the notice is used', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  const failures: Section[] = [];
+  mosaic.patches.set('north-band', { dispose() {} } as TrafficArea);
+  mosaic.areas.set('brookwood-station', {} as TrafficArea);
+  mosaic.approach(2500, -6100, 'low', new AbortController().signal, () => {}, d => failures.push(d));
+  await settled();
+  builds[0].settle(new TypeError('Failed to fetch module'));
+  await settled();
+  expect(failures).toEqual(['east-s1']);
+  mosaic.retryFailed();
+  expect(asked()).toEqual(['east-s1', 'east-s1']);
+  await settled();
+  builds[1].settle();
+  await mosaic.idle();
+  expect(mosaic.patches.has('east-s1')).toBe(true);
+  mosaic.dispose();
+});
+
 it('leaves a failed prefetch without a notice, and loads it when the camera arrives', async () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
   const { mosaic, failures, at, panSouth } = stage();

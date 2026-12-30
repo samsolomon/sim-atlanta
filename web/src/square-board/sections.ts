@@ -35,7 +35,6 @@ import { parkTavernBuildings, parkTavernFinish, parkTavernId, parkTavernPools } 
 import { capitolTunnel, capitolTunnelGround, capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { eastLandingYields } from '../../../pipeline/prototypes/highway-four-ground/landing';
 import { eastHighwayApproaches, eastLandingTriangles } from '../../../pipeline/prototypes/highway-four/east';
-import { i85Viaduct } from '../terrain/i85-viaduct';
 import { addTeeMarkers, golfFlags } from '../terrain/golf';
 import { northeastTrailStudy } from '../city/northeast-trail-study';
 import { eastPortalBank } from '../../../pipeline/prototypes/i85-openings/rear-bank';
@@ -410,8 +409,10 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
   const own = { ms: 0 };
   // One watch for the section's files: a byte of any of them counts as progress for all.
   const watch = new ReadWatch(signal);
-  const [patches] = await Promise.all([
+  // East S1 also draws the viaduct with the strip off. Load its mesh only with that row.
+  const [patches, viaduct] = await Promise.all([
     Promise.all(ids.map(id => readPatch(id, quality, signal, watch, budget, options?.dataRoot, options?.brookwood, options?.turn, own))),
+    direction === 'east-s1' ? import('../terrain/i85-viaduct') : undefined,
     // Neighbourhood outlines, for the rollout's Ansley Park rules (failures leave them off, a stalled read included).
     Promise.resolve().then(() => loadPlaces((options?.dataRoot ?? '/data') + '/ga/neighborhoods.json')).catch(() => undefined),
   ]);
@@ -456,7 +457,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>, 
         id === 'south-band' ? southConnectorTransport(context) :
         id === 'brookwood-south' || id === 'midtown-upper' ? seventeenthAccess(auburnTransport(context)) : auburnTransport(context);
       const freeway = id in rowBounds ? northFreeway(midtownConnectorDecks(contextWithDecks)) : contextWithDecks;
-      const mapped = id === "r16" ? eastHighwayApproaches(freeway) : id === "east-s1" ? i85Viaduct(freeway) : freeway;
+      const mapped = id === "r16" ? eastHighwayApproaches(freeway) : viaduct ? viaduct.i85Viaduct(freeway) : freeway;
       // A row standing free of its parent has no mounted half to match: its buildings keep their own floors against the parent's white.
       // Every board it joins that is in: S7 matches the north band and Midtown south.
       const joined = (isWhiteRow(id) ? neighbors[id] : []).reduce((own, other) => {
