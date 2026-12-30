@@ -21,6 +21,13 @@ Add `&q=low` for Low and `&night=1` for night. `/?view=models&v=<id>` opens the 
 ### Elora at Buckhead · `?v=elora`
 ![Elora](../log/lab-towers-resi/elora.webp)
 
+Elora's opening view is now matched to the street photo (camera bearing 105°, near ground level).
+The sheet above uses the Lab's standard sun, which is southwest, so both visible faces are in shade
+and read grey. The sheet below is the same camera with the sun temporarily moved to east-southeast,
+as in the photo. That sun move is not committed; only the model and the camera are.
+
+![Elora photo-matched](../log/lab-towers-resi/elora-photo-match.webp)
+
 ### 2828 Peachtree · `?v=2828-peachtree`
 ![2828 Peachtree](../log/lab-towers-resi/2828-peachtree.webp)
 
@@ -91,8 +98,8 @@ committed. No Street View was used.
 
 - Which real compass direction each facade faces was not checked against imagery. Elora's blade
   end and Realm's entrance front matter most.
-- Elora's plan may overhang the outline by about 3 m at its east corner. Its white walls and blade
-  read grey from the opening view, where they are in shade; the photo is brighter.
+- Elora's plan may overhang the outline by about 3 m at its east corner. Its white walls read
+  grey under the Lab's standard sun; see the photo-matched sheet.
 - Realm's atrium bows a few metres past the outline's long face.
 - 2828's OSM way is tagged `building=house`, so check how the bake classes it.
 - `landmark-scene.ts` gained four entries and a small `wideViews` helper (Realm's podium is wider
