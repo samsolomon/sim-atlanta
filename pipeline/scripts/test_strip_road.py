@@ -15,6 +15,14 @@ from tile_finish import FLAT, linear
 
 
 class RoadOverlayTest(unittest.TestCase):
+    def test_seat_packet_keeps_plain_only_squares_and_offsets_shared_layers(self):
+        from strip_road import seat_packet
+        deck = dict(vertices=[[1], [2], [3]], indices=[0, 1, 2])
+        self.assertEqual(seat_packet(None, deck), deck)
+        other = dict(vertices=[[4], [5], [6]], indices=[2, 1, 0])
+        self.assertEqual(seat_packet(deck, other), dict(
+            vertices=deck['vertices'] + other['vertices'], indices=[0, 1, 2, 5, 4, 3]))
+
     def test_roof_crosses_chart_boundary(self):
         ring = [[u, 7, v] for u, v in [(95, 5), (110, 5), (110, 18), (95, 18)]]
         roofs = [[ring, 0, [0]*3+linear(FLAT[0]), [], 0]]

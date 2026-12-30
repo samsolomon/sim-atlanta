@@ -233,7 +233,7 @@ def cut(row, sharp, coarse, part, rails, also=None):
     local = (pts-(x, z))/5
     valid = ((local >= 0) & (local <= (cols-1, 160))).all(1)
     rails = local[valid], levels[valid]*4
-    tread = surface(part)
+    tread = surface(part) if part else np.empty((0, 3, 3))
     p = coarse['p'].reshape(-1, 3).astype(int)
     ids = set((p[:, 0]//200 + cols*(p[:, 2]//200)).tolist())
     y = sharp['p'][1::3].astype(float)
@@ -250,14 +250,15 @@ def cut(row, sharp, coarse, part, rails, also=None):
                 break
             tread, also, sink = np.concatenate([tread, surface(also)]), None, True
             continue
-        cell = np.clip(np.floor(q).astype(int), 0, (cols-2, 159))
-        more = set(((cell[:, 0]+cols*cell[:, 1])[:, None]+[0, 1, cols, cols+1]).ravel()) - ids
         inside = ((order % cols > 0) & (order % cols < cols-1) & (order // cols > 0) & (order // cols < 160))
-        if not more or sink and ((w*inside[corners]).sum(1) > .2).all():
+        weight = w*inside[corners]
+        # A rim conflict must not refine every interior cell along a second road.
+        # Keep all points in the final height solve, even when only one needs more nodes.
+        refine = q[weight.sum(1) <= .2] if sink else q
+        cell = np.clip(np.floor(refine).astype(int), 0, (cols-2, 159))
+        more = set(((cell[:, 0]+cols*cell[:, 1])[:, None]+[0, 1, cols, cols+1]).ravel()) - ids
+        if not more:
             # Only lower interior nodes. Never open a seam at a shared edge.
-            free = ((order % cols > 0) & (order % cols < cols-1) &
-                    (order // cols > 0) & (order // cols < 160))
-            weight = w*free[corners]
             if (weight.sum(1) < 1e-6).any():
                 raise ValueError((row['key'], q[weight.sum(1)<1e-6][:6],over[weight.sum(1)<1e-6][:6]))
             drop = np.zeros(len(h))
@@ -419,7 +420,17 @@ def check_ground(strip, parts, read):
                 raise ValueError('Unseated road ' + name + ' ' + row['key'])
 
 
-def bake(root, old, new, world, plain=None):
+def seat_packet(*layers):
+    """Combine the surfaces a cell must clear, irrespective of which detail layer is visible."""
+    vertices, indices = [], []
+    for layer in layers:
+        if layer:
+            indices.extend(i+len(vertices) for i in layer['indices'])
+            vertices.extend(layer['vertices'])
+    return dict(vertices=vertices, indices=indices)
+
+
+def bake(root, old, new, world, plain=None, sharp_roads=None):
     folder = root/'strip/v1'
     pin = json.loads((root/'pin.json').read_bytes())
 
@@ -459,22 +470,28 @@ def bake(root, old, new, world, plain=None):
         raise ValueError('Plain deck outside strip')
     if plain:
         plain_paint(strip, plain, read, put)
-    # The ground gives way to the plain road as it does to GA 400.
-    seats = [part if key not in deck else dict(
-        vertices=part['vertices']+np.reshape(deck[key]['v'], (-1, 9)).tolist(),
-        indices=part['indices']+[i+len(part['vertices']) for i in deck[key]['idx']])
-        for key, part in zip((r['key'] for r in rows), parts)]
+    # Some squares carry only the plain deck. They need the same sharp and far
+    # clearance checks, but have no GA 400 prefix to strip from the old packet.
+    rows += bare
+    parts += [None]*len(bare)
+    sharp_roads = sharp_roads or {}
+    seats = [seat_packet(part, packet(deck[k]) if k in deck else None,
+                         packet(sharp_roads[k]) if k in sharp_roads else None)
+             for k, part in zip((r['key'] for r in rows), parts)]
     print('road', strip['road'])
     seat_sharp(rows, seats, read, file)
     rails = tuple(np.concatenate(group) for group in zip(*(far_points(r) for r in json.loads(TABLE.read_text())['rails'])))
     for i, (row, part) in enumerate(zip(rows, parts)):
         # Later base packs may already carry the kit's detached bank.
         # Its replacement lives in the corridor at both scales.
-        row.pop('bank', None)
-        data, idx = cut(row, *(arrays(row[k], read(row[k])) for k in ('terrain', 'coarse')), part, rails, seats[i] if row['key'] in deck else None)
+        if part is not None:
+            row.pop('bank', None)
+        data, idx = cut(row, *(arrays(row[k], read(row[k])) for k in ('terrain', 'coarse')), part, rails, seats[i] if row['key'] in deck or row['key'] in sharp_roads else None)
         row['far'] = 'far/'+row['key']
         strip['shared'][row['far']] = file({'idx': idx})
         row['coarse'] = file(data)
+        if part is None:
+            continue
         for tier in ('low', 'high'):
             detail = row[tier]
             mesh = detail['mesh']
