@@ -171,7 +171,12 @@ ${strip ? /* glsl */ `      // The one pixel the depth at uv comes from. A filte
             // 28: freight's track dashes under its cover, drawn like route track in rust.
             float ftrack = abs(g0 - 28.0) < 0.5 ? 1.0 : 0.0;
             vec3 fill = g0 < 3.5 ? uGhostXray : cover + ftrack > 0.5 ? (g0 > 25.5 && g0 < 27.5 ? uGhostIntercity : uGhostFreight) : uGhostRail;
-            // Codes (city/ghosts.ts GHOST): 1–3 x-ray; 8–23 rail in tunnel, train 8 + 2d and its
+${strip ? /* glsl */ `            // Keep the actual code for edge comparisons. Use the ordinary depth
+            // class for the Lenox island's ink and night fill.
+            float rawCode = g0;
+            bool lenoxIsland = g0 > 28.5 && g0 < 36.5;
+            if (lenoxIsland) g0 = 9.0 + 2.0 * (g0 - 29.0);
+` : ''}            // Codes (city/ghosts.ts GHOST): 1–3 x-ray; 8–23 rail in tunnel, train 8 + 2d and its
             // platform 9 + 2d by depth class d; 48–55 route track by distance.
             float d = floor((g0 - 8.0) / 2.0), platform = mod(g0, 2.0);
             // Deeper is fainter. By day it must read in sunlight (Sam: Five Points' two levels read as
@@ -183,7 +188,9 @@ ${strip ? /* glsl */ `      // The one pixel the depth at uv comes from. A filte
             float dayA = max(0.62 - 0.18 * below, 0.24) - 0.1 * platform;
             float nightA = 0.56 - 0.03 * d - 0.12 * platform;
             float railA = max(mix(dayA, nightA, uGhostNight), 0.2);
-            // Route dashes fade a step per 300 m from the camera. By day blue on sunlit ground needs more:
+${strip ? /* glsl */ `            if (lenoxIsland) railA *= mix(0.45, 1.0, uGhostNight);
+            g0 = rawCode;
+` : ''}            // Route dashes fade a step per 300 m from the camera. By day blue on sunlit ground needs more:
             // the nearest (49) reads as strong as the old track window did at its train (0.6), the
             // selected route's (48) stronger, and the far end holds at a floor. Night keeps its fall-off.
             float trackA = ftrack > 0.5 ? mix(0.6, 0.54, uGhostNight) : mix(max(0.6 - 0.064 * (g0 - 49.0), 0.4), 0.6 - 0.064 * (g0 - 48.0), uGhostNight);

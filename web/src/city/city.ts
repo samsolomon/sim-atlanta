@@ -122,7 +122,7 @@ import { CityBuses, busRuns } from './buses';
 import type { LiveBus } from '../model/types';
 import { CityTrains } from './trains';
 import { CAR_LENGTH } from '../vignette/cq400';
-import { CityGhosts, GHOST, platformLevel, pushCarEnds } from './ghosts';
+import { CityGhosts, GHOST, lenoxIslandLevel, pushCarEnds } from './ghosts';
 import { stationBerths, type StationLevel } from './ghost-stations';
 import { northGhostAlignment, placeholderGround } from './north-ghost';
 import undergroundStations from './fixtures/underground-stations.json';
@@ -3237,7 +3237,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     cars.sort((a, b) => (a.userData.consistIndex ?? 0) - (b.userData.consistIndex ?? 0));
     if (__CITY_STRIP__ && cars.some(c => c.userData.lenox)) {
       const cuts = northLine?.branchCuts();
-      if (cuts) ghosts.platforms(NO_CLIP, 1).add(cuts.island, platformLevel(-cuts.depth));
+      if (cuts) ghosts.platforms(NO_CLIP, 1).add(cuts.island, lenoxIslandLevel(-cuts.depth));
     }
     for (const car of cars) {
       if (!car.isMesh) continue;

@@ -99,3 +99,18 @@ it('checks both neighbours of a fractional ink tap for a dither mark', async () 
   expect(ink).toContain('if (hole) line = 0.0;');
   expect((await shaders(false)).ink).not.toContain('paintedSide');
 });
+
+it('writes the Lenox island code and fades only its daylight fill in the strip pass', async () => {
+  const { readFileSync } = await import('node:fs');
+  const city = readFileSync(new URL('../city/city.ts', import.meta.url), 'utf8');
+  expect(city).toMatch(/\.add\(cuts\.island, lenoxIslandLevel\(-cuts\.depth\)\)/);
+  const { ink } = await shaders(true);
+  const decode = ink.indexOf('if (lenoxIsland) g0 = 9.0 + 2.0 * (g0 - 29.0);');
+  const fade = ink.indexOf('if (lenoxIsland) railA *= mix(0.45, 1.0, uGhostNight);');
+  const restore = ink.indexOf('g0 = rawCode;');
+  expect(decode).toBeGreaterThan(-1);
+  expect(fade).toBeGreaterThan(decode);
+  expect(restore).toBeGreaterThan(fade);
+  expect(restore).toBeLessThan(ink.indexOf('ghostLevel(sl.a) != g0'));
+  expect((await shaders(false)).ink).not.toContain('lenoxIsland');
+});
