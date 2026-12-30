@@ -649,9 +649,9 @@ describe('I-85 west backing', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it('keeps both full edges and medians when the Low strip shortens the lane dashes', () => {
-    const build = (shortWest: boolean) => {
-      const {masses} = farRow({...r16,shortWest},colors,r16.area.bounds);
+  it('keeps both full edges and medians when the Low strip spaces out the lane dashes', () => {
+    const build = (thinWest: boolean) => {
+      const {masses} = farRow({...r16,thinWest},colors,r16.area.bounds);
       farWindows(masses,[masses]);
       return masses;
     };
@@ -660,7 +660,23 @@ describe('I-85 west backing', () => {
       Object.values(g.attributes).reduce((n,a)=>n+a.array.byteLength,0);
     expect(full.index!.count-low.index!.count).toBe(savedWestTriangles*3);
     expect(2*(size(full)-size(low))).toBe(savedWestBytes);
-    expect(savedWestTriangles).toBe(336);
+    expect(savedWestTriangles).toBe(80);
+    // Every white divider must still reach the west landing. Each lane
+    // starts near x 1800, then its four-vertex dashes run west in order.
+    const pos = low.attributes.position;
+    let west = 1800, dividers = 0;
+    for (let i=pos.count-187*4-2*18; i<pos.count;) {
+      const c = low.attributes.color;
+      if (c.getX(i)>2*c.getZ(i)) { i+=18; continue; } // median
+      if (pos.getX(i)>west+20) {
+        expect(west).toBeLessThan(1550);
+        dividers++;
+      }
+      west = pos.getX(i+2);
+      i+=4;
+    }
+    expect(west).toBeLessThan(1550);
+    expect(dividers+1).toBe(8);
     // Treads, white edges and each 18-vertex median retain their coordinates.
     const xyz = (g: THREE.BufferGeometry) => {
       const p = g.attributes.position;
