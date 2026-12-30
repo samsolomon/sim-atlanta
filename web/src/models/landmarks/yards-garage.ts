@@ -132,6 +132,8 @@ function building(shell: Shell, low: boolean) {
     shelf(f, t0, t1, STREET + .03, depth, 0, '#55555a');
     for (const out of low ? [-2.5] : [-1.5, -3.5, -5.5]) shelf(f, t0 + 1, t1 - 1, head - .03, out - .25, out, LAMP, lights);
     rect(f, t0, t1, head, BEAM, STEEL, -.02);
+    // A strip on the back wall, so the way in reads as lit from the street.
+    rect(f, t0 + 2, t1 - 2, head - 1.7, head - 1.3, LAMP, depth + .06, lights);
   };
   /** Two roll-up loading doors between pale jambs. */
   const docks = (f: Face, t0: number, t1: number) => {
@@ -266,12 +268,6 @@ function labStage() {
   const b = new Builder();
   const y = STREET - .03, x0 = WEST - 9, x1 = EAST + 12, z0 = UNDER.north - 3, z1 = SOUTH + 9;
   b.quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], '#8d8b85');
-  // Market Street climbing beside the west face.
-  for (let i = 1; i < MARKET.length; i++) {
-    const [z, h] = MARKET[i - 1], [s, k] = MARKET[i];
-    const n = z - YARDS_FRAME.origin[1], m = s - YARDS_FRAME.origin[1];
-    b.quad([WEST - 8, h, n], [WEST - 8, k, m], [WEST - .05, k, m], [WEST - .05, h, n], '#77787a');
-  }
   const mesh = new Mesh(b.geometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
   mesh.name = 'Lab stage: lower streets';
   mesh.userData.labOnly = true;
