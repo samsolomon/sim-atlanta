@@ -135,12 +135,18 @@ def road_file(rows, parts, put, plain={}, bare=()):
     return dict(**put(data), vertices=len(v), runs=runs)
 
 
+def driven(v):
+    """Which packet vertices are road or wall top, and asphalt on its way to ground paint where a street ends (arms.py)."""
+    r, g, b = (v[:, k].astype(int) for k in (6, 7, 8))
+    return np.isin(r, ROAD) | ((r > 23) & (r <= 28) & (g-r >= 1) & (g-r <= 2) & (b-g >= 4) & (b-g <= 5))
+
+
 def surface(part):
     v = np.array(part['vertices'])
     tri = v[np.array(part['indices']).reshape(-1, 3)]
     # Match the complete retaining-wall top as well as the carriageway
     # and street decks. Exclude slivers vertical after 25 mm rounding.
-    tri = tri[np.isin(tri[:, 0, 6], ROAD) & (tri[:, 0, 4] > 0), :, :3].astype(float)
+    tri = tri[driven(tri[:, 0]) & (tri[:, 0, 4] > 0), :, :3].astype(float)
     a, b = (tri[:, 1:] - tri[:, :1]).transpose(1, 0, 2)
     tri = tri[a[:, 0]*b[:, 2] != a[:, 2]*b[:, 0]]
     tri[:, :, [0, 2]] = (tri[:, :, [0, 2]]-12000)/200

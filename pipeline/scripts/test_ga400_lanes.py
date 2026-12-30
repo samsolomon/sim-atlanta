@@ -79,6 +79,13 @@ class Lanes(unittest.TestCase):
             for end in ('starts', 'stops'):
                 self.assertEqual(v.get(end) == 'edge', end+'Heading' in v, v['id'])
 
+    def test_the_lanes_are_those_of_table_90f6eefd(self):
+        # The traffic owner checks a table once. A later one that only names a newer road pack must hold the same 349 lanes.
+        lanes = json.loads((HERE/'lane-table.json').read_text())['lanes']
+        self.assertEqual(len(lanes), 349)
+        self.assertEqual(hashlib.sha256(json.dumps(lanes, sort_keys=True, separators=(',', ':')).encode()).hexdigest(),
+                         '41ef2476a3cf2dd3404492225eb0e6ef0658d2b98778f0c260e90dd63a453aa3')
+
     def test_low_mask(self):
         mask = {v['id']: v for v in json.loads((HERE/'low-i85-mask.json').read_text())['lanes']}
         self.assertEqual(set(mask), {k for k, v in self.lanes.items() if v['road'] == 'I-85' and v['kind'] == 'main'})
@@ -92,6 +99,16 @@ class Lanes(unittest.TestCase):
         under = [c for v in mask.values() for c in v['cuts'] if c['kind'] == 'under']
         self.assertTrue(under and all(c['clear'] for c in under))       # every flyover clears a truck on the paint
         self.assertTrue({'Piedmont Road Northeast', 'Lindbergh Drive Northeast', 'Buford-Spring Connector'} <= {c['road'] for v in mask.values() for c in v['cuts'] if c['kind'] == 'crosses'})
+
+    def test_the_ramp_beside_lenox_road_carries_on_from_the_deck(self):
+        lanes = self.lanes
+        for k in '01':
+            street, ramp = lanes['265005028/'+k], lanes['187141950/'+k]
+            self.assertEqual(street['next'], [ramp['id']])
+            self.assertNotIn('stops', street)
+            self.assertNotIn('starts', ramp)
+            self.assertLess(np.linalg.norm(np.subtract(street['points'][-1], ramp['points'][0])), .3)
+        self.assertEqual(lanes['215904111/0']['into']['lane'], '187141950/1')
 
     def test_no_end_is_unexplained(self):
         fed = {n for v in self.lanes.values() for n in v['next']}
