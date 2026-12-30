@@ -66,8 +66,8 @@ export function createPinnacle(low: boolean) {
   t.prism(podium, -.5, 11, '#aeb6b4', '#83888a');
   for (const face of edges(podium)) strips(t, face, 1, 9.5, Math.max(2, Math.round(span(face) / (low ? 8 : 3.6))), .7, '#4f6a6c');
   bands(t, podium, 5, 11, 3, .6, white);
-  // The tall lobby is bright after dark.
-  for (const face of edges(shaft)) lit(t, face, 0, 22, Math.max(1, Math.round(span(face) / (low ? 12 : 6))), 1, .8, '#6f8c8a', .5);
+  // The tall lobby is bright after dark, in narrow panes between its columns.
+  for (const face of edges(shaft)) lit(t, face, 9, 20, Math.max(1, Math.round(span(face) / (low ? 8 : 3))), 1, .45, '#6f8c8a', .75);
   glassTower(t, low, shaft, 11, 84, glass, 4, white, .34);
   // The roof terrace rail, then the set-back upper floors.
   bands(t, shaft, 85, 86.2, 2, .35, white);
@@ -140,16 +140,8 @@ export function createOaks(low: boolean) {
   bands(t, shaft, 83, 84.6, 3, 1.4, trim, .5);
   tier(top, 84, 93.6, 3.2);
   bands(t, top, 92.8, 94, 3, 1.1, trim, .6);
-  // The grey hipped cap with its little pediments.
+  // The grey hipped cap.
   taper(t, bowed(24, 27, 8, sides), bowed(10, 11, 3, sides), 94, OAKS_HEIGHT, roof, '#8a8a83');
-  for (const face of edges(top)) {
-    if (span(face) < 8) continue;
-    const at = (s: number, y: number) => {
-      const [[ax, az], [bx, bz]] = face;
-      return [ax + (bx - ax) * s, y, az + (bz - az) * s];
-    };
-    t.body.tri(at(.25, 94), at(.5, 98), at(.75, 94), trim);
-  }
   return finishTower(t, '#f6d9a6', .7);
 }
 
@@ -234,7 +226,7 @@ export function createGallery(low: boolean) {
   ], 8);
   const main = octagon(-8, 28, 27, 6), wing = at(6, -11, 26, 11);
   const t = towerShell('lab:gallery', 'Gallery', main, 2795);
-  const stone = '#d8d0c0', glass = '#4f7596', trim = '#ece6d9';
+  const stone = '#d8d0c0', glass = '#4c8189', trim = '#ece6d9';
   const base = at(-28, -15, 28, 15);
   t.prism(base, -.5, 10, stone, '#8d8b85');
   for (const face of edges(base)) strips(t, face, .8, 8.4, Math.max(2, Math.round(span(face) / (low ? 8 : 4))), .55, glass);
@@ -245,7 +237,7 @@ export function createGallery(low: boolean) {
   bands(t, wing, 82, 83.2, 2, 1.1, trim, .4);
   // The stone crown steps in twice and carries slim finials.
   bands(t, main, 86, 87.4, 2, 1.3, trim, .6);
-  framed(t, low, octagon(-8, 22, 21, 5), 87, 94, { ...opts, fill: .5 });
+  framed(t, low, octagon(-8, 22, 21, 5), 87, 94, { ...opts, fill: .25 });
   const cap = octagon(-8, 16, 15, 4);
   t.prism(cap, 94, 97.5, stone, '#8d8b85');
   bands(t, cap, 96.8, 97.8, 2, .9, trim, .4);
@@ -264,19 +256,18 @@ const HUNTLEY: P2[] = [[-26.5, 23.3], [-7.1, 28.4], [-3.1, 26.2], [.7, 11.6], [9
 
 export function createHuntley(low: boolean) {
   const plan = clockwise(HUNTLEY);
-  const inner = plan.map(([x, z]): P2 => [x * .86, z * .86]);
   const t = towerShell('lab:huntley', 'The Huntley Buckhead', plan, 1000);
-  const stone = '#d5cdbb', glass = '#557b8c', trim = '#e9e4d8';
+  const stone = '#dbd1ba', glass = '#7d9a8c', trim = '#ece5d3';
   t.prism(plan, -.5, 9, '#c3b9a4', '#8d8b85');
   for (const face of edges(plan)) if (span(face) > 3) strips(t, face, .6, 7.4, Math.max(1, Math.round(span(face) / (low ? 9 : 4))), .7, glass);
   bands(t, plan, 8, 9.2, 2, 1.1, trim, .5);
-  framed(t, low, plan, 9, 82, { wall: stone, glass, floor: 3.1, bay: 3.6, fill: .72, occupancy: .2, slab: trim, stucco: true });
-  bands(t, plan, 81.4, 82.6, 2, 1, trim, .5);
+  framed(t, low, plan, 9, 88, { wall: stone, glass, floor: 3.1, bay: 3.6, fill: .72, occupancy: .2, slab: trim, stucco: true });
+  // A cornice under the top two floors and the parapet.
+  bands(t, plan, 80.2, 81.1, 2, .9, trim, .5);
+  bands(t, plan, 87.6, 88.8, 2, 1.1, trim, .8);
   // Balcony stacks on the long faces.
-  for (const face of edges(plan)) if (span(face) > 18) balconies(t, face, .38, .62, 12, 80, low ? 9.3 : 3.1, 1.1, trim);
-  framed(t, low, inner, 82, 88.4, { wall: stone, glass, floor: 3.1, bay: 3.6, fill: .8, occupancy: .3, slab: trim });
-  bands(t, inner, 87.8, 88.8, 2, .8, trim, 1.2);
-  t.prism(clockwise([[-12, -8], [8, -16], [14, -6], [-6, 6]]), 88.4, HUNTLEY_HEIGHT, stone, '#8d8b85');
+  for (const face of edges(plan)) if (span(face) > 16) balconies(t, face, .34, .66, 12, 86, low ? 9.3 : 3.1, 1.2, trim);
+  t.prism(clockwise([[-12, -8], [8, -16], [14, -6], [-6, 6]]), 88, HUNTLEY_HEIGHT, stone, '#8d8b85');
   return finishTower(t, '#f6dcae', .7);
 }
 
