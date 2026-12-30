@@ -6,7 +6,7 @@ import { decodeEastFar, encodeEastFar } from './east-far-data';
 import { createEastFar, farGround, farMasses, farRoads, farRow, farRows, farWindows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
 import join from '../../../pipeline/prototypes/ga400/i85-join.json';
-import { farI85 } from '../terrain/i85-viaduct';
+import { farI85, onFarDeck } from '../terrain/i85-viaduct';
 
 import { boulevardDeckNavd } from './boulevard-underpass';
 import { drawEastFarDecks } from './east-far-rail';
@@ -150,11 +150,11 @@ describe('the far map', () => {
     const deck = farI85(city, 323.8)!;
     expect(deck.index!.count).toBeGreaterThan(0);
     deck.dispose();
-    expect(farRoads(city).roads.map(r => r.pts)).toEqual([other.pts]);
+    expect(farRoads(city, onFarDeck).roads.map(r => r.pts)).toEqual([other.pts]);
     // A row west of x 1800 gets no deck, so its highway stays flat paint.
     const r16 = { ...city, bounds: { ...bounds, minX: -1000, maxX: 1800 } };
     expect(farI85(r16, 323.8)).toBeNull();
-    expect(farRoads(r16).roads).toHaveLength(3);
+    expect(farRoads(r16, onFarDeck).roads).toHaveLength(3);
   });
   it('refuses a map of another row layout', () => {
     const b = area.area.bounds;

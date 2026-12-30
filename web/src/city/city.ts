@@ -904,6 +904,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const afterWilliamOliver = williamOliver?.buildings ?? afterPeachtreeOffices;
         omniAtlanta = createOmniAtlanta(afterWilliamOliver, ground);
         const afterOmniAtlanta = omniAtlanta?.buildings ?? afterWilliamOliver;
+        // The three populated garage roofs are in this slice. Leave the
+        // next group of towers for the shorter third slice.
+        await pause('terrain/landmarks 2');
         fivePointsPlaza = createFivePointsPlaza(afterOmniAtlanta, ground);
         const afterFivePointsPlaza = fivePointsPlaza?.buildings ?? afterOmniAtlanta;
         twoPeachtree = createTwoPeachtree(afterFivePointsPlaza, ground);
@@ -918,7 +921,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const afterMuseumTower = courtlandGrand?.buildings ?? afterMuseumTowerOnly;
         oneParkTower = createOneParkTower(afterMuseumTower, ground);
         const afterOnePark = oneParkTower?.buildings ?? afterMuseumTower;
-        await pause('terrain/landmarks 2');
         georgiaPower = createGeorgiaPower(afterOnePark, ground);
         const afterPower = georgiaPower?.buildings ?? afterOnePark;
         peachtreeTowers = createPeachtreeTowers(afterPower, ground);

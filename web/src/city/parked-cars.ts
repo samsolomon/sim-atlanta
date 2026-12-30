@@ -70,12 +70,24 @@ function pick<T>(options: readonly (readonly [T, number])[], at: number): T {
   return options[options.length - 1][0];
 }
 
+// The roof builder and footprint scan only read CPU attributes. Share one
+// template per body (seven at most). Instanced lots own their GPU meshes.
+const templates = new Map<LightBody, BufferGeometry>();
+function roofTemplate(body: LightBody) {
+  let geometry = templates.get(body);
+  if (!geometry) {
+    geometry = lightCarGeometry(body);
+    templates.set(body, geometry);
+  }
+  return geometry;
+}
+
 const footprints = new Map<LightBody, { x: number; z: number }>();
 /** Half the size of a body's whole mesh, mirrors and wheel arches included. `OUTLINES` holds the sheet metal alone. */
 function footprint(body: LightBody) {
   let size = footprints.get(body);
   if (!size) {
-    const p = lightCarGeometry(body).getAttribute('position');
+    const p = roofTemplate(body).getAttribute('position');
     size = { x: 0, z: 0 };
     for (let i = 0; i < p.count; i++) size = { x: Math.max(size.x, Math.abs(p.getX(i))), z: Math.max(size.z, Math.abs(p.getZ(i))) };
     footprints.set(body, size);
@@ -234,16 +246,15 @@ export class ParkedCars extends Group {
  * no draw and no program, but every car carries its own vertices.
  */
 export function appendLightCar(batch: Builder, car: ParkedCar) {
-  const g = lightCarGeometry(car.body), p = g.getAttribute('position'), c = g.getAttribute('color'), kind = g.getAttribute('aKind'), index = g.index!;
+  const g = roofTemplate(car.body), p = g.getAttribute('position'), c = g.getAttribute('color'), kind = g.getAttribute('aKind'), index = g.index!;
   const paint = new Color(car.paint), tint = new Color(), stands = parkedMatrix(car), v = new Vector3();
   const at = (i: number) => v.fromBufferAttribute(p, i).applyMatrix4(stands).toArray();
   for (let i = 0; i < index.count; i += 3) {
-    const [a, b, d] = [0, 1, 2].map(k => index.getX(i + k));
+    const a = index.getX(i), b = index.getX(i + 1), d = index.getX(i + 2);
     tint.setRGB(c.getX(a), c.getY(a), c.getZ(a));
     if (kind.getX(a) === 0) tint.multiply(paint);
-    batch.tri(at(a), at(b), at(d), '#' + tint.getHexString());
+    batch.tri(at(a), at(b), at(d), tint.getHex());
   }
-  g.dispose();
 }
 
 /** Fill these stalls with light cars written into a building's own mesh. Both tiers get High's shapes: baked, a shape costs no draw. */
