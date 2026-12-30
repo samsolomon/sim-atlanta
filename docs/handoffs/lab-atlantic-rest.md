@@ -10,7 +10,7 @@ generic shell: the arena is a metal vault and the other four have strong brick o
 
 | Model (`/models.html?v=`) | OSM way | Footprint source | Height source | Low | High | Far | Draws |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `atlantic-arena` | 1078514010 | OSM, both rows | **Estimated** (photos) | 784 | 2,808 | 42 | 2 (far 1) |
+| `atlantic-arena` | 1078514010 | OSM, both rows | **Estimated** (photos) | 942 | 3,272 | 44 | 2 (far 1) |
 | `atlantic-hotel` | 884897813 | OSM, both rows | **Estimated** (photos) | 940 | 2,984 | 238 | 2 (far 1) |
 | `atlantic-17th-lofts` | 269542145 | OSM, `brookwood-south` | Surveyed roof | 1,272 | 3,634 | 250 | 2 (far 1) |
 | `atlantic-district-lofts` | 269542149 | OSM parts, `brookwood-south` | Surveyed roofs | 1,029 | 2,787 | 187 | 2 (far 1) |
@@ -24,7 +24,7 @@ split in two at x −485 for its two wall colours. "Surveyed" covers roof height
 Triangles are the Lab counter, before shadows. `market-blocks` is two buildings in one model (2,147 Low for both), so it is over the guide per
 model but not per building. Each far form is `<id>-far`.
 
-No company, shop or building lettering and no logos. The arena's badge plate is blank.
+No company, shop or building lettering and no logos. The arena's badge plate and sign board are blank.
 
 ## Heights and what was surveyed
 
@@ -63,9 +63,35 @@ grading for the arena.
 Also estimated: storey lines, bay spacing, window sizes, loggia rhythm, colours, canopies, doors,
 roof plant, and where District Lofts turns from pink brick to cream (x −485).
 
-Faces seen in photos: arena north and east end (west end and south side not seen); hotel north and west; 17th
+Faces seen in photos: arena north, both ends and the west part of the south side; hotel north and west; 17th
 Street Lofts south and west corner; District Lofts south and east; Market Street blocks east.
 Every other face repeats the same grammar and is an estimate.
+
+## Arena end walls
+
+Added after review, from Street View looked at in an Orca browser tab. Every size and position is
+read by eye from these photos (about a metre either way; scaled from the 52 m end wall).
+
+| End | Seen in photos, now modelled | Query (same base URL as below) | Imagery |
+| --- | --- | --- | --- |
+| East | Ribbed white metal over a 6.7 m dark ribbed lower wall; glazed entrance at the south corner under a flat canopy with a sign board; roll-up door; a single door; badge plate; one louvre; a globe lamp; terrace with stone planters and closed umbrellas | `33.7907721,-84.3951695&heading=270&pitch=8&fov=40` (and `heading=272&pitch=-2&fov=20`) | Dec 2025 |
+| West | Ribbed white metal to the ground; two louvres. No doors, glazing, sign or badge seen | `33.7912038,-84.3970083&heading=135&pitch=0&fov=60` and `33.7904500,-84.3970000&heading=40&pitch=12&fov=75` | Mar 2025; Feb 2022 |
+| South side, west part | Three small windows, added | `33.7904500,-84.3970000&heading=40&pitch=12&fov=75` | Feb 2022 |
+
+Estimated or left out:
+
+- The lamp over the roll-up door, and all night lighting (entrance doors, canopy soffit, the two
+  east lamps). No night photo was found. The west end has no lamp that was seen, so it is dark.
+- The terrace stands above the parking in the photos. The model puts its furniture at the wall's
+  foot and models no drop, steps or railing.
+- The foot of the west end is partly hidden by the parking entrance, so a low door there cannot be
+  ruled out.
+- The canopy lettering is left off; the board is blank. The badge is a blank chamfered plate.
+
+Stills: `arena-east-day.webp`, `arena-east-night.webp` (the `Side` view), `arena-west-day.webp`,
+`arena-west-night.webp` (the `Rear` view), and the retaken `arena-day.webp`, `arena-night.webp` and
+`arena-height.webp`. The `Side` and `Rear` views of both arena entries now frame the two ends.
+The east end is away from the Lab sun and renders much darker than in the photos.
 
 ## Photos
 
@@ -133,7 +159,8 @@ there is one `createYardsGarage`. The Yards models are described in their own ha
 
 ## Checks
 
-- After the merge, `vitest run src/models`: 277 passed in 23 files.
+- After the merge and the arena ends, `vitest run src/models`: 277 passed in 23 files. The test's
+  own Low ceiling for the arena went from 900 to 1,100 (it is 942, inside the 1,500 guide).
 - On this branch's two Atlantic test files before the merge: 59 passed.
   The closed-walls test was run against the earlier gap (walls under 5 m dropped from the far
   forms) and failed 3 cases, as it should.
@@ -143,8 +170,8 @@ there is one `createYardsGarage`. The Yards models are described in their own ha
 ## Before placing any of these
 
 - They are not matched to City light; the Lab leaves shaded faces darker than the photos.
-- The arena roof ribs can speckle faintly at a grazing angle (`Side` view). Its end walls have
-  no ribs: raised ones inked into dashed lines.
+- The arena's ribs are flush stripes. The roof and long sides can shimmer into wavy dashes at a
+  grazing angle.
 - The hotel has no base below the deck (see above).
 - The loggia and window rhythm is regular, not surveyed bay by bay.
 - The hotel straddles the row seam at z −4100.
@@ -158,5 +185,5 @@ It also showed why the other two had no roof, because it saw only bare ground wh
 the hotel now stand. The arena looked far shorter than its mapped 26 m from the pavement, about
 17. Both were right: the street is a deck, and the east end of the building runs 9 m further down.
 The arena is a metal vault, and its standing ribs turned into ink speckles
-until they became flush stripes of a darker grey. Five models cost 6,172 triangles at Low and
-18,628 at High, two draws each, with distant forms of 42 to 348.
+until they became flush stripes of a darker grey. Five models cost 6,330 triangles at Low and
+19,092 at High, two draws each, with distant forms of 44 to 348.

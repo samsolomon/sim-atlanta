@@ -6,7 +6,7 @@ import { BOTTOM, createAtlanticArena, CREST, HALF_LENGTH, HALF_WIDTH, SPRING, va
 import { createAtlanticHotel, PARAPET, WING } from './atlantic-hotel';
 import { createAtlanticLofts, createAtlanticLoftsFar, loftParts, type LoftsId } from './atlantic-lofts';
 
-const BUDGETS: [LandmarkKind, number, number][] = [['atlantic-arena', 900, 4_500], ['atlantic-hotel', 1_500, 7_500],
+const BUDGETS: [LandmarkKind, number, number][] = [['atlantic-arena', 1_100, 4_500], ['atlantic-hotel', 1_500, 7_500],
   ['atlantic-17th-lofts', 1_500, 7_500], ['atlantic-district-lofts', 1_500, 7_500], ['atlantic-market-blocks', 2_500, 12_000]];
 
 describe.each(BUDGETS)('%s in the Model Lab', (id, lowMax, highMax) => {

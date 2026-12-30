@@ -271,8 +271,9 @@ export const LANDMARKS = {
     views: {
       '¾ front': { pos: [-130, 62, -130], target: [0, 5, 0], fov: 34, minAspect: 1.45 },
       Front: { pos: [0, 28, -175], target: [0, 7, 0], fov: 34, minAspect: 1.45 },
-      Side: { pos: [175, 30, -20], target: [0, 7, 0], fov: 34, minAspect: 1.45 },
-      Rear: { pos: [125, 65, 130], target: [0, 5, 0], fov: 34, minAspect: 1.45 },
+      // The two end walls.
+      Side: { pos: [150, 16, -28], target: [20, 2, 0], fov: 32, minAspect: 1.45 },
+      Rear: { pos: [-150, 26, 55], target: [-20, 2, 0], fov: 32, minAspect: 1.45 },
       Top: { pos: [0, 230, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
     },
     build: createAtlanticArenaLab,
@@ -284,8 +285,9 @@ export const LANDMARKS = {
     views: {
       '¾ front': { pos: [-130, 62, -130], target: [0, 5, 0], fov: 34, minAspect: 1.45 },
       Front: { pos: [0, 28, -175], target: [0, 7, 0], fov: 34, minAspect: 1.45 },
-      Side: { pos: [175, 30, -20], target: [0, 7, 0], fov: 34, minAspect: 1.45 },
-      Rear: { pos: [125, 65, 130], target: [0, 5, 0], fov: 34, minAspect: 1.45 },
+      // The two end walls.
+      Side: { pos: [150, 16, -28], target: [20, 2, 0], fov: 32, minAspect: 1.45 },
+      Rear: { pos: [-150, 26, 55], target: [-20, 2, 0], fov: 32, minAspect: 1.45 },
       Top: { pos: [0, 230, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
     },
     build: () => {
