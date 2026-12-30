@@ -192,7 +192,7 @@ function towerWindows(s: Site, geometry: BufferGeometry, lamps: ArrayLike<number
     const r=color.getX(i), g=color.getY(i), b=color.getZ(i);
     rgb.setXYZ(i,r,g,b);
     if (Math.abs(normal.getY(i))<.1 && (Math.round(aSurface.getX(i))===curtain ||
-        (glass && Math.max(Math.abs(glass.r-r),Math.abs(glass.g-g),Math.abs(glass.b-b))<.001)))
+        (glass && Math.max(Math.abs(glass.r-r),Math.abs(glass.g-g),Math.abs(glass.b-b))<.0025)))
       style[i]=OFFICE_BOX;
   }
   // Authored panes are whole quads. Keep more warm suites in the apartments.
