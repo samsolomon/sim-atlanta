@@ -1,7 +1,8 @@
 import { Box3, Mesh, MeshLambertMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { measureLandmark } from '../landmark-scene';
-import { createYardsNorth, createYardsNorthFar, createYardsNorthLab, createYardsSouth, createYardsSouthFar, createYardsSouthLab, GARAGE_FOOT, NORTH_PENTHOUSE, NORTH_ROOF, SOUTH_PENTHOUSE, SOUTH_ROOF } from './atlantic-yards';
+import { createYardsNorth, createYardsNorthFar, createYardsNorthLab, createYardsSouth, createYardsSouthFar, createYardsSouthLab, NORTH_PENTHOUSE, NORTH_ROOF, SOUTH_PENTHOUSE, SOUTH_ROOF } from './atlantic-yards';
+import { STREET } from './yards-garage';
 
 const down = (model: ReturnType<typeof measureLandmark>, x: number, z: number) => {
   model.group.updateMatrixWorld(true);
@@ -71,12 +72,12 @@ describe('Atlantic Yards south office in the Model Lab', () => {
     model.dispose();
   });
 
-  it('keeps the parking base out of the count and stands it on the Lab floor', () => {
+  it('keeps the garage base out of the count and stands it on the Lab floor', () => {
     const plain = measureLandmark(createYardsSouth(false)), lab = measureLandmark(createYardsSouthLab(false));
     expect(lab.triangles).toBe(plain.triangles);
     lab.group.updateMatrixWorld(true);
     expect(new Box3().setFromObject(lab.group).min.y).toBeCloseTo(0, 2);
-    expect(lab.group.position.y).toBeCloseTo(-GARAGE_FOOT, 2);
+    expect(lab.group.position.y).toBeCloseTo(-STREET, 2);
     plain.dispose(); lab.dispose();
   });
 

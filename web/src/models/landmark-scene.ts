@@ -14,6 +14,7 @@ import { createStRegis } from './landmarks/st-regis';
 import { createYardsNorthFar, createYardsNorthLab, createYardsSouthFar, createYardsSouthLab } from './landmarks/atlantic-yards';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
+import { createYardsGarageFar, createYardsGarageLab } from './landmarks/yards-garage';
 import { towerViews } from './landmarks/tower-views';
 import { createWaldorf, WALDORF_HEIGHT } from './landmarks/waldorf';
 
@@ -172,9 +173,9 @@ export const LANDMARKS = {
     description: '200 17th Street: the curved brick-grid tower over its parking base.',
     views: {
       '¾ front': { pos: [165, 100, -180], target: [-4, 26, 0], fov: 34, minAspect: 1.45 },
-      Front: { pos: [-4, 55, -250], target: [-4, 27, 0], fov: 34, minAspect: 1.45 },
-      Side: { pos: [230, 62, 30], target: [20, 22, 0], fov: 34, minAspect: 1.45 },
-      Rear: { pos: [-155, 95, 175], target: [-4, 26, 0], fov: 34, minAspect: 1.45 },
+      Front: { pos: [-4, 56, -262], target: [-4, 27, 0], fov: 34, minAspect: 1.45 },
+      Side: { pos: [260, 68, 34], target: [20, 22, 0], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [-166, 100, 188], target: [-4, 26, 0], fov: 34, minAspect: 1.45 },
       Top: { pos: [-4, 320, 2.01], target: [-4, 15, 2], fov: 32, minAspect: 1.45 },
     },
     build: createYardsSouthLab,
@@ -259,6 +260,34 @@ export const LANDMARKS = {
     description: 'The glass slab with a bowed end, a sloped roof and a white steel frame at 3338 Peachtree.',
     views: towerViews(BUCKHEAD_GRAND_HEIGHT, { bearing: 355, tilt: .55, range: 2.6 }),
     build: createBuckheadGrand,
+  },
+  'yards-garage': {
+    name: 'Atlantic Yards garage base',
+    description: 'The brick garage under the two offices at Atlantic Station, and the open decks under 17th Street.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [262, 92, 118], target: [20, -10, -10], fov: 36, minAspect: 1.45 },
+      Front: { pos: [250, 8, 0], target: [78, -8, -4], fov: 34, minAspect: 1.45 },
+      // The open decks under 17th Street, from the northeast.
+      Side: { pos: [215, 8, -160], target: [66, -8, -42], fov: 40, minAspect: 1.45 },
+      // Market Street's brick cheek.
+      Rear: { pos: [-245, 135, 100], target: [-30, -8, -4], fov: 36, minAspect: 1.45 },
+      Top: { pos: [0, 330, .01], target: [0, -10, -16], fov: 36, minAspect: 1.45 },
+    },
+    build: createYardsGarageLab,
+  },
+  'yards-garage-far': {
+    name: 'Atlantic Yards garage base · far form',
+    description: 'The distant stand-in.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [262, 92, 118], target: [20, -10, -10], fov: 36, minAspect: 1.45 },
+      Front: { pos: [250, 8, 0], target: [78, -8, -4], fov: 34, minAspect: 1.45 },
+      Side: { pos: [215, 8, -160], target: [66, -8, -42], fov: 40, minAspect: 1.45 },
+      Rear: { pos: [-245, 135, 100], target: [-30, -8, -4], fov: 36, minAspect: 1.45 },
+      Top: { pos: [0, 330, .01], target: [0, -10, -16], fov: 36, minAspect: 1.45 },
+    },
+    build: () => ({ group: createYardsGarageFar(), setNight() {} }),
   },
 } satisfies Record<string, LandmarkEntry>;
 

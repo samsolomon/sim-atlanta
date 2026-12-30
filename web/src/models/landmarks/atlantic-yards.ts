@@ -4,6 +4,7 @@ import { surfaces } from '../../materials';
 import { Builder, compactAttributes, pointInRing, rng, type P2 } from '../../vignette/geom';
 import type { VBuilding } from '../../vignette/world';
 import { atlanticFacade } from './atlantic-facade';
+import { createYardsGarage, STREET, YARDS_FRAME } from './yards-garage';
 
 /**
  * The Atlantic Yards offices, 170 and 200 17th Street NW (OSM ways 943416885 and 1078513137).
@@ -369,42 +370,18 @@ export function createYardsSouth(low: boolean) {
 }
 
 /** Fowler Street's foot below the deck: 260.83 m NAVD88 (south survey). */
-export const GARAGE_FOOT = -15.4;
-/**
- * The brick parking base under the south office's Fowler and 16th Street faces: brick frame, three
- * louvred levels, a steel beam and a dark ground floor. A separate mesh: the City deck already
- * draws these walls (`southernEdge` in terrain/atlantic-deck.ts), so it is for the Lab only.
- */
-export function createYardsGarage(low: boolean) {
-  const shell = officeShell('lab:yards-garage', 'Atlantic Yards parking base', SOUTH_PLAN);
-  const { body, lights, surfaced, panel } = tools(shell, low);
-  const brick = surfaces.brick({ colour: 'deepRed' });
-  for (const e of walls(SOUTH_PLAN)) {
-    if (!(e.n[0] > .9 || (e.n[1] > .9 && e.length > 40))) continue;
-    surfaced(brick, () => panel(e, 0, e.length, GARAGE_FOOT, 0, 0, BRICK));
-    const bays = Math.max(1, Math.round(e.length / 15)), width = e.length / bays;
-    for (let i = 0; i < bays; i++) {
-      const d0 = i * width + .9, d1 = (i + 1) * width - .9;
-      panel(e, d0, d1, -10.4, -1.8, .05, '#55524e');
-      // Slotted openings at each of the three levels, faintly lit at night.
-      for (let level = 0; level < 3; level++) panel(e, d0, d1, -3.6 - level * 2.9, -2.6 - level * 2.9, .09, '#8a857a', lights);
-      if (!low) for (let y = -10; y < -2; y += .55) panel(e, d0, d1, y, y + .12, .12, '#6c6862', body);
-      panel(e, d0, d1, -11.3, -10.6, .1, FRAME);
-      panel(e, d0, d1, GARAGE_FOOT, -11.5, .06, '#444340');
-    }
-  }
-  const model = shell.finish(LIT_COLOR, .3);
-  model.group.traverse(o => { if (o instanceof Mesh) compactAttributes(o.geometry); });
-  return model;
-}
+/** City x and z of the south office's local origin (the centroid of YARDS_SOUTH_FRAME's way). */
+export const SOUTH_CITY: P2 = [-220.85, -4071.12];
 
-/** The Lab view: the south office on a deck stand-in, with its parking base below. */
+/** The Lab view: the south office on the garage base it shares with the north one (yards-garage.ts).
+ * The base is scenery here: it has its own entry and its own cost. */
 export function createYardsSouthLab(low: boolean) {
   const office = createYardsSouth(low), garage = createYardsGarage(low);
   garage.group.traverse(o => { o.userData.labOnly = true; });
-  office.group.add(garage.group, deckStage(-72, 59, -18, 16));
-  // Raised so the parking base stands on the Lab floor instead of hiding under it.
-  office.group.position.y = -GARAGE_FOOT;
+  garage.group.position.set(YARDS_FRAME.origin[0] - SOUTH_CITY[0], 0, YARDS_FRAME.origin[1] - SOUTH_CITY[1]);
+  office.group.add(garage.group);
+  // Raised so the base stands on the Lab floor instead of hiding under it.
+  office.group.position.y = -STREET;
   return { ...office, setNight(night: number) { office.setNight(night); garage.setNight(night); } };
 }
 
