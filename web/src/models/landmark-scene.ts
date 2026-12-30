@@ -32,7 +32,7 @@ const BRIDGE_VIEWS: Record<string, LandmarkView> = {
   '¾ front': { pos: [-85, 3, 58], target: [-106, 7, 22], fov: 62, minAspect: 1.45 },
   Front: { pos: [-70, 3, 30], target: [-107, 7, 30], fov: 55, minAspect: 1.45 },
   Side: { pos: [-22, 6, 145], target: [-16, 9, 0], fov: 46, minAspect: 1.45 },
-  Rear: { pos: [30, 8, -150], target: [0, 9, -10], fov: 46, minAspect: 1.45 },
+  Rear: { pos: [-4, 4, 68], target: [-46, 8, 8], fov: 46, minAspect: 1.45 },
   Top: { pos: [0, 420, .01], target: [0, 0, 0], fov: 36, minAspect: 1.45 },
 };
 

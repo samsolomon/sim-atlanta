@@ -22,8 +22,7 @@ describe('17th Street Bridge pier study', () => {
     drawBridgePiers(piers, bridgeGround, low);
     const positions = (m: typeof after) => (m.group.children[0] as Mesh).geometry.getAttribute('position').array;
     expect(positions(after).slice(piers.pos.length)).toEqual(positions(before).slice(CITY_PIER_TRIANGLES * 9));
-    expect(after.triangles - before.triangles).toBeLessThanOrEqual(low ? 450 : 1_250);
-    console.log(low ? 'Low' : 'High', before.triangles, after.triangles, piers.pos.length / 9);
+    expect(after.triangles - before.triangles).toBeLessThanOrEqual(low ? 450 : 1_110);
     after.dispose();
     before.dispose();
   });

@@ -82,7 +82,8 @@ export function drawBridgePiers(mesh: Builder, ground: (x: number, z: number) =>
     const thick = .8, along = Math.abs(deckPoint(s + .5, .5, 0)[0] - deckPoint(s - .5, .5, 0)[0]);
     const face = (f: number, h: number, side: number) => seat(f, h, side * thick / along);
     for (const side of [-1, 1]) mesh.quad(face(SHAFTS[0], BEAM, side), face(SHAFTS[5], BEAM, side), face(SHAFTS[5], CAP, side), face(SHAFTS[0], CAP, side), HEAD);
-    mesh.quad(face(SHAFTS[0], BEAM, -1), face(SHAFTS[5], BEAM, -1), face(SHAFTS[5], BEAM, 1), face(SHAFTS[0], BEAM, 1), CONCRETE);
+    // High's arch soffits close the underside; Low needs the flat one.
+    if (low) mesh.quad(face(SHAFTS[0], BEAM, -1), face(SHAFTS[5], BEAM, -1), face(SHAFTS[5], BEAM, 1), face(SHAFTS[0], BEAM, 1), CONCRETE);
     for (const f of [SHAFTS[0], SHAFTS[5]]) mesh.quad(face(f, BEAM, -1), face(f, BEAM, 1), face(f, CAP, 1), face(f, CAP, -1), CONCRETE);
     for (let k = 1; k < SHAFTS.length; k++) {
       const width = Math.hypot(...[0, 2].map((i) => seat(SHAFTS[k], 0)[i] - seat(SHAFTS[k - 1], 0)[i]));
@@ -101,10 +102,10 @@ export function drawBridgePiers(mesh: Builder, ground: (x: number, z: number) =>
         for (const side of [-1, 1]) mesh.quad(face(f(t), p, side), face(f(u), q, side), face(f(u), BEAM, side), face(f(t), BEAM, side), CONCRETE);
         mesh.quad(face(f(t), p, -1), face(f(u), q, -1), face(f(u), q, 1), face(f(t), p, 1), '#a99d84');
       }
-      // Two crossed flat members in the bay above the cap, on both faces of the bent.
-      for (const side of [-1, 1]) for (const [p, q] of [[-2.2, -.7], [-.7, -2.2]]) {
+      // Two crossed flat members in the bay above the cap, one plane on the bent's centre line.
+      for (const [p, q] of [[-2.2, -.75], [-.75, -2.2]]) {
         const u = SHAFTS[k - 1] + .026, v = SHAFTS[k] - .026;
-        mesh.quad(face(u, p, side), face(v, q, side), face(v, q + .18, side), face(u, p + .18, side), STEEL);
+        mesh.quad(seat(u, p), seat(v, q), seat(v, q + .3), seat(u, p + .3), STEEL);
       }
     }
   }
