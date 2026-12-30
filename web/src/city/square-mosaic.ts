@@ -242,6 +242,15 @@ export class SquareMosaic {
     return !!s && performance.now() - this.soughtAt < seekFreshMs && inside(b, s.x, s.z, seekMarginM);
   }
 
+  // #region free-camera
+  /** Camera reach is independent of detail residency. Keep point() for coverage checks. */
+  freeCamera = false;
+  private orbitRects?: Rect[];
+  orbitPoint(x: number, z: number) {
+    this.orbitRects ??= Object.entries(bounds).filter(([id]) => id === 'downtown' || this.loads(id)).map(([, rect]) => rect);
+    return nearestPoint(this.orbitRects, x, z);
+  }
+  // #endregion free-camera
   /** East rows whose white is in: the orbit target may stand there before the row loads (east plan §2). */
   readonly whiteStands = new Set<Board>();
   point(x: number, z: number) {
@@ -251,6 +260,7 @@ export class SquareMosaic {
   }
 
   remember(x: number, z: number) {
+    if (this.freeCamera) return; // @free-camera
     this.wanted = undefined;
     if (this.midtown && midtownRows.some(id => !this.patches.has(id) && inside(bounds[id], x, z))) {
       this.wanted = { x, z };
@@ -446,6 +456,11 @@ export class SquareMosaic {
         // A prefetched row waiting on this one asks again, though the camera may have stopped; so does
         // an east row the camera stands within reach of, whose parent this may be.
         if (this.fullBoard || this.wanted || this.seeking || this.headingAnywhere() || this.awaitingEast()) this.latest?.();
+        // #region free-camera
+        // A drag can end several rows beyond the last mounted parent. Continue from the latest
+        // target without remembering a future jump, even if there are no more controls events.
+        else if (this.freeCamera) this.latest?.();
+        // #endregion free-camera
       }).catch(error => {
         // A section the camera has since given up fails quietly: no notice, and coming back loads it.
         // A failed prefetch is nobody's request yet: no notice and not marked failed, so arriving there loads it.

@@ -8,6 +8,17 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { Plugin } from 'vite';
+import { buildFlags } from './build-flags';
+
+// The opening must keep its existing street bake and bundles byte for byte. Use the same
+// flag-off text for both, including future edits outside the marked additions. Remove this
+// temporary filter and the annotations when free movement becomes the default.
+function cameraSource(path: string) {
+  if (buildFlags.__CITY_FREE_CAMERA__ || !/\/src\/city\/(city|square-mosaic)\.ts$/.test(path)) return;
+  return readFileSync(path, 'utf8')
+    .replace(/^ *\/\/ #region free-camera\n[\s\S]*?^ *\/\/ #endregion free-camera\n/gm, '')
+    .replace(/^.* \/\/ @free-camera\n/gm, '');
+}
 
 const repo = join(import.meta.dirname, '..');
 /** Sources on the bake path: the whole terrain module (surface, tessellation, yields, normals,
@@ -31,7 +42,7 @@ export function groundBakeCode(roots = ROOTS, base = repo) {
   const h = createHash('sha256');
   if (process.env.CITY_ATLANTIC_DECK !== '0') h.update('atlantic-deck-on');
   const list = roots.flatMap(r => files(relative(repo, join(base, r)))).sort();
-  for (const f of list) { h.update(relative(base, f)); h.update('\0'); h.update(readFileSync(f)); h.update('\0'); }
+  for (const f of list) { h.update(relative(base, f)); h.update('\0'); h.update(cameraSource(f) ?? readFileSync(f)); h.update('\0'); }
   return h.digest('hex').slice(0, 16);
 }
 
@@ -54,7 +65,7 @@ export function groundBakeCodePlugin(): Plugin {
       const path = id.replace(/\\/g, '/');
       if (path.endsWith('/src/terrain/bake-code.ts')) return `export default ${JSON.stringify(groundBakeCode())};`;
       if (path.endsWith('/src/city/downtown-bake-code.ts')) return `export default ${JSON.stringify(transportBakeCode())};`;
-      return undefined;
+      return cameraSource(path);
     },
     // The dev server loads each fingerprint once: a source edit must drop them, or a bake made before
     // the edit would still match and replay what the edit changed.

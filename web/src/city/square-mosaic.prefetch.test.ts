@@ -137,3 +137,38 @@ it('asks for R16 on a zoom-in toward it, not on a step a stalled frame made look
   expect(asked()).toContain('r16');
   mosaic.dispose();
 });
+
+it.skipIf(process.env.CITY_FREE_CAMERA !== '1')('continues a stopped pan through all north parents without scheduling a jump', async () => {
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  mosaic.freeCamera = true;
+  const jumps: unknown[] = [];
+  mosaic.remember(400, -6100);
+  expect(mosaic.pendingTarget).toBeUndefined();
+  mosaic.approach(400, -6100, 'low', new AbortController().signal, (_, target) => {
+    if (target) jumps.push(target);
+  }, () => { throw Error('unexpected failure'); });
+  for (const section of ['north', 'midtown-south', 'midtown-central', 'midtown-upper', 'brookwood-south', 'brookwood-station', 'r16']) {
+    await settled();
+    expect(builds.at(-1)?.section).toBe(section);
+    builds.at(-1)!.settle();
+  }
+  await mosaic.idle();
+  expect(mosaic.areas.has('r16')).toBe(true);
+  expect(jumps).toEqual([]);
+});
+
+it.skipIf(process.env.CITY_FREE_CAMERA !== '1')('continues a south request only while the camera still wants it', async () => {
+  const { mosaic, at } = stage();
+  mosaic.freeCamera = true;
+  at(1350);
+  await settled();
+  now += 6000;
+  at(0);
+  builds[0].settle();
+  await mosaic.idle();
+  expect(asked()).toEqual(['south']);
+  at(1350);
+  expect(asked()).toEqual(['south', 'summerhill-north']);
+  builds[1].settle();
+  await mosaic.idle();
+});

@@ -52,6 +52,7 @@ const page = `
       // Frames for the follow to judge the new position, and time for the card to say so.
       await frames(30);
       await new Promise(r => setTimeout(r, 1500));
+      if (${buildFlags.__CITY_FREE_CAMERA__}) seen.crossed = window.__cityDev.controls.target.z < -5700;
       seen.insideWhileLoading = { mounted: r16(), status: status() };
       await fetch('/__release');
       await until('R16 to mount', r16, 40000);
@@ -111,6 +112,7 @@ it.skipIf(!chrome || !staged)('keeps following a train that crosses into R16 whi
       early: 0,
       movingWhileFollowing: true,
       askedShortOfTheRow: true,
+      ...(buildFlags.__CITY_FREE_CAMERA__ ? { crossed: true } : {}),
       insideWhileLoading: { mounted: false, status: 'following' },
       afterMount: 'following',
     });
