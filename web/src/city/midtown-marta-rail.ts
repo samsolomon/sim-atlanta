@@ -574,7 +574,7 @@ export function* createNorthLineSteps(
           car.material = hood ? proxies.get(hood)! : pool.material;
           car.userData.northBoard = board;
           car.userData.northHood = hood;
-          car.userData.lenox = branch?.route === 'GOLD' && z < -9800;
+          car.userData.lenox = hood && cuts!.atLenox(hood);
         }
         batches?.add(car,role,color,hood);
         car.userData.consistIndex = i;

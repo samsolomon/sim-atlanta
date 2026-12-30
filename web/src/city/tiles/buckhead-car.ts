@@ -109,7 +109,8 @@ export function branchCuts() {
   const island = new Matrix4().makeRotationY(Math.atan2(axis.x, axis.z))
     .scale(new Vector3(station.trackSpacingM! - 3.4, 1, station.lengthM))
     .setPosition(centre[0], lower - station.depthM! + .6, centre[1]);
-  return { edges, hood, island, depth: station.depthM! };
+  return { edges, hood, island, depth: station.depthM!,
+    atLenox: (plane: Plane) => plane === sw || plane === ne };
 }
 
 /** Project on the surveyed line only. Give articulated wheelsets another

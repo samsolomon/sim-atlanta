@@ -2,6 +2,8 @@ import { gradedCars } from './buckhead-car';
 import { Sphere, type Frustum, type Camera, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, type BufferGeometry, type Plane } from 'three';
 import { CAR_WIDTH, cq400DistantGeometry, cq400LowGeometry, cq400Material, cq400RunningGear } from '../../vignette/cq400';
 
+// Includes the roof, end bellows and the radial reach of either truck.
+const hoodRadius = 14;
 type Form = 'full' | 'distant' | 'box';
 type Car = { car: Mesh; role: number; line: string; hood?: Plane };
 
@@ -52,6 +54,7 @@ export class NorthBatches {
   private readonly local = new Matrix4();
   private readonly cars = new Map<string, Car[]>();
   private readonly bounds = new Sphere(undefined, 12);
+  private readonly crossing = new Sphere(undefined, hoodRadius);
   private readonly gear = cq400RunningGear();
   private readonly distant: BufferGeometry;
   private readonly box?: BufferGeometry;
@@ -99,8 +102,8 @@ export class NorthBatches {
     // batch. Keep the pose for Follow and the selected x-ray under cover.
     if (hood) {
       const distance = hood.distanceToPoint(car.position);
-      if (distance < -14) return;
-      if (distance > 14) hood = undefined;
+      if (distance < -hoodRadius) return;
+      if (distance > hoodRadius) hood = undefined;
       else if (!this.planesForHood.includes(hood)) this.planesForHood.push(hood);
     }
     const id = car.userData.trainId;
@@ -160,7 +163,15 @@ export class NorthBatches {
     if (!this.overflow && sizes.size > 52) console.warn('North Line exceeds physical envelope', sizes.size);
     this.overflow = sizes.size > 52;
     this.forms = this.low ? lowTrainForms(sizes, this.forms) : trainForms(sizes, this.forms, selected);
-    for (const [id,cars] of this.cars) for (const car of cars) this.draw(car, this.forms.get(id)!);
+    for (const [id,cars] of this.cars) for (const entry of cars) {
+      // The Low east return must not pay a draw for a train entering
+      // a distant tunnel. These batches receive shadows but cast none.
+      if (entry.hood) {
+        entry.car.getWorldPosition(this.crossing.center);
+        if (!view.intersectsSphere(this.crossing)) continue;
+      }
+      this.draw(entry, this.forms.get(id)!);
+    }
     for (const m of this.parts.values()) {
       m.visible=m.geometry.instanceCount>0;
       for (const a of Object.values(m.geometry.attributes))
