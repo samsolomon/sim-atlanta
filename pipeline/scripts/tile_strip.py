@@ -26,7 +26,7 @@ from tile_release import canonical, digest, validate
 from tile_world import BOARD, coverage
 from tile_ground import far_ids, far_mesh, planted
 from tile_lid import stand
-from tile_ns_paint import freight_paint
+from tile_ns_paint import freight_paint, protect_lenox
 from tile_reserves import reserve, sites
 from tile_skip import require_all, skipped
 
@@ -186,6 +186,8 @@ def _bake(archive, index, out, *, ns_freight_paint=False):
     near = Image.fromarray(pixels)
     image, nearest = near.copy(), near.copy()
     rail_paint = freight_paint(image.size, l, t) if ns_freight_paint else None
+    if rail_paint is not None:
+        protect_lenox(rail_paint, l, t, ctx['roads'])
     for pic, layer in ((image,ink),(near,close),(nearest,closest)):
         pic.paste(layer, mask=layer.getchannel('A'))
         paint_station_floor(pic,l,t)
@@ -348,6 +350,8 @@ def _bake(archive, index, out, *, ns_freight_paint=False):
         (out / (cell['name']+'.json')).write_bytes(canonical(cell))
     manifest = dict(schema=2, mask=STRIP, archive=files, prior=index.name, park=park, keys=list(cells),
                     combined=dict(coverage((x0,z0,x1,BOARD[3]))))
+    if ns_freight_paint:
+        manifest['nsFreight'] = 'lenox-v1'
     (out/'world.json').write_bytes(canonical(manifest))
     strip_pools.apply(out)
     print('Park Avenue', park, 'leaves', len(cells), 'buildings', sum(len(c['buildings']) for c in cells.values()),

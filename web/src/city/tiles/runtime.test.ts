@@ -961,3 +961,30 @@ it('passes Low pier approvals from the packed atlas callback into the Gold deck'
     bridge.dispose();
   }
 });
+
+it('charges a Low ribbon only with the protected NS bake marker', async () => {
+  for (const nsFreight of [undefined,'lenox-v1']) {
+    const {host,root,pin,get,files,put}=packedFixture();
+    const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
+    pin.strip = put({...strip,nsFreight});
+    const runtime = new StripRuntime(pin,host,'low',get);
+    const bridge = new Bridge(runtime,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
+    const hashes = vi.spyOn(northTrack,'checkRailTerrain').mockImplementation(()=>{});
+    const rimRead = vi.spyOn(rim,'readRim').mockReturnValue(()=>undefined);
+    const charge = vi.spyOn(runtime.selection,'charge');
+    try {
+      await bridge.prepare();
+      const way=bridge.way!;
+      expect(way.ribbon).toBe(!!nsFreight);
+      const calls=charge.mock.calls.filter(([id])=>id==='shared').map(([,value])=>value);
+      const reserved=wayTriangles+farApproachTriangles+stationFarAllowance.low+
+        armourCost({tier:'low'}).triangles+(nsFreight?294:0);
+      expect(calls[1].triangles).toBe(calls[0].triangles-reserved+way.mesh.geometry.index!.count/3);
+    } finally {
+      charge.mockRestore();
+      hashes.mockRestore();
+      rimRead.mockRestore();
+      bridge.dispose();
+    }
+  }
+});
