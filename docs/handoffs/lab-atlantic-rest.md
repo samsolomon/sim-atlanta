@@ -8,13 +8,18 @@ placed in City, the strip or a bake. No PR.
 Five Lab models, each with Low, High and a distant form. None looked plain enough to leave as a
 generic shell: the arena is a metal vault and the other four have strong brick or two-tone faces.
 
-| Model (`/models.html?v=`) | OSM way | Low | High | Far | Draws |
-| --- | --- | --- | --- | --- | --- |
-| `atlantic-arena` | 1078514010 | 784 | 2,808 | 42 | 2 (far 1) |
-| `atlantic-hotel` | 884897813 | 940 | 2,984 | 238 | 2 (far 1) |
-| `atlantic-17th-lofts` | 269542145 | 1,272 | 3,634 | 250 | 2 (far 1) |
-| `atlantic-district-lofts` | 269542149 | 1,029 | 2,787 | 187 | 2 (far 1) |
-| `atlantic-market-blocks` | 269542218 + 269542223 | 2,147 | 6,415 | 348 | 2 (far 1) |
+| Model (`/models.html?v=`) | OSM way | Footprint source | Height source | Low | High | Far | Draws |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `atlantic-arena` | 1078514010 | OSM, both rows | **Estimated** (photos) | 784 | 2,808 | 42 | 2 (far 1) |
+| `atlantic-hotel` | 884897813 | OSM, both rows | **Estimated** (photos) | 940 | 2,984 | 238 | 2 (far 1) |
+| `atlantic-17th-lofts` | 269542145 | OSM, `brookwood-south` | Surveyed roof | 1,272 | 3,634 | 250 | 2 (far 1) |
+| `atlantic-district-lofts` | 269542149 | OSM parts, `brookwood-south` | Surveyed roofs | 1,029 | 2,787 | 187 | 2 (far 1) |
+| `atlantic-market-blocks` | 269542218, 269542223 | OSM parts, `brookwood-south` | Surveyed roofs; two porches estimated | 2,147 | 6,415 | 348 | 2 (far 1) |
+
+Footprints are the OpenStreetMap snapshots in `pipeline/prototypes/square-board/<row>/context.json`
+(© OpenStreetMap contributors); "both rows" is `midtown-upper` south of z −4100 and
+`brookwood-south` north of it. Small points are dropped in places. The District Lofts tall part is
+split in two at x −485 for its two wall colours. "Surveyed" covers roof heights only.
 
 Triangles are the Lab counter, before shadows. `market-blocks` is two buildings in one model (2,147 Low for both), so it is over the guide per
 model but not per building. Each far form is `<id>-far`.
@@ -44,6 +49,16 @@ flown 2018; NAVD88; deck top 276.25 m), read with `pipeline/scripts/king_memoria
     The low east wing is 6 m, its mapped part height. The 24 m is above the deck. The 2018 ground
     (264.7 m) is well below it and the south-west view shows parking openings under the building,
     so the mapped 30 m may include that base. **The model stops at the deck; no base is modelled.**
+
+### The arena's 9 m
+
+`docs/log/lab-atlantic-rest/arena-height.webp` is a true-scale elevation of the east end with the
+deck marked. The model reads the mapped 26 m as low ground to crest: 17 m above the deck and 9 m
+below it. The other reading, 26 m above the deck, would put the crest 9 m higher than modelled.
+This is not a measurement. The 17 m comes from one street view and the end wall's proportion
+(about 0.49 × 52 m ≈ 25.5 m) from another; the base was then set at −9 so the total is exactly
+the mapped 26. Treat both numbers as good to a few metres. The 2018 ground, −11.75, predates any
+grading for the arena.
 
 Also estimated: storey lines, bay spacing, window sizes, loggia rhythm, colours, canopies, doors,
 roof plant, and where District Lofts turns from pink brick to cream (x −485).
@@ -110,9 +125,16 @@ The models have no street lamp wash, so they read darker than the district photo
 | District Lofts | `district-day.webp` | `district-night.webp` | `/models.html?v=atlantic-district-lofts` |
 | Market Street | `market-day.webp` | `market-night.webp` | `/models.html?v=atlantic-market-blocks` |
 
+## Merged branch
+
+`samsolomon/lab-yards-combined` at `c70fbaeaa` is merged in (`693e94c74`). The only conflict was
+the registry in `web/src/models/landmark-scene.ts`; both sides' entries and imports are kept, and
+there is one `createYardsGarage`. The Yards models are described in their own handoffs.
+
 ## Checks
 
-- `vitest` on `atlantic-rest.test.ts` and `landmark-scene.test.ts`: 59 passed.
+- After the merge, `vitest run src/models`: 277 passed in 23 files.
+- On this branch's two Atlantic test files before the merge: 59 passed.
   The closed-walls test was run against the earlier gap (walls under 5 m dropped from the far
   forms) and failed 3 cases, as it should.
 - `tsc --noEmit`: clean.
@@ -127,8 +149,6 @@ The models have no street lamp wash, so they read darker than the district photo
 - The loggia and window rhythm is regular, not surveyed bay by bay.
 - The hotel straddles the row seam at z −4100.
 - The Market Street far form leaves out the two 4.5 m porches.
-- `landmark-scene.ts` is also edited by `samsolomon/lab-yards-garage`; expect a merge conflict in
-  the registry.
 
 ## Build log
 
