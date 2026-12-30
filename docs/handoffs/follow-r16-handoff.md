@@ -16,7 +16,7 @@ ended when R16 arrived, moving the camera 151.98 m in 131 ms.
 Keep seeking the train while holding the last valid camera target. The
 train can leave view and the card can say so. After arrival the camera
 closes the distance at up to 48 m/s at 1×, with at most 100 ms of travel
-per update. The limit scales with simulation speed up to 30×. A paused
+per update. The limit scales with playback speed. A paused
 clock can settle. Reduced motion still needs an explicit framing request.
 A failed row falls outside the board. A pending row has no timeout that
 would falsely declare the trip lost.
@@ -30,37 +30,74 @@ Read the horizontal target 300 m along the camera direction on each render
 while following through z −3100 to the board exit. Compare successive renders and
 the displacement from the oldest sample within the preceding second.
 
-Same cold profile settings on R84 (e6c8e5e8a) and the patched visitor
-(da71734e5). Low, slow 4G at 1.6 Mbps with 150 ms latency, 4× CPU,
-1× playback. Northbound Gold from Midtown, every rendered frame from
-z −3100 to the board exit. One second means a rolling wall-clock window.
+R84 (e6c8e5e8a) and the eased visitor (8431a9140) ran with independent
+cold profiles on Low at 1×, slow 4G and 4× CPU. We measured every
+rendered Follow frame from z −3100 to exit.
 
 | Build | Frames | Largest step | Largest displacement in 1 s |
 | --- | ---: | ---: | ---: |
-| R84 | 15,037 | 142.40 m | 176.69 m |
-| Fix | 14,487 | 3.98 m | 49.92 m |
+| R84 | 15,031 | 144.52 m | 178.48 m |
+| Eased | 14,993 | 1.65 m | 49.07 m |
 
-The limit applies to camera updates. Render timestamps can lag those updates while a row is built.
+The 48 m/s cap applies to camera updates. Render timestamps can lag
+those updates. The first simulated second ramps from rest to 48 m/s.
+As the gap closes the camera sheds only its excess speed, so it ends up
+moving with the train.
 
-Holding the ground request at 13:49:33 and advancing to 13:49:55 kept
-the target at (373.43, −5267.46). Drag, wheel zoom and Stop each took
-control during the hold. A rejected request left the camera in place,
-as did keeping it unresolved for another 16.5 seconds.
+The train leaves the frame. Times below are wall seconds since navigation.
+The last car centre disappeared at 252.21 s. R16 mounted at 256.59 s.
+Lead-car lag peaked at 301.62 m. The rear car centre re-entered at
+267.13 s, 10.54 s after mounting. That is 14.92 s with no car centre
+in frame. An end of the car can be visible sooner. The lead car centre
+returned at 276.21 s. The camera came within 8 m of the foremost remaining car at 279.25 s,
+22.66 s after mounting. These are viewport projections of the rendered
+car centres, independent of the card status.
+
+The original lead car crossed the board edge before the camera reached
+its normal trailing distance. Its closest centre was 15.62 m away.
+The first remaining car was then 3.36 m from the target.
+
+This run exceeded the roughly seven seconds out of view expected on
+slow 4G. The earlier eased run mounted at 255.10 s, with a 245.81 m
+peak lag, 8.70 s without a car centre in frame and a 19.90 s catch-up.
+The final run mounted 1.49 s later and had a longer recovery. These
+measurements count car centres and do not establish the precise moment
+the first pixel of a car appeared.
 
 ## Checks
 
-TypeScript, 62 focused tests and the visitor build passed. The strip scan
-found zero leaks in 46 outputs. On the Studio, 72 browser tests passed,
-none failed and the strip-only road context test skipped without its
-candidate app. An earlier concurrent run timed out on April Streetcar.
-It passed on the serial rerun.
+TypeScript, 71 focused unit tests, both Studio browser regressions for
+Follow across R16 and the visitor build passed. The strip scan found
+zero leaks in 46 outputs. The prior full Studio run passed 72 tests
+with one strip-only skip. This update reran the two affected browser cases.
 
-Both tiers held the northbound target with a delayed row, honored an
-explicit reduced-motion Recenter after loading and followed at 30×.
-Both followed southbound Gold from R16 to Midtown at 5× after a delayed
-link start. The train was back in view in the cold run by 264 seconds.
-The browser test now asserts the hold and the paced return. Unit tests
-cover failed parents, time seeks and 2 ms of clock jitter at 30×.
+The moving-target test checks the distance cap and verifies catch-up at
+1×, 5×, 10×, 30×, 60× and 600×. Two tests call the same helper from
+z −6499 and −6509. The opening code can call `FollowHold.hold` even when
+there is no car fix yet. The strip wiring and far-car placement remain
+separate work. No new card text was added.
+
+## Delayed Gold at 30×
+
+We held the R16 ground request, advanced the paused clock from 13:49:48
+to 13:49:55 and resumed at 30× as detail arrived. Elapsed wall seconds
+from the first detailed frame to each milestone follow.
+
+| Tier | Rear centre in frame | Lead centre in frame | Within 8 m |
+| --- | ---: | ---: | ---: |
+| Low | 0.284 | 0.614 | 0.767 |
+| High | 0.299 | 0.629 | 0.779 |
+
+At 13:49:53 the last car still provided an aim. Switching to the newly
+visible lead car used to move the camera 110.68 m on the mounting frame.
+It now moved 0 m on that frame on both tiers and eased on subsequent
+frames. Both release times have browser regression coverage.
+
+Drag, zoom and Stop took control during the hold on Low. Rejecting the
+request or leaving it pending for 16.5 seconds kept the camera still.
+Reduced motion on both tiers honoured an explicit Recenter after loading.
+The delayed southbound link followed into Midtown on both tiers before
+the final tail-to-lead change.
 
 ## Separate opening checks
 
