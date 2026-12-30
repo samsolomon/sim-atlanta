@@ -1,3 +1,18 @@
+// #region lab-models
+import { createSalesforceTower, salesforceTowerFar, SALESFORCE_TOWER_HEIGHT } from './landmarks/salesforce-tower';
+import { createThreeAlliance, threeAllianceFar, THREE_ALLIANCE_HEIGHT } from './landmarks/three-alliance';
+import { createTwoAlliance, twoAllianceFar, TWO_ALLIANCE_HEIGHT } from './landmarks/two-alliance';
+// #endregion lab-models
+// #region lab-models
+import { createElora, ELORA_HEIGHT } from './landmarks/elora';
+import { createParkPlacePeachtree, PARK_PLACE_HEIGHT } from './landmarks/park-place-peachtree';
+import { createPeachtree2828, PEACHTREE_2828_HEIGHT } from './landmarks/peachtree-2828';
+import { createRealm, REALM_HEIGHT } from './landmarks/realm';
+// #endregion lab-models
+// #region lab-models
+import { createMonarchTower, createResurgensPlaza, createTowerPlace,
+  MONARCH_HEIGHT, RESURGENS_HEIGHT, TOWER_PLACE_HEIGHT } from './landmarks/buckhead-offices';
+// #endregion lab-models
 import { Group, InstancedMesh, Mesh } from 'three';
 import { createArmourShop } from './landmarks/armour-shop';
 import { BUCKHEAD_GRAND_HEIGHT, createBuckheadGrand } from './landmarks/buckhead-grand';
@@ -26,7 +41,118 @@ interface LandmarkEntry {
   build(low: boolean): { group: Group; setNight(night: number): void };
 }
 
+// #region lab-models
+/** The same presets, holding their desktop width of view on a narrower stage. */
+function heldViews(views: ReturnType<typeof towerViews>) {
+  return Object.fromEntries(Object.entries(views).map(([name, view]) => [name, { ...view, minAspect: 1.45 }])) as LandmarkEntry['views'];
+}
+
+/** A far form as the Lab shows it: the shared box, with no lit panes. */
+const farForm = (far: () => Group) => ({ group: far(), setNight() {} });
+
+const TWO_ALLIANCE_VIEWS = heldViews(towerViews(TWO_ALLIANCE_HEIGHT, { bearing: 355, tilt: .2, range: 2.4 }));
+const THREE_ALLIANCE_VIEWS = heldViews(towerViews(THREE_ALLIANCE_HEIGHT, { bearing: 300, tilt: .2, range: 2.4 }));
+const SALESFORCE_TOWER_VIEWS = heldViews(towerViews(SALESFORCE_TOWER_HEIGHT, { bearing: 210, tilt: .4, range: 2.4 }));
+
+// #endregion lab-models
+// #region lab-models
+/** A tower on a podium wider than it is tall keeps its width on a narrow stage. */
+const wideViews = <T extends Record<string, LandmarkView>>(views: T) =>
+  Object.fromEntries(Object.entries(views).map(([name, view]) => [name, { ...view, minAspect: 1.45 }])) as T;
+
+// #endregion lab-models
+// #region lab-models
+/** Tower views for plans too wide to shrink with a narrow stage. */
+function officeViews(height: number, photo: Parameters<typeof towerViews>[1]) {
+  return Object.fromEntries(Object.entries(towerViews(height, photo)).map(([name, view]) => [name, { ...view, minAspect: 1.45 }]));
+}
+
+// #endregion lab-models
 export const LANDMARKS = {
+// #region lab-models
+  'two-alliance': {
+    name: 'Two Alliance Center',
+    description: 'Twin glass slabs and a curved blade at 3560 Lenox Road.',
+    views: TWO_ALLIANCE_VIEWS,
+    build: createTwoAlliance,
+  },
+  'two-alliance-far': {
+    name: 'Two Alliance Center · far form',
+    description: 'The distant one-box massing.',
+    views: TWO_ALLIANCE_VIEWS,
+    build: () => farForm(twoAllianceFar),
+  },
+  'three-alliance': {
+    name: 'Three Alliance Center',
+    description: 'The glass tower with tilted panels at 3550 Lenox Road.',
+    views: THREE_ALLIANCE_VIEWS,
+    build: createThreeAlliance,
+  },
+  'three-alliance-far': {
+    name: 'Three Alliance Center · far form',
+    description: 'The distant one-box massing.',
+    views: THREE_ALLIANCE_VIEWS,
+    build: () => farForm(threeAllianceFar),
+  },
+  'salesforce-tower': {
+    name: 'Salesforce Tower',
+    description: 'The dark banded wedge with a sloped crown at 950 East Paces Ferry.',
+    views: SALESFORCE_TOWER_VIEWS,
+    build: createSalesforceTower,
+  },
+  'salesforce-tower-far': {
+    name: 'Salesforce Tower · far form',
+    description: 'The distant one-box massing.',
+    views: SALESFORCE_TOWER_VIEWS,
+    build: () => farForm(salesforceTowerFar),
+  },
+// #endregion lab-models
+// #region lab-models
+  'park-place-peachtree': {
+    name: 'Park Place on Peachtree',
+    description: 'Four concrete fins and banded balconies at 2660 Peachtree Road.',
+    views: towerViews(PARK_PLACE_HEIGHT, { bearing: 180, tilt: .65, range: 2.4 }),
+    build: createParkPlacePeachtree,
+  },
+  'elora': {
+    name: 'Elora at Buckhead',
+    description: 'A white slab with a pointed blade over a glass podium.',
+    views: towerViews(ELORA_HEIGHT, { bearing: 105, tilt: .03, range: 2.3 }),
+    build: createElora,
+  },
+  '2828-peachtree': {
+    name: '2828 Peachtree',
+    description: 'Blue curtain walls, white piers and glass pyramid crown.',
+    views: towerViews(PEACHTREE_2828_HEIGHT, { bearing: 195, tilt: .55, range: 2.6 }),
+    build: createPeachtree2828,
+  },
+  'realm': {
+    name: 'Realm',
+    description: 'A glass slab between white pylons over a curved atrium at 3324 Peachtree Road.',
+    views: wideViews(towerViews(REALM_HEIGHT, { bearing: 242, tilt: .2, range: 2.7 })),
+    build: createRealm,
+  },
+// #endregion lab-models
+// #region lab-models
+  'tower-place-100': {
+    name: 'Tower Place 100',
+    description: 'The eight-sided glass tower with saw-toothed faces at 3340 Peachtree.',
+    views: officeViews(TOWER_PLACE_HEIGHT, { bearing: 200, tilt: .5, range: 2.4 }),
+    build: createTowerPlace,
+  },
+  'monarch-tower': {
+    name: 'Monarch Tower',
+    description: 'The granite office tower with a colonnade crown at 3424 Peachtree.',
+    views: officeViews(MONARCH_HEIGHT, { bearing: 100, tilt: .55, range: 2.6 }),
+    build: createMonarchTower,
+  },
+  'resurgens-plaza': {
+    name: 'Resurgens Plaza',
+    description: 'The pale stone tower on its parking podium at 945 East Paces Ferry Road.',
+    views: officeViews(RESURGENS_HEIGHT, { bearing: 165, tilt: .6, range: 2.8 }),
+    build: createResurgensPlaza,
+  },
+// #endregion lab-models
   'armour-shop': {
     name: 'Armour Yard repair shop',
     description: 'Seven shop tracks, nine storage roads and illustrative parked trains.',

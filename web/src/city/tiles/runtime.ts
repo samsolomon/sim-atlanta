@@ -1,3 +1,6 @@
+// #region lab-models
+import { replaceLabShells } from './lab-models';
+// #endregion lab-models
 import { BufferAttribute, Group, type Mesh, type Material, type Object3D } from 'three';
 import { ExpiredRelease, Reader, json, verify, type Backing, type Look, type Ref, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
 import { Selection, cost, sum, together, type Tier } from './selection';
@@ -434,6 +437,9 @@ export class StripRuntime {
           if (mesh) {
             const m = geometry(mesh, masses);
             if (!atlas) release.push(() => m.dispose());
+// #region lab-models
+            if (this.host.packing) replaceLabShells(row, m, overview, g);
+// #endregion lab-models
             if (view) groves[slot] = readGrove(row,m,tier==='high' && slot<2);
             place(group, row, m, this.host.masses);
             if (this.host.packing && !pin) group.children.at(-1)!.name = 'masses/'+row.key;
