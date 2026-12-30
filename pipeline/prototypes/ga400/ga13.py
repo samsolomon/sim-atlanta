@@ -3,8 +3,8 @@
     python ga13.py ARCHIVE
 
 As i85.py does it: bridges follow lidar class 17 and the rest class 2, smoothed over about 14 m. Two places differ.
-Under I-85 the lidar sees only the deck above, so the levels are the ones ground.py laid there, between the measured
-road on both sides. On the northbound railroad bridge the class 17 returns include the parapet, so a wider spread is allowed.
+Under I-85 the lidar sees only the deck above, so the levels interpolate between observations on either side.
+On the northbound railroad bridge the class 17 returns include the parapet, so a wider spread is allowed.
 Tier per row: m measured within 12 m, i interpolated.
 """
 import csv
@@ -65,5 +65,77 @@ def main(folder):
         w.writerows(rows)
 
 
+def study(world, output):
+    """Make the two disposable study inputs. No change to the strip bake or the shared road kit."""
+    import mainline
+    from section import Ground
+    from scipy.spatial import cKDTree
+
+    mainline.main(world, str(output), 'ga13')
+    raw = Ground(world)
+    for file in (output, output.with_suffix('.supports.json')):
+        source = json.loads(file.read_text())
+        patch, = source['patches'].values()
+        m = patch['manifest']
+        xs = m['bounds']['minX']+np.arange(m['cols'])*m['stepM']
+        zs = m['bounds']['minZ']+np.arange(m['rows'])*m['stepM']
+        grid = np.array(patch['heights']).reshape(len(zs), len(xs))*m['scaleM']+m['offsetM']
+        # Corrected stops at z -6800. Extrapolating its final slope put Piedmont above GA 13.
+        for j in np.flatnonzero(zs > -6800):
+            grid[j] = [raw(x, min(zs[j], -6500.001)) if zs[j] <= -6500 else np.nan for x in xs]
+        grid = mainline.past_the_edge(grid, xs, zs)
+        # Preview only the owner's pending ground cuts beneath the northern approaches. Leave all
+        # crossings on the real grid so that the kit measures column lengths from the lower road.
+        xx, zz = np.meshgrid(xs, zs)
+        for road in patch['roads']:
+            if road.get('run') not in ('nb', 'sb') or road.get('span') or max(z for x, z in road['pts']) > -7449:
+                continue
+            pts = np.array(road['pts'])
+            s = np.r_[0, np.linalg.norm(np.diff(pts, axis=0), axis=1).cumsum()]
+            t = np.arange(0, s[-1]+.5, .5)
+            axis = np.column_stack([np.interp(t, s, q) for q in pts.T])
+            width = source['ways'][str(road['way'])]['lanes']*3.55/2+1.675
+            mask = (abs(xx-pts[:, 0].mean()) < s[-1]+20) & (abs(zz-pts[:, 1].mean()) < s[-1]+20)
+            dist, near = cKDTree(axis).query(np.c_[xx[mask], zz[mask]])
+            level = np.interp(t[near], s, road['deckNavd88M'])-.2
+            grid[mask] = np.where(dist <= width+3.6, np.minimum(grid[mask], level), grid[mask])
+        patch['heights'] = np.rint((grid.ravel()-m['offsetM'])/m['scaleM']).astype(int).tolist()
+        if 'supports' in source['patches']:
+            # The shared fixture only includes motor traffic. Register the rail and paths in
+            # the kit's exclusion index, without drawing any of them into this road packet.
+            axes = json.loads((HERE/'axes.json').read_text())
+            for key in ('601780185', '166727929', '946485966', '1388534001', '1388539047'):
+                axis = axes[key]
+                rail = 'railway' in axis['tags']
+                patch['rail' if rail else 'roads'].append(dict(way=int(key), kind='ground',
+                    cls='rail' if rail else axis['tags']['highway'], pts=axis['pts']))
+        file.write_text(json.dumps(source, separators=(',', ':')))
+
+
+def piers(source, output):
+    """Use the same skew support rows on both tiers where the standard bent cannot fit across GA 236."""
+    from ga13_plain import BRIDGES, Crossing
+    from mainline_pack import DATUM
+
+    # The kit fits one single column here and no full-width northbound bent. The verges
+    # and median run at an angle to GA 13. Seat individual posts on those three lines.
+    def lindbergh(b):
+        return 2940 < b[12] < 3010 and -7450 < b[14] < -7395
+
+    boxes = [b for b in json.loads(source.read_text()) if not lindbergh(b)]
+    for run in BRIDGES:
+        for x, y, z in Crossing(run).supports():
+            top, foot = y+.15, 247.5
+            m = np.diag([1., top-foot, 1., 1.])
+            m[3, :3] = x, (top+foot)/2-DATUM, z
+            boxes.append(m.round(3).ravel().tolist())
+    output.write_text(json.dumps(boxes, separators=(',', ':')))
+
+
 if __name__ == '__main__':
-    main(Path(sys.argv[1]))
+    if sys.argv[1] == 'piers':
+        piers(Path(sys.argv[2]), Path(sys.argv[3]))
+    elif sys.argv[1] == 'study':
+        study(Path(sys.argv[2]), Path(sys.argv[3]))
+    else:
+        main(Path(sys.argv[1]))

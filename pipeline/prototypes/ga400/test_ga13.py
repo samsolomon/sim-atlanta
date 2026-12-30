@@ -94,3 +94,46 @@ class Lindbergh(unittest.TestCase):
             hit = levels(self.tri, float(r['x']), float(r['z']))
             self.assertAlmostEqual(min(hit), float(r['top'])-.8, delta=.1)
             self.assertGreater(min(hit)-float(r['bottom']), 5.5)
+
+
+class High(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.squares = json.loads(gzip.decompress((HERE/'ga13.json.gz').read_bytes()))
+        cls.tri = triangles(cls.squares)
+        cls.top = cls.tri[(cls.tri[:, 0, 6:] == (23, 24, 28)).all(1)]
+        cls.axes = json.loads((HERE/'axes.json').read_text())
+
+    def test_survey_on_both_carriageways(self):
+        self.assertAlmostEqual(self.tri[:, :, 2].max(), -6500, delta=.025)
+        checked = 0
+        with (HERE/'ga13.csv').open() as f:
+            for r in csv.DictReader(f):
+                x, z, y = (float(r[k]) for k in ('x', 'z', 'tread'))
+                if z > -6500:
+                    continue
+                # The rounded SB survey endpoint is 2.3 mm beyond the quantized end edge.
+                # Probe 1 cm in the direction of travel, less than half a packet step.
+                if r['run'] == 'sb' and float(r['s']) == 0:
+                    x, z = x-.006, z+.008
+                h = levels(self.top, x, z)
+                self.assertTrue(len(h) and min(abs(h-y-.12)) < .06, (r, h))
+                checked += 1
+        self.assertEqual(checked, 345)
+
+    def test_crossings_have_a_soffit_and_clearance(self):
+        hits = set()
+        underside = self.tri[self.tri[:, 0, 4] < -100]
+        with (HERE/'register.csv').open() as f:
+            for r in csv.DictReader(f):
+                tags = self.axes[r['upper']]['tags']
+                if tags.get('ref') != 'GA 13' or not tags.get('bridge'):
+                    continue
+                hits.add(r['upper'])
+                x, z = float(r['x']), float(r['z'])
+                top, low = levels(self.top, x, z), levels(underside, x, z)
+                self.assertTrue(len(top) and len(low), r)
+                self.assertAlmostEqual(min(top)-max(low), .95, delta=.06)
+                margin = 3 if self.axes[r['lower']]['tags'].get('highway') == 'cycleway' else 5
+                self.assertGreater(min(low)-float(r['bottom']), margin, r)
+        self.assertEqual(len(hits), 8)
