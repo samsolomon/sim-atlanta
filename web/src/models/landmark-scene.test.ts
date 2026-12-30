@@ -81,7 +81,9 @@ describe('landmark view presets on narrow stages', () => {
   // These presets frame the building and let its wide surroundings run off, even on desktop.
   // The two malls (and their far forms) are the same until the narrow-stage framing in #1309 is done.
   const RUNS_OFF: LandmarkKind[] = ['armour-shop', 'buckhead-theatre', 'terminus',
-    'lenox-square', 'lenox-square-far', 'phipps-plaza', 'phipps-plaza-far'];
+    'lenox-square', 'lenox-square-far', 'phipps-plaza', 'phipps-plaza-far',
+    // Lawns and gardens run off; the houses and museum are framed.
+    'swan-house', 'governors-mansion', 'history-center'];
 
   it.each(Object.keys(LANDMARKS) as LandmarkKind[])('%s is not cropped by a narrow stage', id => {
     const model = createLandmarkScene(id, false);

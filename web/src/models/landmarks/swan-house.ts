@@ -130,8 +130,8 @@ function stairs(t: Tower, low: boolean) {
 /** The terrace, the cascade with its flanking stairs, the arched foot wall and the clipped garden. */
 function grounds(t: Tower, low: boolean, paint: (surface: Surface, draw: () => void) => void) {
   // Entrance court: a grass bank up to the portico floor, with a gravel drive.
-  hip(t, -27, 27, -34, -DEPTH, 0, COURT, 5, 0, LAWN);
-  flat(t, -13, 13, -26, -DEPTH - .1, COURT + .04, GRAVEL);
+  hip(t, -23, 23, -31, -DEPTH, 0, COURT, 4, 0, LAWN);
+  flat(t, -12, 12, -25, -DEPTH - .1, COURT + .04, GRAVEL);
   if (!low) flat(t, -8, 8, -23, -13, COURT + .08, LAWN);
   // Garden terrace under and in front of the house.
   paint(surfaces.concrete(), () => t.prism(rectangle(-22, -DEPTH, 22, 16), 0, TERRACE, WALL, GRAVEL));
