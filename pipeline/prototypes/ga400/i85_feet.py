@@ -23,7 +23,7 @@ from strip_road import arrays, checked  # noqa: E402
 
 EDGE = -6500
 DATUM = 223.8  # packet y zero in NAVD88
-SEAT = .06
+SEAT = .10
 
 
 class Surface:

@@ -55,6 +55,20 @@ class Arms(unittest.TestCase):
             near = [c for t, c in zip(self.tri[road], self.colour[road]) if arms.end_at(t-(0, arms.BASE, 0)) is e and arms.inward(e, t[:1])[0] < .05]
             self.assertTrue(near and all(tuple(c) == arms.SOFT for c in near), edge)
 
+    def test_lenox_east_markings_reach_the_asphalt_fade(self):
+        # A colour rule alone cannot fix a line clipped away 26 m before the edge.
+        end = arms.ENDS[1]
+        p = np.array([[2150-d, 291.8-arms.BASE, -10938] for d in (0, 10, 20)])
+        road = arms.tones(p, decks.ROAD, True)
+        for colour in (decks.YELLOW, decks.WHITE, decks.CONCRETE):
+            line = arms.tones(p, colour, True)
+            self.assertLessEqual(abs(line[0]-road[0]).max(), 2)  # grey() keeps asphalt codes unique
+            self.assertLess(road[1, 0], line[1, 0])
+            self.assertLess(line[1, 0], colour[0])
+            self.assertEqual(tuple(line[2]), colour)
+            pieces = [q for q, c in self.streets[0].paint() if c == colour and arms.end_at(q-(0, arms.BASE, 0)) is end]
+            self.assertTrue(pieces and min(arms.inward(end, q).min() for q in pieces) < 5, colour)
+
     def test_a_cut_beside_a_corner_goes_through_it(self):
         # Both faces of an edge must agree. One was cut 3 cm from its corner, and a 21 m hair of ground showed.
         t = np.array([[0, 0, 0], [20, 0, 0], [9, 0, 12.]])
@@ -146,7 +160,10 @@ class Arms(unittest.TestCase):
             for part in sh.get_parts(across):
                 self.assertLess(part.length, 13)
         for q, _ in s.paint():
-            self.assertTrue(west+20 < q[:, 0].mean() < east-20)
+            self.assertGreater(q[:, 0].mean(), west+20)
+            if q[:, 0].mean() >= east-20:
+                # End 10 now carries its markings through the narrowing asphalt.
+                self.assertTrue(s.road.buffer(.5).covers(sh.Polygon(q[:, [0, 2]])))
 
     def test_streets_have_no_slits(self):
         for s in self.streets:
