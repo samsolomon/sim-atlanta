@@ -7,7 +7,15 @@ Model Lab only, 30 December 2026. Nothing is placed in City, the strip or any ba
 
 Ranked from the Buckhead building archive the strip bakes from (Overture), by footprint × height, and named
 from OpenStreetMap. Lenox Square, Phipps Plaza, the Financial Center, Terminus and the condo towers are
-already modelled. Visibility is judged from mapped positions and aerials.
+already modelled. Visibility was judged from mapped positions and aerials, then checked in City.
+
+![City today: the Alliance towers, the InterContinental and Salesforce Tower as plain boxes](../log/lab-large-plain/city-before.webp)
+
+City as it is today, High, from a local copy of the 28 December strip build (`strip-next/bake1`, not rebuilt
+from this branch; it shows "Some ground colours couldn't load"). Top to bottom, as `cam=x,z,bearing,tilt,dist`:
+`2400,-10800,300,55,800` (Alliance), `2250,-10200,60,55,700` (InterContinental), `3100,-10340,300,58,700`
+(Salesforce Tower, the middle tower). The Whitley was not framed on its own, and the MARTA-line and GA 400
+corridors were not driven.
 
 | Overture id | Building | Footprint m² | Height m | Why |
 | --- | --- | ---: | ---: | --- |
@@ -85,7 +93,7 @@ and footprints again before any City placement.
 
 ## Not done
 
-- **City survey view:** see the line at the end of this file.
+- **City survey:** three framed views only (above), not a walk of the four corridors.
 - No matched City render, far-form view, `test:perf` or `pnpm review`.
 
 ## Build log
