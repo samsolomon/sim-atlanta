@@ -14,3 +14,7 @@ I reran the overlay from the same bake 2 input, pin 9972984e. The worst road blo
 The mainline source with beds and bank had 26,233 triangles. Using 4 cm vertical and 8 cm horizontal tolerances on the independent median barrier brings it to 25,905. Both tread edges retain their original accuracy. The table still has the same 349 lane records as the tested 90f6eefd set. Its pack hashes follow the new geometry.
 
 Before release run the two kit passes on final ground, check all pier feet again, regenerate lanes and verify the four freeway paths, run the strip bake, repin and rebuild web/dist. The current Low lane paint flag is a camera experiment. The combined release requires a separate admission check and approval.
+
+## Second change, stacked on the core
+
+The road integrator owns samsolomon/opening-road-joins. It takes the GA 13 packets from #1498 and will take the links from #1499. Sharp GA 13 mounts with I-85 and the two distant packets share that swap. A scratch overlay measured +248 road triangles and +8 coarse ground on Low east. The paint intervals now cost 42,741 bytes. Hold for the shoulder correction, approach paint masks, ground checks, both end views and the shared bake. Keep the opening switch off.
