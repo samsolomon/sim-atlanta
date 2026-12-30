@@ -101,7 +101,7 @@ export function columnOffsets(width: number) {
   return Array.from({ length: count }, (_, i) => (i / (count - 1) - 0.5) * (width - 3));
 }
 
-export interface Support { x: number; z: number; heading: number; top: number; feet: { x: number; z: number; y: number }[]; capWidth: number;
+export interface Support { x: number; z: number; heading: number; top: number; embedM?: number; feet: { x: number; z: number; y: number }[]; capWidth: number;
   /** A shared bent's step up to the higher of two decks: a block on the cap under that deck. */
   pedestals?: { x: number; z: number; y0: number; y1: number }[] }
 
@@ -118,23 +118,26 @@ export function* placePierSteps({ decks, ground, clear }: PierInputs): Build<Sup
     const line = new Line(run.pts);
     if (line.length <= deck.span) continue;
     const offsets = columnOffsets(deck.widthM);
-    const at = (s: number): Support | null => {
+    const first = out.length;
+    const at = (s: number, pair?: number[]): Support | null => {
       const p = line.at(s);
       const y = deck.deckAt(p.x, p.z);
       if (y === null) return null;
       const top = y - deck.depthM;
       const feet: Support['feet'] = [];
-      for (const o of offsets) {
+      for (const o of pair ?? offsets) {
         const x = p.x - p.dz * o, z = p.z + p.dx * o, g = ground(x, z);
         const ok = g !== null && top - g > MIN_PIER_HEIGHT_M && clear(x, z, p.dx, p.dz, deck);
         if (!ok && o === 0 && !deck.anyFoot) return null;
         if (ok) feet.push({ x, z, y: g! });
       }
-      if (deck.anyFoot && feet.length < 2) return null;
-      const capWidth = offsets.length > 1 ? deck.widthM - 1 : 0;
+      if ((pair || deck.anyFoot) && feet.length < 2) return null;
+      if (run.pierLayout?.outerPair && offsets.length === 3 && feet.length === 3) feet.splice(1, 1);
+      const capWidth = pair ? Math.max(deck.widthM - 1, 2 * Math.max(-pair[0], pair[1]) + COLUMN_M.across)
+        : offsets.length > 1 ? deck.widthM - 1 : 0;
       // A deck cut at a board edge: the whole cap stays this side of it.
       if (run.pierMinZ !== undefined && p.z - Math.abs(p.dx) * capWidth / 2 - Math.abs(p.dz) * (COLUMN_M.along + 0.6) / 2 < run.pierMinZ) return null;
-      return { x: p.x, z: p.z, heading: Math.atan2(p.dx, p.dz), top, feet, capWidth };
+      return { x: p.x, z: p.z, heading: Math.atan2(p.dx, p.dz), top, feet, capWidth, embedM: run.pierLayout ? .08 : undefined };
     };
     // A carve can change the terrain between probes. Keep the accepted
     // footprint instead of sampling it again after a later yield.
@@ -143,6 +146,15 @@ export function* placePierSteps({ decks, ground, clear }: PierInputs): Build<Sup
       if (support) out.push(support);
       return !!support;
     });
+    // Do not reset the slide at the next road crossing by making these the
+    // starting point for the normal station search.
+    for (const [s, left, right] of run.pierLayout?.straddles ?? []) {
+      if (s < END_CLEAR_M || s > line.length - END_CLEAR_M) continue;
+      const p = line.at(s);
+      if (out.slice(first).some(q => Math.hypot(p.x - q.x, p.z - q.z) < .6 * deck.span)) continue;
+      const support = at(s, [left, right]);
+      if (support) out.push(support);
+    }
     yield 'pier deck';
   }
   return shareBents(out, decks, ground, clear);
@@ -239,7 +251,7 @@ export function supportMatrices(supports: Support[]) {
   for (const sp of supports) {
     const capped = sp.capWidth > 0;
     const colTop = capped ? sp.top - CAP_DEPTH_M : sp.top;
-    for (const f of sp.feet) box(f.x, f.y - 0.3, colTop, f.z, COLUMN_M.across, COLUMN_M.along, sp.heading);
+    for (const f of sp.feet) box(f.x, f.y - (sp.embedM ?? 0.3), colTop, f.z, COLUMN_M.across, COLUMN_M.along, sp.heading);
     if (capped) box(sp.x, colTop, sp.top, sp.z, sp.capWidth, COLUMN_M.along + 0.6, sp.heading);
     for (const p of sp.pedestals ?? []) box(p.x, p.y0, p.y1, p.z, COLUMN_M.across * 2, COLUMN_M.along + 0.6, sp.heading);
   }
