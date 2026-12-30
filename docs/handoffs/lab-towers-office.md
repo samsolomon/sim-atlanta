@@ -98,7 +98,7 @@ Capture dates of the photographs are not stated unless noted.
 
 Bay and floor pitch, window sizes, colours, Tower Place's saw teeth (8 per face, 1.3 m, High only) and dark
 slits and notches, Monarch's glazed bay, colonnade and base, Resurgens's parking openings, centre bays and
-setback heights, and Atlanta Plaza's five 5.4 m steps (their 4 m drop follows the survey).
+setback heights, the High-only window mullions, sills and podium pier strips on the stone towers, and Atlanta Plaza's five 5.4 m steps (their 4 m drop follows the survey).
 
 Left out: Atlanta Plaza's 17 m podium and the MARTA bridge, Tower Place's plaza and low buildings, Resurgens's
 arched entrance and lettered sign, and all tenant names and logos.
