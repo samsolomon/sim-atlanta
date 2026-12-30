@@ -15,6 +15,41 @@ new Uint16Array(data,18*4).set(rows.flatMap(()=>[0,1,2,1,2,3,0,1,3]));
 const make = (raw=data)=>new StripRoad(spec,raw,rows,new MeshLambertMaterial());
 
 describe('resident road',()=>{
+  it('charges both working copies at the ungrouped Low peak across jumps and restore',()=>{
+    const low = new StripRoad(spec,data.slice(0),rows,new MeshLambertMaterial(),null,'low');
+    const high = make();
+    const g = low.mesh.geometry;
+    expect(high.mesh.geometry.index!.array.length).toBe(30);
+    expect(g.index!.array.length).toBe(27);
+    expect(roadCost(spec,null,'low')).toEqual({...roadCost(spec),bytes:roadCost(spec).bytes-12});
+    for (const z of [-10500,-9100,-10500]) {
+      low.update(2200,z,240);
+      high.update(2200,z,240);
+      const count = g.drawRange.count;
+      expect(count).toBe(high.mesh.geometry.drawRange.count);
+      expect(g.index!.array.slice(0,count)).toEqual(high.mesh.geometry.index!.array.slice(0,count));
+    }
+    for (const a of Object.values(g.attributes)) (a as BufferAttribute).onUploadCallback();
+    expect(low.lost()).toBe(true);
+    low.restore(data.slice(0));
+    expect(g.drawRange.count).toBe(27);
+    expect(g.index!.array.length).toBe(27);
+  });
+
+  it('rejects a fifth coincident sharp run before writing or restoring the road',()=>{
+    const broken = rows.map(r=>({...r,coverage:rows[0].coverage}));
+    const low = new StripRoad(spec,data.slice(0),broken,new MeshLambertMaterial(),null,'low');
+    const g = low.mesh.geometry;
+    const before = g.index!.array.slice();
+    const message = 'Strip road needs 30 indices, allocated 27';
+    expect(()=>low.update(1800,-11000,240)).toThrow(message);
+    expect(g.index!.array).toEqual(before);
+    for (const a of Object.values(g.attributes)) (a as BufferAttribute).onUploadCallback();
+    expect(low.lost()).toBe(true);
+    expect(()=>low.restore(data.slice(0))).toThrow(message);
+    expect(low.mesh.visible).toBe(false);
+  });
+
   it('keeps both sides sharp through the four-way corner independently of child publication',()=>{
     const road = make(), geometry = road.mesh.geometry;
     expect(geometry.drawRange.count).toBe(15);
@@ -75,4 +110,14 @@ describe('resident road',()=>{
     expect(()=>make(raw)).toThrow();
     expect(()=>make(data.slice(2))).toThrow();
   });
+});
+
+it('rejects a skewed footing crossing the pavement even with all four corners clear', () => {
+  const raw = data.slice(0);
+  new Float32Array(raw,0,12).set([1590,0,-11000, 1610,0,-11000, 1590,0,-10999, 1610,0,-10999]);
+  const road = make(raw);
+  const u = Math.SQRT1_2;
+  expect(road.clearFootprint(1600,-11000,u,u,1,5)).toBe(false);
+  expect(road.clearFootprint(1600,-11006,u,u,1,5)).toBe(true);
+  road.mesh.geometry.dispose();
 });

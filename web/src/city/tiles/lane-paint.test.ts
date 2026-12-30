@@ -62,7 +62,8 @@ it('preserves asphalt, rounds outward, and holds paint for ten metres after vert
 
 it('sweeps all four runs together, with adjacent ungrouped runs unchanged',()=>{
   const {spec,raw,rows,proof} = fixture(['0/41/28','0/41/29','0/41/30','0/42/30','0/41/31']);
-  const road = new StripRoad(spec,raw,rows,new MeshLambertMaterial(),proof);
+  const road = new StripRoad(spec,raw,rows,new MeshLambertMaterial(),proof,'low');
+  expect(road.mesh.geometry.index!.array.length).toBe(3*9+2*3);
   const cap = roadCost(spec,proof).triangles;
   expect(cap).toBe(8);
   let highest = 0;

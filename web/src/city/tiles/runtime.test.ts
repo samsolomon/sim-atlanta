@@ -1,3 +1,4 @@
+import { farApproachTriangles } from './north-detail';
 import { Bridge, sharedCost } from './bridge';
 import { lowRailTriangles, wayTriangles } from './north-batches';
 import { armourCost } from './armour-draw';
@@ -256,7 +257,7 @@ it.each([false,true])('charges the full packed Low way across R16 reversals, hos
     await bridge.prepare();
     const way = bridge.way!;
     const full = way.mesh.geometry.index!.count/3;
-    const reserved = wayTriangles + armourCost({tier:'low'}).triangles;
+    const reserved = wayTriangles + farApproachTriangles + armourCost({tier:'low'}).triangles;
     const calls = charge.mock.calls.filter(([id])=>id==='shared').map(([,value])=>value);
     expect(calls).toEqual([calls[0],{...calls[0],triangles:calls[0].triangles-reserved+full}]);
     const before = ledger.total();

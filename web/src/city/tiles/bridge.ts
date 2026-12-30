@@ -12,11 +12,13 @@ import { decodePlaceholder, eastPlaceholderFile, southPlaceholderFile } from '..
 import { packing, paintChild } from './atlas';
 import { checkRailTerrain } from './north-track';
 import { lowRailTriangles, railTriangles, wayTriangles } from './north-batches';
-import { northWay } from './north-way';
+import { approachMask, farApproachTriangles } from './north-detail';
+import { freightClearance } from './freight-clearance';
+import { northWay, freightTriangles } from './north-way';
 import { armourCost, type ArmourOptions } from './armour-draw';
 import { stripLandmarks } from './strip-landmarks';
 import { StripLandmark } from './strip-landmark';
-import { streetHeight } from './street-height';
+import { StreetHeight, streetHeight } from './street-height';
 import { reserveStreet, streetCost, type StreetPlan } from './street';
 import { westDeckBytes, westDeckTriangles } from '../i85-west';
 import { readRim } from './rim';
@@ -27,7 +29,7 @@ import { trace } from './trace';
 // frame. Charge the complete buffer and leave the byte allocation alone.
 export function packedLowWayCost(shared: Cost, way: ReturnType<typeof northWay>) {
   const full = (way.mesh.geometry.index?.count ?? 0) / 3;
-  const reserved = wayTriangles + armourCost({tier:'low'}).triangles;
+  const reserved = wayTriangles + farApproachTriangles + armourCost({tier:'low'}).triangles;
   if (!Number.isSafeInteger(full) || full <= 0 || full > reserved)
     throw Error('Invalid joined Low rail index');
   return { ...shared, triangles:shared.triangles - reserved + full };
@@ -150,6 +152,7 @@ export class Bridge implements StripHost {
   }
   async prepare() {
     const runtime = this.runtime;
+    let stagedWay: ReturnType<typeof northWay> | undefined;
     try {
       runtime.start();
       const look = await runtime.coverage();
@@ -167,17 +170,31 @@ export class Bridge implements StripHost {
       const landmarks = stripLandmarks(tier);
       if (typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__
         && new URLSearchParams(location.search).get('cars') === 'off') for (const spec of landmarks) delete spec.cars;
-      const shared = sum([sharedCost(look,tier),extra ? cost(extra.bytes,extra.triangles) : cost(0),
+      // Low waits for the painted ribbon. High shares the indexed way draw.
+      const freight = runtime.packed && tier === 'high';
+      const shared = sum([sharedCost(look,tier),
+        runtime.packed ? cost(96*farApproachTriangles,farApproachTriangles) : cost(0),
+        freight ? cost(96*freightTriangles,freightTriangles) : cost(0),
+        extra ? cost(extra.bytes,extra.triangles) : cost(0),
         ...landmarks.map(l => l.farCost)]);
       const paint = cost(Object.values(look.coverage.styles).reduce((n,ref)=>n+8*ref.bytes,0));
       await runtime.base(undefined,async peak=>{
         await this.driver?.makeRoom(sum([peak,shared,paint,this.hasTraffic ? streetCost(tier,false) : cost(0)]),this.life.signal);
         this.life.signal.throwIfAborted();
         if (!runtime.selection.charge('shared',shared) || (this.hasTraffic && !reserveStreet(runtime.selection,false))) throw Error('Shared strip budget');
-      });
+      }, freight ? atlas => {
+        // The upload releases the road positions. Seat and test supports
+        // against the staged surfaces before that happens.
+        const height = new StreetHeight({atlas, railAreas: runtime.railAreas}, rows);
+        stagedWay = northWay(armour,tier,{
+          ground: (x,z) => height.at(x,z,'ground'),
+          clear: freightClearance(atlas.road),
+        },runtime.selection);
+      } : undefined);
       if (runtime.atlas) {
         this.rim = readRim(runtime.atlas.tiles.values());
-        this.way = northWay(armour,tier);
+        this.way = stagedWay ?? northWay(armour,tier,undefined,runtime.selection);
+        stagedWay = undefined;
         if (tier==='low' && armour && !armour.pilot &&
             !runtime.selection.charge('shared',packedLowWayCost(shared,this.way)))
           throw Error('Shared Low rail budget');
@@ -199,6 +216,7 @@ export class Bridge implements StripHost {
       // rejects it. Retry must reload it, leaving no partial extension.
       runtime.selection.release('street');
       runtime.selection.release('strip-base');
+      stagedWay?.dispose();
       this.way?.dispose();
       this.way = undefined;
       this.disposeLandmarks();
@@ -269,7 +287,12 @@ export class Bridge implements StripHost {
     this.controller?.abort();
     this.controller = undefined;
   }
+  railDetail(x: number, z: number, distance: number) {
+    const mask = approachMask(x,z,distance,this.runtime.railAreas);
+    this.way?.approachDetail(mask,this.streetHeight.revision,(u,v)=>this.streetHeight.at(u,v,'ground'));
+  }
   reclaim() {
+    this.way?.releaseApproach();
     this.cancel();
     this.runtime.selection.release('children');
     if (this.runtime.selection.charged('street')) reserveStreet(this.runtime.selection,false);
