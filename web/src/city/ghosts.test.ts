@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { Line } from '../vignette/geom';
 import { busMaterial } from '../vignette/xcelsior';
-import { CityGhosts, GHOST, GHOST_SCALE, platformLevel, trackLevel, tunnelLevel } from './ghosts';
+import { CityGhosts, GHOST, GHOST_SCALE, lenoxIslandLevel, platformLevel, trackLevel, tunnelLevel } from './ghosts';
 import { carCover, CityTrains, routeLevel, TRACK_WINDOW } from './trains';
 import { VehicleFollow } from './vehicle-follow';
 import { xrayTarget } from './xray';
@@ -297,6 +297,15 @@ describe('Ghost draw', () => {
 });
 
 describe('Ghost platforms (Sam, 2026-11-28)', () => {
+  it('keeps the Lenox fill behind every train and preserves the original depth for ink', () => {
+    for (let h = 0; h >= -45; h--) {
+      const code = lenoxIslandLevel(h);
+      expect(code).toBeGreaterThan(GHOST.freightTrack);
+      expect(code).toBeLessThan(GHOST.track);
+      expect(9 + 2 * (code - 29)).toBe(platformLevel(h));
+    }
+  });
+
   const station = { slug: 's', name: 'S', level: 'L', lines: [], layout: 'combined' as const, centre: [300, 0] as [number, number],
     bearing: 90, lengthM: 183, widthM: 17.2, depthM: 25, trackSpacingM: 8.7, stops: [] };
   function stationSetup() {

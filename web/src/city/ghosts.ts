@@ -42,7 +42,8 @@ import { busMaterial } from '../vignette/xcelsior';
  *          break, however the cars overlap on screen); 26, 27 intercity (violet); 28 freight track
  *          dashes (above the cars, so a car always wins over the track beneath it)
  *   48–55  route track, nearest the camera to farthest (ink holds a day floor)
- * Codes 29–47 and 56–63 are free.
+ *   29–36 Lenox island by depth, behind every train (strip only)
+ * Codes 37–47 and 56–63 are free.
  */
 export const GHOST_SCALE = 64;
 export const GHOST = {
@@ -76,6 +77,12 @@ export function tunnelLevel(profileHeight: number) {
 /** A platform's ghost code at this profile height: one above a train at the same depth. */
 export function platformLevel(profileHeight: number) {
   return GHOST.platform + 2 * depthClass(profileHeight);
+}
+
+/** Lenox has a single level. Keep its depth for night fill and ink, but
+ * let every car win the MIN blend over its broad island in plan view. */
+export function lenoxIslandLevel(profileHeight: number) {
+  return 29 + depthClass(profileHeight);
 }
 
 /** Track window level `d` metres beyond the train's end, over a window `w` metres long. */
