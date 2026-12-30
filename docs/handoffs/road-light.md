@@ -41,50 +41,39 @@ resident list is the same with and without.
 
 ## Checks
 
-- On main 859dba34a: `tsc`, `CHECK_STRIP_OFF=1 build:app` (0 leaks), `pnpm test` (web 4,067 passed,
-  22 skipped; worker 31), pipeline tests, `tile_strip_audit.py`, and the seam check on GA 400 and
-  I-85 (0.000).
 - Each lamp lights from the height it is drawn at: a baked post's stored height, a seat, or else the
-  drawn ground's triangles. The numbers above and the stills predate this; rerun them.
+  drawn ground's triangles.
+- Rerun on `c1bfaf5cf` (main 9d474425a merged): `tsc`, strip-off (44 outputs, 0 leaks), `pnpm test` (web
+  4,076 passed, 22 skipped; worker 31), pipeline tests (55, 1 skipped), `tile_strip_audit.py`, seam 0.000.
 - A test permutes face order and corner order on the 79 edges two GA 400 or I-85 squares share.
 - [High, 9:11 PM, without and with](../log/road-light/high-night-before-after.webp): Peachtree Park,
   the Lenox bank lamp, the Lenox deck, a square seam, Buckhead Village. Lit pools end in a straight
   edge where the lit road surface stops (Lenox deck and bank). Deck tops with no lamp stay dark.
   Buckhead Village's streets are not road-kit roads and look unchanged.
+- The unseated lamp at (2281.5, -10450.6), High and Low: its pool is where the ground's is (plausible,
+  checked from above and from the side; the `cam=…,0,65,150` view looks into a wall and shows nothing).
 - No phone has run it.
 
 ## Fixed on the way, and known
 
 - A negative road light raised to a power was NaN in the facade shader: a black 7 by 7 pixel block
   on GA 400, day or night. It is clamped.
+- Known: lane lines and edge strips are long triangles (up to 18.7 m), lit about 0.15 at one end and 0 at
+  the other, so a faint pale strip runs past a pool along the markings. It is within the 0.1 split
+  threshold. Visible on GA 400 in the seam view.
 - Known: a face that halves to no area is dropped, a wall sliver about 1 cm thick.
 
-## State for whoever picks this up (bake 3, no GO yet)
+## State (bake 3, no GO yet)
 
-**Code head:** `851f9f088`; only this handoff changed after it. It is local: the coordinator pushes, and
-PR #1442 is still at `bdd445d4d`. Main is merged up to `859dba34a`.
+**Code head:** `c1bfaf5cf`; only docs changed after it. Local: the coordinator pushes; PR #1442 is still at
+`bdd445d4d`.
 
-**Done:** the code and unit tests; `tsc` and the two affected test files at `851f9f088` (38 pass); a Codex
-review of that last commit (no confirmed finding).
+**Left:** one full Codex review of the whole lighting function, not of a delta, before any GO. After any
+code change, rerun the checks above, the join peaks (two runs of each arm, both dates) and the stills.
 
-**Left, in order** (heavy runs go through the Studio performance lock, `docs/perf.md`):
-
-1. Rerun on the final head: `pnpm data:bake`; one strip world (`tile_strip.py`) packed with and without
-   the light (`strip-bake.mjs`, this branch's and `origin/main`'s); `tsc`; `CHECK_STRIP_OFF=1 pnpm
-   --dir web build:app` (0 leaks); `tile_strip_audit.py <pack> <tile index>`; the seam check; join peaks,
-   two runs of each arm on both dates, with the resident list; `pnpm test`; pipeline tests
-   `test_tile_strip`, `test_strip_street_spots`, `test_strip_road` with `STRIP_WORLD` set.
-2. Stills with and without, High, day and night: Peachtree Park, the bank lamp, the Lenox bank and
-   deck, Buckhead 250 m, a square seam, Buckhead Village. Open and caption each.
-3. Night, High and Low, of the unseated lamp at (2281.5, -10450.6), which is within 1 m of a GA 400 road
-   vertex, so the drawn height could move its pool across the 4 m cut:
-   `/?view=city&q=high&clean&speed=0&t=2026-12-29T21:11:00-05:00&cam=2281.5,-10450.6,0,65,150`. If it looks
-   right, list it in the PR body as plausible.
-4. Update the cost table, checks and the before/after image here; report the head to the coordinator.
-5. One full Codex review of the whole lighting function, not of a delta, before any GO.
-
-**For the PR body:** the thin-face sliver under "Fixed on the way, and known", and the build-log entry
-under a "Build log" heading (never edit `docs/build-log.md`).
+**For the PR body:** the two known items below, the unseated lamp as plausible, and the build-log entry
+under a "Build log" heading (never edit `docs/build-log.md`). Traffic work also touches
+`street-lamps.ts` (signal heads only); whoever opens a PR second rebases.
 
 ## Deploy
 
