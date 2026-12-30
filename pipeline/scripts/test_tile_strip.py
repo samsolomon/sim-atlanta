@@ -383,6 +383,11 @@ class StripTest(unittest.TestCase):
         for row in index['rows']:
             self.assertLessEqual(row['crowns'],2048)
             self.assertLessEqual(row['paint']['192']['bytes'],512 * 1024)
+            if 'cornerPaint' in row:  # Pins made before Low corner paint still work.
+                with Image.open(io.BytesIO(checked(folder,row['cornerPaint']))) as corner:
+                    self.assertEqual(corner.size,(512,512))
+                    self.assertEqual(corner.mode,'RGBA')
+                    self.assertNotEqual(row['cornerPaint']['hash'],row['paint']['512']['hash'])
             x,z,right,bottom = row['coverage']
             for i in range(row['crowns']):
                 a,b,r,shade = struct.unpack_from('<HHBB',bundle,cursor)

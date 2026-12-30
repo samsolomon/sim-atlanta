@@ -82,6 +82,7 @@ export class Selection {
     trace?.('lowered', id, this.total().bytes);
   }
 
+  draining(id: string) { return this.jobs.get(id)?.controller.signal.aborted ?? false; }
   cancel(id: string) { this.jobs.get(id)?.controller.abort(); }
   release(id: string) {
     this.cancel(id);

@@ -15,7 +15,7 @@ import { decodeStyles } from './paint';
 import { StreetLamps, streetLampCost, type TrafficHeads } from './street-lamps';
 import { RailArea } from './rail-area';
 import { farCrownDay } from '../../landscape/far-crown';
-import { circleRecords, replayBytes, type Reload } from './crowns';
+import { circleRecords, replayBytes, type CrownReplay, type Reload } from './crowns';
 import { Atlas, layout, type Packing } from './atlas';
 import type { Decoded } from './decode';
 
@@ -23,7 +23,7 @@ export type { Pin, Row } from './packets';
 export interface Paint {
   // The owner supplies a private slot in an existing material pool. It must
   // copy the bitmap synchronously without touching the outgoing slot.
-  (row: Row, image: ImageBitmap, slot: number, overview: boolean): { material: Material; release(): void };
+  (row: Row, image: ImageBitmap, slot: number, overview: boolean): { material: Material; release(): void; redraw?(bitmap: ImageBitmap, crowns?: CrownReplay): void };
 }
 export interface Host {
   root: Object3D;
@@ -95,12 +95,15 @@ export class StripRuntime {
     return accepted;
   }
 
+  private repaintCorners?: () => void;
   setSeason(day: number) {
     this.nearDay = day;
     this.trees?.setSeason(day);
+    const previous = this.day;
     this.day = farCrownDay(day);
     this.atlas?.crowns?.setDay(this.day);
     this.atlas?.skyline.setDay(this.day);
+    if (previous !== this.day) this.repaintCorners?.();
   }
   private street?: StreetLamps;
   private trafficHeads?: TrafficHeads;
@@ -118,7 +121,7 @@ export class StripRuntime {
   get railAreas(): ReadonlyMap<string, Omit<RailArea, 'dispose'>> { return this.published; }
   private readonly lifetime = new AbortController();
   constructor(pin: Pin, private readonly host: Host, tier: Tier, private readonly get?: typeof fetch,
-      timeoutMs = 8000, owner?: AbortSignal, deferred = false) {
+      private readonly timeoutMs = 8000, owner?: AbortSignal, deferred = false) {
     this.selection = new Selection(tier, timeoutMs);
     this.pin = structuredClone(pin);
     this.reader = new Reader(get);
@@ -326,7 +329,9 @@ export class StripRuntime {
     }, owner);
   }
 
-  async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, compact = false, beforeUpload?: (atlas: Atlas)=>void): Promise<void> {
+  deferredPaint?: ReturnType<typeof cost>;
+
+  async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, compact: boolean | 'pair' = false, beforeUpload?: (atlas: Atlas)=>void): Promise<void> {
     const { strip } = await this.indices();
     const plan = overview && this.host.packing ? layout(this.host.packing,!!strip.corners) : undefined;
     const pin = !!plan;
@@ -335,13 +340,20 @@ export class StripRuntime {
     if (!Number.isFinite(x) || !Number.isFinite(z)) throw Error('Invalid strip target');
     // Supersession invalidates the old publication immediately. A still
     // draining ticket refuses the new move until the owner retries it.
-    if (!pin) this.selection.cancel('children');
+    if (!pin) {
+      this.selection.cancel('corner-input');
+      this.selection.cancel('children');
+      this.deferredPaint = undefined;
+    }
     // The camera owns join hysteresis. Bridge waits for R16 to release
     // before requesting detail, even on the western side of the join.
-    const rows = overview ? strip.rows : z > strip.mask[3] + 200 ? [] :
-      nearest(strip.rows, x, z).slice(0, this.host.packing && this.selection.tier === 'low' ? 2 : 4);
+    const candidates = overview ? strip.rows : z > strip.mask[3] + 200 ? [] :
+      nearest(strip.rows, x, z);
+    const low = !overview && this.host.packing && this.selection.tier === 'low';
+    const rows = low ? candidates.slice(0,2) : candidates;
+    const corners = low && !compact ? candidates.slice(2).filter(r=>r.cornerPaint) : [];
     if (!rows.length) { this.selection.release('children'); return; }
-    const items = rows.map((row,i) => child(row,compact ? i+2 : i,overview,this.selection.tier));
+    const items = rows.map((row,i) => child(row,compact===true || corners.length ? i+2 : i,overview,this.selection.tier));
     const keys = [...new Set(items.map(i => i.key))];
     const indices = keys.map(key => strip.shared[key]);
     const image = plan ? 4*plan.width*plan.height : 0;
@@ -356,7 +368,12 @@ export class StripRuntime {
         (strip.shared[key].layout.idx[2]+(mesh?.layout.idx[2] ?? 0))/3,mesh ? 1 : 0)),
     ]) : sum([...items.map(i => i.resident), ...indices.map(ix => cost(bytes(ix))),
       ...items.map(i => cost(0, strip.shared[i.key].layout.idx[2]/3))]);
-    const extra = (patches ? transient(patches)+800*40*4 : 0) + (road ? transient(road) : 0) + image + items.reduce((n,i) => n + i.extra + (pin ? i.terrain.bytes + (i.mesh?.bytes ?? 0) : 0), 0) +
+    const sheet = 4*512*512;
+    for (const row of corners) {
+      const uv = row.coarse.layout.p[2]/3*4;
+      Object.assign(resident,sum([resident,cost(2*sheet+Math.ceil(sheet*4/3)+uv,0,1)]));
+    }
+    const extra = corners.reduce((n,row)=>n+row.cornerPaint!.bytes,0) + (patches ? transient(patches)+800*40*4 : 0) + (road ? transient(road) : 0) + image + items.reduce((n,i) => n + i.extra + (pin ? i.terrain.bytes + (i.mesh?.bytes ?? 0) : 0), 0) +
       indices.reduce((n,i) => n + transient(i), 0) +
       (overview ? strip.overview.bytes + transient(strip.overview) : 0);
     // The R16 handover releases children before charging the host. While
@@ -377,18 +394,61 @@ export class StripRuntime {
     const peak = sum([resident, cost(extra)]);
     // Prefer staging a pair with 512 px paint over a blank frame. Keep
     // the normal geometry, including the complete tree and lamp suffix.
-    if (!overview && !compact && strip.road && tier==='low' && this.current && !this.selection.fits(peak))
+    if (corners.length && (this.selection.draining('corner-input') || !this.selection.fits(peak))) {
+      // A cancelled native decode still owns its slot. Publish the sharp
+      // pair alone and remember what it takes to complete the corner.
+      await this.select(x,z,false,owner,reserve,true);
+      if (!owner?.aborted) this.deferredPaint = peak;
+      return;
+    }
+    if (!overview && compact!==true && tier==='low' && (compact==='pair' || (strip.road && this.current)) && !this.selection.fits(peak))
       return this.select(x,z,false,owner,reserve,true);
     if (pin && reserve) await reserve(peak);
+    // The optional decoder has a separate, short deadline. Its ticket stays
+    // charged until even a late native decode drains. Failure starts a fresh
+    // children deadline at the original 800 px size, with no corner charges.
+    const images: ImageBitmap[] = [];
+    if (corners.length) {
+      const deadline = AbortSignal.timeout(Math.min(1500, Math.floor(this.timeoutMs/4)));
+      const input = cost(corners.reduce((n,row)=>n+sheet+2*row.cornerPaint!.bytes,0));
+      try {
+        const decoded = await this.selection.replace('corner-input',input,cost(sheet*corners.length),async signal=>{
+          const staged: ImageBitmap[] = [];
+          const dispose = () => { for (const image of staged) image?.close(); };
+          try {
+            await together(corners.map(async (row,i) => {
+              // Missing optional hashes must not expire the scene reader.
+              const png = await new Reader(this.get).packet(row.cornerPaint!,signal);
+              const bitmap = staged[i] = await createImageBitmap(new Blob([png],{type:'image/png'}));
+              if (bitmap.width!==512 || bitmap.height!==512) throw Error('Wrong strip paint');
+            }));
+            return {value:staged, attach() {}, dispose};
+          } catch (error) { dispose(); throw error; }
+        },owner ? AbortSignal.any([owner,deadline]) : deadline);
+        // Transfer ownership synchronously into the children reservation.
+        images.push(...decoded.splice(0));
+        this.selection.release('corner-input');
+      } catch (error) {
+        owner?.throwIfAborted();
+        if (error instanceof DOMException && error.name==='AbortError') throw error;
+        return this.select(x,z,false,owner,reserve,'pair');
+      }
+    }
+    const closeImages = () => { for (const image of images) image.close(); };
+    let started = false;
     await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async signal => {
+      started = true;
       const group = new Group();
       const atlas = plan && new Atlas(plan, this.host.night);
       const areas = new Map<string, RailArea>();
+      const redraw: (() => void)[] = [];
+      const paints = new Map<string,Material>();
       const groves: Grove[] = [];
       let trees: NearTrees | undefined;
       let street: StreetLamps | undefined;
       const release: (() => void)[] = [];
       const dispose = () => {
+        closeImages();
         group.removeFromParent();
         street?.dispose();
         if (this.street === street) this.street = undefined;
@@ -405,6 +465,7 @@ export class StripRuntime {
         if (this.parents === group) this.parents = undefined;
         if (this.current === group) {
           this.current = undefined;
+          this.repaintCorners = undefined;
           this.atlas?.show(new Set());
           this.atlas?.road?.cover(new Set());
           this.parents?.children.forEach(parent => parent.visible = true);
@@ -470,6 +531,13 @@ export class StripRuntime {
             }
           } finally { bitmap.close(); }
         };
+        corners.forEach((row,i) => {
+          const bitmap = images[i];
+          const slot = this.host.paint(structuredClone(row),bitmap,2+i,false);
+          release.push(() => slot.release());
+          redraw.push(() => slot.redraw?.(bitmap,this.atlas?.crowns));
+          paints.set(row.key,slot.material);
+        });
         const concurrency = atlas ? 1 : 4;
         for (let i = 0; i < items.length; i += concurrency)
           await together(items.slice(i,i+concurrency).map((item,j) => stage(item, i+j)));
@@ -521,14 +589,16 @@ export class StripRuntime {
           }
           this.host.root.add(group);
           this.current = group;
+          this.repaintCorners = () => { for (const paint of redraw) paint(); };
+          this.repaintCorners();
           this.published = areas;
           const hidden = new Set(rows.map(r => r.key));
-          this.atlas?.show(hidden);
+          this.atlas?.show(hidden,paints);
           // High's near squares draw the sharp I-85 (`outer` marks who has it), so the plain deck goes in this same frame.
           if (tier === 'high') this.atlas?.road?.cover(new Set(rows.filter(r => r.outer).map(r => r.key)));
           for (const parent of this.parents.children) parent.visible = !hidden.has(parent.name);
         }};
       } catch (error) { dispose(); throw error; }
-    }, owner);
+    }, owner).finally(() => { if (!started) closeImages(); });
   }
 }

@@ -8327,6 +8327,12 @@ At Buckhead, a one-metre camera step could move half the picture. The road belon
 
 ![GA 400 with both detailed squares released, 400 m](log/strip-road/low-day-400-base.jpg)
 
+### 30 December 2026 · Four corners on Low
+
+At every one of 25 street corners the road went soft where a third square entered the phone screen. We kept the two detailed squares and gave their neighbours a new coat of paint on the ground already there. Four 512 px images use fewer pixels than two 800 px images. The near sheets had lost the little roofs, so we used the overview artwork and replayed its trees instead. Even after keeping two clean bitmaps for season changes and the old texture coordinates, Low gave back at least 37,380 bytes at each corner. The price was two draws, with the same triangles and shaders.
+
+[Four matched phone views](log/low-corner-paint/phone.jpg)
+
 ### 2026-12-30 · Where GA 400 lands on I-85
 
 A square end hung over the trees at the southbound merge. High had a receiving deck. Low had the same road painted on the ground several metres below it. Adding a 472-triangle I-85 deck to the distant road packet put the two surfaces together. At the other end we measured the shoulders on the exact Midtown cut. A sample just 75 mm north of that diagonal can put the west shoulder 15 cm too far east.
