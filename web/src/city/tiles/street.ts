@@ -27,6 +27,8 @@ export interface StreetPlan {
     hostOpacity(x:number,z:number,truck?:boolean): number;
     tread(course:TrafficCourse,s:number,x:number,z:number): number | null | undefined;
   };
+  bounds?: typeof streetBounds;
+  hostFade?(road: VRoad, x: number, z: number, half: number): number;
   seed: number;
   ratio: number;
   target(): { x: number; z: number };

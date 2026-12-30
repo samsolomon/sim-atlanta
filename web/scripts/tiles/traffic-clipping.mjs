@@ -54,6 +54,11 @@ try{
     };
     const pixels=[snap(-6000,6500),snap(-6000,5000),snap(-8000,9000),snap(-8000,6500),
       snap(-11300,6500),snap(-11306,6500),snap(-8000,6500,3500),snap(-8000,6500,3506)];
+    // A joined car on the south side must survive the host plane too.
+    const opacity=mesh.geometry.getAttribute('tripOpacity');
+    opacity.setX(0,-1);opacity.needsUpdate=true;
+    const open=snap(-6450,6500),covered=snap(-6450,5700);
+    if (open<100 || covered!==open) throw Error('South approach clipped: '+[open,covered]);
     const {RoadTraffic}=await import('/src/city/road-traffic.ts');
     const signals=[{key:'probe',axis:0,s:500}];
     const opts={quality:'high',hourly,clippingPlanes,roadHeight:()=>4,city:{bounds:{minX:-1000,maxX:3500,minZ:-6500,maxZ:800}},fleet:'midtown'};

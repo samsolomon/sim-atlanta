@@ -1655,12 +1655,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // still disable the fleet. Low awaits separate admission.
   if (__CITY_STRIP__ && bridge && trafficOptions && quality === 'high' &&
       !(typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && query.get('groundTraffic') === '0')) {
-    const { groundPlan, controlledSpots } = await import('./tiles/ground-traffic');
-    bridge.streets.midtown = groundPlan(quality, {
-      target: () => controls.target,
+    const { groundPlan, controlledSpots, edgeHeights } = await import('./tiles/ground-traffic');
+    const join = typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && query.get('groundTraffic') === '1';
+    const floor = join ? edgeHeights(bridge.streetHeight, row => mosaic?.areas.get(row) ?? eastFar?.streetGrid(row)) : {
       revision: () => bridge.streetHeight.revision,
-      height: (x,z) => bridge.streetHeight.at(x,z,'ground'),
-    });
+      height: (x:number,z:number) => bridge.streetHeight.at(x,z,'ground'),
+    };
+    bridge.streets.midtown = groundPlan(quality, { target: () => controls.target, ...floor }, join);
     bridge.streets.midtown.headsChanged = courses => bridge.runtime.excludeTrafficHeads(controlledSpots(courses));
   }
   if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ &&
