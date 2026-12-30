@@ -44,6 +44,15 @@ function punched(t: Tower, face: [P2, P2], lo: number, hi: number, floor: number
 
 // ---------------------------------------------------------------- Atlanta Plaza
 const AP = { turn: 57.5, roof: 126, glass: '#56748f', mullion: '#a8bccb', cap: '#4a5661' };
+/**
+ * Footprint source: OpenStreetMap way 536676279, which the map names after its main tenant. Match by
+ * this id, never by name: way 268515314, the one named "Atlanta Plaza", is a building about 8 m tall.
+ * The ring is that way's corners in the plan axes below (metres from their mean).
+ */
+export const ATLANTA_PLAZA_OSM = {
+  way: 536676279,
+  ring: [[-41.8, 23.6], [34.5, 23.6], [35.2, 11.4], [10.9, -14.4], [-3.2, -14.4], [-40.5, -15.1]] as P2[],
+};
 /** Plan axes: +x along the slab toward its stepped south-southeast end, -z toward the south-southwest. */
 export const ATLANTA_PLAZA_MAIN = rectangle(-41.8, -14.4, 8, 23.6);
 /** The stepped end: five bays, each a floor lower and shorter across, as the roof returns show. */

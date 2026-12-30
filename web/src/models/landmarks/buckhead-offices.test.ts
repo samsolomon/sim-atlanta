@@ -2,7 +2,7 @@ import { Box3, Group, Material, Mesh, MeshLambertMaterial, Raycaster, Vector3 } 
 import { batchLandmarks } from '../../materials/landmark-batch';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene, type LandmarkKind } from '../landmark-scene';
-import { ATLANTA_PLAZA_HEIGHT, ATLANTA_PLAZA_STEPS, MONARCH_HEIGHT, RESURGENS_HEIGHT, TOWER_PLACE_HEIGHT,
+import { ATLANTA_PLAZA_HEIGHT, ATLANTA_PLAZA_MAIN, ATLANTA_PLAZA_OSM, ATLANTA_PLAZA_STEPS, MONARCH_HEIGHT, RESURGENS_HEIGHT, TOWER_PLACE_HEIGHT,
   atlantaPlazaFar, monarchTowerFar, resurgensPlazaFar, towerPlaceFar, towerPlacePlan } from './buckhead-offices';
 
 const TOWERS: [LandmarkKind, number][] = [
@@ -69,6 +69,20 @@ describe('the office towers as measured', () => {
     const { stats } = batchLandmarks([{ group: model.group, setNight: model.setNight }], container, { syncFar: true });
     // Body, warm lamps and green strips: one draw by day and by night.
     expect(stats).toMatchObject({ merged: 3, litWalls: 1, dayDraws: 1, nightDraws: 1, skipped: {} });
+  });
+
+  it('takes Atlanta Plaza’s plan from the mapped tower, way 536676279', () => {
+    expect(ATLANTA_PLAZA_OSM.way).toBe(536676279);
+    const xs = ATLANTA_PLAZA_OSM.ring.map(p => p[0]), zs = ATLANTA_PLAZA_OSM.ring.map(p => p[1]);
+    const corners = [...ATLANTA_PLAZA_MAIN, ...ATLANTA_PLAZA_STEPS.map(s => [s.from, s.z])];
+    for (const [x, z] of corners) {
+      expect(x).toBeGreaterThanOrEqual(Math.min(...xs) - .5);
+      expect(x).toBeLessThanOrEqual(Math.max(...xs) + .5);
+      expect(z).toBeGreaterThanOrEqual(Math.min(...zs) - 1);
+      expect(z).toBeLessThanOrEqual(Math.max(...zs) + .5);
+    }
+    // The stepped end reaches the mapped southern tip.
+    expect(ATLANTA_PLAZA_STEPS.at(-1)!.from + 5.4).toBeCloseTo(Math.max(...xs), 0);
   });
 
   it('cuts Tower Place’s long faces into teeth on High only', () => {

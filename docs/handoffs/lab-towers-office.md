@@ -54,9 +54,10 @@ Metres above the median ground returns near each tower. "Published" is the #1228
 
 ## Plans
 
-- [Atlanta Plaza, way 536676279](https://www.openstreetmap.org/way/536676279). OSM calls it Salesforce Tower.
-  The way named "Atlanta Plaza" ([268515314](https://www.openstreetmap.org/way/268515314)) is **not** the tower:
-  the survey finds about 8 m there.
+- [Atlanta Plaza, way 536676279](https://www.openstreetmap.org/way/536676279): the footprint source, recorded in
+  code as `ATLANTA_PLAZA_OSM`. OSM names it after its main tenant. **Match by this id, never by name:** the way
+  named "Atlanta Plaza" ([268515314](https://www.openstreetmap.org/way/268515314)) is a building about 8 m tall.
+  The model was already measured and drawn from 536676279.
 - [Tower Place 100, way 536713883](https://www.openstreetmap.org/way/536713883)
 - [Monarch Tower, way 536701525](https://www.openstreetmap.org/way/536701525)
 - [Resurgens Plaza, way 536676282](https://www.openstreetmap.org/way/536676282)
