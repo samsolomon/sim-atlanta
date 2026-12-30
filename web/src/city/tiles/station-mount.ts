@@ -76,8 +76,8 @@ export function stationGeometry(id: SiteId, form: 'near' | 'far', tier: Tier) {
 // indices omit triangles that repeat a corner, but never need those slots.
 export const stationFarAllowance = { low: 230, high: 234 };
 export const stationNearCosts = {
-  low: { buckhead: cost(141672, 1514, 1), lenox: cost(76380, 770, 1) },
-  high: { buckhead: cost(291672, 3112, 1), lenox: cost(165812, 1650, 1) },
+  low: { buckhead: cost(143848, 1530, 1), lenox: cost(76380, 770, 1) },
+  high: { buckhead: cost(293848, 3128, 1), lenox: cost(165812, 1650, 1) },
 };
 
 export function stationGeometryCost({ geometry, lamps }: ReturnType<typeof stationGeometry>) {
