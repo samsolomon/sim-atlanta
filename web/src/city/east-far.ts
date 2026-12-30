@@ -110,7 +110,7 @@ export function farGroundAt(data: Pick<FarData, 'area' | 'ground' | 'join'>, x: 
   return placeholderGroundAt(data, x, z);
 }
 
-type FarData = PlaceholderAreaData & { join?: Float32Array; shortWest?: boolean; westZero?: number };
+type FarData = PlaceholderAreaData & { join?: Float32Array; thinWest?: boolean; westZero?: number };
 
 /** The white's ground grid with texture coordinates over the row. */
 export function farGround({ area, ground, join }: FarGrid, zero = 323.8): THREE.BufferGeometry {
@@ -325,7 +325,7 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
     // Keep the deck behind the skirt so fitRim preserves it. Use floating
     // decimetres for centimetre accuracy without widening the row index.
     const end = { vertices: pos.length / 3, indices: index.length };
-    appendWestDeck({pos,index,vertex}, area.ox, area.oz, data.westZero, data.shortWest);
+    appendWestDeck({pos,index,vertex}, area.ox, area.oz, data.westZero, data.thinWest);
     const west = geometry(Float32Array);
     west.userData.buildingEnd = buildingEnd;
     west.userData.skirt = end;
@@ -863,7 +863,7 @@ export function createEastFar(o: {
     if (row === 'r16') {
       // Keep the geometry directly, even while
       // hidden, so eviction only has to flip visibility.
-      if (__CITY_STRIP__ && o.bridge && o.quality === 'low') data.shortWest = true;
+      if (__CITY_STRIP__ && o.bridge && o.quality === 'low') data.thinWest = true;
       const form = farRow(data, far.colors, city.bounds, o.sceneZeroM);
       // Yield between triangulation and canvas painting on the streaming path.
       if (sliceBudget()) await frameOrTimeout();

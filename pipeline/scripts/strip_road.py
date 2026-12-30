@@ -99,7 +99,7 @@ def plain_paint(strip, plain, read, put):
             row['paint'][size] = put(png.getvalue(), 'png')
 
 
-def road_file(rows, parts, put, plain={}, bare=()):
+def road_file(rows, parts, put, plain={}, bare=(), permanent=None):
     result = subprocess.run(['node', ROOT/'web/scripts/tiles/road-indices.mjs'],
                             input=json.dumps(parts), text=True, capture_output=True, timeout=45)
     if result.returncode:
@@ -115,6 +115,16 @@ def road_file(rows, parts, put, plain={}, bare=()):
         if part and (not far or len(far) > len(near)):
             raise ValueError('Invalid reduction')
         run = dict(key=row['key'], near=len(near), far=len(far))
+        # The Lenox leg has no alternate sharp deck. Keep the entire kit
+        # section, including the anchored sides, in both lists outside cover().
+        if permanent and row['key'] in permanent:
+            leg = permanent[row['key']]
+            points = np.array(leg['v'], float).reshape(-1, 9)
+            points[:, :3] = points[:, :3]/40 + [x-300, -100, z-300]
+            extra = [i+len(v) for i in leg['idx']]
+            v = np.vstack([v, points])
+            near, far = near+extra, far+extra
+            run.update(near=len(near), far=len(far))
         if row['key'] in plain:
             # The same at every distance, so it goes past the reducer and ends both lists.
             deck = plain[row['key']]
@@ -432,7 +442,7 @@ def seat_packet(*layers):
     return dict(vertices=vertices, indices=indices)
 
 
-def bake(root, old, new, world, plain=None, sharp_roads=None):
+def bake(root, old, new, world, plain=None, sharp_roads=None, permanent=None):
     folder = root/'strip/v1'
     pin = json.loads((root/'pin.json').read_bytes())
 
@@ -467,7 +477,18 @@ def bake(root, old, new, world, plain=None, sharp_roads=None):
     parts = [packet(new[r['key']]) for r in rows]
     deck = plain['squares'] if plain else {}
     bare = [r for r in strip['rows'] if r['key'] in deck and r['key'] not in new]
-    strip['road'] = road_file(rows, parts, put, deck, bare)
+    permanent = permanent or {}
+    if not permanent.keys() <= new.keys():
+        raise ValueError('Permanent link outside corridor')
+    for row, part in zip(rows, parts):
+        key = row['key']
+        if key in permanent:
+            leg = permanent[key]
+            if digest(json.dumps(new[key], sort_keys=True).encode()) != leg['source']:
+                raise ValueError('Regenerate the Lenox exit against this road kit')
+            triangles = np.array(part['indices']).reshape(-1, 3)
+            part['indices'] = np.delete(triangles, leg['remove'], axis=0).ravel().tolist()
+    strip['road'] = road_file(rows, parts, put, deck, bare, permanent)
     if sum('plain' in r for r in strip['road']['runs']) != len(deck):
         raise ValueError('Plain deck outside strip')
     if plain:
@@ -477,7 +498,8 @@ def bake(root, old, new, world, plain=None, sharp_roads=None):
     rows += bare
     parts += [None]*len(bare)
     sharp_roads = sharp_roads or {}
-    seats = [seat_packet(part, packet(deck[k]) if k in deck else None,
+    seats = [seat_packet(part, packet(permanent[k]) if k in permanent else None,
+                         packet(deck[k]) if k in deck else None,
                          packet(sharp_roads[k]) if k in sharp_roads else None)
              for k, part in zip((r['key'] for r in rows), parts)]
     print('road', strip['road'])
@@ -488,7 +510,7 @@ def bake(root, old, new, world, plain=None, sharp_roads=None):
         # Its replacement lives in the corridor at both scales.
         if part is not None:
             row.pop('bank', None)
-        data, idx = cut(row, *(arrays(row[k], read(row[k])) for k in ('terrain', 'coarse')), part, rails, seats[i] if row['key'] in deck or row['key'] in sharp_roads else None)
+        data, idx = cut(row, *(arrays(row[k], read(row[k])) for k in ('terrain', 'coarse')), part, rails, seats[i] if row['key'] in deck or row['key'] in sharp_roads or row['key'] in permanent else None)
         row['far'] = 'far/'+row['key']
         strip['shared'][row['far']] = file({'idx': idx})
         row['coarse'] = file(data)
@@ -550,4 +572,5 @@ def plain_roads():
 
 if __name__ == '__main__':
     bake(Path(sys.argv[1]), *(json.loads(gzip.decompress(Path(p).read_bytes())) for p in sys.argv[2:4]), Path(sys.argv[4]),
-         plain_roads(), json.loads(gzip.decompress(PLAIN.with_name('ga13.json.gz').read_bytes())))
+         plain_roads(), json.loads(gzip.decompress(PLAIN.with_name('ga13.json.gz').read_bytes())),
+         json.loads(gzip.decompress(PLAIN.with_name('lenox-west.json.gz').read_bytes())))

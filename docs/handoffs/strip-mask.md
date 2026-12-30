@@ -89,7 +89,8 @@ Of 8,304 owned source polygons, the original bake kept 8,267. This bake represen
 The mask affects only the optional strip. Run the offline strip producer once with the original archive and tile index, stage that paired release, refresh the standard ground bake and rebuild. An old strip pin will fail the North Line terrain check with this code. A normal build keeps the strip off. No API, worker, train or timetable changes.
 
 ```sh
-.venv/bin/python pipeline/scripts/tile_strip.py "$ARCHIVE" "$TILE_INDEX" "$STRIP_WORLD"
+# Bake 3 needs fresh world paint for the Lenox feature filter even when the masks match.
+.venv/bin/python pipeline/scripts/tile_strip.py "$ARCHIVE" "$TILE_INDEX" "$STRIP_WORLD" --ramp-links
 node web/scripts/tiles/strip-bake.mjs "$STRIP_WORLD" "$I285_STRIP"
 .venv/bin/python pipeline/scripts/tile_strip_audit.py "$I285_STRIP" "$TILE_INDEX"
 STRIP_WORLD="$STRIP_WORLD" I285_STRIP="$I285_STRIP" TILE_INDEX="$TILE_INDEX" \
@@ -97,6 +98,9 @@ STRIP_WORLD="$STRIP_WORLD" I285_STRIP="$I285_STRIP" TILE_INDEX="$TILE_INDEX" \
 pnpm data:bake
 node tools/strip-assets.mjs "$LOOK" "$I285_STRIP" web/public/data "$CITY_STRIP_ROOT" > "$PIN"
 cp "$PIN" "$CITY_STRIP_ROOT/pin.json"
+# Overlay the opening roads and write road-pin.json. See opening-road-core.md for seating and repinning.
+ML=pipeline/prototypes/ga400/mainline.json.gz
+.venv/bin/python pipeline/scripts/strip_road.py "$CITY_STRIP_ROOT" "$ML" "$ML" "$STRIP_WORLD"
 node web/scripts/tiles/north-clearance.mjs "$CITY_STRIP_ROOT"
 CHECK_STRIP_OFF=1 pnpm build
 ```
