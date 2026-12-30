@@ -1,3 +1,4 @@
+import { simplifyRings, type RailDraw } from './buckhead-bores';
 import type { Builder, P2 } from '../../vignette/geom';
 import { TRACK_GAUGE } from '../../terrain/track-bed';
 import { girderDepthFor, orientedBox } from '../midtown-marta-guideway';
@@ -56,38 +57,8 @@ export function goldRailRuns(side: 0 | 1) {
 export function drawBuckheadGold(body: Builder, form: 'far' | 'low' | 'high', ground: Ground, clearPier: PierClear) {
   for (const side of [0, 1] as const) {
     const { section, bridge, visible } = goldRailRuns(side);
-    for (const run of visible) {
-      const sweepScale = new Map(run.map(([, z], i) => {
-        const [a, b] = [run[Math.max(0, i - 1)], run[Math.min(run.length - 1, i + 1)]];
-        return [z, Math.hypot(1, (b[0] - a[0]) / (b[1] - a[1]))];
-      }));
-      sweepRails({
-        quad(a, b, c, d, colour) {
-          const lift = a[1] + .07;
-          if (form === 'far' && lift !== 0) return;
-          // Keep the shared one-metre High cadence up to the last complete sleeper.
-          if (lift > 0 && lift < .07 && [a, b, c, d].some(([x]) => x >= 3500)) return;
-          const point = ([x, , z]: number[]) => {
-            const p = section(z);
-            const scale = sweepScale.get(z);
-            if (!scale) return [x, p.bed + lift, z];
-            const offset = (x - p.x) / scale;
-            // Use the signed fixture tangent on every ring so the ballast
-            // meets both the web edge and the adjacent owner at the seam.
-            if (p.x === 3500) return [3500, p.bed + lift, z + offset / Math.abs(p.dx)];
-            return [p.x + offset / Math.abs(p.dz), p.bed + lift, z];
-          };
-          const [leftNear, leftFar, rightFar, rightNear] = [point(a), point(b), point(c), point(d)];
-          body.quad(leftNear, leftFar, rightFar, rightNear, colour);
-          if (lift !== 0 || form === 'far' || (a[2] + b[2]) / 2 >= limits[side].bridge) return;
-          // Seat the tread at the 0.20 m cut beneath the open approaches.
-          // The girder emits its own webs south of this formation.
-          const foot = ([x, y, z]: number[]) => [x, y - .23, z];
-          body.quad(leftFar, leftNear, foot(leftNear), foot(leftFar), '#756b5a');
-          body.quad(rightNear, rightFar, foot(rightFar), foot(rightNear), '#756b5a');
-        },
-      }, [run], TRACK_GAUGE, form !== 'high');
-    }
+    drawGoldTread(body, form, section, visible, side);
+    if (form === 'far') continue;
 
     // Simple concrete girders below each track. Keep the seam open and
     // step the webs in from the exposed edge of the deck.
@@ -136,5 +107,54 @@ export function drawBuckheadGold(body: Builder, form: 'far' | 'low' | 'high', gr
     const half = (shafts[1].offset - shafts[0].offset) / 2 + .85;
     const [u, v] = at(midpoint);
     orientedBox(body, u, v, dx, dz, beamBottom, soffit + .17, .94, half, '#aea99e');
+  }
+}
+
+export function drawFarGold(body: RailDraw) {
+  for (const side of [0, 1] as const) {
+    const { section, visible } = goldRailRuns(side);
+    drawGoldTread(body, 'far', section, visible, side);
+  }
+}
+
+function drawGoldTread(body: RailDraw, form: 'far' | 'low' | 'high',
+    section: ReturnType<typeof goldRailRuns>['section'], visible: P2[][], side: 0 | 1) {
+  for (const points of visible) {
+    // Simplify south to north like Canterbury, then restore sweep order.
+    // Each portal and the oblique east cut remain exact endpoints.
+    const run: P2[] = form === 'far'
+      ? simplifyRings(points.map(([, z]) => section(z)).reverse(), .22, .12, 70)
+        .reverse().map(p => [p.x, p.z])
+      : points;
+    const sweepScale = new Map(run.map(([, z], i) => {
+      const [a, b] = [run[Math.max(0, i - 1)], run[Math.min(run.length - 1, i + 1)]];
+      return [z, Math.hypot(1, (b[0] - a[0]) / (b[1] - a[1]))];
+    }));
+    sweepRails({
+      quad(a, b, c, d, colour) {
+        const lift = a[1] + .07;
+        if (form === 'far' && lift !== 0) return;
+        // Keep the shared one-metre High cadence up to the last complete sleeper.
+        if (lift > 0 && lift < .07 && [a, b, c, d].some(([x]) => x >= 3500)) return;
+        const point = ([x, , z]: number[]) => {
+          const p = section(z);
+          const scale = sweepScale.get(z);
+          if (!scale) return [x, p.bed + lift, z];
+          const offset = (x - p.x) / scale;
+          // Use the signed fixture tangent on every ring so the ballast
+          // meets both the web edge and the adjacent owner at the seam.
+          if (p.x === 3500) return [3500, p.bed + lift, z + offset / Math.abs(p.dx)];
+          return [p.x + offset / Math.abs(p.dz), p.bed + lift, z];
+        };
+        const [leftNear, leftFar, rightFar, rightNear] = [point(a), point(b), point(c), point(d)];
+        body.quad(leftNear, leftFar, rightFar, rightNear, colour);
+        if (lift !== 0 || form === 'far' || (a[2] + b[2]) / 2 >= limits[side].bridge) return;
+        // Seat the tread at the 0.20 m cut beneath the open approaches.
+        // The girder emits its own webs south of this formation.
+        const foot = ([x, y, z]: number[]) => [x, y - .23, z];
+        body.quad(leftFar, leftNear, foot(leftNear), foot(leftFar), '#756b5a');
+        body.quad(rightNear, rightFar, foot(rightFar), foot(rightNear), '#756b5a');
+      },
+    }, [run], TRACK_GAUGE, form !== 'high');
   }
 }

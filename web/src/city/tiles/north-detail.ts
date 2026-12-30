@@ -1,8 +1,9 @@
-import { drawBuckheadBores, type GroundAt, type RailDraw } from './buckhead-bores';
+import { drawBuckheadBores, drawTrack, RED_JOIN, trackRings, type GroundAt, type RailDraw } from './buckhead-bores';
+import { drawFarGold } from './buckhead-gold';
 import { drawCanterbury } from './canterbury';
 import type { Tier } from './selection';
 
-export const farApproachTriangles = 58 + 332;
+export const farApproachTriangles = 58 + 332 + 264 + 120; // bores, split, Red, Gold
 export const approachTicket = 'near/buckhead-track';
 
 // Bits select the two sections independently. Only a published terrain
@@ -19,4 +20,8 @@ export function approachMask(x: number, z: number, distance: number, areas: Read
 export function drawApproach(body: RailDraw, tier: Tier, mask: number, ground?: GroundAt) {
   drawBuckheadBores(body, mask & 1 ? tier : 'far', ground);
   drawCanterbury(body, mask & 2 ? tier : 'far', ground);
+  for (const side of [0, 1] as const) {
+    drawTrack(body, trackRings('RED', side, RED_JOIN, -11300), 'far');
+  }
+  drawFarGold(body);
 }
