@@ -273,7 +273,7 @@ function edgeRuns(rows: Section[], side: 'inner' | 'outer') {
   return runs.filter(r => r.rows.length > 1);
 }
 
-export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity, texelM: number) {
+export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity, texelM: number, nativeHigh = false) {
   const east = 'name' in city && city.name === 'r16';
   if (!isConnectorCity(city) && !east) return;
   const box = city.bounds;
@@ -298,6 +298,15 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
     ctx.fillStyle = color;
     ctx.fill();
   }
+  // Keep native High's fine line art. On the other east maps a minimum
+  // footprint keeps a stripe sampled, but should not add extra paint.
+  const coverage = !nativeHigh && (east || ('name' in city && (city.name === 'east-s10' || city.name === 'east-s11')));
+  const alpha = ctx.globalAlpha;
+  function marking(width: number, pixels: number) {
+    const drawn = Math.max(width, texelM * pixels);
+    ctx.lineWidth = drawn;
+    if (coverage) ctx.globalAlpha = alpha * Math.min(1, width / drawn);
+  }
   const exitOrigin = ribbons.find(r => r.id === deeringThrough)!.line.length;
   function stroke(rows: Section[], i: number, n: number, edge: boolean, color: string, phase = 0) {
     path(
@@ -305,7 +314,7 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
       rows.map((r) => stripePoint(r, i / n)),
     );
     ctx.strokeStyle = color;
-    ctx.lineWidth = Math.max(edge ? 0.35 : 0.24, texelM * (edge ? 0.85 : 0.65));
+    marking(edge ? .35 : .24, edge ? .85 : .65);
     ctx.setLineDash(edge ? [] : [3, 9]);
     ctx.lineDashOffset = phase + (east || phase ? rows[0].s : 0);
     ctx.stroke();
@@ -314,7 +323,7 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
   function strokeAt(rows: Section[], at: (row: Section) => number | null) {
     let run: P2[] = [];
     const flush = () => {
-      if (run.length > 1) { path(ctx, run); ctx.strokeStyle = PAL.lineWhite; ctx.lineWidth = Math.max(0.24, texelM * 0.65); ctx.setLineDash([3, 9]); ctx.lineDashOffset = 0; ctx.stroke(); }
+      if (run.length > 1) { path(ctx, run); ctx.strokeStyle = PAL.lineWhite; marking(.24, .65); ctx.setLineDash([3, 9]); ctx.lineDashOffset = 0; ctx.stroke(); }
       run = [];
     };
     for (const row of rows) { const f = at(row); if (f === null) flush(); else run.push(stripePoint(row, f)); }
@@ -331,10 +340,6 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
     fill(rows.map(paintedSection), -(r.link ? 0.6 : 2.2) / w, 1 + (r.link ? 0.8 : 2.8) / w, '#66666c', w);
   }
   for (const { rows } of visible) fill(rows.map(paintedSection), 0, 1, PAL.asphaltHwy);
-  // R16's far maps sample 2 or 4 m per texel (near is at most 1.4 m).
-  // Keep the antialiased stroke footprint, but give it the coverage of
-  // a 34 cm edge or 26 cm dash so adjacent stripes don't flood the lanes.
-  if (east && texelM >= 2) ctx.globalAlpha *= .4 / texelM;
   for (const { r, rows } of visible)
     for (let i = 0; i <= r.lanes; i++) {
       const start = deeringEdgeStart(r.id,i,r.lanes);
@@ -395,7 +400,7 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
     ctx.closePath();
     ctx.clip();
     ctx.strokeStyle = PAL.lineWhite;
-    ctx.lineWidth = Math.max(0.45, texelM * 0.85);
+    marking(.45, .85);
     ctx.setLineDash([]);
     // Bars at 45 degrees to the wedge's axis, every 4 m.
     const bar: P2 = [(d[0] - d[1]) * Math.SQRT1_2, (d[1] + d[0]) * Math.SQRT1_2];

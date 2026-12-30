@@ -206,12 +206,27 @@ it('continues the I-20 median across both Cherokee clips', () => {
   }
 });
 
-it.each([.49, 1.38, 2, 4])('keeps R16 far stripes faint over opaque asphalt at %s m per texel', texel => {
-  const { ctx, strokes, fillAlpha } = recording();
-  const r16 = { ...city, name: 'r16', bounds: { minX: -1000, maxX: 1800, minZ: -6500, maxZ: -5700 } };
-  paintConnector(ctx, r16, texel);
-  expect(new Set(fillAlpha)).toEqual(new Set([1]));
-  expect(strokes.some(s => s.dash.length)).toBe(true);
-  expect(strokes.some(s => !s.dash.length)).toBe(true);
-  for (const s of strokes) expect(s.alpha).toBe(texel >= 2 ? .4 / texel : 1);
+const eastRows = [
+  { name: 'r16', bounds: { minX: -1000, maxX: 1800, minZ: -6500, maxZ: -5700 } },
+  { name: 'east-s10', bounds: { minX: 1800, maxX: 3500, minZ: 280, maxZ: 1100 } },
+  { name: 'east-s11', bounds: { minX: 1800, maxX: 3500, minZ: 1100, maxZ: 1500 } },
+];
+
+it.each(eastRows)('preserves stripe coverage through detail swaps on $name', row => {
+  for (const texel of [.2, 2800 / 2028, 1.99, 2, 4]) {
+    const { ctx, strokes, fillAlpha } = recording();
+    ctx.globalAlpha = .8;
+    paintConnector(ctx, { ...city, ...row }, texel);
+    expect(new Set(fillAlpha)).toEqual(new Set([.8]));
+    expect(strokes.some(s => s.dash.length)).toBe(true);
+    expect(strokes.some(s => !s.dash.length)).toBe(true);
+    const widths = new Set(strokes.map(s => Math.round(s.width * s.alpha / .8 * 100)));
+    expect([...widths].sort()).toEqual(paintedGores.get(row.name)?.size ? [24, 35, 45] : [24, 35]);
+  }
+});
+
+it.each(eastRows)('keeps native High marks opaque on $name', row => {
+  const { ctx, strokes } = recording();
+  paintConnector(ctx, { ...city, ...row }, 2000 / 4096, true);
+  expect(new Set(strokes.map(s => s.alpha))).toEqual(new Set([1]));
 });
