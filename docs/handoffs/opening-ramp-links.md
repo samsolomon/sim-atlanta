@@ -126,3 +126,41 @@ merge in the current lane table.
 
 Next owner is the road integrator. Keep the draft open until City proves the
 paint handoff, final edge continuity and compact budget.
+
+## Combined City preview
+
+Pin bc54a677, road integration head b45a67146. This preview includes the
+refined 29-triangle compact version and the corrected south shoulders.
+
+- [City Low, four contacts by day and night](../log/opening-ramp-links/city-low.jpg)
+- [City High, four contacts by day and night](../log/opening-ramp-links/city-high.jpg)
+- [Low paint contact projections](../log/opening-ramp-links/city-paint-contact.jpg)
+
+The projection views show the apparent square ends are the change from soft
+ground paint to sharp pavement. The centre of each painted strip continues into the
+mesh at both contacts. The diffuse roadside texture stays visible at the
+join, but the sharp surface has a harder edge.
+
+The four camera targets are at (3186, -7671), (3222, -7688), (3034, -7598)
+and (3078, -7637). All use the public 150 m orbit. The first two use bearing
+172 and tilt 53. The painted approaches use bearing 120 and tilt 54.
+The High stills have sharp I-85 coverage and the Low stills use the compact
+fallback. The original lab sheets provide the matched before views.
+
+| Settled contact samples | Triangles | Draws | Resident bytes | Renderer programs |
+|---|---:|---:|---:|---:|
+| Low | 772,569 | 104 | 66,132,276 | 65 |
+| High | 1,298,588 | 166 | 121,263,432 | 96 |
+
+The local contact samples are distinct from the release East Walk. At the
+integration owner's Low east peak, the combined roads reach 1,500,141
+triangles before camera paint and 1,499,613 with its 528-triangle saving,
+against a ceiling of 1,500,000. Both figures
+include the 29 from these links. All existing plain I-85 dash data remains
+in the source packet. The release owner decides the reserve use.
+
+The revised plain south seam covers both sharp shoulder intervals. Its two
+centre tread steps are 1.76 and 1.53 cm. The 6,896 compact probes on the final
+coarse terrain find at least 75 mm of clearance. Both measurements are from
+the fixed pack. The City recheck of the moving south and east clip crossings
+remains with the road integrator.
