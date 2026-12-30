@@ -111,3 +111,14 @@ Each High camera ran through 60 seconds of traffic at two samples per second, 19
 Seven host trip ends retained 21.93–41.66% coverage at the nearest visible sample. Three host cars crossed x 1820 and faded to 0.99–8.71% near x 1890. The six strip entries and exits had 0.91–9.25% coverage at the nearest visible sample, 123–136 m from the close camera. In frames 35 and 36 the silver and blue cars move through the former cutoff. The stipple is visible up close and the host trip ends still look brief. Half-second samples cannot rule out shorter artifacts.
 
 TypeScript, 50 focused tests and the strip-off scan passed (46 outputs, zero leaks). The camera counts above do not refresh the R16 budget or establish phone performance. Publication awaits review.
+
+## Before switch-on · 30 December 2026
+
+Keep freeway traffic off. At close range the silver car fades for about two seconds in an open lane. A different car forms across the join. The dither fixes the dark outline but leaves that break in the trip.
+
+- **Recommend one continuous trip both ways, 12–18 active hours.** Join the Connector lanes to the four through paths and carry the slot, clock, model and paint across x 1820. Keep the host truck routes. Test identity, direction, spacing, deck height and single ownership through East S1 mount changes. Independent fleet rebuilds can duplicate or drop a car. Allow for the High draw and program check at R16.
+- **Move both fades out of sight, 5–8 active hours if an existing cover works.** First test sight lines on both carriageways through the allowed orbit. Extend the paths to cover and test fade positions and deck residency. Moving 400 m from one fixed camera leaves a movable close camera free to follow. Stop if either direction lacks reliable cover.
+
+Both estimates exclude lock waits and review. With unchanged road packs neither needs a strip bake. Rebuild the app, run focused tests, TypeScript and the strip-off scan, then register the three High motion repeats, night check and R16 return under the performance lock.
+
+**Available opening work, 3–5 active hours pending road owner agreement.** Regenerate and validate the lane table once ramp links and board ends settle. Need the final study output and both road packs, plus the matching lane_table.py and test_ga400_lanes.py (available at 98d03d4b7). Check pack hashes, lane joins, heights, ends and freeway_paths.py --check. Register the study and validation under the untimed lock. Road geometry repairs and a new strip bake are outside this estimate. Work has not started.
