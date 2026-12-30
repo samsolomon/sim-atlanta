@@ -11,6 +11,7 @@ import { createBuckheadLibrary } from './landmarks/buckhead-library';
 import { createBuckheadTheatre } from './landmarks/buckhead-theatre';
 import { createSovereign } from './landmarks/sovereign';
 import { createStRegis } from './landmarks/st-regis';
+import { createYardsNorthFar, createYardsNorthLab } from './landmarks/atlantic-yards';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
 import { towerViews } from './landmarks/tower-views';
@@ -138,6 +139,33 @@ export const LANDMARKS = {
       Top: { pos: [4, 373, .01], target: [4, 45, 0], fov: 39 },
     },
     build: createSovereign,
+  },
+  'yards-north': {
+    name: 'Atlantic Yards · north office',
+    description: '170 17th Street: brick bands and ribbon windows, on the Atlantic Station deck.',
+    views: {
+      '¾ front': { pos: [-115, 68, -132], target: [3, 12, 0], fov: 34, minAspect: 1.45 },
+      Front: { pos: [4, 30, -170], target: [4, 14, 0], fov: 34, minAspect: 1.45 },
+      Side: { pos: [-175, 42, 25], target: [0, 12, 0], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [95, 62, 140], target: [0, 12, 0], fov: 34, minAspect: 1.45 },
+      Top: { pos: [4, 230, 2.01], target: [4, 0, 2], fov: 32, minAspect: 1.45 },
+    },
+    build: createYardsNorthLab,
+  },
+  'yards-north-far': {
+    name: 'Atlantic Yards · north office, far form',
+    description: 'The distant massing, for beyond 1,150 m.',
+    views: {
+      '¾ front': { pos: [-115, 68, -132], target: [3, 12, 0], fov: 34, minAspect: 1.45 },
+      Front: { pos: [4, 30, -170], target: [4, 14, 0], fov: 34, minAspect: 1.45 },
+      Side: { pos: [-175, 42, 25], target: [0, 12, 0], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [95, 62, 140], target: [0, 12, 0], fov: 34, minAspect: 1.45 },
+      Top: { pos: [4, 230, 2.01], target: [4, 0, 2], fov: 32, minAspect: 1.45 },
+    },
+    build: () => {
+      const night = { value: 0 };
+      return { group: createYardsNorthFar(night), setNight(n: number) { night.value = n; } };
+    },
   },
   'st-regis': {
     name: 'The St. Regis Atlanta',
