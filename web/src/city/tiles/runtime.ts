@@ -326,6 +326,8 @@ export class StripRuntime {
     }, owner);
   }
 
+  deferredPaint?: ReturnType<typeof cost>;
+
   async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, compact = false, beforeUpload?: (atlas: Atlas)=>void): Promise<void> {
     const { strip } = await this.indices();
     const plan = overview && this.host.packing ? layout(this.host.packing,!!strip.corners) : undefined;
@@ -335,14 +337,17 @@ export class StripRuntime {
     if (!Number.isFinite(x) || !Number.isFinite(z)) throw Error('Invalid strip target');
     // Supersession invalidates the old publication immediately. A still
     // draining ticket refuses the new move until the owner retries it.
-    if (!pin) this.selection.cancel('children');
+    if (!pin) {
+      this.selection.cancel('children');
+      this.deferredPaint = undefined;
+    }
     // The camera owns join hysteresis. Bridge waits for R16 to release
     // before requesting detail, even on the western side of the join.
     const candidates = overview ? strip.rows : z > strip.mask[3] + 200 ? [] :
       nearest(strip.rows, x, z);
     const low = !overview && this.host.packing && this.selection.tier === 'low';
     const rows = low ? candidates.slice(0,2) : candidates;
-    const corners = low ? candidates.slice(2) : [];
+    const corners = low && !compact ? candidates.slice(2) : [];
     if (!rows.length) { this.selection.release('children'); return; }
     const items = rows.map((row,i) => child(row,compact || corners.length ? i+2 : i,overview,this.selection.tier));
     const keys = [...new Set(items.map(i => i.key))];
@@ -385,7 +390,14 @@ export class StripRuntime {
     const peak = sum([resident, cost(extra)]);
     // Prefer staging a pair with 512 px paint over a blank frame. Keep
     // the normal geometry, including the complete tree and lamp suffix.
-    if (!corners.length && !overview && !compact && strip.road && tier==='low' && this.current && !this.selection.fits(peak))
+    if (corners.length && !this.selection.fits(peak)) {
+      // When another reservation blocks the sheets, publish the sharp
+      // pair alone and remember what it takes to complete the corner.
+      await this.select(x,z,false,owner,reserve,true);
+      if (!owner?.aborted) this.deferredPaint = peak;
+      return;
+    }
+    if (!overview && !compact && strip.road && tier==='low' && this.current && !this.selection.fits(peak))
       return this.select(x,z,false,owner,reserve,true);
     if (pin && reserve) await reserve(peak);
     await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async signal => {

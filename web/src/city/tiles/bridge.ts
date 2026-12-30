@@ -319,6 +319,17 @@ export class Bridge implements StripHost {
       try {
         if (this.hasTraffic && !reserveStreet(ledger,true)) throw Error('Street budget');
         await this.runtime.select(x,z,false,signal);
+        const paint = this.runtime.deferredPaint;
+        if (paint && !signal.aborted) {
+          // A stationary view has no further move event. Keep the pair
+          // while waiting, without fetching or decoding the sheets again.
+          const check = () => {
+            if (signal.aborted || !this.runtime.detail) return;
+            if (ledger.fits(paint)) void run(0);
+            else this.retry = setTimeout(check,1000);
+          };
+          this.retry = setTimeout(check,250);
+        }
       }
       catch (e) {
         if (signal.aborted) return;

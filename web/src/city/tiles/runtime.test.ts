@@ -243,6 +243,29 @@ it("draws a row's own far ground beside rows on the shared one", async () => {
   }
 });
 
+it('keeps the sharp pair under pressure and restores corner paint without camera motion', async () => {
+  const {host,root,pin,get} = packedFixture(undefined,true);
+  host.paint = () => ({material:host.masses,release(){}});
+  const rt = new StripRuntime(pin,host,'low',get);
+  const bridge = new Bridge(rt,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
+  try {
+    await rt.base();
+    vi.stubGlobal('createImageBitmap',async()=>({width:512,height:512,close(){}}));
+    await rt.select(519,-8845,false);
+    const full = rt.selection.total();
+    rt.selection.release('children');
+    expect(rt.selection.charge('busy',cost(0,0,limits.low.draws-full.draws+1))).toBe(true);
+    bridge.move(519,-8845,false);
+    await vi.waitFor(()=>expect(rt.deferredPaint).toBeDefined());
+    expect(rt.railAreas.size).toBe(2);
+    expect(rt.selection.total().draws).toBe(limits.low.draws-1);
+    rt.selection.release('busy');
+    await vi.waitFor(()=>expect(rt.selection.total()).toEqual(full),{timeout:2500});
+    expect(rt.deferredPaint).toBeUndefined();
+    expect(bridge.missed).toBe(false);
+  } finally { bridge.dispose(); }
+});
+
 it('keeps two sharp surfaces and paints the other two in place until the next selection publishes', async () => {
   const {host,pin,get} = packedFixture(undefined,true);
   const release = vi.fn();
