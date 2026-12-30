@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { welded } from '../city/east-far-parkway';
-import { Builder, type P2 } from '../vignette/geom';
+import { Builder, Line, type P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
 import { matchRibbon } from './connector-corridor';
 import pack from './i85-viaduct.json';
@@ -64,16 +64,72 @@ export function onFarDeck(bounds: TerrainCity['bounds'], road: TerrainCity['road
   return !!road.bridge && bounds.minX >= WEST && !!wayOf(road);
 }
 
+// The near mesh's final stations (after sliding), cap tops in NAVD88 and
+// signed offsets of the two outside surviving feet. At three-post bents
+// the distant silhouette keeps just the outer two. See i85-bents.test.ts.
+type Portal = [station: number, top: number, left: number, right: number];
+const outer = 9.175;
+const portals: Record<number, Portal[]> = {
+  369529892: [
+    [40, 267.845, 0, outer], [80, 267.652, -11, outer], [120, 267.460, -outer, outer],
+    [169, 267.237, -outer, 0], [209, 267.019, -outer, outer], [249, 266.787, -outer, outer],
+    [289, 266.483, 0, outer], [318, 266.225, 0, outer],
+  ],
+  38982156: [
+    [40, 266.809, -outer, outer], [80, 267.003, -outer, outer], [120, 267.192, -outer, outer],
+    [160, 267.365, -outer, outer], [200, 267.576, -outer, outer], [235, 267.760, -outer, outer],
+    [275, 267.854, -outer, 0],
+  ],
+};
+
+type Ground = (x: number, z: number) => number | null;
+
+// Near columns receive the slab's shadow. The far mass draw does not
+// receive shadows. Tint sheltered posts towards the mean shaded face in
+// linear RGB, leaving the caps and sun-facing northbound posts exposed.
+const shade = new THREE.Color(PAL.concreteDark).multiply(new THREE.Color(0.345, 0.36, 0.43));
+
+function addPortals(builder: Builder, way: Way, line: Line, zero: number, ground: Ground, feet: number[]) {
+  for (const [s, level, left, right] of portals[way.way]) {
+    const p = line.at(s), top = level - zero, beam = top - 0.9;
+    const point = (offset: number, y: number) => [p.x - p.dz * offset, y, p.z + p.dx * offset];
+    const half = Math.max(10.175, -left + 0.6, right + 0.6);
+    const legs = [left, right].map(offset => {
+      const a = point(offset - 0.6, 0), b = point(offset + 0.6, 0);
+      const lo = ground(a[0], a[2]), hi = ground(b[0], b[2]);
+      if (lo === null || hi === null || Math.max(lo, hi) >= beam) return null;
+      a[1] = lo; b[1] = hi;
+      return [a, b, point(offset + 0.6, beam), point(offset - 0.6, beam)];
+    });
+    if (!legs[0] || !legs[1]) continue;
+    builder.quad(point(-half, beam), point(half, beam), point(half, top), point(-half, top), PAL.concreteDark);
+    for (const [i, [a, b, c, d]] of [legs[0], legs[1]].entries()) {
+      const first = builder.pos.length / 3;
+      feet.push(first, first + 1);
+      const exposed = way.way === 369529892 && i === 1 && right > 0;
+      builder.quad(a, b, c, d, exposed ? PAL.concreteDark : shade);
+    }
+  }
+}
+
 /** The same decks, lines and all, for East S1's far form: from r16 it is in sight just past x 1800. Null for a row that does not
  * map them (r16 holds their other ends, and its far road is flat paint). */
-export function farI85(city: Pick<TerrainCity, 'bounds' | 'roads'>, zero: number): THREE.BufferGeometry | null {
+export function farI85(city: Pick<TerrainCity, 'bounds' | 'roads'>, zero: number, ground?: Ground): THREE.BufferGeometry | null {
   const ways = [...new Set(city.roads.flatMap(road => onFarDeck(city.bounds, road) ? wayOf(road)! : []))];
   if (!ways.length) return null;
   const builder = new Builder();
-  for (const way of ways) add(builder, way, zero);
+  const feet: number[] = [];
+  for (const way of ways) {
+    add(builder, way, zero);
+    if (ground) {
+      const road = city.roads.find(r => r.bridge && wayOf(r) === way)!;
+      addPortals(builder, way, new Line(road.pts), zero, ground, feet);
+    }
+  }
   const drawn = builder.geometry({ byteNormals: true });
   builder.release();
   const geometry = welded(drawn);
+  if (feet.length) geometry.userData.portalFeet = feet.map(i => geometry.index!.getX(i));
   drawn.dispose();
   return geometry;
 }

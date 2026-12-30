@@ -507,6 +507,14 @@ function fitRim(g: THREE.BufferGeometry, { area, ground }: FarGrid, join: Float3
     while (i < g.userData.buildingEnd && normal.getY(i) !== 0) i++;
   }
   if (bases.size) g.userData.windowBases = bases;
+  // A late strip rim replaces the terrain below the last I-85 portals.
+  if (g.userData.portalFeet) {
+    const floor = { area, ground, join };
+    for (const i of g.userData.portalFeet) {
+      const y = farGroundAt(floor, p.getX(i), p.getZ(i));
+      if (y !== null) p.setY(i, y);
+    }
+  }
   // The skirt ends with alternating west/east panels. Match their
   // north tops, then keep just the south panel of each north/south pair.
   const { vertices, indices } = g.userData.skirt;
@@ -553,7 +561,11 @@ export function farRow(data: FarData, colors: Uint8Array, strip: Rect, zero?: nu
   const world = new Float32Array(local.count * 3);
   for (let i = 0; i < local.count; i++) world.set([ox + local.getX(i) / 10, local.getY(i) / 10, oz + local.getZ(i) / 10], i * 3);
   masses.setAttribute('position', new THREE.BufferAttribute(world, 3));
-  if (bridge) masses = mergeRows([masses, bridge]);
+  if (bridge) {
+    masses = mergeRows([masses, bridge]);
+    if (bridge.userData.portalFeet)
+      masses.userData.portalFeet = bridge.userData.portalFeet.map((i: number) => local.count + i);
+  }
   if (data.area.id === 'east-s11') {
     // At Cherokee the built divider meets this coarse ground. Use the same
     // world sections, seated on the far triangles, in the existing mass draw.
@@ -838,8 +850,10 @@ export function createEastFar(o: {
       return;
     }
     // Spread over frames, as a row's own build is.
-    const parkway = farParkway(city, (x, z) => farGroundAt(far.area, x, z), o.sceneZeroM), budget = sliceBudget();
-    const bridge = (budget ? await runBudgeted(parkway, { budgetMs: budget }) : runSync(parkway)) ?? viaduct?.farI85(city, o.sceneZeroM) ?? null;
+    const ground = (x: number, z: number) => farGroundAt(data, x, z);
+    const parkway = farParkway(city, ground, o.sceneZeroM), budget = sliceBudget();
+    const bridge = (budget ? await runBudgeted(parkway, { budgetMs: budget }) : runSync(parkway))
+      ?? viaduct?.farI85(city, o.sceneZeroM, ground) ?? null;
     if (disposed || o.signal?.aborted || !wanted.includes(row)) { bridge?.dispose(); return; }
     strip ??= makeStrip();
     const rail = farRailRuns(city);

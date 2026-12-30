@@ -1,9 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { it, vi, expect } from 'vitest';
 import { auburnTransport } from '../city/sweet-auburn-transport';
 import { northFreeway } from '../../../pipeline/prototypes/north-freeway/carrier';
 import { midtownConnectorDecks } from './midtown-connector-decks';
-import { i85Viaduct } from './i85-viaduct';
+import { farGroundAt, farRow, installFarRim } from '../city/east-far';
+import { decodeEastFar } from '../city/east-far-data';
+import { farI85, i85Viaduct } from './i85-viaduct';
 import { GroundGrid } from './grid';
 import { buildRoadStudy } from '../../scripts/tiles/roads/adapter';
 import { inConnectorLanes } from './connector-paint';
@@ -90,6 +93,39 @@ for (const tier of ['high', 'low'] as const)
         expect(added).toBeGreaterThan(10);
 
         expect(posts).toHaveLength(32);
+
+        // Each distant portal must land on two real feet of the same bent.
+        // Only the far grid supplies the base heights, including after a late rim.
+        const raw = gunzipSync(readFileSync(new URL('../../placeholder/far/east-s1.bin.gz', dir)));
+        const { area, colors } = decodeEastFar(Uint8Array.from(raw).buffer);
+        const floor = (x: number, z: number) => farGroundAt(area, x, z);
+        const bare = farI85(context, 323.8)!;
+        const far = farI85(context, 323.8, floor)!;
+        const pos = far.attributes.position;
+        expect(far.index!.count - bare.index!.count).toBe(90 * 3);
+        expect(pos.count - bare.attributes.position.count).toBe(180);
+        const feet: number[] = far.userData.portalFeet;
+        expect(feet).toHaveLength(60);
+        const boxes = Array.from({ length: m.count }, (_, i) => m.instanceMatrix.array.slice(16 * i, 16 * i + 16));
+        for (let j = 0; j < feet.length; j += 2) {
+          const a = feet[j], b = feet[j + 1];
+          const x = (pos.getX(a) + pos.getX(b)) / 2, z = (pos.getZ(a) + pos.getZ(b)) / 2;
+          expect(boxes.some(v => Math.hypot(x - v[12], z - v[14]) < .01 && Math.hypot(v[0], v[2]) < 2)).toBe(true);
+          for (const i of [a, b]) expect(pos.getY(i)).toBeCloseTo(floor(pos.getX(i), pos.getZ(i))!, 3);
+        }
+        const bounds = area.area.bounds;
+        const row = farRow(area, colors, bounds, 323.8, undefined, far);
+        const join = new Float32Array((bounds.maxX - bounds.minX) / 5 + 1).fill(-70);
+        installFarRim(row, area, join, bounds);
+        const p = row.masses.attributes.position;
+        expect(row.masses.userData.portalFeet).toHaveLength(60);
+        for (const i of row.masses.userData.portalFeet) {
+          expect(p.getY(i)).toBeCloseTo(farGroundAt({ ...area, join }, p.getX(i), p.getZ(i))!, 3);
+        }
+        row.land.dispose();
+        row.masses.dispose();
+        bare.dispose();
+        far.dispose();
       } finally {
         study.dispose();
       }
