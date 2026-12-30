@@ -168,28 +168,7 @@ export function createVillagePeachtree(low: boolean) {
     const local_ = at(plan), hi = i ? 8 : 9;
     block(t, low, local_, { lo: 0, hi, shop: hi - .8, storey: 4, bay: low ? 9 : 5.5, roof: ROOF_LIGHT, lit: 0, wall: WHITE, plain: true });
   }
-  if (!low) {
-    // The square grid seen on both roofs from the air.
-    for (const [i, plan] of PEACHTREE.entries()) {
-      const y = (i ? 8 : 9) + .06, p = at(plan);
-      for (const offset of [-9, -3, 3, 9]) {
-        for (const vertical of [true, false]) {
-          const [cx, cz] = i ? at([[15, 62]])[0] : at([[-20, 115]])[0];
-          const q: P2[] = vertical ? [[cx + offset, cz - 11], [cx + offset + .25, cz - 11], [cx + offset + .25, cz + 11], [cx + offset, cz + 11]]
-            : [[cx - 11, cz + offset], [cx + 11, cz + offset], [cx + 11, cz + offset + .25], [cx - 11, cz + offset + .25]];
-          if (!q.every(point => inside(point, p))) continue;
-          t.body.quad([q[0][0], y, q[0][1]], [q[3][0], y, q[3][1]], [q[2][0], y, q[2][1]], [q[1][0], y, q[1][1]], CREAM_DEEP);
-        }
-      }
-    }
-  }
   return finishTower(t, '#ffbd73', .75);
-}
-
-function inside([x, z]: P2, plan: P2[]) {
-  let odd = false;
-  for (const [[ax, az], [bx, bz]] of edges(plan)) if ((az > z) !== (bz > z) && x < ax + (z - az) / (bz - az) * (bx - ax)) odd = !odd;
-  return odd;
 }
 
 /** Distant stand-ins: the plain extruded outlines, one draw each. */
