@@ -725,6 +725,8 @@ export class RoadTraffic {
       this.disposeHeads(old);
     }
     const active = this.buildHeads(street.courses,street);
+    // Only replace scenery on approaches whose stop and mast both seated.
+    if (allowStreet) street.headsChanged?.(active);
     let i=0;
     for (const course of this.streetLanes!) {
       const signals = active[i++].signals;

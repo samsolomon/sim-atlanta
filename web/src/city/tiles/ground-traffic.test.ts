@@ -291,7 +291,7 @@ it('keeps opposing through lanes apart at the divided-road transitions',()=>{
 
 it('moves both Lenox-light heads past the painted edges and excludes duplicate scenery',()=>{
   const plan=groundPlan('high',source);
-  const keys=controlledSpots(plan);
+  const keys=controlledSpots(plan.courses);
   for(const key of ['2615,-10616','2735,-10741','1869,-9988']) expect(keys.has(key)).toBe(true);
   expect(keys.has('1985,-10894')).toBe(false);
   const posts=plan.courses.flatMap(c=>(c.signals??[]).filter(s=>s.key==='2615,-10616').map(s=>plan.mastAt!(s)));
@@ -347,4 +347,19 @@ it('releases only one incoming arm at West Paces and clears the junction between
   for(let t=0;t<84;t++) {
     expect(arms.filter(s=>s.clock!.phase(t)!=='red').length).toBeLessThanOrEqual(1);
   }
+});
+
+it('leaves scenery in place until the replacement mast has a floor',()=>{
+  const weekday=Array(24).fill(.05774);
+  let ready=false;
+  const street=groundPlan('high',{...source,revision:()=>Number(ready),height:()=>ready ? 0 : null});
+  let n=-1;
+  street.headsChanged=courses=>{ n=controlledSpots(courses).get('2085,-9451')?.length ?? 0; };
+  const layer=new MidtownArterialTraffic({quality:'high',hourly:{weekday,weekend:weekday},street},[]);
+  try {
+    expect(n).toBe(0);
+    ready=true;
+    layer.update(Date.UTC(2026,11,29,12),0);
+    expect(n).toBe(2);
+  } finally { layer.dispose(); }
 });

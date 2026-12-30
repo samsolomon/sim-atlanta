@@ -8,7 +8,7 @@ import { railCut } from './north-track';
 import { yieldArmourCoarse } from './armour-ground';
 import { NearTrees, readGrove, treeCap, treeCost, type Grove } from './near-trees';
 import { decodeStyles } from './paint';
-import { StreetLamps, streetLampCost } from './street-lamps';
+import { StreetLamps, streetLampCost, type TrafficHeads } from './street-lamps';
 import { RailArea } from './rail-area';
 import { farCrownDay } from '../../landscape/far-crown';
 import { circleRecords, replayBytes, type Reload } from './crowns';
@@ -99,8 +99,8 @@ export class StripRuntime {
     this.atlas?.skyline.setDay(this.day);
   }
   private street?: StreetLamps;
-  private trafficHeads?: ReadonlySet<string>;
-  excludeTrafficHeads(keys: ReadonlySet<string>) {
+  private trafficHeads?: TrafficHeads;
+  excludeTrafficHeads(keys: TrafficHeads) {
     this.trafficHeads = keys;
     this.street?.excludeTrafficHeads(keys);
   }

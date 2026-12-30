@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { signalPhase } from '../traffic-signals';
 import { StreetLamps, STREET_CAPS, streetLampCapacity, streetLampCost, type StreetSpots } from './street-lamps';
 import spots from './street-spots.json';
+import { controlledSpots, groundPlan } from './ground-traffic';
 
 const flat = new Map([['a', { groundAt: (x: number, z: number) => x >= 0 && x <= 800 && z >= -8000 && z <= -7200 ? 10 : null }]]);
 const source: StreetSpots = {
@@ -149,11 +150,26 @@ it('drops only traffic-controlled scenery heads even with a stationary camera',(
   try {
     street.update(100,-7500,0);
     expect(triangles(street)).toBe(2*22+2*24);
-    street.excludeTrafficHeads(new Set(['200,-7500']));
+    street.excludeTrafficHeads(new Map([['200,-7500',[{heading:0,key:'200,-7500',axis:0}]]]));
     street.update(100,-7500,0);
-    expect(triangles(street)).toBe(2*22);
-    street.excludeTrafficHeads(new Set());
+    expect(triangles(street)).toBe(2*22+24);
+    street.excludeTrafficHeads(new Map());
     street.update(100,-7500,0);
     expect(triangles(street)).toBe(2*22+2*24);
   } finally { street.dispose(); }
+});
+
+it.each(['2085,-9451','2179,-8618'])('keeps the uncovered side street at %s',key=>{
+  const plan=groundPlan('high',{target:()=>({x:0,z:0}),height:()=>0,revision:()=>0});
+  const cluster=spots.signals.find(c=>c.key===key)!;
+  const areas=new Map([['flat',{groundAt:()=>0}]]);
+  for(const head of cluster.heads) {
+    const street=new StreetLamps('high',new MeshLambertMaterial(),areas,
+      {lamps:[],signals:[{key,heads:[head as [number,number,number,number]]}]});
+    try {
+      street.excludeTrafficHeads(controlledSpots(plan.courses));
+      street.update(head[0],head[1],0);
+      expect(triangles(street),String(head)).toBe(head[3]===1 ? 24 : 0);
+    } finally { street.dispose(); }
+  }
 });
