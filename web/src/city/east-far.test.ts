@@ -471,6 +471,7 @@ describe('far row retry', () => {
       expect(far.shows('east-s1')).toBe(true);
       expect(load).toHaveBeenCalledTimes(recovers ? 2 : 4);
       expect(deck).toHaveBeenCalledTimes(recovers ? 1 : 0);
+      if (recovers) expect(deck.mock.calls[0][2]).toEqual(expect.any(Function));
       expect(urls).toHaveLength(2);
     }, load);
   });
