@@ -79,9 +79,10 @@ I found no body still waiting for rework. These notes record coordinator and age
 - Type check clean.
 - Pipeline strip tests against bake 2's ground: 36 ran, 1 skipped, all passed. After the footpath change the Phipps and aisle tests were run again and passed.
 - Strip-off scan: 46 outputs, 0 leaks.
-- The roof and both lots were opened at full size by day and night. The second render's Low north-east lot by day was checked in the composite only, and the Low south-east lot at night was not opened. The parked lamps are off and no frame showed the "ground colours couldn't load" notice.
-- Full web tests, before the footpath change: 4,079 passed, 2 failed, both "staged bake is stale". The map data had been copied from another worktree. After `pnpm data:bake` here on the final code, that file passes (10 tests), and so do the strip tiles, parked cars and Model Lab tests (585 passed, 7 skipped). The whole web suite was not repeated after the footpath change.
-- **Not checked:** `test:perf`, the combined join run, a phone, snow or rain. The join view uses Phipps's far form, which did not change.
+- The roof and both lots were opened at full size by day and night, on both tiers. The parked lamps are off and no frame showed the "ground colours couldn't load" notice.
+- Full web tests, run while the footpath change was being made: 4,079 passed, 2 failed, both "staged bake is stale". The map data had been copied from another worktree. After `pnpm data:bake` here on the final code, that file passes (10 tests), and so do the strip tiles, parked cars and Model Lab tests (585 passed, 7 skipped). The whole web suite was not repeated after the footpath change.
+- **Test gap:** the roof test checks the stalls with a sedan in each, not the cars dealt. A new catalogue car reshuffles them unwatched. On this head the dealt cars are at least 0.33 m apart.
+- **Not checked:** `pnpm review`, `test:perf`, the combined join run, a phone, snow or rain. The join view uses Phipps's far form, which did not change.
 
 Cameras (`cam`): roof `2512,-11042,130,50,170`; north-east lot `2850,-11095,240,55,190`; south-east lot `2745,-10845,330,55,190`; `wide` `2680,-11000,122,58,620`.
 
