@@ -88,7 +88,7 @@ The [tile plan](../plans/i285-tile-tree.md) assigns 100 MiB to Low selection. Th
 
 [Production suite output](../log/lab-placement/perf.txt) on the same rendering code with the Lab switch enabled. This harness runs the ordinary host without the packed strip. The peak and join checks above exercise the actual placements. To yield to opening work, a local launcher gave each synchronous build, camera and sweep its own timed ticket within a single invocation of the unchanged budget runner.
 
-The first 24 rows passed their ceilings. High night board held at **495/495 calls** with 5,821,035 triangles. High visit reached 98/100 programs, and the three High daytime boards used 95, 94 and 94. All four program counts enter review reserve. Low Atlantic NE retained 4,746 triangles of spare. Low R16 visit freed 13.8 MiB geometry and 39 MiB heap against the stay camera. Streaming routes and sweeps are still running.
+All 39 rows passed their ceilings with zero retries. High night board held at **495/495 calls** with 5,821,035 triangles. High visit reached 98/100 programs, and the three High daytime boards used 95, 94 and 94. All four program counts enter review reserve. Low Atlantic NE retained 4,746 triangles of spare. Low R16 visit freed 13.8 MiB geometry and 39 MiB heap against the stay camera. Both program sweeps held their ready counts, 82 Low and 97 High, with zero late compiles. No ceiling changed. These are Studio Chrome runs, with no device timing claim.
 
 ## Reproduce
 

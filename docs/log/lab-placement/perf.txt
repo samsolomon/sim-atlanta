@@ -203,3 +203,97 @@ LOW-R16-VISIT            measured     ceiling      target
 LOW-ROW1-STAY            measured     ceiling      target
   geometryMB          166.7           -         190  at target
   heapAfterGcMB         315           -         340  at target
+#1 60 fps p50 16.7 p95 16.7 | cpu upd 0.5 rnd 0.7 | calls 49 tris 823742 progs 82 | heap 312 (gc 306) MB | tex 105.5 geo 162.7 cpu 223.2 MB | ready 1.2 s | areas 12
+low-row1-visit: geometryMB 162.7 vs low-row1-stay 166.7: freed 4.0 (needs 3)
+low-row1-visit: heapAfterGcMB 306 vs low-row1-stay 315: freed 9.0 (needs 5)
+
+LOW-ROW1-VISIT            measured     ceiling      target
+  geometryMB          162.7         190         165  at target
+  heapAfterGcMB         306           -         340  at target
+#1 59.5 fps p50 16.7 p95 16.8 | cpu upd 1.8 rnd 3.5 | calls 49 tris 823386 progs 82 | heap 424 (gc 308) MB | tex 105.5 geo 164.2 cpu 224.7 MB | ready 6.1 s | areas 12
+
+LOW-ROW1-RETURN            measured     ceiling      target
+  longestTaskMs          61         150         100  at target
+#1 59.7 fps p50 16.7 p95 16.8 | cpu upd 2.5 rnd 4.6 | calls 378 tris 953835 progs 82 | heap 323 (gc 301) MB | tex 108.9 geo 125.8 cpu 194 MB | ready 5.7 s | areas 13
+
+LOW-DOLLY-STREAM            measured     ceiling      target
+  longestTaskMs          66         500         150  at target
+  heapAfterGcMB         301         340              at target
+#1 60 fps p50 16.7 p95 16.7 | cpu upd 1 rnd 1.4 | calls 495 tris 3846895 progs 97 | heap 391 (gc 383) MB | tex 819.5 geo 228.7 cpu 596.2 MB | ready 1.3 s | areas 13
+
+HIGH-DOLLY-STREAM            measured     ceiling      target
+  heapAfterGcMB         383         460         460  at target
+#1 60 fps p50 16.7 p95 16.8 | cpu upd 0.5 rnd 1 | calls 123 tris 746080 progs 82 | heap 316 (gc 304) MB | tex 112.5 geo 129.9 cpu 200.8 MB | ready 1.1 s | areas 13
+
+LOW-EAST-STAY            measured     ceiling      target
+  geometryMB          129.9           -         190  at target
+  heapAfterGcMB         304           -         340  at target
+#1 60 fps p50 16.7 p95 16.7 | cpu upd 0.6 rnd 1.2 | calls 112 tris 683776 progs 82 | heap 313 (gc 297) MB | tex 109.9 geo 125.8 cpu 194.8 MB | ready 1.2 s | areas 12
+
+LOW-EAST-VISIT            measured     ceiling      target
+  geometryMB          125.8           -         190  at target
+  heapAfterGcMB         297           -         340  at target
+#1 60 fps p50 16.7 p95 16.8 | cpu upd 0.8 rnd 1.4 | calls 167 tris 3299784 progs 97 | heap 434 (gc 383) MB | tex 633.1 geo 231 cpu 595.4 MB | ready 1.4 s | areas 13
+
+HIGH-EAST-STAY            measured     ceiling      target
+  geometryMB            231           -         300  at target
+  heapAfterGcMB         383           -         460  at target
+#1 60 fps p50 16.7 p95 16.7 | cpu upd 1.2 rnd 2.1 | calls 153 tris 3001373 progs 97 | heap 435 (gc 369) MB | tex 612.5 geo 220.5 cpu 569.4 MB | ready 1.3 s | areas 12
+
+HIGH-EAST-VISIT            measured     ceiling      target
+  geometryMB          220.5           -         300  at target
+  heapAfterGcMB         369           -         460  at target
+#1 58.8 fps p50 16.7 p95 16.8 | cpu upd 0.7 rnd 1.1 | calls 31 tris 410132 progs 82 | heap 341 (gc 340) MB | tex 117.8 geo 187.2 cpu 253.8 MB | ready 1.2 s | areas 14
+
+LOW-EAST-WALK            measured     ceiling      target
+  geometryMB          187.2         210              at target
+  geometryPeakMB      187.6         210              at target
+  heapAfterGcMB         340         370              at target
+  heapPeakMB            346         400              at target
+#1 59.1 fps p50 16.7 p95 16.8 | cpu upd 0.8 rnd 1.2 | calls 26 tris 289679 progs 82 | heap 327 (gc 326) MB | tex 116.3 geo 169.4 cpu 240 MB | ready 1.2 s | areas 14
+
+LOW-EAST-SEAMS            measured     ceiling      target
+  geometryMB          169.4         210              at target
+  geometryPeakMB      199.1         210              at target
+  heapAfterGcMB         326         370              at target
+  heapPeakMB            340         400              at target
+#1 59.1 fps p50 16.7 p95 16.8 | cpu upd 0.6 rnd 2.1 | calls 420 tris 1750740 progs 83 | heap 353 (gc 352) MB | tex 116.9 geo 139.9 cpu 214.1 MB | ready 1.2 s | areas 13
+
+LOW-EAST-FAR            measured     ceiling      target
+  geometryMB          139.9         210              at target
+  geometryPeakMB      139.9         210              at target
+  heapAfterGcMB         352         370              at target
+  heapPeakMB            353         400              at target
+#1 59.2 fps p50 16.7 p95 16.8 | cpu upd 0.3 rnd 0.7 | calls 32 tris 407871 progs 81 | heap 332 (gc 332) MB | tex 117.8 geo 178.6 cpu 246.6 MB | ready 1.6 s | areas 14
+
+LOW-EAST-WALK-APRIL            measured     ceiling      target
+  geometryMB          178.6         190              at target
+  geometryPeakMB      178.9         190              at target
+  heapAfterGcMB         332         345              at target
+  heapPeakMB            341         380              at target
+#1 58.9 fps p50 16.7 p95 16.8 | cpu upd 0.5 rnd 1.4 | calls 30 tris 403899 progs 81 | heap 332 (gc 332) MB | tex 117.8 geo 179 cpu 247 MB | ready 1.2 s | areas 14
+
+LOW-EAST-WALK-JULY            measured     ceiling      target
+  geometryMB            179         190              at target
+  geometryPeakMB      179.3         190              at target
+  heapAfterGcMB         332         345              at target
+  heapPeakMB            343         400              at target
+#1 58.7 fps p50 16.7 p95 16.8 | cpu upd 0.9 rnd 1.4 | calls 85 tris 3151031 progs 97 | heap 430 (gc 430) MB | tex 855.6 geo 283.4 cpu 666.7 MB | ready 1.3 s | areas 14
+
+HIGH-EAST-WALK            measured     ceiling      target
+  geometryMB          283.4         300              at target
+  geometryPeakMB      285.6         300              at target
+  heapAfterGcMB         430         460              at target
+  heapPeakMB            437         460              at target
+
+LOW SWEEP     82 programs at ready, 82 max; 0 compiled after ready (0 known), worst step frame 50 ms
+
+HIGH SWEEP     97 programs at ready, 97 max; 0 compiled after ready (0 known), worst step frame 66.6 ms
+
+Inside the reserve (docs/review-charter.md, Budget reserves): a PR that adds to these must offset it in the same PR.
+  high-visit programs 98 (ceiling 100, reserve 10: room ends at 90)
+  high-board programs 95 (ceiling 100, reserve 10: room ends at 90)
+  high-board-april programs 94 (ceiling 100, reserve 10: room ends at 90)
+  high-board-july programs 94 (ceiling 100, reserve 10: room ends at 90)
+
+test:perf passed; 0 retries.
