@@ -8326,3 +8326,11 @@ Both are rebuilt, at 1,538 triangles for Buckhead and 766 for Lenox in the light
 At Buckhead, a one-metre camera step could move half the picture. The road belonged to squares that Low could evict, and the orbit target took a different height on either side of the line. Keeping the road in one draw fixed the first problem. Blending the four neighbouring heights fixed the second. The distant road takes 4,844 triangles. In the strip test build the largest average brightness change over 96 Low step pairs fell from 49.5 to 14.7 levels out of 255.
 
 ![GA 400 with both detailed squares released, 400 m](log/strip-road/low-day-400-base.jpg)
+
+### 2026-12-30 · Keeping Highway 13 in the distance
+
+At the south edge of the Buckhead test strip, even High could lose every detailed square. Highway 13 turned into a blurry stripe just beyond the last painted dash. A 248-triangle road now carries both carriageways from that edge to Sidney Marcus. The lane marks follow the road through a corner shared by four squares.
+
+At the other end, the road looked fine up close but hung more than four metres above the hillside from a distance. Keeping nine extra ground samples brought the largest gap down to 94 cm, within two centimetres of the detailed ground. Those samples cost 18 triangles.
+
+![Low at the south edge, original on the left and integrated roads on the right](log/opening-ga13/join-low-day.jpg)
