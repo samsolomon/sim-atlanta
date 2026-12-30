@@ -194,7 +194,7 @@ describe.skipIf(!staged)('City route sweep with staged board and feed', () => {
     const way=northWay();
     const beforeMount = { ...line.bounds };
     const setR16 = vi.spyOn(way, 'setR16');
-    const build = line.prepareConnection(way);
+    const build = line.prepareConnection!(way);
     let projections = 0;
     let step = build.next();
     while (!step.done) {

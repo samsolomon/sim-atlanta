@@ -323,12 +323,12 @@ export function* createNorthLineSteps(
   let turnback: ReturnType<typeof northTurnback> | undefined;
   // The strip can also open after Brookwood has mounted.
   function connect(way: ReturnType<typeof northWay>, mounted: boolean, distances?: (path:string,stop:string)=>number[]) {
-    runSync(prepareConnection(way, distances))?.(mounted);
+    if (__CITY_STRIP__ || import.meta.env.MODE === 'test') runSync(prepareConnection(way, distances))?.(mounted);
   }
   // Project while the row is detached. Only the mount may change the shared
   // strip mesh, clipping planes or the paths sampled by the train clock.
   function* prepareConnection(way: ReturnType<typeof northWay>, distances?: (path:string,stop:string)=>number[]) {
-    if ((!__CITY_STRIP__ && import.meta.env.MODE !== 'test') || through) return;
+    if (through) return;
     // Preserve the existing R16 timetable anchors. The dense surveyed
     // profile contains repeated nearest-shape projections on tight bends.
     const r16 = northLineTracks(axes.map(run => ({ name: run.name, pts: run.pts as P2[] })), -6500);
@@ -592,6 +592,8 @@ export function* createNorthLineSteps(
   // `height` takes the current lines (joined once the row north extends them): map the originals.
   let current: Line[] = lines;
   const mouth = { lines, y: (line: Line, s: number) => height(current[lines.indexOf(line)] ?? line, s) };
-  const api = Object.assign(update, { getBatches: () => batches, turnbacks: (days: TurnbackDay[]) => turnback?.sample(days), connect, prepareConnection, extend, prepareExtension, retract, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
+  const api = Object.assign(update, { getBatches: () => batches, turnbacks: (days: TurnbackDay[]) => turnback?.sample(days), connect,
+    ...(__CITY_STRIP__ || import.meta.env.MODE === 'test' ? { prepareConnection } : {}),
+    extend, prepareExtension, retract, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
   return api;
 }

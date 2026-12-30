@@ -498,7 +498,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     return (function* () {
       const prepared = yield* prepareNorthLine(area, rf, manifest.origin, trains.group, line => { if (northLine === line) northLine = undefined; });
       const way = __CITY_STRIP__ && bridge?.way;
-      if (way && prepared.line) {
+      if (way && prepared.line?.prepareConnection) {
         const attach = yield* prepared.line.prepareConnection(way, options.stopDistances);
         northLines.set(area, { ...prepared, way, attach });
       } else northLines.set(area, prepared);
