@@ -331,6 +331,10 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
     fill(rows.map(paintedSection), -(r.link ? 0.6 : 2.2) / w, 1 + (r.link ? 0.8 : 2.8) / w, '#66666c', w);
   }
   for (const { rows } of visible) fill(rows.map(paintedSection), 0, 1, PAL.asphaltHwy);
+  // R16's far maps sample 2 or 4 m per texel (near is at most 1.4 m).
+  // Keep the antialiased stroke footprint, but give it the coverage of
+  // a 34 cm edge or 26 cm dash so adjacent stripes don't flood the lanes.
+  if (east && texelM >= 2) ctx.globalAlpha *= .4 / texelM;
   for (const { r, rows } of visible)
     for (let i = 0; i <= r.lanes; i++) {
       const start = deeringEdgeStart(r.id,i,r.lanes);

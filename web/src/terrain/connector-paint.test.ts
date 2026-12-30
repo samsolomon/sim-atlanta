@@ -8,17 +8,18 @@ const city = { name: 'downtown', roads: [], buildings: [], rail: [],
   bounds: { minX: -1000, maxX: 1000, minZ: -1300, maxZ: 700 } };
 
 function recording() {
-  const strokes: { points: P2[]; dash: number[]; width: number }[] = [];
-  const dividers: P2[][] = [];
+  const strokes: { points: P2[]; dash: number[]; width: number; alpha: number }[] = [];
+  const dividers: P2[][] = [], fillAlpha: number[] = [];
   const fills: P2[][] = [], stops: [number, string][][] = [];
   let points: P2[] = [], dash: number[] = [];
   const ctx = {
-    fillStyle: '', lineWidth: 0, save() {}, restore() {}, closePath() {}, clip() {},
+    globalAlpha: 1, fillStyle: '', lineWidth: 0, save() {}, restore() {}, closePath() {}, clip() {},
     beginPath() { points = []; }, moveTo(x: number, z: number) { points.push([x,z]); },
     lineTo(x: number, z: number) { points.push([x,z]); },
     setLineDash(value: number[]) { dash = value; },
-    stroke() { strokes.push({ points, dash, width: this.lineWidth }); }, fill() {
+    stroke() { strokes.push({ points, dash, width: this.lineWidth, alpha: this.globalAlpha }); }, fill() {
       fills.push(points);
+      fillAlpha.push(this.globalAlpha);
       if (this.fillStyle === '#aaa596') dividers.push(points);
     },
     createLinearGradient() {
@@ -27,7 +28,7 @@ function recording() {
       return { addColorStop(at: number, color: string) { colors.push([at, color]); } };
     },
   };
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, strokes, fills, stops, dividers };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, strokes, fills, stops, dividers, fillAlpha };
 }
 
 it.each([.48828125, .9765625])('paints every shared boundary at both sections at %s m per texel', texel => {
@@ -203,4 +204,14 @@ it('continues the I-20 median across both Cherokee clips', () => {
         `${name} at x=${x}`).toBe(true);
     }
   }
+});
+
+it.each([.49, 1.38, 2, 4])('keeps R16 far stripes faint over opaque asphalt at %s m per texel', texel => {
+  const { ctx, strokes, fillAlpha } = recording();
+  const r16 = { ...city, name: 'r16', bounds: { minX: -1000, maxX: 1800, minZ: -6500, maxZ: -5700 } };
+  paintConnector(ctx, r16, texel);
+  expect(new Set(fillAlpha)).toEqual(new Set([1]));
+  expect(strokes.some(s => s.dash.length)).toBe(true);
+  expect(strokes.some(s => !s.dash.length)).toBe(true);
+  for (const s of strokes) expect(s.alpha).toBe(texel >= 2 ? .4 / texel : 1);
 });
