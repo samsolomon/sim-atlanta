@@ -92,6 +92,7 @@ def inward(e, p):
 
 def slit(t, s):
     """A triangle cut where s is 0."""
+    s = np.where(abs(s) < .05, 0, s)        # a corner beside the cut is on it, or a neighbour that is not cut leaves a hair of a gap
     if (s > -.05).all() or (s < .05).all():
         return [t]
     out = []

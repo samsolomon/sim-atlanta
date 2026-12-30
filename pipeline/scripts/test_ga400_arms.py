@@ -55,6 +55,15 @@ class Arms(unittest.TestCase):
             near = [c for t, c in zip(self.tri[road], self.colour[road]) if arms.end_at(t-(0, arms.BASE, 0)) is e and arms.inward(e, t[:1])[0] < .05]
             self.assertTrue(near and all(tuple(c) == arms.SOFT for c in near), edge)
 
+    def test_a_cut_beside_a_corner_goes_through_it(self):
+        # Both faces of an edge must agree. One was cut 3 cm from its corner, and a 21 m hair of ground showed.
+        t = np.array([[0, 0, 0], [20, 0, 0], [9, 0, 12.]])
+        for off in (.03, -.03):
+            pieces = arms.slit(t, t[:, 0]-9+off)
+            self.assertEqual(len(pieces), 2)
+            self.assertEqual({tuple(p) for q in pieces for p in q} & {(9, 0, 12)}, {(9, 0, 12)})
+            self.assertEqual(sum(tuple(p) == (9, 0, 12) for q in pieces for p in q), 2)
+
     def test_only_a_street_end_has_the_blended_asphalt(self):
         # Three tools take that colour for road, so nothing else may have it.
         soft = arms.blend(self.colour)
