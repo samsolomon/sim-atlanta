@@ -106,12 +106,15 @@ def direct(r):
     return [pts[0],pts[-1]] if any(abs(u)>.86 and abs(v)>.86 and u*v<0 for u,v in zip(turns,turns[1:])) else pts
 
 
-def streets(image, roads, lots, left, top):
+def streets(image, roads, lots, left, top, *, grade_roads=None):
     """Keep a binary grade mask independent of colour and antialiasing."""
     w,h=image.size
     tx=Affine.translation(left-.5,top-.5)
-    lanes=[(r,road_width(r)) for r in roads if not (r['sub']=='parking_aisle' and r['raised'])]
-    paths=[(sh.LineString(r['pts']).buffer(width/2),1) for r,width in lanes
+    def widths(source):
+        return [(r,road_width(r)) for r in source if not (r['sub']=='parking_aisle' and r['raised'])]
+    lanes = widths(roads)
+    grading = lanes if grade_roads is None or grade_roads is roads else widths(grade_roads)
+    paths=[(sh.LineString(r['pts']).buffer(width/2),1) for r,width in grading
            if not r['raised'] and r['cls'] not in PATHS]
     if not lots.is_empty:
         spaces=rasterize([(lots,1)],out_shape=(h,w),transform=tx,dtype='uint8')

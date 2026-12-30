@@ -64,15 +64,19 @@ def boundary_audit(plain):
     # Check the south pack against the published Midtown sharp seam section.
     match = json.loads((HERE/'i85-join.json').read_text())
     south = tiles[40, 31]
-    actual = section(south, 1, match['z'], -.075)
+    # Compare at exactly the fixture line. Moving 75 mm north also moves
+    # the west shoulder about 150 mm east along this oblique road.
     for way, fixture in match['ways'].items():
         edge = fixture['edge']
         x = edge['x']
         left, right = edge['tread']
-        found = next(((lo, hi) for lo, hi in actual if lo <= x <= hi), None)
+        # The two carriageways overlap at the median. The union can split
+        # this rim at every shared vertex, so measure all covered fragments.
+        rim = LineString([(left, match['z']), (right, match['z'])])
+        found = south.shape.covers(Point(x, match['z']))
         rows.append(dict(boundary='south-sharp-section', way=way,
-                         centre_step_m=(south.level((x, match['z']-.075))-edge['drawn']) if found else None,
-                         uncovered_shoulder_m=max(0., found[0]-left, right-found[1]) if found else None))
+                         centre_step_m=(south.level((x, match['z']))-edge['drawn']) if found else None,
+                         uncovered_shoulder_m=rim.difference(south.shape).length))
     return rows
 
 

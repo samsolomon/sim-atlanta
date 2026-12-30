@@ -181,7 +181,8 @@ def _bake(archive, index, out, *, ns_freight_paint=False, ramp_links=False):
         # GA 13 has a deck at every distance. The sharp highway already has its own ramp cuts.
         sharp = without_links(sharp, masks('ga13-plain.json.gz'))
         fallback = without_links(sharp, masks('ramp-links.json.gz'))
-    paved, ink = streets(image,fallback,lots,l,t)
+    # Removing duplicate paint must leave the surveyed North Line ground unchanged.
+    paved, ink = streets(image,fallback,lots,l,t,grade_roads=ctx['roads'])
     closest, close = (streets(image.copy(),undrawn(sharp if i85 else fallback,i85),lots,l,t)[1] for i85 in (True,False))
     grade = np.array(image)
     grade[paved] = (118,120,124)
