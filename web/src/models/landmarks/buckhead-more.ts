@@ -168,7 +168,7 @@ export function createConcorde(low: boolean) {
     strips(t, face, 4, 82 - floor * .1, cols, .62, glass);
     lit(t, face, 4, 4 + 28 * floor, cols, low ? 10 : 14, .6, glass, low ? .14 : .2);
   }
-  bands(t, plan, 4, 79.6, floor * (low ? 4 : 2), floor * .16, concrete, .1);
+  bands(t, plan, 4, 79.6, floor * (low ? 3 : 2), floor * .16, concrete, .1);
   bands(t, plan, 81, 82, 2, 1, '#d3d5d0', .35);
   // The steep standing-seam roof: two cross gables over a hipped skirt.
   const square = (half: number) => turned(rectangle(-half, -half, half, half), -17);

@@ -32,14 +32,15 @@ Resurgens, Park Place, Elora, 2828 Peachtree, Realm and Two and Three Alliance w
 | `phipps-tower` | 1,170 | 316 | 2 | 12 |
 | `pinnacle` | 1,236 | 418 | 2 | 12 |
 | `oaks-buckhead` | 1,758 | 534 | 2 | 12 |
-| `concorde` | 1,708 | 290 | 2 | 12 |
+| `concorde` | 1,708 | 350 | 2 | 12 |
 | `grandview` | 2,282 | 586 | 2 | 12 |
 | `huntley` | 1,978 | 714 | 2 | 12 |
 | `one-alliance` | 1,312 | 408 | 2 | 12 |
 | `gallery` | 1,606 | 572 | 2 | 12 |
 
-The Concorde's High is 5.9 times its Low, over the brief's "about 2-5x": its Low is very lean and
-High carries all 42 wall faces.
+High is 2.8 to 4.9 times Low for every model, inside the 2-5x guide, and the test holds it there.
+The Concorde was 5.9x until its Low got a floor line every third floor instead of every fourth
+(290 to 350 triangles; High unchanged).
 
 The far forms (`…Far()` in the same file) are one tinted box each and are not listed in the lab.
 
@@ -112,7 +113,7 @@ as ground distance, both in multiples of the model's height; target at 0.48 of t
 ## Build log
 
 2026-12-30. Eight more Buckhead towers joined the Models lab, 1,170 to 2,282 triangles each at High and
-290 to 714 at Low, two draws apiece. The surprise was The Grandview: listing photos and the architect's
+316 to 714 at Low, two draws apiece. The surprise was The Grandview: listing photos and the architect's
 rendering show a tan tower, and a drone photo from November 2025 shows it white with charcoal stripes.
 The first model was built tan and had to be redone, and two more drone photos then recoloured The
 Huntley and Gallery. Published heights were no steadier: OSM gives The

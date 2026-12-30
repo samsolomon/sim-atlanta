@@ -26,8 +26,8 @@ describe.each(TOWERS)('%s in the Model Lab', (id, height, far) => {
       expect(model.draws).toBe(2);
     }
     expect(low.triangles).toBeLessThanOrEqual(1500);
-    expect(high.triangles).toBeGreaterThan(low.triangles * 1.5);
-    expect(high.triangles).toBeLessThanOrEqual(low.triangles * 6);
+    expect(high.triangles).toBeGreaterThan(low.triangles * 2);
+    expect(high.triangles).toBeLessThanOrEqual(low.triangles * 5);
     low.dispose();
     high.dispose();
   });
