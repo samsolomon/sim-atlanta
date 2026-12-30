@@ -1,31 +1,55 @@
 # 17th Street Bridge piers, Lab study · 2026-12-30 · Refs #1458 #1370
 
-Branch `samsolomon/lab-bridge-piers`. Lab only: **not placed**. City, the strip and every bake are unchanged, and `seventeenth-street.ts` is untouched.
+**Changed since the first stills: the pier rows.** The stills approved earlier had City's five rows. Street View shows open span at two of them (x −22 and 62), so the Lab now has three rows with 7, 6 and 6 shafts, and every still was redone.
+
+Branch `samsolomon/lab-bridge-piers`. Lab only: **not placed**. City, the strip and every bake are unchanged.
 
 ## What is in the Lab
 
 - `/models.html?v=seventeenth-bridge-before` is City's own `drawSeventeenthStreet` output.
-- `/models.html?v=seventeenth-bridge` is the same buffers with the first 450 triangles (the piers) replaced. A test holds every vertex position after them equal to City's, so deck, girders, walks, landing and end walls are unchanged. The bridge's ends are the surveyed rows: 276.25 m at the east, 276.30 and 276.33 m at the west (Atlantic Station) end.
-- Add `&tier=low` for Low. City does not draw the two access ramps or their bents in this study.
-- Each of the five pier rows now has six round shafts, one under each girder, with a flared head. High uses octagons, arched caps and crossed yellow frames between the girders. Low uses hexagons, a straight cap and a small haunch at each springing.
-- Ground is the Brookwood south bare-earth grid resampled every 6 m (inferred). The asphalt strips under the bridge are illustrative and not counted.
+- `/models.html?v=seventeenth-bridge` is the same buffers with City's 450 pier triangles replaced. A test holds every vertex position after them equal to City's. The end rows stay at 276.25 m east and 276.30 / 276.33 m west (Atlantic Station).
+- Add `&tier=low` for Low. High has octagons, arched caps and crossed yellow frames. Low has hexagons, a straight cap and a haunch at each springing.
+- **Still City's in the Lab:** the girders still deepen at −22 and 62, and the night fill still has a light pool there. The patch changes both.
+- Ground is the Brookwood south bare-earth grid resampled every 6 m (inferred). The asphalt strips are illustrative and not counted.
 
 ## Counts (the Lab's own counter)
 
 | Tier | Before | After | Pier triangles | Draws |
 | --- | ---: | ---: | ---: | ---: |
-| Low | 10,080 | 10,500 | 450 → 870 (+420) | 1 → 1 |
-| High | 10,080 | 11,180 | 450 → 1,550 (+1,100) | 1 → 1 |
+| Low | 10,080 | 10,180 | 450 → 550 (+100) | 1 → 1 |
+| High | 10,080 | 10,614 | 450 → 984 (+534) | 1 → 1 |
 
-The issue priced about 400 Low and 900 High. Low is close. **High is about 200 over that**, because the photos show six shafts a row, not four. To cut it, drop the arch soffits (150) and the frames (100), or build four shafts. The "450 before" is the Lab's count: City clips today's footings to the terrain, so its pier count, and the placed difference, will not be quite the same.
+"450 before" leaves out City's footing drape, so the placed difference will not be quite the same.
 
-## Girders, caps and spacing against the photos
+## Pier rows against the photos
 
-- **Shafts:** six in the row, counted end to end in two frames: [Sep 2026 looking west-north-west](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7912600,-84.3922000&heading=290&pitch=10&fov=100) and [Mar 2025 looking east](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7911702,-84.3927724&heading=95&pitch=12&fov=100). One sits under each girder line.
-- **Girder lines:** six, as City draws. The contractor's 48 box girders fit six lines of eight pieces (my arithmetic, not stated there).
-- **Girder width differs (not changed).** The real girders are wide tubs with narrow gaps. City draws strips about 1 m wide with wide gaps between.
-- **Caps:** an arch in each bay with a flat top under the girders, as modelled. The daytime views show small fixtures on the cap faces in each bay ([Dec 2024, close](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7912600,-84.3924500&heading=90&pitch=10&fov=100)). The model has none.
-- **Pier spacing along the bridge:** only partly checked (see below).
+| City row | Verdict | Shafts | Evidence (camera City x, z) |
+| --- | --- | ---: | --- |
+| −135 | Confirmed | 7 (was 4) | [Mar 2025](https://www.google.com/maps/@33.7911702,-84.3927724,3a,70y,285h,105t/data=!3m1!1e1) (−108, −4144) |
+| −75 | Confirmed, near −72 | 6 | [Sep 2026](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7912600,-84.3922000&heading=290&pitch=10&fov=100) (−55, −4154); freeway views from the south and north |
+| −22 | **No pier** | none | [GA-403 Dec 2025, looking east](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7914815,-84.3920363&heading=90&fov=90) (−40, −4178): a row 18 m ahead would fill the frame. [From the south](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7906072,-84.3919787&heading=0&fov=75): one smooth arch from −72 to 28 |
+| 26 | Confirmed, near 28 | 6 | [Nov 2026, from the east](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7916067,-84.3910866&heading=270&fov=90) (47, −4181) |
+| 62 | **No pier** | none | [Nov 2025](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7920309,-84.3907548&heading=240&fov=90) (78, −4242) and [Nov 2026](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7912899,-84.3907181&heading=300&fov=90) (82, −4160): open where its shafts would stand |
+| west of −135 | **No sixth row** | none | The square columns and beams behind the −135 row are the Atlantic Station parking structure. My first handoff mistook the camera for x −169; it was at −108. |
+
+- Positions are read by eye, about ±5 m, so −75 and 26 keep City's x. I did not measure the skew.
+- **Shaft counts:** seven at −135 comes from one panorama at three headings. Six at −72 and 28 each come from close views.
+- **Girder lines:** six over the freeway. At the west end seven show, one per shaft. City draws six throughout (not changed), so the Lab's seventh shaft has no girder of its own.
+- **Girder width differs (not changed):** the real girders are wide tubs with narrow gaps; City draws strips about 1 m wide.
+- **Cap height is an estimate for every row** (bottom of head 4.2 m, top 2.35 m below the tread). The photos show a similar head on all three, but I did not measure heights per row.
+- **Fixtures:** small lamps on the cap faces in each bay ([Dec 2024](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.7912600,-84.3924500&heading=90&pitch=10&fov=100)). Not modelled.
+
+## Shafts against the lanes below
+
+Distance from each shaft's foot (2.3 m across) to the nearest travel lane City draws (connector ribbons, or way width for Fowler Street):
+
+| Row | Closest shaft | Farthest | Nearest lane |
+| --- | ---: | ---: | --- |
+| −135 | 5.7 m | 10.8 m | 2-lane ramp; Fowler Street (9 m) |
+| −75 | 3.7 m | 8.9 m | 1-lane link; 3-lane carriageway |
+| 26 | 7.5 m | 10.2 m | 1-lane link; 5-lane carriageways |
+
+**No shaft stands in a lane, so no moves are proposed.** No mapped ground-level footway runs under the span (the sidewalks start west of x −169 and east of 100), and no lower road there is named 17th. Ribbon distances do not include shoulders or barriers, which this check does not see. The −135 row used six shafts for this table; its seven are covered by the Lab test (all over 3 m).
 
 ## Stills (BEFORE | AFTER)
 
@@ -57,24 +81,45 @@ Street View, viewed 2026-12-30:
 
 ## Estimates
 
-Shaft 2.3 m across at the foot and 2.0 m at the neck; head 3.0 m across from 4.2 m to 2.35 m below the tread; cap bottom 2.75 m and arch crown about 3.2 m below the tread; cap 1.6 m wide along the bridge; frames 1.75 m tall in one plane. All are read by eye from the views above. The outer shafts sit at 4% and 96% of deck width.
+Shaft 2.3 m across at the foot and 2.0 m at the neck; head 3.0 m across; cap bottom 2.75 m and arch crown about 3.2 m below the tread; cap 1.6 m wide; frames 1.75 m tall in one plane. All read by eye. The outer shafts sit at 4% and 96% of deck width.
 
-## Checks still open before placing
+## Tier cost options
 
-- **Pier rows.** I compared only the row at x −135 with a photo. The −75, −22, 26 and 62 rows keep City's positions and were not measured.
-- **A possible sixth row.** The view from about x −169 looking west appears to show another row of shafts beyond the west end of the surveyed deck. Not added; worth checking against the Atlantic Station deck.
-- **Lanes underneath.** The shafts are wider than today's columns and stand at new places across each row. I did not test them against the mapped roads below.
-- Ground audit, `seventeenth-street.test.ts` and the Low northeast ceiling were not run against a placed version.
+| Option (pier triangles added) | Low | High |
+| --- | ---: | ---: |
+| As built: three rows | +100 | +534 |
+| High without arch soffits | +100 | +438 |
+| High without frames | +100 | +470 |
+| High without both | +100 | +374 |
+| Four shafts per row (12 in all) | about −90 | about +170 |
+| City's five rows, six shafts each (not what the photos show) | +420 | +1,100 |
 
-## Patch proposal
+**Recommendation: drop nothing.** The overshoot came from two rows that are not there; High is now 366 under the 900 estimate. Keep soffits and frames, and do not use four shafts, which the photos contradict. The patch threads the tier so Low gets the Low form (+100). The four-shaft line is my estimate; the other lines are counted from the geometry.
 
-1. Move `drawBridgePiers` to `web/src/city/seventeenth-piers.ts`, taking City's `point` function instead of `deckPoint`.
-2. In `drawSeventeenthStreet`, delete the body of `for (const x of seats)` (keep `seats`, which drives girder depth) and call `drawBridgePiers` once, before the deck loop.
-3. **Tier.** `buildSurfaceTransport` takes no quality argument (City calls it in `city.ts`, and `square-board/sections.ts` calls it for rows), and `drawSeventeenthStreet` has none either. Either thread the tier through those callers and check how each board's bake is keyed, or ship one form for both. The Low form (+420) is the cheaper single choice.
-4. **Footings.** Keep the `footingTerrain` drape the current shafts use (`beam(..., true)`): clip each shaft's foot on the drawn terrain. The Lab only sets each foot corner 0.15 m under sampled ground, so this step is new code.
-5. **Same patch:** remove the Lab's `seventeenth-bridge-before` entry, the 450-triangle splice and its tests. They assume City's current pier loop and break once it changes.
-6. No new material, texture or draw: it stays in the `seventeenth` batch with its night fill. Deploy needs **data:bake + rebuild**.
+## City patch
+
+[`lab-bridge-piers-city.patch`](lab-bridge-piers-city.patch), made against this branch; **not applied**. `git apply docs/handoffs/lab-bridge-piers-city.patch`.
+
+- `web/src/city/seventeenth-piers.ts` (new): the rows and the drawing, with the footing drape.
+- `seventeenth-street.ts`: calls it in place of the pier loop, takes `low`, takes the girder `seats` from the three rows, and drops the now-unused drape in `beam()`.
+- `terrain/transport.ts`: takes `low`; night light pools at the three rows.
+- `square-board/sections.ts` and `city/city.ts`: pass the tier.
+- `seventeenth-street.test.ts`: new test for lane clearance and triangle budget on both tiers. The existing roof ray at x 12.3 is unchanged and passes.
+- `docs/seventeenth-street.md`: the pier sentence.
+- With it applied, `seventeenth-street.test.ts` (4 tests) and `tsc` pass.
+- **The same PR must remove the Lab study** (`seventeenth-bridge*.ts`, its ground JSON, both entries in `landmark-scene.ts` and the two ids in its test): it splices City's old 450-triangle loop and its test fails once that changes.
+- Deploy needs **data:bake + rebuild**.
+
+**Footing drape:** for each of a shaft's six or eight sides, the triangle from the axis to that edge is draped on `footingTerrain`; every piece of the outer edge carries a wall up to the neck collar. Without `footingTerrain` it falls back to corners 0.15 m under `ground`.
+
+## Ground audit plan (not run)
+
+1. Apply the patch, run `pnpm data:midtown` if the scene is not staged, then `pnpm --filter web dev --port <free> --strictPort`; check the listener's folder.
+2. Under the lock, untimed: `python3 -I <codex-batch>/perf-lock.py run --name bridge-ground-audit -- pnpm audit:ground --url http://localhost:<port>`. It audits the full board at both tiers.
+3. Compare with the same run on the merge base; only new contacts at x −135, −75 and 26 count.
+4. Close views at 150 m for each row, both tiers: `/?view=city&q=high&cam=-135,-4152,90,70,150` (then `q=low`, and x −75 at z −4170, x 26 at z −4201), day and `t=2026-11-20T23:30:00-05:00`. Look for floating or buried feet and shafts showing through the deck.
+5. Check `test:perf`'s Low northeast row in a granted window.
 
 ## Build log
 
-The 17th Street Bridge stood on the wrong legs. City drew four square flared columns under each pier row; March 2025 Street View from underneath shows round concrete shafts, one under each of the six yellow girders, joined by arched caps with steel cross frames above. The Lab study swaps only the 450 pier triangles in City's own buffers, for 870 on Low and 1,550 on High, with no extra draw. The photos also put six shafts in a row where the model had four, which is why High costs more than the first estimate.
+The 17th Street Bridge stood on the wrong legs, and on too many of them. City drew five rows of four square columns. Street View shows three rows of round shafts over the same stretch, seven at the west end and six in the other two, joined by arched caps. Two of the old rows stood where the real girders cross open freeway. The new piers cost 100 more triangles on Low and 534 on High than the old ones in the Lab, with no extra draw, and the nearest shaft is 3.7 m from a drawn lane.

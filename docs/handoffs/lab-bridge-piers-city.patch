@@ -1,0 +1,300 @@
+diff --git a/docs/seventeenth-street.md b/docs/seventeenth-street.md
+index a1550bee3..0c30e20c3 100644
+--- a/docs/seventeenth-street.md
++++ b/docs/seventeenth-street.md
+@@ -12,7 +12,7 @@ The 37 cross sections store City x/z for each fascia edge. The accompanying NAVD
+ 
+ In the overhead image, the south walk has a continuous narrow lattice between the ramp intersections. The north walk has an exposed paved strip and rectangular planters. The March 2025 panorama looking east shows a pale metal railing over a low solid parapet, a taller open fence on the north, repeated inward-curving frames on the south, seated benches, and double white lines separating the outer vehicle lanes. The highway-side photograph shows the yellow girder below the tread and the light concrete pier faces beneath its lower flange. [Overhead imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-84.3940,33.7906,-84.3900,33.7925&bboxSR=4326&size=990,560&imageSR=3857&format=jpg&f=image) · [March 2025 sidewalk and carriageways](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=33.79153,-84.39197&heading=75&pitch=0&fov=85) · [Side elevation](https://vmerectors.com/portfolio-view/17th-street-bridge/)
+ 
+-The completed-bridge evening photograph shows pools of warm light below the span and lighter yellow steel against a dark sky. The model concentrates reflected light around the pier rows. The open spans between them receive less fill, and the uncovered Connector keeps the City night lighting. Aim, intensity and fixture spacing are illustrative. Canopy height (about 4 m), parapet and rail heights (0.73 and 1.17 m), girder depth (1.25–2.5 m), pier stations, sections, bay spacing and furniture are visual estimates. The five support rows sit in gaps between the mapped through roads. The model clearance is for visual separation only. [Contractor's evening photograph](https://cwmatthews.com/projects/17th-street-bridge/)
++The completed-bridge evening photograph shows pools of warm light below the span and lighter yellow steel against a dark sky. The model concentrates reflected light around the pier rows. The open spans between them receive less fill, and the uncovered Connector keeps the City night lighting. Aim, intensity and fixture spacing are illustrative. Canopy height (about 4 m), parapet and rail heights (0.73 and 1.17 m), girder depth (1.25–2.5 m), pier stations, sections, bay spacing and furniture are visual estimates. The three support rows, at about City x −135, −75 and 26, follow March 2025 to November 2026 Street View, which shows round shafts under arched caps (seven in the west row, six in the others). The model clearance is for visual separation only. [Contractor's evening photograph](https://cwmatthews.com/projects/17th-street-bridge/)
+ 
+ ## Screenshot gallery
+ 
+diff --git a/web/src/city/city.ts b/web/src/city/city.ts
+index e79760c76..a05836a0a 100644
+--- a/web/src/city/city.ts
++++ b/web/src/city/city.ts
+@@ -1173,7 +1173,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
+               b.quad(p, q, r, t, PAL.concreteDark);
+               b.quad(p, t, r, q, PAL.concreteDark);
+             }
+-          }, { replay, record, leadPiers: true }));
++          }, { replay, record, leadPiers: true }, undefined, low));
+         await pause('streets and freight/transport');
+         // With the slab: the road material's slope-scaled depth offset pulls faces seen near edge-on far
+         // enough forward to draw them through slab faces (rows of dots). The constant offset stays.
+diff --git a/web/src/city/seventeenth-piers.ts b/web/src/city/seventeenth-piers.ts
+new file mode 100644
+index 000000000..9a4a7d74d
+--- /dev/null
++++ b/web/src/city/seventeenth-piers.ts
+@@ -0,0 +1,87 @@
++import { drapeTriangle, type TriangleSource } from '../terrain/drape';
++import type { Builder } from '../vignette/geom';
++
++type Point = [number, number, number];
++/** The pier rows March 2025 to Nov 2026 Street View shows, by City x, with their shaft counts. */
++export const PIERS = [{ x: -135, shafts: 7 }, { x: -75, shafts: 6 }, { x: 26, shafts: 6 }];
++export const SHAFT_FOOT_RADIUS = 1.15;
++const CONCRETE = '#bcaf94', HEAD = '#c6baa0', SOFFIT = '#a99d84', STEEL = '#c39a34';
++/** Shafts across the deck; the outer two are pulled in so their heads stay under it. */
++const spread = (n: number) => n === 6 ? [.04, .19, .39, .6, .81, .96]
++  : Array.from({ length: n }, (_, i) => .04 + .92 * i / (n - 1));
++
++/**
++ * Round (octagonal; six-sided on Low) shafts, flared heads, arched caps and, on High, yellow cross
++ * frames. `point(s, f, h)` is the deck coordinate; `station(x)` its row at a City x. Heights are
++ * metres below the tread; sizes are estimates from Street View.
++ */
++export function drawSeventeenthPiers(
++  mesh: Builder,
++  point: (s: number, f: number, h: number) => Point,
++  station: (x: number) => number,
++  ground: (x: number, z: number) => number | null,
++  low: boolean,
++  footingTerrain?: TriangleSource,
++) {
++  const sides = low ? 6 : 8;
++  const NECK = 1, HEAD_R = 1.5, SPRING = -4.2, CAP = -2.35, BEAM = -2.75, CROWN = -3.05;
++  for (const { x, shafts } of PIERS) {
++    const s = station(x), SHAFTS = spread(shafts), LAST = shafts - 1;
++    // The western carriageways cross the rows at a skew.
++    const seat = (f: number, h: number, ds = 0) => point(s + (x === -75 ? .68 * (f - .5) : 0) + ds, f, h);
++    const ring = (c: Point, r: number): Point[] => Array.from({ length: sides }, (_, k) => {
++      const t = (k + .5) / sides * Math.PI * 2;
++      return [c[0] + Math.cos(t) * r, c[1], c[2] + Math.sin(t) * r];
++    });
++    for (const f of SHAFTS) {
++      const neck = seat(f, SPRING);
++      const collar = ring(neck, NECK), head = ring(seat(f, CAP), HEAD_R);
++      const centre = ground(neck[0], neck[2]) ?? neck[1];
++      const foot = ring(neck, SHAFT_FOOT_RADIUS).map((p): Point => [p[0], (ground(p[0], p[2]) ?? centre) - .15, p[2]]);
++      for (let k = 0; k < sides; k++) {
++        const n = (k + 1) % sides;
++        if (footingTerrain) {
++          // Clip the foot on the drawn terrain: each split of an outer edge carries up to the collar.
++          const below = [neck, foot[k], foot[n]].map((p) => [p[0], centre - 50, p[2]]);
++          drapeTriangle(footingTerrain, below[0], below[1], below[2], 0, (p, q, r) => {
++            for (const [v, u] of [[p, q], [q, r], [r, p]]) {
++              if (Math.abs(v[3]) > 1e-8 || Math.abs(u[3]) > 1e-8) continue;
++              const top = (w: typeof p) => [0, 1, 2].map((i) => w[4] * collar[k][i] + w[5] * collar[n][i]);
++              mesh.quad(v.slice(0, 3), u.slice(0, 3), top(u), top(v), CONCRETE);
++            }
++          });
++        } else mesh.quad(foot[k], foot[n], collar[n], collar[k], CONCRETE);
++        mesh.quad(collar[k], collar[n], head[n], head[k], HEAD);
++      }
++    }
++    // Straight cap under the girders.
++    const along = Math.abs(point(s + .5, .5, 0)[0] - point(s - .5, .5, 0)[0]);
++    const face = (f: number, h: number, side: number) => seat(f, h, side * .8 / along);
++    for (const side of [-1, 1]) mesh.quad(face(SHAFTS[0], BEAM, side), face(SHAFTS[LAST], BEAM, side), face(SHAFTS[LAST], CAP, side), face(SHAFTS[0], CAP, side), HEAD);
++    // High's arch soffits close the underside; Low needs the flat one.
++    if (low) mesh.quad(face(SHAFTS[0], BEAM, -1), face(SHAFTS[LAST], BEAM, -1), face(SHAFTS[LAST], BEAM, 1), face(SHAFTS[0], BEAM, 1), CONCRETE);
++    for (const f of [SHAFTS[0], SHAFTS[LAST]]) mesh.quad(face(f, BEAM, -1), face(f, BEAM, 1), face(f, CAP, 1), face(f, CAP, -1), CONCRETE);
++    for (let k = 1; k < shafts; k++) {
++      const width = Math.hypot(...[0, 2].map((i) => seat(SHAFTS[k], 0)[i] - seat(SHAFTS[k - 1], 0)[i]));
++      const inset = (SHAFTS[k] - SHAFTS[k - 1]) * NECK * .6 / width;
++      const a = SHAFTS[k - 1] + inset, b = SHAFTS[k] - inset;
++      const f = (t: number) => a + (b - a) * t;
++      if (low) {
++        // A haunch at each springing suggests the arch.
++        for (const side of [-1, 1]) for (const [from, to] of [[0, .4], [1, .6]])
++          mesh.tri(face(f(from), SPRING, side), face(f(to), BEAM, side), face(f(from), BEAM, side), CONCRETE);
++        continue;
++      }
++      const curve = [0, .25, .75, 1], rise = [SPRING, CROWN - .15, CROWN - .15, SPRING];
++      for (let n = 1; n < curve.length; n++) {
++        const t = curve[n - 1], u = curve[n], p = rise[n - 1], q = rise[n];
++        for (const side of [-1, 1]) mesh.quad(face(f(t), p, side), face(f(u), q, side), face(f(u), BEAM, side), face(f(t), BEAM, side), CONCRETE);
++        mesh.quad(face(f(t), p, -1), face(f(u), q, -1), face(f(u), q, 1), face(f(t), p, 1), SOFFIT);
++      }
++      for (const [p, q] of [[-2.2, -.75], [-.75, -2.2]]) {
++        const u = SHAFTS[k - 1] + .026, v = SHAFTS[k] - .026;
++        mesh.quad(seat(u, p), seat(v, q), seat(v, q + .3), seat(u, p + .3), STEEL);
++      }
++    }
++  }
++}
+diff --git a/web/src/city/seventeenth-street.test.ts b/web/src/city/seventeenth-street.test.ts
+index 57f8a66a2..2936e8a05 100644
+--- a/web/src/city/seventeenth-street.test.ts
++++ b/web/src/city/seventeenth-street.test.ts
+@@ -2,6 +2,9 @@ import { bridgeApproaches } from '../terrain/bridge-approaches';
+ import survey from './fixtures/seventeenth-street.json';
+ import { Builder, Line } from '../vignette/geom';
+ import { seventeenthAccess, seventeenthPortals } from './seventeenth-street';
++import { drawSeventeenthPiers, SHAFT_FOOT_RADIUS } from './seventeenth-piers';
++import { paintedSection, ribbons } from '../terrain/connector-corridor';
++import { segDist } from '../vignette/geom';
+ import { Mesh, MeshLambertMaterial, Raycaster, Vector3, type WebGLRenderer } from 'three';
+ import { readFileSync } from 'node:fs';
+ import { expect, it, vi } from 'vitest';
+@@ -196,3 +199,33 @@ it('joins both surveyed ramp decks to the turning pavement and stays elevated ac
+   expect(heights.get('95.72,-4100')).toBeCloseTo(278.5, 0);
+   expect(heights.get('-138.19,-4235.39')).toBeCloseTo(274.1, 0);
+ });
++
++it("stands each pier shaft clear of City's drawn lanes, on either tier", () => {
++  const rows = survey.rows;
++  const point = (s: number, f: number, h: number): [number, number, number] => {
++    const i = Math.max(0, Math.min(Math.floor(s), rows.length - 2)), a = rows[i], b = rows[i + 1];
++    const mix = (p: number, q: number, t: number) => p + (q - p) * t;
++    return [mix(mix(a[0], a[3], f), mix(b[0], b[3], f), s - i), mix(mix(a[2], a[5], f), mix(b[2], b[5], f), s - i) + h,
++      mix(mix(a[1], a[4], f), mix(b[1], b[4], f), s - i)];
++  };
++  const station = (x: number) => {
++    const i = rows.findIndex(r => (r[0] + r[3]) / 2 >= x), p = point(i - 1, .5, 0), n = point(i, .5, 0);
++    return i - 1 + (x - p[0]) / (n[0] - p[0]);
++  };
++  const lanes = ribbons.filter(r => r.kind !== 'bridge').flatMap(r => r.rows.map(paintedSection));
++  for (const low of [true, false]) {
++    const mesh = new Builder();
++    drawSeventeenthPiers(mesh, point, station, () => 263, low);
++    // Foot corners are the only vertices at the ground.
++    let feet = 0;
++    for (let i = 0; i < mesh.pos.length; i += 3) {
++      if (Math.abs(mesh.pos[i + 1] - 262.85) > .001) continue;
++      feet++;
++      const gap = Math.min(...lanes.map(r => segDist(mesh.pos[i], mesh.pos[i + 2], r.inner, r.outer)));
++      expect(gap, `foot ${mesh.pos[i]}, ${mesh.pos[i + 2]}`).toBeGreaterThan(3);
++    }
++    expect(feet).toBeGreaterThan(19 * 6);
++    expect(mesh.pos.length / 9).toBeLessThanOrEqual(low ? 600 : 1_000);
++  }
++  expect(SHAFT_FOOT_RADIUS).toBeLessThan(1.5);
++});
+diff --git a/web/src/city/seventeenth-street.ts b/web/src/city/seventeenth-street.ts
+index 29fd86dc6..72f79fa56 100644
+--- a/web/src/city/seventeenth-street.ts
++++ b/web/src/city/seventeenth-street.ts
+@@ -1,6 +1,7 @@
+-import { drapeTriangle, type TriangleSource } from "../terrain/drape";
++import type { TriangleSource } from "../terrain/drape";
+ import survey from './fixtures/seventeenth-street.json';
+ import { Builder, pointInRing, type P2 } from '../vignette/geom';
++import { drawSeventeenthPiers, PIERS } from './seventeenth-piers';
+ import type { TerrainCity, TransportRun } from '../terrain/transport-data';
+ 
+ type Ground = (x: number, z: number) => number | null;
+@@ -44,6 +45,7 @@ export function drawSeventeenthStreet(
+   treads: Map<TransportRun, number[]>,
+   replaced: Set<TransportRun>,
+   footingTerrain?: TriangleSource,
++  low = false,
+ ) {
+   if (city.bounds.minZ !== -4900 && city.bounds.minZ !== -4100) return;
+   const runs = city.terrainTransport!.roads;
+@@ -229,7 +231,7 @@ export function drawSeventeenthStreet(
+   }
+   if (!streets.length) return;
+   // Four-sided tapered members, including the corbel caps and canopy ribs.
+-  function beam(a: Point, b: Point, w: number, v: number, color: string, topW = w, seatFoot = false) {
++  function beam(a: Point, b: Point, w: number, v: number, color: string, topW = w) {
+     const dx = b[0] - a[0],
+       dy = b[1] - a[1],
+       dz = b[2] - a[2];
+@@ -254,27 +256,6 @@ export function drawSeventeenthStreet(
+       ]);
+     const lo = corners(a, w),
+       hi = corners(b, topW);
+-    if (seatFoot && footingTerrain) {
+-      // Clip the bottom face on the drawn terrain. Carry each split of the
+-      // perimeter up the shaft side, retaining its original cap and footprint.
+-      for (const ids of [[0,1,2],[0,2,3]]) {
+-        const below = ids.map(i => [lo[i][0], a[1]-50, lo[i][2]]);
+-        drapeTriangle(footingTerrain,below[0],below[1],below[2],0,(p,q,r) => {
+-          mesh.tri(p.slice(0,3),q.slice(0,3),r.slice(0,3),color);
+-          for (const [v,u] of [[p,q],[q,r],[r,p]]) {
+-            const opposite = [0,1,2].find(k => Math.abs(v[k+3])<1e-8 && Math.abs(u[k+3])<1e-8);
+-            if (opposite===undefined) continue;
+-            const i=ids[(opposite+1)%3], j=ids[(opposite+2)%3];
+-            if (Math.abs(i-j)===2) continue; // interior diagonal
+-            const cap = (point: typeof p) => [0,1,2].map(k =>
+-              point[3]*hi[ids[0]][k]+point[4]*hi[ids[1]][k]+point[5]*hi[ids[2]][k]);
+-            mesh.quad(v.slice(0,3),u.slice(0,3),cap(u),cap(v),color);
+-          }
+-        });
+-      }
+-      quad(hi[0],hi[1],hi[2],hi[3],color);
+-      return;
+-    }
+     for (let i = 0; i < 4; i++) {
+       const j = (i + 1) % 4;
+       quad(lo[i], lo[j], hi[j], hi[i], color);
+@@ -285,24 +266,14 @@ export function drawSeventeenthStreet(
+     yellow = '#d8ac36',
+     pale = '#ddd7b9',
+     concrete = '#bcaf94';
+-  // Pier rows inferred from orthophoto/side elevations, in gaps between
+-  // through roads. Longitudinal girders deepen over the pier caps.
+-  const seats = [-135, -75, -22, 26, 62];
+-  for (const x of seats) {
++  // Pier rows from Street View; the girders deepen over their caps.
++  const seats = PIERS.map((p) => p.x);
++  drawSeventeenthPiers(mesh, point, (x) => {
+     const i = rows.findIndex((r) => (r[0] + r[3]) / 2 >= x);
+     const previous = point(i - 1, 0.5, 0),
+       next = point(i, 0.5, 0);
+-    const s = i - 1 + (x - previous[0]) / (next[0] - previous[0]);
+-    // The western carriageways cross the rows at a skew.
+-    const seat = (f: number, h: number) => point(s + (x === -75 ? 0.68 * (f - 0.5) : 0), f, h);
+-    for (const f of [0.13, 0.38, 0.62, 0.87]) {
+-      const top = seat(f, -2.8),
+-        base: Point = [top[0], ground(top[0], top[2]) ?? top[1], top[2]];
+-      beam(base, top, 1.35, 1.65, concrete, 2.15, true);
+-      beam(top, seat(f, -2.05), 2.3, 2.2, concrete, 3.3);
+-    }
+-    beam(seat(0.035, -2.2), seat(0.965, -2.2), 2.1, 1.15, concrete);
+-  }
++    return i - 1 + (x - previous[0]) / (next[0] - previous[0]);
++  }, ground, low, footingTerrain);
+   for (let i = 0; i < end; i++) {
+     const x = point(i + 0.5, 0.5, 0)[0];
+     const connection = ramps.find((r) => r.joinsDeck && i >= r.first && i < r.last);
+diff --git a/web/src/square-board/sections.ts b/web/src/square-board/sections.ts
+index 3f473f24a..d8d0d4901 100644
+--- a/web/src/square-board/sections.ts
++++ b/web/src/square-board/sections.ts
+@@ -606,7 +606,7 @@ export async function addSection(direction: Section, mounted: Map<Board, Area>,
+           : id === 'east-s4' && quality === 'high' ? mesh => drawSmallDogParkFence(mesh, area.terrainAt)
+           : id === 'east-s5' || id === 'east-s9' || bridges.length || streetGround ? rowRailExtra
+           : undefined;
+-        const decks = yield* buildSurfaceTransport(base, grid, area.groundAt, undefined, extra);
++        const decks = yield* buildSurfaceTransport(base, grid, area.groundAt, undefined, extra, undefined, undefined, quality === 'low');
+         decks.cutting.push(...railCuts);
+         if (id === 'r16') decks.cutting.push(...eastLandingYields(eastLandingTriangles(city)));
+         transports.push(decks);
+diff --git a/web/src/terrain/transport.ts b/web/src/terrain/transport.ts
+index e42f2b1b5..7ca28feb1 100644
+--- a/web/src/terrain/transport.ts
++++ b/web/src/terrain/transport.ts
+@@ -421,7 +421,7 @@ export function deckMitres(roads: readonly TransportRun[], nodes: readonly P2[]
+ }
+ 
+ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terrainGround: GroundAt,
+-  cut?: { freight: TransportRun; treadY: number }, extra?: StructureExtra, bake?: TransportBake, inspectRampEnd?: InspectRampEnd): Build<SurfaceTransport> {
++  cut?: { freight: TransportRun; treadY: number }, extra?: StructureExtra, bake?: TransportBake, inspectRampEnd?: InspectRampEnd, low = false): Build<SurfaceTransport> {
+   const replay = bake?.replay;
+   // The Eastside Trail's bridges run on to the old rail grade (S6 and S7 only; eastside-trail.ts).
+   city = eastTrailDecks(city, grid.manifest.vertical.sceneZeroNavd88M);
+@@ -2152,7 +2152,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
+   drawSeventeenthStreet(city, sceneZero, (x,z) => {
+     const h = grid.sample(x,z);
+     return h === null ? null : h-sceneZero;
+-  }, seventeenth, roadTreads, bridgeRuns, terrainGround.footingTerrain);
++  }, seventeenth, roadTreads, bridgeRuns, terrainGround.footingTerrain, low);
+   yield 'transport 17th street';
+   for(const [owner,parts] of landWalks) for(const pts of parts) { yield* draw({...owner,pts,kind:"ground"},"road",owner); yield 'transport walk'; }
+   // Owners before branches: a merge or diverge's branch deck follows its owner's drawn tread in the
+@@ -2473,8 +2473,7 @@ export function* buildSurfaceTransport(city: TerrainCity, grid: GroundGrid, terr
+         shader.vertexShader = 'varying float bridgeSpill;\n' + shader.vertexShader.replace(
+           '#include <begin_vertex>', `#include <begin_vertex>
+           float bankFade = smoothstep(-207.0,-167.0,position.x) * (1.0-smoothstep(112.0,136.0,position.x));
+-          float pierDistance = min(min(abs(position.x+135.0), abs(position.x+75.0)),
+-            min(abs(position.x+22.0),min(abs(position.x-26.0),abs(position.x-62.0))));
++          float pierDistance = min(abs(position.x+135.0), min(abs(position.x+75.0), abs(position.x-26.0)));
+           float pool = mix(.35,1.0,1.0-smoothstep(1.5,16.0,pierDistance));
+           float nearSpan = 1.0-smoothstep(20.0,36.0,abs(position.z+4192.0+.30*position.x));
+           bridgeSpill = (1.0-.77*abs(normal.y)) * bankFade * pool * nearSpan;`);
