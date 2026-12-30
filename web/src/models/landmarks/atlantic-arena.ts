@@ -46,13 +46,14 @@ type End = (s: -1 | 1, z0: number, z1: number, y0: number, y1: number, out: numb
  * Both end walls, in upright strips under the vault. The strips follow the section's own points so
  * the wall meets the roof. The east end is dark below.
  */
-function endWalls(body: Builder, points: readonly (readonly [number, number])[]) {
+function endWalls({ body, paint }: Shell, points: readonly (readonly [number, number])[]) {
   const L = HALF_LENGTH;
   for (let i = 1; i < points.length; i++) {
     const [z0, y0] = points[i - 1], [z1, y1] = points[i];
     body.quad([-L, BOTTOM, z0], [-L, BOTTOM, z1], [-L, y1, z1], [-L, y0, z0], METAL);
     body.quad([L, BASE_TOP, z1], [L, BASE_TOP, z0], [L, y0, z0], [L, y1, z1], METAL);
-    body.quad([L, BOTTOM, z1], [L, BOTTOM, z0], [L, BASE_TOP, z0], [L, BASE_TOP, z1], BASE);
+    // Dark cladding: the seams without the highlight, whose gain is set for silver.
+    paint(surfaces.metal({ seam: SEAM, strength: 0 }), () => body.quad([L, BOTTOM, z1], [L, BOTTOM, z0], [L, BASE_TOP, z0], [L, BASE_TOP, z1], BASE));
   }
 }
 
@@ -136,7 +137,7 @@ function building(shell: Shell, low: boolean) {
       const [z0, y0] = points[i - 1], [z1, y1] = points[i];
       quad([-L, y0, z0], [-L, y1, z1], [L, y1, z1], [L, y0, z0], ROOF);
     }
-    endWalls(body, points);
+    endWalls(shell, points);
   });
 
   eastEnd(shell, end, low);

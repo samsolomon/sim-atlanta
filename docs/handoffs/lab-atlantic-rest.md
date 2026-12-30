@@ -110,8 +110,10 @@ on the right, High above and Low below.
 - **Triangles:** Low 942 to 326, High 3,272 to 652, far 44 unchanged; two draws. High's vault went
   from 20 to 40 steps to stay above 1.8 times Low.
 - The end walls now take the metal highlight too, so the lit west end is a warmer cream.
-- **Checked:** five camera positions at each tier plus two with an end wall edge-on, in the Model Lab
-  (`Rear` view, then small horizontal drags). No City or phone check: the arena is not placed.
+- **Checked:** seven camera positions at each tier in the Model Lab (the `Rear` view, then horizontal
+  drags): four with the long side at or near grazing, one with it head-on and two with the west end
+  nearly head-on. None has an end wall edge-on. No City or phone check: the arena is not placed.
+- The dark lower wall on the east end takes the seams without the highlight.
 
 ## Photos
 
@@ -190,8 +192,8 @@ there is one `createYardsGarage`. The Yards models are described in their own ha
 ## Before placing any of these
 
 - They are not matched to City light; the Lab leaves shaded faces darker than the photos.
-- The arena's side lamps are small enough that some ink dark at a grazing angle. They are unchanged
-  from before the seam fix.
+- The arena's side lamps are small enough that some ink dark at a grazing angle. The frames from
+  before the seam fix show the same.
 - `arena-height.webp` predates the seam fix: same outline and heights, drawn with the old rib strips.
 - The hotel has no base below the deck (see above).
 - The loggia and window rhythm is regular, not surveyed bay by bay.
