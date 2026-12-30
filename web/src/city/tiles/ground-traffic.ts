@@ -89,9 +89,51 @@ function dividedJunctions(courses: TrafficCourse[]) {
   }
 }
 
+// At a fork the generic join averages a two-way offset (2 m) and a
+// one-way offset (0 m). Keep the full two-way spacing at that shared
+// vertex, then taper along the separate carriageways instead.
+function separateApproaches(courses: TrafficCourse[], roads: ArterialCorridor[]) {
+  // Opposing 2.70 m box trucks swing their rear corners inward at
+  // these three bends. Allow an extra 40 cm on each side of the fork.
+  const wide = new Set(['991.09,-9374.71','1872.16,-9979.36','823.46,-11251.59']);
+  const split = new Set<string>();
+  for (const { id,runs } of roads) {
+    const both = new Set(runs.filter(r=>r.allow==='both').flatMap(r=>[r.from,r.to]));
+    for (const r of runs) if (r.allow!=='both') {
+      for (const p of [r.road.pts[0], r.road.pts.at(-1)!]) {
+        if (both.has(p.join(','))) split.add(id+'/'+p);
+      }
+    }
+  }
+  for (const c of courses) {
+    const pts = c.line.pts.map(([x,z],i):P2=>{
+      const road = c.roads[Math.min(i,c.roads.length-1)];
+      const id = road.name?.replace(/ (Northeast|Northwest)$/,'');
+      for (const p of [road.pts[0],road.pts.at(-1)!]) {
+        if (!split.has(id+'/'+p)) continue;
+        const dx=x-p[0], dz=z-p[1], r=Math.hypot(dx,dz);
+        if (Math.abs(r-1)<.001) {
+          const shift = wide.has(p.join(',')) ? 1.4 : 1;
+          return [x+shift*dx,z+shift*dz];
+        }
+        if (r<.001 && (i===0 || i===c.line.pts.length-1)) {
+          const v=c.line.at(c.line.cum[i]);
+          return [x-2*v.dz,z+2*v.dx];
+        }
+      }
+      return [x,z];
+    });
+    const lane = new Line(pts);
+    // Preserve the repeat period used for demand and slot phase.
+    c.offstageM = (c.offstageM ?? 0) + (c.line.length - lane.length);
+    c.line = lane;
+  }
+}
+
 export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'target'|'height'>) {
   const roads = groundCorridors();
   const courses = arterialTrafficRoutes(roads,streetBounds);
+  if (tier === 'high') separateApproaches(courses,roads);
   // Cumulative slot rounding should carry between nearby movements,
   // not between arbitrary archive IDs. Deal by 800 m row and direction.
   const ordered = courses.map(course => {

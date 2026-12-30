@@ -1,7 +1,7 @@
 import { Vector3, type InstancedMesh } from 'three';
 import { streetCost } from './street';
 import { geometryBytes } from '../../core/geometry-bytes';
-import { Line, type P2 } from '../../vignette/geom';
+import { Line, segDist, type P2 } from '../../vignette/geom';
 import { MidtownArterialTraffic } from '../midtown-arterial-traffic';
 import { expect, it } from 'vitest';
 import { corridors, groundCorridors, groundPlan } from './ground-traffic';
@@ -283,4 +283,28 @@ it('releases only one incoming arm at West Paces and clears the junction between
   for(let t=0;t<84;t++) {
     expect(arms.filter(s=>s.clock!.phase(t)!=='red').length).toBeLessThanOrEqual(1);
   }
+});
+
+it('keeps opposing through lanes apart at the divided-road transitions',()=>{
+  const routes=groundPlan('high',source).courses.filter(c=>!c.turnSignal);
+  const links=routes.map(c=>c.line.pts.slice(1).map((q,i)=>{
+    const p=c.line.pts[i], length=Math.hypot(q[0]-p[0],q[1]-p[1]);
+    return {p,q,dx:(q[0]-p[0])/length,dz:(q[1]-p[1])/length};
+  }));
+  let closest=Infinity;
+  for(const [i,c] of routes.entries()) for(let j=0;j<i;j++) {
+    const name=c.roads[0].name?.split(' ')[0];
+    if(!name || !['Peachtree','Piedmont','Lenox','Roswell'].includes(name) ||
+      !routes[j].roads[0].name?.startsWith(name+' ')) continue;
+    for(const a of links[i]) for(const b of links[j]) {
+      if(a.dx*b.dx+a.dz*b.dz > -Math.cos(Math.PI/6)) continue;
+      const side=(p:P2,q:P2,r:P2)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
+      if(side(a.p,a.q,b.p)*side(a.p,a.q,b.q)<0 && side(b.p,b.q,a.p)*side(b.p,b.q,a.q)<0)
+        throw Error('Opposing '+name+' lanes crossed near '+a.p);
+      closest=Math.min(closest,segDist(...a.p,b.p,b.q),segDist(...a.q,b.p,b.q),
+        segDist(...b.p,a.p,a.q),segDist(...b.q,a.p,a.q));
+    }
+  }
+  expect(closest).toBeGreaterThan(3.7);
+  expect(closest).toBeLessThan(4);
 });
