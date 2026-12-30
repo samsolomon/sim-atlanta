@@ -25,6 +25,7 @@ import { decodeEastFar, eastFarFile } from './east-far-data';
 import { deckCorners, placeholderGroundAt } from './placeholder';
 import { farParkway } from './east-far-parkway';
 import type { onFarDeck } from '../terrain/i85-viaduct';
+import { i85Rim } from './i85-rim';
 import { appendWestDeck, westDeckRoad } from './i85-west';
 import { pcmFarCovers, pcmFarForm, type PcmFar } from './ponce-city-market-far';
 import { drawEastFarDecks, drawHandoffGuideway, drawHandoffTracks, farRailRuns, handoffPieces, paintFarRail } from './east-far-rail';
@@ -94,6 +95,30 @@ const freedomCell = (area: PlaceholderAreaData['area'], side: 'north' | 'south',
 export function farGroundAt(data: Pick<FarData, 'area' | 'ground' | 'join'>, x: number, z: number) {
   const { area, ground } = data, b = area.bounds, { cols, rows, step } = area.ground;
   const c = Math.floor((x - b.minX) / step), x0 = b.minX + c * step;
+  // In the triangle that touches x=1800 interpolate along the fan from
+  // the opposite corner, using the same diagonal as farGround.
+  const west = area.id==='r16';
+  const edge = west ? b.maxX : b.minX;
+  const u = (west ? edge-x : x-edge)/step;
+  if (u>=0 && u<1) {
+    const r = Math.floor((z-b.minZ)/step), z0 = b.minZ+r*step;
+    const rim = i85Rim(area.id,edge,z0,step);
+    if (rim && r>=0 && r<rows-1) {
+      const t = (z-z0-(west ? 0 : step*u))/(1-u);
+      for (let i=1;i<rim.length;i++) {
+        const [a,h] = rim[i-1], [d,k] = rim[i];
+        if (t<a || t>d) continue;
+        const y = h+(k-h)*(t-a)/(d-a);
+        const pivot = west ? r*cols+cols-2 : (r+1)*cols+1;
+        return (y*(1-u)+ground[pivot]*u)/10;
+      }
+      // The opposite triangle also shares one corrected endpoint.
+      const v = (z-z0)/step;
+      const k = west ? r*cols+cols-2 : r*cols+1;
+      return (ground[k]*(west ? 1-v : u-v) + ground[k+cols]*(west ? v+u-1 : v)
+        + rim[west ? rim.length-1 : 0][1]*(1-u))/10;
+    }
+  }
   for (const [side, r] of [['north', 0], ['south', rows - 2]] as const) {
     const z0 = b.minZ + r * step, z1 = Math.min(z0 + step, b.maxZ);
     if (z < z0 || z > z1 || !freedomCell(area, side, x0)) continue;
@@ -129,6 +154,26 @@ export function farGround({ area, ground, join }: FarGrid, zero = 323.8): THREE.
   for (let r = 0; r + 1 < rows; r++) for (let c = 0; c + 1 < cols; c++) {
     const p = r * cols + c;
     const x0 = b.minX + c * step;
+    const west = area.id==='r16', z0 = b.minZ+r*step;
+    const edge = west ? b.maxX : b.minX;
+    const rim = c===(west ? cols-2 : 0) && i85Rim(area.id,edge,z0,step);
+    if (rim) {
+      const pivot = west ? p : p+cols+1, first = west ? p+1 : p;
+      if (west) index.push(p,p+cols,p+cols+1);
+      else index.push(p,p+cols+1,p+1);
+      let prev = first;
+      for (const [dz,y] of rim) {
+        const next = dz===0 ? first : dz===step ? first+cols : (pos.length+extra.length)/3;
+        if (dz===0 || dz===step) pos[3*next+1] = y/10;
+        else {
+          extra.push(edge,y/10,z0+dz);
+          extraUV.push(west ? 1 : 0,1-(z0+dz-b.minZ)/(b.maxZ-b.minZ));
+        }
+        if (dz) index.push(pivot,west ? next : prev,west ? prev : next);
+        prev = next;
+      }
+      continue;
+    }
     if (join && r === 0) {
       // Keep the diagonal and the southern triangle. Fan the northern
       // triangle from its south-east corner to each 5 m cover segment.
@@ -300,8 +345,12 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
   const { cols, rows, step } = area.ground, b = area.bounds, bottom = Math.round(area.bottomY * 10);
   const dx = (c: number) => Math.round((Math.min(b.minX + c * step, b.maxX) - area.ox) * 10);
   const dz = (r: number) => Math.round((Math.min(b.minZ + r * step, b.maxZ) - area.oz) * 10);
-  const edge = (c0: number, r0: number, c1: number, r1: number) =>
-    wall(dx(c0), dz(r0), dx(c1), dz(r1), bottom, bottom, ground[r0 * cols + c0], ground[r1 * cols + c1], skirt);
+  const edge = (c0: number, r0: number, c1: number, r1: number) => {
+    const rim = c0===c1 && i85Rim(area.id,b.minX+c0*step,b.minZ+Math.min(r0,r1)*step,step);
+    // Keep the old straight panel under the entire folded edge.
+    const top = rim ? Math.min(...rim.map(p=>p[1])) : undefined;
+    wall(dx(c0), dz(r0), dx(c1), dz(r1), bottom, bottom, top ?? ground[r0 * cols + c0], top ?? ground[r1 * cols + c1], skirt);
+  };
   // The skirt along the Freedom Parkway rim follows it, or it stands across the ramp.
   const rimEdge = (c: number, r: number, forward: boolean) => {
     const x0 = b.minX + c * step, size = step / FREEDOM_RIM.step, p = r * cols + c;

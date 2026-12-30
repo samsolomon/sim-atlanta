@@ -8326,3 +8326,9 @@ Both are rebuilt, at 1,538 triangles for Buckhead and 766 for Lenox in the light
 At Buckhead, a one-metre camera step could move half the picture. The road belonged to squares that Low could evict, and the orbit target took a different height on either side of the line. Keeping the road in one draw fixed the first problem. Blending the four neighbouring heights fixed the second. The distant road takes 4,844 triangles. In the strip test build the largest average brightness change over 96 Low step pairs fell from 49.5 to 14.7 levels out of 255.
 
 ![GA 400 with both detailed squares released, 400 m](log/strip-road/low-day-400-base.jpg)
+
+### 30 December 2026 · The brown wedge beneath I-85
+
+Both neighbourhoods have the same ground survey at their border. The distant model joined points 40 metres apart and missed a dip that the 5 metre grid next door followed. The brown streak was the side of the board. Keeping just 14 bends on each side of the highway brought the two edges together without a new draw. The road paint still changes resolution where a detailed row meets its distant neighbour.
+
+[Looking west on Low](log/east-s1-wedge/low.jpg)

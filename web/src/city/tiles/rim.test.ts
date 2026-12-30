@@ -7,6 +7,7 @@ import join85 from '../../../../pipeline/prototypes/ga400/i85-join.json';
 import { farI85 } from '../../terrain/i85-viaduct';
 import type { P2 } from '../../vignette/geom';
 import type { TerrainCity } from '../../terrain/transport-data';
+import { i85RimExtra } from '../i85-rim';
 import { farGroundAt, farRow, farWindows, installFarRim } from '../east-far';
 import { decodeEastFar } from '../east-far-data';
 import type { PlaceholderAreaData } from '../placeholder-data';
@@ -27,7 +28,8 @@ function edge(data: PlaceholderAreaData, colors: Uint8Array, heights: Float32Arr
   // held row must draw exactly what a later, freshly built one would.
   const early = farRow(data,colors,bounds);
   expect(early.masses.index!.count - masses.index!.count).toBe(6*(ground.cols-1));
-  expect(early.land.attributes.position.count).toBe(ground.cols*ground.rows);
+  const bends = ground.rows===21 ? i85RimExtra/2 : 0;
+  expect(early.land.attributes.position.count).toBe(ground.cols*ground.rows+bends);
   farWindows(early.masses,[early.masses]);
   installFarRim(early,data,heights,bounds);
   farWindows(masses,[masses]);
@@ -57,7 +59,7 @@ function edge(data: PlaceholderAreaData, colors: Uint8Array, heights: Float32Arr
   }
   expect(seen.size).toBe(heights.length-1);
   expect(error).toBeLessThanOrEqual(.05);
-  expect(ix.length/3).toBe(2*(ground.cols-1)*(ground.rows-1)+heights.length-ground.cols);
+  expect(ix.length/3).toBe(2*(ground.cols-1)*(ground.rows-1)+heights.length-ground.cols+bends);
   // Both row ends, including the shortened last S1 cell. Restrict this
   // to the wall vertices so a coincident building cannot satisfy the test.
   const m = masses.attributes.position;
@@ -186,4 +188,28 @@ it('seats a wall over a dip between its endpoints and keeps the window datum',()
   expect(farGroundAt(data,15,-6500)).toBe(-3);
   expect(farGroundAt(data,27.5,-6480)).toBe(-1.5);
   expect(farGroundAt(data,30,-6460)).toBe(0);
+});
+
+it.each(['r16','east-s1'])('matches the I-85 edge of %s with the opposite 5 m grid',id=>{
+  const path='public/data/scene/';
+  const raw=gunzipSync(readFileSync(path+'placeholder/far/'+id+'.bin.gz'));
+  const {area:data,colors}=decodeEastFar(Uint8Array.from(raw).buffer);
+  const {land}=farRow(data,colors,data.area.bounds);
+  const p=land.attributes.position, index=land.index!;
+  const sharp=readFileSync(path+'square-board/east-s1/ground.i16');
+  const heights=new Map<number,number>();
+  for (let j=0;j<index.count;j+=3) {
+    const tri=[0,1,2].map(k=>index.getX(j+k));
+    const edge=tri.filter(k=>p.getX(k)===1800).sort((a,b)=>p.getZ(a)-p.getZ(b));
+    if (edge.length!==2 || p.getZ(edge[0])< -6380 || p.getZ(edge[1])> -6260) continue;
+    const [a,b]=edge;
+    for (let z=p.getZ(a);z<=p.getZ(b);z+=5) {
+      const h=p.getY(a)+(p.getY(b)-p.getY(a))*(z-p.getZ(a))/(p.getZ(b)-p.getZ(a));
+      expect(Math.abs(h-(sharp.readInt16LE((z+6500)/5*341*2)/10-323.8))).toBeLessThan(.00001);
+      heights.set(z,h);
+    }
+    const mean=(axis:(v:number)=>number)=>tri.reduce((n,k)=>n+axis(k),0)/3;
+    expect(farGroundAt(data,mean(k=>p.getX(k)),mean(k=>p.getZ(k)))).toBeCloseTo(mean(k=>p.getY(k)),4);
+  }
+  expect(heights.size).toBe(25);
 });
