@@ -9,7 +9,7 @@ import {
 // The slab's plan, the roof and the podium height are estimated from the outline and the photographs.
 export const ELORA_HEIGHT = 128;
 const ROOF = 116, PODIUM = 14, FLOOR = 3.15, TURN = -30;
-const white = '#f4f3ee', shade = '#c6c7c2', glass = '#8fb3c6', dark = '#41545f';
+const white = '#fcfbf7', shade = '#dcddd8', glass = '#b4cfdc', dark = '#41545f';
 export const ELORA_PODIUM: P2[] = [
   [-34.7, 2.3], [-1, -17.1], [25.4, -31], [34.7, -11.5], [12.9, -.1], [16.5, 6.1], [-4.5, 31.5], [-19.1, 17.4],
 ];
@@ -48,12 +48,12 @@ export function createElora(low: boolean) {
   // The narrow ends are white wall with two slot windows and one broad glass column.
   for (const i of [1, 3]) {
     const face = faces[i];
-    for (const [s0, s1, cols] of [[.14, .21, 1], [.36, .43, 1], [.7, .88, 2]] as const) {
+    for (const [s0, s1, cols] of [[.17, .22, 1], [.4, .45, 1], [.72, .87, 2]] as const) {
       patch(t, face, s0, s1, PODIUM + .5, top, .08, glass);
       lit(t, [[faceAt(face, s0, 0)[0], faceAt(face, s0, 0)[2]], [faceAt(face, s1, 0)[0], faceAt(face, s1, 0)[2]]],
         PODIUM, top, low ? 1 : cols, low ? Math.ceil(rows / 2) : rows, .8, glass, .14);
     }
-    if (!low) for (let y = PODIUM + FLOOR; y < top; y += FLOOR) patch(t, face, .7, .88, y, y + .25, .14, white);
+    if (!low) for (let y = PODIUM + FLOOR; y < top; y += FLOOR) patch(t, face, .72, .87, y, y + .25, .14, white);
   }
   // Glass parapet round the roof terrace.
   bands(t, SHAFT, ROOF, ROOF + 1.6, 3, 1.6, '#a9c4ce', .15);

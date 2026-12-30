@@ -222,7 +222,7 @@ export const LANDMARKS = {
   'elora': {
     name: 'Elora at Buckhead',
     description: 'A white slab with a pointed blade over a glass podium.',
-    views: towerViews(ELORA_HEIGHT, { bearing: 108, tilt: .15, range: 2.4 }),
+    views: towerViews(ELORA_HEIGHT, { bearing: 105, tilt: .03, range: 2.3 }),
     build: createElora,
   },
   '2828-peachtree': {
