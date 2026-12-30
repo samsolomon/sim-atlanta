@@ -160,7 +160,11 @@ function drawBuckhead(face: Face, rail: RailSection, high: boolean) {
     k.box(u, u + 13 / steps, -1.6, 1.6, foot, deck - (deck - foot) * i / steps, '#a9a294', { sides: [0, 1, 2] });
   } else k.prism([[-93, -1.6], [-80, -1.6], [-80, 1.6], [-93, 1.6]], foot, u => deck + (foot - deck) * (u + 93) / 13, '#a9a294');
   const segments = high ? 8 : 4, ribs = high ? 6 : 2;
-  k.vault('u', -91, -81, 0, 3.8, 1.5, y(299), segments, '#dfe6e3', { ribs, rib: cream, gain: 1.2 });
+  // Seat the upper vault against the hall glass. The penultimate High rib rests on
+  // two platform-style posts at the stair edges. Reflected light estimated.
+  k.vault('u', h.u1 - 1, -81, 0, 3.8, 1.5, y(299), segments, '#dfe6e3', { ribs, rib: cream, gain: 1.2 });
+  for (const v of [-1.45, 1.45])
+    k.box(-83.32, -83.08, v - .12, v + .12, foot, y(high ? 300.38 : 300.27), cream, { top: false, gain: .65 });
   k.vault('u', -81, -63, 0, 3.8, 1.5, y(294.8), segments, '#dfe6e3', { ribs: high ? 9 : 3, rib: cream, gain: 1.2 });
   for (let u = -80; u <= -63; u += high ? 4 : 8) for (const v of [-2, 2]) k.box(u - .12, u + .12, v - .12, v + .12, floor(u), y(296), cream, { top: false });
   for (let u = -56; u <= -16; u += 8) k.lamp(u, 0, floor(u), 4.8, true, cream, high);
