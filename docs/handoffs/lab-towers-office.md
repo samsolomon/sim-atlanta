@@ -114,9 +114,10 @@ arched entrance and lettered sign, and all tenant names and logos.
 ## Stills
 
 In `docs/log/lab-towers-office/`, High by day and night plus a Low day/night pair for each:
-`<id>-day.webp`, `<id>-night.webp`, `<id>-low.webp`, and `monarch-tower-side.webp` (the Side view, its sunlit
-southwest face). The Lab's sun is in the southwest, so Monarch's opening view, which matches the photographs
-on the glazed northeast face, is in shade. Rendered from the opening view at 1200 × 900, cropped to
+`<id>-day.webp`, `<id>-night.webp`, `<id>-low.webp`. Monarch's opening view is the photo-matched one, on the
+glazed northeast face. The Lab's default sun leaves that face in shade, so Monarch sets its own (`sun` in
+`landmark-scene.ts`, from the east-northeast, a morning angle). Its southwest "Side" view is now the shaded one.
+This lighting is a Lab choice, not taken from a photograph's time of day. Rendered from the opening view at 1200 × 900, cropped to
 the stage. URL `/models.html?v=<id>`, adding `&night=1` and `&q=low`.
 
 | id | Camera: bearing, tilt, range (× height) |
@@ -138,6 +139,12 @@ time, a stair that the map outline draws as one diagonal. They also showed that 
 had the other surprise: by day it is an eight-sided glass prism, but night photos show green lines running up
 it. All four cost 592 to 1,101 triangles on Low and 1,338 to 3,061 on High.
 
+## Left undone
+
+- Nothing is placed in City, so the Tower Place strips have only been batched in a test, not seen in City.
+- The stills of Atlanta Plaza, Resurgens High and Tower Place by day are from before this round; those renders
+  did not change.
+
 ## Checks
 
-The four appear in both `/models.html` and `/?view=models`. `cd web && npx vitest run src/models` and `pnpm --filter web exec tsc --noEmit`. No timed job, no `test:perf`.
+The four appear in both `/models.html` and `/?view=models`. `cd web && npx vitest run src/models` (227 tests) and `pnpm --filter web exec tsc --noEmit`. No timed job, no `test:perf`.
