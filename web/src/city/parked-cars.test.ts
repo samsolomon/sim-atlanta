@@ -235,3 +235,20 @@ it('round-trips every baked rooftop body without changing a vertex, colour, kind
     mesh.dispose();
   }
 });
+
+it('packs a lot body to the same mesh it would build, over the roof template\'s own arrays', async () => {
+  const { roofBody, encodeRoofBody, decodeRoofBody, packedMesh } = await import('./roof-body');
+  for (const id of lightShapes()) {
+    const built = parkedGeometry(id), packed = encodeRoofBody(built, true), arrays = decodeRoofBody(packed), mesh = packedMesh(arrays, packed.normal!);
+    expect(encodeRoofBody(built)).not.toHaveProperty('normal');
+    expect(Object.keys(mesh.attributes).sort()).toEqual(Object.keys(built.attributes).sort());
+    for (const [name, a] of Object.entries(built.attributes)) {
+      const b = mesh.getAttribute(name);
+      expect([b.itemSize, b.normalized, b.array], `${id} ${name}`).toEqual([a.itemSize, a.normalized, a.array]);
+    }
+    expect(mesh.index!.array).toEqual(built.index!.array);
+    expect(roofBody(mesh).position).toBe(arrays.position);
+    built.dispose();
+    mesh.dispose();
+  }
+});

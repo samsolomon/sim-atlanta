@@ -1,6 +1,8 @@
 import { paintProof } from '../../src/city/tiles/lane-paint';
 import { defineConfig } from 'vite';
 import base from '../../vite.config';
+import { lightShapes, parkedGeometry, parks } from '../../src/city/parked-cars';
+import { encodeRoofBody } from '../../src/city/roof-body';
 import { verifiedR16 } from './r16-proof';
 import { verifiedBound } from './s1-proof';
 import { stripTiming } from './timing';
@@ -37,10 +39,13 @@ export default defineConfig(env => {
       throw Error('Wrong lane paint packet');
     paint = paintProof(spec,Uint8Array.from(raw).buffer);
   }
+  // Strip lots draw the packed bodies as instances, which need the normals that visitor builds leave out.
+  const light = new Set(lightShapes());
+  const bodies = env.command === 'build' ? JSON.stringify(Object.fromEntries(parks.map(id => [id, encodeRoofBody(parkedGeometry(id), light.has(id))]))) : 'undefined';
   const rollup = config.build!.rollupOptions!;
   return {
     ...config,
-    define: { ...config.define, __LOW_PAINT_PROOF__: JSON.stringify(paint), __R16_VERIFIED__: verifiedR16(new URL('../../public/data/', import.meta.url)),
+    define: { ...config.define, __ROOF_BODIES__: bodies, __LOW_PAINT_PROOF__: JSON.stringify(paint), __R16_VERIFIED__: verifiedR16(new URL('../../public/data/', import.meta.url)),
       __S1_BOUND__: verifiedBound(new URL('../../public/data/', import.meta.url)), __CITY_STRIP__: true, __CITY_STRIP_PIN__: JSON.stringify(pin), __CITY_STRIP_MASK__: JSON.stringify(mask), __CITY_STRIP_TEST__: env.mode === 'camera-test' },
     plugins: [...config.plugins!, stripTiming()],
     // A separate runtime entry splits City's normal startup chunks. Only the

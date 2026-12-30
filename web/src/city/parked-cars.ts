@@ -6,7 +6,7 @@ import { Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3
 import { packOff, type Builder } from '../vignette/geom';
 import { paintTone, ROAD_CARS, type CarKind, type RoadCar, type RoadCarId, type Tone } from '../vignette/road-catalogue';
 import { lampsOff, lightGeometry, outlineOf } from './parked-forms';
-import { decodeRoofBody, roofBody, type encodeRoofBody } from './roof-body';
+import { decodeRoofBody, packedMesh, roofBody, type encodeRoofBody } from './roof-body';
 
 export interface Stall {
   /** Middle of the stall, on its surface. */
@@ -148,7 +148,7 @@ function dealer(seed: number, parks: readonly RoadCarId[], loose: number) {
 }
 
 // The roof builder and footprint scan only read CPU attributes. Share one
-// template per body. Instanced lots own their GPU meshes.
+// template per body. Instanced lots own their GPU meshes, over the same arrays in a strip build.
 declare const __ROOF_BODIES__: Partial<Record<RoadCarId, ReturnType<typeof encodeRoofBody>>> | undefined;
 const baked = typeof __ROOF_BODIES__ === 'undefined' ? undefined : __ROOF_BODIES__;
 const templates = new Map<RoadCarId, ReturnType<typeof roofBody>>();
@@ -160,6 +160,11 @@ function roofTemplate(body: RoadCarId) {
     templates.set(body, geometry);
   }
   return geometry;
+}
+/** The mesh a lot draws as instances: from the packed body where the build kept its normals (a strip build), else built here. */
+function lotMesh(body: RoadCarId) {
+  const normal = packOff ? undefined : baked?.[body]?.normal;
+  return normal ? packedMesh(roofTemplate(body), normal) : parkedGeometry(body);
 }
 
 const footprints = new Map<string, { x: number; z: number }>();
@@ -271,7 +276,7 @@ export function settle(stall: Stall, ground: (x: number, z: number) => number | 
   return Math.max(...rise.map(Math.abs)) <= PARKED_STEEPEST ? { ...stall, y: (a + b + c + d) / 4, rise } : null;
 }
 /** Where a car stands: turned, then tipped to the slope along it and across it. */
-export function parkedMatrix(car: ParkedCar) {
+export function parkedMatrix(car: Omit<ParkedCar, 'paint'>) {
   const [sin, cos] = [Math.sin(car.turn), Math.cos(car.turn)], [long, wide] = car.rise ?? [0, 0];
   const z = new Vector3(sin, long, cos).normalize(), x = new Vector3(cos, wide, -sin), y = new Vector3().crossVectors(z, x).normalize();
   return new Matrix4().makeBasis(x.crossVectors(y, z), y, z).setPosition(car.x, car.y, car.z);
@@ -302,7 +307,7 @@ export class ParkedCars extends Group {
         cars: mine,
         matrices: mine.map(parkedMatrix),
         colours: mine.map(c => new Color(c.paint)),
-        light: mesh(parkedGeometry(body), 'light'), near: near && mesh(near.geometry(body), 'near'),
+        light: mesh(lotMesh(body), 'light'), near: near && mesh(near.geometry(body), 'near'),
       });
     }
     this.place(null);
