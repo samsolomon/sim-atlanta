@@ -1,14 +1,16 @@
+import { farApproachTriangles } from '../src/city/tiles/north-detail';
 import { expect, it } from 'vitest';
 import { armourCost } from '../src/city/tiles/armour-draw';
 import { packedLowWayCost } from '../src/city/tiles/bridge';
 import { wayTriangles } from '../src/city/tiles/north-batches';
 import { northWay } from '../src/city/tiles/north-way';
-import { cost } from '../src/city/tiles/selection';
+import { cost, Selection } from '../src/city/tiles/selection';
 
 it('keeps the entire joined Low rail index inside the shared ticket in either R16 order', () => {
   const options = {tier:'low'} as const;
-  const allowance = cost(0,wayTriangles + armourCost(options).triangles);
-  const way = northWay(options);
+  const allowance = cost(0,wayTriangles + farApproachTriangles + armourCost(options).triangles);
+  const ledger = new Selection('low');
+  const way = northWay(options,'low',undefined,ledger);
   try {
     for (const first of [false,true]) {
       way.setR16(first);
@@ -21,5 +23,5 @@ it('keeps the entire joined Low rail index inside the shared ticket in either R1
         expect(g.drawRange.count).toBeLessThanOrEqual(ticket.triangles*3);
       }
     }
-  } finally { way.dispose(); }
+  } finally { way.dispose(); ledger.dispose(); }
 });
