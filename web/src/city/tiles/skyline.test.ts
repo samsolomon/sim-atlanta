@@ -66,3 +66,44 @@ it('leaves oversize and nonadjacent leaves independent without claiming a draw',
   expect(new Skyline().pack(group)).toBe(0);
   expect(group.children.map(o=>o.name)).toEqual(['a','b','c']);
 });
+
+it('bounds Low tree runs while retaining both buildings across a pair and a lone row', () => {
+  const sky = new Skyline();
+  const group = new Group();
+  const rows = [];
+  const tiles = new Map<string,{shown:boolean}>();
+  for (const [i,n] of [1,25,28,22,31,21].entries()) {
+    for (const [k,count] of (i ? [n-1,1] : [n]).entries()) {
+      const key = i+'/'+k;
+      const m = leaf(key,800*k);
+      m.position.z = -11600+i*800;
+      m.geometry.setIndex([0,1,2,...new Array(count*39).fill(2)]);
+      m.geometry.setAttribute('color',new BufferAttribute(new Uint8Array(9),3,true));
+      group.add(m);
+      rows.push({key,cornerTrees:new Array(count).fill([0,0,1])} as import('./packets').Row);
+      tiles.set(key,{shown:true});
+    }
+  }
+  expect(sky.pack(group,rows,true)).toBe(5);
+  expect(sky.omittedTriangles).toBe(47*13);
+  sky.setDay(180);
+  const camera = new OrthographicCamera(-2000,2000,2000,-2000,-20000,20000);
+  const view = (z: number) => {
+    camera.position.z=z;
+    sky.update(camera,tiles);
+    return group.children.map(obj=>{
+      const {index,drawRange:{start,count}} = (obj as Mesh).geometry;
+      return Array.from(index!.array.slice(start,start+count));
+    });
+  };
+  const far = view(-5300);
+  expect(far[0]).toEqual([0,1,2]);
+  expect(far.slice(1)).toEqual(Array(5).fill([0,1,2,3,4,5]));
+  expect(view(-8500).flat()).toHaveLength(11*3+81*39);
+  expect(view(-8100).flat()).toHaveLength(11*3+53*39);
+  tiles.get('2/0')!.shown=false;
+  expect(view(-5300)[2]).toEqual([3,4,5]);
+  tiles.get('2/0')!.shown=true;
+  tiles.get('2/1')!.shown=false;
+  expect(view(-5300)[2]).toEqual([0,1,2]);
+});
