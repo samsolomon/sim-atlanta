@@ -16,14 +16,15 @@ export type LoftsId = 'lofts17' | 'district' | 'market';
 const DECK = 276.25;
 const GLASS = '#8598a8', DARK = '#5a5d62', RAIL = '#c9c8c2', AWNING = '#4a4c52', ROOFING = '#9c9a94', LAMP = '#ffdca6';
 
-interface Part { ring: P2[]; h: number; wall: string; base: string; ground: number; kind: 'loggia' | 'grid' | 'trio' }
-const part = (roof: number, ring: P2[], wall: string, base: string, ground: number, kind: Part['kind']): Part => ({ ring, h: roof - DECK, wall, base, ground, kind });
+interface Part { ring: P2[]; h: number; wall: string; base: string; ground: number; kind: 'loggia' | 'grid' | 'trio'; pier?: string }
+const part = (roof: number, ring: P2[], wall: string, base: string, ground: number, kind: Part['kind'], pier?: string): Part =>
+  ({ ring, h: roof - DECK, wall, base, ground, kind, pier });
 
 const BUFF = '#c6ad8b', PINK = '#c4816c', RED = '#b87766', WHITE = '#e2dfd6', CREAM = '#d9d0bd';
 
 export const LOFTS: Record<LoftsId, { name: string; origin: P2; parts: Part[] }> = {
   lofts17: { name: '17th Street Lofts', origin: [-373.7, -4248.8], parts: [
-    part(302.2, [[-410.7, -4227], [-373.1, -4226.6], [-337.2, -4226.3], [-336.8, -4270.8], [-392.1, -4271.3], [-392.2, -4266.6], [-402.8, -4266.7], [-405, -4266.4], [-406.9, -4265.5], [-408.6, -4264.1], [-409.7, -4262.3], [-410.4, -4260.2]], BUFF, CREAM, 5, 'loggia'),
+    part(302.2, [[-410.7, -4227], [-373.1, -4226.6], [-337.2, -4226.3], [-336.8, -4270.8], [-392.1, -4271.3], [-392.2, -4266.6], [-402.8, -4266.7], [-405, -4266.4], [-406.9, -4265.5], [-408.6, -4264.1], [-409.7, -4262.3], [-410.4, -4260.2]], BUFF, CREAM, 5, 'loggia', CREAM),
   ] },
   district: { name: 'District Lofts', origin: [-491, -4250], parts: [
     // One surveyed roof, split where the street face turns from pink brick to cream (estimated).
@@ -109,7 +110,7 @@ function building(shell: Shell, parts: Part[], low: boolean) {
           if (loggia) {
             rect(w, t0 + .75, t1 - .75, y + .15, y + pitch - .45, DARK, .06);
             pane(w, t0 + 1.4, t1 - 1.4, y + .15, y + pitch - .9, .3);
-            rect(w, t0 + .75, t1 - .75, y + .9, y + 1.1, RAIL, .3);
+            if (!low) rect(w, t0 + .75, t1 - .75, y + .9, y + 1.1, RAIL, .3);
             if (!low) rect(w, t0 + .75, t1 - .75, y, y + .18, CREAM, .3);
           } else if (s.kind === 'trio') {
             for (const k of [-1, 0, 1]) pane(w, mid + k * 1.45 - .55, mid + k * 1.45 + .55, y + .7, y + pitch - .5, .22);
@@ -124,9 +125,10 @@ function building(shell: Shell, parts: Part[], low: boolean) {
         const t = Math.min(w.length - .3, Math.max(.3, i * width));
         const from = Math.max(s.ground, hidden(parts, s, w, t));
         if (from >= s.h - 1) continue;
-        rect(w, t - .3, t + .3, from, s.h - .45, s.wall, .35);
+        const pier = s.pier ?? s.wall;
+        rect(w, t - .3, t + .3, from, s.h - .45, pier, .35);
         if (!low) {
-          for (const side of [-.3, .3]) body.quad(w.p(t + side, from, 0), w.p(t + side, s.h - .45, 0), w.p(t + side, s.h - .45, .35), w.p(t + side, from, .35), s.wall);
+          for (const side of [-.3, .3]) body.quad(w.p(t + side, from, 0), w.p(t + side, s.h - .45, 0), w.p(t + side, s.h - .45, .35), w.p(t + side, from, .35), pier);
           rect(w, t - .38, t + .38, s.h - 3.8, s.h - 3.4, CREAM, .42);
         }
       }
@@ -167,7 +169,7 @@ export function createAtlanticLoftsLab(id: LoftsId, low: boolean) {
 /** The distant form: walls with one window band a storey, one draw. */
 export function createAtlanticLoftsFar(id: LoftsId, night = { value: 0 }) {
   const { body: b, mark, finish } = atlanticFacade(`${LOFTS[id].name} (far)`, night);
-  const parts = loftParts(id).filter(p => p.h > 6);
+  const parts = loftParts(id).filter(p => p.h > 5);
   for (const s of parts) {
     walls(s.ring).forEach((w, i) => {
       const cover = hidden(parts, s, w, w.length / 2);

@@ -2,12 +2,12 @@ import { Box3, Mesh, MeshLambertMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { pointInRing } from '../../vignette/geom';
 import { createLandmarkScene, type LandmarkKind } from '../landmark-scene';
-import { createAtlanticArena, CREST, HALF_LENGTH, HALF_WIDTH, SPRING, vaultAt } from './atlantic-arena';
+import { BOTTOM, createAtlanticArena, CREST, HALF_LENGTH, HALF_WIDTH, SPRING, vaultAt } from './atlantic-arena';
 import { createAtlanticHotel, PARAPET, WING } from './atlantic-hotel';
 import { createAtlanticLofts, createAtlanticLoftsFar, loftParts, type LoftsId } from './atlantic-lofts';
 
 const BUDGETS: [LandmarkKind, number, number][] = [['atlantic-arena', 900, 4_500], ['atlantic-hotel', 1_500, 7_500],
-  ['atlantic-17th-lofts', 1_800, 9_000], ['atlantic-district-lofts', 1_500, 7_500], ['atlantic-market-blocks', 2_500, 12_000]];
+  ['atlantic-17th-lofts', 1_500, 7_500], ['atlantic-district-lofts', 1_500, 7_500], ['atlantic-market-blocks', 2_500, 12_000]];
 
 describe.each(BUDGETS)('%s in the Model Lab', (id, lowMax, highMax) => {
   it('stays inside its budgets, in two draws, with a one-draw far form', () => {
@@ -48,10 +48,16 @@ describe('the arena vault', () => {
     expect(vaultAt(1)).toBeCloseTo(SPRING, 5);
   });
 
+  it.each([true, false])('stands the mapped 26 m from the low ground to the crest (low=%s)', low => {
+    const box = new Box3().setFromObject(createAtlanticArena(low).group);
+    expect(box.min.y).toBeCloseTo(BOTTOM, 2);
+    expect(box.max.y - box.min.y).toBeCloseTo(26, 0);
+  });
+
   it.each([true, false])('closes both ends under the vault (low=%s)', low => {
     const { group } = createAtlanticArena(low);
     group.updateMatrixWorld(true);
-    for (const s of [-1, 1]) for (const [y, z] of [[2, 0], [12, 0], [6, 24], [15, 4]]) {
+    for (const s of [-1, 1]) for (const [y, z] of [[BOTTOM + 1, 20], [2, 0], [12, 0], [6, 24], [15, 4]]) {
       const hit = new Raycaster(new Vector3(s * 80, y, z), new Vector3(-s, 0, 0)).intersectObject(group, true)[0];
       expect(Math.abs(hit.point.x), `end ${s} at ${y}, ${z}`).toBeGreaterThan(HALF_LENGTH - .5);
     }
@@ -88,7 +94,7 @@ describe.each(['lofts17', 'district', 'market'] as LoftsId[])('%s walls', id => 
     const group = build();
     group.updateMatrixWorld(true);
     // The low porches are left out of the distant form.
-    const parts = loftParts(id).filter(p => p.h > 6);
+    const parts = loftParts(id).filter(p => p.h > 5);
     for (const p of parts) p.ring.forEach((a, i) => {
       const b = p.ring[(i + 1) % p.ring.length], length = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];

@@ -10,14 +10,13 @@ generic shell: the arena is a metal vault and the other four have strong brick o
 
 | Model (`/models.html?v=`) | OSM way | Low | High | Far | Draws |
 | --- | --- | --- | --- | --- | --- |
-| `atlantic-arena` | 1078514010 | 784 | 2,868 | 42 | 2 (far 1) |
+| `atlantic-arena` | 1078514010 | 784 | 2,808 | 42 | 2 (far 1) |
 | `atlantic-hotel` | 884897813 | 940 | 2,984 | 238 | 2 (far 1) |
-| `atlantic-17th-lofts` | 269542145 | 1,596 | 3,634 | 250 | 2 (far 1) |
-| `atlantic-district-lofts` | 269542149 | 1,243 | 2,787 | 158 | 2 (far 1) |
+| `atlantic-17th-lofts` | 269542145 | 1,272 | 3,634 | 250 | 2 (far 1) |
+| `atlantic-district-lofts` | 269542149 | 1,029 | 2,787 | 187 | 2 (far 1) |
 | `atlantic-market-blocks` | 269542218 + 269542223 | 2,147 | 6,415 | 348 | 2 (far 1) |
 
-Triangles are the Lab counter, before shadows. `17th-lofts` Low is over the 1,500 guide by 96.
-`market-blocks` is two buildings in one model (2,147 Low for both), so it is over the guide per
+Triangles are the Lab counter, before shadows. `market-blocks` is two buildings in one model (2,147 Low for both), so it is over the guide per
 model but not per building. Each far form is `<id>-far`.
 
 No company, shop or building lettering and no logos. The arena's badge plate is blank.
@@ -34,15 +33,22 @@ flown 2018; NAVD88; deck top 276.25 m), read with `pipeline/scripts/king_memoria
   per-part values used. The two 4.5 m porches on the north Market Street block are estimated.
 - **Arena and hotel: every height is an estimate.** The survey saw bare ground on both sites
   (median 264.5 and 264.7 m, below the deck), so both were built after it.
-  - Arena: side walls 7.5 m, crest 17 m, by eye from the street views below. The map's 26 m is
-    far too tall against the trees, doors and lamps beside it.
+  - Arena: **y = 0 is 17th Street (the deck) on the north side, not the building's base.** The
+    ground on the other sides is lower. From street photos, the crest is 17 m above the street and
+    the east end wall is about 0.49 as tall as it is wide (52 m), so about 26 m: the mapped height,
+    measured from the low ground. The walls run from y = −9 to the 7.5 m eaves and the 17 m crest.
+    The base at −9 is that estimate; the 2018 ground was −11.75, before any grading. The north
+    wall runs down too, hidden behind the street. The Lab stand-in shows both levels. **Placing it
+    needs the deck cut or ended along the arena's east and south sides.**
   - Hotel: 5.6 m ground floor, five floors at 3.4 m, roof 22.8 m, parapet 24 m (mapped 30 m).
-    The low east wing is 6 m, its mapped part height.
+    The low east wing is 6 m, its mapped part height. The 24 m is above the deck. The 2018 ground
+    (264.7 m) is well below it and the south-west view shows parking openings under the building,
+    so the mapped 30 m may include that base. **The model stops at the deck; no base is modelled.**
 
 Also estimated: storey lines, bay spacing, window sizes, loggia rhythm, colours, canopies, doors,
 roof plant, and where District Lofts turns from pink brick to cream (x −485).
 
-Photographed faces only: arena north, east and part of the sides; hotel north and west; 17th
+Faces seen in photos: arena north and east end (west end and south side not seen); hotel north and west; 17th
 Street Lofts south and west corner; District Lofts south and east; Market Street blocks east.
 Every other face repeats the same grammar and is an estimate.
 
@@ -106,7 +112,7 @@ The models have no street lamp wash, so they read darker than the district photo
 
 ## Checks
 
-- `vitest` on `atlantic-rest.test.ts` and `landmark-scene.test.ts`: 57 passed.
+- `vitest` on `atlantic-rest.test.ts` and `landmark-scene.test.ts`: 59 passed.
   The closed-walls test was run against the earlier gap (walls under 5 m dropped from the far
   forms) and failed 3 cases, as it should.
 - `tsc --noEmit`: clean.
@@ -115,10 +121,12 @@ The models have no street lamp wash, so they read darker than the district photo
 ## Before placing any of these
 
 - They are not matched to City light; the Lab leaves shaded faces darker than the photos.
-- The arena roof ribs can speckle faintly at a grazing angle (`Side` view).
+- The arena roof ribs can speckle faintly at a grazing angle (`Side` view). Its end walls have
+  no ribs: raised ones inked into dashed lines.
+- The hotel has no base below the deck (see above).
 - The loggia and window rhythm is regular, not surveyed bay by bay.
 - The hotel straddles the row seam at z −4100.
-- The Market Street far form leaves out the two porches.
+- The Market Street far form leaves out the two 4.5 m porches.
 - `landmark-scene.ts` is also edited by `samsolomon/lab-yards-garage`; expect a merge conflict in
   the registry.
 
@@ -127,7 +135,8 @@ The models have no street lamp wash, so they read darker than the district photo
 Atlantic Station's deck had five buildings still drawing as plain blocks. The Georgia point cloud
 settled three of them: its 2018 flight gives the lofts and Market Street roofs to the decimetre.
 It also showed why the other two had no roof, because it saw only bare ground where the arena and
-the hotel now stand. Their heights come from street photos, which put the arena's crest near 17 m
-where the map says 26. The arena is a metal vault, and its standing ribs turned into ink speckles
-until they became flush stripes of a darker grey. Five models cost 6,710 triangles at Low and
-18,688 at High, two draws each, with distant forms of 42 to 348.
+the hotel now stand. The arena looked far shorter than its mapped 26 m from the pavement, about
+17. Both were right: the street is a deck, and the east end of the building runs 9 m further down.
+The arena is a metal vault, and its standing ribs turned into ink speckles
+until they became flush stripes of a darker grey. Five models cost 6,172 triangles at Low and
+18,628 at High, two draws each, with distant forms of 42 to 348.
