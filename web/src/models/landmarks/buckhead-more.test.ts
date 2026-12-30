@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createLandmarkScene, type LandmarkKind } from '../landmark-scene';
 import {
   CONCORDE_HEIGHT, concordeFar, OAKS_HEIGHT, oaksFar, PHIPPS_TOWER_HEIGHT, phippsTowerFar, PINNACLE_HEIGHT, pinnacleFar, GALLERY_HEIGHT, galleryFar, GRANDVIEW_HEIGHT, grandviewFar, HUNTLEY_HEIGHT, huntleyFar,
+  ONE_ALLIANCE_HEIGHT, oneAllianceFar,
 } from './buckhead-more';
 
 const TOWERS: [LandmarkKind, number, typeof concordeFar][] = [
@@ -13,6 +14,7 @@ const TOWERS: [LandmarkKind, number, typeof concordeFar][] = [
   ['gallery', GALLERY_HEIGHT, galleryFar],
   ['huntley', HUNTLEY_HEIGHT, huntleyFar],
   ['grandview', GRANDVIEW_HEIGHT, grandviewFar],
+  ['one-alliance', ONE_ALLIANCE_HEIGHT, oneAllianceFar],
 ];
 
 describe.each(TOWERS)('%s in the Model Lab', (id, height, far) => {

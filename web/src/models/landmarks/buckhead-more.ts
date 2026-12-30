@@ -3,7 +3,8 @@ import type { P2 } from '../../vignette/geom';
 import { balconies, bands, edges, farTower, finishTower, lit, patch, rectangle, span, strips, taper, towerShell, turned, type Tower } from './tower-kit';
 
 /**
- * Seven Buckhead towers: Phipps Tower, The Pinnacle, The Oaks, The Concorde, Gallery, The Huntley and The Grandview. Metres east and south of
+ * Eight Buckhead towers: Phipps Tower, The Pinnacle, The Oaks, The Concorde, Gallery, The Huntley, The Grandview
+ * and One Alliance Center. Metres east and south of
  * each tower's centre. Sources, published heights and what is estimated: docs/handoffs/lab-towers-more.md.
  */
 export const PHIPPS_TOWER_HEIGHT = 96;
@@ -299,3 +300,36 @@ export function createGrandview(low: boolean) {
 export const galleryFar = () => farTower('Gallery', '#b9c0c4', 46, 27, 90);
 export const huntleyFar = () => farTower('The Huntley Buckhead', '#c6c3b6', 46, 40, 88);
 export const grandviewFar = () => farTower('The Grandview', '#c9ad8f', 50, 19, 92);
+
+export const ONE_ALLIANCE_HEIGHT = 94;
+
+/** OSM way 536707789, with its curved east side. */
+const ONE_ALLIANCE: P2[] = [[-29.7, 31.5], [28.9, 4.3], [35.8, 1.1], [34.6, -5.3], [31.8, -9], [28.6, -12], [25.3, -14.6], [16.7, -34.3],
+  [-45.1, -6.1], [-40.7, 7.1], [-42.4, 11.5], [-37.8, 13.1]];
+
+export function createOneAlliance(low: boolean) {
+  const plan = clockwise(ONE_ALLIANCE);
+  const inset = (k: number) => plan.map(([x, z]): P2 => [x * k, z * k]);
+  const t = towerShell('lab:one-alliance', 'One Alliance Center', plan, 3500);
+  const glass = '#44606b', line = '#b4bfc2';
+  // The recessed base behind its white columns.
+  const lobby = inset(.93);
+  t.prism(lobby, -.5, 9, '#34454d', '#83888a');
+  for (const face of edges(plan)) {
+    const count = Math.max(1, Math.round(span(face) / (low ? 18 : 9)));
+    for (let i = 0; i < count; i++) patch(t, face, i / count, i / count + 1 / span(face), -.5, 9, 0, '#dfe3e2');
+  }
+  glassTower(t, low, plan, 9, 85, glass, 3.8, line, .2);
+  // The curved glass screen that stands above the roof.
+  const screen = inset(.9);
+  for (const face of edges(screen)) {
+    patch(t, face, 0, 1, 85, ONE_ALLIANCE_HEIGHT - .6, 0, '#6b8794');
+    patch(t, face, 0, 1, ONE_ALLIANCE_HEIGHT - .6, ONE_ALLIANCE_HEIGHT, .15, line);
+    // Seen from above and behind too.
+    patch(t, [face[1], face[0]], 0, 1, 85, ONE_ALLIANCE_HEIGHT, .1, '#5c747f');
+    if (!low) for (let s = .2; s < 1; s += .2) patch(t, face, s, s + .15 / span(face), 85, ONE_ALLIANCE_HEIGHT - .6, .08, line);
+  }
+  return finishTower(t, '#e8e6d0', .7);
+}
+
+export const oneAllianceFar = () => farTower('One Alliance Center', '#4d6672', 66, 38, 92);

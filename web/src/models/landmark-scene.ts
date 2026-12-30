@@ -10,7 +10,7 @@ import { createBigFish } from './landmarks/big-fish';
 import { createBuckheadLibrary } from './landmarks/buckhead-library';
 import { createBuckheadTheatre } from './landmarks/buckhead-theatre';
 import {
-  CONCORDE_HEIGHT, createConcorde, createGallery, createGrandview, createHuntley, createOaks, GALLERY_HEIGHT, GRANDVIEW_HEIGHT, HUNTLEY_HEIGHT, createPhippsTower, createPinnacle, OAKS_HEIGHT, PHIPPS_TOWER_HEIGHT, PINNACLE_HEIGHT,
+  CONCORDE_HEIGHT, createConcorde, createGallery, createGrandview, createHuntley, createOaks, createOneAlliance, ONE_ALLIANCE_HEIGHT, GALLERY_HEIGHT, GRANDVIEW_HEIGHT, HUNTLEY_HEIGHT, createPhippsTower, createPinnacle, OAKS_HEIGHT, PHIPPS_TOWER_HEIGHT, PINNACLE_HEIGHT,
 } from './landmarks/buckhead-more';
 import { createSovereign } from './landmarks/sovereign';
 import { createStRegis } from './landmarks/st-regis';
@@ -247,6 +247,15 @@ export const LANDMARKS = {
     description: 'The tan condominium tower with a twin gabled crown on Lakeside Drive.',
     views: towerViews(GRANDVIEW_HEIGHT, { bearing: 200, tilt: .75, range: 2.4 }),
     build: createGrandview,
+  },
+  'one-alliance': {
+    name: 'One Alliance Center',
+    description: 'The curved, dark glass office tower with a glass crown screen at 3500 Lenox Road.',
+    views: {
+      ...towerViews(ONE_ALLIANCE_HEIGHT, { bearing: 210, tilt: .75, range: 3.1 }),
+      Top: { pos: [ONE_ALLIANCE_HEIGHT * .02, ONE_ALLIANCE_HEIGHT * 3.4, ONE_ALLIANCE_HEIGHT * .001], target: [0, ONE_ALLIANCE_HEIGHT * .3, 0], fov: 32 },
+    },
+    build: createOneAlliance,
   },
   'buckhead-grand': {
     name: 'Buckhead Grand',
