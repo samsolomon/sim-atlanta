@@ -18,23 +18,26 @@ import { stationForm } from './station-kit';
 export function stationSwap(id: SiteId, index: BufferAttribute, first: number, count: number) {
   const far = index.array.slice(first, first + count);
   const [x, y, z] = frames[id].at(0, 0, sites[id].level);
-  let form: 'near' | 'far' = 'far', near = false;
+  let form: 'near' | 'far' = 'far', near = false, available = false;
   function show(next: boolean) {
     if (next === near) return;
     near = next;
     if (near) index.array.fill(far[0], first, first + count); else index.array.set(far, first);
     // The other station may have a range waiting, so add to the list.
-    index.addUpdateRange(first, count);
+    if (!index.updateRanges.some(r => r.start <= first && r.start + r.count >= first + count))
+      index.addUpdateRange(first, count);
     index.needsUpdate = true;
   }
   return {
     update(camera: { x: number; y: number; z: number }, ready: boolean) {
       form = stationForm(Math.hypot(camera.x - x, camera.y - y, camera.z - z), form);
+      available = ready;
       if (!ready || form === 'far') show(false);
       return form;
     },
     /** The near form is attached. Does nothing if `update` last asked for far. */
-    commit() { if (form === 'near') show(true); },
+    commit() { if (form === 'near' && available) show(true); },
+    restore() { show(false); },
     get near() { return near; },
   };
 }
@@ -53,7 +56,9 @@ export function stationLawn(colour: BufferAttribute, first = 0, count = colour.c
     season = next;
     const today = dormantColour(paint, day, snow);
     for (const i of lawn) colour.setXYZ(i, ...today);
-    colour.addUpdateRange(3 * lawn[0], 3 * (lawn[lawn.length - 1] - lawn[0] + 1));
+    const start = 3 * lawn[0], end = 3 * (lawn[lawn.length - 1] + 1);
+    if (!colour.updateRanges.some(r => r.start <= start && r.start + r.count >= end))
+      colour.addUpdateRange(start, end - start);
     colour.needsUpdate = true;
   };
 }
