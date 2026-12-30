@@ -25,7 +25,7 @@ Road owner, #1494 at 0f074f8d0 and #1500 stacked on it. Preview 3233bf49 superse
 
 The Low east ledger reserves 1,309 triangles for roads. Ends +152, plain I-85 +472, median −154, GA 13 +256 and compact links +29 total +755 with full paint. On the trial alone it is +227. Nine extra terrain samples under Sidney Marcus add 18 triangles and 227 bytes including alignment. Full paint therefore adds 773 and leaves 536 at 1,499,464. The wedge (+28) and Lenox hood (+30) leave 478. Keep 59 of 227 white dashes on Low R16 within 84 m of x 1800, saving 336 triangles and 32,256 bytes. High keeps all 227. Projected Low east is 1,499,186 with 814 spare. Restore the other 168 if the frozen table leaves at least 500 without the cut. Leave the camera paint trial off. The raw High mesh in 0/41/31 used 64,909 vertices before removing the GA 400 prefix, leaving 626. Recheck it on every combined pack.
 
-For the road overlay, add `--ramp-links` to the `tile_strip.py ARCHIVE INDEX WORLD` step in strip-mask.md. This removes the seven mapped GA 13 features and the two fallback ramp features before compositing. Preserve the original grading mask and compare both terrain hashes in both North Line squares. Keep any other shared bake flags.
+Bake 3 requires a **full world paint pass in a fresh world directory** even with unchanged `cleanByWay`. Run `tile_strip.py ARCHIVE INDEX WORLD --ramp-links` as in strip-mask.md. The Lenox feature filter removes the old exit paint north of z −11255 independently of the masks. Reusing the 3233bf49 world would leave duplicate paint under the shifted exit. This pass also removes the seven mapped GA 13 features and the two fallback ramp features before compositing. Preserve the original grading mask and compare both terrain hashes in both North Line squares. Keep any other shared bake flags.
 
 After the kit, lane table and plain I-85 have been regenerated on that world, run these commands from pipeline/prototypes/ga400 with WORLD pointing to the absolute world directory.
 
@@ -34,7 +34,7 @@ python3 ramp_links.py i85-plain.json.gz "$WORLD" ramp-links.json.gz --compact
 RAMP_LINKS_PLAIN="$PWD/i85-plain.json.gz" RAMP_LINKS_WORLD="$WORLD" python3 -m unittest test_ramp_links test_ga13
 ```
 
-If cleanByWay changed, rerun the world paint pass. Build strip-bake.mjs, strip-assets.mjs and strip_road.py in order. Re-seat I-85 feet against the installed overlay and repeat packing when bottoms change. Refresh the lane table pack digests and check freeway paths. Run ramp_edge_audit.py with --strip-root pointing at the overlay and --ga13 ga13.json.gz. The 6160d73b preview passed 110 sharp and 14 plain feet. All four North Line hashes matched. Traffic owns the final lane check. The shared bake, pin, rebuild and release gates remain with Studio.
+If regeneration changes cleanByWay, repeat the world paint pass before packing. Build strip-bake.mjs, strip-assets.mjs and strip_road.py in order. Re-seat I-85 feet against the installed overlay and repeat packing when bottoms change. Refresh the lane table pack digests and check freeway paths. Run ramp_edge_audit.py with --strip-root pointing at the overlay and --ga13 ga13.json.gz. The 6160d73b preview passed 110 sharp and 14 plain feet. All four North Line hashes matched. Traffic owns the final lane check. The shared bake, pin, rebuild and release gates remain with Studio.
 
 ## Lenox west exit, stacked on #1500
 

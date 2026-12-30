@@ -89,7 +89,8 @@ Of 8,304 owned source polygons, the original bake kept 8,267. This bake represen
 The mask affects only the optional strip. Run the offline strip producer once with the original archive and tile index, stage that paired release, refresh the standard ground bake and rebuild. An old strip pin will fail the North Line terrain check with this code. A normal build keeps the strip off. No API, worker, train or timetable changes.
 
 ```sh
-.venv/bin/python pipeline/scripts/tile_strip.py "$ARCHIVE" "$TILE_INDEX" "$STRIP_WORLD"
+# Bake 3 needs fresh world paint for the Lenox feature filter even when the masks match.
+.venv/bin/python pipeline/scripts/tile_strip.py "$ARCHIVE" "$TILE_INDEX" "$STRIP_WORLD" --ramp-links
 node web/scripts/tiles/strip-bake.mjs "$STRIP_WORLD" "$I285_STRIP"
 .venv/bin/python pipeline/scripts/tile_strip_audit.py "$I285_STRIP" "$TILE_INDEX"
 STRIP_WORLD="$STRIP_WORLD" I285_STRIP="$I285_STRIP" TILE_INDEX="$TILE_INDEX" \
