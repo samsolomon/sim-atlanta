@@ -110,8 +110,11 @@ const NORTH = {
   wing: [[59, 66], [78, 66], [78, 60], [102, 60], [102, 99], [61, 99]] as P2[],
 };
 const SOUTH = {
-  base: [[-105, 253], [-98, 226], [-13, 225.5], [2, 157], [37.5, 155], [22, 215], [30.6, 219], [19, 254]] as P2[],
-  upper: [[[-92, 231], [-14, 231], [-14, 249], [-97, 249]], [[5, 164], [29, 163], [15, 215], [-7, 216]]] as P2[][],
+  /** The five-storey range on Pharr Road: cream stone to the west, red brick to the east. */
+  cream: [[-105, 253], [-98, 226], [-41, 222.9], [-41, 253.6]] as P2[],
+  brick: [[-41, 253.6], [-41, 222.9], [30.6, 219], [19, 254]] as P2[],
+  /** The three-storey arm running north to Buckhead Avenue. */
+  arm: [[-13.5, 226], [2, 157], [37.5, 155], [21, 224]] as P2[],
   west: [[-92.8, 210.4], [-59.6, 209.7], [-47.9, 181.5], [-55.9, 159.4], [-71.6, 160.3]] as P2[],
 };
 const PEACHTREE = [
@@ -123,18 +126,85 @@ function shell(id: string, name: string, plan: P2[], seed: number) {
   return towerShell(`lab:${id}`, name, wound(plan), seed);
 }
 
+const TIMBER = '#5a4334', METAL = '#3f4348', BRICK = '#a9624c', SAGE = '#3f6b55', TAUPE = '#857a6b';
+
 export function createVillageNorth(low: boolean) {
   const at = local('north');
   const t = shell('village-north', 'Buckhead Village · north block', at(NORTH.podium), 3035);
-  block(t, low, at(NORTH.podium), { lo: 0, hi: 13, shop: 6.5, storey: 5.5, bay: low ? 9 : 6, roof: ROOF, lit: .45 });
-  for (const bar of NORTH.bars) block(t, low, at(bar), { lo: 13, hi: 30, shop: 0, storey: 3.3, bay: 4.4, roof: ROOF_LIGHT, lit: .3 });
-  block(t, low, at(NORTH.wing), { lo: 0, hi: 28, shop: 6.5, storey: 3.4, bay: 4.2, roof: ROOF, lit: .25, wall: CREAM_DEEP });
+  const podium = wound(at(NORTH.podium));
+  mass(t, low, podium, 0, 14, CREAM);
+  const [drumFoot, tip, bendWest, bendNorth, northWest, northEast, southEast, middle, drumSouth] =
+    at([[20, 123.5], [34, 101], [101, 95], [101, 95], [101, 46], [184.7, 45], [184.7, 131], [113, 132.7], [20, 136]]);
+
+  /** Shopfronts below, one rank of tall two-storey windows between pilasters above (the District's rhythm). */
+  const range = (f: Frontage, s0: number, s1: number, count: number) => {
+    f.openings(low, s0, s1, count, .74, .3, 4.8, low ? 0 : 1);
+    f.openings(low, s0, s1, count, .58, 6.4, 12, low ? 0 : 1, low ? 0 : 10.2);
+    if (low) return;
+    for (let i = 0; i <= count; i++) {
+      const c = s0 + i * (s1 - s0) / count;
+      f.draw(c - .4 / f.length, c + .4 / f.length, 0, 13.2, .2, TRIM);
+    }
+    f.draw(s0, s1, 5.3, 6, .34, TRIM);
+    f.draw(s0, s1, 12.7, 13.3, .34, TRIM);
+  };
+  /** An arched lobby entrance under a glass canopy. */
+  const portal = (f: Frontage, c: number) => {
+    const half = 3.2 / f.length;
+    f.draw(c - half, c + half, 0, 7.4, .12, FRAME);
+    f.draw(c - half * .8, c + half * .8, 0, 7, .16, GLASS, true);
+    f.arch(c, 3.2, 7.4, .12, FRAME, low ? 4 : 10);
+    if (!low) f.awning(c - half * 1.25, c + half * 1.25, 5.6, '#7f99a6', 3);
+  };
+
+  // Buckhead Avenue, west to east: the stone range, a restaurant under a timber canopy with glass
+  // above, the arched lobby, stone again and a dark metal end.
+  const avenue = frontage(t, podium, drumSouth, middle);
+  range(avenue, .06, .54, 8);
+  avenue.openings(low, .56, .99, 5, .86, .3, 4.4, low ? 0 : 2);
+  avenue.openings(low, .56, .99, 3, .97, 7, 12.6, low ? 0 : 4, low ? 0 : 9.8, false);
+  avenue.awning(.555, .995, 6, TIMBER, 2.4);
+  const east = frontage(t, podium, middle, southEast);
+  range(east, .02, .24, 3);
+  portal(east, .36);
+  range(east, .48, .7, 3);
+  east.draw(.72, 1, 0, 14.7, .06, METAL);
+  east.openings(low, .73, .99, 4, .7, .4, 4.8);
+  east.openings(low, .73, .99, 4, .7, 6.4, 12.4, low ? 0 : 1, low ? 0 : 9.4, false);
+
+  // North Fulton Drive: dark storefronts to the south, then the arched garage mouth with small openings above.
+  const fulton = frontage(t, podium, southEast, northEast);
+  fulton.openings(low, .03, .36, 5, .84, .3, 10, low ? 0 : 2, low ? 0 : 5.4);
+  fulton.draw(.45, .59, 0, 5.2, .12, FRAME);
+  fulton.arch(.52, 6, 5.2, .12, FRAME, low ? 4 : 10, 2.2);
+  fulton.openings(low, .42, .62, 4, .5, 9, 10.8, 0, 0, false);
+  range(fulton, .66, .98, 5);
+
+  // East Paces Ferry side: the same stone range round a second arched entrance, with awnings.
+  const paces = frontage(t, podium, northEast, northWest);
+  range(paces, .02, .36, 4);
+  portal(paces, .48);
+  range(paces, .6, .98, 4);
+  if (!low) for (const c of [.66, .76, .86]) paces.awning(c, c + .06, 5, AWNING, 1.2);
+
+  // Bolling Way side and the west tip: the stone range with dark canopies at the shopfronts.
+  const way = frontage(t, podium, bendWest, tip);
+  range(way, .02, .98, 9);
+  if (!low) for (const c of [.14, .46, .78]) way.awning(c, c + .1, 5, FRAME, 1.4);
+  range(frontage(t, podium, tip, drumFoot), .02, .98, 3);
+  range(frontage(t, podium, northWest, bendNorth), .02, .98, 6);
+
+  for (const bar of NORTH.bars) block(t, low, at(bar), { lo: 14, hi: 30, shop: 0, storey: 3.5, bay: 4.4, roof: ROOF_LIGHT, lit: .3 });
+  // The side wing: brick shopfronts, stone piers and blue-green glass above.
+  const wing = wound(at(NORTH.wing));
+  block(t, low, wing, { lo: 0, hi: 28, shop: 5.5, storey: 3.5, bay: low ? 8 : 4.4, roof: ROOF, lit: .25, wall: CREAM_DEEP });
+  for (const face of edges(wing)) if (span(face) > 8) patch(t, face, 0, 1, 0, 1.2, .2, BRICK);
   const [[x, z]] = at([[20, 129.8]]);
   corner(t, low, x, z);
   if (!low) {
     // The pool deck between the two bars, and roof plant.
     const [a, b] = at([[126, 80], [146, 96]]);
-    t.prism(rectangle(a[0], a[1], b[0], b[1]), 13, 13.3, TRIM, POOL);
+    t.prism(rectangle(a[0], a[1], b[0], b[1]), 14, 14.3, TRIM, POOL);
     for (const [px, pz] of at([[112, 56], [132, 58], [156, 56], [114, 115], [138, 117], [160, 115]])) {
       t.prism(rectangle(px, pz, px + 7, pz + 6), 30, 31.6, ROOF, ROOF);
     }
@@ -144,23 +214,79 @@ export function createVillageNorth(low: boolean) {
 
 export function createVillageSouth(low: boolean) {
   const at = local('south');
-  const t = shell('village-south', 'Buckhead Village · south block', at(SOUTH.base), 3037);
-  block(t, low, at(SOUTH.base), { lo: 0, hi: 7, shop: 7, storey: 4, bay: low ? 9 : 5.5, roof: ROOF, lit: 0 });
-  for (const plan of SOUTH.upper) block(t, low, at(plan), { lo: 7, hi: 13, shop: 4.6, storey: 4, bay: 4.5, roof: ROOF_LIGHT, lit: 0 });
-  block(t, low, at(SOUTH.west), { lo: 0, hi: 9, shop: 6, storey: 3, bay: low ? 8 : 5, roof: ROOF_LIGHT, lit: 0, wall: CREAM_DEEP });
-  if (!low) {
-    // Terrace umbrellas, as in the dusk photograph.
-    for (const [x, z] of at([[-80, 228.5], [-68, 228.5], [-56, 228.5], [-44, 228.5], [-32, 228.5]])) {
-      for (const face of edges(circle(x, z, 1.7, 6))) t.body.tri([face[0][0], 9.2, face[0][1]], [x, 9.9, z], [face[1][0], 9.2, face[1][1]], '#f1efe8');
-      patch(t, [[x - .1, z], [x + .1, z]], 0, 1, 7, 9.4, 0, FRAME);
+  const t = shell('village-south', 'Buckhead Village · south block', at(SOUTH.cream), 3037);
+  const cream = wound(at(SOUTH.cream)), brick = wound(at(SOUTH.brick)), arm = wound(at(SOUTH.arm)), west = wound(at(SOUTH.west));
+  mass(t, low, cream, 0, 22, CREAM);
+  mass(t, low, brick, 0, 22, BRICK, surfaces.brick());
+  mass(t, low, arm, 0, 13, TAUPE);
+  mass(t, low, west, 0, 9, CREAM_DEEP);
+
+  /** Ground shops and four floors of wide dark windows in a masonry grid. */
+  const grid = (f: Frontage, s0: number, s1: number, count: number, pier: string) => {
+    f.openings(low, s0, s1, count, .82, .3, 4.6, low ? 0 : 1);
+    for (let floor = 0; floor < 4; floor++) f.openings(low, s0, s1, low ? Math.ceil(count / 2) : count, .74, 6 + floor * 4, 8.9 + floor * 4, low ? 0 : 1, 0, floor % 2 === 0 && !low);
+    if (low) return;
+    for (let i = 0; i <= count; i++) {
+      const c = s0 + i * (s1 - s0) / count;
+      f.draw(c - .35 / f.length, c + .35 / f.length, 0, 21.6, .18, pier);
     }
+    f.draw(s0, s1, 4.9, 5.5, .3, TRIM);
+    f.draw(s0, s1, 21, 21.6, .3, TRIM);
+  };
+  const [sw, mid, se, ne, nw] = at([[-105, 253], [-41, 253.6], [19, 254], [30.6, 219], [-98, 226]]);
+  const [seam] = at([[-41, 222.9]]);
+  const pharrWest = frontage(t, cream, sw, mid);
+  grid(pharrWest, .01, .9, 9, TRIM);
+  // The narrow glass stair between the stone and the brick.
+  pharrWest.draw(.91, 1, 0, 23.4, .3, FRAME);
+  pharrWest.draw(.92, .99, .3, 23, .36, GLASS, true);
+  if (!low) for (const c of [.62, .72, .82]) pharrWest.awning(c, c + .07, 4.8, SAGE, 1.3);
+  grid(frontage(t, brick, mid, se), .01, .99, 9, BRICK);
+  // The other faces of the tall range, seen less often: the same windows, mostly blank to the east.
+  grid(frontage(t, cream, nw, seam), .02, .98, 7, TRIM);
+  grid(frontage(t, cream, sw, nw), .05, .95, 4, TRIM);
+  grid(frontage(t, brick, seam, ne), .02, .98, 8, BRICK);
+  const blank = frontage(t, brick, ne, se);
+  blank.openings(low, .1, .35, 2, .6, 6, 8.9, 0, 0, false);
+  blank.openings(low, .1, .35, 2, .6, 14, 16.9, 0, 0, false);
+
+  // The arm: a tall dark storefront and two floors over it, with cornices.
+  const [armSW, armNW, armNE, armSE] = at([[-13.5, 226], [2, 157], [37.5, 155], [21, 224]]);
+  for (const [from, to, count] of [[armNW, armNE, 6], [armSW, armNW, 12]] as [P2, P2, number][]) {
+    const f = frontage(t, arm, from, to);
+    f.openings(low, .03, .97, count, .8, .3, 4.8, low ? 0 : 1);
+    f.openings(low, .03, .97, count, .6, 6, 8.2, low ? 0 : 1, 0, false);
+    f.openings(low, .03, .97, count, .6, 9.4, 11.6, low ? 0 : 1, 0, false);
+    if (!low) for (const y of [5.3, 8.6, 12.2]) f.draw(0, 1, y, y + .45, .28, TRIM);
   }
+  // Toward Buckhead Way the arm is mostly blank wall.
+  frontage(t, arm, armNE, armSE).openings(low, .05, .4, 4, .55, 6, 8.2, 0, 0, false);
+
+  // The western shops: two storeys of stone with tall windows and dark awnings.
+  const points = at(SOUTH.west);
+  points.forEach((from, i) => {
+    const f = frontage(t, west, from, points[(i + 1) % points.length]);
+    const count = Math.max(1, Math.round(f.length / 6));
+    f.openings(low, .04, .96, count, .7, .3, 6.2, low ? 0 : 1, low ? 0 : 4.4);
+    if (!low) f.awning(.1, .9, 7.4, FRAME, .8);
+  });
   return finishTower(t, '#ffbd73', .75);
 }
 
 const BLACK = '#2c2d30', TAN = '#b9ac96', LATTICE = '#d8d6d1', AWNING = '#9b2f35', BLADE = '#4f7a68';
 
-/** One face of a wedge, addressed from `from` to `to` whichever way the plan runs. */
+type Frontage = ReturnType<typeof frontage>;
+
+/** A block's plain walls, roof and parapet; the frontages add everything else. */
+function mass(t: Tower, low: boolean, plan: P2[], lo: number, hi: number, wall: string, surface = surfaces.precast()) {
+  t.prism(plan, lo, hi, wall, ROOF_LIGHT, low ? {} : { wall: surface });
+  for (const face of edges(plan)) {
+    patch(t, face, 0, 1, hi, hi + .7, 0, wall);
+    if (!low) patch(t, face, 0, 1, hi + .45, hi + .7, .14, TRIM);
+  }
+}
+
+/** One face of a block, addressed from `from` to `to` whichever way the plan runs. */
 function frontage(t: Tower, plan: P2[], from: P2, to: P2) {
   const same = ([x, z]: P2, [a, b]: P2) => Math.abs(x - a) < 1e-6 && Math.abs(z - b) < 1e-6;
   const face = edges(plan).find(([p, q]) => (same(p, from) && same(q, to)) || (same(p, to) && same(q, from)))!;
@@ -187,32 +313,29 @@ function frontage(t: Tower, plan: P2[], from: P2, to: P2) {
         if (transom) draw(a, b, transom, transom + .14, .14, FRAME);
       }
     },
-    /** A sloped fabric awning, both sides drawn. */
-    awning(s0: number, s1: number, y: number) {
+    /** A sloped awning or canopy reaching `reach` metres out, both sides drawn. */
+    awning(s0: number, s1: number, y: number, color = AWNING, reach = 1.3) {
       const [a, b] = range(s0, s1);
-      const q = [faceAt(face, a, y - .7, 1.3), faceAt(face, a, y, .2), faceAt(face, b, y, .2), faceAt(face, b, y - .7, 1.3)];
-      t.body.quad(q[0], q[1], q[2], q[3], AWNING);
-      t.body.quad(q[3], q[2], q[1], q[0], AWNING);
+      const q = [faceAt(face, a, y - reach * .5, reach), faceAt(face, a, y, .2), faceAt(face, b, y, .2), faceAt(face, b, y - reach * .5, reach)];
+      t.body.quad(q[0], q[1], q[2], q[3], color);
+      t.body.quad(q[3], q[2], q[1], q[0], color);
+    },
+    /** A round-headed (or, with a smaller `rise`, flattened) arch `half` metres each side of `c`. */
+    arch(c: number, half: number, y: number, out: number, color: string, sides: number, rise = half) {
+      const [m] = range(c, c);
+      const at = (i: number) => faceAt(face, m - half / length * Math.cos(i / sides * Math.PI), y + rise * Math.sin(i / sides * Math.PI), out);
+      for (let i = 0; i < sides; i++) t.body.tri(faceAt(face, m, y, out), at(i), at(i + 1), color);
     },
     length,
   };
-}
-
-/** A wedge's plain walls, roof and parapet; the frontages add everything else. */
-function wedge(t: Tower, low: boolean, plan: P2[], hi: number, wall: string) {
-  t.prism(plan, 0, hi, wall, ROOF_LIGHT, low ? {} : { wall: surfaces.precast() });
-  for (const face of edges(plan)) {
-    patch(t, face, 0, 1, hi, hi + .7, 0, wall);
-    if (!low) patch(t, face, 0, 1, hi + .45, hi + .7, .14, TRIM);
-  }
 }
 
 export function createVillagePeachtree(low: boolean) {
   const at = local('peachtree');
   const t = shell('village-peachtree', 'Buckhead Village · Peachtree shops', at(PEACHTREE[0]), 3039);
   const south = wound(at(PEACHTREE[0])), north = wound(at(PEACHTREE[1]));
-  wedge(t, low, south, 9, CREAM);
-  wedge(t, low, north, 8, WHITE);
+  mass(t, low, south, 0, 9, CREAM);
+  mass(t, low, north, 0, 8, WHITE);
   const [tip, paseoWest, paseoEast, kink, bollingSouth] = at([[-60.2, 139.8], [-14.6, 73.6], [13.6, 95.8], [.8, 113.2], [-7.3, 137.2]]);
 
   // South wedge, Peachtree Road: glazed cream stone, a black-painted run, then tan stone.
@@ -254,7 +377,10 @@ export function createVillagePeachtree(low: boolean) {
   const nRoad = frontage(t, north, west, apex);
   nRoad.openings(low, .02, .27, 1, .94, .3, 6, low ? 1 : 4, 4.4);
   nRoad.openings(low, .29, .98, 6, .6, .4, 5.8, 0, low ? 0 : 4.6);
-  frontage(t, north, eastSouth, eastNorth).openings(low, .04, .96, 5, .52, .4, 5.8, low ? 0 : 1, 4.4);
+  const nWay = frontage(t, north, eastSouth, eastNorth);
+  nWay.openings(low, .05, .27, 1, .9, .5, 4.6, low ? 0 : 2);
+  nWay.openings(low, .29, .38, 1, .8, 0, 4);
+  nWay.openings(low, .44, .96, 3, .55, .4, 5.8, low ? 0 : 1, 4.4);
   // The store facing the paseo: a patterned white screen around one wide window and a door.
   const store = frontage(t, north, west, eastSouth);
   if (!low) store.draw(.04, .97, 1, 7.4, .03, LATTICE);
@@ -269,7 +395,7 @@ function far(name: string, origin: Origin, parts: [P2[], number, number][]) {
   for (const [i, [outline, lo, hi]] of parts.entries()) {
     const wall = name.includes('Peachtree') && i ? WHITE : CREAM;
     const plan = wound(at(outline));
-    for (const face of edges(plan)) b.quad(faceAt(face, 0, lo), faceAt(face, 0, hi), faceAt(face, 1, hi), faceAt(face, 1, lo), wall);
+    for (const face of edges(plan)) b.quad(faceAt(face, 0, lo), faceAt(face, 0, hi), faceAt(face, 1, hi), faceAt(face, 1, lo), outline === SOUTH.brick ? BRICK : wall);
     for (const [i, j, k] of ShapeUtils.triangulateShape(plan.map(([x, z]) => new Vector2(x, z)), [])) {
       b.tri([plan[i][0], hi, plan[i][1]], [plan[k][0], hi, plan[k][1]], [plan[j][0], hi, plan[j][1]], ROOF_LIGHT);
     }
@@ -281,6 +407,6 @@ function far(name: string, origin: Origin, parts: [P2[], number, number][]) {
   group.add(mesh);
   return group;
 }
-export const createVillageNorthFar = () => far('Village north', 'north', [[NORTH.podium, 0, 13], ...NORTH.bars.map(p => [p, 13, 30] as [P2[], number, number]), [NORTH.wing, 0, 28]]);
-export const createVillageSouthFar = () => far('Village south', 'south', [[SOUTH.base, 0, 7], ...SOUTH.upper.map(p => [p, 7, 13] as [P2[], number, number]), [SOUTH.west, 0, 9]]);
+export const createVillageNorthFar = () => far('Village north', 'north', [[NORTH.podium, 0, 14], ...NORTH.bars.map(p => [p, 14, 30] as [P2[], number, number]), [NORTH.wing, 0, 28]]);
+export const createVillageSouthFar = () => far('Village south', 'south', [[SOUTH.cream, 0, 22], [SOUTH.brick, 0, 22], [SOUTH.arm, 0, 13], [SOUTH.west, 0, 9]]);
 export const createVillagePeachtreeFar = () => far('Village Peachtree shops', 'peachtree', PEACHTREE.map((p, i) => [p, 0, i ? 8 : 9] as [P2[], number, number]));
