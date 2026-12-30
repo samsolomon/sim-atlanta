@@ -205,7 +205,7 @@ function packedFixture(land = new Uint8Array(13), detail = false) {
   const url = '/strip/v1/'+paint.hash+'.png';
   files.set(url,png);
   strip.shared = {...strip.shared,far800:index,far500:index};
-  for (const row of strip.rows) Object.assign(row,{coarse,paint:{...row.paint,192:paint,512:paint}});
+  for (const row of strip.rows) Object.assign(row,{coarse,cornerPaint:paint,paint:{...row.paint,192:paint,512:paint}});
   strip.rows[0].crowns = 1;
   strip.overview = {...store(new Uint8Array([...land,...png,100,0,100,0,30,0])),
     crownOffset:land.length+png.length,offsets:{[coarse.hash]:0,[paint.hash]:land.length}};
@@ -243,6 +243,29 @@ it("draws a row's own far ground beside rows on the shared one", async () => {
   }
 });
 
+it('keeps both sharp rows through a missing optional sheet and can paint the next selection', async () => {
+  const {host,pin,get,files,put} = packedFixture(undefined,true);
+  const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
+  const missing = ref(new Uint8Array([99]));
+  for (const row of strip.rows) row.cornerPaint = missing;
+  pin.strip = put(strip);
+  host.paint = () => ({material:host.masses,release(){}});
+  const url = '/strip/v1/'+missing.hash+'.json';
+  const rt = new StripRuntime(pin,host,'low',async path =>
+    String(path)===url && !files.has(url) ? new Response(null,{status:404}) : get(path));
+  try {
+    await rt.base();
+    vi.stubGlobal('createImageBitmap',async()=>({width:512,height:512,close(){}}));
+    await rt.select(519,-8845,false);
+    expect(rt.railAreas.size).toBe(2);
+    const painted = () => [...rt.atlas!.tiles.values()].filter(t=>t.savedUV);
+    expect(painted()).toHaveLength(0);
+    files.set(url,new Uint8Array([99]));
+    await rt.select(1319,-8045,false);
+    expect(painted()).toHaveLength(2);
+  } finally { rt.dispose(); }
+});
+
 it('keeps the sharp pair under pressure and restores corner paint without camera motion', async () => {
   const {host,root,pin,get} = packedFixture(undefined,true);
   host.paint = () => ({material:host.masses,release(){}});
@@ -268,8 +291,8 @@ it('keeps the sharp pair under pressure and restores corner paint without camera
 
 it('keeps two sharp surfaces and paints the other two in place until the next selection publishes', async () => {
   const {host,pin,get} = packedFixture(undefined,true);
-  const release = vi.fn();
-  host.paint = vi.fn(()=>({material:host.masses,release}));
+  const release = vi.fn(), redraw = vi.fn();
+  host.paint = vi.fn(()=>({material:host.masses,release,redraw}));
   const rt = new StripRuntime(pin,host,'low',get);
   try {
     await rt.base();
@@ -281,6 +304,10 @@ it('keeps two sharp surfaces and paints the other two in place until the next se
     await rt.select(519,-8845,false);
     const held = rt.selection.total();
     expect(host.paint).toHaveBeenCalledTimes(4);
+    expect(redraw).toHaveBeenCalledTimes(2);
+    rt.setSeason(181);
+    rt.setSeason(313);
+    expect(redraw.mock.calls.length).toBeGreaterThanOrEqual(4);
     expect(rt.railAreas.size).toBe(2);
     const corners = [...tiles.values()].filter(t=>t.savedUV);
     expect(corners).toHaveLength(2);
@@ -298,7 +325,7 @@ it('keeps two sharp surfaces and paints the other two in place until the next se
     upload.resolve();
     await next;
     expect(release).toHaveBeenCalledTimes(4);
-    expect(rt.selection.total()).toEqual(cost(held.bytes-2*(512*512*4+Math.ceil(512*512*16/3)+4),held.triangles,held.draws-2));
+    expect(rt.selection.total()).toEqual(cost(held.bytes-2*(512*512*8+Math.ceil(512*512*16/3)+4),held.triangles,held.draws-2));
     meshes.forEach((m,i)=>{
       expect(m.geometry.attributes.uv.array).toEqual(charts[i]);
       expect(m.geometry.groups).toHaveLength(0);

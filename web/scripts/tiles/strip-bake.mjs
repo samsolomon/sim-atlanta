@@ -99,6 +99,7 @@ for(const key of world.keys){
   }
   circles.push(records);
   const row={key,crowns:low,coarse,skyline,coverage,bounds,y,terrain,fallback,...far.own?{far:farKey}:{},...own?{bank:own}:{},paint:{},errorM:5};
+  row.cornerPaint=put(read(name+'-corner.png'));
   for(const size of [192,512,800,1152])row.paint[size]=put(read(name+'-'+size+'.png'));
   // Every mesh draws every baked lamp: the ground sheets they share have a pool under each.
   const lit=(source,name)=>{

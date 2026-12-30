@@ -8329,6 +8329,6 @@ At Buckhead, a one-metre camera step could move half the picture. The road belon
 
 ### 30 December 2026 · Four corners on Low
 
-At every one of 25 street corners the road went soft where a third square entered the phone screen. We kept the two detailed squares and gave their neighbours a new coat of paint on the ground already there. Four 512 px images use fewer pixels than two 800 px images. Even after saving the old texture coordinates, Low gave back at least 2,151,380 bytes at each corner. The price was two draws, with the same triangles and shaders.
+At every one of 25 street corners the road went soft where a third square entered the phone screen. We kept the two detailed squares and gave their neighbours a new coat of paint on the ground already there. Four 512 px images use fewer pixels than two 800 px images. The near sheets had lost the little roofs, so we used the overview artwork and replayed its trees instead. Even after keeping two clean bitmaps for season changes and the old texture coordinates, Low gave back at least 37,380 bytes at each corner. The price was two draws, with the same triangles and shaders.
 
 [Four matched phone views](log/low-corner-paint/phone.jpg)

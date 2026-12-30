@@ -66,14 +66,20 @@ export class CrownReplay {
     this.leaves.push(leaf);
   }
 
-  private paint(leaf: Leaf, first: boolean) {
-    const { ctx, data } = this;
+  // Borrow the atlas indices, but never advance the atlas repaint cursor.
+  drawCorner(row: Row, ctx: CanvasRenderingContext2D) {
+    const leaf = this.leaves.find(l => !l.patch && l.row.key === row.key);
+    if (leaf) this.paint({...leaf},true,ctx);
+  }
+
+  private paint(leaf: Leaf, first: boolean, corner?: CanvasRenderingContext2D) {
+    const ctx = corner ?? this.ctx, data = this.data;
     const { patch } = leaf;
-    const { x,y,size } = patch ? {x:patch[2]*40,y:this.plan.height-40,size:40} : this.plan.cell(leaf.row);
+    const { x,y,size } = corner ? {x:0,y:0,size:512} : patch ? {x:patch[2]*40,y:this.plan.height-40,size:40} : this.plan.cell(leaf.row);
     const [left,top] = patch ?? leaf.row.coverage;
     const sx = patch ? .39 : size/(leaf.row.coverage[2]-left), sz = patch ? .39 : size/800;
     const offset = patch ? .5 : 0;
-    const pixels = this.restore && !patch ? undefined : ctx.getImageData(x,y,size,size);
+    const pixels = corner || (this.restore && !patch) ? undefined : ctx.getImageData(x,y,size,size);
     const groups = new Map<string,{ style: ReturnType<typeof farCrown>; indices: number[] }>();
     const boxes = [];
     let bytes = 0;

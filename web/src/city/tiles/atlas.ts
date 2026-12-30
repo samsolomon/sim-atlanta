@@ -56,16 +56,22 @@ export function paintChild(row: Row, bitmap: ImageBitmap, night?: Night) {
   const slot = surface(size,size,false,night);
   const {ctx,map} = slot;
   const [x,z,right,bottom] = row.coverage;
-  ctx.drawImage(bitmap,0,0);
-  paintCut(ctx,row,0,0,size);
-  // Cleared first: the sheet's alpha is data, so nothing may blend with what is there.
-  if (bottom === -6500) {
-    ctx.clearRect(0,size-1,size,1);
-    ctx.drawImage(bitmap,0,size-2,size,1,0,size-1,size,1);
+  function redraw(bitmap: ImageBitmap, crowns?: CrownReplay) {
+    ctx.clearRect(0,0,size,size);
+    ctx.drawImage(bitmap,0,0);
+    paintCut(ctx,row,0,0,size);
+    // Cleared first: the sheet's alpha is data, so nothing may blend with what is there.
+    if (bottom === -6500) {
+      ctx.clearRect(0,size-1,size,1);
+      ctx.drawImage(bitmap,0,size-2,size,1,0,size-1,size,1);
+    }
+    crowns?.drawCorner(row,ctx);
+    map.needsUpdate = true;
   }
+  redraw(bitmap);
   map.repeat.set(65535*(size-1)/((right-x)*size),65535*(size-1)/(800*size));
   map.offset.set(.5/size-(x+30600)*map.repeat.x/65535,1-.5/size-(32100-z)*map.repeat.y/65535);
-  return { material: slot.material, release: slot.release };
+  return { material: slot.material, release: slot.release, redraw };
 }
 
 type Cell = {row: Row; land: BufferGeometry};
