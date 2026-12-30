@@ -43,9 +43,10 @@ export function wall(body: RailDraw, a: Point, b: Point, offset: number, low: nu
   body.quad(a(offset, high), b(offset, high), b(offset, low), a(offset, low), colour);
 }
 
-export function drawTrack(body: RailDraw, rings: readonly TrackRing[], detail: 'far' | 'low' | 'high') {
+export function drawTrack(body: RailDraw, rings: readonly TrackRing[], detail: 'far' | 'low' | 'high',
+    far = {sideways:.22, maxRun:70}) {
   // Only the open ribbon can take longer chords. The switch keeps every cut.
-  if (detail === 'far') rings = simplifyRings(rings, .22, .12, 70);
+  if (detail === 'far') rings = simplifyRings(rings, far.sideways, .12, far.maxRun);
   const sections = rings.map((ring, i) => {
     const a = rings[Math.max(0, i - 1)], b = rings[Math.min(rings.length - 1, i + 1)];
     return { ring, scale: Math.hypot(1, (a.x - b.x) / (a.z - b.z)) };
