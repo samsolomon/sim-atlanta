@@ -1,3 +1,4 @@
+import { stationFarAllowance } from './station-mount';
 import * as clearance from './freight-clearance';
 import { drawApproach, farApproachTriangles } from './north-detail';
 import { Bridge, sharedCost } from './bridge';
@@ -258,7 +259,7 @@ it.each([false,true])('charges the full packed Low way across R16 reversals, hos
     await bridge.prepare();
     const way = bridge.way!;
     const full = way.mesh.geometry.index!.count/3;
-    const reserved = wayTriangles + farApproachTriangles + armourCost({tier:'low'}).triangles;
+    const reserved = wayTriangles + farApproachTriangles + stationFarAllowance.low + armourCost({tier:'low'}).triangles;
     const calls = charge.mock.calls.filter(([id])=>id==='shared').map(([,value])=>value);
     expect(calls).toEqual([calls[0],{...calls[0],triangles:calls[0].triangles-reserved+full}]);
     const before = ledger.total();
@@ -883,6 +884,47 @@ it('gives the near squares their room back between failed tries, and tries less 
       expect(rt.selection.total()).toEqual(rest);
     }
   } finally { vi.useRealTimers(); rt.dispose(); }
+});
+
+it('restores Lenox through denial, a replacement way index and a Low reclaim', async () => {
+  const {host,root,pin,get} = packedFixture();
+  const runtime = new StripRuntime(pin,host,'low',get);
+  const bridge = new Bridge(runtime,root,[],[-1000,-11300,3500,-6500],{value:1},()=>{});
+  const hashes = vi.spyOn(northTrack,'checkRailTerrain').mockImplementation(()=>{});
+  const rimRead = vi.spyOn(rim,'readRim').mockReturnValue(()=>undefined);
+  const ledger = runtime.selection;
+  const camera = {x:3143,y:140,z:-10205};
+  const areas = vi.spyOn(runtime,'railAreas','get');
+  try {
+    await bridge.prepare();
+    const way = bridge.way!;
+    const {first,count} = way.stations.find(s=>s.id==='lenox')!;
+    const indices = () => Array.from(way.mesh.geometry.index!.array.slice(first,first+count));
+    const initial = indices();
+    bridge.stationDetail(camera);
+    expect(ledger.charged('station:lenox')).toBe(false);
+    areas.mockReturnValue(new Map([['0/42/27',{key:'0/42/27',bounds:{minX:3000,maxX:3500,minZ:-10500,maxZ:-9700},groundAt:()=>-60,roadHeight:()=>null}]]));
+    expect(ledger.charge('busy',cost(limits.low.bytes-ledger.total().bytes))).toBe(true);
+    bridge.stationDetail(camera);
+    expect(indices()).toEqual(initial);
+    ledger.release('busy');
+    bridge.stationDetail(camera);
+    expect(ledger.charged('station:lenox')).toBe(true);
+    expect(new Set(indices()).size).toBe(1);
+    way.approachDetail(8,1,()=>-60);
+    bridge.stationDetail(camera);
+    expect(ledger.charged('near/buckhead-track')).toBe(true);
+    expect(new Set(indices()).size).toBe(1);
+    bridge.reclaim();
+    expect(indices()).toEqual(initial);
+    expect(ledger.charged('station:lenox')).toBe(false);
+    expect(root.getObjectByName('Station lenox')).toBeUndefined();
+  } finally {
+    areas.mockRestore();
+    hashes.mockRestore();
+    rimRead.mockRestore();
+    bridge.dispose();
+  }
 });
 
 it('passes Low pier approvals from the packed atlas callback into the Gold deck', async () => {
