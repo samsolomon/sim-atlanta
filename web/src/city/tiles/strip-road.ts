@@ -55,18 +55,18 @@ function roadPlan(spec: RoadPacket, paint: PaintProof | null | undefined, tier: 
     peak = Math.min(peak,paint.peak);
   }
   // Source buffer includes the immutable index lists. CPU and GPU each
-  // own a working index and the facade attributes. Only vertices upload.
-  return {capacity, ticket:cost(spec.bytes + (paint?.bytes ?? 0) + vertices*24 + 4*capacity, peak/3, 1)};
+  // own a working index and the facade attributes. CPU also owns a 3-byte colour copy per vertex.
+  return {capacity, ticket:cost(spec.bytes + (paint?.bytes ?? 0) + vertices*27 + 4*capacity, peak/3, 1)};
 }
 
 export function roadCost(spec: RoadPacket, paint?: PaintProof | null, tier: Tier = 'high') {
   return roadPlan(spec,paint,tier).ticket;
 }
 
-/** Page memory the road gives back once its five vertex arrays are on the graphics card. */
-export const releasedBytes = (spec: RoadPacket) => 21*spec.vertices;
-/** Page memory a restored road holds until its upload: the packet, and the two arrays that are not in it. The index lists are still here. */
-export const restoreBytes = (spec: RoadPacket) => spec.bytes + 3*spec.vertices;
+/** Page memory the road gives back once the packet and its five vertex arrays are on the graphics card. */
+export const releasedBytes = (spec: RoadPacket) => 24*spec.vertices;
+/** Page memory a restored road holds until its upload: the packet, plus colour, style and base arrays. The index lists are still here. */
+export const restoreBytes = (spec: RoadPacket) => spec.bytes + 6*spec.vertices;
 /** And while the packet arrives. The server may send it in one piece, which then stands beside the buffer it is copied to. */
 export const restorePeak = (spec: RoadPacket) => restoreBytes(spec) + spec.bytes;
 

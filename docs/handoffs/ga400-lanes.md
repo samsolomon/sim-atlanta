@@ -12,9 +12,9 @@ Each lane has:
 
 - `startsHeading` / `stopsHeading`, at an `edge`: the lane's direction there in driving order as `[dx, dz, climb]`, a unit vector across and metres up per metre.
 
-For the whole table: `since` names the table before this one by SHA-256 and lists the lanes that are new, changed or gone. `packs` holds the SHA-256 of the two road packs it was made from (a test compares them), `cityZeroM` the 323.8 to take off a height, `i85Squares` the squares that hold I-85's raised road, and `through` every chain of main lanes from one edge to another. High draws I-85 in those squares only while they are among the four nearest the view, and Low never does. Everywhere else I-85 is ground paint: at z -6500 that is 9 to 11 m under these heights.
+For the whole table: `since` names the table before this one by SHA-256 and lists the lanes that are new, changed or gone. `packs` holds the SHA-256 of the two road packs it was made from (a test compares them), `cityZeroM` the 323.8 to take off a height, `i85Squares` the squares that hold I-85's raised road, and `through` every chain of main lanes from one edge to another. High draws sharp I-85 in the four nearest squares. Elsewhere on High and everywhere on Low, the plain deck carries I-85 north of z −6500. The strip bake removes the underlying I-85 paint. Place cars on the active deck.
 
-**Low's mask,** `low-i85-mask.json`, made by `low_paint_lanes.py`. For each main lane of I-85: `groundY`, `[x, z, y]` every 4 m on the near ground where Low has its paint (the far ground is coarser and may differ), and `cuts`, stretches in metres along the lane:
+**Historical paint-only mask (do not use for deck heights),** `low-i85-mask.json`, made by `low_paint_lanes.py`. For each main lane of I-85: `groundY`, `[x, z, y]` every 4 m on the near ground where Low has its paint (the far ground is coarser and may differ), and `cuts`, stretches in metres along the lane:
 
 - `crosses`: another road's paint lies across it at the same level (Piedmont Road, Lindbergh Drive, the Buford-Spring Connector, one unnamed ramp). Cars would drive through each other: hide them there.
 - `under`: GA 400 or a ramp passes over. `leastM` is the least clear height; all clear a truck.

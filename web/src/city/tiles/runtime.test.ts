@@ -192,8 +192,8 @@ function fixture(detail = false) {
   return { host, root, pin, get, files, store, put };
 }
 
-function packedFixture(land = new Uint8Array(13)) {
-  const f = fixture();
+function packedFixture(land = new Uint8Array(13), detail = false) {
+  const f = fixture(detail);
   const {host,pin,files,store,put} = f;
   host.packing = 'mixed';
   const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
@@ -204,8 +204,8 @@ function packedFixture(land = new Uint8Array(13)) {
   const paint = {...ref(png),ext:'png'};
   const url = '/strip/v1/'+paint.hash+'.png';
   files.set(url,png);
-  strip.shared = {far800:index,far500:index};
-  for (const row of strip.rows) Object.assign(row,{coarse,paint:{192:paint}});
+  strip.shared = {...strip.shared,far800:index,far500:index};
+  for (const row of strip.rows) Object.assign(row,{coarse,paint:{...row.paint,192:paint}});
   strip.rows[0].crowns = 1;
   strip.overview = {...store(new Uint8Array([...land,...png,100,0,100,0,30,0])),
     crownOffset:land.length+png.length,offsets:{[coarse.hash]:0,[paint.hash]:land.length}};
@@ -658,7 +658,40 @@ function roadFixture(tier: 'low' | 'high' = 'low') {
     upload: (n = 5) => { for (const a of arrays().slice(0,n)) a.onUploadCallback(); } };
 }
 // While the packet arrives, a chunk as long as the packet can stand beside the buffer it is copied to.
-const roadKept = 21*4, roadPacket = 18*4+2*18, roadTicket = roadPacket+3*4, roadPeak = 2*roadPacket+3*4;
+const roadKept = 24*4, roadPacket = 18*4+2*18, roadTicket = roadPacket+6*4, roadPeak = 2*roadPacket+6*4;
+
+it('covers the plain deck while High owns the outer square and restores it on release', async () => {
+  const {pin,files,host,get,put,store} = packedFixture(undefined,true);
+  const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
+  const key = '0/40/31';
+  const outer = store(new Uint8Array(3));
+  for (const row of strip.rows) {
+    row.paint[512] = outer;
+    if (row.key === key) row.outer = {mesh:row.fallback,paint:outer};
+  }
+  const packet = new Uint8Array(18*3+2*6);
+  new Uint16Array(packet.buffer,18*3).set([0,1,2,0,1,2]);
+  strip.road = {...ref(packet),ext:'bin',vertices:3,runs:[{key,near:3,far:3,plain:3}]};
+  files.set('/strip/v1/'+strip.road.hash+'.bin',packet);
+  pin.strip = put(strip);
+  const rt = new StripRuntime(pin,host,'high',get);
+  try {
+    await rt.base();
+    const count = () => rt.atlas!.road!.mesh.geometry.drawRange.count;
+    expect(count()).toBe(3);
+    host.paint = () => ({material:host.masses,release(){}});
+    vi.stubGlobal('createImageBitmap',async (png: Blob) => {
+      const size = png.size === 3 ? 512 : 1152;
+      return {width:size,height:size,close(){}};
+    });
+    // North of the boundary, the two northern squares are closest.
+    await rt.select(2200,-7400,false);
+    expect(rt.detail!.getObjectByName('masses/'+key)).toBeDefined();
+    expect(count()).toBe(0);
+    rt.selection.release('children');
+    expect(count()).toBe(3);
+  } finally { rt.dispose(); }
+});
 
 it('keeps the far road\'s whole charge until its fifth array is uploaded, then gives back only those bytes', async () => {
   const { rt, arrays, upload } = roadFixture();
