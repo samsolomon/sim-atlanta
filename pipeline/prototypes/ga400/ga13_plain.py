@@ -160,6 +160,26 @@ def extensions(line, short=False):
         prev = end
 
 
+# Overture 2026-11-18.0 Buford-Spring Connector features in driving order.
+# Match only these centre lines. Cross streets and the continuation onto Buford
+# Highway must keep their paint, even inside a GA 13 removal polygon.
+FEATURES = {
+    'nb': ('7a1fe1da-c222-496c-87cb-0d3371aa6655', '86f6649a-5d27-430b-991b-0ad22b37c4e2',
+           '90216c64-d7c0-4a6a-a8d5-1b1856ddd468'),
+    'sb': ('3b578376-9de6-4406-969d-947cb013d340', 'd8118fba-4328-44cb-b938-08e4f3fbb420',
+           'c46423db-ddb0-4aa2-be36-542527ab309a', 'd22b6bb0-1a46-41f1-b163-0604b20a9f3d'),
+}
+
+
+def paint_masks():
+    """Allow for rounding between OSM and Overture, including both end caps."""
+    for run, features in FEATURES.items():
+        axis = Crossing(run).axis.simplify(.5)
+        ring = axis.buffer(3, cap_style=3, join_style=2).exterior.coords
+        for feature in features:
+            yield dict(feature=feature, ring=np.round(ring, 3).tolist())
+
+
 def build(short=False):
     """Build the plain packet. Each panel starts at the preceding 12 m dash cycle."""
     squares, clean = {}, []
@@ -221,7 +241,7 @@ def build(short=False):
             for a, b in zip(ring, np.roll(ring, -1, axis=0)):
                 lift = [0, y+.15-a[1], 0]
                 face([a, b, b+lift, a+lift], [COLUMN]*4, (a+b)/2-[x, a[1], z])
-    return dict(squares=squares, clean=clean)
+    return dict(squares=squares, clean=clean, cleanByWay=[] if short else list(paint_masks()))
 
 
 if __name__ == '__main__':
