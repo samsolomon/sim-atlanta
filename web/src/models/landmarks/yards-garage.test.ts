@@ -2,7 +2,7 @@ import { Box3, Color, Mesh, MeshLambertMaterial, Raycaster, Vector3 } from 'thre
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
 import {
-  BAY, BRICK, createYardsGarage, createYardsGarageFar, GLASS, SCREEN, SCREEN_METAL, STREET, TOP, TOWER, UNDER, VOID, YARDS_FRAME,
+  BAY, BRICK, createYardsGarage, createYardsGarageFar, MESH, SCREEN, SCREEN_METAL, STREET, TOP, TOWER, UNDER, VOID, YARDS_FRAME,
 } from './yards-garage';
 
 /** The first surface a ray meets in the garage alone. */
@@ -53,12 +53,12 @@ describe('Atlantic Yards garage base in the Model Lab', () => {
     expect(seen.has('slat') && seen.has('void')).toBe(true);
   });
 
-  it.each([true, false])('opens a drive and glazes the storefronts at street level (low=%s)', low => {
+  it.each([true, false])('opens a drive and screens the shopfronts at street level (low=%s)', low => {
     const east = TOP[1][0], north = TOP[1][1];
     const drive = probe(low, [east + 20, STREET + 2, north + 1.5 * BAY], [-1, 0, 0]);
     expect(drive.is(VOID)).toBe(true);
     expect(east - drive.at!.x).toBeCloseTo(7, 1);
-    expect(probe(low, [east + 20, STREET + 2, north + 2.45 * BAY], [-1, 0, 0]).is(GLASS)).toBe(true);
+    expect(probe(low, [east + 20, STREET + 2, north + 2.45 * BAY], [-1, 0, 0]).is(MESH)).toBe(true);
   });
 
   it.each([true, false])('keeps 17th Street decks open beneath their slab (low=%s)', low => {

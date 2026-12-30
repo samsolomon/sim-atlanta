@@ -2,7 +2,7 @@ import { Group, Mesh, MeshLambertMaterial, DoubleSide, ShapeUtils, Vector2 } fro
 import { localLandmarkShell } from '../../city/landmark-shell';
 import { surfaces } from '../../materials';
 import { StaticLandmarkMaterial } from '../../materials/landmark-batch';
-import { Builder, compactAttributes, rng, type P2 } from '../../vignette/geom';
+import { Builder, compactAttributes, type P2 } from '../../vignette/geom';
 import type { VBuilding } from '../../vignette/world';
 
 /**
@@ -18,7 +18,7 @@ export const STREET = -15.6;
 export const BEAM = STREET + 5, SCREEN = BEAM + .7, PARAPET = -1.8, LEVEL = (PARAPET - SCREEN) / 3;
 
 const at = (x: number, z: number): P2 => [x - YARDS_FRAME.origin[0], z - YARDS_FRAME.origin[1]];
-const [WEST, SOUTH] = at(-315, -4053), [EAST, NORTH] = at(-160, -4127);
+const [WEST, SOUTH] = at(-315, -4056), [EAST, NORTH] = at(-162, -4127);
 /** The top the offices stand on. */
 export const TOP: P2[] = [[WEST, NORTH], [EAST, NORTH], [EAST, SOUTH], [WEST, SOUTH]];
 /** The open decks' face under the 17th Street Bridge, and where the soffit ends. */
@@ -30,7 +30,7 @@ export const TOWER = 3.6;
 export const BAYS = 6, BAY = (SOUTH - NORTH) / BAYS;
 
 export const BRICK = '#b4735e', SCREEN_METAL = '#a29f97', VOID = '#46474b', SIDING = '#7b726a';
-export const GLASS = '#738089', CONCRETE = '#c2bbab';
+export const MESH = '#8a8b86', CONCRETE = '#c2bbab';
 const STEEL = '#55585e', JAMB = '#d9d6cc', DOOR = '#a4a6a6', BOLLARD = '#d7b13f', PAVING = '#a9a59a';
 const RAIL = '#3f4244', SOFFIT = '#77736a', LAMP = '#e9e2cc';
 
@@ -56,7 +56,6 @@ const faces = () => ({
 
 function building(shell: Shell, low: boolean) {
   const { body, lights, paint } = shell;
-  const random = rng(1457);
   const brick = (draw: () => void) => low ? draw() : paint(surfaces.brick(), draw);
   const stone = (draw: () => void) => low ? draw() : paint(surfaces.precast({ colour: 'warm' }), draw);
   const rect = (f: Face, t0: number, t1: number, y0: number, y1: number, color: string, out = 0, batch: Builder = body) =>
@@ -67,11 +66,12 @@ function building(shell: Shell, low: boolean) {
   const { east, south, west, north, under } = faces();
 
   /** The parapet's coping and the dark rail above it. */
-  const crown = (f: Face) => {
+  const crown = (f: Face, from = 0, to = f.length) => {
     stone(() => rect(f, 0, f.length, -.25, .1, CONCRETE, .12));
-    rect(f, 0, f.length, .9, 1.12, RAIL);
+    if (to - from < 1) return;
+    rect(f, from, to, .9, 1.12, RAIL);
     // Few, heavy posts: the ink pass turns thinner ones into dots.
-    if (!low) for (let t = .2; t < f.length - .3; t += 4.4) rect(f, t, t + .24, .1, .9, RAIL);
+    if (!low) for (let t = from + .2; t < to - .3; t += 4.4) rect(f, t, t + .24, .1, .9, RAIL);
   };
 
   /** Three parking levels behind horizontal metal slats, with lamps inside. */
@@ -84,7 +84,7 @@ function building(shell: Shell, low: boolean) {
       const slats = low ? 3 : 7;
       for (let k = 0; k < slats; k++) {
         const y = floor + (k + .5) * LEVEL / slats;
-        rect(f, t0, t1, y, y + (low ? .46 : .21), SCREEN_METAL);
+        rect(f, t0, t1, y, y + (low ? .6 : .27), SCREEN_METAL);
       }
       // Estimated fittings: no night photograph shows the garage.
       const lamps = low ? 1 : 3;
@@ -118,7 +118,8 @@ function building(shell: Shell, low: boolean) {
     const panes = low ? 2 : 6, width = (t1 - t0 - 2.2) / panes;
     for (let k = 0; k < panes; k++) {
       const l = t0 + 1.1 + k * width;
-      rect(f, l, l + width, STREET, BEAM, GLASS, -.1, random() < (low ? .5 : .35) ? lights : body);
+      // Grey mesh screens in dark frames, unlit: no photograph shows them after dark.
+      rect(f, l, l + width, STREET, BEAM, MESH, -.1);
       if (!low) rect(f, l, l + .09, STREET, BEAM, STEEL, -.04);
     }
     if (!low) rect(f, t0 + 1.1, t1 - 1.1, STREET + 3.6, STREET + 3.72, STEEL, -.03);
@@ -177,7 +178,8 @@ function building(shell: Shell, low: boolean) {
   brick(() => rect(east, 0, east.length, PARAPET, 0, BRICK, .25));
   shelf(east, 0, east.length, PARAPET, -.7, .25, SOFFIT);
   for (let i = 0; i <= BAYS; i++) pier(east, i * BAY, 1.3);
-  crown(east);
+  // The south office's walls stand on these two edges, so the rail stops where they begin.
+  crown(east, 0, -4088 - YARDS_FRAME.origin[1] - NORTH);
 
   // 16th Street side, behind the townhouses: mostly brick, with screened openings.
   brick(() => rect(south, 0, south.length, STREET, 0, BRICK));
@@ -189,7 +191,7 @@ function building(shell: Shell, low: boolean) {
       if (!low) for (let y = floor + 1.1; y < floor + LEVEL - .6; y += .42) rect(south, t0, t1, y, y + .12, SCREEN_METAL, .06);
     }
   }
-  crown(south);
+  crown(south, EAST - at(-289, 0)[0], south.length);
 
   // Market Street: a solid brick cheek, its coping stepping down with the road.
   brick(() => rect(west, 0, west.length, STREET, 0, BRICK));
@@ -268,6 +270,13 @@ function labStage() {
   const b = new Builder();
   const y = STREET - .03, x0 = WEST - 9, x1 = EAST + 12, z0 = UNDER.north - 3, z1 = SOUTH + 9;
   b.quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], '#8d8b85');
+  // Market Street's pavement climbing beside the west face, on its fill: most of that wall is below ground.
+  for (let i = 1; i < MARKET.length; i++) {
+    const [z, h] = MARKET[i - 1], [next, k] = MARKET[i];
+    const n = z - YARDS_FRAME.origin[1], m = Math.min(SOUTH, next - YARDS_FRAME.origin[1]), x = WEST - 3;
+    b.quad([x, h, n], [x, k, m], [WEST - .05, k, m], [WEST - .05, h, n], '#8f8e88');
+    b.quad([x, STREET, n], [x, h, n], [x, k, m], [x, STREET, m], '#9a968c');
+  }
   const mesh = new Mesh(b.geometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
   mesh.name = 'Lab stage: lower streets';
   mesh.userData.labOnly = true;

@@ -13,7 +13,7 @@ import { createSovereign } from './landmarks/sovereign';
 import { createStRegis } from './landmarks/st-regis';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
-import { createYardsGarageLab } from './landmarks/yards-garage';
+import { createYardsGarageFar, createYardsGarageLab } from './landmarks/yards-garage';
 import { towerViews } from './landmarks/tower-views';
 import { createWaldorf, WALDORF_HEIGHT } from './landmarks/waldorf';
 
@@ -216,10 +216,23 @@ export const LANDMARKS = {
       // The open decks under 17th Street, from the northeast.
       Side: { pos: [215, 8, -160], target: [66, -8, -42], fov: 40, minAspect: 1.45 },
       // Market Street's brick cheek.
-      Rear: { pos: [-260, 75, 110], target: [-20, -9, -5], fov: 36, minAspect: 1.45 },
+      Rear: { pos: [-245, 135, 100], target: [-30, -8, -4], fov: 36, minAspect: 1.45 },
       Top: { pos: [0, 330, .01], target: [0, -10, -16], fov: 36, minAspect: 1.45 },
     },
     build: createYardsGarageLab,
+  },
+  'yards-garage-far': {
+    name: 'Atlantic Yards garage base · far form',
+    description: 'The distant stand-in.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [262, 92, 118], target: [20, -10, -10], fov: 36, minAspect: 1.45 },
+      Front: { pos: [250, 8, 0], target: [78, -8, -4], fov: 34, minAspect: 1.45 },
+      Side: { pos: [215, 8, -160], target: [66, -8, -42], fov: 40, minAspect: 1.45 },
+      Rear: { pos: [-245, 135, 100], target: [-30, -8, -4], fov: 36, minAspect: 1.45 },
+      Top: { pos: [0, 330, .01], target: [0, -10, -16], fov: 36, minAspect: 1.45 },
+    },
+    build: () => ({ group: createYardsGarageFar(), setNight() {} }),
   },
 } satisfies Record<string, LandmarkEntry>;
 
