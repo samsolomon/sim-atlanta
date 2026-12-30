@@ -1,6 +1,14 @@
 # Buckhead traffic PR 6 · 29 December 2026 · Refs #1309
 
-Owner: traffic-pr6. Branch `traffic-buckhead-pr6` from `cafa2cc26`.
+Traffic owns `traffic-buckhead-pr6`, stacked on `samsolomon/traffic-freeway-draws` at `4b8b5370e` after #1468 (`5a20ed292`). Both change the same clipping shader.
+
+## December 30 rebase and join projection
+
+The default High strip keeps #1468’s 257 arterial slots. In the High camera build, `groundTraffic=1` extends the Peachtree and Piedmont approaches and deals 259 arterial slots. Only these arterial extensions use signed opacity south of the seam. The 27 mainline slots under `freewayTraffic=1` retain ordinary opacity. Low and freeway publication remain off. The distant East S1 slot gap is still open.
+
+I repeated both [Bake 2 R16 returns](buckhead-traffic-freeway.md#shared-high-draws-on-bake-2) on the freeway branch and on the combined code at `af6355329`. Both branches held the same street reservation of 10 draws, 72,000 triangles and 3,145,728 bytes on return. Both peaked at 218 ledger draws and 98 renderer programs and settled at 210 ledger draws. Spring reached 2,521,300 triangles and winter 2,376,380. Each reached 199,975,464 bytes. That leaves two draws and zero programs for the join projection. Recheck with the opening bake and all other owners’ changes.
+
+Both branches passed TypeScript, the full web build including 253 share entries, the clipping probe and the strip-off scan with 46 outputs and no leaks. The freeway branch passed 117 focused tests and the combined branch passed 122. The older photos, deal counts and motion readings below predate the rebase. I resampled all four crossing times in the motion test. The full rush replay and the opening bake remain separate checks.
 
 **Architect review, 29 December.** Piedmont crosses east S1, outside Midtown traffic. Retain the two joined far grids already priced by the bridge and read their actual rim fans. Use fixed approaches from the two row contexts before building lanes. Give only the High camera experiment these approaches. Preserve Midtown's slot deal and suppress its overlapping Peachtree placements.
 
