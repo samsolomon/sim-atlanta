@@ -84,3 +84,29 @@ it('keeps the Lenox carriageway and both walks free of ballast, rails and sleepe
     expect(edges.size).toBe(2);
   }
 });
+
+it('joins both banks, both walks and the central Lenox span on both tiers', () => {
+  const low=new Builder(), high=new Builder();
+  drawBuckheadNsFar(low,undefined,true);
+  drawBuckheadNsLine(high,()=>null,()=>false,undefined,true);
+  expect(low.pos.length/9).toBe(324);
+  expect(high.pos.length/9).toBeLessThanOrEqual(9000);
+  // The 34 hood triangles precede the clipped freight in both emitters.
+  const hood=low.pos.slice(0,34*9);
+  expect(high.pos.slice(0,34*9)).toEqual(hood);
+  const joins=new Map<string,number>();
+  for (let i=0;i<hood.length;i+=3) {
+    const x=hood[i]-3088, y=hood[i+1]+datum, z=hood[i+2]+10128;
+    const u=.933*x-.36*z, v=.36*x+.933*z+.105*u;
+    if (Math.abs(y-284.05)<.001) {
+      const key=[u.toFixed(1),v.toFixed(1)].join();
+      joins.set(key,(joins.get(key)??0)+1);
+    }
+    if (y>284.8) {
+      expect(Math.abs(v)).toBeCloseTo(5.4);
+      expect(u< -13.17 || u>11.53).toBe(true);
+    }
+  }
+  for (const u of [-13.5,-4.6,4.4,12]) for (const v of [-5.4,5.4])
+    expect(joins.get([u.toFixed(1),v.toFixed(1)].join())).toBeGreaterThanOrEqual(2);
+});

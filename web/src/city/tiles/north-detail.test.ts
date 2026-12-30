@@ -231,8 +231,7 @@ it('adds only the protected Low freight ribbon, retaining it after denial and R1
     const far=way.mesh.geometry;
     const delta=(far.index!.count-before.mesh.geometry.index!.count)/3;
     console.log('Protected Low ribbon',delta);
-    expect(delta).toBeGreaterThan(280);
-    expect(delta).toBeLessThanOrEqual(294);
+    expect(delta).toBe(324);
     way.approachDetail(0,1,()=>-90,[3088,-10128]);
     expect(ledger.total().triangles).toBeGreaterThan(500);
     way.setR16(true);
@@ -241,6 +240,23 @@ it('adds only the protected Low freight ribbon, retaining it after denial and R1
     expect(ledger.charge('busy',cost(limits.low.bytes))).toBe(true);
     way.approachDetail(0,1,()=>-90,[3088,-10128]);
     expect(way.mesh.geometry).toBe(far);
+  } finally {
+    way.dispose();
+    before.dispose();
+    ledger.dispose();
+  }
+});
+
+it('adds the hood to protected High freight inside the same 16-bit draw', () => {
+  const ledger=new Selection('high');
+  const before=northWay({tier:'high'},'high',freight,ledger);
+  const way=northWay({tier:'high'},'high',freight,ledger,0,true);
+  try {
+    const g=way.mesh.geometry;
+    expect(g.index!.count-before.mesh.geometry.index!.count).toBe(30*3);
+    expect(g.attributes.position.count).toBeLessThan(65535);
+    expect(g.index!.array).toBeInstanceOf(Uint16Array);
+    expect(way.ribbon).toBe(false);
   } finally {
     way.dispose();
     before.dispose();
