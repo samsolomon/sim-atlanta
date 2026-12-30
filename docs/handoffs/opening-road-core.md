@@ -35,3 +35,9 @@ RAMP_LINKS_PLAIN="$PWD/i85-plain.json.gz" RAMP_LINKS_WORLD="$WORLD" python3 -m u
 ```
 
 If cleanByWay changed, rerun the world paint pass. Build strip-bake.mjs, strip-assets.mjs and strip_road.py in order. Re-seat I-85 feet against the installed overlay and repeat packing when bottoms change. Refresh the lane table pack digests and check freeway paths. Run ramp_edge_audit.py with --strip-root pointing at the overlay and --ga13 ga13.json.gz. The 6160d73b preview passed 110 sharp and 14 plain feet. All four North Line hashes matched. Traffic owns the final lane check. The shared bake, pin, rebuild and release gates remain with Studio.
+
+## Lenox west exit, stacked on #1500
+
+Road owner, preview b2d5e2be. The original ramp (678209709) narrowed to six metres for a ground-paint join. Replace its last three panels with a permanent two-lane continuation along 29347048 to z −11300. The axis eases west approaching GA 400 to keep the two decks separate. The shoulder colour and position change where the old four-lane ramp meets the two-lane section. This inferred kit overlay adds no traffic movements. The traffic owner must check the old paint stop when regenerating lanes.
+
+Run `python pipeline/prototypes/ga400/lenox_west.py` if the 0/40/26 kit changes. Keep the shared `--ramp-links` mask and the existing strip bake order. Set `LENOX_OVERLAY` to the finished pin directory when running `test_lenox_west`. On the preview the 16 skirts clear both grounds by at least 0.26 m below grade across 81 samples per side panel. No piers needed. Low east and High peak each gain 42 road triangles and save 16 coarse ground triangles, net +26. Near 0/40/26 gains 10 road triangles. With the R16 dash cut Low east projects to 1,499,212 (788 spare). Reprice on bake 3. See the opening-road-core report, leg3 captures at 2025,−11200,0,55,350 and 1983,−11194,9,65,210.
