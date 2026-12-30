@@ -93,6 +93,29 @@ Cameras: front lot `2618,-10524,150,60,150`, garage roof `2804,-10324,195,60,150
 
 The measurements below this section are from the first Lenox list (#1410).
 
+### 30 December: tyre probe and packed bodies
+
+Code head 5911ce934, on main f9fddb398 (#1456). Later commits are docs only. Ready for the Codex review. PR 3 (#1418) is not started: it waits for the Low culls.
+
+- **Finished:** the tyre probe and its test, the merge of #1456, Lenox on the packed bodies, and the checks below. Nothing is half-done.
+- **Garage roofs:** cars and whole meshes are identical to main in position, colour and triangle order, 34 cars (16, 10, 8). Car hashes: The Landmark 6c1fa513, International Garage 97e321ca, Peachtree International 83bfc42d. The hashes come from bodies built in the page; a round-trip test ties the packed bodies to those.
+- **What packing means at Lenox:** its cars are instances, not baked into a roof, so they needed normals that #1456 does not keep. `candidate.config.ts` adds them for the 14 light bodies in strip builds only. A future production strip build must do the same, or Lenox builds its meshes in the page as before.
+
+`test:perf` through the lock, 0 retries. Triangles are the same as before the merge:
+
+| Low view | Triangles | Ceiling | Draws | Programs | Geometry |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| International garages | 1,024,116 | 1,070,000 | 62 | 82 | 138.6 MB |
+| The Landmark | 1,003,989 | 1,050,000 | 61 | 82 | 139.4 MB |
+| Atlantic Station north-east | 1,275,254 | 1,280,000 | 70 | 82 | 154.3 MB |
+
+- **Bytes:** visitor scripts are 5,876,232 bytes, main 5,876,206 (+26; 17 fewer gzipped). They hold no packed normals. A strip build carries 12,112 characters of them.
+- **Lenox in a strip build:** cars, settled triangles, draws and programs equal the previous head's: 204,774 triangles and 29 draws on Low at 900 m, 320,286 and 44 on High. In stills of four views, day and night on both tiers, only film grain and the toolbar's changing badge differ.
+- **Tests:** 4,089 web tests pass, 23 skipped; `tsc` clean; `data:bake` passes; strip-off scan 0 leaks.
+- **Not run:** Rust and Worker tests, the strip pipeline tests and the join budget (last run on 2e8a0a96b), and any phone.
+
+**Build log text:** The Lenox layout check read one point under each tyre, so a pickup with its outer tyre edge hanging 14 to 17 cm over a bank read as 5 to 8 cm and passed. It now reads 25 points a tyre. The surprise was that no real stall was affected: the worst of 553 lot stalls, tried with all 14 bodies, is 6.7 cm against the 8 cm limit, and laying Lenox out again gave the same file byte for byte. Lenox's cars also read car bodies packed at build time, as the downtown garage roofs do. That costs a strip build 12 KB of text and visitors nothing.
+
 ### The first list
 
 **Now: 323 cars on Low (174 roof, 149 lot), 809 on High (390 and 419).** Review found 17 Low and 47 High roof cars inside a mall block that stands on the west deck, some through its wall. They are gone. So are 2 Low and 3 High cars that touched or came within 5 cm of a neighbour: `carGap` now compares whole footprints, mirrors included, where the first check sampled six points. No other car moved. The price is 40,390 triangles and 3 draws on Low, 102,864 and 7 on High (computed from the meshes; the same count matched the renderer before). The ledger reserves 41,500 and 105,000.
