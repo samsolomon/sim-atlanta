@@ -363,10 +363,10 @@ describe('Cherokee while near boards are building', () => {
 });
 
 describe('far row retry', () => {
-  async function exercise(status: number | 'network' | 'timeout' | 'layout' | 'body' | 'context' | 'both', run: (f: {
+  async function exercise(status: number | 'network' | 'timeout' | 'layout' | 'body' | 'context' | 'both' | 'module', run: (f: {
     tick: (t: number, ids?: string[]) => Promise<void>; far: ReturnType<typeof createEastFar>;
     urls: string[]; recover: () => void; hold: () => () => void;
-  }) => Promise<void>) {
+  }) => Promise<void>, loadViaduct?: Parameters<typeof createEastFar>[1]) {
     const urls: string[] = [];
     let visible = ['east-s1'], broken = true, gate: Promise<void> | undefined;
     const ctx = { setTransform() {}, beginPath() {}, fill() {}, fillRect() {}, drawImage() {}, clearRect() {} };
@@ -387,7 +387,7 @@ describe('far row retry', () => {
       return new Response(encodeEastFar(area, colors).buffer as ArrayBuffer);
     });
     const far = createEastFar({ dataRoot: '/data', quality: 'low', sceneZeroM: 323.8, strip: area.area.bounds,
-      view: () => view({ visible, built: [] }), mounted: () => false, white() {} });
+      view: () => view({ visible, built: [] }), mounted: () => false, white() {} }, loadViaduct);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const tick = async (t: number, ids = visible) => {
       visible = ids;
@@ -444,6 +444,30 @@ describe('far row retry', () => {
       far.setWet(0);
       expect(shades()).toEqual(Array(4).fill(1));
     });
+  });
+  it.each([true, false])('retries the East S1 module and still draws the row, module recovers=%s', async recovers => {
+    const deck = vi.fn(farI85);
+    const load = vi.fn(async () => {
+      if (!recovers) throw new TypeError('Failed to fetch module');
+      return { ...await import('../terrain/i85-viaduct'), farI85: deck };
+    }).mockRejectedValueOnce(new TypeError('Failed to fetch module'));
+    await exercise('module', async ({ tick, far, urls }) => {
+      await tick(0);
+      await tick(500);
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(far.rows).toEqual([]);
+      await tick(1250);
+      if (!recovers) {
+        await tick(5500);
+        expect(far.rows).toEqual([]);
+        await tick(15750);
+      }
+      await tick(16000);
+      expect(far.shows('east-s1')).toBe(true);
+      expect(load).toHaveBeenCalledTimes(recovers ? 2 : 4);
+      expect(deck).toHaveBeenCalledTimes(recovers ? 1 : 0);
+      expect(urls).toHaveLength(2);
+    }, load);
   });
   it.each([503, 429, 'network', 'timeout', 'body', 'context'] as const)('recovers from %s without fetching the successful input twice', status =>
     exercise(status, async ({ tick, far, urls, recover }) => {

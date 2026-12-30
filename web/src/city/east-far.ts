@@ -634,13 +634,12 @@ export function createEastFar(o: {
   mounted: (row: string) => boolean;
   /** Show or hide the row's white. */
   white: (row: string, on: boolean) => void;
-}) {
+}, loadViaduct = () => import('../terrain/i85-viaduct')) {
   const group = new THREE.Group();
   group.name = 'east far form';
   const held = new Map<string, Held>();
   const failed = new Set<string>();
-  // Keep a successful half only until its sibling succeeds or we give up.
-  // Each round requests only missing inputs (at most six extra requests).
+  // Keep successful data downloads while retrying missing inputs.
   type Inputs = {
     controller: AbortController; retries: number; due: number;
     far?: Promise<ReturnType<typeof decodeEastFar>>; city?: Promise<TerrainCity>;
@@ -811,7 +810,12 @@ export function createEastFar(o: {
     state.city ??= get(`scene/square-board/${row}/context.json`, r => r.json() as Promise<TerrainCity>)
       .catch(error => { if (error instanceof Transient) state.city = undefined; throw error; });
     const [far, city, viaduct] = await Promise.all([
-      state.far, state.city, row === 'east-s1' ? import('../terrain/i85-viaduct') : undefined,
+      state.far, state.city,
+      row === 'east-s1' ? loadViaduct().catch(error => {
+        // Browsers can cache a failed module URL. On the last attempt draw the row without the deck.
+        if (state.retries < delays.length) throw new Transient(String(error));
+        return undefined;
+      }) : undefined,
     ]);
     if (disposed || o.signal?.aborted || !wanted.includes(row)) return;
     if (!sameRow(far.area.area.bounds, city.bounds)) throw Error(`${row}: its far file and context.json are from different row layouts`);

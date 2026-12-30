@@ -64,3 +64,7 @@ Compared candidate and fixed production canvases at first frame and colour revea
 ## Build log
 
 29 December 2026. Three garage roofs with 34 cars slowed down even the buildings we had left alone. Caching the cars made the second landmark task look healthy, but the city still opened late. Taking the cars out brought ready back to the last release. We kept them in the first picture by packing seven bodies at build time and reading their coordinates and colours directly. On throttled Chrome the gap fell from 338.5 ms to 20 ms. All four frame pairs matched byte for byte.
+
+## East S1 retry follow-up
+
+The startup builder followed up on the coordinator’s review of `32aae624a`. A failed far viaduct import now uses the row’s 1, 4 and 10 second retry delays. If the fourth import also rejects, the far row draws without the deck. In the near view a failed import rejects `addSection`. The area notice’s Retry action calls `retryFailed()` and requests the section again. A browser that remembers the rejection can keep failing that near request. A failed speculative prefetch stays quiet until requested. The 48 focused tests passed, including both far module cases and a simulated East S1 section rejection followed by a successful retry. TypeScript passed. The coordinator owns integration and the phone check.
