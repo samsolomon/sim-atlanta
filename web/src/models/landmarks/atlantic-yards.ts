@@ -71,6 +71,11 @@ function tools(shell: Shell, low: boolean) {
   return { body, lights, surfaced, panel, ledge, flat, box };
 }
 
+/** A few short lit stretches along a long far-form floor, so night reads as windows and not stripes. */
+function litRuns(length: number, gap: number, size: number, random: () => number, draw: (d0: number, d1: number) => void, phase: number) {
+  for (let d = 3 + phase * gap / 2 + random() * 8; d + size + 4 < length; d += gap) draw(d, d + size + random() * 4);
+}
+
 // ---- 170 17th Street: the six-storey north block ------------------------------------------------
 
 /** OSM outline with the café canopy projection on the south side taken out of the wall line. */
@@ -105,7 +110,8 @@ function northBuilding(shell: Shell, low: boolean) {
       }
       for (let i = 0; i < count; i++) {
         const gap = low ? 0 : .08;
-        panel(e, i * step + gap, (i + 1) * step - gap, sill, head, .04, GLASS, random() < .34 ? lights : body);
+        // Low's panes sit flush with the brick: a step between them draws a dashed ink line.
+        panel(e, i * step + gap, (i + 1) * step - gap, sill, head, low ? 0 : .04, GLASS, random() < .34 ? lights : body);
       }
     }
     // The shopfront. The west end stands back behind round columns.
@@ -204,19 +210,22 @@ export function createYardsNorthLab(low: boolean) {
 /** The distant form (use beyond 1,150 m): one facade draw, ribbons lit in half their runs. */
 export function createYardsNorthFar(night = { value: 0 }) {
   const { body: b, mark, finish } = atlanticFacade('Atlantic Yards north office (far)', night);
-  const ring = rounded(NORTH_PLAN, NORTH_ROUNDED, 5, 1);
+  const random = rng(944);
+  const ring: P2[] = [[-44.2, -15.8], [52.7, -14.6], [52.3, 5.6], [21.1, 12.7], [-8.6, 16], [-44.2, 16]];
   walls(ring).forEach((e, i) => {
     const quad = (y0: number, y1: number, out: number, color: string, d0 = 0, d1 = e.length) => {
       const p = e.at(d0, out), q = e.at(d1, out);
       b.quad([p[0], y0, p[1]], [p[0], y1, p[1]], [q[0], y1, q[1]], [q[0], y0, q[1]], color);
     };
     quad(0, NORTH_PARAPET, 0, BRICK);
-    if (e.length < 6) return;
-    quad(.2, NORTH_GROUND - .4, .15, GLASS);
     NORTH_RIBBONS.forEach(([sill, head], floor) => {
-      const start = b.vertices;
-      quad(sill, head, .15, GLASS);
-      if ((i + floor) % 3 === 0) mark(start, -2);
+      // The lowest ribbon reaches the deck and stands for the shopfront too.
+      quad(floor ? sill : .4, head, .15, GLASS);
+      litRuns(e.length, 44, 7, random, (d0, d1) => {
+        const start = b.vertices;
+        quad(sill, head, .2, GLASS, d0, d1);
+        mark(start, -2);
+      }, (i + floor) % 2);
     });
   });
   for (const [x, y, z] of ShapeUtils.triangulateShape(ring.map(([u, v]) => new Vector2(u, v)), [])) {
@@ -399,18 +408,23 @@ export function createYardsSouthLab(low: boolean) {
 /** The distant form (use beyond 1,150 m): one facade draw, a band for each floor. */
 export function createYardsSouthFar(night = { value: 0 }) {
   const { body: b, mark, finish } = atlanticFacade('Atlantic Yards south office (far)', night);
+  const random = rng(1079);
   const ring: P2[] = [[-67.8, 13.9], [-67.4, -2.3], [-41.6, -11.4], [-6.2, -16.6], [58.8, -16.2], [58.6, 15.2]];
   walls(ring).forEach((e, i) => {
-    const quad = (y0: number, y1: number, out: number, color: string) => {
-      const p = e.at(0, out), q = e.at(e.length, out);
+    const quad = (y0: number, y1: number, out: number, color: string, d0 = 0, d1 = e.length) => {
+      const p = e.at(d0, out), q = e.at(d1, out);
       b.quad([p[0], y0, p[1]], [p[0], y1, p[1]], [q[0], y1, q[1]], [q[0], y0, q[1]], color);
     };
     quad(0, SOUTH_PARAPET, 0, BRICK);
-    quad(.4, SOUTH_GROUND - .7, .15, FRAME);
-    for (let f = 0; f < 9; f++) {
-      const start = b.vertices;
-      quad(southFloor(f) + .65, southFloor(f) + 3.15, .15, GLASS);
-      if ((i + f) % 3 === 0) mark(start, -2);
+    // Five bands stand for the ten floors: the rows cannot be counted from 1,150 m.
+    for (let f = 0; f < 5; f++) {
+      const y = 1.2 + f * 7.6;
+      quad(y, y + 4.8, .15, GLASS);
+      litRuns(e.length, 100, 9, random, (d0, d1) => {
+        const start = b.vertices;
+        quad(y, y + 4.8, .2, GLASS, d0, d1);
+        mark(start, -2);
+      }, (i + f) % 2);
     }
   });
   for (const [x, y, z] of ShapeUtils.triangulateShape(ring.map(([u, v]) => new Vector2(u, v)), [])) {

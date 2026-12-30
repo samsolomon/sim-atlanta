@@ -47,7 +47,7 @@ describe('Atlantic Yards north office in the Model Lab', () => {
   it('has a one-draw far form under 250 triangles', () => {
     const group = createYardsNorthFar();
     expect(group.children).toHaveLength(1);
-    expect((group.children[0] as Mesh).geometry.getAttribute('position').count / 3).toBeLessThan(250);
+    expect((group.children[0] as Mesh).geometry.getAttribute('position').count / 3).toBeLessThan(150);
   });
 });
 
@@ -83,6 +83,11 @@ describe('Atlantic Yards south office in the Model Lab', () => {
   it('has a one-draw far form under 250 triangles', () => {
     const group = createYardsSouthFar();
     expect(group.children).toHaveLength(1);
-    expect((group.children[0] as Mesh).geometry.getAttribute('position').count / 3).toBeLessThan(250);
+    expect((group.children[0] as Mesh).geometry.getAttribute('position').count / 3).toBeLessThan(150);
   });
+});
+
+it('keeps both distant offices within the 240 triangles the south survey reserved', () => {
+  const count = (group: ReturnType<typeof createYardsNorthFar>) => (group.children[0] as Mesh).geometry.getAttribute('position').count / 3;
+  expect(count(createYardsNorthFar()) + count(createYardsSouthFar())).toBeLessThanOrEqual(240);
 });
