@@ -2462,7 +2462,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // The blur reads grade's input, so it applies the same output step grade does.
   const glass = !low && !(perfEnabled && query.get('glass') === 'css') ? new CityGlass({ output: !outputPass }) : null;
   if (glass) composer.addPass(glass.pass);
-  const grade = new ShaderPass(gradeShader({ output: !outputPass, after: glass?.gradeHook }));
+  // When ink is skipped, the freeway's negative paint marks can survive
+  // to the canvas. They describe coverage inside the scene, never page transparency.
+  const grade = new ShaderPass(gradeShader({
+    output: !outputPass, after: glass?.gradeHook,
+    opaque: __CITY_STRIP__ && !!bridge?.streets.connector?.through,
+  }));
   // ShaderPass clones its uniforms; the glass hook's must stay the live objects CityGlass updates.
   if (glass) Object.assign(grade.uniforms, glass.gradeHook.uniforms);
   composer.addPass(grade);

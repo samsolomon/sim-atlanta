@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { Line } from '../../vignette/geom';
 import { RoadTraffic, slotsFor } from '../road-traffic';
 import { freewayPlan, shareMainlines } from './freeway-traffic';
 import paths from './freeway-paths.json';
@@ -124,6 +125,30 @@ it('enables the freeway shader on shared and dedicated mainlines only',()=>{
       } finally {layer.dispose();}
     }
   } finally {vi.unstubAllGlobals();}
+});
+
+it('keeps ink on the only visible arterial during its 12 m trip-end fade in a shared batch',()=>{
+  const line=new Line([[1850,-6700],[2350,-6700]]);
+  const road={name:'Test',cls:'primary',pts:line.pts,bridge:false,tunnel:false};
+  const arterial={line,roads:[road],speedMps:10,truckShare:0,dailyFlow:18000,fadeEndM:12};
+  const street=shareMainlines({...source,courses:[arterial],seed:61924,ratio:.08},plan).midtown;
+  const weekday=Array(24).fill(.05774);
+  const layer=new RoadTraffic({quality:'high',fleet:'midtown',street,hourly:{weekday,weekend:weekday},
+    roadHeight:()=>0,city:{bounds:streetBounds} as TerrainCity},[],0,1,'fixture');
+  try {
+    const stock=(layer as unknown as {slots:ReturnType<typeof slotsFor>}).slots;
+    for (const s of stock) s.threshold=1;
+    const car=stock.find(s=>s.lane===arterial)!;
+    car.threshold=0;
+    car.phase=line.length-8;
+    layer.update(Date.UTC(2026,0,1),0);
+    expect(layer.visibleCars).toBe(1);
+    const mesh=(layer.group.children as InstancedMesh[]).find(m=>m.count)!;
+    expect(mesh.instanceMatrix.array[12]).toBeCloseTo(2342);
+    const opacity=mesh.geometry.getAttribute('tripOpacity').getX(0);
+    expect(opacity).toBeGreaterThan(-1);
+    expect(opacity).toBeLessThan(0);
+  } finally {layer.dispose();}
 });
 
 it('fits the joint High handover with all body batches and both distances',()=>{

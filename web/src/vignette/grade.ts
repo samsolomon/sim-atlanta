@@ -28,7 +28,7 @@ export const GRADE_GLSL = /* glsl */ `
  * drawing to the canvas, where three.js gives a tone-mapped ShaderMaterial `toneMapping()` and
  * `linearToOutputTexel()` from the renderer's settings.
  */
-export function gradeShader(o: { output?: boolean; after?: { uniforms: Record<string, THREE.IUniform>; pars: string; main: string } } = {}) {
+export function gradeShader(o: { output?: boolean; opaque?: boolean; after?: { uniforms: Record<string, THREE.IUniform>; pars: string; main: string } } = {}) {
   return {
     name: 'Grade',
     uniforms: {
@@ -65,7 +65,7 @@ export function gradeShader(o: { output?: boolean; after?: { uniforms: Record<st
           g += n * uGrain * (1.0 - 0.5 * l);                     // grain, stronger in shadows
           c = mix(c, g, uAmount);
         }
-        gl_FragColor = vec4(clamp(c, 0.0, 1.0), src.a);
+        gl_FragColor = vec4(clamp(c, 0.0, 1.0), ${o.opaque ? '1.0' : 'src.a'});
         ${o.after?.main ?? ''}
       }`,
   };

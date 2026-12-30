@@ -121,3 +121,17 @@ I inspected the East S1 blend at `1850,-6380,60,47,300` with the requested 12:09
 I repeated the 60-second close recording. All 13 event rows matched byte for byte, with peak calls and programs still 51 and 96. The earlier blend and far recordings cover the unchanged trip timing. I did not repeat those two recordings. **Keep freeway traffic off.** The silver car still dissolves in an open lane without continuing across the join.
 
 TypeScript and 52 focused tests passed. Removing the freeway argument from RoadTraffic made the new material test fail. The strip-off scan found zero leaks across 46 outputs. The camera build used refreshed downtown, R16 and S1 bakes. The ordinary build warned that its downtown caches need refreshing before release.
+
+## PR 1478 second review · 30 December 2026
+
+A shared-layer test now draws one arterial car at (2342, −6700) in its 12 m end fade. Removing the mainline check flipped its signed opacity from −0.462 to +0.462 and failed the test.
+
+The page did show through a fading truck when ink was disabled. I set the canvas background to magenta and read the drawing buffer at 1920 × 1080 on High at 12:09:25 Atlanta time, 29 December. The box truck at (1810.25, −6387.53) had 41.08% coverage. The final grade now writes opaque alpha when freeway traffic is active.
+
+| Camera | Pixels below full alpha before | After |
+| --- | ---: | ---: |
+| `1820,-6391,60,40,150` with `perf&nopass=ink` | 4,851 including 2,869 around the truck | 0 |
+| Same close camera with ink | 0 | 0 |
+| `1850,-6380,0,0,18000` with automatic ink skip | 0 | 0 |
+
+The repeated 12:09:48 blend stills at 1×, 1.5× and 2× retained the same car positions, coverage, 62 calls and 97 programs. The paint pattern looked unchanged. The screenshots differ at pixel level. TypeScript, 70 focused tests in six files, three camera bake checks and the strip-off scan (46 outputs, zero leaks) passed. This round leaves the trip break in place and the switch off.
