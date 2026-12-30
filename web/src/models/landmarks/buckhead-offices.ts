@@ -4,14 +4,13 @@ import type { P2 } from '../../vignette/geom';
 import { bands, edges, farTower, finishTower, lit, patch, rectangle, span, strips, towerShell, turned, type Tower } from './tower-kit';
 
 /**
- * Four Buckhead office towers (Refs #1228). Roof heights come from the 2018 USGS 3DEP returns and
+ * Three Buckhead office towers (Refs #1228). Roof heights come from the 2018 USGS 3DEP returns and
  * plans are simplified from the OpenStreetMap outlines; bay spacing, window sizes and colours are
  * estimates from photographs. Sources are in docs/handoffs/lab-towers-office.md. No tenant names or logos.
  *
  * Each tower is drawn in its own axes and turned to sit as it does on the ground, centred on the
  * mean of its mapped outline's corners, with +x east and +z south.
  */
-export const ATLANTA_PLAZA_HEIGHT = 130;
 export const TOWER_PLACE_HEIGHT = 123.5;
 export const MONARCH_HEIGHT = 118;
 export const RESURGENS_HEIGHT = 103;
@@ -40,44 +39,6 @@ function punched(t: Tower, face: [P2, P2], lo: number, hi: number, floor: number
   // High only: a mullion down the middle of each window column and a sill under each row.
   strips(t, face, lo, lo + rows * step, cols, .07, stone, .1);
   for (let k = 0; k < rows; k++) patch(t, face, 0, 1, lo + k * step + step * .86, lo + k * step + step * .9, .14, stone);
-}
-
-// ---------------------------------------------------------------- Atlanta Plaza
-const AP = { turn: 57.5, roof: 126, glass: '#56748f', mullion: '#a8bccb', cap: '#4a5661' };
-/**
- * Footprint source: OpenStreetMap way 536676279, which the map names after its main tenant. Match by
- * this id, never by name: way 268515314, the one named "Atlanta Plaza", is a building about 8 m tall.
- * The ring is that way's corners in the plan axes below (metres from their mean).
- */
-export const ATLANTA_PLAZA_OSM = {
-  way: 536676279,
-  ring: [[-41.8, 23.6], [34.5, 23.6], [35.1, 11.5], [10.9, -14.4], [5.4, -14.4], [-3.1, -14.5], [-41, -15.4]] as P2[],
-};
-/** Plan axes: +x along the slab toward its stepped south-southeast end, -z toward the south-southwest. */
-export const ATLANTA_PLAZA_MAIN = rectangle(-41.8, -14.4, 8, 23.6);
-/** The stepped end: five bays, each a floor lower and shorter across, as the roof returns show. */
-export const ATLANTA_PLAZA_STEPS = [
-  { from: 8, z: -14.4, roof: 122 }, { from: 13.4, z: -9, roof: 118 }, { from: 18.8, z: -3.2, roof: 114 },
-  { from: 24.2, z: 2.6, roof: 110 }, { from: 29.6, z: 8.3, roof: 106 },
-];
-
-export function createAtlantaPlaza(low: boolean) {
-  const { turn, roof, glass, mullion, cap } = AP;
-  const t = towerShell('lab:atlanta-plaza', 'Atlanta Plaza', turned(ATLANTA_PLAZA_MAIN, turn), 950);
-  const block = (plan: P2[], hi: number, skip = -1) => {
-    const world = turned(plan, turn);
-    t.prism(world, 0, hi, glass, cap);
-    edges(world).forEach((face, i) => { if (i !== skip) curtain(t, face, 7, hi, 3.9, 3, low, glass, mullion, .16); });
-    bands(t, world, hi - 1.2, hi, 2, 1.2, '#66819a', .14);
-    bands(t, world, 6, 7, 2, 1, '#b9bdb8', .2);
-  };
-  block(ATLANTA_PLAZA_MAIN, roof);
-  ATLANTA_PLAZA_STEPS.forEach(step => block(rectangle(step.from, step.z, step.from + 5.4, 23.6), step.roof, 3));
-  // Rooftop plant room along the slab, inside the parapet.
-  t.prism(turned(rectangle(-28, -1, 6, 10), turn), roof - .05, ATLANTA_PLAZA_HEIGHT, '#56636f', '#3f4a54');
-  // Lit lobby band at the street.
-  for (const face of edges(turned(ATLANTA_PLAZA_MAIN, turn))) patch(t, face, .04, .96, .6, 5.6, .09, '#56748a', true);
-  return finishTower(t, '#f2d9ac', .5);
 }
 
 // ---------------------------------------------------------------- Tower Place 100
@@ -299,7 +260,6 @@ export function createResurgensPlaza(low: boolean) {
   return finishTower(t, '#ffc06a', .6);
 }
 
-export const atlantaPlazaFar = () => farTower('Atlanta Plaza', AP.glass, 62, 56, ATLANTA_PLAZA_HEIGHT);
 export const towerPlaceFar = () => farTower('Tower Place 100', TP.glass, 48, 48, TP.roof);
 export const monarchTowerFar = () => farTower('Monarch Tower', MT.stone, 52, 52, 109.7);
 export const resurgensPlazaFar = () => farTower('Resurgens Plaza', RP.stone, 88, 72, 96.3);

@@ -1,11 +1,11 @@
-# Lab: four Buckhead office towers (Refs #1228)
+# Lab: three Buckhead office towers (Refs #1228)
 
-Model Lab only. **No City, strip or bake placement.** All four are built and have day and night stills.
+Model Lab only. **No City, strip or bake placement.** All three are built and have day and night stills. Atlanta Plaza, the fourth, was dropped (see below).
 
 Code: `web/src/models/landmarks/buckhead-offices.ts` (with its test), registered in `landmark-scene.ts`.
 Branch `samsolomon/lab-towers-office`.
 
-None of the four had a Lab model. In the opt-in strip pipeline, Resurgens already has measured massing of
+None of them had a Lab model. In the opt-in strip pipeline, Resurgens already has measured massing of
 its own ([resurgens.md](resurgens.md)). I found no custom handling for the other three.
 
 ## Cost
@@ -14,13 +14,12 @@ Counts from `createLandmarkScene` (`measureLandmark`). Draws are body and lit pa
 
 | Tower | Low tris | High tris | Draws | Low bytes | High bytes |
 |---|---:|---:|---:|---:|---:|
-| Atlanta Plaza | 1,078 | 2,636 | 2 | 58,212 | 142,344 |
 | Tower Place 100 | 592 | 1,338 | 3 (1 batched) | 31,968 | 72,252 |
 | Monarch Tower | 1,094 | 2,660 | 2 | 59,076 | 195,192 |
 | Resurgens Plaza | 824 | 2,628 | 2 | 44,496 | 190,104 |
 
 Far forms are the shared 12-triangle box (one draw). The box is not turned to the tower's axis, and has no Lab view.
-No new textures. All four Low forms are now under the 60,000-byte ceiling the condominium towers keep, and
+No new textures. All Low forms are now under the 60,000-byte ceiling the condominium towers keep, and
 the test checks it. High Monarch and Resurgens stone uses the library's `surfaces.stucco()`.
 
 What Low gave up to get there (Monarch was 84,990 bytes, Resurgens 96,672):
@@ -52,7 +51,6 @@ Metres above the median ground returns near each tower. "Published" is the #1228
 
 | Tower | Published | Measured (median of the returns at each level) | Model top | Ground, NAVD88 |
 |---|---:|---|---:|---:|
-| Atlanta Plaza | 130 | roof 126.2, plant 129.9, highest 130.6 | 130 (roof 126) | 285.8 |
 | Tower Place 100 | 122 | roof 114.6, plant 121.8, highest 123.5 | 123.5 (roof 114) | 297.2 |
 | Monarch Tower | 118 | main roof 109.7, crown 115.5, steps 101.8 and 88.3 | 118 | 293.5 |
 | Resurgens Plaza | 108 | roof 96.7 (379.2 NAVD88), room 102.5, wings 41.4 | 103 | 282.5 |
@@ -62,10 +60,6 @@ Metres above the median ground returns near each tower. "Published" is the #1228
 
 ## Plans
 
-- [Atlanta Plaza, way 536676279](https://www.openstreetmap.org/way/536676279): the footprint source, recorded in
-  code as `ATLANTA_PLAZA_OSM`. OSM names it after its main tenant. **Match by this id, never by name:** the way
-  named "Atlanta Plaza" ([268515314](https://www.openstreetmap.org/way/268515314)) is a building about 8 m tall.
-  The model was already measured and drawn from 536676279.
 - [Tower Place 100, way 536713883](https://www.openstreetmap.org/way/536713883)
 - [Monarch Tower, way 536701525](https://www.openstreetmap.org/way/536701525)
 - [Resurgens Plaza, way 536676282](https://www.openstreetmap.org/way/536676282)
@@ -75,11 +69,6 @@ Outlines are simplified. Each model is centred on the mean of its OSM outline's 
 ## Photographs (links only, nothing committed; all viewed 2026-12-30)
 
 Capture dates of the photographs are not stated unless noted.
-
-**Atlanta Plaza**
-- Day, aerial and street: [LoopNet listing](https://www.loopnet.com/Listing/950-E-Paces-Ferry-Rd-NE-Atlanta-GA/25850648/), [building site](https://salesforcetoweratl.com/).
-- Night: **gap.** I saw only a small dusk thumbnail in image search, pointing to
-  [this media page](https://www.salesforce.com/news/media-collection/salesforce-tower-atlanta/).
 
 **Tower Place 100**
 - Day: [LoopNet](https://www.loopnet.com/Listing/3340-Peachtree-Rd-NE-Atlanta-GA/30345899/),
@@ -113,7 +102,6 @@ pier counts are estimates by eye.
 
 ## Lighting seen and modelled
 
-- Atlanta Plaza: scattered warm windows and a lit lobby band (estimate).
 - Tower Place: vertical green strips (as in the night views), scattered windows, lit lobby. Strip count,
   spacing and the 24 m start height are estimates.
 - Monarch: scattered windows and a thin lit line on the crown (both estimates).
@@ -124,15 +112,15 @@ pier counts are estimates by eye.
 
 Bay and floor pitch, window sizes, colours, Tower Place's saw teeth (8 per face, 1.3 m, High only) and dark
 slits and notches, Monarch's glazing, loggia, end frames and base, Resurgens's parking openings, centre bays and
-setback heights, the High-only window mullions, sills and podium pier strips on the stone towers, and Atlanta Plaza's five 5.4 m steps (their 4 m drop follows the survey).
+setback heights, the High-only window mullions, sills and podium pier strips on the stone towers.
 
-Left out: Atlanta Plaza's 17 m podium and the MARTA bridge, Tower Place's plaza and low buildings, Resurgens's
+Left out: Tower Place's plaza and low buildings, Resurgens's
 arched entrance and lettered sign, and all tenant names and logos.
 
 ## Stills
 
 In `docs/log/lab-towers-office/`, High by day and night plus a Low day/night pair for each:
-`<id>-day.webp`, `<id>-night.webp`, `<id>-low.webp`, and `monarch-tower-side.webp`. All four towers use the
+`<id>-day.webp`, `<id>-night.webp`, `<id>-low.webp`, and `monarch-tower-side.webp`. All three towers use the
 Lab's one shared sun. **Monarch has two day stills:**
 - `monarch-tower-side.webp`, the **Side** view: the southwest face, in sun. **Lit, but not photo-matched:** I
   found no photograph of this face, so what is drawn on it is assumed.
@@ -144,7 +132,6 @@ the stage. URL `/models.html?v=<id>`, adding `&night=1` and `&q=low`.
 
 | id | Camera: bearing, tilt, range (× height) |
 |---|---|
-| `atlanta-plaza` | 115°, 0.45, 2.5 |
 | `tower-place-100` | 200°, 0.5, 2.4 |
 | `monarch-tower` | 100°, 0.55, 2.6 |
 | `resurgens-plaza` | 165°, 0.6, 2.8 |
@@ -154,14 +141,20 @@ show. City renders were not made, because nothing is placed.
 
 ## Build log
 
-Four more Buckhead towers moved from plain boxes to Lab models, and the laser survey did the hard part. The
-2018 roof returns put Atlanta Plaza's roof at 126 m and showed its south end falling in steps about 4 m at a
-time, a stair that the map outline draws as one diagonal. They also showed that the map way actually named
-"Atlanta Plaza" is only about 8 m tall; the 32-floor tower is filed under its tenant's name. Tower Place 100
+Three more Buckhead towers moved from plain boxes to Lab models, and the laser survey did much of the work. A
+fourth, Atlanta Plaza, was built and then dropped: another branch had modelled the same building under its
+current name, Salesforce Tower, and the map way actually named "Atlanta Plaza" is only about 8 m tall.
+Tower Place 100
 had the other surprise: by day it is an eight-sided glass prism, but night photos show green lines running up
-it. All four cost 592 to 1,094 triangles on Low and 1,338 to 2,660 on High.
+it. The three cost 592 to 1,094 triangles on Low and 1,338 to 2,660 on High.
 
-## Is Atlanta Plaza the same building as Salesforce Tower?
+## Atlanta Plaza: dropped from this branch
+
+**Dropped on 2026-12-30 by the coordinator's decision (Sam's list): it duplicated Salesforce Tower, which
+`lab-large-plain` keeps.** Its model, registry entry, tests and stills are removed here; they are in this branch's
+history at `1a1688b2a`. The findings below are kept.
+
+### Is it the same building as Salesforce Tower?
 
 **Yes. It is one building; nothing I found distinguishes a separate Salesforce Tower.**
 
@@ -176,22 +169,20 @@ it. All four cost 592 to 1,094 triangles on Low and 1,338 to 2,660 on High.
   [Listing](https://www.loopnet.com/Listing/950-E-Paces-Ferry-Rd-NE-Atlanta-GA/25850648/).
 - "Atlanta Plaza" is the older name. The separate OSM way still named Atlanta Plaza (268515314) is about 8 m tall.
 
-**Why the two models look different:** the drawing, not the building. Mine is mid-blue glass with a fine grid and a
-stepped end. `lab-large-plain` draws dark banded glass, a sloped crown and a dark base
+The dropped model was drawn as mid-blue glass with a fine grid and five 4 m roof steps at the south end, which
+the survey returns show. `lab-large-plain` draws one straight sloped crown instead
 ([side by side](https://github.com/samsolomon/sim-atlanta/blob/samsolomon/lab-large-plain/docs/log/lab-large-plain/salesforce-compare.webp)).
-In the aerial photo the glass is much darker than mine, so theirs is closer on colour. In the street photo it
-mirrors the sky and looks light.
+No night photograph was found beyond a small dusk thumbnail on
+[this media page](https://www.salesforce.com/news/media-collection/salesforce-tower-atlanta/).
 
 ## Left undone
 
-- **Atlanta Plaza was modelled twice.** `lab-large-plain` also built way 536676279, as Salesforce Tower. One of
-  the two should be chosen before placement.
 - Monarch's southeast end has tall window strips in the photographs; the model keeps the regular stone windows.
 - Monarch's southwest face has no photo reference.
 - Tower Place's strips have been batched only in a unit test, never rendered through City's batch.
-- The stills of Atlanta Plaza, Resurgens High and Tower Place by day are from before this round; those renders
+- The stills of Resurgens High and Tower Place by day are from before this round; those renders
   did not change.
 
 ## Checks
 
-The four appear in both `/models.html` and `/?view=models`. `cd web && npx vitest run src/models` (227 tests) and `pnpm --filter web exec tsc --noEmit`. No timed job, no `test:perf`.
+The three appear in both `/models.html` and `/?view=models`. `cd web && npx vitest run src/models` (all passing) and `pnpm --filter web exec tsc --noEmit`. No timed job, no `test:perf`.

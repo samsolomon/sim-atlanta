@@ -1,5 +1,5 @@
 import { Group, InstancedMesh, Mesh } from 'three';
-import { ATLANTA_PLAZA_HEIGHT, createAtlantaPlaza, createMonarchTower, createResurgensPlaza, createTowerPlace,
+import { createMonarchTower, createResurgensPlaza, createTowerPlace,
   MONARCH_HEIGHT, RESURGENS_HEIGHT, TOWER_PLACE_HEIGHT } from './landmarks/buckhead-offices';
 import { createArmourShop } from './landmarks/armour-shop';
 import { BUCKHEAD_GRAND_HEIGHT, createBuckheadGrand } from './landmarks/buckhead-grand';
@@ -211,12 +211,6 @@ export const LANDMARKS = {
     description: 'The glass slab with a bowed end, a sloped roof and a white steel frame at 3338 Peachtree.',
     views: towerViews(BUCKHEAD_GRAND_HEIGHT, { bearing: 355, tilt: .55, range: 2.6 }),
     build: createBuckheadGrand,
-  },
-  'atlanta-plaza': {
-    name: 'Atlanta Plaza',
-    description: 'The dark glass slab with a stepped end at 950 East Paces Ferry Road.',
-    views: wideViews(ATLANTA_PLAZA_HEIGHT, { bearing: 115, tilt: .45, range: 2.5 }),
-    build: createAtlantaPlaza,
   },
   'tower-place-100': {
     name: 'Tower Place 100',

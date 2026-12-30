@@ -1,12 +1,12 @@
-import { Box3, Group, Material, Mesh, MeshLambertMaterial, Raycaster, Vector3 } from 'three';
+import { Box3, Group, Material, Mesh, MeshLambertMaterial } from 'three';
 import { batchLandmarks } from '../../materials/landmark-batch';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene, type LandmarkKind } from '../landmark-scene';
-import { ATLANTA_PLAZA_HEIGHT, ATLANTA_PLAZA_MAIN, ATLANTA_PLAZA_OSM, ATLANTA_PLAZA_STEPS, MONARCH_GLAZING, MONARCH_HEIGHT, MONARCH_LOGGIA, MONARCH_PLAN, RESURGENS_HEIGHT, TOWER_PLACE_HEIGHT,
-  atlantaPlazaFar, monarchTowerFar, resurgensPlazaFar, towerPlaceFar, towerPlacePlan } from './buckhead-offices';
+import { MONARCH_GLAZING, MONARCH_HEIGHT, MONARCH_LOGGIA, MONARCH_PLAN, RESURGENS_HEIGHT, TOWER_PLACE_HEIGHT,
+  monarchTowerFar, resurgensPlazaFar, towerPlaceFar, towerPlacePlan } from './buckhead-offices';
 
 const TOWERS: [LandmarkKind, number][] = [
-  ['atlanta-plaza', ATLANTA_PLAZA_HEIGHT], ['tower-place-100', TOWER_PLACE_HEIGHT],
+  ['tower-place-100', TOWER_PLACE_HEIGHT],
   ['monarch-tower', MONARCH_HEIGHT], ['resurgens-plaza', RESURGENS_HEIGHT],
 ];
 
@@ -39,21 +39,6 @@ describe.each(TOWERS)('%s in the Model Lab', (id, height) => {
 });
 
 describe('the office towers as measured', () => {
-  /** Height of the first surface under a point given in Atlanta Plaza's own axes. */
-  const roofAt = (x: number, z: number) => {
-    const model = createLandmarkScene('atlanta-plaza', true);
-    model.group.updateMatrixWorld(true);
-    const c = Math.cos(57.5 * Math.PI / 180), s = Math.sin(57.5 * Math.PI / 180);
-    const [hit] = new Raycaster(new Vector3(x * c - z * s, 300, x * s + z * c), new Vector3(0, -1, 0)).intersectObjects(model.group.children);
-    model.dispose();
-    return hit.point.y;
-  };
-
-  it('steps the south end of Atlanta Plaza down a floor per bay', () => {
-    for (const step of ATLANTA_PLAZA_STEPS) expect(roofAt(step.from + 2.7, 16)).toBeCloseTo(step.roof, 1);
-    expect(roofAt(-35, 15)).toBeCloseTo(126, 1);
-  });
-
   it.each([true, false])('keeps Tower Place’s green strips in City’s static batch (low: %s)', low => {
     const model = createLandmarkScene('tower-place-100', low);
     const strips = model.group.children[2] as Mesh;
@@ -77,20 +62,6 @@ describe('the office towers as measured', () => {
     expect(green).toBe(true);
   });
 
-  it('takes Atlanta Plaza’s plan from the mapped tower, way 536676279', () => {
-    expect(ATLANTA_PLAZA_OSM.way).toBe(536676279);
-    const xs = ATLANTA_PLAZA_OSM.ring.map(p => p[0]), zs = ATLANTA_PLAZA_OSM.ring.map(p => p[1]);
-    const corners = [...ATLANTA_PLAZA_MAIN, ...ATLANTA_PLAZA_STEPS.map(s => [s.from, s.z])];
-    for (const [x, z] of corners) {
-      expect(x).toBeGreaterThanOrEqual(Math.min(...xs) - .5);
-      expect(x).toBeLessThanOrEqual(Math.max(...xs) + .5);
-      expect(z).toBeGreaterThanOrEqual(Math.min(...zs) - 1);
-      expect(z).toBeLessThanOrEqual(Math.max(...zs) + .5);
-    }
-    // The stepped end reaches the mapped southern tip.
-    expect(ATLANTA_PLAZA_STEPS.at(-1)!.from + 5.4).toBeCloseTo(Math.max(...xs), 0);
-  });
-
   it('runs Monarch’s glazing and loggia nearly the length of its northeast face', () => {
     const along = (plan: [number, number][]) => Math.max(...plan.map(p => p[0])) - Math.min(...plan.map(p => p[0]));
     expect(along(MONARCH_GLAZING)).toBeGreaterThan(along(MONARCH_PLAN) * .75);
@@ -106,7 +77,7 @@ describe('the office towers as measured', () => {
   });
 
   it('shares the one-box far form', () => {
-    const forms = [atlantaPlazaFar, towerPlaceFar, monarchTowerFar, resurgensPlazaFar].map(far => far().children[0] as Mesh);
+    const forms = [towerPlaceFar, monarchTowerFar, resurgensPlazaFar].map(far => far().children[0] as Mesh);
     for (const mesh of forms) expect(mesh.geometry).toBe(forms[0].geometry);
   });
 });
