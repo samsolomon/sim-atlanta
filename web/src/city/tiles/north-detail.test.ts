@@ -1,3 +1,5 @@
+import { drawBuckheadNsLine } from './buckhead-ns-line';
+import { stationGeometry } from './station-mount';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
@@ -52,6 +54,25 @@ it.each(['low','high'] as const)('retains every signed %s branch face in the ind
         const corner = ringPoint(trackRing('RED',side,z),offset,0).map(Math.fround).join();
         expect(points.get(corner)).toBe(z===RED_JOIN ? 3 : offset<0 ? 2 : 1);
       }
+    }
+    expect(way.stations.map(s=>s.count/3)).toEqual([134,tier==='low'?76:80]);
+    for (const {id,first,count} of way.stations) {
+      const {geometry} = stationGeometry(id,'far',tier);
+      const expected = geometry.index!.array;
+      const offset = index.getX(first)-expected[0];
+      expect(Array.from(index.array.slice(first,first+count))).toEqual(Array.from(expected,i=>offset+i));
+      geometry.dispose();
+    }
+    if (tier==='high') {
+      const expected = new Builder();
+      drawBuckheadNsLine(expected,freight.ground,freight.clear,null);
+      const start = way.stations[0].first-expected.pos.length/3;
+      const packed = [];
+      for (let i=start;i<way.stations[0].first;i++) {
+        const j=index.getX(i);
+        packed.push(positions.getX(j),positions.getY(j),positions.getZ(j));
+      }
+      expect(packed).toEqual(expected.pos.map(Math.fround));
     }
     console.log(tier,'resident vertices',positions.count);
   } finally {
