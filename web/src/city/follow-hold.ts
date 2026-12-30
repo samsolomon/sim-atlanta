@@ -30,7 +30,7 @@ export class FollowHold {
     const delta = Math.abs(sim - this.sim);
     // A time seek or faster-than-30× playback changes the requested scene.
     // Hand it back to ordinary Follow rather than chasing a stale view.
-    if (delta > Math.max(1000, 31 * elapsed)) {
+    if (delta > 30 * elapsed + 1000) {
       this.reset();
       return aim;
     }

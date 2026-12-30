@@ -51,3 +51,10 @@ it('hands a time seek back to normal Follow during catch-up', () => {
   const sought = { x: 500, z: -400 };
   expect(gate.frame(camera, sought, 32, 180000, false, false, follow)).toBe(sought);
 });
+
+it('keeps pacing at 30× across a 40 ms frame with 2 ms clock jitter', () => {
+  const gate = new FollowHold(), follow = new VehicleFollow();
+  gate.frame(camera, aim, 0, 0, true, false, follow);
+  const next = gate.frame(camera, aim, 40, 1260, false, false, follow)!;
+  expect(Math.hypot(next.x - camera.x, next.z - camera.z)).toBeCloseTo(57.6);
+});

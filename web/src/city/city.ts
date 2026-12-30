@@ -3385,6 +3385,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     if (ghostsLive) xrayOthers(xray, states);
     else xraySelf.length = 0;
+    // Pair wall time with the simulation sample. The RAF timestamp predates
+    // row work, which can otherwise look like a time seek at 30×.
+    const followWall = options.follow?.active ? performance.now() : ts;
     const sceneTime = options.clockMs();
     if (setRegalClock(sceneTime)) nightDirty = true; // applied next frame
     if (__CITY_STRIP__) bridge?.way?.advanceArmour(sceneTime);
@@ -3432,7 +3435,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // missing. Never pass that aim to the nearest-edge orbit clamp.
       const point = inR16(focus) ? pointOnBoard(focus.x, focus.z) : focus;
       const waiting = point.x !== focus.x || point.z !== focus.z;
-      focus = followHold.frame(controls.target, focus, ts, sceneTime, waiting, !!frameFromPreset, options.follow);
+      focus = followHold.frame(controls.target, focus, followWall, sceneTime, waiting, !!frameFromPreset, options.follow);
     }
     if (focus) {
       glideTo = null;
