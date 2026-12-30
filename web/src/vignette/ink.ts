@@ -204,7 +204,11 @@ ${strip ? /* glsl */ `        // The strip's ground has a node every 5 m, so a s
         float fade = 1.0 - smoothstep(1400.0, 4200.0, d);
         // Mostly silhouettes (depth); colour creases only faintly, so shapes stay clean inside.
         float line = clamp(max(edgeD, edgeC * 0.22), 0.0, 1.0) * fade * uStrength;
-        vec3 ink = uInk;
+${strip ? /* glsl */ `        // A dithered freeway car leaves road pixels between paint pixels.
+        // Outlining every hole would turn the whole car black. Reuse the
+        // five colour taps and skip lines only at these marked edges.
+        if (min(col.a, min(min(sl.a, sr.a), min(su.a, sd.a))) < 0.0) line = 0.0;
+` : ''}        vec3 ink = uInk;
         if (uMarkNight > 0.0 && uMarkCount > 0 && line > 0.0) {
           // The nearest of the five samples: a silhouette's line is cream on both of its sides.
           vec2 at = vUv; float near = d;

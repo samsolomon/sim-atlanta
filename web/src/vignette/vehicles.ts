@@ -65,7 +65,7 @@ export function vehicleMaterial(night: { value: number }, brakes = false) {
  * The program key holds this patch's source, so road traffic and parked cars (city/parked-cars.ts)
  * must both patch here to share one program.
  */
-export function fadeByTrip(material: THREE.Material, streetEdge = -1e8) {
+export function fadeByTrip(material: THREE.Material, streetEdge = -1e8, freeway = false) {
   // Alpha hashing retains depth writing and avoids transparent instance sorting.
   material.alphaHash = true;
   const kit = material.onBeforeCompile.bind(material);
@@ -80,6 +80,7 @@ export function fadeByTrip(material: THREE.Material, streetEdge = -1e8) {
     // Road and parked batches must share a program. Only an active street
     // layer overrides the sentinel. Negative opacity marks a joined strip car south of the seam.
     if (typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__) {
+      shader.uniforms.uFreeway = { value: freeway };
       shader.uniforms.uStreetEdge = { value: streetEdge };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nuniform float uStreetEdge; varying float vHostCar; varying vec2 vStreetXZ;')
@@ -88,7 +89,17 @@ export function fadeByTrip(material: THREE.Material, streetEdge = -1e8) {
           'vHostCar *= step(0.0, tripOpacity);\n' +
           'vStreetXZ = (instanceMatrix * vec4(transformed, 1.0)).xz;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vHostCar; varying vec2 vStreetXZ;')
+        .replace('#include <common>', '#include <common>\nuniform bool uFreeway; varying float vHostCar; varying vec2 vStreetXZ;')
+        // The same screen pixel must pass or fail on every face. Otherwise
+        // the dark interior shows through holes in the roof. Keep survivors
+        // opaque and tag them in the half-float target for the ink pass.
+        .replace('diffuseColor.a *= vTripOpacity;', `
+          bool handover = uFreeway && vStreetXZ.x >= 1790.0 && vStreetXZ.y < -6330.0 && vTripOpacity < 1.0;
+          if (handover) {
+            float threshold = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+            if (vTripOpacity <= threshold) discard;
+          } else diffuseColor.a *= vTripOpacity;`)
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (handover) gl_FragColor.a = -1.0;')
         .replace('#include <clipping_planes_fragment>', 'if (vHostCar > 0.5) {\n#include <clipping_planes_fragment>\n}' +
           ' else if (vStreetXZ.x > 3500.0 || vStreetXZ.y < -11300.0) discard;');
     }

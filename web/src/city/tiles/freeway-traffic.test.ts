@@ -165,10 +165,10 @@ it.each([false,true])('hands off only the passenger share on a drawn East S1 dec
   const stock=layers.flatMap(l=>(l as unknown as {slots:ReturnType<typeof slotsFor>}).slots);
   const hostCar=stock.find(s=>s.lane===host && s.kind==='sedan')!;
   const replacement=stock.find(s=>s.lane===lane)!;
-  function opacity(car:typeof hostCar) {
+  function opacity(car:typeof hostCar, at=line.cum[i]) {
     for(const s of stock) s.threshold=1;
     car.threshold=0;
-    car.phase=line.cum[i];
+    car.phase=at;
     for (const l of layers) l.update(Date.UTC(2026,0,1),1);
     const mesh=layers.flatMap(l=>l.group.children as InstancedMesh[]).find(m=>m.count && !m.name.startsWith('Signal'));
     if (mesh && car===replacement) expect(mesh.instanceMatrix.array[13]).toBeGreaterThan(-75);
@@ -181,6 +181,20 @@ it.each([false,true])('hands off only the passenger share on a drawn East S1 dec
     expect(opacity(hostCar)).toBeCloseTo(.5);
     expect(opacity(replacement)).toBeCloseTo(.5);
     focus.x=1850;focus.z=-6380;
+    // The Connector keeps its own 18 m trip-end fade. Both fleets
+    // must still draw through the old x=1820 passenger cutoff.
+    host.fadeStartM=18;
+    const truck=stock.find(s=>s.lane===host && s.kind==='box')!;
+    for (const car of [truck,hostCar]) {
+      const early=opacity(car,10);
+      expect(early).toBeGreaterThan(0);
+      expect(early).toBeLessThan(.5);
+    }
+    for (const at of [17,25]) {
+      expect(opacity(hostCar,at)).toBeGreaterThan(.5);
+      expect(opacity(replacement,at)).toBeGreaterThan(0);
+      expect(opacity(replacement,at)).toBeLessThan(.3);
+    }
     if (shared) {
       ready=false;
       expect(opacity(hostCar)).toBe(1);
