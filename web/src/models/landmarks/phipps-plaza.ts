@@ -115,7 +115,7 @@ export interface PhippsSite {
   /** Writes the garage roof's parked cars into the near form, in place of the Lab's boxes. */
   roofCars(body: Builder): void;
 }
-/** The parking deck: its south-west corner, its far row and its roof. The east edge is the caller's. */
+/** The parking deck's west edge, its two long edges in v and its roof. The east edge is the caller's. */
 export const PHIPPS_DECK = { west: -184, near: 40, far: 124, top: 9 };
 /** Every outline the near form draws at ground level. */
 export const phippsWalls = (deckEast: number): P2[][] => [...MALL.map(m => m.plan), ONE_PHIPPS, NOBU, FITNESS, WING,
