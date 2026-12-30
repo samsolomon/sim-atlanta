@@ -68,11 +68,9 @@ def main(folder):
 def study(world, output):
     """Make the two disposable study inputs. No change to the strip bake or the shared road kit."""
     import mainline
-    from section import Ground
     from scipy.spatial import cKDTree
 
     mainline.main(world, str(output), 'ga13')
-    raw = Ground(world)
     for file in (output, output.with_suffix('.supports.json')):
         source = json.loads(file.read_text())
         patch, = source['patches'].values()
@@ -80,10 +78,6 @@ def study(world, output):
         xs = m['bounds']['minX']+np.arange(m['cols'])*m['stepM']
         zs = m['bounds']['minZ']+np.arange(m['rows'])*m['stepM']
         grid = np.array(patch['heights']).reshape(len(zs), len(xs))*m['scaleM']+m['offsetM']
-        # Corrected stops at z -6800. Extrapolating its final slope put Piedmont above GA 13.
-        for j in np.flatnonzero(zs > -6800):
-            grid[j] = [raw(x, min(zs[j], -6500.001)) if zs[j] <= -6500 else np.nan for x in xs]
-        grid = mainline.past_the_edge(grid, xs, zs)
         # Preview only the owner's pending ground cuts beneath the northern approaches. Leave all
         # crossings on the real grid so that the kit measures column lengths from the lower road.
         xx, zz = np.meshgrid(xs, zs)

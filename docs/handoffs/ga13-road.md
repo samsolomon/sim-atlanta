@@ -1,6 +1,6 @@
 # GA 13 roadway and bridges · 29 December 2026 · Refs #1244, #1309
 
-Survey checkpoint on `samsolomon/ga13-road-helper` at survey base `ecb940d73`. GA 13 helper owns both packs. GA 400 owner integrates and owns the ground, ramp joins, paint, bake and runtime counts. Rebased on `09aeb1844` for shared lane colours and third-road support. High kit run and renders await the phone gate.
+Both standalone packs are on `samsolomon/ga13-road-helper` above the combined I-85 and road ends handoff `d4fbf1131`. The owner's two commits enabling the third road are replayed as `a04519d6e` and `61c82c84d`. The GA 400 owner integrates the packs, terrain, paint, ramp joins and bake. No runtime code or lane table changed for GA 13.
 
 ## Survey check
 
@@ -34,12 +34,24 @@ At Lindbergh the four class 17 crossings agree with the fit within 0.03 m. NB tr
 
 Run `python pipeline/prototypes/ga400/ga13_plain.py` and `python -m unittest discover -s pipeline/prototypes/ga400 -p test_ga13.py` with NumPy and Shapely. The packet is 2,413 bytes gzip, 128 triangles in 0/41/30 and 16 in 0/42/30. Merge its `squares` with the plain I-85 runs and apply both `clean` polygons to ground paint. The 55 m approaches are estimates. Median and verge posts are 1 m square. The nearest post face is about 0.65 m from the mapped Lindbergh lane edge. Check terrain contact, approach ends and ramp paint in the combined bake. Shader marks use the shared one-to-seven-lane encoding. Draw count and rendered appearance await integration.
 
-## High estimate
+## High packet and bake instructions
 
-- High, 2–3 hours including support checks. Target 5,200 triangles over 3.426 km combined, with 600 for tops, 1,600 for markings, 1,500 for barriers, 900 for sides and undersides, 600 for supports and none for walls under I-85. About 2,000 of those triangles cover 806 m of bridges including supports. At I-85's compression ratio, allow roughly 72 KB gzip. Check point headroom in 0/41/31 before integration.
-- The original 10,000–12,000 extrapolation included the cost of wider roads and ramps on I-85. Its current High pack has 12,303 triangles including ramps over 3.957 mainline km. The 2,283 figure in the [ramp ledger](../plans/ga400-bridges.md) belongs to 0/41/29, outside that pack.
-- Holding mapped way ends, the survey centreline needs 145 ground and 43 bridge intervals at 3 cm horizontal and 1 cm vertical tolerance. At 12 cm and 4 cm those fall to 78 and 22. Check the actual edges and terrain before removing samples, keep joins and lane changes, merge straight barrier faces and retain visible bridge undersides.
-- Allow another hour for tests and matched daylight and night stills. Both packs target zero added draws, programs and textures. High prices remain estimates.
+The standalone High road has 5,143 triangles, 8,045 vertices and 72,861 gzip bytes. It has 27 columns and three transverse caps. Nine of the columns follow the Lindbergh median and verges on both tiers. The High and plain packets target zero extra draws, programs and textures when joined to the existing runs. Check those counts and vertex limits in the combined bake.
+
+| Square | High triangles | High vertices | Plain triangles |
+|---|---:|---:|---:|
+| 0/40/31 | 64 | 104 | 0 |
+| 0/41/30 | 870 | 1,313 | 128 |
+| 0/41/31 | 2,940 | 4,460 | 0 |
+| 0/42/30 | 1,269 | 2,168 | 16 |
+
+Add High alongside I-85 and hide the plain runs where High is present. Carry the two approaches into painted streets and check the ramp at (2919, −7366). Cut the non-bridge sections across both shoulders to the CSV profile. Way 964875912 point 6 at (3131.375, −7614.361) had terrain 0.095 m above tread. The study previews a 0.20 m cut under non-bridge sections north of z −7449, extending 3.6 m beyond each shoulder to allow for grid interpolation. Keep bridge openings and the I-85 walls separate. Inspect all feet and joins against the final ground.
+
+Run `ga13.py study WORLD input.json` with NumPy, SciPy and Shapely. Feed `input.json` and `input.supports.json` to the road kit's `mainline.study.ts` with `GA400_MAINLINE=ga13` and a fresh `GA400_OUT` prefix. Apply `ga13.py piers kit-piers.json piers.json` before `mainline_pack.py kit-low.json piers.json input.json ga13`. The low kit export is the source for High, as on I-85.
+
+**Study limitation.** Both deck-level checks pass. The complete study still fails two road-specific expectations. The taper list includes 369529903 as well as 959171128, both 90 m. The support run passes the actual column clearance and height checks, then compares removable columns to a GA 400 list. The GA 13 list is −7410, −7221, −7218, −7199, −7196, −7194, −6577, −6572. The shared study owner should key these expectations by road before automating regeneration. I checked the fresh exports against the earlier study byte for byte and tested the final packed geometry independently.
+
+Nine Python tests cover 345 survey points, eight bridge ways, shoulder widths, lane codes, clearance, 27 post footprints, deck attachment at Lindbergh, packet size and index range. Eight strip-road web tests pass. [High day](../log/ga13-road/high-day.jpg), [High night](../log/ga13-road/high-night.jpg), [plain day](../log/ga13-road/low-day.jpg) and [plain night](../log/ga13-road/low-night.jpg) show the isolated meshes with the shared lane shader. The east and west street views in the same folder show sight lines. The flat road below and lighting are illustrative. Matched City views still need the owner's integration.
 
 **Architect review · 29 December.** The study hardcodes I-85 and GA 400 taper and missing-column expectations. Check GA 13 separately before trusting exported meshes. Leave shared files with the owner.
 

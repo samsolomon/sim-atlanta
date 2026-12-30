@@ -137,3 +137,30 @@ class High(unittest.TestCase):
                 margin = 3 if self.axes[r['lower']]['tags'].get('highway') == 'cycleway' else 5
                 self.assertGreater(min(low)-float(r['bottom']), margin, r)
         self.assertEqual(len(hits), 8)
+
+    def test_supports_clear_track_and_paths_and_meet_lindbergh_decks(self):
+        tri = self.tri
+        width = np.hypot(np.ptp(tri[:, :, 0], axis=1), np.ptp(tri[:, :, 2], axis=1))
+        posts = tri[(tri[:, 0, 6] == 149) & (abs(tri[:, 0, 4]) < 5) &
+                    (np.ptp(tri[:, :, 1], axis=1) > 2) & (width < 1.65)]
+        self.assertEqual(len(posts), 27*8)
+        for key in ('601780185', '166727929', '946485966', '1388534001', '1388539047'):
+            axis = LineString(self.axes[key]['pts'])
+            clearance = 4 if 'railway' in self.axes[key]['tags'] else 3
+            self.assertGreater(min(axis.distance(LineString(q[:, [0, 2]])) for q in posts), clearance, key)
+        underside = tri[tri[:, 0, 4] < -100]
+        roads = [LineString(self.axes[k]['pts']) for k in ('543459724', '182630081')]
+        for run in BRIDGES:
+            for x, _, z in Crossing(run).supports():
+                near = posts[(abs(posts[:, :, 0]-x).max(1) < .53) & (abs(posts[:, :, 2]-z).max(1) < .53)]
+                self.assertEqual(len(near), 8, (x, z))
+                soffit, = levels(underside, x, z)
+                for q in near:
+                    self.assertTrue(0 < max(q[:, 1])-soffit < .25)
+                    self.assertGreater(min(r.distance(LineString(q[:, [0, 2]])) for r in roads), 4.05)
+
+    def test_high_size_and_indices(self):
+        self.assertLessEqual(len(self.tri), 5200)
+        for key, part in self.squares.items():
+            self.assertGreaterEqual(min(part['idx']), 0, key)
+            self.assertLess(max(part['idx']), len(part['v'])//9, key)
