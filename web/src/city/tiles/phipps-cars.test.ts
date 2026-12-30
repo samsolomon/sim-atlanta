@@ -44,7 +44,7 @@ const tiers = ['low', 'high'] as const;
 describe.each(tiers)('Phipps surface-lot cars, %s', tier => {
   const parked = phippsLotCars(tier);
   it('keeps every car off the walls, the banks, the lamps and the trees, and near the ground', () => {
-    expect(parked.length).toBeGreaterThan(tier === 'low' ? 25 : 60);
+    expect(parked.length).toBeGreaterThan(tier === 'low' ? 20 : 50);
     for (const c of parked) {
       const { half, width } = bodySize(c.body), [sin, cos] = [Math.sin(c.turn), Math.cos(c.turn)];
       for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const ring of phippsWalls(PHIPPS_DECK_EAST))

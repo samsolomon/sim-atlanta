@@ -31,6 +31,6 @@ export function phippsSpec(tier: Tier): StripLandmarkSpec {
     nearCost: tier === 'low' ? cost(720 * 1024, 4200) : cost(1360 * 1024, 8000),
     build: near => phippsForm(tier, near),
     // The surface lots alone. The roof's cars are in the near form.
-    cars: { cost: tier === 'low' ? cost(40 * 1024, 4300, 3) : cost(96 * 1024, 9300, 7), list: () => phippsLotCars(tier) },
+    cars: { cost: tier === 'low' ? cost(40 * 1024, 3200, 3) : cost(96 * 1024, 7600, 7), list: () => phippsLotCars(tier) },
   };
 }

@@ -65,6 +65,16 @@ def paved(buildings, bounds):
         sh.union_all([g.buffer(1) for _, g in buildings if g.intersects(box)]))
 
 
+def off_paths(found, roads, bounds):
+    """The stalls whose whole bay stays half a metre off every painted footpath."""
+    box = sh.box(*bounds)
+    walks = sh.union_all([sh.LineString(r['pts']).buffer(tp.road_width(r)/2+.5) for r in roads
+                          if r['cls'] in tp.PATHS and not r['raised'] and sh.LineString(r['pts']).intersects(box)])
+    half = DEPTH/2
+    return [s for s in found if not sh.LineString([(s[0]-half*s[2], s[1]-half*s[3]), (s[0]+half*s[2], s[1]+half*s[3])])
+            .buffer(STEP/2, cap_style='flat').intersects(walks)]
+
+
 def main(reserve, world, target, site='lenox'):
     bounds, leaves = SITES[site]
     raw = Path(reserve)/'raw'
@@ -79,6 +89,8 @@ def main(reserve, world, target, site='lenox'):
                      if bounds[0] < p[0] < bounds[2] and bounds[1] < p[2] < bounds[3]]
     lots = paved(buildings, bounds) if site == 'phipps' else tp.parking(roads, land, buildings, sh.Polygon(), [])
     found = stalls(roads, lots, bounds)
+    if site == 'phipps':
+        found = off_paths(found, roads, bounds)
     Path(target).write_text(json.dumps(dict(stalls=found, clear=keep)))
     print(len(found), 'stalls', len(keep), 'lamps and trees')
 
