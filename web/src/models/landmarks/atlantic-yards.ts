@@ -353,7 +353,10 @@ function southBuilding(shell: Shell, low: boolean) {
     const x = 48 + i * 9 / (slats - 1);
     box(x - .18, x + .18, SOUTH_ROOF + 3, SOUTH_ROOF + 3.18, -.5, 13, RAIL);
   }
-  if (!low) for (const [x, z] of [[48.2, 0], [56.8, 0], [48.2, 12.6], [56.8, 12.6]]) box(x - .12, x + .12, SOUTH_ROOF, SOUTH_ROOF + 3, z - .12, z + .12, RAIL);
+  for (const [x, z] of [[48.2, 0], [56.8, 0], [48.2, 12.6], [56.8, 12.6]]) {
+    if (!low) box(x - .12, x + .12, SOUTH_ROOF, SOUTH_ROOF + 3, z - .12, z + .12, RAIL);
+    else body.quad([x, SOUTH_ROOF, z], [x, SOUTH_ROOF + 3, z], [x + .25, SOUTH_ROOF + 3, z], [x + .25, SOUTH_ROOF, z], RAIL);
+  }
   // The dark canopy over the west end's ground floor.
   box(-72, -67, 4.4, 4.8, -1.5, 13.5, FRAME);
   if (!low) for (const z of [-1, 13]) box(-71.6, -71.3, 0, 4.4, z - .15, z + .15, FRAME);
