@@ -365,9 +365,18 @@ it('keeps Low detail when only the two paint-only rows exchange rank', () => {
   // Two overlapping sharp rows isolate the tail permutation.
   const rows = [
     [0,0,800,1600], [0,0,800,1600], [800,0,1600,800], [800,800,1600,1600],
-  ].map((coverage,i)=>({key:String(i),coverage} as Row));
+  ].map((coverage,i)=>({key:String(i),coverage,cornerPaint:{bytes:4,hash:"a".repeat(64)}} as Row));
   const rt = {selection:{tier:'low'}} as unknown as StripRuntime;
   const bridge = new Bridge(rt,new Group(),rows,[0,0,1600,1600],{value:0},()=>{});
   expect(bridge.selection(750,799,false)).toBe('0,1,2,3');
   expect(bridge.selection(750,801,false)).toBe('0,1,2,3');
+});
+
+it('ignores changes outside the sharp pair on Low pins without corner sheets', () => {
+  const rows = [[0,0,800,800],[0,800,800,1600],[800,800,1600,1600],[800,0,1600,800]]
+    .map((coverage,i)=>({key:String(i),coverage} as Row));
+  const rt = {selection:{tier:'low'}} as unknown as StripRuntime;
+  const bridge = new Bridge(rt,new Group(),rows,[0,0,1600,1600],{value:0},()=>{});
+  expect(bridge.selection(460,1060,false)).toBe('1,0');
+  expect(bridge.selection(460,980,false)).toBe('1,0');
 });

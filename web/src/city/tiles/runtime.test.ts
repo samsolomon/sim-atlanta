@@ -305,6 +305,54 @@ it.each(['404','bad hash','stall'])('restores 800 px detail after an optional sh
   } finally { rt.dispose(); }
 });
 
+it('recovers corner paint after a superseded decode drains with the camera stationary', async () => {
+  const {host,root,pin,get} = packedFixture(undefined,true);
+  host.paint = () => ({material:host.masses,release(){}});
+  const rt = new StripRuntime(pin,host,'low',get);
+  const bridge = new Bridge(rt,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
+  const entered = deferred<void>(), decode = deferred<void>();
+  try {
+    await rt.base();
+    let first = true;
+    vi.stubGlobal('createImageBitmap',async (blob: Blob)=>{
+      if (first) { first = false; entered.resolve(); await decode.promise; }
+      const size = blob.size===1 ? 800 : 512;
+      return {width:size,height:size,close(){}};
+    });
+    bridge.move(1860,-10240,false);
+    await entered.promise;
+    // The fourth square enters range before the old native decode returns.
+    bridge.move(1860,-10320,false);
+    await vi.waitFor(()=>expect(rt.railAreas.size).toBe(2));
+    decode.resolve();
+    await vi.waitFor(()=>expect([...rt.atlas!.tiles.values()].filter(t=>t.savedUV)).toHaveLength(2),{timeout:2500});
+    expect(rt.deferredPaint).toBeUndefined();
+  } finally { decode.resolve(); bridge.dispose(); }
+});
+
+it('retains the published pair while an interrupted child upload drains', async () => {
+  const {host,root,pin,get} = packedFixture(undefined,true);
+  host.paint = () => ({material:host.masses,release(){}});
+  const rt = new StripRuntime(pin,host,'low',get);
+  const bridge = new Bridge(rt,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
+  const entered = deferred<void>(), upload = deferred<void>();
+  try {
+    await rt.base();
+    vi.stubGlobal('createImageBitmap',async()=>({width:512,height:512,close(){}}));
+    await rt.select(1860,-10240,false);
+    const published = rt.detail;
+    host.upload = async () => { entered.resolve(); await upload.promise; };
+    bridge.move(1860,-10320,false);
+    await entered.promise;
+    bridge.move(1900,-10320,false);
+    await vi.waitFor(()=>expect(rt.selection.draining('children')).toBe(true));
+    expect(rt.detail).toBe(published);
+    upload.resolve();
+    await vi.waitFor(()=>expect(rt.detail && rt.detail!==published).toBe(true));
+    expect(rt.railAreas.size).toBe(2);
+  } finally { upload.resolve(); bridge.dispose(); }
+});
+
 it('keeps the sharp pair under pressure and restores corner paint without camera motion', async () => {
   const {host,root,pin,get} = packedFixture(undefined,true);
   host.paint = () => ({material:host.masses,release(){}});

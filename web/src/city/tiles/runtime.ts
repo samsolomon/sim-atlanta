@@ -394,8 +394,8 @@ export class StripRuntime {
     const peak = sum([resident, cost(extra)]);
     // Prefer staging a pair with 512 px paint over a blank frame. Keep
     // the normal geometry, including the complete tree and lamp suffix.
-    if (corners.length && !this.selection.fits(peak)) {
-      // When another reservation blocks the sheets, publish the sharp
+    if (corners.length && (this.selection.draining('corner-input') || !this.selection.fits(peak))) {
+      // A cancelled native decode still owns its slot. Publish the sharp
       // pair alone and remember what it takes to complete the corner.
       await this.select(x,z,false,owner,reserve,true);
       if (!owner?.aborted) this.deferredPaint = peak;

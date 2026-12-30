@@ -304,12 +304,14 @@ export class Bridge implements StripHost {
   }
   selection(x: number, z: number, overview: boolean) {
     if (overview) return 'overview';
-    const keys = nearest(this.rows,x,z).map(r=>r.key);
-    // Low uses identical paint-only slots for the tail. A rank swap
-    // between them needs no new upload or replacement of the sharp pair.
-    if (this.runtime.selection.tier==='low' && keys.length===4)
-      return [...keys.slice(0,2),...keys.slice(2).sort()].join(',');
-    return keys.join(',');
+    const rows = nearest(this.rows,x,z);
+    // Only paintable tail rows affect Low. Old pins use just the sharp
+    // pair, and swapping the ranks of two sheets needs no new upload.
+    if (this.runtime.selection.tier==='low') {
+      const sheets = rows.slice(2).filter(r=>r.cornerPaint).map(r=>r.key).sort();
+      return [...rows.slice(0,2).map(r=>r.key),...sheets].join(',');
+    }
+    return rows.map(r=>r.key).join(',');
   }
   refresh() {}
   private cancel() {
@@ -342,11 +344,13 @@ export class Bridge implements StripHost {
     const { signal } = this.controller = new AbortController();
     const run = async (attempt: number) => {
       if (signal.aborted) return;
-      if (this.runtime.selection.charged('near/r16')) {
+      // A cancelled upload can outlive its caller. Keep the published
+      // detail until the slot is free rather than treating it as a miss.
+      const ledger = this.runtime.selection;
+      if (ledger.charged('near/r16') || ledger.draining('children')) {
         this.retry = setTimeout(() => void run(attempt), 150);
         return;
       }
-      const ledger = this.runtime.selection;
       this.missed = false;
       try {
         if (this.hasTraffic && !reserveStreet(ledger,true)) throw Error('Street budget');
@@ -357,7 +361,7 @@ export class Bridge implements StripHost {
           // while waiting, without fetching or decoding the sheets again.
           const check = () => {
             if (signal.aborted || !this.runtime.detail) return;
-            if (ledger.fits(paint)) void run(0);
+            if (!ledger.draining('corner-input') && ledger.fits(paint)) void run(0);
             else this.retry = setTimeout(check,1000);
           };
           this.retry = setTimeout(check,250);
