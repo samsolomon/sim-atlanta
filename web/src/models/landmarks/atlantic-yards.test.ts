@@ -1,7 +1,7 @@
 import { Box3, Mesh, MeshLambertMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { measureLandmark } from '../landmark-scene';
-import { createYardsNorth, createYardsNorthFar, createYardsNorthLab, NORTH_PENTHOUSE, NORTH_ROOF } from './atlantic-yards';
+import { createYardsNorth, createYardsNorthFar, createYardsNorthLab, createYardsSouth, createYardsSouthFar, createYardsSouthLab, GARAGE_FOOT, NORTH_PENTHOUSE, NORTH_ROOF, SOUTH_PENTHOUSE, SOUTH_ROOF } from './atlantic-yards';
 
 const down = (model: ReturnType<typeof measureLandmark>, x: number, z: number) => {
   model.group.updateMatrixWorld(true);
@@ -46,6 +46,42 @@ describe('Atlantic Yards north office in the Model Lab', () => {
 
   it('has a one-draw far form under 250 triangles', () => {
     const group = createYardsNorthFar();
+    expect(group.children).toHaveLength(1);
+    expect((group.children[0] as Mesh).geometry.getAttribute('position').count / 3).toBeLessThan(250);
+  });
+});
+
+describe('Atlantic Yards south office in the Model Lab', () => {
+  it('stays inside its budgets with a body and a lamps draw', () => {
+    const low = measureLandmark(createYardsSouth(true)), high = measureLandmark(createYardsSouth(false));
+    expect([low.draws, high.draws]).toEqual([2, 2]);
+    expect(low.triangles).toBeLessThanOrEqual(1_500);
+    expect(high.triangles).toBeLessThanOrEqual(6_000);
+    low.dispose(); high.dispose();
+  });
+
+  it.each([true, false])('rises from the deck to its roof and penthouse (low=%s)', low => {
+    const model = measureLandmark(createYardsSouth(low));
+    model.group.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(model.group);
+    expect(box.min.y).toBeCloseTo(0, 3);
+    expect(box.max.y).toBeLessThan(SOUTH_PENTHOUSE + 1);
+    expect(down(model, -40, 5)).toBeCloseTo(SOUTH_ROOF, 1);
+    expect(down(model, 10, 0)).toBeCloseTo(SOUTH_PENTHOUSE, 1);
+    model.dispose();
+  });
+
+  it('keeps the parking base out of the count and stands it on the Lab floor', () => {
+    const plain = measureLandmark(createYardsSouth(false)), lab = measureLandmark(createYardsSouthLab(false));
+    expect(lab.triangles).toBe(plain.triangles);
+    lab.group.updateMatrixWorld(true);
+    expect(new Box3().setFromObject(lab.group).min.y).toBeCloseTo(0, 2);
+    expect(lab.group.position.y).toBeCloseTo(-GARAGE_FOOT, 2);
+    plain.dispose(); lab.dispose();
+  });
+
+  it('has a one-draw far form under 250 triangles', () => {
+    const group = createYardsSouthFar();
     expect(group.children).toHaveLength(1);
     expect((group.children[0] as Mesh).geometry.getAttribute('position').count / 3).toBeLessThan(250);
   });

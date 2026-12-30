@@ -11,7 +11,7 @@ import { createBuckheadLibrary } from './landmarks/buckhead-library';
 import { createBuckheadTheatre } from './landmarks/buckhead-theatre';
 import { createSovereign } from './landmarks/sovereign';
 import { createStRegis } from './landmarks/st-regis';
-import { createYardsNorthFar, createYardsNorthLab } from './landmarks/atlantic-yards';
+import { createYardsNorthFar, createYardsNorthLab, createYardsSouthFar, createYardsSouthLab } from './landmarks/atlantic-yards';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
 import { towerViews } from './landmarks/tower-views';
@@ -165,6 +165,33 @@ export const LANDMARKS = {
     build: () => {
       const night = { value: 0 };
       return { group: createYardsNorthFar(night), setNight(n: number) { night.value = n; } };
+    },
+  },
+  'yards-south': {
+    name: 'Atlantic Yards · south office',
+    description: '200 17th Street: the curved brick-grid tower over its parking base.',
+    views: {
+      '¾ front': { pos: [165, 100, -180], target: [-4, 26, 0], fov: 34, minAspect: 1.45 },
+      Front: { pos: [-4, 55, -250], target: [-4, 27, 0], fov: 34, minAspect: 1.45 },
+      Side: { pos: [230, 62, 30], target: [20, 22, 0], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [-155, 95, 175], target: [-4, 26, 0], fov: 34, minAspect: 1.45 },
+      Top: { pos: [-4, 320, 2.01], target: [-4, 15, 2], fov: 32, minAspect: 1.45 },
+    },
+    build: createYardsSouthLab,
+  },
+  'yards-south-far': {
+    name: 'Atlantic Yards · south office, far form',
+    description: 'The distant massing, for beyond 1,150 m.',
+    views: {
+      '¾ front': { pos: [160, 85, -175], target: [-4, 14, 0], fov: 34, minAspect: 1.45 },
+      Front: { pos: [-4, 40, -235], target: [-4, 17, 0], fov: 34, minAspect: 1.45 },
+      Side: { pos: [220, 45, 30], target: [20, 8, 0], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [-150, 80, 165], target: [-4, 14, 0], fov: 34, minAspect: 1.45 },
+      Top: { pos: [-4, 300, 2.01], target: [-4, 0, 2], fov: 32, minAspect: 1.45 },
+    },
+    build: () => {
+      const night = { value: 0 };
+      return { group: createYardsSouthFar(night), setNight(n: number) { night.value = n; } };
     },
   },
   'st-regis': {
