@@ -20,11 +20,11 @@ const SHAFT = turned(rectangle(-HALF, -DEEP, HALF, DEEP), TURN);
 export function createElora(low: boolean) {
   const t = towerShell('lab:elora', 'Elora at Buckhead', ELORA_PODIUM, 2019);
   const { prism, body } = t;
-  prism(ELORA_PODIUM, -.5, PODIUM, dark, '#8f918c');
+  prism(ELORA_PODIUM, -.5, PODIUM, shade, '#8f918c');
   for (const face of edges(ELORA_PODIUM)) {
     const cols = Math.max(1, Math.round(span(face) / (low ? 12 : 4.5)));
-    strips(t, face, .4, PODIUM - 2, cols, .86, '#8fb0bd');
-    lit(t, face, .4, PODIUM - 2, cols, low ? 1 : 3, .8, '#8fb0bd', .4);
+    strips(t, face, .4, PODIUM - 2, cols, .46, '#6c8594');
+    lit(t, face, .4, PODIUM - 2, cols, low ? 1 : 3, .46, '#6c8594', .45);
   }
   bands(t, ELORA_PODIUM, PODIUM - 1.6, PODIUM, 3, 1.6, white, .35);
 

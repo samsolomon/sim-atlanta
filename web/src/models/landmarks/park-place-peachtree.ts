@@ -10,7 +10,7 @@ import {
 // docs/handoffs/lab-towers-resi.md.
 export const PARK_PLACE_HEIGHT = 128;
 const ROOF = 121.5, BASE = 6, HEAD = 108, FLOOR = 2.95;
-const concrete = '#c3bcab', slab = '#d8d4c8', glass = '#42545e', shade = '#9d9788';
+const concrete = '#c3bcab', slab = '#d8d4c8', glass = '#5d6c6f', shade = '#9d9788';
 // Four wings point diagonally from a square-ish core.
 export const PARK_PLACE_PLAN: P2[] = [
   [-30, -16.5], [-16.6, -31], [-7.3, -21.7], [7.5, -22], [15.8, -30], [29.7, -17], [22.1, -8.9], [22.8, 8.8],

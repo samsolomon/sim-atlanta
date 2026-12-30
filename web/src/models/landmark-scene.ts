@@ -30,6 +30,10 @@ interface LandmarkEntry {
   build(low: boolean): { group: Group; setNight(night: number): void };
 }
 
+/** A tower on a podium wider than it is tall keeps its width on a narrow stage. */
+const wideViews = <T extends Record<string, LandmarkView>>(views: T) =>
+  Object.fromEntries(Object.entries(views).map(([name, view]) => [name, { ...view, minAspect: 1.45 }])) as T;
+
 export const LANDMARKS = {
   'armour-shop': {
     name: 'Armour Yard repair shop',
@@ -218,7 +222,7 @@ export const LANDMARKS = {
   'elora': {
     name: 'Elora at Buckhead',
     description: 'A white slab with a pointed blade over a glass podium.',
-    views: towerViews(ELORA_HEIGHT, { bearing: 90, tilt: .15, range: 2.4 }),
+    views: towerViews(ELORA_HEIGHT, { bearing: 108, tilt: .15, range: 2.4 }),
     build: createElora,
   },
   '2828-peachtree': {
@@ -230,7 +234,7 @@ export const LANDMARKS = {
   'realm': {
     name: 'Realm',
     description: 'A glass slab between white pylons over a curved atrium at 3324 Peachtree Road.',
-    views: towerViews(REALM_HEIGHT, { bearing: 212, tilt: .2, range: 2.7 }),
+    views: wideViews(towerViews(REALM_HEIGHT, { bearing: 242, tilt: .2, range: 2.7 })),
     build: createRealm,
   },
 } satisfies Record<string, LandmarkEntry>;
