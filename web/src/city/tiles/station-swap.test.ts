@@ -24,6 +24,7 @@ it('hides the far form only once the near one is attached, and brings it back wh
   expect([...index.array]).toEqual(whole);
   expect(index.version).toBe(0);
   expect(swap.update(at(799), false)).toBe('near');    // wanted, not built yet
+  swap.commit();                                       // no detail was published
   expect([...index.array]).toEqual(whole);
   expect(swap.update(at(799), true)).toBe('near');     // built, not attached yet
   expect([...index.array]).toEqual(whole);
@@ -54,6 +55,23 @@ it('uploads only on a change, and keeps the other station and its pending upload
   expect([...index.array.slice(0, 12)]).toEqual(whole.slice(0, 12));
   expect(new Set(index.array.slice(12, 36)).size).toBe(1);
   expect([...index.array.slice(36)]).toEqual(whole.slice(36));
+});
+
+it('keeps the station hidden across a rail index handover and restores both index buffers', () => {
+  const base = batch(), original = [...base.array];
+  const swap = stationSwap('buckhead', base, 12, 24);
+  swap.update(from('buckhead', 600), true);
+  swap.commit();
+  const collapsed = [...base.array];
+  const detail = new BufferAttribute(Uint32Array.from(base.array), 1);
+  swap.rebind(detail);
+  expect([...base.array]).toEqual(original);
+  expect([...detail.array]).toEqual(collapsed);
+  swap.rebind(base);
+  expect([...detail.array]).toEqual(original);
+  expect([...base.array]).toEqual(collapsed);
+  swap.update(from('buckhead', 850), false);
+  expect([...base.array]).toEqual(original);
 });
 
 it('turns the bed over the Lenox mouth with the lawns and snow, and nothing else', () => {
