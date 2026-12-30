@@ -14,6 +14,7 @@ import { createStRegis } from './landmarks/st-regis';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
 import { towerViews } from './landmarks/tower-views';
+import { createInterContinental, INTERCONTINENTAL_HEIGHT } from './landmarks/intercontinental';
 import { createThreeAlliance, THREE_ALLIANCE_HEIGHT } from './landmarks/three-alliance';
 import { createTwoAlliance, TWO_ALLIANCE_HEIGHT } from './landmarks/two-alliance';
 import { createWaldorf, WALDORF_HEIGHT } from './landmarks/waldorf';
@@ -218,6 +219,12 @@ export const LANDMARKS = {
     description: 'The glass tower with tilted panels at 3550 Lenox Road.',
     views: towerViews(THREE_ALLIANCE_HEIGHT, { bearing: 300, tilt: .2, range: 2.4 }),
     build: createThreeAlliance,
+  },
+  'intercontinental': {
+    name: 'InterContinental Buckhead',
+    description: 'The cream hotel tower and curved ballroom wings at 3315 Peachtree.',
+    views: towerViews(INTERCONTINENTAL_HEIGHT, { bearing: 245, tilt: .7, range: 3.4 }),
+    build: createInterContinental,
   },
 } satisfies Record<string, LandmarkEntry>;
 

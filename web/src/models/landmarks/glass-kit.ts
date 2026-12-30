@@ -5,6 +5,10 @@ import { faceAt, patch, rectangle, turned, type Tower } from './tower-kit';
 /** A rectangle from (u0, v0) to (u1, v1) metres in a building's own axes, turned into east and south. */
 export const block = (turn: number, u0: number, v0: number, u1: number, v1: number): P2[] => turned(rectangle(u0, v0, u1, v1), turn);
 
+/** A `w` by `d` metre rectangle centred on (x, z) and turned `turn` degrees about its own centre. */
+export const placed = (x: number, z: number, w: number, d: number, turn: number): P2[] =>
+  turned(rectangle(-w / 2, -d / 2, w / 2, d / 2), turn).map(([px, pz]) => [px + x, pz + z]);
+
 /** Curtain wall from the material library (mullions and floor bands, no texture, no triangles). */
 export function glassPrism(t: Tower, plan: P2[], lo: number, hi: number, colour: string, roof: string,
   mullion: number, floor: number) {
