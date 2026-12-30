@@ -1,3 +1,4 @@
+import { stubGroundContext } from '../terrain/ground-canvas.node';
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { GroundGrid } from '../terrain/grid';
@@ -10,7 +11,7 @@ const bytes = (u: URL) => Uint8Array.from(readFileSync(u)).buffer;
 const ready = staged(['north-band', 'north-corner', 'midtown-south', 'east-s6']);
 
 it.skipIf(!ready)('mounts S6 on Midtown south, and unmounts it again leaving no trace', async () => {
-  const ctx: object = new Proxy(function () { }, { get: () => ctx, apply: () => ctx });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   vi.stubGlobal('fetch', async (url: string) => {
     try { return new Response(bytes(new URL(url.split('/data/')[1], data))); } catch { return new Response(null, { status: 404 }); }
@@ -72,7 +73,7 @@ it.skipIf(!ready)('mounts S6 on Midtown south, and unmounts it again leaving no 
 const s7Ready = staged(['north-band', 'north-corner', 'midtown-south', 'east-s7']);
 
 it.skipIf(!s7Ready)('mounts S7 on the north band, opening its second join to Midtown south and closing it when that leaves', async () => {
-  const ctx: object = new Proxy(function () { }, { get: () => ctx, apply: () => ctx });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   vi.stubGlobal('fetch', async (url: string) => {
     try { return new Response(bytes(new URL(url.split('/data/')[1], data))); } catch { return new Response(null, { status: 404 }); }
@@ -109,7 +110,7 @@ it.skipIf(!s7Ready)('mounts S7 on the north band, opening its second join to Mid
 const freeReady = staged(['east-s1', 'east-s11']);
 
 it.skipIf(!freeReady)('mounts S1 and S11 with no parent: the joining edge stays a wall, and it unmounts clean', async () => {
-  const ctx: object = new Proxy(function () { }, { get: () => ctx, apply: () => ctx });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   vi.stubGlobal('fetch', async (url: string) => {
     try { return new Response(bytes(new URL(url.split('/data/')[1], data))); } catch { return new Response(null, { status: 404 }); }
@@ -141,7 +142,7 @@ const s5Ready = staged(['north-band', 'north-corner', 'midtown-south', 'midtown-
 
 it.skipIf(!s5Ready)("mounts S5 with Park Tavern's ground spill on its board", async () => {
   const gradient = { addColorStop() {} };
-  const ctx: object = new Proxy(function () { }, { get: (_t, key) => key === 'createRadialGradient' ? () => gradient : ctx, apply: () => ctx });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   vi.stubGlobal('fetch', async (url: string) => {
     try { return new Response(bytes(new URL(url.split('/data/')[1], data))); } catch { return new Response(null, { status: 404 }); }

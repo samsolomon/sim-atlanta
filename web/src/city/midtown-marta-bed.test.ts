@@ -1,3 +1,4 @@
+import { stubGroundContext } from '../terrain/ground-canvas.node';
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { brookwoodGrid } from './brookwood';
@@ -24,7 +25,7 @@ const read = (name: string) =>
 // The North Line guideway owns one designed profile from the portal to the north
 // edge. Check it against the rendered terrain the way City mounts the row.
 it.each(['low', 'high'] as const)('keeps the North Line guideway on its terrain and over its roads on %s', { timeout: 60000 }, (quality) => {
-  const ctx = new Proxy({}, { get: () => () => {} });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx, width: 1, height: 1 }) });
   const manifest = JSON.parse(read('ground.json').toString());
   const grid = brookwoodGrid(manifest, midtownConnectorGround(manifest, Uint8Array.from(read('ground.i16')).buffer));
@@ -162,7 +163,7 @@ it.each(['low', 'high'] as const)('keeps the North Line guideway on its terrain 
 // footprint (both tubes to their outer wall faces, from 1 m outside the face to 12 m
 // in) the rendered ground must be cut away, below the floor slab, or above the roof.
 it.each(['low', 'high'] as const)('leaves no terrain inside the North Line portal tubes on %s', { timeout: 60000 }, (quality) => {
-  const ctx = new Proxy({}, { get: () => () => {} });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx, width: 1, height: 1 }) });
   const manifest = JSON.parse(read('ground.json').toString());
   const grid = brookwoodGrid(manifest, midtownConnectorGround(manifest, Uint8Array.from(read('ground.i16')).buffer));
