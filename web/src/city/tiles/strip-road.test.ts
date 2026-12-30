@@ -200,7 +200,8 @@ describe('the plain I-85 deck',()=>{
     expect(read(128+33)).toEqual([-345,16]);
     expect(read(37)).toEqual([523,20]);
     expect(read(1)).toEqual([700,24]);
-    for(const green of [0,18,24,25,32,41]) expect(read(green)).toEqual([1-LANE_MIDDLE,28]);
+    expect(read(18)).toEqual([0,24]);
+    for(const green of [0,146,24,25,32,41]) expect(read(green)).toEqual([1-LANE_MIDDLE,28]);
   });
   it('rejects a deck longer than its list',()=>{
     expect(()=>roadCost({...spec,runs:[{...spec.runs[0]!,plain:9},spec.runs[1]!]})).toThrow();

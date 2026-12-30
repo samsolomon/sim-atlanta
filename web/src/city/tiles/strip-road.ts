@@ -13,15 +13,16 @@ export interface RoadPacket extends Packet {
 }
 
 /** The plain deck's top carries lane positions in place of its colour: red 23; green the lanes in quarters, 1 to 17 for
- * three to seven and 33 to 40 for one to under three, plus 128 on the median side; blue half metres along since a dash began. No road colour has red 23 with such a green:
+ * three to seven and 33 to 40 for one to under three, plus 128 on the median side. Code 18 is the centre of three lanes at the GA 13 seam. Blue half metres along since a dash began. No road colour has red 23 with such a green:
  * asphalt has 24. The shared shader draws the lines from them (materials/facade.ts, LANE_MIDDLE), for no triangles. */
 function lanes(color: Uint8Array, style: Int8Array, base: Int16Array) {
   for (let i=0; i<style.length; i++) {
     const [red,mark,along] = [color[3*i],color[3*i+1],color[3*i+2]];
     const code = mark&127, few = code>=33 && code<=40;
-    if (red!==23 || !few && (code<1 || code>17)) continue;
+    const centre = mark===18;
+    if (red!==23 || !centre && !few && (code<1 || code>17)) continue;
     // From three lanes: less than none for one and two.
-    const quarters = code-(few ? 41 : 1), half = 100*((3+quarters/4)*LANE_WIDTH/2+LANE_SHOULDER);
+    const quarters = centre ? 0 : code-(few ? 41 : 1), half = centre ? 0 : 100*((3+quarters/4)*LANE_WIDTH/2+LANE_SHOULDER);
     base[i] = LANE_MIDDLE+Math.round(mark&128 ? -half : half);
     style[i] = along-128;
     color.set([23,24,LANE_BLUE+quarters],3*i);
