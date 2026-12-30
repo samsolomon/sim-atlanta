@@ -1,3 +1,4 @@
+import { FollowHold } from './follow-hold';
 import { cullRowBatches } from '../square-board/brookwood-cull';
 import { StripOpening } from './tiles/opening';
 import { StripCamera, type StripHost } from './strip-camera';
@@ -2308,6 +2309,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   const adapter: StripHost | undefined = __CITY_STRIP__ ? bridge ?? (window as Window & { strip?: StripHost }).strip : undefined;
   const stripCamera = __CITY_STRIP__ && adapter && (!adapter.scene || adapter.scene === scene) ? new StripCamera(adapter) : undefined;
+  const followHold = new FollowHold();
+  const inR16 = (p: { x: number; z: number }) => {
+    const r = square?.boardBounds.r16;
+    return !!r && p.z >= r.minZ && p.z <= r.maxZ && p.x >= r.minX && p.x <= r.maxX;
+  };
   const onFarR16 = (x: number, z: number) => {
     const r = square?.boardBounds.r16;
     return stripCamera && r && z >= r.minZ && z <= r.maxZ && x >= r.minX && x <= r.maxX && eastFar?.shows('r16');
@@ -3408,7 +3414,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // Per mounted area, so a failed row counts as off the board. A row still on its way to the
       // vehicle keeps the trip, as the east board does.
       const rects = Array.from(mosaic.areas.values(), a => a.bounds);
-      followBounds = p => rects.some(r => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ) || mosaic.pending(p);
+      followBounds = p => rects.some(r => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ) || mosaic.pending(p) ||
+        (!!options.follow?.framingRequested && inR16(p) && !mosaic.rowFailed('r16'));
       if (__CITY_STRIP__ && stripCamera) {
         const mounted = followBounds;
         followBounds = p => mounted(p) || stripCamera.contains(p) || !!onFarR16(p.x, p.z);
@@ -3418,7 +3425,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (!eastFailed && !eastRailFailed && !eastRail && (eastLoading || east)) followBounds = { ...b, maxX: eastBounds.maxX };
     }
     const frameFromPreset = options.follow?.framingRequested;
-    const focus = waitForStrip ? undefined : options.follow?.frame(fix, followBounds, ts, !!motionPreference?.matches, controls.target);
+    let focus = waitForStrip ? undefined : options.follow?.frame(fix, followBounds, ts, !!motionPreference?.matches, controls.target);
+    if (!options.follow?.active) followHold.reset();
+    else if (focus && mosaic) {
+      // A pending car is a valid Follow fix, but its ground may still be
+      // missing. Never pass that aim to the nearest-edge orbit clamp.
+      const point = inR16(focus) ? pointOnBoard(focus.x, focus.z) : focus;
+      const waiting = point.x !== focus.x || point.z !== focus.z;
+      focus = followHold.frame(controls.target, focus, ts, sceneTime, waiting, !!frameFromPreset, options.follow);
+    }
     if (focus) {
       glideTo = null;
       // An area that finishes loading must not pull the camera back to a remembered point.

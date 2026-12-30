@@ -48,15 +48,20 @@ const page = `
       jump('${at(33)}');
       await until('R16 to be asked for', held, 20000);
       seen.askedShortOfTheRow = !r16() && status() === 'following';
+      await frames(30);
+      const target = window.__cityDev.controls.target;
+      const before = target.clone();
       jump('${at(55)}');
       // Frames for the follow to judge the new position, and time for the card to say so.
       await frames(30);
       await new Promise(r => setTimeout(r, 1500));
       seen.insideWhileLoading = { mounted: r16(), status: status() };
+      seen.held = target.distanceTo(before) < 1;
       await fetch('/__release');
       await until('R16 to mount', r16, 40000);
       await frames(30);
       seen.afterMount = status();
+      seen.paced = target.z < before.z && target.z > -5700;
     } catch (e) { seen.error = String(e); }
     await fetch('/__follow-result', { method: 'POST', body: JSON.stringify(seen) });
   }
@@ -112,6 +117,7 @@ it.skipIf(!chrome || !staged)('keeps following a train that crosses into R16 whi
       movingWhileFollowing: true,
       askedShortOfTheRow: true,
       insideWhileLoading: { mounted: false, status: 'following' },
+      held: true, paced: true,
       afterMount: 'following',
     });
   } finally {

@@ -1,0 +1,45 @@
+import { expect, it } from 'vitest';
+import { VehicleFollow } from './vehicle-follow';
+import { FollowHold } from './follow-hold';
+
+const train = { kind:'train', id:'gold', pathId:'north', tier:'scheduled' } as const;
+const camera = { x:865.968, z:-5700 }, aim = { x:912.928, z:-5844.547 };
+
+it.each([1, 30])('closes the gap at %sx without exceeding 48 m per clock second', speed => {
+  const gate = new FollowHold(), follow = new VehicleFollow();
+  expect(gate.frame(camera, aim, 0, 0, true, false, follow)).toBeUndefined();
+  let current = camera;
+  for (let t = 16; t < 15000; t += 16) {
+    const goal = { x:aim.x, z:aim.z - .025 * t * speed };
+    const next = gate.frame(current, goal, t, t * speed, false, false, follow)!;
+    expect(Math.hypot(next.x - current.x, next.z - current.z)).toBeLessThanOrEqual(.76801 * speed);
+    if (next === goal) return;
+    current = next;
+  }
+  throw Error('Camera never caught up');
+});
+
+it('preserves an explicit reduced-motion preset and releases a stopped Follow', () => {
+  const gate = new FollowHold(), follow = new VehicleFollow();
+  follow.start(train);
+  const fix = { ...train, ...aim, cars:[aim], hidden:null };
+  expect(follow.frame(fix, () => true, 0, true)).toEqual(aim);
+  expect(follow.framingRequested).toBe(false);
+  expect(gate.frame(camera, aim, 0, 0, true, true, follow)).toBeUndefined();
+  expect(follow.framingRequested).toBe(true);
+  expect(gate.frame(camera, aim, 100, 100, false, true, follow)).toBe(aim);
+  gate.frame(camera, aim, 200, 200, true, false, follow);
+  follow.stop();
+  gate.reset();
+  expect(gate.frame(camera, aim, 201, 201, false, false, follow)).toBe(aim);
+});
+
+it('holds while pending, ends on an unavailable row and never issues a catch-up move', () => {
+  const gate = new FollowHold(), follow = new VehicleFollow();
+  follow.start(train);
+  expect(gate.frame(camera, aim, 0, 0, true, false, follow)).toBeUndefined();
+  expect(gate.frame(camera, aim, 30000, 30000, true, false, follow)).toBeUndefined();
+  expect(follow.active).toBe(true);
+  follow.frame({ ...train, ...aim, cars:[], hidden:null }, () => false, 30001, false);
+  expect(follow.phase).toBe('outside');
+});

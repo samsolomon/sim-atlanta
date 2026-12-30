@@ -291,6 +291,8 @@ export class SquareMosaic {
   /** When `seek` last ran: a follow calls it as it goes, so a stale seek is a follow that ended. */
   private soughtAt = -Infinity;
   /** True while a sought vehicle stands in a row that a load under way can still deliver. */
+  rowFailed(id: Board) { return this.failed.has(id); }
+
   pending(p: Point) {
     const s = this.seeking;
     if (!s) return false;
