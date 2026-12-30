@@ -128,7 +128,7 @@ export function createVillageNorth(low: boolean) {
   const t = shell('village-north', 'Buckhead Village · north block', at(NORTH.podium), 3035);
   block(t, low, at(NORTH.podium), { lo: 0, hi: 13, shop: 6.5, storey: 5.5, bay: low ? 9 : 6, roof: ROOF, lit: .45 });
   for (const bar of NORTH.bars) block(t, low, at(bar), { lo: 13, hi: 30, shop: 0, storey: 3.3, bay: 4.4, roof: ROOF_LIGHT, lit: .3 });
-  block(t, low, at(NORTH.wing), { lo: 13, hi: 28, shop: 0, storey: 3.4, bay: 4.2, roof: ROOF, lit: .25, wall: CREAM_DEEP });
+  block(t, low, at(NORTH.wing), { lo: 0, hi: 28, shop: 6.5, storey: 3.4, bay: 4.2, roof: ROOF, lit: .25, wall: CREAM_DEEP });
   const [[x, z]] = at([[20, 129.8]]);
   corner(t, low, x, z);
   if (!low) {
@@ -206,6 +206,6 @@ function far(name: string, origin: Origin, parts: [P2[], number, number][]) {
   group.add(mesh);
   return group;
 }
-export const createVillageNorthFar = () => far('Village north', 'north', [[NORTH.podium, 0, 13], ...NORTH.bars.map(p => [p, 13, 30] as [P2[], number, number]), [NORTH.wing, 13, 28]]);
+export const createVillageNorthFar = () => far('Village north', 'north', [[NORTH.podium, 0, 13], ...NORTH.bars.map(p => [p, 13, 30] as [P2[], number, number]), [NORTH.wing, 0, 28]]);
 export const createVillageSouthFar = () => far('Village south', 'south', [[SOUTH.base, 0, 7], ...SOUTH.upper.map(p => [p, 7, 13] as [P2[], number, number]), [SOUTH.west, 0, 9]]);
 export const createVillagePeachtreeFar = () => far('Village Peachtree shops', 'peachtree', PEACHTREE.map((p, i) => [p, 0, i ? 8 : 9] as [P2[], number, number]));
