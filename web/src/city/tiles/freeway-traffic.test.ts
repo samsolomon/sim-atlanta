@@ -1,10 +1,11 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { Line } from '../../vignette/geom';
 import { RoadTraffic, slotsFor } from '../road-traffic';
 import { freewayPlan, shareMainlines } from './freeway-traffic';
 import paths from './freeway-paths.json';
 import { streetBounds, streetCost } from './street';
 import { groundPlan } from './ground-traffic';
-import { Vector3 } from 'three';
+import { ShaderLib, Vector3 } from 'three';
 import type { TerrainCity } from '../../terrain/transport-data';
 import type { InstancedMesh } from 'three';
 
@@ -104,6 +105,52 @@ it('runs more traffic in the morning rush than overnight',()=>{
   try {expect(count(7)).toBeGreaterThan(count(2));} finally {layer.dispose();}
 });
 
+it('enables the freeway shader on shared and dedicated mainlines only',()=>{
+  vi.stubGlobal('__CITY_STRIP__',true);
+  try {
+    const weekday=Array(24).fill(.05774);
+    const ground=groundPlan('high',source);
+    const shared=shareMainlines(ground,plan);
+    for (const [street,fleet,expected] of [
+      [shared.midtown,'midtown',true], [plan,'connector',true], [ground,'midtown',false],
+    ] as const) {
+      const layer=new RoadTraffic({quality:'high',fleet,street,hourly:{weekday,weekend:weekday},
+        roadHeight:()=>0,city:{bounds:streetBounds} as TerrainCity},[],0,1,'fixture');
+      try {
+        const mesh=(layer.group.children as InstancedMesh[]).find(m=>m.geometry.hasAttribute('tripOpacity'))!;
+        const material=mesh.material as import('three').Material;
+        const shader={...ShaderLib.lambert,uniforms:{} as Record<string,{value:unknown}>};
+        material.onBeforeCompile(shader as never,null as never);
+        expect(shader.uniforms.uFreeway.value).toBe(expected);
+      } finally {layer.dispose();}
+    }
+  } finally {vi.unstubAllGlobals();}
+});
+
+it('keeps ink on the only visible arterial during its 12 m trip-end fade in a shared batch',()=>{
+  const line=new Line([[1850,-6700],[2350,-6700]]);
+  const road={name:'Test',cls:'primary',pts:line.pts,bridge:false,tunnel:false};
+  const arterial={line,roads:[road],speedMps:10,truckShare:0,dailyFlow:18000,fadeEndM:12};
+  const street=shareMainlines({...source,courses:[arterial],seed:61924,ratio:.08},plan).midtown;
+  const weekday=Array(24).fill(.05774);
+  const layer=new RoadTraffic({quality:'high',fleet:'midtown',street,hourly:{weekday,weekend:weekday},
+    roadHeight:()=>0,city:{bounds:streetBounds} as TerrainCity},[],0,1,'fixture');
+  try {
+    const stock=(layer as unknown as {slots:ReturnType<typeof slotsFor>}).slots;
+    for (const s of stock) s.threshold=1;
+    const car=stock.find(s=>s.lane===arterial)!;
+    car.threshold=0;
+    car.phase=line.length-8;
+    layer.update(Date.UTC(2026,0,1),0);
+    expect(layer.visibleCars).toBe(1);
+    const mesh=(layer.group.children as InstancedMesh[]).find(m=>m.count)!;
+    expect(mesh.instanceMatrix.array[12]).toBeCloseTo(2342);
+    const opacity=mesh.geometry.getAttribute('tripOpacity').getX(0);
+    expect(opacity).toBeGreaterThan(-1);
+    expect(opacity).toBeLessThan(0);
+  } finally {layer.dispose();}
+});
+
 it('fits the joint High handover with all body batches and both distances',()=>{
   const weekday=Array(24).fill(.05774);
   const opts={quality:'high' as const,hourly:{weekday,weekend:weekday},roadHeight:()=>0,
@@ -165,10 +212,10 @@ it.each([false,true])('hands off only the passenger share on a drawn East S1 dec
   const stock=layers.flatMap(l=>(l as unknown as {slots:ReturnType<typeof slotsFor>}).slots);
   const hostCar=stock.find(s=>s.lane===host && s.kind==='sedan')!;
   const replacement=stock.find(s=>s.lane===lane)!;
-  function opacity(car:typeof hostCar) {
+  function opacity(car:typeof hostCar, at=line.cum[i]) {
     for(const s of stock) s.threshold=1;
     car.threshold=0;
-    car.phase=line.cum[i];
+    car.phase=at;
     for (const l of layers) l.update(Date.UTC(2026,0,1),1);
     const mesh=layers.flatMap(l=>l.group.children as InstancedMesh[]).find(m=>m.count && !m.name.startsWith('Signal'));
     if (mesh && car===replacement) expect(mesh.instanceMatrix.array[13]).toBeGreaterThan(-75);
@@ -181,6 +228,20 @@ it.each([false,true])('hands off only the passenger share on a drawn East S1 dec
     expect(opacity(hostCar)).toBeCloseTo(.5);
     expect(opacity(replacement)).toBeCloseTo(.5);
     focus.x=1850;focus.z=-6380;
+    // The Connector keeps its own 18 m trip-end fade. Both fleets
+    // must still draw through the old x=1820 passenger cutoff.
+    host.fadeStartM=18;
+    const truck=stock.find(s=>s.lane===host && s.kind==='box')!;
+    for (const car of [truck,hostCar]) {
+      const early=opacity(car,10);
+      expect(early).toBeGreaterThan(0);
+      expect(early).toBeLessThan(.5);
+    }
+    for (const at of [17,25]) {
+      expect(opacity(hostCar,at)).toBeGreaterThan(.5);
+      expect(opacity(replacement,at)).toBeGreaterThan(0);
+      expect(opacity(replacement,at)).toBeLessThan(.3);
+    }
     if (shared) {
       ready=false;
       expect(opacity(hostCar)).toBe(1);

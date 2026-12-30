@@ -199,6 +199,15 @@ describe('applySkyLook', () => {
     expect(shader.fragmentShader.match(/uniform float uLift/g)).toHaveLength(1);
   });
 
+  it('resolves freeway paint marks to opaque canvas pixels when ink is skipped', () => {
+    for (const output of [false, true]) {
+      expect(gradeShader({output, opaque:true}).fragmentShader)
+        .toContain('gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);');
+      expect(gradeShader({output}).fragmentShader)
+        .toContain('gl_FragColor = vec4(clamp(c, 0.0, 1.0), src.a);');
+    }
+  });
+
   it('lifts saturation and mid contrast in the grade, both by uLift', () => {
     // The shader can't run here, so hold its two additions to the colour, each zero when uLift is.
     const glsl = gradeShader().fragmentShader;
