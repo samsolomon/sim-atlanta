@@ -9,6 +9,7 @@ import plistlib
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -112,7 +113,8 @@ class StrandedWorkTest(unittest.TestCase):
         self.assertNotIn("private contents", saved)
         self.assertEqual(self.baseline.stat().st_mode & 0o777, 0o600)
 
-        summary = "4 older items in the baseline dated 2026-12-30 · 0 resolved"
+        date = datetime.fromtimestamp(NOW).date().isoformat()
+        summary = f"4 older items in the baseline dated {date} · 0 resolved"
         self.assertEqual(self.run_audit(), (0, summary + "\n", ""))
         self.assertEqual(self.last_run()["baseline"], summary)
         self.assertIn(summary, self.run_audit("--status")[1])
@@ -139,7 +141,8 @@ class StrandedWorkTest(unittest.TestCase):
         self.assertIn(f"main {head[:9]}", out)
         self.assertIn("    stale.txt\n", out)
         self.assertNotIn("finished", out)
-        self.assertIn("0 older items in the baseline dated 2026-12-30 · 1 resolved", out)
+        date = datetime.fromtimestamp(NOW).date().isoformat()
+        self.assertIn(f"0 older items in the baseline dated {date} · 1 resolved", out)
         self.assertEqual(self.last_run()["findings"], 2)
 
     def test_seed_excludes_globs_and_requires_force_to_replace(self):
@@ -183,6 +186,28 @@ class StrandedWorkTest(unittest.TestCase):
         self.assertIn(f"main {head[:9]}", out)
         self.assertIn(self.no_baseline, out)
         self.assertEqual(self.last_run()["findings"], 1)
+
+    def test_early_failure_with_existing_baseline_is_logged_as_unread(self):
+        self.commit("local.txt", "unpushed")
+        self.assertEqual(self.run_audit("--seed-baseline")[0], 0)
+        with patch.dict(os.environ, {"SIM_ATLANTA_STRANDED_GIT": str(self.directory / "missing-git")}):
+            code, out, err = self.run_audit()
+        self.assertEqual((code, out), (2, "baseline not read\n"))
+        self.assertIn("git or gh executable is missing", err)
+        self.assertEqual(self.last_run()["baseline"], "baseline not read")
+        self.assertIn("baseline not read\n", self.run_audit("--status")[1])
+
+    def test_seed_uses_local_date_when_utc_is_already_tomorrow(self):
+        evening = datetime(2026, 12, 31, 1, tzinfo=timezone.utc).timestamp()
+        try:
+            with patch.dict(os.environ, {"TZ": "America/New_York"}):
+                time.tzset()
+                code, out, err = self.run_audit("--seed-baseline", now=evening)
+        finally:
+            time.tzset()
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("0 older items in the baseline dated 2026-12-30", out)
+        self.assertEqual(json.loads(self.baseline.read_text())["created"], "2026-12-30")
 
     def test_unpushed_local_branch_and_detached_worktree(self):
         head = self.commit("local.txt", "unpushed")
@@ -349,7 +374,7 @@ class StrandedWorkTest(unittest.TestCase):
         self.assertIn("gh pr list (open) timed out", err)
         with patch.object(audit.time, "monotonic", side_effect=[0, audit.CHECK_TIMEOUT]):
             code, out, err = self.run_audit()
-        self.assertEqual((code, out), (2, "0 older items in the baseline dated none\n"))
+        self.assertEqual((code, out), (2, "baseline not read\n"))
         self.assertIn("git worktree timed out (check deadline)", err)
 
     def test_configured_prune_does_not_delete_remote_tracking_refs(self):

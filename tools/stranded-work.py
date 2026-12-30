@@ -364,7 +364,7 @@ class Baseline:
         self.seed = seed
         self.force = force
         self.exclusions = exclusions
-        self.date = "none"
+        self.date = None
         self.known = {category: {} for category in BASELINE_KEYS}
         self.seen = {category: set() for category in BASELINE_KEYS}
         self.matched = 0
@@ -400,7 +400,7 @@ class Baseline:
                 known[category] = records
             self.date, self.known = date, known
         except FileNotFoundError:
-            return
+            self.date = "none"
         except (OSError, ValueError, KeyError, TypeError) as error:
             raise CheckError("unreadable or invalid baseline") from error
 
@@ -420,7 +420,7 @@ class Baseline:
         return True
 
     def write(self, now):
-        date = datetime.fromtimestamp(now, timezone.utc).date().isoformat()
+        date = datetime.fromtimestamp(now).date().isoformat()
         data = {"version": 1, "created": date}
         for category, items in self.known.items():
             data[category] = [[*key, value] for key, value in sorted(items.items())]
@@ -437,6 +437,8 @@ class Baseline:
         ))
 
     def summary(self, completed):
+        if self.date is None:
+            return "baseline not read"
         line = f"{self.matched} older items in the baseline dated {self.date}"
         if completed:
             resolved = sum(len(items.keys() - self.seen[category]) for category, items in self.known.items())
