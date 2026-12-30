@@ -262,7 +262,7 @@ it('keeps the sharp pair under pressure and restores corner paint without camera
     rt.selection.release('busy');
     await vi.waitFor(()=>expect(rt.selection.total()).toEqual(full),{timeout:2500});
     expect(rt.deferredPaint).toBeUndefined();
-    expect(bridge.missed).toBe(false);
+    expect(rt.railAreas.size).toBe(2);
   } finally { bridge.dispose(); }
 });
 
