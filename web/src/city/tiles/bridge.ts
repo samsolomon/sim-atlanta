@@ -20,7 +20,7 @@ import { stripLandmarks } from './strip-landmarks';
 import { StripLandmark } from './strip-landmark';
 import { StreetHeight, streetHeight } from './street-height';
 import { reserveStreet, streetCost, type StreetPlan } from './street';
-import { westDeckBytes, westDeckTriangles } from '../i85-west';
+import { savedWestBytes, savedWestTriangles, westDeckBytes, westDeckTriangles } from '../i85-west';
 import { readRim } from './rim';
 import { trace } from './trace';
 
@@ -52,8 +52,8 @@ export function sharedCost(look: Look, tier: Tier) {
   // and instance records. The full models already belong to the host.
   // Extra 360 KiB for the larger way with half-float colours, plus
   // staging, lamp ranges and berth anchors within a 512 KiB reservation.
-  return cost(westDeckBytes + (792+512)*1024 + pending + 901*4 + 4*rim*(32+6) + c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
-    (tier === 'low' ? lowRailTriangles : railTriangles) + rim + c.triangles! + largest('triangles') + 150024 + westDeckTriangles,
+  return cost(westDeckBytes - (tier === 'low' ? savedWestBytes : 0) + (792+512)*1024 + pending + 901*4 + 4*rim*(32+6) + c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
+    (tier === 'low' ? lowRailTriangles : railTriangles) + rim + c.triangles! + largest('triangles') + 150024 + westDeckTriangles - (tier === 'low' ? savedWestTriangles : 0),
     c.separateDraws! + 2 + 32 + 1 + 3 + 2 + 2);
 }
 
