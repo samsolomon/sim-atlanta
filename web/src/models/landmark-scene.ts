@@ -14,6 +14,7 @@ import { createStRegis } from './landmarks/st-regis';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
 import { towerViews } from './landmarks/tower-views';
+import { createThreeAlliance, THREE_ALLIANCE_HEIGHT } from './landmarks/three-alliance';
 import { createTwoAlliance, TWO_ALLIANCE_HEIGHT } from './landmarks/two-alliance';
 import { createWaldorf, WALDORF_HEIGHT } from './landmarks/waldorf';
 
@@ -211,6 +212,12 @@ export const LANDMARKS = {
     description: 'Twin glass slabs and a curved blade at 3560 Lenox Road.',
     views: towerViews(TWO_ALLIANCE_HEIGHT, { bearing: 355, tilt: .2, range: 2.4 }),
     build: createTwoAlliance,
+  },
+  'three-alliance': {
+    name: 'Three Alliance Center',
+    description: 'The glass tower with tilted panels at 3550 Lenox Road.',
+    views: towerViews(THREE_ALLIANCE_HEIGHT, { bearing: 300, tilt: .2, range: 2.4 }),
+    build: createThreeAlliance,
   },
 } satisfies Record<string, LandmarkEntry>;
 
