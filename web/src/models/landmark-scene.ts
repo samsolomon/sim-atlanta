@@ -14,6 +14,7 @@ import { createStRegis } from './landmarks/st-regis';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
 import { towerViews } from './landmarks/tower-views';
+import { createSalesforceTower, SALESFORCE_TOWER_HEIGHT } from './landmarks/salesforce-tower';
 import { createWhitley, WHITLEY_HEIGHT } from './landmarks/whitley';
 import { createInterContinental, INTERCONTINENTAL_HEIGHT } from './landmarks/intercontinental';
 import { createThreeAlliance, THREE_ALLIANCE_HEIGHT } from './landmarks/three-alliance';
@@ -232,6 +233,12 @@ export const LANDMARKS = {
     description: 'The saw-toothed brown hotel slab at 3434 Peachtree, once the Ritz-Carlton.',
     views: towerViews(WHITLEY_HEIGHT, { bearing: 265, tilt: .45, range: 3.1 }),
     build: createWhitley,
+  },
+  'salesforce-tower': {
+    name: 'Salesforce Tower',
+    description: 'The dark banded wedge with a sloped crown at 950 East Paces Ferry.',
+    views: towerViews(SALESFORCE_TOWER_HEIGHT, { bearing: 210, tilt: .4, range: 2.4 }),
+    build: createSalesforceTower,
   },
 } satisfies Record<string, LandmarkEntry>;
 
