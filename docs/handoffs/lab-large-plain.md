@@ -3,6 +3,12 @@
 Model Lab only, 30 December 2026. Nothing is placed in City, the strip or any bake. Branch
 `samsolomon/lab-large-plain`. No PR opened. All five buildings are built.
 
+**Duplicate: take one Salesforce Tower, not both.** `samsolomon/lab-towers-office` has modelled the same
+building (OSM way 536676279) under its older name, Atlanta Plaza, in `buckhead-offices.ts`. This branch's
+`salesforce-tower` was found to overlap only after it was built. The other four here were not found on the
+other lab branches searched (`lab-towers-more`, `-office`, `-resi`, `lab-atlantic-rest` and the local `lab-*`
+worktrees). `lab-towers-more` has One Alliance Center, named below as next in line.
+
 ## Survey
 
 Ranked from the Buckhead building archive the strip bakes from (Overture) by footprint × height, a stand-in
