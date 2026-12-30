@@ -6,18 +6,20 @@ These findings predate the Lab. I compared the [enabled audit](../ground.json) w
 
 [Exact site coordinates, layer paths and depths](ground/sites.json) · [Camera strings, eye, target and ray intersections](ground/ground.jsonl)
 
-The off build uses City’s normal board and orbit clamp. Each link is a 1440 × 900 still on 20 November 2026 at 14:00 Atlanta time. Append `,0,20,150` or `,115,50,150` to x,z for the two bearings and tilts, both at minimum orbit. The camera held each target for 65 frames. The centre ray is supporting evidence only, as it skips instanced meshes and cannot account for texture alpha or all drawn layers. The observations cover the listed worst cells and angles, not every one of the sampled points.
+stills kept on the Studio in the lab-placement-stills reports folder
 
-| Layer and board | x, z (m) | Depth (cm) | Low | High |
-|---|---|---:|---|---|
-| streets:asphalt · north-corner | `1157.632374,-699.973076` | 223.78 | [20°](ground/street-low-20.webp) · [50°](ground/street-low-50.webp) | [20°](ground/street-high-20.webp) · [50°](ground/street-high-50.webp) |
-| bridge approaches · downtown | `687.442839,634.977849` | 15.88 | [20°](ground/bridge-low-20.webp) · [50°](ground/bridge-low-50.webp) | [20°](ground/bridge-high-20.webp) · [50°](ground/bridge-high-50.webp) |
-| landscape primitives:mulch · brookwood-south | `1529.264330,-4899.972242` | 134.84 | [20°](ground/mulch-low-20.webp) · [50°](ground/mulch-low-50.webp) | [20°](ground/mulch-high-20.webp) · [50°](ground/mulch-high-50.webp) |
-| landscape primitives · brookwood-south | `1135.123352,-4610.138284` | 21.68 | [20°](ground/land-low-20.webp) · [50°](ground/land-low-50.webp) | [20°](ground/land-high-20.webp) · [50°](ground/land-high-50.webp) |
-| rail ballast · downtown | `-560.310399,-775.008079` | 14.84 | [20°](ground/ballast-low-20.webp) · [50°](ground/ballast-low-50.webp) | [20°](ground/ballast-high-20.webp) · [50°](ground/ballast-high-50.webp) |
-| rail ballast · king | `1585.040206,414.963486` | 4.80 | [20°](ground/king-low-20.webp) · [50°](ground/king-low-50.webp) | [20°](ground/king-high-20.webp) · [50°](ground/king-high-50.webp) |
-| ground cover · midtown-upper | `595.927358,-4010.918357` | 3.08 | [20°](ground/cover-low-20.webp) · [50°](ground/cover-low-50.webp) | [20°](ground/cover-high-20.webp) · [50°](ground/cover-high-50.webp) |
-| curated landscape · downtown | `-856.497912,-1043.502088` | 21.88 | [20°](ground/curated-low-20.webp) · [50°](ground/curated-low-50.webp) | [20°](ground/curated-high-20.webp) · [50°](ground/curated-high-50.webp) |
+The off build uses City’s normal board and orbit clamp. Each archived view is a 1440 × 900 still on 20 November 2026 at 14:00 Atlanta time. Append `,0,20,150` or `,115,50,150` to x,z for the two bearings and tilts, both at minimum orbit. The camera held each target for 65 frames. The centre ray is supporting evidence only, as it skips instanced meshes and cannot account for texture alpha or all drawn layers. The observations cover the listed worst cells and angles, not every one of the sampled points.
+
+| Layer and board | x, z (m) | Depth (cm) |
+|---|---|---:|
+| streets:asphalt · north-corner | `1157.632374,-699.973076` | 223.78 |
+| bridge approaches · downtown | `687.442839,634.977849` | 15.88 |
+| landscape primitives:mulch · brookwood-south | `1529.264330,-4899.972242` | 134.84 |
+| landscape primitives · brookwood-south | `1135.123352,-4610.138284` | 21.68 |
+| rail ballast · downtown | `-560.310399,-775.008079` | 14.84 |
+| rail ballast · king | `1585.040206,414.963486` | 4.80 |
+| ground cover · midtown-upper | `595.927358,-4010.918357` | 3.08 |
+| curated landscape · downtown | `-856.497912,-1043.502088` | 21.88 |
 
 ## Findings and proposed owners
 

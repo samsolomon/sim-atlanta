@@ -2,22 +2,26 @@
 
 [Night comparisons, opening fit and ground checks](review/README.md) · [Placement and costs](../../handoffs/lab-placement.md) · [Camera strings, clocks and admission tickets](cameras.jsonl)
 
+[Day contact sheet](day-contact.webp) · [Night before and after](night-before-after.webp)
+
+stills kept on the Studio in the lab-placement-stills reports folder
+
 City, clear weather, 1440 × 900. Day at 14:02 and night at 22:02 Atlanta time on 30 March 2027. In a camera-test build with the trial enabled, use `/?view=city&east=1&clean&weather=clear&speed=0.001&q=high&t=2027-03-30T18:02:22Z&cam=` followed by the five numbers below. For night use `2027-03-31T02:02:22Z`. The close views are at 150 m. The last three are the opening camera positions. Ansley backs out to 2,400 m on Low.
 
-| Site | Day and night camera | Detail camera | High | Low |
-|---|---|---|---|---|
-| salesforce-tower | `3217,-10396,22,48,600` | `3190,-10329,22,65,150` | [day](salesforce-tower-high-day.webp) · [night](salesforce-tower-high-night.webp) · [close](salesforce-tower-high-close.webp) | [day](salesforce-tower-low-day.webp) · [night](salesforce-tower-low-night.webp) · [close](salesforce-tower-low-close.webp) |
-| elora | `2263,-10612,350,48,600` | `2276,-10539,285,59,150` | [day](elora-high-day.webp) · [night](elora-high-night.webp) · [close](elora-high-close.webp) | [day](elora-low-day.webp) · [night](elora-low-night.webp) · [close](elora-low-close.webp) |
-| 2828-peachtree | `519,-8845,307,48,600` | `576,-8801,307,65,150` | [day](2828-peachtree-high-day.webp) · [night](2828-peachtree-high-night.webp) · [close](2828-peachtree-high-close.webp) | [day](2828-peachtree-low-day.webp) · [night](2828-peachtree-low-night.webp) · [close](2828-peachtree-low-close.webp) |
-| park-place-peachtree | `248,-8155,250,48,600` | `316,-8179,250,65,150` | [day](park-place-peachtree-high-day.webp) · [night](park-place-peachtree-high-night.webp) · [close](park-place-peachtree-high-close.webp) | [day](park-place-peachtree-low-day.webp) · [night](park-place-peachtree-low-night.webp) · [close](park-place-peachtree-low-close.webp) |
-| two-alliance | `2278,-10743,205,48,600` | `2300,-10827,170,50,150` | [day](two-alliance-high-day.webp) · [night](two-alliance-high-night.webp) · [close](two-alliance-high-close.webp) | [day](two-alliance-low-day.webp) · [night](two-alliance-low-night.webp) · [close](two-alliance-low-close.webp) |
-| three-alliance | `2289,-10869,128,48,600` | `2233,-10914,128,65,150` | [day](three-alliance-high-day.webp) · [night](three-alliance-high-night.webp) · [close](three-alliance-high-close.webp) | [day](three-alliance-low-day.webp) · [night](three-alliance-low-night.webp) · [close](three-alliance-low-close.webp) |
-| monarch-tower | `2459,-10937,315,48,600` | `2510,-10886,315,65,150` | [day](monarch-tower-high-day.webp) · [night](monarch-tower-high-night.webp) · [close](monarch-tower-high-close.webp) | [day](monarch-tower-low-day.webp) · [night](monarch-tower-low-night.webp) · [close](monarch-tower-low-close.webp) |
-| tower-place-100 | `1959,-10457,42,48,600` | `1910,-10403,42,65,150` | [day](tower-place-100-high-day.webp) · [night](tower-place-100-high-night.webp) · [close](tower-place-100-high-close.webp) | [day](tower-place-100-low-day.webp) · [night](tower-place-100-low-night.webp) · [close](tower-place-100-low-close.webp) |
-| realm | `2098,-10281,30,48,600` | `2062,-10219,30,65,150` | [day](realm-high-day.webp) · [night](realm-high-night.webp) · [close](realm-high-close.webp) | [day](realm-low-day.webp) · [night](realm-low-night.webp) · [close](realm-low-close.webp) |
-| village-north | `1171,-9428,28,51,415` | `1132,-9390,12,72,150` | [day](village-north-high-day.webp) · [night](village-north-high-night.webp) · [close](village-north-high-close.webp) | [day](village-north-low-day.webp) · [night](village-north-low-night.webp) · [close](village-north-low-close.webp) |
-| village-south | `1035,-9313,20,50,390` | `1041,-9275,0,68,150` | [day](village-south-high-day.webp) · [night](village-south-high-night.webp) · [close](village-south-high-close.webp) | [day](village-south-low-day.webp) · [night](village-south-low-night.webp) · [close](village-south-low-close.webp) |
-| village-peachtree | `1063,-9428,118,44,305` | `1040,-9409,125,52,150` | [day](village-peachtree-high-day.webp) · [night](village-peachtree-high-night.webp) · [close](village-peachtree-high-close.webp) | [day](village-peachtree-low-day.webp) · [night](village-peachtree-low-night.webp) · [close](village-peachtree-low-close.webp) |
-| centennial | `286,-335,143,70,1287` | — | [day](centennial-high-day.webp) · [night](centennial-high-night.webp) | [day](centennial-low-day.webp) · [night](centennial-low-night.webp) |
-| bofa | `328,-2322,-40,67,1287` | — | [day](bofa-high-day.webp) · [night](bofa-high-night.webp) | [day](bofa-low-day.webp) · [night](bofa-low-night.webp) |
-| ansley | `610,-3703,-135,70,1287` | — | [day](ansley-high-day.webp) · [night](ansley-high-night.webp) | [day](ansley-low-day.webp) · [night](ansley-low-night.webp) |
+| Site | Day and night camera | Detail camera |
+|---|---|---|
+| salesforce-tower | `3217,-10396,22,48,600` | `3190,-10329,22,65,150` |
+| elora | `2263,-10612,350,48,600` | `2276,-10539,285,59,150` |
+| 2828-peachtree | `519,-8845,307,48,600` | `576,-8801,307,65,150` |
+| park-place-peachtree | `248,-8155,250,48,600` | `316,-8179,250,65,150` |
+| two-alliance | `2278,-10743,205,48,600` | `2300,-10827,170,50,150` |
+| three-alliance | `2289,-10869,128,48,600` | `2233,-10914,128,65,150` |
+| monarch-tower | `2459,-10937,315,48,600` | `2510,-10886,315,65,150` |
+| tower-place-100 | `1959,-10457,42,48,600` | `1910,-10403,42,65,150` |
+| realm | `2098,-10281,30,48,600` | `2062,-10219,30,65,150` |
+| village-north | `1171,-9428,28,51,415` | `1132,-9390,12,72,150` |
+| village-south | `1035,-9313,20,50,390` | `1041,-9275,0,68,150` |
+| village-peachtree | `1063,-9428,118,44,305` | `1040,-9409,125,52,150` |
+| centennial | `286,-335,143,70,1287` | — |
+| bofa | `328,-2322,-40,67,1287` | — |
+| ansley | `610,-3703,-135,70,1287` | — |

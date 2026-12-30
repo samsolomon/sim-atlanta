@@ -14,7 +14,7 @@ On the same public data, a recursive byte comparison of independently built Vite
 
 ## Placement
 
-[Camera index and paired stills](../log/lab-placement/README.md). All dimensions are metres. [Five Points projection](../../web/src/core/scene-data.ts) of each model reference, rounded to 0.1 m here. Village adds the local offsets (99, 90), (−37, 205) and (−9, 90) to the common projected point. The OSM outlines, Overture plans and reference photos are linked in the four source handoffs below. Model heights include plant or spires where present. Night lighting is illustrative throughout.
+[Camera index and contact sheets](../log/lab-placement/README.md). All dimensions are metres. [Five Points projection](../../web/src/core/scene-data.ts) of each model reference, rounded to 0.1 m here. Village adds the local offsets (99, 90), (−37, 205) and (−9, 90) to the common projected point. The OSM outlines, Overture plans and reference photos are linked in the four source handoffs below. Model heights include plant or spires where present. Night lighting is illustrative throughout.
 
 | Model | Latitude, longitude | x, z | Geographic group | Packed leaf | Height | Far | Low | High |
 |---|---|---|---|---|---:|---:|---:|---:|
