@@ -2,8 +2,7 @@ import { InstancedMesh, PerspectiveCamera, Plane, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { deckLamps, LENOX_BLOCKS, LENOX_DECKS, LENOX_RAMPS } from '../../models/landmarks/lenox-square';
 import { fadeByTrip, vehicleMaterial } from '../../vignette/vehicles';
-import { carGap, PARKED_CLEAR_M, PARKED_STEEPEST, type ParkedCar } from '../parked-cars';
-import { lightCarGeometry, OUTLINES } from '../parked-forms';
+import { bodySize, carGap, PARKED_CLEAR_M, PARKED_STEEPEST, parkedGeometry, type ParkedCar } from '../parked-cars';
 import { lenoxCars } from './lenox-cars';
 import { lenoxSpec } from './lenox-square';
 import posts from './lenox-posts.test.json';
@@ -13,7 +12,7 @@ import { StripLandmark } from './strip-landmark';
 /** From a point to a car's own turned outline. */
 const gap = (c: ParkedCar, x: number, z: number) => {
   const u = x - c.x, v = z - c.z, [sin, cos] = [Math.sin(c.turn), Math.cos(c.turn)];
-  return Math.hypot(Math.max(Math.abs(u * sin + v * cos) - OUTLINES[c.body].half, 0), Math.max(Math.abs(u * cos - v * sin) - OUTLINES[c.body].width, 0));
+  return Math.hypot(Math.max(Math.abs(u * sin + v * cos) - bodySize(c.body).half, 0), Math.max(Math.abs(u * cos - v * sin) - bodySize(c.body).width, 0));
 };
 const deckUnder = (c: ParkedCar) => LENOX_DECKS.find(({ plan: [[a, b], , [d, e]] }) => c.x > a && c.x < d && c.z > b && c.z < e);
 const planes = [0, 1, 2, 3].map(() => new Plane(new Vector3(1, 0, 0), 50000));
@@ -36,7 +35,7 @@ describe.each(['low', 'high'] as const)('Lenox parked cars, %s', tier => {
   });
   it('keeps every roof car wholly outside the mall blocks that rise through the decks', () => {
     for (const c of roofs) {
-      const o = OUTLINES[c.body], [s, k] = [Math.abs(Math.sin(c.turn)), Math.abs(Math.cos(c.turn))];
+      const o = bodySize(c.body), [s, k] = [Math.abs(Math.sin(c.turn)), Math.abs(Math.cos(c.turn))];
       const u = s * o.half + k * o.width, v = k * o.half + s * o.width;
       for (const { plan, top } of LENOX_BLOCKS) {
         const us = plan.map(q => q[0]), vs = plan.map(q => q[1]);
@@ -63,7 +62,7 @@ describe.each(['low', 'high'] as const)('Lenox parked cars, %s', tier => {
     const bodies = new Set(cars.map(c => c.body)), held = lenoxSpec(tier).cars!.cost;
     let bytes = 0, triangles = 0;
     for (const body of bodies) {
-      const g = lightCarGeometry(body), n = cars.filter(c => c.body === body).length;
+      const g = parkedGeometry(body), n = cars.filter(c => c.body === body).length;
       bytes += 2 * (Object.values(g.attributes).reduce((sum, a) => sum + a.array.byteLength, g.index!.array.byteLength) + n * 4 * (16 + 3 + 1));
       triangles += n * g.index!.count / 3;
     }

@@ -3,6 +3,7 @@ import { releaseUploadedArray } from '../../core/geometry-bytes';
 import { rememberGeometryHash } from '../../core/geometry-hash';
 import type { Box, Packet, Row } from './packets';
 import { LANE_BLUE, LANE_MIDDLE, LANE_SHOULDER, LANE_WIDTH } from '../../materials/facade';
+import { lanePaint, paintBytes, type LanePaint, type PaintProof } from './lane-paint';
 import { cost } from './selection';
 
 export interface RoadPacket extends Packet {
@@ -29,7 +30,7 @@ function lanes(color: Uint8Array, style: Int8Array, base: Int16Array) {
 
 // One vertex pool and two lists per leaf. A sub-400 m radius intersects at
 // most two columns and two rows. Price each possible two-by-two block.
-export function roadCost(spec: RoadPacket) {
+export function roadCost(spec: RoadPacket, paint?: PaintProof | null) {
   const { vertices, runs } = spec;
   if (!Number.isSafeInteger(vertices) || vertices < 1 || vertices > 65535 ||
       !runs.length || runs.length > 36 || new Set(runs.map(r=>r.key)).size !== runs.length ||
@@ -45,9 +46,14 @@ export function roadCost(spec: RoadPacket) {
     const active = new Set([`0/${col}/${row}`, `0/${col+1}/${row}`, `0/${col}/${row+1}`, `0/${col+1}/${row+1}`]);
     peak = Math.max(peak,runs.reduce((n,r)=>n+(active.has(r.key) ? r.near : r.far),0));
   }
+  if (paint) {
+    if (paint.hash!==spec.hash || paint.bytes!==paintBytes(spec) || !Number.isSafeInteger(paint.peak) ||
+        paint.peak%3 || paint.peak<far) throw Error('Invalid lane paint proof');
+    peak = Math.min(peak,paint.peak);
+  }
   // Source buffer includes the immutable index lists. CPU and GPU each
   // own a working index and the facade attributes. Only vertices upload.
-  return cost(spec.bytes + vertices*24 + 4*near, peak/3, 1);
+  return cost(spec.bytes + (paint?.bytes ?? 0) + vertices*24 + 4*near, peak/3, 1);
 }
 
 /** Page memory the road gives back once its five vertex arrays are on the graphics card. */
@@ -82,13 +88,15 @@ function read(spec: RoadPacket, data: ArrayBuffer) {
  */
 export class StripRoad {
   readonly mesh: Mesh;
-  private runs: { key: string; bounds: Box; near: Uint16Array; far: Uint16Array; plain: number; sharp: boolean; covered: boolean }[];
+  private runs: { key: string; bounds: Box; near: Uint16Array; far: Uint16Array; plain: number; sharp: boolean; covered: boolean; paint?: LanePaint }[];
   private readonly index: BufferAttribute;
+  private readonly targetZ?: {value:number};
   /** Called each time the last of the five arrays has left the page's memory. */
   freed?: () => void;
 
-  constructor(readonly spec: RoadPacket, data: ArrayBuffer, rows: Row[], material: Material) {
-    roadCost(spec);
+  constructor(readonly spec: RoadPacket, data: ArrayBuffer, rows: Row[], material: Material,
+      private readonly paint?: PaintProof | null) {
+    roadCost(spec,paint);
     const fields = read(spec,data);
     // A copy: a view would keep the whole packet alive.
     const source = new Uint16Array(data,spec.vertices*18).slice();
@@ -102,8 +110,13 @@ export class StripRoad {
       const far = source.subarray(offset,offset+r.far);
       offset += r.far;
       count += r.near;
-      return { key: r.key, bounds, near, far, plain: r.plain ?? 0, sharp:false, covered:false };
+      return { key: r.key, bounds, near, far, plain: r.plain ?? 0, sharp:false, covered:false,
+        paint: paint ? lanePaint(r.key,near,fields.position,fields.color) : undefined };
     });
+    if (paint) {
+      this.targetZ = material.userData.paintTargetZ ??= {value:0};
+      this.tagPaint(fields.aBase);
+    }
     const g = new BufferGeometry();
     for (const [name,array] of Object.entries(fields)) {
       const a = new BufferAttribute(array,array.length/spec.vertices,name==='normal' || name==='color');
@@ -123,6 +136,15 @@ export class StripRoad {
     // Until the upload, draw it wherever the camera looks. Off screen it would keep its arrays, and their budget.
     this.mesh.frustumCulled = false;
     this.write();
+  }
+
+  // Reuse the existing facade base. Every tagged triangle has faded to
+  // asphalt before the index can leave its outward-rounded interval.
+  private tagPaint(base: Int16Array) {
+    for (const {near,paint} of this.runs) if (paint) {
+      for (let j=0;j<near.length;j+=3) if (paint.bands[j+1])
+        base[near[j]]=base[near[j+1]]=base[near[j+2]]=-32768;
+    }
   }
 
   private get arrays() { return Object.values(this.mesh.geometry.attributes) as BufferAttribute[]; }
@@ -149,6 +171,7 @@ export class StripRoad {
 
   restore(data: ArrayBuffer) {
     const fields = read(this.spec,data);
+    if (this.paint) this.tagPaint(fields.aBase);
     this.mesh.frustumCulled = false;
     for (const [name,array] of Object.entries(fields)) {
       const a = this.mesh.geometry.attributes[name] as BufferAttribute;
@@ -161,11 +184,13 @@ export class StripRoad {
   // Independent of the detail fetch. At a four-way corner all four road
   // pieces stay sharp, even if the two available child slots change hands.
   update(x: number, z: number, distance: number) {
+    if (this.targetZ) this.targetZ.value = z;
     let changed = false;
     for (const run of this.runs) {
       const [u,v,r,b] = run.bounds;
       const d = Math.hypot(Math.max(u-x,0,x-r),Math.max(v-z,0,z-b));
       const sharp = run.sharp ? d<399 && distance<1350 : d<350 && distance<1200;
+      if (run.paint?.update(z,sharp)) changed = true;
       if (sharp !== run.sharp) { run.sharp = sharp; changed = true; }
     }
     if (changed) this.write();
@@ -185,9 +210,14 @@ export class StripRoad {
     let count = 0;
     for (const r of this.runs) {
       const list = r.sharp ? r.near : r.far, ix = r.covered ? list.subarray(0,list.length-r.plain) : list;
+      if (r.sharp && r.paint) {
+        count = r.paint.write(this.index.array as Uint16Array,count,ix);
+        continue;
+      }
       this.index.array.set(ix,count);
       count += ix.length;
     }
+    if (this.paint && count>this.paint.peak) throw Error('Lane paint exceeds reservation');
     this.mesh.geometry.setDrawRange(0,count);
     this.index.needsUpdate = true;
   }

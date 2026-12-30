@@ -7,6 +7,16 @@
  * attribute, and the panel adopts it, so the Follow wiring stays where it is.
  */
 import { eastRowsOn } from '../../city/stream/mode';
+declare const __CITY_STRIP__: boolean;
+declare const __CITY_STRIP_TEST__: boolean;
+
+function buckheadTrafficNote() {
+  if (typeof __CITY_STRIP__ === 'undefined' || !__CITY_STRIP__ ||
+      typeof __CITY_STRIP_TEST__ === 'undefined' || !__CITY_STRIP_TEST__ ||
+      new URLSearchParams(location.search).get('groundTraffic') !== '1') return '';
+  return '<p class="a2-k-note">In Buckhead, cars, turns and signal timing are illustrative. Signal locations come from OpenStreetMap. Reported road counts guide traffic density.</p>';
+}
+
 /**
  * The east strip's Key and About text, only when the strip is on (the same condition City loads it
  * under), so a default visitor isn't told about places they can't see. Sources: docs/data-model.md,
@@ -83,7 +93,7 @@ function keyNode(): HTMLElement {
     ${tier('Inferred', 'Filled in from nearby reports, modelled current conditions, or an expired timetable repeated')}
     ${tier('Illustrative', 'Typical, not observed')}
     <p class="a2-k-note">Labels appear on what you select and in the corner (Live, Timetable, or Inferred once a timetable has expired). The sky and temperature at the present are modelled current conditions from Open-Meteo, not a station reading; they show only at the real present and vanish if the feed is down or old. Scenery carries none: the sky away from the present, trees, building heights, crowds and road traffic are drawn to look right, not measured. Under ground, the depth of a train's tunnel and the layout of its station platforms are estimated.</p>
-    <p class="a2-k-note">In City view, trees, lawns and light follow the season of the date on the clock, or the one picked in Time &amp; weather, which leaves the clock, weather and trains alone. Season dates are estimates. Which trees blossom in spring is illustrative. Holiday lights and yard decorations, from late November to 31 December, are invented (illustrative).</p>${ROBOTAXI_NOTE}${east.key}`;
+    <p class="a2-k-note">In City view, trees, lawns and light follow the season of the date on the clock, or the one picked in Time &amp; weather, which leaves the clock, weather and trains alone. Season dates are estimates. Which trees blossom in spring is illustrative. Holiday lights and yard decorations, from late November to 31 December, are invented (illustrative).</p>${ROBOTAXI_NOTE}${buckheadTrafficNote()}${east.key}`;
   return n;
 }
 
@@ -106,7 +116,7 @@ function aboutNode(): HTMLElement {
       <p class="a2-h">How true is it?</p>
       <p>Select a train, bus or freight train and every fact on its card carries a label for how much we know: live, scheduled, reported, inferred or illustrative. The corner says Live only when the clock shows the real present and MARTA’s feed is up. Otherwise it says Timetable while a published timetable covers the moment, and Inferred past a timetable’s last date, when we repeat its last published week.</p>
       <p>The sky and temperature at the present are modelled current conditions from Open-Meteo, not a station reading (inferred); they show only at the real present and vanish if the feed is down or an hour old. Scenery carries no label. The sky away from the present, trees and their species, building heights, landscaping, street and park lamps, walkers, road traffic and the timing of traffic signals are illustrative or inferred: drawn to look right, not measured. Lightning in a storm flashes at invented times and places. People in parks come and go on an invented pattern by hour, day, season and the sky on screen. Freight train movements are simulated. A train out of sight under ground draws as an outline from its live or timetable position; while it calls at a station, a timetable train is drawn along that station's platform. How deep its tunnel runs and how the platforms lie are estimated from MARTA and OpenStreetMap sources.</p>
-      <p>In City view, trees, lawns and light follow the season of the date on the clock, or the one picked in Time &amp; weather, which leaves the clock, weather and trains alone. Season dates are estimates. Which trees blossom in spring is illustrative. Holiday lights and yard decorations, from late November to 31 December, are invented (illustrative).</p>${ROBOTAXI_NOTE}${east.about && `
+      <p>In City view, trees, lawns and light follow the season of the date on the clock, or the one picked in Time &amp; weather, which leaves the clock, weather and trains alone. Season dates are estimates. Which trees blossom in spring is illustrative. Holiday lights and yard decorations, from late November to 31 December, are invented (illustrative).</p>${ROBOTAXI_NOTE}${buckheadTrafficNote()}${east.about && `
       ${east.about}`}
       <p class="a2-h">Credits</p>
       <dl class="a2-credits">

@@ -14,8 +14,8 @@ const server = await createServer({ root: web, configFile: false, define: { __CI
   server: { middlewareMode: true, hmr: false }, optimizeDeps: { noDiscovery: true } });
 try {
   const load = path => server.ssrLoadModule('/src/' + path);
-  const { carGap, parkCars } = await load('city/parked-cars.ts'), { LENOX_BLOCKS, LENOX_DECKS, LENOX_RAMPS, LENOX_FRAME, deckLamps } = await load('models/landmarks/lenox-square.ts');
-  const { OUTLINES } = await load('city/parked-forms.ts'), { lenoxSpec } = await load('city/tiles/lenox-square.ts');
+  const { bodySize, carGap, parkCars } = await load('city/parked-cars.ts'), { LENOX_BLOCKS, LENOX_DECKS, LENOX_RAMPS, LENOX_FRAME, deckLamps } = await load('models/landmarks/lenox-square.ts');
+  const { lenoxSpec } = await load('city/tiles/lenox-square.ts');
   // Two 161 x 161 grids of 0.1 m heights (NAVD88), 5 m apart, split on the drawn diagonal.
   const leaves = [[-11300, '0-41-26'], [-10500, '0-41-27']].map(([top, key]) => {
     const file = readFileSync(join(world, key + '.raw'));
@@ -63,7 +63,7 @@ try {
   const apart = cars => cars.reduce((kept, c) => kept.some(o => Math.abs(o.y - c.y) < 3 && carGap(c, o) < .05) ? kept : [...kept, c], []);
   // The west decks run on under the mall's blocks, whose walls rise through them: no car within .3 m of a block.
   const walled = (c, { plan }) => {
-    const p = local(c.x, c.z), o = OUTLINES[c.body], turn = c.turn - spec.turn, [s, k] = [Math.abs(Math.sin(turn)), Math.abs(Math.cos(turn))];
+    const p = local(c.x, c.z), o = bodySize(c.body), turn = c.turn - spec.turn, [s, k] = [Math.abs(Math.sin(turn)), Math.abs(Math.cos(turn))];
     const u = s * o.half + k * o.width + .3, v = k * o.half + s * o.width + .3, us = plan.map(q => q[0]), vs = plan.map(q => q[1]);
     return p.x + u > Math.min(...us) && p.x - u < Math.max(...us) && p.z + v > Math.min(...vs) && p.z - v < Math.max(...vs);
   };

@@ -1,14 +1,16 @@
 /**
  * Parked cars' light bodies: 100 to 150 triangles each, cut from the outline of the road model they
- * stand in for (parked-forms.test.ts measures both). They have sloped glass, wheels, a dark sill and
+ * stand in for. Seven outlines were drawn by hand; `pnpm data:cars` measures the rest (parked-measure.ts). They have sloped glass, wheels, a dark sill and
  * lamps that are off. Metres, +z forward, y up. Drawn with the road cars' `vehicleMaterial`.
  */
 import { BufferAttribute, type BufferGeometry } from 'three';
 import { BLACK, GLASS, HEAD, METAL, PAINT, SHADE, TAIL, TRIM, TYRE, carKit, packCar } from '../vignette/car-parts';
 import type { V } from '../vignette/face-kit';
+import type { RoadCarId } from '../vignette/road-catalogue';
+import measured from './parked-outlines.json';
 
 /** Half widths and heights, read off the road model. Stations run rear to front. */
-interface Outline {
+export interface Outline {
   half: number;
   /** Body: half width at the sides, and at the two ends where the plan corners have turned in. */
   width: number;
@@ -48,12 +50,12 @@ export const OUTLINES = {
   compactSuv: {
     half: 2.347, width: .930, ends: [.76, .72], corner: [.32, .46], top: [1.12, 1.18, 1.13, 1.00, .90], rocker: .275, sill: .50,
     cabin: [-2.17, -1.93, .22, 1.27], roof: 1.675, roofWidth: .645, glass: [.09, .90, .50],
-    wheel: { r: .370, x: .80, rear: -1.298, front: 1.402, face: '#858b90' }, head: [.77, .88, .30], tail: [.84, 1.10, .20], grille: [.56, .85, .40],
+    wheel: { r: .370, x: .80, rear: -1.298, front: 1.402, face: '#858b90' }, head: [.77, .88, .30], tail: [.84, 1.10, .20], grille: [.56, .85, .365],
   },
   fullSizeSuv: {
     half: 2.6835, width: 1.022, ends: [.90, .86], corner: [.24, .42], top: [1.40, 1.415, 1.35, 1.24, 1.17], rocker: .335, sill: .44,
     cabin: [-2.53, -2.30, .51, 1.40], roof: 1.880, roofWidth: .765, glass: [.05, .92, .60],
-    wheel: { r: .401, x: .895, rear: -1.4075, front: 1.6635, face: '#8f9498' }, head: [.98, 1.11, .32], tail: [.97, 1.35, .17], grille: [.74, 1.10, .54],
+    wheel: { r: .401, x: .895, rear: -1.4075, front: 1.6635, face: '#8f9498' }, head: [.98, 1.11, .32], tail: [.97, 1.35, .17], grille: [.74, 1.10, .485],
   },
   offroadSuv: {
     half: 2.3925, width: .775, ends: [.775, .62], corner: [.10, .50], top: [1.26, 1.26, 1.30, 1.21, 1.145], rocker: .56, sill: .56,
@@ -75,16 +77,21 @@ export const OUTLINES = {
     cabin: [-.985, -.90, .72, 1.44], roof: 1.945, roofWidth: .74, glass: [.10, .90, .52],
     wheel: { r: .414, x: .88, rear: -1.71, front: 1.983, face: '#a0a7ac' }, head: [.94, 1.16, .17], tail: [.92, 1.28, .14], grille: [.72, 1.16, .60], bed: { floor: .90, rail: .10 },
   },
-} satisfies Record<string, Outline>;
+} satisfies Partial<Record<RoadCarId, Outline>>;
+/** Bodies drawn as instances on the strip, one draw each. */
 export type LightBody = keyof typeof OUTLINES;
+/** A car's light outline: drawn by hand, measured, or none, when it parks as its road body. */
+export const outlineOf = (id: string): Outline | undefined =>
+  (OUTLINES as Record<string, Outline>)[id] ?? (measured as unknown as Record<string, { outline?: Outline }>)[id]?.outline;
 
 /** How far glass, lamps and pillars stand off the panel behind them. */
 const LIFT = .016;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const lerp = (a: V, b: V, t: number): V => a.map((v, k) => mix(v, b[k], t));
 
-export function lightCarGeometry(id: LightBody): BufferGeometry {
-  const o: Outline = OUTLINES[id], kit = carKit(false), { half, width: w, wheel, cabin, bed } = o;
+export const lightCarGeometry = (id: LightBody) => lightGeometry(OUTLINES[id]);
+export function lightGeometry(o: Outline): BufferGeometry {
+  const kit = carKit(false), { half, width: w, wheel, cabin, bed } = o;
   const away: V = [0, .8, 0], quad = (points: V[], colour: string, from = away, smooth?: string) => kit.panel(points, colour, from, smooth);
   const z = [-half, -half + o.corner[0], cabin[3], half - o.corner[1], half];
   const x = [o.ends[0], w, w, w, o.ends[1]];
@@ -128,18 +135,20 @@ export function lightCarGeometry(id: LightBody): BufferGeometry {
   // Tops: hood ahead of the glass, deck behind it. The shelf under the cabin closes the shoulders.
   const across = (i: number): V[] => [shoulder(i, -1), shoulder(i, 1)];
   const lid = (a: V[], b: V[], colour = PAINT, smooth?: string) => quad([a[0], a[1], b[1], b[0]], colour, away, smooth);
+  const beltAt = (at: number) => at <= z[1] ? mix(o.top[0], o.top[1], (at - z[0]) / (z[1] - z[0])) : mix(o.top[1], o.top[2], (at - z[1]) / (z[2] - z[1]));
   if (bed) {
-    const from = z[0] + bed.rail, to = cabin[0] - .16, inner = w - .035 - bed.rail, y = o.top[0], below: V = [0, 3, (from + to) / 2];
-    const rim: V[] = [[-inner, y, from], [inner, y, from], [inner, y, to], [-inner, y, to]], floor = rim.map(([a, , c]): V => [a, bed.floor, c]);
+    // The rails end at the shoulder's own height by the cab: a step there inks as a dashed line along the truck.
+    const from = z[0] + bed.rail, to = cabin[0] - .16, inner = w - .035 - bed.rail, y = o.top[0], end = beltAt(to), below: V = [0, 3, (from + to) / 2];
+    const rim: V[] = [[-inner, y, from], [inner, y, from], [inner, end, to], [-inner, end, to]], floor = rim.map(([a, , c]): V => [a, bed.floor, c]);
     // Inside faces look inwards, so they are turned from a point outside each wall.
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4, m = lerp(rim[i], rim[j], .5);
       quad([rim[i], rim[j], floor[j], floor[i]], SHADE, [m[0] * 3, y, m[2] + 3 * (m[2] - (from + to) / 2)]);
     }
     quad(floor, '#5d6266', [0, 0, below[2]]);
-    for (const s of [-1, 1]) quad([[s * (w - .035), y, z[1]], [s * inner, y, z[1]], [s * inner, y, to], [s * (w - .035), y, to]], BLACK);
+    for (const s of [-1, 1]) quad([[s * (w - .035), y, z[1]], [s * inner, y, z[1]], [s * inner, end, to], [s * (w - .035), end, to]], BLACK);
     quad([shoulder(0, -1), shoulder(0, 1), [w - .035, y, z[1]], [-w + .035, y, z[1]]], PAINT);
-    lid([[-w + .035, y, to], [w - .035, y, to]], across(2));
+    lid([[-w + .035, end, to], [w - .035, end, to]], across(2));
   } else {
     lid(across(0), across(1), PAINT, 'deck');
     lid(across(1), across(2), PAINT, 'deck');
@@ -148,13 +157,12 @@ export function lightCarGeometry(id: LightBody): BufferGeometry {
   lid(across(3), across(4), PAINT, 'hood');
 
   // Cabin: a tapered box between the two glasses. The roof falls a little to each end.
-  const beltAt = (at: number) => at <= z[1] ? mix(o.top[0], o.top[1], (at - z[0]) / (z[1] - z[0])) : mix(o.top[1], o.top[2], (at - z[1]) / (z[2] - z[1]));
   const foot = (at: number, s: number): V => [s * (w - .07), beltAt(at) - .01, at];
   const head = (at: number, s: number): V => [s * o.roofWidth, o.roof - .035, at];
   const crown = mix(cabin[1], cabin[2], .55), roofColour = o.roofColour ?? PAINT, over: V = [0, 1.2, (cabin[1] + cabin[2]) / 2];
   for (const s of [-1, 1]) {
     const [a, b, c, d] = [foot(cabin[0], s), foot(cabin[3], s), head(cabin[2], s), head(cabin[1], s)];
-    quad([a, b, c, d], id === 'offroadSuv' ? roofColour : PAINT, over);
+    quad([a, b, c, d], o.wings && !bed ? roofColour : PAINT, over);
     const point = (u: number, v: number, lift: number): V => { const p = lerp(lerp(a, b, u), lerp(d, c, u), v); return [p[0] + s * lift, p[1], p[2]]; };
     const [g0, g1, pillar] = o.glass;
     quad([point(g0, .10, LIFT), point(g1, .10, LIFT), point(g1, .88, LIFT), point(g0, .88, LIFT)], GLASS, over);
