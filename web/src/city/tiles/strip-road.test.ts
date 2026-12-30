@@ -36,18 +36,24 @@ describe('resident road',()=>{
     expect(g.index!.array.length).toBe(27);
   });
 
-  it('rejects a fifth coincident sharp run before writing or restoring the road',()=>{
-    const broken = rows.map(r=>({...r,coverage:rows[0].coverage}));
+  it('falls back to the entire far road on overflow during a Low swap and restores it',()=>{
+    // Four coincident cells fit at x=1500. The fifth joins at x=2200.
+    const broken = rows.map((r,i)=>({...r,coverage:rows[i===4 ? 1 : 0].coverage}));
     const low = new StripRoad(spec,data.slice(0),broken,new MeshLambertMaterial(),null,'low');
     const g = low.mesh.geometry;
-    const before = g.index!.array.slice();
+    const before = g.index!.array.slice(0,g.drawRange.count);
+    low.update(1500,-11000,240);
+    expect(g.drawRange.count).toBe(27);
     const message = 'Strip road needs 30 indices, allocated 27';
-    expect(()=>low.update(1800,-11000,240)).toThrow(message);
-    expect(g.index!.array).toEqual(before);
+    expect(()=>low.update(2200,-11000,240)).toThrow(message);
+    expect(low.mesh.visible).toBe(true);
+    expect(g.drawRange.count).toBe(15);
+    expect(g.index!.array.slice(0,g.drawRange.count)).toEqual(before);
     for (const a of Object.values(g.attributes)) (a as BufferAttribute).onUploadCallback();
     expect(low.lost()).toBe(true);
-    expect(()=>low.restore(data.slice(0))).toThrow(message);
-    expect(low.mesh.visible).toBe(false);
+    low.restore(data.slice(0));
+    expect(low.mesh.visible).toBe(true);
+    expect(g.index!.array.slice(0,g.drawRange.count)).toEqual(before);
   });
 
   it('keeps both sides sharp through the four-way corner independently of child publication',()=>{

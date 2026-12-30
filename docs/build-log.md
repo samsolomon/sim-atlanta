@@ -8326,3 +8326,7 @@ Both are rebuilt, at 1,538 triangles for Buckhead and 766 for Lenox in the light
 At Buckhead, a one-metre camera step could move half the picture. The road belonged to squares that Low could evict, and the orbit target took a different height on either side of the line. Keeping the road in one draw fixed the first problem. Blending the four neighbouring heights fixed the second. The distant road takes 4,844 triangles. In the strip test build the largest average brightness change over 96 Low step pairs fell from 49.5 to 14.7 levels out of 255.
 
 ![GA 400 with both detailed squares released, 400 m](log/strip-road/low-day-400-base.jpg)
+
+### 30 December 2026 — Carrying both branches beyond Canterbury
+
+The first distant Gold crossing used 770 triangles, nearly twice the room for both branches. Reusing Canterbury's short chords through bends and longer chords on the straights brought both lines to 384 triangles of ballast. The surprise came on High. The freight and passenger track shared enough vertices to overflow a 16-bit index until the neighbouring panels reused matching ends. The [daylight joint](log/opening-far-rail/high-14-seam.jpg) still needs the detailed decks north of the split.

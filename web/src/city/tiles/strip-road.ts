@@ -210,12 +210,23 @@ export class StripRoad {
   private checkCapacity() {
     let required = 0;
     for (const run of this.runs) required += run.sharp ? run.near.length : run.far.length;
-    if (required > this.index.array.length)
-      throw Error(`Strip road needs ${required} indices, allocated ${this.index.array.length}`);
+    if (required <= this.index.array.length) return;
+    // Invalid coverage may span more than the priced block. Publish the
+    // complete far range before reporting it, including for a later restore.
+    for (const run of this.runs) {
+      run.sharp = false;
+      run.paint?.update(0, false);
+    }
+    this.writeIndices();
+    throw Error(`Strip road needs ${required} indices, allocated ${this.index.array.length}`);
   }
 
   private write() {
     this.checkCapacity();
+    this.writeIndices();
+  }
+
+  private writeIndices() {
     let count = 0;
     for (const r of this.runs) {
       if (r.sharp && r.paint) {

@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
-import { SOUTH_HOOD_BACK } from './buckhead-bores';
+import { Builder } from '../../vignette/geom';
+import { RED_JOIN, ringPoint, trackRing, SOUTH_HOOD_BACK } from './buckhead-bores';
 import { approachMask, approachTicket, drawApproach, farApproachTriangles } from './north-detail';
 import { northWay } from './north-way';
 import type { MeshPacket, Strip } from './packets';
@@ -20,6 +21,40 @@ it('requires local published leaves and removes split detail at the join and ove
   expect(approachMask(2650,-8650,220,areas)).toBe(3);
   expect(approachMask(2650,-8650,1210,areas)).toBe(0);
   expect(approachMask(2650,-8650,220,new Map())).toBe(0);
+});
+
+it.each(['low','high'] as const)('retains every signed %s branch face in the indexed R16 prefix', tier => {
+  const ledger = new Selection(tier);
+  const way = northWay({tier},tier,freight,ledger);
+  try {
+    way.setR16(true);
+    const g = way.mesh.geometry, index = g.index!, positions = g.attributes.position;
+    const expected = new Builder();
+    drawApproach(expected,tier,0);
+    expect(index.array).toBeInstanceOf(Uint16Array);
+    const end = g.drawRange.start + g.drawRange.count;
+    const actual: number[] = [];
+    for (let i=end-3*farApproachTriangles; i<end; i++) {
+      const j = index.getX(i);
+      actual.push(positions.getX(j),positions.getY(j),positions.getZ(j));
+    }
+    expect(actual).toEqual(expected.pos.map(Math.fround));
+    const points = new Map<string,number>();
+    for (let i=0; i<actual.length; i+=3) {
+      const key = actual.slice(i,i+3).join();
+      points.set(key,(points.get(key) ?? 0)+1);
+    }
+    for (const side of [0,1] as const) for (const offset of [-1.6,1.6]) {
+      for (const z of [RED_JOIN,-11300]) {
+        const corner = ringPoint(trackRing('RED',side,z),offset,0).map(Math.fround).join();
+        expect(points.get(corner)).toBe(z===RED_JOIN ? 3 : offset<0 ? 2 : 1);
+      }
+    }
+    console.log(tier,'resident vertices',positions.count);
+  } finally {
+    way.dispose();
+    ledger.dispose();
+  }
 });
 
 it.each(['low','high'] as const)('keeps a single indexed draw through %s approach admission, eviction and denial', tier => {

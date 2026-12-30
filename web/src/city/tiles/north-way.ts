@@ -191,7 +191,27 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   }
   const sleepers = high && drawBuckheadNsLine({quad}, high.ground, high.clear, null);
   const approachStart = count;
-  if (ledger) drawApproach({quad},ledger.tier,0);
+  if (ledger) {
+    // Adjacent far ballast quads share a ring. Reuse the last quad's
+    // outgoing edge only when all uploaded attributes match, keeping the
+    // High freight batch inside Uint16 without changing flat shading.
+    let previous = -1;
+    drawApproach({quad(a,b,c,d,colour) {
+      const start = count;
+      quad(a,b,c,d,colour);
+      const same = (i:number,j:number) => [0,1,2].every(k =>
+        positions[3*i+k] === positions[3*j+k] && normals[3*i+k] === normals[3*j+k] &&
+        colours.array[3*i+k] === colours.array[3*j+k]);
+      const base = vertices-4;
+      if (previous >= 0 && same(previous,base) && same(previous+1,base+3)) {
+        for (const field of [positions,normals,colours.array])
+          field.copyWithin(3*base,3*(base+1),3*(base+3));
+        indices.set([previous,base,base+1,previous,base+1,previous+1],start);
+        vertices -= 2;
+      }
+      previous = vertices === base+2 ? base : base+1;
+    }},ledger.tier,0);
+  }
   const northCount=count;
   // Keep actual profile stations at bends. Split a chord if it leaves
   // the surveyed rail by more than 4 cm horizontally or vertically.
