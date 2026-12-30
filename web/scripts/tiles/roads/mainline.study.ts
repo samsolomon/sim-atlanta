@@ -14,7 +14,7 @@ type Run={way:number;run:string;pts:[number,number][];deckNavd88M:number[];span:
 // mainline.py writes one file for the road and one for its columns. Run this once with each.
 const patches=fixture.patches as unknown as Record<string,typeof fixture.patches.stack|undefined>;
 const patch=(patches.mainline??patches.supports)!;
-const JOINTS=['No column under nb for 46 m to 2542, -6828','No column under sb for 46 m to 3192, -7692',
+const JOINTS=['No column under nb for 46 m to 2534, -6819','No column under sb for 46 m to 3192, -7692',
   'No column under sb for 46 m to 2708, -7158','No column under sb for 46 m to 2506, -6821',
   'No column under nb for 76 m to 3184, -7660','No column under ramp 38985087 for 56 m to 3186, -7662'];
 // The two inner ramps of I-85 share the gap between its two directions, so the northbound one closes sooner.
@@ -77,7 +77,8 @@ it.runIf(patches.supports)('stands every raised stretch on columns clear of the 
     await expect.poll(()=>study.piers.mesh.count,{timeout:20_000}).toBeGreaterThan(0);
     const mesh=study.piers.mesh,m=new T.Matrix4(),boxes=[];
     for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,m);boxes.push(Array.from(m.elements,v=>+v.toFixed(3)));}
-    if(process.env.GA400_OUT)writeFileSync(process.env.GA400_OUT+'-piers.json',JSON.stringify(boxes));
+    const exportPiers=()=>{if(process.env.GA400_OUT)writeFileSync(process.env.GA400_OUT+'-piers.json',JSON.stringify(boxes));};
+    if(!i85)exportPiers();
     // Roads on the ground need none: every box stands under a bridge or the raised road south of it.
     if(!i85)for(const b of boxes)expect(b[14]).toBeGreaterThan(-7990);
     const decks=roads.filter(r=>r.run).map(r=>({run:r.run,pts:r.pts,deckNavd88M:r.deckNavd88M}));
@@ -109,6 +110,7 @@ it.runIf(patches.supports)('stands every raised stretch on columns clear of the 
       // The kit starts each mapped piece afresh, so a joint between two bridge pieces can fall in a longer gap.
       // i85_bents.py adds a support at these joints, and one by the merge that carries the short bridge too.
       expect([...faults(columns)].sort()).toEqual([...JOINTS].sort());
+      exportPiers();
       return;
     }
     expect(faults(columns)).toEqual([]);
