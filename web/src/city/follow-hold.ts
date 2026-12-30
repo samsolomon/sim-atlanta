@@ -31,7 +31,7 @@ export class FollowHold {
     this.sim = sim;
   }
 
-  frame(current: Point, aim: Point, now: number, sim: number, waiting: boolean, preset: boolean, follow: Follow) {
+  frame(current: Point, aim: Point, now: number, sim: number, waiting: boolean, preset: boolean, follow: Follow, playback = 1) {
     if (waiting) {
       this.hold(now, sim);
       // frame() consumed this explicit request. Preserve the preset even
@@ -47,13 +47,14 @@ export class FollowHold {
     // or scrub while preserving the documented 30× clock.
     const elapsed = Math.max(0, now - this.wall);
     const delta = Math.abs(sim - this.sim);
-    // A time seek or faster-than-30× playback changes the requested scene.
-    // Hand it back to ordinary Follow rather than chasing a stale view.
-    if (delta > 30 * elapsed + 1000) {
+    // Custom links can exceed the 30× control. Distinguish their steady
+    // travel from a time seek, which belongs to ordinary Follow.
+    const maxScale = Math.max(30, Math.abs(playback));
+    if (delta > maxScale * elapsed + 1000) {
       this.reset();
       return aim;
     }
-    const scale = Math.min(30, Math.max(1, delta / Math.max(1, elapsed)));
+    const scale = Math.min(maxScale, Math.max(1, delta / Math.max(1, elapsed)));
     const dt = Math.min(100, elapsed) * scale / 1000;
     if (!dt) return current;
     let step = travel(this.elapsed + dt) - travel(this.elapsed);

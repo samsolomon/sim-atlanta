@@ -343,6 +343,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   clockMs: () => number;
   /** The clock is stopped, so the view is a still: no lightning. */
   clockPaused?: () => boolean;
+  clockSpeed?: () => number;
   /** The clock is the real present (live vehicles may show). */
   clockLive?: () => boolean;
   /** The storm came from a live reading that has since aged out: no lightning from it. */
@@ -3435,7 +3436,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // missing. Never pass that aim to the nearest-edge orbit clamp.
       const point = inR16(focus) ? pointOnBoard(focus.x, focus.z) : focus;
       const waiting = point.x !== focus.x || point.z !== focus.z;
-      focus = followHold.frame(controls.target, focus, followWall, sceneTime, waiting, !!frameFromPreset, options.follow);
+      focus = followHold.frame(controls.target, focus, followWall, sceneTime, waiting, !!frameFromPreset, options.follow, options.clockSpeed?.());
     }
     if (focus) {
       glideTo = null;

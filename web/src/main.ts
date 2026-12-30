@@ -811,6 +811,7 @@ async function openCity() {
       stopDistances: (pathId, stopId) => schedule.stopDistances(pathId, stopId),
       clockMs: () => clock.now().getTime(),
       clockPaused: () => clock.speed === 0,
+      clockSpeed: () => clock.speed,
       clockLive: () => clock.isRealTime(),
       // A chosen Storm never expires; a live one only lasts as long as the card would show it.
       stormExpired: () => sceneConditions.storm === undefined && override?.storm === undefined && !weatherFresh(shell.weather()),

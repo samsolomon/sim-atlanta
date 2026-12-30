@@ -5,13 +5,13 @@ import { FollowHold } from './follow-hold';
 const train = { kind:'train', id:'gold', pathId:'north', tier:'scheduled' } as const;
 const camera = { x:865.968, z:-5700 }, aim = { x:912.928, z:-5844.547 };
 
-it.each([1, 5, 10, 30])('closes the gap at %sx without exceeding 48 m per clock second', speed => {
+it.each([1, 5, 10, 30, 60, 600])('closes the gap at %sx without exceeding 48 m per clock second', speed => {
   const gate = new FollowHold(), follow = new VehicleFollow();
   expect(gate.frame(camera, aim, 0, 0, true, false, follow)).toBeUndefined();
   let current = camera;
   for (let t = 16; t < 15000; t += 16) {
     const goal = { x:aim.x, z:aim.z - .025 * t * speed };
-    const next = gate.frame(current, goal, t, t * speed, false, false, follow)!;
+    const next = gate.frame(current, goal, t, t * speed, false, false, follow, speed)!;
     expect(Math.hypot(next.x - current.x, next.z - current.z)).toBeLessThanOrEqual(.76801 * speed);
     if (next === goal) {
       expect(t * speed).toBeLessThan(10000);
@@ -80,4 +80,22 @@ it.each([0, 36])('eases from rest and lands at the moving aim speed of %i m/s', 
   expect(velocities.at(-25)).toBeCloseTo((48 + speed) / 2, -1);
   expect(Math.abs(velocities.at(-1)! - speed)).toBeLessThan(1);
   expect(velocities.length).toBeLessThan(1250);
+});
+
+it.each([[-6499, -6677], [-6509, -6327]])('reuses the ramp on release from z %i', (z, end) => {
+  const gate = new FollowHold(), follow = new VehicleFollow();
+  const start = { x:1429, z }, goal = { x:1429, z:end };
+  // The host can hold while the next row has no car fix at all.
+  gate.hold(0, 0);
+  gate.hold(5000, 5000);
+  const first = gate.frame(start, goal, 5100, 5100, false, false, follow)!;
+  expect(first.z - z).toBeCloseTo(Math.sign(end - z) * .0456, 4);
+  expect(start.z).toBe(z);
+});
+
+it('does not mistake a 600× link for a seek', () => {
+  const gate = new FollowHold(), follow = new VehicleFollow();
+  gate.hold(0, 0);
+  const goal = { x:1000, z:0 };
+  expect(gate.frame({ x:0, z:0 }, goal, 5, 3000, false, false, follow, 600)?.x).toBeCloseTo(120);
 });
