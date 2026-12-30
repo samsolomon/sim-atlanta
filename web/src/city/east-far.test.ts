@@ -157,7 +157,7 @@ describe('the far map', () => {
     supported.dispose();
     deck.dispose();
     expect(farRoads(city, onFarDeck).roads.map(r => r.pts)).toEqual([other.pts]);
-    // A row west of x 1800 gets no deck, so its highway stays flat paint.
+    // R16 has a separate deck. Its filter must leave these unrelated east ways alone.
     const r16 = { ...city, bounds: { ...bounds, minX: -1000, maxX: 1800 } };
     expect(farI85(r16, 323.8)).toBeNull();
     expect(farRoads(r16, onFarDeck).roads).toHaveLength(3);
@@ -605,7 +605,7 @@ it('repaints visible east and hidden R16, and paints a pending row with the late
   } finally { release(); far.dispose(); vi.unstubAllGlobals(); }
 });
 
-describe('strip I-85 west backing', () => {
+describe('I-85 west backing', () => {
   const r16 = { ...area, area: { ...area.area, id: 'r16' } };
   it('adds the same reserved deck after the skirt for visitors and the strip', () => {
     const roads = [
@@ -679,8 +679,9 @@ describe('strip I-85 west backing', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it.each([0,1,2])('shares a west request before S1 and bounds failures at one retry (%i failures)', async failures => {
-    vi.stubGlobal('__CITY_STRIP__',true);
+  it.each([true,false].flatMap(strip => [0,1,2].map(failures => ({strip, failures}))))(
+    'shares a west request before S1 and bounds failures at one retry (strip $strip, $failures failures)', async ({strip, failures}) => {
+    vi.stubGlobal('__CITY_STRIP__',strip);
     const ctx = { setTransform() {}, beginPath() {}, fill() {}, fillRect() {}, drawImage() {}, clearRect() {} };
     groundMapMock.mockImplementation(() => new THREE.CanvasTexture({ getContext: () => ctx, width: 10, height: 10 } as unknown as HTMLCanvasElement));
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
@@ -698,11 +699,12 @@ describe('strip I-85 west backing', () => {
     });
     const warn = vi.spyOn(console,'warn').mockImplementation(()=>{});
     const far = createEastFar({dataRoot:'/data',quality:'low',sceneZeroM:323.8,strip:area.area.bounds,
-      bridge:{takeOpening:()=>true} as unknown as NonNullable<Parameters<typeof createEastFar>[0]['bridge']>,
-      view:()=>view({visible:['east-s1'],built:[]}),mounted:()=>false,white(){}});
+      bridge:strip ? {takeOpening:()=>true} as unknown as NonNullable<Parameters<typeof createEastFar>[0]['bridge']> : undefined,
+      view:()=>view({visible:strip ? ['east-s1'] : ['east-s1','r16'],built:[]}),mounted:()=>false,white(){}});
     try {
       far.tick(0);
-      const near = far.ensureWest!();
+      expect(tries).toBe(1); // Far S1 started the request before the near build.
+      const near = far.ensureWest();
       await new Promise(resolve=>setTimeout(resolve,10));
       expect(tries).toBe(1);
       expect(far.rows).toEqual([]);
