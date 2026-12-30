@@ -18,7 +18,7 @@ import { stripLandmarks } from './strip-landmarks';
 import { StripLandmark } from './strip-landmark';
 import { streetHeight } from './street-height';
 import { reserveStreet, streetCost, type StreetPlan } from './street';
-import { westDeckBytes, westDeckTriangles } from './i85-west';
+import { westDeckBytes, westDeckTriangles } from '../i85-west';
 import { readRim } from './rim';
 import { trace } from './trace';
 
@@ -213,7 +213,6 @@ export class Bridge implements StripHost {
       private readonly windows?: Material) { this.streetHeight = streetHeight(runtime, rows); }
   readonly streetHeight: ReturnType<typeof streetHeight>;
   rim?: ReturnType<typeof readRim>;
-  ensureWest?: () => Promise<void>;
   setWet(factor: number) { this.wet.setWet(factor); }
   driverClass(crossing: Omit<Crossing,'yieldNorth'|'reclaim'|'resumeDetail'>) {
     const scene = this;

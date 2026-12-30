@@ -1,7 +1,7 @@
 import { Color } from 'three';
-import { PAL } from '../../vignette/world';
-import type { TerrainCity } from '../../terrain/transport-data';
-import type { farBuffers } from '../east-far';
+import { PAL } from '../vignette/world';
+import type { TerrainCity } from '../terrain/transport-data';
+import type { farBuffers } from './east-far';
 
 // Both directions share this allowance. CPU + GPU, including farWindows.
 // The two yellow lines share vertices at the eight panel edges.

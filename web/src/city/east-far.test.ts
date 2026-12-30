@@ -5,7 +5,7 @@ import { areaPaint } from './placeholder.node';
 import { decodeEastFar, encodeEastFar } from './east-far-data';
 import { createEastFar, farGround, farMasses, farRoads, farRow, farRows, farWindows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
-import { westDeckBytes, westDeckTriangles } from './tiles/i85-west';
+import { westDeckBytes, westDeckTriangles } from './i85-west';
 import join from '../../../pipeline/prototypes/ga400/i85-join.json';
 import { farI85, onFarDeck } from '../terrain/i85-viaduct';
 
@@ -157,7 +157,7 @@ describe('the far map', () => {
     supported.dispose();
     deck.dispose();
     expect(farRoads(city, onFarDeck).roads.map(r => r.pts)).toEqual([other.pts]);
-    // A row west of x 1800 gets no deck, so its highway stays flat paint.
+    // R16 has a separate deck. Its filter must leave these unrelated east ways alone.
     const r16 = { ...city, bounds: { ...bounds, minX: -1000, maxX: 1800 } };
     expect(farI85(r16, 323.8)).toBeNull();
     expect(farRoads(r16, onFarDeck).roads).toHaveLength(3);
@@ -605,27 +605,30 @@ it('repaints visible east and hidden R16, and paints a pending row with the late
   } finally { release(); far.dispose(); vi.unstubAllGlobals(); }
 });
 
-describe('strip I-85 west backing', () => {
+describe('I-85 west backing', () => {
   const r16 = { ...area, area: { ...area.area, id: 'r16' } };
-  it('keeps the visitor row and adds only the reserved deck after the skirt on the strip', () => {
+  it('adds the same reserved deck after the skirt for visitors and the strip', () => {
     const roads = [
       [[1800,-6387.04],[1529.01,-6269.26]], [[1512.77,-6232.2],[1717.61,-6327.17]],
       [[1717.61,-6327.17],[1800,-6362.07]], [[982.48,-5830.41],[1512.77,-6232.2]],
       [[1529.01,-6269.26],[805.58,-5704.19]], [[1500,-6100],[1800,-6362.07]],
     ].map((pts,i) => ({ pts, bridge:i !== 3 && i !== 4, cls:'motorway' }));
     const city = { roads, bounds:{minX:-1000,maxX:1800,minZ:-6500,maxZ:-5700} } as unknown as Parameters<typeof farRoads>[0];
-    const make = () => {
-      const { masses } = farRow(r16, colors, r16.area.bounds);
+    const make = (row = r16) => {
+      const { masses } = farRow(row, colors, row.area.bounds);
       farWindows(masses, [masses]);
       return masses;
     };
     try {
       vi.stubGlobal('__CITY_STRIP__', false);
-      const off = make();
-      expect(farRoads(city).roads).toHaveLength(6);
+      const off = make({ ...r16, area: { ...r16.area, id: 'east-s2' } });
+      const visitor = make();
+      expect(farRoads(city).roads.map(r => r.pts)).toEqual(roads.slice(3).map(r => r.pts));
       expect(off.index!.count).toBe(18*3);
       vi.stubGlobal('__CITY_STRIP__', true);
       const on = make();
+      expect(visitor.index!.array).toEqual(on.index!.array);
+      expect(visitor.attributes.position.array).toEqual(on.attributes.position.array);
       expect(farRoads(city).roads.map(r => r.pts)).toEqual(roads.slice(3).map(r => r.pts));
       expect(on.index!.array).toBeInstanceOf(Uint16Array);
       expect(on.index!.count-off.index!.count).toBe(westDeckTriangles*3);
@@ -676,8 +679,9 @@ describe('strip I-85 west backing', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it.each([0,1,2])('shares a west request before S1 and bounds failures at one retry (%i failures)', async failures => {
-    vi.stubGlobal('__CITY_STRIP__',true);
+  it.each([true,false].flatMap(strip => [0,1,2].map(failures => ({strip, failures}))))(
+    'shares a west request before S1 and bounds failures at one retry (strip $strip, $failures failures)', async ({strip, failures}) => {
+    vi.stubGlobal('__CITY_STRIP__',strip);
     const ctx = { setTransform() {}, beginPath() {}, fill() {}, fillRect() {}, drawImage() {}, clearRect() {} };
     groundMapMock.mockImplementation(() => new THREE.CanvasTexture({ getContext: () => ctx, width: 10, height: 10 } as unknown as HTMLCanvasElement));
     vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
@@ -695,11 +699,12 @@ describe('strip I-85 west backing', () => {
     });
     const warn = vi.spyOn(console,'warn').mockImplementation(()=>{});
     const far = createEastFar({dataRoot:'/data',quality:'low',sceneZeroM:323.8,strip:area.area.bounds,
-      bridge:{takeOpening:()=>true} as unknown as NonNullable<Parameters<typeof createEastFar>[0]['bridge']>,
-      view:()=>view({visible:['east-s1'],built:[]}),mounted:()=>false,white(){}});
+      bridge:strip ? {takeOpening:()=>true} as unknown as NonNullable<Parameters<typeof createEastFar>[0]['bridge']> : undefined,
+      view:()=>view({visible:strip ? ['east-s1'] : ['east-s1','r16'],built:[]}),mounted:()=>false,white(){}});
     try {
       far.tick(0);
-      const near = far.ensureWest!();
+      expect(tries).toBe(1); // Far S1 started the request before the near build.
+      const near = far.ensureWest();
       await new Promise(resolve=>setTimeout(resolve,10));
       expect(tries).toBe(1);
       expect(far.rows).toEqual([]);

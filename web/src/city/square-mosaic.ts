@@ -127,6 +127,8 @@ export class SquareMosaic {
     this.turns = south ? new BuildTurns() : undefined;
   }
   private readonly turns?: BuildTurns;
+  /** Share the west preload with the far S1 deck before publishing near S1. */
+  ensureWest?: () => Promise<void>;
   /** Asked before an east row is requested; false holds the build (StreamCity.mayBuildEast). */
   eastGate?: (id: Board | null, target: Point, record?: boolean) => boolean;
   /** City's last word before a built section joins (it compiles the section's shaders). */
@@ -427,13 +429,13 @@ export class SquareMosaic {
       }));
       // Capture synchronously at request time, but route a capture error through the same cleanup.
       const start = async () => {
-        const west = __CITY_STRIP__ && direction === 'east-s1' ? this.bridge?.ensureWest?.() : undefined;
+        const west = direction === 'east-s1' ? this.ensureWest?.() : undefined;
         return addSection(direction, this.areas, quality, signal, {
           northBuilding: summitNorth, brookwood: this.brookwood, dataRoot: this.dataRoot,
-          ...this.beginRow?.(direction), ready: __CITY_STRIP__ && this.bridge ? async built => {
-            this.bridge?.driver?.validate(built,dropped);
+          ...this.beginRow?.(direction), ready: west || (__CITY_STRIP__ && this.bridge) ? async built => {
+            if (__CITY_STRIP__) this.bridge?.driver?.validate(built,dropped);
             await Promise.all([this.beforeMount?.(built), west]);
-            this.bridge?.driver?.validate(built,dropped);
+            if (__CITY_STRIP__) this.bridge?.driver?.validate(built,dropped);
           } : built => this.beforeMount?.(built),
           southRows: this.south, eastRows: this.east, turn,
         });

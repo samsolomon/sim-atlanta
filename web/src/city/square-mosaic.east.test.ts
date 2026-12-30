@@ -198,13 +198,14 @@ it('holds R16\'s build until the second east row has left', async () => {
   expect(asked).toContain('r16');
 });
 
-it('builds S1 while the west deck loads but waits for it before the near mount', async () => {
-  vi.stubGlobal('__CITY_STRIP__',true);
+it.each([false, true])('waits for the west deck before mounting S1 (strip %s)', async strip => {
+  vi.stubGlobal('__CITY_STRIP__',strip);
   const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
   let release!: () => void;
   const west = new Promise<void>(resolve => { release = resolve; });
   const ensureWest = vi.fn(() => west);
-  mosaic.bridge = { ensureWest } as unknown as NonNullable<SquareMosaic['bridge']>;
+  mosaic.ensureWest = ensureWest;
+  if (strip) mosaic.bridge = {} as NonNullable<SquareMosaic['bridge']>;
   asked.length = 0;
   try {
     mosaic.remember(2500,-6100);

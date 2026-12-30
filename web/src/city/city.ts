@@ -2069,7 +2069,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     white: (id, on) => { if (!on) placeholder?.hide(id); else placeholder?.show(id); },
   }) : undefined;
   if (eastFar) scene.add(eastFar.group);
-  if (__CITY_STRIP__ && bridge) bridge.ensureWest = eastFar?.ensureWest;
+  if (mosaic && eastFar) mosaic.ensureWest = eastFar.ensureWest;
   /** Undo a white-floor board's mount (its dispose runs the seam and rail undo paths). */
   function unmountArea(id: string, inView: boolean) {
     const area = mosaic?.patches.get(id as never);
