@@ -161,6 +161,27 @@ time, a stair that the map outline draws as one diagonal. They also showed that 
 had the other surprise: by day it is an eight-sided glass prism, but night photos show green lines running up
 it. All four cost 592 to 1,094 triangles on Low and 1,338 to 2,660 on High.
 
+## Is Atlanta Plaza the same building as Salesforce Tower?
+
+**Yes. It is one building; nothing I found distinguishes a separate Salesforce Tower.**
+
+- **Address:** 950 East Paces Ferry Road NE (leasing listings). OSM tags the way 960.
+- **OSM:** [way 536676279](https://www.openstreetmap.org/way/536676279), tagged `name=Salesforce Tower`,
+  `wikipedia=en:Atlanta Plaza`, `height=130`, 32 levels. Both Lab branches use this way.
+- **Footprint:** about 77 × 39 m along its own axes (long side bearing about 147°), 2,610 m².
+- **Height:** the 2018 USGS 3DEP survey, main roof median 125.5 m (modelled 126, plant to 130). OSM's 130 agrees.
+- **Photos matched** (viewed only): [LoopNet aerial](https://images1.loopnet.com/i2/19_Igo9c1sWQOkK999sO-Xho9OvVIgEHpIZU79n-yPE/116/950-E-Paces-Ferry-Rd-NE-Atlanta-GA-Primary-Photo-1-LargeHighDefinition.jpg),
+  which shows the Salesforce sign on the tower, and [LoopNet street view](https://images1.loopnet.com/i2/BA-cm5lrU80uoe05gJ8Ea-xKLjZ4eV76owdomF_c0cM/116/950-E-Paces-Ferry-Rd-NE-Atlanta-GA-Building-Photo-27-LargeHighDefinition.jpg),
+  which shows the stepped end bays beside Resurgens Plaza.
+  [Listing](https://www.loopnet.com/Listing/950-E-Paces-Ferry-Rd-NE-Atlanta-GA/25850648/).
+- "Atlanta Plaza" is the older name. The separate OSM way still named Atlanta Plaza (268515314) is about 8 m tall.
+
+**Why the two models look different:** the drawing, not the building. Mine is mid-blue glass with a fine grid and a
+stepped end. `lab-large-plain` draws dark banded glass, a sloped crown and a dark base
+([side by side](https://github.com/samsolomon/sim-atlanta/blob/samsolomon/lab-large-plain/docs/log/lab-large-plain/salesforce-compare.webp)).
+In the aerial photo the glass is much darker than mine, so theirs is closer on colour. In the street photo it
+mirrors the sky and looks light.
+
 ## Left undone
 
 - **Atlanta Plaza was modelled twice.** `lab-large-plain` also built way 536676279, as Salesforce Tower. One of
