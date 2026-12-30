@@ -103,6 +103,7 @@ for (const tier of ['high', 'low'] as const)
         const far = farI85(context, 323.8, floor)!;
         const pos = far.attributes.position;
         expect(far.index!.count - bare.index!.count).toBe(90 * 3);
+        expect(pos.count - bare.attributes.position.count).toBe(179);
         const feet: number[] = far.userData.portalFeet;
         expect(feet).toHaveLength(60);
         const boxes = Array.from({ length: m.count }, (_, i) => m.instanceMatrix.array.slice(16 * i, 16 * i + 16));

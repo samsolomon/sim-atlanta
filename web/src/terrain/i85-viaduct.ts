@@ -84,6 +84,11 @@ const portals: Record<number, Portal[]> = {
 
 type Ground = (x: number, z: number) => number | null;
 
+// Near columns receive the slab's shadow. The far mass draw does not
+// receive shadows. Tint its concrete towards the mean shaded face in
+// linear RGB, leaving the outer sun-facing northbound posts exposed.
+const shade = new THREE.Color(PAL.concreteDark).multiply(new THREE.Color(0.345, 0.36, 0.43));
+
 function addPortals(builder: Builder, way: Way, line: Line, zero: number, ground: Ground, feet: number[]) {
   for (const [s, level, left, right] of portals[way.way]) {
     const p = line.at(s), top = level - zero, beam = top - 0.9;
@@ -97,11 +102,12 @@ function addPortals(builder: Builder, way: Way, line: Line, zero: number, ground
       return [a, b, point(offset + 0.6, beam), point(offset - 0.6, beam)];
     });
     if (!legs[0] || !legs[1]) continue;
-    builder.quad(point(-half, beam), point(half, beam), point(half, top), point(-half, top), PAL.concreteDark);
-    for (const [a, b, c, d] of [legs[0], legs[1]]) {
+    builder.quad(point(-half, beam), point(half, beam), point(half, top), point(-half, top), shade);
+    for (const [i, [a, b, c, d]] of [legs[0], legs[1]].entries()) {
       const first = builder.pos.length / 3;
       feet.push(first, first + 1);
-      builder.quad(a, b, c, d, PAL.concreteDark);
+      const exposed = way.way === 369529892 && i === 1 && right > 0;
+      builder.quad(a, b, c, d, exposed ? PAL.concreteDark : shade);
     }
   }
 }
