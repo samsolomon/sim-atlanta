@@ -16,10 +16,10 @@ Refs #1309. Squares owner, branch `samsolomon/low-east-room`. The return from �
 | Street ends including ground | +152 | 1,498,843 | 1,157 | #1494 7c9445ec7, road +88 and terrain +64. Supersedes 179/220 |
 | Plain I-85 | +472 | 1,499,315 | 685 | #1494 |
 | Inner median barrier | −154 | 1,499,161 | 839 | #1494. Full paint |
-| GA 13 plain packet | +248 | 1,499,409 | 591 | #1498 7e98ef7a0. Extra terrain pending |
-| Two ramp links, compact | +29 | 1,499,438 | 562 | #1499 7561946e2. Full 64 instead leaves 527 |
+| GA 13 plain | +274 | 1,499,435 | 565 | bc54a677. 248 deck + 8 ground + 18 Sidney Marcus coarse |
+| Two ramp links, compact | +29 | 1,499,464 | 536 | #1499. 29 deck, 4 ground withdrawn. Full 64 instead leaves 501 |
 
-**Projection after the tree cut.** The compact links leave 62 triangles for all remaining changes before the reserve. The full links leave 27. Do not add the 201 again. The previous 179 and 220 road-end cases including stations and rails gave 1,499,973 and 1,500,014 before our saving. No credit for optional paint grouping, roof edits, traffic, tower changes or another rail cut. Recheck all terrain, link and road deltas on the joined pin before publication.
+**Reconciliation.** The old road allowance of 632 was 1,540 − 264 Red − 120 Gold − 230 stations − 294 NS, before any tree or dash cut. Add 611 trees, 46 from SHORT Red and 20 from packed stations to get 1,309. Roads on bc54a677 take 773, up 18 from 59c66609, leaving 536. With the withdrawn four ramp triangles, 777 would leave 532. Station assembly uses 230 before the dual return. Even with those 20 held, 516 remain. Hold all reserves (336 dashes, 20 alternative Red and 528 camera paint). Recheck the joined pin before publication.
 
 **Implementation.** Sort each merged pair’s tree runs to the outside so one draw range can retain all buildings and cut either end. Low draws a fallback tree row only within 1,200 m of the target in z, so orbiting in place keeps the same rows. Charge the heaviest possible 2,400 m window after packing, including all trees even if the frustum misses them. The six counts are 1, 25, 28, 22, 31 and 21. The largest three consecutive counts sum to 81. The 47 others save 611 triangles. All vertices and indices stay resident. High, visitor geometry and near trees are unchanged.
 
