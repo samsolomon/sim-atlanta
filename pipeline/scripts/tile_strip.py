@@ -26,6 +26,7 @@ from tile_release import canonical, digest, validate
 from tile_world import BOARD, coverage
 from tile_ground import far_ids, far_mesh, planted
 from tile_lid import stand
+from tile_ns_paint import freight_paint
 from tile_reserves import reserve, sites
 from tile_skip import require_all, skipped
 
@@ -121,17 +122,17 @@ def topology(out, width):
     ix.tofile(out / f'{width}.coarse')
 
 
-def bake(archive, index, out):
+def bake(archive, index, out, *, ns_freight_paint=False):
     previous = surface.LEFT, surface.TOP, surface.RIGHT, surface.BOTTOM, vt.CACHE
     surface.LEFT, surface.TOP, surface.RIGHT, surface.BOTTOM = (
         STRIP[0]-HALO, STRIP[1]-HALO, STRIP[2]+HALO, STRIP[3]+HALO)
     try:
-        _bake(archive, index, out)
+        _bake(archive, index, out, ns_freight_paint=ns_freight_paint)
     finally:
         surface.LEFT, surface.TOP, surface.RIGHT, surface.BOTTOM, vt.CACHE = previous
 
 
-def _bake(archive, index, out):
+def _bake(archive, index, out, *, ns_freight_paint=False):
     raw = archive / 'raw'
     files = {}
     for line in (archive / 'SHA256SUMS').read_text().splitlines():
@@ -184,9 +185,12 @@ def _bake(archive, index, out):
     (out/'reserves.json').write_bytes(canonical(reservations))
     near = Image.fromarray(pixels)
     image, nearest = near.copy(), near.copy()
+    rail_paint = freight_paint(image.size, l, t) if ns_freight_paint else None
     for pic, layer in ((image,ink),(near,close),(nearest,closest)):
         pic.paste(layer, mask=layer.getchannel('A'))
         paint_station_floor(pic,l,t)
+        if rail_paint is not None:
+            pic.paste(rail_paint, mask=rail_paint.getchannel('A'))
     charts = []
     for pic, sizes in ((near,(512,800)),(nearest,(1152,))):
         pixels = np.array(pic)
@@ -354,5 +358,7 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     for name in ('archive','index','out'):
         p.add_argument(name,type=Path)
+    p.add_argument('--ns-freight-paint', action='store_true',
+                   help='paint the Buckhead freight ground approaches in the existing charts')
     args = p.parse_args()
-    bake(args.archive,args.index,args.out)
+    bake(args.archive,args.index,args.out,ns_freight_paint=args.ns_freight_paint)

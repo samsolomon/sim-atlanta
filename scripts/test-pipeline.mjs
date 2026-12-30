@@ -33,7 +33,7 @@ run(['-m', 'unittest', 'test_gate_sites']);
 // The height join of the rows south of today's board.
 run(['-m', 'unittest', 'test_south_rows']);
 // The strip's atlas-pool and tile checks (web/scripts/tiles).
-run(['-m', 'unittest', 'test_tile_strip']);
+run(['-m', 'unittest', 'test_tile_strip', 'test_tile_ns_paint']);
 run(['-m', 'unittest', 'test_strip_street_spots', 'test_strip_pools']);
 // Strip shells that modelled landmarks replace (tile_strip_skip.json).
 run(['-m', 'unittest', 'test_tile_skip']);
