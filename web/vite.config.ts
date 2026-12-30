@@ -6,6 +6,8 @@ import { defineConfig } from 'vite';
 import { configDefaults } from 'vitest/config';
 import { groundBakeCodePlugin, transportBakeCode } from './ground-bake-code';
 import { checkStripOff } from './strip-bundle';
+import { parkedGeometry, parks } from './src/city/parked-cars';
+import { encodeRoofBody } from './src/city/roof-body';
 import { buildFlags } from './build-flags';
 
 // In dev, /api/* goes to the Cloudflare Worker running under wrangler dev.
@@ -20,7 +22,11 @@ export default defineConfig(({ command }) => {
     console.warn('Building without /artmap.html. Deploying this build removes any previously hosted art map. To include it, copy the Studio bake to web/public/art/ before building.');
   }
   return {
-    define: buildFlags,
+    // Generate from the same kit as the Lab. Dev builds live so edits still hot reload.
+    define: { ...buildFlags, __ROOF_BODIES__: command === 'build'
+      ? JSON.stringify(Object.fromEntries(parks.map(id =>
+          [id, encodeRoofBody(parkedGeometry(id))])))
+      : 'undefined' },
     publicDir: process.env.CITY_PERF_PUBLIC ?? 'public',
     // Rust still bakes the legacy meshes locally. City and East Portal only consume the
     // profile manifest; don't copy unused binary meshes into the deployed static assets.

@@ -48,12 +48,12 @@ export default defineConfig(env=>{
     const lamps = form.glows`);
         replace('const trees = city.trees ?? [], count =',
           "const trees = scale && hasDetail(row) ? [] : city.trees ?? [], count =");
-        replace("pixels = farPixels(city.bounds, city.bounds, FAR.pxPerM[quality])) {",
-          "pixels = farPixels(city.bounds, city.bounds, FAR.pxPerM[quality]), scale?:number) {");
+        replace("pixels = farPixels(city.bounds, city.bounds, FAR.pxPerM[quality]), deck?: typeof onFarDeck) {",
+          "pixels = farPixels(city.bounds, city.bounds, FAR.pxPerM[quality]), deck?: typeof onFarDeck, scale?:number) {");
         replace("undefined, pixels);","undefined, scale ?? pixels);");
         replace("    const lamps = form.glows",`
     if(detail.length && (row==='east-s10'||row==='east-s11')){
-      const sharp=farMap(city,o.quality,row,rail,day,undefined,1.5).texture;
+      const sharp=farMap(city,o.quality,row,rail,day,undefined,viaduct?.onFarDeck,1.5).texture;
       sharp.colorSpace=THREE.SRGBColorSpace;
       sharp.anisotropy=4;
       const ground=new THREE.Mesh(farGround(far.area,o.sceneZeroM),groundMaterial(sharp,{value:0},o.sceneZeroM));

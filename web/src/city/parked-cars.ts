@@ -3,9 +3,10 @@
  * Illustrative: nobody counts these cars. Three downtown garage roofs carry them, and Lenox on the strip (tiles/lenox-cars.ts), which is off for visitors (Refs #1393).
  */
 import { Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3, type BufferGeometry, type Material } from 'three';
-import type { Builder } from '../vignette/geom';
+import { packOff, type Builder } from '../vignette/geom';
 import { paintTone, ROAD_CARS, type CarKind, type RoadCar, type RoadCarId, type Tone } from '../vignette/road-catalogue';
 import { lampsOff, lightGeometry, outlineOf } from './parked-forms';
+import { decodeRoofBody, roofBody, type encodeRoofBody } from './roof-body';
 
 export interface Stall {
   /** Middle of the stall, on its surface. */
@@ -36,7 +37,7 @@ export interface ParkedCar { body: RoadCarId; paint: string; x: number; y: numbe
 export const KIND_SHARES: Partial<Record<CarKind, number>> = { car: .35, suv: .38, large: .13, pickup: .12, van: .02 };
 
 const catalogue: Record<string, RoadCar> = ROAD_CARS;
-const parks = (Object.keys(ROAD_CARS) as RoadCarId[]).filter(id => KIND_SHARES[catalogue[id].kind]);
+export const parks = (Object.keys(ROAD_CARS) as RoadCarId[]).filter(id => KIND_SHARES[catalogue[id].kind]);
 /** The mesh a car parks with: its light body, or its Low road body with the lamps off where it has none. */
 export function parkedGeometry(body: RoadCarId): BufferGeometry {
   const outline = outlineOf(body);
@@ -146,14 +147,29 @@ function dealer(seed: number, parks: readonly RoadCarId[], loose: number) {
   };
 }
 
+// The roof builder and footprint scan only read CPU attributes. Share one
+// template per body. Instanced lots own their GPU meshes.
+declare const __ROOF_BODIES__: Partial<Record<RoadCarId, ReturnType<typeof encodeRoofBody>>> | undefined;
+const baked = typeof __ROOF_BODIES__ === 'undefined' ? undefined : __ROOF_BODIES__;
+const templates = new Map<RoadCarId, ReturnType<typeof roofBody>>();
+function roofTemplate(body: RoadCarId) {
+  let geometry = templates.get(body);
+  if (!geometry) {
+    const packed = baked?.[body];
+    geometry = packed && !packOff ? decodeRoofBody(packed) : roofBody(parkedGeometry(body));
+    templates.set(body, geometry);
+  }
+  return geometry;
+}
+
 const footprints = new Map<string, { x: number; z: number }>();
 /** Half the size of a body's whole mesh, mirrors and wheel arches included. `bodySize` is the sheet metal alone. */
 function footprint(body: RoadCarId) {
   let size = footprints.get(body);
   if (!size) {
-    const p = parkedGeometry(body).getAttribute('position');
+    const p = roofTemplate(body).position;
     size = { x: 0, z: 0 };
-    for (let i = 0; i < p.count; i++) size = { x: Math.max(size.x, Math.abs(p.getX(i))), z: Math.max(size.z, Math.abs(p.getZ(i))) };
+    for (let i = 0; i < p.length; i += 3) size = { x: Math.max(size.x, Math.abs(p[i])), z: Math.max(size.z, Math.abs(p[i + 2])) };
     footprints.set(body, size);
   }
   return size;
@@ -322,16 +338,16 @@ export class ParkedCars extends Group {
  * no draw and no program, but every car carries its own vertices.
  */
 export function appendLightCar(batch: Builder, car: ParkedCar) {
-  const g = parkedGeometry(car.body), p = g.getAttribute('position'), c = g.getAttribute('color'), kind = g.getAttribute('aKind'), index = g.index!;
+  const { position, color, kind, index } = roofTemplate(car.body);
+  const scale = color instanceof Uint8Array ? 255 : 1;
   const paint = new Color(car.paint), tint = new Color(), stands = parkedMatrix(car), v = new Vector3();
-  const at = (i: number) => v.fromBufferAttribute(p, i).applyMatrix4(stands).toArray();
-  for (let i = 0; i < index.count; i += 3) {
-    const [a, b, d] = [0, 1, 2].map(k => index.getX(i + k));
-    tint.setRGB(c.getX(a), c.getY(a), c.getZ(a));
-    if (kind.getX(a) === 0) tint.multiply(paint);
-    batch.tri(at(a), at(b), at(d), '#' + tint.getHexString());
+  const at = (i: number) => v.fromArray(position, 3 * i).applyMatrix4(stands).toArray();
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i], b = index[i + 1], d = index[i + 2];
+    tint.setRGB(color[3 * a] / scale, color[3 * a + 1] / scale, color[3 * a + 2] / scale);
+    if (kind[a] === 0) tint.multiply(paint);
+    batch.tri(at(a), at(b), at(d), tint.getHex());
   }
-  g.dispose();
 }
 
 /** Fill these stalls with cars from the whole catalogue, written into a building's own mesh. Both tiers get the same: baked, a shape costs no draw. */

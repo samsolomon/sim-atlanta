@@ -4,7 +4,7 @@ import { Builder } from '../vignette/geom';
 import { carStats } from '../vignette/car-parts';
 import { ROAD_CARS, type RoadCar } from '../vignette/road-catalogue';
 import { vehicleMaterial } from '../vignette/vehicles';
-import { appendLightCar, bodySize, carGap, isRed, lightShapes, settle, siteShapes, PARKED_REACH_M, parkCars, parkedGeometry, parkedMatrix, ParkedCars, type ParkedCar, type Stall } from './parked-cars';
+import { appendLightCar, parks, bodySize, carGap, isRed, lightShapes, settle, siteShapes, PARKED_REACH_M, parkCars, parkedGeometry, parkedMatrix, ParkedCars, type ParkedCar, type Stall } from './parked-cars';
 import { nearParkedGeometry } from './parked-near';
 import { lightCarGeometry, outlineOf, OUTLINES, type LightBody } from './parked-forms';
 
@@ -225,4 +225,13 @@ describe('the shapes a site draws', () => {
     const low = new Set(Array.from({ length: 12 }, (_, i) => siteShapes('low', i)).flat()), cars: Record<string, RoadCar> = ROAD_CARS;
     expect(lightShapes().filter(id => (cars[id].weight ?? 1) > .5 && !low.has(id))).toEqual([]);
   });
+});
+
+it('round-trips every baked rooftop body without changing a vertex, colour, kind or index', async () => {
+  const { roofBody, encodeRoofBody, decodeRoofBody } = await import('./roof-body');
+  for (const id of parks) {
+    const mesh = parkedGeometry(id);
+    expect(decodeRoofBody(encodeRoofBody(mesh))).toEqual(roofBody(mesh));
+    mesh.dispose();
+  }
 });
