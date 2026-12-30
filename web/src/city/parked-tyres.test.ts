@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { outlineOf } from './parked-forms';
 import { lightShapes, parkedMatrix, settle, standIn } from './parked-cars';
-import { TYRE_OFF_M, tyreOff } from './parked-tyres';
+import { lifted, TYRE_OFF_M, tyreOff, tyresStand } from './parked-tyres';
 
 type Ground = (x: number, z: number) => number;
 /** Flat ground that falls away past a line: `away` degrees round from the car's right, `from` metres out, `fall` metres down per metre. */
@@ -49,5 +49,13 @@ describe('tyres on the ground', () => {
       expect(tyreOff({ ...car, y: car.y + .1 }, slope).off).toBeCloseTo(.1, 2);
       expect(tyreOff({ ...car, y: car.y - .1 }, slope).off).toBeCloseTo(-.1, 2);
     }
+  });
+  it('counts the lift a car is placed with: 9 cm above the drawn ground is refused, 7 cm is not', () => {
+    const drawn: Ground = () => 0, car = stood(lifted(drawn)), at = (float: number) => ({ ...car, y: car.y - .02 + float });
+    expect(tyreOff(car, drawn).off).toBeCloseTo(.02, 5);
+    expect(tyresStand(at(.09), drawn)).toBe(false);
+    expect(tyresStand(at(.07), drawn)).toBe(true);
+    // Measured from the lifted ground, as before, the same 9 cm would pass.
+    expect(tyresStand(at(.09), lifted(drawn))).toBe(true);
   });
 });
