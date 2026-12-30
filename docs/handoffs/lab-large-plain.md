@@ -3,11 +3,39 @@
 Model Lab only, 30 December 2026. Nothing is placed in City, the strip or any bake. Branch
 `samsolomon/lab-large-plain`. No PR opened. All five buildings are built.
 
-**Duplicate: take one Salesforce Tower, not both.** `samsolomon/lab-towers-office` has modelled the same
-building (OSM way 536676279) under its older name, Atlanta Plaza, in `buckhead-offices.ts`. This branch's
-`salesforce-tower` was found to overlap only after it was built. The other four here were not found on the
-other lab branches searched (`lab-towers-more`, `-office`, `-resi`, `lab-atlantic-rest` and the local `lab-*`
-worktrees). `lab-towers-more` has One Alliance Center, named below as next in line.
+**Duplicate: Salesforce Tower and Atlanta Plaza are one building. Keep this branch's `salesforce-tower`, after
+taking the measured roof heights from the other.** See the comparison below. Both are kept in their branches.
+The other four were not found on the other lab branches searched (`lab-towers-more`, `-office`, `-resi`,
+`lab-atlantic-rest` and the local `lab-*` worktrees). `lab-towers-more` has One Alliance Center, named below as
+next in line.
+
+## Salesforce Tower or Atlanta Plaza
+
+950 East Paces Ferry Road (OSM tags it 960), OSM way
+[536676279](https://www.openstreetmap.org/way/536676279). Compared with `samsolomon/lab-towers-office` at
+`0610af08e`, rendered at High with one camera for both, matched by eye to two photographs viewed beside the
+renders (not committed): [Wikimedia, July 2018](https://commons.wikimedia.org/wiki/File:Atlanta_Plaza,_July_2018.jpg)
+from street level, and the aerial on the [leasing site](https://salesforcetoweratl.com/).
+
+![Salesforce Tower (left) and Atlanta Plaza (right), street and aerial cameras](../log/lab-large-plain/salesforce-compare.webp)
+
+Cameras, `position -> target, fov` in metres in the Lab: street `-169,4,62 -> 0,62,0, 48`; aerial
+`-38,66,217 -> 0,66,0, 38`. Set through `window.__lab.camera` and `controls.target`.
+
+| | `salesforce-tower` (this branch) | `atlanta-plaza` (office branch) | Photos |
+| --- | --- | --- | --- |
+| Height | roof 127, plant 130 (estimated roof) | roof 126, plant 129.9 (2018 USGS 3DEP survey) | Cannot tell them apart; trust the survey |
+| Crown | One straight slope to 105 m, skylight strips | Five 4 m steps, 122 to 106 m | Street: a straight edge, as here. Aerial: the slope is terraced behind that edge, as there |
+| Base | Plain dark wall to about 20 m, white entrance at the south end | Glass down to a pale band at 6-7 m | Dark, unbanded lower floors, as here |
+| Facade | Dark bronze with blue bands, bright south-east end | Mid-blue glass grid | Dark with bands, as here |
+| Plan | Overture outline, long side 147 degrees | OSM outline, long side 147.5 degrees | Same |
+| Low / High triangles | 307 / 609 | 1,078 / 2,636 | |
+
+**Why keep this one:** the things read from City distance (dark banded colour, the straight sloped crown from
+the street, the dark base, the current name) match the photographs, at under a third of the Low triangles.
+**What it gets wrong that the other gets right:** the terraces on the slope, seen from above and from the south,
+and a roof height taken from survey rather than estimated. Before placement, lower `ROOF` to 126 and consider
+the terraces.
 
 ## Survey
 
@@ -44,20 +72,46 @@ Three Alliance on the south. The aerial shows a low parking deck there. It may a
 **Heights differ from the brief.** The brief gave 125 m and 107 m for Two and Three Alliance. OpenStreetMap
 gives 117.6 m and 122 m, which are used. Two's curved blade tops out at 125 m.
 
-## Cost (lab counter; 2 draws each at both tiers)
+## Cost (lab counter)
 
-| Model (`/models.html?v=`) | Low triangles / bytes | High triangles / bytes |
-| --- | --- | --- |
-| `two-alliance` | 258 / 17,292 | 798 / 51,300 |
-| `three-alliance` | 482 / 35,244 | 1,768 / 128,544 |
-| `intercontinental` | 760 / 54,720 | 2,480 / 179,280 |
-| `whitley` | 925 / 68,502 | 2,665 / 196,542 |
-| `salesforce-tower` | 307 / 21,258 | 609 / 41,166 |
+Low and High are 2 draws each; a far form is 12 triangles and 1 draw.
 
-Low totals 2,732 triangles (2,425 without the duplicate Salesforce Tower). The Whitley's Low is 68.5 KB, over the 60 KB ceiling the condo towers use. Each
-has a far form (`…Far()`, the shared 12-triangle box turned and sized to the tower, one draw) with no Lab view.
-High is 2 to 3.7 times Low. Walls use `curtainGlass`
-or `precast` from the material library. No textures. City program counts were not measured.
+| Model (`/models.html?v=`) | OSM | Footprint source | Height m and source | Low | High | Far | Draws L/H/far |
+| --- | --- | --- | --- | ---: | ---: | ---: | --- |
+| `two-alliance` | [way 536826193](https://www.openstreetmap.org/way/536826193) | Sized from Overture 57fb2d5a; slab split from aerial | 117.6, OSM; blade tip 125 estimated | 258 | 798 | 12 | 2/2/1 |
+| `three-alliance` | [way 536711659](https://www.openstreetmap.org/way/536711659) | 68 x 38 m from Overture c6794f10 | 122, OSM | 482 | 1,768 | 12 | 2/2/1 |
+| `intercontinental` | [way 268403538](https://www.openstreetmap.org/way/268403538) | Esri aerial, by eye (Overture 84fbc1e8 for the survey) | 81.5, Overture | 760 | 2,480 | 12 | 2/2/1 |
+| `whitley` | [relation 7691476](https://www.openstreetmap.org/relation/7691476) | Podium is the Overture d901cfba outline; slab and wings from aerial | 85, Overture (OSM agrees) | 925 | 2,665 | 12 | 2/2/1 |
+| `salesforce-tower` | [way 536676279](https://www.openstreetmap.org/way/536676279) | Overture 37815827 outline | 130, OSM; roof 127 estimated | 307 | 609 | 12 | 2/2/1 |
+
+Bytes, Low / High: two-alliance 17,292 / 51,300; three-alliance 35,244 / 128,544; intercontinental 54,720 /
+179,280; whitley 68,502 / 196,542; salesforce-tower 21,258 / 41,166. Low totals 2,732 triangles (2,425 without
+the duplicate). The Whitley's Low is over the 60 KB ceiling the condo towers use. High is 2 to 3.7 times Low.
+Walls use `curtainGlass` or `precast` from the material library. No textures. City program counts were not
+measured.
+
+## Far forms
+
+Each far form is the shared box, turned and sized to the tower, shown in the Lab as `?v=<id>-far` with the same
+cameras as the model. It has no night state. Below, High models above and far forms below, from `¾ front`:
+
+![Five models and their far forms](../log/lab-large-plain/far-forms.webp)
+
+They lose every crown and blade, and the InterContinental and Whitley lose their wings and podiums. The Two and
+Three Alliance boxes render darker than their models; lighten those two colours before placement.
+
+## What The Whitley rests on
+
+**No daytime photograph of it was found.** The model rests on:
+
+- One [Marriott](https://www.marriott.com/en-us/hotels/atllu-the-whitley-a-luxury-collection-hotel-atlanta-buckhead/photos)
+  exterior at dusk, from about the west: the saw-tooth bays, the two piers with a column of windows each, the
+  curved glass wing and the amber light.
+- Esri World Imagery, a top view: the slab's turn and length, the north wing and the porte-cochère.
+- Overture d901cfba: the podium outline, 85 m and 22 floors.
+
+So its brown, its glass colour and anything on the faces the dusk photo does not show are guesses. Get a
+daytime photograph before placing it.
 
 ## Stills
 
@@ -112,7 +166,7 @@ and footprints again before any City placement.
 ## Not done
 
 - **City survey:** three framed views only (above), not a walk of the four corridors.
-- No matched City render, far-form view, `test:perf` or `pnpm review`.
+- No matched City render, `test:perf` or `pnpm review`.
 
 ## Build log
 
@@ -125,5 +179,5 @@ placed about 19 m off, because they had been read from the aerial without moving
 
 ## Checks
 
-`cd web && npx vitest run src/models` (225 passed) and `npx tsc --noEmit`, on the final code through the
-Studio lock. Earlier stills and test runs today were short runs not registered with the lock.
+`cd web && npx vitest run src/models` (235 passed) and `npx tsc --noEmit` (exit 0), on the final code through
+the Studio lock. Earlier stills and test runs today were short runs not registered with the lock.

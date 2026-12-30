@@ -49,3 +49,10 @@ it('shares the one 12-triangle far box across all five', () => {
   for (const mesh of forms) expect(mesh.geometry).toBe(forms[0].geometry);
   expect(forms[0].geometry.getAttribute('position').count / 3).toBe(12);
 });
+
+it.each(BUILDINGS.map(([id]) => id))('%s has a far form of one box and one draw', id => {
+  const far = createLandmarkScene(`${id}-far` as LandmarkKind, false);
+  expect(far.triangles).toBe(12);
+  expect(far.draws).toBe(1);
+  far.dispose();
+});

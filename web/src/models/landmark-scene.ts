@@ -14,11 +14,11 @@ import { createStRegis } from './landmarks/st-regis';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
 import { towerViews } from './landmarks/tower-views';
-import { createSalesforceTower, SALESFORCE_TOWER_HEIGHT } from './landmarks/salesforce-tower';
-import { createWhitley, WHITLEY_HEIGHT } from './landmarks/whitley';
-import { createInterContinental, INTERCONTINENTAL_HEIGHT } from './landmarks/intercontinental';
-import { createThreeAlliance, THREE_ALLIANCE_HEIGHT } from './landmarks/three-alliance';
-import { createTwoAlliance, TWO_ALLIANCE_HEIGHT } from './landmarks/two-alliance';
+import { createSalesforceTower, salesforceTowerFar, SALESFORCE_TOWER_HEIGHT } from './landmarks/salesforce-tower';
+import { createWhitley, whitleyFar, WHITLEY_HEIGHT } from './landmarks/whitley';
+import { createInterContinental, intercontinentalFar, INTERCONTINENTAL_HEIGHT } from './landmarks/intercontinental';
+import { createThreeAlliance, threeAllianceFar, THREE_ALLIANCE_HEIGHT } from './landmarks/three-alliance';
+import { createTwoAlliance, twoAllianceFar, TWO_ALLIANCE_HEIGHT } from './landmarks/two-alliance';
 import { createWaldorf, WALDORF_HEIGHT } from './landmarks/waldorf';
 
 type LandmarkView = { pos: [number, number, number]; target: [number, number, number]; fov: number; minAspect?: number };
@@ -35,6 +35,22 @@ interface LandmarkEntry {
 function heldViews(views: ReturnType<typeof towerViews>) {
   return Object.fromEntries(Object.entries(views).map(([name, view]) => [name, { ...view, minAspect: 1.45 }])) as LandmarkEntry['views'];
 }
+
+/** A far form as the Lab shows it: the shared box, with no lit panes. */
+const farForm = (far: () => Group) => ({ group: far(), setNight() {} });
+
+const TWO_ALLIANCE_VIEWS = heldViews(towerViews(TWO_ALLIANCE_HEIGHT, { bearing: 355, tilt: .2, range: 2.4 }));
+const THREE_ALLIANCE_VIEWS = heldViews(towerViews(THREE_ALLIANCE_HEIGHT, { bearing: 300, tilt: .2, range: 2.4 }));
+const INTERCONTINENTAL_VIEWS = {
+  ...heldViews(towerViews(INTERCONTINENTAL_HEIGHT, { bearing: 245, tilt: .7, range: 3.4 })),
+  // The ballroom wings spread well south of the tower, so Front stands further back.
+  Front: { pos: [-240, 45, 20], target: [0, 36, 8], fov: 30, minAspect: 1.45 },
+  Side: { pos: [20, 60, 260], target: [6, 34, 8], fov: 30, minAspect: 1.45 },
+  Rear: { pos: [280, 105, -120], target: [12, 34, 10], fov: 30, minAspect: 1.45 },
+  Top: { pos: [4, 320, 10.01], target: [4, 0, 10], fov: 36, minAspect: 1.45 },
+} satisfies Record<string, LandmarkView>;
+const WHITLEY_VIEWS = heldViews(towerViews(WHITLEY_HEIGHT, { bearing: 265, tilt: .45, range: 3.1 }));
+const SALESFORCE_TOWER_VIEWS = heldViews(towerViews(SALESFORCE_TOWER_HEIGHT, { bearing: 210, tilt: .4, range: 2.4 }));
 
 export const LANDMARKS = {
   'armour-shop': {
@@ -218,39 +234,62 @@ export const LANDMARKS = {
   'two-alliance': {
     name: 'Two Alliance Center',
     description: 'Twin glass slabs and a curved blade at 3560 Lenox Road.',
-    views: heldViews(towerViews(TWO_ALLIANCE_HEIGHT, { bearing: 355, tilt: .2, range: 2.4 })),
+    views: TWO_ALLIANCE_VIEWS,
     build: createTwoAlliance,
+  },
+  'two-alliance-far': {
+    name: 'Two Alliance Center · far form',
+    description: 'The distant one-box massing.',
+    views: TWO_ALLIANCE_VIEWS,
+    build: () => farForm(twoAllianceFar),
   },
   'three-alliance': {
     name: 'Three Alliance Center',
     description: 'The glass tower with tilted panels at 3550 Lenox Road.',
-    views: heldViews(towerViews(THREE_ALLIANCE_HEIGHT, { bearing: 300, tilt: .2, range: 2.4 })),
+    views: THREE_ALLIANCE_VIEWS,
     build: createThreeAlliance,
+  },
+  'three-alliance-far': {
+    name: 'Three Alliance Center · far form',
+    description: 'The distant one-box massing.',
+    views: THREE_ALLIANCE_VIEWS,
+    build: () => farForm(threeAllianceFar),
   },
   'intercontinental': {
     name: 'InterContinental Buckhead',
     description: 'The cream hotel tower and curved ballroom wings at 3315 Peachtree.',
-    views: {
-      ...heldViews(towerViews(INTERCONTINENTAL_HEIGHT, { bearing: 245, tilt: .7, range: 3.4 })),
-      // The ballroom wings spread well south of the tower, so Front stands further back.
-      Front: { pos: [-240, 45, 20], target: [0, 36, 8], fov: 30, minAspect: 1.45 },
-      Side: { pos: [20, 60, 260], target: [6, 34, 8], fov: 30, minAspect: 1.45 },
-      Rear: { pos: [280, 105, -120], target: [12, 34, 10], fov: 30, minAspect: 1.45 },
-      Top: { pos: [4, 320, 10.01], target: [4, 0, 10], fov: 36, minAspect: 1.45 },
-    },
+    views: INTERCONTINENTAL_VIEWS,
     build: createInterContinental,
+  },
+  'intercontinental-far': {
+    name: 'InterContinental Buckhead · far form',
+    description: 'The distant one-box massing.',
+    views: INTERCONTINENTAL_VIEWS,
+    build: () => farForm(intercontinentalFar),
   },
   'whitley': {
     name: 'The Whitley',
     description: 'The saw-toothed brown hotel slab at 3434 Peachtree, once the Ritz-Carlton.',
-    views: heldViews(towerViews(WHITLEY_HEIGHT, { bearing: 265, tilt: .45, range: 3.1 })),
+    views: WHITLEY_VIEWS,
     build: createWhitley,
+  },
+  'whitley-far': {
+    name: 'The Whitley · far form',
+    description: 'The distant one-box massing.',
+    views: WHITLEY_VIEWS,
+    build: () => farForm(whitleyFar),
   },
   'salesforce-tower': {
     name: 'Salesforce Tower',
     description: 'The dark banded wedge with a sloped crown at 950 East Paces Ferry.',
-    views: heldViews(towerViews(SALESFORCE_TOWER_HEIGHT, { bearing: 210, tilt: .4, range: 2.4 })),
+    views: SALESFORCE_TOWER_VIEWS,
     build: createSalesforceTower,
+  },
+  'salesforce-tower-far': {
+    name: 'Salesforce Tower · far form',
+    description: 'The distant one-box massing.',
+    views: SALESFORCE_TOWER_VIEWS,
+    build: () => farForm(salesforceTowerFar),
   },
 } satisfies Record<string, LandmarkEntry>;
 
