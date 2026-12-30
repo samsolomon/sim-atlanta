@@ -1,12 +1,24 @@
 // Run against the camera-test build, including the pinned /strip/v1 files.
 // node web/scripts/tiles/join-budget.mjs PATH_TO_BUILD > combined.jsonl
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { checkReturn } from './join-return.mjs';
 import { preview } from 'vite';
 import { open, sleep } from './cdp.mjs';
 
 const outDir = resolve(process.argv[2]);
+// Optional trial takes the verified bake 3 strip hash. Never give the
+// ordinary road or a mismatched camera build credit for Low lane paint.
+const trial = process.argv[3]==='--paint-trial';
+let expectedRoad;
+if (trial) {
+  const pin = JSON.parse(readFileSync(resolve(outDir,'road-pin.json'),'utf8'));
+  assert.equal(pin.strip.hash,process.argv[4]);
+  const strip = JSON.parse(readFileSync(resolve(outDir,'strip/v1',pin.strip.hash+'.json'),'utf8'));
+  assert(strip.lowRoad && strip.lowRoad.hash!==strip.road.hash,'Missing Low road split');
+  expectedRoad = strip.lowRoad.hash;
+}
 const server = await preview({ configFile:false, build:{outDir}, logLevel:'error',
   preview:{host:'127.0.0.1',port:0,open:false} });
 let browser;
@@ -99,6 +111,11 @@ async function run(tier,time,west) {
     await until('window.stripTest?.bridge?.ready && window.__perf?.report(false)?.phases?.some(p=>p.name==="ready")',50000);
     const heapReady = await evaluate('performance.memory.usedJSHeapSize');
     await until('!!stripTest.bridge.runtime.detail && !stripTest.cityView.pendingTarget()',40000);
+    if (trial) {
+      assert.equal(await evaluate('stripTest.bridge.runtime.pin.strip.hash'),process.argv[4]);
+      const proof = await evaluate('stripTest.bridge.runtime.atlas.road.paint');
+      assert(proof?.hash===expectedRoad && proof.bytes>0,'Lane paint trial is not active on this Low packet');
+    }
     await evaluate('('+instrument+')()');
     if (west) {
       await evaluate('route.move(1000,-6400);true');
@@ -127,6 +144,7 @@ async function run(tier,time,west) {
       peak[key] = Math.max(sample[key],...charges.map(e=>e.total[key]));
       assert(peak[key]>0 && peak[key]<=limit[i],key+' outside budget');
     }
+    if (trial) assert(peak.triangles<=1_497_840,'Low host peak grew to '+peak.triangles);
     const frameTriangles = Math.max(sample.frameTriangles,...charges.map(e=>e.frameTriangles));
     assert(frameTriangles>0 && frameTriangles<=peak.triangles);
     return {tier,time,frameTriangles,route:west?'R16':'S1/S2',peak,programs:sample.programs,heapReady,heapAfterGc,heapPeak:sample.heapPeak,upgrades:sample.upgrades,actual,charges,leg};
@@ -134,6 +152,6 @@ async function run(tier,time,west) {
 }
 
 try {
-  for (const tier of ['low','high']) for (const time of ['2027-03-30T18:02:22Z','2026-12-25T01:03:23Z'])
+  for (const tier of trial ? ['low'] : ['low','high']) for (const time of ['2027-03-30T18:02:22Z','2026-12-25T01:03:23Z'])
     for (const west of [true,false]) console.log(JSON.stringify(await run(tier,time,west)));
 } finally { await server.close(); }

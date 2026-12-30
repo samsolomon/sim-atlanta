@@ -3,6 +3,16 @@ import * as THREE from 'three';
 import { SIDING_GLSL } from './siding';
 import { GENERIC_V2_GLSL } from '../vignette/generic-v2-glsl';
 
+// Camera-only Low trial. The shader shape stays shared by every facade.
+// The reserved base marks paint vertices only on the grouped road runs.
+declare const __LOW_PAINT_PROOF__: unknown;
+const fadePaint = typeof __LOW_PAINT_PROOF__ !== 'undefined' && !!__LOW_PAINT_PROOF__;
+const paintFade = fadePaint ? `
+        if (vBase < -32760.0) {
+          float fade = smoothstep(280.0,350.0,abs(vWPos.z-uPaintTargetZ));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse*vec3(23.,24.,28.)/255., fade);
+        }` : '';
+
 /**
  * The shared facade program: every wall that opts in draws with one shader, so night windows cost
  * no extra draws, programs or textures. Design note: docs/facade-night.md.
@@ -73,6 +83,10 @@ export function patchFacades(mat: THREE.Material, night: { value: number } = DAY
     // Plain batches include lamps and lit trim that swap materials after dark.
     sh.uniforms.uDusting = o.plain ? DAY : dusting;
     sh.uniforms.uNight = night;
+    if (fadePaint) {
+      sh.uniforms.uPaintTargetZ = mat.userData.paintTargetZ ??= {value:0};
+      sh.fragmentShader = 'uniform float uPaintTargetZ;\n' + sh.fragmentShader;
+    }
     sh.uniforms.uFarHoliday = farHolidayLights;
     sh.uniforms.uFacadePlain = plain;
     sh.uniforms.uDarkBacks = darkBacks;
@@ -86,7 +100,7 @@ export function patchFacades(mat: THREE.Material, night: { value: number } = DAY
       .replace('#include <common>', '#include <common>\nuniform float uNight;\nuniform float uFarHoliday;\nvarying vec2 vFarHoliday;\nuniform float uDarkBacks;\nvarying vec3 vGlow;\nvarying float vStyle;\nvarying float vBase;\nvarying vec3 vWPos;\nvarying vec3 vWN;\nfloat hh(vec2 p){vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z);}')
       .replace(
         '#include <color_fragment>',
-        /* glsl */ `#include <color_fragment>
+        /* glsl */ `#include <color_fragment>${paintFade}
         // Near and far roofs use style -1 and base 0. Sheltered deck ledges have base 1.
         if (abs(vStyle + 1.0) < .1 && vBase == 0.0 && (gl_FrontFacing ? vWN.y : -vWN.y) > .6)
           diffuseColor.rgb = dusted(diffuseColor.rgb, 1.0);

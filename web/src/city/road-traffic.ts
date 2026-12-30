@@ -75,7 +75,7 @@ interface LaneState {
   brakes: boolean[];
   trips: { start: number; length: number }[];
   bounds: THREE.Box3;
-  /** Low strip pages are sampled only after the distance and view culls. */
+  /** Strip pages are sampled only after the distance and view culls. */
   pages?: Map<number, LaneState>;
   first?: number;
   touched?: boolean;
@@ -453,7 +453,15 @@ export class RoadTraffic {
       const added = slotsFor(extra, Infinity, this.peak, seed, opts.quality, ratio);
       // The shaped bodies have a matching lean geometry. Do not let
       // electric substitutions or the host's paint sequence cross the join.
-      dealLooks(added, fleet, FIRST_PAINT[opts.fleet]);
+      // Two passenger shapes at both distances leave room for the two
+      // signal batches while the host and the strip share the draw budget.
+      if (opts.street.compactFleet && opts.quality === 'high') {
+        for (const slot of added) {
+          if (slot.kind === 'hatch') slot.kind = 'sedan';
+          if (slot.kind === 'van' || slot.kind === 'pickup') slot.kind = 'suv';
+        }
+        dealLooks(added,{sedan:[['sedan',1]],suv:[['compactSuv',1]],box:fleet.box});
+      } else dealLooks(added, fleet, FIRST_PAINT[opts.fleet]);
       this.streetLanes = new Set(extra);
       this.slots.push(...added);
       courses = courses.concat(extra);
@@ -736,11 +744,16 @@ export class RoadTraffic {
         const y = street ? street.height(p.x,p.z,run) : this.sample(p.x, p.z, run);
         if (y === null || !Number.isFinite(y)) return false;
         // On the approach's right, just beyond the lane, facing the oncoming driver.
-        const [x, z] = (!street ? this.opts.mastAt?.(sig.key, p.dx, p.dz) : undefined) ?? [p.x - p.dz * 5, p.z + p.dx * 5];
+        const mast = street ? street.mastAt?.(sig) : this.opts.mastAt?.(sig.key, p.dx, p.dz);
+        if (mast === null) return false;
+        const [x, z] = mast ?? [p.x - p.dz * 5, p.z + p.dx * 5];
+        // A mast can sit across a cell edge or uphill of the stop line.
+        const foot = street ? street.height(x,z,run) : y;
+        if (foot === null || !Number.isFinite(foot)) return false;
         // Turn courses reuse the existing approach head rather than adding a
         // second mast a few metres before the same controller.
         if (!course.turnSignal || !placed.some(h => h.sig.key === sig.key && h.sig.axis === sig.axis && Math.hypot(h.x-x,h.z-z)<12))
-          placed.push({ m: new THREE.Matrix4().makeRotationY(Math.atan2(-p.dx, -p.dz)).setPosition(x, y, z), sig, x, z });
+          placed.push({ m: new THREE.Matrix4().makeRotationY(Math.atan2(-p.dx, -p.dz)).setPosition(x, foot, z), sig, x, z });
         return true;
       });
       return { ...course, signals };
@@ -780,7 +793,7 @@ export class RoadTraffic {
       for (const [x, z] of course.line.pts) bounds.expandByPoint(new THREE.Vector3(x, 0, z));
       bounds.min.set(bounds.min.x - CULL_MARGIN, CULL_Y[0], bounds.min.z - CULL_MARGIN);
       bounds.max.set(bounds.max.x + CULL_MARGIN, CULL_Y[1], bounds.max.z + CULL_MARGIN);
-      const lazy = allowStreet && this.opts.quality === 'low' && this.streetLanes?.has(course);
+      const lazy = allowStreet && this.streetLanes?.has(course);
       const n = lazy ? 0 : Math.ceil(course.line.length / HEIGHT_STEP) + 2;
       return [{
         course, slots, queue, bounds,
@@ -943,7 +956,7 @@ export class RoadTraffic {
         this.streetRevision = revision;
       }
       this.step(clockMs,darkness,view,eye,pxPerMetre);
-      if (this.opts.quality === 'low') for (const lane of this.lanes) {
+      for (const lane of this.lanes) {
         if (!lane.pages) continue;
         for (const [key,page] of lane.pages) {
           if (!page.touched) lane.pages.delete(key);
