@@ -14,6 +14,7 @@ import { createStRegis } from './landmarks/st-regis';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
 import { towerViews } from './landmarks/tower-views';
+import { createWhitley, WHITLEY_HEIGHT } from './landmarks/whitley';
 import { createInterContinental, INTERCONTINENTAL_HEIGHT } from './landmarks/intercontinental';
 import { createThreeAlliance, THREE_ALLIANCE_HEIGHT } from './landmarks/three-alliance';
 import { createTwoAlliance, TWO_ALLIANCE_HEIGHT } from './landmarks/two-alliance';
@@ -225,6 +226,12 @@ export const LANDMARKS = {
     description: 'The cream hotel tower and curved ballroom wings at 3315 Peachtree.',
     views: towerViews(INTERCONTINENTAL_HEIGHT, { bearing: 245, tilt: .7, range: 3.4 }),
     build: createInterContinental,
+  },
+  'whitley': {
+    name: 'The Whitley',
+    description: 'The saw-toothed brown hotel slab at 3434 Peachtree, once the Ritz-Carlton.',
+    views: towerViews(WHITLEY_HEIGHT, { bearing: 265, tilt: .45, range: 3.1 }),
+    build: createWhitley,
   },
 } satisfies Record<string, LandmarkEntry>;
 
