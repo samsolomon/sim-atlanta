@@ -40,7 +40,9 @@ The additions are fixed in square 0/42/30. The estimates use 42 bytes per vertex
 and 24 per triangle across the shared index and near/far lists. Reuse the host
 batch for zero additional draws and programs. The compact option needs up to
 10 triangles in measured offsets at the 19-triangle floor. The full option
-needs 4–45. No offset has been measured or booked. The reference plain I-85
+needs 4–45. No offset has been measured or booked. The Low east peak is the existing
+combined ledger peak plus 29 for compact (plus 64 for full) when 0/42/30
+is in the fixed road batch. Existing I-85 dash data is preserved. The reference plain I-85
 packet has zero duplicate or degenerate triangles to reclaim. Use the compact
 option only after confirming the shared east budget. Both versions include
 the long fascias. Fallback piers and markings are outside this prototype.
@@ -61,8 +63,11 @@ High swap, remain an opening check.
    strip_road.py assembles indices. Use the resulting plain index count in
    both index tails and hide the whole fallback with sharp I-85. The ramp
    links and host must switch together.
-3. Apply cleanByWay in the fallback road-paint pass. Suppress only the
-   indicated way inside its polygon. Keep the first 5 m of the painted
+3. Apply cleanByWay in the fallback road-paint pass. The two Overture
+   2026-11-18.0 feature IDs are in ramp-link-paint.csv. Carry properties.id
+   through tile_paving.intervals. Trim each matching source line inside its
+   polygons before streets composites the fallback atlas, including the
+   all-roads far chart. Suppress only the indicated feature. Keep the first 5 m of the painted
    approaches and the atlas light channel. A whole-pixel bare-ground composite
    can also remove GA 13 pavement below the overhead ramps. Sharp High
    keeps its existing masks and deck.
@@ -72,9 +77,13 @@ High swap, remain an opening check.
    sample differences, which include the road's ordinary horizontal sweep.
    The east tread reaches x 3500 on both carriageways and quantizes up to
    2.5 cm past the clip. Both need the City's clip plane. The bands at
-   z -6500 share 93.07 m of visible tread in the plain packet. This checks
-   the strip side. Compare the installed Midtown/S1 near and far meshes
-   before closing the south edge row.
+   z -6500 share 93.07 m of visible tread in the plain packet. Against the
+   sharp Midtown section, plain SB way 38982156 falls 2.34 m short at the
+   west shoulder and NB way 369529892 falls 0.15 m short at its outer edge.
+   Centre tread differs by 1.0 cm and 1.6 cm, respectively. The plain I-85
+   owner has the finding. Compare against installed Midtown/S1 meshes
+   before closing the south edge row. The GA 400 north clip at z -11300
+   has two 14.2 m main sections and a 4.95 m ramp section.
 5. Inspect Low and High in City in daylight and at night at
    `/?view=city&clean&cam=3150,-7650,168,42,280`, then from beyond the
    High swap. Include moving views at the Midtown join and the x 3500 clip,
@@ -83,13 +92,15 @@ High swap, remain an opening check.
 
 ## Checked on the reference plain pack and bake 2b ground
 
-Three Python tests pass using the plain packet from d4fbf1131. They check both
+Five Python tests pass using the plain packet from d4fbf1131. They check both
 approach profiles, the quantized host weld, unchanged host vertices, mask IDs,
 triangle counts and the edge samples. Compact's worst of 6,820 half-metre tread
 probes is 0.012 m ground above asphalt. The full version has 0.150 m at
 (3085.25, -7645.225) on the southbound approach. A selected full version needs
 a local ground correction there. Rerun against final ground before accepting
-either option. The ground result covers the detailed terrain grid.
+either option. The ground result covers the detailed terrain grid. Against the reference
+High GA 13 pack from 1f8325d22, compact has 7.84 m minimum tread-to-tread
+clearance across overlapping triangles, before the 0.8 m nominal fascia.
 
 Next owner is the road integrator. Keep the draft open until City proves the
 paint handoff, final edge continuity and compact budget.
