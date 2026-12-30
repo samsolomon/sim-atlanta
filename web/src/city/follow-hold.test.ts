@@ -5,7 +5,7 @@ import { FollowHold } from './follow-hold';
 const train = { kind:'train', id:'gold', pathId:'north', tier:'scheduled' } as const;
 const camera = { x:865.968, z:-5700 }, aim = { x:912.928, z:-5844.547 };
 
-it.each([1, 30])('closes the gap at %sx without exceeding 48 m per clock second', speed => {
+it.each([1, 5, 10, 30])('closes the gap at %sx without exceeding 48 m per clock second', speed => {
   const gate = new FollowHold(), follow = new VehicleFollow();
   expect(gate.frame(camera, aim, 0, 0, true, false, follow)).toBeUndefined();
   let current = camera;
@@ -13,7 +13,10 @@ it.each([1, 30])('closes the gap at %sx without exceeding 48 m per clock second'
     const goal = { x:aim.x, z:aim.z - .025 * t * speed };
     const next = gate.frame(current, goal, t, t * speed, false, false, follow)!;
     expect(Math.hypot(next.x - current.x, next.z - current.z)).toBeLessThanOrEqual(.76801 * speed);
-    if (next === goal) return;
+    if (next === goal) {
+      expect(t * speed).toBeLessThan(10000);
+      return;
+    }
     current = next;
   }
   throw Error('Camera never caught up');
@@ -56,5 +59,25 @@ it('keeps pacing at 30× across a 40 ms frame with 2 ms clock jitter', () => {
   const gate = new FollowHold(), follow = new VehicleFollow();
   gate.frame(camera, aim, 0, 0, true, false, follow);
   const next = gate.frame(camera, aim, 40, 1260, false, false, follow)!;
-  expect(Math.hypot(next.x - camera.x, next.z - camera.z)).toBeCloseTo(57.6);
+  expect(Math.hypot(next.x - camera.x, next.z - camera.z)).toBeCloseTo(33.6);
+});
+
+it.each([0, 36])('eases from rest and lands at the moving aim speed of %i m/s', speed => {
+  const gate = new FollowHold(), follow = new VehicleFollow();
+  gate.hold(0, 0);
+  let current = { x:0, z:0 };
+  const velocities: number[] = [];
+  for (let t = 20; t <= 25000; t += 20) {
+    const goal = { x:244 + speed * t / 1000, z:0 };
+    const next = gate.frame(current, goal, t, t, false, false, follow)!;
+    velocities.push((next.x - current.x) / .02);
+    current = next;
+    if (next === goal) break;
+  }
+  expect(velocities[0]).toBeLessThan(.1);
+  expect(velocities[24]).toBeCloseTo(23.28, 1);
+  expect(velocities[49]).toBeCloseTo(48, 1);
+  expect(velocities.at(-25)).toBeCloseTo((48 + speed) / 2, -1);
+  expect(Math.abs(velocities.at(-1)! - speed)).toBeLessThan(1);
+  expect(velocities.length).toBeLessThan(1250);
 });
