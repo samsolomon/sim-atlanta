@@ -42,3 +42,31 @@ The geographic groups describe the camera neighbourhoods. Mesh ownership follows
 - [Offices](https://github.com/samsolomon/sim-atlanta/blob/4a4cdbc6e/docs/handoffs/lab-towers-office.md) include Monarch’s estimated southeast window treatment and Tower Place’s green night strips.
 - [Village](https://github.com/samsolomon/sim-atlanta/blob/f350989df/docs/handoffs/lab-village-district.md) uses the rebuilt street-facing blocks. The paseo screen dates to December 2022. Its current appearance and the residential bars’ heights are uncertain. Lighting uses dusk references and estimated windows.
 
+## Checks
+
+[Peak camera samples](../log/lab-placement/peaks.jsonl) cover 24 poses per tier in each direction. Spring goes forward, winter night returns. The route includes the [five earlier groups](https://github.com/samsolomon/sim-atlanta/blob/db619f1f8/docs/handoffs/buckhead-lab-spare.md) plus a southern visit for 2828 and Park Place between Lenox and Phipps. Maxima are independent across frames, including staging. The changed route means differences can include the outgoing selection. All 96 settled without a missed or pending target.
+
+| Area | Tier | Triangles | Draws | Programs | Bytes | Bytes spare | Earlier spare |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Village/Roswell | Low | 977,141 | 116 | 82 | 102,130,437 | 630,011 | 630,011 |
+| Piedmont/Peachtree | Low | 985,574 | 113 | 82 | 99,464,940 | 3,295,508 | 3,295,508 |
+| Tower Place | Low | 977,897 | 115 | 82 | 94,670,780 | 8,089,668 | 8,543,912 |
+| Lenox | Low | 980,565 | 113 | 82 | 97,274,902 | 5,485,546 | 5,485,546 |
+| South | Low | 948,140 | 112 | 82 | 99,243,583 | 3,516,865 | — |
+| Phipps | Low | 919,775 | 115 | 82 | 90,096,918 | 12,663,530 | 13,255,226 |
+| Village/Roswell | High | 1,380,451 | 167 | 96 | 195,413,562 | 22,690,246 | 22,690,246 |
+| Piedmont/Peachtree | High | 1,449,077 | 168 | 96 | 198,142,323 | 19,961,485 | 19,961,485 |
+| Tower Place | High | 1,447,978 | 174 | 96 | 194,221,107 | 23,882,701 | 24,444,749 |
+| Lenox | High | 1,475,807 | 172 | 96 | 191,988,548 | 26,115,260 | 26,115,260 |
+| South | High | 1,169,066 | 161 | 96 | 194,085,855 | 24,017,953 | — |
+| Phipps | High | 1,286,906 | 166 | 96 | 166,349,301 | 51,754,507 | 53,470,627 |
+
+Village’s tightest Low swap at `1100,-9730,180,53,400` has the three shops at far detail. Winter `1100,-9547,205,60,210` admits all three and peaks at 101,889,321 B. The separate still route reached 217,432,161 B on High, only 671,647 B below the strip limit. Treat that margin as occupied until the opening bake is tested.
+
+### Ground and geometry
+
+`pnpm audit:ground` ran in Chrome on the enabled camera-test dev server, 0.5 m step, both tiers. I aimed the audit page at R16 to finish mounting all 13 boards. [Ground-layer results](../log/lab-placement/ground.json) exclude context-only building meshes. Streets reached 224 cm penetration on both tiers at the north corner, bridge approaches 16 cm, landscape 135 cm High and 22 cm Low. Low ballast had 62 penetrating samples (15 cm worst) and ground cover two (3 cm worst). These are host-board findings beyond the placement area. This audit does not certify streamed towers.
+
+The [packet test](../../web/src/city/tiles/lab-models.test.ts) checks all five overview and ten sharp packets from road overlay `9972984e`. Building walls extend down to the minimum triangle vertex height around each site. No new walks, slabs, ground paint or terrain cuts. Unchanged grades can cover part of a low storey. The highest sampled Monarch outline point sits 6.4 m above the model origin, below the 9 m first office band. Inspect the southeast lobby before sign-off. The [gallery](../log/lab-placement/README.md) includes 72 model views and 12 opening views. Every model view charged its own near ticket. The three alternate close angles avoid nearer buildings.
+
+TypeScript passed. With staged packets the focused runtime, skyline, landmark, placement and build-flag tests passed 56 enabled and 55 default, with the enabled-only range swap skipped by default. These checks include a full ledger refusal, night lighting and restoring the box without changing adjacent triangles.
