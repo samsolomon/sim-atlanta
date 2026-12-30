@@ -16,7 +16,8 @@ const bridgeDepth = (z: number) => 1.45 + (girderDepthFor(48) - 1.45) *
   Math.max(0, Math.min(1, (-9780 - z) / 24, (z + 9922) / 22));
 
 const limits = [
-  { bridge: -9921.648, mouth: -10057, exit: -10336 },
+  // The outer ballast corner crosses the oblique dark face last.
+  { bridge: -9921.648, mouth: -10057.2, exit: -10336 },
   { bridge: -9919.991, mouth: -10051, exit: -10324 },
 ] as const;
 

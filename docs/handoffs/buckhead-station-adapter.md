@@ -41,9 +41,12 @@ railhead used by the vehicles.
 The pre-bake timetable checks pass at every distinct stop distance in
 both directions, including Red short-turn patterns. The six Buckhead
 and four Lenox call positions left at least 3.0 m at the nearest end.
-The adapter tests exercise the signed track fixture and station output
-independently of terrain admission. Repeating the berth check on the
-17:30 packet remains pending.
+The final rerun on pinned bake 2 used timetable SHA-256 `007d62061e45`,
+strip `9972984e2453` and look `a99724ae91dd`. All ten call positions
+passed the same 2.9 m minimum end-clearance check in both directions.
+The signed track and station sources match the pin's main commit
+`859dba34a`. The berth tests exercise the track and timetable
+independently of terrain admission.
 
 The proof sheets show High day and night, then Low day and night.
 The isolated renderer uses the existing station study scenery and lamps,

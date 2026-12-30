@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { Builder } from '../../vignette/geom';
 import { TRACK_GAUGE } from '../../terrain/track-bed';
 import { drawBuckheadGold, goldJoinZ, goldRailRuns } from './buckhead-gold';
+import { frames, sites } from './buckhead-stations';
 import { railSection } from './buckhead-track';
 
 it.each(['far', 'low', 'high'] as const)('draws the signed Canterbury seam and both east exits on %s', form => {
@@ -39,6 +40,16 @@ it('leaves the Lenox lid over the covered section and carries both aligned track
     expect(approach[0][1]).toBeLessThan(-10048);
     expect(exit.at(-1)![1]).toBeLessThan(approach[0][1] - 270);
     expect(exit[0][0]).toBe(3500);
+    // Each end must pass the dark face across the whole width, not just at the centre.
+    for (const [i, [x, z]] of [approach[0], exit.at(-1)!].entries()) {
+      const portal = sites.lenox.portals[i];
+      const inward = -Math.sign(portal);
+      const face = portal + inward * sites.lenox.mouth;
+      for (const offset of [-1.6, -.7625, .7625, 1.6]) {
+        const [u] = frames.lenox.local(x + offset / Math.abs(section(z).dz), z);
+        expect(inward * (u - face)).toBeGreaterThan(0);
+      }
+    }
     for (const run of [approach, exit]) for (const [i, [x, z]] of run.entries()) {
       expect(section(z).x).toBeCloseTo(x, 9);
       if (i === 0) continue;
