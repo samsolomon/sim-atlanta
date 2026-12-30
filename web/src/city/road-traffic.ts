@@ -1171,6 +1171,15 @@ export class RoadTraffic {
             const p = pointAt(line, at, this.lightPoint);
             const inside = p.x > box.minX && p.x < box.maxX && p.z > box.minZ && p.z < box.maxZ &&
               (street || !this.poolPlanes?.some(({ normal: n, constant: c }) => n.x * p.x + n.z * p.z + c < 0 || n.x * front.x + n.z * front.z + c < 0));
+            // Freeway axles may run beyond the cut to let the body shader
+            // clip the last car. The shared pool quad has no such shader.
+            // Keep its full width inside both cuts, including at the bumper.
+            if (allowStreet && street && through) {
+              const margin = reach.width / 2;
+              if (x > streetBounds.maxX || z < streetBounds.minZ ||
+                  Math.max(front.x - ux * .5, p.x) + margin > streetBounds.maxX ||
+                  Math.min(front.z - uz * .5, p.z) - margin < streetBounds.minZ) continue;
+            }
             const ey = inside ? this.heightAt(lane, at, p.x, p.z) : null;
             if (ey !== null && !(allowStreet && street && through && Math.abs(ey-front.y) > reach.length*.15)) {
               // Start half a metre under the bumper, so the light meets the car rather than floating ahead.

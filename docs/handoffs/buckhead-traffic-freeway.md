@@ -89,3 +89,9 @@ High at 1440 × 900, from (1000, −6900) to (1000, −6400), tilt 53°, distanc
 Both R16 returns settled at 210 draws. Keep the two spare peak draws in reserve. The East checks validate S1 and S2 separately from the R16 route. They do not admit R16 simultaneously with both east areas.
 
 The type check, 31 focused tests and strip-off scan passed (44 outputs, zero leaks). No new startup imports or JSON. The app build warned that both downtown street bakes were stale. Refresh them before release. Keep publication off pending the combined runs with and without freeway traffic, review and the distant East S1 slot fix. Low remains off.
+
+## Review round 1, north and east night edges
+
+Freeway body clipping needs the extra 20 m of lane for axle samples. Headlight pools use an unclipped shared quad. Reject the pool before submission when the car centre is outside either cut or either end of the beam comes within half its width of the cut. The conservative margin can switch off a pool up to 2.1 m early for a car pointing straight out. This adds no shader, plane, batch or draw.
+
+The browser clipping probe used the real pool sink on flat lanes. Before the change all eight fixtures submitted a quad. Afterward both interior controls kept theirs and both outbound, inbound and parallel edge pairs submitted none. The body and signal probe still compiled three programs before and after adding the strip heads. The High camera at `3430,-7720,85,48,350` at 21:00 Atlanta time on December 29 showed the approaching car at x 3424.82 and its light on the road. TypeScript and 35 focused tests passed. The strip-off scan reported zero leaks in 44 outputs. Rebuild the app. No strip bake, pin or publication change.
