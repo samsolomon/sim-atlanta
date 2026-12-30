@@ -70,3 +70,40 @@ Village’s tightest Low swap at `1100,-9730,180,53,400` has the three shops at 
 The [packet test](../../web/src/city/tiles/lab-models.test.ts) checks all five overview and ten sharp packets from road overlay `9972984e`. Building walls extend down to the minimum triangle vertex height around each site. No new walks, slabs, ground paint or terrain cuts. Unchanged grades can cover part of a low storey. The highest sampled Monarch outline point sits 6.4 m above the model origin, below the 9 m first office band. Inspect the southeast lobby before sign-off. The [gallery](../log/lab-placement/README.md) includes 72 model views and 12 opening views. Every model view charged its own near ticket. The three alternate close angles avoid nearer buildings.
 
 TypeScript passed. With staged packets the focused runtime, skyline, landmark, placement and build-flag tests passed 56 enabled and 55 default, with the enabled-only range swap skipped by default. These checks include a full ledger refusal, night lighting and restoring the box without changing adjacent triangles.
+
+### Joined strip
+
+[Eight timed returns](../log/lab-placement/joins.jsonl) on `9502509f5` matched the [baseline](https://github.com/samsolomon/sim-atlanta/blob/db619f1f8/docs/handoffs/buckhead-lab-spare.md) maxima for all four rows. Winter night and spring day both mounted. Low’s highest triangle reservation was 2,216 below the 1,499,750 joined stop line and 2,466 below 1.5 million. High R16 used both the pre-existing 218 draws and 98 programs, leaving two draws and no additional strip program.
+
+| Join | Tier | Triangles | Draws | Programs | Peak bytes | Bytes spare |
+|---|---|---:|---:|---:|---:|---:|
+| R16 | Low | 1,485,203 | 208 | 83 | 102,562,088 | 198,360 |
+| S1/S2 | Low | 1,497,534 | 187 | 82 | 92,901,986 | 9,858,462 |
+| R16 | High | 2,521,300 | 218 | 98 | 199,975,464 | 18,128,344 |
+| S1/S2 | High | 1,954,948 | 186 | 97 | 180,996,846 | 37,106,962 |
+
+The [tile plan](../plans/i285-tile-tree.md) assigns 100 MiB to Low selection. The current ledger enforces 98 MiB. Peak selected bytes equal 97.81 MiB. **If 100 MiB is a whole-page JavaScript heap requirement, this does not pass.** Chrome’s separate after-GC heap reached 346.0 MiB Low and 436.8 MiB High on the join route. The earlier baseline also exceeds 100 MiB of page heap.
+
+## Reproduce
+
+Use the road overlay above with its strip directory under `CITY_STRIP_ROOT` and matching public data. Run heavy commands through the Studio perf lock. Give opening jobs priority and use separate timed tickets for the last three commands.
+
+```sh
+export CITY_STRIP_ROAD=1 CITY_LAB_MODELS=1
+(
+  cd web
+  pnpm exec tsc --noEmit
+  pnpm exec vitest run --config vite.bake.config.ts scripts/r16.bake.ts scripts/s1.bake.ts scripts/downtown.bake.ts
+  pnpm exec vite build --config scripts/tiles/candidate.config.ts --mode camera-test --outDir ../data/camera --emptyOutDir
+)
+cp -R "$CITY_STRIP_ROOT/strip" data/camera/
+node web/scripts/tiles/lab-spare.mjs data/camera
+node web/scripts/tiles/join-budget.mjs data/camera
+env -u CITY_STRIP_ROAD -u CITY_STRIP_ROOT pnpm test:perf
+```
+
+For the off comparison, unset all three variables. Build the base and branch independently with Vite against the same snapshot via `CITY_PERF_PUBLIC`. Run the base share preview script once, copy only its JPEGs to the branch output and regenerate the HTML there with the same page list and clip. Compare both directories recursively, including `s/` and `previews/`.
+
+## Build log
+
+30 December 2026 · Looking north from Atlanta, the first thing we had to find was a missing tower. The old map gave Elora just 6.4 metres, too short to make the distant skyline. The new 128-metre building fits in the space left by simplifying its neighbours. Across five map tiles, twelve [Buckhead models](../log/lab-placement/README.md) use 235 distant triangles where the old buildings took 633. Up close, the three Village blocks together cost 419,076 bytes on Low. The next building needs a different kind of work. A solid base under Resurgens would wall off part of the Lenox portal, so that one stays in the Lab.
