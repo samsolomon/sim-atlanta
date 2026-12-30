@@ -112,7 +112,9 @@ Code head 5911ce934, on main f9fddb398 (#1456). Later commits are docs only. Rea
 - **Bytes:** visitor scripts are 5,876,232 bytes, main 5,876,206 (+26; 17 fewer gzipped). They hold no packed normals. A strip build carries 12,112 characters of them.
 - **Lenox in a strip build:** cars, settled triangles, draws and programs equal the previous head's: 204,774 triangles and 29 draws on Low at 900 m, 320,286 and 44 on High. In stills of four views, day and night on both tiers, only film grain and the toolbar's changing badge differ.
 - **Tests:** 4,089 web tests pass, 23 skipped; `tsc` clean; `data:bake` passes; strip-off scan 0 leaks.
-- **Not run:** Rust and Worker tests, the strip pipeline tests and the join budget (last run on 2e8a0a96b), and any phone.
+- **Join budget, rerun on f4a0fd2e6:** passes. All 8 runs have the same triangles, draws, bytes and programs as on 2e8a0a96b. The peak is 208 of 220 draws on both tiers, with 83 programs on Low and 98 on High.
+- **Other tests, rerun on f4a0fd2e6:** strip pipeline tests on the bake 2 ground, 33 passed and 1 skipped; Rust 32 passed; Worker 31 passed; the whole pipeline suite in strict mode, 214 passed and 7 skipped, with every board's saved buildings unchanged.
+- **Not run:** any phone.
 
 **Build log text:** The Lenox layout check read one point under each tyre, so a pickup with its outer tyre edge hanging 14 to 17 cm over a bank read as 5 to 8 cm and passed. It now reads 25 points a tyre. The surprise was that no real stall was affected: the worst of 553 lot stalls, tried with all 14 bodies, is 6.7 cm against the 8 cm limit, and laying Lenox out again gave the same file byte for byte. Lenox's cars also read car bodies packed at build time, as the downtown garage roofs do. That costs a strip build 12 KB of text and visitors nothing.
 
