@@ -13,6 +13,8 @@ import { createSovereign } from './landmarks/sovereign';
 import { createStRegis } from './landmarks/st-regis';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
+import { createAtlanticArenaFar, createAtlanticArenaLab } from './landmarks/atlantic-arena';
+import { createAtlanticHotelFar, createAtlanticHotelLab } from './landmarks/atlantic-hotel';
 import { towerViews } from './landmarks/tower-views';
 import { createWaldorf, WALDORF_HEIGHT } from './landmarks/waldorf';
 
@@ -204,6 +206,64 @@ export const LANDMARKS = {
     description: 'The glass slab with a bowed end, a sloped roof and a white steel frame at 3338 Peachtree.',
     views: towerViews(BUCKHEAD_GRAND_HEIGHT, { bearing: 355, tilt: .55, range: 2.6 }),
     build: createBuckheadGrand,
+  },
+  'atlantic-arena': {
+    name: 'Atlantic Station arena',
+    description: 'The metal-vaulted basketball arena on 17th Street.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-130, 62, -130], target: [0, 5, 0], fov: 34, minAspect: 1.45 },
+      Front: { pos: [0, 28, -175], target: [0, 7, 0], fov: 34, minAspect: 1.45 },
+      Side: { pos: [175, 30, -20], target: [0, 7, 0], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [125, 65, 130], target: [0, 5, 0], fov: 34, minAspect: 1.45 },
+      Top: { pos: [0, 230, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
+    },
+    build: createAtlanticArenaLab,
+  },
+  'atlantic-arena-far': {
+    name: 'Atlantic Station arena · far form',
+    description: 'The distant massing.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-130, 62, -130], target: [0, 5, 0], fov: 34, minAspect: 1.45 },
+      Front: { pos: [0, 28, -175], target: [0, 7, 0], fov: 34, minAspect: 1.45 },
+      Side: { pos: [175, 30, -20], target: [0, 7, 0], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [125, 65, 130], target: [0, 5, 0], fov: 34, minAspect: 1.45 },
+      Top: { pos: [0, 230, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
+    },
+    build: () => {
+      const night = { value: 0 };
+      return { group: createAtlanticArenaFar(night), setNight(n: number) { night.value = n; } };
+    },
+  },
+  'atlantic-hotel': {
+    name: 'Atlantic Station hotel',
+    description: 'The six-storey hotel at 17th and State.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-125, 66, -135], target: [0, 9, -6], fov: 34, minAspect: 1.45 },
+      Front: { pos: [0, 30, -170], target: [0, 11, -20], fov: 34, minAspect: 1.45 },
+      Side: { pos: [-185, 45, 0], target: [0, 10, 0], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [120, 80, 125], target: [0, 8, 0], fov: 34, minAspect: 1.45 },
+      Top: { pos: [0, 250, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
+    },
+    build: createAtlanticHotelLab,
+  },
+  'atlantic-hotel-far': {
+    name: 'Atlantic Station hotel · far form',
+    description: 'The distant massing.',
+    wide: true,
+    views: {
+      '¾ front': { pos: [-125, 66, -135], target: [0, 9, -6], fov: 34, minAspect: 1.45 },
+      Front: { pos: [0, 30, -170], target: [0, 11, -20], fov: 34, minAspect: 1.45 },
+      Side: { pos: [-185, 45, 0], target: [0, 10, 0], fov: 34, minAspect: 1.45 },
+      Rear: { pos: [120, 80, 125], target: [0, 8, 0], fov: 34, minAspect: 1.45 },
+      Top: { pos: [0, 250, .01], target: [0, 0, 0], fov: 32, minAspect: 1.45 },
+    },
+    build: () => {
+      const night = { value: 0 };
+      return { group: createAtlanticHotelFar(night), setNight(n: number) { night.value = n; } };
+    },
   },
 } satisfies Record<string, LandmarkEntry>;
 
