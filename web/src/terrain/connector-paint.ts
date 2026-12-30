@@ -301,17 +301,19 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
   // Keep native High's fine line art. On the other east maps a minimum
   // footprint keeps a stripe sampled, but should not add extra paint.
   const coverage = !nativeHigh && (east || ('name' in city && (city.name === 'east-s10' || city.name === 'east-s11')));
-  // The same I-20 lines enter East S11 from Summerhill. Blend only
-  // the last approach into that coverage, leaving the rest of I-20 alone.
-  const approach = !nativeHigh && 'name' in city && city.name === 'summerhill-north';
+  // Blend only the last approach on each adjoining board. I-20 enters
+  // East S11 heading east, while the Connector enters R16 heading north.
+  const approach = !nativeHigh && 'name' in city ? city.name : undefined;
   const alpha = ctx.globalAlpha;
   function marking(width: number, pixels: number, color: string) {
     const drawn = Math.max(width, texelM * pixels);
     ctx.lineWidth = drawn;
     const opacity = Math.min(1, width / drawn);
     if (coverage) ctx.globalAlpha = alpha * opacity;
-    if (approach && opacity < 1) {
-      const fade = ctx.createLinearGradient(box.maxX - 200, 0, box.maxX - 40, 0);
+    if (opacity < 1 && (approach === 'summerhill-north' || approach === 'brookwood-station')) {
+      const fade = approach === 'summerhill-north'
+        ? ctx.createLinearGradient(box.maxX - 200, 0, box.maxX - 40, 0)
+        : ctx.createLinearGradient(0, box.minZ + 200, 0, box.minZ + 40);
       fade.addColorStop(0, color);
       fade.addColorStop(1, color + Math.round(255 * opacity).toString(16).padStart(2, '0'));
       ctx.strokeStyle = fade;
