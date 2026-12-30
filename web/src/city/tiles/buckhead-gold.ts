@@ -1,5 +1,5 @@
 import { simplifyRings, type RailDraw } from './buckhead-bores';
-import type { Builder, P2 } from '../../vignette/geom';
+import type { P2 } from '../../vignette/geom';
 import { TRACK_GAUGE } from '../../terrain/track-bed';
 import { girderDepthFor, orientedBox } from '../midtown-marta-guideway';
 import { datum } from './station-kit';
@@ -54,7 +54,7 @@ export function goldRailRuns(side: 0 | 1) {
 }
 
 /** Append to the North Line batch. All forms use the same signed elevations. */
-export function drawBuckheadGold(body: Builder, form: 'far' | 'low' | 'high', ground: Ground, clearPier: PierClear) {
+export function drawBuckheadGold(body: RailDraw, form: 'far' | 'low' | 'high', ground: Ground, clearPier: PierClear, mask = -1) {
   for (const side of [0, 1] as const) {
     const { section, bridge, visible } = goldRailRuns(side);
     drawGoldTread(body, form, section, visible, side);
@@ -81,24 +81,16 @@ export function drawBuckheadGold(body: Builder, form: 'far' | 'low' | 'high', gr
   }
 
   if (form === 'far') return;
-  const stations = Array.from({ length: 17 }, (_, i) => goldJoinZ - (i + 1) * 24);
-  for (const z of [...stations, ...crossheads]) {
-    const { left, right } = railSection('GOLD', z);
-    const x = (left.x + right.x) / 2;
-    // Make the crosshead transverse to both tracks, even though the
-    // nominal support station is recorded as a constant-z section.
-    const tangent = Math.hypot(left.dx + right.dx, left.dz + right.dz);
-    const dx = (left.dx + right.dx) / tangent, dz = (left.dz + right.dz) / tangent;
-    const at = (offset: number) => [x - dz * offset, z + dx * offset] as const;
-    const overRoad = z === -9852;
-    const shafts = (overRoad ? [-7.4, 5.4] : [-2.4, 2.4]).map(offset => {
-      const [u, v] = at(offset);
+  for (const [i,z] of supports.entries()) {
+    if (!(mask & (1 << i))) continue;
+    const { left, right, at, dx, dz, overRoad, feet } = supportAt(z);
+    const shafts = feet.map(({offset,u,v}) => {
       const corners = [-.65, .65].flatMap(a => [-.8, .8].map(b => ground(u - dz * a + dx * b, v + dx * a + dz * b)));
       const bottom = corners.every(h => h !== null) ? Math.min(...corners as number[]) : null;
       return { offset, u, v, bottom };
     });
     const soffit = Math.min(left.bed, right.bed) - bridgeDepth(z);
-    const beamBottom = soffit - (overRoad ? .85 : .55);
+    const beamBottom = soffit - (overRoad || freightSpans.has(z) ? .85 : .55);
     if (shafts.some(({ u, v, bottom }) => bottom === null || bottom >= beamBottom - .4 || !clearPier(u, v, dx, dz, .65, .8))) continue;
     for (const { u, v, bottom } of shafts) {
       orientedBox(body, u, v, dx, dz, bottom! - .4, beamBottom + .04, .8, .65, '#a29d91');
@@ -157,4 +149,39 @@ function drawGoldTread(body: RailDraw, form: 'far' | 'low' | 'high',
       },
     }, [run], TRACK_GAUGE, form !== 'high');
   }
+}
+
+const supports = [...Array.from({length:17},(_,i)=>goldJoinZ-(i+1)*24), ...crossheads];
+
+const freightSpans = new Map([
+  [-9540,[-14,3]], [-9564,[-11,4]], [-9588,[-7,7]], [-9612,[-4,11]], [-9636,[-3,14]],
+]);
+
+function supportAt(z: number) {
+  const { left, right } = railSection('GOLD', z);
+  const x = (left.x + right.x) / 2;
+  // Make the crosshead transverse to both tracks, even though the
+  // nominal support station is recorded as a constant-z section.
+  const tangent = Math.hypot(left.dx + right.dx, left.dz + right.dz);
+  const dx = (left.dx + right.dx) / tangent, dz = (left.dz + right.dz) / tangent;
+  const at = (offset: number) => [x - dz * offset, z + dx * offset] as const;
+  const overRoad = z === -9852;
+  // The two freight mains run obliquely below five consecutive caps.
+  // Straddle both rather than dropping the ordinary shafts on the tracks.
+  const offsets = freightSpans.get(z) ?? (overRoad ? [-7.4,5.4] : [-2.4,2.4]);
+  const feet = offsets.map(offset => {
+    const [u,v] = at(offset);
+    return {offset,u,v};
+  });
+  return {left,right,at,dx,dz,overRoad,feet};
+}
+
+// One bit per cap. A cap is safe only when both feet clear the road and rail.
+export function goldSupportMask(clear: PierClear) {
+  let mask = 0;
+  for (const [i,z] of supports.entries()) {
+    const {feet,dx,dz} = supportAt(z);
+    if (feet.every(({u,v})=>clear(u,v,dx,dz,.65,.8))) mask |= 1 << i;
+  }
+  return mask;
 }

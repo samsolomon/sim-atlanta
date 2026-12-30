@@ -1,6 +1,6 @@
 import { drawBuckheadBores, type GroundAt, type RailDraw } from './buckhead-bores';
 import { drawNorthernRed } from './buckhead-red';
-import { drawFarGold } from './buckhead-gold';
+import { drawBuckheadGold, drawFarGold } from './buckhead-gold';
 import { drawCanterbury } from './canterbury';
 import type { Tier } from './selection';
 
@@ -17,12 +17,15 @@ export function approachMask(x: number, z: number, distance: number, areas: Read
     Math.hypot(x-2840,z+9000) <= 1200;
   const red = (areas.has('0/41/28') || areas.has('0/41/27') || areas.has('0/40/27') ||
     areas.has('0/40/26') || areas.has('0/41/26')) && Math.hypot(x-2400,z+10300) <= 1450;
-  return (bores ? 1 : 0) | (split ? 2 : 0) | (red ? 4 : 0);
+  const gold = (areas.has('0/41/28') || areas.has('0/42/28') || areas.has('0/41/27') ||
+    areas.has('0/42/27') || areas.has('0/42/26')) && Math.hypot(x-3020,z+9950) <= 1200;
+  return (bores ? 1 : 0) | (split ? 2 : 0) | (red ? 4 : 0) | (gold ? 8 : 0);
 }
 
-export function drawApproach(body: RailDraw, tier: Tier, mask: number, ground?: GroundAt) {
+export function drawApproach(body: RailDraw, tier: Tier, mask: number, ground?: GroundAt, goldMask = 0) {
   drawBuckheadBores(body, mask & 1 ? tier : 'far', ground);
   drawCanterbury(body, mask & 2 ? tier : 'far', ground);
   drawNorthernRed(body, mask & 4 ? tier : 'far', ground);
-  drawFarGold(body);
+  if (mask & 8 && ground) drawBuckheadGold(body,tier,ground,()=>true,goldMask);
+  else drawFarGold(body);
 }

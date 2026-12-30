@@ -1,4 +1,5 @@
-import { farApproachTriangles } from './north-detail';
+import * as clearance from './freight-clearance';
+import { drawApproach, farApproachTriangles } from './north-detail';
 import { Bridge, sharedCost } from './bridge';
 import { lowRailTriangles, wayTriangles } from './north-batches';
 import { armourCost } from './armour-draw';
@@ -882,4 +883,31 @@ it('gives the near squares their room back between failed tries, and tries less 
       expect(rt.selection.total()).toEqual(rest);
     }
   } finally { vi.useRealTimers(); rt.dispose(); }
+});
+
+it('passes Low pier approvals from the packed atlas callback into the Gold deck', async () => {
+  const {host,root,pin,get} = packedFixture();
+  const runtime = new StripRuntime(pin,host,'low',get);
+  const bridge = new Bridge(runtime,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
+  const hashes = vi.spyOn(northTrack,'checkRailTerrain').mockImplementation(()=>{});
+  const rimRead = vi.spyOn(rim,'readRim').mockReturnValue(()=>undefined);
+  // This fixture has no road packet. The pinned test checks the actual
+  // footprints. Here give the packed callback every approval.
+  const approval = vi.spyOn(clearance,'goldClearance').mockReturnValue(0xfffff);
+  try {
+    await bridge.prepare();
+    expect(approval).toHaveBeenCalledTimes(1);
+    const way = bridge.way!;
+    const far = way.mesh.geometry.index!.count;
+    const ground = () => -100;
+    let expected = 0;
+    drawApproach({quad(){expected+=6;}},'low',8,ground,0xfffff);
+    way.approachDetail(8,1,ground);
+    expect(way.mesh.geometry.index!.count-far).toBe(expected-3*farApproachTriangles);
+  } finally {
+    approval.mockRestore();
+    hashes.mockRestore();
+    rimRead.mockRestore();
+    bridge.dispose();
+  }
 });

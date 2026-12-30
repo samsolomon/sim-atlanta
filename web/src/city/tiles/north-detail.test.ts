@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import { MeshLambertMaterial } from 'three';
+import { goldClearance } from './freight-clearance';
 import { medianPiers } from './buckhead-red';
 import { Builder } from '../../vignette/geom';
 import { RED_JOIN, ringPoint, trackRing, SOUTH_HOOD_BACK } from './buckhead-bores';
@@ -130,7 +131,10 @@ it.skipIf(!root).each(['low','high'] as const)('seats the %s batch on the road p
   const spec = strip.road!;
   const material = new MeshLambertMaterial();
   const road = new StripRoad(spec,bytes(spec),strip.rows,material,null,tier);
+  const approved = goldClearance(road);
   try {
+    console.log('Approved Gold supports',approved.toString(2));
+    expect(approved).toBe((1<<20)-1);
     for (const z of medianPiers) for (const side of [0,1] as const) {
       const p = trackRing('RED',side,z);
       expect(road.clearFootprint(p.x,z,p.dx,p.dz,1,.75)).toBe(true);
@@ -139,8 +143,8 @@ it.skipIf(!root).each(['low','high'] as const)('seats the %s batch on the road p
     road.mesh.geometry.dispose();
     material.dispose();
   }
-  const areas = strip.rows.filter(r=>['0/40/30','0/40/29','0/41/29','0/41/28','0/40/28','0/41/27','0/40/27','0/41/26','0/40/26'].includes(r.key)).map(row=>{
-    const index=strip.shared['800'];
+  const areas = strip.rows.filter(r=>['0/40/30','0/40/29','0/41/29','0/41/28','0/40/28','0/41/27','0/40/27','0/41/26','0/40/26','0/42/27','0/42/26'].includes(r.key)).map(row=>{
+    const index=strip.shared[row.coverage[2]-row.coverage[0]===500 ? '500' : '800'];
     return new RailArea(row,geometry(row.terrain,bytes(row.terrain),shared(index,bytes(index))));
   });
   const ground = (x:number,z:number) => {
@@ -151,7 +155,7 @@ it.skipIf(!root).each(['low','high'] as const)('seats the %s batch on the road p
     return null;
   };
   const ledger = new Selection(tier);
-  const way = northWay({tier},tier,freight,ledger);
+  const way = northWay({tier},tier,freight,ledger,approved);
   try {
     expect(ground(2628.37,-8641.70)).not.toBeNull();
     const far = way.mesh.geometry;
@@ -167,6 +171,12 @@ it.skipIf(!root).each(['low','high'] as const)('seats the %s batch on the road p
     const extra = ledger.total().triangles + farApproachTriangles - count;
     expect(extra).toBeGreaterThan(tier==='low'?5000:12900);
     console.log(tier,'Red replaces 218 with',extra+218,'triangles, batch bytes',ledger.total().bytes);
+    const prior = ledger.total().triangles;
+    way.approachDetail(15,3,ground);
+    expect(way.mesh.geometry).not.toBe(far);
+    const gold = ledger.total().triangles - prior + 120;
+    expect(gold).toBeGreaterThan(2000);
+    console.log(tier,'Gold replaces 120 with',gold,'triangles, batch bytes',ledger.total().bytes);
     way.releaseApproach();
     expect(way.mesh.geometry).toBe(far);
     expect(ledger.total()).toEqual(cost(0));
@@ -174,4 +184,12 @@ it.skipIf(!root).each(['low','high'] as const)('seats the %s batch on the road p
     way.dispose();
     ledger.dispose();
   }
+});
+
+it('requests the Gold deck only at local distance with a published Gold leaf', () => {
+  const areas = new Map([['0/42/27',{}]]);
+  expect(approachMask(3089,-10127,250,areas)).toBe(8);
+  expect(approachMask(3089,-10127,1201,areas)).toBe(0);
+  expect(approachMask(3089,-10127,250,new Map([['0/40/30',{}]]))).toBe(0);
+  expect(approachMask(1400,-6500,250,areas)).toBe(0);
 });

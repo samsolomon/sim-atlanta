@@ -13,7 +13,7 @@ import { packing, paintChild } from './atlas';
 import { checkRailTerrain } from './north-track';
 import { lowRailTriangles, railTriangles, wayTriangles } from './north-batches';
 import { approachMask, farApproachTriangles } from './north-detail';
-import { freightClearance } from './freight-clearance';
+import { freightClearance, goldClearance } from './freight-clearance';
 import { northWay, freightTriangles } from './north-way';
 import { armourCost, type ArmourOptions } from './armour-draw';
 import { stripLandmarks } from './strip-landmarks';
@@ -182,14 +182,14 @@ export class Bridge implements StripHost {
         await this.driver?.makeRoom(sum([peak,shared,paint,this.hasTraffic ? streetCost(tier,false) : cost(0)]),this.life.signal);
         this.life.signal.throwIfAborted();
         if (!runtime.selection.charge('shared',shared) || (this.hasTraffic && !reserveStreet(runtime.selection,false))) throw Error('Shared strip budget');
-      }, freight ? atlas => {
+      }, runtime.packed ? atlas => {
         // The upload releases the road positions. Seat and test supports
         // against the staged surfaces before that happens.
         const height = new StreetHeight({atlas, railAreas: runtime.railAreas}, rows);
-        stagedWay = northWay(armour,tier,{
+        stagedWay = northWay(armour,tier,freight ? {
           ground: (x,z) => height.at(x,z,'ground'),
           clear: freightClearance(atlas.road),
-        },runtime.selection);
+        } : undefined,runtime.selection,goldClearance(atlas.road));
       } : undefined);
       if (runtime.atlas) {
         this.rim = readRim(runtime.atlas.tiles.values());
