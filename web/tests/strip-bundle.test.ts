@@ -90,3 +90,15 @@ it('allows the East S1 builder and mesh only in a lazy chunk with no static impo
   expect(stripLeaks([{ ...deck, fileName: 'sections.js', isDynamicEntry: false }], true)).toHaveLength(2);
   expect(stripLeaks([deck, { type: 'chunk', fileName: 'sections.js', imports: ['i85.js'], modules: {} }])).toHaveLength(2);
 });
+
+it('keeps Buckhead lab models out of City’s static imports even in shared chunks', () => {
+  const lab = { type: 'chunk' as const, fileName: 'shared.js', modules: {
+    '/src/models/landmarks/lenox-square.ts': { renderedLength: 42 },
+  } };
+  const city = { type: 'chunk' as const, fileName: 'city.js', modules: {
+    '/src/city/city.ts': { renderedLength: 42 },
+  } };
+  expect(stripLeaks([city, lab])).toEqual([]);
+  expect(stripLeaks([{ ...city, imports: ['common.js'] }, lab,
+    { type: 'chunk', fileName: 'common.js', modules: {}, imports: ['shared.js'] }])).toHaveLength(1);
+});
