@@ -52,3 +52,5 @@ Gold Follow across loading R16, camera inputs, Brookwood link retention and Auto
 - **#1481** — actual graded cars, clipped tails, outline, picking and Follow in both directions.
 - **#1482** — both stations' berths, ground cuts, walks, Lenox outline and weather through the 800/900 m swap.
 - **#1483** — [matched day and night views](buckhead-rail-integration.md#review-offset-and-open-city-checks--30-december), ballast contact, sleepers, R16 handover, combined Low returns and phone performance. Northern Red and branch wiring remain separate.
+
+- **#1480 paint gate** — Before enabling `--ns-freight-paint`, list every road crossing above either NS main and verify each road deck stays free of ballast, rails and ties on both tiers. Any paint across a road bridge blocks launch.
