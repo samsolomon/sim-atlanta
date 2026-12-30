@@ -154,7 +154,7 @@ there. The original lab sheets provide the matched before views.
 |---|---:|---:|---:|---:|
 | Low | 772,569 | 104 | 66,132,276 | 65 |
 | High | 1,298,588 | 166 | 121,263,432 | 96 |
-| Distant High | 1,173,202 | 154 | 113,753,536 | 68 |
+| Distant High | 1,173,202 | 154 | 113,753,536 | 86 |
 
 The local contact samples are distinct from the release East Walk. At the
 integration owner's Low east peak, the combined roads reach 1,500,141
