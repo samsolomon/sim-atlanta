@@ -105,6 +105,20 @@ class Lindbergh(unittest.TestCase):
                 self.assertTrue(len(levels(top, x, -6500)), x)
         self.assertEqual(len(triangles(build(short=True)['squares'])), 8)
 
+    def test_paint_targets_only_the_connector(self):
+        paths = HERE.parents[2]/'web/src/city/tiles/traffic-paths.json'
+        masks = {m['feature']: Polygon(m['ring']) for m in self.pack['cleanByWay']}
+        self.assertEqual(len(masks), 7)
+        checked = 0
+        for r in json.loads(paths.read_text())['roads']:
+            feature = r['id'].split(':')[0]
+            connector = r['kind'] == 'motorway' and r['name'] == 'Buford-Spring Connector'
+            self.assertEqual(feature in masks, connector, r['id'])
+            if connector:
+                self.assertTrue(masks[feature].covers(LineString(r['points'])), r['id'])
+                checked += 1
+        self.assertEqual(checked, 22)
+
     def test_no_degenerate_or_reversed_treads(self):
         a, b, c = self.top[:, :, :3].transpose(1, 0, 2)
         self.assertTrue((np.cross(b-a, c-a)[:, 1] > 0).all())
