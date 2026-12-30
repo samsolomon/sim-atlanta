@@ -99,6 +99,12 @@ export class StreetLamps {
   private readonly style;
   private readonly base;
   private readonly index;
+  private controlled?: ReadonlySet<string>;
+  excludeTrafficHeads(keys: ReadonlySet<string>) {
+    this.controlled = keys;
+    this.at = undefined;
+  }
+
   private heads: { first: number; key: string; axis: 0 | 1; shown: string }[] = [];
   private lit: number[] = [];
   private night = 0;
@@ -171,7 +177,7 @@ export class StreetLamps {
       add(this.t.post, u, y, w, a);
       this.lit.push(add(this.t.lamp, u, y, w, a));
     }
-    const heads = this.source.signals.flatMap(c => c.heads.map(head => ({ head, key: c.key })));
+    const heads = this.source.signals.flatMap(c => this.controlled?.has(c.key) ? [] : c.heads.map(head => ({ head, key: c.key })));
     this.heads = this.nearest(heads, h => [h.head[0], h.head[1]], x, z, cap.heads).map(({ item: { head, key }, y }) => {
       const [u, w, a, axis] = head;
       add(this.t.mast, u, y, w, a);

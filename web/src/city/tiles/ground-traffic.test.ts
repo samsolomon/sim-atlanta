@@ -1,10 +1,12 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { Vector3, type InstancedMesh } from 'three';
 import { streetCost } from './street';
 import { geometryBytes } from '../../core/geometry-bytes';
 import { Line, segDist, type P2 } from '../../vignette/geom';
 import { MidtownArterialTraffic } from '../midtown-arterial-traffic';
 import { expect, it } from 'vitest';
-import { corridors, groundCorridors, groundPlan } from './ground-traffic';
+import { controlledSpots, corridors, groundCorridors, groundPlan } from './ground-traffic';
 import archive from './traffic-paths.json';
 import limits from './traffic-limits.json';
 import { distToLine } from '../line-distance';
@@ -158,9 +160,9 @@ it('prices High paged profiles including both signal batches and a cold replacem
       resident.update(Date.UTC(2026,11,29,12)+j*5000,0,undefined,eye,100000);
       peak=Math.max(peak,profiles(resident));
     }
-    expect(peak).toBeLessThanOrEqual(61050);
+    expect(peak).toBe(61050);
     const bytes=peak+2*geometryBytes(resident.group,true)+profiles(next)+geometryBytes(next.group,true);
-    expect(Math.ceil(bytes*1.25)).toBeLessThanOrEqual(1883040);
+    expect(Math.ceil(bytes*1.25)).toBe(1883040);
     resident.refreshHeights();
     expect(profiles(resident)).toBe(0);
   } finally {resident.dispose();next.dispose();}
@@ -269,22 +271,6 @@ it('holds Roswell back while Peachtree clears, without losing the SUV',()=>{
   } finally { layer.dispose(); }
 });
 
-it('releases only one incoming arm at West Paces and clears the junction between greens',()=>{
-  const courses=groundPlan('high',source).courses;
-  const arms=courses.filter(c=>!c.turnSignal).flatMap(c=>c.signals?.filter(s=>s.key==='1082,-9509')??[]);
-  expect(arms).toHaveLength(4);
-  for(const arm of arms) {
-    const start=arm.clock!.next(-20);
-    expect(arm.clock!.phase(start)).toBe('green');
-    expect(arm.clock!.phase(start+12)).toBe('amber');
-    for(let i=16;i<21;i++) for(const other of arms) expect(other.clock!.phase(start+i)).toBe('red');
-    expect(arms.filter(s=>s.clock!.phase(start+21)==='green')).toHaveLength(1);
-  }
-  for(let t=0;t<84;t++) {
-    expect(arms.filter(s=>s.clock!.phase(t)!=='red').length).toBeLessThanOrEqual(1);
-  }
-});
-
 it('keeps opposing through lanes apart at the divided-road transitions',()=>{
   const routes=groundPlan('high',source).courses.filter(c=>!c.turnSignal);
   const links=routes.map(c=>c.line.pts.slice(1).map((q,i)=>{
@@ -307,4 +293,64 @@ it('keeps opposing through lanes apart at the divided-road transitions',()=>{
   }
   expect(closest).toBeGreaterThan(3.7);
   expect(closest).toBeLessThan(4);
+});
+
+it('moves both Lenox-light heads past the painted edges and excludes duplicate scenery',()=>{
+  const plan=groundPlan('high',source);
+  const keys=controlledSpots(plan);
+  for(const key of ['2615,-10616','2735,-10741','1869,-9988']) expect(keys.has(key)).toBe(true);
+  expect(keys.has('1985,-10894')).toBe(false);
+  const posts=plan.courses.flatMap(c=>(c.signals??[]).filter(s=>s.key==='2615,-10616').map(s=>plan.mastAt!(s)));
+  expect(posts).toContainEqual([2611.99,-10599.47]);
+  expect(posts).toContainEqual([2616.09,-10631.45]);
+});
+
+// Include side streets omitted by the traffic catalogue. The pinned archive
+// is a local bake input, so CI still runs the two Lenox checks above.
+const raw = new URL('../../../../data/raw/traffic/roads.geojson',import.meta.url);
+it.skipIf(!existsSync(raw))('checks every signal post against the pinned painted treads',()=>{
+  const bytes=readFileSync(raw);
+  expect(createHash('sha256').update(bytes).digest('hex')).toBe('3869041d54de612f4994713dd59f88267f8efc5de06e7a2a72274e7c42a57310');
+  const plan=groundPlan('high',source);
+  const seats=new Map<string,P2>();
+  for(const c of plan.courses) for(const s of c.signals??[]) {
+    const p=plan.mastAt!(s);
+    expect(p).not.toBeNull();
+    seats.set(p!.join(','),p!);
+  }
+  // Match tile_surface.WIDTH and tile_paving.road_width in the strip bake.
+  const width:Record<string,number>={motorway:14,trunk:14,primary:13,secondary:11,tertiary:9,residential:7};
+  const scale=Math.PI/180*6371008.8;
+  const project=([lon,lat]:P2):P2=>[(lon+84.3916)*scale*Math.cos(33.7539*Math.PI/180),(33.7539-lat)*scale];
+  let minimum=Infinity;
+  for(const f of JSON.parse(bytes.toString()).features) {
+    const {class:kind,subclass}=f.properties;
+    if(['pedestrian','footway','steps','path','cycleway'].includes(kind)) continue;
+    const half=(kind==='motorway' && subclass==='link' ? 6.5 : width[kind]??4)/2;
+    const pts:P2[]=f.geometry.coordinates.map(project);
+    for(let i=1;i<pts.length;i++) {
+      const a=pts[i-1],b=pts[i];
+      const x0=Math.min(a[0],b[0])-half-1,x1=Math.max(a[0],b[0])+half+1;
+      const z0=Math.min(a[1],b[1])-half-1,z1=Math.max(a[1],b[1])+half+1;
+      for(const [x,z] of seats.values()) if(x>=x0 && x<=x1 && z>=z0 && z<=z1)
+        minimum=Math.min(minimum,segDist(x,z,a,b)-half);
+    }
+  }
+  expect(minimum).toBeGreaterThan(.8);
+});
+
+it('releases only one incoming arm at West Paces and clears the junction between greens',()=>{
+  const courses=groundPlan('high',source).courses;
+  const arms=courses.filter(c=>!c.turnSignal).flatMap(c=>c.signals?.filter(s=>s.key==='1082,-9509')??[]);
+  expect(arms).toHaveLength(4);
+  for(const arm of arms) {
+    const start=arm.clock!.next(-20);
+    expect(arm.clock!.phase(start)).toBe('green');
+    expect(arm.clock!.phase(start+12)).toBe('amber');
+    for(let i=16;i<21;i++) for(const other of arms) expect(other.clock!.phase(start+i)).toBe('red');
+    expect(arms.filter(s=>s.clock!.phase(start+21)==='green')).toHaveLength(1);
+  }
+  for(let t=0;t<84;t++) {
+    expect(arms.filter(s=>s.clock!.phase(t)!=='red').length).toBeLessThanOrEqual(1);
+  }
 });

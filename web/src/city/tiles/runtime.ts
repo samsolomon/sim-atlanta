@@ -99,6 +99,11 @@ export class StripRuntime {
     this.atlas?.skyline.setDay(this.day);
   }
   private street?: StreetLamps;
+  private trafficHeads?: ReadonlySet<string>;
+  excludeTrafficHeads(keys: ReadonlySet<string>) {
+    this.trafficHeads = keys;
+    this.street?.excludeTrafficHeads(keys);
+  }
   /** Lamps and signals follow the camera target, and signal heads the scene clock. */
   updateStreet(x: number, z: number, clockMs: number, night = 0) {
     this.street?.update(x,z,(clockMs-Date.UTC(2026,0,1))/1000,night);
@@ -497,6 +502,7 @@ export class StripRuntime {
           }
           if (lit) {
             street = new StreetLamps(tier,this.host.masses,areas);
+            if (this.trafficHeads) street.excludeTrafficHeads(this.trafficHeads);
             group.add(street.mesh);
             this.street = street;
           }

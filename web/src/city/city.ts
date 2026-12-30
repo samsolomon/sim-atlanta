@@ -1644,12 +1644,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // Keep the experiment opt-in until the Low handover and Lenox swap land.
   if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ &&
       bridge && query.get('groundTraffic') === '1') {
-    const { groundPlan } = await import('./tiles/ground-traffic');
+    const { groundPlan, controlledSpots } = await import('./tiles/ground-traffic');
     bridge.streets.midtown = groundPlan(quality, {
       target: () => controls.target,
       revision: () => bridge.streetHeight.revision,
       height: (x,z) => bridge.streetHeight.at(x,z,'ground'),
     });
+    if (quality === 'high') bridge.runtime.excludeTrafficHeads(controlledSpots(bridge.streets.midtown));
   }
   controls.enableDamping = true;
   controls.dampingFactor = DAMPING_PER_60HZ_FRAME;

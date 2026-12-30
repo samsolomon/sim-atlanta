@@ -143,3 +143,17 @@ describe('strip lamps and signals', () => {
     }
   });
 });
+
+it('drops only traffic-controlled scenery heads even with a stationary camera',()=>{
+  const street = new StreetLamps('high',new MeshLambertMaterial(),flat,source);
+  try {
+    street.update(100,-7500,0);
+    expect(triangles(street)).toBe(2*22+2*24);
+    street.excludeTrafficHeads(new Set(['200,-7500']));
+    street.update(100,-7500,0);
+    expect(triangles(street)).toBe(2*22);
+    street.excludeTrafficHeads(new Set());
+    street.update(100,-7500,0);
+    expect(triangles(street)).toBe(2*22+2*24);
+  } finally { street.dispose(); }
+});
