@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+from shapely import distance, points, union_all
 from shapely.geometry import Polygon
 
 from ramp_edge_audit import boundary_audit, ground_audit, north_boundary
@@ -97,7 +98,7 @@ class RampLinksTest(unittest.TestCase):
             self.assertEqual({p['way'] for p in result['cleanByWay']},
                              {'543459736', '38985087', '38985088', '637254521'})
             packet = result['squares'][SQUARE]
-            self.assertLessEqual(len(packet['idx'])//3, 32 if compact else 66)
+            self.assertEqual(len(packet['idx'])//3, 29 if compact else 64)
             mesh = Surface(unpack(packet))
             self.assertEqual(len(mesh.shape.geoms), 2)
             for ramp in mesh.shape.geoms:
@@ -107,6 +108,16 @@ class RampLinksTest(unittest.TestCase):
                     for t in np.linspace(.05, .95, 12):
                         p = section.interpolate(t, normalized=True).coords[0]
                         self.assertAlmostEqual(mesh.level(p), host.level(p), delta=.06)
+            lanes = json.loads((HERE/'lane-table.json').read_text())['lanes']
+            paved = union_all([host.shape, mesh.shape])
+            for lane in lanes:
+                if lane['id'] not in ('38985087/0', '637254521/0'):
+                    continue
+                dense = []
+                vertices = np.array(lane['points'])[:, :2]
+                for a, b in zip(vertices, vertices[1:]):
+                    dense.extend(np.linspace(a, b, 2+int(np.linalg.norm(b-a)*2)))
+                self.assertLessEqual(distance(points(dense), paved).max(), .025, lane['id'])
             audit = ground_audit(packet, ground)
             self.assertGreater(audit['samples'], 6000)
             self.assertLessEqual(audit['worst_ground_over_tread_m'], .025 if compact else .16)

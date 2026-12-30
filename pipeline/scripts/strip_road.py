@@ -17,7 +17,7 @@ import sys
 import numpy as np
 import shapely as sh
 from scipy.spatial import Delaunay
-from tile_ground import far_points, TABLE
+from tile_ground import far_points, ga13_terminal, TABLE
 
 TYPES = {'Uint16Array': '<u2', 'Int16Array': '<i2', 'Int8Array': 'i1',
          'Uint8Array': 'u1', 'Uint32Array': '<u4'}
@@ -248,6 +248,7 @@ def cut(row, sharp, coarse, part, rails, also=None):
         if not len(q):
             if also is None:
                 break
+            ids.update(ga13_terminal(x, z, cols))
             tread, also, sink = np.concatenate([tread, surface(also)]), None, True
             continue
         inside = ((order % cols > 0) & (order % cols < cols-1) & (order // cols > 0) & (order // cols < 160))
@@ -269,6 +270,7 @@ def cut(row, sharp, coarse, part, rails, also=None):
             if also is None:
                 break
             y[order] = h
+            ids.update(ga13_terminal(x, z, cols))
             tread, also, sink = np.concatenate([tread, surface(also)]), None, True
             continue
         ids.update(more)

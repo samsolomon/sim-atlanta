@@ -86,11 +86,11 @@ def load_profiles():
     return rows, profiles
 
 
-def sections(rows, profiles, ground, host):
+def sections(rows, profiles, ground, host, compact):
     out = []
     for i, row in enumerate(rows):
         _, axis, stations, levels = profiles[row['way']]
-        at = row['station']
+        at = row['compact_station' if compact else 'station']
         s = axis.length if at in ('end', 'merge') else float(at)
         p = np.array(axis.interpolate(s).coords[0])
         a = np.array(axis.interpolate(max(0, s-5)).coords[0])
@@ -102,11 +102,15 @@ def sections(rows, profiles, ground, host):
         if at == 'merge':
             # The exported ramp lane stops at the shoulder. Carry the visual
             # strip a little into the host so clipping makes a welded taper.
-            candidate = p + 12*tangent
+            # The sparse NB panel otherwise cuts the corner of the lane
+            # just before it meets the host's shoulder.
+            sparse_nb = compact and row['link'] == 'nb'
+            forward, inset = (3., 1.04) if sparse_nb else (12., 1.5)
+            candidate = p + forward*tangent
             nearest = np.array(sh.shortest_line(Point(candidate), host.shape.boundary).coords[-1])
             inside = np.array(host.shape.representative_point().coords[0])-nearest
             inward = offset if offset@inside > 0 else -offset
-            p = nearest + 1.5*inward
+            p = nearest + inset*inward
         edge = np.array([p-offset, p+offset])
         height = [ground(*q)+.025 for q in edge] if i == 0 else [
             np.interp(s, stations, levels),
@@ -208,7 +212,7 @@ def build(plain, ground, compact=False):
     for link, ways in {'nb': ('543459736', '38985087'), 'sb': ('38985088', '637254521')}.items():
         rule = [row for row in rows if row['link'] == link]
         if compact:
-            rule = [row for row in rule if row['compact'] == '1']
+            rule = [row for row in rule if row['compact_station']]
         axis = profiles[ways[-1]][0]
         target = Point(axis.coords[-1 if link == 'nb' else 0])
         carriageway = [p for p in sh.get_parts(host.shape) if p.covers(target)]
@@ -218,7 +222,7 @@ def build(plain, ground, compact=False):
         triangles = [tri for tri, face in zip(host.triangles, host.shapes)
                      if polygon.covers(face.representative_point())]
         pavement = Surface(np.array(triangles))
-        ribbon = sections(rule, profiles, ground, pavement)
+        ribbon = sections(rule, profiles, ground, pavement, compact)
         counts[link] = weld(link, ribbon, pavement, packet)
     unique = {}
     indices = []
