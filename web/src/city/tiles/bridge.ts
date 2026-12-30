@@ -278,7 +278,7 @@ export class Bridge implements StripHost {
     return total ? sum/total : rows[0]?.y;
   }
   selection(x: number, z: number, overview: boolean) {
-    return overview ? 'overview' : nearest(this.rows,x,z).slice(0,this.runtime.selection.tier==='low'?2:4).map(r=>r.key).join(',');
+    return overview ? 'overview' : nearest(this.rows,x,z).map(r=>r.key).join(',');
   }
   refresh() {}
   private cancel() {

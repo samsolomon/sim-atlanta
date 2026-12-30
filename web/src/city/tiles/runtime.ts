@@ -338,10 +338,13 @@ export class StripRuntime {
     if (!pin) this.selection.cancel('children');
     // The camera owns join hysteresis. Bridge waits for R16 to release
     // before requesting detail, even on the western side of the join.
-    const rows = overview ? strip.rows : z > strip.mask[3] + 200 ? [] :
-      nearest(strip.rows, x, z).slice(0, this.host.packing && this.selection.tier === 'low' ? 2 : 4);
+    const candidates = overview ? strip.rows : z > strip.mask[3] + 200 ? [] :
+      nearest(strip.rows, x, z);
+    const low = !overview && this.host.packing && this.selection.tier === 'low';
+    const rows = low ? candidates.slice(0,2) : candidates;
+    const corners = low && !compact ? candidates.slice(2) : [];
     if (!rows.length) { this.selection.release('children'); return; }
-    const items = rows.map((row,i) => child(row,compact ? i+2 : i,overview,this.selection.tier));
+    const items = rows.map((row,i) => child(row,compact || corners.length ? i+2 : i,overview,this.selection.tier));
     const keys = [...new Set(items.map(i => i.key))];
     const indices = keys.map(key => strip.shared[key]);
     const image = plan ? 4*plan.width*plan.height : 0;
@@ -356,7 +359,12 @@ export class StripRuntime {
         (strip.shared[key].layout.idx[2]+(mesh?.layout.idx[2] ?? 0))/3,mesh ? 1 : 0)),
     ]) : sum([...items.map(i => i.resident), ...indices.map(ix => cost(bytes(ix))),
       ...items.map(i => cost(0, strip.shared[i.key].layout.idx[2]/3))]);
-    const extra = (patches ? transient(patches)+800*40*4 : 0) + (road ? transient(road) : 0) + image + items.reduce((n,i) => n + i.extra + (pin ? i.terrain.bytes + (i.mesh?.bytes ?? 0) : 0), 0) +
+    const sheet = 4*512*512;
+    for (const row of corners) {
+      const uv = row.coarse.layout.p[2]/3*4;
+      Object.assign(resident,sum([resident,cost(sheet+Math.ceil(sheet*4/3)+uv,0,1)]));
+    }
+    const extra = corners.reduce((n,row)=>n+sheet+row.paint[512].bytes,0) + (patches ? transient(patches)+800*40*4 : 0) + (road ? transient(road) : 0) + image + items.reduce((n,i) => n + i.extra + (pin ? i.terrain.bytes + (i.mesh?.bytes ?? 0) : 0), 0) +
       indices.reduce((n,i) => n + transient(i), 0) +
       (overview ? strip.overview.bytes + transient(strip.overview) : 0);
     // The R16 handover releases children before charging the host. While
@@ -384,6 +392,7 @@ export class StripRuntime {
       const group = new Group();
       const atlas = plan && new Atlas(plan, this.host.night);
       const areas = new Map<string, RailArea>();
+      const paints = new Map<string,Material>();
       const groves: Grove[] = [];
       let trees: NearTrees | undefined;
       let street: StreetLamps | undefined;
@@ -469,6 +478,17 @@ export class StripRuntime {
             }
           } finally { bitmap.close(); }
         };
+        for (const row of corners) {
+          const png = await read(row.paint[512]);
+          const bitmap = await createImageBitmap(new Blob([png], {type:'image/png'}));
+          try {
+            this.reader.active(signal);
+            if (bitmap.width!==512 || bitmap.height!==512) throw Error('Wrong strip paint');
+            const slot = this.host.paint(row,bitmap,2+paints.size,false);
+            release.push(() => slot.release());
+            paints.set(row.key,slot.material);
+          } finally { bitmap.close(); }
+        }
         const concurrency = atlas ? 1 : 4;
         for (let i = 0; i < items.length; i += concurrency)
           await together(items.slice(i,i+concurrency).map((item,j) => stage(item, i+j)));
@@ -522,7 +542,7 @@ export class StripRuntime {
           this.current = group;
           this.published = areas;
           const hidden = new Set(rows.map(r => r.key));
-          this.atlas?.show(hidden);
+          this.atlas?.show(hidden,paints);
           for (const parent of this.parents.children) parent.visible = !hidden.has(parent.name);
         }};
       } catch (error) { dispose(); throw error; }
