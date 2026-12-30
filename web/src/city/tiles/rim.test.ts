@@ -194,7 +194,7 @@ it.each(['r16','east-s1'])('matches the I-85 edge of %s with the opposite 5 m gr
   const path='public/data/scene/';
   const raw=gunzipSync(readFileSync(path+'placeholder/far/'+id+'.bin.gz'));
   const {area:data,colors}=decodeEastFar(Uint8Array.from(raw).buffer);
-  const {land}=farRow(data,colors,data.area.bounds);
+  const {land,masses}=farRow(data,colors,data.area.bounds);
   const p=land.attributes.position, index=land.index!;
   const sharp=readFileSync(path+'square-board/east-s1/ground.i16');
   const heights=new Map<number,number>();
@@ -212,4 +212,21 @@ it.each(['r16','east-s1'])('matches the I-85 edge of %s with the opposite 5 m gr
     expect(farGroundAt(data,mean(k=>p.getX(k)),mean(k=>p.getZ(k)))).toBeCloseTo(mean(k=>p.getY(k)),4);
   }
   expect(heights.size).toBe(25);
+  // The side panels precede the highway. Each straight top must stay
+  // below the land between its endpoints too, including the dip at −6285.
+  const m = masses.attributes.position, end = masses.userData.skirt.vertices;
+  let panels = 0;
+  for (let j=end-8*(data.area.ground.rows-1); j<end; j+=4) {
+    const a=j+2, b=j+3;
+    if (m.getX(a)!==1800 || m.getX(b)!==1800) continue;
+    const za=m.getZ(a), zb=m.getZ(b);
+    if (!heights.has(za) || !heights.has(zb)) continue;
+    expect(Math.abs(zb-za)).toBe(40);
+    for (let z=Math.min(za,zb); z<=Math.max(za,zb); z+=5) {
+      const top=m.getY(a)+(m.getY(b)-m.getY(a))*(z-za)/(zb-za);
+      expect(top).toBeLessThanOrEqual(heights.get(z)!+.00001);
+    }
+    panels++;
+  }
+  expect(panels).toBe(3);
 });
