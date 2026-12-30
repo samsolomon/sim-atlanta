@@ -186,7 +186,7 @@ def unpushed(repo, trees, now, describe, visible):
             continue
         category, name = (("detached_heads", worktree_label(path)) if branch == "(detached)"
                           else ("local_branches", branch))
-        if not visible(category, (name,), head):
+        if not visible(category, (name,), head, branch if category == "local_branches" else None):
             continue
         unique = repo.git("rev-list", head, "--stdin", stdin=excluded).splitlines()
         detail = ", ".join(f"{oid[:9]} ({age(now - commits[oid])})" for oid in unique)
@@ -214,13 +214,14 @@ def stale_files(repo, trees, now, describe, visible):
     found = []
     for path, branch, head in trees:
         tree = worktree_label(path)
+        owner_branch = branch if branch != "(detached)" else None
         status = repo.git("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", path=path)
         stale = []
         for entry in filter(None, status.split("\0")):
             name = entry[3:]
             mtime = file_mtime_ns(path / name, "D" in entry[:2], path)
             if (mtime is not None and now - mtime / NANOSECONDS > 24 * HOUR
-                    and visible("stale_files", (tree, name), mtime)):
+                    and visible("stale_files", (tree, name), mtime, owner_branch)):
                 stale.append((name, mtime))
         if stale:
             oldest = min(mtime for _, mtime in stale)
@@ -407,8 +408,8 @@ class Baseline:
     def visible(self, category, key, value, branch=None):
         self.seen[category].add(key)
         if self.seed:
-            if category in ("local_branches", "remote_branches") and any(
-                fnmatchcase(key[0], pattern) or (branch is not None and fnmatchcase(branch, pattern))
+            if branch is not None and any(
+                fnmatchcase(branch, pattern) or (category == "remote_branches" and fnmatchcase(key[0], pattern))
                 for pattern in self.exclusions
             ):
                 return True
@@ -477,7 +478,7 @@ def main(argv=None, *, root=ROOT, allowlist=ALLOWLIST, now=None, gh=None):
     parser.add_argument("--seed-baseline", action="store_true", help="save current findings as the baseline")
     parser.add_argument("--force-seed", action="store_true", help="replace an existing baseline when seeding")
     parser.add_argument("--exclude-branch", action="append", default=[], metavar="GLOB",
-                        help="leave matching branches out of the seed (repeatable)")
+                        help="leave matching branches and their stale files out of the seed (repeatable)")
     args = parser.parse_args(argv)
     if (args.exclude_branch or args.force_seed) and not args.seed_baseline:
         parser.error("--exclude-branch and --force-seed require --seed-baseline")

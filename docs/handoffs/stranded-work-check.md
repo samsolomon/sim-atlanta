@@ -31,7 +31,8 @@ From the merged checkout, run `python3 tools/stranded-work.py --seed-baseline` t
 the current local branches, remote branches, detached heads, and stale paths. Seeding
 uses cached remote refs and queries GitHub for tracking issues and PRs. The daily run
 continues to refresh `origin`. Repeat `--exclude-branch 'GLOB'` for branches with active
-owners. Remote branches match either the branch name or the remote-qualified name.
+owners. Stale files in matching branch worktrees stay visible. Remote branches match
+either the branch name or the remote-qualified name.
 The seed prints counts and writes a private file with mode 600. Use `--force-seed` with
 `--seed-baseline` only when you intend to replace the saved set.
 

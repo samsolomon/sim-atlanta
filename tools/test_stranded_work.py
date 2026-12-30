@@ -166,6 +166,24 @@ class StrandedWorkTest(unittest.TestCase):
         self.assertEqual(self.run_audit(*args, "--seed-baseline", "--force-seed")[0], 0)
         self.assertEqual(self.run_audit(*args)[0], 0)
 
+    def test_seed_keeps_stale_files_visible_on_excluded_branches(self):
+        active = self.directory / "active-worktree"
+        self.git("worktree", "add", "-b", "active/topic", active, "main")
+        timestamp = NOW - 25 * audit.HOUR
+        for directory, name in ((active, "active-notes.txt"), (self.repo, "old-notes.txt")):
+            path = directory / name
+            path.touch()
+            os.utime(path, (timestamp, timestamp))
+
+        self.assertEqual(self.run_audit("--seed-baseline", "--exclude-branch", "active/*")[0], 1)
+        saved = self.baseline.read_text()
+        self.assertNotIn("active-notes.txt", saved)
+        self.assertIn("old-notes.txt", saved)
+        code, out, err = self.run_audit()
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn("    active-notes.txt\n", out)
+        self.assertNotIn("old-notes.txt", out)
+
     def test_seed_rejects_repository_paths_including_symlink_aliases(self):
         other = self.directory / "other"
         self.git("worktree", "add", "--detach", other, "main")
