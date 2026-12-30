@@ -1,6 +1,6 @@
 import { surfaces } from '../../materials';
 import type { P2 } from '../../vignette/geom';
-import { buttress, facing, farChurch, gableEnd, lancet, oculus, painter, pinnacle, pitched, SLATE_SURFACE, upQuad, cross, type Face } from './church-kit';
+import { buttress, facing, farChurch, gableEnd, glazing, lancet, painter, pinnacle, pitched, SLATE_SURFACE, upQuad, cross, type Face } from './church-kit';
 import { edges, finishTower, patch, rectangle, span, taper, towerShell, type Tower } from './tower-kit';
 
 /**
@@ -32,32 +32,7 @@ function walls(t: Tower, x0: number, x1: number, z0: number, z1: number, lo: num
   for (const side of sides) patch(t, all[side], 0, 1, lo, hi, 0, color);
 }
 
-/** A traceried window: pale stone surround, dark glass and, if lit, a pane that glows at night. */
-function window_(t: Tower, low: boolean, face: Face, mid: number, half: number, sill: number, spring: number, rise: number, lit: boolean) {
-  if (!low) lancet(t.body, face, mid, half + .28, sill - .28, spring, rise + .4, .06, TRIM, 4);
-  lancet(lit ? t.lights : t.body, face, mid, half, sill, spring, rise, .11, GLASS, low ? 1 : 4);
-  if (!low && half > .8) {
-    // Mullions, proud of the pane.
-    const length = span(face);
-    for (const s of half > 1.6 ? [-.34, .34] : [0]) patch(t, face, (mid + s * half - .08) / length, (mid + s * half + .08) / length, sill, spring, .15, TRIM);
-  }
-}
-
-function rose(t: Tower, low: boolean, face: Face, mid: number, y: number, r: number, lit: boolean) {
-  if (!low) oculus(t.body, face, mid, y, r + .28, .06, TRIM, 12);
-  oculus(lit ? t.lights : t.body, face, mid, y, r, .11, GLASS, low ? 6 : 12);
-}
-
-/** A sloped coping up each side of a gable. */
-function coping(t: Tower, face: Face, eave: number, ridge: number) {
-  const [a, b] = face, length = span(face);
-  const at = (s: number, y: number, out: number) => [a[0] + (b[0] - a[0]) * s / length + (b[1] - a[1]) / length * out, y, a[1] + (b[1] - a[1]) * s / length - (b[0] - a[0]) / length * out];
-  for (const [from, to] of [[0, length / 2], [length, length / 2]]) {
-    const q = [at(from, eave, .12), at(from, eave + .55, .12), at(to, ridge + .55, .12), at(to, ridge, .12)];
-    if (from < to) t.body.quad(q[0], q[1], q[2], q[3], TRIM);
-    else t.body.quad(q[3], q[2], q[1], q[0], TRIM);
-  }
-}
+const { window_, rose, coping } = glazing(TRIM, GLASS);
 
 function nave(t: Tower, low: boolean) {
   const paint = painter(t, low), stone = surfaces.graniteAshlar({ band: .45 });

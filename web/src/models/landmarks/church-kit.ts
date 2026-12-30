@@ -38,8 +38,8 @@ export function lancet(b: Builder, face: Face, mid: number, half: number, sill: 
   const head: P2[] = [];
   for (let i = 0; i <= steps; i++) {
     const k = i / steps;
-    // A two-centred arch: full width at the springing, a point at the crown.
-    head.push([mid - half * (1 - k ** 1.7), spring + rise * Math.sin(k * Math.PI / 2)]);
+    // A two-centred (pointed) arch, each side an arc struck from the far jamb, scaled to `rise`.
+    head.push([mid + half - 2 * half * Math.cos(k * Math.PI / 3), spring + rise * Math.sin(k * Math.PI / 3) / Math.sin(Math.PI / 3)]);
   }
   for (let i = steps - 1; i >= 0; i--) head.push([2 * mid - head[i][0], head[i][1]]);
   const ring: P2[] = [[mid - half, sill], ...head, [mid + half, sill]];
@@ -102,6 +102,37 @@ export function cross(t: Tower, face: Face, mid: number, y: number, size: number
   const length = span(face);
   patch(t, face, (mid - size * .09) / length, (mid + size * .09) / length, y, y + size, out, color);
   patch(t, face, (mid - size * .32) / length, (mid + size * .32) / length, y + size * .58, y + size * .74, out + .01, color);
+}
+
+/** Windows and gable copings in one building's stone and glass. */
+export function glazing(trim: string, glass: string) {
+  return {
+    /** A traceried window: pale stone surround, dark glass and, if lit, a pane that glows at night. */
+    window_(t: Tower, low: boolean, face: Face, mid: number, half: number, sill: number, spring: number, rise: number, lit: boolean) {
+      if (!low) lancet(t.body, face, mid, half + .28, sill - .28, spring, rise + .4, .06, trim, 4);
+      lancet(lit ? t.lights : t.body, face, mid, half, sill, spring, rise, .11, glass, low ? 1 : 4);
+      if (!low && half > .8) {
+        // Mullions, proud of the pane.
+        const length = span(face);
+        for (const s of half > 1.6 ? [-.34, .34] : [0]) patch(t, face, (mid + s * half - .08) / length, (mid + s * half + .08) / length, sill, spring, .15, trim);
+      }
+    },
+    rose(t: Tower, low: boolean, face: Face, mid: number, y: number, r: number, lit: boolean) {
+      if (!low) oculus(t.body, face, mid, y, r + .28, .06, trim, 12);
+      oculus(lit ? t.lights : t.body, face, mid, y, r, .11, glass, low ? 6 : 12);
+    },
+    /** A sloped coping up each side of a gable. */
+    coping(t: Tower, face: Face, eave: number, ridge: number) {
+      const length = span(face);
+      for (const [from, to] of [[0, length / 2], [length, length / 2]]) {
+        const at = (s: number, y: number) => faceAt(face, s / length, y, .03);
+        // Lapped a little over the stone under it, so no pinholes open along the joint.
+        const q = [at(from, eave - .1), at(from, eave + .55), at(to, ridge + .55), at(to, ridge - .1)];
+        if (from < to) t.body.quad(q[0], q[1], q[2], q[3], trim);
+        else t.body.quad(q[3], q[2], q[1], q[0], trim);
+      }
+    },
+  };
 }
 
 /** Finishes a cathedral: High walls and roofs take library surfaces, Low stays plain. */
