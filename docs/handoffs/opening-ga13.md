@@ -1,6 +1,6 @@
 # GA 13 at the Buckhead strip edges · 30 December 2026
 
-Refs #1309, #1244. GA 13 helper, `samsolomon/opening-ga13-join`, [draft #1498](https://github.com/samsolomon/sim-atlanta/pull/1498). The road integrator picked up `7e98ef7a0` as `d3c26cbe9`, `5ce8192c8` as `e58a5d533` and `dcec3f7cd` as `a0f8297de` on `samsolomon/opening-road-joins`. Keep the strip switch off. The integrated bake, pin, web rebuild and lead review are outstanding.
+Refs #1309, #1244. GA 13 helper, `samsolomon/opening-ga13-join`, [draft #1498](https://github.com/samsolomon/sim-atlanta/pull/1498). The road integrator picked up `7e98ef7a0` as `d3c26cbe9`, `5ce8192c8` as `e58a5d533` and `dcec3f7cd` as `a0f8297de` on `samsolomon/opening-road-joins`. PR #1500 absorbs GA 13 through `dcec3f7cd`. Keep #1498 as a draft pointer until #1500 merges.
 
 ## What the meshes cover
 
@@ -20,9 +20,9 @@ The plain packet follows both directions from z −6500 to Sidney Marcus. It rep
 
 GA 13 alone adds 496 vertices to the road pool (44,459 to 44,955) and 744 indices to each of the near and far lists. That is 26,784 B in the road reservation on either tier. The 13 terrain nodes add 327 B including alignment. Low uses 248 road triangles and 26 extra terrain triangles. High uses the same distant geometry and replaces the plain portion in each covered square with its detailed mesh. The largest combined High mesh has 61,514 vertices. No new draw or texture is required.
 
-The road integrator priced the combined Low change at 773 triangles. The ends add 152, I-85 adds 472, the guard saves 154, GA 13 adds 274 and the links add 29. This is 141 over the available allowance. The separate Low paint trial saves 528, leaving 387. Compare the [full marks study](../log/opening-ga13/full-low-day.jpg) on the earlier `59c66609` bake before the nine northern samples with the [paint trial](../log/opening-ga13/join-low-day.jpg) on the integrated bake. The lead owns that decision. No ceiling increase or reserve has been assumed.
+The road integrator priced the combined Low change at 773 triangles. The ends add 152, I-85 adds 472, the guard saves 154, GA 13 adds 274 and the links add 29. The single room table allocates 1,309 triangles to roads. Full paint brings Low to 1,499,464 triangles with 536 spare. No camera paint trial, reserve or further offset is needed for that total.
 
-The original ground pass added 376 nodes because two samples at (3005.65, −7491.13) had insufficient weight on movable nodes. The integrator's sparse pass in `754d59f48` refines only those cells, then solves all heights. Four new nodes replace 376 for this cut, saving 744 triangles. The identical sharp and coarse intersection check passes, including the bare western square. The [eight-triangle study](../log/opening-ga13/short-low-day.jpg) stops visibly at Piedmont.
+The original ground pass added 376 nodes because two samples at (3005.65, −7491.13) had insufficient weight on movable nodes. The integrator's sparse pass in `754d59f48` refines only those cells, then solves all heights. Four new nodes replace 376 for this cut, saving 744 triangles. The identical sharp and coarse intersection check passes, including the bare western square. The archived eight-triangle study stops visibly at Piedmont.
 
 At Sidney Marcus, the coarse triangulation also bridged a slope below the road end. In both transitions to the second pass of `strip_road.cut`, retain `ga13_terminal(x, z, cols)` before lowering the ground. This adds nine vertices, 18 triangles and 227 B. Comparing emitted packets `59c66609` and `bc54a677` at 41 evenly spaced points across each carriageway, the largest gap fell from 4.162 to 0.936 m. The sharp ground gives 0.925 m. The final coarse centre gaps are 0.161 and 0.492 m. The road still stands above the ground at both outer edges.
 
@@ -30,15 +30,17 @@ At Sidney Marcus, the coarse triangulation also bridged a slope below the road e
 
 Each pair shows the original strip `9972984e` on the left and the integrated roads `bc54a677` from `b45a67146` on the right. These are whole-road comparisons, including I-85 and the compact links. Low has the camera-only lane paint trial enabled on the right. The camera test used 1600 × 1000, east enabled, clear weather, 8 January 2027 at 14:04 and 21:11 Eastern. Each view settled with no missed or failed loads.
 
-| Target and camera | Low day | Low night | High day | High night |
-| --- | --- | --- | --- | --- |
-| South edge `2200,-6500,22,47,480` | [low day](../log/opening-ga13/join-low-day.jpg) | [low night](../log/opening-ga13/join-low-night.jpg) | [high day](../log/opening-ga13/join-high-day.jpg) | [high night](../log/opening-ga13/join-high-night.jpg) |
-| Lindbergh `2970,-7425,340,49,330` | [low day](../log/opening-ga13/bridge-low-day.jpg) | [low night](../log/opening-ga13/bridge-low-night.jpg) | [high day](../log/opening-ga13/bridge-high-day.jpg) | [high night](../log/opening-ga13/bridge-high-night.jpg) |
-| Sidney Marcus `3260,-7780,39,49,320` | [low day](../log/opening-ga13/north-low-day.jpg) | [low night](../log/opening-ga13/north-low-night.jpg) | [high day](../log/opening-ga13/north-high-day.jpg) | [high night](../log/opening-ga13/north-high-night.jpg) |
+| Contact sheet | Camera |
+| --- | --- |
+| [South edge](../log/opening-ga13/join.jpg) | `2200,-6500,22,47,480` |
+| [Lindbergh](../log/opening-ga13/bridge.jpg) | `2970,-7425,340,49,330` |
+| [Sidney Marcus](../log/opening-ga13/north.jpg) | `3260,-7780,39,49,320` |
+
+The `opening-ga13-stills` report folder holds all 14 originals, including the full paint and short continuation studies, with `INDEX.md` and `SHA256SUMS`.
 
 The settled Low ledger grew by 245 triangles at all three views with the paint trial. High grew by 773 at the south edge, 5,918 at Lindbergh and 2,912 at Sidney Marcus. These are whole-scene differences at the listed cameras. The 274-triangle GA 13 cost above is the isolated distant geometry.
 
-The south camera releases all detail squares, which exercises the explicit continuation. The S1 approach immediately south of the seam still has a grass notch and wider dashes. The S1 owner needs to check that side. At Sidney Marcus the crisp road meets a softer painted junction. Night markings are faint.
+The south camera releases all detail squares, which exercises the explicit continuation. The S1 approach immediately south of the seam still has a grass notch and wider dashes. The roads owner is responsible for this opening blocker where the diagonal mesh edge meets the ground paint. At Sidney Marcus the crisp road meets a softer painted junction. Night markings are faint.
 
 ## Regeneration and integration
 

@@ -8333,4 +8333,4 @@ At the south edge of the Buckhead test strip, even High could lose every detaile
 
 At the other end, the road looked fine up close but hung more than four metres above the hillside from a distance. Keeping nine extra ground samples brought the largest gap down to 94 cm, within two centimetres of the detailed ground. Those samples cost 18 triangles.
 
-![Low at the south edge, original on the left and integrated roads on the right](log/opening-ga13/join-low-day.jpg)
+![South edge on both tiers by day and night, original on the left and integrated roads on the right](log/opening-ga13/join.jpg)
