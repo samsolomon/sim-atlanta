@@ -230,6 +230,20 @@ class StrandedWorkTest(unittest.TestCase):
         self.assertIn("Missing or prunable worktrees", out)
         self.assertIn("worktree leftover", out)
 
+    def test_prunable_detached_worktree_keeps_unpushed_commits(self):
+        other = self.directory / "detached-lost"
+        self.git("worktree", "add", "--detach", other, "origin/main")
+        first = self.commit("first.txt", "local", path=other)
+        head = self.commit("second.txt", "also local", path=other)
+        shutil.rmtree(other)
+        self.assertIn("prunable", self.git("worktree", "list", "--porcelain"))
+
+        code, out, err = self.run_audit()
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn(f"Missing or prunable worktrees\n  (detached) {head[:9]} · worktree detached-lost", out)
+        self.assertIn(f"Unpushed commits\n  (detached) {head[:9]} · 4d 5h · worktree detached-lost", out)
+        self.assertIn(f"{head[:9]} (4d 5h), {first[:9]} (4d 5h)", out)
+
     def test_timeout_names_the_step(self):
         def timed_out(args):
             raise subprocess.TimeoutExpired(args, 1)

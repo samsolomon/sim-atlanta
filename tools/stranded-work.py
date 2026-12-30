@@ -114,7 +114,7 @@ def age(seconds):
     return f"{days}d {hours}h" if days else f"{hours}h"
 
 
-def worktrees(repo, describe):
+def worktrees(repo):
     present, missing = [], []
     for item in repo.git("worktree", "list", "--porcelain", "-z").split("\0\0"):
         if not item:
@@ -126,7 +126,7 @@ def worktrees(repo, describe):
         branch = fields.get("branch", "(detached)").removeprefix("refs/heads/")
         head = fields["HEAD"]
         if "prunable" in fields or not path.is_dir():
-            missing.append(describe(branch, head, path=path))
+            missing.append((path, branch, head))
             continue
         top = repo.git("rev-parse", "--show-toplevel", path=path).removesuffix("\n")
         if Path(top).resolve() != path.resolve():
@@ -294,8 +294,9 @@ def check(root, allowlist_path, now, gh):
                 summary += f" · Orca parent {parents[path]}"
         return summary
 
-    trees, missing = worktrees(repo, describe)
-    commits = unpushed(repo, trees, now, describe)
+    trees, missing_trees = worktrees(repo)
+    missing = [describe(branch, head, path=path) for path, branch, head in missing_trees]
+    commits = unpushed(repo, trees + missing_trees, now, describe)
     files = stale_files(repo, trees, now, describe)
     branches, parked = remote_work(repo, now, describe, allowlist)
     groups = [("Missing or prunable worktrees", missing), ("Unpushed commits", commits), ("Stale files", files),

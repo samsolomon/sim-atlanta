@@ -6,8 +6,9 @@ The fixtures use temporary worktrees and a bare remote, with GitHub responses su
 
 The audit uses cached tracking refs for remotes other than `origin`. The fetch preserves tracking
 refs for branches deleted upstream. Missing or prunable worktrees are reported alongside the other
-findings. A deleted file gets the mtime of its nearest surviving ancestor, including a file that
-replaced a directory. The live audit reached exit 1 in 24.21 seconds on the shared checkout. The
+findings, and their registered detached HEADs are checked for unpushed commits. A deleted file gets
+the mtime of its nearest surviving ancestor, including a file that replaced a directory. The live
+audit reached exit 1 in 24.21 seconds on the shared checkout. The
 deadline is 75 seconds total and 40 seconds per Git or GitHub call.
 The parked allowlist starts empty because the documented parked examples lacked a verified current
 tracking issue. An allowlisted branch whose issue is closed appears in the run log, and in the
