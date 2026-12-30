@@ -182,7 +182,10 @@ def _bake(archive, index, out, *, ns_freight_paint=False, ramp_links=False):
         sharp = without_links(sharp, masks('ga13-plain.json.gz'))
         # The west Lenox exit is a single mapped feature across ways
         # 29347048 and 678209709. Both halves now have a permanent deck.
+        before_lenox = len(sharp)
         sharp = [r for r in sharp if r.get('feature') != '9779ac7b-a2c8-4835-bb74-160ba517821e']
+        if len(sharp) == before_lenox:
+            raise ValueError('West Lenox exit missing from strip road paint')
         fallback = without_links(sharp, masks('ramp-links.json.gz'))
     # Removing duplicate paint must leave the surveyed North Line ground unchanged.
     paved, ink = streets(image,fallback,lots,l,t,grade_roads=ctx['roads'])

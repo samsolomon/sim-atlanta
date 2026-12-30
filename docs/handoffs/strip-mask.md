@@ -98,6 +98,9 @@ STRIP_WORLD="$STRIP_WORLD" I285_STRIP="$I285_STRIP" TILE_INDEX="$TILE_INDEX" \
 pnpm data:bake
 node tools/strip-assets.mjs "$LOOK" "$I285_STRIP" web/public/data "$CITY_STRIP_ROOT" > "$PIN"
 cp "$PIN" "$CITY_STRIP_ROOT/pin.json"
+# Overlay the opening roads and write road-pin.json. See opening-road-core.md for seating and repinning.
+ML=pipeline/prototypes/ga400/mainline.json.gz
+.venv/bin/python pipeline/scripts/strip_road.py "$CITY_STRIP_ROOT" "$ML" "$ML" "$STRIP_WORLD"
 node web/scripts/tiles/north-clearance.mjs "$CITY_STRIP_ROOT"
 CHECK_STRIP_OFF=1 pnpm build
 ```
