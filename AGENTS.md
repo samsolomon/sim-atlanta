@@ -158,6 +158,14 @@ uses the timetable.
 - Before a PR: run the checks for your change's risk and review it with `pnpm review`, both in
   [`docs/review-charter.md`](docs/review-charter.md). Nothing merges without the coordinator's
   go. When a `pnpm test:perf` cut reaches its target, lower that ceiling.
+- Keep work where others can find it (Sam, 2026-12-30):
+  - Push your branch whenever you pause, finish or hand off. The repo is public, so first check
+    the diff for keys, personal details, private paths and non-public photos. Never leave the
+    only copy of a commit on one machine.
+  - Open a draft PR with your first push. Say what the work is for and give its issue
+    (`Refs #N`). If a branch absorbs another, name the absorbed branch and head in its PR.
+  - Work a launch needs gets a row in that area's launch checklist issue, with its branch and
+    owner. Tick it only when the work is in `main`.
 - When a task is done, leave a short handoff in `docs/handoffs/`.
 - Open work lives in GitHub issues (`gh issue list -R samsolomon/sim-atlanta --limit 200`), the
   one list every agent can see. Labels: `status: in progress`, `status: queued`,
