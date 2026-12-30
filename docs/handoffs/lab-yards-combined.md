@@ -18,6 +18,10 @@ Checked in City dev view with the deck on (the strip is off by default), at `-21
 and at 150 m. The deck draws an open brick frame on these faces today, so keeping both would put
 two walls 2 to 3 m apart, and keeping only the deck leaves the south tower set back from it.
 
+Today's City: [the Yards camera](../log/atlantic-deck-on/high-14-yards.webp),
+[Fowler from 150 m](../log/lab-yards-combined/deck-today-east-150m.webp) and
+[from above](../log/lab-yards-combined/deck-today-top.webp), which shows the ledge outside the towers.
+
 | Part | Deck draws today (`atlantic-deck.ts`) | Combined Lab models | Placement |
 | --- | --- | --- | --- |
 | Fowler face, x -160, z -4127 to -4053 | Brick frame, 6 + 3 bays, three 4 m levels of open black slots, plain brick to -17 m | Face at x -162: six bays, metal slats, shopfronts, drive, loading doors | Replace |
@@ -42,24 +46,29 @@ Uzun+Case photograph shows the tower flush over Fowler.
 
 ### Footprint correction (placement work, not done)
 
-1. `yards` polygon `block(-315,-4100,-160,-4053)` becomes `block(-315,-4100,-162,-4056)`. It drives
-   both the flat top and the ground query.
-2. North of z -4100, keep the top at x -160: the 17th Street Bridge lands there. That leaves a 2 m
-   lip over the model's face, which needs a soffit and edge, and a 2 m jog at z -4100. Check both
-   by eye; this is the least certain part of the plan.
+1. South row: the `yards` polygon `block(-315,-4100,-160,-4053)` becomes
+   `block(-315,-4100,-162,-4056)`. It drives both the flat top and the ground query.
+2. North row: `block(-315,-4126.86,-160,-4100)` also moves to x -162. In the deck code x -160 from
+   z -4127 to -4100 is ordinary Fowler frontage (the second run of three bays); the bridge soffit
+   and pale frame are north of it, around x -170. This removes any jog at z -4100. So the change
+   touches both rows' cuts and bakes. Check the bridge end by eye.
 3. In `southernEdge` remove the items in the table (keep the stone faces west of Market).
-4. In the far LOD remove the four `fascia` lines on these faces and add the garage far form's quads
-   to the deck's own distant mesh.
+4. Remove four far `fascia` lines: in the south branch `(-160,-4100 to -160,-4053)` and
+   `(-160,-4053 to -315,-4053)`; in the north branch `(-170,-4165 to -170,-4135)` and
+   `(-160,-4135 to -160,-4100)`. Add the garage far form's quads to the deck's distant mesh.
 5. The y -14.8 m cut would bury 0.8 m of the Fowler storefronts. Lower it to -15.65 m there. The
    `banks` polygon can stay; it is already wider than the new walls.
-6. The north office's outline is split at z -4100 between two rows (`brookwood-south` and
-   `midtown-upper`). Remove both shells when placing it.
-7. This is a terrain edit: run `pnpm data:bake` and rebuild.
+6. Row seam at z -4100. The garage model runs from z -4165 to -4056, and the north office's outline
+   is in both `brookwood-south` and `midtown-upper`. Recommended: the south row's deck instance
+   mounts the garage and both offices, each whole, and both rows drop their shells. Splitting the
+   garage at the seam instead would make near cost +8 draws, not +6.
+7. These are terrain edits: run `pnpm data:bake` and rebuild.
 
 ## City cost, on paper
 
-Triangles are one main-pass submission each (the deck frames draw once a frame; their shadow pass
-did not run on settled frames). Nothing was timed.
+Triangles are one main-pass submission each (each deck frame was asked to draw once a frame). The
+near shells and the garage far form cast shadows; shadow redraws are outside this estimate.
+Nothing was timed.
 
 | Form | Low | High | Draws | Geometry bytes, Low / High |
 | --- | ---: | ---: | ---: | ---: |
@@ -82,11 +91,18 @@ which includes the stone faces): 76 from the south row's frame, 56 from the nort
   and Dillard's are. Merged into a deck or board mesh they would be counted here.
 - **Any Low view that contains the Yards: not <= 0.** About +2,041 near, less the old shells.
 - **`high-night-board` has no spare call (495 of 495).** The board view sees both offices from
-  about 21 km, so far forms are what draw there. Three separate far meshes would break the row.
-  Garage far goes into the deck's distant mesh. For the offices, merge their far forms into
-  Dillard's far mesh (same `atlanticFacade` shader and night uniform), or leave them out.
-- **`high-visit`** (509 calls, 98 of 100 programs) and the other `open=centennial` rows: the probe
-  at that opening view saw neither office. Programs for the High brick paint are not measured.
+  about 21 km, so their far form is what draws there; the
+  [deck-on handoff](atlantic-deck-on.md) shows far meshes counting in that view (489 to 495 calls).
+  Each separate office far mesh is +1 call, which breaks the row. `lab()` removes a site's shell,
+  so an office with no far level would either vanish or draw its two-call near form. The choices:
+  plain massing for both offices in the deck's `distant` mesh (no new call, no lit windows past
+  the switch), or recover two calls elsewhere and keep the lit far forms. The first is the safer
+  one. The garage far quads go into the same mesh.
+- **`high-board-april`** has 30 calls spare (445 of 475). **`low-board`** has about 510,000
+  triangles and 77 calls spare (1,549,902 of 2,060,000; 358 of 435), so +250 and +3 would fit.
+  `low-north` and `low-zoomout` limit task time only, which was not measured.
+- **`high-visit`** has a program ceiling only (98 of 100). Its opening view saw neither office;
+  programs for the High brick paint are not measured.
 - Far switch: offices at 1,150 m (apartments and store), garage with the deck's 1,250 m.
 - The far offices are still 232 triangles against a 160 share in the
   [south estimate](atlantic-deck-south.md).
