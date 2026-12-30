@@ -13,6 +13,12 @@ Each row needs a working test plus day and night evidence on Low and High. Leave
 only by a decision from Sam recorded in the issue. When an expansion turns up a new kind of
 gap, add a row here.
 
+Beside each row, or in one table in the same issue, list every branch that carries part of it:
+branch, head, owner, draft PR, what is left, and must-have or can-wait. Tick a row only when its
+work is in `main` and the evidence is linked. A pushed branch or a finished worker is not done.
+Update the table when a branch is started, absorbed or merged, and set an opening date only from
+its remaining hours.
+
 ## Before building
 
 - [ ] One table of what every row costs on Low and High, against the room that is left
