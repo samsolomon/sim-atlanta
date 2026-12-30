@@ -1,4 +1,5 @@
 import { Group, InstancedMesh, Mesh } from 'three';
+import { createSeventeenthBridge } from './landmarks/seventeenth-bridge';
 import { createArmourShop } from './landmarks/armour-shop';
 import { BUCKHEAD_GRAND_HEIGHT, createBuckheadGrand } from './landmarks/buckhead-grand';
 import { createParamount, PARAMOUNT_HEIGHT } from './landmarks/paramount';
@@ -26,7 +27,30 @@ interface LandmarkEntry {
   build(low: boolean): { group: Group; setNight(night: number): void };
 }
 
+// City x, z and NAVD88 height less the bridge's Lab origin. Under the west bays, then from the Connector.
+const BRIDGE_VIEWS: Record<string, LandmarkView> = {
+  '¾ front': { pos: [-85, 3, 58], target: [-106, 7, 22], fov: 62, minAspect: 1.45 },
+  Front: { pos: [-70, 3, 30], target: [-107, 7, 30], fov: 55, minAspect: 1.45 },
+  Side: { pos: [-22, 6, 145], target: [-16, 9, 0], fov: 46, minAspect: 1.45 },
+  Rear: { pos: [30, 8, -150], target: [0, 9, -10], fov: 46, minAspect: 1.45 },
+  Top: { pos: [0, 420, .01], target: [0, 0, 0], fov: 36, minAspect: 1.45 },
+};
+
 export const LANDMARKS = {
+  'seventeenth-bridge': {
+    name: '17th Street Bridge · new piers',
+    description: 'Lab study: round shafts, flared heads and arched caps under the yellow girders.',
+    wide: true,
+    views: BRIDGE_VIEWS,
+    build: (low: boolean) => createSeventeenthBridge(low),
+  },
+  'seventeenth-bridge-before': {
+    name: '17th Street Bridge · as City draws it',
+    description: 'The current four flared box columns per pier row.',
+    wide: true,
+    views: BRIDGE_VIEWS,
+    build: (low: boolean) => createSeventeenthBridge(low, true),
+  },
   'armour-shop': {
     name: 'Armour Yard repair shop',
     description: 'Seven shop tracks, nine storage roads and illustrative parked trains.',
