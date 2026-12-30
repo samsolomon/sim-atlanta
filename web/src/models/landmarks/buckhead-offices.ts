@@ -29,11 +29,11 @@ function curtain(t: Tower, face: [P2, P2], lo: number, hi: number, floor: number
 
 /** A stone face: dark window columns, a stone spandrel at every floor and a few lit rooms. */
 function punched(t: Tower, face: [P2, P2], lo: number, hi: number, floor: number, bay: number,
-  low: boolean, stone: string, glass: string, occupancy: number) {
+  low: boolean, stone: string, glass: string, occupancy: number, fill = .55) {
   const step = floor * (low ? 2 : 1), cols = Math.max(1, Math.round(span(face) / (bay * (low ? 1.5 : 1))));
   const rows = Math.floor((hi - lo) / step);
   if (rows < 1) return;
-  strips(t, face, lo, lo + rows * step, cols, .55, glass);
+  strips(t, face, lo, lo + rows * step, cols, fill, glass);
   for (let k = 0; k <= rows; k++) patch(t, face, 0, 1, lo + k * step - (k === rows ? step * .24 : 0), lo + k * step + (k === rows ? 0 : step * .24), .12, stone);
   lit(t, face, lo, lo + rows * step, cols, rows, .45, glass, occupancy);
   if (low) return;
@@ -154,7 +154,7 @@ export function createTowerPlace(low: boolean) {
 }
 
 // ---------------------------------------------------------------- Monarch Tower
-const MT = { turn: 45.6, stone: '#e0d0ba', trim: '#efe6d6', glass: '#2f3f4f', cap: '#8d887f' };
+const MT = { turn: 45.6, stone: '#f3e6d3', trim: '#fbf4e8', glass: '#566a7e', cap: '#8d887f' };
 /** Plan axes: +x southeast along the slab, -z northeast. Corners are stepped, as mapped. */
 export const MONARCH_PLAN: P2[] = [
   [-36, -13], [-25, -16], [12, -20], [30, -18], [36, -9], [37, 3], [32, 12], [23, 16], [-6, 17], [-25, 18],
@@ -168,7 +168,7 @@ export function createMonarchTower(low: boolean) {
   const mass = (plan: P2[], lo: number, hi: number) => {
     const world = turned(plan, turn);
     t.prism(world, lo, hi, stone, cap, { wall: surfaces.stucco() });
-    for (const face of edges(world)) if (span(face) > 5) punched(t, face, Math.max(lo, 9), hi - 1, 3.8, 3.2, low, stone, glass, .17);
+    for (const face of edges(world)) if (span(face) > 5) punched(t, face, Math.max(lo, 9), hi - 1, 3.8, 3.2, low, stone, glass, .17, .45);
     bands(t, world, hi - .8, hi, 2, .8, trim, .3);
   };
   mass(MONARCH_PLAN, 0, 88);
@@ -240,10 +240,6 @@ export function createResurgensPlaza(low: boolean) {
   }
   // Rooftop rooms.
   t.prism(turned(rectangle(-3, -11, 27, 11), turn), 96.2, RESURGENS_HEIGHT, trim, cap, stoneWall);
-  if (!low) for (const x of [-30, 52, 58]) {
-    // Plant on the two wing roofs.
-    t.prism(turned(rectangle(x, -5, x + 4, 4), turn), 41.9, 44, deck, cap);
-  }
   // Uplights on the piers above the podium roof and under the top cornice, as in the dusk photographs.
   for (const [plan, lo, hi] of [[slab, 42.5, 52], [upper, 83, 89]] as const) {
     for (const face of edges(plan)) {

@@ -17,10 +17,15 @@ Counts from `createLandmarkScene` (`measureLandmark`). Each tower is two draws: 
 | Atlanta Plaza | 1,078 | 2,636 | 2 | 58,212 | 142,344 |
 | Tower Place 100 | 592 | 1,338 | 2 | 31,968 | 72,252 |
 | Monarch Tower | 1,161 | 3,061 | 2 | 84,990 | 223,398 |
-| Resurgens Plaza | 1,328 | 2,658 | 2 | 96,672 | 192,444 |
+| Resurgens Plaza | 1,328 | 2,628 | 2 | 96,672 | 190,104 |
 
 Far forms are the shared 12-triangle box (one draw). The box is not turned to the tower's axis, and has no Lab view.
-No new textures. Monarch and Resurgens stone uses the library's `surfaces.stucco()`.
+No new textures. Monarch and Resurgens stone uses the library's `surfaces.stucco()`. Both are **over the
+60,000-byte Low ceiling** that `towers.test.ts` sets for the condominium towers (84,990 and 96,672 bytes),
+and this test file does not check bytes. They carry about 24 bytes a vertex against 18 for the glass towers
+(the paint attribute), and their window grids have more triangles.
+
+Resurgens High is 1.98 times Low, a little under the 2-5x guide.
 
 **Before any placement:** Tower Place's green strips use a small shader hook on its lamp material, so that
 material would be left out of City's static batch. Price that, and the program count for the stucco paint.
@@ -30,14 +35,14 @@ material would be left out of City's static batch. Price that, and the program c
 USGS 3DEP Georgia Statewide 2018 (B2 for Tower Place, B3 for the others), read with the repo's `ept_points`.
 Metres above the median ground returns near each tower. "Published" is the #1228 table.
 
-| Tower | Published | Measured | Model | Ground, NAVD88 |
+| Tower | Published | Measured (median of the returns at each level) | Model top | Ground, NAVD88 |
 |---|---:|---|---:|---:|
-| Atlanta Plaza | 130 | roof 125.5, plant 129.5, highest 130.6 | 130 (roof 126) | 285.8 |
-| Tower Place 100 | 122 | roof 113.9, plant 120.9, highest 123.5 | 123.5 (roof 114) | 297.2 |
-| Monarch Tower | 118 | main roof 109.7, crown 115.6, steps 101.7 and 87.7 | 118 | 293.5 |
-| Resurgens Plaza | 108 | roof 96.3, room 102.3, wings about 41 | 103 | 282.5 |
+| Atlanta Plaza | 130 | roof 126.2, plant 129.9, highest 130.6 | 130 (roof 126) | 285.8 |
+| Tower Place 100 | 122 | roof 114.6, plant 121.8, highest 123.5 | 123.5 (roof 114) | 297.2 |
+| Monarch Tower | 118 | main roof 109.7, crown 115.5, steps 101.8 and 88.3 | 118 | 293.5 |
+| Resurgens Plaza | 108 | roof 96.7 (379.2 NAVD88), room 102.5, wings 41.4 | 103 | 282.5 |
 
-- Monarch's last 2.4 m is a mast added to reach the published height (estimate).
+- Monarch's last 2.5 m is a mast added to reach the published height (estimate).
 - Resurgens has isolated returns up to 117.5 m. I left them out as likely aerials, not confirmed.
 
 ## Plans
@@ -101,7 +106,9 @@ arched entrance and lettered sign, and all tenant names and logos.
 ## Stills
 
 In `docs/log/lab-towers-office/`, High by day and night plus a Low day/night pair for each:
-`<id>-day.webp`, `<id>-night.webp`, `<id>-low.webp`. Rendered from the opening view at 1200 × 900, cropped to
+`<id>-day.webp`, `<id>-night.webp`, `<id>-low.webp`, and `monarch-tower-side.webp` (the Side view, its sunlit
+southwest face). The Lab's sun is in the southwest, so Monarch's opening view, which matches the photographs
+on the glazed northeast face, is in shade. Rendered from the opening view at 1200 × 900, cropped to
 the stage. URL `/models.html?v=<id>`, adding `&night=1` and `&q=low`.
 
 | id | Camera: bearing, tilt, range (× height) |
@@ -125,4 +132,4 @@ it. All four cost 592 to 1,328 triangles on Low and 1,338 to 3,061 on High, two 
 
 ## Checks
 
-`cd web && npx vitest run src/models` and `pnpm --filter web exec tsc --noEmit`. No timed job, no `test:perf`.
+The four appear in both `/models.html` and `/?view=models`. `cd web && npx vitest run src/models` and `pnpm --filter web exec tsc --noEmit`. No timed job, no `test:perf`.
