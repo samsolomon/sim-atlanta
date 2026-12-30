@@ -11,3 +11,7 @@ Against b3b8e590 with only the new sheets and references added (40187308), all 2
 [Phone comparisons](../log/low-corner-paint/phone.jpg)
 
 Under exceptional pressure the compact pair takes priority. The bridge checks for room again on a stationary camera and restores the other sheets when the full staging ticket fits. Moving or reclaiming cancels the check.
+
+After #1500, optional sheets get a separate fetch and decode ticket with a 1.5 s deadline. A 404, bad hash, invalid image or timeout falls back to the original 800 px pair with its own deadline. If that pair cannot fit, the existing pressure fallback still uses 512 px. A late decode keeps its charge until it drains. Missing artwork retries on the next selection. Reordering just the paint-only pair no longer replaces the detailed squares.
+
+The apparent eight-byte overrun in the fixture belonged to the seasonal repaint. Its four-byte PNG is charged twice during a fetch. The test holds that fetch while checking the exact corner refund. Required tests now run a one-cell strip bake and verify the staged PNG through the packet reader.

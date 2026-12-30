@@ -360,3 +360,14 @@ it('blends orbit height at four-way road seams independently of the two chosen c
   expect(bridge.height(1200,1200)).toBe(30);
   expect(bridge.height(400,1600)).toBeUndefined();
 });
+
+it('keeps Low detail when only the two paint-only rows exchange rank', () => {
+  // Two overlapping sharp rows isolate the tail permutation.
+  const rows = [
+    [0,0,800,1600], [0,0,800,1600], [800,0,1600,800], [800,800,1600,1600],
+  ].map((coverage,i)=>({key:String(i),coverage} as Row));
+  const rt = {selection:{tier:'low'}} as unknown as StripRuntime;
+  const bridge = new Bridge(rt,new Group(),rows,[0,0,1600,1600],{value:0},()=>{});
+  expect(bridge.selection(750,799,false)).toBe('0,1,2,3');
+  expect(bridge.selection(750,801,false)).toBe('0,1,2,3');
+});

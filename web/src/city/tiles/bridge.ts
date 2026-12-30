@@ -303,7 +303,13 @@ export class Bridge implements StripHost {
     return total ? sum/total : rows[0]?.y;
   }
   selection(x: number, z: number, overview: boolean) {
-    return overview ? 'overview' : nearest(this.rows,x,z).map(r=>r.key).join(',');
+    if (overview) return 'overview';
+    const keys = nearest(this.rows,x,z).map(r=>r.key);
+    // Low uses identical paint-only slots for the tail. A rank swap
+    // between them needs no new upload or replacement of the sharp pair.
+    if (this.runtime.selection.tier==='low' && keys.length===4)
+      return [...keys.slice(0,2),...keys.slice(2).sort()].join(',');
+    return keys.join(',');
   }
   refresh() {}
   private cancel() {

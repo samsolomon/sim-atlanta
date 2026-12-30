@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
@@ -65,6 +67,7 @@ function fixture(t, fill = 42) {
       terrain: geo(fill),
       fallback: geo(3),
       paint,
+      cornerPaint: distinct(33, 47),
       low: { width: 800, mesh: geo(4) },
       high: { width: 1152, mesh: geo(5) },
     };
@@ -138,6 +141,7 @@ test('stage the reachable graph only and verify raw layout bytes through the bro
     row.low.mesh,
     row.high.mesh,
     ...Object.values(row.paint),
+    row.cornerPaint,
     ...Object.values(strip.shared),
     strip.overview,
     look.rows.s[0].compact,
@@ -147,6 +151,7 @@ test('stage the reachable graph only and verify raw layout bytes through the bro
   for (const spec of specs) assert.deepEqual(Buffer.from(await packet(spec, get)), originals.get(spec.hash));
   assert.ok(row.terrain.base64);
   assert.equal(row.paint[192].ext, 'png');
+  assert.equal(row.cornerPaint.ext, 'png');
   assert.equal(look.rows.s[0].compact.ext, 'bin');
   assert.throws(build);
 });
@@ -282,7 +287,7 @@ test('the immutable rule covers only content addresses and never the release pin
   );
   const root = join(out, 'strip/v1');
   const names = readdirSync(root, { recursive: true });
-  assert.equal(names.length, 23);
+  assert.equal(names.length, 24);
   for (const name of names) {
     const bytes = readFileSync(join(root, name));
     assert.match(name, /^[a-f0-9]{64}\.(json|png|bin)$/);
@@ -348,4 +353,26 @@ test('stage every square\'s own far index, and refuse one that is missing or unu
   delete index.shared.second;
   delete index.rows[3].far;
   assert.throws(() => build(out + '-2'), /Unstaged shared index/);
+});
+
+test('the strip baker publishes the dedicated far artwork under its own hash', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'corner-bake-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const write = (name, data) => writeFileSync(join(root, name), data);
+  const name = '0-37-26', count = 161 * 161;
+  const coverage = [-1000, -11300, -200, -10500];
+  write('world.json', JSON.stringify({ schema: 2, keys: ['0/37/26'] }));
+  write('reserves.json', '[]');
+  write(name + '.json', JSON.stringify({ name, coverage, bounds: coverage, y: 0, low: 0,
+    trees: [], buildings: [], roofs: [] }));
+  write(name + '.raw', Buffer.from(new Int16Array(count * 4).fill(2600).buffer));
+  write(name + '.rgb', Buffer.alloc(count * 3));
+  write('800.ids', Buffer.from(new Uint16Array([0, 1, 161]).buffer));
+  write('800.coarse', Buffer.from(new Uint16Array([0, 2, 1]).buffer));
+  for (const size of [192, 512, 800, 1152, 'corner']) write(name + '-' + size + '.png', String(size));
+  const bake = fileURLToPath(new URL('../web/scripts/tiles/strip-bake.mjs', import.meta.url));
+  execFileSync(process.execPath, [bake, root, root], { timeout: 15000 });
+  const read = ref => readFileSync(join(root, 'strip', ref.hash));
+  const index = JSON.parse(read(JSON.parse(readFileSync(join(root, 'strip.json')))));
+  assert.equal(read(index.rows[0].cornerPaint).toString(), 'corner');
 });

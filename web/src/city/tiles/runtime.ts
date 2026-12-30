@@ -121,7 +121,7 @@ export class StripRuntime {
   get railAreas(): ReadonlyMap<string, Omit<RailArea, 'dispose'>> { return this.published; }
   private readonly lifetime = new AbortController();
   constructor(pin: Pin, private readonly host: Host, tier: Tier, private readonly get?: typeof fetch,
-      timeoutMs = 8000, owner?: AbortSignal, deferred = false) {
+      private readonly timeoutMs = 8000, owner?: AbortSignal, deferred = false) {
     this.selection = new Selection(tier, timeoutMs);
     this.pin = structuredClone(pin);
     this.reader = new Reader(get);
@@ -331,7 +331,7 @@ export class StripRuntime {
 
   deferredPaint?: ReturnType<typeof cost>;
 
-  async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, compact = false, beforeUpload?: (atlas: Atlas)=>void): Promise<void> {
+  async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, compact: boolean | 'pair' = false, beforeUpload?: (atlas: Atlas)=>void): Promise<void> {
     const { strip } = await this.indices();
     const plan = overview && this.host.packing ? layout(this.host.packing,!!strip.corners) : undefined;
     const pin = !!plan;
@@ -341,6 +341,7 @@ export class StripRuntime {
     // Supersession invalidates the old publication immediately. A still
     // draining ticket refuses the new move until the owner retries it.
     if (!pin) {
+      this.selection.cancel('corner-input');
       this.selection.cancel('children');
       this.deferredPaint = undefined;
     }
@@ -352,7 +353,7 @@ export class StripRuntime {
     const rows = low ? candidates.slice(0,2) : candidates;
     const corners = low && !compact ? candidates.slice(2).filter(r=>r.cornerPaint) : [];
     if (!rows.length) { this.selection.release('children'); return; }
-    const items = rows.map((row,i) => child(row,compact || corners.length ? i+2 : i,overview,this.selection.tier));
+    const items = rows.map((row,i) => child(row,compact===true || corners.length ? i+2 : i,overview,this.selection.tier));
     const keys = [...new Set(items.map(i => i.key))];
     const indices = keys.map(key => strip.shared[key]);
     const image = plan ? 4*plan.width*plan.height : 0;
@@ -400,10 +401,43 @@ export class StripRuntime {
       if (!owner?.aborted) this.deferredPaint = peak;
       return;
     }
-    if (!overview && !compact && strip.road && tier==='low' && this.current && !this.selection.fits(peak))
+    if (!overview && compact!==true && tier==='low' && (compact==='pair' || (strip.road && this.current)) && !this.selection.fits(peak))
       return this.select(x,z,false,owner,reserve,true);
     if (pin && reserve) await reserve(peak);
+    // The optional decoder has a separate, short deadline. Its ticket stays
+    // charged until even a late native decode drains. Failure starts a fresh
+    // children deadline at the original 800 px size, with no corner charges.
+    const images: ImageBitmap[] = [];
+    if (corners.length) {
+      const deadline = AbortSignal.timeout(Math.min(1500, Math.floor(this.timeoutMs/4)));
+      const input = cost(corners.reduce((n,row)=>n+sheet+2*row.cornerPaint!.bytes,0));
+      try {
+        const decoded = await this.selection.replace('corner-input',input,cost(sheet*corners.length),async signal=>{
+          const staged: ImageBitmap[] = [];
+          const dispose = () => { for (const image of staged) image?.close(); };
+          try {
+            await together(corners.map(async (row,i) => {
+              // Missing optional hashes must not expire the scene reader.
+              const png = await new Reader(this.get).packet(row.cornerPaint!,signal);
+              const bitmap = staged[i] = await createImageBitmap(new Blob([png],{type:'image/png'}));
+              if (bitmap.width!==512 || bitmap.height!==512) throw Error('Wrong strip paint');
+            }));
+            return {value:staged, attach() {}, dispose};
+          } catch (error) { dispose(); throw error; }
+        },owner ? AbortSignal.any([owner,deadline]) : deadline);
+        // Transfer ownership synchronously into the children reservation.
+        images.push(...decoded.splice(0));
+        this.selection.release('corner-input');
+      } catch (error) {
+        owner?.throwIfAborted();
+        if (error instanceof DOMException && error.name==='AbortError') throw error;
+        return this.select(x,z,false,owner,reserve,'pair');
+      }
+    }
+    const closeImages = () => { for (const image of images) image.close(); };
+    let started = false;
     await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async signal => {
+      started = true;
       const group = new Group();
       const atlas = plan && new Atlas(plan, this.host.night);
       const areas = new Map<string, RailArea>();
@@ -414,6 +448,7 @@ export class StripRuntime {
       let street: StreetLamps | undefined;
       const release: (() => void)[] = [];
       const dispose = () => {
+        closeImages();
         group.removeFromParent();
         street?.dispose();
         if (this.street === street) this.street = undefined;
@@ -496,22 +531,13 @@ export class StripRuntime {
             }
           } finally { bitmap.close(); }
         };
-        await together(corners.map(async (row,i) => {
-          // An optional 404 must not expire the release or evict the sharp pair.
-          let bitmap: ImageBitmap;
-          try {
-            const png = await new Reader(this.get).packet(row.cornerPaint!,signal);
-            bitmap = await createImageBitmap(new Blob([png], {type:'image/png'}));
-          } catch { this.reader.active(signal); return; }
-          if (bitmap.width!==512 || bitmap.height!==512) { bitmap.close(); return; }
-          // Keep the pristine bitmap for seasonal replay, charged until release.
-          release.push(() => bitmap.close());
-          this.reader.active(signal);
+        corners.forEach((row,i) => {
+          const bitmap = images[i];
           const slot = this.host.paint(structuredClone(row),bitmap,2+i,false);
           release.push(() => slot.release());
           redraw.push(() => slot.redraw?.(bitmap,this.atlas?.crowns));
           paints.set(row.key,slot.material);
-        }));
+        });
         const concurrency = atlas ? 1 : 4;
         for (let i = 0; i < items.length; i += concurrency)
           await together(items.slice(i,i+concurrency).map((item,j) => stage(item, i+j)));
@@ -573,6 +599,6 @@ export class StripRuntime {
           for (const parent of this.parents.children) parent.visible = !hidden.has(parent.name);
         }};
       } catch (error) { dispose(); throw error; }
-    }, owner);
+    }, owner).finally(() => { if (!started) closeImages(); });
   }
 }
