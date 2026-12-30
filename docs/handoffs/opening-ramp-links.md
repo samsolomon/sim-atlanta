@@ -51,9 +51,17 @@ the long fascias. Fallback piers and markings are outside this prototype.
 
 Matched local Chrome mesh previews use a 280 m orbit, before and after for Low
 and distant High. They show baked terrain and existing highway meshes. High
-includes the sharp GA 13 mesh. The previews use lab lighting in place of the
-City paint atlas and road shader. The integrated City stills, including the
+includes the sharp GA 13 mesh. The previews drape the two matched Overture features and use lab lighting.
+City supplies the final paint atlas and road shading. The integrated City stills, including the
 High swap, remain an opening check.
+
+Matched 150 m lab views centre on each contact, with Low and High in daylight
+and at night.
+
+- [Northbound shoulder](../log/opening-ramp-links/north-host.jpg)
+- [Southbound shoulder](../log/opening-ramp-links/south-host.jpg)
+- [Northbound paint](../log/opening-ramp-links/north-paint.jpg)
+- [Southbound paint](../log/opening-ramp-links/south-paint.jpg)
 
 ## Integrator hooks
 
@@ -65,13 +73,16 @@ High swap, remain an opening check.
    links and host must switch together.
 3. Apply cleanByWay in the fallback road-paint pass. The two Overture
    2026-11-18.0 feature IDs are in ramp-link-paint.csv. Carry properties.id
-   through tile_paving.intervals. Trim each matching source line inside its
+   through tile_paving.intervals. For the reference release the cuts remove 166.59 m of the
+   northbound feature and 150.56 m of the southbound feature. Trim each
+   matching source line inside its
    polygons before streets composites the fallback atlas, including the
    all-roads far chart. Suppress only the indicated feature. Keep the first 5 m of the painted
    approaches and the atlas light channel. A whole-pixel bare-ground composite
    can also remove GA 13 pavement below the overhead ramps. Sharp High
    keeps its existing masks and deck.
-4. Run `ramp_edge_audit.py PLAIN WORLD OUT`. At the three internal seams in the
+4. Run `ramp_edge_audit.py PLAIN WORLD OUT --strip-root PIN_ROOT`. Pass the
+   new plain faces to both existing ground seating passes. At the three internal seams in the
    reference pack, both roads reach both sides. Shoulders sampled 15 cm apart
    differ by up to 15.3 cm in plan and 2.7 mm in height. These are paired
    sample differences, which include the road's ordinary horizontal sweep.
@@ -97,8 +108,12 @@ approach profiles, the quantized host weld, unchanged host vertices, mask IDs,
 triangle counts and the edge samples. Compact's worst of 6,820 half-metre tread
 probes is 0.012 m ground above asphalt. The full version has 0.150 m at
 (3085.25, -7645.225) on the southbound approach. A selected full version needs
-a local ground correction there. Rerun against final ground before accepting
-either option. The ground result covers the detailed terrain grid. Against the reference
+a local ground correction there. On the original bake 2b coarse mesh, the
+compact version has up to 0.237 m of ground over tread near
+(3033.425, -7601.7), within 4.1 m of the northbound paint contact. Beyond 10 m
+from either paint contact the coarse samples all clear the compact tread.
+Rerun against final seated ground before accepting either option. The other
+ground result covers the detailed terrain grid. Against the reference
 High GA 13 pack from 1f8325d22, compact has 7.84 m minimum tread-to-tread
 clearance across overlapping triangles, before the 0.8 m nominal fascia.
 
