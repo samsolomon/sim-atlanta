@@ -45,3 +45,19 @@ it.skipIf(!root)('replaces whole shells in both sharp tiers and the overview wit
     }
   }
 });
+
+import { nearForm } from './lab-models';
+import { formCost } from './strip-landmark';
+
+it('keeps the Lab triangle counts, one colour per lamp vertex and a grounded base',()=>{
+  for (const s of sites) for (const low of [true,false]) {
+    const {geometry,lit,glow} = nearForm(s,low,s.y-3);
+    const triangles = low ? s.low : s.high;
+    expect(formCost(geometry).triangles,s.id).toBe(triangles);
+    expect(glow.length,s.id).toBe(lit.length*3);
+    expect(lit.length).toBeGreaterThan(0);
+    geometry.computeBoundingBox();
+    expect(geometry.boundingBox!.min.y,s.id).toBeLessThanOrEqual(-3);
+    geometry.dispose();
+  }
+});
