@@ -261,7 +261,9 @@ def build(world):
             for s in lo+(np.arange(n)+.5)*(hi-lo)/n:
                 q = line.at(s, up=0)
                 foot = ground(*q[:2])
-                if not q[2]-foot > 4:
+                if not np.isfinite(foot):
+                    raise ValueError(f'No strip ground under plain I-85 pier at {q[:2]}')
+                if q[2]-foot <= 4:
                     continue
                 d = (line.at(s, 1, -4.5)-line.at(s))[:2]
                 e = np.array([-d[1], d[0]])/np.hypot(*d)*.7
