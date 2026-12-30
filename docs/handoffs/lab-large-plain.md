@@ -37,6 +37,26 @@ the street, the dark base, the current name) match the photographs, at under a t
 and a roof height taken from survey rather than estimated. Before placement, lower `ROOF` to 126 and consider
 the terraces.
 
+## Is Salesforce Tower the same building as Atlanta Plaza? Yes
+
+| | `salesforce-tower` (this branch) |
+| --- | --- |
+| Street address | 950 East Paces Ferry Road NE, per the [leasing site](https://salesforcetoweratl.com/). OpenStreetMap tags the way 960 |
+| OSM way | [536676279](https://www.openstreetmap.org/way/536676279), named Salesforce Tower |
+| Footprint | 76.8 x 39.0 m, 2,608 m2, long side on 147.5 degrees |
+| Height | 130 m, OpenStreetMap (Overture agrees). The office branch's 2018 USGS 3DEP reading is roof 126.2, plant 129.9 |
+| Photo, street level | [Wikimedia "Atlanta Plaza, July 2018"](https://commons.wikimedia.org/wiki/File:Atlanta_Plaza,_July_2018.jpg), taken 15 July 2018 |
+| Photo, aerial | [Leasing site drone photo 07](https://salesforce-tower-atl-glide.floorplate.io/containers/assets/photos/exteriors/hero/salesforcetwr_drone_07_300ppi.jpg/98ec13b2dedc69726cf7c13d1ec12f0b/salesforcetwr_drone_07_300ppi.jpg), date not given |
+
+It is the same building as OSM way 536676279: the outline this model is drawn from (Overture 37815827) coincides
+with that way, with the same size, area and bearing, and the office branch draws its Atlanta Plaza from the same
+way. [Wikipedia](https://en.wikipedia.org/wiki/Salesforce_Tower_(Atlanta)) records Salesforce Tower as formerly
+Atlanta Plaza, so the two names are one tower. The two models differ because they were drawn differently (dark
+bands and a straight slope here, mid-blue glass and steps there).
+
+Do not match by name: OSM way [268515314](https://www.openstreetmap.org/way/268515314), the one named "Atlanta
+Plaza", is a different, small building (27.8 x 21.4 m) about 140 m away.
+
 ## Survey
 
 Ranked from the Buckhead building archive the strip bakes from (Overture) by footprint × height, a stand-in
