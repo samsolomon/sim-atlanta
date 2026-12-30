@@ -8,7 +8,7 @@
 | --- | --- |
 | `web/src/city/parked-forms.ts`, `parked-cars.ts` | The light bodies, paints, lots and drawing |
 | `web/src/city/parked-near.ts` | The road models with lamps off. The strip does not import it; it stays for the Lab and reviews, though no Lab view shows it yet |
-| `web/src/city/tiles/lenox-cars.json`, `lenox-cars.ts` | Lenox's 323 Low and 809 High cars, laid out ahead of time |
+| `web/src/city/tiles/lenox-cars.json`, `lenox-cars.ts` | Lenox's 322 Low and 798 High places, laid out ahead of time, and the code that deals cars to them at load |
 | `web/scripts/tiles/park-lenox.mjs`, `pipeline/scripts/tile_stalls.py` | The two steps that write that list |
 | `fadeByTrip` in `web/src/vignette/vehicles.ts` | The fade patch road traffic and parked cars now share |
 
@@ -23,7 +23,7 @@ Branch `samsolomon/parked-cars-catalogue` (step 2, PR 1). The 34 cars on three g
 1. Add one entry to `web/src/vignette/road-catalogue.ts`: how it is built, its size, its paints and its kind (car, SUV, large, pickup, van or truck). Give a rare car a `weight` under 1.
 2. Run `pnpm data:cars` and commit `web/src/city/parked-outlines.json`. `pnpm data:bake` runs it too. A stale file fails a test, and CI's bake compares it instead of rewriting it.
 
-The car now parks in every baked lot it fits. Without step 2 it still parks, as its Low road body. City traffic keeps its own shares in `traffic-bodies.ts`, so a new entry does not join traffic. Every new entry reshuffles which car is in which stall.
+The car now parks in every baked lot it fits, and takes its turn among the shapes a strip site draws (`siteShapes`) if it has a light body. Without step 2 it still parks, as its Low road body. City traffic keeps its own shares in `traffic-bodies.ts`, so a new entry does not join traffic. Every new entry reshuffles which car is in which stall.
 
 ### How it works
 
@@ -53,17 +53,74 @@ A draw-by-draw comparison of the last two views found every draw equal to main's
 ### Still to know
 
 - **Atlantic deck, on by default since #1440:** its six High-only cars are dealt the same way, and [stand clear in their bays](../log/parked-cars/atlantic-deck.jpg). At night they are almost lost in the shade.
-- **Lenox is unchanged** apart from two grilles a few centimetres narrower and the F-150's bed rail (below): same places and models on both tiers.
 - **Lamps and grille lie in one plane**, so they may not overlap or they would flicker. Five cars had overlaps, two of them (compact SUV, full-size SUV) on main since #1430. The others were the minivan, compact crossover and three-row SUV. All are cut clear, and a test holds it: [each body, before and after](../log/parked-cars/grilles.jpg). Only the light parked bodies changed; moving traffic draws its own road models.
 - **No phone was used.**
 - **The dashes along the white Tacoma are gone.** The ink pass was tracing a real step: beside the cab, the top panel stood up to 3.4 cm above the body side. The two now meet, on the F-150 too, and a test holds it: [before and after](../log/parked-cars/tacoma-rail.jpg).
 - **Seen, not changed:** The Landmark's aisles are drawn only 1.7 m wide.
-- **Next:** Lenox from the catalogue (PR 2: 3 shapes on Low, up to 10 on High if the join budget and 98 programs allow, neighbouring lots with different sets), then the 266 old sedans on ten decks (#1418).
+- **Next:** the 266 old sedans on ten decks (#1418).
 - **Deploy:** `pnpm data:bake`, which now runs `pnpm data:cars` first, then a `web/dist` rebuild. No new data download.
 
 Cameras: International Garage `482,-624,270,35,150`, Peachtree International `333,-674,0,30,150`, The Landmark `952,-722,210,40,150`. Close, on a dev server with `&dev&mindist=20`: `451.4,-628,270,50,75`, `318,-700,0,45,87`, `960,-731,210,50,45`.
 
 ## On the strip
+
+### Lenox from the catalogue (step 2, PR 2)
+
+Branch `samsolomon/parked-cars-lenox`, from main f50aefe86, laid out on bake 2 (strip 9972984e). Buckhead is still off for visitors.
+
+- **Places are saved, cars are dealt at load.** The list holds each stall's place, direction, slope and longest car: 322 on Low (176 roof, 146 lot), 798 on High (391 and 407). A new catalogue car needs no second list.
+- **Every light body is tried in every saved stall**, against the mall's walls and against every body the stalls around may hold. 11 Low and 30 High stalls take shorter cars only; 18 and 55 were too tight for some car even so and stay empty. A test repeats this. If a wider car joins the catalogue and it fails, run `park-lenox.mjs` again.
+- **Wheels on the ground.** The layout also checks each lot car's four tyres, after its small shift and turn, and refuses more than 8 cm. It probes 25 points under each tyre, out to the face that is drawn (`tyreOff` in `web/src/city/parked-tyres.ts`). Until 30 December it probed one point a tyre, on the middle of the track, and could miss a tyre hanging over a bank: an F-150 whose tyre floats 14 to 17 cm read as 5 to 8. **No saved stall was affected.** With every body in every lot stall, the furthest any tyre floats above the drawn ground is 6.1 cm on Low and 7.3 cm on High, and the deepest it sinks is 3.1 and 4.7 cm. That includes the 2 cm every lot car is placed above the ground. Laying the lots out again gave the same file, byte for byte.
+- **Meshes come packed.** A strip build bakes the light bodies' normals beside the packed roof bodies (#1456), and Lenox's instanced meshes read those arrays (`packedMesh`) and share them with the roofs. Visitor builds leave the normals out. A dev server still builds the meshes in the page.
+- **One ground tile a car.** Lot cars wait for the detailed ground under them. Stalls within 3.5 m of the line between the two tiles (z -10500) stay empty, so no car can show with half its wheels over coarse ground.
+- **Shapes by site.** Each shape is a draw. Low draws 3 and High 10. Number the sites along the strip: Lenox is 1, the next is 2, and neighbours always differ (`siteShapes`). At Lenox, Low has the hatchback, compact crossover and F-150. A car without a light body stays out.
+- **Lots inside Lenox.** The five roofs and two front lots each deal in their own order. On High each also leaves out two of the ten, a different two every time, and always keeps the commonest car of each kind. On Low they share the three shapes, so chance breaks up the order: a test fails if a row repeats or two lots line up.
+
+[Close, day](../log/parked-cars/lenox-dealt-close-day.jpg) · [Close, night](../log/parked-cars/lenox-dealt-close-night.jpg) · [Front lot at 330 m and the whole mall](../log/parked-cars/lenox-dealt-wide.jpg)
+
+Counts from camera-test builds of main f50aefe86 and this branch at 2e8a0a96b, both on bake 2 with the road, 1280 x 800, day:
+
+| | Low, main | Low, branch | High, main | High, branch |
+| --- | ---: | ---: | ---: | ---: |
+| Cars | 323 | 322 | 809 | 798 |
+| Car triangles (computed) | 40,390 | 37,998 | 102,864 | 98,688 |
+| Frame at 900 m, triangles | 207,166 | 204,774 | 324,462 | 320,286 |
+| Frame at 900 m, draws | 29 | 29 | 41 | 44 |
+| Programs, settled | 82 | 82 | 95 | 95 |
+| Strip ledger, draws of 220 | 107 | 107 | 115 | 118 |
+
+Cameras: front lot `2618,-10524,150,60,150`, garage roof `2804,-10324,195,60,150`, front lot from further off `2618,-10524,150,56,330`, whole mall `2684,-10281,150,52,900`.
+
+The measurements below this section are from the first Lenox list (#1410).
+
+### 30 December: tyre probe and packed bodies
+
+Code head 5911ce934, on main f9fddb398 (#1456), plus the review fix below. Main has since gained #1464, #1465 and #1469, not merged here. PR 3 (#1418) is not started: it waits for the Low culls.
+
+- **Codex review, two rounds, both done.** Round 1 (f4a0fd2e6): the layout measured tyres from ground raised by the 2 cm lift cars are placed with, so a 9 cm float read as 7 and would have been saved. Round 2 (9d44e3268): the new test did not cover the layout script's own choice of ground. Both are corrected. `lotGround` in `parked-tyres.ts` now makes that choice, and the script and the test both call it. With the lift put back in `lotGround`, the test fails (`expected true to be false`, a car 9 cm up). No saved stall was affected and the list is byte-identical. The app loads none of this code. 111 focused tests and `tsc` pass; the results below are from before these corrections and were not rerun.
+- **Left to do:** push, put the new text in the PR body, and merge main (the coordinator does all three).
+- **Finished:** the tyre probe and its test, the merge of #1456, Lenox on the packed bodies, and the checks below. No code is half-done.
+- **Garage roofs:** cars and whole meshes are identical to main in position, colour and triangle order, 34 cars (16, 10, 8). Car hashes: The Landmark 6c1fa513, International Garage 97e321ca, Peachtree International 83bfc42d. The hashes come from bodies built in the page; a round-trip test ties the packed bodies to those.
+- **What packing means at Lenox:** its cars are instances, not baked into a roof, so they needed normals that #1456 does not keep. `candidate.config.ts` adds them for the 14 light bodies in strip builds only. A future production strip build must do the same, or Lenox builds its meshes in the page as before.
+
+`test:perf` through the lock, 0 retries. Triangles are the same as before the merge:
+
+| Low view | Triangles | Ceiling | Draws | Programs | Geometry |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| International garages | 1,024,116 | 1,070,000 | 62 | 82 | 138.6 MB |
+| The Landmark | 1,003,989 | 1,050,000 | 61 | 82 | 139.4 MB |
+| Atlantic Station north-east | 1,275,254 | 1,280,000 | 70 | 82 | 154.3 MB |
+
+- **Bytes:** visitor scripts are 5,876,232 bytes, main 5,876,206 (+26; 17 fewer gzipped). They hold no packed normals. A strip build carries 12,112 characters of them.
+- **Lenox in a strip build:** cars, settled triangles, draws and programs equal the previous head's: 204,774 triangles and 29 draws on Low at 900 m, 320,286 and 44 on High. In stills of four views, day and night on both tiers, only film grain and the toolbar's changing badge differ.
+- **Tests:** 4,089 web tests pass, 23 skipped; `tsc` clean; `data:bake` passes; strip-off scan 0 leaks.
+- **Join budget, rerun on f4a0fd2e6:** passes. All 8 runs have the same triangles, draws, bytes and programs as on 2e8a0a96b. The peak is 208 of 220 draws on both tiers, with 83 programs on Low and 98 on High.
+- **Other tests, rerun on f4a0fd2e6:** strip pipeline tests on the bake 2 ground, 33 passed and 1 skipped; Rust 32 passed; Worker 31 passed; the whole pipeline suite in strict mode, 214 passed and 7 skipped, with every board's saved buildings unchanged.
+- **Not run:** any phone.
+
+**Build log text:** The Lenox layout check read one point under each tyre, so a pickup with its outer tyre edge hanging 14 to 17 cm over a bank read as 5 to 8 cm and passed. It now reads 25 points a tyre. The surprise was that no real stall was affected: the worst of 553 lot stalls, tried with all 14 bodies, is 7.3 cm against the 8 cm limit, and laying Lenox out again gave the same file byte for byte. Lenox's cars also read car bodies packed at build time, as the downtown garage roofs do. That costs a strip build 12 KB of text and visitors nothing.
+
+### The first list
 
 **Now: 323 cars on Low (174 roof, 149 lot), 809 on High (390 and 419).** Review found 17 Low and 47 High roof cars inside a mall block that stands on the west deck, some through its wall. They are gone. So are 2 Low and 3 High cars that touched or came within 5 cm of a neighbour: `carGap` now compares whole footprints, mirrors included, where the first check sampled six points. No other car moved. The price is 40,390 triangles and 3 draws on Low, 102,864 and 7 on High (computed from the meshes; the same count matched the renderer before). The ledger reserves 41,500 and 105,000.
 

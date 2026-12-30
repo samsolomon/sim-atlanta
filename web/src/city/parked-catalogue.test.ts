@@ -16,7 +16,7 @@ import { outlinesFile, outlinesPath } from './parked-outlines';
 
 const cars: Record<string, RoadCar> = ROAD_CARS;
 const row = (n: number, more: Partial<Stall> = {}): Stall[] => Array.from({ length: n }, (_, i) => ({ x: i * 2.7, y: 0, z: 0, dx: 0, dz: 1, depth: 4.9, nose: .15, ...more }));
-const lot = (stalls: Stall[], seed = 34) => parkCars(stalls, { share: 1, full: true, seed, tier: 'baked' });
+const lot = (stalls: Stall[], seed = 34) => parkCars(stalls, { share: 1, full: true, seed });
 const count = (list: ReturnType<typeof lot>) => list.reduce((n, c) => n.set(c.body, (n.get(c.body) ?? 0) + 1), new Map<string, number>());
 
 describe('dealing from the catalogue', () => {

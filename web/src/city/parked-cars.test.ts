@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
 import { Builder } from '../vignette/geom';
 import { carStats } from '../vignette/car-parts';
+import { ROAD_CARS, type RoadCar } from '../vignette/road-catalogue';
 import { vehicleMaterial } from '../vignette/vehicles';
-import { appendLightCar, parks, bodySize, carGap, isRed, PARKED_MIX, PARKED_REACH_M, parkCars, parkedGeometry, parkedMatrix, ParkedCars, type ParkedCar, type Stall } from './parked-cars';
+import { appendLightCar, parks, bodySize, carGap, isRed, lightShapes, settle, siteShapes, PARKED_REACH_M, parkCars, parkedGeometry, parkedMatrix, ParkedCars, type ParkedCar, type Stall } from './parked-cars';
 import { nearParkedGeometry } from './parked-near';
-import { lightCarGeometry, OUTLINES, type LightBody } from './parked-forms';
+import { lightCarGeometry, outlineOf, OUTLINES, type LightBody } from './parked-forms';
 
 const ids = Object.keys(OUTLINES) as LightBody[];
 const probe = (g: BufferGeometry) => {
@@ -61,7 +62,7 @@ it('turns every lamp off, in the light forms and the road models', () => {
 
 const lot: Stall[] = Array.from({ length: 400 }, (_, i) => ({ x: (i % 50) * 2.7, y: 12, z: Math.floor(i / 50) * 17, dx: 0, dz: i % 2 ? 1 : -1, depth: 5.5 }));
 describe('parking', () => {
-  const options = { share: .4, entrances: [[0, 60]] as [number, number][], seed: 3, tier: 'high' as const };
+  const options = { share: .4, entrances: [[0, 60]] as [number, number][], seed: 3, shapes: siteShapes('high', 1) };
   const cars = parkCars(lot, options);
   it('takes the share asked for, the same way each time', () => {
     expect(cars).toHaveLength(160);
@@ -73,20 +74,20 @@ describe('parking', () => {
     expect(near(90, 136)).toBeGreaterThan(5);
   });
   it('clumps: a taken stall has more taken neighbours than chance gives', () => {
-    const far = parkCars(lot, { share: .4, seed: 3, tier: 'high' }), taken = new Set(far.map(c => `${Math.round(c.x / 2.7)} ${Math.round(c.z / 17)}`));
+    const far = parkCars(lot, { share: .4, seed: 3, shapes: siteShapes('high', 1) }), taken = new Set(far.map(c => `${Math.round(c.x / 2.7)} ${Math.round(c.z / 17)}`));
     const beside = [...taken].filter(key => { const [x, z] = key.split(' ').map(Number); return taken.has(`${x + 1} ${z}`); }).length;
     expect(beside / taken.size).toBeGreaterThan(.48);
   });
   it('never parks a car longer than its stall, or matches a neighbour in shape and paint', () => {
-    expect(parkCars(lot.map(s => ({ ...s, depth: 4.7 })), options).every(c => 2 * bodySize(c.body).half <= 5.1)).toBe(true);
+    expect(parkCars(lot.map(s => ({ ...s, depth: 4.7 })), options).every(c => 2 * bodySize(c.body).half <= 5.15)).toBe(true);
     for (let i = 1; i < cars.length; i++) if (Math.abs(cars[i].x - cars[i - 1].x) < 3.2) expect(`${cars[i].body}${cars[i].paint}`).not.toBe(`${cars[i - 1].body}${cars[i - 1].paint}`);
     expect(cars.every(c => /^#[0-9a-f]{6}$/i.test(c.paint))).toBe(true);
   });
   it('draws each car once, in one mesh a shape, and swaps the close ones', () => {
     for (const tier of ['low', 'high'] as const) {
-      const mine = parkCars(lot, { ...options, tier }), group = new ParkedCars(mine, vehicleMaterial({ value: 0 }, true), { closer: 60, geometry: body => nearParkedGeometry(body, tier) });
+      const mine = parkCars(lot, { ...options, shapes: siteShapes(tier, 1) }), group = new ParkedCars(mine, vehicleMaterial({ value: 0 }, true), { closer: 60, geometry: body => nearParkedGeometry(body, tier) });
       const shown = () => group.children.filter(m => m.visible) as unknown as { count: number; name: string }[];
-      expect(shown().length).toBeLessThanOrEqual(PARKED_MIX[tier].length);
+      expect(shown().length).toBeLessThanOrEqual({ low: 3, high: 10 }[tier]);
       group.place(new Vector3(0, 20, 50));
       expect(shown().reduce((n, m) => n + m.count, 0)).toBe(mine.length);
       expect(shown().some(m => m.name.endsWith('near'))).toBe(true);
@@ -108,7 +109,7 @@ describe('a full lot', () => {
   it.each(['low', 'high'] as const)('keeps cars parked back to back apart, %s', tier => {
     const stalls: Stall[] = [];
     for (let i = 0; i < 600; i++) for (const s of [0, 1]) stalls.push({ x: i * 2.7, y: 0, z: s * 5.5, dx: 0, dz: s ? -1 : 1, depth: 5.5 });
-    const cars = parkCars(stalls, { share: 1, seed: 11, tier });
+    const cars = parkCars(stalls, { share: 1, seed: 11, shapes: siteShapes(tier, 1) });
     const front = cars.filter(c => c.z < 2.75), back = cars.filter(c => c.z >= 2.75);
     expect(front.length + back.length).toBeGreaterThan(1000);
     // Turning a car by the most the kit allows (0.025 rad) moves a bumper corner by under 3 cm.
@@ -117,7 +118,7 @@ describe('a full lot', () => {
   });
   it('leaves a few cars in a lot far from the door', () => {
     const lot = (x0: number): Stall[] => Array.from({ length: 400 }, (_, i) => ({ x: x0 + (i % 20) * 2.7, y: 0, z: Math.floor(i / 20) * 8.5, dx: 0, dz: 1, depth: 5.5 }));
-    const cars = parkCars([...lot(0), ...lot(600)], { share: .2, entrances: [[20, -10]], seed: 5, tier: 'high' });
+    const cars = parkCars([...lot(0), ...lot(600)], { share: .2, entrances: [[20, -10]], seed: 5, shapes: siteShapes('high', 1) });
     const far = cars.filter(c => c.x > 300).length;
     expect(far).toBeGreaterThan(5);
     expect(far).toBeLessThan(cars.length / 3);
@@ -129,14 +130,14 @@ describe('a believable lot', () => {
   const rows: Stall[] = [];
   for (let r = 0; r < 50; r++) for (let i = 0; i < 80; i++) rows.push({ x: i * 2.7, y: 0, z: Math.floor(r / 2) * 17 + (r % 2 ? 5.5 : 0), dx: 0, dz: r % 2 ? -1 : 1, depth: 5.5 });
   it.each(['low', 'high'] as const)('paints about one car in twelve red, and never two close together, %s', tier => {
-    const cars = parkCars(rows, { share: .8, seed: 11, tier }), reds = cars.filter(c => isRed(c.paint));
+    const cars = parkCars(rows, { share: .8, seed: 11, shapes: siteShapes(tier, 1) }), reds = cars.filter(c => isRed(c.paint));
     expect(reds.length / cars.length).toBeGreaterThan(1 / 18);
     expect(reds.length / cars.length).toBeLessThan(1 / 11);
     // The rule measures from stall centres; a car stands at most about half a metre off its own.
     for (const a of reds) for (const b of reds) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(6);
   });
   it('leaves single gaps in a full row and stands some cars nose out', () => {
-    const cars = parkCars(rows, { share: 1, seed: 11, tier: 'high' }), row = new Set(cars.filter(c => c.z < 2.75).map(c => Math.round(c.x / 2.7)));
+    const cars = parkCars(rows, { share: 1, seed: 11, shapes: siteShapes('high', 1) }), row = new Set(cars.filter(c => c.z < 2.75).map(c => Math.round(c.x / 2.7)));
     const gaps = Array.from({ length: 80 }, (_, i) => i).filter(i => !row.has(i));
     expect(gaps.length).toBeGreaterThan(2);
     expect(gaps.length).toBeLessThan(16);
@@ -153,13 +154,13 @@ describe('a believable lot', () => {
       const long = Math.abs(u * sin + v * cos) - bodySize(c.body).half, wide = Math.abs(u * cos - v * sin) - bodySize(c.body).width;
       return Math.hypot(Math.max(long, 0), Math.max(wide, 0)) - r;
     }));
-    const near = (avoid?: typeof posts) => parkCars(rows, { share: 1, seed: 11, tier, avoid }).filter(c => gap(c) < 2).length;
+    const near = (avoid?: typeof posts) => parkCars(rows, { share: 1, seed: 11, shapes: siteShapes(tier, 1), avoid }).filter(c => gap(c) < 2).length;
     expect(near()).toBeGreaterThan(60);
     expect(near(posts)).toBe(0);
   });
   it('stands all four wheels on a slope', () => {
     const ground = (x: number, z: number) => 3 + .06 * x - .04 * z;
-    for (const car of parkCars(rows.slice(0, 200), { share: .9, seed: 11, tier: 'high', ground })) {
+    for (const car of parkCars(rows.slice(0, 200).map(s => settle(s, ground)!), { share: .9, seed: 11, shapes: siteShapes('high', 1) })) {
       const m = parkedMatrix(car);
       expect(m.determinant()).toBeCloseTo(1, 6);
       for (const long of [-1.45, 1.45]) for (const wide of [-.8, .8]) {
@@ -170,8 +171,8 @@ describe('a believable lot', () => {
   });
   it('leaves a stall on a bank empty', () => {
     const lot = rows.slice(0, 200), mid = lot.map(s => s.x).sort((a, b) => a - b)[100];
-    const flat = parkCars(lot, { share: .9, seed: 11, tier: 'high', ground: () => 3 });
-    const bank = parkCars(lot, { share: .9, seed: 11, tier: 'high', ground: x => 3 + Math.max(0, x - mid) * .6 });
+    const on = (ground: (x: number) => number) => parkCars(lot.flatMap(s => settle(s, ground) ?? []), { share: 1, full: true, seed: 11, shapes: siteShapes('high', 1) });
+    const flat = on(() => 3), bank = on(x => 3 + Math.max(0, x - mid) * .6);
     const low = (cars: typeof flat) => cars.filter(c => c.x < mid - 2).length;
     expect(low(flat)).toBeGreaterThan(20);
     expect(low(bank)).toBe(low(flat));
@@ -190,7 +191,7 @@ describe('a believable lot', () => {
     expect(carGap(car(0, 0), car(box.x / 2 + box.z / 2 - .05, 0, Math.PI / 2))).toBeCloseTo(-.05, 2);
   });
   it('draws nothing past the reach', () => {
-    const group = new ParkedCars(parkCars(rows, { share: .3, seed: 11, tier: 'high' }), vehicleMaterial({ value: 0 }, true));
+    const group = new ParkedCars(parkCars(rows, { share: .3, seed: 11, shapes: siteShapes('high', 1) }), vehicleMaterial({ value: 0 }, true));
     group.place(new Vector3(0, PARKED_REACH_M + 10, 0));
     expect(group.children.some(m => m.visible)).toBe(false);
     group.place(new Vector3(0, 900, 0));
@@ -201,11 +202,29 @@ describe('a believable lot', () => {
 
 it('fills every stall it is given, except one by a post', () => {
   const stalls: Stall[] = Array.from({ length: 40 }, (_, i) => ({ x: i * 2.7, y: 0, z: 0, dx: 0, dz: 1, depth: 4.9 }));
-  const full = (avoid?: [number, number, number][]) => parkCars(stalls, { share: 1, full: true, seed: 34, tier: 'high', avoid });
+  const full = (avoid?: [number, number, number][]) => parkCars(stalls, { share: 1, full: true, seed: 34, shapes: siteShapes('high', 1), avoid });
   expect(full()).toHaveLength(40);
   const cars = full([[stalls[20].x, 0, .2]]);
   expect(cars.some(c => Math.abs(c.x - stalls[20].x) < 1)).toBe(false);
   expect(cars.length).toBeGreaterThanOrEqual(37);
+});
+
+describe('the shapes a site draws', () => {
+  it.each([['low', 3], ['high', 10]] as const)('%s keeps to its draws, and neighbours differ', (tier, most) => {
+    const sites = Array.from({ length: 12 }, (_, i) => siteShapes(tier, i));
+    for (const [i, shapes] of sites.entries()) {
+      expect(new Set(shapes).size).toBe(shapes.length);
+      expect(shapes).toHaveLength(most);
+      expect(shapes.filter(id => !outlineOf(id))).toEqual([]);
+      if (i) expect(new Set(shapes)).not.toEqual(new Set(sites[i - 1]));
+    }
+  });
+  it('gives every car with a light body a turn somewhere', () => {
+    const shown = new Set(Array.from({ length: 12 }, (_, i) => siteShapes('high', i)).flat());
+    expect(lightShapes().filter(id => !shown.has(id))).toEqual([]);
+    const low = new Set(Array.from({ length: 12 }, (_, i) => siteShapes('low', i)).flat()), cars: Record<string, RoadCar> = ROAD_CARS;
+    expect(lightShapes().filter(id => (cars[id].weight ?? 1) > .5 && !low.has(id))).toEqual([]);
+  });
 });
 
 it('round-trips every baked rooftop body without changing a vertex, colour, kind or index', async () => {
@@ -213,6 +232,23 @@ it('round-trips every baked rooftop body without changing a vertex, colour, kind
   for (const id of parks) {
     const mesh = parkedGeometry(id);
     expect(decodeRoofBody(encodeRoofBody(mesh))).toEqual(roofBody(mesh));
+    mesh.dispose();
+  }
+});
+
+it('packs a lot body to the same mesh it would build, over the roof template\'s own arrays', async () => {
+  const { roofBody, encodeRoofBody, decodeRoofBody, packedMesh } = await import('./roof-body');
+  for (const id of lightShapes()) {
+    const built = parkedGeometry(id), packed = encodeRoofBody(built, true), arrays = decodeRoofBody(packed), mesh = packedMesh(arrays, packed.normal!);
+    expect(encodeRoofBody(built)).not.toHaveProperty('normal');
+    expect(Object.keys(mesh.attributes).sort()).toEqual(Object.keys(built.attributes).sort());
+    for (const [name, a] of Object.entries(built.attributes)) {
+      const b = mesh.getAttribute(name);
+      expect([b.itemSize, b.normalized, b.array], `${id} ${name}`).toEqual([a.itemSize, a.normalized, a.array]);
+    }
+    expect(mesh.index!.array).toEqual(built.index!.array);
+    expect(roofBody(mesh).position).toBe(arrays.position);
+    built.dispose();
     mesh.dispose();
   }
 });

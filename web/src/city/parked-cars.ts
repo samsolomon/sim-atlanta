@@ -5,8 +5,8 @@
 import { Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Vector3, type BufferGeometry, type Material } from 'three';
 import { packOff, type Builder } from '../vignette/geom';
 import { paintTone, ROAD_CARS, type CarKind, type RoadCar, type RoadCarId, type Tone } from '../vignette/road-catalogue';
-import { lampsOff, lightGeometry, outlineOf, type LightBody } from './parked-forms';
-import { decodeRoofBody, roofBody, type encodeRoofBody } from './roof-body';
+import { lampsOff, lightGeometry, outlineOf } from './parked-forms';
+import { decodeRoofBody, packedMesh, roofBody, type encodeRoofBody } from './roof-body';
 
 export interface Stall {
   /** Middle of the stall, on its surface. */
@@ -22,17 +22,18 @@ export interface Stall {
   nose?: number;
   /** How far a tail may stand behind the paint: `PARKED_TAIL_M` over an aisle, less where a wall is near. */
   tail?: number;
+  /** Slope of the ground, metres up per metre: into the stall, and across it towards (dz, -dx). */
+  rise?: [number, number];
+  /** Longest car that may stand here, for a stall checked beside its neighbours. */
+  longest?: number;
+  /** The strip ground a lot car stands on. */
+  row?: string;
 }
 /** `row` names the strip ground a lot car stands on. `rise` is the slope under the car, metres up per metre along it and across it. */
 export interface ParkedCar { body: RoadCarId; paint: string; x: number; y: number; z: number; turn: number; rise?: [number, number]; row?: string }
 
-/** Shares of a lot whose cars are drawn as instances. Low draws three shapes, High seven. A tier's shapes are its draws in a view. */
-export const PARKED_MIX: Record<'low' | 'high', readonly (readonly [LightBody, number])[]> = {
-  low: [['sedan', .42], ['compactSuv', .43], ['pickup', .15]],
-  high: [['sedan', .33], ['compactSuv', .29], ['fullSizeSuv', .12], ['pickup', .12], ['offroadSuv', .06], ['crosshatch', .05], ['electricSuv', .03]],
-};
-/** Shares of a lot baked into a building, where a shape costs no draw: every car in the catalogue parks there, and
- * the cars of a kind share its part by `weight`. Trucks park nowhere. Illustrative. */
+/** Shares of a lot. The cars of a kind share its part by `weight`, and a kind with no car there gives its part to the
+ * rest. Trucks park nowhere. Illustrative. */
 export const KIND_SHARES: Partial<Record<CarKind, number>> = { car: .35, suv: .38, large: .13, pickup: .12, van: .02 };
 
 const catalogue: Record<string, RoadCar> = ROAD_CARS;
@@ -51,6 +52,29 @@ export function bodySize(body: RoadCarId) {
     sizes.set(body, size = { half: z, width: x });
   }
   return size;
+}
+
+/** Every car with a light body: any of them may be dealt to a site's lots one day, so a layout is checked with them all. */
+export const lightShapes = () => parks.filter(id => outlineOf(id));
+/** Shapes a site draws as instances, by kind: each shape is a draw. Baked lots use the whole catalogue. */
+const SHAPES: Record<'low' | 'high', (site: number) => Partial<Record<CarKind, number>>> = {
+  low: site => ({ car: 1, suv: 1, [site % 2 ? 'pickup' : 'large']: 1 }),
+  high: () => ({ car: 3, suv: 3, large: 2, pickup: 2 }),
+};
+/**
+ * The catalogue cars that a site's lots draw. Number the sites along the strip: neighbours then show different sets, on
+ * both tiers. With one shape of a kind the common ones take turns. With more, the commonest is always there
+ * and the rest take turns. A car without a light body is left out, because its road body costs three times as much.
+ */
+export function siteShapes(tier: 'low' | 'high', site: number): RoadCarId[] {
+  return Object.entries(SHAPES[tier](site)).flatMap(([kind, count]) => {
+    const weight = (id: RoadCarId) => catalogue[id].weight ?? 1;
+    const mine = lightShapes().filter(id => catalogue[id].kind === kind).sort((a, b) => weight(b) - weight(a));
+    // Low's third kind comes every other site, so it takes its turn by pairs of sites.
+    const turn = tier === 'low' && kind !== 'car' && kind !== 'suv' ? Math.floor(site / 2) : site;
+    const turns = (list: RoadCarId[], n: number) => Array.from({ length: Math.min(n, list.length) }, (_, i) => list[(turn + i) % list.length]);
+    return count === 1 ? turns(mine.filter(id => weight(id) > .5), 1) : [mine[0], ...turns(mine.slice(1), count - 1)];
+  });
 }
 
 const tones = new Map<string, Record<Tone, string[]>>();
@@ -75,7 +99,7 @@ export function isRed(paint: string) {
 /** A car may stand this far behind its paint, into the aisle. */
 export const PARKED_TAIL_M = .45;
 /** Room for a car along its stall: the paint, the bare deck ahead of it and the aisle behind. */
-const room = (s: Stall) => s.depth + (s.nose ?? 0) + (s.tail ?? PARKED_TAIL_M);
+const room = (s: Stall) => Math.min(s.depth + (s.nose ?? 0) + (s.tail ?? PARKED_TAIL_M), s.longest ?? Infinity);
 /** No two reds this close, in metres: beside, behind or across an aisle's end. */
 const RED_APART = 7;
 /** Beyond this a car is under 2 px wide in an 800 px high view, so it is not drawn. */
@@ -100,20 +124,22 @@ function pick<T>(options: readonly (readonly [T, number])[], at: number): T {
   return options[options.length - 1][0];
 }
 
-/** Hand each stall the car furthest behind its share, so even a small lot is varied. `seed` picks where it starts. */
-function dealer(seed: number) {
+/** Hand each stall the car furthest behind its share, so even a small lot is varied. `seed` picks where it starts.
+ * `loose` lets chance break the order: a few shapes dealt strictly would repeat down a row like wallpaper. */
+function dealer(seed: number, parks: readonly RoadCarId[], loose: number) {
   const owed = parks.map((_, i) => parkHash(i, seed + 40) - .5);
-  return (stall: Stall) => {
+  return (stall: Stall, i: number) => {
     const fits = parks.map(id => 2 * bodySize(id).half <= room(stall)), whole: Partial<Record<CarKind, number>> = {};
     parks.forEach((id, i) => { if (fits[i]) whole[catalogue[id].kind] = (whole[catalogue[id].kind] ?? 0) + (catalogue[id].weight ?? 1); });
     // A kind with no car that fits gives its share to the rest.
     const total = (Object.keys(whole) as CarKind[]).reduce((sum, kind) => sum + KIND_SHARES[kind]!, 0);
-    let best = -1;
-    parks.forEach((id, i) => {
-      if (!fits[i]) return;
+    let best = -1, most = -Infinity;
+    parks.forEach((id, k) => {
+      if (!fits[k]) return;
       const { kind, weight = 1 } = catalogue[id];
-      owed[i] += KIND_SHARES[kind]! / total * weight / whole[kind]!;
-      if (best < 0 || owed[i] > owed[best]) best = i;
+      owed[k] += KIND_SHARES[kind]! / total * weight / whole[kind]!;
+      const due = owed[k] + loose * parkHash(i, seed + 60 + k);
+      if (due > most) [best, most] = [k, due];
     });
     if (best < 0) return undefined;
     owed[best]--;
@@ -122,7 +148,7 @@ function dealer(seed: number) {
 }
 
 // The roof builder and footprint scan only read CPU attributes. Share one
-// template per body. Instanced lots own their GPU meshes.
+// template per body. Instanced lots own their GPU meshes, over the same arrays in a strip build.
 declare const __ROOF_BODIES__: Partial<Record<RoadCarId, ReturnType<typeof encodeRoofBody>>> | undefined;
 const baked = typeof __ROOF_BODIES__ === 'undefined' ? undefined : __ROOF_BODIES__;
 const templates = new Map<RoadCarId, ReturnType<typeof roofBody>>();
@@ -134,6 +160,11 @@ function roofTemplate(body: RoadCarId) {
     templates.set(body, geometry);
   }
   return geometry;
+}
+/** The mesh a lot draws as instances: from the packed body where the build kept its normals (a strip build), else built here. */
+function lotMesh(body: RoadCarId) {
+  const normal = packOff ? undefined : baked?.[body]?.normal;
+  return normal ? packedMesh(roofTemplate(body), normal) : parkedGeometry(body);
 }
 
 const footprints = new Map<string, { x: number; z: number }>();
@@ -150,8 +181,8 @@ function footprint(body: RoadCarId) {
 }
 /** Metres between two cars' whole footprints seen from above, or below 0 where they overlap (separating axes: at a
  * corner it reads a little under the true gap). */
-export function carGap(a: ParkedCar, b: ParkedCar) {
-  const reach = (c: ParkedCar, x: number, z: number) => {
+export function carGap(a: Omit<ParkedCar, 'paint'>, b: Omit<ParkedCar, 'paint'>) {
+  const reach = (c: Omit<ParkedCar, 'paint'>, x: number, z: number) => {
     const { x: wide, z: long } = footprint(c.body), sin = Math.sin(c.turn), cos = Math.cos(c.turn);
     return long * Math.abs(sin * x + cos * z) + wide * Math.abs(cos * x - sin * z);
   };
@@ -164,20 +195,16 @@ export function carGap(a: ParkedCar, b: ParkedCar) {
 /** Bare ground between any car and a lamp post or tree trunk. */
 export const PARKED_CLEAR_M = 2;
 
-interface Parking {
-  share: number; full?: boolean; avoid?: readonly (readonly [number, number, number])[]; ground?: (x: number, z: number) => number | null;
-  entrances?: readonly (readonly [number, number])[]; seed: number; tier: 'low' | 'high' | 'baked';
+interface Taking {
+  share: number; full?: boolean; avoid?: readonly (readonly [number, number, number])[]; entrances?: readonly (readonly [number, number])[]; seed: number;
 }
 /**
- * Park cars in a lot. The `share` best stalls are taken: near an entrance scores high, then the
- * clumps, then chance. One stall in eleven stays empty even in a full row, and three cars in ten
- * stand nose out. A body longer than its stall is never put there, nor one within `PARKED_CLEAR_M`
- * of an `avoid` circle (x, z, radius: lamp posts and tree trunks). `ground` gives surface heights,
- * so cars tilt with a slope and none stands where it is over `PARKED_STEEPEST`. `full` puts a car in
- * every stall given that is clear of those circles, for a caller that has already chosen them. `tier` picks the
- * shapes: Low's or High's few for cars drawn as instances, or the whole catalogue for `baked` ones.
+ * The stalls of a lot that are taken, by index. The `share` best ones are: near an entrance scores high, then the
+ * clumps, then chance. One stall in eleven stays empty even in a full row. No car stands within `PARKED_CLEAR_M`
+ * of an `avoid` circle (x, z, radius: lamp posts and tree trunks). `full` takes every stall that is
+ * clear of those circles, for a caller that has already chosen them.
  */
-export function parkCars(stalls: readonly Stall[], { share, entrances = [], avoid = [], ground, seed, tier, full }: Parking): ParkedCar[] {
+export function takeStalls(stalls: readonly Stall[], { share, entrances = [], avoid = [], seed, full }: Taking): number[] {
   const skip = (i: number) => parkHash(i, seed + 9) < .11;
   const open = (s: Stall) => !avoid.some(([x, z, r]) => {
     const u = x - s.x, v = z - s.z, long = Math.abs(u * s.dx + v * s.dz) - s.depth / 2 - .45, wide = Math.abs(u * s.dz - v * s.dx) - 1.25;
@@ -191,33 +218,46 @@ export function parkCars(stalls: readonly Stall[], { share, entrances = [], avoi
   }).filter(({ stall, i }) => (!skip(i) || skip(i - 1)) && open(stall));
   // One car in five ignores the entrances, so a lot far from a door is thin and not bare.
   const want = Math.round(share * stalls.length), best = scored.sort((a, b) => b.score - a.score || a.i - b.i), close = Math.round(want * .8);
-  const taken = full ? stalls.map((stall, i) => ({ stall, i })).filter(({ stall }) => open(stall)) : [...best.slice(0, close), ...best.slice(close).sort((a, b) => b.loose - a.loose || a.i - b.i).slice(0, want - close)].sort((a, b) => a.i - b.i);
+  return (full ? stalls.map((stall, i) => ({ stall, i })).filter(({ stall }) => open(stall)) : [...best.slice(0, close), ...best.slice(close).sort((a, b) => b.loose - a.loose || a.i - b.i).slice(0, want - close)].sort((a, b) => a.i - b.i)).map(({ i }) => i);
+}
+
+/** Where a car of this shape stands in its stall. `i` is the stall's own number: it sets the small slips a driver
+ * makes, and the three cars in ten that stand nose out. */
+export function standIn(stall: Stall, i: number, seed: number, body: RoadCarId): Omit<ParkedCar, 'paint'> {
+  const out = parkHash(i, seed + 5) < .3 ? -1 : 1, [a, b, c] = [6, 7, 8].map(n => parkHash(i, seed + n) - .5);
+  // The far end stays 5 cm inside its room, so a long truck stands out into the aisle, not into the car behind.
+  const half = bodySize(body).half, ahead = stall.depth / 2 + (stall.nose ?? 0) - half, [long, wide] = stall.rise ?? [0, 0];
+  const along = Math.max(Math.min(b * .3, ahead - .05), Math.min(ahead, half - stall.depth / 2 - (stall.tail ?? PARKED_TAIL_M)));
+  return { body, x: stall.x + a * .24 * stall.dz + along * stall.dx, y: stall.y + along * long + a * .24 * wide, z: stall.z - a * .24 * stall.dx + along * stall.dz,
+    turn: Math.atan2(out * stall.dx, out * stall.dz) + c * .05, ...(stall.rise && { rise: [out * long, out * wide] as [number, number] }), ...(stall.row && { row: stall.row }) };
+}
+
+interface Parking extends Taking { shapes?: readonly RoadCarId[]; number?: (stall: Stall, i: number) => number }
+/**
+ * Park cars in the stalls `takeStalls` picks. `shapes` are the cars to deal from: the whole catalogue if not given, for cars
+ * baked into a building, or a site's few (`siteShapes`). A car longer than its stall's room is never put there.
+ * `number` gives a stall a number of its own where its place in the list may change.
+ */
+export function parkCars(stalls: readonly Stall[], { shapes, number = (_, i) => i, ...taking }: Parking): ParkedCar[] {
+  const { seed } = taking;
   const cars: ParkedCar[] = [];
   const reds: ParkedCar[] = [];
-  const deal = dealer(seed);
+  const deal = dealer(seed, shapes ?? parks, shapes ? 1.1 : 0);
   let last: ParkedCar | undefined, lastAt = -2;
-  for (const { stall, i } of taken) {
-    const dealt = tier === 'baked' ? deal(stall) : undefined;
-    const fits: readonly (readonly [RoadCarId, number])[] = dealt ? [[dealt, 1]] : tier === 'baked' ? [] : PARKED_MIX[tier].filter(([body]) => 2 * bodySize(body).half <= room(stall));
-    if (!fits.length) continue;
-    let body = fits[0][0], paint = '';
-    const redNear = reds.some(c => Math.hypot(c.x - stall.x, c.z - stall.z) < RED_APART);
+  for (const i of takeStalls(stalls, taking)) {
+    const stall = stalls[i], n = number(stall, i), body = deal(stall, n);
+    if (!body) continue;
+    const redNear = reds.some(c => Math.hypot(c.x - stall.x, c.z - stall.z) < RED_APART), tones = tonesOf(body);
+    let paint = '';
     // Neighbours do not match in both shape and paint, and reds stand apart.
     for (let go = 0; go < 8; go++) {
-      const h = (n: number) => parkHash(i * 8 + go, seed + n), tones = tonesOf(body = pick(fits, h(2)));
+      const h = (k: number) => parkHash(n * 8 + go, seed + k);
       const all = tones[pick(LOT_TONES.filter(([t]) => tones[t].length), h(3))], offered = redNear && all.some(p => !isRed(p)) ? all.filter(p => !isRed(p)) : all;
       paint = offered[Math.floor(h(4) * offered.length)];
       if (redNear && isRed(paint)) continue;
       if (lastAt !== i - 1 || last!.body !== body || last!.paint !== paint) break;
     }
-    const out = parkHash(i, seed + 5) < .3 ? -1 : 1, [a, b, c] = [6, 7, 8].map(n => parkHash(i, seed + n) - .5);
-    // The far end stays 5 cm inside its room, so a long truck stands out into the aisle, not into the car behind.
-    const half = bodySize(body).half, ahead = stall.depth / 2 + (stall.nose ?? 0) - half;
-    const along = Math.max(Math.min(b * .3, ahead - .05), Math.min(ahead, half - stall.depth / 2 - (stall.tail ?? PARKED_TAIL_M)));
-    const car: ParkedCar = { body, paint, x: stall.x + a * .24 * stall.dz + along * stall.dx, y: stall.y, z: stall.z - a * .24 * stall.dx + along * stall.dz,
-      turn: Math.atan2(out * stall.dx, out * stall.dz) + c * .05 };
-    if (ground && !stand(car, ground)) continue;
-    last = car;
+    last = { ...standIn(stall, n, seed, body), paint };
     if (isRed(paint)) reds.push(last);
     lastAt = i;
     cars.push(last);
@@ -227,18 +267,16 @@ export function parkCars(stalls: readonly Stall[], { share, entrances = [], avoi
 
 /** Steeper than this, a stall is on a bank or across a step in the surface, and stays empty. */
 export const PARKED_STEEPEST = .1;
-/** Set a car on the ground under its wheels: 1.45 m either way along it, 0.8 m across. False where it is too steep. */
-function stand(car: ParkedCar, ground: (x: number, z: number) => number | null) {
-  const [sin, cos] = [Math.sin(car.turn), Math.cos(car.turn)];
-  const at = (long: number, wide: number) => ground(car.x + sin * long + cos * wide, car.z + cos * long - sin * wide);
+/** Set a stall on the ground under a car's wheels: 1.45 m either way along it, 0.8 m across. Null where it is too steep. */
+export function settle(stall: Stall, ground: (x: number, z: number) => number | null): Stall | null {
+  const { x, z, dx, dz } = stall, at = (long: number, wide: number) => ground(x + dx * long + dz * wide, z + dz * long - dx * wide);
   const [a, b, c, d] = [at(1.45, .8), at(1.45, -.8), at(-1.45, .8), at(-1.45, -.8)];
-  if (a === null || b === null || c === null || d === null) return true;
-  car.y = (a + b + c + d) / 4;
-  car.rise = [(a + b - c - d) / 5.8, (a + c - b - d) / 3.2];
-  return Math.max(...car.rise.map(Math.abs)) <= PARKED_STEEPEST;
+  if (a === null || b === null || c === null || d === null) return stall;
+  const rise: [number, number] = [(a + b - c - d) / 5.8, (a + c - b - d) / 3.2];
+  return Math.max(...rise.map(Math.abs)) <= PARKED_STEEPEST ? { ...stall, y: (a + b + c + d) / 4, rise } : null;
 }
 /** Where a car stands: turned, then tipped to the slope along it and across it. */
-export function parkedMatrix(car: ParkedCar) {
+export function parkedMatrix(car: Omit<ParkedCar, 'paint'>) {
   const [sin, cos] = [Math.sin(car.turn), Math.cos(car.turn)], [long, wide] = car.rise ?? [0, 0];
   const z = new Vector3(sin, long, cos).normalize(), x = new Vector3(cos, wide, -sin), y = new Vector3().crossVectors(z, x).normalize();
   return new Matrix4().makeBasis(x.crossVectors(y, z), y, z).setPosition(car.x, car.y, car.z);
@@ -269,7 +307,7 @@ export class ParkedCars extends Group {
         cars: mine,
         matrices: mine.map(parkedMatrix),
         colours: mine.map(c => new Color(c.paint)),
-        light: mesh(parkedGeometry(body), 'light'), near: near && mesh(near.geometry(body), 'near'),
+        light: mesh(lotMesh(body), 'light'), near: near && mesh(near.geometry(body), 'near'),
       });
     }
     this.place(null);
@@ -319,5 +357,5 @@ export function appendLightCar(batch: Builder, car: ParkedCar) {
 
 /** Fill these stalls with cars from the whole catalogue, written into a building's own mesh. Both tiers get the same: baked, a shape costs no draw. */
 export function appendParkedCars(batch: Builder, stalls: readonly Stall[], seed: number) {
-  for (const car of parkCars(stalls, { share: 1, full: true, seed, tier: 'baked' })) appendLightCar(batch, car);
+  for (const car of parkCars(stalls, { share: 1, full: true, seed })) appendLightCar(batch, car);
 }
