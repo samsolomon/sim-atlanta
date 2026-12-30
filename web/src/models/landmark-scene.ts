@@ -214,7 +214,7 @@ export const LANDMARKS = {
       '¾ front': { pos: [262, 92, 118], target: [20, -10, -10], fov: 36, minAspect: 1.45 },
       Front: { pos: [250, 8, 0], target: [78, -8, -4], fov: 34, minAspect: 1.45 },
       // The open decks under 17th Street, from the northeast.
-      Side: { pos: [262, 6, -175], target: [68, -8, -45], fov: 40, minAspect: 1.45 },
+      Side: { pos: [215, 8, -160], target: [66, -8, -42], fov: 40, minAspect: 1.45 },
       // Market Street's brick cheek.
       Rear: { pos: [-260, 75, 110], target: [-20, -9, -5], fov: 36, minAspect: 1.45 },
       Top: { pos: [0, 330, .01], target: [0, -10, -16], fov: 36, minAspect: 1.45 },

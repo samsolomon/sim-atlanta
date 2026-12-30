@@ -2,7 +2,7 @@ import { Box3, Color, Mesh, MeshLambertMaterial, Raycaster, Vector3 } from 'thre
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene } from '../landmark-scene';
 import {
-  BAY, BRICK, createYardsGarage, createYardsGarageFar, GLASS, SCREEN, SCREEN_METAL, STREET, TOP, UNDER, VOID, YARDS_FRAME,
+  BAY, BRICK, createYardsGarage, createYardsGarageFar, GLASS, SCREEN, SCREEN_METAL, STREET, TOP, TOWER, UNDER, VOID, YARDS_FRAME,
 } from './yards-garage';
 
 /** The first surface a ray meets in the garage alone. */
@@ -30,7 +30,7 @@ describe('Atlantic Yards garage base in the Model Lab', () => {
     const { group } = createYardsGarage(low);
     const box = new Box3().setFromObject(group);
     expect(box.min.y).toBeCloseTo(STREET, 2);
-    expect(box.max.y).toBeCloseTo(1.12, 2);
+    expect(box.max.y).toBeCloseTo(TOWER + .05, 2);
   });
 
   // City x and z inside each office footprint (OSM ways 943416885 and 1078513137).

@@ -25,6 +25,8 @@ export const TOP: P2[] = [[WEST, NORTH], [EAST, NORTH], [EAST, SOUTH], [WEST, SO
 export const UNDER = { x: -169.3 - YARDS_FRAME.origin[0], north: -4165 - YARDS_FRAME.origin[1], west: -205 - YARDS_FRAME.origin[0] };
 /** Market Street's pavement along the west face, falling to the south. City z and metres below the deck. */
 const MARKET: P2[] = [[-4127, -.1], [-4100, -1.9], [-4085, -3.4], [-4065, -5.3], [-4053, -6.2]];
+/** The top of the stair block on Market Street, above the deck (estimated). */
+export const TOWER = 3.6;
 export const BAYS = 6, BAY = (SOUTH - NORTH) / BAYS;
 
 export const BRICK = '#b4735e', SCREEN_METAL = '#a29f97', VOID = '#46474b', SIDING = '#7b726a';
@@ -195,9 +197,23 @@ function building(shell: Shell, low: boolean) {
     const [a, h] = MARKET[i - 1], [b, k] = MARKET[i];
     return h + (k - h) * (z - a) / (b - a);
   };
+  // A stair block stands above the deck at the north end of the cheek.
+  const from = along(-4096), to = along(-4108);
+  brick(() => {
+    rect(west, from, to, STREET, TOWER, BRICK, .6);
+    for (const t of [from, to]) body.quad(west.p(t, STREET, -3), west.p(t, TOWER, -3), west.p(t, TOWER, .6), west.p(t, STREET, .6), BRICK);
+  });
+  shelf(west, from, to, TOWER, -3, .6, PAVING);
+  stone(() => rect(west, from, to, TOWER - .35, TOWER + .05, CONCRETE, .68));
+  // The stair's coping steps down with the road.
   const stair = (z0: number, y0: number, z1: number, y1: number) => stone(() => body.quad(
-    west.p(along(z0), y0, .08), west.p(along(z0), y0 + .3, .08), west.p(along(z1), y1 + .3, .08), west.p(along(z1), y1, .08), CONCRETE));
-  stair(-4075, -.3, -4055, roadAt(-4055) + 1);
+    west.p(along(z0), y0, .1), west.p(along(z0), y0 + .55, .1), west.p(along(z1), y1 + .55, .1), west.p(along(z1), y1, .1), CONCRETE));
+  stair(-4075, -.55, -4055, roadAt(-4055) + 1);
+  if (!low) for (let i = 0; i < 8; i++) {
+    const z = -4075 + i * 2.5;
+    const y = -.55 + (roadAt(-4055) + 1.55) * i / 8;
+    rect(west, along(z + 2.5), along(z), y - .2, y, STEEL, .09);
+  }
   door(west, along(-4088), roadAt(-4088));
   rect(west, along(-4072), along(-4079), -3.1, -2.2, VOID, .05);
   crown(west);
@@ -250,6 +266,12 @@ function labStage() {
   const b = new Builder();
   const y = STREET - .03, x0 = WEST - 9, x1 = EAST + 12, z0 = UNDER.north - 3, z1 = SOUTH + 9;
   b.quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], '#8d8b85');
+  // Market Street climbing beside the west face.
+  for (let i = 1; i < MARKET.length; i++) {
+    const [z, h] = MARKET[i - 1], [s, k] = MARKET[i];
+    const n = z - YARDS_FRAME.origin[1], m = s - YARDS_FRAME.origin[1];
+    b.quad([WEST - 8, h, n], [WEST - 8, k, m], [WEST - .05, k, m], [WEST - .05, h, n], '#77787a');
+  }
   const mesh = new Mesh(b.geometry(), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
   mesh.name = 'Lab stage: lower streets';
   mesh.userData.labOnly = true;
