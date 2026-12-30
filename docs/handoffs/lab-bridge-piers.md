@@ -65,4 +65,4 @@ Shaft 2.3 m across at the foot and 2.0 m at the neck; head 3.0 m across from 4.2
 
 ## Build log
 
-The 17th Street Bridge stood on the wrong legs. City drew four square flared columns under each pier row; March 2025 Street View from underneath shows round concrete shafts, one under each of the six yellow girders, joined by arched caps with steel cross frames above. The Lab study swaps only the 450 pier triangles in City's own buffers, for 870 on Low and 1,660 on High, with no extra draw. The surprise was how much of the look is in the arches: the same six shafts without them read as fence posts.
+The 17th Street Bridge stood on the wrong legs. City drew four square flared columns under each pier row; March 2025 Street View from underneath shows round concrete shafts, one under each of the six yellow girders, joined by arched caps with steel cross frames above. The Lab study swaps only the 450 pier triangles in City's own buffers, for 870 on Low and 1,660 on High, with no extra draw. The photos also put six shafts in a row where the model had four, which is why High costs more than the first estimate.
