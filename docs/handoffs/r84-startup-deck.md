@@ -68,3 +68,17 @@ Compared candidate and fixed production canvases at first frame and colour revea
 ## East S1 retry follow-up
 
 The startup builder followed up on the coordinator’s review of `32aae624a`. A failed far viaduct import now uses the row’s 1, 4 and 10 second retry delays. If the fourth import also rejects, the far row draws without the deck. In the near view a failed import rejects `addSection`. The area notice’s Retry action calls `retryFailed()` and requests the section again. A browser that remembers the rejection can keep failing that near request. A failed speculative prefetch stays quiet until requested. The 48 focused tests passed, including both far module cases and a simulated East S1 section rejection followed by a successful retry. TypeScript passed. The coordinator owns integration and the phone check.
+
+## Main integration, 30 December 2026
+
+Startup builder merged shipped `385f0539d` into `9d474425a` on `samsolomon/r84-startup-main`. Tested code `d7d063357`. The coordinator owns the draft PR, CI and Claude review after Wednesday 11:00. Refs #1455. Rebuild both street bakes before the release build and deploy. The strip remains off.
+
+The new dealer chose 13 models across the three roofs, up from seven possible on the release. Bake all 15 eligible models because the dealer also measures the work van to rule it out. Main and integration matched every expanded position, colour and triangle in order. At 960 × 800 Low with the pinned clock above, both first-frame and colour PNGs matched byte for byte in each pair. Cameras below use URL arguments, with tilt clamped to at least 20 degrees.
+
+| Roof and camera | Cars | Vertices / triangles | First draws / programs, main and integrated | Colour draws / programs, both |
+|---|---:|---:|---:|---:|
+| Landmark `969,-718,-90,10,150` | 16 | 5940 / 1980 | 58 / 9 | 36 / 24 |
+| International `466,-624,270,25,150` | 10 | 3582 / 1194 | 74 / 9 | 39 / 27 |
+| Peachtree International `333,-671,0,2,150` | 8 | 2886 / 962 | 74 / 9 | 38 / 27 |
+
+Four alternating cold loads each at 6× in the exclusive Studio window, using the 384 × 692 setup above without capture hooks. Ready in ms on main was 5721, 5687, 5683, 5663 and on integration 5424, 5472, 5435, 5358. Median fell from 5685 to 5429.5 ms (4.5%). All 116 focused tests and the full build passed, with 253 share entries and no strip leaks in 46 outputs.
