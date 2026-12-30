@@ -1,6 +1,6 @@
 # Buckhead Lab placement · City review
 
-[Placement and costs](../../handoffs/lab-placement.md) · [Camera strings, clocks and admission tickets](cameras.jsonl)
+[Night comparisons, opening fit and ground checks](review/README.md) · [Placement and costs](../../handoffs/lab-placement.md) · [Camera strings, clocks and admission tickets](cameras.jsonl)
 
 City, clear weather, 1440 × 900. Day at 14:02 and night at 22:02 Atlanta time on 30 March 2027. In a camera-test build with the trial enabled, use `/?view=city&east=1&clean&weather=clear&speed=0.001&q=high&t=2027-03-30T18:02:22Z&cam=` followed by the five numbers below. For night use `2027-03-31T02:02:22Z`. The close views are at 150 m. The last three are the opening camera positions. Ansley backs out to 2,400 m on Low.
 

@@ -1,6 +1,10 @@
 # Buckhead Lab placement · 30 December 2026
 
-Refs #1228 · Codex owns integration on `samsolomon/lab-placement`. Base `a03a1a813`, rendering code `9502509f5`. **Keep the opening switch off.** This is a review build, pending visual approval and the coordinator’s go. No PR or deployment.
+Refs #1228 · Codex owns integration on `samsolomon/lab-placement`. Base `a03a1a813`, initial rendering code `9502509f5`, night revision `361493907`. **Keep the opening switch off.** This is a review build, pending visual approval and the coordinator’s go. No PR or deployment.
+
+## Review follow-up
+
+[Matched nights, the 2828 seam, opening fit and ground checks](../log/lab-placement/review/README.md). The nine towers now use City’s warm room lights after dusk. Triangle counts and admission tickets are unchanged. The 84-camera replay, focused checks and default build comparison were repeated for the revision. The timed join and full production measurements below predate the colour change. Opening work still needs a combined run.
 
 ## Opening and trial
 

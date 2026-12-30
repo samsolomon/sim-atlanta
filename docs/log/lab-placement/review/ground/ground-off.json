@@ -1,0 +1,3878 @@
+{
+ "high": [
+  {
+   "layer": "streets:asphalt",
+   "board": "north-corner",
+   "triangles": 35,
+   "samples": 5826,
+   "penetrating": 307,
+   "sites": 3,
+   "histogram": [
+    25,
+    38,
+    96,
+    148
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:asphalt",
+    "board": "north-corner",
+    "x": 1157.632373766477,
+    "y": -24.775501994935887,
+    "z": -699.9730758007425,
+    "depth": 2.2378255191195713,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets",
+   "board": "north-band",
+   "triangles": 16988,
+   "samples": 1183057,
+   "penetrating": 25172,
+   "sites": 156,
+   "histogram": [
+    2892,
+    4092,
+    13459,
+    4729
+   ],
+   "coplanar": 45148,
+   "worst": {
+    "layer": "streets",
+    "board": "north-band",
+    "x": 387.6961190027782,
+    "y": -23.479999542236328,
+    "z": -1445.0626672524882,
+    "depth": 1.719810764057904,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:highway",
+   "board": "downtown",
+   "triangles": 295,
+   "samples": 10344,
+   "penetrating": 104,
+   "sites": 7,
+   "histogram": [
+    19,
+    27,
+    45,
+    13
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:highway",
+    "board": "downtown",
+    "x": 116.39847874667697,
+    "y": -34.63265710310101,
+    "z": -1299.9989019198922,
+    "depth": 1.4849459140900265,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "landscape primitives:mulch",
+   "board": "brookwood-south",
+   "triangles": 1597,
+   "samples": 4800,
+   "penetrating": 51,
+   "sites": 2,
+   "histogram": [
+    0,
+    0,
+    31,
+    20
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "landscape primitives:mulch",
+    "board": "brookwood-south",
+    "x": 1529.264330410662,
+    "y": -68.1424781300997,
+    "z": -4899.972242053245,
+    "depth": 1.348429319058198,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "brookwood-south",
+   "triangles": 35191,
+   "samples": 504896,
+   "penetrating": 2414,
+   "sites": 118,
+   "histogram": [
+    1988,
+    156,
+    219,
+    51
+   ],
+   "coplanar": 40929,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "brookwood-south",
+    "x": 1529.258566835338,
+    "y": -68.1420106222265,
+    "z": -4899.975456020415,
+    "depth": 1.346784674799821,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "streets:marking",
+   "board": "downtown",
+   "triangles": 193,
+   "samples": 7001,
+   "penetrating": 28,
+   "sites": 1,
+   "histogram": [
+    0,
+    7,
+    14,
+    7
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:marking",
+    "board": "downtown",
+    "x": 116.95220903942786,
+    "y": -34.598798791555424,
+    "z": -1299.995759386325,
+    "depth": 1.2733284232456867,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "brookwood-station",
+   "triangles": 25827,
+   "samples": 339535,
+   "penetrating": 1597,
+   "sites": 69,
+   "histogram": [
+    1305,
+    277,
+    10,
+    5
+   ],
+   "coplanar": 23482,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "brookwood-station",
+    "x": 1529.377706088936,
+    "y": -68.01717920223815,
+    "z": -4900.023434852848,
+    "depth": 1.2521030305683638,
+    "path": "yards / landscape / planting"
+   }
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "auburn",
+   "triangles": 4,
+   "samples": 904,
+   "penetrating": 52,
+   "sites": 3,
+   "histogram": [
+    7,
+    16,
+    29,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:asphalt",
+    "board": "auburn",
+    "x": 1043.9439751460645,
+    "y": -23.45855974159699,
+    "z": -513.9153836646178,
+    "depth": 0.9229784537341565,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets",
+   "board": "downtown",
+   "triangles": 447,
+   "samples": 202952,
+   "penetrating": 659,
+   "sites": 40,
+   "histogram": [
+    111,
+    260,
+    288,
+    0
+   ],
+   "coplanar": 43,
+   "worst": {
+    "layer": "streets",
+    "board": "downtown",
+    "x": -369.9470548697912,
+    "y": -11.430000305175781,
+    "z": -202.7066939666933,
+    "depth": 0.8299999237060565,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:highway",
+   "board": "auburn",
+   "triangles": 4631,
+   "samples": 373681,
+   "penetrating": 17783,
+   "sites": 121,
+   "histogram": [
+    6198,
+    8770,
+    2815,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:highway",
+    "board": "auburn",
+    "x": 1164.9681854292526,
+    "y": -16.607671825844,
+    "z": 79.59975238730291,
+    "depth": 0.6977583429966945,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "auburn",
+   "triangles": 210,
+   "samples": 3790,
+   "penetrating": 471,
+   "sites": 12,
+   "histogram": [
+    62,
+    142,
+    267,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:centreline",
+    "board": "auburn",
+    "x": 1164.9644185985128,
+    "y": -16.578499724648932,
+    "z": 75.73088619403373,
+    "depth": 0.5909826120586281,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:highway",
+   "board": "brookwood-south",
+   "triangles": 6348,
+   "samples": 206947,
+   "penetrating": 382,
+   "sites": 14,
+   "histogram": [
+    214,
+    132,
+    36,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:highway",
+    "board": "brookwood-south",
+    "x": 43.74862922697775,
+    "y": -54.86999310351412,
+    "z": -4245.262570133082,
+    "depth": 0.49983319413902905,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "downtown",
+   "triangles": 2197,
+   "samples": 246043,
+   "penetrating": 64,
+   "sites": 6,
+   "histogram": [
+    24,
+    31,
+    9,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:sidewalk",
+    "board": "downtown",
+    "x": -45.04110390895459,
+    "y": -1.391247052685641,
+    "z": -59.82056960620036,
+    "depth": 0.4931915268599214,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:marking",
+   "board": "auburn",
+   "triangles": 1226,
+   "samples": 21634,
+   "penetrating": 1684,
+   "sites": 44,
+   "histogram": [
+    525,
+    904,
+    255,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:marking",
+    "board": "auburn",
+    "x": 1194.9785867179066,
+    "y": -16.571253287178465,
+    "z": 84.88520839541647,
+    "depth": 0.46767227120096777,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets",
+   "board": "south-band",
+   "triangles": 12014,
+   "samples": 387565,
+   "penetrating": 971,
+   "sites": 90,
+   "histogram": [
+    702,
+    249,
+    20,
+    0
+   ],
+   "coplanar": 27258,
+   "worst": {
+    "layer": "streets",
+    "board": "south-band",
+    "x": -998.8503031051082,
+    "y": -2.292852606152112,
+    "z": 968.883502582237,
+    "depth": 0.407516775741525,
+    "path": "Terrain skirt and ground details"
+   }
+  },
+  {
+   "layer": "streets",
+   "board": "r16",
+   "triangles": 36431,
+   "samples": 1201990,
+   "penetrating": 9821,
+   "sites": 545,
+   "histogram": [
+    7565,
+    2025,
+    231,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets",
+    "board": "r16",
+    "x": -645.8733049473815,
+    "y": -64.85238507900773,
+    "z": -6082.112355090254,
+    "depth": 0.38726836890383254,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:highway",
+   "board": "south-band",
+   "triangles": 1624,
+   "samples": 88666,
+   "penetrating": 3537,
+   "sites": 33,
+   "histogram": [
+    1919,
+    1229,
+    389,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:highway",
+    "board": "south-band",
+    "x": 259.4063150284062,
+    "y": -16.15289989848596,
+    "z": 1030.5360750283023,
+    "depth": 0.3754948916946681,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "south-band",
+   "triangles": 102,
+   "samples": 2108,
+   "penetrating": 277,
+   "sites": 5,
+   "histogram": [
+    129,
+    119,
+    29,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:centreline",
+    "board": "south-band",
+    "x": 259.96330633837067,
+    "y": -16.113332020040968,
+    "z": 1028.9523905781953,
+    "depth": 0.31406570533819433,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets",
+   "board": "brookwood-south",
+   "triangles": 155,
+   "samples": 18884,
+   "penetrating": 18,
+   "sites": 2,
+   "histogram": [
+    6,
+    10,
+    2,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets",
+    "board": "brookwood-south",
+    "x": 1707.3634976746373,
+    "y": -45.057634514653735,
+    "z": -4197.624048678537,
+    "depth": 0.30565172671293084,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets",
+   "board": "midtown-upper",
+   "triangles": 45,
+   "samples": 2444,
+   "penetrating": 18,
+   "sites": 1,
+   "histogram": [
+    0,
+    15,
+    3,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets",
+    "board": "midtown-upper",
+    "x": 1714.4916025339846,
+    "y": -37.43853033979955,
+    "z": -4085.7434728850585,
+    "depth": 0.3053191542333735,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets",
+   "board": "brookwood-station",
+   "triangles": 1211,
+   "samples": 188044,
+   "penetrating": 200,
+   "sites": 31,
+   "histogram": [
+    169,
+    31,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets",
+    "board": "brookwood-station",
+    "x": -931.3139322506216,
+    "y": -65.8611921557866,
+    "z": -5699.792401324536,
+    "depth": 0.24149680624283576,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "north-band",
+   "triangles": 2717,
+   "samples": 36031,
+   "penetrating": 693,
+   "sites": 15,
+   "histogram": [
+    493,
+    200,
+    0,
+    0
+   ],
+   "coplanar": 3295,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "north-band",
+    "x": 1390.0483206911376,
+    "y": -23.6214623203448,
+    "z": -1515.0293323449214,
+    "depth": 0.21304276671113342,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "north-band",
+   "triangles": 117,
+   "samples": 6494,
+   "penetrating": 68,
+   "sites": 3,
+   "histogram": [
+    35,
+    33,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:asphalt",
+    "board": "north-band",
+    "x": 237.54237437346498,
+    "y": -25.439795747741545,
+    "z": -1433.188619873405,
+    "depth": 0.20695814439146076,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "midtown-south",
+   "triangles": 12401,
+   "samples": 149790,
+   "penetrating": 566,
+   "sites": 16,
+   "histogram": [
+    533,
+    33,
+    0,
+    0
+   ],
+   "coplanar": 11802,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "midtown-south",
+    "x": 1542.182456563251,
+    "y": -41.36761793244751,
+    "z": -2362.253504592473,
+    "depth": 0.1829869373425126,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "streets:marking",
+   "board": "south-band",
+   "triangles": 803,
+   "samples": 18450,
+   "penetrating": 124,
+   "sites": 5,
+   "histogram": [
+    80,
+    44,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:marking",
+    "board": "south-band",
+    "x": -535.964532877354,
+    "y": -20.620145449406344,
+    "z": 878.5216819640953,
+    "depth": 0.17722542918222217,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "brookwood-station",
+   "triangles": 2431,
+   "samples": 79867,
+   "penetrating": 109,
+   "sites": 6,
+   "histogram": [
+    95,
+    14,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:asphalt",
+    "board": "brookwood-station",
+    "x": 359.8740743293526,
+    "y": -66.96697855537857,
+    "z": -5269.869839077361,
+    "depth": 0.17453112071854093,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets",
+   "board": "midtown-south",
+   "triangles": 17653,
+   "samples": 495467,
+   "penetrating": 243,
+   "sites": 82,
+   "histogram": [
+    240,
+    3,
+    0,
+    0
+   ],
+   "coplanar": 42246,
+   "worst": {
+    "layer": "streets",
+    "board": "midtown-south",
+    "x": -692.1712479936548,
+    "y": -18.99262064909766,
+    "z": -1700.889563334815,
+    "depth": 0.16234533784507477,
+    "path": "Terrain skirt and ground details"
+   }
+  },
+  {
+   "layer": "bridge approaches",
+   "board": "downtown",
+   "triangles": 1168,
+   "samples": 201117,
+   "penetrating": 2493,
+   "sites": 61,
+   "histogram": [
+    2462,
+    31,
+    0,
+    0
+   ],
+   "coplanar": 31983,
+   "worst": {
+    "layer": "bridge approaches",
+    "board": "downtown",
+    "x": 687.4428390944712,
+    "y": -12.299937170253617,
+    "z": 634.9778494911947,
+    "depth": 0.15880382684899708,
+    "path": "bridge approaches"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "r16",
+   "triangles": 18379,
+   "samples": 270390,
+   "penetrating": 679,
+   "sites": 39,
+   "histogram": [
+    585,
+    94,
+    0,
+    0
+   ],
+   "coplanar": 20413,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "r16",
+    "x": -679.7396083003788,
+    "y": -69.95153010131291,
+    "z": -6339.946665004964,
+    "depth": 0.15529128285520244,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "brookwood-south",
+   "triangles": 935,
+   "samples": 35815,
+   "penetrating": 11,
+   "sites": 3,
+   "histogram": [
+    6,
+    5,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:asphalt",
+    "board": "brookwood-south",
+    "x": -239.92137201441682,
+    "y": -58.13106199537985,
+    "z": -4851.586801371659,
+    "depth": 0.15330051048011484,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "midtown-central",
+   "triangles": 22702,
+   "samples": 282148,
+   "penetrating": 738,
+   "sites": 51,
+   "histogram": [
+    729,
+    9,
+    0,
+    0
+   ],
+   "coplanar": 19594,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "midtown-central",
+    "x": 1387.0970553265631,
+    "y": -28.378820557869663,
+    "z": -2952.152567857826,
+    "depth": 0.12774810259309888,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "bridge approaches",
+   "board": "south-band",
+   "triangles": 302,
+   "samples": 20144,
+   "penetrating": 286,
+   "sites": 18,
+   "histogram": [
+    275,
+    11,
+    0,
+    0
+   ],
+   "coplanar": 6069,
+   "worst": {
+    "layer": "bridge approaches",
+    "board": "south-band",
+    "x": 385.00434086896655,
+    "y": -12.020321902583913,
+    "z": 986.9084407472176,
+    "depth": 0.12023546634312687,
+    "path": "bridge approaches"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "midtown-upper",
+   "triangles": 20966,
+   "samples": 249811,
+   "penetrating": 597,
+   "sites": 37,
+   "histogram": [
+    591,
+    6,
+    0,
+    0
+   ],
+   "coplanar": 15449,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "midtown-upper",
+    "x": 1364.9264506337072,
+    "y": -34.25004555006112,
+    "z": -4010.104514775523,
+    "depth": 0.11396942415225908,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "bridge approaches",
+   "board": "north-band",
+   "triangles": 189,
+   "samples": 26048,
+   "penetrating": 250,
+   "sites": 10,
+   "histogram": [
+    250,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 4483,
+   "worst": {
+    "layer": "bridge approaches",
+    "board": "north-band",
+    "x": 564.5941554460009,
+    "y": -16.09375572855417,
+    "z": -1364.9549991080366,
+    "depth": 0.08563880651070832,
+    "path": "bridge approaches"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "south-band",
+   "triangles": 5693,
+   "samples": 67650,
+   "penetrating": 335,
+   "sites": 7,
+   "histogram": [
+    335,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 4588,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "south-band",
+    "x": 1119.7597561140278,
+    "y": -13.494871620737724,
+    "z": 824.9726580287621,
+    "depth": 0.07498896563696711,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "streets:track-bed",
+   "board": "r16",
+   "triangles": 5210,
+   "samples": 230637,
+   "penetrating": 39,
+   "sites": 9,
+   "histogram": [
+    39,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:track-bed",
+    "board": "r16",
+    "x": -768.9172526515451,
+    "y": -66.84955515997672,
+    "z": -5931.073692862857,
+    "depth": 0.06994074062770039,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:highway",
+   "board": "brookwood-station",
+   "triangles": 5282,
+   "samples": 252880,
+   "penetrating": 98,
+   "sites": 5,
+   "histogram": [
+    98,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:highway",
+    "board": "brookwood-station",
+    "x": 550.1370916584652,
+    "y": -72.18831115254257,
+    "z": -5453.336736879286,
+    "depth": 0.05504792359481314,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "bridge approaches",
+   "board": "north-corner",
+   "triangles": 403,
+   "samples": 30641,
+   "penetrating": 9,
+   "sites": 2,
+   "histogram": [
+    9,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 2132,
+   "worst": {
+    "layer": "bridge approaches",
+    "board": "north-corner",
+    "x": 1590.0127706043531,
+    "y": -8.645425976963608,
+    "z": -623.5922699779633,
+    "depth": 0.04542559549388159,
+    "path": "bridge approaches"
+   }
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "downtown",
+   "triangles": 2147,
+   "samples": 279538,
+   "penetrating": 18,
+   "sites": 1,
+   "histogram": [
+    18,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:asphalt",
+    "board": "downtown",
+    "x": -802.1614586775856,
+    "y": -4.9076671040810735,
+    "z": -17.751362981384748,
+    "depth": 0.04480506073521173,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "downtown",
+   "triangles": 755,
+   "samples": 5853,
+   "penetrating": 3,
+   "sites": 1,
+   "histogram": [
+    3,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 197,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "downtown",
+    "x": -312.34825600121053,
+    "y": -18.71451998643799,
+    "z": -1287.4963797042462,
+    "depth": 0.030847053212788467,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "curated landscape",
+   "board": "downtown",
+   "triangles": 1480,
+   "samples": 16866,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives:mulch",
+   "board": "downtown",
+   "triangles": 54,
+   "samples": 162,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "ground cover",
+   "board": "downtown",
+   "triangles": 2178,
+   "samples": 10830,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:path",
+   "board": "downtown",
+   "triangles": 24,
+   "samples": 5672,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "downtown",
+   "triangles": 410,
+   "samples": 51095,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "rail ballast",
+   "board": "downtown",
+   "triangles": 67487,
+   "samples": 1517445,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets",
+   "board": "king",
+   "triangles": 26,
+   "samples": 1314,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "rail ballast",
+   "board": "king",
+   "triangles": 39949,
+   "samples": 690839,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:track-bed",
+   "board": "midtown-south",
+   "triangles": 2574,
+   "samples": 111863,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 6,
+   "worst": null
+  },
+  {
+   "layer": "streets:track-bed",
+   "board": "north-band",
+   "triangles": 2423,
+   "samples": 108898,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 764,
+   "worst": null
+  },
+  {
+   "layer": "streets:track-bed",
+   "board": "downtown",
+   "triangles": 4,
+   "samples": 143,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives:mulch",
+   "board": "north-band",
+   "triangles": 159,
+   "samples": 477,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "ground cover",
+   "board": "north-band",
+   "triangles": 4034,
+   "samples": 20200,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:highway",
+   "board": "north-band",
+   "triangles": 117,
+   "samples": 5574,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "north-band",
+   "triangles": 20,
+   "samples": 376,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "north-band",
+   "triangles": 34,
+   "samples": 696,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "north-band",
+   "triangles": 101,
+   "samples": 1342,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "north-corner",
+   "triangles": 279,
+   "samples": 4388,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 180,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives:mulch",
+   "board": "north-corner",
+   "triangles": 15,
+   "samples": 45,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "north-corner",
+   "triangles": 9,
+   "samples": 553,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:highway",
+   "board": "north-corner",
+   "triangles": 210,
+   "samples": 10007,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "north-corner",
+   "triangles": 14,
+   "samples": 538,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "north-corner",
+   "triangles": 203,
+   "samples": 2026,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets",
+   "board": "north-corner",
+   "triangles": 6,
+   "samples": 114,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "auburn",
+   "triangles": 1051,
+   "samples": 14123,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 931,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives:mulch",
+   "board": "auburn",
+   "triangles": 30,
+   "samples": 90,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "ground cover",
+   "board": "auburn",
+   "triangles": 2984,
+   "samples": 14697,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets",
+   "board": "auburn",
+   "triangles": 77,
+   "samples": 10082,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:track-bed",
+   "board": "south-band",
+   "triangles": 1671,
+   "samples": 86900,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives:mulch",
+   "board": "south-band",
+   "triangles": 310,
+   "samples": 933,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "ground cover",
+   "board": "south-band",
+   "triangles": 9769,
+   "samples": 48342,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "south-band",
+   "triangles": 107,
+   "samples": 4987,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "south-band",
+   "triangles": 161,
+   "samples": 4108,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives:mulch",
+   "board": "midtown-south",
+   "triangles": 791,
+   "samples": 2424,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "ground cover",
+   "board": "midtown-south",
+   "triangles": 15772,
+   "samples": 78591,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "midtown-south",
+   "triangles": 377,
+   "samples": 7674,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "midtown-south",
+   "triangles": 735,
+   "samples": 20809,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "midtown-south",
+   "triangles": 44,
+   "samples": 752,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "midtown-south",
+   "triangles": 93,
+   "samples": 1449,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives:mulch",
+   "board": "midtown-central",
+   "triangles": 1334,
+   "samples": 4056,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "ground cover",
+   "board": "midtown-central",
+   "triangles": 34376,
+   "samples": 168833,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "midtown-central",
+   "triangles": 952,
+   "samples": 24008,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "midtown-central",
+   "triangles": 286,
+   "samples": 7228,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets",
+   "board": "midtown-central",
+   "triangles": 224,
+   "samples": 88156,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "midtown-central",
+   "triangles": 62,
+   "samples": 1112,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "midtown-central",
+   "triangles": 58,
+   "samples": 1372,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives:mulch",
+   "board": "midtown-upper",
+   "triangles": 1697,
+   "samples": 5295,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives:tread",
+   "board": "midtown-upper",
+   "triangles": 148,
+   "samples": 1868,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "ground cover",
+   "board": "midtown-upper",
+   "triangles": 64754,
+   "samples": 330856,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "midtown-upper",
+   "triangles": 66,
+   "samples": 1546,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "midtown-upper",
+   "triangles": 724,
+   "samples": 29815,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "midtown-upper",
+   "triangles": 80,
+   "samples": 1378,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "bridge approaches",
+   "board": "brookwood-south",
+   "triangles": 154,
+   "samples": 40889,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 889,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives:tread",
+   "board": "brookwood-south",
+   "triangles": 84,
+   "samples": 2346,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "ground cover",
+   "board": "brookwood-south",
+   "triangles": 41553,
+   "samples": 207778,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "brookwood-south",
+   "triangles": 456,
+   "samples": 10805,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "brookwood-south",
+   "triangles": 2197,
+   "samples": 24054,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "brookwood-south",
+   "triangles": 723,
+   "samples": 10211,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives:mulch",
+   "board": "brookwood-station",
+   "triangles": 1388,
+   "samples": 4200,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "ground cover",
+   "board": "brookwood-station",
+   "triangles": 26062,
+   "samples": 128485,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "brookwood-station",
+   "triangles": 225,
+   "samples": 5670,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:track-bed",
+   "board": "brookwood-station",
+   "triangles": 106,
+   "samples": 4785,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "brookwood-station",
+   "triangles": 914,
+   "samples": 20050,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "brookwood-station",
+   "triangles": 1305,
+   "samples": 16338,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives:mulch",
+   "board": "r16",
+   "triangles": 835,
+   "samples": 2508,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "ground cover",
+   "board": "r16",
+   "triangles": 17237,
+   "samples": 86433,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:highway",
+   "board": "r16",
+   "triangles": 4428,
+   "samples": 126907,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "r16",
+   "triangles": 48,
+   "samples": 3238,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "r16",
+   "triangles": 155,
+   "samples": 5130,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "r16",
+   "triangles": 277,
+   "samples": 7972,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "r16",
+   "triangles": 347,
+   "samples": 5592,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  }
+ ],
+ "low": [
+  {
+   "layer": "streets:asphalt",
+   "board": "north-corner",
+   "triangles": 35,
+   "samples": 5826,
+   "penetrating": 307,
+   "sites": 3,
+   "histogram": [
+    25,
+    38,
+    96,
+    148
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:asphalt",
+    "board": "north-corner",
+    "x": 1157.632373766477,
+    "y": -24.775501994935887,
+    "z": -699.9730758007425,
+    "depth": 2.2378255191195713,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets",
+   "board": "north-band",
+   "triangles": 4055,
+   "samples": 1078075,
+   "penetrating": 23502,
+   "sites": 43,
+   "histogram": [
+    1339,
+    3975,
+    13459,
+    4729
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets",
+    "board": "north-band",
+    "x": 387.6961190027782,
+    "y": -23.479999542236328,
+    "z": -1445.0626672524882,
+    "depth": 1.719810764057904,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:highway",
+   "board": "downtown",
+   "triangles": 295,
+   "samples": 10344,
+   "penetrating": 104,
+   "sites": 7,
+   "histogram": [
+    19,
+    27,
+    45,
+    13
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:highway",
+    "board": "downtown",
+    "x": 116.39847874667697,
+    "y": -34.63265710310101,
+    "z": -1299.9989019198922,
+    "depth": 1.4849459140900265,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:marking",
+   "board": "downtown",
+   "triangles": 193,
+   "samples": 7001,
+   "penetrating": 28,
+   "sites": 1,
+   "histogram": [
+    0,
+    7,
+    14,
+    7
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:marking",
+    "board": "downtown",
+    "x": 116.95220903942786,
+    "y": -34.598798791555424,
+    "z": -1299.995759386325,
+    "depth": 1.2733284232456867,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "auburn",
+   "triangles": 4,
+   "samples": 904,
+   "penetrating": 52,
+   "sites": 3,
+   "histogram": [
+    7,
+    16,
+    29,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:asphalt",
+    "board": "auburn",
+    "x": 1043.9439751460645,
+    "y": -23.45855974159699,
+    "z": -513.9153836646178,
+    "depth": 0.9229784537341565,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets",
+   "board": "downtown",
+   "triangles": 439,
+   "samples": 197672,
+   "penetrating": 636,
+   "sites": 33,
+   "histogram": [
+    85,
+    259,
+    292,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets",
+    "board": "downtown",
+    "x": -369.2690923524302,
+    "y": -11.430000305175781,
+    "z": -203.16510073311238,
+    "depth": 0.8299999237060565,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:highway",
+   "board": "auburn",
+   "triangles": 4019,
+   "samples": 369221,
+   "penetrating": 17064,
+   "sites": 123,
+   "histogram": [
+    5747,
+    8537,
+    2780,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:highway",
+    "board": "auburn",
+    "x": 1164.9681854292526,
+    "y": -16.607671825844,
+    "z": 79.59975238730291,
+    "depth": 0.6977583429966945,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "auburn",
+   "triangles": 210,
+   "samples": 3790,
+   "penetrating": 471,
+   "sites": 12,
+   "histogram": [
+    62,
+    142,
+    267,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:centreline",
+    "board": "auburn",
+    "x": 1164.9644185985128,
+    "y": -16.578499724648932,
+    "z": 75.73088619403373,
+    "depth": 0.5909826120586281,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:highway",
+   "board": "brookwood-south",
+   "triangles": 6348,
+   "samples": 206947,
+   "penetrating": 382,
+   "sites": 14,
+   "histogram": [
+    214,
+    132,
+    36,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:highway",
+    "board": "brookwood-south",
+    "x": 43.74862922697775,
+    "y": -54.86999310351412,
+    "z": -4245.262570133082,
+    "depth": 0.49983319413902905,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "downtown",
+   "triangles": 2197,
+   "samples": 246049,
+   "penetrating": 64,
+   "sites": 6,
+   "histogram": [
+    24,
+    31,
+    9,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:sidewalk",
+    "board": "downtown",
+    "x": -45.04110390895459,
+    "y": -1.391247052685641,
+    "z": -59.82056960620036,
+    "depth": 0.4931915268599214,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:marking",
+   "board": "auburn",
+   "triangles": 1226,
+   "samples": 21634,
+   "penetrating": 1684,
+   "sites": 43,
+   "histogram": [
+    522,
+    905,
+    257,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:marking",
+    "board": "auburn",
+    "x": 1194.9785867179066,
+    "y": -16.571253287178465,
+    "z": 84.88520839541647,
+    "depth": 0.46767227120096777,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:highway",
+   "board": "south-band",
+   "triangles": 1567,
+   "samples": 84514,
+   "penetrating": 3544,
+   "sites": 33,
+   "histogram": [
+    1926,
+    1229,
+    389,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:highway",
+    "board": "south-band",
+    "x": 259.4063150284062,
+    "y": -16.15289989848596,
+    "z": 1030.5360750283023,
+    "depth": 0.3754948916946681,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "south-band",
+   "triangles": 104,
+   "samples": 2120,
+   "penetrating": 277,
+   "sites": 5,
+   "histogram": [
+    129,
+    119,
+    29,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:centreline",
+    "board": "south-band",
+    "x": 259.96330633837067,
+    "y": -16.113332020040968,
+    "z": 1028.9523905781953,
+    "depth": 0.31406570533819433,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets",
+   "board": "brookwood-south",
+   "triangles": 156,
+   "samples": 18920,
+   "penetrating": 18,
+   "sites": 2,
+   "histogram": [
+    6,
+    10,
+    2,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets",
+    "board": "brookwood-south",
+    "x": 1707.3632523406793,
+    "y": -45.068685867146236,
+    "z": -4197.623562763355,
+    "depth": 0.3115358191243516,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets",
+   "board": "midtown-upper",
+   "triangles": 45,
+   "samples": 2444,
+   "penetrating": 18,
+   "sites": 1,
+   "histogram": [
+    0,
+    15,
+    3,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets",
+    "board": "midtown-upper",
+    "x": 1714.4916025339846,
+    "y": -37.43853033979955,
+    "z": -4085.7434728850585,
+    "depth": 0.3053191542333735,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "curated landscape",
+   "board": "downtown",
+   "triangles": 1244,
+   "samples": 15140,
+   "penetrating": 36,
+   "sites": 3,
+   "histogram": [
+    32,
+    4,
+    0,
+    0
+   ],
+   "coplanar": 80,
+   "worst": {
+    "layer": "curated landscape",
+    "board": "downtown",
+    "x": -856.4979116025509,
+    "y": -18.548788920373763,
+    "z": -1043.502088397449,
+    "depth": 0.218831336980589,
+    "path": "curated:bceafee8-656d-43a5-a274-67e51dd030f8"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "brookwood-south",
+   "triangles": 18962,
+   "samples": 417826,
+   "penetrating": 2129,
+   "sites": 115,
+   "histogram": [
+    1976,
+    153,
+    0,
+    0
+   ],
+   "coplanar": 39863,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "brookwood-south",
+    "x": 1135.123352349552,
+    "y": -32.53044353008413,
+    "z": -4610.138283752529,
+    "depth": 0.21683646571007387,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "north-band",
+   "triangles": 1306,
+   "samples": 29766,
+   "penetrating": 693,
+   "sites": 15,
+   "histogram": [
+    504,
+    189,
+    0,
+    0
+   ],
+   "coplanar": 2988,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "north-band",
+    "x": 1390.0483206911376,
+    "y": -23.6214623203448,
+    "z": -1515.0293323449214,
+    "depth": 0.21304276671113342,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "north-band",
+   "triangles": 117,
+   "samples": 6494,
+   "penetrating": 68,
+   "sites": 3,
+   "histogram": [
+    35,
+    33,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:asphalt",
+    "board": "north-band",
+    "x": 237.54237437346498,
+    "y": -25.439795747741545,
+    "z": -1433.188619873405,
+    "depth": 0.20695814439146076,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "brookwood-station",
+   "triangles": 13121,
+   "samples": 283705,
+   "penetrating": 1597,
+   "sites": 69,
+   "histogram": [
+    1320,
+    277,
+    0,
+    0
+   ],
+   "coplanar": 21624,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "brookwood-station",
+    "x": 1666.620788293186,
+    "y": -73.34146994727114,
+    "z": -4956.597608552907,
+    "depth": 0.19686340258910207,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "midtown-south",
+   "triangles": 5280,
+   "samples": 118254,
+   "penetrating": 664,
+   "sites": 20,
+   "histogram": [
+    631,
+    33,
+    0,
+    0
+   ],
+   "coplanar": 11502,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "midtown-south",
+    "x": 1542.182456563251,
+    "y": -41.36761793244751,
+    "z": -2362.253504592473,
+    "depth": 0.1829869373425126,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "streets:marking",
+   "board": "south-band",
+   "triangles": 805,
+   "samples": 18470,
+   "penetrating": 124,
+   "sites": 5,
+   "histogram": [
+    80,
+    44,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:marking",
+    "board": "south-band",
+    "x": -535.964532877354,
+    "y": -20.620145449406344,
+    "z": 878.5216819640953,
+    "depth": 0.17722542918222217,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "brookwood-station",
+   "triangles": 2431,
+   "samples": 79867,
+   "penetrating": 109,
+   "sites": 7,
+   "histogram": [
+    95,
+    14,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:asphalt",
+    "board": "brookwood-station",
+    "x": 359.87407616448803,
+    "y": -66.96213637108431,
+    "z": -5269.869840201038,
+    "depth": 0.16968882631502424,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "bridge approaches",
+   "board": "downtown",
+   "triangles": 1177,
+   "samples": 204613,
+   "penetrating": 2036,
+   "sites": 68,
+   "histogram": [
+    2004,
+    32,
+    0,
+    0
+   ],
+   "coplanar": 32741,
+   "worst": {
+    "layer": "bridge approaches",
+    "board": "downtown",
+    "x": 687.4428390944712,
+    "y": -12.299937170253617,
+    "z": 634.9778494911947,
+    "depth": 0.15880382684899708,
+    "path": "bridge approaches"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "r16",
+   "triangles": 10018,
+   "samples": 231634,
+   "penetrating": 679,
+   "sites": 39,
+   "histogram": [
+    585,
+    94,
+    0,
+    0
+   ],
+   "coplanar": 20592,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "r16",
+    "x": -679.7396083003788,
+    "y": -69.95153010131291,
+    "z": -6339.946665004964,
+    "depth": 0.15529128285520244,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "brookwood-south",
+   "triangles": 935,
+   "samples": 35815,
+   "penetrating": 11,
+   "sites": 3,
+   "histogram": [
+    6,
+    5,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:asphalt",
+    "board": "brookwood-south",
+    "x": -239.92137201441682,
+    "y": -58.13106199537985,
+    "z": -4851.586801371659,
+    "depth": 0.15330051048011484,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "rail ballast",
+   "board": "downtown",
+   "triangles": 12169,
+   "samples": 797048,
+   "penetrating": 47,
+   "sites": 10,
+   "histogram": [
+    38,
+    9,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "rail ballast",
+    "board": "downtown",
+    "x": -560.3103993930566,
+    "y": -15.1768212858863,
+    "z": -775.008079157635,
+    "depth": 0.14840837020119935,
+    "path": "Surface transport / Freight track"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "midtown-central",
+   "triangles": 10142,
+   "samples": 225492,
+   "penetrating": 717,
+   "sites": 49,
+   "histogram": [
+    708,
+    9,
+    0,
+    0
+   ],
+   "coplanar": 17289,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "midtown-central",
+    "x": 1387.0970553265631,
+    "y": -28.378820557869663,
+    "z": -2952.152567857826,
+    "depth": 0.12774810259309888,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "bridge approaches",
+   "board": "south-band",
+   "triangles": 302,
+   "samples": 20144,
+   "penetrating": 286,
+   "sites": 18,
+   "histogram": [
+    275,
+    11,
+    0,
+    0
+   ],
+   "coplanar": 6033,
+   "worst": {
+    "layer": "bridge approaches",
+    "board": "south-band",
+    "x": 385.00434086896655,
+    "y": -12.020321902583913,
+    "z": 986.9084407472176,
+    "depth": 0.12023546634312687,
+    "path": "bridge approaches"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "midtown-upper",
+   "triangles": 11857,
+   "samples": 202588,
+   "penetrating": 601,
+   "sites": 38,
+   "histogram": [
+    595,
+    6,
+    0,
+    0
+   ],
+   "coplanar": 15519,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "midtown-upper",
+    "x": 1364.9264506337072,
+    "y": -34.25004555006112,
+    "z": -4010.104514775523,
+    "depth": 0.11396942415225908,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "streets:track-bed",
+   "board": "r16",
+   "triangles": 1676,
+   "samples": 311471,
+   "penetrating": 90,
+   "sites": 17,
+   "histogram": [
+    90,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:track-bed",
+    "board": "r16",
+    "x": -789.9099003489227,
+    "y": -66.99181211257145,
+    "z": -5900.054987668315,
+    "depth": 0.08078675144405167,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "south-band",
+   "triangles": 2500,
+   "samples": 53068,
+   "penetrating": 335,
+   "sites": 7,
+   "histogram": [
+    335,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 3889,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "south-band",
+    "x": 1119.7597561140278,
+    "y": -13.494871620737724,
+    "z": 824.9726580287621,
+    "depth": 0.07498896563696711,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "bridge approaches",
+   "board": "north-band",
+   "triangles": 189,
+   "samples": 26048,
+   "penetrating": 162,
+   "sites": 7,
+   "histogram": [
+    162,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 4467,
+   "worst": {
+    "layer": "bridge approaches",
+    "board": "north-band",
+    "x": 564.5941555287882,
+    "y": -16.081721593357287,
+    "z": -1364.9549990975006,
+    "depth": 0.07360467296957296,
+    "path": "bridge approaches"
+   }
+  },
+  {
+   "layer": "streets:highway",
+   "board": "brookwood-station",
+   "triangles": 5284,
+   "samples": 253810,
+   "penetrating": 436,
+   "sites": 13,
+   "histogram": [
+    436,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:highway",
+    "board": "brookwood-station",
+    "x": 530.0962565276205,
+    "y": -72.4988602129094,
+    "z": -5435.895777182153,
+    "depth": 0.05781708510673411,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "rail ballast",
+   "board": "king",
+   "triangles": 6095,
+   "samples": 400213,
+   "penetrating": 15,
+   "sites": 5,
+   "histogram": [
+    15,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "rail ballast",
+    "board": "king",
+    "x": 1585.0402061571915,
+    "y": -10.052402583451155,
+    "z": 414.96348599446816,
+    "depth": 0.04802090122305458,
+    "path": "Surface transport / Freight track"
+   }
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "downtown",
+   "triangles": 2139,
+   "samples": 279332,
+   "penetrating": 18,
+   "sites": 1,
+   "histogram": [
+    18,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "streets:asphalt",
+    "board": "downtown",
+    "x": -802.1614586775856,
+    "y": -4.9076671040810735,
+    "z": -17.751362981384748,
+    "depth": 0.044805064892199375,
+    "path": "Surface transport / Decks and embedded rails"
+   }
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "downtown",
+   "triangles": 198,
+   "samples": 3402,
+   "penetrating": 3,
+   "sites": 1,
+   "histogram": [
+    3,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 197,
+   "worst": {
+    "layer": "landscape primitives",
+    "board": "downtown",
+    "x": -312.34825600121053,
+    "y": -18.71451998643799,
+    "z": -1287.4963797042462,
+    "depth": 0.030847053212788467,
+    "path": "yards / landscape"
+   }
+  },
+  {
+   "layer": "ground cover",
+   "board": "midtown-upper",
+   "triangles": 22452,
+   "samples": 144670,
+   "penetrating": 2,
+   "sites": 1,
+   "histogram": [
+    2,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": {
+    "layer": "ground cover",
+    "board": "midtown-upper",
+    "x": 595.9273584540111,
+    "y": -32.90238654434193,
+    "z": -4010.918357139157,
+    "depth": 0.03077666040395144,
+    "path": "High Museum of Art / ground-cover"
+   }
+  },
+  {
+   "layer": "streets:path",
+   "board": "downtown",
+   "triangles": 24,
+   "samples": 5672,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "downtown",
+   "triangles": 409,
+   "samples": 51092,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets",
+   "board": "king",
+   "triangles": 26,
+   "samples": 1314,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:track-bed",
+   "board": "midtown-south",
+   "triangles": 776,
+   "samples": 153447,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 24,
+   "worst": null
+  },
+  {
+   "layer": "streets:track-bed",
+   "board": "north-band",
+   "triangles": 755,
+   "samples": 148655,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 520,
+   "worst": null
+  },
+  {
+   "layer": "streets",
+   "board": "midtown-south",
+   "triangles": 4064,
+   "samples": 390771,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:track-bed",
+   "board": "downtown",
+   "triangles": 4,
+   "samples": 206,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:highway",
+   "board": "north-band",
+   "triangles": 119,
+   "samples": 5730,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "north-band",
+   "triangles": 20,
+   "samples": 376,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "north-band",
+   "triangles": 34,
+   "samples": 696,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "north-band",
+   "triangles": 101,
+   "samples": 1342,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "bridge approaches",
+   "board": "north-corner",
+   "triangles": 403,
+   "samples": 30641,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 3103,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "north-corner",
+   "triangles": 174,
+   "samples": 4010,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 180,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "north-corner",
+   "triangles": 9,
+   "samples": 553,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:highway",
+   "board": "north-corner",
+   "triangles": 210,
+   "samples": 10007,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "north-corner",
+   "triangles": 14,
+   "samples": 538,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "north-corner",
+   "triangles": 203,
+   "samples": 2026,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets",
+   "board": "north-corner",
+   "triangles": 6,
+   "samples": 114,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives",
+   "board": "auburn",
+   "triangles": 486,
+   "samples": 11248,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 714,
+   "worst": null
+  },
+  {
+   "layer": "streets",
+   "board": "auburn",
+   "triangles": 77,
+   "samples": 10082,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:track-bed",
+   "board": "south-band",
+   "triangles": 615,
+   "samples": 115411,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets",
+   "board": "south-band",
+   "triangles": 2926,
+   "samples": 304974,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "south-band",
+   "triangles": 107,
+   "samples": 4987,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "south-band",
+   "triangles": 161,
+   "samples": 4108,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "midtown-south",
+   "triangles": 378,
+   "samples": 7695,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "midtown-south",
+   "triangles": 735,
+   "samples": 20809,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "midtown-south",
+   "triangles": 44,
+   "samples": 752,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "midtown-south",
+   "triangles": 93,
+   "samples": 1449,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "midtown-central",
+   "triangles": 952,
+   "samples": 24008,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "midtown-central",
+   "triangles": 286,
+   "samples": 7228,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets",
+   "board": "midtown-central",
+   "triangles": 228,
+   "samples": 88018,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "midtown-central",
+   "triangles": 62,
+   "samples": 1112,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "midtown-central",
+   "triangles": 58,
+   "samples": 1372,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives:mulch",
+   "board": "midtown-upper",
+   "triangles": 787,
+   "samples": 2556,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives:tread",
+   "board": "midtown-upper",
+   "triangles": 148,
+   "samples": 1868,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "midtown-upper",
+   "triangles": 66,
+   "samples": 1546,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "midtown-upper",
+   "triangles": 724,
+   "samples": 29815,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "midtown-upper",
+   "triangles": 80,
+   "samples": 1378,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "bridge approaches",
+   "board": "brookwood-south",
+   "triangles": 154,
+   "samples": 40889,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 968,
+   "worst": null
+  },
+  {
+   "layer": "landscape primitives:tread",
+   "board": "brookwood-south",
+   "triangles": 84,
+   "samples": 2346,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "brookwood-south",
+   "triangles": 456,
+   "samples": 10805,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "brookwood-south",
+   "triangles": 2198,
+   "samples": 24064,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "brookwood-south",
+   "triangles": 723,
+   "samples": 10211,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "brookwood-station",
+   "triangles": 225,
+   "samples": 5670,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets",
+   "board": "brookwood-station",
+   "triangles": 669,
+   "samples": 169632,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:track-bed",
+   "board": "brookwood-station",
+   "triangles": 44,
+   "samples": 5735,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets",
+   "board": "r16",
+   "triangles": 8690,
+   "samples": 950342,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "brookwood-station",
+   "triangles": 914,
+   "samples": 20050,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "brookwood-station",
+   "triangles": 1306,
+   "samples": 16331,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:highway",
+   "board": "r16",
+   "triangles": 4428,
+   "samples": 126907,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:asphalt",
+   "board": "r16",
+   "triangles": 48,
+   "samples": 3238,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:sidewalk",
+   "board": "r16",
+   "triangles": 155,
+   "samples": 5130,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:centreline",
+   "board": "r16",
+   "triangles": 277,
+   "samples": 7972,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  },
+  {
+   "layer": "streets:marking",
+   "board": "r16",
+   "triangles": 347,
+   "samples": 5592,
+   "penetrating": 0,
+   "sites": 0,
+   "histogram": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "coplanar": 0,
+   "worst": null
+  }
+ ]
+}
