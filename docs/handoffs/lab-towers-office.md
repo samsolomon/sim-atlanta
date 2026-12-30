@@ -24,14 +24,15 @@ No new textures. All four Low forms are now under the 60,000-byte ceiling the co
 the test checks it. High Monarch and Resurgens stone uses the library's `surfaces.stucco()`.
 
 What Low gave up to get there (Monarch was 84,990 bytes, Resurgens 96,672):
-- Both: the stucco grain (about 25 KB on Monarch and 24 KB on Resurgens). It is too fine to see at Low distances,
+- Both: the stucco grain (about 22 KB on Monarch and 25 KB on Resurgens). It is too fine to see at Low distances,
   and the wall colour is the same.
-- Resurgens, about a further 28 KB: each parking level is one long opening instead of bay-by-bay openings.
-- Monarch, about 1 KB: the crown colonnade has its four corner piers, not ten.
+- Resurgens, about a further 27 KB: each parking level is one long opening instead of bay-by-bay openings.
+- Monarch, about 3 KB: the crown colonnade has its four corner piers, not ten.
 
 **Tower Place's green strips work in City's static batch.** They are their own mesh with a green emissive
 colour and no shader hook. A test runs `batchLandmarks` on the tower at both tiers: body, warm lamps and
-strips merge into one lit-wall draw, by day and by night, with nothing skipped. The Lab does not batch, so it
+strips merge into one lit-wall draw, by day and by night, with nothing skipped, and the strips' glow range stays
+green after the night switch and `sync()`. The Lab does not batch, so it
 shows **three draws** for this tower. Not tried in City itself: the strips take one of the 24 glow runs that a
 cell's lit-wall group allows (`FACADE_GLOW_RUNS`), so a crowded cell could overflow into extra draws.
 

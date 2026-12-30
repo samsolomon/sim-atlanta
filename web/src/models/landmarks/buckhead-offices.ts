@@ -51,7 +51,7 @@ const AP = { turn: 57.5, roof: 126, glass: '#56748f', mullion: '#a8bccb', cap: '
  */
 export const ATLANTA_PLAZA_OSM = {
   way: 536676279,
-  ring: [[-41.8, 23.6], [34.5, 23.6], [35.2, 11.4], [10.9, -14.4], [-3.2, -14.4], [-40.5, -15.1]] as P2[],
+  ring: [[-41.8, 23.6], [34.5, 23.6], [35.1, 11.5], [10.9, -14.4], [5.4, -14.4], [-3.1, -14.5], [-41, -15.4]] as P2[],
 };
 /** Plan axes: +x along the slab toward its stepped south-southeast end, -z toward the south-southwest. */
 export const ATLANTA_PLAZA_MAIN = rectangle(-41.8, -14.4, 8, 23.6);

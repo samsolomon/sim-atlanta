@@ -66,9 +66,15 @@ describe('the office towers as measured', () => {
     expect(material.emissiveIntensity).toBeGreaterThan(0);
 
     const container = new Group().add(model.group);
-    const { stats } = batchLandmarks([{ group: model.group, setNight: model.setNight }], container, { syncFar: true });
+    const batches = batchLandmarks([{ group: model.group, setNight: model.setNight }], container, { syncFar: true });
     // Body, warm lamps and green strips: one draw by day and by night.
-    expect(stats).toMatchObject({ merged: 3, litWalls: 1, dayDraws: 1, nightDraws: 1, skipped: {} });
+    expect(batches.stats).toMatchObject({ merged: 3, litWalls: 1, dayDraws: 1, nightDraws: 1, skipped: {} });
+    // After City's night switch, one glow range of that draw is still green.
+    model.setNight(1);
+    batches.sync();
+    const rgb = [...batches.cells.values()].flatMap(cell => cell.groups).flatMap(group => [...group.glow!.table.rgb.value]);
+    const green = rgb.some((r, i) => i % 3 === 0 && rgb[i + 1] > .1 && rgb[i + 1] > r * 5 && rgb[i + 1] > rgb[i + 2] * 2);
+    expect(green).toBe(true);
   });
 
   it('takes Atlanta Plaza’s plan from the mapped tower, way 536676279', () => {
