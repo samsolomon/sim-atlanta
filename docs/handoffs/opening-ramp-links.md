@@ -34,7 +34,7 @@ end samples ground separately for the outside and inside corners.
 | Option | NB tread / fascia | SB tread / fascia | Low and distant High | Sharp High | Added resident estimate |
 |---|---:|---:|---:|---:|---:|
 | Full | 17 / 16 | 17 / 14 | 64 | 0 | 7,752 B |
-| Compact | 9 / 6 | 8 / 6 | 29 | 0 | 3,930 B |
+| Compact | 9 / 6 | 8 / 6 | 29 | 0 | 4,014 B |
 
 The additions are fixed in square 0/42/30. The estimates use 42 bytes per vertex
 and 24 per triangle across the shared index and near/far lists. Reuse the host
@@ -105,17 +105,24 @@ and at night.
 
 Five Python tests pass using the plain packet from d4fbf1131. They check both
 approach profiles, the quantized host weld, unchanged host vertices, mask IDs,
-triangle counts and the edge samples. Compact's worst of 6,820 half-metre tread
-probes is 0.012 m ground above asphalt. The full version has 0.150 m at
+triangle counts and the edge samples. Compact's worst of 6,896 half-metre tread
+probes is 0.009 m ground above asphalt. The full version has 0.150 m at
 (3085.25, -7645.225) on the southbound approach. A selected full version needs
 a local ground correction there. On the original bake 2b coarse mesh, the
-compact version has up to 0.237 m of ground over tread near
-(3033.425, -7601.7), within 4.1 m of the northbound paint contact. Beyond 10 m
+compact version has up to 0.238 m of ground over tread near
+(3032.925, -7601.325), within 4.1 m of the northbound paint contact. Beyond 10 m
 from either paint contact the coarse samples all clear the compact tread.
 Rerun against final seated ground before accepting either option. The other
 ground result covers the detailed terrain grid. Against the reference
 High GA 13 pack from 1f8325d22, compact has 7.84 m minimum tread-to-tread
 clearance across overlapping triangles, before the 0.8 m nominal fascia.
+
+The refined 29-triangle compact option moved the NB stations and shortened
+its terminal extension after these lab captures. All sampled bridge lane
+centres lie within one packet step (2.5 cm) of the joined plan surface. The
+largest NB ramp tread difference from the existing lane is 0.253 m, down from
+0.524 m in the first compact version. Both lane chains still stop at their
+merge in the current lane table.
 
 Next owner is the road integrator. Keep the draft open until City proves the
 paint handoff, final edge continuity and compact budget.
