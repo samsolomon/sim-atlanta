@@ -35,3 +35,9 @@ The two [station proof sheets](buckhead-station-adapter.md) use the graded
 head and bogie pitch for the scale cars. The Lenox cutaway shows the
 southwest covered grade. The 40 targeted rail tests and web type check
 passed on the integration base `b50f8ada1`.
+
+On pinned bake 2, local grading and data regeneration passed. The strip-on
+camera-test build completed in 4.72 s. Nineteen focused tests passed,
+including the final berth rerun and the pinned terrain vertex, face and
+seam check. Neither new module has a production importer at these heads,
+so the branches add no startup work with the strip off.
