@@ -537,7 +537,8 @@ def plain_roads():
     """Append GA 13 to the I-85 squares so both leave together when sharp roads mount."""
     plain = json.loads(gzip.decompress(PLAIN.read_bytes()))
     ga13 = json.loads(gzip.decompress(PLAIN.with_name('ga13-plain.json.gz').read_bytes()))
-    for key, part in ga13['squares'].items():
+    ramps = json.loads(gzip.decompress(PLAIN.with_name('ramp-links.json.gz').read_bytes()))
+    for key, part in [*ga13['squares'].items(), *ramps['squares'].items()]:
         cell = plain['squares'][key]
         offset = len(cell['v']) // 9
         cell['idx'].extend(i + offset for i in part['idx'])

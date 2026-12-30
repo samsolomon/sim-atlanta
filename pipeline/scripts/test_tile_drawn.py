@@ -37,6 +37,17 @@ class Drawn(unittest.TestCase):
     def all(self, kind):
         return self.table['ga400'][kind]+self.table['i85'][kind]
 
+    def test_only_the_matching_link_loses_paint_at_an_underpass(self):
+        from tile_paving import intervals
+        path = sh.LineString([(0, 0), (10, 0)])
+        roads = [next(intervals({'id': k, 'class': 'motorway', 'subclass': 'link'}, path))
+                 for k in ('ramp', 'ga13')]
+        masks = [dict(feature='ramp', ring=list(sh.box(3, -1, 7, 1).exterior.coords))]
+        a, b, below = tile_drawn.without_links(roads, masks)
+        self.assertEqual(a['pts'], [(0, 0), (3, 0)])
+        self.assertEqual(b['pts'], [(7, 0), (10, 0)])
+        self.assertEqual(below, roads[1])
+
     def test_i_85_keeps_its_paint_where_the_mesh_does_not_draw_it(self):
         length = lambda roads: sum(sh.LineString(r['pts']).length for r in roads)
         for kind, sub, raised in (('lines', None, False), ('ramps', 'link', True)):

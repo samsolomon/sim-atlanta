@@ -24,7 +24,7 @@ def intervals(props, way):
     for a,b in zip(edges,edges[1:]):
         part = substring(way,a,b,normalized=True) if spans else way
         if part.geom_type=='LineString':
-            yield dict(cls=props['class'],sub=props['subclass'],pts=list(part.coords),
+            yield dict(feature=props.get('id'),cls=props['class'],sub=props['subclass'],pts=list(part.coords),
                        raised=any(lo<=(a+b)/2<=hi for lo,hi in spans))
 
 

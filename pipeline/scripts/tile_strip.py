@@ -19,7 +19,7 @@ import tile_surface as surface
 import strip_pools
 from tile_footprints import PLAZA, WINGS, ANNEX, UPTOWN, SPAN_BASE, plaza_box, restore, spans_mouth
 from tile_paving import forecourts, intervals, parking, streets
-from tile_drawn import undrawn
+from tile_drawn import undrawn, without_links
 from tile_finish import finish, fixtures, unit, spread, linear, STONE, FLAT
 import vignette_trees as vt
 from tile_release import canonical, digest, validate
@@ -122,17 +122,17 @@ def topology(out, width):
     ix.tofile(out / f'{width}.coarse')
 
 
-def bake(archive, index, out, *, ns_freight_paint=False):
+def bake(archive, index, out, *, ns_freight_paint=False, ramp_links=False):
     previous = surface.LEFT, surface.TOP, surface.RIGHT, surface.BOTTOM, vt.CACHE
     surface.LEFT, surface.TOP, surface.RIGHT, surface.BOTTOM = (
         STRIP[0]-HALO, STRIP[1]-HALO, STRIP[2]+HALO, STRIP[3]+HALO)
     try:
-        _bake(archive, index, out, ns_freight_paint=ns_freight_paint)
+        _bake(archive, index, out, ns_freight_paint=ns_freight_paint, ramp_links=ramp_links)
     finally:
         surface.LEFT, surface.TOP, surface.RIGHT, surface.BOTTOM, vt.CACHE = previous
 
 
-def _bake(archive, index, out, *, ns_freight_paint=False):
+def _bake(archive, index, out, *, ns_freight_paint=False, ramp_links=False):
     raw = archive / 'raw'
     files = {}
     for line in (archive / 'SHA256SUMS').read_text().splitlines():
@@ -173,10 +173,14 @@ def _bake(archive, index, out, *, ns_freight_paint=False):
     image = surface.paint(ctx['ground'], [])
     lots = parking(ctx['roads'],ctx['ground'],buildings,exclusion,crowns['strip']['trees'])
     print('Inferred surface parking m²',round(lots.area))
-    paved, ink = streets(image,ctx['roads'],lots,l,t)
+    fallback = ctx['roads']
+    if ramp_links:
+        pack = Path(__file__).parents[1]/'prototypes/ga400/ramp-links.json.gz'
+        fallback = without_links(fallback, json.loads(gzip.decompress(pack.read_bytes()))['cleanByWay'])
+    paved, ink = streets(image,fallback,lots,l,t)
     # Near images only: the far one keeps every road, because the real ones are not drawn there.
     # I-85 is real only in the mesh that wears the largest image, so the two smaller ones keep its paint.
-    closest, close = (streets(image.copy(),undrawn(ctx['roads'],i85),lots,l,t)[1] for i85 in (True,False))
+    closest, close = (streets(image.copy(),undrawn(ctx['roads'] if i85 else fallback,i85),lots,l,t)[1] for i85 in (True,False))
     grade = np.array(image)
     grade[paved] = (118,120,124)
     grid, normals = surface.surface(Image.fromarray(grade), dem)
@@ -360,5 +364,7 @@ if __name__ == '__main__':
         p.add_argument(name,type=Path)
     p.add_argument('--ns-freight-paint', action='store_true',
                    help='paint the Buckhead freight ground approaches in the existing charts')
+    p.add_argument('--ramp-links', action='store_true',
+                   help='omit approach paint under the two plain I-85 ramp links on the road overlay')
     args = p.parse_args()
-    bake(args.archive,args.index,args.out,ns_freight_paint=args.ns_freight_paint)
+    bake(args.archive,args.index,args.out,ns_freight_paint=args.ns_freight_paint,ramp_links=args.ramp_links)
