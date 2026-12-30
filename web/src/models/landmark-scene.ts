@@ -9,6 +9,9 @@ import { createPhippsPlaza } from './landmarks/phipps-plaza';
 import { createBigFish } from './landmarks/big-fish';
 import { createBuckheadLibrary } from './landmarks/buckhead-library';
 import { createBuckheadTheatre } from './landmarks/buckhead-theatre';
+import {
+  CONCORDE_HEIGHT, createConcorde, createOaks, createPhippsTower, createPinnacle, OAKS_HEIGHT, PHIPPS_TOWER_HEIGHT, PINNACLE_HEIGHT,
+} from './landmarks/buckhead-more';
 import { createSovereign } from './landmarks/sovereign';
 import { createStRegis } from './landmarks/st-regis';
 import { createTechVillage } from './landmarks/tech-village';
@@ -198,6 +201,30 @@ export const LANDMARKS = {
     description: 'The stone tower with rounded corner balconies at 3445 Stratford Road.',
     views: towerViews(PARAMOUNT_HEIGHT, { bearing: 205, tilt: .2, range: 2.4 }),
     build: createParamount,
+  },
+  'phipps-tower': {
+    name: 'Phipps Tower',
+    description: 'The dark glass office tower with a folded crown at 3438 Peachtree.',
+    views: towerViews(PHIPPS_TOWER_HEIGHT, { bearing: 185, tilt: 0.75, range: 2.5 }),
+    build: createPhippsTower,
+  },
+  'pinnacle': {
+    name: 'The Pinnacle',
+    description: 'The green glass office tower with a curved white sail at 3455 Peachtree.',
+    views: towerViews(PINNACLE_HEIGHT, { bearing: 235, tilt: 0.75, range: 2.4 }),
+    build: createPinnacle,
+  },
+  'oaks-buckhead': {
+    name: 'The Oaks at Buckhead',
+    description: 'The bowed stone condominium tower on Oak Valley Road.',
+    views: towerViews(OAKS_HEIGHT, { bearing: 335, tilt: 0.8, range: 2.4 }),
+    build: createOaks,
+  },
+  'concorde': {
+    name: 'The Concorde',
+    description: 'The saw-toothed condominium tower with a steep metal roof on Pharr Court.',
+    views: towerViews(CONCORDE_HEIGHT, { bearing: 220, tilt: 0.8, range: 2.4 }),
+    build: createConcorde,
   },
   'buckhead-grand': {
     name: 'Buckhead Grand',
