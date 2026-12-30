@@ -68,7 +68,11 @@ resident list is the same with and without.
 **Code head:** `c1bfaf5cf`; only docs changed after it. Local: the coordinator pushes; PR #1442 is still at
 `bdd445d4d`.
 
-**Left:** one full Codex review of the whole lighting function, not of a delta, before any GO. After any
+**Not yet written up:** the cost table is from main 859dba34a. Join peaks on `c1bfaf5cf`: run 1 matched
+it except R16 High on 2026-12-25 (2,279,325 triangles, 207 draws, both arms); run 2 is in the check
+folder (`probe-off4.jsonl`, `probe-on4.jsonl`), still to be read and compared with the resident list.
+
+**Left:** read run 2 into the cost table; one full Codex review of the whole lighting function, not of a delta, before any GO. After any
 code change, rerun the checks above, the join peaks (two runs of each arm, both dates) and the stills.
 
 **For the PR body:** the two known items below, the unseated lamp as plausible, and the build-log entry
