@@ -170,49 +170,74 @@ export const MONARCH_PLAN: P2[] = [
   [-36, -13], [-25, -16], [12, -20], [30, -18], [36, -9], [37, 3], [32, 12], [23, 16], [-6, 17], [-25, 18],
   [-34, 15], [-40, 6], [-40, -6],
 ];
-const MT_UPPER: P2[] = [[-36, -12], [-25, -15], [24, -17], [24, 15], [-25, 17], [-34, 14], [-39, 6], [-39, -6]];
+const MT_UPPER: P2[] = [[-36, -12], [-25, -17], [0, -20], [24, -18.5], [24, 15], [-25, 17], [-34, 14], [-39, 6], [-39, -6]];
+/** The bowed ribbon glazing of the northeast face, from northwest to southeast, then back inside the stone. */
+export const MONARCH_GLAZING: P2[] = [[-29, -17], [-16, -20], [1, -21.8], [17, -22], [31, -19.4], [31, -14], [-29, -13]];
+/** The loggia's front line along the top of that face. */
+export const MONARCH_LOGGIA: P2[] = [[-31, -17.2], [-16, -19.4], [0, -20.6], [12, -20.3], [26, -18.8]];
 
 export function createMonarchTower(low: boolean) {
   const { turn, stone, trim, glass, cap } = MT;
   const t = towerShell('lab:monarch-tower', 'Monarch Tower', turned(MONARCH_PLAN, turn), 3424);
   // Low leaves the stucco paint off: its grain is too fine to see there and costs 6 bytes a vertex.
   const stoneWall = low ? {} : { wall: surfaces.stucco() };
-  const mass = (plan: P2[], lo: number, hi: number) => {
+  const mass = (plan: P2[], lo: number, hi: number, windows: (face: [P2, P2]) => boolean = () => true) => {
     const world = turned(plan, turn);
     t.prism(world, lo, hi, stone, cap, stoneWall);
-    for (const face of edges(world)) if (span(face) > 5) punched(t, face, Math.max(lo, 9), hi - 1, 3.8, 3.2, low, stone, glass, .17, .45);
+    edges(world).forEach((face, i) => {
+      const own: [P2, P2] = [plan[i], plan[(i + 1) % plan.length]];
+      if (span(face) > 5 && windows(own)) punched(t, face, Math.max(lo, 9), hi - 1, 3.8, low ? 4 : 3.2, low, stone, glass, .17, .45);
+    });
     bands(t, world, hi - .8, hi, 2, .8, trim, .3);
   };
-  mass(MONARCH_PLAN, 0, 88);
+  // No windows are drawn on the stone that the glazing covers.
+  mass(MONARCH_PLAN, 0, 88, ([a, b]) => !(a[1] <= -16 && b[1] <= -16 && a[0] >= -25 && b[0] <= 30));
   mass(MT_UPPER, 88, 101.7);
-  mass([[-36, -12], [-25, -15], [15, -16.5], [15, 15], [-25, 16], [-34, 13], [-39, 5], [-39, -5]], 101.7, 109.7);
-  // The glazed bay with its ribbon windows on the northeast face.
-  const bay = turned([[-14, -19], [-9, -21.5], [13, -22], [18, -19.5], [18, -16], [-14, -16]], turn);
-  t.prism(bay, 9, 88, glass, cap);
-  for (const face of edges(bay).slice(0, 3)) {
+  // The top floors stand back behind the loggia.
+  const top: P2[] = [[-36, -11], [-30, -15.5], [0, -18], [24, -16], [24, 15], [-25, 16], [-34, 13], [-39, 5], [-39, -5]];
+  mass(top, 101.7, 109.7, () => false);
+  const world = turned(top, turn);
+  for (const face of edges(world).slice(1, 3)) patch(t, face, .02, .98, 102.6, 109, .06, glass);
+  // Ribbon glazing nearly the whole length of the northeast face.
+  const glazing = turned(MONARCH_GLAZING, turn);
+  t.prism(glazing, 9, 88, glass, cap);
+  for (const face of edges(glazing).slice(0, 4)) {
     for (let y = 9; y < 86; y += low ? 7.6 : 3.8) patch(t, face, 0, 1, y, y + 1.1, .12, trim);
     lit(t, face, 9, 85, Math.max(1, Math.round(span(face) / 5)), low ? 10 : 20, .8, glass, .15);
+    // High only: the mullions dividing each ribbon.
+    if (!low) strips(t, face, 9, 88, Math.round(span(face) / 3), .05, trim, .08);
   }
   // Stone base with tall lobby openings.
   const base = turned(MONARCH_PLAN, turn);
   bands(t, base, 8, 9, 2, 1, trim, .4);
   for (const face of edges(base)) if (span(face) > 8) {
-    strips(t, face, 1, 7, Math.round(span(face) / 5), .6, glass, .16);
-    lit(t, face, .7, 7.7, Math.round(span(face) / 5), 1, .5, glass, .8);
+    const bays = Math.round(span(face) / (low ? 8 : 5));
+    strips(t, face, 1, 7, bays, .6, glass, .16);
+    lit(t, face, .7, 7.7, bays, 1, .5, glass, .8);
   }
-  // Open colonnade crown at the northwest end: piers, a lintel and the mast.
-  const crown = rectangle(-38, -9, -22, 9);
+  // The loggia: tall piers under a projecting cornice, the length of the face.
+  const [w, , , , e] = MONARCH_LOGGIA, piers = low ? 8 : 12, half = low ? 1.2 : .95;
+  const front = (x: number) => {
+    const i = Math.max(1, MONARCH_LOGGIA.findIndex(p => p[0] >= x));
+    const [a, b] = [MONARCH_LOGGIA[i - 1], MONARCH_LOGGIA[i]];
+    return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+  };
+  for (let i = 0; i < piers; i++) {
+    const x = w[0] + .9 + (e[0] - w[0] - 1.8) * i / (piers - 1), z = front(x) + .8;
+    t.prism(turned(rectangle(x - half, z - .75, x + half, z + .75), turn), 101.7, 113.8, stone, trim);
+  }
+  const cornice = turned([...MONARCH_LOGGIA.map(([x, z]): P2 => [x, z - .7]),
+    ...[...MONARCH_LOGGIA].reverse().map(([x, z]): P2 => [x, z + 4])], turn);
+  t.prism(cornice, 113.6, 115.4, trim, cap);
+  for (const face of edges(cornice).slice(0, 4)) patch(t, face, .03, .97, 114.1, 114.9, .08, trim, true);
+  // Open stone frames at the northwest end, and the mast behind them.
+  for (const [z0, z1] of [[-11, -4], [3, 10]]) {
+    for (const z of [z0, z1]) t.prism(turned(rectangle(-39, z - .7, -37.4, z + .7), turn), 101.7, 114.5, stone, cap);
+    t.prism(turned(rectangle(-39, z0 - .7, -37.4, z1 + .7), turn), 114.4, 116.2, trim, cap);
+  }
   t.prism(turned(rectangle(-35, -6, -25, 6), turn), 109.6, 113, stone, cap, stoneWall);
-  // Low keeps the four corner piers of the colonnade.
-  const piers = low ? [[-38, -9], [-22, -9], [-38, 9], [-22, 9]]
-    : [[-38, -9], [-32.7, -9], [-27.3, -9], [-22, -9], [-38, 0], [-22, 0], [-38, 9], [-32.7, 9], [-27.3, 9], [-22, 9]];
-  for (const [x, z] of piers) {
-    t.prism(turned(rectangle(x - .7, z - .7, x + .7, z + .7), turn), 101.7, 114, trim, trim);
-  }
-  t.prism(turned(crown, turn), 113.8, 115.4, trim, cap);
   const [[mx, mz]] = turned([[-30, 0]], turn);
-  t.prism(rectangle(mx - .25, mz - .25, mx + .25, mz + .25), 115.3, MONARCH_HEIGHT, '#cfd2d0', '#cfd2d0');
-  for (const face of edges(turned(crown, turn))) patch(t, face, .03, .97, 114.2, 115, .08, trim, true);
+  t.prism(rectangle(mx - .25, mz - .25, mx + .25, mz + .25), 112.9, MONARCH_HEIGHT, '#cfd2d0', '#cfd2d0');
   return finishTower(t, '#f6d9a6', .55);
 }
 

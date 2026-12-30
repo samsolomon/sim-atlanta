@@ -2,7 +2,7 @@ import { Box3, Group, Material, Mesh, MeshLambertMaterial, Raycaster, Vector3 } 
 import { batchLandmarks } from '../../materials/landmark-batch';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene, type LandmarkKind } from '../landmark-scene';
-import { ATLANTA_PLAZA_HEIGHT, ATLANTA_PLAZA_MAIN, ATLANTA_PLAZA_OSM, ATLANTA_PLAZA_STEPS, MONARCH_HEIGHT, RESURGENS_HEIGHT, TOWER_PLACE_HEIGHT,
+import { ATLANTA_PLAZA_HEIGHT, ATLANTA_PLAZA_MAIN, ATLANTA_PLAZA_OSM, ATLANTA_PLAZA_STEPS, MONARCH_GLAZING, MONARCH_HEIGHT, MONARCH_LOGGIA, MONARCH_PLAN, RESURGENS_HEIGHT, TOWER_PLACE_HEIGHT,
   atlantaPlazaFar, monarchTowerFar, resurgensPlazaFar, towerPlaceFar, towerPlacePlan } from './buckhead-offices';
 
 const TOWERS: [LandmarkKind, number][] = [
@@ -89,6 +89,15 @@ describe('the office towers as measured', () => {
     }
     // The stepped end reaches the mapped southern tip.
     expect(ATLANTA_PLAZA_STEPS.at(-1)!.from + 5.4).toBeCloseTo(Math.max(...xs), 0);
+  });
+
+  it('runs Monarch’s glazing and loggia nearly the length of its northeast face', () => {
+    const along = (plan: [number, number][]) => Math.max(...plan.map(p => p[0])) - Math.min(...plan.map(p => p[0]));
+    expect(along(MONARCH_GLAZING)).toBeGreaterThan(along(MONARCH_PLAN) * .75);
+    expect(along(MONARCH_LOGGIA)).toBeGreaterThan(along(MONARCH_PLAN) * .7);
+    // The glass stands proud of the stone all along.
+    const stoneAt = (x: number) => -16 - 4 * (x + 25) / 37;
+    for (const [x, z] of MONARCH_GLAZING.slice(0, 3)) expect(z).toBeLessThan(stoneAt(x));
   });
 
   it('cuts Tower Place’s long faces into teeth on High only', () => {

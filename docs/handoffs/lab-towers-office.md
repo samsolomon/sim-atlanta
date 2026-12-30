@@ -16,7 +16,7 @@ Counts from `createLandmarkScene` (`measureLandmark`). Draws are body and lit pa
 |---|---:|---:|---:|---:|---:|
 | Atlanta Plaza | 1,078 | 2,636 | 2 | 58,212 | 142,344 |
 | Tower Place 100 | 592 | 1,338 | 3 (1 batched) | 31,968 | 72,252 |
-| Monarch Tower | 1,101 | 3,061 | 2 | 59,454 | 223,398 |
+| Monarch Tower | 1,094 | 2,660 | 2 | 59,076 | 195,192 |
 | Resurgens Plaza | 824 | 2,628 | 2 | 44,496 | 190,104 |
 
 Far forms are the shared 12-triangle box (one draw). The box is not turned to the tower's axis, and has no Lab view.
@@ -27,7 +27,9 @@ What Low gave up to get there (Monarch was 84,990 bytes, Resurgens 96,672):
 - Both: the stucco grain (about 22 KB on Monarch and 25 KB on Resurgens). It is too fine to see at Low distances,
   and the wall colour is the same.
 - Resurgens, about a further 27 KB: each parking level is one long opening instead of bay-by-bay openings.
-- Monarch, about 3 KB: the crown colonnade has its four corner piers, not ten.
+- Monarch, to stay under after the northeast face was redrawn: stone windows are 4 bay-widths apart rather than
+  3.2, the base has fewer lobby openings, there are no windows on the recessed floors behind the loggia, and the
+  loggia has 8 piers against High's 12.
 
 **Tower Place's green strips work in City's static batch.** They are their own mesh with a green emissive
 colour and no shader hook. A test runs `batchLandmarks` on the tower at both tiers: body, warm lamps and
@@ -98,10 +100,12 @@ Capture dates of the photographs are not stated unless noted.
 A second pass for a view of Monarch's other face (2026-12-30) used the Highwoods gallery, the Skyscraper Center
 thumbnail and Google Street View (looked at only). Every usable photo shows the same long glazed face.
 
-**Known mismatch on Monarch, not corrected:** in the [Highwoods](https://www.highwoods.com/find-your-space/detail/monarch-tower)
-gallery that long face is ribbon glazing across nearly its whole width, its crown colonnade runs the length of
-the face, and an open stone frame stands at one end. The model has only a central glazed bay, punched stone
-windows either side of it, and a colonnade at the northwest end only.
+**Monarch's northeast face, redrawn from the [Highwoods](https://www.highwoods.com/find-your-space/detail/monarch-tower)
+gallery** (day still beside it: [`monarch-tower-day.webp`](../log/lab-towers-office/monarch-tower-day.webp), shaded,
+matched by eye to the gallery's aerial view): bowed ribbon glazing across about four fifths of the length, two
+floors of stone windows above it, a loggia with its cornice running nearly the whole face, and two open stone
+frames at the northwest end. The photographs show the arrangement; widths, heights, the bow's depth and the
+pier counts are estimates by eye.
 
 **Resurgens Plaza**
 - Day aerial: [Zeller](https://zeller.us/portfolios/resurgensplaza/).
@@ -119,7 +123,7 @@ windows either side of it, and a colonnade at the northwest end only.
 ## Estimated, not measured
 
 Bay and floor pitch, window sizes, colours, Tower Place's saw teeth (8 per face, 1.3 m, High only) and dark
-slits and notches, Monarch's glazed bay, colonnade and base, Resurgens's parking openings, centre bays and
+slits and notches, Monarch's glazing, loggia, end frames and base, Resurgens's parking openings, centre bays and
 setback heights, the High-only window mullions, sills and podium pier strips on the stone towers, and Atlanta Plaza's five 5.4 m steps (their 4 m drop follows the survey).
 
 Left out: Atlanta Plaza's 17 m podium and the MARTA bridge, Tower Place's plaza and low buildings, Resurgens's
@@ -155,11 +159,13 @@ Four more Buckhead towers moved from plain boxes to Lab models, and the laser su
 time, a stair that the map outline draws as one diagonal. They also showed that the map way actually named
 "Atlanta Plaza" is only about 8 m tall; the 32-floor tower is filed under its tenant's name. Tower Place 100
 had the other surprise: by day it is an eight-sided glass prism, but night photos show green lines running up
-it. All four cost 592 to 1,101 triangles on Low and 1,338 to 3,061 on High.
+it. All four cost 592 to 1,094 triangles on Low and 1,338 to 2,660 on High.
 
 ## Left undone
 
-- Monarch's glazed face and crown do not match the photographs (see Photographs). Redraw them before placement.
+- **Atlanta Plaza was modelled twice.** `lab-large-plain` also built way 536676279, as Salesforce Tower. One of
+  the two should be chosen before placement.
+- Monarch's southeast end has tall window strips in the photographs; the model keeps the regular stone windows.
 - Monarch's southwest face has no photo reference.
 - Tower Place's strips have been batched only in a unit test, never rendered through City's batch.
 - The stills of Atlanta Plaza, Resurgens High and Tower Place by day are from before this round; those renders
