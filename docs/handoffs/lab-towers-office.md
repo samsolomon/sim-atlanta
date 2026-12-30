@@ -1,0 +1,128 @@
+# Lab: four Buckhead office towers (Refs #1228)
+
+Model Lab only. **No City, strip or bake placement.** All four are built and have day and night stills.
+
+Code: `web/src/models/landmarks/buckhead-offices.ts` (with its test), registered in `landmark-scene.ts`.
+Branch `samsolomon/lab-towers-office`.
+
+None of the four had a Lab model. In the opt-in strip pipeline, Resurgens already has measured massing of
+its own ([resurgens.md](resurgens.md)). I found no custom handling for the other three.
+
+## Cost
+
+Counts from `createLandmarkScene` (`measureLandmark`). Each tower is two draws: body and lit panes.
+
+| Tower | Low tris | High tris | Draws | Low bytes | High bytes |
+|---|---:|---:|---:|---:|---:|
+| Atlanta Plaza | 1,078 | 2,636 | 2 | 58,212 | 142,344 |
+| Tower Place 100 | 592 | 1,338 | 2 | 31,968 | 72,252 |
+| Monarch Tower | 1,161 | 3,061 | 2 | 84,990 | 223,398 |
+| Resurgens Plaza | 1,328 | 2,658 | 2 | 96,672 | 192,444 |
+
+Far forms are the shared 12-triangle box (one draw). The box is not turned to the tower's axis, and has no Lab view.
+No new textures. Monarch and Resurgens stone uses the library's `surfaces.stucco()`.
+
+**Before any placement:** Tower Place's green strips use a small shader hook on its lamp material, so that
+material would be left out of City's static batch. Price that, and the program count for the stucco paint.
+
+## Heights
+
+USGS 3DEP Georgia Statewide 2018 (B2 for Tower Place, B3 for the others), read with the repo's `ept_points`.
+Metres above the median ground returns near each tower. "Published" is the #1228 table.
+
+| Tower | Published | Measured | Model | Ground, NAVD88 |
+|---|---:|---|---:|---:|
+| Atlanta Plaza | 130 | roof 125.5, plant 129.5, highest 130.6 | 130 (roof 126) | 285.8 |
+| Tower Place 100 | 122 | roof 113.9, plant 120.9, highest 123.5 | 123.5 (roof 114) | 297.2 |
+| Monarch Tower | 118 | main roof 109.7, crown 115.6, steps 101.7 and 87.7 | 118 | 293.5 |
+| Resurgens Plaza | 108 | roof 96.3, room 102.3, wings about 41 | 103 | 282.5 |
+
+- Monarch's last 2.4 m is a mast added to reach the published height (estimate).
+- Resurgens has isolated returns up to 117.5 m. I left them out as likely aerials, not confirmed.
+
+## Plans
+
+- [Atlanta Plaza, way 536676279](https://www.openstreetmap.org/way/536676279). OSM calls it Salesforce Tower.
+  The way named "Atlanta Plaza" ([268515314](https://www.openstreetmap.org/way/268515314)) is **not** the tower:
+  the survey finds about 8 m there.
+- [Tower Place 100, way 536713883](https://www.openstreetmap.org/way/536713883)
+- [Monarch Tower, way 536701525](https://www.openstreetmap.org/way/536701525)
+- [Resurgens Plaza, way 536676282](https://www.openstreetmap.org/way/536676282)
+
+Outlines are simplified. Each model is centred on the mean of its OSM outline's corners, +x east, +z south.
+
+## Photographs (links only, nothing committed; all viewed 2026-12-30)
+
+Capture dates of the photographs are not stated unless noted.
+
+**Atlanta Plaza**
+- Day, aerial and street: [LoopNet listing](https://www.loopnet.com/Listing/950-E-Paces-Ferry-Rd-NE-Atlanta-GA/25850648/), [building site](https://salesforcetoweratl.com/).
+- Night: **gap.** I saw only a small dusk thumbnail in image search, pointing to
+  [this media page](https://www.salesforce.com/news/media-collection/salesforce-tower-atlanta/).
+
+**Tower Place 100**
+- Day: [LoopNet](https://www.loopnet.com/Listing/3340-Peachtree-Rd-NE-Atlanta-GA/30345899/),
+  [Cityfeet](https://www.cityfeet.com/cont/listing/3340-peachtree-rd-ne-atlanta-ga-30326/cs30345899),
+  [Skyscraper Center](https://www.skyscrapercenter.com/building/tower-place-100/5363).
+- Dusk and night: [Regent Partners](https://www.regentpartners.com/property/tower-place-100/) (mentions
+  "signature green exterior lighting"), and thumbnails from
+  [this drone post](https://www.reddit.com/r/drones/comments/vkd8r5/buckhead_atlanta_summer_nights_skyline_4k_drone/),
+  [this night view](https://www.reddit.com/r/Atlanta/comments/5qlruf/night_view_from_buckhead/) and
+  [this pin](https://www.pinterest.com/pin/buckhead-atlanta-ga-city-skyline-at-night--176836722844962086/).
+  That the green-striped tower in them is this one is my inference. Whether the lights are on today is unverified.
+
+**Monarch Tower**
+- Day, two angles: [Highwoods](https://www.highwoods.com/find-your-space/detail/monarch-tower);
+  [Skyscraper Center](https://www.skyscrapercenter.com/building/monarch-tower/5368).
+- Night: **gap**, none found. The night look is an estimate.
+
+**Resurgens Plaza**
+- Day aerial: [Zeller](https://zeller.us/portfolios/resurgensplaza/).
+- Dusk, two views: [investment summary, page 2](https://platform.reverecre.com/api/project-file/26a12c2d-f4ac-47ec-b8ed-383c06dc8351/Investment%20Summary_Resurgens%20Plaza.pdf#page=2).
+
+## Lighting seen and modelled
+
+- Atlanta Plaza: scattered warm windows and a lit lobby band (estimate).
+- Tower Place: vertical green strips (as in the night views), scattered windows, lit lobby. Strip count,
+  spacing and the 24 m start height are estimates.
+- Monarch: scattered windows and a thin lit line on the crown (both estimates).
+- Resurgens: warm orange light on the piers above the podium, under the top cornice and at the foot, scattered
+  offices. Spacing and heights of the uplights are estimates.
+
+## Estimated, not measured
+
+Bay and floor pitch, window sizes, colours, Tower Place's saw teeth (8 per face, 1.3 m, High only) and dark
+slits and notches, Monarch's glazed bay, colonnade and base, Resurgens's parking openings, centre bays and
+setback heights, and Atlanta Plaza's five 5.4 m steps (their 4 m drop follows the survey).
+
+Left out: Atlanta Plaza's 17 m podium and the MARTA bridge, Tower Place's plaza and low buildings, Resurgens's
+arched entrance and lettered sign, and all tenant names and logos.
+
+## Stills
+
+In `docs/log/lab-towers-office/`, High by day and night plus a Low day/night pair for each:
+`<id>-day.webp`, `<id>-night.webp`, `<id>-low.webp`. Rendered from the opening view at 1200 × 900, cropped to
+the stage. URL `/models.html?v=<id>`, adding `&night=1` and `&q=low`.
+
+| id | Camera: bearing, tilt, range (× height) |
+|---|---|
+| `atlanta-plaza` | 115°, 0.45, 2.5 |
+| `tower-place-100` | 200°, 0.5, 2.4 |
+| `monarch-tower` | 100°, 0.55, 2.6 |
+| `resurgens-plaza` | 165°, 0.6, 2.8 |
+
+The camera angles are matched to the photographs by eye. The Lab's night is very dark, so unlit walls barely
+show. City renders were not made, because nothing is placed.
+
+## Build log
+
+Four more Buckhead towers moved from plain boxes to Lab models, and the laser survey did the hard part. The
+2018 roof returns put Atlanta Plaza's roof at 125.5 m and showed its south end falling in steps about 4 m at a
+time, a stair that the map outline draws as one diagonal. They also showed that the map way actually named
+"Atlanta Plaza" is only about 8 m tall; the 32-floor tower is filed under its tenant's name. Tower Place 100
+had the other surprise: by day it is an eight-sided glass prism, but night photos show green lines running up
+it. All four cost 592 to 1,328 triangles on Low and 1,338 to 3,061 on High, two draws each.
+
+## Checks
+
+`cd web && npx vitest run src/models` and `pnpm --filter web exec tsc --noEmit`. No timed job, no `test:perf`.
