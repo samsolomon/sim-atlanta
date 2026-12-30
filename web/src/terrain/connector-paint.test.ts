@@ -230,3 +230,13 @@ it.each(eastRows)('keeps native High marks opaque on $name', row => {
   paintConnector(ctx, { ...city, ...row }, 2000 / 4096, true);
   expect(new Set(strokes.map(s => s.alpha))).toEqual(new Set([1]));
 });
+
+it('blends the Summerhill approach into East S11 at the same Low coverage', () => {
+  const { ctx, stops } = recording();
+  const row = { ...city, name: 'summerhill-north', bounds: { minX: -1000, maxX: 1800, minZ: 1100, maxZ: 1500 } };
+  const texel = 2800 / 2028;
+  paintConnector(ctx, row, texel);
+  const edges = stops.filter(s => s[0][1] === '#dfba6d');
+  expect(edges.length).toBeGreaterThan(0);
+  for (const edge of edges) expect(parseInt(edge[1][1].slice(-2), 16) / 255).toBeCloseTo(.35 / (.85 * texel));
+});

@@ -29,7 +29,10 @@ const bytes = (u: URL) => Uint8Array.from(readFileSync(u)).buffer;
 export function stubPage(files: Map<string, Uint8Array> = new Map()) {
   const g = globalThis as unknown as Record<string, unknown>;
   const saved = { document: g.document, fetch: g.fetch, location: g.location };
-  const ctx: object = new Proxy(function () {}, { get: () => ctx, apply: () => ctx });
+  const ctx: object = new Proxy(function () {}, {
+    get: (_, key) => key === 'globalAlpha' ? 1 : ctx,
+    apply: () => ctx,
+  });
   g.document = { createElement: () => ({ getContext: () => ctx }) };
   // Handing in bake files opts the page in (?bake=1): baked ground is off by default.
   g.location = { search: files.size ? '?slice=0&bake=1' : '?slice=0' };

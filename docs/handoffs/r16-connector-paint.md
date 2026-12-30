@@ -14,6 +14,7 @@ capped at one. The edges are 35 cm, dashes 24 cm and gore bars 45 cm.
 Low edges now use about 30% opacity near and 10% far. The 2 m High
 backing uses about 21%. Native High keeps its original opaque lines.
 The same rule covers motorway links, tapers and the I-20 approaches.
+The last 200 m of the Summerhill approach blend into the same coverage at East S11.
 Asphalt, shoulders, bridge meshes and the GA 400 merge are unchanged.
 
 Visitor and strip builds share this painter. Include `pnpm data:bake`

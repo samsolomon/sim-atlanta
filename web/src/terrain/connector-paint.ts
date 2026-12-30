@@ -301,11 +301,21 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
   // Keep native High's fine line art. On the other east maps a minimum
   // footprint keeps a stripe sampled, but should not add extra paint.
   const coverage = !nativeHigh && (east || ('name' in city && (city.name === 'east-s10' || city.name === 'east-s11')));
+  // The same I-20 lines enter East S11 from Summerhill. Blend only
+  // the last approach into that coverage, leaving the rest of I-20 alone.
+  const approach = !nativeHigh && 'name' in city && city.name === 'summerhill-north';
   const alpha = ctx.globalAlpha;
-  function marking(width: number, pixels: number) {
+  function marking(width: number, pixels: number, color: string) {
     const drawn = Math.max(width, texelM * pixels);
     ctx.lineWidth = drawn;
-    if (coverage) ctx.globalAlpha = alpha * Math.min(1, width / drawn);
+    const opacity = Math.min(1, width / drawn);
+    if (coverage) ctx.globalAlpha = alpha * opacity;
+    if (approach && opacity < 1) {
+      const fade = ctx.createLinearGradient(box.maxX - 200, 0, box.maxX - 40, 0);
+      fade.addColorStop(0, color);
+      fade.addColorStop(1, color + Math.round(255 * opacity).toString(16).padStart(2, '0'));
+      ctx.strokeStyle = fade;
+    } else ctx.strokeStyle = color;
   }
   const exitOrigin = ribbons.find(r => r.id === deeringThrough)!.line.length;
   function stroke(rows: Section[], i: number, n: number, edge: boolean, color: string, phase = 0) {
@@ -313,8 +323,7 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
       ctx,
       rows.map((r) => stripePoint(r, i / n)),
     );
-    ctx.strokeStyle = color;
-    marking(edge ? .35 : .24, edge ? .85 : .65);
+    marking(edge ? .35 : .24, edge ? .85 : .65, color);
     ctx.setLineDash(edge ? [] : [3, 9]);
     ctx.lineDashOffset = phase + (east || phase ? rows[0].s : 0);
     ctx.stroke();
@@ -323,7 +332,7 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
   function strokeAt(rows: Section[], at: (row: Section) => number | null) {
     let run: P2[] = [];
     const flush = () => {
-      if (run.length > 1) { path(ctx, run); ctx.strokeStyle = PAL.lineWhite; marking(.24, .65); ctx.setLineDash([3, 9]); ctx.lineDashOffset = 0; ctx.stroke(); }
+      if (run.length > 1) { path(ctx, run); marking(.24, .65, PAL.lineWhite); ctx.setLineDash([3, 9]); ctx.lineDashOffset = 0; ctx.stroke(); }
       run = [];
     };
     for (const row of rows) { const f = at(row); if (f === null) flush(); else run.push(stripePoint(row, f)); }
@@ -399,8 +408,7 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
     path(ctx, g.ring);
     ctx.closePath();
     ctx.clip();
-    ctx.strokeStyle = PAL.lineWhite;
-    marking(.45, .85);
+    marking(.45, .85, PAL.lineWhite);
     ctx.setLineDash([]);
     // Bars at 45 degrees to the wedge's axis, every 4 m.
     const bar: P2 = [(d[0] - d[1]) * Math.SQRT1_2, (d[1] + d[0]) * Math.SQRT1_2];
