@@ -13,6 +13,7 @@ import { createSovereign } from './landmarks/sovereign';
 import { createStRegis } from './landmarks/st-regis';
 import { createTechVillage } from './landmarks/tech-village';
 import { createTerminus } from './landmarks/terminus';
+import { createVillageNorth, createVillagePeachtree, createVillageSouth } from './landmarks/village-district';
 import { towerViews } from './landmarks/tower-views';
 import { createWaldorf, WALDORF_HEIGHT } from './landmarks/waldorf';
 
@@ -174,6 +175,42 @@ export const LANDMARKS = {
       Top: { pos: [4, 373, .01], target: [4, 45, 0], fov: 48 },
     },
     build: createTerminus,
+  },
+  'village-north': {
+    name: 'Buckhead Village · north block',
+    description: 'The shops with the rounded glass-lantern corner, and the homes above.',
+    views: {
+      '¾ front': { pos: [-170, 128, 170], target: [0, 10, 0], fov: 36, minAspect: 1.3 },
+      Front: { pos: [0, 85, 286], target: [0, 10, 0], fov: 32, minAspect: 1.3 },
+      Side: { pos: [-286, 85, 0], target: [0, 10, 0], fov: 32, minAspect: 1.3 },
+      Rear: { pos: [170, 128, -170], target: [0, 10, 0], fov: 36, minAspect: 1.3 },
+      Top: { pos: [0, 442, .01], target: [0, 0, 0], fov: 36, minAspect: 1 },
+    },
+    build: createVillageNorth,
+  },
+  'village-south': {
+    name: 'Buckhead Village · south block',
+    description: 'Two-storey shops with roof terraces beside Pharr Road.',
+    views: {
+      '¾ front': { pos: [-135, 101, 135], target: [0, 5, 0], fov: 36, minAspect: 1.3 },
+      Front: { pos: [0, 68, 227], target: [0, 5, 0], fov: 32, minAspect: 1.3 },
+      Side: { pos: [-227, 68, 0], target: [0, 5, 0], fov: 32, minAspect: 1.3 },
+      Rear: { pos: [135, 101, -135], target: [0, 5, 0], fov: 36, minAspect: 1.3 },
+      Top: { pos: [0, 351, .01], target: [0, 0, 0], fov: 36, minAspect: 1 },
+    },
+    build: createVillageSouth,
+  },
+  'village-peachtree': {
+    name: 'Buckhead Village · Peachtree shops',
+    description: 'The low wedge-shaped shops between Peachtree Road and Bolling Way.',
+    views: {
+      '¾ front': { pos: [-115, 86, 115], target: [0, 4, 0], fov: 36, minAspect: 1.3 },
+      Front: { pos: [0, 58, 193], target: [0, 4, 0], fov: 32, minAspect: 1.3 },
+      Side: { pos: [-193, 58, 0], target: [0, 4, 0], fov: 32, minAspect: 1.3 },
+      Rear: { pos: [115, 86, -115], target: [0, 4, 0], fov: 36, minAspect: 1.3 },
+      Top: { pos: [0, 299, .01], target: [0, 0, 0], fov: 36, minAspect: 1 },
+    },
+    build: createVillagePeachtree,
   },
   waldorf: {
     name: 'Waldorf Astoria Buckhead',
