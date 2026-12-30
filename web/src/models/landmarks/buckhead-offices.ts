@@ -1,3 +1,4 @@
+import type { Mesh, MeshLambertMaterial } from 'three';
 import { surfaces } from '../../materials';
 import type { P2 } from '../../vignette/geom';
 import { bands, edges, farTower, finishTower, lit, patch, rectangle, span, strips, towerShell, turned, type Tower } from './tower-kit';
@@ -32,9 +33,9 @@ function punched(t: Tower, face: [P2, P2], lo: number, hi: number, floor: number
   const step = floor * (low ? 2 : 1), cols = Math.max(1, Math.round(span(face) / (bay * (low ? 1.5 : 1))));
   const rows = Math.floor((hi - lo) / step);
   if (rows < 1) return;
-  strips(t, face, lo, lo + rows * step, cols, .62, glass);
+  strips(t, face, lo, lo + rows * step, cols, .55, glass);
   for (let k = 0; k <= rows; k++) patch(t, face, 0, 1, lo + k * step - (k === rows ? step * .24 : 0), lo + k * step + (k === rows ? 0 : step * .24), .12, stone);
-  lit(t, face, lo, lo + rows * step, cols, rows, .5, glass, occupancy);
+  lit(t, face, lo, lo + rows * step, cols, rows, .45, glass, occupancy);
   if (low) return;
   // High only: a mullion down the middle of each window column and a sill under each row.
   strips(t, face, lo, lo + rows * step, cols, .07, stone, .1);
@@ -42,7 +43,7 @@ function punched(t: Tower, face: [P2, P2], lo: number, hi: number, floor: number
 }
 
 // ---------------------------------------------------------------- Atlanta Plaza
-const AP = { turn: 57.5, roof: 126, glass: '#243a52', mullion: '#6e8397', cap: '#4a5661' };
+const AP = { turn: 57.5, roof: 126, glass: '#56748f', mullion: '#a8bccb', cap: '#4a5661' };
 /** Plan axes: +x along the slab toward its stepped south-southeast end, -z toward the south-southwest. */
 export const ATLANTA_PLAZA_MAIN = rectangle(-41.8, -14.4, 8, 23.6);
 /** The stepped end: five bays, each a floor lower and shorter across, as the roof returns show. */
@@ -58,7 +59,7 @@ export function createAtlantaPlaza(low: boolean) {
     const world = turned(plan, turn);
     t.prism(world, 0, hi, glass, cap);
     edges(world).forEach((face, i) => { if (i !== skip) curtain(t, face, 7, hi, 3.9, 3, low, glass, mullion, .16); });
-    bands(t, world, hi - 1.2, hi, 2, 1.2, '#31465c', .14);
+    bands(t, world, hi - 1.2, hi, 2, 1.2, '#66819a', .14);
     bands(t, world, 6, 7, 2, 1, '#b9bdb8', .2);
   };
   block(ATLANTA_PLAZA_MAIN, roof);
@@ -71,7 +72,25 @@ export function createAtlantaPlaza(low: boolean) {
 }
 
 // ---------------------------------------------------------------- Tower Place 100
-const TP = { roof: 114, glass: '#587c8e', mullion: '#aebfc3', cap: '#6b7a80', slot: '#182a35' };
+/**
+ * Lights the first `count` lamp vertices green, like the tower's vertical light strips at night.
+ * One lamp material glows one colour, so this is a small shader hook (as Buckhead Grand's frame).
+ * A hooked material is left out of City's static batch: placing this tower would need that priced.
+ */
+function greenStrips(material: MeshLambertMaterial, count: number) {
+  material.userData.greenVertices = count;
+  material.onBeforeCompile = shader => {
+    shader.uniforms.uGreenVertices = { value: count };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform int uGreenVertices;\nvarying float vGreen;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGreen = gl_VertexID < uGreenVertices ? 1.0 : 0.0;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vGreen;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vGreen > .5) totalEmissiveRadiance = vec3(.12, 1.25, .45) * totalEmissiveRadiance.g;');
+  };
+}
+
+const TP = { roof: 114, glass: '#6d909f', mullion: '#c2d0d3', cap: '#6b7a80', slot: '#182a35' };
 /** Clockwise from the north corner. Even edges are the long saw-toothed faces, odd ones the flat ones. */
 export const TOWER_PLACE_PLAN: P2[] = [
   [-4.4, -28.8], [19.8, -20.2], [27.6, -4], [20.4, 20.4], [3.3, 29], [-20.1, 20.2], [-28.4, 3.7], [-20.9, -20.6],
@@ -97,6 +116,13 @@ export function createTowerPlace(low: boolean) {
   const { roof, glass, mullion, cap, slot } = TP;
   const t = towerShell('lab:tower-place-100', 'Tower Place 100', TOWER_PLACE_PLAN, 100);
   const plan = towerPlacePlan(low);
+  // The green strips are drawn first, so the hook can pick them out by vertex number.
+  edges(TOWER_PLACE_PLAN).forEach((face, i) => {
+    for (const s of i % 2 ? [.02, .5, .98] : [.02, .34, .66, .98]) {
+      patch(t, face, s - .3 / span(face), s + .3 / span(face), 24, roof - .3, .24, mullion, true);
+    }
+  });
+  const greenVertices = t.lights.pos.length / 3;
   t.prism(plan, 0, roof, glass, cap);
   edges(TOWER_PLACE_PLAN).forEach((face, i) => {
     if (i % 2) curtain(t, face, 7, roof - 2, 3.8, 3.7, low, glass, mullion, .2);
@@ -108,10 +134,11 @@ export function createTowerPlace(low: boolean) {
       lit(t, face, 7, 7 + Math.floor((roof - 9) / 7.6) * 7.6, cols, Math.floor((roof - 9) / 7.6), .6, glass, .2);
     }
   });
-  // The dark notches high on the flat faces, a feature of every photograph.
+  // A row of four short slits and two deeper notches below them, on the flat faces, as photographed.
   for (const [i, face] of edges(TOWER_PLACE_PLAN).entries()) {
     if (i % 2 === 0) continue;
-    for (const s of [.3, .7]) patch(t, face, s - .07, s + .07, 80, 91, .2, slot);
+    for (const c of [.26, .42, .58, .74]) patch(t, face, c - .055, c + .055, 93, 95, .2, slot);
+    for (const c of [.36, .64]) patch(t, face, c - .08, c + .08, 50, 66, .2, slot);
   }
   bands(t, TOWER_PLACE_PLAN, roof - 2, roof, 3, 2, '#86a0a8', .16);
   bands(t, TOWER_PLACE_PLAN, 6, 7, 2, 1, '#c3c6c0', .25);
@@ -121,11 +148,13 @@ export function createTowerPlace(low: boolean) {
     t.prism(rectangle(x - .18, z - .18, x + .18, z + .18), 120.9, top, '#c8cccd', '#c8cccd');
   }
   for (const face of edges(TOWER_PLACE_PLAN)) patch(t, face, .06, .94, .6, 5.6, .18, '#6a8a98', true);
-  return finishTower(t, '#f4dcb0', .5);
+  const model = finishTower(t, '#f4dcb0', .5);
+  greenStrips((model.group.children[1] as Mesh).material as MeshLambertMaterial, greenVertices);
+  return model;
 }
 
 // ---------------------------------------------------------------- Monarch Tower
-const MT = { turn: 45.6, stone: '#c0af9b', trim: '#d8ccba', glass: '#2f3f4f', cap: '#8d887f' };
+const MT = { turn: 45.6, stone: '#e0d0ba', trim: '#efe6d6', glass: '#2f3f4f', cap: '#8d887f' };
 /** Plan axes: +x southeast along the slab, -z northeast. Corners are stepped, as mapped. */
 export const MONARCH_PLAN: P2[] = [
   [-36, -13], [-25, -16], [12, -20], [30, -18], [36, -9], [37, 3], [32, 12], [23, 16], [-6, 17], [-25, 18],
@@ -173,7 +202,7 @@ export function createMonarchTower(low: boolean) {
 }
 
 // ---------------------------------------------------------------- Resurgens Plaza
-const RP = { turn: -32.75, stone: '#cbc0ad', trim: '#ddd5c5', glass: '#2b3947', cap: '#8f8b82', deck: '#4a4640' };
+const RP = { turn: -32.75, stone: '#d9d0c0', trim: '#e9e3d6', glass: '#2b3947', cap: '#8f8b82', deck: '#4a4640' };
 /** Plan axes: +x east-northeast along East Paces Ferry Road, +z south-southeast. */
 export const RESURGENS_BASE = rectangle(-36.4, -19.5, 64.8, 18.8);
 export const RESURGENS_SLAB = rectangle(-19, -19.5, 44, 18.8);
@@ -215,9 +244,19 @@ export function createResurgensPlaza(low: boolean) {
     // Plant on the two wing roofs.
     t.prism(turned(rectangle(x, -5, x + 4, 4), turn), 41.9, 44, deck, cap);
   }
-  // Warm light at the foot of the piers, as in the dusk photograph.
+  // Uplights on the piers above the podium roof and under the top cornice, as in the dusk photographs.
+  for (const [plan, lo, hi] of [[slab, 42.5, 52], [upper, 83, 89]] as const) {
+    for (const face of edges(plan)) {
+      const n = Math.max(2, Math.round(span(face) / (low ? 14 : 7)));
+      for (let i = 0; i <= n; i++) {
+        const s = .015 + .97 * i / n;
+        patch(t, face, s - .4 / span(face), s + .4 / span(face), lo, hi, .2, trim, true);
+      }
+    }
+  }
+  // Warm light at the foot of the piers.
   for (const face of edges(base)) lit(t, face, .5, 5.5, Math.round(span(face) / 6), 1, .55, '#59504a', .85);
-  return finishTower(t, '#ffd59c', .55);
+  return finishTower(t, '#ffc06a', .6);
 }
 
 export const atlantaPlazaFar = () => farTower('Atlanta Plaza', AP.glass, 62, 56, ATLANTA_PLAZA_HEIGHT);

@@ -227,7 +227,7 @@ export const LANDMARKS = {
   'monarch-tower': {
     name: 'Monarch Tower',
     description: 'The granite office tower with a colonnade crown at 3424 Peachtree.',
-    views: wideViews(MONARCH_HEIGHT, { bearing: 75, tilt: .55, range: 2.6 }),
+    views: wideViews(MONARCH_HEIGHT, { bearing: 100, tilt: .55, range: 2.6 }),
     build: createMonarchTower,
   },
   'resurgens-plaza': {

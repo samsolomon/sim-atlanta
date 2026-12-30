@@ -51,6 +51,19 @@ describe('the office towers as measured', () => {
     expect(roofAt(-35, 15)).toBeCloseTo(126, 1);
   });
 
+  it('lights Tower Place’s vertical strips green without adding a draw', () => {
+    const model = createLandmarkScene('tower-place-100', true);
+    const lamps = model.group.children[1] as Mesh;
+    const material = lamps.material as MeshLambertMaterial;
+    const count = material.userData.greenVertices as number;
+    // 4 flat faces x 3 strips and 4 long faces x 4 strips, two triangles each.
+    expect(count).toBe(28 * 6);
+    const at = lamps.geometry.getAttribute('position');
+    for (let i = 0; i < count; i++) expect(at.getY(i)).toBeGreaterThanOrEqual(24);
+    expect(model.draws).toBe(2);
+    model.dispose();
+  });
+
   it('cuts Tower Place’s long faces into teeth on High only', () => {
     expect(towerPlacePlan(true)).toHaveLength(8);
     expect(towerPlacePlan(false).length).toBeGreaterThan(40);
