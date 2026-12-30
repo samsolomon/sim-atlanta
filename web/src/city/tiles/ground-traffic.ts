@@ -110,6 +110,16 @@ export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'targe
     ? arterialTurns(through, roads, archive.signals.map(([,x,z]) => [x,z]))
     : through;
   if (tier === 'high') dividedJunctions(movements);
+  // The southbound Roswell and Peachtree arms share a green and converge
+  // near West Paces. Queue Roswell farther up its own approach so the
+  // Peachtree queue clears the fork before Roswell reaches it.
+  for (const course of movements) {
+    if (course.roads[0].name !== 'Roswell Road') continue;
+    for (const signal of course.signals ?? []) if (signal.key === '1082,-9509') {
+      signal.s -= 14;
+      if (course.turnSignal?.key === signal.key) course.turnSignal.s = signal.s;
+    }
+  }
   // On divided roads a fixed five-metre offset can put a post directly
   // in a crossing lane. Fit once, before any cell publishes its heights.
   const masts = new Map<CourseSignal,P2>();

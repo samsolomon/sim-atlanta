@@ -248,3 +248,23 @@ it('shares the other divided crossings but keeps staggered junctions independent
     expect(new Set(keys).size).toBe(keys.length);
   }
 });
+
+it('holds Roswell back while Peachtree clears, without losing the SUV',()=>{
+  const weekday=Array(24).fill(.05774);
+  weekday[8]=.05325;
+  const street=groundPlan('high',{...source,target:()=>({x:1082,z:-9509})});
+  const layer=new MidtownArterialTraffic({quality:'high',hourly:{weekday,weekend:weekday},street},[]);
+  const view=layer as unknown as {visibleCars:number;visible:{x:number;z:number;lane:{roads:{name:string}[]}}[]};
+  try {
+    const positions=[];
+    for(let ms=15009;ms<=18009;ms+=20) {
+      layer.update(Date.UTC(2026,11,29,12,6,0,ms),0);
+      const pair=view.visible.slice(0,view.visibleCars).filter(p=>Math.hypot(p.x-1082,p.z+9509)<35);
+      const suv=pair.find(p=>p.lane.roads[0].name==='Roswell Road');
+      expect(suv, String(ms)).toBeDefined();
+      if (ms===16389) expect(suv!.z).toBeLessThan(-9525);
+      positions.push(suv!.z);
+    }
+    expect(positions.at(-1)!).toBeGreaterThan(positions[0]);
+  } finally { layer.dispose(); }
+});
