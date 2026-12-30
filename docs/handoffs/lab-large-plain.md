@@ -3,13 +3,22 @@
 Model Lab only, 30 December 2026. Nothing is placed in City, the strip or any bake. Branch
 `samsolomon/lab-large-plain`. No PR opened. All five buildings are built.
 
-**Duplicate: Salesforce Tower and Atlanta Plaza are one building. Keep this branch's `salesforce-tower`, after
-taking the measured roof heights from the other.** See the comparison below. Both are kept in their branches.
-The other four were not found on the other lab branches searched (`lab-towers-more`, `-office`, `-resi`,
-`lab-atlantic-rest` and the local `lab-*` worktrees). `lab-towers-more` has One Alliance Center, named below as
-next in line.
+**Duplicate settled: keep `salesforce-tower`** (coordinator, 30 December). `samsolomon/lab-towers-office` has
+modelled the same building as Atlanta Plaza; do not place both. The other four were not found on the other lab
+branches searched (`lab-towers-more`, `-office`, `-resi`, `lab-atlantic-rest` and the local `lab-*` worktrees).
+`lab-towers-more` has One Alliance Center, named below as next in line.
+
+**Since the comparison below:** the roof is lowered to the surveyed 126 m (plant still 130 m), and the south end
+now steps down in terraces: caps at 122, 118, 114, 110 and 106 m below the main roof. The aerial shows them
+([drone photo 04](https://salesforce-tower-atl-glide.floorplate.io/containers/assets/photos/exteriors/hero/salesforcetwr_drone_04_300ppi.jpg/d4a2d290fa8becfb25625426617024c0/salesforcetwr_drone_04_300ppi.jpg), leasing site, date not given): six
+sloped glass caps behind a west wall whose top stays one straight diagonal. Cap depth (1.2 m) is estimated, and
+the photo's projecting glass bays are not modelled.
+
+![The terraced south end](../log/lab-large-plain/salesforce-terraces.webp)
 
 ## Salesforce Tower or Atlanta Plaza
+
+Made before the roof and terrace change above; the table and picture show the earlier `salesforce-tower`.
 
 950 East Paces Ferry Road (OSM tags it 960), OSM way
 [536676279](https://www.openstreetmap.org/way/536676279). Compared with `samsolomon/lab-towers-office` at
@@ -102,11 +111,10 @@ Low and High are 2 draws each; a far form is 12 triangles and 1 draw.
 | `three-alliance` | [way 536711659](https://www.openstreetmap.org/way/536711659) | 68 x 38 m from Overture c6794f10 | 122, OSM | 482 | 1,768 | 12 | 2/2/1 |
 | `intercontinental` | [way 268403538](https://www.openstreetmap.org/way/268403538) | Esri aerial, by eye (Overture 84fbc1e8 for the survey) | 81.5, Overture | 760 | 2,480 | 12 | 2/2/1 |
 | `whitley` | [relation 7691476](https://www.openstreetmap.org/relation/7691476) | Podium is the Overture d901cfba outline; slab and wings from aerial | 85, Overture (OSM agrees) | 925 | 2,665 | 12 | 2/2/1 |
-| `salesforce-tower` | [way 536676279](https://www.openstreetmap.org/way/536676279) | Overture 37815827 outline | 130, OSM; roof 127 estimated | 307 | 609 | 12 | 2/2/1 |
+| `salesforce-tower` | [way 536676279](https://www.openstreetmap.org/way/536676279) | Overture 37815827 outline | 130, OSM; roof 126, USGS 3DEP 2018 | 372 | 762 | 12 | 2/2/1 |
 
 Bytes, Low / High: two-alliance 17,292 / 51,300; three-alliance 35,244 / 128,544; intercontinental 54,720 /
-179,280; whitley 68,502 / 196,542; salesforce-tower 21,258 / 41,166. Low totals 2,732 triangles (2,425 without
-the duplicate). The Whitley's Low is over the 60 KB ceiling the condo towers use. High is 2 to 3.7 times Low.
+179,280; whitley 68,502 / 196,542; salesforce-tower 25,800 / 50,220. Low totals 2,797 triangles. The Whitley's Low is over the 60 KB ceiling the condo towers use. High is 2 to 3.7 times Low.
 Walls use `curtainGlass` or `precast` from the material library. No textures. City program counts were not
 measured.
 
@@ -178,7 +186,8 @@ Every plan division, floor count used for window rows, colour and lamp position 
   (read from the aerial to a few metres). No hotel sign.
 - **The Whitley:** slab length, the 72 m north wing, tooth size, podium height 11 m (one height for the whole
   outline), curved wing and porte-cochère.
-- **Salesforce:** roof 127 m with plant to 130 m, south tip 105 m, skylight strips. No company sign.
+- **Salesforce:** where each terrace ends along the long side (5.4 m apart, as the office branch drew them),
+  cap depth, the 105 m south tip, plant outline. No company sign.
 
 The Whitley's and InterContinental's low wings are the least certain parts. Check all five compass facings
 and footprints again before any City placement.
@@ -192,7 +201,7 @@ and footprints again before any City placement.
 
 Five plain boxes in Buckhead now have shapes of their own in the Model Lab: Two Alliance Center's curved
 glass blade, Three Alliance's scattered tilted panels, the InterContinental's lit crown, the Whitley's
-saw-toothed brown slab and Salesforce Tower's sloped dark wedge. Together they cost 2,732 triangles on Low
+saw-toothed brown slab and Salesforce Tower's sloped dark wedge with its stepped glass end. Together they cost 2,797 triangles on Low
 and two draws each. The surprise was the names: the tallest "box" was Atlanta Plaza of 1986, and one of the
 largest was the old Buckhead Ritz-Carlton. A second-angle check caught the InterContinental's low wings
 placed about 19 m off, because they had been read from the aerial without moving them to the tower's centre.

@@ -5,43 +5,69 @@ import { farBlock } from './glass-kit';
 import { edges, faceAt, finishTower, patch, span, towerShell, underSlope, type Tower } from './tower-kit';
 
 // Salesforce Tower Atlanta (built 1986 as Atlanta Plaza), 950 East Paces Ferry Road. A dark banded
-// glass wedge whose flat roof slopes down to its south point. Metres east and south of the centre of
-// the Overture footprint (37815827), so it needs no turn. 130 m is OpenStreetMap's height, taken as
-// the top of the roof plant. No company sign is drawn.
+// glass wedge whose side walls slope straight down to the south point, with the glass south end
+// stepping down behind them. Metres east and south of the centre of the Overture footprint
+// (37815827), so it needs no turn. The 126 m roof and 4 m steps are from the 2018 USGS 3DEP survey
+// (read on lab-towers-office); 130 m, the top of the plant, is OpenStreetMap's height. The terraces
+// show in the leasing site's drone photos. No company sign is drawn.
 export const SALESFORCE_TOWER_HEIGHT = 130;
-const ROOF = 127, TIP = 105, SPRING = 0;
-const stone = '#5c595a', band = '#6d8199', silver = '#93acc4', frame = '#dfe5e8', roof = '#b9bdbe';
+const ROOF = 126, TIP = 105, CAP = 1.2;
+/** Where the roof starts to fall, in metres along the long side (south-south-east is positive). */
+const SPRING = 8, END = 35;
+/** The five steps below the main roof: where each ends along the long side, and its eave height. */
+const STEPS = [[13.4, 122], [18.8, 118], [24.2, 114], [29.6, 110], [END, 106]];
+const stone = '#5c595a', band = '#6d8199', silver = '#93acc4', frame = '#dfe5e8', roof = '#b9bdbe', slope = '#3f566e';
 
 // The Overture outline, wound clockwise seen from above.
 const PLAN: P2[] = ([[-9, -42.8], [-42.4, -22.5], [-1.4, 41.7], [9.2, 35.7], [18, 1.5], [15, -3.2], [10.5, -10.4]] as P2[]).reverse();
-/** Flat north of `SPRING`, then one plane down to the south point. */
-const topAt = (z: number) => z <= SPRING ? ROOF : ROOF - (z - SPRING) / (41.7 - SPRING) * (ROOF - TIP);
+/** Distance along the long side, which bears 147 degrees. */
+const along = ([x, z]: P2) => x * .539 + z * .842;
+/** The straight top of the dark walls: flat to the spring line, then one slope to the south point. */
+const topAt = (p: P2) => along(p) <= SPRING ? ROOF : ROOF - Math.min(1, (along(p) - SPRING) / (END - SPRING)) * (ROOF - TIP);
+/** The step a point of the south end stands in: its two ends along the long side and its eave. */
+function stepAt(u: number) {
+  const i = Math.max(0, STEPS.findIndex(([to]) => u <= to + .01));
+  return { from: i ? STEPS[i - 1][0] : SPRING, to: STEPS[i][0], eave: STEPS[i][1] };
+}
 
-/** The plan's edges, cut where the roof starts to fall, so each piece has a straight top. */
-function walls(): [P2, P2][] {
-  return edges(PLAN).flatMap(([a, b]): [P2, P2][] => {
-    if ((a[1] - SPRING) * (b[1] - SPRING) >= 0) return [[a, b]];
-    const s = (SPRING - a[1]) / (b[1] - a[1]), m: P2 = [a[0] + (b[0] - a[0]) * s, SPRING];
-    return [[a, m], [m, b]];
+/** The point of edge a-b at `u` along the long side. */
+function cut(a: P2, b: P2, u: number): P2 {
+  const s = (u - along(a)) / (along(b) - along(a));
+  return [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
+}
+/** Edge a-b split wherever it crosses one of `lines`, so each piece has a straight top. */
+function split(a: P2, b: P2, lines: number[]): [P2, P2][] {
+  const ua = along(a), ub = along(b);
+  const points = lines.filter(u => (ua - u) * (ub - u) < -.01).sort((p, q) => ub > ua ? p - q : q - p).map(u => cut(a, b, u));
+  return [a, ...points].map((p, i, all) => [p, all[i + 1] ?? b]);
+}
+/** The part of a plan with `along` between lo and hi. */
+function slice(lo: number, hi: number): P2[] {
+  const keep = (plan: P2[], u: number, sign: number) => plan.flatMap((a, i) => {
+    const b = plan[(i + 1) % plan.length], inA = sign * (along(a) - u) >= 0, inB = sign * (along(b) - u) >= 0;
+    return [...inA ? [a] : [], ...inA !== inB ? [cut(a, b, u)] : []];
   });
+  return keep(keep(PLAN, lo, 1), hi, -1);
 }
-/** The part of the outline on one side of the spring line. */
-function half(south: boolean): P2[] {
-  return walls().map(([a]) => a).filter(([, z]) => south ? z >= SPRING : z <= SPRING);
-}
-function cap(t: Tower, plan: P2[], color: string) {
-  const at = (i: number) => [plan[i][0], topAt(plan[i][1]), plan[i][1]];
+function cap(t: Tower, plan: P2[], height: (p: P2) => number, color: string) {
+  const at = (i: number) => [plan[i][0], height(plan[i]), plan[i][1]];
   for (const [a, b, c] of ShapeUtils.triangulateShape(plan.map(([x, z]) => new Vector2(x, z)), [])) t.body.tri(at(a), at(c), at(b), color);
 }
 
 export function createSalesforceTower(low: boolean) {
   const t = towerShell('lab:salesforce-tower', 'Salesforce Tower', PLAN, 950);
-  const faces = walls();
   const floor = 3.7, step = low ? floor * 2 : floor;
-  for (const face of faces) {
-    const [a, b] = face, top0 = topAt(a[1]), top1 = topAt(b[1]);
-    // The end that faces south-east is the brighter curtain wall; the rest is banded dark glass.
+  // The end that faces south-east is the brighter curtain wall; the rest is banded dark glass.
+  const faces = edges(PLAN).flatMap(([a, b]) => {
     const bright = b[0] + a[0] > -8 && a[1] + b[1] > -6;
+    return split(a, b, bright ? [SPRING, ...STEPS.map(([to]) => to)] : [SPRING]).map(face => ({ face, bright }));
+  });
+  for (const { face, bright } of faces) {
+    const [a, b] = face, mid = (along(a) + along(b)) / 2;
+    // Under a terrace the wall follows that step's sloped cap; elsewhere it follows the straight top.
+    const { from, to, eave } = stepAt(mid);
+    const top = (p: P2) => bright && mid > SPRING ? eave + CAP * (to - along(p)) / (to - from) : topAt(p);
+    const top0 = top(a), top1 = top(b);
     const colour = bright ? silver : stone;
     t.paint(surfaces.curtainGlass({ mullion: bright ? 1.6 : 2.4, floor }), () =>
       t.body.quad(faceAt(face, 0, -.5), faceAt(face, 0, top0), faceAt(face, 1, top1), faceAt(face, 1, -.5), colour));
@@ -59,18 +85,19 @@ export function createSalesforceTower(low: boolean) {
     }
     if (bright) for (let i = 0; i < cols; i += 1) patch(t, face, (i + .4) / cols, (i + .6) / cols, Math.min(top0, top1) - 4, Math.min(top0, top1) - 3.3, .14, silver, true);
   }
-  cap(t, half(false), roof);
-  cap(t, half(true), '#7f97ad');
-  // Strips of skylight stepping down the sloped roof, and the plant on the flat one.
-  if (!low) for (let z = 5; z < 30; z += 6) {
-    // Each strip stops 2.5 m inside the west and east edges of the sloped roof.
-    const west = -42.4 + 41 * (z + 22.5) / 64.2 + 4, east = 18 - 8.8 * (z - 1.5) / 34.2 - 2.5;
-    const at = (x: number, pz: number) => [x, topAt(pz) + .25, pz];
-    t.body.quad(at(west, z), at(west + 1.6, z + 2.6), at(east, z + 2.6), at(east, z), '#b9d4ea');
+  cap(t, slice(-99, SPRING), () => ROOF, roof);
+  // The terraces: a sloped dark glass cap on each step, and the glass riser behind it.
+  let above = ROOF;
+  for (const [to, eave] of STEPS) {
+    const { from } = stepAt(to), plan = slice(from, to);
+    cap(t, plan, p => eave + CAP * (to - along(p)) / (to - from), slope);
+    const [a, b] = plan.filter(p => Math.abs(along(p) - from) < .01).sort((p, q) => p[0] - q[0]);
+    t.body.quad([a[0], eave + CAP, a[1]], [a[0], above, a[1]], [b[0], above, b[1]], [b[0], eave + CAP, b[1]], silver);
+    above = eave;
   }
   t.prism([[-18, -28], [2, -30], [6, -12], [-12, -10]], ROOF - .1, SALESFORCE_TOWER_HEIGHT, '#cfd2d2', roof);
   // The white entrance wall at the foot of the south end.
-  const entry = faces.find(([a, b]) => a[1] + b[1] > 60) ?? faces[0];
+  const entry = edges(PLAN).find(([a, b]) => a[1] + b[1] > 60)!;
   patch(t, entry, 0, 1, -.3, 9, .5, '#e8e6e0');
   patch(t, entry, .15, .85, .2, 6, .6, '#8b98a3', true);
   return finishTower(t, '#e9e6d8', .72);

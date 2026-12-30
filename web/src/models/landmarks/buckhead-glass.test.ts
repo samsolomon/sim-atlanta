@@ -13,7 +13,7 @@ const BUILDINGS: [LandmarkKind, number, number, number][] = [
   ['three-alliance', THREE_ALLIANCE_HEIGHT, 482, 1768],
   ['intercontinental', INTERCONTINENTAL_HEIGHT, 760, 2480],
   ['whitley', WHITLEY_HEIGHT, 925, 2665],
-  ['salesforce-tower', SALESFORCE_TOWER_HEIGHT, 307, 609],
+  ['salesforce-tower', SALESFORCE_TOWER_HEIGHT, 372, 762],
 ];
 
 describe.each(BUILDINGS)('%s in the Model Lab', (id, height, lowTriangles, highTriangles) => {
