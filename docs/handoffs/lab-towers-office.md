@@ -10,12 +10,12 @@ its own ([resurgens.md](resurgens.md)). I found no custom handling for the other
 
 ## Cost
 
-Counts from `createLandmarkScene` (`measureLandmark`). Each tower is two draws: body and lit panes.
+Counts from `createLandmarkScene` (`measureLandmark`). Draws are body and lit panes, plus Tower Place's strips.
 
 | Tower | Low tris | High tris | Draws | Low bytes | High bytes |
 |---|---:|---:|---:|---:|---:|
 | Atlanta Plaza | 1,078 | 2,636 | 2 | 58,212 | 142,344 |
-| Tower Place 100 | 592 | 1,338 | 2 | 31,968 | 72,252 |
+| Tower Place 100 | 592 | 1,338 | 3 (1 batched) | 31,968 | 72,252 |
 | Monarch Tower | 1,101 | 3,061 | 2 | 59,454 | 223,398 |
 | Resurgens Plaza | 824 | 2,628 | 2 | 44,496 | 190,104 |
 
@@ -29,8 +29,13 @@ What Low gave up to get there (Monarch was 84,990 bytes, Resurgens 96,672):
 - Resurgens, about a further 28 KB: each parking level is one long opening instead of bay-by-bay openings.
 - Monarch, about 1 KB: the crown colonnade has its four corner piers, not ten.
 
-**Before any placement:** Tower Place's green strips use a small shader hook on its lamp material, so that
-material would be left out of City's static batch. Price that, and the program count for the stucco paint.
+**Tower Place's green strips work in City's static batch.** They are their own mesh with a green emissive
+colour and no shader hook. A test runs `batchLandmarks` on the tower at both tiers: body, warm lamps and
+strips merge into one lit-wall draw, by day and by night, with nothing skipped. The Lab does not batch, so it
+shows **three draws** for this tower. Not tried in City itself: the strips take one of the 24 glow runs that a
+cell's lit-wall group allows (`FACADE_GLOW_RUNS`), so a crowded cell could overflow into extra draws.
+
+**Before any placement:** check the program count for the stucco paint, and that run limit.
 
 ## Heights
 
@@ -130,7 +135,7 @@ Four more Buckhead towers moved from plain boxes to Lab models, and the laser su
 time, a stair that the map outline draws as one diagonal. They also showed that the map way actually named
 "Atlanta Plaza" is only about 8 m tall; the 32-floor tower is filed under its tenant's name. Tower Place 100
 had the other surprise: by day it is an eight-sided glass prism, but night photos show green lines running up
-it. All four cost 592 to 1,101 triangles on Low and 1,338 to 3,061 on High, two draws each.
+it. All four cost 592 to 1,101 triangles on Low and 1,338 to 3,061 on High.
 
 ## Checks
 

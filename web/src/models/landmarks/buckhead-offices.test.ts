@@ -1,4 +1,5 @@
-import { Box3, Mesh, MeshLambertMaterial, Raycaster, Vector3 } from 'three';
+import { Box3, Group, Material, Mesh, MeshLambertMaterial, Raycaster, Vector3 } from 'three';
+import { batchLandmarks } from '../../materials/landmark-batch';
 import { describe, expect, it } from 'vitest';
 import { createLandmarkScene, type LandmarkKind } from '../landmark-scene';
 import { ATLANTA_PLAZA_HEIGHT, ATLANTA_PLAZA_STEPS, MONARCH_HEIGHT, RESURGENS_HEIGHT, TOWER_PLACE_HEIGHT,
@@ -10,12 +11,12 @@ const TOWERS: [LandmarkKind, number][] = [
 ];
 
 describe.each(TOWERS)('%s in the Model Lab', (id, height) => {
-  it('keeps its height, two draws and the tier budgets', () => {
+  it('keeps its height, draws and the tier budgets', () => {
     const low = createLandmarkScene(id, true), high = createLandmarkScene(id, false);
     console.log(`${id}: low ${low.triangles} tris ${low.bytes} B, high ${high.triangles} tris ${high.bytes} B`);
     for (const model of [low, high]) {
       expect(new Box3().setFromObject(model.group).max.y).toBeCloseTo(height, 1);
-      expect(model.draws).toBe(2);
+      expect(model.draws).toBe(id === 'tower-place-100' ? 3 : 2);
     }
     expect(low.triangles).toBeLessThanOrEqual(1_500);
     // The ceiling the condominium towers keep (towers.test.ts).
@@ -53,17 +54,21 @@ describe('the office towers as measured', () => {
     expect(roofAt(-35, 15)).toBeCloseTo(126, 1);
   });
 
-  it('lights Tower Place’s vertical strips green without adding a draw', () => {
-    const model = createLandmarkScene('tower-place-100', true);
-    const lamps = model.group.children[1] as Mesh;
-    const material = lamps.material as MeshLambertMaterial;
-    const count = material.userData.greenVertices as number;
-    // 4 flat faces x 3 strips and 4 long faces x 4 strips, two triangles each.
-    expect(count).toBe(28 * 6);
-    const at = lamps.geometry.getAttribute('position');
-    for (let i = 0; i < count; i++) expect(at.getY(i)).toBeGreaterThanOrEqual(24);
-    expect(model.draws).toBe(2);
-    model.dispose();
+  it.each([true, false])('keeps Tower Place’s green strips in City’s static batch (low: %s)', low => {
+    const model = createLandmarkScene('tower-place-100', low);
+    const strips = model.group.children[2] as Mesh;
+    const material = strips.material as MeshLambertMaterial;
+    // 4 flat faces x 3 strips and 4 long faces x 4 strips, two triangles each, and no shader hook.
+    expect(strips.geometry.getAttribute('position').count).toBe(28 * 6);
+    expect(material.onBeforeCompile).toBe(Material.prototype.onBeforeCompile);
+    model.setNight(1);
+    expect(material.emissive.g).toBeGreaterThan(material.emissive.r * 5);
+    expect(material.emissiveIntensity).toBeGreaterThan(0);
+
+    const container = new Group().add(model.group);
+    const { stats } = batchLandmarks([{ group: model.group, setNight: model.setNight }], container, { syncFar: true });
+    // Body, warm lamps and green strips: one draw by day and by night.
+    expect(stats).toMatchObject({ merged: 3, litWalls: 1, dayDraws: 1, nightDraws: 1, skipped: {} });
   });
 
   it('cuts Tower Place’s long faces into teeth on High only', () => {

@@ -72,24 +72,6 @@ export function createAtlantaPlaza(low: boolean) {
 }
 
 // ---------------------------------------------------------------- Tower Place 100
-/**
- * Lights the first `count` lamp vertices green, like the tower's vertical light strips at night.
- * One lamp material glows one colour, so this is a small shader hook (as Buckhead Grand's frame).
- * A hooked material is left out of City's static batch: placing this tower would need that priced.
- */
-function greenStrips(material: MeshLambertMaterial, count: number) {
-  material.userData.greenVertices = count;
-  material.onBeforeCompile = shader => {
-    shader.uniforms.uGreenVertices = { value: count };
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform int uGreenVertices;\nvarying float vGreen;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGreen = gl_VertexID < uGreenVertices ? 1.0 : 0.0;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vGreen;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vGreen > .5) totalEmissiveRadiance = vec3(.12, 1.25, .45) * totalEmissiveRadiance.g;');
-  };
-}
-
 const TP = { roof: 114, glass: '#6d909f', mullion: '#c2d0d3', cap: '#6b7a80', slot: '#182a35' };
 /** Clockwise from the north corner. Even edges are the long saw-toothed faces, odd ones the flat ones. */
 export const TOWER_PLACE_PLAN: P2[] = [
@@ -116,13 +98,6 @@ export function createTowerPlace(low: boolean) {
   const { roof, glass, mullion, cap, slot } = TP;
   const t = towerShell('lab:tower-place-100', 'Tower Place 100', TOWER_PLACE_PLAN, 100);
   const plan = towerPlacePlan(low);
-  // The green strips are drawn first, so the hook can pick them out by vertex number.
-  edges(TOWER_PLACE_PLAN).forEach((face, i) => {
-    for (const s of i % 2 ? [.02, .5, .98] : [.02, .34, .66, .98]) {
-      patch(t, face, s - .3 / span(face), s + .3 / span(face), 24, roof - .3, .24, mullion, true);
-    }
-  });
-  const greenVertices = t.lights.pos.length / 3;
   t.prism(plan, 0, roof, glass, cap);
   edges(TOWER_PLACE_PLAN).forEach((face, i) => {
     if (i % 2) curtain(t, face, 7, roof - 2, 3.8, 3.7, low, glass, mullion, .2);
@@ -148,9 +123,35 @@ export function createTowerPlace(low: boolean) {
     t.prism(rectangle(x - .18, z - .18, x + .18, z + .18), 120.9, top, '#c8cccd', '#c8cccd');
   }
   for (const face of edges(TOWER_PLACE_PLAN)) patch(t, face, .06, .94, .6, 5.6, .18, '#6a8a98', true);
-  const model = finishTower(t, '#f4dcb0', .5);
-  greenStrips((model.group.children[1] as Mesh).material as MeshLambertMaterial, greenVertices);
-  return model;
+  return withGreenStrips(finishTower(t, '#f4dcb0', .5));
+}
+
+/**
+ * The vertical green lights of the night photographs, as their own mesh with its own emissive colour
+ * and no shader hook. City's static batch merges it with the body and lamps into one lit-wall draw;
+ * the Lab, which does not batch, draws it as a third.
+ */
+function withGreenStrips(model: ReturnType<typeof finishTower>) {
+  const s = towerShell('lab:tower-place-100-strips', 'Tower Place 100 strips', TOWER_PLACE_PLAN, 100);
+  edges(TOWER_PLACE_PLAN).forEach((face, i) => {
+    for (const at of i % 2 ? [.02, .5, .98] : [.02, .34, .66, .98]) {
+      patch(s, face, at - .3 / span(face), at + .3 / span(face), 24, TP.roof - .3, .24, TP.mullion, true);
+    }
+  });
+  const [body, strips] = finishTower(s, '#000000', 0).group.children as Mesh[];
+  body.geometry.dispose();
+  (body.material as MeshLambertMaterial).dispose();
+  const material = strips.material as MeshLambertMaterial;
+  // The warm lamps' brightness, turned green.
+  material.emissive.setRGB(.086, .895, .322);
+  model.group.add(strips);
+  return {
+    ...model,
+    setNight(night: number) {
+      model.setNight(night);
+      material.emissiveIntensity = night * .5;
+    },
+  };
 }
 
 // ---------------------------------------------------------------- Monarch Tower
