@@ -70,3 +70,22 @@ The host fleet can outlive its deck while the next fleet waits for the camera to
 Keep publication gated for the far form as well as the missing strip deck. At `600,-5800,60,50,1500` the test point (1920, −55, −6410) projects above the frame at normalised y 1.876. At `600,-5800,64,73,1900` it projects inside at 0.819. East S1's distant viaduct is visible, but the rejoined fleet has no host slots on it. At this range the strip cars also fade away. The host opacity fix cannot restore slots absent from the deal. Check for continuous distant traffic before enabling the experiment.
 
 With East S1 mounted, `3100,-5900,-67,73,1850` submitted a host sedan and box truck at full opacity plus one strip sedan at 0.55. These noon camera checks use b602e6817. The separate no-deck guard at eb820d64e passed 22 focused tests and the type check. Both the original and revised Lenox tables reproduce the same four freeway paths.
+
+## Shared High draws on Bake 2
+
+The camera experiment at `02762f39a` combines PR 5 and mainline traffic. The original 13-draw ticket projected 221 draws at the spring R16 return. With PR 5 in the comparison, separate fleets need nine arterial draws including two for signals, plus five freeway draws. Within each fleet the remaining body types have different geometry buffers. Both separate-fleet returns requested 112 + 110 = 222 draws and were refused. The 96 programs observed before refusal exclude the unmounted row.
+
+Option B deals 302 arterial and 27 mainline slots independently, then shares the near and distant sedan and compact SUV batches. Pickups and trucks keep their shapes. No staging delay is needed. The street reservation at the return is 10 draws, 72,000 triangles and 3,145,728 bytes. The sharp allowance remains 40 draws.
+
+High at 1440 × 900, from (1000, −6900) to (1000, −6400), tilt 53°, distance 540 m. Spring uses 2027-03-30T18:02:22Z and winter uses 2026-12-25T01:03:23Z. Peaks include admission and staging.
+
+| Return | Peak draws | Programs | Ledger triangles | Ledger bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Spring R16 | 218 | 98 | 2,521,300 | 199,975,464 |
+| Winter R16 | 218 | 98 | 2,376,380 | 199,975,464 |
+| Spring East S1/S2 | 186 | 97 | 1,954,948 | 180,996,846 |
+| Winter East S1/S2 | 185 | 97 | 1,926,380 | 180,935,438 |
+
+Both R16 returns settled at 210 draws. Keep the two spare peak draws in reserve. The East checks validate S1 and S2 separately from the R16 route. They do not admit R16 simultaneously with both east areas.
+
+The type check, 31 focused tests and strip-off scan passed (44 outputs, zero leaks). No new startup imports or JSON. The app build warned that both downtown street bakes were stale. Refresh them before release. Keep publication off pending the combined runs with and without freeway traffic, review and the distant East S1 slot fix. Low remains off.
