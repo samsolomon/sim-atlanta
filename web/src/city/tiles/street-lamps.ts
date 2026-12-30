@@ -17,7 +17,7 @@ import spots from './street-spots.json';
  */
 type Lamp = readonly [number, number, number];
 type Head = readonly [number, number, number, number];
-export type TrafficHeads = ReadonlyMap<string,readonly {heading:number; key:string; axis:0|1}[]>;
+export type TrafficHeads = ReadonlyMap<string,readonly {heading:number; key:string; axis:0|1; protected?:boolean}[]>;
 export interface StreetSpots {
   lamps: Lamp[];
   signals: { key: string; heads: Head[] }[];
@@ -185,7 +185,9 @@ export class StreetLamps {
         // Same 45 degree approach tolerance as the scenery generator.
         // A crossing street without a traffic lane keeps its own lantern.
         const angle = (a:number) => Math.abs((a-head[2]+540)%360-180);
-        if (group.some(h => angle(h.heading)<45)) return [];
+        // A protected clock assigns every green to a specific arm. No spare
+        // scenery face can safely run on the generic two-axis cycle.
+        if (group.some(h => h.protected || angle(h.heading)<45)) return [];
         const ref = group[0];
         const axis = angle(ref.heading)>135 ? ref.axis : 1-ref.axis;
         return [{head, key:ref.key, axis}];

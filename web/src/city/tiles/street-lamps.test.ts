@@ -173,3 +173,20 @@ it.each(['2085,-9451','2179,-8618'])('keeps the uncovered side street at %s',key
     } finally { street.dispose(); }
   }
 });
+
+it('withdraws the spare 74° West Paces head while the four-arm clock owns the junction',()=>{
+  const key='1082,-9509';
+  const plan=groundPlan('high',{target:()=>({x:1082,z:-9509}),height:()=>0,revision:()=>0});
+  const head=spots.signals.find(c=>c.key===key)!.heads.find(h=>h[2]===74)!;
+  expect(head.slice(0,2)).toEqual([1109.5,-9511.4]);
+  const street=new StreetLamps('high',new MeshLambertMaterial(),new Map([['flat',{groundAt:()=>0}]]),
+    {lamps:[],signals:[{key,heads:[head as [number,number,number,number]]}]});
+  try {
+    street.excludeTrafficHeads(controlledSpots(plan.courses));
+    street.update(1082,-9509,0);
+    expect(triangles(street)).toBe(0);
+    street.excludeTrafficHeads(new Map());
+    street.update(1082,-9509,0);
+    expect(triangles(street)).toBe(24);
+  } finally { street.dispose(); }
+});

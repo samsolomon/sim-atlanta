@@ -213,14 +213,14 @@ export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'targe
 // The scenery generator clusters a few wide junctions at different centres.
 // These six aliases are the only non-identical matches on the pinned map.
 export function controlledSpots(courses: readonly TrafficCourse[]) {
-  const heads = new Map<string,{ heading: number; key: string; axis: 0 | 1 }[]>();
-  for (const c of courses) for (const { key, axis, s } of c.signals ?? []) {
+  const heads = new Map<string,{ heading: number; key: string; axis: 0 | 1; protected: boolean }[]>();
+  for (const c of courses) for (const { key, axis, s, clock } of c.signals ?? []) {
     const p = c.line.at(s);
     // The lantern faces back towards the driver. Use the same +z reference
     // as strip_street_spots.py and the traffic mast's rotation.
     const heading = (Math.atan2(-p.dx,-p.dz) * 180 / Math.PI + 360) % 360;
     const group = heads.get(key) ?? [];
-    group.push({heading,key,axis});
+    group.push({heading,key,axis,protected:!!clock});
     heads.set(key,group);
   }
   for (const [key,spot] of [

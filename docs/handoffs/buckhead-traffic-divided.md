@@ -121,3 +121,13 @@ I opened these matched 1920 × 1080 captures at full size. The new red head is j
 | 21:00:00 | [Night](../log/buckhead-through/east-paces-before-night.webp) | [Night](../log/buckhead-through/east-paces-after-night.webp) |
 
 TypeScript and 112 focused tests passed. Both production signal tables and the sampled outputs still matched main byte for byte. The strip-off scan found zero leaks in 44 outputs.
+
+## Round 2 review, West Paces
+
+The spare 74° scenery head at (1109.5, −9511.4) ran a two-axis cycle alongside the four protected arms. While a protected controller has seated heads, it now owns the whole junction. Removing the traffic layer restores the scenery. Ordinary two-axis junctions still keep uncovered side streets.
+
+At High camera `1082,-9509,30,50,220`, I stepped both mounted signal layers once per second from 12:09:00 through 12:10:23 Atlanta time on December 29. The spare head and a traffic head were green together at seconds 22–33 and 43–54 before the fix, zero times after. The four traffic heads matched at all 84 samples, including 20 seconds of all-red.
+
+The [before](../log/buckhead-through/west-paces-cycle-before.webp) and [after](../log/buckhead-through/west-paces-cycle-after.webp) frames at 12:09:24 both settled at 36 draws and 96 programs. The camera sees the back of the removed mast against the red wall at upper right. The overlap reading comes from the browser lamp states. During loading the counts varied, so I compared settled frames.
+
+The new test drew 24 unwanted triangles on the previous code. TypeScript and 113 focused tests passed after the fix. The strip-off scan found zero leaks in 44 outputs. All 33 JavaScript chunks matched the baseline after normalizing file hashes and the bake fingerprint. The sampled Midtown and Downtown signal outputs matched byte for byte.
