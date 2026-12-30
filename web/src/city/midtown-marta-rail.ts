@@ -321,20 +321,27 @@ export function* createNorthLineSteps(
   let batches: import('./tiles/north-batches').NorthBatches | undefined;
   let through: ReturnType<typeof northWay> | undefined;
   let turnback: ReturnType<typeof northTurnback> | undefined;
+  // The strip can also open after Brookwood has mounted.
   function connect(way: ReturnType<typeof northWay>, mounted: boolean, distances?: (path:string,stop:string)=>number[]) {
-    if ((!__CITY_STRIP__ && import.meta.env.MODE !== 'test') || through) return;
+    if (__CITY_STRIP__ || import.meta.env.MODE === 'test') runSync(prepareConnection(way, distances))?.(mounted);
+  }
+  // Project while the row is detached. Only the mount may change the shared
+  // strip mesh, clipping planes or the paths sampled by the train clock.
+  function* prepareConnection(way: ReturnType<typeof northWay>, distances?: (path:string,stop:string)=>number[]) {
+    if (through) return;
     // Preserve the existing R16 timetable anchors. The dense surveyed
     // profile contains repeated nearest-shape projections on tight bends.
     const r16 = northLineTracks(axes.map(run => ({ name: run.name, pts: run.pts as P2[] })), -6500);
     const joined=lines.map((line,i)=>new Line([...line.pts,...r16[i].pts.slice(1),...way.mains[i].pts.slice(1)]));
-    const runs=northLinePaths(rf,origin,joined);
+    const runs = yield* northLinePathsSteps(rf, origin, joined);
+    yield 'north through paths';
     for (const route of service) for (const dir of [-1,1]) {
       if (![...runs.values()].some(r=>r.route===route && r.dir===dir)) throw Error('No North Line through path');
     }
     for (const [id,run] of way.shortTurns(rf,origin,joined)) runs.set(id,run);
     if (distances) for (const [id,run] of runs) run.berths=way.stationBerths(id,run,distances);
     for (const [id,run] of stationPaths) if (!runs.has(id)) runs.set(id,run);
-    if (distances) turnback = northTurnback(way.roads, joined, way.clipZ, (call, count) => {
+    const nextTurnback = distances && northTurnback(way.roads, joined, way.clipZ, (call, count) => {
       const run = runs.get(call.pathId);
       if (!run?.berths?.some(b => b.stopS === call.s)) return;
       const pitch = CAR_LENGTH + CAR_GAP;
@@ -349,29 +356,33 @@ export function* createNorthLineSteps(
       }
       return { line: run.line, dir: run.dir, along: place.along, berthOffsets };
     }, origin);
-    through=way;
-    batches=new way.NorthBatches(way.mesh,darkness,planes.get(lines[0])!,way.tier==='low');
-    way.setR16(mounted);
-    joined.forEach((line,i)=>{
-      const clip=planes.get(lines[i])!;
-      clip[1].constant=-way.clipZ;
-      planes.set(line,clip);
-      for (const [x,z] of line.pts) {
-        bounds.maxX=Math.max(bounds.maxX,x+60);
-        bounds.minZ=Math.min(bounds.minZ,z);
-      }
-    });
-    paths=runs;
-    current=joined;
-    height=(line,s)=>{
-      const i=joined.indexOf(line);
-      if(i<0) return stationHeight(line,s);
-      if(s<=lines[i].length) return stationHeight(lines[i],s);
-      const along=s-lines[i].length;
-      if (along<=r16[i].length) return extensions[i].at(along);
-      return way.bed(line.at(s).z,i===0);
+    return (mounted: boolean) => {
+      if (through) return;
+      turnback = nextTurnback;
+      through=way;
+      batches=new way.NorthBatches(way.mesh,darkness,planes.get(lines[0])!,way.tier==='low');
+      way.setR16(mounted);
+      joined.forEach((line,i)=>{
+        const clip=planes.get(lines[i])!;
+        clip[1].constant=-way.clipZ;
+        planes.set(line,clip);
+        for (const [x,z] of line.pts) {
+          bounds.maxX=Math.max(bounds.maxX,x+60);
+          bounds.minZ=Math.min(bounds.minZ,z);
+        }
+      });
+      paths=runs;
+      current=joined;
+      height=(line,s)=>{
+        const i=joined.indexOf(line);
+        if(i<0) return stationHeight(line,s);
+        if(s<=lines[i].length) return stationHeight(lines[i],s);
+        const along=s-lines[i].length;
+        if (along<=r16[i].length) return extensions[i].at(along);
+        return way.bed(line.at(s).z,i===0);
+      };
+      tops = new RailTops();
     };
-    tops = new RailTops();
   }
   // Keep the live line at the Station until City publishes the whole row.
   function* prepareExtension(addedRails: THREE.Mesh) {
@@ -581,6 +592,8 @@ export function* createNorthLineSteps(
   // `height` takes the current lines (joined once the row north extends them): map the originals.
   let current: Line[] = lines;
   const mouth = { lines, y: (line: Line, s: number) => height(current[lines.indexOf(line)] ?? line, s) };
-  const api = Object.assign(update, { getBatches: () => batches, turnbacks: (days: TurnbackDay[]) => turnback?.sample(days), connect, extend, prepareExtension, retract, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
+  const api = Object.assign(update, { getBatches: () => batches, turnbacks: (days: TurnbackDay[]) => turnback?.sample(days), connect,
+    ...(__CITY_STRIP__ || import.meta.env.MODE === 'test' ? { prepareConnection } : {}),
+    extend, prepareExtension, retract, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
   return api;
 }

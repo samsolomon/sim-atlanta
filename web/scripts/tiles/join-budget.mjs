@@ -94,6 +94,19 @@ async function run(tier,time,west) {
       window.joinSample = {frameTriangles:0,heapPeak:0,programs:0,upgrades:0,bytes:0,triangles:0,draws:0};
       function sampleJoin() {
         const s = window.joinSample, t = window.stripTest, r = t?.bridge?.runtime;
+        // On the west return the way is ready before Brookwood. Observe real
+        // projection and publication across City's detached-row boundary.
+        const way = t?.bridge?.way;
+        if (${west} && way && !s.connection) {
+          const events = s.connection = [];
+          for (const key of ['shortTurns', 'setR16']) {
+            const original = way[key];
+            way[key] = function (...args) {
+              events.push([key, t.mosaic.patches.has('brookwood-station')]);
+              return original.apply(this, args);
+            };
+          }
+        }
         s.heapPeak = Math.max(s.heapPeak,performance.memory.usedJSHeapSize);
         if (t) s.programs = Math.max(s.programs,t.renderer.info.programs.length);
         if (r) {
@@ -135,6 +148,8 @@ async function run(tier,time,west) {
     // from navigation so this never discards a cold allocation peak.
     await sleep(3600);
     const sample = await evaluate('joinSample');
+    if (west) assert.deepEqual(sample.connection?.slice(0,2),
+      [['shortTurns',false],['setR16',true]], 'project before Brookwood publishes and attach at mount');
     await send('HeapProfiler.enable');
     await send('HeapProfiler.collectGarbage');
     const heapAfterGc = await evaluate('performance.memory.usedJSHeapSize');
