@@ -79,6 +79,13 @@ class Lanes(unittest.TestCase):
             for end in ('starts', 'stops'):
                 self.assertEqual(v.get(end) == 'edge', end+'Heading' in v, v['id'])
 
+    def test_the_lanes_are_those_of_table_90f6eefd(self):
+        # The traffic owner checks a table once. A later one that only names a newer road pack must hold the same 349 lanes.
+        lanes = json.loads((HERE/'lane-table.json').read_text())['lanes']
+        self.assertEqual(len(lanes), 349)
+        self.assertEqual(hashlib.sha256(json.dumps(lanes, sort_keys=True, separators=(',', ':')).encode()).hexdigest(),
+                         '41ef2476a3cf2dd3404492225eb0e6ef0658d2b98778f0c260e90dd63a453aa3')
+
     def test_low_mask(self):
         mask = {v['id']: v for v in json.loads((HERE/'low-i85-mask.json').read_text())['lanes']}
         self.assertEqual(set(mask), {k for k, v in self.lanes.items() if v['road'] == 'I-85' and v['kind'] == 'main'})
