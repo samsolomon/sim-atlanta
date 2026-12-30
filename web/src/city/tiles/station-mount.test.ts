@@ -163,8 +163,14 @@ it.each(['low', 'high'] as const)('lights the %s platforms and entrances without
       expect(gains(glazing).length).toBeGreaterThan(0);
       if (form === 'near') {
         const paving = gains(id === 'buckhead' ? '#c9c3b6' : '#d8d1c2');
-        expect(Math.max(...paving)).toBeGreaterThan(7);
-        expect(Math.min(...paving)).toBeLessThan(2);
+        if (id === 'buckhead') {
+          expect(Math.max(...paving)).toBeCloseTo(5.06, 2);
+          expect(Math.min(...paving)).toBeGreaterThan(1.7);
+          expect(Math.min(...paving)).toBeLessThan(3);
+        } else {
+          expect(Math.max(...paving)).toBeGreaterThan(7);
+          expect(Math.min(...paving)).toBeLessThan(2);
+        }
         expect(Math.max(...gains('#fff0cf'))).toBe(60);
       }
     } finally {

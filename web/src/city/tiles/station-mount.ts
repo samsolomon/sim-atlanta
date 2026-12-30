@@ -53,7 +53,11 @@ export function stationGeometry(id: SiteId, form: 'near' | 'far', tier: Tier) {
       // glazed entrances. Preserve their falloff and leave fixture heads alone.
       const gain = gains[i];
       const extra = Math.min(4 * gain, 24) * Math.max(0, 1 - gain / 40);
-      light.push(vertices, tint.r, tint.g, tint.b, gain + extra);
+      // The lamps under the Buckhead roof overlap. Keep a low wash
+      // between them and limit the peak before the blue night grade.
+      const platform = id === 'buckhead' && form === 'near' &&
+        (paint === '#c99a86' || paint === '#c9c3b6' || paint === '#e4e0d2');
+      light.push(vertices, tint.r, tint.g, tint.b, platform ? 1.7 + 1.6 * gain : gain + extra);
     }
     vertices++;
   });
@@ -133,8 +137,10 @@ export function stationMount(id: SiteId, root: Object3D, index: BufferAttribute,
               const { lamps } = built;
               for (let i = 0; i < lamps.length; i += 5) {
                 const gain = level * lamps[i + 4];
+                const warm = id === 'buckhead' && lamps[i + 4] <= 5.1;
                 colour.setXYZ(lamps[i], lamps[i + 1] * (1 + 2.3 * gain),
-                  lamps[i + 2] * (1 + 1.55 * gain), lamps[i + 3] * (1 + .72 * gain));
+                  lamps[i + 2] * (1 + (warm ? 1.4 : 1.55) * gain),
+                  lamps[i + 3] * (1 + (warm ? .48 : .72) * gain));
               }
               colour.clearUpdateRanges();
               colour.addUpdateRange(0, colour.array.length);
