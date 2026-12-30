@@ -49,13 +49,14 @@ gives 117.6 m and 122 m, which are used. Two's curved blade tops out at 125 m.
 | Model (`/models.html?v=`) | Low triangles / bytes | High triangles / bytes |
 | --- | --- | --- |
 | `two-alliance` | 258 / 17,292 | 798 / 51,300 |
-| `three-alliance` | 274 / 20,076 | 2,424 / 179,712 |
+| `three-alliance` | 482 / 35,244 | 1,768 / 128,544 |
 | `intercontinental` | 760 / 54,720 | 2,480 / 179,280 |
 | `whitley` | 925 / 68,502 | 2,665 / 196,542 |
 | `salesforce-tower` | 307 / 21,258 | 609 / 41,166 |
 
-Low totals 2,524 triangles. The Whitley's Low is 68.5 KB, over the 60 KB ceiling the condo towers use. Each
-has a far form (`…Far()`, the shared 12-triangle box, one draw) with no Lab view. Walls use `curtainGlass`
+Low totals 2,732 triangles (2,425 without the duplicate Salesforce Tower). The Whitley's Low is 68.5 KB, over the 60 KB ceiling the condo towers use. Each
+has a far form (`…Far()`, the shared 12-triangle box turned and sized to the tower, one draw) with no Lab view.
+High is 2 to 3.7 times Low. Walls use `curtainGlass`
 or `precast` from the material library. No textures. City program counts were not measured.
 
 ## Stills
@@ -117,11 +118,12 @@ and footprints again before any City placement.
 
 Five plain boxes in Buckhead now have shapes of their own in the Model Lab: Two Alliance Center's curved
 glass blade, Three Alliance's scattered tilted panels, the InterContinental's lit crown, the Whitley's
-saw-toothed brown slab and Salesforce Tower's sloped dark wedge. Together they cost 2,524 triangles on Low
+saw-toothed brown slab and Salesforce Tower's sloped dark wedge. Together they cost 2,732 triangles on Low
 and two draws each. The surprise was the names: the tallest "box" was Atlanta Plaza of 1986, and one of the
 largest was the old Buckhead Ritz-Carlton. A second-angle check caught the InterContinental's low wings
 placed about 19 m off, because they had been read from the aerial without moving them to the tower's centre.
 
 ## Checks
 
-`cd web && npx vitest run src/models` (225 passed) and `npx tsc --noEmit`.
+`cd web && npx vitest run src/models` (225 passed) and `npx tsc --noEmit`, on the final code through the
+Studio lock. Earlier stills and test runs today were short runs not registered with the lock.
