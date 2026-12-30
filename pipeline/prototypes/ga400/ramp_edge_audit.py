@@ -3,8 +3,10 @@
 Run with the same plain packet and world as ramp_links.py.
 """
 import argparse
+import base64
 import gzip
 import json
+from pathlib import Path
 
 import numpy as np
 from shapely.geometry import LineString, Point
@@ -120,6 +122,33 @@ def ground_audit(packet, ground):
     return dict(samples=samples, worst_ground_over_tread_m=worst[0], at=worst[1])
 
 
+def packed_ground(root):
+    """Read the actual coarse mesh and its shared index from an installed pin."""
+    from ramp_links import SQUARE, STEP
+    from strip_road import arrays, checked
+
+    def read(ref):
+        direct = next((root/'strip').rglob(ref['hash']+'*'), None)
+        if direct is not None:
+            data = direct.read_bytes()
+        else:
+            encoded = next((root/'strip').rglob(ref['base64']['hash']+'*'))
+            data = base64.b64decode(json.loads(encoded.read_text()), validate=True)
+        return checked(data, ref)
+
+    # An overlay leaves the original pin in place. Audit the terrain City will draw.
+    overlay = root/'road-pin.json'
+    pin = json.loads((overlay if overlay.exists() else root/'pin.json').read_text())
+    strip = json.loads(read(pin['strip']))
+    row = next(r for r in strip['rows'] if r['key'] == SQUARE)
+    x, z, right, _ = row['coverage']
+    ref = row['coarse']
+    points = arrays(ref, read(ref))['p'].reshape(-1, 3)/STEP + [x, 0., z]
+    ref = strip['shared'][row.get('far', f'far{right-x}')]
+    faces = arrays(ref, read(ref))['idx'].reshape(-1, 3)
+    return Surface(points[faces])
+
+
 def main():
     from ramp_links import SQUARE
     from section import Ground
@@ -127,6 +156,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('plain', 'world', 'links'):
         parser.add_argument(name)
+    parser.add_argument('--strip-root', type=Path, help='Optional installed strip pin for coarse terrain')
     parser.add_argument('--ga13', help='Optional source High GA 13 gzip packet')
     args = parser.parse_args()
     with gzip.open(args.plain, 'rt') as file:
@@ -137,6 +167,9 @@ def main():
         ga400 = json.load(file)
     report = dict(boundaries=[*boundary_audit(plain), north_boundary(ga400)],
                   **ground_audit(links['squares'][SQUARE], Ground(args.world)))
+    if args.strip_root:
+        coarse = packed_ground(args.strip_root)
+        report['coarse'] = ground_audit(links['squares'][SQUARE], lambda x, z: coarse.level((x, z)))
     if args.ga13:
         with gzip.open(args.ga13, 'rt') as file:
             ga13 = json.load(file)
