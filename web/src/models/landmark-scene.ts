@@ -234,6 +234,7 @@ export const LANDMARKS = {
       ...heldViews(towerViews(INTERCONTINENTAL_HEIGHT, { bearing: 245, tilt: .7, range: 3.4 })),
       // The ballroom wings spread well south of the tower, so Front stands further back.
       Front: { pos: [-240, 45, 20], target: [0, 36, 8], fov: 30, minAspect: 1.45 },
+      Side: { pos: [20, 60, 260], target: [6, 34, 8], fov: 30, minAspect: 1.45 },
     },
     build: createInterContinental,
   },
