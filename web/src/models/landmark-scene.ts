@@ -253,6 +253,8 @@ export const LANDMARKS = {
     description: 'The curved, dark glass office tower with a glass crown screen at 3500 Lenox Road.',
     views: {
       ...towerViews(ONE_ALLIANCE_HEIGHT, { bearing: 210, tilt: .75, range: 3.1 }),
+      // The long side needs more room on a narrow stage.
+      Side: { pos: [ONE_ALLIANCE_HEIGHT * .14, ONE_ALLIANCE_HEIGHT * .55, ONE_ALLIANCE_HEIGHT * 3.2], target: [0, ONE_ALLIANCE_HEIGHT * .48, 0], fov: 30 },
       Top: { pos: [ONE_ALLIANCE_HEIGHT * .02, ONE_ALLIANCE_HEIGHT * 3.4, ONE_ALLIANCE_HEIGHT * .001], target: [0, ONE_ALLIANCE_HEIGHT * .3, 0], fov: 32 },
     },
     build: createOneAlliance,
