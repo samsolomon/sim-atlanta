@@ -111,3 +111,13 @@ Each High camera ran through 60 seconds of traffic at two samples per second, 19
 Seven host trip ends retained 21.93–41.66% coverage at the nearest visible sample. Three host cars crossed x 1820 and faded to 0.99–8.71% near x 1890. The six strip entries and exits had 0.91–9.25% coverage at the nearest visible sample, 123–136 m from the close camera. In frames 35 and 36 the silver and blue cars move through the former cutoff. The stipple is visible up close and the host trip ends still look brief. Half-second samples cannot rule out shorter artifacts.
 
 TypeScript, 50 focused tests and the strip-off scan passed (46 outputs, zero leaks). The camera counts above do not refresh the R16 budget or establish phone performance. Publication awaits review.
+
+## PR 1478 review · 30 December 2026
+
+At 1.5× a filtered read can mix a painted pixel (−1) and a road pixel (+1) to zero. The ink shader now checks both texels on fractional side taps before drawing a line. Shared strip arterials use the existing negative opacity sign to keep normal ink. Freeway dither stops at 0.999 to tolerate rounding on opaque cars.
+
+I inspected the East S1 blend at `1850,-6380,60,47,300` with the requested 12:09:00 URL and a second frozen 12:09:48 sample at 1×, 1.5× and 2×. At each ratio the road showed through the silver paint without a solid dark silhouette. The pattern remains visible. Each requested frame had 61 calls and 97 programs, each frozen frame 62 and 97.
+
+I repeated the 60-second close recording. All 13 event rows matched byte for byte, with peak calls and programs still 51 and 96. The earlier blend and far recordings cover the unchanged trip timing. I did not repeat those two recordings. **Keep freeway traffic off.** The silver car still dissolves in an open lane without continuing across the join.
+
+TypeScript and 52 focused tests passed. Removing the freeway argument from RoadTraffic made the new material test fail. The strip-off scan found zero leaks across 46 outputs. The camera build used refreshed downtown, R16 and S1 bakes. The ordinary build warned that its downtown caches need refreshing before release.

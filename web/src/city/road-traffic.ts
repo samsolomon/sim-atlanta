@@ -1157,9 +1157,10 @@ export class RoadTraffic {
           const fromStart = course.fadeStartM ? (s - half) / course.fadeStartM : 1;
           const toEnd = course.fadeEndM ? (line.length - s - half) / course.fadeEndM : 1;
           alpha = Math.min(alpha, fromStart, toEnd);
-          // Mark the south extensions as strip-owned without another GPU
-          // attribute. The shader reads the magnitude for alpha hashing.
-          const a = allowStreet && street && !through && z >= streetBounds.maxZ ? -alpha : alpha;
+          // The sign exempts southern strip extensions from host clipping.
+          // In shared batches it also keeps arterial fades out of the freeway dither.
+          const arterial = allowStreet && street && !through && (this.opts.street?.mainline || z >= streetBounds.maxZ);
+          const a = arterial ? -alpha : alpha;
           const arr = opacity.array as Float32Array;
           if (arr[index] !== Math.fround(a)) { arr[index] = a; opacity.needsUpdate = true; }
         }

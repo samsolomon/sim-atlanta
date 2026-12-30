@@ -1,10 +1,10 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { RoadTraffic, slotsFor } from '../road-traffic';
 import { freewayPlan, shareMainlines } from './freeway-traffic';
 import paths from './freeway-paths.json';
 import { streetBounds, streetCost } from './street';
 import { groundPlan } from './ground-traffic';
-import { Vector3 } from 'three';
+import { ShaderLib, Vector3 } from 'three';
 import type { TerrainCity } from '../../terrain/transport-data';
 import type { InstancedMesh } from 'three';
 
@@ -102,6 +102,28 @@ it('runs more traffic in the morning rush than overnight',()=>{
     return n;
   }
   try {expect(count(7)).toBeGreaterThan(count(2));} finally {layer.dispose();}
+});
+
+it('enables the freeway shader on shared and dedicated mainlines only',()=>{
+  vi.stubGlobal('__CITY_STRIP__',true);
+  try {
+    const weekday=Array(24).fill(.05774);
+    const ground=groundPlan('high',source);
+    const shared=shareMainlines(ground,plan);
+    for (const [street,fleet,expected] of [
+      [shared.midtown,'midtown',true], [plan,'connector',true], [ground,'midtown',false],
+    ] as const) {
+      const layer=new RoadTraffic({quality:'high',fleet,street,hourly:{weekday,weekend:weekday},
+        roadHeight:()=>0,city:{bounds:streetBounds} as TerrainCity},[],0,1,'fixture');
+      try {
+        const mesh=(layer.group.children as InstancedMesh[]).find(m=>m.geometry.hasAttribute('tripOpacity'))!;
+        const material=mesh.material as import('three').Material;
+        const shader={...ShaderLib.lambert,uniforms:{} as Record<string,{value:unknown}>};
+        material.onBeforeCompile(shader as never,null as never);
+        expect(shader.uniforms.uFreeway.value).toBe(expected);
+      } finally {layer.dispose();}
+    }
+  } finally {vi.unstubAllGlobals();}
 });
 
 it('fits the joint High handover with all body batches and both distances',()=>{

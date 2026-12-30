@@ -139,6 +139,13 @@ ${strip ? /* glsl */ `      // The one pixel the depth at uv comes from. A filte
       // fractional pixel ratio, and a one-pixel rail over ground would pass for ground. Held inside the picture,
       // as the depth's own read is: past the edge a fetch gives 0, and ground there would be inked.
       bool ground(vec2 uv) { ivec2 size = textureSize(tDiffuse, 0); return texelFetch(tDiffuse, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).a > ${GROUND_LEAST.toFixed(1)}; }
+      bool painted(ivec2 p) {
+        return texelFetch(tDiffuse, clamp(p, ivec2(0), textureSize(tDiffuse, 0) - 1), 0).a < 0.0;
+      }
+      bool paintedSide(ivec2 p, int width) {
+        ivec2 x = ivec2(width, 0), y = x.yx;
+        return painted(p-x) || painted(p+x) || painted(p-y) || painted(p+y);
+      }
 ` : ''}      void main() {
         vec4 col = texture2D(tDiffuse, vUv);
         if (uStrength < 0.01) { gl_FragColor = vec4(col.rgb, 1.0); return; }
@@ -205,9 +212,14 @@ ${strip ? /* glsl */ `        // The strip's ground has a node every 5 m, so a s
         // Mostly silhouettes (depth); colour creases only faintly, so shapes stay clean inside.
         float line = clamp(max(edgeD, edgeC * 0.22), 0.0, 1.0) * fade * uStrength;
 ${strip ? /* glsl */ `        // A dithered freeway car leaves road pixels between paint pixels.
-        // Outlining every hole would turn the whole car black. Reuse the
-        // five colour taps and skip lines only at these marked edges.
-        if (min(col.a, min(min(sl.a, sr.a), min(su.a, sd.a))) < 0.0) line = 0.0;
+        // At fractional widths a filtered side tap can average painted −1
+        // and road +1 to zero. Check both contributing texels for the mark.
+        bool hole = min(col.a, min(min(sl.a, sr.a), min(su.a, sd.a))) < 0.0;
+        if (fract(uWidth) != 0.0 && line > 0.0 && !hole) {
+          ivec2 p = ivec2(vUv * vec2(textureSize(tDiffuse, 0)));
+          hole = paintedSide(p, int(floor(uWidth))) || paintedSide(p, int(ceil(uWidth)));
+        }
+        if (hole) line = 0.0;
 ` : ''}        vec3 ink = uInk;
         if (uMarkNight > 0.0 && uMarkCount > 0 && line > 0.0) {
           // The nearest of the five samples: a silhouette's line is cream on both of its sides.
