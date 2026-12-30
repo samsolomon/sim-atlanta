@@ -18,7 +18,7 @@ import { armourGeometry, type ArmourOptions } from './armour-draw';
 // of the route graph and no build at the moment of eviction.
 export const freightTriangles = 9000;
 type Freight = { ground: Parameters<typeof drawBuckheadNsLine>[1]; clear: Parameters<typeof drawBuckheadNsLine>[2] };
-export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: Freight, ledger?: Selection) {
+export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: Freight, ledger?: Selection, goldMask = 0) {
   const high = tier === 'high' && freight;
   // Sleepers occupy a variable prefix. The R16 switch owns the suffix.
   const prefix = high ? 2600 : 0;
@@ -328,7 +328,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     // ribbon ready for a failed admission, reversal or child eviction.
     if (measured?.mask !== mask || measured.generation !== generation) {
       let triangles = 0;
-      drawApproach({quad(){ triangles += 2; }},ledger.tier,mask,ground);
+      drawApproach({quad(){ triangles += 2; }},ledger.tier,mask,ground,goldMask);
       measured = {mask,generation,triangles};
     }
     const { triangles } = measured;
@@ -346,7 +346,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     colours.array.set(far.colours.array.subarray(0,vertices*3));
     indices.set(far.indices.subarray(0,approachStart));
     count = approachStart;
-    drawApproach({quad},ledger.tier,mask,ground);
+    drawApproach({quad},ledger.tier,mask,ground,goldMask);
     indices.set(far.indices.subarray(northCount,far.count),count);
     count = length;
     g = new BufferGeometry();

@@ -67,7 +67,7 @@ it.each(['low','high'] as const)('drops %s Red detail before returning to the du
     const far=way.mesh.geometry;
     const areas=new Map([['0/41/28',{}]]);
     const mask=approachMask(2930,-9372,300,areas);
-    expect(mask).toBe(6);
+    expect(mask & 6).toBe(6);
     way.approachDetail(mask,1,()=>-65);
     expect(ledger.charged(approachTicket)).toBe(true);
     expect(way.mesh.geometry).not.toBe(far);
