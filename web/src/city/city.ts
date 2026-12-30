@@ -122,7 +122,7 @@ import { CityBuses, busRuns } from './buses';
 import type { LiveBus } from '../model/types';
 import { CityTrains } from './trains';
 import { CAR_LENGTH } from '../vignette/cq400';
-import { CityGhosts, GHOST, pushCarEnds } from './ghosts';
+import { CityGhosts, GHOST, platformLevel, pushCarEnds } from './ghosts';
 import { stationBerths, type StationLevel } from './ghost-stations';
 import { northGhostAlignment, placeholderGround } from './north-ghost';
 import undergroundStations from './fixtures/underground-stations.json';
@@ -3163,7 +3163,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         c.updateWorldMatrix(true, false);
         places.set(c.userData.consistIndex, keptCar(
           new THREE.Vector3(0, 0, -CAR_LENGTH / 2).applyMatrix4(c.matrixWorld),
-          new THREE.Vector3(0, 0, CAR_LENGTH / 2).applyMatrix4(c.matrixWorld), board));
+          new THREE.Vector3(0, 0, CAR_LENGTH / 2).applyMatrix4(c.matrixWorld),
+          c.userData.northBoard ?? board, 1, !!c.userData.northBoard));
       }
       const aim = [...places].sort((a, b) => a[0] - b[0]).flatMap(([, c]) => c ?? []);
       return { id: t.id, pathId: t.pathId, tier: t.s.tier, routeId: t.routeId, heading: t.heading, turnback: t.turnback, x, z, cars,
@@ -3234,12 +3235,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       .filter(c => c.visible && c.userData.trainId === target.id && !c.userData.cityTrains) as THREE.Mesh[];
     // Lead first, so the centreline runs along the consist.
     cars.sort((a, b) => (a.userData.consistIndex ?? 0) - (b.userData.consistIndex ?? 0));
+    if (__CITY_STRIP__ && cars.some(c => c.userData.lenox)) {
+      const cuts = northLine?.branchCuts();
+      if (cuts) ghosts.platforms(NO_CLIP, 1).add(cuts.island, platformLevel(-cuts.depth));
+    }
     for (const car of cars) {
       if (!car.isMesh) continue;
       const streetcarCar = trams.has(car);
       car.updateWorldMatrix(true, false);
       const own = (Array.isArray(car.material) ? car.material[0] : car.material)?.clippingPlanes;
-      ghosts.batch(car.geometry, () => car.geometry, own?.length === 4 ? own : NO_CLIP, 8, false)
+      ghosts.batch(car.geometry, () => car.geometry, car.userData.northBoard ?? (own?.length === 4 ? own : NO_CLIP), 8, false)
         .add(car.matrixWorld, streetcarCar ? GHOST.xrayStreetcar : GHOST.xrayTrain);
       // Each source's own body: its geometry's box (a Viewliner roof stands higher than a CQ400's).
       const box = car.geometry.boundingBox ?? (car.geometry.computeBoundingBox(), car.geometry.boundingBox!);
