@@ -52,6 +52,8 @@ export const ONE_PHIPPS: P2[] = [[-124, -52], [-107, -81], [-104, -86], [-50, -5
 export const NOBU: P2[] = [[-186, -42], [-150, -102], [-133, -92], [-135, -90], [-123, -84], [-138, -59], [-149, -66],
   [-161, -46], [-164, -42], [-167, -36], [-169, -32]];
 export const FITNESS: P2[] = [[-151, -2], [-146, -10], [-138, -25], [-76, 11], [-92, 37], [-134, 13], [-148, 14], [-156, 8]];
+/** The low dark restaurant wing beside the hotel. */
+const WING: P2[] = [[-176, -30], [-160, -32], [-150, -16], [-158, -4], [-172, -12]];
 /** Floor-count estimates; the 2018 lidar predates all three. */
 export const TOWER_TOPS = { onePhipps: 55, nobu: 38, fitness: 19 };
 
@@ -115,6 +117,9 @@ export interface PhippsSite {
 }
 /** The parking deck: its south-west corner, its far row and its roof. The east edge is the caller's. */
 export const PHIPPS_DECK = { west: -184, near: 40, far: 124, top: 9 };
+/** Every outline the near form draws at ground level. */
+export const phippsWalls = (deckEast: number): P2[][] => [...MALL.map(m => m.plan), ONE_PHIPPS, NOBU, FITNESS, WING,
+  rect(PHIPPS_DECK.west, PHIPPS_DECK.near, deckEast, PHIPPS_DECK.far)];
 /** Deck light poles, as [u, v]. */
 export function phippsDeckLamps(deckEast: number) {
   const at: P2[] = [];
@@ -288,9 +293,8 @@ export function createPhippsPlaza(low: boolean, far = false, site?: PhippsSite) 
     const at = (s: number, t: number) => [-134 + s * .866 + t * -.5, clubTop + .12, -8 + s * .5 + (t + offset) * .866];
     body.quad(at(4, -1.6), at(4, 1.6), at(34, 1.6), at(34, -1.6), '#4ea3b8');
   }
-  // The low dark restaurant wing beside the hotel, and the curved parking deck to the south-west.
+  // The restaurant wing, and the curved parking deck to the south-west.
   // City's shade turns the Lab's near-black to a blank block, so there it is warmer and glazed.
-  const WING: P2[] = [[-176, -30], [-160, -32], [-150, -16], [-158, -4], [-172, -12]];
   prism(WING, base(rect(-176, -32, -150, -4)), 3.5, site ? '#8a7a6c' : '#4a4642', site ? '#8b867e' : '#3f4347');
   if (site) for (const [[a, b], [c, d]] of edges(WING)) {
     const sill = Math.max(ground(a, b), ground(c, d)) + .4, head = Math.min(sill + 2.6, 3.1);

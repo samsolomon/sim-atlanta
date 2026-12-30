@@ -1,7 +1,8 @@
-"""Lenox's surface-lot stalls on the painted aisles, with the lamps and trees to keep clear of.
+"""A mall's surface-lot stalls beside its mapped aisles, with the lamps and trees to keep clear of.
 
-python3 pipeline/scripts/tile_stalls.py RESERVE STRIP_WORLD OUT.json
-RESERVE and STRIP_WORLD are tile_strip.py's own input and output. web/scripts/tiles/park-lenox.mjs reads OUT.
+python3 pipeline/scripts/tile_stalls.py RESERVE STRIP_WORLD OUT.json [lenox|phipps]
+RESERVE and STRIP_WORLD are tile_strip.py's own input and output. web/scripts/tiles/park-lenox.mjs or
+park-phipps.mjs reads OUT. Lenox's lots have painted bays. Phipps's are paved from tile_malls.json and have none.
 """
 import json
 import sys
@@ -14,14 +15,14 @@ import shapely as sh
 import tile_paving as tp
 import tile_strip as ts
 
-BOX = (2380, -10660, 2960, -10020)
-LEAVES = ('0-41-26', '0-41-27')
+SITES = {'lenox': ((2380, -10660, 2960, -10020), ('0-41-26', '0-41-27')),
+         'phipps': ((2440, -11300, 3000, -10800), ('0-41-26',))}
 STEP, DEPTH, AISLE = 2.6, 5.5, 2.6
 
 
-def stalls(roads, lots):
-    """Centre and inward direction of every bay the strip paints beside a parking aisle."""
-    box = sh.box(*BOX)
+def stalls(roads, lots, bounds=SITES['lenox'][0]):
+    """Centre and inward direction of every bay that fits beside a parking aisle."""
+    box = sh.box(*bounds)
     lanes = sh.union_all([sh.LineString(r['pts']).buffer(AISLE if r['sub'] == 'parking_aisle' else tp.road_width(r)/2)
                           for r in roads if r['cls'] not in tp.PATHS and sh.LineString(r['pts']).intersects(box)])
     out = []
@@ -56,18 +57,28 @@ def stalls(roads, lots):
     return out
 
 
-def main(reserve, world, target):
+def paved(buildings, bounds):
+    """The traced mall paving inside bounds, clear of mapped buildings."""
+    malls = json.loads(Path(__file__).with_name('tile_malls.json').read_text())['malls']
+    box = sh.box(*bounds)
+    return sh.union_all([sh.Polygon(p[0], p[1:]) for m in malls for p in m['rings']]).intersection(box).difference(
+        sh.union_all([g.buffer(1) for _, g in buildings if g.intersects(box)]))
+
+
+def main(reserve, world, target, site='lenox'):
+    bounds, leaves = SITES[site]
     raw = Path(reserve)/'raw'
     roads = [r for p, g in ts.features(raw, 'roads') if g.geom_type == 'LineString' for r in ts.intervals(p, g)]
     land = [dict(kind=p['class'], rings=ts.rings(g)) for p, g in ts.features(raw, 'landuse') if g.geom_type == 'Polygon']
     buildings = [(p, g) for p, g in ts.features(raw, 'buildings') if g.geom_type == 'Polygon']
     keep = []
-    for leaf in LEAVES:
+    for leaf in leaves:
         data = json.loads((Path(world)/f'{leaf}.json').read_text())
         for kind, radius in (('trees', .6), ('lamps', .45)):
             keep += [[round(p[0], 3), round(p[2], 3), radius] for p in data[kind]
-                     if BOX[0] < p[0] < BOX[2] and BOX[1] < p[2] < BOX[3]]
-    found = stalls(roads, tp.parking(roads, land, buildings, sh.Polygon(), []))
+                     if bounds[0] < p[0] < bounds[2] and bounds[1] < p[2] < bounds[3]]
+    lots = paved(buildings, bounds) if site == 'phipps' else tp.parking(roads, land, buildings, sh.Polygon(), [])
+    found = stalls(roads, lots, bounds)
     Path(target).write_text(json.dumps(dict(stalls=found, clear=keep)))
     print(len(found), 'stalls', len(keep), 'lamps and trees')
 

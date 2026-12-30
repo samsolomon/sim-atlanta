@@ -293,6 +293,16 @@ class LandmarkGroundTest(unittest.TestCase):
                        + grid[n, m+1]*max(a-b, 0)+grid[n+1, m]*max(b-a, 0))
                 self.assertAlmostEqual(got-datum, want, delta=.3, msg=f'u {u} v {v}')
 
+        # Its lot cars were set on the full grid (web/scripts/tiles/park-phipps.mjs): run that again if these fail.
+        cars = json.loads((here/'web/src/city/tiles/phipps-lots.json').read_bytes())
+        for _, _, u, y, v, *_ in cars['low']+cars['high']:
+            c, r = (x0+(u*du-v*dv)/100-2200)/5, (z0+(u*dv+v*du)/100+11300)/5
+            m, n = int(c), int(r)
+            a, b = c-m, r-n
+            got = (grid[n, m]*(1-max(a, b))+grid[n+1, m+1]*min(a, b)
+                   + grid[n, m+1]*max(a-b, 0)+grid[n+1, m]*max(b-a, 0))
+            self.assertAlmostEqual(got-datum, y/100, delta=.3, msg=f'car at u {u} v {v}')
+
     @unittest.skipUnless(os.getenv('STRIP_WORLD'), 'Needs the local strip bake terrain')
     def test_lenox_parked_cars_stand_on_the_baked_terrain(self):
         """A bake that moves the lots needs web/scripts/tiles/park-lenox.mjs again."""

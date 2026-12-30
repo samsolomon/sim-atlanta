@@ -4,7 +4,7 @@ import { groundFrom } from '../../models/landmarks/mall-kit';
 import { landOriginY } from './upload';
 import { cost, type Tier } from './selection';
 import { mergeForm, type StripLandmarkSpec } from './strip-landmark';
-import { phippsRoofCars } from './phipps-cars';
+import { phippsLotCars, phippsRoofCars } from './phipps-cars';
 import cityGround from './phipps-ground.json';
 
 // The strip terrain above the model's 294 m NAVD88 datum, in the model's frame. test_tile_strip.py
@@ -30,5 +30,7 @@ export function phippsSpec(tier: Tier): StripLandmarkSpec {
     farCost: cost(24 * 1024, 110, 1),
     nearCost: tier === 'low' ? cost(720 * 1024, 4200) : cost(1360 * 1024, 8000),
     build: near => phippsForm(tier, near),
+    // The surface lots alone. The roof's cars are in the near form.
+    cars: { cost: tier === 'low' ? cost(40 * 1024, 4300, 3) : cost(96 * 1024, 9300, 7), list: () => phippsLotCars(tier) },
   };
 }

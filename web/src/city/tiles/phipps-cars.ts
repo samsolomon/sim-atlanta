@@ -1,7 +1,9 @@
-import type { Builder } from '../../vignette/geom';
+import { pointInRing, type Builder, type P2 } from '../../vignette/geom';
 import { PHIPPS_DECK, phippsDeckLamps } from '../../models/landmarks/phipps-plaza';
-import { appendParkedCars, parkHash, PARKED_CLEAR_M, type Stall } from '../parked-cars';
+import { appendParkedCars, parkHash, PARKED_CLEAR_M, type ParkedCar, type Stall } from '../parked-cars';
+import type { LightBody } from '../parked-forms';
 import type { Tier } from './selection';
+import lots from './phipps-lots.json';
 
 const SEED = 38, DEPTH = 5.5, PITCH = 2.7;
 /** Cars on the garage roof. Illustrative: about an eighth and a quarter of the stalls. */
@@ -25,3 +27,18 @@ export function phippsTaken(tier: Tier, deckEast: number): Stall[] {
 }
 /** Baked into the mall's own mesh: no draw and no program. */
 export const phippsRoofCars = (body: Builder, tier: Tier, deckEast: number) => appendParkedCars(body, phippsTaken(tier, deckEast), SEED);
+
+/** Metres from a point to a wall outline, 0 inside it. */
+export function edgeGap(x: number, z: number, ring: readonly P2[]) {
+  if (pointInRing(x, z, ring as P2[])) return 0;
+  return Math.min(...ring.map(([a, b], i) => {
+    const [c, d] = ring[(i + 1) % ring.length], u = c - a, v = d - b, t = Math.min(Math.max(((x - a) * u + (z - b) * v) / (u * u + v * v), 0), 1);
+    return Math.hypot(x - a - t * u, z - b - t * v);
+  }));
+}
+/** Phipps's surface-lot cars, illustrative, in the model's frame. web/scripts/tiles/park-phipps.mjs lays them out against the
+ * strip's ground, so run it again after a strip bake that moves the lots. The lots have no painted bays. */
+export const phippsLotCars = (tier: Tier) => lots[tier].map(([body, paint, x, y, z, turn, long, wide]): ParkedCar => ({
+  body: lots.bodies[body] as LightBody, paint: lots.paints[paint], x: x / 100, y: y / 100, z: z / 100,
+  turn: turn / 1000, rise: [long / 1000, wide / 1000], row: '0/41/26',
+}));
