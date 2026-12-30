@@ -94,20 +94,37 @@ committed. No Street View was used.
 | 2828 Peachtree | 128 m to the spire tip | Published 127.9 m, 33 floors | Tower 30 × 32 m, podium 20 m, roof 114 m, pyramids, bowed balconies, stair bay |
 | Realm | 114 m | CTBUH 113.7 m, 29 floors | Slab 50 × 22 m and its place on the outline, podium 30 m, bow, pylons, atrium |
 
+## Compass directions, origins and overhangs
+
+Model axes are metres east (+x) and south (+z) of the model origin, with no rotation to apply at
+placement. Bearings are degrees clockwise from north, the direction a face looks. "Checked" means
+matched against OpenStreetMap surroundings or a photograph; it is not a survey.
+
+| Model (OSM way) | Model origin (lat, lon) | Faces and features | How checked | Overhang past the outline |
+|---|---|---|---|---|
+| Park Place (406009961) | 33.827464, -84.388162 | Flat faces 0 / 90 / 180 / 270°; wing ends on the diagonals. Porte-cochère and lit lobby on the **east** face | OSM drives 33-38 m east-south-east of centre; Peachtree Road is east. Elevated photo agrees | Porte-cochère 7.1 m (ground). Fins 1.8 m (they stand proud of the wall) |
+| Elora (887984158) | 33.848675, -84.366987 | Balcony faces 150° and 330°; white ends 60° (tall blade) and 240° (low blade) | In the street photo the balconies are left of the blade end, with the Atlanta Financial Center (OSM, south) behind on the left | 0.4 m (parapet and bands). The slab sits 2.5 m west and 3.5 m north of the origin |
+| 2828 Peachtree (267773182) | 33.833038, -84.385347 | Faces 36.5 / 126.5 / 216.5 / 306.5°. Stair bay on the 126.5° podium face; bowed balcony on 126.5°; pool terrace side south-west | Aerial photo with The Concorde (OSM, north-north-west) behind on the left; Peachtree Road is east-south-east | Stair bay 3.9 m, ground to 19 m |
+| Realm (268403857) | 33.845788, -84.369309 | Entrance court, atrium and bowed glass face 212°; back 32°; white end pylons 122° and 302° | The outline is a court between two equal wings facing 212°, as in the entrance photo | Atrium and canopy up to 8.8 m into the court at ground; 5.3 m at atrium roof height |
+
+Estimated or not checked: the bowed balcony on 2828's 306.5° face is assumed (only the 126.5° one
+was seen). Which of Realm's sides is the Peachtree-facing front in the dusk photo was not settled:
+Peachtree Road runs south and east of the building, and the court faces Highland Drive.
+
 ## Open points before any City placement
 
-- Which real compass direction each facade faces was not checked against imagery. Elora's blade
-  end and Realm's entrance front matter most.
-- Elora's plan may overhang the outline by about 3 m at its east corner. Its white walls read
-  grey under the Lab's standard sun; see the photo-matched sheet.
-- Realm's atrium bows a few metres past the outline's long face.
+- Realm's atrium and Park Place's porte-cochère stand outside their outlines; check them against
+  the drives and pavements in the bake.
 - 2828's OSM way is tagged `building=house`, so check how the bake classes it.
 - `landmark-scene.ts` gained four entries and a small `wideViews` helper (Realm's podium is wider
   than it is tall), so expect a merge conflict with other Lab branches.
+- A search of the other fetched `lab-*` branches for these four OSM way ids found no duplicate.
+- Park Place's opening view looks north (from 180°), which shows the lit fins; the `Rear` button
+  shows the east entrance.
 
 ## Checks
 
-`cd web && npx vitest run src/models` (230 passed) and `npx tsc --noEmit -p .` (clean), on the
+`cd web && npx vitest run src/models` (230 passed, 2026-12-30) and `npx tsc --noEmit -p .` (clean), on the
 final head. The new test that casts a ray at every lit pane fails on 2828 if the panes are moved
 back behind the curtain wall (a bug the night still caught). Not run: `test:perf`, `pnpm test`,
 `pnpm review`.

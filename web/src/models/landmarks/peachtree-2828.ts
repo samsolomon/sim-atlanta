@@ -55,8 +55,9 @@ export function createPeachtree2828(low: boolean) {
       patch(t, face, s0, s1, PODIUM + .4, top, .08, recess);
       balconies(t, face, s0, s1, PODIUM + .2, top, low ? FLOOR * 2 : FLOOR, .5, white, low ? 1.6 : 1.1);
     }
-    // The bowed balcony in a white frame under the crown, on two opposite faces.
-    if (i % 2 === 0) {
+    // The bowed balcony in a white frame under the crown: seen on the east-south-east face, and
+    // assumed on the face opposite.
+    if (i % 2 === 1) {
       patch(t, face, .39, .61, 103, 111, .2, recess);
       balconies(t, face, .38, .62, 104.5, 108, 3.5, 2.2, white, .8);
       for (const s of [.385, .615]) patch(t, face, s - .025, s + .025, 100, ROOF, .45, white);

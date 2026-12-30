@@ -64,11 +64,12 @@ export function createParkPlacePeachtree(low: boolean) {
   prism(rectangle(-9, -8, 9, 8), ROOF, 126.5, concrete, shade);
   if (!low) for (const [x, z] of [[-6, -5], [5, 3], [1, -6], [-3, 6]]) prism(rectangle(x - .2, z - .2, x + .2, z + .2), 126.5, 127.8, shade, shade);
 
-  // The glazed lobby and the dark porte-cochère on the south face.
-  const front = faces[10];
+  // The glazed lobby and the dark porte-cochère on the east face, towards Peachtree Road, where
+  // OpenStreetMap maps the drive.
+  const front = faces[6];
   patch(t, front, .1, .9, .3, 4.6, .15, '#8c8470', true);
-  prism(rectangle(-8, 22, 8, 31), 4.8, 5.6, '#3d4042', '#565a5c');
-  for (const x of [-7, 7]) prism(rectangle(x - .25, 29.4, x + .25, 29.9), 0, 4.8, '#3d4042', '#3d4042');
+  prism(rectangle(22, -8, 31, 8), 4.8, 5.6, '#3d4042', '#565a5c');
+  for (const z of [-7, 7]) prism(rectangle(29.4, z - .25, 29.9, z + .25), 0, 4.8, '#3d4042', '#3d4042');
   return finishTower(t, '#f3d6a4', .6);
 }
 

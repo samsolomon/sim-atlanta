@@ -15,7 +15,10 @@ export const ELORA_PODIUM: P2[] = [
 ];
 /** The slab, long side facing south-south-east (local +z), before its turn. */
 const HALF = 22, DEEP = 9.5;
-const SHAFT = turned(rectangle(-HALF, -DEEP, HALF, DEEP), TURN);
+/** Turns a slab plan and sets it far enough into the outline that its east end does not overhang. */
+const SHIFT: P2 = [-2.5, -3.5];
+const place = (plan: P2[]): P2[] => turned(plan, TURN).map(([x, z]) => [x + SHIFT[0], z + SHIFT[1]]);
+const SHAFT = place(rectangle(-HALF, -DEEP, HALF, DEEP));
 
 export function createElora(low: boolean) {
   const t = towerShell('lab:elora', 'Elora at Buckhead', ELORA_PODIUM, 2019);
@@ -61,7 +64,7 @@ export function createElora(low: boolean) {
   // stands at the west end.
   const blade = (x: number, top: number) => {
     const at = (z: number, y: number, dx = 0) => {
-      const [[px, pz]] = turned([[x + dx, z]], TURN);
+      const [[px, pz]] = place([[x + dx, z]]);
       return [px, y, pz];
     };
     const solid = (a: number[], b: number[], c: number[], d: number[]) => {
@@ -78,7 +81,7 @@ export function createElora(low: boolean) {
   };
   blade(HALF + .1, ELORA_HEIGHT);
   blade(-HALF - .1, ROOF + 7);
-  prism(turned(rectangle(-10, -6, 8, 5), TURN), ROOF, ROOF + 4, white, shade);
+  prism(place(rectangle(-10, -6, 8, 5)), ROOF, ROOF + 4, white, shade);
   return finishTower(t, '#f4ddb0', .6);
 }
 
