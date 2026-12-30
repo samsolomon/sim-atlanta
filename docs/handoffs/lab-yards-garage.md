@@ -49,6 +49,8 @@ origins are about:
 south office's Fowler and 16th faces (foot at −15.4 m), shown in its Lab view only. This model covers those
 faces and the rest of the base, so placement should use one of the two, not both. The two share the export name
 `createYardsGarage`. Both branches add entries to `landmark-scene.ts`, so expect a small merge conflict there.
+Their branch head `01c0b1a12` changes their far forms and adds their handoff, which also says placement should not
+add their parking base. The office plans and frames used for the fit did not change.
 
 Placement still has to:
 - remove the crude brick garage that `southernEdge` in `web/src/terrain/atlantic-deck.ts` draws on these faces,
