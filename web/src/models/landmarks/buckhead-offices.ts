@@ -211,6 +211,10 @@ export function createResurgensPlaza(low: boolean) {
   }
   // Rooftop rooms.
   t.prism(turned(rectangle(-3, -11, 27, 11), turn), 96.2, RESURGENS_HEIGHT, trim, cap, stoneWall);
+  if (!low) for (const x of [-30, 52, 58]) {
+    // Plant on the two wing roofs.
+    t.prism(turned(rectangle(x, -5, x + 4, 4), turn), 41.9, 44, deck, cap);
+  }
   // Warm light at the foot of the piers, as in the dusk photograph.
   for (const face of edges(base)) lit(t, face, .5, 5.5, Math.round(span(face) / 6), 1, .55, '#59504a', .85);
   return finishTower(t, '#ffd59c', .55);
