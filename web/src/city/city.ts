@@ -1,6 +1,7 @@
 import { cullRowBatches } from '../square-board/brookwood-cull';
 import { StripOpening } from './tiles/opening';
 import { StripCamera, type StripHost } from './strip-camera';
+declare const __CITY_FREE_CAMERA__: boolean; // @free-camera
 declare const __CITY_STRIP__: boolean;
 declare const __CITY_STRIP_PIN__: import('./tiles/runtime').Pin;
 declare const __CITY_STRIP_MASK__: import('./tiles/packets').Box;
@@ -1635,6 +1636,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
 
   // ---- camera ---------------------------------------------------------------------------
   const drive = underpassDrive(query, vd);
+  if (mosaic) mosaic.freeCamera = __CITY_FREE_CAMERA__ && !drive && !brookwoodStudy; // @free-camera
   const camera = new THREE.PerspectiveCamera(drive ? 66 : 22, 1, drive ? 0.18 : 20, midtown ? 40000 : 20000);
   if (__CITY_STRIP__ && bridge) bridge.runtime.treeView = {
     camera, changed: () => { renderer.shadowMap.needsUpdate = true; },
@@ -1846,6 +1848,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const holdAreas = import.meta.env.DEV && query.has('placeholderhold');
   function approachMosaic(x: number, z: number, needed = false) {
     if (holdAreas) return;
+    // #region free-camera
+    if (areasHeld && mosaic?.freeCamera && (needed || x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ)) {
+      // The reveal may still hold an older request. Never replay it over a newer destination.
+      heldAt = undefined;
+      needed = true;
+    }
+    // #endregion free-camera
     if (areasHeld && mosaic && !needed) { heldAt = { x, z }; return; }
     if (mosaic) mosaic.prefetchPaused = areasHeld;
     mosaic?.approach(x, z, quality, eastController.signal, (added, target) => {
@@ -1931,6 +1940,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       void extendMidtownArterials(added.keys());
       const first = added.keys().next().value!;
       areaResult(first === 'north-band' ? 'north' : first === 'south-band' ? 'south' : first, null);
+      if (mosaic?.freeCamera) { resampleTargetHeight(); return; } // @free-camera
       if (target) {
         // The pending camera jumps as soon as its row mounts. Give newly
         // registered decks the same LOD history whether or not a frame
@@ -2054,6 +2064,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       try { mosaic.unmount(id as never); }
       catch (error) { console.warn('City streaming: unmount refused', error); return; }
       if (__CITY_STRIP__) bridge?.driver?.leave(id);
+      if (mosaic.freeCamera) resampleTargetHeight(); // @free-camera
       parkAreas.delete(id);
       parkPeople?.removeBoard(id);
       updatePlinth(mosaicBase());
@@ -2145,6 +2156,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       renderer.shadowMap.needsUpdate = true;
       areaResult('auburn', null);
       perf.phase('area:auburn');
+      // #region free-camera
+      if (mosaic?.freeCamera) {
+        resampleTargetHeight();
+        mosaic.rerun();
+        return;
+      }
+      // #endregion free-camera
       if (pendingNorthTarget) {
         const { x, z } = pendingNorthTarget;
         const offset = camera.position.clone().sub(controls.target);
@@ -2192,6 +2210,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       areaResult('king', null);
       perf.phase('area:king');
       renderer.shadowMap.needsUpdate = true;
+      // #region free-camera
+      if (mosaic?.freeCamera) {
+        resampleTargetHeight();
+        mosaic.rerun();
+        return;
+      }
+      // #endregion free-camera
       if (pendingEastTarget) {
         const { x, z } = pendingEastTarget;
         const offset = camera.position.clone().sub(controls.target);
@@ -2274,6 +2299,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const r = square?.boardBounds.r16;
     return stripCamera && r && z >= r.minZ && z <= r.maxZ && x >= r.minX && x <= r.maxX && eastFar?.shows('r16');
   };
+  // #region free-camera
+  // The strip owns its extension. Elsewhere the free camera can cross any enabled section,
+  // even before white attaches. Selection still uses pointOnBoard below.
+  let lastOrbitHeight = controls.target.y;
+  const orbitPoint = (x: number, z: number) => mosaic?.freeCamera
+    ? (__CITY_STRIP__ ? stripCamera?.point(x, z) : undefined) ?? mosaic.orbitPoint(x, z)
+    : pointOnBoard(x, z);
+  // #endregion free-camera
   const pointOnBoard = (x: number, z: number) => __CITY_STRIP__ && onFarR16(x,z) ? {x,z} :
     (__CITY_STRIP__ ? stripCamera?.point(x,z) : undefined) ?? mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
   // The orbit aims at the deck's top where there is one, not the ground under it.
@@ -2282,6 +2315,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const whiteY = (x: number, z: number) => (mosaic?.whiteStands.size ? placeholder?.groundAt(x, z) ?? null : null);
   const targetY = (x: number, z: number) =>
     (__CITY_STRIP__ ? stripCamera?.height(x,z) ?? (onFarR16(x,z) ? placeholder?.groundAt(x,z) : null) : null) ??
+    // #region free-camera
+    (mosaic?.freeCamera ? deckY(x, z) ?? patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ??
+      terrain?.groundAt(x, z) ?? placeholder?.groundAt(x, z) ?? lastOrbitHeight : null) ??
+    // #endregion free-camera
     deckY(x, z) ?? patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? whiteY(x, z) ?? world.ground(x, z);
   /** The opening shot's target while its row loads (city/opening-shots.ts): the camera aims there over
    * the white placeholder, unclamped, until the row mounts or the camera moves. */
@@ -2290,6 +2327,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const resampleTargetHeight = () => {
     if (drive) return;
     const t = controls.target, dy = targetY(t.x, t.z) - t.y;
+    if (mosaic?.freeCamera && Number.isFinite(dy)) lastOrbitHeight = t.y + dy; // @free-camera
     if (Math.abs(dy) < 0.01) return;
     t.y += dy;
     camera.position.y += dy;
@@ -2297,6 +2335,24 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const clampTarget = () => {
     if (drive) return;
     const t = controls.target;
+    // #region free-camera
+    if (mosaic?.freeCamera) {
+      const p = orbitPoint(t.x, t.z);
+      const dx = p.x - t.x, dz = p.z - t.z;
+      if (dx || dz) {
+        if (directCamera) orbitInternals._panOffset.set(0, 0, 0);
+        t.x = p.x;
+        t.z = p.z;
+        camera.position.x += dx;
+        camera.position.z += dz;
+      }
+      approachMosaic(t.x, t.z);
+      approachEast(t.x, t.z);
+      approachNorth(t.x, t.z);
+      resampleTargetHeight();
+      return;
+    }
+    // #endregion free-camera
     approachMosaic(t.x, t.z);
     approachEast(t.x, t.z);
     approachNorth(t.x, t.z);
@@ -2656,6 +2712,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       mosaic.requestFullBoard(includeNorth);
       if (east && eastRailFailed) loadKingRail(east);
       // This explicit request also works as a retry when any geographic pack is missing.
+      if (mosaic.freeCamera) approachMosaic(controls.target.x, controls.target.z); else // @free-camera
       approachMosaic(400, -1500);
       approachEast(1400, 0);
       approachNorth(1400, 0);
@@ -3254,6 +3311,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (options.follow?.vehicle) sliceInput.inputAt = performance.now();
     if (glideTo) {
       // A glide onto east white follows the ground it lands on: the row may mount under it.
+      if (mosaic?.freeCamera && !mosaic.whiteStands.size) glideTo.y = targetY(glideTo.x, glideTo.z); // @free-camera
       if (mosaic?.whiteStands.size) glideTo.y = targetY(glideTo.x, glideTo.z);
       const step = glideTo.clone().sub(controls.target).multiplyScalar(reduceMotion ? 1 : frameFraction(GLIDE_PER_60HZ_FRAME, frameMs));
       controls.target.add(step);
@@ -3729,6 +3787,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     scene.add(p.group);
     if (freezeOn) freezeStatic(p.group);
     renderer.shadowMap.needsUpdate = true;
+    if (mosaic?.freeCamera) resampleTargetHeight(); // @free-camera
     placeholderSettled();
     for (const file of [southPlaceholder, eastPlaceholder]) void file.then(rows => {
       if (!rows || options.signal?.aborted || cityDisposed) return;
@@ -3745,6 +3804,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           // there); a mounted one takes it as its far form.
           if (!area) { if (!eastFar?.shows(id)) whole ? p.show(id) : p.appear(id); } else (area as FarFormArea).setFarForm?.(farFormOf(id));
         }
+        if (mosaic?.freeCamera) resampleTargetHeight(); // @free-camera
       };
       if (file === eastPlaceholder && holdEast) {
         // Centennial sees only the southern batch (S7–11). Keep the original batch
@@ -3929,12 +3989,19 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         z >= eastBounds.minZ && z <= eastBounds.maxZ ? { x, z } : undefined;
       pendingNorthTarget = previewNorth && !north && x > b.maxX && x <= northBounds.maxX &&
         z >= northBounds.minZ && z < northBounds.maxZ ? { x, z } : undefined;
+      // #region free-camera
+      if (mosaic?.freeCamera) {
+        pendingEastTarget = pendingNorthTarget = undefined;
+        ({ x, z } = orbitPoint(x, z));
+      }
+      // #endregion free-camera
       mosaic?.remember(x, z);
       const offBoard = mosaic ? Math.hypot(mosaic.point(x, z).x - x, mosaic.point(x, z).z - z) >= 1 : false;
       approachMosaic(x, z, offBoard);
       approachEast(x, z);
       approachNorth(x, z);
       const point = pointOnBoard(x, z);
+      if (mosaic?.freeCamera) Object.assign(point, { x, z }); // @free-camera
       if (view) {
         const dist = 'distanceM' in view ? view.distanceM : view.metresPerPixel * Math.max(1, container.clientHeight) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
         const tilt = THREE.MathUtils.clamp(view.tilt ?? THREE.MathUtils.radToDeg(controls.getPolarAngle()),
@@ -4036,6 +4103,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       pendingNorthTarget = undefined;
       pendingEastTarget = undefined;
       const p = pointOnBoard(x, z);
+      // #region free-camera
+      if (mosaic?.freeCamera) {
+        Object.assign(p, orbitPoint(x, z));
+        approachMosaic(p.x, p.z, true);
+        approachEast(p.x, p.z);
+        approachNorth(p.x, p.z);
+      }
+      // #endregion free-camera
       glideTo = new THREE.Vector3(p.x, targetY(p.x, p.z), p.z);
     },
     dispose() {

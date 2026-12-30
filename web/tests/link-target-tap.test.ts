@@ -76,10 +76,13 @@ async function linkThrough(query: string, whileHeld: (page: Page) => Promise<voi
     await until('City to open on the link', () => read<boolean>(`!!window.__city && document.getElementById('city-loading')?.hidden === true`), 90_000);
     await until('the station row request', () => waiting.length > 0, 60_000);
     await whileHeld({ send, read, until, held: () => waiting.length });
-    // Held at the nearest loaded edge, kilometres short of Brookwood.
+    // A free camera is already on white. Wait for actual detail before checking again.
     const parked = await away();
     released = true;
     waiting.splice(0).forEach(go => go());
+    if (buildFlags.__CITY_FREE_CAMERA__) {
+      await until('Brookwood detail', () => read<boolean>('__cityDev.areas().has("brookwood-station")'), 60_000);
+    }
     let arrived = Infinity;
     await until('the link target', async () => (arrived = await away()) < 50, 60_000).catch(() => undefined);
     return { parked, arrived };
@@ -100,8 +103,9 @@ it.skipIf(!chrome || !staged)('keeps a Brookwood camera link through a tap made 
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at });
     await sleep(300);
   });
-  expect({ parkedFar: parked > 1000, arrivedWithin50m: arrived < 50 }, `still ${Math.round(arrived)} m from the link target`)
-    .toEqual({ parkedFar: true, arrivedWithin50m: true });
+  if (buildFlags.__CITY_FREE_CAMERA__) expect(parked).toBeLessThan(1);
+  else expect(parked).toBeGreaterThan(1000);
+  expect(arrived).toBeLessThan(50);
 }, 180_000);
 
 it.skipIf(!chrome || !staged)('keeps a Brookwood camera link through Auto stepping down to Low while its row loads', async ctx => {
@@ -115,6 +119,7 @@ it.skipIf(!chrome || !staged)('keeps a Brookwood camera link through Auto steppi
     await until('the rebuilt City to ask for the row', () => held() > 1, 60_000);
   });
   if (startedLow) ctx.skip('City started on Low, so Auto has nothing to step down from');
-  expect({ parkedFar: parked > 1000, arrivedWithin50m: arrived < 50 }, `still ${Math.round(arrived)} m from the link target`)
-    .toEqual({ parkedFar: true, arrivedWithin50m: true });
+  if (buildFlags.__CITY_FREE_CAMERA__) expect(parked).toBeLessThan(1);
+  else expect(parked).toBeGreaterThan(1000);
+  expect(arrived).toBeLessThan(50);
 }, 240_000);

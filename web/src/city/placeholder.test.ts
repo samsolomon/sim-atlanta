@@ -376,6 +376,20 @@ describe('staged east placeholder', async () => {
 });
 
 describe('placeholder ground height', () => {
+  it('supplies height on late attachment through reveal and return to white', () => {
+    const p = createPlaceholder([], { reducedMotion: true });
+    try {
+      expect(p.groundAt(20, -40)).toBeNull();
+      p.addArea(sample());
+      p.appear('test');
+      const height = p.groundAt(20, -40);
+      expect(height).toBeCloseTo(10.25);
+      p.reveal('test');
+      p.show('test');
+      expect(p.groundAt(20, -40)).toBe(height);
+    } finally { p.dispose(); }
+  });
+
   // Cells are 40 m, 100 to 111 dm: h(col, row) = 100 + row * 4 + col (decimetres).
   it('reads the white ground bilinear in metres, and nothing outside the area', () => {
     const p = createPlaceholder([sample()], { reducedMotion: false });

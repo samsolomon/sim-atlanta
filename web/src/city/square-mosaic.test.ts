@@ -142,3 +142,16 @@ it('ranks a section asked for only as a prefetch behind one the camera asks for 
     expect(rank('south')).toBe(1);
   } finally { clock.mockRestore(); vi.unstubAllGlobals(); }
 });
+
+it.skipIf(process.env.CITY_FREE_CAMERA !== '1')('limits an orbit to enabled sections independently of coverage and white attachment', () => {
+  for (const [midtown, south, east] of [[true, true, true], [true, true, false], [true, false, false], [false, false, false]] as const) {
+    const m = new SquareMosaic('/data', midtown, undefined, undefined, south, east);
+    m.areas.set('downtown', { bounds: bounds.downtown } as never);
+    const north = midtown ? -6500 : -1700, bottom = south ? 1500 : 1100, right = east ? 3500 : 1800;
+    expect(m.orbitPoint(5000, -8000)).toEqual({ x: right, z: north });
+    expect(m.orbitPoint(-2000, 2000)).toEqual({ x: -1000, z: bottom });
+    expect(m.orbitPoint(1600, -1500)).toEqual({ x: 1600, z: -1500 });
+    expect(m.point(1600, -1500)).toEqual({ x: 1000, z: -1300 });
+    expect(m.orbitPoint(2200, -6000)).toEqual({ x: east ? 2200 : 1800, z: midtown ? -6000 : -1700 });
+  }
+});
