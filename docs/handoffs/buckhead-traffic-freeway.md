@@ -95,3 +95,19 @@ The type check, 31 focused tests and strip-off scan passed (44 outputs, zero lea
 Freeway body clipping needs the extra 20 m of lane for axle samples. Headlight pools use an unclipped shared quad. Reject the pool before submission when the car centre is outside either cut or either end of the beam comes within half its width of the cut. The conservative margin can switch off a pool up to 2.1 m early for a car pointing straight out. This adds no shader, plane, batch or draw.
 
 The browser clipping probe used the real pool sink on flat lanes. Before the change all eight fixtures submitted a quad. Afterward both interior controls kept theirs and both outbound, inbound and parallel edge pairs submitted none. The body and signal probe still compiled three programs before and after adding the strip heads. The High camera at `3430,-7720,85,48,350` at 21:00 Atlanta time on December 29 showed the approaching car at x 3424.82 and its light on the road. TypeScript and 35 focused tests passed. The strip-off scan reported zero leaks in 44 outputs. Rebuild the app. No strip bake, pin or publication change.
+
+## East S1 motion check, 30 December 2026
+
+Freeway traffic stays off by default. The camera build keeps the host trip ends, the x 1800–1890 handover and the strip’s 95 m fade. On the active freeway batches a screen pixel either keeps the full paint colour or lets the road show through every face. A signed alpha marker in the existing half-float target keeps the ink pass from outlining the holes. This reuses the existing material and render passes. Rebuild the web app.
+
+Each High camera ran through 60 seconds of traffic at two samples per second, 1920 × 1080, clear daylight on 29 December at 12:09 Atlanta time.
+
+| Camera | In-frame transitions | Peak calls | Peak programs |
+| --- | ---: | ---: | ---: |
+| Close `1820,-6391,60,40,150` | 13 | 51 | 96 |
+| Blend `1850,-6380,60,47,300` | 16 | 64 | 97 |
+| Far `1850,-6380,60,47,1000` | 16 | 78 | 97 |
+
+Seven host trip ends retained 21.93–41.66% coverage at the nearest visible sample. Three host cars crossed x 1820 and faded to 0.99–8.71% near x 1890. The six strip entries and exits had 0.91–9.25% coverage at the nearest visible sample, 123–136 m from the close camera. In frames 35 and 36 the silver and blue cars move through the former cutoff. The stipple is visible up close and the host trip ends still look brief. Half-second samples cannot rule out shorter artifacts.
+
+TypeScript, 50 focused tests and the strip-off scan passed (46 outputs, zero leaks). The camera counts above do not refresh the R16 budget or establish phone performance. Publication awaits review.

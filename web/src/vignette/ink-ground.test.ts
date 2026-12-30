@@ -70,3 +70,19 @@ it('clears the alpha for ghosts, except with the strip on, where the mark has to
   expect((await shaders(false)).cleared).toBe(1);
   expect((await shaders(true)).cleared).toBe(0);
 });
+
+it('keeps the surviving freeway pixels opaque and suppresses ink at their dither holes', async () => {
+  for (const enabled of [false,true]) {
+    const { ink } = await shaders(enabled);
+    const { fadeByTrip, vehicleMaterial } = await import('./vehicles');
+    const shader = { ...THREE.ShaderLib.lambert, uniforms: {} as Record<string, {value:unknown}> };
+    const material = vehicleMaterial({value:0},true);
+    fadeByTrip(material,-6340,true);
+    material.onBeforeCompile(shader as never,null as never);
+    expect(shader.uniforms.uFreeway?.value).toBe(enabled ? true : undefined);
+    expect(shader.fragmentShader.includes('floor(gl_FragCoord.xy)')).toBe(enabled);
+    expect(shader.fragmentShader.includes('if (handover) gl_FragColor.a = -1.0')).toBe(enabled);
+    expect(ink.includes('min(col.a, min(min(sl.a, sr.a), min(su.a, sd.a))) < 0.0')).toBe(enabled);
+    material.dispose();
+  }
+});

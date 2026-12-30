@@ -480,7 +480,8 @@ export class RoadTraffic {
     this.material.clippingPlanes = opts.clippingPlanes ?? [];
     const fade = (allowStreet && !!this.streetLanes) || courses.some(course => course.fadeStartM || course.fadeEndM);
     if (fade) {
-      fadeByTrip(this.material, allowStreet && this.streetLanes ? (opts.street?.mainline ?? opts.street)?.through?.bounds.maxZ ?? streetBounds.maxZ : undefined);
+      const through = allowStreet && this.streetLanes ? (opts.street?.mainline ?? opts.street)?.through : undefined;
+      fadeByTrip(this.material, allowStreet && this.streetLanes ? through?.bounds.maxZ ?? streetBounds.maxZ : undefined, !!through);
     }
     for (const slot of this.slots) {
       if (slot.kind === 'pickup' || slot.kind === 'semi') {
