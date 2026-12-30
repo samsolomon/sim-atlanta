@@ -28,21 +28,15 @@ The addresses follow the OSM tags.
   memory, programs). #1457 says Low `low-atlantic-ne` has no spare to give (ceiling 1,280,000,
   measured 1,275,254). Measure in a granted window before placement.
 
-## Parking base: already drawn by the deck
+## Parking base
 
-`createYardsGarage` is a separate export (Low 138, High 468 triangles, 2 draws), shown in the south
-Lab view and left out of its count. `southernEdge` in `web/src/terrain/atlantic-deck.ts` already
-draws brick garage walls on these faces, so **placement should not add it**. What Street View shows
-and the deck does not: dark horizontal louvre screens between the brick piers, a steel beam under
-them, and a dark ground floor with loading docks and the garage mouth on Fowler. Those are a
-possible later change to the deck walls. The south Lab view is raised 15.4 m so the base is
-visible above the Lab floor. The north block has no base of its own here.
+The south office's own simple base was removed when the garage branch was merged. The south Lab
+view now stands on the shared model in `yards-garage.ts`, raised 15.6 m, and does not count it.
+What to do with the deck's garage walls, the inset numbers and the City cost are in
+[the combined check](lab-yards-combined.md), which replaces the earlier advice here.
 
 ## Placement notes
 
-- The south office's east face stands about 2 m inside the deck's garage wall (City x -160), and
-  its 16th Street face about 3 to 4 m inside the other (z -4053), going by the OSM outline. The
-  photos show the east face flush with the brick base. Check this in City.
 - The models' brick is `#bf735c` and the deck's garage brick `#924f3e`; they will meet at deck level.
 - The south tower's 16th Street face rests on a single Street View.
 - Frames are `YARDS_NORTH_FRAME` and `YARDS_SOUTH_FRAME`: the way's area centroid, +x east, +z
@@ -67,7 +61,6 @@ class 5 (vegetation) clusters lie near 330 m over both; they are not roofs. No r
 | South top floor starts | 35.6 | 311.85 | Ground 5.2 m, eight brick floors of 3.8 m |
 | South parapet | 40.2 | 316.45 | OSM height 40 |
 | South penthouse | 43.4 | 319.65 | Estimate |
-| Parking base foot | -15.4 | 260.85 | South survey, Fowler 260.83 |
 
 The north photos show a ground floor and four ribbon floors under a dark roof enclosure. OSM's 6
 levels appears to count the roof level. Plan shapes are the OSM outlines; roof layout (penthouses,
@@ -108,7 +101,7 @@ Evening:
 At dusk the photos show warm office interiors, unevenly by floor, a warmly lit ground floor, wall
 lights washing the north roof enclosure, sconces on the south brick piers and small downlights in
 the balconies. Estimated in the model: the lit share (about 30% of upper panes, 65% of ground
-glazing), the warm colour and its strength, and the lit slots in the parking base. The pier sconces and planter lights are not modelled.
+glazing), the warm colour and its strength. The pier sconces and planter lights are not modelled.
 The far forms light only a few short runs, noticeably sparser than the near forms.
 
 No company lettering or logo is modelled. Both buildings carry signs in the photos.
@@ -140,7 +133,7 @@ block) and north-east (south tower), so they are not a matched comparison.
 Camera position → target (field of view 34°), Lab metres:
 
 - North ¾ front `(-115, 68, -132) → (3, 12, 0)`; Rear `(95, 62, 140) → (0, 12, 0)`.
-- South ¾ front `(165, 100, -180) → (-4, 26, 0)`; Rear `(-155, 95, 175) → (-4, 26, 0)`.
+- South ¾ front `(165, 100, -180) → (-4, 26, 0)`; Rear `(-166, 100, 188) → (-4, 26, 0)`.
 
 In the Lab the 17th Street faces are in shade, so brick and glass read darker there than in the
 Rear views.
