@@ -135,6 +135,7 @@ refined 29-triangle compact version and the corrected south shoulders.
 - [City Low, four contacts by day and night](../log/opening-ramp-links/city-low.jpg)
 - [City High, four contacts by day and night](../log/opening-ramp-links/city-high.jpg)
 - [Low paint contact projections](../log/opening-ramp-links/city-paint-contact.jpg)
+- [Distant High fallback from the east join](../log/opening-ramp-links/city-high-distant.jpg)
 
 The projection views show the apparent square ends are the change from soft
 ground paint to sharp pavement. The centre of each painted strip continues into the
@@ -145,12 +146,15 @@ The four camera targets are at (3186, -7671), (3222, -7688), (3034, -7598)
 and (3078, -7637). All use the public 150 m orbit. The first two use bearing
 172 and tilt 53. The painted approaches use bearing 120 and tilt 54.
 The High stills have sharp I-85 coverage and the Low stills use the compact
-fallback. The original lab sheets provide the matched before views.
+fallback. The distant High pair uses (2590, -6850), bearing 36, tilt 64
+and a 1,950 m orbit. The preview confirms square 0/42/30 uses plain I-85
+there. The original lab sheets provide the matched before views.
 
 | Settled contact samples | Triangles | Draws | Resident bytes | Renderer programs |
 |---|---:|---:|---:|---:|
 | Low | 772,569 | 104 | 66,132,276 | 65 |
 | High | 1,298,588 | 166 | 121,263,432 | 96 |
+| Distant High | 1,173,202 | 154 | 113,753,536 | 68 |
 
 The local contact samples are distinct from the release East Walk. At the
 integration owner's Low east peak, the combined roads reach 1,500,141
