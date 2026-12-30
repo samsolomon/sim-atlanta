@@ -1,6 +1,10 @@
 import { Group, InstancedMesh, Mesh } from 'three';
 import { createArmourShop } from './landmarks/armour-shop';
 import { BUCKHEAD_GRAND_HEIGHT, createBuckheadGrand } from './landmarks/buckhead-grand';
+import { createElora, ELORA_HEIGHT } from './landmarks/elora';
+import { createParkPlacePeachtree, PARK_PLACE_HEIGHT } from './landmarks/park-place-peachtree';
+import { createPeachtree2828, PEACHTREE_2828_HEIGHT } from './landmarks/peachtree-2828';
+import { createRealm, REALM_HEIGHT } from './landmarks/realm';
 import { createParamount, PARAMOUNT_HEIGHT } from './landmarks/paramount';
 import { createParkAvenue, PARK_AVENUE_HEIGHT } from './landmarks/park-avenue';
 import { createRitzResidences, RITZ_HEIGHT } from './landmarks/ritz-residences';
@@ -204,6 +208,30 @@ export const LANDMARKS = {
     description: 'The glass slab with a bowed end, a sloped roof and a white steel frame at 3338 Peachtree.',
     views: towerViews(BUCKHEAD_GRAND_HEIGHT, { bearing: 355, tilt: .55, range: 2.6 }),
     build: createBuckheadGrand,
+  },
+  'park-place-peachtree': {
+    name: 'Park Place on Peachtree',
+    description: 'Four concrete fins and banded balconies at 2660 Peachtree Road.',
+    views: towerViews(PARK_PLACE_HEIGHT, { bearing: 180, tilt: .65, range: 2.4 }),
+    build: createParkPlacePeachtree,
+  },
+  'elora': {
+    name: 'Elora at Buckhead',
+    description: 'A white slab with a pointed blade over a glass podium.',
+    views: towerViews(ELORA_HEIGHT, { bearing: 115, tilt: .15, range: 2.4 }),
+    build: createElora,
+  },
+  '2828-peachtree': {
+    name: '2828 Peachtree',
+    description: 'Blue curtain walls, white piers and glass pyramid crown.',
+    views: towerViews(PEACHTREE_2828_HEIGHT, { bearing: 195, tilt: .55, range: 2.6 }),
+    build: createPeachtree2828,
+  },
+  'realm': {
+    name: 'Realm',
+    description: 'A glass slab between white pylons over a curved atrium at 3324 Peachtree Road.',
+    views: towerViews(REALM_HEIGHT, { bearing: 212, tilt: .2, range: 2.7 }),
+    build: createRealm,
   },
 } satisfies Record<string, LandmarkEntry>;
 
