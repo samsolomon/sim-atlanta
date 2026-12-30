@@ -231,7 +231,7 @@ it('adds only the protected Low freight ribbon, retaining it after denial and R1
     const far=way.mesh.geometry;
     const delta=(far.index!.count-before.mesh.geometry.index!.count)/3;
     console.log('Protected Low ribbon',delta);
-    expect(delta).toBe(324);
+    expect(delta).toBe(336);
     way.approachDetail(0,1,()=>-90,[3088,-10128]);
     expect(ledger.total().triangles).toBeGreaterThan(500);
     way.setR16(true);
@@ -253,7 +253,7 @@ it('adds the hood to protected High freight inside the same 16-bit draw', () => 
   const way=northWay({tier:'high'},'high',freight,ledger,0,true);
   try {
     const g=way.mesh.geometry;
-    expect(g.index!.count-before.mesh.geometry.index!.count).toBe(30*3);
+    expect(g.index!.count-before.mesh.geometry.index!.count).toBe(42*3);
     expect(g.attributes.position.count).toBeLessThan(65535);
     expect(g.index!.array).toBeInstanceOf(Uint16Array);
     expect(way.ribbon).toBe(false);

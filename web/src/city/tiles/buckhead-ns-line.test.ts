@@ -89,11 +89,11 @@ it('joins both banks, both walks and the central Lenox span on both tiers', () =
   const low=new Builder(), high=new Builder();
   drawBuckheadNsFar(low,undefined,true);
   drawBuckheadNsLine(high,()=>null,()=>false,undefined,true);
-  expect(low.pos.length/9).toBe(324);
+  expect(low.pos.length/9).toBe(336);
   expect(high.pos.length/9).toBeLessThanOrEqual(9000);
-  // The 34 hood triangles precede the clipped freight in both emitters.
-  const hood=low.pos.slice(0,34*9);
-  expect(high.pos.slice(0,34*9)).toEqual(hood);
+  // The 46 hood triangles precede the clipped freight in both emitters.
+  const hood=low.pos.slice(0,46*9);
+  expect(high.pos.slice(0,46*9)).toEqual(hood);
   const joins=new Map<string,number>();
   for (let i=0;i<hood.length;i+=3) {
     const x=hood[i]-3088, y=hood[i+1]+datum, z=hood[i+2]+10128;
@@ -109,4 +109,21 @@ it('joins both banks, both walks and the central Lenox span on both tiers', () =
   }
   for (const u of [-13.5,-4.6,4.4,12]) for (const v of [-5.4,5.4])
     expect(joins.get([u.toFixed(1),v.toFixed(1)].join())).toBeGreaterThanOrEqual(2);
+});
+
+it('carries the street stripe and footways across both hood joins', () => {
+  const stripe:number[][][]=[], walks:number[][][]=[];
+  drawBuckheadNsFar({quad(a,b,c,d,colour) {
+    if (colour==='#d8bd79') stripe.push([a,b,c,d]);
+    if (colour==='#d9d3c7') walks.push([a,b,c,d]);
+  }},undefined,true);
+  for (const strip of [stripe,walks.filter((_,i)=>i%2===0),walks.filter((_,i)=>i%2===1)]) {
+    expect(strip).toHaveLength(3);
+    for (let i=1;i<3;i++) {
+      expect(strip[i][0]).toEqual(strip[i-1][1]);
+      expect(strip[i][3]).toEqual(strip[i-1][2]);
+    }
+  }
+  for (const [a,,,d] of stripe)
+    expect(.933*(d[0]-a[0])-.36*(d[2]-a[2])).toBeCloseTo(.4);
 });

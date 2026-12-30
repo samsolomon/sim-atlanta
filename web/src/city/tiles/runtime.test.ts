@@ -979,11 +979,11 @@ it.each(['low','high'] as const)('gates the %s Lenox hood on the protected NS ba
       expect(way.ribbon).toBe(tier==='low' && !!nsFreight);
       const triangles=way.mesh.geometry.index!.count/3;
       if (!nsFreight) base=triangles;
-      else expect(triangles-base).toBe(tier==='low' ? 324 : 30);
+      else expect(triangles-base).toBe(tier==='low' ? 336 : 42);
       if (tier==='high') continue;
       const calls=charge.mock.calls.filter(([id])=>id==='shared').map(([,value])=>value);
       const reserved=wayTriangles+farApproachTriangles+stationFarAllowance.low+
-        armourCost({tier:'low'}).triangles+(nsFreight?324:0);
+        armourCost({tier:'low'}).triangles+(nsFreight?336:0);
       expect(calls[1].triangles).toBe(calls[0].triangles-reserved+way.mesh.geometry.index!.count/3);
     } finally {
       charge.mockRestore();
