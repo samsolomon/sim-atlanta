@@ -28,6 +28,17 @@ it("shows City's own geometry in the Lab, near and far", async () => {
   }
 });
 
+it('renders signed Lindbergh lamp gains as light in the Lab', async () => {
+  const { meshes, setNight } = await study('lindbergh-city', true);
+  const colour = meshes[0].geometry.attributes.color.array;
+  const day = Float32Array.from(colour);
+  setNight!(true);
+  expect(colour.every(value => value >= 0)).toBe(true);
+  expect(colour.some((value, i) => value > day[i])).toBe(true);
+  setNight!(false);
+  expect(Float32Array.from(colour)).toEqual(day);
+});
+
 it('hides the station in the control and opens Lenox on request', async () => {
   expect((await study('lenox&before', true)).meshes[0].visible).toBe(false);
   const shut = await study('lenox', true), open = await study('lenox&section', true);

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BufferAttribute, Color, Group, MeshLambertMaterial, type BufferGeometry, type Mesh } from 'three';
+import { BufferAttribute, Color, Float16BufferAttribute, Group, MeshLambertMaterial, type BufferGeometry, type Mesh } from 'three';
 import { expect, it } from 'vitest';
 import { dormancy, dormantColour } from '../../landscape/dormancy';
 import { dusting } from '../../materials/dusting';
@@ -89,8 +89,10 @@ it('updates Lenox night lights, wet shade and snow on the first near frame', () 
       Math.abs(r - glass.r) < .001 && Math.abs(day.lamps[offset + 1] - glass.g) < .001 &&
       Math.abs(day.lamps[offset + 2] - glass.b) < .001);
     expect(lamp).toBeGreaterThan(0);
-    const glassVertex = day.lamps[lamp - 1];
-    expect(colour.getX(glassVertex)).toBeGreaterThan(colour.getY(glassVertex));
+    const [glassVertex, glassR, glassG, glassB, glassGain] = day.lamps.slice(lamp - 1, lamp + 4);
+    const expected = new Float16BufferAttribute(3, 3).setXYZ(0,
+      glassR * (1 - 4.2 * glassGain), glassG * (1 - 1.22 * glassGain), glassB * (1 - .32 * glassGain));
+    expect(colour.array.slice(3 * glassVertex, 3 * glassVertex + 3)).toEqual(expected.array);
     expect(mesh.material.color.r).toBeCloseTo(.85);
     const paint = new Color(planting).toArray();
     const lawn = Array.from({ length: original.count }, (_, j) => j)
