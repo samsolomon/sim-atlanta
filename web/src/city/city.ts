@@ -3641,7 +3641,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     glass?.prepare(glassRects);
     if (__CITY_STRIP__ && bridge?.runtime.atlas) {
       const atlas = bridge.runtime.atlas;
-      atlas.skyline.update(camera,atlas.tiles);
+      atlas.skyline.update(camera,atlas.tiles,controls.target.z);
       const distance = camera.position.distanceTo(controls.target);
       atlas.road?.updateFrame(controls.target.x,controls.target.z,distance);
       bridge.railDetail(controls.target.x,controls.target.z,distance);

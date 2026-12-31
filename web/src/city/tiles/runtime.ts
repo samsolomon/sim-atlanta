@@ -476,7 +476,7 @@ export class StripRuntime {
         this.reader.active(signal);
         // Peak already includes the original packets plus a CPU and GPU
         // copy. Release only draws actually combined after validation.
-        const saved = atlas?.skyline.pack(group,rows) ?? 0;
+        const saved = atlas?.skyline.pack(group,rows,tier==='low') ?? 0;
         if (atlas) for (const mesh of group.children as Mesh[]) release.push(() => mesh.geometry.dispose());
         if (atlas && patches) {
           const data = await this.reader.packet(patches,signal);
@@ -495,7 +495,8 @@ export class StripRuntime {
         }
         if (atlas) beforeUpload?.(atlas);
         await this.host.upload(group, signal);
-        const measured = { ...resident, draws: resident.draws-saved };
+        const measured = { ...resident, draws: resident.draws-saved,
+          triangles: resident.triangles - (atlas?.skyline.omittedTriangles ?? 0) };
         return { value: undefined, measured, dispose, attach: () => {
           this.reader.active(signal);
           if (pin) {
