@@ -50,4 +50,3 @@ Three never matched an eligible road while inside the strip. Across the
 whole City footprint, 24 distinct buses were hidden at least once while
 reporting inside it. The raw service feed covers a larger territory and
 contributed 16,298 outside-footprint bus observations across the 121 polls.
-
