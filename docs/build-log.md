@@ -8334,3 +8334,11 @@ A square end hung over the trees at the southbound merge. High had a receiving d
 One surprise came from hiding the old paint. The ground builder used those same road lines to decide which slopes to smooth. Erasing the lines changed the ground under the North Line. Keeping the original lines for grading and filtering only the paint restored all four surveyed terrain hashes.
 
 ![Southbound GA 400 meeting I-85 on Low in the opening preview](log/opening-road-core/merge.png)
+
+## 2026-12-31 · Lenox Road at street level
+
+The sharpest change was just north of the freight bridge. Two mapped crossings emerged from the soft intersection as soon as we gave the asphalt an edge and raised the walk 15 cm. A second pale sidewalk appeared beside the first. The map already had both a road casing and separate footpaths. We covered that extra band with a verge and opened the curb at the driveway.
+
+The High study added 12,852 triangles across 676 metres in an existing draw. Four trips from paint to geometry in the same tab each added exactly 963,900 bytes of backing storage. The street ends blend over 18 m. The whole block still changes visibly at 1,200 m. This is a camera study outside the opening build.
+
+[Paint on the left, model on the right, at 2 pm and 10 pm](log/modelled-roads-1517.webp) · camera 3053,−10193,20,40,150

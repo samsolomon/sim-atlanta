@@ -18,7 +18,9 @@ export default defineConfig(env=>{
         edit('const mask = approachMask', 'let mask = approachMask');
         edit('this.way?.approachDetail(mask,',`if (this.runtime.selection.tier==='high' && (mask&8) &&
           this.runtime.railAreas.has('0/42/27') && new URLSearchParams(location.search).get('modelledRoads')==='1')
-          mask |= 16;
+          // High has no freight-cell suffix. Include dusk in the detail
+          // key so a stationary accelerated clock cannot keep noon colours.
+          mask |= 16 | (Math.round(this.night.value*8)<<5);
         this.way?.approachDetail(mask,`);
         edit('this.runtime.railAreas.size ? [x,z] : undefined);',
           'this.runtime.railAreas.size ? [x,z] : undefined, this.runtime.detail, this.night.value);');

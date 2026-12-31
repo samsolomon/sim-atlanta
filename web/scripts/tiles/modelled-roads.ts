@@ -2,6 +2,7 @@ import { Color, SRGBColorSpace, Vector3, type Float16BufferAttribute } from 'thr
 import { drapeTriangle, type TriangleSource } from '../../src/terrain/drape';
 import { drawDeckBands } from '../../src/terrain/street-bridges';
 import type { GroundYield } from '../../src/terrain/surface';
+import { dormantColour } from '../../src/landscape/dormancy';
 import { PAL } from '../../src/vignette/world';
 import type { GroundAt } from '../../src/city/tiles/buckhead-bores';
 
@@ -141,7 +142,7 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit) {
       drawDeckBands({rows:[a,b]},0,(points,colour)=>{
         if (colour===asphalt) surface(points,colour,.024);
         if (colour===PAL.sidewalk) {
-          if (mouth && points[0][0]>x) surface(points,asphalt,.024);
+          if (mouth && Math.hypot(points[0][0]-a[0],points[0][2]-a[1])<.01) surface(points,asphalt,.024);
           else surface(points,walk,.174,true);
         }
         if (colour===PAL.lineYellow && half>4 && !crossing) {
@@ -192,7 +193,14 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit) {
     [3097.52,-10061.4],[3095.42,-10022],[3095.08,-10015.6],s.north],4.5,false,[4,6]);
   arm([s.south,[3092.75,-9958],[3092.75,-9938.58]]);
   arm([s.west,[3061.76,-9974],[3049.36,-9976.11],[3036.93,-9980.8],[3014.71,-9987.14]],3.5);
-  arm([s.east,[3152.09,-9975.82],[3176,-9976.31]],3.5);
+  arm([s.east,[3150.4,-9975.78],[3155.9,-9975.9],[3176,-9976.31]],3.5,true,[3]);
+  // Northbound service entrance. Carry its mouth past the verge before
+  // handing the rest of this driveway back to the paint.
+  blend=([,,z])=>Math.max(0,Math.min(1,(-z-9985)/12));
+  surface([[3150.25,0,-9982.4],[3153.1,0,-9997.74],[3158.2,0,-9997.74],
+    [3155.76,0,-9982.5]],'#62646a',.03);
+  metres+=Math.hypot(15.3,2.65);
+  blend=undefined;
   // Both driveway cuts belong to one mapped loop, four metres wide.
   const drive:Plan[]=[[3105,-10064.5],[3108.02,-10062.38],[3112.03,-10059.49],
     [3115.73,-10053.78],[3115.73,-10033.48],[3114.03,-10030.37],[3105.23,-10024.9],[3102.6,-10021.6]];
@@ -224,7 +232,10 @@ export function roadSheet(sheet:HTMLCanvasElement, night:number) {
       const k=4*(j*w+i)+c, l=k+w*4;
       return ((1-dz)*((1-dx)*data[k]+dx*data[k+4])+dz*((1-dx)*data[l]+dx*data[l+4]))/255;
     };
-    if (mix>0) colour.lerp(sample.setRGB(channel(0),channel(1),channel(2),SRGBColorSpace),mix);
+    if (mix>0) {
+      sample.setRGB(channel(0),channel(1),channel(2),SRGBColorSpace);
+      colour.lerp(sample.fromArray(dormantColour(sample.toArray())),mix);
+    }
     // Match the mapped pools approximately with Lambert vertex colours.
     // The trial snapshots the current night level on detail admission.
     const glow=night*Math.max(0,2*(1-channel(3)))**2.2;
