@@ -11,3 +11,35 @@ Use R86 marked strip c6285d53 and matching baked app data. Build web Vite with `
 The study reuses the rail approach draw and gate. Both leaves must be sharp. The lamp estimate samples the baked pool alpha and compensates for the midnight hemisphere at vertices. Twilight, shadows, the perimeter of the pilot and the 1,200 m removal need separate release checks. Use the base street paint if capacity is refused.
 
 Picture pass at 7389d1d36. The network adds 20,619 triangles and 5,652,210 charged bytes including two saved sheet crops. The busiest sampled local reservation was 1,196,501 triangles with 159 draws. Four swaps held 95 programs. The lamp pool is more angular at the kerb than on paint. A faint path trace remains west of the junction. Under pressure the shared ticket can drop rail detail along with the road, so separate admission before any visitor rollout. Next review the connected pictures with Sam, including the visible removal at 1,200 m.
+
+## Block inventory • second picture pass
+
+The [Overture transportation release](https://docs.overturemaps.org/guides/transportation/) used for the paint is 2026-11-18.0. The west crossing is [segment eed8397d-93a5-48df-8446-acaba7fd9b34](https://explore.overturemaps.org/#17/33.84496/-84.35972), class footway, subclass crosswalk. Its three City points are (2954.33, −10119.76), (2947.68, −10125.54) and (2941.90, −10130.55). Stripe spacing is illustrative. No source image ships.
+
+Inventory by unique segment ID prefix. The block follows the modelled arms, including mapped approaches within 17 m of street axes and 5 m of the service and cleanup axes. The table counts an intersecting way once and describes only its part inside the block. Parking outside those approaches remains on the sheet. “Omit” means intentionally left out of this mesh. Independent routes retain their paint outside the replaced footprint.
+
+|Location|Source IDs|Treatment inside block|
+|---|---|---|
+|Lenox and East Paces Ferry|6404dd 3ec7ef f133bc cbfd0a|Four modelled crossings. Aerial evidence above for west and north.|
+|Lenox north|d6e721 c9e519|Both walks consolidated into the raised kerbs.|
+|Wright edge|0a1031 2b6495 33c83a 4f39ec 08becf 27962d d4c8c1 647131 2a9a49|Omit the next intersection’s crosswalks, returns and outer drive at the built edge. Keep those for the adjoining group.|
+|Lenox north access|1ea79d 6f185f|Model the U and the entrance. Omit interior parking spurs a99e1a d4d14e from this mesh.|
+|Tower|45cc8a f02c03 3e407e ad701c 74c23c 0ea53d|Model both loops, driveway and north neck up to the drive fork.|
+|Tower stairs|98fe15 6a445e 0afc2d 1ed997 8179ee|Omit separate private paths, steps and crossing stripes at the loop throat. Keep the original access paint beyond the loop.|
+|West arm|eed839 bb315a|Model west mid-block and station-end crossings.|
+|West walks|819f6f 5ba4b9 f8daa7|Model the road-parallel walks as kerbs. Omit separate bike tread on the shared side.|
+|West drives|6c8d4e a523ed bf07bf|Model the station approach and western service circuit.|
+|Outer service roads|2a2265 cd7e71 2067ca 52dfae cc9ab4 ff4a08 e456b4 41daba a07a34 d024cd|Omit detached lot circulation and car park spurs. Their outer continuations remain painted.|
+|Outer station paths|ce7c2e 0ffa18 a7962c f85f36 6070d3 e440c4 26aaf4 bee26c 7998f6 4842bb|Omit the west lot’s two internal crossings, cycle connectors and detached footpaths.|
+|Oak Valley side|78d61b 9ee9e8 e732f9|Model the slip from the dropped walk through the fork and its return to station access.|
+|Oak Valley crossing|997f5f 4ab715|Model the East Paces crossing. Omit the second crossing across the outside road at the built edge.|
+|East Paces walks|3db694 d66aa2 2b10ab|Fold the parallel walk and Path 400 into the two raised walks. Omit the separate cycle tread.|
+|Oak outer walks|053f99 de5db6 e3edff 802170 8a12d9 2a2319|Omit outer returns and under-station footpaths from the mesh. Clear pale tails by the station.|
+|Service underpass|08daf2 c0a1be|Show the painted curved link with two dropped kerbs for comparison. Omit the parallel straight chord from the mesh. See level conflict below.|
+|Hood|dbd3f5 b96921 7a724c 3781e5|Model both street walks into the existing hood. Omit the duplicate station footpath spurs and clean the grass.|
+|Bend|7dcb28 99b360 69c568 3c3d28|Model both driveway mouths with the walk between. Omit separate crossing bars on the short driveway aprons.|
+|Ferncliff|c0ffbd 9a33be 9b3c83 3168b4|Four modelled crossings.|
+|Ferncliff returns|c2439a b77247 1611ac 1d3764 577482|Fold walks into kerbs within the block. Omit the outer court loop footpath.|
+|Ferncliff access|d8a29c a37baa 43a0cc d3cddb 49f83f|Model the east drive and west access with its loop. Omit the path leading away from the west entrance.|
+
+**Level conflict.** The paint shows a drive crossing just southeast of the signal. Overture 08daf240-f80d-4fce-8426-34a670f0d880 assigns level −1 and is_tunnel to fractions 0.383066159–0.604709871, between (3026.54, −10150.37) and (3085.12, −10187.26). The requested surface treatment is an illustrative comparison only. Confirm the level before any visitor release. No route, lane or signal data changes.
