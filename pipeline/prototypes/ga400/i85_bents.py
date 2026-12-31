@@ -73,7 +73,23 @@ def main(source, piers):
             foot = ground(*q)-323.8-.3
             new.append(moved(b, q, (top+foot)/2, top-foot))
         print(run, 'support at', p.round(1).tolist(), len(feet), 'columns')
-    Path(piers).write_text(json.dumps([b.round(3).tolist() for b in boxes+new]))
+    # On the southern viaduct the corrected ground admits more bents. Use two
+    # outer feet wherever both are clear, keeping every cap and its station.
+    # A blocked outer foot still needs the kit's centre column.
+    supports = boxes+new
+    omit = set()
+    for beam in supports:
+        if wide(beam) <= 3 or not -6900 < beam[14] < -6500:
+            continue
+        feet = [b for b in supports if wide(b) < 3 and
+                abs(b[13]+b[5]/2-beam[13]+beam[5]/2) < .01 and
+                np.hypot(b[12]-beam[12], b[14]-beam[14]) < wide(beam)/2]
+        if len(feet) == 3:
+            middle, = [b for b in feet if np.hypot(b[12]-beam[12], b[14]-beam[14]) < .01]
+            omit.add((middle[12], middle[14]))
+            print('two outer feet, omit centre at', middle[[12, 14]].round(3).tolist())
+    Path(piers).write_text(json.dumps([b.round(3).tolist() for b in supports
+                                      if wide(b) > 3 or (b[12], b[14]) not in omit]))
 
 
 if __name__ == '__main__':

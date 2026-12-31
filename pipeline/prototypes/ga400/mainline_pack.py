@@ -27,7 +27,7 @@ import decks
 from mainline import OTHER, ROADS, mainline, ramps
 
 HERE = Path(__file__).parent
-OUT = {'ga400': HERE/'mainline.json.gz', 'i85': HERE/'i85.json.gz'}
+OUT = {'ga400': HERE/'mainline.json.gz', 'i85': HERE/'i85.json.gz', 'ga13': HERE/'ga13.json.gz'}
 DATUM = 323.8
 FADE = 5       # metres of one shade where a ramp's lines come up out of ground paint
 LOOSE, PAINTED = 30, 6    # metres over which a ramp widens into the painted one that carries on from it, and that one's width
@@ -496,7 +496,8 @@ def faded(faces, links):
             if tuple(col) in PAINT and t < .06:
                 continue
             # Even steps to the eye, so mixed as screen values.
-            out.append((piece, tuple(int(round(((1-t)*(u/255)**(1/2.2)+t*(v/255)**(1/2.2))**2.2*255)) for u, v in zip(ROAD, col))))
+            tone = tuple(int(round(((1-t)*(u/255)**(1/2.2)+t*(v/255)**(1/2.2))**2.2*255)) for u, v in zip(ROAD, col))
+            out.append((piece, tuple(arms.grey(tone).tolist())))
     return out
 
 
@@ -703,7 +704,7 @@ def build(kit, columns, source, road='ga400'):
                 faces[i] = q+(0, APART, 0), col
     bars, count, wedges = gores(faces, links, ways, order, near, runs)
     print('gore stripes', count)
-    return split(faded(above(open_wedges(faces, wedges)+bars), links))
+    return split(arms.run_out(faded(above(open_wedges(faces, wedges)+bars), links)))
 
 
 def split(faces):
@@ -725,7 +726,7 @@ def split(faces):
                     (banks if col == GRASS else beds)[key] += at.ravel().tolist()
                     continue
                 seen, idx = out[key]
-                idx += [seen.setdefault((*v, *n, *col), len(seen)) for v in at.tolist()]
+                idx += [seen.setdefault((*v, *n, *c), len(seen)) for v, c in zip(at.tolist(), arms.tones(part, col, n[1] > 100).tolist())]
     # bank: triangles of ground, nine numbers each, in the same units. bed: the same, all in the paint at lawn.
     return {key: dict(v=[k for v in seen for k in v], idx=idx, **({'bank': banks[key]} if key in banks else {}),
                       **({'bed': beds[key], 'lawn': decks.LAWN} if key in beds else {}))
@@ -767,7 +768,8 @@ def walls(treads, ways, order):
         on = ~(((s >= BANK[0]) & (s <= BANK[1]) & ~far) | (lid.query(middle[:, [0, 2]])[0] < 5))
         # Only full-width rows: at a lane change the kit starts a new face with its own ends.
         for a, b in runs(on):
-            keep = [a+k for k in thin(axis[a:b], level=.02, plan=.04)]
+            # The inside barrier has no shared tread edge. Keep its axis within 4 cm vertically and 8 cm in plan.
+            keep = [a+k for k in thin(axis[a:b], level=.04, plan=.08)]
             side = [axis-away*FOOT, axis-away*TOP+(0, TALL, 0), axis+away*TOP+(0, TALL, 0), axis+away*FOOT]
             for i, j in zip(keep, keep[1:]):
                 for u, v in zip(side, side[1:]):

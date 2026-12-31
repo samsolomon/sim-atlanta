@@ -142,3 +142,18 @@ it('ranks a section asked for only as a prefetch behind one the camera asks for 
     expect(rank('south')).toBe(1);
   } finally { clock.mockRestore(); vi.unstubAllGlobals(); }
 });
+
+it('waits for an R16 preset only on a board with a reachable chain', () => {
+  const aim = { x: 900, z: -5840 };
+  for (const midtown of [false, true]) {
+    const mosaic = new SquareMosaic('/data', midtown);
+    mosaic.seek(aim);
+    expect(mosaic.pending(aim)).toBe(false);
+    expect(mosaic.pending(aim, true)).toBe(midtown);
+    for (const section of ['north', 'brookwood-station', 'r16'] as const) {
+      mosaic['failed'].add(section);
+      expect(mosaic.pending(aim, true)).toBe(false);
+      mosaic['failed'].clear();
+    }
+  }
+});

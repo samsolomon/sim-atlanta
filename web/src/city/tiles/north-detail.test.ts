@@ -1,14 +1,19 @@
+import { drawBuckheadNsLine } from './buckhead-ns-line';
+import { stationGeometry } from './station-mount';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
+import { MeshLambertMaterial } from 'three';
+import { goldClearance } from './freight-clearance';
+import { medianPiers } from './buckhead-red';
 import { Builder } from '../../vignette/geom';
 import { RED_JOIN, ringPoint, trackRing, SOUTH_HOOD_BACK } from './buckhead-bores';
 import { approachMask, approachTicket, drawApproach, farApproachTriangles } from './north-detail';
 import { northWay } from './north-way';
-import type { MeshPacket, Strip } from './packets';
+import type { Packet, Strip } from './packets';
 import { RailArea } from './rail-area';
 import { cost, limits, Selection } from './selection';
-import { roadCost } from './strip-road';
+import { roadCost, StripRoad } from './strip-road';
 import { geometry, shared } from './upload';
 
 const freight = { ground: () => -90, clear: () => true };
@@ -49,6 +54,25 @@ it.each(['low','high'] as const)('retains every signed %s branch face in the ind
         const corner = ringPoint(trackRing('RED',side,z),offset,0).map(Math.fround).join();
         expect(points.get(corner)).toBe(z===RED_JOIN ? 3 : offset<0 ? 2 : 1);
       }
+    }
+    expect(way.stations.map(s=>s.count/3)).toEqual([134,tier==='low'?76:80]);
+    for (const {id,first,count} of way.stations) {
+      const {geometry} = stationGeometry(id,'far',tier);
+      const expected = geometry.index!.array;
+      const offset = index.getX(first)-expected[0];
+      expect(Array.from(index.array.slice(first,first+count))).toEqual(Array.from(expected,i=>offset+i));
+      geometry.dispose();
+    }
+    if (tier==='high') {
+      const expected = new Builder();
+      drawBuckheadNsLine(expected,freight.ground,freight.clear,null);
+      const start = way.stations[0].first-expected.pos.length/3;
+      const packed = [];
+      for (let i=start;i<way.stations[0].first;i++) {
+        const j=index.getX(i);
+        packed.push(positions.getX(j),positions.getY(j),positions.getZ(j));
+      }
+      expect(packed).toEqual(expected.pos.map(Math.fround));
     }
     console.log(tier,'resident vertices',positions.count);
   } finally {
@@ -122,11 +146,26 @@ it.skipIf(!root).each(['low','high'] as const)('seats the %s batch on the road p
     expect(saved).toBeGreaterThanOrEqual(96 * farApproachTriangles);
     console.log('Low road bytes saved', saved, 'net after far rail', saved - 96 * farApproachTriangles);
   }
-  const bytes = (p: MeshPacket) => Uint8Array.from(p.base64
+  const bytes = (p: Packet) => Uint8Array.from(p.base64
     ? Buffer.from(JSON.parse(readFileSync(resolve(path,p.base64.hash+'.json'),'utf8')),'base64')
     : readFileSync(resolve(path,p.hash+'.bin'))).buffer;
-  const areas = strip.rows.filter(r=>['0/40/30','0/40/29','0/41/29','0/41/28','0/40/28'].includes(r.key)).map(row=>{
-    const index=strip.shared['800'];
+  const spec = strip.road!;
+  const material = new MeshLambertMaterial();
+  const road = new StripRoad(spec,bytes(spec),strip.rows,material,null,tier);
+  const approved = goldClearance(road);
+  try {
+    console.log('Approved Gold supports',approved.toString(2));
+    expect(approved).toBe((1<<20)-1);
+    for (const z of medianPiers) for (const side of [0,1] as const) {
+      const p = trackRing('RED',side,z);
+      expect(road.clearFootprint(p.x,z,p.dx,p.dz,1,.75)).toBe(true);
+    }
+  } finally {
+    road.mesh.geometry.dispose();
+    material.dispose();
+  }
+  const areas = strip.rows.filter(r=>['0/40/30','0/40/29','0/41/29','0/41/28','0/40/28','0/41/27','0/40/27','0/41/26','0/40/26','0/42/27','0/42/26'].includes(r.key)).map(row=>{
+    const index=strip.shared[row.coverage[2]-row.coverage[0]===500 ? '500' : '800'];
     return new RailArea(row,geometry(row.terrain,bytes(row.terrain),shared(index,bytes(index))));
   });
   const ground = (x:number,z:number) => {
@@ -137,7 +176,7 @@ it.skipIf(!root).each(['low','high'] as const)('seats the %s batch on the road p
     return null;
   };
   const ledger = new Selection(tier);
-  const way = northWay({tier},tier,freight,ledger);
+  const way = northWay({tier},tier,freight,ledger,approved);
   try {
     expect(ground(2628.37,-8641.70)).not.toBeNull();
     const far = way.mesh.geometry;
@@ -147,6 +186,18 @@ it.skipIf(!root).each(['low','high'] as const)('seats the %s batch on the road p
     const count = ledger.total().triangles + farApproachTriangles;
     console.log(tier, pin.strip.hash.slice(0,8), 'approach triangles',count,'near bytes',ledger.total().bytes);
     expect(count).toBeGreaterThan(tier==='low'?4140:11958);
+    expect(ground(2025,-11200)).not.toBeNull();
+    way.approachDetail(7,2,ground);
+    expect(way.mesh.geometry).not.toBe(far);
+    const extra = ledger.total().triangles + farApproachTriangles - count;
+    expect(extra).toBeGreaterThan(tier==='low'?5000:12900);
+    console.log(tier,'Red replaces 218 with',extra+218,'triangles, batch bytes',ledger.total().bytes);
+    const prior = ledger.total().triangles;
+    way.approachDetail(15,3,ground);
+    expect(way.mesh.geometry).not.toBe(far);
+    const gold = ledger.total().triangles - prior + 120;
+    expect(gold).toBeGreaterThan(2000);
+    console.log(tier,'Gold replaces 120 with',gold,'triangles, batch bytes',ledger.total().bytes);
     way.releaseApproach();
     expect(way.mesh.geometry).toBe(far);
     expect(ledger.total()).toEqual(cost(0));
@@ -154,4 +205,20 @@ it.skipIf(!root).each(['low','high'] as const)('seats the %s batch on the road p
     way.dispose();
     ledger.dispose();
   }
+});
+
+it('requests the Gold deck only at local distance with a published Gold leaf', () => {
+  const areas = new Map([['0/42/27',{}]]);
+  expect(approachMask(3089,-10127,250,areas)).toBe(8);
+  expect(approachMask(3089,-10127,1201,areas)).toBe(0);
+  expect(approachMask(3089,-10127,250,new Map([['0/40/30',{}]]))).toBe(0);
+  expect(approachMask(1400,-6500,250,areas)).toBe(0);
+});
+
+it('holds the grey across the bore, switch and both branch ribbons without adding faces', () => {
+  const colours = new Set();
+  let count=0;
+  drawApproach({quad(_a,_b,_c,_d,colour){ colours.add(colour); count+=2; }},'high',0);
+  expect(colours).toEqual(new Set(['#98958c']));
+  expect(count).toBe(728);
 });

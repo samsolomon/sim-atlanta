@@ -71,7 +71,7 @@ const trip = (routeId: string) => ({
 
 // Tier words live on the cards; the scene carries no ambient tier notes (#231).
 describe('Brookwood and North Line tiers on cards', () => {
-  it('names the inferred berth and track only where City drew the car', () => {
+  it('names the inferred berth only where City drew the car', () => {
     const crescent = trainCard(trip('amtrak:route:Crescent'), undefined, undefined, undefined, true, { inferredBerth: true });
     expect(crescent).toMatch(/chip inferred">inferred berth/);
     // Under Position, and worded as City's drawing: it doesn't dispute the timetabled position.
@@ -79,8 +79,14 @@ describe('Brookwood and North Line tiers on cards', () => {
     expect(crescent).toMatch(/chip illustrative/);
     expect(trainCard(trip('amtrak:route:Crescent'), undefined, undefined, undefined, true)).not.toContain('inferred berth');
     expect(trainCard(trip('amtrak:route:Crescent'), undefined, undefined, undefined, false, { inferredBerth: true })).not.toContain('inferred berth');
-    expect(trainCard(trip('marta:route:RED'), route, undefined, undefined, true, { inferredTrack: true })).toMatch(/chip inferred">inferred track/);
-    expect(trainCard(trip('marta:route:RED'), route, undefined, undefined, true)).not.toContain('inferred track');
+  });
+  it.each(['GOLD', 'RED'])('describes the inferred %s alignment without assuming a track form', shortName => {
+    const line = { ...route, id: `marta:route:${shortName}`, shortName };
+    const car = trip(line.id);
+    const card = trainCard(car, line, undefined, undefined, true, { inferredTrack: true });
+    expect(card).toContain('<dt>Drawn track</dt><dd>Estimated alignment <span class="chip inferred">inferred track</span></dd>');
+    expect(trainCard(car, line, undefined, undefined, true)).not.toContain('Drawn track');
+    expect(trainCard(car, line, undefined, undefined, false, { inferredTrack: true })).not.toContain('Drawn track');
   });
   it('labels the Norcross freight illustrative', () => {
     expect(cityFreightCard({ line: 'NS Norcross District' })).toMatch(/NS Norcross District[\s\S]*Simulated on the mapped track <span class="chip illustrative">/);

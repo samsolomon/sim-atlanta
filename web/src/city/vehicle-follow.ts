@@ -210,12 +210,12 @@ export function drawnCar(car: THREE.Object3D): CarPoint | null {
   car.updateWorldMatrix(true, false);
   front.set(0, 2, half).applyMatrix4(car.matrixWorld);
   rear.set(0, 2, -half).applyMatrix4(car.matrixWorld);
-  return keptCar(rear, front, planes, car.userData.daylight ?? 1);
+  return keptCar(rear, front, planes, car.userData.daylight ?? 1, !!car.userData.northBoard);
 }
 
 /** The car between `rear` and `front`, or null when `planes` leave none of it. `share` scales
  * what is left for anything the planes don't cover. */
-export function keptCar(rear: THREE.Vector3, front: THREE.Vector3, planes: readonly THREE.Plane[], share = 1): CarPoint | null {
+export function keptCar(rear: THREE.Vector3, front: THREE.Vector3, planes: readonly THREE.Plane[], share = 1, visibleCentre = false): CarPoint | null {
   // Clip the car's length against every plane together: two planes can each keep one end
   // while nothing between them survives.
   let t0 = 0, t1 = 1;
@@ -226,7 +226,10 @@ export function keptCar(rear: THREE.Vector3, front: THREE.Vector3, planes: reado
     else if (b < 0) t1 = Math.min(t1, a / (a - b));
   }
   if (t0 >= t1) return null;
-  const centre = { x: (front.x + rear.x) / 2, z: (front.z + rear.z) / 2 };
+  // A final sliver can still be on the strip after its car centre
+  // leaves. Keep its target inside the board until the last end clears.
+  const mid = visibleCentre ? (t0 + t1) / 2 : .5;
+  const centre = { x: rear.x + (front.x - rear.x) * mid, z: rear.z + (front.z - rear.z) * mid };
   const shown = (t1 - t0) * share;
   // A share worked out from chainages can miss 1 by rounding alone.
   return shown < 1 - 1e-9 ? { ...centre, shown } : centre;
@@ -235,7 +238,8 @@ export function keptCar(rear: THREE.Vector3, front: THREE.Vector3, planes: reado
 // Called only after leadFirst has clipped every car. A bore behind
 // Lindbergh must not claim a pooled car from a previous tick or owner.
 export function inNorthBore(current: readonly THREE.Object3D[], id:string, clipZ:number) {
-  return current.some(c=>c.visible && c.userData.trainId===id && c.position.z<clipZ);
+  return current.some(c=>c.visible && c.userData.trainId===id &&
+    (c.userData.northHood ? c.userData.northHood.distanceToPoint(c.position) < 0 : c.position.z<clipZ));
 }
 
 /** One train's drawn cars, front first in the direction of travel. Every rail source stamps

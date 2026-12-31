@@ -7,6 +7,9 @@ import type { farBuffers } from './east-far';
 // The two yellow lines share vertices at the eight panel edges.
 // 227 white dashes include partial marks where the seam crosses a lane.
 const dashes = 227;
+const thinDashes = 187;
+export const savedWestTriangles = (dashes-thinDashes)*2;
+export const savedWestBytes = (dashes-thinDashes)*2*(4*21+6*2);
 export const westDeckTriangles = 50 + 2*8*2 + dashes*2;
 export const westDeckBytes = 2 * ((62 + 2*9*2 + dashes*4)*21 + westDeckTriangles*3*2);
 
@@ -23,7 +26,7 @@ export function westDeckRoad(r: TerrainCity['roads'][number]) {
 // Inferred from highway-four/east-sections.json. Scene metres above
 // 323.8 m NAVD88. Run down to the coarse ground over 84 m NB and 30 m SB.
 // Keep the diagonals paired with the white lines on the twisted panels.
-export function appendWestDeck(out: Pick<ReturnType<typeof farBuffers>, 'pos' | 'index' | 'vertex'>, ox: number, oz: number, zero: number) {
+export function appendWestDeck(out: Pick<ReturnType<typeof farBuffers>, 'pos' | 'index' | 'vertex'>, ox: number, oz: number, zero: number, thin = false) {
   const finish = (hex: string) => new Color(hex).toArray().map(x => Math.round(255*x));
   const road = finish(PAL.asphaltHwy), side = finish('#898780'), white = finish(PAL.lineWhite);
   const vertices: [number,number,number,number,number,number,number[]][] = [
@@ -155,10 +158,16 @@ export function appendWestDeck(out: Pick<ReturnType<typeof farBuffers>, 'pos' | 
       // dash at [-3,0] northbound and [-5.14,-2.14] southbound. Sample
       // the edges separately so a long panel diagonal cannot skew a dash.
       const end = Math.min(left.distances.at(-1)!,right.distances.at(-1)!);
-      for (let s=north ? -3 : -5.14; s<end; s+=12) {
-        if (s+3 <= right.distances[0]) continue;
-        vertex(left.sample(s)); vertex(right.sample(s));
-        vertex(left.sample(s+3)); vertex(right.sample(s+3));
+      // Keep the phase at the join and the same painted fraction all
+      // the way west, including when Low spaces the far dashes out.
+      for (let s=north ? -3 : -5.14; s<end; ) {
+        const period = thin && s>=84 ? 16 : 12;
+        const start = s;
+        s += period;
+        const stop = start+period/4;
+        if (stop <= right.distances[0]) continue;
+        vertex(left.sample(start)); vertex(right.sample(start));
+        vertex(left.sample(stop)); vertex(right.sample(stop));
         quad(vertices.length-4);
       }
     };

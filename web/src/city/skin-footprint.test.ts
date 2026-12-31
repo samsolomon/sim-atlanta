@@ -124,7 +124,7 @@ const KNOWN_DETACHED: Record<string, number> = {
 };
 
 it('keeps every Midtown and square-board landmark inside its footprint plus its declared projection, with nothing hanging loose', async () => {
-  const ctx = new Proxy({}, { get: () => () => {} });
+  const ctx = new Proxy({}, { get: (_, key) => key === 'createLinearGradient' ? () => ({addColorStop() {}}) : () => {} });
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   const worst = new Map<string, Failure>(), loose = new Map<string, Failure>();
   let checked = 0;

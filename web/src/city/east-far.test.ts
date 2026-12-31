@@ -5,7 +5,7 @@ import { areaPaint } from './placeholder.node';
 import { decodeEastFar, encodeEastFar } from './east-far-data';
 import { createEastFar, farGround, farMasses, farRoads, farRow, farRows, farWindows, mergeRows, rowsOnScreen, sameRow, type FarView } from './east-far';
 import type { PlaceholderAreaData } from './placeholder-data';
-import { westDeckBytes, westDeckTriangles } from './i85-west';
+import { westDeckBytes, westDeckTriangles, savedWestBytes, savedWestTriangles } from './i85-west';
 import join from '../../../pipeline/prototypes/ga400/i85-join.json';
 import { farI85, onFarDeck } from '../terrain/i85-viaduct';
 
@@ -647,6 +647,50 @@ describe('I-85 west backing', () => {
         expect(p.getZ(base+i)).toBeCloseTo(z,2);
       }
     } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('keeps both full edges and medians when the Low strip spaces out the lane dashes', () => {
+    const build = (thinWest: boolean) => {
+      const {masses} = farRow({...r16,thinWest},colors,r16.area.bounds);
+      farWindows(masses,[masses]);
+      return masses;
+    };
+    const full = build(false), low = build(true);
+    const size = (g: THREE.BufferGeometry) => g.index!.array.byteLength +
+      Object.values(g.attributes).reduce((n,a)=>n+a.array.byteLength,0);
+    expect(full.index!.count-low.index!.count).toBe(savedWestTriangles*3);
+    expect(2*(size(full)-size(low))).toBe(savedWestBytes);
+    expect(savedWestTriangles).toBe(80);
+    // Every white divider must still reach the west landing. Each lane
+    // starts near x 1800, then its four-vertex dashes run west in order.
+    const pos = low.attributes.position;
+    let west = 1800, dividers = 0;
+    for (let i=pos.count-187*4-2*18; i<pos.count;) {
+      const c = low.attributes.color;
+      if (c.getX(i)>2*c.getZ(i)) { i+=18; continue; } // median
+      if (pos.getX(i)>west+20) {
+        expect(west).toBeLessThan(1550);
+        dividers++;
+      }
+      west = pos.getX(i+2);
+      i+=4;
+    }
+    expect(west).toBeLessThan(1550);
+    expect(dividers+1).toBe(8);
+    // Treads, white edges and each 18-vertex median retain their coordinates.
+    const xyz = (g: THREE.BufferGeometry) => {
+      const p = g.attributes.position;
+      return new Set(Array.from({length:p.count},(_,i)=>[p.getX(i),p.getY(i),p.getZ(i)].join()));
+    };
+    const retained = xyz(low);
+    const p = full.attributes.position;
+    for (let i=p.count-1006;i<p.count;i++) {
+      if (i<p.count-1006+62 || p.getX(i)>1730 ||
+          full.attributes.color.getX(i)>2*full.attributes.color.getZ(i))
+        expect(retained.has([p.getX(i),p.getY(i),p.getZ(i)].join())).toBe(true);
+    }
+    low.dispose();
+    full.dispose();
   });
 
   it('continues the four lane dividers and median on each side of the oblique cut', () => {

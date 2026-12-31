@@ -11,7 +11,7 @@ export const TRACK_GAUGE = 1.435;
 export const BALLAST_HALF = 1.6;
 export const RAIL_LIFT = .07;
 export const trackColours = {
-  formation: '#968c77', concrete: '#aaa498', soffit: '#716e68',
+  farBed: '#98958c', formation: '#968c77', concrete: '#aaa498', soffit: '#716e68',
 };
 
 export type RailDraw = Pick<Builder, 'quad'>;
@@ -43,9 +43,10 @@ export function wall(body: RailDraw, a: Point, b: Point, offset: number, low: nu
   body.quad(a(offset, high), b(offset, high), b(offset, low), a(offset, low), colour);
 }
 
-export function drawTrack(body: RailDraw, rings: readonly TrackRing[], detail: 'far' | 'low' | 'high') {
+export function drawTrack(body: RailDraw, rings: readonly TrackRing[], detail: 'far' | 'low' | 'high',
+    far = {sideways:.22, maxRun:70}) {
   // Only the open ribbon can take longer chords. The switch keeps every cut.
-  if (detail === 'far') rings = simplifyRings(rings, .22, .12, 70);
+  if (detail === 'far') rings = simplifyRings(rings, far.sideways, .12, far.maxRun);
   const sections = rings.map((ring, i) => {
     const a = rings[Math.max(0, i - 1)], b = rings[Math.min(rings.length - 1, i + 1)];
     return { ring, scale: Math.hypot(1, (a.x - b.x) / (a.z - b.z)) };
@@ -70,7 +71,7 @@ export function drawTrack(body: RailDraw, rings: readonly TrackRing[], detail: '
   const axis = rings.map(p => [p.x, p.z] as const).reverse();
   sweepRails({ quad(a, b, c, d, colour) {
     if (detail === 'far' && a[1] !== -RAIL_LIFT) return;
-    body.quad(point(a), point(b), point(c), point(d), colour);
+    body.quad(point(a), point(b), point(c), point(d), detail === 'far' ? trackColours.farBed : colour);
   }}, [axis], TRACK_GAUGE, detail !== 'high');
 }
 

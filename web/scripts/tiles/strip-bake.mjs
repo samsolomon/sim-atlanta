@@ -8,7 +8,7 @@ import {decode} from './detail.mjs';
 
 const [source,dest]=process.argv.slice(2);
 // GA 400 and I-85, drawn by the road kit offline (pipeline/prototypes/ga400/mainline_pack.py).
-const highways=Object.fromEntries(['mainline','i85'].map(name=>[name,JSON.parse(gunzipSync(readFileSync(new URL(`../../../pipeline/prototypes/ga400/${name}.json.gz`,import.meta.url))))]));
+const highways=Object.fromEntries(['mainline','i85','ga13'].map(name=>[name,JSON.parse(gunzipSync(readFileSync(new URL(`../../../pipeline/prototypes/ga400/${name}.json.gz`,import.meta.url))))]));
 const read=name=>readFileSync(join(source,name));
 const world=JSON.parse(read('world.json'));
 const dir=join(dest,'strip');

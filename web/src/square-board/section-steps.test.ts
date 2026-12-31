@@ -1,3 +1,4 @@
+import { stubGroundContext } from '../terrain/ground-canvas.node';
 import { existsSync, readFileSync } from 'node:fs';
 import { Group } from 'three';
 import { runBudgeted } from '../core/slice';
@@ -88,7 +89,7 @@ const LIMIT_MS = 32;
 
 /** Fail if any block of a sliced mount holds the main thread over the limit. */
 async function holdsUnderLimit(blocks: () => Promise<[string, number][]>, atLeast: number) {
-  const ctx: object = new Proxy(function () {}, { get: () => ctx, apply: () => ctx });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   vi.stubGlobal('fetch', async (url: string) => {
     let r: Response;

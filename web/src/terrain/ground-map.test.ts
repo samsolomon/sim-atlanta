@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { P2 } from '../vignette/geom';
 import { PAL } from '../vignette/world';
 import { pathConcrete, pathWidth, westsideName } from './westside-path';
-import { groundMap, groundMapSize } from './ground-map';
+import { ga13Rim, groundMap, groundMapSize } from './ground-map';
 // Loaded at collection: importing the sections module takes about a second.
 import { bounds, isWhiteRow } from '../square-board/sections';
 import type { TerrainCity } from './transport-data';
@@ -164,4 +164,50 @@ it('paves the Robinson College frontage after City has removed the skinned Empir
   fills.length = 0;
   paint({ minX: 0, maxX: 100, minZ: 0, maxZ: 100 }, [[[10, 10], [90, 10], [90, 90], [10, 90]]]);
   expect(fills.filter(frontage)).toHaveLength(0);
+});
+
+it('covers the full GA 13 deck rim in East S1 without extending traffic or unrelated paint', () => {
+  const b = { minX: 1800, maxX: 3500, minZ: -6500, maxZ: -5700 };
+  for (const [x,u,v,left,right] of [[2174.93,2139.88,-6479.75,2160.7,2187.35],
+                                   [2199.42,2158.24,-6475.43,2187.35,2213.325]]) {
+    const pts: P2[] = [[x,-6500],[u,v]];
+    const road = { name: 'Buford-Spring Connector', cls: 'motorway', pts };
+    const extended = ga13Rim(road,b);
+    const [a,z] = extended[0];
+    expect(z).toBeLessThan(-6507);
+    expect((a-x)/(z+6500)).toBeCloseTo((u-x)/(v+6500));
+    // Half of a 14 m stroke projected onto the clipped row. Allow half a texel.
+    const half = 7*Math.hypot(u-x,v+6500)/(v+6500);
+    expect(x-half).toBeLessThanOrEqual(left+.5);
+    expect(x+half).toBeGreaterThanOrEqual(right-.5);
+    expect(ga13Rim({...road,pts:[...pts].reverse()},b)).toEqual([...extended].reverse());
+    expect(pts).toHaveLength(2);
+    expect(ga13Rim({...road,name:'Northeast Expressway'},b)).toBe(pts);
+    expect(ga13Rim(road,{...b,minX:0})).toBe(pts);
+  }
+});
+
+it('draws the extended East S1 asphalt and fades the deck lines into the city symbol', () => {
+  const draws: { color: unknown; points: P2[]; dash: number[] }[] = [];
+  let points: P2[] = [], dash: number[] = [];
+  const ctx = { strokeStyle: '', scale() {}, translate() {}, rotate() {}, fillRect() {}, closePath() {},
+    fill() {}, clip() {}, restore() {}, save() {}, setLineDash(pattern: number[]) { dash = pattern; },
+    createLinearGradient: () => ({ addColorStop: vi.fn() }),
+    beginPath() { points = []; }, moveTo(x: number, z: number) { points.push([x,z]); },
+    lineTo(x: number, z: number) { points.push([x,z]); },
+    stroke() { draws.push({ color: this.strokeStyle, points, dash }); } };
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
+  const pts: P2[] = [[2174.93,-6500],[2139.88,-6479.75]];
+  const map = groundMap({ bounds: { minX: 1800, maxX: 3500, minZ: -6500, maxZ: -5700 },
+    rail: [], buildings: [], ground: [], points: {},
+    roads: [{ cls: 'motorway', name: 'Buford-Spring Connector', bridge: false, tunnel: false, pts }] }, 'low');
+  try {
+    const asphalt = draws.find(d => d.color === PAL.asphaltHwy)!;
+    expect(asphalt.points[0][1]).toBeLessThan(-6507);
+    expect(asphalt.points.slice(1)).toEqual(pts);
+    const fades = draws.filter(d => typeof d.color === 'object');
+    expect(fades.map(d => d.dash)).toEqual([[],[3,9],[3,9],[],[4,8]]);
+    expect(fades.slice(0,4).map(d => d.points[0][0])).toEqual([2164.25,2171.35,2178.45,2185.5]);
+    expect(fades[4].points).toEqual(pts);
+  } finally { map.dispose(); }
 });

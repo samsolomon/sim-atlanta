@@ -1,5 +1,6 @@
+import { FollowHold } from './follow-hold';
 import { cullRowBatches } from '../square-board/brookwood-cull';
-import { StripOpening } from './tiles/opening';
+import { brookwoodPreset, insideR16, StripOpening } from './tiles/opening';
 import { StripCamera, type StripHost } from './strip-camera';
 declare const __CITY_STRIP__: boolean;
 declare const __CITY_STRIP_PIN__: import('./tiles/runtime').Pin;
@@ -122,7 +123,7 @@ import { CityBuses, busRuns } from './buses';
 import type { LiveBus } from '../model/types';
 import { CityTrains } from './trains';
 import { CAR_LENGTH } from '../vignette/cq400';
-import { CityGhosts, GHOST, pushCarEnds } from './ghosts';
+import { CityGhosts, GHOST, platformLevel, pushCarEnds } from './ghosts';
 import { stationBerths, type StationLevel } from './ghost-stations';
 import { northGhostAlignment, placeholderGround } from './north-ghost';
 import undergroundStations from './fixtures/underground-stations.json';
@@ -342,6 +343,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   clockMs: () => number;
   /** The clock is stopped, so the view is a still: no lightning. */
   clockPaused?: () => boolean;
+  clockSpeed?: () => number;
   /** The clock is the real present (live vehicles may show). */
   clockLive?: () => boolean;
   /** The storm came from a live reading that has since aged out: no lightning from it. */
@@ -2308,6 +2310,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   const adapter: StripHost | undefined = __CITY_STRIP__ ? bridge ?? (window as Window & { strip?: StripHost }).strip : undefined;
   const stripCamera = __CITY_STRIP__ && adapter && (!adapter.scene || adapter.scene === scene) ? new StripCamera(adapter) : undefined;
+  const followHold = new FollowHold();
+  let followedWithoutR16 = false;
+  let followedWithoutStrip = false;
+  const inR16 = (p: { x: number; z: number }) => {
+    const r = square?.boardBounds.r16;
+    return !!r && p.z >= r.minZ && p.z <= r.maxZ && p.x >= r.minX && p.x <= r.maxX;
+  };
   const onFarR16 = (x: number, z: number) => {
     const r = square?.boardBounds.r16;
     return stripCamera && r && z >= r.minZ && z <= r.maxZ && x >= r.minX && x <= r.maxX && eastFar?.shows('r16');
@@ -3131,7 +3140,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     readTurnbacks ??= options.terminalTurnbacks?.(LINDBERGH);
     if (readTurnbacks) return northLine.turnbacks(readTurnbacks(now));
   } : undefined;
-  function locate(v: Followed, states: ReturnType<typeof options.trains>): Fix | null {
+  function locate(v: Followed, states: ReturnType<typeof options.trains>): (Fix & { cabBeyondStation?: boolean }) | null {
     if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && v.id === 'study-train')
       return (window as Window & { simulatedFix?: Fix }).simulatedFix ?? null;
     if (__CITY_STRIP__ && v.kind==='yard') {
@@ -3163,11 +3172,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         c.updateWorldMatrix(true, false);
         places.set(c.userData.consistIndex, keptCar(
           new THREE.Vector3(0, 0, -CAR_LENGTH / 2).applyMatrix4(c.matrixWorld),
-          new THREE.Vector3(0, 0, CAR_LENGTH / 2).applyMatrix4(c.matrixWorld), board));
+          new THREE.Vector3(0, 0, CAR_LENGTH / 2).applyMatrix4(c.matrixWorld),
+          c.userData.northBoard ?? board, 1, !!c.userData.northBoard));
       }
       const aim = [...places].sort((a, b) => a[0] - b[0]).flatMap(([, c]) => c ?? []);
       return { id: t.id, pathId: t.pathId, tier: t.s.tier, routeId: t.routeId, heading: t.heading, turnback: t.turnback, x, z, cars,
         ...(aim.length && { aim }),
+        ...(__CITY_STRIP__ && bridge && !bridge.way && northLine?.cabBeyondStation?.(t) && { cabBeyondStation:true }),
         hidden: __CITY_STRIP__ && bridge?.way && northLine && !cars.length &&
           inNorthBore(northLine.cars(),t.id,bridge.way.clipZ) ? 'underground' : trainHidden(trainRail, t.routeId, t.pathId, t.s.value, gx, gz) };
     }
@@ -3234,12 +3245,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       .filter(c => c.visible && c.userData.trainId === target.id && !c.userData.cityTrains) as THREE.Mesh[];
     // Lead first, so the centreline runs along the consist.
     cars.sort((a, b) => (a.userData.consistIndex ?? 0) - (b.userData.consistIndex ?? 0));
+    if (__CITY_STRIP__ && cars.some(c => c.userData.lenox)) {
+      const cuts = northLine?.branchCuts();
+      if (cuts) ghosts.platforms(NO_CLIP, 1).add(cuts.island, platformLevel(-cuts.depth));
+    }
     for (const car of cars) {
       if (!car.isMesh) continue;
       const streetcarCar = trams.has(car);
       car.updateWorldMatrix(true, false);
       const own = (Array.isArray(car.material) ? car.material[0] : car.material)?.clippingPlanes;
-      ghosts.batch(car.geometry, () => car.geometry, own?.length === 4 ? own : NO_CLIP, 8, false)
+      ghosts.batch(car.geometry, () => car.geometry, car.userData.northBoard ?? (own?.length === 4 ? own : NO_CLIP), 8, false)
         .add(car.matrixWorld, streetcarCar ? GHOST.xrayStreetcar : GHOST.xrayTrain);
       // Each source's own body: its geometry's box (a Viewliner roof stands higher than a CQ400's).
       const box = car.geometry.boundingBox ?? (car.geometry.computeBoundingBox(), car.geometry.boundingBox!);
@@ -3374,6 +3389,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     if (ghostsLive) xrayOthers(xray, states);
     else xraySelf.length = 0;
+    // Pair wall time with the simulation sample. The RAF timestamp predates
+    // row work, which can otherwise look like a time seek at 30×.
+    const followWall = options.follow?.active ? performance.now() : ts;
     const sceneTime = options.clockMs();
     if (setRegalClock(sceneTime)) nightDirty = true; // applied next frame
     if (__CITY_STRIP__) bridge?.way?.advanceArmour(sceneTime);
@@ -3396,24 +3414,63 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // board follow runs to the mounted edge. Off the mosaic, a train heading east keeps its trip
     // (as "out of view") while King Memorial and its rail load, then falls back to downtown.
     let followBounds: typeof trainBounds | ((p: { x: number; z: number }) => boolean) = trainBounds;
-    const waitForStrip = __CITY_STRIP__ && fix && openingStrip?.holdFollow(fix);
-    if (fix && mosaic && !waitForStrip) {
+    const stripTrain = __CITY_STRIP__ && openingStrip && followed?.kind === 'train' &&
+      (fix?.routeId === 'marta:route:RED' || fix?.routeId === 'marta:route:GOLD');
+    const r16Mounted = mosaic?.areas.has('r16') || (__CITY_STRIP__ && stripTrain && bridge?.way && eastFar?.shows('r16'));
+    const r16Unavailable = __CITY_STRIP__ && !!stripTrain && !!eastFar?.unavailable?.('r16');
+    const waitForStrip = __CITY_STRIP__ && fix && (stripTrain
+      ? openingStrip!.holdTrain(fix, controls.target, {
+          active: !!options.follow?.active, ready: !!r16Mounted, unavailable: r16Unavailable,
+          bounds: square?.boardBounds.r16, ensure: mosaic?.ensureWest,
+        }, followHold, followWall, sceneTime)
+      : openingStrip?.holdFollow(fix));
+    // A detailed R16 arrival can release Brookwood before strip publication.
+    if (fix && mosaic && (!waitForStrip || (__CITY_STRIP__ && stripTrain && bridge && (bridge.ready || fix.z >= bridge.mask[3])))) {
       mosaic.seek(fix);
       approachMosaic(fix.x, fix.z);
       // Per mounted area, so a failed row counts as off the board. A row still on its way to the
       // vehicle keeps the trip, as the east board does.
       const rects = Array.from(mosaic.areas.values(), a => a.bounds);
-      followBounds = p => rects.some(r => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ) || mosaic.pending(p);
+      followBounds = p => rects.some(r => p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ) ||
+        mosaic.pending(p, options.follow?.framingRequested);
       if (__CITY_STRIP__ && stripCamera) {
         const mounted = followBounds;
-        followBounds = p => mounted(p) || stripCamera.contains(p) || !!onFarR16(p.x, p.z);
+        // The hold above owns a deferred row. After it releases, only
+        // resident or genuinely pending ground keeps a trip on the board.
+        followBounds = p => mounted(p) || stripCamera.contains(p) || ((!stripTrain || !!bridge?.way) && !!onFarR16(p.x, p.z));
       }
     } else if (fix && previewEast) {
       approachEast(fix.x, fix.z);
       if (!eastFailed && !eastRailFailed && !eastRail && (eastLoading || east)) followBounds = { ...b, maxX: eastBounds.maxX };
     }
     const frameFromPreset = options.follow?.framingRequested;
-    const focus = waitForStrip ? undefined : options.follow?.frame(fix, followBounds, ts, !!motionPreference?.matches, controls.target);
+    const preset = __CITY_STRIP__ && waitForStrip && frameFromPreset && fix?.cabBeyondStation
+      ? brookwoodPreset(fix, mosaic?.areas.get('brookwood-station')?.bounds) : undefined;
+    let focus = waitForStrip && !preset ? undefined :
+      options.follow?.frame(preset ?? fix, followBounds, ts, !!motionPreference?.matches, controls.target);
+    if (!options.follow?.active) followHold.reset();
+    // A Brookwood preset must leave the hold armed for the arrival frame.
+    else if (focus && mosaic && !preset) {
+      // A pending car is a valid Follow fix, but its ground may still be
+      // missing. Never pass that aim to the nearest-edge orbit clamp.
+      const point = inR16(focus) ? pointOnBoard(focus.x, focus.z) : focus;
+      // After strip failure mosaic.pending can still keep a trip active.
+      // Bare far ground passes pointOnBoard but cannot carry this train.
+      const waiting = point.x !== focus.x || point.z !== focus.z ||
+        (__CITY_STRIP__ && !!stripTrain && !r16Mounted && insideR16(focus, square?.boardBounds.r16));
+      // Detail can arrive while the last car still provides a valid aim
+      // south of the seam. Pace the change to the newly visible lead car
+      // even if the orbit clamp never had to hold a missing ground point.
+      const newLead = followedWithoutR16 && r16Mounted && inR16(focus) ||
+        (__CITY_STRIP__ && followedWithoutStrip && stripTrain && bridge?.ready && stripCamera?.contains(focus));
+      if (newLead && !frameFromPreset &&
+          Math.hypot(focus.x - controls.target.x, focus.z - controls.target.z) > 8) {
+        followHold.hold(followWall, sceneTime);
+      }
+      focus = followHold.frame(controls.target, focus, followWall, sceneTime, waiting, !!frameFromPreset, options.follow, options.clockSpeed?.());
+    }
+    if (__CITY_STRIP__) followedWithoutStrip = !!stripTrain && !!options.follow?.active && !bridge?.ready;
+    followedWithoutR16 = !!options.follow?.active && followed?.kind === 'train' && !r16Mounted;
     if (focus) {
       glideTo = null;
       // An area that finishes loading must not pull the camera back to a remembered point.
@@ -3586,6 +3643,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const distance = camera.position.distanceTo(controls.target);
       atlas.road?.updateFrame(controls.target.x,controls.target.z,distance);
       bridge.railDetail(controls.target.x,controls.target.z,distance);
+      bridge.stationDetail(camera.position);
       bridge.way?.freightDetail(controls.target.x,controls.target.z,distance);
     }
     if (perfOverrides.postOff) renderer.render(scene, camera);

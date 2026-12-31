@@ -391,7 +391,7 @@ class StripTest(unittest.TestCase):
                 self.assertEqual(shade,i%4)
                 cursor += 6
         self.assertEqual(cursor,len(bundle))
-        self.assertEqual(sum(row['crowns'] for row in index['rows']),14196)
+        self.assertEqual(sum(row['crowns'] for row in index['rows']),14201)
         records = json.loads(checked(folder,index['reservations']))
         by_part = {(r['site'],r['part']):r for r in records}
         for name,part,owner,grade in [
@@ -529,6 +529,16 @@ class StreetTest(unittest.TestCase):
         parts = [road([(0,40),(40,40)]),road([(40,40),(100,40)])]
         self.assertTrue(draw(parts)[1].getpixel((40,40))[0] > 150)
         self.assertTrue(grade[40,40])
+
+    def test_hiding_a_road_does_not_change_the_surveyed_grade(self):
+        from tile_paving import streets
+        roads = [dict(cls='primary', sub=None, pts=[(0, 20), (40, 20)], raised=False)]
+        image = Image.new('RGB', (41, 41))
+        grade, ink = streets(image.copy(), roads, sh.Polygon(), 0, 0)
+        kept, hidden = streets(image.copy(), [], sh.Polygon(), 0, 0, grade_roads=roads)
+        self.assertTrue(grade.any())
+        np.testing.assert_array_equal(kept, grade)
+        self.assertNotEqual(ink.tobytes(), hidden.tobytes())
 
     def test_partial_ramp_and_crosswalk_order(self):
         from tile_paving import intervals, streets

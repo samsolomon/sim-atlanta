@@ -59,7 +59,7 @@ class Corrected(Ground):
     """The same grid after the bake's own correction, pipeline/scripts/tile_ground.py."""
     def __init__(self, ground):
         super().__init__(ground.folder)
-        x, z, n = 1800, -11300, (901, 341)      # nodes covering every run, clear of the grid edge
+        x, z, n = 1800, -11300, (960, 341)      # every node of the strip north of its south edge, z -6500
         nodes = np.array([[ground(x+5*i, z+5*j) for i in range(n[1])] for j in range(n[0])])*10
         held = np.isnan(nodes)
         fixed = np.rint(correct(np.where(held, 0, nodes), x, z))/10
@@ -68,6 +68,8 @@ class Corrected(Ground):
     def __call__(self, x, z):
         u, v = (x-self.x)/5, (z-self.z)/5
         g = self.leaves
+        if not (0 <= u <= g.shape[1]-1 and 0 <= v <= g.shape[0]-1):
+            return math.nan                     # never carried on past the array
         a, b = min(int(u), g.shape[1]-2), min(int(v), g.shape[0]-2)     # the last node belongs to the last cell
         u, v = u-a, v-b
         return drawn(g, a, b, u, v)

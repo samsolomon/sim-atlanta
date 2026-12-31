@@ -310,7 +310,7 @@ export function* northLineGuidewaySteps(tracks: Line[], profile: NorthLineProfil
 }
 
 /** A box aligned with the track direction (dx, dz): half-lengths along and across. */
-export function orientedBox(body: Builder, x: number, z: number, dx: number, dz: number, lo: number, hi: number, along: number, across: number, color: string) {
+export function orientedBox(body: Pick<Builder, 'quad'>, x: number, z: number, dx: number, dz: number, lo: number, hi: number, along: number, across: number, color: string) {
   const nx = -dz,
     nz = dx;
   const c = (u: number, v: number, y: number) => [x + dx * u + nx * v, y, z + dz * u + nz * v];

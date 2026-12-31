@@ -8327,8 +8327,10 @@ At Buckhead, a one-metre camera step could move half the picture. The road belon
 
 ![GA 400 with both detailed squares released, 400 m](log/strip-road/low-day-400-base.jpg)
 
-### 30 December 2026 · The brown wedge beneath I-85
+### 2026-12-30 · Where GA 400 lands on I-85
 
-Both neighbourhoods have the same ground survey at their border. The distant model joined points 40 metres apart and missed a dip that the 5 metre grid next door followed. The brown streak was the side of the board. Keeping just 14 bends on each side of the highway brought the two edges together without a new draw. The road paint still changes resolution where a detailed row meets its distant neighbour.
+A square end hung over the trees at the southbound merge. High had a receiving deck. Low had the same road painted on the ground several metres below it. Adding a 472-triangle I-85 deck to the distant road packet put the two surfaces together. At the other end we measured the shoulders on the exact Midtown cut. A sample just 75 mm north of that diagonal can put the west shoulder 15 cm too far east.
 
-[Looking west on Low](log/east-s1-wedge/low.jpg)
+One surprise came from hiding the old paint. The ground builder used those same road lines to decide which slopes to smooth. Erasing the lines changed the ground under the North Line. Keeping the original lines for grading and filtering only the paint restored all four surveyed terrain hashes.
+
+![Southbound GA 400 meeting I-85 on Low in the opening preview](log/opening-road-core/merge.png)

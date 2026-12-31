@@ -1,3 +1,5 @@
+import { stationFarAllowance, stationMount } from './station-mount';
+import { sites } from './buckhead-stations';
 import { DoubleSide, Group, Mesh, MeshLambertMaterial, Plane, Vector3, type Material } from 'three';
 import { patchFacades } from '../../materials/facade';
 import type { StripHost } from '../strip-camera';
@@ -13,7 +15,7 @@ import { packing, paintChild } from './atlas';
 import { checkRailTerrain } from './north-track';
 import { lowRailTriangles, railTriangles, wayTriangles } from './north-batches';
 import { approachMask, farApproachTriangles } from './north-detail';
-import { freightClearance } from './freight-clearance';
+import { freightClearance, goldClearance } from './freight-clearance';
 import { northWay, freightTriangles } from './north-way';
 import { armourCost, type ArmourOptions } from './armour-draw';
 import { stripLandmarks } from './strip-landmarks';
@@ -21,7 +23,7 @@ import { StripLandmark } from './strip-landmark';
 import { StreetHeight, streetHeight } from './street-height';
 import { reserveStreet, streetCost, type StreetPlan } from './street';
 import { i85RimExtra } from '../i85-rim';
-import { westDeckBytes, westDeckTriangles } from '../i85-west';
+import { savedWestBytes, savedWestTriangles, westDeckBytes, westDeckTriangles } from '../i85-west';
 import { readRim } from './rim';
 import { trace } from './trace';
 
@@ -30,7 +32,7 @@ import { trace } from './trace';
 // frame. Charge the complete buffer and leave the byte allocation alone.
 export function packedLowWayCost(shared: Cost, way: ReturnType<typeof northWay>) {
   const full = (way.mesh.geometry.index?.count ?? 0) / 3;
-  const reserved = wayTriangles + farApproachTriangles + armourCost({tier:'low'}).triangles;
+  const reserved = wayTriangles + farApproachTriangles + stationFarAllowance.low + armourCost({tier:'low'}).triangles;
   if (!Number.isSafeInteger(full) || full <= 0 || full > reserved)
     throw Error('Invalid joined Low rail index');
   return { ...shared, triangles:shared.triangles - reserved + full };
@@ -53,8 +55,8 @@ export function sharedCost(look: Look, tier: Tier) {
   // and instance records. The full models already belong to the host.
   // Extra 360 KiB for the larger way with half-float colours, plus
   // staging, lamp ranges and berth anchors within a 512 KiB reservation.
-  return cost(westDeckBytes + (792+512)*1024 + pending + 901*4 + 4*rim*(32+6) + c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
-    (tier === 'low' ? lowRailTriangles : railTriangles) + rim + c.triangles! + largest('triangles') + 150024 + westDeckTriangles,
+  return cost(westDeckBytes - (tier === 'low' ? savedWestBytes : 0) + (792+512)*1024 + pending + 901*4 + 4*rim*(32+6) + c.separateBytes! + largest('decoded')*3 + Math.ceil(map*16/3) + 10*2**20,
+    (tier === 'low' ? lowRailTriangles : railTriangles) + rim + c.triangles! + largest('triangles') + 150024 + westDeckTriangles - (tier === 'low' ? savedWestTriangles : 0),
     c.separateDraws! + 2 + 32 + 1 + 3 + 2 + 2);
 }
 
@@ -174,7 +176,10 @@ export class Bridge implements StripHost {
       // Low waits for the painted ribbon. High shares the indexed way draw.
       const freight = runtime.packed && tier === 'high';
       const shared = sum([sharedCost(look,tier),
-        runtime.packed ? cost(96*farApproachTriangles,farApproachTriangles) : cost(0),
+        // Full quad allocations, lamp stream and retained far index copies.
+        runtime.packed ? cost(96*(farApproachTriangles + stationFarAllowance[tier]) +
+          (tier==='low'?3920+1260:4080+1284),
+          farApproachTriangles + stationFarAllowance[tier]) : cost(0),
         freight ? cost(96*freightTriangles,freightTriangles) : cost(0),
         extra ? cost(extra.bytes,extra.triangles) : cost(0),
         ...landmarks.map(l => l.farCost)]);
@@ -183,14 +188,14 @@ export class Bridge implements StripHost {
         await this.driver?.makeRoom(sum([peak,shared,paint,this.hasTraffic ? streetCost(tier,false) : cost(0)]),this.life.signal);
         this.life.signal.throwIfAborted();
         if (!runtime.selection.charge('shared',shared) || (this.hasTraffic && !reserveStreet(runtime.selection,false))) throw Error('Shared strip budget');
-      }, freight ? atlas => {
+      }, runtime.packed ? atlas => {
         // The upload releases the road positions. Seat and test supports
         // against the staged surfaces before that happens.
         const height = new StreetHeight({atlas, railAreas: runtime.railAreas}, rows);
-        stagedWay = northWay(armour,tier,{
+        stagedWay = northWay(armour,tier,freight ? {
           ground: (x,z) => height.at(x,z,'ground'),
           clear: freightClearance(atlas.road),
-        },runtime.selection);
+        } : undefined,runtime.selection,goldClearance(atlas.road));
       } : undefined);
       if (runtime.atlas) {
         this.rim = readRim(runtime.atlas.tiles.values());
@@ -199,6 +204,10 @@ export class Bridge implements StripHost {
         if (tier==='low' && armour && !armour.pilot &&
             !runtime.selection.charge('shared',packedLowWayCost(shared,this.way)))
           throw Error('Shared Low rail budget');
+        if (runtime.packed) for (const {id,first,count} of this.way.stations) {
+          const mount=stationMount(id,this.root,this.way.mesh.geometry.index!,first,count,runtime.selection);
+          this.stations.push({id,mount});
+        }
         this.root.add(this.way.mesh);
         this.wet.register(this.root);
         // Added after the wet register: City's landmarks do not darken in rain either.
@@ -218,6 +227,7 @@ export class Bridge implements StripHost {
       runtime.selection.release('street');
       runtime.selection.release('strip-base');
       stagedWay?.dispose();
+      this.disposeStations();
       this.way?.dispose();
       this.way = undefined;
       this.disposeLandmarks();
@@ -232,7 +242,22 @@ export class Bridge implements StripHost {
       private readonly windows?: Material) { this.streetHeight = streetHeight(runtime, rows); }
   readonly streetHeight: ReturnType<typeof streetHeight>;
   rim?: ReturnType<typeof readRim>;
-  setWet(factor: number) { this.wet.setWet(factor); }
+  private wetness = 0;
+  private stations: {id:keyof typeof sites; mount:ReturnType<typeof stationMount>}[]=[];
+  private disposeStations() {
+    for (const {mount} of this.stations) mount.dispose();
+    this.stations.length=0;
+  }
+  setWet(factor: number) { this.wetness=factor; this.wet.setWet(factor); }
+  stationDetail(camera?: {x:number;y:number;z:number}) {
+    for (const {id,mount} of this.stations) {
+      const [x,z]=sites[id].centre;
+      const ready=!!camera && this.rows.some(({key,coverage:[l,t,r,b]})=>
+        x>=l && x<=r && z>=t && z<=b && this.runtime.railAreas.has(key));
+      mount.rebind(this.way!.mesh.geometry.index!);
+      mount.update(camera ?? {x:0,y:0,z:0},ready,this.night.value,this.wetness);
+    }
+  }
   driverClass(crossing: Omit<Crossing,'yieldNorth'|'reclaim'|'resumeDetail'>) {
     const scene = this;
     return class extends Driver {
@@ -294,6 +319,7 @@ export class Bridge implements StripHost {
   }
   reclaim() {
     this.way?.releaseApproach();
+    this.stationDetail();
     this.cancel();
     this.runtime.selection.release('children');
     if (this.runtime.selection.charged('street')) reserveStreet(this.runtime.selection,false);
@@ -336,6 +362,7 @@ export class Bridge implements StripHost {
     this.desired = undefined;
     this.life.abort();
     this.cancel();
+    this.disposeStations();
     this.way?.dispose();
     this.disposeLandmarks();
     this.runtime.dispose();

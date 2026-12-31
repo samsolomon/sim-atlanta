@@ -18,6 +18,24 @@ DECKS = sh.union_all([sh.Polygon(p) for p in _table['decks']])
 ALONG = 25          # metres, or a whole shorter way. A road that only crosses under one keeps its paint, GA 13 at its shallow angle too
 
 
+def without_links(roads, masks):
+    """Remove only the mapped approaches covered by plain I-85. GA 13 passes underneath."""
+    cuts = {}
+    for mask in masks:
+        cuts.setdefault(mask['feature'], []).append(sh.Polygon(mask['ring']))
+    cuts = {key: sh.union_all(parts) for key, parts in cuts.items()}
+    out = []
+    for road in roads:
+        cut = cuts.get(road.get('feature'))
+        if cut is None:
+            out.append(road)
+            continue
+        for part in sh.get_parts(sh.LineString(road['pts']).difference(cut)):
+            if part.length > .5:
+                out.append({**road, 'pts': list(part.coords)})
+    return out
+
+
 def undrawn(roads, i85=True):
     """The mapped roads without the parts drawn as raised roads. Order and every other road stay the same."""
     out, (lines, ramps) = [], DRAWN[i85]

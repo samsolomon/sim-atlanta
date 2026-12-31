@@ -8,26 +8,28 @@ const city = { name: 'downtown', roads: [], buildings: [], rail: [],
   bounds: { minX: -1000, maxX: 1000, minZ: -1300, maxZ: 700 } };
 
 function recording() {
-  const strokes: { points: P2[]; dash: number[]; width: number }[] = [];
-  const dividers: P2[][] = [];
+  type Gradient = { axis: number[]; colors: [number, string][] };
+  const strokes: { points: P2[]; dash: number[]; width: number; alpha: number; style: string | Gradient }[] = [];
+  const dividers: P2[][] = [], fillAlpha: number[] = [];
   const fills: P2[][] = [], stops: [number, string][][] = [];
   let points: P2[] = [], dash: number[] = [];
   const ctx = {
-    fillStyle: '', lineWidth: 0, save() {}, restore() {}, closePath() {}, clip() {},
+    globalAlpha: 1, strokeStyle: '' as string | Gradient, fillStyle: '', lineWidth: 0, save() {}, restore() {}, closePath() {}, clip() {},
     beginPath() { points = []; }, moveTo(x: number, z: number) { points.push([x,z]); },
     lineTo(x: number, z: number) { points.push([x,z]); },
     setLineDash(value: number[]) { dash = value; },
-    stroke() { strokes.push({ points, dash, width: this.lineWidth }); }, fill() {
+    stroke() { strokes.push({ points, dash, width: this.lineWidth, alpha: this.globalAlpha, style: this.strokeStyle }); }, fill() {
       fills.push(points);
+      fillAlpha.push(this.globalAlpha);
       if (this.fillStyle === '#aaa596') dividers.push(points);
     },
-    createLinearGradient() {
+    createLinearGradient(...axis: number[]) {
       const colors: [number, string][] = [];
       stops.push(colors);
-      return { addColorStop(at: number, color: string) { colors.push([at, color]); } };
+      return { axis, colors, addColorStop(at: number, color: string) { colors.push([at, color]); } };
     },
   };
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, strokes, fills, stops, dividers };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, strokes, fills, stops, dividers, fillAlpha };
 }
 
 it.each([.48828125, .9765625])('paints every shared boundary at both sections at %s m per texel', texel => {
@@ -202,5 +204,58 @@ it('continues the I-20 median across both Cherokee clips', () => {
       expect(dividers.some(ring => [1169, 1169.5, 1170, 1170.5, 1171].some(z => pointInRing(x, z, ring))),
         `${name} at x=${x}`).toBe(true);
     }
+  }
+});
+
+const eastRows = [
+  { name: 'r16', bounds: { minX: -1000, maxX: 1800, minZ: -6500, maxZ: -5700 } },
+  { name: 'east-s10', bounds: { minX: 1800, maxX: 3500, minZ: 280, maxZ: 1100 } },
+  { name: 'east-s11', bounds: { minX: 1800, maxX: 3500, minZ: 1100, maxZ: 1500 } },
+];
+
+it.each(eastRows)('preserves stripe coverage through detail swaps on $name', row => {
+  for (const texel of [.2, 2800 / 2028, 1.99, 2, 4]) {
+    const { ctx, strokes, fillAlpha } = recording();
+    ctx.globalAlpha = .8;
+    paintConnector(ctx, { ...city, ...row }, texel);
+    expect(new Set(fillAlpha)).toEqual(new Set([.8]));
+    expect(strokes.some(s => s.dash.length)).toBe(true);
+    expect(strokes.some(s => !s.dash.length)).toBe(true);
+    const widths = new Set(strokes.map(s => Math.round(s.width * s.alpha / .8 * 100)));
+    expect([...widths].sort()).toEqual(paintedGores.get(row.name)?.size ? [24, 35, 45] : [24, 35]);
+  }
+});
+
+it.each(eastRows)('keeps native High marks opaque on $name', row => {
+  const { ctx, strokes } = recording();
+  paintConnector(ctx, { ...city, ...row }, 2000 / 4096, true);
+  expect(new Set(strokes.map(s => s.alpha))).toEqual(new Set([1]));
+});
+
+it.each([
+  { name: 'summerhill-north', bounds: { minX: -1000, maxX: 1800, minZ: 1100, maxZ: 1500 },
+    next: 'east-s11', axis: 0, cut: 1800, fade: [1600, 0, 1760, 0] },
+  { name: 'brookwood-station', bounds: { minX: -1000, maxX: 1800, minZ: -5700, maxZ: -4900 },
+    next: 'r16', axis: 1, cut: -5700, fade: [0, -5500, 0, -5660] },
+])('matches Low edge and dash opacity across $name into $next', ({ name, bounds, next, axis, cut, fade }) => {
+  const texel = 2800 / 2028;
+  function crossingOpacity(row: typeof eastRows[number], dashed: boolean) {
+    const { ctx, strokes } = recording();
+    paintConnector(ctx, { ...city, ...row }, texel);
+    const crossing = strokes.filter(s => !!s.dash.length === dashed &&
+      s.points.some(p => p[axis] <= cut) && s.points.some(p => p[axis] >= cut));
+    expect(crossing.length).toBeGreaterThan(0);
+    return crossing.map(({ style, alpha }) => {
+      if (typeof style === 'string') return alpha;
+      expect(style.axis).toEqual(fade);
+      expect(style.colors[1][0]).toBe(1);
+      return alpha * parseInt(style.colors[1][1].slice(-2), 16) / 255;
+    });
+  }
+  const neighbor = eastRows.find(row => row.name === next)!;
+  for (const dashed of [false, true]) {
+    const near = crossingOpacity({ name, bounds }, dashed);
+    const across = crossingOpacity(neighbor, dashed);
+    for (const alpha of [...near, ...across]) expect(alpha).toBeCloseTo(across[0]);
   }
 });

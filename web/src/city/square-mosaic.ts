@@ -291,7 +291,7 @@ export class SquareMosaic {
   /** When `seek` last ran: a follow calls it as it goes, so a stale seek is a follow that ended. */
   private soughtAt = -Infinity;
   /** True while a sought vehicle stands in a row that a load under way can still deliver. */
-  pending(p: Point) {
+  pending(p: Point, framingR16 = false) {
     const s = this.seeking;
     if (!s) return false;
     const coming = (id: Board) => !this.areas.has(id) && inside(bounds[id], p.x, p.z) && inside(bounds[id], s.x, s.z, seekMarginM);
@@ -301,7 +301,10 @@ export class SquareMosaic {
     const path: Section[] | undefined = row >= 0 ? ['north', ...midtownRows.slice(0, row + 1)] :
       southRow >= 0 ? ['south', ...southRows.slice(0, southRow + 1)] :
       eastRow ? [this.stem(eastRow) === 'south-band' ? 'south' : 'north', ...midtownRows.slice(0, this.parentRow(eastRow) + 1), eastRow] : undefined;
-    return !!path && !path.some(d => this.failed.has(d)) && path.some(d => this.loading.has(d) || this.deferredEast.has(d as Board));
+    // An explicit preset can arrive before the first row request is dispatched.
+    // It still needs a reachable chain, including all of R16's parents.
+    return !!path && !path.some(d => this.failed.has(d)) &&
+      ((framingR16 && midtownRows[row] === 'r16') || path.some(d => this.loading.has(d) || this.deferredEast.has(d as Board)));
   }
 
   approach(x: number, z: number, quality: TerrainQuality, signal: AbortSignal,

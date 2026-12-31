@@ -1,3 +1,4 @@
+import { stationFarAllowance, stationGeometry, stationIds } from './station-mount';
 import { approachTicket, drawApproach, farApproachTriangles } from './north-detail';
 import { cost, type Selection } from './selection';
 import { ringPoint, trackRing, type GroundAt } from './buckhead-bores';
@@ -18,12 +19,12 @@ import { armourGeometry, type ArmourOptions } from './armour-draw';
 // of the route graph and no build at the moment of eviction.
 export const freightTriangles = 9000;
 type Freight = { ground: Parameters<typeof drawBuckheadNsLine>[1]; clear: Parameters<typeof drawBuckheadNsLine>[2] };
-export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: Freight, ledger?: Selection) {
+export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: Freight, ledger?: Selection, goldMask = 0) {
   const high = tier === 'high' && freight;
   // Sleepers occupy a variable prefix. The R16 switch owns the suffix.
   const prefix = high ? 2600 : 0;
   const railAllowance = !armour ? 0 : armour.pilot ? (armour.tier==='high' ? 1782 : 314) : 2450;
-  const limit = wayTriangles + railAllowance + (high ? freightTriangles : 0) + (ledger ? farApproachTriangles : 0);
+  const limit = wayTriangles + railAllowance + (high ? freightTriangles : 0) + (ledger ? farApproachTriangles + stationFarAllowance[ledger.tier] : 0);
   const stock = armour && armourGeometry(armour);
   let positions = new Float32Array(limit*6+(stock?.vertices??0)*3), colours = new Float16BufferAttribute(positions.length,3);
   const lamps:{i:number; r:number; g:number; b:number; gain:Gain; length?:number}[]=[];
@@ -189,7 +190,42 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     for(const part of stock.structure) append(part.geometry,part.matrix,part.light);
     stock.releaseStatic();
   }
-  const sleepers = high && drawBuckheadNsLine({quad}, high.ground, high.clear, null);
+  // Only weld static freight. Moving sleepers, yard trains and lamps
+  // must never share a vertex with it. Match the packed attributes exactly.
+  const freightStart = vertices;
+  const sleepers = high && drawBuckheadNsLine({quad(a,b,c,d,colour) {
+    quad(a,b,c,d,colour);
+    const base = vertices-4;
+    vertices = base;
+    for (let i=base;i<base+4;i++) {
+      let j=Math.max(freightStart,base-32);
+      for (;j<vertices;j++) {
+        let k=0;
+        while (k<3 && positions[3*i+k]===positions[3*j+k] && normals[3*i+k]===normals[3*j+k] &&
+               colours.array[3*i+k]===colours.array[3*j+k]) k++;
+        if (k===3) break;
+      }
+      if (j===vertices) {
+        for (const field of [positions,normals,colours.array]) field.copyWithin(3*j,3*i,3*i+3);
+        vertices++;
+      }
+      for (let k=count-6;k<count;k++) if (indices[k]===i) indices[k]=j;
+    }
+  }}, high.ground, high.clear, null);
+  const stations = ledger ? stationIds.map(id => {
+    const {geometry,lamps: light} = stationGeometry(id,'far',ledger.tier);
+    const first=count, n=geometry.attributes.position.count;
+    if (vertices+n>65535) throw Error('Station vertex allowance');
+    positions.set(geometry.attributes.position.array,3*vertices);
+    normals.set(geometry.attributes.normal.array,3*vertices);
+    colours.array.set(geometry.attributes.color.array,3*vertices);
+    for (const i of geometry.index!.array) indices[count++]=vertices+i;
+    for (let i=0;i<light.length;i+=5) lamps.push({i:vertices+light[i],r:light[i+1],g:light[i+2],
+      b:light[i+3],gain:light[i+4],length:1});
+    vertices+=n;
+    geometry.dispose();
+    return {id,first,count:count-first};
+  }) : [];
   const approachStart = count;
   if (ledger) {
     // Adjacent far ballast quads share a ring. Reuse the last quad's
@@ -328,7 +364,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     // ribbon ready for a failed admission, reversal or child eviction.
     if (measured?.mask !== mask || measured.generation !== generation) {
       let triangles = 0;
-      drawApproach({quad(){ triangles += 2; }},ledger.tier,mask,ground);
+      drawApproach({quad(){ triangles += 2; }},ledger.tier,mask,ground,goldMask);
       measured = {mask,generation,triangles};
     }
     const { triangles } = measured;
@@ -346,7 +382,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     colours.array.set(far.colours.array.subarray(0,vertices*3));
     indices.set(far.indices.subarray(0,approachStart));
     count = approachStart;
-    drawApproach({quad},ledger.tier,mask,ground);
+    drawApproach({quad},ledger.tier,mask,ground,goldMask);
     indices.set(far.indices.subarray(northCount,far.count),count);
     count = length;
     g = new BufferGeometry();
@@ -398,7 +434,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   }
   mesh.name='North Line through track';
   mesh.receiveShadow=true;
-  return {mesh, night, approachDetail, releaseApproach, freightDetail, poseArmour, advanceArmour, yardSets, tier,
+  return {mesh, stations, night, approachDetail, releaseApproach, freightDetail, poseArmour, advanceArmour, yardSets, tier,
     armourMoving: (id:string)=>id===armourShuntId && shunt.moving,
     armourEastbound: (id:string)=>id===armourShuntId && shunt.eastbound,
     stationBerths, bed, mains, clipZ, shortTurns, roads, NorthBatches, setR16(on:boolean){if(on) releaseApproach(); r16=on; submit();},

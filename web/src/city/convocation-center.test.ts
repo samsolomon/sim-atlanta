@@ -1,3 +1,4 @@
+import { stubGroundContext } from '../terrain/ground-canvas.node';
 import { expect, it, vi } from 'vitest';
 import { Mesh, Raycaster, Vector3 } from 'three';
 import { readFileSync } from 'node:fs';
@@ -36,7 +37,7 @@ it('keeps the generic massing if the footprint moves', () => {
 
 // The row's build is what mounts it: this fails if the dispatch line in terrain/model.ts is lost.
 it('is mounted by the row build', () => {
-  vi.stubGlobal('document', { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({}) }) }) });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: stubGroundContext }) });
   const area = createDowntownTerrain(grid, { ...context, buildings: [site], roads: [], rail: [] }, [], { quality: 'low', batchLandmarks: false });
   expect(area.scenery.getObjectByName('Georgia State Convocation Center')).toBeTruthy();
   area.dispose();

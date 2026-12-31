@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { Builder } from '../../vignette/geom';
 import { TRACK_GAUGE } from '../../terrain/track-bed';
-import { drawBuckheadGold, goldJoinZ, goldRailRuns } from './buckhead-gold';
+import { drawBuckheadGold, goldJoinZ, goldRailRuns, goldSupportMask } from './buckhead-gold';
 import { frames, sites } from './buckhead-stations';
 import { railSection } from './buckhead-track';
 
@@ -75,4 +75,18 @@ it('continues High sleepers every metre on both tracks north of Canterbury', () 
   };
   drawBuckheadGold(mesh, 'high', () => null, () => false);
   for (const width of widths.flat()) expect(width).toBeCloseTo(.22, 6);
+});
+
+it('keeps only complete approved support pairs after the road upload',()=>{
+  let calls = 0;
+  const mask = goldSupportMask(()=>++calls!==2);
+  expect(calls).toBe(40);
+  expect(mask).toBe((1<<20)-2);
+  const price = (bits:number) => {
+    const mesh = new Builder();
+    drawBuckheadGold(mesh,'low',()=>-80,()=>true,bits);
+    return mesh.pos.length/9;
+  };
+  expect(price(-1)-price(mask)).toBe(30);
+  expect(price(mask)-price(0)).toBe(19*30);
 });

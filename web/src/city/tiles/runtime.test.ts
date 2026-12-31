@@ -1,4 +1,6 @@
-import { farApproachTriangles } from './north-detail';
+import { stationFarAllowance } from './station-mount';
+import * as clearance from './freight-clearance';
+import { drawApproach, farApproachTriangles } from './north-detail';
 import { Bridge, sharedCost } from './bridge';
 import { lowRailTriangles, wayTriangles } from './north-batches';
 import { armourCost } from './armour-draw';
@@ -192,8 +194,8 @@ function fixture(detail = false) {
   return { host, root, pin, get, files, store, put };
 }
 
-function packedFixture(land = new Uint8Array(13)) {
-  const f = fixture();
+function packedFixture(land = new Uint8Array(13), detail = false) {
+  const f = fixture(detail);
   const {host,pin,files,store,put} = f;
   host.packing = 'mixed';
   const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
@@ -204,8 +206,8 @@ function packedFixture(land = new Uint8Array(13)) {
   const paint = {...ref(png),ext:'png'};
   const url = '/strip/v1/'+paint.hash+'.png';
   files.set(url,png);
-  strip.shared = {far800:index,far500:index};
-  for (const row of strip.rows) Object.assign(row,{coarse,paint:{192:paint}});
+  strip.shared = {...strip.shared,far800:index,far500:index};
+  for (const row of strip.rows) Object.assign(row,{coarse,paint:{...row.paint,192:paint}});
   strip.rows[0].crowns = 1;
   strip.overview = {...store(new Uint8Array([...land,...png,100,0,100,0,30,0])),
     crownOffset:land.length+png.length,offsets:{[coarse.hash]:0,[paint.hash]:land.length}};
@@ -257,7 +259,7 @@ it.each([false,true])('charges the full packed Low way across R16 reversals, hos
     await bridge.prepare();
     const way = bridge.way!;
     const full = way.mesh.geometry.index!.count/3;
-    const reserved = wayTriangles + farApproachTriangles + armourCost({tier:'low'}).triangles;
+    const reserved = wayTriangles + farApproachTriangles + stationFarAllowance.low + armourCost({tier:'low'}).triangles;
     const calls = charge.mock.calls.filter(([id])=>id==='shared').map(([,value])=>value);
     expect(calls).toEqual([calls[0],{...calls[0],triangles:calls[0].triangles-reserved+full}]);
     const before = ledger.total();
@@ -593,7 +595,7 @@ it('charges pending paint before reopening row admission and retries refused lat
   const far = sum(stripLandmarks('low').map(l => l.farCost));
   const held = sharedCost(look,'low').bytes + far.bytes + base + (pin.look.bytes+pin.strip.bytes)*4;
   expect(room).toHaveBeenCalledWith(cost(sharedCost(look,'low').bytes+far.bytes+base+36*26+3*8*paint.bytes,
-    150024+536+815+lowRailTriangles+36+far.triangles,42+36+far.draws),expect.any(AbortSignal));
+    150024+456+815+lowRailTriangles+36+far.triangles,42+36+far.draws),expect.any(AbortSignal));
   expect(atResume).toBe(held + paint.bytes*8);
   await vi.waitFor(()=>expect(rt.selection.total().bytes).toBe(held+paint.bytes));
   expect(rt.selection.charge('near',cost(limits.low.bytes-rt.selection.total().bytes))).toBe(true);
@@ -658,7 +660,40 @@ function roadFixture(tier: 'low' | 'high' = 'low') {
     upload: (n = 5) => { for (const a of arrays().slice(0,n)) a.onUploadCallback(); } };
 }
 // While the packet arrives, a chunk as long as the packet can stand beside the buffer it is copied to.
-const roadKept = 21*4, roadPacket = 18*4+2*18, roadTicket = roadPacket+3*4, roadPeak = 2*roadPacket+3*4;
+const roadKept = 24*4, roadPacket = 18*4+2*18, roadTicket = roadPacket+6*4, roadPeak = 2*roadPacket+6*4;
+
+it('covers the plain deck while High owns the outer square and restores it on release', async () => {
+  const {pin,files,host,get,put,store} = packedFixture(undefined,true);
+  const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
+  const key = '0/40/31';
+  const outer = store(new Uint8Array(3));
+  for (const row of strip.rows) {
+    row.paint[512] = outer;
+    if (row.key === key) row.outer = {mesh:row.fallback,paint:outer};
+  }
+  const packet = new Uint8Array(18*3+2*6);
+  new Uint16Array(packet.buffer,18*3).set([0,1,2,0,1,2]);
+  strip.road = {...ref(packet),ext:'bin',vertices:3,runs:[{key,near:3,far:3,plain:3}]};
+  files.set('/strip/v1/'+strip.road.hash+'.bin',packet);
+  pin.strip = put(strip);
+  const rt = new StripRuntime(pin,host,'high',get);
+  try {
+    await rt.base();
+    const count = () => rt.atlas!.road!.mesh.geometry.drawRange.count;
+    expect(count()).toBe(3);
+    host.paint = () => ({material:host.masses,release(){}});
+    vi.stubGlobal('createImageBitmap',async (png: Blob) => {
+      const size = png.size === 3 ? 512 : 1152;
+      return {width:size,height:size,close(){}};
+    });
+    // North of the boundary, the two northern squares are closest.
+    await rt.select(2200,-7400,false);
+    expect(rt.detail!.getObjectByName('masses/'+key)).toBeDefined();
+    expect(count()).toBe(0);
+    rt.selection.release('children');
+    expect(count()).toBe(3);
+  } finally { rt.dispose(); }
+});
 
 it('keeps the far road\'s whole charge until its fifth array is uploaded, then gives back only those bytes', async () => {
   const { rt, arrays, upload } = roadFixture();
@@ -882,4 +917,80 @@ it('gives the near squares their room back between failed tries, and tries less 
       expect(rt.selection.total()).toEqual(rest);
     }
   } finally { vi.useRealTimers(); rt.dispose(); }
+});
+
+it('restores Lenox through denial, a replacement way index and a Low reclaim', async () => {
+  const {host,root,pin,get} = packedFixture();
+  const runtime = new StripRuntime(pin,host,'low',get);
+  const bridge = new Bridge(runtime,root,[],[-1000,-11300,3500,-6500],{value:1},()=>{});
+  const hashes = vi.spyOn(northTrack,'checkRailTerrain').mockImplementation(()=>{});
+  const rimRead = vi.spyOn(rim,'readRim').mockReturnValue(()=>undefined);
+  const ledger = runtime.selection;
+  const camera = {x:3143,y:140,z:-10205};
+  const areas = vi.spyOn(runtime,'railAreas','get');
+  try {
+    await bridge.prepare();
+    const way = bridge.way!;
+    const {first,count} = way.stations.find(s=>s.id==='lenox')!;
+    const indices = () => Array.from(way.mesh.geometry.index!.array.slice(first,first+count));
+    const initial = indices();
+    bridge.stationDetail(camera);
+    expect(ledger.charged('station:lenox')).toBe(false);
+    areas.mockReturnValue(new Map([['0/42/27',{key:'0/42/27',bounds:{minX:3000,maxX:3500,minZ:-10500,maxZ:-9700},groundAt:()=>-60,roadHeight:()=>null}]]));
+    expect(ledger.charge('busy',cost(limits.low.bytes-ledger.total().bytes))).toBe(true);
+    bridge.stationDetail(camera);
+    expect(indices()).toEqual(initial);
+    ledger.release('busy');
+    bridge.stationDetail(camera);
+    expect(ledger.charged('station:lenox')).toBe(true);
+    expect(new Set(indices()).size).toBe(1);
+    way.approachDetail(8,1,()=>-60);
+    bridge.stationDetail(camera);
+    expect(ledger.charged('near/buckhead-track')).toBe(true);
+    expect(new Set(indices()).size).toBe(1);
+    // Drop station readiness without replacing the active track index.
+    // A stale swap target would restore the hidden base buffer only.
+    bridge.stationDetail();
+    expect(ledger.charged('near/buckhead-track')).toBe(true);
+    expect(indices()).toEqual(initial);
+    expect(root.getObjectByName('Station lenox')).toBeUndefined();
+    bridge.stationDetail(camera);
+    expect(new Set(indices()).size).toBe(1);
+    bridge.reclaim();
+    expect(indices()).toEqual(initial);
+    expect(ledger.charged('station:lenox')).toBe(false);
+    expect(root.getObjectByName('Station lenox')).toBeUndefined();
+  } finally {
+    areas.mockRestore();
+    hashes.mockRestore();
+    rimRead.mockRestore();
+    bridge.dispose();
+  }
+});
+
+it('passes Low pier approvals from the packed atlas callback into the Gold deck', async () => {
+  const {host,root,pin,get} = packedFixture();
+  const runtime = new StripRuntime(pin,host,'low',get);
+  const bridge = new Bridge(runtime,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
+  const hashes = vi.spyOn(northTrack,'checkRailTerrain').mockImplementation(()=>{});
+  const rimRead = vi.spyOn(rim,'readRim').mockReturnValue(()=>undefined);
+  // This fixture has no road packet. The pinned test checks the actual
+  // footprints. Here give the packed callback every approval.
+  const approval = vi.spyOn(clearance,'goldClearance').mockReturnValue(0xfffff);
+  try {
+    await bridge.prepare();
+    expect(approval).toHaveBeenCalledTimes(1);
+    const way = bridge.way!;
+    const far = way.mesh.geometry.index!.count;
+    const ground = () => -100;
+    let expected = 0;
+    drawApproach({quad(){expected+=6;}},'low',8,ground,0xfffff);
+    way.approachDetail(8,1,ground);
+    expect(way.mesh.geometry.index!.count-far).toBe(expected-3*farApproachTriangles);
+  } finally {
+    approval.mockRestore();
+    hashes.mockRestore();
+    rimRead.mockRestore();
+    bridge.dispose();
+  }
 });
