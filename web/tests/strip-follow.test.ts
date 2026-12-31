@@ -102,6 +102,7 @@ it.skipIf(!app || process.env.SKIP_BROWSER_TESTS === '1')(
       expect(fresh.z).toBeLessThan(-5500);
       await evaluate('at(1560)');
       expect(await evaluate('cars().length')).toBe(0);
+      expect(await evaluate('stripTest.follow.phase')).toBe('loading');
       const failed = await evaluate(`(async()=>{
         const s=stripTest, before=s.cityView.target();
         watch.frames=0;
