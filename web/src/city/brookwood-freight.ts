@@ -72,6 +72,7 @@ export function createNorcrossFreight(pts: P2[], railhead: (x: number, distance:
   let checkedSlot: number | undefined, occupied = false;
   const runs = [{ start: 0, end: line.length, startEdge: planes[1], endEdge: planes[0] }];
   let visibleCars = 0, draws = 0;
+  let active: FreightPass | null = null;
   function update(clockMs: number, crescentOnCorridor: boolean, mountedLength = line.length) {
     runs[0].end = mountedLength;
     let pass = freightPass(clockMs, line.length, edgeAllowance, slotMs);
@@ -81,6 +82,7 @@ export function createNorcrossFreight(pts: P2[], railhead: (x: number, distance:
       occupied = reserved(start, start + slotMs);
     }
     if (reserved ? occupied : crescentOnCorridor) pass = null;
+    active = pass;
     visibleCars = 0;
     let front = pass?.head ?? 0;
     batches.begin();
@@ -128,6 +130,16 @@ export function createNorcrossFreight(pts: P2[], railhead: (x: number, distance:
     lights: null as PoolSink | null,
     group: batches.group, poses: batches.poses,
     update,
+    // The source cab keeps moving during a cold strip load, even if the
+    // last drawn wagon has gone. At an outer exit Follow uses the tail.
+    cab() {
+      if (!active) return;
+      const { head, dir, passage } = active;
+      const s = head - dir * FREIGHT_LENGTH[passage.units[0].kind] / 2;
+      if (s < 0 || s > line.length) return;
+      const { x, z, dx, dz } = line.at(s);
+      return { x, z, heading: (Math.atan2(dir*dx,-dir*dz)*180/Math.PI + 360) % 360 };
+    },
     get visibleCars() { return visibleCars; },
     /** Instanced draws this frame (one per car kind present). */
     get draws() { return draws; },

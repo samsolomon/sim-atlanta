@@ -3262,6 +3262,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (v.kind === 'freight') {
       const cars = leadFirst([...(freight?.poses.children ?? []), ...(brookwood?.freightPoses.children ?? [])]
         .filter(c => c.userData.trainId === v.id));
+      if (__CITY_STRIP__ && bridge && v.id === 'illustrative:freight:norcross') {
+        const cab = brookwood?.freightCab();
+        if (cab) return { id: v.id, tier: 'illustrative', ...cab, cars, hidden: null,
+          cabBeyondStation: !bridge.way && cab.z < -5700 };
+      }
       // The downtown passage's units wherever they run, under cover too, so follow stays on the lead.
       const aim = freight && String(v.id).startsWith(FREIGHT_ID) ? freight.followCars(options.clockMs()) : [];
       if (!cars.length) {

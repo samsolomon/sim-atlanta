@@ -127,6 +127,26 @@ describe.each([false,true])('Norcross through service (low=%s)', low => {
     } finally { model.dispose(); }
   });
 
+  it('retains a moving source for Follow while a cold strip hides the whole train', () => {
+    const { model } = build(low);
+    try {
+      model.setStripRail(false);
+      for (const slot of [0,1]) {
+        const t = slot*THROUGH_SLOT_MS + (slot ? 200 : 800)*1000;
+        expect(model.updateFreight(t)).toBe(0);
+        const cab = model.freightCab()!;
+        expect(cab.z).toBeLessThan(-6500);
+        model.updateFreight(t+1000);
+        expect(Math.sign(cab.z-model.freightCab()!.z)).toBe(slot ? -1 : 1);
+        expect(Math.sign(Math.cos(cab.heading*Math.PI/180))).toBe(slot ? -1 : 1);
+        model.setStripRail(true);
+        expect(model.updateFreight(t)).toBe(norcrossPassage(slot).units.length);
+        expect(model.freightCab()).toEqual(cab);
+        model.setStripRail(false);
+      }
+    } finally { model.dispose(); }
+  });
+
   it('reserves the whole slot before a Crescent arrives, including after a time seek', () => {
     const { model } = build(low);
     try {

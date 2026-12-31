@@ -802,6 +802,7 @@ export function* createBrookwoodSteps(sceneZero: number, instanceFreight = true,
     updateFreight: (clockMs: number) => freight.update(clockMs, crescentOnCorridor, freightEnd),
     freight: freight.group,
     freightPoses: freight.poses,
+    freightCab: freight.cab,
     get freightCars() { return freight.visibleCars; },
     bounds: brookwoodBounds,
     setNorthEdge(z: number) {
