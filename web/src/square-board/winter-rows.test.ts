@@ -2,6 +2,7 @@
  * The bare-tree rules (docs/trees-winter.md) on every tree City can draw: all 25 boards are built as
  * City builds them, on both tiers, and every broadleaf is measured on every day of fall and spring.
  */
+import { stubGroundContext } from '../terrain/ground-canvas.node';
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { loadEast } from '../city/king-memorial-board';
@@ -22,7 +23,7 @@ const json = (path: string) => JSON.parse(readFileSync(new URL(path, data), 'utf
 const ready = staged(['north-band', 'south-band', ...midtownRows, ...southRows, ...eastRows]);
 
 it.skipIf(!ready).each(['high', 'low'] as const)('no tree on any board changes by more than 15%% in a day, and every large tree is drawn, on %s', async quality => {
-  const ctx: object = new Proxy(function () { }, { get: () => ctx, apply: () => ctx });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   vi.stubGlobal('fetch', async (url: string) => {
     try { return new Response(bytes(url.split('/data/')[1])); } catch { return new Response(null, { status: 404 }); }

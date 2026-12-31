@@ -1,3 +1,4 @@
+import { stubGroundContext } from '../terrain/ground-canvas.node';
 import { capitolTunnelGround } from '../terrain/capitol-tunnel';
 import { HouseTile } from './house-lod';
 import { existsSync, readFileSync } from 'node:fs';
@@ -109,7 +110,7 @@ it.skipIf(!staged)('keys every downtown grade to a staged footprint', () => {
 });
 
 it.each(['low', 'high'] as const)('keeps every rendered generic roof in the rectangle above its ground at %s', async quality => {
-  const ctx: object = new Proxy(function () {}, { get: () => ctx, apply: () => ctx });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   vi.stubGlobal('fetch', (url: string) => new Response(url.includes('/square-board/')
     ? bytes(new URL('square-board/' + url.split('/square-board/')[1], proto))

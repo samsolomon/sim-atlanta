@@ -1,3 +1,4 @@
+import { stubGroundContext } from '../terrain/ground-canvas.node';
 import { capitolTunnelGround } from '../terrain/capitol-tunnel';
 import { capitolTunnelSlots } from '../terrain/capitol-tunnel';
 import { slotPlanes } from '../terrain/openings';
@@ -86,7 +87,7 @@ it('rejects a mismatched interior node on the committed R16 to Brookwood Station
 const tunnelCuts = capitolTunnelSlots().map(slotPlanes);
 const inTunnelCut = (x: number, z: number) => tunnelCuts.some(c => c.planes.slice(0, 4).every(p => p(x, 0, z) >= -0.01));
 it.each(['high', 'low'] as const)('preserves all exterior and internal seam nodes and midpoints on %s', async quality => {
-  const ctx = new Proxy({}, { get: () => () => { } });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   const badCorner = Uint8Array.from(file('south-corner', 'ground.i16'));
   // x=1400 at z=640 is on the last tested neighbor (King), after the band's edges pass.
@@ -211,7 +212,7 @@ it.each(['high', 'low'] as const)('preserves all exterior and internal seam node
 }, 20_000);
 
 it('stops a direct R16 camera at a failed predecessor and resumes the pending target on retry', async () => {
-  const ctx = new Proxy({}, { get: () => () => {} });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   const requested: string[] = [];
   let available = false;
@@ -264,7 +265,7 @@ it('stops a direct R16 camera at a failed predecessor and resumes the pending ta
 });
 
 it('leaves R16 out of the default full board until the camera looks north', async () => {
-  const ctx = new Proxy({}, { get: () => () => {} });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   const requested: string[] = [];
   vi.stubGlobal('fetch', async (url: string) => {
@@ -309,7 +310,7 @@ it('leaves R16 out of the default full board until the camera looks north', asyn
 }, 20_000);
 
 it('loads R16 for a followed vehicle near it, from loads already under way, without moving the camera', async () => {
-  const ctx = new Proxy({}, { get: () => () => {} });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   const requested: string[] = [];
   vi.stubGlobal('fetch', async (url: string) => {
@@ -365,7 +366,7 @@ it('loads R16 for a followed vehicle near it, from loads already under way, with
 }, 20_000);
 
 it.each(['north-band', 'midtown-upper', 'r16'])('stops waiting for a followed vehicle once %s fails to load', async broken => {
-  const ctx = new Proxy({}, { get: () => () => {} });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   vi.stubGlobal('fetch', async (url: string) => {
     if (!url.startsWith('/north-fail/')) return new Response(null, { status: 404 });
@@ -425,7 +426,7 @@ it.skipIf(!railInputs.every(path => existsSync(new URL(path, staged))))('joins t
 });
 
 it('retries only a failed row from the notice, where the last request stood, and never when none failed', async () => {
-  const ctx = new Proxy({}, { get: () => () => {} });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   const requested: string[] = [];
   let available = false;
@@ -471,7 +472,7 @@ it('retries only a failed row from the notice, where the last request stood, and
 });
 
 it('reports a failed row it stops asking for, so its notice and Retry go away', async () => {
-  const ctx = new Proxy({}, { get: () => () => {} });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   vi.stubGlobal('fetch', async (url: string) => {
     if (!url.startsWith('/notice-forget/')) return new Response(null, { status: 404 });

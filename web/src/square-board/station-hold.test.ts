@@ -1,3 +1,4 @@
+import { stubGroundContext } from '../terrain/ground-canvas.node';
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { Mesh, type Object3D, Plane, Vector3 } from 'three';
@@ -43,7 +44,7 @@ const bytes = (u: URL) => Uint8Array.from(readFileSync(u)).buffer;
 const ready = staged(['brookwood-station', 'r16']) && existsSync(new URL('scene/downtown/ground.json', data));
 
 it.skipIf(!ready)('draws the Station uncut until R16 commits, and puts it back when the mount is abandoned', async () => {
-  const ctx: object = new Proxy(function () { }, { get: () => ctx, apply: () => ctx });
+  const ctx = stubGroundContext();
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
   vi.stubGlobal('fetch', async (url: string) => {
     try { return new Response(bytes(new URL(url.split('/data/')[1], data))); } catch { return new Response(null, { status: 404 }); }
