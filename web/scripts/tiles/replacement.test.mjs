@@ -75,6 +75,10 @@ it('installs the initial S1 exception in the real east-far busy gate', async () 
     writeFileSync(join(dir,'look.json'),'{"coverage":{"separateBytes":1,"separateDraws":1}}');
     const config=(await import('./strip.config')).default({command:'serve',mode:'test'});
     const plugin=config.plugins.find(p=>p.name==='strip-study');
+    const camera=(await import('./strip.config')).default({command:'build',mode:'camera-test'});
+    const city='/src/city/city.ts';
+    const app=readFileSync(new URL('../..'+city,import.meta.url),'utf8');
+    expect(camera.plugins.find(p=>p.name==='strip-study').transform(app,city)).toContain('simulatedFix');
     const id='/src/city/east-far.ts';
     const source=readFileSync(new URL('../..'+id,import.meta.url),'utf8');
     const output=plugin.transform(source,id);
