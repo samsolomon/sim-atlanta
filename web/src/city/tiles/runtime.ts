@@ -13,6 +13,7 @@ import { yieldArmourCoarse } from './armour-ground';
 import { NearTrees, readGrove, treeCap, treeCost, type Grove } from './near-trees';
 import { decodeStyles } from './paint';
 import { StreetLamps, streetLampCost, type TrafficHeads } from './street-lamps';
+import { windowBytes } from './street-height';
 import { RailArea } from './rail-area';
 import { farCrownDay } from '../../landscape/far-crown';
 import { circleRecords, replayBytes, type Reload } from './crowns';
@@ -352,6 +353,8 @@ export class StripRuntime {
     const patches = plan?.patches && strip.corners;
     const resident = plan ? sum([
       road ? roadCost(road,paint,tier) : cost(0),
+      // The live street sampler and High staging sampler each index one patch.
+      cost(windowBytes * (tier === 'high' ? 2 : 1)),
       cost(replayBytes(plan,strip) + image + Math.ceil(image*4/3) + indices.reduce((n,ix)=>n+ix.bytes,0),0,9),
       ...items.map(({terrain,mesh,key})=>cost(bytes(terrain) + (mesh ? bytes(mesh) : 0) + bytes(strip.shared[key]),
         (strip.shared[key].layout.idx[2]+(mesh?.layout.idx[2] ?? 0))/3,mesh ? 1 : 0)),
