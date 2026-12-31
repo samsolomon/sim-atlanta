@@ -22,6 +22,7 @@ import { stripLandmarks } from './strip-landmarks';
 import { StripLandmark } from './strip-landmark';
 import { StreetHeight, streetHeight } from './street-height';
 import { reserveStreet, streetCost, type StreetPlan } from './street';
+import { i85RimExtra } from '../i85-rim';
 import { savedWestBytes, savedWestTriangles, westDeckBytes, westDeckTriangles } from '../i85-west';
 import { readRim } from './rim';
 import { trace } from './trace';
@@ -46,7 +47,7 @@ export function sharedCost(look: Look, tier: Tier) {
   const map = tier === 'low' ? 425*2000 : 850*4000;
   // R16 and S1 add 787 intermediate vertices and triangles. Allow four
   // copies (staging, held, merged and GPU), plus the 901 shared heights.
-  const rim = 787;
+  const rim = 787 + i85RimExtra;
   // While replacing two exterior grids, include their old land buffers
   // (position, normal, UV, two triangles/cell) and copied height samples.
   const pending = (71+44)*21*(32+12+2);

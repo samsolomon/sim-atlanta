@@ -16,6 +16,7 @@
  * At night the ink pass draws lines cream inside the areas still white (vignette/ink.ts uMark).
  */
 import * as THREE from 'three';
+import { i85Faces, i85Rim, i85RimExtra } from './i85-rim';
 import { decodePlaceholder, eastPlaceholderFile, placeholderFile, southPlaceholderFile, type PlaceholderAreaData } from './placeholder-data';
 import { bakeBytes } from '../terrain/ground-bake';
 import { WHITE_ALBEDO, WHITE_FADE_MS, WHITE_MODEL, easeInOut } from './white-model';
@@ -25,6 +26,31 @@ type Floor = Pick<PlaceholderAreaData, 'area' | 'ground'> & { join?: Float32Arra
 export function placeholderGroundAt(d: Floor, x: number, z: number) {
   const b = d.area.bounds, { cols, rows, step } = d.area.ground;
   if (cols < 2 || rows < 2 || x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return null;
+  const { area, ground } = d;
+  // In the triangle that touches x=1800 interpolate along the fan from
+  // both inland corners, using the same split in both white and coloured ground.
+  const west = area.id==='r16';
+  const edge = west ? b.maxX : b.minX;
+  const u = (west ? edge-x : x-edge)/step;
+  if (u>=0 && u<1) {
+    const r = Math.floor((z-b.minZ)/step), z0 = b.minZ+r*step;
+    const rim = i85Rim(area.id,edge,z0,step);
+    if (rim && r>=0 && r<rows-1) {
+      const mid = rim[Math.floor(rim.length/2)];
+      const k = r*cols + (west ? cols-2 : 1);
+      const along = z-z0-mid[0]*(1-u);
+      if (along>=0 && along<=step*u)
+        return (mid[1]*(1-u)+ground[k]*(u-along/step)+ground[k+cols]*along/step)/10;
+      const south = along>0;
+      const t = (z-z0-(south ? step*u : 0))/(1-u);
+      for (let i=1;i<rim.length;i++) {
+        const [a,h] = rim[i-1], [d,k2] = rim[i];
+        if (t<a || t>d) continue;
+        const y = h+(k2-h)*(t-a)/(d-a);
+        return (y*(1-u)+ground[south ? k+cols : k]*u)/10;
+      }
+    }
+  }
   // The last column and row sit on the edge, so their spacing can be shorter than `step`.
   const c0 = Math.min(cols - 2, Math.floor((x - b.minX) / step)), r0 = Math.min(rows - 2, Math.floor((z - b.minZ) / step));
   const xa = Math.min(b.minX + c0 * step, b.maxX), xb = Math.min(b.minX + (c0 + 1) * step, b.maxX);
@@ -170,7 +196,16 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
   for (let i = 0; i < ringN.length; i++) { ringVerts += ringN[i]; roofTris += ringN[i] - 2; }
   // Shared: ground, one bottom vertex per edge node, two per ring vertex. With normals: ground,
   // four per skirt segment, four per wall and one per roof vertex.
-  const vertices = (normals ? groundVerts + 4 * edge + 5 * ringVerts : groundVerts + edge + 2 * ringVerts) + deckVerts;
+  // The same edge must survive any white/coloured pairing. Each bend costs
+  // one land and one vertical triangle. Remove that many straight segments
+  // from the bottom of the south wall, keeping every upper segment.
+  const west = area.id === 'r16', seam = west ? b.maxX : b.minX;
+  const bends = cells && b.minZ === -6500 && b.maxZ === -5700 && cols > i85RimExtra + 1
+    && i85Rim(area.id, seam, -6380, step) ? i85RimExtra / 2 : 0;
+  // With bends each wall shares its vertices along the side, duplicating
+  // the four corners for face normals. Flat shading reuses the land on top.
+  const skirtVerts = bends ? edge - 2*bends + 4 + (normals ? edge + bends + 4 : 0) : edge * (normals ? 4 : 1);
+  const vertices = groundVerts + bends + skirtVerts + (normals ? 5 : 2)*ringVerts + deckVerts;
   const pos = new Int16Array(vertices * 3);
   const nrm = normals ? new Int8Array(vertices * 3) : null;
   let v = 0;
@@ -188,6 +223,24 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
     const dx = gx(Math.min(cols - 1, c + 1)) - gx(Math.max(0, c - 1)), dz = gz(Math.min(rows - 1, r + 1)) - gz(Math.max(0, r - 1));
     unit(-(h(c + 1, r) - h(c - 1, r)) / (dx || 1), 1, -(h(c, r + 1) - h(c, r - 1)) / (dz || 1));
     put(gx(c), ground[r * cols + c], gz(r));
+  }
+  const fans = new Map<number, number[]>();
+  const tint: number[] = [];
+  if (bends) for (let r = 0; r < rows - 1; r++) {
+    const rim = i85Rim(area.id, seam, b.minZ + r*step, step);
+    if (!rim) continue;
+    const first = r*cols + (west ? cols-1 : 0);
+    const points = rim.map(([dz, height]) => {
+      if (dz === 0 || dz === step) {
+        const point = dz ? first + cols : first;
+        pos[3*point+1] = height;
+        return point;
+      }
+      unit(0,1,0);
+      tint.push(dz < step/2 ? first : first+cols);
+      return put(dm(seam-area.ox), height, gz(r)+dm(dz));
+    });
+    fans.set(west ? first-1 : first, points);
   }
   const bottom = dm(bottomY);
   // The perimeter, clockwise from above.
@@ -216,12 +269,50 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
   };
   // Skirt: outward walls down to the plinth's bottom (drawn first, so it goes last). Its ring runs
   // clockwise from above, so each segment is drawn from its far end back.
-  const under = normals ? null : ring.map(i => put(px(i), bottom, pz(i)));
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i], c = ring[(i + 1) % ring.length];
-    if (under) wall(0, 0, 0, 0, 0, 0, 0, 0, [under[(i + 1) % ring.length], under[i], a, c]);
-    else wall(px(c), pz(c), px(a), pz(a), bottom, py(c), bottom, py(a));
+  if (bends) {
+    // The ring goes clockwise. At each top edge advance the bottom edge
+    // only when its next span starts. Both triangles face outward.
+    const side = (points: number[], spans: number) => {
+      const last = points.length-1;
+      unit(pz(points[last])-pz(points[0]), 0, px(points[0])-px(points[last]));
+      const top = normals ? points.map(i => put(px(i),py(i),pz(i))) : points;
+      let base = put(px(points[0]),bottom,pz(points[0]));
+      for (let i=1; i<=last; i++) {
+        const point = points[i];
+        if (Math.floor(i*spans/last) !== Math.floor((i-1)*spans/last)) {
+          const next = put(px(point),bottom,pz(point));
+          tri(next,base,top[i-1]);
+          base = next;
+        }
+        tri(base,top[i-1],top[i]);
+      }
+    };
+    const end = [...ring,0];
+    let start = 0;
+    for (const count of [cols-1, rows-1, cols-1, rows-1]) {
+      const points = [end[start]];
+      const south = start === cols+rows-2;
+      for (let j=start; j<start+count; j++) {
+        const a = end[j], c = end[j+1];
+        const fan = Math.abs(a-c) === cols && fans.get(west ? a-1 : c);
+        if (fan) {
+          const inside = fan.slice(1,-1);
+          points.push(...(west ? inside : inside.reverse()));
+        }
+        points.push(c);
+      }
+      side(points, south ? count-2*bends : count);
+      start += count;
+    }
+  } else {
+    const under = normals ? null : ring.map(i => put(px(i), bottom, pz(i)));
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], c = ring[(i + 1) % ring.length];
+      if (under) wall(0, 0, 0, 0, 0, 0, 0, 0, [under[(i + 1) % ring.length], under[i], a, c]);
+      else wall(px(c), pz(c), px(a), pz(a), bottom, py(c), bottom, py(a));
+    }
   }
+  const massStart = v;
   const skirtEnd = k;
   // Ground cells, in a stable shuffled order.
   const order = Array.from({ length: cells }, (_, i) => i);
@@ -231,9 +322,30 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
   for (const cell of order) {
     const r = Math.floor(cell / (cols - 1)), c = cell % (cols - 1);
     const p00 = r * cols + c, p10 = p00 + 1, p01 = p00 + cols, p11 = p01 + 1;
-    tri(p00, p01, p11); tri(p00, p11, p10);
+    const fan = bends && fans.get(p00);
+    if (fan) i85Faces(fan,west ? p00 : p10,west ? p01 : p11,west,tri);
+    else { tri(p00,p01,p11); tri(p00,p11,p10); }
   }
   const groundEnd = k;
+  // Area-weight the inserted land normals like the coloured row. Only
+  // ground faces contribute, never the vertical skirt underneath.
+  if (bends && nrm) {
+    const sums = new Float64Array(3*bends);
+    for (let j=skirtEnd;j<groundEnd;j+=3) {
+      const a=index[j]*3, b=index[j+1]*3, c=index[j+2]*3;
+      if (Math.max(a,b,c)<3*groundVerts) continue;
+      const ux=pos[b]-pos[a], uy=pos[b+1]-pos[a+1], uz=pos[b+2]-pos[a+2];
+      const vx=pos[c]-pos[a], vy=pos[c+1]-pos[a+1], vz=pos[c+2]-pos[a+2];
+      for (const i of [a,b,c]) if (i>=3*groundVerts) {
+        const q=i-3*groundVerts;
+        sums[q]+=uy*vz-uz*vy; sums[q+1]+=uz*vx-ux*vz; sums[q+2]+=ux*vy-uy*vx;
+      }
+    }
+    for (let i=0;i<sums.length;i+=3) {
+      unit(sums[i],sums[i+1],sums[i+2]);
+      nrm.set([nx,ny,nz],3*groundVerts+i);
+    }
+  }
   // Masses: walls and a roof each, no floor. Rings run counter-clockwise from above.
   let at = 0, rt = 0;
   // The landmark masses come last in the file (when it counts them): where they start.
@@ -289,6 +401,7 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
     quad(s1.lt, s1.lb, s1.rb, s1.rt);   // end cap
   }
   const geometry = new THREE.BufferGeometry();
+  if (bends) geometry.userData.rim = { tint, massStart };
   geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   if (nrm) geometry.setAttribute('normal', new THREE.BufferAttribute(nrm, 3, true));
   geometry.setIndex(new THREE.BufferAttribute(index, 1));

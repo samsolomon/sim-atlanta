@@ -53,7 +53,7 @@ export default (env:any)=>{
       if(env.mode==='camera-test'){
         // Feed a simulated fix through real bounds, Follow and manual takeover.
         replace('pause: pauseRendering,', 'follow: options.follow, pause: pauseRendering,');
-        const locate='function locate(v: Followed, states: ReturnType<typeof options.trains>): Fix | null {';
+        const locate='function locate(v: Followed, states: ReturnType<typeof options.trains>): (Fix & { cabBeyondStation?: boolean }) | null {';
         replace(locate,locate+"\n    if(v.id==='study-train')return (window as any).simulatedFix ?? null;");
       }
       replace('placeholder.update(ts);',
