@@ -284,9 +284,10 @@ export class Schedule {
 
   /** Every train the timetables say should be on the line at `date`. Past a feed's end its
    * trips repeat the last published week and carry the `inferred` tier, never `scheduled`. */
-  trainsAt(date: Date): TrainState[] {
+  trainsAt(date: Date, feed?: string): TrainState[] {
     const out: TrainState[] = [];
     for (const t of this.tables) {
+      if (feed && t.feed !== feed) continue;
       for (const day of serviceDays(date, t.tz)) {
         // Past the feed's end, the same weekday of its last published week, without exceptions.
         const projected = day.ymd > t.end;

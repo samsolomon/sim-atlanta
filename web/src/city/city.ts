@@ -32,6 +32,7 @@ const TRAFFIC_WAIT_MS = 15_000;
 import { rowJoinNormals } from './north-seam-ground';
 import { mountStationFragments } from './north-seam-neighborhood';
 import type { TrafficArea as SeamArea } from '../square-board/sections';
+import { nsRunningTracks } from './tiles/buckhead-ns-line';
 import { northFreightMain } from './norcross-north-study';
 /**
  * City: downtown Atlanta as a model-railway diorama, in the same style as the East Portal
@@ -338,6 +339,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   trains: (supplement?: CityTrainSupplement) => TrainState[];
   terminalTurnbacks?: (terminal: Terminal) => TurnbackReader;
   trainById?: (id: string) => TrainState | undefined;
+  /** Reserve illustrative Norcross slots against timetable trips only. */
+  scheduledAmtrakAt?: (clockMs: number) => readonly TrainState[];
   /** Timetable-only historical samples for deterministic streetcar following. */
   scheduledStreetcarsAt?: (clockMs: number) => readonly TrainState[];
   /** Where the timetable stops trains along a path (for platform berthing). */
@@ -451,7 +454,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // surface and generic structures if the chunk or the model is unavailable.
     railModule ??= import('./brookwood').then(async mod => {
       if (eastController.signal.aborted) return;
-      const build = mod.createBrookwoodSteps(spec.vertical.sceneZeroNavd88M, !low, northFreightMain), budget = sliceBudget();
+      const build = mod.createBrookwoodSteps(spec.vertical.sceneZeroNavd88M, !low, northFreightMain,
+        __CITY_STRIP__ && bridge ? { tracks: nsRunningTracks(low), amtrakAt: options.scheduledAmtrakAt } : undefined), budget = sliceBudget();
       const built = budget ? await runBudgeted(build, { budgetMs: budget, stats: sliceStats }) : runSync(build);
       if (eastController.signal.aborted) { built.dispose(); return; }
       preparedBrookwood = built;
@@ -602,6 +606,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const openingStrip = __CITY_STRIP__ && bridge ? new StripOpening(bridge,
     note => areaResult('strip',note), () => {
       eastFar?.installRim?.();
+      // The coloured R16 backing carries both painted Norcross mains even
+      // when the detailed row yields its ticket to the strip.
+      if (bridge.way && (bridge.way.ribbon || (!low && bridge.runtime.packed))) void eastFar?.ensureWest();
       if (bridge.streets.midtown) void extendMidtownArterials([],true);
       if (bridge.streets.connector) extendConnectorTraffic();
       if (bridge.way) northLine?.connect(bridge.way,!!mosaic?.areas.has('r16'),options.stopDistances);
@@ -1984,8 +1991,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const disposeArea = northernRow.dispose.bind(northernRow);
         northernRow.dispose = () => {
           restoreMaps();
-          // Streaming unmount (docs/streaming-plan.md §4): the North Line and Main 2 freight end at
-          // the Station's edge again, as before R16 mounted.
+          // Drop detailed profiles. The published strip can continue over painted R16.
           northLine?.retract();
           preparedBrookwood?.unmountNorthRail();
           disposeBuildings();
@@ -3467,6 +3473,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     trains.surfaceCars += northLine?.(states, atm.dark) ?? 0;
     trains.surfaceCars += streetcar.update(states, atm.dark);
     if (brookwood) {
+      if (__CITY_STRIP__ && bridge?.way) brookwood.setStripRail(
+        bridge.way.ribbon || (!low && bridge.runtime.packed), eastFar?.streetGrid('r16')?.groundAt);
       trains.surfaceCars += brookwood.update(states, atm.dark);
     }
     if (ghostsLive) xrayOthers(xray, states);
@@ -3522,10 +3530,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // board follow runs to the mounted edge. Off the mosaic, a train heading east keeps its trip
     // (as "out of view") while King Memorial and its rail load, then falls back to downtown.
     let followBounds: typeof trainBounds | ((p: { x: number; z: number }) => boolean) = trainBounds;
-    const stripTrain = __CITY_STRIP__ && openingStrip && followed?.kind === 'train' &&
-      (fix?.routeId === 'marta:route:RED' || fix?.routeId === 'marta:route:GOLD');
+    const norcross = followed?.id === 'illustrative:freight:norcross';
+    const stripTrain = __CITY_STRIP__ && openingStrip && (norcross || fix?.routeId === 'amtrak:route:Crescent' ||
+      fix?.routeId === 'marta:route:RED' || fix?.routeId === 'marta:route:GOLD');
     if (__CITY_STRIP__ && bridge && square)
-      bridge.followTrain(options.follow?.active && followed?.kind === 'train' ? fix : null, square.boardBounds.r16);
+      bridge.followTrain(options.follow?.active && (followed?.kind === 'train' || norcross) ? fix : null, square.boardBounds.r16);
     const r16Mounted = mosaic?.areas.has('r16') || (__CITY_STRIP__ && stripTrain && bridge?.way && eastFar?.shows('r16'));
     const r16Unavailable = __CITY_STRIP__ && !!stripTrain && !!eastFar?.unavailable?.('r16');
     const waitForStrip = __CITY_STRIP__ && fix && (stripTrain
@@ -3582,7 +3591,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (__CITY_STRIP__ && stripTrain && options.follow?.active && waitForStrip && !fix?.cars.length)
       options.follow.phase = 'loading';
     if (__CITY_STRIP__) followedWithoutStrip = !!stripTrain && !!options.follow?.active && !bridge?.ready;
-    followedWithoutR16 = !!options.follow?.active && followed?.kind === 'train' && !r16Mounted;
+    followedWithoutR16 = !!options.follow?.active && (followed?.kind === 'train' || norcross) && !r16Mounted;
     if (focus) {
       glideTo = null;
       // An area that finishes loading must not pull the camera back to a remembered point.
@@ -4311,7 +4320,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     },
   };
   if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__)
-    Object.assign(window, { stripTest: { get freewayTraffic() { return traffic; }, get arterialTraffic() { return midtownArterials; }, bridge, cityView, camera, controls, renderer, mosaic, eastFar, placeholder, northCars: () => northLine?.cars(), follow: options.follow } });
+    Object.assign(window, { stripTest: { get freewayTraffic() { return traffic; }, get arterialTraffic() { return midtownArterials; }, bridge, cityView, camera, controls, renderer, mosaic, eastFar, placeholder, brookwoodCars: () => brookwood?.cars.children, norcrossCars: () => brookwood?.freightPoses.children, northCars: () => northLine?.cars(), follow: options.follow } });
   return cityView;
 }
 

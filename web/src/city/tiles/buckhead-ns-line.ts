@@ -1,3 +1,4 @@
+import type { MountedRowTrack } from '../../square-board/row-rail';
 import { Line, type Builder, type P2 } from '../../vignette/geom';
 import { orientedBox } from '../midtown-marta-guideway';
 import { datum } from './station-kit';
@@ -99,6 +100,22 @@ function frame(points: ProfilePoint[]) {
     return { ...p, y };
   };
   return { line, sample };
+}
+
+function runningPoints(route: typeof nsRoute[number]) {
+  return simplify(route.points, spanEdges, .16, .075);
+}
+
+/** The trucks use the chords actually submitted for running rails. Low
+ * raises each end of a chord to at least the resident ballast ribbon. */
+export function nsRunningTracks(low: boolean): MountedRowTrack[] {
+  const far = low && nsFarSections();
+  return nsRoute.map(route => {
+    const points = runningPoints(route);
+    const { line, sample } = frame(far ? points.map(([x,z,h]): ProfilePoint =>
+      [x,z,Math.max(h, sampleAt(far,z)[2])]) : points);
+    return { line, railheadAt: s => sample(s).y + railLift };
+  });
 }
 
 type Ring = (offset: number, rise?: number) => number[];
@@ -254,7 +271,7 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
   body = belowLenox(body);
   const sleepers: ((sink: Draw, centre: P2) => void)[] = [];
   for (const [side, route] of nsRoute.entries()) {
-    const points = simplify(route.points, spanEdges, .16, .075);
+    const points = runningPoints(route);
     const { line, sample } = frame(points);
     const at = (s: number) => section(sample(s), s === line.length, s === 0 ? southTangent[side] : undefined);
     const w = nsBallastWidth / 2;
@@ -363,7 +380,7 @@ export function drawBuckheadNsLowDetail(body: Draw, eye: P2, radius = 325, heigh
     return p;
   };
   for (const route of nsRoute) {
-    const { line, sample } = frame(simplify(route.points, spanEdges, .16, .075));
+    const { line, sample } = frame(runningPoints(route));
     const at = (s: number, i: number) => section(datumAt(sample(s),i), s === line.length);
     const close = (p: {x: number; z: number}) => Math.hypot(p.x - eye[0], p.z - eye[1]) < radius;
     for (let i = 1; i < line.cum.length; i++) {
