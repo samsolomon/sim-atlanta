@@ -34,10 +34,16 @@ it.each([0, 1])('clips the consist at Brookwood and waits for track independentl
   follow.start(train);
   const sample = (offset:number) => {
     const value = side ? station[side].length + offset : west[side].length - offset;
-    const t = { ...train, routeId, s:{ value, tier:'scheduled' }, lengthM:{ value:138 } } as TrainState;
+    const {x,z} = line.at(value);
+    const [lon,lat] = sceneToLonLat(origin,x,z);
+    const t: TrainState = {
+      id:train.id, pathId:path.id, routeId, lon, lat, heading:side ? 0 : 180,
+      vehicleType:'cq400', headsign:'Test',
+      s:{ value, tier:'scheduled', source:'marta-gtfs', asOf:'2026-12-29' },
+      lengthM:{ value:138, tier:'inferred', source:'fixture', asOf:'2026-12-29' },
+    };
     north([t], 0);
     const cars = leadFirst(north.cars());
-    const {x,z} = line.at(value);
     return { ...train, routeId, x, z, cars, aim:cars, hidden:null, cabBeyondStation:north.cabBeyondStation!(t) };
   };
   try {
