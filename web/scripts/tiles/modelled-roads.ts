@@ -1,4 +1,4 @@
-import { Color, SRGBColorSpace, Vector3, type Float16BufferAttribute } from 'three';
+import { Color, Vector3, type Float16BufferAttribute } from 'three';
 import { drapeTriangle, type TriangleSource } from '../../src/terrain/drape';
 import { drawDeckBands } from '../../src/terrain/street-bridges';
 import type { GroundYield } from '../../src/terrain/surface';
@@ -8,9 +8,9 @@ import type { GroundAt } from '../../src/city/tiles/buckhead-bores';
 
 type Plan = [number, number];
 type Point = number[];
-type Emit = (a: Point, b: Point, c: Point, paint: string, blend?: (p:Point)=>number) => void;
+type Emit = (a: Point, b: Point, c: Point, paint: string) => void;
 
-// Only the regular 5 m sharp grid of 0/42/27. RailArea checks this
+// Only the regular 5 m sharp grid of 0/41/27 and 0/42/27. RailArea checks this
 // diagonal at publication. Never extrapolate across a missing leaf.
 export function lenoxGrid(ground: GroundAt): TriangleSource {
   const nodes = new Map<number,number>();
@@ -39,7 +39,6 @@ export function lenoxGrid(ground: GroundAt): TriangleSource {
 export function drawLenoxRoads(ground:GroundAt, emit:Emit) {
   const grid=lenoxGrid(ground);
   let metres=0;
-  let blend: ((p:Point)=>number) | undefined;
   const asphalt=PAL.asphalt, walk='#cec8bb';
   function surface(points:Point[],colour:string,height:number, kerb=false) {
     // A ground-following panel. Every point yields to the drawn grid.
@@ -47,22 +46,14 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit) {
     const panel:GroundYield={ring:points.map(([x,,z])=>[x,z]),floor:(x,z)=>ground(x,z)!};
     const p=panel.ring.map(([x,z])=>[x,-500,z]);
     for (let i=1;i+1<p.length;i++) drapeTriangle(grid,p[0],p[i],p[i+1],height,(a,b,c)=>{
-      // A wide triangle ending on one sample either side of a stripe
-      // interpolates a smear. Sample its last edge at sub-metre intervals.
-      if (blend && [a,b,c].some(q=>blend!(q)>.995)) {
-        const ring=[a,b,c];
-        const k=ring.findIndex((p,j)=>blend!(p)>.995 && blend!(ring[(j+1)%3])>.995);
-        if (k>=0) {
-          const u=ring[k], v=ring[(k+1)%3], origin=ring[(k+2)%3];
-          const pieces=Math.ceil(Math.hypot(v[0]-u[0],v[2]-u[2])/.6);
-          let prev=u;
-          for (let j=1;j<=pieces;j++) {
-            const next=u.map((r,d)=>r+(v[d]-r)*j/pieces) as typeof u;
-            emit(origin,prev,next,colour,blend);
-            prev=next;
-          }
-        } else emit(a,b,c,colour,blend);
-      } else emit(a,b,c,colour,blend);
+      // The 5 m grid misses the lamp peak beside the hood. Refine only
+      // its footprint, keeping the count independent of clock and weather.
+      const ring=[a,b,c];
+      if (ring.some(([x,,z])=>Math.hypot(x-3101,z+10096)<9)) {
+        const mid=ring.map((u,i)=>u.map((v,k)=>(v+ring[(i+1)%3][k])/2));
+        for (let i=0;i<3;i++) emit(ring[i],mid[i],mid[(i+2)%3],colour);
+        emit(mid[0],mid[1],mid[2],colour);
+      } else emit(a,b,c,colour);
       if (!kerb) return;
       // Close only the two longitudinal boundaries of the clipped walk.
       const sides=[a,b,c];
@@ -70,14 +61,26 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit) {
         const u=sides[j], v=sides[(j+1)%3];
         if (Math.abs(u[i===1 ? 5 : 3])>1e-7 || Math.abs(v[i===1 ? 5 : 3])>1e-7) continue;
         const foot=(q:Point)=>[q[0],panel.floor(q[0],q[2]),q[2]];
-        emit(u,v,foot(v),'#958e82',blend);
-        emit(u,foot(v),foot(u),'#958e82',blend);
+        emit(u,v,foot(v),'#958e82');
+        emit(u,foot(v),foot(u),'#958e82');
       }
     });
   }
   // Share exact end planes with the junction box, including on skew arms.
   const headings=new Map<Plan, number>();
   const crossings=new Set<Plan>();
+  // A service loop shares the asphalt through the dropped kerb. Open
+  // the walk on the signed side of each approach segment only.
+  function drive(axis:Plan[]) {
+    let prev:Point[]|undefined;
+    axis.forEach(([x,z],i)=>{
+      const a=axis[Math.max(0,i-1)], b=axis[Math.min(axis.length-1,i+1)];
+      const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
+      const row=[-2.5,2.5].map(w=>[x-w*Math.sin(angle),0,z+w*Math.cos(angle)]);
+      if (prev) surface([prev[0],row[0],row[1],prev[1]],asphalt,.03);
+      prev=row;
+    });
+  }
   function arm(axis:Plan[], half=4.5, end=true, open:number[]=[]) {
     const start=axis[0], finish=axis.at(-1)!;
     function inset(from:Plan,to:Plan) {
@@ -86,13 +89,9 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit) {
     }
     if (crossings.has(start)) axis.splice(1,0,inset(start,axis[1]));
     if (crossings.has(finish)) axis.splice(-1,0,inset(finish,axis.at(-2)!));
-    // Ease the last 18 m back to the resident paint. Measure to the
-    // end plane so the two edges reach full paint at the same station.
-    if (end) {
-      const [x,z]=finish, [u,v]=axis.at(-2)!;
-      const length=Math.hypot(x-u,z-v);
-      blend=([a,,b])=>Math.max(0,Math.min(1,1-((x-a)*(x-u)+(z-b)*(z-v))/(18*length)));
-    }
+    // At the pilot perimeter leave the crossing street clear up to its
+    // kerb. Paint takes the side approaches without a fade on the road.
+    if (end) axis.splice(-1,0,inset(finish,axis.at(-2)!));
     const rows=axis.map(([x,z],i)=>{
       const a=axis[Math.max(0,i-1)], b=axis[Math.min(axis.length-1,i+1)];
       const bearing=headings.get(axis[i]);
@@ -103,14 +102,10 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit) {
     });
     for (let i=1;i<rows.length;i++) {
       const [x,z]=axis[i-1], [u,v]=axis[i];
-      if (start===n.north || start===n.south || finish===s.north || start===s.south) metres+=Math.hypot(u-x,v-z);
+      metres+=Math.hypot(u-x,v-z);
       const a=rows[i-1], b=rows[i];
-      const stripe=(f:number,g:number,t:number,s:number,paint:string)=>{
-        const at=(r:number[],k:number)=>[r[0]+k*(r[3]-r[0]),0,r[1]+k*(r[4]-r[1])];
-        surface([at(a,f),at(b,t),at(b,s),at(a,g)],paint,.044);
-      };
-      const tail=end && i===rows.length-1;
-      const mouth=open.includes(i);
+      const perimeter=end && i===rows.length-1;
+      const mouth=(side:number)=>open.includes(side*i);
       // The mapped crossing sets the approach. Stripe spacing is illustrative.
       const crossing=crossings.has(axis[i-1]) || crossings.has(axis[i]);
       if (crossing) {
@@ -134,29 +129,21 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit) {
           return [r[0]+f*(r[3]-r[0]),0,r[1]+f*(r[4]-r[1])];
         };
         const approach=!end && (Math.abs(z+10127)<12 || Math.abs(v+10127)<12);
-        if (!approach && !(mouth && side===-1)) {
+        if (!perimeter && !approach && !mouth(side)) {
           const fill=[edge(a,false),edge(b,false),edge(b,true),edge(a,true)];
-          surface(fill,'#b2aa8e',side===1 ? .013 : .016);
+          surface(fill,verge,side===1 ? .013 : .016);
         }
       }
       drawDeckBands({rows:[a,b]},0,(points,colour)=>{
         if (colour===asphalt) surface(points,colour,.024);
-        if (colour===PAL.sidewalk) {
-          if (mouth && Math.hypot(points[0][0]-a[0],points[0][2]-a[1])<.01) surface(points,asphalt,.024);
+        if (!perimeter && colour===PAL.sidewalk) {
+          if (mouth(Math.hypot(points[0][0]-a[0],points[0][2]-a[1])<.01 ? -1 : 1)) surface(points,asphalt,.024);
           else surface(points,walk,.174,true);
         }
-        if (colour===PAL.lineYellow && half>4 && !crossing) {
-          surface(points,'#d8bd79',.044);
-          for (const k of [6,8]) {
-            const d=k===6 ? 1 : -1;
-            if (mouth && k===6) continue;
-            const near=(.5-a[6])/half*d, far=(.5-b[6])/half*d;
-            stripe(a[k]+near*.24,a[k]+near*.39,b[k]+far*.24,b[k]+far*(tail?.25:.39),'#d7d5c9');
-          }
-        }
+        // The raised walk already supplies the kerb edge.
+        if (colour===PAL.lineYellow && half>4 && !perimeter && !crossing) surface(points,'#d8bd79',.044);
       });
     }
-    blend=undefined;
   }
   function junction(x:number,z:number,dx:number,dz:number,side:number) {
     const length=Math.hypot(dx,dz);
@@ -181,63 +168,93 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit) {
   }
   const s=junction(3092.86,-9974.31,-.025,1,3.5);
   const n=junction(3053.01,-10193.14,.515,.857,4.5);
+  // Overture 2026-11-18 labels east and south as crosswalks. North
+  // and west are unclassified footways, with no evidence of stripes.
   crossings.add(n.east).add(n.south);
-  arm([n.north,[3029.29,-10233.17],[3020.19,-10248.52]]);
-  arm([n.west,[3028.5,-10180.8]]);
-  arm([n.east,[3077.5,-10206.77]]);
+  // Lenox to Wright. East Paces Ferry runs from the station access
+  // in the west to Oak Valley in the east, through the driveway joins.
+  arm([n.north,[3031,-10230],[3027.5,-10236.3],[3010.5,-10266],[3007,-10272.5],
+    [3004,-10278],[3000.4,-10284],[2980.81,-10319.35]],4.5,true,[2,4,6]);
+  arm([n.west,[3011.32,-10172.25],[2990.94,-10160.54],[2972.7,-10147.81],
+    [2951.81,-10129.65],[2932.62,-10110.55],[2912.1,-10082.5],[2907.4,-10076.2],
+    [2862,-10015.3],[2857.5,-10009],[2816.82,-9953.63],[2806.55,-9944.73],
+    [2797.31,-9941.4],[2783.96,-9942.3],[2774.61,-9945.81],[2770.82,-9949.05],
+    [2765.77,-9960.52],[2763.41,-9979.76],[2762.3,-10000.5],[2761.8,-10007.7],
+    [2760.45,-10031.75]],4.5,true,[-7,9,-19]);
+  // The east crosswalk inserts a section before the two service cuts.
+  arm([n.east,[3096.5,-10217.3],[3102.6,-10220.7],[3134.37,-10238.4],
+    [3153,-10250],[3162,-10256],[3185.59,-10273.09]],4.5,true,[-3,6]);
+  drive([[3033,-10235.3],[3038.08,-10238.23],[3104.61,-10273.44],
+    [3116.14,-10253.99],[3088.86,-10239],[3094.6,-10228.22],[3097.4,-10223]]);
+  drive([[3012.4,-10271.3],[3026.27,-10278.48],[3068.53,-10300.68]]);
+  drive([[3006,-10283.2],[3069.86,-10317.86]]);
+  drive([[3162,-10252],[3172.55,-10256.83],[3183.96,-10255.6],[3198,-10249.82],[3185.59,-10273.09]]);
+  drive([[2913,-10076.4],[2927.45,-10061.93],[2936.63,-10056.09],
+    [2949.36,-10057.03],[2956.69,-10064.27],[2961.69,-10071.47]]);
+  drive([[2857.8,-10016],[2812.22,-10094.77],[2782.95,-10144.71],[2682.67,-10088.82],
+    [2695.17,-10067.62],[2713.92,-10035.86],[2714.79,-10022.27],[2742.15,-10004.42],[2758,-10004.2]]);
   // The existing hood owns the central slab. Overlap only its buried
   // approach panels, where the ground rises through the tapered ends.
   arm([n.south,[3074.18,-10158.45],[3081.77,-10143.77],[3086,-10133.2]],4.5,false);
   crossings.add(s.north).add(s.south).add(s.east).add(s.west);
   arm([[3090,-10122.9],[3095.08,-10101.85],[3097.3,-10083.39],[3097.85,-10067.6],
-    [3097.52,-10061.4],[3095.42,-10022],[3095.08,-10015.6],s.north],4.5,false,[4,6]);
-  arm([s.south,[3092.75,-9958],[3092.75,-9938.58]]);
-  // Keep only short returns into paint on the crossing streets. Leave
-  // the residential block, driveway loop and service road on the sheet.
-  arm([s.west,[3065,-9974]],3.5);
-  arm([s.east,[3121,-9975.05]],3.5);
+    [3097.52,-10061.4],[3095.65,-10027],[3095.25,-10019.6],s.north],4.5,false,[-4,-6]);
+  drive([[3102,-10063.6],[3108.02,-10062.38],[3112.03,-10059.49],[3115.73,-10053.78],
+    [3115.73,-10033.48],[3114.03,-10030.37],[3105.23,-10024.9],[3099,-10021]]);
+  arm([s.south,[3092.75,-9958],[3092.75,-9930.01]]);
+  arm([s.west,[3061.76,-9974],[3041.53,-9979.15]],3.5);
+  arm([s.east,[3152.09,-9975.82],[3188.7,-9976.57]],3.5);
   return metres;
 }
 
+const verge='lawn';
+
 // Read a crop of the existing sharp sheet only while writing a new
 // trial batch. The alpha stores the light field from strip_pools.py.
-export function roadSheet(sheet:HTMLCanvasElement, night:number) {
-  const n=sheet.width-1, w=Math.ceil(n*.30), top=Math.floor(n*.29), h=Math.ceil(n*.5);
-  const {data}=sheet.getContext('2d')!.getImageData(0,top,w,h);
-  const sample=new Color();
-  return (colour:Color,[x,,z]:Point,mix:number)=>{
-    const u=(x-3000)*n/500, v=(z+10500)*n/800-top;
+export function roadSheet(sheet:HTMLCanvasElement, night:number, west=false) {
+  const n=sheet.width-1, left=west ? Math.floor(n*.58) : 0;
+  const w=west ? sheet.width-left : Math.ceil(n*.44), top=Math.floor(n*.19), h=Math.ceil(n*.56);
+  const {data}=sheet.getContext('2d')!.getImageData(left,top,w,h);
+  // The underlying paths are already painted white. Find the dominant
+  // local lawn colour in the same sheet, excluding asphalt and concrete.
+  const lawn=new Color(), bins=new Map<number,number>();
+  let most=0;
+  for (let i=0;i<data.length;i+=16) {
+    const r=data[i], g=data[i+1], b=data[i+2];
+    if (g<=r || g<=b || g<95) continue;
+    const key=(r<<16)|(g<<8)|b, total=(bins.get(key)??0)+1;
+    bins.set(key,total);
+    if (total>most) { most=total; lawn.setHex(key); }
+  }
+  if (!most) throw Error('Lenox sheet lacks lawn samples');
+  lawn.fromArray(dormantColour(lawn.toArray()));
+  return (colour:Color,[x,,z]:Point,isVerge:boolean)=>{
+    if (isVerge) colour.copy(lawn);
+    const u=west ? (x-2200)*n/800-left : (x-3000)*n/500, v=(z+10500)*n/800-top;
     const i=Math.floor(u), j=Math.floor(v), dx=u-i, dz=v-j;
-    const channel=(c:number)=>{
-      const k=4*(j*w+i)+c, l=k+w*4;
-      return ((1-dz)*((1-dx)*data[k]+dx*data[k+4])+dz*((1-dx)*data[l]+dx*data[l+4]))/255;
-    };
-    if (mix>0) {
-      sample.setRGB(channel(0),channel(1),channel(2),SRGBColorSpace);
-      colour.lerp(sample.fromArray(dormantColour(sample.toArray())),mix);
-    }
-    // Match the mapped pools approximately with Lambert vertex colours.
-    // The trial snapshots the current night level on detail admission.
-    const glow=night*Math.max(0,2*(1-channel(3)))**2.2;
-    colour.r*=1+18*glow;
-    colour.g*=1+8*glow;
-    colour.b*=1+2*glow;
+    const k=4*(j*w+i)+3, l=k+w*4;
+    // groundMaterial adds 2.2 times warm pool light after Lambert.
+    // Here it must go into the shared vertex colour before Lambert.
+    // Compensate for the midnight hemisphere (1.05 * #6f86c8 / pi).
+    const alpha=((1-dz)*((1-dx)*data[k]+dx*data[k+4])+dz*((1-dx)*data[l]+dx*data[l+4]))/255;
+    const glow=alpha<.49 ? 0 : night*(2*(1-alpha))**2.2;
+    colour.r*=1+41*glow;
+    colour.g*=1+15.6*glow;
+    colour.b*=1+2.5*glow;
   };
 }
 
 export function appendRoads(ground:GroundAt, positions:Float32Array, normals:Int8Array,
     colours:Float16BufferAttribute, indices:Uint16Array|Uint32Array, vertex:number, count:number, tint?:ReturnType<typeof roadSheet>) {
   const rgb=new Color(), u=new Vector3(), v=new Vector3(), origin=new Vector3();
-  drawLenoxRoads(ground,(a,b,c,paint,blend)=>{
+  drawLenoxRoads(ground,(a,b,c,paint)=>{
     origin.fromArray(a);
     u.fromArray(b).sub(origin).cross(v.fromArray(c).sub(origin)).normalize();
     if (Math.abs(u.y)>.1) u.lerp(v.set(0,Math.sign(u.y),0),.75).normalize();
     for (const p of [a,b,c]) {
-      rgb.set(paint);
-      const fade=blend?.(p)??0;
-      tint?.(rgb,p,fade);
-      const y=fade>0 ? p[1]+(ground(p[0],p[2])!+.018-p[1])*fade : p[1];
-      positions.set([p[0],y,p[2]],3*vertex);
+      rgb.set(paint===verge ? PAL.asphalt : paint);
+      tint?.(rgb,p,paint===verge);
+      positions.set([p[0],p[1],p[2]],3*vertex);
       colours.setXYZ(vertex,rgb.r,rgb.g,rgb.b);
       normals.set([Math.round(u.x*127),Math.round(u.y*127),Math.round(u.z*127)],3*vertex);
       indices[count++]=vertex++;

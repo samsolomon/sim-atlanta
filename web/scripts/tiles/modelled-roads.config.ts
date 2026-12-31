@@ -17,7 +17,7 @@ export default defineConfig(env=>{
       if (id.endsWith('/city/tiles/bridge.ts')) {
         edit('const mask = approachMask', 'let mask = approachMask');
         edit('this.way?.approachDetail(mask,',`if (this.runtime.selection.tier==='high' && (mask&8) &&
-          this.runtime.railAreas.has('0/42/27') && new URLSearchParams(location.search).get('modelledRoads')==='1')
+          this.runtime.railAreas.has('0/41/27') && this.runtime.railAreas.has('0/42/27') && new URLSearchParams(location.search).get('modelledRoads')==='1')
           // High has no freight-cell suffix. Include dusk in the detail
           // key so a stationary accelerated clock cannot keep noon colours.
           mask |= 16 | (Math.round(this.night.value*8)<<5);
@@ -38,8 +38,10 @@ export default defineConfig(env=>{
       edit('for (; vertices<size; vertices+=4)', 'for (; vertices<size-roadTriangles*3; vertices+=4)');
       const suffix='indices.set(far.indices.subarray(northCount,far.count),count);';
       edit(suffix,`if (roadTriangles) {
-        const sheet=group.getObjectByName('0/42/27').material.map.image;
-        appendRoads(ground,positions,normals,colours,indices,vertices,count,roadSheet(sheet,night));
+        const sheet=key=>group.getObjectByName(key).material.map.image;
+        const west=roadSheet(sheet('0/41/27'),night,true), east=roadSheet(sheet('0/42/27'),night);
+        appendRoads(ground,positions,normals,colours,indices,vertices,count,
+          (rgb,p,lawn)=>(p[0]<3000 ? west : east)(rgb,p,lawn));
         vertices+=roadTriangles*3;
         count+=roadTriangles*3;
       }
