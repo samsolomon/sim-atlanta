@@ -377,3 +377,30 @@ function paintedKerbs(): Record<string,P2> {
     '991.96,-9366.22': [999.82, -9364.77],
   };
 }
+
+export const busStreetBounds = {
+  ...streetBounds,
+  seamZ: streetBounds.maxZ,
+  maxZ: Math.max(...Object.values(approachesSouth).flatMap(points => points.map(([, z]) => z))),
+};
+
+/** Reuse the audited at-grade street centre lines and their Midtown joins.
+ * Elevated and covered intervals need their own drawn tread before buses use them. */
+export function stripBusRoads(): import('../buses').BusRun[] {
+  const runs: import('../buses').BusRun[] = [];
+  for (const part of archive.roads) {
+    if (part.grade !== 'ground') continue;
+    for (const pts of approaches(part)) {
+      if (pts.length < 2) continue;
+      const direction = part.direction === 'both' ? undefined : part.direction === 'forward' ? 1 : -1;
+      runs.push({ kind: 'ground', cls: part.kind, name: part.name, pts, direction });
+      const south = approachesSouth[pts[0].join(',')] ?? approachesSouth[pts.at(-1)!.join(',')];
+      if (south) {
+        const sameOrder = pts.at(-1)!.join(',') === south[0].join(',');
+        const points = sameOrder || pts[0].join(',') === south.at(-1)!.join(',') ? south : [...south].reverse();
+        runs.push({ kind: 'ground', cls: part.kind, name: part.name, pts: points, direction });
+      }
+    }
+  }
+  return runs;
+}

@@ -331,7 +331,8 @@ function startPendingFollow() {
   const [x, z] = lonLatToScene(CITY_ORIGIN, at.lon, at.lat);
   p.since ??= performance.now();
   const train = p.kind === 'train' ? source.find(p.id) : undefined;
-  if ((p.turnback && !train) || !diorama.onBoard(x, z)) {
+  const drawnBus = p.kind === 'bus' ? diorama.buses.positions.find(b => b.id === p.id) : undefined;
+  if ((p.turnback && !train) || (p.kind === 'bus' && !drawnBus) || !diorama.onBoard(x, z)) {
     diorama.seek(x, z);
     if (performance.now() - p.since < 20_000) return;
   }
@@ -340,7 +341,7 @@ function startPendingFollow() {
     if (train) follow.start({ kind: 'train', id: train.id, pathId: train.pathId, tier: train.s.tier });
     renderTrainCard();
   } else {
-    const b = clock.isRealTime() && buses.current().find((x) => x.id === p.id);
+    const b = clock.isRealTime() && drawnBus?.report;
     if (b) follow.start({ kind: 'bus', id: b.id, tier: b.position.tier });
     renderBusCard();
   }
@@ -395,7 +396,8 @@ function renderTrainCard() {
 }
 
 function renderBusCard() {
-  const bus = clock.isRealTime() && buses.current().find(b => b.id === selectedBus);
+  const drawn = view3d.hidden ? undefined : diorama?.buses.positions.find(p => p.id === selectedBus);
+  const bus = clock.isRealTime() && (drawn?.report ?? buses.current().find(b => b.id === selectedBus));
   if (bus) showCard(busCard(bus, buses.observationNow(), view3d.hidden ? undefined : 'New Flyer Xcelsior XN40'), !!follow);
   else if (follow?.ended && follow.ended.id === selectedBus) showCard('<h2>Bus no longer shown</h2><p class="sub">Tap another vehicle.</p>', true);
   else if (selectedBus && selectedBus === params.get('bus')) {
@@ -417,7 +419,8 @@ function followFromLink() {
       followBus = null;
       selectedBus = bus.id;
       selectedTrain = null; selectedFreight = null;
-      follow.start({ kind: 'bus', id: bus.id, tier: bus.position.tier });
+      pendingFollow = { kind: 'bus', id: bus.id };
+      startPendingFollow();
       renderBusCard();
     }
   }
@@ -818,6 +821,7 @@ async function openCity() {
       stormExpired: () => sceneConditions.storm === undefined && override?.storm === undefined && !weatherFresh(shell.weather()),
       // The Map's bus poll keeps running under City; City only reads the shared fixes.
       buses: () => (clock.isRealTime() ? buses.current() : null),
+      busObservationNow: () => buses.observationNow(),
       follow,
       // City x-rays the vehicle on the card where it is hidden (city/ghosts.ts); the card is unchanged.
       // Freight too: its ghosts under a cover show only while it's selected (city.ts).
