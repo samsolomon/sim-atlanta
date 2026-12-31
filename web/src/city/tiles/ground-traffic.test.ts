@@ -116,11 +116,19 @@ it('keeps the measured through demand without constructing turning courses',()=>
 
 it.each(['low','high'] as const)('allocates every ground corridor on %s',tier=>{
   const plan=groundPlan(tier,source);
-  const slots=slotsFor(plan.courses,Infinity,.05774,plan.seed,tier,plan.ratio);
+  const slots=slotsFor(plan.courses,Infinity,.05774,plan.seed,tier,plan.ratio,plan.reserveMovement);
   for(const name of corridors){
     expect(slots.some(s=>s.lane.roads[0].name?.startsWith(name)),name).toBe(true);
   }
   expect(slots.length).toBe(tier==='low'?24:257);
+  if (tier==='low') {
+    const weekday=Array(24).fill(.05774);
+    const layer=new MidtownArterialTraffic({ quality:tier, hourly:{weekday,weekend:weekday}, street:plan },[]);
+    try {
+      const dealt=(layer as unknown as {slots: ReturnType<typeof slotsFor>}).slots;
+      expect(dealt.map(s=>s.lane)).toEqual(slots.map(s=>s.lane));
+    } finally { layer.dispose(); }
+  }
   if(tier==='high') {
     // The unmodified PR 5 deal with the turning slots left out. A change
     // in the retained approach shares can rephase every subsequent car.

@@ -262,6 +262,9 @@ export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'targe
     }
   }
   return streetPlan('midtown',tier,{...source,bounds,courses:movements,compactFleet:tier === 'high',
+    // With 24 slots rounding skips Sidney Marcus. Borrow a second car
+    // from a multi-car street without changing the reported flow.
+    reserveMovement: tier === 'low' ? c => !!c.roads[0].name?.startsWith('Sidney Marcus Boulevard') : undefined,
     mastAt:sig=>masts.get(sig) ?? null,
     // Keep the original host trips and their timing. Hand over at the
     // bridge, before collision checks, even on a trip with a turn.

@@ -325,7 +325,8 @@ export function dressSlots(slots: Slot[], opts: Pick<RoadTrafficOptions, 'electr
   return { fleet, variantCounts };
 }
 
-export function slotsFor(routes: TrafficCourse[], cap: number, peak: number, seed: number, quality: 'low' | 'high' = 'low', ratio?: number) {
+export function slotsFor(routes: TrafficCourse[], cap: number, peak: number, seed: number, quality: 'low' | 'high' = 'low', ratio?: number,
+    reserveMovement?: (course: TrafficCourse) => boolean) {
   const random = rng(seed);
   const demand = routes.map(r => r.dailyFlow * (r.sampleWeight ?? 1) * peak / 3600 * (r.line.length + offstage(r)) / r.speedMps);
   const visible = routes.map(r => r.dailyFlow * (r.sampleWeight ?? 1) * peak / 3600 * visibleLength(r) / r.speedMps);
@@ -358,19 +359,24 @@ export function slotsFor(routes: TrafficCourse[], cap: number, peak: number, see
       slots.push({ lane, phase, threshold, kind, color, ...(work ? { work } : {}) });
     }
   }
+  // Short disconnected courses can each have a single slot. Count a
+  // named street as one donor, while the Connector still counts lanes.
+  if (reserveMovement) coverMovement(slots, routes, reserveMovement, c => c.roads[0].name ?? c);
   return slots;
 }
 
-function coverMovement(slots: Slot[], courses: TrafficCourse[], matches: (course: TrafficCourse) => boolean) {
+function coverMovement(slots: Slot[], courses: TrafficCourse[], matches: (course: TrafficCourse) => boolean,
+    group: (course: TrafficCourse) => TrafficCourse | string = c => c) {
   if (slots.some(slot => matches(slot.lane))) return;
   const target = courses.find(matches);
   if (!target) return;
-  const counts = new Map<TrafficCourse, number>();
+  const counts = new Map<TrafficCourse | string, number>();
   let spare: Slot | undefined;
   let largest = 1;
   for (const slot of slots) {
-    const count = (counts.get(slot.lane) ?? 0) + 1;
-    counts.set(slot.lane, count);
+    const key = group(slot.lane);
+    const count = (counts.get(key) ?? 0) + 1;
+    counts.set(key, count);
     if (count > largest) {
       largest = count;
       spare = slot;
@@ -457,7 +463,7 @@ export class RoadTraffic {
         // Size trips for every mapped stop, even if its cell arrives later.
         const extra = plan.courses.map(c => c.signals?.length ? { ...c } : c);
         if (!(ratio > 0 && ratio <= 1)) throw Error('Invalid street ratio');
-        const added = slotsFor(extra, Infinity, this.peak, seed, opts.quality, ratio);
+        const added = slotsFor(extra, Infinity, this.peak, seed, opts.quality, ratio, plan.reserveMovement);
         // Deal before combining so neither stream changes paint, phase or
         // model. The mainline keeps its pickups and the arterials their trucks.
         if (plan.compactFleet && opts.quality === 'high') {

@@ -30,6 +30,7 @@ export function fitLowStreet(ledger: Selection, incoming = 0) {
 export interface StreetPlan {
   courses: TrafficCourse[];
   compactFleet?: boolean;
+  reserveMovement?: (course: TrafficCourse) => boolean;
   triangleLimit?(): number;
   headsChanged?(active: readonly TrafficCourse[]): void;
   mastAt?(signal: CourseSignal): [number,number] | null;
