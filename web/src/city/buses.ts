@@ -166,7 +166,7 @@ export class CityBuses {
       const angle = want === null ? 0 : want - heading;
       if (run.direction && Math.cos(angle) < 0) continue;
       const score = d + 15 * Math.abs(Math.sin(angle));
-      if (best && score >= best.score) continue;
+      if (best && score >= best.score - 0.001) continue;
       if (Math.cos(angle) < 0) heading += Math.PI;
       const pose = lanePose(run, line, line.cum[i] + len*t, heading, a[0]+dx*t, a[1]+dz*t);
       if (!this.covered(pose.x, pose.z)) continue;
@@ -222,7 +222,7 @@ export class CityBuses {
       const waitingForSurface = p && this.surface(p.x, p.z, p.run) === null;
       const crosses = cur && p && this.crossesJoin(cur, p);
       const join = crosses && !waitingForSurface ? this.joinedStreet(cur!, p!) : undefined;
-      if (!p || waitingForSurface || (crosses && !join)) {
+      if (!p || waitingForSurface) {
         if (p && waitingForSurface) this.pending.set(b.id, { at, pose: p });
         else {
           this.pending.delete(b.id);
@@ -281,6 +281,11 @@ export class CityBuses {
       obbOverlap(car, { x: b.x, z: b.z, a: b.a, hl: BUS_LENGTH / 2 + 0.5, hw: BUS_WIDTH / 2 + 0.5 }));
   }
 
+  /** A known road can have a temporary gap in its published surface. */
+  waitingForRoad(id: string) {
+    return this.pending.get(id)?.pose ?? this.shown.get(id)?.to;
+  }
+
   summary() {
     return { count: this.positions.length };
   }
@@ -302,10 +307,10 @@ export class CityBuses {
     type Leg = { run: BusRun; line: Line; start: number; end: number };
     const walk = (leg: Leg, distance: number, chain: Leg[]): Leg[] | undefined => {
       const length = Math.abs(leg.end-leg.start);
-      if (distance > 500 || chain.length >= 8) return;
+      if (distance > 900 || chain.length >= 16) return;
       if (leg.run === to.run && (to.s-leg.start)*(leg.end-leg.start) >= 0 &&
-          Math.abs(to.s-leg.start) <= length && distance+Math.abs(to.s-leg.start) <= 500) return [...chain, { ...leg, end: to.s }];
-      if (distance+length > 500) return;
+          Math.abs(to.s-leg.start) <= length && distance+Math.abs(to.s-leg.start) <= 900) return [...chain, { ...leg, end: to.s }];
+      if (distance+length > 900) return;
       const end = leg.line.at(leg.end);
       const forward = Math.sign(leg.end-leg.start);
       for (const roads of this.roads) for (const next of roads.index.at(end.x, end.z)) {

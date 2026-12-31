@@ -1451,6 +1451,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   });
   const removeBusRoads = new WeakMap<SeamArea, () => void>();
   const busBounds = { ...b };
+  let busRoadWait: { id: string; since: number } | undefined;
   const busEdges = edgePlanes(busBounds);
   const extendBusBounds = (box: typeof b) => {
     busBounds.minX = Math.min(busBounds.minX, box.minX);
@@ -3433,8 +3434,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     for (const layer of [traffic, arterials, midtownArterials]) if (layer) layer.lights = lightPools;
     buses.night.value = atm.dark;
     const busFollow = options.follow?.vehicle;
-    buses.update(options.buses?.() ?? null, undefined, options.busObservationNow?.(),
-      busFollow?.kind === 'bus' ? busFollow.id : undefined);
+    const busPick = busFollow?.kind === 'bus' ? busFollow : options.selected?.();
+    const busFixes = options.buses?.() ?? null;
+    buses.update(busFixes, undefined, options.busObservationNow?.(),
+      busPick?.kind === 'bus' ? busPick.id : undefined);
     const states = options.trains(__CITY_STRIP__ && options.terminalTurnbacks ? citySupplement : undefined);
     // The followed vehicle, else the selected one (main.ts): its cars x-ray wherever hidden.
     // Ghosts draw only while ink runs (decided below, last frame's answer here): beyond ink's fade
@@ -3479,6 +3482,27 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     brookwood?.updateFreight(sceneTime);
     const followed = options.follow?.vehicle;
     let fix = followed ? locate(followed, states) : null;
+    let waitForBus = false;
+    if (followed?.kind === 'bus' && !fix) {
+      const report = busFixes?.find(bus => bus.id === followed.id);
+      if (report) {
+        const known = buses.waitingForRoad(report.id);
+        const [x, z] = project(report.position.value.lon, report.position.value.lat);
+        if (known) {
+          if (busRoadWait?.id !== report.id) busRoadWait = { id: report.id, since: followWall };
+          if (followWall-busRoadWait.since < 20_000) {
+            mosaic?.seek(known);
+            approachMosaic(known.x, known.z);
+            options.follow!.phase = 'loading';
+            waitForBus = true;
+          }
+        } else if (!(mosaic?.covers(x, z) || openingStrip?.contains(x, z))) {
+          const point = pointOnBoard(x, z);
+          if (point.x !== x || point.z !== z) options.follow!.stop('outside');
+        }
+      }
+    }
+    if (!waitForBus) busRoadWait = undefined;
     if (fix && followed?.kind === 'train' && fix.id !== followed.id) options.follow!.continueTurn(fix);
     // A timetable trip replaced by live rail (or the reverse) hands off to its nearest match.
     if (followed && needsHandoff(options.follow?.vehicle, fix)) {
@@ -3523,7 +3547,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const frameFromPreset = options.follow?.framingRequested;
     const preset = __CITY_STRIP__ && waitForStrip && frameFromPreset && fix?.cabBeyondStation
       ? brookwoodPreset(fix, mosaic?.areas.get('brookwood-station')?.bounds) : undefined;
-    let focus = waitForStrip && !preset ? undefined :
+    let focus = waitForBus || (waitForStrip && !preset) ? undefined :
       options.follow?.frame(preset ?? fix, followBounds, ts, !!motionPreference?.matches, controls.target);
     if (!options.follow?.active) followHold.reset();
     // A Brookwood preset must leave the hold armed for the arrival frame.

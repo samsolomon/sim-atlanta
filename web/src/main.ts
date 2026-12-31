@@ -116,13 +116,14 @@ function updateFollowPanel() {
   const noun = selectedBus ? 'bus' : 'train';
   const Noun = noun[0].toUpperCase() + noun.slice(1);
   const note = {
-    loading: __CITY_STRIP__ ? TURNBACK_COPY.followMessage : '',
+    loading: selectedBus ? 'Waiting for the street to load' : __CITY_STRIP__ ? TURNBACK_COPY.followMessage : '',
     idle: '', drawn: `Following ${noun}`,
     underground: reduced ? 'Underground · mapped tunnel' : 'Underground · mapped tunnel · following its alignment above ground',
     covered: reduced ? `${Noun} under cover` : 'Under cover · following the route above ground',
     unseen: reduced ? `${Noun} out of view` : `${Noun} out of view · following its position above ground`,
     lost: selectedFreight ? 'Follow ended · freight no longer drawn' : noun !== 'bus' ? 'Follow ended · trip unavailable'
-      : clock.isRealTime() ? 'Follow ended · bus stopped reporting' : 'Follow ended · live buses show only at the present time',
+      : !clock.isRealTime() ? 'Follow ended · live buses show only at the present time'
+      : buses.current().some(bus => bus.id === selectedBus) ? 'Follow ended · bus no longer shown' : 'Follow ended · bus stopped reporting',
     outside: `Follow ended · ${noun} left the board`,
   }[follow.phase];
   const text = reduced && follow.active ? [note, 'Camera stays still until you recenter.'].filter(Boolean).join(' · ') : note;
@@ -154,7 +155,7 @@ followAction.addEventListener('click', () => {
     const train = source.find(selectedTrain);
     if (train) follow.start({ kind: 'train', id: train.id, pathId: train.pathId, tier: train.s.tier });
   } else if (selectedBus) {
-    const bus = clock.isRealTime() && buses.current().find(b => b.id === selectedBus);
+    const bus = clock.isRealTime() && diorama.buses.positions.find(p => p.id === selectedBus)?.report;
     if (bus) follow.start({ kind: 'bus', id: bus.id, tier: bus.position.tier });
   } else if (selectedFreight) {
     follow.start({ kind: 'freight', id: selectedFreight, tier: 'illustrative' });
