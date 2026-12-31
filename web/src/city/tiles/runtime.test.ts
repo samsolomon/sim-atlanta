@@ -1,13 +1,13 @@
 import { stationFarAllowance } from './station-mount';
 import * as clearance from './freight-clearance';
 import { drawApproach, farApproachTriangles } from './north-detail';
-import { Bridge, sharedCost } from './bridge';
+import { Bridge, dormant, sharedCost } from './bridge';
 import { lowRailTriangles, wayTriangles } from './north-batches';
 import { armourCost } from './armour-draw';
 import { stripLandmarks } from './strip-landmarks';
 import { encodePlaceholder, placeholderFile, eastPlaceholderFile } from '../placeholder-data';
 import { createHash } from 'node:crypto';
-import { Group, MeshBasicMaterial, type Mesh, type Object3D } from 'three';
+import { Group, PerspectiveCamera, MeshBasicMaterial, type Mesh, type Object3D } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Reader, type Pin, type Ref, type MeshPacket } from './packets';
 import { cost, limits, Selection, sum, together } from './selection';
@@ -17,7 +17,7 @@ import * as rim from './rim';
 import { geometry } from './upload';
 // @ts-expect-error a plain script
 import { near } from '../../../scripts/tiles/strip.mjs';
-import { child, StripRuntime, type Host } from './runtime';
+import { child, cornerRows, StripRuntime, type Host } from './runtime';
 import type { Row } from './packets';
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -207,7 +207,7 @@ function packedFixture(land = new Uint8Array(13), detail = false) {
   const url = '/strip/v1/'+paint.hash+'.png';
   files.set(url,png);
   strip.shared = {...strip.shared,far800:index,far500:index};
-  for (const row of strip.rows) Object.assign(row,{coarse,paint:{...row.paint,192:paint}});
+  for (const row of strip.rows) Object.assign(row,{coarse,cornerPaint:paint,paint:{...row.paint,192:paint,512:paint}});
   strip.rows[0].crowns = 1;
   strip.overview = {...store(new Uint8Array([...land,...png,100,0,100,0,30,0])),
     crownOffset:land.length+png.length,offsets:{[coarse.hash]:0,[paint.hash]:land.length}};
@@ -243,6 +243,241 @@ it("draws a row's own far ground beside rows on the shared one", async () => {
     checkHashes.mockRestore();
     bridge.dispose();
   }
+});
+
+it('refunds the corner ticket with children before admitting the host, except during decode', async () => {
+  const selection = new Selection('low');
+  const decode = deferred<void>();
+  const host = cost(limits.low.bytes);
+  try {
+    await selection.replace('children',cost(10),cost(10),async()=>stage());
+    await selection.replace('corner-input',cost(20),cost(20),async()=>stage());
+    expect(selection.fitsAfterRelease('children',host)).toBe(true);
+    selection.release('children');
+    expect(selection.total()).toEqual(cost(0));
+    const pending = selection.replace('corner-input',cost(20),cost(20),async()=>{
+      await decode.promise;
+      return stage();
+    });
+    selection.release('children');
+    await expect(pending).rejects.toMatchObject({name:'AbortError'});
+    expect(selection.fitsAfterRelease('children',host)).toBe(false);
+    decode.resolve();
+    await vi.waitFor(()=>expect(selection.total()).toEqual(cost(0)));
+  } finally { decode.resolve(); selection.dispose(); }
+});
+
+it('includes a visible wedge even when the grid point is outside the frame', () => {
+  const rows = [[0,0,800,800],[0,800,800,1600],[800,0,1600,800],[800,800,1600,1600]]
+    .map((coverage,i)=>({key:String(i),coverage,y:0,cornerPaint:ref(new Uint8Array(4))} as Row));
+  const camera = new PerspectiveCamera(22,384/692,1,2000);
+  camera.position.set(720,300,800);
+  camera.lookAt(720,0,800);
+  expect(cornerRows(rows,camera)).toHaveLength(2);
+  camera.position.set(500,300,800);
+  camera.lookAt(500,0,800);
+  expect(cornerRows(rows,camera)).toHaveLength(0);
+});
+
+it('darkens the corner materials on the atlas when the real bridge gets wet', async () => {
+  const {pin,get} = packedFixture(undefined,true);
+  vi.stubGlobal('fetch',get);
+  vi.stubGlobal('__CITY_STRIP_TEST__',false);
+  const bridge = dormant(pin,[-1000,-11300,3500,-6500],'low');
+  const rt = bridge.runtime;
+  try {
+    rt.start();
+    await rt.base();
+    vi.stubGlobal('createImageBitmap',async (blob: Blob)=>{
+      const size = blob.size===1 ? 800 : 256;
+      return {width:size,height:size,close(){}};
+    });
+    await rt.select(519,-8845,false);
+    bridge.setWet(1);
+    const corners = [...rt.atlas!.tiles.values()].filter(t=>t.savedUV);
+    expect(corners).toHaveLength(2);
+    for (const tile of corners) {
+      const group = tile.mesh.geometry.groups.find(g=>g.start===tile.start)!;
+      const materials = tile.mesh.material as MeshBasicMaterial[];
+      expect(group.materialIndex).toBeGreaterThan(0);
+      expect(materials[group.materialIndex!].color.r).toBeCloseTo(.7);
+    }
+  } finally { bridge.dispose(); }
+});
+
+it.each(['404','bad hash','stall'])('restores 800 px detail after an optional sheet %s', async failure => {
+  const {host,pin,get,files,put} = packedFixture(undefined,true);
+  const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
+  const missing = ref(new Uint8Array([99,98]));
+  for (const row of strip.rows) row.cornerPaint = missing;
+  pin.strip = put(strip);
+  const sizes: number[] = [];
+  host.paint = (_,image) => { sizes.push(image.width); return {material:host.masses,release(){}}; };
+  const url = '/strip/v1/'+missing.hash+'.json';
+  let attempts = 0;
+  const rt = new StripRuntime(pin,host,'low',async (path,init) => {
+    if (String(path)!==url || files.has(url)) return get(path);
+    attempts++;
+    if (failure==='stall') return new Promise<Response>((_,reject) =>
+      init!.signal!.addEventListener('abort',()=>reject(init!.signal!.reason),{once:true}));
+    return failure==='404' ? new Response(null,{status:404}) : new Response(new Uint8Array([0,1]));
+  },1200);
+  try {
+    await rt.base();
+    vi.stubGlobal('createImageBitmap',async (blob: Blob)=>{
+      const size = blob.size===1 ? 800 : 256;
+      return {width:size,height:size,close(){}};
+    });
+    await rt.select(519,-8845,false);
+    expect(attempts).toBe(2);
+    expect(sizes).toEqual([800,800]);
+    expect(rt.railAreas.size).toBe(2);
+    const painted = () => [...rt.atlas!.tiles.values()].filter(t=>t.savedUV);
+    expect(painted()).toHaveLength(0);
+    const pair = rt.selection.total();
+    files.set(url,new Uint8Array([99,98]));
+    await rt.select(1319,-8045,false);
+    expect(painted()).toHaveLength(2);
+    expect(rt.selection.total().draws).toBe(pair.draws+2);
+  } finally { rt.dispose(); }
+});
+
+it('recovers corner paint after a superseded decode drains with the camera stationary', async () => {
+  const {host,root,pin,get} = packedFixture(undefined,true);
+  host.paint = () => ({material:host.masses,release(){}});
+  const rt = new StripRuntime(pin,host,'low',get);
+  const bridge = new Bridge(rt,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
+  const entered = deferred<void>(), decode = deferred<void>();
+  try {
+    await rt.base();
+    let first = true;
+    vi.stubGlobal('createImageBitmap',async (blob: Blob)=>{
+      if (first && blob.size!==1) { first = false; entered.resolve(); await decode.promise; }
+      const size = blob.size===1 ? 800 : 256;
+      return {width:size,height:size,close(){}};
+    });
+    bridge.move(1860,-10240,false);
+    await entered.promise;
+    // The fourth square enters range before the old native decode returns.
+    bridge.move(1860,-10320,false);
+    await vi.waitFor(()=>expect(rt.deferredPaint).toBeDefined());
+    expect(rt.railAreas.size).toBe(2);
+    decode.resolve();
+    await vi.waitFor(()=>expect([...rt.atlas!.tiles.values()].filter(t=>t.savedUV)).toHaveLength(2),{timeout:2500});
+    expect(rt.deferredPaint).toBeUndefined();
+  } finally { decode.resolve(); bridge.dispose(); }
+});
+
+it('retains the published pair while an interrupted child upload drains', async () => {
+  const {host,root,pin,get} = packedFixture(undefined,true);
+  host.paint = () => ({material:host.masses,release(){}});
+  const rt = new StripRuntime(pin,host,'low',get);
+  const bridge = new Bridge(rt,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
+  const entered = deferred<void>(), upload = deferred<void>();
+  try {
+    await rt.base();
+    vi.stubGlobal('createImageBitmap',async (blob: Blob)=>{
+      const size = blob.size===1 ? 800 : 256;
+      return {width:size,height:size,close(){}};
+    });
+    await rt.select(1860,-10240,false);
+    const published = rt.detail;
+    host.upload = async () => { entered.resolve(); await upload.promise; };
+    bridge.move(2180,-10320,false);
+    await entered.promise;
+    bridge.move(2300,-10320,false);
+    await vi.waitFor(()=>expect(rt.selection.draining('children')).toBe(true));
+    expect(rt.detail).toBe(published);
+    upload.resolve();
+    await vi.waitFor(()=>expect(rt.detail && rt.detail!==published).toBe(true));
+    expect(rt.railAreas.size).toBe(2);
+  } finally { upload.resolve(); bridge.dispose(); }
+});
+
+it('keeps the sharp pair under pressure and restores corner paint without camera motion', async () => {
+  const {host,root,pin,get} = packedFixture(undefined,true);
+  host.paint = () => ({material:host.masses,release(){}});
+  const rt = new StripRuntime(pin,host,'low',get);
+  const bridge = new Bridge(rt,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
+  try {
+    await rt.base();
+    vi.stubGlobal('createImageBitmap',async (blob: Blob)=>{
+      const size = blob.size===1 ? 800 : 256;
+      return {width:size,height:size,close(){}};
+    });
+    await rt.select(519,-8845,false);
+    const full = rt.selection.total();
+    rt.selection.release('children');
+    expect(rt.selection.charge('busy',cost(0,0,limits.low.draws-full.draws+1))).toBe(true);
+    bridge.move(519,-8845,false);
+    await vi.waitFor(()=>expect(rt.deferredPaint).toBeDefined());
+    expect(rt.railAreas.size).toBe(2);
+    expect(rt.selection.total().draws).toBe(limits.low.draws-1);
+    rt.selection.release('busy');
+    await vi.waitFor(()=>expect(rt.selection.total()).toEqual(full),{timeout:2500});
+    expect(rt.deferredPaint).toBeUndefined();
+    expect(rt.railAreas.size).toBe(2);
+  } finally { bridge.dispose(); }
+});
+
+it('releases auxiliary paint before replacing the sharp pair and keeps both main decodes serial', async () => {
+  const {host,pin,get,url,png} = packedFixture(undefined,true);
+  const season = deferred<void>(), reading = deferred<void>();
+  let repaint = false;
+  const release = vi.fn(), redraw = vi.fn();
+  host.paint = vi.fn(()=>({material:host.masses,release,redraw}));
+  const rt = new StripRuntime(pin,host,'low',async path => {
+    if (repaint && String(path)===url) { reading.resolve(); await season.promise; }
+    return get(path);
+  });
+  try {
+    await rt.base();
+    const {tiles} = rt.atlas!;
+    const meshes = [...new Set([...tiles.values()].map(t=>t.mesh))];
+    const charts = meshes.map(m=>m.geometry.attributes.uv.array.slice());
+    const counts = meshes.map(m=>m.geometry.index!.count);
+    let live = 0, peak = 0;
+    vi.stubGlobal('createImageBitmap',async (blob: Blob)=>{
+      if (blob.size===1) peak = Math.max(peak,++live);
+      const size = blob.size===1 ? 800 : 256;
+      return {width:size,height:size,close(){ if (size===800) live--; }};
+    });
+    await rt.select(519,-8845,false);
+    expect(peak).toBe(1);
+    expect(live).toBe(0);
+    const held = rt.selection.total();
+    expect(host.paint).toHaveBeenCalledTimes(4);
+    expect(redraw).toHaveBeenCalledTimes(2);
+    repaint = true;
+    rt.setSeason(181);
+    rt.setSeason(313);
+    await reading.promise;
+    repaint = false;
+    expect(rt.selection.total().bytes).toBe(held.bytes+2*png.byteLength);
+    expect(redraw).toHaveBeenCalledTimes(2);
+    expect(rt.railAreas.size).toBe(2);
+    const corners = [...tiles.values()].filter(t=>t.savedUV);
+    expect(corners).toHaveLength(2);
+    for (const t of corners) {
+      expect(t.shown).toBe(true);
+      expect(t.mesh.geometry.groups).toContainEqual(expect.objectContaining({start:t.start,count:t.indices.length}));
+    }
+    expect(meshes.map(m=>m.geometry.index!.count)).toEqual(counts);
+    const upload = deferred<void>(), entered = deferred<void>();
+    host.upload = async () => { entered.resolve(); await upload.promise; };
+    const next = rt.select(1000,-8900,false);
+    await entered.promise;
+    expect(corners.every(t=>!t.savedUV)).toBe(true);
+    expect(release).toHaveBeenCalledTimes(2);
+    upload.resolve();
+    await next;
+    expect(release).toHaveBeenCalledTimes(4);
+    expect(rt.selection.total()).toEqual(cost(held.bytes+2*png.byteLength-2*(256*256*8+Math.ceil(256*256*16/3)+4),held.triangles,held.draws-2));
+    meshes.forEach((m,i)=>{
+      expect(m.geometry.attributes.uv.array).toEqual(charts[i]);
+      expect(m.geometry.groups).toHaveLength(0);
+    });
+  } finally { rt.dispose(); season.resolve(); }
 });
 
 it.each([false,true])('charges the full packed Low way across R16 reversals, host first = %s', async first => {

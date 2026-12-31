@@ -84,17 +84,16 @@ export class StripCamera {
     this.sx = projection[0]; this.sy = projection[5];
     const distance = Math.round(camera.position.distanceTo(target) * 1000) / 1000;
     const overview = this.overview === undefined ? distance > 2200 : this.overview ? distance > 2150 : distance >= 2250;
-    if (translated || overview !== this.overview) {
-      const north = z <= -6520 || (this.north && z < -6500);
-      const keys = this.host.selection(x, z, overview);
-      if (keys !== this.keys || overview !== this.overview || north !== this.north) {
-        this.keys = keys;
-        this.north = north;
-        this.overview = overview;
-        this.lastRefresh = now;
-        this.host.move(x, z, overview);
-        return;
-      }
+    // The corner visibility margin also changes on a pure orbit or zoom.
+    const north = z <= -6520 || (this.north && z < -6500);
+    const keys = this.host.selection(x, z, overview);
+    if (keys !== this.keys || overview !== this.overview || north !== this.north) {
+      this.keys = keys;
+      this.north = north;
+      this.overview = overview;
+      this.lastRefresh = now;
+      this.host.move(x, z, overview);
+      return;
     }
     if (now - this.lastRefresh >= 100) {
       this.host.refresh();

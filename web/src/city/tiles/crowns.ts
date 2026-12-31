@@ -47,9 +47,11 @@ export class CrownReplay {
   private running = false;
   private life = new AbortController();
   private retry?: ReturnType<typeof setTimeout>;
+  onPublish?: () => void;
+  private publishedDay: number;
   constructor(private plan: Plan, private ctx: CanvasRenderingContext2D, private data: DataView,
     private target: number, private publish: () => void,
-    private restore?: (row: Row, signal: AbortSignal, retry: boolean) => Promise<void>) {}
+    private restore?: (row: Row, signal: AbortSignal, retry: boolean) => Promise<void>) { this.publishedDay = target; }
 
   add(row: Row, patch?: Patch) {
     const [x,z,right,bottom] = patch ? [patch[0],patch[1],patch[0]+100,patch[1]+100] : row.coverage;
@@ -66,14 +68,20 @@ export class CrownReplay {
     this.leaves.push(leaf);
   }
 
-  private paint(leaf: Leaf, first: boolean) {
-    const { ctx, data } = this;
+  // Borrow the atlas indices, but never advance the atlas repaint cursor.
+  drawCorner(row: Row, ctx: CanvasRenderingContext2D) {
+    const leaf = this.leaves.find(l => !l.patch && l.row.key === row.key);
+    if (leaf) this.paint({...leaf},true,ctx);
+  }
+
+  private paint(leaf: Leaf, first: boolean, corner?: CanvasRenderingContext2D) {
+    const ctx = corner ?? this.ctx, data = this.data;
     const { patch } = leaf;
-    const { x,y,size } = patch ? {x:patch[2]*40,y:this.plan.height-40,size:40} : this.plan.cell(leaf.row);
+    const { x,y,size } = corner ? {x:0,y:0,size:256} : patch ? {x:patch[2]*40,y:this.plan.height-40,size:40} : this.plan.cell(leaf.row);
     const [left,top] = patch ?? leaf.row.coverage;
     const sx = patch ? .39 : size/(leaf.row.coverage[2]-left), sz = patch ? .39 : size/800;
     const offset = patch ? .5 : 0;
-    const pixels = this.restore && !patch ? undefined : ctx.getImageData(x,y,size,size);
+    const pixels = corner || (this.restore && !patch) ? undefined : ctx.getImageData(x,y,size,size);
     const groups = new Map<string,{ style: ReturnType<typeof farCrown>; indices: number[] }>();
     const boxes = [];
     let bytes = 0;
@@ -82,7 +90,7 @@ export class CrownReplay {
       if (data.getUint8(p+5)!==shade) continue;
       const u = data.getUint16(p,true)/10-1000, v = data.getUint16(p+2,true)/10-11300;
       const r = data.getUint8(p+4)/10;
-      const style = farCrown(cellRandom(u,v),this.target,shade);
+      const style = farCrown(cellRandom(u,v),corner ? this.publishedDay : this.target,shade);
       let group = groups.get(style.colour);
       if (!group) groups.set(style.colour,group={ style, indices:[] });
       group.indices.push(p);
@@ -155,7 +163,12 @@ export class CrownReplay {
         const start = performance.now();
         do {
           const leaf = this.leaves.find(l=>l.day!==this.target);
-          if (!leaf) { this.publish(); return; }
+          if (!leaf) {
+            this.publishedDay = this.target;
+            this.publish();
+            this.onPublish?.();
+            return;
+          }
           if (this.restore && !leaf.patch) {
             await this.restore(leaf.row,signal,delay>0);
             if (signal.aborted) return;

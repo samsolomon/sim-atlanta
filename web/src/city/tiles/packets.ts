@@ -26,6 +26,7 @@ export type Row = {
   far?: string;
   /** Ground on top of the retaining walls, near only. It wears this row's own ground paint. */
   bank?: MeshPacket;
+  cornerPaint?: Packet;
   cornerTrees?: [number, number, number][];
   terrain: MeshPacket; coarse: MeshPacket; fallback: MeshPacket; skyline?: MeshPacket;
   paint: Record<number, Packet>;

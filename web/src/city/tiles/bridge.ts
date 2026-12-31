@@ -6,7 +6,7 @@ import type { StripHost } from '../strip-camera';
 import type { StreamHost } from '../stream/stream-city';
 import { DistantMasses } from './distant-masses';
 import { Driver, type Crossing } from './driver';
-import { nearest, StripRuntime, type Pin, type Row } from './runtime';
+import { cornerRows, nearest, StripRuntime, type Pin, type Row } from './runtime';
 import { cost, sum, type Cost, type Tier } from './selection';
 import { fingerprint, type Backing, type Box, type Look, type Ref } from './packets';
 import { paintCover, type CoverStyle } from './paint';
@@ -65,15 +65,15 @@ export class WetMaterials {
   private live = new Set<MeshLambertMaterial>();
   private shade = 1;
   register(group: Group) {
-    for (const mesh of group.children) {
-      if (!(mesh instanceof Mesh)) continue;
-      const m = mesh.material;
-      if (!(m instanceof MeshLambertMaterial) || this.live.has(m)) continue;
-      this.live.add(m);
-      m.color.setScalar(this.shade);
-      const drop = () => { this.live.delete(m); m.removeEventListener('dispose', drop); };
-      m.addEventListener('dispose', drop);
-    }
+    for (const mesh of group.children)
+      if (mesh instanceof Mesh) this.registerMaterial(mesh.material);
+  }
+  registerMaterial(m: unknown) {
+    if (!(m instanceof MeshLambertMaterial) || this.live.has(m)) return;
+    this.live.add(m);
+    m.color.setScalar(this.shade);
+    const drop = () => { this.live.delete(m); m.removeEventListener('dispose', drop); };
+    m.addEventListener('dispose', drop);
   }
   setWet(factor: number) {
     const shade = 1 - .3 * factor;
@@ -303,7 +303,15 @@ export class Bridge implements StripHost {
     return total ? sum/total : rows[0]?.y;
   }
   selection(x: number, z: number, overview: boolean) {
-    return overview ? 'overview' : nearest(this.rows,x,z).slice(0,this.runtime.selection.tier==='low'?2:4).map(r=>r.key).join(',');
+    if (overview) return 'overview';
+    const rows = nearest(this.rows,x,z);
+    // Only paintable tail rows affect Low. Old pins use just the sharp
+    // pair, and swapping the ranks of two sheets needs no new upload.
+    if (this.runtime.selection.tier==='low') {
+      const sheets = cornerRows(rows,this.runtime.treeView?.camera).map(r=>r.key).sort();
+      return [...rows.slice(0,2).map(r=>r.key).sort(),...sheets].join(',');
+    }
+    return rows.map(r=>r.key).join(',');
   }
   refresh() {}
   private cancel() {
@@ -336,15 +344,28 @@ export class Bridge implements StripHost {
     const { signal } = this.controller = new AbortController();
     const run = async (attempt: number) => {
       if (signal.aborted) return;
-      if (this.runtime.selection.charged('near/r16')) {
+      // A cancelled upload can outlive its caller. Keep the published
+      // detail until the slot is free rather than treating it as a miss.
+      const ledger = this.runtime.selection;
+      if (ledger.charged('near/r16') || ledger.draining('children')) {
         this.retry = setTimeout(() => void run(attempt), 150);
         return;
       }
-      const ledger = this.runtime.selection;
       this.missed = false;
       try {
         if (this.hasTraffic && !reserveStreet(ledger,true)) throw Error('Street budget');
         await this.runtime.select(x,z,false,signal);
+        const paint = this.runtime.deferredPaint;
+        if (paint && !signal.aborted) {
+          // A stationary view has no further move event. Keep the pair
+          // while waiting, without fetching or decoding the sheets again.
+          const check = () => {
+            if (signal.aborted || !this.runtime.detail) return;
+            if (!ledger.draining('corner-input') && ledger.fits(paint)) void run(0);
+            else this.retry = setTimeout(check,1000);
+          };
+          this.retry = setTimeout(check,250);
+        }
       }
       catch (e) {
         if (signal.aborted) return;
@@ -387,7 +408,13 @@ export function dormant(pin: Pin, mask: Box, tier: Tier, owner?: AbortSignal) {
   const [material, windows] = buildingMaterials(night);
   const uniform = __CITY_STRIP_TEST__ && new URLSearchParams(location.search).get('packing') === 'uniform';
   const wet = new WetMaterials();
-  const runtime = new StripRuntime(pin, { root, masses: material, paint: (row,bitmap) => paintChild(row,bitmap,night), night, packing: packing(tier,uniform),
+  const runtime = new StripRuntime(pin, { root, masses: material, night, packing: packing(tier,uniform),
+    paint(row,bitmap) {
+      const slot = paintChild(row,bitmap,night);
+      // Corner paint rides an existing atlas mesh outside the upload group.
+      wet.registerMaterial(slot.material);
+      return slot;
+    },
     async upload(group, signal) {
       signal.throwIfAborted();
       wet.register(group);

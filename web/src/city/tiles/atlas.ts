@@ -1,5 +1,5 @@
 import { paintCut } from './north-crossings';
-import { BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, SRGBColorSpace } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Group, type Material, Mesh, SRGBColorSpace } from 'three';
 import { groundMaterial } from '../../terrain/model';
 import type { Row } from './packets';
 import type { Tier } from './selection';
@@ -56,20 +56,27 @@ export function paintChild(row: Row, bitmap: ImageBitmap, night?: Night) {
   const slot = surface(size,size,false,night);
   const {ctx,map} = slot;
   const [x,z,right,bottom] = row.coverage;
-  ctx.drawImage(bitmap,0,0);
-  paintCut(ctx,row,0,0,size);
-  // Cleared first: the sheet's alpha is data, so nothing may blend with what is there.
-  if (bottom === -6500) {
-    ctx.clearRect(0,size-1,size,1);
-    ctx.drawImage(bitmap,0,size-2,size,1,0,size-1,size,1);
+  function redraw(bitmap: ImageBitmap, crowns?: CrownReplay) {
+    ctx.clearRect(0,0,size,size);
+    ctx.drawImage(bitmap,0,0);
+    paintCut(ctx,row,0,0,size);
+    // Cleared first: the sheet's alpha is data, so nothing may blend with what is there.
+    if (bottom === -6500) {
+      ctx.clearRect(0,size-1,size,1);
+      ctx.drawImage(bitmap,0,size-2,size,1,0,size-1,size,1);
+    }
+    crowns?.drawCorner(row,ctx);
+    map.needsUpdate = true;
   }
+  redraw(bitmap);
   map.repeat.set(65535*(size-1)/((right-x)*size),65535*(size-1)/(800*size));
   map.offset.set(.5/size-(x+30600)*map.repeat.x/65535,1-.5/size-(32100-z)*map.repeat.y/65535);
-  return { material: slot.material, release: slot.release };
+  return { material: slot.material, release: slot.release, redraw };
 }
 
 type Cell = {row: Row; land: BufferGeometry};
 export type Tile = {
+  savedUV?: Uint16Array;
   mesh: Mesh; offset: number; count: number; indices: Uint16Array; start: number; shown: boolean;
 };
 
@@ -161,14 +168,53 @@ export class Atlas {
     this.blocks.clear();
     this.show(new Set());
   }
-  show(hidden: Set<string>) {
+  show(hidden: Set<string>, paints = new Map<string,Material>()) {
+    const changed = new Set<Mesh>();
     for (const [key,t] of this.tiles) {
       const on = !hidden.has(key);
-      if (t.shown===on) continue;
-      const attr=t.mesh.geometry.index!;
-      for(let i=0;i<t.indices.length;i++) attr.array[t.start+i] = on ? t.offset+t.indices[i] : 0;
-      attr.needsUpdate=true;
-      t.shown=on;
+      if (t.shown===on && !t.savedUV && !paints.has(key)) continue;
+      changed.add(t.mesh);
+      t.shown = on;
+      if (t.savedUV || paints.has(key)) {
+        // A junction can have its own chart. Restore its exact addresses
+        // when returning to the atlas, even if the season changed meanwhile.
+        const { uv, position } = t.mesh.geometry.attributes;
+        const chart = (uv.array as Uint16Array).subarray(2*t.offset,2*(t.offset+t.count));
+        if (paints.has(key)) {
+          t.savedUV ??= chart.slice();
+          for (let i=0;i<t.count;i++) {
+            const p = (t.offset+i)*3;
+            chart[2*i] = 30600 + t.mesh.position.x + Math.round(position.array[p]/40);
+            chart[2*i+1] = 32100 - t.mesh.position.z - Math.round(position.array[p+2]/40);
+          }
+        } else {
+          chart.set(t.savedUV!);
+          t.savedUV = undefined;
+        }
+        uv.needsUpdate = true;
+      }
+    }
+    // Pack atlas ranges first. Splitting in place around a painted cell
+    // would submit the surrounding atlas twice. Reuse the same index.
+    for (const mesh of changed) {
+      const g = mesh.geometry, attr = g.index!;
+      const materials: Material[] = [this.sheet.material];
+      g.clearGroups();
+      let start = 0;
+      for (const painted of [false,true]) {
+        for (const [key,t] of this.tiles) {
+          if (t.mesh!==mesh || paints.has(key)!==painted) continue;
+          if (painted) {
+            if (materials.length===1 && start) g.addGroup(0,start,0);
+            g.addGroup(start,t.indices.length,materials.length);
+            materials.push(paints.get(key)!);
+          }
+          t.start = start;
+          for (const index of t.indices) attr.array[start++] = t.shown ? t.offset+index : 0;
+        }
+      }
+      mesh.material = materials.length===1 ? materials[0] : materials;
+      attr.needsUpdate = true;
     }
   }
   dispose() {

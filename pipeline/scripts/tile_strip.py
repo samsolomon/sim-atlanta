@@ -356,8 +356,10 @@ def _bake(archive, index, out, *, ns_freight_paint=False, ramp_links=False):
     # Keep a pristine roof and road base. The overview carries the seasonal circles.
     for cell in cells.values():
         x,z,right,bottom = cell['coverage']
-        far.crop((x-l,z-t,right-l+1,bottom-t+1)).resize(
-            (192,192),Image.Resampling.BILINEAR).save(out / (cell['name']+'-192.png'))
+        # Low's extra two sheets have no near mesh to supply roads or small roofs.
+        base = far.crop((x-l,z-t,right-l+1,bottom-t+1))
+        for size, suffix in ((192, '-192'), (256, '-corner')):
+            base.resize((size,size),Image.Resampling.BILINEAR).save(out / (cell['name']+suffix+'.png'))
         (out / (cell['name']+'.json')).write_bytes(canonical(cell))
     manifest = dict(schema=2, mask=STRIP, archive=files, prior=index.name, park=park, keys=list(cells),
                     combined=dict(coverage((x0,z0,x1,BOARD[3]))))

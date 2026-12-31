@@ -215,13 +215,19 @@ it('wets the atlas, shared masses and incoming child paint until release', () =>
   const [atlas, masses, first, next] = Array.from({ length: 4 }, () => new MeshLambertMaterial());
   wet.register(new Group().add(new Mesh(undefined, atlas), new Mesh(undefined, masses)));
   bridge.setWet(.75);
+  const corner = new MeshLambertMaterial();
+  wet.registerMaterial(corner);
+  expect(corner.color.r).toBe(.775);
   wet.register(new Group().add(new Mesh(undefined, masses), new Mesh(undefined, first)));
   expect([atlas, masses, first].map(m => m.color.r)).toEqual([.775, .775, .775]);
   first.dispose();
   bridge.setWet(1);
+  expect(corner.color.r).toBe(.7);
+  corner.dispose();
   wet.register(new Group().add(new Mesh(undefined, next)));
   expect([atlas, masses, first, next].map(m => m.color.r)).toEqual([.7, .7, .775, .7]);
   bridge.setWet(0);
+  expect(corner.color.r).toBe(.7);
   expect([atlas, masses, first, next].map(m => m.color.r)).toEqual([1, 1, .775, 1]);
   bridge.dispose();
 });
@@ -353,4 +359,24 @@ it('blends orbit height at four-way road seams independently of the two chosen c
   expect(bridge.height(400,400)).toBe(0);
   expect(bridge.height(1200,1200)).toBe(30);
   expect(bridge.height(400,1600)).toBeUndefined();
+});
+
+it('keeps Low detail when only the two paint-only rows exchange rank', () => {
+  // Two overlapping sharp rows isolate the tail permutation.
+  const rows = [
+    [0,0,800,1600], [0,0,800,1600], [800,0,1600,800], [800,800,1600,1600],
+  ].map((coverage,i)=>({key:String(i),coverage,cornerPaint:{bytes:4,hash:"a".repeat(64)}} as Row));
+  const rt = {selection:{tier:'low'}} as unknown as StripRuntime;
+  const bridge = new Bridge(rt,new Group(),rows,[0,0,1600,1600],{value:0},()=>{});
+  expect(bridge.selection(750,799,false)).toBe('0,1,2,3');
+  expect(bridge.selection(750,801,false)).toBe('0,1,2,3');
+});
+
+it('ignores changes outside the sharp pair on Low pins without corner sheets', () => {
+  const rows = [[0,0,800,800],[0,800,800,1600],[800,800,1600,1600],[800,0,1600,800]]
+    .map((coverage,i)=>({key:String(i),coverage} as Row));
+  const rt = {selection:{tier:'low'}} as unknown as StripRuntime;
+  const bridge = new Bridge(rt,new Group(),rows,[0,0,1600,1600],{value:0},()=>{});
+  expect(bridge.selection(460,1060,false)).toBe('0,1');
+  expect(bridge.selection(460,980,false)).toBe('0,1');
 });

@@ -52,7 +52,10 @@ export class Selection {
   // A live or draining reader still owns its peak until it finishes.
   fitsAfterRelease(id: string, peak: Cost, replace?: { id: string; cost: Cost }) {
     const total = sum([this.total(), peak]);
-    const held = this.held.get(id)?.resident ?? cost(0);
+    // Reclaim drops both published components together, but a pending
+    // sheet decoder still owns its peak until it actually returns.
+    const held = sum([this.held.get(id)?.resident ?? cost(0),
+      id==='children' ? this.held.get('corner-input')?.resident ?? cost(0) : cost(0)]);
     // Reclaim can synchronously shrink an external reservation too.
     // Never credit pending jobs or mutate the ledger in a retry probe.
     const prior = replace && this.external.get(replace.id);
@@ -82,8 +85,10 @@ export class Selection {
     trace?.('lowered', id, this.total().bytes);
   }
 
+  draining(id: string) { return this.jobs.get(id)?.controller.signal.aborted ?? false; }
   cancel(id: string) { this.jobs.get(id)?.controller.abort(); }
   release(id: string) {
+    if (id==='children') this.release('corner-input');
     this.cancel(id);
     if (this.external.delete(id)) trace?.('release',id);
     const entry = this.held.get(id);
