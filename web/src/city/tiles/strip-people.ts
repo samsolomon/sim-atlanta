@@ -102,6 +102,13 @@ function fixed(a: Point3, b: Point3, count: number, service?: number, waiting = 
   };
 }
 
+/** Stationary waiting spots are expressed as fractions of the platform line. */
+function platform(a: Point3, b: Point3, service: number, fractions: readonly number[]): Group {
+  const group = fixed(a, b, fractions.length, service, true);
+  group.people.forEach((person, i) => { person.phase = person.way.to * fractions[i]; });
+  return group;
+}
+
 function stations(): Group[] {
   const buckhead = sites.buckhead;
   const locate = railLocator('RED', railSection, frames.buckhead);
@@ -114,7 +121,9 @@ function stations(): Group[] {
   const lenoxFloor = lenox.lower - ghost.depthM! + 1.1; // branchCuts island: centre + half its height
   const lindberghPlatform = (z: number, side: boolean): Point3 => {
     const [left, right] = mains.map(m => cross(m.pts, z));
-    const x = side ? right + (CAR_WIDTH / 2 + .13 + 3) / .976 : (left + right) / 2;
+    // A small lateral offset also keeps people distinct from the posts in the
+    // usual view along the platforms.
+    const x = side ? right + (CAR_WIDTH / 2 + .13 + 3) / .976 + 1.15 : (left + right) / 2 - 1.15;
     return [x, bed(z) + .07 + CAR_FLOOR, z];
   };
   const lindberghEntrance = (x: number, u: number): Point3 => {
@@ -129,10 +138,15 @@ function stations(): Group[] {
   };
 
   return [
-    fixed(buckPlatform(-66), buckPlatform(-15), 4, red, true),
+    // Wait between the centreline posts (u = -56 through -16 every 8 m).
+    platform(buckPlatform(-61), buckPlatform(-20), red, [0, 9 / 41, 25 / 41, 1]),
     fixed(frames.lenox.at(-66, 0, lenoxFloor), frames.lenox.at(62, 0, lenoxFloor), 4, gold, true),
-    fixed(lindberghPlatform(stationZ + 46, false), lindberghPlatform(stationZ + 83, false), 4, red | gold, true),
-    fixed(lindberghPlatform(stationZ + 47, true), lindberghPlatform(stationZ + 83, true), 4, red | gold, true),
+    // Wait between the masts at local u = 49, 66 and 83. The side
+    // platform's masts sit another 2.4 m south in world z.
+    platform(lindberghPlatform(stationZ + 43, false), lindberghPlatform(stationZ + 88, false),
+      red | gold, [0, 14 / 45, 30 / 45, 1]),
+    platform(lindberghPlatform(stationZ + 45, true), lindberghPlatform(stationZ + 89, true),
+      red | gold, [0, 14 / 44, 31 / 44, 1]),
     ...buckhead.walks.map(({ a, b }) => fixed(
       frames.buckhead.at(a[0] * .8 + b[0] * .2, a[1] * .8 + b[1] * .2, buckhead.walkDeck),
       frames.buckhead.at(a[0] * .1 + b[0] * .9, a[1] * .1 + b[1] * .9, buckhead.walkDeck), 2)),
