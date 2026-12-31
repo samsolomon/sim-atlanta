@@ -67,7 +67,7 @@ import { applySkyLook, gradeLift } from './sky-look';
 import { installShadowEdgeFade, LOW_REACH_M, NEAR_REACH_M, stepShadowBox } from './shadow-box';
 import { checkFrozen, freezeSelf, freezeStatic } from './freeze';
 import { hideEmptyMeshes } from './empty-draws';
-import { alignOrbit } from './manual-orbit';
+import { alignOrbit, ManualHeight } from './manual-orbit';
 import { frameFraction } from './camera-damping';
 import { bindDirectDrag } from './direct-drag';
 import { CityGlass } from './glass';
@@ -1856,8 +1856,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // Phone load time: building a far area blocks the main thread for seconds on a phone, which
   // starves the white model's settle frames and delays colour. While the reveal runs, a camera
   // holds far areas back, including the default whole-board request; they start once colour shows
-  // (or after 8 s at most). Only an explicit far target (a camera link to Brookwood, a study
-  // camera) loads now, since the view it opens on needs that area.
+  // (or after 8 s at most). A destination or a manual crossing onto missing ground needs its area now.
+  let holdEast = false;
+  let attachNorthWhite: (() => void) | undefined;
   let areasHeld = !!options.whiteModel;
   let heldAt: { x: number; z: number } | undefined;
   // R16 bare earth spans -87.6 to -34.7 m in scene coordinates.
@@ -1888,7 +1889,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const holdAreas = import.meta.env.DEV && query.has('placeholderhold');
   function approachMosaic(x: number, z: number, needed = false) {
     if (holdAreas) return;
-    if (areasHeld && mosaic && !needed) { heldAt = { x, z }; return; }
+    if (areasHeld && mosaic) {
+      heldAt = { x, z };
+      if (!needed) return;
+    }
     if (mosaic) mosaic.prefetchPaused = areasHeld;
     mosaic?.approach(x, z, quality, eastController.signal, (added, target) => {
       // A south row's ground map joins the row north of it: shared filter footprint, and an 8 m
@@ -1986,13 +1990,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         // hysteresis band must preserve the form at the clamped camera.
         updateFarForms(camera.position, quality, world.night.value);
         const offset = camera.position.clone().sub(controls.target);
+        manualHeight.reset();
         controls.target.set(target.x, targetY(target.x, target.z), target.z);
         camera.position.copy(controls.target).add(offset);
         controls.update();
         if (atl && brookwoodStudy) setView(65, 66, 165, target.x, target.z);
+      } else if (!options.follow?.active || (mosaic?.whiteStands.size && [...added.keys()].some(id => square!.isEastRow(id)))) {
+        resampleTargetHeight();
       }
-      // An east row mounted under the white the target stood on: settle on its ground.
-      else if (mosaic?.whiteStands.size && [...added.keys()].some(id => square!.isEastRow(id))) resampleTargetHeight();
     }, direction => areaResult(direction, `Could not load ${direction === 'east-s6' ? 'the Old Fourth Ward north section' : square!.isEastRow(direction) ? 'an eastern section' : `the ${direction} section`}.`),
       () => ({ orbitM: camera.position.distanceTo(controls.target), inView: northVisible }));
   }
@@ -2127,10 +2132,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (id === 'r16' && eastFar?.prepareR16(handOver)) return;
     handOver();
   }
+  // A fling can cross the entire parent before King or Auburn starts.
+  const enteringEast = (id: 'east-s9' | 'east-s10', x: number, z: number) =>
+    mosaic?.east && mosaic.unmountedAt(x, z) === id;
   function approachNorth(x: number, z: number) {
     if (holdAreas) return;
     if (!previewNorth || north || !east || !terrain || !grid) return;
-    if (!nearNorth(x, z)) {
+    if (!nearNorth(x, z) && !enteringEast('east-s9', x, z)) {
       // The full board still needs a failed Sweet Auburn wherever the camera is: keep its Retry.
       if (northFailed && mosaic && wholeBoardRequested) return;
       if (northFailed) areaResult('auburn', null);
@@ -2194,6 +2202,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       renderer.shadowMap.needsUpdate = true;
       areaResult('auburn', null);
       perf.phase('area:auburn');
+      if (mosaic?.east) mosaic.rerun();
+      if (mosaic && !options.follow?.active) resampleTargetHeight();
       if (pendingNorthTarget) {
         const { x, z } = pendingNorthTarget;
         const offset = camera.position.clone().sub(controls.target);
@@ -2212,7 +2222,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   function approachEast(x: number, z: number) {
     if (holdAreas) return;
     if (!previewEast || east || !terrain || !grid) return;
-    if (!nearEast(x, z) && !(previewNorth && nearNorth(x, z))) {
+    if (!nearEast(x, z) && !(previewNorth && nearNorth(x, z)) &&
+      !enteringEast('east-s9', x, z) && !enteringEast('east-s10', x, z)) {
       // The full board still needs a failed King Memorial wherever the camera is: keep its Retry.
       if (eastFailed && mosaic && wholeBoardRequested) return;
       if (eastFailed) areaResult('king', null);
@@ -2240,6 +2251,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       else approachNorth(next.x, next.z);
       areaResult('king', null);
       perf.phase('area:king');
+      if (mosaic?.east) mosaic.rerun();
+      if (mosaic && !options.follow?.active) resampleTargetHeight();
       renderer.shadowMap.needsUpdate = true;
       if (pendingEastTarget) {
         const { x, z } = pendingEastTarget;
@@ -2350,33 +2363,48 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   /** The opening shot's target while its row loads (city/opening-shots.ts): the camera aims there over
    * the white placeholder, unclamped, until the row mounts or the camera moves. */
   let openingTarget: { x: number; z: number } | null = null;
-  /** Settle the target on the ground it stands on now (an east row just mounted under the white it stood on). */
+  const manualHeight = new ManualHeight();
+  function orbitY(x: number, z: number, missing: boolean) {
+    if (!mosaic || options.follow?.active || mosaic.pendingTarget || pendingEastTarget || pendingNorthTarget) {
+      manualHeight.reset();
+      return targetY(x, z);
+    }
+    const plinth = __CITY_STRIP__ && !!openingStrip?.contains(x, z) && !bridge?.ready;
+    const y = missing ? placeholder?.groundAt(x, z) ?? null : targetY(x, z);
+    return manualHeight.sample(controls.target.y, y, missing ? 'paper' : plinth ? 'plinth' : 'mounted');
+  }
+  // Ground may arrive under a stationary camera, with no controls change.
   const resampleTargetHeight = () => {
-    if (drive) return;
-    const t = controls.target, dy = targetY(t.x, t.z) - t.y;
-    if (Math.abs(dy) < 0.01) return;
-    t.y += dy;
-    camera.position.y += dy;
+    if (drive || openingTarget) return;
+    const t = controls.target;
+    const y = orbitY(t.x, t.z, !!mosaic?.unmountedAt(t.x, t.z));
+    alignOrbit(t, camera.position, t, y);
   };
   const clampTarget = () => {
     if (drive) return;
     const t = controls.target;
-    approachMosaic(t.x, t.z);
-    approachEast(t.x, t.z);
-    approachNorth(t.x, t.z);
+    const manual = mosaic && !options.follow?.active && !mosaic.pendingTarget && !pendingEastTarget && !pendingNorthTarget;
+    // Keep both the shipping bridge and the study host in charge of the strip.
+    const stripPoint = __CITY_STRIP__ && manual ? bridge?.point(t.x, t.z) ?? stripCamera?.point(t.x, t.z) : undefined;
+    const point = manual ? stripPoint ?? mosaic.manualPoint(t.x, t.z) : destinationPoint(t.x, t.z);
+    const missing = manual && mosaic.unmountedAt(point.x, point.z);
+    if (missing && square?.isEastRow(missing)) releaseEast();
+    // Follow asks for the original fix. Manual motion asks for the point
+    // actually reached, even when a fling overshoots the perimeter.
+    const request = manual ? point : t;
+    approachMosaic(request.x, request.z, !!missing);
+    approachEast(request.x, request.z);
+    approachNorth(request.x, request.z);
     if (openingTarget && mosaic?.pendingTarget && Math.hypot(t.x - openingTarget.x, t.z - openingTarget.z) < 1) return;
     openingTarget = null;
-    // Free pan stops only at the enabled perimeter. Keep the strip mask,
-    // explicit destinations and Follow on their existing coverage rules.
-    const point = !mosaic || options.follow?.active || (__CITY_STRIP__ && bridge && t.z < bridge.mask[3])
-      ? destinationPoint(t.x, t.z) : mosaic.manualPoint(t.x, t.z);
     const stopAtEdge = directCamera || (__CITY_STRIP__ && openingStrip && !bridge?.ready);
-    alignOrbit(t, camera.position, point, grid ? targetY(point.x, point.z) : t.y,
+    alignOrbit(t, camera.position, point, grid ? orbitY(point.x, point.z, !!missing) : t.y,
       stopAtEdge ? orbitInternals._panOffset : undefined);
   };
   controls.addEventListener('change', clampTarget);
 
   function setView(azDeg: number, polarDeg: number, dist: number, tx = controls.target.x, tz = controls.target.z) {
+    manualHeight.reset();
     const ty = targetY(tx, tz);
     controls.target.set(tx, ty, tz);
     const az = THREE.MathUtils.degToRad(azDeg);
@@ -2702,8 +2730,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // Over the east strip a zoom out doesn't drag the target back west toward the board.
     holdOnZoomOut: mosaic?.east ? () => square!.eastRows.some(id => { const r = square!.boardBounds[id], t = controls.target; return t.x >= r.minX && t.x <= r.maxX && t.z >= r.minZ && t.z <= r.maxZ; }) : undefined,
   }) : undefined;
-  let holdEast = false;
-  let attachNorthWhite: (() => void) | undefined;
   function releaseEast() {
     holdEast = false;
     attachNorthWhite?.();
@@ -3353,6 +3379,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       camera.lookAt(controls.target);
       if (scene.fog instanceof THREE.Fog) { scene.fog.near=110; scene.fog.far=800; }
     } else {
+      if (options.follow?.active) manualHeight.reset();
+      const dy = manualHeight.advance(frameMs);
+      controls.target.y += dy;
+      camera.position.y += dy;
       cameraFrame = true;
       controls.update();
       cameraFrame = false;
@@ -3856,6 +3886,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     scene.add(p.group);
     if (freezeOn) freezeStatic(p.group);
     renderer.shadowMap.needsUpdate = true;
+    if (!options.follow?.active) resampleTargetHeight();
     placeholderSettled();
     for (const file of [southPlaceholder, eastPlaceholder]) void file.then(rows => {
       if (!rows || options.signal?.aborted || cityDisposed) return;
@@ -3872,6 +3903,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           // there); a mounted one takes it as its far form.
           if (!area) { if (!eastFar?.shows(id)) whole ? p.show(id) : p.appear(id); } else (area as FarFormArea).setFarForm?.(farFormOf(id));
         }
+        if (!options.follow?.active) resampleTargetHeight();
       };
       if (file === eastPlaceholder && holdEast) {
         // Centennial sees only the southern batch (S7–11). Keep the original batch
@@ -4046,6 +4078,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // A carried Map pose or Graphics rebuild supersedes the shot. Restore all
       // white stands before mosaic.point decides whether to clamp that pose.
       releaseEast();
+      manualHeight.reset();
       if (__CITY_STRIP__ && !bridge) stripCamera?.remember(x, z);
       glideTo = null;
       pendingEastTarget = previewEast && !east && x > b.maxX && x <= eastBounds.maxX &&
