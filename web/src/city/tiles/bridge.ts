@@ -265,7 +265,8 @@ export class Bridge implements StripHost {
     const scene = this;
     return class extends Driver {
       constructor(host: StreamHost) {
-        super(host, { ...crossing, yieldNorth: () => scene.north,
+        super(host, { ...crossing, yieldNorth: () => scene.yielding,
+          southbound: () => scene.returningSouth,
           reclaim: () => scene.reclaim(),
           resumeDetail: () => {
             // Reclaim cancelled the reader. A stationary observer will never
@@ -281,7 +282,25 @@ export class Bridge implements StripHost {
     this.opening = false;
     return true;
   }
-  get yielding() { return this.north; }
+  private train?: { id: string; z: number };
+  private returningSouth = false;
+
+  // Track southbound Follow through the 600 m seek margin. Keep
+  // the camera's own selection so a stopped Follow can restore its squares.
+  followTrain(fix: { id: string; x: number; z: number } | null,
+      row: { minX: number; maxX: number; minZ: number; maxZ: number }) {
+    const last = this.train;
+    this.train = fix ? { id:fix.id, z:fix.z } : undefined;
+    this.returningSouth = !!fix && last?.id === fix.id &&
+      fix.x >= row.minX && fix.x < row.maxX && fix.z >= row.minZ - 600 && fix.z <= row.maxZ &&
+      (fix.z > last.z || (this.returningSouth && fix.z === last.z));
+  }
+
+  // Admission and retention must agree even if the build finishes before
+  // the camera crosses, or the train waits for its backing at the seam.
+  get yielding() {
+    return this.north && !(this.returningSouth && this.train && this.train.z >= this.mask[3] - 300);
+  }
   point(x: number, z: number) {
     const [left,top,right,bottom] = this.mask;
     if (z < bottom) return { x: Math.max(left,Math.min(right,x)), z: Math.max(top,z) };

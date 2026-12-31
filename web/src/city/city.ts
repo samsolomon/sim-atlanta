@@ -3432,6 +3432,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     let followBounds: typeof trainBounds | ((p: { x: number; z: number }) => boolean) = trainBounds;
     const stripTrain = __CITY_STRIP__ && openingStrip && followed?.kind === 'train' &&
       (fix?.routeId === 'marta:route:RED' || fix?.routeId === 'marta:route:GOLD');
+    if (__CITY_STRIP__ && bridge && square)
+      bridge.followTrain(options.follow?.active && followed?.kind === 'train' ? fix : null, square.boardBounds.r16);
     const r16Mounted = mosaic?.areas.has('r16') || (__CITY_STRIP__ && stripTrain && bridge?.way && eastFar?.shows('r16'));
     const r16Unavailable = __CITY_STRIP__ && !!stripTrain && !!eastFar?.unavailable?.('r16');
     const waitForStrip = __CITY_STRIP__ && fix && (stripTrain

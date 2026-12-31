@@ -15,6 +15,7 @@ export interface Crossing {
   unavailable(id: string): boolean;
   retry(): void;
   yieldNorth(): boolean;
+  southbound?(): boolean;
   reclaim(): void;
   resumeDetail(): void;
 }
@@ -124,6 +125,12 @@ export class Driver {
     const p = this.crossing.pending();
     return p && this.host.standsOn!('r16',p) && !this.host.standsOn!('east-s1',p);
   }
+  // The train's 600 m seek can ask for S1/S2 alongside R16. On Low
+  // either ticket can block R16. Leave actual east visits alone.
+  private deferEast(id: string, target: Point) {
+    return this.host.low && (id === 'east-s1' || id === 'east-s2') && this.crossing.southbound?.() &&
+      !this.crossing.pending() && !this.host.standsOn!(id) && !this.host.standsOn!(id,target);
+  }
   private keep(id: string) {
     if (this.returning()) {
       if (id === 'r16') return true;
@@ -131,6 +138,7 @@ export class Driver {
         && this.last < (this.deadline ?? Infinity);
     }
     const destination = this.crossing.pending() ?? this.host.target!();
+    if (this.deferEast(id,destination)) return false;
     if (id === 'r16' && this.host.standsOn!('east-s1',destination) && !this.host.standsOn!(id,destination))
       return false;
     if (id === 'r16' && this.crossing.yieldNorth() && !this.host.standsOn!(id))
@@ -143,7 +151,7 @@ export class Driver {
     if (east) return east.mayBuildEast(id,target,now,record);
     if (record) this.highEast?.mayBuildEast(null,target,now);
     if (!id) return true;
-    if (id === 'east-s1' && this.returning()) return false;
+    if (this.deferEast(id,target) || (id === 'east-s1' && this.returning())) return false;
     const wanted = this.wanted(target);
     if (!wanted.includes(id) && !this.host.needed(id)) return false;
     this.current = wanted[0] ?? id;

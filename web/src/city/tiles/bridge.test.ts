@@ -104,6 +104,98 @@ it('keeps the last good charge if a second pass would exceed the draw limit',()=
   expect(ledger.total()).toEqual(cost(1,2,110));
 });
 
+describe('southbound Follow into R16', () => {
+  const row = { minX:-1000, maxX:1800, minZ:-6500, maxZ:-5700 };
+  const fix = (z:number, x=1000, id='train') => ({ id,x,z });
+  function approach() {
+    const {host,ledger,crossing} = scene();
+    const select = vi.fn(async () => {});
+    const runtime = {selection:ledger,select,dispose:()=>ledger.dispose()} as unknown as StripRuntime;
+    const bridge = new Bridge(runtime,new Group(),[],[-1000,-11300,3500,-6500],{value:0},vi.fn());
+    crossing.pending = () => undefined;
+    host.target = () => fix(-6670);
+    host.standsOn = () => false;
+    host.needed = id => id === 'r16'; // the existing 600 m seek also outlives Stop
+    host.mounted = () => new Map([['r16',{group:new Group()}]]);
+    const driver = new (bridge.driverClass(crossing))(host);
+    bridge.move(1000,-6670,false);
+    const follow = (p:ReturnType<typeof fix> | null) => bridge.followTrain(p,row);
+    return {bridge,driver,host,follow,select,crossing};
+  }
+
+  it('admits the seek 300 m early and retains a fast mount across a cover wait and handover', async () => {
+    const {bridge,driver,host,follow} = approach();
+    follow(fix(-6900)); follow(fix(-6801));
+    expect(bridge.yielding).toBe(true);
+    follow(fix(-6800));
+    expect(bridge.yielding).toBe(false);
+    await driver.section('r16',async()=>true,'dropped');
+    follow(fix(-6670)); driver.tick(0);
+    follow(fix(-6670)); driver.tick(5000);
+    follow(fix(-6490)); driver.tick(5200);
+    bridge.move(1000,-6490,false);
+    follow(null); driver.tick(5400);
+    expect(host.unmount).not.toHaveBeenCalled();
+    bridge.dispose();
+  });
+
+  it.each([null,fix(-6700),fix(-6660,1801),fix(-6660,1000,'other')])(
+    'restores stationary detail on Stop, reversal, east departure or trip change (%j)', async next => {
+      const {bridge,driver,host,follow,select} = approach();
+      follow(fix(-6770)); follow(fix(-6670));
+      expect(bridge.yielding).toBe(false);
+      await driver.section('r16',async()=>follow(next),'dropped');
+      expect(bridge.yielding).toBe(true);
+      driver.tick(0);
+      expect(host.unmount).toHaveBeenCalledWith('r16',true);
+      driver.leave('r16');
+      expect(select).toHaveBeenCalledTimes(2);
+      expect(select).toHaveBeenLastCalledWith(1000,-6670,false,expect.any(AbortSignal));
+      bridge.dispose();
+    });
+
+  it.each(['east-s1','east-s2'])('defers incidental %s before the handover, including queued and mounted rows', id => {
+    const {bridge,driver,host,follow,crossing} = approach();
+    host.mounted = () => new Map([[id,{group:new Group()}]]);
+    host.needed = () => true;
+    const west = fix(-7050,1790);
+    follow(fix(-7101,1810)); follow(fix(-7080,1800));
+    expect(driver.mayBuildEast(id,west)).toBe(true);
+    follow(west);
+    expect(bridge.yielding).toBe(true); // retain Buckhead until the last 300 m
+    expect(driver.mayBuildEast(id,west)).toBe(false);
+    expect(driver.mayBuildEast(id,west,0,false)).toBe(false);
+    host.canUnmount = () => false;
+    driver.tick(0);
+    expect(host.unmount).not.toHaveBeenCalled();
+    host.canUnmount = () => true;
+    driver.tick(250);
+    expect(host.unmount).toHaveBeenCalledWith(id,true);
+    const east = fix(-6100,2000);
+    host.standsOn = (key,p=host.target!()) => key === id && p.x > 1800;
+    crossing.pending = () => east;
+    expect(driver.mayBuildEast(id,east)).toBe(true);
+    expect(driver.permits(id)).toBe(false);
+    crossing.pending = () => undefined;
+    host.target = () => east;
+    expect(driver.mayBuildEast(id,west)).toBe(true);
+    host.target = () => west;
+    follow(null);
+    expect(driver.mayBuildEast(id,west)).toBe(true);
+    bridge.dispose();
+  });
+
+  it('keeps strip detail on stationary and northbound views and on the S1 side', () => {
+    const {bridge,follow,select} = approach();
+    for (const point of [null,fix(-6670),fix(-6670),fix(-6680),fix(-6650,1850)]) {
+      follow(point);
+      expect(bridge.yielding).toBe(true);
+    }
+    expect(select).toHaveBeenCalledTimes(1);
+    bridge.dispose();
+  });
+});
+
 describe('recovering detail after a failed return', () => {
   it.each(['failure','refusal','reversal','disposal'])('%s respects the last observed move', async state => {
     const {host,ledger,crossing} = scene();
