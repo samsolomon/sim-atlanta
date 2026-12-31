@@ -1,9 +1,9 @@
 import { drawBuckheadNsLine } from './buckhead-ns-line';
-import { stationGeometry } from './station-mount';
+import { stationGeometry, stationMount } from './station-mount';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
-import { MeshLambertMaterial } from 'three';
+import { Color, Float16BufferAttribute, Mesh, MeshLambertMaterial } from 'three';
 import { goldClearance } from './freight-clearance';
 import { medianPiers } from './buckhead-red';
 import { Builder } from '../../vignette/geom';
@@ -26,6 +26,52 @@ it('requires local published leaves and removes split detail at the join and ove
   expect(approachMask(2650,-8650,220,areas)).toBe(3);
   expect(approachMask(2650,-8650,1210,areas)).toBe(0);
   expect(approachMask(2650,-8650,220,new Map())).toBe(0);
+});
+
+it('writes warm Buckhead paving colours into the far way and the mounted near mesh', () => {
+  const ledger = new Selection('low');
+  const way = northWay({tier:'low'},'low',undefined,ledger);
+  const {first,count} = way.stations.find(s => s.id === 'buckhead')!;
+  const index = way.mesh.geometry.index!;
+  const mount = stationMount('buckhead',way.mesh,index,first,count,ledger);
+
+  function sample(form: 'far' | 'near', tint: string) {
+    const {geometry,lamps} = stationGeometry('buckhead',form,'low');
+    try {
+      const paint = new Color(tint);
+      const corners = Array.from({length:lamps.length / 5}, (_, i) => i * 5)
+        .filter(i => Math.hypot(lamps[i+1]-paint.r,lamps[i+2]-paint.g,lamps[i+3]-paint.b)<.001);
+      expect(corners.length).toBeGreaterThan(0);
+      const i = corners.reduce((best, next) => lamps[next+4]<lamps[best+4] ? next : best);
+      const [vertex,r,g,b,gain] = lamps.slice(i,i+5);
+      const offset = form === 'far' ? index.getX(first)-geometry.index!.getX(0) : 0;
+      expect(gain).toBeLessThan(0);
+      const warm = new Float16BufferAttribute(3,3).setXYZ(0,r*(1-2.55*gain),g*(1-1.62*gain),b*(1-.40*gain));
+      const cool = new Float16BufferAttribute(3,3).setXYZ(0,r*(1-2.3*gain),g*(1-1.55*gain),b*(1-.72*gain));
+      return {vertex:vertex+offset,warm:warm.array,cool:cool.array};
+    } finally { geometry.dispose(); }
+  }
+
+  function check(colour: Float16BufferAttribute, {vertex,warm,cool}: ReturnType<typeof sample>) {
+    const actual = colour.array.slice(3*vertex,3*vertex+3);
+    expect(actual).toEqual(warm);
+    expect(actual).not.toEqual(cool);
+  }
+
+  try {
+    const distant = sample('far','#d7c0ad');
+    const paving = sample('near','#c9c3b6');
+    way.night(1);
+    check(way.mesh.geometry.getAttribute('color') as Float16BufferAttribute,distant);
+
+    mount.update({x:2138.2,y:-30,z:-10586.4},true,1);
+    const near = way.mesh.children.find(child => child instanceof Mesh && child.name === 'Station buckhead') as Mesh;
+    expect(near).toBeDefined();
+    check(near.geometry.getAttribute('color') as Float16BufferAttribute,paving);
+  } finally {
+    mount.dispose();
+    way.dispose();
+  }
 });
 
 it.each(['low','high'] as const)('retains every signed %s branch face in the indexed R16 prefix', tier => {
