@@ -23,6 +23,24 @@ class RoadOverlayTest(unittest.TestCase):
         self.assertEqual(seat_packet(deck, other), dict(
             vertices=deck['vertices'] + other['vertices'], indices=[0, 1, 2, 5, 4, 3]))
 
+    def test_column_feet_follow_lower_drawn_surface_without_changing_deck_or_faces(self):
+        from strip_road import seat_columns
+        # Quantized local coordinates, NAVD88 y minus 223.8 m in the road packet.
+        foot = [12020, 1200, 12020, 127, 0, 0, 149, 141, 124]
+        top = [12020, 1800, *foot[2:]]
+        duplicate = [*foot[:3], 0, 0, 127, *foot[6:]]
+        deck = [*foot[:3], 0, 127, 0, 23, 24, 28]
+        other = [12200, *foot[1:]]
+        ground = np.array([[[0, 10000, 0], [100, 10100, 0], [0, 10000, 100]]])
+        for surfaces in ([ground, ground + [0, 300, 0]], [ground + [0, 300, 0], ground]):
+            part = dict(vertices=[foot.copy(), top.copy(), duplicate.copy(), deck.copy(), other.copy()],
+                        indices=[0, 1, 2])
+            seat_columns(part, [3000, -8100], [[3000.5, -8099.5]], surfaces)
+            self.assertEqual([v[1] for v in part['vertices']], [1064, 1800, 1064, 1200, 1200])
+            self.assertEqual(part['indices'], [0, 1, 2])
+            self.assertEqual(part['vertices'][0][2:], foot[2:])
+            self.assertEqual(part['vertices'][2][2:], duplicate[2:])
+
     def test_roof_crosses_chart_boundary(self):
         ring = [[u, 7, v] for u, v in [(95, 5), (110, 5), (110, 18), (95, 18)]]
         roofs = [[ring, 0, [0]*3+linear(FLAT[0]), [], 0]]

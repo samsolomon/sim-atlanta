@@ -407,11 +407,45 @@ def paint_corners(strip, read, file, buildings):
     return sheet
 
 
-def check_ground(strip, parts, read):
+def seat_columns(part, origin, centres, ground):
+    """Lower only GA 400 post bottoms. All coordinates here are in 25 mm units."""
+    v = np.asarray(part['vertices'])
+    # A 1.2 x 1.6 m column has a 1 m corner radius. Allow 10 cm for the
+    # rounded survey centre and quantized vertices, including split posts.
+    upright = (v[:, 4] == 0) & (v[:, 6:] == [149, 141, 124]).all(axis=1)
+    local = v[:, [0, 2]] - 12000
+    feet = []
+    for x, z, *_ in centres:
+        centre = (np.array([x, z]) - origin)*40
+        ids = np.flatnonzero(upright & (np.square(local-centre).sum(axis=1) <= 44**2))
+        if len(ids):
+            feet.extend(ids[v[ids, 1] == v[ids, 1].min()])
+    if not feet:
+        return
+    # Sample the indexed faces, not the uncut grid. Clipped copies on either
+    # side of a square boundary see identical rim heights.
+    corners, copies = np.unique(local[feet], axis=0, return_inverse=True)
+    limits = np.full(len(corners), np.inf)
+    for triangles in ground:
+        shape = sh.polygons(triangles[:, :, [0, 2]])
+        point, face = sh.STRtree(shape).query(sh.points(corners), predicate='intersects')
+        if len(np.unique(point)) != len(corners):
+            raise ValueError('Missing drawn ground under GA 400 column')
+        level = (plane(triangles[face]) * np.c_[corners[point], np.ones(len(point))]).sum(axis=1)
+        np.minimum.at(limits, point, level)
+    # Road y starts 223.8 m above datum. Bury any exposed toe by 10 cm.
+    for i, level in zip(feet, limits[copies]):
+        if v[i, 1]+8952 > level:
+            part['vertices'][i][1] = int(np.floor(level))-8952-4
+
+
+def check_ground(strip, parts, read, mainline):
     """Validate the emitted arrays, including duplicate map-chart vertices."""
     from types import SimpleNamespace
     heights = {}
+    centres = json.loads(PLAIN.with_name('piers.json').read_text())['ground']
     for row in strip['rows']:
+        ground = []
         x, z, u, v = row['coverage']
         for name in ('terrain', 'coarse'):
             ref = row[name]
@@ -427,9 +461,12 @@ def check_ground(strip, parts, read):
             key = row['far'] if name == 'coarse' else str(u-x)
             ref = strip['shared'][key]
             ix = arrays(ref, read(ref))['idx'].reshape(-1, 3)
+            ground.append(xyz[ix])
             mesh = SimpleNamespace(points=xyz[:, [0, 2]]/200, simplices=ix)
             if len(conflicts(mesh, xyz[:, 1], surface(parts[row['key']]), None)[0]):
                 raise ValueError('Unseated road ' + name + ' ' + row['key'])
+        if row['key'] in mainline:
+            seat_columns(mainline[row['key']], [x, z], centres, ground)
 
 
 def seat_packet(*layers):
@@ -488,9 +525,7 @@ def bake(root, old, new, world, plain=None, sharp_roads=None, permanent=None):
                 raise ValueError('Regenerate the Lenox exit against this road kit')
             triangles = np.array(part['indices']).reshape(-1, 3)
             part['indices'] = np.delete(triangles, leg['remove'], axis=0).ravel().tolist()
-    strip['road'] = road_file(rows, parts, put, deck, bare, permanent)
-    if sum('plain' in r for r in strip['road']['runs']) != len(deck):
-        raise ValueError('Plain deck outside strip')
+    count = len(rows)
     if plain:
         plain_paint(strip, plain, read, put)
     # Some squares carry only the plain deck. They need the same sharp and far
@@ -502,7 +537,6 @@ def bake(root, old, new, world, plain=None, sharp_roads=None, permanent=None):
                          packet(deck[k]) if k in deck else None,
                          packet(sharp_roads[k]) if k in sharp_roads else None)
              for k, part in zip((r['key'] for r in rows), parts)]
-    print('road', strip['road'])
     seat_sharp(rows, seats, read, file)
     rails = tuple(np.concatenate(group) for group in zip(*(far_points(r) for r in json.loads(TABLE.read_text())['rails'])))
     for i, (row, part) in enumerate(zip(rows, parts)):
@@ -541,7 +575,12 @@ def bake(root, old, new, world, plain=None, sharp_roads=None, permanent=None):
         if enhanced is not base:
             row["skyline"] = file(enhanced)
     sheet = paint_corners(strip, read, file, buildings)
-    check_ground(strip, dict(zip((r['key'] for r in rows), seats)), read)
+    mainline = {r['key']: part for r, part in zip(rows, parts) if part}
+    check_ground(strip, dict(zip((r['key'] for r in rows), seats)), read, mainline)
+    strip['road'] = road_file(rows[:count], parts[:count], put, deck, bare, permanent)
+    if sum('plain' in r for r in strip['road']['runs']) != len(deck):
+        raise ValueError('Plain deck outside strip')
+    print('road', strip['road'])
     png = BytesIO()
     sheet.save(png, format='PNG')
     strip['corners'] = put(png.getvalue(), 'png')
