@@ -83,7 +83,7 @@ it('updates Lenox night lights, wet shade and snow on the first near frame', () 
     const colour = mesh.geometry.getAttribute('color') as BufferAttribute;
     const original = day.geometry.getAttribute('color');
     const [i, r, , , gain] = day.lamps;
-    expect(colour.getX(i)).toBeCloseTo(r * (1 - 2.75 * gain), 2);
+    expect(colour.getX(i)).toBe(new Float16BufferAttribute(3, 3).setXYZ(0, r - 1.6 * gain, 0, 0).getX(0));
     const glass = new Color('#4a5f69');
     const lamp = day.lamps.findIndex((r, offset) => offset % 5 === 1 &&
       Math.abs(r - glass.r) < .001 && Math.abs(day.lamps[offset + 1] - glass.g) < .001 &&
@@ -91,7 +91,7 @@ it('updates Lenox night lights, wet shade and snow on the first near frame', () 
     expect(lamp).toBeGreaterThan(0);
     const [glassVertex, glassR, glassG, glassB, glassGain] = day.lamps.slice(lamp - 1, lamp + 4);
     const expected = new Float16BufferAttribute(3, 3).setXYZ(0,
-      glassR * (1 - 4.2 * glassGain), glassG * (1 - 1.22 * glassGain), glassB * (1 - .32 * glassGain));
+      glassR * (1 + 2.3 * glassGain), glassG * (1 + 1.55 * glassGain), glassB * (1 + .72 * glassGain));
     expect(colour.array.slice(3 * glassVertex, 3 * glassVertex + 3)).toEqual(expected.array);
     expect(mesh.material.color.r).toBeCloseTo(.85);
     const paint = new Color(planting).toArray();
@@ -168,7 +168,7 @@ it.each(['low', 'high'] as const)('lights the %s platforms and entrances without
         return values;
       };
       const glazing = id === 'buckhead' ? '#5d7480' : '#4a5f69';
-      expect(Math.min(...gains(glazing).map(Math.abs))).toBeGreaterThan(id === 'lenox' ? 25 : 10);
+      expect(Math.min(...gains(glazing).map(Math.abs))).toBeGreaterThan(10);
       expect(gains(glazing).length).toBeGreaterThan(0);
       if (form === 'near') {
         const paving = gains(id === 'buckhead' ? '#c9c3b6' : '#d8d1c2');

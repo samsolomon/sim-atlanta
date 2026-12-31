@@ -234,7 +234,7 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
   k.box(sw.u0, sw.u1, sw.v0 + 4, sw.v1, base, sw.eave - 1.6, concrete, { top: false });
   k.box(-132, -124, -19, 13, street, sw.eave, pale, { top: brown });
   k.box(sw.u0 - .6, sw.u1 + .6, sw.v0 - 1, sw.v1 + .4, sw.eave - 1.6, sw.eave, pale, { under: true });
-  k.vault('v', sw.v0, sw.v1, cu, r, sw.top - sw.eave, sw.eave, seg, '#4a5f69', { ends: dark, ribs: high ? 9 : 4, rib: '#2f3c42', gain: 7 });
+  k.vault('v', sw.v0, sw.v1, cu, r, sw.top - sw.eave, sw.eave, seg, '#4a5f69', { ends: dark, ribs: high ? 9 : 4, rib: '#2f3c42', gain: 5 });
   if (high) for (let i = 1; i < 8; i++) {
     const t = i * Math.PI / 8, c = Math.cos(t), z = Math.sin(t), v = sw.v0 - .05;
     k.out(frame.at(cu, v + 3, sw.eave), frame.at(cu - .1, v, sw.eave), frame.at(cu + .1, v, sw.eave), frame.at(cu + r * c + .1, v, sw.eave + (sw.top - sw.eave) * z), frame.at(cu + r * c - .1, v, sw.eave + (sw.top - sw.eave) * z), cream);
@@ -257,7 +257,7 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
     if (u % 2 === 0) k.box(u - .5, u + .5, -7.4, -5.8, y(284.5), deck - .8, concrete, { top: false });
   }
   k.box(ne.u0, ne.u1, ne.v0, ne.v1, y(284.4), ne.eave, concrete, { top: false });
-  k.vault('u', ne.u0, ne.u1, (ne.v0 + ne.v1) / 2, (ne.v1 - ne.v0) / 2, ne.top - ne.eave, ne.eave, seg, '#4a5f69', { ends: dark, ribs: high ? 7 : 3, rib: '#2f3c42', gain: 7 });
+  k.vault('u', ne.u0, ne.u1, (ne.v0 + ne.v1) / 2, (ne.v1 - ne.v0) / 2, ne.top - ne.eave, ne.eave, seg, '#4a5f69', { ends: dark, ribs: high ? 7 : 3, rib: '#2f3c42', gain: 5 });
   k.box(ne.u1, ne.u1 + 9, -8.4, ne.v1, y(284.4), y(298), pale);
   // Portals, square to each pair of tracks. Sizes are estimated.
   for (const [i, u] of s.portals.entries()) {
@@ -310,8 +310,8 @@ export function drawFar(face: Face, id: SiteId, rail: RailSection, high: boolean
     for (const [i, c] of s.crowns.entries()) {
       k.box(c.u0, c.u1, c.v0, c.v1, c.base - (i ? .5 : 6.4), c.eave, concrete, { top: false });
       // Long axis across the tracks at the southwest hall, along them at the other.
-      if (i) k.vault('u', c.u0, c.u1, (c.v0 + c.v1) / 2, (c.v1 - c.v0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: dark, gain: 7 });
-      else k.vault('v', c.v0, c.v1, (c.u0 + c.u1) / 2, (c.u1 - c.u0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: dark, gain: 7 });
+      if (i) k.vault('u', c.u0, c.u1, (c.v0 + c.v1) / 2, (c.v1 - c.v0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: dark, gain: 5 });
+      else k.vault('v', c.v0, c.v1, (c.u0 + c.u1) / 2, (c.u1 - c.u0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: dark, gain: 5 });
     }
     // The street doors, under the southwest hall.
     const door = s.crowns[0];
