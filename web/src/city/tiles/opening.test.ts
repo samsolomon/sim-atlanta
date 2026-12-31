@@ -255,3 +255,26 @@ it('keeps a pending trip active over bare R16 after strip failure without moving
   follow.frame(fix,()=>false,300,false,camera);
   expect(follow.phase).toBe('outside');
 });
+
+it.each([[-3900,0,-3925],[-8300,180,-8275]])('prepares the backing before a moving cab arrives from z %s without holding the camera', (z,heading,next)=>{
+  const {gate,host}=fixture(), hold=new FollowHold(), ensure=vi.fn(async()=>{});
+  gate.reveal();
+  host.ready = heading === 180; // The southbound train starts on the published strip.
+  const frame=(z:number,t:number)=>gate.holdTrain({id:'red',x:900,z,heading},{x:0,z:0},{...backing,ensure},hold,t,t);
+  expect(frame(z,0)).toBe(false);
+  expect(ensure).not.toHaveBeenCalled();
+  expect(frame(next,1000)).toBe(false);
+  expect(frame(next,1001)).toBe(false);
+  expect(ensure).toHaveBeenCalledOnce();
+  expect(host.prepare).toHaveBeenCalledTimes(heading === 180 ? 0 : 1);
+});
+
+it('does not speculate for a stopped Follow, receding train or unrelated trip',()=>{
+  const {gate,host}=fixture(), hold=new FollowHold(), ensure=vi.fn(async()=>{});
+  gate.reveal();
+  const frames = [['a',-3900,true],['a',-3875,true],['b',-3920,true],['b',-5550,false]] as const;
+  for(const [i,[id,z,active]] of frames.entries())
+    gate.holdTrain({id,x:740,z,heading:0},north,{...backing,ensure,active},hold,i*1000,i*1000);
+  expect(ensure).not.toHaveBeenCalled();
+  expect(host.prepare).not.toHaveBeenCalled();
+});
