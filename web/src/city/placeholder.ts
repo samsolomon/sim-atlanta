@@ -16,7 +16,7 @@
  * At night the ink pass draws lines cream inside the areas still white (vignette/ink.ts uMark).
  */
 import * as THREE from 'three';
-import { i85Rim, i85RimExtra } from './i85-rim';
+import { i85Faces, i85Rim, i85RimExtra } from './i85-rim';
 import { decodePlaceholder, eastPlaceholderFile, placeholderFile, southPlaceholderFile, type PlaceholderAreaData } from './placeholder-data';
 import { bakeBytes } from '../terrain/ground-bake';
 import { WHITE_ALBEDO, WHITE_FADE_MS, WHITE_MODEL, easeInOut } from './white-model';
@@ -28,7 +28,7 @@ export function placeholderGroundAt(d: Floor, x: number, z: number) {
   if (cols < 2 || rows < 2 || x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return null;
   const { area, ground } = d;
   // In the triangle that touches x=1800 interpolate along the fan from
-  // the opposite corner, using the same diagonal in both white and coloured ground.
+  // both inland corners, using the same split in both white and coloured ground.
   const west = area.id==='r16';
   const edge = west ? b.maxX : b.minX;
   const u = (west ? edge-x : x-edge)/step;
@@ -36,19 +36,19 @@ export function placeholderGroundAt(d: Floor, x: number, z: number) {
     const r = Math.floor((z-b.minZ)/step), z0 = b.minZ+r*step;
     const rim = i85Rim(area.id,edge,z0,step);
     if (rim && r>=0 && r<rows-1) {
-      const t = (z-z0-(west ? 0 : step*u))/(1-u);
+      const mid = rim[Math.floor(rim.length/2)];
+      const k = r*cols + (west ? cols-2 : 1);
+      const along = z-z0-mid[0]*(1-u);
+      if (along>=0 && along<=step*u)
+        return (mid[1]*(1-u)+ground[k]*(u-along/step)+ground[k+cols]*along/step)/10;
+      const south = along>0;
+      const t = (z-z0-(south ? step*u : 0))/(1-u);
       for (let i=1;i<rim.length;i++) {
-        const [a,h] = rim[i-1], [d,k] = rim[i];
+        const [a,h] = rim[i-1], [d,k2] = rim[i];
         if (t<a || t>d) continue;
-        const y = h+(k-h)*(t-a)/(d-a);
-        const pivot = west ? r*cols+cols-2 : (r+1)*cols+1;
-        return (y*(1-u)+ground[pivot]*u)/10;
+        const y = h+(k2-h)*(t-a)/(d-a);
+        return (y*(1-u)+ground[south ? k+cols : k]*u)/10;
       }
-      // The opposite triangle also shares one corrected endpoint.
-      const v = (z-z0)/step;
-      const k = west ? r*cols+cols-2 : r*cols+1;
-      return (ground[k]*(west ? 1-v : u-v) + ground[k+cols]*(west ? v+u-1 : v)
-        + rim[west ? rim.length-1 : 0][1]*(1-u))/10;
     }
   }
   // The last column and row sit on the edge, so their spacing can be shorter than `step`.
@@ -323,14 +323,29 @@ export function buildArea(d: PlaceholderAreaData, normals = true, bottomY = d.ar
     const r = Math.floor(cell / (cols - 1)), c = cell % (cols - 1);
     const p00 = r * cols + c, p10 = p00 + 1, p01 = p00 + cols, p11 = p01 + 1;
     const fan = bends && fans.get(p00);
-    if (!fan || west) tri(p00, p01, p11);
-    if (!fan || !west) tri(p00, p11, p10);
-    if (fan) for (let i=1; i<fan.length; i++) {
-      if (west) tri(p00,fan[i],fan[i-1]);
-      else tri(p11,fan[i-1],fan[i]);
-    }
+    if (fan) i85Faces(fan,west ? p00 : p10,west ? p01 : p11,west,tri);
+    else { tri(p00,p01,p11); tri(p00,p11,p10); }
   }
   const groundEnd = k;
+  // Area-weight the inserted land normals like the coloured row. Only
+  // ground faces contribute, never the vertical skirt underneath.
+  if (bends && nrm) {
+    const sums = new Float64Array(3*bends);
+    for (let j=skirtEnd;j<groundEnd;j+=3) {
+      const a=index[j]*3, b=index[j+1]*3, c=index[j+2]*3;
+      if (Math.max(a,b,c)<3*groundVerts) continue;
+      const ux=pos[b]-pos[a], uy=pos[b+1]-pos[a+1], uz=pos[b+2]-pos[a+2];
+      const vx=pos[c]-pos[a], vy=pos[c+1]-pos[a+1], vz=pos[c+2]-pos[a+2];
+      for (const i of [a,b,c]) if (i>=3*groundVerts) {
+        const q=i-3*groundVerts;
+        sums[q]+=uy*vz-uz*vy; sums[q+1]+=uz*vx-ux*vz; sums[q+2]+=ux*vy-uy*vx;
+      }
+    }
+    for (let i=0;i<sums.length;i+=3) {
+      unit(sums[i],sums[i+1],sums[i+2]);
+      nrm.set([nx,ny,nz],3*groundVerts+i);
+    }
+  }
   // Masses: walls and a roof each, no floor. Rings run counter-clockwise from above.
   let at = 0, rt = 0;
   // The landmark masses come last in the file (when it counts them): where they start.

@@ -2,7 +2,7 @@
 
 Refs #1461. Squares owner. This covers the terrain wedge only. Keep the Buford-Spring bridge runs separate.
 
-R16 and East S1 share 25 ground samples from x 1800, z −6380 to −6260. Each distant row now follows the same bends as the detailed row, skipping only collinear points. The triangles fan from the opposite corner of each 40 m cell. The straight skirt stays below the lowest point in each span. The adjacent ground remains the original grid.
+R16 and East S1 share 25 ground samples from x 1800, z −6380 to −6260. Each distant row now follows the same bends as the detailed row, skipping only collinear points. Both inland corners now share the fan in each 40 m cell. A single pivot carried steep slopes across the whole cell, producing a diagonal ink line in the white loading view. White and coloured inserts use the same area-weighted ground normals. The camera kit reads the same skirt and mass offsets as the shipped painter. The straight skirt stays below the lowest point in each span. The adjacent ground remains the original grid.
 
 The first trial kept 11 bends per side and left specks. With all 14 the brown wedges are gone on the visitor path in the settled day and night views on High and Low at 1850,−6362,270,53,540. The texture still changes resolution where a sharp square meets coarse paint. Both tiers keep the existing ground meshes and materials. Both rows together require 28 more triangles and 4,256 bytes at four copies of 32 vertex and six index bytes per bend. This leaves 504 projected on the Low east ledger with compact ramps and the approved tree cut. Recheck the joined candidate.
 

@@ -20,13 +20,16 @@ export function paintCover(g:THREE.BufferGeometry,d:any,normals:boolean){
   const {cols,rows}=d.area.ground;
   let offset=0;
   const fill=(n:number,rgb:ArrayLike<number>)=>{
+    if(n<0 || !Number.isInteger(n))throw Error("Invalid cover range");
     while(n--){colors.set(rgb,offset);offset+=3;}
   };
   if(cols&&rows){
     const paint=bytes(style.ground);
     if(paint.length!==cols*rows*3)throw Error('Coverage grid mismatch');
     for(const v of paint)colors[offset++]=linear[v];
-    fill((2*cols+2*rows-4)*(normals?4:1),[61,53,42]);
+    const rim = g.userData.rim;
+    if (rim) for (const i of rim.tint) fill(1,colors.subarray(3*i,3*i+3));
+    fill(rim ? rim.massStart-offset/3 : (2*cols+2*rows-4)*(normals?4:1),[61,53,42]);
   }
   const walls=style?.paint?bytes(style.paint):null;
   if(walls&&walls.length!==d.ringN.length*6)throw Error('Coverage wall mismatch');

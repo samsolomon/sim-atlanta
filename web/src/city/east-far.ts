@@ -25,7 +25,7 @@ import { decodeEastFar, eastFarFile } from './east-far-data';
 import { deckCorners, placeholderGroundAt } from './placeholder';
 import { farParkway } from './east-far-parkway';
 import type { onFarDeck } from '../terrain/i85-viaduct';
-import { i85Rim } from './i85-rim';
+import { i85Faces, i85Rim } from './i85-rim';
 import { appendWestDeck, westDeckRoad } from './i85-west';
 import { pcmFarCovers, pcmFarForm, type PcmFar } from './ponce-city-market-far';
 import { drawEastFarDecks, drawHandoffGuideway, drawHandoffTracks, farRailRuns, handoffPieces, paintFarRail } from './east-far-rail';
@@ -143,10 +143,8 @@ export function farGround({ area, ground, join }: FarGrid, zero = 323.8): THREE.
     const edge = west ? b.maxX : b.minX;
     const rim = c===(west ? cols-2 : 0) && i85Rim(area.id,edge,z0,step);
     if (rim) {
-      const pivot = west ? p : p+cols+1, first = west ? p+1 : p;
-      if (west) index.push(p,p+cols,p+cols+1);
-      else index.push(p,p+cols+1,p+1);
-      let prev = first;
+      const first = west ? p+1 : p, inland = west ? p : p+1;
+      const points: number[] = [];
       for (const [dz,y] of rim) {
         const next = dz===0 ? first : dz===step ? first+cols : (pos.length+extra.length)/3;
         if (dz===0 || dz===step) pos[3*next+1] = y/10;
@@ -154,9 +152,9 @@ export function farGround({ area, ground, join }: FarGrid, zero = 323.8): THREE.
           extra.push(edge,y/10,z0+dz);
           extraUV.push(west ? 1 : 0,1-(z0+dz-b.minZ)/(b.maxZ-b.minZ));
         }
-        if (dz) index.push(pivot,west ? next : prev,west ? prev : next);
-        prev = next;
+        points.push(next);
       }
+      i85Faces(points,inland,inland+cols,west,(a,b,c)=>index.push(a,b,c));
       continue;
     }
     if (area.brookwood && r === rows-2 && x0 >= 640 && x0 < 800) {

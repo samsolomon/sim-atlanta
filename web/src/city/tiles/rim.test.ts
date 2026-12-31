@@ -225,6 +225,14 @@ it.each(['r16','east-s1'])('matches the I-85 edge of %s with the opposite 5 m gr
     const pos = white.geometry.attributes.position, ix = white.geometry.index!;
     const x = (i:number)=>ox+pos.getX(i)/10, z = (i:number)=>oz+pos.getZ(i)/10;
     const y = (i:number)=>pos.getY(i)/10;
+    if (normals) {
+      const n = white.geometry.attributes.normal, ref = land.attributes.normal;
+      for (let i=cols*rows; i<cols*rows+14; i++) {
+        const j = Array.from({length:p.count},(_,k)=>k).find(k=>p.getX(k)===1800 && p.getZ(k)===z(i))!;
+        for (let axis=0;axis<3;axis++)
+          expect(Math.abs(n.getComponent(i,axis)-ref.getComponent(j,axis))).toBeLessThan(.005);
+      }
+    }
     const spans = [0,0];
     let base = 0;
     for (let j=0;j<white.groundEnd;j+=3) {
@@ -236,6 +244,10 @@ it.each(['r16','east-s1'])('matches the I-85 edge of %s with the opposite 5 m gr
         if (tri.filter(i=>Math.abs(y(i)-bottomY)<.01).length===2) base++;
       }
       const edge=tri.filter(i=>x(i)===1800 && y(i)>bottomY+.01 && heights.has(z(i)));
+      if (!skirt && edge.length===1 && tri.every(i=>z(i)>=-6380 && z(i)<=-6260)) {
+        const mean = (f:(i:number)=>number)=>tri.reduce((sum,i)=>sum+f(i),0)/3;
+        expect(placeholderGroundAt(data,mean(x),mean(z))).toBeCloseTo(mean(y),4);
+      }
       if (edge.length!==2) continue;
       for (const i of edge) expect(y(i)).toBeCloseTo(heights.get(z(i))!,4);
       spans[Number(skirt)]++;

@@ -11,3 +11,15 @@ export function i85Rim(id: string, edgeX: number, z: number, step: number) {
   }
 }
 export const i85RimExtra = 2*(4+5+5);
+
+// Split each fan between the two inland corners. A single fan projects the
+// steepest 5 m slopes diagonally across a whole cell, triggering depth ink.
+export function i85Faces(points: number[], north: number, south: number, west: boolean,
+  tri: (a:number,b:number,c:number)=>void) {
+  const mid = Math.floor(points.length/2);
+  for (let i=1;i<points.length;i++) {
+    const pivot = i<=mid ? north : south;
+    tri(pivot, points[west ? i : i-1], points[west ? i-1 : i]);
+  }
+  tri(points[mid],west ? north : south,west ? south : north);
+}
