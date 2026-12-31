@@ -43,3 +43,16 @@ Inventory by unique segment ID prefix. The block follows the modelled arms, incl
 |Ferncliff access|d8a29c a37baa 43a0cc d3cddb 49f83f|Model the east drive and west access with its loop. Omit the path leading away from the west entrance.|
 
 **Level conflict.** The paint shows a drive crossing just southeast of the signal. Overture 08daf240-f80d-4fce-8426-34a670f0d880 assigns level −1 and is_tunnel to fractions 0.383066159–0.604709871, between (3026.54, −10150.37) and (3085.12, −10187.26). The requested surface treatment is an illustrative comparison only. Confirm the level before any visitor release. No route, lane or signal data changes.
+
+## Block pass at ad0e8edaa
+
+At 14:00 and 22:00, also check west `2951,-10130,5,35,150`, Oak `3160,-10255,5,35,150` and tower `3012,-10215,20,40,150`. The slip meets the dropped walk, the west stripes interrupt the centre line, and the old footpath streaks beside the hood are gone. The walk top follows the station road edge. Its skirt varies in depth with the cutting. Low control charges match. West Low and High stayed at 83 and 98 programs.
+
+|High alternative|Triangles|Geometry MiB, CPU and GPU|Including saved crops MiB|Local total MiB / 208|
+|---|---:|---:|---:|---:|
+|Full held|23,409|3.35|5.85|130.93|
+|Far tops, unshared|16,401|2.35|4.84|129.93|
+|Far tops, indexed estimate|16,401|0.88|3.38|128.46|
+|Both resident at handover|39,810|4.23|6.72|131.81|
+
+The full local peak was 1,199,291 of 5.5 million triangles. Far uses one draw and the same widths. The graded daytime tops have 17,255 unique position, normal and paint combinations. Price two copies of 21 bytes per vertex and six per face. The crops add 2,618,700 bytes to either version. A diagnostic at 1,190 m suppressed the kerbs and markings in the same full buffers. The silhouette held but the daytime stripes visibly disappeared. Reject the hard switch. Keep the surface continuous, ease out only the markings as they become subpixel and verify the handover on both sides with the real far ground. No visitor release until Sam reviews the connected Buckhead block. Next is Peachtree at Piedmont through Lenox.
