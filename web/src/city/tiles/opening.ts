@@ -1,4 +1,5 @@
 import type { FollowHold } from '../follow-hold';
+import type { Fix } from '../vehicle-follow';
 import type { Box } from './packets';
 
 export const stripApproachM = 3000;
@@ -11,6 +12,21 @@ type TrainHoldState = {
   bounds?: { minX:number; maxX:number; minZ:number; maxZ:number };
   ensure?: () => Promise<void>;
 };
+
+// A new Follow can start downtown while the cab is already clipped.
+// Consume its explicit framing request on the first supported car once.
+// Later changes in the number of visible cars must not move the target.
+export function brookwoodPreset(fix: Fix, station: TrainHoldState['bounds']): Fix | undefined {
+  if (!station) return;
+  const car = fix.cars.find(p => p.z >= station.minZ && p.z <= station.maxZ &&
+    p.x >= station.minX && p.x <= station.maxX);
+  if (car) return { ...fix, aim:[car] };
+}
+
+// Brookwood owns the shared boundary at z −5700.
+export function insideR16(p: Point, r: TrainHoldState['bounds']) {
+  return !!r && p.z >= r.minZ && p.z < r.maxZ && p.x >= r.minX && p.x <= r.maxX;
+}
 
 // Camera destinations are replaceable. A drag never supplies a continuation.
 export class StripOpening {
@@ -60,7 +76,7 @@ export class StripOpening {
     // The shared south edge belongs to Brookwood. A new Follow downtown
     // must never wait for an unrelated row just because the camera is north.
     const r = west.bounds;
-    const inside = !!r && lead.z >= r.minZ && lead.z < r.maxZ && lead.x >= r.minX && lead.x <= r.maxX;
+    const inside = insideR16(lead, r);
     const requestWest = this.host.ready && camera.z < seam &&
       this.canHold(west.active, inside, west.ready, west.unavailable) && west.ensure;
     if (west.ready || west.unavailable) this.retryAfter = 0;

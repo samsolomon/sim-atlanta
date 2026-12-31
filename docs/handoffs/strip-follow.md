@@ -87,3 +87,20 @@ Check Brookwood with far ground shown and hidden, followed and unfollowed
 against R84. Follow `marta:trip:11-48960-20261229` from
 `/?view=city&clean&east=1&weather=clear&t=2026-12-29T14:01:37-05:00&cam=490,-3025,0,55,360`.
 Mac browser suite, performance and visitor comparison also await the gate.
+
+## City wiring regression
+
+A fresh Follow while the cab is clipped frames the foremost car whose
+centre remains on Brookwood. It uses the existing drawn status, consumes
+the preset once and leaves the catch-up ramp armed. If the strip fails,
+a pending R16 request can keep the trip active. The camera now waits for
+rails even when the ground alone would accept the target.
+
+46 focused tests passed. The real WebGL regression in
+`web/tests/strip-follow.test.ts` needs a December 29 camera-test build.
+Run it with `CITY_STRIP_APP` set after the Studio gate. It observes City's
+actual Gold cab flag, seeks during a hold, skipped framing before track
+arrives, and bounds with pending permission isolated. It also checks a
+new Follow from downtown, failed publication with a pending row, and the
+return to a moving camera on detailed track. The browser case and four
+individual wiring reversions remain unrun during the gate.

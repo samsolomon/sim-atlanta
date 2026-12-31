@@ -1,6 +1,6 @@
 import { FollowHold } from './follow-hold';
 import { cullRowBatches } from '../square-board/brookwood-cull';
-import { StripOpening } from './tiles/opening';
+import { brookwoodPreset, insideR16, StripOpening } from './tiles/opening';
 import { StripCamera, type StripHost } from './strip-camera';
 declare const __CITY_STRIP__: boolean;
 declare const __CITY_STRIP_PIN__: import('./tiles/runtime').Pin;
@@ -3444,13 +3444,20 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (!eastFailed && !eastRailFailed && !eastRail && (eastLoading || east)) followBounds = { ...b, maxX: eastBounds.maxX };
     }
     const frameFromPreset = options.follow?.framingRequested;
-    let focus = waitForStrip ? undefined : options.follow?.frame(fix, followBounds, ts, !!motionPreference?.matches, controls.target);
+    const preset = __CITY_STRIP__ && waitForStrip && frameFromPreset && fix?.cabBeyondStation
+      ? brookwoodPreset(fix, mosaic?.areas.get('brookwood-station')?.bounds) : undefined;
+    let focus = waitForStrip && !preset ? undefined :
+      options.follow?.frame(preset ?? fix, followBounds, ts, !!motionPreference?.matches, controls.target);
     if (!options.follow?.active) followHold.reset();
-    else if (focus && mosaic) {
+    // A Brookwood preset must leave the hold armed for the arrival frame.
+    else if (focus && mosaic && !preset) {
       // A pending car is a valid Follow fix, but its ground may still be
       // missing. Never pass that aim to the nearest-edge orbit clamp.
       const point = inR16(focus) ? pointOnBoard(focus.x, focus.z) : focus;
-      const waiting = point.x !== focus.x || point.z !== focus.z;
+      // After strip failure mosaic.pending can still keep a trip active.
+      // Bare far ground passes pointOnBoard but cannot carry this train.
+      const waiting = point.x !== focus.x || point.z !== focus.z ||
+        (__CITY_STRIP__ && !!stripTrain && !r16Mounted && insideR16(focus, square?.boardBounds.r16));
       // Detail can arrive while the last car still provides a valid aim
       // south of the seam. Pace the change to the newly visible lead car
       // even if the orbit clamp never had to hold a missing ground point.

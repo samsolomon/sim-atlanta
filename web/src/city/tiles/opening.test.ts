@@ -1,7 +1,7 @@
 import { FollowHold } from '../follow-hold';
 import { VehicleFollow } from '../vehicle-follow';
 import { expect, it, vi } from 'vitest';
-import { StripOpening } from './opening';
+import { brookwoodPreset, insideR16, StripOpening } from './opening';
 
 function fixture(owner?:AbortSignal) {
   const note = vi.fn(), publish = vi.fn();
@@ -217,4 +217,41 @@ it.each(['Stop', 'off board'])('releases a pending northbound hold on %s', reaso
   expect(gate.holdTrain(north, camera, backing, hold, 0, 0)).toBe(true);
   const point = reason === 'Stop' ? north : { ...north, z:-11400 };
   expect(gate.holdTrain(point, camera, { ...backing, active:reason !== 'Stop' }, hold, 100, 100)).toBe(false);
+});
+
+const gold = { kind:'train', id:'gold', pathId:'north', tier:'scheduled' } as const;
+it('frames the visible Brookwood car once from downtown and preserves the arrival ramp', () => {
+  const follow = new VehicleFollow(), hold = new FollowHold();
+  const { gate } = fixture();
+  const downtown = {x:490,z:-3025}, car = {x:870,z:-5690};
+  const fix = { ...gold, x:865, z:-5670, cabBeyondStation:true, hidden:null,
+    cars:[{x:875,z:-5704,shown:.1},car,{x:863,z:-5670}] };
+  follow.start(gold);
+  expect(gate.holdTrain(fix,downtown,backing,hold,0,0)).toBe(true);
+  const preset = brookwoodPreset(fix, { minX:-1000,maxX:1800,minZ:-5700,maxZ:-5100 })!;
+  expect(follow.frame(preset,p=>p.z>=-5700,0,true,downtown)).toEqual(car);
+  expect(follow.phase).toBe('drawn');
+  expect(follow.framingRequested).toBe(false);
+  const next = hold.frame(car,{x:900,z:-5820},100,100,false,false,follow)!;
+  expect(Math.hypot(next.x-car.x,next.z-car.z)).toBeCloseTo(.0456,4);
+  expect(brookwoodPreset({...fix,cars:[]},backing.bounds)).toBeUndefined();
+});
+
+it('keeps a pending trip active over bare R16 after strip failure without moving to the timetable centre', async () => {
+  const { gate,host } = fixture();
+  const follow = new VehicleFollow(), hold = new FollowHold();
+  follow.start(gold);
+  const camera = {x:870,z:-5690};
+  follow.frame({...gold,...camera,cars:[camera],hidden:null},()=>true,0,false,camera);
+  const fix = {...gold,x:940,z:-5820,hidden:null,cars:[],cabBeyondStation:true};
+  host.prepare.mockRejectedValueOnce(Error('offline'));
+  expect(gate.holdTrain(fix,camera,backing,hold,100,100)).toBe(true);
+  expect(await gate.start()).toBe(false);
+  expect(gate.holdTrain(fix,camera,backing,hold,200,200)).toBe(false);
+  const aim = follow.frame(fix,()=>true,200,false,camera)!; // mosaic.pending
+  expect(hold.frame(camera,aim,200,200,insideR16(aim,backing.bounds),false,follow)).toBeUndefined();
+  expect(follow.active).toBe(true);
+  expect(insideR16({x:870,z:-5700},backing.bounds)).toBe(false);
+  follow.frame(fix,()=>false,300,false,camera);
+  expect(follow.phase).toBe('outside');
 });
