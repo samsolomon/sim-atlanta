@@ -16,7 +16,6 @@ export interface Crossing {
   retry(): void;
   yieldNorth(): boolean;
   southbound?(): boolean;
-  northApproach?(): boolean;
   reclaim(): void;
   resumeDetail(): void;
 }
@@ -132,7 +131,7 @@ export class Driver {
     return this.host.low && (id === 'east-s1' || id === 'east-s2') && this.crossing.southbound?.() &&
       !this.crossing.pending() && !this.host.standsOn!(id) && !this.host.standsOn!(id,target);
   }
-  private keep(id: string) {
+  private keep(id: string): boolean {
     if (this.returning()) {
       if (id === 'r16') return true;
       if (id === 'east-s1') return !this.crossing.ready(id) && !this.crossing.unavailable(id)
@@ -144,10 +143,15 @@ export class Driver {
       return false;
     if (id === 'r16' && this.crossing.yieldNorth() && !this.host.standsOn!(id))
       return false; // City.prepareR16 waits for the backing before unmount.
-    if (id === 'r16' && this.crossing.northApproach?.() && !this.crossing.pending() && this.host.mounted().has(id))
-      return true;
-    return this.host.needed(id) || (this.host.eastRows?.includes(id)
-      ? this.wanted(this.host.target!()).includes(id) : this.host.wanted(id));
+    if (this.host.needed(id) || (this.host.eastRows?.includes(id)
+      ? this.wanted(this.host.target!()).includes(id) : this.host.wanted(id))) return true;
+    // Keep already-built detail across Brookwood. This never requests a
+    // build. A refused row that still needs room takes precedence.
+    if (id !== 'r16' || !this.host.mounted().has(id)) return false;
+    const row = this.host.boards.find(b => b.id === id)!;
+    if (destination.z > row.bounds.maxZ + 1500) return false;
+    for (const waiting of this.refused.keys()) if (waiting !== id && this.keep(waiting)) return false;
+    return true;
   }
   mayBuildEast(id: string | null, target: Point, now = performance.now(), record = true) {
     const east = this.onEast(target);

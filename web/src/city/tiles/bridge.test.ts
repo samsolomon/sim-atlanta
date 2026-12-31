@@ -110,6 +110,8 @@ describe('Follow into R16', () => {
   function approach(low = true) {
     const {host,crossing} = scene();
     host.low = low;
+    host.boards = [...host.boards,{id:'east-s2',bounds:{minX:1800,maxX:3500,minZ:-5700,maxZ:-4900},floor:'white'}];
+    host.eastRows = ['east-s1','east-s2'];
     const ledger = new Selection(low ? 'low' : 'high');
     const select = vi.fn(async () => {});
     const runtime = {selection:ledger,select,dispose:()=>ledger.dispose()} as unknown as StripRuntime;
@@ -121,11 +123,11 @@ describe('Follow into R16', () => {
     host.mounted = () => new Map([['r16',{group:new Group()}]]);
     const driver = new (bridge.driverClass(crossing))(host);
     bridge.move(1000,-6670,false);
-    const follow = (p:(ReturnType<typeof fix> & { heading?:number }) | null) => bridge.followTrain(p,row);
+    const follow = (p:ReturnType<typeof fix> | null) => bridge.followTrain(p,row);
     return {bridge,driver,host,follow,select,crossing,ledger};
   }
 
-  it.each([true,false])('retains mounted R16 from northbound portal to seek without a second charge (low=%s)', async low => {
+  it.each([true,false])('keeps R16 through free pan and both Follow directions without a second charge (low=%s)', async low => {
     const {bridge,driver,host,follow,ledger} = approach(low);
     bridge.move(1300,-6300,false);
     await driver.section('r16',async()=>true,'dropped');
@@ -133,34 +135,61 @@ describe('Follow into R16', () => {
     expect(ticket.bytes).toBeLessThanOrEqual(limits[ledger.tier].bytes);
     expect(ticket.triangles).toBeLessThanOrEqual(limits[ledger.tier].triangles);
     expect(ticket.draws).toBeLessThanOrEqual(limits[ledger.tier].draws);
-    let z = -4998;
+    let z = -6300;
     host.target = () => fix(z);
-    host.needed = id => id === 'r16' && z <= -5100;
+    host.needed = () => false;
     let time = 0;
-    for (z of [-4998,-4998,-5099,-5100,-5215,-5700,-6400]) {
-      follow({...fix(z),heading:350});
+    for (z of [-6300,-5474,-4950,-6300]) driver.tick(time += 250);
+    host.needed = id => id === 'r16' && z <= -5100;
+    for (z of [-4998,-5100,-5215,-5700,-6400,-5700,-5100,-4998]) {
+      follow(fix(z));
       driver.tick(time += 250);
     }
+    follow(null);
+    z = -4200;
+    driver.tick(time += 250);
     expect(host.unmount).not.toHaveBeenCalled();
     expect(ledger.total()).toEqual(ticket);
+    z = -4199;
+    driver.tick(time += 250);
+    expect(host.unmount).toHaveBeenCalledWith('r16',true);
     bridge.dispose();
   });
 
-  it.each(['stop','reverse','pan','stationary camera'])('ends northbound retention on %s', action => {
-    const {bridge,driver,host,follow,crossing} = approach();
-    bridge.move(1300,-6300,false);
-    host.target = () => fix(-5099);
+  it.each(['east-s1','east-s2'])('gives retained R16 back for a still-wanted refused %s', async id => {
+    const {bridge,driver,host,ledger,crossing} = approach();
+    bridge.move(1300,-4950,false);
+    host.target = () => fix(-4950);
+    host.needed = key => key === id;
+    const mounted = new Map([['r16',{group:new Group()}]]);
+    host.mounted = () => mounted;
+    ledger.charge('shared',cost(40*2**20));
+    await driver.section('r16',async()=>true,'dropped');
+    const build = vi.fn(async()=>true);
+    await expect(driver.section(id,build,'dropped')).rejects.toBe('dropped');
     host.needed = () => false;
-    if (action !== 'stationary camera') {
-      follow({...fix(-5099),heading:350});
-      driver.tick(0);
-      expect(host.unmount).not.toHaveBeenCalled();
-    }
-    if (action === 'reverse') follow({...fix(-5098),heading:175});
-    else if (action === 'pan') crossing.pending = () => fix(-4998,2200);
-    else follow(null);
+    driver.tick(0);
+    expect(host.unmount).not.toHaveBeenCalled();
+    host.needed = key => key === id;
     driver.tick(250);
     expect(host.unmount).toHaveBeenCalledWith('r16',true);
+    expect(driver.permits('r16')).toBe(true);
+    mounted.clear();
+    driver.leave('r16');
+    driver.tick(500);
+    expect(crossing.retry).toHaveBeenCalledOnce();
+    await driver.section(id,build,'dropped');
+    expect(build).toHaveBeenCalledOnce();
+    bridge.dispose();
+  });
+
+  it('measures live corrections from the furthest south fix across the admission boundary', () => {
+    const {bridge,follow} = approach();
+    follow(fix(-6850)); follow(fix(-6800));
+    follow(fix(-6825)); follow(fix(-6850));
+    expect(bridge.yielding).toBe(false);
+    follow(fix(-6851));
+    expect(bridge.yielding).toBe(true);
     bridge.dispose();
   });
 
@@ -180,7 +209,7 @@ describe('Follow into R16', () => {
     bridge.dispose();
   });
 
-  it.each([null,fix(-6700),fix(-6660,1801),fix(-6660,1000,'other')])(
+  it.each([null,fix(-6721),fix(-6660,1801),fix(-6660,1000,'other')])(
     'restores stationary detail on Stop, reversal, east departure or trip change (%j)', async next => {
       const {bridge,driver,host,follow,select} = approach();
       follow(fix(-6770)); follow(fix(-6670));
