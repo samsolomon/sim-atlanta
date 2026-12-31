@@ -3436,6 +3436,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const busFollow = options.follow?.vehicle;
     const busPick = busFollow?.kind === 'bus' ? busFollow : options.selected?.();
     const busFixes = options.buses?.() ?? null;
+    if (__CITY_STRIP__ && bridge) {
+      camera.updateMatrixWorld();
+      buses.view = trafficView.setFromProjectionMatrix(trafficViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    }
     buses.update(busFixes, undefined, options.busObservationNow?.(),
       busPick?.kind === 'bus' ? busPick.id : undefined);
     const states = options.trains(__CITY_STRIP__ && options.terminalTurnbacks ? citySupplement : undefined);

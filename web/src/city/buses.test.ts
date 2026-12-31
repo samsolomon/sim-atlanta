@@ -195,6 +195,17 @@ describe('CityBuses', () => {
     expect(b.positions[0].report.at).toBe(2);
   });
 
+  it('draws the selected bus outside the view but omits other distant instances', () => {
+    const b = make();
+    const camera = new THREE.PerspectiveCamera(45, 1, 1, 50);
+    camera.updateMatrixWorld();
+    b.view = new THREE.Frustum().setFromProjectionMatrix(camera.projectionMatrix);
+    const fixes = [fix('selected', 150, 0), fix('distant', -150, 0), fix('near', 0, 0)];
+    b.update(fixes, 0, undefined, 'selected');
+    expect(b.positions.map(p => p.id)).toEqual(['selected', 'near']);
+    expect(b.mesh.count).toBe(2);
+  });
+
   it('reports occupancy for illustrative cars, level by level', () => {
     const b = make();
     b.update([fix('a', 0, 0, t, 90)], 0);

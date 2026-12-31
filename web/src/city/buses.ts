@@ -76,6 +76,9 @@ interface Shown {
 export class CityBuses {
   /** Headlight pools at night on High (city/headlight-pools.ts); unset on Low. */
   lights: PoolSink | null = null;
+  view?: THREE.Frustum;
+  // Keep bodies, their near shadows and their pools around the edge of the view.
+  private readonly viewSphere = new THREE.Sphere(new THREE.Vector3(), 75);
   readonly mesh: THREE.InstancedMesh;
   readonly night = { value: 0 };
   /** Footprints drawn this frame (after update), for traffic and readouts. */
@@ -259,6 +262,8 @@ export class CityBuses {
       const run = p.run;
       const y = this.surface(p.x, p.z, run);
       if (y === null) continue;
+      this.viewSphere.center.set(p.x, y, p.z);
+      if (s !== preferred && this.view && !this.view.intersectsSphere(this.viewSphere)) continue;
       this.positions.push({ id: s.id, x: p.x, y, z: p.z, a: p.a, report: s.report });
       this.obj.position.set(p.x, y, p.z);
       this.obj.rotation.set(0, p.a, 0);
