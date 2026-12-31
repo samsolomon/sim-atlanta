@@ -1,3 +1,5 @@
+import { FollowHold } from '../follow-hold';
+import { StripOpening } from './opening';
 import { stationFarAllowance } from './station-mount';
 import * as clearance from './freight-clearance';
 import { drawApproach, farApproachTriangles } from './north-detail';
@@ -993,6 +995,82 @@ it('passes Low pier approvals from the packed atlas callback into the Gold deck'
     rimRead.mockRestore();
     bridge.dispose();
   }
+});
+
+it.each(['progress', 'stall', 'drop', 'dispose', 'early Follow'] as const)('packed opening with a slow overview: %s', async mode => {
+  const {host,pin,files,get} = packedFixture();
+  const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
+  const path = '/strip/v1/'+strip.overview.hash+'.json';
+  const bytes = files.get(path)!;
+  const cancel = vi.fn();
+  let body!: ReadableStreamDefaultController<Uint8Array>;
+  const started = deferred<void>();
+  const runtime = new StripRuntime(pin,host,'low',async url => {
+    if (String(url) !== path || body) return get(url);
+    return new Response(new ReadableStream<Uint8Array>({
+      start(controller) { body = controller; started.resolve(); }, cancel,
+    }));
+  });
+  await runtime.rows();
+  vi.useFakeTimers();
+  const note = vi.fn(), hold = new FollowHold();
+  const hostBase = { mask:strip.mask, get ready() { return !!runtime.backing; },
+    prepare: vi.fn(()=>runtime.base()) };
+  const gate = new StripOpening(hostBase,note,vi.fn());
+  const train = (z:number,t:number) => gate.holdTrain({ id:'gold',x:900,z,heading:0 }, {x:490,z:-3025},
+    {active:true,ready:true,unavailable:false,bounds:{minX:-1000,maxX:1800,minZ:-6500,maxZ:-5700}}, hold,t,t);
+  const early = mode==='early Follow';
+  if (early) {
+    gate.reveal();
+    expect(train(-3900,0)).toBe(false);
+    expect(hostBase.prepare).not.toHaveBeenCalled();
+    expect(train(-3925,1000)).toBe(false);
+    expect(hostBase.prepare).toHaveBeenCalledOnce();
+  }
+  const work = early ? gate.start() : runtime.base().then(()=>null, error=>error);
+  await started.promise;
+  const peak = runtime.selection.total().bytes;
+  expect(peak).toBeLessThanOrEqual(limits.low.bytes);
+  body.enqueue(bytes.subarray(0,1));
+  await vi.advanceTimersByTimeAsync(6000);
+  body.enqueue(bytes.subarray(1,2));
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(runtime.selection.total().bytes).toBe(peak);
+  expect(cancel).not.toHaveBeenCalled();
+  if (mode==='progress' || early) {
+    if (early) {
+      // The cab reaches the seam after the old deadline, while the same
+      // overview is still arriving. Failed openings would refuse this hold.
+      expect(train(-6501,13000)).toBe(true);
+      expect(note).not.toHaveBeenCalled();
+    }
+    body.enqueue(bytes.subarray(2));
+    body.close();
+    expect(await work).toBe(early ? true : null);
+    if (early) {
+      expect(train(-6502,13100)).toBe(false);
+      expect(hostBase.prepare).toHaveBeenCalledOnce();
+      expect(note).not.toHaveBeenCalled();
+    }
+  } else if (mode==='dispose') {
+    runtime.dispose();
+    expect(await work).toMatchObject({name:'AbortError'});
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(runtime.backing).toBeUndefined();
+    return;
+  } else {
+    if (mode==='stall') {
+      body.enqueue(new Uint8Array());
+      await vi.advanceTimersByTimeAsync(2001);
+      expect(cancel).toHaveBeenCalledOnce();
+    } else body.error(Error('offline'));
+    expect(await work).toMatchObject(mode==='stall' ? {name:'TimeoutError'} : {message:'offline'});
+    expect(runtime.backing).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    await runtime.base();
+  }
+  expect(runtime.backing).toBeDefined();
+  runtime.dispose();
 });
 
 it.each(['low','high'] as const)('charges only the guaranteed fallback tree saving on %s',async tier=>{

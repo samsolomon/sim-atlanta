@@ -98,7 +98,7 @@ export class Selection {
   }
 
   async replace<T>(id: string, peak: Cost, resident: Cost,
-      prepare: (signal: AbortSignal) => Promise<Stage<T>>, owner?: AbortSignal): Promise<T> {
+      prepare: (signal: AbortSignal, progress: () => void) => Promise<Stage<T>>, owner?: AbortSignal): Promise<T> {
     owner?.throwIfAborted();
     if (this.closed || this.jobs.has(id) || this.external.has(id)) throw Error('Strip unavailable or draining');
     const total = sum([this.total(), peak]);
@@ -111,9 +111,17 @@ export class Selection {
     const controller = new AbortController();
     const { signal } = controller;
     const abort = () => controller.abort(owner?.reason);
-    const end = performance.now() + this.timeoutMs;
+    let end = performance.now() + this.timeoutMs;
     const timeout = () => controller.abort(new DOMException('Strip deadline', 'TimeoutError'));
-    const timer = setTimeout(timeout, this.timeoutMs);
+    // Only index, base and detail readers report bytes. Check once per deadline instead
+    // of allocating a new timer for every network chunk.
+    const progress = () => { end = performance.now() + this.timeoutMs; };
+    const check = () => {
+      const remaining = end - performance.now();
+      if (remaining <= 0) timeout();
+      else timer = setTimeout(check, Math.ceil(remaining));
+    };
+    let timer = setTimeout(check, this.timeoutMs);
     owner?.addEventListener('abort', abort, { once: true });
     this.jobs.set(id, { peak: { ...peak }, controller });
     trace?.('reserved', id, total.bytes);
@@ -125,7 +133,7 @@ export class Selection {
       let staged: Stage<T> | undefined;
       try {
         signal.throwIfAborted();
-        staged = await prepare(signal);
+        staged = await prepare(signal, progress);
         if (performance.now() >= end) timeout();
         signal.throwIfAborted();
         if (staged.measured) {

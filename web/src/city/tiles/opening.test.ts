@@ -26,19 +26,34 @@ it('does no background work until revealed and within 3 km, then never replays a
   gate.approach(-3500);
   gate.approach(-6500);
   expect(host.prepare).toHaveBeenCalledTimes(1);
-  expect(gate.pending).toBeUndefined();
   finish();
   await gate.start();
   expect(publish).toHaveBeenCalledOnce();
-  expect(gate.pending).toBeUndefined();
 });
 
-it('a fresh destination starts immediately and only the latest lands after publication',async()=>{
+it('keeps the same base download through Follow release and a round trip without replaying the camera', async()=>{
+  const {gate,host,finish,publish} = fixture();
+  const frame = vi.fn();
+  gate.waitForBoard(frame);
+  gate.visit(north.x,north.z);
+  expect(gate.holdFollow(north)).toBe(true);
+  expect(gate.holdFollow(north,false)).toBe(false);
+  gate.visit(490,-3025);
+  gate.visit(2880,-9372);
+  expect(host.prepare).toHaveBeenCalledOnce();
+  finish();
+  expect(await gate.start()).toBe(true);
+  expect(publish).toHaveBeenCalledOnce();
+  expect(frame).not.toHaveBeenCalled();
+  expect(gate.holdFollow(north)).toBe(false);
+});
+
+it('a full-board request starts immediately and only the latest lands after publication',async()=>{
   const {host,gate,publish,finish} = fixture();
   const old = vi.fn(), latest = vi.fn();
-  expect(gate.wait(old,north)).toBe(true);
+  expect(gate.waitForBoard(old)).toBe(true);
   expect(host.prepare).toHaveBeenCalledOnce();
-  gate.wait(latest);
+  gate.waitForBoard(latest);
   expect(latest).not.toHaveBeenCalled();
   finish();
   await gate.start();
@@ -50,11 +65,11 @@ it('a fresh destination starts immediately and only the latest lands after publi
 it.each(['gesture','dispose','south'])('drops stale intent on %s',async reason=>{
   const {gate,finish,publish} = fixture();
   const land = vi.fn();
-  gate.wait(land,north);
+  gate.waitForBoard(land);
   const pending = gate.start();
   if (reason==='gesture') gate.cancel();
   if (reason==='dispose') gate.dispose();
-  if (reason==='south') expect(gate.wait(land,{x:200,z:-6400})).toBe(false);
+  if (reason==='south') gate.visit(200,-6400);
   finish();
   await pending;
   expect(land).not.toHaveBeenCalled();
@@ -65,8 +80,7 @@ it('requires Retry after failure even on a stationary approach',async()=>{
   const {host,gate,note,finish} = fixture();
   host.prepare.mockRejectedValueOnce(Error('503'));
   gate.reveal();
-  const land = vi.fn();
-  gate.wait(land,north);
+  gate.visit(north.x,north.z);
   expect(await gate.start()).toBe(false);
   for(let i=0;i<10;i++)gate.approach(-6400);
   expect(note).toHaveBeenCalledOnce();
@@ -74,7 +88,7 @@ it('requires Retry after failure even on a stationary approach',async()=>{
   const pending=gate.retry();
   finish();
   expect(await pending).toBe(true);
-  expect(land).toHaveBeenCalledOnce();
+  expect(host.prepare).toHaveBeenCalledTimes(2);
 });
 
 it.each(['503','410','budget'])('releases a followed train to the mounted edge after %s',async reason=>{
@@ -103,7 +117,7 @@ it('frames the old board on failure and on repeat, then expands only on Retry',a
   const {host,gate,note,finish} = fixture();
   host.prepare.mockRejectedValueOnce(Error('503'));
   const frame = vi.fn(()=>host.ready);
-  const board = () => { if (!gate.wait(frame,undefined,frame)) frame(); };
+  const board = () => { if (!gate.waitForBoard(frame)) frame(); };
   board();
   expect(await gate.start()).toBe(false);
   expect(frame.mock.results.map(r=>r.value)).toEqual([false]);
@@ -121,7 +135,7 @@ it('does not report a failed opening after the incoming City load is cancelled',
   const {gate,host,note,publish} = fixture(owner.signal);
   const land = vi.fn();
   host.prepare.mockRejectedValueOnce(Error('aborted while loading the pair'));
-  gate.wait(land,north);
+  gate.waitForBoard(land);
   const pending = gate.start();
   owner.abort();
   expect(await pending).toBe(false);

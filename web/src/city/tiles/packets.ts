@@ -56,7 +56,7 @@ export async function verify(ref: Ref, bytes: ArrayBuffer) {
 }
 
 // Read at most the declared decoded HTTP length, even for chunked responses.
-export async function bounded(stream: ReadableStream<Uint8Array>, size: number, signal: AbortSignal) {
+export async function bounded(stream: ReadableStream<Uint8Array>, size: number, signal: AbortSignal, progress?: () => void) {
   const reader = stream.getReader();
   const bytes = new Uint8Array(size);
   let draining: Promise<void> | undefined;
@@ -71,6 +71,7 @@ export async function bounded(stream: ReadableStream<Uint8Array>, size: number, 
       if (n + value.length > size) { await reader.cancel(); throw Error('Oversized strip body'); }
       bytes.set(value, n);
       n += value.length;
+      if (value.length) progress?.();
     }
     signal.throwIfAborted();
     if (n !== size) throw Error('Short strip body');
@@ -94,7 +95,7 @@ export class Reader {
     signal.throwIfAborted();
     if (this.expired) throw new ExpiredRelease('Expired strip release');
   }
-  async packet(ref: Packet, signal: AbortSignal) {
+  async packet(ref: Packet, signal: AbortSignal, progress?: () => void) {
     this.active(signal);
     const body = ref.base64 ?? ref;
     check(ref);
@@ -110,7 +111,7 @@ export class Reader {
       this.active(signal);
       throw Error('Strip HTTP ' + res.status);
     }
-    const data = await verify(body, await bounded(res.body, body.bytes, signal));
+    const data = await verify(body, await bounded(res.body, body.bytes, signal, progress));
     this.active(signal);
     if (!ref.base64) return data;
     const encoded = json(data);
@@ -119,9 +120,9 @@ export class Reader {
     return verify(ref, raw.buffer);
   }
 
-  async open(pin: Pin, signal: AbortSignal) {
+  async open(pin: Pin, signal: AbortSignal, progress?: () => void) {
     if (pin.schema !== 2 || 'base64' in pin.look || 'base64' in pin.strip || 'ext' in pin.look || 'ext' in pin.strip) throw Error('Unsupported strip contract');
-    const [a, b] = await together([pin.look, pin.strip].map(ref => this.packet(ref, signal)));
+    const [a, b] = await together([pin.look, pin.strip].map(ref => this.packet(ref, signal, progress)));
     this.active(signal);
     const look: Look = json(a), strip: Strip = json(b);
     if (strip.schema !== 2 || !digest.test(strip.prior) || strip.prior !== look.release ||
