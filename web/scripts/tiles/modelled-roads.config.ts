@@ -23,7 +23,7 @@ export default defineConfig(env=>{
           mask |= 16 | (Math.round(this.night.value*8)<<5);
         this.way?.approachDetail(mask,`);
         edit('this.runtime.railAreas.size ? [x,z] : undefined);',
-          'this.runtime.railAreas.size ? [x,z] : undefined, this.runtime.detail, this.night.value);');
+          'this.runtime.railAreas.size ? [x,z] : undefined, this.runtime.detail, Math.round(this.night.value*8)/8);');
         return code;
       }
       if (!id.endsWith('/city/tiles/north-way.ts')) return;

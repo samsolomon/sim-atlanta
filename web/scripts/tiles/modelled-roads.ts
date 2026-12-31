@@ -40,7 +40,7 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
   const grid=lenoxGrid(ground);
   let metres=0;
   const asphalt=PAL.asphalt, walk='#cec8bb';
-  function surface(points:Point[],colour:string,height:number, kerb=false) {
+  function surface(points:Point[],colour:string,height:number, kerb:boolean|'corner'=false) {
     // A ground-following panel. Every point yields to the drawn grid.
     // The strip has no mutable GroundSurface or separate grading pass.
     const panel:GroundYield={ring:points.map(([x,,z])=>[x,z]),floor:(x,z)=>ground(x,z)!};
@@ -55,11 +55,12 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
         emit(mid[0],mid[1],mid[2],colour);
       } else emit(a,b,c,colour);
       if (!kerb) return;
-      // Close only the two longitudinal boundaries of the clipped walk.
+      // Close longitudinal walk edges or the outer rim of a corner fan.
       const sides=[a,b,c];
       for (let j=0;j<3;j++) {
         const u=sides[j], v=sides[(j+1)%3];
-        if (Math.abs(u[i===1 ? 5 : 3])>1e-7 || Math.abs(v[i===1 ? 5 : 3])>1e-7) continue;
+        const boundary=kerb==='corner' ? 3 : i===1 ? 5 : 3;
+        if (Math.abs(u[boundary])>1e-7 || Math.abs(v[boundary])>1e-7) continue;
         const foot=(q:Point)=>[q[0],panel.floor(q[0],q[2]),q[2]];
         emit(u,v,foot(v),'#958e82');
         emit(u,foot(v),foot(u),'#958e82');
@@ -161,8 +162,8 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
     // Bring the walk around each corner, with a two-metre chamfer.
     for (const i of [-1,1]) for (const j of [-1,1]) {
       const p=(u:number,v:number)=>{ const [x,z]=at(i*(h-u),j*(w-v)); return [x,0,z]; };
-      surface([p(0,0),p(0,3.15),p(1.15,3.15),p(3.15,1.15)],walk,.174,true);
-      surface([p(0,0),p(3.15,1.15),p(3.15,0)],walk,.174);
+      surface([p(0,0),p(0,3.15),p(1.15,3.15),p(3.15,1.15)],walk,.174,'corner');
+      surface([p(0,0),p(3.15,1.15),p(3.15,0)],walk,.174,'corner');
     }
     return {north,south,east,west};
   }
