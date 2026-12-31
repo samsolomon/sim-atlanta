@@ -102,7 +102,8 @@ async function run(tier,time,west) {
           for (const key of ['shortTurns', 'setR16']) {
             const original = way[key];
             way[key] = function (...args) {
-              events.push([key, t.mosaic.patches.has('brookwood-station')]);
+              const value = key === 'setR16' ? args[0] : args[0].paths[0]?.routeId;
+              events.push([key, t.mosaic.patches.has('brookwood-station'), value]);
               return original.apply(this, args);
             };
           }
@@ -148,8 +149,14 @@ async function run(tier,time,west) {
     // from navigation so this never discards a cold allocation peak.
     await sleep(3600);
     const sample = await evaluate('joinSample');
-    if (west) assert.deepEqual(sample.connection?.slice(0,2),
-      [['shortTurns',false],['setR16',true]], 'project before Brookwood publishes and attach at mount');
+    // Project both branches while detached. Brookwood initially has no R16
+    // track, then the validated row joins it on this return.
+    if (west) assert.deepEqual(sample.connection?.slice(0,4), [
+      ['shortTurns', false, 'marta:route:RED'],
+      ['shortTurns', false, 'marta:route:GOLD'],
+      ['setR16', true, false],
+      ['setR16', true, true],
+    ], 'project both routes before Brookwood publishes and enable R16 on arrival');
     await send('HeapProfiler.enable');
     await send('HeapProfiler.collectGarbage');
     const heapAfterGc = await evaluate('performance.memory.usedJSHeapSize');
