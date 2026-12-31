@@ -63,6 +63,10 @@ it.skipIf(!app || process.env.SKIP_BROWSER_TESTS === '1')(
       await evaluate('at(1537)');
       await until('window.failStrip && stripTest.mosaic.patches.has("brookwood-station") && cars().length');
       await evaluate('at(1543)');
+      // The busy board normally queues far work behind detail. Request the
+      // backing explicitly so the stalled row is still pending when we fail
+      // the strip, before its own 30 s read watchdog can reject it.
+      await evaluate('stripTest.eastFar.ensureWest().then(()=>true)');
       await until('window.detailRequested && stripTest.eastFar.shows("r16")');
       // Find the clipped train by its real meshes, independently of the cab flag.
       const seam = await evaluate(`(async()=>{
