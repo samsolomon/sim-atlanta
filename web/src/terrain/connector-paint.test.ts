@@ -213,8 +213,8 @@ const eastRows = [
   { name: 'east-s11', bounds: { minX: 1800, maxX: 3500, minZ: 1100, maxZ: 1500 } },
 ];
 
-it.each(eastRows)('preserves stripe coverage through detail swaps on $name', row => {
-  for (const texel of [.2, 2800 / 2028, 1.99, 2, 4]) {
+it.each(eastRows.filter(row => row.name === 'r16'))('keeps the faint 2 m and 4 m backing stripes on $name', row => {
+  for (const texel of [2, 4]) {
     const { ctx, strokes, fillAlpha } = recording();
     ctx.globalAlpha = .8;
     paintConnector(ctx, { ...city, ...row }, texel);
@@ -226,36 +226,23 @@ it.each(eastRows)('preserves stripe coverage through detail swaps on $name', row
   }
 });
 
-it.each(eastRows)('keeps native High marks opaque on $name', row => {
-  const { ctx, strokes } = recording();
-  paintConnector(ctx, { ...city, ...row }, 2000 / 4096, true);
-  expect(new Set(strokes.map(s => s.alpha))).toEqual(new Set([1]));
-});
-
 it.each([
-  { name: 'summerhill-north', bounds: { minX: -1000, maxX: 1800, minZ: 1100, maxZ: 1500 },
-    next: 'east-s11', axis: 0, cut: 1800, fade: [1600, 0, 1760, 0] },
-  { name: 'brookwood-station', bounds: { minX: -1000, maxX: 1800, minZ: -5700, maxZ: -4900 },
-    next: 'r16', axis: 1, cut: -5700, fade: [0, -5500, 0, -5660] },
-])('matches Low edge and dash opacity across $name into $next', ({ name, bounds, next, axis, cut, fade }) => {
-  const texel = 2800 / 2028;
-  function crossingOpacity(row: typeof eastRows[number], dashed: boolean) {
+  ...eastRows,
+  { name: 'summerhill-north', bounds: { minX: -1000, maxX: 1800, minZ: 1100, maxZ: 1500 } },
+  { name: 'brookwood-station', bounds: { minX: -1000, maxX: 1800, minZ: -5700, maxZ: -4900 } },
+])('keeps R85 opaque strokes without approach gradients on $name at native High and near Low', row => {
+  const far = row.name === 'east-s10' || row.name === 'east-s11' ? [2, 4] : [];
+  for (const texel of [2000 / 4096, 2800 / 2028, 1.99, ...far]) {
     const { ctx, strokes } = recording();
     paintConnector(ctx, { ...city, ...row }, texel);
-    const crossing = strokes.filter(s => !!s.dash.length === dashed &&
-      s.points.some(p => p[axis] <= cut) && s.points.some(p => p[axis] >= cut));
-    expect(crossing.length).toBeGreaterThan(0);
-    return crossing.map(({ style, alpha }) => {
-      if (typeof style === 'string') return alpha;
-      expect(style.axis).toEqual(fade);
-      expect(style.colors[1][0]).toBe(1);
-      return alpha * parseInt(style.colors[1][1].slice(-2), 16) / 255;
-    });
-  }
-  const neighbor = eastRows.find(row => row.name === next)!;
-  for (const dashed of [false, true]) {
-    const near = crossingOpacity({ name, bounds }, dashed);
-    const across = crossingOpacity(neighbor, dashed);
-    for (const alpha of [...near, ...across]) expect(alpha).toBeCloseTo(across[0]);
+    expect(strokes.some(s => s.dash.length)).toBe(true);
+    expect(strokes.some(s => !s.dash.length)).toBe(true);
+    for (const s of strokes) {
+      expect(s.alpha).toBe(1);
+      expect(typeof s.style).toBe('string');
+      const edge = Math.max(.35, texel * .85);
+      const gore = Math.max(.45, texel * .85);
+      expect(s.dash.length ? [Math.max(.24, texel * .65)] : [edge, gore]).toContain(s.width);
+    }
   }
 });
