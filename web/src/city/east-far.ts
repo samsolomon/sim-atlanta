@@ -94,6 +94,15 @@ const freedomCell = (area: PlaceholderAreaData['area'], side: 'north' | 'south',
 export function farGroundAt(data: Pick<FarData, 'area' | 'ground' | 'join'>, x: number, z: number) {
   const { area, ground } = data, b = area.bounds, { cols, rows, step } = area.ground;
   const c = Math.floor((x - b.minX) / step), x0 = b.minX + c * step;
+  if (area.brookwood && x >= 640 && x < 800 && z > b.maxZ-step && z <= b.maxZ) {
+    // The south triangle fans out from NW. Project the query back to its 5 m edge.
+    const v = (z-b.maxZ+step)/step;
+    if (x-x0 <= v*step) {
+      const t = (x0-640+(x-x0)/v)/5, k = Math.min(31,Math.floor(t));
+      const rim = area.brookwood[k] + (t-k)*(area.brookwood[k+1]-area.brookwood[k]);
+      return ((1-v)*ground[(rows-2)*cols+c] + v*rim)/10;
+    }
+  }
   for (const [side, r] of [['north', 0], ['south', rows - 2]] as const) {
     const z0 = b.minZ + r * step, z1 = Math.min(z0 + step, b.maxZ);
     if (z < z0 || z > z1 || !freedomCell(area, side, x0)) continue;
@@ -129,6 +138,18 @@ export function farGround({ area, ground, join }: FarGrid, zero = 323.8): THREE.
   for (let r = 0; r + 1 < rows; r++) for (let c = 0; c + 1 < cols; c++) {
     const p = r * cols + c;
     const x0 = b.minX + c * step;
+    if (area.brookwood && r === rows-2 && x0 >= 640 && x0 < 800) {
+      let prev = p + cols;
+      for (let x=x0+5; x<x0+step; x+=5) {
+        const next = (pos.length + extra.length)/3;
+        extra.push(x, area.brookwood[(x-640)/5]/10, b.maxZ);
+        extraUV.push((x-b.minX)/(b.maxX-b.minX), 0);
+        index.push(p, prev, next);
+        prev = next;
+      }
+      index.push(p, prev, p+cols+1, p, p+cols+1, p+1);
+      continue;
+    }
     if (join && r === 0) {
       // Keep the diagonal and the southern triangle. Fan the northern
       // triangle from its south-east corner to each 5 m cover segment.
@@ -312,11 +333,35 @@ export function farMasses(data: FarData, colors: Uint8Array, rail?: { city: Terr
       wall(at(m), dz(r), at(n), dz(r), bottom, bottom, top(m), top(n), skirt);
     }
   };
+  if (area.brookwood) {
+    // Zip 98 top segments to 14 along the straight plinth. This saves the
+    // 28 triangles spent on the ground. Keep the north panels together
+    // immediately before the side walls so a late rim can still drop them.
+    const z = dz(rows-1);
+    const point = (x:number, h:number) => vertex((x-area.ox)*10, h, z, 0, 0, -1, skirt);
+    const anchors = [-1000,-800,-680,-440,-80,240,440,560,640,720,760,880,1080,1400,1800];
+    let i = 0, base = point(b.minX,bottom), top = point(b.minX,ground[(rows-1)*cols]);
+    for (let x=b.minX; x<b.maxX;) {
+      const next = x + (x>=640 && x<800 ? 5 : step);
+      if (i+1 < anchors.length && x+next > anchors[i]+anchors[i+1]) {
+        const right = point(anchors[++i],bottom);
+        index.push(right,base,top);
+        base = right;
+      }
+      const h = next>=640 && next<=800 ? area.brookwood[(next-640)/5] :
+        ground[(rows-1)*cols+(next-b.minX)/step];
+      const end = point(next,h);
+      index.push(top,end,base);
+      top = end;
+      x = next;
+    }
+  }
   for (let c = 0; c + 1 < cols; c++) {
     const x = b.minX + c * step;
     const bore = nearBoulevard(x, step);
     if (freedomCell(area, 'north', x)) rimEdge(c, 0, true);
     else if (!(area.id === 'east-s10' && b.minZ === boulevardRim.z && bore)) edge(c, 0, c + 1, 0);
+    if (area.brookwood) continue;
     if (freedomCell(area, 'south', x)) rimEdge(c, rows - 1, false);
     else if (!(area.id === 'east-s9' && b.maxZ === boulevardRim.z && bore)) edge(c + 1, rows - 1, c, rows - 1);
   }
@@ -529,15 +574,16 @@ function fitRim(g: THREE.BufferGeometry, { area, ground }: FarGrid, join: Float3
     }
   }
   // The skirt ends with alternating west/east panels. Match their
-  // north tops, then keep just the south panel of each north/south pair.
+  // north tops, then drop the north panels. With the Brookwood fan these
+  // sit together after the south skirt. Older packets alternate N/S.
   const { vertices, indices } = g.userData.skirt;
   const side = vertices - 8*(rows-1);
   p.setY(side+2,join[0]);
   p.setY(side+7,join[join.length-1]);
   const ix = g.index!.array;
   const end = indices - 12*(rows-1);
-  let to = end - 12*(cols-1);
-  for (let from=to+6; from<end; from+=12) {
+  let to = end - (area.brookwood ? 6 : 12)*(cols-1);
+  for (let from=area.brookwood ? end : to+6; from<end; from+=12) {
     ix.copyWithin(to,from,from+6);
     to += 6;
   }

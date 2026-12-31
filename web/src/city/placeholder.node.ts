@@ -359,7 +359,23 @@ export async function bakePlaceholder() {
       lines.push(`${id}: ${meeting.length} bridge runs end at x ${x}; ${data.area.decks ?? 0} decks, ${data.area.deckVerts ?? 0} points`);
     }
     const eastFile = gzipSync(encodePlaceholder(east), { level: 9 });
-    const eastFar = [...east, areas.find(d => d.area.id === 'r16')!].map(data => ({ row: data.area.id, file: gzipSync(encodeEastFar(data, data.paint!), { level: 9 }) }));
+    // Only the coloured far packet needs Brookwood's supported boundary.
+    // The white board was encoded above. Keep its 40 m grid unchanged.
+    const west = areas.find(d => d.area.id === 'r16')!;
+    const station = mounted.get('brookwood-station')!;
+    const { cols, rows, step } = west.area.ground;
+    const { minX, maxX, maxZ } = west.area.bounds;
+    if (step !== 40 || minX !== -1000 || maxX !== 1800 || maxZ !== -5700)
+      throw Error('Recheck the Brookwood skirt for the new R16 layout');
+    const brookwood = Array.from({length:33}, (_,i) => {
+      const y = station.grid.sample(640 + 5*i, -5700);
+      if (y === null) throw Error('Missing Brookwood rim');
+      return Math.round(10 * (y - station.grid.manifest.vertical.sceneZeroNavd88M));
+    });
+    const r16 = { ...west, area: { ...west.area, brookwood }, ground: west.ground.slice() };
+    for (let x=640; x<=800; x+=step)
+      r16.ground[(rows-1)*cols+(x-minX)/step] = brookwood[(x-640)/5];
+    const eastFar = [...east, r16].map(data => ({ row: data.area.id, file: gzipSync(encodeEastFar(data, data.paint!), { level: 9 }) }));
     lines.push(`east far: ${eastFar.length} rows, ${(eastFar.reduce((s, r) => s + r.file.length, 0) / 1024).toFixed(0)} KiB gz`);
     // Past about 150 KB gz the coordinator decides before the file splits (east plan §2; msg 2026-12-06).
     lines.push(`east: ${east.length} rows, ${eastFile.length} bytes gz${eastFile.length > 150 * 1024 ? ' (OVER 150 KB: tell the coordinator before splitting)' : ''}`);
