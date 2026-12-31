@@ -10,8 +10,8 @@ camera follows north from Midtown at z = −6468 to Buckhead at z = −6532.
 | --- | --- | --- | --- |
 | Low, noon | [South](low-day-south.webp) | [Seam](low-day-seam.webp) | [North](low-day-north.webp) |
 | Low, 9 p.m. | [South](low-night-south.webp) | [Seam](low-night-seam.webp) | [North](low-night-north.webp) |
-| High, noon | [South](high-day-south.webp) | [Seam](high-day-seam.webp) | [North](high-day-north.webp) |
-| High, 9 p.m. | [South](high-night-south.webp) | [Seam](high-night-seam.webp) | [North](high-night-north.webp) |
+| High, noon | — | [Seam](high-day-seam.webp) | [North](high-day-north.webp) |
+| High, 9 p.m. | — | [Seam](high-night-seam.webp) | [North](high-night-north.webp) |
 
 [High follow clip](follow.mp4). Condensed from the daytime replay.
 

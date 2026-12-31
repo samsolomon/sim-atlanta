@@ -50,3 +50,56 @@ Three never matched an eligible road while inside the strip. Across the
 whole City footprint, 24 distinct buses were hidden at least once while
 reporting inside it. The raw service feed covers a larger territory and
 contributed 16,298 outside-footprint bus observations across the 121 polls.
+
+### Coverage by area
+
+Buckhead showed **425 of 765 fresh bus observations (55.6%)**, or **3.51 buses
+per poll** on average. The mounted Midtown comparison uses the same polls
+and the City footprint between z = −6500 and z = −1700. It showed
+**575 of 631 (91.1%)**, or **4.75 per poll**. City as a whole averaged
+**17.31 shown per poll**. These figures include positions held under the
+normal expiry rule and count repeated observations as they appeared to a
+polling viewer.
+
+The 373 successful Buckhead snaps moved a fix **5.53 m at the median** and
+**12.47 m at the 95th percentile**, with a **maximum of 18.84 m**. Measured
+to the chosen road centreline before the lane offset, the counts for
+0–<5, 5–<10, 10–<15, 15–<20 and 20–25 m were 167, 109, 87, 10 and 0.
+City-wide the corresponding counts were 1,014, 640, 204, 63 and 41
+across 1,962 snaps, with a median of 4.81 m and 95th percentile of 15.41 m.
+
+### Buckhead vehicles hidden at least once
+
+Shown share uses fresh polls with that vehicle reporting inside Buckhead.
+Distances span the hidden polls and use the nearest centreline in the
+existing strip road archive. That archive covers fewer streets than the
+painted map, so these are distances to the archived roads. Where the local
+Lenox OSM extract supplies a closer road, representative distances to it
+are listed separately. Station causes are inferred from the staged GTFS
+station and bay coordinates. GPS error is unconfirmed.
+
+| Bus | Shown | Nearest archived road on hidden polls | Evidence for the miss |
+| --- | ---: | --- | --- |
+| 2306 | 11/13 (84.6%) | Piedmont Road NE, 194 m | Lindbergh Center station access |
+| 2309 | 11/33 (33.3%) | Piedmont Road NE, 210–238 m | Lindbergh Center bay area |
+| 2365 | 32/59 (54.2%) | Piedmont Road NE, 187–200 m | Lindbergh Center bay area |
+| 2388 | 21/24 (87.5%) | Lenox Road, 30–34 m | Missing East Paces Ferry Road NE segment. A representative fix is 9 m from its OSM centreline |
+| 2417 | 0/7 (0%) | Piedmont Road NE, 222 m | Lindbergh Center bay area |
+| 3618 | 28/29 (96.6%) | Piedmont Road NE, 180 m | Lindbergh Center station access |
+| 3635 | 0/64 (0%) | Lenox Road, 96–147 m | Off the archived Lenox network. Representative fixes are 50–163 m from the nearest mapped service road in the local extract. Exact cause unresolved |
+| 3646 | 0/8 (0%) | Lenox Road, 71–169 m, and Roxboro Road, 274 m | Near Lenox Station for six polls, with a representative fix 41 m from a mapped service road. Two farther Roxboro-area misses remain unresolved |
+| 3647 | 10/14 (71.4%) | Piedmont Road NE, 168–220 m | Lindbergh Center bay area |
+| 3682 | 36/60 (60.0%) | Piedmont Road NE, 201–207 m | Lindbergh Center bay area |
+| 3690 | 47/53 (88.7%) | Lenox Road, 38–47 m, and Peachtree Road NE, 21 m | Four Lenox misses near the missing East Paces Ferry segment, with a representative fix 2 m from its OSM centreline. Two Peachtree misses were within 25 m of the archived centreline, and the replay did not establish why they failed the match |
+| 3706 | 19/45 (42.2%) | Piedmont Road NE, 45–239 m | Reports cluster around the Lindbergh Center access and bays |
+| 3739 | 18/49 (36.7%) | Piedmont Road NE, 177–251 m | Lindbergh Center bay area |
+| 4612 | 20/74 (27.0%) | Piedmont Road NE, 189–248 m | Lindbergh Center bay area |
+| 4636 | 59/69 (85.5%) | Lenox Road, 55–175 m | Missing East Paces Ferry Road NE or its station access. A representative fix is 5 m from East Paces Ferry and 6 m from a service road |
+| 4716 | 16/67 (23.9%) | Piedmont Road NE, 200–247 m | Lindbergh Center bay area |
+
+**Course addition to verify:** East Paces Ferry Road NE by Lenox Station.
+The local OSM extract contains the street and the traffic rejection list
+shows that its local segments were left out of the archive used for bus
+courses. This docs-only pass records it as the first candidate. A runtime
+course addition needs the matched street geometry and drawn-surface check.
+The 25 m guard stays unchanged.
