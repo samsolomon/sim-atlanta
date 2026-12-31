@@ -1602,7 +1602,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   if (traffic) scene.add(traffic.group);
   const reducedPeople = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const parkPeople = perfOverrides.parksOff ? undefined : new ParkPeople(low, reducedPeople);
-  let stripPeopleLoading = false;
+  let stripPeopleLoad: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
   const figures = terrain && travellers.length ? new StreetFigures(travellers, onSlab(grid!.manifest, terrain.groundAt), low,
     midtown ? (x,z) => mosaic?.areas.get('midtown-upper')?.groundAt(x,z) ?? null : undefined, parkPeople, __CITY_STRIP__ && !!bridge) : undefined;
   if (figures) scene.add(figures.group);
@@ -3549,13 +3549,20 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     watchCamera(camera.position, controls.target, camera.quaternion);
     treeDetail();
-    if (__CITY_STRIP__ && bridge?.ready && figures && !stripPeopleLoading && controls.target.z < bridge.mask[3] + 600) {
-      stripPeopleLoading = true;
-      void import('./tiles/strip-people').then(({ StripPeople }) => {
-        if (!cityDisposed && !options.signal?.aborted) figures.setStrip(new StripPeople(bridge, low, reducedPeople));
-      }).catch(error => {
-        if (!cityDisposed && !options.signal?.aborted) console.warn('City: strip people unavailable', error);
-      });
+    if (__CITY_STRIP__ && bridge?.ready && figures) {
+      const nearStrip = controls.target.z < bridge.mask[3] + 600;
+      if (!nearStrip && stripPeopleLoad === 'failed') stripPeopleLoad = 'idle';
+      if (nearStrip && stripPeopleLoad === 'idle') {
+        stripPeopleLoad = 'loading';
+        void import('./tiles/strip-people').then(({ StripPeople }) => {
+          if (cityDisposed || options.signal?.aborted) return;
+          figures.setStrip(new StripPeople(bridge, low, reducedPeople));
+          stripPeopleLoad = 'ready';
+        }).catch(error => {
+          stripPeopleLoad = 'failed';
+          if (!cityDisposed && !options.signal?.aborted) console.warn('City: strip people unavailable', error);
+        });
+      }
     }
     parkPeople?.setSky(atm);
     figures?.update(sceneTime, camera, container.clientHeight, atm, states);

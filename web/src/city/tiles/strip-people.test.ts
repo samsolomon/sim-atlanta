@@ -38,6 +38,8 @@ it('clears platform people when rail service stops and all people when the strip
   expect(stopped).toEqual(heights([]));
   railAreas.clear();
   expect(heights([{ routeId: 'marta:route:RED' } as TrainState])).toEqual([]);
+  railAreas.set('sharp', {});
+  expect(heights([{ routeId: 'marta:route:RED' } as TrainState])).toEqual(active);
   bridge.ready = false;
-  expect(heights([])).toEqual([]);
+  expect(heights([{ routeId: 'marta:route:RED' } as TrainState])).toEqual([]);
 });
