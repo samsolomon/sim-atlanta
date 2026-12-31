@@ -21,7 +21,7 @@ async function withPage(run: (p: {
   until(what: string, test: () => Promise<boolean>, ms?: number): Promise<void>;
   type(text: string): Promise<void>;
   key(key: string, modifiers?: number): Promise<void>;
-}) => Promise<void>) {
+}) => Promise<void>, query = '?view=map&clean') {
   process.env.CHROME = chrome;
   const helper = new URL('../../scripts/chrome-cdp.mjs', import.meta.url).href;
   const { launchChrome } = await import(/* @vite-ignore */ helper) as { launchChrome: Launch };
@@ -56,7 +56,7 @@ async function withPage(run: (p: {
     };
     const type = async (text: string) => { await send('Input.insertText', { text }); await sleep(150); };
     await send('Page.enable');
-    await send('Page.navigate', { url: server.resolvedUrls!.local[0] + '?view=map&clean' });
+    await send('Page.navigate', { url: server.resolvedUrls!.local[0] + query });
     await until('the search field', () => read<boolean>(`!!document.querySelector('.a2-appbar input[type=search]')`));
     await sleep(1000);
     await run({ send, read, until, type, key });
@@ -149,3 +149,24 @@ it.skipIf(!chrome || !staged)('the phone sheet works from the keyboard', async (
     expect(await now()).toMatchObject({ open: false, focus: 'Search Atlanta' });
   });
 }, 90_000);
+
+it.skipIf(!chrome || !staged || !existsSync('public/data/scene/downtown/scene.json'))('City station search shows the served lines and closes without Follow', async () => {
+  await withPage(async ({ send, read, until, type, key }) => {
+    await until('City', () => read<boolean>('!!window.__diorama'), 60_000);
+    for (const [width, height] of [[1100, 800], [384, 692]]) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+      await sleep(300);
+      await key('k', 2);
+      await read("document.querySelector('input[type=search]').select()");
+      await type('five points');
+      await read(`[...document.querySelectorAll('.a2-results [role=option]')].find(el => el.querySelector('span').textContent === 'Five Points').click()`);
+      await until('station card', () => read<boolean>(`document.querySelector('.a2-selection #card-content h2')?.textContent === 'Five Points'`));
+      expect(await read("document.querySelector('#card-content .sub').textContent")).toBe('Blue · Gold · Green · Red');
+      expect(await read("document.querySelector('#train-follow').hidden")).toBe(true);
+      await sleep(1800);
+      expect(await read("document.querySelector('#card-content').scrollWidth <= document.querySelector('#card-content').clientWidth")).toBe(true);
+      await read("document.querySelector('.a2-selection .close').click()");
+      await until('dismissed', () => read<boolean>("!document.querySelector('.a2-selection')"));
+    }
+  }, '?view=city&clean&q=low&weather=clear&t=2026-12-29T14:00:00-05:00&cam=0,0,0,50,450');
+}, 100_000);

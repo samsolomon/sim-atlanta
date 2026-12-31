@@ -1,4 +1,4 @@
-import type { LiveBus, CrossingProps, Route, Stop, Tier, TrackArcProps, TrainState, VehicleType } from '../model/types';
+import type { TimetableFile, LiveBus, CrossingProps, Route, Stop, Tier, TrackArcProps, TrainState, VehicleType } from '../model/types';
 import { MODE_COLOR, routeColor } from './layers';
 import { RESERVE_DELAY_MS } from '../live/motion';
 import { projectionText } from '../ui/status';
@@ -26,6 +26,26 @@ const OWNERS: Record<string, string> = { NS: 'Norfolk Southern', CSXT: 'CSX', GF
 
 /** "RED SOUTHBOUND TO AIRPORT STATION" → "Airport"; "Lakewood-Ft Mcpherson Station" → "Lakewood-Ft Mcpherson". */
 export const place = (s: string) => titleCase(s.replace(/^.*\bto\s+/i, '').replace(/\s+station\b.*$/i, ''));
+
+export function stationLabel(stop: Stop) {
+  return place(stop.name) + (stop.id.startsWith('amtrak:') ? ' (Amtrak)' : '');
+}
+
+/** Search keeps one result per name. Include the other platforms at this station, even
+ * when separate directions and lines use different stop IDs (four at Five Points). */
+export function stationCard(hit: Pick<Stop, 'name' | 'lon' | 'lat'>, stops: Stop[], routes: Route[], timetable: TimetableFile) {
+  const platforms = new Set(stops.filter(s => stationLabel(s) === hit.name &&
+    Math.hypot((s.lon - hit.lon) * 92600, (s.lat - hit.lat) * 111200) < 250).map(s => s.id));
+  const served = new Set<string>();
+  for (const table of timetable.timetables) {
+    for (const pattern of table.patterns) {
+      if (pattern.stops.some(id => platforms.has(id))) served.add(pattern.routeId);
+    }
+  }
+  const lines = routes.filter(r => served.has(r.id)).map(r => titleCase(r.longName || r.shortName)).sort();
+  return `<h2>${esc(hit.name)}</h2>
+    <p class="sub">${lines.length ? esc(lines.join(' · ')) : 'Station'}</p>`;
+}
 
 const turnbackTitle = (station: string) => `Turning back at ${place(station)}`;
 const turnbackEstimate = 'Estimated movement between timetable trips';
