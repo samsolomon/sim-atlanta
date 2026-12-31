@@ -254,10 +254,10 @@ it('pools light under each Buckhead lamp with darker paving between', () => {
     // Match each lit corner to its place along the platform.
     const at = lamps.flatMap(l => [0, 1, 2, 3].map(k => frames.buckhead.local(position[3 * (l.first + k)], position[3 * (l.first + k) + 2])[0]));
     const near = (u: number) => Math.max(...gains.filter((_, i) => Math.abs(at[i] - u) < .35));
-    expect(Math.max(...gains)).toBeLessThanOrEqual(2.1);
+    expect(Math.max(...gains)).toBeLessThanOrEqual(1.6);
     for (const [i, l] of lights.entries()) {
-      expect(near(l)).toBeGreaterThan(1.9);
-      if (i) expect(near((l + lights[i - 1]) / 2)).toBeLessThan(near(l) / 3);
+      expect(near(l)).toBeCloseTo(1.6);
+      if (i) expect(near((l + lights[i - 1]) / 2)).toBeLessThan(near(l) * .4);
     }
   }
 });
