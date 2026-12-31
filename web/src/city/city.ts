@@ -503,10 +503,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (way && prepared.line?.prepareConnection) {
         const attach = yield* prepared.line.prepareConnection(way, options.stopDistances);
         northLines.set(area, { ...prepared, way, attach });
-      } else {
-        if (__CITY_STRIP__ && bridge && prepared.line?.prepareFar) yield* prepared.line.prepareFar();
-        northLines.set(area, prepared);
-      }
+      } else northLines.set(area, prepared);
     })();
   }
   // Streaming (on unless ?stream=0, city/stream/mode.ts) also loads the south band's rows (row 1,
@@ -3143,7 +3140,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     readTurnbacks ??= options.terminalTurnbacks?.(LINDBERGH);
     if (readTurnbacks) return northLine.turnbacks(readTurnbacks(now));
   } : undefined;
-  function locate(v: Followed, states: ReturnType<typeof options.trains>): Fix | null {
+  function locate(v: Followed, states: ReturnType<typeof options.trains>): (Fix & { cabBeyondStation?: boolean }) | null {
     if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && v.id === 'study-train')
       return (window as Window & { simulatedFix?: Fix }).simulatedFix ?? null;
     if (__CITY_STRIP__ && v.kind==='yard') {
@@ -3181,6 +3178,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const aim = [...places].sort((a, b) => a[0] - b[0]).flatMap(([, c]) => c ?? []);
       return { id: t.id, pathId: t.pathId, tier: t.s.tier, routeId: t.routeId, heading: t.heading, turnback: t.turnback, x, z, cars,
         ...(aim.length && { aim }),
+        ...(__CITY_STRIP__ && bridge && !bridge.way && northLine?.cabBeyondStation?.(t) && { cabBeyondStation:true }),
         hidden: __CITY_STRIP__ && bridge?.way && northLine && !cars.length &&
           inNorthBore(northLine.cars(),t.id,bridge.way.clipZ) ? 'underground' : trainHidden(trainRail, t.routeId, t.pathId, t.s.value, gx, gz) };
     }
@@ -3383,7 +3381,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     trains.xrayId = xray?.kind === 'train' ? xray.id : null;
     trains.followId = options.follow?.vehicle?.kind === 'train' ? options.follow.vehicle.id : null;
-    if (__CITY_STRIP__ && bridge && !bridge.way) northLine?.showFar?.(!!eastFar?.shows('r16'));
     trains.update(states, atm.dark);
     trains.surfaceCars += northLine?.(states, atm.dark) ?? 0;
     trains.surfaceCars += streetcar.update(states, atm.dark);
@@ -3419,7 +3416,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     let followBounds: typeof trainBounds | ((p: { x: number; z: number }) => boolean) = trainBounds;
     const stripTrain = __CITY_STRIP__ && openingStrip && followed?.kind === 'train' &&
       (fix?.routeId === 'marta:route:RED' || fix?.routeId === 'marta:route:GOLD');
-    const r16Mounted = mosaic?.areas.has('r16') || (__CITY_STRIP__ && stripTrain && eastFar?.shows('r16'));
+    const r16Mounted = mosaic?.areas.has('r16') || (__CITY_STRIP__ && stripTrain && bridge?.way && eastFar?.shows('r16'));
     const r16Unavailable = __CITY_STRIP__ && !!stripTrain && !!eastFar?.unavailable?.('r16');
     const waitForStrip = __CITY_STRIP__ && fix && (stripTrain
       ? openingStrip!.holdTrain(fix, controls.target, {
@@ -3427,7 +3424,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
           bounds: square?.boardBounds.r16, ensure: mosaic?.ensureWest,
         }, followHold, followWall, sceneTime)
       : openingStrip?.holdFollow(fix));
-    if (fix && mosaic && (!waitForStrip || (__CITY_STRIP__ && stripTrain && bridge?.ready))) {
+    // A detailed R16 arrival can release Brookwood before strip publication.
+    if (fix && mosaic && (!waitForStrip || (__CITY_STRIP__ && stripTrain && bridge && (bridge.ready || fix.z >= bridge.mask[3])))) {
       mosaic.seek(fix);
       approachMosaic(fix.x, fix.z);
       // Per mounted area, so a failed row counts as off the board. A row still on its way to the
@@ -3439,7 +3437,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         const mounted = followBounds;
         // The hold above owns a deferred row. After it releases, only
         // resident or genuinely pending ground keeps a trip on the board.
-        followBounds = p => mounted(p) || stripCamera.contains(p) || !!onFarR16(p.x, p.z);
+        followBounds = p => mounted(p) || stripCamera.contains(p) || ((!stripTrain || !!bridge?.way) && !!onFarR16(p.x, p.z));
       }
     } else if (fix && previewEast) {
       approachEast(fix.x, fix.z);

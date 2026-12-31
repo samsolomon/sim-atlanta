@@ -1,20 +1,21 @@
 import { BoxGeometry, BufferAttribute, Group, Mesh, MeshBasicMaterial } from 'three';
 import { expect, it } from 'vitest';
 import { sceneToLonLat } from '../../core/places';
-import { runSync } from '../../core/slice';
+import { FollowHold } from '../follow-hold';
+import { StripOpening } from './opening';
 import type { RoutesFile, TrainState } from '../../model/types';
 import type { TransportRun } from '../../terrain/transport-data';
 import { Line, type P2 } from '../../vignette/geom';
 import axes from '../fixtures/north-axes-study.json';
 import rows from '../fixtures/midtown-rail.json';
 import { createNorthLine, northLineTracks } from '../midtown-marta-rail';
-import { drawnCar, leadFirst } from '../vehicle-follow';
+import { VehicleFollow, leadFirst } from '../vehicle-follow';
 
 const origin = { lon:-84.3916, lat:33.7539 };
 const station = northLineTracks(rows['brookwood-station'] as TransportRun[], -5700);
 const west = northLineTracks(axes.map(a => ({ name:a.name, pts:a.pts as P2[] })), -6500);
 
-it.each([0, 1])('keeps six cars and the lead aim across far/detail swaps on side %i', side => {
+it.each([0, 1])('clips the consist at Brookwood and waits for track independently of visible car count on side %i', side => {
   const pts = [...station[side].pts, ...west[side].pts.slice(1)];
   const line = new Line(side ? pts : pts.reverse());
   const routeId = 'marta:route:GOLD';
@@ -24,30 +25,48 @@ it.each([0, 1])('keeps six cars and the lead aim across far/detail swaps on side
   const rails = new BoxGeometry();
   rails.setAttribute('color', new BufferAttribute(new Float32Array(rails.getAttribute('position').count * 3), 3));
   const mesh = new Mesh(rails, new MeshBasicMaterial());
-  const positions = () => [0, 45, 150, 500].map(offset => {
+  const gate = new StripOpening({ ready:false, mask:[-1000,-11300,3500,-6500],
+    prepare:() => new Promise<void>(()=>{}) }, ()=>{}, ()=>{});
+  const hold = new FollowHold(), follow = new VehicleFollow();
+  const bounds = { minX:-1000, maxX:1800, minZ:-6500, maxZ:-5700 };
+  const awaiting = { active:true, ready:false, unavailable:false, bounds };
+  const train = { kind:'train', id:'train', pathId:path.id, tier:'scheduled' } as const;
+  follow.start(train);
+  const sample = (offset:number) => {
     const value = side ? station[side].length + offset : west[side].length - offset;
-    north([{ id:'train', pathId:path.id, routeId, s:{ value, tier:'scheduled' }, lengthM:{ value:138 } } as TrainState], 0);
-    const cars = north.cars();
-    expect(cars).toHaveLength(6);
-    const lead = cars.find(c => c.userData.consistIndex === 0)!;
-    const aimed = leadFirst(cars);
-    expect(aimed[0]).toEqual(drawnCar(lead));
-    return aimed;
-  });
+    const t = { ...train, routeId, s:{ value, tier:'scheduled' }, lengthM:{ value:138 } } as TrainState;
+    north([t], 0);
+    const cars = leadFirst(north.cars());
+    const {x,z} = line.at(value);
+    return { ...train, routeId, x, z, cars, aim:cars, hidden:null, cabBeyondStation:north.cabBeyondStation!(t) };
+  };
   try {
-    runSync(north.prepareFar!());
-    expect(north.bounds!.minZ).toBe(-5700);
-    north.showFar!(true);
-    const far = positions();
+    const camera = { x:880, z:-5695 };
+    const counts = new Set<number>();
+    for (let offset=-140; offset<=140; offset+=2) {
+      const fix = sample(offset);
+      counts.add(fix.cars.length);
+      expect(north.bounds!.minZ).toBe(-5700);
+      for (const car of fix.cars) if (car.z < -5700) expect(car.shown).toBeLessThan(1);
+      // Front centre is 59.5 m ahead, before, during and after clipping.
+      const wait = gate.holdTrain(fix, camera, awaiting, hold, 1000, 1000);
+      expect(wait).toBe(side ? offset > -59.5 : offset > 59.5);
+    }
+    expect([...counts].sort()).toEqual([0,1,2,3,4,5,6]);
+    const delayed = sample(150);
+    expect(delayed.cars).toHaveLength(0);
+    expect(gate.holdTrain(delayed, camera, awaiting, hold, 2000, 2000)).toBe(true);
     north.extend(mesh);
-    north.showFar!(false);
-    expect(positions()).toEqual(far);
+    const mounted = sample(150);
+    expect(mounted.cars).toHaveLength(6);
+    expect(mounted.cabBeyondStation).toBe(false);
+    expect(gate.holdTrain(mounted, camera, {...awaiting,ready:true}, hold, 2100, 2100)).toBe(false);
+    const next = hold.frame(camera,mounted.cars[0],2100,2100,false,false,follow)!;
+    expect(Math.hypot(next.x-camera.x,next.z-camera.z)).toBeCloseTo(.0456,4);
     north.retract();
-    north.showFar!(true);
-    expect(positions()).toEqual(far);
-    north.showFar!(false);
-    expect(north.bounds!.minZ).toBe(-5700);
+    expect(sample(150).cars).toHaveLength(0);
   } finally {
+    gate.dispose();
     north.dispose();
     rails.dispose();
     mesh.material.dispose();

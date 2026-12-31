@@ -39,7 +39,10 @@ export class StripOpening {
     return active && inside && !ready && !failed && !this.disposed && !this.owner?.aborted;
   }
   holdFollow(point:Point, active = true) {
-    if (!this.canHold(active, this.contains(point.x,point.z), this.host.ready, this.failed)) return false;
+    return this.waitForCover(active, this.contains(point.x,point.z));
+  }
+  private waitForCover(active:boolean, inside:boolean) {
+    if (!this.canHold(active, inside, this.host.ready, this.failed)) return false;
     this.cancel();
     void this.start();
     return true;
@@ -49,7 +52,7 @@ export class StripOpening {
   // The camera can still be in Buckhead, where the strip owns the detail
   // ticket. Request the backing directly rather than waiting for a pan to
   // release that ticket. Keep seeking the train even across a whole row.
-  holdTrain(point: Point & { aim?: readonly Point[] }, camera: Point, west: TrainHoldState,
+  holdTrain(point: Point & { aim?: readonly Point[]; cabBeyondStation?: boolean }, camera: Point, west: TrainHoldState,
       hold: FollowHold, now: number, sim: number) {
     const seam = this.host.mask[3];
     // A six-car train's lead enters R16 about 60 m before its centre.
@@ -61,7 +64,11 @@ export class StripOpening {
     const requestWest = this.host.ready && camera.z < seam &&
       this.canHold(west.active, inside, west.ready, west.unavailable) && west.ensure;
     if (west.ready || west.unavailable) this.retryAfter = 0;
-    if (!this.holdFollow(point, west.active) && !requestWest) return false;
+    // Bare far terrain is not a railway. Either the detailed R16 row
+    // or the published through line can provide the missing track.
+    const needsTrack = !!point.cabBeyondStation && !west.ready && !!r &&
+      point.z >= r.minZ && point.x >= r.minX && point.x <= r.maxX;
+    if (!this.waitForCover(west.active, needsTrack || this.contains(point.x,point.z)) && !requestWest) return false;
     if (requestWest && !this.returning && now >= this.retryAfter) {
       // A failed backing has its own retry policy. Avoid a promise per
       // frame while it is unavailable, but recover if a loaded row drops.

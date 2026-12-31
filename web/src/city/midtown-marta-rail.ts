@@ -377,8 +377,6 @@ export function* createNorthLineSteps(
     }, origin);
     return (mounted: boolean) => {
       if (through) return;
-      if (farActive) retract();
-      mountFar = undefined;
       turnback = nextTurnback;
       through=way;
       cuts = nextCuts;
@@ -410,7 +408,7 @@ export function* createNorthLineSteps(
     };
   }
   // Keep the live line at the Station until City publishes the whole row.
-  function* prepareExtension(addedRails: THREE.Mesh | null) {
+  function* prepareExtension(addedRails: THREE.Mesh) {
     if (through) return () => through!.setR16(true);
     const continuation = northLineTracks(axes.map(run => ({ name: run.name, pts: run.pts.map(([x, z]): P2 => [x, z]) })), -6500);
     if (continuation.length !== lines.length) return;
@@ -425,19 +423,11 @@ export function* createNorthLineSteps(
     for (const [id, run] of stationPaths) {
       if (!nextPaths.has(id)) nextPaths.set(id, { ...run, line: joined[lines.indexOf(run.line)] });
     }
-    // The far ground has no detailed rail mesh. It uses the very same
-    // joined paths, clipping and bed profile, without the wheel contacts.
     const nextTops = new RailTops();
-    if (!(__CITY_STRIP__ || import.meta.env.MODE === 'test') || addedRails) {
-      yield* nextTops.addSteps(guideway, '#a69b8c');
-      yield* nextTops.addSteps(addedRails!, '#c0b7a9');
-    }
+    yield* nextTops.addSteps(guideway, '#a69b8c');
+    yield* nextTops.addSteps(addedRails, '#c0b7a9');
     return () => {
       if (through) { through.setR16(true); return; }
-      if (__CITY_STRIP__ || import.meta.env.MODE === 'test') {
-        if (farActive) retract();
-        farActive = !addedRails;
-      }
       tops = nextTops;
       joined.forEach((line, i) => {
         const clip = planes.get(lines[i])!;
@@ -460,18 +450,6 @@ export function* createNorthLineSteps(
       };
     };
   }
-  // Slice the GTFS projection with Brookwood, never in the render loop.
-  // A connected strip already owns both forms and takes precedence.
-  let farActive = false;
-  let mountFar: (() => void) | undefined;
-  function* prepareFar() {
-    mountFar = yield* prepareExtension(null);
-  }
-  function showFar(visible: boolean) {
-    if (through) return;
-    if (visible && current === lines) mountFar?.();
-    else if (!visible && farActive) retract();
-  }
   function extend(addedRails: THREE.Mesh) {
     runSync(prepareExtension(addedRails))?.();
   }
@@ -482,7 +460,6 @@ export function* createNorthLineSteps(
   function retract() {
     if (through) { through.setR16(false); return; }
     if (current === lines) return;
-    if (__CITY_STRIP__ || import.meta.env.MODE === 'test') farActive = false;
     for (const line of current) planes.delete(line);
     for (const line of lines) planes.get(line)![1].constant = 5700;
     Object.assign(bounds, stationBounds);
@@ -657,8 +634,19 @@ export function* createNorthLineSteps(
   // `height` takes the current lines (joined once the row north extends them): map the originals.
   let current: Line[] = lines;
   const mouth = { lines, y: (line: Line, s: number) => height(current[lines.indexOf(line)] ?? line, s) };
+  // The leading car can leave Brookwood 59.5 m before a six-car
+  // train's centre. Use the same path stationing as update, even when
+  // the last visible mesh is a trailing car or the entire set is gone.
+  function cabBeyondStation(t: TrainState) {
+    if (current !== lines) return false;
+    const run = stationPaths.get(t.pathId);
+    if (!run || run.route !== t.routeId) return false;
+    const n = Math.max(1, Math.round(t.lengthM.value / CAR_LENGTH));
+    const cab = t.s.value + (n - 1) / 2 * (CAR_LENGTH + CAR_GAP);
+    return run.dir > 0 ? cab >= run.points.at(-1)!.s : cab < run.points[0].s;
+  }
   const api = Object.assign(update, { branchCuts: () => cuts, getBatches: () => batches, turnbacks: (days: TurnbackDay[]) => turnback?.sample(days), connect,
-    ...(__CITY_STRIP__ || import.meta.env.MODE === 'test' ? { prepareConnection, prepareFar, showFar } : {}),
+    ...(__CITY_STRIP__ || import.meta.env.MODE === 'test' ? { prepareConnection, cabBeyondStation } : {}),
     extend, prepareExtension, retract, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
   return api;
 }
