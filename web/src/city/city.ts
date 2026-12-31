@@ -3420,9 +3420,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const stripTrain = __CITY_STRIP__ && openingStrip && followed?.kind === 'train' &&
       (fix?.routeId === 'marta:route:RED' || fix?.routeId === 'marta:route:GOLD');
     const r16Mounted = mosaic?.areas.has('r16') || (__CITY_STRIP__ && stripTrain && eastFar?.shows('r16'));
+    const r16Unavailable = __CITY_STRIP__ && !!stripTrain && !!eastFar?.unavailable?.('r16');
     const waitForStrip = __CITY_STRIP__ && fix && (stripTrain
-      ? openingStrip!.holdTrain(fix, controls.target, !!r16Mounted,
-          mosaic?.ensureWest, followHold, followWall, sceneTime)
+      ? openingStrip!.holdTrain(fix, controls.target, {
+          active: !!options.follow?.active, ready: !!r16Mounted, unavailable: r16Unavailable,
+          bounds: square?.boardBounds.r16, ensure: mosaic?.ensureWest,
+        }, followHold, followWall, sceneTime)
       : openingStrip?.holdFollow(fix));
     if (fix && mosaic && (!waitForStrip || (__CITY_STRIP__ && stripTrain && bridge?.ready))) {
       mosaic.seek(fix);
@@ -3434,10 +3437,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         mosaic.pending(p, options.follow?.framingRequested);
       if (__CITY_STRIP__ && stripCamera) {
         const mounted = followBounds;
-        // Keep the lead as the aim through the seam even if the detail
-        // ticket is deferred. FollowHold still requires real camera ground.
-        followBounds = p => mounted(p) || stripCamera.contains(p) || !!onFarR16(p.x, p.z) ||
-          (!!stripTrain && !!bridge?.way && inR16(p));
+        // The hold above owns a deferred row. After it releases, only
+        // resident or genuinely pending ground keeps a trip on the board.
+        followBounds = p => mounted(p) || stripCamera.contains(p) || !!onFarR16(p.x, p.z);
       }
     } else if (fix && previewEast) {
       approachEast(fix.x, fix.z);

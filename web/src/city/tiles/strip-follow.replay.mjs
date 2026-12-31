@@ -95,7 +95,8 @@ async function run(browser,tier,south,edge,slow) {
         count:cars.length,lead:lead?.position.toArray(),blocked:!!window.blocked});
       if(t>=${release}&&!window.released){
         window.released=true;
-        (window.releaseRow??window.releaseStrip)();
+        window.releaseRow?.();
+        window.releaseStrip?.();
       }
       if(t<${end}) requestAnimationFrame(frame);else window.finished=true;
     }
@@ -105,9 +106,11 @@ async function run(browser,tier,south,edge,slow) {
   const rows = await evaluate('window.samples');
   const summary = measure(rows);
   const errors = logs.filter(l=>l.startsWith('EXCEPTION')||l.includes('Strip road needs'));
+  if (!rows.at(-1)?.ready) errors.push('Strip did not publish');
+  if (block && !rows.some(r=>r.blocked)) errors.push('R16 request never intercepted');
   writeFileSync(resolve(report,label+'.json'),JSON.stringify({label,summary,errors,rows}));
   console.log(label,summary,errors);
-  if (errors.length || !rows.length || (block && !rows.some(r=>r.blocked))) process.exitCode=1;
+  if (errors.length) process.exitCode=1;
 }
 
 try {

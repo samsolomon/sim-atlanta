@@ -35,3 +35,20 @@ A lost trip or a missing crossing invalidates a small displacement result.
 
 Browser traces, matched images, Mac browser suite, performance budgets and
 visitor strip-off comparison remain open. No release or switch change.
+
+## Review follow-up
+
+Both directions now share one condition for waiting. Follow must be active
+and still need a row that is neither resident nor failed. Southbound uses
+the cab and the actual R16 bounds, excluding Brookwood at z −5700. A missing
+backing request also returns control to ordinary Follow. The strip no longer
+treats all of R16 as a valid aim after the wait ends. All 42 focused tests
+passed. Reinstating the old southbound predicate failed seven cases.
+
+The replay now releases both gates and fails on a missing publication.
+After the phone gate check the cab and wheelsets close up on Brookwood just
+south of z −5700 as far R16 shows and hides. Also follow
+`marta:trip:11-48960-20261229` before strip publication from
+`/?view=city&clean&east=1&weather=clear&t=2026-12-29T14:01:37-05:00&cam=490,-3025,0,55,360`.
+Far uses the bed fallback for wheel contacts. A shape or height change
+remains a visual risk until those checks run.

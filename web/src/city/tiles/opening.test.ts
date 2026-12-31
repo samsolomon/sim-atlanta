@@ -14,6 +14,7 @@ function fixture(owner?:AbortSignal) {
   const gate = new StripOpening(host,note,publish,owner);
   return {gate,host,note,publish,finish:()=>release()};
 }
+const backing = { active:true, ready:false, unavailable:false, bounds:{ minX:-1000, maxX:1800, minZ:-6500, maxZ:-5700 } };
 const north = {x:200,z:-9300};
 
 it('does no background work until revealed and within 3 km, then never replays a drag',async()=>{
@@ -141,7 +142,7 @@ it.each([
   const train = { kind:'train', id:'gold', pathId:'north', tier:'scheduled' } as const;
   follow.start(train);
   const sample = (t: number, point: typeof camera, westReady: boolean) => {
-    if (gate.holdTrain(point, camera, westReady, west, hold, t, t)) return;
+    if (gate.holdTrain(point, camera, { ...backing, ready:westReady, ensure:west }, hold, t, t)) return;
     const fix = { ...train, ...point, cars:[point], hidden:null };
     const preset = follow.framingRequested;
     const aim = follow.frame(fix, p => p.z < -6500 ? host.ready : westReady, t, false, camera);
@@ -166,9 +167,9 @@ it('releases a failed strip at the mounted edge without a late camera move', asy
   const hold = new FollowHold();
   const camera = { x:1400, z:-6492 };
   host.prepare.mockRejectedValueOnce(Error('failed'));
-  expect(gate.holdTrain(north, camera, true, undefined, hold, 0, 0)).toBe(true);
+  expect(gate.holdTrain(north, camera, { ...backing, ready:true }, hold, 0, 0)).toBe(true);
   expect(await gate.start()).toBe(false);
-  expect(gate.holdTrain(north, camera, true, undefined, hold, 100, 100)).toBe(false);
+  expect(gate.holdTrain(north, camera, { ...backing, ready:true }, hold, 100, 100)).toBe(false);
   expect(camera.z).toBe(-6492);
 });
 
@@ -178,6 +179,42 @@ it('requests the backing as soon as the southbound cab crosses, before the centr
   const camera = { x:1400, z:-6509 };
   const train = { x:1400, z:-6550, aim:[{ x:1400, z:-6491 }] };
   const west = vi.fn(async () => {});
-  expect(gate.holdTrain(train, camera, false, west, new FollowHold(), 0, 0)).toBe(true);
+  expect(gate.holdTrain(train, camera, { ...backing, ensure:west }, new FollowHold(), 0, 0)).toBe(true);
   expect(west).toHaveBeenCalledOnce();
+});
+
+it.each([{x:565,z:-3965}, {x:1801,z:-6200}, {x:1400,z:-5700}])(
+  'does not block a new Follow outside R16 at %o', lead => {
+    const { gate, host } = fixture();
+    host.ready = true;
+    const ensure = vi.fn(async () => {});
+    const camera = { x:1400, z:-8000 };
+    expect(gate.holdTrain(lead, camera, { ...backing, ensure }, new FollowHold(), 0, 0)).toBe(false);
+    expect(ensure).not.toHaveBeenCalled();
+  });
+
+it.each(['resident', 'failed backing', 'mounted Brookwood', 'off board', 'Stop'] as const)('hands back to ordinary Follow on %s', async reason => {
+  const { gate, host } = fixture();
+  host.ready = true;
+  const camera = { x:1400, z:-6509 }, point = { x:1400, z:-5750 };
+  const hold = new FollowHold(), ensure = vi.fn(async () => {});
+  const west = { ...backing, ensure };
+  expect(gate.holdTrain(point, camera, west, hold, 0, 0)).toBe(true);
+  await Promise.resolve();
+  west.ready = reason === 'resident';
+  west.unavailable = reason === 'failed backing';
+  west.active = reason !== 'Stop';
+  const lead = reason === 'mounted Brookwood' ? { x:1400, z:-5691 }
+    : reason === 'off board' ? { x:4000, z:-5750 } : point;
+  // The centre can still be over missing R16 after the cab reaches Brookwood.
+  expect(gate.holdTrain({ ...point, aim:[lead] }, camera, west, hold, 2000, 2000)).toBe(false);
+  expect(ensure).toHaveBeenCalledOnce();
+});
+
+it.each(['Stop', 'off board'])('releases a pending northbound hold on %s', reason => {
+  const { gate } = fixture();
+  const camera = { x:1400, z:-6492 }, hold = new FollowHold();
+  expect(gate.holdTrain(north, camera, backing, hold, 0, 0)).toBe(true);
+  const point = reason === 'Stop' ? north : { ...north, z:-11400 };
+  expect(gate.holdTrain(point, camera, { ...backing, active:reason !== 'Stop' }, hold, 100, 100)).toBe(false);
 });
