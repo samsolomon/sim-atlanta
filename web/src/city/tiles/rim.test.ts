@@ -7,6 +7,8 @@ import join85 from '../../../../pipeline/prototypes/ga400/i85-join.json';
 import { farI85 } from '../../terrain/i85-viaduct';
 import type { P2 } from '../../vignette/geom';
 import type { TerrainCity } from '../../terrain/transport-data';
+import { buildArea, placeholderGroundAt } from '../placeholder';
+import { paintCover } from './paint';
 import { i85RimExtra } from '../i85-rim';
 import { farGroundAt, farRow, farWindows, installFarRim } from '../east-far';
 import { decodeEastFar } from '../east-far-data';
@@ -213,6 +215,43 @@ it.each(['r16','east-s1'])('matches the I-85 edge of %s with the opposite 5 m gr
     expect(farGroundAt(data,mean(k=>p.getX(k)),mean(k=>p.getZ(k)))).toBeCloseTo(mean(k=>p.getY(k)),4);
   }
   expect(heights.size).toBe(25);
+  for (const normals of [false,true]) {
+    const white = buildArea(data,normals);
+    const old = buildArea({...data,area:{...data.area,id:'control'}},normals);
+    expect(white.geometry.index!.count).toBe(old.geometry.index!.count);
+    expect(white.groundEnd).toBe(old.groundEnd);
+    expect(white.geometry.attributes.position.count).toBeLessThanOrEqual(old.geometry.attributes.position.count);
+    const {ox,oz,ground:{cols,rows},bottomY} = data.area;
+    const pos = white.geometry.attributes.position, ix = white.geometry.index!;
+    const x = (i:number)=>ox+pos.getX(i)/10, z = (i:number)=>oz+pos.getZ(i)/10;
+    const y = (i:number)=>pos.getY(i)/10;
+    const spans = [0,0];
+    let base = 0;
+    for (let j=0;j<white.groundEnd;j+=3) {
+      const tri=[ix.getX(j),ix.getX(j+1),ix.getX(j+2)];
+      const skirt = j<white.skirtEnd;
+      if (skirt && tri.every(i=>z(i)===-5700)) {
+        const [a,b,c]=tri;
+        expect((x(b)-x(a))*(y(c)-y(a))-(y(b)-y(a))*(x(c)-x(a))).toBeGreaterThan(0);
+        if (tri.filter(i=>Math.abs(y(i)-bottomY)<.01).length===2) base++;
+      }
+      const edge=tri.filter(i=>x(i)===1800 && y(i)>bottomY+.01 && heights.has(z(i)));
+      if (edge.length!==2) continue;
+      for (const i of edge) expect(y(i)).toBeCloseTo(heights.get(z(i))!,4);
+      spans[Number(skirt)]++;
+      if (!skirt) {
+        const mean = (f:(i:number)=>number)=>tri.reduce((sum,i)=>sum+f(i),0)/3;
+        expect(placeholderGroundAt(data,mean(x),mean(z))).toBeCloseTo(mean(y),4);
+      }
+    }
+    expect(spans).toEqual([17,17]);
+    expect(base).toBe(cols-1-28);
+    paintCover(white.geometry,data,normals,{ground:new Uint8Array(cols*rows*3).fill(255)});
+    const color=white.geometry.attributes.color;
+    for (let j=cols*rows;j<cols*rows+14;j++) expect(color.getX(j)).toBe(1);
+    expect(color.getX(white.geometry.userData.rim.massStart)).toBeLessThan(1);
+    white.geometry.dispose(); old.geometry.dispose();
+  }
   // The side panels precede the highway. Each straight top must stay
   // below the land between its endpoints too, including the dip at −6285.
   const m = masses.attributes.position, end = masses.userData.skirt.vertices;

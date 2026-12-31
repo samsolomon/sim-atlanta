@@ -95,30 +95,6 @@ const freedomCell = (area: PlaceholderAreaData['area'], side: 'north' | 'south',
 export function farGroundAt(data: Pick<FarData, 'area' | 'ground' | 'join'>, x: number, z: number) {
   const { area, ground } = data, b = area.bounds, { cols, rows, step } = area.ground;
   const c = Math.floor((x - b.minX) / step), x0 = b.minX + c * step;
-  // In the triangle that touches x=1800 interpolate along the fan from
-  // the opposite corner, using the same diagonal as farGround.
-  const west = area.id==='r16';
-  const edge = west ? b.maxX : b.minX;
-  const u = (west ? edge-x : x-edge)/step;
-  if (u>=0 && u<1) {
-    const r = Math.floor((z-b.minZ)/step), z0 = b.minZ+r*step;
-    const rim = i85Rim(area.id,edge,z0,step);
-    if (rim && r>=0 && r<rows-1) {
-      const t = (z-z0-(west ? 0 : step*u))/(1-u);
-      for (let i=1;i<rim.length;i++) {
-        const [a,h] = rim[i-1], [d,k] = rim[i];
-        if (t<a || t>d) continue;
-        const y = h+(k-h)*(t-a)/(d-a);
-        const pivot = west ? r*cols+cols-2 : (r+1)*cols+1;
-        return (y*(1-u)+ground[pivot]*u)/10;
-      }
-      // The opposite triangle also shares one corrected endpoint.
-      const v = (z-z0)/step;
-      const k = west ? r*cols+cols-2 : r*cols+1;
-      return (ground[k]*(west ? 1-v : u-v) + ground[k+cols]*(west ? v+u-1 : v)
-        + rim[west ? rim.length-1 : 0][1]*(1-u))/10;
-    }
-  }
   if (area.brookwood && x >= 640 && x < 800 && z > b.maxZ-step && z <= b.maxZ) {
     // The south triangle fans out from NW. Project the query back to its 5 m edge.
     const v = (z-b.maxZ+step)/step;
