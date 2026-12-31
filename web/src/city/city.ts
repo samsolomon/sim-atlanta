@@ -106,6 +106,7 @@ import { cutFloor, cutOpenings, maskCut } from './east-cut-ground';
 import { buildingCover, coveredPlans, coveredRuns, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses, mouthHeight, nearNsMouth, portalApronYields, withCoveredRail } from './covered-span';
 import { ConnectorTraffic, type ConnectorBoard } from './connector-traffic';
 import { StreetFigures } from './street-figures';
+import { StripPeople } from './tiles/strip-people';
 import { PARK_BOARDS, ParkPeople, parkRouteSteps, type ParkRoute } from './park-people';
 import { cityTravellers, type BakedWalkway, type Traveller } from './walkways';
 import { ArterialTraffic } from './arterial-traffic';
@@ -1600,9 +1601,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }, error => { if (!options.signal?.aborted) console.warn('City: arterial traffic failed', error); });
   };
   if (traffic) scene.add(traffic.group);
-  const parkPeople = perfOverrides.parksOff ? undefined : new ParkPeople(low, matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const reducedPeople = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const parkPeople = perfOverrides.parksOff ? undefined : new ParkPeople(low, reducedPeople);
+  const stripPeople = __CITY_STRIP__ && bridge ? new StripPeople(bridge, low, reducedPeople) : undefined;
   const figures = terrain && travellers.length ? new StreetFigures(travellers, onSlab(grid!.manifest, terrain.groundAt), low,
-    midtown ? (x,z) => mosaic?.areas.get('midtown-upper')?.groundAt(x,z) ?? null : undefined, parkPeople) : undefined;
+    midtown ? (x,z) => mosaic?.areas.get('midtown-upper')?.groundAt(x,z) ?? null : undefined, parkPeople, stripPeople) : undefined;
   if (figures) scene.add(figures.group);
   const cx = (b.minX + b.maxX) / 2;
   const cz = (b.minZ + b.maxZ) / 2;
@@ -3548,7 +3551,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     watchCamera(camera.position, controls.target, camera.quaternion);
     treeDetail();
     parkPeople?.setSky(atm);
-    figures?.update(sceneTime, camera, container.clientHeight);
+    figures?.update(sceneTime, camera, container.clientHeight, atm, states);
     // Cars off screen (with a shadow-length margin) are not posed or height-sampled.
     if (trafficHeightsStale) {
       trafficHeightsStale = false;

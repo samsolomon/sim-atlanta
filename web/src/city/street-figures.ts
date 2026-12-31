@@ -1,3 +1,6 @@
+import type { StripPeople } from './tiles/strip-people';
+import type { TrainState } from '../model/types';
+import type { Sky } from './park-people';
 // Local figure coordinates are metres, +Z forward, with the soles or tires at y=0.
 // Parts are shared across the whole board. Only the instance transforms move. At overview scale a
 // person covers a few pixels, so distant walkers and riders, and everyone in the parks, share one
@@ -182,6 +185,7 @@ export class StreetFigures {
   /** Distant riders wait here so they follow the distant walkers, as when each had its own draw. */
   private readonly farRiders: { matrix: THREE.Matrix4; look: number }[];
   private parksVersion = -1;
+  private stripVersion = -1;
   private readonly projection = new THREE.Matrix4();
   private readonly previousProjection = new THREE.Matrix4();
   private readonly frustum = new THREE.Frustum();
@@ -195,7 +199,7 @@ export class StreetFigures {
 
   constructor(private readonly people: Traveller[], private readonly ground: (x: number, z: number) => number | null,
     private readonly low: boolean, private readonly museumGround?: (x:number,z:number)=>number|null,
-    private readonly parks?: ParkPeople) {
+    private readonly parks?: ParkPeople, private readonly strip?: StripPeople) {
     const riders = people.filter(p => p.rider).length, walkers = people.length - riders + (museumGround ? highWalkers.length : 0);
     const batch = (geometry: THREE.BufferGeometry, capacity: number) => {
       const mesh = new THREE.InstancedMesh(geometry, this.material, capacity);
@@ -216,7 +220,7 @@ export class StreetFigures {
     this.legs = batch(leg(false), walkers * 2);
     this.cycles = batch(bicycleAndRider(), riders);
     this.pedals = batch(leg(true), riders * 2);
-    const kitSize = walkers + riders + (parks?.cap ?? 0);
+    const kitSize = walkers + riders + (parks?.cap ?? 0) + (strip?.cap ?? 0);
     this.kit = batch(figureKit(), kitSize);
     this.kit.name = 'Distant figures and park people';
     this.kit.geometry.setAttribute('gait', new THREE.InstancedBufferAttribute(new Float32Array(kitSize * 2), 2).setUsage(THREE.DynamicDrawUsage));
@@ -238,7 +242,7 @@ export class StreetFigures {
     this.kit.geometry.getAttribute('gait').setXY(index, kind, stride);
   }
 
-  update(ms: number, camera: THREE.PerspectiveCamera, viewportHeight: number) {
+  update(ms: number, camera: THREE.PerspectiveCamera, viewportHeight: number, sky?: Sky, trains: readonly TrainState[] = []) {
     const step = this.low ? 80 : 40;
     const tick = Math.floor(ms / step);
     camera.updateMatrixWorld();
@@ -247,8 +251,11 @@ export class StreetFigures {
       && this.museumGround(515, -3967) !== null;
     this.parks?.refresh(ms);
     const parksVersion = this.parks?.version ?? 0;
-    if (this.parksVersion === parksVersion && this.museumLoaded === museumLoaded && this.tick === tick && viewportHeight === this.viewportHeight && this.projection.equals(this.previousProjection)) return;
+    if (sky) this.strip?.refresh(ms, sky, trains);
+    const stripVersion = this.strip?.version ?? 0;
+    if (this.stripVersion === stripVersion && this.parksVersion === parksVersion && this.museumLoaded === museumLoaded && this.tick === tick && viewportHeight === this.viewportHeight && this.projection.equals(this.previousProjection)) return;
     this.parksVersion = parksVersion;
+    this.stripVersion = stripVersion;
     this.museumLoaded = museumLoaded;
     this.viewportHeight = viewportHeight;
     this.previousProjection.copy(this.projection);
@@ -329,6 +336,16 @@ export class StreetFigures {
       this.root.scale.setScalar(person.size);
       this.root.updateMatrix();
       this.placeKit(far++, this.root.matrix, person.look, person.kind, p.stride);
+    });
+    this.strip?.emit(tick * step, camera.position.x, camera.position.z, reachSq, (person, pose, y) => {
+      this.bounds.center.set(pose.x, y + .85, pose.z);
+      if (this.bounds.center.distanceToSquared(camera.position) > reachSq || !this.frustum.intersectsSphere(this.bounds)) return;
+      this.root.position.set(pose.x, y, pose.z);
+      this.root.rotation.y = pose.angle;
+      this.root.scale.setScalar(person.size);
+      this.root.updateMatrix();
+      const near = this.bounds.center.distanceToSquared(camera.position) <= detailRangeSq;
+      this.placeKit(far++, this.root.matrix, person.look, near ? KIND.walker : KIND.farWalker, near ? pose.stride : 0);
     });
     this.legs.count = this.arms.count = walker * 2;
     this.coat.count = this.face.count = walker;
