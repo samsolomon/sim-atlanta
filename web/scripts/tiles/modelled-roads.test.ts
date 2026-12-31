@@ -100,6 +100,8 @@ it('carries asphalt through both mapped service mouths and leaves the bend kerb 
   expect(extraWhite).toBe(0);
   for (const [x,z] of [[3040,-10186.5],[3011.32,-10172.25],[2909.78,-10079.37],[2762.02,-10004.08],
       [3099.51,-10219.01],[3134.37,-10238.4],[3160,-10255],[3184,-10272],
+      [3165,-10253],[3069.48,-10177.42],[3059.32,-10171.02],
+      [3011.62,-10204.63],[3020.84,-10206.42],[3004.07,-10204.84],
       [3104,-10064],[3108,-10062.38],[3101,-10022],[3105.23,-10024.9]]) {
     const covers=(t:number[][])=>{
       const cross=t.map(([u,,v],i)=>{
@@ -125,4 +127,20 @@ it('places crosswalk markings on all four approaches to East Paces Ferry',()=>{
     if (Math.abs(across)>8) arms.add(across>0?'east':'west');
   });
   expect([...arms].sort()).toEqual(['east','north','south','west']);
+});
+
+it('keeps the west crossing and prices the continuous far surface without vertical faces or stripes',()=>{
+  let west=0, far=0, full=0;
+  const vertices=new Set<string>();
+  drawLenoxRoads(()=>0,(a,b,c,ink)=>{
+    full++;
+    if (ink==='#d7d5c9' && Math.hypot(a[0]-2947.68,a[2]+10125.54)<6) west++;
+    if (ink!==PAL.asphalt && ink!=='#cec8bb') return;
+    far++;
+    for (const [x,y,z] of [a,b,c]) vertices.add([ink,Math.fround(x),Math.fround(y),Math.fround(z)].join(','));
+  });
+  expect(west).toBeGreaterThan(8);
+  expect(far).toBeLessThan(full);
+  expect(vertices.size).toBeLessThan(65536);
+  console.log({full,far,positions:vertices.size});
 });

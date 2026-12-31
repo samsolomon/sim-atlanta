@@ -82,6 +82,24 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
       prev=row;
     });
   }
+  // Cross a mapped mid-block axis perpendicular to the running traffic.
+  function zebra(a:Plan,b:Plan) {
+    const dx=b[0]-a[0], dz=b[1]-a[1], len=Math.hypot(dx,dz);
+    const point=(s:number,t:number)=>[(a[0]+b[0])/2+(s*dx-t*dz)/len,0,(a[1]+b[1])/2+(s*dz+t*dx)/len];
+    for(let i=-4;i<=4;i++)
+      surface([point(i-.21,-1.2),point(i+.21,-1.2),point(i+.21,1.2),point(i-.21,1.2)],'#d7d5c9',.044);
+  }
+  // The baked sheet includes independently mapped paths. Erase the old
+  // casing along those paths, including the bends outside the street band.
+  function clearPath(axis:Plan[],radius=3) {
+    if (!cover) return;
+    for(let i=1;i<axis.length;i++) {
+      const [x,z]=axis[i-1], [u,v]=axis[i];
+      const f=radius/Math.hypot(u-x,v-z), dx=(u-x)*f, dz=(v-z)*f;
+      cover([[x-dx+dz,0,z-dz-dx],[u+dx+dz,0,v+dz-dx],
+        [u+dx-dz,0,v+dz+dx],[x-dx-dz,0,z-dz+dx]]);
+    }
+  }
   function arm(axis:Plan[], half=4.5, end=true, open:number[]=[]) {
     const start=axis[0], finish=axis.at(-1)!;
     function inset(from:Plan,to:Plan) {
@@ -142,7 +160,7 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
           else surface(points,walk,.174,true);
         }
         // The raised walk already supplies the kerb edge.
-        if (colour===PAL.lineYellow && half>4 && !perimeter && !crossing) surface(points,'#d8bd79',.044);
+        if (colour===PAL.lineYellow && half>4 && !perimeter && !crossing && !(mouth(1) && mouth(-1))) surface(points,'#d8bd79',.044);
       });
     }
   }
@@ -182,21 +200,52 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
     [2797.31,-9941.4],[2783.96,-9942.3],[2774.61,-9945.81],[2770.82,-9949.05],
     [2765.77,-9960.52],[2763.41,-9979.76],[2762.3,-10000.5],[2761.8,-10007.7],
     [2760.45,-10031.75]],4.5,true,[-8,10,-20]);
+  // Overture eed8397d and the station end of East Paces Ferry.
+  zebra([2954.33,-10119.76],[2941.9,-10130.55]);
+  zebra([2753,-10023],[2769,-10022]);
   // The east crosswalk inserts a section before the two service cuts.
   arm([n.east,[3096.5,-10217.3],[3102.6,-10220.7],[3134.37,-10238.4],
-    [3153,-10250],[3162,-10256],[3185.59,-10273.09]],4.5,true,[-3,6]);
+    [3157,-10252.7],[3170.1,-10262],[3185.59,-10273.09]],4.5,true,[-3,6]);
+  zebra([3181.07,-10260.3],[3171.57,-10276.45]);
   drive([[3033,-10235.3],[3038.08,-10238.23],[3104.61,-10273.44],
     [3116.14,-10253.99],[3088.86,-10239],[3094.6,-10228.22],[3097.4,-10223]]);
   drive([[3012.4,-10271.3],[3026.27,-10278.48],[3068.53,-10300.68]]);
   drive([[3006,-10283.2],[3069.86,-10317.86]]);
-  drive([[3162,-10252],[3172.55,-10256.83],[3183.96,-10255.6],[3198,-10249.82],[3185.59,-10273.09]]);
+  drive([[3160.07,-10254.74],[3166,-10255],[3172.55,-10256.83],[3183.96,-10255.6],[3198,-10249.82],[3185.59,-10273.09]]);
   drive([[2913,-10076.4],[2927.45,-10061.93],[2936.63,-10056.09],
     [2949.36,-10057.03],[2956.69,-10064.27],[2961.69,-10071.47]]);
   drive([[2857.8,-10016],[2812.22,-10094.77],[2782.95,-10144.71],[2682.67,-10088.82],
     [2695.17,-10067.62],[2713.92,-10035.86],[2714.79,-10022.27],[2742.15,-10004.42],[2758,-10004.2]]);
+  // Both circuits of the tower access and its driveway.
+  drive([[2973.39,-10278.65],[2990.78,-10248.47],[2989.81,-10241.3],
+    [3000.28,-10222.91],[3002.24,-10218.65],[3004.07,-10204.84],[3002.13,-10198.2],
+    [2998.66,-10192.84],[2997.03,-10186.3],[3004.15,-10188.43],[3007.3,-10192.31],
+    [3011.62,-10204.63],[3011.1,-10215.64],[3007.41,-10226.37],[2997.44,-10245.05],[2990.78,-10248.47]]);
+  drive([[3007.3,-10192.31],[3016.89,-10193.63],[3019.6,-10199.17],[3020.84,-10206.42],
+    [3020.02,-10212.45],[3015.77,-10214.69],[3011.1,-10215.64]]);
+  drive([[2973.39,-10278.65],[2960.44,-10239.83],[2959.24,-10235.43],[2959.9,-10231.52],
+    [2962.45,-10228.57],[2965.84,-10227.49],[3000.28,-10222.91]]);
   // The existing hood owns the central slab. Overlap only its buried
   // approach panels, where the ground rises through the tapered ends.
-  arm([n.south,[3074.18,-10158.45],[3081.77,-10143.77],[3086,-10133.2]],4.5,false);
+  // Paint comparison only. The mapped 08daf240 crossing is grade
+  // separated. Keep this illustrative surface connection out of routing.
+  arm([n.south,[3062.4,-10177.5],[3066.4,-10170.8],[3074.18,-10158.45],
+    [3081.77,-10143.77],[3086,-10133.2]],4.5,false,[-3,3]);
+  drive([[2961.69,-10071.47],[2957.22,-10081.87],[2953.26,-10092.52],[2954.75,-10103.92],
+    [2965.41,-10111.85],[3026.54,-10150.37],[3085.12,-10187.26],[3153.37,-10230.25],
+    [3163.29,-10232.73],[3171.23,-10227.78],[3179.41,-10216.14],[3184.12,-10208.45],
+    [3199,-10217],[3207,-10227],[3204,-10239],[3198,-10249.82]]);
+  clearPath([[3034,-10193],[3036,-10197],[3007,-10250],[2977,-10306]]);
+  clearPath([[3034,-10193],[3017,-10185],[3007,-10179],[2983,-10164],[2962,-10148]]);
+  clearPath([[3029,-10168],[3039,-10151],[3044,-10143],[3069,-10160]]);
+  clearPath([[3039,-10151],[3044,-10167],[3043,-10176]]);
+  clearPath([[3047,-10178],[3070,-10142],[3084,-10105],[3085,-10079],[3082,-9982]]);
+  clearPath([[3069,-10192],[3087,-10156],[3095,-10139],[3101,-10122],[3106,-10095],[3107,-10067]]);
+  clearPath([[3069,-10192],[3078,-10197],[3158,-10244],[3169,-10251],[3177,-10252],[3189,-10266]]);
+  clearPath([[3177,-10252],[3188,-10246],[3194,-10234],[3194,-10229]]);
+  clearPath([[3156,-10220],[3163,-10224],[3209,-10253]]);
+  clearPath([[3057,-10208],[3095,-10228],[3138,-10253],[3172,-10276]]);
+  clearPath([[3172,-10276],[3185,-10286]]);
   crossings.add(s.north).add(s.south).add(s.east).add(s.west);
   arm([[3090,-10122.9],[3095.08,-10101.85],[3097.3,-10083.39],[3097.85,-10067.6],
     [3097.52,-10061.4],[3095.65,-10027],[3095.25,-10019.6],s.north],4.5,false,[-4,-6]);
@@ -212,7 +261,7 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
 // Read only the Lenox neighbourhood of these two marked sheets.
 function crop(width:number, west:boolean) {
   const n=width-1, left=west ? Math.floor(n*.58) : 0;
-  return {left,top:Math.floor(n*.19),w:west ? width-left : Math.ceil(n*.44),h:Math.ceil(n*.56)};
+  return {left,top:Math.floor(n*.19),w:west ? width-left : Math.ceil(n*.46),h:Math.ceil(n*.56)};
 }
 export function cropBytes(east:number,west:number) {
   const a=crop(east,false),b=crop(west,true);
@@ -276,7 +325,8 @@ export function appendRoads(ground:GroundAt, positions:Float32Array, normals:Int
   drawLenoxRoads(ground,(a,b,c,paint)=>{
     origin.fromArray(a);
     u.fromArray(b).sub(origin).cross(v.fromArray(c).sub(origin)).normalize();
-    if (Math.abs(u.y)>.1) u.lerp(v.set(0,Math.sign(u.y),0),.75).normalize();
+    if (paint==='#cec8bb') u.set(0,Math.sign(u.y),0);
+    else if (Math.abs(u.y)>.1) u.lerp(v.set(0,Math.sign(u.y),0),.75).normalize();
     for (const p of [a,b,c]) {
       rgb.set(paint);
       tint?.(rgb,p);
