@@ -9,6 +9,7 @@ type TrainHoldState = {
   active: boolean;
   ready: boolean;
   unavailable: boolean;
+  far?: boolean;
   bounds?: { minX:number; maxX:number; minZ:number; maxZ:number };
   ensure?: () => Promise<void>;
 };
@@ -65,10 +66,26 @@ export class StripOpening {
   }
   private returning?: Promise<void>;
   private retryAfter = 0;
+  private sample?: { id:string; z:number; sim:number };
+  // Timetable fixes need not carry speed. Measure progress toward the row
+  // in simulated metres per second, ignoring seeks and trip changes.
+  private approaching(p:Point & {id?:string; heading?:number}, r:NonNullable<TrainHoldState['bounds']>, sim:number) {
+    if (!p.id || p.heading === undefined) return false;
+    const last = this.sample;
+    const dt = last ? (sim-last.sim)/1000 : 0;
+    const north = Math.cos(p.heading*Math.PI/180) > 0;
+    const distance = north ? p.z-r.maxZ : r.minZ-p.z;
+    const speed = last && last.id===p.id && dt>0 && dt<=2
+      ? (north ? last.z-p.z : p.z-last.z)/dt : 0;
+    if (!last || last.id!==p.id || dt<0 || dt>=.25) this.sample={id:p.id,z:p.z,sim};
+    // Allow for the shared atlas as well as the far backing. A stationary
+    // train close to the seam can depart before the next live fix.
+    return distance>=0 && distance<=Math.max(800,Math.min(3000,90*speed));
+  }
   // The camera can still be in Buckhead, where the strip owns the detail
   // ticket. Request the backing directly rather than waiting for a pan to
   // release that ticket. Keep seeking the train even across a whole row.
-  holdTrain(point: Point & { aim?: readonly Point[]; cabBeyondStation?: boolean }, camera: Point, west: TrainHoldState,
+  holdTrain(point: Point & { id?:string; heading?:number; aim?: readonly Point[]; cabBeyondStation?: boolean }, camera: Point, west: TrainHoldState,
       hold: FollowHold, now: number, sim: number) {
     const seam = this.host.mask[3];
     // A six-car train's lead enters R16 about 60 m before its centre.
@@ -77,6 +94,8 @@ export class StripOpening {
     // must never wait for an unrelated row just because the camera is north.
     const r = west.bounds;
     const inside = insideR16(lead, r);
+    const early = this.revealed && west.active && r && this.approaching(point,r,sim);
+    if (early && !this.failed && !this.host.ready && !this.attempt) void this.start();
     const requestWest = this.host.ready && camera.z < seam &&
       this.canHold(west.active, inside, west.ready, west.unavailable) && west.ensure;
     if (west.ready || west.unavailable) this.retryAfter = 0;
@@ -84,13 +103,14 @@ export class StripOpening {
     // or the published through line can provide the missing track.
     const needsTrack = !!point.cabBeyondStation && !west.ready && !!r &&
       point.z >= r.minZ && point.x >= r.minX && point.x <= r.maxX;
-    if (!this.waitForCover(west.active, needsTrack || this.contains(point.x,point.z)) && !requestWest) return false;
-    if (requestWest && !this.returning && now >= this.retryAfter) {
+    const prepareWest = requestWest || (early && !west.ready && !west.far && !west.unavailable && west.ensure);
+    if (prepareWest && !this.returning && now >= this.retryAfter) {
       // A failed backing has its own retry policy. Avoid a promise per
       // frame while it is unavailable, but recover if a loaded row drops.
       this.retryAfter = now + 1000;
-      this.returning = requestWest().finally(() => { this.returning = undefined; });
+      this.returning = prepareWest().finally(() => { this.returning = undefined; });
     }
+    if (!this.waitForCover(west.active, needsTrack || this.contains(point.x,point.z)) && !requestWest) return false;
     hold.hold(now, sim);
     return true;
   }

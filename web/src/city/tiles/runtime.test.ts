@@ -994,3 +994,22 @@ it('passes Low pier approvals from the packed atlas callback into the Gold deck'
     bridge.dispose();
   }
 });
+
+it.each(['low','high'] as const)('charges only the guaranteed fallback tree saving on %s',async tier=>{
+  const {host,pin,get,files,put,store}=packedFixture();
+  const strip=JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
+  const bundle=files.get('/strip/v1/'+strip.overview.hash+'.json')!;
+  const tree=new Uint8Array(16+39*2);
+  const skyline={...ref(tree),layout:{...strip.rows[0].fallback.layout,idx:['Uint16Array',16,39]}};
+  const {crownOffset,offsets}=strip.overview;
+  strip.overview={...store(new Uint8Array([...bundle.slice(0,crownOffset),...tree,...bundle.slice(crownOffset)])),
+    crownOffset:crownOffset+tree.length,offsets:{...offsets,[skyline.hash]:crownOffset}};
+  for (const i of [0,30]) Object.assign(strip.rows[i],{skyline,cornerTrees:[[0,0,1]]});
+  pin.strip=put(strip);
+  const rt=new StripRuntime(pin,host,tier,get);
+  try {
+    await rt.base();
+    // 36 terrain triangles. Two trees 4 km apart cannot share Low's window.
+    expect(rt.selection.total().triangles).toBe(36+(tier==='low'?13:26));
+  } finally { rt.dispose(); }
+});

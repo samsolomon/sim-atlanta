@@ -116,6 +116,7 @@ function updateFollowPanel() {
   const noun = selectedBus ? 'bus' : 'train';
   const Noun = noun[0].toUpperCase() + noun.slice(1);
   const note = {
+    loading: __CITY_STRIP__ ? TURNBACK_COPY.followMessage : '',
     idle: '', drawn: `Following ${noun}`,
     underground: reduced ? 'Underground · mapped tunnel' : 'Underground · mapped tunnel · following its alignment above ground',
     covered: reduced ? `${Noun} under cover` : 'Under cover · following the route above ground',

@@ -28,7 +28,7 @@ function edge(data: PlaceholderAreaData, colors: Uint8Array, heights: Float32Arr
   // held row must draw exactly what a later, freshly built one would.
   const early = farRow(data,colors,bounds);
   expect(early.masses.index!.count - masses.index!.count).toBe(6*(ground.cols-1));
-  const bends = ground.rows===21 ? i85RimExtra/2 : 0;
+  const bends = (ground.rows===21 ? i85RimExtra/2 : 0) + (data.area.brookwood ? 28 : 0);
   expect(early.land.attributes.position.count).toBe(ground.cols*ground.rows+bends);
   farWindows(early.masses,[early.masses]);
   installFarRim(early,data,heights,bounds);
@@ -169,6 +169,7 @@ it.skipIf(!root)('checks both actual far meshes against all sharp and cover edge
     const {area,colors} = decodeEastFar(Uint8Array.from(raw).buffer);
     expect(coarse(area.area)).toEqual(sharp(area.area));
     edge(area,colors,sharp(area.area)!);
+    if (id === 'r16' && area.area.brookwood) for (const thinWest of [true,false]) checkBrookwood(area,colors,thinWest);
   }
 });
 
@@ -229,4 +230,53 @@ it.each(['r16','east-s1'])('matches the I-85 edge of %s with the opposite 5 m gr
     panels++;
   }
   expect(panels).toBe(3);
+});
+
+function checkBrookwood(data: PlaceholderAreaData, colors: Uint8Array, thinWest: boolean) {
+  const { bounds, brookwood } = data.area;
+  const join = new Float32Array(561).fill(-60);
+  const {land,masses} = farRow({...data,thinWest,join},colors,bounds);
+  const old = farRow({...data,area:{...data.area,brookwood:undefined},thinWest,join},colors,bounds);
+  expect(land.index!.count-old.land.index!.count).toBe(28*3);
+  expect(masses.index!.count-old.masses.index!.count).toBe(-28*3);
+  const m = masses.attributes.position, p = land.attributes.position;
+  const ix = masses.index!.array, bottom = Math.fround(data.area.bottomY);
+  // Every top segment meets the drawn ground. Check actual indices after
+  // removing the north skirt, including the long triangles along the base.
+  let faces = 0, width = 0, floor = 0;
+  for (let i=0; i<ix.length; i+=3) {
+    const a = ix[i], b = ix[i+1], c = ix[i+2];
+    if (![a,b,c].every(k=>m.getZ(k)===-5700) || ![a,b,c].some(k=>m.getY(k)===bottom)) continue;
+    expect((m.getX(b)-m.getX(a))*(m.getY(c)-m.getY(a)) -
+      (m.getY(b)-m.getY(a))*(m.getX(c)-m.getX(a))).toBeLessThan(0);
+    faces++;
+    if (m.getY(a)===bottom) floor+=m.getX(a)-m.getX(b);
+    else {
+      width+=m.getX(b)-m.getX(a);
+      for (const k of [a,b]) expect(m.getY(k)).toBeCloseTo(farGroundAt(data,m.getX(k),-5700)!,4);
+    }
+  }
+  expect([faces,width,floor]).toEqual([112,2800,2800]);
+  for (let i=0;i<33;i++) expect(farGroundAt(data,640+i*5,-5700)).toBeCloseTo(brookwood![i]/10,4);
+  const tri = land.index!.array;
+  let checked = 0;
+  for (let i=0; i<tri.length; i+=3) {
+    const ids = [tri[i],tri[i+1],tri[i+2]];
+    const avg = (values:number[])=>values.reduce((a,b)=>a+b)/3;
+    const x = avg(ids.map(k=>p.getX(k))), z = avg(ids.map(k=>p.getZ(k)));
+    if (x<640 || x>800 || z<-5740) continue;
+    expect(farGroundAt(data,x,z)).toBeCloseTo(avg(ids.map(k=>p.getY(k))),4);
+    checked++;
+  }
+  expect(checked).toBe(36);
+}
+
+it.each([true,false])('matches Brookwood bends without extra indices, thin west %s', thinWest=>{
+  const brookwood = Array.from({length:33},(_,i)=>i===17 ? -628 : -668);
+  const data: PlaceholderAreaData = {
+    area:{id:'r16',ox:400,oz:-6100,bottomY:-90,bounds:{minX:-1000,maxX:1800,minZ:-6500,maxZ:-5700},
+      ground:{step:40,cols:71,rows:21},brookwood,buildings:0,ringVerts:0,roofTris:0},
+    ground:new Int16Array(71*21).fill(-668),ringN:new Uint8Array(),y:new Int16Array(),xz:new Int16Array(),roof:new Uint8Array(),
+  };
+  checkBrookwood(data,new Uint8Array(),thinWest);
 });

@@ -34,6 +34,8 @@ export interface PlaceholderArea {
   /** The skirt's bottom (scene y, metres): the mosaic plinth's bottom. */
   bottomY: number;
   ground: { step: number; cols: number; rows: number };
+  /** R16 far only. Brookwood seam at x 640..800 every 5 m, scene decimetres. */
+  brookwood?: number[];
   buildings: number; ringVerts: number; roofTris: number;
   /** How many of the masses, at the end, are landmark parts (the rest are generic buildings and
    * houses). Absent in files baked before white became the far form (they can't serve as one). */

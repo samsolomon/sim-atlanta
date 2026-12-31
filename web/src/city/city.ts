@@ -3420,7 +3420,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const r16Unavailable = __CITY_STRIP__ && !!stripTrain && !!eastFar?.unavailable?.('r16');
     const waitForStrip = __CITY_STRIP__ && fix && (stripTrain
       ? openingStrip!.holdTrain(fix, controls.target, {
-          active: !!options.follow?.active, ready: !!r16Mounted, unavailable: r16Unavailable,
+          active: !!options.follow?.active, ready: !!r16Mounted, unavailable: r16Unavailable, far: eastFar?.shows('r16'),
           bounds: square?.boardBounds.r16, ensure: mosaic?.ensureWest,
         }, followHold, followWall, sceneTime)
       : openingStrip?.holdFollow(fix));
@@ -3469,6 +3469,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       }
       focus = followHold.frame(controls.target, focus, followWall, sceneTime, waiting, !!frameFromPreset, options.follow, options.clockSpeed?.());
     }
+    if (__CITY_STRIP__ && stripTrain && options.follow?.active && waitForStrip && !fix?.cars.length)
+      options.follow.phase = 'loading';
     if (__CITY_STRIP__) followedWithoutStrip = !!stripTrain && !!options.follow?.active && !bridge?.ready;
     followedWithoutR16 = !!options.follow?.active && followed?.kind === 'train' && !r16Mounted;
     if (focus) {
@@ -3639,7 +3641,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     glass?.prepare(glassRects);
     if (__CITY_STRIP__ && bridge?.runtime.atlas) {
       const atlas = bridge.runtime.atlas;
-      atlas.skyline.update(camera,atlas.tiles);
+      atlas.skyline.update(camera,atlas.tiles,controls.target.z);
       const distance = camera.position.distanceTo(controls.target);
       atlas.road?.updateFrame(controls.target.x,controls.target.z,distance);
       bridge.railDetail(controls.target.x,controls.target.z,distance);
