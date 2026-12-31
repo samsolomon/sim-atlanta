@@ -101,3 +101,16 @@ it('carries asphalt through both mapped service mouths and leaves the bend kerb 
     })).toBe(true);
   }
 });
+
+it('places crosswalk markings on all four approaches to East Paces Ferry',()=>{
+  const arms=new Set<string>();
+  drawLenoxRoads(()=>0,(a,b,c,paint)=>{
+    if (paint!=='#d7d5c9') return;
+    const x=(a[0]+b[0]+c[0])/3-3053.01, z=(a[2]+b[2]+c[2])/3+10193.14;
+    if (Math.hypot(x,z)>13) return;
+    const along=.515*x+.857*z, across=.857*x-.515*z;
+    if (Math.abs(along)>8) arms.add(along>0?'south':'north');
+    if (Math.abs(across)>8) arms.add(across>0?'east':'west');
+  });
+  expect([...arms].sort()).toEqual(['east','north','south','west']);
+});

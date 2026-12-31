@@ -168,19 +168,19 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit) {
   }
   const s=junction(3092.86,-9974.31,-.025,1,3.5);
   const n=junction(3053.01,-10193.14,.515,.857,4.5);
-  // Overture 2026-11-18 labels east and south as crosswalks. North
-  // and west are unclassified footways, with no evidence of stripes.
-  crossings.add(n.east).add(n.south);
+  // Overture labels east and south. Nearmap (23 October 2025) also
+  // shows a western ladder and worn bars at the north approach.
+  crossings.add(n.east).add(n.south).add(n.north).add(n.west);
   // Lenox to Wright. East Paces Ferry runs from the station access
   // in the west to Oak Valley in the east, through the driveway joins.
   arm([n.north,[3031,-10230],[3027.5,-10236.3],[3010.5,-10266],[3007,-10272.5],
-    [3004,-10278],[3000.4,-10284],[2980.81,-10319.35]],4.5,true,[2,4,6]);
+    [3004,-10278],[3000.4,-10284],[2980.81,-10319.35]],4.5,true,[3,5,7]);
   arm([n.west,[3011.32,-10172.25],[2990.94,-10160.54],[2972.7,-10147.81],
     [2951.81,-10129.65],[2932.62,-10110.55],[2912.1,-10082.5],[2907.4,-10076.2],
     [2862,-10015.3],[2857.5,-10009],[2816.82,-9953.63],[2806.55,-9944.73],
     [2797.31,-9941.4],[2783.96,-9942.3],[2774.61,-9945.81],[2770.82,-9949.05],
     [2765.77,-9960.52],[2763.41,-9979.76],[2762.3,-10000.5],[2761.8,-10007.7],
-    [2760.45,-10031.75]],4.5,true,[-7,9,-19]);
+    [2760.45,-10031.75]],4.5,true,[-8,10,-20]);
   // The east crosswalk inserts a section before the two service cuts.
   arm([n.east,[3096.5,-10217.3],[3102.6,-10220.7],[3134.37,-10238.4],
     [3153,-10250],[3162,-10256],[3185.59,-10273.09]],4.5,true,[-3,6]);
