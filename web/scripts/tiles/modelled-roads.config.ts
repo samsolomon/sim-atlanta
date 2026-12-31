@@ -1,0 +1,50 @@
+import { defineConfig } from 'vite';
+import candidate from './candidate.config';
+
+// A study entry only. Even a dormant change under src invalidates every
+// downtown transport bake. Fail closed if any integration point moves.
+export default defineConfig(env=>{
+  if (env.mode!=='camera-test' || process.env.CITY_STRIP_ROAD!=='1')
+    throw Error('Modelled streets need a marked camera-test strip');
+  const base=candidate(env);
+  return {...base,plugins:[...base.plugins!,{
+    name:'lenox-road-study', enforce:'pre',
+    transform(code,id) {
+      function edit(anchor:string, text:string) {
+        if (code.split(anchor).length!==2) throw Error('Check road study anchor '+anchor);
+        code=code.replace(anchor,text);
+      }
+      if (id.endsWith('/city/tiles/bridge.ts')) {
+        edit('const mask = approachMask', 'let mask = approachMask');
+        edit('this.way?.approachDetail(mask,',`if (this.runtime.selection.tier==='high' && (mask&8) &&
+          this.runtime.railAreas.has('0/42/27') && new URLSearchParams(location.search).get('modelledRoads')==='1')
+          // High has no freight-cell suffix. Include dusk in the detail
+          // key so a stationary accelerated clock cannot keep noon colours.
+          mask |= 16 | (Math.round(this.night.value*8)<<5);
+        this.way?.approachDetail(mask,`);
+        edit('this.runtime.railAreas.size ? [x,z] : undefined);',
+          'this.runtime.railAreas.size ? [x,z] : undefined, this.runtime.detail, this.night.value);');
+        return code;
+      }
+      if (!id.endsWith('/city/tiles/north-way.ts')) return;
+      // Reuse the approach admission, typed arrays, material, draw, swaps
+      // and disposal. A triangle needs three vertices vs two for a quad pair.
+      edit('eye?: [number,number]) {','eye?: [number,number], group?, night=0) {');
+      edit('const triangles = record.vertices/2;', `
+        let roadTriangles = 0;
+        if (high && painted && (mask&16)) drawLenoxRoads(ground,()=>roadTriangles++);
+        const triangles = record.vertices/2 + roadTriangles;`);
+      edit('vertices + triangles*2;', 'vertices + triangles*2 + roadTriangles;');
+      edit('for (; vertices<size; vertices+=4)', 'for (; vertices<size-roadTriangles*3; vertices+=4)');
+      const suffix='indices.set(far.indices.subarray(northCount,far.count),count);';
+      edit(suffix,`if (roadTriangles) {
+        const sheet=group.getObjectByName('0/42/27').material.map.image;
+        appendRoads(ground,positions,normals,colours,indices,vertices,count,roadSheet(sheet,night));
+        vertices+=roadTriangles*3;
+        count+=roadTriangles*3;
+      }
+      `+suffix);
+      return "import {drawLenoxRoads, appendRoads, roadSheet} from '../../../scripts/tiles/modelled-roads';\n"+code;
+    },
+  }]};
+});
