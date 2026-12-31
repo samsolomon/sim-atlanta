@@ -38,8 +38,13 @@ export class ManualHeight {
   advance(ms: number) {
     if (!this.offset) return 0;
     const previous = this.offset;
-    this.elapsed += Math.min(DAMPING_MAX_DT_MS, Math.max(0, ms));
-    const t = Math.min(1, this.elapsed / 250);
+    const distance = Math.abs(this.start);
+    const duration = Math.min(900, Math.max(250, 32 * distance));
+    // Smoothstep peaks at slope 1.5. Limit progress after a stalled frame
+    // so the vertical correction stays below one metre even on a slow phone.
+    const stepMs = duration * 0.95 / (1.5 * distance);
+    this.elapsed += Math.min(DAMPING_MAX_DT_MS, stepMs, Math.max(0, ms));
+    const t = Math.min(1, this.elapsed / duration);
     this.offset = this.start * (1 - t * t * (3 - 2 * t));
     return this.offset - previous;
   }

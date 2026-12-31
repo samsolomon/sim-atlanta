@@ -23,7 +23,7 @@ it('keeps the last height while white is missing and eases only the handover, ev
   expect(h.sample(10, 20, 'paper')).toBe(10);
   expect(h.advance(500)).toBeGreaterThan(0);
   expect(h.sample(10, 20, 'paper')).toBeLessThan(15); // a stalled frame cannot finish the blend
-  for (let i = 0; i < 4; i++) h.advance(50);
+  for (let i = 0; i < 20; i++) h.advance(16);
   expect(h.sample(20, 21, 'paper')).toBe(21); // ordinary slope
   expect(h.sample(21, 15, 'mounted')).toBe(21);
   let y = 21;
@@ -46,4 +46,36 @@ it('reverses cleanly mid-handover and clears any residual when Follow takes over
   h.reset();
   expect(h.advance(40)).toBe(0);
   expect(h.sample(50, 50, 'mounted')).toBe(50);
+});
+
+it.each([27.7, 18.3, -27.7, 2])('caps every arrival step across a %s m change, including stalled frames', rise => {
+  const h = new ManualHeight();
+  let y = -89.8;
+  const ground = y + rise;
+  h.sample(y, y, 'plinth');
+  expect(h.sample(y, ground, 'mounted')).toBeCloseTo(y);
+  const intervals = [11, 578, 23, 66, 11, 11, 12, 22];
+  let frames = 0;
+  while (frames < 100) {
+    const dy = h.advance(intervals[frames] ?? 33);
+    if (!dy) break;
+    expect(dy * Math.sign(rise)).toBeGreaterThan(0);
+    expect(Math.abs(dy)).toBeLessThan(1);
+    y += dy;
+    expect(h.sample(y, ground, 'mounted')).toBeCloseTo(y);
+    frames++;
+  }
+  expect(y).toBeCloseTo(ground);
+  expect(frames).toBeLessThan(100);
+  expect(h.advance(16)).toBe(0);
+});
+
+it('scales the ease from 250 to 900 ms for larger height differences', () => {
+  for (const [rise, duration] of [[2, 250], [15, 480], [40, 900]]) {
+    const h = new ManualHeight();
+    h.sample(0, 0, 'plinth');
+    h.sample(0, rise, 'mounted');
+    for (let ms = 0; ms < duration; ms += 10) expect(h.advance(10)).toBeGreaterThan(0);
+    expect(h.advance(10)).toBe(0);
+  }
 });
