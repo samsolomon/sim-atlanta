@@ -54,8 +54,9 @@ function corners(line: Line, steps: number, first = 0) {
 }
 
 /** `line.at` without allocating: writes x, z into `out`. */
-function pointAt(line: Line, s: number, out: { x: number; z: number }) {
-  const vertex = line.vertexAt(s), pts = line.pts;
+function pointAt(course: TrafficCourse, s: number, out: { x: number; z: number }) {
+  const { line } = course;
+  const vertex = line.vertexAt(s), pts = allowStreet && course.travelPts || line.pts;
   const i = Math.min(Math.floor(vertex), pts.length - 2), f = vertex - i;
   const a = pts[i], b = pts[i + 1];
   out.x = a[0] + (b[0] - a[0]) * f;
@@ -213,6 +214,8 @@ function fillTrips(lane: LaneState, seconds: number) {
 }
 export interface TrafficCourse {
   line: Line;
+  /** Vehicle centres at the reference vertices, sharing signal and trip chainage. */
+  travelPts?: Line['pts'];
   /** One original source road per segment. The callback selects ground, deck or a hole. */
   roads: VRoad[];
   speedMps: number;
@@ -806,7 +809,7 @@ export class RoadTraffic {
       if (!slots) return [];
       const queue = this.movingQueues.get(course);
       const bounds = new THREE.Box3();
-      for (const [x, z] of course.line.pts) bounds.expandByPoint(new THREE.Vector3(x, 0, z));
+      for (const [x, z] of (allowStreet && course.travelPts || course.line.pts)) bounds.expandByPoint(new THREE.Vector3(x, 0, z));
       bounds.min.set(bounds.min.x - CULL_MARGIN, CULL_Y[0], bounds.min.z - CULL_MARGIN);
       bounds.max.set(bounds.max.x + CULL_MARGIN, CULL_Y[1], bounds.max.z + CULL_MARGIN);
       const lazy = allowStreet && this.streetLanes?.has(course);
@@ -887,7 +890,7 @@ export class RoadTraffic {
       // which catches deck edges, steps in the surface and terrain folds.
       smooth = 1;
       for (const t of CHECKS) {
-        const at = s0 + span * t, p = pointAt(lane.course.line, at, this.point);
+        const at = s0 + span * t, p = pointAt(lane.course, at, this.point);
         const want = this.exactHeight(lane, at, p.x, p.z), got = this.interpolate(lane, i, s0, span, at);
         if (want === null || got === null || Math.abs(want - got) > PROFILE_TOLERANCE) { smooth = 2; break; }
       }
@@ -909,7 +912,7 @@ export class RoadTraffic {
       const index = allowStreet && lane.first !== undefined ? i : corner;
       let h = lane.vertexHeights[index];
       if (h !== h) {
-        const [vx, vz] = lane.course.line.pts[corner];
+        const [vx, vz] = (allowStreet && lane.course.travelPts || lane.course.line.pts)[corner];
         const y = this.sample(vx, vz, roads[Math.min(roads.length - 1, corner)],lane);
         h = lane.vertexHeights[index] = y === null || !Number.isFinite(y) ? NO_ROAD : y;
       }
@@ -933,7 +936,7 @@ export class RoadTraffic {
       const { line, roads } = lane.course;
       const s = Math.min((allowStreet && lane.first ? i + lane.first : i) * HEIGHT_STEP, line.length);
       const run = Math.min(roads.length - 1, Math.floor(line.vertexAt(s)));
-      const p = pointAt(line, s, this.point);
+      const p = pointAt(lane.course, s, this.point);
       const sampled = this.sample(p.x, p.z, roads[run],lane);
       y = h[i] = sampled === null || !Number.isFinite(sampled) ? NO_ROAD : sampled;
       lane.runs[i] = run;
@@ -1076,7 +1079,7 @@ export class RoadTraffic {
         if (!course.closed && (s < half || s > line.length - half)) continue;
         let alpha = 1;
         if (view || eye || (allowStreet && (street || through))) {
-          const c = pointAt(line, course.closed ? THREE.MathUtils.euclideanModulo(s, line.length) : s, this.point);
+          const c = pointAt(course, course.closed ? THREE.MathUtils.euclideanModulo(s, line.length) : s, this.point);
           if (allowStreet && street && focus) {
             alpha = streetFade(this.opts.quality,Math.hypot(c.x-focus.x,c.z-focus.z),isTruck(slot.kind));
             if (!alpha) continue;
@@ -1191,7 +1194,7 @@ export class RoadTraffic {
           let at = s + half + reach.length;
           if (course.closed) at = THREE.MathUtils.euclideanModulo(at, line.length);
           if (at <= line.length) {
-            const p = pointAt(line, at, this.lightPoint);
+            const p = pointAt(course, at, this.lightPoint);
             const inside = p.x > box.minX && p.x < box.maxX && p.z > box.minZ && p.z < box.maxZ &&
               (street || !this.poolPlanes?.some(({ normal: n, constant: c }) => n.x * p.x + n.z * p.z + c < 0 || n.x * front.x + n.z * front.z + c < 0));
             // Freeway axles may run beyond the cut to let the body shader
@@ -1234,7 +1237,7 @@ export class RoadTraffic {
   private axle(lane: LaneState, at: number, box: TerrainCity['bounds'], out: { x: number; z: number; y: number }) {
     const line = lane.course.line;
     if (lane.course.closed) at = THREE.MathUtils.euclideanModulo(at, line.length);
-    const p = pointAt(line, at, out);
+    const p = pointAt(lane.course, at, out);
     if (p.x <= box.minX || p.x >= box.maxX || p.z <= box.minZ || p.z >= box.maxZ) return false;
     const y = this.heightAt(lane, Math.min(Math.max(at, 0), line.length), p.x, p.z);
     if (y === null) return false;

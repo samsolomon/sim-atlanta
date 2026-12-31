@@ -48,7 +48,7 @@ it('moves four ways over the line with full opacity, including reversed clock an
   try {
     expect(stock(layer)).toHaveLength(259);
     // Times are independent observations of the unmodified weekday deal.
-    for (const [x,sign,ms] of [[-62,-1,1800],[-66,1,9200],[2303,-1,10400],[2293,1,8000]]) {
+    for (const [x,sign,ms] of [[-61,-1,1800],[-68,1,9200],[2306,-1,10400],[2290,1,8000]]) {
       focus.x=x;
       const clock=Date.parse('2026-12-29T17:00:00Z')+ms;
       const pose=(offset:number)=>{

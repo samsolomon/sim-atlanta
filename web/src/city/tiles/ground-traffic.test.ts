@@ -43,6 +43,57 @@ it('splits each reported HPMS total once, including separated carriageways',()=>
   }
 });
 
+it.each(['low','high'] as const)('centres %s vehicles between yellow paint and the right kerb',tier=>{
+  // Independently reconstruct every directed segment from the painted road.
+  const width: Record<string,number> = {trunk:14,primary:13,secondary:11,tertiary:9};
+  const worst = new Map<string,number>();
+  for (const c of groundPlan(tier,source).courses) {
+    const lane = c.travelPts ?? c.line.pts;
+    expect(lane).toHaveLength(c.roads.length+1);
+    for (const road of new Set(c.roads)) {
+      const first = c.roads.indexOf(road);
+      const [x,z] = c.line.pts[first];
+      const pts = road.pts.filter(([a,b],i)=>!i || a!==road.pts[i-1][0] || b!==road.pts[i-1][1]);
+      const distance = ([a,b]:P2)=>Math.hypot(x-a,z-b);
+      if (distance(pts[0]) > distance(pts.at(-1)!)) pts.reverse();
+      const name = corridors.find(id=>road.name?.startsWith(id))!;
+      for (let i=1;i<pts.length;i++) {
+        const [a,b]=pts[i-1], dx=pts[i][0]-a, dz=pts[i][1]-b;
+        // Lateral distance is affine along each straight leg. Test both extrema.
+        for (const [u,v] of [lane[first+i-1],lane[first+i]]) {
+          const right = (dx*(v-b)-dz*(u-a))/Math.hypot(dx,dz);
+          worst.set(name,Math.max(worst.get(name) ?? 0,Math.abs(right-width[road.cls]/4)));
+        }
+      }
+    }
+  }
+  for (const id of corridors) expect(worst.get(id),id).toBeLessThanOrEqual(.5);
+});
+
+it.each(['low','high'] as const)('places the %s southbound Piedmont body in the painted lane',quality=>{
+  const weekday=Array(24).fill(.05774);
+  const street=groundPlan(quality,{...source,target:()=>({x:2308,z:-6800})});
+  const layer=new MidtownArterialTraffic({quality,hourly:{weekday,weekend:weekday},street},[]);
+  try {
+    let seen=0;
+    const start=Date.parse('2026-12-29T12:17:30-05:00');
+    for(let i=0;i<240 && !seen;i++) {
+      layer.update(start+i*1000,0);
+      for(const m of layer.group.children as InstancedMesh[]) {
+        if(!m.isInstancedMesh || m.name.startsWith('Signal')) continue;
+        for(let j=0;j<m.count;j++) {
+          const {x,z}=new Vector3().fromArray(m.instanceMatrix.array,j*16+12);
+          if(z < -6839 || z > -6818 || Math.abs(x-2308)>4) continue;
+          const axis=2307.99+(z+6842.27)*1.77/28.02;
+          expect(axis-x).toBeCloseTo(2.75,1);
+          seen++;
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  } finally { layer.dispose(); }
+});
+
 it('keeps the GA 400 and I-85 tread intervals out of the joined ground courses',()=>{
   // Independent chainages in metres on the original forward centrelines.
   // Peachtree loses opposite ends. Both Piedmont directions split in two.
@@ -292,8 +343,8 @@ it('holds Roswell back while Peachtree clears, without losing the SUV',()=>{
 
 it('keeps opposing through lanes apart at the divided-road transitions',()=>{
   const routes=groundPlan('high',source).courses.filter(c=>!c.turnSignal);
-  const links=routes.map(c=>c.line.pts.slice(1).map((q,i)=>{
-    const p=c.line.pts[i], length=Math.hypot(q[0]-p[0],q[1]-p[1]);
+  const links=routes.map(c=>c.travelPts!.slice(1).map((q,i)=>{
+    const p=c.travelPts![i], length=Math.hypot(q[0]-p[0],q[1]-p[1]);
     return {p,q,dx:(q[0]-p[0])/length,dz:(q[1]-p[1])/length};
   }));
   let closest=Infinity;
@@ -311,7 +362,7 @@ it('keeps opposing through lanes apart at the divided-road transitions',()=>{
     }
   }
   expect(closest).toBeGreaterThan(3.7);
-  expect(closest).toBeLessThan(4);
+  expect(closest).toBeCloseTo(4.5,5); // The narrowest painted tread is 9 m.
 });
 
 it('moves both Lenox-light heads past the painted edges and excludes duplicate scenery',()=>{
