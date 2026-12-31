@@ -56,7 +56,7 @@ export function drawLindbergh(quad:Face) {
     for(const t of [0,h]) quad(p(0,t),p(1,t),p(2,t),p(3,t),c,gain);
   }
   const street=6.4;
-  slab(1,-29,32,140,street-.6,.6,stone,-3.6);
+  slab(1,-29,32,140,street-.6,.6,stone,-2.7);
   // Return the plaza edges to street level on both sides of
   // the cut. Step down before the northern pocket turnouts.
   for(const s of [-1,1]) {

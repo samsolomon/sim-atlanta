@@ -84,6 +84,13 @@ it('updates Lenox night lights, wet shade and snow on the first near frame', () 
     const original = day.geometry.getAttribute('color');
     const [i, r, , , gain] = day.lamps;
     expect(colour.getX(i)).toBeCloseTo(r * (1 - 2.75 * gain), 2);
+    const glass = new Color('#4a5f69');
+    const lamp = day.lamps.findIndex((r, offset) => offset % 5 === 1 &&
+      Math.abs(r - glass.r) < .001 && Math.abs(day.lamps[offset + 1] - glass.g) < .001 &&
+      Math.abs(day.lamps[offset + 2] - glass.b) < .001);
+    expect(lamp).toBeGreaterThan(0);
+    const glassVertex = day.lamps[lamp - 1];
+    expect(colour.getX(glassVertex)).toBeGreaterThan(colour.getY(glassVertex));
     expect(mesh.material.color.r).toBeCloseTo(.85);
     const paint = new Color(planting).toArray();
     const lawn = Array.from({ length: original.count }, (_, j) => j)

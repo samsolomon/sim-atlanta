@@ -13,10 +13,16 @@ const platformPaint = new Set(['#c99a86', '#c9c3b6', '#e4e0d2', '#d7c0ad']);
 // existing lamp stream. At noon both responses return the original paint.
 export function writeRailLamp(colour: BufferAttribute, i: number, r: number, g: number, b: number, gain: number, night: number) {
   const warm = gain < 0;
+  // Blue glazing needs a stronger red response to read as warm interior light.
+  const glass = warm && b > r;
   const light = Math.abs(gain) * night;
-  colour.setXYZ(i, r * (1 + (warm ? 2.75 : 2.3) * light),
-    g * (1 + (warm ? 1.58 : 1.55) * light), b * (1 + (warm ? .28 : .72) * light));
+  const [red, green, blue] = glass ? warmGlass : warm ? warmPaving : coolLamp;
+  colour.setXYZ(i, r * (1 + red * light), g * (1 + green * light), b * (1 + blue * light));
 }
+
+const warmGlass = [4.2, 1.22, .32] as const;
+const warmPaving = [2.75, 1.58, .28] as const;
+const coolLamp = [2.3, 1.55, .72] as const;
 
 /** The far append hook takes these same arrays. Offset every index and lamp
  * vertex by the destination vertex cursor, and keep the appended index run
@@ -64,7 +70,8 @@ export function stationGeometry(id: SiteId, form: 'near' | 'far', tier: Tier) {
       // glazed entrances. Preserve their falloff and leave fixture heads alone.
       const gain = gains[i];
       const extra = Math.min(4 * gain, 24) * Math.max(0, 1 - gain / 40);
-      const warm = id === 'buckhead' ? platformPaint.has(paint) : paint === '#d8d1c2' || paint === '#4a5f69';
+      const warm = id === 'buckhead' ? platformPaint.has(paint) :
+        paint === '#d8d1c2' || paint === '#4a5f69' || paint === '#4b4d4b';
       light.push(vertices, tint.r, tint.g, tint.b, warm ? -(gain + extra) : gain + extra);
     }
     vertices++;
