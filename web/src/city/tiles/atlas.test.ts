@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Atlas, layout, packing, paintChild } from './atlas';
+import { Atlas, layout, packing, paintChild, paintRim } from './atlas';
 import type { Row } from './packets';
 
 const rows = Array.from({ length: 36 }, (_,i) => {
@@ -30,4 +30,20 @@ it('leaves no empty Low atlas slots while preserving the six 192 px join cells',
   const plan = layout('mixed');
   expect(plan.width * plan.height).toBe(30*96**2 + 6*192**2);
   for (const row of rows.slice(30)) expect(plan.cell(row).size).toBe(192);
+});
+
+it.each([128,192,512,800,1152])('keeps GA 13 underpaint in the two rim cells at %i pixels', size => {
+  const fills: number[][] = [];
+  const ctx = { save() {}, restore() {}, globalCompositeOperation: '',
+    fillRect(...args: number[]) {
+      expect(this.globalCompositeOperation).toBe('source-atop');
+      fills.push(args);
+    } };
+  for (const row of rows) paintRim(ctx as unknown as CanvasRenderingContext2D,row,50,70,size);
+  expect(fills).toHaveLength(2);
+  const [[x,y,w,h],east] = fills;
+  expect(x).toBeGreaterThan(50);
+  expect(x+w).toBe(50+size);
+  expect([y,h]).toEqual([70+size-1,1]);
+  expect(east).toEqual([50,y,Math.ceil(13.325*(size-1)/800),1]);
 });

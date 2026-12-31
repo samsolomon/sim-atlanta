@@ -187,27 +187,30 @@ it('covers the full GA 13 deck rim in East S1 without extending traffic or unrel
   }
 });
 
-it('draws the extended East S1 asphalt and fades the deck lines into the city symbol', () => {
-  const draws: { color: unknown; points: P2[]; dash: number[] }[] = [];
+it.each([
+  { pts: [[2174.93,-6500],[2139.88,-6479.75]], starts: [2163.94,2170.65,2177.4,2184.11], phase: [0,8.73,2.77,0] },
+  { pts: [[2158.24,-6475.43],[2199.42,-6500]], starts: [2210.09,2203.38,2196.79,2190.42], phase: [0,-.42,-6.71,0] },
+])('matches the GA 13 stripe centres and dash phase at $pts', ({pts,starts,phase}) => {
+  const draws: { color: unknown; points: P2[]; dash: number[]; offset: number }[] = [];
   let points: P2[] = [], dash: number[] = [];
-  const ctx = { strokeStyle: '', scale() {}, translate() {}, rotate() {}, fillRect() {}, closePath() {},
+  const ctx = { lineDashOffset: 0, strokeStyle: '', scale() {}, translate() {}, rotate() {}, fillRect() {}, closePath() {},
     fill() {}, clip() {}, restore() {}, save() {}, setLineDash(pattern: number[]) { dash = pattern; },
     createLinearGradient: () => ({ addColorStop: vi.fn() }),
     beginPath() { points = []; }, moveTo(x: number, z: number) { points.push([x,z]); },
     lineTo(x: number, z: number) { points.push([x,z]); },
-    stroke() { draws.push({ color: this.strokeStyle, points, dash }); } };
+    stroke() { draws.push({ color: this.strokeStyle, points, dash, offset: this.lineDashOffset }); } };
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
-  const pts: P2[] = [[2174.93,-6500],[2139.88,-6479.75]];
   const map = groundMap({ bounds: { minX: 1800, maxX: 3500, minZ: -6500, maxZ: -5700 },
     rail: [], buildings: [], ground: [], points: {},
-    roads: [{ cls: 'motorway', name: 'Buford-Spring Connector', bridge: false, tunnel: false, pts }] }, 'low');
+    roads: [{ cls: 'motorway', name: 'Buford-Spring Connector', bridge: false, tunnel: false, pts: pts as P2[] }] }, 'low');
   try {
     const asphalt = draws.find(d => d.color === PAL.asphaltHwy)!;
-    expect(asphalt.points[0][1]).toBeLessThan(-6507);
-    expect(asphalt.points.slice(1)).toEqual(pts);
+    expect(asphalt.points).toHaveLength(3);
+    expect(Math.min(...asphalt.points.map(p=>p[1]))).toBeLessThan(-6507);
     const fades = draws.filter(d => typeof d.color === 'object');
     expect(fades.map(d => d.dash)).toEqual([[],[3,9],[3,9],[],[4,8]]);
-    expect(fades.slice(0,4).map(d => d.points[0][0])).toEqual([2164.25,2171.35,2178.45,2185.5]);
+    expect(fades.slice(0,4).map(d => d.points[0][0])).toEqual(starts);
+    expect(fades.slice(0,4).map(d=>d.offset)).toEqual(phase);
     expect(fades[4].points).toEqual(pts);
   } finally { map.dispose(); }
 });
