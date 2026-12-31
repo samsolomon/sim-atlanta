@@ -1,3 +1,4 @@
+import { ApproachRecord, recordRefused, type FaceBuffer } from './approach-record';
 import { stationFarAllowance, stationGeometry, stationIds, writeRailLamp } from './station-mount';
 import { approachTicket, drawApproach, farApproachTriangles } from './north-detail';
 import { cost, type Selection } from './selection';
@@ -35,21 +36,30 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   // Every sleeper uses the same six indices, including after a reversal.
   for (let i=0; i<vertices; i+=4) indices.set([i,i+1,i+2,i,i+2,i+3], i/4*6);
   const rgb = new Color(), u=new Vector3(), v=new Vector3();
-  function quad(a:number[],b:number[],c:number[],d:number[],colour:Parameters<typeof rgb.set>[0],gain:Gain=0) {
+  function writeFace(out: FaceBuffer, i: number, a:number[], b:number[], c:number[], d:number[],
+      colour:Parameters<typeof rgb.set>[0], gain:Gain=0) {
     rgb.set(colour);
     // Retain the previous byte palette on the existing spans and bed.
     if(!gain) rgb.setRGB(Math.round(rgb.r*255)/255,Math.round(rgb.g*255)/255,Math.round(rgb.b*255)/255);
     u.fromArray(b).sub(v.fromArray(a));
     v.fromArray(c).sub(new Vector3().fromArray(a));
     u.cross(v).normalize();
+    if(gain) lamps.push({i,r:rgb.r,g:rgb.g,b:rgb.b,gain});
+    const nx=Math.round(u.x*127), ny=Math.round(u.y*127), nz=Math.round(u.z*127);
+    for (const p of [a,b,c,d]) {
+      out.positions.set(p,3*i);
+      out.colours.setXYZ(i,rgb.r,rgb.g,rgb.b);
+      out.normals[3*i]=nx;
+      out.normals[3*i+1]=ny;
+      out.normals[3*i+2]=nz;
+      i++;
+    }
+  }
+  function quad(a:number[],b:number[],c:number[],d:number[],colour:Parameters<typeof rgb.set>[0],gain:Gain=0) {
     if (count+6 > indices.length || vertices+4 > Math.min(indices instanceof Uint16Array ? 65535 : Infinity,positions.length/3)) throw Error('North Line triangle allowance');
     const i=vertices;
-    if(gain) lamps.push({i,r:rgb.r,g:rgb.g,b:rgb.b,gain});
-    for (const p of [a,b,c,d]) {
-      positions.set(p,3*vertices);
-      colours.setXYZ(vertices,rgb.r,rgb.g,rgb.b);
-      normals.set([Math.round(u.x*127),Math.round(u.y*127),Math.round(u.z*127)],3*vertices++);
-    }
+    writeFace({positions,normals,colours},i,a,b,c,d,colour,gain);
+    vertices+=4;
     if (count >= prefix*3) indices.set([i,i+1,i+2,i,i+2,i+3], count);
     count+=6;
   }
@@ -340,8 +350,15 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   let first = prefix * 3, r16 = false, lastX = Infinity, lastZ = Infinity;
   const far = {positions,normals,colours,indices,g,vertices,count};
   let form = 0, revision = -1;
-  let measured: {mask: number; generation: number; triangles: number} | undefined;
+  let record: ApproachRecord | undefined, fixed = 0;
+  let denied: {mask: number; generation: number; bytes: number; triangles: number} | undefined;
   function releaseApproach() {
+    denied = undefined;
+    record?.dispose();
+    record = undefined;
+    restoreFar();
+  }
+  function restoreFar() {
     if (!form) return;
     // Preserve the moving yard, local freight sleepers and lamp colours.
     // No route graph, stock or material changes owner during this swap.
@@ -379,22 +396,38 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     }
     if (!mask) { releaseApproach(); return; }
     if (mask === form && revision === generation) return;
-    releaseApproach();
-    // Count against the actual terrain before allocating. Keep the old
-    // ribbon ready for a failed admission, reversal or child eviction.
-    if (measured?.mask !== mask || measured.generation !== generation) {
-      let triangles = 0;
-      const counter={quad(){ triangles += 2; }};
-      drawApproach(counter,ledger.tier,mask,ground,goldMask);
-      if (centre) drawBuckheadNsLowDetail(counter,centre);
-      measured = {mask,generation,triangles};
+    if (denied?.mask === mask && denied.generation === generation) {
+      const total = ledger.total();
+      if (total.bytes >= denied.bytes && total.triangles >= denied.triangles) return;
     }
-    const { triangles } = measured;
+    // Tier and Gold clearance are fixed for the lifetime of this way.
+    // Only the high bits describe the moving 100 m overlay.
+    if (generation !== revision || (form & 15) !== (mask & 15)) releaseApproach();
+    else restoreFar();
+    const refuse = () => {
+      releaseApproach();
+      denied = {mask,generation,...ledger.total()};
+    };
+    try {
+      if (!record) {
+        record = new ApproachRecord(ledger,writeFace);
+        drawApproach(record,ledger.tier,mask & 15,ground,goldMask);
+        fixed = record.vertices;
+      }
+      record.vertices = fixed;
+      if (centre) drawBuckheadNsLowDetail(record,centre,325,record.freightHeights());
+    } catch (error) {
+      if (error === recordRefused) return refuse();
+      releaseApproach();
+      throw error;
+    }
+    const triangles = record.vertices/2;
     const size = vertices + triangles*2;
     const length = count - (northCount-approachStart) + triangles*3;
     const Index = size > 65535 ? Uint32Array : Uint16Array;
     const price = cost(2*(21*size+Index.BYTES_PER_ELEMENT*length),triangles-farApproachTriangles);
-    if (!ledger.fits(price) || !ledger.charge(approachTicket,price)) return;
+    if (!ledger.charge(approachTicket,price)) return refuse();
+    denied = undefined;
     positions = new Float32Array(3*size);
     normals = new Int8Array(3*size);
     colours = new Float16BufferAttribute(3*size,3);
@@ -404,8 +437,12 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     colours.array.set(far.colours.array.subarray(0,vertices*3));
     indices.set(far.indices.subarray(0,approachStart));
     count = approachStart;
-    drawApproach({quad},ledger.tier,mask,ground,goldMask);
-    if (centre) drawBuckheadNsLowDetail({quad},centre);
+    record.copy({positions,normals,colours},vertices);
+    for (; vertices<size; vertices+=4) {
+      const i=vertices;
+      indices.set([i,i+1,i+2,i,i+2,i+3],count);
+      count+=6;
+    }
     indices.set(far.indices.subarray(northCount,far.count),count);
     count = length;
     g = new BufferGeometry();

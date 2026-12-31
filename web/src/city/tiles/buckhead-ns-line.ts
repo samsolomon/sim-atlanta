@@ -349,28 +349,37 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
 
 /** Low's local overlay clears the resident ribbon and follows the fitted
  * ground grade through crests the coarse ribbon leaves to the atlas. */
-export function drawBuckheadNsLowDetail(body: Draw, eye: P2, radius = 325) {
+export function drawBuckheadNsLowDetail(body: Draw, eye: P2, radius = 325, heights?: Float64Array) {
   body = belowLenox(body);
   const far = nsFarSections();
-  const datumAt = (p: ReturnType<ReturnType<typeof frame>['sample']>) => ({
-    ...p, y: Math.max(p.y, sampleAt(far, p.z)[2] - datum),
-  });
+  // The route and fitted ribbon are immutable. Number both ends even
+  // for spans outside this cell so adjacent cells share exact heights.
+  let slot = 0;
+  const datumAt = (p: ReturnType<ReturnType<typeof frame>['sample']>, i: number) => {
+    const y = heights?.[i];
+    if (y !== undefined && !Number.isNaN(y)) return { ...p,y };
+    p.y = Math.max(p.y, sampleAt(far, p.z)[2] - datum);
+    if (heights && i<heights.length) heights[i] = p.y;
+    return p;
+  };
   for (const route of nsRoute) {
     const { line, sample } = frame(simplify(route.points, spanEdges, .16, .075));
-    const at = (s: number) => section(datumAt(sample(s)), s === line.length);
+    const at = (s: number, i: number) => section(datumAt(sample(s),i), s === line.length);
     const close = (p: {x: number; z: number}) => Math.hypot(p.x - eye[0], p.z - eye[1]) < radius;
     for (let i = 1; i < line.cum.length; i++) {
       const s = line.cum[i - 1], t = line.cum[i];
+      slot += 2;
       if (!close(sample((s + t) / 2))) continue;
-      const a = at(s), b = at(t);
+      const a = at(s,slot-2), b = at(t,slot-1);
       for (const o of [-nsRailGauge / 2, nsRailGauge / 2])
         band(body, a, b, o - railWidth / 2, o + railWidth / 2, railLift, steel);
     }
     const ties = frame(route.points);
-    const tie = (s: number) => section(datumAt(ties.sample(s)), false);
+    const tie = (s: number, i: number) => section(datumAt(ties.sample(s),i), false);
     for (let s = .36; s + .11 < ties.line.length; s += s < 8 ? .72 : nsTiePitch) {
+      slot += 2;
       if (close(ties.sample(s)))
-        band(body, tie(s - .11), tie(s + .11), -nsTieLength / 2, nsTieLength / 2, tieLift, sleeper);
+        band(body, tie(s - .11,slot-2), tie(s + .11,slot-1), -nsTieLength / 2, nsTieLength / 2, tieLift, sleeper);
     }
   }
 }
