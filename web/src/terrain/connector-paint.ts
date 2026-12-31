@@ -300,7 +300,7 @@ export function paintConnector(ctx: CanvasRenderingContext2D, city: TerrainCity,
   }
   // Near maps keep R85's legible markings on both sides of the joins.
   // Only the 2 m and 4 m backing maps need to suppress broad colour bands.
-  const coverage = texelM >= 2 && (east || ('name' in city && (city.name === 'east-s10' || city.name === 'east-s11')));
+  const coverage = texelM >= 2 && east;
   const alpha = ctx.globalAlpha;
   function marking(width: number, pixels: number, color: string) {
     const drawn = Math.max(width, texelM * pixels);
