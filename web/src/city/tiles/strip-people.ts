@@ -7,6 +7,7 @@ import { PlacementIndex } from '../../vignette/spatial';
 import { local } from '../../vignette/time';
 import { figureLooks } from '../figure-looks';
 import { parkDensity, type Sky } from '../park-people';
+import { stripFigureLimits } from '../street-figures';
 import { travelSpeed, travellerAt, type Traveller } from '../walkways';
 import type { Bridge } from './bridge';
 import { branchGhost } from './buckhead-station-adapter';
@@ -21,10 +22,6 @@ import archive from './traffic-paths.json';
 
 export const stripPeopleTier = 'illustrative' as const;
 const red = 1, gold = 2;
-const sidewalkCap = { low: 12, high: 36 };
-const mallCap = 10;
-const platformCap = 16;
-const entranceCap = 12;
 
 type Ground = (x: number, z: number) => number | null;
 type Group = {
@@ -33,7 +30,7 @@ type Group = {
   service?: number;
   mall?: 'lenox' | 'phipps';
 };
-type Emit = (person: Traveller, pose: ReturnType<typeof travellerAt>, y: number) => void;
+type Emit = (person: Traveller, pose: ReturnType<typeof travellerAt>, y: number) => boolean;
 
 function walkers(points: P2[], count: number, waiting = false): Traveller[] {
   const line = new Line(points);
@@ -169,7 +166,6 @@ export function mallOpen(mall: 'lenox' | 'phipps', hour: number, sunday: boolean
 }
 
 export class StripPeople {
-  readonly cap: number;
   private readonly sidewalk: Traveller[];
   private readonly groups: Group[];
   private readonly walkLimit: number;
@@ -183,8 +179,7 @@ export class StripPeople {
   private phippsOpen = false;
 
   constructor(private readonly bridge: Bridge, low: boolean, private readonly reduced: boolean) {
-    this.walkLimit = sidewalkCap[low ? 'low' : 'high'];
-    this.cap = this.walkLimit + mallCap + platformCap + entranceCap;
+    this.walkLimit = stripFigureLimits.sidewalk[low ? 'low' : 'high'];
     this.sidewalk = sidewalks(low);
     this.groups = [...stations(), ...malls(low)];
   }
@@ -228,8 +223,7 @@ export class StripPeople {
         : ground(pose.x, pose.z);
       if (y === null) return false;
       if (this.reduced || !person.speed) pose.stride = 0;
-      emit(person, pose, y);
-      return true;
+      return emit(person, pose, y);
     };
     for (const group of this.groups) {
       if (group.service && (!(this.service & group.service) || !this.bridge.way)) continue;

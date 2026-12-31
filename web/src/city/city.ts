@@ -106,7 +106,6 @@ import { cutFloor, cutOpenings, maskCut } from './east-cut-ground';
 import { buildingCover, coveredPlans, coveredRuns, coveredSlots, coveredSpanData, drawCoveredSpans, fitRecesses, mouthHeight, nearNsMouth, portalApronYields, withCoveredRail } from './covered-span';
 import { ConnectorTraffic, type ConnectorBoard } from './connector-traffic';
 import { StreetFigures } from './street-figures';
-import { StripPeople } from './tiles/strip-people';
 import { PARK_BOARDS, ParkPeople, parkRouteSteps, type ParkRoute } from './park-people';
 import { cityTravellers, type BakedWalkway, type Traveller } from './walkways';
 import { ArterialTraffic } from './arterial-traffic';
@@ -1603,9 +1602,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   if (traffic) scene.add(traffic.group);
   const reducedPeople = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const parkPeople = perfOverrides.parksOff ? undefined : new ParkPeople(low, reducedPeople);
-  const stripPeople = __CITY_STRIP__ && bridge ? new StripPeople(bridge, low, reducedPeople) : undefined;
+  let stripPeopleLoading = false;
   const figures = terrain && travellers.length ? new StreetFigures(travellers, onSlab(grid!.manifest, terrain.groundAt), low,
-    midtown ? (x,z) => mosaic?.areas.get('midtown-upper')?.groundAt(x,z) ?? null : undefined, parkPeople, stripPeople) : undefined;
+    midtown ? (x,z) => mosaic?.areas.get('midtown-upper')?.groundAt(x,z) ?? null : undefined, parkPeople, __CITY_STRIP__ && !!bridge) : undefined;
   if (figures) scene.add(figures.group);
   const cx = (b.minX + b.maxX) / 2;
   const cz = (b.minZ + b.maxZ) / 2;
@@ -3550,6 +3549,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     watchCamera(camera.position, controls.target, camera.quaternion);
     treeDetail();
+    if (__CITY_STRIP__ && bridge?.ready && figures && !stripPeopleLoading && controls.target.z < bridge.mask[3] + 600) {
+      stripPeopleLoading = true;
+      void import('./tiles/strip-people').then(({ StripPeople }) => {
+        if (!cityDisposed && !options.signal?.aborted) figures.setStrip(new StripPeople(bridge, low, reducedPeople));
+      }).catch(error => {
+        if (!cityDisposed && !options.signal?.aborted) console.warn('City: strip people unavailable', error);
+      });
+    }
     parkPeople?.setSky(atm);
     figures?.update(sceneTime, camera, container.clientHeight, atm, states);
     // Cars off screen (with a shadow-length margin) are not posed or height-sampled.

@@ -28,6 +28,7 @@ it('clears platform people when rail service stops and all people when the strip
     people.emit(noon, 2138, -10586, 140 ** 2, (_, pose, y) => {
       expect(pose.stride).toBe(0);
       levels.push(y);
+      return true;
     });
     return levels;
   };
