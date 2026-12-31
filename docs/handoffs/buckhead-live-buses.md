@@ -20,7 +20,14 @@ bakes for the new web fingerprint and rebuild the app.
 
 Focused tests exercise four crossings on the stored Peachtree and Piedmont
 centre lines, rejection and expiry, a delayed surface, and existing downtown
-bridges. The first mounted Low replay kept one bus and card from z = −6468 to −6532
-while R16 yielded to its far form. The seam frame used 83 programs, 54 draws
-and 1,061,486 triangles. The one-hour sample, remaining stills and follow clip,
-and West capacity check are in progress.
+bridges. The Mac browser suite passed 73 tests with two pack-dependent skips.
+The production build passed the strip-off bundle scan with 47 outputs and zero
+leaks. The existing Downtown, R16 and East S1 local bake proofs passed.
+
+The [Peachtree stills and follow clip](../log/buckhead-live-buses/README.md)
+capture one bus and the same Live card from z = −6468 to −6532 as R16 yielded
+to its far form. The four passes sampled 1,863 frames with no missing or
+doubled bus and no follow ID change. The seam reached 83 programs on Low and
+98 on High. The highest captured frame on Low used 1,064,530 triangles and
+56 draws. On High the highest frame used 5,194,858 triangles and 175 draws.
+The settled West capacity check and the one-hour public feed sample are pending.
