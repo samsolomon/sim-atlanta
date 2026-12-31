@@ -120,9 +120,11 @@ function stations(): Group[] {
     const x = side ? right + (CAR_WIDTH / 2 + .13 + 3) / .976 : (left + right) / 2;
     return [x, bed(z) + .07 + CAR_FLOOR, z];
   };
-  const lindberghEntrance = (x: number, u: number): P2 => {
+  const lindberghEntrance = (x: number, u: number): Point3 => {
     const centre = (cross(mains[0].pts, stationZ) + cross(mains[1].pts, stationZ)) / 2;
-    return [centre + .976 * x - .218 * u, stationZ + .976 * u + .218 * x];
+    const z = stationZ + .976 * u + .218 * x;
+    // The entrance apron is the street-level slab in drawLindbergh.
+    return [centre + .976 * x - .218 * u, bed(z) + 6.4, z];
   };
   const lenoxApproach = (u: number, v: number): P2 => {
     const [x, , z] = frames.lenox.at(u, v, 0);
@@ -130,17 +132,17 @@ function stations(): Group[] {
   };
 
   return [
-    fixed(buckPlatform(-66), buckPlatform(63), 4, red, true),
+    fixed(buckPlatform(-66), buckPlatform(-15), 4, red, true),
     fixed(frames.lenox.at(-66, 0, lenoxFloor), frames.lenox.at(62, 0, lenoxFloor), 4, gold, true),
-    fixed(lindberghPlatform(stationZ - 56, false), lindberghPlatform(stationZ + 62, false), 4, red | gold, true),
-    fixed(lindberghPlatform(stationZ - 56, true), lindberghPlatform(stationZ + 62, true), 4, red | gold, true),
+    fixed(lindberghPlatform(stationZ + 46, false), lindberghPlatform(stationZ + 83, false), 4, red | gold, true),
+    fixed(lindberghPlatform(stationZ + 47, true), lindberghPlatform(stationZ + 83, true), 4, red | gold, true),
     ...buckhead.walks.map(({ a, b }) => fixed(
       frames.buckhead.at(a[0] * .8 + b[0] * .2, a[1] * .8 + b[1] * .2, buckhead.walkDeck),
       frames.buckhead.at(a[0] * .1 + b[0] * .9, a[1] * .1 + b[1] * .9, buckhead.walkDeck), 2)),
     { people: walkers([lenoxApproach(-117, -19), lenoxApproach(-108, -19), lenoxApproach(-100, -18)], 2) },
     fixed(frames.lenox.at(63, -6.6, lenox.plaza.top), frames.lenox.at(88, -6.6, lenox.plaza.top), 2),
-    { people: walkers([lindberghEntrance(-6, -96), lindberghEntrance(7, -96)], 2) },
-    { people: walkers([lindberghEntrance(-6, 31), lindberghEntrance(7, 31)], 2) },
+    fixed(lindberghEntrance(-6, -96), lindberghEntrance(7, -96), 2),
+    fixed(lindberghEntrance(-6, 31), lindberghEntrance(7, 31), 2),
   ];
 }
 
@@ -216,10 +218,17 @@ export class StripPeople {
     const place = (person: Traveller, level?: Ground) => {
       const pose = travellerAt(person, this.reduced ? 0 : ms / 1000);
       if ((pose.x - x) ** 2 + (pose.z - z) ** 2 > reachSq) return false;
-      const y = ground(pose.x, pose.z);
+      // The rendered station deck is authoritative. In a rail cut there may
+      // be no ground triangle below a valid deck, and the coarse sample can
+      // put a person on the track below an entrance bridge.
+      const y = level
+        ? this.bridge.rows.some(({ key, coverage: [l, t, r, b] }) =>
+          pose.x >= l && pose.x <= r && pose.z >= t && pose.z <= b && this.bridge.runtime.railAreas.has(key))
+          ? level(pose.x, pose.z) : null
+        : ground(pose.x, pose.z);
       if (y === null) return false;
       if (this.reduced || !person.speed) pose.stride = 0;
-      emit(person, pose, level?.(pose.x, pose.z) ?? y);
+      emit(person, pose, y);
       return true;
     };
     for (const group of this.groups) {

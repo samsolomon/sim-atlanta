@@ -15,7 +15,12 @@ it('uses the centres’ respective Atlanta opening and closing hours', () => {
 });
 
 it('clears platform people when rail service stops and all people when the strip unmounts', () => {
-  const bridge = { ready: true, mask: [0, 0, 0, -6500], way: {}, streetHeight: { at: () => 0, revision: 1 } };
+  const railAreas = new Map([['sharp', {}]]);
+  const bridge = {
+    ready: true, mask: [0, 0, 0, -6500], way: {},
+    rows: [{ key: 'sharp', coverage: [0, -11200, 3500, -7200] }],
+    runtime: { railAreas }, streetHeight: { at: () => null, revision: 1 },
+  };
   const people = new StripPeople(bridge as unknown as Bridge, true, true);
   const heights = (trains: TrainState[]) => {
     const levels: number[] = [];
@@ -30,6 +35,8 @@ it('clears platform people when rail service stops and all people when the strip
   const stopped = heights([]);
   expect(active.length - stopped.length).toBeGreaterThanOrEqual(2);
   expect(stopped).toEqual(heights([]));
+  railAreas.clear();
+  expect(heights([{ routeId: 'marta:route:RED' } as TrainState])).toEqual([]);
   bridge.ready = false;
   expect(heights([])).toEqual([]);
 });
