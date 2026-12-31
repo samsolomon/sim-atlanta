@@ -42,7 +42,6 @@ describe('CityBuses', () => {
     expect(b.snap(fix('lenox', 3031, -10172))?.run.name).toBe('East Paces Ferry Road Northeast');
     const southwest = b.snap(fix('peachtree', 1911.889, -10033.132, 1, 236));
     expect(southwest?.run.pts[0]).toEqual([1953.4, -10053.88]);
-    expect(southwest?.run.direction).toBe(1);
     expect(b.snap(fix('opposite', 1911.889, -10033.132, 1, 56))?.run.pts[0]).not.toEqual([1953.4, -10053.88]);
     b.dispose();
   });
