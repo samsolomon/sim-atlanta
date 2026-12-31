@@ -272,8 +272,9 @@ it.each([[-3900,0,-3925],[-8300,180,-8275]])('prepares the backing before a movi
 it('does not speculate for a stopped Follow, receding train or unrelated trip',()=>{
   const {gate,host}=fixture(), hold=new FollowHold(), ensure=vi.fn(async()=>{});
   gate.reveal();
-  for(const [id,z,active] of [['a',-3900,true],['a',-3875,true],['b',-3920,true],['b',-5550,false]] as const)
-    gate.holdTrain({id,x:740,z,heading:0},north,{...backing,ensure,active},hold,0,-z);
+  const frames = [['a',-3900,true],['a',-3875,true],['b',-3920,true],['b',-5550,false]] as const;
+  for(const [i,[id,z,active]] of frames.entries())
+    gate.holdTrain({id,x:740,z,heading:0},north,{...backing,ensure,active},hold,i*1000,i*1000);
   expect(ensure).not.toHaveBeenCalled();
   expect(host.prepare).not.toHaveBeenCalled();
 });
