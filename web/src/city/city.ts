@@ -1459,12 +1459,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     busBounds.maxZ = Math.max(busBounds.maxZ, box.maxZ);
     edgePlanes(busBounds).forEach((plane, i) => busEdges[i].copy(plane));
   };
-  if (__CITY_STRIP__ && bridge && stripBusKit) {
-    const { busStreetBounds, stripBusRoads, edgeHeights } = stripBusKit;
+  const stripBusFloor = __CITY_STRIP__ && bridge && stripBusKit
+    ? stripBusKit.edgeHeights(bridge.streetHeight, row => mosaic?.areas.get(row) ?? eastFar?.streetGrid(row))
+    : undefined;
+  if (stripBusFloor && stripBusKit) {
+    const { busStreetBounds, stripBusRoads } = stripBusKit;
     // Bus snap geometry exists while Midtown switches between its two forms.
     // The published terrain determines whether a pose can actually be drawn.
-    const floor = edgeHeights(bridge.streetHeight, row => mosaic?.areas.get(row) ?? eastFar?.streetGrid(row));
-    buses.addRoads({ bounds: busStreetBounds, runs: stripBusRoads(), surface: floor.height });
+    buses.addRoads({ bounds: busStreetBounds, runs: stripBusRoads(), surface: stripBusFloor.height });
     extendBusBounds(busStreetBounds);
   }
   (buses.mesh.material as THREE.Material).clippingPlanes = busEdges;
@@ -1830,8 +1832,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     scene.add(area.group);
     if (__CITY_STRIP__ && bridge) {
       const { city } = area.connectorBoard;
+      const atStripSeam = stripBusKit && area.bounds.minZ === stripBusKit.busStreetBounds.seamZ;
       removeBusRoads.set(area, buses.addRoads({ bounds: area.bounds, runs: busRuns(city, true),
-        surface: (x, z, run) => run.kind === 'bridge' ? area.deckAt?.(x, z, run) ?? null : area.groundAt(x, z) }));
+        surface: (x, z, run) => {
+          if (run.kind === 'bridge') return area.deckAt?.(x, z, run) ?? null;
+          // A headlight may reach the strip while its bus still stands on Midtown's road.
+          if (atStripSeam && z <= area.bounds.minZ) return stripBusFloor?.height(x, z) ?? null;
+          return area.groundAt(x, z);
+        } }));
       extendBusBounds(area.bounds);
     }
     addParkRoutes(id, area, area.connectorBoard.city, area.groundAt);
@@ -3196,8 +3204,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let lastFrame = performance.now();
   const project = makeProjector(manifest.origin);
   const driveStart = performance.now();
-  // A car counts as drawn only when it is visible and inside its own clipping planes, so
-  // follow never frames a consist that a board edge or tunnel mouth has cut away.
   let readTurnbacks: TurnbackReader | undefined;
   const citySupplement: CityTrainSupplement | undefined = __CITY_STRIP__ ? now => {
     if (!northLine?.getBatches()) return;

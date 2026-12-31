@@ -184,6 +184,17 @@ describe('CityBuses', () => {
     expect(north ? prev < -6504 : prev > -6496).toBe(true);
   });
 
+  it('holds its previous report when two lanes across the join have no connection', () => {
+    const south: TransportRun = { kind: 'ground', cls: 'primary', name: 'Same Street', pts: [[0, 90], [0, 0]] };
+    const north: TransportRun = { kind: 'ground', cls: 'primary', name: 'Same Street', pts: [[15, 0], [15, -90]] };
+    const b = new CityBuses({ runs: [south, north], groundAt, deckAt, origin: { lon: 0, lat: 0 }, bounds, joinZ: 0 });
+    const accepted = fix('disconnected', 0, 60, 1, 0);
+    b.update([accepted], 0);
+    const first = b.positions[0];
+    b.update([fix('disconnected', 15, -60, 2, 0)], 1000);
+    expect(b.positions[0]).toEqual(first);
+  });
+
   it('reports occupancy for illustrative cars, level by level', () => {
     const b = make();
     b.update([fix('a', 0, 0, t, 90)], 0);
