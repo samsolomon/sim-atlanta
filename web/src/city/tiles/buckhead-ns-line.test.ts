@@ -115,7 +115,7 @@ it('carries the street stripe and footways across both hood joins', () => {
   const stripe:number[][][]=[], walks:number[][][]=[];
   drawBuckheadNsFar({quad(a,b,c,d,colour) {
     if (colour==='#d8bd79') stripe.push([a,b,c,d]);
-    if (colour==='#d9d3c7') walks.push([a,b,c,d]);
+    if (colour==='#c4beaa') walks.push([a,b,c,d]);
   }},undefined,true);
   for (const strip of [stripe,walks.filter((_,i)=>i%2===0),walks.filter((_,i)=>i%2===1)]) {
     expect(strip).toHaveLength(3);

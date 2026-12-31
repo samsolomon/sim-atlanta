@@ -142,8 +142,8 @@ function lenoxFaces(draw: Draw, hood: boolean) {
     [16,-1.45,[282.95,283.05,283.4,284.05]],
   ] as const;
   // Inlay the 40 cm centre stripe rather than drawing coplanar faces.
-  // Match tile_paving's tertiary road, centre line and footway palette.
-  const palette=['#d9d3c7','#5d5f66','#d8bd79','#5d5f66','#d9d3c7'];
+  // Each side spans the walk and verge in one quad. Tint it toward the ground.
+  const palette=['#c4beaa','#5d5f66','#d8bd79','#5d5f66','#c4beaa'];
   const rows=rings.map(([along,centre,h])=>{
     const lane=(offset:number)=>point(centre+offset,along,h[1]+(h[2]-h[1])*(offset+4.5)/9);
     // Ease the outer corners into the banks without narrowing the walks.
