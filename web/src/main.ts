@@ -113,11 +113,13 @@ function updateFollowPanel() {
   }
   card.classList.toggle('following-trip', follow.active);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const busUnavailable = selectedBus && !pendingFollow && !follow.active &&
+    !diorama?.buses.positions.some(p => p.id === selectedBus);
   const noun = selectedBus ? 'bus' : 'train';
   const Noun = noun[0].toUpperCase() + noun.slice(1);
   const note = {
     loading: selectedBus ? 'Waiting for the street to load' : __CITY_STRIP__ ? TURNBACK_COPY.followMessage : '',
-    idle: '', drawn: `Following ${noun}`,
+    idle: busUnavailable ? 'Bus location unavailable in City' : '', drawn: `Following ${noun}`,
     underground: reduced ? 'Underground · mapped tunnel' : 'Underground · mapped tunnel · following its alignment above ground',
     covered: reduced ? `${Noun} under cover` : 'Under cover · following the route above ground',
     unseen: reduced ? `${Noun} out of view` : `${Noun} out of view · following its position above ground`,
@@ -133,7 +135,7 @@ function updateFollowPanel() {
   });
   if (lastStatusHTML !== html) followStatus.innerHTML = lastStatusHTML = html;
   followStatus.hidden = !text;
-  followAction.hidden = follow.phase === 'lost' || follow.phase === 'outside';
+  followAction.hidden = !!busUnavailable || follow.phase === 'lost' || follow.phase === 'outside';
   // Before City has drawn the vehicle (Follow in 3D, City still loading), the follow is pending.
   const action = pendingFollow ? 'Opening City…' : followLabel('city', follow.active, true)!;
   if (followAction.textContent !== action) followAction.textContent = action;

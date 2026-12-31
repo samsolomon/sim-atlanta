@@ -3436,7 +3436,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const busFollow = options.follow?.vehicle;
     const busPick = busFollow?.kind === 'bus' ? busFollow : options.selected?.();
     const busFixes = options.buses?.() ?? null;
-    if (__CITY_STRIP__ && bridge) {
+    if (__CITY_STRIP__ && bridge && busFixes?.length) {
       camera.updateMatrixWorld();
       buses.view = trafficView.setFromProjectionMatrix(trafficViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     }
@@ -3492,11 +3492,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (report) {
         const known = buses.waitingForRoad(report.id);
         const [x, z] = project(report.position.value.lon, report.position.value.lat);
-        if (known) {
+        const awaitingArea = __CITY_STRIP__ && bridge &&
+          (mosaic?.unmountedAt(x, z) || (!bridge.ready && openingStrip?.contains(x, z)));
+        const road = known ?? (awaitingArea ? { x, z } : undefined);
+        if (road) {
           if (busRoadWait?.id !== report.id) busRoadWait = { id: report.id, since: followWall };
           if (followWall-busRoadWait.since < 20_000) {
-            mosaic?.seek(known);
-            approachMosaic(known.x, known.z);
+            // GPS can request a missing row. Only a drawn pose can move the camera.
+            if (__CITY_STRIP__ && openingStrip?.contains(road.x, road.z)) void openingStrip.start();
+            mosaic?.seek(road);
+            approachMosaic(road.x, road.z);
             options.follow!.phase = 'loading';
             waitForBus = true;
           }

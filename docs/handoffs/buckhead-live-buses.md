@@ -15,9 +15,12 @@ The change reuses mounted City streets and the existing strip traffic archive.
 Only the archive's at-grade intervals have a strip bus surface provider. A
 strip bridge, tunnel or local access lane without a known drawn road and height
 is outside the verified snapping coverage. The shared poll, Worker edge cache,
-upstream traffic, and shipped static data need no changes. Rebuild the web app.
+upstream traffic, and pack inputs need no changes. Refresh the existing release
+bakes for the new web fingerprint and rebuild the app.
 
 Focused tests exercise four crossings on the stored Peachtree and Piedmont
 centre lines, rejection and expiry, a delayed surface, and existing downtown
-bridges. The one-hour public endpoint sample, mounted City stills and follow
-clip, West capacity check and cross-model review are pending.
+bridges. The first mounted Low replay kept one bus and card from z = −6468 to −6532
+while R16 yielded to its far form. The seam frame used 83 programs, 54 draws
+and 1,061,486 triangles. The one-hour sample, remaining stills and follow clip,
+and West capacity check are in progress.
