@@ -161,7 +161,7 @@ it.skipIf(!chrome || !staged || !existsSync('public/data/scene/downtown/scene.js
       await type('five points');
       await read(`[...document.querySelectorAll('.a2-results [role=option]')].find(el => el.querySelector('span').textContent === 'Five Points').click()`);
       await until('station card', () => read<boolean>(`document.querySelector('.a2-selection #card-content h2')?.textContent === 'Five Points'`));
-      expect(await read("document.querySelector('#card-content .sub').textContent")).toBe('Blue · Gold · Green · Red');
+      expect(await read("document.querySelector('#card-content .sub').textContent")).toBe('Red · Gold · Blue · Green');
       expect(await read("document.querySelector('#train-follow').hidden")).toBe(true);
       await sleep(1800);
       expect(await read("document.querySelector('#card-content').scrollWidth <= document.querySelector('#card-content').clientWidth")).toBe(true);

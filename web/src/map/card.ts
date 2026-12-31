@@ -42,7 +42,14 @@ export function stationCard(hit: Pick<Stop, 'name' | 'lon' | 'lat'>, stops: Stop
       if (pattern.stops.some(id => platforms.has(id))) served.add(pattern.routeId);
     }
   }
-  const lines = routes.filter(r => served.has(r.id)).map(r => titleCase(r.longName || r.shortName)).sort();
+  const riderOrder = ['RED', 'GOLD', 'BLUE', 'GREEN'];
+  const rank = (route: Route) => {
+    const i = riderOrder.indexOf(route.shortName.toUpperCase());
+    return i < 0 ? riderOrder.length : i;
+  };
+  const lines = routes.filter(r => served.has(r.id))
+    .sort((a, b) => rank(a) - rank(b))
+    .map(r => titleCase(r.longName || r.shortName));
   return `<h2>${esc(hit.name)}</h2>
     <p class="sub">${lines.length ? esc(lines.join(' · ')) : 'Station'}</p>`;
 }

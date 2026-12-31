@@ -48,7 +48,7 @@ it.skipIf(!staged)('combines station platforms and lists each scheduled line onl
   const { stops, routes } = read<RoutesFile>('routes.json');
   const timetable = read<TimetableFile>('timetable.json');
   for (const [name, lines] of [
-    ['Five Points', 'Blue · Gold · Green · Red'], ['Buckhead', 'Red'], ['Lenox', 'Gold'],
+    ['Five Points', 'Red · Gold · Blue · Green'], ['Buckhead', 'Red'], ['Lenox', 'Gold'],
   ]) {
     const stop = stops.find(s => s.name.toUpperCase() === name.toUpperCase() + ' STATION')!;
     const html = stationCard({ ...stop, name }, stops, routes, timetable);
