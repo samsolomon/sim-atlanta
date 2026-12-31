@@ -222,3 +222,44 @@ it('holds the grey across the bore, switch and both branch ribbons without addin
   expect(colours).toEqual(new Set(['#98958c']));
   expect(count).toBe(728);
 });
+
+it('adds only the protected Low freight ribbon, retaining it after denial and R16 return', () => {
+  const ledger=new Selection('low');
+  const before=northWay({tier:'low'},'low',undefined,ledger);
+  const way=northWay({tier:'low'},'low',undefined,ledger,0,true);
+  try {
+    const far=way.mesh.geometry;
+    const delta=(far.index!.count-before.mesh.geometry.index!.count)/3;
+    console.log('Protected Low ribbon',delta);
+    expect(delta).toBe(336);
+    way.approachDetail(0,1,()=>-90,[3088,-10128]);
+    expect(ledger.total().triangles).toBeGreaterThan(500);
+    way.setR16(true);
+    expect(way.mesh.geometry).toBe(far);
+    way.setR16(false);
+    expect(ledger.charge('busy',cost(limits.low.bytes))).toBe(true);
+    way.approachDetail(0,1,()=>-90,[3088,-10128]);
+    expect(way.mesh.geometry).toBe(far);
+  } finally {
+    way.dispose();
+    before.dispose();
+    ledger.dispose();
+  }
+});
+
+it('adds the hood to protected High freight inside the same 16-bit draw', () => {
+  const ledger=new Selection('high');
+  const before=northWay({tier:'high'},'high',freight,ledger);
+  const way=northWay({tier:'high'},'high',freight,ledger,0,true);
+  try {
+    const g=way.mesh.geometry;
+    expect(g.index!.count-before.mesh.geometry.index!.count).toBe(42*3);
+    expect(g.attributes.position.count).toBeLessThan(65535);
+    expect(g.index!.array).toBeInstanceOf(Uint16Array);
+    expect(way.ribbon).toBe(false);
+  } finally {
+    way.dispose();
+    before.dispose();
+    ledger.dispose();
+  }
+});

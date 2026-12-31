@@ -6,7 +6,7 @@ import { GroundSurface } from '../../terrain/surface';
 import { norcrossNorthRails } from '../norcross-north-study';
 import { datum } from './station-kit';
 import { Builder } from '../../vignette/geom';
-import { drawBuckheadNsFar, drawBuckheadNsLine, nsFarSections, nsRoute } from './buckhead-ns-line';
+import { drawBuckheadNsLowDetail, drawBuckheadNsFar, drawBuckheadNsLine, nsFarSections, nsRoute } from './buckhead-ns-line';
 
 it('carries the two mapped mains from R16 to the east plane at a steady grade', () => {
   expect(nsRoute.map(route => route.points[0].slice(0, 2))).toEqual([[1395.94, -6500], [1391.18, -6500]]);
@@ -41,7 +41,7 @@ it('meets both archived High R16 railheads within 5 mm at the south cut', () => 
 it('fits the approved Low corridor charge and leaves both board seams open', () => {
   const body = new Builder();
   drawBuckheadNsFar(body);
-  expect(body.pos.length / 9).toBe(290);
+  expect(body.pos.length / 9).toBe(294); // 290 for track, four for the two Lenox fascia faces
   expect(body.pos.filter((_, i) => i % 3 === 0)).toContain(3500);
   expect(nsFarSections().at(-1)![1]).toBeCloseTo(-10396.814, 4);
 });
@@ -64,4 +64,66 @@ it('keeps the Low GA 400 deck in ballast colour above the unpainted road', () =>
   expect(decks).toContain('#807a70');
   expect(atlas.pos.length).toBeGreaterThan(0);
   expect(atlas.pos.some((z, i) => i % 3 === 2 && z < -9800 && z > -9860)).toBe(false);
+});
+
+it('keeps the Lenox carriageway and both walks free of ballast, rails and sleepers', () => {
+  for (const draw of [
+    (sink: Builder) => drawBuckheadNsFar(sink),
+    (sink: Builder) => drawBuckheadNsLowDetail(sink,[3088,-10128]),
+    (sink: Builder) => drawBuckheadNsLine(sink,()=>null,()=>false,[3088,-10128]),
+  ]) {
+    const body=new Builder();
+    draw(body);
+    const edges=new Set<number>();
+    for (let i=0;i<body.pos.length;i+=9) {
+      const across=[i,i+3,i+6].map(j=>.933*(body.pos[j]-3088)-.36*(body.pos[j+2]+10128));
+      if (body.pos[i+2]>-10000 || body.pos[i+2]<-10250) continue;
+      expect(Math.max(...across)<=-13.499 || Math.min(...across)>=11.999).toBe(true);
+      for (const d of across) if (Math.abs(d-(d<0?-13.5:12))<.001) edges.add(Math.sign(d));
+    }
+    expect(edges.size).toBe(2);
+  }
+});
+
+it('joins both banks, both walks and the central Lenox span on both tiers', () => {
+  const low=new Builder(), high=new Builder();
+  drawBuckheadNsFar(low,undefined,true);
+  drawBuckheadNsLine(high,()=>null,()=>false,undefined,true);
+  expect(low.pos.length/9).toBe(336);
+  expect(high.pos.length/9).toBeLessThanOrEqual(9000);
+  // The 46 hood triangles precede the clipped freight in both emitters.
+  const hood=low.pos.slice(0,46*9);
+  expect(high.pos.slice(0,46*9)).toEqual(hood);
+  const joins=new Map<string,number>();
+  for (let i=0;i<hood.length;i+=3) {
+    const x=hood[i]-3088, y=hood[i+1]+datum, z=hood[i+2]+10128;
+    const u=.933*x-.36*z, v=.36*x+.933*z+.105*u;
+    if (Math.abs(y-284.05)<.001) {
+      const key=[u.toFixed(1),v.toFixed(1)].join();
+      joins.set(key,(joins.get(key)??0)+1);
+    }
+    if (y>284.8) {
+      expect(Math.abs(v)).toBeCloseTo(5.4);
+      expect(u< -13.17 || u>11.53).toBe(true);
+    }
+  }
+  for (const u of [-13.5,-4.6,4.4,12]) for (const v of [-5.4,5.4])
+    expect(joins.get([u.toFixed(1),v.toFixed(1)].join())).toBeGreaterThanOrEqual(2);
+});
+
+it('carries the street stripe and footways across both hood joins', () => {
+  const stripe:number[][][]=[], walks:number[][][]=[];
+  drawBuckheadNsFar({quad(a,b,c,d,colour) {
+    if (colour==='#d8bd79') stripe.push([a,b,c,d]);
+    if (colour==='#c4beaa') walks.push([a,b,c,d]);
+  }},undefined,true);
+  for (const strip of [stripe,walks.filter((_,i)=>i%2===0),walks.filter((_,i)=>i%2===1)]) {
+    expect(strip).toHaveLength(3);
+    for (let i=1;i<3;i++) {
+      expect(strip[i][0]).toEqual(strip[i-1][1]);
+      expect(strip[i][3]).toEqual(strip[i-1][2]);
+    }
+  }
+  for (const [a,,,d] of stripe)
+    expect(.933*(d[0]-a[0])-.36*(d[2]-a[2])).toBeCloseTo(.4);
 });

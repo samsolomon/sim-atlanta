@@ -109,6 +109,84 @@ function section(p: ReturnType<ReturnType<typeof frame>['sample']>, clipEast: bo
     : [p.x - dz * offset, p.y + rise, p.z + dx * offset];
 }
 
+// The painted deck owns the space between Lenox Road's two mapped walks.
+// Its local bearing follows the 22 m centre chord over both tracks. Cut
+// every layer at the same two planes, including the streamed sleeper draw.
+function lenoxAcross(p: number[]) {
+  return .933*(p[0]-3088) - .36*(p[2]+10128);
+}
+
+// Scenic cover over the clipped tracks, fitted to the two banks of the
+// 6160d73b control. Neither the height nor the opening is surveyed clearance.
+function lenoxFaces(draw: Draw, hood: boolean) {
+  const point=(across:number,along:number,y:number) => {
+    const normal=.933**2+.36**2, v=along-.105*across;
+    return [3088+(.933*across+.36*v)/normal,y-datum,
+      -10128+(-.36*across+.933*v)/normal];
+  };
+  const top=hood ? 284.05 : 281.35;
+  for (const edge of [-13.5,12]) {
+    const toe=edge+.48*Math.sign(edge);
+    const a=point(edge,-5.4,top), b=point(edge,5.4,top);
+    draw.quad(point(toe,-5.4,278.8),point(toe,5.4,278.8),b,a,hood ? '#363945' : '#575854');
+    // Double-sided parapets stop at the ends of the central slab.
+    if (hood) draw.quad(a,b,point(edge,5.4,top+.85),point(edge,-5.4,top+.85),'#aca99e');
+  }
+  if (!hood) return;
+  // The mapped 9 m roadway bends slightly on the positive approach.
+  // Bury the outer rings just inside the sloping banks. Keep the walks.
+  const rings=[
+    [-16,-.1,[282.73,282.77,282.8,282.85]],
+    [-5.4,-.1,[top,top,top,top]],
+    [5.4,-.1,[top,top,top,top]],
+    [16,-1.45,[282.95,283.05,283.4,284.05]],
+  ] as const;
+  // Inlay the 40 cm centre stripe rather than drawing coplanar faces.
+  // Each side spans the walk and verge in one quad. Tint it toward the ground.
+  const palette=['#c4beaa','#5d5f66','#d8bd79','#5d5f66','#c4beaa'];
+  const rows=rings.map(([along,centre,h])=>{
+    const lane=(offset:number)=>point(centre+offset,along,h[1]+(h[2]-h[1])*(offset+4.5)/9);
+    // Ease the outer corners into the banks without narrowing the walks.
+    const inset=Math.abs(along)===16 ? .08 : 0;
+    return [point(-13.5+inset,along,h[0]),lane(-4.5),lane(-.2),lane(.2),
+      lane(4.5),point(12-inset,along,h[3])];
+  });
+  for (let i=1;i<rows.length;i++) {
+    const a=rows[i-1], b=rows[i];
+    for (const [k,colour] of palette.entries())
+      draw.quad(a[k],b[k],b[k+1],a[k+1],colour);
+    if (i===2) continue;
+    for (const k of [0,5]) {
+      const foot=([x,,z]:number[])=>[x,278.8-datum,z];
+      draw.quad(a[k],b[k],foot(b[k]),foot(a[k]),'#87827b');
+    }
+  }
+}
+
+function belowLenox(draw: Draw): Draw {
+  return {quad(a,b,c,d,colour) {
+    if (a[2] > -10000 && c[2] > -10000 || a[2] < -10250 && c[2] < -10250)
+      return draw.quad(a,b,c,d,colour);
+    const points=[a,b,c,d];
+    const across=points.map(lenoxAcross);
+    if (Math.min(...across)>=12 || Math.max(...across)<=-13.5) return draw.quad(a,b,c,d,colour);
+    for (const sign of [-1,1]) {
+      // The western walk runs farther from the centre chord.
+      const edge=sign<0 ? 13.5 : 12;
+      const outside: number[][]=[];
+      for (let i=0;i<4;i++) {
+        const j=(i+1)%4, p=points[i], q=points[j];
+        const u=sign*across[i]-edge, v=sign*across[j]-edge;
+        if (u>=0) outside.push(p);
+        if (u*v<0) outside.push(p.map((x,k)=>x+(q[k]-x)*u/(u-v)));
+      }
+      const [p,q,r,s,t]=outside;
+      if (r) draw.quad(p,q,r,s??r,colour);
+      if (t) draw.quad(p,s,t,t,colour);
+    }
+  }};
+}
+
 function band(body: Draw, a: Ring, b: Ring, left: number, right: number, lift: number, colour: string) {
   body.quad(a(left, lift), a(right, lift), b(right, lift), b(left, lift), colour);
 }
@@ -142,7 +220,9 @@ export function nsFarSections(): ProfilePoint[] {
  * recipient is ready, it can supply the optional surface callback to map the
  * ground atlas onto the approaches. Raised spans keep solid ballast because
  * their atlas pixels belong to the road or ground underneath. */
-export function drawBuckheadNsFar(body: Draw, surface: Draw = body) {
+export function drawBuckheadNsFar(body: Draw, surface: Draw = body, hood = false) {
+  lenoxFaces(body,hood);
+  surface = belowLenox(surface);
   const points = nsFarSections();
   const { line, sample } = frame(points);
   for (let i = 1; i < points.length; i++) {
@@ -169,7 +249,9 @@ export function drawBuckheadNsFar(body: Draw, surface: Draw = body) {
 
 /** High uses continuous running edges. The optional detail centre limits
  * sleeper faces while the full formation and all running rails stay mounted. */
-export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, detail: P2 | null = [2795, -9825]) {
+export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, detail: P2 | null = [2795, -9825], hood = false) {
+  lenoxFaces(body,hood);
+  body = belowLenox(body);
   const sleepers: ((sink: Draw, centre: P2) => void)[] = [];
   for (const [side, route] of nsRoute.entries()) {
     const points = simplify(route.points, spanEdges, .16, .075);
@@ -258,7 +340,8 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
       orientedBox(body as Builder, x, z, p.dx, p.dz, y - .3, p.y - .09, 1.1, highwayDeckWidth / 2, deckEdge);
   }
   const drawSleepers = (sink: Draw, centre: P2) => {
-    for (const draw of sleepers) draw(sink, centre);
+    const visible = belowLenox(sink);
+    for (const draw of sleepers) draw(visible, centre);
   };
   if (detail) drawSleepers(body, detail);
   return drawSleepers;
@@ -267,6 +350,7 @@ export function drawBuckheadNsLine(body: Draw, ground: Ground, clear: Clear, det
 /** Low's local overlay clears the resident ribbon and follows the fitted
  * ground grade through crests the coarse ribbon leaves to the atlas. */
 export function drawBuckheadNsLowDetail(body: Draw, eye: P2, radius = 325) {
+  body = belowLenox(body);
   const far = nsFarSections();
   const datumAt = (p: ReturnType<ReturnType<typeof frame>['sample']>) => ({
     ...p, y: Math.max(p.y, sampleAt(far, p.z)[2] - datum),

@@ -68,3 +68,34 @@ def freight_paint(size, left, top):
         tile = tile.resize((PATCH + 2,) * 2, Image.Resampling.LANCZOS).crop((1, 1, PATCH + 1, PATCH + 1))
         result.paste(tile, (u, v))
     return result
+
+
+def protect_lenox(paint, left, top, roads):
+    """Remove all freight ink, including filtered edges, across the entire road deck."""
+    from affine import Affine
+    from rasterio.features import rasterize
+    import shapely as sh
+    from tile_paving import road_width, STREETS
+
+    tracks = [sh.LineString([(x, z) for x, z, _ in route['points']]) for route in json.loads(ROUTE.read_text())]
+    deck = []
+    classes = []
+    for road in roads:
+        if not road['raised']:
+            continue
+        line = sh.LineString(road['pts'])
+        hits = [line.intersects(track) for track in tracks]
+        if not any(hits):
+            continue
+        if not all(hits) or line.distance(sh.Point(3088, -10128)) > 15:
+            raise ValueError('Recheck unexpected raised NS crossing')
+        classes.append(road['cls'])
+        casing = 5 if road['cls'] in STREETS else 0
+        deck.append(line.buffer((road_width(road) + casing) / 2))
+    if sorted(classes) != ['footway', 'footway', 'tertiary']:
+        raise ValueError(f'Recheck NS crossings before painting Lenox Road: {classes}')
+    # Preserve the gaps between the road and both walks, plus the filter fringe.
+    footprint = sh.union_all(deck).convex_hull.buffer(1)
+    mask = rasterize([(footprint, 255)], out_shape=paint.size[::-1], all_touched=True,
+                     transform=Affine.translation(left-.5, top-.5), dtype='uint8')
+    paint.paste((0, 0, 0, 0), mask=Image.fromarray(mask))
