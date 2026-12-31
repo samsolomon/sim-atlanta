@@ -183,6 +183,24 @@ describe('Follow into R16', () => {
     bridge.dispose();
   });
 
+  it('ignores a 20 m back-step on a northbound train', () => {
+    const {bridge,follow} = approach();
+    for (const z of [-6600,-6700,-6680,-6710]) {
+      follow(fix(z));
+      expect(bridge.yielding).toBe(true);
+    }
+    bridge.dispose();
+  });
+
+  it('keeps the original High yield until the camera crosses', () => {
+    const {bridge,follow} = approach(false);
+    follow(fix(-6900)); follow(fix(-6670));
+    expect(bridge.yielding).toBe(true);
+    bridge.move(1000,-6490,false);
+    expect(bridge.yielding).toBe(false);
+    bridge.dispose();
+  });
+
   it('measures live corrections from the furthest south fix across the admission boundary', () => {
     const {bridge,follow} = approach();
     follow(fix(-6850)); follow(fix(-6800));
@@ -228,7 +246,7 @@ describe('Follow into R16', () => {
     const {bridge,driver,host,follow,crossing} = approach();
     host.mounted = () => new Map([[id,{group:new Group()}]]);
     host.needed = () => true;
-    const west = fix(-7050,1790);
+    const west = fix(-7030,1790);
     follow(fix(-7101,1810)); follow(fix(-7080,1800));
     expect(driver.mayBuildEast(id,west)).toBe(true);
     follow(west);

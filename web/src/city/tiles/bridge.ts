@@ -285,8 +285,8 @@ export class Bridge implements StripHost {
   private train?: { id: string; z: number };
   private returningSouth = false;
 
-  // A live correction can step back. Hold the furthest south fix through
-  // 50 m of cumulative correction, including across the admission line.
+  // Measure a change of direction from the most advanced fix so small
+  // live corrections cannot enable or cancel the southbound approach.
   followTrain(fix: { id: string; x: number; z: number } | null,
       row: { minX: number; maxX: number; minZ: number; maxZ: number }) {
     const last = this.train;
@@ -295,16 +295,26 @@ export class Bridge implements StripHost {
       this.returningSouth = false;
       return;
     }
-    const movingSouth = fix.z > last.z;
-    if (!this.returningSouth || movingSouth || fix.z < last.z - 50) last.z = fix.z;
-    else return;
-    this.returningSouth = movingSouth && last.z >= row.minZ - 600 && last.z <= row.maxZ;
+    if (this.returningSouth) {
+      if (fix.z >= last.z - 50 && fix.z <= row.maxZ) {
+        last.z = Math.max(last.z,fix.z);
+        return;
+      }
+      this.returningSouth = false;
+    } else if (fix.z >= last.z + 50 && fix.z >= row.minZ - 600 && fix.z <= row.maxZ) {
+      this.returningSouth = true;
+    } else {
+      last.z = Math.min(last.z,fix.z);
+      return;
+    }
+    last.z = fix.z;
   }
 
   // Admission and retention must agree even if the build finishes before
   // the camera crosses, or the train waits for its backing at the seam.
   get yielding() {
-    return this.north && !(this.returningSouth && this.train && this.train.z >= this.mask[3] - 300);
+    return this.north && !(this.runtime.selection.tier === 'low' && this.returningSouth &&
+      this.train && this.train.z >= this.mask[3] - 300);
   }
   point(x: number, z: number) {
     const [left,top,right,bottom] = this.mask;
