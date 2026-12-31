@@ -14,4 +14,13 @@ A paired geometry probe matched every index, position, normal and daylight colou
 
 ## Verification
 
-Studio report `stations-1534` holds the station views and verification logs. The camera coordinates are in each still's JSON file. The release gate requires the matched Low and High night stills, daytime controls and the paired West program counts.
+Studio report `stations-1534/index.html` holds 32 matched Low and High pairs with full stills, native-size crops and camera JSON. The controls pin 29 December at 14:01 and 22:01. Lenox’s two hall vaults read warm at night. At the 940 m Lenox swap the far form shows three or five warm fixtures above the coarse plaza top, and the detailed pavement pools drop away. The hall vaults remain lit. The Lindbergh concourse crop shows the warm lower glazing beside the blue and green bands.
+
+The pinned camera builds compared `29809b096` with `ce2342bdd`. All 44 focused City tests, eight station-study tests, the type check and the transport bake passed. The nine staged Brookwood, S1 and R16 ground inputs matched byte for byte. Both West runs measured the same peaks.
+
+| Tier | Programs | Selection triangles | Frame triangles | Draws |
+| --- | ---: | ---: | ---: | ---: |
+| Low | 83 / 83 | 1,487,149 | 1,414,453 | 208 |
+| High | 98 / 98 | 2,533,977 | 2,461,281 | 218 |
+
+Station owner `stations-1534` hands off draft PR #1567 for the coordinator’s R88 integration check. The branch combines cleanly with the R87 main head in a merge-tree check.
