@@ -540,12 +540,12 @@ it('lends Low car triangles to the spring S1 reversal and restores them on relea
   vi.stubGlobal('location',{search:''});
   try {
     const driver=new Driver(host,crossing,ledger,s1Triangles);
-    expect(ledger.charge('near/east-s2',cost(68_082_032,1_161_687,135))).toBe(true);
+    expect(ledger.charge('near/east-s2',cost(68_082_032,1_156_687,135))).toBe(true);
     expect(reserveStreet(ledger,true)).toBe(true);
     const full=ledger.total();
     const check=()=>{
       expect(ledger.reservedTriangles('street')).toBe(400);
-      expect(ledger.total()).toEqual(cost(89_053_552+308_505,1_499_880,193));
+      expect(ledger.total()).toEqual(cost(89_053_552+308_505,1_494_880,193));
     };
     await expect(driver.section('east-s1',async()=>{check();throw Error('cancel');},null)).rejects.toThrow('cancel');
     expect(ledger.total()).toEqual(full);

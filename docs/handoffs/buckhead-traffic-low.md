@@ -9,3 +9,7 @@ The spring east reversal at x 2000 held S2 while S1 staged. The base used 1,499,
 ## Product design review · 31 December 2026
 
 At the tight return the target lies more than the 800 m car reach from Buckhead. Verify both the worst ledger frame and a view where cars are visible. Check the return without another camera move and compare the same daylight and night clocks against Midtown. Report the 24-car Midtown demand target separately from dealt slots and moving cars. Check both tiers, the 83/98 program caps and the phone before release.
+
+## Margin at the east handover
+
+The base alone left 520 triangles, so thinning cars to zero would still miss the requested 5,000 spare. On Low east S2, stop the trunk index range before the five downward-facing triangles seated at each tree's foot. Keep every position, side, top, crown, material and shadow pass. The row measurement counts the resulting draw range, including any shadow pass. Refresh the ground and transport bakes. The traffic ticket now leaves 5,000 triangles for the return before rounding down to a whole 400-triangle increment. Verify against spring and winter and measure a separate Piedmont approach where traffic is in reach.

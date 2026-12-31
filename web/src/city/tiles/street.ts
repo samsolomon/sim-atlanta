@@ -21,7 +21,8 @@ export function reserveStreet(ledger: Selection, near: boolean) {
 export function fitLowStreet(ledger: Selection, incoming = 0) {
   const ticket = streetCost('low',true);
   const other = ledger.total().triangles - ledger.reservedTriangles('street');
-  const room = limits.low.triangles-other-incoming;
+  // Preserve the opening margin through the spring east-row handover.
+  const room = limits.low.triangles - 5_000 - other - incoming;
   ticket.triangles = Math.max(0,Math.min(ticket.triangles,400*Math.floor(room/400)));
   return ledger.charge('street',ticket);
 }
