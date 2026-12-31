@@ -1357,11 +1357,11 @@ const shellOptions: ShellOptions = {
         yardFollowPending = false;
         updateFollowPanel();
         const inCity = diorama ? diorama.onBoard(x, z, true) : inCityArea(x, z);
-        if (shownKey === 'station') hideCard();
         if (hit.group === 'Stations' && inCity) {
+          restoreSelection = false; // A station pick supersedes a shared vehicle still waiting for City.
           hideCard();
           showCard(stationCard(hit, rf.stops, rf.routes, tf), false, 'station');
-        }
+        } else if (shownKey === 'station') hideCard();
         if (diorama && inCity) {
           // The search takes the camera: a follow would pull it straight back to the vehicle.
           if (follow?.active) {
