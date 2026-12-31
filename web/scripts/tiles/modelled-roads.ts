@@ -40,7 +40,9 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
   const grid=lenoxGrid(ground);
   let metres=0;
   const asphalt=PAL.asphalt, walk='#cec8bb';
-  function surface(points:Point[],colour:string,height:number, kerb:boolean|'corner'=false) {
+  function surface(points:Point[],colour:string,height:number, kerb:boolean|'corner'|'station'=false) {
+    // The station walk bridges a cut in the verge. Use the grade of
+    // its road-facing edge as a floor, keeping the skirt down to ground.
     // A ground-following panel. Every point yields to the drawn grid.
     // The strip has no mutable GroundSurface or separate grading pass.
     const panel:GroundYield={ring:points.map(([x,,z])=>[x,z]),floor:(x,z)=>ground(x,z)!};
@@ -49,6 +51,11 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
       // The 5 m grid misses the lamp peak beside the hood. Refine only
       // its footprint, keeping the count independent of clock and weather.
       const ring=[a,b,c];
+      if (kerb==='station') for (const q of ring) {
+        const t=i===1 ? q[4]+q[5] : q[4];
+        const x=p[0][0]+t*(p[1][0]-p[0][0]), z=p[0][2]+t*(p[1][2]-p[0][2]);
+        q[1]=Math.max(q[1],panel.floor(x,z)+height);
+      }
       if (ring.some(([x,,z])=>Math.hypot(x-3101,z+10096)<9)) {
         const mid=ring.map((u,i)=>u.map((v,k)=>(v+ring[(i+1)%3][k])/2));
         for (let i=0;i<3;i++) emit(ring[i],mid[i],mid[(i+2)%3],colour);
@@ -156,11 +163,25 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
       drawDeckBands({rows:[a,b]},0,(points,colour)=>{
         if (colour===asphalt) surface(points,colour,.024);
         if (!perimeter && colour===PAL.sidewalk) {
-          if (mouth(Math.hypot(points[0][0]-a[0],points[0][2]-a[1])<.01 ? -1 : 1)) surface(points,asphalt,.024);
-          else surface(points,walk,.174,true);
+          const side=Math.hypot(points[0][0]-a[0],points[0][2]-a[1])<.01 ? -1 : 1;
+          if (mouth(side)) surface(points,asphalt,.024);
+          else surface(points,walk,.174,start===n.east && side===1 ? 'station' : true);
         }
         // The raised walk already supplies the kerb edge.
-        if (colour===PAL.lineYellow && half>4 && !perimeter && !crossing && !(mouth(1) && mouth(-1))) surface(points,'#d8bd79',.044);
+        if (colour===PAL.lineYellow && half>4 && !perimeter && !crossing && !(mouth(1) && mouth(-1))) {
+          // Leave the three mid-block zebras clear of centre paint.
+          const mid=[[2947.68,-10125.54],[3177.12,-10267.02],[2761,-10023]];
+          const l=Math.hypot(u-x,v-z);
+          const stripe=mid.find(([cx,cz])=>Math.hypot(cx-x,cz-z)+Math.hypot(cx-u,cz-v)<l+.1);
+          if (!stripe) surface(points,'#d8bd79',.044);
+          else {
+            const t=Math.hypot(stripe[0]-x,stripe[1]-z)/l;
+            const cut=(i:number,j:number,r:number)=>points[i].map((a,k)=>a+(points[j][k]-a)*r);
+            const lo=t-1.9/l, hi=t+1.9/l;
+            if (lo>0) surface([points[0],cut(0,1,lo),cut(3,2,lo),points[3]],'#d8bd79',.044);
+            if (hi<1) surface([cut(0,1,hi),points[1],points[2],cut(3,2,hi)],'#d8bd79',.044);
+          }
+        }
       });
     }
   }
@@ -235,6 +256,8 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
     [2965.41,-10111.85],[3026.54,-10150.37],[3085.12,-10187.26],[3153.37,-10230.25],
     [3163.29,-10232.73],[3171.23,-10227.78],[3179.41,-10216.14],[3184.12,-10208.45],
     [3199,-10217],[3207,-10227],[3204,-10239],[3198,-10249.82]]);
+  // Remove the duplicate straight service chord through the hood.
+  clearPath([[3184.12,-10208.45],[2961.69,-10071.47]],4.5);
   clearPath([[3034,-10193],[3036,-10197],[3007,-10250],[2977,-10306]]);
   clearPath([[3034,-10193],[3017,-10185],[3007,-10179],[2983,-10164],[2962,-10148]]);
   clearPath([[3029,-10168],[3039,-10151],[3044,-10143],[3069,-10160]]);
@@ -242,7 +265,7 @@ export function drawLenoxRoads(ground:GroundAt, emit:Emit, cover?:Cover) {
   clearPath([[3047,-10178],[3070,-10142],[3084,-10105],[3085,-10079],[3082,-9982]]);
   clearPath([[3069,-10192],[3087,-10156],[3095,-10139],[3101,-10122],[3106,-10095],[3107,-10067]]);
   clearPath([[3069,-10192],[3078,-10197],[3158,-10244],[3169,-10251],[3177,-10252],[3189,-10266]]);
-  clearPath([[3177,-10252],[3188,-10246],[3194,-10234],[3194,-10229]]);
+  clearPath([[3177,-10252],[3188,-10246],[3194,-10234],[3194,-10229],[3186,-10221],[3175,-10215]],4);
   clearPath([[3156,-10220],[3163,-10224],[3209,-10253]]);
   clearPath([[3057,-10208],[3095,-10228],[3138,-10253],[3172,-10276]]);
   clearPath([[3172,-10276],[3185,-10286]]);
