@@ -51,29 +51,36 @@ it('fills the counted index interval without touching either rail neighbour',()=
 
 it('uses the local lawn and lights the pavement only inside the pool at night',()=>{
   for (const width of [512,1152]) {
-    const sheet={width,getContext:()=>({
+    const no=()=>{};
+    let restored=0;
+    const ctx={fillStyle:'',save:no,beginPath:no,rect:no,clip:no,lineTo:no,fill:no,restore:no,
+      putImageData:()=>restored++,
       getImageData:(_x:number,_y:number,w:number,h:number)=>{
         const data=new Uint8Array(4*w*h);
         for (let i=0;i<data.length;i+=4) data.set([181,189,151,i/4%w<w*.4 ? 255 : 153],i);
         return {data};
       },
-    })} as unknown as HTMLCanvasElement;
+    };
+    const sheet={width,height:width,getContext:()=>ctx} as unknown as HTMLCanvasElement;
     const day=roadSheet(sheet,0), night=roadSheet(sheet,1), west=roadSheet(sheet,1,true);
     const colour=new Color(), base=new Color(PAL.asphalt);
-    day(colour,[3040,0,-10100],true);
-    expect(colour.getHex()).toBe(0xb5bd97);
-    night(colour.copy(base),[3040,0,-10100],false);
+    day.cover([[3040,0,-10100],[3044,0,-10100],[3044,0,-10105]]);
+    expect(ctx.fillStyle).toBe('#b5bd97');
+    expect(ctx).toHaveProperty('globalCompositeOperation','source-atop');
+    day.restore();
+    expect(restored).toBe(1);
+    night.tint(colour.copy(base),[3040,0,-10100]);
     expect(colour).toEqual(base);
-    day(colour,[3101,0,-10096],false);
+    day.tint(colour,[3101,0,-10096]);
     expect(colour).toEqual(base);
-    night(colour,[3101,0,-10096],false);
+    night.tint(colour,[3101,0,-10096]);
     expect(colour.r).toBeGreaterThan(20*base.r);
     expect(colour.r).toBeGreaterThan(colour.g);
     expect(colour.g).toBeGreaterThan(colour.b);
     let invalid=0;
     drawLenoxRoads(()=>0,(a,b,c)=>{
       for (const point of [a,b,c]) {
-        (point[0]<3000?west:night)(colour.copy(base),point,false);
+        (point[0]<3000?west:night).tint(colour.copy(base),point);
         if (!Number.isFinite(colour.r+colour.g+colour.b)) invalid++;
       }
     });

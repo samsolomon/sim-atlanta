@@ -30,23 +30,34 @@ export default defineConfig(env=>{
       // Reuse the approach admission, typed arrays, material, draw, swaps
       // and disposal. A triangle needs three vertices vs two for a quad pair.
       edit('eye?: [number,number]) {','eye?: [number,number], group?, night=0) {');
+      edit('function restoreFar() {', `let restoreSheets;
+      function restoreFar() {
+        restoreSheets?.();
+        restoreSheets=undefined;`);
+      edit('2*(21*size+Index.BYTES_PER_ELEMENT*length)', '2*(21*size+Index.BYTES_PER_ELEMENT*length)+savedBytes');
       edit('const triangles = record.vertices/2;', `
         let roadTriangles = 0;
+        const sheet=key=>group.getObjectByName(key).material.map;
         if (high && painted && (mask&16)) drawLenoxRoads(ground,()=>roadTriangles++);
+        const savedBytes=roadTriangles ? cropBytes(sheet('0/42/27').image.width,sheet('0/41/27').image.width) : 0;
         const triangles = record.vertices/2 + roadTriangles;`);
       edit('vertices + triangles*2;', 'vertices + triangles*2 + roadTriangles;');
       edit('for (; vertices<size; vertices+=4)', 'for (; vertices<size-roadTriangles*3; vertices+=4)');
       const suffix='indices.set(far.indices.subarray(northCount,far.count),count);';
       edit(suffix,`if (roadTriangles) {
-        const sheet=key=>group.getObjectByName(key).material.map.image;
-        const west=roadSheet(sheet('0/41/27'),night,true), east=roadSheet(sheet('0/42/27'),night);
+        const lhs=sheet('0/41/27'), rhs=sheet('0/42/27');
+        const west=roadSheet(lhs.image,night,true), east=roadSheet(rhs.image,night);
+        const upload=()=>{lhs.needsUpdate=true; rhs.needsUpdate=true;};
+        restoreSheets=()=>{west.restore(); east.restore(); upload();};
         appendRoads(ground,positions,normals,colours,indices,vertices,count,
-          (rgb,p,lawn)=>(p[0]<3000 ? west : east)(rgb,p,lawn));
+          (rgb,p)=>(p[0]<3000 ? west : east).tint(rgb,p),
+          ring=>{west.cover(ring); east.cover(ring);});
+        upload();
         vertices+=roadTriangles*3;
         count+=roadTriangles*3;
       }
       `+suffix);
-      return "import {drawLenoxRoads, appendRoads, roadSheet} from '../../../scripts/tiles/modelled-roads';\n"+code;
+      return "import {drawLenoxRoads, appendRoads, roadSheet, cropBytes} from '../../../scripts/tiles/modelled-roads';\n"+code;
     },
   }]};
 });
