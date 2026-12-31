@@ -1,4 +1,4 @@
-import { stationFarAllowance, stationGeometry, stationIds } from './station-mount';
+import { stationFarAllowance, stationGeometry, stationIds, writeRailLamp } from './station-mount';
 import { approachTicket, drawApproach, farApproachTriangles } from './north-detail';
 import { cost, type Selection } from './selection';
 import { ringPoint, trackRing, type GroundAt } from './buckhead-bores';
@@ -321,8 +321,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
       // Compensate the blue night fill on the lit surfaces. At noon
       // the multiplier returns to one in all three channels.
       for(let k=0;k<length;k++) {
-        const light=level*(typeof gain==='number'?gain:gain[k])/64;
-        colours.setXYZ(i+k,r*(1+2.3*light),g*(1+1.55*light),b*(1+.72*light));
+        writeRailLamp(colours,i+k,r,g,b,typeof gain==='number'?gain:gain[k],level/64);
       }
     }
     const first=lamps[0].i;

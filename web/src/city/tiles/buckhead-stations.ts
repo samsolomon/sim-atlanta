@@ -323,7 +323,7 @@ export function drawFar(face: Face, id: SiteId, rail: RailSection, high: boolean
     const a = at(p), b = at(q);
     return (u: number) => a + (b - a) * (u - p) / (q - p) + rise;
   };
-  k.sheet(-s.half, -9.5, -3.9, 3.9, line(-s.half, -9.5, 1.12), '#d7c0ad', 1.35);
+  k.sheet(-s.half, -9.5, -3.9, 3.9, line(-s.half, -9.5, 1.12), '#d7c0ad', 1.15);
   const { trench: t, hall: h } = s;
   for (const side of [-1, 1])
     k.prism([[t.u0, side * t.v], [t.u1, side * t.v], [t.u1, side * (t.v + .4)], [t.u0, side * (t.v + .4)]],

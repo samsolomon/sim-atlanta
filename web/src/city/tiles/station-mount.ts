@@ -7,6 +7,17 @@ import { cost, type Selection, type Tier } from './selection';
 
 export const stationIds = ['buckhead', 'lenox'] as const satisfies readonly SiteId[];
 
+const platformPaint = new Set(['#c99a86', '#c9c3b6', '#e4e0d2', '#d7c0ad']);
+
+// A signed gain selects the Buckhead paving's warm night response in the
+// existing lamp stream. At noon both responses return the original paint.
+export function writeRailLamp(colour: BufferAttribute, i: number, r: number, g: number, b: number, gain: number, night: number) {
+  const warm = gain < 0;
+  const light = Math.abs(gain) * night;
+  colour.setXYZ(i, r * (1 + (warm ? 2.55 : 2.3) * light),
+    g * (1 + (warm ? 1.62 : 1.55) * light), b * (1 + (warm ? .40 : .72) * light));
+}
+
 /** The far append hook takes these same arrays. Offset every index and lamp
  * vertex by the destination vertex cursor, and keep the appended index run
  * for the swap. Gains are per vertex, including across a pool of light. */
@@ -53,7 +64,8 @@ export function stationGeometry(id: SiteId, form: 'near' | 'far', tier: Tier) {
       // glazed entrances. Preserve their falloff and leave fixture heads alone.
       const gain = gains[i];
       const extra = Math.min(4 * gain, 24) * Math.max(0, 1 - gain / 40);
-      light.push(vertices, tint.r, tint.g, tint.b, gain + extra);
+      const warm = id === 'buckhead' && platformPaint.has(paint);
+      light.push(vertices, tint.r, tint.g, tint.b, warm ? -(gain + extra) : gain + extra);
     }
     vertices++;
   });
@@ -132,9 +144,7 @@ export function stationMount(id: SiteId, root: Object3D, index: BufferAttribute,
               previous = level;
               const { lamps } = built;
               for (let i = 0; i < lamps.length; i += 5) {
-                const gain = level * lamps[i + 4];
-                colour.setXYZ(lamps[i], lamps[i + 1] * (1 + 2.3 * gain),
-                  lamps[i + 2] * (1 + 1.55 * gain), lamps[i + 3] * (1 + .72 * gain));
+                writeRailLamp(colour, lamps[i], lamps[i + 1], lamps[i + 2], lamps[i + 3], lamps[i + 4], level);
               }
               colour.clearUpdateRanges();
               colour.addUpdateRange(0, colour.array.length);
