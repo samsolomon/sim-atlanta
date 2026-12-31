@@ -345,34 +345,3 @@ it('replaces the paper wait directly with a retryable failure and restarts the d
   await retry;
   expect(note).toHaveBeenLastCalledWith(null);
 });
-
-it('shows failure only after one automatic timeout retry and still allows manual Retry', async () => {
-  const {gate,host,note,finish,publish} = fixture();
-  const timeout = new DOMException('Strip deadline','TimeoutError');
-  host.prepare.mockRejectedValueOnce(timeout).mockRejectedValueOnce(timeout);
-  const frame = vi.fn();
-  gate.waitForBoard(frame);
-  expect(await gate.start()).toBe(false);
-  expect(host.prepare).toHaveBeenCalledTimes(2);
-  expect(note).toHaveBeenCalledOnce();
-  expect(frame).toHaveBeenCalledOnce();
-  expect(await gate.start()).toBe(false);
-  expect(host.prepare).toHaveBeenCalledTimes(2);
-  const pending = gate.retry();
-  finish();
-  expect(await pending).toBe(true);
-  expect(publish).toHaveBeenCalledOnce();
-});
-
-it('does not publish or show failure when disposed during an automatic retry', async () => {
-  const {gate,host,note,finish,publish} = fixture();
-  host.prepare.mockRejectedValueOnce(new DOMException('Strip deadline','TimeoutError'));
-  const pending = gate.start();
-  await Promise.resolve();
-  expect(host.prepare).toHaveBeenCalledTimes(2);
-  gate.dispose();
-  finish();
-  expect(await pending).toBe(false);
-  expect(note).not.toHaveBeenCalled();
-  expect(publish).not.toHaveBeenCalled();
-});

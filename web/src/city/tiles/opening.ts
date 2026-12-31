@@ -164,15 +164,7 @@ export class StripOpening {
     if (this.disposed || this.owner?.aborted || this.failed) return Promise.resolve(false);
     if (this.attempt) return this.attempt;
     if (this.host.ready) return Promise.resolve(true);
-    const prepare = async () => {
-      try { await this.host.prepare(); }
-      catch (error) {
-        if (this.disposed || this.owner?.aborted || !(error instanceof DOMException && error.name === 'TimeoutError'))
-          throw error;
-        await this.host.prepare();
-      }
-    };
-    this.attempt = prepare().then(() => {
+    this.attempt = this.host.prepare().then(() => {
       if (this.disposed || this.owner?.aborted) return false;
       this.leavePaper();
       this.publish();

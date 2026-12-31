@@ -1140,11 +1140,13 @@ it('publishes a packed base even when local upload alone takes longer than 8 s',
   rt.dispose();
 });
 
-it.each(['indices','strip-base'])('retries stalled %s once after drain without overlapping charges', async id => {
+it.each(['indices','strip-base'])('ends stalled %s at 8 s and allows a slow manual Retry after drain', async id => {
   const {pin,host,get,files} = fixture();
   const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
   const url = '/strip/v1/'+(id==='indices' ? pin.strip : strip.rows[0].fallback).hash+'.json';
   const started = deferred<void>(), drain = deferred<void>();
+  const uploading = deferred<void>(), finish = deferred<void>();
+  host.upload = async () => { uploading.resolve(); await finish.promise; };
   const cancel = vi.fn(()=>drain.promise);
   let first = true;
   const rt = new StripRuntime(pin,host,'low',async path => {
@@ -1168,13 +1170,21 @@ it.each(['indices','strip-base'])('retries stalled %s once after drain without o
     expect(cancel).toHaveBeenCalledOnce();
     expect(rt.selection.total().bytes).toBeGreaterThan(0);
     expect(prepare).toHaveBeenCalledOnce();
-    expect(note).not.toHaveBeenCalled();
+    expect(await work).toBe(false);
+    expect(note).toHaveBeenCalledWith(expect.stringContaining('couldn’t load'));
+    expect(publish).not.toHaveBeenCalled();
     drain.resolve();
-    expect(await work).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(rt.selection.total()).toEqual(cost(0));
+    const retry = gate.retry();
+    await uploading.promise;
+    await vi.advanceTimersByTimeAsync(9000);
+    finish.resolve();
+    expect(await retry).toBe(true);
     expect(prepare).toHaveBeenCalledTimes(2);
     expect(publish).toHaveBeenCalledOnce();
-    expect(frame).toHaveBeenCalledTimes(id==='indices' ? 1 : 0);
-    expect(note).not.toHaveBeenCalled();
+    expect(frame).toHaveBeenCalledTimes(id==='indices' ? 2 : 0);
+    expect(note).toHaveBeenCalledOnce();
     expect(host.root.children).toHaveLength(1);
   } finally { drain.resolve(); bridge.dispose(); }
   expect(rt.selection.total()).toEqual(cost(0));

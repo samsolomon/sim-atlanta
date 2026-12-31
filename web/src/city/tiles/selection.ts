@@ -30,7 +30,8 @@ export type Progress = (event?: 'begin' | 'end') => void;
 interface Job { peak: Cost; controller: AbortController }
 interface Held { resident: Cost; dispose(): void }
 
-// Keep the reservation until every reader, decoder and upload has finished.
+// A deadline rejects the caller immediately. Only the actual completion of
+// every reader, decoder and upload is allowed to give back the reservation.
 export class Selection {
   private readonly jobs = new Map<string, Job>();
   private readonly held = new Map<string, Held>();
@@ -140,15 +141,8 @@ export class Selection {
     this.jobs.set(id, { peak: { ...peak }, controller });
     trace?.('reserved', id, total.bytes);
     const next = { ...resident };
-    let drainTimer: ReturnType<typeof setTimeout> | undefined;
     const cancelled = new Promise<never>((_, reject) => {
-      signal.addEventListener('abort', () => {
-        // Let a timed-out opening drain before Retry reuses its reservation.
-        // Bound even a native cancel that never settles.
-        if (opening && signal.reason?.name === 'TimeoutError')
-          drainTimer = setTimeout(() => reject(signal.reason), this.timeoutMs);
-        else reject(signal.reason);
-      }, { once: true });
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
     });
     const run = async () => {
       let staged: Stage<T> | undefined;
@@ -171,11 +165,7 @@ export class Selection {
         prior?.dispose();
         trace?.('ticket', id);
         return ready.value;
-      } catch (error) {
-        if (opening) signal.throwIfAborted();
-        throw error;
       } finally {
-        clearTimeout(drainTimer);
         clearTimeout(timer);
         owner?.removeEventListener('abort', abort);
         try { staged?.dispose(); }
