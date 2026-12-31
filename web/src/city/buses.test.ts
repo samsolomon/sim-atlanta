@@ -36,6 +36,17 @@ const make = () => new CityBuses({ runs: [street, cross, bridge, freeway], groun
   geometry: new THREE.BoxGeometry(), material: new THREE.MeshBasicMaterial() });
 
 describe('CityBuses', () => {
+  it('snaps Lenox access and the missing southwestbound Peachtree segment', () => {
+    const b = new CityBuses({ runs: stripBusRoads(), groundAt: () => 0, deckAt: () => null,
+      bounds: { minX: -1000, maxX: 3500, minZ: -11300, maxZ: -6500 }, origin: { lon: 0, lat: 0 } });
+    expect(b.snap(fix('lenox', 3031, -10172))?.run.name).toBe('East Paces Ferry Road Northeast');
+    const southwest = b.snap(fix('peachtree', 1911.889, -10033.132, 1, 236));
+    expect(southwest?.run.pts[0]).toEqual([1953.4, -10053.88]);
+    expect(southwest?.run.direction).toBe(1);
+    expect(b.snap(fix('opposite', 1911.889, -10033.132, 1, 56))?.run.pts[0]).not.toEqual([1953.4, -10053.88]);
+    b.dispose();
+  });
+
   it('snaps each report once, caches unsnappable reports, and shows none off the real present', () => {
     const b = make();
     const fixes = [fix('a', 0, 3), fix('far', 0, 80), fix('off', 500, 0)];

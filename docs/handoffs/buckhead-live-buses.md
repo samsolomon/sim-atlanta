@@ -103,3 +103,29 @@ shows that its local segments were left out of the archive used for bus
 courses. This docs-only pass records it as the first candidate. A runtime
 course addition needs the matched street geometry and drawn-surface check.
 The 25 m guard stays unchanged.
+
+### Course repairs and replay
+
+East Paces Ferry Road NE by Lenox Station has asphalt in the existing strip
+ground paint. Its Overture source way is at grade and enters the paving
+pass without a bridge, tunnel or access restriction. The archived far
+ground colours also show asphalt along the approach near the missed fixes.
+The bus course now uses that same source centreline.
+
+Bus 3690's two Peachtree misses were cached repeats of a single observation
+with bearing 236°. The archived centreline 20.84 m away carries traffic
+northeast, so the one-way heading check correctly rejected it. The prepared
+ground paint includes the separate southwestbound centreline, which the
+traffic archive omitted between its two adjoining segments. The bus course
+now includes that at-grade segment with its original one-way direction.
+The 25 m guard stays in place.
+
+On the same 121 polls, Buckhead rose from 425 to **446 of 765 fresh bus
+observations shown (58.3%)**, or **3.69 buses shown per poll**. The maximum
+hidden per poll fell from five to four. Bus 2388 rose to 24/24 shown,
+3690 to 53/53, and 4636 to 65/69. Midtown stayed at 575/631 (91.1%).
+The 390 successful Buckhead snaps had a 5.47 m median, 12.47 m 95th
+percentile and 20.36 m maximum.
+
+The Lindbergh loop and bays, including standing buses, remain in part two.
+Bus 3635 and the two Roxboro misses for 3646 remain open.

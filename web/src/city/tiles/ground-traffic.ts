@@ -387,7 +387,21 @@ export const busStreetBounds = {
 /** Reuse the audited at-grade street centre lines and their Midtown joins.
  * Elevated and covered intervals need their own drawn tread before buses use them. */
 export function stripBusRoads(): import('../buses').BusRun[] {
-  const runs: import('../buses').BusRun[] = [];
+  const runs: import('../buses').BusRun[] = [
+    // The strip paints these at-grade Overture ways, but the HPMS traffic archive omits them.
+    // East Paces Ferry Road NE, b8144f1b-5b10-43a9-8a12-ff99a8e8ac9d.
+    { kind: 'ground', cls: 'tertiary', name: 'East Paces Ferry Road Northeast', pts: [
+      [2760.45, -10031.75], [2760.97, -10022.59], [2762.02, -10004.08], [2763.41, -9979.76],
+      [2765.77, -9960.52], [2770.82, -9949.05], [2774.61, -9945.81], [2783.96, -9942.3],
+      [2797.31, -9941.4], [2806.55, -9944.73], [2816.82, -9953.63], [2859.93, -10012.37],
+      [2909.78, -10079.37], [2932.62, -10110.55], [2947.68, -10125.54], [2951.81, -10129.65],
+      [2972.7, -10147.81], [2990.94, -10160.54], [3011.32, -10172.25], [3037.86, -10185.55],
+      [3053.01, -10193.14],
+    ] },
+    // Peachtree Road NE, southwestbound one-way link 50625efd-d987-4394-878a-9f2f35737bfb.
+    { kind: 'ground', cls: 'trunk', name: 'Peachtree Road Northeast', direction: 1,
+      pts: [[1953.4, -10053.88], [1878.57, -10004.79], [1865.4, -9996.15]] },
+  ];
   for (const part of archive.roads) {
     if (part.grade !== 'ground') continue;
     for (const pts of approaches(part)) {
