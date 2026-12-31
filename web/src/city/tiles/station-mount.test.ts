@@ -83,7 +83,7 @@ it('updates Lenox night lights, wet shade and snow on the first near frame', () 
     const colour = mesh.geometry.getAttribute('color') as BufferAttribute;
     const original = day.geometry.getAttribute('color');
     const [i, r, , , gain] = day.lamps;
-    expect(colour.getX(i)).toBeCloseTo(r * (1 + 2.3 * gain), 2);
+    expect(colour.getX(i)).toBeCloseTo(r * (1 - 2.75 * gain), 2);
     expect(mesh.material.color.r).toBeCloseTo(.85);
     const paint = new Color(planting).toArray();
     const lawn = Array.from({ length: original.count }, (_, j) => j)
@@ -159,14 +159,14 @@ it.each(['low', 'high'] as const)('lights the %s platforms and entrances without
         return values;
       };
       const glazing = id === 'buckhead' ? '#5d7480' : '#4a5f69';
-      expect(Math.min(...gains(glazing))).toBeGreaterThan(10);
+      expect(Math.min(...gains(glazing).map(Math.abs))).toBeGreaterThan(id === 'lenox' ? 25 : 10);
       expect(gains(glazing).length).toBeGreaterThan(0);
       if (form === 'near') {
         const paving = gains(id === 'buckhead' ? '#c9c3b6' : '#d8d1c2');
         expect(paving.length).toBeGreaterThan(0);
-        expect(paving.every(gain => id === 'buckhead' ? gain < 0 : gain > 0)).toBe(true);
+        expect(paving.every(gain => gain < 0)).toBe(true);
         expect(Math.max(...paving.map(Math.abs))).toBeGreaterThan(7);
-        expect(Math.min(...paving.map(Math.abs))).toBeLessThan(2);
+        expect(Math.min(...paving.map(Math.abs))).toBeLessThan(id === 'lenox' ? 3 : 2);
         expect(Math.max(...gains('#fff0cf'))).toBe(60);
       }
     } finally {

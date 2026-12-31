@@ -56,7 +56,7 @@ export function drawLindbergh(quad:Face) {
     for(const t of [0,h]) quad(p(0,t),p(1,t),p(2,t),p(3,t),c,gain);
   }
   const street=6.4;
-  slab(1,-29,32,140,street-.6,.6,stone,1.1);
+  slab(1,-29,32,140,street-.6,.6,stone,-3.6);
   // Return the plaza edges to street level on both sides of
   // the cut. Step down before the northern pocket turnouts.
   for(const s of [-1,1]) {
@@ -122,14 +122,14 @@ export function drawLindbergh(quad:Face) {
     }
     for(const s of [-1,1]) {
       const side=1+s*14;
-      quad(point(side,u-12,street),point(side,u+12,street),point(side,u+12,eave),point(side,u-12,eave),'#395468',2);
+      quad(point(side,u-12,street),point(side,u+12,street),point(side,u+12,eave),point(side,u-12,eave),'#395468',-8);
       slab(side,u,.34,24,.1+street,1.1,stone);
       for(let v=-12;v<=12;v+=4) slab(side,u+v,.28,.22,street,5.55,metal);
       const end=u+s*12;
       slab(1,end+s*.95,13,1.9,street+2.5,.25,metal);
       for(let x=-4;x<=6;x+=2) {
         const p=(w:number,h:number)=>point(x+w,end+s*.18,street+h);
-        quad(p(-.93,0),p(.93,0),p(.93,2.5),p(-.93,2.5),'#233c48',2);
+        quad(p(-.93,0),p(.93,0),p(.93,2.5),p(-.93,2.5),'#233c48',-8);
         const q=(w:number,h:number)=>point(x+w,end+s*.2,street+h);
         quad(q(-.83,.91),q(.83,.91),q(.83,1.04),q(-.83,1.04),cream);
       }
@@ -137,7 +137,7 @@ export function drawLindbergh(quad:Face) {
         const p=(w:number,h:number)=>point(x+w,end+s*1.91,street+h);
         quad(p(-.72,2.46),p(.72,2.46),p(.72,2.67),p(-.72,2.67),'#fff3da',54);
       }
-      for(const [h,k,c,g] of [[0,2.5,'#656e74',6],[2.5,3.85,'#286d3e',26],[3.85,5.55,'#355f90',16]] as const) {
+      for(const [h,k,c,g] of [[0,2.5,'#656e74',-12],[2.5,3.85,'#286d3e',26],[3.85,5.55,'#355f90',16]] as const) {
         const p=(x:number,y:number)=>point(x,end,street+y);
         quad(p(-13,h),p(15,h),p(15,k),p(-13,k),c,g);
         slab(1,end,28,.28,street+k-.13,.13,'#273844');

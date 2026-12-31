@@ -1,0 +1,17 @@
+# Station night lighting
+
+Refs #1534, #1228 and #1309. The station lighting pass uses the existing per-vertex night gains for the final strip road pin. Release packaging needs a web rebuild and the usual local transport bake to refresh its app fingerprint. The terrain, white-row and strip road inputs carry over.
+
+At Lenox the plaza lamps were already mounted. The bright vertices had to fade to zero across each existing plaza triangle, which made the pool diagonals stand out. The wider falloff raises the gain between lamp posts, and the warm colour response carries into both entrance vaults, including the far forms. The underground platform still uses the station outline. At Lindbergh the shared rail batch already lit the exposed platforms. The concourse paving above the tracks and the entrance glazing now carry more warm light. Buckhead's platform peaks are lower, with broader shoulders and a warmer tint in both forms.
+
+A paired geometry probe matched every index, position, normal and daylight colour byte across the Low and High resident ways and all eight station form and tier combinations.
+
+## Reference photographs
+
+- Buckhead shows the open platform masts and roof bays by day. The night long exposure locates the platform light, while tint and brightness are illustrative. [MARTA platform looking south](https://www.flickr.com/photos/198398620@N04/53027174812/) · [MARTA under the vault](https://www.flickr.com/photos/198398620@N04/53027763021/) · [Steven Steinman at night](https://www.stevesteinmanfineart.com/buckhead-marta-station)
+- Lenox shows twin-head plaza lamps and a curved entrance canopy. The MARTA rehabilitation photo shows entrance light during construction. The plaza pools and the night appearance of the opposite entrance are estimates. [Plaza](https://commons.wikimedia.org/wiki/File:Marta_lenox.jpg) · [Street entrance](https://www.flickr.com/photos/nabobswims/16595316244) · [MARTA rehabilitation update, page 9](https://itsmarta.com/uploadedFiles/More/About_MARTA/Station%20Rehabilitation%20-%20RAC%20Program%20Update%20-%20EJL-%20REV4%20-%201-30-25%20%282%29.pdf#page=9)
+- Lindbergh shows the open platforms and the folded-roof concourse. The night exterior shows illuminated glazing and reflected light on the open platforms. Light strength and falloff are estimates. [Day platform](https://commons.wikimedia.org/wiki/File:Northbound_MARTA_Gold_Rail_Line_Train_Arrives_at_Lindbergh_Center_Transit_Station.jpg) · [Night exterior](https://commons.wikimedia.org/wiki/File:Lindbergh_Center_at_night.jpg)
+
+## Verification
+
+Studio report `stations-1534` holds the station views and verification logs. The camera coordinates are in each still's JSON file. The release gate requires the matched Low and High night stills, daytime controls and the paired West program counts.
