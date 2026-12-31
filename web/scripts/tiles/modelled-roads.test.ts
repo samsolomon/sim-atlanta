@@ -90,22 +90,27 @@ it('uses the local lawn and lights the pavement only inside the pool at night',(
 
 it('carries asphalt through both mapped service mouths and leaves the bend kerb unstriped',()=>{
   const triangles:number[][][]=[];
+  const walks:number[][][]=[];
   let extraWhite=0;
   drawLenoxRoads(()=>0,(a,b,c,paint)=>{
     if (paint===PAL.asphalt) triangles.push([a,b,c]);
+    if (paint==='#cec8bb') walks.push([a,b,c]);
     if (paint==='#d7d5c9' && a[2]>-10090 && a[2]<-10040) extraWhite++;
   });
   expect(extraWhite).toBe(0);
   for (const [x,z] of [[3040,-10186.5],[3011.32,-10172.25],[2909.78,-10079.37],[2762.02,-10004.08],
       [3099.51,-10219.01],[3134.37,-10238.4],[3160,-10255],[3184,-10272],
       [3104,-10064],[3108,-10062.38],[3101,-10022],[3105.23,-10024.9]]) {
-    expect(triangles.some(t=>{
+    const covers=(t:number[][])=>{
       const cross=t.map(([u,,v],i)=>{
         const [r,,s]=t[(i+1)%3];
         return (r-u)*(z-v)-(s-v)*(x-u);
       });
       return cross.some(d=>Math.abs(d)>.0001) && (cross.every(d=>d>=0)||cross.every(d=>d<=0));
-    })).toBe(true);
+    };
+    expect(triangles.some(covers)).toBe(true);
+    // A drive under a continuous raised walk would also pass the asphalt check.
+    expect(walks.some(covers), `walk over ${x},${z}`).toBe(false);
   }
 });
 
