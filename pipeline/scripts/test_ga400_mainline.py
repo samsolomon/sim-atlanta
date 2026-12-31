@@ -348,6 +348,14 @@ class Mainline(unittest.TestCase):
         for tier, (p, ix) in json.loads(run.stdout).items():
             tri = (np.reshape(p, (-1, 3))/40+[41*800-30600-300, -100, 31*800-32100-300])[np.reshape(ix, (-1, 3))]
             self.assertTrue(len(heights(tri, 2714, -7180)), tier)
+            if tier == 'low':
+                # addHighways supplies the approach on Low. Its I-85 host is in the resident
+                # road packet instead. Probe only upward asphalt faces, never a pier or fascia.
+                plain = json.loads(gzip.decompress((HERE/'i85-plain.json.gz').read_bytes()))['squares']['0/41/31']
+                faces = np.array(plain['v']).reshape(-1, 9)[np.array(plain['idx'], dtype=int).reshape(-1, 3)]
+                tread = (faces[:, :, 4] > 60).all(axis=1) & (faces[:, :, 6] == 23).all(axis=1)
+                tri = faces[tread, :, :3]/40+[41*800-30600-300, -100, 31*800-32100-300]
+                self.assertTrue(len(heights(tri, 2714, -7180)), 'Low I-85 overlap')
             listed = any(e['at'] == [2712, -7166] and e['tier'] == tier for e in gate['openEnds'])
             self.assertEqual(listed, not len(heights(tri, 2700.4, -7137.8)), tier)
 
