@@ -1,5 +1,6 @@
 import { FollowHold } from './follow-hold';
 import { cullRowBatches } from '../square-board/brookwood-cull';
+import { loadingGround } from './tiles/loading-ground';
 import { brookwoodPreset, insideR16, StripOpening } from './tiles/opening';
 import { StripCamera, type StripHost } from './strip-camera';
 declare const __CITY_STRIP__: boolean;
@@ -603,6 +604,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (bridge.streets.connector) extendConnectorTraffic();
       if (bridge.way) northLine?.connect(bridge.way,!!mosaic?.areas.has('r16'),options.stopDistances);
       updatePlinth(mosaicBase());
+      resampleTargetHeight();
       renderer.shadowMap.needsUpdate = true;
     }, options.signal) : undefined;
   if (__CITY_STRIP__ && bridge) bridge.paintFailed = () =>
@@ -1742,9 +1744,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     // Follow the mounted footprint, so a row that is missing or failed leaves no crowns over the table.
     if (perimeter) edgePlanes(square!.mountedBounds(rects)).forEach((plane, i) => perimeter[i].copy(plane));
-    if (__CITY_STRIP__ && bridge?.ready) {
-      const [minX,minZ,maxX] = bridge.mask;
-      return square!.mosaicPlinth([{minX,minZ,maxX,maxZ:mosaic!.southEdge}],terrain!.bottomY);
+    if (__CITY_STRIP__ && bridge) {
+      const [minX,minZ,maxX,seam] = bridge.mask;
+      const base = square!.mosaicPlinth([{minX,minZ,maxX,maxZ:mosaic!.southEdge}],terrain!.bottomY);
+      if (!bridge.ready) loadingGround(base.material,seam);
+      return base;
     }
     return square!.mosaicPlinth(rects, terrain!.bottomY);
   }
@@ -2322,13 +2326,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     return stripCamera && r && z >= r.minZ && z <= r.maxZ && x >= r.minX && x <= r.maxX && eastFar?.shows('r16');
   };
   const pointOnBoard = (x: number, z: number) => __CITY_STRIP__ && onFarR16(x,z) ? {x,z} :
-    (__CITY_STRIP__ ? stripCamera?.point(x,z) : undefined) ?? mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
+    (__CITY_STRIP__ ? bridge?.point(x,z) ?? stripCamera?.point(x,z) : undefined) ?? mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
   // The orbit aims at the deck's top where there is one, not the ground under it.
   const deckY = (x: number, z: number) => grid && slabApplies(grid.manifest) ? slabAt(x, z) : null;
   // Over an east row that isn't loaded, the camera stands at the white file's ground.
   const whiteY = (x: number, z: number) => (mosaic?.whiteStands.size ? placeholder?.groundAt(x, z) ?? null : null);
   const targetY = (x: number, z: number) =>
-    (__CITY_STRIP__ ? stripCamera?.height(x,z) ?? (onFarR16(x,z) ? placeholder?.groundAt(x,z) : null) : null) ??
+    (__CITY_STRIP__ ? stripCamera?.height(x,z) ?? (openingStrip?.contains(x,z) ? terrain?.bottomY : null) ?? (onFarR16(x,z) ? placeholder?.groundAt(x,z) : null) : null) ??
     deckY(x, z) ?? patchY(x, z) ?? north?.groundAt(x, z) ?? east?.groundAt(x, z) ?? (previewNorth ? terrain?.groundAt(x, z) : null) ?? whiteY(x, z) ?? world.ground(x, z);
   /** The opening shot's target while its row loads (city/opening-shots.ts): the camera aims there over
    * the white placeholder, unclamped, until the row mounts or the camera moves. */
@@ -2727,7 +2731,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const frameFullBoard = (includeNorth = false) => {
       const frame = () => showBoard(includeNorth);
       if (__CITY_STRIP__ && (includeNorth || query.get('open')==='board') &&
-          openingStrip?.wait(frame, undefined, frame)) return;
+          openingStrip?.waitForBoard(frame)) return;
       frame();
     };
     // Open on a curated landmark shot (city/opening-shots.ts; Sam, 2026-11-28), not the full board,
@@ -4021,15 +4025,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     quality,
     ...(__CITY_STRIP__ && openingStrip ? { prepareStrip: () => openingStrip.start() } : {}),
     lookAt(x, z, view) {
-      if (__CITY_STRIP__ && openingStrip?.wait(()=>cityView.lookAt(x,z,view),{x,z})) {
-        glideTo = null;
-        mosaic?.cancelTarget();
-        return;
-      }
+      if (__CITY_STRIP__) openingStrip?.visit(x,z);
       // A carried Map pose or Graphics rebuild supersedes the shot. Restore all
       // white stands before mosaic.point decides whether to clamp that pose.
       releaseEast();
-      if (__CITY_STRIP__) stripCamera?.remember(x, z);
+      if (__CITY_STRIP__ && !bridge) stripCamera?.remember(x, z);
       glideTo = null;
       pendingEastTarget = previewEast && !east && x > b.maxX && x <= eastBounds.maxX &&
         z >= eastBounds.minZ && z <= eastBounds.maxZ ? { x, z } : undefined;
@@ -4058,7 +4058,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     target: () => ({ x: controls.target.x, z: controls.target.z }),
     get holidayActive() { return holiday.on; },
     pendingTarget: () => {
-      const p = (__CITY_STRIP__ && openingStrip?.pending) || mosaic?.pendingTarget || pendingNorthTarget || pendingEastTarget;
+      const p = mosaic?.pendingTarget || pendingNorthTarget || pendingEastTarget;
       return p ? { x: p.x, z: p.z } : null;
     },
     distance: () => camera.position.distanceTo(controls.target),
@@ -4069,7 +4069,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     },
     onBoard(x, z, eventually = false) {
       if (__CITY_STRIP__ && stripCamera?.contains({x,z})) return true;
-      if (__CITY_STRIP__ && eventually && openingStrip?.contains(x,z)) return true;
+      if (__CITY_STRIP__ && openingStrip?.contains(x,z)) return eventually;
       if (eventually && mosaic) return mosaic.covers(x, z);
       const p = pointOnBoard(x, z);
       return Math.hypot(p.x - x, p.z - z) < 1;
@@ -4131,11 +4131,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       whiteModel?.begin();
     },
     glide(x, z) {
-      if (__CITY_STRIP__ && openingStrip?.wait(()=>cityView.glide(x,z),{x,z})) {
-        glideTo = null;
-        mosaic?.cancelTarget();
-        return;
-      }
+      if (__CITY_STRIP__) openingStrip?.visit(x,z);
       if (__CITY_STRIP__) stripCamera?.cancel();
       // A loading area must not pull the camera back to a remembered point afterwards.
       mosaic?.cancelTarget();

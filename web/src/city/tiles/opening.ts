@@ -35,10 +35,9 @@ export class StripOpening {
   private failed = false;
   private disposed = false;
   private revealed = false;
-  private intent?: { land():void; point?:Point; fallback?():void };
+  private boardFrame?: () => void;
   constructor(private host: { readonly ready:boolean; mask:Box; prepare():Promise<void> },
       private note:(text:string|null)=>void, private publish:()=>void, private owner?:AbortSignal) {}
-  get pending() { return this.intent?.point; }
   contains(x:number,z:number) {
     const [left,top,right,bottom] = this.host.mask;
     return x>=left && x<=right && z>=top && z<bottom;
@@ -48,7 +47,16 @@ export class StripOpening {
     if (this.revealed && z <= this.host.mask[3]+stripApproachM && !this.host.ready && !this.attempt && !this.failed)
       void this.start();
   }
-  cancel() { this.intent = undefined; }
+  // Manual destinations can stand on the loading ground. They supersede
+  // a pending full-board frame without taking ownership of its download.
+  visit(x:number,z:number) {
+    this.cancel();
+    if (this.contains(x,z) && !this.host.ready) {
+      if (this.failed) this.showFailure();
+      else void this.start();
+    }
+  }
+  cancel() { this.boardFrame = undefined; }
   dispose() { this.disposed = true; this.cancel(); }
   // Re-evaluate both directions every frame. Only an active Follow still
   // inside a missing, loadable row may suppress ordinary framing.
@@ -117,10 +125,10 @@ export class StripOpening {
   private showFailure() {
     this.note('Buckhead couldn’t load. You can still explore the rest of City.');
   }
-  wait(land:()=>void, point?:Point, fallback?:()=>void) {
+  waitForBoard(frame:()=>void) {
     this.cancel();
-    if (this.host.ready || (point && !this.contains(point.x,point.z))) return false;
-    this.intent = { land,point,fallback };
+    if (this.host.ready) return false;
+    this.boardFrame = frame;
     if (this.failed) {
       this.showFailure();
       return false;
@@ -136,15 +144,15 @@ export class StripOpening {
     this.attempt = this.host.prepare().then(() => {
       if (this.disposed || this.owner?.aborted) return false;
       this.publish();
-      const next = this.intent;
+      const next = this.boardFrame;
       this.cancel();
-      next?.land();
+      next?.();
       return true;
     }, () => {
       if (!this.disposed && !this.owner?.aborted) {
         this.failed = true;
         this.showFailure();
-        this.intent?.fallback?.();
+        this.boardFrame?.();
       }
       return false;
     }).finally(()=>{ this.attempt = undefined; });

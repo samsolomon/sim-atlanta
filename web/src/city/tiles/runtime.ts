@@ -131,8 +131,8 @@ export class StripRuntime {
     if (this.pair) return;
     const copy = this.pin;
     const n = copy.look.bytes + copy.strip.bytes;
-    this.pair = this.selection.replace('indices', cost(n*8), cost(n*4), async signal => {
-      const value = await this.reader.open(copy, signal);
+    this.pair = this.selection.replace('indices', cost(n*8), cost(n*4), async (signal, progress) => {
+      const value = await this.reader.open(copy, signal, progress);
       return { value, attach() {}, dispose() {} };
     });
     // The first consumer may be delayed until the scene's materials are ready.
@@ -301,7 +301,7 @@ export class StripRuntime {
     const resident = sum(strip.rows.map(({ fallback: f }) => cost(bytes(f), f.layout.idx[2]/3, 1)));
     const peak = sum([resident, cost(strip.rows.reduce((n,r) => n + transient(r.fallback), 0))]);
     if (reserve) await reserve(peak);
-    await this.selection.replace('strip-base', peak, resident, async signal => {
+    await this.selection.replace('strip-base', peak, resident, async (signal, progress) => {
       const group = new Group();
       const dispose = () => {
         group.removeFromParent();
@@ -311,7 +311,7 @@ export class StripRuntime {
       try {
         for (let i = 0; i < strip.rows.length; i += 6) {
           await together(strip.rows.slice(i,i+6).map(async row => {
-            const g = geometry(row.fallback, await this.reader.packet(row.fallback, signal));
+            const g = geometry(row.fallback, await this.reader.packet(row.fallback, signal, progress));
             place(group, row, g, this.host.masses);
           }));
         }
@@ -380,7 +380,7 @@ export class StripRuntime {
     if (!overview && !compact && strip.road && tier==='low' && this.current && !this.selection.fits(peak))
       return this.select(x,z,false,owner,reserve,true);
     if (pin && reserve) await reserve(peak);
-    await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async signal => {
+    await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async (signal, progress) => {
       const group = new Group();
       const atlas = plan && new Atlas(plan, this.host.night);
       const areas = new Map<string, RailArea>();
@@ -411,13 +411,13 @@ export class StripRuntime {
         }
       };
       try {
-        const sharedIndices = await together(indices.map(async ix => shared(ix, await this.reader.packet(ix, signal))));
-        const bundle = overview ? await this.reader.packet(strip.overview, signal) : null;
+        const sharedIndices = await together(indices.map(async ix => shared(ix, await this.reader.packet(ix, signal, progress))));
+        const bundle = overview ? await this.reader.packet(strip.overview, signal, progress) : null;
         if (atlas && bundle) atlas.season(circleRecords(strip,bundle),this.day,
           this.selection.tier==='low' ? this.reloadPaint : undefined);
         const read = async (ref: Packet) => {
           this.reader.active(signal);
-          if (!bundle) return this.reader.packet(ref, signal);
+          if (!bundle) return this.reader.packet(ref, signal, progress);
           const offset = strip.overview.offsets[ref.hash];
           if (!Number.isSafeInteger(offset) || offset < 0 || offset + ref.bytes > strip.overview.crownOffset)
             throw Error('Invalid overview range');
@@ -479,13 +479,13 @@ export class StripRuntime {
         const saved = atlas?.skyline.pack(group,rows) ?? 0;
         if (atlas) for (const mesh of group.children as Mesh[]) release.push(() => mesh.geometry.dispose());
         if (atlas && patches) {
-          const data = await this.reader.packet(patches,signal);
+          const data = await this.reader.packet(patches,signal, progress);
           const image = await createImageBitmap(new Blob([data],{type:'image/png'}));
           try { atlas.paintCorners(image,strip.rows); } finally { image.close(); }
         }
         atlas?.publish(group);
         if (atlas && road) {
-          const data = await this.reader.packet(road,signal);
+          const data = await this.reader.packet(road,signal, progress);
           const drawn = atlas.road = new StripRoad(road,data,strip.rows,this.host.masses,paint,tier);
           drawn.freed = () => {
             drawn.freed = undefined;

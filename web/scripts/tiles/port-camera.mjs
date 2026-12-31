@@ -129,10 +129,13 @@ async function run() {
   await send('Page.navigate',{url:origin.origin+'/?view=city&stripTrace=1&clean=1&speed=0&q='+tier+
     '&t=2026-11-20T13:20:00-05:00&cam='+cam});
   if (mode==='missing') {
-    await until("location.search.includes('view=map') && document.querySelector('.maplibregl-canvas') && location.hash.startsWith('#15/') && !window.stripTest");
-    report.map=await ev("location.hash.split('/').slice(1).map(Number)");
-    const [lat,lon]=report.map;
-    assert.ok(Math.abs(lat-33.83754)*111195<1 && Math.abs(lon+84.38944)*92450<1);
+    await until("window.stripTest?.bridge && document.body.innerText.includes('Buckhead couldn’t load') && document.querySelector('.a2-notice-retry:not([hidden])')");
+    report.paper=await ev("stripTest.cityView.target()");
+    assert.ok(Math.hypot(report.paper.x-200,report.paper.z+9300)<1);
+    await send('Network.setBlockedURLs',{urls:[]});
+    await ev("document.querySelector('.a2-notice-retry').click()");
+    await until('stripTest.bridge.ready');
+    assert.deepEqual(await ev("stripTest.cityView.target()"),report.paper);
     return;
   }
   await until('!!window.stripTest?.bridge');

@@ -994,3 +994,54 @@ it('passes Low pier approvals from the packed atlas callback into the Gold deck'
     bridge.dispose();
   }
 });
+
+it.each(['progress', 'stall', 'drop', 'dispose'] as const)('packed opening with a slow overview: %s', async mode => {
+  const {host,pin,files,get} = packedFixture();
+  const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
+  const path = '/strip/v1/'+strip.overview.hash+'.json';
+  const bytes = files.get(path)!;
+  const cancel = vi.fn();
+  let body!: ReadableStreamDefaultController<Uint8Array>;
+  const started = deferred<void>();
+  const runtime = new StripRuntime(pin,host,'low',async url => {
+    if (String(url) !== path || body) return get(url);
+    return new Response(new ReadableStream<Uint8Array>({
+      start(controller) { body = controller; started.resolve(); }, cancel,
+    }));
+  });
+  await runtime.rows();
+  vi.useFakeTimers();
+  const work = runtime.base().then(()=>null, error=>error);
+  await started.promise;
+  const peak = runtime.selection.total().bytes;
+  expect(peak).toBeLessThanOrEqual(limits.low.bytes);
+  body.enqueue(bytes.subarray(0,1));
+  await vi.advanceTimersByTimeAsync(6000);
+  body.enqueue(bytes.subarray(1,2));
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(runtime.selection.total().bytes).toBe(peak);
+  expect(cancel).not.toHaveBeenCalled();
+  if (mode==='progress') {
+    body.enqueue(bytes.subarray(2));
+    body.close();
+    expect(await work).toBeNull();
+  } else if (mode==='dispose') {
+    runtime.dispose();
+    expect(await work).toMatchObject({name:'AbortError'});
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(runtime.backing).toBeUndefined();
+    return;
+  } else {
+    if (mode==='stall') {
+      body.enqueue(new Uint8Array());
+      await vi.advanceTimersByTimeAsync(2001);
+      expect(cancel).toHaveBeenCalledOnce();
+    } else body.error(Error('offline'));
+    expect(await work).toMatchObject(mode==='stall' ? {name:'TimeoutError'} : {message:'offline'});
+    expect(runtime.backing).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    await runtime.base();
+  }
+  expect(runtime.backing).toBeDefined();
+  runtime.dispose();
+});
