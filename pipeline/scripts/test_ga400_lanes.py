@@ -1,6 +1,7 @@
 """The lane table for the traffic layer against the road as packed."""
 import hashlib
 import json
+import math
 import sys
 import unittest
 from pathlib import Path
@@ -65,6 +66,7 @@ class Lanes(unittest.TestCase):
 
     def test_the_table_is_of_the_packed_road(self):
         table = json.loads((HERE/'lane-table.json').read_text())
+        self.assertEqual(table['lenoxWestSha256'], hashlib.sha256((HERE/'lenox-west.json.gz').read_bytes()).hexdigest())
         for name, sha in table['packs'].items():
             self.assertEqual(hashlib.sha256((HERE/f'{name}.json.gz').read_bytes()).hexdigest(), sha, name)
         self.assertEqual({(self.lanes[c[0]]['road'], self.lanes[c[-1]]['road']) for c in table['through']},
@@ -79,12 +81,12 @@ class Lanes(unittest.TestCase):
             for end in ('starts', 'stops'):
                 self.assertEqual(v.get(end) == 'edge', end+'Heading' in v, v['id'])
 
-    def test_the_lanes_are_those_of_table_90f6eefd(self):
-        # The traffic owner checks a table once. A later one that only names a newer road pack must hold the same 349 lanes.
+    def test_reviewed_lane_snapshot(self):
+        # The traffic owner checks a table once. A later one that only names a newer road pack must hold the same 351 lanes.
         lanes = json.loads((HERE/'lane-table.json').read_text())['lanes']
-        self.assertEqual(len(lanes), 349)
+        self.assertEqual(len(lanes), 351)
         self.assertEqual(hashlib.sha256(json.dumps(lanes, sort_keys=True, separators=(',', ':')).encode()).hexdigest(),
-                         '41ef2476a3cf2dd3404492225eb0e6ef0658d2b98778f0c260e90dd63a453aa3')
+                         '753d9b3b8d970c93ec106da10ec8de1457bdcff8a99d86b096684e9c3e95a521')
 
     def test_low_mask(self):
         mask = {v['id']: v for v in json.loads((HERE/'low-i85-mask.json').read_text())['lanes']}
@@ -110,6 +112,23 @@ class Lanes(unittest.TestCase):
             self.assertLess(np.linalg.norm(np.subtract(street['points'][-1], ramp['points'][0])), .3)
         self.assertEqual(lanes['215904111/0']['into']['lane'], '187141950/1')
 
+    def test_lenox_west_feeds_both_middle_lanes_from_the_north_rim(self):
+        for k in (0, 1):
+            leg = self.lanes[f'29347048/{k}']
+            ramp = self.lanes[f'678209709/{k+1}']
+            self.assertEqual(leg['starts'], 'edge')
+            self.assertEqual(leg['points'][0][1], -11300)
+            self.assertGreater(leg['startsHeading'][1], .95)
+            self.assertEqual(leg['next'], [ramp['id']])
+            self.assertNotIn('starts', ramp)
+            self.assertLess(math.dist(leg['points'][-1], ramp['points'][0]), .3)
+        for outer, middle in ((0, 1), (3, 2)):
+            opening = self.lanes[f'678209709/{outer}']['from']
+            self.assertEqual(opening['lane'], f'678209709/{middle}')
+            self.assertAlmostEqual(opening['atM'], 24.5, delta=.3)
+        # Southbound, the driver's left is east.
+        self.assertGreater(self.points['29347048/0'][0, 0], self.points['29347048/1'][0, 0])
+
     def test_no_end_is_unexplained(self):
         fed = {n for v in self.lanes.values() for n in v['next']}
         for k, v in self.lanes.items():
@@ -120,7 +139,7 @@ class Lanes(unittest.TestCase):
                     self.assertIn(v[end]['lane'], self.lanes)
         # Where the drawn road goes on as ground paint.
         self.assertEqual({v['way'] for v in self.lanes.values() if 'paint' in (v.get('stops'), v.get('starts'))},
-                         {9234700, 96024372, 543459736, 637254521, 678209709, 975651169, 1016564628})
+                         {9234700, 96024372, 543459736, 637254521, 975651169, 1016564628})
 
 
 if __name__ == '__main__':

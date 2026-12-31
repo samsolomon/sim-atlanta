@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1]/'scripts')]
 import arms  # noqa: E402
 import decks  # noqa: E402
+import lenox_west  # noqa: E402
 
 NORTH, EAST, SOUTH = -11300, 3500, -6500        # where the strip's roads end
 FLAT = .03          # a lane's points thin out to this, across and up
@@ -37,10 +38,26 @@ class Treads:
     """The packed road surfaces, to read a height at a point."""
     def __init__(self):
         from test_ga400_i85 import pack
-        some = []
-        for name in ('mainline.json.gz', 'i85.json.gz'):
-            _, tri, colour = pack(name)
-            some.append(tri[tread(colour)])
+        # Mirror strip_road's replacement of the painted throat on both tiers.
+        legs, tri, colour = pack('lenox-west.json.gz')
+        leg = legs[lenox_west.KEY]
+        self.west = tri[colour[:, 0] == 23]
+        some = [self.west]
+        cells, tri, colour = pack('mainline.json.gz')
+        keep = tread(colour)
+        offset = 0
+        for key, cell in cells.items():
+            if key == lenox_west.KEY:
+                if hashlib.sha256(json.dumps(cell, sort_keys=True).encode()).hexdigest() != leg['source']:
+                    raise ValueError('Stale Lenox west replacement')
+                keep[offset + np.array(leg['remove'])] = False
+                break
+            offset += len(cell['idx'])//3
+        else:
+            raise ValueError('Missing Lenox west source cell')
+        some.append(tri[keep])
+        _, tri, colour = pack('i85.json.gz')
+        some.append(tri[tread(colour)])
         tri = np.concatenate(some)
         n = np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0])
         self.tri = tri[np.abs(n[:, 1]) > .8*np.linalg.norm(n, axis=1)]
@@ -181,6 +198,26 @@ def build(kit):
                         lead(lanes[f'{way}/{k}'], runs(p, treads, near))
                     else:
                         add(way, k, count, p, near, road=s.deck.name.split(' over')[0], kind='street', kit=[])
+    # 29347048 enters from the north. The last panel replaces the first
+    # 24 m of 678209709, already traced by the kit. Stop at the way joint.
+    # Each panel's first and last vertices are the west/east leading corners.
+    panels = treads.west.reshape(-1, 2, 3, 3)
+    west, east = panels[:, 0, 0], panels[:, 1, 2]
+    center = (west+east)/2
+    for k, side in enumerate((1, -1)):
+        p = center[:, [0, 2]].copy()
+        p[:, 0] += side * (east[:, 0]-west[:, 0]) * decks.LANE/(4*(decks.LANE+lenox_west.SHOULDER))
+        p = dense(p)
+        add('29347048', k, 2, p, np.interp(p[:, 1], center[:, 2], center[:, 1]),
+            road='GA 400', kind='ramp', kit=[f'678209709/{k+1}'])
+    # The two outer lanes only open on the four-lane kit, beyond the
+    # final skew joint. Their projected lines otherwise run on the shoulders.
+    a, b = panels[-1, 0, 1:3, :][:, [0, 2]]
+    forward = np.array([a[1]-b[1], b[0]-a[0]]) / np.linalg.norm(b-a)
+    for k in (0, 3):
+        ramp = lanes[f'678209709/{k}']
+        raw = ramp['raw']
+        ramp['raw'] = raw[(raw[:, :2]-a) @ forward >= -.1]
     join(lanes, edges)
     out = []
     for name, v in lanes.items():
@@ -194,7 +231,8 @@ def build(kit):
                 d = np.subtract(v['points'][b], v['points'][a])
                 v[end+'Heading'] = [round(float(q), 4) for q in d/np.hypot(*d[:2])]
     packs = {name: (HERE/f'{name}.json.gz').read_bytes() for name in ('mainline', 'i85')}
-    return dict(tier='inferred', laneWidthM=decks.LANE, levels='NAVD88 metres, the drawn tread', cityZeroM=323.8,
+    return dict(lenoxWestSha256=hashlib.sha256((HERE/'lenox-west.json.gz').read_bytes()).hexdigest(),
+                tier='inferred', laneWidthM=decks.LANE, levels='NAVD88 metres, the drawn tread', cityZeroM=323.8,
                 packs={name: hashlib.sha256(b).hexdigest() for name, b in packs.items()},
                 i85Squares=sorted(json.loads(gzip.decompress(packs['i85']))), through=routes(out), lanes=out)
 
