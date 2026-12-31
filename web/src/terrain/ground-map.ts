@@ -510,7 +510,7 @@ export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, unde
   if ((data as TerrainCity & { name?: string }).name === 'brookwood-station')
     paintNorthboundWallShoulder(ctx, roadsidePoint);
   yield 'board approaches';
-  paintConnector(ctx, data, texelM, quality === 'high' && resolution === undefined);
+  paintConnector(ctx, data, texelM);
   yield 'board connector';
   // Junction boxes: one surface where at-grade carriageways cross (junction-boxes.ts; F2 only so far).
   paintJunctionBoxes(ctx, data);
