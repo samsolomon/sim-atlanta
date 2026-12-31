@@ -132,10 +132,24 @@ async function run() {
     await until("window.stripTest?.bridge && document.body.innerText.includes('Buckhead couldn’t load') && document.querySelector('.a2-notice-retry:not([hidden])')");
     report.paper=await ev("stripTest.cityView.target()");
     assert.ok(Math.hypot(report.paper.x-200,report.paper.z+9300)<1);
+    // Cross before either the detailed row or its far form can arrive.
+    const steps=await ev(`(()=>{
+      const c=stripTest.cityView, result=[];
+      c.lookAt(200,-6540);
+      for(const sign of [1,-1]) for(let i=0;i<20;i++){
+        c.pan(0,sign*50/c.camera().metresPerPixel/1.3);
+        result.push(c.target());
+      }
+      c.lookAt(200,-9300);
+      return result;
+    })()`);
+    for (const [i,p] of steps.entries())
+      assert.ok(Math.hypot(p.x-200,p.z-(-6540+50*Math.min(i+1,39-i)))<1);
     await send('Network.setBlockedURLs',{urls:[]});
     await ev("document.querySelector('.a2-notice-retry').click()");
     await until('stripTest.bridge.ready');
-    assert.deepEqual(await ev("stripTest.cityView.target()"),report.paper);
+    const landed=await ev("stripTest.cityView.target()");
+    assert.ok(Math.hypot(landed.x-report.paper.x,landed.z-report.paper.z)<1);
     return;
   }
   await until('!!window.stripTest?.bridge');

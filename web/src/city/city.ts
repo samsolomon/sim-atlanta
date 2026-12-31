@@ -1723,12 +1723,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let northLoading = false, northFailed = false;
   let wholeBoardRequested = false;
   let pendingNorthTarget: { x: number; z: number } | undefined;
+  let showPaper = false;
   function updatePlinth(next: NonNullable<typeof eastPlinth>) {
     if (eastPlinth) {
       eastPlinth.removeFromParent();
       eastPlinth.geometry.dispose(); eastPlinth.material.dispose();
     }
     if (downtownPlinth) downtownPlinth.visible = false;
+    if (__CITY_STRIP__ && bridge && !bridge.ready && showPaper) {
+      const paper = loadingGround(next.material,bridge.mask,bridge.runtime.selection);
+      if (paper) next.add(paper);
+    }
     eastPlinth = next;
     scene.add(next);
   }
@@ -1744,11 +1749,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     // Follow the mounted footprint, so a row that is missing or failed leaves no crowns over the table.
     if (perimeter) edgePlanes(square!.mountedBounds(rects)).forEach((plane, i) => perimeter[i].copy(plane));
-    if (__CITY_STRIP__ && bridge) {
-      const [minX,minZ,maxX,seam] = bridge.mask;
-      const base = square!.mosaicPlinth([{minX,minZ,maxX,maxZ:mosaic!.southEdge}],terrain!.bottomY);
-      if (!bridge.ready) loadingGround(base.material,seam);
-      return base;
+    if (__CITY_STRIP__ && bridge && (bridge.ready || showPaper)) {
+      const [minX,minZ,maxX] = bridge.mask;
+      return square!.mosaicPlinth([{minX,minZ,maxX,maxZ:mosaic!.southEdge}],terrain!.bottomY);
     }
     return square!.mosaicPlinth(rects, terrain!.bottomY);
   }
@@ -2325,8 +2328,16 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const r = square?.boardBounds.r16;
     return stripCamera && r && z >= r.minZ && z <= r.maxZ && x >= r.minX && x <= r.maxX && eastFar?.shows('r16');
   };
+  // A manual crossing can stand on Brookwood’s white rows on the way
+  // to the paper. Follow and vehicle availability still need real cover.
+  const onBrookwoodPaper = (x:number,z:number) => bridge && square &&
+    z >= bridge.mask[3] && z <= square.boardBounds['brookwood-south'].maxZ &&
+    x >= bridge.mask[0] && x <= bridge.mask[2];
   const pointOnBoard = (x: number, z: number) => __CITY_STRIP__ && onFarR16(x,z) ? {x,z} :
     (__CITY_STRIP__ ? bridge?.point(x,z) ?? stripCamera?.point(x,z) : undefined) ?? mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
+  const manualPoint = __CITY_STRIP__ && bridge
+    ? (x:number,z:number) => !options.follow?.active && onBrookwoodPaper(x,z) ? {x,z} : pointOnBoard(x,z)
+    : pointOnBoard;
   // The orbit aims at the deck's top where there is one, not the ground under it.
   const deckY = (x: number, z: number) => grid && slabApplies(grid.manifest) ? slabAt(x, z) : null;
   // Over an east row that isn't loaded, the camera stands at the white file's ground.
@@ -2353,7 +2364,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     approachNorth(t.x, t.z);
     if (openingTarget && mosaic?.pendingTarget && Math.hypot(t.x - openingTarget.x, t.z - openingTarget.z) < 1) return;
     openingTarget = null;
-    const point = pointOnBoard(t.x, t.z);
+    const point = manualPoint(t.x, t.z);
     const dx = point.x - t.x, dz = point.z - t.z;
     const dy = grid ? targetY(point.x, point.z) - t.y : 0;
     if (dx || dy || dz) {
@@ -3495,6 +3506,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       }
     }
     if (__CITY_STRIP__ && !drive) {
+      if (bridge && !bridge.ready && square) {
+        const north = controls.target.z < square.boardBounds.r16.maxZ;
+        if (north !== showPaper) {
+          showPaper = north;
+          updatePlinth(mosaicBase());
+        }
+      }
       openingStrip?.approach(controls.target.z);
       stripCamera?.frame(ts, controls.target, camera);
     }
@@ -4040,7 +4058,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       approachMosaic(x, z, offBoard);
       approachEast(x, z);
       approachNorth(x, z);
-      const point = pointOnBoard(x, z);
+      const point = manualPoint(x, z);
       if (view) {
         const dist = 'distanceM' in view ? view.distanceM : view.metresPerPixel * Math.max(1, container.clientHeight) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
         const tilt = THREE.MathUtils.clamp(view.tilt ?? THREE.MathUtils.radToDeg(controls.getPolarAngle()),
@@ -4137,7 +4155,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       mosaic?.cancelTarget();
       pendingNorthTarget = undefined;
       pendingEastTarget = undefined;
-      const p = pointOnBoard(x, z);
+      const p = manualPoint(x, z);
       glideTo = new THREE.Vector3(p.x, targetY(p.x, p.z), p.z);
     },
     dispose() {
