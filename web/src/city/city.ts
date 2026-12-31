@@ -610,7 +610,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   if (__CITY_STRIP__ && bridge) bridge.paintFailed = () =>
     areaResult('strip-paint', 'Some ground colours couldn’t load.');
   // Brookwood's station model is prepared once at boot; the notice offers no retry for it.
-  const retryable = (key: string) => key !== 'brookwood-rail';
+  const retryable = (key: string) => key !== 'brookwood-rail' &&
+    !(__CITY_STRIP__ && key === 'strip' && openingStrip?.loading);
   function areaResult(key: string, note: string | null) {
     if (mosaic) {
       if (note) areaFailures.set(key, note);
@@ -3507,6 +3508,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     if (__CITY_STRIP__ && !drive) {
       if (bridge && !bridge.ready && square) {
+        openingStrip?.paperFrame(ts, controls.target, !!options.follow?.active);
         const north = controls.target.z < square.boardBounds.r16.maxZ;
         if (north !== showPaper) {
           showPaper = north;
@@ -4017,7 +4019,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // Models borrows the building and lawn shaders while City is parked. The first
   // resumed frame restores the eased snowfall from wx before it draws.
   function pauseRendering() {
-    if (__CITY_STRIP__) openingStrip?.cancel();
+    if (__CITY_STRIP__) { openingStrip?.leavePaper(); openingStrip?.cancel(); }
     cancelAnimationFrame(raf);
     raf = 0;
     onScreen = false;

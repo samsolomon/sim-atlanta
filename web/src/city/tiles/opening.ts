@@ -35,9 +35,32 @@ export class StripOpening {
   private failed = false;
   private disposed = false;
   private revealed = false;
+  private paperSince?: number;
+  private announced = false;
   private boardFrame?: () => void;
   constructor(private host: { readonly ready:boolean; mask:Box; prepare():Promise<void> },
       private note:(text:string|null)=>void, private publish:()=>void, private owner?:AbortSignal) {}
+  get loading() { return this.announced; }
+  // Prefetch and Follow can start the same job well before a visitor sees paper.
+  paperFrame(now:number, target:Point, following:boolean) {
+    if (!this.attempt || following || !this.contains(target.x,target.z) || this.failed ||
+        this.host.ready || this.disposed || this.owner?.aborted) {
+      this.leavePaper();
+      return;
+    }
+    this.paperSince ??= now;
+    if (!this.announced && now - this.paperSince >= 1000) {
+      this.announced = true;
+      this.note('Loading Buckhead...');
+    }
+  }
+  leavePaper() {
+    this.paperSince = undefined;
+    if (this.announced) {
+      this.announced = false;
+      this.note(null);
+    }
+  }
   contains(x:number,z:number) {
     const [left,top,right,bottom] = this.host.mask;
     return x>=left && x<=right && z>=top && z<bottom;
@@ -57,7 +80,7 @@ export class StripOpening {
     }
   }
   cancel() { this.boardFrame = undefined; }
-  dispose() { this.disposed = true; this.cancel(); }
+  dispose() { this.disposed = true; this.leavePaper(); this.cancel(); }
   // Re-evaluate both directions every frame. Only an active Follow still
   // inside a missing, loadable row may suppress ordinary framing.
   private canHold(active:boolean, inside:boolean, ready:boolean, failed:boolean) {
@@ -143,6 +166,7 @@ export class StripOpening {
     if (this.host.ready) return Promise.resolve(true);
     this.attempt = this.host.prepare().then(() => {
       if (this.disposed || this.owner?.aborted) return false;
+      this.leavePaper();
       this.publish();
       const next = this.boardFrame;
       this.cancel();
@@ -150,6 +174,9 @@ export class StripOpening {
       return true;
     }, () => {
       if (!this.disposed && !this.owner?.aborted) {
+        // Replace the loading text in one update, without flashing the feed notice.
+        this.paperSince = undefined;
+        this.announced = false;
         this.failed = true;
         this.showFailure();
         this.boardFrame?.();

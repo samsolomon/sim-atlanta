@@ -292,3 +292,56 @@ it('does not speculate for a stopped Follow, receding train or unrelated trip',(
   expect(ensure).not.toHaveBeenCalled();
   expect(host.prepare).not.toHaveBeenCalled();
 });
+
+it('announces one second on paper once, regardless of prefetch time, then clears on publication', async () => {
+  const {gate,note,finish} = fixture();
+  const job = gate.start();
+  gate.paperFrame(0,{x:490,z:-3025},false);
+  gate.paperFrame(5000,north,false);
+  gate.paperFrame(5999,north,false);
+  expect(note).not.toHaveBeenCalled();
+  for (const t of [6000,6016,9000]) gate.paperFrame(t,north,false);
+  expect(note.mock.calls).toEqual([['Loading Buckhead...']]);
+  expect(gate.loading).toBe(true);
+  finish();
+  await job;
+  expect(note.mock.calls).toEqual([['Loading Buckhead...'],[null]]);
+  expect(gate.loading).toBe(false);
+});
+
+it.each(['move','Follow','pause','dispose'])('clears a paper wait on %s without cancelling the download', async exit => {
+  const {gate,note,host,finish} = fixture();
+  const job = gate.start();
+  gate.paperFrame(0,north,false);
+  gate.paperFrame(1000,north,false);
+  if (exit==='dispose') gate.dispose();
+  else if (exit==='pause') gate.leavePaper();
+  else gate.paperFrame(1100,exit==='move' ? {x:200,z:-6500} : north,exit==='Follow');
+  expect(note.mock.calls).toEqual([['Loading Buckhead...'],[null]]);
+  gate.paperFrame(5000,north,false);
+  gate.paperFrame(5999,north,false);
+  finish();
+  await job;
+  expect(note).toHaveBeenCalledTimes(2);
+  expect(host.prepare).toHaveBeenCalledOnce();
+});
+
+it('replaces the paper wait directly with a retryable failure and restarts the delay on Retry', async () => {
+  const {gate,note,host,finish} = fixture();
+  host.prepare.mockRejectedValueOnce(Error('offline'));
+  const job = gate.start();
+  gate.paperFrame(0,north,false);
+  gate.paperFrame(1000,north,false);
+  await job;
+  gate.paperFrame(2000,north,false);
+  expect(note.mock.calls).toEqual([['Loading Buckhead...'],[expect.stringContaining('couldn’t load')]]);
+  expect(gate.loading).toBe(false);
+  const retry = gate.retry();
+  gate.paperFrame(3000,north,false);
+  expect(note).toHaveBeenCalledTimes(2);
+  gate.paperFrame(4000,north,false);
+  expect(note).toHaveBeenLastCalledWith('Loading Buckhead...');
+  finish();
+  await retry;
+  expect(note).toHaveBeenLastCalledWith(null);
+});

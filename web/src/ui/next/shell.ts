@@ -27,6 +27,7 @@ import { clock } from '../../core/clock';
 import { shareUrl, sharePlace } from '../share';
 import type { ShellApi, ShellOptions } from '../shell-api';
 
+declare const __CITY_STRIP__: boolean;
 const TZ = 'America/New_York';
 const timeFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
 const hourFmt = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
@@ -271,7 +272,11 @@ export function createShellNext(o: ShellOptions): ShellApi {
   placePanel();
 
   // One notice at a time, 8 px under the subject card. Tier words wrap; they never truncate.
-  const notice = el('p', { class: 'a2-notice a2-g', hidden: '', role: 'status' });
+  const notice = el('p', { class: 'a2-notice a2-g', hidden: '' });
+  // Keep a live region present before the first delayed notice becomes visible.
+  const noticeHost = __CITY_STRIP__ ? el('div') : notice;
+  if (__CITY_STRIP__) noticeHost.append(notice);
+  noticeHost.setAttribute('role', 'status');
   const subjectBottom = () => document.documentElement.style.setProperty('--a2-subject-bottom', `${Math.round(subject.getBoundingClientRect().bottom)}px`);
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(subjectBottom).observe(subject);
   addEventListener('resize', subjectBottom);
@@ -668,7 +673,7 @@ export function createShellNext(o: ShellOptions): ShellApi {
 
   const panelHost = createDetailPanel({ allStops: () => o.allStops?.() ?? null, share: () => shareBtn.click(), controls: () => controlsHTML(view, coarse.matches) });
   // The panel follows the camera group in the DOM, so Tab reaches the group, then the panel beside it.
-  document.body.append(subject, notice, bar, menu, cam, panelHost.host, share, radioPanel, resultsPanel, areaPop, credit, ...(flash ? [flash] : []));
+  document.body.append(subject, noticeHost, bar, menu, cam, panelHost.host, share, radioPanel, resultsPanel, areaPop, credit, ...(flash ? [flash] : []));
   subjectBottom();
 
   // ---- camera group beside the detail panel (Sam, 2026-11-24) ---------------------------------
