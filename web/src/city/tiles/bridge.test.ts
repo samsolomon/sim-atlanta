@@ -104,11 +104,13 @@ it('keeps the last good charge if a second pass would exceed the draw limit',()=
   expect(ledger.total()).toEqual(cost(1,2,110));
 });
 
-describe('southbound Follow into R16', () => {
+describe('Follow into R16', () => {
   const row = { minX:-1000, maxX:1800, minZ:-6500, maxZ:-5700 };
   const fix = (z:number, x=1000, id='train') => ({ id,x,z });
-  function approach() {
-    const {host,ledger,crossing} = scene();
+  function approach(low = true) {
+    const {host,crossing} = scene();
+    host.low = low;
+    const ledger = new Selection(low ? 'low' : 'high');
     const select = vi.fn(async () => {});
     const runtime = {selection:ledger,select,dispose:()=>ledger.dispose()} as unknown as StripRuntime;
     const bridge = new Bridge(runtime,new Group(),[],[-1000,-11300,3500,-6500],{value:0},vi.fn());
@@ -119,9 +121,48 @@ describe('southbound Follow into R16', () => {
     host.mounted = () => new Map([['r16',{group:new Group()}]]);
     const driver = new (bridge.driverClass(crossing))(host);
     bridge.move(1000,-6670,false);
-    const follow = (p:ReturnType<typeof fix> | null) => bridge.followTrain(p,row);
-    return {bridge,driver,host,follow,select,crossing};
+    const follow = (p:(ReturnType<typeof fix> & { heading?:number }) | null) => bridge.followTrain(p,row);
+    return {bridge,driver,host,follow,select,crossing,ledger};
   }
+
+  it.each([true,false])('retains mounted R16 from northbound portal to seek without a second charge (low=%s)', async low => {
+    const {bridge,driver,host,follow,ledger} = approach(low);
+    bridge.move(1300,-6300,false);
+    await driver.section('r16',async()=>true,'dropped');
+    const ticket = ledger.total();
+    expect(ticket.bytes).toBeLessThanOrEqual(limits[ledger.tier].bytes);
+    expect(ticket.triangles).toBeLessThanOrEqual(limits[ledger.tier].triangles);
+    expect(ticket.draws).toBeLessThanOrEqual(limits[ledger.tier].draws);
+    let z = -4998;
+    host.target = () => fix(z);
+    host.needed = id => id === 'r16' && z <= -5100;
+    let time = 0;
+    for (z of [-4998,-4998,-5099,-5100,-5215,-5700,-6400]) {
+      follow({...fix(z),heading:350});
+      driver.tick(time += 250);
+    }
+    expect(host.unmount).not.toHaveBeenCalled();
+    expect(ledger.total()).toEqual(ticket);
+    bridge.dispose();
+  });
+
+  it.each(['stop','reverse','pan','stationary camera'])('ends northbound retention on %s', action => {
+    const {bridge,driver,host,follow,crossing} = approach();
+    bridge.move(1300,-6300,false);
+    host.target = () => fix(-5099);
+    host.needed = () => false;
+    if (action !== 'stationary camera') {
+      follow({...fix(-5099),heading:350});
+      driver.tick(0);
+      expect(host.unmount).not.toHaveBeenCalled();
+    }
+    if (action === 'reverse') follow({...fix(-5098),heading:175});
+    else if (action === 'pan') crossing.pending = () => fix(-4998,2200);
+    else follow(null);
+    driver.tick(250);
+    expect(host.unmount).toHaveBeenCalledWith('r16',true);
+    bridge.dispose();
+  });
 
   it('admits the seek 300 m early and retains a fast mount across a cover wait and handover', async () => {
     const {bridge,driver,host,follow} = approach();

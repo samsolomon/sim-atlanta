@@ -16,6 +16,7 @@ export interface Crossing {
   retry(): void;
   yieldNorth(): boolean;
   southbound?(): boolean;
+  northApproach?(): boolean;
   reclaim(): void;
   resumeDetail(): void;
 }
@@ -143,6 +144,8 @@ export class Driver {
       return false;
     if (id === 'r16' && this.crossing.yieldNorth() && !this.host.standsOn!(id))
       return false; // City.prepareR16 waits for the backing before unmount.
+    if (id === 'r16' && this.crossing.northApproach?.() && !this.crossing.pending() && this.host.mounted().has(id))
+      return true;
     return this.host.needed(id) || (this.host.eastRows?.includes(id)
       ? this.wanted(this.host.target!()).includes(id) : this.host.wanted(id));
   }

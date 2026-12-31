@@ -267,6 +267,7 @@ export class Bridge implements StripHost {
       constructor(host: StreamHost) {
         super(host, { ...crossing, yieldNorth: () => scene.yielding,
           southbound: () => scene.returningSouth,
+          northApproach: () => scene.northApproach,
           reclaim: () => scene.reclaim(),
           resumeDetail: () => {
             // Reclaim cancelled the reader. A stationary observer will never
@@ -284,15 +285,23 @@ export class Bridge implements StripHost {
   }
   private train?: { id: string; z: number };
   private returningSouth = false;
+  private northApproach = false;
 
   // Track southbound Follow through the 600 m seek margin. Keep
   // the camera's own selection so a stopped Follow can restore its squares.
-  followTrain(fix: { id: string; x: number; z: number } | null,
+  followTrain(fix: { id: string; x: number; z: number; heading?: number } | null,
       row: { minX: number; maxX: number; minZ: number; maxZ: number }) {
     const last = this.train;
     this.train = fix ? { id:fix.id, z:fix.z } : undefined;
-    this.returningSouth = !!fix && last?.id === fix.id &&
-      fix.x >= row.minX && fix.x < row.maxX && fix.z >= row.minZ - 600 && fix.z <= row.maxZ &&
+    const west = fix !== null && fix.x >= row.minX && fix.x < row.maxX;
+    // A northbound Follow can start at the Brookwood portal (z −4998).
+    // Keep existing detail from the first heading until the 600 m seek
+    // takes over. A reversal or Stop hands the row back to normal selection.
+    this.northApproach = west && fix.z > row.maxZ + 600 && fix.z <= row.maxZ + 800 &&
+      fix.heading !== undefined && Math.cos(fix.heading * Math.PI / 180) > 0 &&
+      (last?.id !== fix.id || fix.z <= last.z);
+    this.returningSouth = west && last?.id === fix.id &&
+      fix.z >= row.minZ - 600 && fix.z <= row.maxZ &&
       (fix.z > last.z || (this.returningSouth && fix.z === last.z));
   }
 
