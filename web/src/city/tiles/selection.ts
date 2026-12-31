@@ -25,11 +25,12 @@ export interface Stage<T> {
   dispose(): void;
 }
 
+export type Progress = (event?: 'begin' | 'end') => void;
+
 interface Job { peak: Cost; controller: AbortController }
 interface Held { resident: Cost; dispose(): void }
 
-// A deadline rejects the caller immediately. Only the actual completion of
-// every reader, decoder and upload is allowed to give back the reservation.
+// Keep the reservation until every reader, decoder and upload has finished.
 export class Selection {
   private readonly jobs = new Map<string, Job>();
   private readonly held = new Map<string, Held>();
@@ -98,7 +99,7 @@ export class Selection {
   }
 
   async replace<T>(id: string, peak: Cost, resident: Cost,
-      prepare: (signal: AbortSignal, progress: () => void) => Promise<Stage<T>>, owner?: AbortSignal): Promise<T> {
+      prepare: (signal: AbortSignal, progress: Progress) => Promise<Stage<T>>, owner?: AbortSignal): Promise<T> {
     owner?.throwIfAborted();
     if (this.closed || this.jobs.has(id) || this.external.has(id)) throw Error('Strip unavailable or draining');
     const total = sum([this.total(), peak]);
@@ -113,28 +114,48 @@ export class Selection {
     const abort = () => controller.abort(owner?.reason);
     let end = performance.now() + this.timeoutMs;
     const timeout = () => controller.abort(new DOMException('Strip deadline', 'TimeoutError'));
-    // Only index, base and detail readers report bytes. Check once per deadline instead
-    // of allocating a new timer for every network chunk.
-    const progress = () => { end = performance.now() + this.timeoutMs; };
+    // Opening can spend many frames building the board between packets.
+    // Time only outstanding fetches, including headers, through the last body.
+    const opening = id === 'indices' || id === 'strip-base';
+    let readers = 0;
     const check = () => {
       const remaining = end - performance.now();
       if (remaining <= 0) timeout();
       else timer = setTimeout(check, Math.ceil(remaining));
     };
-    let timer = setTimeout(check, this.timeoutMs);
+    let timer = opening ? undefined : setTimeout(check, this.timeoutMs);
+    const progress: Progress = event => {
+      if (event) {
+        if (!opening) return;
+        if (event === 'end') {
+          if (--readers === 0) clearTimeout(timer);
+          return;
+        }
+        if (++readers !== 1) return;
+        timer = setTimeout(check, this.timeoutMs);
+      }
+      end = performance.now() + this.timeoutMs;
+    };
     owner?.addEventListener('abort', abort, { once: true });
     this.jobs.set(id, { peak: { ...peak }, controller });
     trace?.('reserved', id, total.bytes);
     const next = { ...resident };
+    let drainTimer: ReturnType<typeof setTimeout> | undefined;
     const cancelled = new Promise<never>((_, reject) => {
-      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      signal.addEventListener('abort', () => {
+        // Let a timed-out opening drain before Retry reuses its reservation.
+        // Bound even a native cancel that never settles.
+        if (opening && signal.reason?.name === 'TimeoutError')
+          drainTimer = setTimeout(() => reject(signal.reason), this.timeoutMs);
+        else reject(signal.reason);
+      }, { once: true });
     });
     const run = async () => {
       let staged: Stage<T> | undefined;
       try {
         signal.throwIfAborted();
         staged = await prepare(signal, progress);
-        if (performance.now() >= end) timeout();
+        if (!opening && performance.now() >= end) timeout();
         signal.throwIfAborted();
         if (staged.measured) {
           sum([staged.measured]);
@@ -150,7 +171,11 @@ export class Selection {
         prior?.dispose();
         trace?.('ticket', id);
         return ready.value;
+      } catch (error) {
+        if (opening) signal.throwIfAborted();
+        throw error;
       } finally {
+        clearTimeout(drainTimer);
         clearTimeout(timer);
         owner?.removeEventListener('abort', abort);
         try { staged?.dispose(); }

@@ -1123,3 +1123,59 @@ it.each(['low','high'] as const)('gates the %s Lenox hood on the protected NS ba
     }
   }
 });
+
+it('publishes a packed base even when local upload alone takes longer than 8 s', async () => {
+  const {pin,host,get} = packedFixture();
+  const entered = deferred<void>(), finish = deferred<void>();
+  host.upload = async () => { entered.resolve(); await finish.promise; };
+  const rt = new StripRuntime(pin,host,'low',get);
+  await rt.rows();
+  vi.useFakeTimers();
+  const work = rt.base().catch(error => error);
+  await entered.promise;
+  await vi.advanceTimersByTimeAsync(12000);
+  finish.resolve();
+  expect(await work).toBeUndefined();
+  expect(rt.backing).toBeDefined();
+  rt.dispose();
+});
+
+it.each(['indices','strip-base'])('retries stalled %s once after drain without overlapping charges', async id => {
+  const {pin,host,get,files} = fixture();
+  const strip = JSON.parse(new TextDecoder().decode(files.get('/strip/v1/'+pin.strip.hash+'.json')));
+  const url = '/strip/v1/'+(id==='indices' ? pin.strip : strip.rows[0].fallback).hash+'.json';
+  const started = deferred<void>(), drain = deferred<void>();
+  const cancel = vi.fn(()=>drain.promise);
+  let first = true;
+  const rt = new StripRuntime(pin,host,'low',async path => {
+    if (String(path)!==url || !first) return get(path);
+    first = false;
+    return new Response(new ReadableStream({ start() { started.resolve(); }, cancel }));
+  },8000,undefined,true);
+  const bridge = new Bridge(rt,new Group(),[],strip.mask,{value:0},vi.fn());
+  const prepare = vi.spyOn(bridge,'prepare');
+  const note = vi.fn(), publish = vi.fn(), frame = vi.fn();
+  const gate = new StripOpening(bridge,note,publish);
+  vi.useFakeTimers();
+  try {
+    if (id==='indices') gate.waitForBoard(frame);
+    else gate.visit(2138,-10586);
+    const work = gate.start();
+    await started.promise;
+    await vi.advanceTimersByTimeAsync(7999);
+    expect(cancel).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(rt.selection.total().bytes).toBeGreaterThan(0);
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(note).not.toHaveBeenCalled();
+    drain.resolve();
+    expect(await work).toBe(true);
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(publish).toHaveBeenCalledOnce();
+    expect(frame).toHaveBeenCalledTimes(id==='indices' ? 1 : 0);
+    expect(note).not.toHaveBeenCalled();
+    expect(host.root.children).toHaveLength(1);
+  } finally { drain.resolve(); bridge.dispose(); }
+  expect(rt.selection.total()).toEqual(cost(0));
+});
