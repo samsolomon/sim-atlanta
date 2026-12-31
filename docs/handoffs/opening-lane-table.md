@@ -25,3 +25,11 @@ python3 pipeline/scripts/rebuild_road_lanes.py --kit "$KIT_LANES" --before "$BEF
 The default compares three files. Review any changed lane IDs, archive the old table and repeat with `--write` in place of `--check` to install the table, freeway paths and plain packet. Run the check again. Changing the comparison table changes the recorded history even if geometry is identical.
 
 The command stages all three outputs before copying them back. A pack mismatch, failed through path, changed ground approach cut, invalid foot or failing lane test stops installation. The existing lane snapshot test pins the reviewed geometry. If the ramp work changes it, review the connections and update the snapshot separately. Do not loosen the limits. Send the validated packet to the road owner for strip assembly.
+
+## Lenox west follow-up · 31 December 2026
+
+Traffic verified the signed kit on `ae73249d7` with the first drawn overlay. The 349 lanes, four through paths and ground cuts matched. All 14 plain feet passed and the 472-triangle plain packet matched main byte for byte (`3999f6f28d09`). Roads can use it independently.
+
+On `samsolomon/traffic-lenox-continuity`, use `ae73249d7` for BEFORE. Read the packed #1508 replacement after removing its old throat. The two southbound lanes of 29347048 feed 678209709/1 and /2 within 16 cm. The two outer lanes open 24.4 and 24.5 m farther on. The table now has 351 inferred lanes, with two added and only the four ramp lanes changed. The path, cut and plain packet checks still match. All 35 lane, foot, plain, Lenox west and strip road tests passed with LENOX_OVERLAY set. The new continuity check fails on the old table because 29347048/0 is missing.
+
+Keep this draft independent of the opening. The deck already draws on both tiers. No runtime, shader, traffic switch, geometry or bake changes. A later ramp fleet will need the inferred connections.
