@@ -15,6 +15,7 @@ export interface Crossing {
   unavailable(id: string): boolean;
   retry(): void;
   yieldNorth(): boolean;
+  southbound?(): boolean;
   reclaim(): void;
   resumeDetail(): void;
 }
@@ -124,26 +125,40 @@ export class Driver {
     const p = this.crossing.pending();
     return p && this.host.standsOn!('r16',p) && !this.host.standsOn!('east-s1',p);
   }
-  private keep(id: string) {
+  // The train's 600 m seek can ask for S1/S2 alongside R16. On Low
+  // either ticket can block R16. Leave actual east visits alone.
+  private deferEast(id: string, target: Point) {
+    return this.host.low && (id === 'east-s1' || id === 'east-s2') && this.crossing.southbound?.() &&
+      !this.crossing.pending() && !this.host.standsOn!(id) && !this.host.standsOn!(id,target);
+  }
+  private keep(id: string): boolean {
     if (this.returning()) {
       if (id === 'r16') return true;
       if (id === 'east-s1') return !this.crossing.ready(id) && !this.crossing.unavailable(id)
         && this.last < (this.deadline ?? Infinity);
     }
     const destination = this.crossing.pending() ?? this.host.target!();
+    if (this.deferEast(id,destination)) return false;
     if (id === 'r16' && this.host.standsOn!('east-s1',destination) && !this.host.standsOn!(id,destination))
       return false;
     if (id === 'r16' && this.crossing.yieldNorth() && !this.host.standsOn!(id))
       return false; // City.prepareR16 waits for the backing before unmount.
-    return this.host.needed(id) || (this.host.eastRows?.includes(id)
-      ? this.wanted(this.host.target!()).includes(id) : this.host.wanted(id));
+    if (this.host.needed(id) || (this.host.eastRows?.includes(id)
+      ? this.wanted(this.host.target!()).includes(id) : this.host.wanted(id))) return true;
+    // Keep already-built detail across Brookwood. This never requests a
+    // build. A refused row that still needs room takes precedence.
+    if (id !== 'r16' || !this.host.mounted().has(id)) return false;
+    const row = this.host.boards.find(b => b.id === id)!;
+    if (destination.z > row.bounds.maxZ + 1500) return false;
+    for (const waiting of this.refused.keys()) if (waiting !== id && this.keep(waiting)) return false;
+    return true;
   }
   mayBuildEast(id: string | null, target: Point, now = performance.now(), record = true) {
     const east = this.onEast(target);
     if (east) return east.mayBuildEast(id,target,now,record);
     if (record) this.highEast?.mayBuildEast(null,target,now);
     if (!id) return true;
-    if (id === 'east-s1' && this.returning()) return false;
+    if (this.deferEast(id,target) || (id === 'east-s1' && this.returning())) return false;
     const wanted = this.wanted(target);
     if (!wanted.includes(id) && !this.host.needed(id)) return false;
     this.current = wanted[0] ?? id;
