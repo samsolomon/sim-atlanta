@@ -14,5 +14,35 @@ Refresh the ground and transport fingerprints and row proofs with
 `pnpm data:bake`, then rebuild the web candidate with the protected strip.
 No new feed, strip pack, server work or cap change.
 
-Pending verification includes the two tiers, day/night Follow in both
-directions, the Lenox cover, last car at the east edge, capacity and review.
+## Camera replay on 31 December 2026
+
+The protected camera-test strip used overlay `fb9131cc` with `lenox-v1`.
+Refresh the release evidence on the final integration pin. In Chrome at
+1152 × 720, the seam camera was `1394,-6500,-64,51,245`. The service clock
+used the staged timetable. The harness changed the lighting only, so the
+clock printed in each still stays at the passage time.
+
+[Before](../log/trains-1558/before.jpg) · [Across](../log/trains-1558/across.jpg) ·
+[After](../log/trains-1558/after.jpg) · [Follow](../log/trains-1558/follow.jpg)
+
+Read down each sheet for High Crescent, High freight, Low Crescent and Low
+freight. Read across for northeast day, northeast night, southwest day and
+southwest night. The Crescent clocks were 04:37:17.740 and 13:30:39.715 UTC
+on 30 December. Freight used 17:48:20.269 and 18:16:57.208 UTC on 29 December.
+All 336 Follow samples stayed drawn and active, including swaps from detailed
+to far ground. The same 9, 18 or 16 units remained throughout each crossing.
+
+[East edge, Lenox Road and West](../log/trains-1558/ends.jpg) show High on
+the left and Low on the right. The Lenox walks clip stock and headlamp
+pools at the existing rail mouths, while the camera follows the lead under
+cover. The far R16 ground has painted rails. Its texture is visibly softer
+than the detailed track.
+
+| Tier | Peak charged triangles | Peak charged draws | Peak programs | Peak rendered triangles | Peak rendered draws |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Low | 1,414,427 | 208 | 83 | 810,875 | 78 |
+| High | 2,314,983 | 218 | 98 | 4,597,124 | 169 |
+
+These are maxima from 192 samples per tier in the seam and Follow replays.
+The West check at `1000,-6900,-27,43,540` used 82 and 97 programs on the return
+visit. Both tiers reached the program limit on the seam circuit.

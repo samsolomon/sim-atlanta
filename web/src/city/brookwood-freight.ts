@@ -1,3 +1,5 @@
+import { crossesLenox } from './lenox-cover';
+declare const __CITY_STRIP__: boolean;
 import { carInterval } from './route-interval';
 import { autorackPaint, FreightBatches, freightMaterial } from './freight-batches';
 import { POOL, type PoolSink } from './headlight-pools';
@@ -113,6 +115,7 @@ export function createNorcrossFreight(pts: P2[], railhead: (x: number, distance:
         at(pass.head, poolNear);
         if (lights.inRange(poolNear.x, poolNear.y, poolNear.z)) {
           at(far, poolFar);
+          if (__CITY_STRIP__ && crossesLenox(poolNear,poolFar)) return;
           lights.add(poolNear.x, poolNear.y - 0.05, poolNear.z, poolFar.x, poolFar.y - 0.05, poolFar.z, POOL.rail.width, POOL.rail.power);
         }
       }

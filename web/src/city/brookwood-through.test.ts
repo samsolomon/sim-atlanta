@@ -9,6 +9,7 @@ import { FREIGHT_SPEED_MPS, NORCROSS_PROFILE, norcrossPassage, THROUGH_SLOT_MS }
 import { maxTrainLength } from './freight-consist';
 import { northFreightMain } from './norcross-north-study';
 import { nsRunningTracks } from './tiles/buckhead-ns-line';
+import { crossesLenox } from './lenox-cover';
 import { leadFirst } from './vehicle-follow';
 import fixture from './fixtures/brookwood-timetable.json';
 
@@ -28,6 +29,15 @@ function build(low: boolean) {
     return { model, tracks };
   } finally { vi.unstubAllGlobals(); }
 }
+
+it('cuts stock and light pools at both Lenox walks including a pool spanning both', () => {
+  const a = {x:3072,z:-10128}, b = {x:3102,z:-10128};
+  expect(crossesLenox(a)).toBe(false);
+  expect(crossesLenox(b)).toBe(false);
+  expect(crossesLenox(a,b)).toBe(true);
+  expect(crossesLenox(b,a)).toBe(true);
+  expect(crossesLenox({x:3088,z:-10128})).toBe(true);
+});
 
 describe.each([false,true])('Norcross through service (low=%s)', low => {
   it('keeps all nine cars through the R16 handoff on each recorded Crescent path, through Lenox to the east cut', () => {
@@ -88,13 +98,27 @@ describe.each([false,true])('Norcross through service (low=%s)', low => {
           if (travel > plan.lengthM + 5 && travel < length - 5 && cars.length !== plan.units.length)
             throw Error('Partial train at ' + travel);
           if (travel > length + plan.lengthM + 6 && cars.length) throw Error('Tail past edge');
+          if (travel > plan.lengthM + 5 && travel < length - 5) {
+            const lead = model.freightPoses.children[0];
+            const s = (slot ? length - travel : travel) - (slot ? -1 : 1)*lead.userData.lengthM/2 - start;
+            if (s > 15 && s < tracks[1].line.length-15) {
+              const p = tracks[1].line.at(s);
+              if (Math.hypot(lead.position.x-p.x,lead.position.z-p.z) > 1 ||
+                  Math.abs(lead.position.y-tracks[1].railheadAt(s)) > .4) throw Error('Off Main 2 at ' + s);
+            }
+          }
           for (const [i,car] of cars.entries()) if (Math.abs(car.z+6500)<2) {
             seen.add(i);
+            // Follow samples two metres above the trucks. A change of pitch
+            // moves that point slightly, while the route centre stays fixed.
+            const lead = model.freightPoses.children[0].position.clone();
             model.unmountNorthRail();
             model.updateFreight(time);
             const swapped = leadFirst(model.freightPoses.children);
             expect(swapped).toHaveLength(plan.units.length);
-            expect(swapped[0].z).toBeCloseTo(cars[0].z,5);
+            expect(model.freightPoses.children[0].position.z).toBe(lead.z);
+            expect(model.freightPoses.children[0].position.x).toBe(lead.x);
+            expect(Math.abs(swapped[0].z-cars[0].z)).toBeLessThan(.2);
             model.mountNorthRail(() => tracks[1].railheadAt(0), () => -67);
           }
         }

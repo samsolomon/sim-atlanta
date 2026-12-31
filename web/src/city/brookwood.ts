@@ -1,3 +1,5 @@
+import { clipLenox, crossesLenox } from './lenox-cover';
+declare const __CITY_STRIP__: boolean;
 import { carInterval } from './route-interval';
 import northSurvey from './fixtures/norcross-north-study.json';
 import * as THREE from 'three';
@@ -646,6 +648,13 @@ export function* createBrookwoodSteps(sceneZero: number, instanceFreight = true,
   group.add(structure, lights, litSlab, cars, ...facades);
   const night = { value: 0 };
   const stockMaterial = passengerMaterial(night);
+  if (__CITY_STRIP__) {
+    const lightStock = stockMaterial.onBeforeCompile;
+    stockMaterial.onBeforeCompile = (shader, renderer) => {
+      lightStock.call(stockMaterial, shader, renderer);
+      clipLenox(shader);
+    };
+  }
   const shapes = new Map<string, THREE.BufferGeometry>();
   const consist = layout(formation).map(({ unit, offset, length }, i) => {
     let geometry = shapes.get(unit);
@@ -767,7 +776,7 @@ export function* createBrookwoodSteps(sceneZero: number, instanceFreight = true,
         const s0 = s + run.dir * length / 2, s1 = s0 + run.dir * POOL.rail.length;
         if (index === 0 && poolSink?.active && Math.min(s0, s1) >= corridorChainage.min && Math.max(s0, s1) <= interval.end) {
           const a = brookwoodTruckAt(s0, passengerRoute), b = brookwoodTruckAt(s1, passengerRoute), ay = railY(s0, a.x) - .05;
-          if (poolSink.inRange(a.x, ay, a.z)) poolSink.add(a.x, ay, a.z, b.x, railY(s1, b.x) - .05, b.z, POOL.rail.width, POOL.rail.power);
+          if (!(__CITY_STRIP__ && crossesLenox(a,b)) && poolSink.inRange(a.x, ay, a.z)) poolSink.add(a.x, ay, a.z, b.x, railY(s1, b.x) - .05, b.z, POOL.rail.width, POOL.rail.power);
         }
       }
     }

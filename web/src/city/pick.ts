@@ -1,3 +1,5 @@
+import { crossesLenox } from './lenox-cover';
+declare const __CITY_STRIP__: boolean;
 import * as THREE from 'three';
 import { CAR_LENGTH } from '../vignette/cq400';
 import { BUS_LENGTH } from '../vignette/xcelsior';
@@ -36,7 +38,10 @@ export function pickVehicle(x: number, y: number, width: number, height: number,
     const dx = (b.x - a.x) * width / 2, dy = (a.y - b.y) * height / 2;
     const t = THREE.MathUtils.clamp(((x-ax)*dx + (y-ay)*dy) / (dx*dx + dy*dy || 1), 0, 1);
     const distance = Math.hypot(x - ax - t*dx, y - ay - t*dy);
-    if (distance <= 24) hits.push({ vehicle, distance, point: a.clone().lerp(b,t).unproject(camera) });
+    if (!(distance <= 24)) return;
+    const point = a.clone().lerp(b,t).unproject(camera);
+    if (__CITY_STRIP__ && (vehicle.id?.startsWith('amtrak:') || vehicle.id === 'illustrative:freight:norcross') && crossesLenox(point)) return;
+    hits.push({ vehicle, distance, point });
   }
   function railCar(car: THREE.Object3D, length: number, vehicle: VehicleSelection) {
     if (!car.visible) return;
