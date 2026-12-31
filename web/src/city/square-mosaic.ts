@@ -172,6 +172,13 @@ export class SquareMosaic {
     return inside({ ...bounds['south-band'], minZ: this.northEdge, maxZ: this.southEdge }, x, z) ||
       (this.east && eastRows.some(id => inside(bounds[id], x, z)));
   }
+  /** Manual motion follows the enabled footprint even if a load fails.
+   * point() below still requires support for vehicles and destinations. */
+  manualPoint(x: number, z: number) {
+    if (this.covers(x, z)) return { x, z };
+    const west = { ...bounds['south-band'], minZ: this.northEdge, maxZ: this.southEdge };
+    return nearestPoint(this.east ? [west, ...eastRows.map(id => bounds[id])] : [west], x, z);
+  }
   /** The north edge a full-board view frames: R16 counts only when asked for or already mounted. */
   framedNorthEdge(includeNorth = false) {
     return !this.midtown || includeNorth || this.areas.has('r16') ? this.northEdge : bounds['brookwood-station'].minZ;

@@ -157,3 +157,25 @@ it('waits for an R16 preset only on a board with a reachable chain', () => {
     }
   }
 });
+
+it('allows a manual pan into every enabled section before even its white arrives, without widening Follow', () => {
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  mosaic.areas.set('downtown', { bounds: bounds.downtown } as import('../square-board/sections').Area);
+  for (const [id, b] of Object.entries(bounds)) {
+    const x = (b.minX + b.maxX) / 2, z = (b.minZ + b.maxZ) / 2;
+    expect(mosaic.manualPoint(x, z), id).toEqual({ x, z });
+    if (id !== 'downtown') expect(mosaic.point(x, z), id).not.toEqual({ x, z });
+  }
+  expect(mosaic.whiteStands.size).toBe(0);
+  expect(mosaic.pendingTarget).toBeUndefined();
+  expect(mosaic.manualPoint(3600, -6600)).toEqual({ x: 3500, z: -6500 });
+  expect(mosaic.manualPoint(-1200, 1600)).toEqual({ x: -1000, z: 1500 });
+});
+
+it('keeps disabled rows outside manual reach', () => {
+  const base = new SquareMosaic('/data');
+  expect(base.manualPoint(2000, -2500)).toEqual({ x: 1800, z: -1700 });
+  expect(base.manualPoint(0, 1400)).toEqual({ x: 0, z: 1100 });
+  const west = new SquareMosaic('/data', true, undefined, undefined, true);
+  expect(west.manualPoint(2400, -6000)).toEqual({ x: 1800, z: -6000 });
+});

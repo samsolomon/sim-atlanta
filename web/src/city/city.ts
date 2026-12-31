@@ -67,6 +67,7 @@ import { applySkyLook, gradeLift } from './sky-look';
 import { installShadowEdgeFade, LOW_REACH_M, NEAR_REACH_M, stepShadowBox } from './shadow-box';
 import { checkFrozen, freezeSelf, freezeStatic } from './freeze';
 import { hideEmptyMeshes } from './empty-draws';
+import { alignOrbit } from './manual-orbit';
 import { frameFraction } from './camera-damping';
 import { bindDirectDrag } from './direct-drag';
 import { CityGlass } from './glass';
@@ -2336,7 +2337,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     x >= bridge.mask[0] && x <= bridge.mask[2];
   const pointOnBoard = (x: number, z: number) => __CITY_STRIP__ && onFarR16(x,z) ? {x,z} :
     (__CITY_STRIP__ ? bridge?.point(x,z) ?? stripCamera?.point(x,z) : undefined) ?? mosaic?.point(x, z) ?? boardPoint(b, !!east, x, z, !!north);
-  const manualPoint = __CITY_STRIP__ && bridge
+  const destinationPoint = __CITY_STRIP__ && bridge
     ? (x:number,z:number) => !options.follow?.active && onBrookwoodPaper(x,z) ? {x,z} : pointOnBoard(x,z)
     : pointOnBoard;
   // The orbit aims at the deck's top where there is one, not the ground under it.
@@ -2365,19 +2366,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     approachNorth(t.x, t.z);
     if (openingTarget && mosaic?.pendingTarget && Math.hypot(t.x - openingTarget.x, t.z - openingTarget.z) < 1) return;
     openingTarget = null;
-    const point = manualPoint(t.x, t.z);
-    const dx = point.x - t.x, dz = point.z - t.z;
-    const dy = grid ? targetY(point.x, point.z) - t.y : 0;
-    if (dx || dy || dz) {
-      // Direct mode: inertia into the board edge stops there instead of pushing on silently.
-      if ((directCamera || (__CITY_STRIP__ && openingStrip && !bridge?.ready)) && (dx || dz)) orbitInternals._panOffset.set(0, 0, 0);
-      t.x += dx;
-      t.y += dy;
-      t.z += dz;
-      camera.position.x += dx;
-      camera.position.y += dy;
-      camera.position.z += dz;
-    }
+    // Free pan stops only at the enabled perimeter. Keep the strip mask,
+    // explicit destinations and Follow on their existing coverage rules.
+    const point = !mosaic || options.follow?.active || (__CITY_STRIP__ && bridge && t.z < bridge.mask[3])
+      ? destinationPoint(t.x, t.z) : mosaic.manualPoint(t.x, t.z);
+    const stopAtEdge = directCamera || (__CITY_STRIP__ && openingStrip && !bridge?.ready);
+    alignOrbit(t, camera.position, point, grid ? targetY(point.x, point.z) : t.y,
+      stopAtEdge ? orbitInternals._panOffset : undefined);
   };
   controls.addEventListener('change', clampTarget);
 
@@ -4062,7 +4057,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       approachMosaic(x, z, offBoard);
       approachEast(x, z);
       approachNorth(x, z);
-      const point = manualPoint(x, z);
+      const point = destinationPoint(x, z);
       if (view) {
         const dist = 'distanceM' in view ? view.distanceM : view.metresPerPixel * Math.max(1, container.clientHeight) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
         const tilt = THREE.MathUtils.clamp(view.tilt ?? THREE.MathUtils.radToDeg(controls.getPolarAngle()),
@@ -4159,7 +4154,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       mosaic?.cancelTarget();
       pendingNorthTarget = undefined;
       pendingEastTarget = undefined;
-      const p = manualPoint(x, z);
+      const p = destinationPoint(x, z);
       glideTo = new THREE.Vector3(p.x, targetY(p.x, p.z), p.z);
     },
     dispose() {
