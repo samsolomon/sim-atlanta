@@ -503,7 +503,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (way && prepared.line?.prepareConnection) {
         const attach = yield* prepared.line.prepareConnection(way, options.stopDistances);
         northLines.set(area, { ...prepared, way, attach });
-      } else northLines.set(area, prepared);
+      } else {
+        if (__CITY_STRIP__ && bridge && prepared.line?.prepareFar) yield* prepared.line.prepareFar();
+        northLines.set(area, prepared);
+      }
     })();
   }
   // Streaming (on unless ?stream=0, city/stream/mode.ts) also loads the south band's rows (row 1,
@@ -2312,6 +2315,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const stripCamera = __CITY_STRIP__ && adapter && (!adapter.scene || adapter.scene === scene) ? new StripCamera(adapter) : undefined;
   const followHold = new FollowHold();
   let followedWithoutR16 = false;
+  let followedWithoutStrip = false;
   const inR16 = (p: { x: number; z: number }) => {
     const r = square?.boardBounds.r16;
     return !!r && p.z >= r.minZ && p.z <= r.maxZ && p.x >= r.minX && p.x <= r.maxX;
@@ -3379,6 +3383,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     trains.xrayId = xray?.kind === 'train' ? xray.id : null;
     trains.followId = options.follow?.vehicle?.kind === 'train' ? options.follow.vehicle.id : null;
+    if (__CITY_STRIP__ && bridge && !bridge.way) northLine?.showFar?.(!!eastFar?.shows('r16'));
     trains.update(states, atm.dark);
     trains.surfaceCars += northLine?.(states, atm.dark) ?? 0;
     trains.surfaceCars += streetcar.update(states, atm.dark);
@@ -3412,8 +3417,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // board follow runs to the mounted edge. Off the mosaic, a train heading east keeps its trip
     // (as "out of view") while King Memorial and its rail load, then falls back to downtown.
     let followBounds: typeof trainBounds | ((p: { x: number; z: number }) => boolean) = trainBounds;
-    const waitForStrip = __CITY_STRIP__ && fix && openingStrip?.holdFollow(fix);
-    if (fix && mosaic && !waitForStrip) {
+    const stripTrain = __CITY_STRIP__ && openingStrip && followed?.kind === 'train' &&
+      (fix?.routeId === 'marta:route:RED' || fix?.routeId === 'marta:route:GOLD');
+    const r16Mounted = mosaic?.areas.has('r16') || (__CITY_STRIP__ && stripTrain && eastFar?.shows('r16'));
+    const r16Unavailable = __CITY_STRIP__ && !!stripTrain && !!eastFar?.unavailable?.('r16');
+    const waitForStrip = __CITY_STRIP__ && fix && (stripTrain
+      ? openingStrip!.holdTrain(fix, controls.target, {
+          active: !!options.follow?.active, ready: !!r16Mounted, unavailable: r16Unavailable,
+          bounds: square?.boardBounds.r16, ensure: mosaic?.ensureWest,
+        }, followHold, followWall, sceneTime)
+      : openingStrip?.holdFollow(fix));
+    if (fix && mosaic && (!waitForStrip || (__CITY_STRIP__ && stripTrain && bridge?.ready))) {
       mosaic.seek(fix);
       approachMosaic(fix.x, fix.z);
       // Per mounted area, so a failed row counts as off the board. A row still on its way to the
@@ -3423,6 +3437,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         mosaic.pending(p, options.follow?.framingRequested);
       if (__CITY_STRIP__ && stripCamera) {
         const mounted = followBounds;
+        // The hold above owns a deferred row. After it releases, only
+        // resident or genuinely pending ground keeps a trip on the board.
         followBounds = p => mounted(p) || stripCamera.contains(p) || !!onFarR16(p.x, p.z);
       }
     } else if (fix && previewEast) {
@@ -3431,7 +3447,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     const frameFromPreset = options.follow?.framingRequested;
     let focus = waitForStrip ? undefined : options.follow?.frame(fix, followBounds, ts, !!motionPreference?.matches, controls.target);
-    const r16Mounted = mosaic?.areas.has('r16');
     if (!options.follow?.active) followHold.reset();
     else if (focus && mosaic) {
       // A pending car is a valid Follow fix, but its ground may still be
@@ -3441,12 +3456,15 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // Detail can arrive while the last car still provides a valid aim
       // south of the seam. Pace the change to the newly visible lead car
       // even if the orbit clamp never had to hold a missing ground point.
-      if (followedWithoutR16 && r16Mounted && inR16(focus) && !frameFromPreset &&
+      const newLead = followedWithoutR16 && r16Mounted && inR16(focus) ||
+        (__CITY_STRIP__ && followedWithoutStrip && stripTrain && bridge?.ready && stripCamera?.contains(focus));
+      if (newLead && !frameFromPreset &&
           Math.hypot(focus.x - controls.target.x, focus.z - controls.target.z) > 8) {
         followHold.hold(followWall, sceneTime);
       }
       focus = followHold.frame(controls.target, focus, followWall, sceneTime, waiting, !!frameFromPreset, options.follow, options.clockSpeed?.());
     }
+    if (__CITY_STRIP__) followedWithoutStrip = !!stripTrain && !!options.follow?.active && !bridge?.ready;
     followedWithoutR16 = !!options.follow?.active && followed?.kind === 'train' && !r16Mounted;
     if (focus) {
       glideTo = null;

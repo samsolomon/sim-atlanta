@@ -1,7 +1,16 @@
+import type { FollowHold } from '../follow-hold';
 import type { Box } from './packets';
 
 export const stripApproachM = 3000;
 type Point = { x:number; z:number };
+
+type TrainHoldState = {
+  active: boolean;
+  ready: boolean;
+  unavailable: boolean;
+  bounds?: { minX:number; maxX:number; minZ:number; maxZ:number };
+  ensure?: () => Promise<void>;
+};
 
 // Camera destinations are replaceable. A drag never supplies a continuation.
 export class StripOpening {
@@ -24,11 +33,42 @@ export class StripOpening {
   }
   cancel() { this.intent = undefined; }
   dispose() { this.disposed = true; this.cancel(); }
-  holdFollow(point:Point) {
-    if (!this.contains(point.x,point.z) || this.host.ready || this.disposed) return false;
+  // Re-evaluate both directions every frame. Only an active Follow still
+  // inside a missing, loadable row may suppress ordinary framing.
+  private canHold(active:boolean, inside:boolean, ready:boolean, failed:boolean) {
+    return active && inside && !ready && !failed && !this.disposed && !this.owner?.aborted;
+  }
+  holdFollow(point:Point, active = true) {
+    if (!this.canHold(active, this.contains(point.x,point.z), this.host.ready, this.failed)) return false;
     this.cancel();
-    if (this.failed) return false;
     void this.start();
+    return true;
+  }
+  private returning?: Promise<void>;
+  private retryAfter = 0;
+  // The camera can still be in Buckhead, where the strip owns the detail
+  // ticket. Request the backing directly rather than waiting for a pan to
+  // release that ticket. Keep seeking the train even across a whole row.
+  holdTrain(point: Point & { aim?: readonly Point[] }, camera: Point, west: TrainHoldState,
+      hold: FollowHold, now: number, sim: number) {
+    const seam = this.host.mask[3];
+    // A six-car train's lead enters R16 about 60 m before its centre.
+    const lead = point.aim?.[0] ?? point;
+    // The shared south edge belongs to Brookwood. A new Follow downtown
+    // must never wait for an unrelated row just because the camera is north.
+    const r = west.bounds;
+    const inside = !!r && lead.z >= r.minZ && lead.z < r.maxZ && lead.x >= r.minX && lead.x <= r.maxX;
+    const requestWest = this.host.ready && camera.z < seam &&
+      this.canHold(west.active, inside, west.ready, west.unavailable) && west.ensure;
+    if (west.ready || west.unavailable) this.retryAfter = 0;
+    if (!this.holdFollow(point, west.active) && !requestWest) return false;
+    if (requestWest && !this.returning && now >= this.retryAfter) {
+      // A failed backing has its own retry policy. Avoid a promise per
+      // frame while it is unavailable, but recover if a loaded row drops.
+      this.retryAfter = now + 1000;
+      this.returning = requestWest().finally(() => { this.returning = undefined; });
+    }
+    hold.hold(now, sim);
     return true;
   }
   private showFailure() {
