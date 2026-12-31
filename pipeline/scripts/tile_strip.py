@@ -352,7 +352,7 @@ def _bake(archive, index, out, *, ns_freight_paint=False, ramp_links=False):
         x,z,right,bottom = cell['coverage']
         # Low's extra two sheets have no near mesh to supply roads or small roofs.
         base = far.crop((x-l,z-t,right-l+1,bottom-t+1))
-        for size, suffix in ((192, '-192'), (512, '-corner')):
+        for size, suffix in ((192, '-192'), (256, '-corner')):
             base.resize((size,size),Image.Resampling.BILINEAR).save(out / (cell['name']+suffix+'.png'))
         (out / (cell['name']+'.json')).write_bytes(canonical(cell))
     manifest = dict(schema=2, mask=STRIP, archive=files, prior=index.name, park=park, keys=list(cells),

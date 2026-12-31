@@ -6,7 +6,7 @@ import type { StripHost } from '../strip-camera';
 import type { StreamHost } from '../stream/stream-city';
 import { DistantMasses } from './distant-masses';
 import { Driver, type Crossing } from './driver';
-import { nearest, StripRuntime, type Pin, type Row } from './runtime';
+import { cornerRows, nearest, StripRuntime, type Pin, type Row } from './runtime';
 import { cost, sum, type Cost, type Tier } from './selection';
 import { fingerprint, type Backing, type Box, type Look, type Ref } from './packets';
 import { paintCover, type CoverStyle } from './paint';
@@ -308,8 +308,8 @@ export class Bridge implements StripHost {
     // Only paintable tail rows affect Low. Old pins use just the sharp
     // pair, and swapping the ranks of two sheets needs no new upload.
     if (this.runtime.selection.tier==='low') {
-      const sheets = rows.slice(2).filter(r=>r.cornerPaint).map(r=>r.key).sort();
-      return [...rows.slice(0,2).map(r=>r.key),...sheets].join(',');
+      const sheets = cornerRows(rows,this.runtime.treeView?.camera).map(r=>r.key).sort();
+      return [...rows.slice(0,2).map(r=>r.key).sort(),...sheets].join(',');
     }
     return rows.map(r=>r.key).join(',');
   }

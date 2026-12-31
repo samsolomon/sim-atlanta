@@ -2,7 +2,7 @@
 import { placeLabModels, replaceLabShells } from './lab-models';
 declare const __CITY_LAB_MODELS__: boolean;
 // #endregion lab-models
-import { BufferAttribute, Group, type Mesh, type Material, type Object3D } from 'three';
+import { Box3, Frustum, Matrix4, BufferAttribute, Group, type Mesh, type Material, type Object3D } from 'three';
 import { ExpiredRelease, Reader, json, verify, type Backing, type Look, type Ref, type Binary, type MeshPacket, type Packet, type Pin, type Row } from './packets';
 import { Selection, cost, sum, together, type Tier } from './selection';
 import { geometry, place, shared, unpack } from './upload';
@@ -40,6 +40,22 @@ export function nearest(rows: Row[], x: number, z: number) {
   const distance = ({ coverage: [u,v,a,b] }: Row) => Math.hypot(Math.max(u-x,0,x-a), Math.max(v-z,0,z-b));
   return rows.filter(r => distance(r) < 400)
     .sort((a,b) => distance(a)-distance(b) || a.key.localeCompare(b.key)).slice(0,4);
+}
+
+// At 2828 the grid point can be outside the frame while the road on
+// its near side is still visible. Test a 100 m margin around the join.
+export function cornerRows(rows: Row[], camera?: import('three').PerspectiveCamera) {
+  const extras = rows.slice(2).filter(r=>r.cornerPaint);
+  if (!extras.length || !camera) return extras;
+  const x = Math.max(...rows.map(r=>r.coverage[0]));
+  const z = Math.max(...rows.map(r=>r.coverage[1]));
+  const heights = rows.map(r=>r.y ?? 0);
+  const box = new Box3();
+  box.min.set(x-100,Math.min(...heights)-40,z-100);
+  box.max.set(x+100,Math.max(...heights)+40,z+100);
+  camera.updateMatrixWorld();
+  const clip = new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  return new Frustum().setFromProjectionMatrix(clip).intersectsBox(box) ? extras : [];
 }
 
 function transient(ref: Packet) {
@@ -99,11 +115,9 @@ export class StripRuntime {
   setSeason(day: number) {
     this.nearDay = day;
     this.trees?.setSeason(day);
-    const previous = this.day;
     this.day = farCrownDay(day);
     this.atlas?.crowns?.setDay(this.day);
     this.atlas?.skyline.setDay(this.day);
-    if (previous !== this.day) this.repaintCorners?.();
   }
   private street?: StreetLamps;
   private trafficHeads?: TrafficHeads;
@@ -331,7 +345,56 @@ export class StripRuntime {
 
   deferredPaint?: ReturnType<typeof cost>;
 
-  async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, compact: boolean | 'pair' = false, beforeUpload?: (atlas: Atlas)=>void): Promise<void> {
+  // Independent of the sharp pair. Never charge or publish a sheet after
+  // its owner has gone, including while a native decoder is draining.
+  private async paintExtras(rows: Row[], owner?: AbortSignal) {
+    const atlas = this.atlas, group = this.current;
+    if (!atlas || !group || !rows.length) return;
+    const sheet = 4*256*256;
+    const resident = sum(rows.map(row=>cost(2*sheet+Math.ceil(sheet*4/3)+row.coarse.layout.p[2]/3*4,0,1)));
+    const peak = sum([resident,...rows.map(row=>cost(2*row.cornerPaint!.bytes))]);
+    if (this.selection.draining('corner-input') || !this.selection.fits(peak)) {
+      this.deferredPaint = peak;
+      return;
+    }
+    const deadline = AbortSignal.timeout(Math.min(1500,Math.floor(this.timeoutMs/4)));
+    try {
+      await this.selection.replace('corner-input',peak,resident,async signal=>{
+        const images: ImageBitmap[] = [];
+        const slots: ReturnType<Paint>[] = [];
+        const hidden = new Set(this.published.keys());
+        const redraw = () => slots.forEach((slot,i)=>slot.redraw?.(images[i],atlas.crowns));
+        const dispose = () => {
+          if (this.repaintCorners===redraw) {
+            this.repaintCorners = undefined;
+            atlas.show(hidden);
+          }
+          for (const slot of slots) slot.release();
+          for (const image of images) image?.close();
+        };
+        try {
+          await together(rows.map(async (row,i)=>{
+            const png = await new Reader(this.get).packet(row.cornerPaint!,signal);
+            const image = images[i] = await createImageBitmap(new Blob([png],{type:'image/png'}));
+            if (image.width!==256 || image.height!==256) throw Error('Wrong strip paint');
+          }));
+          signal.throwIfAborted();
+          for (const [i,row] of rows.entries()) slots.push(this.host.paint(structuredClone(row),images[i],2+i,false));
+          return { value:undefined, dispose, attach:()=>{
+            if (this.current!==group) throw Error('Strip backing lost');
+            redraw();
+            this.repaintCorners = redraw;
+            atlas.show(hidden,new Map(rows.map((row,i)=>[row.key,slots[i].material])));
+          }};
+        } catch (error) { dispose(); throw error; }
+      },owner ? AbortSignal.any([owner,deadline]) : deadline);
+    } catch {
+      // The original overview is still valid if optional art is missing.
+      owner?.throwIfAborted();
+    }
+  }
+
+  async select(x: number, z: number, overview: boolean, owner?: AbortSignal, reserve?: (peak: ReturnType<typeof cost>)=>Promise<void>, compact = false, beforeUpload?: (atlas: Atlas)=>void): Promise<void> {
     const { strip } = await this.indices();
     const plan = overview && this.host.packing ? layout(this.host.packing,!!strip.corners) : undefined;
     const pin = !!plan;
@@ -341,7 +404,7 @@ export class StripRuntime {
     // Supersession invalidates the old publication immediately. A still
     // draining ticket refuses the new move until the owner retries it.
     if (!pin) {
-      this.selection.cancel('corner-input');
+      this.selection.release('corner-input');
       this.selection.cancel('children');
       this.deferredPaint = undefined;
     }
@@ -351,9 +414,11 @@ export class StripRuntime {
       nearest(strip.rows, x, z);
     const low = !overview && this.host.packing && this.selection.tier === 'low';
     const rows = low ? candidates.slice(0,2) : candidates;
-    const corners = low && !compact ? candidates.slice(2).filter(r=>r.cornerPaint) : [];
+    const corners = low && !compact ? cornerRows(candidates,this.treeView?.camera) : [];
     if (!rows.length) { this.selection.release('children'); return; }
-    const items = rows.map((row,i) => child(row,compact===true || corners.length ? i+2 : i,overview,this.selection.tier));
+    if (low && !compact && this.current && this.published.size===rows.length && rows.every(r=>this.published.has(r.key)))
+      return this.paintExtras(corners,owner);
+    const items = rows.map((row,i) => child(row,compact ? i+2 : i,overview,this.selection.tier));
     const keys = [...new Set(items.map(i => i.key))];
     const indices = keys.map(key => strip.shared[key]);
     const image = plan ? 4*plan.width*plan.height : 0;
@@ -368,12 +433,10 @@ export class StripRuntime {
         (strip.shared[key].layout.idx[2]+(mesh?.layout.idx[2] ?? 0))/3,mesh ? 1 : 0)),
     ]) : sum([...items.map(i => i.resident), ...indices.map(ix => cost(bytes(ix))),
       ...items.map(i => cost(0, strip.shared[i.key].layout.idx[2]/3))]);
-    const sheet = 4*512*512;
-    for (const row of corners) {
-      const uv = row.coarse.layout.p[2]/3*4;
-      Object.assign(resident,sum([resident,cost(2*sheet+Math.ceil(sheet*4/3)+uv,0,1)]));
-    }
-    const extra = corners.reduce((n,row)=>n+row.cornerPaint!.bytes,0) + (patches ? transient(patches)+800*40*4 : 0) + (road ? transient(road) : 0) + image + items.reduce((n,i) => n + i.extra + (pin ? i.terrain.bytes + (i.mesh?.bytes ?? 0) : 0), 0) +
+    // Stage one Low row at a time. Keep all packet and geometry costs,
+    // sharing only the native paint bitmap closed in stage()'s finally.
+    const savedBitmap = low && items.length===2 ? 4*Math.min(...items.map(i=>i.size))**2 : 0;
+    const extra = -savedBitmap + (patches ? transient(patches)+800*40*4 : 0) + (road ? transient(road) : 0) + image + items.reduce((n,i) => n + i.extra + (pin ? i.terrain.bytes + (i.mesh?.bytes ?? 0) : 0), 0) +
       indices.reduce((n,i) => n + transient(i), 0) +
       (overview ? strip.overview.bytes + transient(strip.overview) : 0);
     // The R16 handover releases children before charging the host. While
@@ -392,63 +455,18 @@ export class StripRuntime {
       Object.assign(resident,sum([resident,treeCost(count,cap,tier)]));
     }
     const peak = sum([resident, cost(extra)]);
-    // Prefer staging a pair with 512 px paint over a blank frame. Keep
-    // the normal geometry, including the complete tree and lamp suffix.
-    if (corners.length && (this.selection.draining('corner-input') || !this.selection.fits(peak))) {
-      // A cancelled native decode still owns its slot. Publish the sharp
-      // pair alone and remember what it takes to complete the corner.
-      await this.select(x,z,false,owner,reserve,true);
-      if (!owner?.aborted) this.deferredPaint = peak;
-      return;
-    }
-    if (!overview && compact!==true && tier==='low' && (compact==='pair' || (strip.road && this.current)) && !this.selection.fits(peak))
+    if (low && !compact && strip.road && this.current && !this.selection.fits(peak))
       return this.select(x,z,false,owner,reserve,true);
     if (pin && reserve) await reserve(peak);
-    // The optional decoder has a separate, short deadline. Its ticket stays
-    // charged until even a late native decode drains. Failure starts a fresh
-    // children deadline at the original 800 px size, with no corner charges.
-    const images: ImageBitmap[] = [];
-    if (corners.length) {
-      const deadline = AbortSignal.timeout(Math.min(1500, Math.floor(this.timeoutMs/4)));
-      const input = cost(corners.reduce((n,row)=>n+sheet+2*row.cornerPaint!.bytes,0));
-      try {
-        const decoded = await this.selection.replace('corner-input',input,cost(sheet*corners.length),async signal=>{
-          const staged: ImageBitmap[] = [];
-          const dispose = () => { for (const image of staged) image?.close(); };
-          try {
-            await together(corners.map(async (row,i) => {
-              // Missing optional hashes must not expire the scene reader.
-              const png = await new Reader(this.get).packet(row.cornerPaint!,signal);
-              const bitmap = staged[i] = await createImageBitmap(new Blob([png],{type:'image/png'}));
-              if (bitmap.width!==512 || bitmap.height!==512) throw Error('Wrong strip paint');
-            }));
-            return {value:staged, attach() {}, dispose};
-          } catch (error) { dispose(); throw error; }
-        },owner ? AbortSignal.any([owner,deadline]) : deadline);
-        // Transfer ownership synchronously into the children reservation.
-        images.push(...decoded.splice(0));
-        this.selection.release('corner-input');
-      } catch (error) {
-        owner?.throwIfAborted();
-        if (error instanceof DOMException && error.name==='AbortError') throw error;
-        return this.select(x,z,false,owner,reserve,'pair');
-      }
-    }
-    const closeImages = () => { for (const image of images) image.close(); };
-    let started = false;
     await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async signal => {
-      started = true;
       const group = new Group();
       const atlas = plan && new Atlas(plan, this.host.night);
       const areas = new Map<string, RailArea>();
-      const redraw: (() => void)[] = [];
-      const paints = new Map<string,Material>();
       const groves: Grove[] = [];
       let trees: NearTrees | undefined;
       let street: StreetLamps | undefined;
       const release: (() => void)[] = [];
       const dispose = () => {
-        closeImages();
         group.removeFromParent();
         street?.dispose();
         if (this.street === street) this.street = undefined;
@@ -531,14 +549,7 @@ export class StripRuntime {
             }
           } finally { bitmap.close(); }
         };
-        corners.forEach((row,i) => {
-          const bitmap = images[i];
-          const slot = this.host.paint(structuredClone(row),bitmap,2+i,false);
-          release.push(() => slot.release());
-          redraw.push(() => slot.redraw?.(bitmap,this.atlas?.crowns));
-          paints.set(row.key,slot.material);
-        });
-        const concurrency = atlas ? 1 : 4;
+        const concurrency = atlas || low ? 1 : 4;
         for (let i = 0; i < items.length; i += concurrency)
           await together(items.slice(i,i+concurrency).map((item,j) => stage(item, i+j)));
         this.reader.active(signal);
@@ -568,6 +579,7 @@ export class StripRuntime {
           this.reader.active(signal);
           if (pin) {
             this.atlas = atlas;
+            if (atlas?.crowns) atlas.crowns.onPublish = () => this.repaintCorners?.();
             atlas?.crowns?.setDay(this.day);
             atlas?.skyline.setDay(this.day);
             this.host.root.add(group);
@@ -589,16 +601,16 @@ export class StripRuntime {
           }
           this.host.root.add(group);
           this.current = group;
-          this.repaintCorners = () => { for (const paint of redraw) paint(); };
-          this.repaintCorners();
           this.published = areas;
           const hidden = new Set(rows.map(r => r.key));
-          this.atlas?.show(hidden,paints);
+          this.atlas?.show(hidden);
           // High's near squares draw the sharp I-85 (`outer` marks who has it), so the plain deck goes in this same frame.
           if (tier === 'high') this.atlas?.road?.cover(new Set(rows.filter(r => r.outer).map(r => r.key)));
           for (const parent of this.parents.children) parent.visible = !hidden.has(parent.name);
         }};
       } catch (error) { dispose(); throw error; }
-    }, owner).finally(() => { if (!started) closeImages(); });
+    }, owner);
+    owner?.throwIfAborted();
+    if (low) await this.paintExtras(corners,owner);
   }
 }

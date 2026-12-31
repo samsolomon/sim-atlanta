@@ -7,7 +7,7 @@ import { armourCost } from './armour-draw';
 import { stripLandmarks } from './strip-landmarks';
 import { encodePlaceholder, placeholderFile, eastPlaceholderFile } from '../placeholder-data';
 import { createHash } from 'node:crypto';
-import { Group, MeshBasicMaterial, type Mesh, type Object3D } from 'three';
+import { Group, PerspectiveCamera, MeshBasicMaterial, type Mesh, type Object3D } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Reader, type Pin, type Ref, type MeshPacket } from './packets';
 import { cost, limits, Selection, sum, together } from './selection';
@@ -17,7 +17,7 @@ import * as rim from './rim';
 import { geometry } from './upload';
 // @ts-expect-error a plain script
 import { near } from '../../../scripts/tiles/strip.mjs';
-import { child, StripRuntime, type Host } from './runtime';
+import { child, cornerRows, StripRuntime, type Host } from './runtime';
 import type { Row } from './packets';
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -245,6 +245,40 @@ it("draws a row's own far ground beside rows on the shared one", async () => {
   }
 });
 
+it('refunds the corner ticket with children before admitting the host, except during decode', async () => {
+  const selection = new Selection('low');
+  const decode = deferred<void>();
+  const host = cost(limits.low.bytes);
+  try {
+    await selection.replace('children',cost(10),cost(10),async()=>stage());
+    await selection.replace('corner-input',cost(20),cost(20),async()=>stage());
+    expect(selection.fitsAfterRelease('children',host)).toBe(true);
+    selection.release('children');
+    expect(selection.total()).toEqual(cost(0));
+    const pending = selection.replace('corner-input',cost(20),cost(20),async()=>{
+      await decode.promise;
+      return stage();
+    });
+    selection.release('children');
+    await expect(pending).rejects.toMatchObject({name:'AbortError'});
+    expect(selection.fitsAfterRelease('children',host)).toBe(false);
+    decode.resolve();
+    await vi.waitFor(()=>expect(selection.total()).toEqual(cost(0)));
+  } finally { decode.resolve(); selection.dispose(); }
+});
+
+it('includes a visible wedge even when the grid point is outside the frame', () => {
+  const rows = [[0,0,800,800],[0,800,800,1600],[800,0,1600,800],[800,800,1600,1600]]
+    .map((coverage,i)=>({key:String(i),coverage,y:0,cornerPaint:ref(new Uint8Array(4))} as Row));
+  const camera = new PerspectiveCamera(22,384/692,1,2000);
+  camera.position.set(720,300,800);
+  camera.lookAt(720,0,800);
+  expect(cornerRows(rows,camera)).toHaveLength(2);
+  camera.position.set(500,300,800);
+  camera.lookAt(500,0,800);
+  expect(cornerRows(rows,camera)).toHaveLength(0);
+});
+
 it('darkens the corner materials on the atlas when the real bridge gets wet', async () => {
   const {pin,get} = packedFixture(undefined,true);
   vi.stubGlobal('fetch',get);
@@ -254,7 +288,10 @@ it('darkens the corner materials on the atlas when the real bridge gets wet', as
   try {
     rt.start();
     await rt.base();
-    vi.stubGlobal('createImageBitmap',async()=>({width:512,height:512,close(){}}));
+    vi.stubGlobal('createImageBitmap',async (blob: Blob)=>{
+      const size = blob.size===1 ? 800 : 256;
+      return {width:size,height:size,close(){}};
+    });
     await rt.select(519,-8845,false);
     bridge.setWet(1);
     const corners = [...rt.atlas!.tiles.values()].filter(t=>t.savedUV);
@@ -288,7 +325,7 @@ it.each(['404','bad hash','stall'])('restores 800 px detail after an optional sh
   try {
     await rt.base();
     vi.stubGlobal('createImageBitmap',async (blob: Blob)=>{
-      const size = blob.size===1 ? 800 : 512;
+      const size = blob.size===1 ? 800 : 256;
       return {width:size,height:size,close(){}};
     });
     await rt.select(519,-8845,false);
@@ -315,15 +352,16 @@ it('recovers corner paint after a superseded decode drains with the camera stati
     await rt.base();
     let first = true;
     vi.stubGlobal('createImageBitmap',async (blob: Blob)=>{
-      if (first) { first = false; entered.resolve(); await decode.promise; }
-      const size = blob.size===1 ? 800 : 512;
+      if (first && blob.size!==1) { first = false; entered.resolve(); await decode.promise; }
+      const size = blob.size===1 ? 800 : 256;
       return {width:size,height:size,close(){}};
     });
     bridge.move(1860,-10240,false);
     await entered.promise;
     // The fourth square enters range before the old native decode returns.
     bridge.move(1860,-10320,false);
-    await vi.waitFor(()=>expect(rt.railAreas.size).toBe(2));
+    await vi.waitFor(()=>expect(rt.deferredPaint).toBeDefined());
+    expect(rt.railAreas.size).toBe(2);
     decode.resolve();
     await vi.waitFor(()=>expect([...rt.atlas!.tiles.values()].filter(t=>t.savedUV)).toHaveLength(2),{timeout:2500});
     expect(rt.deferredPaint).toBeUndefined();
@@ -338,13 +376,16 @@ it('retains the published pair while an interrupted child upload drains', async 
   const entered = deferred<void>(), upload = deferred<void>();
   try {
     await rt.base();
-    vi.stubGlobal('createImageBitmap',async()=>({width:512,height:512,close(){}}));
+    vi.stubGlobal('createImageBitmap',async (blob: Blob)=>{
+      const size = blob.size===1 ? 800 : 256;
+      return {width:size,height:size,close(){}};
+    });
     await rt.select(1860,-10240,false);
     const published = rt.detail;
     host.upload = async () => { entered.resolve(); await upload.promise; };
-    bridge.move(1860,-10320,false);
+    bridge.move(2180,-10320,false);
     await entered.promise;
-    bridge.move(1900,-10320,false);
+    bridge.move(2300,-10320,false);
     await vi.waitFor(()=>expect(rt.selection.draining('children')).toBe(true));
     expect(rt.detail).toBe(published);
     upload.resolve();
@@ -360,7 +401,10 @@ it('keeps the sharp pair under pressure and restores corner paint without camera
   const bridge = new Bridge(rt,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
   try {
     await rt.base();
-    vi.stubGlobal('createImageBitmap',async()=>({width:512,height:512,close(){}}));
+    vi.stubGlobal('createImageBitmap',async (blob: Blob)=>{
+      const size = blob.size===1 ? 800 : 256;
+      return {width:size,height:size,close(){}};
+    });
     await rt.select(519,-8845,false);
     const full = rt.selection.total();
     rt.selection.release('children');
@@ -376,7 +420,7 @@ it('keeps the sharp pair under pressure and restores corner paint without camera
   } finally { bridge.dispose(); }
 });
 
-it('keeps two sharp surfaces and paints the other two in place until the next selection publishes', async () => {
+it('releases auxiliary paint before replacing the sharp pair and keeps both main decodes serial', async () => {
   const {host,pin,get,url,png} = packedFixture(undefined,true);
   const season = deferred<void>(), reading = deferred<void>();
   let repaint = false;
@@ -392,8 +436,15 @@ it('keeps two sharp surfaces and paints the other two in place until the next se
     const meshes = [...new Set([...tiles.values()].map(t=>t.mesh))];
     const charts = meshes.map(m=>m.geometry.attributes.uv.array.slice());
     const counts = meshes.map(m=>m.geometry.index!.count);
-    vi.stubGlobal('createImageBitmap',async()=>({width:512,height:512,close(){}}));
+    let live = 0, peak = 0;
+    vi.stubGlobal('createImageBitmap',async (blob: Blob)=>{
+      if (blob.size===1) peak = Math.max(peak,++live);
+      const size = blob.size===1 ? 800 : 256;
+      return {width:size,height:size,close(){ if (size===800) live--; }};
+    });
     await rt.select(519,-8845,false);
+    expect(peak).toBe(1);
+    expect(live).toBe(0);
     const held = rt.selection.total();
     expect(host.paint).toHaveBeenCalledTimes(4);
     expect(redraw).toHaveBeenCalledTimes(2);
@@ -403,7 +454,7 @@ it('keeps two sharp surfaces and paints the other two in place until the next se
     await reading.promise;
     repaint = false;
     expect(rt.selection.total().bytes).toBe(held.bytes+2*png.byteLength);
-    expect(redraw.mock.calls.length).toBeGreaterThanOrEqual(4);
+    expect(redraw).toHaveBeenCalledTimes(2);
     expect(rt.railAreas.size).toBe(2);
     const corners = [...tiles.values()].filter(t=>t.savedUV);
     expect(corners).toHaveLength(2);
@@ -414,14 +465,14 @@ it('keeps two sharp surfaces and paints the other two in place until the next se
     expect(meshes.map(m=>m.geometry.index!.count)).toEqual(counts);
     const upload = deferred<void>(), entered = deferred<void>();
     host.upload = async () => { entered.resolve(); await upload.promise; };
-    const next = rt.select(200,-8900,false,undefined,undefined,true);
+    const next = rt.select(1000,-8900,false);
     await entered.promise;
-    expect(corners.every(t=>t.savedUV)).toBe(true);
-    expect(release).not.toHaveBeenCalled();
+    expect(corners.every(t=>!t.savedUV)).toBe(true);
+    expect(release).toHaveBeenCalledTimes(2);
     upload.resolve();
     await next;
     expect(release).toHaveBeenCalledTimes(4);
-    expect(rt.selection.total()).toEqual(cost(held.bytes+2*png.byteLength-2*(512*512*8+Math.ceil(512*512*16/3)+4),held.triangles,held.draws-2));
+    expect(rt.selection.total()).toEqual(cost(held.bytes+2*png.byteLength-2*(256*256*8+Math.ceil(256*256*16/3)+4),held.triangles,held.draws-2));
     meshes.forEach((m,i)=>{
       expect(m.geometry.attributes.uv.array).toEqual(charts[i]);
       expect(m.geometry.groups).toHaveLength(0);

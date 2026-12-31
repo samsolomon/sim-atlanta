@@ -377,6 +377,6 @@ it('ignores changes outside the sharp pair on Low pins without corner sheets', (
     .map((coverage,i)=>({key:String(i),coverage} as Row));
   const rt = {selection:{tier:'low'}} as unknown as StripRuntime;
   const bridge = new Bridge(rt,new Group(),rows,[0,0,1600,1600],{value:0},()=>{});
-  expect(bridge.selection(460,1060,false)).toBe('1,0');
-  expect(bridge.selection(460,980,false)).toBe('1,0');
+  expect(bridge.selection(460,1060,false)).toBe('0,1');
+  expect(bridge.selection(460,980,false)).toBe('0,1');
 });

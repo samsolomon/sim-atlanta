@@ -78,7 +78,7 @@ def apply(world):
         outer = world / f'{name}-i85-512.png'
         sheets = [(size, world / f'{name}-{size}.png') for size in SIZES]
         corner = world / f'{name}-corner.png'
-        for size, path in sheets + [(512, p) for p in (outer, corner) if p.exists()]:
+        for size, path in sheets + [(n, p) for n, p in ((512, outer), (256, corner)) if p.exists()]:
             image = Image.open(path).convert('RGB')
             image.putalpha(Image.fromarray(alpha(box, size, points)))
             image.save(path)
