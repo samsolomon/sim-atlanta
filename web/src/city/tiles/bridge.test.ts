@@ -121,7 +121,7 @@ describe('Follow into R16', () => {
     host.standsOn = () => false;
     host.needed = id => id === 'r16'; // the existing 600 m seek also outlives Stop
     host.mounted = () => new Map([['r16',{group:new Group()}]]);
-    const driver = new (bridge.driverClass(crossing))(host);
+    const driver = new (bridge.driverClass({...crossing,pending: () => crossing.pending()}))(host);
     bridge.move(1000,-6670,false);
     const follow = (p:ReturnType<typeof fix> | null) => bridge.followTrain(p,row);
     return {bridge,driver,host,follow,select,crossing,ledger};
