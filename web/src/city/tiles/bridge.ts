@@ -220,6 +220,7 @@ export class Bridge implements StripHost {
           this.root.add(landmark);
         }
       }
+      if (tier === 'low' && this.hasTraffic) reserveStreet(runtime.selection,true);
       this.look = look;
       this.rows.push(...rows);
       trace?.('cover-ready',rows.length);
@@ -360,7 +361,7 @@ export class Bridge implements StripHost {
     this.stationDetail();
     this.cancel();
     this.runtime.selection.release('children');
-    if (this.runtime.selection.charged('street')) reserveStreet(this.runtime.selection,false);
+    if (this.runtime.selection.charged('street')) reserveStreet(this.runtime.selection,this.runtime.selection.tier === 'low');
   }
   watchContext(canvas: EventTarget) {
     this.runtime.watchContext(canvas,{ room: () => this.reclaim(),
@@ -390,7 +391,7 @@ export class Bridge implements StripHost {
         trace?.('detail-miss',attempt);
         this.missed = true;
         if (attempt === 0) this.runtime.selection.release('children');
-        if (ledger.charged('street')) reserveStreet(ledger,false);
+        if (ledger.charged('street')) reserveStreet(ledger,ledger.tier === 'low');
         if (attempt < 3) this.retry = setTimeout(() => void run(attempt+1), [250,1000,4000][attempt]);
       }
     };

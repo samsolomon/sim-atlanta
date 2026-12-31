@@ -1035,6 +1035,7 @@ export class RoadTraffic {
       if (changed) mesh.instanceColor!.needsUpdate = true;
     }
     const focus = allowStreet && this.streetLanes ? this.opts.street!.target() : undefined;
+    let streetRoom = allowStreet && focus ? this.opts.street!.triangleLimit?.() : undefined;
     let dirty = false;
     for (const lane of this.lanes) {
       const { course, slots, active, trips } = lane;
@@ -1116,6 +1117,12 @@ export class RoadTraffic {
         if (blocked) {
           if (timed != null && blocked === course) this.signalOverlaps++;
           continue;
+        }
+        if (allowStreet && street && streetRoom !== undefined) {
+          const geometry = this.meshes.get(batch)!.geometry;
+          const triangles = (geometry.index?.count ?? geometry.attributes.position.count)/3;
+          if (triangles > streetRoom) continue;
+          streetRoom -= triangles;
         }
         const place = this.visible[this.visibleCars] ??= { x, y, z, half: end, ux, uz };
         place.x = x; place.y = y; place.z = z; place.half = end; place.ux = ux; place.uz = uz; place.lane = course;

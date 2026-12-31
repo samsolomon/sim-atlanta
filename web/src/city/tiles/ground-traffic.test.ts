@@ -177,7 +177,24 @@ it('prices Low profiles at rush hour including a cold replacement and empty host
     expect(profiles(next)).toBe(0);
     // Resident geometry on CPU and GPU, replacement on CPU until the old layer is disposed.
     const peak=profiles(resident)+2*geometryBytes(resident.group,true)+profiles(next)+geometryBytes(next.group,true);
-    expect(Math.ceil(peak*1.25)).toBe(308505);
+    const ticket=streetCost('low',true);
+    expect(Math.ceil(peak*1.25)).toBe(ticket.bytes);
+    const meshes=resident.group.children as InstancedMesh[];
+    expect(meshes.length).toBeLessThanOrEqual(ticket.draws);
+    const triangles=()=>meshes.reduce((n,m)=>n+m.count*(m.geometry.index?.count ?? m.geometry.attributes.position.count)/3,0);
+    const full=triangles();
+    expect(full).toBeGreaterThan(400);
+    let room=400;
+    street.triangleLimit=()=>room;
+    resident.update(clock,0);
+    expect(triangles()).toBeGreaterThan(0);
+    expect(triangles()).toBeLessThanOrEqual(room);
+    room=0;
+    resident.update(clock,0);
+    expect(triangles()).toBe(0);
+    room=ticket.triangles;
+    resident.update(clock,0);
+    expect(triangles()).toBe(full);
     focus.x = -1000; focus.z = -6500;
     resident.update(clock,0);
     expect(profiles(resident)).toBeLessThan(15675);

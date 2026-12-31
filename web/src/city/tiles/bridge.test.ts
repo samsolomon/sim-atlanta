@@ -483,7 +483,7 @@ it.each([
   try {
     const driver = new Driver(host,crossing,ledger,undefined,verified);
     await driver.section('r16',async()=>{
-      expect(ledger.total()).toEqual(cost(mib*2**20,mib===50 ? r16Peak.triangles : 800000,110));
+      expect(ledger.total()).toEqual(cost(mib===50 ? r16Peak.bytes : mib*2**20,mib===50 ? r16Peak.triangles : 800000,110));
     },'dropped');
   } finally { vi.unstubAllGlobals(); }
 });
@@ -533,4 +533,25 @@ it('blends orbit height at four-way road seams independently of the two chosen c
   expect(bridge.height(400,400)).toBe(0);
   expect(bridge.height(1200,1200)).toBe(30);
   expect(bridge.height(400,1600)).toBeUndefined();
+});
+
+it('lends Low car triangles to the spring S1 reversal and restores them on release or abort',async()=>{
+  const {host,ledger,crossing}=scene();
+  vi.stubGlobal('location',{search:''});
+  try {
+    const driver=new Driver(host,crossing,ledger,s1Triangles);
+    expect(ledger.charge('near/east-s2',cost(68_082_032,1_161_687,135))).toBe(true);
+    expect(reserveStreet(ledger,true)).toBe(true);
+    const full=ledger.total();
+    const check=()=>{
+      expect(ledger.reservedTriangles('street')).toBe(400);
+      expect(ledger.total()).toEqual(cost(89_053_552+308_505,1_499_880,193));
+    };
+    await expect(driver.section('east-s1',async()=>{check();throw Error('cancel');},null)).rejects.toThrow('cancel');
+    expect(ledger.total()).toEqual(full);
+    await driver.section('east-s1',async()=>check(),null);
+    check();
+    driver.leave('east-s1');
+    expect(ledger.total()).toEqual(full);
+  } finally { vi.unstubAllGlobals(); }
 });

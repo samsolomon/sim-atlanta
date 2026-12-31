@@ -44,6 +44,7 @@ export class Selection {
     return fields.every(k=>total[k]<=limits[this.tier][k]);
   }
 
+  reservedTriangles(id: string) { return this.external.get(id)?.triangles ?? 0; }
   charged(id: string) { return this.external.has(id); }
 
   total() {

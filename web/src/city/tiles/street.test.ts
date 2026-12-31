@@ -62,7 +62,7 @@ for (const quality of ['low','high'] as const) {
   });
 }
 
-it('upgrades the street ticket before selecting detail and gives it back before R16',async()=>{
+it('keeps Low cars admitted on the return until the host needs room',async()=>{
   const selection = new Selection('low');
   const seen: number[] = [];
   const runtime = {selection,select:async()=>{seen.push(selection.total().triangles);},
@@ -77,7 +77,7 @@ it('upgrades the street ticket before selecting detail and gives it back before 
   await Promise.resolve();
   expect(seen).toEqual([streetCost('low',true).triangles]);
   bridge.move(500,-6100,false);
-  expect(selection.total()).toEqual(streetCost('low',false));
+  expect(selection.total()).toEqual(streetCost('low',true));
   bridge.dispose();
   expect(selection.charged('street')).toBe(false);
 });
