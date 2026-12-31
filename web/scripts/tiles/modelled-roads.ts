@@ -253,13 +253,15 @@ export function roadSheet(sheet:HTMLCanvasElement, night:number, west=false) {
   const restore=()=>{if (sheet.width && sheet.height) ctx.putImageData(original,left,top);};
   function tint(colour:Color,[x,,z]:Point) {
     const u=west ? (x-2200)*n/800-left : (x-3000)*n/500, v=(z+10500)*n/800-top;
-    const i=Math.floor(u), j=Math.floor(v), dx=u-i, dz=v-j;
+    // At a leaf boundary read the last two samples with weight 1.
+    const i=Math.min(Math.floor(u),w-2), j=Math.min(Math.floor(v),h-2), dx=u-i, dz=v-j;
     const k=4*(j*w+i)+3, l=k+w*4;
     // groundMaterial adds 2.2 times warm pool light after Lambert.
     // Here it must go into the shared vertex colour before Lambert.
     // Compensate for the midnight hemisphere (1.05 * #6f86c8 / pi).
     const alpha=((1-dz)*((1-dx)*data[k]+dx*data[k+4])+dz*((1-dx)*data[l]+dx*data[l+4]))/255;
-    const glow=alpha<.49 ? 0 : night*(2*(1-alpha))**2.2;
+    // Bilinear interpolation of four 255s can round just above 1.
+    const glow=alpha<.49 ? 0 : night*Math.max(0,2*(1-alpha))**2.2;
     colour.r*=1+41*glow;
     colour.g*=1+15.6*glow;
     colour.b*=1+2.5*glow;
