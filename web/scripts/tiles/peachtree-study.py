@@ -263,8 +263,29 @@ def headwalls(vertices, indices, depths, left, top, bores, radius):
                 t = sign*radius
                 box(-1, 1.1, t-.42, t+.42, -5.12, .72, 11)
                 box(-5, .7, t*.62-.45, t*.62+.45, -1.14, -1.04, 15)
-                box(-9, -.9, t-.15, t+.15, -5, -.6, 12)
+
             box(-10, .68, -radius, radius, -1.03, -.97, 12)
+            # Close the soffit and both sides between the frames. Small
+            # panels follow the grade, so a low view cannot see the void.
+            if direction == -1:
+                steps = math.ceil((b-a)/4)
+                previous = None
+                for k in range(steps+1):
+                    pos = a+(b-a)*k/steps
+                    center = line.interpolate(pos)
+                    ahead = line.interpolate(pos+.05)
+                    dx, dz = (center.x-ahead.x)*20, (center.y-ahead.y)*20
+                    p = center
+                    section = [point(0, t, h, 12) for t,h in
+                               ((-radius,-5.1),(-radius,-.85),(radius,-.85),(radius,-5.1))]
+                    if previous:
+                        for j in range(3):
+                            u,v = previous[j:j+2]
+                            w,t = section[j:j+2]
+                            indices.extend([u,v,t,u,t,w,t,v,u,w,t,u])
+                    previous = section
+                p = line.interpolate(m)
+                dx, dz = q.x-p.x, q.y-p.y
             if radius < 5:
                 continue
             # Illustrative planters and faceted crowns, clear of the drive.

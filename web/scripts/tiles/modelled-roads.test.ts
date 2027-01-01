@@ -183,3 +183,20 @@ it('cuts only the specified Phipps faces and preserves the shared sharp grid',as
     vi.unstubAllGlobals();
   }
 });
+
+it('uses the narrower Lenox bus tile stride for portal cuts',async()=>{
+  vi.stubGlobal('__PEACHTREE__',{});
+  try {
+    const {openApproaches}=await import('./peachtree-study');
+    const {railGrid}=await import('../../src/city/tiles/rail-grid.fixture');
+    const grid=railGrid(500,(x,z)=>100+2*x+4*z);
+    const original=new BufferGeometry();
+    original.setAttribute('position',new BufferAttribute(grid.p,3,true));
+    original.setIndex(new BufferAttribute(grid.index,1));
+    const cut=openApproaches(original,{cuts:[200],fill:[[200,0,250,0,375,125,375]]});
+    expect([...cut.attributes.position.array.slice(-9)]).toEqual([0,120,200,0,130,300,100,135,300]);
+    expect(original.attributes.position.count).toBe(101*161);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

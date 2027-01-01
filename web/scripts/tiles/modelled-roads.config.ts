@@ -19,8 +19,22 @@ export default defineConfig(env=>{
       if (id.endsWith('/city/tiles/ground-traffic.ts')) {
         // Camera experiment only. Keep a single car and clock through
         // each bore. One missing buried interval is a straight chord.
+        edit('groundCorridors(join = false)', 'groundCorridors(join = false, bores = false)');
+        edit('const roads = groundCorridors(join);', `const bores=tier==='high' && join &&
+      new URLSearchParams(location.search).get('modelledRoads')==='1';
+    const roads = groundCorridors(join, bores);`);
+        edit('height(x:number,z:number) {', 'height(x:number,z:number,road) {');
+        edit("strip.at(x,z,'ground')", "strip.at(x,z,'ground',/^(1b5c0e64|d1d7e82d)-/.test(road?.id))");
+        // Surface signals at the junction cannot stop a car in a bore.
+        edit('dividedJunctions(movements);', `if (bores) for (const course of movements) {
+        if (course.signals && course.roads.some(r=>/^(1b5c0e64|d1d7e82d)-/.test(r.id))) course.signals=course.signals.filter(signal=>{
+          const p=course.line.at(signal.s);
+          return Math.hypot(p.x-2589,p.z+10882)>35;
+        });
+      }
+      dividedJunctions(movements);`);
         edit('for (const part of archive.roads) {\n      if (part.grade', `for (let part of archive.roads) {
-      if (new URLSearchParams(location.search).get('modelledRoads')==='1' &&
+      if (bores &&
           /^(1b5c0e64|d1d7e82d)-/.test(part.id)) {
         if (!part.id.endsWith(':0')) continue;
         const key=part.id.slice(0,-1);
@@ -34,8 +48,9 @@ export default defineConfig(env=>{
       }
       if (id.endsWith('/city/tiles/street-height.ts')) {
         edit('return this.generation;', 'return this.generation+rampRevision;');
+        edit("surface: 'ground' | { deck: string } | undefined)", "surface: 'ground' | { deck: string } | undefined, lower=false)");
         const anchor='const last = this.last;';
-        edit(anchor,`if (x>2450 && x<2750 && z> -11050 && z< -10700) {
+        edit(anchor,`if (lower && x>2450 && x<2750 && z> -11050 && z< -10700) {
           const leaf=this.source.railAreas.get('0/41/26');
           const ramps=leaf && activeRamps.get(leaf);
           if (ramps) {

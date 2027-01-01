@@ -40,10 +40,10 @@ function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
       colour.b*=1+2.5*glow;
     }
     if (night && (layer===5 || layer===7 || layer===11 || layer===14 || layer===15)) {
-      let intensity=layer===15 ? 22 : 0;
+      let intensity=layer===15 ? 55 : 0;
       for (const ramp of pack.ramps) {
         const [a,b]=ramp.at(-1)!;
-        intensity=Math.max(intensity,Math.exp(-((x-a)**2+(z-b)**2)/72)*(layer===5 ? 11 : 3));
+        intensity=Math.max(intensity,Math.exp(-((x-a)**2+(z-b)**2)/87)*(layer===5 ? 88 : 8));
       }
       colour.r*=1+night*intensity;
       colour.g*=1+night*intensity*.56;
@@ -210,7 +210,7 @@ export class PeachtreeStudy {
           tile.geometry=cut;
           if (pack.ramps.length===4) {
             // The camera study joins both approach pairs under the lid.
-            const links=([0,2]).map(i=>[pack.ramps[i].at(-1)!,pack.ramps[i+1].at(-1)!]);
+            const links=[0,2].map(i=>[pack.ramps[i].at(-1)!,pack.ramps[i+1].at(-1)!]);
             activeRamps.set(area,[...pack.ramps,...links]);
           }
           rampRevision++;
