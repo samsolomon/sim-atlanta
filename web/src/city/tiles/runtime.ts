@@ -386,7 +386,7 @@ export class StripRuntime {
     if (pin && reserve) await reserve(peak);
     await this.selection.replace(pin ? 'strip-base' : 'children', peak, resident, async (signal, progress) => {
       const group = new Group();
-      const atlas = plan && new Atlas(plan, this.host.night);
+      const atlas = plan && new Atlas(plan, this.host.night, this.armourYard);
       const areas = new Map<string, RailArea>();
       const groves: Grove[] = [];
       let trees: NearTrees | undefined;

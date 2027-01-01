@@ -4,6 +4,7 @@ import { shopRoads } from '../../models/landmarks/armour-shop-plan';
 import { buildArmourShopShell } from '../../models/landmarks/armour-shop';
 import { TRACK_GAUGE } from '../../terrain/track-bed';
 import { CAR_WIDTH } from '../../vignette/cq400';
+import { paintArmour } from './armour-ground';
 import { fanLines } from './armour-fan';
 import { armourLayout, armourWorld } from './armour-track';
 import { northWay } from './north-way';
@@ -59,4 +60,23 @@ it.each(['low','high'] as const)('keeps both rails through the %s yard doors and
         expect(hit?.point.y,[u,v,side,dx].join()).toBeCloseTo(y,2);
       }
   } finally { way.dispose(); }
+});
+
+it('keeps overlapping floodlights above the night mask cutoff',()=>{
+  const pools:{x:number;z:number;r:number;opacity:number}[]=[];
+  const noop=()=>{};
+  const ctx={
+    save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,lineTo:noop,fill:noop,fillRect:noop,
+    createRadialGradient(x:number,z:number,_start:number,_x:number,_z:number,r:number) {
+      return {addColorStop(t:number,colour:string) {
+        if(!t) pools.push({x,z,r,opacity:parseFloat(colour.split(',')[3])});
+      }};
+    },
+  };
+  paintArmour(ctx as unknown as CanvasRenderingContext2D,[1400,-7300,2200,-6500],-.5,-.5,801);
+  expect(pools).toHaveLength(6);
+  for(let x=1400;x<2300;x+=2) for(let z=-6750;z<-6600;z+=2) {
+    const alpha=pools.reduce((a,p)=>a*(1-p.opacity*Math.max(0,1-Math.hypot(x-1400-p.x,z+7300-p.z)/p.r)),1);
+    if(!(alpha>=.50)) throw Error('Dark mast overlap at '+[x,z,alpha]);
+  }
 });

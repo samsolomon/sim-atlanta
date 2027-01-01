@@ -69,13 +69,13 @@ function surface(width: number, height: number, read = false, night: Night = { v
 
 // Packet UVs are addresses in the original 65535 m board, north at the top.
 // Match the study's half-texel inset and extend its last interior road pixel.
-export function paintChild(row: Row, bitmap: ImageBitmap, night?: Night) {
+export function paintChild(row: Row, bitmap: ImageBitmap, night?: Night, armourYard=false) {
   const size = bitmap.width;
   const slot = surface(size,size,false,night);
   const {ctx,map} = slot;
   const [x,z,right,bottom] = row.coverage;
   ctx.drawImage(bitmap,0,0);
-  paintArmour(ctx,row.coverage,0,0,size);
+  if(armourYard) paintArmour(ctx,row.coverage,0,0,size);
   paintCut(ctx,row,0,0,size);
   // Cleared first: the sheet's alpha is data, so nothing may blend with what is there.
   if (bottom === -6500) {
@@ -103,7 +103,7 @@ export class Atlas {
   private blocks = new Map<string,Cell[]>();
   private sheet;
   crowns?: CrownReplay;
-  constructor(private plan: ReturnType<typeof layout>, night?: Night) {
+  constructor(private plan: ReturnType<typeof layout>, night?: Night, private readonly armourYard=false) {
     this.sheet = surface(plan.width,plan.height,true,night);
   }
   season(data: DataView, day: number, reload?: Reload) {
@@ -120,7 +120,7 @@ export class Atlas {
     const {x,y,size} = this.plan.cell(row);
     this.sheet.ctx.clearRect(x,y,size,size);
     this.sheet.ctx.drawImage(bitmap,x,y,size,size);
-    paintArmour(this.sheet.ctx,row.coverage,x,y,size);
+    if(this.armourYard) paintArmour(this.sheet.ctx,row.coverage,x,y,size);
     paintCut(this.sheet.ctx,row,x,y,size);
     paintRim(this.sheet.ctx,row,x,y,size);
   }

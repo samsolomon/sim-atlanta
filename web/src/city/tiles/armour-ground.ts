@@ -72,7 +72,9 @@ export function paintArmour(ctx:CanvasRenderingContext2D, bounds:readonly number
     ctx.fillStyle=light;
     ctx.fillRect(a-radius,b-radius,2*radius,2*radius);
   }
-  for(const [u,v] of armourMasts) pool(u,v+(v<-50 ? 23 : -17),66,.42);
+  // Destination-out multiplies overlapping masks. Keep the closest pair
+  // above the ground shader’s 0.49 alpha cutoff even at the mast centres.
+  for(const [u,v] of armourMasts) pool(u,v+(v<-50 ? 23 : -17),66,.36);
   for(const u of [-80,86]) pool(u,0,43,.38);
   ctx.restore();
 }
