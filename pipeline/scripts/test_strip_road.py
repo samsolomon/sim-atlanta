@@ -17,7 +17,7 @@ from strip_road import CORNERS, ROOT, conflicts, corner_skyline, driven, packet,
 from tile_finish import FLAT, linear
 
 
-def baked_road(key, source, permanent=None):
+def baked_road(key, source, permanent=None, plain=None):
     """Bake one real road square on a flat 225 m fixture and read its indexed road packet."""
     from strip_road import bake, digest
     _, i, j = map(int, key.split('/'))
@@ -50,8 +50,9 @@ def baked_road(key, source, permanent=None):
         # Bypass grading and atlas generation only. Exercise the actual ground check,
         # column seating, near/far reduction, byte writer and output index.
         with patch('strip_road.seat_sharp'), patch('strip_road.cut', return_value=({'p': xyz}, ix)), \
-                patch('strip_road.CORNERS', ()), patch('strip_road.paint_corners', return_value=Image.new('RGB', (1, 1))):
-            bake(root, {}, {key: source}, root, permanent=permanent)
+                patch('strip_road.CORNERS', ()), patch('strip_road.paint_corners', return_value=Image.new('RGB', (1, 1))), \
+                patch('strip_road.plain_paint'):
+            bake(root, {}, {key: source}, root, plain, permanent=permanent)
         overlay = json.loads((root/'road-pin.json').read_text())['strip']
         road = json.loads((folder/(overlay['hash']+'.json')).read_bytes())['road']
         return road, (folder/(road['hash']+'.bin')).read_bytes()
@@ -78,6 +79,24 @@ class RoadOverlayTest(unittest.TestCase):
         split = road['runs'][0]['near']
         for run in (ix[:split], ix[split:]):
             self.assertTrue(np.isin(feet, run).all())
+
+    def test_bake_seats_the_piers_of_plain_i_85_and_nothing_else_of_it(self):
+        from strip_road import PLAIN, plain_roads
+        key = '0/42/30'
+        source = json.loads(gzip.decompress(PLAIN.with_name('mainline.json.gz').read_bytes()))[key]
+        plain = plain_roads()
+        own = plain['piers'][key]
+        plain = dict(squares={key: plain['squares'][key]}, piers={key: own})
+        before = np.array(plain['squares'][key]['v'], float).reshape(-1, 9)
+        before[:, :3] = before[:, :3]/40+[2700, -100, -8400]
+        road, data = baked_road(key, source, plain=plain)
+        after = np.frombuffer(data, '<f4', count=3*road['vertices']).reshape(-1, 3)[-len(before):]
+        moved = np.flatnonzero(abs(after-before[:, :3]).max(axis=1) > .001)
+        pier = np.flatnonzero((before[:own, 6:] == [99, 91, 79]).all(axis=1))
+        self.assertEqual(len(moved), len(pier)//2)                  # the feet, not the tops under the deck
+        self.assertTrue(np.isin(moved, pier).all())
+        np.testing.assert_allclose(after[moved, 1], 225-.1-323.8, atol=.001)
+        np.testing.assert_allclose(after[moved][:, [0, 2]], before[moved][:, [0, 2]], atol=.001)
 
     def test_seat_packet_keeps_plain_only_squares_and_offsets_shared_layers(self):
         from strip_road import seat_packet
