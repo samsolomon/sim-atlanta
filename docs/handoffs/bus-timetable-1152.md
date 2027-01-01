@@ -187,8 +187,7 @@ the loop over the portal onto Morosgo. The graded paving meets the cover
 with measured changes below 0.001 m per 0.02 m sample across the central
 crossing. The terrain transition east of the cover has a residual change
 of up to 0.029 m per sample. The road uses the shared asphalt palette.
-The west taper and the shoulder where the east approach intersects the
-terrain still look unfinished, so this is a draft and is held for art review.
+The west taper and east shoulder needed a second pass. The section below records it.
 See [night](../log/bus-timetable-1152/night.webp),
 [rain](../log/bus-timetable-1152/rain.webp) and
 [winter snow](../log/bus-timetable-1152/winter.webp).
@@ -197,3 +196,30 @@ The A16 run of the four-hertz code at `e6b7eedee` used the R89 overlay.
 Lindbergh at 17:00 recorded 89.6 and 89.5 FPS in the two candidate
 runs against 89.3 FPS on R89. No long tasks or hidden frames appeared
 in the four pairs and two candidate repeats.
+
+## Shadow receiver and Morosgo tie-ins
+
+Merged R90 main `603adec80`. Probes on the R90 release overlay traced
+down from each tyre and away from the sun from the bus roof. The first
+shadow-receiving triangle in each case was the drawn asphalt ribbon in
+the North Line mesh. The apron or lower terrain was behind it.
+
+| Live replay location | Ribbon height at tyre contacts (m) | Ribbon height on roof-to-shadow ray (m) | Lower receiver on that ray (m) |
+| --- | ---: | ---: | ---: |
+| D | −57.649 to −57.635 | −57.635 | −57.773 |
+| E | −57.594 to −57.580 | −57.580 | −57.622 |
+| F | −57.547 to −57.533 | −57.533 | −89.800 |
+
+Reducing the directional shadow bias from −0.0016 to −0.0002 and the
+normal offset from 1.2 m to 0.06 m brings the cast shadow up to the tyre
+contact in close Lindbergh views. The adjustment fades with camera
+target distance and orbit. It changes the existing shadow uniforms.
+The linked live views above show the new contact for each bay.
+
+The Morosgo ribbon now follows the mapped bend on the west approach and
+meets the street crossfall at both ends. It uses the adjacent street's
+asphalt palette in the existing scene lighting. One additional paving
+quad brings joined Low headroom to 486 triangles in either R16 order,
+matching the requirement. The R90 pack and ceilings are intact.
+See the [daytime crossing](../log/bus-timetable-1152/follow-revised.mp4)
+and the [night approach](../log/bus-timetable-1152/night.webp).

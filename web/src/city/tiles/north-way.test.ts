@@ -139,7 +139,10 @@ it('returns both staggered mouths to a level street without sloping shoulders',(
   for (const [i,front] of [-7749,-7719].entries()) {
     for (let z=front-1;z>=-7774;z--) {
       const x=cross(mains[i].pts,z);
-      for (let w=0;w<=12;w++) expect(surface(x+(i?1:-1)*w,z)).toBeCloseTo(6.4,1);
+      for (let w=0;w<=12;w++) {
+        const edge = x+(i?1:-1)*w;
+        expect(surface(edge,z), `street at ${edge}, ${z}, bed ${bed(z)}`).toBeCloseTo(6.4,1);
+      }
     }
     const z=front+1;
     expect(surface(cross(mains[i].pts,z),z)).toBeLessThan(1);
@@ -167,12 +170,17 @@ it('seats the east Lindbergh bays and both Morosgo lanes on drawn paving', () =>
   for (let i = 7; i < morosgo.length; i++) {
     const [ax,az] = morosgo[i-1], [bx,bz] = morosgo[i];
     const length = Math.hypot(bx-ax,bz-az);
-    let prev: number | null = null;
-    for (let f=0; f<1; f+=.05) {
-      const next = lindberghRoadHeight(ax+(bx-ax)*f,az+(bz-az)*f)!;
-      expect(next).not.toBeNull();
-      if (prev !== null) expect(Math.abs(next-prev), `Morosgo segment ${i}, fraction ${f}, ${prev} to ${next}`).toBeLessThan(length * .05 * .08 + .035);
-      prev = next;
+    for (const lane of [-1.4, 0, 1.4]) {
+      let prev: number | null = null;
+      for (let f=.025; f<1; f+=.05) {
+        const x = ax + (bx-ax)*f - lane*(bz-az)/length;
+        const z = az + (bz-az)*f + lane*(bx-ax)/length;
+        const next = lindberghRoadHeight(x, z)!;
+        expect(next, `Morosgo segment ${i}, lane ${lane}, fraction ${f}`).not.toBeNull();
+        if (prev !== null) expect(Math.abs(next-prev), `Morosgo segment ${i}, lane ${lane}, fraction ${f}`)
+          .toBeLessThan(length * .05 * .08 + .035);
+        prev = next;
+      }
     }
   }
   way.dispose();

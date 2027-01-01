@@ -1681,8 +1681,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   sc.far = 4000;
   const shadowSize = typeof perfOverrides.shadow === 'number' ? perfOverrides.shadow : low ? 1024 : 4096;
   sun.shadow.mapSize.set(shadowSize, shadowSize);
-  sun.shadow.bias = -0.0016;
-  sun.shadow.normalBias = 1.2;
+  const cityShadowBias = -0.0016, cityShadowNormalBias = 1.2;
+  sun.shadow.bias = cityShadowBias;
+  sun.shadow.normalBias = cityShadowNormalBias;
   scene.add(hemi, sun, sun.target);
 
   const rain = new Rain(low ? 4000 : 9000, 2400, 450);
@@ -2996,6 +2997,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const az = atm.sunAz * (Math.PI / 180);
     const t = controls.target;
     const orbit = camera.position.distanceTo(t);
+    if (__CITY_STRIP__) {
+      // The apron is the first shadow receiver. At a close Lindbergh view the
+      // wide-board bias can skip the narrow tyre contact on that surface.
+      const distance = Math.max(Math.abs(t.x - 2035), Math.abs(t.z + 7720));
+      const contact = bridge?.way ? (1 - sm(100, 180, distance)) * (1 - sm(300, 500, orbit)) : 0;
+      sun.shadow.bias = THREE.MathUtils.lerp(cityShadowBias, -0.0002, contact);
+      sun.shadow.normalBias = THREE.MathUtils.lerp(cityShadowNormalBias, 0.06, contact);
+    }
     const farAt = farShadowAt(el);
     const nextReach = stepShadowBox(sun.shadow, orbit, el, low, reach);
     if (nextReach !== reach) {

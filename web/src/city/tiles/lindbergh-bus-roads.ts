@@ -39,15 +39,21 @@ const eastLoop = [loop.pts[8], loop.pts[9], loop.pts[12], loop.pts[13]];
 const loopGrades = [-58.12, -57.65, -57.52, -57.53];
 const connector = [link.pts[0], link.pts[3]];
 const connectorGrades = [-57.55, -58.53];
-const morosgo = [street.pts[6], street.pts[8], street.pts[10], street.pts[14]];
-const morosgoGrades = [-58.46, -57.53, -57.52, -57.57];
+// Follow both mapped bends. The approach edges follow the local crossfall
+// so the terrain meets the full end of the strip instead of slicing into it.
+const morosgo: BusRun['pts'] = [street.pts[6], street.pts[7], street.pts[8], street.pts[10], [2092, -7756.03]];
+const morosgoGrades: Grade[] = [[-58.43, -58.28], [-57.83, -57.83], -57.55, -57.52, [-57.52, -57.51]];
 
-function roadTread(points: BusRun['pts'], grades: number[], widths: number[]): Tread[] {
+type Grade = number | [number, number];
+
+function roadTread(points: BusRun['pts'], grades: Grade[], widths: number[]): Tread[] {
   const edges = points.map(([x, z], i) => {
     const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const dx = widths[i] * (b[1] - a[1]) / length, dz = widths[i] * (a[0] - b[0]) / length;
-    return [[x + dx, grades[i], z + dz], [x - dx, grades[i], z - dz]] as [Point, Point];
+    const grade = grades[i];
+    const [left, right] = typeof grade === 'number' ? [grade, grade] : grade;
+    return [[x + dx, left, z + dz], [x - dx, right, z - dz]] as [Point, Point];
   });
   return edges.slice(1).map(([c, d], i) => [edges[i][0], c, d, edges[i][1]]);
 }
@@ -55,7 +61,7 @@ function roadTread(points: BusRun['pts'], grades: number[], widths: number[]): T
 const treads = [
   ...roadTread(eastLoop, loopGrades, [2.6, 3.5, 3.5, 3.5]),
   ...roadTread(connector, connectorGrades, [3.5, 2.6]),
-  ...roadTread(morosgo, morosgoGrades, [4, 5, 5, 4]),
+  ...roadTread(morosgo, morosgoGrades, [3.2, 3.8, 5, 5, 3.2]),
 ];
 
 const stationPavement: Tread[] = [];
