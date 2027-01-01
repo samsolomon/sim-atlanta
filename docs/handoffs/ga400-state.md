@@ -1,6 +1,6 @@
 # GA 400 today · 31 December 2026 · Refs #1244, #1309
 
-**GA 400 is already open.** Buckhead was switched on for visitors in release 86, and the road came with it. Release 87, live now, serves the same road (strip index `c6285d53`). What is missing is traffic, night light and a few repairs.
+**GA 400 is already open.** Buckhead was switched on for visitors in release 86, and the road came with it. Release 88 is live now and serves the same road (strip index `c6285d53`). The stills below are release 87 files. What is missing is traffic, night light and a few repairs.
 
 ![GA 400 on release 87, by day, Low left and High right](../log/ga400-state/built.jpg)
 
@@ -28,7 +28,7 @@ Open [Lenox Road](https://atlanta.solomon.io/?view=city&cam=2020,-10910,30,55,30
 On High, [the merge with I-85](https://atlanta.solomon.io/?view=city&cam=2702,-7170,22,45,180) loses several lane dashes and shows a short black line across the left lanes. The dashes are a known item in #1309. I found no issue for the black line, and have not looked for its cause.
 
 ## Cost at the worst pose
-All of City and Buckhead together, measured on main `3a2f94fef` (the release 88 candidate's commit) with the live road, at 1440 × 900. Each figure is the highest of a spring day and a winter night run.
+All of City and Buckhead together, measured on main `3a2f94fef` (the commit release 88 was built from) with the live road, at 1440 × 900. Each figure is the highest of a spring day and a winter night run.
 
 | | Low | Limit | High | Limit |
 |---|---:|---:|---:|---:|
@@ -50,7 +50,7 @@ All of City and Buckhead together, measured on main `3a2f94fef` (the release 88 
 3. **Street cars over the decks.** Their routes stop about 130 m from the middle of each deck. The two west lanes at Lenox Road wait in #1536.
 4. **The I-85 merge on High:** the dashes and the black line.
 5. **Night:** #1442 for High, and a decision for Low.
-6. **Sharp road meeting soft paint:** #1463 and #1517. The GA 13 end (#1559) is merged and in the release 88 candidate.
+6. **Sharp road meeting soft paint:** #1463 and #1517. The GA 13 end (#1559) is merged and live in release 88.
 
 **My suggestion:** 1 first, because it is nearly done, then 2 on High.
 
