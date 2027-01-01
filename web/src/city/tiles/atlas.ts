@@ -29,6 +29,23 @@ export function layout(setting: Packing, corners = false) {
   }};
 }
 
+// GA 13 ends just above the last strip row. Looking north exposes a thin
+// strip of turf under the lip. Repeat the S1 asphalt on both sheets after
+// the child border copy, preserving the lamp mask in the alpha channel.
+export function paintRim(ctx: CanvasRenderingContext2D, row: Row, x: number, y: number, size: number) {
+  const [west,,east,south] = row.coverage;
+  if (south !== -6500 || east <= 2160.7 || west >= 2213.325) return;
+  // Outside edges at z = -6500 in ga13_plain.py. The split is at x = 2200.
+  const scale = (size-1)/800;
+  const left = Math.max(0, Math.ceil((2160.7-west)*scale));
+  const right = Math.min(size, Math.ceil((2213.325-west)*scale));
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = '#54565d';
+  ctx.fillRect(x+left,y+size-1,right-left,1);
+  ctx.restore();
+}
+
 declare const __CITY_STRIP__: boolean;
 type Night = { value: number };
 function surface(width: number, height: number, read = false, night: Night = { value: 0 }) {
@@ -63,6 +80,7 @@ export function paintChild(row: Row, bitmap: ImageBitmap, night?: Night) {
     ctx.clearRect(0,size-1,size,1);
     ctx.drawImage(bitmap,0,size-2,size,1,0,size-1,size,1);
   }
+  paintRim(ctx,row,0,0,size);
   map.repeat.set(65535*(size-1)/((right-x)*size),65535*(size-1)/(800*size));
   map.offset.set(.5/size-(x+30600)*map.repeat.x/65535,1-.5/size-(32100-z)*map.repeat.y/65535);
   return { material: slot.material, release: slot.release };
@@ -101,6 +119,7 @@ export class Atlas {
     this.sheet.ctx.clearRect(x,y,size,size);
     this.sheet.ctx.drawImage(bitmap,x,y,size,size);
     paintCut(this.sheet.ctx,row,x,y,size);
+    paintRim(this.sheet.ctx,row,x,y,size);
   }
   add(row: Row, land: BufferGeometry, bitmap: ImageBitmap) {
     this.drawBase(row,bitmap);
