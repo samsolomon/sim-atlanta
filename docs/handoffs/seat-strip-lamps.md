@@ -12,5 +12,10 @@ rebuild is needed: an app build carries it. Same posts and draws on both tiers.
 [R88 as shipped and with the fix](../log/seat-strip-lamps/r88-before-after.webp), same R88 overlay input and data,
 `cam=2440,-10125,0,55,220` and `cam=2000,-11010,90,60,220`.
 
-Checked: `test_strip_street_spots`, `test_strip_junctions`, `street-lamps.test.ts`, `tsc`. Lifted from #1442,
-which was reviewed twice; that PR stays held. Signal heads still stand on the terrain.
+**The strip bake reads it too.** `strip_pools.py` draws the ground pools from the same list, so it and the
+four-value records go into a bake together (an older `strip_pools.py` stops on them). Pool places are unchanged.
+
+Checked: `test_strip_street_spots`, `test_strip_junctions`, `street-lamps.test.ts`, `tsc`; the list regenerates
+byte-identical from the pinned inputs. Two Codex review rounds: a P1 (the pool reader) and a P3 (a deck lamp's
+kerb height) are fixed; the P3 fix is tested, not re-reviewed. The still was made at `7524c73bd`, and nothing the
+app draws has changed since. Night stills wait for the combined build. #1442 stays held. Signal heads still stand on the terrain.
