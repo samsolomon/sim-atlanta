@@ -40,8 +40,7 @@ release head had no findings.
 
 ## A16 Low rows
 
-Frozen builds on the A16, cold tabs, 384 × 692 CSS px; starts and temperatures
-are in the issue thread. R91 is `321d3b964`.
+Frozen builds on the A16, cold tabs, 384 × 692 CSS px. R91 is `321d3b964`.
 
 | Row | R91 | R93 (`572e98996`) |
 |---|---|---|
