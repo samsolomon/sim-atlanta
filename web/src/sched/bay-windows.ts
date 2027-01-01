@@ -118,12 +118,14 @@ export class BayWindows {
         if (i === pattern.stops.length - 1) break;
         for (const [a, b] of paths[bay]) {
           if (b < from || a > to) continue;
-          add(windows, timeAt(a, from, to, dep, arr), timeAt(b, from, to, dep, arr));
+          // Pad movement around snap seams, within the published leg. A
+          // stand hands its position to the inferred wait without a gap.
+          const enter = Math.max(dep, timeAt(a, from, to, dep, arr) - 0.5);
+          const leave = from === to ? arr : Math.min(arr, timeAt(b, from, to, dep, arr) + 0.5);
+          add(windows, enter, leave);
         }
       }
-      // Include closest samples across a snap seam, exact zero-length calls and the
-      // 250 ms City sampling interval. Live arbitration checks the actual pose.
-      for (const [a, b] of windows) passages.push({ bay, window: [a - 0.5, b + 0.5] });
+      for (const window of windows) passages.push({ bay, window });
     }
     return passages;
   }

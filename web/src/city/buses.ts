@@ -266,17 +266,16 @@ export class CityBuses {
         if (pose) {
           seen.add(b.id);
           const prev = this.shown.get(b.id);
-          // The loop's berth decision and draw use the same pose, even at high playback speed.
-          const atBays = this.nearTimetableBays(pose.x, pose.z);
-          const cur = !atBays && timetableGlideMs && prev?.report.timetable &&
-            !this.nearTimetableBays(prev.to.x, prev.to.z) ? this.lerp(prev, now) : undefined;
+          const cur = timetableGlideMs && prev?.report.timetable ? this.lerp(prev, now) : undefined;
           const join = cur && this.crossesJoin(cur, pose) ? this.joinedStreet(cur, pose) : undefined;
           const glide = cur && cur.run === pose.run && Math.hypot(pose.x - cur.x, pose.z - cur.z) < MAX_GLIDE_M &&
             chordOnRun(cur, pose, pose.run);
           const sample = { id: b.id, report: b, at: 0, from: join || glide ? cur! : pose, to: pose,
             t0: now, timetableGlideMs, join, contact: join || glide ? prev?.contact : undefined };
           this.shown.set(b.id, sample);
-          if (atBays) bayTraffic.push(sample);
+          if (this.nearTimetableBays(pose.x, pose.z) || (cur && this.nearTimetableBays(cur.x, cur.z))) {
+            bayTraffic.push(sample);
+          }
         } else if (b.id === priority) {
           const prev = this.shown.get(b.id);
           const [x, z] = this.project(b.position.value.lon, b.position.value.lat);
@@ -284,7 +283,9 @@ export class CityBuses {
           if (prev?.report.timetable && now - prev.t0 <= BUS_MAX_AGE_MS &&
               this.roads.has(this.owners.get(prev.to.run)!) && this.covered(x, z, 4)) {
             const held = this.lerp(prev, now);
-            this.shown.set(b.id, { ...prev, report: b, from: held, to: held, join: undefined });
+            const sample = { ...prev, report: b, from: held, to: held, join: undefined };
+            this.shown.set(b.id, sample);
+            if (this.nearTimetableBays(held.x, held.z)) bayTraffic.push(sample);
             seen.add(b.id);
           }
         }
@@ -332,11 +333,20 @@ export class CityBuses {
       bayTraffic.sort((a, b) => rank(a) - rank(b));
       const admitted: Shown[] = [];
       for (const bus of bayTraffic) {
-        if (admitted.some(other => (bus.report.timetable?.bay || other.report.timetable?.bay ||
-            (bus.to.run.berths && other.to.run.berths)) &&
-            busBodiesOverlap(bus.to, other.to, 0.5))) {
+        if (admitted.some(other => sharesBayRoad(bus, other) && busBodiesOverlap(bus.to, other.to, 0.5))) {
           seen.delete(bus.id);
         } else {
+          // The scheduled poses may have cleared before the previous render
+          // poses have. Keep the glide only if the whole chord clears.
+          for (const other of admitted) {
+            if (!sharesBayRoad(bus, other) || (bus.from === bus.to && other.from === other.to)) continue;
+            if (Math.hypot(bus.to.x - other.to.x, bus.to.z - other.to.z) >
+                Math.hypot(BUS_LENGTH + 0.5, BUS_WIDTH + 0.5) + glideReach(bus) + glideReach(other)) continue;
+            for (const sample of [bus, other]) {
+              sample.from = sample.to;
+              sample.join = undefined;
+            }
+          }
           admitted.push(bus);
         }
       }
@@ -564,6 +574,15 @@ function chordOnRun(a: { x: number; z: number }, b: { x: number; z: number }, ru
 
 function smooth(t: number) {
   return t * t * (3 - 2 * t);
+}
+
+function sharesBayRoad(a: Shown, b: Shown) {
+  return a.report.timetable?.bay || b.report.timetable?.bay ||
+    ((a.to.run.berths || a.from.run.berths) && (b.to.run.berths || b.from.run.berths));
+}
+
+function glideReach(bus: Shown) {
+  return bus.join ? bus.join.length + BUS_SNAP_M : Math.hypot(bus.to.x - bus.from.x, bus.to.z - bus.from.z);
 }
 
 type Box = { x: number; z: number; a: number; hl: number; hw: number };

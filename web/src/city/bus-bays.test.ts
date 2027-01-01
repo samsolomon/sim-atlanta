@@ -12,8 +12,9 @@ import { busStreetBounds, stripBusRoads } from './tiles/ground-traffic';
 const data = resolve(__dirname, '../../public/data/ga/bus-timetable.json');
 const pack: BusTimetablePack | undefined = existsSync(data) ? JSON.parse(readFileSync(data, 'utf8')) : undefined;
 const r92 = pack?.timetable.timetables.some(table => feedEnd(table.services) === 20270416 &&
-  table.trips.some(([pattern, si, start]) => pattern === 250 && start === 78300 &&
-    serviceRuns(table.services[si], { ymd: 20270108, weekday: 4 })));
+  ([[250, 78300], [622, 57720], [678, 62100]]).every(([pi, t]) =>
+    table.trips.some(([pattern, si, start]) => pattern === pi && start === t &&
+      serviceRuns(table.services[si], { ymd: 20270108, weekday: 4 }))));
 
 const origin = { lon: -84.3916, lat: 33.7539 };
 const project = makeProjector(origin);
@@ -62,25 +63,52 @@ it('keeps a followed inferred wait when a published bus pulls into or out of its
   }
 });
 
+it('glides through an empty loop and clears a previous pose when a bay opens', () => {
+  const buses = new CityBuses({
+    runs: [{ kind: 'ground', cls: 'service', transitOnly: true,
+      direction: 1, berths: true, singleLane: true, pts: [[-90, 0], [90, 0]] }],
+    bounds: { minX: -100, maxX: 100, minZ: -100, maxZ: 100 },
+    origin: { lon: 0, lat: 0 }, groundAt: () => 0, deckAt: () => null,
+    geometry: new BoxGeometry(), material: new MeshBasicMaterial(),
+  });
+  const tier = { tier: 'scheduled' as const, source: 'test', asOf: '' };
+  const report = (id: string, x: number): BusState => ({
+    id, at: null, position: { value: { lon: x / 111195, lat: 0 }, ...tier },
+    bearing: { value: 90, ...tier }, timetable: {},
+  });
+  const moving = (x: number) => report('moving', x);
+  const wait = { ...report('wait', 0), timetable: { bay: { value: 'test', ...tier } } };
+  try {
+    buses.update([moving(-10)], 0, undefined, undefined, 250);
+    buses.update([moving(-4)], 250, undefined, undefined, 250);
+    buses.update(null, 375, undefined, undefined, 250, true);
+    expect(buses.positions[0].x).toBeCloseTo(-7);
+    buses.update([moving(20), wait], 500, undefined, undefined, 250);
+    expect(buses.positions.map(bus => bus.x)).toEqual([expect.closeTo(20, 3), 0]);
+  } finally {
+    buses.dispose();
+  }
+});
+
 it.skipIf(!r92)('keeps one Bay F owner at the actual January handoff', () => {
   const timetable = new BusTimetable(pack!);
   const buses = makeBuses();
   const end = Date.parse('2027-01-08T22:30:00-05:00');
   const arriving = 'marta:bus:trip:250-78300-20270108';
-  const owners = (offset: number) => {
-    const fixes = timetable.at(new Date(end + offset), arriving, (lon, lat) =>
+  const owners = (offset: number, priority?: string) => {
+    const fixes = timetable.at(new Date(end + offset), priority, (lon, lat) =>
       buses.nearTimetableBays(...project(lon, lat)), buses.bayGeometry);
-    buses.update(fixes, 0, undefined, arriving);
+    buses.update(fixes, 0, undefined, priority);
     return buses.positions.filter(bus => Math.hypot(bus.x - 2038, bus.z + 7742) < 7).map(bus => bus.id);
   };
   try {
     const before = owners(-1);
     const boundary = owners(0);
-    expect(before).toEqual([arriving]);
-    expect(boundary).toHaveLength(1);
-    expect(boundary[0]).not.toBe(arriving);
+    expect(before.length).toBeLessThanOrEqual(1);
+    expect(boundary).toEqual(['marta:bus:trip:265-81000-20270108']);
     expect(owners(1)).toEqual(boundary);
-    expect(owners(-1)).toEqual(before);
+    expect(owners(-1, arriving)).toEqual([arriving]);
+    expect(owners(0, arriving)).toEqual(boundary);
   } finally {
     buses.dispose();
   }

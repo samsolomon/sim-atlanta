@@ -55,15 +55,26 @@ it('marks a block-derived layover inferred without relabeling the published rout
 it('hands off the inferred terminal layover at an exclusive end', () => {
   const overlap = structuredClone(pack);
   const service = overlap.timetable.timetables[0];
-  service.patterns[0].layoverFrom = 140;
-  service.trips.push([0, 0, 25 * 3600 + 180, '']);
+  const [arrival] = service.patterns;
+  arrival.layoverFrom = 140;
+  overlap.calls.push({ ...overlap.calls[0], stops: [...overlap.calls[0].stops].reverse() });
+  service.patterns.push({ ...arrival, id: 'out', calls: 1, layoverFrom: undefined });
+  service.trips.push([1, 0, 25 * 3600 + 180, '']);
   const table = new BusTimetable(overlap);
   const end = Date.parse('2027-01-01T01:03:00-05:00');
   const first = 'marta:bus:trip:0-90000-20261231';
-  const second = 'marta:bus:trip:0-90180-20261231';
-  expect(table.at(new Date(end - 1), first).map(bus => bus.id)).toEqual([first]);
-  expect(table.at(new Date(end), first).map(bus => bus.id)).toEqual([second]);
-  expect(table.at(new Date(end + 1), first).map(bus => bus.id)).toEqual([second]);
+  const second = 'marta:bus:trip:1-90180-20261231';
+  const geometry = {
+    pose: (_lon: number, _lat: number, _heading: number, standing: boolean) =>
+      standing ? { x: 0, z: 0, a: 0 } : null,
+    overlaps: () => true,
+  };
+  const owners = (ms: number) => table.at(new Date(ms), undefined, undefined, geometry).map(bus => bus.id);
+  expect(owners(end - 40_001)).toEqual([first]);
+  expect(owners(end - 39_999)).toEqual([first]);
+  expect(owners(end - 1)).toEqual([first]);
+  expect(owners(end)).toEqual([second]);
+  expect(owners(end + 1)).toEqual([second]);
 });
 
 it('filters before building bus reports using the drawn bay and the priority trip', () => {
