@@ -357,6 +357,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   stormExpired?: () => boolean;
   /** Current live bus fixes from the shared feed, or null off the real present (City shows none). */
   buses?: () => BusState[] | null;
+  timetableBuses?: (ms: number, priority: string | undefined,
+    visible: (lon: number, lat: number, prioritized: boolean) => boolean) => BusState[] | null;
   busObservationNow?: () => number;
   beforeFrame?: (timestamp: number) => void;
   follow?: VehicleFollow;
@@ -3274,6 +3276,22 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let fps = 0;
   let lastFrame = performance.now();
   const project = makeProjector(manifest.origin);
+  const busSampleMs = 250;
+  const timetableReach = new THREE.Sphere(new THREE.Vector3(), 125);
+  let timetableFixes: BusState[] | null = null;
+  let nextBusSample = 0;
+  let busSamplePriority: string | undefined;
+  let lastBusClock: number | undefined;
+  let lastBusWall = 0;
+  const visibleTimetableBus = (lon: number, lat: number, prioritized: boolean) => {
+    const [x, z] = project(lon, lat);
+    if (prioritized && (mosaic?.unmountedAt(x, z) || openingStrip?.contains(x, z))) return true;
+    if (!buses.coversTimetablePoint(x, z)) return false;
+    if (prioritized) return true;
+    // Include the snap allowance, nearby shadows, and differences between orbit and road height.
+    timetableReach.center.set(x, targetY(x, z), z);
+    return trafficView.intersectsSphere(timetableReach);
+  };
   const driveStart = performance.now();
   let readTurnbacks: TurnbackReader | undefined;
   const citySupplement: CityTrainSupplement | undefined = __CITY_STRIP__ ? now => {
@@ -3512,17 +3530,37 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     buses.night.value = atm.dark;
     const busFollow = options.follow?.vehicle;
     const busPick = busFollow?.kind === 'bus' ? busFollow : options.selected?.();
-    const busFixes = options.buses?.() ?? null;
-    if (__CITY_STRIP__ && bridge && busFixes?.length) {
+    const busPriority = busPick?.kind === 'bus' ? busPick.id : undefined;
+    const liveBusFixes = options.buses?.() ?? null;
+    const timetableFleet = !liveBusFixes && !!options.timetableBuses;
+    const busWall = timetableFleet ? performance.now() : ts;
+    const sceneTime = options.clockMs();
+    // A scrub or clock reset publishes the new pose immediately. Normal playback
+    // draws from the sampled street poses between timetable ticks.
+    const clockJump = timetableFleet && lastBusClock !== undefined &&
+      Math.abs(sceneTime - lastBusClock - (busWall - lastBusWall) * (options.clockSpeed?.() ?? 1)) > 50;
+    const sampleBuses = timetableFleet && (ts >= nextBusSample || busPriority !== busSamplePriority || clockJump);
+    if (sampleBuses || (__CITY_STRIP__ && bridge && (liveBusFixes?.length || timetableFixes?.length))) {
       camera.updateMatrixWorld();
-      buses.view = trafficView.setFromProjectionMatrix(trafficViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      trafficView.setFromProjectionMatrix(trafficViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      if (__CITY_STRIP__ && bridge) buses.view = trafficView;
     }
+    if (sampleBuses) {
+      timetableFixes = options.timetableBuses!(sceneTime, busPriority, visibleTimetableBus);
+      nextBusSample = ts + busSampleMs;
+      busSamplePriority = busPriority;
+    } else if (!timetableFleet) {
+      timetableFixes = null;
+      nextBusSample = 0;
+    }
+    lastBusClock = timetableFleet ? sceneTime : undefined;
+    lastBusWall = busWall;
+    const busFixes = timetableFleet ? timetableFixes : liveBusFixes;
     buses.eye = camera.position;
-    const timetableFleet = !!busFixes?.[0]?.timetable;
-    buses.triangleLimit = __CITY_STRIP__ && bridge && low && timetableFleet
+    buses.triangleLimit = __CITY_STRIP__ && bridge && low && timetableFleet && busFixes?.length
       ? bridge.runtime.selection.lowStreetTriangles() : Infinity;
-    buses.update(busFixes, undefined, options.busObservationNow?.(),
-      busPick?.kind === 'bus' ? busPick.id : undefined);
+    buses.update(busFixes, ts, timetableFleet ? undefined : options.busObservationNow?.(), busPriority,
+      timetableFleet && !clockJump ? busSampleMs : 0, timetableFleet && !sampleBuses);
     timetableBusTriangles = timetableFleet ? buses.drawnTriangles() : 0;
     const states = options.trains(__CITY_STRIP__ && options.terminalTurnbacks ? citySupplement : undefined);
     // The followed vehicle, else the selected one (main.ts): its cars x-ray wherever hidden.
@@ -3558,7 +3596,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // Pair wall time with the simulation sample. The RAF timestamp predates
     // row work, which can otherwise look like a time seek at 30×.
     const followWall = options.follow?.active ? performance.now() : ts;
-    const sceneTime = options.clockMs();
     if (setRegalClock(sceneTime)) nightDirty = true; // applied next frame
     if (__CITY_STRIP__) bridge?.way?.advanceArmour(sceneTime);
     if (__CITY_STRIP__) bridge?.runtime.updateStreet(controls.target.x, controls.target.z, sceneTime, atm.dark);

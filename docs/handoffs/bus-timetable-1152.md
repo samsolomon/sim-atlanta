@@ -54,7 +54,7 @@ included in the bus update.
 | 17:00 | 122 | 0.280 / 0.400 ms | 0.138 / 0.200 ms | 0.291 / 0.400 ms |
 
 Timetable evaluation plus the bus update averaged 0.503 and 0.571 ms
-per frame, respectively. The update cadence remains every frame.
+per frame, respectively, before the sampling change below.
 
 The following West return figures were recorded earlier at `f094388fa`.
 The timetable runs mounted R16 at the West return pose `1000,-6400`.
@@ -75,7 +75,7 @@ parallel street could be matched perpendicular to the GTFS tangent.
 Timetable fixes now require a street within 60° of that tangent. The
 existing live guard and stationary bay placement keep their behavior. The follow-up check omitted the sideways snap and sampled all five berths again.
 
-The A16 baseline and candidate comparison is queued with the phone owner. Simultaneous live and
+The A16 repeat with the sampling change is queued with the phone owner. Simultaneous live and
 timetable fleets belong to PR 2.
 
 ## Live guard replay
@@ -130,3 +130,26 @@ MARTA's 2015 station area plan places the north loop at the Morosgo
 entrance around the traction-power building. The drawn approach grades
 are estimated from the R89 pavement and adjacent ground.
 [MARTA Lindbergh Center Phase II TOD Master Plan, p. 5-3](https://www.itsmarta.com/uploadedFiles/More/Transit_Oriented_Development/P38602%20Lindbergh%20Center%20Station%20-%20Phase%20II%20TOD%20Master%20Plan.pdf#page=50)
+
+## Timetable sampling
+
+City evaluates and snaps the timetable fleet every 250 ms. The schedule
+checks the trip position against the built roads and a padded camera
+frustum before constructing reports. The selected or followed trip can
+remain outside the camera frustum and request a known area that is still
+loading. Between samples the renderer glides accepted positions on the
+same street or across a connected seam. Clock jumps apply the new pose
+immediately. The live feed retains its existing update path.
+
+Desktop Chrome on Low measured 360 frames per camera and time with the
+R89 overlay, road pin `c6285d53`, and refreshed downtown, R16 and S1
+bakes. The timetable sampled about four times per second in each row.
+Snap calls are totals over each row. The combined time includes
+timetable evaluation, the view filter and the bus layer update.
+
+| Camera | Atlanta time | Drawn buses | Snap calls | Bus layer mean ms/frame | Combined mean ms/frame | Combined p95 ms/frame |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Lindbergh | 08:00 | 2 | 48 | 0.015 | 0.036 | 0.300 |
+| Lindbergh | 17:00 | 3 | 72 | 0.025 | 0.055 | 0.400 |
+| Midtown | 08:00 | 0 | 0 | 0.002 | 0.030 | 0.300 |
+| Midtown | 17:00 | 0 | 0 | 0.004 | 0.033 | 0.300 |

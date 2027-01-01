@@ -62,6 +62,7 @@ interface Shown {
   from: Snap;
   to: Snap;
   t0: number;
+  timetableGlideMs?: number;
   join?: { legs: { run: BusRun; line: Line; start: number; end: number }[]; length: number };
 }
 
@@ -139,6 +140,10 @@ export class CityBuses {
       inside(x-inset, z+inset) && inside(x+inset, z+inset));
   }
 
+  coversTimetablePoint(x: number, z: number) {
+    return this.covered(x, z, 4);
+  }
+
   /** Snap a fix within 25 m of an eligible street, keeping right of travel. */
   snap(b: BusState): Snap | null {
     this.snaps++;
@@ -195,22 +200,34 @@ export class CityBuses {
     return run.kind === 'bridge' ? this.opts.deckAt(x, z, run) : this.opts.groundAt(x, z, run);
   }
 
-  update(fixes: BusState[] | null, now = performance.now(), observationNow?: number, priority?: string) {
+  update(fixes: BusState[] | null, now = performance.now(), observationNow?: number, priority?: string,
+    timetableGlideMs = 0, reuseSample = false) {
     this.positions.length = 0;
-    if (!fixes) {
-      this.shown.clear();
-      this.rejected.clear();
-      this.pending.clear();
+    if (!reuseSample && (fixes?.length || this.shown.size || this.rejected.size || this.pending.size)) {
+      this.accept(fixes ?? [], now, observationNow, priority, timetableGlideMs);
+    }
+    if (!this.shown.size) {
       this.mesh.count = 0;
       return;
     }
+    this.draw(now, priority);
+  }
+
+  private accept(fixes: BusState[], now: number, observationNow: number | undefined, priority: string | undefined,
+    timetableGlideMs: number) {
     const seen = new Set<string>();
     for (const b of fixes) {
       if (b.timetable) {
         const pose = this.snap(b);
         if (pose) {
           seen.add(b.id);
-          this.shown.set(b.id, { id: b.id, report: b, at: 0, from: pose, to: pose, t0: now });
+          const prev = this.shown.get(b.id);
+          const cur = timetableGlideMs && prev?.report.timetable ? this.lerp(prev, now) : undefined;
+          const join = cur && this.crossesJoin(cur, pose) ? this.joinedStreet(cur, pose) : undefined;
+          const glide = cur && cur.run === pose.run && Math.hypot(pose.x - cur.x, pose.z - cur.z) < MAX_GLIDE_M &&
+            chordOnRun(cur, pose, pose.run);
+          this.shown.set(b.id, { id: b.id, report: b, at: 0, from: join || glide ? cur! : pose, to: pose,
+            t0: now, timetableGlideMs, join });
         } else if (b.id === priority) {
           const prev = this.shown.get(b.id);
           const [x, z] = this.project(b.position.value.lon, b.position.value.lat);
@@ -258,9 +275,14 @@ export class CityBuses {
       this.shown.set(b.id, { id: b.id, report: b, at, from: join || glide ? cur! : p, to: p, t0: now, join });
     }
     for (const id of this.shown.keys()) if (!seen.has(id)) this.shown.delete(id);
-    const live = new Set(fixes.map(b => b.id));
-    for (const id of this.rejected.keys()) if (!live.has(id)) this.rejected.delete(id);
-    for (const id of this.pending.keys()) if (!live.has(id)) this.pending.delete(id);
+    if (this.rejected.size || this.pending.size) {
+      const live = new Set(fixes.map(b => b.id));
+      for (const id of this.rejected.keys()) if (!live.has(id)) this.rejected.delete(id);
+      for (const id of this.pending.keys()) if (!live.has(id)) this.pending.delete(id);
+    }
+  }
+
+  private draw(now: number, priority: string | undefined) {
     let i = 0;
     const candidates = [];
     const eye = this.eye;
@@ -362,7 +384,9 @@ export class CityBuses {
   }
 
   private lerp(s: Shown, now: number): Snap {
-    const e = smooth(Math.min(1, (now - s.t0) / GLIDE_MS));
+    if (s.from === s.to) return s.to;
+    const fraction = Math.min(1, (now - s.t0) / (s.timetableGlideMs || GLIDE_MS));
+    const e = s.timetableGlideMs ? fraction : smooth(fraction);
     if (e === 1) return s.to;
     if (e === 0) return s.from;
     if (s.join) {

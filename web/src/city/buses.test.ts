@@ -60,6 +60,23 @@ describe('CityBuses', () => {
     expect(b.positions.map(p => p.id)).toEqual(['live']);
   });
 
+  it('glides timetable buses between samples without snapping them each frame', () => {
+    const b = make();
+    const sample = (x: number) => ({ ...fix('trip', x, 0, t, 90), at: null, timetable: {} });
+    b.update([sample(0)], 1000, undefined, 'trip', 250);
+    b.update([sample(10)], 1250, undefined, 'trip', 250);
+    expect(b.positions[0].x).toBeCloseTo(0);
+    b.update(null, 1375, undefined, 'trip', 250, true);
+    expect(b.positions[0].x).toBeCloseTo(5);
+    expect(b.snaps).toBe(2);
+    b.update(null, 1500, undefined, 'trip', 250, true);
+    expect(b.positions[0].x).toBeCloseTo(10);
+    b.update([], 1501, undefined, 'trip', 250);
+    expect(b.positions).toEqual([]);
+    expect(b.mesh.count).toBe(0);
+    b.dispose();
+  });
+
   it('omits a timetable sample when the only nearby street is perpendicular to the trip', () => {
     const run: TransportRun = { kind: 'ground', cls: 'primary', pts: [[-100, 0], [100, 0]] };
     const b = new CityBuses({ runs: [run], groundAt, deckAt, origin: { lon: 0, lat: 0 }, bounds });

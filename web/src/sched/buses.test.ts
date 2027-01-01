@@ -62,3 +62,17 @@ it('retains the selected or followed trip when two published calls share a bay',
   expect(table.at(at).map(bus => bus.id)).toEqual([first]);
   expect(table.at(at, second).map(bus => bus.id)).toEqual([second]);
 });
+
+it('filters before building bus reports using the drawn bay and the priority trip', () => {
+  const table = new BusTimetable(pack);
+  const date = new Date('2027-01-01T01:02:30-05:00');
+  const id = 'marta:bus:trip:0-90000-20261231';
+  const seen: Array<[number, number, boolean]> = [];
+  const visible = (lon: number, lat: number, priority: boolean) => {
+    seen.push([lon, lat, priority]);
+    return priority;
+  };
+  expect(table.at(date, undefined, visible)).toEqual([]);
+  expect(table.at(date, id, visible).map(bus => bus.id)).toEqual([id]);
+  expect(seen).toEqual([[-84.36947, 33.82351, false], [-84.36947, 33.82351, true]]);
+});

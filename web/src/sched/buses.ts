@@ -11,6 +11,8 @@ export interface BusTimetablePack {
   timetable: Omit<TimetableFile, 'timetables'> & { timetables: BusTable[] };
 }
 
+const isBay = (name: string) => /LINDBERGH CENTER STATION\s*-\s*BAY\s+[A-Z]$/i.test(name);
+
 export class BusTimetable {
   private readonly schedule: Schedule;
 
@@ -31,11 +33,15 @@ export class BusTimetable {
     return this.schedule.projectionsAt(date).length > 0;
   }
 
-  at(date: Date, priority?: string | null): BusState[] {
+  at(date: Date, priority?: string | null, visible?: (lon: number, lat: number, prioritized: boolean) => boolean): BusState[] {
     const buses: BusState[] = [];
     const occupiedBays = new Set<string>();
-    const trips = this.schedule.trainsAt(date);
     const busId = (id: string) => id.replace('marta-bus:trip:', 'marta:bus:trip:');
+    const trips = this.schedule.trainsAt(date, undefined, visible && ((lon, lat, stopId, id) => {
+      const stop = stopId ? this.schedule.stops.get(stopId) : undefined;
+      const bay = stop && isBay(stop.name) ? stop : undefined;
+      return visible(bay?.lon ?? lon, bay?.lat ?? lat, busId(id) === priority);
+    }));
     const berthPriority = (trip: typeof trips[number]) =>
       busId(trip.id) === priority ? -1 : Number(!!trip.inferredLayover);
     trips.sort((a, b) => berthPriority(a) - berthPriority(b));
@@ -45,7 +51,7 @@ export class BusTimetable {
       const next = trip.nextStop ? this.schedule.stops.get(trip.nextStop) : undefined;
       const stopName = next?.name.replace(/\s*-\s*BAY\s+[A-Z]$/i, '')
         .replace(/^LINDBERGH CENTER STATION$/i, 'Lindbergh Center Station');
-      const stopPosition = stop && /LINDBERGH CENTER STATION\s*-\s*BAY\s+[A-Z]$/i.test(stop.name) ? stop : undefined;
+      const stopPosition = stop && isBay(stop.name) ? stop : undefined;
       if (stopPosition) {
         if (occupiedBays.has(stopPosition.id)) continue;
         occupiedBays.add(stopPosition.id);

@@ -284,7 +284,7 @@ export class Schedule {
 
   /** Every train the timetables say should be on the line at `date`. Past a feed's end its
    * trips repeat the last published week and carry the `inferred` tier, never `scheduled`. */
-  trainsAt(date: Date, feed?: string): TrainState[] {
+  trainsAt(date: Date, feed?: string, include?: (lon: number, lat: number, stop: string | undefined, id: string) => boolean): TrainState[] {
     const out: TrainState[] = [];
     for (const t of this.tables) {
       if (feed && t.feed !== feed) continue;
@@ -308,8 +308,11 @@ export class Schedule {
           if (!geom || !route) continue;
           const { s, nextStop, atStop } = distanceAt(p, elapsed);
           const pt = pointAt(geom, s);
+          const id = `${t.feed}:trip:${pi}-${start}-${day.ymd}`;
+          const scheduledStop = atStop === undefined ? undefined : p.stops[atStop];
+          if (include && !include(pt.lon, pt.lat, scheduledStop, id)) continue;
           out.push({
-            id: `${t.feed}:trip:${pi}-${start}-${day.ymd}`,
+            id,
             routeId: route.id,
             pathId: p.pathId,
             s: { value: s, tier: projected ? 'inferred' : 'scheduled', source: t.source, asOf: t.asOf },
@@ -320,7 +323,7 @@ export class Schedule {
             vehicleType: route.vehicleType,
             headsign: p.headsign,
             nextStop: p.stops[nextStop],
-            scheduledStop: atStop === undefined ? undefined : p.stops[atStop],
+            scheduledStop,
             ...(p.layoverFrom != null && elapsed > p.layoverFrom ? { inferredLayover: true } : {}),
             label: short || undefined,
             ...(projected ? { projectedFrom: t.projection } : {}),

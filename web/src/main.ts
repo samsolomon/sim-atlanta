@@ -867,11 +867,10 @@ async function openCity() {
       // A chosen Storm never expires; a live one only lasts as long as the card would show it.
       stormExpired: () => sceneConditions.storm === undefined && override?.storm === undefined && !weatherFresh(shell.weather()),
       // The Map's bus poll keeps running under City; City only reads the shared fixes.
-      buses: () => {
-        if (clock.isRealTime() && !buses.timetableFallback()) return buses.current();
+      buses: () => clock.isRealTime() && !buses.timetableFallback() ? buses.current() : null,
+      timetableBuses: (ms, priority, visible) => {
         loadBusTimetable();
-        const busFollow = follow?.vehicle;
-        return busTimetable?.at(clock.now(), busFollow?.kind === 'bus' ? busFollow.id : selectedBus) ?? null;
+        return busTimetable?.at(new Date(ms), priority, visible) ?? null;
       },
       busObservationNow: () => buses.observationNow(),
       follow,
