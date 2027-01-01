@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import candidate from './candidate.config';
 
@@ -7,7 +8,8 @@ export default defineConfig(env=>{
   if (env.mode!=='camera-test' || process.env.CITY_STRIP_ROAD!=='1')
     throw Error('Modelled streets need a marked camera-test strip');
   const base=candidate(env);
-  return {...base,plugins:[...base.plugins!,{
+  const path=process.env.PEACHTREE_STUDY;
+  return {...base,define:{...base.define,__PEACHTREE__:path ? readFileSync(path,'utf8') : '{}'},plugins:[...base.plugins!,{
     name:'lenox-road-study', enforce:'pre',
     transform(code,id) {
       function edit(anchor:string, text:string) {
@@ -25,7 +27,12 @@ export default defineConfig(env=>{
         this.way?.approachDetail(mask,`);
         edit('this.runtime.railAreas.size ? [x,z] : undefined);',
           'this.runtime.railAreas.size ? [x,z] : undefined, this.runtime.detail, Math.round(this.night.value*8)/8);');
-        return code;
+        const hook='railDetail(x: number, z: number, distance: number) {';
+        edit(hook,'private streets=new PeachtreeStudy();\n  '+hook+
+          '\n    this.streets.update(this.runtime,this.way?.mesh,Math.round(this.night.value*8)/8);');
+        edit('this.way?.releaseApproach();','this.streets.clear(); this.way?.releaseApproach();');
+        edit('this.runtime.dispose();','this.streets.clear(); this.runtime.dispose();');
+        return "import { PeachtreeStudy } from '../../../scripts/tiles/peachtree-study';\n"+code;
       }
       if (!id.endsWith('/city/tiles/north-way.ts')) return;
       // Reuse the approach admission, typed arrays, material, draw, swaps

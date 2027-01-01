@@ -1,0 +1,124 @@
+"""Build a camera-only Peachtree sample from the reserved Overture roads."""
+import base64
+import json
+import math
+import struct
+import sys
+from pathlib import Path
+
+import shapely as sh
+from shapely.ops import substring
+
+
+def features(source):
+    scale = math.radians(1)*6371008.8
+    for feature in source['features']:
+        line = sh.LineString([(round((x+84.3916)*scale*math.cos(math.radians(33.7539)), 2),
+                               round((33.7539-z)*scale, 2))
+                              for x, z in feature['geometry']['coordinates']])
+        yield feature['properties'], line
+
+
+def network(rows):
+    spine = sh.union_all([line for p, line in rows if (p['name'] or '').startswith('Peachtree Road')
+                          and sh.box(1865, -10760, 2742, -9978).covers(line)])
+    if spine.length < 2000:
+        raise ValueError('Missing divided Peachtree axes')
+    for p, line in rows:
+        name, kind = p['name'] or '', p['class']
+        # Whole source links. Include the opposite carriageways and both
+        # returns beyond each terminal junction, through the next junction.
+        if kind not in WIDTH:
+            continue
+        if not (line.distance(spine) < 3 or
+                name.startswith('Peachtree Road') and sh.box(1611, -10884, 2842, -9786).covers(line) or
+                name.startswith('Lenox Road') and sh.box(2430, -10992, 2981, -10319).covers(line) or
+                name.startswith('Piedmont Road') and sh.box(1781, -10193, 1949, -9802).covers(line)):
+            continue
+        print(p['id'][:8], kind, name, round(line.length), p['road_flags'] or '')
+        start = 0
+        for rule in p['road_flags'] or []:
+            if 'is_tunnel' in rule['values']:
+                a, b = rule.get('between') or [0, 1]
+                if a > start:
+                    yield kind, substring(line, start, a, normalized=True)
+                start = b
+        if start < 1:
+            yield kind, substring(line, start, 1, normalized=True)
+
+
+WIDTH = dict(primary=13, secondary=11, tertiary=9, residential=7, unclassified=7, service=5, trunk=14)
+
+
+def layers(rows):
+    streets, walks, lines, crossings = [], [], [], []
+    for kind, line in network(rows):
+        r = WIDTH[kind]/2
+        streets.append(line.buffer(r, cap_style='flat', quad_segs=3))
+        if kind != 'service':
+            walks.append(line.buffer(r+2.4, cap_style='flat', quad_segs=3))
+        if r >= 5 and line.length > 30:
+            for i in range(11, int(line.length)-12, 10):
+                dash = substring(line, i, i+3.5)
+                for offset in ([-r/3, r/3] if r > 6 else [0]):
+                    lines.append(dash.offset_curve(offset).buffer(.115, cap_style='flat'))
+    # The existing deck and arm packet already owns this portion of Peachtree.
+    deck = sh.box(2150, -10510, 2325, -10302)
+    road = sh.union_all(streets).difference(deck)
+    walk = sh.union_all(walks).difference(deck).difference(road)
+    for p, line in rows:
+        if p['subclass'] != 'crosswalk' or not line.intersects(road):
+            continue
+        for i in range(1, int(line.length)):
+            crossings.append(substring(line, i-.21, i+.21).buffer(1.2, cap_style='flat'))
+    marks = sh.union_all(lines + crossings).intersection(road)
+    return [sh.set_precision(g, .02) for g in (road, walk, marks)]
+
+
+def packet(shapes, left, top):
+    # Clip to each drawn 5 m triangle before triangulation. Local 2 cm
+    # coordinates share the exact diagonal across independently packed leaves.
+    vertices, indices = {}, []
+
+    def vertex(point, layer):
+        x, z = point
+        return vertices.setdefault((round((x-left)*50), round((z-top)*50), layer), len(vertices))
+
+    for x in range(left, left+800, 50):
+        for z in range(top, top+800, 50):
+            box = sh.box(x, z, x+50, z+50)
+            if not any(g.intersects(box) for g in shapes):
+                continue
+            cells = []
+            for a in range(x, x+50, 5):
+                for b in range(z, z+50, 5):
+                    cells.extend([[(a,b), (a,b+5), (a+5,b+5)], [(a,b), (a+5,b+5), (a+5,b)]])
+            grid = sh.polygons(cells)
+            for layer, shape in enumerate(shapes):
+                part = shape.intersection(box)
+                if part.is_empty:
+                    continue
+                faces = sh.constrained_delaunay_triangles(sh.intersection(grid, part, grid_size=.02))
+                for face in sh.orient_polygons(sh.get_parts(faces), exterior_cw=True):
+                    indices.extend(vertex(p, layer) for p in list(face.exterior.coords)[:3])
+            # Only original walk rims get faces. No kerb across a leaf split.
+            for edge in sh.get_parts(sh.intersection(grid, shapes[1].boundary.intersection(box))):
+                if edge.geom_type != 'LineString':
+                    continue
+                for a, b in zip(edge.coords, list(edge.coords)[1:]):
+                    u, v, w, t = vertex(a, 1), vertex(b, 1), vertex(b, 3), vertex(a, 3)
+                    if u != v:
+                        indices.extend([u, v, w, u, w, t])
+    raw = b''.join(struct.pack('<HHB', *p) for p in vertices)
+    raw += struct.pack(f'<{len(indices)}H', *indices)
+    return dict(left=left, top=top, count=len(vertices), triangles=len(indices)//3,
+                data=base64.b64encode(raw).decode('ascii'))
+
+
+if __name__ == '__main__':
+    shapes = layers(list(features(json.loads(Path(sys.argv[1]).read_text()))))
+    for shape in shapes:
+        sh.prepare(shape)
+    packs = {f'0/{i}/{j}': packet(shapes, 1400+800*(i-40), -11300+800*(j-26))
+             for i in (40, 41) for j in (26, 27)}
+    Path(sys.argv[2]).write_text(json.dumps(packs))

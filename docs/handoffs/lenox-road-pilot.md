@@ -8,9 +8,9 @@ Overture 2026-11-18.0 identifies two crosswalks at Lenox and East Paces Ferry. E
 
 Use R86 marked strip c6285d53 and matching baked app data. Build web Vite with `--config scripts/tiles/modelled-roads.config.ts --mode camera-test` and `CITY_STRIP_ROAD=1`. Serve with its matching strip. Compare High with and without `&modelledRoads=1` by day and night at `3053,-10193,20,40,150`, `3089,-10127,-65,55,150`, `3096,-10068,5,42,150` and `3093,-9974,12,40,150`. Low keeps paint.
 
-The study reuses the rail approach draw and gate. Both leaves must be sharp. The lamp estimate samples the baked pool alpha and compensates for the midnight hemisphere at vertices. Twilight, shadows, the perimeter of the pilot and the 1,200 m removal need separate release checks. Use the base street paint if capacity is refused.
+The study reuses the rail approach draw and gate. Both leaves must be sharp. The lamp estimate samples the baked pool alpha and compensates for the midnight hemisphere at vertices. Twilight, shadows, the perimeter of the pilot and the final sharp-leaf removal need separate release checks. Use the base street paint if capacity is refused.
 
-Picture pass at 7389d1d36. The network adds 20,619 triangles and 5,652,210 charged bytes including two saved sheet crops. The busiest sampled local reservation was 1,196,501 triangles with 159 draws. Four swaps held 95 programs. The lamp pool is more angular at the kerb than on paint. A faint path trace remains west of the junction. Under pressure the shared ticket can drop rail detail along with the road, so separate admission before any visitor rollout. Next review the connected pictures with Sam, including the visible removal at 1,200 m.
+Picture pass at 7389d1d36. The network adds 20,619 triangles and 5,652,210 charged bytes including two saved sheet crops. The busiest sampled local reservation was 1,196,501 triangles with 159 draws. Four swaps held 95 programs. The lamp pool is more angular at the kerb than on paint. A faint path trace remains west of the junction. Under pressure the shared ticket can drop rail detail along with the road, so separate admission before any visitor rollout. Next review the connected pictures with Sam, after correcting the original 1,200 m switch.
 
 ## Block inventory • second picture pass
 
@@ -35,14 +35,14 @@ Inventory by unique segment ID prefix. The block follows the modelled arms, incl
 |Oak Valley crossing|997f5f 4ab715|Model the East Paces crossing. Omit the second crossing across the outside road at the built edge.|
 |East Paces walks|3db694 d66aa2 2b10ab|Fold the parallel walk and Path 400 into the two raised walks. Omit the separate cycle tread.|
 |Oak outer walks|053f99 de5db6 e3edff 802170 8a12d9 2a2319|Omit outer returns and under-station footpaths from the mesh. Clear pale tails by the station.|
-|Service underpass|08daf2 c0a1be|Show the painted curved link with two dropped kerbs for comparison. Omit the parallel straight chord from the mesh. See level conflict below.|
+|Service underpass|08daf2 c0a1be|Keep both surface approaches up to the portals. Omit the buried link and duplicate chord, with continuous kerbs above.|
 |Hood|dbd3f5 b96921 7a724c 3781e5|Model both street walks into the existing hood. Omit the duplicate station footpath spurs and clean the grass.|
 |Bend|7dcb28 99b360 69c568 3c3d28|Model both driveway mouths with the walk between. Omit separate crossing bars on the short driveway aprons.|
 |Ferncliff|c0ffbd 9a33be 9b3c83 3168b4|Four modelled crossings.|
 |Ferncliff returns|c2439a b77247 1611ac 1d3764 577482|Fold walks into kerbs within the block. Omit the outer court loop footpath.|
 |Ferncliff access|d8a29c a37baa 43a0cc d3cddb 49f83f|Model the east drive and west access with its loop. Omit the path leading away from the west entrance.|
 
-**Level conflict.** The paint shows a drive crossing just southeast of the signal. Overture 08daf240-f80d-4fce-8426-34a670f0d880 assigns level −1 and is_tunnel to fractions 0.383066159–0.604709871, between (3026.54, −10150.37) and (3085.12, −10187.26). The requested surface treatment is an illustrative comparison only. Confirm the level before any visitor release. No route, lane or signal data changes.
+**Southeast level check.** The paint shows a drive crossing just southeast of the signal. Overture 08daf240-f80d-4fce-8426-34a670f0d880 assigns level −1 and is_tunnel to fractions 0.383066159–0.604709871, between (3026.54, −10150.37) and (3085.12, −10187.26). The October 2025 aerial linked above shows pavement without a surface crossing. Leave the 69.2 m portal-to-portal chord underground. The north camera and a regression test check that the road above has no dropped kerbs here. No route, lane or signal data changes.
 
 ## Block pass at ad0e8edaa
 
@@ -55,4 +55,4 @@ At 14:00 and 22:00, also check west `2951,-10130,5,35,150`, Oak `3160,-10255,5,3
 |Far tops, indexed estimate|16,401|0.88|3.38|128.46|
 |Both resident at handover|39,810|4.23|6.72|131.81|
 
-The full local peak was 1,199,291 of 5.5 million triangles. Far uses one draw and the same widths. The graded daytime tops have 17,255 unique position, normal and paint combinations. Price two copies of 21 bytes per vertex and six per face. The crops add 2,618,700 bytes to either version. A diagnostic at 1,190 m suppressed the kerbs and markings in the same full buffers. The silhouette held but the daytime stripes visibly disappeared. Reject the hard switch. Keep the surface continuous, ease out only the markings as they become subpixel and verify the handover on both sides with the real far ground. No visitor release until Sam reviews the connected Buckhead block. Next is Peachtree at Piedmont through Lenox.
+In the previous comparison the full local peak was 1,199,291 of 5.5 million triangles. Far uses one draw and the same widths. The graded daytime tops have 17,255 unique position, normal and paint combinations. Price two copies of 21 bytes per vertex and six per face. The crops add 2,618,700 bytes to either version. A diagnostic at 1,190 m suppressed the kerbs and markings in the same full buffers. The silhouette held but the daytime stripes visibly disappeared. Reject the hard switch. At df3075f44 the full road and its marks stay while both sharp leaves are resident. At the north camera (3053, −10193, 20°, 40°) the addition stayed at 23,269 triangles at 1,190, 1,199, 1,200, 1,201, 1,210 and 1,450 m at 14:00 and 22:00. Rail detail still retires independently. Check the eventual return to paint when sharp leaves unload separately. No visitor release until Sam reviews the connected Buckhead block. Next is Peachtree at Piedmont through Lenox.
