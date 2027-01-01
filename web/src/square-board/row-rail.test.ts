@@ -105,15 +105,15 @@ it('renders a profiled bridge at the same height on both sides of a clipped seam
 });
 
 it('fades only clipped Norcross yard legs, preserving the turnout and both directions', () => {
-  const draw = (id:string, reverse=false) => {
+  const draw = (id:number, reverse=false) => {
     const b = new Builder();
     const pts: [number,number][] = [[1411.7,-6500],[1407.77,-6491.26],[1393.4,-6457.41]];
-    runSync(drawRowRailGround(b,[{id:'osm:way:'+id,pts:reverse?pts.reverse():pts}],()=>0,false,new Map()));
+    runSync(drawRowRailGround(b,[{id:`osm:way:${id}`,pts:reverse?pts.reverse():pts}],()=>0,false,new Map()));
     return b;
   };
   for (const reverse of [true,false]) {
-    const control=draw('874902980',reverse);
-    for (const id of ['874902967','874902978','874902979','886365920']) {
+    const control=draw(874902980,reverse);
+    for (const id of [874902967,874902978,874902979,886365920]) {
       const b=draw(id,reverse);
       expect(b.pos).toEqual(control.pos);
       expect(b.col).not.toEqual(control.col);
