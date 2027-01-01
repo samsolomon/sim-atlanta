@@ -10,7 +10,7 @@ import { Driver, type Crossing } from './driver';
 import { nearest, StripRuntime, type Pin, type Row } from './runtime';
 import { cost, sum, type Cost, type Tier } from './selection';
 import { fingerprint, type Backing, type Box, type Look, type Ref } from './packets';
-import { paintCover, type CoverStyle } from './paint';
+import { paintCover, repaintCoverGround, validateCoverStyle, type CoverStyle } from './paint';
 import { decodePlaceholder, eastPlaceholderFile, southPlaceholderFile } from '../placeholder-data';
 import { packing, paintChild } from './atlas';
 import { checkRailTerrain } from './north-track';
@@ -116,7 +116,52 @@ export class Bridge implements StripHost {
   private painting = new Set<Backing>();
   private look?: Look;
   paintFailed?: () => void;
-  private repaint = new Map<string, () => void>();
+  private covers = new Map<string, {
+    full: () => void;
+    validate: (style: CoverStyle) => void;
+    ground: (weather: readonly [number, number]) => Generator<void>;
+    version: number;
+    stylePending: boolean;
+  }>();
+  private coverWeather: readonly [number, number] = [0, 0];
+  private coverVersion = 0;
+  private sweptCoverVersion = 0;
+  private coverWork?: Generator<void>;
+
+  private *repaintCovers(version: number) {
+    for (const cover of this.covers.values()) {
+      const current = this.coverVersion;
+      if (cover.stylePending) {
+        cover.stylePending = false;
+        cover.full();
+        cover.version = current;
+        yield;
+      } else if (cover.version !== current) {
+        yield* cover.ground(this.coverWeather);
+        cover.version = current;
+      }
+    }
+    this.sweptCoverVersion = version;
+  }
+
+  setCoverWeather(dormant: number, snow: number) {
+    // Dust eases every frame. Changes smaller than one 64th do not need a repaint.
+    const dust = Math.round(snow * 64) / 64;
+    if (dormant !== this.coverWeather[0] || dust !== this.coverWeather[1]) {
+      this.coverWeather = [dormant, dust];
+      this.coverVersion++;
+    }
+    if ((!this.coverWork && this.sweptCoverVersion === this.coverVersion) || !this.covers.size) return;
+    this.coverWork ??= this.repaintCovers(this.coverVersion);
+    const start = performance.now();
+    do {
+      if (this.coverWork.next().done) {
+        this.coverWork = undefined;
+        break;
+      }
+    } while (performance.now() - start < 1);
+    trace?.('cover-weather-slice', performance.now() - start);
+  }
   async decode(file: string, bytes: ArrayBuffer) {
     const group = file === eastPlaceholderFile ? 'east' : file === southPlaceholderFile ? 'south' : 'board';
     const areas = decodePlaceholder(bytes);
@@ -135,10 +180,17 @@ export class Bridge implements StripHost {
     try {
       const styles = await this.runtime.styles(group,source,this.life.signal,this.look);
       if (this.life.signal.aborted) return;
-      for (const [id,s] of Object.entries(styles)) {
+      const entries = Object.entries(styles);
+      // Report malformed styles through the normally retryable async path before painting in a frame.
+      for (const [id, style] of entries) this.covers.get(id)?.validate(style);
+      for (const [id,s] of entries) {
         this.styles.set(id,s);
-        this.repaint.get(id)?.();
-        this.repaint.delete(id);
+        const cover = this.covers.get(id);
+        if (cover) {
+          // A style can replace the inputs while the weather iterator is between chunks.
+          cover.stylePending = true;
+          this.coverWork = this.repaintCovers(this.coverVersion);
+        }
       }
       this.files.delete(group);
     } catch {
@@ -149,10 +201,27 @@ export class Bridge implements StripHost {
       normals: boolean) {
     const id = area.area.id;
     const walls = { area: area.area, ringN: area.ringN, y: area.y };
-    const apply = () => paintCover(geometry,walls,normals,this.styles.get(id));
-    apply();
-    // Downtown is built locally from far boxes and has no pending file style.
-    if (id !== 'downtown' && !this.styles.has(id)) this.repaint.set(id,apply);
+    const cover = {
+      full: () => paintCover(geometry, walls, normals, this.styles.get(id), this.coverWeather),
+      validate: (style: CoverStyle) => validateCoverStyle(walls, style),
+      ground: (weather: readonly [number, number]) => repaintCoverGround(geometry, walls, normals, this.styles.get(id), weather),
+      version: this.coverVersion,
+      stylePending: false,
+    };
+    cover.full();
+    if (!walls.area.ground.cols || !walls.area.ground.rows) {
+      // Styles also colour building masses, including covers without ground.
+      if (id !== 'downtown' && !this.styles.has(id)) this.covers.set(id, cover);
+      else return;
+    } else this.covers.set(id, cover);
+    const drop = () => {
+      if (this.covers.get(id) === cover) {
+        this.covers.delete(id);
+        if (this.coverWork) this.coverWork = this.repaintCovers(this.coverVersion);
+      }
+      geometry.removeEventListener('dispose', drop);
+    };
+    geometry.addEventListener('dispose', drop);
   }
   way?: ReturnType<typeof northWay>;
   private landmarks: StripLandmark[] = [];
@@ -409,6 +478,8 @@ export class Bridge implements StripHost {
   dispose() {
     this.desired = undefined;
     this.life.abort();
+    this.covers.clear();
+    this.coverWork = undefined;
     this.cancel();
     this.disposeStations();
     this.way?.dispose();

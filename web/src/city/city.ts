@@ -3245,6 +3245,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     wx.rain += (atm.rain - wx.rain) * ease;
     wx.snow += (atm.snow - wx.snow) * ease;
     dusting.value = wx.snow < .001 ? 0 : wx.snow;
+    if (__CITY_STRIP__) bridge?.setCoverWeather(dormancy.value, dusting.value);
     wx.fog += (atm.fog - wx.fog) * ease;
     const cl = wx.cloud;
     // Cloud dims and greys the clear-sky lights (cloud-veil.ts).
@@ -4147,6 +4148,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // build), so the opening's white still holds it.
   const attachPlaceholder = (loaded: Awaited<typeof placeholderLoad>, late: boolean) => {
     if (!loaded || options.signal?.aborted || cityDisposed) { placeholderSettled(); return; }
+    if (__CITY_STRIP__ && bridge && !late) {
+      const day = sceneryDay(local(new Date(options.clockMs())).doy);
+      bridge.setCoverWeather(dormancyAt(day), dusting.value);
+    }
     const p = placeholder = loaded.m.createPlaceholder(loaded.data, {
       ...(__CITY_STRIP__ && bridge ? { bridge } : {}),
       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
