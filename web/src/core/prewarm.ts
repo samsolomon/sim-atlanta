@@ -65,7 +65,10 @@ export interface Prewarmer {
   dispose(): void;
 }
 
-export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, textureType: THREE.TextureDataType): Prewarmer {
+export function createPrewarmer(
+  renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, textureType: THREE.TextureDataType,
+  canDrawDepth = () => true,
+): Prewarmer {
   const props = (renderer as unknown as { properties: Props }).properties;
   const target = new THREE.WebGLRenderTarget(4, 4, { type: textureType });
   const cam = camera.clone();
@@ -184,12 +187,12 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   }
   /** The casting lights, found by the last scan. */
   let casters: THREE.DirectionalLight[] = [];
-  /** Every casting light has a shadow map (a light whose shadows have never drawn has none yet: its
-   * depth draws wait, and don't count as pending meanwhile). */
-  const lightsReady = () => casters.every(l => !!l.shadow.map);
+  /** Defer depth draws until the renderer can submit them and the casting lights have maps.
+   * Keep the queue intact while depth rendering is gated. */
+  const depthReady = () => canDrawDepth() && casters.every(l => !!l.shadow.map);
 
   return {
-    get pending() { return queue.length + uploads.length + aheads.length + (lightsReady() ? depthQueue.length : 0); },
+    get pending() { return queue.length + uploads.length + aheads.length + (depthReady() ? depthQueue.length : 0); },
     scan() {
       const seen = new Set<THREE.Material>();
       queue = [];
@@ -241,7 +244,7 @@ export function createPrewarmer(renderer: THREE.WebGLRenderer, scene: THREE.Scen
       if (batch.length) { draw(batch); return batch.length; }
       // Then the depth programs, once nothing else waits, and only once every casting light has its
       // shadow map: the swap needs one to stand in for, or the pass would allocate and fill the real one.
-      if (depthQueue.length && !lightsReady()) return 0;
+      if (depthQueue.length && !depthReady()) return 0;
       while (depthQueue.length && batch.length < maxObjects) {
         const o = depthQueue.shift()!;
         const k = depthKey(o);

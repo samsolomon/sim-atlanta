@@ -4076,7 +4076,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // time once colour shows, so a clock or weather change never stalls on a first-use shader compile.
   // Waits for the reveal: the white model swaps materials while it holds. ?perf&prewarm=0 for an A/B.
   if (!perfOverrides.prewarmOff) {
-    prewarmer = createPrewarmer(renderer, scene, camera, sceneTarget.texture.type);
+    prewarmer = createPrewarmer(renderer, scene, camera, sceneTarget.texture.type, () => sun.intensity !== 0);
     perf.setPrewarmPending(() => prewarmer?.pending ?? 0);
     const rescan = () => { if (colourShown && !options.signal?.aborted) prewarmer?.scan(); };
     requestPrewarm = () => setTimeout(rescan, 500);
