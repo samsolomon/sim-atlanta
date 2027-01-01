@@ -25,6 +25,19 @@ describe('strip lamps and signals', () => {
     expect(Math.max(0, densest - STREET_CAPS[tier].lamps)).toBe(0);
   });
 
+  it('stands a seated lamp at its seat, not on the terrain under it', () => {
+    // The Lenox bank lamp: the cut terrain below is far under the bank it stands on.
+    const lamp: StreetSpots = { lamps: [[1984.5, -10939.3, 95, -30.59]], signals: [] };
+    const cut = new Map([['a', { groundAt: () => -46 }]]);
+    const street = new StreetLamps('high', new MeshLambertMaterial(), cut, lamp);
+    street.update(1984.5, -10939.3, 0);
+    const p = street.mesh.geometry.attributes.position, count = street.mesh.geometry.drawRange.count;
+    const index = street.mesh.geometry.index!;
+    const lowest = Math.min(...Array.from({ length: count }, (_, i) => p.getY(index.getX(i))));
+    expect(lowest).toBeCloseTo(-30.59, 0);
+    street.dispose();
+  });
+
   it('holds the triangle caps in one draw', () => {
     // 280 lamps of 20 triangles and 33 heads of 24 on Low; 545 of 22 and 100 of 24 on High.
     expect(streetLampCapacity('low').triangles).toBe(280 * 20 + 33 * 24);

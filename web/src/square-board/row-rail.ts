@@ -61,6 +61,18 @@ export function modelledLegacyRail(legacy: TransportRun[], tracks: readonly Trac
     ? { ...run, replaced: true } : run);
 }
 
+// These four R16 legs have no strip-side model. Blend into the verge
+// within the last eight metres, north of the turnout at z -6491.26.
+const yardEnds = new Set(['osm:way:874902967', 'osm:way:874902978', 'osm:way:874902979', 'osm:way:886365920']);
+function fadeYardEnd(builder: Builder, start: number) {
+  const verge = [.56, .54, .32]; // linear RGB
+  for (let i = start; i < builder.pos.length; i += 3) {
+    const fade = Math.min(1, (-6492 - builder.pos[i + 2]) / 8);
+    if (fade <= 0) continue;
+    for (let c = 0; c < 3; c++) builder.col[i+c] += fade * (verge[c] - builder.col[i+c]);
+  }
+}
+
 export function* drawRowRailGround(builder: Builder, tracks: readonly TrackSource[],
   groundAt: (x: number, z: number) => number | null, high: boolean,
   positioned: RowTrackIndex, bounds?: VData['bounds'], joinsFor?: (run: TrackSource) => TrackJoins | undefined,
@@ -80,7 +92,9 @@ export function* drawRowRailGround(builder: Builder, tracks: readonly TrackSourc
     const pieces = positioned.get(run.id);
     if (pieces) pieces.push({ line, railheadAt });
     else positioned.set(run.id, [{ line, railheadAt }]);
+    const start = builder.pos.length;
     const bed = model.draw(builder);
+    if (yardEnds.has(run.id)) fadeYardEnd(builder, start);
     if (bounds) beds.push(bed);
     yield 'track ' + run.id;
   }

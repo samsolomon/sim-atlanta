@@ -24,7 +24,7 @@ BORDERS = ((0, 2200), (1, -7300), (0, 3000))    # lines between those squares
 # kit's deck line, the barrier.
 LANE, SHOULDER, TREAD, TOP, UNDER, THICK = 3.55, 1.675, .125, 1., -.8, .15
 DASH = dict(nb=1.43, sb=1.38)   # where the sharp road's dashes start at the seam, metres along this line
-SIDE, COLUMN = (149, 141, 124), (99, 91, 79)
+SIDE, COLUMN, ASPHALT = (149, 141, 124), (99, 91, 79), (23, 24, 28)
 PLAN = .8                   # metres an edge may miss the sharp road's, across
 RISE, DIP = .35, .12        # over it, and under it: on the ground the grass is a hand below the tread
 HIGH_RISE = .4              # either way on a bridge
@@ -36,6 +36,10 @@ PAST = 40
 BEND = 6                    # the road's direction at a point is taken over this far each way
 BESIDE = 5                  # an edge to the middle of the next road's lane, where the two touch
 BENT = 150                  # metres between piers
+# Where GA 400's two lanes join, the line between them and I-85 is painted solid. It ends here, by eye from an aerial of
+# 2025-10-23 (Esri World Imagery), 12 m before the lane count changes, and goes on as dashes.
+PAINT_END = 2714.7, -7179.1
+COVER = .25                 # half the width of asphalt that hides a line
 
 
 def mark(lanes, median, along):
@@ -163,30 +167,44 @@ def stations(line, high):
             rows.append((q, q))
     rows.sort(key=sum)
     out = [rows[0]]
+
+    def misses(m, n):
+        """How far a straight panel leaves the road, in tolerances, every 2 m along it."""
+        t = np.arange(m, n, 2)[1:]
+        worst = np.zeros(len(t))
+        for side in (-1, 1) if len(t) else ():
+            e0, e1, q = line.at(m, side), line.at(n, side), line.at(t, side)
+            d = e1[:2]-e0[:2]
+            u = np.clip((q[:, :2]-e0[:2])@d/(d@d), 0, 1)
+            worst = np.maximum(worst, np.hypot(*(q[:, :2]-e0[:2]-u[:, None]*d).T)/PLAN)
+            over = e0[2]+u*(e1[2]-e0[2])-q[:, 2]
+            off = np.array([any(a < r < b for a, b in high) for r in t])
+            worst = np.maximum(worst, np.where(off, abs(over)/HIGH_RISE, np.maximum(over/RISE, -over/DIP)))
+        return t, worst
+
     for a, b in zip(rows, rows[1:]):
         lo, hi = max(a), min(b)
         longest = 105-(max(a)-min(a))-(max(b)-min(b))         # the dash count below holds 127 m
         stack, more = [(lo, hi)], []
         while stack:
             m, n = stack.pop()
-            t = np.arange(m, n, 2)[1:]
+            t, worst = misses(m, n)
             if not len(t):
                 continue
-            worst = np.zeros(len(t))
-            for side in (-1, 1):
-                e0, e1, q = line.at(m, side), line.at(n, side), line.at(t, side)
-                d = e1[:2]-e0[:2]
-                u = np.clip((q[:, :2]-e0[:2])@d/(d@d), 0, 1)
-                worst = np.maximum(worst, np.hypot(*(q[:, :2]-e0[:2]-u[:, None]*d).T)/PLAN)
-                over = e0[2]+u*(e1[2]-e0[2])-q[:, 2]
-                off = np.array([any(a < r < b for a, b in high) for r in t])
-                worst = np.maximum(worst, np.where(off, abs(over)/HIGH_RISE, np.maximum(over/RISE, -over/DIP)))
             k = int(worst.argmax())
             if worst[k] > 1 or n-m > longest:
                 k = k if worst[k] > 1 else len(t)//2
                 more.append(t[k])
                 stack += [(m, t[k]), (t[k], n)]
         out += [(q, q) for q in sorted(more) if lo+3 < q < hi-3]+[b]
+    # An added row that the next one made needless.
+    k = 1
+    while k < len(out)-1:
+        a, b = out[k-1], out[k+1]
+        if out[k] not in rows and max(b)-min(a) < 105 and misses(max(a), min(b))[1].max(initial=0) <= 1:
+            del out[k]
+        else:
+            k += 1
     return out
 
 
@@ -277,6 +295,15 @@ def build(world):
                 quad(face if normal(face)@away > 0 else face[::-1], [SIDE]*4)
                 sides += 2
         deck = count()
+        if merge:
+            # Asphalt over the shader's line from the paint's end to the lane change, all but the one dash between.
+            s = np.arange(merge, merge+30, .1)
+            end = s[np.hypot(*(line.at(s, -1, -SHOULDER)[:, :2]-PAINT_END).T).argmin()]
+            start = 12*np.ceil((merge-DASH[road])/12)+DASH[road]
+            for a, b in ((merge+1, start), (start+3, end)):
+                face = [line.at(s, -1, -SHOULDER+k*COVER, TREAD+.05) for s, k in ((a, -1), (b, -1), (b, 1), (a, 1))]
+                quad(face if normal(face)[1] > 0 else face[::-1], [ASPHALT]*4)
+        piers = count()
         for lo, hi in high:
             n = max(1, round((hi-lo)/BENT))
             for s in lo+(np.arange(n)+.5)*(hi-lo)/n:
@@ -294,7 +321,7 @@ def build(world):
                     quad(face if normal(face)[[0, 2]]@((a+b)/2-q[:2]) > 0 else face[::-1], [COLUMN]*4)
         s = np.append(np.arange(max(0, min(rows[0])-15), max(rows[-1]), 4), max(rows[-1]))
         clean.append(np.round([*line.at(s, -1, 2)[:, :2], *line.at(s, 1, 2)[::-1, :2]], 2).tolist())
-        told[road] = dict(metres=round(float(np.mean(rows[-1])-np.mean(rows[0]))), rows=len(rows), top=2*(len(rows)-1), sides=sides, piers=count()-deck,
+        told[road] = dict(metres=round(float(np.mean(rows[-1])-np.mean(rows[0]))), rows=len(rows), top=2*(len(rows)-1), sides=sides, piers=count()-piers,
                           raised=[[np.round(line.at(q)[:2]).tolist() for q in r] for r in high], lanes=[(round(a), b, c) for a, _, b, c in line.steps], beside={k: [(round(a), round(b)) for a, b in v] for k, v in line.beside.items()})
         assert deck-before == sides+2*(len(rows)-1)
     return dict(squares=pack, clean=clean), told

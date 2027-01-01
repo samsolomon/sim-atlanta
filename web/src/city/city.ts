@@ -1,5 +1,6 @@
 import { FollowHold } from './follow-hold';
 import { cullRowBatches } from '../square-board/brookwood-cull';
+import { warmPaperPasses } from './tiles/paper-warm';
 import { loadingGround } from './tiles/loading-ground';
 import { brookwoodPreset, insideR16, StripOpening } from './tiles/opening';
 import { StripCamera, type StripHost } from './strip-camera';
@@ -527,6 +528,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     ? (await import('./tiles/bridge')).dormant(__CITY_STRIP_PIN__, __CITY_STRIP_MASK__, quality, options.signal)
     : undefined;
   if (__CITY_STRIP__ && bridge && mosaic) mosaic.bridge = bridge;
+  const warmPaper = __CITY_STRIP__ && bridge && low && options.whiteModel === 'paper' &&
+    !perfOverrides.prewarmOff && !options.follow?.active && !options.selected?.();
   // Every area not loaded yet draws as the white study model (city/placeholder.ts). Its file loads
   // beside the board's build; it joins the scene before the first frame.
   const placeholderLoad = mosaic ? import('./placeholder').then(async m => {
@@ -1249,6 +1252,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         world.group.add(platforms.group);
       }
     });
+    // Fill the schedule's service-day and terminal caches between boot stages.
+    // The frame still samples the current clock and live feed for every pose.
+    if (__CITY_STRIP__ && warmPaper) await build('train schedule', () => { options.trains(); });
     const deckLights = grid && slabApplies(grid.manifest);
     await build('lights', () => world.buildLights(terrain?.board, terrain && onSlab(grid!.manifest, terrain.groundAt),
       terrain ? (x,z) => inConnectorLanes(x,z) || (!!deckLights && underSouthRamp(x,z)) : undefined));
@@ -2679,6 +2685,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (gtao) gtao.enabled = !perfOverrides.nopass.has('gtao');
     if (aoBlend) aoBlend.enabled = !perfOverrides.nopass.has('gtao');
   }
+  if (__CITY_STRIP__ && warmPaper && !perfOverrides.postOff) {
+    warmPaperPasses(renderer, composer, tilt > 0.01 && !perfOverrides.nopass.has('tilt') ? [ink, hts] : [ink]);
+  }
   const ro = new ResizeObserver(resize);
   ro.observe(container);
   resize();
@@ -3283,8 +3292,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (!set || !way) return null;
       const cars=set.matrices.map(({elements:m})=>({x:m[12],z:m[14]}));
       if (way.armourEastbound(v.id)) cars.reverse();
-      // The shunt changes which car leads at each stop. Frame the pair through both reversals.
-      const centre = { x: (cars[0].x + cars[1].x) / 2, z: (cars[0].z + cars[1].z) / 2 };
+      // The middle pair frames the whole set and stays centred across shunt reversals.
+      const mid = cars.length / 2;
+      const centre = { x: (cars[mid-1].x + cars[mid].x) / 2, z: (cars[mid-1].z + cars[mid].z) / 2 };
       return {id:v.id,tier:'illustrative',...centre,cars,aim:[centre],hidden:null};
     }
     if (v.kind === 'train') {
@@ -3534,7 +3544,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
     trains.xrayId = xray?.kind === 'train' ? xray.id : null;
     trains.followId = options.follow?.vehicle?.kind === 'train' ? options.follow.vehicle.id : null;
-    trains.update(states, atm.dark);
+    // The paper frame conceals the entire train group. Allow the first
+    // CQ400 geometry build on the next update, before any colour frame.
+    if (!(__CITY_STRIP__ && warmPaper && !firstFrame && whiteModel?.phase === 'white' &&
+        !options.follow?.active && !options.selected?.())) trains.update(states, atm.dark);
     trains.surfaceCars += northLine?.(states, atm.dark) ?? 0;
     trains.surfaceCars += streetcar.update(states, atm.dark);
     if (brookwood) {
@@ -4330,7 +4343,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     yardStock: (id:string) => {
       if (__CITY_STRIP__ && !bridge?.ready) return undefined;
       const way = __CITY_STRIP__ ? bridge?.way : undefined;
-      return way?.yardSets.some(set=>set.id===id) ? {kind:'yard',id,moving:way.armourMoving(id)} : null;
+      const set=way?.yardSets.find(set=>set.id===id);
+      return way && set ? {kind:'yard',id,moving:way.armourMoving(id),cars:set.matrices.length} : null;
     },
     stats: () => ({ roadVehicles: (traffic?.visibleCars ?? 0) + (arterials?.visibleCars ?? 0) + (midtownArterials?.visibleCars ?? 0), arterialCars: (arterials?.visibleCars ?? 0) + (midtownArterials?.visibleCars ?? 0), freightCars: (freight?.visibleCars ?? 0) + (brookwood?.freightCars ?? 0), surfaceCars: trains.surfaceCars, buses: buses.summary().count, fps, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, buildMs, stages }),
     revealed: whiteModel?.revealed ?? Promise.resolve(),

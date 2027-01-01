@@ -205,7 +205,7 @@ function refreshYardCard() {
     yardFollowPending=false;
     follow?.start({kind:'yard',id:hit.id,tier:'illustrative'});
   }
-  showCard(armourYardCard(hit.moving),!!follow,hit.id);
+  showCard(armourYardCard(hit.moving,hit.cars),!!follow,hit.id);
 }
 let selectedMapFeature: { kind: 'crossing' | 'arc'; id: string } | undefined;
 let keepSharedCamera = false;
@@ -865,7 +865,7 @@ async function openCity() {
         if (selectedTrain) renderTrainCard();
         else if (selectedBus) renderBusCard();
         else if (hit?.kind === 'freight') { freightCardKey = `${hit.consist}|${hit.lead}`; showCard(cityFreightCard(hit), !!follow); }
-        else if (__CITY_STRIP__ && hit?.kind === 'yard') showCard(armourYardCard(hit.moving),!!follow,hit.id);
+        else if (__CITY_STRIP__ && hit?.kind === 'yard') showCard(armourYardCard(hit.moving,hit.cars),!!follow,hit.id);
         else {
           hideCard();
           if (hit?.kind === 'holiday') {

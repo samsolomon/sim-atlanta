@@ -187,13 +187,13 @@ export function cityFreightCard(hit: { line?: string; railroad?: 'csx' | 'ns'; c
     </dl>${seeModel(LEAD_MODEL[hit.lead ?? ''] ?? (hit.railroad === 'ns' ? 'cm44acNs' : 'cm44ac'))}`;
 }
 
-export function armourYardCard(moving: boolean) {
+export function armourYardCard(moving: boolean, cars: number) {
   const position = moving ? 'Shunting in the yard' : 'Parked in the yard';
   return `<h2>Armour Yard stock</h2>
     <dl class="a2-facts">
       ${fact('Position',position,'illustrative')}
       ${fact('Timing','Example yard activity','illustrative')}
-      ${fact('Consist','2 CQ400 cars','illustrative')}
+      ${fact('Consist',cars+' CQ400 cars','illustrative')}
     </dl>${seeModel('cq400')}`;
 }
 
