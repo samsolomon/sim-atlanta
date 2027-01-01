@@ -1,19 +1,18 @@
-# City camera comparison
+# City viewing angle comparison
 
-Start from main ae73249d7 with the City strip flag off. Capture the same clear-weather camera in High day, High night and Low day, at 1200 × 750 and DPR 1. Use Dec 28 at 14:00 and 22:00 EST, with the clock paused. Each sheet has four angle rows (70°, 78°, 85°, 88° from vertical) and two orbit-distance columns (150 m and 400 m).
+[Captioned composite](comparison.webp) · [Capture index](INDEX.md)
 
-The City URL parser takes five camera fields, x, z, bearing, tilt and distance. It samples target height from the board. Open each place at 70°, then use the existing dev controls handle to raise the per-page cap and the existing __setView hook to place each shot. Check the actual angle, distance and target for each frame. No source edits are needed.
+The four columns compare 70°, 78°, 85° and 88° from vertical. Each place has one fixed camera at a 400 m orbit. High and Low use the same clear daylight clock, December 29 at 14:00 EST. Source stills are 1200 × 750 at DPR 1.
 
-Compare the 12 sheets at native resolution. For each place and tier, record the first angle and distance with a visible board edge, empty backdrop, distracting blur, or an obstructed camera. Send the coordinator the report for Sam's angle choice before tuning.
+The capture uses the existing strip-enabled station camera-test build at `1f575999e` for all three places. Buckhead requires that build because the default app has the strip flag off. The script raises OrbitControls' limit in the disposable page and moves the eye around the existing ground target. It checks the settled angle, distance and target for each frame. The app files and shipped limit are untouched.
 
-Phase B will check the same views plus zoom behavior, ground clearance, Follow and the tilt slider. Use matched Low phone runs to measure the wider view against the current camera. Keep the existing shader and Low triangle ceilings.
-
-From the repo root with dependencies, City data, Chrome and Python with Pillow installed, run after the Studio coordinator clears renders:
+From the repo root with dependencies, Chrome and Python with Pillow installed, run after the Studio coordinator clears renders and the perf lock list shows no timed job waiting. Set `camera_build` to the frozen camera-test app directory that includes the strip data.
 
 ```sh
 report=$(mktemp -d)
-python3 -I ~/Developer/ref/codex-batch/perf-lock.py run --name city-camera-captures -- node docs/log/city-camera-comparison/capture.mjs "$report"
-python3 -I ~/Developer/ref/codex-batch/perf-lock.py run --name city-camera-composites -- python3 docs/log/city-camera-comparison/composite.py "$report"
+python3 -I ~/Developer/ref/codex-batch/perf-lock.py list
+python3 -I ~/Developer/ref/codex-batch/perf-lock.py run --name city-camera-captures -- node docs/log/city-camera-comparison/capture.mjs "$camera_build" "$report"
+python3 -I ~/Developer/ref/codex-batch/perf-lock.py run --name city-camera-composite -- python3 docs/log/city-camera-comparison/composite.py "$report" "$report/comparison.webp"
 ```
 
-The capture script also accepts one or more place or place-and-variant names after the output directory for retakes. It starts a local Vite server and a disposable Chrome process, and closes both when it finishes. The output includes the individual stills, measured camera poses and captioned JPEG sheets.
+The capture script accepts optional place or place-and-tier names for retakes. It starts an owned Vite preview and disposable Chrome process and closes both after the run. The output includes individual stills and measured eye and target coordinates. The Studio report folder `city-camera-comparison/` holds the full-size stills.
