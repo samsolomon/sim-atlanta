@@ -168,7 +168,7 @@ export class Driver {
     const destination = this.crossing.pending() ?? this.host.target!();
     if (this.deferEast(id,destination)) return false;
     if (id === 'r16' && this.intoS1(destination))
-      return false;
+      return this.host.low && this.host.standsOn!(id);
     if (id === 'r16' && this.crossing.yieldNorth() && !this.host.standsOn!(id))
       return false; // City.prepareR16 waits for the backing before unmount.
     if (this.host.needed(id)) return true;
@@ -233,9 +233,7 @@ export class Driver {
       const claim = this.cameraClaim;
       return !!claim && this.canYieldFor(id,claim) && !this.ledger.fits(this.peak(claim),true);
     }
-    const destination = this.crossing.pending();
-    const pendingS1 = id === 'r16' && destination && this.intoS1(destination);
-    if (this.host.low && this.host.standsOn!(id) && !this.returning() && !pendingS1) return false;
+    if (this.host.low && this.host.standsOn!(id) && !this.returning()) return false;
     const east = this.onEast();
     if (east && this.host.eastRows?.includes(id)) return east.permits(id);
     return this.leaving.has(id) && !this.keep(id);

@@ -871,15 +871,24 @@ it('times out when a paused train holds R16 and retries after the train clears',
   } finally { vi.useRealTimers(); }
 });
 
-it('leaves R16 when the pending S1 destination is still beyond the camera clamp', () => {
-  const {d,host,crossing,east,west} = scene();
-  host.target = () => west;
-  host.standsOn = (id, p = west) => id === (p.x < 1800 ? 'r16' : 'east-s1');
+it('keeps R16 under a clamped camera and yields after the camera reaches S1', async () => {
+  const {d,host,crossing,east,west,ledger} = scene();
+  let target = west;
+  host.target = () => target;
+  host.standsOn = (id, p = target) => id === (p.x < 1800 ? 'r16' : 'east-s1');
   host.mounted = () => new Map([['r16',{group:new Group()}]]);
   crossing.pending = () => east;
   d.tick(0);
+  expect(host.unmount).not.toHaveBeenCalled();
+  expect(d.permits('r16')).toBe(false);
+  target = east;
+  ledger.charge('pinned',cost(50_605_397,672_684,104));
+  ledger.charge('near/r16',cost(50_603_044,676_315,95));
+  await expect(d.section('east-s1',async()=>true,'dropped')).rejects.toBe('dropped');
+  d.tick(250);
   expect(host.unmount).toHaveBeenCalledExactlyOnceWith('r16',true);
   expect(d.permits('r16')).toBe(true);
+  target = west;
   crossing.pending = () => undefined;
   expect(d.permits('r16')).toBe(false);
 });
