@@ -23,6 +23,11 @@ export const lindberghBusRoads: BusRun[] = [
     [2117, -7753.5], [2147, -7750.5], [2184, -7748], [2210, -7747.5],
     [2230, -7749.5], [2241, -7748.5],
   ] },
+  // Internal service connector. Published bus trips take the outside loop.
+  { kind: 'ground', cls: 'service', name: 'Lindbergh internal connector', transitOnly: true, singleLane: true, liveOnly: true, direction: 1, pts: [
+    [2036.74, -7735.16], [2029.63, -7744.11], [2024.67, -7747.58], [2009.3, -7749.81],
+    [2001.85, -7746.09], [1994.41, -7739.66],
+  ] },
 ];
 
 type Point = [number, number, number];

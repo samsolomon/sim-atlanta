@@ -282,3 +282,18 @@ These locations remain for visual review.
 All six stills use the R91 release overlay and a camera-test build.
 The four Bay E photos show the scheduled outside lane beside the
 connector, with less than 1 mm of tyre error in the sampled poses.
+
+### Final review fixes
+
+Scheduled buses refresh their road plane after 150 mm of axle travel
+or 250 ms, whichever comes first. At a graded bridge end, the pitch
+uses the span available on the deck. A selected or followed bus keeps
+its last valid pose when a snap fails, while its card uses the current
+scheduled report. The grade-break regression fails against the old
+code at both 1× and 30×, and passes with the fix.
+
+The repeated eight-shape audit sampled 2,891 poses. The three
+clearance exceptions described above are accepted. The mapped internal
+station connector accepts a live fix within 3 m only. MARTA use of
+that connector is unverified. The scheduled trips audited here use
+the outer loop.

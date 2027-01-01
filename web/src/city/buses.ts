@@ -22,7 +22,9 @@ const MAX_GLIDE_M = 150;
 const MAX = 64;
 const BUS_WIDTH = 2.6;
 const CONTACT_MS = 250;
-const WHEELBASE = BUS_FRONT_AXLE - BUS_REAR_AXLE;
+// Two legal grades can differ by 0.30. Projecting across 0.15 m
+// adds at most 45 mm of error on a continuous road.
+const CONTACT_REACH = 0.15;
 const MAX_ROAD_GRADE = 0.15;
 
 /**
@@ -38,7 +40,7 @@ export function busRuns(vd: TerrainCity, measured: boolean): TransportRun[] {
     : vd.roads.filter((r) => !r.tunnel).map(asRun);
 }
 
-export type BusRun = TransportRun & { direction?: 1 | -1; transitOnly?: boolean; berths?: boolean; singleLane?: boolean };
+export type BusRun = TransportRun & { direction?: 1 | -1; transitOnly?: boolean; berths?: boolean; singleLane?: boolean; liveOnly?: boolean };
 type RoadSegment = { run: BusRun; line: Line; i: number };
 type RoadSource = {
   bounds: BusBounds;
@@ -180,7 +182,7 @@ export class CityBuses {
       if (bay && !run.berths) continue;
       const a = run.pts[i], c = run.pts[i + 1];
       const d = segDist(x, z, a, c);
-      if (d > BUS_SNAP_M) continue;
+      if (d > (run.liveOnly ? 3 : BUS_SNAP_M) || (run.liveOnly && b.timetable)) continue;
       const len = line.cum[i + 1] - line.cum[i];
       const dx = c[0]-a[0], dz = c[1]-a[1];
       const t = Math.min(1, Math.max(0, ((x-a[0])*dx + (z-a[1])*dz) / (len*len)));
@@ -250,9 +252,13 @@ export class CityBuses {
         } else if (b.id === priority) {
           const prev = this.shown.get(b.id);
           const [x, z] = this.project(b.position.value.lon, b.position.value.lat);
-          // Keep the accepted report and pose while this trip crosses a gap on the built map.
+          // Hold the pose through the gap. The scheduled stop and destination still advance.
           if (prev?.report.timetable && now - prev.t0 <= BUS_MAX_AGE_MS &&
-              this.roads.has(this.owners.get(prev.to.run)!) && this.covered(x, z, 4)) seen.add(b.id);
+              this.roads.has(this.owners.get(prev.to.run)!) && this.covered(x, z, 4)) {
+            const held = this.lerp(prev, now);
+            this.shown.set(b.id, { ...prev, report: b, from: held, to: held, join: undefined });
+            seen.add(b.id);
+          }
         }
         continue;
       }
@@ -304,26 +310,42 @@ export class CityBuses {
   private contactPose(s: Shown, p: Snap, now: number) {
     const owner = this.owners.get(p.run);
     if (owner && !this.roads.has(owner)) return;
-    let contact = s.contact?.plane.run === p.run ? s.contact : undefined;
+    const dx = Math.sin(p.a), dz = Math.cos(p.a);
+    const nearby = (plane: ContactPlane) =>
+      Math.hypot(p.x-plane.x,p.z-plane.z) + Math.hypot(dx-plane.dx,dz-plane.dz)*BUS_FRONT_AXLE <= CONTACT_REACH;
+    const cached = s.contact;
+    let contact = cached?.plane.run === p.run && nearby(cached.plane) ? cached : undefined;
     if (!contact || now - contact.plane.at >= CONTACT_MS) {
-      const dx = Math.sin(p.a), dz = Math.cos(p.a);
-      const front = this.surface(p.x + dx*BUS_FRONT_AXLE, p.z + dz*BUS_FRONT_AXLE, p.run);
-      const rear = this.surface(p.x + dx*BUS_REAR_AXLE, p.z + dz*BUS_REAR_AXLE, p.run);
+      let frontAt = BUS_FRONT_AXLE, rearAt = BUS_REAR_AXLE;
+      if (p.run.kind === 'bridge') {
+        // Stay on this run's tread. Fit the plane over the available
+        // distance when an axle reaches the end of that tread.
+        const tangent = p.line.at(p.s);
+        const direction = Math.sign(dx*tangent.dx + dz*tangent.dz) || 1;
+        const onDeck = (offset: number) =>
+          (THREE.MathUtils.clamp(p.s+direction*offset, 0, p.line.length)-p.s)*direction;
+        frontAt = onDeck(frontAt);
+        rearAt = onDeck(rearAt);
+      }
+      const front = this.surface(p.x + dx*frontAt, p.z + dz*frontAt, p.run);
+      const rear = this.surface(p.x + dx*rearAt, p.z + dz*rearAt, p.run);
       if (front === null && rear === null) {
         s.contact = undefined;
         return;
       }
-      const slope = front === null || rear === null ? Infinity : (front-rear)/WHEELBASE;
+      const span = frontAt - rearAt;
+      const slope = front === null || rear === null || span < 0.5 ? Infinity : (front-rear)/span;
       const onSameGrade = Math.abs(slope) <= MAX_ROAD_GRADE;
       // A single visible axle or a deck-to-ground discontinuity is not a
       // road grade. Keep the vehicle level on the deck through that gap.
-      const y = onSameGrade ? rear! - BUS_REAR_AXLE*slope : Math.max(front ?? -Infinity, rear ?? -Infinity);
+      const y = onSameGrade ? rear! - rearAt*slope : Math.max(front ?? -Infinity, rear ?? -Infinity);
       contact = s.contact = {
         plane: { at: now, run: p.run, x: p.x, z: p.z, y, dx, dz, grade: onSameGrade ? slope : 0 },
         previous: onSameGrade ? contact?.plane : undefined,
       };
     }
-    const { plane, previous: from } = contact;
+    const { plane, previous } = contact;
+    const from = previous && nearby(previous) ? previous : undefined;
     const f = from ? Math.min(1, (now-plane.at)/CONTACT_MS) : 1;
     const y = contactHeight(plane, p.x, p.z);
     return from

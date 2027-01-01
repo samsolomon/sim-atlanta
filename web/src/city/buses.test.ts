@@ -96,6 +96,34 @@ describe('CityBuses', () => {
     b.dispose();
   });
 
+  it.each([1, 30])('keeps axles on a grade break at clock speed %i', speed => {
+    const grade = (x: number) => Math.max(0,x)*.08;
+    const b = new CityBuses({ runs: [street], origin: { lon: 0, lat: 0 }, bounds, deckAt, groundAt: grade });
+    const sample = (x: number) => ({ ...fix('grade', x, 0, t, 90), at: null, timetable: {} });
+    b.update([sample(-4.4)], 0, undefined, undefined, 250);
+    b.update([sample(-4.4 + 2.5*speed)], 250, undefined, undefined, 250);
+    const transform = new THREE.Matrix4();
+    for (let now = 266; now <= 500; now+=16) {
+      b.update(null, now, undefined, undefined, 250, true);
+      b.mesh.getMatrixAt(0, transform);
+      for (const axle of [BUS_FRONT_AXLE, BUS_REAR_AXLE]) {
+        const tyre = new THREE.Vector3(1.1, 0, axle).applyMatrix4(transform);
+        expect(Math.abs(tyre.y-grade(tyre.x)), `clock speed ${speed} at frame ${now}`).toBeLessThan(.02);
+      }
+    }
+    b.dispose();
+  });
+
+  it('fits pitch from the available span at a graded bridge end', () => {
+    const deck: TransportRun = { kind: 'bridge', cls: 'primary', pts: [[-60, 0], [60, 0]] };
+    const b = new CityBuses({ runs: [deck], origin: { lon: 0, lat: 0 }, bounds,
+      groundAt: () => -10, deckAt: x => x >= -60 && x <= 60 ? 10 + x*.08 : null });
+    b.update([fix('deck-end', 59, 0, t, 90)], 0);
+    expect(b.positions[0].y).toBeCloseTo(14.72, 3);
+    expect(b.positions[0].pitch).toBeCloseTo(-Math.atan(.08), 3);
+    b.dispose();
+  });
+
   it('keeps the bus level when the two axle samples span deck and lower ground', () => {
     const b = new CityBuses({ runs: [street], origin: { lon: 0, lat: 0 }, bounds, deckAt,
       groundAt: x => x >= 0 ? 4 : 0 });
@@ -124,9 +152,11 @@ describe('CityBuses', () => {
     const id = 'marta:bus:trip:gap';
     const follow = new VehicleFollow();
     follow.start({ kind: 'bus', id, tier: 'scheduled' });
-    const update = (x: number, now: number) => {
+    const update = (x: number, now: number, stop = 'First stop') => {
       const sample = fix(id, x, 0, t, 90);
-      layer.update([{ ...sample, at: null, timetable: {}, position: { ...sample.position, tier: 'scheduled' } }],
+      const scheduled = { tier: 'scheduled' as const, source: 'test', asOf: '' };
+      layer.update([{ ...sample, at: null, timetable: { nextStop: { value: stop, ...scheduled } },
+        position: { ...sample.position, ...scheduled } }],
         now, undefined, follow.vehicle?.id);
       const drawn = layer.positions.find(bus => bus.id === id);
       follow.frame(drawn ? { id, x: drawn.x, z: drawn.z, cars: [drawn], hidden: null, tier: drawn.report.position.tier } : null,
@@ -136,8 +166,11 @@ describe('CityBuses', () => {
 
     const accepted = update(-110, 0);
     expect(accepted.card).toContain('>Timetable<');
-    expect(update(0, 30_000)).toEqual(accepted);
-    expect(update(0, 180_000)).toEqual(accepted);
+    const held = update(0, 30_000, 'Next stop after the gap');
+    expect(held.drawn?.x).toBe(accepted.drawn?.x);
+    expect(held.card).toContain('Next stop after the gap');
+    expect(held.card).not.toContain('First stop');
+    expect(update(0, 180_000, 'Later stop').drawn?.x).toBe(accepted.drawn?.x);
     expect(follow.active).toBe(true);
     expect(update(110, 180_001).drawn?.x).toBeCloseTo(110);
     expect(follow.lineage).toEqual([id]);
@@ -154,6 +187,18 @@ describe('CityBuses', () => {
     expect(b.positions[0]?.x).toBeGreaterThan(2034);
     expect(b.positions[0]?.x).toBeLessThan(2044);
     expect(b.positions[0]?.y).toBe(0);
+    b.dispose();
+  });
+
+  it('admits a close live connector fix and excludes timetable trips from the shortcut', () => {
+    const b = new CityBuses({ runs: stripBusRoads(), origin: { lon: 0, lat: 0 },
+      bounds: { minX: -1000, maxX: 3500, minZ: -11300, maxZ: -6500 },
+      groundAt: () => 0, deckAt: () => null });
+    const connector = fix('connector', 2009, -7750, t, 296);
+    const live = b.snap(connector);
+    expect(live?.run.name).toBe('Lindbergh internal connector');
+    expect(Math.hypot(live!.x - 2009, live!.z + 7750)).toBeLessThan(0.4);
+    expect(b.snap({ ...connector, at: null, timetable: {} })?.run.name).not.toBe('Lindbergh internal connector');
     b.dispose();
   });
 
