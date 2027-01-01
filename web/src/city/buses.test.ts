@@ -36,6 +36,16 @@ const make = () => new CityBuses({ runs: [street, cross, bridge, freeway], groun
   geometry: new THREE.BoxGeometry(), material: new THREE.MeshBasicMaterial() });
 
 describe('CityBuses', () => {
+  it('centres the Route 23 north fix on the painted Peachtree trunk', () => {
+    const b = new CityBuses({ runs: stripBusRoads(), groundAt: () => 0, deckAt: () => null,
+      bounds: { minX: -1000, maxX: 3500, minZ: -11300, maxZ: -6500 }, origin: { lon: 0, lat: 0 } });
+    const p = b.snap(fix('north', -62.43, -6535, 1, 0))!;
+    expect(p.run.name).toBe('Peachtree Road Northeast');
+    const axis = p.line.at(p.s);
+    expect((p.z-axis.z)*axis.dx - (p.x-axis.x)*axis.dz).toBeCloseTo(3.5);
+    b.dispose();
+  });
+
   it('snaps Lenox access and the missing southwestbound Peachtree segment', () => {
     const b = new CityBuses({ runs: stripBusRoads(), groundAt: () => 0, deckAt: () => null,
       bounds: { minX: -1000, maxX: 3500, minZ: -11300, maxZ: -6500 }, origin: { lon: 0, lat: 0 } });
@@ -70,8 +80,8 @@ describe('CityBuses', () => {
     const b = make();
     b.update([fix('east', 0, 0, t, 90), fix('west', 20, 0, t, 270)], 0);
     const [e, w] = b.positions;
-    expect(e.z).toBeGreaterThan(0); // eastbound (+x) keeps to +z (south), the right-hand side
-    expect(w.z).toBeLessThan(0);
+    expect(e.z).toBeCloseTo(2.75); // eastbound (+x) keeps to +z (south), the right-hand side
+    expect(w.z).toBeCloseTo(-2.75);
   });
 
   it('stands on the bridge tread, not the DEM under it, and on painted ground elsewhere', () => {
@@ -140,7 +150,7 @@ describe('CityBuses', () => {
     b.update([good], 0, 1000);
     b.update([bad], 100, 180000);
     expect(b.positions[0].report).toBe(good);
-    expect(b.positions[0].z).toBeCloseTo(2.5);
+    expect(b.positions[0].z).toBeCloseTo(2.75);
     b.update([bad], 200, 181001);
     expect(b.positions).toHaveLength(0);
     b.update([fix('hold', 10, 0, 182000)], 300, 182000);

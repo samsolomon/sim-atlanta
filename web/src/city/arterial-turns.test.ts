@@ -52,7 +52,13 @@ describe('arterial turns',()=>{
     // Sweep actual mesh vertices with City's centre position and front-to-rear heading.
     // Split the eight-segment cubic at its quarter points; include a half-body of straight
     // approach and departure, where the rigid nose or tail can still cross the lane edge.
-    const { line } = turn;
+    const {line, travelPts: pts} = turn;
+    expect(pts).toHaveLength(line.pts.length);
+    const at = (s:number) => {
+      const v = line.vertexAt(s), i = Math.min(Math.floor(v),line.pts.length-2);
+      const [x,z] = pts![i], [u,w] = pts![i+1];
+      return {x:x+(u-x)*(v-i), z:z+(w-z)*(v-i)};
+    };
     const sweep = (kind: 'box' | 'semi') => {
       const half = (kind === 'box' ? BOX_TRUCK.length : SEMI_LENGTH) / 2;
       const mesh = kind === 'box' ? roadBoxTruckGeometry() : roadSemiGeometry();
@@ -66,13 +72,13 @@ describe('arterial turns',()=>{
       const peaks = [0, 0, 0], outside = [0, 0, 0];
       const directionalWidth = roadWidth(west.runs[0].road) / 2;
       for (let s = line.cum[1] - half; s <= line.cum[9] + half; s += .05) {
-        const c = line.at(s), f = line.at(s + half), r = line.at(s - half);
+        const c = at(s), f = at(s + half), r = at(s - half);
         const chord = Math.hypot(f.x - r.x, f.z - r.z);
         const dx = (f.x - r.x) / chord, dz = (f.z - r.z) / chord;
         const zone = s < line.cum[3] ? 0 : s < line.cum[7] ? 1 : 2;
         for (const [x,z] of footprint.values()) {
           const px = c.x + x*dz + z*dx, pz = c.z - x*dx + z*dz;
-          const offset = Math.min(...line.pts.slice(1).map((b,i) => segDist(px,pz,line.pts[i],b)));
+          const offset = Math.min(...pts!.slice(1).map((b,i) => segDist(px,pz,pts![i],b)));
           // This eastbound-to-southbound right turn occupies the two right-hand
           // halves of the secondary streets, bounded by their centre lines and curbs.
           const approach = Math.hypot(Math.max(0, px), Math.max(0, -pz, pz - directionalWidth));
