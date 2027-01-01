@@ -88,7 +88,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
       // Low parked shells share the roof height with full-height side faces.
       // Keep mast reflection off those sides and cab ends.
       if(yardRoof && source.attributes.position.getY(i)>3.4 &&
-         (tier!=='low' || !yardSets.length || source.attributes.normal.getY(i)>.99)) {
+         source.attributes.normal.getY(i)>.99) {
         const last=lamps.at(-1);
         if(last && last.gain===4 && last.length && last.i+last.length===vertices+i &&
            last.r===r && last.g===g && last.b===b) last.length++;
