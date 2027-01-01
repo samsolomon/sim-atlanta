@@ -41,6 +41,10 @@ EARTH = (99, 91, 79)      # the kit's deck sides and undersides
 ROAD = (23, 24, 28)
 LIFT = .03            # packets hold 2.5 cm steps, so the paint needs a second one above the road
 APART = .04           # and a little more beside the other road
+SHIFT = .15           # how far off its road's line a lane line may run (sine): I-85's lanes move over by .113 where GA 400 joins
+CRACK = .012          # a crack at the seam with the other road wider than this is covered
+LAP, UNDER = .15, .05 # a strip of asphalt under the seam with the other road reaches this far each way, and lies this far down
+SEAM = (23, 24, 27)   # its colour: one step off the road's, so that the lanes' levels are never read from it
 EDGE = -6500          # the strip's south edge, which is also a square's edge
 LEVEL, PLAN = .01, .03  # how far a joined row may leave the kit's own surface
 GRASS = (-1, -1, -1)      # not a colour: a wall's top is drawn with the ground's own paint, so it follows the season
@@ -603,8 +607,11 @@ def build(kit, columns, source, road='ga400'):
     quad[gone] = quad[gone][:, :1]
     # And the other way round: a ramp's guards and lines start only where it leaves the main road's lanes. A piece near
     # the middle of those lanes counts as the main road's own, so go by depth inside them, and by direction for lines.
-    lanes = [(np.array(w[k]['pts'], float), int(w[k]['tags']['lanes'])*3.55/2) for w, o in ((ways, order), (near, runs)) for keys in o.values() for k in keys]
-    inner = np.array([(*q, half, *(b-a)[:2]/np.hypot(*(b-a)[:2])) for line, half in lanes for a, b in zip(line, line[1:]) for q in a[:2]+(b-a)[:2]*np.linspace(0, 1, max(2, int(np.hypot(*(b-a)[:2]))))[:, None]])
+    def axis(w, keys):
+        lanes = [(np.array(w[k]['pts'], float), int(w[k]['tags']['lanes'])*3.55/2) for k in keys]
+        return np.array([(*q, half, *(b-a)[:2]/np.hypot(*(b-a)[:2]), n) for n, (line, half) in enumerate(lanes) for a, b in zip(line, line[1:]) for q in a[:2]+(b-a)[:2]*np.linspace(0, 1, max(2, int(np.hypot(*(b-a)[:2]))))[:, None]])
+
+    inner = np.concatenate([axis(w, keys) for w, o in ((ways, order), (near, runs)) for keys in o.values()])
     level = np.array([(float(r['x']), float(r['z']), float(r['tread'])) for r in survey])
     trim = np.flatnonzero([tuple(c) in PAINT or tuple(c) == CONCRETE for c in colour.tolist()])
     if len(trim):
@@ -614,9 +621,19 @@ def build(kit, columns, source, road='ga400'):
         ramp, guard = np.array([way[i][0].startswith('ramp ') for i in trim]), (colour[trim] == CONCRETE).all(1)
         edges = (np.roll(quad[trim], -1, 1)-quad[trim])[:, :, [0, 2]]
         long = edges[np.arange(len(trim)), np.hypot(*edges.transpose(2, 0, 1)).argmax(1)]
-        skew = np.abs(long[:, 0]*inner[k, 4]-long[:, 1]*inner[k, 3])/np.maximum(np.hypot(*long.T), 1e-9)
+        off = lambda on: np.abs(long[:, 0]*on[:, 4]-long[:, 1]*on[:, 3])/np.maximum(np.hypot(*long.T), 1e-9)
         deep = np.where(ramp, .3, 1.2)
-        gone = trim[(d < inner[k, 2]-deep) & same & (ramp | guard | (skew > .1))]
+        drop = (d < inner[k, 2]-deep) & same & (ramp | guard | (off(inner[k]) > .1))
+        # Where GA 400 joins, I-85's lanes shift sideways and GA 400's line can be the nearer one. A line that runs with
+        # I-85 inside I-85's lanes is I-85's own. Not in GA 400's pack: Low loads that one and shades these dashes itself.
+        for run, keys in order.items() if road == 'i85' else ():
+            own = axis(ways, keys)
+            e, j = cKDTree(own[:, :2]).query(m[:, [0, 2]])
+            keep = drop & ~ramp & ~guard & (e < own[j, 2]-1.2) & (off(own[j]) < SHIFT)
+            drop &= ~keep
+            for i, n in zip(trim[keep], own[j[keep], 5]):
+                way[i] = run, keys[int(n)]
+        gone = trim[drop]
         quad[gone] = quad[gone][:, :1]
     narrow(quad, colour, way, links)
     if main:
@@ -702,9 +719,57 @@ def build(kit, columns, source, road='ga400'):
             d, k = theirs.query((m[0], m[2], m[1]+DATUM))
             if d < 14 and abs(theirs.data[k][2]-m[1]-DATUM) < 1:
                 faces[i] = q+(0, APART, 0), col
+    if road == 'i85':
+        faces += seam(faces, quad[np.array([w[0] == 'other' for w in way]) & (colour == ROAD).all(1)])
     bars, count, wedges = gores(faces, links, ways, order, near, runs)
     print('gore stripes', count)
     return split(arms.run_out(faded(above(open_wedges(faces, wedges)+bars), links)))
+
+
+def seam(faces, other):
+    """Asphalt just under the cracks at the joint with the other road. Each pack rounds its own corners, which parts the
+    two by up to 3 cm, and the ink draws that as a black line."""
+    level = lambda q: abs(np.cross(q[1]-q[0], q[2]-q[0])[1]) > 1e-4
+    flat = lambda q: sh.Polygon(q[:, [0, 2]])
+    own = [q for q, col in faces if tuple(col) == ROAD and level(q)]
+    theirs = [q for q in other if level(q)]
+    ours, tree = sh.STRtree([flat(q) for q in own]), sh.STRtree([flat(q) for q in theirs])
+    drawn = sh.union_all([sh.Polygon(np.rint(q[:, [0, 2]]*40)/40).buffer(0) for q in own+theirs])
+    cracks = drawn.buffer(.03, join_style='mitre').buffer(-.03, join_style='mitre').difference(drawn).buffer(-CRACK/2)
+    sh.prepare(cracks)
+    beside = lambda p, reach, t, some: any(some[i][:, 1].min()-.15 < p[1] < some[i][:, 1].max()+.15
+                                           for i in t.query(sh.Point(p[0], p[2]), predicate='dwithin', distance=reach))
+    def lowest(p):
+        """The lower of the two roads near a point: a step at the joint is up to 15 cm."""
+        ys = [p[1]]
+        for i in tree.query(sh.Point(p[0], p[2]), predicate='dwithin', distance=LAP+.05):
+            for t in (theirs[i][[0, 1, 2]], theirs[i][[0, 2, 3]]):
+                if level(t):
+                    y = np.linalg.solve(np.c_[t[:, [0, 2]]-p[[0, 2]], np.ones(3)], t[:, 1])[2]
+                    if abs(y-p[1]) < .15:
+                        ys.append(y)
+        return np.array([p[0], min(ys)-UNDER, p[2]])
+
+    out = []
+    for q in own:
+        middle = q.mean(0)
+        for a, b in zip(q, np.roll(q, -1, 0)):
+            long = np.hypot(*(b-a)[[0, 2]])
+            if long < .3:
+                continue
+            n = np.array([-(b-a)[2], 0, (b-a)[0]])/long
+            n = n if n@(a-middle) > 0 else -n
+            at = np.linspace(0, 1, max(3, int(long/.5)+1))
+            touch = [beside(p+n*.1, .03, tree, theirs) and not beside(p+n*.1, .01, ours, own) for p in a+(b-a)*at[:, None]]
+            # One piece for each stretch where the other road lies alongside and has parted somewhere.
+            edge = np.flatnonzero(np.diff(np.r_[False, touch, False].astype(int)))
+            for i, j in zip(edge[::2], edge[1::2]-1):
+                u, v = (lowest(a+(b-a)*at[k]) for k in (i, j))
+                if i == j or not sh.dwithin(cracks, sh.LineString([u[[0, 2]], v[[0, 2]]]), .04):
+                    continue
+                strip = np.array([u-n*LAP, v-n*LAP, v+n*LAP, u+n*LAP])
+                out.append((strip if np.cross(strip[1]-strip[0], strip[2]-strip[0])[1] > 0 else strip[::-1], SEAM))
+    return out
 
 
 def split(faces):

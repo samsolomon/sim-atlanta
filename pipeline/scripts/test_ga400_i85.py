@@ -10,7 +10,7 @@ import numpy as np
 from test_ga400_mainline import heights
 
 HERE = Path(__file__).parent.parent/'prototypes/ga400'
-ROAD, UNDER, CONCRETE = (23, 24, 28), (99, 91, 79), (149, 141, 124)
+ROAD, UNDER, CONCRETE, WHITE, SEAM = (23, 24, 28), (99, 91, 79), (149, 141, 124), (218, 210, 190), (23, 24, 27)
 EDGE = -6500
 
 
@@ -66,6 +66,38 @@ class I85(unittest.TestCase):
             self.assertGreater(len(way['levels']), 25, key)
             for x, z, h in way['levels']:
                 self.assertEqual(level[way['run'], x, z], h, key)
+
+    def test_every_dash_is_there_where_ga_400_joins(self):
+        """I-85's lanes shift sideways here, and GA 400's line is the nearer one for some of them (#1586)."""
+        white = self.tri[(self.colour == WHITE).all(1)]
+        for x, z in ((2722.5, -7180.4), (2719.2, -7181.8), (2716., -7183.1),
+                     (2717.5, -7169.6), (2714.2, -7171.), (2711., -7172.3)):
+            self.assertTrue(len(heights(white, x, z)), (x, z))
+
+    def test_no_crack_shows_where_ga_400s_pavement_ends(self):
+        """The two packs round their corners apart. The ink drew the crack as a black line (#1586)."""
+        _, tri, colour = pack('mainline.json.gz')
+        road = np.concatenate([self.road, self.tri[(self.colour == SEAM).all(1)], tri[(colour == ROAD).all(1)]])
+        a, b = np.array([2700.4, -7170.2]), np.array([2708.2, -7167.1])
+        along = (b-a)/np.hypot(*(b-a))
+        for s in np.linspace(0, np.hypot(*(b-a)), 40):
+            for d in np.arange(-.1, .101, .005):
+                x, z = a+along*s+np.array([-along[1], along[0]])*d
+                y = heights(road, x, z)
+                self.assertTrue(len(y) and y.max() > 252.5, (x, z))
+
+    def test_the_strip_under_a_crack_lies_below_both_roads(self):
+        _, tri, colour = pack('mainline.json.gz')
+        road = np.concatenate([self.road, tri[(colour == ROAD).all(1)]])
+        seen = 0
+        for t in self.tri[(self.colour == SEAM).all(1)]:
+            for w in ((1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4), (8, 8, 1), (1, 8, 8), (8, 1, 8)):
+                x, y, z = np.array(w)@t/sum(w)
+                near = [v for v in heights(road, x, z) if abs(v-y) < .5]
+                if near:
+                    self.assertGreater(min(near), y+.01, (x, z))
+                    seen += 1
+        self.assertGreater(seen, 30)
 
     def test_ga_400_clears_it(self):
         _, tri, colour = pack('mainline.json.gz')
