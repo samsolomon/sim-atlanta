@@ -1875,6 +1875,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   let colourShown = !options.whiteModel;
   let prewarmDone = false;
   let checkedHeldStreetcarProgram = false;
+  let colourDeadline = 0, paperDone = false;
   /** The bare limbs' mask program, one quiet frame after the boot prewarm (FoliageMaskPass.warm). */
   let maskWarm = false;
   let prewarmBatch = 2;
@@ -3966,6 +3967,17 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         // If it arrived after the white frames, keep the still for the scratch step.
         warmBeforeColour = !!pending && whitePhase === 'colour';
       }
+    }
+    if (__CITY_STRIP__ && warmPaper && prewarmer && firstFrame && !paperDone && !perfOverrides.postOff) {
+      if (whitePhase === 'colour' && !colourDeadline) colourDeadline = performance.now() + 420;
+      if (mosaic?.touched || options.follow?.active || (whitePhase !== 'white' && whitePhase !== 'colour') ||
+          (colourDeadline && performance.now() >= colourDeadline)) {
+        paperDone = true;
+      } else if (!prewarmer.pending) {
+        if (!prewarmer.paperStep()) paperDone = true;
+        else if (whitePhase === 'colour') warmBeforeColour = true;
+      }
+      if (paperDone) prewarmer.finishPaper();
     }
     renderer.info.reset();
     const renderStart = performance.now();
