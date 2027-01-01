@@ -1,5 +1,6 @@
+import { runSync } from '../../core/slice';
 import { nsRoute } from './buckhead-ns-line';
-import { goldSupportMask } from './buckhead-gold';
+import { goldSupportSteps } from './buckhead-gold';
 import { branches } from './buckhead-track';
 import { mains } from './north-track';
 import type { StripRoad } from './strip-road';
@@ -13,7 +14,11 @@ export function freightClearance(road?: Pavement) {
 }
 
 export function goldClearance(road?: Pavement) {
-  return goldSupportMask(clearance([...branches.RED,...nsRoute.map(r=>r.points)],road));
+  return runSync(goldClearanceSteps(road));
+}
+
+export function goldClearanceSteps(road?: Pavement) {
+  return goldSupportSteps(clearance([...branches.RED,...nsRoute.map(r=>r.points)],road));
 }
 
 function clearance(paths: readonly (readonly (readonly number[])[])[], road?: Pavement) {

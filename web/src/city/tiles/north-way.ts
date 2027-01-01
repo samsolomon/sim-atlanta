@@ -1,3 +1,4 @@
+import { runSync } from '../../core/slice';
 import { ApproachRecord, recordRefused, type FaceBuffer } from './approach-record';
 import { stationFarAllowance, stationGeometry, stationIds, writeRailLamp } from './station-mount';
 import { approachTicket, drawApproach, farApproachTriangles } from './north-detail';
@@ -21,14 +22,33 @@ import { armourGeometry, type ArmourOptions } from './armour-draw';
 // of the route graph and no build at the moment of eviction.
 export const freightTriangles = 9000, lowFreightTriangles = 396;
 type Freight = { ground: Parameters<typeof drawBuckheadNsLine>[1]; clear: Parameters<typeof drawBuckheadNsLine>[2] };
-export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: Freight, ledger?: Selection, goldMask = 0, painted = false) {
+export function northWay(...args: Parameters<typeof northWaySteps>) {
+  return runSync(northWaySteps(...args));
+}
+
+export function* northWaySteps(armour?: ArmourOptions, tier = armour?.tier, freight?: Freight, ledger?: Selection, goldMask = 0, painted = false) {
+  const stock = armour && armourGeometry(armour);
+  let transferred = false;
+  try {
+    yield 'Armour stock';
+    const way = yield* assemble(stock, armour, tier, freight, ledger, goldMask, painted);
+    transferred = true;
+    return way;
+  } finally {
+    if (!transferred && stock) {
+      stock.releaseStatic();
+      stock.dispose();
+    }
+  }
+}
+
+function* assemble(stock: ReturnType<typeof armourGeometry> | undefined, armour?: ArmourOptions, tier = armour?.tier, freight?: Freight, ledger?: Selection, goldMask = 0, painted = false) {
   const ribbon = painted && tier === 'low';
   const high = tier === 'high' && freight;
   // Sleepers occupy a variable prefix. The R16 switch owns the suffix.
   const prefix = high ? 2600 : 0;
   const railAllowance = armour?.pilot ? (armour.tier==='high' ? 1782 : 314) : 0;
   const limit = wayTriangles + railAllowance + (high ? freightTriangles : ribbon ? lowFreightTriangles : 0) + (ledger ? farApproachTriangles + stationFarAllowance[ledger.tier] : 0);
-  const stock = armour && armourGeometry(armour);
   let positions = new Float32Array(limit*6+(stock?.vertices??0)*3), colours = new Float16BufferAttribute(positions.length,3);
   const lamps:{i:number; r:number; g:number; b:number; gain:Gain; length?:number}[]=[];
   let normals = new Int8Array(positions.length);
@@ -187,6 +207,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     }
     sides(l,r,u,v,false);
   }},lines,1.435,true);
+  yield 'North tracks';
 
   // Estimated twin piers on the mapped creek span. The deepest measured
   // bed-to-ground drop is 17.6 m. Keep the channel at -6865 clear.
@@ -201,8 +222,10 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     }
   }
   drawCrossings(quad);
+  yield 'North crossings';
   drawLindbergh(quad);
   drawLindberghBusTread(quad);
+  yield 'Lindbergh';
   if (armour?.pilot) drawArmourTrack({quad},armour.tier==='high',true);
   const stockStart = vertices;
   const yardSets:{id:string; matrices:readonly Matrix4[]; faces:readonly [number,number]}[]=[];
@@ -215,6 +238,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     for(const part of stock.structure) append(part.geometry,part.matrix,part.light);
     stock.releaseStatic();
   }
+  yield 'Armour yard';
   // Only weld static freight. Moving sleepers, yard trains and lamps
   // must never share a vertex with it. Match the packed attributes exactly.
   const freightStart = vertices;
@@ -242,7 +266,9 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     drawBuckheadNsFar({quad},undefined,true);
     if (count-start > 3*lowFreightTriangles) throw Error('Low freight allowance');
   }
-  const stations = ledger ? stationIds.map(id => {
+  yield 'Freight';
+  const stations: {id: typeof stationIds[number]; first: number; count: number}[] = [];
+  if (ledger) for (const id of stationIds) {
     const {geometry,lamps: light} = stationGeometry(id,'far',ledger.tier);
     const first=count, n=geometry.attributes.position.count;
     if (vertices+n>65535) throw Error('Station vertex allowance');
@@ -254,8 +280,9 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
       b:light[i+3],gain:light[i+4],length:1});
     vertices+=n;
     geometry.dispose();
-    return {id,first,count:count-first};
-  }) : [];
+    stations.push({id,first,count:count-first});
+    yield id;
+  }
   const approachStart = count;
   if (ledger) {
     // Adjacent far ballast quads share a ring. Reuse the last quad's
@@ -278,6 +305,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
       previous = vertices === base+2 ? base : base+1;
     }},ledger.tier,0);
   }
+  yield 'North approaches';
   const northCount=count;
   // Keep actual profile stations at bends. Split a chord if it leaves
   // the surveyed rail by more than 4 cm horizontally or vertically.
