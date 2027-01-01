@@ -27,11 +27,14 @@ export class BusTimetable {
     this.schedule = new Schedule(pack.routes, { ...pack.timetable, timetables }, []);
   }
 
-  at(date: Date): BusState[] {
+  at(date: Date, priority?: string | null): BusState[] {
     const buses: BusState[] = [];
     const occupiedBays = new Set<string>();
     const trips = this.schedule.trainsAt(date);
-    trips.sort((a, b) => Number(!!a.inferredLayover) - Number(!!b.inferredLayover));
+    const busId = (id: string) => id.replace('marta-bus:trip:', 'marta:bus:trip:');
+    const berthPriority = (trip: typeof trips[number]) =>
+      busId(trip.id) === priority ? -1 : Number(!!trip.inferredLayover);
+    trips.sort((a, b) => berthPriority(a) - berthPriority(b));
     for (const trip of trips) {
       const { tier, source, asOf } = trip.s;
       const stop = trip.scheduledStop && this.schedule.stops.get(trip.scheduledStop);
@@ -43,7 +46,7 @@ export class BusTimetable {
         occupiedBays.add(stopPosition.id);
       }
       buses.push({
-        id: trip.id.replace('marta-bus:trip:', 'marta:bus:trip:'),
+        id: busId(trip.id),
         at: null,
         position: { value: { lon: stopPosition?.lon ?? trip.lon, lat: stopPosition?.lat ?? trip.lat }, tier: trip.inferredLayover ? 'inferred' : tier, source, asOf },
         routeId: { value: trip.routeId.replace('marta-bus:route:', 'marta:route:'), tier, source, asOf },

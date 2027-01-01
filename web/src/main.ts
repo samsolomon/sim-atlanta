@@ -866,7 +866,8 @@ async function openCity() {
       buses: () => {
         if (clock.isRealTime() && !buses.timetableFallback()) return buses.current();
         loadBusTimetable();
-        return busTimetable?.at(clock.now()) ?? null;
+        const busFollow = follow?.vehicle;
+        return busTimetable?.at(clock.now(), busFollow?.kind === 'bus' ? busFollow.id : selectedBus) ?? null;
       },
       busObservationNow: () => buses.observationNow(),
       follow,
@@ -1357,6 +1358,7 @@ const shellOptions: ShellOptions = {
     trains: live.count,
     cityFreight: diorama?.hasFreight ?? false,
     cityTraffic: diorama?.hasTraffic ?? false,
+    busTimetable: clock.isRealTime() && !view3d.hidden && !!busTimetable && buses.timetableFallback(),
     buses: buses.unavailable ? null : buses.current().length,
     projected: schedule.projectionsAt(clock.now())[0] ?? null,
   }),

@@ -326,7 +326,7 @@ coordinates. City aligns buses to the drawn loop, and the Key describes
 that estimate. If consecutive trips in a published block use the same
 lettered bay, City infers a wait there for a gap of up to 20 minutes. The
 card labels that position Inferred and preserves the published trip attributes.
-A published stop call takes precedence over an inferred wait at the same bay.
+An already selected or followed trip keeps its bay. Otherwise a published stop call takes precedence over an inferred wait. When two published calls overlap, the first active trip in schedule order occupies the bay.
 Bus artwork is illustrative.
 
 ### Station platforms and boarding edges

@@ -15,6 +15,7 @@ export interface LiveState {
   trains: number;
   cityFreight: boolean;
   cityTraffic: boolean;
+  busTimetable?: boolean;
   buses: number | null; // null: bus feed unavailable or not shown
   /** An expired timetable repeated for this moment (MARTA past its last published date), or null
    * while every published timetable covers it. */
