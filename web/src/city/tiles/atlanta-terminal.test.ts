@@ -2,7 +2,7 @@ import type { BufferAttribute } from 'three';
 import { expect, it } from 'vitest';
 import { northWay } from './north-way';
 import { Selection } from './selection';
-import { terminalClearance, terminalTriangles } from './atlanta-terminal';
+import { drawTerminalRails, terminalClearance, terminalTriangles } from './atlanta-terminal';
 
 it('leaves room before the High boot draw exhausts its 16-bit indices', () => {
   const ledger = new Selection('high');
@@ -12,13 +12,17 @@ it('leaves room before the High boot draw exhausts its 16-bit indices', () => {
     expect(g.index!.array).toBeInstanceOf(Uint16Array);
     expect(65535 - g.attributes.position.count).toBeGreaterThanOrEqual(700);
     const p = g.attributes.position;
-    const ends = [717.677, 2905.605];
-    for (const x of ends) {
+    const bank = Array.from({length:p.count}, (_,i)=>i).find(i=>
+      Math.hypot(p.getX(i)-835.87,p.getZ(i)+6553.06)<1 && Math.abs(p.getY(i)+89.79)<.001);
+    expect(bank).toBeDefined();
+    const ends = [[717.677,-76.173], [2905.605,-72.4]];
+    for (const [x,y] of ends) {
       const rail = Array.from({length:p.count}, (_,i)=>i).filter(i=>
-        Math.hypot(p.getX(i)-x,p.getZ(i)+6500)<1 && Math.abs(p.getY(i)+89.79)<.001);
+        Math.hypot(p.getX(i)-x,p.getZ(i)+6500)<1 && Math.abs(p.getY(i)-y)<.001);
       expect(rail.length).toBe(4);
       way.updateTerminal(1,()=>-75);
-      expect(p.getY(rail[0])).toBeCloseTo(-74.79);
+      expect(p.getY(rail[0])).toBeCloseTo(y);
+      expect(p.getY(bank!)).toBeCloseTo(-74.79);
       way.updateTerminal(2,()=>-90);
     }
   } finally { way.dispose(); ledger.dispose(); }
@@ -52,7 +56,7 @@ it.each(['exit','reclaim'])('keeps the full High upload pending through a Termin
 
     p.clearUpdateRanges();
     way.updateTerminal(4,()=>-77);
-    expect(p.updateRanges).toHaveLength(3);
+    expect(p.updateRanges).toHaveLength(1);
     expect(p.updateRanges.every(r=>r.start>=start+count)).toBe(true);
   } finally { way.dispose(); ledger.dispose(); }
 });
@@ -74,4 +78,22 @@ it('excludes trunks on the bed, both creeks and the rounded South Fork', () => {
   for (const [x,z] of [[717.68,-6500],[2905.6,-6500],[836,-6617],[894,-6558],[1746,-6869],[2744,-6814]])
     expect(terminalClearance(x,z,2)).toBe(true);
   expect(terminalClearance(1730,-7000,2)).toBe(false);
+});
+
+it.each([true,false])('seats the span on both banks and clears a crest between samples (High %s)', high => {
+  const bed:number[][]=[], rail:number[][]=[], cap:number[][]=[];
+  const ground=(x:number)=>-82+Math.max(0, .3-Math.abs(x-725)*.15)+(x>860 ? 1 : 0);
+  drawTerminalRails((a,b,c,d,colour)=>{
+    if (colour==='#928774') bed.push(a,b,c,d);
+    if (colour==='#403c39') rail.push(a,b,c,d);
+    if (colour==='#484542') cap.push(a,b,c,d);
+  },ground,high);
+  expect(cap).toHaveLength(8);
+  for (const [x,y] of cap) {
+    expect(y).toBeCloseTo(ground(x)+.21);
+    if (high) expect(rail.some(([u,h])=>Math.abs(x-u)<.1 && Math.abs(h-y)<.001)).toBe(true);
+  }
+  if (!high) return;
+  const [[x,y],,,[u,v]]=bed.slice(4);
+  expect(y+(v-y)*(725-x)/(u-x)).toBeGreaterThan(ground(725));
 });

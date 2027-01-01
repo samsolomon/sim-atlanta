@@ -1,4 +1,4 @@
-import { drawTerminalRails, drawTerminalSpan, terminalTriangles } from './atlanta-terminal';
+import { drawTerminalRails, terminalTriangles } from './atlanta-terminal';
 import { ApproachRecord, recordRefused, type FaceBuffer } from './approach-record';
 import { stationFarAllowance, stationGeometry, stationIds, writeRailLamp } from './station-mount';
 import { approachTicket, drawApproach, farApproachTriangles } from './north-detail';
@@ -217,8 +217,10 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     stock.releaseStatic();
   }
   // Stay in the resident prefix even when R16 owns the southern suffix.
-  if (ledger) drawTerminalSpan(quad);
-  const layers = ledger && high ? drawTerminalRails(quad,high.ground,()=>vertices) : [];
+  const terminalStart=vertices;
+  // Low also receives its first ground revision before the first draw.
+  if (ledger) drawTerminalRails(quad,high ? high.ground : ()=>-78.3,!!high);
+  const terminalEnd=vertices;
   // Only weld static freight. Moving sleepers, yard trains and lamps
   // must never share a vertex with it. Match the packed attributes exactly.
   const freightStart = vertices;
@@ -516,16 +518,16 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   }
   let terminalRevision = -1;
   function updateTerminal(generation:number, ground:GroundAt) {
-    if (!layers.length || terminalRevision===generation) return;
+    if (terminalStart===terminalEnd || terminalRevision===generation) return;
     terminalRevision=generation;
     const p=g.getAttribute('position') as BufferAttribute;
-    for (const {start,end,lift} of layers) {
-      for (let i=start;i<end;i++) {
-        const h=ground(p.getX(i),Math.min(-6500.01,p.getZ(i)));
-        if (h!==null) p.setY(i,h+lift);
-      }
-      markRange(p,start*3,(end-start)*3);
-    }
+    // The same profile seats the deck, ties and rails. Replay only the
+    // heights into their contiguous resident range when terrain swaps.
+    let i=terminalStart;
+    drawTerminalRails((a,b,c,d)=>{
+      p.setY(i++,a[1]); p.setY(i++,b[1]); p.setY(i++,c[1]); p.setY(i++,d[1]);
+    },ground,!!high);
+    markRange(p,terminalStart*3,(terminalEnd-terminalStart)*3);
     p.needsUpdate=true;
   }
   mesh.name='North Line through track';

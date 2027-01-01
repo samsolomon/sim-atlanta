@@ -85,10 +85,13 @@ type Quad = (a:number[],b:number[],c:number[],d:number[],colour:string)=>void;
 
 // Only the flagged Clear Creek span is elevated. Heights are inferred
 // from both banks. Peachtree runs alongside the line at Armour.
-export function drawTerminalSpan(quad:Quad) {
+function drawTerminalSpan(quad:Quad,left:number,right:number) {
   const [x,z]=span[0], [u,v]=span[span.length-1];
   const length=Math.hypot(u-x,v-z), dx=(u-x)/length, dz=(v-z)/length;
-  function p(s:number,h:number,w:number) { return [x+s*dx-w*dz,h-323.8,z+s*dz+w*dx]; }
+  function p(s:number,h:number,w:number) {
+    const grade=left+(right-left)*(s+4)/(length+10);
+    return [x+s*dx-w*dz,grade+h,z+s*dz+w*dx];
+  }
   function box(i:number,j:number,h:number,k:number,w:number,top:string,side:string) {
     const a=p(i,h,-w), b=p(i,h,w), d=p(j,h,-w), e=p(j,h,w);
     const f=p(i,k,-w), g=p(i,k,w), m=p(j,k,-w), n=p(j,k,w);
@@ -96,43 +99,84 @@ export function drawTerminalSpan(quad:Quad) {
     quad(a,d,m,f,side); quad(b,g,n,e,side);
     quad(a,f,g,b,side); quad(d,e,n,m,side);
   }
-  box(0,length,245.62,244.4,2.22,'#948976','#665e54');
-  for (const [i,j] of [[-4,2],[length-2,length+6]]) box(i,j,245.59,237,2.35,'#928875','#867e72');
+  box(0,length,.12,-1.1,2.22,'#948976','#665e54');
+  for (const [i,j] of [[-4,2],[length-2,length+6]]) box(i,j,.09,-8.5,2.35,'#928875','#867e72');
   for (const sign of [-1,1]) {
     const w=sign*.7175, edge=sign*2.11;
-    quad(p(-4,245.69,w-.08),p(-4,245.69,w+.08),p(length+6,245.69,w+.08),p(length+6,245.69,w-.08),'#484542');
-    quad(p(0,245.72,edge-.1),p(0,245.72,edge+.1),p(length,245.72,edge+.1),p(length,245.72,edge-.1),'#a29b8e');
+    quad(p(-4,.21,w-.08),p(-4,.21,w+.08),p(length+6,.21,w+.08),p(length+6,.21,w-.08),'#484542');
+    quad(p(0,.24,edge-.1),p(0,.24,edge+.1),p(length,.24,edge+.1),p(length,.24,edge-.1),'#a29b8e');
   }
 }
 
-// Group by height so a terrain swap can reseat each layer in place.
-// No new draw, vertex lookup table or dependence on the current colours.
-export function drawTerminalRails(quad:Quad,ground:GroundAt,vertex:()=>number) {
-  const layers=[];
-  for (const lift of [.09,.14,.21]) {
-    const start=vertex();
-    for (const path of [west,east]) for (let i=1;i<path.length;i++) {
-      const [x,z]=path[i-1], [u,v]=path[i], length=Math.hypot(u-x,v-z), steps=Math.ceil(length/5.51);
-      const at=(t:number,w:number)=>{
-        const a=x+(u-x)*t/steps-w*(v-z)/length, b=z+(v-z)*t/steps+w*(u-x)/length;
-        const height=ground(a,Math.min(-6500.01,b));
-        if (height===null) throw Error('Missing Atlanta Terminal terrain');
-        return [a,height+lift,b];
-      };
-      for (let j=0;j<steps;j++) {
-        const X=x+(u-x)*j/steps, end=X<822 || X>2810;
-        if (lift===.09) {
-          if (end || X<943) quad(at(j,-2.04),at(j,2.04),at(j+1,2.04),at(j+1,-2.04),'#928774');
-        } else if (lift===.14) {
-          if (end) for (let m=0;m<4;m++) {
-            const t=j+(m+.5)/4;
-            quad(at(t-.026,-1.29),at(t-.026,1.29),at(t+.026,1.29),at(t+.026,-1.29),'#64594e');
+// End each approach on the outer edge of the abutment. The two banks
+// change elevation when the coarse terrain gives way to the 5 m grid.
+const [ax,az]=span[0], [bx,bz]=span[span.length-1];
+const length=Math.hypot(bx-ax,bz-az);
+const bank=(s:number)=>[ax+s*(bx-ax)/length,az+s*(bz-az)/length];
+const approaches=[[west[0],bank(-4)],[bank(length+6),...east.slice(2)]];
+
+// Share a height profile across the bed, sleepers and rails. Low only
+// needs the bank samples since the approaches are painted.
+export function drawTerminalRails(quad:Quad,ground:GroundAt,high:boolean) {
+  function approach(path:number[][],west:boolean) {
+    const profile:number[]=[];
+
+    for (const draw of [false,true]) {
+      let index=0;
+      for (let i=1;i<path.length;i++) {
+        const [x,z]=path[i-1], [u,v]=path[i], length=Math.hypot(u-x,v-z), steps=Math.ceil(length/5.51);
+        const dx=(u-x)/steps, dz=(v-z)/steps, nx=(z-v)/length, nz=(u-x)/length;
+        const section=(t:number,bed:boolean)=>{
+          let h=-Infinity;
+          for (const w of bed ? [-2.04,-1,0,1,2.04] : [-.82,.82]) {
+            const y=ground(x+t*dx+nx*w,Math.min(-6500.01,z+t*dz+nz*w));
+            if (y===null) throw Error('Missing Atlanta Terminal terrain');
+            h=Math.max(h,y);
           }
-        } else for (const w of [-.7175,.7175])
-          quad(at(j,w-.1),at(j,w+.1),at(j+1,w+.1),at(j+1,w-.1),'#403c39');
+          return h;
+        };
+        if (!high) return section(west ? steps : 0,true);
+        for (let j=0;j<steps;j++,index++) {
+          const X=x+j*dx, ties=X<822 || X>2810, bed=ties || X<943;
+          if (!draw) {
+            const a=profile[index] ?? section(j,bed), b=section(j+1,bed);
+            // Lift both ends only by the part of a crest above their chord.
+            // Sharing the boundary sample prevents a step on the next face.
+            let crest=0;
+            const samples=bed ? 12 : 5;
+            for (let k=1;k<samples;k++) {
+              const t=k/samples;
+              crest=Math.max(crest,section(j+t,bed)-(a+(b-a)*t));
+            }
+            profile[index]=a+crest;
+            profile[index+1]=b+crest;
+            continue;
+          }
+          const a=profile[index], b=profile[index+1];
+          // Match the embedded railheads of the R16 and East S1 boards
+          // at z -6500. Interpolate the sleepers on that same grade.
+          const at=(t:number,w:number,lift:number)=>{
+            const start=west && index===0 ? -76.173+(lift-.21)*.75 : a+lift;
+            const end=!west && index===profile.length-2 ? -72.4+(lift-.21)*.75 : b+lift;
+            const y=start+(end-start)*t;
+            return [x+(j+t)*dx+nx*w,y,z+(j+t)*dz+nz*w];
+          };
+          function strip(s:number,t:number,w:number,r:number,h:number,colour:string) {
+            quad(at(s,w-r,h),at(s,w+r,h),at(t,w+r,h),at(t,w-r,h),colour);
+          }
+          if (bed) strip(0,1,0,2.04,.09,'#928774');
+          // Close the downhill edge on the steep banks and board joins.
+          if (X<760 || X>2860 || (X>825 && X<900)) for (const w of [-2.04,2.04])
+            quad(at(0,w,.09),at(1,w,.09),at(1,w,-1.5),at(0,w,-1.5),'#807465');
+          if (ties) for (let m=0;m<3;m++) {
+            const t=(m+.5)/3;
+            strip(t-.026,t+.026,0,1.29,.14,'#64594e');
+          }
+          for (const w of [-.7175,.7175]) strip(0,1,w,.1,.21,'#403c39');
+        }
       }
     }
-    layers.push({start,end:vertex(),lift});
+    return profile[west ? profile.length-1 : 0];
   }
-  return layers;
+  drawTerminalSpan(quad,approach(approaches[0],true),approach(approaches[1],false));
 }
