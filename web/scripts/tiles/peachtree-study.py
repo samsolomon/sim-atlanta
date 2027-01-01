@@ -227,7 +227,7 @@ def layers(rows):
     return [sh.set_precision(g, .02) for g in shapes], cleanup, bores, opening
 
 
-def headwalls(vertices, indices, depths, left, top, bores, radius):
+def headwalls(vertices, indices, depths, left, top, bores, radius, trees):
     # Local axes point out of the bore and across the lane. All heights
     # follow the same sharp grid as the cut, including the lighting recess.
     for line, _, a, b, _ in bores:
@@ -295,19 +295,12 @@ def headwalls(vertices, indices, depths, left, top, bores, radius):
                 box(s-.22, s+.22, t-.22, t+.22, .35, 3, 17)
                 turn = (p.x*.37+p.y*.29+s) % (2*math.pi)
                 scale = 1+.14*math.cos(turn)
+                trees.append([p.x+dx*s-dz*t, p.y+dz*s+dx*t, scale, turn])
                 for j in range(6):
                     layer = 19 if j%3 == 0 else 18
                     def rim(k):
                         angle = turn+math.pi*k/3
                         return point(s+2.35*scale*math.cos(angle), t+2.35*scale*math.sin(angle), 2+1.8*scale, layer)
-                    # Trunk forks remain after the deciduous crown drops.
-                    angle = turn+math.pi*j/3
-                    tip = point(s+1.6*scale*math.cos(angle), t+1.6*scale*math.sin(angle),
-                                2+scale*(2.4+.45*(j%2)), 17)
-                    base = [point(s+.2*math.cos(k), t+.2*math.sin(k), 2.6, 17)
-                            for k in (0, 2.1, 4.2)]
-                    for i in range(3):
-                        indices.extend([base[i],tip,base[(i+1)%3]])
                     indices.extend([rim(j+1), rim(j), point(s+.25,t,2+4.2*scale,layer),
                                     rim(j), rim(j+1), point(s,t,2,layer)])
 
@@ -402,8 +395,9 @@ def packet(shapes, cleanup, bores, opening, left, top, width=800, radius=5.5):
             line, lo, a, b, hi = min(bores, key=lambda r: r[0].distance(point))
             m = line.project(point)
             depths[index] = round(500*max(0, min(1, (m-lo)/(a-lo), (hi-m)/(hi-b))))
+    trees = []
     if cuts:
-        headwalls(vertices, indices, depths, left, top, bores, radius)
+        headwalls(vertices, indices, depths, left, top, bores, radius, trees)
     raw = b''.join(struct.pack('<HHB', *p[:3]) for p in vertices)
     raw += struct.pack(f'<{len(indices)}H', *indices)
     clip = sh.box(left, top, left+width, top+800)
@@ -411,7 +405,7 @@ def packet(shapes, cleanup, bores, opening, left, top, width=800, radius=5.5):
     for polygon in sh.get_parts(cleanup.intersection(clip).buffer(0)):
         for ring in (polygon.exterior, *polygon.interiors):
             rings.append([[round(x-left, 2), round(z-top, 2)] for x, z in ring.coords])
-    return dict(left=left, top=top, mask=rings, ramps=ramps if cuts else [], cuts=cuts, fill=fill, depths=depths, count=len(vertices), triangles=len(indices)//3,
+    return dict(left=left, top=top, trees=trees, mask=rings, ramps=ramps if cuts else [], cuts=cuts, fill=fill, depths=depths, count=len(vertices), triangles=len(indices)//3,
                 data=base64.b64encode(raw).decode('ascii'))
 
 

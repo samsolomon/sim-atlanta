@@ -1,12 +1,13 @@
-import { BufferAttribute, BufferGeometry, Color, Float16BufferAttribute, Mesh, type Texture } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Float16BufferAttribute, Matrix4, Mesh, type Material, type Texture } from 'three';
 import type { StripRuntime } from '../../src/city/tiles/runtime';
 import { cost } from '../../src/city/tiles/selection';
-import { farCrown } from '../../src/landscape/far-crown';
+import { fixedTrunkVeil, winterVeil } from '../../src/trees/winter';
+import { farCrown, farCrownDay } from '../../src/landscape/far-crown';
 import { winterWood } from '../../src/landscape/season';
 import { PAL } from '../../src/vignette/world';
 
 type Ramp = [number,number,number][];
-type Pack = { ramps:Ramp[]; cuts:number[]; fill:number[][]; depths:Record<number,number>; mask:[number,number][][]; left:number; top:number; count:number; triangles:number; data:string };
+type Pack = { trees:[number,number,number,number][]; ramps:Ramp[]; cuts:number[]; fill:number[][]; depths:Record<number,number>; mask:[number,number][][]; left:number; top:number; count:number; triangles:number; data:string };
 type Area = StripRuntime['railAreas'] extends ReadonlyMap<string,infer A> ? A : never;
 declare const __PEACHTREE__:Record<string,Pack>;
 const packs=__PEACHTREE__;
@@ -14,10 +15,24 @@ const surfaces=[PAL.asphalt,'#cec8bb','#d7d5c9','#958e82',PAL.lineYellow,PAL.asp
   '#896658','#bcb2a0','#ada999','#302c31','#45404a','#e2d8bf','#ffe4a8','#58703d','#71513c','#829749','#58703d'];
 const heights=[.03,.16,.048,0,.048,.03,.21,.03,.048,.03,.07,0,0,0,0,0,0,0,0,0];
 
+// Same five-sided, translucent crown and fixed-trunk fitting as NearTrees.
+export function lidVeil(trees:Pack['trees'],area:Pick<Area,'groundAt'>,material:Material) {
+  const veil=winterVeil(trees.length,5);
+  veil.material.clippingPlanes=material.clippingPlanes;
+  veil.material.clipShadows=true;
+  const matrix=new Matrix4();
+  trees.forEach(([x,z,scale,turn],i)=>{
+    const y=area.groundAt(x,z)!+.35, h=2+4.2*scale-.35;
+    const tree={x,y,z,h,s:2.35*scale/2.3,c:turn/40,form:'mapped' as const};
+    veil.setMatrixAt(i,fixedTrunkVeil(matrix,tree,3-.35));
+  });
+  return veil;
+}
+
 function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number,day:number) {
   const {left,top,count,triangles,data}=pack;
   if (left!==area.bounds.minX || top!==area.bounds.minZ) throw Error('Peachtree tile mismatch');
-  const crown=farCrown(.64,day,0);
+  const crown=farCrown(.64,farCrownDay(day),0);
   const bare=crown.opacity<1;
   const raw=atob(data);
   if (raw.length!==5*count+6*triangles) throw Error('Invalid Peachtree packet');
@@ -236,12 +251,19 @@ export class PeachtreeStudy {
       const mask=maskSheet(pack,map,sheet);
       const extra=pack.fill.length-pack.cuts.length;
       const land=pack.cuts.length ? 2*(13*(tile.geometry.attributes.position.count+3*pack.fill.length)+6*(tile.geometry.index!.count/3+extra)) : 0;
-      const bytes=mask.bytes+land+2*(21*pack.count+6*pack.triangles);
-      const resident=cost(bytes,pack.triangles+extra,1);
+      const bare=pack.trees.length>0 && farCrown(.64,farCrownDay(day),0).opacity<1;
+      // Hold room through the season swap. Each 10-face veil replaces
+      // a 12-face opaque crown. Charge geometry and both matrix copies.
+      const veilBytes=pack.trees.length ? 2*(18*32+30*2+64*pack.trees.length) : 0;
+      const bytes=mask.bytes+land+2*(21*pack.count+6*pack.triangles)+veilBytes;
+      const draws=pack.trees.length ? 2 : 1;
+      const resident=cost(bytes,pack.triangles+extra,draws);
       const scratch=2*(5*pack.count+6*pack.triangles)+(night ? sheet.width**2*4 : 0);
-      if (!runtime.selection.charge(id,cost(bytes+scratch,pack.triangles+extra,1))) continue;
+      if (!runtime.selection.charge(id,cost(bytes+scratch,pack.triangles+extra,draws))) continue;
       try {
         const mesh=new Mesh(build(pack,area,sheet,night,day),parent.material);
+        const veil=bare ? lidVeil(pack.trees,area,tile.material as Material) : undefined;
+        if (veil) mesh.add(veil);
         const original=tile.geometry;
         const cut=pack.cuts.length ? openApproaches(original,pack) : undefined;
         const restore=mask.apply();
@@ -262,6 +284,9 @@ export class PeachtreeStudy {
           if (cut && activeRamps.delete(area)) rampRevision++;
           cut?.dispose();
           restore();
+          veil?.geometry.dispose();
+          veil?.material.dispose();
+          veil?.dispose();
           mesh.removeFromParent();
           mesh.geometry.dispose();
           runtime.selection.release(id);

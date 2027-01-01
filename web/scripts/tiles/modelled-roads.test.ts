@@ -200,3 +200,29 @@ it('uses the narrower Lenox bus tile stride for portal cuts',async()=>{
     vi.unstubAllGlobals();
   }
 });
+
+it('fits the shared five-sided winter veil to each planted trunk',async()=>{
+  vi.stubGlobal('__PEACHTREE__',{});
+  try {
+    const {lidVeil}=await import('./peachtree-study');
+    const {Matrix4,MeshLambertMaterial}=await import('three');
+    const base=new MeshLambertMaterial();
+    const veil=lidVeil([[1,2,.9,0],[3,4,1.12,1.1]],{groundAt:()=>7},base);
+    const a=new Matrix4(),b=new Matrix4();
+    veil.getMatrixAt(0,a);
+    veil.getMatrixAt(1,b);
+    expect(veil.geometry.index!.count).toBe(30);
+    expect(veil.material.transparent).toBe(true);
+    expect(veil.material.opacity).toBe(.4);
+    expect(a.elements[13]).toBeLessThan(10);
+    expect(b.elements[13]).toBeLessThan(10);
+    expect(a.elements[5]).toBeLessThan(b.elements[5]);
+    expect(Math.abs(b.elements[2])).toBeGreaterThan(.5);
+    veil.geometry.dispose();
+    veil.material.dispose();
+    veil.dispose();
+    base.dispose();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
