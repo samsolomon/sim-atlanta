@@ -2,7 +2,7 @@ import type { BufferAttribute } from 'three';
 import { expect, it } from 'vitest';
 import { northWay } from './north-way';
 import { Selection } from './selection';
-import { drawTerminalRails, terminalClearance, terminalTriangles } from './atlanta-terminal';
+import { drawTerminalRails, paintTerminal, terminalClearance, terminalTriangles } from './atlanta-terminal';
 
 it('leaves room before the High boot draw exhausts its 16-bit indices', () => {
   const ledger = new Selection('high');
@@ -117,4 +117,35 @@ it('continues the High sleeper rhythm across both abutments and the span', () =>
   expect(crossing[0]).toBeLessThan(826);
   expect(crossing.at(-1)).toBeGreaterThan(899);
   for (let i=1;i<crossing.length;i++) expect(crossing[i]-crossing[i-1]).toBeLessThan(1);
+});
+
+it('paints the same channel and banks across sharp and parent chart edges', () => {
+  function intersections(left:number,right:number,size:number,seam:number,low:boolean) {
+    let points:number[][]=[], colour='';
+    const cuts:string[]=[];
+    const ctx={
+      save(){},restore(){},rect(){},clip(){},closePath(){},stroke(){},
+      createLinearGradient(){return {addColorStop(t:number,c:string){if(t===1) colour=c;}};},
+      beginPath(){points=[];},
+      moveTo(){},
+      lineTo(x:number,y:number){
+        points.push([left+(x-.5)*(right-left)/(size-1),-7300+(y-.5)*800/(size-1)]);
+      },
+      fill(){
+        for (let i=0;i<points.length;i++) {
+          const [x,z]=points[i], [u,v]=points[(i+1)%points.length];
+          if (Math.min(x,u)<seam && seam<=Math.max(x,u))
+            cuts.push(colour+' '+(z+(v-z)*(seam-x)/(u-x)).toFixed(4));
+        }
+      },
+    };
+    paintTerminal(ctx as unknown as CanvasRenderingContext2D,[left,-7300,right,-6500],0,0,size,low);
+    return cuts;
+  }
+  for (const seam of [600,1400,2200,3000]) {
+    const parent=intersections(seam-800,seam,192,seam,true);
+    expect(parent).toHaveLength(6); // two edges each for water, sand and shade
+    for (const size of [192,512,1024])
+      expect(intersections(seam,Math.min(3500,seam+800),size,seam,false)).toEqual(parent);
+  }
 });

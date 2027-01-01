@@ -103,3 +103,11 @@ High West on the marked desktop replay, from (1000, −6900) to (1000, −6400),
 | Programs | 98 | 98 | 0 |
 
 At 150 m looking across the R16 bank at 72° tilt, the terrain silhouette draws a black line alongside the track. Both sides hit the same terrain mesh. The outline stays under the normal hilltop rule.
+
+### Creek finish · 1 January 2027
+
+Both tiers use option D on the existing ground charts. The same grey-green water (`#5f6b68`) runs between a shaded bank and a sand edge. Each chart samples the outline in world metres, including the narrower eastern column. The widths and their variation are inferred from the centre lines and aerial comparison. No surveyed bank polygon is available. The earlier weather and interstate pictures above predate this finish.
+
+At `1700,-6860,68,60,350`, an 11 × 11 pixel median at (810, 280) in the 1440 × 900 daylight captures gave January water RGB 56/86/97 on High and 57/86/97 on Low, against grass 158/156/123 at (895, 280). July gave 107/121/112 on both tiers. At 22:00 the channel is faint, unlit and darker than the adjoining ground. The ordinary seasonal grade handles all three with no additional material.
+
+The seam test compares the six bank and water edge intersections at x 600, 1400, 2200 and 3000. The tile suite passed 533 tests with 13 skipped. TypeScript passed. The refreshed marked build mounted Low R16 in 6.486 s on the desktop cold link. Phone verification remains separate.

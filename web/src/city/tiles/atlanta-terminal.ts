@@ -59,16 +59,41 @@ export function paintTerminal(ctx:CanvasRenderingContext2D, bounds:Box, x:number
     ctx.closePath();
     ctx.clip('evenodd');
   }
-  // All four lines run from the survey limit towards a junction. Paint
-  // one continuous water colour so no bank stripe cuts across a mouth.
-  for (const {path,width} of channels) {
+  // Infer small width changes along the mapped centre lines. Build in
+  // metres so the narrow east tile, parent chart and sharp grid agree.
+  // Paint all banks before any water to leave the branch mouths open.
+  const streams=channels.map(({path,width})=>{
+    const points:number[][]=[];
+    for (let i=1;i<path.length;i++) {
+      const [a,b]=path[i-1], [c,d]=path[i], steps=Math.ceil(Math.hypot(c-a,d-b)/6);
+      for (let j=0;j<steps;j++) points.push([a+(c-a)*j/steps,b+(d-b)*j/steps]);
+    }
+    points.push(path[path.length-1]);
+    const edge=(side:number)=>points.map(([a,b],i)=>{
+      const [p,q]=points[Math.max(i-1,0)], [r,s]=points[Math.min(i+1,points.length-1)];
+      const half=width*.5*(.96+.1*Math.sin(a*.064+b*.037)+.055*Math.cos(b*.13-a*.047));
+      const w=side*half/Math.hypot(r-p,s-q);
+      return [a+(q-s)*w,b+(r-p)*w];
+    });
     const [u,v]=path[0], [h,k]=path[path===clearCreek?2:1];
     const scale=(path===clearCreek?31:68)/Math.hypot(h-u,k-v);
-    const fade=ctx.createLinearGradient(X(u),Y(v),X(u+(h-u)*scale),Y(v+(k-v)*scale));
-    fade.addColorStop(0,'#908b6800');
-    fade.addColorStop(1,'#908b68');
-    stroke(path,width*sz,fade);
+    return {outline:[...edge(1),...edge(-1).reverse()],u,v,du:(h-u)*scale,dv:(k-v)*scale};
+  });
+  function layer(colour:string,offset:number) {
+    for (const {outline,u,v,du,dv} of streams) {
+      const fade=ctx.createLinearGradient(X(u),Y(v),X(u+du),Y(v+dv));
+      fade.addColorStop(0,colour+'00');
+      fade.addColorStop(1,colour);
+      ctx.beginPath();
+      for (const [a,b] of outline) ctx.lineTo(X(a+offset*.5),Y(b+offset));
+      ctx.closePath();
+      ctx.fillStyle=fade;
+      ctx.fill();
+    }
   }
+  layer('#333d37',-1.95);
+  layer('#c8ba99',1.64);
+  layer('#5f6b68',0);
   ctx.restore();
   // Extend the tangent through the half-texel rim, stopping at the clip.
   for (const path of [west,east]) {
