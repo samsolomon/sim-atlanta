@@ -100,8 +100,10 @@ This head has main at `98652dcd8`, with the Armour tidy-up and the Atlanta Termi
 
 ## Winter 18:00 row for the High release check
 
-From R97 on. It is the tightest High West clock found so far: 216 real draws with these cars off and 214 with them on, one
-run each, against the stop of 220. The ledger peak is 217 both ways.
+From R97 on. It is the tightest High West clock found so far. On main at `c30e202ff` it goes **over the stop of 220**, with
+the highway cars off and on: 239 and 241 off, 238 and 238 on, two runs each. Two or three frames in a run are at 220 or
+more. On the older main at `98652dcd8` the same row read 216 off and 214 on. The ledger peak is 217 in every run, so the
+ledger does not show it.
 
 1. Window 1440 x 900, scale 1. Open
    `/?view=city&clean&perf=silent&stripTrace=1&east=1&weather=clear&speed=30&q=high&t=2027-01-12T23:00:00.000Z&cam=1000,-6900,0,53,540`
