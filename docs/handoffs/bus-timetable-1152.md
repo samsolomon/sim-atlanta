@@ -24,20 +24,39 @@ return to live.
 
 ## Verification with the R89 release overlay
 
-The camera-test build of `f094388fa` replayed R89 release data from
-`ccc7e3472`, road pin `c6285d53`, the refreshed scene bakes and the new
-2,390,550-byte bus pack (457,808 bytes gzip). The data build, 32 Rust tests,
-82 focused web tests, type check and three scene bakes passed.
+The camera-test build of `1ff8c6d36` used the R89 release data from
+`ccc7e3472`, road pin `c6285d53`, refreshed scene bakes and the new
+2,390,550-byte timetable pack (457,808 bytes gzip). These daylight stills
+show the selected bus at each berth on January 9, 2027.
 
-[Low daylight](../log/bus-timetable-1152/low-day.webp) and
-[High daylight](../log/bus-timetable-1152/high-day.webp) show the
-Lindbergh loop at 12:13 p.m. Atlanta time on January 9, 2027.
-[Low night](../log/bus-timetable-1152/low-night.webp) and
-[High night](../log/bus-timetable-1152/high-night.webp) show the same
-camera at 7 p.m., with the headlights visible in both. The
-[Follow replay](../log/bus-timetable-1152/follow.mp4) tracks one Route 5
-trip for 45 frames as it moves 20 m on a supported road near Morosgo Drive.
+| Bay | Low | High |
+| --- | --- | --- |
+| A | [Low](../log/bus-timetable-1152/low-bay-a.webp) | [High](../log/bus-timetable-1152/high-bay-a.webp) |
+| C | [Low](../log/bus-timetable-1152/low-bay-c.webp) | [High](../log/bus-timetable-1152/high-bay-c.webp) |
+| D | [Low](../log/bus-timetable-1152/low-bay-d.webp) | [High](../log/bus-timetable-1152/high-bay-d.webp) |
+| E | [Low](../log/bus-timetable-1152/low-bay-e.webp) | [High](../log/bus-timetable-1152/high-bay-e.webp) |
+| F | [Low](../log/bus-timetable-1152/low-bay-f.webp) | [High](../log/bus-timetable-1152/high-bay-f.webp) |
 
+The [Follow replay](../log/bus-timetable-1152/follow.mp4) tracks one
+Route 15 trip for 72 frames as it leaves the loop and travels east across
+the Morosgo cover. A stubbed bus endpoint returned HTTP 503 while rail
+remained fresh. The [outage](../log/bus-timetable-1152/bus-outage.webp) shows
+“Live trains · timetable buses” and a Timetable card.
+The first healthy response [restores Live](../log/bus-timetable-1152/bus-recovery.webp).
+
+Desktop Chrome sampled 220 frames per weekday peak at Lindbergh on High.
+The snap figures are totals for all bus snaps in each frame and are
+included in the bus update.
+
+| Atlanta time | Active trips | Timetable mean / p95 | Snap mean / p95 | Full bus update mean / p95 |
+| --- | ---: | ---: | ---: | ---: |
+| 08:00 | 103 | 0.245 / 0.300 ms | 0.125 / 0.200 ms | 0.258 / 0.300 ms |
+| 17:00 | 122 | 0.280 / 0.400 ms | 0.138 / 0.200 ms | 0.291 / 0.400 ms |
+
+Timetable evaluation plus the bus update averaged 0.503 and 0.571 ms
+per frame, respectively. The update cadence remains every frame.
+
+The following West return figures were recorded earlier at `f094388fa`.
 The timetable runs mounted R16 at the West return pose `1000,-6400`.
 The local live GPS replay drew one bus at that camera while R16 was
 detached, so its costs are a separate sample.
@@ -56,8 +75,7 @@ parallel street could be matched perpendicular to the GTFS tangent.
 Timetable fixes now require a street within 60° of that tangent. The
 existing live guard and stationary bay placement keep their behavior. The follow-up check omitted the sideways snap and sampled all five berths again.
 
-Head CI, the base and head performance comparison, and coordinator
-approval are pending. Simultaneous live and
+The A16 baseline and candidate comparison is queued with the phone owner. Simultaneous live and
 timetable fleets belong to PR 2.
 
 ## Live guard replay
