@@ -405,10 +405,10 @@
     }
   },
   "low-r16": {
-    "_doc": "Looks north into R16 after the default view has settled, so R16 mounts inside the sample (13 areas; the run fails if it does not). Only the long task is a ceiling. The targets repeat the default view's ceilings so each figure R16 adds over them is printed.",
+    "_doc": "Looks north into R16 after the default view has settled, so R16 mounts inside the sample (13 areas; the run fails if it does not). This desktop diagnostic uses the A16 viewport with 2× CPU throttling. Only the long task is a ceiling. The targets repeat the default view's ceilings so each figure R16 adds over them is printed.",
     "tier": "low",
     "viewport": "a16",
-    "cpu": 6,
+    "cpu": 2,
     "motion": "route:r16",
     "areas": 13,
     "r16InSample": true,
