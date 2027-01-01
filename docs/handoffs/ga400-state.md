@@ -1,6 +1,12 @@
-# GA 400 today · 31 December 2026 · Refs #1244, #1309
+# GA 400 today · 1 January 2027, release 91 · Refs #1244, #1309
 
-**GA 400 is already open.** Buckhead was switched on for visitors in release 86, and the road came with it. Release 88 is live now and serves the same road (strip index `c6285d53`). The stills below are release 87 files. What is missing is traffic, night light and a few repairs.
+**GA 400 is already open.** Buckhead was switched on for visitors in release 86, and the road came with it. Release 91 is live now. What is missing is traffic, night light and a few repairs.
+
+**New since release 88.** Release 90 brought a new road pack (strip index `8b9ecacd`), and release 91 serves the same one:
+- **The black line at the I-85 merge is gone** on High, by day and night, and its lane dashes are back (#1589). It was a crack up to 3 cm wide between the two roads.
+- Ramp columns (#1542), bank lamps (#1595) and plain I-85's piers (#1599) stand on the ground. One pier edge still clears it by 13 cm, which was accepted (#1607).
+
+The stills and the cost table below are from before that pack. Joined with City, it adds at most 56 triangles on Low and no draws or programs. Low's worst pose is now 1,494,762 triangles.
 
 ![GA 400 on release 87, by day, Low left and High right](../log/ga400-state/built.jpg)
 
@@ -25,7 +31,7 @@ Open [Lenox Road](https://atlanta.solomon.io/?view=city&cam=2020,-10910,30,55,30
 
 ![No highway cars, and the faults at the I-85 merge](../log/ga400-state/missing.jpg)
 
-On High, [the merge with I-85](https://atlanta.solomon.io/?view=city&cam=2702,-7170,22,45,180) loses several lane dashes and shows a short black line across the left lanes. The dashes are a known item in #1309. I found no issue for the black line, and have not looked for its cause.
+The lower pair shows [the merge with I-85](https://atlanta.solomon.io/?view=city&cam=2702,-7170,22,45,180) as it was on release 87. Release 90 repaired both faults on High.
 
 ## Cost at the worst pose
 All of City and Buckhead together, measured on main `3a2f94fef` (the commit release 88 was built from) with the live road, at 1440 × 900. Each figure is the highest of a spring day and a winter night run.
@@ -45,14 +51,13 @@ All of City and Buckhead together, measured on main `3a2f94fef` (the commit rele
 - **Two warnings.** Before clean-up the heap reached 703 MiB on Low and 1,018 on High in these runs. That is not the `test:perf` peak (400 on Low), so it is no pass or fail. Low also draws over 1.5M triangles for single frames in Midtown when shadows redraw (#1574).
 
 ## What is missing to finish it
-1. **Column feet (#1542, draft).** 17 ramp columns can hang up to 6.45 m above the distant ground. The repair is made and its CI passed. It needs its second review, then a new road pack and a web rebuild.
-2. **Highway cars (#1557, #1484).** High first: cars must carry on past x 1820 (estimate in #1484: 12 to 18 hours, or 5 to 8 to move the fade). High has 2 draws and no programs spare. Low has 5,294 triangles, 6 draws and no programs spare, so its cars need room found first.
+1. **Small road repairs (#1607, #1597).** Two thin seam slits, a Low merge dash partly under the pavement, the 13 cm pier edge and the northbound split line. They wait for the next road pack.
+2. **Highway cars (#1557, #1484).** The plan is agreed (#1591) and High is next: cars must carry on past x 1820. High has 2 draws and no programs spare. Low has 5,294 triangles, 6 draws and no programs spare, so its cars need room found first.
 3. **Street cars over the decks.** Their routes stop about 130 m from the middle of each deck. The two west lanes at Lenox Road wait in #1536.
-4. **The I-85 merge on High:** the dashes and the black line.
-5. **Night:** #1442 for High, and a decision for Low.
-6. **Sharp road meeting soft paint:** #1463 and #1517. The GA 13 end (#1559) is merged and live in release 88.
+4. **Night:** #1442 for High, and a decision for Low.
+5. **Sharp road meeting soft paint:** #1463 and #1517. The GA 13 end (#1559) is merged and live in release 88.
 
-**My suggestion:** 1 first, because it is nearly done, then 2 on High.
+**Next:** 2 on High. 1 goes with the next road pack.
 
 **Not checked:** night, a phone, a moving drive, and the decks against street photos.
 
