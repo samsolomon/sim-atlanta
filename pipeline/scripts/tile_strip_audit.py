@@ -13,13 +13,72 @@ from tile_ground import TABLE, far_cover, seats
 from tile_release import digest, LIMIT
 from tile_world import BOARD, coverage
 from tile_strip import STRIP
+from strip_street_spots import OUT as SPOTS, surfaces
 
 LAWN = (0xb5, 0xbd, 0x97)     # tile_surface.py's ground
 
-# The squares with I-85. High draws it there in its third and fourth square too, from a mesh of their own.
+# The squares with I-85, and those with GA 400 or I-85. High draws their road in its third and fourth square from a
+# mesh of their own.
 I_85 = {'0/40/31', '0/41/30', '0/41/31', '0/42/30'}
+ROAD_SQUARES = I_85 | {'0/40/26', '0/40/27', '0/41/26', '0/41/27', '0/41/28', '0/41/29'}
 
 RAIL = Path(__file__).parents[2]/'web/src/city/tiles/north-track.ts'
+
+
+def lamp_bases(mesh, x, z):
+    """Where each lamp post baked into a strip mesh stands, City metres. A lamp is six post
+    corners, .2 m into its surface, then the four of its warm cap (compact.mjs)."""
+    p = mesh['p'].reshape(-1,3).astype(float)
+    cap = np.flatnonzero((mesh['style'] == -3) & (mesh['c'].reshape(-1,3) == (201,155,86)).all(1))[::4]
+    a, b = p[cap-6], p[cap-5]
+    return [(x+(u+v)/80-300, y/40-100+.2, z+(w+t)/80-300) for (u,y,w),(v,_,t) in zip(a,b)]
+
+
+def bank_surfaces(points):
+    """A pack's own wall tops and beds as surfaces for stray_lamps: triangles of (x, y, z), City metres."""
+    out = []
+    for (ax,ay,az),(bx,by,bz),(cx,cy,cz) in np.asarray(points,float).reshape(-1,3,3):
+        area = (bx-ax)*(cz-az)-(cx-ax)*(bz-az)
+        if not area:
+            continue
+        def level(x, z, a=(ax,ay,az), e=(bx-ax,by-ay,bz-az), f=(cx-ax,cy-ay,cz-az), area=area):
+            u = ((x-a[0])*f[2]-f[0]*(z-a[2]))/area
+            w = (e[0]*(z-a[2])-(x-a[0])*e[2])/area
+            return a[1]+u*e[1]+w*f[1]
+        out.append((sh.Polygon([(ax,az),(bx,bz),(cx,cz)]), level, False))
+    return out
+
+
+def stray_lamps(bases, ground, drawn):
+    """The lamps that do not stand on what is drawn under them: the terrain or a wall bank over it,
+    whichever is higher, or a deck. `drawn` holds (shape, level, is deck), as strip_street_spots.surfaces()."""
+    out = []
+    for x, y, z in bases:
+        point = sh.Point(x, z)
+        tops = [(level(x, z), deck) for shape, level, deck in drawn if shape.distance(point) < 1e-6]
+        surfaces = [max([ground(x, z), *[top for top, deck in tops if not deck]])]
+        surfaces += [top for top, deck in tops if deck]
+        if min(abs(y-s) for s in surfaces) > .4:
+            out.append((round(float(x),1), round(float(z),1), round(float(y),2), round(float(surfaces[0]),2)))
+    return out
+
+
+def terrain_height(pos, idx, cols):
+    """The drawn terrain's height at (x, z), from its own triangles."""
+    cells = {}
+    for tri in idx.reshape(-1,3).astype(int):
+        cells.setdefault((int((tri % cols).min()), int((tri // cols).min())), []).append(pos[tri])
+    x0, z0 = pos[0,0], pos[0,2]
+    def height(x, z):
+        cell = (min(int((x-x0)/5), cols-2), min(int((z-z0)/5), 159))
+        for a, b, c in cells[cell]:
+            area = (b[0]-a[0])*(c[2]-a[2])-(c[0]-a[0])*(b[2]-a[2])
+            u = ((x-a[0])*(c[2]-a[2])-(c[0]-a[0])*(z-a[2]))/area
+            w = ((b[0]-a[0])*(z-a[2])-(x-a[0])*(b[2]-a[2]))/area
+            if u >= -1e-6 and w >= -1e-6 and u+w <= 1+1e-6:
+                return a[1]+u*(b[1]-a[1])+w*(c[1]-a[1])
+        raise ValueError('Lamp outside its terrain')
+    return height
 
 
 def checked(root, ref):
@@ -32,6 +91,20 @@ def checked(root, ref):
     return body
 
 
+def road_light(mesh):
+    """The points and light of a mesh's lit road: compact.mjs stores ROAD_BASE + 1000 * light in base."""
+    base = mesh['base']
+    road = (base >= -32000) & (base <= -31000)
+    return mesh['p'].reshape(-1,3)[road], base[road]
+
+
+def same_road(key, outer, high):
+    """High's four near squares draw one road: a square in third or fourth place must not lose its light,
+    or cut a shared edge differently from its neighbour."""
+    if not all(np.array_equal(a,b) for a,b in zip(road_light(outer),road_light(high))):
+        raise ValueError(('Outer square road differs from High',key))
+
+
 def audit(root, original):
     index = json.loads(checked(root,json.loads((root / 'strip.json').read_bytes())))
     old = json.loads(original.read_bytes())['nodes']
@@ -40,10 +113,10 @@ def audit(root, original):
     mask = {k:list(v) for k,v in coverage(STRIP) if k.startswith('0/')}
     if sorted(mask) != sorted(r['key'] for r in index['rows']):
         raise ValueError('Missing or duplicate strip cell')
-    # Without it City quietly shows Low's square, with I-85 as paint.
+    # Without it City quietly shows Low's square: an unlit road, and I-85 as paint.
     outer = {r['key'] for r in index['rows'] if r.get('outer')}
-    if outer != I_85:
-        raise ValueError(('Wrong squares with I-85 of their own',sorted(outer ^ I_85)))
+    if outer != ROAD_SQUARES:
+        raise ValueError(('Wrong squares with a road of their own',sorted(outer ^ ROAD_SQUARES)))
 
     records = json.loads(checked(root,index['reservations']))
     sites = {'Buckhead','Lenox','Lindbergh Center'}
@@ -95,6 +168,14 @@ def audit(root, original):
               (3345,-10340):280.6, (2030,-7615):259.7, (2140,-10585):290.8}
     pairs = joins = 0
     edges = {}
+    # Every lamp the strip draws: the posts in each square's meshes, and City's street lamps.
+    # Decks from their source; wall banks only as this pack carries them.
+    drawn, street, stray = [s for s in surfaces() if s[2]], json.loads(SPOTS.read_text())['lamps'], []
+    for row in index['rows']:
+        if 'bank' in row:
+            x,z = mask[row['key']][:2]
+            drawn += bank_surfaces((arrays(row['bank'])['p'].reshape(-1,3).astype('i4') + [40*x,-12952,40*z])/40)
+    standing = set()
     for row in index['rows']:
         key = row['key']
         x,z,r,b = mask[key]
@@ -131,12 +212,23 @@ def audit(root, original):
             if spec['decoded'] != spec['mesh']['bytes']+row['terrain']['bytes']+(row['bank']['bytes'] if bank else 0) or (
                     spec['triangles']*3 != len(m['idx'])+len(shared[str(width)])+(len(bank['p'])//3 if bank else 0)):
                 raise ValueError('Cost mismatch')
+        high = arrays(row['high']['mesh'])
         if 'outer' in row:
-            # Low's square with I-85 in it.
+            # Low's square with High's road in it.
             m,plain = arrays(row['outer']['mesh']),arrays(row['low']['mesh'])
-            if len(m['idx']) <= len(plain['idx']) or len(m['style']) <= len(plain['style']):
+            if key in I_85 and (len(m['idx']) <= len(plain['idx']) or len(m['style']) <= len(plain['style'])):
                 raise ValueError(('No I-85 in the outer square',key))
+            same_road(key, m, high)
+        elif len(road_light(high)[1]):
+            raise ValueError(('High road without an outer square',key))
         pos = g['p'].reshape(*shape,3).astype('i4') + [40*x,-12952,40*z]
+        ground = terrain_height(pos.reshape(-1,3)/40, shared[str(width)], shape[1])
+        meshes = [row['low']['mesh'], row['high']['mesh']] + ([row['outer']['mesh']] if 'outer' in row else [])
+        for mesh in meshes:
+            stray += stray_lamps(lamp_bases(arrays(mesh), x, z), ground, drawn)
+        here = [(i, l) for i, l in enumerate(street) if x <= l[0] < r and z <= l[1] < b]
+        standing.update(i for i, _ in here)
+        stray += stray_lamps([(l[0], l[3] if len(l) > 3 else ground(l[0], l[1]), l[1]) for _, l in here], ground, drawn)
         # The road and track levels replace the older median and Lenox portal grades. A node can sit
         # lower than its own level only to clear the road or track beside it.
         ceiling,seated,_ = seats(pos[:,:,0]/40,pos[:,:,2]/40)
@@ -194,6 +286,8 @@ def audit(root, original):
                                             for ch in samples.T]).round().astype('u1')
                 np.testing.assert_array_equal(paint[-1,:,:3],expected)  # alpha is the lamp pool
             joins += 1
+    if stray or len(standing) != len(street):
+        raise ValueError(('Lamp off its surface', len(stray), len(street)-len(standing), stray[:6]))
     if probes or (pairs,joins) != (60,6):
         raise ValueError('Incomplete joins')
     return pairs,joins

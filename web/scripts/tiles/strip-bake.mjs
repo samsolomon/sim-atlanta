@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
-import {addHighways,bank,drawnLamps,grid,indexed,indices,focusCost} from './compact.mjs';
+import {addHighways,bank,deckSlabs,drawnGround,drawnLamps,grid,indexed,indices,focusCost,lightRoad,poolLamps} from './compact.mjs';
 import {decode} from './detail.mjs';
 
 const [source,dest]=process.argv.slice(2);
@@ -64,6 +64,29 @@ function parent(cell,g,far){
   return file({p,n,c,style,base,idx:combined});
 }
 if(world.schema!==2)throw Error('Rebake strip without baked crowns');
+// Every lamp that pools light: each square's baked ones and the runtime street lamps (strip_pools.py).
+const prototype=name=>JSON.parse(readFileSync(new URL('../../../pipeline/prototypes/ga400/'+name,import.meta.url)));
+const decks=deckSlabs(prototype('decks-drawn.json').decks);
+// The drawn ground under a lamp, City metres, from its square's own 5 m heights (decimetres NAVD88).
+const grounds=world.keys.map(k=>{
+  const name=k.replaceAll('/','-'),[x,z,right,bottom]=JSON.parse(readFileSync(join(source,name+'.json'))).coverage;
+  const bytes=readFileSync(join(source,name+'.raw')),cols=1+(right-x)/5;
+  return {x,z,right,bottom,cols,h:new Int16Array(bytes.buffer,bytes.byteOffset,cols*161)};
+});
+const ground=(u,v)=>{
+  const g=grounds.find(g=>u>=g.x&&u<=g.right&&v>=g.z&&v<=g.bottom);
+  return g&&drawnGround(g.h,g.cols,g.x,g.z,u,v);
+};
+const lampSeats=poolLamps(JSON.parse(readFileSync(new URL('../../src/city/tiles/street-spots.json',import.meta.url))).lamps,
+  world.keys.flatMap(k=>JSON.parse(readFileSync(join(source,k.replaceAll('/','-')+'.json'))).lamps??[]),ground);
+// High's highways carry their lamps' light (compact.mjs lightRoad). Low has none: no room in its download yet.
+function litHighways(key,x,z,size){
+  return Object.fromEntries(Object.entries(highways).map(([name,roads])=>{
+    const road=roads[key],lit=lightRoad(road,lampSeats,{x,z,size,decks,error:.1});
+    if(road)console.log('road light',key,name,'+'+(lit.idx.length-road.idx.length)/3,'triangles');
+    return [name,{[key]:lit}];
+  }));
+}
 const rows=[],shared={},circles=[];
 for(const key of world.keys){
   const name=key.replaceAll('/','-');
@@ -106,16 +129,19 @@ for(const key of world.keys){
     if(dark)throw Error(name+': '+dark+' lamp pools with no drawn lamp');
     return built;
   };
+  const roads=litHighways(key,x,z,[width,800]);
   for(const tier of ['low','high']){
     const units=cell.units?.slice(0,tier==='low'?4:16)??[];
-    const mesh=file(addHighways(lit({buildings:[...buildings,...units],roofs,trees:tier==='low'?trees.slice(0,low):trees},key+' '+tier),key,tier,highways));
+    const mesh=file(addHighways(lit({buildings:[...buildings,...units],roofs,trees:tier==='low'?trees.slice(0,low):trees},key+' '+tier),key,tier,tier==='high'?roads:highways));
     const decoded=mesh.bytes+terrain.bytes+(own?.bytes??0),triangles=mesh.layout.idx[2]/3+width*64+(own?own.layout.p[2]/9:0);
     row[tier]={mesh,decoded,triangles,draws:own?3:2,...focusCost(tier,decoded)};
     console.log(key,tier,triangles,decoded,row[tier].peak);
   }
-  // High's third and fourth squares wear Low's mesh. Where I-85 runs they need it too, and an image without its old paint.
-  if(highways.i85[key])row.outer={paint:put(read(name+'-i85-512.png')),
-    mesh:file(addHighways(lit({buildings:[...buildings,...cell.units?.slice(0,4)??[]],roofs,trees:trees.slice(0,low)},key+' outer'),key,'high',highways))};
+  // High's third and fourth squares wear Low's detail. Where a highway runs they need High's road instead: it carries
+  // the lamps' light, so all four near squares draw one road to their shared edges. I-85 also needs an image without
+  // its old paint.
+  if(highways.i85[key]||highways.mainline[key]?.idx?.length)row.outer={paint:highways.i85[key]?put(read(name+'-i85-512.png')):row.paint[512],
+    mesh:file(addHighways(lit({buildings:[...buildings,...cell.units?.slice(0,4)??[]],roofs,trees:trees.slice(0,low)},key+' outer'),key,'high',roads))};
   rows.push(row);
 }
 // Board views need the painted surface and skyline of every cell. Ship

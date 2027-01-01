@@ -115,6 +115,8 @@ export interface FacadeOptions {
  * Facades: punched windows on brick, ribbon windows on stone, curtain wall on towers,
  * storefront glass at street level. Computed per fragment from world position.
  */
+declare const __CITY_STRIP__: boolean;
+
 export function patchFacades(mat: THREE.Material, night: { value: number } = DAY, o: FacadeOptions = {}) {
   const plain = { value: o.plain ? 1 : 0 }, glow = o.glow ?? NO_GLOW;
   const darkBacks = { value: o.darkBacks ? 1 : 0 };
@@ -267,5 +269,11 @@ ${SIDING_GLSL}
           totalEmissiveRadiance += vec3(3.4, 1.85, 0.55) * dotLight * uNight;
         }`,
       );
+    // Strip road meshes carry their lamps' light in aBase (compact.mjs lightRoad): the ground
+    // sheets' pool, on a surface that covers the ground. Asphalt is lifted to 0.4, or a pool on it
+    // is black. Other builds drop this, so their shader is untouched.
+    if (typeof __CITY_STRIP__ !== 'undefined' && __CITY_STRIP__) sh.fragmentShader = sh.fragmentShader.replace(
+      'nightColour * litWin * uNight * litLevel + vGlow;', m => m + `
+        if (vBase < -30000.0) totalEmissiveRadiance += max(diffuseColor.rgb, vec3(0.4)) * pow(vec3(1.0, 0.769, 0.502) * (max(vBase + 32000.0, 0.0) / 1000.0), vec3(2.2)) * uNight * 2.2;`);
   };
 }

@@ -1,5 +1,5 @@
 import { DoubleSide, MeshLambertMaterial, ShaderLib, UniformsUtils, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FACADE_GLOW_RUNS, facadeGlow, patchFacades } from './facade';
 
 /** Runs a facade material's hook on three's own Lambert sources, as the renderer would. */
@@ -12,6 +12,13 @@ function compiled(o: Parameters<typeof patchFacades>[2] = {}) {
 }
 
 describe('facade program', () => {
+  it('never raises a negative road light to a power, which is NaN and blacks out a block of pixels', () => {
+    vi.stubGlobal('__CITY_STRIP__', true);
+    // An unlit vertex is exactly -32000, and interpolating it can land a hair below.
+    expect(compiled().sh.fragmentShader).toContain('max(vBase + 32000.0, 0.0) / 1000.0), vec3(2.2))');
+    vi.unstubAllGlobals();
+  });
+
   it('adds each vertex range\'s glow to the emitted light', () => {
     const glow = facadeGlow();
     const { sh } = compiled({ plain: true, glow });
