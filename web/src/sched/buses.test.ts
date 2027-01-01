@@ -106,8 +106,10 @@ it('keeps published buses visible while the requested service day is prepared', 
 
   // Start a new service day, then scrub back before publishing its plan.
   expect(owners('02')).toEqual(['marta:bus:trip:0-90000-20270101', 'marta:bus:trip:0-90060-20270101']);
+  const obsolete = work.shift()!;
+  expect(obsolete.next().done).toBe(false);
   expect(owners('01')).toEqual([first, published]);
-  runSync(work.shift()!);
+  runSync(obsolete);
   expect(owners('01')).toEqual([first, published]);
   expect(work).toHaveLength(0);
 });
