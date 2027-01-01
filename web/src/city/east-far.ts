@@ -49,7 +49,7 @@ export type FarView = {
   visible: string[];
   /** East rows built now. */
   built: string[];
-  /** The direct opening target is mounted and the visitor has not moved. */
+  /** An untouched direct opening or one quiet poll after a section mounts. */
   wideOpening?: boolean;
   busy: boolean;
   /** The first colour frame has been drawn. */

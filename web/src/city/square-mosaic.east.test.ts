@@ -706,3 +706,19 @@ it('restores the full dependency chain when leaving a direct row for S7', async 
   await mosaic.idle();
   expect(gate.mock.calls.flat()).toContain('east-s7');
 });
+
+it('offers one far poll per mount after a second at rest, even after a drag', async () => {
+  vi.stubGlobal('__CITY_STRIP__', true);
+  try {
+    const target = { x: 1000, z: -3600 };
+    for (const [follow, drag, ms, eligible] of [
+      [true, false, 2000, false], [false, true, 2000, false], [false, false, 999, false], [false, false, 1000, true],
+    ] as const) {
+      const mosaic = await visit(true, target.x, target.z);
+      expect(asked.length).toBeGreaterThan(0);
+      mosaic.touched = true;
+      expect(mosaic.wideOpening(target, null, false, follow, drag, ms)).toBe(eligible);
+      expect(mosaic.wideOpening(target, null, false, false, false, 2000)).toBe(false);
+    }
+  } finally { vi.unstubAllGlobals(); }
+});
