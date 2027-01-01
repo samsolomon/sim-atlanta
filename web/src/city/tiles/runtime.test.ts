@@ -216,12 +216,13 @@ function packedFixture(land = new Uint8Array(13), detail = false) {
   pin.strip = put(strip);
 
   const noop = ()=>{}, drawImage = vi.fn(), getImageData = vi.fn();
-  const ctx = {drawImage,getImageData,save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,clearRect:noop,fillRect:noop,
+  const createRadialGradient=vi.fn(()=>({addColorStop:noop}));
+  const ctx = {drawImage,getImageData,createRadialGradient,save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,clearRect:noop,fillRect:noop,
     setTransform:noop,moveTo:noop,lineTo:noop,arc:noop,fill:noop};
   vi.stubGlobal('__CITY_STRIP__',true);
   vi.stubGlobal('document',{createElement:()=>({getContext:()=>ctx})});
   vi.stubGlobal('createImageBitmap',async()=>({width:192,height:192,close:noop}));
-  return {...f, url, png, drawImage, getImageData};
+  return {...f, url, png, drawImage, getImageData, createRadialGradient};
 }
 
 it("draws a row's own far ground beside rows on the shared one", async () => {
@@ -285,7 +286,7 @@ it.each([['', 249.7], ['?armour=off', 251], ['?armour=pilot', 251]])(
     const land = new Uint8Array(13);
     // Interior vertex of 0/41/31, at world x=2300 and z=-6700.
     new Uint16Array(land.buffer,0,3).set([100*40,251*40,600*40]);
-    const {host,root,pin,get} = packedFixture(land);
+    const {host,root,pin,get,createRadialGradient} = packedFixture(land);
     const runtime = new StripRuntime(pin,host,'low',get);
     const bridge = new Bridge(runtime,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
     // This fixture has one vertex per tile and no production hashes or southern rim.
@@ -295,6 +296,7 @@ it.each([['', 249.7], ['?armour=off', 251], ['?armour=pilot', 251]])(
     vi.stubGlobal('location',{search});
     try {
       await bridge.prepare();
+      expect(createRadialGradient.mock.calls.length>0).toBe(search==='');
       const {mesh,offset} = runtime.atlas!.tiles.get('0/41/31')!;
       expect(mesh.geometry.attributes.position.array[offset*3+1]).toBe(height*40);
       const neighbour = runtime.atlas!.tiles.get('0/42/31')!;

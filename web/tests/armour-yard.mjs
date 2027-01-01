@@ -83,6 +83,7 @@ try {
           ? parked : 'illustrative:yard:armour-storage-1';
         await tap(parkedId);
         await until(`${card}.textContent.includes('Parked in the yard')`);
+        assert.match(await evaluate(`${card}.textContent`), /6 CQ400 cars/);
         assert.equal(await evaluate(`${card}.querySelectorAll('.chip.illustrative').length`),3);
         await sleep(450);
         await screenshot('parked-card');
@@ -103,6 +104,7 @@ try {
         await sleep(500);
         await tap(moving);
         await until(`${card}.textContent.includes('Shunting in the yard')`);
+        assert.match(await evaluate(`${card}.textContent`), /2 CQ400 cars/);
         assert.equal(await evaluate(`${card}.querySelectorAll('.chip.illustrative').length`),3);
         await sleep(450);
         await screenshot('shunting-card');
@@ -180,7 +182,8 @@ try {
           })()`);
           releaseCity();
           await until("window.stripTest?.cityView.quality==='high' && document.querySelector('#city-loading').hidden && !stripTest.cityView.pendingTarget()");
-          await until(`${card}.textContent.includes('Shunting in the yard') && stripTest.bridge.way?.yardSets.length >= 2`);
+          // Station search replaces the stock card as well as cancelling Follow.
+          await until(`${card}.textContent.includes('Lenox') && stripTest.bridge.way?.yardSets.length >= 2`);
           await sleep(750); // The yard card refreshes on the 500 ms app tick.
           const reopened = await evaluate("({following:stripTest.follow.active,target:stripTest.cityView.target()})");
           console.log(JSON.stringify({afterPlaceSearch:reopened}));

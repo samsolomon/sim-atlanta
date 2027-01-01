@@ -86,7 +86,7 @@ export function drawArmourBuffer(body: Builder, line: Line, end: number, west = 
   }
 }
 
-function silhouette(body: Builder, m: Matrix4) {
+export function silhouette(body: Builder, m: Matrix4, cq400 = false) {
   const side = CAR_WIDTH / 2, length = CAR_LENGTH / 2;
   const at = (x: number, y: number, z: number) => {
     const e = m.elements;
@@ -97,15 +97,19 @@ function silhouette(body: Builder, m: Matrix4) {
   const low = .34, top = 3.66;
   // Across the distance band the body keeps a shallow bevel at its shoulders.
   // Use the same box faces, with the bevel expressed by corner positions.
-  body.quad(at(-side, top, -length), at(-side, top, length), at(side, top, length), at(side, top, -length), '#969c9e');
+  body.quad(at(-side, top, -length), at(-side, top, length), at(side, top, length), at(side, top, -length), cq400 ? '#aeb2b6' : '#969c9e');
   body.quad(at(-side, low, -length), at(side, low, -length), at(side, low, length), at(-side, low, length), '#4f5556');
   for (const sign of [-1, 1]) {
     const x = sign * side, z = sign * length;
     for (const [lo, hi, color] of [[low, 1.54, '#afbabf'], [1.54, 2.91, '#32454c'], [2.91, top, '#c5cdd0']] as const) {
-      body.quad(at(x, lo, -length), at(x, hi, -length), at(x, hi, length), at(x, lo, length), color);
+      const from=cq400 ? -sign*length : -length;
+      const paint=lo===1.54 ? '#1d232b' : '#c3c7ca';
+      body.quad(at(x, lo, from), at(x, hi, from), at(x, hi, -from), at(x, lo, -from), cq400 ? paint : color);
     }
     for (const [lo, hi, color] of [[low, 1.62, '#6e848c'], [1.62, top, '#485b63']] as const) {
-      body.quad(at(-side, lo, z), at(-side, hi, z), at(side, hi, z), at(side, lo, z), color);
+      const from=cq400 ? sign*side : -side;
+      body.quad(at(from, lo, z), at(from, hi, z), at(-from, hi, z), at(-from, lo, z),
+        cq400 ? (lo===low ? '#34373d' : '#15181d') : color);
     }
   }
 }
@@ -164,13 +168,18 @@ export function drawArmourFan(body: Builder, detail: YardDetail, drawSpine: (lin
   return { trains, night, stockStart };
 }
 
+export const armourMasts = [[124, -69, 15.2], [235, -70, 16.7], [336, -70, 15.4], [367, -13.5, 16.2]] as const;
+
 export function drawArmourMasts(body: Builder, lights: Builder) {
-  for (const [x, z, h] of [[124, -69, 15.2], [235, -65, 16.7], [336, -66, 15.4], [367, -11, 16.2]]) {
+  for (const [x, z, h] of armourMasts) {
     body.box(.34, h, .34, x, h / 2, z, '#9ea8a9');
     body.box(.28, .15, 2.52, x, h, z, '#687477');
     for (const sign of [-1, 1]) {
       const zLamp = z + sign * .78, lens = x + .335;
       body.box(.64, .48, .92, x, h - .18, zLamp, '#687477');
+      // The top reflector remains visible from an overhead camera.
+      lights.quad([x-.4,h+.08,zLamp-.56],[x-.4,h+.08,zLamp+.56],
+        [x+.4,h+.08,zLamp+.56],[x+.4,h+.08,zLamp-.56],'#f0f7ff');
       lights.quad([lens, h - .41, zLamp - .425], [lens, h - .41, zLamp + .425],
         [lens, h + .05, zLamp + .425], [lens, h + .05, zLamp - .425], '#f0f7ff');
     }

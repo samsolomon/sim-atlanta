@@ -57,6 +57,8 @@ export function buildArmourShopShell(low: boolean, masts: boolean) {
         body.quad([x - side * .73, 0, v], [x - side * .73, 4.71, v],
           [x - side * 7.1, 4.71, v], [x - side * 7.1, 0, v], '#434944');
       }
+      // White work lights above both sets of doors, clear of the aperture.
+      face(x + side*.06, z-1.88, z+1.88, 5.34, 5.72, '#d7e6eb', lights);
       if (side === 1) {
         face(x - .82, z - 1.45, z + 1.45, 4.82, 5.01, '#a2aaa6', lights);
         face(x + .042, z - .31, z + .31, 5.38, 5.59, '#b2bcba', lights);

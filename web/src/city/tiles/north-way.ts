@@ -25,7 +25,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   const high = tier === 'high' && freight;
   // Sleepers occupy a variable prefix. The R16 switch owns the suffix.
   const prefix = high ? 2600 : 0;
-  const railAllowance = !armour ? 0 : armour.pilot ? (armour.tier==='high' ? 1782 : 314) : 2450;
+  const railAllowance = armour?.pilot ? (armour.tier==='high' ? 1782 : 314) : 0;
   const limit = wayTriangles + railAllowance + (high ? freightTriangles : ribbon ? lowFreightTriangles : 0) + (ledger ? farApproachTriangles + stationFarAllowance[ledger.tier] : 0);
   const stock = armour && armourGeometry(armour);
   let positions = new Float32Array(limit*6+(stock?.vertices??0)*3), colours = new Float16BufferAttribute(positions.length,3);
@@ -73,7 +73,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
       normals[j+2]=Math.round(v.z);
     }
   }
-  function append(source:BufferGeometry,matrix:Matrix4,lit=false) {
+  function append(source:BufferGeometry,matrix:Matrix4,lit=false,yardRoof=false) {
     const col=source.attributes.color, end=vertices+col.count, index=source.index!;
     if (end>positions.length/3 || end>65535 || count+index.count>indices.length)
       throw Error('Armour Yard geometry allowance');
@@ -81,11 +81,23 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     for(let i=0;i<col.count;i++) {
       const r=col.getX(i),g=col.getY(i),b=col.getZ(i);
       colours.setXYZ(vertices+i,r,g,b);
+      // Cool reflected mast light on all yard roofs. Keep adjacent vertices
+      // of the same paint together in the existing night update.
+      if(yardRoof && source.attributes.position.getY(i)>3.4) {
+        const last=lamps.at(-1);
+        if(last && last.gain===4 && last.length && last.i+last.length===vertices+i &&
+           last.r===r && last.g===g && last.b===b) last.length++;
+        else lamps.push({i:vertices+i,r,g,b,gain:4,length:1});
+      }
       if(lit) {
-        // Cool yard floods read in the distance. The lower bay windows use
-        // a gentler boost, so the shop retains its roof and door outlines.
-        const gain=source.attributes.position.getY(i)>13?46:14;
-        lamps.push({i:vertices+i,r,g,b,gain,length:1});
+        // Only the shop clerestories are tall and west of the mast row.
+        // Keep their glass neutral and the door and mast lights prominent.
+        const height=source.attributes.position.getY(i);
+        const roof=height>10 && source.attributes.position.getX(i)<100;
+        const gain=roof ? (tier==='high' ? 32 : 40) : height>13 ? 125 : height<6 ? 52 : 14;
+        const red=roof ? g*1.06 : r, blue=roof ? g*.94 : b;
+        colours.setXYZ(vertices+i,red,g,blue);
+        lamps.push({i:vertices+i,r:red,g,b:blue,gain,length:1});
       }
     }
     for(let i=0;i<index.count;i++) indices[count++]=vertices+index.getX(i);
@@ -189,13 +201,13 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   }
   drawCrossings(quad);
   drawLindbergh(quad);
-  if (armour) drawArmourTrack({quad},armour.tier==='high',!!armour.pilot);
+  if (armour?.pilot) drawArmourTrack({quad},armour.tier==='high',true);
   const stockStart = vertices;
   const yardSets:{id:string; matrices:readonly Matrix4[]; faces:readonly [number,number]}[]=[];
   if (stock) {
     for(const set of stock.sets) {
       const first=count/3;
-      for(const matrix of set.matrices) append(set.geometry,matrix);
+      for(const [i,matrix] of set.matrices.entries()) append(set.cars[i],matrix,false,!armour?.pilot);
       yardSets.push({id:set.id,matrices:set.matrices,faces:[first,count/3]});
     }
     for(const part of stock.structure) append(part.geometry,part.matrix,part.light);
