@@ -28,17 +28,17 @@ function scene() {
   return {d,ledger,host,crossing,east,west};
 }
 
-function eastSeam(triangles: number) {
+function eastSeam(triangles: number, north = 'east-s4', south = 'east-s5', seam = -3300) {
   const {host,crossing,ledger} = scene();
-  const target = {x:2450,z:-3098.76};
-  const mounted = new Map([['east-s4',{group:new Group()}]]);
+  const target = {x:2450,z:seam+201.24};
+  const mounted = new Map([[north,{group:new Group()}]]);
   host.mounted = () => mounted;
   host.target = () => target;
-  host.eastRows = ['east-s4','east-s5'];
+  host.eastRows = [north,south];
   host.boards = host.eastRows.map((id,i) => ({
-    id, bounds:{minX:1800,maxX:3500,minZ:-4100+800*i,maxZ:-3300+800*i}, floor:'white',
+    id, bounds:{minX:1800,maxX:3500,minZ:seam-800+800*i,maxZ:seam+800*i}, floor:'white',
   }));
-  host.standsOn = (id,p=target) => id === (p.z < -3300 ? 'east-s4' : 'east-s5');
+  host.standsOn = (id,p=target) => id === (p.z < seam ? north : south);
   crossing.pending = () => undefined;
   ledger.charge('shared',cost(0,670980));
   ledger.charge('near/east-s4',cost(0,triangles));
@@ -73,27 +73,69 @@ it('lets the refused manual row retry after its unneeded partner has far coverag
   expect(build).toHaveBeenCalledOnce();
 });
 
+it('holds background admission through S7 publication or a definitive failure', async () => {
+  const {host,crossing,ledger} = scene();
+  const target = {x:2450,z:-1600};
+  const mounted = new Map<string,{group:Group}>();
+  host.mounted = () => mounted;
+  host.target = () => target;
+  host.eastRows = ['east-s7','east-s8'];
+  host.boards = [
+    ...host.boards,
+    {id:'east-s7',bounds:{minX:1800,maxX:3500,minZ:-1930,maxZ:-1300},floor:'white'},
+    {id:'east-s8',bounds:{minX:1800,maxX:3500,minZ:-1300,maxZ:-550},floor:'white'},
+  ];
+  host.standsOn = (id,p=target) => id === (p.z < -1300 ? 'east-s7' : 'east-s8');
+  crossing.pending = () => undefined;
+  const failed = new Set<string>();
+  crossing.failed = id => failed.has(id);
+  const driver = new Driver(host,crossing,ledger);
+  const build = vi.fn(async () => true);
+
+  expect(driver.cameraClaim).toBe('east-s7');
+  expect(driver.canReserve('midtown-upper')).toBe(true); // Pinned work can satisfy dependencies.
+  expect(driver.mayBuildEast('east-s8',target)).toBe(false);
+  await expect(driver.section('r16',build,'dropped')).rejects.toBe('dropped');
+  await expect(driver.section('east-s8',build,'dropped')).rejects.toBe('dropped');
+  expect(ledger.total()).toEqual(cost(0));
+  expect(build).not.toHaveBeenCalled();
+
+  failed.add('east-s7');
+  expect(driver.cameraClaim).toBeUndefined();
+  expect(driver.canReserve('east-s8')).toBe(true);
+  failed.clear();
+  await driver.section('east-s7',async () => {
+    expect(driver.cameraClaim).toBe('east-s7');
+    expect(driver.canReserve('east-s8')).toBe(false);
+    mounted.set('east-s7',{group:new Group()});
+  },'dropped');
+  expect(driver.cameraClaim).toBeUndefined();
+  expect(driver.canReserve('east-s8')).toBe(true);
+  target.z = -1200;
+  expect(driver.cameraClaim).toBe('east-s8');
+});
+
 it('holds detail on ten short reversals after a swap, then yields 41 m across',async()=>{
-  const {driver,host,crossing,target,mounted} = eastSeam(474051);
+  const {driver,host,crossing,target,mounted} = eastSeam(376293,'east-s2','east-s3',-4900);
   crossing.ready = () => true;
-  target.z = -3297;
+  target.z = -4897;
   const build = async()=>true;
-  await expect(driver.section('east-s5',build,'dropped')).rejects.toBe('dropped');
+  await expect(driver.section('east-s3',build,'dropped')).rejects.toBe('dropped');
   driver.tick(0);
   mounted.clear();
-  driver.leave('east-s4');
-  await driver.section('east-s5',build,'dropped');
-  mounted.set('east-s5',{group:new Group()});
-  target.z = -3303;
-  await expect(driver.section('east-s4',build,'dropped')).rejects.toBe('dropped');
+  driver.leave('east-s2');
+  await driver.section('east-s3',build,'dropped');
+  mounted.set('east-s3',{group:new Group()});
+  target.z = -4903;
+  await expect(driver.section('east-s2',build,'dropped')).rejects.toBe('dropped');
   for (let i=1;i<=10;i++) {
-    target.z = i%2 ? -3303 : -3297;
+    target.z = i%2 ? -4903 : -4897;
     driver.tick(250*i);
   }
   expect(host.unmount).toHaveBeenCalledTimes(1);
-  target.z = -3341;
+  target.z = -4941;
   driver.tick(3000);
-  expect(host.unmount).toHaveBeenLastCalledWith('east-s5',true);
+  expect(host.unmount).toHaveBeenLastCalledWith('east-s3',true);
 });
 
 it('keeps both east rows when the second peak fits on Low',async()=>{

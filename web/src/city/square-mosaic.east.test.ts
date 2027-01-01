@@ -325,6 +325,7 @@ it.each(['refused','deferred'])('releases the background when cold S2 is %s', as
         return start();
       },
       validate() {},
+      canReserve: () => true,
     }} as unknown as NonNullable<SquareMosaic['bridge']>;
     if (mode === 'deferred') mosaic.eastGate = id => {
       if (id !== 'east-s2') return true;
@@ -419,6 +420,8 @@ it('publishes the camera row after S2 leaves on the full-board east walk', async
     await leave('east-s1');
     target.z = -4860;
     await leave('east-s2');
+    expect(mosaic.areas.has('r16')).toBe(false);
+    expect(driver.cameraClaim).toBeUndefined();
     target.z = -4500;
     move();
     await mosaic.idle();

@@ -262,6 +262,7 @@ export class SquareMosaic {
   /** Section loads still running, including follow-ups they start. */
   private inflight = new Set<Promise<void>>();
   private failed = new Set<Section>();
+  hasFailed(id: string) { return this.failed.has(id as Section); }
   /** Called when a failed section is no longer requested (the camera moved off it): its failure
    * notice no longer applies, and coming back loads it again. */
   onForget?: (d: Section) => void;
@@ -493,6 +494,7 @@ export class SquareMosaic {
         if (this.dependsOn(direction)) this.finishPriority();
         continue;
       }
+      if (__CITY_STRIP__ && this.bridge?.driver?.canReserve(direction) === false) continue;
       const id = direction === 'north' || direction === 'south' ? `${direction}-band` as const : direction;
       if (this.patches.has(id) || this.loading.has(direction) || this.failed.has(direction) || signal.aborted) continue;
       this.loading.add(direction);
@@ -504,6 +506,7 @@ export class SquareMosaic {
         release = r;
         // Asked for only as a prefetch, and the camera no longer heads there: don't build it.
         if (prefetched && (!this.requested.includes(direction) || (this.speculative.has(direction) && !this.headingAnywhere()))) throw dropped;
+        if (__CITY_STRIP__ && this.bridge?.driver?.canReserve(direction) === false) throw dropped;
         // R16 queued before an east row mounted: barred now, unless the camera or a followed vehicle is in it.
         if (direction === 'r16' && this.northBarred()) {
           const t = this.wanted ?? this.lastTarget, k = this.seeking;

@@ -2107,6 +2107,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     ? new (__CITY_STRIP__ && bridge ? bridge.driverClass({
       pending: () => mosaic.pendingTarget,
       following: () => !!options.follow?.active,
+      failed: id => mosaic.hasFailed(id),
       ready: id => !!eastFar?.rows.includes(id),
       unavailable: id => !!eastFar?.unavailable?.(id),
       retry: () => mosaic.rerun(),
@@ -2203,6 +2204,18 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         placeholder?.reveal(id);
         stream?.cancel(id);
         return;
+      }
+      if (__CITY_STRIP__ && bridge && id === 'r16' && brookwood) {
+        const ready = !!bridge.way && (bridge.way.ribbon || (!low && bridge.runtime.packed));
+        const ground = ready ? eastFar?.streetGrid('r16')?.groundAt : undefined;
+        if (!brookwood.canUnmountNorthRail(ground)) {
+          eastFar?.uncover(id);
+          placeholder?.reveal(id);
+          stream?.cancel(id);
+          return;
+        }
+        // Publish the painted rail before dispose drops the detailed profiles.
+        brookwood.setStripRail(ready,ground);
       }
       const i = scenery.indexOf(area.group);
       if (i >= 0) scenery.splice(i, 1);

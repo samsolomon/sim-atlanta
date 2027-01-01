@@ -813,6 +813,13 @@ export function* createBrookwoodSteps(sceneZero: number, instanceFreight = true,
       detailed = [passenger, height];
       coverage();
     },
+    /** Keep detailed track under a consist until the painted alignment can take over. */
+    canUnmountNorthRail(ground?: typeof backing) {
+      if (through && ground) return true;
+      const needsNorth = (car: THREE.Object3D) => car.visible &&
+        car.position.z - Math.abs(Math.cos(car.rotation.y)) * car.userData.lengthM / 2 < -northEdge.constant;
+      return !cars.children.some(needsNorth) && !freight.poses.children.some(needsNorth);
+    },
     unmountNorthRail() {
       detailed = undefined;
       coverage();
