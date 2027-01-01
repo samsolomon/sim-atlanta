@@ -1,3 +1,4 @@
+import { terminalClearance } from './atlanta-terminal';
 import { Color, Matrix4, OctahedronGeometry, Vector3, type BufferGeometry, type Group, type Material, type Mesh, type PerspectiveCamera } from 'three';
 import { farCrown, farCrownDay } from '../../landscape/far-crown';
 import { smooth } from '../../landscape/season';
@@ -138,7 +139,7 @@ export class NearTrees {
       private tier: Tier, private cap: number, areas: Map<string,RailArea>, now = performance.now()) {
     this.holdUntil = now + 500;
     const trees = groves.flatMap(g=>g.trees);
-    for (const t of trees) t.score = priority(t,camera);
+    for (const t of trees) t.score = terminalClearance(t.x,t.z,t.r) ? -1 : priority(t,camera);
     const picked = this.ranked = trees.filter(t=>t.score>0).sort((a,b)=>b.score-a.score || a.x-b.x || a.z-b.z).slice(0,cap);
     for (const t of picked) t.detailed = true;
     this.group = group;
@@ -196,7 +197,7 @@ export class NearTrees {
       const rgb = geometry.attributes.color.array, ix = geometry.index!.array;
       let k = start;
       for (const [i,t] of trees.entries()) {
-        if (t.detailed) continue;
+        if (t.detailed || t.score<0) continue;
         const style = farCrown(t.c,sample,i);
         const a = i*stride;
         if (style.opacity<1) {

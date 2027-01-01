@@ -1,3 +1,5 @@
+import { StreetHeight } from './street-height';
+import { terminalTriangles } from './atlanta-terminal';
 import { FollowHold } from '../follow-hold';
 import { StripOpening } from './opening';
 import { stationFarAllowance } from './station-mount';
@@ -218,7 +220,7 @@ function packedFixture(land = new Uint8Array(13), detail = false) {
   const noop = ()=>{}, drawImage = vi.fn(), getImageData = vi.fn();
   const createRadialGradient=vi.fn(()=>({addColorStop:noop}));
   const ctx = {drawImage,getImageData,createRadialGradient,save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,clearRect:noop,fillRect:noop,
-    setTransform:noop,moveTo:noop,lineTo:noop,arc:noop,fill:noop};
+    createLinearGradient:()=>({addColorStop:noop}),stroke:noop,closePath:noop,setTransform:noop,moveTo:noop,lineTo:noop,arc:noop,fill:noop};
   vi.stubGlobal('__CITY_STRIP__',true);
   vi.stubGlobal('document',{createElement:()=>({getContext:()=>ctx})});
   vi.stubGlobal('createImageBitmap',async()=>({width:192,height:192,close:noop}));
@@ -262,7 +264,7 @@ it.each([false,true])('charges the full packed Low way across R16 reversals, hos
     await bridge.prepare();
     const way = bridge.way!;
     const full = way.mesh.geometry.index!.count/3;
-    const reserved = wayTriangles + farApproachTriangles + stationFarAllowance.low + armourCost({tier:'low'}).triangles;
+    const reserved = terminalTriangles.low + wayTriangles + farApproachTriangles + stationFarAllowance.low + armourCost({tier:'low'}).triangles;
     const calls = charge.mock.calls.filter(([id])=>id==='shared').map(([,value])=>value);
     expect(calls).toEqual([calls[0],{...calls[0],triangles:calls[0].triangles-reserved+full}]);
     const before = ledger.total();
@@ -1104,6 +1106,8 @@ it.each(['low','high'] as const)('gates the %s Lenox hood on the protected NS ba
     const bridge = new Bridge(runtime,root,[],[-1000,-11300,3500,-6500],{value:0},()=>{});
     const hashes = vi.spyOn(northTrack,'checkRailTerrain').mockImplementation(()=>{});
     const rimRead = vi.spyOn(rim,'readRim').mockReturnValue(()=>undefined);
+    // The fake terrain has only one triangle per square.
+    const height = vi.spyOn(StreetHeight.prototype,'at').mockReturnValue(-90);
     const charge = vi.spyOn(runtime.selection,'charge');
     try {
       await bridge.prepare();
@@ -1114,10 +1118,11 @@ it.each(['low','high'] as const)('gates the %s Lenox hood on the protected NS ba
       else expect(triangles-base).toBe(tier==='low' ? 396 : 42);
       if (tier==='high') continue;
       const calls=charge.mock.calls.filter(([id])=>id==='shared').map(([,value])=>value);
-      const reserved=wayTriangles+farApproachTriangles+stationFarAllowance.low+
+      const reserved=terminalTriangles.low+wayTriangles+farApproachTriangles+stationFarAllowance.low+
         armourCost({tier:'low'}).triangles+(nsFreight?396:0);
       expect(calls[1].triangles).toBe(calls[0].triangles-reserved+way.mesh.geometry.index!.count/3);
     } finally {
+      height.mockRestore();
       charge.mockRestore();
       hashes.mockRestore();
       rimRead.mockRestore();
