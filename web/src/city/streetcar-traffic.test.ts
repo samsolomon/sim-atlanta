@@ -125,3 +125,26 @@ it('lights the stopped lead car behind a scheduled streetcar and clears its lamp
     expect(leadCar(departure-250)).toEqual(held);
   } finally {fleet.dispose();}
 });
+
+it('shares rail heights through a yield but reads them again for the next arterial build', async () => {
+  let reads=0, ground=0;
+  const bind=streetcarTraffic(rf,origin,()=>[state()],()=>{reads++;return ground;},()=>0);
+  const a=course([[0,0],[300,0]]), b=course([[0,1],[300,1]]);
+  const work=bind.steps([a,b]);
+  expect(work.next().value).toBe('streetcar conflicts');
+  const once=reads;
+  expect(once).toBeGreaterThan(0);
+  await new Promise(resolve=>setTimeout(resolve,0));
+  ground=8;
+  expect(work.next().value).toBe('streetcar conflicts');
+  const result=work.next();
+  if(!result.done)throw Error('Expected both courses');
+  expect([...result.value.keys()]).toEqual([a,b]);
+  expect(reads).toBe(once);
+  const next=bind.steps([a]);
+  next.next();
+  const changed=next.next();
+  if(!changed.done)throw Error('Expected one course');
+  expect(changed.value.size).toBe(0);
+  expect(reads).toBe(once*2);
+});

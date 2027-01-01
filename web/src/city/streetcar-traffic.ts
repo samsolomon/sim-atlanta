@@ -1,3 +1,4 @@
+import { runSync } from '../core/slice';
 import type { RoutesFile, TrainState } from '../model/types';
 import { S70_LENGTH } from '../vignette/streetcar';
 import { type Line } from '../vignette/geom';
@@ -56,18 +57,19 @@ export function streetcarTraffic(rf: RoutesFile, origin:{lon:number;lat:number},
   // The rail sampled every 5 m with its street height, shared by the courses one build asks about
   // (the heights were read again for every course: most of the arterial layer's build). Dropped
   // after the task that read it, so a later build reads the ground as it is then.
-  let rail:({x:number;z:number;dx:number;dz:number;y:number}|null)[][]|undefined;
-  const railSamples=()=>{
-    if(rail)return rail;
-    rail=[...positions.paths.values()].map(({line})=>{
-      const out:({x:number;z:number;dx:number;dz:number;y:number}|null)[]=[];
-      for(let s=0;s<=line.length;s+=5){const p=line.at(s),y=streetHeight(p.x,p.z);out.push(y===null?null:{...p,y});}
-      return out;
-    });
-    setTimeout(()=>{rail=undefined;},0);
-    return rail;
-  };
-  return (course:TrafficCourse):MovingBlocks|undefined=>{
+  function* sampleRail() {
+    const samples:Point[]=[];
+    for(const {line} of positions.paths.values()) {
+      for(let s=0;s<=line.length;s+=5) {
+        const p=line.at(s),y=streetHeight(p.x,p.z);
+        if(y!==null)samples.push({...p,y});
+        if(s%400===395)yield 'streetcar heights';
+      }
+    }
+    return samples;
+  }
+  let rail:Point[]|undefined;
+  const bind=(course:TrafficCourse,samples:Point[]):MovingBlocks|undefined=>{
     if(course.closed)return;
     const pts=course.travelPts ?? course.line.pts;
     const height=(s:number)=>{
@@ -84,12 +86,9 @@ export function streetcarTraffic(rf: RoutesFile, origin:{lon:number;lat:number},
     for(const [x,z] of pts){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);}
     minX-=2.4;maxX+=2.4;minZ-=2.4;maxZ+=2.4;
     let shared=false;
-    for(const samples of railSamples()) {
-      for(const p of samples) {
-        if(!p || p.x<minX || p.x>maxX || p.z<minZ || p.z>maxZ)continue;
-        if(streetcarProjection(course.line,p,height,pts)!==undefined){shared=true;break;}
-      }
-      if(shared)break;
+    for(const p of samples) {
+      if(p.x<minX || p.x>maxX || p.z<minZ || p.z>maxZ)continue;
+      if(streetcarProjection(course.line,p,height,pts)!==undefined){shared=true;break;}
     }
     if(!shared)return;
     // Retain the longest complete slot period plus one minute of margin. A
@@ -110,4 +109,26 @@ export function streetcarTraffic(rf: RoutesFile, origin:{lon:number;lat:number},
       return blocks;
     };
   };
+  const immediate=(course:TrafficCourse)=>{
+    if(course.closed)return;
+    if(!rail){
+      rail=runSync(sampleRail());
+      setTimeout(()=>{rail=undefined;},0);
+    }
+    return bind(course,rail);
+  };
+  // A sliced build owns its own sample set until the last course. No timer
+  // can invalidate that set between frames or leak it into a later build.
+  function* steps(courses: TrafficCourse[]) {
+    const blocks=new Map<TrafficCourse,MovingBlocks>();
+    if(!courses.some(c=>!c.closed))return blocks;
+    const samples=yield* sampleRail();
+    for(const course of courses) {
+      const at=bind(course,samples);
+      if(at)blocks.set(course,at);
+      yield 'streetcar conflicts';
+    }
+    return blocks;
+  }
+  return Object.assign(immediate,{steps});
 }
