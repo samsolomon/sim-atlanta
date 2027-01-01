@@ -69,6 +69,9 @@ it.each([0, 1])('clips the consist at Brookwood and waits for track independentl
     expect(gate.holdTrain(mounted, camera, {...awaiting,ready:true}, hold, 2100, 2100)).toBe(false);
     const next = hold.frame(camera,mounted.cars[0],2100,2100,false,false,follow)!;
     expect(Math.hypot(next.x-camera.x,next.z-camera.z)).toBeCloseTo(.0456,4);
+    expect(north.canUnmountR16(false)).toBe(false);
+    // A painted tile alone cannot carry MARTA without the shared through line.
+    expect(north.canUnmountR16(true)).toBe(false);
     north.retract();
     expect(sample(150).cars).toHaveLength(0);
   } finally {

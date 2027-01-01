@@ -269,6 +269,8 @@ describe.skipIf(!staged)('City route sweep with staged board and feed', () => {
           expect(before).toHaveLength(6);
           expect(Math.min(...before.map(p=>p[4]))).toBeLessThan(-6500);
           expect(Math.max(...before.map(p=>p[4]))).toBeGreaterThan(-6500);
+          expect(line.canUnmountR16(false)).toBe(false);
+          expect(line.canUnmountR16(true)).toBe(true);
           line.retract();
           expect(sample()).toEqual(before);
           line.extend(way.mesh);

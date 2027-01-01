@@ -647,6 +647,10 @@ export function* createNorthLineSteps(
   }
   const api = Object.assign(update, { branchCuts: () => cuts, getBatches: () => batches, turnbacks: (days: TurnbackDay[]) => turnback?.sample(days), connect,
     ...(__CITY_STRIP__ || import.meta.env.MODE === 'test' ? { prepareConnection, cabBeyondStation } : {}),
+    canUnmountR16(painted: boolean) {
+      return (painted && !!through) || !shown().some(car => car.visible &&
+        car.position.z - Math.abs(Math.cos(car.rotation.y)) * CAR_LENGTH / 2 < -5700);
+    },
     extend, prepareExtension, retract, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
   return api;
 }
