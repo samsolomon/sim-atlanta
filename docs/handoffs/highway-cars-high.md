@@ -24,34 +24,42 @@ cars drawn over an hour, with Atlanta's own hourly traffic:
 
 | All boards | Peak (7:00) off | on | 03:00 off | on |
 |---|---|---|---|---|
-| Connector and ramps | 53.6 | 54.1 | 14.1 | 13.5 |
-| I-20 | 30.0 | 30.3 | 6.7 | 6.7 |
-| I-75 north-west | 13.8 | 14.3 | 3.8 | 3.9 |
-| I-85 to the line | 13.7 | 13.6 | 2.1 | 1.9 |
+| Connector and ramps | 53.6 | 53.6 | 14.1 | 13.7 |
+| I-20 | 30.0 | 30.1 | 6.7 | 6.7 |
+| I-75 north-west | 13.8 | 13.6 | 3.8 | 3.7 |
+| I-85 to the line | 13.7 | 14.1 | 2.1 | 1.9 |
 | Past the line | 1.8 | 16.7 | 0.2 | 1.7 |
 
-- A test holds every road within 2 of main, for four sets of loaded boards, at 7:00 and 03:00. The worst is 0.8.
+- A test holds every road within 2 of main, for four sets of loaded boards, at 7:00 and 03:00, with
+  Atlanta's own hours. The worst is 1.7, the Connector with R16 unloaded; with every board loaded it is 0.4.
 - The most at once is 144, over a week in 19-second steps, for six sets of boards at full demand.
 - `balance()` does this. A crossing car takes the place of a car on its own lane, and other lanes get cars back
-  where a square kilometre would be short. This happens when boards load, as on main, not while a car drives.
+  where a road or a square kilometre would be short. This happens when boards load, as on main, not while a car drives.
 - `SEED` in `freeway-traffic.ts` was chosen from 36 deals: it hides no crossing car behind another in the rush
   and leaves the widest gaps. Changing the lanes or the cap may need a new one; the tests say so.
 
-## Checked on 7238bdd30
+- `owns()` knows the crossing lanes where R16's edge cuts them short. Further south a board deals those lanes many
+  more cars than the crossing ones, so they stay ordinary there and `balance()` counts both.
+- Only cars on the strip skip the layer's clip planes (`edgeZ`). Cars on I-20's eastern rows are cut with their row.
 
-- All web tests pass (4,437; 32 skipped), CI is green, and so is `web/scripts/tiles/traffic-clipping.mjs`.
-- 200 frames on release 91's data, without the UI: the followed car is there, solid and unchanged in each.
+## Checked on 1ff9a79ec
+
+- All web tests pass (4,462; 32 skipped), CI is green, and so is `web/scripts/tiles/traffic-clipping.mjs`.
+- 200 frames on release 92's road files, without the UI: the followed car is there, solid and unchanged in each.
 - Smallest gap between two bodies, edge to edge, within 150 m and over a full day: 8.1 m at the split, 15.0 m at
   the merge.
+- Browser check as the I-20 row `east-s11` unloads: three cars were past the clip edge, two of them in view. With the
+  first version's edge they stayed on the row's stand-in road; now they are cut (`row-unload.jpg`).
 - 96 programs with the switch on and off. Draws rise by 0 to 2 in five poses. The most triangles added is 4,476.
 - Studio time, on minus off (limit 0.5 ms), every run at 60 frames a second:
   - At the line, two pairs a speed: car update +0.03 ms at speed 1 and +0.04 ms at speed 30. Frame work is within
     0.04 ms, which is noise.
   - Downtown at 1,500 m (3.8 million triangles, the heavier view), speed 30, five pairs: car update +0.05 ms, frame
     work +0.14 ms. The first pair alone read +0.51 ms; the four repeats average +0.05 ms.
-  - Downtown, speed 1, two runs on and one off: car update +0.05 ms, frame work +0.07 ms.
-- When a board loads, cars are dealt again. In a Node test that one step took about 15 ms, against 2 ms with the switch
-  off. It has since been split over two steps, and neither has been timed in a browser.
+  - Downtown, speed 1, three runs each: car update +0.03 ms, frame work within noise.
+  - These runs were on 7238bdd30. Later changes touch the deal and one shader value, not the work of a frame.
+- When a board loads, cars are dealt again. In Node that is two steps of about 10 and 8 ms, in separate frames,
+  against one of 2 ms with the switch off. Neither has been timed in a browser.
 - Codex reviewed it three times. The third was for the new deal. It found that a crossing car could change from
   an electric body to an ordinary one when a board loaded, and that the clipping probe crashed. Both are fixed.
 
