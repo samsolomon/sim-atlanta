@@ -16,4 +16,12 @@ Initial delay total before and after was 2,640 → 19,481 seconds on Friday, 2,0
 
 Nine to ten hidden bus-hours per day is substantial. The smallest physical change to recover display time would be a surveyed standing offset in the busiest marked bay that gives a bus body room to pass on the existing lane. Measure Bay E first and rerun the sweep and visual checks before applying an offset to other bays.
 
-No new feed, data artifact, material, geometry, budget ceiling or server change is required. A release needs a rebuilt web app and regenerated downtown street bakes because their fingerprint covers web source code. Browser verification and timing are tracked separately from the footprint sweep.
+No new feed, data artifact, material, geometry, budget ceiling or server change is required. A release needs a rebuilt web app and regenerated downtown street bakes because their fingerprint covers web source code. The full web suite and typecheck passed at code head `fa94c4eb6`. The strip production build used the R92 road pin and the regenerated downtown bakes.
+
+## Desktop
+
+Matched 1440 × 900 views at `cam=2036,-7720,40,54,200` showed four buses in frame on both tiers at 17:00. The 22:30 views showed two on both tiers, including one body at Bay F. At 17:15:10 the departure passed Bay E with one body at the berth. [Bay E, High](../log/bus-bay-overlap/bay-e-high.png)
+
+The 1× Follow from 22:29:40 to 22:30:20 first showed the inferred Route 5 layover and then showed “Follow ended · timetable bus no longer shown” on the first observed transition at 22:30:00.415 ET. A subsequent wheel input moved the camera. The visual runs recorded zero console or request errors.
+
+At least one standing bus was drawn for 11.86 hours on Friday, 12.79 hours on Saturday and 13.84 hours on Sunday. The scan sampled at one-second intervals.
