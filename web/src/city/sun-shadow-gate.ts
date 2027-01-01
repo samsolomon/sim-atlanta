@@ -5,6 +5,7 @@ export function gateSunShadows(
   shadowMap: WebGLRenderer['shadowMap'], sun: DirectionalLight, view: Camera, onUpdate: () => void,
 ) {
   const render = shadowMap.render;
+  let refreshedOnce = false;
   let refreshSun = false;
 
   shadowMap.render = function (lights, scene, camera) {
@@ -13,20 +14,26 @@ export function gateSunShadows(
       return;
     }
 
+    const visitor = camera === view && shadowMap.enabled;
+    // Allow the requested boot pass to allocate the map and compile visible casters.
+    // The comparison build can still defer it by leaving needsUpdate cleared.
+    const boot = !refreshedOnce && visitor && (shadowMap.autoUpdate || shadowMap.needsUpdate);
     if (sun.intensity === 0) {
       refreshSun = true;
-      // Keep the light and its map attached so the material program keys stay stable.
-      if (lights.length > 1) render.call(this, lights.filter(light => light !== sun), scene, camera);
-      return;
+      if (!boot) {
+        // Keep the light and its map attached so the material program keys stay stable.
+        if (lights.length > 1) render.call(this, lights.filter(light => light !== sun), scene, camera);
+        return;
+      }
+    } else if (visitor && refreshedOnce && refreshSun) {
+      // A scratch render must not consume the refresh for the visitor's camera.
+      shadowMap.needsUpdate = true;
     }
 
-    // A scratch render must not consume the refresh for the visitor's camera.
-    if (camera === view && shadowMap.enabled) {
-      if (refreshSun) {
-        shadowMap.needsUpdate = true;
-        refreshSun = false;
-      }
-      if (shadowMap.autoUpdate || shadowMap.needsUpdate) onUpdate();
+    if (visitor && (shadowMap.autoUpdate || shadowMap.needsUpdate)) {
+      refreshedOnce = true;
+      refreshSun = sun.intensity === 0;
+      onUpdate();
     }
     render.call(this, lights, scene, camera);
   };
