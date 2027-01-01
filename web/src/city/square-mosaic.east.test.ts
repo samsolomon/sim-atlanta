@@ -4,6 +4,7 @@
  */
 import { expect, it, vi } from 'vitest';
 import { Group, PerspectiveCamera } from 'three';
+import { StripOpening } from './tiles/opening';
 import { Driver } from './tiles/driver';
 import { cost, limits, Selection } from './tiles/selection';
 import { CITY_EAST_AREAS, inCityArea } from '../core/carry';
@@ -538,6 +539,46 @@ it('moves the new camera row ahead of backfill without publishing the old target
     expect(asked).toEqual(['brookwood-station','midtown-central']);
     expect(targets).toEqual([z]);
   } finally { release(); vi.unstubAllGlobals(); }
+});
+
+it.each(['ready','failed'])('holds direct R16 from before reveal through a cold cover attempt (%s)', async outcome => {
+  vi.stubGlobal('__CITY_STRIP__', true);
+  try {
+    const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+    let release!: () => void;
+    const cold = new Promise<void>(resolve => { release = resolve; });
+    const host = {
+      mask: [-1000,-11300,3500,-6500] as [number,number,number,number], ready: false,
+      prepare: vi.fn(async () => {
+        await cold;
+        if (outcome === 'failed') throw Error('offline');
+        host.ready = true;
+      }),
+    };
+    const opening = mosaic.openingStrip = new StripOpening(host,vi.fn(),vi.fn());
+    asked.length = 0;
+    mosaic.remember(1300,-6000);
+    mosaic.requestFullBoard(false);
+    mosaic.priority = new Set(mosaic.directChain('r16'));
+    mosaic.approach(1300,-6000,'low',new AbortController().signal,()=>{},()=>{});
+    await mosaic.idle();
+    expect(asked).toEqual(['brookwood-station']);
+    expect(mosaic.awaitingCover).toBe(true);
+    expect(host.prepare).not.toHaveBeenCalled();
+    opening.reveal();
+    expect(mosaic.waitForDirectCover()).toBe(true);
+    mosaic.rerun();
+    await mosaic.idle();
+    expect(asked).toEqual(['brookwood-station']);
+    expect(host.prepare).toHaveBeenCalledOnce();
+    release();
+    await opening.start();
+    expect(mosaic.waitForDirectCover()).toBeFalsy();
+    mosaic.rerun();
+    await mosaic.idle();
+    expect(asked).toEqual(['brookwood-station','r16']);
+    expect(host.prepare).toHaveBeenCalledOnce();
+  } finally { vi.unstubAllGlobals(); }
 });
 
 it('waits out the temporary strip opening peak before requesting direct R16', async () => {

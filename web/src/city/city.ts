@@ -626,6 +626,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       resampleTargetHeight();
       renderer.shadowMap.needsUpdate = true;
     }, options.signal, () => !!bridge.driver?.waitingForRail) : undefined;
+  if (__CITY_STRIP__ && mosaic) mosaic.openingStrip = openingStrip;
   if (__CITY_STRIP__ && bridge) bridge.paintFailed = () =>
     areaResult('strip-paint', 'Some ground colours couldn’t load.');
   // Brookwood's station model is prepared once at boot; the notice offers no retry for it.
@@ -3779,7 +3780,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         }
       }
       openingStrip?.approach(controls.target.z);
-      if (mosaic?.awaitingCover && !bridge?.stagingCover) {
+      if (mosaic?.awaitingCover && !mosaic.waitForDirectCover()) {
         mosaic.awaitingCover = false;
         mosaic.rerun();
       }

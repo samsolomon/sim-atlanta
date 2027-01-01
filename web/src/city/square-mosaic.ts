@@ -241,6 +241,11 @@ export class SquareMosaic {
   // neighbours arrive. R16 still needs the published Station rail alignment.
   declare direct?: Board;
   declare awaitingCover?: boolean;
+  declare openingStrip?: import('./tiles/opening').StripOpening;
+  waitForDirectCover() {
+    return this.direct === 'r16' && this.priority?.has('r16') &&
+      (this.openingStrip?.holdDirectR16() || this.bridge?.stagingCover);
+  }
   directChain(row: Board): Board[] | undefined {
     if (!midtownRows.some(id => id === row)) { this.direct = undefined; return; }
     this.direct = row;
@@ -527,8 +532,7 @@ export class SquareMosaic {
     this.requested = requested;
     for (const id of this.failed) if (!requested.includes(id)) { this.failed.delete(id); this.onForget?.(id); }
     for (const direction of requested) {
-      if (__CITY_STRIP__ && direction === 'r16' && this.direct === direction &&
-          this.priority?.has(direction) && this.bridge?.stagingCover) {
+      if (__CITY_STRIP__ && direction === 'r16' && this.waitForDirectCover()) {
         this.awaitingCover = true;
         continue;
       }
