@@ -61,10 +61,21 @@ export class NorthBatches {
   private readonly fullSets: number;
   private forms = new Map<string, Form>();
   private overflow = false;
-  constructor(private root:Mesh,private night:{value:number},private planes:Plane[],private low=false) {
+  constructor(private root:Mesh,private night:{value:number},private planes:Plane[],private low=false,
+    private parked: readonly {matrices:readonly Matrix4[]}[] = []) {
     this.distant = low ? cq400LowGeometry() : cq400DistantGeometry('distant','batch');
     if (!low) this.box = cq400DistantGeometry('box');
     this.fullSets = low ? lowFullSets : 3;
+  }
+  // The parked-only draw already uses the padded clip program. Adopt the
+  // board planes in place before the first scheduled car joins it.
+  connectBoard(planes:Plane[]) {
+    this.planes=planes;
+    for(const m of this.parts.values()) {
+      const material=m.material;
+      if(!Array.isArray(material)) material.clippingPlanes?.splice(0,planes.length,...planes);
+    }
+    return this;
   }
   begin() {
     this.cars.clear();
@@ -110,6 +121,9 @@ export class NorthBatches {
     if (!this.cars.has(id)) this.cars.set(id, []);
     this.cars.get(id)!.push({ car, role, line, hood });
   }
+  private distantBatchSize() {
+    return this.low ? 52*6 : 120 + this.parked.length*6;
+  }
   private draw({car,role,line,hood}: Car, form: Form) {
     const batch = (key: string, source: BufferGeometry, count: number) => hood
       ? this.batch(key + '/' + this.planesForHood.indexOf(hood), source, key === 'gear' ? 8 : 4, hood)
@@ -123,7 +137,7 @@ export class NorthBatches {
     car.updateMatrix();
     if (form !== 'full') {
       submit(form === 'box' ? batch(form, this.box!, 192) :
-        batch(form, this.distant, this.low ? 52*6 : 120), car.matrix);
+        batch(form, this.distant, this.distantBatchSize()), car.matrix);
       return;
     }
     submit(batch(role?'cab':'middle',car.geometry,this.fullSets*(role?2:4)),car.matrix);
@@ -145,7 +159,8 @@ export class NorthBatches {
       submit(g,this.local.multiplyMatrices(car.matrix,bogie.matrix));
     }
   }
-  finish(camera: Camera, view: Frustum, focalPixels: number, selected?: string) {
+  finish(camera: Camera, view: Frustum, focalPixels: number, selected?: string, night=this.night.value) {
+    this.night.value=night;
     const sizes = new Map<string, number>();
     for (const [id,cars] of this.cars) {
       let size = this.low ? Infinity : 0;
@@ -171,6 +186,15 @@ export class NorthBatches {
         if (!view.intersectsSphere(this.crossing)) continue;
       }
       this.draw(entry, this.forms.get(id)!);
+    }
+    // Never enter trainForms or occupy a moving slot, even on a clock seek.
+    for(const {matrices} of this.parked) for(const [j,pose] of matrices.entries()) {
+      this.bounds.center.setFromMatrixPosition(pose).applyMatrix4(this.root.matrixWorld);
+      if(!view.intersectsSphere(this.bounds)) continue;
+      const g=this.batch('distant',this.distant,this.distantBatchSize());
+      const i=g.instanceCount++;
+      pose.toArray(g.attributes.railFrame.array,16*i);
+      g.attributes.railService.setXYZW(i,0,0,0,j===0 || j===matrices.length-1 ? 2 : 3);
     }
     for (const m of this.parts.values()) {
       m.visible=m.geometry.instanceCount>0;

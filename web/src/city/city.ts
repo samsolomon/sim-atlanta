@@ -3813,7 +3813,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const pxPerMetre = container.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     if (__CITY_STRIP__ && bridge?.way) {
       const owner = options.follow?.vehicle ?? picked;
-      northLine?.getBatches()?.finish(camera, trafficView, pxPerMetre, owner?.kind === 'train' ? owner.id : undefined);
+      const connected=northLine?.getBatches();
+      if (!connected) bridge.way.yardBatch?.begin();
+      (connected ?? bridge.way.yardBatch)?.finish(camera, trafficView, pxPerMetre,
+        owner?.kind === 'train' ? owner.id : undefined, atm.dark);
     }
     traffic?.update(sceneTime, atm.dark, trafficView, camera.position, pxPerMetre);
     arterials?.update(sceneTime, atm.dark, trafficView, camera.position, pxPerMetre);
