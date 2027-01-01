@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Schedule } from '../sched/engine';
-import { busCard, cityFreightCard, crossingCard, destination, freightCard, trainCard } from './card';
+import { stationCard, busCard, cityFreightCard, crossingCard, destination, freightCard, trainCard } from './card';
 import type { CrossingProps, LiveBus, Route, RoutesFile, TimetableFile, TrackArcProps, TrainState, VehicleType } from '../model/types';
 
 const route = { id: 'marta:route:RED', mode: 'heavy_rail', shortName: 'RED', longName: 'Red Line', operator: 'MARTA', color: 'd22030' } as unknown as Route;
@@ -43,6 +43,20 @@ describe('A2c train card', () => {
 const data = new URL('../../public/data/ga/', import.meta.url);
 const staged = ['routes.json', 'timetable.json', 'vehicle-types.json'].every(f => existsSync(new URL(f, data)));
 const read = <T>(f: string): T => JSON.parse(readFileSync(new URL(f, data), 'utf8')) as T;
+
+it.skipIf(!staged)('combines station platforms and lists each scheduled line only once', () => {
+  const { stops, routes } = read<RoutesFile>('routes.json');
+  const timetable = read<TimetableFile>('timetable.json');
+  for (const [name, lines] of [
+    ['Five Points', 'Red · Gold · Blue · Green'], ['Buckhead', 'Red'], ['Lenox', 'Gold'],
+  ]) {
+    const stop = stops.find(s => s.name.toUpperCase() === name.toUpperCase() + ' STATION')!;
+    const html = stationCard({ ...stop, name }, stops, routes, timetable);
+    expect(html).toContain(`<h2>${name}</h2>`);
+    expect(html).toContain(`>${lines}</`);
+    expect(html).not.toMatch(/Follow|arrival|live/i);
+  }
+});
 
 it.skipIf(!staged)('renders a destination title for every staged timetable trip', () => {
   const routes = read<RoutesFile>('routes.json');

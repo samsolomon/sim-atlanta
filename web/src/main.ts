@@ -13,7 +13,7 @@ import { createShellNext } from './ui/next/shell';
 import { lonLatToScene, sceneToLonLat } from './core/places';
 import { sliceInput } from './core/slice';
 import { formatCityCamera, mapMetresPerPixel, mapZoomForScale, parseCityCamera } from './core/camera';
-import { place as stationName, allStopsHTML, armourYardCard, busCard, chip, cityFreightCard, crossingCard, freightCard, pendingTurnbackCard, trainCard, turnbackWaitingCard } from './map/card';
+import { stationCard, stationLabel, place as stationName, allStopsHTML, armourYardCard, busCard, chip, cityFreightCard, crossingCard, freightCard, pendingTurnbackCard, trainCard, turnbackWaitingCard } from './map/card';
 import { followStatusHTML } from './map/follow-line';
 import { MODE_COLOR, addStaticLayers, trainsSource } from './map/layers';
 import { addTrainLayer, trainFeatures } from './map/trains';
@@ -1325,7 +1325,7 @@ const shellOptions: ShellOptions = {
       for (const s of schedule.stops.values()) {
         const amtrak = s.id.startsWith('amtrak:');
         if (amtrak && Math.hypot((s.lon - CITY_ORIGIN.lon) * 92.6, (s.lat - CITY_ORIGIN.lat) * 111.2) > 45) continue;
-        out.push({ name: amtrak ? `${stationName(s.name)} (Amtrak)` : stationName(s.name), lon: s.lon, lat: s.lat });
+        out.push({ name: stationLabel(s), lon: s.lon, lat: s.lat });
       }
       return out;
     },
@@ -1356,7 +1356,13 @@ const shellOptions: ShellOptions = {
         pendingFollow = null; // a Follow in 3D still waiting would take the camera back
         yardFollowPending = false;
         updateFollowPanel();
-        if (diorama?.onBoard(x, z, true)) {
+        const inCity = diorama ? diorama.onBoard(x, z, true) : inCityArea(x, z);
+        if (hit.group === 'Stations' && inCity) {
+          restoreSelection = false; // A station pick supersedes a shared vehicle still waiting for City.
+          hideCard();
+          showCard(stationCard(hit, rf.stops, rf.routes, tf), false, 'station');
+        } else if (shownKey === 'station') hideCard();
+        if (diorama && inCity) {
           // The search takes the camera: a follow would pull it straight back to the vehicle.
           if (follow?.active) {
             follow.stop();
@@ -1370,7 +1376,7 @@ const shellOptions: ShellOptions = {
           return diorama.lookAt(x, z, { bearing: c.bearing, tilt: c.tilt, distanceM: Math.min(diorama.distance(), 600) });
         }
         // Still building: City opens on the result (openCity reads keepPose once it is built).
-        if (!diorama && inCityArea(x, z)) {
+        if (!diorama && inCity) {
           keepPose = { x, z, bearing: map?.getBearing() ?? 0, tilt: cityTilt, distanceM: 600 };
           return;
         }
