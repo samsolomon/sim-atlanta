@@ -1,4 +1,6 @@
 import type { BusRun } from '../buses';
+import { drawLindbergh, type Face } from './lindbergh';
+import { drawCrossings } from './north-crossings';
 
 // Existing at-grade strip paint, Overture 2026-11-18.0.
 // The five GTFS berths A, C, D, E and F sit on the two sides of the north loop.
@@ -18,7 +20,65 @@ export const lindberghBusRoads: BusRun[] = [
   // Morosgo Drive at the loop's two street connections.
   { kind: 'ground', cls: 'residential', name: 'Morosgo Drive Northeast', pts: [
     [1891.04, -7779.15], [1896.99, -7778.69], [1900.85, -7778.38], [1973.3, -7772.69],
-    [1985.67, -7771.71], [1995.1, -7770.97], [2008.01, -7769.68], [2028.47, -7763.86],
-    [2042.27, -7762.45], [2067.54, -7759.95], [2074.56, -7758.67],
+    [1985.67, -7771.71], [1995.1, -7770.97], [2008.01, -7769.68], [2028.47, -7763.86], [2037.5, -7762.94],
+    [2042.27, -7762.45], [2048, -7761.88], [2067.54, -7759.95],
+    [2074.56, -7758.67], [2084, -7757.5], [2090, -7756.4],
   ] },
 ];
+
+type Point = [number, number, number];
+type Tread = [Point, Point, Point, Point];
+
+// Heights in City metres. The east loop follows the station apron and the
+// north portal roof. Approaches grade back to the surrounding road surface.
+const eastLoop = lindberghBusRoads[0].pts.slice(8);
+const loopGrades = [-58.05, -57.79, -57.61, -57.55, -57.52, -57.53];
+const connector = lindberghBusRoads[1].pts.slice(0, 4);
+const connectorGrades = [-57.55, -57.71, -58.05, -58.46];
+const morosgo = lindberghBusRoads[2].pts.slice(6);
+const morosgoGrades = [-58.34, -57.87, -57.53, -57.53, -57.52, -57.52, -57.52, -57.52, -57.57];
+
+function roadTread(points: BusRun['pts'], grades: number[], half: number): Tread[] {
+  const edges = points.map(([x, z], i) => {
+    const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const dx = half * (b[1] - a[1]) / length, dz = half * (a[0] - b[0]) / length;
+    return [[x + dx, grades[i], z + dz], [x - dx, grades[i], z - dz]] as [Point, Point];
+  });
+  return edges.slice(1).map(([c, d], i) => [edges[i][0], c, d, edges[i][1]]);
+}
+
+const treads = [
+  ...roadTread(eastLoop, loopGrades, 3.5),
+  ...roadTread(connector, connectorGrades, 3.5),
+  ...roadTread(morosgo, morosgoGrades, 5),
+];
+
+const stationPavement: Tread[] = [];
+const rememberPaving: Face = (a, b, c, d) => stationPavement.push([a as Point, b as Point, c as Point, d as Point]);
+drawLindbergh(() => {}, rememberPaving);
+drawCrossings(() => {}, rememberPaving);
+const surfaces = [...treads, ...stationPavement];
+
+function heightInTriangle(x: number, z: number, a: Point, b: Point, c: Point) {
+  const bx = b[0] - a[0], bz = b[2] - a[2], cx = c[0] - a[0], cz = c[2] - a[2];
+  const area = bx * cz - bz * cx;
+  const px = x - a[0], pz = z - a[2];
+  const u = (px * cz - pz * cx) / area, v = (bx * pz - bz * px) / area;
+  return u >= 0 && v >= 0 && u + v <= 1 ? a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * v : null;
+}
+
+/** Wheels and headlight pools sample the same triangles the station draws. */
+export function lindberghRoadHeight(x: number, z: number) {
+  if (x < 1965 || x > 2093 || z < -7785 || z > -7670) return null;
+  let highest: number | null = null;
+  for (const [a, b, c, d] of surfaces) {
+    const y = heightInTriangle(x, z, a, b, c) ?? heightInTriangle(x, z, a, c, d);
+    if (y !== null && (highest === null || y > highest)) highest = y;
+  }
+  return highest;
+}
+
+export function drawLindberghBusTread(quad: Face) {
+  for (const [a, b, c, d] of treads) quad(a, b, c, d, '#676974');
+}

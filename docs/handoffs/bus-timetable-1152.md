@@ -97,3 +97,18 @@ its last accepted pose for up to three minutes across a failed snap inside
 the built map. The bus retains its card and Follow ID, and resumes from
 the next accepted pose. A trip from an expired timetable carries only
 the Inferred chip during an outage.
+
+## Lindbergh road contact
+
+The release-overlay probe measured Bay E's original road height at
+−61.86 m and the drawn portal pavement at −57.63 m at the same point.
+The eastern apron and the Morosgo portal cover now share their rendered
+triangles with bus placement. A short road ribbon joins them to the
+surrounding ground. The west bays continue to use the underlying street.
+The road sampler is the same for live and timetable buses. The western
+planter at the north end of the station apron was removed from the bus lane.
+
+MARTA's 2015 station area plan places the north loop at the Morosgo
+entrance around the traction-power building. The drawn approach grades
+are estimated from the R89 pavement and adjacent ground.
+[MARTA Lindbergh Center Phase II TOD Master Plan, p. 5-3](https://www.itsmarta.com/uploadedFiles/More/Transit_Oriented_Development/P38602%20Lindbergh%20Center%20Station%20-%20Phase%20II%20TOD%20Master%20Plan.pdf#page=50)

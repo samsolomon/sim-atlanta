@@ -1476,10 +1476,11 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     ? stripBusKit.edgeHeights(bridge.streetHeight, row => mosaic?.areas.get(row) ?? eastFar?.streetGrid(row))
     : undefined;
   if (stripBusFloor && stripBusKit) {
-    const { busStreetBounds, stripBusRoads } = stripBusKit;
+    const { busStreetBounds, stripBusRoads, busStreetHeight } = stripBusKit;
     // Bus snap geometry exists while Midtown switches between its two forms.
     // The published terrain determines whether a pose can actually be drawn.
-    buses.addRoads({ bounds: busStreetBounds, runs: stripBusRoads(), surface: stripBusFloor.height });
+    buses.addRoads({ bounds: busStreetBounds, runs: stripBusRoads(),
+      surface: (x, z) => busStreetHeight(stripBusFloor.height, x, z, !!bridge.way) });
     extendBusBounds(busStreetBounds);
   }
   (buses.mesh.material as THREE.Material).clippingPlanes = busEdges;

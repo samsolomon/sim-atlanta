@@ -12,6 +12,8 @@ import { extensions } from '../north-profile-study';
 import { bed,clipZ,cross,directedRoads,mains } from './north-track';
 import { northWay } from './north-way';
 import { drawLindbergh } from './lindbergh';
+import { busStreetHeight } from './ground-traffic';
+import { lindberghBusRoads, lindberghRoadHeight } from './lindbergh-bus-roads';
 
 it('keeps both R16 ports and the four directed NX connections distinct from the yard',()=>{
   const roads=directedRoads();
@@ -144,6 +146,35 @@ it('returns both staggered mouths to a level street without sloping shoulders',(
   }
   for(let z=-7750;z>=-7774;z--)
     expect(surface((cross(mains[0].pts,z)+cross(mains[1].pts,z))/2,z)).toBeCloseTo(6.4,1);
+  way.dispose();
+});
+
+it('seats the east Lindbergh bays and both Morosgo lanes on drawn paving', () => {
+  const way = northWay(), ray = new Raycaster(), down = new Vector3(0, -1, 0);
+  const oldGround = () => -64.2;
+  expect(busStreetHeight(() => -58.59, 1993.32, -7738.75, true)).toBe(-58.59);
+  expect(busStreetHeight(() => -59.49, 1989.81, -7695.41, true)).toBe(-59.49);
+  const bays = [[2028.14,-7687.71],
+    [2034.07,-7716.92], [2039.08,-7741.68]];
+  for (const [x,z] of [...bays, [2055,-7764], [2055,-7760]]) {
+    const y = busStreetHeight(oldGround, x, z, true)!;
+    expect(y).toBeGreaterThan(-60);
+    ray.set(new Vector3(x, y + .025, z), down);
+    expect(ray.intersectObject(way.mesh,false)[0]?.point.y).toBeCloseTo(y, 3);
+    expect(busStreetHeight(oldGround, x, z, false)).toBe(-64.2);
+  }
+  const morosgo = lindberghBusRoads[2].pts;
+  for (let i = 7; i < morosgo.length; i++) {
+    const [ax,az] = morosgo[i-1], [bx,bz] = morosgo[i];
+    const length = Math.hypot(bx-ax,bz-az);
+    let prev: number | null = null;
+    for (let f=0; f<1; f+=.05) {
+      const next = lindberghRoadHeight(ax+(bx-ax)*f,az+(bz-az)*f)!;
+      expect(next).not.toBeNull();
+      if (prev !== null) expect(Math.abs(next-prev), `Morosgo segment ${i}, fraction ${f}, ${prev} to ${next}`).toBeLessThan(length * .05 * .08 + .035);
+      prev = next;
+    }
+  }
   way.dispose();
 });
 

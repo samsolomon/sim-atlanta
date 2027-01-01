@@ -7,7 +7,7 @@ import { streetBounds, streetFade, streetPlan, type StreetPlan } from './street'
 import type { Tier } from './selection';
 import archive from './traffic-paths.json';
 import limits from './traffic-limits.json';
-import { lindberghBusRoads } from './lindbergh-bus-roads';
+import { lindberghBusRoads, lindberghRoadHeight } from './lindbergh-bus-roads';
 
 export const corridors = ['Peachtree Road','Piedmont Road','Roswell Road','West Paces Ferry Road',
   'Lenox Road','Sidney Marcus Boulevard'] as const;
@@ -380,6 +380,13 @@ function paintedKerbs(): Record<string,P2> {
     '940.40,-9257.68': [932.46, -9258.68],
     '991.96,-9366.22': [999.82, -9364.77],
   };
+}
+
+export function busStreetHeight(ground: (x: number, z: number) => number | null,
+    x: number, z: number, stationDrawn: boolean) {
+  const terrain = ground(x, z);
+  if (terrain === null || !stationDrawn) return terrain;
+  return Math.max(terrain, lindberghRoadHeight(x, z) ?? terrain);
 }
 
 export const busStreetBounds = {

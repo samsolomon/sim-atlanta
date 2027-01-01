@@ -43,7 +43,8 @@ export class BusTimetable {
       const { tier, source, asOf } = trip.s;
       const stop = trip.scheduledStop && this.schedule.stops.get(trip.scheduledStop);
       const next = trip.nextStop ? this.schedule.stops.get(trip.nextStop) : undefined;
-      const stopName = next?.name.replace(/\s*-\s*BAY\s+[A-Z]$/i, '');
+      const stopName = next?.name.replace(/\s*-\s*BAY\s+[A-Z]$/i, '')
+        .replace(/^LINDBERGH CENTER STATION$/i, 'Lindbergh Center Station');
       const stopPosition = stop && /LINDBERGH CENTER STATION\s*-\s*BAY\s+[A-Z]$/i.test(stop.name) ? stop : undefined;
       if (stopPosition) {
         if (occupiedBays.has(stopPosition.id)) continue;
