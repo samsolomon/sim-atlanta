@@ -1,5 +1,13 @@
 import type { BusRun } from '../buses';
 
+// 6c8d4ea5-4fba-44bd-a3b3-8bd3d03f1390, from East Paces Ferry.
+const westConnection: BusRun['pts'] = [
+  [2909.78, -10079.37], [2915.95, -10073.61], [2919.03, -10070.73],
+  [2922.59, -10067.57], [2927.45, -10061.93], [2931.54, -10058.55],
+  [2936.63, -10056.09], [2943.64, -10055.63], [2949.36, -10057.03],
+  [2953.07, -10060.19], [2956.69, -10064.27], [2961.69, -10071.47],
+];
+
 // The two bus-only links at the east end allow travel in either direction.
 // e732f912-2bf8-43b3-a032-7aee73664493 and 9ee9e8df-b9dc-4786-9e85-b8741dadb002.
 const eastConnection: BusRun['pts'] = [
@@ -13,11 +21,7 @@ export const lenoxBusRoad: BusRun = {
   kind: 'ground', cls: 'service', name: 'Lenox station bus access', direction: 1,
   transitOnly: true, singleLane: true, covered: [187.51, 256.78],
   pts: [
-    // 6c8d4ea5-4fba-44bd-a3b3-8bd3d03f1390, from East Paces Ferry.
-    [2909.78, -10079.37], [2915.95, -10073.61], [2919.03, -10070.73],
-    [2922.59, -10067.57], [2927.45, -10061.93], [2931.54, -10058.55],
-    [2936.63, -10056.09], [2943.64, -10055.63], [2949.36, -10057.03],
-    [2953.07, -10060.19], [2956.69, -10064.27], [2961.69, -10071.47],
+    ...westConnection,
     // 08daf240-f80d-4fce-8426-34a670f0d880, forward only.
     // Its level -1 interval is 38.3066–60.4710% of this source way.
     [2957.22, -10081.87], [2953.26, -10092.52], [2954.75, -10103.92],
@@ -32,5 +36,5 @@ export const lenoxInboundBusRoad: BusRun = {
   kind: 'ground', cls: 'service', name: 'Lenox station inbound bus access', direction: 1,
   transitOnly: true, singleLane: true,
   // c0a1bee0-4442-4e36-b6b9-3eede3797e34 is forward only.
-  pts: [...eastConnection.slice().reverse(), [2961.69, -10071.47]],
+  pts: [...eastConnection.slice().reverse(), ...westConnection.slice().reverse()],
 };

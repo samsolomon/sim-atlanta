@@ -84,6 +84,22 @@ it.skipIf(!r92)('keeps Route 17 on the separate inbound Lenox lane', () => {
   }
 });
 
+it.skipIf(!r92)('keeps departing Route 17 drawn from the station to the east edge', () => {
+  const timetable = new BusTimetable(pack!);
+  const buses = makeBuses();
+  const start = Date.parse('2027-01-08T05:16:00-05:00');
+  const id = 'marta:bus:trip:720-18960-20270108';
+  try {
+    for (let second = 0; second <= 128; second++) {
+      const report = timetable.at(new Date(start + second * 1000), id).find(bus => bus.id === id)!;
+      buses.update([report], second * 1000);
+      expect(buses.positions[0]?.id, `second ${second}`).toBe(id);
+    }
+  } finally {
+    buses.dispose();
+  }
+});
+
 function serviceMidnight(ymd: string) {
   const morning = new Date(`${ymd}T05:00:00Z`);
   const [day] = serviceDays(morning, 'America/New_York');

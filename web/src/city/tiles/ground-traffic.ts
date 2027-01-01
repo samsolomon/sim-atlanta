@@ -418,6 +418,9 @@ export function stripBusRoads(): import('../buses').BusRun[] {
       [3190.69, -10276.45], [3206.03, -10286.75], [3238.46, -10307.86],
       [3248.82, -10314.52], [3256.47, -10319.45], [3296.16, -10344.98],
       [3334.64, -10369.74], [3341.62, -10374.23], [3373.76, -10394.92],
+      // 736ea233-d326-470c-8c38-dad93ff9a336, to the strip edge.
+      [3448.33, -10443.44], [3459.68, -10450.83], [3482.19, -10464.3],
+      [3488.15, -10468.26], [3496.31, -10474.32],
     ] },
     // Peachtree Road NE, southwestbound one-way link 50625efd-d987-4394-878a-9f2f35737bfb.
     { kind: 'ground', cls: 'trunk', name: 'Peachtree Road Northeast', direction: 1,
