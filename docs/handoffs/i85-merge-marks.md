@@ -9,10 +9,10 @@ High only. Two rows of I-85's lane dashes were missing at City (2712, −7178), 
 
 - High: the kit broke the line into half-width dashes over its last 120 m. `merge_line()` lays the solid line over them, on the higher of the two roads. Its points are `MERGE`.
 - Low: plain I-85's edge line ran 12 m too far, to where the lane count changes. `i85_plain.py` covers that stretch with asphalt, all but the one dash that High draws (`PAINT_END`). `stations()` also drops two rows that its own limits do not need, which pays for it: 468 triangles, was 472.
-- The plain road's pier feet are the committed ones. A fresh run on today's ground moves some by up to 2.3 m. That is a separate job.
+- The plain road's pier feet are the committed ones. `i85_feet.py … --seat` has already set them on the ground drawn near by, so run it again after `i85_plain.py`, or carry the feet over as here. The far ground is #1542's job and its follow-up's.
 
 **To ship:** rebake the strip (`strip-bake.mjs`), rerun `strip_road.py`, take the new road pin, and rebuild the app with `CITY_STRIP_ROAD=1`. An existing pin keeps the old marks. #1542 needs the same rebuild, so do both at once.
 
 To repack: `mainline_pack.py KIT-LOW PIERS INPUT i85`, then `i85_feet.py … --seat`, then `lane_table.py`. Use the kit outputs of the bake 3 road stage. GA 400's pack must come out unchanged.
 
-Not covered: thinner cracks, and about ten wide spots under a metre long. High's two heaviest squares stand at 10,299 of 10,300 triangles, so there is no room for them.
+Not covered: thinner cracks, and about ten wide spots under a metre long. High's two heaviest squares stand at 10,299 of 10,300 triangles, so there is no room for them. `i85-road.md` lists where savings could come from.

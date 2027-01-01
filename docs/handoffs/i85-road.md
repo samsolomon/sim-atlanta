@@ -17,6 +17,17 @@ Branch `samsolomon/i85-road`, on top of `samsolomon/ga400-decks`. Strip only, so
 
 The worst pair of squares has 9,504, against about 10,300 approved.
 
+**Full since #1589: 10,299 of 10,300.** The table above is from the first version. The worst pair is now 0/41/31 (5,893) and 0/42/30 (4,406). One triangle is free, and `test_its_price` fails past it. The whole road has 12,399 of 12,500. Save first, then add. Where savings could come from, counted or estimated on the pack, none of it built:
+
+| Where | In 0/41/31 | In 0/42/30 | Could free |
+|---|---:|---:|---|
+| Deck sides and undersides | 2,197 | 1,551 | The most: about 480 and 330, where two faces in line could be one within 1 cm. Estimated. Check that no gap opens along the barriers, and that the piers still meet the deck. |
+| Barriers and columns | 1,342 | 1,150 | About 8 and 32 in the same way. |
+| White and yellow lines | 1,562 | 929 | About 42 and 18 in the same way. |
+| Asphalt | 782 | 610 | Not counted. The levels are read from it, so leave it for last. |
+
+Waiting for room: the solid line at the northbound split near (2597, −6890), about 10 triangles, and the shorter cracks in `i85-merge-marks.md`.
+
 **Room left in 0/41/31 on High: about 5,700 points when last counted, before the ground change.** The ramps of step (d) need at most about 2,500. GA 13 as a real road would need about 6,000 and would not fit; it is painted for launch, like 774 m of freight track and 1.2 km of trails. The track owner's work adds nothing to this square. If the ramps overflow it, that one square may use 32-bit indexes, on High only: about 0.15 MB and no draw. The bake stops with an error at the limit.
 
 **Midtown edge.** The strip stops at z −6500 on the section in `i85-join.json`. South of it Midtown draws both viaduct ways on their deck, from x 1800 to z −6500 (`i85Viaduct`, issue #1394). `test_ga400_i85.py` holds the strip to that file.
