@@ -69,3 +69,12 @@ bridge chunk.
    #1648 in the next release.
 4. A 14.6 m step remains at the Morosgo to Piedmont turn (#1641).
 5. Midtown, Brookwood and West are single runs; only West has an R95 spread.
+6. **High West goes over 220 real draws in winter evenings.** The fixed winter
+   18:00 row (High, R16 up, North Line trains drawn) read a real-draw peak of
+   225 on the R96 head `f90746c00` in one run, and 238 to 241 on later main
+   (`c30e202ff`, #1617 in, highway switch off or on) in two runs each, with two
+   or three frames per run at 220 or more in the 12 seconds after the view
+   settles. The ledger peak stayed at 217 to 218. The ceiling is a budget, not a
+   failure point, and R96 stays live; the cause is being counted (the #1596
+   covered Midtown row is a suspect, untested). The zero-sun shadow change
+   (#1629) is the planned fix for evenings and goes first in R97.
