@@ -1,13 +1,13 @@
 # Street car placement · #1573
 
-Traffic owns this change on top of #1562. Keep the draft for review until R87 is live.
+Traffic owns this change on #1562 at `4a4cfeaef`, including #1566. Keep the draft for review until R87 is live.
 Rebuild with `pnpm data:bake` and `pnpm build`. The strip archive and pin stay unchanged.
 
 ## What moved
 
 Illustrative arterial cars travel a quarter of the drawn width to the right of the axis in driving order on both one-way and two-way streets. An 11 m secondary therefore uses 2.75 m. Explicit street profiles take precedence, with a through lane preferred over a turn pocket. Buckhead, Midtown and downtown share the rule. The old reference path still determines traffic timing, signals and the seeded fleet. Both axles, road heights and streetcar queues use the travelled points.
 
-I checked the rendered vehicle centres at 1920 × 1080, High, clear, 29 December 2026, Atlanta time. Each pair uses the same traffic instant and camera at bearing 0°, tilt 12°, range 150 m. Pink marks the rendered vehicle centre. Cyan marks the target lane on straight sections. Both images in each pair came from separate builds.
+Before the bus change, I checked the rendered vehicle centres at 1920 × 1080, High, clear, 29 December 2026, Atlanta time. Each pair uses the same traffic instant and camera at bearing 0°, tilt 12°, range 150 m. Pink marks the rendered vehicle centre. Cyan marks the target lane on straight sections. Both images in each pair came from separate builds.
 
 | View and target | #1562 | #1573 | Reading |
 | --- | --- | --- | --- |
@@ -20,8 +20,19 @@ On the mounted road data I compared each segment's perpendicular offset to its l
 ## Interactions
 
 - With all six Midtown rows mounted, both builds give 50 courses including 20 turns, 327 signal assignments and 148 High slots. Signal and turn stop distances agree within 0.000001 m. The rigid box truck sweep samples real vertices every 5 cm through a right turn. A longer curve tangent keeps the truck inside the curb. Semis remain on through courses.
-- The bus owner requested the existing 2.5 m cap for integration. I merged #1566 at `fa36e077c` into a disposable checkout. All 42 bus and ground tests passed. The added and removed source lines matched the original bus patch byte for byte. No bus source or streetcar track moved.
+- Buses use the same `travelLaneOffset` as cars for snaps and joined legs. This replaces the old 2.5 m cap. The feed, bus identity, schedule and streetcar track are unchanged.
 - Edgewood Avenue Northeast is still the downtown course that shares the scheduled streetcar route in a level-height projection of the shipped paths. Tests check heights, direction, the adjacent lane and conversion back to signal distances.
+
+## Route 23 replay after #1566
+
+The [original follow test](../log/buckhead-live-buses/README.md) supplied two synthetic GPS reports from Midtown into Buckhead. The bus card says Live because the fixture uses the live client. These screenshots show a replay. The camera follows the same bus at noon, so the background moves with the corrected position. The frames are taken as the bus passes z −6530.
+
+| North on Peachtree Road | Before | After | Distance right of axis | Programs |
+| --- | --- | --- | ---: | ---: |
+| Low | [Before](../log/traffic-1573/bus-low-before.webp) | [After](../log/traffic-1573/bus-low-after.webp) | 2.50 → 3.50 m | 82 → 82 |
+| High | [Before](../log/traffic-1573/bus-high-before.webp) | [After](../log/traffic-1573/bus-high-after.webp) | 2.50 → 3.50 m | 97 → 97 |
+
+I projected the bus centre onto the Peachtree segment from (−70.34, −6523.84) to (−74.46, −6536.45). Both tiers now place it in the middle of the right half of the 14 m tread. Each south, seam and north sample had one bus. The exact north fix and both directions on an 11 m secondary fail the new tests with the old cap. The downtown #1152 bus crossing check returned the same list before and after.
 
 ## Capacity
 
@@ -36,7 +47,7 @@ Spring return in the camera build, using the R16 and S1/S2 routes in `web/script
 
 Low retains at least 5,290 triangles and six draws across these two views. R16 has no program headroom. No textures, materials or programs were added. No phone run.
 
-The separate production checks used `CHECK_STRIP_OFF=1 PERF_ONLY=low,low-christmas-midtown,high,high-night pnpm test:perf` on #1562 and the lane change. Both scans found zero leaks in 46 outputs. These untimed runs compare counts only. TypeScript and 223 focused tests passed.
+The original car-only production checks used `CHECK_STRIP_OFF=1 PERF_ONLY=low,low-christmas-midtown,high,high-night pnpm test:perf` on #1562 and the lane change. Both scans found zero leaks in 46 outputs. These untimed runs compare counts only. TypeScript and 223 focused tests passed.
 
 | Production view | Triangles before → after | Calls before → after | Programs before → after |
 | --- | ---: | ---: | ---: |
@@ -44,5 +55,7 @@ The separate production checks used `CHECK_STRIP_OFF=1 PERF_ONLY=low,low-christm
 | Low Christmas Midtown | 839,007 → 839,007 | 48 → 48 | 82 → 82 |
 | High | 2,850,387 → 2,850,113 | 218 → 217 | 97 → 97 |
 | High night | 2,848,113 → 2,847,737 | 242 → 242 | 97 → 97 |
+
+TypeScript and 275 focused tests passed on the bus revision `69bb5904c`. The strip-off scan had zero strip leaks in 47 outputs. Both Low production rows retained the counts above. High measured 2,850,185 / 218 / 97 by day and 2,848,113 / 242 / 97 by night.
 
 Claude reviewed `7f91ef45f` and returned MERGEABLE. The remaining P3 is visual. A 70 m Spring view did not capture a truck passing a mast. At 12:08 on 29 December the scheduled streetcar was visible on Edgewood, but no car queued behind it in the sampled frames. The route and queue checks do not establish minimum truck clearance at every mast.
