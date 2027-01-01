@@ -238,6 +238,12 @@ it('crosses onto R16’s far deck when that row is not loaded, with no step or f
   } finally { on.west = false; l.dispose(); }
 });
 
+it('leaves downtown the strip’s share of the cars until the strip has loaded', () => {
+  const held = fleet.on([bounds.downtown]).cars;
+  on.strip = false;
+  try { expect(fleet.on([bounds.downtown]).cars).toBeLessThan(held - 10); } finally { on.strip = true; }
+});
+
 it('splits a line at the boards it crosses', () => {
   const line = new Line([[0, 0], [100, 0], [100, 50]]), box = (minX: number, maxX: number) => ({ minX, maxX, minZ: -10, maxZ: 20 });
   expect(inside(line, 0, line.length, [box(0, 40), box(40, 60), box(90, 110)])).toEqual([{ from: 0, to: 60 }, { from: 90, to: 120 }]);

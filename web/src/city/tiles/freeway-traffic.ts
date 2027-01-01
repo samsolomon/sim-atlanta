@@ -149,12 +149,14 @@ export function* throughFleet(drawn: Drawn): Build<ThroughFleet> {
         spans.set(course, list);
       }
       // They keep their distances, so one period shows every count there will be. Each 40 m is enough for it.
+      // Until the strip has loaded, its share stays downtown. City deals the layer again when it loads.
+      const strip = drawn.strip();
       let cars = 0;
       for (let at = 0; at < period; at += 40) {
         let n = 0;
         for (const { lane, phase } of slots) {
           const s = (at + phase) % period;
-          if (spans.get(lane)!.some(span => s >= span.from && s <= span.to)) n++;
+          if (spans.get(lane)!.some(span => s >= span.from && s <= span.to && (strip || span !== parts.get(lane as ThroughCourse)!.strip))) n++;
         }
         cars = Math.max(cars, n);
       }
