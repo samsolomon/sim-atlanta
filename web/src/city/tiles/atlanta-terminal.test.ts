@@ -83,10 +83,10 @@ it('excludes trunks on the bed, both creeks and the rounded South Fork', () => {
 it.each([true,false])('seats the span on both banks and clears a crest between samples (High %s)', high => {
   const bed:number[][]=[], rail:number[][]=[], cap:number[][]=[];
   const ground=(x:number)=>-82+Math.max(0, .3-Math.abs(x-725)*.15)+(x>860 ? 1 : 0);
-  drawTerminalRails((a,b,c,d,colour)=>{
-    if (colour==='#928774') bed.push(a,b,c,d);
-    if (colour==='#403c39') rail.push(a,b,c,d);
-    if (colour==='#484542') cap.push(a,b,c,d);
+  drawTerminalRails((a,b,c,d,colour,edge)=>{
+    if (colour==='#7a746a') bed.push(a,b,c,d);
+    if (edge!==undefined) rail.push(a,b,c,d);
+    if (edge===undefined && colour===(high?'#a69b8c':'#484542')) cap.push(a,b,c,d);
   },ground,high);
   expect(cap).toHaveLength(8);
   for (const [x,y] of cap) {
@@ -96,4 +96,25 @@ it.each([true,false])('seats the span on both banks and clears a crest between s
   if (!high) return;
   const [[x,y],,,[u,v]]=bed.slice(4);
   expect(y+(v-y)*(725-x)/(u-x)).toBeGreaterThan(ground(725));
+});
+
+it('continues the High sleeper rhythm across both abutments and the span', () => {
+  const ties:number[]=[];
+  const ends:number[][][]=[];
+  let triangles=0;
+  drawTerminalRails((a,b,c,d,colour,edge,join)=>{
+    triangles+=2;
+    if (colour==='#523f33') ties.push((a[0]+c[0])/2);
+    if (edge===undefined) return;
+    if (join) {
+      for (const [i,point] of [a,b].entries()) for (let k=0;k<3;k++)
+        expect(point[k]).toBeCloseTo(ends[edge][i][k],7);
+    }
+    ends[edge]=[d,c];
+  },(x,z)=>Math.sin(x/7)+z/100,true);
+  expect(triangles).toBeLessThanOrEqual(terminalTriangles.high);
+  const crossing=ties.filter(x=>x>825 && x<900).sort((a,b)=>a-b);
+  expect(crossing[0]).toBeLessThan(826);
+  expect(crossing.at(-1)).toBeGreaterThan(899);
+  for (let i=1;i<crossing.length;i++) expect(crossing[i]-crossing[i-1]).toBeLessThan(1);
 });

@@ -219,7 +219,21 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   // Stay in the resident prefix even when R16 owns the southern suffix.
   const terminalStart=vertices;
   // Low also receives its first ground revision before the first draw.
-  if (ledger) drawTerminalRails(quad,high ? high.ground : ()=>-78.3,!!high);
+  // The two rails advance in parallel. On each straight chord reuse
+  // the previous far pair (d,c) as the next near pair (a,b). A bend
+  // starts fresh because its lateral offsets have changed.
+  const ends=[-1,-1];
+  if (ledger) drawTerminalRails((a,b,c,d,colour,edge,join)=>{
+    quad(a,b,c,d,colour);
+    if (edge===undefined) return;
+    if (join) {
+      const last=ends[edge], base=vertices-4;
+      for (const field of [positions,normals,colours.array]) field.copyWithin(3*base,3*(base+2),3*vertices);
+      indices.set([last+1,last,base,last+1,base,base+1],count-6);
+      vertices-=2;
+    }
+    ends[edge]=vertices-2;
+  },high ? high.ground : ()=>-78.3,!!high);
   const terminalEnd=vertices;
   // Only weld static freight. Moving sleepers, yard trains and lamps
   // must never share a vertex with it. Match the packed attributes exactly.
@@ -524,8 +538,9 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     // The same profile seats the deck, ties and rails. Replay only the
     // heights into their contiguous resident range when terrain swaps.
     let i=terminalStart;
-    drawTerminalRails((a,b,c,d)=>{
-      p.setY(i++,a[1]); p.setY(i++,b[1]); p.setY(i++,c[1]); p.setY(i++,d[1]);
+    drawTerminalRails((a,b,c,d,_colour,_edge,join)=>{
+      if (!join) { p.setY(i++,a[1]); p.setY(i++,b[1]); }
+      p.setY(i++,c[1]); p.setY(i++,d[1]);
     },ground,!!high);
     markRange(p,terminalStart*3,(terminalEnd-terminalStart)*3);
     p.needsUpdate=true;

@@ -4,7 +4,7 @@ import survey from './atlanta-terminal.json';
 import type { GroundAt } from './buckhead-bores';
 import type { Box } from './packets';
 
-export const terminalTriangles = {low:64, high:64+2450};
+export const terminalTriangles = {low:64, high:3100};
 const {west, east, span, peachtree, northFork, southFork, clearCreek} = survey;
 const channels = [
   {path:peachtree,width:10}, {path:northFork,width:6},
@@ -81,11 +81,11 @@ export function paintTerminal(ctx:CanvasRenderingContext2D, bounds:Box, x:number
   ctx.restore();
 }
 
-type Quad = (a:number[],b:number[],c:number[],d:number[],colour:string)=>void;
+type Quad = (a:number[],b:number[],c:number[],d:number[],colour:string,edge?:number,join?:boolean)=>void;
 
 // Only the flagged Clear Creek span is elevated. Heights are inferred
 // from both banks. Peachtree runs alongside the line at Armour.
-function drawTerminalSpan(quad:Quad,left:number,right:number) {
+function drawTerminalSpan(quad:Quad,left:number,right:number,high:boolean) {
   const [x,z]=span[0], [u,v]=span[span.length-1];
   const length=Math.hypot(u-x,v-z), dx=(u-x)/length, dz=(v-z)/length;
   function p(s:number,h:number,w:number) {
@@ -99,11 +99,18 @@ function drawTerminalSpan(quad:Quad,left:number,right:number) {
     quad(a,d,m,f,side); quad(b,g,n,e,side);
     quad(a,f,g,b,side); quad(d,e,n,m,side);
   }
-  box(0,length,.12,-1.1,2.22,'#948976','#665e54');
-  for (const [i,j] of [[-4,2],[length-2,length+6]]) box(i,j,.09,-8.5,2.35,'#928875','#867e72');
+  box(0,length,.12,-1.1,2.22,high?'#7a746a':'#948976','#665e54');
+  for (const [i,j] of [[-4,2],[length-2,length+6]]) box(i,j,.09,-8.5,2.35,high?'#7a746a':'#928875','#867e72');
+  if (high) {
+    const count=Math.round((length+10)/.8);
+    for(let i=0;i<count;i++){
+      const s=-4+(i+.5)*(length+10)/count;
+      quad(p(s-.1,.165,-1.35),p(s-.1,.165,1.35),p(s+.1,.165,1.35),p(s+.1,.165,-1.35),'#523f33');
+    }
+  }
   for (const sign of [-1,1]) {
     const w=sign*.7175, edge=sign*2.11;
-    quad(p(-4,.21,w-.08),p(-4,.21,w+.08),p(length+6,.21,w+.08),p(length+6,.21,w-.08),'#484542');
+    quad(p(-4,.21,w-.08),p(-4,.21,w+.08),p(length+6,.21,w+.08),p(length+6,.21,w-.08),high?'#a69b8c':'#484542');
     quad(p(0,.24,edge-.1),p(0,.24,edge+.1),p(length,.24,edge+.1),p(length,.24,edge-.1),'#a29b8e');
   }
 }
@@ -137,7 +144,7 @@ export function drawTerminalRails(quad:Quad,ground:GroundAt,high:boolean) {
         };
         if (!high) return section(west ? steps : 0,true);
         for (let j=0;j<steps;j++,index++) {
-          const X=x+j*dx, ties=X<822 || X>2810, bed=ties || X<943;
+          const X=x+j*dx, bed=X<943 || X>2810;
           if (!draw) {
             const a=profile[index] ?? section(j,bed), b=section(j+1,bed);
             // Lift both ends only by the part of a crest above their chord.
@@ -161,22 +168,25 @@ export function drawTerminalRails(quad:Quad,ground:GroundAt,high:boolean) {
             const y=start+(end-start)*t;
             return [x+(j+t)*dx+nx*w,y,z+(j+t)*dz+nz*w];
           };
-          function strip(s:number,t:number,w:number,r:number,h:number,colour:string) {
-            quad(at(s,w-r,h),at(s,w+r,h),at(t,w+r,h),at(t,w-r,h),colour);
+          function strip(s:number,t:number,w:number,r:number,h:number,colour:string,edge?:number) {
+            quad(at(s,w-r,h),at(s,w+r,h),at(t,w+r,h),at(t,w-r,h),colour,edge,edge!==undefined && j>0);
           }
-          if (bed) strip(0,1,0,2.04,.09,'#928774');
+          if (bed) strip(0,1,0,1.48,.09,'#7a746a');
           // Close the downhill edge on the steep banks and board joins.
-          if (X<760 || X>2860 || (X>825 && X<900)) for (const w of [-2.04,2.04])
+          if (X<760 || X>2860 || (X>825 && X<900)) for (const w of [-1.48,1.48])
             quad(at(0,w,.09),at(1,w,.09),at(1,w,-1.5),at(0,w,-1.5),'#807465');
-          if (ties) for (let m=0;m<3;m++) {
-            const t=(m+.5)/3;
-            strip(t-.026,t+.026,0,1.29,.14,'#64594e');
+          if (bed) {
+            const n=Math.round(length/steps/.8);
+            for (let m=0;m<n;m++) {
+              const t=(m+.5)/n, r=.1*steps/length;
+              strip(t-r,t+r,0,1.35,.135,'#523f33');
+            }
           }
-          for (const w of [-.7175,.7175]) strip(0,1,w,.1,.21,'#403c39');
+          for (const w of [-.7175,.7175]) strip(0,1,w,.075,.21,'#a69b8c',w<0?0:1);
         }
       }
     }
     return profile[west ? profile.length-1 : 0];
   }
-  drawTerminalSpan(quad,approach(approaches[0],true),approach(approaches[1],false));
+  drawTerminalSpan(quad,approach(approaches[0],true),approach(approaches[1],false),high);
 }

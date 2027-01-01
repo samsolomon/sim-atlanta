@@ -87,3 +87,19 @@ Cold production Low launches with overlay `8b9ecacd` at the join gave these resu
 | `80f0da30c`, fresh bake | 0/3 | 0/3 | 6.140, 6.095, 7.995 |
 
 The `near/r16` charge started at 50,627,925 bytes. With fresh proof it reached 102,542,693, leaving 217,755 under 98 MiB. Without proof it would reach 106,202,453, so the driver declined the row before building it. The mounted views used 83 programs. With the ground audit clock and Show full board action the stale build still had 12 areas at 60 s. The same source freshly baked mounted all 13 in 8.492 s.
+
+### Matched High track · 1 January 2027
+
+The High approaches and Clear Creek span use the North Line colours and about 0.8 m between sleepers. Each straight rail shares its last vertex pair with the next face until the next bend. This takes the Terminal from 141 to 484 sleepers and from 2,296 to 2,982 triangles, while cutting 184 vertices. The marked span view boots at 64,612 vertices with 923 free. Low keeps painted approaches and the 44-triangle span.
+
+High West on the marked desktop replay, from (1000, −6900) to (1000, −6400), passed the Red and Gold return checks in daylight and at night. The shared reservation rose from 2,514 to 3,100 triangles within the same limits.
+
+| Peak charge | Before | Matched | Free after |
+|---|---:|---:|---:|
+| Bytes | 201,308,196 | 201,364,452 | 16,739,356 |
+| Day triangles | 2,536,487 | 2,537,073 | 2,962,927 |
+| Night triangles | 2,390,215 | 2,390,801 | 3,109,199 |
+| Draws | 218 | 218 | 2 |
+| Programs | 98 | 98 | 0 |
+
+At 150 m looking across the R16 bank at 72° tilt, the terrain silhouette draws a black line alongside the track. Both sides hit the same terrain mesh. The outline stays under the normal hilltop rule.
