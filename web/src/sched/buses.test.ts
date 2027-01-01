@@ -29,5 +29,7 @@ it('uses published after-midnight service and the terminal dwell, with bay prove
   expect(busCard(bus, 0)).toContain('>Timetable<');
   expect(busCard(bus, 0)).not.toMatch(/Bay F|>Live</);
   expect(table.at(new Date('2027-01-01T01:03:01-05:00'))).toEqual([]);
-  expect(table.at(new Date('2027-01-02T01:02:30-05:00'))[0].position.tier).toBe('inferred');
+  const [inferred] = table.at(new Date('2027-01-02T01:02:30-05:00'));
+  expect(inferred.position.tier).toBe('inferred');
+  expect(busCard(inferred, 0)).toContain('ended Dec 31');
 });

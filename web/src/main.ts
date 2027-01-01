@@ -491,10 +491,13 @@ const [rf, tf, vts, meta] = await Promise.all([
 const buses = new LiveBuses();
 let busTimetable: BusTimetable | undefined;
 let busTimetableLoad: Promise<void> | undefined;
+let busTimetableRetryAt = 0;
 function loadBusTimetable() {
-  busTimetableLoad ??= Promise.all([import('./sched/buses'), get<BusTimetablePack>('bus-timetable.json')])
+  if (busTimetable || busTimetableLoad || performance.now() < busTimetableRetryAt) return;
+  busTimetableLoad = Promise.all([import('./sched/buses'), get<BusTimetablePack>('bus-timetable.json')])
     .then(([{ BusTimetable }, pack]) => { busTimetable = new BusTimetable(pack); })
-    .catch(() => {});
+    .catch(() => { busTimetableRetryAt = performance.now() + 30_000; })
+    .finally(() => { busTimetableLoad = undefined; });
 }
 // The shared bus heartbeat runs independently of the basemap, so City still gets live buses when
 // map tiles are slow or blocked. LiveBuses throttles to one request per 30 s (and one in flight),

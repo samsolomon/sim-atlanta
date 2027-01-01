@@ -164,7 +164,7 @@ export function busCard(bus: BusState, now: number, model?: string) {
     const next = table.nextStop ? fact('Next stop', esc(table.nextStop.value), table.nextStop.tier) : '';
     return `<h2><span class="dot" style="background:${MODE_COLOR.bus}"></span>MARTA bus${name ? ' · Route ' + esc(name) : ''}</h2>
       <p class="sub">${chip(tier, label)}</p><dl>
-      ${fact('Position', table.projectedFrom ? 'From the last published timetable' : 'From the published timetable')}
+      ${fact('Position', table.projectedFrom ? esc(projectionText(table.projectedFrom)) : 'From the published timetable')}
       ${destination}${next}
       ${model ? fact('City model', esc(model), 'illustrative') : ''}</dl>${model ? seeModel('xn40') : ''}`;
   }

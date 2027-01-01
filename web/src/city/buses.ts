@@ -262,7 +262,7 @@ export class CityBuses {
       if (y === null) continue;
       this.viewSphere.center.set(p.x, y, p.z);
       if (s.id !== priority && this.view && !this.view.intersectsSphere(this.viewSphere)) continue;
-      const distance = eye ? this.viewSphere.center.distanceToSquared(eye) : s.id === priority ? -1 : 0;
+      const distance = s.id === priority ? -1 : eye ? this.viewSphere.center.distanceToSquared(eye) : 0;
       candidates.push({ s, p, y, distance });
     }
     candidates.sort((a, b) => a.distance - b.distance);

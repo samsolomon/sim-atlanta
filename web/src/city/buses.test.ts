@@ -242,6 +242,7 @@ describe('CityBuses', () => {
     const b = make();
     const camera = new THREE.PerspectiveCamera(45, 1, 1, 50);
     camera.updateMatrixWorld();
+    b.eye = camera.position;
     b.view = new THREE.Frustum().setFromProjectionMatrix(camera.projectionMatrix);
     const fixes = [fix('selected', 150, 0), fix('distant', -150, 0), fix('near', 0, 0)];
     b.update(fixes, 0, undefined, 'selected');
