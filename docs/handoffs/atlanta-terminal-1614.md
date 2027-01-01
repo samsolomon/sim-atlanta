@@ -4,7 +4,7 @@ Refs #1614. Track owner, 1 January 2027. **Start with a static crossing.** Paint
 
 ## Why the line disappears
 
-I used R91 source `321d3b964`, release manifest `10da3b56…e945`, marked road overlay `8b9ecacd…a074` and the matching reserve archive (SHA256SUMS `80895725…b521`). To reproduce, project the 2026-11-18.0 Overture rail feature `828409e4-0d31-46ca-bb87-33cea6beb252` as in `pipeline/scripts/tile_strip.py:37–46` and intersect with the strip before rounding. The 49 points span 2,334.01 m. The release square-board `context.json` files confirm the two end vertices on z −6500 at x 717.68 (R16) and 2905.60 (East S1). OSM 601780185 in `pipeline/prototypes/ga400/axes.json` is a shorter source for the middle crossing, beginning at x 882.10. Using it alone would lose the western end.
+I used R91 source `321d3b964`, release manifest `10da3b56…e945`, marked road overlay `8b9ecacd…a074` and the matching reserve archive (SHA256SUMS `80895725…b521`). To reproduce, read `raw/overture_downtown_rail.geojson` from that archive, project the 2026-11-18.0 Overture rail feature `828409e4-0d31-46ca-bb87-33cea6beb252` as in `pipeline/scripts/tile_strip.py:37–46` and intersect with the strip before rounding (line intersection with the box from (−1000, −11300) to (3500, −6500), retaining both cut points). The 49 points span 2,334.01 m. The release square-board `context.json` files confirm the two end vertices on z −6500 at x 717.68 (R16) and 2905.60 (East S1). OSM 601780185 in `pipeline/prototypes/ga400/axes.json` is a shorter source for the middle crossing, beginning at x 882.10. Using it alone would lose the western end.
 
 This is a coverage gap in an intentionally selective build. There is no per-way rejection.
 
@@ -15,7 +15,7 @@ This is a coverage gap in an intentionally selective build. There is no per-way 
 
 Neither end has freight chainage. The downtown CSX passage uses four other feature IDs (`terrain_transport.py:135–143`) and its north extension ends in Midtown South (`web/src/city/terminal-route.ts:8,48–54`). **No cars stop, vanish or jump here today.** Norcross freight and the Crescent stay on NS above. The Armour shunt stays in the yard. A later through movement would need its own continuous route out to both map boundaries, stable selection, Follow, occupancy and clearance checks. Reuse the CSX manifest, intermodal and unit recipes only after checking long-car swing and double-stack height. Its card would say **Illustrative**, including time and consist (`freight.ts:20–38`, `web/src/map/card.ts:174`). No new vehicle allocation in this estimate.
 
-I intersected the projected line with archive ways and checked each flag at the normalized crossing distance. All eight street/path crossings are tagged bridges. Keep traffic above, with no gates or stopping rule. Check Piedmont Road and both footways (x 2300–2322), Northeast Expressway (2408, 2437) and Buford–Spring Connector (2466, 2477) against the **drawn** decks and piers before accepting. Also check the disused span at 1596, both NS mains at 1609/1614, MARTA at 1645/1650 and the Armour leads at 1659/1738. The [yard checks](armour-fan.md) measured 7.51/7.31 m minimum above detailed/coarse terrain under the leads. Subtract bed and rail height before testing any stock. The Terminal line itself has one flagged bridge inside the strip, about 44 m at x 840–880. Verify its banks and what passes below before placing abutments.
+I intersected the projected line with archive ways and checked each flag at the normalized crossing distance. All eight street/path crossings are tagged bridges. Keep traffic above, with no gates or stopping rule. Check two Piedmont Road carriageways (x 2307 and 2316), two footways (2300 and 2322), two Northeast Expressway carriageways (2408 and 2437) and two Buford–Spring Connector carriageways (2466 and 2477) against the **drawn** decks and piers before accepting. Also check the disused span at 1596, both NS mains at 1609/1614, MARTA at 1645/1650 and the Armour leads at 1659/1738. The [yard checks](armour-fan.md) measured 7.51/7.31 m minimum above detailed/coarse terrain under the leads. Subtract bed and rail height before testing any stock. The Terminal line itself has one flagged bridge inside the strip, about 44 m at x 840–880. Verify its banks and what passes below before placing abutments.
 
 ## Creek
 
@@ -23,14 +23,14 @@ The valley has DEM relief. The strip paints land use (`tile_strip.py:162,173`, `
 
 ## Cost and decision
 
-The issue's 5,331 Low triangles spare predate the [final marked Armour replay](armour-fan.md#high-boot-check). Use its tighter West peaks until a new candidate is measured. Limits come from `selection.ts:6–7`. Boot counts are from the marked yard views, before detailed approach replacement.
+The [final marked Armour replay](armour-fan.md#high-boot-check) left 5,147 Low triangles spare at West. Limits come from `selection.ts:6–7`. Boot counts are from the marked yard views, before detailed approach replacement. The Low whole-yard daylight capture at `cam=2060,-6600,290,70,780` recorded 32,604 vertices in the resident north-way position buffer.
 
 | Tier | Strip bytes used / cap | Spare B | Triangles used / spare | Draws used / spare | Programs | Boot vertices / spare to 65,535 |
 |---|---:|---:|---:|---:|---:|---:|
 | Low | 102,520,165 / 102,760,448 | 240,283 | 1,494,853 / 5,147 | 214 / 6 | 83/83 | 32,604 / 32,931 |
 | High | 201,050,468 / 218,103,808 | 17,053,340 | 2,533,973 / 2,966,027 | 218 / 2 | 98/98 | 60,196 / 5,339 |
 
-Planning allowances on either tier, additive only where indicated. The 48 source chords divided at 12 m maximum give 221 segments. Allow 240 for seams and grade breaks. Each quad uses four vertices and two triangles. The existing shared ticket reserves 96 B/triangle (`bridge.ts:184–190`). The table assumes the existing indexed draw, **zero extra draws and programs**.
+Planning allowances on either tier, additive only where indicated. The 48 source chords divided at 12 m maximum give 221 segments by summing `ceil(hypot(x1-x0, z1-z0)/12)` over consecutive unrounded clipped points from that rail file. Allow 240 for seams and grade breaks. Each quad uses four vertices and two triangles. The existing shared ticket reserves 96 B/triangle (`bridge.ts:184–190`). The table assumes the existing indexed draw, **zero extra draws and programs**.
 
 | Piece | Triangles | Boot vertices | Shared B |
 |---|---:|---:|---:|
