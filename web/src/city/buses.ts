@@ -93,6 +93,7 @@ export class CityBuses {
   view?: THREE.Frustum;
   eye?: THREE.Vector3;
   triangleLimit = Infinity;
+  private budgetHidden?: CityBuses['positions'][number];
   // Keep bodies, their near shadows and their pools around the edge of the view.
   private readonly viewSphere = new THREE.Sphere(new THREE.Vector3(), 75);
   readonly mesh: THREE.InstancedMesh;
@@ -224,6 +225,7 @@ export class CityBuses {
   update(fixes: BusState[] | null, now = performance.now(), observationNow?: number, priority?: string,
     timetableGlideMs = 0, reuseSample = false) {
     this.positions.length = 0;
+    this.budgetHidden = undefined;
     if (!reuseSample && (fixes?.length || this.shown.size || this.rejected.size || this.pending.size)) {
       this.accept(fixes ?? [], now, observationNow, priority, timetableGlideMs);
     }
@@ -368,11 +370,16 @@ export class CityBuses {
       candidates.push({ s, p, y, pitch, distance });
     }
     candidates.sort((a, b) => a.distance - b.distance);
-    const limit = Math.min(MAX, Math.floor(this.triangleLimit / this.trianglesPerBus()));
+    const triangles = this.trianglesPerBus();
+    const limit = Math.min(MAX, Math.floor(this.triangleLimit / triangles));
     for (const { s, p, y, pitch } of candidates) {
-      if (i >= limit) break;
+      const position = { id: s.id, x: p.x, y, z: p.z, a: p.a, pitch, report: s.report };
+      if (i >= limit) {
+        if (s.id === priority) this.budgetHidden = position;
+        break;
+      }
       const run = p.run;
-      this.positions.push({ id: s.id, x: p.x, y, z: p.z, a: p.a, pitch, report: s.report });
+      this.positions.push(position);
       this.obj.position.set(p.x, y, p.z);
       this.obj.rotation.set(pitch, p.a, 0, 'YXZ');
       this.obj.updateMatrix();
@@ -392,6 +399,19 @@ export class CityBuses {
     return this.positions.some((b) =>
       Math.abs(b.y - y) < 3 && Math.hypot(b.x - x, b.z - z) < BUS_LENGTH / 2 + lengthM / 2 + 3 &&
       obbOverlap(car, { x: b.x, z: b.z, a: b.a, hl: BUS_LENGTH / 2 + 0.5, hw: BUS_WIDTH / 2 + 0.5 }));
+  }
+
+  /** Selection and Follow also see a valid priority pose withheld by the triangle cap. */
+  trackedPosition(id: string | null | undefined) {
+    return this.budgetHidden?.id === id ? this.budgetHidden : this.positions.find(p => p.id === id);
+  }
+
+  followPosition(id: string) {
+    const position = this.trackedPosition(id);
+    if (!position) return null;
+    const { x, z, report } = position;
+    return { id, x, z, cars: position === this.budgetHidden ? [] : [{ x, z }],
+      tier: report.position.tier, hidden: null };
   }
 
   /** A known road can have a temporary gap in its published surface. */

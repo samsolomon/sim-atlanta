@@ -125,7 +125,7 @@ function updateFollowPanel() {
   card.classList.toggle('following-trip', follow.active);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const busUnavailable = selectedBus && !pendingFollow && !follow.active &&
-    !diorama?.buses.positions.some(p => p.id === selectedBus);
+    !diorama?.buses.trackedPosition(selectedBus);
   const noun = selectedBus ? 'bus' : 'train';
   const Noun = noun[0].toUpperCase() + noun.slice(1);
   const note = {
@@ -143,7 +143,7 @@ function updateFollowPanel() {
   const text = reduced && follow.active ? [note, 'Camera stays still until you recenter.'].filter(Boolean).join(' · ') : note;
   const html = followStatusHTML(text, follow, {
     train: id => source.find(id),
-    bus: id => diorama?.buses.positions.find(p => p.id === id)?.report ?? (clock.isRealTime() ? buses.current().find(b => b.id === id) : undefined),
+    bus: id => diorama?.buses.trackedPosition(id)?.report ?? (clock.isRealTime() ? buses.current().find(b => b.id === id) : undefined),
   });
   if (lastStatusHTML !== html) followStatus.innerHTML = lastStatusHTML = html;
   followStatus.hidden = !text;
@@ -169,7 +169,7 @@ followAction.addEventListener('click', () => {
     const train = source.find(selectedTrain);
     if (train) follow.start({ kind: 'train', id: train.id, pathId: train.pathId, tier: train.s.tier });
   } else if (selectedBus) {
-    const bus = diorama.buses.positions.find(p => p.id === selectedBus)?.report;
+    const bus = diorama.buses.trackedPosition(selectedBus)?.report;
     if (bus) follow.start({ kind: 'bus', id: bus.id, tier: bus.position.tier });
   } else if (selectedFreight) {
     follow.start({ kind: 'freight', id: selectedFreight, tier: 'illustrative' });
@@ -301,7 +301,7 @@ function selectedAt(): { lon: number; lat: number } | null {
   const t = selectedTrain ? source.find(selectedTrain) : null;
   if (t && Number.isFinite(t.lon) && Number.isFinite(t.lat)) return { lon: t.lon, lat: t.lat };
   if (selectedTrain && pendingFollow?.id === selectedTrain && pendingFollow.turnback) return pendingFollow.turnback.at;
-  const drawn = view3d.hidden ? undefined : diorama?.buses.positions.find(p => p.id === selectedBus)?.report;
+  const drawn = view3d.hidden ? undefined : diorama?.buses.trackedPosition(selectedBus)?.report;
   const carriedBus = pendingFollow?.id === selectedBus ? pendingFollow.bus : undefined;
   const b = !t && selectedBus ? drawn ?? carriedBus ?? (clock.isRealTime() ? buses.current().find((x) => x.id === selectedBus) : undefined) : null;
   return b ? b.position.value : null;
@@ -424,7 +424,7 @@ function renderTrainCard() {
 }
 
 function renderBusCard() {
-  const drawn = view3d.hidden ? undefined : diorama?.buses.positions.find(p => p.id === selectedBus);
+  const drawn = view3d.hidden ? undefined : diorama?.buses.trackedPosition(selectedBus);
   const carriedBus = pendingFollow?.id === selectedBus ? pendingFollow.bus : undefined;
   const bus = drawn?.report ?? carriedBus ?? (clock.isRealTime() ? buses.current().find(b => b.id === selectedBus) : undefined);
   if (bus) showCard(busCard(bus, buses.observationNow(), view3d.hidden ? undefined : 'New Flyer Xcelsior XN40', clock.isRealTime() && buses.timetableFallback()), !!follow);
@@ -443,7 +443,7 @@ function cancelDeferredFollowLink() {
 // A review link names a route, not a trip id, which changes with each timetable refresh.
 function followFromLink() {
   if (followBus && follow && diorama) {
-    const bus = diorama.buses.positions.find(p => p.id === followBus)?.report ??
+    const bus = diorama.buses.trackedPosition(followBus)?.report ??
       (clock.isRealTime() ? buses.current().find(b => b.id === followBus) : undefined);
     if (bus) {
       followBus = null;
@@ -1071,7 +1071,7 @@ async function applyGraphics() {
   } else {
     selectedBus = followed.id;
     selectedTrain = selectedFreight = null;
-    const bus = diorama.buses.positions.find(p => p.id === followed.id)?.report ?? pendingFollow?.bus;
+    const bus = diorama.buses.trackedPosition(followed.id)?.report ?? pendingFollow?.bus;
     if (bus?.timetable) {
       pendingFollow = { kind: 'bus', id: followed.id, bus };
       follow?.stop();

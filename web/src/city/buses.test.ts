@@ -61,6 +61,45 @@ describe('CityBuses', () => {
     expect(b.positions.map(p => p.id)).toEqual(['live']);
   });
 
+  it.each(['selected', 'followed'])('preserves a %s timetable bus when the street cannot fit a bus', mode => {
+    const b = make();
+    const id = 'trip';
+    const follow = new VehicleFollow();
+    if (mode === 'followed') follow.start({ kind: 'bus', id, tier: 'scheduled' });
+    const near = fix('near', 55, 0);
+    const sample = (x: number) => {
+      const fixAt = fix(id, x, 0, t, 90);
+      return { ...fixAt, at: null, timetable: {},
+        position: { ...fixAt.position, tier: 'scheduled' as const } };
+    };
+    b.eye = new THREE.Vector3(55, 1, 0);
+    b.triangleLimit = 12;
+    b.update([near, sample(-60)], 0, undefined, id);
+    expect(b.positions.map(p => p.id)).toEqual([id]);
+    expect(b.drawnTriangles()).toBe(12);
+
+    b.triangleLimit = 11;
+    b.update([near, sample(-58)], 16, undefined, id);
+    expect(b.positions).toEqual([]);
+    expect(b.drawnTriangles()).toBe(0);
+    expect(busCard(b.trackedPosition(id)!.report, t)).toContain('>Timetable<');
+    if (mode === 'followed') {
+      expect(follow.frame(b.followPosition(id), bounds, 16, false)).toBeDefined();
+      expect(follow.phase).toBe('unseen');
+      expect(follow.vehicle?.id).toBe(id);
+    }
+
+    b.triangleLimit = 12;
+    b.update([near, sample(-56)], 32, undefined, id);
+    expect(b.positions.map(p => p.id)).toEqual([id]);
+    if (mode === 'followed') {
+      follow.frame(b.followPosition(id), bounds, 32, false);
+      expect(follow.phase).toBe('drawn');
+      expect(follow.lineage).toEqual([id]);
+    }
+    b.dispose();
+  });
+
   it('glides timetable buses between samples without snapping them each frame', () => {
     const b = make();
     const sample = (x: number) => ({ ...fix('trip', x, 0, t, 90), at: null, timetable: {} });

@@ -294,7 +294,7 @@ export interface CityView {
   setAtmosphere(a: Atmosphere, now: Date): void;
   quality: Quality;
   /** Live buses drawn this frame; `occupies` lets illustrative traffic avoid them (call after the frame's bus update). */
-  buses: Pick<CityBuses, 'occupies' | 'summary' | 'positions'>;
+  buses: Pick<CityBuses, 'occupies' | 'summary' | 'positions' | 'trackedPosition'>;
   /** Where City draws this train right now, for its card: a car out on the North Line open
    * cut (inferred track) or a Crescent berthed on the Brookwood model (inferred berth).
    * Recomputed on every call, so it follows the train into a tunnel or along a corridor. */
@@ -1705,7 +1705,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     camera, changed: () => { renderer.shadowMap.needsUpdate = true; },
   };
   const controls = new OrbitControls(camera, renderer.domElement);
-  let timetableBusTriangles = 0;
+  let streetBusTriangles = 0;
   // Both tiers run through traffic. Only camera builds can disable it.
   if (__CITY_STRIP__ && bridge && trafficOptions &&
       !(typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ && query.get('groundTraffic') === '0')) {
@@ -1719,7 +1719,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (quality === 'low') bridge.streets.midtown.triangleLimit = () => {
       const selection = bridge.runtime.selection;
       const cars = selection.reservedTriangles('street');
-      return Math.min(cars, Math.max(0, selection.lowStreetTriangles() - timetableBusTriangles));
+      return Math.max(0, cars - streetBusTriangles);
     };
     else bridge.streets.midtown.headsChanged = courses => bridge.runtime.excludeTrafficHeads(controlledSpots(courses));
   }
@@ -3377,12 +3377,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       }
       return { id: v.id, tier: 'illustrative', x: cars[0].x, z: cars[0].z, cars, ...(aim.length && { aim }), hidden: null };
     }
-    if (v.kind === 'bus') {
-      const shown = buses.positions.find(p => p.id === v.id);
-      if (!shown) return null;
-      const { x, z } = shown;
-      return { id: shown.id, tier: shown.report.position.tier, x, z, cars: [{ x, z }], hidden: null };
-    }
+    if (v.kind === 'bus') return buses.followPosition(v.id);
     return null;
   }
   /** The x-rayed vehicle's centreline (world, at mid-height) and the ink's self radius. */
@@ -3576,11 +3571,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     lastBusWall = busWall;
     const busFixes = timetableFleet ? timetableFixes : liveBusFixes;
     buses.eye = camera.position;
-    buses.triangleLimit = __CITY_STRIP__ && bridge && low && timetableFleet && busFixes?.length
-      ? bridge.runtime.selection.lowStreetTriangles() : Infinity;
+    const streetBudget = __CITY_STRIP__ && low ? bridge?.runtime.selection : undefined;
+    // The selected/followed bus gets first claim within the street limit.
+    // Both live and timetable buses debit the moving-car ticket before traffic draws.
+    buses.triangleLimit = streetBudget?.lowStreetTriangles() ?? Infinity;
     buses.update(busFixes, ts, timetableFleet ? undefined : options.busObservationNow?.(), busPriority,
       timetableFleet && !clockJump ? busSampleMs : 0, timetableFleet && !sampleBuses);
-    timetableBusTriangles = timetableFleet ? buses.drawnTriangles() : 0;
+    streetBusTriangles = buses.drawnTriangles();
     const states = options.trains(__CITY_STRIP__ && options.terminalTurnbacks ? citySupplement : undefined);
     // The followed vehicle, else the selected one (main.ts): its cars x-ray wherever hidden.
     // Ghosts draw only while ink runs (decided below, last frame's answer here): beyond ink's fade
