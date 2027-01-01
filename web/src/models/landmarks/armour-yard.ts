@@ -86,7 +86,7 @@ export function drawArmourBuffer(body: Builder, line: Line, end: number, west = 
   }
 }
 
-function silhouette(body: Builder, m: Matrix4) {
+export function silhouette(body: Builder, m: Matrix4) {
   const side = CAR_WIDTH / 2, length = CAR_LENGTH / 2;
   const at = (x: number, y: number, z: number) => {
     const e = m.elements;

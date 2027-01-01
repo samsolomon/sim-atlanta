@@ -1,3 +1,4 @@
+import { fanStudy } from './armour-fan-study';
 import { ApproachRecord, recordRefused, type FaceBuffer } from './approach-record';
 import { stationFarAllowance, stationGeometry, stationIds, writeRailLamp } from './station-mount';
 import { approachTicket, drawApproach, farApproachTriangles } from './north-detail';
@@ -31,7 +32,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   let positions = new Float32Array(limit*6+(stock?.vertices??0)*3), colours = new Float16BufferAttribute(positions.length,3);
   const lamps:{i:number; r:number; g:number; b:number; gain:Gain; length?:number}[]=[];
   let normals = new Int8Array(positions.length);
-  let indices: Uint16Array | Uint32Array = new Uint16Array(limit*3+(stock?.indices??0));
+  let indices: Uint16Array | Uint32Array = new (high && fanStudy()==='high' ? Uint32Array : Uint16Array)(limit*3+(stock?.indices??0));
   let vertices = prefix * 2, count = prefix * 3;
   // Every sleeper uses the same six indices, including after a reversal.
   for (let i=0; i<vertices; i+=4) indices.set([i,i+1,i+2,i,i+2,i+3], i/4*6);
@@ -75,7 +76,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   }
   function append(source:BufferGeometry,matrix:Matrix4,lit=false) {
     const col=source.attributes.color, end=vertices+col.count, index=source.index!;
-    if (end>positions.length/3 || end>65535 || count+index.count>indices.length)
+    if (end>positions.length/3 || (indices instanceof Uint16Array && end>65535) || count+index.count>indices.length)
       throw Error('Armour Yard geometry allowance');
     writeAt(source,matrix,vertices);
     for(let i=0;i<col.count;i++) {
@@ -231,7 +232,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   const stations = ledger ? stationIds.map(id => {
     const {geometry,lamps: light} = stationGeometry(id,'far',ledger.tier);
     const first=count, n=geometry.attributes.position.count;
-    if (vertices+n>65535) throw Error('Station vertex allowance');
+    if (indices instanceof Uint16Array && vertices+n>65535) throw Error('Station vertex allowance');
     positions.set(geometry.attributes.position.array,3*vertices);
     normals.set(geometry.attributes.normal.array,3*vertices);
     colours.array.set(geometry.attributes.color.array,3*vertices);
