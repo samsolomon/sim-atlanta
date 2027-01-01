@@ -89,7 +89,7 @@ it('joins both banks, both walks and the central Lenox span on both tiers', () =
   const low=new Builder(), high=new Builder();
   drawBuckheadNsFar(low,undefined,true);
   drawBuckheadNsLine(high,()=>null,()=>false,undefined,true);
-  expect(low.pos.length/9).toBe(336);
+  expect(low.pos.length/9).toBe(396);
   expect(high.pos.length/9).toBeLessThanOrEqual(9000);
   // The 46 hood triangles precede the clipped freight in both emitters.
   const hood=low.pos.slice(0,46*9);
@@ -126,4 +126,24 @@ it('carries the street stripe and footways across both hood joins', () => {
   }
   for (const [a,,,d] of stripe)
     expect(.933*(d[0]-a[0])-.36*(d[2]-a[2])).toBeCloseTo(.4);
+});
+
+it('keeps both Low rail pairs through the first bridge without doubling them on approach', () => {
+  const steel = (draw: (body: Builder) => void) => {
+    const body = new Builder();
+    const edges: number[][] = [];
+    body.quad = (a,b,c,d,colour) => {
+      if (colour === '#b0ae9f') edges.push([a[0],a[2],d[0],d[2]]);
+    };
+    draw(body);
+    return edges;
+  };
+  const resident = steel(body => drawBuckheadNsFar(body,undefined,true));
+  const local = steel(body => drawBuckheadNsLowDetail(body,[1394,-6500]));
+  expect(resident).toHaveLength(30);
+  expect(resident.filter(([,z]) => z > -6501)).toHaveLength(4);
+  for (const [, ,x,z] of resident) {
+    expect([...resident,...local].filter(([u,v])=>u===x && v===z)).toHaveLength(1);
+  }
+  expect(local.every(([,z]) => z < -6604)).toBe(true);
 });
