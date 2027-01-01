@@ -83,10 +83,12 @@ class I85(unittest.TestCase):
         mine = plan(self.road)
         other = other[sh.intersects(mine.buffer(1), sh.polygons(other[:, :, [0, 2]]))]
         road = sh.union_all([mine, plan(other)])
-        gaps = road.buffer(.03, join_style='mitre').buffer(-.03, join_style='mitre').difference(road).buffer(-.0075)
+        gaps = road.buffer(.03, join_style='mitre').buffer(-.03, join_style='mitre').difference(road)
         strips = plan(self.tri[(self.colour == SEAM).all(1)])
-        long = [g for g in sh.get_parts(gaps) if g.length/2 > 1]
-        self.assertGreater(len(long), 2)
+        # A crack over 15 mm wide for a metre, and its ends until they are 4 mm wide.
+        wide = [g for g in sh.get_parts(gaps.buffer(-.0075)) if g.length/2 > 1]
+        long = [g for g in sh.get_parts(gaps.buffer(-.002)) if any(g.intersects(w) for w in wide)]
+        self.assertGreater(len(long), 1)
         for g in long:
             self.assertLess(g.difference(strips).length/2, .1, g.centroid)
 
