@@ -33,7 +33,9 @@ def network(rows):
         if not (line.distance(spine) < 3 or
                 name.startswith('Peachtree Road') and sh.box(1611, -10884, 2842, -9786).covers(line) or
                 name.startswith('Lenox Road') and sh.box(2430, -10992, 2981, -10319).covers(line) or
-                name.startswith('Piedmont Road') and sh.box(1781, -10193, 1949, -9802).covers(line)):
+                name.startswith('Piedmont Road') and sh.box(1754, -10259, 1949, -9802).covers(line) or
+                name.startswith(('Terminus ', 'Tower Place', 'Highland Drive', 'Phipps Drive'))
+                and sh.box(1712, -10992, 2728, -10070).covers(line)):
             continue
         print(p['id'][:8], kind, name, round(line.length), p['road_flags'] or '')
         start = 0
@@ -51,7 +53,7 @@ WIDTH = dict(primary=13, secondary=11, tertiary=9, residential=7, unclassified=7
 
 
 def layers(rows):
-    streets, walks, lines, crossings = [], [], [], []
+    streets, walks, lines, crossings, clearance = [], [], [], [], []
     for kind, line in network(rows):
         r = WIDTH[kind]/2
         streets.append(line.buffer(r, cap_style='flat', quad_segs=3))
@@ -64,14 +66,17 @@ def layers(rows):
                     lines.append(dash.offset_curve(offset).buffer(.115, cap_style='flat'))
     # The existing deck and arm packet already owns this portion of Peachtree.
     deck = sh.box(2150, -10510, 2325, -10302)
-    road = sh.union_all(streets).difference(deck)
+    # Round the inside of the returns without adding a bulb at a cut end.
+    road = sh.union_all(streets).buffer(1.2, quad_segs=2).buffer(-1.2, quad_segs=2).difference(deck)
     walk = sh.union_all(walks).difference(deck).difference(road)
     for p, line in rows:
         if p['subclass'] != 'crosswalk' or not line.intersects(road):
             continue
+        clearance.append(line.buffer(2.5))
         for i in range(1, int(line.length)):
             crossings.append(substring(line, i-.21, i+.21).buffer(1.2, cap_style='flat'))
-    marks = sh.union_all(lines + crossings).intersection(road)
+    dashes = sh.union_all(lines).difference(sh.union_all(clearance))
+    marks = dashes.union(sh.union_all(crossings)).intersection(road)
     return [sh.set_precision(g, .02) for g in (road, walk, marks)]
 
 
@@ -95,7 +100,8 @@ def packet(shapes, left, top):
                     cells.extend([[(a,b), (a,b+5), (a+5,b+5)], [(a,b), (a+5,b+5), (a+5,b)]])
             grid = sh.polygons(cells)
             for layer, shape in enumerate(shapes):
-                part = shape.intersection(box)
+                # Discard point and line contacts at the edge of the box.
+                part = shape.intersection(box).buffer(0)
                 if part.is_empty:
                     continue
                 faces = sh.constrained_delaunay_triangles(sh.intersection(grid, part, grid_size=.02))
