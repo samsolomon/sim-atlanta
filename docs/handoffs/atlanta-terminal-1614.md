@@ -70,3 +70,20 @@ The [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e
 The marked desktop camera build at `ab2ccc9b8` used overlay `8b9ecacd`. Both Low West passes (day and night, x 1000 from z −6900 to −6400) mounted R16 and passed the Red and Gold return assertions. Peak charge was **102,542,693 B, 1,494,897 triangles, 214 draws, 83 programs**. That leaves 217,755 B and 103 triangles after the 5,000-triangle hold-back. The street allocation already used 6,000 triangles. Low boots with 32,692 vertices.
 
 High boots with **64,812 vertices**, leaving 723. The boot writer rejects an append above 65,535 before writing the indices. The marked unit fixture requires at least 700 free vertices. Only separately charged detail swaps can widen the index. Split the mesh before extending it. No additional draw, shader, texture allocation or strip pack. Refresh the data bake and web build for deployment. The coordinator owns the phone checks and release decision.
+
+## Deployment check for #1620
+
+Run `pnpm data:bake` on the exact release source and inputs **before** rebuilding the marked web app. Rebuild and redeploy the web app with the existing strip overlay. A High-only track change still changes `transportBakeCode()`, which includes non-test TypeScript and JSON under `web/src`. The overlay marker alone cannot verify the local R16 measurement.
+
+Check the Low R16 proof in `web/scripts/tiles/r16-proof.ts` before shipping. The measured peak must match 51,914,768 bytes, 816,169 triangles and 102 draws. The packed driver reserves 110 draws. A stale proof instead requests 53 MiB (55,574,528 bytes), enough to block R16 on Low. Check `near/r16` admission and the `area:r16` mount on a cold Low link at `718,-6500,0,60,80`. A pending camera over the placeholder does not count as mounted.
+
+Cold production Low launches with overlay `8b9ecacd` at the join gave these results. Each run used a new browser, 1 January at 13:00 Eastern, and the production distance floor. The pre-taper build came from an intermediate working tree.
+
+| Source | Pending at 20 s | Pending at 60 s | R16 mount times (s) |
+| --- | --- | --- | --- |
+| `ab0ad2645`, fresh bake | 0/3 | 0/3 | 6.340, 6.408, 6.342 |
+| Before the High sleeper taper, fresh bake | 0/3 | 0/3 | 6.759, 6.689, 6.371 |
+| `80f0da30c`, preceding bake | 3/3 | 3/3 | Refused on bytes |
+| `80f0da30c`, fresh bake | 0/3 | 0/3 | 6.140, 6.095, 7.995 |
+
+The `near/r16` charge started at 50,627,925 bytes. With fresh proof it reached 102,542,693, leaving 217,755 under 98 MiB. Without proof it would reach 106,202,453, so the driver declined the row before building it. The mounted views used 83 programs. With the ground audit clock and Show full board action the stale build still had 12 areas at 60 s. The same source freshly baked mounted all 13 in 8.492 s.
