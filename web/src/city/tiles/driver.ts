@@ -6,6 +6,7 @@ import { StreamCity, type StreamHost } from '../stream/stream-city';
 import { cost, type Selection } from './selection';
 import { streetCost } from './street';
 import { trace } from './trace';
+import { RailOpeningBusy } from './opening';
 
 type Point = { x: number; z: number };
 type Built = ReadonlyMap<string, { group: Object3D }>;
@@ -53,14 +54,21 @@ export class Driver {
   private yielding = new Set<string>();
   // An approach can start with several already mounted rows. Stop admitting
   // new ones while staging, then yield only as many as the checked peak needs.
+  get waitingForRail() {
+    return this.host.mounted().has('r16') && this.ledger.charged('near/r16') && !!this.crossing.waitingForRail?.();
+  }
   async makeRoom(extra: ReturnType<typeof cost>, signal: AbortSignal) {
     this.opening = true;
     const deadline = performance.now()+15000;
+    let wasWaitingForRail = false;
     while (!this.ledger.fits(extra)) {
       signal.throwIfAborted();
-      if (performance.now() >= deadline) throw Error('Strip opening busy');
-      const waitingForRail = this.host.mounted().has('r16') && this.ledger.charged('near/r16') &&
-        this.crossing.waitingForRail?.();
+      const waitingForRail = this.waitingForRail;
+      if (performance.now() >= deadline) {
+        if (waitingForRail || wasWaitingForRail) throw new RailOpeningBusy();
+        throw Error('Strip opening busy');
+      }
+      wasWaitingForRail = waitingForRail;
       if (!this.yielding.size) {
         const id = [...this.host.mounted().keys()].filter(id =>
           this.ledger.charged('near/'+id) && !this.active.has(id) && this.host.canUnmount!(id))

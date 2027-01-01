@@ -621,7 +621,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       updatePlinth(mosaicBase());
       resampleTargetHeight();
       renderer.shadowMap.needsUpdate = true;
-    }, options.signal) : undefined;
+    }, options.signal, () => !!bridge.driver?.waitingForRail) : undefined;
   if (__CITY_STRIP__ && bridge) bridge.paintFailed = () =>
     areaResult('strip-paint', 'Some ground colours couldn’t load.');
   // Brookwood's station model is prepared once at boot; the notice offers no retry for it.

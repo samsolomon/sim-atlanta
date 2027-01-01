@@ -3,6 +3,9 @@ import type { Fix } from '../vehicle-follow';
 import type { Box } from './packets';
 
 export const stripApproachM = 3000;
+export class RailOpeningBusy extends Error {
+  constructor() { super('Strip opening busy'); }
+}
 type Point = { x:number; z:number };
 
 type TrainHoldState = {
@@ -33,13 +36,15 @@ export function insideR16(p: Point, r: TrainHoldState['bounds']) {
 export class StripOpening {
   private attempt?: Promise<boolean>;
   private failed = false;
+  private railRetry = false;
   private disposed = false;
   private revealed = false;
   private paperSince?: number;
   private announced = false;
   private boardFrame?: () => void;
   constructor(private host: { readonly ready:boolean; mask:Box; prepare():Promise<void> },
-      private note:(text:string|null)=>void, private publish:()=>void, private owner?:AbortSignal) {}
+      private note:(text:string|null)=>void, private publish:()=>void, private owner?:AbortSignal,
+      private railOccupied?:()=>boolean) {}
   get loading() { return this.announced; }
   // Prefetch and Follow can start the same job well before a visitor sees paper.
   paperFrame(now:number, target:Point, following:boolean) {
@@ -67,8 +72,16 @@ export class StripOpening {
   }
   reveal() { this.revealed = true; }
   approach(z:number) {
-    if (this.revealed && z <= this.host.mask[3]+stripApproachM && !this.host.ready && !this.attempt && !this.failed)
-      void this.start();
+    if (z > this.host.mask[3]+stripApproachM) {
+      this.railRetry = false;
+      return;
+    }
+    if (!this.revealed || this.host.ready || this.attempt || this.disposed || this.owner?.aborted) return;
+    if (!this.failed) void this.start();
+    else if (this.railRetry && this.railOccupied && !this.railOccupied()) {
+      this.note(null);
+      void this.retry();
+    }
   }
   // Manual destinations can stand on the loading ground. They supersede
   // a pending full-board frame without taking ownership of its download.
@@ -159,7 +172,7 @@ export class StripOpening {
     void this.start();
     return true;
   }
-  retry() { this.failed = false; return this.start(); }
+  retry() { this.failed = this.railRetry = false; return this.start(); }
   start():Promise<boolean> {
     if (this.disposed || this.owner?.aborted || this.failed) return Promise.resolve(false);
     if (this.attempt) return this.attempt;
@@ -172,12 +185,13 @@ export class StripOpening {
       this.cancel();
       next?.();
       return true;
-    }, () => {
+    }, error => {
       if (!this.disposed && !this.owner?.aborted) {
         // Replace the loading text in one update, without flashing the feed notice.
         this.paperSince = undefined;
         this.announced = false;
         this.failed = true;
+        this.railRetry = error instanceof RailOpeningBusy;
         this.showFailure();
         this.boardFrame?.();
       }

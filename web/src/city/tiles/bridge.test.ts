@@ -892,3 +892,45 @@ it('keeps R16 under a clamped camera and yields after the camera reaches S1', as
   crossing.pending = () => undefined;
   expect(d.permits('r16')).toBe(false);
 });
+
+it.each(['clears','paused','camera leaves'])('handles rail clearance after the opening deadline when %s', async scenario => {
+  const {d,host,crossing,ledger} = scene();
+  let occupied = true;
+  host.mounted = () => new Map([['r16',{group:new Group()}]]);
+  host.canUnmount = () => !occupied;
+  crossing.waitingForRail = () => occupied;
+  ledger.charge('near/r16',cost(51_914_768));
+  host.unmount = vi.fn(id => d.leave(id));
+  const note = vi.fn(), publish = vi.fn();
+  const opener = {
+    ready:false, mask:[-1000,-11300,3500,-6500] as [number,number,number,number],
+    prepare:vi.fn(async()=>{
+      try {
+        await d.makeRoom(cost(52_000_000),new AbortController().signal);
+        opener.ready = true;
+      } finally { d.finishOpening(); }
+    }),
+  };
+  const opening = new StripOpening(opener,note,publish,undefined,()=>d.waitingForRail);
+  vi.useFakeTimers();
+  try {
+    opening.reveal();
+    opening.approach(-6100);
+    const attempt = opening.start();
+    await vi.advanceTimersByTimeAsync(15_000);
+    await expect(attempt).resolves.toBe(false);
+    expect(note).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Buckhead couldn’t load'));
+    if (scenario === 'camera leaves') opening.approach(-2000);
+    occupied = scenario === 'paused';
+    for (let i=0; i<3; i++) opening.approach(-6100);
+    await vi.advanceTimersByTimeAsync(100);
+    if (scenario === 'clears') {
+      expect(publish).toHaveBeenCalledOnce();
+      expect(opener.prepare).toHaveBeenCalledTimes(2);
+      expect(note).toHaveBeenLastCalledWith(null);
+    } else {
+      expect(publish).not.toHaveBeenCalled();
+      expect(opener.prepare).toHaveBeenCalledOnce();
+    }
+  } finally { vi.useRealTimers(); }
+});
