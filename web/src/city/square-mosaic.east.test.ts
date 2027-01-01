@@ -514,6 +514,24 @@ it('publishes Station then R16 before backfilling from the camera outward', asyn
   } finally { vi.unstubAllGlobals(); }
 });
 
+it('completes large visible foreground before distant gaps and offscreen backfill', async () => {
+  vi.stubGlobal('__CITY_STRIP__',true);
+  const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);
+  try {
+    asked.length = 0;
+    mosaic.requestFullBoard(false);
+    mosaic.remember(328,-2322);
+    mosaic.priority = new Set(mosaic.directChain('midtown-south'));
+    mosaic.approach(328,-2322,'low',new AbortController().signal,()=>{
+      if (mosaic.priority?.size===1) {
+        expect(mosaic.extendVisible(new Map([['north-band',.23],['midtown-central',.25],['midtown-upper',.11]]),{x:2500,z:300})).toBe(true);
+      } else if (mosaic.areas.has('midtown-upper')) mosaic.finishPriority();
+    },()=>{});
+    await mosaic.idle();
+    expect(asked.slice(0,4)).toEqual(['midtown-south','north','midtown-central','midtown-upper']);
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it('moves the new camera row ahead of backfill without publishing the old target', async () => {
   vi.stubGlobal('__CITY_STRIP__',true);
   const mosaic = new SquareMosaic('/data',true,undefined,undefined,true,true);

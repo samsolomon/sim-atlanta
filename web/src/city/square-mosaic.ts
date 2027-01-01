@@ -241,6 +241,26 @@ export class SquareMosaic {
   // neighbours arrive. R16 still needs the published Station rail alignment.
   declare direct?: Board;
   declare awaitingCover?: boolean;
+  declare touched?: boolean;
+  // Take one snapshot after the requested target has landed. Use the current camera
+  // rather than the previous pose or the clamped position on the placeholder.
+  extendVisible(shares: ReadonlyMap<string, number>, eye: Point) {
+    const focus = this.direct;
+    if (!focus || focus === 'r16' || this.touched || this.seeking || this.priority?.size !== 1 || !this.priority.has(focus)) return false;
+    const score = (id: Board) => {
+      const b = bounds[id];
+      const d = Math.hypot(Math.max(b.minX-eye.x,0,eye.x-b.maxX),Math.max(b.minZ-eye.z,0,eye.z-b.maxZ));
+      const share = (shares.get(id) ?? 0) + (id === 'north-band' ? shares.get('north-corner') ?? 0 : 0);
+      return share / (100 + d);
+    };
+    const rows: Board[] = ['north-band', ...midtownRows.slice(0,-1)];
+    const visible = rows.filter(id => !this.patches.has(id) && score(id)>0 &&
+      !this.failed.has(id === 'north-band' ? 'north' : id as Section)).sort((a,b) => score(b)-score(a));
+    if (!visible.length) return false;
+    this.priority = new Set([focus, ...visible]);
+    this.rerun();
+    return true;
+  }
   declare openingStrip?: import('./tiles/opening').StripOpening;
   waitForDirectCover() {
     return this.direct === 'r16' && this.priority?.has('r16') &&
@@ -500,7 +520,7 @@ export class SquareMosaic {
       const gaps: Board[] = ['north-band', ...midtownRows.slice(0,-1)];
       const missing = gaps.filter(id => !this.patches.has(id));
       if (!missing.length && !active) this.direct = undefined;
-      const next = missing.filter(id => !this.failed.has(id === 'north-band' ? 'north' : id as Section))
+      const next = (active && this.priority && [...this.priority].find(id => missing.includes(id))) || missing.filter(id => !this.failed.has(id === 'north-band' ? 'north' : id as Section))
         .sort((a,b) => distance(a) - distance(b))[0];
       function distance(id: Board) {
         const r = bounds[id];
@@ -579,7 +599,7 @@ export class SquareMosaic {
             await Promise.all([this.beforeMount?.(built), west]);
             if (__CITY_STRIP__) this.bridge?.driver?.validate(built,dropped);
           } : built => this.beforeMount?.(built),
-          ...(__CITY_STRIP__ && this.direct ? { standalone: true, backfill: !this.priority && !this.seeking } : {}),
+          ...(__CITY_STRIP__ && this.direct ? { standalone: true, openingIdle: this.direct !== 'r16' && !this.seeking ? () => !this.touched && !this.seeking : undefined, backfill: !this.priority && !this.seeking } : {}),
           southRows: this.south, eastRows: this.east, turn,
         });
       };

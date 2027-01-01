@@ -2805,6 +2805,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // In three r180 wheel zoom starts in NONE (-1), mouse dolly in DOLLY (1).
     if (orbitInput.state === -1 || orbitInput.state === 1) manualCamera();
   };
+  if (__CITY_STRIP__ && mosaic) {
+    const touched = () => { mosaic.touched = true; };
+    for (const event of ['pointerdown','wheel','keydown']) window.addEventListener(event, touched, {capture:true, passive:true, once:true, signal:eastController.signal});
+  }
   controls.addEventListener('start', startGesture);
   // A press keeps a link's pending target until it travels past the picking slop. A tap (inspecting
   // a vehicle, focusing the page) is not a camera move; dropping the target on pointerdown left a
@@ -3473,7 +3477,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }
   const frame = (ts: number) => {
     if (mosaic?.priority && (options.follow?.active ||
-        (mosaic.priority.size && [...mosaic.priority].every(id => mosaic.areas.has(id))))) finishPriority();
+        (mosaic.priority.size && [...mosaic.priority].every(id => mosaic.areas.has(id))))) {
+      if (__CITY_STRIP__ && square && mosaic.direct && mosaic.direct !== 'r16' && !options.follow?.active && mosaic.priority.size === 1) {
+        const boards = Object.entries(square.boardBounds).map(([id,bounds]) => ({id,bounds}));
+        const shares = square.screenShares(camera, controls.target.y, boards, camera.position.distanceTo(controls.target)*2.5+1000);
+        if (!mosaic.extendVisible(shares,camera.position)) finishPriority();
+      } else finishPriority();
+    }
     raf = requestAnimationFrame(frame);
     const frameStart = performance.now();
     // The reveal can finish during a frame. Release on the next frame, before a pan or
