@@ -3,7 +3,7 @@ import type { StripRuntime } from '../../src/city/tiles/runtime';
 import { cost } from '../../src/city/tiles/selection';
 import { PAL } from '../../src/vignette/world';
 
-type Pack = { left:number; top:number; count:number; triangles:number; data:string };
+type Pack = { mask:[number,number][][]; left:number; top:number; count:number; triangles:number; data:string };
 type Area = StripRuntime['railAreas'] extends ReadonlyMap<string,infer A> ? A : never;
 declare const __PEACHTREE__:Record<string,Pack>;
 const packs=__PEACHTREE__;
@@ -47,6 +47,53 @@ function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
   return g;
 }
 
+// Preserve the original pixels including the lamp alpha. The sheet can
+// survive a dropped road reservation or get reused on a later publication.
+function maskSheet(pack:Pack,map:Texture,sheet:HTMLCanvasElement) {
+  const scale=(sheet.width-1)/800;
+  const pixel=(v:number)=>v*scale+.5;
+  let x=sheet.width,y=sheet.height,r=0,b=0;
+  for (const ring of pack.mask) for (const [u,v] of ring) {
+    x=Math.min(x,Math.floor(pixel(u)));
+    y=Math.min(y,Math.floor(pixel(v)));
+    r=Math.max(r,Math.ceil(pixel(u)));
+    b=Math.max(b,Math.ceil(pixel(v)));
+  }
+  const w=Math.max(0,r-x), h=Math.max(0,b-y);
+  return {bytes:4*w*h,apply() {
+    if (!w || !h) return ()=>{};
+    const ctx=sheet.getContext('2d')!, saved=ctx.getImageData(x,y,w,h);
+    const bins=new Map<number,number>();
+    let best=0,lawn=0;
+    for (let i=0;i<saved.data.length;i+=16) {
+      const red=saved.data[i],green=saved.data[i+1],blue=saved.data[i+2];
+      if (green<=red || green<=blue || green<95) continue;
+      const key=(red<<16)|(green<<8)|blue, n=1+(bins.get(key)??0);
+      bins.set(key,n);
+      if (n>best) { best=n; lawn=key; }
+    }
+    if (!best) return ()=>{};
+    ctx.save();
+    ctx.globalCompositeOperation='source-atop';
+    ctx.fillStyle='#'+lawn.toString(16).padStart(6,'0');
+    ctx.beginPath();
+    for (const ring of pack.mask) {
+      ctx.moveTo(pixel(ring[0][0]),pixel(ring[0][1]));
+      for (const [u,v] of ring) ctx.lineTo(pixel(u),pixel(v));
+      ctx.closePath();
+    }
+    ctx.fill('evenodd');
+    ctx.restore();
+    map.needsUpdate=true;
+    return ()=>{
+      if (sheet.width && sheet.height && map.image===sheet) {
+        ctx.putImageData(saved,x,y);
+        map.needsUpdate=true;
+      }
+    };
+  }};
+}
+
 // Each publication owns its ground sampler. Retire the mesh even when
 // the next publication happens to have the same keys.
 export class PeachtreeStudy {
@@ -68,19 +115,24 @@ export class PeachtreeStudy {
       const pack=packs[key];
       if (!pack || this.active.has(key)) continue;
       const tile=runtime.detail?.getObjectByName(key) as Mesh|undefined;
-      const sheet=(tile?.material as {map?:Texture})?.map?.image as HTMLCanvasElement|undefined;
+      const map=(tile?.material as {map?:Texture})?.map;
+      if (!map) continue;
+      const sheet=map.image as HTMLCanvasElement|undefined;
       if (!sheet) continue;
       const id='near/peachtree/'+key;
-      const bytes=2*(21*pack.count+6*pack.triangles);
+      const mask=maskSheet(pack,map,sheet);
+      const bytes=mask.bytes+2*(21*pack.count+6*pack.triangles);
       const resident=cost(bytes,pack.triangles,1);
       const scratch=2*(5*pack.count+6*pack.triangles)+(night ? sheet.width**2*4 : 0);
       if (!runtime.selection.charge(id,cost(bytes+scratch,pack.triangles,1))) continue;
       try {
         const mesh=new Mesh(build(pack,area,sheet,night),parent.material);
+        const restore=mask.apply();
         mesh.name=id;
         parent!.add(mesh);
         runtime.selection.charge(id,resident);
         this.active.set(key,{area,night,drop() {
+          restore();
           mesh.removeFromParent();
           mesh.geometry.dispose();
           runtime.selection.release(id);

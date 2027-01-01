@@ -43,10 +43,10 @@ def network(rows):
             if 'is_tunnel' in rule['values']:
                 a, b = rule.get('between') or [0, 1]
                 if a > start:
-                    yield kind, substring(line, start, a, normalized=True)
+                    yield p, substring(line, start, a, normalized=True)
                 start = b
         if start < 1:
-            yield kind, substring(line, start, 1, normalized=True)
+            yield p, substring(line, start, 1, normalized=True)
 
 
 WIDTH = dict(primary=13, secondary=11, tertiary=9, residential=7, unclassified=7, service=5, trunk=14)
@@ -55,9 +55,23 @@ WIDTH = dict(primary=13, secondary=11, tertiary=9, residential=7, unclassified=7
 def layers(rows):
     streets, walks, lines, crossings, clearance = [], [], [], [], []
     drives = []
-    for kind, line in network(rows):
+    # Lenox passes under Phipps. The two missing strips of pavement in
+    # the surface model must not expose the old ground-level lane paint.
+    tunnels = []
+    for p, line in rows:
+        if p['id'][:8] in ('1b5c0e64', 'd1d7e82d'):
+            for rule in p['road_flags']:
+                if 'is_tunnel' in rule['values']:
+                    tunnels.append(substring(line, *rule['between'], normalized=True).buffer(10))
+    phipps = next(line for p, line in rows if p['id'].startswith('7145ad52'))
+    kerbs = phipps.buffer(WIDTH['secondary']/2+2.4)
+    runs = list(network(rows))
+    for p, line in runs:
+        kind = p['class']
         r = WIDTH[kind]/2
         surface = line.buffer(r, cap_style='flat', quad_segs=3)
+        if p['id'].startswith('8d3acfab'):
+            surface = surface.difference(kerbs)
         streets.append(surface)
         if kind == 'service':
             drives.append(surface)
@@ -84,10 +98,11 @@ def layers(rows):
             crossings.append(substring(line, i-.21, i+.21).buffer(1.2, cap_style='flat'))
     dashes = sh.union_all(lines).difference(sh.union_all(clearance))
     marks = dashes.union(sh.union_all(crossings)).intersection(road)
-    return [sh.set_precision(g, .02) for g in (road, walk, marks)]
+    cleanup = sh.union_all(tunnels)
+    return [sh.set_precision(g, .02) for g in (road, walk, marks)], cleanup
 
 
-def packet(shapes, left, top):
+def packet(shapes, cleanup, left, top):
     # Clip to each drawn 5 m triangle before triangulation. Local 2 cm
     # coordinates share the exact diagonal across independently packed leaves.
     vertices, indices = {}, []
@@ -124,14 +139,19 @@ def packet(shapes, left, top):
                         indices.extend([u, v, w, u, w, t])
     raw = b''.join(struct.pack('<HHB', *p) for p in vertices)
     raw += struct.pack(f'<{len(indices)}H', *indices)
-    return dict(left=left, top=top, count=len(vertices), triangles=len(indices)//3,
+    clip = sh.box(left, top, left+800, top+800)
+    rings = []
+    for polygon in sh.get_parts(cleanup.intersection(clip).buffer(0)):
+        for ring in (polygon.exterior, *polygon.interiors):
+            rings.append([[round(x-left, 2), round(z-top, 2)] for x, z in ring.coords])
+    return dict(left=left, top=top, mask=rings, count=len(vertices), triangles=len(indices)//3,
                 data=base64.b64encode(raw).decode('ascii'))
 
 
 if __name__ == '__main__':
-    shapes = layers(list(features(json.loads(Path(sys.argv[1]).read_text()))))
+    shapes, cleanup = layers(list(features(json.loads(Path(sys.argv[1]).read_text()))))
     for shape in shapes:
         sh.prepare(shape)
-    packs = {f'0/{i}/{j}': packet(shapes, 1400+800*(i-40), -11300+800*(j-26))
+    packs = {f'0/{i}/{j}': packet(shapes, cleanup, 1400+800*(i-40), -11300+800*(j-26))
              for i in (40, 41) for j in (26, 27)}
     Path(sys.argv[2]).write_text(json.dumps(packs))
