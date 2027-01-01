@@ -21,9 +21,9 @@ export function replacement(id:string,replace:(a:string,b:string)=>void){
     replace(': StreamCity)({',': tilesEnabled?LayerSelection:StreamCity)({ retry:()=>mosaic.rerun(),');
     // Let Three collect the scene lights before its first depth pass. Without
     // City's white opening the first caster otherwise sees an empty light set.
-    replace('    if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) perf.shadowUpdate();',`    const deferDepth=tilesEnabled&&!firstFrame&&renderer.shadowMap.enabled&&renderer.shadowMap.needsUpdate;
+    replace('    whiteModel?.before();',`    const deferDepth=tilesEnabled&&!firstFrame&&renderer.shadowMap.enabled&&renderer.shadowMap.needsUpdate;
     if(deferDepth)renderer.shadowMap.needsUpdate=false;
-    if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) perf.shadowUpdate();`);
+    whiteModel?.before();`);
     replace('    if (!warmBeforeColour) whiteModel?.after();',
       '    if(deferDepth)renderer.shadowMap.needsUpdate=true;\n    if (!warmBeforeColour) whiteModel?.after();');
     replace("eastEvicts: ['r16', 'summerhill-north', ...square.eastRows],",

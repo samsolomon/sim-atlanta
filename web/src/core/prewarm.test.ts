@@ -174,6 +174,36 @@ describe('shadow-depth prewarm', () => {
     return { renderer: renderer as unknown as THREE.WebGLRenderer, renders, shadowMap: renderer.shadowMap };
   }
 
+  it('defers depth keys while City gates shadow rendering, even when a map exists', () => {
+    const scene = new THREE.Scene();
+    const sun = new THREE.DirectionalLight();
+    sun.castShadow = true;
+    sun.intensity = 0;
+    const caster = mesh();
+    caster.castShadow = true;
+    scene.add(sun, caster);
+    const r = shadowRenderer();
+    const p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType,
+      () => sun.intensity !== 0);
+    p.scan();
+    while (p.step(8));
+    expect(p.pending).toBe(0);
+    expect(r.renders.filter(draw => draw.shadow)).toHaveLength(0);
+
+    const map = new THREE.WebGLRenderTarget(32, 32);
+    sun.shadow.map = map;
+    expect(p.step()).toBe(0);
+    expect(r.renders.filter(draw => draw.shadow)).toHaveLength(0);
+
+    sun.intensity = 1;
+    expect(p.pending).toBe(1);
+    expect(p.step()).toBe(1);
+    expect(r.renders.filter(draw => draw.shadow)).toHaveLength(1);
+    expect(sun.shadow.map).toBe(map);
+    p.dispose();
+    map.dispose();
+  });
+
   it('draws each new caster kind once with the shadow pass, into a stand-in map, after the colour backlog', () => {
     const scene = new THREE.Scene();
     const sun = new THREE.DirectionalLight();

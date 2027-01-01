@@ -82,6 +82,7 @@ import { holiday, setHoliday } from './holiday-lights';
 import type { TrafficData } from '../vignette/traffic';
 import { tiltShiftShader } from '../vignette/tiltshift';
 import { Rain } from '../vignette/weather';
+import { gateSunShadows } from './sun-shadow-gate';
 import { createLightning } from './lightning';
 import { Bolt } from './lightning-bolt';
 import { PAL, World, turnerGarageId, type Alignment, type VData } from '../vignette/world';
@@ -1725,6 +1726,14 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // ---- camera ---------------------------------------------------------------------------
   const drive = underpassDrive(query, vd);
   const camera = new THREE.PerspectiveCamera(drive ? 66 : 22, 1, drive ? 0.18 : 20, midtown ? 40000 : 20000);
+  const installSunShadowGate = () => gateSunShadows(renderer.shadowMap, sun, camera, () => perf.shadowUpdate());
+  installSunShadowGate();
+  const onContextRestored = () => {
+    // Three installs a fresh WebGLShadowMap when the renderer's context is restored.
+    installSunShadowGate();
+    renderer.shadowMap.needsUpdate = true;
+  };
+  renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
   if (__CITY_STRIP__ && bridge) bridge.runtime.treeView = {
     camera, changed: () => { renderer.shadowMap.needsUpdate = true; },
   };
@@ -3961,8 +3970,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     renderer.info.reset();
     const renderStart = performance.now();
     const programsBefore = firstFrame ? 0 : renderer.info.programs?.length ?? 0;
-    // Count only redraws that render: with shadows off, needsUpdate is set but no pass runs.
-    if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) perf.shadowUpdate();
     whiteModel?.before();
     // The backings go with the composer's frame: no composer, or no grade, means CSS blurs.
     const composed = !perfOverrides.postOff && !whiteModel?.holding && !warmBeforeColour;
@@ -4077,7 +4084,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // time once colour shows, so a clock or weather change never stalls on a first-use shader compile.
   // Waits for the reveal: the white model swaps materials while it holds. ?perf&prewarm=0 for an A/B.
   if (!perfOverrides.prewarmOff) {
-    prewarmer = createPrewarmer(renderer, scene, camera, sceneTarget.texture.type);
+    prewarmer = createPrewarmer(renderer, scene, camera, sceneTarget.texture.type, () => sun.intensity !== 0);
     perf.setPrewarmPending(() => prewarmer?.pending ?? 0);
     const rescan = () => { if (colourShown && !options.signal?.aborted) prewarmer?.scan(); };
     requestPrewarm = () => setTimeout(rescan, 500);
@@ -4500,6 +4507,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       pauseRendering();
       stopWatchingHouses();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       glass?.dispose();
       ro.disconnect();
       stopPicking();
