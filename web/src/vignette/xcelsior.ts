@@ -151,7 +151,7 @@ export function xcelsiorRoofFairing(rear: number, front: number, deck: number, l
   return roofExtrusion(enclosure, W - .5, low);
 }
 
-export function busGeometry(liv: BusLivery = DEFAULT_LIVERY) {
+export function busGeometry(liv: BusLivery = DEFAULT_LIVERY, city = false) {
   const k = new Kit();
   // ---- body shell: profile extruded across the width with rounded edges ------------------
   const body = new THREE.ExtrudeGeometry(bodyProfile(), {
@@ -386,12 +386,13 @@ export function busGeometry(liv: BusLivery = DEFAULT_LIVERY) {
 
   // ---- wheels: round tyres with rims; duals at the rear --------------------------------------
   // Tyres: an open tread band with ring sidewalls, so the dished rim can sit inside it.
+  const tyreSegments = city ? 24 : 32;
   const tyre = (x: number, z: number, width: number) => {
-    const t = new THREE.CylinderGeometry(TYRE_R, TYRE_R, width, 32, 1, true).rotateZ(Math.PI / 2);
+    const t = new THREE.CylinderGeometry(TYRE_R, TYRE_R, width, tyreSegments, 1, true).rotateZ(Math.PI / 2);
     t.translate(x, TYRE_R, z);
     k.geo(t, C.tyre);
     for (const f of [-1, 1]) {
-      const wall = new THREE.RingGeometry(0.29, TYRE_R, 32, 1).rotateY(Math.PI / 2);
+      const wall = new THREE.RingGeometry(0.29, TYRE_R, tyreSegments, 1).rotateY(Math.PI / 2);
       wall.translate(x + (f * width) / 2, TYRE_R, z);
       k.geo(wall, C.tyre);
     }
@@ -419,6 +420,13 @@ export function busGeometry(liv: BusLivery = DEFAULT_LIVERY) {
       disc(0.15, 0.03, face - s * 0.025, z, C.hubRing, 20); // lug-nut ring
       disc(0.1, 0.04, face - s * 0.01, z, C.hub, 16); // dark hub centre
     }
+  }
+  if (city) {
+    // The sun shadow is filtered and biased away from thin tyre contacts.
+    // Keep a small shade under the chassis in the same City instance.
+    const shade = quad([-1.23,.045,-4.1], [-1.23,.045,4.7], [1.23,.045,4.7], [1.23,.045,-4.1]);
+    k.geo(shade, '#383942');
+    shade.dispose();
   }
   return k.geometry();
 }

@@ -101,7 +101,7 @@ export class CityBuses {
   }) {
     this.project = makeProjector(opts.origin);
     this.addRoads({ bounds: opts.bounds, runs: opts.runs });
-    this.mesh = new THREE.InstancedMesh(opts.geometry ?? busGeometry(), opts.material ?? busMaterial(this.night), MAX);
+    this.mesh = new THREE.InstancedMesh(opts.geometry ?? busGeometry(undefined, true), opts.material ?? busMaterial(this.night), MAX);
     this.mesh.count = 0;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;

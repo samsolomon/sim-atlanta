@@ -1,6 +1,7 @@
 import type { BusRun } from '../buses';
 import { drawLindbergh, type Face } from './lindbergh';
 import { drawCrossings } from './north-crossings';
+import { PAL } from '../../vignette/world';
 
 // Existing at-grade strip paint, Overture 2026-11-18.0.
 // The five GTFS berths A, C, D, E and F sit on the two sides of the north loop.
@@ -31,27 +32,30 @@ type Tread = [Point, Point, Point, Point];
 
 // Heights in City metres. The east loop follows the station apron and the
 // north portal roof. Approaches grade back to the surrounding road surface.
-const eastLoop = lindberghBusRoads[0].pts.slice(8);
-const loopGrades = [-58.05, -57.79, -57.61, -57.55, -57.52, -57.53];
-const connector = lindberghBusRoads[1].pts.slice(0, 4);
-const connectorGrades = [-57.55, -57.71, -58.05, -58.46];
-const morosgo = lindberghBusRoads[2].pts.slice(6);
-const morosgoGrades = [-58.34, -57.87, -57.53, -57.53, -57.52, -57.52, -57.52, -57.52, -57.57];
+const [loop, link, street] = lindberghBusRoads;
+// Keep the break in grade at the north turn and the apron junction.
+// The riding line still uses the surveyed points above.
+const eastLoop = [loop.pts[8], loop.pts[9], loop.pts[12], loop.pts[13]];
+const loopGrades = [-58.12, -57.65, -57.52, -57.53];
+const connector = [link.pts[0], link.pts[3]];
+const connectorGrades = [-57.55, -58.53];
+const morosgo = [street.pts[6], street.pts[8], street.pts[10], street.pts[14]];
+const morosgoGrades = [-58.46, -57.53, -57.52, -57.57];
 
-function roadTread(points: BusRun['pts'], grades: number[], half: number): Tread[] {
+function roadTread(points: BusRun['pts'], grades: number[], widths: number[]): Tread[] {
   const edges = points.map(([x, z], i) => {
     const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const dx = half * (b[1] - a[1]) / length, dz = half * (a[0] - b[0]) / length;
+    const dx = widths[i] * (b[1] - a[1]) / length, dz = widths[i] * (a[0] - b[0]) / length;
     return [[x + dx, grades[i], z + dz], [x - dx, grades[i], z - dz]] as [Point, Point];
   });
   return edges.slice(1).map(([c, d], i) => [edges[i][0], c, d, edges[i][1]]);
 }
 
 const treads = [
-  ...roadTread(eastLoop, loopGrades, 3.5),
-  ...roadTread(connector, connectorGrades, 3.5),
-  ...roadTread(morosgo, morosgoGrades, 5),
+  ...roadTread(eastLoop, loopGrades, [2.6, 3.5, 3.5, 3.5]),
+  ...roadTread(connector, connectorGrades, [3.5, 2.6]),
+  ...roadTread(morosgo, morosgoGrades, [4, 5, 5, 4]),
 ];
 
 const stationPavement: Tread[] = [];
@@ -80,5 +84,5 @@ export function lindberghRoadHeight(x: number, z: number) {
 }
 
 export function drawLindberghBusTread(quad: Face) {
-  for (const [a, b, c, d] of treads) quad(a, b, c, d, '#676974');
+  for (const [a, b, c, d] of treads) quad(a, b, c, d, PAL.asphalt);
 }

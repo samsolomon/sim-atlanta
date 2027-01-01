@@ -153,3 +153,47 @@ timetable evaluation, the view filter and the bus layer update.
 | Lindbergh | 17:00 | 3 | 72 | 0.025 | 0.055 | 0.400 |
 | Midtown | 08:00 | 0 | 0 | 0.002 | 0.030 | 0.300 |
 | Midtown | 17:00 | 0 | 0 | 0.004 | 0.033 | 0.300 |
+
+## R90 integration and apron review
+
+Merged R90 main `9e22357b3`. The joined Low way had 470 triangles free
+against a required 486 before the apron revision. Simplifying the bus
+tread from sixteen quads to seven recovered 18 triangles. Both R16
+orders now leave 488 triangles. The R90 pack geometry and ceilings are
+intact. The strip-off scan checked 54 outputs and found zero leaks.
+
+Live buses previously used the same low street surface as timetable
+buses. The Bay E live fixture sat 4.23 m below the apron and the old
+Morosgo ground fell roughly 6.6 m below the portal cover. Both now use
+the drawn surface. The table reports signed tyre-bottom clearance
+against the pavement sampler in a live replay on the R89 overlay
+`c6285d53`. Negative numbers are slight intersections. The visible
+gap in the old stills came from the projected shadow, with wheel
+clearance only a few centimetres. The City bus adds a small contact
+shade under its chassis in the same mesh, and uses fewer tyre segments
+to cover its triangle cost.
+
+| Location | Clearance range | Low-angle evidence |
+| --- | ---: | --- |
+| Bay D | −0.007 to +0.006 m | [High](../log/bus-timetable-1152/live-d.webp) |
+| Bay E | −0.007 to +0.006 m | [Low](../log/bus-timetable-1152/live-e-low.webp) · [High](../log/bus-timetable-1152/live-e-high.webp) |
+| Bay F | −0.007 to +0.006 m | [High](../log/bus-timetable-1152/live-f.webp) |
+| Morosgo, over the cover | −0.004 to +0.005 m | [High](../log/bus-timetable-1152/morosgo-west.webp) |
+| Morosgo, east approach | −0.049 to −0.023 m | [High](../log/bus-timetable-1152/morosgo-east.webp) |
+
+The [revised Follow replay](../log/bus-timetable-1152/follow-revised.mp4)
+shows the same Route 15 bus visible in all 72 frames as it travels from
+the loop over the portal onto Morosgo. The graded paving meets the cover
+with measured changes below 0.001 m per 0.02 m sample across the central
+crossing. The terrain transition east of the cover has a residual change
+of up to 0.029 m per sample. The road uses the shared asphalt palette.
+The west taper and the shoulder where the east approach intersects the
+terrain still look unfinished, so this is a draft and is held for art review.
+See [night](../log/bus-timetable-1152/night.webp),
+[rain](../log/bus-timetable-1152/rain.webp) and
+[winter snow](../log/bus-timetable-1152/winter.webp).
+
+The A16 run of the four-hertz code at `e6b7eedee` used the R89 overlay.
+Lindbergh at 17:00 recorded 89.6 and 89.5 FPS in the two candidate
+runs against 89.3 FPS on R89. No long tasks or hidden frames appeared
+in the four pairs and two candidate repeats.
