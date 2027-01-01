@@ -1460,6 +1460,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const busStreets = busRuns(vd, !!(grid && vd.terrainTransport));
   const stripBusKit = __CITY_STRIP__ && bridge && await import('./tiles/ground-traffic');
   const flatY = (x: number, z: number) => world.ground(x, z) + 0.2;
+  const awaitingBusRoad = (x: number, z: number) => !!(__CITY_STRIP__ && bridge &&
+    (mosaic?.unmountedAt(x, z) || (!bridge.ready && openingStrip?.contains(x, z))));
   const buses = new CityBuses({
     runs: busStreets,
     // Use the snapped street for the body and both ends of the headlight
@@ -1469,6 +1471,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     origin: manifest.origin,
     bounds: b,
     joinZ: stripBusKit ? stripBusKit.busStreetBounds.seamZ : undefined,
+    timetableRoadPending: awaitingBusRoad,
   });
   const removeBusRoads = new WeakMap<SeamArea, () => void>();
   const busBounds = { ...b };
@@ -3606,7 +3609,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // Cars yield to both fleets when their combined draw would exceed the street room.
     buses.triangleLimit = timetableFleet ? streetBudget?.lowStreetTriangles() ?? Infinity : Infinity;
     buses.update(busFixes, ts, timetableFleet ? undefined : options.busObservationNow?.(), busPriority,
-      timetableFleet && !clockJump ? busSampleMs : 0, timetableFleet && !sampleBuses);
+      timetableFleet && !clockJump ? busSampleMs : 0, timetableFleet && !sampleBuses, busFollow?.kind === 'bus');
     streetBusTriangles = buses.drawnTriangles();
     const states = options.trains(__CITY_STRIP__ && options.terminalTurnbacks ? citySupplement : undefined);
     // The followed vehicle, else the selected one (main.ts): its cars x-ray wherever hidden.
@@ -3659,12 +3662,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     let waitForBus = false;
     if (followed?.kind === 'bus' && !fix) {
       const report = busFixes?.find(bus => bus.id === followed.id);
-      if (report) {
+      if (report && buses.leftMappedRoads(report.id)) {
+        options.follow!.stop('off-road');
+      } else if (report) {
         const known = buses.waitingForRoad(report.id);
         const [x, z] = project(report.position.value.lon, report.position.value.lat);
-        const awaitingArea = __CITY_STRIP__ && bridge &&
-          (mosaic?.unmountedAt(x, z) || (!bridge.ready && openingStrip?.contains(x, z)));
-        const road = known ?? (awaitingArea ? { x, z } : undefined);
+        const road = known ?? (awaitingBusRoad(x, z) ? { x, z } : undefined);
         if (road) {
           if (busRoadWait?.id !== report.id) busRoadWait = { id: report.id, since: followWall };
           if (followWall-busRoadWait.since < 20_000) {
@@ -3813,7 +3816,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const pxPerMetre = container.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     if (__CITY_STRIP__ && bridge?.way) {
       const owner = options.follow?.vehicle ?? picked;
-      northLine?.getBatches()?.finish(camera, trafficView, pxPerMetre, owner?.kind === 'train' ? owner.id : undefined);
+      const connected=northLine?.getBatches();
+      if (!connected) bridge.way.yardBatch?.begin();
+      (connected ?? bridge.way.yardBatch)?.finish(camera, trafficView, pxPerMetre,
+        owner?.kind === 'train' ? owner.id : undefined, atm.dark);
     }
     traffic?.update(sceneTime, atm.dark, trafficView, camera.position, pxPerMetre);
     arterials?.update(sceneTime, atm.dark, trafficView, camera.position, pxPerMetre);

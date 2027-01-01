@@ -86,7 +86,7 @@ export function drawArmourBuffer(body: Builder, line: Line, end: number, west = 
   }
 }
 
-export function silhouette(body: Builder, m: Matrix4, cq400 = false) {
+export function silhouette(body: Builder, m: Matrix4, stripe?: string) {
   const side = CAR_WIDTH / 2, length = CAR_LENGTH / 2;
   const at = (x: number, y: number, z: number) => {
     const e = m.elements;
@@ -97,19 +97,32 @@ export function silhouette(body: Builder, m: Matrix4, cq400 = false) {
   const low = .34, top = 3.66;
   // Across the distance band the body keeps a shallow bevel at its shoulders.
   // Use the same box faces, with the bevel expressed by corner positions.
-  body.quad(at(-side, top, -length), at(-side, top, length), at(side, top, length), at(side, top, -length), cq400 ? '#aeb2b6' : '#969c9e');
+  body.quad(at(-side, top, -length), at(-side, top, length), at(side, top, length), at(side, top, -length), stripe ? '#aeb2b6' : '#969c9e');
   body.quad(at(-side, low, -length), at(side, low, -length), at(side, low, length), at(-side, low, length), '#4f5556');
+  if(stripe) {
+    for (const sign of [-1,1]) {
+      const z=sign*length;
+      body.quad(at(sign*side,low,z),at(sign*side,top,z),at(-sign*side,top,z),at(-sign*side,low,z),'#303740');
+      const panel=(a:number,b:number,y:number,h:number,color:string)=>{
+        const corner=(v:number,d:number)=>at(sign*(side*(1-.06*(v-low)/(top-low))+.035),v,d*sign);
+        body.quad(corner(y,a),corner(y+h,a),corner(y+h,b),corner(y,b),color);
+      };
+      body.quad(at(sign*side,low,-z),at(sign*side,top,-z),at(sign*side,top,z),at(sign*side,low,z),'#c3c7ca');
+      for(const m of [-1,1])panel(m*5.35-4.35,m*5.35+4.35,1.62,1.11,'#1d232b');
+      panel(-length+.5,length-.5,1.12,.30,stripe);
+    }
+    return;
+  }
   for (const sign of [-1, 1]) {
     const x = sign * side, z = sign * length;
     for (const [lo, hi, color] of [[low, 1.54, '#afbabf'], [1.54, 2.91, '#32454c'], [2.91, top, '#c5cdd0']] as const) {
-      const from=cq400 ? -sign*length : -length;
-      const paint=lo===1.54 ? '#1d232b' : '#c3c7ca';
-      body.quad(at(x, lo, from), at(x, hi, from), at(x, hi, -from), at(x, lo, -from), cq400 ? paint : color);
+      const from=-length;
+      body.quad(at(x, lo, from), at(x, hi, from), at(x, hi, -from), at(x, lo, -from), color);
     }
     for (const [lo, hi, color] of [[low, 1.62, '#6e848c'], [1.62, top, '#485b63']] as const) {
-      const from=cq400 ? sign*side : -side;
+      const from=-side;
       body.quad(at(from, lo, z), at(from, hi, z), at(-from, hi, z), at(-from, lo, z),
-        cq400 ? (lo===low ? '#34373d' : '#15181d') : color);
+        color);
     }
   }
 }

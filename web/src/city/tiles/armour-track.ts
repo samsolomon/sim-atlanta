@@ -49,7 +49,10 @@ function createArmourLayout() {
     ...storageSpine.slice(1,spineJoin+1).map(armourWorld), ...crossover.slice(1).map(armourWorld),
     ...siding.slice(sidingJoin+1).map(armourWorld)]);
 
-  return {lead,approach,main,branch,first,serviceRoads,south,pilotLine,shuntLine,rimMetres:pilotLine.cum[south.length],
+  // The wash turnout is already on the level pad after the grade blend.
+  const padStart=fullSpine.findIndex(([u])=>u===-66.23);
+  const padRoads=[fullSpine.slice(padStart),...serviceRoads.slice(1)];
+  return {lead,approach,main,branch,first,serviceRoads,padRoads,padStart,south,pilotLine,shuntLine,rimMetres:pilotLine.cum[south.length],
     berths:[storageSpine,...storage.map(road=>road.points)].map(road=>new Line(road.map(armourWorld)))};
 }
 
@@ -113,19 +116,8 @@ export function drawArmourTrack(body: Pick<Builder,'quad'>, high: boolean, pilot
     sweepRails(target,[main,branch].map(section),gauge,!high);
     return;
   }
-  // The roads are parallel and more than a ballast width apart by this
-  // section. Sweep their buffer ends independently to avoid cross-cutting
-  // all five roads at every unrelated mapped vertex.
-  const core:P2[][]=[];
-  for (const road of serviceRoads) {
-    const i=road.findIndex(([u])=>u>210);
-    if(i<1) { core.push(road); continue; }
-    const [u0,v0]=road[i-1],[u1,v1]=road[i];
-    const cut:P2=[210,v0+(v1-v0)*(210-u0)/(u1-u0)];
-    core.push([...road.slice(0,i),cut]);
-    sweepRails(target,[section([cut,...road.slice(i)])],gauge,true);
-  }
-  sweepRails(target,core.map(section),gauge,true);
+  // drawFan unions the remaining level roads with the shop switches.
+  sweepRails(target,[section(serviceRoads[0].slice(0,armourLayout().padStart+1))],gauge,true);
 }
 
 export function armourRailhead(line: Line, metres: number) {

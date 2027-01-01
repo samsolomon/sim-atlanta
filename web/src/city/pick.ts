@@ -1,7 +1,7 @@
 import { crossesLenox } from './lenox-cover';
 declare const __CITY_STRIP__: boolean;
 import * as THREE from 'three';
-import { CAR_LENGTH } from '../vignette/cq400';
+import { CAR_LENGTH, CAR_WIDTH } from '../vignette/cq400';
 import { BUS_LENGTH } from '../vignette/xcelsior';
 import type { CityBuses } from './buses';
 
@@ -88,7 +88,20 @@ export function pickVehicle(x: number, y: number, width: number, height: number,
       const material = Array.isArray(materials) ? materials[face?.materialIndex ?? 0] : materials;
       return material?.visible && !material.clippingPlanes?.some(plane => plane.distanceToPoint(point) < 0);
     });
-    if (!occluded) return hit.vehicle;
+    if (occluded) continue;
+    // The High distant batch has no raycast. Test its unembedded stock
+    // in car coordinates, ignoring the targeted set as for embedded faces.
+    if (yard && yard.sets.some(set=>set.faces[0]===set.faces[1])) {
+      const half=CAR_WIDTH/2;
+      const box=new THREE.Box3(new THREE.Vector3(-half,.34,-CAR_LENGTH/2),new THREE.Vector3(half,3.66,CAR_LENGTH/2));
+      const inverse=new THREE.Matrix4(), local=new THREE.Ray(), point=new THREE.Vector3();
+      if (yard.sets.some(set=>set!==picked && set.faces[0]===set.faces[1] && set.matrices.some(matrix=>{
+        inverse.multiplyMatrices(yard.mesh.matrixWorld,matrix).invert();
+        local.copy(ray.ray).applyMatrix4(inverse);
+        return local.intersectBox(box,point) && local.origin.distanceTo(point)<ray.far;
+      }))) continue;
+    }
+    return hit.vehicle;
   }
   return null;
 }

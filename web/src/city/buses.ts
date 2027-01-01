@@ -22,6 +22,8 @@ const GLIDE_MS = 8000;
 const MAX_GLIDE_M = 150;
 const MAX = 64;
 const BUS_WIDTH = 2.6;
+const TIMETABLE_SNAP_HOLD_MS = 2_000;
+const TIMETABLE_SNAP_HOLD_M = 30;
 const CONTACT_MS = 250;
 // Two legal grades can differ by 0.30. Projecting across 0.15 m
 // adds at most 45 mm of error on a continuous road.
@@ -107,6 +109,7 @@ export class CityBuses {
   /** Fixes that didn't snap (off the board, away from bus streets): id → report time. */
   private rejected = new Map<string, number>();
   private roads = new Set<BusRoads>();
+  private unmappedTimetableId?: string;
   private pending = new Map<string, { at: number; pose: Snap }>();
   private owners = new WeakMap<TransportRun, BusRoads>();
   private project: (lon: number, lat: number) => [number, number];
@@ -119,6 +122,7 @@ export class CityBuses {
     origin: { lon: number; lat: number };
     bounds: BusBounds;
     joinZ?: number;
+    timetableRoadPending?: (x: number, z: number) => boolean;
     geometry?: THREE.BufferGeometry;
     material?: THREE.Material;
   }) {
@@ -243,11 +247,12 @@ export class CityBuses {
   }
 
   update(fixes: BusState[] | null, now = performance.now(), observationNow?: number, priority?: string,
-    timetableGlideMs = 0, reuseSample = false) {
+    timetableGlideMs = 0, reuseSample = false, followingBus = false) {
     this.positions.length = 0;
     this.budgetHidden = undefined;
+    if (!reuseSample) this.unmappedTimetableId = undefined;
     if (!reuseSample && (fixes?.length || this.shown.size || this.rejected.size || this.pending.size)) {
-      this.accept(fixes ?? [], now, observationNow, priority, timetableGlideMs);
+      this.accept(fixes ?? [], now, observationNow, priority, timetableGlideMs, followingBus);
     }
     if (!this.shown.size) {
       this.mesh.count = 0;
@@ -257,7 +262,7 @@ export class CityBuses {
   }
 
   private accept(fixes: BusState[], now: number, observationNow: number | undefined, priority: string | undefined,
-    timetableGlideMs: number) {
+    timetableGlideMs: number, followingBus: boolean) {
     const seen = new Set<string>();
     const bayTraffic: Shown[] = [];
     for (const b of fixes) {
@@ -279,15 +284,21 @@ export class CityBuses {
         } else if (b.id === priority) {
           const prev = this.shown.get(b.id);
           const [x, z] = this.project(b.position.value.lon, b.position.value.lat);
-          // Hold the pose through the gap. The scheduled stop and destination still advance.
-          if (prev?.report.timetable && now - prev.t0 <= BUS_MAX_AGE_MS &&
-              this.roads.has(this.owners.get(prev.to.run)!) && this.covered(x, z, 4)) {
+          const pendingRoad = followingBus && this.opts.timetableRoadPending?.(x, z);
+          const covered = this.covered(x, z, 4);
+          if (covered && prev?.report.timetable && this.roads.has(this.owners.get(prev.to.run)!)) {
             const held = this.lerp(prev, now);
-            const sample = { ...prev, report: b, from: held, to: held, join: undefined };
-            this.shown.set(b.id, sample);
-            if (this.nearTimetableBays(held.x, held.z)) bayTraffic.push(sample);
-            seen.add(b.id);
+            const age = now - prev.t0;
+            const brief = age <= TIMETABLE_SNAP_HOLD_MS &&
+              Math.hypot(held.x - x, held.z - z) <= TIMETABLE_SNAP_HOLD_M;
+            if (brief || ((!followingBus || pendingRoad) && age <= BUS_MAX_AGE_MS)) {
+              const sample = { ...prev, report: b, from: held, to: held, join: undefined };
+              this.shown.set(b.id, sample);
+              if (this.nearTimetableBays(held.x, held.z)) bayTraffic.push(sample);
+              seen.add(b.id);
+            }
           }
+          if (followingBus && covered && !pendingRoad && !seen.has(b.id)) this.unmappedTimetableId = b.id;
         }
         continue;
       }
@@ -462,6 +473,10 @@ export class CityBuses {
     const { x, z, report } = position;
     return { id, x, z, cars: position === this.budgetHidden ? [] : [{ x, z }],
       tier: report.position.tier, hidden: null };
+  }
+
+  leftMappedRoads(id: string) {
+    return this.unmappedTimetableId === id;
   }
 
   /** A known road can have a temporary gap in its published surface. */

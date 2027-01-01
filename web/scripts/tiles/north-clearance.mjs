@@ -54,19 +54,10 @@ try {
   checkRailTerrain(strip.rows);
   const colour = new Color('#786d5e').toArray().map(x=>Math.round(x*255));
   const faces = [];
-  if (armour) {
-    const {drawArmourTrack}=await server.ssrLoadModule('/src/city/tiles/armour-track.ts');
-    const {Builder}=await server.ssrLoadModule('/src/vignette/geom.ts');
-    const body=new Builder();
-    const {drawFan}=await server.ssrLoadModule('/src/city/tiles/armour-fan.ts');
-    drawArmourTrack(body,false,false);
-    drawFan(body,false);
-    for(let i=0;i<body.pos.length;i+=9) {
-      if(colour.every((x,k)=>Math.round(body.col[i+k]*255)===x))
-        faces.push([0,3,6].map(k=>body.pos.slice(i+k,i+k+3).map(Math.fround)));
-    }
-  } else {
-    const way = northWay(), g = way.mesh.geometry;
+  // Inspect the assembled mesh. The north turnout shares its faces
+  // with NR and is absent from the standalone fan geometry.
+  {
+    const way = northWay(armour ? {tier:'low'} : undefined), g = way.mesh.geometry;
     way.setR16(true); // Omit the host suffix.
     for (let i=0;i<g.drawRange.count;i+=3) {
       const j = g.index.array[i]*3;
@@ -78,6 +69,7 @@ try {
       faces.push(face);
     }
     way.dispose();
+    if (armour) assert(faces.some(f=>f.some(([x,,z])=>x>2000 && z>-6800)), 'Missing storage tracks');
     assert(faces.some(f=>f.some(p=>p[2]<=-7760)) && faces.some(f=>f.some(p=>p[2]>=-6501)));
   }
   assert(faces.length);
@@ -87,7 +79,7 @@ try {
     const index = shared(idx,await reader.packet(idx,signal));
     const seen = new Set();
     const result = {mode,excess:-Infinity,vertices:0};
-    const keys = armour ? ['0/40/31','0/41/31'] : ['0/40/30','0/40/31'];
+    const keys = armour ? ['0/40/30','0/40/31','0/41/31'] : ['0/40/30','0/40/31'];
     for (const row of strip.rows.filter(r=>keys.includes(r.key))) {
       const land = geometry(row[mode],await reader.packet(row[mode],signal),index);
       railCut(row.key,land);
