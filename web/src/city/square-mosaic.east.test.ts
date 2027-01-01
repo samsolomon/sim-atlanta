@@ -3,8 +3,11 @@
  * once, so no data or geometry is involved.
  */
 import { expect, it, vi } from 'vitest';
+import { Group, PerspectiveCamera } from 'three';
+import { Driver } from './tiles/driver';
+import { cost, limits, Selection } from './tiles/selection';
 import { CITY_EAST_AREAS, inCityArea } from '../core/carry';
-import { bounds, eastRows, neighbors, type Area, type Board, type Section } from '../square-board/sections';
+import { bounds, eastRows, neighbors, type Area, type Board, type Section, type TrafficArea } from '../square-board/sections';
 import { cameraChain, SquareMosaic } from './square-mosaic';
 import { eastRowsOn } from './stream/mode';
 
@@ -343,4 +346,85 @@ it.each(['refused','deferred'])('releases the background when cold S2 is %s', as
     expect(mosaic.areas.has('east-s2')).toBe(false);
     expect(failure).not.toHaveBeenCalled();
   } finally { vi.unstubAllGlobals(); }
+});
+
+it('publishes the camera row after S2 leaves on the full-board east walk', async () => {
+  vi.stubGlobal('__CITY_STRIP__', true);
+  vi.stubGlobal('location', { search: '' });
+  try {
+    const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+    const ledger = new Selection('low');
+    const target = { x: 2300, z: -5150 };
+    const r16 = cost(50_603_044, 676_315, 95);
+    // R91 July desktop tickets. Cover, indices and style reservations
+    // are combined here because they stay pinned throughout the walk.
+    ledger.charge('pinned', cost(50_296_892, 672_684, 98));
+    ledger.charge('street', cost(308_505, 6_400, 6));
+    ledger.charge('near/east-s1', cost(13_848_624, 257_781, 25));
+    ledger.charge('near/east-s2', cost(17_805_532, 376_293, 33));
+    for (const id of ['north-band', 'north-corner', 'south-band', 'south-corner',
+      'midtown-south', 'midtown-central', 'midtown-upper', 'brookwood-south',
+      'brookwood-station', 'east-s1', 'east-s2'] as const) {
+      const area = { bounds: bounds[id], dispose() {} } as unknown as TrafficArea;
+      mosaic.areas.set(id, area);
+      mosaic.patches.set(id, area);
+    }
+    const managed = ['r16', 'east-s1', 'east-s2', 'east-s3'] as const;
+    const driver = new Driver({
+      boards: managed.map(id => ({ id, bounds: bounds[id], floor: 'white' })),
+      eastRows: ['east-s1', 'east-s2', 'east-s3'], low: true,
+      camera: new PerspectiveCamera(), fogFar: () => 5000, sceneGeometryMB: () => 0,
+      inShadow: () => false, target: () => target,
+      standsOn: (id, {x, z} = target) => {
+        const b = bounds[id as Board];
+        return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
+      },
+      mounted: () => new Map(managed.filter(id => mosaic.areas.has(id)).map(id => [id, { group: new Group() }])),
+      needed: id => mosaic.holds(id as Board), wanted: () => false,
+      canUnmount: () => true, unmount() {},
+    }, {
+      pending: () => undefined, ready: () => true, unavailable: () => false,
+      retry: () => mosaic.rerun(), yieldNorth: () => false, reclaim() {}, resumeDetail() {},
+    }, ledger, undefined, true);
+    vi.spyOn(driver, 'validate').mockImplementation(() => {});
+    mosaic.bridge = { driver, yielding: false } as NonNullable<SquareMosaic['bridge']>;
+    mosaic.eastGate = (id, point, record) => driver.mayBuildEast(id, point, 0, record);
+    mosaic.requestFullBoard();
+    const refused: string[] = [];
+    const charge = ledger.charge.bind(ledger);
+    vi.spyOn(ledger, 'charge').mockImplementation((id, ask) => {
+      const accepted = charge(id, ask);
+      if (!accepted && id === 'near/east-s3') {
+        const total = ledger.total();
+        const field = (['bytes', 'triangles', 'draws'] as const).find(k =>
+          total[k] + ask[k] - (k === 'triangles' ? ledger.reservedTriangles('street') : 0) > limits.low[k]);
+        refused.push(field ?? 'unknown');
+      }
+      return accepted;
+    });
+    // A mocked section has no geometry to measure. Apply R16's recorded resident
+    // charge at publication, after the real Driver acquired its build peak.
+    const move = () => mosaic.approach(target.x, target.z, 'low', new AbortController().signal,
+      mounted => { if (mounted.has('r16')) ledger.charge('near/r16', r16); }, () => {});
+    const leave = async (id: Board) => {
+      mosaic.areas.delete(id);
+      mosaic.patches.delete(id);
+      driver.leave(id);
+      move();
+      await mosaic.idle();
+    };
+
+    move();
+    await mosaic.idle();
+    await leave('east-s1');
+    target.z = -4860;
+    await leave('east-s2');
+    target.z = -4500;
+    move();
+    await mosaic.idle();
+
+    expect(mosaic.areas.has('east-s3'), `S3 refusals: ${refused.join(', ')}`).toBe(true);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
