@@ -1133,9 +1133,9 @@ export function createEastFar(o: {
       if (dirty) rebuild();
     },
     /** Visible backing only. The subarray in join shares the bridge rim. */
-    streetGrid(row: string) {
+    streetGrid(row: string, includeHidden = false) {
       const entry = held.get(row);
-      return entry?.shown ? entry.streetGrid : undefined;
+      return entry && (entry.shown || includeHidden) ? entry.streetGrid : undefined;
     },
     railGround(row: string, x: number, z: number) {
       const entry = held.get(row);

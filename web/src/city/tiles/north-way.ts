@@ -15,6 +15,7 @@ import { extensions } from '../north-profile-study';
 import { clipZ, mouthZ, bed, directedRoads, mains, gradeCuts, cross, stationBerths, shortTurns } from './north-track';
 import { armourLayout, drawArmourBacking, drawArmourTrack } from './armour-track';
 import { armourPair, armourShuntAt, armourShuntId } from './armour-stock';
+import { northTurnout } from './armour-fan';
 import { armourGeometry, type ArmourOptions } from './armour-draw';
 
 // One indexed draw. The southern suffix is present only while the detailed
@@ -85,7 +86,10 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
       colours.setXYZ(vertices+i,r,g,b);
       // Cool reflected mast light on all yard roofs. Keep adjacent vertices
       // of the same paint together in the existing night update.
-      if(yardRoof && source.attributes.position.getY(i)>3.4) {
+      // Low parked shells share the roof height with full-height side faces.
+      // Keep mast reflection off those sides and cab ends.
+      if(yardRoof && source.attributes.position.getY(i)>3.4 &&
+         source.attributes.normal.getY(i)>.99) {
         const last=lamps.at(-1);
         if(last && last.gain===4 && last.length && last.i+last.length===vertices+i &&
            last.r===r && last.g===g && last.b===b) last.length++;
@@ -118,6 +122,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
     pts.splice(0,pts.findIndex(p=>p[1]>clipZ),[x,clipZ]);
   }
   const tracks = [...roads.values()];
+  if(armour && !armour.pilot)tracks.push(...northTurnout(roads.get('NR')!));
   // Add grade breaks to each crossing of the section. In the pocket all
   // roads use the same height at a given z, including the four frogs.
   const lines = tracks.map(pts=>pts.flatMap(([x,z],i)=>{
@@ -210,7 +215,7 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   if (stock) {
     for(const set of stock.sets) {
       const first=count/3;
-      for(const [i,matrix] of set.matrices.entries()) append(set.cars[i],matrix,false,!armour?.pilot);
+      for(const [i,car] of set.cars.entries()) append(car,set.matrices[i],false,!armour?.pilot);
       yardSets.push({id:set.id,matrices:set.matrices,faces:[first,count/3]});
     }
     for(const part of stock.structure) append(part.geometry,part.matrix,part.light);
@@ -382,6 +387,9 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   }
   g.setIndex(new BufferAttribute(indices.subarray(0,count),1));
   const mesh=new Mesh(g,new MeshLambertMaterial({vertexColors:true,side:DoubleSide}));
+  // The yard can open before Brookwood connects the timetable.
+  const yardBatch = tier==='high' && yardSets.length>1
+    ? new NorthBatches(mesh,{value:0},[],false,yardSets.slice(1)) : undefined;
   let first = prefix * 3, r16 = false, lastX = Infinity, lastZ = Infinity;
   const far = {positions,normals,colours,indices,g,vertices,count};
   let form = 0, revision = -1;
@@ -547,9 +555,9 @@ export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: 
   }
   mesh.name='North Line through track';
   mesh.receiveShadow=true;
-  return {mesh, stations, ribbon, night, updateTerminal, approachDetail, releaseApproach, freightDetail, poseArmour, advanceArmour, yardSets, tier,
+  return {mesh, yardBatch, stations, ribbon, night, updateTerminal, approachDetail, releaseApproach, freightDetail, poseArmour, advanceArmour, yardSets, tier,
     armourMoving: (id:string)=>id===armourShuntId && shunt.moving,
     armourEastbound: (id:string)=>id===armourShuntId && shunt.eastbound,
     stationBerths, bed, mains, clipZ, shortTurns, roads, NorthBatches, setR16(on:boolean){if(on) releaseApproach(); r16=on; submit();},
-    dispose(){releaseApproach();mesh.removeFromParent();mesh.material.dispose();g.dispose();stock?.dispose();}};
+    dispose(){yardBatch?.dispose();releaseApproach();mesh.removeFromParent();mesh.material.dispose();g.dispose();stock?.dispose();}};
 }

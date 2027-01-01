@@ -301,8 +301,9 @@ export class Schedule {
           if (start > day.secs) break;
           if (!runs[si]) continue;
           const elapsed = day.secs - start;
-          if (elapsed > t.duration[pi]) continue;
           const p = t.patterns[pi];
+          if (elapsed > t.duration[pi] ||
+              (p.layoverFrom != null && elapsed === t.duration[pi])) continue;
           const geom = this.paths.get(p.pathId);
           const route = this.routes.get(p.routeId);
           if (!geom || !route) continue;

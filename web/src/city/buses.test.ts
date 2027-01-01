@@ -182,12 +182,14 @@ describe('CityBuses', () => {
     b.dispose();
   });
 
-  it('keeps a followed timetable trip and its selected card across a snap gap for up to three minutes', () => {
+  it('keeps a brief timetable snap gap and allows longer holds only during a road transition', () => {
     const runs: TransportRun[] = [
       { kind: 'ground', cls: 'primary', pts: [[-170, 0], [-70, 0]] },
       { kind: 'ground', cls: 'primary', pts: [[70, 0], [170, 0]] },
     ];
-    const layer = new CityBuses({ runs, groundAt, deckAt, origin: { lon: 0, lat: 0 }, bounds });
+    let changingRoads = false;
+    const layer = new CityBuses({ runs, groundAt, deckAt, origin: { lon: 0, lat: 0 }, bounds,
+      timetableRoadPending: () => changingRoads });
     const id = 'marta:bus:trip:gap';
     const follow = new VehicleFollow();
     follow.start({ kind: 'bus', id, tier: 'scheduled' });
@@ -196,25 +198,46 @@ describe('CityBuses', () => {
       const scheduled = { tier: 'scheduled' as const, source: 'test', asOf: '' };
       layer.update([{ ...sample, at: null, timetable: { nextStop: { value: stop, ...scheduled } },
         position: { ...sample.position, ...scheduled } }],
-        now, undefined, follow.vehicle?.id);
+        now, undefined, id, 0, false, follow.active);
       const drawn = layer.positions.find(bus => bus.id === id);
-      follow.frame(drawn ? { id, x: drawn.x, z: drawn.z, cars: [drawn], hidden: null, tier: drawn.report.position.tier } : null,
+      if (layer.leftMappedRoads(id)) follow.stop('off-road');
+      else follow.frame(drawn ? { id, x: drawn.x, z: drawn.z, cars: [drawn], hidden: null, tier: drawn.report.position.tier } : null,
         bounds, now, false);
       return { drawn, card: drawn ? busCard(drawn.report, now) : null };
     };
 
-    const accepted = update(-110, 0);
+    const accepted = update(-46, 0);
     expect(accepted.card).toContain('>Timetable<');
-    const held = update(0, 30_000, 'Next stop after the gap');
+    const held = update(-44, 300, 'Next stop after the gap');
     expect(held.drawn?.x).toBe(accepted.drawn?.x);
     expect(held.card).toContain('Next stop after the gap');
-    expect(held.card).not.toContain('First stop');
-    expect(update(0, 180_000, 'Later stop').drawn?.x).toBe(accepted.drawn?.x);
+    expect(update(-46, 1_000).drawn).toBeDefined();
     expect(follow.active).toBe(true);
-    expect(update(110, 180_001).drawn?.x).toBeCloseTo(110);
-    expect(follow.lineage).toEqual([id]);
-    expect(update(0, 360_002).card).toBeNull();
-    expect(follow.phase).toBe('lost');
+
+    changingRoads = true;
+    expect(update(0, 10_000).drawn?.x).toBe(accepted.drawn?.x);
+    changingRoads = false;
+    expect(update(0, 10_250).drawn).toBeUndefined();
+    expect(follow.phase).toBe('off-road');
+    expect(follow.ended?.id).toBe(id);
+
+    follow.start({ kind: 'bus', id, tier: 'scheduled' });
+    update(-46, 12_000);
+    expect(update(-44, 14_000).drawn).toBeDefined();
+    expect(update(-44, 14_001).drawn).toBeUndefined();
+    expect(follow.phase).toBe('off-road');
+
+    follow.start({ kind: 'bus', id, tier: 'scheduled' });
+    update(-46, 15_000);
+    expect(update(0, 15_250).drawn).toBeUndefined();
+    expect(follow.phase).toBe('off-road');
+
+    follow.stop();
+    const selected = update(-46, 16_000);
+    const selectedHeld = update(0, 20_000, 'Selected stop after the gap');
+    expect(selectedHeld.drawn?.x).toBe(selected.drawn?.x);
+    expect(selectedHeld.card).toContain('Selected stop after the gap');
+    expect(layer.leftMappedRoads(id)).toBe(false);
     layer.dispose();
   });
 

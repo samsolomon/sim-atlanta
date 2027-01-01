@@ -359,7 +359,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   /** Current live bus fixes from the shared feed, or null off the real present (City shows none). */
   buses?: () => BusState[] | null;
   timetableBuses?: (ms: number, priority: string | undefined,
-    visible: (lon: number, lat: number, prioritized: boolean) => boolean) => BusState[] | null;
+    visible: (lon: number, lat: number, prioritized: boolean) => boolean,
+    geometry?: import('../sched/bay-windows').BayGeometry) => BusState[] | null;
   busObservationNow?: () => number;
   beforeFrame?: (timestamp: number) => void;
   follow?: VehicleFollow;
@@ -623,7 +624,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       updatePlinth(mosaicBase());
       resampleTargetHeight();
       renderer.shadowMap.needsUpdate = true;
-    }, options.signal) : undefined;
+    }, options.signal, () => !!bridge.driver?.waitingForRail) : undefined;
   if (__CITY_STRIP__ && bridge) bridge.paintFailed = () =>
     areaResult('strip-paint', 'Some ground colours couldn’t load.');
   // Brookwood's station model is prepared once at boot; the notice offers no retry for it.
@@ -1459,6 +1460,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   const busStreets = busRuns(vd, !!(grid && vd.terrainTransport));
   const stripBusKit = __CITY_STRIP__ && bridge && await import('./tiles/ground-traffic');
   const flatY = (x: number, z: number) => world.ground(x, z) + 0.2;
+  const awaitingBusRoad = (x: number, z: number) => !!(__CITY_STRIP__ && bridge &&
+    (mosaic?.unmountedAt(x, z) || (!bridge.ready && openingStrip?.contains(x, z))));
   const buses = new CityBuses({
     runs: busStreets,
     // Use the snapped street for the body and both ends of the headlight
@@ -1468,6 +1471,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     origin: manifest.origin,
     bounds: b,
     joinZ: stripBusKit ? stripBusKit.busStreetBounds.seamZ : undefined,
+    timetableRoadPending: awaitingBusRoad,
   });
   const removeBusRoads = new WeakMap<SeamArea, () => void>();
   const busBounds = { ...b };
@@ -2113,6 +2117,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     ? new (__CITY_STRIP__ && bridge ? bridge.driverClass({
       pending: () => mosaic.pendingTarget,
       following: () => !!options.follow?.active,
+      failed: id => mosaic.hasFailed(id),
+      requestable: id => mosaic.canRequestRow(id),
+      waitingForRail: () => mayUnmountGround('r16') && !canHandOverR16(true),
       ready: id => !!eastFar?.rows.includes(id),
       unavailable: id => !!eastFar?.unavailable?.(id),
       retry: () => mosaic.rerun(),
@@ -2161,7 +2168,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const boards = [...square.eastRows, 'r16' as const, 'summerhill-north' as const].map(id => ({ id, bounds: square.boardBounds[id] }));
       return { orbitM, shares: square.screenShares(camera, own.y, boards, orbitM * 2.5 + 1000) };
     } : undefined,
-    canUnmount: id => !perfOverrides.streamHold && !!placeholder && [...placeholder.ids].includes(id),
+    canUnmount: id => mayUnmountGround(id) &&
+      (!__CITY_STRIP__ || !bridge || id !== 'r16' || canHandOverR16(true)),
     // Low takes &eastcap and &eastfree under ?perf too, for the phone's A/B (docs/plans/row-seams.md).
     // A spread after the fields above, so it auto-merges with the residency work on east-large.
     ...(low ? { eastCap: perfOverrides.eastCap ?? (mosaic.east ? lowEastRows : 1), eastFree: perfOverrides.eastFree } : {}),
@@ -2193,6 +2201,18 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }) : undefined;
   if (eastFar) scene.add(eastFar.group);
   if (mosaic && eastFar) mosaic.ensureWest = eastFar.ensureWest;
+  function mayUnmountGround(id: string) {
+    return !perfOverrides.streamHold && !!placeholder && [...placeholder.ids].includes(id);
+  }
+  function r16Backing(includeHidden = false) {
+    return eastFar?.streetGrid('r16',includeHidden)?.groundAt;
+  }
+  function canHandOverR16(includeHidden = false) {
+    const ground = r16Backing(includeHidden);
+    if (northLine && !northLine.canUnmountR16(!!ground)) return false;
+    const nsReady = bridge?.way && (bridge.way.ribbon || (!low && bridge.runtime.packed));
+    return !brookwood || brookwood.canUnmountNorthRail(nsReady ? ground : undefined);
+  }
   /** Undo a white-floor board's mount (its dispose runs the seam and rail undo paths). */
   function unmountArea(id: string, inView: boolean) {
     const area = mosaic?.patches.get(id as never);
@@ -2209,6 +2229,18 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         placeholder?.reveal(id);
         stream?.cancel(id);
         return;
+      }
+      if (__CITY_STRIP__ && bridge && id === 'r16') {
+        const ready = !!bridge.way && (bridge.way.ribbon || (!low && bridge.runtime.packed));
+        const ground = ready ? r16Backing() : undefined;
+        if (!canHandOverR16()) {
+          eastFar?.uncover(id);
+          placeholder?.reveal(id);
+          stream?.cancel(id);
+          return;
+        }
+        // Publish the painted rail before dispose drops the detailed profiles.
+        brookwood?.setStripRail(ready,ground);
       }
       const i = scenery.indexOf(area.group);
       if (i >= 0) scenery.splice(i, 1);
@@ -3302,7 +3334,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const [x, z] = project(lon, lat);
     if (prioritized && (mosaic?.unmountedAt(x, z) || openingStrip?.contains(x, z))) return true;
     if (!buses.coversTimetablePoint(x, z)) return false;
-    if (prioritized) return true;
+    // Bay ownership needs the surrounding timetable traffic even off camera.
+    if (prioritized || buses.nearTimetableBays(x, z)) return true;
     // Include the snap allowance, nearby shadows, and differences between orbit and road height.
     timetableReach.center.set(x, targetY(x, z), z);
     return trafficView.intersectsSphere(timetableReach);
@@ -3557,7 +3590,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       if (__CITY_STRIP__ && bridge) buses.view = trafficView;
     }
     if (sampleBuses) {
-      timetableFixes = options.timetableBuses!(sceneTime, busPriority, visibleTimetableBus);
+      timetableFixes = options.timetableBuses!(sceneTime, busPriority, visibleTimetableBus, stripBusKit ? buses.bayGeometry : undefined);
       nextBusSample = ts + busSampleMs;
       busSamplePriority = busPriority;
     } else if (!timetableFleet) {
@@ -3573,7 +3606,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     // Cars yield to both fleets when their combined draw would exceed the street room.
     buses.triangleLimit = timetableFleet ? streetBudget?.lowStreetTriangles() ?? Infinity : Infinity;
     buses.update(busFixes, ts, timetableFleet ? undefined : options.busObservationNow?.(), busPriority,
-      timetableFleet && !clockJump ? busSampleMs : 0, timetableFleet && !sampleBuses);
+      timetableFleet && !clockJump ? busSampleMs : 0, timetableFleet && !sampleBuses, busFollow?.kind === 'bus');
     streetBusTriangles = buses.drawnTriangles();
     const states = options.trains(__CITY_STRIP__ && options.terminalTurnbacks ? citySupplement : undefined);
     // The followed vehicle, else the selected one (main.ts): its cars x-ray wherever hidden.
@@ -3626,12 +3659,12 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     let waitForBus = false;
     if (followed?.kind === 'bus' && !fix) {
       const report = busFixes?.find(bus => bus.id === followed.id);
-      if (report) {
+      if (report && buses.leftMappedRoads(report.id)) {
+        options.follow!.stop('off-road');
+      } else if (report) {
         const known = buses.waitingForRoad(report.id);
         const [x, z] = project(report.position.value.lon, report.position.value.lat);
-        const awaitingArea = __CITY_STRIP__ && bridge &&
-          (mosaic?.unmountedAt(x, z) || (!bridge.ready && openingStrip?.contains(x, z)));
-        const road = known ?? (awaitingArea ? { x, z } : undefined);
+        const road = known ?? (awaitingBusRoad(x, z) ? { x, z } : undefined);
         if (road) {
           if (busRoadWait?.id !== report.id) busRoadWait = { id: report.id, since: followWall };
           if (followWall-busRoadWait.since < 20_000) {
@@ -3780,7 +3813,10 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const pxPerMetre = container.clientHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     if (__CITY_STRIP__ && bridge?.way) {
       const owner = options.follow?.vehicle ?? picked;
-      northLine?.getBatches()?.finish(camera, trafficView, pxPerMetre, owner?.kind === 'train' ? owner.id : undefined);
+      const connected=northLine?.getBatches();
+      if (!connected) bridge.way.yardBatch?.begin();
+      (connected ?? bridge.way.yardBatch)?.finish(camera, trafficView, pxPerMetre,
+        owner?.kind === 'train' ? owner.id : undefined, atm.dark);
     }
     traffic?.update(sceneTime, atm.dark, trafficView, camera.position, pxPerMetre);
     arterials?.update(sceneTime, atm.dark, trafficView, camera.position, pxPerMetre);

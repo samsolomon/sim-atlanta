@@ -11,7 +11,7 @@ import { atmosphere, type Atmosphere, type AtmosphereOverride } from './core/atm
 import type { ShellOptions, View } from './ui/shell-api';
 import { createShellNext } from './ui/next/shell';
 import { ARMOUR_YARD, lonLatToScene, sceneToLonLat } from './core/places';
-import { sliceInput } from './core/slice';
+import { nextFrame, runBudgeted, sliceInput } from './core/slice';
 import { formatCityCamera, mapMetresPerPixel, mapZoomForScale, parseCityCamera } from './core/camera';
 import { stationCard, stationLabel, place as stationName, allStopsHTML, armourYardCard, busCard, chip, cityFreightCard, crossingCard, freightCard, pendingTurnbackCard, trainCard, turnbackWaitingCard } from './map/card';
 import { followStatusHTML } from './map/follow-line';
@@ -139,6 +139,7 @@ function updateFollowPanel() {
       : !clock.isRealTime() ? 'Follow ended · the clock moved off the present'
       : buses.current().some(bus => bus.id === selectedBus) ? 'Follow ended · bus no longer shown' : 'Follow ended · bus stopped reporting',
     outside: `Follow ended · ${noun} left the board`,
+    'off-road': 'Follow ended · the bus left the mapped bus roads',
   }[follow.phase];
   const text = reduced && follow.active ? [note, 'Camera stays still until you recenter.'].filter(Boolean).join(' · ') : note;
   const html = followStatusHTML(text, follow, {
@@ -147,7 +148,7 @@ function updateFollowPanel() {
   });
   if (lastStatusHTML !== html) followStatus.innerHTML = lastStatusHTML = html;
   followStatus.hidden = !text;
-  followAction.hidden = !!busUnavailable || follow.phase === 'lost' || follow.phase === 'outside';
+  followAction.hidden = !!busUnavailable || follow.phase === 'lost' || follow.phase === 'outside' || follow.phase === 'off-road';
   // Before City has drawn the vehicle (Follow in 3D, City still loading), the follow is pending.
   const action = pendingFollow ? 'Opening City…' : followLabel('city', follow.active, true)!;
   if (followAction.textContent !== action) followAction.textContent = action;
@@ -495,10 +496,15 @@ const buses = new LiveBuses();
 let busTimetable: BusTimetable | undefined;
 let busTimetableLoad: Promise<void> | undefined;
 let busTimetableRetryAt = 0;
-function loadBusTimetable() {
+function loadBusTimetable(onReady: () => void) {
   if (busTimetable || busTimetableLoad || performance.now() < busTimetableRetryAt) return;
   busTimetableLoad = Promise.all([import('./sched/buses'), get<BusTimetablePack>('bus-timetable.json')])
-    .then(([{ BusTimetable }, pack]) => { busTimetable = new BusTimetable(pack); })
+    .then(([{ BusTimetable }, pack]) => {
+      busTimetable = new BusTimetable(pack, work => {
+        void nextFrame().then(() => runBudgeted(work, { budgetMs: () => 6, nextFrame }));
+      });
+      onReady();
+    })
     .catch(() => { busTimetableRetryAt = performance.now() + 30_000; })
     .finally(() => { busTimetableLoad = undefined; });
 }
@@ -868,9 +874,11 @@ async function openCity() {
       stormExpired: () => sceneConditions.storm === undefined && override?.storm === undefined && !weatherFresh(shell.weather()),
       // The Map's bus poll keeps running under City; City only reads the shared fixes.
       buses: () => clock.isRealTime() && !buses.timetableFallback() ? buses.current() : null,
-      timetableBuses: (ms, priority, visible) => {
-        loadBusTimetable();
-        return busTimetable?.at(new Date(ms), priority, visible) ?? null;
+      timetableBuses: (ms, priority, visible, geometry) => {
+        loadBusTimetable(() => {
+          if (geometry) busTimetable?.prepareBays(clock.now(), geometry, abort.signal);
+        });
+        return busTimetable?.at(new Date(ms), priority, visible, geometry, abort.signal) ?? null;
       },
       busObservationNow: () => buses.observationNow(),
       follow,

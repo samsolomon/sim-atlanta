@@ -381,7 +381,7 @@ export function* createNorthLineSteps(
       through=way;
       cuts = nextCuts;
       board = [planes.get(lines[0])![0], ...cuts.edges, new THREE.Plane(new THREE.Vector3(0,1,0),1e6)];
-      batches=new way.NorthBatches(way.mesh,darkness,board,way.tier==='low');
+      batches=way.yardBatch?.connectBoard(board) ?? new way.NorthBatches(way.mesh,darkness,board,way.tier==='low');
       way.setR16(mounted);
       for (const track of tracks.flat()) {
         const { line } = track;
@@ -615,7 +615,7 @@ export function* createNorthLineSteps(
         (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
       });
     }
-    batches?.dispose();
+    if (batches !== through?.yardBatch) batches?.dispose();
     for (const proxy of proxies.values()) proxy.dispose();
     proxies.clear();
     prewarm.removeFromParent();
@@ -647,6 +647,10 @@ export function* createNorthLineSteps(
   }
   const api = Object.assign(update, { branchCuts: () => cuts, getBatches: () => batches, turnbacks: (days: TurnbackDay[]) => turnback?.sample(days), connect,
     ...(__CITY_STRIP__ || import.meta.env.MODE === 'test' ? { prepareConnection, cabBeyondStation } : {}),
+    canUnmountR16(painted: boolean) {
+      return (painted && !!through) || !shown().some(car => car.visible &&
+        car.position.z - Math.abs(Math.cos(car.rotation.y)) * CAR_LENGTH / 2 < -5700);
+    },
     extend, prepareExtension, retract, bounds: planes.size ? bounds : null, cars: shown, dispose, lights: null as PoolSink | null, mouth });
   return api;
 }

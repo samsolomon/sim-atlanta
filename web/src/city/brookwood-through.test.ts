@@ -66,8 +66,11 @@ describe.each([false,true])('Norcross through service (low=%s)', low => {
             model.setStripRail(false);
             model.update([train],0);
             expect(leadFirst(model.cars.children).length).toBeLessThan(9);
+            expect(model.canUnmountNorthRail()).toBe(false);
+            const backing = () => -67;
+            expect(model.canUnmountNorthRail(backing)).toBe(true);
+            model.setStripRail(true, backing);
             model.unmountNorthRail();
-            model.setStripRail(true, () => -67);
             model.update([train],0);
             expect(leadFirst(model.cars.children)).toHaveLength(9);
             model.mountNorthRail(() => -67, () => tracks[0].railheadAt(0));
@@ -112,10 +115,15 @@ describe.each([false,true])('Norcross through service (low=%s)', low => {
             // Follow samples two metres above the trucks. A change of pitch
             // moves that point slightly, while the route centre stays fixed.
             const lead = model.freightPoses.children[0].position.clone();
+            expect(model.canUnmountNorthRail()).toBe(false);
+            const backing = () => -67;
+            expect(model.canUnmountNorthRail(backing)).toBe(true);
+            model.setStripRail(true, backing);
             model.unmountNorthRail();
             model.updateFreight(time);
             const swapped = leadFirst(model.freightPoses.children);
             expect(swapped).toHaveLength(plan.units.length);
+            expect(swapped.every(c => c.shown === undefined)).toBe(true);
             expect(model.freightPoses.children[0].position.z).toBe(lead.z);
             expect(model.freightPoses.children[0].position.x).toBe(lead.x);
             expect(Math.abs(swapped[0].z-cars[0].z)).toBeLessThan(.2);
