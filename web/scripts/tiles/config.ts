@@ -89,8 +89,8 @@ export default defineConfig(env=>{
       }
       if(entry.shown)rebuild();
     });`);
-        replace("const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing));",
-          "const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && preparing)) ?? wanted.find(id=>!failed.has(id)&&refine(id,view,FAR.orbitM));");
+        const nextRow = "const row = wanted.find(id => !held.has(id) && !failed.has(id) && !(id === 'r16' && (preparing || waitR16)))";
+        replace(nextRow + ";", nextRow + " ?? wanted.find(id=>!failed.has(id)&&refine(id,view,FAR.orbitM));");
         replace('    group.add(land, masses);','    observePrograms(land); observePrograms(masses); group.add(land, masses);');
         replace('held.clear();','for(const row of held.keys())forgetDetail(row); held.clear();');
         replace('held.delete(row);','held.delete(row); forgetDetail(row);');
