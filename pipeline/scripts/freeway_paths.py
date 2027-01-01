@@ -4,13 +4,18 @@ import json
 from math import dist
 from pathlib import Path
 
-from shapely import LineString, box
+from shapely import LineString, Point, box
 
 ROOT = Path(__file__).resolve().parents[2]
 TILES = ROOT / 'web/src/city/tiles'
-# Through lanes only. Northbound GA 400 takes lane 4 of I-85 at the fork.
-ROUTES = [('GA 400', '369529892/4', '90113474/1'), ('GA 400', '678209707/1', '38982156/4'),
-          ('I-85', '369529892/1', '1416316128/1'), ('I-85', '119686441/1', '38982156/1')]
+# The five lanes each way that downtown's highway cars carry on in, lane 0 on the driver's left. The two on the
+# right are GA 400's. Outbound lane 3 may take either road and takes GA 400 here.
+ROUTES = [*(('I-85', f'369529892/{k}', f'1416316128/{k}') for k in range(3)),
+          *(('GA 400', f'369529892/{k}', f'90113474/{k-3}') for k in (3, 4)),
+          *(('I-85', f'119686441/{k}', f'38982156/{end}') for k, end in ((0, 0), (1, 1), (3, 2))),
+          *(('GA 400', f'678209707/{k}', f'38982156/{k+3}') for k in (0, 1))]
+EASE = 30          # metres on each side of a join over which a car moves across
+TOLERANCE = .02    # metres a dropped point may lie off the line through its neighbours, sideways or in height
 
 
 def viaduct(lane):
@@ -40,32 +45,59 @@ def viaduct(lane):
     return [[round(x, 2), round(z, 2), round(tread(x, z), 3)] for x, z in part.coords]
 
 
+def eased(before, after):
+    """Meet halfway where the number of lanes changes, each side moving over its nearest metres like a lane change."""
+    gap = [b-a for a, b in zip(before[-1], after[0])]
+
+    def moved(pts, way):
+        line = LineString([(x, z, y) for x, z, y in pts])
+        cut = min(EASE, line.length)
+        steps = [cut*i/10 for i in range(11)]
+        kept = [(at, p) for p in line.coords if (at := line.project(Point(p))) > cut]
+        out = [[v + way*g/2*(1-3*(s/cut)**2+2*(s/cut)**3) for v, g in zip(line.interpolate(s).coords[0], gap)] for s in steps]
+        return out+[list(p) for _, p in kept]
+    return moved(before[::-1], 1)[::-1], moved(after, -1)[1:]
+
+
+def thin(pts):
+    """Drop the points a straight line between two others already passes."""
+    (ax, az, ay), (bx, bz, by) = pts[0], pts[-1]
+    dx, dz, span = bx-ax, bz-az, dist((ax, az), (bx, bz))
+    worst, at = 0, None
+    for i, (x, z, y) in enumerate(pts[1:-1], 1):
+        t = ((x-ax)*dx+(z-az)*dz)/span**2
+        off = max(abs((x-ax)*dz-(z-az)*dx)/span, abs(ay+t*(by-ay)-y))
+        if off > worst:
+            worst, at = off, i
+    return [pts[0], pts[-1]] if worst <= TOLERANCE else thin(pts[:at+1])[:-1]+thin(pts[at:])
+
+
 def path(chain):
     pts = []
     for lane in chain:
         part = [[x, z, round(y-323.8, 3)] for x, z, y in lane['points']]
         if pts:
-            if dist(pts[-1][:2], part[0][:2]) > 2.2 or abs(pts[-1][2]-part[0][2]) > .3:
+            if dist(pts[-1][:2], part[0][:2]) > 2.8 or abs(pts[-1][2]-part[0][2]) > .3:
                 raise ValueError(f"Broken join at {lane['id']}")
-            # Smooth half-lane shifts across the adjacent segments.
-            pts[-1] = [round((a+b)/2, 3) for a, b in zip(pts[-1], part.pop(0))]
+            pts, part = eased(pts, part)
         pts.extend(part)
-    inbound = chain[0]['way'] == 369529892
-    if inbound:
+    outbound = chain[0]['way'] == 369529892
+    if outbound:
         pts.reverse()
-    tail = viaduct(chain[0] if inbound else chain[-1])
-    if inbound:
+    tail = viaduct(chain[0] if outbound else chain[-1])
+    if outbound:
         tail.reverse()
     if dist(pts[-1], tail[0]) > 6:
         raise ValueError('East S1 seam moved')
     pts.extend(tail)
     # Overrun the outside edge so even the rear bumper crosses the clip plane.
-    heading = chain[-1]['stopsHeading'] if inbound else chain[0]['startsHeading']
-    scale = 16 if inbound else -16
+    heading = chain[-1]['stopsHeading'] if outbound else chain[0]['startsHeading']
+    scale = 16 if outbound else -16
     pts.insert(0, [round(x + d*scale, 3) for x, d in zip(pts[0], heading, strict=True)])
-    if inbound:
+    if outbound:
         pts.reverse()
-    return pts
+    # The far ends are straight, so thinning keeps the overrun.
+    return thin([[round(v, 3) for v in p] for p in pts])
 
 
 def export(source):

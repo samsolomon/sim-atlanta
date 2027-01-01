@@ -621,7 +621,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       // when the detailed row yields its ticket to the strip.
       if (bridge.way && (bridge.way.ribbon || (!low && bridge.runtime.packed))) void eastFar?.ensureWest();
       if (bridge.streets.midtown) void extendMidtownArterials([],true);
-      if (bridge.streets.connector) extendConnectorTraffic();
+      if (through) extendConnectorTraffic();
       if (bridge.way) northLine?.connect(bridge.way,!!mosaic?.areas.has('r16'),options.stopDistances);
       updatePlinth(mosaicBase());
       resampleTargetHeight();
@@ -1509,7 +1509,20 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         roadHeight: roadOnSlab(grid!.manifest, cityRoadHeight(vd, terrain.groundAt, transport?.deckAt, !!cut)) }
     : undefined;
   if (trafficOptions) await inTasks(fleetSteps('connector', quality));
-  let traffic = trafficOptions && new ConnectorTraffic(__CITY_STRIP__ && bridge ? { ...trafficOptions, street: bridge.streets.connector } : trafficOptions);
+  // High camera builds: highway cars that carry on past x 1820 into the strip (#1484).
+  let through: import('./tiles/freeway-traffic').ThroughFleet | undefined;
+  const pastDowntown: import('./tiles/freeway-traffic').Drawn = { viaduct: () => false, strip: () => !!(bridge?.ready && bridge.runtime.atlas?.road), west: () => false, westBoard: () => false, westHeight: () => null };
+  if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ &&
+      bridge && trafficOptions && !low && query.get('freewayTraffic') === '1') {
+    const [{ throughFleet }, { westDeckHeight }] = await Promise.all([import('./tiles/freeway-traffic'), import('./i85-west')]);
+    // R16's far form while its board is out, and the board itself until this layer is rebuilt with it.
+    pastDowntown.westHeight = (x, z, road) => {
+      const board = mosaic?.patches.get('r16')?.connectorBoard;
+      return board ? board.roadHeight(x, z, road) : westDeckHeight(x, z);
+    };
+    through = await inTasks(throughFleet(pastDowntown));
+  }
+  let traffic = trafficOptions && new ConnectorTraffic(through ? { ...trafficOptions, through } : trafficOptions);
   /** Set when an area mounts: ground and joins may change, so cached car heights refresh next frame. */
   let trafficHeightsStale = false;
   const trafficRejoin = new LatestBuild();
@@ -1570,9 +1583,13 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     const clippingPlanes = edges.map(p => p.clone());
     const neighbors = [east, north, ...(mosaic?.patches.values() ?? [])].flatMap(a => a ? [a.connectorBoard] : []);
     const options = { ...trafficOptions, neighbors, clippingPlanes,
-      ...(__CITY_STRIP__ && bridge?.ready ? { street: bridge.streets.connector } : {}) };
+      ...(through ? { through } : {}) };
     yield* fleetSteps('connector', quality);
     const routes = yield* ConnectorTraffic.routeSteps(options);
+    if (through) {
+      yield 'through lanes';
+      through.on([trafficOptions, ...neighbors].map(board => board.city.bounds));
+    }
     yield 'connector layer';
     if (eastController.signal.aborted) return;
     fitTrafficPlanes(clippingPlanes);
@@ -1726,23 +1743,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     if (quality === 'low') bridge.streets.midtown.triangleLimit =
       () => bridge.runtime.selection.lowStreetCarTriangles(streetBusTriangles);
     else bridge.streets.midtown.headsChanged = courses => bridge.runtime.excludeTrafficHeads(controlledSpots(courses));
-  }
-  if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ &&
-      bridge && quality === 'high' && query.get('freewayTraffic') === '1') {
-    const { freewayPlan, shareMainlines } = await import('./tiles/freeway-traffic');
-    const freeway = freewayPlan({
-      target: () => controls.target,
-      revision: () => bridge.streetHeight.revision,
-      height: (x,z) => bridge.streetHeight.at(x,z,'ground'),
-    }, (x,z) => {
-      if (z >= bridge.mask[3]) return !!(mosaic?.areas.has('east-s1') || eastFar?.shows('east-s1'));
-      for (const {bounds:b} of bridge.runtime.railAreas.values())
-        if (x>=b.minX && x<=b.maxX && z>=b.minZ && z<=b.maxZ) return true;
-      return false;
-    });
-    if (bridge.streets.midtown) Object.assign(bridge.streets,shareMainlines(bridge.streets.midtown,freeway,
-      () => !!midtownArterials?.drawsMainlines(freeway)));
-    else bridge.streets.connector = freeway;
   }
   controls.enableDamping = true;
   controls.dampingFactor = DAMPING_PER_60HZ_FRAME;
@@ -2205,6 +2205,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }) : undefined;
   if (eastFar) scene.add(eastFar.group);
   if (mosaic && eastFar) mosaic.ensureWest = eastFar.ensureWest;
+  pastDowntown.westBoard = () => !!mosaic?.areas.has('r16');
+  pastDowntown.west = () => !!(mosaic?.areas.has('r16') || eastFar?.shows('r16'));
+  pastDowntown.viaduct = () => !!(mosaic?.areas.has('east-s1') || eastFar?.shows('east-s1'));
   function mayUnmountGround(id: string) {
     return !perfOverrides.streamHold && !!placeholder && [...placeholder.ids].includes(id);
   }
@@ -2660,7 +2663,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // to the canvas. They describe coverage inside the scene, never page transparency.
   const grade = new ShaderPass(gradeShader({
     output: !outputPass, after: glass?.gradeHook,
-    opaque: __CITY_STRIP__ && !!bridge?.streets.connector?.through,
+    opaque: __CITY_STRIP__ && !!through,
   }));
   // ShaderPass clones its uniforms; the glass hook's must stay the live objects CityGlass updates.
   if (glass) Object.assign(grade.uniforms, glass.gradeHook.uniforms);

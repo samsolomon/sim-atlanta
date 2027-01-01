@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { listenForTap, pickGround, pickVehicle } from './pick';
+import { listenForTap, pickGround, pickVehicle, type VehicleSelection } from './pick';
 
 const camera = new THREE.PerspectiveCamera(45, 1, 1, 1000);
 camera.position.set(0, 100, 0);
@@ -107,4 +107,10 @@ it('preserves drag and pinch gestures, including a drag that returns to its star
   send('pointerdown', 1, 4);
   send('pointerup', 1, 4);
   expect(taps).toEqual([6]);
+});
+
+it('offers no road car for a card or Follow, so none can be lost where a highway car fades', () => {
+  // Every kind a click can select. Adding road cars here means saying what their card does at a faded edge.
+  const kinds: Record<VehicleSelection['kind'], true> = { train: true, bus: true, freight: true, yard: true };
+  expect(Object.keys(kinds)).toEqual(['train', 'bus', 'freight', 'yard']);
 });
