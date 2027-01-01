@@ -75,11 +75,14 @@ count the shadow pass, so it read 217 throughout (#1654).
 - **Evening** (Low, 18:00 at 30×, 16 s after R16): R97 69.7 fps, worst 67 ms at 33.5 to
   33.6 °C; R96 65.8 fps, worst 78 ms at 33.6 °C.
 
-**Desktop context loss** (frozen production build, Low, forced loss and restore): both
-clocks restore in 64 to 69 ms and the scene returns on the first restored frame; at
-18:00 the zero-sun gate allows the first shadow map after the restore and then
-suppresses later ones, and the first daylight frame after a clock jump draws a fresh map
-before colour.
+**Desktop context loss** (frozen production build at West, forced loss and restore, Low
+and High at 17:30 and 18:00): all four cases restore with no black recovery frame and no
+missing daylight shadow in the first 12 frames. While the context is lost the page shows
+the pale blank map behind the UI. At 18:00 the zero-sun gate allows the first shadow map
+after the restore, suppresses later ones, and refreshes the map before colour when the sun
+returns to positive. Low restored in 64 to 69 ms. High logged WebGL old-context deletion
+INVALID_OPERATION warnings in the console; there were no JavaScript exceptions and no
+failed requests.
 
 **Pixels.** #1651 against its merge base `c30e202ff`: eight matched pairs (Low and High
 at 17:30, sunset, 18:00 and 23:00) had zero differing RGBA8 pixels of 1,296,000. The
@@ -90,8 +93,9 @@ on Low and 84 ms on High against 100 and 133 ms before.
 
 1. **High sun-up is over 220 in one frame** (224 at 17:30). The fix is #1658, measured
    at 211, 211, 211 on the desktop; it ships in R98.
-2. **High context loss is not measured.** The probe could not induce a loss from the strip
-   opening and is queued at the exact West pose; only Low is checked.
+2. **High logs WebGL old-context deletion warnings after a forced context loss.** Restore
+   works (above), but the INVALID_OPERATION messages are not yet explained; the desktop
+   check is forced loss only, not a real GPU reset or a phone.
 3. **Every phone row is a single run** on one A16 at 30 to 34 °C. West is the only row
    slower than R96 (+1.228 s, one pair). Downtown's worst gap, 666.7 ms, is now the longest
    freeze left and is far from the 300 ms goal; the Downtown warm-up (#1657, #1645) is next.
