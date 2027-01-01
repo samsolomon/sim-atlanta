@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { runSync, type Build } from '../core/slice';
 import { BusTimetable, type BusTimetablePack } from './buses';
 import { busCard } from '../map/card';
 
@@ -77,6 +78,36 @@ it('hands off the inferred terminal layover at an exclusive end', () => {
   expect(owners(end + 1)).toEqual([second]);
   // Priority bypasses the display window. The expired trip itself must be gone.
   expect(table.at(new Date(end), first, undefined, geometry).map(bus => bus.id)).toEqual([second]);
+});
+
+it('keeps published buses visible while the requested service day is prepared', () => {
+  const fixture = structuredClone(pack);
+  const service = fixture.timetable.timetables[0];
+  service.patterns[0].layoverFrom = 140;
+  service.trips.push([0, 0, 25 * 3600 + 60, '']);
+  const work: Build<void>[] = [];
+  const table = new BusTimetable(fixture, job => work.push(job));
+  const geometry = {
+    pose: (_lon: number, _lat: number, _heading: number, standing: boolean) =>
+      standing ? { x: 0, z: 0, a: 0 } : null,
+    overlaps: () => true,
+  };
+  const owners = (day: string, priority?: string) =>
+    table.at(new Date(`2027-01-${day}T01:02:30-05:00`), priority, undefined, geometry).map(bus => bus.id);
+  const first = 'marta:bus:trip:0-90000-20261231';
+  const published = 'marta:bus:trip:0-90060-20261231';
+  expect(owners('01', first)).toEqual([published]);
+  expect(owners('01')).toEqual([published]);
+  expect(work).toHaveLength(1);
+  runSync(work.shift()!);
+  expect(owners('01')).toEqual([first, published]);
+
+  // Start a new service day, then scrub back before publishing its plan.
+  expect(owners('02')).toEqual(['marta:bus:trip:0-90060-20270101']);
+  expect(owners('01')).toEqual([first, published]);
+  runSync(work.shift()!);
+  expect(owners('01')).toEqual([first, published]);
+  expect(work).toHaveLength(0);
 });
 
 it('filters before building bus reports using the drawn bay and the priority trip', () => {

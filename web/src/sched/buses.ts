@@ -1,6 +1,7 @@
+import { runSync } from '../core/slice';
 import type { BusState, Pattern, RoutesFile, TimetableFile } from '../model/types';
 import { Schedule } from './engine';
-import { BayWindows, type BayGeometry } from './bay-windows';
+import { BayWindows, type BayGeometry, type RunBayWork } from './bay-windows';
 import { serviceDays } from './time';
 
 type Calls = Pick<Pattern, 'stops' | 'dist'>;
@@ -20,7 +21,7 @@ export class BusTimetable {
   private readonly timetables: TimetableFile['timetables'];
   private bayWindows?: BayWindows;
 
-  constructor(pack: BusTimetablePack) {
+  constructor(pack: BusTimetablePack, private readonly runBayWork: RunBayWork = runSync) {
     const timetables = this.timetables = pack.timetable.timetables.map(table => ({
       ...table,
       patterns: table.patterns.map(({ calls, dep, ...p }) => {
@@ -48,13 +49,14 @@ export class BusTimetable {
     }));
     let day: ReturnType<typeof serviceDays>[0] | undefined;
     for (const trip of trips) {
-      if (geometry && trip.inferredLayover && busId(trip.id) !== priority) {
+      if (geometry && trip.inferredLayover) {
         day ??= serviceDays(date, this.timetables[0].timezone)[0];
         this.bayWindows ??= new BayWindows(this.schedule, this.timetables,
-          [...this.schedule.stops.values()].filter(stop => isBay(stop.name)), geometry);
+          [...this.schedule.stops.values()].filter(stop => isBay(stop.name)), geometry, this.runBayWork);
         // Pick the uninterrupted part of the inferred wait from all service,
         // including buses the caller's view filter omitted.
-        if (!this.bayWindows.shows(day, trip.id, geometry)) continue;
+        if (!this.bayWindows.ready(day) ||
+            (busId(trip.id) !== priority && !this.bayWindows.shows(day, trip.id))) continue;
       }
       const { tier, source, asOf } = trip.s;
       const stop = trip.scheduledStop && this.schedule.stops.get(trip.scheduledStop);

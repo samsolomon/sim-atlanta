@@ -11,7 +11,7 @@ import { atmosphere, type Atmosphere, type AtmosphereOverride } from './core/atm
 import type { ShellOptions, View } from './ui/shell-api';
 import { createShellNext } from './ui/next/shell';
 import { ARMOUR_YARD, lonLatToScene, sceneToLonLat } from './core/places';
-import { sliceInput } from './core/slice';
+import { nextFrame, runBudgeted, sliceInput } from './core/slice';
 import { formatCityCamera, mapMetresPerPixel, mapZoomForScale, parseCityCamera } from './core/camera';
 import { stationCard, stationLabel, place as stationName, allStopsHTML, armourYardCard, busCard, chip, cityFreightCard, crossingCard, freightCard, pendingTurnbackCard, trainCard, turnbackWaitingCard } from './map/card';
 import { followStatusHTML } from './map/follow-line';
@@ -498,7 +498,11 @@ let busTimetableRetryAt = 0;
 function loadBusTimetable() {
   if (busTimetable || busTimetableLoad || performance.now() < busTimetableRetryAt) return;
   busTimetableLoad = Promise.all([import('./sched/buses'), get<BusTimetablePack>('bus-timetable.json')])
-    .then(([{ BusTimetable }, pack]) => { busTimetable = new BusTimetable(pack); })
+    .then(([{ BusTimetable }, pack]) => {
+      busTimetable = new BusTimetable(pack, work => {
+        void nextFrame().then(() => runBudgeted(work, { budgetMs: () => 3, nextFrame }));
+      });
+    })
     .catch(() => { busTimetableRetryAt = performance.now() + 30_000; })
     .finally(() => { busTimetableLoad = undefined; });
 }
