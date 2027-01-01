@@ -82,6 +82,7 @@ import { holiday, setHoliday } from './holiday-lights';
 import type { TrafficData } from '../vignette/traffic';
 import { tiltShiftShader } from '../vignette/tiltshift';
 import { Rain } from '../vignette/weather';
+import { gateSunShadows } from './sun-shadow-gate';
 import { createLightning } from './lightning';
 import { Bolt } from './lightning-bolt';
 import { PAL, World, turnerGarageId, type Alignment, type VData } from '../vignette/world';
@@ -1725,6 +1726,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   // ---- camera ---------------------------------------------------------------------------
   const drive = underpassDrive(query, vd);
   const camera = new THREE.PerspectiveCamera(drive ? 66 : 22, 1, drive ? 0.18 : 20, midtown ? 40000 : 20000);
+  gateSunShadows(renderer.shadowMap, sun, camera, () => perf.shadowUpdate());
   if (__CITY_STRIP__ && bridge) bridge.runtime.treeView = {
     camera, changed: () => { renderer.shadowMap.needsUpdate = true; },
   };
@@ -3960,8 +3962,6 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     renderer.info.reset();
     const renderStart = performance.now();
     const programsBefore = firstFrame ? 0 : renderer.info.programs?.length ?? 0;
-    // Count only redraws that render: with shadows off, needsUpdate is set but no pass runs.
-    if (renderer.shadowMap.enabled && renderer.shadowMap.needsUpdate) perf.shadowUpdate();
     whiteModel?.before();
     // The backings go with the composer's frame: no composer, or no grade, means CSS blurs.
     const composed = !perfOverrides.postOff && !whiteModel?.holding && !warmBeforeColour;
