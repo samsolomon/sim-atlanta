@@ -9,7 +9,8 @@ import { cityRoadHeight } from './road-height';
 import { streetcarTraffic } from './streetcar-traffic';
 
 const origin={lon:-84.3916,lat:33.7539};
-const rf={paths:[{id:'tram',routeId:'marta:route:STREETCAR',coords:[...sceneToLonLat(origin,0,0),...sceneToLonLat(origin,300,0)],cum:[0,300]}]} as unknown as RoutesFile;
+const route=(length:number)=>({paths:[{id:'tram',routeId:'marta:route:STREETCAR',coords:[...sceneToLonLat(origin,0,0),...sceneToLonLat(origin,length,0)],cum:[0,length]}]} as unknown as RoutesFile);
+const rf=route(300);
 const state=(s=60)=>({id:'t',routeId:'marta:route:STREETCAR',pathId:'tram',s:{value:s,tier:'scheduled'}} as TrainState);
 const course=(pts:[number,number][]):TrafficCourse=>({line:new Line(pts),roads:pts.slice(1).map(()=>({pts,cls:'secondary',name:'Test street',bridge:false,tunnel:false})),dailyFlow:10000,speedMps:10,truckShare:0});
 
@@ -124,4 +125,40 @@ it('lights the stopped lead car behind a scheduled streetcar and clears its lamp
     expect(moving.brake).toBe(0);
     expect(leadCar(departure-250)).toEqual(held);
   } finally {fleet.dispose();}
+});
+
+it('shares rail heights through a yield but reads them again for the next arterial build', async () => {
+  let reads=0, ground=0;
+  const bind=streetcarTraffic(rf,origin,()=>[state()],()=>{reads++;return ground;},()=>0);
+  const a=course([[0,0],[300,0]]), b=course([[0,1],[300,1]]);
+  const work=bind.steps([a,b]);
+  expect(work.next().value).toBe('streetcar conflicts');
+  const once=reads;
+  expect(once).toBeGreaterThan(0);
+  await new Promise(resolve=>setTimeout(resolve,0));
+  ground=8;
+  expect(work.next().value).toBe('streetcar conflicts');
+  const result=work.next();
+  if(!result.done)throw Error('Expected both courses');
+  expect([...result.value.keys()]).toEqual([a,b]);
+  expect(reads).toBe(once);
+  const next=bind.steps([a]);
+  next.next();
+  const changed=next.next();
+  if(!changed.done)throw Error('Expected one course');
+  expect(changed.value.size).toBe(0);
+  expect(reads).toBe(once*2);
+});
+
+it('returns control after each 80 rail samples before checking streetcar conflicts',()=>{
+  let reads=0;
+  const bind=streetcarTraffic(route(950),origin,()=>[],()=>{reads++;return 0;},()=>0);
+  const work=bind.steps([course([[0,0],[300,0]])]);
+  expect(work.next().value).toBe('streetcar heights');
+  expect(reads).toBe(80);
+  expect(work.next().value).toBe('streetcar heights');
+  expect(reads).toBe(160);
+  expect(work.next().value).toBe('streetcar conflicts');
+  expect(reads).toBeGreaterThan(160);
+  expect(work.next().done).toBe(true);
 });

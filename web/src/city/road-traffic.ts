@@ -11,7 +11,7 @@ import { roadSemiGeometry, SEMI_LENGTH } from '../vignette/road-semi';
 import { PICKUP_PAINTS, roadF150Geometry, roadPickupLength } from '../vignette/road-f150';
 import type { TerrainCity } from '../terrain/transport-data';
 import { perf, perfOverrides } from '../core/perf';
-import type { Build } from '../core/slice';
+import { runSync, type Build } from '../core/slice';
 import { bodyGeometry, bodyLength, dealLooks, FIRST_PAINT, fleetFor, LONGEST_BODY, type BodyId, type BodyKind, type FleetName, type Look } from './traffic-bodies';
 import { POOL, type PoolSink } from './headlight-pools';
 import { legacySignalPositions } from './traffic-signals-legacy';
@@ -181,7 +181,10 @@ export interface RoadTrafficOptions {
   busOccupies?: (x: number, y: number, z: number, lengthM: number, headingRad: number) => boolean;
   clippingPlanes?: THREE.Plane[];
   /** Optional historical same-lane blockers, bound once per arterial course. */
-  movingBlocks?: (course: TrafficCourse) => MovingBlocks | undefined;
+  movingBlocks?: {
+    (course: TrafficCourse): MovingBlocks | undefined;
+    steps?: (courses: TrafficCourse[]) => Build<Map<TrafficCourse, MovingBlocks>>;
+  };
 }
 /** Offstage metres for one course. A signalised course adds the longest it can be held,
  * so a trip delayed at every light still leaves before its slot's next trip begins. */
@@ -390,6 +393,41 @@ function coverMovement(slots: Slot[], courses: TrafficCourse[], matches: (course
   spare.lane = target;
 }
 
+// Only prepare CPU data across yields. The constructor installs all meshes together.
+export function* headSteps(opts: Pick<RoadTrafficOptions, 'roadHeight' | 'mastAt'>, courses: TrafficCourse[], street?: StreetPlan) {
+  const placed: HeadPlan['placed'] = [];
+  const kept: TrafficCourse[] = [];
+  for (const course of courses) {
+    if (!course.signals?.length) { kept.push(course); continue; }
+    const signals = course.signals.filter(sig => {
+      const p = course.line.at(sig.s);
+      const run = course.roads[Math.min(course.roads.length - 1, Math.floor(course.line.vertexAt(sig.s)))];
+      const y = street ? street.height(p.x,p.z,run) : opts.roadHeight(p.x, p.z, run);
+      if (y === null || !Number.isFinite(y)) return false;
+      // On the approach's right, just beyond the lane, facing the oncoming driver.
+      const mast = street ? street.mastAt?.(sig) : opts.mastAt?.(sig.key, p.dx, p.dz);
+      if (mast === null) return false;
+      const [x, z] = mast ?? [p.x - p.dz * 5, p.z + p.dx * 5];
+      // A mast can sit across a cell edge or uphill of the stop line.
+      const foot = street ? street.height(x,z,run) : y;
+      if (foot === null || !Number.isFinite(foot)) return false;
+      // Turn courses reuse the existing approach head rather than adding a
+      // second mast a few metres before the same controller.
+      if (!course.turnSignal || !placed.some(h => h.sig.key === sig.key && h.sig.axis === sig.axis && Math.hypot(h.x-x,h.z-z)<12))
+        placed.push({ m: new THREE.Matrix4().makeRotationY(Math.atan2(-p.dx, -p.dz)).setPosition(x, foot, z), sig, x, z });
+      return true;
+    });
+    kept.push({ ...course, signals });
+    yield 'arterial signals';
+  }
+  return { kept, placed };
+}
+export interface HeadPlan {
+  kept: TrafficCourse[];
+  blocks?: Map<TrafficCourse, MovingBlocks>;
+  placed: { m: THREE.Matrix4; sig: CourseSignal; x: number; z: number }[];
+}
+
 /** A clock-seekable, illustrative layer. Source volumes describe typical demand.
  * A null road-surface sample or an observed bus has priority over a model car.
  */
@@ -435,7 +473,7 @@ export class RoadTraffic {
   /** One mast and head per stop line, coloured from the shared controller every frame. */
   private readonly heads: { mesh: THREE.InstancedMesh; masts: THREE.InstancedMesh; signals: CourseSignal[]; last: Uint8Array; street: boolean }[] = [];
 
-  constructor(private readonly opts: RoadTrafficOptions, courses: TrafficCourse[], cap: number, seed: number, name: string) {
+  constructor(private readonly opts: RoadTrafficOptions, courses: TrafficCourse[], cap: number, seed: number, name: string, prepared?: HeadPlan) {
     this.group.name = name;
     this.group.userData.positionTier = 'illustrative';
     const profiles = [opts.hourly.weekday, opts.hourly.weekend];
@@ -443,9 +481,9 @@ export class RoadTraffic {
     this.peak = usable ? Math.max(...profiles.flat()) : 0;
     // Heads first: a stop line whose head cannot be placed is dropped, so no car waits at a
     // light it cannot see.
-    courses = this.buildHeads(courses);
+    courses = this.buildHeads(courses, undefined, prepared);
     courses = courses.map(course => {
-      const blocks = opts.movingBlocks?.(course);
+      const blocks = prepared?.blocks ? prepared.blocks.get(course) : opts.movingBlocks?.(course);
       if (!blocks) return course;
       // A delayed trip gets three additional minutes before its slot repeats.
       const queued = { ...course, queueWaitS: MOVING_QUEUE_WAIT_S };
@@ -753,30 +791,8 @@ export class RoadTraffic {
       lane.timed = !lane.course.closed && !!lane.course.signals?.length;
   }
 
-  private buildHeads(courses: TrafficCourse[], street?: StreetPlan): TrafficCourse[] {
-    const placed: { m: THREE.Matrix4; sig: CourseSignal; x: number; z: number }[] = [];
-    const kept = courses.map(course => {
-      if (!course.signals?.length) return course;
-      const signals = course.signals.filter(sig => {
-        const p = course.line.at(sig.s);
-        const run = course.roads[Math.min(course.roads.length - 1, Math.floor(course.line.vertexAt(sig.s)))];
-        const y = street ? street.height(p.x,p.z,run) : this.sample(p.x, p.z, run);
-        if (y === null || !Number.isFinite(y)) return false;
-        // On the approach's right, just beyond the lane, facing the oncoming driver.
-        const mast = street ? street.mastAt?.(sig) : this.opts.mastAt?.(sig.key, p.dx, p.dz);
-        if (mast === null) return false;
-        const [x, z] = mast ?? [p.x - p.dz * 5, p.z + p.dx * 5];
-        // A mast can sit across a cell edge or uphill of the stop line.
-        const foot = street ? street.height(x,z,run) : y;
-        if (foot === null || !Number.isFinite(foot)) return false;
-        // Turn courses reuse the existing approach head rather than adding a
-        // second mast a few metres before the same controller.
-        if (!course.turnSignal || !placed.some(h => h.sig.key === sig.key && h.sig.axis === sig.axis && Math.hypot(h.x-x,h.z-z)<12))
-          placed.push({ m: new THREE.Matrix4().makeRotationY(Math.atan2(-p.dx, -p.dz)).setPosition(x, foot, z), sig, x, z });
-        return true;
-      });
-      return { ...course, signals };
-    });
+  private buildHeads(courses: TrafficCourse[], street?: StreetPlan, prepared?: HeadPlan): TrafficCourse[] {
+    const { kept, placed } = prepared ?? runSync(headSteps(this.opts, courses, street));
     if (!placed.length) return kept;
     // Match the four host planes' shader variant, with independent limits.
     const clippingPlanes = allowStreet && street ? [

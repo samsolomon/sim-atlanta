@@ -207,3 +207,27 @@ it('gives every traffic mesh per-instance colour from construction, so prewarm c
     fleet.dispose();
   }
 });
+
+it('yields between signal approaches and binds streetcar conflicts only after filtering heads', () => {
+  const points: P2[] = [[0,0],[250,0]];
+  const movingBlocks = Object.assign(vi.fn(() => undefined), {
+    *steps(courses: import('./road-traffic').TrafficCourse[]) {
+      expect(courses.some(c => c.signals?.length)).toBe(true);
+      for (const c of courses) for (const s of c.signals ?? []) expect(c.line.at(s.s).x).toBeLessThan(100);
+      yield 'streetcar conflicts';
+      return new Map();
+    },
+  });
+  const opts = { ...base, city: { ...city, points: { traffic_signals: points } }, movingBlocks,
+    roadHeight: (x: number) => x < 100 ? 0 : null };
+  const work = ArterialTraffic.steps(opts);
+  const phases = [];
+  let r = work.next();
+  while (!r.done) { phases.push(r.value); r = work.next(); }
+  try {
+    expect(phases.filter(p => p === 'arterial signals').length).toBeGreaterThan(1);
+    expect(phases.at(-1)).toBe('streetcar conflicts');
+    expect(movingBlocks).not.toHaveBeenCalled();
+    expect(r.value.group.getObjectByName('Signal heads')).toBeDefined();
+  } finally { r.value.dispose(); }
+});
