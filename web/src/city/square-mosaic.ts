@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { addSection, bounds, midtownRows, southRows, eastRows, isWhiteRow, isEastRow, standsFree, neighbors, connect, disconnect, joins, type Area, type Board, type BrookwoodGrid, type Direction, type PrepareRow, type ReadyRows, type Section, type TrafficArea } from '../square-board/sections';
 import type { TerrainQuality } from '../terrain/surface';
 import { ahead, BuildTurns, zoomAhead, type Rank } from './stream/scheduler';
-import { trace } from './tiles/trace';
 import { PAL } from '../vignette/world';
 
 export const northStudyBounds = bounds.r16;
@@ -476,13 +475,11 @@ export class SquareMosaic {
       const id = direction === 'north' || direction === 'south' ? `${direction}-band` as const : direction;
       if (this.patches.has(id) || this.loading.has(direction) || this.failed.has(direction) || signal.aborted) continue;
       this.loading.add(direction);
-      trace?.('row-start', direction);
       let release: (() => void) | undefined;
       const turns = this.turns;
       const prefetched = speculative.has(direction);
       let taken: Promise<void> | undefined;
-      const turn = turns && (() => taken ??= (trace?.('row-queued', direction), turns.take(() => this.rank(direction))).then(r => {
-        trace?.('row-turn', direction);
+      const turn = turns && (() => taken ??= turns.take(() => this.rank(direction)).then(r => {
         release = r;
         // Asked for only as a prefetch, and the camera no longer heads there: don't build it.
         if (prefetched && (!this.requested.includes(direction) || (this.speculative.has(direction) && !this.headingAnywhere()))) throw dropped;
@@ -518,7 +515,6 @@ export class SquareMosaic {
         const reached = p && [...added.values()].some(a => inside(a.bounds, p.x, p.z));
         if (reached) this.wanted = undefined;
         mounted(added, reached ? p : undefined);
-        trace?.('row-mounted', direction);
         // A fling may stop several rows past this parent. Continue from the
         // newest position without queuing any move back to an earlier one.
         const t = this.lastTarget;

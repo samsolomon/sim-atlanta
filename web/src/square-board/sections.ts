@@ -296,10 +296,11 @@ export async function gridAt(path: string, watch: ReadWatch, northBand = false, 
 
 // Measure synchronous decode only, excluding the download and the build queue.
 function decoded<T>(id: string, part: string, read: () => T): T {
-  if (!globalThis.window?.stripTrace) return read();
+  const events = globalThis.window?.stripTrace;
+  if (!events) return read();
   const start = performance.now();
   const result = read();
-  window.stripTrace.push([performance.now(), 'row-decode', id, part, performance.now() - start]);
+  events.push([performance.now(), 'row-decode', id, part, performance.now() - start]);
   return result;
 }
 

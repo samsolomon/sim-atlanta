@@ -3387,9 +3387,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     }
   }
   const frame = (ts: number) => {
-    if (mosaic?.priority && (options.follow?.active || (mosaic.priority.size
-        ? [...mosaic.priority].every(id => mosaic.areas.has(id))
-        : __CITY_STRIP__ && bridge?.ready))) finishPriority();
+    if (mosaic?.priority && (options.follow?.active ||
+        (mosaic.priority.size && [...mosaic.priority].every(id => mosaic.areas.has(id))))) finishPriority();
     raf = requestAnimationFrame(frame);
     const frameStart = performance.now();
     // The reveal can finish during a frame. Release on the next frame, before a pan or
@@ -3668,6 +3667,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       }
       openingStrip?.approach(controls.target.z);
       stripCamera?.frame(ts, controls.target, camera);
+      if (mosaic?.priority?.size === 0 && bridge?.ready && !bridge.waitingForDetail) finishPriority();
     }
     watchCamera(camera.position, controls.target, camera.quaternion);
     treeDetail();
