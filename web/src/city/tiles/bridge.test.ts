@@ -792,3 +792,31 @@ it.each([1,2,3,4,5,6,7])('bounds a blocked full-board claim at the S%i centre', 
   expect(driver.cameraClaim).toBeUndefined();
   expect(host.unmount).not.toHaveBeenCalled();
 });
+
+it('bounds a refusal that first appears when the built row reports its measured size', async () => {
+  const {host,crossing,ledger} = scene();
+  host.mounted = () => new Map();
+  crossing.pending = () => undefined;
+  host.standsOn = id => id === 'east-s1';
+  host.canUnmount = () => false;
+  ledger.charge('shared',cost(55_000_000,1_020_000,104));
+  const driver = new Driver(host,crossing,ledger);
+  const geometry = new BufferGeometry();
+  geometry.setIndex(new BufferAttribute(new Uint16Array(490_000*3),1));
+  const group = new Group();
+  const mesh = new Mesh(geometry);
+  group.add(mesh);
+  try {
+    await expect(driver.section('east-s1',async()=>{
+      driver.validate(new Map([['east-s1',{group}]]),'dropped');
+    },'dropped')).rejects.toBe('dropped');
+    driver.tick(0);
+    driver.tick(14_800);
+    expect(driver.cameraClaim).toBe('east-s1');
+    driver.tick(15_000);
+    expect(driver.cameraClaim).toBeUndefined();
+  } finally {
+    geometry.dispose();
+    if (!Array.isArray(mesh.material)) mesh.material.dispose();
+  }
+});

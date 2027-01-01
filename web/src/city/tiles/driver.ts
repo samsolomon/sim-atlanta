@@ -87,6 +87,7 @@ export class Driver {
   private refusedClaimAt?: number;
   private deferredClaim?: string;
   private refused = new Map<string, string>();
+  private measuredPeak = new Map<string, ReturnType<typeof cost>>();
   private active = new Map<string, { peak: ReturnType<typeof cost>; actual: ReturnType<typeof cost> }>();
   private rows;
   private highEast?: StreamCity;
@@ -246,6 +247,8 @@ export class Driver {
   private managed(id: string) { return this.host.boards.some(b => !b.pinned && b.id === id); }
   private state() { return JSON.stringify(this.ledger.total()); }
   private peak(id: string) {
+    const measured = this.measuredPeak.get(id);
+    if (measured) return measured;
     const high = !this.host.low;
     if (!high && id === 'r16' && this.packedR16) {
       // Geometry studies can bypass both the ground and attribute packing.
@@ -360,10 +363,12 @@ export class Driver {
     try {
       const value = await run();
       this.ledger.charge(key,this.active.get(id)!.actual);
+      this.measuredPeak.delete(id);
       trace?.('ticket',key);
       return value;
     } catch (error) {
       this.ledger.release(key);
+      if (this.measuredPeak.has(id)) this.refused.set(id,this.state());
       if (id === 'r16') this.crossing.resumeDetail();
       throw error;
     } finally { this.active.delete(id); }
@@ -378,7 +383,10 @@ export class Driver {
         const enlarged = cost(Math.max(actual.bytes,peak.bytes), Math.max(actual.triangles,peak.triangles),
           Math.max(actual.draws,peak.draws));
         if (!this.canReserve(id)) throw dropped;
-        if (!this.ledger.charge('near/'+id,enlarged)) throw dropped;
+        if (!this.ledger.charge('near/'+id,enlarged)) {
+          if (this.host.low) this.measuredPeak.set(id,enlarged);
+          throw dropped;
+        }
         ticket.peak = enlarged;
       }
       ticket.actual = actual;
