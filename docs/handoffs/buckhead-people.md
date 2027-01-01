@@ -33,3 +33,9 @@ On combined build `1daf13625`, the occupied Low poses settled for 40 frames each
 | Lenox Square | 4 | 860,791 | 114 | 82 | 639,209 | 235,278 / 31 |
 | Lenox station doors | 3 | 844,780 | 115 | 82 | 655,220 | 183,001 / 25 |
 | Lindbergh platform and entrance | 7 | 806,432 | 111 | 82 | 693,568 | 207,747 / 33 |
+
+## Platform lamp clearance
+
+Lindbergh and Buckhead waiting spots now sit between posts. The Lindbergh spots are also offset sideways from the mast line. A regression check verifies at least 1 m of horizontal clearance from the mast footprints at every occupied spot on both tiers. Lenox’s underground platform is already below the street and plaza lamps. The 150 m daytime Low view shows six marked platform figures and one entrance walker. [Marked Lindbergh clearance still](../log/buckhead-people/lindbergh-lamp-clearance-low.jpg)
+
+Figure counts, geometry and draw allowances are the same. The joint transition reference remains Low East 1,494,710 triangles, 193 draws and 82 programs, with 5,290 triangles spare, and Low West 1,493,549 triangles, 214 draws and 83 programs. The clearance build's close Lindbergh sample submitted seven figures and reserved 806,570 triangles and 111 draws, leaving 693,430 triangles spare. This capture sampled 64 programs on its own camera route. The occupied reservation moved by 138 host triangles from the earlier sample, with the same figure cost.
