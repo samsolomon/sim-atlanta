@@ -1,3 +1,4 @@
+import json
 import math
 import unittest
 
@@ -59,6 +60,14 @@ class StreetSpots(unittest.TestCase):
         arms = s.crossing_arms([*cross, second], 0, -7000, 1, 0)
         self.assertEqual([s.heading(*a) for a in arms], [s.heading(*a) for a in s.crossing_arms(cross, 0, -7000, 1, 0)])
 
+    def test_every_committed_lamp_stands_on_what_is_drawn_under_it(self):
+        drawn = s.surfaces()
+        lamps = json.loads(s.OUT.read_text())['lamps']
+        self.assertEqual([spot for spot in lamps if s.seated(spot, drawn) != spot], [])
+        by_place = {tuple(spot[:2]): spot for spot in lamps}
+        # 0.94 m past the drawn end of the Lenox deck, over the wall bank: not the survey outline's deck height.
+        self.assertEqual(by_place[1984.5, -10939.3][3], -30.59)
+
     def test_no_post_on_a_median_or_beside_another_road(self):
         dual = [way([(0, -7000 - k), (400, -7000 - k)], oneway=1) for k in (0, 15)]
         kerb = s.kerbside(dual)
@@ -69,6 +78,16 @@ class StreetSpots(unittest.TestCase):
         # The next piece of the same street is not another road.
         ends = [way([(0, -7000), (100, -7000)]), way([(100, -7000), (200, -7000)])]
         self.assertTrue(s.kerbside(ends)(100, -6993.3, ends[0], 4))
+
+    def test_a_deck_lamp_stands_on_the_tread_or_on_a_sidewalk(self):
+        try:
+            import numpy, scipy, shapely  # noqa: F401  (City Python)
+        except ImportError:
+            self.skipTest('needs City Python')
+        drawn = s.surfaces()
+        for x, z, want in ((2015, -10900, -30.93), (2239.64, -10400.3, -20.71)):   # bare deck, sidewalk
+            level = next(level for shape, level, _ in drawn if shape.contains(shapely.Point(x, z)))
+            self.assertAlmostEqual(level(x, z), want, delta=.03)
 
     def test_one_head_per_spot_and_the_nearer_controller_keeps_it(self):
         shared = [10.0, 0.0, 0, 0]
