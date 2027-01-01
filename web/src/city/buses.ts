@@ -7,7 +7,7 @@ import { BUS_MAX_AGE_MS } from '../live/buses';
 import { makeProjector } from '../core/scene-data';
 import { Line, segDist } from '../vignette/geom';
 import { PlacementIndex } from '../vignette/spatial';
-import { BUS_LENGTH, busGeometry, busMaterial } from '../vignette/xcelsior';
+import { BUS_FRONT_AXLE, BUS_LENGTH, BUS_REAR_AXLE, busGeometry, busMaterial } from '../vignette/xcelsior';
 import { POOL, type PoolSink } from './headlight-pools';
 
 type GroundAt = (x: number, z: number, run: TransportRun) => number | null;
@@ -21,6 +21,9 @@ const GLIDE_MS = 8000;
 const MAX_GLIDE_M = 150;
 const MAX = 64;
 const BUS_WIDTH = 2.6;
+const CONTACT_MS = 250;
+const WHEELBASE = BUS_FRONT_AXLE - BUS_REAR_AXLE;
+const MAX_ROAD_GRADE = 0.15;
 
 /**
  * Every street a bus can be drawn on. Ordinary at-grade streets come from `vd.roads`;
@@ -35,7 +38,7 @@ export function busRuns(vd: TerrainCity, measured: boolean): TransportRun[] {
     : vd.roads.filter((r) => !r.tunnel).map(asRun);
 }
 
-export type BusRun = TransportRun & { direction?: 1 | -1; transitOnly?: boolean; berths?: boolean };
+export type BusRun = TransportRun & { direction?: 1 | -1; transitOnly?: boolean; berths?: boolean; singleLane?: boolean };
 type RoadSegment = { run: BusRun; line: Line; i: number };
 type RoadSource = {
   bounds: BusBounds;
@@ -55,6 +58,21 @@ interface Snap {
   s: number;
 }
 
+interface ContactPlane {
+  at: number;
+  run: TransportRun;
+  x: number;
+  z: number;
+  y: number;
+  dx: number;
+  dz: number;
+  grade: number;
+}
+type Contact = { plane: ContactPlane; previous?: ContactPlane };
+
+const contactHeight = (plane: ContactPlane, x: number, z: number) =>
+  plane.y + ((x-plane.x)*plane.dx + (z-plane.z)*plane.dz)*plane.grade;
+
 interface Shown {
   id: string;
   report: BusState;
@@ -63,6 +81,7 @@ interface Shown {
   to: Snap;
   t0: number;
   timetableGlideMs?: number;
+  contact?: Contact;
   join?: { legs: { run: BusRun; line: Line; start: number; end: number }[]; length: number };
 }
 
@@ -77,7 +96,7 @@ export class CityBuses {
   readonly mesh: THREE.InstancedMesh;
   readonly night = { value: 0 };
   /** Footprints drawn this frame (after update), for traffic and readouts. */
-  readonly positions: { id: string; x: number; y: number; z: number; a: number; report: BusState }[] = [];
+  readonly positions: { id: string; x: number; y: number; z: number; a: number; pitch: number; report: BusState }[] = [];
   /** Snaps performed (one per new reported fix), for tests. */
   snaps = 0;
   private shown = new Map<string, Shown>();
@@ -227,7 +246,7 @@ export class CityBuses {
           const glide = cur && cur.run === pose.run && Math.hypot(pose.x - cur.x, pose.z - cur.z) < MAX_GLIDE_M &&
             chordOnRun(cur, pose, pose.run);
           this.shown.set(b.id, { id: b.id, report: b, at: 0, from: join || glide ? cur! : pose, to: pose,
-            t0: now, timetableGlideMs, join });
+            t0: now, timetableGlideMs, join, contact: join || glide ? prev?.contact : undefined });
         } else if (b.id === priority) {
           const prev = this.shown.get(b.id);
           const [x, z] = this.project(b.position.value.lon, b.position.value.lat);
@@ -272,7 +291,7 @@ export class CityBuses {
       this.pending.delete(b.id);
       seen.add(b.id);
       const glide = cur && cur.run === p.run && Math.hypot(p.x - cur.x, p.z - cur.z) < MAX_GLIDE_M && chordOnRun(cur, p, p.run);
-      this.shown.set(b.id, { id: b.id, report: b, at, from: join || glide ? cur! : p, to: p, t0: now, join });
+      this.shown.set(b.id, { id: b.id, report: b, at, from: join || glide ? cur! : p, to: p, t0: now, join, contact: join || glide ? prev?.contact : undefined });
     }
     for (const id of this.shown.keys()) if (!seen.has(id)) this.shown.delete(id);
     if (this.rejected.size || this.pending.size) {
@@ -282,27 +301,58 @@ export class CityBuses {
     }
   }
 
+  private contactPose(s: Shown, p: Snap, now: number) {
+    const owner = this.owners.get(p.run);
+    if (owner && !this.roads.has(owner)) return;
+    let contact = s.contact?.plane.run === p.run ? s.contact : undefined;
+    if (!contact || now - contact.plane.at >= CONTACT_MS) {
+      const dx = Math.sin(p.a), dz = Math.cos(p.a);
+      const front = this.surface(p.x + dx*BUS_FRONT_AXLE, p.z + dz*BUS_FRONT_AXLE, p.run);
+      const rear = this.surface(p.x + dx*BUS_REAR_AXLE, p.z + dz*BUS_REAR_AXLE, p.run);
+      if (front === null && rear === null) {
+        s.contact = undefined;
+        return;
+      }
+      const slope = front === null || rear === null ? Infinity : (front-rear)/WHEELBASE;
+      const onSameGrade = Math.abs(slope) <= MAX_ROAD_GRADE;
+      // A single visible axle or a deck-to-ground discontinuity is not a
+      // road grade. Keep the vehicle level on the deck through that gap.
+      const y = onSameGrade ? rear! - BUS_REAR_AXLE*slope : Math.max(front ?? -Infinity, rear ?? -Infinity);
+      contact = s.contact = {
+        plane: { at: now, run: p.run, x: p.x, z: p.z, y, dx, dz, grade: onSameGrade ? slope : 0 },
+        previous: onSameGrade ? contact?.plane : undefined,
+      };
+    }
+    const { plane, previous: from } = contact;
+    const f = from ? Math.min(1, (now-plane.at)/CONTACT_MS) : 1;
+    const y = contactHeight(plane, p.x, p.z);
+    return from
+      ? { y: THREE.MathUtils.lerp(contactHeight(from,p.x,p.z), y, f), pitch: -Math.atan(THREE.MathUtils.lerp(from.grade,plane.grade,f)) }
+      : { y, pitch: -Math.atan(plane.grade) };
+  }
+
   private draw(now: number, priority: string | undefined) {
     let i = 0;
     const candidates = [];
     const eye = this.eye;
     for (const s of this.shown.values()) {
       const p = this.lerp(s, now);
-      const y = this.surface(p.x, p.z, p.run);
-      if (y === null) continue;
+      const contact = this.contactPose(s, p, now);
+      if (!contact) continue;
+      const { y, pitch } = contact;
       this.viewSphere.center.set(p.x, y, p.z);
       if (s.id !== priority && this.view && !this.view.intersectsSphere(this.viewSphere)) continue;
       const distance = s.id === priority ? -1 : eye ? this.viewSphere.center.distanceToSquared(eye) : 0;
-      candidates.push({ s, p, y, distance });
+      candidates.push({ s, p, y, pitch, distance });
     }
     candidates.sort((a, b) => a.distance - b.distance);
     const limit = Math.min(MAX, Math.floor(this.triangleLimit / this.trianglesPerBus()));
-    for (const { s, p, y } of candidates) {
+    for (const { s, p, y, pitch } of candidates) {
       if (i >= limit) break;
       const run = p.run;
-      this.positions.push({ id: s.id, x: p.x, y, z: p.z, a: p.a, report: s.report });
+      this.positions.push({ id: s.id, x: p.x, y, z: p.z, a: p.a, pitch, report: s.report });
       this.obj.position.set(p.x, y, p.z);
-      this.obj.rotation.set(0, p.a, 0);
+      this.obj.rotation.set(pitch, p.a, 0, 'YXZ');
       this.obj.updateMatrix();
       this.mesh.setMatrixAt(i++, this.obj.matrix);
       if (this.lights?.active && this.lights.inRange(p.x, y, p.z)) this.light(p.x, p.z, p.a, run);
@@ -408,10 +458,10 @@ export class CityBuses {
   }
 }
 
-function lanePose(run: TransportRun, line: Line, s: number, a: number, x: number, z: number): Snap {
+function lanePose(run: BusRun, line: Line, s: number, a: number, x: number, z: number): Snap {
   const tangent = line.at(s);
   const reverse = Math.sin(a)*tangent.dx + Math.cos(a)*tangent.dz < 0;
-  const lane = travelLaneOffset(run, reverse);
+  const lane = run.singleLane ? 0 : travelLaneOffset(run, reverse);
   return { x: x - Math.cos(a)*lane, z: z + Math.sin(a)*lane, a, run, line, s };
 }
 

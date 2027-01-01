@@ -9,6 +9,7 @@ import { makeProjector } from '../core/scene-data';
 import type { TerrainCity } from '../terrain/transport-data';
 import { BUS_STREETS, CityBuses, busRuns } from './buses';
 import { POOL } from './headlight-pools';
+import { BUS_FRONT_AXLE, BUS_REAR_AXLE } from '../vignette/xcelsior';
 import { VehicleFollow } from './vehicle-follow';
 import { busCard } from '../map/card';
 import { stripBusRoads } from './tiles/ground-traffic';
@@ -74,6 +75,33 @@ describe('CityBuses', () => {
     b.update([], 1501, undefined, 'trip', 250);
     expect(b.positions).toEqual([]);
     expect(b.mesh.count).toBe(0);
+    b.dispose();
+  });
+
+  it('seats both axles within 20 mm on a graded road with two height samples', () => {
+    let queries = 0;
+    const graded = (x: number) => x * .08;
+    const b = new CityBuses({ runs: [street], origin: { lon: 0, lat: 0 }, bounds, deckAt,
+      groundAt: x => { queries++; return graded(x); } });
+    const report = { ...fix('grade', 32, 0, t, 90), at: null, timetable: {} };
+    b.update([report], 0, undefined, undefined, 250);
+    b.update(null, 125, undefined, undefined, 250, true);
+    expect(queries).toBe(2);
+    const transform = new THREE.Matrix4();
+    b.mesh.getMatrixAt(0, transform);
+    for (const axle of [BUS_FRONT_AXLE, BUS_REAR_AXLE]) {
+      const tyre = new THREE.Vector3(1.1, 0, axle).applyMatrix4(transform);
+      expect(Math.abs(tyre.y - graded(tyre.x))).toBeLessThan(.02);
+    }
+    b.dispose();
+  });
+
+  it('keeps the bus level when the two axle samples span deck and lower ground', () => {
+    const b = new CityBuses({ runs: [street], origin: { lon: 0, lat: 0 }, bounds, deckAt,
+      groundAt: x => x >= 0 ? 4 : 0 });
+    b.update([fix('edge', 0, 0, t, 90)], 0);
+    expect(b.positions[0].y).toBe(4);
+    expect(b.positions[0].pitch).toBeCloseTo(0);
     b.dispose();
   });
 

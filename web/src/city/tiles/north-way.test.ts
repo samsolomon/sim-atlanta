@@ -166,8 +166,9 @@ it('seats the east Lindbergh bays and both Morosgo lanes on drawn paving', () =>
     expect(ray.intersectObject(way.mesh,false)[0]?.point.y).toBeCloseTo(y, 3);
     expect(busStreetHeight(oldGround, x, z, false)).toBe(-64.2);
   }
-  const morosgo = lindberghBusRoads[2].pts;
-  for (let i = 7; i < morosgo.length; i++) {
+  const morosgo = lindberghBusRoads[1].pts;
+  // Farther east buses follow the painted terrain past the modeled cover.
+  for (let i = 7; i < morosgo.length && morosgo[i][0] <= 2090; i++) {
     const [ax,az] = morosgo[i-1], [bx,bz] = morosgo[i];
     const length = Math.hypot(bx-ax,bz-az);
     for (const lane of [-1.4, 0, 1.4]) {

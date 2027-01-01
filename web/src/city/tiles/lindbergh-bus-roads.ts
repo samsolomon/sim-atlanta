@@ -7,16 +7,11 @@ import { PAL } from '../../vignette/world';
 // The five GTFS berths A, C, D, E and F sit on the two sides of the north loop.
 export const lindberghBusRoads: BusRun[] = [
   // Bus-only north loop, 219fd6ed-7b5b-41fd-9886-344a526817f5.
-  { kind: 'ground', cls: 'service', name: 'Lindbergh Center bus loop', transitOnly: true, berths: true, direction: 1, pts: [
+  { kind: 'ground', cls: 'service', name: 'Lindbergh Center bus loop', transitOnly: true, berths: true, direction: 1, singleLane: true, pts: [
     [1995.1, -7770.97], [1994.81, -7759.66], [1994.41, -7739.66], [1992.11, -7714.08],
     [1990.44, -7690.1], [1993.17, -7683.16], [1998.38, -7678.45], [2014.75, -7676.96],
     [2021.19, -7678.45], [2026.4, -7684.15], [2032.79, -7715.64], [2036.74, -7735.16],
     [2040.34, -7752.91], [2042.27, -7762.45],
-  ] },
-  // Internal connector, bada3145-9608-4f41-8228-1d9bf28146f9.
-  { kind: 'ground', cls: 'service', name: 'Lindbergh Center bus loop', transitOnly: true, direction: 1, pts: [
-    [2036.74, -7735.16], [2029.63, -7744.11], [2024.67, -7747.58], [2009.3, -7749.81],
-    [2001.85, -7746.09], [1994.41, -7739.66],
   ] },
   // Morosgo Drive at the loop's two street connections.
   { kind: 'ground', cls: 'residential', name: 'Morosgo Drive Northeast', pts: [
@@ -24,6 +19,9 @@ export const lindberghBusRoads: BusRun[] = [
     [1985.67, -7771.71], [1995.1, -7770.97], [2008.01, -7769.68], [2028.47, -7763.86], [2037.5, -7762.94],
     [2042.27, -7762.45], [2048, -7761.88], [2067.54, -7759.95],
     [2074.56, -7758.67], [2084, -7757.5], [2090, -7756.4],
+    // Continue along the centre of the baked Morosgo paint to Piedmont.
+    [2117, -7753.5], [2147, -7750.5], [2184, -7748], [2210, -7747.5],
+    [2230, -7749.5], [2241, -7748.5],
   ] },
 ];
 
@@ -32,15 +30,12 @@ type Tread = [Point, Point, Point, Point];
 
 // Heights in City metres. The east loop follows the station apron and the
 // north portal roof. Approaches grade back to the surrounding road surface.
-const [loop, link, street] = lindberghBusRoads;
-// Keep the break in grade at the north turn and the apron junction.
-// The riding line still uses the surveyed points above.
-const eastLoop = [loop.pts[8], loop.pts[9], loop.pts[12], loop.pts[13]];
-const loopGrades = [-58.12, -57.65, -57.52, -57.53];
-// Only the first bend needs raised paving. Meet its painted road across
-// both edges; a chord to the next straight crosses the verge.
-const connector = [link.pts[0], link.pts[1]];
-const connectorGrades: Grade[] = [-57.55, [-58.09, -58.03]];
+const [loop, street] = lindberghBusRoads;
+// Carry the paved north turn up from the painted west leg before it
+// reaches the raised apron. The earlier edge began about 1.4 m above
+// the road, leaving the rear axle below the apron as the bus turned.
+const eastLoop = [loop.pts[6], loop.pts[8], loop.pts[9], loop.pts[12], loop.pts[13]];
+const loopGrades: Grade[] = [[-59.41, -59.28], -57.80, -57.65, -57.52, -57.53];
 // Follow both mapped bends. The approach edges follow the local crossfall
 // so the terrain meets the full end of the strip instead of slicing into it.
 const morosgo: BusRun['pts'] = [street.pts[6], street.pts[7], street.pts[8], street.pts[10], [2092, -7756.03]];
@@ -61,8 +56,7 @@ function roadTread(points: BusRun['pts'], grades: Grade[], widths: number[]): Tr
 }
 
 const treads = [
-  ...roadTread(eastLoop, loopGrades, [2.6, 3.5, 3.5, 3.5]),
-  ...roadTread(connector, connectorGrades, [3.5, 1.85]),
+  ...roadTread(eastLoop, loopGrades, [3, 4, 3.5, 3.5, 3.5]),
   ...roadTread(morosgo, morosgoGrades, [3.2, 3.8, 5, 5, 3.2]),
 ];
 

@@ -239,3 +239,46 @@ plan. [MARTA Lindbergh Center Phase II TOD Master Plan, Figure 5-1](https://itsm
 At Bay E the raised connector now ends at the first mapped bend. Its
 narrower end grades into the painted road at the local crossfall.
 [Updated High Bay E still](../log/bus-timetable-1152/live-e-high.webp)
+
+## Scheduled paths and axle pitch
+
+The earlier Route 23 connector picture used a synthetic live fix. In
+the release pack, eight shapes for routes 5, 7, 15 and 39 use the outside
+station loop. The synthetic fixture used the internal service shortcut.
+The schedule now follows the single painted lane on the loop, and
+Morosgo snaps continue along the painted road to Piedmont.
+
+The north approach formerly rose from around −59.4 m to the apron
+near −57.9 m at the first tread edge. The road mesh now grades up
+before that edge. The worst old unpitched survey error there was
+1.482 m. The scheduled Route 7 replay at the north turn now has a
+maximum tyre error of 48 mm on both tiers. R90 does not index a bus run
+at that turn. Its nearest eligible archived road is over 200 m away,
+outside the 25 m snap radius.
+
+City samples the same snapped road at the front and rear axle at 4 Hz
+for live and timetable buses. It glides the sampled height and pitch,
+and keeps the body level when the axle heights disagree across a
+deck edge. There is no roll. The geometry count and shader paths are
+unchanged. Median desktop pitch sampling cost was 0.000575 ms per
+bus per sample. Representative graded points on Peachtree Road NE
+and Piedmont Road NE measured 1.0 and 19.5 mm maximum tyre error.
+
+The eight-shape audit still finds 54 mm near the northwest bend
+at about `1990.5,-7690.4` over 3.0 m and 170 mm at the next turn
+around `1998.1,-7678.7` over 3.8 m. The first point straddles road
+crossfall. At the second, the rear wheel leaves the sharply curved
+painted lane. On Piedmont north of Morosgo, two 6–7 m sample intervals
+reached 67 mm at the road crossfall. The atlas check also flagged
+potential body overhang at the northwest radius and north apron entry.
+These locations remain for visual review.
+
+| View | Low | High |
+| --- | --- | --- |
+| Bay E through lane, Route 5 day | [Low](../log/bus-timetable-1152/scheduled-join-low-day.webp) | [High](../log/bus-timetable-1152/scheduled-join-high-day.webp) |
+| Bay E through lane, Route 15 night | [Low](../log/bus-timetable-1152/scheduled-join-low-night.webp) | [High](../log/bus-timetable-1152/scheduled-join-high-night.webp) |
+| North turn, Route 7 day | [Low](../log/bus-timetable-1152/scheduled-north-low-day.webp) | [High](../log/bus-timetable-1152/scheduled-north-high-day.webp) |
+
+All six stills use the R91 release overlay and a camera-test build.
+The four Bay E photos show the scheduled outside lane beside the
+connector, with less than 1 mm of tyre error in the sampled poses.

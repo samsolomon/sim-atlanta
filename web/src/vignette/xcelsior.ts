@@ -26,6 +26,7 @@ const ZF = L / 2; // front face
 const ZR = -L / 2; // rear face
 const AXLE_F = ZF - 2.2;
 const AXLE_R = AXLE_F - 7.2;
+export { AXLE_F as BUS_FRONT_AXLE, AXLE_R as BUS_REAR_AXLE };
 const TYRE_R = 0.5;
 const ARCH_R = 0.6;
 const ARCH_Y = 0.46; // arch centre height
