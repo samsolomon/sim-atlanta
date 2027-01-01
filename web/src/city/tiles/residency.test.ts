@@ -53,10 +53,14 @@ for (const ordinary of [true,false]) for (const reverse of [false,true]) {
   });
 }
 
-it('strip Low admits the seam pair and keeps its heavy partner',()=>{
-  const {d,p,next,gone,previous,finish} = walk(false,false,true);
+it('strip Low keeps the heavy seam partner and resumes ordinary eviction after publication',()=>{
+  const {d,p,next,gone,previous,finish,mounted} = walk(false,false,true);
   expect(d.mayBuildEast(next,p,2010)).toBe(true);
   d.tick(2300);
+  finish();
+  expect(gone).toEqual([]);
+  mounted.set(next,{group:new Group()});
+  d.tick(2550);
   finish();
   expect(gone).toEqual([previous]);
 });

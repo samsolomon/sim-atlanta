@@ -41,7 +41,7 @@ function eastSeam(triangles: number, north = 'east-s4', south = 'east-s5', seam 
   host.standsOn = (id,p=target) => id === (p.z < seam ? north : south);
   crossing.pending = () => undefined;
   ledger.charge('shared',cost(0,670980));
-  ledger.charge('near/east-s4',cost(0,triangles));
+  ledger.charge('near/'+north,cost(0,triangles));
   return {driver:new Driver(host,crossing,ledger),host,crossing,target,mounted};
 }
 
