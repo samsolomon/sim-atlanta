@@ -4,7 +4,10 @@ import json
 import subprocess
 import sys
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 
@@ -14,7 +17,68 @@ from strip_road import CORNERS, ROOT, conflicts, corner_skyline, driven, packet,
 from tile_finish import FLAT, linear
 
 
+def baked_road(key, source, permanent=None):
+    """Bake one real road square on a flat 225 m fixture and read its indexed road packet."""
+    from strip_road import bake, digest
+    _, i, j = map(int, key.split('/'))
+    x, z = 800*i-30600, 800*j-32100
+    width = 500 if i == 42 else 800
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        folder = root/'strip/v1'
+        folder.mkdir(parents=True)
+
+        def store(data, ext='json'):
+            ref = dict(hash=digest(data), bytes=len(data), ext=ext)
+            (folder/(ref['hash']+'.'+ext)).write_bytes(data)
+            return ref
+
+        def field(name, values):
+            return dict(**store(values.tobytes(), 'bin'), layout={name: ['Uint16Array', 0, values.size]})
+
+        right = width*40
+        xyz = np.array([0, 9000, 0, right, 9000, 0, right, 9000, 32000, 0, 9000, 32000], '<u2')
+        ix = np.array([0, 1, 2, 0, 2, 3], '<u2')
+        ground, index = field('p', xyz), field('idx', ix)
+        detail = dict(mesh=index, triangles=2, decoded=ix.nbytes)
+        empty = store(b'')
+        row = dict(key=key, coverage=[x, z, x+width, z+800], terrain=ground, coarse=ground,
+                   low=detail, high=detail, paint={'192': empty})
+        strip = dict(rows=[row], shared={str(width): index}, overview=dict(**empty, crownOffset=0))
+        pin = dict(strip=store(json.dumps(strip).encode()))
+        (root/'pin.json').write_text(json.dumps(pin))
+        # Bypass grading and atlas generation only. Exercise the actual ground check,
+        # column seating, near/far reduction, byte writer and output index.
+        with patch('strip_road.seat_sharp'), patch('strip_road.cut', return_value=({'p': xyz}, ix)), \
+                patch('strip_road.CORNERS', ()), patch('strip_road.paint_corners', return_value=Image.new('RGB', (1, 1))):
+            bake(root, {}, {key: source}, root, permanent=permanent)
+        overlay = json.loads((root/'road-pin.json').read_text())['strip']
+        road = json.loads((folder/(overlay['hash']+'.json')).read_bytes())['road']
+        return road, (folder/(road['hash']+'.bin')).read_bytes()
+
+
 class RoadOverlayTest(unittest.TestCase):
+    def test_bake_writes_seated_column_in_both_index_lists(self):
+        from strip_road import PLAIN
+        key = '0/42/30'
+        source = json.loads(gzip.decompress(PLAIN.with_name('mainline.json.gz').read_bytes()))[key]
+        road, data = baked_road(key, source)
+        count = road['vertices']
+        xyz = np.frombuffer(data, '<f4', count=3*count).reshape(-1, 3)
+        ix = np.frombuffer(data, '<u2', offset=18*count)
+        # The actual GA 400 post at (3164, -7638) has four corners and two
+        # hard-normal copies per corner. Only the bottom copies may move.
+        before = np.array(packet(source)['vertices'])[:, :3]/40+[2700, -100, -8400]
+        post = np.hypot(before[:, 0]-3164, before[:, 2]+7638) < 1.1
+        feet = np.flatnonzero(post & np.isclose(before[:, 1]+323.8, 252.325))
+        self.assertEqual(len(feet), 8)
+        expected = before.copy()
+        expected[feet, 1] = 225-.1-323.8
+        np.testing.assert_allclose(xyz[post], expected[post], atol=.001, rtol=0)
+        split = road['runs'][0]['near']
+        for run in (ix[:split], ix[split:]):
+            self.assertTrue(np.isin(feet, run).all())
+
     def test_seat_packet_keeps_plain_only_squares_and_offsets_shared_layers(self):
         from strip_road import seat_packet
         deck = dict(vertices=[[1], [2], [3]], indices=[0, 1, 2])
@@ -22,6 +86,24 @@ class RoadOverlayTest(unittest.TestCase):
         other = dict(vertices=[[4], [5], [6]], indices=[2, 1, 0])
         self.assertEqual(seat_packet(deck, other), dict(
             vertices=deck['vertices'] + other['vertices'], indices=[0, 1, 2, 5, 4, 3]))
+
+    def test_column_feet_follow_lower_drawn_surface_without_changing_deck_or_faces(self):
+        from strip_road import seat_columns
+        # Quantized local coordinates, NAVD88 y minus 223.8 m in the road packet.
+        foot = [12020, 1200, 12020, 127, 0, 0, 149, 141, 124]
+        top = [12020, 1800, *foot[2:]]
+        duplicate = [*foot[:3], 0, 0, 127, *foot[6:]]
+        deck = [*foot[:3], 0, 127, 0, 23, 24, 28]
+        other = [12200, *foot[1:]]
+        ground = np.array([[[0, 10000, 0], [100, 10100, 0], [0, 10000, 100]]])
+        for surfaces in ([ground, ground + [0, 300, 0]], [ground + [0, 300, 0], ground]):
+            part = dict(vertices=[foot.copy(), top.copy(), duplicate.copy(), deck.copy(), other.copy()],
+                        indices=[0, 1, 2])
+            seat_columns(part, [3000, -8100], [[3000.5, -8099.5]], surfaces)
+            self.assertEqual([v[1] for v in part['vertices']], [1064, 1800, 1064, 1200, 1200])
+            self.assertEqual(part['indices'], [0, 1, 2])
+            self.assertEqual(part['vertices'][0][2:], foot[2:])
+            self.assertEqual(part['vertices'][2][2:], duplicate[2:])
 
     def test_roof_crosses_chart_boundary(self):
         ring = [[u, 7, v] for u, v in [(95, 5), (110, 5), (110, 18), (95, 18)]]
