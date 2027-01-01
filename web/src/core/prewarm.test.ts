@@ -27,6 +27,21 @@ function fakeRenderer(refuse = new Set<THREE.Object3D>()) {
 const mesh = (m = new THREE.MeshBasicMaterial()) => new THREE.Mesh(new THREE.BufferGeometry(), m);
 
 describe('createPrewarmer', () => {
+  it('skips a transient fleet without losing a stable representative of the same key', () => {
+    const scene = new THREE.Scene(), fleet = new THREE.Group();
+    const car = mesh(), stable = mesh();
+    car.frustumCulled = stable.frustumCulled = false;
+    fleet.add(car);
+    scene.add(fleet, stable);
+    const r = fakeRenderer();
+    const p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    expect(p.paperStep(fleet)).toBe(true);
+    expect(r.compiled(car.material)).toBe(false);
+    expect(r.compiled(stable.material)).toBe(true);
+    expect(p.paperStep(fleet)).toBe(false);
+    p.dispose();
+  });
+
   it('draws a hidden, never-drawn object once and restores it', () => {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera();

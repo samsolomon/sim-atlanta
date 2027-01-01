@@ -42,6 +42,9 @@ type Props = { get(m: THREE.Material): { currentProgram?: unknown } };
 export interface Prewarmer {
   /** Objects still waiting for their first draw, found by the last scan. */
   readonly pending: number;
+  /** Draw at most one missing colour program into the scratch target. */
+  paperStep(transient?: THREE.Object3D): boolean;
+  finishPaper(): void;
   /** Scan the scene for never-drawn objects (after an area mounts or freight arrives). */
   scan(): void;
   /** Draw up to `maxObjects` of them in one scratch render. Returns how many it drew. */
@@ -185,6 +188,35 @@ export function createPrewarmer(
     if (!a.todo.length) { aheads.shift(); a.done(); }
     return drawn;
   }
+  // The white pass restores the real materials before this scan. Keep its
+  // camera and clipping planes. Ignore hidden objects and grouped draws,
+  // which can link multiple programs at once.
+  let paper: Drawable[] | undefined;
+  function openingDraws(transient?: THREE.Object3D) {
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const choices = new Map<string, { object: Drawable; score: number }>();
+    scene.traverseVisible(o => {
+      if (!isDrawable(o) || o.parent === transient || !o.layers.test(camera.layers) || Array.isArray(o.material) ||
+          !wanted(o.material) || o.userData.placeholder || !o.geometry.drawRange.count ||
+          (o.frustumCulled && !frustum.intersectsObject(o))) return;
+      const m = o.material as THREE.MeshLambertMaterial;
+      const instanced = !!(o as THREE.InstancedMesh).isInstancedMesh;
+      const custom = m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile;
+      // Prefer terrain, clipped surfaces and the unlit vertex colours used
+      // by the tunnel lamps. These are the most costly Low links on Android.
+      const score = (m.isMeshLambertMaterial && custom ? 8 : 0) +
+        (m.type === 'MeshBasicMaterial' && m.vertexColors && !m.clippingPlanes ? 7 : 0) +
+        (m.isMeshLambertMaterial && m.vertexColors && m.clippingPlanes ? 5 : 0) +
+        (m.map ? 2 : 0) + (m.type === 'MeshPhongMaterial' ? 2 : 0);
+      // This only chooses representatives. Three owns the actual program key.
+      const key = [m.type, instanced, m.vertexColors, !!m.map, !!m.normalMap, m.side,
+        m.clippingPlanes?.length, m.transparent, m.customProgramCacheKey()].join('|');
+      if (!choices.has(key)) choices.set(key, {object:o, score});
+    });
+    return [...choices.values()].sort((a,b)=>b.score-a.score).map(v=>v.object);
+  }
+
   /** The casting lights, found by the last scan. */
   let casters: THREE.DirectionalLight[] = [];
   /** Defer depth draws until the renderer can submit them and the casting lights have maps.
@@ -193,6 +225,17 @@ export function createPrewarmer(
 
   return {
     get pending() { return queue.length + uploads.length + aheads.length + (depthReady() ? depthQueue.length : 0); },
+    paperStep(transient) {
+      paper ??= openingDraws(transient);
+      while (paper.length) {
+        const o = paper.shift()!;
+        if (!o.parent || !o.visible || Array.isArray(o.material) || !wanted(o.material)) continue;
+        draw([o]);
+        return true;
+      }
+      return false;
+    },
+    finishPaper() { paper = undefined; },
     scan() {
       const seen = new Set<THREE.Material>();
       queue = [];
