@@ -268,7 +268,8 @@ export class CityBuses {
           const prev = this.shown.get(b.id);
           // The loop's berth decision and draw use the same pose, even at high playback speed.
           const atBays = this.nearTimetableBays(pose.x, pose.z);
-          const cur = !atBays && timetableGlideMs && prev?.report.timetable ? this.lerp(prev, now) : undefined;
+          const cur = !atBays && timetableGlideMs && prev?.report.timetable &&
+            !this.nearTimetableBays(prev.to.x, prev.to.z) ? this.lerp(prev, now) : undefined;
           const join = cur && this.crossesJoin(cur, pose) ? this.joinedStreet(cur, pose) : undefined;
           const glide = cur && cur.run === pose.run && Math.hypot(pose.x - cur.x, pose.z - cur.z) < MAX_GLIDE_M &&
             chordOnRun(cur, pose, pose.run);

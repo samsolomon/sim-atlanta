@@ -52,6 +52,8 @@ export class BusTimetable {
         day ??= serviceDays(date, this.timetables[0].timezone)[0];
         this.bayWindows ??= new BayWindows(this.schedule, this.timetables,
           [...this.schedule.stops.values()].filter(stop => isBay(stop.name)), geometry);
+        // Pick the uninterrupted part of the inferred wait from all service,
+        // including buses the caller's view filter omitted.
         if (!this.bayWindows.shows(day, trip.id, geometry)) continue;
       }
       const { tier, source, asOf } = trip.s;

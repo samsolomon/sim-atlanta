@@ -16,4 +16,4 @@ Initial delay total before and after was 2,640 → 19,481 seconds on Friday, 2,0
 
 Nine to ten hidden bus-hours per day is substantial. The smallest physical change to recover display time would be a surveyed standing offset in the busiest marked bay that gives a bus body room to pass on the existing lane. Measure Bay E first and rerun the sweep and visual checks before applying an offset to other bays.
 
-No feed, new data artifact, material, geometry, budget ceiling or server change is required. A release needs a rebuilt web app. Browser verification and timing are tracked separately from the footprint sweep.
+No new feed, data artifact, material, geometry, budget ceiling or server change is required. A release needs a rebuilt web app and regenerated downtown street bakes because their fingerprint covers web source code. Browser verification and timing are tracked separately from the footprint sweep.

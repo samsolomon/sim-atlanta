@@ -4,11 +4,17 @@ import { BoxGeometry, MeshBasicMaterial } from 'three';
 import { expect, it } from 'vitest';
 import { makeProjector } from '../core/scene-data';
 import { BusTimetable, type BusTimetablePack } from '../sched/buses';
+import { feedEnd, serviceDays, serviceRuns, weekdayOf } from '../sched/time';
 import type { BusState } from '../model/types';
 import { busBodiesOverlap, CityBuses } from './buses';
 import { busStreetBounds, stripBusRoads } from './tiles/ground-traffic';
 
 const data = resolve(__dirname, '../../public/data/ga/bus-timetable.json');
+const pack: BusTimetablePack | undefined = existsSync(data) ? JSON.parse(readFileSync(data, 'utf8')) : undefined;
+const r92 = pack?.timetable.timetables.some(table => feedEnd(table.services) === 20270416 &&
+  table.trips.some(([pattern, si, start]) => pattern === 250 && start === 78300 &&
+    serviceRuns(table.services[si], { ymd: 20270108, weekday: 4 })));
+
 const origin = { lon: -84.3916, lat: 33.7539 };
 const project = makeProjector(origin);
 const roads = stripBusRoads();
@@ -16,6 +22,12 @@ const makeBuses = () => new CityBuses({
   runs: roads, groundAt: () => 0, deckAt: () => null, origin, bounds: busStreetBounds,
   geometry: new BoxGeometry(), material: new MeshBasicMaterial(),
 });
+
+function serviceMidnight(ymd: string) {
+  const morning = new Date(`${ymd}T05:00:00Z`);
+  const [day] = serviceDays(morning, 'America/New_York');
+  return +morning - day.secs * 1000;
+}
 
 it('keeps a followed inferred wait when a published bus pulls into or out of its bay', () => {
   const buses = makeBuses();
@@ -50,8 +62,8 @@ it('keeps a followed inferred wait when a published bus pulls into or out of its
   }
 });
 
-it.skipIf(!existsSync(data))('keeps one Bay F owner at the actual January handoff', () => {
-  const timetable = new BusTimetable(JSON.parse(readFileSync(data, 'utf8')));
+it.skipIf(!r92)('keeps one Bay F owner at the actual January handoff', () => {
+  const timetable = new BusTimetable(pack!);
   const buses = makeBuses();
   const end = Date.parse('2027-01-08T22:30:00-05:00');
   const arriving = 'marta:bus:trip:250-78300-20270108';
@@ -74,8 +86,8 @@ it.skipIf(!existsSync(data))('keeps one Bay F owner at the actual January handof
   }
 });
 
-it.skipIf(!existsSync(data))('reserves Bay E even when the view filters out the departing bus', () => {
-  const timetable = new BusTimetable(JSON.parse(readFileSync(data, 'utf8')));
+it.skipIf(!r92)('reserves Bay E even when the view filters out the departing bus', () => {
+  const timetable = new BusTimetable(pack!);
   const buses = makeBuses();
   const date = new Date('2027-01-08T17:15:10-05:00');
   const wait = 'marta:bus:trip:622-57720-20270108';
@@ -94,24 +106,31 @@ it.skipIf(!existsSync(data))('reserves Bay E even when the view filters out the 
   }
 });
 
-it.skipIf(!existsSync(data)).each(['08', '09', '10'])('clears bus footprints at Lindbergh on January %s', day => {
-  const pack: BusTimetablePack = JSON.parse(readFileSync(data, 'utf8'));
-  const timetable = new BusTimetable(pack);
+it.skipIf(!pack).each([['Friday', 4], ['Saturday', 5], ['Sunday', 6]] as const)(
+  'clears bus footprints at Lindbergh on %s', (day, weekday) => {
+  const timetable = new BusTimetable(pack!);
   const buses = makeBuses();
-  const midnight = Date.parse(`2027-01-${day}T00:00:00-05:00`);
+  const end = Math.max(...pack!.timetable.timetables.map(table => feedEnd(table.services)));
+  const back = (weekdayOf(end) - weekday + 7) % 7;
+  const fallback = new Date(Date.UTC(Math.floor(end / 10000), Math.floor(end / 100) % 100 - 1, end % 100 - back));
+  const localDate = r92 ? `2027-01-${String(weekday + 4).padStart(2, '0')}` : fallback.toISOString().slice(0, 10);
+  const midnight = serviceMidnight(localDate);
+  const nextDay = new Date(Date.parse(localDate) + 86_400_000).toISOString().slice(0, 10);
+  const seconds = (serviceMidnight(nextDay) - midnight) / 1000;
   const hidden = new Map<string, number>();
   const initialDelay = new Map<string, number>();
   const shownWaiting = new Set<string>();
   const intervals = new Map<string, number>();
-  let reappearances = 0, stationPairs = 0, otherPairs = 0;
+  let reappearances = 0, stationPairs = 0, otherPairs = 0, standingSeconds = 0;
   try {
-    for (let second = 0; second < 86400; second++) {
+    for (let second = 0; second < seconds; second++) {
       const date = new Date(midnight + second * 1000);
       const visible = (lon: number, lat: number) => buses.coversTimetablePoint(...project(lon, lat));
       const raw = timetable.at(date, undefined, visible);
       const fixes = timetable.at(date, undefined, visible, buses.bayGeometry);
       buses.update(fixes, second * 1000);
       const drawn = new Set(buses.positions.map(bus => bus.id));
+      if (buses.positions.some(bus => bus.report.timetable?.bay)) standingSeconds++;
       for (const fix of raw) {
         if (drawn.has(fix.id)) {
           if (intervals.delete(fix.id) && shownWaiting.has(fix.id) && fix.timetable?.inferredLayover) reappearances++;
@@ -135,11 +154,12 @@ it.skipIf(!existsSync(data)).each(['08', '09', '10'])('clears bus footprints at 
       }
     }
     const delays = [...initialDelay].filter(([id]) => shownWaiting.has(id)).map(([, seconds]) => seconds);
-    console.info({ day, stationPairs, otherPairs, reappearances, hiddenTrips: hidden.size,
+    console.info({ day, localDate, stationPairs, otherPairs, reappearances, standingSeconds, hiddenTrips: hidden.size,
       delayedWaits: delays.length, totalDelaySeconds: delays.reduce((sum, n) => sum + n, 0),
       maxDelaySeconds: Math.max(0, ...delays), neverShownWaits: initialDelay.size - delays.length,
       hiddenSeconds: [...hidden.values()].reduce((sum, n) => sum + n, 0),
       maxHiddenSecondsPerTrip: Math.max(0, ...hidden.values()) });
+    expect(standingSeconds).toBeGreaterThan(3600);
     expect(stationPairs).toBe(0);
     expect(reappearances).toBe(0);
   } finally {
