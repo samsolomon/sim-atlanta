@@ -13,10 +13,8 @@ Refs #1484, #1309, #1244. Nothing is built yet.
 4. **Low next, same design.** Highway cars share the street cars' allowance of 6,400 triangles and give way with them. Same meshes and programs, no new draw.
 5. **Over the decks.** Street cars stop about 130 m short of the Lenox and Peachtree decks. They drive across on the lanes in the road's lane table, once #1536 is in. They use the same allowance.
 
-## Decision for you
-Downtown deals its cars again whenever a board loads, so a car could change as it nears the line.
-- **Recommended:** give the crossing lanes one fixed deal. No car changes, but some downtown highway cars get a new place and paint once.
-- **Otherwise:** keep downtown exactly as it is and accept a rare swap while boards load.
+## Decided (1 January 2027)
+Downtown deals its cars again whenever a board loads, so a car could change as it nears the line. The crossing lanes get one fixed deal. No car changes as boards load, but some downtown highway cars get a new place and paint once.
 
 ## Checks before it is switched on
 - No car lost, doubled or changed at the line, both ways, over a full day's clock and when the clock jumps.
@@ -25,7 +23,7 @@ Downtown deals its cars again whenever a board loads, so a car could change as i
 - Recordings by day and night on both tiers, then the phone.
 
 ## Order
-- I do not edit `road-traffic.ts` until #1577 merges, and I agree the change with the traffic owner first.
-- High is one PR, Low the next, the decks the third. Each needs an app rebuild and no strip rebuild.
+- #1577 is merged. I agree the change to `road-traffic.ts` with the traffic owner first.
+- High is one PR, behind the existing off switch until its motion frames are accepted. Low is the next, the decks the third. Each needs an app rebuild and no strip rebuild.
 
 **Risk.** Low at the Midtown line lends its car allowance away, so few or no highway cars show there.
