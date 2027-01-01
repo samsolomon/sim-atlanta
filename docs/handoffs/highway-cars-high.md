@@ -101,9 +101,13 @@ This head has main at `98652dcd8`, with the Armour tidy-up and the Atlanta Termi
 ## Winter 18:00 row for the High release check
 
 From R97 on. It is the tightest High West clock found so far. On main at `c30e202ff` it goes **over the stop of 220**, with
-the highway cars off and on: 239 and 241 off, 238 and 238 on, two runs each. Two or three frames in a run are at 220 or
-more. On the older main at `98652dcd8` the same row read 216 off and 214 on. The ledger peak is 217 in every run, so the
-ledger does not show it.
+the highway cars off and on: 239 and 241 off, 238 and 238 on. On the older main at `98652dcd8` it read 216. The ledger
+peak is 217 in every run.
+
+The rise came with #1596: three runs each gave 240, 240, 240 on `f90746c00` and 216, 218, 216 on its parent. Midtown rows
+now arrive after R16, and each arrival redraws the shadows while R16 and the strip are on screen. It lasts 2 to 4 frames
+a run, none slower than 22 ms on the Studio. After that both builds draw about 125, with a shadow redraw of 210 to 219
+about every 10 s. Low at the same hour reads 144 and 136.
 
 1. Window 1440 x 900, scale 1. Open
    `/?view=city&clean&perf=silent&stripTrace=1&east=1&weather=clear&speed=30&q=high&t=2027-01-12T23:00:00.000Z&cam=1000,-6900,0,53,540`
@@ -116,6 +120,16 @@ ledger does not show it.
 4. Check that a North Line train was drawn and that `stripTest.mosaic.areas.has('r16')`.
 
 `stripTest` exists only in camera-test builds.
+
+## Draws the ledger does not know
+
+**The shadow pass.** A frame that redraws shadows asks for 90 to 102 shadow draws in this row. The ledger covers cars,
+shadows and post passes with one unnamed lump of 32, and post alone is 23. It has no entry for Midtown rows that arrive
+late.
+
+At settle the ledger holds 212: strip base 29, shared 69, street 10, R16's near tiles 104. It comes close to the real 216
+only because it charges the tiles for more than the view draws. So it stays flat when shadows rise. Count real draws for
+High West until the shadow pass has its own entry. #1643 covers the Connector layer's part of the lump. No ceiling changes.
 
 ## Limits
 
