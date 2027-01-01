@@ -107,21 +107,18 @@ function serviceMidnight(ymd: string) {
   return +morning - day.secs * 1000;
 }
 
-it('keeps live Lenox access fixes off the new East Paces segments', () => {
+it.skipIf(!r92)('keeps a live replay of the Route 23 Lenox position off public East Paces', () => {
   const buses = makeBuses();
+  const trip = 'marta:bus:trip:897-55200-20270109';
+  const scheduled = new BusTimetable(pack!).at(new Date('2027-01-09T15:36:34-05:00'), trip)
+    .find(report => report.id === trip)!;
   const live: BusState = {
-    id: 'live-route-23', at: 1,
-    position: {
-      value: {
-        lon: origin.lon + 3120 / (111195 * Math.cos(origin.lat * Math.PI / 180)),
-        lat: origin.lat + 10209 / 111195,
-      },
-      tier: 'live', source: 'test', asOf: '',
-    },
-    bearing: { value: 60, tier: 'live', source: 'test', asOf: '' },
+    ...scheduled, at: 1, timetable: undefined,
+    position: { ...scheduled.position, tier: 'live' },
+    bearing: { ...scheduled.bearing!, tier: 'live' },
   };
   try {
-    expect(buses.snap({ ...live, timetable: {} })?.run.name).toBe('Lenox station bus access');
+    expect(buses.snap(scheduled)?.run.name).toBe('Lenox station bus access');
     expect(buses.snap(live)).toBeNull();
   } finally {
     buses.dispose();
