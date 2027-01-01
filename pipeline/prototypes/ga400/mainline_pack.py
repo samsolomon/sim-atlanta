@@ -46,6 +46,9 @@ CRACK, RUN = .012, 1  # a crack between pieces of road is covered where it is wi
 HAIR = .002           # and from there on until it is this thin
 LAP, UNDER = .15, .05 # a strip of asphalt under the seam with the other road reaches this far each way, and lies this far down
 SEAM = (23, 24, 27)   # its colour: one step off the road's, so that the lanes' levels are never read from it
+# The solid line between GA 400's two joining lanes and I-85 southbound, from where the kit breaks it into dashes to where
+# the paint ends. Its end is i85_plain.py's PAINT_END, from an aerial; the points between lie on the two roads' shared edge.
+MERGE = (2713.8, -7178.55), (2718.64, -7188.98), (2723.06, -7198.73), (2761.88, -7289.18)
 EDGE = -6500          # the strip's south edge, which is also a square's edge
 LEVEL, PLAN = .01, .03  # how far a joined row may leave the kit's own surface
 GRASS = (-1, -1, -1)      # not a colour: a wall's top is drawn with the ground's own paint, so it follows the season
@@ -721,10 +724,33 @@ def build(kit, columns, source, road='ga400'):
             if d < 14 and abs(theirs.data[k][2]-m[1]-DATUM) < 1:
                 faces[i] = q+(0, APART, 0), col
     if road == 'i85':
-        faces += seam(faces, quad[np.array([w[0] == 'other' for w in way]) & (colour == ROAD).all(1)])
+        other = quad[np.array([w[0] == 'other' for w in way]) & (colour == ROAD).all(1)]
+        line = sh.LineString(MERGE)
+        faces = [(q, col) for q, col in faces if tuple(col) not in PAINT or line.distance(sh.Point(q.mean(0)[[0, 2]])) > .5]
+        solid = merge_line(faces, other)
+        faces += seam(faces, other)
     bars, count, wedges = gores(faces, links, ways, order, near, runs)
     print('gore stripes', count)
-    return split(arms.run_out(faded(above(open_wedges(faces, wedges)+bars), links)))
+    return split(arms.run_out(faded(above(open_wedges(faces, wedges)+bars), links))+(solid if road == 'i85' else []))
+
+
+def merge_line(faces, other):
+    """The solid line at the merge, over the half dashes that both packs draw there."""
+    flat = [q for q in [*(q for q, col in faces if tuple(col) == ROAD), *other] if abs(np.cross(q[1]-q[0], q[2]-q[0])[1]) > 1e-4]
+    tree = sh.STRtree([sh.Polygon(q[:, [0, 2]]) for q in flat])
+    at = np.array(MERGE)
+    across = np.gradient(at, axis=0)@[[0, 1], [-1, 0]]
+    across *= .15/np.hypot(*across.T)[:, None]
+
+    def top(p):
+        """The higher of the two roads, which step by up to 9 cm where they overlap."""
+        over = [flat[i] for i in tree.query(sh.Point(p), predicate='intersects')]
+        return max((np.linalg.lstsq(np.c_[q[:, [0, 2]]-p, np.ones(len(q))], q[:, 1], rcond=None)[0][2] for q in over), default=-np.inf)
+
+    ys = [max(top(p+k*n) for k in (-.8, 0, .8)) for p, n in zip(at, across)]
+    left, right = (np.c_[p[:, 0], np.array(ys)+2*LIFT, p[:, 1]] for p in (at-across, at+across))
+    out = [np.array([right[a], left[a], left[a+1], right[a+1]]) for a in range(len(at)-1)]
+    return [(q if np.cross(q[1]-q[0], q[2]-q[0])[1] > 0 else q[::-1], (218, 210, 190)) for q in out]
 
 
 def seam(faces, other):
@@ -745,7 +771,7 @@ def seam(faces, other):
         """The lowest road near a point: a step at the joint is up to 15 cm."""
         ys = [p[1]]
         for i in tree.query(sh.Point(p[0], p[2]), predicate='dwithin', distance=LAP+.05):
-            for t in (road[i][[0, 1, 2]], road[i][[0, 2, 3]]):
+            for t in ([road[i]] if len(road[i]) == 3 else (road[i][[0, 1, 2]], road[i][[0, 2, 3]])):
                 if level(t):
                     y = np.linalg.solve(np.c_[t[:, [0, 2]]-p[[0, 2]], np.ones(3)], t[:, 1])[2]
                     if abs(y-p[1]) < .15:

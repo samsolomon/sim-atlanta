@@ -9,7 +9,9 @@ import numpy as np
 from strip_road import PLAIN, road_file
 
 sys.path[:0] = [str(PLAIN.parent)]
-from i85_plain import SQUARES, mark  # noqa: E402
+from i85_plain import ASPHALT, PAINT_END, SHOULDER, SQUARES, Line, mark  # noqa: E402
+from mainline_pack import MERGE  # noqa: E402
+from test_ga400_mainline import heights  # noqa: E402
 
 
 def load():
@@ -22,13 +24,18 @@ def triangles(part, left=0, top=0):
     return v[np.array(part['idx']).reshape(-1, 3)]
 
 
+def panels(tri):
+    """The road's top with its lane marks, without the plain asphalt that hides a line."""
+    return tri[(tri[:, 0, 6] == 23) & (tri[:, 0, 7] != 24)]
+
+
 class PlainDeckTest(unittest.TestCase):
     def setUp(self):
         self.plain = load()
         self.tri = {k: triangles(p, *SQUARES[k]) for k, p in self.plain['squares'].items()}
 
     def test_price(self):
-        self.assertLessEqual(sum(map(len, self.tri.values())), 472)
+        self.assertLessEqual(sum(map(len, self.tri.values())), 468)
 
     def test_runs_from_edge_to_edge_inside_its_squares(self):
         deck = {k: t[t[:, 0, 6] == 23].reshape(-1, 9) for k, t in self.tri.items()}
@@ -73,10 +80,27 @@ class PlainDeckTest(unittest.TestCase):
         self.assertTrue(np.any((toe[:, 6] == 23) & (toe[:, 7] == 13)))
         self.assertTrue(np.any((toe[:, 6] == 149) & (toe[:, 1] > 253.4)))
 
+    def test_low_stops_the_merge_line_where_the_paint_stops(self):
+        # Past it, asphalt lies over the shader's line, all but the one dash that High draws too.
+        line = Line('sb')
+        merge = next(a for a, _, n, m in line.steps if (n, m) == (6, 4))
+        tops = [t for t in self.tri['0/41/31'] if tuple(t[0, 6:]) == ASPHALT]
+        self.assertEqual(len(tops), 4)
+        over = lambda s, k: [h for h in heights(np.array(tops)[:, :, :3], *line.at(s, -1, -SHOULDER+k)[:2])]
+        bare = [s for s in np.arange(merge+1.1, merge+14, .1) if not all(over(s, k) for k in (-.15, 0, .15))]
+        dash, rest = [s for s in bare if s < merge+8], [s for s in bare if s > merge+8]
+        self.assertAlmostEqual(max(dash)-min(dash), 3, delta=.3)
+        self.assertLess(np.hypot(*(line.at(min(rest), -1, -SHOULDER)[:2]-PAINT_END)), 1.5)
+        self.assertLess(np.hypot(*np.subtract(MERGE[0], PAINT_END)), 1.5)
+        from test_ga400_i85 import WHITE, pack
+        _, tri, colour = pack('i85.json.gz')
+        white = tri[(colour == WHITE).all(1)]
+        self.assertTrue(any(len(heights(white, *line.at(np.mean(dash), -1, -SHOULDER+k)[:2])) for k in np.arange(-.3, .31, .05)))
+
     def test_width_changes_at_a_ramp_do_not_slant(self):
         # The outer edge steps sideways a whole lane or two there. Over a long panel that is a line across the ramp.
         for tri in self.tri.values():
-            top = tri[tri[:, 0, 6] == 23]
+            top = panels(tri)
             lanes = ((top[:, :, 7].astype(int) & 127)-1)/4+3
             for t, n in zip(top, lanes):
                 if np.ptp(n) > 1.5:
@@ -101,7 +125,7 @@ class PlainDeckTest(unittest.TestCase):
 
     def test_marks(self):
         for tri in self.tri.values():
-            top = tri[tri[:, 0, 6] == 23]
+            top = panels(tri)
             mark = top[:, :, 7].astype(int)
             self.assertTrue(np.isin(mark & 127, range(5, 14)).all())         # four to six lanes, in quarters
             self.assertFalse((mark == 24).any())                             # ordinary asphalt
