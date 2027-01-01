@@ -85,7 +85,7 @@ export default defineConfig(env=>{
           'this.runtime.railAreas.size ? [x,z] : undefined, this.runtime.detail, Math.round(this.night.value*8)/8);');
         const hook='railDetail(x: number, z: number, distance: number) {';
         edit(hook,'private peachtreeStudy=new PeachtreeStudy();\n  '+hook+
-          '\n    this.peachtreeStudy.update(this.runtime,this.way?.mesh,Math.round(this.night.value*8)/8);');
+          '\n    this.peachtreeStudy.update(this.runtime,this.way?.mesh,Math.round(this.night.value*8)/8,this.runtime.nearDay);');
         edit('this.way?.releaseApproach();','this.peachtreeStudy.clear(); this.way?.releaseApproach();');
         edit('this.runtime.dispose();','this.peachtreeStudy.clear(); this.runtime.dispose();');
         return "import { PeachtreeStudy } from '../../../scripts/tiles/peachtree-study';\n"+code;

@@ -253,7 +253,9 @@ def headwalls(vertices, indices, depths, left, top, bores, radius):
                 indices.extend(ids[k] for k in (4,7,6,4,6,5,0,1,2,0,2,3))
 
             w = radius+.45
-            box(-1.1, .8, -w, w, -.78, .72, 11)
+            # A single deep lintel overlaps the lining. A separate thin
+            # soffit exposed its ends through the jambs on sloping ground.
+            box(-1.1, 1.2, -w, w, -1.03, .72, 11)
             box(-1.2, .92, -w-.1, w+.1, .72, .93, 14)
             box(-.3, -.12, -w, w, 1.69, 1.84, 13)
             for j in range(5):
@@ -264,7 +266,6 @@ def headwalls(vertices, indices, depths, left, top, bores, radius):
                 box(-1, 1.1, t-.42, t+.42, -5.12, .72, 11)
                 box(-5, .7, t*.62-.45, t*.62+.45, -1.14, -1.04, 15)
 
-            box(-10, .68, -radius, radius, -1.03, -.97, 12)
             # Close the soffit and both sides between the frames. Small
             # panels follow the grade, so a low view cannot see the void.
             if direction == -1:
@@ -292,12 +293,22 @@ def headwalls(vertices, indices, depths, left, top, bores, radius):
             for s, t in ((-4, -2.8), (-9, 2.8)):
                 box(s-2, s+2, t-1.6, t+1.6, .07, .35, 16)
                 box(s-.22, s+.22, t-.22, t+.22, .35, 3, 17)
+                turn = (p.x*.37+p.y*.29+s) % (2*math.pi)
+                scale = 1+.14*math.cos(turn)
                 for j in range(6):
-                    layer = 16 if j%3 == 0 else 18
+                    layer = 19 if j%3 == 0 else 18
                     def rim(k):
-                        angle = math.pi*k/3
-                        return point(s+2.35*math.cos(angle), t+2.35*math.sin(angle), 3.8, layer)
-                    indices.extend([rim(j+1), rim(j), point(s+.25,t,6.2,layer),
+                        angle = turn+math.pi*k/3
+                        return point(s+2.35*scale*math.cos(angle), t+2.35*scale*math.sin(angle), 2+1.8*scale, layer)
+                    # Trunk forks remain after the deciduous crown drops.
+                    angle = turn+math.pi*j/3
+                    tip = point(s+1.6*scale*math.cos(angle), t+1.6*scale*math.sin(angle),
+                                2+scale*(2.4+.45*(j%2)), 17)
+                    base = [point(s+.2*math.cos(k), t+.2*math.sin(k), 2.6, 17)
+                            for k in (0, 2.1, 4.2)]
+                    for i in range(3):
+                        indices.extend([base[i],tip,base[(i+1)%3]])
+                    indices.extend([rim(j+1), rim(j), point(s+.25,t,2+4.2*scale,layer),
                                     rim(j), rim(j+1), point(s,t,2,layer)])
 
 

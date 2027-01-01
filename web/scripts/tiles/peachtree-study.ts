@@ -1,6 +1,8 @@
 import { BufferAttribute, BufferGeometry, Color, Float16BufferAttribute, Mesh, type Texture } from 'three';
 import type { StripRuntime } from '../../src/city/tiles/runtime';
 import { cost } from '../../src/city/tiles/selection';
+import { farCrown } from '../../src/landscape/far-crown';
+import { winterWood } from '../../src/landscape/season';
 import { PAL } from '../../src/vignette/world';
 
 type Ramp = [number,number,number][];
@@ -9,12 +11,14 @@ type Area = StripRuntime['railAreas'] extends ReadonlyMap<string,infer A> ? A : 
 declare const __PEACHTREE__:Record<string,Pack>;
 const packs=__PEACHTREE__;
 const surfaces=[PAL.asphalt,'#cec8bb','#d7d5c9','#958e82',PAL.lineYellow,PAL.asphalt,'#aca696','#706c69','#d7d5c9',
-  '#af6c55','#bcb2a0','#ada999','#302c31','#45404a','#e2d8bf','#ffe4a8','#58703d','#71513c','#829749'];
-const heights=[.03,.16,.048,0,.048,.03,.21,.03,.048,.03,.07,0,0,0,0,0,0,0,0];
+  '#896658','#bcb2a0','#ada999','#302c31','#45404a','#e2d8bf','#ffe4a8','#58703d','#71513c','#829749','#58703d'];
+const heights=[.03,.16,.048,0,.048,.03,.21,.03,.048,.03,.07,0,0,0,0,0,0,0,0,0];
 
-function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
+function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number,day:number) {
   const {left,top,count,triangles,data}=pack;
   if (left!==area.bounds.minX || top!==area.bounds.minZ) throw Error('Peachtree tile mismatch');
+  const crown=farCrown(.64,day,0);
+  const bare=crown.opacity<1;
   const raw=atob(data);
   if (raw.length!==5*count+6*triangles) throw Error('Invalid Peachtree packet');
   const word=(i:number)=>raw.charCodeAt(i)+256*raw.charCodeAt(i+1);
@@ -48,10 +52,20 @@ function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
     positions.set([x,floor+heights[layer]-depth,z],3*i);
     normals[3*i+1]=127;
     colour.set(surfaces[layer]).multiplyScalar(layer>=9 ? 1 : 1-.55*(depth/5)**3);
+    // The shared track batch has no masonry shader. Mottle the existing
+    // ground-grid vertices and give the crossing a little ambient light.
+    if (layer===9) {
+      colour.multiplyScalar((1+.17*Math.sin(x*31.7+z*73.1))*(1+night*2.6));
+    } else if (layer===18 || layer===19) {
+      colour.set(crown.colour).multiplyScalar(layer===18 ? 1.17 : .82);
+    } else if (layer===16) {
+      colour.lerp(new Color('#88755c'),winterWood(day));
+    }
     if (pixels && layer<11) {
       const k=Math.round(u*(size-1)/800)+size*Math.round(v*(size-1)/800);
       const a=pixels[k*4+3]/255;
-      const glow=a<.49 ? 0 : night*(2*(1-a))**2.2;
+      // Surface lamps do not shine through the tunnel lid.
+      const glow=a<.49 ? 0 : night*(2*(1-a))**2.2*Math.max(0,1-depth/5);
       colour.r*=1+41*glow;
       colour.g*=1+15.6*glow;
       colour.b*=1+2.5*glow;
@@ -60,7 +74,7 @@ function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
       let intensity=layer===15 ? 55 : 0;
       for (const ramp of pack.ramps) {
         const [a,b]=ramp.at(-1)!;
-        intensity=Math.max(intensity,Math.exp(-((x-a)**2+(z-b)**2)/87)*(layer===5 ? (bus ? 48 : 88) : layer===8 ? 22 : 8));
+        intensity=Math.max(intensity,Math.exp(-((x-a)**2+(z-b)**2)/87)*(layer===5 ? 2.5 : layer===8 ? 1 : 8));
       }
       colour.r*=1+night*intensity;
       colour.g*=1+night*intensity*.56;
@@ -68,12 +82,20 @@ function build(pack:Pack,area:Area,sheet:HTMLCanvasElement,night:number) {
     }
     colours.setXYZ(i,colour.r,colour.g,colour.b);
   }
-  for (let i=0;i<indices.length;i++) indices[i]=word(5*count+2*i);
+  let used=0;
+  for (let i=0;i<indices.length;i+=3) {
+    const at=5*count+2*i, first=word(at);
+    if (bare && raw.charCodeAt(5*first+4)>=18) continue;
+    indices[used++]=first;
+    indices[used++]=word(at+2);
+    indices[used++]=word(at+4);
+  }
   const g=new BufferGeometry();
   g.setAttribute('position',new BufferAttribute(positions,3));
   g.setAttribute('normal',new BufferAttribute(normals,3,true));
   g.setAttribute('color',colours);
   g.setIndex(new BufferAttribute(indices,1));
+  g.setDrawRange(0,used);
   return g;
 }
 
@@ -188,16 +210,16 @@ function maskSheet(pack:Pack,map:Texture,sheet:HTMLCanvasElement) {
 // Each publication owns its ground sampler. Retire the mesh even when
 // the next publication happens to have the same keys.
 export class PeachtreeStudy {
-  private active=new Map<string,{area:Area;night:number;drop:()=>void}>();
+  private active=new Map<string,{area:Area;night:number;day:number;drop:()=>void}>();
   clear() {
     for (const item of this.active.values()) item.drop();
     this.active.clear();
   }
-  update(runtime:StripRuntime,parent:Mesh|undefined,night:number) {
+  update(runtime:StripRuntime,parent:Mesh|undefined,night:number,day:number) {
     const enabled=parent && runtime.selection.tier==='high' &&
       new URLSearchParams(location.search).get('modelledRoads')==='1';
     for (const [key,item] of this.active) {
-      if (enabled && item.area===runtime.railAreas.get(key) && night===item.night) continue;
+      if (enabled && item.area===runtime.railAreas.get(key) && night===item.night && day===item.day) continue;
       item.drop();
       this.active.delete(key);
     }
@@ -219,7 +241,7 @@ export class PeachtreeStudy {
       const scratch=2*(5*pack.count+6*pack.triangles)+(night ? sheet.width**2*4 : 0);
       if (!runtime.selection.charge(id,cost(bytes+scratch,pack.triangles+extra,1))) continue;
       try {
-        const mesh=new Mesh(build(pack,area,sheet,night),parent.material);
+        const mesh=new Mesh(build(pack,area,sheet,night,day),parent.material);
         const original=tile.geometry;
         const cut=pack.cuts.length ? openApproaches(original,pack) : undefined;
         const restore=mask.apply();
@@ -235,7 +257,7 @@ export class PeachtreeStudy {
         mesh.name=id;
         parent!.add(mesh);
         runtime.selection.charge(id,resident);
-        this.active.set(key,{area,night,drop() {
+        this.active.set(key,{area,night,day,drop() {
           if (cut && tile.geometry===cut) tile.geometry=original;
           if (cut && activeRamps.delete(area)) rampRevision++;
           cut?.dispose();
