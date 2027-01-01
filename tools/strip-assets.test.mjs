@@ -86,14 +86,17 @@ function fixture(t, fill = 42) {
   }
   const coverage = { files: {}, styles: {}, pairs: [] };
   for (const id of ['board', 'east', 'south']) {
-    const header = Buffer.from(JSON.stringify({ version: 1, areas: [{ id }] }));
+    const header = Buffer.from(JSON.stringify({ version: 1, areas: [{ id, ground: { cols: 4, rows: 3 } }] }));
     const bytes = Buffer.alloc(8 + header.length);
     bytes.write('WPH1');
     bytes.writeUInt32LE(header.length, 4);
     header.copy(bytes, 8);
     writeFileSync(join(city, id + '.bin.gz'), gzipSync(bytes));
     coverage.files['scene/placeholder/' + id + '.bin.gz'] = gzipSync(bytes).toString('base64');
-    coverage.styles[id] = { ground: 'AA==' };
+    coverage.styles[id] = {
+      ground: Buffer.from('78a467d6cdbd76787cd8bd79739a9c739a9c739a9c739a9c76787cd6cdbdd8bd7973989c', 'hex').toString('base64'),
+      paint: 'AQID',
+    };
   }
   const look = {
     release: index.prior,
@@ -127,7 +130,12 @@ test('stage the reachable graph only and verify raw layout bytes through the bro
   assert.deepEqual(Object.keys(look.coverage.styles).sort(), ['board', 'east', 'south']);
   for (const group of ['board', 'east', 'south']) {
     const json = await packet(look.coverage.styles[group], get);
-    assert.deepEqual(JSON.parse(Buffer.from(json)), { [group]: { ground: 'AA==' } });
+    assert.deepEqual(JSON.parse(Buffer.from(json)), {
+      [group]: {
+        ground: Buffer.from('78a46778a46778a46778a467739a9c739a9c739a9c739a9cb5bd97b5bd97b5bd9773989c', 'hex').toString('base64'),
+        paint: 'AQID',
+      },
+    });
   }
   const row = strip.rows[0];
   const specs = [
