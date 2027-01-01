@@ -1716,11 +1716,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       height: (x:number,z:number) => bridge.streetHeight.at(x,z,'ground'),
     };
     bridge.streets.midtown = groundPlan(quality, { target: () => controls.target, ...floor }, join);
-    if (quality === 'low') bridge.streets.midtown.triangleLimit = () => {
-      const selection = bridge.runtime.selection;
-      const cars = selection.reservedTriangles('street');
-      return Math.max(0, cars - streetBusTriangles);
-    };
+    if (quality === 'low') bridge.streets.midtown.triangleLimit =
+      () => bridge.runtime.selection.lowStreetCarTriangles(streetBusTriangles);
     else bridge.streets.midtown.headsChanged = courses => bridge.runtime.excludeTrafficHeads(controlledSpots(courses));
   }
   if (__CITY_STRIP__ && typeof __CITY_STRIP_TEST__ !== 'undefined' && __CITY_STRIP_TEST__ &&
@@ -3573,8 +3570,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     buses.eye = camera.position;
     const streetBudget = __CITY_STRIP__ && low ? bridge?.runtime.selection : undefined;
     // The selected/followed bus gets first claim within the street limit.
-    // Both live and timetable buses debit the moving-car ticket before traffic draws.
-    buses.triangleLimit = streetBudget?.lowStreetTriangles() ?? Infinity;
+    // Cars yield to both fleets when their combined draw would exceed the street room.
+    buses.triangleLimit = timetableFleet ? streetBudget?.lowStreetTriangles() ?? Infinity : Infinity;
     buses.update(busFixes, ts, timetableFleet ? undefined : options.busObservationNow?.(), busPriority,
       timetableFleet && !clockJump ? busSampleMs : 0, timetableFleet && !sampleBuses);
     streetBusTriangles = buses.drawnTriangles();

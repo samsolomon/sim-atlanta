@@ -359,8 +359,8 @@ function startPendingFollow() {
   const [x, z] = lonLatToScene(CITY_ORIGIN, at.lon, at.lat);
   p.since ??= performance.now();
   const train = p.kind === 'train' ? source.find(p.id) : undefined;
-  const drawnBus = p.kind === 'bus' ? diorama.buses.positions.find(b => b.id === p.id) : undefined;
-  if ((p.turnback && !train) || (p.kind === 'bus' && !drawnBus) || !diorama.onBoard(x, z)) {
+  const trackedBus = p.kind === 'bus' ? diorama.buses.trackedPosition(p.id) : undefined;
+  if ((p.turnback && !train) || (p.kind === 'bus' && !trackedBus) || !diorama.onBoard(x, z)) {
     diorama.seek(x, z);
     if (performance.now() - p.since < 20_000) return;
   }
@@ -369,7 +369,7 @@ function startPendingFollow() {
     if (train) follow.start({ kind: 'train', id: train.id, pathId: train.pathId, tier: train.s.tier });
     renderTrainCard();
   } else {
-    const b = drawnBus?.report;
+    const b = trackedBus?.report;
     if (b) follow.start({ kind: 'bus', id: b.id, tier: b.position.tier });
     renderBusCard();
   }

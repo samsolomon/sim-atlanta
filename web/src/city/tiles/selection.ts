@@ -56,6 +56,10 @@ export class Selection {
     return this.streetRoom();
   }
 
+  lowStreetCarTriangles(busTriangles: number) {
+    return Math.min(this.reservedTriangles('street'), Math.max(0, this.lowStreetTriangles() - busTriangles));
+  }
+
   private balanceStreet() {
     const ticket = this.external.get('street');
     if (!ticket || this.tier !== 'low') return;

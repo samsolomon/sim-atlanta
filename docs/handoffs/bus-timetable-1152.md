@@ -95,9 +95,11 @@ loads and camera culling.
 
 ## Second review
 
-The branch preserves the live fleet's existing limit. On Low, only the
-timetable fleet uses the available strip triangle room and yields cars only
-when the two fleets of road vehicles would exceed that room. The shared
+Live buses keep their existing uncapped instance triangle allowance. On
+Low, timetable buses use the available strip triangle room. Selected and
+followed timetable buses get first claim and keep their card and Follow
+when briefly withheld. Moving street cars keep their ticket unless the
+combined street draw would exceed the available room. The shared
 bus material is unchanged. Block-derived waits now mark position Inferred,
 and a published call wins over an inferred wait at the same bay. An outage
 requires a current run of failed polls. A suspended tab cannot turn a single
