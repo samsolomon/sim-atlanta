@@ -50,6 +50,8 @@ export type BusRun = TransportRun & {
   singleLane?: boolean;
   liveOnly?: boolean;
   timetableOnly?: boolean;
+  /** First segment reserved for timetable matching on a mixed-use run. */
+  timetableFromSegment?: number;
   /** Covered interval, in metres along the run. */
   covered?: readonly [start: number, end: number];
 };
@@ -218,7 +220,8 @@ export class CityBuses {
       const a = run.pts[i], c = run.pts[i + 1];
       const d = segDist(x, z, a, c);
       if (d > (run.liveOnly ? 3 : BUS_SNAP_M) || (run.liveOnly && timetable) ||
-          (run.timetableOnly && !timetable)) continue;
+          (!timetable && (run.timetableOnly ||
+            (run.timetableFromSegment !== undefined && i >= run.timetableFromSegment)))) continue;
       const len = line.cum[i + 1] - line.cum[i];
       const dx = c[0]-a[0], dz = c[1]-a[1];
       const t = Math.min(1, Math.max(0, ((x-a[0])*dx + (z-a[1])*dz) / (len*len)));

@@ -404,7 +404,7 @@ export function stripBusRoads(): import('../buses').BusRun[] {
     lenoxBusRoad, lenoxInboundBusRoad,
     // The strip paints these at-grade Overture ways, but the HPMS traffic archive omits them.
     // East Paces Ferry Road NE, b8144f1b-5b10-43a9-8a12-ff99a8e8ac9d.
-    { kind: 'ground', cls: 'tertiary', name: 'East Paces Ferry Road Northeast', pts: [
+    { kind: 'ground', cls: 'tertiary', name: 'East Paces Ferry Road Northeast', timetableFromSegment: 20, pts: [
       [2760.45, -10031.75], [2760.97, -10022.59], [2762.02, -10004.08], [2763.41, -9979.76],
       [2765.77, -9960.52], [2770.82, -9949.05], [2774.61, -9945.81], [2783.96, -9942.3],
       [2797.31, -9941.4], [2806.55, -9944.73], [2816.82, -9953.63], [2859.93, -10012.37],

@@ -107,6 +107,27 @@ function serviceMidnight(ymd: string) {
   return +morning - day.secs * 1000;
 }
 
+it('keeps live Lenox access fixes off the new East Paces segments', () => {
+  const buses = makeBuses();
+  const live: BusState = {
+    id: 'live-route-23', at: 1,
+    position: {
+      value: {
+        lon: origin.lon + 3120 / (111195 * Math.cos(origin.lat * Math.PI / 180)),
+        lat: origin.lat + 10209 / 111195,
+      },
+      tier: 'live', source: 'test', asOf: '',
+    },
+    bearing: { value: 122, tier: 'live', source: 'test', asOf: '' },
+  };
+  try {
+    expect(buses.snap({ ...live, timetable: {} })?.run.name).toBe('East Paces Ferry Road Northeast');
+    expect(buses.snap(live)).toBeNull();
+  } finally {
+    buses.dispose();
+  }
+});
+
 it('keeps a followed inferred wait when a published bus pulls into or out of its bay', () => {
   const buses = makeBuses();
   const tier = { tier: 'scheduled' as const, source: 'test', asOf: '' };
