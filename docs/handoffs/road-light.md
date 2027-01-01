@@ -24,20 +24,22 @@ on a pack, not in CI; with the previous lamp list it fails on 24 lamps.
 
 ## Cost
 
-One world on main 859dba34a, packed with and without the light. Join peaks: two runs of each arm.
+One world on `c1bfaf5cf` (main 9d474425a merged), packed with and without the light. Join peaks: two runs of each arm.
 
 | | Without | With |
 |---|---:|---:|
 | Triangles added by splitting, all High squares | 0 | 12,762 |
 | High decoded bytes, all squares | 52,333,524 | 52,560,046 (+0.23 MB) |
-| Join peak, High, R16: triangles, draws, programs | 2,424,245, 207, 98 | the same |
+| Join peak, High, R16, 2027-03-30: triangles, draws, programs | 2,424,245, 207, 98 | the same |
+| Join peak, High, R16, 2026-12-25: triangles, draws, programs | 2,279,325, 207, 98 | the same |
 | Join peak, High, S1/S2, 2027-03-30: triangles, draws | 1,860,405, 149 | 1,860,978, 149 |
 | Join peak, High, S1/S2, 2026-12-25: triangles, draws | 1,829,325, 149 | the same |
 
 No new program, draw or texture. One earlier run peaked at 2,215,481 triangles and 165 draws. That is
 City's `children` detail job (386,156 triangles, 16 draws) still staging while both east squares are
-resident: 1,829,325 + 386,156. It is timing, not the light: it did not recur in eight runs, and the
-resident list is the same with and without.
+resident: 1,829,325 + 386,156. It is timing, not the light: it has not recurred. In the two runs of each
+arm on `c1bfaf5cf`, peaks and resident lists repeat, the lists match with and without, and Low's peaks
+are the same with and without.
 
 ## Checks
 
@@ -68,11 +70,7 @@ resident list is the same with and without.
 **Code head:** `c1bfaf5cf`; only docs changed after it. Local: the coordinator pushes; PR #1442 is still at
 `bdd445d4d`.
 
-**Not yet written up:** the cost table is from main 859dba34a. Join peaks on `c1bfaf5cf`: run 1 matched
-it except R16 High on 2026-12-25 (2,279,325 triangles, 207 draws, both arms); run 2 is in the check
-folder (`probe-off4.jsonl`, `probe-on4.jsonl`), still to be read and compared with the resident list.
-
-**Left:** read run 2 into the cost table; one full Codex review of the whole lighting function, not of a delta, before any GO. After any
+**Left:** one full Codex review of the whole lighting function, not of a delta, before any GO. After any
 code change, rerun the checks above, the join peaks (two runs of each arm, both dates) and the stills.
 
 **For the PR body:** the two known items below, the unseated lamp as plausible, and the build-log entry
