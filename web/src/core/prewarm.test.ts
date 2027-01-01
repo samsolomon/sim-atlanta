@@ -223,6 +223,25 @@ describe('shadow-depth prewarm', () => {
     sun.shadow.map.dispose();
   });
 
+  it('allows a single depth caster after 30 eligible frames of continuous redraws', () => {
+    const scene = new THREE.Scene(), sun = new THREE.DirectionalLight(), a = mesh(), b = mesh();
+    sun.castShadow = a.castShadow = b.castShadow = true;
+    sun.shadow.map = new THREE.WebGLRenderTarget(64, 64);
+    scene.add(sun, a, b);
+    const r = shadowRenderer();
+    const p = createPrewarmer(r.renderer, scene, new THREE.PerspectiveCamera(), THREE.HalfFloatType);
+    p.scan();
+    expect(p.step(12, false, true)).toBe(2);
+    for (let i = 0; i < 30; i++) expect(p.step(12, false, true)).toBe(0);
+    expect(p.step(12, false, true)).toBe(1);
+    expect(p.pending).toBe(1);
+    expect(p.step(12, false, true)).toBe(0);
+    expect(p.step(12)).toBe(1);
+    expect(p.pending).toBe(0);
+    p.dispose();
+    sun.shadow.map.dispose();
+  });
+
   it('draws each new caster kind once with the shadow pass, into a stand-in map, after the colour backlog', () => {
     const scene = new THREE.Scene();
     const sun = new THREE.DirectionalLight();

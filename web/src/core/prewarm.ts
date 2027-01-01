@@ -75,6 +75,7 @@ export function createPrewarmer(
   let queue: Drawable[] = [];
   /** Shadow casters whose depth program may not be compiled yet, one per depth key. */
   let depthQueue: Drawable[] = [];
+  let deferredDepthFrames = 0;
   const depthSeen = new Set<string>();
   /** What decides a caster's depth program: its materials (variants and custom depth materials are
    * per material), and how its geometry is drawn. */
@@ -244,7 +245,15 @@ export function createPrewarmer(
       if (batch.length) { draw(batch); return batch.length; }
       // Then the depth programs, once nothing else waits, and only once every casting light has its
       // shadow map: the swap needs one to stand in for, or the pass would allocate and fill the real one.
-      if (deferDepth || (depthQueue.length && !depthReady())) return 0;
+      if (!depthQueue.length || !depthReady()) return 0;
+      // High can swap shadow casters every frame on a long pan. After 30
+      // skipped batches, admit just one caster alongside the main redraw.
+      if (deferDepth && deferredDepthFrames < 30) {
+        deferredDepthFrames++;
+        return 0;
+      }
+      deferredDepthFrames = 0;
+      if (deferDepth) maxObjects = 1;
       while (depthQueue.length && batch.length < maxObjects) {
         const o = depthQueue.shift()!;
         const k = depthKey(o);
