@@ -348,7 +348,7 @@ export class StreetFigures {
       this.root.updateMatrix();
       this.placeKit(far++, this.root.matrix, person.look, person.kind, p.stride);
     });
-    this.strip?.emit(tick * step, camera.position.x, camera.position.z, reachSq, (person, pose, y) => {
+    this.strip?.emit(tick * step, camera.position, reachSq, (person, pose, y) => {
       this.bounds.center.set(pose.x, y + .85, pose.z);
       if (this.bounds.center.distanceToSquared(camera.position) > reachSq || !this.frustum.intersectsSphere(this.bounds)) return false;
       this.root.position.set(pose.x, y, pose.z);

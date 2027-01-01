@@ -219,14 +219,15 @@ export class StripPeople {
     this.version++;
   }
 
-  emit(ms: number, x: number, z: number, reachSq: number, emit: Emit) {
+  emit(ms: number, eye: { x: number; y: number; z: number }, reachSq: number, emit: Emit) {
+    const { x, z } = eye;
     // Keep the near-strip detail out of the host row exchange and large orbits.
     reachSq = Math.min(reachSq, 600 ** 2);
     if (this.surface < 0 || z > this.bridge.mask[3] + Math.sqrt(reachSq)) return;
     const ground = (x: number, z: number) => this.bridge.streetHeight.at(x, z, 'ground');
-    const place = (person: Traveller, level?: Ground) => {
+    const resolve = (person: Traveller, level?: Ground) => {
       const pose = travellerAt(person, this.reduced ? 0 : ms / 1000);
-      if ((pose.x - x) ** 2 + (pose.z - z) ** 2 > reachSq) return false;
+      if ((pose.x - x) ** 2 + (pose.z - z) ** 2 > reachSq) return;
       // The rendered station deck is authoritative. In a rail cut there may
       // be no ground triangle below a valid deck, and the coarse sample can
       // put a person on the track below an entrance bridge.
@@ -235,21 +236,33 @@ export class StripPeople {
           pose.x >= l && pose.x <= r && pose.z >= t && pose.z <= b && this.bridge.runtime.railAreas.has(key))
           ? level(pose.x, pose.z) : null
         : ground(pose.x, pose.z);
-      if (y === null) return false;
+      if (y === null) return;
       if (this.reduced || !person.speed) pose.stride = 0;
-      return emit(person, pose, y);
+      return { person, pose, y };
     };
     for (const group of this.groups) {
       if (group.service && (!(this.service & group.service) || !this.bridge.way)) continue;
       if (group.mall === 'lenox' && !this.lenoxOpen || group.mall === 'phipps' && !this.phippsOpen) continue;
       const count = group.mall ? 3 + Math.round(2 * this.crowd)
         : group.service ? 2 + Math.round(2 * this.crowd) : 1 + Math.round(this.crowd);
-      for (let i = 0; i < count; i++) place(group.people[i], group.level);
+      for (let i = 0; i < count; i++) {
+        const figure = resolve(group.people[i], group.level);
+        if (figure) emit(figure.person, figure.pose, figure.y);
+      }
     }
+    const nearby = this.sidewalk.flatMap(person => {
+      const figure = resolve(person);
+      if (!figure) return [];
+      const { pose, y } = figure;
+      const distance = (pose.x - x) ** 2 + (y + .85 - eye.y) ** 2 + (pose.z - z) ** 2;
+      return [{ ...figure, distance }];
+    });
+    nearby.sort((a, b) => a.distance - b.distance);
     let shown = 0;
-    for (const person of this.sidewalk) {
+    for (const { person, pose, y } of nearby) {
       if (shown >= this.walkLimit) break;
-      if (place(person)) shown++;
+      // The renderer checks the frustum and three-dimensional reach here.
+      if (emit(person, pose, y)) shown++;
     }
   }
 }

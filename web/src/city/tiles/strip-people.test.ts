@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import { Line } from '../../vignette/geom';
+import type { Traveller } from '../walkways';
 import type { TrainState } from '../../model/types';
 import type { Bridge } from './bridge';
 import { frames, sites } from './buckhead-stations';
@@ -27,7 +29,7 @@ it('clears platform people when rail service stops and all people when the strip
   const heights = (trains: TrainState[]) => {
     const levels: number[] = [];
     people.refresh(noon, clear, trains);
-    people.emit(noon, 2138, -10586, 140 ** 2, (_, pose, y) => {
+    people.emit(noon, { x: 2138, y: 0, z: -10586 }, 140 ** 2, (_, pose, y) => {
       expect(pose.stride).toBe(0);
       levels.push(y);
       return true;
@@ -68,7 +70,7 @@ it('keeps every platform waiting position at least a metre outside the lamp post
     people.refresh(ms, clear, trains);
     const waitingAt = (x: number, z: number) => {
       const points: { x: number; y: number; z: number }[] = [];
-      people.emit(ms, x, z, 140 ** 2, (person, pose, y) => {
+      people.emit(ms, { x, y: 0, z }, 140 ** 2, (person, pose, y) => {
         if (person.speed === 0) points.push({ x: pose.x, y, z: pose.z });
         return true;
       });
@@ -88,4 +90,31 @@ it('keeps every platform waiting position at least a metre outside the lamp post
     // The only drawn Lenox masts stand on the street or elevated plaza.
     expect(lenox.every(point => point.y < sites.lenox.lower - 1)).toBe(true);
   }
+});
+
+it.each([[true, 12], [false, 36]] as const)('draws the nearest accepted sidewalk walkers (Low: %s)', (low, cap) => {
+  const eye = { x: 0, y: .85, z: -9000 };
+  const bridge = {
+    ready: true, mask: [0, 0, 0, -6500],
+    streetHeight: { at: (x: number) => x === 2 ? 100 : 0, revision: 1 },
+  };
+  // Put the farthest first in source order, hide the nearest from the
+  // renderer, and put the next-nearest on a much higher surface.
+  const sidewalk: Traveller[] = Array.from({ length: cap + 3 }, (_, i) => {
+    const x = cap + 3 - i;
+    return {
+      way: { line: new Line([[x, eye.z], [x, eye.z + 1]]), from: 0, to: 1, trail: false },
+      rider: false, phase: 0, speed: 0, size: 1, look: i,
+    };
+  });
+  const people = new StripPeople(bridge as unknown as Bridge, low, true);
+  Object.assign(people, { sidewalk, groups: [] });
+  people.refresh(noon, clear, []);
+  const visible: number[] = [];
+  people.emit(noon, eye, 140 ** 2, (_, pose) => {
+    if (pose.x === 1) return false;
+    visible.push(pose.x);
+    return true;
+  });
+  expect(visible).toEqual(Array.from({ length: cap }, (_, i) => i + 3));
 });
