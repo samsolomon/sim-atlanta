@@ -623,7 +623,7 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       updatePlinth(mosaicBase());
       resampleTargetHeight();
       renderer.shadowMap.needsUpdate = true;
-    }, options.signal) : undefined;
+    }, options.signal, () => !!bridge.driver?.waitingForRail) : undefined;
   if (__CITY_STRIP__ && bridge) bridge.paintFailed = () =>
     areaResult('strip-paint', 'Some ground colours couldn’t load.');
   // Brookwood's station model is prepared once at boot; the notice offers no retry for it.
@@ -2113,6 +2113,9 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
     ? new (__CITY_STRIP__ && bridge ? bridge.driverClass({
       pending: () => mosaic.pendingTarget,
       following: () => !!options.follow?.active,
+      failed: id => mosaic.hasFailed(id),
+      requestable: id => mosaic.canRequestRow(id),
+      waitingForRail: () => mayUnmountGround('r16') && !canHandOverR16(true),
       ready: id => !!eastFar?.rows.includes(id),
       unavailable: id => !!eastFar?.unavailable?.(id),
       retry: () => mosaic.rerun(),
@@ -2161,7 +2164,8 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
       const boards = [...square.eastRows, 'r16' as const, 'summerhill-north' as const].map(id => ({ id, bounds: square.boardBounds[id] }));
       return { orbitM, shares: square.screenShares(camera, own.y, boards, orbitM * 2.5 + 1000) };
     } : undefined,
-    canUnmount: id => !perfOverrides.streamHold && !!placeholder && [...placeholder.ids].includes(id),
+    canUnmount: id => mayUnmountGround(id) &&
+      (!__CITY_STRIP__ || !bridge || id !== 'r16' || canHandOverR16(true)),
     // Low takes &eastcap and &eastfree under ?perf too, for the phone's A/B (docs/plans/row-seams.md).
     // A spread after the fields above, so it auto-merges with the residency work on east-large.
     ...(low ? { eastCap: perfOverrides.eastCap ?? (mosaic.east ? lowEastRows : 1), eastFree: perfOverrides.eastFree } : {}),
@@ -2193,6 +2197,18 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
   }) : undefined;
   if (eastFar) scene.add(eastFar.group);
   if (mosaic && eastFar) mosaic.ensureWest = eastFar.ensureWest;
+  function mayUnmountGround(id: string) {
+    return !perfOverrides.streamHold && !!placeholder && [...placeholder.ids].includes(id);
+  }
+  function r16Backing(includeHidden = false) {
+    return eastFar?.streetGrid('r16',includeHidden)?.groundAt;
+  }
+  function canHandOverR16(includeHidden = false) {
+    const ground = r16Backing(includeHidden);
+    if (northLine && !northLine.canUnmountR16(!!ground)) return false;
+    const nsReady = bridge?.way && (bridge.way.ribbon || (!low && bridge.runtime.packed));
+    return !brookwood || brookwood.canUnmountNorthRail(nsReady ? ground : undefined);
+  }
   /** Undo a white-floor board's mount (its dispose runs the seam and rail undo paths). */
   function unmountArea(id: string, inView: boolean) {
     const area = mosaic?.patches.get(id as never);
@@ -2209,6 +2225,18 @@ export async function createCity(container: HTMLElement, rf: RoutesFile, quality
         placeholder?.reveal(id);
         stream?.cancel(id);
         return;
+      }
+      if (__CITY_STRIP__ && bridge && id === 'r16') {
+        const ready = !!bridge.way && (bridge.way.ribbon || (!low && bridge.runtime.packed));
+        const ground = ready ? r16Backing() : undefined;
+        if (!canHandOverR16()) {
+          eastFar?.uncover(id);
+          placeholder?.reveal(id);
+          stream?.cancel(id);
+          return;
+        }
+        // Publish the painted rail before dispose drops the detailed profiles.
+        brookwood?.setStripRail(ready,ground);
       }
       const i = scenery.indexOf(area.group);
       if (i >= 0) scenery.splice(i, 1);

@@ -6,12 +6,16 @@ import { StreamCity, type StreamHost } from '../stream/stream-city';
 import { cost, type Selection } from './selection';
 import { streetCost } from './street';
 import { trace } from './trace';
+import { RailOpeningBusy } from './opening';
 
 type Point = { x: number; z: number };
 type Built = ReadonlyMap<string, { group: Object3D }>;
 export interface Crossing {
   pending(): Point | undefined;
   following?(): boolean;
+  failed?(id: string): boolean;
+  requestable?(id: string): boolean;
+  waitingForRail?(): boolean;
   ready(id: string): boolean;
   unavailable(id: string): boolean;
   retry(): void;
@@ -50,12 +54,21 @@ export class Driver {
   private yielding = new Set<string>();
   // An approach can start with several already mounted rows. Stop admitting
   // new ones while staging, then yield only as many as the checked peak needs.
+  get waitingForRail() {
+    return this.host.mounted().has('r16') && this.ledger.charged('near/r16') && !!this.crossing.waitingForRail?.();
+  }
   async makeRoom(extra: ReturnType<typeof cost>, signal: AbortSignal) {
     this.opening = true;
     const deadline = performance.now()+15000;
+    let wasWaitingForRail = false;
     while (!this.ledger.fits(extra)) {
       signal.throwIfAborted();
-      if (performance.now() >= deadline) throw Error('Strip opening busy');
+      const waitingForRail = this.waitingForRail;
+      if (performance.now() >= deadline) {
+        if (waitingForRail || wasWaitingForRail) throw new RailOpeningBusy();
+        throw Error('Strip opening busy');
+      }
+      wasWaitingForRail = waitingForRail;
       if (!this.yielding.size) {
         const id = [...this.host.mounted().keys()].filter(id =>
           this.ledger.charged('near/'+id) && !this.active.has(id) && this.host.canUnmount!(id))
@@ -65,7 +78,7 @@ export class Driver {
           this.host.unmount(id,true);
           continue;
         }
-        if (!this.active.size) throw Error('Strip opening budget');
+        if (!this.active.size && !waitingForRail) throw Error('Strip opening budget');
       }
       await new Promise(resolve=>setTimeout(resolve,50));
     }
@@ -81,7 +94,12 @@ export class Driver {
   private deadline?: number;
   private leaving = new Set<string>();
   private lastYielded?: string;
+  private claimEviction?: string;
+  private lastClaim?: string;
+  private refusedClaimAt?: number;
+  private deferredClaim?: string;
   private refused = new Map<string, string>();
+  private measuredPeak = new Map<string, ReturnType<typeof cost>>();
   private active = new Map<string, { peak: ReturnType<typeof cost>; actual: ReturnType<typeof cost> }>();
   private rows;
   private highEast?: StreamCity;
@@ -138,13 +156,16 @@ export class Driver {
   private refusedNeighbor(id: string, wanted: string[]) {
     if (!this.host.low || !this.refused.size || this.crossing.pending() || this.crossing.following?.() ||
         !wanted.includes(id) || this.host.standsOn!(id)) return;
-    const row = wanted.find(row => this.refused.has(row) && this.host.standsOn!(row));
+    const row = wanted.find(row => row !== this.deferredClaim && this.refused.has(row) && this.host.standsOn!(row));
     // Only a reversal needs a margin. A first short fling still gets detail.
     if (row && row === this.lastYielded && this.host.mounted().has(id)) {
       const {x,z} = this.host.target!();
       if (eastRowUnder(this.rows,x,z,id,40) === id) return;
     }
     return row;
+  }
+  private intoS1(destination: Point) {
+    return this.host.standsOn!('east-s1',destination) && !this.host.standsOn!('r16',destination);
   }
   private keep(id: string): boolean {
     if (this.returning()) {
@@ -154,8 +175,8 @@ export class Driver {
     }
     const destination = this.crossing.pending() ?? this.host.target!();
     if (this.deferEast(id,destination)) return false;
-    if (id === 'r16' && this.host.standsOn!('east-s1',destination) && !this.host.standsOn!(id,destination))
-      return false;
+    if (id === 'r16' && this.intoS1(destination))
+      return this.host.low && this.host.standsOn!(id);
     if (id === 'r16' && this.crossing.yieldNorth() && !this.host.standsOn!(id))
       return false; // City.prepareR16 waits for the backing before unmount.
     if (this.host.needed(id)) return true;
@@ -174,11 +195,37 @@ export class Driver {
     for (const waiting of this.refused.keys()) if (waiting !== id && this.keep(waiting)) return false;
     return true;
   }
+  /** The Low row under the orbit target owns admission until publication or failure.
+   * Pinned dependencies can still build. Backfill can use this same hook. */
+  get cameraClaim() {
+    const row = this.unmountedCameraRow();
+    return row === this.deferredClaim ? undefined : row;
+  }
+  private unmountedCameraRow() {
+    if (!this.host.low) return;
+    const target = this.host.target!();
+    const row = this.host.boards.find(board => !board.pinned && this.host.standsOn!(board.id,target));
+    if (row && !this.host.mounted().has(row.id) && !this.crossing.failed?.(row.id) &&
+        this.crossing.requestable?.(row.id) !== false) return row.id;
+  }
+  canReserve(id: string) {
+    const claim = this.cameraClaim;
+    return !claim || claim === id || !this.managed(id);
+  }
+  private canYieldFor(id: string, claim: string) {
+    if (id === claim || !this.managed(id) || this.active.has(id) ||
+        !this.host.canUnmount!(id) || this.host.standsOn!(id)) return false;
+    if (id !== 'r16' && this.host.needed(id)) return false;
+    // After a swap, keep the newly mounted partner through a short reversal.
+    const {x,z} = this.host.target!();
+    return claim !== this.lastYielded || eastRowUnder(this.host.boards,x,z,id,40) !== id;
+  }
   mayBuildEast(id: string | null, target: Point, now = performance.now(), record = true) {
     const east = this.onEast(target);
     if (east) return east.mayBuildEast(id,target,now,record);
     if (record) this.highEast?.mayBuildEast(null,target,now);
     if (!id) return true;
+    if (this.cameraClaim) return this.canReserve(id);
     if (this.deferEast(id,target) || (id === 'east-s1' && this.returning())) return false;
     const wanted = this.wanted(target);
     // leave() reruns the mosaic in board order. Don't let the partner
@@ -190,14 +237,24 @@ export class Driver {
   rowToLeave() { return false; }
   permits(id: string) {
     if (this.yielding.has(id)) return true;
+    if (id === this.claimEviction) {
+      const claim = this.cameraClaim;
+      return !!claim && this.canYieldFor(id,claim) && !this.ledger.fits(this.peak(claim),true);
+    }
+    if (this.host.low && this.host.standsOn!(id) && !this.returning()) return false;
     const east = this.onEast();
     if (east && this.host.eastRows?.includes(id)) return east.permits(id);
     return this.leaving.has(id) && !this.keep(id);
   }
-  cancel(id: string) { this.yielding.delete(id); this.leaving.delete(id); this.highEast?.cancel(id); }
+  cancel(id: string) {
+    if (this.claimEviction === id) this.claimEviction = undefined;
+    this.yielding.delete(id);
+    this.leaving.delete(id);
+    this.highEast?.cancel(id);
+  }
   leave(id: string) {
-    if (this.host.low && this.host.eastRows?.includes(id))
-      this.lastYielded = this.refusedNeighbor(id,this.wanted(this.host.target!())) ? id : undefined;
+    if (this.host.low && (id === 'r16' || this.host.eastRows?.includes(id)))
+      this.lastYielded = this.claimEviction === id || (id === 'r16' && this.cameraClaim === 'east-s1') || this.refusedNeighbor(id,this.wanted(this.host.target!())) ? id : undefined;
     this.cancel(id);
     this.ledger.release('near/'+id);
     if (id === 'r16') this.crossing.resumeDetail();
@@ -206,6 +263,8 @@ export class Driver {
   private managed(id: string) { return this.host.boards.some(b => !b.pinned && b.id === id); }
   private state() { return JSON.stringify(this.ledger.total()); }
   private peak(id: string) {
+    const measured = this.measuredPeak.get(id);
+    if (measured) return measured;
     const high = !this.host.low;
     if (!high && id === 'r16' && this.packedR16) {
       // Geometry studies can bypass both the ground and attribute packing.
@@ -235,6 +294,44 @@ export class Driver {
     if (this.opening || t - this.last < 200) return;
     this.last = t;
     const mounted = this.host.mounted();
+    const under = this.unmountedCameraRow();
+    if (under !== this.lastClaim) {
+      this.lastClaim = under;
+      this.refusedClaimAt = undefined;
+      this.deferredClaim = undefined;
+      this.crossing.retry();
+    }
+    if (under && this.refused.has(under)) {
+      this.refusedClaimAt ??= t;
+      if (this.deferredClaim !== under && t - this.refusedClaimAt >= 15_000) {
+        this.deferredClaim = under;
+        this.crossing.retry();
+      }
+      if (this.deferredClaim === under && this.ledger.fits(this.peak(under),true) && !this.blocked(under)) {
+        this.refused.delete(under);
+        this.crossing.retry();
+      }
+    }
+    const claim = this.cameraClaim;
+    if (claim) {
+      if (this.refused.has(claim)) {
+        if (!this.blocked(claim) && this.ledger.fits(this.peak(claim),true)) {
+          this.refused.delete(claim);
+          this.crossing.retry();
+        } else if (!this.claimEviction && !this.leaving.size && !this.ledger.fits(this.peak(claim),true)) {
+          const { x, z } = this.host.target!();
+          const distance = ({ bounds: b }: typeof this.host.boards[number]) =>
+            Math.hypot(Math.max(b.minX-x,0,x-b.maxX),Math.max(b.minZ-z,0,z-b.maxZ));
+          const far = this.host.boards.filter(board => mounted.has(board.id) && this.canYieldFor(board.id,claim))
+            .sort((a,b) => distance(b)-distance(a))[0];
+          if (far) {
+            this.claimEviction = far.id;
+            this.host.unmount(far.id,true);
+          }
+        }
+      }
+      return;
+    }
     if (mounted.has('east-s1') && this.returning()) this.deadline ??= t+15000;
     else this.deadline = undefined;
     const east = this.onEast();
@@ -258,12 +355,13 @@ export class Driver {
   async section<T>(id: string, run: () => Promise<T>, dropped: unknown) {
     if (!this.managed(id)) return run();
     const key = 'near/'+id;
-    if (this.opening || this.blocked(id)) throw dropped;
+    if (this.opening || !this.canReserve(id) || this.blocked(id)) throw dropped;
     if (id === 'r16') this.crossing.reclaim();
     const peak = this.peak(id);
     // Speculative S2 may wait on a live northern cell. Never evict that
     // cell on its behalf. A committed destination can use the cover now.
-    if (id === 'east-s2' && !this.ledger.fits(peak,true)) {
+    if (this.cameraClaim === id && !this.ledger.fits(peak,true)) this.crossing.reclaim();
+    else if (id === 'east-s2' && !this.ledger.fits(peak,true)) {
       if (!this.host.standsOn!(id,this.crossing.pending() ?? this.host.target!()) && !this.host.needed(id)) {
         this.refused.set(id,this.state());
         throw dropped;
@@ -281,10 +379,12 @@ export class Driver {
     try {
       const value = await run();
       this.ledger.charge(key,this.active.get(id)!.actual);
+      this.measuredPeak.delete(id);
       trace?.('ticket',key);
       return value;
     } catch (error) {
       this.ledger.release(key);
+      if (this.measuredPeak.has(id)) this.refused.set(id,this.state());
       if (id === 'r16') this.crossing.resumeDetail();
       throw error;
     } finally { this.active.delete(id); }
@@ -298,7 +398,11 @@ export class Driver {
       if (actual.bytes > peak.bytes || actual.draws > peak.draws || actual.triangles > peak.triangles) {
         const enlarged = cost(Math.max(actual.bytes,peak.bytes), Math.max(actual.triangles,peak.triangles),
           Math.max(actual.draws,peak.draws));
-        if (!this.ledger.charge('near/'+id,enlarged)) throw dropped;
+        if (!this.canReserve(id)) throw dropped;
+        if (!this.ledger.charge('near/'+id,enlarged)) {
+          if (this.host.low) this.measuredPeak.set(id,enlarged);
+          throw dropped;
+        }
         ticket.peak = enlarged;
       }
       ticket.actual = actual;
