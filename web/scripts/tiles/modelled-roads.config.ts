@@ -28,10 +28,10 @@ export default defineConfig(env=>{
         edit('this.runtime.railAreas.size ? [x,z] : undefined);',
           'this.runtime.railAreas.size ? [x,z] : undefined, this.runtime.detail, Math.round(this.night.value*8)/8);');
         const hook='railDetail(x: number, z: number, distance: number) {';
-        edit(hook,'private streets=new PeachtreeStudy();\n  '+hook+
-          '\n    this.streets.update(this.runtime,this.way?.mesh,Math.round(this.night.value*8)/8);');
-        edit('this.way?.releaseApproach();','this.streets.clear(); this.way?.releaseApproach();');
-        edit('this.runtime.dispose();','this.streets.clear(); this.runtime.dispose();');
+        edit(hook,'private peachtreeStudy=new PeachtreeStudy();\n  '+hook+
+          '\n    this.peachtreeStudy.update(this.runtime,this.way?.mesh,Math.round(this.night.value*8)/8);');
+        edit('this.way?.releaseApproach();','this.peachtreeStudy.clear(); this.way?.releaseApproach();');
+        edit('this.runtime.dispose();','this.peachtreeStudy.clear(); this.runtime.dispose();');
         return "import { PeachtreeStudy } from '../../../scripts/tiles/peachtree-study';\n"+code;
       }
       if (!id.endsWith('/city/tiles/north-way.ts')) return;

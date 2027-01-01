@@ -35,7 +35,7 @@ def network(rows):
                 name.startswith('Lenox Road') and sh.box(2430, -10992, 2981, -10319).covers(line) or
                 name.startswith('Piedmont Road') and sh.box(1754, -10259, 1949, -9802).covers(line) or
                 name.startswith(('Terminus ', 'Tower Place', 'Highland Drive', 'Phipps Drive'))
-                and sh.box(1712, -10992, 2728, -10070).covers(line)):
+                and sh.box(1712, -10992, 2728, -10014).covers(line)):
             continue
         print(p['id'][:8], kind, name, round(line.length), p['road_flags'] or '')
         start = 0
@@ -54,9 +54,13 @@ WIDTH = dict(primary=13, secondary=11, tertiary=9, residential=7, unclassified=7
 
 def layers(rows):
     streets, walks, lines, crossings, clearance = [], [], [], [], []
+    drives = []
     for kind, line in network(rows):
         r = WIDTH[kind]/2
-        streets.append(line.buffer(r, cap_style='flat', quad_segs=3))
+        surface = line.buffer(r, cap_style='flat', quad_segs=3)
+        streets.append(surface)
+        if kind == 'service':
+            drives.append(surface)
         if kind != 'service':
             walks.append(line.buffer(r+2.4, cap_style='flat', quad_segs=3))
         if r >= 5 and line.length > 30:
@@ -68,6 +72,9 @@ def layers(rows):
     deck = sh.box(2150, -10510, 2325, -10302)
     # Round the inside of the returns without adding a bulb at a cut end.
     road = sh.union_all(streets).buffer(1.2, quad_segs=2).buffer(-1.2, quad_segs=2).difference(deck)
+    # arms.py supplies the elevated through streets only. Keep the
+    # surface drives below and beside the structure all the way to their ends.
+    road = road.union(sh.union_all(drives))
     walk = sh.union_all(walks).difference(deck).difference(road)
     for p, line in rows:
         if p['subclass'] != 'crosswalk' or not line.intersects(road):
