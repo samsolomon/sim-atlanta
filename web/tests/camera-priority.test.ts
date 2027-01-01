@@ -16,7 +16,7 @@ it.skipIf(!chrome || !staged || process.env.SKIP_BROWSER_TESTS === '1')(
     process.env.CHROME = chrome;
     const { open } = await import(/* @vite-ignore */ new URL('../scripts/tiles/cdp.mjs',import.meta.url).href);
     const dir = mkdtempSync(join(tmpdir(), 'city-priority-'));
-    const server = await createServer({configFile:false,define:buildFlags,cacheDir:dir,logLevel:'error',server:await localServer()});
+    const server = await createServer({configFile:false,define:buildFlags,cacheDir:dir,logLevel:'error',server: await localServer()});
     let browser;
     try {
       await server.listen();
@@ -61,7 +61,7 @@ it.skipIf(!app || !chrome || process.env.SKIP_BROWSER_TESTS === '1')(
   'Lenox requests background rows only after its close detail is admitted', async () => {
     process.env.CHROME = chrome;
     const { open } = await import(/* @vite-ignore */ new URL('../scripts/tiles/cdp.mjs',import.meta.url).href);
-    const server = await preview({configFile:false,build:{outDir:resolve(app!)},logLevel:'error',
+    const server = await preview({configFile:false,define:buildFlags,build:{outDir:resolve(app!)},logLevel:'error',
       preview:{...await localServer(),open:false}});
     let browser;
     try {
