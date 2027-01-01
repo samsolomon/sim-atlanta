@@ -118,7 +118,7 @@ it('keeps live Lenox access fixes off the new East Paces segments', () => {
       },
       tier: 'live', source: 'test', asOf: '',
     },
-    bearing: { value: 122, tier: 'live', source: 'test', asOf: '' },
+    bearing: { value: 60, tier: 'live', source: 'test', asOf: '' },
   };
   try {
     expect(buses.snap({ ...live, timetable: {} })?.run.name).toBe('East Paces Ferry Road Northeast');
