@@ -396,7 +396,7 @@ Calibration on the Studio (2026-11-24, load average ~30):
 ### Mounting R16 (`low-r16`, `high-r16`)
 
 R16 is the one area the default view leaves unloaded. `route:r16` flies north from z=-5200 to z=-6100 at a 900 m orbit and
-back over a 40 s sample, after the default view has settled. A run fails unless all 13 areas are mounted and R16 finished
+back in 40 s and then holds, inside a 100 s sample (at 6x R16 was still building at 87.7 s on frozen R96, so 40 s ended at 12 of 13 areas), after the default view has settled. A run fails unless all 13 areas are mounted and R16 finished
 mounting inside the sample (`r16BuiltInSample`). Only `longestTaskMs` is a ceiling. The targets repeat the default view's
 ceilings, so each run prints how far R16 takes memory, calls and programs past them; those ceilings are not raised.
 
