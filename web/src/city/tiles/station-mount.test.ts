@@ -8,7 +8,7 @@ import { frames, planting, sites } from './buckhead-stations';
 import type { Pin, Strip } from './packets';
 import { StripRoad, type RoadPacket } from './strip-road';
 import { cost, limits, Selection } from './selection';
-import { stationGeometry, stationGeometryCost, stationIds, stationMount, stationNearCosts } from './station-mount';
+import { stationGeometry, stationGeometryCost, stationIds, stationMount, stationNearCosts, writeRailLamp } from './station-mount';
 
 it('prices station buffers and index spans on both tiers', () => {
   for (const tier of ['low', 'high'] as const) {
@@ -173,7 +173,14 @@ it.each(['low', 'high'] as const)('lights the %s platforms and entrances without
       if (id === 'lenox' && form === 'far') {
         const pools = gains('#cfc8ba');
         expect(pools).toHaveLength(tier === 'low' ? 6 : 10);
-        expect(pools.every(gain => gain < 0)).toBe(true);
+        const { r, g, b } = new Color('#cfc8ba');
+        const written = new Float16BufferAttribute(3, 3);
+        const expected = new Float16BufferAttribute(3, 3)
+          .setXYZ(0, r + 1.6 * 4.8, g + .51 * 4.8, b + .06 * 4.8);
+        for (const gain of pools) {
+          writeRailLamp(written, 0, r, g, b, gain, 1);
+          expect(written.array).toEqual(expected.array);
+        }
       }
       if (form === 'near') {
         const paving = gains(id === 'buckhead' ? '#c9c3b6' : '#d8d1c2');

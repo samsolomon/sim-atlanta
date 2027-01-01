@@ -43,3 +43,9 @@ The revised pinned suite passed 44 City tests and eight station-study tests. Typ
 Studio report `stations-1534/swap-review.html` has six matched before-and-after pairs for Lenox at 400 and 1,100 m and Lindbergh at 200 m. Both Lenox vaults read blue. Lindbergh’s glass reads blue-cyan with a distinct green band, while the concourse pools read warm amber.
 
 At 1,100 m the prior far form lost the amber paving and showed small pale lamp faces. The same three Low or five High faces now draw amber pools over the coarse plaza top. The far pools are more angular than the close pools, and both tiers retain amber across the swap. The far geometry retains its triangle count.
+
+### Distance-swap review follow-up
+
+The packed far-pool RGB assertions fail on both tiers when the negative-gain guard is removed. The Lab station study still shows cool Lenox near pools. City applies the amber paving response when packing the near station, and the Lab study keeps its existing preview response.
+
+Studio reports `stations-1534/far-depth` and `stations-1534/far-depth-framed` hold six frames per tier at the review pose. The stock camera clips Lenox above the viewport. A diagnostic projection shift placed the plaza in frame at the same camera position and depth. The plaza pools are indistinguishable in the distant scene on both tiers, so these frames cannot confirm or rule out z-fighting.
