@@ -84,7 +84,10 @@ export function groundCorridors(join = false): ArterialCorridor[] {
         add(part.id,pts);
       }
     }
-    return {id,runs};
+    // tile_surface.WIDTH and tile_paving.streets paint a yellow axis even
+    // on one-way carriageways. Model one travel lane in the right half.
+    const widths: Record<string,number> = {trunk:14,primary:13,secondary:11,tertiary:9};
+    return {id,runs,travelOffset: road => widths[road.cls]/4};
   });
 }
 
@@ -262,6 +265,9 @@ export function groundPlan(tier: Tier, source: Pick<StreetPlan,'revision'|'targe
     }
   }
   return streetPlan('midtown',tier,{...source,bounds,courses:movements,compactFleet:tier === 'high',
+    // With 24 slots rounding skips Sidney Marcus. Borrow a second car
+    // from a multi-car street without changing the reported flow.
+    reserveMovement: tier === 'low' ? c => !!c.roads[0].name?.startsWith('Sidney Marcus Boulevard') : undefined,
     mastAt:sig=>masts.get(sig) ?? null,
     // Keep the original host trips and their timing. Hand over at the
     // bridge, before collision checks, even on a trip with a turn.
@@ -376,4 +382,45 @@ function paintedKerbs(): Record<string,P2> {
     '940.40,-9257.68': [932.46, -9258.68],
     '991.96,-9366.22': [999.82, -9364.77],
   };
+}
+
+export const busStreetBounds = {
+  ...streetBounds,
+  seamZ: streetBounds.maxZ,
+  maxZ: Math.max(...Object.values(approachesSouth).flatMap(points => points.map(([, z]) => z))),
+};
+
+/** Reuse the audited at-grade street centre lines and their Midtown joins.
+ * Elevated and covered intervals need their own drawn tread before buses use them. */
+export function stripBusRoads(): import('../buses').BusRun[] {
+  const runs: import('../buses').BusRun[] = [
+    // The strip paints these at-grade Overture ways, but the HPMS traffic archive omits them.
+    // East Paces Ferry Road NE, b8144f1b-5b10-43a9-8a12-ff99a8e8ac9d.
+    { kind: 'ground', cls: 'tertiary', name: 'East Paces Ferry Road Northeast', pts: [
+      [2760.45, -10031.75], [2760.97, -10022.59], [2762.02, -10004.08], [2763.41, -9979.76],
+      [2765.77, -9960.52], [2770.82, -9949.05], [2774.61, -9945.81], [2783.96, -9942.3],
+      [2797.31, -9941.4], [2806.55, -9944.73], [2816.82, -9953.63], [2859.93, -10012.37],
+      [2909.78, -10079.37], [2932.62, -10110.55], [2947.68, -10125.54], [2951.81, -10129.65],
+      [2972.7, -10147.81], [2990.94, -10160.54], [3011.32, -10172.25], [3037.86, -10185.55],
+      [3053.01, -10193.14],
+    ] },
+    // Peachtree Road NE, southwestbound one-way link 50625efd-d987-4394-878a-9f2f35737bfb.
+    { kind: 'ground', cls: 'trunk', name: 'Peachtree Road Northeast', direction: 1,
+      pts: [[1953.4, -10053.88], [1878.57, -10004.79], [1865.4, -9996.15]] },
+  ];
+  for (const part of archive.roads) {
+    if (part.grade !== 'ground') continue;
+    for (const pts of approaches(part)) {
+      if (pts.length < 2) continue;
+      const direction = part.direction === 'both' ? undefined : part.direction === 'forward' ? 1 : -1;
+      runs.push({ kind: 'ground', cls: part.kind, name: part.name, pts, direction });
+      const south = approachesSouth[pts[0].join(',')] ?? approachesSouth[pts.at(-1)!.join(',')];
+      if (south) {
+        const sameOrder = pts.at(-1)!.join(',') === south[0].join(',');
+        const points = sameOrder || pts[0].join(',') === south.at(-1)!.join(',') ? south : [...south].reverse();
+        runs.push({ kind: 'ground', cls: part.kind, name: part.name, pts: points, direction });
+      }
+    }
+  }
+  return runs;
 }

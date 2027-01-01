@@ -90,7 +90,11 @@ function ga13Lines(ctx: CanvasRenderingContext2D, rim: P2[]) {
   const length = Math.hypot(u-x,v-z);
   const dx = (u-x)/length, dz = (v-z)/length;
   const end = Math.min(length,32);
-  const positions = first ? [2164.25,2171.35,2178.45,2185.5] : [2209.8,2202.8,2195.8,2189];
+  // Interpolate the 14 m sections at the kit stripe centres. The northbound
+  // section splits at x=2200. Its dash clock runs backwards from this rim
+  // into the canvas, so reflect its 3 m painted interval about the midpoint.
+  const positions = first ? [2163.94,2170.65,2177.4,2184.11] : [2210.09,2203.38,2196.79,2190.42];
+  const phase = first ? [0,8.73,2.77,0] : [0,-.42,-6.71,0];
   ctx.save();
   for (const [i,start] of positions.entries()) {
     const color = i === 3 ? PAL.lineYellow : PAL.lineWhite;
@@ -100,13 +104,14 @@ function ga13Lines(ctx: CanvasRenderingContext2D, rim: P2[]) {
     ctx.strokeStyle = fade;
     ctx.lineWidth = .3;
     ctx.setLineDash(i === 1 || i === 2 ? [3,9] : []);
+    ctx.lineDashOffset = phase[i];
     ctx.beginPath();
     ctx.moveTo(start,z);
     ctx.lineTo(start+dx*end,z+dz*end);
     ctx.stroke();
   }
   const symbol = ctx.createLinearGradient(x,z,x+dx*end,z+dz*end);
-  symbol.addColorStop(0,PAL.lineWhite+'00');
+  symbol.addColorStop(.45,PAL.lineWhite+'00');
   symbol.addColorStop(1,PAL.lineWhite);
   ctx.strokeStyle = symbol;
   ctx.lineWidth = .55;
@@ -510,7 +515,7 @@ export function* groundMapSteps(data: TerrainCity, quality: TerrainQuality, unde
   if ((data as TerrainCity & { name?: string }).name === 'brookwood-station')
     paintNorthboundWallShoulder(ctx, roadsidePoint);
   yield 'board approaches';
-  paintConnector(ctx, data, texelM, quality === 'high' && resolution === undefined);
+  paintConnector(ctx, data, texelM);
   yield 'board connector';
   // Junction boxes: one surface where at-grade carriageways cross (junction-boxes.ts; F2 only so far).
   paintJunctionBoxes(ctx, data);

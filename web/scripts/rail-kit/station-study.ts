@@ -3,6 +3,7 @@ import { drawPlatform, drawStation, frames, mouthDark, sites, type SiteId } from
 import { rails } from '../../src/city/tiles/station-rails.fixture';
 import { batchNormals, collect, datum, kit, railLocator } from '../../src/city/tiles/station-kit';
 import { drawLindbergh, type Face } from '../../src/city/tiles/lindbergh';
+import { writeRailLamp } from '../../src/city/tiles/station-mount';
 import { bed, cross, mains, stationZ } from '../../src/city/tiles/north-track';
 import { cq400Geometry, cq400Material, LINE_COLORS } from '../../src/vignette/cq400';
 import type { Fixture } from './preview';
@@ -42,8 +43,8 @@ export const stationStudy = (id: SiteId, reference = false): Fixture => (params,
     function setNight(on: boolean) {
       const a = g.attributes.color as THREE.BufferAttribute;
       for (const { first, gain } of lamps) for (let k = 0; k < 4; k++) {
-        const light = on ? typeof gain === 'number' ? gain : gain[k] : 0, i = 3 * (first + k);
-        a.setXYZ(first + k, day[i] * (1 + 2.3 * light), day[i + 1] * (1 + 1.55 * light), day[i + 2] * (1 + .72 * light));
+        const light = typeof gain === 'number' ? gain : gain[k], i = 3 * (first + k);
+        writeRailLamp(a, first + k, day[i], day[i + 1], day[i + 2], light, Number(on));
       }
       a.needsUpdate = true;
     }

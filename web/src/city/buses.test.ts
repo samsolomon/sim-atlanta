@@ -9,6 +9,7 @@ import { makeProjector } from '../core/scene-data';
 import type { TerrainCity } from '../terrain/transport-data';
 import { BUS_STREETS, CityBuses, busRuns } from './buses';
 import { POOL } from './headlight-pools';
+import { stripBusRoads } from './tiles/ground-traffic';
 
 // A 5 × 5 grid, 100 m apart, flat at 300 m except a 10 m dip under the bridge's midpoint.
 const gm: GroundManifest = { version: 1, rows: 5, cols: 5, stepM: 100, bounds: { minX: -200, maxX: 200, minZ: -200, maxZ: 200 }, scaleM: 0.1, offsetM: 0, noData: -32768, encoding: 'signed int16 little-endian', vertical: { crs: 'EPSG:5703', sceneZeroNavd88M: 300 }, sha256: '' };
@@ -35,6 +36,16 @@ const make = () => new CityBuses({ runs: [street, cross, bridge, freeway], groun
   geometry: new THREE.BoxGeometry(), material: new THREE.MeshBasicMaterial() });
 
 describe('CityBuses', () => {
+  it('snaps Lenox access and the missing southwestbound Peachtree segment', () => {
+    const b = new CityBuses({ runs: stripBusRoads(), groundAt: () => 0, deckAt: () => null,
+      bounds: { minX: -1000, maxX: 3500, minZ: -11300, maxZ: -6500 }, origin: { lon: 0, lat: 0 } });
+    expect(b.snap(fix('lenox', 3031, -10172))?.run.name).toBe('East Paces Ferry Road Northeast');
+    const southwest = b.snap(fix('peachtree', 1911.889, -10033.132, 1, 236));
+    expect(southwest?.run.pts[0]).toEqual([1953.4, -10053.88]);
+    expect(b.snap(fix('opposite', 1911.889, -10033.132, 1, 56))?.run.pts[0]).not.toEqual([1953.4, -10053.88]);
+    b.dispose();
+  });
+
   it('snaps each report once, caches unsnappable reports, and shows none off the real present', () => {
     const b = make();
     const fixes = [fix('a', 0, 3), fix('far', 0, 80), fix('off', 500, 0)];
@@ -120,6 +131,89 @@ describe('CityBuses', () => {
     const b = make();
     b.update([fix('m', 0, 150)], 0);
     expect(b.summary().count).toBe(0);
+  });
+
+  it('holds an in-bounds rejected fix only until the last accepted report expires', () => {
+    const b = make();
+    const good = fix('hold', 0, 0, 1000);
+    const bad = fix('hold', 0, 80, 180000);
+    b.update([good], 0, 1000);
+    b.update([bad], 100, 180000);
+    expect(b.positions[0].report).toBe(good);
+    expect(b.positions[0].z).toBeCloseTo(2.5);
+    b.update([bad], 200, 181001);
+    expect(b.positions).toHaveLength(0);
+    b.update([fix('hold', 10, 0, 182000)], 300, 182000);
+    expect(b.positions.map(p => p.id)).toEqual(['hold']);
+    b.update([fix('hold', 500, 0, 183000)], 400, 183000);
+    expect(b.positions).toHaveLength(0);
+  });
+
+  it('rechecks the drawn surface without rematching a GPS report during a terrain swap', () => {
+    let loaded = false;
+    const b = new CityBuses({ runs: [street], origin: { lon: 0, lat: 0 }, bounds,
+      groundAt: () => loaded ? 2 : null, deckAt });
+    const fixes = [fix('waiting', 0, 0)];
+    b.update(fixes, 0);
+    expect(b.mesh.count).toBe(0);
+    loaded = true;
+    b.update(fixes, 10);
+    expect(b.mesh.count).toBe(1);
+    expect(b.positions[0].y).toBe(2);
+    expect(b.snaps).toBe(1);
+  });
+
+  it.each([
+    ['Peachtree Road', -64, 0], ['Peachtree Road', -64, 180],
+    ['Piedmont Road', 2303, 0], ['Piedmont Road', 2293, 180],
+  ] as const)('keeps one %s bus across the published seam at %s heading %s', (name, x, bearing) => {
+    const b = new CityBuses({ runs: [], groundAt, deckAt, origin: { lon: 0, lat: 0 },
+      bounds: { minX: -900, maxX: 3500, minZ: -6500, maxZ: -6300 }, joinZ: -6500 });
+    const runs = stripBusRoads().filter(r => r.name?.startsWith(name));
+    b.addRoads({ bounds: { minX: -900, maxX: 3500, minZ: -6650, maxZ: -6300 }, runs,
+      surface: (x, z) => x/100 + (z+6500)/100 });
+    const north = bearing === 0;
+    const first = fix('seam', x, north ? -6465 : -6540, 1, bearing);
+    const last = fix('seam', x, north ? -6540 : -6465, 2, bearing);
+    b.update([first], 0);
+    expect(b.positions).toHaveLength(1);
+    const startZ = b.positions[0].z;
+    b.update([last], 100);
+    expect(b.positions[0].z).toBeCloseTo(startZ);
+    let prev = startZ;
+    for (let now = 200; now <= 8100; now += 100) {
+      b.update([last], now);
+      expect(b.mesh.count).toBe(1);
+      const [p] = b.positions;
+      expect(p.id).toBe('seam');
+      expect(p.y).toBeCloseTo(p.x/100 + (p.z+6500)/100);
+      expect(Math.abs(p.z-prev)).toBeLessThan(2.5);
+      expect((north ? prev-p.z : p.z-prev)).toBeGreaterThan(-0.15);
+      prev = p.z;
+    }
+    expect(north ? prev < -6504 : prev > -6496).toBe(true);
+  });
+
+  it('uses the next valid report without interpolating across disconnected lanes', () => {
+    const south: TransportRun = { kind: 'ground', cls: 'primary', name: 'Same Street', pts: [[0, 90], [0, 0]] };
+    const north: TransportRun = { kind: 'ground', cls: 'primary', name: 'Same Street', pts: [[15, 0], [15, -90]] };
+    const b = new CityBuses({ runs: [south, north], groundAt, deckAt, origin: { lon: 0, lat: 0 }, bounds, joinZ: 0 });
+    const accepted = fix('disconnected', 0, 60, 1, 0);
+    b.update([accepted], 0);
+    b.update([fix('disconnected', 15, -60, 2, 0)], 1000);
+    expect(b.positions[0].z).toBeCloseTo(-60);
+    expect(b.positions[0].report.at).toBe(2);
+  });
+
+  it('draws the selected bus outside the view but omits other distant instances', () => {
+    const b = make();
+    const camera = new THREE.PerspectiveCamera(45, 1, 1, 50);
+    camera.updateMatrixWorld();
+    b.view = new THREE.Frustum().setFromProjectionMatrix(camera.projectionMatrix);
+    const fixes = [fix('selected', 150, 0), fix('distant', -150, 0), fix('near', 0, 0)];
+    b.update(fixes, 0, undefined, 'selected');
+    expect(b.positions.map(p => p.id)).toEqual(['selected', 'near']);
+    expect(b.mesh.count).toBe(2);
   });
 
   it('reports occupancy for illustrative cars, level by level', () => {

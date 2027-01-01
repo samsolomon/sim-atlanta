@@ -8334,3 +8334,13 @@ A square end hung over the trees at the southbound merge. High had a receiving d
 One surprise came from hiding the old paint. The ground builder used those same road lines to decide which slopes to smooth. Erasing the lines changed the ground under the North Line. Keeping the original lines for grading and filtering only the paint restored all four surveyed terrain hashes.
 
 ![Southbound GA 400 meeting I-85 on Low in the opening preview](log/opening-road-core/merge.png)
+
+### 2026-12-31 — Four platforms, one station
+
+Picking Five Points in City search used to move the camera without saying which lines
+stop there. Search returns one result, but the timetable stores four platform stops.
+Reading just the first one would miss connections. The new card gathers the lines
+across nearby platforms with the same name and shows each once. All four fit on
+one line at 384 pixels wide.
+
+[Phone width](log/station-card/phone.jpg) · [Desktop](log/station-card/desktop.jpg)

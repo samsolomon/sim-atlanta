@@ -104,6 +104,186 @@ it('keeps the last good charge if a second pass would exceed the draw limit',()=
   expect(ledger.total()).toEqual(cost(1,2,110));
 });
 
+describe('Follow into R16', () => {
+  const row = { minX:-1000, maxX:1800, minZ:-6500, maxZ:-5700 };
+  const fix = (z:number, x=1000, id='train') => ({ id,x,z });
+  function approach(low = true) {
+    const {host,crossing} = scene();
+    host.low = low;
+    host.boards = [...host.boards,{id:'east-s2',bounds:{minX:1800,maxX:3500,minZ:-5700,maxZ:-4900},floor:'white'}];
+    host.eastRows = ['east-s1','east-s2'];
+    const ledger = new Selection(low ? 'low' : 'high');
+    const select = vi.fn(async () => {});
+    const runtime = {selection:ledger,select,dispose:()=>ledger.dispose()} as unknown as StripRuntime;
+    const bridge = new Bridge(runtime,new Group(),[],[-1000,-11300,3500,-6500],{value:0},vi.fn());
+    crossing.pending = () => undefined;
+    host.target = () => fix(-6670);
+    host.standsOn = () => false;
+    host.needed = id => id === 'r16'; // the existing 600 m seek also outlives Stop
+    host.mounted = () => new Map([['r16',{group:new Group()}]]);
+    const driver = new (bridge.driverClass({...crossing,pending: () => crossing.pending()}))(host);
+    bridge.move(1000,-6670,false);
+    const follow = (p:ReturnType<typeof fix> | null) => bridge.followTrain(p,row);
+    return {bridge,driver,host,follow,select,crossing,ledger};
+  }
+
+  it.each([true,false])('keeps R16 through free pan and both Follow directions without a second charge (low=%s)', async low => {
+    const {bridge,driver,host,follow,ledger} = approach(low);
+    bridge.move(1300,-6300,false);
+    await driver.section('r16',async()=>true,'dropped');
+    const ticket = ledger.total();
+    expect(ticket.bytes).toBeLessThanOrEqual(limits[ledger.tier].bytes);
+    expect(ticket.triangles).toBeLessThanOrEqual(limits[ledger.tier].triangles);
+    expect(ticket.draws).toBeLessThanOrEqual(limits[ledger.tier].draws);
+    let z = -6300;
+    host.target = () => fix(z);
+    host.needed = () => false;
+    let time = 0;
+    for (z of [-6300,-5474,-4950,-6300]) driver.tick(time += 250);
+    host.needed = id => id === 'r16' && z <= -5100;
+    for (z of [-4998,-5100,-5215,-5700,-6400,-5700,-5100,-4998]) {
+      follow(fix(z));
+      driver.tick(time += 250);
+    }
+    follow(null);
+    z = -4200;
+    driver.tick(time += 250);
+    expect(host.unmount).not.toHaveBeenCalled();
+    expect(ledger.total()).toEqual(ticket);
+    z = -4199;
+    driver.tick(time += 250);
+    expect(host.unmount).toHaveBeenCalledWith('r16',true);
+    bridge.dispose();
+  });
+
+  it.each(['east-s1','east-s2'])('gives retained R16 back for a still-wanted refused %s', async id => {
+    const {bridge,driver,host,ledger,crossing} = approach();
+    bridge.move(1300,-4950,false);
+    host.target = () => fix(-4950);
+    host.needed = key => key === id;
+    const mounted = new Map([['r16',{group:new Group()}]]);
+    host.mounted = () => mounted;
+    ledger.charge('shared',cost(40*2**20));
+    await driver.section('r16',async()=>true,'dropped');
+    const build = vi.fn(async()=>true);
+    await expect(driver.section(id,build,'dropped')).rejects.toBe('dropped');
+    host.needed = () => false;
+    driver.tick(0);
+    expect(host.unmount).not.toHaveBeenCalled();
+    host.needed = key => key === id;
+    driver.tick(250);
+    expect(host.unmount).toHaveBeenCalledWith('r16',true);
+    expect(driver.permits('r16')).toBe(true);
+    mounted.clear();
+    driver.leave('r16');
+    driver.tick(500);
+    expect(crossing.retry).toHaveBeenCalledOnce();
+    await driver.section(id,build,'dropped');
+    expect(build).toHaveBeenCalledOnce();
+    bridge.dispose();
+  });
+
+  it('ignores a 20 m back-step on a northbound train', () => {
+    const {bridge,follow} = approach();
+    for (const z of [-6600,-6700,-6680,-6710]) {
+      follow(fix(z));
+      expect(bridge.yielding).toBe(true);
+    }
+    bridge.dispose();
+  });
+
+  it('keeps the original High yield until the camera crosses', () => {
+    const {bridge,follow} = approach(false);
+    follow(fix(-6900)); follow(fix(-6670));
+    expect(bridge.yielding).toBe(true);
+    bridge.move(1000,-6490,false);
+    expect(bridge.yielding).toBe(false);
+    bridge.dispose();
+  });
+
+  it('measures live corrections from the furthest south fix across the admission boundary', () => {
+    const {bridge,follow} = approach();
+    follow(fix(-6850)); follow(fix(-6800));
+    follow(fix(-6825)); follow(fix(-6850));
+    expect(bridge.yielding).toBe(false);
+    follow(fix(-6851));
+    expect(bridge.yielding).toBe(true);
+    bridge.dispose();
+  });
+
+  it('admits the seek 300 m early and retains a fast mount across a cover wait and handover', async () => {
+    const {bridge,driver,host,follow} = approach();
+    follow(fix(-6900)); follow(fix(-6801));
+    expect(bridge.yielding).toBe(true);
+    follow(fix(-6800));
+    expect(bridge.yielding).toBe(false);
+    await driver.section('r16',async()=>true,'dropped');
+    follow(fix(-6670)); driver.tick(0);
+    follow(fix(-6670)); driver.tick(5000);
+    follow(fix(-6490)); driver.tick(5200);
+    bridge.move(1000,-6490,false);
+    follow(null); driver.tick(5400);
+    expect(host.unmount).not.toHaveBeenCalled();
+    bridge.dispose();
+  });
+
+  it.each([null,fix(-6721),fix(-6660,1801),fix(-6660,1000,'other')])(
+    'restores stationary detail on Stop, reversal, east departure or trip change (%j)', async next => {
+      const {bridge,driver,host,follow,select} = approach();
+      follow(fix(-6770)); follow(fix(-6670));
+      expect(bridge.yielding).toBe(false);
+      await driver.section('r16',async()=>follow(next),'dropped');
+      expect(bridge.yielding).toBe(true);
+      driver.tick(0);
+      expect(host.unmount).toHaveBeenCalledWith('r16',true);
+      driver.leave('r16');
+      expect(select).toHaveBeenCalledTimes(2);
+      expect(select).toHaveBeenLastCalledWith(1000,-6670,false,expect.any(AbortSignal));
+      bridge.dispose();
+    });
+
+  it.each(['east-s1','east-s2'])('defers incidental %s before the handover, including queued and mounted rows', id => {
+    const {bridge,driver,host,follow,crossing} = approach();
+    host.mounted = () => new Map([[id,{group:new Group()}]]);
+    host.needed = () => true;
+    const west = fix(-7030,1790);
+    follow(fix(-7101,1810)); follow(fix(-7080,1800));
+    expect(driver.mayBuildEast(id,west)).toBe(true);
+    follow(west);
+    expect(bridge.yielding).toBe(true); // retain Buckhead until the last 300 m
+    expect(driver.mayBuildEast(id,west)).toBe(false);
+    expect(driver.mayBuildEast(id,west,0,false)).toBe(false);
+    host.canUnmount = () => false;
+    driver.tick(0);
+    expect(host.unmount).not.toHaveBeenCalled();
+    host.canUnmount = () => true;
+    driver.tick(250);
+    expect(host.unmount).toHaveBeenCalledWith(id,true);
+    const east = fix(-6100,2000);
+    host.standsOn = (key,p=host.target!()) => key === id && p.x > 1800;
+    crossing.pending = () => east;
+    expect(driver.mayBuildEast(id,east)).toBe(true);
+    expect(driver.permits(id)).toBe(false);
+    crossing.pending = () => undefined;
+    host.target = () => east;
+    expect(driver.mayBuildEast(id,west)).toBe(true);
+    host.target = () => west;
+    follow(null);
+    expect(driver.mayBuildEast(id,west)).toBe(true);
+    bridge.dispose();
+  });
+
+  it('keeps strip detail on stationary and northbound views and on the S1 side', () => {
+    const {bridge,follow,select} = approach();
+    for (const point of [null,fix(-6670),fix(-6670),fix(-6680),fix(-6650,1850)]) {
+      follow(point);
+      expect(bridge.yielding).toBe(true);
+    }
+    expect(select).toHaveBeenCalledTimes(1);
+    bridge.dispose();
+  });
+});
+
 describe('recovering detail after a failed return', () => {
   it.each(['failure','refusal','reversal','disposal'])('%s respects the last observed move', async state => {
     const {host,ledger,crossing} = scene();
@@ -303,7 +483,7 @@ it.each([
   try {
     const driver = new Driver(host,crossing,ledger,undefined,verified);
     await driver.section('r16',async()=>{
-      expect(ledger.total()).toEqual(cost(mib*2**20,mib===50 ? r16Peak.triangles : 800000,110));
+      expect(ledger.total()).toEqual(cost(mib===50 ? r16Peak.bytes : mib*2**20,mib===50 ? r16Peak.triangles : 800000,110));
     },'dropped');
   } finally { vi.unstubAllGlobals(); }
 });
@@ -353,4 +533,25 @@ it('blends orbit height at four-way road seams independently of the two chosen c
   expect(bridge.height(400,400)).toBe(0);
   expect(bridge.height(1200,1200)).toBe(30);
   expect(bridge.height(400,1600)).toBeUndefined();
+});
+
+it('lends Low car triangles to the spring S1 reversal and restores them on release or abort',async()=>{
+  const {host,ledger,crossing}=scene();
+  vi.stubGlobal('location',{search:''});
+  try {
+    const driver=new Driver(host,crossing,ledger,s1Triangles);
+    expect(ledger.charge('near/east-s2',cost(68_082_032,1_156_687,135))).toBe(true);
+    expect(reserveStreet(ledger,true)).toBe(true);
+    const full=ledger.total();
+    const check=()=>{
+      expect(ledger.reservedTriangles('street')).toBe(400);
+      expect(ledger.total()).toEqual(cost(89_053_552+308_505,1_494_880,193));
+    };
+    await expect(driver.section('east-s1',async()=>{check();throw Error('cancel');},null)).rejects.toThrow('cancel');
+    expect(ledger.total()).toEqual(full);
+    await driver.section('east-s1',async()=>check(),null);
+    check();
+    driver.leave('east-s1');
+    expect(ledger.total()).toEqual(full);
+  } finally { vi.unstubAllGlobals(); }
 });

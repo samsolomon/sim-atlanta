@@ -863,10 +863,13 @@ export function createEastFar(o: {
     }
   }
 
+  // Buses need both far approaches even when the ground traffic layer is off.
+  const needsStreetGrid = (row: string) =>
+    row === 'r16' || row === 'east-s1' || !!o.bridge?.streets.midtown?.bounds;
   // Before publication the north wall is still exterior. Keep only a
   // copy of the small height grid, never the whole decoded far packet.
   function awaitRim(row: string, data: FarData) {
-    if (__CITY_STRIP__ && o.bridge && data.join && o.bridge.streets.midtown?.bounds) {
+    if (__CITY_STRIP__ && o.bridge && data.join && needsStreetGrid(row)) {
       held.get(row)!.streetGrid = streetFloor({area:data.area,ground:data.ground.slice(),join:data.join});
     }
     if (__CITY_STRIP__ && o.bridge && !data.join && (row === 'r16' || row === 'east-s1')) {
@@ -882,7 +885,7 @@ export function createEastFar(o: {
       if (!grid || !join) continue;
       const west = grid.area.id === 'r16';
       installFarRim(entry,grid,join,west ? grid.area.bounds : o.strip,o.sceneZeroM);
-      if (o.bridge?.streets.midtown?.bounds) entry.streetGrid = streetFloor({...grid,join});
+      if (needsStreetGrid(grid.area.id)) entry.streetGrid = streetFloor({...grid,join});
       entry.pendingRim = undefined;
       if (west && r16) r16.land.geometry = entry.land;
       else if (entry.shown) dirty = true;

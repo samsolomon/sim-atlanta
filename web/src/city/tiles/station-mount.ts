@@ -9,13 +9,17 @@ export const stationIds = ['buckhead', 'lenox'] as const satisfies readonly Site
 
 const platformPaint = new Set(['#c99a86', '#c9c3b6', '#e4e0d2', '#d7c0ad']);
 
-// A signed gain selects the Buckhead paving's warm night response in the
+// A signed gain selects the warm night response in the
 // existing lamp stream. At noon both responses return the original paint.
 export function writeRailLamp(colour: BufferAttribute, i: number, r: number, g: number, b: number, gain: number, night: number) {
-  const warm = gain < 0;
   const light = Math.abs(gain) * night;
-  colour.setXYZ(i, r * (1 + (warm ? 2.55 : 2.3) * light),
-    g * (1 + (warm ? 1.62 : 1.55) * light), b * (1 + (warm ? .40 : .72) * light));
+  if (gain < 0) {
+    // Add amber light independently of the paint, compensating for the
+    // blue night fill so neutral paving reads like the street-lamp pools.
+    colour.setXYZ(i, r + 1.6 * light, g + .51 * light, b + .06 * light);
+  } else {
+    colour.setXYZ(i, r * (1 + 2.3 * light), g * (1 + 1.55 * light), b * (1 + .72 * light));
+  }
 }
 
 /** The far append hook takes these same arrays. Offset every index and lamp
@@ -63,8 +67,9 @@ export function stationGeometry(id: SiteId, form: 'near' | 'far', tier: Tier) {
       // City’s blue night grade swallows the softer platform pools and
       // glazed entrances. Preserve their falloff and leave fixture heads alone.
       const gain = gains[i];
-      const extra = Math.min(4 * gain, 24) * Math.max(0, 1 - gain / 40);
-      const warm = id === 'buckhead' && platformPaint.has(paint);
+      const extra = gain > 0 ? Math.min(4 * gain, 24) * Math.max(0, 1 - gain / 40) : 0;
+      const warm = id === 'buckhead' ? platformPaint.has(paint) :
+        paint === '#d8d1c2';
       light.push(vertices, tint.r, tint.g, tint.b, warm ? -(gain + extra) : gain + extra);
     }
     vertices++;

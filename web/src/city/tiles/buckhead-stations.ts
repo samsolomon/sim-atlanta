@@ -207,9 +207,10 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
   // A street-level plaza over the bus level. Dark glazed roofs flank it.
   k.box(p.u0, p.u1, -p.v, p.v, base + 5, p.top, pale, { top: false, under: true });
   // Paving between the glazed roofs, with a soft pool under each lamp that
-  // fades out by the centre line. Weaker than the platform at Buckhead.
+  // fades out by the centre line. Lift the shoulders between lamps to
+  // soften the diagonals where the existing paving triangles meet.
   const lamps = lenoxLamps(high), tile = '#d8d1c2';
-  const pool = (u: number) => 1.6 / (1 + (Math.min(...lamps.map(l => Math.abs(u - l))) / 3) ** 2);
+  const pool = (u: number) => 1.5 / (1 + (Math.min(...lamps.map(l => Math.abs(u - l))) / (high ? 6 : 10)) ** 2);
   const cuts = [p.u0, ...lamps.flatMap((l, i) => i ? [(l + lamps[i - 1]) / 2, l] : [l]), p.u1];
   k.sheet(p.u0, p.u1, -p.v, -9.6, p.top, tile);
   k.sheet(p.u0, p.u1, 0, p.v, p.top, tile);
@@ -219,8 +220,8 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
   for (const side of [-1, 1]) {
     const inner = side * 9.6, outer = side * 18.6;
     const low = p.top + .3, tall = p.top + 1.6, at = (u: number, v: number, h: number) => frame.at(u, v, h);
-    k.out(at(-10, side * 14, p.top - 1), at(-50, inner, tall), at(26, inner, tall), at(26, outer, low), at(-50, outer, low), dark, 3);
-    k.panel([-50, inner], [26, inner], p.top, tall, dark, 5);
+    k.out(at(-10, side * 14, p.top - 1), at(-50, inner, tall), at(26, inner, tall), at(26, outer, low), at(-50, outer, low), dark, 5);
+    k.panel([-50, inner], [26, inner], p.top, tall, dark, 9);
     if (high) for (let u = -50; u <= 26; u += 4) k.out(at(u, side * 14, p.top - 1), at(u, inner, tall + .06), at(u + .18, inner, tall + .06), at(u + .18, outer, low + .06), at(u, outer, low + .06), '#8a8f90');
   }
   k.pyramid(-59, 0, 5, p.top, .4, 1.6, dark, dark);
@@ -233,7 +234,7 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
   k.box(sw.u0, sw.u1, sw.v0 + 4, sw.v1, base, sw.eave - 1.6, concrete, { top: false });
   k.box(-132, -124, -19, 13, street, sw.eave, pale, { top: brown });
   k.box(sw.u0 - .6, sw.u1 + .6, sw.v0 - 1, sw.v1 + .4, sw.eave - 1.6, sw.eave, pale, { under: true });
-  k.vault('v', sw.v0, sw.v1, cu, r, sw.top - sw.eave, sw.eave, seg, '#4a5f69', { ends: dark, ribs: high ? 9 : 4, rib: '#2f3c42', gain: 3 });
+  k.vault('v', sw.v0, sw.v1, cu, r, sw.top - sw.eave, sw.eave, seg, '#4a5f69', { ends: dark, ribs: high ? 9 : 4, rib: '#2f3c42', gain: 5 });
   if (high) for (let i = 1; i < 8; i++) {
     const t = i * Math.PI / 8, c = Math.cos(t), z = Math.sin(t), v = sw.v0 - .05;
     k.out(frame.at(cu, v + 3, sw.eave), frame.at(cu - .1, v, sw.eave), frame.at(cu + .1, v, sw.eave), frame.at(cu + r * c + .1, v, sw.eave + (sw.top - sw.eave) * z), frame.at(cu + r * c - .1, v, sw.eave + (sw.top - sw.eave) * z), cream);
@@ -256,7 +257,7 @@ function drawLenox(face: Face, rail: RailSection, high: boolean) {
     if (u % 2 === 0) k.box(u - .5, u + .5, -7.4, -5.8, y(284.5), deck - .8, concrete, { top: false });
   }
   k.box(ne.u0, ne.u1, ne.v0, ne.v1, y(284.4), ne.eave, concrete, { top: false });
-  k.vault('u', ne.u0, ne.u1, (ne.v0 + ne.v1) / 2, (ne.v1 - ne.v0) / 2, ne.top - ne.eave, ne.eave, seg, '#4a5f69', { ends: dark, ribs: high ? 7 : 3, rib: '#2f3c42', gain: 3 });
+  k.vault('u', ne.u0, ne.u1, (ne.v0 + ne.v1) / 2, (ne.v1 - ne.v0) / 2, ne.top - ne.eave, ne.eave, seg, '#4a5f69', { ends: dark, ribs: high ? 7 : 3, rib: '#2f3c42', gain: 5 });
   k.box(ne.u1, ne.u1 + 9, -8.4, ne.v1, y(284.4), y(298), pale);
   // Portals, square to each pair of tracks. Sizes are estimated.
   for (const [i, u] of s.portals.entries()) {
@@ -300,17 +301,20 @@ export function drawFar(face: Face, id: SiteId, rail: RailSection, high: boolean
   const frame = frames[id], k = kit(face, frame);
   if (id === 'lenox') {
     const s = sites.lenox;
-    k.box(s.plaza.u0, s.plaza.u1, -s.plaza.v, s.plaza.v, s.lower - .5, s.plaza.top, concrete, { top: '#cfc8ba' });
-    // One face for each near lamp, across its two heads and as dark by day. It
-    // stands for the pool too, so Low's three are wider than High's five.
-    const w = high ? .7 : 1.2;
-    for (const u of lenoxLamps(high)) k.sheet(u - w, u + w, -9, -6, s.plaza.top + 5, '#4b4d4b', high ? 118 : 200);
+    const p = s.plaza, paving = '#cfc8ba';
+    k.box(p.u0, p.u1, -p.v, p.v, s.lower - .5, p.top, concrete, { top: paving });
+    // Keep one face per lamp, using it for the pool where the light lands.
+    // Match the coarse plaza paint by day and fade toward its centre at night.
+    const w = high ? 5 : 9, pool = -4.8;
+    for (const u of lenoxLamps(high)) {
+      k.sheet(u - w, Math.min(u + w, p.u1), -9.6, 0, p.top + .025, paving, [pool, pool, 0, 0]);
+    }
     k.box(s.roof.u0, s.roof.u1, s.roof.v0, s.roof.v1, s.lower - .5, s.roof.top, concrete, { top: brown });
     for (const [i, c] of s.crowns.entries()) {
       k.box(c.u0, c.u1, c.v0, c.v1, c.base - (i ? .5 : 6.4), c.eave, concrete, { top: false });
       // Long axis across the tracks at the southwest hall, along them at the other.
-      if (i) k.vault('u', c.u0, c.u1, (c.v0 + c.v1) / 2, (c.v1 - c.v0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: dark, gain: 3 });
-      else k.vault('v', c.v0, c.v1, (c.u0 + c.u1) / 2, (c.u1 - c.u0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: dark, gain: 3 });
+      if (i) k.vault('u', c.u0, c.u1, (c.v0 + c.v1) / 2, (c.v1 - c.v0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: dark, gain: 5 });
+      else k.vault('v', c.v0, c.v1, (c.u0 + c.u1) / 2, (c.u1 - c.u0) / 2, c.top - c.eave, c.eave, 4, '#4a5f69', { ends: dark, gain: 5 });
     }
     // The street doors, under the southwest hall.
     const door = s.crowns[0];

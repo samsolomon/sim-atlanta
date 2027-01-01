@@ -47,6 +47,7 @@ export function fullBoardFrame(south: number, north: number, midtown: boolean, a
   };
 }
 
+const boardIds = Object.keys(bounds) as Board[];
 type Rect = Area['bounds'];
 type Point = { x: number; z: number };
 // Lowest 5 m ground node is 239.9 m NAVD88 on the station row. Keep the tabletop below it.
@@ -171,6 +172,18 @@ export class SquareMosaic {
   covers(x: number, z: number) {
     return inside({ ...bounds['south-band'], minZ: this.northEdge, maxZ: this.southEdge }, x, z) ||
       (this.east && eastRows.some(id => inside(bounds[id], x, z)));
+  }
+  /** Manual motion follows the enabled footprint even if a load fails.
+   * point() below still requires support for vehicles and destinations. */
+  manualPoint(x: number, z: number) {
+    if (this.covers(x, z)) return { x, z };
+    const west = { ...bounds['south-band'], minZ: this.northEdge, maxZ: this.southEdge };
+    return nearestPoint(this.east ? [west, ...eastRows.map(id => bounds[id])] : [west], x, z);
+  }
+  /** Prefer a mounted neighbour exactly on a shared seam. */
+  unmountedAt(x: number, z: number) {
+    for (const id of this.areas.keys()) if (inside(bounds[id], x, z)) return;
+    return boardIds.find(id => inside(bounds[id], x, z) && this.loads(id));
   }
   /** The north edge a full-board view frames: R16 counts only when asked for or already mounted. */
   framedNorthEdge(includeNorth = false) {
@@ -345,7 +358,8 @@ export class SquareMosaic {
     }
     const requested: Section[] = [];
     const speculative = new Set<Section>();
-    if (lastRow >= 0 || this.fullBoard || nearSection('north', x, z)) requested.push('north');
+    if (lastRow >= 0 || this.fullBoard || nearSection('north', x, z) ||
+      (this.midtown && this.east && inside(bounds['east-s8'], target.x, target.z))) requested.push('north');
     if (this.fullBoard || nearSection('south', x, z)) requested.push('south');
     if (lastRow >= 0 && this.areas.has('north-band')) {
       const row = midtownRows.slice(0, lastRow + 1).find(id => !this.areas.has(id));
@@ -451,9 +465,11 @@ export class SquareMosaic {
         const reached = p && [...added.values()].some(a => inside(a.bounds, p.x, p.z));
         if (reached) this.wanted = undefined;
         mounted(added, reached ? p : undefined);
-        // A prefetched row waiting on this one asks again, though the camera may have stopped; so does
-        // an east row the camera stands within reach of, whose parent this may be.
-        if (this.fullBoard || this.wanted || this.seeking || this.headingAnywhere() || this.awaitingEast()) this.latest?.();
+        // A fling may stop several rows past this parent. Continue from the
+        // newest position without queuing any move back to an earlier one.
+        const t = this.lastTarget;
+        if (this.fullBoard || this.wanted || this.seeking || this.headingAnywhere() ||
+          this.awaitingEast() || this.unmountedAt(t.x, t.z)) this.latest?.();
       }).catch(error => {
         // A section the camera has since given up fails quietly: no notice, and coming back loads it.
         // A failed prefetch is nobody's request yet: no notice and not marked failed, so arriving there loads it.

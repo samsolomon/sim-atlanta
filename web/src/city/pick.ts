@@ -1,3 +1,5 @@
+import { crossesLenox } from './lenox-cover';
+declare const __CITY_STRIP__: boolean;
 import * as THREE from 'three';
 import { CAR_LENGTH } from '../vignette/cq400';
 import { BUS_LENGTH } from '../vignette/xcelsior';
@@ -16,9 +18,9 @@ type YardPicking = {
 /** Work only on a tap. Project the visible length of each drawn car into CSS pixels.
  * Comparing screen distances gives the same touch radius on both quality tiers. */
 export function pickVehicle(x: number, y: number, width: number, height: number,
-  camera: THREE.PerspectiveCamera, trains: THREE.Group, buses: CityBuses['positions'],
+  camera: THREE.PerspectiveCamera, trains: THREE.Group, buses: readonly Pick<CityBuses['positions'][number], 'id' | 'x' | 'y' | 'z' | 'a'>[],
   edges: THREE.Plane[], scenery: THREE.Object3D[], freight?: THREE.Group, intercity?: THREE.Group, corridorFreight?: THREE.Group,
-  streetcars?: THREE.Group, yard?: YardPicking): VehicleSelection | null {
+  streetcars?: THREE.Group, yard?: YardPicking, busEdges = edges): VehicleSelection | null {
   const a = new THREE.Vector3(), b = new THREE.Vector3();
   const frustum = new THREE.Frustum().setFromProjectionMatrix(
     new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -36,7 +38,10 @@ export function pickVehicle(x: number, y: number, width: number, height: number,
     const dx = (b.x - a.x) * width / 2, dy = (a.y - b.y) * height / 2;
     const t = THREE.MathUtils.clamp(((x-ax)*dx + (y-ay)*dy) / (dx*dx + dy*dy || 1), 0, 1);
     const distance = Math.hypot(x - ax - t*dx, y - ay - t*dy);
-    if (distance <= 24) hits.push({ vehicle, distance, point: a.clone().lerp(b,t).unproject(camera) });
+    if (!(distance <= 24)) return;
+    const point = a.clone().lerp(b,t).unproject(camera);
+    if (__CITY_STRIP__ && (vehicle.id?.startsWith('amtrak:') || vehicle.id === 'illustrative:freight:norcross') && crossesLenox(point)) return;
+    hits.push({ vehicle, distance, point });
   }
   function railCar(car: THREE.Object3D, length: number, vehicle: VehicleSelection) {
     if (!car.visible) return;
@@ -66,7 +71,7 @@ export function pickVehicle(x: number, y: number, width: number, height: number,
     for (const height of [1.7, 3]) {
       a.set(bus.x - dx, bus.y + height, bus.z - dz);
       b.set(bus.x + dx, bus.y + height, bus.z + dz);
-      consider({ kind: 'bus', id: bus.id }, edges);
+      consider({ kind: 'bus', id: bus.id }, busEdges);
     }
   }
   hits.sort((one,two) => one.distance - two.distance ||

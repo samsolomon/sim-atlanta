@@ -46,7 +46,7 @@ it('writes warm Buckhead paving colours into the far way and the mounted near me
       const [vertex,r,g,b,gain] = lamps.slice(i,i+5);
       const offset = form === 'far' ? index.getX(first)-geometry.index!.getX(0) : 0;
       expect(gain).toBeLessThan(0);
-      const warm = new Float16BufferAttribute(3,3).setXYZ(0,r*(1-2.55*gain),g*(1-1.62*gain),b*(1-.40*gain));
+      const warm = new Float16BufferAttribute(3,3).setXYZ(0,r-1.6*gain,g-.51*gain,b-.06*gain);
       const cool = new Float16BufferAttribute(3,3).setXYZ(0,r*(1-2.3*gain),g*(1-1.55*gain),b*(1-.72*gain));
       return {vertex:vertex+offset,warm:warm.array,cool:cool.array};
     } finally { geometry.dispose(); }

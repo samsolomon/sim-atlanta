@@ -44,6 +44,18 @@ it.skipIf(!chrome || !staged)('tells sliced builds about every camera input, and
     };
     const age = 'performance.now() - window.__sliceInput.inputAt';
     await send('Page.enable');
+    // Hold just the row context. Ground and paper still arrive normally.
+    const summerhill = existsSync('public/data/scene/square-board/summerhill-north/context.json');
+    if (summerhill) await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+      const originalFetch = window.fetch.bind(window);
+      const gate = new Promise(resolve => window.releaseSummerhill = resolve);
+      window.fetch = async (input, init) => {
+        if (String(input.url ?? input).includes('/summerhill-north/context.json')) {
+          window.askedSummerhill = true;
+          await gate;
+        }
+        return originalFetch(input, init);
+      };` });
     await send('Page.navigate', { url: server.resolvedUrls!.local[0] + '?view=city&q=low&t=2026-11-20T14:00:00-05:00&speed=0&open=bofa' });
     await until('City', '!!(window.__diorama && window.__sliceInput && window.__cityDev?.areas().size >= 5)', 90_000);
 
@@ -67,6 +79,23 @@ it.skipIf(!chrome || !staged)('tells sliced builds about every camera input, and
     }
     expect(missed).toEqual([]);
 
+    if (summerhill) {
+      await until('south band', "window.__cityDev.areas().has('south-band')", 60_000);
+      await read('window.__setView(0, 50, 600, 400, 1099)');
+      await read('window.__diorama.pan(0, 220)');
+      const targetZ = 'window.__cityDev.controls.target.z';
+      const entered = await read<number>(targetZ);
+      expect(entered).toBeGreaterThan(1100);
+      await until('Summerhill request', 'window.askedSummerhill', 10_000);
+      const mounted = "window.__cityDev.areas().has('summerhill-north')";
+      expect(await read<boolean>(mounted)).toBe(false);
+      expect(await read<number>(targetZ)).toBeCloseTo(entered, 2);
+      await read('window.releaseSummerhill()');
+      await until('Summerhill mount', mounted, 60_000);
+      await sleep(500);
+      expect(await read<number>(targetZ)).toBeCloseTo(entered, 2);
+    }
+
     await mouse('mousePressed', { clickCount: 1 });
     await mouse('mouseMoved', { x: x + 40, buttons: 1 });
     await until('the held drag', 'window.__sliceInput.dragging === true', 5000);
@@ -79,4 +108,4 @@ it.skipIf(!chrome || !staged)('tells sliced builds about every camera input, and
     await server.close();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   }
-}, 180_000);
+}, 300_000);

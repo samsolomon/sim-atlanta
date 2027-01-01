@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BufferAttribute, Color, Group, MeshLambertMaterial, type BufferGeometry, type Mesh } from 'three';
+import { BufferAttribute, Color, Float16BufferAttribute, Group, MeshLambertMaterial, type BufferGeometry, type Mesh } from 'three';
 import { expect, it } from 'vitest';
 import { dormancy, dormantColour } from '../../landscape/dormancy';
 import { dusting } from '../../materials/dusting';
@@ -8,7 +8,7 @@ import { frames, planting, sites } from './buckhead-stations';
 import type { Pin, Strip } from './packets';
 import { StripRoad, type RoadPacket } from './strip-road';
 import { cost, limits, Selection } from './selection';
-import { stationGeometry, stationGeometryCost, stationIds, stationMount, stationNearCosts } from './station-mount';
+import { stationGeometry, stationGeometryCost, stationIds, stationMount, stationNearCosts, writeRailLamp } from './station-mount';
 
 it('prices station buffers and index spans on both tiers', () => {
   for (const tier of ['low', 'high'] as const) {
@@ -21,8 +21,8 @@ it('prices station buffers and index spans on both tiers', () => {
         for (let i = 0; i < index.length; i += 3)
           expect(new Set(index.slice(i, i + 3)).size).toBe(3);
         const far = tier === 'low'
-          ? { buckhead: [286, 134, 16100], lenox: [144, 76, 8400] }
-          : { buckhead: [286, 134, 16100], lenox: [152, 80, 8944] };
+          ? { buckhead: [286, 134, 16100], lenox: [144, 76, 8280] }
+          : { buckhead: [286, 134, 16100], lenox: [152, 80, 8744] };
         if (form === 'far') {
           const [expectedVertices, triangles, bytes] = far[id];
           expect(vertices).toBe(expectedVertices);
@@ -83,7 +83,16 @@ it('updates Lenox night lights, wet shade and snow on the first near frame', () 
     const colour = mesh.geometry.getAttribute('color') as BufferAttribute;
     const original = day.geometry.getAttribute('color');
     const [i, r, , , gain] = day.lamps;
-    expect(colour.getX(i)).toBeCloseTo(r * (1 + 2.3 * gain), 2);
+    expect(colour.getX(i)).toBe(new Float16BufferAttribute(3, 3).setXYZ(0, r - 1.6 * gain, 0, 0).getX(0));
+    const glass = new Color('#4a5f69');
+    const lamp = day.lamps.findIndex((r, offset) => offset % 5 === 1 &&
+      Math.abs(r - glass.r) < .001 && Math.abs(day.lamps[offset + 1] - glass.g) < .001 &&
+      Math.abs(day.lamps[offset + 2] - glass.b) < .001);
+    expect(lamp).toBeGreaterThan(0);
+    const [glassVertex, glassR, glassG, glassB, glassGain] = day.lamps.slice(lamp - 1, lamp + 4);
+    const expected = new Float16BufferAttribute(3, 3).setXYZ(0,
+      glassR * (1 + 2.3 * glassGain), glassG * (1 + 1.55 * glassGain), glassB * (1 + .72 * glassGain));
+    expect(colour.array.slice(3 * glassVertex, 3 * glassVertex + 3)).toEqual(expected.array);
     expect(mesh.material.color.r).toBeCloseTo(.85);
     const paint = new Color(planting).toArray();
     const lawn = Array.from({ length: original.count }, (_, j) => j)
@@ -159,14 +168,26 @@ it.each(['low', 'high'] as const)('lights the %s platforms and entrances without
         return values;
       };
       const glazing = id === 'buckhead' ? '#5d7480' : '#4a5f69';
-      expect(Math.min(...gains(glazing))).toBeGreaterThan(10);
+      expect(Math.min(...gains(glazing).map(Math.abs))).toBeGreaterThan(10);
       expect(gains(glazing).length).toBeGreaterThan(0);
+      if (id === 'lenox' && form === 'far') {
+        const pools = gains('#cfc8ba');
+        expect(pools).toHaveLength(tier === 'low' ? 6 : 10);
+        const { r, g, b } = new Color('#cfc8ba');
+        const written = new Float16BufferAttribute(3, 3);
+        const expected = new Float16BufferAttribute(3, 3)
+          .setXYZ(0, r + 1.6 * 4.8, g + .51 * 4.8, b + .06 * 4.8);
+        for (const gain of pools) {
+          writeRailLamp(written, 0, r, g, b, gain, 1);
+          expect(written.array).toEqual(expected.array);
+        }
+      }
       if (form === 'near') {
         const paving = gains(id === 'buckhead' ? '#c9c3b6' : '#d8d1c2');
         expect(paving.length).toBeGreaterThan(0);
-        expect(paving.every(gain => id === 'buckhead' ? gain < 0 : gain > 0)).toBe(true);
+        expect(paving.every(gain => gain < 0)).toBe(true);
         expect(Math.max(...paving.map(Math.abs))).toBeGreaterThan(7);
-        expect(Math.min(...paving.map(Math.abs))).toBeLessThan(2);
+        expect(Math.min(...paving.map(Math.abs))).toBeLessThan(id === 'lenox' ? 3 : 2);
         expect(Math.max(...gains('#fff0cf'))).toBe(60);
       }
     } finally {

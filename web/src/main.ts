@@ -13,7 +13,7 @@ import { createShellNext } from './ui/next/shell';
 import { lonLatToScene, sceneToLonLat } from './core/places';
 import { sliceInput } from './core/slice';
 import { formatCityCamera, mapMetresPerPixel, mapZoomForScale, parseCityCamera } from './core/camera';
-import { place as stationName, allStopsHTML, armourYardCard, busCard, chip, cityFreightCard, crossingCard, freightCard, pendingTurnbackCard, trainCard, turnbackWaitingCard } from './map/card';
+import { stationCard, stationLabel, place as stationName, allStopsHTML, armourYardCard, busCard, chip, cityFreightCard, crossingCard, freightCard, pendingTurnbackCard, trainCard, turnbackWaitingCard } from './map/card';
 import { followStatusHTML } from './map/follow-line';
 import { MODE_COLOR, addStaticLayers, trainsSource } from './map/layers';
 import { addTrainLayer, trainFeatures } from './map/trains';
@@ -113,16 +113,19 @@ function updateFollowPanel() {
   }
   card.classList.toggle('following-trip', follow.active);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const busUnavailable = selectedBus && !pendingFollow && !follow.active &&
+    !diorama?.buses.positions.some(p => p.id === selectedBus);
   const noun = selectedBus ? 'bus' : 'train';
   const Noun = noun[0].toUpperCase() + noun.slice(1);
   const note = {
-    loading: __CITY_STRIP__ ? TURNBACK_COPY.followMessage : '',
-    idle: '', drawn: `Following ${noun}`,
+    loading: selectedBus ? 'Waiting for the street to load' : __CITY_STRIP__ ? TURNBACK_COPY.followMessage : '',
+    idle: busUnavailable ? 'Bus location unavailable in City' : '', drawn: `Following ${noun}`,
     underground: reduced ? 'Underground · mapped tunnel' : 'Underground · mapped tunnel · following its alignment above ground',
     covered: reduced ? `${Noun} under cover` : 'Under cover · following the route above ground',
     unseen: reduced ? `${Noun} out of view` : `${Noun} out of view · following its position above ground`,
     lost: selectedFreight ? 'Follow ended · freight no longer drawn' : noun !== 'bus' ? 'Follow ended · trip unavailable'
-      : clock.isRealTime() ? 'Follow ended · bus stopped reporting' : 'Follow ended · live buses show only at the present time',
+      : !clock.isRealTime() ? 'Follow ended · live buses show only at the present time'
+      : buses.current().some(bus => bus.id === selectedBus) ? 'Follow ended · bus no longer shown' : 'Follow ended · bus stopped reporting',
     outside: `Follow ended · ${noun} left the board`,
   }[follow.phase];
   const text = reduced && follow.active ? [note, 'Camera stays still until you recenter.'].filter(Boolean).join(' · ') : note;
@@ -132,7 +135,7 @@ function updateFollowPanel() {
   });
   if (lastStatusHTML !== html) followStatus.innerHTML = lastStatusHTML = html;
   followStatus.hidden = !text;
-  followAction.hidden = follow.phase === 'lost' || follow.phase === 'outside';
+  followAction.hidden = !!busUnavailable || follow.phase === 'lost' || follow.phase === 'outside';
   // Before City has drawn the vehicle (Follow in 3D, City still loading), the follow is pending.
   const action = pendingFollow ? 'Opening City…' : followLabel('city', follow.active, true)!;
   if (followAction.textContent !== action) followAction.textContent = action;
@@ -154,7 +157,7 @@ followAction.addEventListener('click', () => {
     const train = source.find(selectedTrain);
     if (train) follow.start({ kind: 'train', id: train.id, pathId: train.pathId, tier: train.s.tier });
   } else if (selectedBus) {
-    const bus = clock.isRealTime() && buses.current().find(b => b.id === selectedBus);
+    const bus = clock.isRealTime() && diorama.buses.positions.find(p => p.id === selectedBus)?.report;
     if (bus) follow.start({ kind: 'bus', id: bus.id, tier: bus.position.tier });
   } else if (selectedFreight) {
     follow.start({ kind: 'freight', id: selectedFreight, tier: 'illustrative' });
@@ -331,7 +334,8 @@ function startPendingFollow() {
   const [x, z] = lonLatToScene(CITY_ORIGIN, at.lon, at.lat);
   p.since ??= performance.now();
   const train = p.kind === 'train' ? source.find(p.id) : undefined;
-  if ((p.turnback && !train) || !diorama.onBoard(x, z)) {
+  const drawnBus = p.kind === 'bus' ? diorama.buses.positions.find(b => b.id === p.id) : undefined;
+  if ((p.turnback && !train) || (p.kind === 'bus' && !drawnBus) || !diorama.onBoard(x, z)) {
     diorama.seek(x, z);
     if (performance.now() - p.since < 20_000) return;
   }
@@ -340,7 +344,7 @@ function startPendingFollow() {
     if (train) follow.start({ kind: 'train', id: train.id, pathId: train.pathId, tier: train.s.tier });
     renderTrainCard();
   } else {
-    const b = clock.isRealTime() && buses.current().find((x) => x.id === p.id);
+    const b = clock.isRealTime() && drawnBus?.report;
     if (b) follow.start({ kind: 'bus', id: b.id, tier: b.position.tier });
     renderBusCard();
   }
@@ -395,7 +399,8 @@ function renderTrainCard() {
 }
 
 function renderBusCard() {
-  const bus = clock.isRealTime() && buses.current().find(b => b.id === selectedBus);
+  const drawn = view3d.hidden ? undefined : diorama?.buses.positions.find(p => p.id === selectedBus);
+  const bus = clock.isRealTime() && (drawn?.report ?? buses.current().find(b => b.id === selectedBus));
   if (bus) showCard(busCard(bus, buses.observationNow(), view3d.hidden ? undefined : 'New Flyer Xcelsior XN40'), !!follow);
   else if (follow?.ended && follow.ended.id === selectedBus) showCard('<h2>Bus no longer shown</h2><p class="sub">Tap another vehicle.</p>', true);
   else if (selectedBus && selectedBus === params.get('bus')) {
@@ -417,7 +422,8 @@ function followFromLink() {
       followBus = null;
       selectedBus = bus.id;
       selectedTrain = null; selectedFreight = null;
-      follow.start({ kind: 'bus', id: bus.id, tier: bus.position.tier });
+      pendingFollow = { kind: 'bus', id: bus.id };
+      startPendingFollow();
       renderBusCard();
     }
   }
@@ -808,6 +814,7 @@ async function openCity() {
       trains: supplement => source.update(undefined, supplement),
       terminalTurnbacks: __CITY_STRIP__ ? terminal => terminal === LINDBERGH ? lindberghTurnbacks!() : schedule.turnbacks(terminal) : undefined,
       trainById: id => source.find(id),
+      scheduledAmtrakAt: ms => schedule.trainsAt(new Date(ms), 'amtrak'),
       scheduledStreetcarsAt: ms => source.scheduledStreetcarsAt(new Date(ms)),
       stopDistances: (pathId, stopId) => schedule.stopDistances(pathId, stopId),
       clockMs: () => clock.now().getTime(),
@@ -818,6 +825,7 @@ async function openCity() {
       stormExpired: () => sceneConditions.storm === undefined && override?.storm === undefined && !weatherFresh(shell.weather()),
       // The Map's bus poll keeps running under City; City only reads the shared fixes.
       buses: () => (clock.isRealTime() ? buses.current() : null),
+      busObservationNow: () => buses.observationNow(),
       follow,
       // City x-rays the vehicle on the card where it is hidden (city/ghosts.ts); the card is unchanged.
       // Freight too: its ghosts under a cover show only while it's selected (city.ts).
@@ -1325,7 +1333,7 @@ const shellOptions: ShellOptions = {
       for (const s of schedule.stops.values()) {
         const amtrak = s.id.startsWith('amtrak:');
         if (amtrak && Math.hypot((s.lon - CITY_ORIGIN.lon) * 92.6, (s.lat - CITY_ORIGIN.lat) * 111.2) > 45) continue;
-        out.push({ name: amtrak ? `${stationName(s.name)} (Amtrak)` : stationName(s.name), lon: s.lon, lat: s.lat });
+        out.push({ name: stationLabel(s), lon: s.lon, lat: s.lat });
       }
       return out;
     },
@@ -1356,7 +1364,13 @@ const shellOptions: ShellOptions = {
         pendingFollow = null; // a Follow in 3D still waiting would take the camera back
         yardFollowPending = false;
         updateFollowPanel();
-        if (diorama?.onBoard(x, z, true)) {
+        const inCity = diorama ? diorama.onBoard(x, z, true) : inCityArea(x, z);
+        if (hit.group === 'Stations' && inCity) {
+          restoreSelection = false; // A station pick supersedes a shared vehicle still waiting for City.
+          hideCard();
+          showCard(stationCard(hit, rf.stops, rf.routes, tf), false, 'station');
+        } else if (shownKey === 'station') hideCard();
+        if (diorama && inCity) {
           // The search takes the camera: a follow would pull it straight back to the vehicle.
           if (follow?.active) {
             follow.stop();
@@ -1370,7 +1384,7 @@ const shellOptions: ShellOptions = {
           return diorama.lookAt(x, z, { bearing: c.bearing, tilt: c.tilt, distanceM: Math.min(diorama.distance(), 600) });
         }
         // Still building: City opens on the result (openCity reads keepPose once it is built).
-        if (!diorama && inCityArea(x, z)) {
+        if (!diorama && inCity) {
           keepPose = { x, z, bearing: map?.getBearing() ?? 0, tilt: cityTilt, distanceM: 600 };
           return;
         }

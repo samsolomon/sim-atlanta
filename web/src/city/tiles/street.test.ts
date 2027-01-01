@@ -62,7 +62,7 @@ for (const quality of ['low','high'] as const) {
   });
 }
 
-it('upgrades the street ticket before selecting detail and gives it back before R16',async()=>{
+it('keeps Low cars admitted on the return until the host needs room',async()=>{
   const selection = new Selection('low');
   const seen: number[] = [];
   const runtime = {selection,select:async()=>{seen.push(selection.total().triangles);},
@@ -77,7 +77,7 @@ it('upgrades the street ticket before selecting detail and gives it back before 
   await Promise.resolve();
   expect(seen).toEqual([streetCost('low',true).triangles]);
   bridge.move(500,-6100,false);
-  expect(selection.total()).toEqual(streetCost('low',false));
+  expect(selection.total()).toEqual(streetCost('low',true));
   bridge.dispose();
   expect(selection.charged('street')).toBe(false);
 });
@@ -267,4 +267,46 @@ it('compiles the host clip around host and parked cars only',()=>{
     vi.unstubAllGlobals();
     parked.dispose(); road.dispose(); joined.dispose();
   }
+});
+
+it('lends Low car triangles to staged children and restores only after drain', async () => {
+  const ledger = new Selection('low');
+  const ticket = streetCost('low',true);
+  expect(reserveStreet(ledger,true)).toBe(true);
+  const peak = {...ticket, bytes:0, draws:0, triangles:1_499_000};
+  const resident = {...peak,triangles:1_489_200};
+  const owner = new AbortController();
+  let finish!: () => void;
+  const wait = new Promise<void>(resolve => { finish = resolve; });
+  const stage = {value:true, attach(){}, dispose(){}};
+  const pending = ledger.replace('children',peak,resident,async()=>{await wait;return stage;},owner.signal);
+  const rejected = expect(pending).rejects.toMatchObject({name:'AbortError'});
+  owner.abort();
+  await rejected;
+  expect(ledger.reservedTriangles('street')).toBe(0);
+  expect(ledger.total()).toEqual({...ticket,triangles:peak.triangles});
+  finish();
+  await wait;
+  await Promise.resolve();
+  expect(ledger.total()).toEqual(ticket);
+  await ledger.replace('children',peak,resident,async()=>stage);
+  expect(ledger.reservedTriangles('street')).toBe(5600);
+  ledger.release('children');
+  expect(ledger.total()).toEqual(ticket);
+});
+
+it('gives a Low near form priority without lending bytes or draws',()=>{
+  const ledger = new Selection('low');
+  const ticket = streetCost('low',true);
+  reserveStreet(ledger,true);
+  const form = {bytes:100,draws:1,triangles:1_499_000};
+  expect(ledger.charge('station:lenox',{...form, draws:220})).toBe(false);
+  expect(ledger.charge('station:lenox',{...form, bytes:98*2**20})).toBe(false);
+  expect(ledger.total()).toEqual(ticket);
+  expect(ledger.charge('station:lenox',form)).toBe(true);
+  expect(ledger.reservedTriangles('street')).toBe(0);
+  expect(ledger.charge('station:lenox',{...form,triangles:1_489_200})).toBe(true);
+  expect(ledger.reservedTriangles('street')).toBe(5600);
+  ledger.release('station:lenox');
+  expect(ledger.total()).toEqual(ticket);
 });

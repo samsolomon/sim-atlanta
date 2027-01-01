@@ -25,6 +25,8 @@ export interface Stage<T> {
   dispose(): void;
 }
 
+export type Progress = (event?: 'begin' | 'end') => void;
+
 interface Job { peak: Cost; controller: AbortController }
 interface Held { resident: Cost; dispose(): void }
 
@@ -35,13 +37,31 @@ export class Selection {
   private readonly held = new Map<string, Held>();
   private external = new Map<string,Cost>();
   private closed = false;
+  private streetMax = 0;
   constructor(readonly tier: Tier, private readonly timeoutMs = 8000) {}
 
-  fits(add: Cost) {
+  // Low cars submit fresh instance counts each frame. Admit other work
+  // against the fixed part of the ticket (all bytes and draws). Optional
+  // tree upgrades still compete against the cars already on screen.
+  private fixed(total: Cost, street = this.reservedTriangles('street')) {
+    if (this.tier === 'low') total.triangles -= street;
+    return total;
+  }
+
+  private balanceStreet() {
+    const ticket = this.external.get('street');
+    if (!ticket || this.tier !== 'low') return;
+    const room = limits.low.triangles - 5_000 - this.fixed(this.total()).triangles;
+    ticket.triangles = Math.max(0, Math.min(this.streetMax, 400 * Math.floor(room / 400)));
+  }
+
+  fits(add: Cost, yieldCars = false) {
     const total = sum([this.total(),add]);
+    if (yieldCars) this.fixed(total);
     return fields.every(k=>total[k]<=limits[this.tier][k]);
   }
 
+  reservedTriangles(id: string) { return this.external.get(id)?.triangles ?? 0; }
   charged(id: string) { return this.external.has(id); }
 
   total() {
@@ -67,9 +87,12 @@ export class Selection {
     const total = sum([value, ...Array.from(this.external, ([key,v]) => key === id ? cost(0) : v),
       ...Array.from(this.held.values(), h => h.resident),
       ...Array.from(this.jobs.values(), job => job.peak)]);
+    this.fixed(total, id === 'street' ? value.triangles : this.reservedTriangles('street'));
     const over = fields.find(k => total[k] > limits[this.tier][k]);
     if (over) { trace?.('refusal', id, over); return false; }
     this.external.set(id,{ ...value });
+    if (id === 'street') this.streetMax = value.triangles;
+    this.balanceStreet();
     trace?.('reserved', id, total.bytes);
     return true;
   }
@@ -89,6 +112,7 @@ export class Selection {
     const entry = this.held.get(id);
     this.held.delete(id);
     if (entry) { entry.dispose(); trace?.('release', id); }
+    this.balanceStreet();
   }
   dispose() {
     this.closed = true;
@@ -98,10 +122,10 @@ export class Selection {
   }
 
   async replace<T>(id: string, peak: Cost, resident: Cost,
-      prepare: (signal: AbortSignal, progress: () => void) => Promise<Stage<T>>, owner?: AbortSignal): Promise<T> {
+      prepare: (signal: AbortSignal, progress: Progress) => Promise<Stage<T>>, owner?: AbortSignal): Promise<T> {
     owner?.throwIfAborted();
     if (this.closed || this.jobs.has(id) || this.external.has(id)) throw Error('Strip unavailable or draining');
-    const total = sum([this.total(), peak]);
+    const total = this.fixed(sum([this.total(), peak]));
     sum([resident]);
     const over = fields.find(k => total[k] > limits[this.tier][k] || resident[k] > peak[k]);
     if (over) {
@@ -113,17 +137,31 @@ export class Selection {
     const abort = () => controller.abort(owner?.reason);
     let end = performance.now() + this.timeoutMs;
     const timeout = () => controller.abort(new DOMException('Strip deadline', 'TimeoutError'));
-    // Only index, base and detail readers report bytes. Check once per deadline instead
-    // of allocating a new timer for every network chunk.
-    const progress = () => { end = performance.now() + this.timeoutMs; };
+    // Opening can spend many frames building the board between packets.
+    // Time only outstanding fetches, including headers, through the last body.
+    const opening = id === 'indices' || id === 'strip-base';
+    let readers = 0;
     const check = () => {
       const remaining = end - performance.now();
       if (remaining <= 0) timeout();
       else timer = setTimeout(check, Math.ceil(remaining));
     };
-    let timer = setTimeout(check, this.timeoutMs);
+    let timer = opening ? undefined : setTimeout(check, this.timeoutMs);
+    const progress: Progress = event => {
+      if (event) {
+        if (!opening) return;
+        if (event === 'end') {
+          if (--readers === 0) clearTimeout(timer);
+          return;
+        }
+        if (++readers !== 1) return;
+        timer = setTimeout(check, this.timeoutMs);
+      }
+      end = performance.now() + this.timeoutMs;
+    };
     owner?.addEventListener('abort', abort, { once: true });
     this.jobs.set(id, { peak: { ...peak }, controller });
+    this.balanceStreet();
     trace?.('reserved', id, total.bytes);
     const next = { ...resident };
     const cancelled = new Promise<never>((_, reject) => {
@@ -134,7 +172,7 @@ export class Selection {
       try {
         signal.throwIfAborted();
         staged = await prepare(signal, progress);
-        if (performance.now() >= end) timeout();
+        if (!opening && performance.now() >= end) timeout();
         signal.throwIfAborted();
         if (staged.measured) {
           sum([staged.measured]);
@@ -154,7 +192,7 @@ export class Selection {
         clearTimeout(timer);
         owner?.removeEventListener('abort', abort);
         try { staged?.dispose(); }
-        finally { this.jobs.delete(id); trace?.('drain', id); }
+        finally { this.jobs.delete(id); this.balanceStreet(); trace?.('drain', id); }
       }
     };
     return Promise.race([run(), cancelled]);

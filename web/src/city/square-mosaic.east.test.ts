@@ -218,3 +218,12 @@ it.each([false, true])('waits for the west deck before mounting S1 (strip %s)', 
     expect(asked).not.toContain('r16');
   } finally { release(); vi.unstubAllGlobals(); }
 });
+
+it('requests the north corner under a fast pan straight into S8, without an explicit link', async () => {
+  asked.length = 0;
+  const mosaic = new SquareMosaic('/data', true, undefined, undefined, true, true);
+  mosaic.approach(3000, -900, 'low', new AbortController().signal, () => {}, () => {});
+  await mosaic.idle();
+  expect(asked).toEqual(['north', 'east-s8']);
+  expect(mosaic.pendingTarget).toBeUndefined();
+});

@@ -27,3 +27,17 @@ Use 1801,-6360,-23,35,470 and 1800,-6300,22,47,400 for the far texture.
 At 1670,-6300,22,47,400 wait for the near row to replace it. Compare the
 [#1512 wide Low reference](../log/r16-connector.jpg) at 1801,-6060,-20,38,1480.
 Check I-20 from 1620,800,100,44,1760. The separate terrain wedge at the boundary remains with #1507.
+
+## Near marking restoration · 31 December 2026
+
+Refs #1309. The continuous rule in #1516 made R16's near lanes hard to
+read at 1300,-6000,0,55,370. Restore R85's solid colour at the same
+stroke widths below 2 m per texel, including East S10 and S11. Remove
+the two approach gradients. Keep the current 2 m and 4 m backing
+opacity and the headless canvas stub. Detail arrival now sharpens and
+brightens the lines on Low. Native High stays unchanged.
+
+Run `pnpm data:bake`, refresh the ground and transport proofs, then
+rebuild the visitor app. No strip overlay or road geometry change.
+Check both tiers against R85 at the camera above, 1801,-6360,-23,35,470,
+1960,1170,0,30,400, 943,-5740,0,30,250 and 842,-5660,0,30,250.

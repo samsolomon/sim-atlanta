@@ -79,8 +79,18 @@ const LANES_FRAGMENT = /* glsl */ `
           // Not before a second lane is half there.
           dash *= step(1.5, lanesHere);
           float between = clamp(floor(across / ${LANE_WIDTH} + .5), 1.0, max(1.0, ceil(lanesHere - .5) - 1.0)) * ${LANE_WIDTH};
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.855, .824, .745), max(LANE_LINE(laneSpan - .025), dash * LANE_LINE(between)));
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.792, .525, .067), LANE_LINE(.025));
+          vec3 marks = vec3(LANE_LINE(laneSpan - .025), LANE_LINE(between), LANE_LINE(.025));
+          // GA 13 meets S1 at a skew. Over the last ~32 road metres blend
+          // towards the faint filtered marks in ga13Lines. Keep I-85 above sharp.
+          if (vWPos.z > -6516.0 && vWPos.z <= -6499.99 && vWPos.y < -62.0 && vWPos.x > 2160.0 && vWPos.x < 2245.0) {
+            float rim = smoothstep(-6516.0, -6500.0, vWPos.z);
+            vec3 offset = abs(across - vec3(laneSpan - .025, between, .025));
+            float footprint = max(1.05, wide);
+            dash = mix(dash, smoothstep(-1.0, 1.0, 1.5 - abs(mod(vAlong + 4.5, 12.0) - 6.0)), rim);
+            marks = mix(marks, (.21 / footprint) * (1.0 - smoothstep(vec3(0.), vec3(footprint), offset)), rim);
+          }
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.855, .824, .745), max(marks.x, dash * marks.y));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.792, .525, .067), marks.z);
         }
         #endif`;
 

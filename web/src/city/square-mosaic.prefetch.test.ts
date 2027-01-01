@@ -137,3 +137,51 @@ it('asks for R16 on a zoom-in toward it, not on a step a stalled frame made look
   expect(asked()).toContain('r16');
   mosaic.dispose();
 });
+
+it.each([
+  { z: 1300, chain: ['south', 'summerhill-north'] },
+  { z: -6000, chain: ['north', 'midtown-south', 'midtown-central', 'midtown-upper', 'brookwood-south', 'brookwood-station', 'r16'] },
+])('completes the chain beneath a stopped pan at z $z without queuing a destination', async ({ z, chain }) => {
+  const { mosaic, at } = stage();
+  at(z);
+  for (const [i, section] of chain.entries()) {
+    await settled();
+    expect(asked()[i]).toBe(section);
+    now += 6000;
+    builds[i].settle();
+  }
+  await mosaic.idle();
+  expect(asked()).toEqual(chain);
+  expect(mosaic.pendingTarget).toBeUndefined();
+  expect(mosaic.unmountedAt(0, z)).toBeUndefined();
+});
+
+it('abandons the old chain when a pan reverses before the parent arrives', async () => {
+  const { mosaic, at } = stage();
+  at(-6000);
+  now += 6000;
+  at(0);
+  builds[0].settle();
+  await settled();
+  expect(asked()).toEqual(['north']);
+  expect(mosaic.pendingTarget).toBeUndefined();
+});
+
+it('keeps pan free on a failed parent and resumes the chain on Retry', async () => {
+  const { mosaic, at, failures } = stage();
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  at(1300);
+  await settled();
+  builds[0].settle(new Error('offline'));
+  await mosaic.idle();
+  expect(failures).toEqual(['south']);
+  expect(mosaic.unmountedAt(0, 1300)).toBe('summerhill-north');
+  expect(mosaic.manualPoint(100, 1450)).toEqual({ x: 100, z: 1450 });
+  mosaic.retryFailed();
+  await settled();
+  builds[1].settle();
+  await settled();
+  expect(asked()).toEqual(['south', 'south', 'summerhill-north']);
+  builds[2].settle();
+  await mosaic.idle();
+});

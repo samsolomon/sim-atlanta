@@ -220,6 +220,7 @@ export class Bridge implements StripHost {
           this.root.add(landmark);
         }
       }
+      if (tier === 'low' && this.hasTraffic) reserveStreet(runtime.selection,true);
       this.look = look;
       this.rows.push(...rows);
       trace?.('cover-ready',rows.length);
@@ -265,7 +266,8 @@ export class Bridge implements StripHost {
     const scene = this;
     return class extends Driver {
       constructor(host: StreamHost) {
-        super(host, { ...crossing, yieldNorth: () => scene.north,
+        super(host, { ...crossing, yieldNorth: () => scene.yielding,
+          southbound: () => scene.returningSouth,
           reclaim: () => scene.reclaim(),
           resumeDetail: () => {
             // Reclaim cancelled the reader. A stationary observer will never
@@ -281,7 +283,40 @@ export class Bridge implements StripHost {
     this.opening = false;
     return true;
   }
-  get yielding() { return this.north; }
+  private train?: { id: string; z: number };
+  private returningSouth = false;
+
+  // Measure a change of direction from the most advanced fix so small
+  // live corrections cannot enable or cancel the southbound approach.
+  followTrain(fix: { id: string; x: number; z: number } | null,
+      row: { minX: number; maxX: number; minZ: number; maxZ: number }) {
+    const last = this.train;
+    if (!fix || !last || last.id !== fix.id || fix.x < row.minX || fix.x >= row.maxX) {
+      this.train = fix ? {id:fix.id,z:fix.z} : undefined;
+      this.returningSouth = false;
+      return;
+    }
+    if (this.returningSouth) {
+      if (fix.z >= last.z - 50 && fix.z <= row.maxZ) {
+        last.z = Math.max(last.z,fix.z);
+        return;
+      }
+      this.returningSouth = false;
+    } else if (fix.z >= last.z + 50 && fix.z >= row.minZ - 600 && fix.z <= row.maxZ) {
+      this.returningSouth = true;
+    } else {
+      last.z = Math.min(last.z,fix.z);
+      return;
+    }
+    last.z = fix.z;
+  }
+
+  // Admission and retention must agree even if the build finishes before
+  // the camera crosses, or the train waits for its backing at the seam.
+  get yielding() {
+    return this.north && !(this.runtime.selection.tier === 'low' && this.returningSouth &&
+      this.train && this.train.z >= this.mask[3] - 300);
+  }
   point(x: number, z: number) {
     const [left,top,right,bottom] = this.mask;
     if (z < bottom) return { x: Math.max(left,Math.min(right,x)), z: Math.max(top,z) };
@@ -326,7 +361,7 @@ export class Bridge implements StripHost {
     this.stationDetail();
     this.cancel();
     this.runtime.selection.release('children');
-    if (this.runtime.selection.charged('street')) reserveStreet(this.runtime.selection,false);
+    if (this.runtime.selection.charged('street')) reserveStreet(this.runtime.selection,this.runtime.selection.tier === 'low');
   }
   watchContext(canvas: EventTarget) {
     this.runtime.watchContext(canvas,{ room: () => this.reclaim(),
@@ -356,7 +391,7 @@ export class Bridge implements StripHost {
         trace?.('detail-miss',attempt);
         this.missed = true;
         if (attempt === 0) this.runtime.selection.release('children');
-        if (ledger.charged('street')) reserveStreet(ledger,false);
+        if (ledger.charged('street')) reserveStreet(ledger,ledger.tier === 'low');
         if (attempt < 3) this.retry = setTimeout(() => void run(attempt+1), [250,1000,4000][attempt]);
       }
     };

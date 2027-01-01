@@ -1,4 +1,4 @@
-import { together, type Tier } from './selection';
+import { together, type Progress, type Tier } from './selection';
 
 export interface Ref { hash: string; bytes: number }
 export interface Packet extends Ref { base64?: Ref; ext?: 'bin' | 'png' }
@@ -57,7 +57,7 @@ export async function verify(ref: Ref, bytes: ArrayBuffer) {
 }
 
 // Read at most the declared decoded HTTP length, even for chunked responses.
-export async function bounded(stream: ReadableStream<Uint8Array>, size: number, signal: AbortSignal, progress?: () => void) {
+export async function bounded(stream: ReadableStream<Uint8Array>, size: number, signal: AbortSignal, progress?: Progress) {
   const reader = stream.getReader();
   const bytes = new Uint8Array(size);
   let draining: Promise<void> | undefined;
@@ -96,7 +96,7 @@ export class Reader {
     signal.throwIfAborted();
     if (this.expired) throw new ExpiredRelease('Expired strip release');
   }
-  async packet(ref: Packet, signal: AbortSignal, progress?: () => void) {
+  async packet(ref: Packet, signal: AbortSignal, progress?: Progress) {
     this.active(signal);
     const body = ref.base64 ?? ref;
     check(ref);
@@ -104,15 +104,20 @@ export class Reader {
     const ext = ref.ext ?? 'json';
     if (!['json', 'bin', 'png'].includes(ext) || (ref.base64 && ext !== 'json') || 'wire' in ref)
       throw Error('Invalid strip format');
-    const get = this.get;
-    const res = await get('/strip/v1/' + body.hash + '.' + ext, { redirect: 'error', signal });
-    if (res.status === 404 || res.status === 410) this.expired = true;
-    if (!res.ok || !res.body || signal.aborted) {
-      await res.body?.cancel();
-      this.active(signal);
-      throw Error('Strip HTTP ' + res.status);
-    }
-    const data = await verify(body, await bounded(res.body, body.bytes, signal, progress));
+    let bytes: ArrayBuffer;
+    progress?.('begin');
+    try {
+      const get = this.get;
+      const res = await get('/strip/v1/' + body.hash + '.' + ext, { redirect: 'error', signal });
+      if (res.status === 404 || res.status === 410) this.expired = true;
+      if (!res.ok || !res.body || signal.aborted) {
+        await res.body?.cancel();
+        this.active(signal);
+        throw Error('Strip HTTP ' + res.status);
+      }
+      bytes = await bounded(res.body, body.bytes, signal, progress);
+    } finally { progress?.('end'); }
+    const data = await verify(body, bytes);
     this.active(signal);
     if (!ref.base64) return data;
     const encoded = json(data);
@@ -121,7 +126,7 @@ export class Reader {
     return verify(ref, raw.buffer);
   }
 
-  async open(pin: Pin, signal: AbortSignal, progress?: () => void) {
+  async open(pin: Pin, signal: AbortSignal, progress?: Progress) {
     if (pin.schema !== 2 || 'base64' in pin.look || 'base64' in pin.strip || 'ext' in pin.look || 'ext' in pin.strip) throw Error('Unsupported strip contract');
     const [a, b] = await together([pin.look, pin.strip].map(ref => this.packet(ref, signal, progress)));
     this.active(signal);
