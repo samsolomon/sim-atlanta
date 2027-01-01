@@ -12,6 +12,9 @@ City's I-85 ended in the air at z −6500, and Low had no built I-85 north of it
 ## Price
 472 triangles, near and far, 0 draws. 490 was accepted. No new program in stills: Low 82, High 97 at most, before and after.
 
+## Pier feet
+`i85_feet.py … --seat` sets them on the ground drawn near by. The ground drawn far away is coarser and lies lower in places, so 18 of the 56 corners hung above it, by up to 6.3 m, mostly in 0/42/30. `strip_road.py` now lowers them under both grounds as it bakes, with the rule it uses for GA 400's columns (#1542): down only, 10 cm deep, no triangles. `seat_piers()` takes only this road's own piers; GA 13 and the ramps in the same squares are left as they are. The corners are seated, not the edges between them: one edge near (3426, −7726) still clears the far ground by up to 13 cm.
+
 ## Checked
 - By calculation: no ground comes through the road; the edge at z −6500 meets the sharp deck; no barrier crosses a lane; a change of width at a ramp does not slant. The last two tests fail on the version before 2f6f46e08.
 - In stills of a2aeb0726, day and night, both tiers: no square end at 1,200 m, and the deck no longer stops in the frame driving north 200 m before the seam on High.

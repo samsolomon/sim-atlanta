@@ -19,7 +19,7 @@ import { armourGeometry, type ArmourOptions } from './armour-draw';
 // One indexed draw. The southern suffix is present only while the detailed
 // R16 is absent. Keep its buffers through a reversal, with no second copy
 // of the route graph and no build at the moment of eviction.
-export const freightTriangles = 9000, lowFreightTriangles = 336;
+export const freightTriangles = 9000, lowFreightTriangles = 396;
 type Freight = { ground: Parameters<typeof drawBuckheadNsLine>[1]; clear: Parameters<typeof drawBuckheadNsLine>[2] };
 export function northWay(armour?: ArmourOptions, tier = armour?.tier, freight?: Freight, ledger?: Selection, goldMask = 0, painted = false) {
   const ribbon = painted && tier === 'low';
