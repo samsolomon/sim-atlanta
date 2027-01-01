@@ -55,4 +55,39 @@ At 14:00 and 22:00, also check west `2951,-10130,5,35,150`, Oak `3160,-10255,5,3
 |Far tops, indexed estimate|16,401|0.88|3.38|128.46|
 |Both resident at handover|39,810|4.23|6.72|131.81|
 
-In the previous comparison the full local peak was 1,199,291 of 5.5 million triangles. Far uses one draw and the same widths. The graded daytime tops have 17,255 unique position, normal and paint combinations. Price two copies of 21 bytes per vertex and six per face. The crops add 2,618,700 bytes to either version. A diagnostic at 1,190 m suppressed the kerbs and markings in the same full buffers. The silhouette held but the daytime stripes visibly disappeared. Reject the hard switch. At df3075f44 the full road and its marks stay while both sharp leaves are resident. At the north camera (3053, −10193, 20°, 40°) the addition stayed at 23,269 triangles at 1,190, 1,199, 1,200, 1,201, 1,210 and 1,450 m at 14:00 and 22:00. Rail detail still retires independently. Check the eventual return to paint when sharp leaves unload separately. No visitor release until Sam reviews the connected Buckhead block. Next is Peachtree at Piedmont through Lenox.
+In the previous comparison the full local peak was 1,199,291 of 5.5 million triangles. Far uses one draw and the same widths. The graded daytime tops have 17,255 unique position, normal and paint combinations. Price two copies of 21 bytes per vertex and six per face. The crops add 2,618,700 bytes to either version. A diagnostic at 1,190 m suppressed the kerbs and markings in the same full buffers. The silhouette held but the daytime stripes visibly disappeared. Reject the hard switch. At df3075f44 the full road and its marks stay while both sharp leaves are resident. At the north camera (3053, −10193, 20°, 40°) the addition stayed at 23,269 triangles at 1,190, 1,199, 1,200, 1,201, 1,210 and 1,450 m at 14:00 and 22:00. Rail detail still retires independently. Check the eventual return to paint when sharp leaves unload separately. No visitor release until Sam reviews the connected Buckhead block. The Peachtree extension follows below.
+
+## Peachtree at Piedmont through Lenox
+
+High picture study at f7635f76c. From the repo root, supply the Overture 2026-11-18.0 downtown road GeoJSON used for the reserved strip. Generate the optional camera input outside the repo and pass its absolute filename to the camera build above.
+
+```sh
+uv run --no-project --with 'shapely>=2.1' python web/scripts/tiles/peachtree-study.py "$ROAD_GEOJSON" "$PACK"
+export PEACHTREE_STUDY="$PACK"
+```
+
+The generator prints the selected link IDs. Follow the divided spine through both terminal junctions. Take the side streets to mapped ends, adjoining junctions or portals. The existing kit owns the GA 400 overpass. Leave service drives on their own ground underneath. The nominal widths, 2.4 m walks, kerb radii, stripe spacing and lamp interpolation are illustrative. No live route, traffic plan or signal changes.
+
+|Group|Treatment|
+|---|---|
+|Piedmont and Terminus|Continue both south carriageways to the next junction, connect the avenue and place through to Piedmont, retain the turning link.|
+|Tower Place and Highland|Connect the west streets back to Piedmont. Follow the mapped Highland tunnel limits. On the east keep the 20 m path between the vehicle sections on paint, with the residential section beyond through (2544, −10014).|
+|GA 400 and Stratford|Leave through surfaces in the existing deck area to the kit. Keep the access roads. Carry Stratford to (2179, −10891) and Wooddale to (2433, −10382).|
+|Lenox and Phipps|Keep the Phipps return and both northwest streets to the next junctions, split the two tunnel sections at their portals and continue southeast to the Wright end of the pilot.|
+|Service and pedestrian links|23 service links include dropped openings in the walk. Leave buried runs out of the surface. Stripe mapped crosswalks where they overlap asphalt. Independent footways and parking aisles beyond the selected links retain their paint.|
+
+The four indexed tiles cover 90 roadway links in 94 above-ground runs after removing four tunnel spans. Decoding the packed triangles and comparing their union with the source axes found zero missing runs longer than 0.10 m with 0.05 m tolerance. Exclude the existing deck rectangle from the through-road check only. All drive axes were checked there too. Use matched views to judge the joins.
+
+|Sharp leaf|Triangles|CPU and GPU bytes|
+|---|---:|---:|
+|0/40/26|4,033|167,424|
+|0/40/27|27,951|1,241,436|
+|0/41/26|22,340|1,026,306|
+|0/41/27|5,814|245,076|
+|All four|60,138|2,680,242|
+
+The total is 2.56 MiB and up to four draws, sharing the existing material. Each tile reserves its decode and night readback before attachment. The 792,356-byte JSON input is embedded for camera builds only. Its string and JS overhead are separate from the resident buffer figure. A visitor implementation needs streamed packets and checks on the phone. No CPU heap or frame timing claim.
+
+Compare High at 14:00 and 22:00 EST on 29 December 2026, 150 and 400 m. Use Piedmont (1869, −9988, 15°, 40°), Highland (2090, −10147, 10°, 40°), bridge (2240, −10420, 5°, 35°), Stratford (2335, −10533, 5°, 35°), Lenox (2740, −10748, 5°, 35°) and the side-road views. The bridge still reads as a lighter slab. Pale paint remains alongside some walks, including Highland. Wooddale joins the painted car park, and the east Highland vehicle ends meet a softer painted path. The Lenox northwest tunnel approaches are still visible on the underlying sheet. These transitions need picture review before extending the pilot.
+
+Across 52 matched High views, peak reservations were 1,260,222 of 5,500,000 triangles, 135,897,898 bytes (129.60 of 208 MiB) and 163 draws. 18 tests passed in the road study and north-detail suites. The study scripts passed strict TypeScript checking. West replay held Low at 1,487,149 triangles, 208 draws and 83 programs, and High at 2,533,977 triangles, 218 draws and 98 programs. This is camera evidence only. No visitor release or cap change. Sam reviews the whole block before the next rollout.
