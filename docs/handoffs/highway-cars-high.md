@@ -98,6 +98,23 @@ This head has main at `98652dcd8`, with the Armour tidy-up and the Atlanta Termi
 - `busy-0700.jpg` shows three cars together at the split and at the merge, 12 frames over 3.7 s each, with 07:00 weekday
   traffic in afternoon light. It was taken on `b5795de2d`, the same car code.
 
+## Winter 18:00 row for the High release check
+
+From R97 on. It is the tightest High West clock found so far: 216 real draws with these cars off and 214 with them on, one
+run each, against the stop of 220. The ledger peak is 217 both ways.
+
+1. Window 1440 x 900, scale 1. Open
+   `/?view=city&clean&perf=silent&stripTrace=1&east=1&weather=clear&speed=30&q=high&t=2027-01-12T23:00:00.000Z&cam=1000,-6900,0,53,540`
+   (23:00 UTC is 18:00 in Atlanta).
+2. When the strip's detail is up, wait 1.5 s, then move to x 1300, z -6150, bearing 75, tilt 53, 540 m:
+   `stripTest.cityView.lookAt(1300,-6150,{bearing:75,tilt:53,distanceM:540})`.
+3. Wait until R16 is mounted and the move has ended, then 16 s more. Take the highest real draw count of any frame, and the
+   highest ledger total, from the move to the end. Real draws are WebGL draw calls between two animation frames, shadows
+   and post passes included.
+4. Check that a North Line train was drawn and that `stripTest.mosaic.areas.has('r16')`.
+
+`stripTest` exists only in camera-test builds.
+
 ## Limits
 
 - Cars past the line are sparse: about 17 over 4 km of two highways at the peak.
