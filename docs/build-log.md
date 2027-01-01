@@ -8344,3 +8344,9 @@ across nearby platforms with the same name and shows each once. All four fit on
 one line at 384 pixels wide.
 
 [Phone width](log/station-card/phone.jpg) · [Desktop](log/station-card/desktop.jpg)
+
+## 2026-12-31 · Four lines on the Norcross ballast
+
+At the edge of Brookwood the trains carried on into Buckhead, but their rails vanished. Low kept a solid ballast strip that covered the rail marks on the ground. We gave the first bridge and its approach four permanent strokes. At a 245 m orbit the first try looked like dashed lane lines. Widening the strokes around the same rail centres made them read continuously. The 30 narrow faces cost 60 triangles and 5,760 bytes in an existing draw.
+
+[Before](log/r90-norcross/before.jpg) · [After](log/r90-norcross/after.jpg)
