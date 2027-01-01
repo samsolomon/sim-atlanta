@@ -88,6 +88,39 @@ def separators(runs):
             yield substring(line, 6, line.length-6)
 
 
+def phipps_junction(phipps, drives):
+    """Orient the four crossings to the surface link, above both bores."""
+    hits = [phipps.intersection(line) for line in drives]
+    if len(hits) != 2 or any(p.is_empty or p.geom_type != 'Point' for p in hits):
+        raise ValueError('Expected both Phipps and Monarch to cross the surface link')
+    m = sum(phipps.project(p) for p in hits)/2
+    centre = phipps.interpolate(m)
+    a, b = phipps.interpolate(m-10), phipps.interpolate(m+10)
+    angle = math.atan2(b.y-a.y, b.x-a.x)
+    dx, dz = math.cos(angle), math.sin(angle)
+
+    def point(u, v):
+        return (centre.x+u*dx-v*dz, centre.y+u*dz+v*dx)
+
+    # The two one-way drives share a paved junction. Keep their median
+    # outside the crossings. Dimensions and bar cadence follow the aerial
+    # approximately, independent of the traffic and signal graph.
+    half = max(centre.distance(p) for p in hits)+3
+    square = sh.Polygon([point(u, v) for u,v in
+                         [(-half,-8), (half,-8), (half,8), (-half,8)]])
+    bars = []
+    for side in (-1, 1):
+        for i in range(-5, 6):
+            x = side*(half+1.5)
+            bars.append(sh.LineString([point(x-1.1, i), point(x+1.1, i)]))
+        for i in range(1-math.floor(half), math.floor(half)):
+            bars.append(sh.LineString([point(i, side*5.7), point(i, side*7.9)]))
+        stop = side*(half+3.5)
+        bars.append(sh.LineString([point(stop, -side*.4), point(stop, -side*5.2)]))
+        bars.append(sh.LineString([point(side*.6, side*9), point(side*(half-.3), side*9)]))
+    return square, [g.buffer(.21, cap_style='flat') for g in bars], substring(phipps, m-half-3, m+half+3)
+
+
 def layers(rows):
     streets, walks, lines, crossings, clearance = [], [], [], [], []
     drives = []
@@ -118,21 +151,23 @@ def layers(rows):
     pavement = sh.union_all([substring(line, lo, hi).buffer(5.5, cap_style='flat')
                              for line, lo, a, b, hi in bores])
     phipps = next(line for p, line in rows if p['id'].startswith('7145ad52'))
-    kerbs = phipps.buffer(WIDTH['secondary']/2+2.4)
     runs = list(network(rows))
+    arms = [line for p, line in runs if p['id'].startswith(('8d3acfab', '56bba42c'))]
+    square, bars, junction = phipps_junction(phipps, arms)
+    streets.append(square)
+    crossings.extend(bars)
+    clearance.append(junction.buffer(6, cap_style='flat'))
     for p, line in runs:
         kind = p['class']
         r = WIDTH[kind]/2
         surface = line.buffer(r, cap_style='flat', quad_segs=3)
-        if p['id'].startswith(('8d3acfab', '56bba42c')):
-            surface = surface.difference(kerbs)
         if kind == 'service':
             drives.append(surface)
         else:
             streets.append(surface)
             walks.append(line.buffer(r+2.4, cap_style='flat', quad_segs=3))
         single = (p['name'] or '').startswith('Piedmont Road') and line.bounds[3] <= -9996
-        if r >= 5 and line.length > 30:
+        if r >= 5 and line.length > 30 and not p['id'].startswith('7145ad52'):
             for i in range(11, int(line.length)-12, 10):
                 dash = substring(line, i, i+3.5)
                 for offset in ([-r/3, r/3] if r > 6 or single else [0]):
@@ -145,15 +180,21 @@ def layers(rows):
     # surface drives below and beside the structure all the way to their ends.
     road = road.union(sh.union_all(drives))
     walk = sh.union_all(walks).difference(deck).difference(road)
+    # The four aerial-based crossings replace the incomplete mapped pair.
+    crossing_zone = square.buffer(4)
+    for arm in arms:
+        if arm.intersection(crossing_zone).difference(road.buffer(.04)).length > .01:
+            raise ValueError('Drive interrupted at Phipps')
     for p, line in rows:
-        if p['subclass'] != 'crosswalk' or not line.intersects(road):
+        if p['subclass'] != 'crosswalk' or not line.intersects(road) or line.intersects(crossing_zone):
             continue
         clearance.append(line.buffer(2.5))
         for i in range(1, int(line.length)):
             crossings.append(substring(line, i-.21, i+.21).buffer(1.2, cap_style='flat'))
     dashes = sh.union_all(lines).difference(sh.union_all(clearance))
     marks = dashes.union(sh.union_all(crossings)).intersection(road)
-    yellow = sh.union_all([axis.buffer(.16, cap_style='flat') for axis in separators(runs)])
+    axes = [*separators(runs), substring(phipps, 3, phipps.length-3)]
+    yellow = sh.union_all([axis.buffer(.16, cap_style='flat') for axis in axes])
     junctions = sh.union_all([sh.Point(x,z).buffer(radius) for x,z,radius in (
         (1869,-9988,17), (2090,-10147,12), (2149,-10273,12),
         (2334,-10535,10), (2735,-10749,18))])
