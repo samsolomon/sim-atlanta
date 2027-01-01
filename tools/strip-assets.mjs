@@ -21,6 +21,42 @@ function read(root, spec) {
 
 const inflate = (data) => gunzipSync(data, { maxOutputLength: limit });
 
+// The exact sRGB colours painted by pipeline/scripts/tile_surface.py.
+const defaultLawn = 0xb5bd97;
+const lawns = new Set([defaultLawn, 0xb7c298, 0xadbe90, 0xa5b46e, 0x94aa82, 0x94ad78, 0x78a467]);
+const paving = new Set([0x76787c, 0xd6cdbd, 0xd8bd79]);
+
+function styleGround(encoded, { cols, rows }) {
+  const count = cols * rows;
+  const rgb = Buffer.from(encoded, 'base64');
+  if (rgb.length !== count * 3) throw Error('Coverage grid mismatch');
+  const queue = new Uint32Array(count);
+  let end = 0;
+  for (let i = 0; i < count; i++) {
+    if (lawns.has(rgb.readUIntBE(3 * i, 3))) queue[end++] = i;
+  }
+
+  // Flood paving from its nearest lawn on the grid. Water and other colours are
+  // barriers, so a lawn across a waterway cannot bleed onto the far bank.
+  function spread(i, colour) {
+    if (!paving.has(rgb.readUIntBE(3 * i, 3))) return;
+    rgb.writeUIntBE(colour, 3 * i, 3);
+    queue[end++] = i;
+  }
+  for (let start = 0; start < end; start++) {
+    const i = queue[start], col = i % cols;
+    const colour = rgb.readUIntBE(3 * i, 3);
+    if (col > 0) spread(i - 1, colour);
+    if (col + 1 < cols) spread(i + 1, colour);
+    if (i >= cols) spread(i - cols, colour);
+    if (i + cols < count) spread(i + cols, colour);
+  }
+  for (let i = 0; i < count; i++) {
+    if (paving.has(rgb.readUIntBE(3 * i, 3))) rgb.writeUIntBE(defaultLawn, 3 * i, 3);
+  }
+  return rgb.toString('base64');
+}
+
 // Existing City placeholders already contain the board, east and south
 // bytes. Compare decoded content so different gzip headers do not matter.
 function coverageParts(coverage, dataRoot, json) {
@@ -35,10 +71,11 @@ function coverageParts(coverage, dataRoot, json) {
     result.backing[group] = ref(data);
     const { areas } = JSON.parse(data.subarray(8, 8 + data.readUInt32LE(4)));
     const shard = {};
-    for (const { id } of areas) {
+    for (const { id, ground } of areas) {
       if (seen.has(id) || !Object.hasOwn(styles, id)) throw Error('Wrong style ' + id);
       seen.add(id);
-      shard[id] = styles[id];
+      const style = styles[id];
+      shard[id] = style.ground ? { ...style, ground: styleGround(style.ground, ground) } : style;
     }
     result.styles[group] = json(shard);
   }
