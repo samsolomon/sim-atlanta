@@ -86,8 +86,8 @@ const origin = { lon: -84.3916, lat: 33.7539 };
 export const ARMOUR_YARD = {
   name: 'Armour Yard',
   detail: 'MARTA rail maintenance facility',
-  lon: -84.36954,
-  lat: 33.81406,
+  lon: -84.37089,
+  lat: 33.81392,
 };
 
 export function cardPlaceAt(lon: number, lat: number) {

@@ -1119,8 +1119,8 @@ function closeCity(keepMapView = false, writeUrl = true) {
   cancelMapExit();
   document.body.classList.remove('city-over-map');
   keepPose = null;
-  // A train or bus carries back to the Map (its card stays, the map centres on it); a City freight
-  // train is not drawn there, so its card closes.
+  // A train or bus carries back to the Map and recentres it. The Armour Yard facility card
+  // also applies on the Map, including when City search sends an out-of-area result there.
   // A tier handoff since the last card refresh followed a new trip id: adopt it before the follow ends.
   const followed = follow?.vehicle;
   if (followed?.kind === 'train' && selectedTrain && selectedTrain !== followed.id && follow!.lineage.includes(selectedTrain)) {
@@ -1139,7 +1139,7 @@ function closeCity(keepMapView = false, writeUrl = true) {
     follow?.stop();
     pendingFollow = null;
     yardFollowPending = false;
-  } else hideCard();
+  } else if (shownKey !== ARMOUR_FACILITY_CARD) hideCard();
   cityLoad++;
   cityAbort?.abort();
   cityAbort = null;

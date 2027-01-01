@@ -202,3 +202,19 @@ it.skipIf(!chrome || !staged || !existsSync('public/data/scene/downtown/scene.js
     expect(target.z).toBeCloseTo(z, 0);
   }, legacy);
 }, 160_000);
+
+it.skipIf(!chrome || !staged || !existsSync('public/data/scene/downtown/scene.json'))('Armour Yard keeps its facility card when City search falls back to Map', async () => {
+  await withPage(async ({ send, read, until, type, key }) => {
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+    await read("window.__shell.setView('city')");
+    await until('City', () => read<boolean>('!!window.__diorama'), 60_000);
+    await key('k', 2);
+    await type('Armour Yard');
+    const choice = `[...document.querySelectorAll('.a2-results [role=option]')].find(el => el.querySelector('span').textContent === 'Armour Yard')`;
+    expect(await read(`${choice}.textContent`)).toContain('Map only');
+    expect(await read(`(${choice}.click(), document.querySelector('#view3d-canvas').style.opacity)`)).toBe('0');
+    await until('animated Map arrival', () => read<boolean>('window.__diorama === null'));
+    expect(await read("document.querySelector('.a2-selection #card-content h2')?.textContent")).toBe('Armour Yard');
+    expect(await read("document.querySelector('#card-content .sub')?.textContent")).toBe('MARTA rail maintenance facility');
+  }, '?view=map&clean&q=low&weather=clear&t=2026-12-29T19:00:00Z&speed=0#15/33.7539/-84.3916');
+}, 100_000);
