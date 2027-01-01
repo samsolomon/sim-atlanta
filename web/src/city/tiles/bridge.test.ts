@@ -118,7 +118,8 @@ it('holds detail on ten short reversals after a swap, then yields 41 m across',a
   const {driver,host,crossing,target,mounted} = eastSeam(376293,'east-s2','east-s3',-4900);
   crossing.ready = () => true;
   target.z = -4897;
-  const build = async()=>true;
+  host.camera.position.set(2450,4200,-4900);
+  const build = vi.fn(async()=>true);
   await expect(driver.section('east-s3',build,'dropped')).rejects.toBe('dropped');
   driver.tick(0);
   mounted.clear();
@@ -132,6 +133,7 @@ it('holds detail on ten short reversals after a swap, then yields 41 m across',a
     driver.tick(250*i);
   }
   expect(host.unmount).toHaveBeenCalledTimes(1);
+  expect(build).toHaveBeenCalledOnce();
   target.z = -4941;
   driver.tick(3000);
   expect(host.unmount).toHaveBeenLastCalledWith('east-s3',true);
@@ -712,6 +714,7 @@ it('does not remount R16 and S1 during a slow pan along their shared edge', asyn
   const mounted = new Map([['r16',{group:new Group()}]]);
   const loads: string[] = [];
   host.target = () => target;
+  host.camera.position.set(1800,4200,-6100);
   host.mounted = () => mounted;
   host.standsOn = (id,p=target) => id === (p.x < 1800 ? 'r16' : 'east-s1');
   crossing.pending = () => undefined;
